@@ -29,6 +29,13 @@
  *     probe after settle → the still drawing in < 5 s, the grey line and
  *     "Light · still drawing" on screen.
  *   · T6b no screen word "Constellation", "Flat", "hub" or "dimmed".
+ *   · §1c LAYERS (CN-25) and the selection's screens (CN-24, Amendment 5):
+ *     T10 a toggle and a view never re-render a number (the same elements,
+ *     byte-identical) and the quoted bit is in every view's mask; T11 every
+ *     DRAWN mark has its legend line (Research and Everything); T13 a toggle
+ *     uploads no buffer (bufferSubData / bufferData counted), a selection
+ *     change uploads one; l1 l2 l3 s1 s2 (map half) captured with --shots.
+ *     `--only layers` runs §1c alone.
  *
  *   node scripts/e2e-constellation-render.mjs [--shots <dir>] [--keep] [--fixture] [--scale 0.3]
  *
@@ -41,7 +48,7 @@
  * package's first build), the only reason left to use it.
  */
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -101,9 +108,15 @@ if (!FIXTURE) {
   for (let i = 0; i < 400; i++) { try { st = (await (await fetch(origin + '/api/constellation/status')).json()).domains || []; } catch { st = []; } if (st.length && st.every((d) => d.state === 'ready')) break; await delay(500); }
   step('real routes: A\'s own job arranged every domain (' + st.length + ' domains, ' + WORLD.totalPages + ' pages)', st.length >= 6 && st.every((d) => d.state === 'ready'), (Date.now() - t0) + ' ms');
 } else console.log('  · fixture mode: the readings come from world.mjs through CDP Fetch');
+// the layouts as the app serves them (the facts stand-in's nothing-links-here reads their linksIn)
+const STANDIN_LAYOUTS = {};
+if (!FIXTURE) for (const d of (await (await fetch(origin + '/api/constellation/landmarks')).json()).domains || []) {
+  const r = await fetch(origin + '/api/constellation/' + encodeURIComponent(d.domain) + '/layout');
+  if (r.status === 200) STANDIN_LAYOUTS[d.domain] = await r.json();
+}
 
 const HARNESS = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Map stage</title>
-${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.css', 'tokens/shape.css', 'tokens/motion.css', 'tokens/typography.css', 'tokens/fonts-local.css', 'shell.css', 'shared/marker.css', 'shared/button.css', 'shared/viz.css', 'shared/constellation/constellation.css'].map((f) => '<link rel="stylesheet" href="/next/' + f + '">').join('\n')}
+${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.css', 'tokens/shape.css', 'tokens/motion.css', 'tokens/typography.css', 'tokens/fonts-local.css', 'tokens/material.css', 'shell.css', 'shared/marker.css', 'shared/button.css', 'shared/tabs.css', 'shared/switch.css', 'shared/viz.css', 'shared/constellation/constellation.css'].map((f) => '<link rel="stylesheet" href="/next/' + f + '">').join('\n')}
 <script type="importmap">{ "imports": { "three": "/next/vendor/three/three.module.js", "three/addons/": "/next/vendor/three/addons/" } }</script>
 <style>html,body{margin:0;height:100%;background:var(--canvas);overflow:hidden} #host{position:absolute;top:0;right:0;width:904px;height:900px} body.full #host{width:100%}</style>
 </head><body><div id="host"></div>
@@ -126,9 +139,14 @@ window.__stage = await mountStage(document.getElementById('host'), {
 </script></body></html>`;
 
 const RAF_COUNTER = `(() => { const r = window.requestAnimationFrame.bind(window); window.__raf = 0;
-  window.requestAnimationFrame = (fn) => r((t) => { window.__raf++; fn(t); }); })();`;
+  window.requestAnimationFrame = (fn) => r((t) => { window.__raf++; fn(t); });
+  // CN-25 T13: every buffer upload the page makes (bufferSubData / bufferData), counted
+  window.__gl = { sub: 0, data: 0 };
+  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) { if (!C) continue;
+    const s0 = C.prototype.bufferSubData; C.prototype.bufferSubData = function () { window.__gl.sub++; return s0.apply(this, arguments); };
+    const d0 = C.prototype.bufferData; C.prototype.bufferData = function () { window.__gl.data++; return d0.apply(this, arguments); }; } })();`;
 
-async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD, slowLandmarksMs = 0, missingOnce = null } = {}) {
+async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD, slowLandmarksMs = 0, missingOnce = null, factsStandIn = false } = {}) {
   const page = await CdpPage.create(conn);
   await page.setViewport(width, height, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
@@ -137,9 +155,18 @@ async function openStagePage(conn, { query = '', reduced = false, width = 1440, 
   if (!FIXTURE && slowLandmarksMs) extra.push({ urlPattern: '*/api/constellation/landmarks' });
   if (!FIXTURE && missingOnce) extra.push({ urlPattern: '*/api/constellation/' + missingOnce + '/layout' });
   let missedOnce = false;
+  if (factsStandIn && !FIXTURE) extra.push({ urlPattern: '*/api/constellation/*/facts', requestStage: 'Response' });
   await page.send('Fetch.enable', { patterns: [...(FIXTURE ? [{ urlPattern: '*/api/constellation/*' }] : extra), { urlPattern: '*/__cst-harness*' }] });
   page.conn.on(page.sessionId, 'Fetch.requestPaused', async (p) => {
     const u = new URL(p.request.url);
+    if (p.responseStatusCode !== undefined) {
+      // the facts route's own answer when it has one; the stand-in only on a 404 (no route yet)
+      if (p.responseStatusCode === 404 && /\/facts$/.test(u.pathname)) {
+        const f = factsStandIn2(decodeURIComponent(u.pathname.split('/')[3]));
+        return page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify(f)).toString('base64') }).catch(() => {});
+      }
+      return page.send('Fetch.continueResponse', { requestId: p.requestId }).catch(() => {});
+    }
     if (!FIXTURE && u.pathname !== '/__cst-harness') {
       // real routes, held or answered once as "no layout yet" for an entry-path test
       if (u.pathname === '/api/constellation/landmarks' && slowLandmarksMs) await delay(slowLandmarksMs);
@@ -290,8 +317,157 @@ async function canvasLight(page, { lit = [], avoid = [] } = {}) {
 }
 const badgeRects = (page) => page.evaluate(() => [...document.querySelectorAll('.cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { n: +b.dataset.n, x: Math.round(r.left * 10) / 10, y: Math.round(r.top * 10) / 10, name: b.getAttribute('aria-label'), tag: b.tagName, unlinked: b.classList.contains('is-unlinked') }; }));
 
+
+/** The facts route's answer read from the pages ON DISK — a STAND-IN used only
+ *  while the app has no `/facts` route (package D lands it; once it answers,
+ *  its own answer is used and this is never called). `created` from each
+ *  page's front matter (never a file's time); nothing-links-here from the
+ *  layout's linksIn on entities and concepts (D's healthOrphans is the rule;
+ *  this only makes the marks DRAWN, their truth is D's suite). */
+function factsStandIn2(domain) {
+  const wiki = path.join(dirs.domains, domain, 'wiki');
+  const created = {}; const undated = []; const malformed = []; const orphans = [];
+  for (const sub of ['entities', 'concepts', 'summaries']) {
+    let files = []; try { files = readdirSync(path.join(wiki, sub)); } catch { files = []; }
+    for (const f of files) {
+      if (!f.endsWith('.md')) continue;
+      const rel = sub + '/' + f;
+      const t = readFileSync(path.join(wiki, rel), 'utf8');
+      const fm = t.startsWith('---\n') ? t.slice(4, t.indexOf('\n---', 4)) : '';
+      const m = /^created:\s*(.+)$/m.exec(fm);
+      if (!m) undated.push(rel);
+      else if (/^\d{4}-\d{2}-\d{2}$/.test(m[1].trim()) && !Number.isNaN(Date.parse(m[1].trim() + 'T00:00:00Z')) && new Date(m[1].trim() + 'T00:00:00Z').toISOString().slice(0, 10) === m[1].trim()) created[rel] = m[1].trim();
+      else malformed.push(rel);
+    }
+  }
+  const L = STANDIN_LAYOUTS[domain];
+  if (L) for (const nd of L.nodes) if (nd.kind !== 'summary' && nd.linksIn === 0) orphans.push(nd.path);
+  return { domain, key: 'stand-in', created, undated, malformed, orphans };
+}
+
+/** §1c — LAYERS (CN-25) and the selection's screens (CN-24): T10, T11, T13
+ *  with real pointer presses; the acceptance screens s1, s2 (map half), l1,
+ *  l2, l3 from the ONE world. `--only layers` runs it alone. */
+async function layersRender(conn) {
+  console.log('\n1c · layers (CN-25): one mask, never-hide, no upload on a toggle; the selection\'s screens');
+  const lp = await openStagePage(conn, { query: '?mode=full', factsStandIn: true });
+  const H = helpers(lp);
+  await H.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+  await H.asleep();
+  // the orphans of the stand-in: the layout's own linksIn (entities / concepts nothing links to)
+  await lp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read, { titleOnly: A.titleOnly || [] }); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+  await H.until('the reframe', () => !window.__stage.debug().flight, undefined, 15000);
+  await H.asleep();
+  const badgeDom = () => lp.evaluate(() => { const bs = [...document.querySelectorAll('.cst-badge')]; bs.forEach((b, i) => { if (!b.__id) b.__id = 'b' + i + '-' + Math.random(); }); return { ids: bs.map((b) => b.__id).join('|'), html: bs.map((b) => b.outerHTML.replace(/ style="[^"]*"/, '').replace(/ hidden=""/, '')).join('') }; });
+  // the numbers' places with no panel open (a panel is an obstacle the numbers keep clear of)
+  const researchRects = await badgeRects(lp);
+  // the Layers panel: a REAL press on the tool bar's button
+  await H.pressAt('.cst-tools [data-cst-act="layers"]');
+  await H.until('the panel', () => !document.querySelector('.cst-layers').hidden, undefined, 4000);
+  await H.asleep();
+  const before = await badgeDom();
+  const panel = await lp.evaluate(() => document.querySelector('.cst-layers').innerText.replace(/\s+/g, ' '));
+  step('the Layers panel opens from the tool bar: the two views, the locked "Always shown", every layer with its line (l1)', /Research view/.test(panel) && /Everything view/.test(panel) && /Always shown/.test(panel) && /Titles/.test(panel) && /Read for this answer/.test(panel) && /Nothing links here/.test(panel) && /Added recently/.test(panel) && /Remembered on this computer/.test(panel), panel.slice(0, 300));
+  step('the panel is a labelled dialog and focus moved into it', await lp.evaluate(() => { const p = document.querySelector('.cst-layers'); return p.getAttribute('role') === 'dialog' && p.contains(document.activeElement) && !!document.getElementById(p.getAttribute('aria-labelledby')); }));
+  await H.shot('cn25-l1-layers-panel');
+  const research = { mask: (await lp.evaluate(() => window.__stage.debug().nav.mask)), rects: await badgeRects(lp) };
+  // T13: count the GL uploads around each toggle (real presses on the switches)
+  const up = () => lp.evaluate(() => window.__gl.sub + window.__gl.data);
+  const toggles = [];
+  for (const k of ['types', 'mostLinked', 'earlier', 'read', 'titles', 'domains']) {
+    const a = await up();
+    await H.pressAt('.cst-layers [data-cst-layer="' + k + '"]');
+    await H.asleep();
+    const b = await up();
+    const d1 = await lp.evaluate(() => window.__stage.debug().nav);
+    toggles.push({ k, uploads: b - a, mask: d1.mask });
+    await H.pressAt('.cst-layers [data-cst-layer="' + k + '"]');
+    await H.asleep();
+  }
+  step('★ T13: a layer toggle changes ONE uniform — 0 buffer uploads for each of ' + toggles.length + ' real presses', toggles.every((t) => t.uploads === 0), toggles);
+  // the Everything view (a real press), the facts read once, lazily
+  const f0 = await lp.evaluate(() => window.__stage.debug().nav.facts);
+  await H.pressAt('.cst-layers [data-kit-seg="everything"]');
+  await H.until('the facts', () => window.__stage.debug().nav.facts !== 'loading' && window.__stage.debug().nav.facts !== 'idle', undefined, 15000);
+  await H.asleep();
+  const ev = await lp.evaluate(() => ({ d: window.__stage.debug().nav, view: document.querySelector('.cst-tools').innerText }));
+  step('the facts are read only when a layer needs them (' + f0 + ' → ' + ev.d.facts + ')', f0 === 'idle' && ev.d.facts === 'ready', { f0, f: ev.d.facts });
+  const after = await badgeDom();
+  await H.pressAt('.cst-tools [data-cst-act="layers"]'); await H.asleep();   // closed: the same conditions as the Research reading
+  const everything = { rects: await badgeRects(lp) };
+  research.rects = researchRects;
+  await H.pressAt('.cst-tools [data-cst-act="layers"]'); await H.asleep();
+  if (before.html !== after.html) console.log('    T10 diff: ' + JSON.stringify([before.html, after.html]).slice(0, 900));
+  step('★ T10: the badges are the SAME elements, byte-identical, after every toggle and the Everything view (a layer never re-renders a number)', before.ids === after.ids && before.html === after.html && before.ids.split('|').length === ANSWER.cited.length, { n: before.ids.split('|').length, ids: before.ids === after.ids, html: before.html === after.html, b: before.ids.slice(0, 80), a: after.ids.slice(0, 80) });
+  step('★ l2: Research and Everything show the same numbers in the same places (±1 px)', research.rects.length === ANSWER.cited.length && everything.rects.length === research.rects.length && research.rects.every((r, i) => Math.abs(r.x - everything.rects[i].x) <= 1 && Math.abs(r.y - everything.rects[i].y) <= 1 && r.name === everything.rects[i].name), { n: [research.rects.length, everything.rects.length], diff: research.rects.map((r, i) => [r, everything.rects[i]]).filter(([r, e]) => !e || Math.abs(r.x - e.x) > 1 || Math.abs(r.y - e.y) > 1) });
+  const q = await lp.evaluate(() => { const L = window.__stage.pageList(); const d = window.__stage.debug().nav; return [...document.querySelectorAll('.cst-badge')].map((b) => L.findIndex((r) => r.path === b._ref.path && r.domain === b._ref.domain)).every((g) => Math.floor(d.flags(g) / 1) % 2 === 1); });
+  step('★ T10: every quoted page carries the quoted bit, in the mask of both views', q && Math.floor(research.mask) % 2 === 1 && Math.floor(ev.d.mask) % 2 === 1, { research: research.mask, everything: ev.d.mask });
+  // T11: never-hide — every DRAWN mark has its legend line, in both views
+  const legendCheck = () => lp.evaluate(async () => { const Ly = await import('/next/shared/constellation/layers.js'); const d = window.__stage.debug().nav.drawn; const have = new Set([...document.querySelectorAll('.cst-legend .cst-lg-item')].map((e) => e.dataset.key)); const missing = Object.keys(d).filter((k) => d[k] && !have.has(k)); const lf = Ly.legendFaults(d, [...have].map((key) => ({ key }))); return { drawn: Object.keys(d).filter((k) => d[k]), missing, lf, hidden: document.querySelector('.cst-legend').hidden }; });
+  const lgE = await legendCheck();
+  step('★ T11 (Everything): every drawn mark has its legend line (' + lgE.drawn.join(', ') + ')', lgE.missing.length === 0 && lgE.lf.length === 0 && !lgE.hidden && lgE.drawn.includes('types') && lgE.drawn.includes('mostLinked'), lgE);
+  await H.shot('cn25-l2-everything');
+  await H.pressAt('.cst-layers [data-kit-seg="research"]');
+  await H.asleep();
+  const lgR = await legendCheck();
+  step('★ T11 (Research): the quoted pages, the via pages and the read pages keep their lines; no layer line without its mark', lgR.missing.length === 0 && lgR.lf.length === 0 && lgR.drawn.includes('quoted') && lgR.drawn.includes('via') && !lgR.drawn.includes('types'), lgR);
+  const r8 = await badgeRects(lp);
+  step('★ never-hide: in the Research view all ' + ANSWER.cited.length + ' numbers are there', r8.length === ANSWER.cited.length, r8.length);
+  await H.pressAt('.cst-tools [data-cst-act="layers"]'); // close
+  await H.shot('cn25-l2-research');
+  // T13: a selection change uploads ONE attribute
+  const u0 = await up();
+  await lp.evaluate(() => { const s = window.__stage; s.setSelection(s.pageList().slice(0, 30), { origin: 'map-helper' }); });
+  await H.asleep();
+  const u1 = await up();
+  step('★ T13: a selection change uploads ONE attribute (' + (u1 - u0) + ')', u1 - u0 === 1, u1 - u0);
+  await lp.evaluate(() => window.__stage.clearSelection());
+  await H.asleep();
+
+  // s1 · the lasso mid-drag (Select pressed, the live line) and s2 · its outcome (rings, the card, helpers)
+  await H.pressAt('[data-kit-seg="select"]');
+  const bx = await lp.evaluate(() => { const rs = [...document.querySelectorAll('.cst-badge:not([hidden])')].map((b) => b.getBoundingClientRect()); return { x0: Math.min(...rs.map((r) => r.left)) - 50, x1: Math.max(...rs.map((r) => r.right)) + 50, y0: Math.min(...rs.map((r) => r.top)) - 40, y1: Math.max(...rs.map((r) => r.bottom)) + 40 }; });
+  const ring = []; for (let i = 0; i <= 28; i++) { const a = (i / 28) * Math.PI * 2; ring.push([(bx.x0 + bx.x1) / 2 + Math.cos(a) * (bx.x1 - bx.x0) / 2, (bx.y0 + bx.y1) / 2 + Math.sin(a) * (bx.y1 - bx.y0) / 2]); }
+  await lp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: ring[0][0], y: ring[0][1] });
+  await lp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: ring[0][0], y: ring[0][1], button: 'left', clickCount: 1, buttons: 1 });
+  for (let i = 1; i < ring.length - 3; i++) { await lp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: ring[i][0], y: ring[i][1], button: 'left', buttons: 1 }); await delay(14); }
+  const live = await lp.evaluate(() => document.querySelector('.cst-lasso-label').innerText.replace(/\s+/g, ' '));
+  step('s1: the live line while the lasso is drawn ("' + live + '")', /\d+ pages? · all in Fermentation/.test(live) && /let go to select/.test(live), live);
+  await H.shot('cn24-s1-lasso');
+  for (let i = ring.length - 3; i < ring.length; i++) { await lp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: ring[i][0], y: ring[i][1], button: 'left', buttons: 1 }); await delay(14); }
+  await lp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: ring[ring.length - 1][0], y: ring[ring.length - 1][1], button: 'left', clickCount: 1, buttons: 0 });
+  await H.asleep();
+  const s2 = await lp.evaluate(() => ({ n: window.__stage.getSelection().count, card: document.querySelector('.cst-selbox').innerText.replace(/\s+/g, ' '), tools: document.querySelector('.cst-tools').innerText.replace(/\s+/g, ' ') }));
+  step('s2: the pages ring white, the card says "N selected · in Fermentation" with its helpers, the tool bar "N selected · Clear"', s2.n >= 8 && new RegExp(s2.n + ' selected').test(s2.card) && /in Fermentation/.test(s2.card) && /Select their links/.test(s2.card) && new RegExp(s2.n + ' selected').test(s2.tools), s2);
+  await H.shot('cn24-s2-selection-map');
+  // the free card Ask (owner Q1): a real press on a page, then on "Ask about this page ›"
+  await lp.evaluate(() => window.__stage.clearSelection());
+  await lp.evaluate(() => window.__stage.setTool('move'));
+  await lp.evaluate((A) => window.__stage.select(A.cited[2].ref), ANSWER);
+  await H.asleep();
+  await H.pressAt('.cst-selcard [data-cst-act="sel-ask"]');
+  const ask = await lp.evaluate(() => ({ ev: window.__events.filter((e) => e[0] === 'ask'), sel: window.__stage.getSelection(), label: document.querySelector('.cst-selcard [data-cst-act="sel-ask"]').innerText, paid: !!document.querySelector('.cst-selcard .kit-btn-paid') }));
+  step('★ the card\'s "Ask about this page ›" is FREE: no price on it, the selection becomes that one page, the host is handed the page (nothing sent)', !ask.paid && !/\$/.test(ask.label) && ask.sel.count === 1 && ask.sel.refs[0].path === ANSWER.cited[2].ref.path && ask.ev.length === 1, ask);
+  await lp.evaluate(() => { window.__stage.select(null); window.__stage.clearSelection(); });
+
+  // l3 · the whole brain with Added recently on: counts under each domain's name
+  await lp.evaluate(() => { window.__stage.showBrain(); window.__stage.setLayers({ on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'week' } }); });
+  await H.until('the flight to end', () => !window.__stage.debug().flight, undefined, 15000);
+  await H.asleep();
+  const l3 = await lp.evaluate(() => ({ names: [...document.querySelectorAll('.cst-name')].map((e) => e.innerText.replace(/\s+/g, ' ')), head: document.querySelector('.cst-headline').innerText, counts: window.__stage.layerCounts({ all: true }), legend: document.querySelector('.cst-legend').innerText, btn: document.querySelector('.cst-tools [data-cst-act="layers"]').innerText }));
+  const sumNames = l3.names.reduce((a, t) => { const m = /✓ ([\d,]+) added this week/.exec(t); return a + (m ? Number(m[1].replace(/,/g, '')) : 0); }, 0);
+  step('★ l3: at the whole brain every domain\'s name says its pages and "✓ N added this week"; they add up to the head line\'s figure (' + sumNames + ')', l3.names.length >= 6 && l3.names.every((t) => /pages · (✓ \d+ added this week|none added this week)/.test(t)) && new RegExp(sumNames + ' added this week').test(l3.head) && sumNames === l3.counts.recentWeek, l3);
+  step('l3: the legend says the mark and where the counts are; the button says "Layers · 1 on"', /added this week \(from the page’s created date\)/.test(l3.legend) && /counts under each domain name/.test(l3.legend) && /Layers · 1 on/.test(l3.btn), { legend: l3.legend, btn: l3.btn });
+  await H.pressAt('.cst-tools [data-cst-act="layers"]');
+  await H.asleep();
+  await H.shot('cn25-l3-added-recently');
+  await lp.close();
+}
+
+const ONLY = args.includes('--only') ? String(args[args.indexOf('--only') + 1]) : null;
 let browser = null; let conn = null; let swBrowser = null;
 try {
+  if (ONLY === 'layers') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await layersRender(conn); throw Object.assign(new Error('only'), { only: true }); }
   // ═══ 1 · the GPU browser: render on demand, the answer, presses ═══════
   console.log('\n1 · render on demand and the answer (this computer\'s GPU)');
   browser = await launchBrowser();
@@ -643,6 +819,8 @@ try {
     await mp.close();
   }
 
+  await layersRender(conn);
+
   // ═══ 2 · reduced motion (T1) ══════════════════════════════════════════
   console.log('\n2 · reduced motion (the computer\'s setting, emulated)');
   const rp = await openStagePage(conn, { reduced: true });
@@ -748,7 +926,7 @@ try {
   step('Open Settings goes to the host (onOpenSettings)', await tp2.evaluate(() => window.__events.some((e) => e[0] === 'settings')));
   await tp2.close();
 } catch (e) {
-  step('the run finished without an exception', false, e && e.stack ? e.stack : String(e));
+  if (!(e && e.only)) step('the run finished without an exception', false, e && e.stack ? e.stack : String(e));
 } finally {
   try { if (browser) await browser.close(); } catch { /* gone */ }
   try { if (swBrowser) await swBrowser.close(); } catch { /* gone */ }

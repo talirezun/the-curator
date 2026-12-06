@@ -134,16 +134,23 @@ export function rankWithin(domOf, score, N) {
  *   N, sx, sy, depth (Float32Array per page: screen x, y and depth; depth ≤ 0 = behind),
  *   rank (rankWithin), dom (per page), count (per domain), pxRadius(k, depth) → px,
  *   width, height, margin, always: Set of pages that are candidates whatever the zoom
- *   (the selection and its neighbours), skip: Set (pages with their own label), limit }
+ *   (the focus and its neighbours, the hover), skip: Set (pages with their own label),
+ *   selected: Set (CN-24's selection: candidates whatever the zoom, ahead of `always`),
+ *   allowanceScale: × semantic zoom's allowance (Everything view puts more on a screen;
+ *   0 = Titles off: only `selected` and `always`), limit }
  * A page is a candidate when it is on screen and its rank in its domain is
  * within labelAllowance × the domain's size (at least the first page once
- * titles start). Priority: `always` first, then importance (rank share) with
- * a bonus for being near the middle of the view.
+ * titles start). THE ONE LABEL BUDGET'S ORDER (CN-25.5): quoted pages are
+ * placed before this pass (labels.js placeLabels, reserved here), then
+ * `selected`, then `always` (focus, its links, the hover), then importance
+ * (rank share) with a bonus for being near the middle of the view — a layer
+ * never steals a quoted page's title.
  */
 export function semanticCandidates(o) {
   const x = o || {};
   const W = +x.width || 0; const H = +x.height || 0; const m = x.margin == null ? 8 : +x.margin;
-  const always = x.always || new Set(); const skip = x.skip || new Set();
+  const always = x.always || new Set(); const skip = x.skip || new Set(); const selected = x.selected || new Set();
+  const scale = x.allowanceScale == null ? 1 : Math.max(0, +x.allowanceScale || 0);
   const out = [];
   const cx = W / 2; const cy = H / 2; const diag = Math.hypot(cx, cy) || 1;
   for (let g = 0; g < x.N; g++) {
@@ -154,15 +161,16 @@ export function semanticCandidates(o) {
     if (px < m || py < m || px > W - m || py > H - m) continue;
     const k = x.dom[g];
     const n = Math.max(1, x.count[k] || 1);
-    const forced = always.has(g);
+    const sel = selected.has(g);
+    const forced = sel || always.has(g);
     if (!forced) {
-      const a = labelAllowance(x.pxRadius(k, d));
+      const a = Math.min(1, labelAllowance(x.pxRadius(k, d)) * scale);
       if (a <= 0) continue;
       if (x.rank[g] >= Math.max(1, Math.ceil(a * n))) continue;
     }
     const imp = 1 - x.rank[g] / n;
     const central = 1 - Math.min(1, Math.hypot(px - cx, py - cy) / diag);
-    out.push({ g, x: px, y: py, pri: (forced ? 10 : 0) + imp + 0.6 * central });
+    out.push({ g, x: px, y: py, pri: (sel ? 20 : forced ? 10 : 0) + imp + 0.6 * central });
   }
   out.sort((a, b) => (b.pri - a.pri) || (a.g - b.g));
   return x.limit ? out.slice(0, x.limit) : out;

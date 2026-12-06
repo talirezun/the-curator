@@ -31,8 +31,36 @@
  *   page" when the host gives onAskPage + askPrice); the arrow keys walk the
  *   named dots; a breadcrumb "Whole brain › Domain › Page"; the inset shows
  *   the camera. stage.select(ref|null) · stage.flyTo(ref) · stage.stepOut()
- *   → bool (Esc: the selection first, then one level out; false at the top).
- *   A selection never touches an answer's numbers (CN-24 builds on it).
+ *   → bool (Esc: one step per press, see below; false at the top).
+ *   A focus or a selection never touches an answer's numbers.
+ *
+ *   SELECT AND ASK (CN-24, owner (a)) and LAYERS (CN-25), Amendment 5:
+ *   FOCUS is CN-23's one page and its card (stage.select(ref)); the SELECTION
+ *   is a SET (white rings, the composer's chip, the pinned ask) — separate.
+ *   The tool bar: Move · Select (V / S) · Layers (L) · − / + · "N selected ·
+ *   Clear" (always said in Select, "Nothing selected" too). Move: a click
+ *   focuses, Shift-click toggles, Shift-drag lassoes and adds, ⌥-drag removes,
+ *   an empty click clears the focus only. Select: a click toggles and focuses,
+ *   a drag lassoes (Shift adds, ⌥ removes), an empty click clears nothing.
+ *   Right-drag, middle-drag and Ctrl/⌘-drag move (pan) in both. Move is the
+ *   tool every time the map opens. Esc, one step per press, both tools:
+ *   lasso → panel → focus → selection (announced; ⌘Z brings it back) → out.
+ *   A lasso takes only pages drawn above the dust at this zoom (select.js).
+ *   More options: layers (LayersState|null), onLayersChange(state),
+ *   onSelectionChange({ refs, count, byDomain, origin, canUndo }),
+ *   onAskPage(ref) — the card's FREE "Ask about this page ›": the selection
+ *   becomes that one page, nothing is sent; pro() → bool (Pro's extra words);
+ *   onNewPlaced(ref) — a page given to markNew() reached the map.
+ *   More methods: setSelection(refs, { origin, add }) · getSelection() ·
+ *   clearSelection() · undoSelection() · setTool('move'|'select') · tool ·
+ *   setLayers(state) · layers · layerCounts() · zoomLevel · cameraState() ·
+ *   setCamera(cam) → bool · read(pages, { titleOnly }) · markNew(ref) → bool ·
+ *   setEarlier(refs). Retired: askPrice (the card's Ask is free) and
+ *   setDisplay (kept as a thin shim onto setLayers + setEarlier until the
+ *   Ask view stops calling it).
+ *   Every layer is a bit in ONE per-page attribute on the single Points draw;
+ *   a toggle changes one uniform (no buffer upload); a selection change
+ *   uploads that one attribute (layers.js).
  *
  * WHAT IT PROMISES (tests T1, T2, T5, T6, T7b, T8 and e2e-constellation-render.mjs):
  *   · NEVER VISUAL-ONLY: the canvas is aria-hidden; every number on the map is
@@ -58,6 +86,11 @@ import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNav
 import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
+import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
+import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, layersOnCount, maskOf, bit, hasBit, kindCode, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
+import { selectCardHtml } from './select-card.js';
+import { layersPanelHtml } from './layers-panel.js';
+import { segmented, wireSegmented } from '../tabs.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
 import { IDENTITY_PALETTE } from '../identity-palette.js';
 import { button, iconButton } from '../button.js';
@@ -68,13 +101,12 @@ const API = '/api/constellation';
 const WORLD = 1000;            // the whole brain fits a sphere of this radius
 const LABEL_FONT = '12px ui-sans-serif, -apple-system, system-ui, sans-serif';
 const LAYOUT_CACHE = new Map(); // domain → { etag, data } (ETag reuse across mounts)
+const FACTS_CACHE = new Map();  // domain → { etag, data } (the layers' facts route, CN-25)
 /** How often a stale or still-arranging map is asked for again, at the next quiet moment. */
 const REFRESH_MS = 30000;
 /** A read page gets the faint ring only when at least this many pages link TO
  *  it (its `linksIn`), so the legend's "linked from many pages" is true. */
 const RING_MIN_LINKS_IN = 30;
-/** How bright an earlier question's quoted page is (Pro's chip): above a read page, under a via page. */
-const LIT_EARLIER = 0.3;
 /** Light's resting boost (no bloom): the web's alpha and the dots' size at rest, × Full's (F3, measured). */
 const LIGHT_REST = Object.freeze({ web: 3, size: 1.6 });
 
@@ -128,11 +160,12 @@ export async function mountStage(el, o) {
       '<div class="cst-titles" aria-hidden="true"></div>' +
       '<div class="cst-navlabels" aria-hidden="true"></div>' +
       '<div class="cst-marks" aria-hidden="true"></div>' +
+      '<svg class="cst-lasso" aria-hidden="true"></svg>' +
+      '<div class="cst-lasso-label" aria-hidden="true" hidden></div>' +
       '<div class="cst-badges"></div>' +
       '<p class="cst-live" role="status" aria-live="polite"></p>' +
     '</div>' +
-    '<nav class="cst-nav" aria-label="' + esc(W.NAV.where) + '" hidden><div class="cst-tools" role="toolbar" aria-label="' + esc(W.NAV.tools) + '" hidden></div><ol class="cst-crumbs"></ol>' +
-      '<span class="cst-zoom">' + button({ kind: 'secondary', size: 'sm', label: '−', attrs: { 'data-cst-act': 'zoom-out', 'aria-label': W.NAV.zoomOut } }) + button({ kind: 'secondary', size: 'sm', label: '+', attrs: { 'data-cst-act': 'zoom-in', 'aria-label': W.NAV.zoomIn } }) + '</span></nav>' +
+    '<nav class="cst-nav" aria-label="' + esc(W.NAV.where) + '" hidden><div class="cst-tools" role="toolbar" aria-label="' + esc(W.TOOLS.label) + '"></div><ol class="cst-crumbs"></ol></nav>' +
     '<header class="cst-head">' +
       '<div class="cst-head-text"><p class="cst-kicker"></p><p class="cst-headline"></p><p class="cst-tierline" hidden></p><p class="cst-arranging" hidden>' + esc(W.ARRANGING) + '</p></div>' +
       '<div class="cst-actions"></div>' +
@@ -142,8 +175,11 @@ export async function mountStage(el, o) {
     '<div class="cst-inset" aria-hidden="true" hidden><svg class="cst-inset-svg"></svg><span class="cst-inset-label"></span></div>' +
     '<div class="cst-card" role="group" hidden></div>' +
     '<div class="cst-pcard cst-hovcard" aria-hidden="true" hidden></div>' +
-    '<div class="cst-pcard cst-selcard" role="group" aria-label="' + esc(W.NAV.card) + '" hidden></div>';
+    '<div class="cst-pcard cst-selcard" role="group" aria-label="' + esc(W.NAV.card) + '" hidden></div>' +
+    '<div class="cst-selbox" role="group" aria-label="' + esc(W.SELECTION.card) + '" hidden></div>' +
+    '<div class="cst-layers" role="dialog" aria-labelledby="cst-ly-title" hidden></div>';
   el.appendChild(root);
+  root.setAttribute('data-tool', 'move');
   const $ = (s) => root.querySelector(s);
   const space = $('.cst-space'); const canvas = $('.cst-canvas'); const stillEl = $('.cst-still');
   const leadersEl = $('.cst-leaders'); const namesEl = $('.cst-names'); const ringsEl = $('.cst-rings');
@@ -153,6 +189,8 @@ export async function mountStage(el, o) {
   const legendEl = $('.cst-legend'); const insetEl = $('.cst-inset'); const cardEl = $('.cst-card');
   const navLabelsEl = $('.cst-navlabels'); const marksEl = $('.cst-marks'); const liveEl = $('.cst-live');
   const navEl = $('.cst-nav'); const crumbsEl = $('.cst-crumbs'); const hovCardEl = $('.cst-hovcard'); const selCardEl = $('.cst-selcard');
+  const toolsEl = $('.cst-tools'); const lassoEl = $('.cst-lasso'); const lassoLabelEl = $('.cst-lasso-label');
+  const selBoxEl = $('.cst-selbox'); const layersEl = $('.cst-layers');
   const measureCtx = document.createElement('canvas').getContext('2d');
   if (measureCtx) measureCtx.font = LABEL_FONT;
   const measure = (t) => (measureCtx ? measureCtx.measureText(String(t)).width : String(t).length * 6.6);
@@ -162,8 +200,6 @@ export async function mountStage(el, o) {
     view: 'brain', domain: null, question: '', streaming: false,
     read: [], readRefs: [], readCount: 0, quoted: new Map(), // n → { ref, title, gi, linked }
     unlinked: new Set(), steps: [], bridgeAt: [], fullScreen: null,
-    // Pro's chips (setDisplay): the defaults are what Simple draws
-    display: { readPages: true, allLinks: false, earlier: [] },
   };
   const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, linksIn: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), rank: null, ready: false };
   // CN-23: moving around. sel = the selected page (CN-24's one-page selection),
@@ -173,6 +209,19 @@ export async function mountStage(el, o) {
   // semantic zoom join an answer's view only then); zoom = the damped wheel.
   const nav = { sel: null, nbrs: [], hover: null, hoverNbrs: [], focusPage: null, kdom: null, kbd: false, explored: false,
     zoom: { rem: 0, anchor: null }, placed: [], prev: {}, where: { level: 'brain', domain: null }, crumbKey: '', insetKey: '', cursor: null, firstLines: new Map() };
+  // CN-24: the SELECTION (a set of page indices) — separate from the focus
+  // (nav.sel). `away` holds refs given to setSelection that are not on the map
+  // (yet): they are counted and reported, never dropped silently.
+  const sel = { set: new Set(), away: new Map(), origin: null, undo: createUndo(50), lasso: null, lastClick: null };
+  let tool = 'move'; // Move is the tool every time the map opens (owner (a))
+  // CN-25: the layers (one mask uniform) and the facts they read (lazily)
+  let layers = normalizeLayers(opts.layers);
+  const facts = { state: 'idle', byDomain: new Map(), undated: 0 };
+  const marks = { most: new Set(), orphan: new Set(), week: new Set(), month: new Set(), titleOnly: [], titleOnlyRefs: [], newKeys: new Set(), placed: new Set(), earlierRefs: [], earlierGis: [] };
+  let panelOpen = false;
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+  const undoKey = isMac ? '⌘Z' : 'Ctrl+Z';
+  const proOn = () => { try { return typeof opts.pro === 'function' ? !!opts.pro() : typeof opts.card === 'function' ? !!opts.card() : false; } catch { return false; } };
   let tier = null; let tierReason = ''; let tierKey = null; let lighter = false;
   let destroyed = false; let readyCalled = false;
   let G = null; // three.js scene bundle
@@ -231,7 +280,11 @@ export async function mountStage(el, o) {
       const d = domainOf(st.domain);
       hl = W.headline({ view: 'answer', read: st.readCount, quoted: st.quoted.size, streaming: st.streaming, domain: d ? d.label : st.domain, slot: d ? d.slot : null });
     } else hl = W.headline({ view: 'brain', ...totals() });
-    headlineEl.innerHTML = '<span class="cst-hl-text">' + esc(hl.text) + '</span>' +
+    // CN-24/25: the selection, a non-default view, Added recently at the whole brain — said in the head line
+    const extra = [W.selectedSaid(selCount()), W.viewSaid(viewOf(layers))];
+    if (st.view === 'brain' && layers.recent !== 'off' && facts.state === 'ready') extra.push(W.addedSaid(layers.recent === 'month' ? marks.month.size : marks.week.size, layers.recent));
+    const hlText = [hl.text, ...extra.filter(Boolean)].join(' · ');
+    headlineEl.innerHTML = '<span class="cst-hl-text">' + esc(hlText) + '</span>' +
       (hl.where ? ' <span class="cst-hl-in">· ' + esc(hl.where.prep) + '</span> <span class="cst-hl-dom"><i class="cst-dot" style="--cst-c:' + (domainOf(st.domain) ? domainOf(st.domain).hex : '#A8A8BC') + '"></i>' + esc(hl.where.domain) + '</span>' : '');
     const line = W.tierLine({ lighter });
     tierEl.hidden = !line;
@@ -248,12 +301,33 @@ export async function mountStage(el, o) {
   }
 
   const labelState = { titled: 0, total: 0 };
+  /** What IS drawn now, per legend key (T11: every drawn mark has its line). */
+  function drawnNow() {
+    const ans = st.view === 'answer';
+    const still = tier === 'still' || useStillView();
+    const shownSel = [...sel.set].some((g) => g < D.N);
+    return {
+      quoted: st.quoted.size > 0 && ans, read: ans && readShown().length > 0, via: ans && shape.via.length > 0, unlinked: ans && st.unlinked.size > 0, ring: currentRings().length > 0,
+      step: st.view === 'connect' && st.steps.length > 0,
+      selected: shownSel && !still, titleOnly: ans && !still && marks.titleOnly.length > 0, newPage: !still && marks.newKeys.size > 0 && [...marks.newKeys].some((k) => D.refIndex.has(k)),
+      earlier: ans && !still && layers.earlier && marks.earlierGis.length > 0, allLinks: !!G && !still && layers.links === 'all',
+      types: !!G && !still && layers.types, mostLinked: !!G && !still && layers.mostLinked && marks.most.size > 0, orphans: !!G && !still && layers.orphans && marks.orphan.size > 0,
+      recentWeek: !!G && !still && layers.recent === 'week' && marks.week.size > 0, recentMonth: !!G && !still && layers.recent === 'month' && marks.month.size > 0,
+      counts: !still && namesCounted,
+    };
+  }
+  let namesCounted = false;
   function drawLegend() {
-    const entries = W.legend({ limited: st.view === 'answer' && labelState.total > LABEL_BUDGET ? { shown: labelState.titled, total: labelState.total } : null, view: st.view, quoted: st.quoted.size > 0, read: st.read.length > 0, via: shape.via.length > 0, unlinked: st.unlinked.size > 0, faintRing: currentRings().length > 0, bridge: st.view === 'connect' && (st.bridgeAt.length > 0 || new Set(st.steps.map((s) => s.domain)).size > 1) });
+    const dn = drawnNow();
+    const entries = W.legend({ limited: st.view === 'answer' && labelState.total > LABEL_BUDGET ? { shown: labelState.titled, total: labelState.total } : null, view: st.view, quoted: st.quoted.size > 0, read: dn.read, via: shape.via.length > 0, unlinked: st.unlinked.size > 0, faintRing: dn.ring, bridge: st.view === 'connect' && (st.bridgeAt.length > 0 || new Set(st.steps.map((s) => s.domain)).size > 1) })
+      .concat(legendEntries(dn));
     legendEl.hidden = !entries.length;
     const c = domainOf(st.domain) ? domainOf(st.domain).hex : '#A8A8BC';
-    const glyph = { quoted: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', step: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', read: '<i class="cst-lg-read" style="--cst-c:' + c + '"></i>', via: '<i class="cst-lg-via"></i>', unlinked: '<i class="cst-lg-unlinked"></i>', ring: '<i class="cst-lg-ring"></i>', bridge: '<i class="cst-lg-via"></i>' };
-    legendEl.innerHTML = entries.map((e) => '<span class="cst-lg-item">' + (glyph[e.key] || '') + esc(e.text) + '</span>').join('');
+    const glyph = { quoted: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', step: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', read: '<i class="cst-lg-read" style="--cst-c:' + c + '"></i>', via: '<i class="cst-lg-via"></i>', unlinked: '<i class="cst-lg-unlinked"></i>', ring: '<i class="cst-lg-ring"></i>', bridge: '<i class="cst-lg-via"></i>',
+      selected: '<i class="cst-lg-sel"></i>', titleOnly: '<i class="cst-lg-hollow" style="--cst-c:' + c + '"></i>', newPage: '<i class="cst-lg-tick"></i>', earlier: '<i class="cst-lg-read is-faint" style="--cst-c:' + c + '"></i>',
+      allLinks: '<i class="cst-lg-line"></i>', mostLinked: '<i class="cst-lg-most"></i>', orphans: '<i class="cst-lg-orphan"></i>', recentWeek: '<i class="cst-lg-tick"></i>', recentMonth: '<i class="cst-lg-tick"></i>' };
+    const html = entries.map((e) => '<span class="cst-lg-item" data-key="' + e.key + '">' + (glyph[e.key] || '') + esc(e.text) + '</span>').join('');
+    if (legendEl.innerHTML !== html) legendEl.innerHTML = html;
   }
 
   function drawInset() {
@@ -303,7 +377,7 @@ export async function mountStage(el, o) {
   function reresolve() {
     for (const v of st.quoted.values()) v.gi = giOf(v.ref);
     st.read = (st.readRefs || []).map(giOf).filter((g) => g != null);
-    st.display.earlierGis = (st.display.earlier || []).map(giOf).filter((g) => g != null);
+    computeMarks();
     recomputeShape();
   }
   async function refreshIfStale() {
@@ -319,9 +393,15 @@ export async function mountStage(el, o) {
     // an answer lit meanwhile: keep the picture it is drawn on; next quiet
     // moment — unless it was drawn with no map at all (its domain had none)
     const wasMissing = st.view !== 'brain' && ((st.domain && !domainReady(st.domain)) || st.steps.some((x) => !domainReady(x.domain)));
-    if (!wasMissing && st.view !== 'brain' && (st.read.length || st.quoted.size || st.steps.length)) { lastLoad = 0; return; }
+    // …unless a page given to markNew() is waiting for it (the page just saved joins the map)
+    const wantNew = [...marks.newKeys].some((k) => !D.refIndex.has(k));
+    if (!wasMissing && !wantNew && st.view !== 'brain' && (st.read.length || st.quoted.size || st.steps.length)) { lastLoad = 0; return; }
+    const keepSel = selRefsNow(); const keepFocus = nav.sel != null ? refOfG(nav.sel) : null;
     buildIndex(domains);
+    resolveSel(keepSel);
     reresolve();
+    if (keepFocus) { const g = giOf(keepFocus); if (g != null) { nav.sel = g; nav.nbrs = neighbourhood(g, D.adj).nbrs; } }
+    notifyPlaced();
     if (G) disposeScene();
     await ensureScene();
     if (G) {
@@ -396,7 +476,24 @@ export async function mountStage(el, o) {
     const score = new Float64Array(N); for (let g = 0; g < N; g++) score[g] = linksIn[g] >= 0 ? linksIn[g] : deg[g];
     Object.assign(D, { domains, N, pos, dom, hub, deg, linksIn, title, kind, path, adj, refIndex, titleCount, rank: rankWithin(dom, score, N), ready: true });
     nav.sel = null; nav.nbrs = []; nav.hover = null; nav.hoverNbrs = []; nav.focusPage = null; nav.kdom = null; nav.placed = []; nav.prev = {};
-    st.display.earlierGis = (st.display.earlier || []).map(giOf).filter((g) => g != null);
+    titleW.clear(); proj.key = ''; pageOptions = null; selBoxEl._html = '';
+    // the undo stack holds page indices of the old table: it starts again
+    sel.undo.clear();
+    computeMarks();
+  }
+  /** A page index → { domain, path }. */
+  function refOfG(g) { const d = D.domains[D.dom[g]]; return { domain: d.domain, path: D.path[g] }; }
+  /** The selection as refs: on the map, then the ones not on it (yet). */
+  function selRefsNow() { return [...sel.set].sort((a, b) => a - b).map(refOfG).concat([...sel.away.values()]); }
+  /** Refs → the selection (pages not on the map are kept aside, counted). */
+  function resolveSel(refs) {
+    sel.set = new Set(); sel.away = new Map();
+    for (const r of refs || []) {
+      if (!r || typeof r.path !== 'string') continue;
+      const ref = { domain: String(r.domain || st.domain || ''), path: String(r.path) };
+      const g = giOf(ref);
+      if (g != null) sel.set.add(g); else sel.away.set(refKey(ref.domain, ref.path), ref);
+    }
   }
 
   const posOf = (g) => [D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]];
@@ -452,8 +549,11 @@ export async function mountStage(el, o) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, 1, 1, WORLD * 30);
     const controls = new OrbitControls(camera, canvas);
-    // CN-23: drag turns, right-drag / Shift-drag moves (pans, in the screen's
-    // plane); the wheel is ours (zoom toward the cursor, damped: onWheel)
+    // CN-23: drag turns, right-drag (or middle-drag, or Ctrl/⌘-drag: the
+    // controls' own modifier) moves (pans, in the screen's plane); the wheel is
+    // ours (zoom toward the cursor, damped: onWheel). CN-24.2 gives Shift-drag
+    // and ⌥-drag to the lasso: onLassoDown takes them in the capture phase,
+    // before the controls see the press (the controls' Shift pans no more).
     controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = true; controls.screenSpacePanning = true;
     controls.enableZoom = false;
     // the controls' own distance limits are left at their defaults (0, ∞): with
@@ -464,7 +564,7 @@ export async function mountStage(el, o) {
     controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
     controls.addEventListener('start', () => { timing.flight = null; nav.zoom.rem = 0; nav.explored = true; userMoved(); });
     const N = D.N;
-    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 } };
+    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
     const lit = new Float32Array(N); const flare = new Float32Array(N).fill(-100);
@@ -479,19 +579,51 @@ export async function mountStage(el, o) {
     nGeo.setAttribute('size', new THREE.BufferAttribute(size, 1));
     const litAttr = new THREE.BufferAttribute(lit, 1).setUsage(THREE.DynamicDrawUsage); nGeo.setAttribute('lit', litAttr);
     const flareAttr = new THREE.BufferAttribute(flare, 1).setUsage(THREE.DynamicDrawUsage); nGeo.setAttribute('flare', flareAttr);
+    // CN-24/25: ONE per-page flag attribute (a bit field, layers.js BIT) — the
+    // selection, the answer's quoted / read / title-only pages, earlier pages and
+    // the layers' marks — and the page's kind (static, its shape). A layer
+    // toggle changes the uMask UNIFORM only (no upload); a selection change
+    // uploads this one attribute.
+    const flags = new Float32Array(N); const kindA = new Float32Array(N);
+    for (let g = 0; g < N; g++) kindA[g] = kindCode(D.kind[g]);
+    const flagsAttr = new THREE.BufferAttribute(flags, 1).setUsage(THREE.DynamicDrawUsage); nGeo.setAttribute('flags', flagsAttr);
+    nGeo.setAttribute('kind', new THREE.BufferAttribute(kindA, 1));
     const nMat = new THREE.ShaderMaterial({
       uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: 'attribute vec3 color; attribute float size; attribute float lit; attribute float flare;\n' +
-        'uniform float uTime, uFade, uScale, uRestSize; varying vec3 vC; varying float vA;\n' +
+      vertexShader: 'attribute vec3 color; attribute float size; attribute float lit; attribute float flare; attribute float flags; attribute float kind;\n' +
+        'uniform float uTime, uFade, uScale, uRestSize, uMask; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2;\n' +
+        'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
+        'float on(float b) { return bitOf(flags, b) * bitOf(uMask, b); }\n' +
         'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0);\n' +
-        ' float f = flare > 0.0 ? exp(-max(uTime - flare, 0.0) * 2.2) : 0.0; float L = clamp(lit, 0.0, 1.0);\n' +
-        ' float s = size * (1.15 + L * 1.6 + f * 3.0) * mix(uRestSize, 1.0, max(uFade, L)); gl_PointSize = clamp(s * uScale / -mv.z, 1.6 * mix(uRestSize, 1.0, uFade), mix(16.0, 90.0, max(L, f)));\n' +
+        ' float f = flare > 0.0 ? exp(-max(uTime - flare, 0.0) * 2.2) : 0.0;\n' +
+        // read (a much-linked read page fainter), earlier (faint), quoted — each only while its bit is in the mask
+        ' float rd = on(4.0) * (bitOf(flags, 1024.0) > 0.5 ? 0.06 : 0.16); float tonly = on(256.0);\n' +
+        ' float L = clamp(max(max(lit, on(1.0)), max(max(rd, tonly * 0.16), on(8.0) * 0.3)), 0.0, 1.0);\n' +
+        ' float s = size * (1.15 + L * 1.6 + f * 3.0) * mix(uRestSize, 1.0, max(uFade, L)); float ps = clamp(s * uScale / -mv.z, 1.6 * mix(uRestSize, 1.0, uFade), mix(16.0, 90.0, max(L, f)));\n' +
+        ' float sel = on(2.0); float most = on(16.0); float orph = on(32.0); float rec = max(on(64.0), on(128.0)); float nw = on(512.0);\n' +
+        ' float ringed = max(max(sel, most), max(max(orph, rec), max(nw, tonly)));\n' +
+        ' float full = ringed > 0.5 ? max(ps + 12.0, sel > 0.5 || nw > 0.5 ? 20.0 : rec > 0.5 ? 17.0 : 14.0) : ps;\n' +
+        ' gl_PointSize = full; vDot = ps / full; vKind = bitOf(uMask, 2048.0) > 0.5 ? kind : 0.0; vM = vec4(sel, most, orph, rec); vM2 = vec2(tonly, nw);\n' +
         ' vec3 dust = mix(color, vec3(0.62, 0.66, 0.8), 0.4);\n' +
         ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(1.0), 0.12 * L + 0.45 * f);\n' +
         ' vA = mix(mix(0.95, 0.3, uFade), 1.0, L) * (1.0 + f); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying vec3 vC; varying float vA;\n' +
-        'void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float core = smoothstep(1.0, 0.0, d);\n' +
-        ' float a = (pow(core, 2.5) * 0.9 + smoothstep(0.35, 0.0, d) * 0.6) * vA; gl_FragColor = vec4(vC * a, a); }',
+      fragmentShader: 'varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2;\n' +
+        'float ringA(float d, float r, float w) { return 1.0 - smoothstep(0.0, w, abs(d - r)); }\n' +
+        'float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a; vec2 ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
+        'void main() { vec2 pc = gl_PointCoord - 0.5; float d = length(pc) * 2.0; if (d > 1.0) discard;\n' +
+        // the dot: by SHAPE when Page types is on (● entity ▲ concept ■ summary); colour stays the domain's
+        ' vec2 p = vec2(pc.x, -pc.y) * 2.0 / max(vDot, 0.02); float sd = length(p);\n' +
+        ' if (vKind > 0.5 && vKind < 1.5) sd = max(-p.y, max(dot(p, vec2(0.866, 0.5)), dot(p, vec2(-0.866, 0.5)))) * 2.0;\n' +
+        ' else if (vKind > 1.5 && vKind < 2.5) sd = max(abs(p.x), abs(p.y)) * 1.25;\n' +
+        ' float core = sd < 1.0 ? smoothstep(1.0, 0.0, sd) : 0.0;\n' +
+        ' float a = (pow(core, 2.5) * 0.9 + smoothstep(0.35, 0.0, sd) * 0.6) * vA;\n' +
+        ' if (vM2.x > 0.5) a = smoothstep(0.5, 0.72, sd) * (1.0 - smoothstep(0.86, 1.05, sd)) * max(vA, 0.85);\n' +   // sent by its title only: hollow
+        ' vec3 col = vC * a; float w = 0.0; float g = 0.0;\n' +
+        ' if (vM.x > 0.5) w += 0.8 * ringA(d, 0.86, 0.1);\n' +                                                             // the selection: a white ring
+        ' if (vM.w > 0.5 || vM2.y > 0.5) { w += 0.6 * ringA(d, 0.66, 0.08); w += 0.85 - 0.85 * smoothstep(0.02, 0.05, min(seg(pc, vec2(0.17, -0.27), vec2(0.23, -0.21)), seg(pc, vec2(0.23, -0.21), vec2(0.33, -0.33)))); }\n' + // added recently / new: ring + tick
+        ' if (vM.y > 0.5) g += step(0.0, sin(atan(pc.y, pc.x) * 8.0)) * ringA(d, 0.56, 0.08);\n' +                     // most linked: dashed
+        ' if (vM.z > 0.5) g += 0.85 * ringA(d, 0.47, 0.08);\n' +                                                       // nothing links here: grey
+        ' col += vec3(1.0) * w + vec3(0.62, 0.66, 0.74) * g; gl_FragColor = vec4(col, min(a + w + g, 1.0)); }',
     });
     const points = new THREE.Points(nGeo, nMat); scene.add(points);
     // the faint whole web (Full only); links to much-linked pages damped
@@ -538,7 +670,8 @@ export async function mountStage(el, o) {
     const selMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'attribute vec3 color; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35) * 0.75, 0.75); }' });
-    G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, baseLit: new Float32Array(N), flare, col, web, stars, litMat, litLines: null, selMat, selLines: null, composer, bloom };
+    G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, baseLit: new Float32Array(N), flare, col, web, stars, litMat, litLines: null, selMat, selLines: null, composer, bloom, flags, flagsAttr };
+    computeFlags();
     camera.position.copy(galaxyPos()); controls.target.set(0, 0, 0); camera.lookAt(0, 0, 0);
     configureScene();
     resize();
@@ -568,7 +701,7 @@ export async function mountStage(el, o) {
     const bgCol = new THREE.Color(getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#0B0E1C');
     G.renderer.setClearColor(full ? bgCol.convertSRGBToLinear() : bgCol, 1);
     G.stars.visible = full; G.web.visible = tier !== 'still';   // CN-22: the network at rest, Full and Light
-    G.U.uAll.value = st.display.allLinks ? 1 : 0;
+    G.U.uAll.value = layers.links === 'all' ? 1 : 0; G.U.uMask.value = maskOf(layers);
     // Light (no bloom): the resting network brighter and its dots larger, so it
     // reads at rest as Full's does (F3: was 0.25 / 18 against Full's 1.92 / 49)
     G.U.uRest.value = full ? 1 : LIGHT_REST.web; G.U.uRestSize.value = full ? 1 : LIGHT_REST.size;
@@ -620,7 +753,7 @@ export async function mountStage(el, o) {
   function freeArea() {
     const { w, h } = stageRect();
     let top = 16; let bottom = h - 16; let left = 16; let right = w - 16;
-    for (const o of obstacles()) {
+    for (const o of obstacles(true)) {
       const tall = o.y1 - o.y0 > h * 0.3;
       if (tall && o.x0 <= 24 && o.x1 < w * 0.5) left = Math.max(left, o.x1 + 10);        // a side panel (Connect's list, full screen's Sources)
       else if (tall && o.x1 >= w - 24 && o.x0 > w * 0.5) right = Math.min(right, o.x0 - 10);
@@ -726,9 +859,48 @@ export async function mountStage(el, o) {
   // reduced motion: one frame per input, never a run of frames after it
   function userMoved() { timing.turnUntil = 0; driver.wake(reducedNow() ? 0 : 400); }
 
+  // ── the flags (CN-24/25): ONE per-page bit field, uploaded once per change ──
+  const selCount = () => sel.set.size + sel.away.size;
+  /** The layers' facts as page sets (most linked from linksIn; orphans and Added recently from the facts route). */
+  function computeMarks() {
+    marks.most = D.N ? mostLinkedSet(D.linksIn, D.dom, D.N) : new Set();
+    marks.orphan = new Set(); marks.week = new Set(); marks.month = new Set();
+    const today = todayOf(typeof opts.now === 'function' ? opts.now() : new Date());
+    let undated = 0;
+    for (const d of D.domains) {
+      const f = facts.byDomain.get(d.domain); if (!f) continue;
+      undated += (+f.undated || 0) + (+f.malformed || 0);
+      for (const p of f.orphans || []) { const g = D.refIndex.get(refKey(d.domain, p)); if (g != null) marks.orphan.add(g); }
+      for (const [p, day] of Object.entries(f.created || {})) {
+        const r = recentOf(day, today); if (!r) continue;
+        const g = D.refIndex.get(refKey(d.domain, p)); if (g == null) continue;
+        marks.month.add(g); if (r === 'week') marks.week.add(g);
+      }
+    }
+    marks.weekBy = D.domains.map(() => 0); marks.monthBy = D.domains.map(() => 0);
+    for (const g of marks.week) marks.weekBy[D.dom[g]]++;
+    for (const g of marks.month) marks.monthBy[D.dom[g]]++;
+    facts.undated = undated;
+    marks.titleOnly = marks.titleOnlyRefs.map(giOf).filter((g) => g != null);
+    marks.earlierGis = marks.earlierRefs.map(giOf).filter((g) => g != null);
+  }
+  /** Fill the flag attribute from the state; ONE upload. */
+  function computeFlags() {
+    if (!G || !G.flags) return;
+    const F = G.flags; F.fill(0);
+    const set = (gs, b) => { for (const g of gs) if (g != null && g < F.length && Math.floor(F[g] / b) % 2 === 0) F[g] += b; };
+    for (let g = 0; g < F.length; g++) if (D.hub[g] === 1) F[g] += bit('muchLinked');
+    if (st.view === 'answer') { set(quotedGis(), bit('quoted')); set(st.read, bit('read')); set(marks.titleOnly, bit('titleOnly')); set(marks.earlierGis, bit('earlier')); }
+    set(sel.set, bit('selected'));
+    set(marks.most, bit('mostLinked')); set(marks.orphan, bit('orphan')); set(marks.week, bit('recentWeek')); set(marks.month, bit('recentMonth'));
+    const nw = []; for (const k of marks.newKeys) { const g = D.refIndex.get(k); if (g != null) nw.push(g); }
+    set(nw, bit('newPage'));
+    G.flagsAttr.needsUpdate = true;
+  }
+
   // ── what is lit ────────────────────────────────────────────────────────
   function quotedGis() { return [...st.quoted.keys()].sort((a, b) => a - b).map((n) => st.quoted.get(n).gi).filter((g) => g != null); }
-  const readShown = () => (st.display.readPages === false ? [] : st.read);
+  const readShown = () => (layers.read ? st.read : []);
   /** "faint ring = linked from many pages": a read, unquoted page linked FROM
    *  at least RING_MIN_LINKS_IN pages (linksIn), never by neighbours alone. */
   const manyIn = (g) => D.linksIn && D.linksIn[g] >= RING_MIN_LINKS_IN;
@@ -751,14 +923,15 @@ export async function mountStage(el, o) {
     if (!G) return;
     G.lit.fill(0);
     if (st.view === 'answer') {
-      const lv = litLevels({ read: readShown(), quoted: quotedGis(), via: shape.via, isHub });
+      // the quoted and via pages; read pages and earlier pages are BITS in the
+      // flag attribute (computeFlags), drawn while their layer is on (one uniform)
+      const lv = litLevels({ read: [], quoted: quotedGis(), via: shape.via, isHub });
       for (const [g, v] of lv.lit) G.lit[g] = v;
-      // Pro's "Earlier in this chat": an earlier question's quoted pages, faintly
-      for (const g of st.display.earlierGis || []) if (G.lit[g] < LIT_EARLIER) G.lit[g] = LIT_EARLIER;
     } else if (st.view === 'connect') {
       for (const s of st.steps) { const g = giOf(s); if (g != null) G.lit[g] = 1; }
     }
     G.baseLit.set(G.lit);
+    computeFlags();
     applyNavLit();
     if (G.litLines) { G.scene.remove(G.litLines); G.litLines.geometry.dispose(); G.litLines = null; }
     const list = shape.edges;
@@ -895,6 +1068,10 @@ export async function mountStage(el, o) {
         // runs while the window is unfocused, and an unplaced badge sat at 0,0
         el2.hidden = true;
         el2.addEventListener('click', () => { const v = el2._ref; if (v && typeof opts.onPageOpen === 'function') opts.onPageOpen({ domain: v.domain, path: v.path }); });
+        // X on a focused number adds its page to the selection or takes it out (the keyboard's twin of a click)
+        el2.addEventListener('keydown', (e) => {
+          if ((e.key === 'x' || e.key === 'X') && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); if (el2._gi != null) togglePage(el2._gi, 'toggle', 'map-click'); }
+        });
         el2.addEventListener('mouseenter', () => showCard(el2));
         el2.addEventListener('mouseleave', () => hideCardSoon());
         badgeEls.set(b.n, el2);
@@ -903,6 +1080,7 @@ export async function mountStage(el, o) {
       el2._ref = b.ref; el2._gi = b.gi; el2._title = b.title;
       el2.textContent = String(b.n);
       el2.setAttribute('aria-label', W.badgeName(b.n, b.gi != null ? shownTitle(b.gi) : b.title, { step: st.view === 'connect' }));
+      el2.setAttribute('aria-keyshortcuts', 'X');
       el2.style.setProperty('--cst-c', d ? d.hex : '#A8A8BC');
       el2.classList.toggle('is-unlinked', st.view === 'answer' && st.unlinked.has(b.n));
       el2.dataset.n = String(b.n);
@@ -953,11 +1131,12 @@ export async function mountStage(el, o) {
   });
 
   function stageRect() { const r = space.getBoundingClientRect(); return { w: Math.max(1, r.width), h: Math.max(1, r.height), left: r.left, top: r.top }; }
-  function obstacles() {
+  /** forFit: the free area for a reframe leaves out the popovers (the selection card, Layers). */
+  function obstacles(forFit) {
     const s = space.getBoundingClientRect(); const out = [];
     let host = [];
     if (typeof opts.obstacles === 'function') { try { host = (opts.obstacles() || []).filter(Boolean); } catch { host = []; } }
-    for (const e of [root.querySelector('.cst-head'), legendEl, insetEl, popEl, cardEl, navEl, ...host]) {
+    for (const e of [root.querySelector('.cst-head'), legendEl, insetEl, popEl, cardEl, navEl, ...(forFit ? [] : [selBoxEl, layersEl]), ...host]) {
       if (!e || e.hidden) continue;
       const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
       out.push({ x0: r.left - s.left - 4, y0: r.top - s.top - 4, x1: r.right - s.left + 4, y1: r.bottom - s.top + 4 });
@@ -1010,7 +1189,12 @@ export async function mountStage(el, o) {
       }
     }
     const lm = [];
-    for (const d of D.domains) {
+    // CN-25: the Domains layer — names, and their counts at the wide view (or with Added recently on)
+    // (an answer's view is not the wide view: its counts only with Added recently on)
+    const counted = layers.domains && countsShown(layers, st.view === 'brain' && nav.where ? nav.where.level : 'answer');
+    const recentBy = layers.recent === 'month' ? marks.monthBy : marks.weekBy;
+    let anyRecentLine = false;
+    if (layers.domains) for (const d of D.domains) {
       if (!d.nodes) continue;
       const v = new THREE.Vector3(d.cw[0], d.cw[1], d.cw[2]).project(cam);
       if (v.z > 1 || v.z < -1) continue;
@@ -1019,8 +1203,13 @@ export async function mountStage(el, o) {
       const dc = cam.position.distanceTo(new THREE.Vector3(d.cw[0], d.cw[1], d.cw[2]));
       if (d.rw * pxPerUnit(dc, cam.fov, h) > NAV.nameUntilPx) continue;
       const label = d.label.toUpperCase();
-      lm.push({ id: d.domain, k: D.domains.indexOf(d), x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, w: Math.ceil(measure(label) * 1.15) + 12, h: 18, label, hex: d.hex });
+      const k = D.domains.indexOf(d);
+      const rec = layers.recent !== 'off' && facts.state === 'ready' ? layers.recent : null;
+      const count = counted ? W.domainCounts({ pages: d.count, recent: rec, added: rec && recentBy ? recentBy[k] || 0 : 0 }) : '';
+      if (count && rec) anyRecentLine = true;
+      lm.push({ id: d.domain, k, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, w: Math.max(Math.ceil(measure(label) * 1.15), count ? Math.ceil(measure(count) * 0.95) : 0) + 12, h: count ? 34 : 18, label, count, hex: d.hex });
     }
+    if (namesCounted !== anyRecentLine) { namesCounted = anyRecentLine; drawLegend(); }
     // no number under any panel or card (F1): placeLabels moves it to the nearest free spot, a leader to its dot
     const res = placeLabels({ items, lines, obstacles: obstacles().concat(cardRects()), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;
@@ -1054,7 +1243,8 @@ export async function mountStage(el, o) {
     let nh = '';
     res.landmarks.forEach((r, k) => {
       if (r.hidden) return;
-      nh += '<span class="cst-name' + (answerish ? ' is-quiet' : '') + '" data-k="' + lm[k].k + '" style="--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)">' + esc(lm[k].label) + '</span>';
+      nh += '<span class="cst-name' + (answerish ? ' is-quiet' : '') + (lm[k].count ? ' has-count' : '') + '" data-k="' + lm[k].k + '" style="--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)">' + esc(lm[k].label) +
+        (lm[k].count ? '<span class="cst-name-count">' + esc(lm[k].count) + '</span>' : '') + '</span>';
     });
     namesEl.innerHTML = nh;
     nav.names = res.landmarks.map((r, k) => ({ k: lm[k].k, x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, hidden: r.hidden }));
@@ -1102,18 +1292,24 @@ export async function mountStage(el, o) {
   /** The titles of semantic zoom (labels.js placeNavLabels), the selection's and the hover's marks, the cards. */
   function navPass(cam, w, h, reserved, lines, skip) {
     const p = projectAll(cam, w, h);
-    const on = st.view === 'brain' || nav.explored || nav.sel != null;
+    const on = st.view === 'brain' || nav.explored || nav.sel != null || sel.set.size > 0;
     let placed = [];
     if (on && D.N) {
       const always = new Set();
       if (nav.sel != null) { always.add(nav.sel); for (const g of nav.nbrs) always.add(g); }
       const tanH = Math.tan((cam.fov * Math.PI) / 360);
+      // ONE label budget (CN-25.5): quoted (placed already) > selected > focus > most linked;
+      // the Titles layer off keeps only the selection's and the focus's titles
+      // (an answer not yet explored: only the selection's and the focus's titles join its own)
+      const scale = !layers.titles || !(st.view === 'brain' || nav.explored) ? 0 : viewOf(layers) === 'everything' ? 1.4 : 1;
       const cands = semanticCandidates({
         N: D.N, sx: p.sx, sy: p.sy, depth: p.depth, rank: D.rank, dom: D.dom, count: D.domains.map((d) => (d.nodes ? d.nodes.length : 0)),
-        pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, always, skip, limit: 500,
+        pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, always, selected: sel.set, allowanceScale: scale, skip, limit: 500,
       }).map((c) => ({ id: c.g, x: c.x, y: c.y, w: navW(c.g), h: 20 }));
       const obs = obstacles().filter((o) => o.x1 - o.x0 > 0);
-      const res = placeNavLabels({ cands, reserved: reserved.concat(obs, cardRects()), lines, width: w, height: h, budget: titleBudget(w, h), prev: nav.prev, margin: 6 });
+      const base = titleBudget(w, h);
+      const budget = scale > 0 ? titleBudgetFor(base, layers) : Math.min(base, sel.set.size + always.size);
+      const res = placeNavLabels({ cands, reserved: reserved.concat(obs, cardRects()), lines, width: w, height: h, budget, prev: nav.prev, margin: 6 });
       nav.prev = res.prev; placed = res.placed;
     }
     nav.placed = placed;
@@ -1129,7 +1325,8 @@ export async function mountStage(el, o) {
       e.style.transform = 'translate(' + pl.bx.toFixed(1) + 'px,' + pl.by.toFixed(1) + 'px)';
       e.classList.toggle('is-sel', g === nav.sel); e.classList.toggle('is-near', nav.sel != null && g !== nav.sel && nav.nbrs.includes(g));
       e.classList.toggle('is-kfocus', g === nav.sel && nav.kbd);
-      e.classList.toggle('is-dim', nav.sel != null && g !== nav.sel && !nav.nbrs.includes(g)); // the rest dims with its dots
+      e.classList.toggle('is-dim', nav.sel != null && g !== nav.sel && !nav.nbrs.includes(g) && !sel.set.has(g)); // the rest dims with its dots
+      e.classList.toggle('is-picked', sel.set.has(g));
       svg += '<line class="cst-nav-leader" x1="' + pl.leader[0].toFixed(1) + '" y1="' + pl.leader[1].toFixed(1) + '" x2="' + pl.leader[2].toFixed(1) + '" y2="' + pl.leader[3].toFixed(1) + '" style="--cst-c:' + D.domains[D.dom[g]].hex + '"/>';
     });
     for (let k = placed.length; k < labelPool.length; k++) labelPool[k].hidden = true;
@@ -1189,12 +1386,12 @@ export async function mountStage(el, o) {
     if (!withActions) return h;
     h += '<p class="cst-pcard-lit">' + esc(W.linkedLit(nav.nbrs.length)) + '</p><div class="cst-pcard-acts">' +
       button({ kind: 'secondary', size: 'sm', icon: 'page', label: W.NAV.open, attrs: { 'data-cst-act': 'sel-open' } });
+    // owner Q1 (2026-12-06): FREE — it makes the selection this one page and
+    // hands the composer to the host; the composer's button is the ONE priced one
     if (typeof opts.onAskPage === 'function') {
-      let can = true; try { can = typeof opts.canAsk === 'function' ? opts.canAsk(ref) : true; } catch { can = false; }
-      let price = null; try { price = typeof opts.askPrice === 'function' ? opts.askPrice(ref) : null; } catch { price = null; }
-      if (can === false) h += '</div><p class="cst-pcard-note">' + esc(W.askElsewhere(d.label)) + '</p>';
-      else if (price) { try { h += button({ kind: 'secondary', size: 'sm', label: W.NAV.ask, paid: price, disabled: can === 'busy', attrs: { 'data-cst-act': 'sel-ask', 'data-never-pro': '' } }); } catch { /* no readable price: no button */ } h += '</div>'; }
-      else h += '</div>';
+      let can = true; try { can = typeof opts.canAsk === 'function' ? opts.canAsk(ref) : true; } catch { can = true; }
+      h += button({ kind: 'secondary', size: 'sm', label: W.ASK_PAGE, attrs: { 'data-cst-act': 'sel-ask' } }) + '</div>';
+      if (can === false) h += '<p class="cst-pcard-note">' + esc(W.askElsewhere(d.label)) + '</p>';
     } else h += '</div>';
     return h;
   }
@@ -1234,14 +1431,17 @@ export async function mountStage(el, o) {
     const b = e.target.closest('[data-cst-act]'); if (!b || nav.sel == null) return;
     const g = nav.sel; const d = D.domains[D.dom[g]]; const ref = { domain: d.domain, path: D.path[g] };
     if (b.getAttribute('data-cst-act') === 'sel-open' && typeof opts.onPageOpen === 'function') opts.onPageOpen(ref);
-    else if (b.getAttribute('data-cst-act') === 'sel-ask' && typeof opts.onAskPage === 'function' && !b.disabled) opts.onAskPage(ref, D.title[g]);
+    else if (b.getAttribute('data-cst-act') === 'sel-ask' && typeof opts.onAskPage === 'function' && !b.disabled) {
+      setSelectionRefs([ref], { origin: 'map-page' });
+      try { opts.onAskPage(ref, D.title[g]); } catch { /* the host's problem */ }
+    }
   });
 
   // ── selection (CN-24's one-page case) ────────────────────────────────
   function announce(t) { liveEl.textContent = ''; liveEl.textContent = t; }
-  function select(g, o) {
+  function focusOn(g, o) {
     const x = o || {};
-    if (g == null) { clearSelection(); return; }
+    if (g == null) { clearFocus(); return; }
     if (!G || g < 0 || g >= D.N) return;
     const was = nav.sel;
     const nb = neighbourhood(g, D.adj);
@@ -1251,10 +1451,11 @@ export async function mountStage(el, o) {
     if (st.view === 'brain' && was == null) fadeTo(1, MOTION.base * 2);
     fillCard(selCardEl, g, true); loadFirstLine(g);
     const d = D.domains[D.dom[g]];
-    announce(W.announcePage({ title: shownTitle(g), domain: d.label, kind: D.kind[g], linksIn: D.linksIn[g] >= 0 ? D.linksIn[g] : null, neighbours: nav.nbrs.length }));
+    // a click that also changes the selection says the selection (ONE announcement per change)
+    if (!x.quiet) announce(W.announcePage({ title: shownTitle(g), domain: d.label, kind: D.kind[g], linksIn: D.linksIn[g] >= 0 ? D.linksIn[g] : null, neighbours: nav.nbrs.length }));
     driver.wake();
   }
-  function clearSelection() {
+  function clearFocus() {
     if (nav.sel == null) return false;
     nav.sel = null; nav.nbrs = []; nav.kbd = false;
     selCardEl.hidden = true;
@@ -1269,6 +1470,378 @@ export async function mountStage(el, o) {
     applyNavLit();
     if (g != null && g !== nav.sel) { fillCard(hovCardEl, g, false); loadFirstLine(g); } else hovCardEl.hidden = true;
     driver.wake();
+  }
+
+  // ── THE SELECTION (CN-24): a set, white rings, one announcement per change ──
+  const packSel = () => new Set([...sel.set, ...[...sel.away.keys()].map((k) => '~' + k)]);
+  function unpackSel(p) {
+    const set = new Set(); const away = new Map();
+    for (const v of p) {
+      if (typeof v === 'number') { if (v < D.N) set.add(v); continue; }
+      const k = String(v).slice(1); const i = k.indexOf(':');
+      const ref = { domain: k.slice(0, i), path: k.slice(i + 1) };
+      const g = giOf(ref); if (g != null) set.add(g); else away.set(k, ref);
+    }
+    return { set, away };
+  }
+  /** [{ domain, label, count, hex }] in domain order (pages not on the map counted with their domain). */
+  function byDomainOf() {
+    const m = new Map();
+    for (const g of sel.set) { const k = D.dom[g]; m.set(k, (m.get(k) || 0) + 1); }
+    const out = [...m.entries()].sort((a, b) => a[0] - b[0]).map(([k, count]) => ({ domain: D.domains[k].domain, label: D.domains[k].label, count, hex: D.domains[k].hex }));
+    for (const r of sel.away.values()) {
+      let e = out.find((x) => x.domain === r.domain);
+      if (!e) { const d = domainOf(r.domain); e = { domain: r.domain, label: d ? d.label : r.domain, count: 0, hex: d ? d.hex : '#A8A8BC' }; out.push(e); }
+      e.count++;
+    }
+    return out;
+  }
+  function getSelection() {
+    const refs = [...sel.set].sort((a, b) => a - b).map((g) => ({ ...refOfG(g), title: D.title[g] }))
+      .concat([...sel.away.values()].map((r) => ({ domain: r.domain, path: r.path, title: r.title || r.path })));
+    return { refs, count: refs.length, byDomain: byDomainOf().map(({ domain, label, count }) => ({ domain, label, count })), origin: sel.origin, canUndo: sel.undo.size > 0 };
+  }
+  /** The ONE door every selection change goes through: undo entry, the flag
+   *  attribute (one upload), one announcement, the tool bar, the card, the host. */
+  function changeSelection(nextSet, o) {
+    const x = o || {};
+    const nextAway = x.away instanceof Map ? x.away : sel.away;
+    const same = sameSet(nextSet, sel.set) && nextAway.size === sel.away.size && [...nextAway.keys()].every((k) => sel.away.has(k));
+    if (same) return false;
+    if (!x.noUndo) sel.undo.push(packSel());
+    sel.set = nextSet; sel.away = nextAway;
+    if (x.origin !== undefined) sel.origin = x.origin;
+    if (!selCount()) sel.origin = null;
+    computeFlags();
+    announce(W.announceSelection({ count: selCount(), byDomain: byDomainOf(), change: x.change || 'replace', undoKey }));
+    drawTools(); drawSelBox(); drawHead(); drawLegend();
+    if (panelOpen) drawPanel();
+    if (typeof opts.onSelectionChange === 'function') { try { opts.onSelectionChange(getSelection()); } catch { /* the host's problem */ } }
+    driver.wake();
+    return true;
+  }
+  function setSelectionRefs(refs, o) {
+    const x = o || {};
+    const list = Array.isArray(refs) ? refs : [];
+    const set = x.add ? new Set(sel.set) : new Set(); const away = x.add ? new Map(sel.away) : new Map();
+    for (const r of list) {
+      if (!r || typeof r.path !== 'string' || !r.path) continue;
+      const ref = { domain: String(r.domain || st.domain || ''), path: String(r.path), title: r.title ? String(r.title) : undefined };
+      const g = giOf(ref);
+      if (g != null) set.add(g); else away.set(refKey(ref.domain, ref.path), ref);
+    }
+    return changeSelection(set, { away, origin: typeof x.origin === 'string' ? x.origin : 'view', change: x.add ? 'add' : 'replace' });
+  }
+  function clearSel() { return changeSelection(new Set(), { away: new Map(), change: 'clear', origin: null }); }
+  function undoSel() {
+    const p = sel.undo.undo(); if (!p) return false;
+    const u = unpackSel(p);
+    return changeSelection(u.set, { away: u.away, noUndo: true, change: 'undo' });
+  }
+  /** A page's selection flips (a click in Select, Shift-click in Move, X on a number). */
+  function togglePage(g, mode, origin) {
+    if (g == null || g >= D.N) return false;
+    return changeSelection(applyChange(sel.set, [g], mode || 'toggle'), { origin: origin || 'map-click', change: mode === 'remove' ? 'remove' : 'toggle' });
+  }
+
+  // ── the tool (Move · Select) ──────────────────────────────────────────
+  function setTool(t) {
+    if (t !== 'move' && t !== 'select') return false;
+    if (t === tool) return true;
+    tool = t; root.setAttribute('data-tool', tool);
+    if (sel.lasso) cancelLasso();
+    drawTools(); drawSelBox();
+    return true;
+  }
+
+  // ── a click on the map (owner (a), §1) ─────────────────────────────────
+  function clickAt(x, y, keys) {
+    const g = pickAt(x, y);
+    if (g == null) { if (emptyClickAction(tool).clearFocus) clearFocus(); return; }
+    nav.explored = true;
+    const now = performance.now();
+    const second = sel.lastClick && sel.lastClick.g === g && now - sel.lastClick.t < 400; // a double-click's second press
+    sel.lastClick = { g, t: now };
+    const a = clickAction(tool, keys);
+    const mode = keys && keys.alt ? 'remove' : a.select;
+    if (a.focus) focusOn(g, { quiet: !!mode && !second });
+    if (mode && !second) togglePage(g, mode, 'map-click');
+  }
+
+  // ── THE LASSO (Select's drag, or Shift- / ⌥-drag with Move) ─────────────
+  function lassoVisible() {
+    const m = maskOf(layers) & ~bit('muchLinked');
+    const { h } = stageRect(); const tanH = Math.tan((G.camera.fov * Math.PI) / 360);
+    const p = proj; const cnt = D.domains.map((d) => (d.nodes ? d.nodes.length : 1));
+    return (g) => drawnAboveDust(g, {
+      lit: (k) => G.lit[k] > 0 || ((G.flags[k] | 0) & m) !== 0,
+      rank: (k) => D.rank[k], count: (k) => cnt[D.dom[k]],
+      allowance: (k) => (p.depth[k] > 0 ? Math.min(1, labelAllowance(D.domains[D.dom[k]].rw * h / (2 * p.depth[k] * tanH)) * (layers.titles ? (viewOf(layers) === 'everything' ? 1.4 : 1) : 1)) : 0),
+    });
+  }
+  function lassoHitsNow(pts) {
+    const { w, h } = stageRect(); projectAll(G.camera, w, h);
+    return lassoHits({ poly: lassoPolygon(pts), N: D.N, sx: proj.sx, sy: proj.sy, depth: proj.depth, width: w, height: h, visible: lassoVisible() });
+  }
+  function drawLasso() {
+    const L = sel.lasso;
+    if (!L) { lassoEl.innerHTML = ''; lassoLabelEl.hidden = true; return; }
+    const { w, h } = stageRect();
+    const poly = lassoPolygon(L.pts); // drawn as it is read: a straight drag shows its box
+    const d = poly.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ') + (poly.length > 2 ? ' Z' : '');
+    let svg = '<path class="cst-lasso-path" d="' + d + '"/>';
+    const hits = L.hits.length > 600 ? L.hits.slice(0, 600) : L.hits;
+    for (const g of hits) svg += '<circle class="cst-lasso-hit" cx="' + proj.sx[g].toFixed(1) + '" cy="' + proj.sy[g].toFixed(1) + '" r="6"/>';
+    lassoEl.setAttribute('viewBox', '0 0 ' + w + ' ' + h); lassoEl.innerHTML = svg;
+    const bd = countByDomain(L.hits, (g) => D.dom[g]).map((e) => ({ label: D.domains[e.k].label, count: e.count }));
+    lassoLabelEl.innerHTML = '<span class="cst-lasso-count">' + esc(W.lassoLine({ count: L.hits.length, byDomain: bd })) + '</span><span class="cst-lasso-hint">' + esc(W.lassoHint(L.mode)) + '</span>';
+    lassoLabelEl.hidden = false;
+    const last = L.pts[L.pts.length - 1];
+    const lw = lassoLabelEl.offsetWidth || 220; const lh = lassoLabelEl.offsetHeight || 44;
+    const lx = Math.min(Math.max(8, last[0] + 18), w - lw - 8); const ly = Math.min(Math.max(8, last[1] - lh - 14), h - lh - 8);
+    lassoLabelEl.style.transform = 'translate(' + Math.round(lx) + 'px,' + Math.round(ly) + 'px)';
+  }
+  function cancelLasso() {
+    const L = sel.lasso; if (!L) return false;
+    sel.lasso = null;
+    try { space.releasePointerCapture(L.id); } catch { /* gone */ }
+    drawLasso();
+    return true;
+  }
+  space.addEventListener('pointerdown', (e) => {
+    if (e.target !== canvas || !G || tier === 'still' || useStillView() || e.button !== 0 || e.ctrlKey || e.metaKey) return;
+    const mode = lassoMode(tool, { shift: e.shiftKey, alt: e.altKey });
+    if (!mode) return; // a plain drag in Move: the controls turn the map
+    // before the controls see it: a lasso never turns the map
+    e.stopPropagation(); e.preventDefault();
+    if (document.activeElement !== space) space.focus({ preventScroll: true });
+    timing.flight = null; nav.zoom.rem = 0;
+    const [x, y] = local(e);
+    sel.lasso = { mode, pts: [[x, y]], hits: [], id: e.pointerId, keys: { shift: e.shiftKey, alt: e.altKey }, raw: [[x, y]] };
+    try { space.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
+  }, true);
+  space.addEventListener('pointermove', (e) => {
+    const L = sel.lasso; if (!L || e.pointerId !== L.id) return;
+    e.stopPropagation();
+    const [x, y] = local(e);
+    L.raw.push([x, y]);
+    const q = L.pts[L.pts.length - 1];
+    if (Math.hypot(x - q[0], y - q[1]) < 3) return;
+    L.pts.push([x, y]);
+    if (pathLength(L.pts) >= LASSO_MIN_PX) { L.hits = lassoHitsNow(L.pts); drawLasso(); }
+  }, true);
+  space.addEventListener('pointerup', (e) => {
+    const L = sel.lasso; if (!L || e.pointerId !== L.id) return;
+    e.stopPropagation();
+    sel.lasso = null;
+    try { space.releasePointerCapture(L.id); } catch { /* gone */ }
+    drawLasso();
+    if (pathLength(simplifyPath(L.raw, 1)) < LASSO_MIN_PX) { clickAt(L.pts[0][0], L.pts[0][1], L.keys); return; }
+    const hits = lassoHitsNow(L.pts);
+    const next = applyChange(sel.set, hits, L.mode);
+    changeSelection(next, { origin: 'map-lasso', change: L.mode, away: L.mode === 'replace' ? new Map() : sel.away });
+  }, true);
+  space.addEventListener('pointercancel', () => { cancelLasso(); }, true);
+
+  // ── the tool bar: Move · Select · Layers · − / + · "N selected · Clear" ──
+  function toolsHtml() {
+    let seg = segmented({ id: 'csttool', label: W.TOOLS.tool, items: [{ id: 'move', label: W.TOOLS.move }, { id: 'select', label: W.TOOLS.select }], active: tool });
+    seg = seg.replace('data-kit-seg="move">' + esc(W.TOOLS.move) + '</button>', 'data-kit-seg="move" title="' + esc(W.TOOLS.moveTip) + '" aria-keyshortcuts="V">' + esc(W.TOOLS.move) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.moveKey + '</kbd></button>')
+      .replace('data-kit-seg="select">' + esc(W.TOOLS.select) + '</button>', 'data-kit-seg="select" title="' + esc(W.TOOLS.selectTip) + '" aria-keyshortcuts="S">' + esc(W.TOOLS.select) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.selectKey + '</kbd></button>');
+    const n = selCount();
+    // "N selected · Clear": ALWAYS said in Select (also "Nothing selected"); in Move while something is selected
+    const count = tool === 'select' || n > 0
+      ? '<span class="cst-selcount" data-cst-selcount role="status">' + esc(W.selectedCount(n)) + '</span>' + (n > 0 ? button({ kind: 'quiet', size: 'sm', label: W.TOOLS.clear, attrs: { 'data-cst-act': 'tool-clear', 'aria-label': W.TOOLS.clearLabel } }) : '')
+      : '';
+    return '<span class="cst-toolseg">' + seg + '</span>' +
+      button({ kind: 'secondary', size: 'sm', label: W.layersOn(layersOnCount(layers)), attrs: { 'data-cst-act': 'layers', 'aria-expanded': String(panelOpen), 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'L' } }) +
+      '<span class="cst-zoom">' + button({ kind: 'secondary', size: 'sm', label: '−', attrs: { 'data-cst-act': 'zoom-out', 'aria-label': W.NAV.zoomOut } }) + button({ kind: 'secondary', size: 'sm', label: '+', attrs: { 'data-cst-act': 'zoom-in', 'aria-label': W.NAV.zoomIn } }) + '</span>' +
+      (count ? '<span class="cst-selwrap">' + count + '</span>' : '');
+  }
+  function keepFocusIn(el, fn) {
+    const a = el.contains(document.activeElement) ? document.activeElement : null;
+    const key = a ? (a.getAttribute('data-cst-act') || (a.getAttribute('data-kit-seg') ? 'seg:' + a.getAttribute('data-kit-seg') : null) || (a.getAttribute('data-cst-layer') ? 'ly:' + a.getAttribute('data-cst-layer') : null) || (a.id ? '#' + a.id : null)) : null;
+    fn();
+    if (!key || el.contains(document.activeElement)) return;
+    const sel2 = key.startsWith('seg:') ? '[data-kit-seg="' + key.slice(4) + '"]' : key.startsWith('ly:') ? '[data-cst-layer="' + key.slice(3) + '"]' : key.startsWith('#') ? '#' + CSS.escape(key.slice(1)) : '[data-cst-act="' + key + '"]';
+    const f = el.querySelector(sel2);
+    (f || space).focus({ preventScroll: true });
+  }
+  function drawTools() {
+    const html = toolsHtml();
+    if (toolsEl._html === html) return;
+    toolsEl._html = html;
+    keepFocusIn(toolsEl, () => { toolsEl.innerHTML = html; });
+  }
+  wireSegmented(toolsEl, (id) => setTool(id));
+  toolsEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cst-act]'); if (!b) return;
+    const a = b.getAttribute('data-cst-act');
+    if (a === 'layers') openPanel(!panelOpen);
+    else if (a === 'tool-clear') clearSel();
+    else if ((a === 'zoom-in' || a === 'zoom-out') && G) zoomBy(a === 'zoom-in' ? -0.35 : 0.35);
+  });
+
+  // ── the selection card: helpers, Add pages…, Undo, Clear ────────────────
+  let pageOptions = null; let addSeq = 0;
+  // the kit listbox (shared/listbox.js) imports the app shell, so it is loaded
+  // only inside the app (a bare host page — the browser suites' — has none:
+  // there "Add pages…" is not drawn, and the helpers and the lasso still are)
+  let LB = null;
+  if (typeof document !== 'undefined' && document.getElementById('view-root')) {
+    import('../listbox.js').then((m) => { LB = m; selBoxEl._html = ''; drawSelBox(); }).catch(() => { LB = null; });
+  }
+  const isListboxOpen = () => !!(LB && LB.isListboxOpen());
+  const closeAllListboxes = () => { if (LB) LB.closeAllListboxes(); };
+  function helperCounts() {
+    const hp = { answer: 0, readNotQuoted: 0, links: 0, path: 0 };
+    if (st.view === 'answer') {
+      const ans = new Set([...quotedGis(), ...shape.via]);
+      if ([...ans].some((g) => !sel.set.has(g))) hp.answer = ans.size;
+      const q = new Set(quotedGis());
+      hp.readNotQuoted = st.read.filter((g) => !q.has(g) && !sel.set.has(g)).length;
+    } else if (st.view === 'connect') {
+      const gs = st.steps.map(giOf).filter((g) => g != null);
+      if (gs.some((g) => !sel.set.has(g))) hp.path = gs.length;
+    }
+    if (sel.set.size) hp.links = neighboursOf(sel.set, D.adj).length;
+    return hp;
+  }
+  function helperPages(act) {
+    if (act === 'sel-answer') return [...quotedGis(), ...shape.via];
+    if (act === 'sel-read') { const q = new Set(quotedGis()); return st.read.filter((g) => !q.has(g)); }
+    if (act === 'sel-links') return neighboursOf(sel.set, D.adj);
+    if (act === 'sel-path') return st.steps.map(giOf).filter((g) => g != null);
+    return [];
+  }
+  function drawSelBox() {
+    const show = !!G && tier !== 'still' && !useStillView() && (selCount() > 0 || tool === 'select');
+    selBoxEl.hidden = !show;
+    if (!show) return;
+    if (!pageOptions) pageOptions = pageList().map((r) => ({ value: refKey(r.domain, r.path), label: r.title, detail: r.label }));
+    const cfg = { id: 'cst-add-' + (selBoxEl._uid || (selBoxEl._uid = ++addSeq + '-' + Math.floor(Math.random() * 1e6))), options: pageOptions, placeholder: W.SELECTION.addPages, triggerText: W.SELECTION.addPages, ariaLabel: W.SELECTION.addLabel, menuClass: 'cst-add-menu',
+      onChange: (v) => { const k = String(v); const i = k.indexOf(':'); setSelectionRefs([{ domain: k.slice(0, i), path: k.slice(i + 1) }], { origin: 'map-search', add: true }); } };
+    const html = selectCardHtml({ count: selCount(), byDomain: byDomainOf(), helpers: helperCounts(), canUndo: sel.undo.size > 0, addHtml: LB ? LB.renderListboxHtml(cfg) : '' });
+    if (selBoxEl._html === html) return;
+    selBoxEl._html = html;
+    keepFocusIn(selBoxEl, () => { selBoxEl.innerHTML = html; if (LB) LB.mountListbox(cfg); });
+    // under the head band, on the right (an obstacle for the titles)
+    selBoxEl.style.top = navEl.style.top || '12px';
+  }
+  selBoxEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cst-act]'); if (!b || b.disabled) return;
+    const a = b.getAttribute('data-cst-act');
+    if (a === 'sel-undo') undoSel();
+    else if (a === 'sel-clear') clearSel();
+    else if (a.startsWith('sel-')) {
+      const gs = helperPages(a);
+      if (gs.length) changeSelection(applyChange(sel.set, gs, 'add'), { origin: 'map-helper', change: 'add' });
+    }
+  });
+
+  // ── LAYERS (CN-25): the panel, the switches, the facts ─────────────────
+  const FACTS = '/facts';
+  async function ensureFacts() {
+    if (facts.state === 'loading' || facts.state === 'ready' || !D.domains.length) return;
+    facts.state = 'loading'; if (panelOpen) drawPanel();
+    let okN = 0; let tried = 0;
+    await Promise.all(D.domains.filter((d) => d.nodes).map(async (d) => {
+      tried++;
+      const cached = FACTS_CACHE.get(d.domain);
+      const r = await getJson(fetchFn, API + '/' + encodeURIComponent(d.domain) + FACTS, cached ? cached.etag : null);
+      let data = null;
+      if (r.status === 304 && cached) data = cached.data;
+      else if (r.status === 200 && r.data && typeof r.data === 'object') { data = r.data; FACTS_CACHE.set(d.domain, { etag: r.etag || null, data }); }
+      if (data) { okN++; facts.byDomain.set(d.domain, { created: data.created && typeof data.created === 'object' ? data.created : {}, orphans: Array.isArray(data.orphans) ? data.orphans : [], undated: Array.isArray(data.undated) ? data.undated.length : +data.undated || 0, malformed: Array.isArray(data.malformed) ? data.malformed.length : +data.malformed || 0 }); }
+    }));
+    if (destroyed) return;
+    facts.state = okN || !tried ? 'ready' : 'failed';
+    computeMarks(); computeFlags();
+    drawLegend(); drawHead(); if (panelOpen) drawPanel();
+    driver.wake();
+  }
+  function applyLayers(next, fromUser) {
+    const was = maskOf(layers) + ':' + layers.links + ':' + layers.titles + ':' + layers.domains;
+    layers = normalizeLayers(next);
+    if (G) { G.U.uMask.value = maskOf(layers); G.U.uAll.value = layers.links === 'all' ? 1 : 0; } // ONE uniform per toggle
+    if ((layers.orphans || layers.recent !== 'off') && facts.state === 'idle') ensureFacts();
+    if (was !== maskOf(layers) + ':' + layers.links + ':' + layers.titles + ':' + layers.domains) nav.prev = {};
+    drawTools(); drawLegend(); drawHead(); if (panelOpen) drawPanel();
+    if (fromUser && typeof opts.onLayersChange === 'function') { try { opts.onLayersChange(layersState(layers)); } catch { /* the host's problem */ } }
+    driver.wake();
+  }
+  /** What the layers mark, in view now (or on the whole map: { all: true }). */
+  function layerCounts(o) {
+    const all = !!(o && o.all);
+    const none = { read: null, earlier: null, mostLinked: null, orphans: null, recentWeek: null, recentMonth: null };
+    if (!D.N || (!G && !all)) return none;
+    let inV = () => true;
+    if (!all) { const { w, h } = stageRect(); const p = projectAll(G.camera, w, h); inV = (g) => p.depth[g] > 0 && p.sx[g] >= 0 && p.sy[g] >= 0 && p.sx[g] <= w && p.sy[g] <= h; }
+    const cnt = (gs) => { let k = 0; for (const g of gs) if (inV(g)) k++; return k; };
+    const q = new Set(quotedGis());
+    const ready = facts.state === 'ready';
+    return {
+      read: st.view === 'answer' ? cnt(st.read.filter((g) => !q.has(g))) : null,
+      earlier: st.view === 'answer' ? cnt(marks.earlierGis) : null,
+      mostLinked: cnt(marks.most),
+      orphans: ready ? cnt(marks.orphan) : null, recentWeek: ready ? cnt(marks.week) : null, recentMonth: ready ? cnt(marks.month) : null,
+    };
+  }
+  function layerPages(key) {
+    const { w, h } = stageRect(); const p = projectAll(G.camera, w, h);
+    const inV = (g) => p.depth[g] > 0 && p.sx[g] >= 0 && p.sy[g] >= 0 && p.sx[g] <= w && p.sy[g] <= h;
+    const src = key === 'orphans' ? marks.orphan : key === 'mostLinked' ? marks.most : layers.recent === 'month' ? marks.month : marks.week;
+    return [...src].filter(inV);
+  }
+  function drawPanel() {
+    if (!panelOpen) { layersEl.hidden = true; return; }
+    const html = layersPanelHtml({ on: layers, counts: layerCounts(), facts: { state: facts.state, undated: facts.undated }, pro: proOn() });
+    layersEl.hidden = false;
+    const s0 = space.getBoundingClientRect(); const r = navEl.getBoundingClientRect();
+    layersEl.style.top = Math.round((r.height ? r.bottom - s0.top : 52) + 6) + 'px';
+    if (layersEl._html === html) return;
+    layersEl._html = html;
+    keepFocusIn(layersEl, () => { layersEl.innerHTML = html; });
+  }
+  function openPanel(on) {
+    if (on === panelOpen) return;
+    const back = !on && layersEl.contains(document.activeElement);
+    panelOpen = !!on;
+    drawPanel(); drawTools();
+    if (on) { const f = layersEl.querySelector('.kit-seg-opt[aria-checked="true"]') || layersEl.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
+    else if (back) { const b = toolsEl.querySelector('[data-cst-act="layers"]'); (b || space).focus({ preventScroll: true }); }
+    driver.wake();
+  }
+  wireSegmented(layersEl, (id, btn, group) => {
+    const which = group.getAttribute('data-kit-segmented');
+    if (which === 'cstview') { if (id === 'research') applyLayers(RESEARCH, true); else if (id === 'everything') applyLayers(EVERYTHING, true); }
+    else if (which === 'cstlinks') applyLayers({ ...layers, links: id === 'all' ? 'all' : 'answer' }, true);
+    else if (which === 'cstrecent') applyLayers({ ...layers, recent: id === 'month' ? 'month' : 'week' }, true);
+  });
+  layersEl.addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-cst-layer]');
+    if (sw && !sw.disabled) {
+      const k = sw.getAttribute('data-cst-layer');
+      if (k === 'recent') applyLayers({ ...layers, recent: layers.recent === 'off' ? 'week' : 'off' }, true);
+      else if (Object.prototype.hasOwnProperty.call(layers, k) && typeof layers[k] === 'boolean') applyLayers({ ...layers, [k]: !layers[k] }, true);
+      return;
+    }
+    const b = e.target.closest('[data-cst-act="layer-select"]');
+    if (b && G) {
+      const gs = layerPages(b.getAttribute('data-cst-layer-sel'));
+      if (gs.length) changeSelection(applyChange(sel.set, gs, 'add'), { origin: 'map-helper', change: 'add' });
+    }
+  });
+  layersEl.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); openPanel(false); } });
+
+  /** The pages given to markNew() that reached the map: the host hears it once. */
+  function notifyPlaced() {
+    for (const k of marks.newKeys) {
+      if (!D.refIndex.has(k) || marks.placed.has(k)) continue;
+      marks.placed.add(k);
+      const i = k.indexOf(':');
+      if (typeof opts.onNewPlaced === 'function') { try { opts.onNewPlaced({ domain: k.slice(0, i), path: k.slice(i + 1) }); } catch { /* host */ } }
+    }
   }
 
   // ── the camera's moves ───────────────────────────────────────────────
@@ -1342,12 +1915,13 @@ export async function mountStage(el, o) {
    *  the whole brain (the one-page focus is let go); an answer, its numbers
    *  and its lit pages STAY — only "Clear the map" clears them (owner (b)). */
   function wholeView() {
-    clearSelection(); nav.kdom = null; drawDomainFocus();
+    clearFocus(); nav.kdom = null; drawDomainFocus();
     flyWide();
     announce(W.announceLevel('brain', ''));
   }
   /** "Clear the map": the answer is cleared and the camera goes back to the whole brain; the host hears it. */
   function clearMap() {
+    clearSel(); // owner (b): "Clear the map" clears the selection too (the breadcrumb and 0 do not)
     showBrain();
     const cb = typeof opts.onClearMap === 'function' ? opts.onClearMap : typeof opts.onWholeBrain === 'function' ? opts.onWholeBrain : null;
     if (cb) { try { cb(); } catch { /* the host's problem */ } }
@@ -1365,12 +1939,24 @@ export async function mountStage(el, o) {
     if (w0.level === 'domain') { flyWide(); return true; }
     return false;
   }
-  /** Esc: the selection first, then one level out. → handled? */
+  /** Esc, ONE step per press, the same in both tools (§1, select.js escStep):
+   *  a lasso in progress → an open panel → the focus → the selection
+   *  (announced; ⌘Z brings it back) → one level out. → handled? */
   function stepOut() {
-    if (clearSelection()) { announce(W.announceLevel(whereNow().level, whereNow().domain != null ? D.domains[whereNow().domain].label : '')); return true; }
-    if (nav.kdom != null) { nav.kdom = null; drawDomainFocus(); return true; }
-    const moved = stepBack();
-    return moved;
+    const step = escStep({ lasso: !!sel.lasso, panel: panelOpen || !popEl.hidden || isListboxOpen(), focus: nav.sel != null || nav.kdom != null, selection: selCount() > 0 });
+    if (step === 'lasso') return cancelLasso();
+    if (step === 'panel') {
+      if (isListboxOpen()) closeAllListboxes();
+      if (!popEl.hidden) { popEl.hidden = true; const b = tierEl.querySelector('[data-cst-act="tierinfo"]'); if (b) b.setAttribute('aria-expanded', 'false'); }
+      if (panelOpen) openPanel(false);
+      return true;
+    }
+    if (step === 'focus') {
+      if (clearFocus()) { announce(W.announceLevel(whereNow().level, whereNow().domain != null ? D.domains[whereNow().domain].label : '')); return true; }
+      nav.kdom = null; drawDomainFocus(); return true;
+    }
+    if (step === 'selection') return clearSel();
+    return stepBack();
   }
 
   // ── the breadcrumb and the inset follow the camera ───────────────────
@@ -1415,11 +2001,10 @@ export async function mountStage(el, o) {
     if (c) {
       const k = c.getAttribute('data-cst-crumb');
       if (k === 'brain') wholeView(); // camera only (owner (b))
-      else if (k === 'domain') { const dk = Number(crumbsEl.dataset.k); clearSelection(); if (Number.isInteger(dk)) flyDomain(dk); }
+      else if (k === 'domain') { const dk = Number(crumbsEl.dataset.k); clearFocus(); if (Number.isInteger(dk)) flyDomain(dk); }
       return;
     }
-    const z = e.target.closest('[data-cst-act]');
-    if (z && G) zoomBy(z.getAttribute('data-cst-act') === 'zoom-in' ? -0.35 : 0.35);
+    // the tool bar's presses (zoom, Layers, Clear) are its own (toolsEl)
   });
 
   // ── picking ──────────────────────────────────────────────────────────
@@ -1505,14 +2090,15 @@ export async function mountStage(el, o) {
     root.setAttribute('data-view', st.view);
     root.toggleAttribute('data-streaming', st.streaming);
     canvas.hidden = tier === 'still' || tier === null;
-    drawHead(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav();
-    if (tier === 'still' || !G) { navLabelsEl.textContent = ''; labelPool.length = 0; marksSvg.innerHTML = ''; hovCardEl.hidden = true; selCardEl.hidden = true; }
+    drawHead(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav(); drawTools(); drawSelBox();
+    if (tier === 'still' || !G) { navLabelsEl.textContent = ''; labelPool.length = 0; marksSvg.innerHTML = ''; hovCardEl.hidden = true; selCardEl.hidden = true; if (panelOpen) openPanel(false); }
     driver.wake();
   }
 
   // ── the public API ─────────────────────────────────────────────────────
   function resetAnswer() {
     st.read = []; st.readRefs = []; st.readCount = 0; st.quoted = new Map(); st.unlinked = new Set(); st.steps = []; st.bridgeAt = []; shape = { edges: [], via: [], unlinked: [] };
+    marks.titleOnly = []; marks.titleOnlyRefs = [];
     prevPlace = {}; stillPrev = {}; fitKey = null;
     if (G) { G.flare.fill(-100); G.flareAttr.needsUpdate = true; }
     timing.framed = false;
@@ -1555,12 +2141,16 @@ export async function mountStage(el, o) {
     flyTo(frameFor(set), instant ? 0 : MOTION.flight);
     fadeTo(1, 2200);
   }
-  function read(pages) {
+  /** The pages the answer read in full; o.titleOnly: the ones sent by their title only (drawn hollow). */
+  function read(pages, o) {
     if (st.view !== 'answer') return;
     const list = Array.isArray(pages) ? pages : [];
     st.readCount = list.length;
     st.readRefs = list.map((p) => ({ domain: st.domain, path: String(p) }));
     st.read = st.readRefs.map(giOf).filter((g) => g != null);
+    const to = o && Array.isArray(o.titleOnly) ? o.titleOnly : [];
+    marks.titleOnlyRefs = to.map((p) => ({ domain: st.domain, path: String(p) }));
+    marks.titleOnly = marks.titleOnlyRefs.map(giOf).filter((g) => g != null);
     recomputeShape();
     if (G) { applyLit(traceStart()); flareAt(st.read.filter((g) => !isHub(g)).slice(0, 60)); frameAnswer(st.read); }
     paint();
@@ -1625,17 +2215,74 @@ export async function mountStage(el, o) {
     }
     paint();
   }
-  /** Pro's chips (CN-9). Only the keys given change; refs are {domain, path}. */
+  /** Earlier answers' quoted pages in this chat (data only: the Earlier layer draws them). */
+  function setEarlier(refs) {
+    marks.earlierRefs = (Array.isArray(refs) ? refs : []).filter((r) => r && r.path).map((r) => ({ domain: String(r.domain || st.domain || ''), path: String(r.path) }));
+    marks.earlierGis = marks.earlierRefs.map(giOf).filter((g) => g != null);
+    computeFlags(); drawLegend(); if (panelOpen) drawPanel();
+    driver.wake();
+  }
+  /** RETIRED (CN-25: Pro's chips moved into Layers). A thin shim onto
+   *  setLayers + setEarlier while the Ask view still calls it; the integrator
+   *  may delete it once views/chat/map.js no longer does. */
   function setDisplay(d) {
     const x = d && typeof d === 'object' ? d : {};
-    if (typeof x.readPages === 'boolean') st.display.readPages = x.readPages;
-    if (typeof x.allLinks === 'boolean') st.display.allLinks = x.allLinks;
-    if (Array.isArray(x.earlier)) {
-      st.display.earlier = x.earlier.filter((r) => r && r.path).map((r) => ({ domain: String(r.domain || st.domain || ''), path: String(r.path) }));
-      st.display.earlierGis = st.display.earlier.map(giOf).filter((g) => g != null);
-    }
-    if (G) { configureScene(); applyLit(-1); }
-    paint();
+    const next = { ...layers };
+    if (typeof x.readPages === 'boolean') next.read = x.readPages;
+    if (typeof x.allLinks === 'boolean') next.links = x.allLinks ? 'all' : 'answer';
+    if (Array.isArray(x.earlier)) { next.earlier = x.earlier.length > 0 || layers.earlier; setEarlier(x.earlier); }
+    applyLayers(next, false);
+  }
+  /** The page just saved (CN-26): a "new" tick ring; → true when it is on the map now. */
+  function markNew(ref) {
+    if (!ref || !ref.path) return false;
+    const k = refKey(String(ref.domain || st.domain || ''), String(ref.path));
+    marks.newKeys.add(k);
+    const here = D.refIndex.has(k);
+    computeFlags(); drawLegend();
+    if (here) notifyPlaced();
+    else { needsRefresh = true; lastLoad = 0; waitForNew(); }
+    driver.wake();
+    return here;
+  }
+  let newTimer = 0; let newTries = 0;
+  function waitForNew() {
+    if (newTimer || destroyed) return;
+    newTries = 0;
+    newTimer = setInterval(() => {
+      if (destroyed || ![...marks.newKeys].some((k) => !D.refIndex.has(k)) || ++newTries > 40) { clearInterval(newTimer); newTimer = 0; return; }
+      refresh();
+    }, 15000);
+    refresh();
+  }
+  /** A key for the layout this computer holds: a saved camera is exact only on the same layout. */
+  function layoutKey() {
+    let hsh = 2166136261;
+    const str = D.domains.map((d) => d.domain + '=' + ((LAYOUT_CACHE.get(d.domain) || {}).etag || (d.nodes ? d.nodes.length : 'x'))).join('|');
+    for (let i = 0; i < str.length; i++) { hsh ^= str.charCodeAt(i); hsh = Math.imul(hsh, 16777619) >>> 0; }
+    return 'L1-' + hsh.toString(16) + '-' + D.N;
+  }
+  function cameraState() {
+    if (!G) return null;
+    const r = (v) => Math.round(v * 1000) / 1000;
+    return { key: layoutKey(), pos: G.camera.position.toArray().map(r), target: G.controls.target.toArray().map(r) };
+  }
+  /** A saved camera: exact when the layout key is the same, else false (the host fits instead). */
+  function setCamera(cam) {
+    if (!G || !cam || cam.key !== layoutKey() || !Array.isArray(cam.pos) || !Array.isArray(cam.target)) return false;
+    if (![...cam.pos, ...cam.target].every((v) => Number.isFinite(v))) return false;
+    timing.framed = true; fitKey = 'camera';
+    nav.zoom.rem = 0; timing.turnUntil = 0;
+    flyTo({ pos: new THREE.Vector3().fromArray(cam.pos), target: new THREE.Vector3().fromArray(cam.target) }, 0);
+    return true;
+  }
+  /** §5.3's four zooms: 'brain' | 'domain' | 'neighbourhood' | 'page'. */
+  function zoomLevel() {
+    if (!G) return 'brain';
+    const w0 = whereNow();
+    let a = 0;
+    if (w0.domain != null && D.domains[w0.domain]) { const d = D.domains[w0.domain]; a = labelAllowance(d.rw * pxPerUnit(G.camera.position.distanceTo(G.controls.target), G.camera.fov, stageRect().h)); }
+    return zoomLevelOf(w0.level, a);
   }
   /** Every page on the map (Connect's pickers): domain order, then the layout's. */
   function pageList() {
@@ -1675,6 +2322,7 @@ export async function mountStage(el, o) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    if (newTimer) { clearInterval(newTimer); newTimer = 0; }
     driver.destroy();
     if (ro) ro.disconnect();
     disposeScene();
@@ -1711,7 +2359,7 @@ export async function mountStage(el, o) {
       const t = (nav.sel == null && nav.kdom == null)
         ? ts.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
         : nextInDirection(from, arrow, ts);
-      if (t && t.g != null) { nav.explored = true; select(t.g, { kbd: true }); }
+      if (t && t.g != null) { nav.explored = true; focusOn(t.g, { kbd: true }); }
       else if (t && t.k != null) { nav.kdom = t.k; drawDomainFocus(); const d = D.domains[t.k]; announce(W.announceDomain(d.label, d.count)); }
     } else if (e.key === 'Enter') {
       if (nav.sel != null && typeof opts.onPageOpen === 'function') { const d = D.domains[D.dom[nav.sel]]; opts.onPageOpen({ domain: d.domain, path: D.path[nav.sel] }); }
@@ -1719,7 +2367,13 @@ export async function mountStage(el, o) {
       else return;
     } else if (e.key === 'Escape') {
       if (!stepOut()) return;
-    } else if (e.key === '+' || e.key === '=') zoomBy(-0.3);
+    } else if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
+      // ⌘Z / Ctrl+Z: the selection steps back (the map only, when it has the focus)
+      if (!undoSel()) return;
+    } else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'v' || e.key === 'V')) setTool('move');
+    else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 's' || e.key === 'S')) setTool('select');
+    else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'l' || e.key === 'L')) openPanel(!panelOpen);
+    else if (e.key === '+' || e.key === '=') zoomBy(-0.3);
     else if (e.key === '-' || e.key === '_') zoomBy(0.3);
     else if (e.key === '0') wholeView(); // camera only (owner (b)): the answer, its numbers and lit pages stay
     else return;
@@ -1747,17 +2401,17 @@ export async function mountStage(el, o) {
     const d0 = down; down = null;
     if (!d0 || !G || d0[2] !== 0 || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > NAV.clickPx) return;
     const [x, y] = local(e);
-    const g = pickAt(x, y);
-    // a click SELECTS a page (its links lit, a card with Open); a click on
-    // empty space clears the selection (CN-24 may keep it: one line here)
-    if (g != null) { nav.explored = true; select(g); } else clearSelection();
+    // owner (a): in Move a click FOCUSES a page (its links lit, its card); a
+    // click on empty space clears the focus only — never the selection.
+    // (Select's clicks, and Shift- / ⌥-clicks, come through the lasso: clickAt.)
+    clickAt(x, y, { shift: e.shiftKey, alt: e.altKey });
   });
   canvas.addEventListener('dblclick', (e) => {
     if (!G) return;
     e.preventDefault();
     const [x, y] = local(e);
     const g = pickAt(x, y);
-    if (g != null) { select(g); flyToPage(g); } else stepBack();
+    if (g != null) { focusOn(g); flyToPage(g); } else stepBack();
   });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => resize()) : null;
   if (ro) ro.observe(space);
@@ -1770,11 +2424,28 @@ export async function mountStage(el, o) {
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
     showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, setDisplay, pageList, refresh, refreshCard,
+    // CN-24 · CN-25 (Amendment 5 §3.7)
+    setSelection: (refs, o) => { setSelectionRefs(refs, o); return getSelection(); },
+    getSelection: () => getSelection(),
+    clearSelection: () => clearSel(),
+    undoSelection: () => undoSel(),
+    setTool: (t) => setTool(t),
+    get tool() { return tool; },
+    setLayers: (state) => applyLayers(state, false),
+    get layers() { return layersState(layers); },
+    layerCounts: (o) => layerCounts(o),
+    get zoomLevel() { return zoomLevel(); },
+    cameraState: () => cameraState(),
+    setCamera: (cam) => setCamera(cam),
+    markNew: (ref) => markNew(ref),
+    setEarlier: (refs) => setEarlier(refs),
+    /** "Clear the map" from a host that draws its own head: the answer AND the selection. */
+    clearMap: () => clearMap(),
     /** Camera only: back to the whole brain, the answer stays (the breadcrumb, key 0). */
     wholeView: () => wholeView(),
     /** CN-23: select a page ({domain, path}; null clears), fly to one, step out (Esc). */
-    select: (ref) => { if (ref == null) { clearSelection(); return true; } const g = giOf(ref); if (g == null) return false; select(g); return true; },
-    flyTo: (ref) => { const g = giOf(ref); if (g == null) return false; select(g); flyToPage(g); return true; },
+    select: (ref) => { if (ref == null) { clearFocus(); return true; } const g = giOf(ref); if (g == null) return false; focusOn(g); return true; },
+    flyTo: (ref) => { const g = giOf(ref); if (g == null) return false; focusOn(g); flyToPage(g); return true; },
     stepOut: () => stepOut(),
     get selection() { return nav.sel == null ? null : { domain: D.domains[D.dom[nav.sel]].domain, path: D.path[nav.sel], neighbours: nav.nbrs.map((g) => ({ domain: D.domains[D.dom[g]].domain, path: D.path[g] })) }; },
     get tier() { return tier; },
@@ -1790,8 +2461,11 @@ export async function mountStage(el, o) {
         nav: {
           level: nav.where.level, domain: nav.where.domain != null && D.domains[nav.where.domain] ? D.domains[nav.where.domain].domain : null,
           sel: nav.sel, nbrs: nav.nbrs.slice(), hover: nav.hover, focusPage: nav.focusPage, zooming: !!nav.zoom.rem, explored: nav.explored,
+          picked: [...sel.set].sort((a, b) => a - b), away: sel.away.size, tool, lasso: !!sel.lasso, panel: panelOpen, mask: G ? G.U.uMask.value : null, allLinks: G ? G.U.uAll.value : null,
+          flags: (g) => (G ? G.flags[g] : null), drawn: drawnNow(), facts: facts.state, zoomLevel: zoomLevel(),
           labels: nav.placed.map((p) => ({ g: p.id, title: shownTitle(p.id), x: p.x, y: p.y, box: [p.bx, p.by, p.w, p.h], leader: p.leader })),
-          lit: G ? [...G.lit.keys()].filter((g) => G.lit[g] > 0) : [],
+          // drawn lit: the lit attribute, or a read / earlier / quoted / title-only bit the mask draws
+          lit: G ? (() => { const m = (G.U.uMask.value | 0) & (bit('read') | bit('earlier') | bit('quoted') | bit('titleOnly')); return [...G.lit.keys()].filter((g) => G.lit[g] > 0 || ((G.flags[g] | 0) & m) !== 0); })() : [],
           target: G ? G.controls.target.toArray() : null,
           /** a page's dot on screen now (a test's measuring stick) */
           /** the camera's distance to a page ({domain, path}) or to a point [x, y, z] */
