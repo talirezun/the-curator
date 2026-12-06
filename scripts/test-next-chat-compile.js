@@ -77,6 +77,7 @@
  * an extractable named function.
  */
 
+import * as SAVE_A6 from '../src/public/next/views/chat/save-menu.js';
 import { fmtSize } from '../src/public/next/shared/format.js';
 import './test-helpers/chat-globals.js'; // v4.5.0: the real focusOffBody, visible to lifted chat.js task functions
 import { readFileSync, readdirSync } from 'node:fs';
@@ -937,7 +938,8 @@ section('6b. updateCompileButtonBusy() — the compile lock is owned by the RUN'
   eq(lock.state.compileOwner, null, 'and the owner slot is cleared for the next run');
   eq(lock.state.compilePct, 0, 'and pct resets on release');
   eq(btn.disabled, false, 're-enabling the button');
-  eq(lbl.textContent, 'Save to wiki', 'and restoring the idle label');
+  // Amendment 6: Save ▾'s idle label is "Save"
+  eq(lbl.textContent, 'Save', 'and restoring the idle label');
 
   // Absent DOM (user is on another view mid-compile): state still publishes,
   // nothing throws.
@@ -1174,9 +1176,12 @@ section('6e. state.compileLabel is gone — no field written by two places and r
 
   // renderCompileButtonHtml and the live fast path must produce the SAME
   // label text, which is why there was nothing for a label field to add.
+  // Amendment 6 (ASK-2): renderCompileButtonHtml draws Save ▾ through
+  // views/chat/save-menu.js saveTriggerHtml, which builds the same words.
   const renderBtnSrc = extractFunction(chatCode, 'renderCompileButtonHtml');
-  ok(/'Saving… ' \+ Math\.round\(state\.compilePct \|\| 0\) \+ '%'/.test(renderBtnSrc),
-    'renderCompileButtonHtml builds "Saving… NN% (v4.5.0; was Compiling…)" from state.compilePct');
+  const saveSrc = readFileSync(new URL('../src/public/next/views/chat/save-menu.js', import.meta.url), 'utf8');
+  ok(/saveTriggerHtml\(\{ busy: !!state\.compileBusy, pct: state\.compilePct \|\| 0/.test(renderBtnSrc) && /'Saving… ' \+ Math\.round\(/.test(saveSrc),
+    'renderCompileButtonHtml builds "Saving… NN%" from state.compilePct (through save-menu.js)');
   ok(/'Saving… ' \+ Math\.round\(pct \|\| 0\) \+ '%'/.test(busySrc),
     'and the live fast path builds the identical string from its pct argument');
 
@@ -1741,8 +1746,9 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
 
 // ── c. no key → disabled, never hidden ────────────────────────────────────
 function buildButtonSandbox(stateExtra) {
-  return new Function('stateExtra', `
+  return new Function('stateExtra', 'saveTriggerHtml', `
     const COMPILE_MIN_USER_MESSAGES = 1;
+    const saveMenu = null;
     const state = Object.assign({
       activeConversationId: 'conv-1', compileBusy: false, compilePct: 0,
       thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }],
@@ -1754,43 +1760,35 @@ function buildButtonSandbox(stateExtra) {
     ${extractFunction(chat, 'compileCaptionText')}
     ${extractFunction(chat, 'compileControlHtml')}
     return { state, renderCompileButtonHtml, compileControlHtml };
-  `)(stateExtra || {});
+  `)(stateExtra || {}, SAVE_A6.saveTriggerHtml);
 }
 {
+  // Amendment 6 (ASK-2): Save ▾ is NEVER disabled by a missing key — Copy as
+  // Markdown is free, and the key line with its door is said INSIDE the menu
+  // (both modes; scripts/test-ask-save-menu.js). Retired by name: "and it
+  // carries the kit's disabled attributes, described by the no-key line",
+  // "with exactly one `disabled`" (no key) and "and renderMain paints it into
+  // its host under the head".
   const attrs = aiRun.aiActionDisabledAttrs(NO_KEY_RUNS_ON, 'chat-compile-runline');
   const line = aiRun.renderRunsOn(NO_KEY_RUNS_ON, { id: 'chat-compile-runline' });
   const sb = buildButtonSandbox({ compileKeyAttrs: attrs, compileKeyLineHtml: line });
   const btn = sb.renderCompileButtonHtml();
-  ok(btn.includes('id="chat-compile-btn"'), 'NO KEY: the Compile button is still rendered — disabled, NEVER hidden');
-  ok(/ disabled aria-disabled="true" aria-describedby="chat-compile-runline"/.test(btn),
-    'and it carries the kit\'s disabled attributes, described by the no-key line');
-  eq((btn.match(/ disabled/g) || []).length, 1, 'with exactly one `disabled`');
-  // v3.72.0 (P3, M2): Compile moved into the VIEW HEADER's action slot, and
-  // shared/text.js drops that slot WHOLE when it holds a <p> (safeActions).
-  // The no-key line IS a <p>, so it cannot ride inside the group any more —
-  // renderMain paints it into its own host directly under the header. Both
-  // halves are held: the group carries no <p>, and the host carries the line.
+  ok(btn.includes('id="chat-compile-btn"'), 'NO KEY: Save ▾ is still rendered — NEVER hidden');
+  ok(!/ disabled/.test(btn) && /aria-describedby="chat-compile-caption"/.test(btn), 'and it stays pressable, described by its caption (the key line waits in its menu)');
   const group = sb.compileControlHtml();
   ok(!/<p[\s>]/.test(group),
-    'the Compile group carries NO <p> — the header would drop the whole action slot (and Compile with it) if it did');
+    'the Save group carries NO <p> — the header would drop the whole action slot (and Save with it) if it did');
   const { renderViewHeader } = await import('../src/public/next/shared/text.js');
   ok(!/chat-compile-btn/.test(renderViewHeader({ title: 'T', actionsHtml: group + sb.state.compileKeyLineHtml })) &&
      /chat-compile-btn/.test(renderViewHeader({ title: 'T', actionsHtml: group })),
-    'CONTROL: that drop is real — the header renders Compile from the group alone and loses it when the line rides along');
+    'CONTROL: that drop is real — the header renders Save from the group alone and loses it when the line rides along');
   ok(/<p class="ai-run" role="note" id="chat-compile-runline">/.test(sb.state.compileKeyLineHtml),
-    'the no-key line exists, with the id the button names');
-  // v4.5.0: the head is the kit's page anatomy (views/chat/page.js
-  // chatHeadHtml), which draws `lineHtml` into the same host id under it.
-  const pageSrc = readFileSync(new URL('../src/public/next/views/chat/page.js', import.meta.url), 'utf8');
-  ok(/lineHtml: action \? \(state\.compileKeyLineHtml \|\| ''\) : ''/.test(chat) &&
-     /'<div class="chp-head-line" id="chat-compile-keyline-host">' \+ \(x\.lineHtml \|\| ''\) \+ '<\/div>'/.test(pageSrc),
-    'and renderMain paints it into its host under the head, only when the Save to wiki group exists');
+    'the no-key line exists, with its id');
   ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an AI provider key · Add one in AI model & keys'),
     'reading the kit\'s no-key words');
   ok(/data-ai-run-door="keys"/.test(sb.state.compileKeyLineHtml), 'and carrying the one door');
-  // busy wins, one `disabled`
   sb.state.compileBusy = true;
-  eq((sb.renderCompileButtonHtml().match(/ disabled/g) || []).length, 1, 'busy AND no key still prints ONE `disabled`');
+  eq((sb.renderCompileButtonHtml().match(/ disabled/g) || []).length, 1, 'busy prints ONE `disabled` (one save at a time)');
 
   const fine = buildButtonSandbox({});
   ok(!/disabled/.test(fine.renderCompileButtonHtml()), 'a key present (or not yet asked) → an ENABLED button — never a guessed fault');
@@ -1817,6 +1815,7 @@ async function driveAvailability(fetchImpl) {
   };
   const sb = new Function('document', 'fetch', 'renderRunsOn', 'aiActionDisabledAttrs', `
     const state = { compileKeyAttrs: '', compileKeyLineHtml: '', compileBusy: false };
+    const saveMenu = null;
     let compilePrepping = false;
     const COMPILE_RUNLINE_ID = 'chat-compile-runline';
     function isCurrentMount() { return true; }
@@ -1828,35 +1827,36 @@ async function driveAvailability(fetchImpl) {
   return { sb, btn, btnAttrs, group };
 }
 {
+  // Amendment 6 (ASK-2): the availability answer is STATE for Save ▾'s menu
+  // (its priced items disabled, the key line said inside it); the trigger is
+  // never disabled by it. Retired by name: "ai-available says runsOn.needsKey →
+  // the LIVE button is disabled in place", "described by the no-key line",
+  // "and the line is inserted under it", the legacy and CONTROL disable pins,
+  // and "a run ending while no key exists leaves Compile disabled".
   const r = await driveAvailability(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ available: false, reason: 'No LLM API key found.', runsOn: NO_KEY_RUNS_ON }) }));
-  eq(r.btn.disabled, true, 'ai-available says runsOn.needsKey → the LIVE button is disabled in place (no repaint)');
-  eq(r.btnAttrs['aria-describedby'], 'chat-compile-runline', 'described by the no-key line');
-  ok(r.group.html.includes('Needs an AI provider key'), 'and the line is inserted under it');
-  ok(/ disabled aria-disabled/.test(r.sb.state.compileKeyAttrs), 'state carries the markup the next full render reads');
+  eq(r.btn.disabled, false, 'ai-available says runsOn.needsKey → Save ▾ stays pressable (Copy as Markdown is free)');
+  ok(/ disabled aria-disabled/.test(r.sb.state.compileKeyAttrs) && /Needs an AI provider key/.test(r.sb.state.compileKeyLineHtml), 'state carries the no-key fact the menu says');
+  eq(r.group.html, '', 'and nothing is inserted under the head');
 
   const legacy = await driveAvailability(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ available: false, reason: 'No LLM API key found.' }) }));
-  eq(legacy.btn.disabled, true, 'a pre-v3.67.0 answer (`available:false`, no runsOn) is the SAME fact and reads the same');
+  ok(/ disabled/.test(legacy.sb.state.compileKeyAttrs), 'a pre-v3.67.0 answer (`available:false`, no runsOn) is the SAME fact and reads the same');
 
   const keyed = await driveAvailability(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ available: true, provider: 'gemini', model: 'gemini-2.5-flash-lite', runsOn: { ...PRICED_RUNS_ON, inputTokens: undefined } }) }));
-  eq(keyed.btn.disabled, false, 'a key present → enabled');
-  eq(keyed.sb.state.compileKeyLineHtml, '', 'and no resting line (the run line lives in the confirm, where the estimate is)');
+  eq(keyed.sb.state.compileKeyAttrs, '', 'a key present → no no-key state');
+  eq(keyed.sb.state.compileKeyLineHtml, '', 'and no resting line (the run line is the menu\'s, from the estimate)');
 
   const blip = await driveAvailability(() => Promise.reject(new Error('network down')));
-  eq(blip.btn.disabled, false, 'a failed request leaves Compile ENABLED — a network blip is not "no key"');
-  eq(blip.sb.state.compileKeyAttrs, '', 'and publishes nothing');
+  eq(blip.sb.state.compileKeyAttrs, '', 'a failed request publishes nothing — a network blip is not "no key"');
 
   const http500 = await driveAvailability(() => Promise.resolve({ ok: false, json: () => Promise.resolve({}) }));
-  eq(http500.btn.disabled, false, 'a non-OK answer is not "no key" either');
+  eq(http500.sb.state.compileKeyAttrs, '', 'a non-OK answer is not "no key" either');
 
-  // key added later (Settings, then back): the state lifts in place.
   keyed.sb.applyCompileRunsOn(NO_KEY_RUNS_ON);
-  eq(keyed.btn.disabled, true, 'CONTROL: the same sandbox does disable on a no-key answer');
+  ok(/ disabled/.test(keyed.sb.state.compileKeyAttrs), 'CONTROL: the same sandbox does publish a no-key answer');
   keyed.sb.applyCompileRunsOn(PRICED_RUNS_ON);
-  eq(keyed.btn.disabled, false, 'and re-enables once a key exists — no stale disabled state');
-  eq(keyed.btnAttrs['aria-describedby'], 'chat-compile-caption',
-    'with the no-key description replaced by the button\'s own caption (v3.72.0: the caption is visually hidden, still its description)');
+  eq(keyed.sb.state.compileKeyAttrs, '', 'and lifts it once a key exists — no stale no-key state');
 }
-// updateCompileButtonBusy releases to the no-key state, not to enabled.
+// updateCompileButtonBusy releases Save ▾ to enabled (the menu says no key).
 {
   const btn = { disabled: true };
   const sb = new Function('btn', `
@@ -1866,7 +1866,7 @@ async function driveAvailability(fetchImpl) {
     return { updateCompileButtonBusy };
   `)(btn);
   sb.updateCompileButtonBusy(7, false, 0);
-  eq(btn.disabled, true, 'a run ending while no key exists leaves Compile disabled rather than re-enabling it');
+  eq(btn.disabled, false, 'a run ending releases Save ▾ (with no key its menu says so and disables the priced items)');
 }
 
 // ── d. after the run: the spent line in the card ──────────────────────────

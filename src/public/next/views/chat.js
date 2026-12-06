@@ -2562,7 +2562,7 @@ function updateCompileButtonBusy(owner, busy, pct) {
   state.compilePct = busy ? (pct || 0) : 0;
   if (!busy) state.compileOwner = null;
   const btn = document.getElementById('chat-compile-btn');
-  const labelEl = saveLabelEl(btn);
+  const labelEl = document.getElementById('chat-compile-btn-label');
   // Amendment 6: Save ▾ is pressable whenever no save runs (no key is said
   // inside its menu, and Copy as Markdown is free).
   if (btn) btn.disabled = busy;
@@ -2789,17 +2789,11 @@ let compilePrepping = false;
 // and for the same reason: a domain switch may already have replaced this DOM.
 function setCompilePrepUi(on) {
   const btn = document.getElementById('chat-compile-btn');
-  const labelEl = saveLabelEl(btn);
+  const labelEl = document.getElementById('chat-compile-btn-label');
   if (btn) btn.disabled = on;
   if (labelEl) labelEl.textContent = on ? 'Checking cost…' : 'Save';
 }
 
-/** Save ▾'s label: the kit button's own text span (its last direct child span). */
-function saveLabelEl(btn) {
-  if (!btn || typeof btn.querySelectorAll !== 'function') return null;
-  const spans = btn.querySelectorAll(':scope > span');
-  return spans.length ? spans[spans.length - 1] : null;
-}
 
 function providerDisplayLabel(provider) {
   if (provider === 'gemini') return 'Gemini';

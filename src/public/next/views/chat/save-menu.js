@@ -74,7 +74,9 @@ export function shapeOrder(def) {
  */
 export function saveTriggerHtml(o) {
   const x = o || {};
-  return button({
+  // the label span carries its id, so the run's progress ("Saving… 42%") is
+  // written into it in place (views/chat.js updateCompileButtonBusy)
+  return markLabel(button({
     kind: 'secondary', size: 'md', icon: 'pull',
     label: x.busy ? SAVE_WORDS.saving(x.pct) : SAVE_WORDS.trigger,
     id: 'chat-compile-btn', disabled: !!x.busy,
@@ -85,7 +87,11 @@ export function saveTriggerHtml(o) {
       'aria-controls': 'chat-save-menu',
       'aria-describedby': 'chat-compile-caption',
     },
-  });
+  }));
+}
+function markLabel(html) {
+  const i = html.lastIndexOf('<span>');
+  return i === -1 ? html : html.slice(0, i) + '<span id="chat-compile-btn-label">' + html.slice(i + 6);
 }
 
 /**
