@@ -1348,7 +1348,7 @@ Stated plainly rather than left for you to discover.
 | **"On, hide the Dock icon" does not hide the Dock icon.** | The macOS call that hides it has a *return* transition that is reported broken in exactly the way this would depend on, and it could not be tested here. So the app keeps your setting and does the safe half: menu bar icon on, Dock icon left alone |
 | **The only way to discover it is Settings.** | The app does not offer it to you when your agent memory starts filling up. That was designed and not built |
 | **The pulse does not re-time when you hover.** | The rows do; the strip is the picture from the last time the store was read |
-| **A row click opens the project, not the work-stream.** | You land on Projects at the right project, and pick the save from the **Handoffs** tab's timeline, **Older handoffs** or **Every save** there — which is why the row's submenu offers to [put the work-stream on your clipboard](#what-a-row-can-do) instead |
+| **A row click opens the project, not the work-stream.** | You land on Projects at the right project, and pick the save from the **Handoffs** tab's timeline, **Earlier work** or **Every save** there — which is why the row's submenu offers to [put the work-stream on your clipboard](#what-a-row-can-do) instead |
 | **The row and submenu structure has never been opened on a real Mac.** | That macOS draws a two-level submenu on a menu bar item at all (row › Other work-streams › actions), that the items appear where expected, and that **Copy** actually lands on the clipboard while the menu is dismissing, are all unproven here — Electron is not something the tests can run. The composing is executed and checked; the interaction is not |
 | **macOS 14 or later is assumed for the second line under each row.** | It needs 14.4. On an older macOS it may simply not draw — in which case the project, tool and age, which are on the *first* line, are still there. This degradation has not been observed |
 
@@ -1683,7 +1683,7 @@ screen and the word on disk](#the-word-on-screen-and-the-word-on-disk).
 │ Handoffs · last 7 days                                                        │
 │   Mac mini     ●──●────●●──────◉ ┊ now      (every dot opens that save)       │
 │   MacBook Pro  ──●─────────●──── ┊                                            │
-│ Older handoffs (3)                                                       ›    │
+│ Earlier work (3)                                                       ›    │
 │ Every save   41 saves = 4 handoffs kept in full + 37 replaced …          ›    │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -1783,7 +1783,7 @@ The sidebar, the header and the tab always show the same count.
 
 | Tab | Simple shows | Pro adds |
 |---|---|---|
-| **Handoffs** | **Needs you** (above). **Latest handoff** as a compact card — the harness's monogram, computer and age, the headline, one line and counts such as *"3 next steps · 1 open question · 2 more parts"* — which opens the **Latest handoff** drawer. Lines from the card flow into **Who can continue on this computer**: one pick per agent harness with a state word — **✓ Resumes**, **◆** a reason word, or **○ Not connected here** (with a quiet **Connect…**). Then the saves timeline **Handoffs · last 7 days** (the tab's picture; every dot opens that save), with a short legend: *a save writes the latest handoff of that agent harness on that computer; the one it replaces keeps only its headline*. Then two rows: **Older handoffs (N)** — the latest handoff of earlier work, kept in full, grouped by agent harness (*"the latest handoff of earlier work · kept in full · Claude app 41 · Antigravity 3"*) — and **Every save**, which says what was kept (*"817 saves = 48 handoffs kept in full (3 latest + 45 older) + 769 replaced (headline only) · 2 computers"*) and opens a table of every save in the range | **7 days · 30 days · All** on the timeline; one lane per agent harness × computer instead of one per computer; **saves per day** under the axis; the name each save was saved under, in the save drawers |
+| **Handoffs** | **Needs you** (above). **Latest handoff** as a compact card — the harness's monogram, computer and age, the headline, one line and counts such as *"3 next steps · 1 open question · 2 more parts"* — which opens the **Latest handoff** drawer. Lines from the card flow into **Who can continue on this computer**: one pick per agent harness with a state word — **✓ Resumes**, **◆** a reason word, or **○ Not connected here** (with a quiet **Connect…**). Then the saves timeline **Handoffs · last 7 days** (the tab's picture; every dot opens that save), with a short legend: *a save writes the latest handoff of that agent harness on that computer; the one it replaces keeps only its headline*. Then two rows: **Earlier work (N)** — the latest handoff of earlier work, kept in full, grouped by agent harness (*"the latest handoff of earlier work · kept in full · Claude app 41 · Antigravity 3"*) — and **Every save**, which says what was kept (*"817 saves = 48 handoffs kept in full (3 latest + 45 older) + 769 replaced (headline only) · 2 computers"*) and opens a table of every save in the range | **7 days · 30 days · All** on the timeline; one lane per agent harness × computer instead of one per computer; **saves per day** under the axis; the name each save was saved under, in the save drawers |
 | **Agent harnesses** | **One grid: agent harness × computer** — this computer first, then each of your other computers *"as of its last backup, ‹age›"*. A cell is one mark and one word: **✓ Resumes**, a ◆ reason (*Instructions old*) with **Fix it in Handoffs ›** (the fix lives once, in the Handoffs tab's **Needs you**), or **Set up later · ‹reason›** for a harness not in use on this computer (no ◆; **I use it** in its drawer brings the ◆ back); under it **● in use now**, *open now* or *used ‹age›*. **The Claude app** is one row, with *Code tab* under its name: its Code tab is an agent harness that resumes from Claude Code's handoffs; its chat is never a row here (v4.13.0). A **Claude Code** row (the Terminal, VS Code, JetBrains) is shown only when its own setup is found on this computer or it was used here; otherwise one quiet line says *"Claude Code in the Terminal, VS Code or JetBrains: not set up here"*. Another computer's cell says only what its saves prove — *"Saved 25 min ago · setup not known here"* or *"No save there"*; when that harness has a newer save from there on GitHub that is not here yet, the cell says so, and **Back up now** brings it in — and the line under the grid says: *"For other computers we only know what they saved — not their setup."* A harness's name opens its drawer (its four checks, what other computers' saves prove). **This project's instructions**: file chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer. Notices: files only on this computer (**Back up now**) and what does not travel. Full chapter: [§13e](#13e-the-setup-check-in-the-app) | Under the grid, the steps table with *"checked … ago"* and **Check again**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*). *Can't check here* is a marker with an **ⓘ** that says why — for example, the skills can be in your Claude account, which The Curator can't read — and, when the harness resumes anyway, *It still resumes: it saved from here.* No prose in a cell. Since v4.13.0 the table has **no "Another computer" column and no "Next session" column**: the grid above says both, per computer, by name. **Skills on this Mac** (one row per skills folder, which harnesses read it, **Up to date** / **Skills old**) |
 | **What they read** | **What they read at the start** — the picture to scale, *measured just now*, with **Window size** chips and **Change window or budget…**; then three rows, each opening the drawer on the right with the row kept selected: **Brief** · **Foundational documents** (**Add a document…**) · **Your brain and Team's brain** (**Add a brain…**) | Token figures instead of words; nothing else is Pro-only |
 
@@ -1841,7 +1841,7 @@ in place.
 | **This project's instructions** | The file chips and the **›** on Agent harnesses | The line under the title counts the files by state (*"1 old · 1 missing"*, *"2 current"*). When a file is old, the update comes **first**, above the files: the **"Update AGENTS.md · 3 steps"** rail and its one main button (see below). Then one group per file (*"Read by Codex · the project's git"*) with its word and the difference fold (a one-sentence line summary in Simple; the word-level runs in Pro); a **Project folder** group (**Change folder** / **Set the folder…**). Each file says whether it is *saved in the project* (and sent to GitHub) — never git's "committed". The update rail: **Copy the instructions** → **Replace the old Curator part** (keep your own lines) → **Save the change to the project**. Buttons: **Copy the instructions** (primary) and **Copy a message for your agent harness** — a message asking the harness to replace only the old Curator part, keep your lines, keep the block at the top, then commit and push, with the current instructions appended. **The app never writes the file** |
 | **Latest handoff** | The Latest handoff card | Every part of the handoff, and how many earlier saves that agent harness made. **Delete this handoff and its journal…** on the left (it asks first), **Copy "continue" prompt** on the right. The full reader is [Reading a handoff](#reading-a-handoff) |
 | **A save** | A dot on the timeline, a row in **Every save** | *"Latest handoff · kept in full"* or *"Older handoff · only its headline is kept"*, then **This save**: who, where, when. A dot that holds several saves close together lists them, each a press. The full text only for a kept handoff; an older save says what replaced it. Footer: **Copy "continue" prompt** on the latest, **Open the latest handoff** on any other |
-| **Older handoffs (N)** | The Older handoffs row | The latest handoff of earlier work, grouped by agent harness, each kept in full and opening its own drawer |
+| **Earlier work (N)** | The Earlier work row | The latest handoff of earlier work, grouped by agent harness, each kept in full and opening its own drawer |
 | **Every save** | The Every save row | The sum (*"N saves = … kept in full + … replaced (headline only)"*), then a table — **Saved · Agent harness · Computer · Headline · Kept** (*in full* or *headline only*); Pro adds **Saved under**. Each row opens that save |
 | **Connect an agent harness** | The header's button, **Set it up for me…** | [The connect flow](#connect-an-agent--one-flow) |
 | **Brief** · **Foundational documents** · **Your brain and Team's brain** · **Change window or budget…** | The rows and the link on What they read | Described under [What they read](#what-they-read--what-every-agent-reads-first), below |
@@ -2166,7 +2166,7 @@ display choice. Pro adds **7 days · 30 days · All**, one lane per agent harnes
 
 Under the timeline, two rows:
 
-- **Older handoffs (N)** — the latest handoff of earlier work, kept in full, grouped by agent
+- **Earlier work (N)** — the latest handoff of earlier work, kept in full, grouped by agent
   harness. Its drawer lists them; each opens its own drawer. Old handoffs saved under per-task
   names (for example `session-…`) are grouped by the agent harness that wrote them, for display
   only — nothing is renamed on disk.
@@ -2291,7 +2291,7 @@ brief, under **"Read before you…"**: one line per kind of work, naming the doc
 
 **Memory is where the last session stopped, plus your standing instructions — the brief, the
 Handoffs and the Journal.** On the Projects page they live in two tabs: the **Handoffs** tab holds the
-latest handoff, the saves timeline, **Older handoffs** and **Every save**; the **What they read** tab
+latest handoff, the saves timeline, **Earlier work** and **Every save**; the **What they read** tab
 holds the brief. *State supersedes*: every save replaces the one before
 it rather than being merged into it, because a blocker you fixed has to be able to stop being
 true, and a store that only added to itself could never say so.
@@ -2299,7 +2299,7 @@ true, and a store that only added to itself could never say so.
 | Word | What it is | Where you see it |
 |---|---|---|
 | **Brief** | Your standing instructions. You write it; agents read it on every call and, unless you ask one to, never write it | What they read › **Brief** › **Edit** ([Editing the standing brief](#editing-the-standing-brief)) |
-| **Handoff** | What one agent leaves the next; the latest of each agent harness on each computer is kept in full | **Handoffs** › **Latest handoff** (a card) · a dot on the timeline · **Older handoffs** |
+| **Handoff** | What one agent leaves the next; the latest of each agent harness on each computer is kept in full | **Handoffs** › **Latest handoff** (a card) · a dot on the timeline · **Earlier work** |
 | **Save** | One write; it replaces the handoff before it under the same name on the same computer, which keeps only its headline | a dot on **Handoffs · last 7 days** · a row in **Every save** |
 | **Journal** | One line per save; it only grows | **Every save** and each save's drawer, both layouts · the reader |
 | **Agent connections** | How many agents connected over the MCP, and whether they read and saved | the content-free usage log (not drawn on the Projects page since v4.13.0) |
@@ -2346,7 +2346,7 @@ whether to keep one handoff or start new ones?** See [the first question below](
 | **The brief** | `state/<project>/project.md` | Your standing instructions for the project. Every scope reads the same brief | **One per project**, shared by all scopes and all machines |
 | **Work-stream** *(Pro: the History column; hidden in Simple)* · `scope` in the store | the `<scope>/` folder | The name of one thread of work — `main`, `auth-refactor`, `session-2026-09-25-docs` | As many as you name. A save that names none goes to its tool's own scope (`claude-code`, `antigravity`) — or to `main` when it names no tool either |
 | **Computer** (the **Computer** column in History) | the `<machine>/` folder inside a scope | The computer — strictly, the installation of The Curator — that saved it. Recorded for you; an agent cannot choose it | One per computer that has saved under that scope |
-| **Handoff** (the **Latest handoff** card on the **Handoffs** tab; a ringed dot on the timeline; a row in **Older handoffs**) | `<scope>/<machine>/current.md` | Where that thread stood at its last save on that computer | **One per project × scope × machine** |
+| **Handoff** (the **Latest handoff** card on the **Handoffs** tab; a ringed dot on the timeline; a row in **Earlier work**) | `<scope>/<machine>/current.md` | Where that thread stood at its last save on that computer | **One per project × scope × machine** |
 | **Journal** | `<scope>/<machine>/journal.jsonl`, beside the handoff | One line per save — when, which tool, which model, the headline. Only grows | One per handoff |
 
 ```mermaid
@@ -2362,7 +2362,7 @@ flowchart TD
     M3 --> H3["current.md — the handoff<br/>journal.jsonl — the Journal"]
 ```
 
-*Three handoffs, three kept in full on the **Handoffs** tab (the latest, and two in **Older handoffs**): `main` on the laptop, `main` on the desktop,
+*Three handoffs, three kept in full on the **Handoffs** tab (the latest, and two in **Earlier work**): `main` on the laptop, `main` on the desktop,
 `auth-refactor` on the laptop. The brief sits above all of them.*
 
 **What a save does, in four lines** — checked against the store, not paraphrased from memory:
@@ -2370,7 +2370,7 @@ flowchart TD
 | You save… | What happens |
 |---|---|
 | Under a scope that already has a handoff **on this computer** | That handoff is **overwritten** — replaced, not merged. One line is added to its Journal |
-| Under a **new** scope name | A new handoff is **created** — kept in full, under **Older handoffs** once a newer one of the same agent harness lands |
+| Under a **new** scope name | A new handoff is **created** — kept in full, under **Earlier work** once a newer one of the same agent harness lands |
 | Under the same scope **on another computer** | That computer gets **its own copy** beside the first; neither ever touches the other's file |
 | From **two agent harnesses on one computer**, same scope | They write the **same file** and overwrite each other — there is no tool name in the path. See [the pattern for this](#several-agent-tools-on-one-computer) |
 
@@ -2411,7 +2411,7 @@ Journal keeps one line per save, never the full text.
 
 **One scope per session.** Every session opens
 the newest handoff (`latest`), reads where the last one stopped, and saves under a fresh name, so
-yesterday's handoff is still there tomorrow. The cost is a longer **Older handoffs** list on the **Handoffs** tab.
+yesterday's handoff is still there tomorrow. The cost is a longer **Earlier work** list on the **Handoffs** tab.
 Name the topic, not just the date — the name is what you
 scan for a fortnight later.
 
@@ -2513,7 +2513,7 @@ name. Nothing else creates one.
 | **Right when** | You only ever need *where things stand now* — one thread, or one per tool | You want each session's handoff kept (one per session), or several threads run side by side (one per work-stream) |
 | **What you keep** | The newest handoff. Older ones survive only as one Journal line each | Every handoff, each readable in the reader |
 | **Resuming** | Always simple: `latest`, or the one name | `latest` opens the newest; name a scope to open another |
-| **The cost** | Yesterday's full text is gone once today's save lands | A longer **Older handoffs** list (**Delete this handoff and its journal…** removes one, since v3.75.0) |
+| **The cost** | Yesterday's full text is gone once today's save lands | A longer **Earlier work** list (**Delete this handoff and its journal…** removes one, since v3.75.0) |
 | **Line for the brief** | *"Save working state under scope `main`."* — or nothing, and each tool uses its own scope | *"…ONE scope per session named `session-YYYY-MM-DD-topic`…"* or *"…one scope per work-stream…"* |
 
 **Add a new scope** when a new session starts under a per-session rule, when a genuinely separate
@@ -2616,7 +2616,7 @@ across the whole project — so name the one you want rather than assuming `late
    `.curator-project`.
 3. Each session: *"resume"* → the agent opens `latest`, reads the brief, works, and saves under
    `session-2026-09-25-billing` as it goes and before it stops.
-4. A week later each of them is a handoff in **Older handoffs**, grouped by agent harness, each readable in its drawer.
+4. A week later each of them is a handoff in **Earlier work**, grouped by agent harness, each readable in its drawer.
 
 **2 — Claude Code and Antigravity, same project, same computer, same afternoon.**
 
@@ -2669,13 +2669,14 @@ for the marked chips and what they mean.
 
 <a id="history--every-saved-note-pro"></a>
 
-#### Older handoffs and Every save
+<a id="older-handoffs-and-every-save"></a>
+#### Earlier work and Every save
 
 *(Until v4.2.x this was the **Handoffs** table inside step ② Memory; from v4.3.0 to v4.12.x the
 **History** drawer, with Pro's every-note table, on the **Next session** tab. Since v4.13.0 it is
 two rows under the saves timeline on the **Handoffs** tab, in both layouts.)*
 
-**Older handoffs (N)** lists the latest handoff of earlier work — every handoff kept in full that is
+**Earlier work (N)** lists the latest handoff of earlier work (each kept in full; "older" on this tab means only a save replaced by a later save of the same work, whose headline is kept) — every handoff kept in full that is
 not the newest of its agent harness on its computer — grouped by agent harness (*"Claude app · 41"*).
 Each row says its headline, computer and age (Pro adds the name it was saved under) and opens its
 own drawer with the full text.
@@ -2741,7 +2742,7 @@ where you deleted it.
 
 #### Reading a handoff
 
-The **Latest handoff** card on the Handoffs tab, a dot on its timeline, or a row in **Older handoffs** or **Every save** opens that
+The **Latest handoff** card on the Handoffs tab, a dot on its timeline, or a row in **Earlier work** or **Every save** opens that
 handoff in the **reader** — the slide-in panel over the main
 column that a wiki page opens in ([§11](#inside-the-reader)), with the rail and the sidebar still
 live behind it. That is exactly right for a document you are reading *about* a project you are
@@ -2790,7 +2791,7 @@ library:
 | **Write · Preview · Side by side** | The text, the rendered Markdown, or both at once; your draft is kept byte for byte across a switch |
 | **Line numbers** | Beside the text; they follow wrapped lines |
 | **Outline** | The brief's headings; press one to jump to it (*"No headings yet"* when there are none) |
-| **Size meter** | Simple: *"about 3,070 words · about 19,800 of 32,700 characters"*; Pro: the exact *"19,822 of 32,768 bytes"*; both say the share of the brief's limit |
+| **Size meter** | Simple: *"about 3,070 words · about 19,800 of 32,400 characters"*; Pro: the exact *"19,822 of 32,479 bytes"*; both say the share of the brief's limit |
 
 | Key | What it does |
 |---|---|
@@ -2798,7 +2799,7 @@ library:
 | **Esc** | Close. If the draft has changed, an inline *"Discard your changes?"* bar with **Keep editing** and **Discard** appears instead, with your text still on screen. During a save in flight Esc does nothing |
 
 Closing the drawer with unsaved changes asks the same question. Over the limit, the editor says
-**Too long to save** with both numbers — *"This brief is N bytes and the limit is 32,768. Nothing is
+**Too long to save** with both numbers — *"This brief is N bytes and the limit is 32,479. Nothing is
 saved until it is M bytes shorter."* — in Simple and in Pro, rather than waiting for a refusal you
 could have seen coming. The limit itself did not change in v4.13.0.
 
@@ -2871,7 +2872,7 @@ notice at all.
 | **The last handoff's summary or a label was shortened.** | Only a LABEL was clipped — most often the one-line headline, capped at 200 characters. The body is complete | Nothing urgent; it clears on the next save whose headline fits |
 | **The last save replaced a larger handoff.** | The agent overrode the guard that normally refuses a small save over a much larger one | Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered |
 | **Two agents are writing the same handoff.** *(error)* | Two agent harnesses saved into the same handoff file and are overwriting each other | Give each agent its own work-stream ([the pattern](#several-agent-tools-on-one-computer)). The journal keeps both trails |
-| **There is newer state in this project.** | A handoff saved under another name in this project is more recent than the one on screen | Check it on the **Handoffs** tab's timeline or in **Older handoffs** |
+| **There is newer state in this project.** | A handoff saved under another name in this project is more recent than the one on screen | Check it on the **Handoffs** tab's timeline or in **Earlier work** |
 | **‹computer› saved after this computer.** | Another computer saved more recently than this one — the same reading the menu bar gives | **Back up now** before you continue, or that work waits there |
 | **An agent saved here since you opened this page.** | A save landed while you were looking, and the note on screen does not show it yet (when the Now card has already read the newer note — or is reading it — the row is not drawn) | Press **Reload** |
 | **Some state here is on disk but is not being read.** | Part of this project's state exists on disk but could not be read by name | The page says so rather than silently showing fewer notes than there are |
@@ -3167,7 +3168,7 @@ optional, because the context layer and the MCP bridge do not need one.
   only in someone else's computer file never joins it. The ⓘ of another computer sits on its
   *as of …* line and gives the focus back when you close it with Escape.
 - **The backup chip** (v4.12.1), beside the header line, whenever changes here are not on GitHub
-  yet: *● 15 changes not backed up · Back up now*. A grey dot while nothing is wrong; a ◆ only
+  yet: *● 15 changes since your last backup, 4 days ago · Back up now* (the sentence beside it then says nothing more of the backup). A grey dot while nothing is wrong; a ◆ only
   when the backup needs you — the need itself is then a row in **Needs you**. Beside it, one link
   says the automatic backup's state on this computer (v4.13.0) — *automatic backup is off on this
   computer*, *backs up automatically every 15 min*, or *automatic backup paused · Back up now to
@@ -3405,7 +3406,7 @@ page](#10-manage-your-domains) (v4.4.0), [Chat](#9-chat-with-your-brain) (v4.5.0
 | **At a glance** | One picture per tab: the saves timeline (Handoffs · last 7 days), the grid agent harness × computer, What they read at the start | + 7 days · 30 days · All and lanes per agent harness on the timeline |
 | **Needs you** *(Handoffs tab)* | One row per problem: the effect as its title, one fix, a › to its drawer | — (the same rows) |
 | **Sidebar** | Your projects | + a filter field |
-| **Handoffs** | Needs you, the Latest handoff card, Who can continue on this computer, the saves timeline, Older handoffs (N), Every save | + the range chips, lanes per agent harness × computer, saves per day, the name each save went under |
+| **Handoffs** | Needs you, the Latest handoff card, Who can continue on this computer, the saves timeline, Earlier work (N), Every save | + the range chips, lanes per agent harness × computer, saves per day, the name each save went under |
 | **Agent harnesses** | The grid (agent harness × computer; the Claude app as one row, its Code tab), This project's instructions as file chips; each harness's checklist in its drawer | + the steps table and Skills on this Mac (no "Another computer" and no "Next session" column since v4.13.0) |
 | **What they read** | The picture to scale with Window size chips and Change window or budget…; the rows Brief · Foundational documents · Your brain and Team's brain, each opening its drawer | + token figures instead of words |
 | **The quiet line** | *"More in Pro"* with **Turn on Pro ›** | — |
@@ -5689,7 +5690,7 @@ because three places hold text an agent reads, and each has a different job:
 | **Written by** | You (or an agent, only when you ask) | An agent, on every save | You, or mirrored from the repository; an agent only when you ask |
 | **Changes** | Rarely, on purpose | Every save — replaced, never merged | When the thing it describes changes — replaced whole |
 | **Read** | On every read, whatever scope is asked for | Only for the scope asked for | *Read first* ones arrive with the brief; the rest by name, when the work needs them |
-| **Size** | Short — a page or two; the app refuses over 32,768 bytes | Whatever the session needs | Can be long; that is why most are read on demand |
+| **Size** | Short — a page or two; the app refuses a brief over 32,479 bytes (the largest it keeps whole) | Whatever the session needs | Can be long; that is why most are read on demand |
 
 The test: *would this still be true next month, in every thread?* Then it goes in the brief. *Is it
 only true of this thread, this week?* The handoff. *Is it long, and only needed for one kind of
