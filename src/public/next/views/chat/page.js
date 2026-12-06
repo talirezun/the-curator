@@ -374,10 +374,11 @@ export function mapConnectPanelHtml(o) {
 /**
  * Full screen covers the thread, so the answer's pages float on the stage
  * (never visual-only, ASK-13): the SAME Sources block the thread draws under
- * the answer (H's shared/answer.js sourcesHtml with `map.panel`, trusted), a
- * quiet "Hide list" (leaving a tab "Sources · 8" that brings it back), and the
- * answer's cost at its foot — in BOTH modes (`data-never-pro`).
- *   o = { sourcesHtml (TRUSTED), count, hidden, footHtml (TRUSTED: the cost line) }
+ * the answer (H's shared/answer.js sourcesHtml with `map.panel`, trusted) —
+ * its head ends in a quiet "Hide list" (hideListButtonHtml, leaving a tab
+ * "Sources · 8" that brings it back) and its foot says the answer's cost in
+ * BOTH modes (panelFootHtml, `data-never-pro`).
+ *   o = { sourcesHtml (TRUSTED), count, hidden }
  * A bare string is the old call (the block only).
  */
 export function mapPanelHtml(o) {
@@ -387,14 +388,19 @@ export function mapPanelHtml(o) {
   if (x.hidden) {
     return '<aside class="chp-map-panel chp-map-panel-tab" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' +
       button({ kind: 'secondary', size: 'sm', label: 'Sources' + (n !== null ? ' · ' + n : ''), id: 'chat-map-list-show', attrs: { 'aria-expanded': 'false' } }) +
-      (x.footHtml ? '<div class="chp-map-panel-foot" data-never-pro>' + x.footHtml + '</div>' : '') +
     '</aside>';
   }
-  return '<aside class="chp-map-panel" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' +
-      '<div class="chp-map-panel-hide">' + button({ kind: 'quiet', size: 'sm', label: MAP_WORDS.hideList, id: 'chat-map-list-hide', attrs: { 'aria-expanded': 'true' } }) + '</div>' +
-      x.sourcesHtml +
-      (x.footHtml ? '<div class="chp-map-panel-foot" data-never-pro>' + x.footHtml + '</div>' : '') +
-    '</aside>';
+  return '<aside class="chp-map-panel" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' + x.sourcesHtml + '</aside>';
+}
+
+/** The panel's quiet "Hide list" (the Sources head's end, H's `map.headEnd`). */
+export function hideListButtonHtml() {
+  return button({ kind: 'quiet', size: 'sm', label: MAP_WORDS.hideList, id: 'chat-map-list-hide', attrs: { 'aria-expanded': 'true' } });
+}
+
+/** The panel's cost foot (H's `map.foot`), never Pro-only. */
+export function panelFootHtml(costLineHtml) {
+  return costLineHtml ? '<span class="chp-map-panel-foot" data-never-pro>' + costLineHtml + '</span>' : '';
 }
 
 /** The map could not load here: said in both modes; Ask is unaffected. */

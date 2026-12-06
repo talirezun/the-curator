@@ -51,7 +51,7 @@
 // in one of two shapes, each priced (the EXISTING compile, deps.keepCompile),
 // Save this view (PUT …/views, free) and Copy as Markdown (free, here).
 
-import { mapButtonHtml, mapHeadHtml, mapPanelHtml, mapFailedHtml, mapConnectPanelHtml,
+import { mapButtonHtml, mapHeadHtml, mapPanelHtml, hideListButtonHtml, panelFootHtml, mapFailedHtml, mapConnectPanelHtml,
   selectionTopHtml, selectionSuggestHtml, selectionLineHtml, userChipHtml, keepOutcomeHtml } from './page.js';
 import * as SM from './selection-model.js';
 import * as KM from './keep-model.js';
@@ -607,6 +607,8 @@ export function createMapController(deps) {
     el.setAttribute('aria-label', MAP_WORDS.region);
     el.innerHTML = '<div class="chp-map-headhost"></div><div class="chp-map-stage"></div><div class="chp-map-panelhost"></div>';
     el.addEventListener('click', onMapClick);
+    // the full-screen panel's rows and read row: the SAME wiring as the thread's
+    if (typeof d.wireBody === 'function') { try { d.wireBody(el); } catch { /* the panel still draws */ } }
     // the Connect switch (the kit's segmented control: click and arrow keys)
     unwireSeg = wireSegmented(el, (choice, b, group) => {
       if (!group || group.getAttribute('data-kit-segmented') !== 'chat-map-view') return;
@@ -1274,10 +1276,12 @@ export function createMapController(deps) {
       unlinked, words: SOURCES_WORDS, panel: true,
       linksIn: new Map(list.filter((s) => counts.has(s.path)).map((s) => [s.path, counts.get(s.path).linksIn])),
     }, opts.map || {});
+    if (idx === null) host.removeAttribute('data-ans-index'); else host.setAttribute('data-ans-index', String(idx));
+    panelMap.headEnd = hideListButtonHtml();
+    panelMap.foot = idx !== null && typeof d.costLine === 'function' ? panelFootHtml(d.costLine(idx) || '') : '';
     host.innerHTML = list.length ? mapPanelHtml({
       sourcesHtml: sourcesHtml(list, [], Object.assign({}, opts, { detail: false, map: panelMap })),
       count: list.length, hidden: listHidden,
-      footHtml: idx !== null && typeof d.costLine === 'function' ? (d.costLine(idx) || '') : '',
     }) : '';
   }
 
@@ -1341,9 +1345,13 @@ export function createMapController(deps) {
     }
     if (t.closest('#chat-map-tier-info')) { tipOpen = !tipOpen; paintHead(); call('resize'); return; }
     if (t.closest('#chat-map-open-settings')) { tipOpen = false; if (full) setFull(false); if (d.openSettings) d.openSettings(); return; }
-    const chip = t.closest('.chp-map-panel [data-source-n]');
+    // a settled answer's panel rows are H's wiring (data-ans-index); while the
+    // answer streams the panel has no index, so its rows open here
+    const chip = t.closest('.chp-map-panel [data-source-n], .chp-map-panelhost:not([data-ans-index]) .kit-tr-opens');
     if (chip) {
-      const src = sourceByNumber(panelSources(), chip.getAttribute('data-source-n'));
+      const mark = chip.matches && chip.matches('[data-source-n]') ? chip : chip.querySelector('[data-src-row]');
+      const n = mark ? (mark.getAttribute('data-source-n') || mark.getAttribute('data-src-row')) : null;
+      const src = sourceByNumber(panelSources(), n);
       if (src && d.openPage) d.openPage({ domain: domainNow(), path: src.path }, src.title, focusIdOf(chip));
     }
   }
@@ -1448,6 +1456,18 @@ export function createMapController(deps) {
   state.mapCompileDone = compileDone;
   // Amendment 6 (ASK-2): what Save ▾ asks of the map (views/chat/save-menu.js)
   state.mapIsOpen = () => open;
+  // Amendment 6: the answer's "Show this answer on the map" (H's action row)
+  // and a Sources row's fly-to, and whether the map opens full screen here (a phone)
+  state.mapShowAnswer = (at) => {
+    if (!available() || !Number.isInteger(at)) return;
+    if (!open) { picked = at; cleared = false; settledKey = null; restoreAnswerSelection(at); openMap(); }
+    else goTo(at);
+  };
+  state.mapFlyTo = (i, path) => {
+    if (!open || !stage || typeof path !== 'string' || i !== shownIndex()) return;
+    call('flyTo', { domain: domainNow(), path });
+  };
+  state.mapOpensFull = () => typeof window !== 'undefined' && layoutFor(window.innerWidth, false) === 'full';
   state.mapIsFull = () => open && full;
   state.mapTitleOf = titleFromLayout;
   state.mapAvailable = () => available();

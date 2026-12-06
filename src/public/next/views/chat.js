@@ -145,6 +145,11 @@ import { priceFromPlan } from './chat/selection-model.js';
 import { createSaveMenu, saveTriggerHtml } from './chat/save-menu.js';
 // ASK-11: the split's grip, 420–640 px, kept on this computer.
 import { mountSplit } from './chat/split.js';
+// Amendment 6: the answer body is package H's (views/chat/answer-*.js,
+// read-drawer.js, shared/answer.js) — this view draws it and wires it.
+import { readRowModel } from './chat/answer-model.js';
+import { readRowHtml, answerActionsHtml } from './chat/answer-parts.js';
+import { wireAnswerBody } from './chat/answer-actions.js';
 import { infoTip, button, costText } from '../shared/button.js';
 import { drawerContent } from '../shared/drawer.js';
 
@@ -647,7 +652,7 @@ function openAskExplainer(back) {
   openReader(drawerContent({
     title: 'About Ask', kicker: 'Ask', body: explainerHtml('chat.page'),
     returnFocusTo: back || 'chat-page-info-btn',
-  }));
+  }), myMountToken);
 }
 
 /** Delegated on #view-root: Save ▾ (and its menu), the "↑ Q2" line, "More about Ask ›". */
@@ -960,6 +965,19 @@ registerView('chat', {
       keepCompile: (shape) => keepCompile(shape),
       // ASK-13: the full-screen panel's foot says the shown answer's cost (both modes)
       costLine: (i) => answerCostLineHtml(i),
+      // the full-screen panel: the same read row and ⓘ as the thread's block,
+      // and the same answer-body wiring
+      sourcesPanelOpts: (i) => {
+        const m = Number.isInteger(i) ? state.thread[i] : null;
+        if (!m) return {};
+        const src = answerSources.get(i) || [];
+        const list = Array.isArray(m.readPaths) ? m.readPaths : null;
+        return { map: {
+          readRow: readRowHtml(readRowModel(m, list, src.map((x) => x.path)), { index: i, panel: true }),
+          info: infoTip({ id: 'ask-src-info-p', key: 'ask.sources' }),
+        } };
+      },
+      wireBody: (node) => wireAnswerBody(node, answerBodyDeps()),
     }).load();
 
     // Amendment 6 (ASK-2): Save ▾ in Ask's head, map open, closed or Off.
@@ -7229,7 +7247,12 @@ function answerMetaHtml(m, ctx, index, pro, controls) {
     copyHtml: k.copyHtml || '',
     reaskHtml: k.reaskHtml || '',
   });
-  return { notice, foot };
+  // Amendment 6: the action row's cost is the figure ALONE, as plain words
+  // ("$0.0048"); the token breakdown is the drawer's.
+  const costCell = assistantCostHtml(m, ctx, index);
+  const costMatch = /<button[^>]*class="chat-msg-cost"[^>]*>([^<]*)<\/button>/.exec(costCell);
+  const costText = costMatch ? costMatch[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : '';
+  return { notice, foot, answeredBy, modelLabel: d.label, costText };
 }
 
 // ── THE MODEL ROW (v3.72.0, P4) ─────────────────────────────────────────────
@@ -8743,7 +8766,8 @@ function renderThreadOnly(token, opts) {
             renderErrorDetail(m.errorDetail) +
             failedModelNoteHtml(m, eyebrowCtx) +
           '</div>' +
-          reaskButtonHtml(i) +
+          // Amendment 6: a failed turn's action row is Ask again… only (H's)
+          answerActionsHtml({ index: i, reask: true, failed: true }) +
         '</div>'
       );
     }
@@ -8773,23 +8797,41 @@ function renderThreadOnly(token, opts) {
     // the model-divergence line here, the cut-off note inside the answer text
     // (llm.js appends it), the budget notice under the Sources. Pro adds the
     // "What was read" table last.
-    const meta = answerMetaHtml(m, eyebrowCtx, i, pro, {
-      copyHtml: copyControlHtml(i, 'answer', m),
-      reaskHtml: reaskButtonHtml(i),
+    const meta = answerMetaHtml(m, eyebrowCtx, i, pro, {});
+    // ── THE ANSWER BODY (Amendment 6, package H's parts) ─────────────────
+    // ONE Sources block (one-line rows; Pro adds kind and pages linking
+    // here), its last row "+ N more pages read, not quoted ›" with the calm
+    // left-out line when true (never-hide), then ONE action row — Copy · Ask
+    // again… · Show this answer on the map — with the cost at its right in
+    // both modes. The read table and the foot line left the thread (the
+    // drawer holds the read record).
+    const mapOpts = typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, rendered.sources) : null;
+    const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {});
+    const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
+    delete map.readList;
+    const readRow = readRowHtml(readRowModel(m, readList, rendered.sources.map((s2) => s2.path)), { index: i });
+    map.readRow = readRow;
+    const mapAvail = typeof state.mapAvailable === 'function' && state.mapAvailable();
+    // Q3: with the map Off there is no layout, so no "stands alone" and no
+    // links column — Sources' ⓘ says so
+    map.info = infoTip({ id: 'ask-src-info-' + i, key: 'ask.sources', detail: mapAvail ? undefined : 'The Map is off, so no page is marked as standing alone.' });
+    let sourcesBlock = sourcesHtml(rendered.sources, rendered.mentions, { detail: pro, map });
+    if (!sourcesBlock && readRow) sourcesBlock = '<section class="answer-sources" aria-label="Sources">' + readRow + '</section>';
+    const shown = !!map.current;
+    const actions = answerActionsHtml({
+      index: i, copy: true, reask: true,
+      map: mapAvail ? (shown ? 'on' : 'show') : 'off',
+      mapFull: typeof state.mapOpensFull === 'function' && state.mapOpensFull(),
+      costHtml: meta.costText ? escapeHtml(meta.costText) : '',
+      answeredBy: meta.answeredBy, pro, modelLabel: meta.modelLabel,
+      elapsedMs: m && typeof m.elapsedMs === 'number' ? m.elapsedMs : null,
     });
     return (
       '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
         '<div class="chat-answer">' + rendered.html + '</div>' +
         meta.notice +
-        // Constellation (CN-8, CN-18): with the Map available the head says
-        // "N quoted · M pages read", offers "Show on the map", and — map open —
-        // says "not linked to the other quoted pages" where the map draws a
-        // dashed ring. With the map Off this is byte-identical to before.
-        sourcesHtml(rendered.sources, rendered.mentions, Object.assign({ detail: pro },
-          typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, rendered.sources) : null)) +
-        readNoticeHtml(m.read) +
-        meta.foot +
-        readTableHtml(m.read, i, pro) +
+        sourcesBlock +
+        actions +
       '</div>'
     );
   }).join('') + compileLiveHtml() + (sendIsOnScreen(token) ? (
@@ -8821,36 +8863,11 @@ function renderThreadOnly(token, opts) {
   // be inventing an answer for it.
   refreshCompileCaption();
 
-  // Delegated click for the re-ask control. One handler for the whole thread,
-  // not one per message: `renderThreadOnly` replaces this element's entire
-  // innerHTML on every send, so per-row listeners would be re-bound (and their
-  // predecessors orphaned) on every turn.
-  el.querySelectorAll('[data-reask]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const i = Number(btn.getAttribute('data-reask'));
-      const q = questionForAnswerIndex(i);
-      if (!q) return;
-      openBrowseDialog({
-        mode: 'reask',
-        messageIndex: i,
-        question: q,
-        // Focus returns to the composer's model trigger rather than to this
-        // button: by the time the dialog closes the thread has usually been
-        // rebuilt by the re-ask itself, so this button's element is gone. The
-        // trigger is stable and is the control that now reflects the choice.
-        // In Simple there is no Model picker: closeBrowseDialog falls back to
-        // the composer, so focus never lands on <body> (audit minor 1).
-        restoreFocusTo: 'chat-model-lb',
-      });
-    });
-  });
-
-  // Delegated click for the copy controls. Bound here, with every other
-  // listener in this block, for the same reason they are: the `innerHTML`
-  // replacement above dropped the previous buttons and their handlers.
-  el.querySelectorAll('[data-copy-msg]').forEach(btn => {
-    btn.addEventListener('click', () => copyMessageText(btn));
-  });
+  // Amendment 6: ONE delegated wiring for the answer body (H's
+  // wireAnswerBody, bound once per thread element; a repaint only refreshes
+  // its deps): Copy, Ask again…, Show this answer on the map, the read row's
+  // drawer and a Sources row.
+  wireAnswerBody(el, answerBodyDeps());
 
   // The reasoning fold's toggle. Same reason as every other listener in this
   // block: the `innerHTML` replacement above dropped the previous one with the
@@ -8869,6 +8886,45 @@ function renderThreadOnly(token, opts) {
   // Constellation: the map settles to the Sources this paint just drew (the
   // final numbering governs, CN-7) — after the paint, from the same list.
   if (typeof state.mapAfterPaint === 'function') state.mapAfterPaint(token, answerSources);
+}
+
+/**
+ * What H's wireAnswerBody asks of this view (views/chat/answer-actions.js).
+ * The thread and the full-screen panel use the same deps.
+ */
+function answerBodyDeps() {
+  return {
+    thread: () => state.thread,
+    pro: () => isPro(),
+    reask: (i, btn) => {
+      const q = questionForAnswerIndex(i);
+      if (!q) return;
+      openBrowseDialog({
+        mode: 'reask',
+        messageIndex: i,
+        question: q,
+        // Focus returns to the composer's model trigger (the thread is usually
+        // rebuilt by the re-ask itself); in Simple there is none and
+        // closeBrowseDialog falls back to the composer (audit minor 1).
+        restoreFocusTo: 'chat-model-lb',
+      });
+    },
+    showOnMap: (i) => { if (typeof state.mapShowAnswer === 'function') state.mapShowAnswer(i); },
+    flyTo: (i, path) => { if (typeof state.mapFlyTo === 'function') state.mapFlyTo(i, path); },
+    sourceOf: (i, n) => sourceByNumber(answerSources.get(i) || [], n),
+    openPage: (path, title, back) => openWikiReader(path, title || null, back ? { returnFocusTo: back } : undefined),
+    openReader: (content) => openReader(content, myMountToken),
+    titleOf: (path) => {
+      for (const m of state.thread) if (m && m.readTitles && typeof m.readTitles === 'object' && typeof m.readTitles[path] === 'string') return m.readTitles[path];
+      return typeof state.mapTitleOf === 'function' ? (state.mapTitleOf(path) || '') : '';
+    },
+    drawerOpts: (i) => {
+      const m = state.thread[i];
+      const ctx = { offerable: state.offerable, availableProviders: state.availableProviders, modelProvider: state.modelProvider, activeProvider: state.activeProvider, quietModelId: state.quietModelId || null };
+      const meta = m ? answerMetaHtml(m, ctx, i, isPro(), {}) : null;
+      return { costText: meta ? meta.costText : '', modelLabel: meta ? meta.modelLabel : '', sources: answerSources.get(i) || undefined };
+    },
+  };
 }
 
 /**

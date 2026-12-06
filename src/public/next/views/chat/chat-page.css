@@ -469,9 +469,7 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
   top: 0;
   z-index: 25;
   max-width: none;
-  margin: 0 0 0 calc(-28px - max(0px, (100vw - var(--app-rail-w) - 1200px) / 2));
-  width: calc(100vw - var(--app-rail-w));
-  box-sizing: border-box;
+  margin: 0;
   padding: var(--space-4) var(--space-8);
   background: var(--canvas);
 }
