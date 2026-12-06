@@ -46,7 +46,7 @@ import { explainerMark } from '../../shared/explainer.js';
 import { fmtCount } from '../../shared/format.js';
 import {
   SYNC_TABS_ID, SYNC_TAB_ITEMS, MORE_IN_PRO_LINE, SYNC_UNDO_NOTE, MENU_NOTE, TAB_LEDES, TOKEN_FACT,
-  splitFirstSentence, supportLine, domainWord, domainShown,
+  splitFirstSentence, supportLine, domainWord, domainShown, AUTO_BACKUP_WORDS,
 } from './model.js';
 
 function esc(s) {
@@ -412,8 +412,24 @@ export function originalsDrawerBody(d, garbledHtml) {
 }
 
 /** The connection drawer's body (b5): the facts, the token, the no-undo note. */
-export function connectionDrawerBody(facts, busy, revealWord) {
+/** v4.13.0 (N-5, §6-4): the automatic-backup switch — ONE place, both modes.
+ *  `m` is autoBackupModel(); '' when the server does not say. */
+export function autoBackupGroupHtml(m, busy) {
+  if (!m) return '';
+  const sw = '<button type="button" role="switch" class="cur-switch syn-auto-switch" id="syn-auto-switch" data-syn-act="auto-toggle"'
+    + ' aria-checked="' + (m.enabled ? 'true' : 'false') + '" aria-label="' + esc(m.title || 'Back up automatically') + '"'
+    + (busy ? ' aria-disabled="true"' : '') + '><span class="cur-switch-knob"></span></button>';
+  return '<section class="kit-drawer-grp syn-auto" aria-label="Automatic backup" data-never-pro>'
+    + '<h3 class="kit-drawer-grp-h">Automatic backup<span class="kit-drawer-grp-route"> · this computer only</span></h3>'
+    + '<div class="kit-drawer-row is-' + (!m.paused && m.enabled ? 'ready' : 'off') + ' syn-auto-item" data-state="' + (!m.paused && m.enabled ? 'ready' : 'off') + '" data-auto-enabled="' + (m.enabled ? '1' : '0') + '">' + markerShape(!m.paused && m.enabled ? 'ready' : 'off', 16)
+    + '<span class="kit-drawer-row-text"><label class="kit-drawer-row-title" for="syn-auto-switch">' + esc(m.title) + '</label>'
+    + '<span class="kit-drawer-row-sub" id="syn-auto-sub" aria-live="polite">' + esc(m.sub) + '</span></span>'
+    + '<span class="kit-drawer-row-act">' + sw + '</span></div></section>';
+}
+
+export function connectionDrawerBody(facts, busy, revealWord, auto) {
   return drawerFacts(facts)
+    + autoBackupGroupHtml(auto ? { ...auto, title: auto.title || AUTO_BACKUP_WORDS.title } : null, busy)
     // H4 (fix round 2): the folder is opened, never printed, in Simple.
     + (revealWord ? drawerGroup({
       label: 'Your knowledge folder',

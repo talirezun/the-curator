@@ -27,6 +27,7 @@
 
 import { fmtCount, fmtAgeSkew as fmtAge, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, BACK_UP_NOW } from '../../shared/verbs.js';
+import { NOT_NOW, SNOOZED, AS_OF_BACKUP, OPEN_NOW, IN_USE_NOW, USED, SET_UP_LATER } from '../../shared/words.js';
 import * as TM from '../team/model.js';
 
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
@@ -114,6 +115,10 @@ export function homeNeeds(o = {}) {
     if (h.kind !== 'needs-you') continue;
     out.push({
       key: 'you:' + d.slug, brain: 'you',
+      // v4.13.0 (N-8, CONTRACT §1.8): the snooze key's grammar; the title
+      // carries the count, so a changed count comes back early (fingerprint).
+      snoozeKey: 'you:' + d.slug + ':health-choices',
+      short: (str(d.displayName) || d.slug) + ' · ' + fmtCount(h.count) + (h.count === 1 ? ' choice' : ' choices'),
       title: fmtCount(h.count) + (h.count === 1 ? ' choice waits in ' : ' choices wait in ') + (str(d.displayName) || d.slug),
       detail: 'Health · checked ' + (fmtAge(h.at, now) || 'earlier') + (h.stale ? ', before the wiki last changed' : ''),
       fix: { kind: 'review', label: 'Review…', target: d.slug },
@@ -149,8 +154,14 @@ export function homeNeeds(o = {}) {
         incomingRows.push({ who, p, r, i });
         return;
       }
+      const reason = reasonOfRow(row);
       out.push({
         key: 'agents:' + p.domain + '/' + p.project + ':' + i, brain: 'agents',
+        // v4.13.0 (N-8): `agents:<domain>/<project>:<harnessId>:<reasonId>` —
+        // only a row that names its harness and its P7-4 reason word has one;
+        // the rule (shared/needs-snooze-rule.js) decides if it is snoozable.
+        snoozeKey: row.tool && reason ? 'agents:' + p.domain + '/' + p.project + ':' + row.tool + ':' + reasonId(reason) : null,
+        short: row.title,
         title: row.title,
         detail: [str(p.project), row.use || '', r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
         live: row.live === true,
@@ -214,8 +225,91 @@ export function projectNeedRows(p, sync, o = {}) {
   return o.keepStale ? marked : marked.filter((r) => !r.stale);
 }
 
-/** The press that takes a project's need to its ONE fix (C-14, P7-3). */
-export const FIX_IN_NEXT = 'Fix it in Next session ›';
+/** The press that takes a project's need to its ONE fix (C-14, P7-3);
+ *  v4.13.0 (N-9, §6-6): the tab is Handoffs. */
+export const FIX_IN_NEXT = 'Fix it in Handoffs ›';
+
+/** A need row's P7-4 reason word: its own `reason` (home.js adds it from the
+ *  harness's state), else the word after "‹Harness› · " in its title. */
+export function reasonOfRow(row) {
+  if (row && str(row.reason)) return row.reason;
+  const t = row && str(row.title) ? row.title : '';
+  const i = t.lastIndexOf(' · ');
+  return row && row.tool && i > 0 ? t.slice(i + 3) : '';
+}
+/** "Skills old" → "skills-old" (the key's reasonId). */
+export function reasonId(word) {
+  return String(word || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// v4.13.0 — SNOOZE ("Not now · back in 3 days", N-8; CONTRACT §1.8, §6-3)
+// ═══════════════════════════════════════════════════════════════════════════
+// THIS COMPUTER ONLY. The rule is shared/needs-snooze-rule.js (P1's, pure; the
+// server refuses the same keys). Home is given it as `rule` so this file stays
+// importable without it: no rule, or no snooze reading → nothing is snoozable
+// and nothing is snoozed (the fail-safe direction: nothing leaves the list).
+//
+// BELT AND BRACES: only a Your-brain or Agents'-brain row can ever carry a
+// snooze key here. A Backup need, a Team's send (a cost), a failure or a
+// refusal is never offered "Not now", whatever a rule says.
+const SNOOZE_BRAINS = new Set(['you', 'agents']);
+
+/** What the rule's fingerprint is taken over: the key and the title (which
+ *  holds the count or the reason word) — never an age or a "checked …" line,
+ *  or a need would come back every time it is re-read. */
+export function snoozeItemOf(it) {
+  return { key: it.snoozeKey, title: it.title };
+}
+
+/** "Tue 8 Dec" (the snoozed line's day). */
+export function fmtBackDay(iso) {
+  const t = typeof iso === 'number' ? iso : Date.parse(iso);
+  if (!Number.isFinite(t)) return '';
+  const d = new Date(t);
+  const W = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  return W[d.getDay()] + ' ' + d.getDate() + ' ' + M[d.getMonth()];
+}
+
+/**
+ * Split Home's needs into what counts and what is snoozed. PURE.
+ *   needs  homeNeeds()'s list
+ *   o.rule  { isSnoozable(key), isSnoozed(item, entry, now) } or null
+ *   o.items GET /api/needs/snooze `items` (null = not read: nothing snoozed)
+ * → { active: [...] (each `snoozable`; the first is the one primary),
+ *     snoozed: [...] (each with `until`), back: the earliest `until` | null }
+ * The ◆ counts are `active.length` (Home's band, the rail, the sentence).
+ */
+export function applySnooze(needs, o = {}) {
+  const list = Array.isArray(needs) ? needs : [];
+  const rule = o.rule && typeof o.rule.isSnoozable === 'function' && typeof o.rule.isSnoozed === 'function' ? o.rule : null;
+  const items = Array.isArray(o.items) ? o.items : null;
+  const now = num(o.now) !== null ? o.now : Date.now();
+  const can = (it) => !!(rule && items && SNOOZE_BRAINS.has(it.brain) && str(it.snoozeKey) && rule.isSnoozable(it.snoozeKey));
+  const active = [];
+  const snoozed = [];
+  for (const it of list) {
+    const ok = can(it);
+    const entry = ok ? items.find((x) => x && x.key === it.snoozeKey) : null;
+    if (entry && rule.isSnoozed(snoozeItemOf(it), entry, now)) snoozed.push({ ...it, snoozable: true, until: entry.until, primary: false });
+    else active.push({ ...it, snoozable: ok });
+  }
+  const back = snoozed.map((x) => Date.parse(x.until)).filter(Number.isFinite).sort((a, b) => a - b)[0];
+  return { active: active.map((it, i) => ({ ...it, primary: i === 0 })), snoozed, back: Number.isFinite(back) ? new Date(back).toISOString() : null };
+}
+
+/** The quiet line under Needs you: "2 snoozed · back Tue 8 Dec" + what they
+ *  are (the first two, then "+N"). null when nothing is snoozed. PURE. */
+export function snoozedLine(split) {
+  const s = split && Array.isArray(split.snoozed) ? split.snoozed : [];
+  if (!s.length) return null;
+  const names = s.slice(0, 2).map((x) => str(x.short) || x.title);
+  return { count: s.length, words: SNOOZED(fmtCount(s.length), fmtBackDay(split.back) || 'later'),
+    what: names.join(' · ') + (s.length > 2 ? ' · +' + fmtCount(s.length - 2) : '') };
+}
+
+export { NOT_NOW };
 
 /** The Backup needs Back up now itself answers (C-10; views/sync/model.js needItems). */
 const BACKS_UP = new Set(['stale-changes', 'never-backed-up', 'merge-stopped', 'last-run-failed']);
@@ -256,8 +350,12 @@ export function homeCards(o = {}) {
   // "checking…" (GET /api/health/background `running`), never a spinner
   // without it; the kept result replaces it when the scan lands.
   const reading = o.background && str(o.background.running) ? o.background.running : null;
+  // v4.13.0 (N-8): a need snoozed on Home leaves the cards' ◆ too — said in
+  // grey ("snoozed"), never hidden. `o.snoozed` is applySnooze's `snoozed`.
+  const snz = new Set((Array.isArray(o.snoozed) ? o.snoozed : []).map((x) => x && x.key).filter(Boolean));
   const you = domains.map((d) => {
-    const h = domainHealth(d);
+    const h0 = domainHealth(d);
+    const h = h0.kind === 'needs-you' && snz.has('you:' + d.slug) ? { ...h0, kind: 'off', word: fmtCount(h0.count) + (h0.count === 1 ? ' choice' : ' choices') + ' · snoozed' } : h0;
     const pages = num(d.pageCount);
     if (reading === d.slug && h.kind !== 'needs-you' && h.kind !== 'ready') {
       return { key: d.slug, title: str(d.displayName) || d.slug,
@@ -293,7 +391,10 @@ export function homeCards(o = {}) {
     // Fix round 2 (re-audit R1): ONE count — the card counts the same list the
     // Needs you rows are made from (projectNeedRows: a kept "newer notes" item
     // a later backup already brought in is not a step).
-    const needs = Array.isArray(p.needs) || Array.isArray(p.needRows) ? projectNeedRows(p, o.sync).length : null;
+    const all = Array.isArray(p.needs) || Array.isArray(p.needRows) ? projectNeedRows(p, o.sync).length : null;
+    const pre = 'agents:' + p.domain + '/' + p.project + ':';
+    const snoozedHere = [...snz].filter((k) => k.startsWith(pre)).length;
+    const needs = all === null ? null : Math.max(0, all - snoozedHere);
     const r = projectReading(p, now);
     const saved = p.lastWriteAt ? withAge('saved', fmtAge(p.lastWriteAt, now) || '') : 'no save yet';
     // A kept reading says its age; past a day it is neutral "Open to check" —
@@ -302,8 +403,8 @@ export function homeCards(o = {}) {
     return {
       key: p.domain + '/' + p.project, title: str(p.project),
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
-      kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : p.resumes ? 'ready' : 'off',
-      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : p.resumes ? 'Resumes' : 'No harness resumes',
+      kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes ? 'ready' : 'off',
+      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes ? 'Resumes' : 'No harness resumes',
       target: { domain: p.domain, project: p.project },
     };
   });
@@ -372,7 +473,27 @@ export function backupChip(s) {
   const pending = num(s.changesCount);
   if (pending === null || pending <= 0) return null;
   const needs = num(s.needsCount) !== null ? s.needsCount : (Array.isArray(s.needs) ? s.needs.length : 0);
-  return { count: pending, kind: needs > 0 ? 'needs-you' : 'waiting', words: fmtCount(pending) + (pending === 1 ? ' change not backed up' : ' changes not backed up') };
+  return { count: pending, kind: needs > 0 ? 'needs-you' : 'waiting', words: fmtCount(pending) + (pending === 1 ? ' change not backed up' : ' changes not backed up'),
+    auto: autoBackupWords(s) };
+}
+
+/**
+ * v4.13.0 (N-5, CONTRACT §1.7): automatic backup on THIS computer, from the
+ * ONE status reading's `auto` (GET /api/sync/status). '' when the server does
+ * not say (an older server): never a guess. The words link to the one switch
+ * (Backup › Connection, §6-4). PURE.
+ */
+export const AUTO_WORDS = Object.freeze({
+  off: 'automatic backup is off on this computer',
+  on: 'backs up automatically every 15 min',
+  paused: 'automatic backup paused · Back up now to decide',
+});
+const AUTO_PAUSED = new Set(['needs-you-deletions', 'waiting-for-back-up-now']);
+export function autoBackupWords(s) {
+  const a = s && s.auto && typeof s.auto === 'object' ? s.auto : null;
+  if (!a || typeof a.enabled !== 'boolean') return '';
+  if (!a.enabled) return AUTO_WORDS.off;
+  return AUTO_PAUSED.has(a.lastOutcome) ? AUTO_WORDS.paused : AUTO_WORDS.on;
 }
 
 /** The header's one sentence: the knowledge is yours, and the backup. The
@@ -416,60 +537,131 @@ export function homeFlow(o = {}) {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// v4.12.0 — "WHO IS WORKING WHERE" (h1/h2, C-4 · C-13)
+// "WHO IS WORKING WHERE" (v4.12.0 h1/h2, C-4 · C-13; v4.13.0 m1, N-4 · N-5 · N-6)
 // ═══════════════════════════════════════════════════════════════════════════
-// From GET /api/presence (local, read-only). Words, one meaning each:
-//   "in use now"            only from `inUseNow` (a call within 10 min here)
-//   "used ‹age›"            an agent harness's last call from this computer
-//   "asked your notes ‹age›" a chat app's last call (C-13: its own word)
-//   "saved ‹project› ‹age›" another computer — what its saves prove, nothing else
-// Another computer is "as of its last backup, ‹age›" (C-4: no heartbeat).
+// From GET /api/presence (local, read-only). Words, ONE meaning each
+// (shared/words.js):
+//   "in use now"   it called The Curator from this computer within 10 min
+//   "open now"     its connection to The Curator runs here, not asking yet
+//   "used ‹age›"   its last call from this computer
+//   "Set up later" in no way in use here (C-3; never one that is open now)
+// The Claude app is ONE row (N-6): its Code tab is the agent harness ("Code
+// tab" is its place); its chat is a quiet sub-line, never a row of its own
+// and never a need. Another computer is "as of its backup ‹age›" — never
+// live (N-5): what was open at that backup and what it saved.
 
 export const PRESENCE_WORDS = Object.freeze({
   head: 'Who is working where',
-  aside: 'live on this computer · other computers as of their last backup',
+  aside: 'this computer: live · other computers: as of their last backup',
   honesty: 'We only know what it saved — not its setup',
   thisComputer: 'this computer',
   live: 'live',
-  chatApp: 'a chat app',
+  chatLine: 'its chat: last searched your brain',
+  setUpLater: SET_UP_LATER + ' here: ',
+  autoThere: 'Backs up automatically every 15 min while The Curator is open there',
+  openAtBackup: 'open at that backup',
 });
 
-/** One computer on this side: its in-use harnesses and chat apps, newest
- *  activity first; the idle ones folded into "+N not used lately". */
+/** The legend under the picture: each live word once, with what it means. */
+export const PRESENCE_LEGEND = Object.freeze([
+  Object.freeze({ state: 'in-use-now', word: IN_USE_NOW, means: 'asked The Curator in the last 10 min' }),
+  Object.freeze({ state: 'open-now', word: OPEN_NOW, means: 'connected, not asking yet' }),
+  Object.freeze({ state: 'used', word: USED + ' ‹age›', means: 'last asked' }),
+]);
+
+const PRESENCE_STATES = new Set(['in-use-now', 'open-now', 'used', 'set-up-later']);
+/** One row's display state: the server's `state` (CONTRACT §1.3
+ *  presenceState) when it sent one, else derived the same way from the
+ *  v4.12 fields — in use now › open now › used. */
+export function presenceStateOf(h) {
+  if (h && PRESENCE_STATES.has(h.state)) return h.state;
+  if (h && h.inUseNow === true) return 'in-use-now';
+  if (h && h.openNow === true) return 'open-now';
+  return 'used';
+}
+const STATE_RANK = { 'in-use-now': 0, 'open-now': 1, used: 2, 'set-up-later': 3, chat: 4 };
+const isOpen = (h) => !!h && (h.openNow === true || h.state === 'open-now' || h.state === 'in-use-now');
+
+/** One computer on this side: its rows, the live ones first; the ones set up
+ *  later folded into one quiet line. */
 export function presenceModel(p, o = {}) {
   if (!p || p.ok !== true) return null;
   const now = num(o.now) !== null ? o.now : (Date.parse(p.now) || Date.now());
-  const here = (Array.isArray(p.here) ? p.here : []).filter((h) => h && str(h.id) && str(h.label));
-  const chips = here.map((h) => {
+  const all = (Array.isArray(p.here) ? p.here : []).filter((h) => h && str(h.id) && str(h.label));
+  // N-6: the Claude app is shown ONCE. A v4.12-shaped chat-app entry beside a
+  // harness row of the same app becomes that row's chat sub-line.
+  const chatOf = new Map();
+  for (const h of all) if (h.kind === 'chat-app' && all.some((x) => x !== h && x.id === h.id && x.kind !== 'chat-app')) chatOf.set(h.id, h.lastUsedAt || null);
+  const here = all.filter((h) => !(h.kind === 'chat-app' && chatOf.has(h.id)));
+  const idleIn = (Array.isArray(p.hereIdle) ? p.hereIdle : []).filter((h) => h && str(h.label));
+  // N-4 gate amendment: a harness open now is in use — never under "Set up later".
+  const rows = here.filter((h) => presenceStateOf(h) !== 'set-up-later' || isOpen(h)).concat(idleIn.filter(isOpen));
+  const later = idleIn.filter((h) => !isOpen(h)).concat(here.filter((h) => presenceStateOf(h) === 'set-up-later' && !isOpen(h)));
+  const chips = rows.map((h) => {
     const chat = h.kind === 'chat-app';
-    const live = !chat && h.inUseNow === true;
+    const st = presenceStateOf(h);
+    const state = chat ? 'chat' : (st === 'set-up-later' || (st === 'used' && h.openNow === true) ? 'open-now' : st);
     const age = str(h.lastUsedAt) ? fmtAge(h.lastUsedAt, now) : null;
     const proj = h.project && str(h.project.project) ? h.project.project : '';
+    const chatAt = h.chat && str(h.chat.lastUsedAt) ? h.chat.lastUsedAt : (chatOf.has(h.id) ? chatOf.get(h.id) : (chat ? h.lastUsedAt : null));
+    const chatAge = str(chatAt) ? fmtAge(chatAt, now) : null;
+    // What its saves here prove (only when the server says it).
+    const save = str(h.lastSavedAt) ? 'last save ' + (fmtAge(h.lastSavedAt, now) || 'earlier')
+      : (h.lastSavedAt === null && proj ? 'no save here yet' : '');
     return {
-      id: h.id, label: h.label, chat, live, mono: monogram(h.id, h.label),
-      // A chat app is never "in use now" as a harness is; it says what it did.
-      line: chat ? [age ? 'asked your notes ' + age : '', PRESENCE_WORDS.chatApp].filter(Boolean).join(' · ')
-        // H8 (fix round 2): in use with no project says so, never a blank line.
-        : live ? (proj || 'not on a project') : [proj, age ? 'used ' + age : ''].filter(Boolean).join(' · '),
-      at: Date.parse(h.lastUsedAt) || 0,
+      id: h.id, label: h.label, chat, state, live: state === 'in-use-now', open: state === 'open-now',
+      mono: monogram(h.id, h.label),
+      line: chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
+      sub: chatAge ? PRESENCE_WORDS.chatLine + ' ' + chatAge : '',
+      used: state === 'used' && age ? withAge(USED, age) : '',
+      // Open rows by when they opened, the rest by their last call.
+      at: (state === 'open-now' && Date.parse(h.openSince)) || Date.parse(h.lastUsedAt) || 0,
     };
-  }).sort((a, b) => (b.live - a.live) || (b.at - a.at));
-  const idle = (Array.isArray(p.hereIdle) ? p.hereIdle : []).filter((h) => h && str(h.label));
-  const idleLine = idle.length ? '+' + fmtCount(idle.length) + ' not used lately · '
-    + idle.map((h) => h.label + (str(h.lastUsedAt) ? ', ' + (fmtAge(h.lastUsedAt, now) || '').replace(/ ago$/, '') : '')).join(' · ') : '';
-  const others = (Array.isArray(p.others) ? p.others : []).filter((c) => c && str(c.name)).map((c) => ({
-    key: c.key, name: c.name,
-    asOf: str(c.asOf) ? (c.asOfKind === 'backup' ? 'as of its last backup, ' : 'as of its newest save, ') + (fmtAge(c.asOf, now) || 'earlier') : 'its last backup isn’t known here yet',
-    // H1: its newer saves on GitHub, not here yet — said on its own node.
-    waiting: num(c.savesWaiting) !== null && c.savesWaiting > 0 ? SAVES_WAITING(c.savesWaiting) : '',
-    saves: (Array.isArray(c.saves) ? c.saves : []).filter((s) => s && str(s.label) && str(s.at)).map((s) => ({
-      label: s.label, mono: monogram(s.harnessId, s.label), line: withAge(str(s.project) ? 'saved ' + s.project : 'saved', fmtAge(s.at, now) || 'earlier'), at: s.at,
-    })),
-  }));
+  }).sort((a, b) => ((STATE_RANK[a.state] ?? 5) - (STATE_RANK[b.state] ?? 5)) || (b.at - a.at));
+  const idleLine = later.length ? PRESENCE_WORDS.setUpLater
+    + later.map((h) => h.label + (str(h.lastUsedAt) ? ' · ' + withAge(USED, fmtAge(h.lastUsedAt, now) || 'earlier') : '')).join(' · ') : '';
+  const others = (Array.isArray(p.others) ? p.others : []).filter((c) => c && str(c.name)).map((c) => {
+    const open = (Array.isArray(c.open) ? c.open : []).filter((x) => x && str(x.harnessId));
+    const saves = (Array.isArray(c.saves) ? c.saves : []).filter((s) => s && str(s.label) && str(s.at));
+    // One row per harness: what was open at that backup, and its newest save.
+    const ids = [];
+    for (const x of open) if (!ids.includes(x.harnessId)) ids.push(x.harnessId);
+    for (const s of saves) if (!ids.includes(s.harnessId)) ids.push(s.harnessId);
+    const rowsThere = ids.map((id) => {
+      const o1 = open.find((x) => x.harnessId === id);
+      const sv = saves.filter((s) => s.harnessId === id).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0] || null;
+      const label = (sv && sv.label) || (o1 && str(o1.label) ? o1.label : id);
+      return {
+        label, mono: monogram(id, label), open: !!o1, at: sv ? sv.at : '',
+        line: [o1 ? PRESENCE_WORDS.openAtBackup : '', sv ? withAge(str(sv.project) ? 'last save ' + sv.project : 'last save', fmtAge(sv.at, now) || 'earlier') : ''].filter(Boolean).join(' · '),
+      };
+    });
+    return {
+      key: c.key, name: c.name,
+      asOf: str(c.asOf) ? (c.asOfKind === 'saves' ? 'as of its newest save, ' + (fmtAge(c.asOf, now) || 'earlier') : AS_OF_BACKUP(fmtAge(c.asOf, now) || 'earlier'))
+        : 'its last backup isn’t known here yet',
+      // H1: its newer saves on GitHub, not here yet — said on its own node.
+      waiting: num(c.savesWaiting) !== null && c.savesWaiting > 0 ? SAVES_WAITING(c.savesWaiting) : '',
+      auto: c.autoBackup === true ? PRESENCE_WORDS.autoThere : '',
+      saves: rowsThere,
+    };
+  });
   const tc = p.thisComputer && str(p.thisComputer.name) ? p.thisComputer.name : 'This computer';
-  return { thisComputer: tc, chips, idleLine, idleCount: idle.length, others,
+  return { thisComputer: tc, chips, idleLine, idleCount: later.length, others,
     logNote: p.logCovers && p.logCovers.full14d === false ? 'The log here covers less than 14 days; “used” says only what it holds.' : '',
     activity: p.activity || null, now };
+}
+
+/** The backup node between the computers (m1): where the backup is and what
+ *  waits from this computer — the SAME reading as the chip and the rail. */
+export function backupLinkModel(s, now = Date.now()) {
+  if (!s || s.configured !== true) return null;
+  const url = str(s.repoUrl);
+  const m = /github\.com[/:]([^/\s]+\/[^/\s]+?)(?:\.git)?\/?$/i.exec(url);
+  const where = m ? 'GitHub · ' + m[1] : 'GitHub';
+  const pending = num(s.changesCount);
+  const waiting = pending !== null && pending > 0 ? fmtCount(pending) + (pending === 1 ? ' change' : ' changes') + ' from this computer waiting' : '';
+  return { where, waiting, words: waiting ? '' : (s.lastSync ? 'this computer: ' + backupWords(s, now) : 'not backed up yet') };
 }
 
 /** Pro's 24-hour strip (h2): this computer from its own log (calls per hour

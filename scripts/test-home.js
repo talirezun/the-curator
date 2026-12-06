@@ -73,8 +73,8 @@ section('§1 aggregation truth');
   ok(!n.some((x) => /shared-/.test(x.key)), 'a read-only mirror is not one of Your brain’s domains');
   ok(n.some((x) => x.key === 'you:reading' && /before the wiki last changed/.test(x.detail)), 'a stale scan says it was checked before the last change');
   ok(!n.some((x) => /never-read|harbor/.test(x.key)), 'a project with no kept reading, or nothing to do, is not a need');
-  ok(n[3].title === 'Codex reads old instructions' && n[4].title === 'Antigravity saves to the wrong place' && /^tidepool/.test(n[3].detail) && n[3].fix.label === 'Fix it in Next session ›',
-    'each need is its own row, under its project, sent to Next session (C-14)', n.slice(3));
+  ok(n[3].title === 'Codex reads old instructions' && n[4].title === 'Antigravity saves to the wrong place' && /^tidepool/.test(n[3].detail) && n[3].fix.label === 'Fix it in Handoffs ›',
+    'each need is its own row, under its project, sent to Handoffs (C-14; v4.13.0 N-9 RETIRES "Fix it in Next session ›" by name)', n.slice(3));
   eq(HM.homeNeeds({}).length, 0, 'nothing read: nothing listed (never a guess)');
   eq(HM.homeNeeds({ team: { enabled: false, connections: TEAM.connections } }).length, 0, 'Shared Brain off: its connections add nothing');
 }
@@ -383,6 +383,197 @@ section('§11 R6 — the backup needs could not be read: "can’t check now", ne
 {
   const w = HM.backupWords({ configured: true, lastSync: ago(3), changesCount: 0, needs: [], needsCount: null, needsUnknown: true }, NOW);
   ok(/can’t check now/.test(w) && !/backed up/.test(w), 'R6: needsUnknown → "last backup 3 hours ago · can’t check now"', w);
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// v4.13.0 package P2 (CONTRACT §1.3/§1.4/§1.7/§1.8, §6-3/§6-6; picture m1)
+// ═════════════════════════════════════════════════════════════════════════
+// THE RULE. CONTRACT §1.8: shared/needs-snooze-rule.js is P1's (pure). Until
+// it lands this suite drives Home with a CONTRACT-FAITHFUL stand-in (key
+// grammar, §6-3's list, 3 days, fingerprint, expiry); once the real file
+// exists the same checks run against it too (RULES below).
+const STUB_RULE = (() => {
+  const SNOOZE_MS = 3 * 24 * 3600 * 1000;
+  // §6-3: Health choices, Skills old, Instructions old, the set-up prompts.
+  const REASONS = new Set(['skills-old', 'instructions-old', 'no-save-yet', 'set-up-later']);
+  const isSnoozable = (key) => {
+    const k = String(key || '');
+    if (/^you:[a-z0-9][a-z0-9-]*:health-choices$/.test(k)) return true;
+    const m = /^agents:[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9._-]*:[a-z0-9-]+:([a-z0-9-]+)$/.exec(k);
+    return !!(m && REASONS.has(m[1]));
+  };
+  const fingerprintOf = (item) => 'fp:' + JSON.stringify([item && item.key, item && item.title]);
+  const isSnoozed = (item, entry, now) => !!entry && Date.parse(entry.until) > now && entry.fingerprint === fingerprintOf(item);
+  return { SNOOZE_MS, isSnoozable, fingerprintOf, isSnoozed, name: 'contract stand-in' };
+})();
+const RULES = [STUB_RULE];
+try {
+  const real = await import('../src/public/next/shared/needs-snooze-rule.js');
+  if (real && typeof real.isSnoozable === 'function') RULES.push({ ...real, name: 'P1 rule' });
+} catch { console.log('  (shared/needs-snooze-rule.js not on this branch yet — the contract stand-in only)'); }
+
+section('§12 v4.13.0 N-8 — snooze: "Not now · back in 3 days" on optional needs only');
+for (const RULE of RULES) {
+  console.log('  — with the ' + RULE.name);
+  const proj = { domain: 'projects', project: 'exhibit-site', lastWriteAt: ago(0.2), keptAt: ago(0.1), needs: ['x', 'y'], resumes: false,
+    needRows: [{ title: 'OpenCode · Skills old', tool: 'opencode', use: 'used on this computer 4 days ago' },
+      { title: 'Antigravity · Saves under another name', tool: 'antigravity', use: '' }] };
+  const base = { domains: [DOMAINS[0]], projects: [proj], now: NOW,
+    sync: { configured: true, lastSync: ago(2), changesCount: 20, needs: [{ id: 'stale-changes', count: 20, days: 4 }], needsCount: 1 },
+    team: { enabled: true, connections: [TEAM.connections[0]] } };
+  const all = HM.homeNeeds(base);
+  const keyOf = (re) => (all.find((x) => re.test(x.title)) || {}).snoozeKey;
+  eq(keyOf(/choices wait in Early Computing/), 'you:early-computing:health-choices', 'a Health choice carries the key you:<domain>:health-choices');
+  eq(keyOf(/OpenCode · Skills old/), 'agents:projects/exhibit-site:opencode:skills-old', 'a harness need carries agents:<domain>/<project>:<harnessId>:<reasonId>');
+  // Nothing read yet: nothing is snoozable, nothing is snoozed (fail-safe).
+  const none = HM.applySnooze(all, { rule: RULE, items: null, now: NOW });
+  ok(none.active.length === all.length && none.active.every((x) => !x.snoozable) && !none.snoozed.length, 'no snooze reading → nothing offered, nothing hidden');
+  const noRule = HM.applySnooze(all, { rule: null, items: [], now: NOW });
+  ok(noRule.active.every((x) => !x.snoozable), 'no rule → nothing offered');
+  const s0 = HM.applySnooze(all, { rule: RULE, items: [], now: NOW });
+  const by = (re) => s0.active.find((x) => re.test(x.title));
+  ok(by(/choices wait/).snoozable && by(/Skills old/).snoozable, 'a Health choice and "Skills old" offer Not now');
+  ok(!by(/Saves under another name/).snoozable, '§6-3: "Saves under another name" (writes go to the wrong place) is never snoozable');
+  ok(!by(/not backed up/).snoozable && !by(/ready to send/).snoozable, 'a Backup need and a Team’s send (a cost) never offer Not now');
+  // Belt and braces: even a rule that said yes to everything never snoozes a Backup row.
+  const yes = { ...RULE, isSnoozable: () => true, isSnoozed: () => true };
+  const forced = HM.applySnooze(all.map((x) => ({ ...x, snoozeKey: x.snoozeKey || 'backup:' + x.key })), { rule: yes, items: all.map((x) => ({ key: x.snoozeKey || 'backup:' + x.key, until: ago(-48) })), now: NOW });
+  ok(forced.active.some((x) => x.brain === 'backup' && !x.snoozable) && forced.active.some((x) => x.brain === 'team' && !x.snoozable) && !forced.snoozed.some((x) => x.brain === 'backup' || x.brain === 'team'),
+    'a Backup need or a send is never snoozed, whatever a rule says (the view’s own guard)', forced.snoozed.map((x) => x.key));
+  // Snooze two: they leave the ◆ count, they stay visible.
+  const it1 = by(/choices wait/);
+  const it2 = by(/Skills old/);
+  const until = new Date(Date.parse('2026-12-08T09:00:00Z')).toISOString();
+  const items = [it1, it2].map((x) => ({ key: x.snoozeKey, until, fingerprint: RULE.fingerprintOf(HM.snoozeItemOf(x)), snoozedAt: ago(1) }));
+  const s1 = HM.applySnooze(all, { rule: RULE, items, now: NOW });
+  eq(s1.active.length, all.length - 2, 'two snoozed: the ◆ count drops by two');
+  eq(s1.snoozed.length, 2, 'the two are kept, as snoozed');
+  ok(s1.active[0].primary === true && s1.active.filter((x) => x.primary).length === 1, 'the first counted row keeps the one primary');
+  const line = HM.snoozedLine(s1);
+  ok(line && line.count === 2 && /^2 snoozed · back (Mon|Tue|Wed) \d+ Dec$/.test(line.words) && /Early Computing · 3 choices · OpenCode · Skills old/.test(line.what), 'the line: "2 snoozed · back ‹day›" and what they are', line);
+  eq(HM.homeSentence({ ...base, needsCount: s1.active.length }).split(' · ')[0], fmtN(s1.active.length) + ' things need you', 'the header counts the counted rows only');
+  // The cards: a snoozed need leaves their ◆ too, said in grey.
+  const cs = HM.homeCards({ ...base, snoozed: s1.snoozed });
+  const ec = cs.you.rows.find((r) => r.key === 'early-computing');
+  const pc = cs.agents.rows.find((r) => r.key === 'projects/exhibit-site');
+  ok(ec.kind === 'off' && ec.word === '3 choices · snoozed' && pc.kind === 'needs-you' && pc.word === '1 needs a step', 'the cards: Early Computing "3 choices · snoozed" (grey), exhibit-site counts only its unsnoozed step', { ec, pc });
+  // A change brings it back early (its fingerprint differs).
+  const more = HM.homeNeeds({ ...base, domains: [{ ...DOMAINS[0], health: { ...DOMAINS[0].health, choices: 5 } }] });
+  const s2 = HM.applySnooze(more, { rule: RULE, items, now: NOW });
+  ok(s2.active.some((x) => /5 choices wait/.test(x.title)) && s2.snoozed.length === 1, 'the Health choices changed (3 → 5): it comes back early, the other stays snoozed');
+  // A re-read hours later (its "checked ‹age›" detail moved on) is the SAME need: still snoozed.
+  const later = HM.homeNeeds({ ...base, now: NOW + 5 * 3600 * 1000 });
+  ok(later.find((x) => /choices wait/.test(x.title)).detail !== it1.detail
+    && HM.applySnooze(later, { rule: RULE, items, now: NOW + 5 * 3600 * 1000 }).snoozed.length === 2, 'an age that moved on does not bring it back (the fingerprint is over key and title only)');
+  // Expiry.
+  const s3 = HM.applySnooze(all, { rule: RULE, items, now: Date.parse(until) + 1 });
+  eq(s3.snoozed.length, 0, 'past its day, a snoozed need is back in the count');
+  // Page: Not now only on snoozable rows; the snoozed line in BOTH modes.
+  const cards = HM.homeCards(base);
+  const page = (pro) => homePageHtml({ pro, needs: s1.active, snoozed: line, cards, sentence: 'x', flow: HM.homeFlow(base), folder: '~/Curator' });
+  const simple = page(false);
+  const sw = words(simple);
+  const notNowIn = (re) => { const li = simple.split('<li class="hm-need"').find((x) => re.test(x)); return !!li && /Not now · back in 3 days/.test(li); };
+  ok(!notNowIn(/not backed up/) && !notNowIn(/ready to send/) && !notNowIn(/Saves under another name/), 'the page draws no Not now on a Backup, send or "Saves under another name" row');
+  ok(/2 snoozed · back/.test(sw) && /Early Computing · 3 choices/.test(sw) && /\bShow\b/.test(sw), 'never-hide: the snoozed needs stay visible on the page (the line and Show)');
+  ok(/Needs you\s*◆?\s*\d/.test(sw) || /data-state="needs-you"/.test(simple), 'Needs you keeps its count');
+  const faults = pageParityFaults({ simpleTabs: { home: simple }, proTabs: { home: page(true) } });
+  ok(faults.length === 0, 'pageParityFaults both modes (the snoozed line, Not now and the chip are the same in Simple and Pro)', faults);
+  ok(primaryCount(simple) === 1, 'one primary on Home with snoozed needs');
+  // The drawer: each snoozed need with its day and Show again.
+  const { snoozedDrawerBody } = await import('../src/public/next/views/home/page.js');
+  const dr = snoozedDrawerBody(s1.snoozed, HM.fmtBackDay);
+  ok((dr.match(/data-hm-unsnooze=/g) || []).length === 2 && /Show again/.test(dr) && /back (Mon|Tue|Wed) \d+ Dec/.test(words(dr)), 'Show: the drawer lists both, each with its day and Show again');
+  // All snoozed: the clear line and the snoozed line, never a silent list.
+  const onlyOpt = HM.homeNeeds({ domains: [DOMAINS[0]], now: NOW });
+  const sAll = HM.applySnooze(onlyOpt, { rule: RULE, items: [{ key: onlyOpt[0].snoozeKey, until, fingerprint: RULE.fingerprintOf(HM.snoozeItemOf(onlyOpt[0])) }], now: NOW });
+  const ph = homePageHtml({ pro: false, needs: sAll.active, snoozed: HM.snoozedLine(sAll), cards: HM.homeCards({ domains: [DOMAINS[0]], now: NOW }), sentence: 'x', flow: null, folder: '' });
+  ok(sAll.active.length === 0 && /1 snoozed · back/.test(words(ph)), 'everything snoozed: the snoozed line still says it (never hidden)');
+}
+function fmtN(n) { return String(n); }
+
+section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
+{
+  const P = {
+    ok: true, now: new Date(NOW).toISOString(), thisComputer: { name: 'MacBook Pro' },
+    here: [
+      { id: 'claude-desktop', label: 'Claude app', kind: 'harness', state: 'in-use-now', inUseNow: true, openNow: true, place: 'Code tab', lastUsedAt: ago(0.05), project: { project: 'exhibit-site' }, chat: { lastUsedAt: ago(24 * 35) } },
+      { id: 'antigravity', label: 'Antigravity', kind: 'harness', state: 'open-now', inUseNow: false, openNow: true, openSince: ago(0.2), lastUsedAt: null, lastSavedAt: null, project: { project: 'exhibit-site' } },
+      { id: 'opencode', label: 'OpenCode', kind: 'harness', state: 'used', inUseNow: false, openNow: false, lastUsedAt: ago(96), lastSavedAt: ago(100), project: { project: 'exhibit-site' } },
+    ],
+    hereIdle: [{ id: 'codex', label: 'Codex', lastUsedAt: ago(24 * 35) }, { id: 'cursor', label: 'Cursor', lastUsedAt: ago(24 * 60), openNow: true }],
+    others: [{ key: 'install:0a0b0c', name: 'Mac mini', asOf: ago(14 / 60), asOfKind: 'backup', autoBackup: true, open: [{ harnessId: 'antigravity', label: 'Antigravity' }],
+      saves: [{ harnessId: 'antigravity', label: 'Antigravity', at: ago(72), project: 'exhibit-site' }] }],
+  };
+  const m = HM.presenceModel(P, { now: NOW });
+  eq(m.chips.map((c) => c.id + ':' + c.state).join(' '), 'claude-desktop:in-use-now antigravity:open-now cursor:open-now opencode:used', 'three states, in order: in use now › open now › used');
+  ok(!/Cursor/.test(m.idleLine) && /^Set up later here: Codex · used /.test(m.idleLine), 'N-4: a harness open now is never under "Set up later" (Cursor), the rest are (Codex)', m.idleLine);
+  const ca = m.chips[0];
+  ok(ca.line === 'Code tab · exhibit-site' && /^its chat: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
+  ok(m.chips[1].line === 'exhibit-site · no save here yet' && m.chips[3].used === 'used 4 days ago' && /last save/.test(m.chips[3].line), 'what saves prove: "no save here yet" / "last save …"; "used ‹age›" on the right');
+  // A v4.12-shaped chat-app entry beside the same app's harness row: still ONE row.
+  const P2 = JSON.parse(JSON.stringify(P));
+  delete P2.here[0].chat;
+  P2.here.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', inUseNow: false, lastUsedAt: ago(1) });
+  const m2 = HM.presenceModel(P2, { now: NOW });
+  ok(m2.chips.filter((c) => c.id === 'claude-desktop').length === 1 && /^its chat: last searched your brain \d+ (hr|hour)s? ago$/.test(m2.chips[0].sub), 'the Claude app is shown once even when the chat comes as its own entry', m2.chips.map((c) => c.id));
+  // Another computer: as of its backup, never live; open at that backup; automatic backup there.
+  const o = m.others[0];
+  ok(o.asOf === 'as of its backup 14 minutes ago' || o.asOf === 'as of its backup 14 min ago', 'N-5: "as of its backup ‹age›"', o.asOf);
+  ok(o.saves.length === 1 && /^open at that backup · last save exhibit-site 3 days ago$/.test(o.saves[0].line), 'what was open at that backup and its last save — one row per harness', o.saves);
+  ok(o.auto === 'Backs up automatically every 15 min while The Curator is open there', 'its automatic backup (from its file) is said');
+  ok(HM.presenceModel({ ...P, others: [{ ...P.others[0], autoBackup: false }] }, { now: NOW }).others[0].auto === '', 'off or unknown there: nothing said');
+  const { presenceHtml } = await import('../src/public/next/views/home/page.js');
+  const h = presenceHtml(m, { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 20, lastSync: ago(2) }, NOW) });
+  const t = words(h);
+  ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
+  ok(/Antigravity exhibit-site · no save here yet open now/.test(t) && /OpenCode exhibit-site · last save .* used 4 days ago/.test(t), 'open now / used ‹age› on the rows', t);
+  ok(/Your backup GitHub · you\/my-brain 20 changes from this computer waiting/.test(t), 'the backup node: where, and what waits from this computer', t);
+  ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used ‹age› last asked/.test(t), 'the legend', t);
+  const mac = (h.split('<article').find((x) => /Mac mini/.test(x)) || '').split('</article>')[0];
+  ok(!/in use now|open now|\blive\b/.test(words('<article' + mac).replace(/open at that backup/, '')), 'another computer is never live, in use now or open now', words('<article' + mac));
+  // A server without the v4.13 fields: in use now from inUseNow, else used.
+  eq(HM.presenceStateOf({ inUseNow: true }) + ' ' + HM.presenceStateOf({ openNow: true }) + ' ' + HM.presenceStateOf({}), 'in-use-now open-now used', 'derived states for an older server');
+}
+
+section('§14 v4.13.0 the chip from v4.12.1 kept, with this computer’s automatic backup (N-5, §6-4)');
+{
+  const s = { configured: true, lastSync: ago(2), changesCount: 20, needsCount: 0, needs: [] };
+  eq(HM.backupChip(s).words, '20 changes not backed up', 'v4.12.1’s chip words kept');
+  eq(HM.backupChip(s).auto, '', 'an older server (no `auto`): nothing said about automatic backup');
+  eq(HM.backupChip({ ...s, auto: { enabled: false } }).auto, 'automatic backup is off on this computer', 'off → said, as m1');
+  eq(HM.backupChip({ ...s, auto: { enabled: true, lastOutcome: 'sent' } }).auto, 'backs up automatically every 15 min', 'on → said');
+  eq(HM.backupChip({ ...s, auto: { enabled: true, lastOutcome: 'needs-you-deletions' } }).auto, 'automatic backup paused · Back up now to decide', '§6-8: refused → a quiet paused state, never a need');
+  ok(HM.homeNeeds({ sync: { ...s, auto: { enabled: true, lastOutcome: 'waiting-for-back-up-now' } }, now: NOW }).length === 0, '§6-8: a paused automatic backup adds no Needs you row by itself');
+  const html = homePageHtml({ pro: false, needs: [], chip: HM.backupChip({ ...s, auto: { enabled: false } }), cards: HM.homeCards({}), sentence: 'x', flow: null, folder: '' });
+  ok(/data-hm-act="auto-backup"[^>]*>automatic backup is off on this computer</.test(html), 'the words are a link to the ONE switch (Backup › Connection)');
+  eq(HM.FIX_IN_NEXT, 'Fix it in Handoffs ›', '§6-6: "Fix it in Handoffs ›"');
+  ok(!/Next session/.test(readFileSync(new URL('../src/public/next/views/home/model.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '').replace(/\/\*[^]*?\*\//g, '')),
+    'stale-word scan: no "Next session" left in Home’s words (code, not comments)');
+}
+
+section('§15 v4.13.0 the ONE automatic-backup switch (Backup › Connection, §6-4) and the domain’s grey snoozed line');
+{
+  const SM = await import('../src/public/next/views/sync/model.js');
+  const SPg = await import('../src/public/next/views/sync/page.js');
+  ok(SM.autoBackupModel(null) === null && SM.autoBackupModel({}) === null, 'an older server (no `auto`): no switch is drawn rather than a guessed one');
+  const off = SM.autoBackupModel({ ok: true, enabled: false, intervalMin: 15, last: null, nextAt: null });
+  ok(off && off.enabled === false && /every backup is a press/.test(off.sub), 'off by default says so');
+  const paused = SM.autoBackupModel({ enabled: true, last: { at: ago(0.2), outcome: 'needs-you-deletions' } });
+  ok(paused.paused && paused.sub === 'Automatic backup paused · Back up now to decide', '§6-8: a refused automatic backup is a quiet paused state');
+  const sent = SM.autoBackupModel({ enabled: true, lastAt: ago(0.2), lastOutcome: 'sent' });
+  ok(!sent.paused && /^Last automatic backup sent changes · /.test(sent.sub), 'the status reading’s `auto` shape works too', sent.sub);
+  const body = (a) => SPg.connectionDrawerBody([{ k: 'Repository', v: 'github.com/you/my-brain' }], false, '', a);
+  const b0 = body(off);
+  ok(/role="switch"[^>]*aria-checked="false"/.test(b0) && /Back up automatically while The Curator is open · every 15 min · sends only/.test(words(b0)), 'the drawer draws the switch with the contract’s words (words.js AUTO_BACKUP)');
+  ok(/data-never-pro/.test(b0), 'the switch is in both modes (never Pro-only)');
+  ok(!/role="switch"/.test(body(null)), 'no `auto` → no switch');
+  ok(/aria-disabled="true"/.test(SPg.connectionDrawerBody([], true, '', off)), 'while a backup runs the switch waits (aria-disabled)');
+  const DM = await import('../src/public/next/views/domain/model.js');
+  const g = DM.healthMark({ n: 3, free: 0, snoozedUntil: '2026-12-08T09:00:00.000Z', now: Date.parse('2026-12-06T09:00:00.000Z') });
+  ok(g.kind === 'off' && /^3 choices wait · snoozed until (Mon|Tue|Wed) \d+ Dec$/.test(g.word), 'N-8: snoozed, the domain’s state line is grey with its day — never hidden', g);
+  ok(DM.healthMark({ n: 3, free: 0, snoozedUntil: '2026-12-01T09:00:00.000Z', now: Date.parse('2026-12-06T09:00:00.000Z') }).kind === 'needs-you', 'past its day: ◆ again');
+  ok(DM.healthMark({ n: 3, free: 0 }).kind === 'needs-you', 'not snoozed: ◆ as before');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');

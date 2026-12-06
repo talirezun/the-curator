@@ -17,6 +17,7 @@
 //     minutes ago"): it is a cached reading, not a live one.
 
 import { fmtCount, fmtAgeSkew, fmtSize, withAge } from '../../shared/format.js';
+import { AUTO_BACKUP } from '../../shared/words.js';
 import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING, SENT_SINCE_LAST_BACKUP } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
@@ -732,4 +733,34 @@ export function connectionFacts(f, { pro = false } = {}) {
     { k: 'Token', v: 'saved on this computer only · GitHub does not say when it expires' },
     ...(names.length ? [{ k: 'Your computers', v: names.join(' · ') }] : []),
   ];
+}
+
+/**
+ * v4.13.0 (N-5, CONTRACT §1.7, §6-4 / §6-8) — THE AUTOMATIC-BACKUP SWITCH, in
+ * ONE place: this drawer (Simple and Pro). Off by default, this computer only,
+ * sends only. `a` is GET/PUT /api/sync/auto's answer, else the status
+ * reading's `auto` ({enabled, lastAt, lastOutcome}). null when neither says
+ * (an older server: no switch is drawn rather than a guessed one).
+ * A refused automatic backup is a QUIET state here ("paused · Back up now to
+ * decide"); it is never a need of its own (§6-8: only the existing C-10 rules).
+ */
+export const AUTO_BACKUP_WORDS = Object.freeze({
+  title: AUTO_BACKUP,
+  off: 'Off on this computer — every backup is a press of Back up now',
+  paused: 'Automatic backup paused · Back up now to decide',
+  failed: 'The last automatic backup failed · Back up now to see why',
+  sent: 'Last automatic backup sent changes',
+  nothing: 'Last automatic backup: nothing to send',
+  busy: 'Skipped while The Curator was busy · tries again in 15 min',
+  waitingFirst: 'On · the first automatic backup is within 15 min',
+});
+const AUTO_LAST = Object.freeze({ 'needs-you-deletions': 'paused', 'waiting-for-back-up-now': 'paused', failed: 'failed', sent: 'sent', nothing: 'nothing', 'skipped-busy': 'busy' });
+export function autoBackupModel(a, now = Date.now()) {
+  if (!a || typeof a !== 'object' || typeof a.enabled !== 'boolean') return null;
+  const last = a.last && typeof a.last === 'object' ? a.last : (a.lastOutcome ? { at: a.lastAt || null, outcome: a.lastOutcome } : null);
+  const kind = last && AUTO_LAST[last.outcome] ? AUTO_LAST[last.outcome] : null;
+  const age = last && last.at ? fmtAgeSkew(last.at, now) : '';
+  let sub = AUTO_BACKUP_WORDS.off;
+  if (a.enabled) sub = kind ? AUTO_BACKUP_WORDS[kind] + (age && (kind === 'sent' || kind === 'nothing') ? ' · ' + age : '') : AUTO_BACKUP_WORDS.waitingFirst;
+  return { enabled: a.enabled, sub, paused: a.enabled && (kind === 'paused' || kind === 'failed') };
 }
