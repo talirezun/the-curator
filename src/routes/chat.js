@@ -1,12 +1,21 @@
 import { Router } from 'express';
 import {
   sendMessage,
+  planMessage,
+  saveConversationViews,
   listConversations,
   readConversation,
   deleteConversation,
   citedPagesOnDisk,
 } from '../brain/chat.js';
-import { assertKnownDomain, isDomainReadonly, listAllConversations } from '../brain/files.js';
+import { assertKnownDomain, isDomainReadonly, listAllConversations, wikiPath } from '../brain/files.js';
+import { readdir } from 'fs/promises';
+import path from 'path';
+import { validatePinned } from '../brain/chat-pinned.js';
+import { validateLayersState } from '../brain/config.js';
+// The app's one tokenizer model (characters per token): the constant compile's
+// estimate hands llm.js estimateCallRates.
+import { CHARS_PER_TOKEN } from '../brain/ingest-queue.js';
 // IMPORTED, never re-implemented. isAbortError is llm.js's own classifier for
 // "the caller stopped this" (it tags `curatorAborted`, and also matches a raw
 // SDK `AbortError` we never got to translate). A second hand-written copy of a
@@ -212,6 +221,148 @@ router.get('/:domain/:id', async (req, res) => {
   }
 });
 
+/**
+ * THE SEND'S BODY, read and checked ONCE (Select and ask, CN-24.5: the free plan
+ * goes through the SAME normaliser as the send, so the plan is the send). Every
+ * refusal is returned as `{ refused: { status, body } }` and raised by the
+ * caller ABOVE flushHeaders(); an unknown domain THROWS (assertKnownDomain's
+ * 404), which the caller's catch turns into the same status as before.
+ */
+async function normalizeSendBody(domain, req) {
+  const { message, conversationId, responseStyle, provider, model } = req.body;
+  // READ SEPARATELY, NOT ADDED TO THE DESTRUCTURE ABOVE, and that is not a
+  // style choice: test-chat-model.js:2206 pins that exact destructuring line
+  // with a source regex (`/responseStyle, provider, model \} = req\.body/`),
+  // so appending `, stream` to it reds a suite this change has no business
+  // touching. Recorded rather than worked around silently — a source regex
+  // that proves a line EXISTS proves nothing about what it renders (v3.0.17),
+  // and this is what that coupling costs the next person to widen this body.
+  const wantsStream = req.body.stream === true;
+  // v3.64.0 — the pinned project and its work-stream, read on their OWN
+  // lines for exactly the reason `stream` above is. Two fields, not one
+  // object: the composer sends flat values and a nested body would be a
+  // second shape for the same two facts.
+  const wantsProject = typeof req.body.project === 'string' ? req.body.project.trim() : '';
+  const wantsScope = typeof req.body.scope === 'string' ? req.body.scope.trim() : '';
+
+  if (!message) return { refused: { status: 400, body: { error: 'message is required' } } };
+
+  // Was an inline `listDomains().includes(domain)` returning 400. Now the
+  // shared guard, so all four routes in this file refuse the same inputs with
+  // the same status — an unknown domain is a missing resource (404), which is
+  // what routes/wiki.js and routes/domains.js have always returned for it.
+  await assertKnownDomain(domain);
+
+  // responseStyle + provider + model are all optional; sendMessage normalises
+  // each one (unknown responseStyle → 'balanced'; a provider without a SAVED
+  // Settings key → the global active provider; a model that is not offerable
+  // on that provider, or whose provider has no saved key → that provider's
+  // default), so an absent or garbage value is always safe.
+  //
+  // DELIBERATELY NOT VALIDATED HERE. The model allow-list is applied at
+  // getProviderInfo(), the single producer of the string both SDKs receive,
+  // with normalizeChatModel as chat's own key gate in front of it. Adding a
+  // check at this route would leave the other seven generateText entry points
+  // open and create a second hand-maintained copy of the guard — the shape
+  // that produced the v3.2.0 CRITICAL.
+  // ── READ-ONLY DOMAINS DO NOT GET A CONVERSATION FILE (v3.43.0) ────────
+  //
+  // A Shared Brain mirror declares `readonly: true` in its own CLAUDE.md,
+  // and every other write surface in the app honours it: ingest, compile,
+  // Health and all five MCP mutators refuse it. Chat was the one hole, and
+  // it wrote a real `conversations/<uuid>.json` into the mirror on the first
+  // message — the app writing into a folder it tells its own MCP is not
+  // writable. Found in the v3.42.0 live end-to-end run.
+  //
+  // Answering is still allowed, because asking the collective a question is
+  // what a mirror is FOR. Only the WRITE is withheld; the transcript is kept
+  // in the server's memory for the life of the process instead, so
+  // multi-turn context survives and `persisted: false` comes back on the
+  // wire (see sendMessage's ephemeral-store comment for the full argument).
+  //
+  // Resolved HERE, above flushHeaders, and read fresh per request: this is
+  // the same policy question isDomainReadonly answers for the other write
+  // surfaces, and a CLAUDE.md read that fails must still be able to reach
+  // the client as a real status code rather than mid-stream.
+  const persist = !(await isDomainReadonly(domain));
+
+  // ── THE PINNED PROJECT IS RESOLVED HERE, ABOVE flushHeaders (v3.64.0) ──
+  //
+  // CHAT NEVER WRITES TO STATE. This block reads a NAME and checks that it
+  // exists; every read of the project's actual content happens in
+  // src/brain/chat.js, in-process, and nothing on this path opens a write
+  // path into `state/`. The app is read-only over tiers 2 and 3 by
+  // invariant and this route does not become the exception.
+  //
+  // A PROJECT THAT DOES NOT EXIST IS A 400, NOT A WIKI-ONLY ANSWER. The
+  // alternative — quietly dropping the pin and answering from the wiki — is
+  // the worst outcome available here: the answer still looks authoritative
+  // and nothing tells the user their project was not consulted. So the
+  // refusal happens while a real status code can still reach the client.
+  //
+  // SCOPE IS DELIBERATELY NOT VALIDATED. routes/memory.js passes `scope`
+  // through verbatim for the reason recorded at its own pass-through: that
+  // route used to resolve `latest` itself, and the duplicate resolution was
+  // DELETED rather than fixed twice. The store refuses an invalid or
+  // reserved scope, and it is the only thing that knows what `latest` means.
+  if (wantsProject) {
+    if (!isSafeSegment(wantsProject)) {
+      return { refused: { status: 400, body: {
+        ok: false, reason: 'invalid_project',
+        error: `"${wantsProject.slice(0, 40)}" is not a usable project name. Use lowercase letters, digits, `
+          + '"." "_" or "-", up to 64 characters.',
+      } } };
+    }
+    if (RESERVED_PROJECT_NAMES.has(wantsProject)) {
+      return { refused: { status: 400, body: {
+        ok: false, reason: 'reserved_project',
+        error: `"${wantsProject}" is reserved and cannot be a project name.`,
+      } } };
+    }
+    // `namesOnly` because existence is the whole question — the per-project
+    // summary this listing can also build costs a read per project and
+    // nothing here looks at it.
+    const listed = await listProjects(domain, { namesOnly: true });
+    const known = listed && listed.ok !== false
+      && (listed.projects || []).some(p => p.project === wantsProject);
+    if (!known) {
+      return { refused: { status: 400, body: {
+        ok: false, reason: 'project_not_found',
+        error: `"${domain}" has no project called "${wantsProject}". `
+          + 'Pick another project in Chat, or create it in Context.',
+      } } };
+    }
+  }
+
+  // ── SELECT AND ASK (CN-24.3): the pages the user selected on the map ────
+  // Checked here, above flushHeaders, like every other refusal: 1..200 unique
+  // page paths of THIS domain (chat-pinned.js validatePinned), each one a page
+  // on disk now. Absent → the ordinary ask, byte for byte.
+  let pinned = null;
+  if (req.body.pinned !== undefined) {
+    const v = validatePinned(domain, req.body.pinned, await pagePathSet(domain));
+    if (!v.ok) {
+      // The checked fields ride along: the free plan lists an unknown page as
+      // `missing` instead of refusing, and plans the rest with them.
+      return { refused: { status: 400, body: { code: v.code, error: v.error, ...(v.pages ? { pages: v.pages } : {}) } }, pinnedCheck: v,
+        message, conversationId, responseStyle, provider, model, wantsStream, wantsProject, wantsScope, persist };
+    }
+    pinned = v.value;
+  }
+  return { message, conversationId, responseStyle, provider, model, wantsStream, wantsProject, wantsScope, persist, pinned };
+}
+
+/** This domain's page paths (`entities|concepts|summaries/<name>.md`), as readWikiPages finds them. */
+async function pagePathSet(domain) {
+  const set = new Set();
+  for (const folder of ['entities', 'concepts', 'summaries']) {
+    let names = [];
+    try { names = await readdir(path.join(wikiPath(domain), folder), { withFileTypes: true }); } catch { names = []; }
+    for (const e of names) if (!e.isDirectory() && e.name.endsWith('.md')) set.add(`${folder}/${e.name}`);
+  }
+  return set;
+}
+
 // Send a message (creates conversation if conversationId omitted)
 router.post('/:domain', async (req, res) => {
   // ── CANCELLATION: WHAT COUNTS AS "THE CLIENT IS GONE" ───────────────────
@@ -335,110 +486,9 @@ router.post('/:domain', async (req, res) => {
 
   try {
     const { domain } = req.params;
-    const { message, conversationId, responseStyle, provider, model } = req.body;
-    // READ SEPARATELY, NOT ADDED TO THE DESTRUCTURE ABOVE, and that is not a
-    // style choice: test-chat-model.js:2206 pins that exact destructuring line
-    // with a source regex (`/responseStyle, provider, model \} = req\.body/`),
-    // so appending `, stream` to it reds a suite this change has no business
-    // touching. Recorded rather than worked around silently — a source regex
-    // that proves a line EXISTS proves nothing about what it renders (v3.0.17),
-    // and this is what that coupling costs the next person to widen this body.
-    const wantsStream = req.body.stream === true;
-    // v3.64.0 — the pinned project and its work-stream, read on their OWN
-    // lines for exactly the reason `stream` above is. Two fields, not one
-    // object: the composer sends flat values and a nested body would be a
-    // second shape for the same two facts.
-    const wantsProject = typeof req.body.project === 'string' ? req.body.project.trim() : '';
-    const wantsScope = typeof req.body.scope === 'string' ? req.body.scope.trim() : '';
-
-    if (!message) return res.status(400).json({ error: 'message is required' });
-
-    // Was an inline `listDomains().includes(domain)` returning 400. Now the
-    // shared guard, so all four routes in this file refuse the same inputs with
-    // the same status — an unknown domain is a missing resource (404), which is
-    // what routes/wiki.js and routes/domains.js have always returned for it.
-    await assertKnownDomain(domain);
-
-    // responseStyle + provider + model are all optional; sendMessage normalises
-    // each one (unknown responseStyle → 'balanced'; a provider without a SAVED
-    // Settings key → the global active provider; a model that is not offerable
-    // on that provider, or whose provider has no saved key → that provider's
-    // default), so an absent or garbage value is always safe.
-    //
-    // DELIBERATELY NOT VALIDATED HERE. The model allow-list is applied at
-    // getProviderInfo(), the single producer of the string both SDKs receive,
-    // with normalizeChatModel as chat's own key gate in front of it. Adding a
-    // check at this route would leave the other seven generateText entry points
-    // open and create a second hand-maintained copy of the guard — the shape
-    // that produced the v3.2.0 CRITICAL.
-    // ── READ-ONLY DOMAINS DO NOT GET A CONVERSATION FILE (v3.43.0) ────────
-    //
-    // A Shared Brain mirror declares `readonly: true` in its own CLAUDE.md,
-    // and every other write surface in the app honours it: ingest, compile,
-    // Health and all five MCP mutators refuse it. Chat was the one hole, and
-    // it wrote a real `conversations/<uuid>.json` into the mirror on the first
-    // message — the app writing into a folder it tells its own MCP is not
-    // writable. Found in the v3.42.0 live end-to-end run.
-    //
-    // Answering is still allowed, because asking the collective a question is
-    // what a mirror is FOR. Only the WRITE is withheld; the transcript is kept
-    // in the server's memory for the life of the process instead, so
-    // multi-turn context survives and `persisted: false` comes back on the
-    // wire (see sendMessage's ephemeral-store comment for the full argument).
-    //
-    // Resolved HERE, above flushHeaders, and read fresh per request: this is
-    // the same policy question isDomainReadonly answers for the other write
-    // surfaces, and a CLAUDE.md read that fails must still be able to reach
-    // the client as a real status code rather than mid-stream.
-    const persist = !(await isDomainReadonly(domain));
-
-    // ── THE PINNED PROJECT IS RESOLVED HERE, ABOVE flushHeaders (v3.64.0) ──
-    //
-    // CHAT NEVER WRITES TO STATE. This block reads a NAME and checks that it
-    // exists; every read of the project's actual content happens in
-    // src/brain/chat.js, in-process, and nothing on this path opens a write
-    // path into `state/`. The app is read-only over tiers 2 and 3 by
-    // invariant and this route does not become the exception.
-    //
-    // A PROJECT THAT DOES NOT EXIST IS A 400, NOT A WIKI-ONLY ANSWER. The
-    // alternative — quietly dropping the pin and answering from the wiki — is
-    // the worst outcome available here: the answer still looks authoritative
-    // and nothing tells the user their project was not consulted. So the
-    // refusal happens while a real status code can still reach the client.
-    //
-    // SCOPE IS DELIBERATELY NOT VALIDATED. routes/memory.js passes `scope`
-    // through verbatim for the reason recorded at its own pass-through: that
-    // route used to resolve `latest` itself, and the duplicate resolution was
-    // DELETED rather than fixed twice. The store refuses an invalid or
-    // reserved scope, and it is the only thing that knows what `latest` means.
-    if (wantsProject) {
-      if (!isSafeSegment(wantsProject)) {
-        return res.status(400).json({
-          ok: false, reason: 'invalid_project',
-          error: `"${wantsProject.slice(0, 40)}" is not a usable project name. Use lowercase letters, digits, `
-            + '"." "_" or "-", up to 64 characters.',
-        });
-      }
-      if (RESERVED_PROJECT_NAMES.has(wantsProject)) {
-        return res.status(400).json({
-          ok: false, reason: 'reserved_project',
-          error: `"${wantsProject}" is reserved and cannot be a project name.`,
-        });
-      }
-      // `namesOnly` because existence is the whole question — the per-project
-      // summary this listing can also build costs a read per project and
-      // nothing here looks at it.
-      const listed = await listProjects(domain, { namesOnly: true });
-      const known = listed && listed.ok !== false
-        && (listed.projects || []).some(p => p.project === wantsProject);
-      if (!known) {
-        return res.status(400).json({
-          ok: false, reason: 'project_not_found',
-          error: `"${domain}" has no project called "${wantsProject}". `
-            + 'Pick another project in Chat, or create it in Context.',
-        });
-      }
-    }
+    const n = await normalizeSendBody(domain, req);
+    if (n.refused) return res.status(n.refused.status).json(n.refused.body);
+    const { message, conversationId, responseStyle, provider, model, wantsStream, wantsProject, wantsScope, persist, pinned } = n;
 
     // ── EVERY REFUSAL HAPPENS ABOVE THIS LINE ─────────────────────────────
     //
@@ -489,7 +539,12 @@ router.post('/:domain', async (req, res) => {
       // relative paths). SSE only: undefined on the JSON path, which therefore
       // stays byte-identical. Constructed here, field by field, for onDelta's
       // reason: the wire contract belongs to this file.
-      onRead: wantsStream ? (pages) => emit({ type: 'read', domain, pages: pages.filter((p) => typeof p === 'string') }) : undefined,
+      // Select and ask (CN-24): with a selection the frame adds `pinned: true`
+      // and `titleOnly` (the selected pages sent by title only, drawn hollow);
+      // without one those keys are absent.
+      onRead: wantsStream ? (pages, extra) => emit({ type: 'read', domain, pages: pages.filter((p) => typeof p === 'string'),
+        ...(extra && extra.pinned === true ? { pinned: true, titleOnly: (extra.titleOnly || []).filter((p) => typeof p === 'string') } : {}) }) : undefined,
+      ...(pinned ? { pinned } : {}),
     });
     // The client hung up while we were working. The turn still ran to
     // completion and sendMessage has already persisted it — see the
@@ -582,6 +637,138 @@ router.post('/:domain', async (req, res) => {
 });
 
 // Delete a conversation
+// ── THE FREE PLAN OF A SELECTION ASK (CN-24.5) ─────────────────────────────
+//
+//   POST /api/chat/:domain/plan   body: the send's own fields (message,
+//        conversationId, responseStyle, provider, model, project, scope, pinned)
+//        → 200 { full, part, titleOnly, notSent, readPaths, titleOnlyPaths,
+//                notSentPaths, missing, promptChars, inputTokens }
+//
+// THE PLAN IS THE SEND: the body goes through the send's normaliser and the
+// counts come from the SAME buildPrompt call the send makes (chat.js
+// planMessage → prepareTurn). No model call, no write, no retrieval. `pinned` is
+// required (a plan prices a selection). A selected page that is no longer in the
+// wiki is NOT a refusal here: it is listed in `missing` (and counted as not
+// sent), so the chip can say so before the paid send — which refuses it.
+// `inputTokens` = promptChars / CHARS_PER_TOKEN, the app's one tokenizer model.
+// server.js exempts this exact route from the mutating-request lull counter
+// (isChatPlanRequest): a plan fetched as the user types must not hold back the
+// background Health scan or the map's layout job.
+const PLAN_PATH_RE = /^\/chat\/[^/]+\/plan\/?$/;
+export function isChatPlanRequest(method, pathUnderApi) {
+  return method === 'POST' && typeof pathUnderApi === 'string' && PLAN_PATH_RE.test(pathUnderApi);
+}
+
+router.post('/:domain/plan', async (req, res) => {
+  try {
+    const { domain } = req.params;
+    await assertKnownDomain(domain);   // an unknown domain is a 404 before anything in the body is read
+    if (!req.body || req.body.pinned === undefined) {
+      return res.status(400).json({ code: 'invalid-pinned', error: 'A plan needs the selection: pinned: { pages, origin }.' });
+    }
+    const n = await normalizeSendBody(domain, req);
+    let pinned = n.pinned;
+    let missing = [];
+    if (n.refused) {
+      const v = n.pinnedCheck;
+      if (!(v && v.code === 'pinned-unknown-page')) return res.status(n.refused.status).json(n.refused.body);
+      missing = v.pages || [];
+      pinned = { pages: v.known || [], origin: v.value.origin };
+    }
+    let plan;
+    if (pinned.pages.length === 0) {
+      plan = { full: 0, part: 0, titleOnly: 0, notSent: 0, readPaths: [], titleOnlyPaths: [], notSentPaths: [], missing: [], promptChars: 0 };
+    } else {
+      plan = await planMessage(domain, n.conversationId || null, n.message, {
+        responseStyle: n.responseStyle, provider: n.provider, model: n.model, persist: n.persist,
+        project: n.wantsProject || undefined, projectScope: n.wantsScope || undefined, pinned,
+      });
+    }
+    const allMissing = [...missing, ...plan.missing.filter((p) => !missing.includes(p))];
+    const notSentPaths = [...plan.notSentPaths.filter((p) => !allMissing.includes(p)), ...allMissing];
+    res.json({
+      full: plan.full, part: plan.part, titleOnly: plan.titleOnly, notSent: notSentPaths.length,
+      readPaths: plan.readPaths, titleOnlyPaths: plan.titleOnlyPaths, notSentPaths,
+      missing: allMissing,
+      promptChars: plan.promptChars,
+      inputTokens: Math.round(plan.promptChars / CHARS_PER_TOKEN),
+    });
+  } catch (err) {
+    if (!(err && Number.isInteger(err.status))) console.error('Chat plan error:', err);
+    sendError(res, err);
+  }
+});
+
+// ── SAVED VIEWS (Keep your research, CN-26.2) ──────────────────────────────
+//
+//   PUT /api/chat/:domain/:id/views  body { views: [view, …] } (the WHOLE list)
+//        → 200 { views } | 400 invalid-views | views-too-many | 404 | 409 read-only
+//
+// A view = { id: uuid, name: 1..80 chars, answerIndex: int|null,
+// selection: ['<domain>:<path>' ≤ 200, each ≤ 400 chars], layers: LayersState
+// (config.js validateLayersState, the setting's own validator),
+// camera?: { key ≤ 512 chars, pos: [3 finite], target: [3 finite] }, savedAt: ISO }.
+// At most 20. Stored as `conversation.views` (synced with the conversation, by
+// design) through chat.js saveConversationViews, inside the conversation's lock,
+// so a send finishing meanwhile keeps it. Unknown keys of a view are dropped.
+// A mirror's conversations are never written: 409.
+export const VIEWS_MAX = 20;
+export const VIEW_SELECTION_MAX = 200;
+const UUID_RE = CONVERSATION_ID_RE;
+const finite3 = (a) => Array.isArray(a) && a.length === 3 && a.every((x) => typeof x === 'number' && Number.isFinite(x));
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u001F\u007F]/;
+export function validateViews(body) {
+  if (!body || typeof body !== 'object' || !Array.isArray(body.views)) return { code: 'invalid-views', error: 'Send { views: [ … ] }.' };
+  if (body.views.length > VIEWS_MAX) return { code: 'views-too-many', error: `At most ${VIEWS_MAX} saved views per conversation.` };
+  const out = [];
+  const ids = new Set();
+  for (const v of body.views) {
+    const bad = (why) => ({ code: 'invalid-views', error: `A saved view is not valid: ${why}.` });
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return bad('not an object');
+    if (typeof v.id !== 'string' || !UUID_RE.test(v.id) || ids.has(v.id)) return bad('id');
+    ids.add(v.id);
+    if (typeof v.name !== 'string' || !v.name.trim() || v.name.length > 80 || CONTROL_RE.test(v.name)) return bad('name');
+    if (!(v.answerIndex === null || (Number.isInteger(v.answerIndex) && v.answerIndex >= 0 && v.answerIndex < 10000))) return bad('answerIndex');
+    if (!Array.isArray(v.selection)) return bad('selection');
+    if (v.selection.length > VIEW_SELECTION_MAX) return { code: 'views-too-many', error: `A saved view holds at most ${VIEW_SELECTION_MAX} pages.` };
+    const sel = new Set();
+    for (const r of v.selection) {
+      if (typeof r !== 'string' || r.length > 400 || CONTROL_RE.test(r) || !/^[^:\s][^:]*:(entities|concepts|summaries)\/[^/\\]+\.md$/.test(r)) return bad('selection');
+      sel.add(r);
+    }
+    const layers = validateLayersState(v.layers);
+    if (!layers) return bad('layers');
+    let camera;
+    if (v.camera !== undefined) {
+      const c = v.camera;
+      if (!c || typeof c !== 'object' || typeof c.key !== 'string' || !c.key || c.key.length > 512 || !finite3(c.pos) || !finite3(c.target)) return bad('camera');
+      camera = { key: c.key, pos: c.pos.slice(), target: c.target.slice() };
+    }
+    if (typeof v.savedAt !== 'string' || v.savedAt.length > 40 || !Number.isFinite(Date.parse(v.savedAt))) return bad('savedAt');
+    out.push({ id: v.id, name: v.name, answerIndex: v.answerIndex, selection: [...sel], layers, ...(camera ? { camera } : {}), savedAt: v.savedAt });
+  }
+  return { views: out };
+}
+
+router.put('/:domain/:id/views', async (req, res) => {
+  try {
+    const { domain, id } = req.params;
+    await assertKnownDomain(domain);
+    if (!CONVERSATION_ID_RE.test(id)) return res.status(400).json({ error: 'Invalid conversationId' });
+    if (await isDomainReadonly(domain)) {
+      return res.status(409).json({ code: 'read-only', error: 'This brain is read-only here, so its chats are not saved and views cannot be kept.' });
+    }
+    const v = validateViews(req.body);
+    if (v.code) return res.status(400).json(v);
+    const r = await saveConversationViews(domain, id, v.views);
+    if (!r.ok) return res.status(404).json({ error: 'Conversation not found' });
+    res.json({ views: r.views });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 router.delete('/:domain/:id', async (req, res) => {
   try {
     await assertKnownDomain(req.params.domain);

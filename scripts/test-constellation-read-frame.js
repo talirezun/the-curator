@@ -119,7 +119,7 @@ let streamedBody = null, doneKeys = null;
   ok(r.status === 200 && r.ctype.includes('text/event-stream'), 'PRECONDITION: an SSE answer');
   ok(reads.length === 1, 'exactly ONE read frame', reads.length);
   const rf = reads[0] || {};
-  ok(JSON.stringify(Object.keys(rf).sort()) === '["domain","pages","type"]', 'the frame is {type, domain, pages} and nothing else', JSON.stringify(rf));
+  ok(JSON.stringify(Object.keys(rf).sort()) === '["domain","pages","type"]', 'an ordinary (unselected) ask: the frame is {type, domain, pages} and nothing else (a selection ask adds pinned + titleOnly: test-chat-pinned.js §4)', JSON.stringify(rf));
   ok(rf.domain === DOMAIN, 'domain is the asked domain');
   ok(Array.isArray(rf.pages) && rf.pages.length >= 2 && rf.pages.every((p) => typeof p === 'string' && /^(entities|concepts|summaries)\/[^/]+\.md$/.test(p)), 'pages are domain-relative paths', JSON.stringify(rf.pages));
   const firstContent = frames.findIndex((f) => f.type === 'content');

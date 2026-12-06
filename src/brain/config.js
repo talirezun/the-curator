@@ -1749,7 +1749,37 @@ const CONSTELLATION_MODES = Object.freeze(Object.assign(Object.create(null), {
 const CONSTELLATION_TIERS = Object.freeze(Object.assign(Object.create(null), {
   full: true, light: true, still: true,
 }));
-export const CONSTELLATION_DEFAULTS = Object.freeze({ mode: 'auto', mapOpen: false, tier: null });
+export const CONSTELLATION_DEFAULTS = Object.freeze({ mode: 'auto', mapOpen: false, tier: null, layers: null });
+
+// ── Layers (CN-25, 2026-12-06): which map layers are on, this computer only ──
+// LayersState = { on: { titles, links: 'answer'|'all', read, earlier, domains,
+// types, mostLinked, orphans, recent: 'off'|'week'|'month' } }. The VIEW
+// (Research / Everything / Custom) is derived in the browser, never stored.
+// ONE validator: the setting below AND a saved view in a conversation
+// (routes/chat.js PUT …/views) both go through it. Every one of the nine keys
+// is required with its type; keys this build does not know are DROPPED (a newer
+// build's layer never makes an older build refuse the whole state).
+const LAYER_BOOL_KEYS = Object.freeze(['titles', 'read', 'earlier', 'domains', 'types', 'mostLinked', 'orphans']);
+const LAYER_LINKS = Object.freeze(['answer', 'all']);
+const LAYER_RECENT = Object.freeze(['off', 'week', 'month']);
+export function validateLayersState(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const on = v.on;
+  if (!on || typeof on !== 'object' || Array.isArray(on)) return null;
+  const own = (k) => (Object.prototype.hasOwnProperty.call(on, k) ? on[k] : undefined);
+  const out = {};
+  for (const k of LAYER_BOOL_KEYS) {
+    if (typeof own(k) !== 'boolean') return null;
+  }
+  const links = own('links');
+  const recent = own('recent');
+  if (typeof links !== 'string' || !LAYER_LINKS.includes(links)) return null;
+  if (typeof recent !== 'string' || !LAYER_RECENT.includes(recent)) return null;
+  out.titles = own('titles'); out.links = links; out.read = own('read'); out.earlier = own('earlier');
+  out.domains = own('domains'); out.types = own('types'); out.mostLinked = own('mostLinked');
+  out.orphans = own('orphans'); out.recent = recent;
+  return { on: out };
+}
 
 /** Fail-safe resolver: each field falls back to its own default. */
 export function resolveConstellationSettings(raw) {
@@ -1761,6 +1791,7 @@ export function resolveConstellationSettings(raw) {
     mode: (typeof mode === 'string' && Object.hasOwn(CONSTELLATION_MODES, mode)) ? mode : CONSTELLATION_DEFAULTS.mode,
     mapOpen: own('mapOpen') === true,
     tier: (typeof tier === 'string' && Object.hasOwn(CONSTELLATION_TIERS, tier)) ? tier : null,
+    layers: validateLayersState(own('layers')),
   };
 }
 
@@ -1782,16 +1813,19 @@ export function validateConstellationPatch(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   if (Object.getPrototypeOf(body) !== Object.prototype && Object.getPrototypeOf(body) !== null) return null;
   const keys = Object.keys(body);
-  if (keys.length === 0 || keys.length > 3) return null;
+  if (keys.length === 0 || keys.length > 4) return null;
   const patch = {};
   for (const k of keys) {
-    const v = body[k];
+    let v = body[k];
     if (k === 'mode') {
       if (typeof v !== 'string' || !Object.hasOwn(CONSTELLATION_MODES, v)) return null;
     } else if (k === 'mapOpen') {
       if (typeof v !== 'boolean') return null;
     } else if (k === 'tier') {
       if (v !== null && (typeof v !== 'string' || !Object.hasOwn(CONSTELLATION_TIERS, v))) return null;
+    } else if (k === 'layers') {
+      // null clears the remembered layers (the browser's defaults apply again).
+      if (v !== null) { v = validateLayersState(v); if (!v) return null; }
     } else {
       return null;
     }
@@ -1814,9 +1848,13 @@ export function setConstellationSettings(body) {
   const stored = cfg.constellation;
   const same = stored && typeof stored === 'object' && !Array.isArray(stored)
     && stored.mode === next.mode && stored.mapOpen === next.mapOpen && stored.tier === next.tier
-    && Object.keys(stored).length === 3;
+    && JSON.stringify(validateLayersState(stored.layers)) === JSON.stringify(next.layers)
+    && Object.keys(stored).length === (next.layers ? 4 : 3);
   if (same) return { ok: true, settings: next, reason: null };
-  cfg.constellation = next;
+  // `layers` is stored only when set, so a file written before Layers is unchanged
+  // by a write of the other three keys.
+  const { layers, ...rest } = next;
+  cfg.constellation = layers ? { ...rest, layers } : rest;
   writeRaw(cfg);
   return { ok: true, settings: getConstellationSettings(), reason: null };
 }

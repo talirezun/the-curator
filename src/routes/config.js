@@ -711,11 +711,13 @@ router.post('/ui-detail', (req, res) => {
 
 // ── The map beside Ask (Constellation, 2026-12-05) ─────────────────────────
 //
-//   GET  /api/config/constellation → 200 {"mode","mapOpen","tier"}. NEVER fails:
+//   GET  /api/config/constellation → 200 {"mode","mapOpen","tier","layers"}. NEVER fails:
 //        a damaged or missing settings file reads as the defaults
-//        {"mode":"auto","mapOpen":false,"tier":null}.
+//        {"mode":"auto","mapOpen":false,"tier":null,"layers":null}.
 //   POST /api/config/constellation, body a NON-EMPTY subset of
-//        {"mode":"auto"|"full"|"light"|"off", "mapOpen":bool, "tier":"full"|"light"|"still"|null}
+//        {"mode":"auto"|"full"|"light"|"off", "mapOpen":bool, "tier":"full"|"light"|"still"|null,
+//         "layers": LayersState|null}  (CN-25: config.js validateLayersState; unknown
+//        layer keys dropped, a missing or mistyped one refused)
 //        → 200 {settings} | 400 {"code":"invalid-constellation-setting"}
 //        | 409 {"code":"config_unreadable"} when the settings file is damaged.
 //
@@ -725,20 +727,20 @@ router.post('/ui-detail', (req, res) => {
 // starts none, and writes no cache, until the mode changes.
 router.get('/constellation', (_req, res) => {
   let s;
-  try { s = getConstellationSettings(); } catch { s = { mode: 'auto', mapOpen: false, tier: null }; }
-  res.status(200).json({ mode: s.mode, mapOpen: s.mapOpen, tier: s.tier });
+  try { s = getConstellationSettings(); } catch { s = { mode: 'auto', mapOpen: false, tier: null, layers: null }; }
+  res.status(200).json({ mode: s.mode, mapOpen: s.mapOpen, tier: s.tier, layers: s.layers || null });
 });
 
 router.post('/constellation', (req, res) => {
   if (!validateConstellationPatch(req.body)) {
     return res.status(400).json({ code: 'invalid-constellation-setting',
-      error: 'Send one or more of mode (auto, full, light, off), mapOpen (true or false) and tier (full, light, still or null).' });
+      error: 'Send one or more of mode (auto, full, light, off), mapOpen (true or false), tier (full, light, still or null) and layers (the layers that are on, or null).' });
   }
   try {
     const r = setConstellationSettings(req.body);
     if (!r.ok) return res.status(400).json({ code: 'invalid-constellation-setting', error: 'Unknown value.' });
     if (r.settings.mode === 'off') stopConstellationWorker('off');
-    return res.status(200).json({ mode: r.settings.mode, mapOpen: r.settings.mapOpen, tier: r.settings.tier });
+    return res.status(200).json({ mode: r.settings.mode, mapOpen: r.settings.mapOpen, tier: r.settings.tier, layers: r.settings.layers || null });
   } catch (err) {
     if (err && err.code === 'config_unreadable') {
       return res.status(409).json({ ok: false, code: 'config_unreadable', error: scrubPaths(err.message || '') });
