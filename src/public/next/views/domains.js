@@ -287,6 +287,7 @@ import { machineWord as thisMachine } from '../shared/platform.js';
 // ── THE DOMAIN PAGE ON THE KIT (phase 3, 2026-11-28) ────────────────────────
 // The page's words are decided in views/domain/model.js and drawn from the
 // shared kit in views/domain/page.js; this view gathers its state into them.
+import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
 import {
   DOMAIN_TABS_ID, DOMAIN_TAB_IDS, DETAIL_IDS, domainTabItems, resolveDomainTab, domainStateLine, healthMark, goesToModel,
   filterPages, filterProjectFiles, pageRowModel, sortPagesForList, proPageRow, proProjectFileRow, showingLine, fileRows,
@@ -4348,6 +4349,28 @@ function rememberDomainTab(id) {
   try { localStorage.setItem(DOMAIN_TAB_KEY, id); } catch { /* private window — the app forgets */ }
 }
 
+// v4.13.0 (N-8): this computer's snoozed needs (GET /api/needs/snooze), read
+// once per mount. A Health-choices snooze shows on the domain header as the
+// grey "· snoozed until ‹day›" line (domain/model.js healthMark) — decided by
+// the ONE rule (shared/needs-snooze-rule.js) over the SAME item Home snoozed
+// ({ key, count }: home/model.js snoozeItemOf), so a changed count is back.
+let domainSnoozes = null;
+async function loadDomainSnoozes(token) {
+  try {
+    const r = await fetch('/api/needs/snooze');
+    const d = await r.json();
+    domainSnoozes = r.ok && d && d.ok === true && Array.isArray(d.items) ? d.items : null;
+  } catch { domainSnoozes = null; }
+  if (domainSnoozes && domainSnoozes.length && isCurrentMount(token)) render(token);
+}
+/** The snooze's `until` when this domain's Health choices are snoozed now. */
+function snoozedUntilFor(domain, n) {
+  if (!Array.isArray(domainSnoozes) || !Number.isInteger(n) || n <= 0) return undefined;
+  const item = { key: SNOOZE_RULE.healthChoicesKey(domain.slug), count: n };
+  const entry = domainSnoozes.find((x) => x && x.key === item.key);
+  return entry && SNOOZE_RULE.isSnoozed(item, entry, Date.now()) ? entry.until : undefined;
+}
+
 /** Health's "choices waiting" for the domain, and its free repairs. */
 function healthCountFor(domain) {
   // YOUR BRAIN › HEALTH (B-5, F1; fix round A, audit M2): ONE count per domain
@@ -4472,7 +4495,8 @@ function domainHeaderHtml(domain, readonly, items, tab) {
     identityDot: identitySlotClass(domain.identitySlot),
     readonly,
     stateLine: domainStateLine({ pages, sources: counts.summaries, lastAdded: domain.lastIngestDate, mirror: readonly }, now),
-    health: healthMark(healthCountFor(domain)),
+    // `typeof`: suites lift renderMain with stubs; the snooze is v4.13.0's (N-8).
+    health: ((hc) => healthMark({ ...hc, snoozedUntil: typeof snoozedUntilFor === 'function' ? snoozedUntilFor(domain, hc.n) : undefined }))(healthCountFor(domain)),
     goesTo: goesToModel({
       readonly,
       brains: goesToBrains(domain.slug),
@@ -11420,6 +11444,7 @@ registerView('domains', {
     // does); opened once the list is in, so the drawer knows the domains.
     const wantChatDoor = takeConnectChatRequest();
     if (wantChatDoor) prefetchCatalogue();
+    if (typeof loadDomainSnoozes === 'function') loadDomainSnoozes(mountToken);
     loadDomainsList(mountToken)
       .then(() => onWriteGateEdge(mountToken))
       .then(() => { if (wantChatDoor && isCurrentMount(mountToken)) openChatDoor('dm-chat-app-door'); })

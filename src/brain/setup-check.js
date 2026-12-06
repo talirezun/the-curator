@@ -2037,7 +2037,7 @@ export function collectProjectSetup(o) {
       ...(newest ? { at: newest } : {}),
       computer: g.key, computerName: name,
       text: `${name} saved a newer note; it’s waiting in your backup on GitHub.`,
-      simpleText: `${name} saved newer notes; they’re waiting in your backup on GitHub.`,
+      simpleText: `${name} saved newer handoffs; they’re waiting in your backup on GitHub.`,
       detail: 'Back up now before you start the agent.',
     }, [FIX.sync()]));
   }
@@ -2276,7 +2276,7 @@ function bridgeItem(id, label, m) {
       detail: `Replace the entry with the current one, then restart ${label}.`,
       simpleText: missing
         ? `${label}’s connection to The Curator starts a file that isn’t on ${thisMachineText()}, so ${label} can’t reach The Curator.`
-        : `${label} is connected to a different knowledge folder, so it doesn’t see this project’s notes.`,
+        : `${label} is connected to a different knowledge folder, so it doesn’t see this project’s handoffs.`,
       simpleDetail: `Put the current setup text in ${flagged.display}, then restart ${label}.`,
     }, [FIX.copySnippet(id), FIX.reveal(flagged.file, `Reveal ${path.basename(flagged.file)}`)]);
   }

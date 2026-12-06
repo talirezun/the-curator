@@ -1119,7 +1119,7 @@ section('§16 audit M4 — the retired five-step pins whose behaviour still exis
   const norm = M.journalNotes(['observations[0].at: filled with the save time']);
   ok(/stored in full/.test(norm) && !/dropped|omitted|truncated|rejected|discarded|lost/i.test(norm.replace(/observations\[0\]\.at: filled with the save time/, '')), 'a normalisation is labelled as one — no loss word in the label');
   ok(/^Some content was dropped or truncated: /.test(M.journalNotes(['nextSteps: 3 item(s) omitted over the state size budget'])), 'a real loss says so');
-  ok(/^This save replaced a larger note: /.test(M.journalNotes(['replace: deliberately overwrote a larger handoff'])), 'a deliberate replace says so, and is not called a loss');
+  ok(/^This save replaced a larger handoff: /.test(M.journalNotes(['replace: deliberately overwrote a larger handoff'])), 'a deliberate replace says so, and is not called a loss');
   ok(M.journalNotes([]) === '' && M.journalNotes(undefined) === '', 'a save with no notes says nothing');
   // RETIRED v4.13.0 (P3): "the journal table (the History drawer) shows each
   // save's notes" — the History drawer (prjHistoryDrawerModel) is replaced by

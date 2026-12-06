@@ -90,53 +90,12 @@ try {
   conn = await CdpConnection.connect(browser.wsUrl);
   const page = await CdpPage.create(conn);
   await page.setViewport(1440, 1000, 1);
-  // ── v4.13.0 P1 STAND-IN (CONTRACT §1.8), ONLY while this branch lacks P1 ──
-  // When the server answers 404 for the snooze route or the rule module (P1
-  // not merged yet), the browser's requests for exactly those two are
-  // answered here, faithful to the contract: GET/PUT/DELETE /api/needs/snooze
-  // over an in-memory list (3 days, expired pruned, backup:/team: refused) and
-  // the pure rule. With P1 merged both answer 200 and this installs nothing.
-  const P1_STUB = { route: (await fetch(origin + '/api/needs/snooze').catch(() => ({ status: 0 }))).status === 404,
-    rule: await fetch(origin + '/next/shared/needs-snooze-rule.js').then((r) => !(r.ok && /javascript/.test(r.headers.get('content-type') || ''))).catch(() => true) };
-  if (P1_STUB.route || P1_STUB.rule) {
-    const RULE_SRC = [
-      'export const SNOOZE_MS = 3 * 24 * 3600 * 1000;',
-      "const REASONS = new Set(['skills-old', 'instructions-old', 'no-save-yet', 'set-up-later']);",
-      'export const SNOOZABLE_REASONS = Object.freeze([...REASONS]);',
-      'export function isSnoozable(key) { const k = String(key || "");',
-      '  if (/^you:[a-z0-9][a-z0-9-]*:health-choices$/.test(k)) return true;',
-      '  const m = /^agents:[a-z0-9][a-z0-9-]*\\/[a-z0-9][a-z0-9._-]*:[a-z0-9-]+:([a-z0-9-]+)$/.exec(k); return !!(m && REASONS.has(m[1])); }',
-      'export function fingerprintOf(item) { return "fp:" + JSON.stringify([item && item.key, item && item.title]); }',
-      'export function isSnoozed(item, entry, now) { return !!entry && Date.parse(entry.until) > now && entry.fingerprint === fingerprintOf(item); }',
-    ].join('\n');
-    const snoozes = [];
-    const isSnoozableKey = (k) => /^you:[a-z0-9][a-z0-9-]*:health-choices$/.test(k) || /^agents:.+:(skills-old|instructions-old|no-save-yet|set-up-later)$/.test(k);
-    const patterns = [];
-    if (P1_STUB.route) patterns.push({ urlPattern: '*/api/needs/snooze*' });
-    if (P1_STUB.rule) patterns.push({ urlPattern: '*/next/shared/needs-snooze-rule.js*' });
-    await page.send('Fetch.enable', { patterns });
-    conn.on(page.sessionId, 'Fetch.requestPaused', (ev) => {
-      const { requestId, request } = ev;
-      const reply = (code, body, type = 'application/json') => page.send('Fetch.fulfillRequest', { requestId, responseCode: code,
-        responseHeaders: [{ name: 'Content-Type', value: type }], body: Buffer.from(body).toString('base64') }).catch(() => {});
-      if (/needs-snooze-rule\.js/.test(request.url)) return reply(200, RULE_SRC, 'text/javascript');
-      const now = Date.now();
-      for (let i = snoozes.length - 1; i >= 0; i--) if (Date.parse(snoozes[i].until) <= now) snoozes.splice(i, 1);
-      let body = {};
-      try { body = request.postData ? JSON.parse(request.postData) : {}; } catch { body = null; }
-      if (request.method === 'GET') return reply(200, JSON.stringify({ ok: true, now: new Date(now).toISOString(), items: snoozes }));
-      if (!body || typeof body.key !== 'string') return reply(400, JSON.stringify({ ok: false, code: 'invalid-body', error: 'invalid body' }));
-      if (request.method === 'PUT') {
-        if (!isSnoozableKey(body.key)) return reply(400, JSON.stringify({ ok: false, code: 'not-snoozable', error: 'This need cannot be snoozed.' }));
-        const item = { key: body.key, until: new Date(now + 3 * 24 * 3600 * 1000).toISOString(), fingerprint: String(body.fingerprint || ''), snoozedAt: new Date(now).toISOString() };
-        const at = snoozes.findIndex((x) => x.key === body.key);
-        if (at >= 0) snoozes[at] = item; else snoozes.push(item);
-        return reply(200, JSON.stringify({ ok: true, item }));
-      }
-      if (request.method === 'DELETE') { const at = snoozes.findIndex((x) => x.key === body.key); if (at >= 0) snoozes.splice(at, 1); return reply(200, JSON.stringify({ ok: true })); }
-      return reply(405, JSON.stringify({ ok: false, error: 'method' }));
-    });
-    console.log('  (P1 not merged: the snooze route and rule are answered by this suite’s contract stand-in)');
+  // v4.13.0 (integrated): the REAL snooze route and rule — no stand-in. A
+  // server or build without them fails here, never passes on a stand-in.
+  {
+    const route = (await fetch(origin + '/api/needs/snooze').catch(() => ({ status: 0 }))).status;
+    const rule = await fetch(origin + '/next/shared/needs-snooze-rule.js').then((r) => r.ok && /javascript/.test(r.headers.get('content-type') || '')).catch(() => false);
+    step('the real snooze route (GET /api/needs/snooze 200) and rule module are served', route === 200 && rule, JSON.stringify({ route, rule }));
   }
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
   await page.navigate(origin + '/api/version');

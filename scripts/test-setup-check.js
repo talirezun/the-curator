@@ -1091,14 +1091,15 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
     'C-1: this computer is first and named by its own setting (thisComputerName)', here);
   const inc = one.toFix.filter((f) => f.kind === 'sync-incoming');
   ok(inc.length === 1 && inc[0].waiting === 2 && inc[0].text === 'Studio laptop saved a newer note; it’s waiting in your backup on GitHub.'
-    && inc[0].simpleText === 'Studio laptop saved newer notes; they’re waiting in your backup on GitHub.'
+    && inc[0].simpleText === 'Studio laptop saved newer handoffs; they’re waiting in your backup on GitHub.'
     && inc[0].computerName === 'Studio laptop' && inc[0].machine === 'sams-macbook-pro-aa11bb',
     'C-1/C-2: ONE "newer handoff" line for the computer (both installs\' waiting added), by its name; machine keeps the raw id', inc);
   ok(!JSON.stringify(inc.map((f) => [f.text, f.simpleText])).includes('aa11bb'), '…no raw install id in its words');
   // Fix round 2 (H1): each row says WHICH saves wait (one per scope), not only the files.
   const wrow = one.physical.flatMap((g) => g.installs).find((i) => i.waiting > 0);
   ok(wrow && Array.isArray(wrow.waitingScopes) && wrow.waitingScopes.length === 1 && wrow.waitingScopes.length < wrow.waiting + 1, 'H1: an install with incoming state files names the saves waiting (its scopes, one per save)', wrow && [wrow.waiting, wrow.waitingScopes]);
-  ok(!/Personal Sync|handoff/.test(inc[0].text + inc[0].simpleText), 'H7/E4: the line says "note" and "your backup on GitHub" — never "handoff" or "Personal Sync"');
+  // v4.13.0 (N-9) supersedes H7/E4's "note": the word is "handoff" on Agents' brain.
+  ok(!/Personal Sync|\bnotes?\b/.test(inc[0].simpleText) && /handoffs/.test(inc[0].simpleText), 'N-9 (was H7/E4): the line says "handoffs", never "note"; and "your backup on GitHub" — never "handoff" or "Personal Sync"');
 
   // (b) the OTHER side declares it — same one computer.
   const two = run([file('cc22dd', 'Studio laptop', ['aa11bb'])]);

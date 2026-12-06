@@ -46,8 +46,8 @@ const E = {
     visual: { type: 'frame', here: 'agent-memory' },
     points: [
       { icon: 'layers', text: '**Handoffs**, **Agent harnesses** and **What they read** each answer one question.' },
-      { icon: 'pencil', text: 'You write **the brief** and choose the **Documents**.' },
-      { icon: 'agent', text: 'Agent harnesses save **handoffs** as they work, as plain markdown.' },
+      { icon: 'pencil', text: 'You write **the brief** and choose the documents agents should know.' },
+      { icon: 'agent', text: 'Agent harnesses save handoffs as they work, as plain markdown — on **Handoffs**.' },
     ],
     try: 'Press **Connect an agent harness**, then ask it to save where you are.',
     guide: { key: 'context.page', heading: 'Project context — what the screen shows' },
@@ -128,9 +128,9 @@ const E = {
   },
 
   'context.documents': {
-    label: 'About Documents',
-    title: 'Documents',
-    lead: '**Documents** are the files your agents read word for word: your decisions, conventions and plans.',
+    label: 'About the documents',
+    title: 'The documents',
+    lead: 'The files your agents read word for word: your decisions, conventions and plans.',
     visual: {
       type: 'table',
       caption: 'The three start states',
@@ -173,9 +173,9 @@ const E = {
   },
 
   'context.knowledge': {
-    label: 'About Knowledge',
-    title: 'Knowledge',
-    lead: '**Knowledge** is the wiki your agents search when a task needs it. None of it loads at the start.',
+    label: 'About your brain and Team’s brain',
+    title: 'The brains they search',
+    lead: 'The wikis your agents search when a task needs them. None of it loads at the start.',
     points: [
       { icon: 'grow', text: 'A domain grows: each new source deepens the pages already there.' },
       { icon: 'search', text: 'Agents search it by topic; they never read it all.' },
@@ -187,14 +187,14 @@ const E = {
   'context.session-start': {
     label: 'About what they read',
     title: 'What they read',
-    lead: 'What an agent harness is handed the moment it starts: **the brief**, the latest note, and **Always read** documents.',
+    lead: 'What an agent harness is handed the moment it starts: **the brief**, the latest handoff, and **Always read** documents.',
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
       { icon: 'gauge', text: '**Reading budget** — caps the documents read first. The rest is always read.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
-    try: 'The **Reading budget** row opens every layer and the three settings.',
+    try: '**Change window or budget…** beside the picture opens the three settings.',
     guide: { key: 'context.session-start', heading: 'Session start and the context window' },
   },
 
@@ -228,9 +228,9 @@ const E = {
   },
 
   'context.drafting-request': {
-    label: 'About the drafting request',
-    title: 'The drafting request',
-    lead: 'Copies one sentence that asks your agent to draft this project’s Documents from its own code.',
+    label: 'About asking your agent',
+    title: 'Ask your agent',
+    lead: 'Copies one sentence that asks your agent to draft this project’s documents from its own code.',
     points: [
       { icon: 'agent', text: 'Your agent writes the drafts; The Curator sends nothing to a model.' },
       { icon: 'check', text: 'Nothing is kept until you approve each document.' },
@@ -1056,17 +1056,6 @@ const E = {
     ],
     guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
-  'projects.sessions': {
-    label: 'About sessions',
-    title: 'Sessions and saves',
-    lead: 'A session is one agent harness’s run of work. Each save adds a note to it.',
-    points: [
-      { icon: 'clock', text: 'Recent sessions are the last seven days; older ones are folded.' },
-      { icon: 'pencil', text: 'Every save is kept, newest first.' },
-      { icon: 'folder', text: 'Moving a session to the trash can be put back.' },
-    ],
-    guide: { key: 'projects.sessions', heading: 'Working with several agent tools and several computers — the setup checklist' },
-  },
   'projects.set-up-later': {
     label: 'About Set up later',
     title: 'Set up later',
@@ -1151,6 +1140,8 @@ export const SCREEN_WORDS = [
   'Agent harnesses', 'Repository on this computer', 'Your harness’s share',
   // v3.90.0 — Settings › MCP bridge from the copy deck: its section titles and buttons.
   'Skills', 'Connection test', 'Tool activity', 'Test connection', 'Default domain for writes',
+  // v4.13.0 — Agents' brain: the Handoffs tab and What they read's rows and link.
+  'Handoffs', 'Latest handoff', 'Change window or budget…',
 ];
 
 // Frozen DEEPLY: a caller that could assign into this map would be a second,

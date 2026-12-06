@@ -4360,7 +4360,7 @@ function firstTaskPromptOf(data) {
   const project = data && typeof data.project === 'string' ? data.project : 'this project';
   const domain = data && typeof data.domain === 'string' ? data.domain : '';
   return 'Load the project context for "' + project + '"' + (domain ? ' in the "' + domain + '" domain' : '')
-    + ' from The Curator (get_project_context), read the latest note, tell me in two lines where the work stands,'
+    + ' from The Curator (get_project_context), read the latest handoff, tell me in two lines where the work stands,'
     + ' then save your working state (save_working_state).';
 }
 
@@ -4727,7 +4727,7 @@ function renderProjectsPage() {
     // notes, kept with its domain — never a bare `state/` path in Simple (it
     // read as "my project is filed inside that domain?"); Pro adds the path.
     quietPath: domain && project ? (pro
-      ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · this project’s notes, plain markdown in your knowledge folder'
+      ? domain + '/state/' + (project === domain ? '' : project + '/') + ' · this project’s handoffs, plain markdown in your knowledge folder'
       : 'This project’s notes · kept with the ' + ((read && typeof read.domainName === 'string' && read.domainName.trim() && read.domain === domain) ? read.domainName : domain) + ' domain, plain markdown in your knowledge folder') : '',
   });
 }

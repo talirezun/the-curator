@@ -42,10 +42,9 @@ export const ROW_DRAWER = Object.freeze({ brief: 'brief', documents: 'documents'
 export function pictureHtml(m, o = {}) {
   const aside = (m && m.measured ? '<span class="rd-measured" data-rd-measured>' + esc(m.measured) + '</span>' : '')
     + linkButton({ label: CHANGE_WINDOW.replace(/…$/, ''), attrs: { 'data-rd-act': 'budget', 'aria-haspopup': 'dialog' } }).replace('<span aria-hidden="true">›</span>', '…');
-  // The ⓘ: 'projects.budget' (what is read at the start, against the window).
-  // Not 'context.session-start': its words still say "the latest note" (a
-  // retired word, N-9) — the integrator's explainers.js change.
-  const out = [head('What they read at the start', { info: infoTip({ id: 'rd-start-info', key: 'projects.budget' }), aside })];
+  // The ⓘ: 'context.session-start' — what an agent harness is handed at the
+  // start (its words say "the latest handoff" since the v4.13.0 integration).
+  const out = [head('What they read at the start', { info: infoTip({ id: 'rd-start-info', key: 'context.session-start' }), aside })];
   if (!m) {
     out.push(o.error
       ? notice({ tone: 'error', title: 'What an agent harness reads could not be measured.', line: String(o.error) })

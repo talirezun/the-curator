@@ -883,9 +883,9 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
 // the MAIN header is handed that explainer (asserted above).
 {
   const about = explainerHtml('context.page', { here: 'agent-memory' });
-  // Release 6.1 (P6-D0): reworded — agent harnesses save Notes.
-  ok('the split is stated in the MAIN header\u2019s \u24d8 — you write the brief, agent harnesses save Notes',
-    /You write <b>the brief<\/b>/.test(about) && /Agent harnesses save <b>Notes<\/b>/.test(about));
+  // v4.13.0 (N-9): reworded — agent harnesses save handoffs, on Handoffs.
+  ok('the split is stated in the MAIN header\u2019s \u24d8 — you write the brief, agent harnesses save handoffs',
+    /You write <b>the brief<\/b>/.test(about) && /Agent harnesses save handoffs[^<]*<b>Handoffs<\/b>/.test(about) && !/\bNotes?\b/.test(about));
   // PHASE 2: the page's one mark (views/projects/page.js), not a paragraph.
   ok('...as the page\u2019s info mark, not as a paragraph beside it',
     /info: infoTip\(\{ id: 'prj-page-info', key: 'context\.page' \}\)/.test(read('views/projects/page.js')));

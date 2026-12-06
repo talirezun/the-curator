@@ -44,6 +44,10 @@ import {
 import { pickFolder, failText, slugForFilename, roleForBasename, MAX_FOUNDATION_BYTES, FOUNDATION_SLUG_RE } from '../../shared/foundations-init.js';
 import { plainError } from '../../shared/net.js';
 import { notice } from '../../shared/notice.js';
+// v4.13.0 integration: each drawer carries its explainer ⓘ (shared/explainers.js),
+// as the old tab's sections did — the words come by key, never as free text.
+import { infoTip } from '../../shared/button.js';
+import { explainerMark } from '../../shared/explainer.js';
 import {
   pictureModel, rowsModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
   windowWord, sayTokens, measuredWords, BRIEF_LIMIT_BYTES, SHARE_LABEL, WINDOW_CHOICES, shareOptions,
@@ -336,6 +340,7 @@ export function mountWhatTheyRead(el, ctx) {
     const f = S.read && S.read.foundations;
     show(drawer('documents', {
       kicker: 'foundational documents', title: FOUNDATIONAL,
+      infoHtml: infoTip({ id: 'rd-docs-info', key: 'context.documents' }),
       line: rows.length ? rows.length + (rows.length === 1 ? ' document' : ' documents') + ' · Always read ones are counted in the picture; the rest are read only when an agent asks' : 'None yet',
       body: documentsBody({ rows, pro: pro(), readonly: readonly(), ...st, manifestError: f && f.manifestError ? String(f.manifestError.message || f.manifestError) : null }),
       footer: { end: readonly() ? [] : [{ kind: 'secondary', label: ADD_A_DOCUMENT, attrs: { 'data-rd-dr': 'doc-add' } }] },
@@ -490,7 +495,7 @@ export function mountWhatTheyRead(el, ctx) {
     const keepScroll = (doc.getElementById('fadd-cands') || {}).scrollTop || 0;
     show(drawer('documents', {
       kicker: 'foundational documents', title: rec.door === 'github' ? 'From GitHub' : 'From this computer',
-      body: renderAddPanel(rec, fx, doors[rec.door], {}).replace(/<button type="button" class="btn btn-ghost btn-xs" id="fadd-cancel"[^>]*>Cancel<\/button>/, ''),
+      body: renderAddPanel(rec, fx, doors[rec.door], { readWithInfo: rec.door === 'github' ? explainerMark('fadd-readwith-info', 'context.read-with') : null }).replace(/<button type="button" class="btn btn-ghost btn-xs" id="fadd-cancel"[^>]*>Cancel<\/button>/, ''),
       footer: { end: [{ kind: 'secondary', label: 'Back', attrs: { 'data-rd-dr': 'doc-add' } }] },
     }), 'doc-from', { door: rec.door });
     const cands = doc.getElementById('fadd-cands');
@@ -597,6 +602,7 @@ export function mountWhatTheyRead(el, ctx) {
     const text = composeDraftingAsk({ domain, project, documents: skeletons });
     show(drawer('documents', {
       kicker: 'foundational documents', title: ASK_AGENT_DRAFT,
+      infoHtml: infoTip({ id: 'rd-draft-info', key: 'context.drafting-request' }),
       body: draftBody({ text }),
       footer: { end: [{ kind: 'secondary', label: 'Back', attrs: { 'data-rd-dr': 'doc-add' } }, { kind: 'primary', label: 'Copy the request', attrs: { 'data-rd-dr': 'draft-copy' } }] },
     }), 'doc-draft', { text });
@@ -618,6 +624,7 @@ export function mountWhatTheyRead(el, ctx) {
     const brains = brainsOf(S.read, S);
     show(drawer('brains', {
       kicker: 'brains', title: BRAINS_ROW,
+      infoHtml: infoTip({ id: 'rd-brains-info', key: 'context.knowledge' }),
       line: brains.length + (brains.length === 1 ? ' brain' : ' brains') + ' searched when needed',
       body: brainsBody({ brains, pro: pro(), readonly: readonly(), busy: o.busy, error: o.error, defaulted: !!(S.read && S.read.knowledgeDomainsDefaulted) }),
       footer: { end: readonly() ? [] : [{ kind: 'secondary', label: ADD_A_BRAIN, attrs: { 'data-rd-dr': 'brain-add' } }] },
@@ -661,7 +668,7 @@ export function mountWhatTheyRead(el, ctx) {
       ariaLabel: SHARE_LABEL + ': ' + (share === null ? 'not set' : sayTokens(share, pro())), minWidth: 260,
       options: shareOptions(share, pro()),
       onChange: (v) => putSetting({ harnessEstimateTokens: v === 'none' ? null : Number(v) }) };
-    show(drawerContent({ brain: 'agents', kicker: 'reading', title: 'Change window or budget',
+    show(drawerContent({ brain: 'agents', kicker: 'reading', title: 'Change window or budget', infoHtml: infoTip({ id: 'rd-budget-info', key: 'projects.budget' }),
       line: 'They change the picture; only the reading budget changes what an agent harness reads.',
       body: budgetBody({ notices: S.budgetNotice ? [S.budgetNotice] : [], windowHtml: renderListboxHtml(winCfg), budgetHtml: ro ? bo.trigger : renderListboxHtml(budCfg), shareHtml: renderListboxHtml(shareCfg), shareLabel: SHARE_LABEL }),
     }), 'budget');

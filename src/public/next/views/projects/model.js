@@ -654,7 +654,7 @@ export function journalNotes(rejections) {
   const notes = (Array.isArray(rejections) ? rejections : []).map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
   if (!notes.length) return '';
   const label = notes.some((n) => LOSS_NOTE_RE.test(n)) ? 'Some content was dropped or truncated: '
-    : notes.some((n) => REPLACED_NOTE_RE.test(n)) ? 'This save replaced a larger note: '
+    : notes.some((n) => REPLACED_NOTE_RE.test(n)) ? 'This save replaced a larger handoff: '
       : 'How this save was normalised (the content itself was stored in full): ';
   return label + notes.join(' · ');
 }
@@ -801,7 +801,7 @@ export function connectionNotice(capture) {
   return {
     tone: 'attention',
     title: 'An agent saved here, but no connection was logged.',
-    line: 'The save came through a bridge that logs no sessions. Restart the app that launched it (usually the Claude app), then the count starts again.',
+    line: 'The save came through a bridge that logs nothing here. Restart the app that launched it (usually the Claude app), then the count starts again.',
   };
 }
 

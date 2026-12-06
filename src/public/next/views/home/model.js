@@ -118,6 +118,7 @@ export function homeNeeds(o = {}) {
       // v4.13.0 (N-8, CONTRACT §1.8): the snooze key's grammar; the title
       // carries the count, so a changed count comes back early (fingerprint).
       snoozeKey: 'you:' + d.slug + ':health-choices',
+      snoozeCount: h.count,
       short: (str(d.displayName) || d.slug) + ' · ' + fmtCount(h.count) + (h.count === 1 ? ' choice' : ' choices'),
       title: fmtCount(h.count) + (h.count === 1 ? ' choice waits in ' : ' choices wait in ') + (str(d.displayName) || d.slug),
       detail: 'Health · checked ' + (fmtAge(h.at, now) || 'earlier') + (h.stale ? ', before the wiki last changed' : ''),
@@ -161,6 +162,7 @@ export function homeNeeds(o = {}) {
         // only a row that names its harness and its P7-4 reason word has one;
         // the rule (shared/needs-snooze-rule.js) decides if it is snoozable.
         snoozeKey: row.tool && reason ? 'agents:' + p.domain + '/' + p.project + ':' + row.tool + ':' + reasonId(reason) : null,
+        snoozeWord: reason || undefined,
         short: row.title,
         title: row.title,
         detail: [str(p.project), row.use || '', r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
@@ -174,7 +176,7 @@ export function homeNeeds(o = {}) {
   // another computer's old backup and the originals are states, never here).
   const bneeds = o.sync && Array.isArray(o.sync.needs) ? o.sync.needs.filter((x) => x && str(x.id)) : [];
   const fromWords = incomingFrom.length ? (incomingFrom.length <= 2 ? incomingFrom.join(' and ') : incomingFrom.slice(0, 2).join(', ') + ' and ' + (incomingFrom.length - 2) + ' more') : '';
-  const theirNotes = fromWords ? fromWords + (incomingFrom.length === 1 ? '’s' : '’') + ' newer notes' : '';
+  const theirNotes = fromWords ? fromWords + (incomingFrom.length === 1 ? '’s' : '’') + ' newer handoffs' : '';
   let folded = false;
   bneeds.forEach((n) => {
     // Only a need Back up now itself answers carries Back up now; the rest
@@ -196,7 +198,7 @@ export function homeNeeds(o = {}) {
     for (const x of incomingRows) {
       out.push({
         key: 'agents:' + x.p.domain + '/' + x.p.project + ':incoming:' + x.i, brain: 'agents',
-        title: x.who + ' saved newer notes',
+        title: x.who + ' saved newer handoffs',
         detail: [str(x.p.project), 'waiting in your backup on GitHub', x.r.age ? 'checked ' + x.r.age : ''].filter(Boolean).join(' · '),
         fix: { kind: 'back-up-now', label: BACK_UP_NOW },
       });
@@ -255,11 +257,17 @@ export function reasonId(word) {
 // refusal is never offered "Not now", whatever a rule says.
 const SNOOZE_BRAINS = new Set(['you', 'agents']);
 
-/** What the rule's fingerprint is taken over: the key and the title (which
- *  holds the count or the reason word) — never an age or a "checked …" line,
- *  or a need would come back every time it is re-read. */
+/** What the rule's fingerprint is taken over — ONE item shape with P1's rule
+ *  (shared/needs-snooze-rule.js fingerprintOf: { key, count?, word? }) and the
+ *  world fixture: a Health need's choice COUNT, a harness need's P7-4 reason
+ *  WORD. Never an age or a "checked …" line (that would bring a need back
+ *  every time it is re-read), never the title (a domain renamed is the same
+ *  need). The domain page keys its grey line the same way (views/domains.js). */
 export function snoozeItemOf(it) {
-  return { key: it.snoozeKey, title: it.title };
+  const o = { key: it.snoozeKey };
+  if (Number.isFinite(it.snoozeCount)) o.count = it.snoozeCount;
+  if (typeof it.snoozeWord === 'string' && it.snoozeWord) o.word = it.snoozeWord;
+  return o;
 }
 
 /** "Tue 8 Dec" (the snoozed line's day). */
@@ -493,6 +501,9 @@ export function autoBackupWords(s) {
   const a = s && s.auto && typeof s.auto === 'object' ? s.auto : null;
   if (!a || typeof a.enabled !== 'boolean') return '';
   if (!a.enabled) return AUTO_WORDS.off;
+  // The server's `paused` is the authority (a refused token records 'failed'
+  // and is still a pause); the last outcome is the fallback for its words.
+  if (typeof a.paused === 'string' && a.paused) return AUTO_WORDS.paused;
   return AUTO_PAUSED.has(a.lastOutcome) ? AUTO_WORDS.paused : AUTO_WORDS.on;
 }
 

@@ -96,8 +96,14 @@ try {
   await page.setViewport(1440, 900, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 
-  // v4.13.0: is P1's automatic-backup route on this branch? (404 → the stand-in below)
-  const AUTO_STUB = (await fetch(origin + '/api/sync/auto').catch(() => ({ status: 0 }))).status === 404;
+  // v4.13.0 (integrated): this suite draws the Backup page over CONTRACT
+  // fixtures (status, overview, computers…) on a server that is NOT connected,
+  // where the real PUT /api/sync/auto rightly answers 409 sync-not-configured.
+  // So the switch's answers are fixtures here too, the route's own shape; the
+  // REAL route is pressed on the connected ONE world (e2e-world-v412, s1) and
+  // its rules are test-auto-backup's. The real route must still be served:
+  const AUTO_STUB = true;
+  step('the real GET /api/sync/auto is served (200)', (await fetch(origin + '/api/sync/auto').catch(() => ({ status: 0 }))).status === 200);
   const autoState = { enabled: false, intervalMin: 15, last: null, nextAt: null };
   // ── the contract readings, answered from the fixtures ─────────────────────
   let mode = 'needs';
@@ -122,8 +128,7 @@ try {
       if (at === '/api/raw-names/preview') { calls.push({ at }); return fulfil(p, 200, clone(FX.rawNamesPreview)); }
       if (at === '/api/raw-names/fix') { calls.push({ at, body: p.request.postData }); return fulfil(p, 200, clone(FX.rawNamesFixed)); }
       if (at === '/api/sync/originals/reveal') { calls.push({ at, body: p.request.postData }); return fulfil(p, 200, { ok: true }); }
-      // v4.13.0 (CONTRACT §1.7) — P1's route answered here ONLY while it is
-      // not on this branch (AUTO_STUB), faithful to the contract's shape.
+      // v4.13.0 (CONTRACT §1.7) — the route's answers as fixtures (see above).
       if (at === '/api/sync/auto' && AUTO_STUB) {
         calls.push({ at, method: p.request.method, body: p.request.postData || '' });
         if (p.request.method === 'PUT') {

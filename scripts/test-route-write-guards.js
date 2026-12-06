@@ -1220,7 +1220,11 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     // 10th (POST /folder/reveal, v4.12.0 fix round 2, H4): opens the
     // knowledge folder itself in Finder/Explorer (no body read, no path from
     // the request). It writes nothing; guardConcurrent like the 9th.
-    expectedMutatingCount: 10,
+    // 11th (PUT /auto, v4.13.0 §1.7): the automatic-backup switch. It writes
+    // .curator-config.json only, no git; guardConcurrent like the 9th and 10th so
+    // the single rule holds without a new exemption (integration finding: the
+    // P1 route shipped without it and this tripwire fired).
+    expectedMutatingCount: 11,
     guardClasses: [{
       name: 'concurrency',
       guardTokens: ['guardConcurrent'],

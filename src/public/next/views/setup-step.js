@@ -1011,7 +1011,7 @@ function syncCell(group, sync) {
     return (isStr(sync.lastSync) ? ageSpan(sync.lastSync, 'synced') : 'never synced')
       + (Number.isInteger(sync.pending) && sync.pending > 0 ? ' · ' + plural(sync.pending, 'change') + ' to send' : '');
   }
-  if (group.waiting) return st('fix', 'a newer note is waiting on GitHub');
+  if (group.waiting) return st('fix', 'a newer handoff is waiting on GitHub');
   return '—<span class="visually-hidden"> its own sync time is not recorded here</span>';
 }
 
@@ -1262,7 +1262,7 @@ export function unsyncedLine(data) {
   const sync = (data && data.sync) || {};
   if (!sync.configured || !Number.isInteger(sync.pending) || sync.pending <= 0) return '';
   return noteHtml(ICON_CIRC, escapeHtml(plural(sync.pending, 'file') + ' here ' + (sync.pending === 1 ? 'is' : 'are') + ' not on GitHub yet, across all domains.'),
-    escapeHtml('Your other computers see this project’s newest note only after you Back up now here.'),
+    escapeHtml('Your other computers see this project’s newest handoff only after you Back up now here.'),
     btn2('sync', 'Back up now'), 'mem-setup-unsynced');
 }
 
@@ -1630,7 +1630,7 @@ export function firstTaskPrompt(data) {
   const project = isStr(data && data.project) ? data.project : 'this project';
   const domain = isStr(data && data.domain) ? data.domain : '';
   return 'Load the project context for "' + project + '"' + (domain ? ' in the "' + domain + '" domain' : '')
-    + ' from The Curator (get_project_context), read the latest note, tell me in two lines where the work stands,'
+    + ' from The Curator (get_project_context), read the latest handoff, tell me in two lines where the work stands,'
     + ' then save your working state (save_working_state).';
 }
 
@@ -1767,7 +1767,7 @@ export function toolGuideSteps(t, data) {
       // (when it reads one), or the Claude account — Claude: Customize → Skills.
       html = p(SKILL_GLOSS) + (homeDir
         ? p(label + ' reads skills from ' + homeDir + ' on this computer and from your Claude account. The Curator can’t read your account, so this step can’t be checked here.')
-          + p('If they are in neither yet: unzip both into ' + homeDir + ' — one folder per skill — or upload both in Claude: Customize → Skills. Then start a new ' + label + ' session.')
+          + p('If they are in neither yet: unzip both into ' + homeDir + ' — one folder per skill — or upload both in Claude: Customize → Skills. Then restart ' + label + '.')
         : p(label + ' keeps skills in your Claude account, which The Curator can’t read. If they are not there yet, upload both in Claude: Customize → Skills.'));
       doors = zipLinksFor(t);
     } else if (tree && tree.path && parts.skills.state === 'cant-check') {
@@ -1782,7 +1782,7 @@ export function toolGuideSteps(t, data) {
         : tree.path;
       html = p(SKILL_GLOSS) + p('Its skills can’t be checked here: The Curator did not read ' + where + ' on this computer.'
         + (inProject && !repoWhere ? ' Set this project’s folder so it can.' : ''))
-        + p('If they are not installed yet, unzip both into ' + where + ' — one folder per skill — then start a new ' + label + ' session.');
+        + p('If they are not installed yet, unzip both into ' + where + ' — one folder per skill — then restart ' + label + '.');
       doors = zipLinksFor(t);
     } else if (tree && tree.verified && tree.path) {
       state = 'todo';
@@ -1790,7 +1790,7 @@ export function toolGuideSteps(t, data) {
         ? tree.path + ' in your project’s top folder' + (repoWhere ? ' (' + repoWhere + ')' : '')
         : tree.path;
       html = p(SKILL_GLOSS) + p('Unzip both into ' + where + ' — one folder per skill' + (inProject && homeDir ? ', or into ' + homeDir + ' for every project' : '')
-        + ' — then start a new ' + label + ' session.');
+        + ' — then restart ' + label + '.');
       if (inProject) when = homeDir ? 'once per project (or once per computer, in ' + homeDir + ')' : 'once per project';
       doors = zipLinksFor(t);
     } else if (tree && tree.verified && !tree.path) {
@@ -1949,7 +1949,7 @@ export const ITEM_ROUTE = Object.freeze({ mcp: 'this-computer', skills: 'this-co
 export function routeWords(key, simple, word = 'computer') {
   if (key === 'this-computer') return simple ? 'this ' + word + ' only' : 'this computer only';
   if (key === 'project-git') return 'project’s git';
-  if (key === 'personal-sync') return simple ? 'Back up now' : 'the note: Back up now';
+  if (key === 'personal-sync') return simple ? 'Back up now' : 'the handoff: Back up now';
   return '';
 }
 
@@ -2533,7 +2533,7 @@ export function fileReaderContent(data, name, resp, opts = {}) {
         ? escapeHtml('.curator-project holds one line — ' + (data.domain ? data.domain + '/' : '') + who
           + ' — so agents and hooks in this folder know which project it is. Create it at the top of the folder, then commit and push.')
         : escapeHtml((row.readBy && row.readBy !== '—' ? row.readBy : 'An agent harness') + ' reads ' + name
-          + ' at the start of every session. Create it at the top of ' + (repoWhere || 'the folder')
+          + ' every time it starts. Create it at the top of ' + (repoWhere || 'the folder')
           + ', paste the agent instructions at its very top, then commit and push.'))
       + '</p></section>';
   } else {
@@ -2655,7 +2655,7 @@ export function computerReaderContent(data, idx) {
     }
   } else {
     syncLines = [escapeHtml(g.waiting
-      ? 'A newer note from it is waiting in your backup on GitHub. Back up now before you start the agent.'
+      ? 'A newer handoff from it is waiting in your backup on GitHub. Back up now before you start the agent.'
       : 'Its saves reach this ' + thisMachine() + ' after it syncs and you Back up now here. Its own sync time is not recorded here.')];
   }
   const syncDoors = sync.configured && (g.thisComputer || g.waiting) ? '<span class="mem-k-doors">' + btn2('sync', 'Back up now') + '</span>' : '';

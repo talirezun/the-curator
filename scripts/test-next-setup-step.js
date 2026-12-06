@@ -389,7 +389,7 @@ section('§8  computers are PHYSICAL — two installs on one Mac are one row');
   ok(g.length === 2 && g[0].thisComputer && g[0].installs.length === 2 && g[0].name === 'mac-a' && !g[1].thisComputer,
     'v3.77.0 shape: this computer\'s two names are one group; another computer stays its own', JSON.stringify(g.map((x) => [x.name, x.installs.length])));
   const oc = foldNamed(S.renderSetupBody({ data: o }, { openFolds: ALL_OPEN }), 'setup-computers').body;
-  ok(/cur-setup-st-fix">a newer note is waiting on GitHub</.test(oc), 'another computer with a handoff waiting: said, inked to fix');
+  ok(/cur-setup-st-fix">a newer handoff is waiting on GitHub</.test(oc), 'another computer with a handoff waiting: said, inked to fix');
   ok(S.computerCounts(maint()).computers === 1 && S.computerCounts(maint()).installs === 2, 'computerCounts: 1 computer, 2 installs');
 }
 
@@ -508,7 +508,10 @@ section('§13 the explainer');
   // context.overview is the RELAY's ⓘ. Re-pointed:
   // Re-pointed (6.1 fix round, S2): a note never "resumes" — the lead says
   // the next session OPENS the newest note ('resumes' is a harness's state).
-  ok(ov.title === 'The relay' && /opens the newest note/.test(ov.lead) && !/resumes/.test(ov.lead) && /off the line/.test(JSON.stringify(ov.points)) && !/jump to its step|Six readings/.test(JSON.stringify(ov)), 'the overview explainer is the relay\'s now (6.1): the newest note, a save off the line; no six readings, no step jumps');
+  // v4.13.0 (P3, N-10): retired by name — 'the overview explainer is the relay's now (6.1): the newest
+  // note…'. The ⓘ is the saves timeline's; re-pinned: the newest HANDOFF continues, a save under another
+  // name sits off the line, never "resumes", never "note".
+  ok(ov.title === 'The saves timeline' && /continues from the newest handoff/.test(ov.lead) && !/resumes|\bnote\b/.test(ov.lead) && /off the line/.test(JSON.stringify(ov.points)) && !/jump to its step|Six readings/.test(JSON.stringify(ov)), 'the overview explainer is the saves timeline’s (v4.13.0): the newest handoff, a save off the line; no "note"', JSON.stringify(ov));
 }
 
 
@@ -676,7 +679,7 @@ section('§17 a Repository file, in the reader (contract §C)');
   ok(/cur-setup-st-fix">outdated/.test(S.fileReaderContent(d, 'AGENTS.md', fileResp({ block: { start: bStart, end: bEnd, state: 'outdated' } }), { md }).bodyHtml), 'an outdated block: its frame says "outdated", inked to fix');
   // Missing file.
   const miss = S.fileReaderContent(d, 'AGENTS.md', { ok: true, name: 'AGENTS.md', exists: false, text: '', block: null }, { md });
-  ok(/Not in this folder/.test(miss.bodyHtml) && /Antigravity reads AGENTS\.md at the start of every session\. Create it at the top of ~\/code\/ott, paste the agent instructions at its very top, then commit and push\./.test(miss.bodyHtml)
+  ok(/Not in this folder/.test(miss.bodyHtml) && /Antigravity reads AGENTS\.md every time it starts\. Create it at the top of ~\/code\/ott, paste the agent instructions at its very top, then commit and push\./.test(miss.bodyHtml)
     && /data-setup-act="copy-block">Copy agent instructions</.test(miss.bodyHtml), 'a missing file: what goes there, and Copy agent instructions', miss.bodyHtml);
   const mk = S.fileReaderContent(d, '.curator-project', { ok: true, name: '.curator-project', exists: false, text: '' }, { md });
   ok(/holds one line — projects\/ott — so agents and hooks/.test(mk.bodyHtml) && /data-setup-act="copy-marker">Copy marker line</.test(mk.bodyHtml)
@@ -738,7 +741,7 @@ section('§18 a computer, in the reader (contract §C)');
     && /Back up now pulls and pushes your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Back up now reaches');
   const there = S.computerReaderContent(d, 1);
   ok(/saved under “main”/.test(there.bodyHtml) && /cur-setup-st-fix">not its own name “antigravity”/.test(there.bodyHtml), 'another computer\'s tool that saved under another name: flagged, "not its own name"', there.bodyHtml);
-  ok(/A newer note from it is waiting in your backup on GitHub\. Back up now before you start the agent\./.test(there.bodyHtml) && /data-setup-act="sync">Back up now</.test(there.bodyHtml),
+  ok(/A newer handoff from it is waiting in your backup on GitHub\. Back up now before you start the agent\./.test(there.bodyHtml) && /data-setup-act="sync">Back up now</.test(there.bodyHtml),
     'a handoff from it waiting: said, with Back up now');
   ok(!/mem-setup-here/.test(there.bodyHtml), '…and it is not "this computer"');
   // A v3.78.0 server: no saves[].

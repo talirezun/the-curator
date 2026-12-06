@@ -322,13 +322,13 @@ section('§9 REAUDIT minor 4 (v4.11.1) — Home counts the remembered open dupli
 section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE row with Back up now');
 {
   const proj = (rows) => ({ domain: 'd', project: 'exhibit-site', lastWriteAt: ago(0.1), keptAt: ago(0.01), needs: rows.map((r) => r.title), needRows: rows });
-  const incoming = { title: 'MacBook Pro saved newer notes; they’re waiting in your backup on GitHub.', kind: 'sync-incoming', computerName: 'MacBook Pro', use: '' };
+  const incoming = { title: 'MacBook Pro saved newer handoffs; they’re waiting in your backup on GitHub.', kind: 'sync-incoming', computerName: 'MacBook Pro', use: '' };
   const folder = { title: 'This project’s folder is not set on this computer.', kind: 'repo-unset', use: '' };
   const stale = { configured: true, lastSync: ago(96), changesCount: 15, needs: [{ id: 'stale-changes', count: 15, days: 4 }], needsCount: 1 };
   const n = HM.homeNeeds({ projects: [proj([incoming, folder])], sync: stale, now: NOW });
-  ok(n.length === 2 && !n.some((x) => /saved newer notes/.test(x.title)), 'H8: "MacBook Pro saved newer notes" is not a row of its own beside the Backup need', JSON.stringify(n.map((x) => x.title)));
+  ok(n.length === 2 && !n.some((x) => /saved newer (notes|handoffs)/.test(x.title)), 'H8: "MacBook Pro saved newer handoffs" is not a row of its own beside the Backup need', JSON.stringify(n.map((x) => x.title)));
   const b = n.find((x) => x.brain === 'backup');
-  ok(b && b.fix.kind === 'back-up-now' && b.fix.label === 'Back up now' && /Back up now also brings in MacBook Pro’s newer notes/.test(b.detail), 'H8/E1/OQ-6: ONE Backup row, its press Back up now, saying it also brings in MacBook Pro’s newer notes', b);
+  ok(b && b.fix.kind === 'back-up-now' && b.fix.label === 'Back up now' && /Back up now also brings in MacBook Pro’s newer handoffs/.test(b.detail), 'H8/E1/OQ-6: ONE Backup row, its press Back up now, saying it also brings in MacBook Pro’s newer handoffs', b);
   const f = n.find((x) => x.brain === 'agents');
   ok(f && f.fix.kind === 'fix-next', 'H8: "Fix it in Next session" stays only on a project fix');
   const alone = HM.homeNeeds({ projects: [proj([incoming])], sync: { configured: true, lastSync: ago(1), changesCount: 0, needs: [], needsCount: 0 }, now: NOW });
@@ -336,7 +336,7 @@ section('§10 fix round 2 — H8 / E1 / E2 / E3: the backup-driven needs are ONE
   // the newer notes are ONE Backup row whose primary is Back up now' — incoming
   // changes are never a Backup need (C-10). The row is the PROJECT's, tagged
   // Agents' brain with its name, and keeps Back up now as its press.
-  ok(alone.length === 1 && alone[0].brain === 'agents' && alone[0].fix.kind === 'back-up-now' && alone[0].primary === true && /^MacBook Pro saved newer notes$/.test(alone[0].title) && /^exhibit-site · waiting in your backup on GitHub/.test(alone[0].detail),
+  ok(alone.length === 1 && alone[0].brain === 'agents' && alone[0].fix.kind === 'back-up-now' && alone[0].primary === true && /^MacBook Pro saved newer handoffs$/.test(alone[0].title) && /^exhibit-site · waiting in your backup on GitHub/.test(alone[0].detail),
     'F2: with no Backup need, the newer notes are an Agents’ brain row naming the project, its press Back up now', alone);
   ok(!alone.some((x) => x.brain === 'backup') && !alone.some((x) => /^backup:/.test(x.key)), 'F2: no row tagged Backup when the backup has no need', alone);
   // A backup that ran AFTER the reading was kept brought the notes in: no row.
@@ -392,25 +392,9 @@ section('§11 R6 — the backup needs could not be read: "can’t check now", ne
 // it lands this suite drives Home with a CONTRACT-FAITHFUL stand-in (key
 // grammar, §6-3's list, 3 days, fingerprint, expiry); once the real file
 // exists the same checks run against it too (RULES below).
-const STUB_RULE = (() => {
-  const SNOOZE_MS = 3 * 24 * 3600 * 1000;
-  // §6-3: Health choices, Skills old, Instructions old, the set-up prompts.
-  const REASONS = new Set(['skills-old', 'instructions-old', 'no-save-yet', 'set-up-later']);
-  const isSnoozable = (key) => {
-    const k = String(key || '');
-    if (/^you:[a-z0-9][a-z0-9-]*:health-choices$/.test(k)) return true;
-    const m = /^agents:[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9._-]*:[a-z0-9-]+:([a-z0-9-]+)$/.exec(k);
-    return !!(m && REASONS.has(m[1]));
-  };
-  const fingerprintOf = (item) => 'fp:' + JSON.stringify([item && item.key, item && item.title]);
-  const isSnoozed = (item, entry, now) => !!entry && Date.parse(entry.until) > now && entry.fingerprint === fingerprintOf(item);
-  return { SNOOZE_MS, isSnoozable, fingerprintOf, isSnoozed, name: 'contract stand-in' };
-})();
-const RULES = [STUB_RULE];
-try {
-  const real = await import('../src/public/next/shared/needs-snooze-rule.js');
-  if (real && typeof real.isSnoozable === 'function') RULES.push({ ...real, name: 'P1 rule' });
-} catch { console.log('  (shared/needs-snooze-rule.js not on this branch yet — the contract stand-in only)'); }
+// Integrated (v4.13.0): the contract stand-in is gone — the REAL rule only,
+// so Home's item shape (snoozeItemOf) and P1's fingerprint are one rule.
+const RULES = [{ ...(await import('../src/public/next/shared/needs-snooze-rule.js')), name: 'P1 rule' }];
 
 section('§12 v4.13.0 N-8 — snooze: "Not now · back in 3 days" on optional needs only');
 for (const RULE of RULES) {
@@ -561,6 +545,13 @@ section('§15 v4.13.0 the ONE automatic-backup switch (Backup › Connection, §
   ok(off && off.enabled === false && /every backup is a press/.test(off.sub), 'off by default says so');
   const paused = SM.autoBackupModel({ enabled: true, last: { at: ago(0.2), outcome: 'needs-you-deletions' } });
   ok(paused.paused && paused.sub === 'Automatic backup paused · Back up now to decide', '§6-8: a refused automatic backup is a quiet paused state');
+  // Integration: the server's `paused` is the authority — a refused token
+  // records 'failed' yet is a pause; status.auto carries `paused` too.
+  const tokenPaused = SM.autoBackupModel({ enabled: true, last: { at: ago(0.2), outcome: 'failed' }, paused: 'failed' });
+  ok(tokenPaused.paused && tokenPaused.sub === 'Automatic backup paused · Back up now to decide', 'a pause the server reports (a refused token, last outcome "failed") is said as paused on the drawer', tokenPaused.sub);
+  ok(HM.autoBackupWords({ auto: { enabled: true, lastAt: ago(0.2), lastOutcome: 'failed', paused: 'failed' } }) === 'automatic backup paused · Back up now to decide'
+    && HM.autoBackupWords({ auto: { enabled: true, lastAt: ago(0.2), lastOutcome: 'sent', paused: null } }) === 'backs up automatically every 15 min',
+  'Home’s backup line says paused from the status reading’s `paused` (and not when it is null)');
   const sent = SM.autoBackupModel({ enabled: true, lastAt: ago(0.2), lastOutcome: 'sent' });
   ok(!sent.paused && /^Last automatic backup sent changes · /.test(sent.sub), 'the status reading’s `auto` shape works too', sent.sub);
   const body = (a) => SPg.connectionDrawerBody([{ k: 'Repository', v: 'github.com/you/my-brain' }], false, '', a);

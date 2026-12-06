@@ -167,7 +167,7 @@ console.log('\n§6 the header sentence never names a set-aside harness as resumi
     const idle = withUse(f.data, (id) => (id === target.id ? USE.idle : USE.used));
     const sIn = M.statusSentence({ read, harnessRows: M.harnessRows(inUse, MW), machineWord: 'computer' });
     const sIdle = M.statusSentence({ read, harnessRows: M.harnessRows(idle, MW), machineWord: 'computer' });
-    const said = (s) => new RegExp('(^|, | and )' + target.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( resume|,| and )').test(s);
+    const said = (s) => new RegExp('(^|, | and )' + target.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( resume| can continue|,| and )').test(s); // v4.13.0 (P3): "… can continue from …’s handoff"
     ok(said(sIn), f.name + ': control — in use, ' + target.label + ' is named as resuming', sIn);
     ok(!said(sIdle), f.name + ': set up later, ' + target.label + ' is NOT named as resuming', sIdle);
     tried++;

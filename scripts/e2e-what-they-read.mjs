@@ -5,11 +5,11 @@
  * the real routes. Every press is a REAL pointer press at the control's
  * centre (elementFromPoint + CDP mouse events), never el.click().
  *
- * THE SEAM. Until the integrator wires `mountWhatTheyRead` into
- * views/memory.js's kit tab, this suite mounts it there itself, exactly as
- * the seam will: the kit panel's element, the shell's openReader /
- * isCurrentReader / isCurrentMount / showToast, shared/pro.js's isPro and
- * onProChange, from the SAME module instances the app runs.
+ * THE SEAM (integrated, v4.13.0): views/memory.js mounts `mountWhatTheyRead`
+ * in the kit tab's slot (#rd-slot[data-morph-owned]) after every paint; this
+ * suite presses the REAL tab and reads the mounted tab's state through the
+ * host element's `__whatTheyRead` handle (the seam's own). Nothing is mounted
+ * by the suite; the page's patched repaints must leave the tab alone.
  *
  * The world adds one thing, through files only a Shared Brain join would
  * write: a read-only mirror `shared-lab-notes` (Team’s brain "Lab Notes").
@@ -141,37 +141,13 @@ try {
   };
   const drawerTitle = () => page.evaluate(() => ((document.querySelector('#reader-root .reader-scrim:not(.reader-closing) #kit-drawer-title') || {}).textContent || '').trim());
   const drawerGone = () => until('the drawer to close', () => !document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'), null, 6000);
-  const st = () => page.evaluate(() => (window.__rd ? window.__rd.state() : null));
+  const st = () => page.evaluate(() => { const h = document.getElementById('rd-host'); return h && h.__whatTheyRead ? h.__whatTheyRead.state() : null; });
   const selected = () => page.evaluate(() => [...document.querySelectorAll('.rd-row.is-selected')].map((r) => r.getAttribute('data-rd-row')));
 
-  /** The seam, exactly as the integrator wires it (see the header). */
+  /** The REAL tab: memory.js has mounted What they read in its slot. */
   const mount = async () => {
     await until('the kit tab', () => !!document.querySelector('[data-prj-panel="kit"]'), null, 30000);
-    await page.evaluate(async (d, p) => {
-      for (const href of ['/next/views/projects/read.css', '/next/shared/md-editor.css']) {
-        if (!document.querySelector('link[href="' + href + '"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
-      }
-      const app = await import('/next/app.js');
-      const pro = await import('/next/shared/pro.js');
-      const toast = await import('/next/shared/toast.js');
-      const { mountWhatTheyRead } = await import('/next/views/projects/read-wire.js');
-      let token = 0; while (!app.isCurrentMount(token) && token < 100000) token++;
-      if (window.__rd) window.__rd.destroy();
-      if (window.__rdKeep) window.__rdKeep.disconnect();
-      // The seam: once wired, views/memory.js draws nothing of its own in the
-      // kit tab. Until then its repaints would draw its old tab over ours, so
-      // the ONE host element (state and listeners intact) is put back into
-      // the kit panel after every repaint, as the seam's tab body.
-      const host = document.createElement('div');
-      host.id = 'rd-host';
-      const keep = () => { const panel = document.querySelector('[data-prj-panel="kit"]'); if (panel && (panel.firstChild !== host || panel.childNodes.length !== 1)) panel.replaceChildren(host); };
-      keep();
-      window.__rdKeep = new MutationObserver(keep);
-      window.__rdKeep.observe(document.getElementById('main') || document.body, { childList: true, subtree: true });
-      window.__rd = mountWhatTheyRead(host, { domain: d, project: p, token,
-        openReader: app.openReader, isCurrentReader: app.isCurrentReader, isCurrentMount: app.isCurrentMount,
-        showToast: toast.showToast, isPro: pro.isPro, onProChange: pro.onProChange });
-    }, DOMAIN, PROJECT);
+    await until('the mounted tab', () => !!document.querySelector('[data-prj-panel="kit"] #rd-slot > #rd-host'), null, 20000);
     await until('the picture', () => !!document.querySelector('#rd-host .rd-picture [data-rd-total]'), null, 20000);
     await until('the rows', () => document.querySelectorAll('#rd-host .rd-row').length === 3, null, 20000);
     await delay(400);
@@ -218,6 +194,26 @@ try {
   await delay(200);
   step('Esc closes it, the selection clears, focus returns to the row', JSON.stringify(await selected()) === '[]' && (await page.evaluate(() => document.activeElement && document.activeElement.id)) === 'rd-row-documents',
     JSON.stringify({ sel: await selected(), act: await page.evaluate(() => document.activeElement && document.activeElement.id) }));
+
+  // ═══ 2b · The seam: a repaint of the page leaves the mounted tab alone ═══
+  // The page repaints on every poll and reading (a patched paint through
+  // shared/morph.js). The slot is data-morph-owned, so the SAME host node, its
+  // selected row and focus survive; without the mark the tab is wiped/remounted.
+  await pressAt('#rd-row-brains');
+  await until('the brains drawer', () => !!document.querySelector('#reader-root .reader-scrim:not(.reader-closing)'));
+  await page.evaluate(() => { window.__rdHostRef = document.getElementById('rd-host'); });
+  // The page's own Pro switch (shared/pro.js setPro tells every view): views/memory.js repaints the whole page.
+  await page.evaluate(async () => { const pro = await import('/next/shared/pro.js'); await pro.setPro(false); });
+  await delay(900);
+  await page.evaluate(async () => { const pro = await import('/next/shared/pro.js'); await pro.setPro(true); });
+  await delay(1500);
+  const kept = await page.evaluate(() => ({ same: window.__rdHostRef === document.getElementById('rd-host') && document.getElementById('rd-host').isConnected,
+    inSlot: !!document.querySelector('[data-prj-panel="kit"] #rd-slot > #rd-host'),
+    sel: [...document.querySelectorAll('.rd-row.is-selected')].map((r) => r.getAttribute('data-rd-row')),
+    rows: document.querySelectorAll('#rd-host .rd-row').length }));
+  step('the seam: after page repaints (focus re-read, a Pro switch) the SAME mounted node is in the slot, its selected row kept', kept.same && kept.inSlot && kept.rows === 3 && JSON.stringify(kept.sel) === '["brains"]', JSON.stringify(kept));
+  await esc();
+  await drawerGone();
 
   // ═══ 3 · Change window or budget… — the three pickers; a window change redraws ═══
   await pressAt('#rd-host [data-rd-act="budget"]');
@@ -344,7 +340,7 @@ try {
   await api('/api/memory/' + DOMAIN + '/projects/' + PROJECT, { method: 'PATCH', body: JSON.stringify({ brief: '# Short brief\n\nOne line.\n' }) });
   await delay(2200);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await until('a re-read on focus', (t) => window.__rd.state().receivedAt > t, t0, 8000).catch(() => null);
+  await until('a re-read on focus', (t) => document.getElementById('rd-host').__whatTheyRead.state().receivedAt > t, t0, 8000).catch(() => null);
   const meta = await page.evaluate(() => (document.querySelector('#rd-host [data-rd-row="brief"] .kit-row-meta') || {}).textContent || '');
   step('when the window regains focus the picture and rows are measured again (a brief written elsewhere shows)', (await st()).receivedAt > t0 && /≈\d+ words/.test(meta), meta);
 } catch (err) {

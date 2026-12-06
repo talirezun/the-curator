@@ -315,7 +315,7 @@ export function perDayBars(days) {
  */
 export function nowPanel(m) {
   const out = [];
-  if (m.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s notes.', line: m.error }));
+  if (m.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s handoffs.', line: m.error }));
   out.push(notices(m.notices));
   if (!m.hasSave) {
     // Before the first save (j, j2): three steps, then the slot of the note.
@@ -485,7 +485,7 @@ export function recordBody(m) {
   if (m.journal && Array.isArray(m.journal.rows) && m.journal.rows.length) {
     return table({ id: 'prj-journal', caption: 'This handoff’s journal', columns: [
       { id: 'when', label: 'When' }, { id: 'harness', label: 'Agent harness' }, { id: 'model', label: 'Model', pro: true },
-      { id: 'headline', label: 'Headline' }, { id: 'notes', label: 'Notes' }],
+      { id: 'headline', label: 'Headline' }, { id: 'notes', label: 'Details' }],
     pro: !!m.pro,
     rows: m.journal.rows }) + (m.journal.moreHtml || '');
   }
@@ -576,7 +576,7 @@ export function agentsPanel(m) {
       out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', and the four things it needs',
         lead: { label: 'Agent harness' },
         // v4.12.1 (N-7): beside the grid, no Next session column — the grid says who resumes, per computer.
-        end: gridHtml ? false : { label: 'Next session' }, columns: m.table.columns, rows }));
+        end: gridHtml ? false : { label: 'Resumes here' }, columns: m.table.columns, rows }));
     }
   }
   // C-3: a harness not in use here reads "Set up later · ‹reason›" in its

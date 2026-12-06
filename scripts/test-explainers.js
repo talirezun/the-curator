@@ -231,7 +231,7 @@ const REQUIRED = [
   // v4.11.1 (Team's brain, pictures t3 and t6): Combine's ⓘ and the Pro table's Sends ⓘ.
   'team.combine', 'team.sends', 'team.pages-sent', 'team.start-join',
   // v4.12.0 "computers" (CONTRACT §9)
-  'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.sessions', 'projects.set-up-later',
+  'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.set-up-later',
   // v4.12.0 integration (screen note C6): another computer's ⓘ on Home.
   'home.other-computer',
   'projects.cant-check',

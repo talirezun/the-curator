@@ -758,7 +758,11 @@ const AUTO_LAST = Object.freeze({ 'needs-you-deletions': 'paused', 'waiting-for-
 export function autoBackupModel(a, now = Date.now()) {
   if (!a || typeof a !== 'object' || typeof a.enabled !== 'boolean') return null;
   const last = a.last && typeof a.last === 'object' ? a.last : (a.lastOutcome ? { at: a.lastAt || null, outcome: a.lastOutcome } : null);
-  const kind = last && AUTO_LAST[last.outcome] ? AUTO_LAST[last.outcome] : null;
+  // The server's `paused` (P1: auto-backup.js — a deletion question, GitHub
+  // ahead, a refused token) is the authority: it holds until Back up now is
+  // pressed, whatever the last outcome reads (a refused token records
+  // 'failed' and is still a pause).
+  const kind = typeof a.paused === 'string' && a.paused ? 'paused' : last && AUTO_LAST[last.outcome] ? AUTO_LAST[last.outcome] : null;
   const age = last && last.at ? fmtAgeSkew(last.at, now) : '';
   let sub = AUTO_BACKUP_WORDS.off;
   if (a.enabled) sub = kind ? AUTO_BACKUP_WORDS[kind] + (age && (kind === 'sent' || kind === 'nothing') ? ' · ' + age : '') : AUTO_BACKUP_WORDS.waitingFirst;

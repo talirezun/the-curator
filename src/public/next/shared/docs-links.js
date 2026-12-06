@@ -215,7 +215,6 @@ export const DOCS_LINKS = {
   'computers.name': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
   'home.presence': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
   'home.other-computer': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
-  'projects.sessions': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
   'projects.set-up-later': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
 };
 for (const v of Object.values(DOCS_LINKS)) Object.freeze(v);

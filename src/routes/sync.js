@@ -105,7 +105,9 @@ router.get('/auto', async (req, res) => {
   }
 });
 
-router.put('/auto', async (req, res) => {
+// guardConcurrent like every mutating sibling (test-route-write-guards' single rule): switching it
+// while pages are being written is refused with the same 409 and can be pressed again.
+router.put('/auto', guardConcurrent('change automatic backup'), async (req, res) => {
   const body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length !== 1 || typeof body.enabled !== 'boolean') {
     return res.status(400).json({ ok: false, code: 'invalid-body', error: 'Send { "enabled": true } or { "enabled": false }.' });

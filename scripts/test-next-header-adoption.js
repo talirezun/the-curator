@@ -450,7 +450,7 @@ section('§5  WHAT WAS CUT HAS NOT RETURNED, IN EITHER SHAPE');
   // the MAIN header is handed (asserted above) — still behind a real control.
   ok('memory.js: ...and the header\u2019s ⓘ is where that fact lives now',
     /'context\.page'/.test(readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'page.js'), 'utf8'))
-    && /You write \*\*the brief\*\*[\s\S]*Agent harnesses save \*\*Notes\*\*/.test(
+    && /You write \*\*the brief\*\*[\s\S]*Agent harnesses save handoffs[^']*\*\*Handoffs\*\*/.test(
       readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
   ok('memory.js: ...and the floating foot card it replaces is gone',
     !/mem-sidebar-foot/.test(m));
