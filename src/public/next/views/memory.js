@@ -4659,6 +4659,9 @@ function prjMountWhatTheyRead(token) {
         reloadActive(token).catch((err) => reportAsyncMountFailure(token, err));
       },
     });
+    // The host element carries the mounted tab's handle: the e2e reads its
+    // state() through it (scripts/e2e-what-they-read.mjs), nothing else does.
+    host.__whatTheyRead = api;
     rdMount = { key, host, api };
     return;
   }
