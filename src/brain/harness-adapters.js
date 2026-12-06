@@ -1451,6 +1451,11 @@ const SURFACES = Object.freeze({
   }),
   'claude-desktop': fz({
     useCases: ['knowledge'],
+    // v4.13.0 (N-6, §6-9): its Code tab is an AGENT surface — the Claude app
+    // row in Agents' brain's grid and its "Connect an agent harness" door. The
+    // use cases stay ['knowledge'] so its chat stays only in Your brain's
+    // "Connect a chat app" (a door listing 'knowledge'-only entries).
+    agentSurface: 'code-tab',
     surfaces: [
       // v4.11.1 (B, gate-3 #11): the place said in plain words, "Runs in
       // the Claude app’s chat · its Code tab".
@@ -1650,6 +1655,7 @@ function catalogueEntry(id, label, r, extra) {
     outOfReach: r.outOfReach.slice(),
     pickAliases: r.pickAliases.slice(),
     oneSetup: r.oneSetup || null,
+    ...(r.agentSurface ? { agentSurface: r.agentSurface } : {}),
     ...(tr ? { transition: { date: tr.date, text: tr.text } } : {}),
     ...extra,
   };

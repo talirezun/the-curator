@@ -27,6 +27,7 @@ import { lstat, readdir, readFile, mkdir } from 'node:fs/promises';
 import { computersDir, computerFilePath } from './paths.js';
 import { writeFileAtomic } from './atomic-write.js';
 import { INSTALL_ID_RE } from './working-state.js';
+import { listHarnesses } from './harness-adapters.js';
 
 export const COMPUTER_FILE_VERSION = 1;
 export const COMPUTER_FILE_MAX_BYTES = 4096;
@@ -73,14 +74,50 @@ export async function osComputerName() {
  * The file's object, from the four validated sources. Key order fixed.
  * `updatedAt` is supplied by the caller (kept when nothing else changed).
  */
-export function computerObject({ name, nameSource, platform, siblings, installId, updatedAt }) {
+export function computerObject({ name, nameSource, platform, siblings, installId, updatedAt, seenAt, open, autoBackup }) {
   const clean = cleanComputerName(name);
   if (!clean) return null;
   if (nameSource !== 'user' && nameSource !== 'default') return null;
   if (!PLATFORMS.includes(platform)) return null;
   const sib = [...new Set((Array.isArray(siblings) ? siblings : [])
     .filter((x) => typeof x === 'string' && INSTALL_ID_RE.test(x) && x !== installId))].sort().slice(0, SIBLINGS_MAX);
-  return { v: COMPUTER_FILE_VERSION, name: clean, nameSource, platform, siblings: sib, updatedAt };
+  const obj = { v: COMPUTER_FILE_VERSION, name: clean, nameSource, platform, siblings: sib, updatedAt };
+  // v4.13.0 (CONTRACT §1.6): three OPTIONAL keys, fixed order after
+  // `updatedAt`. `v` stays 1 — v4.12.x readers refuse any other `v` but ignore
+  // keys they do not know, so a bump would drop this computer from them. Each
+  // key is validated on its own; a bad one is LEFT OUT (never the file).
+  const s = cleanSeenAt(seenAt);
+  if (s) obj.seenAt = s;
+  const o = cleanOpenList(open);
+  if (o) obj.open = o;
+  if (typeof autoBackup === 'boolean') obj.autoBackup = autoBackup;
+  return obj;
+}
+
+/** The longest `open` list a file may carry. */
+export const OPEN_MAX = 16;
+/** A `seenAt` more than this far ahead of the reader's clock is dropped. */
+export const SEEN_AT_AHEAD_MS = 24 * 60 * 60 * 1000;
+
+/** `seenAt`: an ISO time no more than a day ahead of now, else null. */
+export function cleanSeenAt(v, now = Date.now()) {
+  if (typeof v !== 'string' || v.length > 40) return null;
+  const t = Date.parse(v);
+  if (!Number.isFinite(t) || t > now + SEEN_AT_AHEAD_MS) return null;
+  return new Date(t).toISOString();
+}
+
+/**
+ * `open`: sorted, unique adapter ids from listHarnesses(), at most OPEN_MAX —
+ * or null when the value is not such a list (one unknown id makes the WHOLE
+ * key unusable: it is dropped, never trimmed into a different claim).
+ */
+export function cleanOpenList(v) {
+  if (!Array.isArray(v) || v.length > OPEN_MAX) return null;
+  let ids = [];
+  try { ids = listHarnesses(); } catch { ids = []; }
+  if (!v.every((x) => typeof x === 'string' && ids.includes(x))) return null;
+  return [...new Set(v)].sort();
 }
 
 /** Exact bytes: 2-space JSON and a trailing newline. */
@@ -161,6 +198,11 @@ export function resolveOwnName({ setting, platform = process.platform, osName = 
 export async function publishComputerFile({
   domainsDir, installId, syncConfigured, setting, siblings = [],
   platform = process.platform, osName = null, now = () => new Date(), reason = null,
+  // v4.13.0 (CONTRACT §1.6): `heartbeat` = { open } refreshes `seenAt` (now)
+  // and `open`; null keeps the values already in the file (a push that sends
+  // nothing else never rewrites them — see sync.js publishThisComputer).
+  // `autoBackup` (boolean) is this install's setting; undefined keeps it.
+  heartbeat = null, autoBackup = undefined,
 } = {}) {
   if (!syncConfigured) return { written: false, reason: 'sync-off' };
   if (typeof installId !== 'string' || !INSTALL_ID_RE.test(installId)) return { written: false, reason: 'no-install-id' };
@@ -168,14 +210,24 @@ export async function publishComputerFile({
   if (!file) return { written: false, reason: 'no-install-id' };
   const own = resolveOwnName({ setting, platform, osName: osName === null ? await osComputerName() : osName });
   const existing = await readOwnComputerFile(domainsDir, installId);
-  const draft = computerObject({ ...own, platform, siblings, installId, updatedAt: 'x' });
-  if (!draft) return { written: false, reason: 'invalid' };
   const prev = existing && existing.data;
+  const stamp = now();
+  const optional = {
+    seenAt: heartbeat ? stamp.toISOString() : (prev ? prev.seenAt : undefined),
+    open: heartbeat ? (Array.isArray(heartbeat.open) ? heartbeat.open : []) : (prev ? prev.open : undefined),
+    autoBackup: typeof autoBackup === 'boolean' ? autoBackup : (prev ? prev.autoBackup : undefined),
+  };
+  const draft = computerObject({ ...own, platform, siblings, installId, updatedAt: 'x', ...optional });
+  if (!draft) return { written: false, reason: 'invalid' };
   const sameFacts = prev && prev.name === draft.name && prev.nameSource === draft.nameSource
     && prev.platform === draft.platform && JSON.stringify(prev.siblings) === JSON.stringify(draft.siblings);
-  draft.updatedAt = sameFacts ? prev.updatedAt : now().toISOString();
+  draft.updatedAt = sameFacts ? prev.updatedAt : stamp.toISOString();
   const bytes = serializeComputer(draft);
-  if (existing && existing.text === bytes) return { written: false, reason: 'current', file: draft };
+  if (existing && existing.text === bytes) return { written: false, reason: 'current', file: draft, factsChanged: false };
+  // `factsChanged`: the name, platform, siblings or the automatic-backup
+  // setting moved — anything a person would call a change. A rewrite of
+  // `seenAt`/`open` alone is app bookkeeping (§6-7: left out of "sent N").
+  const factsChanged = !sameFacts || !prev || prev.autoBackup !== draft.autoBackup;
   // Never through a linked folder: `.curator` and `computers` must be real
   // folders inside the knowledge folder (writeFileAtomic refuses a linked
   // leaf). Each level is lstat'ed BEFORE it is made, one level at a time, so
@@ -192,5 +244,19 @@ export async function publishComputerFile({
     }
   }
   await writeFileAtomic(file, bytes, 'utf8');
-  return { written: true, reason, file: draft };
+  return { written: true, reason, file: draft, factsChanged };
+}
+
+/**
+ * v4.13.0 (§6-7): do two computer files say the same FACTS? Every key but the
+ * heartbeat (`seenAt`, `open`) compared — a rewrite that moved only those is
+ * app bookkeeping. Pure; non-objects are never equal.
+ */
+export function computerFactsEqual(a, b) {
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) || Array.isArray(b)) return false;
+  const strip = (o) => {
+    const { seenAt, open, ...rest } = o;
+    return JSON.stringify(Object.keys(rest).sort().map((k) => [k, rest[k]]));
+  };
+  return strip(a) === strip(b);
 }

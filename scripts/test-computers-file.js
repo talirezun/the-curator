@@ -324,6 +324,152 @@ ok(att && att.isDomain === false && con && con.isDomain !== false, 'R6: a folder
 const SM8 = await import('../src/public/next/views/sync/model.js');
 ok(/^in 1 domain and 1 other folder · /.test(SM8.domainCountsWords(rows8)), 'R6: "in 1 domain and 1 other folder" — the folder is not counted as a domain', SM8.domainCountsWords(rows8));
 
+// ── §9 ───────────────────────────────────────────────────────────────────
+// v4.13.0 (CONTRACT §1.6, §6-5, §6-7): the optional keys seenAt · open ·
+// autoBackup. `v` stays 1; a v4.12.1 reader still accepts the file; each bad
+// optional key is dropped alone; the heartbeat rides a backup that commits
+// something else and is left out of "sent N".
+section('§9 v4.13.0 optional keys (seenAt, open, autoBackup), v stays 1');
+{
+  // v4.12.1's validator, VERBATIM (src/brain/computers.js at 109df519) — the
+  // reader every computer still on v4.12.x runs over this computer's file.
+  const V4121 = (() => {
+    const COMPUTER_FILE_VERSION = 1; const SIBLINGS_MAX = 8; const PLATFORMS = ['darwin', 'win32', 'linux'];
+    const INSTALL_ID_RE = /^[0-9a-f]{4,16}$/;
+    const cleanComputerName = comp.cleanComputerName;
+    function computerObject({ name, nameSource, platform, siblings, installId, updatedAt }) {
+      const clean = cleanComputerName(name);
+      if (!clean) return null;
+      if (nameSource !== 'user' && nameSource !== 'default') return null;
+      if (!PLATFORMS.includes(platform)) return null;
+      const sib = [...new Set((Array.isArray(siblings) ? siblings : [])
+        .filter((x) => typeof x === 'string' && INSTALL_ID_RE.test(x) && x !== installId))].sort().slice(0, SIBLINGS_MAX);
+      return { v: COMPUTER_FILE_VERSION, name: clean, nameSource, platform, siblings: sib, updatedAt };
+    }
+    return function validateComputerFile(data, id) {
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      if (data.v !== COMPUTER_FILE_VERSION) return null;
+      if (typeof id !== 'string' || !INSTALL_ID_RE.test(id)) return null;
+      if (typeof data.updatedAt !== 'string' || !Number.isFinite(Date.parse(data.updatedAt))) return null;
+      if (!Array.isArray(data.siblings) || data.siblings.length > SIBLINGS_MAX) return null;
+      if (!data.siblings.every((x) => typeof x === 'string' && INSTALL_ID_RE.test(x))) return null;
+      const obj = computerObject({ ...data, installId: id });
+      if (!obj || obj.name !== data.name) return null;
+      return { id, ...obj };
+    };
+  })();
+  const now = Date.now();
+  const full = comp.computerObject({ name: 'Mac mini', nameSource: 'default', platform: 'darwin', siblings: [], installId: 'dddd04',
+    updatedAt: '2026-12-01T10:00:00.000Z', seenAt: new Date(now - 60000).toISOString(), open: ['cursor', 'antigravity'], autoBackup: true });
+  ok(full.v === 1, '★ v stays 1 with the new keys');
+  ok(Object.keys(full).join(',') === 'v,name,nameSource,platform,siblings,updatedAt,seenAt,open,autoBackup', 'key order: the new keys after updatedAt', Object.keys(full).join(','));
+  ok(JSON.stringify(full.open) === '["antigravity","cursor"]', 'open is sorted');
+  const bytes = comp.serializeComputer(full);
+  ok(V4121(JSON.parse(bytes), 'dddd04') !== null, '★ a v4.12.1 reader ACCEPTS a v4.13.0 file (extra keys ignored)');
+  ok(V4121({ ...JSON.parse(bytes), v: 2 }, 'dddd04') === null, 'CONTROL: the v4.12.1 reader refuses v: 2 — the reason v is never bumped');
+  const back = comp.validateComputerFile(JSON.parse(bytes), 'dddd04');
+  ok(back && back.seenAt === full.seenAt && JSON.stringify(back.open) === JSON.stringify(full.open) && back.autoBackup === true, 'the new reader keeps all three');
+  // A bad optional key drops that key only.
+  const raw = JSON.parse(bytes);
+  const foreignOpen = comp.validateComputerFile({ ...raw, open: ['antigravity', '/bin/evil'] }, 'dddd04');
+  ok(foreignOpen && !('open' in foreignOpen) && foreignOpen.name === 'Mac mini' && foreignOpen.seenAt, '★ a foreign bad `open` is dropped — the file and its other keys are kept', JSON.stringify(foreignOpen));
+  ok(!('open' in (comp.validateComputerFile({ ...raw, open: Array(17).fill('cursor') }, 'dddd04') || {})), 'open longer than 16 → dropped');
+  ok(!('open' in (comp.validateComputerFile({ ...raw, open: 'cursor' }, 'dddd04') || {})), 'open not a list → dropped');
+  const ahead = comp.validateComputerFile({ ...raw, seenAt: new Date(now + 2 * 86400000).toISOString() }, 'dddd04');
+  ok(ahead && !('seenAt' in ahead), '★ a seenAt more than a day ahead is dropped');
+  ok('seenAt' in (comp.validateComputerFile({ ...raw, seenAt: new Date(now + 3600000).toISOString() }, 'dddd04') || {}), '…an hour ahead (clock skew) is kept');
+  ok(!('seenAt' in (comp.validateComputerFile({ ...raw, seenAt: 'yesterday' }, 'dddd04') || {})), 'an unparseable seenAt → dropped');
+  ok(!('autoBackup' in (comp.validateComputerFile({ ...raw, autoBackup: 'yes' }, 'dddd04') || {})), 'autoBackup not a boolean → dropped');
+  ok(comp.validateComputerFile({ ...raw, v: 2 }, 'dddd04') === null, 'and this reader still refuses another v');
+  ok(Buffer.byteLength(comp.serializeComputer(comp.computerObject({ name: 'x'.repeat(40), nameSource: 'user', platform: 'darwin', siblings: ['aaaa01', 'bbbb02', 'cccc03', 'eeee05', 'ffff06', 'abab07', 'cdcd08', 'efef09'], installId: 'dddd04', updatedAt: new Date(now).toISOString(), seenAt: new Date(now).toISOString(), open: (await import('../src/brain/harness-adapters.js')).listHarnesses().slice(0, 16), autoBackup: false }))) < comp.COMPUTER_FILE_MAX_BYTES, 'the widest file stays under the 4 KB read cap');
+
+  // Through push(): one remote, computer C.
+  const remote9 = path.join(ROOT_TMP, 'remote9.git');
+  sh(`git init -q --bare -b main "${remote9}"`);
+  const C = computer(remote9, 'c', 'cccc03');
+  mkdirSync(path.join(C.domains, 'd', 'wiki'), { recursive: true });
+  writeFileSync(path.join(C.domains, 'd', 'CLAUDE.md'), 'schema\n');
+  writeFileSync(path.join(C.domains, 'd', 'wiki', 'index.md'), '# Index\n');
+  setComputerName('Studio C');
+  await setup(C.url, 't', 'push');
+  await sync.push();
+  const f0 = JSON.parse(readFileSync(computerFilePath(C.domains, 'cccc03'), 'utf8'));
+  ok(f0.v === 1 && !('autoBackup' in f0 && f0.autoBackup === true), 'C’s file: v 1, automatic backup not on', JSON.stringify(f0));
+  // A stub listing + a session line: Antigravity is OPEN here at the next push.
+  const { appPath, getMcpUsageLogPath } = await import('../src/brain/paths.js');
+  const bs = await import('../src/brain/mcp-bridge-status.js');
+  const PS9 = path.join(ROOT_TMP, 'ps9.txt');
+  const L9 = 'Sat Dec  5 09:27:00 2026';
+  writeFileSync(PS9, [
+    `600 1 ${L9} /Applications/Antigravity.app/Contents/MacOS/Electron`,
+    `610 600 ${L9} /Applications/Antigravity.app/Contents/Resources/bin/language_server`,
+    `903 610 ${L9} node ${appPath('mcp', 'server.js')}`,
+  ].join('\n') + '\n');
+  writeFileSync(getMcpUsageLogPath(), JSON.stringify({ ts: new Date(Date.parse(L9) + 2000).toISOString(), ev: 'session', sid: 'cafe00000903', client: 'other', pid: 903, app: 'antigravity' }) + '\n');
+  process.env.CURATOR_TEST_BRIDGE_PS = PS9;
+  bs.__clearOpenBridgesCache();
+  const headBefore = sh(`git --git-dir="${remote9}" rev-parse main`).trim();
+  writeFileSync(path.join(C.domains, 'd', 'wiki', 'page.md'), '# A page\n');
+  const p1 = await sync.push();
+  const f1 = JSON.parse(readFileSync(computerFilePath(C.domains, 'cccc03'), 'utf8'));
+  ok(typeof f1.seenAt === 'string' && Date.now() - Date.parse(f1.seenAt) < 60000, '★ a push that sends a change records seenAt (the push time)', JSON.stringify(f1));
+  ok(JSON.stringify(f1.open) === '["antigravity"]', '★ …and the harnesses open here at that moment', JSON.stringify(f1.open));
+  ok(f1.updatedAt === f0.updatedAt, 'updatedAt stays (no fact changed)');
+  ok(p1 && p1.pushed === true && p1.filesChanged === 1, '★ §6-7: "sent N" counts the page only, never the heartbeat rewrite', JSON.stringify(p1).slice(0, 300));
+  const msg1 = sh(`git --git-dir="${remote9}" log -1 main --format=%s`).trim();
+  ok(/— 1 change$/.test(msg1), '★ …and so does the commit message', msg1);
+  const files1 = sh(`git --git-dir="${remote9}" diff --name-only ${headBefore} main`).split('\n').filter(Boolean);
+  ok(files1.includes('.curator/computers/cccc03.json') && files1.includes('d/wiki/page.md'), 'the heartbeat RODE the same commit to GitHub', files1.join(','));
+  // A push with nothing else to send never writes the heartbeat (no commit of its own).
+  const head1 = sh(`git --git-dir="${remote9}" rev-parse main`).trim();
+  await new Promise((r) => setTimeout(r, 1100));
+  const p2 = await sync.push();
+  const f2 = JSON.parse(readFileSync(computerFilePath(C.domains, 'cccc03'), 'utf8'));
+  ok(f2.seenAt === f1.seenAt, '★ a push with nothing else to send leaves seenAt as it was');
+  ok(sh(`git --git-dir="${remote9}" rev-parse main`).trim() === head1 && p2 && p2.pushed === false, '★ …and makes no commit (never a heartbeat of its own)', JSON.stringify(p2).slice(0, 200));
+  // The automatic-backup setting is a fact: published and counted.
+  config.setAutoBackup(true);
+  const p3 = await sync.push();
+  const f3 = JSON.parse(readFileSync(computerFilePath(C.domains, 'cccc03'), 'utf8'));
+  ok(f3.autoBackup === true, '★ the automatic-backup setting is published in the file');
+  ok(p3 && p3.pushed === true && p3.filesChanged === 1, 'a fact change of the file is counted like any change', JSON.stringify(p3).slice(0, 200));
+  config.setAutoBackup(false);
+  delete process.env.CURATOR_TEST_BRIDGE_PS;
+  bs.__clearOpenBridgesCache();
+
+  // Read back through readComputerFiles (what other computers run).
+  const onC = (await comp.readComputerFiles(C.domains)).find((f) => f.id === 'cccc03');
+  ok(onC && onC.autoBackup === true && Array.isArray(onC.open), 'readComputerFiles serves the new keys', JSON.stringify(onC));
+  // §6-7, the other direction: another computer's heartbeat-only rewrite is
+  // never counted as a change coming in (it still arrives).
+  {
+    const D = computer(remote9, 'd', 'dddd04');
+    setComputerName('Laptop D');
+    await setup(D.url, 't', 'pull');
+    D.use();
+    writeFileSync(path.join(D.domains, 'd', 'wiki', 'from-d.md'), '# From D\n');
+    await sync.sync();
+    C.use();
+    await sync.sync();
+    ok(existsSync(computerFilePath(C.domains, 'dddd04')), 'C has D’s file');
+    D.use();
+    writeFileSync(path.join(D.domains, 'd', 'wiki', 'from-d2.md'), '# From D 2\n');
+    await sync.sync();
+    const dFile = JSON.parse(readFileSync(computerFilePath(D.domains, 'dddd04'), 'utf8'));
+    ok(typeof dFile.seenAt === 'string', '★ Back up now (its pull auto-saves first, then the push) still writes the heartbeat');
+    C.use();
+    const rs = await sync.getRemoteStatus({ maxAgeMs: 0 });
+    ok(rs && rs.behindFiles === 1, '★ C: 1 change waiting on GitHub (D’s page), not 2 — D’s heartbeat is not a change', JSON.stringify(rs).slice(0, 300));
+    const pend = await sync.getPendingChanges();
+    ok(pend && pend.down && pend.down.total === 1, '★ …and the Pro list says the same total', JSON.stringify(pend && pend.down).slice(0, 300));
+    const pl = await sync.pull();
+    ok(pl && pl.filesChanged === 1, '★ …and the pull reports brought in 1', JSON.stringify(pl).slice(0, 200));
+    ok(JSON.parse(readFileSync(computerFilePath(C.domains, 'dddd04'), 'utf8')).seenAt === dFile.seenAt, 'the heartbeat still ARRIVED (only the count leaves it out)');
+    ok(comp.computerFactsEqual({ v: 1, name: 'a', seenAt: 'x', open: [] }, { v: 1, name: 'a', seenAt: 'y' }) && !comp.computerFactsEqual({ v: 1, name: 'a' }, { v: 1, name: 'b' }), 'computerFactsEqual ignores only seenAt and open');
+  }
+}
+
+
 __setSyncInstallIdForTest(null);
 rmSync(ROOT_TMP, { recursive: true, force: true });
 console.log(`\ntest-computers-file: ${passed} passed, ${failed} failed`);

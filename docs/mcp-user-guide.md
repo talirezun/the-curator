@@ -867,6 +867,14 @@ that a session happened:
 It carries the client name so the name does not have to ride on every line, and the same 300-byte
 ceiling covers it.
 
+**Since v4.13.0 the session line may also carry `app`**: which app started the bridge — the
+adapter id of the first app or vendor command found above it in this computer's process list
+(`claude-desktop`, `antigravity`, `claude-code`, `cursor`, …), or `other`. It is read once,
+read-only, when the bridge starts, and written as an **allow-listed id** exactly like `client` —
+never a process name or a path — and left out when it could not be told. It is what lets the app
+say which agent harness is **open now** on this computer, and credit the Claude app's Code tab
+(which reports a client name nobody has observed) to the Claude app. Nothing in the bridge reads it.
+
 **The client name is a label, and nothing reads it but you.** It is read from the two protocol eras
 the bridge lives in — the MCP specification's revision `2026-07-28` removed the `initialize`
 handshake and makes `clientInfo` an optional, per-request, self-reported field that a server

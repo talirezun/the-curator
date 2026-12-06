@@ -47,3 +47,35 @@ CLIENT_TO_HARNESS`) to decide whether a harness is "in use" on this computer,
 which decides whether its problems are ◆ or "Set up later". Display only:
 nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
 `other`-labelled session is named only by a save made here within ±2 s.
+
+## v4.13.0 — the bridge's parent `app`, open bridges, one row per save (display only)
+
+- **`app` on the session line (a named widening of `SESSION_LINE_KEYS`).** One
+  argv-only, read-only `ps` read at bridge start (`mcp-bridge-status.js
+  detectOwnApp`, ≤ 3 s, never awaited before serving; only the fire-and-forget
+  session-line write waits for it). Allow-listed exactly like `client`: an
+  adapter id from `listHarnesses()` or `other`, ≤ 24 chars, ABSENT when not
+  determined; re-checked on read. The byte proof is 215 (coupled write 508 <
+  512). Nothing under `mcp/` reads it (`test-mcp-usage.js` §15 sweep). A test
+  world never reads the real process list (`CURATOR_TEST_BRIDGE_PS` names a
+  stub listing; without it detection is off).
+- **Open bridges (`openBridges`).** This install's running bridges that wrote a
+  session line: alive AND started ≤ that line + 1 s (a recycled pid or a
+  line-less probe is never "open"); the self-test never; `checked:false` with a
+  reason on any failure, never "none open"; cached 15 s.
+- **Attribution order (`in-use.js`).** client → parent `app` → a save within
+  ±2 s. The Claude app's chat (`client: claude-desktop`) is never a harness;
+  its Code tab (`client: other` under the Claude app) is the Claude app ROW
+  (`claude-desktop`, label "Claude app", place "Code tab"). An open connection
+  counts as in use (owner's gate amendment to C-3): `why` = open › used › saved
+  › added; one display state `presenceState` (in-use-now › open-now › used ›
+  set-up-later).
+- **One row per save (§6-2, `rowOfSave`).** A `claude-code` save from this
+  computer is credited to the Claude app or the Claude Code row: a matching save
+  call (±2 s) → that row; else the row whose bridge was seen most recently
+  before the save; else the row connected here (both → the Claude app; neither →
+  Claude Code). Never both. Display only — the journal is unchanged.
+- **The Handoffs reads** (`listProjectSaves`, `readHandoffAt`; `GET …/saves`,
+  `GET …/handoff`) are read-only, every path through `resolveInsideState`; a
+  save's full text is served only while kept (its pair's `current.md` stamp, or
+  the matching `previous.md`), never another stream's.

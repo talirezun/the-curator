@@ -1314,6 +1314,31 @@ export function setComputerName(name) {
 }
 
 /**
+ * v4.13.0 (N-5, CONTRACT §1.7): AUTOMATIC BACKUP — opt-in, this computer only,
+ * OFF BY DEFAULT. Only the literal `true` turns it on; anything else (absent,
+ * a hand-edited "yes", 1) reads as off. Never synced (it is a setting of this
+ * install; other computers learn it only from this computer's file, published
+ * at a backup). The write follows the usual config_unreadable rule.
+ */
+export function getAutoBackup() {
+  try { return readRaw().autoBackup === true; } catch { return false; }
+}
+
+export function setAutoBackup(enabled) {
+  if (typeof enabled !== 'boolean') {
+    const e = new Error('enabled must be true or false.');
+    e.status = 400;
+    e.code = 'invalid-body';
+    throw e;
+  }
+  const cfg = readRaw();
+  if (enabled) cfg.autoBackup = true; else delete cfg.autoBackup;
+  writeRaw(cfg);
+  return getAutoBackup();
+}
+
+
+/**
  * Tools the user NAMED in the Setup check that no adapter knows (v3.78.0) —
  * "Custom tool…". Stored as the display names the user typed (already
  * normalised by the route with `normaliseHarness`), per machine, never synced.

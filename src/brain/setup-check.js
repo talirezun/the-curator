@@ -37,7 +37,7 @@ import { renderTemplate } from '../public/next/shared/agent-instructions.js';
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
-import { normaliseHarness } from './harness-names.js';
+import { normaliseHarness, harnessRowLabel } from './harness-names.js';
 import { gitInvocation } from './subprocess-env.js';
 import { installIdOf } from './tray-summary.js';
 
@@ -1561,8 +1561,15 @@ export function collectProjectSetup(o) {
   // ── Evidence: saves by tool ────────────────────────────────────────────
   const saved = new Map();   // tool id → newest pair info
   for (const p of pairs) {
-    const t = toolOf(p.harness);
+    let t = toolOf(p.harness);
     if (!t) continue;
+    // v4.13.0 (§6-2): a Claude Code save is credited to ONE of the two Claude
+    // rows — the Claude app (its Code tab) or the Claude Code CLI — by the
+    // route's rule (in-use.js rowOfSave). Display only; the journal is unchanged.
+    if (t.id === 'claude-code' && typeof o.rowOfPair === 'function') {
+      const r = o.rowOfPair(p);
+      if (r === 'claude-desktop') t = { id: 'claude-desktop', label: harnessRowLabel('claude-desktop') };
+    }
     const at = p.writtenAt || p.lastWriteAt || null;
     const cur = saved.get(t.id);
     if (!cur || Date.parse(at) > Date.parse(cur.at)) {
@@ -1577,6 +1584,12 @@ export function collectProjectSetup(o) {
   for (const r of machineRows) {
     if (r.configured && r.instructionNames.length) ids.add(r.id);
   }
+  // v4.13.0 (N-6, §1.5): the Claude app's agent row — its Code tab — when its
+  // own settings file names my-curator or it was used / is open here. Claude
+  // Code's row likewise when it was used here (its own setup found is above).
+  const usedHere = new Set(Array.isArray(o.usedHere) ? o.usedHere : []);
+  if (byId.get('claude-desktop')?.configured || usedHere.has('claude-desktop')) ids.add('claude-desktop');
+  if (usedHere.has('claude-code')) ids.add('claude-code');
 
   const collision = toolScopeIds();
   const tools = [];
@@ -1584,8 +1597,20 @@ export function collectProjectSetup(o) {
     const a = adapterFor(id);
     const m = byId.get(id) || null;
     const s = saved.get(id) || null;
-    const label = a?.label || s?.tool.label || custom.get(id) || id;
+    // v4.13.0: the Claude app's ROW is named by the app you open (its chat
+    // keeps "Claude app (chat)" in Your brain).
+    const isClaudeApp = id === 'claude-desktop';
+    const label = isClaudeApp ? harnessRowLabel(id) : (a?.label || s?.tool.label || custom.get(id) || id);
     const row = { id, label, known: !!a };
+    if (isClaudeApp) row.place = 'Code tab';
+    if (id === 'claude-desktop' || id === 'claude-code') {
+      // Why this row is listed (§1.5): its own setup FOUND here, USED here
+      // (a call, an open connection or a save from this computer), or — for
+      // Claude Code — only saves from another computer / an addition.
+      row.shownBecause = m && m.configured ? 'found'
+        : (usedHere.has(id) || (s && s.thisMachine)) ? 'used'
+          : s ? 'saved' : 'added';
+    }
     const evidence = [];
     if (!a) {
       // A tool no adapter knows — named by the user or seen only in a save.
@@ -1597,7 +1622,9 @@ export function collectProjectSetup(o) {
 
     // Saved
     if (s) {
-      const own = s.scope === id;
+      // The Claude app's Code tab IS Claude Code inside the app: it saves
+      // under `claude-code`, which is its own name, never "another name".
+      const own = s.scope === id || (isClaudeApp && s.scope === 'claude-code');
       const wrong = !own && collision.has(s.scope);
       row.saved = { state: wrong ? STATES.FIX : STATES.OK, at: s.at, scope: s.scope, machine: s.machine, thisMachine: s.thisMachine, ownScope: own, wrongScope: wrong, curator: s.curator, travels: TRAVELS.PERSONAL_SYNC };
       // The wrong-name to-fix line is decided AFTER the block check below
@@ -1659,7 +1686,10 @@ export function collectProjectSetup(o) {
 
     // Skills
     row.skills = m ? { state: m.skills.state, word: m.skills.word, note: m.skills.note || null } : { state: STATES.CANT, word: 'can’t check here' };
-    if (m && m.skills.state === STATES.FIX) {
+    // v4.13.0 (§1.5): the Claude app's skills live in your Claude account —
+    // never readable here. A marker and an ⓘ, never prose, never a fix.
+    if (isClaudeApp) row.skills = { state: STATES.CANT, word: 'can’t check here', info: 'claude-app-skills' };
+    if (m && m.skills.state === STATES.FIX && !isClaudeApp) {
       const it = skillsItem(id, label, m.skills, o.home || '');
       if (it) toFix.push(it);
     }
@@ -1677,8 +1707,11 @@ export function collectProjectSetup(o) {
     }
 
     // Block
-    const names = a ? (a.instructionFile?.names || []) : ['AGENTS.md'];
-    const cap = a?.instructionFile?.cap || null;
+    // v4.13.0: the Claude app's Code tab is Claude Code — it reads CLAUDE.md
+    // exactly as Claude Code does ("Knows this project").
+    const ia = isClaudeApp ? adapterFor('claude-code') : a;
+    const names = ia ? (ia.instructionFile?.names || []) : ['AGENTS.md'];
+    const cap = ia?.instructionFile?.cap || null;
     let best = null;       // the instruction file whose block this tool gets
     let blockItem = null;  // its to-fix line, which a wrong-name save joins
     if (!names.length) row.block = { state: STATES.NONE, word: 'reads no instruction file' };
@@ -1893,6 +1926,9 @@ export function collectProjectSetup(o) {
     };
     row.status = toolStatus(row);
     row.evidence = evidence;
+    // v4.13.0 (N-7, §1.5): a cell carries a MARKER and an ⓘ key, never prose
+    // (the sentences stay in `evidence`, the drawer's).
+    for (const k of ['saved', 'bridge', 'skills', 'block', 'hooks']) cellMarker(row[k]);
     tools.push(row);
   }
   tools.sort((x, y) => (Date.parse(y.saved?.at) || 0) - (Date.parse(x.saved?.at) || 0) || x.label.localeCompare(y.label));
@@ -2023,6 +2059,42 @@ export function collectProjectSetup(o) {
     },
     thisVersion: o.thisVersion || null,
   };
+}
+
+/**
+ * v4.13.0 (N-7): the ⓘ key for a cell's former prose note — a CLOSED set the
+ * views word themselves (one sentence each, in the ⓘ). A note that names a
+ * file (the instruction file a block was read from) moves to `file`.
+ */
+const NOTE_INFO = [
+  [/a save from this computer proves it works/, 'bridge-proven-by-save'],
+  [/config location not measured/, 'bridge-location-unmeasured'],
+  [/Claude app’s Chat and Code tab use them/, 'bridge-app-only'],
+  [/held by your Claude account/, 'skills-account-held'],
+  [/no known skill folder/, 'skills-no-folder'],
+  [/no repository set on this computer/, 'block-no-folder'],
+  [/most agent harnesses read AGENTS\.md/, 'block-agents-md-assumed'],
+  [/which file this agent harness reads is not known/, 'block-file-unknown'],
+  [/has no Curator block/, 'block-missing'],
+];
+export const CELL_INFO_KEYS = Object.freeze(['claude-app-skills', ...NOTE_INFO.map(([, k]) => k), 'hooks-observation', 'cell-detail']);
+const MARKER_OF_STATE = Object.freeze({ ok: 'ok', fix: 'needs-you', 'cant-check': 'cant-check', 'not-checked': 'not-checked', unmeasured: 'unmeasured', none: 'none' });
+
+/** In place: `note` → `{ marker, info }` (+ `file`). Never throws. */
+export function cellMarker(cell) {
+  if (!cell || typeof cell !== 'object') return cell;
+  cell.marker = MARKER_OF_STATE[cell.state] || 'none';
+  const note = typeof cell.note === 'string' ? cell.note : null;
+  if (note) {
+    if (/^[\w.-]+\.(md|mdc|txt|json)$/i.test(note.trim())) cell.file = note.trim();
+    else if (!cell.info) {
+      const hit = NOTE_INFO.find(([re]) => re.test(note));
+      cell.info = hit ? hit[1] : (/hook/i.test(cell.word || '') ? 'hooks-observation' : 'cell-detail');
+    }
+  }
+  delete cell.note;
+  if (!cell.info) cell.info = null;
+  return cell;
 }
 
 /**

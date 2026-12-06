@@ -57,7 +57,10 @@ import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
-import { inUseOf, sessionsFromUsage, savesFromPairs } from '../brain/in-use.js';
+import {
+  inUseOf, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState,
+  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
+} from '../brain/in-use.js';
 
 const router = express.Router();
 
@@ -351,23 +354,46 @@ async function nameDomainsOf(project) {
 }
 
 /**
- * v4.12.0 (C-3): tools[i].use = {inUse, why, inUseNow, lastUsedAt, lastSavedAt};
- * toFix[i].inUse = its tool's (an item with no tool — a project-wide need —
- * stays true: it is never demoted to Set up later). Never throws.
+ * v4.13.0: what this computer knows about its agent harnesses right now — the
+ * usage log's sessions, the open bridges (read-only `ps`, cached 15 s) and the
+ * Claude rows connected by their own settings file. Never throws.
  */
-export async function attachInUse({ project, pairs, machineIds, result }) {
+async function useFactsHere(machineRows = null) {
   let sessions = [];
   try {
     const { readUsageLinesUnion } = await import('../brain/mcp-usage.js');
     sessions = sessionsFromUsage(await readUsageLinesUnion());
   } catch { sessions = []; }
+  let open = [];
+  try {
+    const { openBridges } = await import('../brain/mcp-bridge-status.js');
+    const r = await openBridges();
+    open = r && r.checked ? r.bridges : [];
+  } catch { open = []; }
+  const connected = (Array.isArray(machineRows) ? machineRows : [])
+    .filter((r) => r && (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
+  return { sessions, open, connected };
+}
+
+/**
+ * v4.12.0 (C-3): tools[i].use = {inUse, why, inUseNow, lastUsedAt, lastSavedAt};
+ * toFix[i].inUse = its tool's (an item with no tool — a project-wide need —
+ * stays true: it is never demoted to Set up later). Never throws.
+ */
+export async function attachInUse({ project, pairs, machineIds, result, facts = null }) {
+  const f = facts || await useFactsHere();
+  const sessions = f.sessions;
   const norm = (h) => { try { const n = normaliseHarness(h); return n && n.id ? n.id : null; } catch { return null; } };
   const savesHere = savesFromPairs(pairs, machineIds, norm);
+  // v4.13.0 (§6-2): each save from here credited to ONE row.
+  const credited = attributeSaves(savesHere, { sessions, connected: f.connected || [] });
   const addedTools = getSetupTools();
   const now = Date.now();
   const byTool = new Map();
   for (const t of result.tools || []) {
-    t.use = inUseOf({ harnessId: t.id, project, now, sessions, savesHere, savesHereAnyProject: savesHere, addedTools });
+    const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: f.open });
+    // v4.13.0 (§1.5): + openNow, openSince (in u) and the ONE display state.
+    t.use = { ...u, state: presenceState(u) };
     byTool.set(t.id, t.use.inUse);
   }
   for (const f of result.toFix || []) {
@@ -463,16 +489,31 @@ async function projectPayload(domain, project) {
     // so the check groups sibling installs into one computer and its
     // sentences name computers as people named them. Reads only.
     const { computerFiles, thisComputerName } = await computerNamingFacts();
+    // v4.13.0 (N-6, §1.5, §6-2): which Claude row each Claude Code save is
+    // credited to, and which harnesses were used or are open here.
+    const facts = await useFactsHere(machineRows);
+    const hereIds = new Set(mf.ids || []);
+    const rowOfPair = (p) => rowOfSave(
+      { at: Date.parse(p && (p.writtenAt || p.lastWriteAt)), harnessId: CLAUDE_CODE_ROW },
+      { sessions: p && hereIds.has(p.machine) ? facts.sessions : [], connected: facts.connected },
+    );
+    const nowMs = Date.now();
+    const usedHere = new Set(facts.open.map((b) => b.harnessId).filter(Boolean));
+    for (const s of facts.sessions) {
+      if (nowMs - s.lastAt > USED_WINDOW_MS) continue;
+      const h = harnessOfSession(s, []);
+      if (h) usedHere.add(h);
+    }
     const result = collectProjectSetup({
       domain, project, pairs, machine: mf, machineRows, home: home(),
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
-      computerFiles, thisComputerName,
+      computerFiles, thisComputerName, rowOfPair, usedHere: [...usedHere],
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function
     // (in-use.js), served on each tool and each fix. Display only; additive.
-    await attachInUse({ project, pairs, machineIds: mf.ids, result });
+    await attachInUse({ project, pairs, machineIds: mf.ids, result, facts });
     // Copyable entries and skill links on each row (v3.78.0).
     const launch = launchLine();
     const zips = skillsDir() ? SKILL_NAMES.map((n) => ({ name: n, href: `/api/setup/skills/${n}.zip` })) : [];

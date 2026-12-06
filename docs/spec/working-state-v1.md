@@ -838,6 +838,11 @@ same family and because a reader may encounter the file: The Curator's MCP bridg
   and `tsig` (an 8-hex signature of the tool list it serves: the tool names and their input schemas).
   All three describe the process and the shipped code, never anything a user wrote. They let the app
   tell which open bridge serves an older tool list, by comparing `tsig`, never by file times.
+- Since v4.13.0 the session line may also carry `app`: the adapter id of the first app or vendor CLI
+  found above the bridge in this computer's process list (one read-only `ps` read at start), or the
+  literal `other`; **absent** when it could not be determined. It is allow-listed exactly like
+  `client` — an adapter id or `other`, at most 24 characters, never a process name or a path — and
+  is used for display only (which agent harness is open, and which one a session belongs to).
 - Every line is at most `300` bytes (`MAX_LINE_BYTES`), which is arithmetic over each field's bound
   rather than a measurement.
 

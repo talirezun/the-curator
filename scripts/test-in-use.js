@@ -129,6 +129,7 @@ server.close();
 const tools = Array.isArray(body.tools) ? body.tools : [];
 ok(body.ok === true && tools.length > 0, 'payload has tools', JSON.stringify(body).slice(0, 300));
 ok(tools.every((x) => x.use && typeof x.use.inUse === 'boolean' && 'why' in x.use && 'inUseNow' in x.use && 'lastUsedAt' in x.use && 'lastSavedAt' in x.use), 'every tool carries use');
+ok(tools.every((x) => typeof x.use.openNow === 'boolean' && 'openSince' in x.use && ['in-use-now', 'open-now', 'used', 'set-up-later'].includes(x.use.state)), '★ v4.13.0 (§1.5): every tool’s use carries openNow, openSince and its one state', JSON.stringify(tools.map((x) => x.use)).slice(0, 300));
 const codex = tools.find((x) => x.id === 'codex');
 ok(codex && codex.use.inUse === true && codex.use.why === 'added', 'an added tool reads in use (added)', JSON.stringify(codex && codex.use));
 ok((body.toFix || []).every((f) => typeof f.inUse === 'boolean'), 'every fix carries inUse');
@@ -138,6 +139,61 @@ const fake = { tools: [{ id: 'codex' }, { id: 'zed' }], toFix: [{ tool: 'codex' 
 await setup.attachInUse({ project: 'projects', pairs: [], machineIds: [], result: fake });
 ok(fake.toFix[0].inUse === true && fake.toFix[1].inUse === false, 'a fix takes its tool\u2019s inUse (codex added: true; zed: false)', JSON.stringify(fake.toFix));
 ok(fake.toFix[2].inUse === true, 'a project-wide fix (no tool) stays in use, never demoted');
+
+
+// ── §7 v4.13.0: attribution order client → app → save; open counts as in use ──
+section('§7 v4.13.0 attribution order (client → app → ±2 s save), open now, presenceState');
+{
+  const s = (client, app, saveAts = [], lastAt = NOW - 60 * 1000) => ({ sid: 'abcdef012345', client, app, firstAt: lastAt - 1000, lastAt, projects: ['curator'], saveAts });
+  const nearSave = [{ at: NOW - 60 * 1000, harnessId: 'cursor' }];
+  // (1) a canonical client wins over the app AND the save
+  ok(iu.harnessOfSession(s('opencode', 'antigravity', [NOW - 60 * 1000]), nearSave) === 'opencode', '★ (1) the client wins over the app and a ±2 s save');
+  // (2) the app wins over the save
+  ok(iu.harnessOfSession(s('other', 'antigravity', [NOW - 60 * 1000]), nearSave) === 'antigravity', '★ (2) with no known client, the parent app wins over a ±2 s save');
+  ok(iu.harnessOfSession(s(null, 'claude-code', []), []) === 'claude-code', '(2) the claude CLI as parent → Claude Code');
+  // the Claude app: its Code tab (`other` under Claude.app) is the Claude app ROW; its chat never a harness
+  ok(iu.harnessOfSession(s('other', 'claude-desktop', []), []) === 'claude-desktop', '★ the Claude app’s Code tab (other client, Claude app parent) → the Claude app row');
+  ok(iu.harnessOfSession(s('claude-desktop', 'claude-desktop', [NOW - 60 * 1000]), [{ at: NOW - 60 * 1000, harnessId: 'claude-code' }]) === null, '★ the Claude app’s CHAT is never a harness (even with a save beside it)');
+  // (3) the save, only when neither client nor app says
+  ok(iu.harnessOfSession(s('other', 'other', [NOW - 60 * 1000]), nearSave) === 'cursor', '(3) app `other` + a save within ±2 s → the save’s harness');
+  ok(iu.harnessOfSession(s('other', null, [NOW - 60 * 1000 + 3000]), nearSave) === null, '(3) …and not a save 3 s away');
+  // inUseOf: an open bridge counts as in use, why 'open' first
+  const open = [{ pid: 501, startedAt: new Date(NOW - 30 * D).toISOString(), harnessId: 'antigravity' }];
+  const u1 = iu.inUseOf({ ...base, harnessId: 'antigravity', openBridges: open });
+  ok(u1.inUse === true && u1.why === 'open' && u1.openNow === true, '★ an open connection alone → in use, why "open"', JSON.stringify(u1));
+  ok(u1.openSince === new Date(NOW - 30 * D).toISOString(), 'openSince = the bridge’s start');
+  const u2 = iu.inUseOf({ ...base, harnessId: 'antigravity', openBridges: open, sessions: [s('other', 'antigravity', [], NOW - 1000)] });
+  ok(u2.why === 'open' && u2.inUseNow === true, 'why keeps the order open → used (open first)');
+  ok(iu.presenceState(u2) === 'in-use-now', '★ presenceState: a call in 10 min → in-use-now, ABOVE open-now');
+  ok(iu.presenceState(u1) === 'open-now', 'presenceState: open, no recent call → open-now');
+  const u3 = iu.inUseOf({ ...base, harnessId: 'antigravity', sessions: [s('other', 'antigravity', [], NOW - 3 * D)] });
+  ok(iu.presenceState(u3) === 'used' && u3.openNow === false && u3.openSince === null, 'presenceState: used 3 days ago → used');
+  ok(iu.presenceState(iu.inUseOf({ ...base, harnessId: 'antigravity' })) === 'set-up-later', 'presenceState: nothing → set-up-later');
+  ok(iu.inUseOf({ ...base, harnessId: 'cursor', openBridges: open }).openNow === false, 'another harness’s open bridge never counts');
+  ok(iu.inUseOf({ ...base, harnessId: 'antigravity', openBridges: [{ ...open[0], harnessId: null }] }).inUse === false, 'an open bridge with no harness (a chat, an unknown app) counts for nobody');
+  // §6-2: a claude-code save → which row
+  const cc = { at: NOW - 10 * 60 * 1000, harnessId: 'claude-code' };
+  const tab = (first, saveAts = []) => ({ sid: 'a1', client: 'other', app: 'claude-desktop', firstAt: first, lastAt: first + 1000, saveAts, projects: [] });
+  const cli = (first, saveAts = []) => ({ sid: 'b1', client: 'claude-code', app: 'claude-code', firstAt: first, lastAt: first + 1000, saveAts, projects: [] });
+  ok(iu.rowOfSave(cc, { sessions: [tab(NOW - D, [cc.at + 1500]), cli(NOW - 20 * 60 * 1000)] }) === 'claude-desktop', '★ §6-2 (a) a matching save call (±2 s) wins over a later bridge');
+  ok(iu.rowOfSave(cc, { sessions: [tab(NOW - D), cli(NOW - 20 * 60 * 1000)] }) === 'claude-code', '★ §6-2 (b) else the row whose bridge was seen most recently BEFORE the save');
+  ok(iu.rowOfSave(cc, { sessions: [tab(NOW - 20 * 60 * 1000), cli(NOW - D)] }) === 'claude-desktop', '§6-2 (b) …the other way round');
+  ok(iu.rowOfSave(cc, { sessions: [tab(NOW - 1000)] }) === 'claude-code', '§6-2 (b) a bridge seen only AFTER the save does not count (→ the connected rule: none → Claude Code)');
+  ok(iu.rowOfSave(cc, { sessions: [], connected: ['claude-desktop'] }) === 'claude-desktop', '§6-2 (c) no bridge: the connected row');
+  ok(iu.rowOfSave(cc, { sessions: [], connected: ['claude-code'] }) === 'claude-code', '§6-2 (c) …Claude Code when only it is connected');
+  ok(iu.rowOfSave(cc, { sessions: [], connected: ['claude-code', 'claude-desktop'] }) === 'claude-desktop', '§6-2 (c) both connected → the Claude app (never both)');
+  ok(iu.rowOfSave({ at: cc.at, harnessId: 'antigravity' }, { sessions: [tab(NOW - D, [cc.at])], connected: ['claude-desktop'] }) === 'antigravity', 'a save by any other harness keeps its harness');
+  const att = iu.attributeSaves([cc, { at: cc.at, harnessId: 'cursor' }], { connected: ['claude-desktop'] });
+  ok(att.length === 2 && att[0].rowId === 'claude-desktop' && att[1].rowId === 'cursor' && att[0].harnessId === 'claude-code', 'attributeSaves adds rowId, keeps the journal’s harnessId');
+  ok(iu.inUseOf({ ...base, harnessId: 'claude-desktop', savesHere: att }).why === 'saved'
+    && iu.inUseOf({ ...base, harnessId: 'claude-code', savesHere: att }).why === null, '★ a credited save counts for ITS row only (never both)');
+  // sessionsFromUsage keeps the session line's app and pid
+  const ss = iu.sessionsFromUsage([
+    { ts: new Date(NOW - 5000).toISOString(), ev: 'session', sid: 'cafe00000001', client: 'other', app: 'antigravity', pid: 77 },
+    { ts: new Date(NOW - 4000).toISOString(), tool: 'get_index', sid: 'cafe00000001' },
+  ]);
+  ok(ss.length === 1 && ss[0].app === 'antigravity' && ss[0].pid === 77, 'sessionsFromUsage keeps the session line’s app and pid');
+}
 
 rmSync(TMP, { recursive: true, force: true });
 console.log(`\ntest-in-use: ${pass} passed, ${fail} failed`);

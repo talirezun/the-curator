@@ -154,3 +154,16 @@ export function harnessId(raw) {
   const n = normaliseHarness(raw);
   return n ? n.id : null;
 }
+
+/**
+ * v4.13.0 (N-6, CONTRACT §1.5): the name of an agent harness's ROW on Home and
+ * in Agents' brain's grid. Only the Claude app differs from its label: its row
+ * is the app you open ("Claude app", its Code tab), while "Claude app (chat)"
+ * stays the name of its chat in Your brain's "Connect a chat app".
+ */
+export const CLAUDE_APP_ROW_LABEL = 'Claude app';
+export function harnessRowLabel(id) {
+  if (id === 'claude-desktop') return CLAUDE_APP_ROW_LABEL;
+  const p = PRODUCTS.find((x) => x.id === id);
+  return p ? p.label : (typeof id === 'string' ? id : '');
+}

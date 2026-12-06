@@ -1130,5 +1130,60 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
     'resolveComputers: this computer is ONE group (a bare hostname of it included), named by its setting; another by its tidied host part', rc.groups);
 }
 
+section('§20 v4.13.0 (N-6, N-7, §1.5): the Claude app row, the Claude Code row only when found or used, no prose in a cell');
+{
+  const now = Date.now();
+  const iso = (msAgo) => new Date(now - msAgo).toISOString();
+  const pairs = [
+    { scope: 'claude-code', machine: 'mac-a-111111', harness: 'claude-code', writtenAt: iso(40 * 60e3) },
+    { scope: 'antigravity', machine: 'mac-a-111111', harness: 'Antigravity', writtenAt: iso(50 * 60e3) },
+  ];
+  // A home where the Claude app's own settings file names my-curator and ~/.claude.json does not.
+  S.__setLaunchExists((p) => /(^|[\\/])mcp[\\/]server\.js$/i.test(p) || existsSync(p));
+  S.__setSetupPlatform('darwin');
+  const HOMEX = path.join(ROOT, 'home-claude-app');
+  w(path.join(HOMEX, '.claude.json'), JSON.stringify({ mcpServers: {} }));
+  w(path.join(HOMEX, 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'), JSON.stringify({ mcpServers: { 'my-curator': ours } }));
+  const rows2 = S.collectMachineSetup({ home: HOMEX, repo: REPO, skillsDir, domainsDir: DOMAINS });
+  const base = { domain: 'projects', project: 'ott', pairs, machine: { ids: ['mac-a-111111'] }, machineRows: rows2, repo: { path: REPO, source: 'set' }, template: TEMPLATE };
+  // The route's rule (rowOfSave): the Claude app is connected here, so this save is its Code tab's.
+  const r = S.collectProjectSetup({ ...base, rowOfPair: () => 'claude-desktop', usedHere: ['claude-desktop'] });
+  const app = r.tools.find((t) => t.id === 'claude-desktop');
+  ok(app && app.label === 'Claude app' && app.place === 'Code tab', '★ the Claude app row: label "Claude app", place "Code tab"', JSON.stringify(app && { label: app.label, place: app.place }));
+  ok(app && app.bridge.state === 'ok', 'Connected = its own settings file (claude_desktop_config.json names my-curator)', app && app.bridge);
+  ok(app && app.skills.state === 'cant-check' && app.skills.marker === 'cant-check' && app.skills.info === 'claude-app-skills' && !('note' in app.skills), '★ Has The Curator’s skills: cant-check — a marker + ⓘ key, never prose', app && app.skills);
+  ok(app && (app.reads || []).join() === 'CLAUDE.md' && (app.block.files || []).map((f) => f.name).join() === 'CLAUDE.md', '★ Knows this project = CLAUDE.md, read as for Claude Code (never "reads no instruction file")', app && { block: app.block, reads: app.reads });
+  ok(app && app.saved.state === 'ok' && app.saved.scope === 'claude-code' && app.saved.ownScope === true && app.saved.wrongScope === false, '★ Saved from here = the Claude Code saves credited to it; under claude-code is its OWN name, never "another name"', app && app.saved);
+  ok(!r.toFix.some((f) => f.tool === 'claude-desktop' && (f.kind === 'wrong-scope' || f.kind === 'skills')), '…so no "Saves under another name" and no skills fix for it');
+  ok(app && app.shownBecause === 'found', 'shownBecause: found (its own file)');
+  ok(!r.tools.some((t) => t.id === 'claude-code'), '★ the Claude Code row is NOT emitted: its own setup is not found and it was not used here', r.tools.map((t) => t.id));
+  // Used here (the CLI called): the row is emitted, shownBecause used.
+  const r2 = S.collectProjectSetup({ ...base, rowOfPair: () => 'claude-desktop', usedHere: ['claude-desktop', 'claude-code'] });
+  const cc2 = r2.tools.find((t) => t.id === 'claude-code');
+  ok(cc2 && cc2.shownBecause === 'used' && cc2.label === 'Claude Code', '★ used here → the Claude Code row is emitted (shownBecause used)', cc2 && cc2.shownBecause);
+  // Found (its own ~/.claude.json names my-curator): emitted, shownBecause found.
+  const rows1 = S.collectMachineSetup({ home: HOME, repo: REPO, skillsDir, domainsDir: DOMAINS });
+  const ccRow = rows1.find((x) => x.id === 'claude-code');
+  if (ccRow && ccRow.configured) {
+    const r3 = S.collectProjectSetup({ ...base, machineRows: rows1, rowOfPair: () => 'claude-code', usedHere: [] });
+    const cc3 = r3.tools.find((t) => t.id === 'claude-code');
+    ok(cc3 && cc3.shownBecause === 'found', 'its own setup found → emitted, shownBecause found', cc3 && cc3.shownBecause);
+  } else ok(true, '(fixture HOME has no Claude Code entry — found case covered by the cross-check below)');
+  // The journal's word when the rule credits Claude Code.
+  const r4 = S.collectProjectSetup({ ...base, rowOfPair: () => 'claude-code', usedHere: [] });
+  ok(r4.tools.some((t) => t.id === 'claude-code' && t.saved.state === 'ok') && r4.tools.find((t) => t.id === 'claude-desktop')?.saved?.state === 'none',
+    'a save credited to Claude Code stays on its row; the Claude app row then has no save (never both)', r4.tools.map((t) => [t.id, t.saved.state]));
+  // N-7: no prose in any cell of any row.
+  const cells = r.tools.flatMap((t) => ['saved', 'bridge', 'skills', 'block', 'hooks'].map((k) => [t.id, k, t[k]]));
+  ok(cells.every(([, , c]) => !c || !('note' in c)), '★ N-7: no cell carries a prose `note`', cells.filter(([, , c]) => c && 'note' in c).map(([i, k, c]) => `${i}.${k}: ${c.note}`).join(' | '));
+  ok(cells.every(([, , c]) => !c || (typeof c.marker === 'string' && (c.info === null || S.CELL_INFO_KEYS.includes(c.info)))), 'every cell: a marker, and an ⓘ key from the closed set (or none)', JSON.stringify(cells.filter(([, , c]) => c && !S.CELL_INFO_KEYS.includes(c.info) && c.info !== null)));
+  ok((app.evidence || []).length > 0, 'the sentences stay in the drawer’s evidence');
+  // A save from ANOTHER computer under claude-code, the Claude app connected here: credited to the Claude app (§6-2 c).
+  const iu = await import('../src/brain/in-use.js');
+  ok(iu.rowOfSave({ at: now - 1000, harnessId: 'claude-code' }, { sessions: [], connected: ['claude-desktop'] }) === 'claude-desktop', '§6-2 (c) with the Claude app connected');
+  S.__setLaunchExists(null);
+}
+
+
 console.log(`\n${failed ? '✗' : '✓'} test-setup-check: ${passed} passed, ${failed} failed`);
 process.exitCode = failed ? 1 : 0;

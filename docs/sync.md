@@ -454,6 +454,28 @@ The **Back up now** button is what you use 95% of the time. It pulls anything ne
 
 A sync keeps running until it finishes when you leave the Sync page (since v3.89.2): the Sync icon in the rail spins while it runs, and the Sync page shows the result when you come back. Only one sync runs at a time — a second click while one runs starts nothing.
 
+### Back up automatically (opt-in, v4.13.0)
+
+**Back up automatically while The Curator is open · every 15 min · sends only** is a switch in the Backup page's **Connection** drawer. It is **off** until you turn it on, it is a setting of this computer only, and it can be turned on only while your backup on GitHub is connected.
+
+What it does, and every limit of it:
+
+- **It only sends.** Every 15 minutes while the app is open it runs the *send* half of Back up now (the same push as **Push only**). It never brings another computer's changes in, so it never merges anything and never changes a file on this computer. To bring changes in, press **Back up now**.
+- **The same guards as Back up now.** It never starts while a backup is already running, while an ingest, compile, Health fix or other write is in progress, while the app is updating, or while an AI comparison runs; that turn is simply skipped. Only one backup ever runs at a time.
+- **It never answers a question for you.** If the send would delete files from GitHub (see [When Sync asks before deleting](#when-sync-asks-before-deleting)), if GitHub holds changes this computer does not have, or if GitHub refuses the token, it stops and waits: the Backup page and its drawer say *Automatic backup paused · Back up now to decide*. It starts again after you press **Back up now** yourself (or turn the switch off and on). A paused automatic backup is a quiet state, not a "needs you" mark of its own; the usual rules still apply — for example, changes not backed up for 3 days.
+- Its own runs are not "your last run": the Backup page's outcome and its deletion question come only from what you pressed.
+
+Your other computers learn that this computer backs up automatically from its small computer file (below), at its next backup.
+
+### What your computers say about themselves (v4.13.0)
+
+Each computer's file in the backup (`.curator/computers/<install id>.json`) now also says, at the moment of a backup that sends something: **when** it backed up (`seenAt`), **which agent harnesses were open** on it then (`open`), and whether it **backs up automatically** (`autoBackup`). That is how Home can say *Mac mini · as of its backup 12 min ago · Antigravity open* — never "live": another computer is only ever as fresh as its last backup and your own last fetch.
+
+These three are written only when the backup sends something else, so they never make a backup of their own. The file keeps `"v": 1`; computers still on v4.12 read it and ignore the new keys.
+
+**They are not counted as your changes.** A backup that only refreshes this time-and-open record is app bookkeeping, like the app's own `.gitignore`: it is left out of *Backed up — sent N changes*, out of the commit's change count, and — when another computer's file changed only in these two keys — out of *N changes waiting on GitHub* and *brought in N*. The file still travels; only the count leaves it out. A change of its name or of the automatic-backup setting counts like any other change.
+
+
 ### Advanced — one-way operations (Pro)
 
 **Push only** and **Pull only** are on the **Changes** tab with Pro on. **Back up now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
