@@ -161,7 +161,8 @@ const KIND_COLUMN_WORD = Object.assign(Object.create(null), { entity: 'entity', 
 // through escHtml; the only attribute values are this file's own literals and
 // the integer `n`. A row's accessible name reads "Source 3: Servant
 // leadership, concept page" — the number is aria-hidden (spoken in words) and
-// no path is in it or on the face; the full title is also its hover text.
+// no path is in it or on the face, and no title= (hover-only text is a
+// defect, test-next-title-affordances): the full title is the button's name.
 //
 // ── sourcesHtml(sources, mentions, opts) — Ask answer redesign (CONTRACT
 // Amendment 6 §2.2, package H; PROPOSAL ASK-4, ASK-8, mockups m1 m2 m5) ─────
@@ -241,8 +242,8 @@ export function sourcesHtml(sources, mentions, opts) {
   const anyNote = notes.some((n) => n.length);
   const links = detail && linksMap !== null;
   const columns = [
-    { id: 'page', label: 'Page' },
-    ...(anyNote ? [{ id: 'note', label: 'Note', align: 'right' }] : []),
+    { id: 'page', label: '' },
+    ...(anyNote ? [{ id: 'note', label: '', align: 'right' }] : []),
     ...(detail ? [{ id: 'kind', label: 'kind', align: 'right' }] : []),
     ...(links ? [{ id: 'links', label: 'pages linking here', numeric: true }] : []),
   ];
@@ -256,7 +257,7 @@ export function sourcesHtml(sources, mentions, opts) {
       page: { html: '<span class="answer-src" data-src-row="' + n + '">' +
         '<span class="answer-src-n' + numClass + '" aria-hidden="true">' + n + '</span>' +
         '<span class="visually-hidden">Source ' + n + ': </span>' +
-        '<span class="answer-src-title" title="' + escHtml(s.title) + '">' + escHtml(s.title) + '</span>' +
+        '<span class="answer-src-title">' + escHtml(s.title) + '</span>' +
         '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page' +
           note.map((x) => ', ' + escHtml(x.text)).join('') + '</span></span>' },
     };
