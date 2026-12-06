@@ -1391,9 +1391,11 @@ export function createMapController(deps) {
       if (!open) { picked = at; cleared = false; settledKey = null; if (at !== null) restoreAnswerSelection(at); openMap(); } else if (at !== null) goTo(at);
       return;
     }
-    const liveChip = t.closest('#chat-map-live-sources [data-source-n]');
+    // the live Sources' rows (H's one-line kit rows while the answer streams)
+    const liveChip = t.closest('#chat-map-live-sources [data-source-n], #chat-map-live-sources .kit-tr-opens');
     if (liveChip && feed) {
-      const src = sourceByNumber(feed.shown, liveChip.getAttribute('data-source-n'));
+      const mk = liveChip.hasAttribute('data-source-n') ? liveChip : liveChip.querySelector('[data-src-row]');
+      const src = sourceByNumber(feed.shown, mk ? (mk.getAttribute('data-source-n') || mk.getAttribute('data-src-row')) : null);
       if (src && d.openPage) d.openPage({ domain: feed.domain, path: src.path }, src.title, focusIdOf(liveChip));
       return;
     }

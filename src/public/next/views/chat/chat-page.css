@@ -113,6 +113,9 @@
   --chp-ink-3: var(--ink-300);
 }
 :root[data-chat-map="full"] .chp-map { left: 0; z-index: 30; border-left: 0; }
+/* full screen covers the window inside the app, the banner included (the
+   banner keeps its place above the SPLIT only, ASK-17) */
+:root[data-chat-map="full"] .chp-map { top: 0; }
 .chp-map-headhost { position: absolute; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none; }
 .chp-map-head {
   display: flex;
