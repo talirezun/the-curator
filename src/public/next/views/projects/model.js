@@ -24,7 +24,7 @@
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
 import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
-import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF } from '../../shared/words.js';
+import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF, AS_OF_BACKUP } from '../../shared/words.js';
 import { overWindowSentence } from '../../shared/bucket.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
@@ -2468,7 +2468,8 @@ export const WORDS = Object.freeze({
   inUseNow: 'in use now',
   setupNotKnown: 'setup not known here',
   othersHonesty: 'For other computers we only know what they saved — not their setup.',
-  asOfBackup: (age) => 'as of its last backup, ' + age,
+  // v4.13.0 (N-5): ONE name with Home — words.js AS_OF_BACKUP, "as of its backup ‹age›".
+  asOfBackup: (age) => AS_OF_BACKUP(age),
   backupNotKnown: 'its last backup isn’t known here yet',
   setUpLater: 'Set up later',
   iUseIt: 'I use it',
