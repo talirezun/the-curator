@@ -208,7 +208,7 @@ for (const name of Object.keys(CAUSES)) {
   const sm = agentsModel(d, false); sm.table.rows = sm.table.rows.map((r) => ({ ...r, sub: 'Needs you.' }));
   const simple = agentsPage(d, false, undefined, lost).replace(/<table[\s\S]*?<\/table>/, P.agentsPanel(sm));
   const faults = pageParityFaults({ simpleTabs: { agents: simple }, proTabs: { agents: agentsPage(d, true) }, proOnly: [] });
-  ok(faults.some((f) => /Has not saved from this Mac yet/.test(f)), 'CONTROL: a Simple page without the reason is caught', faults);
+  ok(faults.some((f) => /[Hh]as not saved from this Mac yet/.test(f)), 'CONTROL: a Simple page without the reason is caught', faults);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

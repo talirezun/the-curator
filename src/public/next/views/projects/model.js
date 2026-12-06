@@ -1763,7 +1763,8 @@ function allNeedsItems(data, o = {}) {
       const own = line && (line.action || (Array.isArray(line.actions) && line.actions[0])) || null;
       const fix = own ? { label: own.label, attrs: own.attrs }
         : { label: 'Open its steps', attrs: { 'data-prj-act': 'harness-open', 'data-tool': t.id } };
-      saves.push({ id: 'save:' + t.id, icon: 'harness', reason: h.label + ': ' + card.reason.replace(/\.$/, ''), detail: line ? line.reason : '', fix, tool: t.id, tools: [t.id] });
+      saves.push({ id: 'save:' + t.id, icon: 'harness', // Gate 9: lowercase after the colon ("Antigravity: its skills…").
+      reason: h.label + ': ' + card.reason.replace(/\.$/, '').replace(/^(?!The Curator|GitHub|Claude|AGENTS|CLAUDE)([A-Z])(?=[a-z])/, (c) => c.toLowerCase()), detail: line ? line.reason : '', fix, tool: t.id, tools: [t.id] });
     }
     // Resumes, proven by its save (owner, 2026-12-02): a harness that
     // resumes although its instructions can't be checked (the folder is not

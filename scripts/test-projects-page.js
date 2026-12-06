@@ -2090,7 +2090,7 @@ section('§R5 harness rows, who resumes, and the needs-you items — one model (
   // A harness whose ONLY step left is its first save is a needs-you item (v4.9.0 decision 2).
   const only = PAYLOADS.find((p) => p.name === 'saved-only-elsewhere').data;
   const its = M.needsItems(only, { machineWord: 'Mac' });
-  ok(its.some((it) => /^save:/.test(it.id) && /Has not saved from this Mac yet/.test(it.reason)), 'a harness whose only step left is its first save here gets ONE needs-you item that says so', JSON.stringify(its.map((x) => x.reason)));
+  ok(its.some((it) => /^save:/.test(it.id) && /[Hh]as not saved from this Mac yet/.test(it.reason)), 'a harness whose only step left is its first save here gets ONE needs-you item that says so', JSON.stringify(its.map((x) => x.reason)));
   // o.extra is appended (the page's own), and an extra without a fix is refused.
   const ex = M.needsItems(null, { extra: [{ id: 'k', reason: 'R', fix: { label: 'F', attrs: { 'data-prj-act': 'x' } } }, { id: 'bad', reason: 'no fix' }] });
   ok(ex.length === 1 && ex[0].id === 'k', 'the page\'s own items are added; one without a fix is not (never a dead row)');
@@ -2249,7 +2249,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const rest = [];
     const items = M.needsItems(d, { machineWord: 'Mac', rest });
     const ag = items.find((x) => (x.tools || []).includes('antigravity'));
-    ok(ag && /Has not saved from this Mac yet/.test(ag.reason) && ag.fix.attrs['data-setup-act'] === 'copy-first-task',
+    ok(ag && /: has not saved from this Mac yet/.test(ag.reason) && ag.fix.attrs['data-setup-act'] === 'copy-first-task',
       'F6 (a): Antigravity has not saved here — ITS item is in the band, with Copy the first message (the other computer\'s line does not take its place)', JSON.stringify(items.map((x) => [x.reason, x.fix.label])));
     ok(!items.some((x) => /went under/.test(x.reason)) && rest.some((n) => n.elsewhere && /travel-air/.test(n.title) && /went under/.test(n.title)),
       '…the other computer\'s line is a notice on the tab (o.rest), not a needs-you item', JSON.stringify(rest.map((n) => n.title)));

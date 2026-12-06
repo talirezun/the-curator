@@ -229,6 +229,9 @@ try {
   await setPro(false);
   await page.setViewport(375, 812, 2);
   await go('home', homeReady);
+  // Fix round 1 (cold gate 5): at 375 px the backup chip sits under the sentence, never over it.
+  const chipGeo = await page.evaluate(() => { const c = document.querySelector('.hm-backup-chip'); const t = document.querySelector('.hm-page .kit-op-status-text'); if (!c || !t) return null; const a = c.getBoundingClientRect(); const b = t.getBoundingClientRect(); return { chipTop: Math.round(a.top), textBottom: Math.round(b.bottom), right: Math.round(a.right), vw: innerWidth }; });
+  step('p1 gate 5: at 375 px the backup chip is below the headline sentence (no overlap) and inside the screen', !!chipGeo && chipGeo.chipTop >= chipGeo.textBottom - 1 && chipGeo.right <= chipGeo.vw + 1, JSON.stringify(chipGeo));
   const order = await page.evaluate(() => { const n = document.querySelector('.hm-needs'); const p = document.querySelector('.hm-presence'); return n && p ? n.getBoundingClientRect().top < p.getBoundingClientRect().top : null; });
   step('p1 G12: at 375 px Needs you comes above Who is working where', order === true, String(order));
   step('p1: no sideways scroll', await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));

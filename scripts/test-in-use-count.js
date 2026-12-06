@@ -191,6 +191,15 @@ console.log('\n§7 the grid names no scope in Simple; Pro does');
   ok(proQuoted > 0 && proQuoted <= anotherName, 'Pro: those cells name the scope when the save has one (' + proQuoted + ' of ' + anotherName + ')');
 }
 
+// Fix round 1 (cold gate 9): after "‹Harness›: " the reason goes on in lower case ("Antigravity: its skills…").
+{
+  const caps = [];
+  for (const f of FIXTURES) for (const it of M.needsItems(f.data, { pro: false, machineWord: 'computer' })) {
+    if (/^[^:]+: [A-Z][a-z]/.test(String(it.reason || '')) && !/: (The Curator|GitHub|Claude|AGENTS|CLAUDE)/.test(it.reason)) caps.push(f.name + ': ' + it.reason);
+  }
+  ok(caps.length === 0, 'gate 9: no need reads "‹Harness›: Its …" — lower case after the colon (' + FIXTURES.length + ' real payloads)', caps.join(' | '));
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + pass + '   Failed: ' + fail);
 process.exit(fail ? 1 : 0);
