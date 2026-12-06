@@ -173,7 +173,7 @@ section('§3 needs only from `needs`; NOT_NEEDS states draw no ◆ (C-10)');
   // H1: its newer saves on GitHub, not here yet, said on its node.
   const sv = SAFE(); sv.overview.others[0].savesWaiting = 1;
   const svh = SP.glanceHtml(SM.glanceModel(render(sv).f, NOW));
-  ok(/data-gl-saves[^>]*>[^]*1 newer save waiting on GitHub · Back up now brings it in/.test(svh), 'H1: the other computer’s node says "1 newer save waiting on GitHub · Back up now brings it in"');
+  ok(/data-gl-saves[^>]*>[^]*1 newer handoff waiting on GitHub · Back up now brings it in/.test(svh), 'H1: the other computer’s node says "1 newer handoff waiting on GitHub · Back up now brings it in"');
   const n = render(NEEDY());
   ok(/14 changes not backed up · the oldest is 4 days old/.test(text(n.needsHtml)) && /a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro/.test(text(n.needsHtml)),
     'b2 (D5): "14 changes not backed up · the oldest is 4 days old" · "a lost or broken disk would lose them · Back up now also brings in 3 from MacBook Pro"', text(n.needsHtml));

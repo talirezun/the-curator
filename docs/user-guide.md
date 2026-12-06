@@ -3159,7 +3159,7 @@ optional, because the context layer and the MCP bridge do not need one.
   prove: which agent harnesses were **open at that backup**, each one's last save, and — when it
   backs up automatically — *Backs up automatically every 15 min while The Curator is open there*.
   Never its setup: The Curator cannot see another computer's setup, so it never guesses it. When it
-  has saved a newer handoff that is on GitHub but not here yet, its node says *1 newer save waiting
+  has saved a newer handoff that is on GitHub but not here yet, its node says *1 newer handoff waiting
   on GitHub · Back up now brings it in*.
   **One computer is one node** (v4.12.1): every copy of The Curator on this computer's own disk is
   this computer — the app, a source checkout whose `domains/` folder is your knowledge folder, a

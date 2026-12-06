@@ -182,7 +182,7 @@ try {
   step('h1 D5: the Backup need says what it counts — "15 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /15 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
   // v4.13.0 (N-5, §2 AS_OF_BACKUP): "as of its backup ‹age›".
   step('h1 G6: MacBook Pro "as of its backup 20 min ago"', /MacBook Pro/.test(h.other) && /as of its backup 20 min ago/.test(h.other), h.other);
-  step('h1 H1: MacBook Pro’s node says "1 newer save waiting on GitHub · Back up now brings it in"', /1 newer save waiting on GitHub · Back up now brings it in/.test(h.other), h.other);
+  step('h1 H1: MacBook Pro’s node says "1 newer handoff waiting on GitHub · Back up now brings it in"', /1 newer handoff waiting on GitHub · Back up now brings it in/.test(h.other), h.other);
   step('h1 H8/E1: the newer handoffs are folded into ONE Backup row with Back up now — no "saved newer handoffs" row of its own', !h.needs.some((n) => /saved newer (notes|handoffs)/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer handoffs/.test(n) && /Back up now$/.test(n)), JSON.stringify(h.needs));
   // v4.13.0 (N-6) retires E3's "CA chat chip": the Claude app is ONE row (its Code tab; its chat a
   // sub-line, never its own chip). In this world its only use is chat, so it is named once, set up later.
@@ -252,7 +252,7 @@ try {
   step('a1 G7: Antigravity saved here just now — in use, never "Set up later"', !a1.later.some((r) => /Antigravity/.test(r)) && a1.rows.some((r) => /Antigravity/.test(r)), JSON.stringify(a1.later));
   step('a1 G6: MacBook Pro\'s last backup is the same as Home and Backup (20 min ago), never "isn\'t known here yet"', /20 min ago/.test(a1.body) && !/isn’t known here yet/i.test(a1.body), a1.body.slice(0, 400));
   step('a1: no git words or slugs in Simple', !NOT_SIMPLE.test(a1.body), (a1.body.match(NOT_SIMPLE) || [])[0]);
-  step('a1 H1: Claude Code’s MacBook Pro cell says its newer save waits on GitHub', a1.rows.some((r) => /^CC\s*Claude Code/.test(r) && /1 newer save waiting on GitHub · Back up now brings it in/.test(r)), JSON.stringify(a1.rows));
+  step('a1 H1: Claude Code’s MacBook Pro cell says its newer save waits on GitHub', a1.rows.some((r) => /^CC\s*Claude Code/.test(r) && /1 newer handoff waiting on GitHub · Back up now brings it in/.test(r)), JSON.stringify(a1.rows));
   await shot('a1-harnesses-simple');
   await tab('now');
   await until('the handoff', () => !!document.querySelector('.kit-ho-note'), null, 20000);
@@ -363,7 +363,7 @@ try {
   // stale-word step pins the reverse).
   const n2t = await page.evaluate(() => document.querySelector('.prj-page').textContent.replace(/\s+/g, ' '));
   step('n2 H11: no byte count on the handoff card, no "0 work-streams" in the sidebar', !/\d+ bytes\b/.test(n2t) && !/\b0 work-streams?\b/.test(n2t) && !/work-stream/.test(await page.evaluate(() => (document.querySelector('#sidebar, .sidebar, [data-sidebar]') || document.body).textContent)), (n2t.match(/\d+ bytes|0 work-streams?/) || [''])[0]);
-  step('n2 H1: MacBook Pro\'s lane says "1 newer save waiting"', /1 newer save waiting/.test(await page.evaluate(() => (document.querySelector('[data-prj-panel="now"]') || document.body).innerHTML)));
+  step('n2 H1: MacBook Pro\'s lane says "1 newer handoff waiting"', /1 newer handoff waiting/.test(await page.evaluate(() => (document.querySelector('[data-prj-panel="now"]') || document.body).innerHTML)));
   await setPro(false);
   await page.setViewport(375, 812, 2);
   await go('memory', prjReady);
@@ -397,7 +397,7 @@ try {
   step('b2 G6: MacBook Pro "Backed up 20 min ago" — the same as Home and Agents\' brain', /MacBook Pro[^]*Backed up 20 min ago/.test(b2.glance), b2.glance.slice(0, 400));
   // RETIRED BY NAME (fix round 2, H3): 'b2 D3: its edge says "↓ 2 not here yet" (never cut)'.
   step('b2 H3: "↓ 2 to bring in" is said once, on the Mac mini link — never again on MacBook Pro’s side', /↓ 2 to bring in/.test(b2.glance) && !/not here yet/.test(b2.glance), b2.glance.slice(0, 400));
-  step('b2 H1: MacBook Pro’s node says its newer save waits on GitHub', /1 newer save waiting on GitHub · Back up now brings it in/.test(b2.glance), b2.glance.slice(0, 500));
+  step('b2 H1: MacBook Pro’s node says its newer save waits on GitHub', /1 newer handoff waiting on GitHub · Back up now brings it in/.test(b2.glance), b2.glance.slice(0, 500));
   step('b2 H6: GitHub’s node shows no file count in Simple', !/\d+ files/.test(b2.glance), b2.glance.slice(0, 400));
   step('b2 D4/G5: the Changes row names domains — "Early Computing 12 · Night Sky 3"', b2.rows.some((r) => /in 2 domains · Early Computing 12 · Night Sky 3/.test(r)), JSON.stringify(b2.rows));
   step('b2 G1/G4: no "dated ahead", no git words, no slugs (Simple)', !NOT_SIMPLE.test(b2.body), (b2.body.match(NOT_SIMPLE) || [])[0]);
@@ -491,18 +491,18 @@ try {
   const ar = await railBadge();
   step('F2: after Back up now brought MacBook Pro’s notes in, no "saved newer notes" row is left on Home', a.stale === 0, JSON.stringify(a));
   // Fix round 2 (re-audit R1, R2): after Back up now, ONE count on Home and
-  // no stale "newer save waiting" on the other computer's node.
+  // no stale "newer handoff waiting" on the other computer's node.
   const after = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('.hm-need')];
     const card = [...document.querySelectorAll('.hm-card[data-brain="agents"] .hm-row')].find((r) => /exhibit-site/.test(r.textContent));
     const m = card && card.textContent.match(/(\d+) needs? a step/);
     return { rows: rows.length, agentsRows: rows.filter((r) => r.getAttribute('data-brain') === 'agents' && /exhibit-site/.test(r.textContent)).length,
       header: ((document.querySelector('.hm-page .kit-op-status-text') || {}).textContent || '').trim(), card: m ? Number(m[1]) : 0,
-      waiting: /newer save waiting/.test(((document.querySelector('.hm-presence') || {}).textContent || '')) };
+      waiting: /newer handoff waiting/.test(((document.querySelector('.hm-presence') || {}).textContent || '')) };
   });
   const hn = (after.header.match(/^(\d+) things? needs? you/) || [])[1];
   step('R1: after Back up now the header, the Needs you rows and the exhibit-site card agree', Number(hn || 0) === after.rows && after.card === after.agentsRows, JSON.stringify(after));
-  step('R2: after Back up now no "newer save waiting on GitHub" is left on the other computer’s node', !after.waiting, JSON.stringify(after));
+  step('R2: after Back up now no "newer handoff waiting on GitHub" is left on the other computer’s node', !after.waiting, JSON.stringify(after));
   step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no row tagged Backup in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
   step('Q0 (a): the rail draws a GREY count — the same number as the chip — never ◆, never amber', ar.state === 'waiting' && Number(ar.text) === a.chip && !/needs-you/.test(ar.state || ''), JSON.stringify({ ar, chip: a.chip }));
   step('Q0 (a): "Your backup" says the same number', new RegExp('\\b' + a.chip + ' changes? (from this computer )?waiting').test(a.line), a.line);

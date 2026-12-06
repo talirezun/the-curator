@@ -53,8 +53,10 @@ export const OTHERS_HONESTY = 'For other computers we only know what they saved 
 export const AS_OF_BACKUP = (age) => 'as of its last backup, ' + age;
 /** v4.12.0 fix round 2 (H1): another computer's newer saves that are on
  *  GitHub but not here yet — ONE wording on Home, Agents' brain and Backup. */
-export const SAVES_WAITING = (n) => (n === 1 ? '1 newer save waiting on GitHub · Back up now brings it in'
-  : n + ' newer saves waiting on GitHub · Back up now brings them in');
+// Fix round 1 (cold gate 6): ONE unit for what waits from another computer — handoffs
+// (Home's Back up now row, Agents' brain's lanes and Backup's node all say it).
+export const SAVES_WAITING = (n) => (n === 1 ? '1 newer handoff waiting on GitHub · Back up now brings it in'
+  : n + ' newer handoffs waiting on GitHub · Back up now brings them in');
 /** H2 (fix round 3): changes sent to GitHub since another computer's last
  *  backup. Said as what is KNOWN: a backup that only brings changes in makes
  *  no commit, so that computer may already have them. */

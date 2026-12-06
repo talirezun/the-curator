@@ -1438,7 +1438,7 @@ export function relayModel(relay, o = {}) {
   // save in the window gets its lane for it. `o.waiting` = [{name, count}].
   for (const w of Array.isArray(o.waiting) ? o.waiting : []) {
     if (!w || !isStr(w.name) || !(w.count > 0)) continue;
-    const sub = w.count === 1 ? '1 newer save waiting' : fmtCount(w.count) + ' newer saves waiting';
+    const sub = w.count === 1 ? '1 newer handoff waiting' : fmtCount(w.count) + ' newer handoffs waiting';
     const ln = lanes.find((l) => l.id === 'm:' + w.name);
     if (ln) { ln.sub = sub; ln.waiting = w.count; } else lanes.push({ id: 'm:' + w.name, name: w.name, sub, waiting: w.count });
   }

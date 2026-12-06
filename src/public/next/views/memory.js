@@ -4173,7 +4173,7 @@ function prjTimelineOpts() {
       const c = computerOfMachineFor(raw);
       // Fix round 2 (H1), kept: a newer save waiting on GitHub is said under its lane.
       const w = c ? prjSavesWaiting().find((x) => x.name === c.name) : null;
-      if (w) return w.count === 1 ? '1 newer save waiting' : fmtCount(w.count) + ' newer saves waiting';
+      if (w) return w.count === 1 ? '1 newer handoff waiting' : fmtCount(w.count) + ' newer handoffs waiting';
       return c && c.lastBackupKnown && c.lastBackupAt ? AS_OF_BACKUP_WORD(fmtAge(c.lastBackupAt) || 'earlier') : '';
     },
   };
