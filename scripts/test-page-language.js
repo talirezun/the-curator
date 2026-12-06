@@ -1243,7 +1243,7 @@ section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words,
   const W = await import('../src/public/next/shared/words.js');
   const want = {
     HANDOFF: 'handoff', LATEST_HANDOFF: 'Latest handoff', HANDOFFS_TAB: 'Handoffs', HANDOFFS_WEEK: 'Handoffs · last 7 days',
-    OLDER_HANDOFFS: 'Older handoffs', EVERY_SAVE: 'Every save', SAVE: 'save', OPEN_NOW: 'open now', IN_USE_NOW: 'in use now',
+    OLDER_HANDOFFS: 'Older handoffs', EARLIER_WORK: 'Earlier work', EVERY_SAVE: 'Every save', SAVE: 'save', OPEN_NOW: 'open now', IN_USE_NOW: 'in use now',
     USED: 'used', SET_UP_LATER: 'Set up later', NOT_NOW: 'Not now · back in 3 days',
     AUTO_BACKUP: 'Back up automatically while The Curator is open · every 15 min · sends only',
     WHO_CAN_CONTINUE: 'Who can continue on this computer', ASK_AGENT_DRAFT: 'Ask your agent to draft them',

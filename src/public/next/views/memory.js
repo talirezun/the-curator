@@ -413,7 +413,7 @@ import {
   // v4.13.0 (N-10, N-11): the Handoffs tab's timeline, drawers and rows.
   handoffsTimeline, saveDrawerModel, olderHandoffsModel, olderLine, everySaveSum, savesOf, saveWho, fullDate,
 } from './projects/model.js';
-import { WHO_CAN_CONTINUE, LATEST_HANDOFF, OLDER_HANDOFFS, EVERY_SAVE, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
+import { WHO_CAN_CONTINUE, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
 // view hands it the kit panel's slot and the shell's primitives; it owns its
 // fetches, drawers, re-read and selection (views/projects/read-wire.js).
@@ -4950,7 +4950,7 @@ function olderDrawer() {
   const older = resp ? olderHandoffsModel(resp, { pro, machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName() }) : { total: 0, groups: [] };
   older.groups.forEach((g, gi) => g.rows.forEach((r, ri) => { r.key = 'o' + gi + '-' + ri; }));
   return drawerContent({
-    kicker: 'Agents’ brain · ' + (state.activeProject || ''), brain: 'agents', title: OLDER_HANDOFFS + ' (' + fmtCount(older.total) + ')',
+    kicker: 'Agents’ brain · ' + (state.activeProject || ''), brain: 'agents', title: EARLIER_WORK + ' (' + fmtCount(older.total) + ')',
     infoHtml: kitInfoTip({ id: 'prj-dr-older-info', key: 'context.memory' }),
     line: 'The latest handoff of earlier work, by agent harness',
     body: resp ? olderDrawerBody(older) : '<p class="prj-wait" aria-busy="true">Reading the saves…</p>',

@@ -89,14 +89,15 @@ section('§1 saves');
   ok(b.saves.length === 5, '★ the 7-day window holds the 5 saves made in it', b.saves.map((s) => s.headline).join(' | '));
   ok(b.saves[0].headline === 'ag five minutes ago' && b.saves.every((s, i, a) => i === 0 || Date.parse(a[i - 1].at) >= Date.parse(s.at)), 'newest first');
   ok(b.totals.saves === 7 && b.totals.kept === 3 && b.totals.replaced === 4, '★ totals: 7 saves, 3 kept (one per pair), 4 replaced', JSON.stringify(b.totals));
-  ok(b.totals.latest === 2 && b.totals.older === 1 && b.totals.harnesses === 2 && b.totals.computers === 2, 'latest = newest stream per harness (2), older = kept − latest (1); 2 harnesses, 2 computers', JSON.stringify(b.totals));
+  // Fix round 1 (gate 1): latest = the newest stream per agent harness ON EACH COMPUTER (cc and ag on MBP, the only Claude Code stream on MINI).
+  ok(b.totals.latest === 3 && b.totals.older === 0 && b.totals.harnesses === 2 && b.totals.computers === 2, 'latest = newest stream per harness per computer (3), older = kept − latest (0); 2 harnesses, 2 computers', JSON.stringify(b.totals));
   const kept = b.saves.filter((s) => s.kept === 'full').map((s) => s.headline).sort();
   ok(JSON.stringify(kept) === JSON.stringify(['ag five minutes ago', 'ag three days ago', 'cc an hour ago', 'legacy session stream'].filter((h) => b.saves.some((s) => s.headline === h)).sort()),
     '★ kept "full" only for a pair’s current save or its matching previous.md', JSON.stringify(b.saves.map((s) => [s.headline, s.kept])));
   ok(b.saves.find((s) => s.headline === 'cc two days ago').kept === 'headline', 'an old save keeps only its headline');
   ok(b.perDay.reduce((n, d) => n + d.count, 0) === 5 && b.perDay.every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d.date)), 'perDay counts the window');
   const legacy = b.streams.find((s) => s.stream === 'session-2026-12-03-x');
-  ok(legacy && legacy.harnessId === 'claude-code' && legacy.role === 'older', '★ a legacy session-* stream groups by its journal harness (display only), role older', JSON.stringify(legacy));
+  ok(legacy && legacy.harnessId === 'claude-code' && legacy.role === 'latest', '★ a legacy session-* stream groups by its journal harness (display only); the only Claude Code stream on its computer is that computer’s latest (never listed as earlier work)', JSON.stringify(legacy));
   const cc = b.streams.find((s) => s.stream === 'claude-code');
   // Integration (k4): a stream says its harness's display name — an older stream's harness may have no save in the window.
   ok(legacy && legacy.label === 'Claude Code' && b.streams.every((s) => typeof s.label === 'string' && s.label && s.label !== s.harnessId), 'every stream carries its harness’s display name (never the bare id)', JSON.stringify(b.streams.map((s) => [s.harnessId, s.label])));

@@ -4303,7 +4303,9 @@ router.get('/:domain/:project/saves', async (req, res) => {
     });
     const newestPerHarness = new Map();
     for (const s of streams) {
-      const k = s.harnessId || `raw:${s.stream}`;
+      // Fix round 1 (gate 1): the latest is per agent harness ON EACH COMPUTER — another computer's
+      // newest handoff is never listed as earlier work.
+      const k = (s.harnessId || `raw:${s.stream}`) + '\u0000' + (s.computerKey || s.machine || '');
       const cur = newestPerHarness.get(k);
       if (!cur || Date.parse(s.latestAt || 0) > Date.parse(cur.latestAt || 0)) newestPerHarness.set(k, s);
     }

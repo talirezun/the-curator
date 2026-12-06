@@ -1222,12 +1222,12 @@ try {
     await shot('k1-handoffs-simple');
     if (n1.older) {
       await pressAt('[data-kit-row-open="older"]');
-      const d = await until('the Older handoffs drawer', () => { const p = document.querySelector('#reader-root .reader-panel'); return p && /Older handoffs/.test(p.textContent) ? p.getAttribute('role') : null; }, null, 8000);
-      step('k4: Older handoffs opens its drawer (a dialog), grouped by agent harness', d === 'dialog' && /· \d+/.test(await page.evaluate(() => document.querySelector('#reader-root').textContent)), d);
+      const d = await until('the Older handoffs drawer', () => { const p = document.querySelector('#reader-root .reader-panel'); return p && /Earlier work/.test(p.textContent) ? p.getAttribute('role') : null; }, null, 8000);
+      step('k4: Earlier work opens its drawer (a dialog), grouped by agent harness', d === 'dialog' && /· \d+/.test(await page.evaluate(() => document.querySelector('#reader-root').textContent)), d);
       step('k4: the drawer lists no Delete — it is in one handoff\'s own drawer', !(await exists('#reader-root [data-ws-delete]')));
       await esc();
       await closedReader();
-      step('k4: Esc returns focus to the Older handoffs row', await page.evaluate(() => { const a = document.activeElement; return !!a && a.getAttribute('data-kit-row-open') === 'older'; }));
+      step('k4: Esc returns focus to the Earlier work row', await page.evaluate(() => { const a = document.activeElement; return !!a && a.getAttribute('data-kit-row-open') === 'older'; }));
     } else {
       step('k4: no older handoff here, so no Older handoffs row (the demo world)', true);
     }

@@ -577,10 +577,12 @@ try {
   } else step('k3: a ringed latest dot to press', false);
   // k4: Older handoffs, grouped by agent harness.
   await pressAt('[data-kit-row-open="older"]');
-  await until('Older handoffs', () => /Older handoffs/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
+  await until('Earlier work', () => /Earlier work/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
   await delay(500);
   const k4 = await words('#reader-root');
-  step('k4: Older handoffs groups by agent harness and lists the earlier work ("Sources for the Colossus page gathered")', /Claude Code · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
+  // Fix round 1 (gate 1): "older" means a replaced save only (k3); this list is Earlier work, and
+  // a stream that is its harness's latest on ANY computer (MacBook Pro's "Labels sent to the printer") is never in it.
+  step('k4: Earlier work groups by agent harness and lists the earlier work ("Sources for the Colossus page gathered"), never another computer’s latest handoff', /Earlier work/.test(k4) && !/Older handoffs/.test(k4) && /Claude Code · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/Labels sent to the printer/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
   await shot('k4-older-handoffs', { keepScroll: true });
   await esc();
   // k2: Pro — lanes per agent harness × computer, 7 days · 30 days · All, saves per day.
@@ -599,7 +601,7 @@ try {
   await until('30 days', () => /Handoffs · last 30 days/.test((document.querySelector('[data-prj-panel="now"]') || {}).textContent || ''), null, 15000).catch(() => null);
   step('k2: pressing "30 days" redraws the timeline for 30 days', /Handoffs · last 30 days/.test(await words('[data-prj-panel="now"]')));
   await pressAt('[data-kit-row-open="older"]');
-  await until('Older handoffs', () => /Older handoffs/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
+  await until('Earlier work', () => /Earlier work/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
   await delay(500);
   const k4p = await words('#reader-root');
   step('k4 (Pro): a handoff saved under another name says that name; never a bare harness id', !/\b(antigravity|claude-code|codex)\b/.test(k4p.replace(/“[^”]*”/g, '')), k4p.slice(0, 300));

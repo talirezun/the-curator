@@ -2545,8 +2545,8 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
     const page = whole(pro, 'now');
     ok(/data-viz="relay"/.test(page) && /data-save-key="/.test(page) && /Handoffs · last 7 days/.test(words(page)), m + ': the saves timeline is drawn, its dots are presses, under "Handoffs · last 7 days"');
     ok(page.indexOf('data-viz="relay"') > page.indexOf('data-part="handoff"') && page.indexOf('data-kit-row-open="older"') > page.indexOf('data-viz="relay"') && page.indexOf('data-kit-row-open="history"') > page.indexOf('data-kit-row-open="older"'),
-      m + ': Latest handoff → the timeline → Older handoffs (N) → Every save');
-    ok(/Older handoffs \(3\)/.test(words(page)) && /Every save/.test(words(page)), m + ': the rows say "Older handoffs (3)" and "Every save"');
+      m + ': Latest handoff → the timeline → Earlier work (N) → Every save');
+    ok(/Earlier work \(3\)/.test(words(page)) && !/Older handoffs/.test(words(page)) && /Every save/.test(words(page)), m + ': the rows say "Earlier work (3)" (gate: older = a replaced save only) and "Every save"');
     ok(/Who can continue on this computer/.test(words(page)) && /Latest handoff/.test(words(page)), m + ': "Latest handoff" and "Who can continue on this computer" (§2 words)');
     ok(!/data-kit-table="prj-sessions"/.test(page) && !/Recent sessions|Past sessions/.test(words(page)), m + ': no sessions table and no Recent / Past sessions (retired, N-10)');
     ok(/data-kit-filter="range-30"/.test(page) === pro && /Saves per day/.test(words(page)) === pro, m + ': the range chips (7 days · 30 days · All) and saves per day are ' + (pro ? '' : 'NOT ') + 'drawn (Pro density)');

@@ -18,6 +18,10 @@ export const LATEST_HANDOFF = 'Latest handoff';
 export const HANDOFFS_TAB = 'Handoffs';
 export const HANDOFFS_WEEK = 'Handoffs · last 7 days';
 export const OLDER_HANDOFFS = 'Older handoffs';
+// §A (integrator, 2026-12-06, the cold gate on v4.13.0): "older" has ONE meaning —
+// a save REPLACED by a later save of the same stream (its headline kept). The
+// list of other streams' latest handoffs (each kept in full) is "Earlier work".
+export const EARLIER_WORK = 'Earlier work';
 export const EVERY_SAVE = 'Every save';
 export const SAVE = 'save';
 

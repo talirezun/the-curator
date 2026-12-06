@@ -57,7 +57,7 @@ import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/ban
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
 import { marker, markerShape, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
 import { WORDS as CW, HANDOFF_RANGES } from './model.js';
-import { HANDOFFS_TAB, LATEST_HANDOFF, OLDER_HANDOFFS, EVERY_SAVE, WHO_CAN_CONTINUE } from '../../shared/words.js';
+import { HANDOFFS_TAB, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, WHO_CAN_CONTINUE } from '../../shared/words.js';
 import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
 import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerPart, drawerNote } from '../../shared/drawer.js';
@@ -398,12 +398,12 @@ export function handoffRowsHtml(m) {
   const rows = [];
   const o = m.older || {};
   if (Number.isInteger(o.total) && o.total > 0) {
-    rows.push(row({ id: 'older', icon: 'clock', title: OLDER_HANDOFFS + ' (' + fmtCount(o.total) + ')', meta: o.line || '', opens: true, targetId: 'prj-older-open' }));
+    rows.push(row({ id: 'older', icon: 'clock', title: EARLIER_WORK + ' (' + fmtCount(o.total) + ')', meta: o.line || '', opens: true, targetId: 'prj-older-open' }));
   }
   if (m.every && m.every.line) {
     rows.push(row({ id: 'history', icon: 'markdown', title: EVERY_SAVE, meta: m.every.line, opens: true, targetId: 'prj-history-open' }));
   }
-  return rows.length ? card('<div class="prj-list prj-history">' + rows.join('') + '</div>', OLDER_HANDOFFS + ' and ' + EVERY_SAVE) : '';
+  return rows.length ? card('<div class="prj-list prj-history">' + rows.join('') + '</div>', EARLIER_WORK + ' and ' + EVERY_SAVE) : '';
 }
 
 /** The week's saves per day, for Pro's History row (gate #11: labelled). */
@@ -478,7 +478,7 @@ export function olderDrawerBody(m) {
   const groups = Array.isArray(m.groups) ? m.groups : [];
   if (!groups.length) return '<p class="prj-sub">No older handoff.</p>';
   return groups.map((g) => drawerSection({ label: g.who + ' · ' + fmtCount(g.rows.length), body: '<div class="prj-list">'
-    + g.rows.map((r) => row({ id: 'older:' + r.key, icon: 'handoff', title: r.title, meta: r.meta + (r.name ? ' · ' + r.name : ''), opens: true })).join('') + '</div>' })).join('')
+    + g.rows.map((r) => row({ id: 'older:' + r.key, icon: 'page', title: r.title, meta: r.meta + (r.name ? ' · ' + r.name : ''), opens: true })).join('') + '</div>' })).join('')
     + drawerNote('Each is the latest handoff of earlier work, kept in full. Open one to read it.');
 }
 
