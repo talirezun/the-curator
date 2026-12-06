@@ -189,7 +189,7 @@ function makeStage() {
     cameraState() { return st.cam; },
     setCamera(c) { calls.push(['setCamera', c]); return !!c && c.key === st.cam.key; },
     wholeView() { calls.push(['wholeView']); },
-    markNew(ref) { calls.push(['markNew', ref.domain + ':' + ref.path]); },
+    markNew(ref) { calls.push(['markNew', ref.domain + ':' + ref.path]); return !!st.held && st.held.path === ref.path; },
     select(ref) { calls.push(['select', ref && ref.path]); },
     flyTo(ref) { calls.push(['flyTo', ref && ref.path]); },
     pageList() { return LAYOUT.nodes.map((nd) => ({ domain: D, label: 'Early Computing', path: nd.path, title: nd.title, kind: nd.kind })).concat(st.held ? [st.held] : []); },
@@ -252,7 +252,7 @@ function makeAsk(o = {}) {
     askIn: (dom) => opened.push({ askIn: dom }),
     keepCompile: (shape) => { opened.push({ keep: shape }); return Promise.resolve(); },
     writeClipboard: (t) => { opened.push({ clip: t }); return Promise.resolve(); },
-    planDelayMs: 0, keepWatchMs: 5,
+    planDelayMs: 0,
   });
   return { doc, state, stage, ctl, paint, opened, answerSources, setPro: (v) => { proOn = !!v; } };
 }
@@ -1171,11 +1171,13 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   ok(/summaries\/research-early-machines\.md/.test(words(cardPro)), '★ §4: the raw file path only in Pro');
   const cardSimple = (() => { w.setPro(false); w.paint(); return w.doc.querySelector('[data-keep-card]').outerHTML; })();
   ok(pageParityFaults({ simpleTabs: { c: cardSimple }, proTabs: { c: cardPro } }).length === 0, 'parity: the outcome, its cost and its links are the same in Simple');
-  // the stage now holds the page → "on the map now", and it is marked new
+  ok(w.stage.calls.some((c) => c[0] === 'markNew' && c[1] === D + ':' + research.path), '★ CN-26.1: the stage is told to mark the new page (markNew)');
+  // the stage says the page reached the map → "on the map now"
   w.stage.held = { domain: D, label: 'Early Computing', path: research.path, title: research.title, kind: 'summary' };
-  await new Promise((r) => setTimeout(r, 40)); await settle();
-  ok(/on the map now/.test(words(w.doc.querySelector('[data-keep-card]').outerHTML)) && w.stage.calls.some((c) => c[0] === 'markNew' && c[1] === D + ':' + research.path),
-    '★ §6 Q3: once the stage holds the page: "on the map now", and the stage marks it new', words(w.doc.querySelector('[data-keep-card]').outerHTML));
+  w.stage.opts.onNewPlaced({ domain: D, path: research.path });
+  await settle();
+  ok(/on the map now/.test(words(w.doc.querySelector('[data-keep-card]').outerHTML)),
+    '★ §6 Q3: once the stage holds the page (onNewPlaced): "on the map now"', words(w.doc.querySelector('[data-keep-card]').outerHTML));
   ok(/on the map now/.test(w.state.thread[w.state.thread.length - 1].html), 'and the thread\'s own copy of the card says it too (a repaint keeps it)');
   w.doc.querySelector('[data-keep-open]').click();
   ok(w.opened.some((x) => x.ref && x.ref.path === research.path), 'Open reads the research page in the reader');

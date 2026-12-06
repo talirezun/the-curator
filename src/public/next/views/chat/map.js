@@ -56,6 +56,7 @@ import { mapButtonHtml, mapHeadHtml, mapPanelHtml, mapFailedHtml, alsoReadHtml, 
 import * as SM from './selection-model.js';
 import * as KM from './keep-model.js';
 import * as W from '../../shared/constellation/model.js';
+import * as L from '../../shared/constellation/layers.js';
 import { renderListboxHtml, mountListbox } from '../../shared/listbox.js';
 import { button, costText } from '../../shared/button.js';
 import { wireSegmented } from '../../shared/tabs.js';
@@ -76,13 +77,10 @@ const SEEN_KEY = 'curator-next-map-seen-v1';
 const SETTING_KEY = 'curator-next-map-setting-v1';
 const DISPLAY_KEY = 'curator-next-map-display-v1';
 const PATH_URL = '/api/constellation/path';
-// The Research view's switches (CN-25.2; shared/constellation/layers.js RESEARCH
-// is the stage's copy) and which view a set of switches is.
-const LAYER_DEFAULTS = Object.freeze({ titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' });
-function layerView(on) {
-  if (!on || typeof on !== 'object') return 'research';
-  return Object.keys(LAYER_DEFAULTS).every((k) => on[k] === undefined || on[k] === LAYER_DEFAULTS[k]) ? 'research' : 'custom';
-}
+// The Research view's switches and which view a set of switches is: the
+// stage's own rules (shared/constellation/layers.js), never a second copy.
+const LAYER_DEFAULTS = L.RESEARCH;
+const layerView = (on) => (on && typeof on === 'object' ? L.viewOf(on) : 'research');
 
 function lsGet(key) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; }
@@ -385,7 +383,6 @@ export function createMapController(deps) {
   const keep = { open: false, shape: 'research-page', est: {}, estSeq: 0, status: '', note: '', busy: false };
   const keepCards = new Map(); // card key → its outcome (repainted on every thread paint: Pro, "on the map now")
   let keepSeq = 0;
-  const watchMs = Number.isFinite(d.keepWatchMs) ? d.keepWatchMs : 600;
   const mirrorNow = () => { const r = domainRow(domainNow()); return !!(r && r.readonly === true); };
   const viewsNow = () => { const v = state.conversationViews; return v && v.id === state.activeConversationId && Array.isArray(v.views) ? v.views : []; };
   function keepEstimate() {
@@ -498,25 +495,21 @@ export function createMapController(deps) {
       quoted: c.quoted, onMap: c.onMap, titleOf: (p) => (c.titles && c.titles.get(p)) || KM.slugOf(p) });
     return keepOutcomeHtml(Object.assign({ words: KM.KEEP_WORDS, pro: pro(), key }, w));
   }
-  /** k2: "joins the map in a moment" until the stage holds the page, then "on the map now" (contract §6 Q3). */
+  /** k2: "joins the map in a moment" until the stage holds the page, then "on the map now"
+   *  (contract §6 Q3): the stage marks it new and says when it reached the map
+   *  (stage.markNew → true when it is there now, else onNewPlaced later). */
   function watchNewPage(key) {
     const c = keepCards.get(key);
-    if (!c || !c.research || typeof c.research.path !== 'string') return;
-    let tries = 0;
-    const look = () => {
-      if (destroyed || !keepCards.has(key) || c.onMap) return;
-      const held = stage && typeof stage.pageList === 'function' && stage.pageList().some((p) => p && p.domain === c.domain && p.path === c.research.path);
-      if (held) {
-        c.onMap = true;
-        call('markNew', { domain: c.domain, path: c.research.path });
-        repaintKeepCards();
-        return;
-      }
-      if (open && tries % 2 === 0) { layoutAsked.delete(c.domain); askLayout(c.domain, true); }
-      tries++;
-      if (tries < 40) c.timer = setTimeout(look, tries < 4 ? watchMs * 2.5 : watchMs * 8);
-    };
-    c.timer = setTimeout(look, watchMs);
+    if (!c || c.onMap || !c.research || typeof c.research.path !== 'string' || !stage || typeof stage.markNew !== 'function') return;
+    let here = false;
+    try { here = stage.markNew({ domain: c.domain, path: c.research.path }) === true; } catch { here = false; }
+    if (here) { c.onMap = true; repaintKeepCards(); }
+  }
+  function onNewPlaced(ref) {
+    if (!ref || typeof ref.path !== 'string') return;
+    let hit = false;
+    for (const c of keepCards.values()) if (!c.onMap && c.research && c.research.path === ref.path && c.domain === ref.domain) { c.onMap = true; hit = true; }
+    if (hit) repaintKeepCards();
   }
   function repaintKeepCards() {
     for (const n of document.querySelectorAll('[data-keep-card]')) {
@@ -768,6 +761,7 @@ export function createMapController(deps) {
         onClearMap: () => clearMap(),
         obstacles: () => (el ? [el.querySelector('.chp-map-head'), el.querySelector('.chp-map-panel'), el.querySelector('.chp-map-tip:not([hidden])')] : []),
         card: () => pro(),
+        pro: () => pro(),
         // CN-24 (owner Q1, 2026-12-06): the card's "Ask about this page ›" is
         // FREE — it makes the selection that one page and puts the cursor in
         // the instruction; the composer's "Ask about N pages · ≈ $x" is the
@@ -784,6 +778,7 @@ export function createMapController(deps) {
         layers,
         onLayersChange: (next) => onLayersChange(next),
         onSelectionChange: (s2) => onSelectionChange(s2),
+        onNewPlaced: (ref) => onNewPlaced(ref),
         onTierChange: (t, why, info) => {
           tierReason = info && typeof info.reasonKey === 'string' ? info.reasonKey : tierReason;
           if (t === tier) { paintHead(); return; }
@@ -807,8 +802,10 @@ export function createMapController(deps) {
         if (st && typeof st.tier === 'string') tier = st.tier;
         settledKey = null;
         applyDisplay();
-        // the selection Ask kept while the map was closed is ringed again
+        // the selection Ask kept while the map was closed is ringed again, and
+        // a research page saved meanwhile is marked new
         if (sel.refs.length) call('setSelection', sel.refs.map((r) => ({ domain: r.domain, path: r.path })), { origin: sel.origin, add: false });
+        for (const key of keepCards.keys()) watchNewPage(key);
         paintHead();
         if (feed && feed.streaming) replayFeed();
         else if (view === 'connect' && cx.result && cx.result.found) { call('connect', { steps: cx.result.steps, bridgeAt: cx.result.bridgeAt }); paintHead(); paintPanel(); }
@@ -1502,7 +1499,6 @@ export function createMapController(deps) {
     clearRetries();
     if (root) { root.removeEventListener('click', onViewClick); root.removeEventListener('input', onViewInput); }
     if (plan.timer) { clearTimeout(plan.timer); plan.timer = 0; }
-    for (const c of keepCards.values()) if (c.timer) clearTimeout(c.timer);
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('toggle', onFoldToggle, true);
     window.removeEventListener('resize', onResize);
