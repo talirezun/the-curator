@@ -287,7 +287,7 @@ try {
     // the free area, not the whole stage: a head band as tall as a wrapped
     // head line with the tier line and the chips (a narrow window) — the fit
     // must keep the answer below it, at 1440×900 too
-    await page.evaluate((A) => { document.querySelector('.cst-head').style.paddingBottom = '190px'; window.__stage.showBrain(); window.__stage.beginAnswer({ domain: A.domain, question: A.question }); window.__stage.read(A.read); for (const c of A.cited) window.__stage.cite(c.n, c.ref); window.__stage.settle({ cited: A.cited }); }, ANSWER);
+    await page.evaluate((A) => { document.querySelector('.cst-head').style.paddingBottom = '330px'; window.__stage.showBrain(); window.__stage.beginAnswer({ domain: A.domain, question: A.question }); window.__stage.read(A.read); for (const c of A.cited) window.__stage.cite(c.n, c.ref); window.__stage.settle({ cited: A.cited }); }, ANSWER);
     await H.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
     await delay(700);
     step('★ CN-19 (1440×900, a tall head band): the fit is to the FREE area, not the whole stage', ...(await freeAreaCheck(page)));
