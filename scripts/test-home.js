@@ -617,6 +617,19 @@ section('§16 v4.13.0 fix round (audit F4/F5) — ONE snooze rule on Your brain 
   ok(g({ tool: 'opencode' }, data, 'projects', 'lecture-series') === null, 'F4: another project’s need is not snoozed');
 }
 
+section('§16b fix round 2 (re-audit R2) — a project that is NOT open drops a snoozed need from its sidebar ◆ too');
+{
+  const { functionSource } = await import('./test-helpers/source-scan.js');
+  const SRC = readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8');
+  const items = [{ id: 'a', tool: 'opencode' }, { id: 'b', tool: 'codex' }];
+  const mark = (snoozedTool) => new Function('keyOf', 'state', 'setupKept', 'setupKeptAt', 'keptReadingNeeds', 'needsItems', 'thisMachine', 'prjSnoozedUntil', 'prjNeeds', 'kitCount', 'kitMarker', 'harnessRows',
+    functionSource(SRC, 'prjSidebarMark') + '\nreturn prjSidebarMark;')(
+    (d, p) => d + '/' + p, { setup: null, activeDomain: 'projects', activeProject: 'other', projectRead: {} }, new Map([['projects/exhibit-site', { tools: [] }]]), new Map(),
+    () => ({ state: 'fresh', count: items.length }), () => items, () => 'Mac', (it) => (it.tool === snoozedTool ? '2026-12-09T00:00:00Z' : null), () => [],
+    (n) => '<count ' + n + '>', () => '', () => [])({ domain: 'projects', project: 'exhibit-site', scopeCount: 1 });
+  ok(mark(null) === '<count 2>' && mark('opencode') === '<count 1>', '★ R2: the not-open project’s ◆ leaves out the need snoozed on Home (2 → 1)', mark(null) + ' / ' + mark('opencode'));
+}
+
 section('§17 v4.13.0 fix round 1 (cold gate 3) — automatic backup on the Backup page itself');
 {
   const SM17 = await import('../src/public/next/views/sync/model.js');

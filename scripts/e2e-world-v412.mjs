@@ -548,6 +548,18 @@ try {
   step('k1: one press target per dot — a real, focusable <button> with a name', k1.hits > 0 && k1.hits === k1.nodes && k1.buttons, JSON.stringify({ hits: k1.hits, nodes: k1.nodes, buttons: k1.buttons }));
   step('k1: no retired word (note · session · Recent/Past sessions · work-stream) on the Handoffs tab', !/\b(notes?|sessions?|work-streams?)\b/i.test(k1.text.replace(/“[^”]*”/g, '')), (k1.text.match(/.{40}\b(notes?|sessions?|work-streams?)\b.{20}/i) || [''])[0]);
   step('k1: no git words or slugs in Simple', !NOT_SIMPLE.test(k1.text), (k1.text.match(NOT_SIMPLE) || [])[0]);
+  { const picks = await page.evaluate(() => (() => {
+    // Re-audit N1: each "Who can continue" row's name is ONE line (never a letter per line) and its action is whole.
+    const rows = [...document.querySelectorAll('[data-prj-panel="now"] .kit-ho-pick')].map((r) => {
+      const n = r.querySelector('.kit-ho-pick-open, .kit-ho-pick-name'); const a = r.querySelector('.kit-ho-pick-act button, .kit-ho-pick-act a');
+      if (!n) return null;
+      const lh = parseFloat(getComputedStyle(n).lineHeight) || 20; const nb = n.getBoundingClientRect(); const rb = r.getBoundingClientRect();
+      const ab = a ? a.getBoundingClientRect() : null;
+      return { name: n.textContent.trim(), lines: Math.round(nb.height / lh), actWhole: !ab || (ab.right <= rb.right + 1 && a.scrollWidth <= a.clientWidth + 1) };
+    }).filter(Boolean);
+    return rows;
+  })());
+    step('k1 N1: every “Who can continue” name is one line at 1440 (never a letter per line) and its action is whole', picks.length >= 2 && picks.every((r) => r.lines <= 1 && r.actWhole), JSON.stringify(picks)); }
   await shot('k1-handoffs-simple');
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {
@@ -601,6 +613,18 @@ try {
     return { text: p.textContent.replace(/\s+/g, ' '), chips: [...p.querySelectorAll('[data-kit-filter^="range-"]')].map((c) => c.textContent.trim()),
       lanes: [...p.querySelectorAll('.kit-relay .kit-viz-t-name')].length };
   });
+  { const picks = await page.evaluate(() => (() => {
+    // Re-audit N1: each "Who can continue" row's name is ONE line (never a letter per line) and its action is whole.
+    const rows = [...document.querySelectorAll('[data-prj-panel="now"] .kit-ho-pick')].map((r) => {
+      const n = r.querySelector('.kit-ho-pick-open, .kit-ho-pick-name'); const a = r.querySelector('.kit-ho-pick-act button, .kit-ho-pick-act a');
+      if (!n) return null;
+      const lh = parseFloat(getComputedStyle(n).lineHeight) || 20; const nb = n.getBoundingClientRect(); const rb = r.getBoundingClientRect();
+      const ab = a ? a.getBoundingClientRect() : null;
+      return { name: n.textContent.trim(), lines: Math.round(nb.height / lh), actWhole: !ab || (ab.right <= rb.right + 1 && a.scrollWidth <= a.clientWidth + 1) };
+    }).filter(Boolean);
+    return rows;
+  })());
+    step('k2 N1: in Pro too every “Who can continue” name is one line and its action whole', picks.length >= 2 && picks.every((r) => r.lines <= 1 && r.actWhole), JSON.stringify(picks)); }
   step('k2: Pro adds 7 days · 30 days · All, saves per day and one lane per agent harness × computer — same format', k2.chips.join('|') === '7 days|30 days|All' && /Saves per day/i.test(k2.text) && k2.lanes >= 3, JSON.stringify({ chips: k2.chips, lanes: k2.lanes }));
   await shot('k2-handoffs-pro');
   await pressAt('[data-kit-filter="range-30"]');

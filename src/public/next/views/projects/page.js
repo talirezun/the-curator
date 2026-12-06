@@ -532,7 +532,7 @@ export function harnessGridHtml(g) {
   const legend = '<div class="prj-grid-legend">'
     + (kinds.has('ready') ? '<span class="prj-grid-key" data-state="ready">' + markerShape('ready', 12) + 'ready</span>' : '')
     + (kinds.has('needs-you') ? '<span class="prj-grid-key" data-state="needs-you">' + markerShape('needs-you', 12) + 'needs you — only for a harness in use</span>' : '')
-    + (kinds.has('waiting') ? '<span class="prj-grid-key" data-state="waiting">' + markerShape('waiting', 12) + 'a newer save waits on GitHub</span>' : '')
+    + (kinds.has('waiting') ? '<span class="prj-grid-key" data-state="waiting">' + markerShape('waiting', 12) + 'a newer handoff waits on GitHub</span>' : '')
     + '<span class="prj-grid-key" data-state="off">' + markerShape('off', 12) + 'not in use, or no save</span>'
     + (cols.length > 1 ? '<span class="prj-grid-honesty">' + esc(g.honesty || CW.othersHonesty) + '</span>' : '')
     + '</div>';

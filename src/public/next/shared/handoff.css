@@ -97,7 +97,10 @@
   color: var(--text);
   font: var(--weight-semibold) var(--text-base)/1.25 var(--font-sans);
   text-align: left;
-  overflow-wrap: anywhere;
+  /* Fix round 2 (re-audit N1): break-word, never anywhere — with "anywhere"
+     the auto name column shrank to one letter per line ("C/o/d/e/x") when a
+     row carried an action and two states; the sub line gives way instead. */
+  overflow-wrap: break-word;
 }
 .kit-ho-pick-open { cursor: pointer; }
 .kit-ho-pick-open:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -110,7 +113,7 @@
 .kit-ho-pick.is-open:hover { border-color: var(--border-strong); }
 .kit-ho-pick.is-open .kit-ho-pick-open:focus-visible { outline: none; }
 .kit-ho-pick.is-open:has(.kit-ho-pick-open:focus-visible) { box-shadow: inset 0 0 0 2px var(--border-focus); }
-.kit-ho-pick-sub { font: var(--weight-regular) var(--text-xs)/1.2 var(--font-sans); color: var(--text-3); white-space: nowrap; }
+.kit-ho-pick-sub { font: var(--weight-regular) var(--text-xs)/1.2 var(--font-sans); color: var(--text-3); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 .kit-ho-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4) var(--space-6); padding: var(--space-6) var(--space-10); border-top: 1px solid var(--border-subtle); }
 

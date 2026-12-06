@@ -3868,9 +3868,11 @@ function prjSidebarMark(p) {
   if (kept && kept.state === 'old') return '';
   let n = 0;
   try {
-    n = isOpen ? prjNeeds(state.projectRead).length : (kept ? (kept.count || 0)
-      // Audit F4: a snoozed need leaves this row's ◆ as it leaves Home's.
-      : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).filter((it) => !prjSnoozedUntil(it, data, p.domain, p.project)).length : 0));
+    // Audit F4 + re-audit R2: a snoozed need leaves this row's ◆ as it leaves
+    // Home's — for a project that is NOT open too (the kept reading's count
+    // knew no snooze); `kept` still decides "old" above.
+    n = isOpen ? prjNeeds(state.projectRead).length
+      : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).filter((it) => !prjSnoozedUntil(it, data, p.domain, p.project)).length : 0);
   } catch { n = 0; }
   if (n > 0) return kitCount(n, { need: true });
   if (!(p.scopeCount > 0)) return kitMarker('off', { word: 'Not yet', solo: true });

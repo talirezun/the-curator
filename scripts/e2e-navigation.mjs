@@ -433,6 +433,13 @@ try {
   browser = await launchBrowser();
   conn = await CdpConnection.connect(browser.wsUrl);
   const page = await CdpPage.create(conn);
+  // v4.13.0 fix round 2 (re-audit, G4 375): the measure must not depend on the
+  // Mac's scrollbar setting. macOS "Show scroll bars: Automatic" draws them
+  // ALWAYS while a mouse is connected: #main then takes an 11 px gutter at
+  // 375 and G4's 40 fixed sample points shift (6/9 instead of 18/21) with no
+  // change to the page. Every page of this run draws overlay-width scrollbars
+  // (none take space), as a trackpad-only Mac does — test-only, no product CSS.
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: "document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.setAttribute('data-e2e-nav', 'scrollbars'); s.textContent = '* { scrollbar-width: none !important; }'; document.head.appendChild(s); });" });
   await page.navigate(origin + '/api/version');
   await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
 

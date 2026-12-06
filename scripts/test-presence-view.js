@@ -199,7 +199,7 @@ console.log('\n§7 H1 a newer handoff waiting on GitHub · H5 friendly names onl
     const cell = g.rows.find((r) => r.id === tool.id).cells.c0;
     ok(cell && cell.waiting === true && cell.quiet === '1 newer handoff waiting on GitHub · Back up now brings it in' && cell.kind === 'waiting', 'H1: the grid’s other-computer cell for that harness says the save waits on GitHub', cell);
     const gh = P.harnessGridHtml(g);
-    ok(/data-waiting="1"/.test(gh) && /a newer save waits on GitHub/.test(gh), 'H1: the cell is drawn waiting, and the legend says what ● means');
+    ok(/data-waiting="1"/.test(gh) && /a newer handoff waits on GitHub/.test(gh) && !/newer save/.test(gh), 'H1: the cell is drawn waiting, and the legend says what ● means');
     // v4.12.1 (N-7): RETIRED BY NAME 'H5: Pro’s column for another computer is
     // its friendly name' and 'H5: with no name known, "Another computer" —
     // never the raw host name' — Pro's steps table has no per-computer column
