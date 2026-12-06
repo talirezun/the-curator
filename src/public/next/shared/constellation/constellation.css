@@ -58,7 +58,8 @@
   color: var(--cst-c, var(--cst-ink-2)); opacity: 0.85;
   font-family: var(--font-mono); font-size: var(--text-xs); line-height: 18px; letter-spacing: 0.12em; white-space: nowrap;
 }
-.cst-name.is-quiet { opacity: 0.4; }
+/* quieter while an answer is shown, still readable (cold gate f) */
+.cst-name.is-quiet { opacity: 0.75; }
 .cst-ring {
   position: absolute; left: 0; top: 0; width: 14px; height: 14px;
   border-radius: var(--radius-full); border: 1px solid var(--cst-ink-3); opacity: 0.45;

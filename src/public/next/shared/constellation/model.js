@@ -45,6 +45,11 @@ export const BRAIN_PROMPT = 'Ask a question to light the pages it reads';
 export const LOAD_FAILED = 'The map could not load on this computer';
 export const LOAD_FAILED_LINE = 'Your answers and their Sources are not affected.';
 export const ALSO_READ = 'Also read';
+/** Beside the map, the Sources' one colour key (cold gate d). */
+export function numbersKey(domainLabel) {
+  return 'numbers in ' + String(domainLabel || 'the domain') + '’s colour, as on the map';
+}
+
 /** Ask's band while the asked domain has no map yet (audit F2; CN-11). */
 export const ARRANGING_LINE = 'Arranging your map of this domain… the answer and its Sources are not affected.';
 /** Quoted pages written after the map was arranged (audit F5). */
@@ -219,7 +224,7 @@ export function legend(o) {
   const x = o || {};
   if (x.view === 'connect') {
     const out = [{ key: 'step', text: 'a step on the path, in order, in its domain’s colour' }];
-    if (x.bridge) out.push({ key: 'bridge', text: 'the path may jump where two domains have a page with the same name' });
+    if (x.bridge) out.push({ key: 'bridge', text: 'where the path crosses: ' + CONNECT.sameName });
     return out;
   }
   if (x.view !== 'answer') return [];

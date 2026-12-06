@@ -516,7 +516,9 @@ export async function mountStage(el, o) {
     dir.normalize(); dir.y = Math.max(dir.y, 0.15); dir.normalize();
     const fov = (cam.fov * Math.PI) / 180;
     const aspect = Math.max(0.3, cam.aspect);
-    const dist = (rr / Math.tan(fov / 2)) * 1.45 / Math.min(1, aspect);
+    // a wider margin: the head band, the legend and the inset take the edges,
+    // and the quoted pages must sit in the free middle (cold gate b)
+    const dist = (rr / Math.tan(fov / 2)) * 1.8 / Math.min(1, aspect);
     return { pos: C.clone().add(dir.multiplyScalar(dist)), target: C };
   }
   function flyTo(to, dur) {
@@ -787,10 +789,12 @@ export async function mountStage(el, o) {
     lastGeometry = { items: res.items.map((it, k) => ({ ...it, n: items[k].n, text: items[k].text, edge: items[k].edge || false })), landmarks: res.landmarks, lines, width: w, height: h };
     // badges
     const byId = new Map(res.items.map((it) => [it.id, it]));
+    const byEdge = new Map(items.map((it) => [it.id, it.edge]));
     for (const [n, b] of badgeEls) {
       const it = byId.get('q' + n);
       if (!it) { b.hidden = true; continue; }
       b.hidden = false; b.style.transform = 'translate(' + (it.bx - 10).toFixed(1) + 'px,' + (it.by - 10).toFixed(1) + 'px)';
+      b.toggleAttribute('data-edge', !!byEdge.get('q' + n)); // a page off its dot (edge or panel), see labels.js edgePlace
     }
     // titles
     let th = '';

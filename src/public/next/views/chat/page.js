@@ -335,7 +335,8 @@ export function mapConnectPanelHtml(o) {
   const hl = W.headline({ view: 'connect', pages: steps.length, domains: x.domains || 1 }).text;
   let list = '';
   steps.forEach((s, i) => {
-    if (s.bridge) list += '<li class="chp-map-step-bridge" data-never-pro>' + markerShape('off', 12) + '<span>' + escapeHtml(C.sameName) + '</span></li>';
+    // ONE mark for a crossing, the legend's own (cold gate e)
+    if (s.bridge) list += '<li class="chp-map-step-bridge" data-never-pro><i class="chp-map-bridge-mark" aria-hidden="true"></i><span>' + escapeHtml(C.sameName) + '</span></li>';
     // its accessible name is the map badge's own ("Step n: title") + where it is
     list += '<li><button type="button" class="chp-map-step" data-map-step="' + i + '" aria-label="' +
         escapeHtml(W.badgeName(i + 1, s.title, { step: true }) + ', ' + W.stepMeta(s.domainLabel, s.kind)) + '">' +

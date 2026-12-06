@@ -204,7 +204,7 @@ try {
     const badges = [...document.querySelectorAll(B)].map((b) => {
       const mm = /^(?:Source|Step) (\d+): (.*)$/.exec(b.getAttribute('aria-label') || '');
       const r = b.getBoundingClientRect();
-      return { n: mm ? Number(mm[1]) : -1, title: mm ? mm[2] : '', hidden: b.hidden, x: Math.round(r.x), y: Math.round(r.y), unlinked: b.classList.contains('is-unlinked') };
+      return { n: mm ? Number(mm[1]) : -1, title: mm ? mm[2] : '', hidden: b.hidden, x: Math.round(r.x), y: Math.round(r.y), unlinked: b.classList.contains('is-unlinked'), edge: b.hasAttribute('data-edge') };
     });
     return { rows, badges };
   }, BADGE, !!live);
@@ -224,11 +224,15 @@ try {
   }));
   await press('#chat-new-btn');
   await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
-  await ask(KOJI);
+  // a question of its own for c1 (the capture's two koji chats were two
+  // deliberate chats with one title — cold gate h: the script, not a bug)
+  await ask('What do my notes say about koji?');
   const head1 = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText.replace(/\s+/g, ' ') : ''; });
   step('map closed: Sources say "8 quoted · N pages read" and offer Show on the map', /Sources · 8 quoted · \d+ pages read for this answer/i.test(head1) && /Show on the map/i.test(head1), head1.slice(0, 160));
   step('map closed: the conversation list is there', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
-  await page.evaluate(() => { const h = document.getElementById('chat-head'); if (h) h.scrollIntoView({ block: 'start' }); });
+  // c1 shows the answer's end: Sources with their key and Show on the map (gate d)
+  await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'end' }); });
+  step('★ gate d: the Sources block carries its colour key (map closed)', await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); const k = s2 && s2.querySelector('.answer-legend'); return !!k && k.getBoundingClientRect().bottom <= innerHeight && k.getBoundingClientRect().height > 0; }));
   await shot('c1-ask-map-closed');
 
   // ── 2. Open with a REAL press, a NEW question streams (c2), settles (c3) ─
@@ -273,7 +277,8 @@ try {
   let p = await pairs();
   step('★ T4 settled: the stage shows EXACTLY the final Sources, number for number', p.badges.length === p.rows.length && badgesMatchRows(p), JSON.stringify(p).slice(0, 500));
   // by PAGE, not by number: the final numbering may renumber (T4), the page's place may not move
-  const moved = mid.badges.filter((m) => { const s = p.badges.find((b) => b.title === m.title); return !s || m.hidden || s.hidden ? false : Math.abs(s.x - m.x) > 2 || Math.abs(s.y - m.y) > 2; });
+  // a page ON ITS DOT keeps its place; one held at the edge follows the band's height (edgePlace)
+  const moved = mid.badges.filter((m) => { const s = p.badges.find((b) => b.title === m.title); return !s || m.hidden || s.hidden || m.edge || s.edge ? false : Math.abs(s.x - m.x) > 2 || Math.abs(s.y - m.y) > 2; });
   step('★ T7b the pages numbered mid-answer stay where they were when the answer settles (±2 px; the camera does not move)', moved.length === 0 && mid.badges.length >= 2, JSON.stringify(moved));
   step('★ every quoted page keeps its number on the map (a far page sits on the edge, none hidden)', p.badges.length === 8 && p.badges.every((b) => !b.hidden), JSON.stringify(p.badges.map((b) => b.n + (b.hidden ? 'h' : ''))));
   const b5 = p.badges.find((b) => b.n === 5);
@@ -284,6 +289,18 @@ try {
     /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two notes/.test(settledBand) && /Whole brain/.test(settledBand) && /Full screen/.test(settledBand), settledBand);
   step('the stage\'s canvas is hidden from assistive technology', await page.evaluate(() => [...document.querySelectorAll('#chat-map canvas')].every((c) => c.getAttribute('aria-hidden') === 'true')));
   step('the map is a labelled region', await page.evaluate(() => { const r = document.getElementById('chat-map'); return r.getAttribute('role') === 'region' && /same pages are listed in Sources/.test(r.getAttribute('aria-label')); }));
+  step('★ gate c: "Show on the map" is not offered while the map is open', await page.evaluate(() => !document.querySelector('.chat-msg-assistant [data-map-show]')));
+  {
+    const g = await page.evaluate(() => {
+      const panels = [...document.querySelectorAll('#chat-map .cst-inset, #chat-map .cst-legend, #chat-map .chp-map-head')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect());
+      const st = document.querySelector('#chat-map .cst-space').getBoundingClientRect();
+      const items = [...document.querySelectorAll('#chat-map .cst-badge:not([hidden]), #chat-map .cst-title')].map((e) => e.getBoundingClientRect());
+      const under = items.filter((r) => panels.some((p) => r.left < p.right - 1 && r.right > p.left + 1 && r.top < p.bottom - 1 && r.bottom > p.top + 1)).length;
+      const out = items.filter((r) => r.left < st.left - 1 || r.right > st.right + 1 || r.top < st.top - 1 || r.bottom > st.bottom + 1).length;
+      return { under, out, n: items.length };
+    });
+    step('★ gate b: no number or title under the head, the legend or the inset, none past the edges', g.n > 0 && g.under === 0 && g.out === 0, JSON.stringify(g));
+  }
   await shot('c3-stage-settled');
   {
     // the space stays the space token's dark (#0B0E1C), never a washed
@@ -478,7 +495,9 @@ try {
     step('★ gate 5: the hover card covers no other number', cardOver === 0, cardOver);
     const proHead = await band();
     const rq = /(\d+) pages? read, (\d+) quoted/.exec(proHead);
-    step('★ gate 1: never fewer pages read than quoted', !!rq && Number(rq[1]) >= Number(rq[2]), proHead.slice(0, 120));
+    const tableRead = await page.evaluate(() => { const m = /Page text[^\n]*?\s(\d+)\s/.exec(([...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop() || {}).innerText || ''); return m ? Number(m[1]) : null; });
+    step('★ R1: "pages read" is the server\'s count (Pro\'s "Page text" row); quoted pages beyond it are said as quoted from their titles',
+      !!rq && (tableRead === null || Number(rq[1]) === tableRead) && (Number(rq[1]) >= Number(rq[2]) || /quoted from (its title|their titles) only/.test(proHead)), proHead.slice(0, 160) + ' | table ' + tableRead);
     await shot('c6-pro');
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 400 });
   }
@@ -563,6 +582,8 @@ try {
   await delay(800);
   const offHead = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText : ''; });
   step('★ T2 + gate 1 Off: Sources are there with the SAME head as with the map, and no map words', /Sources · \d+ quoted · \d+ pages? read for this answer/i.test(offHead) && !/Show on the map/i.test(offHead), offHead.slice(0, 160));
+  await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'center' }); });
+  step('★ gate a: Off, "Map is off · Turn on in Settings" is on screen by the Sources', await page.evaluate(() => { const o = [...document.querySelectorAll('.answer-sources .chp-map-offline')].pop(); if (!o) return false; const r = o.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; }));
   await shot('c8-off');
 
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'));

@@ -781,6 +781,8 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   const band = words(w.doc.querySelector('.chp-map-headhost').innerHTML);
   ok(/1 quoted page is not on the map yet/.test(band), '★ F5: a quoted page newer than the map is said, not silently left out', band);
   ok(/class="page-chip-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML), '★ gate 7: beside the map each Sources number wears the domain\'s colour (the map\'s)');
+  ok(/numbers in Early Computing’s colour, as on the map/.test(words(w.doc.getElementById('chat-thread').innerHTML)), '★ gate d: and the Sources carry that colour\'s one key');
+  ok(W2.legend({ view: 'connect', bridge: 1 }).some((e) => e.text.includes(W2.CONNECT.sameName)), '★ gate e: the legend and Connect\'s list say a crossing in the same words (one mark)');
   LAYOUT.nodes.splice(2, 0, gone); LAYOUT.nodes.pop();
   w.ctl.destroy();
 }

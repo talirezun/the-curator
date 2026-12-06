@@ -68,6 +68,7 @@ function lsSet(key, v) {
 function reducedMotion() {
   try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch { return false; }
 }
+const escText = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function pickChips(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const out = {};
@@ -466,7 +467,14 @@ export function createMapController(deps) {
     // "Show on the map" only while the map is closed (cold gate c)
     const map = { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), show: !open, words: SOURCES_WORDS };
     // beside the map a number wears its domain's colour, as on the map (gate 7)
-    if (open) { const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : ''; if (c) map.numClass = c; }
+    if (open) {
+      const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : '';
+      if (c) {
+        map.numClass = c;
+        // the one colour key while the type tint is set aside (cold gate d)
+        map.keyHtml = '<div class="chp-map-key" data-never-pro><span class="cur-sb-dot ' + c + '" aria-hidden="true"></span>' + escText(W.numbersKey(row.displayName || row.slug)) + '</div>';
+      }
+    }
     if (open && list.length) {
       const lay = layouts.get(domainNow()) || null;
       map.unlinked = unlinkedPaths(list.map((s) => s.path), lay);

@@ -177,6 +177,7 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 //   after      TRUSTED markup after the list (Pro's "Also read · N pages",
 //              views/chat/page.js alsoReadHtml)
 //   numClass   the domain's identity class for each number (beside the map)
+//   keyHtml    TRUSTED markup: that colour's one key line (views/chat/map.js)
 //   words      the Map's words for this slot — { show, more, unlinked,
 //              linkedFrom(n) } — from shared/constellation/model.js, the ONE
 //              words file (views/chat/map-model.js SOURCES_WORDS); this module
@@ -246,6 +247,7 @@ export function sourcesHtml(sources, mentions, opts) {
         : '<div class="answer-sources-head">' + escHtml(headWords) + '</div>') +
       (chips ? '<div class="answer-sources-list">' + chips + '</div>' : '') +
       more + (map && typeof map.after === 'string' ? map.after : '') +
+      (map && typeof map.keyHtml === 'string' ? map.keyHtml : '') +
       (legend ? '<div class="answer-legend" aria-hidden="true">' + legend + '</div>' : '') +
       mentionsHtml +
     '</section>'
