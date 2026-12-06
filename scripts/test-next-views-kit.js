@@ -482,7 +482,10 @@ section('5. The POINTER rule: what opens or does something shows the hand; disab
   /* Selectors that legitimately keep the arrow: text and containers. */
   const DEFAULT_OK = ['.chat-citation-tag', '.reader-body-text .chat-citation-tag', '.reader-source-url',
     '.sbw-dht-card', '.model-picker-empty-head', '.dm-lane-plain > .dm-group-summary',
-    '.dm-group-nofold > .dm-group-summary', ...NOT_A_CONTROL];
+    '.dm-group-nofold > .dm-group-summary',
+    /* the Constellation map's space: the ordinary arrow in Move (owner 2026-12-06), a
+       crosshair in Select; its numbers keep the hand (pinned in e2e-constellation-navigate) */
+    '.cst-canvas', ...NOT_A_CONTROL];
 
   /** Selectors in `css` that declare `cursor: default` and are not in
    *  `allowed`. Comments are stripped first. */

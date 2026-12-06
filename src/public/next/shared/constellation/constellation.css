@@ -39,6 +39,49 @@
   --gloss-pressed: inset 0 1px 3px color-mix(in srgb, var(--ink-1000) 36%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--ink-1000) 10%, transparent);
   --elev-2: 0 1px 2px color-mix(in srgb, var(--ink-1000) 44%, transparent), 0 6px 16px -6px color-mix(in srgb, var(--ink-1000) 55%, transparent);
   --shadow-pop: 0 12px 32px -8px color-mix(in srgb, var(--ink-1000) 55%, transparent), 0 0 0 1px var(--ink-700);
+  /* owner 2026-12-06 ("select and move buttons are broken in the light mode"): the
+     rest of what the kit's controls read on the space, restated dark. A light
+     :root token written from another (--st-work: var(--text-2), --ring-focus over
+     the keyline) is computed where it is declared, so it is restated here too, or
+     it keeps the light value under the dark ones above. Measured in
+     e2e-constellation-navigate (the light theme's tool bar). */
+  --surface-inset: var(--ink-950);
+  --border-subtle: var(--ink-800);
+  --mat-row-hover: color-mix(in srgb, var(--ink-0) 6%, transparent);
+  --mat-row-active: color-mix(in srgb, var(--ink-0) 14%, transparent);
+  --mat-menu-row-active: color-mix(in srgb, var(--ink-0) 16%, transparent);
+  --accent: var(--violet-500);
+  --accent-text: var(--violet-300);
+  --accent-tint: color-mix(in srgb, var(--violet-500) 14%, transparent);
+  --accent-tint-strong: color-mix(in srgb, var(--violet-500) 24%, transparent);
+  --accent-border: color-mix(in srgb, var(--violet-500) 42%, transparent);
+  --text-link: var(--violet-300);
+  --text-link-hover: var(--violet-200);
+  --text-faint: var(--ink-400);
+  --control-edge-quiet: var(--text-3);
+  --gloss-shade: none;
+  --gloss-specular: none;
+  --gloss-specular-hi: none;
+  --gloss-well-quiet: inset 0 1px 2px color-mix(in srgb, var(--ink-1000) 16%, transparent);
+  --elev-1: 0 1px 1.5px color-mix(in srgb, var(--ink-1000) 40%, transparent);
+  --elev-3: 0 2px 4px color-mix(in srgb, var(--ink-1000) 48%, transparent), 0 16px 40px -12px color-mix(in srgb, var(--ink-1000) 68%, transparent);
+  --ring-focus: 0 0 0 1.5px var(--ring-keyline), 0 0 0 4px var(--ring-halo);
+  --status-ok: var(--teal-400);
+  --status-attn: var(--summary-400);
+  --status-err: var(--red-400);
+  --success-text: var(--teal-400);
+  --attention-text: var(--summary-400);
+  --danger-text: var(--red-400);
+  --st-done: var(--status-ok);
+  --st-need: var(--status-attn);
+  --st-work: var(--text-2);
+  --st-fail: var(--status-err);
+  --st-off: var(--text-3);
+  --st-wait: var(--text-3);
+  --type-entity: var(--entity-500);
+  --type-concept: var(--concept-500);
+  --type-summary: var(--summary-500);
+  color-scheme: dark;
   position: relative;
   height: 100%;
   min-height: 320px;
@@ -260,7 +303,10 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-pcard-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .cst-inset-cam { fill: var(--ink-50); fill-opacity: 0.85; }
 .cst-inset-target { fill: var(--ink-50); }
-.cst-canvas { cursor: grab; }
+/* the map's pointer (owner 2026-12-06): the ordinary arrow in Move, grabbing
+   while a drag turns it; a crosshair in Select and while any lasso is drawn
+   (the CN-24 block below). A number keeps its hand in both tools. */
+.cst-canvas { cursor: default; }
 .cst-canvas:active { cursor: grabbing; }
 
 /* ── CN-24 SELECT AND ASK · CN-25 LAYERS (Amendment 5) ────────────────────
@@ -270,6 +316,8 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
    switch.css). The marks on the dots themselves are drawn by the shader. */
 .cst-nav { flex-wrap: wrap; row-gap: 4px; }
 .cst-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* the pressed tool must show at a glance on the space: its face ≥ 3:1 against the other (owner 2026-12-06, measured) */
+.cst-tools { --mat-row-active: color-mix(in srgb, var(--ink-0) 37%, transparent); }
 /* the label and its key inside the kit's segmented option (a cst- span: no other sheet styles a kit- class) */
 .cst-segin { display: inline-flex; align-items: center; gap: 6px; }
 .cst-kbd {
@@ -281,6 +329,8 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-selcount { font-size: var(--text-sm); color: var(--cst-ink); white-space: nowrap; }
 .cst[data-tool="select"] .cst-canvas { cursor: crosshair; }
 .cst[data-tool="select"] .cst-canvas:active { cursor: crosshair; }
+/* a lasso being drawn (Select, or Shift/⌥ in Move): the map holds the pointer, so both say crosshair */
+.cst[data-lassoing] .cst-space, .cst[data-lassoing] .cst-canvas, .cst[data-lassoing] .cst-canvas:active { cursor: crosshair; }
 
 /* the lasso: a dashed white loop, the pages it takes ringed faintly, a live line */
 .cst-lasso { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }

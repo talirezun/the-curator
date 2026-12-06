@@ -362,6 +362,87 @@ async function selectAndAsk(conn) {
     const emptyPage = () => sp.evaluate(() => { const s = window.__stage; const d = s.debug(); const sp2 = document.querySelector('.cst-space').getBoundingClientRect(); const L = s.pageList();
       for (let y = 220; y < sp2.height - 160; y += 19) for (let x = 140; x < sp2.width - 330; x += 23) { let far = true; for (let g = 0; g < L.length && far; g++) { const p = d.nav.screen(L[g]); if (p && Math.abs(p[0] - x) < 22 && Math.abs(p[1] - y) < 22) far = false; } if (!far) continue; const e = document.elementFromPoint(sp2.left + x, sp2.top + y); if (e && e.classList.contains('cst-canvas')) return [sp2.left + x, sp2.top + y]; } return null; });
 
+    // the tool bar in BOTH themes (owner 2026-12-06: "select and move buttons are broken in the
+    // light mode"): every word on its own background ≥ 4.5:1, the pressed segment ≥ 3:1 against
+    // the unpressed one, measured from the computed colours (composited down to the page)
+    {
+      const measure = () => sp.evaluate(() => {
+        const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d', { willReadFrequently: true });
+        const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+        const over = (top, bot) => [0, 1, 2].map((i) => top[i] * top[3] + bot[i] * (1 - top[3])).concat(1);
+        const bgOf = (el) => { const chain = []; for (let n = el; n && n.nodeType === 1; n = n.parentElement) chain.push(rgba(getComputedStyle(n).backgroundColor)); let c = [255, 255, 255, 1]; for (let i = chain.length - 1; i >= 0; i--) c = over(chain[i], c); return c; };
+        const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+        const ratio = (a, b) => { const x = lum(a); const y = lum(b); return Math.round(((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)) * 100) / 100; };
+        const textOn = (el) => { const bg = bgOf(el); return ratio(over(rgba(getComputedStyle(el).color), bg), bg); };
+        const on = document.querySelector('.cst-tools [aria-checked="true"]'); const off = document.querySelector('.cst-tools [aria-checked="false"]');
+        const btns = [...document.querySelectorAll('.cst-tools button:not([aria-checked])')].filter((b) => b.offsetParent && !b.disabled);
+        return { theme: document.documentElement.dataset.theme, pressedText: textOn(on), unpressedText: textOn(off), indicator: ratio(bgOf(on), bgOf(off)), buttons: btns.map((b) => [b.textContent.trim() || b.getAttribute('aria-label'), textOn(b)]) };
+      });
+      const dark = await measure();
+      await sp.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+      await delay(200);
+      const light = await measure();
+      await sp.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+      await delay(200);
+      const good = (m) => m.pressedText >= 4.5 && m.unpressedText >= 4.5 && m.indicator >= 3 && m.buttons.length >= 3 && m.buttons.every((b) => b[1] >= 4.5);
+      step('★ the tool bar reads in the LIGHT theme: pressed ' + light.pressedText + ':1, unpressed ' + light.unpressedText + ':1, the pressed segment ' + light.indicator + ':1 against the other, every button ≥ 4.5:1', light.theme === 'light' && good(light), light);
+      step('★ the tool bar reads in the dark theme the same: pressed ' + dark.pressedText + ':1, unpressed ' + dark.unpressedText + ':1, indicator ' + dark.indicator + ':1', dark.theme === 'dark' && good(dark), dark);
+    }
+
+    // the map's pointer (owner 2026-12-06): the arrow in Move, a crosshair in Select and while
+    // any lasso is drawn, the hand over a number in both; a key changes it with no mouse move
+    {
+      const cursorAt = (x, y) => sp.evaluate((pt) => { const e = document.elementFromPoint(pt[0], pt[1]); return e ? getComputedStyle(e).cursor + '@' + (typeof e.className === 'string' ? e.className.split(' ')[0] : e.tagName) : null; }, [x, y]);
+      const badgeAt = await sp.evaluate(() => { const b = document.querySelector('.cst-badge:not([hidden])'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      const ec = await emptyPage();
+      await S.move(ec[0], ec[1]); await delay(150);
+      const cMove = await cursorAt(ec[0], ec[1]);
+      await S.move(badgeAt[0], badgeAt[1]); await delay(150);
+      const bMove = await cursorAt(badgeAt[0], badgeAt[1]);
+      step('★ cursor: in Move the map shows the ordinary arrow over empty space (' + cMove + ') and the hand over a quoted number (' + bMove + ')', cMove === 'default@cst-canvas' && bMove === 'pointer@cst-badge', { cMove, bMove });
+      await S.move(ec[0], ec[1]); await delay(150);
+      await sp.evaluate(() => document.querySelector('.cst-space').focus());
+      await S.key('s');
+      const cSel = await cursorAt(ec[0], ec[1]);
+      const bSel = await cursorAt(badgeAt[0], badgeAt[1]);
+      await S.key('v');
+      const cBack = await cursorAt(ec[0], ec[1]);
+      step('★ cursor: S turns it to a CROSSHAIR over empty space at once, no mouse move (' + cSel + '), a number keeps the hand (' + bSel + '); V brings the arrow back (' + cBack + ')', cSel === 'crosshair@cst-canvas' && bSel === 'pointer@cst-badge' && cBack === 'default@cst-canvas', { cSel, bSel, cBack });
+      // a Shift-drag lasso in Move: the crosshair while it is drawn (the map holds the pointer)
+      const n0 = (await picked()).length;
+      const held = await S.loop([[ec[0], ec[1]], [ec[0] + 30, ec[1]], [ec[0] + 30, ec[1] + 24], [ec[0], ec[1] + 24]], { modifiers: 8,
+        hold: () => sp.evaluate(() => ({ lasso: window.__stage.debug().nav.lasso, space: getComputedStyle(document.querySelector('.cst-space')).cursor, canvas: getComputedStyle(document.querySelector('.cst-canvas')).cursor })) });
+      await delay(200);
+      const after = await cursorAt(ec[0], ec[1]);
+      step('★ cursor: a Shift-drag lasso in Move shows the crosshair while drawn (space ' + held.space + ', map ' + held.canvas + '), the arrow after (' + after + ')', held.lasso && held.space === 'crosshair' && held.canvas === 'crosshair' && after === 'default@cst-canvas', { held, after });
+      if ((await picked()).length !== n0) { await S.key('Escape'); await S.key('Escape'); }
+      await said();
+      step('the cursor checks left the map as they found it: Move, nothing selected', (await tb()).tool === 'move' && (await picked()).length === n0, { tool: (await tb()).tool, picked: (await picked()).length });
+      await S.asleep();
+    }
+
+    // the tool keys from anywhere but a field (owner 2026-12-06: "if I press on the keyboard, this
+    // is not working"): real key events with the focus on the page's body, then in a composer
+    {
+      const ec = await emptyPage();
+      const cursorAt = (x, y) => sp.evaluate((pt) => { const e = document.elementFromPoint(pt[0], pt[1]); return e ? getComputedStyle(e).cursor : null; }, [x, y]);
+      const typeKey = async (k) => { const c = { key: k, code: 'Key' + k.toUpperCase(), windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) };
+        await sp.send('Input.dispatchKeyEvent', { type: 'keyDown', text: k, unmodifiedText: k, ...c }); await sp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...c }); await delay(120); };
+      await sp.evaluate(() => { if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); });
+      const onBody = await sp.evaluate(() => document.activeElement === document.body);
+      await typeKey('s');
+      const kS = { tool: (await tb()).tool, cursor: await cursorAt(ec[0], ec[1]) };
+      await typeKey('v');
+      const kV = { tool: (await tb()).tool, cursor: await cursorAt(ec[0], ec[1]) };
+      step('★ keys: with the focus on the page\'s body, S picks Select (the crosshair at once) and V picks Move', onBody && kS.tool === 'select' && kS.cursor === 'crosshair' && kV.tool === 'move' && kV.cursor === 'default', { onBody, kS, kV });
+      await sp.evaluate(() => { const t = document.createElement('textarea'); t.className = 'zz-composer'; t.setAttribute('aria-label', 'Ask'); t.style.cssText = 'position:fixed;left:8px;bottom:8px;width:200px;height:40px;z-index:99'; document.body.appendChild(t); t.focus(); });
+      await typeKey('v'); await typeKey('s');
+      const comp = await sp.evaluate(() => { const t = document.querySelector('.zz-composer'); const v = t.value; const f = document.activeElement === t; t.remove(); return { v, f }; });
+      const kC = (await tb()).tool;
+      step('★ keys: typing "vs" in a composer types the letters and the tool stays Move', comp.f && comp.v === 'vs' && kC === 'move', { comp, tool: kC });
+      await sp.evaluate(() => document.querySelector('.cst-space').focus());
+    }
+
     // T8a · a Move drag turns the map and selects nothing
     const e0 = await emptyPage();
     const c0 = (await S.dbg()).camera;
@@ -531,6 +612,12 @@ async function selectAndAsk(conn) {
     await S.shot('cn24-s1-select');
     await S.asleep();
     step('★ idle after every gesture: 0 frames', (await S.rafIn(2000)) === 0);
+    // the map closed: the tool keys are the page's again (nothing listens, nothing is taken)
+    await sp.evaluate(() => { window.__kp = []; window.addEventListener('keydown', (e) => window.__kp.push(e.defaultPrevented)); const t0 = window.__stage.tool; window.__stage.destroy(); document.body.focus(); window.__t0 = t0; });
+    for (const k of ['s', 'v', 's']) { const c = { key: k, code: 'Key' + k.toUpperCase(), windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) }; await sp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...c }); await sp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...c }); }
+    await delay(150);
+    const closed = await sp.evaluate(() => ({ gone: !document.querySelector('.cst'), prevented: window.__kp, before: window.__t0, after: window.__stage.tool }));
+    step('★ keys: with the map closed, S and V do nothing and are never taken from the page', closed.gone && closed.prevented.length === 3 && closed.prevented.every((x) => x === false) && closed.after === closed.before, closed);
     await sp.close();
   }
 

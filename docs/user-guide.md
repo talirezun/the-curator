@@ -4518,14 +4518,15 @@ Ask any group of pages on the map — not the whole domain, only the part you po
 
 | You do | What gets selected |
 |---|---|
-| **Select** in the map's tool bar (or **S**), then **drag** around pages | every page drawn inside the line (only pages you can see at this zoom; **Shift** adds, **⌥** removes). The line shows a live count while you draw (*"23 pages · 19 in Fermentation · 4 in Ocean Science"*) |
+| **Select** in the map's tool bar (or **S**; the pointer turns to a crosshair, an arrow again in **Move** or **V**), then **drag** around pages | every page drawn inside the line (only pages you can see at this zoom; **Shift** adds, **⌥** removes). The line shows a live count while you draw (*"23 pages · 19 in Fermentation · 4 in Ocean Science"*) |
 | **Shift-drag** with **Move** | the same lasso without changing tool |
 | **Shift-click** a dot | that page, in or out |
 | the selection card's helpers | **+ Select the answer's pages** · **+ Select the 42 read but not quoted** · **+ Select their links · 31** · **Select this path** (in Connect) · **Add pages…** (search by title) |
 
 Selected pages wear a **white ring**. The tool bar says **N selected · Clear** (in Select it always
-says it, *Nothing selected* too). **Undo** (⌘Z / Ctrl+Z) steps back one change. **Move** is the
-tool every time the map opens. **Esc** works one step per press: it cancels a lasso you are drawing,
+says it, *Nothing selected* too). **Undo** (⌘Z / Ctrl+Z) steps back one change. **V**, **S**, **L** and
+⌘Z work while the map is open wherever the focus is, except while you type (Ask's box, a field) or
+in an open dialog or menu. **Move** is the tool every time the map opens. **Esc** works one step per press: it cancels a lasso you are drawing,
 closes an open panel, lets the focused page go, then clears the selection (said aloud; ⌘Z brings it
 back), then steps out one level.
 

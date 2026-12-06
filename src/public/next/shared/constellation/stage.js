@@ -134,6 +134,18 @@ async function batteryState() {
 }
 
 /** The mounted stage. */
+/** The maps that may take the page's tool keys (newest last); one answers. */
+const LIVE_STAGES = [];
+/** True when a key pressed at `t` is someone else's: typing in a field, or an
+ *  open dialog, drawer, menu or listbox that keeps its own keys. */
+export function keysBelongElsewhere(t) {
+  if (!t || typeof t.closest !== 'function') return false;
+  if (t.isContentEditable) return true;
+  if (t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="searchbox"], [role="combobox"], [role="listbox"], [role="menu"], [role="dialog"], [role="alertdialog"], [aria-modal="true"], dialog')) return true;
+  // an open modal elsewhere on the page (a drawer or confirm) owns the keys even when the focus fell to the body
+  const doc = t.ownerDocument || document;
+  return !!doc.querySelector('dialog[open], [aria-modal="true"]:not([hidden]), [aria-haspopup][aria-expanded="true"]');
+}
 export async function mountStage(el, o) {
   const opts = o || {};
   if (!el || typeof el.appendChild !== 'function') throw new Error('mountStage: an element is required');
@@ -209,6 +221,7 @@ export async function mountStage(el, o) {
   // (nav.sel). `away` holds refs given to setSelection that are not on the map
   // (yet): they are counted and reported, never dropped silently.
   const sel = { set: new Set(), away: new Map(), origin: null, undo: createUndo(50), lasso: null, lastClick: null };
+  let pageKeysOff = () => {}; // set where the page's tool keys are wired (keyboard, below)
   let tool = 'move'; // Move is the tool every time the map opens (owner (a))
   // CN-25: the layers (one mask uniform) and the facts they read (lazily)
   let layers = normalizeLayers(opts.layers);
@@ -545,6 +558,9 @@ export async function mountStage(el, o) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, 1, 1, WORLD * 30);
     const controls = new OrbitControls(camera, canvas);
+    // the map's pointer is the stylesheet's (arrow in Move, crosshair in Select): the
+    // controls write an inline `cursor: auto` that would hide it (owner 2026-12-06)
+    canvas.style.removeProperty('cursor');
     // CN-23: drag turns, right-drag (or middle-drag, or Ctrl/⌘-drag: the
     // controls' own modifier) moves (pans, in the screen's plane); the wheel is
     // ours (zoom toward the cursor, damped: onWheel). CN-24.2 gives Shift-drag
@@ -678,6 +694,7 @@ export async function mountStage(el, o) {
     if (G.selLines) { G.selLines.geometry.dispose(); G.selLines = null; }
     G.selMat.dispose();
     G.controls.dispose();
+    canvas.style.removeProperty('cursor'); // dispose writes `cursor: auto` inline
     G.scene.traverse((ob) => { if (ob.geometry) ob.geometry.dispose(); if (ob.material) ob.material.dispose(); });
     if (G.composer.dispose) G.composer.dispose();
     G.renderer.dispose();
@@ -1599,7 +1616,7 @@ export async function mountStage(el, o) {
   }
   function cancelLasso() {
     const L = sel.lasso; if (!L) return false;
-    sel.lasso = null;
+    sel.lasso = null; root.removeAttribute('data-lassoing');
     try { space.releasePointerCapture(L.id); } catch { /* gone */ }
     drawLasso();
     return true;
@@ -1614,6 +1631,7 @@ export async function mountStage(el, o) {
     timing.flight = null; nav.zoom.rem = 0;
     const [x, y] = local(e);
     sel.lasso = { mode, pts: [[x, y]], hits: [], id: e.pointerId, keys: { shift: e.shiftKey, alt: e.altKey }, raw: [[x, y]] };
+    root.setAttribute('data-lassoing', ''); // the crosshair while it is drawn, in either tool
     try { space.setPointerCapture(e.pointerId); } catch { /* not capturable */ }
   }, true);
   space.addEventListener('pointermove', (e) => {
@@ -1629,7 +1647,7 @@ export async function mountStage(el, o) {
   space.addEventListener('pointerup', (e) => {
     const L = sel.lasso; if (!L || e.pointerId !== L.id) return;
     e.stopPropagation();
-    sel.lasso = null;
+    sel.lasso = null; root.removeAttribute('data-lassoing');
     try { space.releasePointerCapture(L.id); } catch { /* gone */ }
     drawLasso();
     if (pathLength(simplifyPath(L.raw, 1)) < LASSO_MIN_PX) { clickAt(L.pts[0][0], L.pts[0][1], L.keys); return; }
@@ -2310,6 +2328,7 @@ export async function mountStage(el, o) {
   function destroy() {
     if (destroyed) return;
     destroyed = true;
+    pageKeysOff();
     if (newTimer) { clearInterval(newTimer); newTimer = 0; }
     driver.destroy();
     if (ro) ro.disconnect();
@@ -2356,7 +2375,7 @@ export async function mountStage(el, o) {
     } else if (e.key === 'Escape') {
       if (!stepOut()) return;
     } else if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.key === 'z' || e.key === 'Z') && !e.shiftKey) {
-      // ⌘Z / Ctrl+Z: the selection steps back (the map only, when it has the focus)
+      // ⌘Z / Ctrl+Z: the selection steps back (also from anywhere but a field: onPageKey)
       if (!undoSel()) return;
     } else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'v' || e.key === 'V')) setTool('move');
     else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 's' || e.key === 'S')) setTool('select');
@@ -2368,6 +2387,33 @@ export async function mountStage(el, o) {
     e.preventDefault();
     driver.wake();
   });
+  // The tool keys while the map is open (owner 2026-12-06: "if I press on the
+  // keyboard, this is not working"): V, S, L and ⌘Z / Ctrl+Z also work when the
+  // focus is NOT on the map (the page's body, a button, a number), never while
+  // a person types (an input, a textarea such as Ask's composer, a select, an
+  // editable element) nor inside an open dialog, drawer, menu or listbox, which
+  // keep their own keys; no other modifier fires. One map listens: the newest
+  // visible one. The map's own handler above keeps the focus-on-map case.
+  const pageKeysOwner = () => { for (let i = LIVE_STAGES.length - 1; i >= 0; i--) if (LIVE_STAGES[i].visible()) return LIVE_STAGES[i]; return null; };
+  const me = { visible: () => !destroyed && root.isConnected && root.getClientRects().length > 0 };
+  LIVE_STAGES.push(me);
+  function onPageKey(e) {
+    if (e.defaultPrevented || e.isComposing || pageKeysOwner() !== me) return;
+    const t = e.target && e.target.nodeType === 1 ? e.target : document.body;
+    if (t === space) return; // the map's own handler
+    if (keysBelongElsewhere(t)) return;
+    const k = e.key;
+    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (k === 'z' || k === 'Z')) { if (!undoSel()) return; }
+    else if (plain && (k === 'v' || k === 'V')) setTool('move');
+    else if (plain && (k === 's' || k === 'S')) setTool('select');
+    else if (plain && (k === 'l' || k === 'L')) openPanel(!panelOpen);
+    else return;
+    e.preventDefault();
+    driver.wake();
+  }
+  document.addEventListener('keydown', onPageKey);
+  pageKeysOff = () => { document.removeEventListener('keydown', onPageKey); const i = LIVE_STAGES.indexOf(me); if (i >= 0) LIVE_STAGES.splice(i, 1); };
   let down = null; let hoverRaf = 0;
   // a press on the map focuses it (the drag handler prevents the default focus), so Esc and the arrow keys work after a click
   canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, e.button]; timing.flight = null; nav.zoom.rem = 0; if (document.activeElement !== space) space.focus({ preventScroll: true }); userMoved(); });
