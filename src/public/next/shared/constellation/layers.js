@@ -62,13 +62,13 @@ export function layersOnCount(on) {
 /** One bit per mark. A float attribute holds them exactly (< 2^24); the
  *  shader tests a bit with floor/mod (no integer ops needed). */
 export const BIT = Object.freeze({
-  quoted: 0, selected: 1, read: 2, earlier: 3, mostLinked: 4, orphan: 5, recentWeek: 6, recentMonth: 7, titleOnly: 8, newPage: 9, hub: 10,
+  quoted: 0, selected: 1, read: 2, earlier: 3, mostLinked: 4, orphan: 5, recentWeek: 6, recentMonth: 7, titleOnly: 8, newPage: 9, muchLinked: 10,
   /** mask-only: draw the pages by shape (the kind is its own static attribute) */
   types: 11,
 });
 export const bit = (name) => 2 ** BIT[name];
 /** What no layer, view or mode can hide (never-hide): in every mask. */
-export const ALWAYS = Object.freeze(['quoted', 'selected', 'titleOnly', 'newPage', 'hub']);
+export const ALWAYS = Object.freeze(['quoted', 'selected', 'titleOnly', 'newPage', 'muchLinked']);
 const ALWAYS_MASK = ALWAYS.reduce((m, k) => m + bit(k), 0);
 /** The mask uniform for a layers state: ALWAYS plus each layer that is on. */
 export function maskOf(on) {
