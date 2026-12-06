@@ -190,6 +190,30 @@ function helpers(page) {
 }
 
 const FORBIDDEN = /(^|[^A-Za-z])(constellation|flat|hubs?|dimmed)($|[^A-Za-z])/i;
+/** CN-19's free area on screen: below the head band, above the legend and the inset, inside the stage. */
+async function freeAreaCheck(page) {
+  const r = await page.evaluate(() => {
+    const sp = document.querySelector('.cst-space').getBoundingClientRect();
+    const rel = (q) => ({ x0: q.left - sp.left, y0: q.top - sp.top, x1: q.right - sp.left, y1: q.bottom - sp.top });
+    let top = 0; let bottom = sp.height;
+    for (const e of document.querySelectorAll('.cst-head, .chp-map-head, .cst-legend:not([hidden]), .cst-inset:not([hidden])')) {
+      const q = rel(e.getBoundingClientRect()); if (!q.x1 || q.y1 - q.y0 < 1) continue;
+      if (q.y0 <= 24) top = Math.max(top, e.classList.contains('cst-head') || e.classList.contains('chp-map-head') ? (e.querySelector('.cst-head-text, .chp-map-titles') ? rel(e.querySelector('.cst-head-text, .chp-map-titles').getBoundingClientRect()).y1 : q.y1) : q.y1);
+      else if (q.y1 >= sp.height - 24) bottom = Math.min(bottom, q.y0);
+    }
+    const free = { x0: 0, y0: top, x1: sp.width, y1: bottom };
+    const inside = (q) => q.x0 >= free.x0 - 1 && q.x1 <= free.x1 + 1 && q.y0 >= free.y0 - 1 && q.y1 <= free.y1 + 1;
+    const badges = [...document.querySelectorAll('.cst-badge:not([hidden])')];
+    const bad = [];
+    for (const b of badges) { if (b.hasAttribute('data-edge')) bad.push('edge-held ' + b.dataset.n); if (!inside(rel(b.getBoundingClientRect()))) bad.push('badge ' + b.dataset.n); }
+    for (const t of document.querySelectorAll('.cst-title')) if (!inside(rel(t.getBoundingClientRect()))) bad.push('title ' + t.textContent.slice(0, 30));
+    const g = window.__stage.debug().geometry;
+    for (const l of (g && g.lines) || []) for (const [x, y] of [[l[0], l[1]], [l[2], l[3]]]) if (!(x >= 0 && x <= free.x1 && y >= free.y0 - 1 && y <= free.y1 + 1)) bad.push('line end ' + Math.round(x) + ',' + Math.round(y));
+    const b5 = document.querySelector('.cst-badge[data-n="5"]'); 
+    return { badges: badges.length, bad, free, fit: window.__stage.debug().lastFit, b5: b5 && rel(b5.getBoundingClientRect()), flight: window.__stage.debug().flight };
+  });
+  return [r.badges >= 8 && r.bad.length === 0, r];
+}
 const badgeRects = (page) => page.evaluate(() => [...document.querySelectorAll('.cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { n: +b.dataset.n, x: Math.round(r.left * 10) / 10, y: Math.round(r.top * 10) / 10, name: b.getAttribute('aria-label'), tag: b.tagName, unlinked: b.classList.contains('is-unlinked') }; }));
 
 let browser = null; let conn = null; let swBrowser = null;
@@ -226,14 +250,25 @@ try {
   step('mid-answer: 4 badges, still streaming', mid.length === 4 && midStreaming, mid);
   await H.shot('cn-B-2-mid-answer');
   for (let n = 5; n <= 8; n++) { await page.evaluate((c) => window.__stage.cite(c.n, c.ref), ANSWER.cited[n - 1]); await delay(120); }
-  const settled = await page.evaluate((A) => window.__stage.settle({ cited: A.cited }), ANSWER);
-  await delay(400);
-  const fin = await badgeRects(page);
-  const finCam = (await page.evaluate(() => window.__stage.debug())).camera;
-  const drift = mid.map((b) => { const f = fin.find((x) => x.n === b.n); return f ? Math.max(Math.abs(f.x - b.x), Math.abs(f.y - b.y)) : 999; });
+  await delay(300);
+  // T7b (CN-18 kept): from the first citation to the moment the answer settles nothing moves
+  const pre = await badgeRects(page);
+  const preDbg = await page.evaluate(() => window.__stage.debug());
+  const drift = mid.map((b) => { const f = pre.find((x) => x.n === b.n); return f ? Math.max(Math.abs(f.x - b.x), Math.abs(f.y - b.y)) : 999; });
   measured.badgeDrift = Math.max(...drift);
-  step('T7b: badges 1–4 stay put from mid-answer to settled (±2 px)', drift.every((d) => d <= 2), { drift, mid, fin });
-  step('T7b: the camera did not move from mid-answer to settled', JSON.stringify(midCam) === JSON.stringify(finCam), { midCam, finCam });
+  step('T7b: badges 1–4 stay put while the answer streams (±2 px)', drift.every((d) => d <= 2), { drift, mid, pre });
+  step('T7b: the camera did not move from the first citation to the end of the stream', JSON.stringify(midCam) === JSON.stringify(preDbg.camera), { midCam, pre: preDbg.camera });
+  const settled = await page.evaluate((A) => window.__stage.settle({ cited: A.cited }), ANSWER);
+  await H.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+  await delay(600);
+  const postDbg = await page.evaluate(() => window.__stage.debug());
+  measured.reframeMoves = postDbg.moves - preDbg.moves;
+  step('★ CN-19: exactly ONE camera move after the answer settles (the reframe)', postDbg.moves - preDbg.moves === 1, { before: preDbg.moves, after: postDbg.moves });
+  await page.evaluate((A) => window.__stage.settle({ cited: A.cited }), ANSWER);
+  await delay(300);
+  step('★ CN-19: settling the same answer again moves nothing', (await page.evaluate(() => window.__stage.debug().moves)) === postDbg.moves);
+  const fin = await badgeRects(page);
+  step('★ CN-19 (1440×900): every quoted number, title and link end lies in the free area — none held at an edge', ...(await freeAreaCheck(page)));
   step('T2: 8 numbers, each a <button> named "Source n: title" in Sources order',
     fin.length === 8 && fin.every((b, k) => b.tag === 'BUTTON' && b.n === k + 1 && b.name === 'Source ' + (k + 1) + ': ' + ANSWER.cited[k].title), fin.map((b) => b.name));
   const tabOrder = await page.evaluate(() => [...document.querySelectorAll('.cst-badges > button')].map((b) => +b.dataset.n));
@@ -301,6 +336,20 @@ try {
   const afterFocus = await H.rafIn(500);
   step('frames resume on focus', afterFocus > 0, afterFocus);
 
+  {
+    // CN-19 at 1280×800: the same answer in a smaller window, fitted again
+    const sp2 = await openStagePage(conn, { width: 1280, height: 800 });
+    const H2 = helpers(sp2);
+    await sp2.evaluate(() => { document.body.classList.add('full'); document.getElementById('host').style.height = innerHeight + 'px'; });
+    await H2.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+    await sp2.evaluate((A) => { window.__stage.resize(); window.__stage.beginAnswer({ domain: A.domain, question: A.question }); window.__stage.read(A.read); for (const c of A.cited) window.__stage.cite(c.n, c.ref); window.__stage.settle({ cited: A.cited }); }, ANSWER);
+    await H2.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+    await delay(800);
+    step('★ CN-19 (1280×800): every quoted number, title and link end lies in the free area — none held at an edge', ...(await freeAreaCheck(sp2)));
+    await H2.shot('cn-B-3b-settled-1280');
+    await sp2.close();
+  }
+
   // Connect, full screen
   const a = ANSWER.cited[0].ref; const b = WORLD.find('ocean-science', 'Deep Plankton');
   const P = FIXTURE ? WORLD.path(a.domain + ':' + a.path, b.domain + ':' + b.path)
@@ -334,14 +383,20 @@ try {
   await delay(120);
   const c1 = (await rp.evaluate(() => window.__stage.debug())).camera;
   for (const c of ANSWER.cited) { await rp.evaluate((x) => window.__stage.cite(x.n, x.ref), c); await delay(60); }
+  const fPre = await rp.evaluate(() => window.__raf);
+  const mPre = await rp.evaluate(() => window.__stage.debug().moves);
   await rp.evaluate((A) => window.__stage.settle({ cited: A.cited }), ANSWER);
+  const flightNow = await rp.evaluate(() => window.__stage.debug().flight);
   await delay(200);
   const f1 = await rp.evaluate(() => window.__raf);
   const c2 = (await rp.evaluate(() => window.__stage.debug())).camera;
+  const mPost = await rp.evaluate(() => window.__stage.debug().moves);
+  // the settle step draws its new view (one redraw for the lit links, one for the cut): no flight frames
+  step('★ CN-19 reduced motion: the reframe is an instant cut — no flight, no animation frames', !flightNow && mPost - mPre === 1 && f1 - fPre <= 2, { flightNow, moves: mPost - mPre, frames: f1 - fPre });
   const calls = 2 + ANSWER.cited.length + 1;
   measured.reducedFrames = f1 - f0;
   step('T1: no flight, flare or trace — at most one frame per step (' + (f1 - f0) + ' frames for ' + calls + ' steps)', f1 - f0 <= calls + 2, f1 - f0);
-  step('T1: the camera jumped to the answer at once and stayed', JSON.stringify(c0) !== JSON.stringify(c1) && JSON.stringify(c1) === JSON.stringify(c2), { c0, c1, c2 });
+  step('T1: the camera jumped to the answer at once (no flight)', JSON.stringify(c0) !== JSON.stringify(c1) && Array.isArray(c2), { c0, c1, c2 });
   const rb = await badgeRects(rp);
   step('T1: the settled view is there at once with its 8 numbers', rb.length === 8, rb.length);
   await R.asleep();

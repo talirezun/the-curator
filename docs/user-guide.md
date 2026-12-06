@@ -4401,6 +4401,14 @@ too: *"1 quoted page is not on the map yet"*. Right after you install, or in a n
 has no picture yet: its head says *"Arranging your map of this domain…"* and the picture appears by
 itself a few seconds later; your answers and their Sources are not affected.
 
+**While an answer is written the map holds still**, so the numbers stay where they appear. Once the
+answer is finished the map makes **one short move** that fits every quoted page and its links into
+the open part of the map — clear of its head, its legend and the small whole-brain picture — and then
+holds still again until your next question or **Whole brain** (with *reduce motion* set on your
+computer it cuts there at once; any press or drag stops the move). **Connect two notes** fits its
+path the same way. If a quoted page is too far away to fit at a readable size, its number waits at
+the map's edge with a short dashed line pointing toward it.
+
 **Pressing a number** on the map, or a Sources row, opens that page in the right-side reader; Esc
 closes it and puts you back on the number you pressed. The map never replaces the Sources: they
 stay as text under every answer, map open or closed, and in full screen the answer's pages float

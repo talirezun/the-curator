@@ -266,6 +266,7 @@ try {
     if (same && next.badges.length >= 2) break;
   }
   step('mid-answer reading taken while the answer still streams', await page.evaluate(() => !!document.querySelector('.chat-send-btn-stop')));
+  const movesMid = await page.evaluate(() => Number(document.querySelector('#chat-map .cst').getAttribute('data-moves') || 0));
   const midBand = await band();
   step('mid-answer: the band says "writing the answer" and counts "so far"', /WRITING THE ANSWER/i.test(midBand) && /quoted so far/.test(midBand), midBand);
   step('★ T2 mid-answer: every provisional badge has its live Sources row with the same title', badgesMatchRows(mid), JSON.stringify(mid).slice(0, 500));
@@ -276,10 +277,10 @@ try {
   await delay(1500);
   let p = await pairs();
   step('★ T4 settled: the stage shows EXACTLY the final Sources, number for number', p.badges.length === p.rows.length && badgesMatchRows(p), JSON.stringify(p).slice(0, 500));
-  // by PAGE, not by number: the final numbering may renumber (T4), the page's place may not move
-  // a page ON ITS DOT keeps its place; one held at the edge follows the band's height (edgePlace)
-  const moved = mid.badges.filter((m) => { const s = p.badges.find((b) => b.title === m.title); return !s || m.hidden || s.hidden || m.edge || s.edge ? false : Math.abs(s.x - m.x) > 2 || Math.abs(s.y - m.y) > 2; });
-  step('★ T7b the pages numbered mid-answer stay where they were when the answer settles (±2 px; the camera does not move)', moved.length === 0 && mid.badges.length >= 2, JSON.stringify(moved));
+  // T7b + CN-19: nothing moves while the answer streams; ONE reframe once it settles
+  const movesEnd = await page.evaluate(() => Number(document.querySelector('#chat-map .cst').getAttribute('data-moves') || 0));
+  step('★ T7b + CN-19: no camera move from the first citation to the end, then exactly one (the reframe)', movesEnd - movesMid === 1, movesMid + ' → ' + movesEnd);
+  step('★ CN-19: after the reframe no quoted number is held at an edge', p.badges.length === 8 && p.badges.every((b) => !b.hidden && !b.edge), JSON.stringify(p.badges.map((b) => b.n + (b.edge ? 'E' : ''))));
   step('★ every quoted page keeps its number on the map (a far page sits on the edge, none hidden)', p.badges.length === 8 && p.badges.every((b) => !b.hidden), JSON.stringify(p.badges.map((b) => b.n + (b.hidden ? 'h' : ''))));
   const b5 = p.badges.find((b) => b.n === 5);
   const row5 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m.querySelector('[data-source-n="5"]'); return r ? r.innerText : ''; });

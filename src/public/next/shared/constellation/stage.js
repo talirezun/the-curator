@@ -521,8 +521,11 @@ export async function mountStage(el, o) {
     const dist = (rr / Math.tan(fov / 2)) * 1.8 / Math.min(1, aspect);
     return { pos: C.clone().add(dir.multiplyScalar(dist)), target: C };
   }
+  let moves = 0; // camera moves begun (a flight or an instant cut): the e2e counts them
   function flyTo(to, dur) {
     if (!G) return;
+    moves++;
+    root.setAttribute('data-moves', String(moves)); // the host's browser suite counts camera moves
     if (reducedNow() || tier === 'still' || !(dur > 0)) { G.camera.position.copy(to.pos); G.controls.target.copy(to.target); timing.flight = null; driver.wake(); return; }
     const fromPos = G.camera.position.clone(); const fromT = G.controls.target.clone();
     const mid = fromPos.clone().lerp(to.pos, 0.5); const lift = fromPos.distanceTo(to.pos) * 0.25;
@@ -530,6 +533,90 @@ export async function mountStage(el, o) {
     timing.flight = { t0: performance.now(), dur, fromPos, toPos: to.pos.clone(), mid, fromT, toT: to.target.clone() };
     driver.wake(dur);
   }
+  // ── ONE REFRAME AT THE END (owner, CN-19, 2026-12-06; bends CN-18) ────
+  // While an answer streams nothing moves. ONCE it settles, one short smooth
+  // move (REFRAME_MS; any input stops it; reduced motion: an instant cut)
+  // fits every quoted page, its links and via pages inside the FREE area —
+  // clear of the head band, the legend, the inset and the screen's edges — so
+  // no quoted number is held at an edge in the normal case (labels.js
+  // edgePlace stays the fallback when they cannot fit at a readable size).
+  // Connect's path gets the same fit when drawn. Then nothing moves until the
+  // next question or Whole brain.
+  const REFRAME_MS = 450;
+  /** The free area in stage pixels: bands touching the top or the bottom
+   *  (the head, the legend, the inset) are cut off; a margin for the titles. */
+  function freeArea() {
+    const { w, h } = stageRect();
+    let top = 16; let bottom = h - 16;
+    for (const o of obstacles()) {
+      if (o.y0 <= 24) top = Math.max(top, o.y1 + 10);
+      else if (o.y1 >= h - 24) bottom = Math.min(bottom, o.y0 - 10);
+    }
+    return { x0: 16, y0: top, x1: w - 16, y1: Math.max(top + 40, bottom), w, h };
+  }
+  /** The camera that fits `gs` (indices) inside the free area, or null. */
+  function fitCamera(gs) {
+    if (!G || !gs.length) return null;
+    const fr = freeArea();
+    const titleRoom = 150; // titles sit beside their numbers: keep room for them
+    const box = { x0: fr.x0 + titleRoom, x1: fr.x1 - titleRoom, y0: fr.y0 + 44, y1: fr.y1 - 44 };
+    if (box.x1 - box.x0 < 80 || box.y1 - box.y0 < 80) return null;
+    const pts = gs.map((g) => new THREE.Vector3(D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]));
+    const cam = G.camera.clone();
+    const mn = new THREE.Vector3(Infinity, Infinity, Infinity); const mx = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
+    for (const p of pts) { mn.min(p); mx.max(p); }
+    const target = mn.clone().add(mx).multiplyScalar(0.5);
+    const dir = G.camera.position.clone().sub(G.controls.target); if (dir.lengthSq() < 1) dir.set(0, 0.4, 1); dir.normalize();
+    const radius = Math.max(30, mx.distanceTo(mn) / 2);
+    const place = (d) => { cam.position.copy(target).add(dir.clone().multiplyScalar(d)); cam.lookAt(target); cam.updateMatrixWorld(); };
+    const bboxAt = (d) => {
+      place(d);
+      let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
+      for (const p of pts) {
+        const v = p.clone().project(cam);
+        if (v.z > 1 || v.z < -1) return null;
+        const x = (v.x + 1) / 2 * fr.w; const y = (1 - v.y) / 2 * fr.h;
+        bx0 = Math.min(bx0, x); bx1 = Math.max(bx1, x); by0 = Math.min(by0, y); by1 = Math.max(by1, y);
+      }
+      return { bx0, bx1, by0, by1 };
+    };
+    const inBox = (b) => b && b.bx0 >= box.x0 && b.bx1 <= box.x1 && b.by0 >= box.y0 && b.by1 <= box.y1;
+    // 1 · back away from the centre of the shape until it fits (moving away
+    //     only ever shrinks the picture toward the screen's middle)
+    let dist = radius * 1.2;
+    let b = bboxAt(dist);
+    for (let k = 0; k < 60 && !inBox(b); k++) { dist *= 1.12; b = bboxAt(dist); }
+    if (!inBox(b)) return null;
+    // 2 · centre it in the free area, then make sure it still fits
+    const wpp = (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / fr.h;
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    const shifted = target.clone().add(right.multiplyScalar(((b.bx0 + b.bx1) / 2 - (box.x0 + box.x1) / 2) * wpp)).sub(up.multiplyScalar(((b.by0 + b.by1) / 2 - (box.y0 + box.y1) / 2) * wpp));
+    const keep = target.clone(); target.copy(shifted);
+    let b2 = bboxAt(dist);
+    for (let k = 0; k < 20 && !inBox(b2); k++) { dist *= 1.06; b2 = bboxAt(dist); }
+    if (!inBox(b2)) { target.copy(keep); b2 = bboxAt(dist); }
+    lastFit = { box, dist: Math.round(dist), n: pts.length };
+    if (dist > WORLD * 8) return null; // not at a readable size: edge-holding stays the fallback
+    return { pos: target.clone().add(dir.multiplyScalar(dist)), target };
+  }
+  let fitKey = null; let lastFit = null;
+  /** The one reframe after an answer settles (or a path is drawn). Once per set. */
+  function reframeOnce(gs, key) {
+    if (!G || tier === 'still' || !gs.length || key === fitKey) return;
+    fitKey = key;
+    const to = fitCamera(gs);
+    if (!to) return;
+    timing.framed = true;
+    flyTo(to, REFRAME_MS); // reduced motion: an instant cut (flyTo)
+  }
+  /** The answer's shape: quoted pages, the via pages and both ends of every lit link. */
+  function shapeGis() {
+    const s0 = new Set(st.view === 'connect' ? st.steps.map(giOf).filter((g) => g != null) : quotedGis());
+    for (const g of shape.via || []) s0.add(g);
+    for (const e of shape.edges || []) { s0.add(e[0]); s0.add(e[1]); }
+    return [...s0];
+  }
+
   function fadeTo(v, dur) {
     if (!G) return;
     if (reducedNow() || tier === 'still') { G.U.uFade.value = v; timing.fade = null; return; }
@@ -888,7 +975,7 @@ export async function mountStage(el, o) {
   // ── the public API ─────────────────────────────────────────────────────
   function resetAnswer() {
     st.read = []; st.readRefs = []; st.readCount = 0; st.quoted = new Map(); st.unlinked = new Set(); st.steps = []; st.bridgeAt = []; shape = { edges: [], via: [], unlinked: [] };
-    prevPlace = {}; stillPrev = {};
+    prevPlace = {}; stillPrev = {}; fitKey = null;
     if (G) { G.flare.fill(-100); G.flareAttr.needsUpdate = true; }
     timing.framed = false;
   }
@@ -962,6 +1049,9 @@ export async function mountStage(el, o) {
     if (G) {
       applyLit(reducedNow() ? -1 : traceStart());
       if (!timing.framed) frameAnswer(quotedGis().length ? quotedGis() : st.read);
+      // CN-19: the one reframe, now that the answer is final
+      const gs = shapeGis();
+      reframeOnce(gs, 'a:' + st.domain + ':' + quotedGis().join(','));
     }
     paint();
     if (!probed) { probed = true; setTimeout(() => { if (!destroyed && !timing.flight) startProbe(); else probeLater(); }, 0); }
@@ -978,7 +1068,10 @@ export async function mountStage(el, o) {
     if (G) {
       applyLit(traceStart());
       const gs = st.steps.map((s2) => giOf(s2)).filter((g) => g != null);
-      timing.framed = false; frameAnswer(gs, true);
+      timing.framed = true; fitKey = null;
+      // CN-19: the path fitted into the free area (the same fit as an answer)
+      const ok = fitCamera(gs);
+      if (ok) { fitKey = 'c:' + gs.join(','); flyTo(ok, MOTION.flight); } else { timing.framed = false; frameAnswer(gs, true); }
     }
     paint();
   }
@@ -1086,7 +1179,7 @@ export async function mountStage(el, o) {
     debug() {
       return {
         frames: driver.frames, awake: driver.isAwake, reduced: driver.reduced, tier, lighter, renderer: env.renderer,
-        probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming,
+        probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming, moves, lastFit,
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
       };
