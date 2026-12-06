@@ -2771,7 +2771,8 @@ export function handoffsTimeline(resp, o = {}) {
   const lb = r.partial === true ? 'at least ' : '';
   const aside = o.pro
     ? [lb + plural(total, 'save'), plural(harnesses, 'agent harness', 'agent harnesses'), plural(computers, 'computer')].join(' · ')
-    : [dayLabel(from) + ' – ' + dayLabel(now), lb + plural(total, 'save')].join(' · ');
+    // Cold gate 9: Simple says the same counts as Pro (its date range first).
+    : [dayLabel(from) + ' – ' + dayLabel(now), lb + plural(total, 'save'), plural(harnesses, 'agent harness', 'agent harnesses'), plural(computers, 'computer')].join(' · ');
   const perDay = Array.isArray(r.perDay) && r.perDay.length && r.perDay.length <= 31
     ? r.perDay.map((d) => ({ label: dayLabel(Date.parse(d.date + 'T12:00:00')).replace(/ \w+$/, ''), n: Number.isInteger(d.count) ? d.count : 0 }))
     : null;

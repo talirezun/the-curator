@@ -612,10 +612,14 @@ export function presenceModel(p, o = {}) {
   const here = all.filter((h) => !(h.kind === 'chat-app' && chatOf.has(h.id)));
   const idleIn = (Array.isArray(p.hereIdle) ? p.hereIdle : []).filter((h) => h && str(h.label));
   // N-4 gate amendment: a harness open now is in use — never under "Set up later".
-  const rows = here.filter((h) => presenceStateOf(h) !== 'set-up-later' || isOpen(h)).concat(idleIn.filter(isOpen));
-  const later = idleIn.filter((h) => !isOpen(h)).concat(here.filter((h) => presenceStateOf(h) === 'set-up-later' && !isOpen(h)));
+  // Fix round 1 (cold gate 8): the Claude app whose chat was used here lately is
+  // never "Set up later" — it is a quiet row, "its chat only" (never a need).
+  const chatOnly = (h) => !isOpen(h) && h.id === 'claude-desktop' && h.chat && str(h.chat.lastUsedAt);
+  const rows = here.filter((h) => presenceStateOf(h) !== 'set-up-later' || isOpen(h) || chatOnly(h)).concat(idleIn.filter((h) => isOpen(h) || chatOnly(h)));
+  const later = idleIn.filter((h) => !isOpen(h) && !chatOnly(h)).concat(here.filter((h) => presenceStateOf(h) === 'set-up-later' && !isOpen(h) && !chatOnly(h)));
   const chips = rows.map((h) => {
-    const chat = h.kind === 'chat-app';
+    const only = chatOnly(h);
+    const chat = h.kind === 'chat-app' || only;
     const st = presenceStateOf(h);
     const state = chat ? 'chat' : (st === 'set-up-later' || (st === 'used' && h.openNow === true) ? 'open-now' : st);
     const age = str(h.lastUsedAt) ? fmtAge(h.lastUsedAt, now) : null;
@@ -628,7 +632,7 @@ export function presenceModel(p, o = {}) {
     return {
       id: h.id, label: h.label, chat, state, live: state === 'in-use-now', open: state === 'open-now',
       mono: monogram(h.id, h.label),
-      line: chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
+      line: only ? 'its chat only' : chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
       sub: chatAge ? PRESENCE_WORDS.chatLine + ' ' + chatAge : '',
       used: state === 'used' && age ? withAge(USED, age) : '',
       // Open rows by when they opened, the rest by their last call.

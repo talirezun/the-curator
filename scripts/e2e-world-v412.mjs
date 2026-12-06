@@ -187,6 +187,7 @@ try {
   // v4.13.0 (N-6) retires E3's "CA chat chip": the Claude app is ONE row (its Code tab; its chat a
   // sub-line, never its own chip). In this world its only use is chat, so it is named once, set up later.
   step('h1 N-6 (was E3): the Claude app is named ONCE on Home — never a chat chip of its own', (h.here.match(/Claude app/g) || []).length === 1, h.here);
+  step('h1 gate 8: the Claude app whose chat was used lately is "its chat only", never under Set up later', /Claude app\s*its chat only/.test(h.here) && !/Set up later here:[^]*Claude app/.test(h.here), h.here);
   step('h1 E2: no "log covers less than 14 days" footnote', !/covers less than 14 days/.test(h.body));
   step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
