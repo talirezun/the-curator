@@ -376,7 +376,9 @@ try {
   await press('#chat-map-list-hide', 0, true);
   step('Hide list leaves a tab "Sources · N"', await page.evaluate(() => /^Sources · \d+$/.test((document.getElementById('chat-map-list-show') || {}).textContent || '')));
   await press('#chat-map-list-show', 0, true);
-  await key('Escape', 'Escape', 27);
+  // leave full screen by its own button (Esc first steps back on the map)
+  await press('#chat-map-full', 0, true);
+  await until('the split again', () => document.documentElement.getAttribute('data-chat-map') === 'split', null, 5000);
   await delay(400);
 
   // ── m8: 760 with the map off beside 500 with it on — the right half is above; the phone ──

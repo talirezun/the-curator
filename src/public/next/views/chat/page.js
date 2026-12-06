@@ -301,7 +301,7 @@ export function mapHeadHtml(o) {
   // (Save ▾ in Ask's head is the one door, ASK-2); "Leave full screen" carries
   // its key as a key hint.
   const btn = (id, ic, label) => button({ kind: 'secondary', size: 'sm', icon: ic, label, id });
-  const leave = button({ kind: 'secondary', size: 'sm', label: MAP_WORDS.leaveFull, id: 'chat-map-full', attrs: { 'aria-keyshortcuts': 'Escape' } })
+  const leave = button({ kind: 'secondary', size: 'sm', label: String(MAP_WORDS.leaveFull).replace(/\s*·\s*Esc$/, ''), id: 'chat-map-full', attrs: { 'aria-keyshortcuts': 'Escape' } })
     .replace(/<\/button>$/, '<kbd class="chp-kbd" aria-hidden="true">Esc</kbd></button>');
   // The band is three rows (ASK, map chrome): the kicker and headline with the
   // buttons, then the question picker; the stage's tool bar is the third.

@@ -629,8 +629,8 @@ section('§6 KEYBOARD — Esc leaves full screen (never under the reader); a bad
   await flush();
   await askOnce(w);
   w.ctl.setFull(true);
-  ok(w.doc.activeElement === w.doc.getElementById('chat-map-full') && /Leave full screen · Esc/.test(w.doc.getElementById('chat-map-full').textContent),
-    'Full screen moves focus to "Leave full screen · Esc"');
+  ok(w.doc.activeElement === w.doc.getElementById('chat-map-full') && /Leave full screen\s*Esc/.test(w.doc.getElementById('chat-map-full').textContent) && w.doc.getElementById('chat-map-full').getAttribute('aria-keyshortcuts') === 'Escape',
+    'Full screen moves focus to "Leave full screen" with its Esc key hint (Amendment 6: a kbd, aria-keyshortcuts)');
   w.doc.querySelector('.reader-scrim').setAttribute('class', 'reader-scrim open');
   w.doc.keydown('Escape');
   ok(w.ctl.isFull, '★ Esc with the reader open closes the reader only (the map stays full screen)');

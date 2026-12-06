@@ -12,7 +12,9 @@
      With the split, it sits under the app banner (--ask-head-top). */
   position: sticky;
   top: var(--ask-head-top);
-  z-index: 4;
+  /* over the thread, UNDER the sticky composer (z 3): on a short screen the
+     composer never slides beneath the head (e2e-chat 375 px) */
+  z-index: 2;
   width: 100%;
   max-width: 780px;
   margin: 0 auto;
@@ -438,6 +440,11 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 @container ask (max-width: 639px) {
   .chp-head { padding: 14px 0 10px; }
   .chp-qline:not([hidden]) { display: block; }
+}
+/* a phone's column: the head scrolls with the thread — a sticky head and a
+   sticky composer together would leave a short screen no room (e2e-chat 375 px) */
+@media (max-width: 600px) {
+  .chp-head { position: relative; top: auto; }
 }
 
 /* ASK-17: with the split up, the app banner stays full width above Ask and
