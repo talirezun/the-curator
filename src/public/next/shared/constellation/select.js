@@ -17,7 +17,8 @@
  *   · applyChange — replace / add / remove / toggle, as a NEW set;
  *   · createUndo — the stack ⌘Z steps back through (one entry per change);
  *   · neighboursOf — "+ Select their links": every page one link away;
- *   · simplifyPath — the lasso's points, thinned while it is drawn.
+ *   · simplifyPath — the lasso's points, thinned while it is drawn;
+ *   · lassoPolygon — a lasso drawn straight is a box (the rectangle a diagonal drag spans).
  *
  * scripts/test-constellation-select.js proves every rule on plain numbers
  * (T7: drop the visibility rule and a page under dust is taken).
@@ -183,6 +184,25 @@ export function simplifyPath(points, px = 3) {
   const last = points && points[points.length - 1];
   if (last && out.length && (out[out.length - 1][0] !== last[0] || out[out.length - 1][1] !== last[1])) out.push([last[0], last[1]]);
   return out;
+}
+
+/** The area a closed path encloses (shoelace, absolute). */
+export function polygonArea(poly) {
+  let a = 0;
+  for (let i = 0, j = (poly || []).length - 1; i < (poly || []).length; j = i++) a += (poly[j][0] + poly[i][0]) * (poly[j][1] - poly[i][1]);
+  return Math.abs(a) / 2;
+}
+/** "A lasso drawn straight is a box" (CN-24.1): a path that encloses less than
+ *  STRAIGHT_SHARE of its bounding box is read as that box (a diagonal drag
+ *  takes the rectangle it spans); any other path is the free-form shape. */
+export const STRAIGHT_SHARE = 0.15;
+export function lassoPolygon(points) {
+  const pts = points || [];
+  if (pts.length < 2) return [];
+  const b = polyBox(pts);
+  const boxArea = (b.x1 - b.x0) * (b.y1 - b.y0);
+  if (pts.length < 3 || polygonArea(pts) < STRAIGHT_SHARE * boxArea) return [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
+  return pts;
 }
 
 /** The length of a path in px (a lasso shorter than LASSO_MIN_PX is a click). */

@@ -86,12 +86,11 @@ import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNav
 import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
-import { lassoHits, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
+import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
 import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, layersOnCount, maskOf, bit, hasBit, kindCode, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
 import { selectCardHtml } from './select-card.js';
 import { layersPanelHtml } from './layers-panel.js';
 import { segmented, wireSegmented } from '../tabs.js';
-import { mountListbox, isListboxOpen, closeAllListboxes } from '../listbox.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
 import { IDENTITY_PALETTE } from '../identity-palette.js';
 import { button, iconButton } from '../button.js';
@@ -477,7 +476,7 @@ export async function mountStage(el, o) {
     const score = new Float64Array(N); for (let g = 0; g < N; g++) score[g] = linksIn[g] >= 0 ? linksIn[g] : deg[g];
     Object.assign(D, { domains, N, pos, dom, hub, deg, linksIn, title, kind, path, adj, refIndex, titleCount, rank: rankWithin(dom, score, N), ready: true });
     nav.sel = null; nav.nbrs = []; nav.hover = null; nav.hoverNbrs = []; nav.focusPage = null; nav.kdom = null; nav.placed = []; nav.prev = {};
-    titleW.clear(); proj.key = '';
+    titleW.clear(); proj.key = ''; pageOptions = null; selBoxEl._html = '';
     // the undo stack holds page indices of the old table: it starts again
     sel.undo.clear();
     computeMarks();
@@ -603,7 +602,7 @@ export async function mountStage(el, o) {
         ' float s = size * (1.15 + L * 1.6 + f * 3.0) * mix(uRestSize, 1.0, max(uFade, L)); float ps = clamp(s * uScale / -mv.z, 1.6 * mix(uRestSize, 1.0, uFade), mix(16.0, 90.0, max(L, f)));\n' +
         ' float sel = on(2.0); float most = on(16.0); float orph = on(32.0); float rec = max(on(64.0), on(128.0)); float nw = on(512.0);\n' +
         ' float ringed = max(max(sel, most), max(max(orph, rec), max(nw, tonly)));\n' +
-        ' float full = ringed > 0.5 ? max(ps * 2.3, sel > 0.5 || rec > 0.5 || nw > 0.5 ? 20.0 : 15.0) : ps;\n' +
+        ' float full = ringed > 0.5 ? max(ps + 14.0, sel > 0.5 || rec > 0.5 || nw > 0.5 ? 20.0 : 15.0) : ps;\n' +
         ' gl_PointSize = full; vDot = ps / full; vKind = bitOf(uMask, 2048.0) > 0.5 ? kind : 0.0; vM = vec4(sel, most, orph, rec); vM2 = vec2(tonly, nw);\n' +
         ' vec3 dust = mix(color, vec3(0.62, 0.66, 0.8), 0.4);\n' +
         ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(1.0), 0.12 * L + 0.45 * f);\n' +
@@ -620,7 +619,7 @@ export async function mountStage(el, o) {
         ' float a = (pow(core, 2.5) * 0.9 + smoothstep(0.35, 0.0, sd) * 0.6) * vA;\n' +
         ' if (vM2.x > 0.5) a = smoothstep(0.5, 0.72, sd) * (1.0 - smoothstep(0.86, 1.05, sd)) * max(vA, 0.85);\n' +   // sent by its title only: hollow
         ' vec3 col = vC * a; float w = 0.0; float g = 0.0;\n' +
-        ' if (vM.x > 0.5) w += ringA(d, 0.86, 0.13);\n' +                                                             // the selection: a white ring
+        ' if (vM.x > 0.5) w += 0.8 * ringA(d, 0.86, 0.1);\n' +                                                             // the selection: a white ring
         ' if (vM.w > 0.5 || vM2.y > 0.5) { w += 0.8 * ringA(d, 0.66, 0.08); w += 1.0 - smoothstep(0.02, 0.05, min(seg(pc, vec2(0.17, -0.27), vec2(0.23, -0.21)), seg(pc, vec2(0.23, -0.21), vec2(0.33, -0.33)))); }\n' + // added recently / new: ring + tick
         ' if (vM.y > 0.5) g += step(0.0, sin(atan(pc.y, pc.x) * 8.0)) * ringA(d, 0.56, 0.08);\n' +                     // most linked: dashed
         ' if (vM.z > 0.5) g += 0.85 * ringA(d, 0.47, 0.08);\n' +                                                       // nothing links here: grey
@@ -1191,7 +1190,8 @@ export async function mountStage(el, o) {
     }
     const lm = [];
     // CN-25: the Domains layer — names, and their counts at the wide view (or with Added recently on)
-    const counted = layers.domains && countsShown(layers, nav.where ? nav.where.level : 'brain');
+    // (an answer's view is not the wide view: its counts only with Added recently on)
+    const counted = layers.domains && countsShown(layers, st.view === 'brain' && nav.where ? nav.where.level : 'answer');
     const recentBy = layers.recent === 'month' ? marks.monthBy : marks.weekBy;
     let anyRecentLine = false;
     if (layers.domains) for (const d of D.domains) {
@@ -1300,14 +1300,15 @@ export async function mountStage(el, o) {
       const tanH = Math.tan((cam.fov * Math.PI) / 360);
       // ONE label budget (CN-25.5): quoted (placed already) > selected > focus > most linked;
       // the Titles layer off keeps only the selection's and the focus's titles
-      const scale = !layers.titles ? 0 : viewOf(layers) === 'everything' ? 1.4 : 1;
+      // (an answer not yet explored: only the selection's and the focus's titles join its own)
+      const scale = !layers.titles || !(st.view === 'brain' || nav.explored) ? 0 : viewOf(layers) === 'everything' ? 1.4 : 1;
       const cands = semanticCandidates({
         N: D.N, sx: p.sx, sy: p.sy, depth: p.depth, rank: D.rank, dom: D.dom, count: D.domains.map((d) => (d.nodes ? d.nodes.length : 0)),
         pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, always, selected: sel.set, allowanceScale: scale, skip, limit: 500,
       }).map((c) => ({ id: c.g, x: c.x, y: c.y, w: navW(c.g), h: 20 }));
       const obs = obstacles().filter((o) => o.x1 - o.x0 > 0);
       const base = titleBudget(w, h);
-      const budget = layers.titles ? titleBudgetFor(base, layers) : Math.min(base, sel.set.size + always.size);
+      const budget = scale > 0 ? titleBudgetFor(base, layers) : Math.min(base, sel.set.size + always.size);
       const res = placeNavLabels({ cands, reserved: reserved.concat(obs, cardRects()), lines, width: w, height: h, budget, prev: nav.prev, margin: 6 });
       nav.prev = res.prev; placed = res.placed;
     }
@@ -1580,13 +1581,14 @@ export async function mountStage(el, o) {
   }
   function lassoHitsNow(pts) {
     const { w, h } = stageRect(); projectAll(G.camera, w, h);
-    return lassoHits({ poly: pts, N: D.N, sx: proj.sx, sy: proj.sy, depth: proj.depth, width: w, height: h, visible: lassoVisible() });
+    return lassoHits({ poly: lassoPolygon(pts), N: D.N, sx: proj.sx, sy: proj.sy, depth: proj.depth, width: w, height: h, visible: lassoVisible() });
   }
   function drawLasso() {
     const L = sel.lasso;
     if (!L) { lassoEl.innerHTML = ''; lassoLabelEl.hidden = true; return; }
     const { w, h } = stageRect();
-    const d = L.pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ') + (L.pts.length > 2 ? ' Z' : '');
+    const poly = lassoPolygon(L.pts); // drawn as it is read: a straight drag shows its box
+    const d = poly.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ') + (poly.length > 2 ? ' Z' : '');
     let svg = '<path class="cst-lasso-path" d="' + d + '"/>';
     const hits = L.hits.length > 600 ? L.hits.slice(0, 600) : L.hits;
     for (const g of hits) svg += '<circle class="cst-lasso-hit" cx="' + proj.sx[g].toFixed(1) + '" cy="' + proj.sy[g].toFixed(1) + '" r="6"/>';
@@ -1682,6 +1684,15 @@ export async function mountStage(el, o) {
 
   // ── the selection card: helpers, Add pages…, Undo, Clear ────────────────
   let pageOptions = null; let addSeq = 0;
+  // the kit listbox (shared/listbox.js) imports the app shell, so it is loaded
+  // only inside the app (a bare host page — the browser suites' — has none:
+  // there "Add pages…" is not drawn, and the helpers and the lasso still are)
+  let LB = null;
+  if (typeof document !== 'undefined' && document.getElementById('view-root')) {
+    import('../listbox.js').then((m) => { LB = m; selBoxEl._html = ''; drawSelBox(); }).catch(() => { LB = null; });
+  }
+  const isListboxOpen = () => !!(LB && LB.isListboxOpen());
+  const closeAllListboxes = () => { if (LB) LB.closeAllListboxes(); };
   function helperCounts() {
     const hp = { answer: 0, readNotQuoted: 0, links: 0, path: 0 };
     if (st.view === 'answer') {
@@ -1710,10 +1721,10 @@ export async function mountStage(el, o) {
     if (!pageOptions) pageOptions = pageList().map((r) => ({ value: refKey(r.domain, r.path), label: r.title, detail: r.label }));
     const cfg = { id: 'cst-add-' + (selBoxEl._uid || (selBoxEl._uid = ++addSeq + '-' + Math.floor(Math.random() * 1e6))), options: pageOptions, placeholder: W.SELECTION.addPages, triggerText: W.SELECTION.addPages, ariaLabel: W.SELECTION.addLabel, menuClass: 'cst-add-menu',
       onChange: (v) => { const k = String(v); const i = k.indexOf(':'); setSelectionRefs([{ domain: k.slice(0, i), path: k.slice(i + 1) }], { origin: 'map-search', add: true }); } };
-    const html = selectCardHtml({ count: selCount(), byDomain: byDomainOf(), helpers: helperCounts(), canUndo: sel.undo.size > 0, listbox: cfg });
+    const html = selectCardHtml({ count: selCount(), byDomain: byDomainOf(), helpers: helperCounts(), canUndo: sel.undo.size > 0, addHtml: LB ? LB.renderListboxHtml(cfg) : '' });
     if (selBoxEl._html === html) return;
     selBoxEl._html = html;
-    keepFocusIn(selBoxEl, () => { selBoxEl.innerHTML = html; mountListbox(cfg); });
+    keepFocusIn(selBoxEl, () => { selBoxEl.innerHTML = html; if (LB) LB.mountListbox(cfg); });
     // under the head band, on the right (an obstacle for the titles)
     selBoxEl.style.top = navEl.style.top || '12px';
   }
