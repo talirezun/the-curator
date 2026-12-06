@@ -176,6 +176,8 @@ section('§3 NEVER-HIDE: the answer body, Simple and Pro, through the parity gua
     ok(/\$0\.0048/.test(face(h)), '★ ' + mode + ': the cost is on the face');
     ok(/1 page that matched was left out for space/.test(face(h)), '★ ' + mode + ': the left-out line is on the FACE (the read row\'s second line), not only in the drawer');
     ok(/stands alone/.test(face(h)), '★ ' + mode + ': "stands alone" is on the face');
+    ok(/class="answer-cost-fig" data-never-pro>\$0\.0048</.test(h) && /class="answer-read-left" data-never-pro>/.test(h),
+      mode + ': the cost figure and the left-out line carry data-never-pro (the parity guard reads them)');
   }
   ok(/Cost \$0\.0048/.test(face(simple)) && !/Flash Lite/.test(face(simple)), 'Simple: "Cost $0.0048", no model');
   ok(/Flash Lite 3\.5 · 1\.9 s · \$0\.0048/.test(face(pro)), 'Pro: "Flash Lite 3.5 · 1.9 s · $0.0048"', face(pro).slice(-80));
