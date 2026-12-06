@@ -269,7 +269,8 @@ marker; **nothing** for MCP settings, skills and hooks, which are set up on each
          ↓
 3. Chat with your knowledge — multi-turn, cited answers, streamed as they
    are written, saved threads; the Map beside Ask lights the pages each
-   answer read and quoted, with the same numbers as its Sources
+   answer read and quoted, with the same numbers as its Sources; select
+   pages on the map to ask about only those, and keep the research as a page
          ↓
 4. Open Obsidian → explore the auto-colored visual knowledge graph
          ↓
