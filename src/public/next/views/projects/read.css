@@ -35,20 +35,13 @@
 .rd-doc h1, .rd-doc h2, .rd-doc h3 { color: var(--text); }
 .rd-pre { margin: 0; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; font: var(--weight-regular) var(--text-sm)/1.5 var(--font-mono); color: var(--text-2); max-height: 40vh; overflow: auto; }
 .rd-doors, .rd-brains { border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-.rd-doors .kit-row + .kit-row, .rd-brains .kit-row + .kit-row { border-top: 1px solid var(--border-subtle); }
+.rd-item + .rd-item { border-top: 1px solid var(--border-subtle); }
 .rd-field { display: grid; gap: var(--space-2); }
 .rd-label { font: var(--weight-medium) var(--text-sm)/1.3 var(--font-sans); color: var(--text-2); }
 .rd-input { height: 32px; padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text); font: var(--weight-regular) var(--text-md)/1 var(--font-sans); }
-.rd-err { margin: 0; color: var(--danger-text); font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); }
 .rd-keys { margin: 0; font: var(--weight-regular) var(--text-sm)/1.3 var(--font-sans); color: var(--text-3); }
 .rd-pick { display: grid; gap: var(--space-2); }
 .rd-pick-sub { font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-3); }
 .rd-opt { display: grid; gap: 2px; }
 .rd-opt-name { color: var(--text); }
 .rd-opt-hint { font-size: var(--text-sm); color: var(--text-3); }
-
-/* The always-read foundational documents in the picture (m6): violet, not a
-   page-type colour (B-20 keeps type colours out of pictures). The part is
-   drawn with the kit's `concept` tone; this picture alone repaints it. */
-.rd-picture .kit-stack-concept { fill: var(--brain-you); }
-.rd-picture .kit-stack-sw.kit-stack-concept { background: var(--brain-you); }

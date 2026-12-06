@@ -29,6 +29,7 @@ import { renderMarkdown } from './markdown.js';
 import { segmented } from './tabs.js';
 import { button } from './button.js';
 import { fmtCount } from './format.js';
+import { notice } from './notice.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -230,9 +231,9 @@ export function mdEditorHtml(o) {
     + '<span class="md-ed-gauge' + (st.over ? ' is-over' : '') + '" aria-hidden="true"><span style="width:' + barW.toFixed(1) + '%"></span></span>'
     + '<span class="md-ed-pct" id="' + id + '-pct">' + esc(mw.pct) + '</span>'
     + '<span class="md-ed-dirty" id="' + id + '-dirty"' + (x.dirty ? '' : ' hidden') + '><span class="md-ed-dot" aria-hidden="true"></span>changes not saved</span></div>'
-    + '<div class="md-ed-over" id="' + id + '-over" role="alert"' + (over ? '' : ' hidden') + '>'
-    + (over ? '<strong>' + esc(over.title) + '.</strong> ' + esc(over.line) : '') + '</div>'
-    + (x.error ? '<div class="md-ed-error" role="alert" id="' + id + '-error"><strong>Not saved.</strong> ' + esc(x.error) + '</div>' : '')
+    + '<div class="md-ed-over" id="' + id + '-over"' + (over ? '' : ' hidden') + '>'
+    + (over ? notice({ tone: 'error', title: over.title, line: over.line }) : '') + '</div>'
+    + (x.error ? '<div class="md-ed-error" id="' + id + '-error">' + notice({ tone: 'error', title: 'Not saved.', line: x.error }) + '</div>' : '')
     + ask + '</div>';
 }
 
@@ -307,7 +308,7 @@ export function mountMdEditor(root, opts) {
     const ov = $('-over');
     if (ov) {
       ov.hidden = !st.over;
-      if (st.over) { const w = overSizeWords(st, { noun: o.noun }); ov.innerHTML = '<strong>' + esc(w.title) + '.</strong> ' + esc(w.line); } else ov.innerHTML = '';
+      if (st.over) { const w = overSizeWords(st, { noun: o.noun }); ov.innerHTML = notice({ tone: 'error', title: w.title, line: w.line }); } else ov.innerHTML = '';
     }
     const d = $('-dirty'); if (d) d.hidden = !dirty();
     if (typeof o.onDirty === 'function') o.onDirty(dirty(), st);

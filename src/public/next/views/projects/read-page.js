@@ -105,7 +105,7 @@ export function editorBody(o) {
 export function newDocFields(o) {
   return '<div class="rd-field"><label class="rd-label" for="rd-new-title">Title</label>'
     + '<input class="rd-input" id="rd-new-title" type="text" autocomplete="off" value="' + esc(o.title || '') + '" placeholder="Conventions"></div>'
-    + (o.slugError ? '<p class="rd-err" role="alert">' + esc(o.slugError) + '</p>' : '');
+    + (o.slugError ? notice({ tone: 'error', title: 'Not a usable title.', line: o.slugError }) : '');
 }
 
 /** The At start picker of one document (the shared listbox). */
@@ -177,7 +177,7 @@ export const ADD_DOORS = Object.freeze([
   Object.freeze({ id: 'draft', icon: 'copy', title: ASK_AGENT_DRAFT, meta: 'Copies a request for your agent harness to write the missing documents. The Curator sends nothing.' }),
 ]);
 export function addDocumentBody() {
-  return '<div class="rd-doors" data-rd-doors>' + ADD_DOORS.map((d) => row({ id: 'door:' + d.id, icon: d.icon, title: d.title, meta: d.meta, opens: true, wrap: true, targetId: 'rd-door-' + d.id })).join('') + '</div>';
+  return '<div class="rd-doors" data-rd-doors>' + ADD_DOORS.map((d) => '<div class="rd-item">' + row({ id: 'door:' + d.id, icon: d.icon, title: d.title, meta: d.meta, opens: true, wrap: true, targetId: 'rd-door-' + d.id }) + '</div>').join('') + '</div>';
 }
 
 /** Ask your agent to draft them: what it does, the request, one Copy. */
@@ -197,9 +197,9 @@ export function brainsBody(o) {
   if (o.error) out.push(notice({ tone: 'error', title: 'The brains were not changed.', line: String(o.error) }));
   out.push('<p class="rd-line">An agent harness searches these when a task needs them. They are never read at the start, so they add nothing to the picture above.</p>');
   const can = !o.readonly && o.brains.length > 1;
-  out.push('<div class="rd-brains">' + o.brains.map((b) => row({ id: 'brain:' + b.slug, icon: b.team ? 'team' : 'you', title: b.name,
+  out.push('<div class="rd-brains">' + o.brains.map((b) => '<div class="rd-item">' + row({ id: 'brain:' + b.slug, icon: b.team ? 'team' : 'you', title: b.name,
     meta: [b.team ? 'Team’s brain' : 'Your brain', b.pages === null ? null : fmtCount(b.pages) + (b.pages === 1 ? ' page' : ' pages'), 'searched when needed'].filter(Boolean).join(' · '),
-    action: can ? { label: o.busy === b.slug ? 'Removing…' : 'Remove', attrs: { 'data-rd-brain-remove': b.slug, 'aria-label': 'Remove ' + b.name } } : undefined })).join('') + '</div>');
+    action: can ? { label: o.busy === b.slug ? 'Removing…' : 'Remove', attrs: { 'data-rd-brain-remove': b.slug, 'aria-label': 'Remove ' + b.name } } : undefined }) + '</div>').join('') + '</div>');
   if (o.defaulted) out.push(drawerNote('Nothing chosen yet, so this project searches its own brain.'));
   return out.join('');
 }
@@ -207,9 +207,9 @@ export function brainsBody(o) {
 /** Add a brain…: two groups, Your brain · Team’s brain (the Shared Brains you are in). */
 export function addBrainBody(o) {
   const grp = (label, list, team, empty) => drawerSection({ label, body: list.length
-    ? '<div class="rd-brains">' + list.map((b) => row({ id: 'add:' + b.slug, icon: team ? 'team' : 'you', title: b.name,
+    ? '<div class="rd-brains">' + list.map((b) => '<div class="rd-item">' + row({ id: 'add:' + b.slug, icon: team ? 'team' : 'you', title: b.name,
       meta: (b.pages === null ? '' : fmtCount(b.pages) + (b.pages === 1 ? ' page' : ' pages') + ' · ') + 'searched when needed, not read at the start',
-      action: { label: o.busy === b.slug ? 'Adding…' : 'Add', attrs: { 'data-rd-brain-add': b.slug, 'aria-label': 'Add ' + b.name } } })).join('') + '</div>'
+      action: { label: o.busy === b.slug ? 'Adding…' : 'Add', attrs: { 'data-rd-brain-add': b.slug, 'aria-label': 'Add ' + b.name } } }) + '</div>').join('') + '</div>'
     : drawerNote(empty) });
   return (o.error ? notice({ tone: 'error', title: 'The brain was not added.', line: String(o.error) }) : '')
     + grp('Your brain', o.mine, false, 'Every one of your brains is already searched.')

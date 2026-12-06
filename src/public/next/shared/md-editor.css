@@ -79,7 +79,6 @@
 .md-ed-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); }
 .md-ed-over, .md-ed-error {
   margin: 0; padding: var(--space-4) var(--space-6); border-top: 1px solid var(--border-subtle);
-  font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--danger-text);
 }
 .md-ed-over[hidden] { display: none; }
 .md-ed-ask {

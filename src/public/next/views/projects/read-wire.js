@@ -43,6 +43,7 @@ import {
 } from '../../shared/foundations-add.js';
 import { pickFolder, failText, slugForFilename, roleForBasename, MAX_FOUNDATION_BYTES, FOUNDATION_SLUG_RE } from '../../shared/foundations-init.js';
 import { plainError } from '../../shared/net.js';
+import { notice } from '../../shared/notice.js';
 import {
   pictureModel, rowsModel, docRowsModel, fitModel, fitFigure, addBrainModel, brainsOf, budgetOptions, docsOf,
   windowWord, sayTokens, measuredWords, BRIEF_LIMIT_BYTES, SHARE_PRESETS, SHARE_LABEL, WINDOW_CHOICES,
@@ -320,9 +321,8 @@ export function mountWhatTheyRead(el, ctx) {
       const ed = scrim() && scrim().querySelector('.md-ed');
       if (ed) {
         let box = doc.getElementById('rd-ed-error');
-        if (!box) { box = doc.createElement('div'); box.className = 'md-ed-error'; box.id = 'rd-ed-error'; box.setAttribute('role', 'alert'); ed.appendChild(box); }
-        box.innerHTML = '<strong>Not saved.</strong> ';
-        box.appendChild(doc.createTextNode(out.error));
+        if (!box) { box = doc.createElement('div'); box.className = 'md-ed-error'; box.id = 'rd-ed-error'; ed.appendChild(box); }
+        box.innerHTML = notice({ tone: 'error', title: 'Not saved.', line: String(out.error) });
       }
     }
   }
@@ -392,13 +392,13 @@ export function mountWhatTheyRead(el, ctx) {
     const d = docsOf(S.read).find((x) => x.slug === slug);
     if (!d) return;
     const editable = !readonly() && (!d.source || !d.source.kind || d.source.kind === 'curator');
-    show(drawer('documents', { kicker: 'foundational document', title: d.title || slug, line: 'Loading…', body: '<p class="rd-wait">Reading the document…</p>' }), 'doc', { slug });
+    show(drawer('documents', { kicker: 'foundational document', title: d.title || slug, body: '<div class="rd-skel" aria-busy="true"></div><div class="rd-skel rd-skel-2"></div>' }), 'doc', { slug });
     getJson(base + '/foundations/' + enc(slug)).then((r) => {
       if (S.destroyed || !S.drawer || S.drawer.slug !== slug || S.drawer.kind !== 'doc') return;
       show(drawer('documents', {
         kicker: 'foundational document', title: d.title || slug,
         line: (d.source && d.source.kind && d.source.kind !== 'curator') ? 'Mirrored — edit it where it comes from' : 'Written here',
-        body: r.ok ? briefReadBody(String(r.data.text || '')) : '<p class="rd-err" role="alert">' + String(r.error).replace(/[<>&]/g, '') + '</p>',
+        body: r.ok ? briefReadBody(String(r.data.text || '')) : notice({ tone: 'error', title: 'This document could not be read.', line: String(r.error) }),
         footer: { end: [{ kind: 'secondary', label: 'Back to the list', attrs: { 'data-rd-dr': 'documents' } }]
           .concat(editable && r.ok ? [{ kind: 'primary', label: 'Edit', attrs: { 'data-rd-dr': 'doc-edit', 'data-rd-slug': slug } }] : []) },
       }), 'doc', { slug });
