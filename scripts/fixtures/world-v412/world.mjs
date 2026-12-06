@@ -175,6 +175,14 @@ export function buildWorld(base, { now = Date.now() } = {}) {
   here(['push', '-q', 'origin', 'main']);
   here(['fetch', '-q', 'origin', 'main']);
   git(['--git-dir', ws.gitDir, 'config', 'curator.lastSyncAt', iso(T - 4 * DAY - 2 * HR)]);
+  // The identity the app's own connect writes into the sync repository
+  // (sync.js setup: user.email / user.name). Without it the server's Back up
+  // now depended on git guessing an identity from this machine's host name —
+  // it cannot on a host name with no domain ("Mac"), and every commit the
+  // world's Back up now made failed "Author identity unknown" (v4.13.0
+  // integration: b1, R1, R2 and Q0 red on clean main 109df519 for that reason).
+  git(['--git-dir', ws.gitDir, 'config', 'user.email', 'thecurator@local']);
+  git(['--git-dir', ws.gitDir, 'config', 'user.name', 'The Curator']);
 
   // 5. 12 changes here, 4 days ago, committed by an auto-save and never sent.
   const edit = (d, folder, n) => {
