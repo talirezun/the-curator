@@ -91,6 +91,9 @@ import { wikiPath } from './files.js';
 // property that must hold for that to stay true; do not add a top-level call
 // across this boundary.
 import { listMd } from './health.js';
+// Health's own "inside code" rule, read-only (the map's "Nothing links here"
+// layer counts links exactly as Health does — constellation-facts.js).
+import { withoutCode } from './health-links.js';
 
 const CANONICAL_FOLDERS = new Set(['entities', 'concepts', 'summaries']);
 
@@ -98,6 +101,7 @@ const CANONICAL_FOLDERS = new Set(['entities', 'concepts', 'summaries']);
 // (excludes anchors after `#` and an optional `|alias`). Keeping this
 // byte-identical to health.js is load-bearing for the parity guarantee above.
 const LINK_RE = /\[\[([^\]|#\n]+?)(\|[^\]]+)?\]\]/g;
+const HEALTH_LINK_RE = /\[\[([^\]|#\n]+?)(\|[^\]]+)?\]\]/g;   // health.js scanWikiUncached's pattern
 
 // ─────────────────────────────────────────────────────────────────────────
 // Path safety — THE single chokepoint for "is this path inside the wiki?".
@@ -539,7 +543,20 @@ async function buildLinkIndex(wikiDir) {
     // escapes it; it is never a link and never fetched (the reader's RAW bar
     // resolves the file through raw-store.js).
     const declaredSource = folder === 'summaries' ? narrowDeclaredSource(frontmatter.source) : null;
-    entries.push({ relPath, folder, slug, title, links, readable: folder !== null, bytes: s.size, mtimeMs: s.mtimeMs, declaredSource });
+    // Layers (CN-25, 2026-12-06): the page's `created:` FRONT MATTER, as text
+    // (≤ 40 characters; never a file time) — constellation-facts.js decides
+    // whether it is a real date. And the links by HEALTH's rule (links in code
+    // do not count; a table alias `[[x\|y]]` loses its backslash), the same
+    // array object when the two rules agree, so most entries cost nothing more.
+    const created = typeof frontmatter.created === 'string' && frontmatter.created.trim()
+      ? frontmatter.created.trim().slice(0, 40) : null;
+    const healthLinks = [];
+    for (const hm of withoutCode(content).matchAll(HEALTH_LINK_RE)) {
+      healthLinks.push((hm[2] ? hm[1].replace(/\\$/, '') : hm[1]).trim());
+    }
+    const sameLinks = healthLinks.length === links.length && healthLinks.every((x, i) => x === links[i]);
+    entries.push({ relPath, folder, slug, title, links, readable: folder !== null, bytes: s.size, mtimeMs: s.mtimeMs, declaredSource,
+      created, healthLinks: sameLinks ? links : healthLinks });
   }
   return { signature: { count, sumMtimeMs, sumSizeBytes }, entries };
 }
