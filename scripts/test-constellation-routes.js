@@ -76,7 +76,7 @@ writeFileSync(path.join(DOMAINS, 'shared-team', 'CLAUDE.md'), '---\nreadonly: tr
 section('§1 the setting route');
 {
   let r = await get('/config/constellation');
-  ok(r.status === 200 && JSON.stringify(r.body) === '{"mode":"auto","mapOpen":false,"tier":null}', 'no settings file: the defaults', r.text);
+  ok(r.status === 200 && JSON.stringify(r.body) === '{"mode":"auto","mapOpen":false,"tier":null,"layers":null}', 'no settings file: the defaults (CN-25: layers null)', r.text);
   writeFileSync(CONFIG, '{ this is not json');
   r = await get('/config/constellation');
   ok(r.status === 200 && r.body && r.body.mode === 'auto', 'a damaged settings file: GET still answers the defaults', r.text);
@@ -95,11 +95,11 @@ section('§1 the setting route');
     ok(readFileSync(CONFIG, 'utf8') === before, `${label}: the settings file is unchanged`);
   }
   let x = await post('/config/constellation', { mode: 'full', mapOpen: true });
-  ok(x.status === 200 && JSON.stringify(x.body) === '{"mode":"full","mapOpen":true,"tier":null}', 'a valid subset is saved and answered', JSON.stringify(x));
+  ok(x.status === 200 && JSON.stringify(x.body) === '{"mode":"full","mapOpen":true,"tier":null,"layers":null}', 'a valid subset is saved and answered (CN-25: layers null)', JSON.stringify(x));
   x = await post('/config/constellation', { tier: 'still' });
   ok(x.status === 200 && x.body.mode === 'full' && x.body.mapOpen === true && x.body.tier === 'still', 'a second subset keeps the first', JSON.stringify(x));
   r = await get('/config/constellation');
-  ok(JSON.stringify(r.body) === '{"mode":"full","mapOpen":true,"tier":"still"}', 'GET reads it back');
+  ok(JSON.stringify(r.body) === '{"mode":"full","mapOpen":true,"tier":"still","layers":null}', 'GET reads it back (CN-25: layers null)');
   const file = JSON.parse(readFileSync(CONFIG, 'utf8'));
   ok(file.uiDetail === 'pro' && file.anthropicApiKey === 'zz-fake-key', 'other settings in the file survive');
   ok(JSON.stringify(file.constellation) === '{"mode":"full","mapOpen":true,"tier":"still"}', 'stored as one object');
@@ -108,7 +108,7 @@ section('§1 the setting route');
   file.constellation = { mode: 'warp', mapOpen: 'yes', tier: 'neon', extra: 1 };
   writeFileSync(CONFIG, JSON.stringify(file));
   r = await get('/config/constellation');
-  ok(JSON.stringify(r.body) === '{"mode":"auto","mapOpen":false,"tier":null}', 'values a newer build wrote read as the defaults, field by field', r.text);
+  ok(JSON.stringify(r.body) === '{"mode":"auto","mapOpen":false,"tier":null,"layers":null}', 'values a newer build wrote read as the defaults, field by field (CN-25: layers null)', r.text);
   await post('/config/constellation', { mode: 'auto' });
 }
 

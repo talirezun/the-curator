@@ -45,6 +45,7 @@ import { getProjectContext as storeGetProjectContext } from './working-state.js'
 // the strings (and, below, the ORDER) is what stops the defence drifting
 // between the two surfaces.
 import { briefAuthorityNote, composeContentIsData } from './context-framing.js';
+import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER } from './chat-pinned.js';
 
 export { listConversations, readConversation, deleteConversation };
 
@@ -777,6 +778,36 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
     candidates = [...priorityCandidates, ...scored];
   }
 
+  return fitCandidates(candidates, queryText, {
+    contentBudget, maxPages, digestThreshold, digestCap, maxDigests,
+    pivotPaths: new Set(pivots.map(p => p.page.path)),
+    counts: { scoredCount: scored.length, pivotCount: pivots.length, pivotSlugs: pivots.map(p => p.slug) },
+  });
+}
+
+/**
+ * THE ONE BUDGET LOOP AND DIGEST PASS (extracted 2026-12-06 for "Select and
+ * ask", CN-24.3, so a selection ask is fitted by EXACTLY the same code and the
+ * same constants as retrieval). `candidates` are `[{ page, score, priority }]`
+ * in the order they should enter the prompt; whole pages are taken in order
+ * within `contentBudget` characters and `maxPages` pages, then — only if a
+ * candidate was turned away for want of room — the digest pass (withDigests)
+ * may shorten up to `maxDigests` long pages to admit more. `counts`
+ * (selectRelevantPages' scoredCount / pivotCount / pivotSlugs) sit in the result
+ * where they always sat. Unpinned output is unchanged by the extraction
+ * (test-chat-pinned.js §1: the prompt sha for 5 questions and a seeded
+ * comparison over the world, pinned before the change).
+ */
+export function fitCandidates(candidates, queryText, opts = {}) {
+  const {
+    contentBudget = CONTENT_BUDGET_CHARS,
+    maxPages = MAX_PAGES_LOADED,
+    digestThreshold = DIGEST_THRESHOLD_CHARS,
+    digestCap = DIGEST_CAP_CHARS,
+    maxDigests = DIGEST_MAX_PAGES,
+    pivotPaths = new Set(),
+    counts = null,
+  } = opts;
   const selected = [];
   const taken = [];          // candidate index of each selected page
   let used = 0;
@@ -798,9 +829,7 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
   const result = {
     selected,
     contentBytes: used,
-    scoredCount: scored.length,
-    pivotCount: pivots.length,
-    pivotSlugs: pivots.map(p => p.slug),
+    ...(counts || {}),
     // v4.5.0 (chat on the kit): did a matching page NOT fit — the character
     // budget skipped one, or the page cap stopped the loop with candidates
     // left? Read by buildPrompt's `readOut` for the answer's "What was read"
@@ -813,7 +842,7 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
   // no new page gets in, which is what guarantees the identity.)
   const rankedPrefix = firstSkip === -1 ? candidates.length : firstSkip;
   if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return withBudgetNotable(result, candidates, rankedPrefix);
-  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths: new Set(pivots.map(p => p.page.path)) }), candidates, rankedPrefix);
+  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths }), candidates, rankedPrefix);
 }
 
 /**
@@ -1570,17 +1599,95 @@ const WIKI_ONLY_CLAUSE =
   "If asked why a page was or wasn't created, say plainly that you can't tell from here — do not guess a cause — " +
   "and point to that ingest's warnings in the wiki's log.md and to the Wiki health panel on this domain's page.";
 
-function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null, readPathsOut = null) {
+/**
+ * A SELECTION ASK's reading (Select and ask, CN-24.3/24.4, 2026-12-06): the
+ * selected pages of this domain, and nothing else, through the SAME budget loop
+ * and digest pass as retrieval (fitCandidates, the same constants), in the
+ * order named-in-the-instruction → keyword score → most linked → path. What does
+ * not fit whole goes by title into a catalogue of the SELECTED pages only
+ * (title-only pages first, within CATALOGUE_BUDGET_CHARS); what does not fit even
+ * by title is not sent. No selectRelevantPages call: a selection ask runs no
+ * retrieval. Pure over its inputs; buildPrompt is its only caller.
+ */
+function planPinnedReading(pages, paths, queryContext, userMessage) {
+  const byPath = new Map();
+  const all = [];
+  for (const p of pages) {
+    if (!p || typeof p.path !== 'string' || typeof p.content !== 'string') continue;
+    const rel = p.path.split('\\').join('/');
+    byPath.set(rel, p.content);
+    all.push({ path: rel, content: p.content });
+  }
+  const present = [];
+  const missing = [];
+  for (const path of paths) {
+    if (byPath.has(path)) present.push({ path, content: byPath.get(path) });
+    else missing.push(path);
+  }
+  const linksIn = pinnedLinksIn(present.map((p) => p.path), all);
+  const queryTokens = new Set(tokenize(queryContext));
+  const candidates = orderPinned(present.map((p) => ({ ...p, linksIn: linksIn.get(p.path) || 0 })), queryContext, userMessage, {
+    named: namedPagePaths(userMessage, present),
+    score: (pg) => scorePage(pg, queryTokens),
+  });
+  const fit = fitCandidates(candidates, queryContext);
+  const loaded = new Set(fit.selected.map((e) => e.page.path));
+  const rest = candidates.filter((c) => !loaded.has(c.page.path)).map((c) => c.page);
+  // The catalogue holds ONLY the selection; summaries' "referenced by" is built
+  // from the selected pages, so no unselected page's name reaches the prompt.
+  const summaryToEntities = buildSummaryToEntitiesIndex(present);
+  const titleCat = rest.length ? buildSlugCatalogue(rest, summaryToEntities, new Set(), CATALOGUE_BUDGET_CHARS) : '';
+  const restPaths = new Set(rest.map((p) => p.path));
+  const titleOnlyPaths = [];
+  for (const line of titleCat ? titleCat.split('\n') : []) {
+    const path = line.split(' — ')[0].split(' · ')[0];
+    if (restPaths.has(path)) titleOnlyPaths.push(path);
+  }
+  const titled = new Set(titleOnlyPaths);
+  const notSentPaths = [...rest.filter((p) => !titled.has(p.path)).map((p) => p.path), ...missing];
+  let catalogue = titleCat;
+  if (titleOnlyPaths.length === rest.length) {
+    const room = CATALOGUE_BUDGET_CHARS - (titleCat ? titleCat.length + 1 : 0);
+    const loadedPages = fit.selected.map((e) => present.find((p) => p.path === e.page.path)).filter(Boolean);
+    if (room > 0 && loadedPages.length) {
+      const lines = buildSlugCatalogue(loadedPages, summaryToEntities, new Set(), room).split('\n')
+        .filter((l) => l && !/^\(… \d+ more pages not shown in catalogue …\)$/.test(l));
+      if (lines.length) catalogue = (catalogue ? catalogue + '\n' : '') + lines.join('\n');
+    }
+  }
+  return { fit, catalogue, titleOnlyPaths, notSentPaths, missing };
+}
+
+function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null, readPathsOut = null, pinned = null) {
   // Pull recent history into the query context so a multi-turn
   // conversation about "vector databases" still finds the right pages
   // when the user types just "tell me more about HNSW".
   const queryContext = composeQueryContext(history, userMessage);
 
   const intent = detectQueryIntent(userMessage);  // base on current message, not history
-  const summaryToEntities = buildSummaryToEntitiesIndex(pages);
+
+  // ── SELECT AND ASK (CN-24.3): a selection REPLACES retrieval ──────────────
+  // `pinned` = { paths, out? } — paths already validated by the route. With it
+  // absent every line below is the pre-CN-24 code path, byte for byte.
+  const pin = pinned && Array.isArray(pinned.paths) ? planPinnedReading(pages, pinned.paths, queryContext, userMessage) : null;
+  const summaryToEntities = pin ? null : buildSummaryToEntitiesIndex(pages);
 
   const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason } =
-    selectRelevantPages(pages, queryContext);
+    pin ? pin.fit : selectRelevantPages(pages, queryContext);
+  if (pin && pinned.out && typeof pinned.out === 'object') {
+    const part = selected.filter((s) => s.digest).length;
+    Object.assign(pinned.out, {
+      count: pinned.paths.length,
+      full: selected.length - part,
+      part,
+      titleOnly: pin.titleOnlyPaths.length,
+      notSent: pin.notSentPaths.length,
+      readPaths: selected.map((s) => s.page.path),
+      titleOnlyPaths: pin.titleOnlyPaths.slice(),
+      notSentPaths: pin.notSentPaths.slice(),
+      missing: pin.missing.slice(),
+    });
+  }
 
   // The map beside Ask (Constellation, CN-7): the paths of THIS selection, in
   // the order they enter the prompt — copied out, never a second retrieval, and
@@ -1592,7 +1699,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       `--- FILE: ${page.path} ---${priority ? '  [pivot]' : ''}\n${page.content}`)
     .join('\n\n');
 
-  const catalogue = buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
+  const catalogue = pin ? pin.catalogue : buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
 
   // ── WHAT WAS READ (v4.5.0, chat on the kit) ─────────────────────────────
   // The figures THIS retrieval already computed, copied out for the answer's
@@ -1643,7 +1750,11 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const loadedNote = digestCount > 0
     ? `Loaded ${selected.length} pages (${digestCount} long page${digestCount === 1 ? '' : 's'} in part, gaps marked …)`
     : `Loaded ${selected.length} pages in full`;
-  const selectionNote = `Retrieval: ${selectionParts.join(' + ')}. ${loadedNote} (${(contentBytes/1024).toFixed(1)} KB).`;
+  const selectionNote = pin
+    ? `Selection: the user selected ${pinned.paths.length} page${pinned.paths.length === 1 ? '' : 's'} on the map. ${loadedNote} (${(contentBytes/1024).toFixed(1)} KB).`
+      + (pin.titleOnlyPaths.length ? ` ${pin.titleOnlyPaths.length} more selected page${pin.titleOnlyPaths.length === 1 ? ' is' : 's are'} listed by title only in the catalogue.` : '')
+      + (pin.notSentPaths.length ? ` ${pin.notSentPaths.length} selected page${pin.notSentPaths.length === 1 ? ' was' : 's were'} not sent (no room).` : '')
+    : `Retrieval: ${selectionParts.join(' + ')}. ${loadedNote} (${(contentBytes/1024).toFixed(1)} KB).`;
 
   // Intent-aware instructions block (v3.0.1-beta.13+; v3.0.7 Tier 1 reshaped
   // enumerate, added decision, and hardened all three against catalogue dumps).
@@ -1681,9 +1792,11 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   // One clause, appended ONLY when a project is pinned — see
   // PROJECT_CONFLICT_CLAUSE for why it is not written into the three literals
   // above. With no project, `intentInstructions` is the untouched literal.
-  const intentInstructions = projectBlock
+  const projectInstructions = projectBlock
     ? `${baseIntentInstructions}\n${PROJECT_CONFLICT_CLAUSE}`
     : baseIntentInstructions;
+  // A selection adds ONE line (CN-24.3); without one, the untouched block.
+  const intentInstructions = pin ? `${projectInstructions}\n${PINNED_INSTRUCTION}` : projectInstructions;
 
   // Tier 2: append the response-style directive (detail/length) after the
   // intent instructions (shape). All three styles now carry a directive; the
@@ -1702,11 +1815,11 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
 
   return `The user is having a conversation about the "${domain}" domain wiki.
 
-${projectSection}[Domain catalogue — FOR YOUR REFERENCE ONLY: this is the index of pages available. Do NOT copy it into your answer or reproduce bare file paths; cite what you use with [source: path].]
+${projectSection}${pin ? PINNED_CATALOGUE_HEADER : '[Domain catalogue — FOR YOUR REFERENCE ONLY: this is the index of pages available. Do NOT copy it into your answer or reproduce bare file paths; cite what you use with [source: path].]'}
 ${catalogue}
 
 ---
-[Relevant pages loaded in full]
+${pin ? '[Selected pages loaded in full]' : '[Relevant pages loaded in full]'}
 ${selectionNote}
 
 ${wikiContext}
@@ -2163,6 +2276,10 @@ export function buildAssistantMessage(content, citations, servedProvider, served
     if (Array.isArray(facts.readPaths)) {
       msg.readPaths = facts.readPaths.filter((x) => typeof x === 'string' && x && x.length <= READ_PATH_MAX).slice(0, 500);
     }
+    // Select and ask (CN-24, 2026-12-06): a selection ask's own record,
+    // APPENDED LAST and only when passed, so every other answer serialises as before.
+    const pinned = normalizePinnedRecord(facts.pinned);
+    if (pinned) msg.pinned = pinned;
   }
   return msg;
 }
@@ -2459,7 +2576,43 @@ export function __clearEphemeralConversations() {
   _ephemeralConversations.clear();
 }
 
-export async function sendMessage(domain, conversationId, userMessage, opts = {}) {
+// ── ONE WRITER PER CONVERSATION FILE (Keep your research, CN-26.2) ─────────
+// A saved view (`PUT …/views`) and a send both write the conversation file. A
+// send reads the conversation at its start and writes it after the model call,
+// seconds later; a view saved in between would be silently overwritten. Every
+// write of a persisted conversation therefore runs inside this in-process
+// per-conversation lock, and the send's final write takes `views` from disk.
+const _conversationLocks = new Map();
+export function withConversationLock(domain, id, fn) {
+  const key = `${domain}::${id}`;
+  const prev = _conversationLocks.get(key) || Promise.resolve();
+  const run = prev.then(() => fn());
+  const tail = run.then(() => {}, () => {});
+  _conversationLocks.set(key, tail);
+  tail.then(() => { if (_conversationLocks.get(key) === tail) _conversationLocks.delete(key); });
+  return run;
+}
+
+/**
+ * Store a conversation's saved views (already validated by the route) under the
+ * lock. Returns `{ ok: true, views }` or `{ ok: false, status: 404 }`.
+ */
+export async function saveConversationViews(domain, id, views) {
+  return withConversationLock(domain, id, async () => {
+    const conversation = await readConversation(domain, id);
+    if (!conversation) return { ok: false, status: 404 };
+    conversation.views = views;
+    await writeConversation(domain, conversation);
+    return { ok: true, views: conversation.views };
+  });
+}
+
+/**
+ * Everything a turn sends, built ONCE, for the send and for its free plan
+ * (Select and ask, CN-24.5: "the plan is the send"). Reads only; no model call,
+ * no write. Returns null for an empty wiki (the send answers that itself).
+ */
+async function prepareTurn(domain, conversationId, userMessage, opts = {}) {
   const responseStyle = normalizeResponseStyle(opts.responseStyle);
   // ORDER IS LOAD-BEARING: the MODEL is resolved first and handed to the
   // provider gate, so a provider whose model was accepted is accepted with it.
@@ -2472,15 +2625,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   const schema = await readSchema(domain);
   const pages = await readWikiPages(domain);
 
-  if (pages.length === 0) {
-    return {
-      conversationId: null,
-      isNew: false,
-      title: null,
-      answer: "This domain's wiki is empty. Ingest some sources first.",
-      citations: [],
-    };
-  }
+  if (pages.length === 0) return null;
 
   // Load or create conversation
   let conversation = null;
@@ -2548,15 +2693,75 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
 
   const read = {};
   const readPaths = [];
-  const prompt = buildPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, read, readPaths);
+  const pinnedPaths = opts.pinned && Array.isArray(opts.pinned.pages) ? opts.pinned.pages : null;
+  const pinOut = pinnedPaths ? {} : null;
+  const prompt = buildPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, read, readPaths,
+    pinnedPaths ? { paths: pinnedPaths, out: pinOut } : null);
+  return { responseStyle, chatModel, chatProvider, schema, pages, conversation, isNew, persist, history,
+    projectBlock, projectSummary, read, readPaths, prompt, pinnedPaths, pinOut };
+}
+
+/**
+ * THE FREE PLAN of a selection ask (CN-24.5): what the send WOULD read, from the
+ * same prepareTurn and the same buildPrompt call — no model call, no write, no
+ * retrieval (a selection ask runs none). `promptChars` counts the schema (the
+ * system prompt) plus the prompt, as compile's estimate counts them.
+ */
+export async function planMessage(domain, conversationId, userMessage, opts = {}) {
+  const t = await prepareTurn(domain, conversationId, userMessage, opts);
+  const paths = opts.pinned && Array.isArray(opts.pinned.pages) ? opts.pinned.pages : [];
+  if (!t) {
+    return { full: 0, part: 0, titleOnly: 0, notSent: paths.length, readPaths: [], titleOnlyPaths: [], notSentPaths: paths.slice(), missing: paths.slice(), promptChars: 0 };
+  }
+  const o = t.pinOut || {};
+  return {
+    full: o.full || 0, part: o.part || 0, titleOnly: o.titleOnly || 0, notSent: o.notSent || 0,
+    readPaths: o.readPaths || [], titleOnlyPaths: o.titleOnlyPaths || [], notSentPaths: o.notSentPaths || [],
+    missing: o.missing || [],
+    promptChars: (t.schema || '').length + t.prompt.length,
+  };
+}
+
+/** The pinned record of an answer: an allow-list of fields, fresh literal (it goes to disk and the wire). */
+function normalizePinnedRecord(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
+  const n = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+  const strs = (a, max) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x && x.length <= 400).slice(0, max) : []);
+  return {
+    count: n(r.count), full: n(r.full), part: n(r.part), titleOnly: n(r.titleOnly), notSent: n(r.notSent),
+    titleOnlyPaths: strs(r.titleOnlyPaths, 200),
+    outside: (Array.isArray(r.outside) ? r.outside : [])
+      .filter((x) => x && typeof x.path === 'string' && x.path && x.path.length <= 400)
+      .slice(0, 200).map((x) => ({ path: x.path, earlier: x.earlier === true })),
+  };
+}
+
+export async function sendMessage(domain, conversationId, userMessage, opts = {}) {
+  const t = await prepareTurn(domain, conversationId, userMessage, opts);
+  if (!t) {
+    return {
+      conversationId: null,
+      isNew: false,
+      title: null,
+      answer: "This domain's wiki is empty. Ingest some sources first.",
+      citations: [],
+    };
+  }
+  const { responseStyle, chatModel, chatProvider, schema, pages, conversation, isNew, persist,
+    projectSummary, read, readPaths, prompt, pinnedPaths, pinOut } = t;
   // ── THE `read` FRAME (Constellation, CN-7, 2026-12-05) ──────────────────
   // The pages this answer reads, handed to the caller BEFORE the model call so
   // the map beside Ask can light them during the wait. EXACTLY the selection
   // buildPrompt just put in the prompt (no second selectRelevantPages, no extra
   // model call). Only the SSE route passes onRead; with no callback this is the
   // pre-Constellation path. A throwing callback never breaks the turn.
+  // A selection ask (CN-24) adds `pinned: true` and the title-only pages (drawn
+  // hollow); without a selection the callback gets exactly one argument, as before.
   if (typeof opts.onRead === 'function') {
-    try { opts.onRead(readPaths.slice()); } catch { /* the map is a preview; the answer goes on */ }
+    try {
+      if (pinnedPaths) opts.onRead(readPaths.slice(), { pinned: true, titleOnly: pinOut.titleOnlyPaths.slice() });
+      else opts.onRead(readPaths.slice());
+    } catch { /* the map is a preview; the answer goes on */ }
   }
   // v3.0.7: base cap 8192 (analytical questions need room; text-mode truncation
   // degrades to partial-with-note, never a hard error). Tier 2: the response
@@ -2752,15 +2957,47 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   // the rule above is untouched: a failed turn writes none of them.
   const recordedProject = (typeof opts.project === 'string' && opts.project) ? opts.project : null;
   const priced = await priceServedAnswer(usedModel, usedUsage);
-  conversation.messages.push({ role: 'user', content: userMessage });
+  // Select and ask (CN-24): the selection travels with the question (CN-21 can
+  // restore it) and the answer says what it read and what it quoted from
+  // OUTSIDE the selection — `earlier` when an earlier answer in this chat quoted
+  // that page (the chat so far stays in the prompt, CN-24.11).
+  let pinnedRecord = null;
+  if (pinnedPaths) {
+    const inSelection = new Set(pinnedPaths);
+    const earlier = new Set();
+    for (const m of conversation.messages) {
+      if (!m || m.role !== 'assistant') continue;
+      const quoted = Array.isArray(m.citedPages) ? m.citedPages
+        : (Array.isArray(m.citations) ? m.citations.flatMap((c) => (typeof c === 'string' ? citationParts(c) : [])).filter((x) => PAGE_PATH_RE.test(x)) : []);
+      for (const q of quoted) if (typeof q === 'string') earlier.add(q);
+    }
+    pinnedRecord = normalizePinnedRecord({
+      ...pinOut,
+      outside: citedPages.filter((p) => !inSelection.has(p)).map((path) => ({ path, earlier: earlier.has(path) })),
+    });
+  }
+  conversation.messages.push(pinnedPaths
+    ? { role: 'user', content: userMessage, pinned: { paths: pinnedPaths.slice(), origin: opts.pinned.origin,
+      plan: { full: pinOut.full, part: pinOut.part, titleOnly: pinOut.titleOnly, notSent: pinOut.notSent } } }
+    : { role: 'user', content: userMessage });
   conversation.messages.push(buildAssistantMessage(answer, uniqueCitations, usedProvider, usedModel, usedUsage, citationTitles,
-    { project: recordedProject, priced, citedPages, read: Object.keys(read).length ? read : null, elapsedMs, readPaths }));
+    { project: recordedProject, priced, citedPages, read: Object.keys(read).length ? read : null, elapsedMs, readPaths,
+      ...(pinnedRecord ? { pinned: pinnedRecord } : {}) }));
   // LAST USE, written on every completed turn. The list sorts and groups by
   // `updatedAt ?? createdAt`; a conversation written before v3.72.0 has no
   // `updatedAt` until its next turn, and nothing back-fills it.
   conversation.updatedAt = new Date().toISOString();
-  if (persist) await writeConversation(domain, conversation);
-  else writeEphemeral(domain, conversation);
+  // The write runs inside the conversation's lock and takes `views` from disk,
+  // so a view saved while the model was answering is kept (CN-26.2).
+  if (persist) {
+    await withConversationLock(domain, conversation.id, async () => {
+      let onDisk = null;
+      try { onDisk = await readConversation(domain, conversation.id); } catch { onDisk = null; }
+      if (onDisk && Object.prototype.hasOwnProperty.call(onDisk, 'views')) conversation.views = onDisk.views;
+      else if (onDisk) delete conversation.views;
+      await writeConversation(domain, conversation);
+    });
+  } else writeEphemeral(domain, conversation);
 
   return {
     conversationId: conversation.id,
@@ -2836,8 +3073,11 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     read: normalizeReadRecord(read),
     elapsedMs,
     updatedAt: conversation.updatedAt,
+    // Select and ask (CN-24): present ONLY on a selection ask, so an ordinary
+    // answer's keys are unchanged.
+    ...(pinnedRecord ? { pinned: pinnedRecord } : {}),
   };
 }
 
 // Exported for tests (v3.0.1-beta.11+)
-export const __testing = { retrievals: () => retrievalCount, buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };
+export const __testing = { retrievals: () => retrievalCount, planPinnedReading, normalizePinnedRecord, buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };

@@ -10,7 +10,7 @@ import domainsRouter from './routes/domains.js';
 import ingestRouter from './routes/ingest.js';
 import queryRouter from './routes/query.js';
 import wikiRouter from './routes/wiki.js';
-import chatRouter from './routes/chat.js';
+import chatRouter, { isChatPlanRequest } from './routes/chat.js';
 import syncRouter from './routes/sync.js';
 import configRouter, { maybeAutoSyncOpenRouter } from './routes/config.js';
 import healthRouter from './routes/health.js';
@@ -219,6 +219,7 @@ app.use('/api', userErrorBodies);
 // of mutating /api requests (in flight, and when the last one ended).
 app.use('/api', (req, res, next) => {
   if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return next();
+  if (isChatPlanRequest(req.method, req.path)) return next(); // CN-24.5: the free, read-only plan of a selection ask (exact route)
   noteMutatingRequestStart();
   let done = false;
   const end = () => { if (!done) { done = true; noteMutatingRequestEnd(); } };
