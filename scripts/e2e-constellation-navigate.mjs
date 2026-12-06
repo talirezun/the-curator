@@ -396,16 +396,35 @@ async function selectAndAsk(conn) {
     step('★ T8: an empty click in Select clears NOTHING (the selection stays)', (await picked()).length === n1, (await picked()).length);
 
     // a click on a page in Select toggles it AND focuses it
-    const readPage = await sp.evaluate((q) => { const s = window.__stage; const d = s.debug(); const L = s.pageList(); const sp2 = document.querySelector('.cst-space').getBoundingClientRect();
-      for (let g = 0; g < L.length; g++) { if (d.nav.picked.includes(g) || q.includes(g)) continue; const p = d.nav.screen(L[g]); if (!p || p[0] < 160 || p[1] < 200 || p[0] > sp2.width - 330 || p[1] > sp2.height - 160) continue; const e = document.elementFromPoint(sp2.left + p[0], sp2.top + p[1]); if (!e || !e.classList.contains('cst-canvas')) continue; if (d.nav.lit.includes(g)) return { g, x: sp2.left + p[0], y: sp2.top + p[1] }; } return null; }, quotedG);
+    const cands = await sp.evaluate((q) => { const out = []; const s = window.__stage; const d = s.debug(); const L = s.pageList(); const sp2 = document.querySelector('.cst-space').getBoundingClientRect();
+      const P = L.map((r) => d.nav.screen(r));
+      // a page alone under the pointer (no other dot within 14 px), on the canvas itself, not selected nor numbered
+      for (let g = 0; g < L.length; g++) { if (d.nav.picked.includes(g) || q.includes(g)) continue; const p = P[g]; if (!p || p[0] < 160 || p[1] < 200 || p[0] > sp2.width - 330 || p[1] > sp2.height - 160) continue;
+        let alone = true; for (let h = 0; h < L.length && alone; h++) if (h !== g && P[h] && Math.abs(P[h][0] - p[0]) < 14 && Math.abs(P[h][1] - p[1]) < 14) alone = false; if (!alone) continue;
+        const e = document.elementFromPoint(sp2.left + p[0], sp2.top + p[1]); if (!e || !e.classList.contains('cst-canvas')) continue; out.push({ g, x: sp2.left + p[0], y: sp2.top + p[1] }); if (out.length >= 12) break; } return out; }, quotedG);
+    /** Where a press takes page g NOW (a title box or a lit neighbour may win the dot's own pixel): the pointer's hover says. */
+    const aimAt = async (g) => {
+      const [ox2, oy2] = await S.stageXY();
+      const p = await sp.evaluate((gg) => window.__stage.debug().nav.screen(window.__stage.pageList()[gg]), g);
+      if (!p) return null;
+      for (const [dx, dy] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [3, 3], [-3, -3], [3, -3], [-3, 3], [5, 0], [-5, 0], [0, 5], [0, -5]]) {
+        await S.move(ox2 + p[0] + dx, oy2 + p[1] + dy); await delay(120);
+        if ((await S.dbg()).nav.hover === g) return { x: ox2 + p[0] + dx, y: oy2 + p[1] + dy };
+      }
+      return null;
+    };
+    // the page a press there would take: the one the pointer hovers (a title box may sit over a dot)
+    let readPage = null;
+    for (const c of cands) { await S.move(c.x, c.y); await delay(160); if ((await S.dbg()).nav.hover === c.g) { readPage = c; break; } }
+    await S.move(cands[0].x - 300, cands[0].y + 300); await delay(100);
     await S.clickMods(readPage.x, readPage.y);
     const d8c = await S.dbg();
-    step('★ a click on a page in Select toggles it into the selection AND focuses it (its card)', d8c.nav.picked.includes(readPage.g) && d8c.nav.sel === readPage.g && d8c.nav.picked.length === n1 + 1, { sel: d8c.nav.sel, n: d8c.nav.picked.length });
+    step('★ a click on a page in Select toggles it into the selection AND focuses it (its card)', d8c.nav.picked.includes(readPage.g) && d8c.nav.sel === readPage.g && d8c.nav.picked.length === n1 + 1, { sel: d8c.nav.sel, n: d8c.nav.picked.length, readPage, at: await sp.evaluate((g) => [window.__stage.debug().nav.screen(window.__stage.pageList()[g]), window.__stage.debug().nav.screen(window.__stage.pageList()[285]), document.querySelector('.cst-space').getBoundingClientRect().top], readPage.g) });
     const s2 = await said();
     step('one announcement for that click (the selection\'s, not two)', s2.length === 1 && /selected/.test(s2[0]), s2);
-    await S.clickMods(readPage.x, readPage.y + 0.5);
-    await delay(450); // not a double-click
-    step('a second click toggles it out again', (await picked()).length === n1, (await picked()).length);
+    await delay(450); // not a double-click's second press
+    { const a = await aimAt(readPage.g); await S.clickMods(a ? a.x : readPage.x, a ? a.y : readPage.y); }
+    step('a second click toggles it out again', (await picked()).length === n1, { n: (await picked()).length, under: await sp.evaluate((pt) => { const e = document.elementFromPoint(pt.x, pt.y); return (e && (typeof e.className === 'string' ? e.className : e.tagName)) + ' sel=' + window.__stage.debug().nav.sel + ' hover=' + window.__stage.debug().nav.hover; }, readPage) });
     await said();
 
     // V: back to Move (the key on the map)
@@ -416,12 +435,12 @@ async function selectAndAsk(conn) {
     step('in Move with a selection, the tool bar still says "' + n1 + ' selected"', t3.count === n1 + ' selected', t3);
 
     // a click on a page in Move FOCUSES it; the selection is untouched
-    await S.clickMods(readPage.x, readPage.y);
+    { const a = await aimAt(readPage.g); await S.clickMods(a ? a.x : readPage.x, a ? a.y : readPage.y); }
     const d8d = await S.dbg();
     step('★ a click in Move focuses the page, the selection untouched', d8d.nav.sel === readPage.g && d8d.nav.picked.length === n1, { sel: d8d.nav.sel, n: d8d.nav.picked.length });
     await delay(450);
     // Shift-click in Move toggles it in the selection
-    await S.clickMods(readPage.x, readPage.y, 8);
+    { const a = await aimAt(readPage.g); await S.clickMods(a ? a.x : readPage.x, a ? a.y : readPage.y, 8); }
     step('★ Shift-click in Move toggles the page into the selection', (await picked()).includes(readPage.g) && (await picked()).length === n1 + 1);
     await said();
     // an empty click in Move clears the focus only
@@ -476,7 +495,7 @@ async function selectAndAsk(conn) {
     const pClosed = (await S.dbg()).nav.panel;
     step('★ L opens Layers; Esc 2: an open panel closes (the selection stays)', pOpen === true && pClosed === false && (await picked()).length === nNow, { pOpen, pClosed });
     await S.key('v');
-    await S.clickMods(readPage.x, readPage.y);
+    { const a = await aimAt(readPage.g); await S.clickMods(a ? a.x : readPage.x, a ? a.y : readPage.y); }
     const fOn = (await S.dbg()).nav.sel;
     await S.key('Escape');
     const fOff = (await S.dbg()).nav.sel;
