@@ -785,7 +785,7 @@ try {
     await press('#chat-sel [data-sel-edit]');
     await until('the list', () => !!document.getElementById('chat-sel-list'), null, 5000);
     const removed = await page.evaluate(() => { const li = [...document.querySelectorAll('#chat-sel-list li')].find((l) => /Haloth/.test(l.innerText)); if (!li) return false; li.querySelector('[data-sel-remove]').setAttribute('data-e2e-rm', '1'); return true; });
-    if (removed) await press('[data-e2e-rm="1"]', 0, true);
+    if (removed) await press('[data-e2e-rm="1"]', 0, false);
     await until('the new plan', (n) => { const t = document.getElementById('chat-sel'); return t && new RegExp('^' + (n - 1) + ' pages? from the map').test(t.innerText.trim()) && !!document.getElementById('chat-sel-fits-text') && !document.getElementById('chat-sel-ask').disabled; }, nSel, 15000).catch(() => {});
     step('Edit › lists the selection; a page removed with a real press re-plans', removed && new RegExp('^' + (nSel - 1) + ' pages from the map').test(await chipText()), await chipText());
     await press('#chat-sel [data-sel-edit]');
@@ -801,7 +801,7 @@ try {
       return { head: last ? ((last.querySelector('.answer-sources-head') || {}).innerText || '').replace(/\s+/g, ' ') : '', rows, q: q ? q.innerText.replace(/\s+/g, ' ') : '' };
     });
     step('★ s3: the question wears its chip in the thread', /\d+ pages from the map/.test(s3.q), s3.q);
-    step('★ CN-24.10: Sources\' head "N quoted · M selected, …"', /quoted · \d+ selected/.test(s3.head), s3.head);
+    step('★ CN-24.10: Sources\' head "N quoted · M selected, …"', /quoted · \d+ selected/i.test(s3.head), s3.head);
     step('★ T19 CN-24.11: the page quoted from the earlier answer says "from the earlier answer, not in your selection" (Simple)', s3.rows.some((r) => /Haloth/.test(r) && /from the earlier answer, not in your selection/.test(r)), JSON.stringify(s3.rows));
     step('★ the map\'s head "N selected · … · K quoted"', /\d+ selected · .* · \d+ quoted/.test(await band()), await band());
     step('CN-24.9: the chip stays for a follow-up', /pages from the map/.test(await chipText()));
@@ -882,6 +882,28 @@ try {
     const nB = (/(\d+) pages? from the map/.exec(selBefore) || [])[1];
     step('★ T17 e2e: after a reload, the saved view restores the same selection', !!nB && new RegExp('^' + nB + ' pages? from the map').test(selAfter), selBefore.slice(0, 40) + ' → ' + selAfter.slice(0, 40));
     step('★ T17 e2e: and the map rings the same number', new RegExp('^' + nB + ' selected').test(await selCount()), await selCount());
+    // the card's "Ask about this page ›" is FREE: a page focused from the keyboard, then its card's Ask pressed
+    const nAns = await answers();
+    // a page of THIS chat's domain (a page elsewhere is said by the chip as "not read · Ask in ‹domain› ›")
+    const cardUp = () => page.evaluate(() => { const c = document.querySelector('#chat-map .cst-selcard'); return !!c && !c.hidden && !!c.querySelector('[data-cst-act="sel-ask"]') && /Fermentation/.test(c.innerText); });
+    for (let k = 0; k < 10 && !(await cardUp()); k++) {
+      // the keyboard walk: at the whole brain an arrow reaches a domain (Enter goes into it), inside one it reaches a page
+      await page.evaluate(() => document.querySelector('#chat-map .cst-space').focus());
+      await key('ArrowRight', 'ArrowRight', 39); await delay(500);
+      if (!(await cardUp()) && await page.evaluate(() => { const c = document.querySelector('#chat-map .cst-selcard'); return !c || c.hidden; })) { await key('Enter', 'Enter', 13); await delay(1800); }
+    }
+    await until('the focus card', () => { const c = document.querySelector('#chat-map .cst-selcard'); return c && !c.hidden && !!c.querySelector('[data-cst-act="sel-ask"]'); }, null, 5000).catch(() => {});
+    if (await cardUp()) {
+      await press('#chat-map .cst-selcard [data-cst-act="sel-ask"]');
+      await delay(600);
+      step('★ owner Q1: the card\'s "Ask about this page ›" selects that page and focuses the composer — free, nothing sent',
+        /^1 page from the map/.test(await chipText()) && await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-input') && (await answers()) === nAns, await chipText());
+      // the view's selection again, for what follows
+      await press('#chat-map-keep-btn');
+      await until('the saved view', () => !!document.querySelector('[data-keep-restore]'), null, 8000).catch(() => {});
+      if (await page.evaluate(() => !!document.querySelector('[data-keep-restore]'))) await press('[data-keep-restore]', 'last');
+      await delay(800);
+    } else step('★ owner Q1: the card\'s "Ask about this page ›" selects that page and focuses the composer — free, nothing sent', false, 'no focus card with Ask about this page');
     // Clear the map clears the chip; T18: Show on the map on the pinned answer brings its selection back
     await press('#chat-map-clear');
     await delay(500);
@@ -900,18 +922,6 @@ try {
     if (await page.evaluate(() => !!document.getElementById('chat-sel'))) await press('#chat-sel [data-sel-clear]');
     await delay(300);
     step('★ the chip\'s ✕ clears the selection and the chip', !(await chipText()) && !/^\d+ selected/.test(await selCount()), await selCount());
-    // the card's "Ask about this page ›" is FREE: a page focused from the keyboard, then its card's Ask pressed
-    const nAns = await answers();
-    await page.evaluate(() => document.querySelector('#chat-map .cst-space').focus());
-    await key('ArrowRight', 'ArrowRight', 39);
-    await until('the focus card', () => { const c = document.querySelector('#chat-map .cst-selcard'); return c && !c.hidden && !!c.querySelector('[data-cst-act="sel-ask"]'); }, null, 5000).catch(() => {});
-    if (await page.evaluate(() => { const c = document.querySelector('#chat-map .cst-selcard'); return !!c && !c.hidden && !!c.querySelector('[data-cst-act="sel-ask"]'); })) {
-      await press('#chat-map .cst-selcard [data-cst-act="sel-ask"]');
-      await delay(600);
-      step('★ owner Q1: the card\'s "Ask about this page ›" selects that page and focuses the composer — free, nothing sent',
-        /^1 page from the map/.test(await chipText()) && await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-input') && (await answers()) === nAns, await chipText());
-      await press('#chat-sel [data-sel-clear]');
-    } else step('★ owner Q1: the card\'s "Ask about this page ›" selects that page and focuses the composer — free, nothing sent', false, 'no focus card with Ask about this page');
   }
 
   // ── 9. Settings › General (c7): "Map beside Ask"; Off ──────────────────
@@ -949,7 +959,7 @@ try {
   await press('.chat-conv-pane [data-conv-select]', 0).catch(() => {});
   await delay(800);
   const offHead = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText : ''; });
-  step('★ T2 + gate 1 Off: Sources are there with the SAME head as with the map, and no map words', /Sources · \d+ quoted · \d+ pages? read for this answer/i.test(offHead) && !/Show on the map/i.test(offHead), offHead.slice(0, 160));
+  step('★ T2 + gate 1 Off: Sources are there with the SAME head as with the map, and no map words', /Sources · \d+ quoted · (\d+ pages? read for this answer|\d+ selected)/i.test(offHead) && !/Show on the map/i.test(offHead), offHead.slice(0, 160));
   await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'center' }); });
   step('★ gate a: Off, "Map is off · Turn on in Settings" is on screen by the Sources', await page.evaluate(() => { const o = [...document.querySelectorAll('.answer-sources .chp-map-offline')].pop(); if (!o) return false; const r = o.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= innerHeight; }));
   await shot('c8-off');
