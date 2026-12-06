@@ -18,16 +18,27 @@
  *   · the hover card is TRUE: title, domain, kind, "linked from N pages" =
  *     the layout's linksIn, the page's first line read from the file on
  *     disk; its neighbours faintly lit; never under the cursor or a number;
- *   · a click selects: exactly the page and its one-step neighbours lit
- *     (the layout's edges, both ways); Open and "Ask about this page · ≈ $"
- *     reach the host; a click on empty space clears it;
+ *   · a click FOCUSES: exactly the page and its one-step neighbours lit
+ *     (the layout's edges, both ways); Open reaches the host; the card's
+ *     "Ask about this page ›" is FREE (owner Q1, CN-24): it makes the
+ *     selection that one page and hands over, nothing priced; a click on
+ *     empty space (Move) clears the focus only, never the selection;
  *   · a selection never changes an answer's numbers;
  *   · keyboard: arrows walk the named dots (focus ring, the SR live line),
  *     Enter opens, Esc steps out; double-click flies, double-click on empty
  *     space steps back; the breadcrumb and the inset follow the camera;
  *   · reduced motion: zoom and flight are instant cuts;
  *   · idle: 0 frames after every interaction;
- *   · measured: frame times orbiting and zooming at ~20,000 pages, Full and Light.
+ *   · measured: frame times orbiting and zooming at ~20,000 pages, Full and Light;
+ *     and (CN-25) p95 at ~20,000 pages with EVERY layer on and a selection, Full;
+ *   · §9 SELECT AND ASK (CN-24, owner (a), Amendment 5 T8/T9): the tool bar
+ *     (Move · Select · Layers · − · +, "N selected · Clear" always in Select);
+ *     a Move drag turns and selects nothing; a Select drag lassoes and the
+ *     camera stays still (the live line while drawing); Shift-drag in Move
+ *     lassoes and adds, ⌥-drag removes; a click in Move focuses, Shift-click
+ *     toggles; an empty click: Move clears the focus only, Select clears
+ *     nothing; Esc in order (lasso · panel · focus · selection · out); ⌘Z
+ *     restores; V / S / L; X on a focused number; one announcement per change.
  *
  *   node scripts/e2e-constellation-navigate.mjs [--shots <dir>] [--keep] [--scale 0.3] [--big 20000]
  */
@@ -95,7 +106,7 @@ for (const d of (await (await fetch(origin + '/api/constellation/landmarks')).js
 }
 
 const HARNESS = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Map stage</title>
-${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.css', 'tokens/shape.css', 'tokens/motion.css', 'tokens/typography.css', 'tokens/fonts-local.css', 'shell.css', 'shared/marker.css', 'shared/button.css', 'shared/viz.css', 'shared/constellation/constellation.css'].map((f) => '<link rel="stylesheet" href="/next/' + f + '">').join('\n')}
+${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.css', 'tokens/shape.css', 'tokens/motion.css', 'tokens/typography.css', 'tokens/fonts-local.css', 'tokens/material.css', 'shell.css', 'shared/marker.css', 'shared/button.css', 'shared/tabs.css', 'shared/switch.css', 'shared/viz.css', 'shared/constellation/constellation.css'].map((f) => '<link rel="stylesheet" href="/next/' + f + '">').join('\n')}
 <script type="importmap">{ "imports": { "three": "/next/vendor/three/three.module.js", "three/addons/": "/next/vendor/three/addons/" } }</script>
 <style>html,body{margin:0;height:100%;background:var(--canvas);overflow:hidden} #host{position:absolute;top:0;right:0;width:100%;height:900px}</style>
 </head><body><div id="host"></div>
@@ -107,8 +118,10 @@ window.__stage = await mountStage(document.getElementById('host'), {
   mode: q.get('mode') || 'full',
   onPageOpen: (r) => window.__events.push(['open', r]),
   onAskPage: (r, title) => window.__events.push(['ask', r, title]),
-  askPrice: () => ({ low: 0.002, high: 0.011 }),
   canAsk: (r) => r.domain === (q.get('asking') || 'fermentation'),
+  onSelectionChange: (sel) => window.__events.push(['sel', sel.count, sel.origin, sel.canUndo]),
+  onLayersChange: (st) => window.__events.push(['layers', st]),
+  now: q.get('today') ? () => new Date(q.get('today') + 'T12:00:00') : undefined,
   onTierChange: (t) => window.__events.push(['tier', t]),
   onReady: () => { window.__ready = true; },
   onConnect() {}, onFullScreen() {}, onClose() {},
@@ -116,7 +129,28 @@ window.__stage = await mountStage(document.getElementById('host'), {
 });
 </script></body></html>`;
 const RAF_COUNTER = `(() => { const r = window.requestAnimationFrame.bind(window); window.__raf = 0;
-  window.requestAnimationFrame = (fn) => r((t) => { window.__raf++; fn(t); }); })();`;
+  window.requestAnimationFrame = (fn) => r((t) => { window.__raf++; fn(t); });
+  // CN-25 T13: every buffer upload the page makes (bufferSubData / bufferData), counted
+  window.__gl = { sub: 0, data: 0 };
+  for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) { if (!C) continue;
+    const s0 = C.prototype.bufferSubData; C.prototype.bufferSubData = function () { window.__gl.sub++; return s0.apply(this, arguments); };
+    const d0 = C.prototype.bufferData; C.prototype.bufferData = function () { window.__gl.data++; return d0.apply(this, arguments); }; } })();`;
+/** The layers' facts for a world served through CDP (the big brain): created
+ *  dates spread over this week / this month / older, and some pages nothing
+ *  links to — enough for every layer's marks to be DRAWN at scale (their truth
+ *  is the facts route's own suite, package D). */
+function factsFor(world, domain, today) {
+  const L = world.layout(domain); if (!L) return null;
+  const created = {}; const orphans = []; const t = new Date(today + 'T12:00:00Z').getTime();
+  L.nodes.forEach((nd, i) => {
+    if (i % 9 === 0) created[nd.path] = new Date(t - (i % 6) * 86400000).toISOString().slice(0, 10);
+    else if (i % 9 === 1) created[nd.path] = new Date(t - (10 + (i % 15)) * 86400000).toISOString().slice(0, 10);
+    else if (i % 9 < 7) created[nd.path] = new Date(t - (60 + (i % 300)) * 86400000).toISOString().slice(0, 10);
+    if (nd.kind !== 'summary' && i % 23 === 0) orphans.push(nd.path);
+  });
+  return { domain, key: L.key, created, undated: [], malformed: [], orphans };
+}
+const TODAY = new Date().toISOString().slice(0, 10);
 
 async function openStage(conn, { query = '', reduced = false, width = 1440, height = 900, world = null } = {}) {
   const page = await CdpPage.create(conn);
@@ -129,6 +163,7 @@ async function openStage(conn, { query = '', reduced = false, width = 1440, heig
     let body = null; let type = 'application/json'; let code = 200; let etag = null;
     if (u.pathname === '/__cnav-harness') { body = HARNESS; type = 'text/html; charset=utf-8'; }
     else if (u.pathname === '/api/constellation/landmarks') body = JSON.stringify(world.landmarks);
+    else if (/\/facts$/.test(u.pathname)) { const f = factsFor(world, decodeURIComponent(u.pathname.split('/')[3]), TODAY); if (f) body = JSON.stringify(f); else { code = 404; body = JSON.stringify({ code: 'unknown-domain' }); } }
     else {
       const m = u.pathname.match(/^\/api\/constellation\/([^/]+)\/layout$/);
       const L = m ? world.layout(decodeURIComponent(m[1])) : null;
@@ -154,9 +189,9 @@ function helpers(page) {
   const stageXY = () => page.evaluate(() => { const r = document.querySelector('.cst-space').getBoundingClientRect(); return [r.left, r.top]; });
   const move = async (x, y) => page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
   const wheel = async (x, y, dy, n = 1) => { for (let i = 0; i < n; i++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: dy }); await delay(30); } };
-  const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, Enter: 13, 0: 48 };
+  const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, Enter: 13, 0: 48, s: 83, v: 86, l: 76, x: 88, z: 90 };
   const key = async (k, mods = 0) => {
-    const c = { key: k, code: k === '0' ? 'Digit0' : k, windowsVirtualKeyCode: KEYS[k], modifiers: mods };
+    const c = { key: k, code: k === '0' ? 'Digit0' : /^[a-z]$/.test(k) ? 'Key' + k.toUpperCase() : k, windowsVirtualKeyCode: KEYS[k], modifiers: mods };
     await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...c }); await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...c }); await delay(120);
   };
   const dbl = async (x, y) => {
@@ -170,13 +205,33 @@ function helpers(page) {
     if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
     await move(h.x, h.y); await page.click(h.x, h.y);
   };
-  const drag = async (x0, y0, x1, y1) => {
+  const drag = async (x0, y0, x1, y1, modifiers = 0) => {
     await move(x0, y0);
-    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', clickCount: 1, buttons: 1 });
-    for (let i = 1; i <= 10; i++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * i / 10, y: y0 + (y1 - y0) * i / 10, button: 'left', buttons: 1 }); await delay(16); }
-    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x1, y: y1, button: 'left', clickCount: 1, buttons: 0 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', clickCount: 1, buttons: 1, modifiers });
+    for (let i = 1; i <= 10; i++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * i / 10, y: y0 + (y1 - y0) * i / 10, button: 'left', buttons: 1, modifiers }); await delay(16); }
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x1, y: y1, button: 'left', clickCount: 1, buttons: 0, modifiers });
   };
-  return { until, asleep, rafIn, shot, stageXY, move, wheel, key, dbl, dbg, screenOf, pressAt, drag };
+  /** A free-form loop through `pts` (page coords) with the left button held; `hold` runs mid-way, before the release. */
+  const loop = async (pts, { modifiers = 0, hold = null, release = true } = {}) => {
+    await move(pts[0][0], pts[0][1]);
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pts[0][0], y: pts[0][1], button: 'left', clickCount: 1, buttons: 1, modifiers });
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]];
+      for (let k = 1; k <= 6; k++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: a[0] + (b[0] - a[0]) * k / 6, y: a[1] + (b[1] - a[1]) * k / 6, button: 'left', buttons: 1, modifiers }); await delay(12); }
+    }
+    let held = null; if (hold) held = await hold();
+    const last = pts[pts.length - 1];
+    if (release) await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: last[0], y: last[1], button: 'left', clickCount: 1, buttons: 0, modifiers });
+    await delay(80);
+    return held;
+  };
+  const clickMods = async (x, y, modifiers = 0) => {
+    await move(x, y);
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1, buttons: 1, modifiers });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1, buttons: 0, modifiers });
+    await delay(200);
+  };
+  return { until, asleep, rafIn, shot, stageXY, move, wheel, key, dbl, dbg, screenOf, pressAt, drag, loop, clickMods };
 }
 
 /** The drawn titles: the stage's geometry checked by labels.js, and the boxes as the browser drew them. */
@@ -209,8 +264,256 @@ const nbrsOf = (domain, p) => {
   return s;
 };
 
+/** §10 — LAYERS AT SCALE (CN-25.6): ~20,000 pages, Full, EVERY layer on, a
+ *  selection of 1,000 pages, an answer: the frame time while orbiting and
+ *  zooming (p95, measured and reported, not asserted); a toggle uploads no
+ *  buffer; a selection change uploads one. `--only 10` runs it alone. */
+async function layersAtScale(conn) {
+  console.log('\n10 · layers at ' + BIGWORLD.totalPages + ' pages, every layer on (Full)');
+  const bp = await openStage(conn, { query: '?mode=full', world: BIGWORLD });
+  const B = helpers(bp);
+  await B.until('the big stage', () => window.__ready === true, undefined, 60000);
+  await B.asleep();
+  const A = BIGWORLD.answer();
+  await bp.evaluate((A2) => { const s = window.__stage; s.beginAnswer({ domain: A2.domain, question: A2.question }); s.read(A2.read); s.settle({ cited: A2.cited }); }, A);
+  await B.until('the reframe', () => !window.__stage.debug().flight, undefined, 15000);
+  await bp.evaluate(() => { const s = window.__stage; const L = s.pageList(); const refs = []; for (let g = 0; g < L.length && refs.length < 1000; g += 17) refs.push(L[g]); s.setSelection(refs, { origin: 'map-helper' }); s.setEarlier(L.slice(0, 400).filter((_, i) => i % 3 === 0)); });
+  await bp.evaluate(() => window.__stage.setLayers({ on: { titles: true, links: 'all', read: true, earlier: true, domains: true, types: true, mostLinked: true, orphans: true, recent: 'week' } }));
+  await B.until('the facts', () => window.__stage.debug().nav.facts === 'ready', undefined, 20000);
+  await B.asleep();
+  const dn = (await B.dbg()).nav.drawn;
+  step('every phase-1 layer draws its marks at ' + BIGWORLD.totalPages + ' pages (selection, types, most linked, nothing links here, added this week, all links, earlier)', dn.selected && dn.types && dn.mostLinked && dn.orphans && dn.recentWeek && dn.allLinks && dn.earlier, dn);
+  // T13 at scale: a toggle changes a uniform, never a buffer
+  const gl0 = await bp.evaluate(() => ({ ...window.__gl }));
+  const ups = [];
+  for (const k of ['types', 'mostLinked', 'orphans', 'read', 'earlier']) {
+    const a = await bp.evaluate(() => window.__gl.sub + window.__gl.data);
+    await bp.evaluate((key) => { const s = window.__stage; const on = s.layers.on; s.setLayers({ on: { ...on, [key]: !on[key] } }); }, k);
+    await B.asleep();
+    const b = await bp.evaluate(() => window.__gl.sub + window.__gl.data);
+    await bp.evaluate((key) => { const s = window.__stage; const on = s.layers.on; s.setLayers({ on: { ...on, [key]: !on[key] } }); }, k);
+    await B.asleep();
+    ups.push(b - a);
+  }
+  step('★ T13 at scale: a layer toggle uploads NO buffer (' + ups.join(', ') + ' uploads for types, most linked, nothing links here, read, earlier)', ups.every((u) => u === 0), { ups, gl0 });
+  const s0 = await bp.evaluate(() => window.__gl.sub + window.__gl.data);
+  await bp.evaluate(() => { const s = window.__stage; s.setSelection(s.pageList().slice(0, 50), { origin: 'map-helper', add: true }); });
+  await B.asleep();
+  const s1 = await bp.evaluate(() => window.__gl.sub + window.__gl.data);
+  step('★ a selection change uploads ONE attribute (' + (s1 - s0) + ')', s1 - s0 === 1, s1 - s0);
+  const [bx, by] = await B.stageXY();
+  const startT = async () => bp.evaluate(() => { window.__ts = []; window.__on = true; const tick = (t) => { window.__ts.push(t); if (window.__on) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+  const stopT = async () => bp.evaluate(() => { window.__on = false; const ts = window.__ts; const d = []; for (let i = 1; i < ts.length; i++) d.push(ts[i] - ts[i - 1]); d.sort((a, b) => a - b); const q = (p) => Math.round(d[Math.min(d.length - 1, Math.floor(d.length * p))] * 10) / 10; return { frames: d.length, p50: q(0.5), p90: q(0.9), p95: q(0.95), p99: q(0.99) }; });
+  await startT();
+  await bp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: bx + 700, y: by + 450, button: 'left', buttons: 1, clickCount: 1 });
+  for (let i = 0; i < 60; i++) { await bp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: bx + 700 + i * 6, y: by + 450 + Math.sin(i / 8) * 40, button: 'left', buttons: 1 }); await delay(30); }
+  await bp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: bx + 1060, y: by + 450, button: 'left', buttons: 0, clickCount: 1 });
+  const orbit = await stopT();
+  await B.asleep();
+  await startT();
+  for (let i = 0; i < 40; i++) { await bp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: bx + 760, y: by + 430, deltaX: 0, deltaY: -20 }); await delay(45); }
+  await B.until('the zoom to settle', () => !window.__stage.debug().nav.zooming, undefined, 8000);
+  const zoom = await stopT();
+  const tier = await bp.evaluate(() => window.__stage.tier);
+  measured.everyLayer = { pages: BIGWORLD.totalPages, tier, orbit, zoom };
+  step('measured (' + tier + ', ' + BIGWORLD.totalPages + ' pages, every layer on, 1,050 selected): orbiting p95 ' + orbit.p95 + ' ms (p50 ' + orbit.p50 + '), zooming p95 ' + zoom.p95 + ' ms (p50 ' + zoom.p50 + ') — target ≤ 16.7 ms, reported not asserted', orbit.frames > 20 && zoom.frames > 20, { orbit, zoom });
+  await B.move(bx + 4, by + 880); await delay(600); await B.asleep();
+  step('idle with every layer on at ' + BIGWORLD.totalPages + ' pages: 0 frames', (await B.rafIn(2000)) === 0);
+  await B.shot('cn25-20k-every-layer');
+  await bp.close();
+}
+
+/** §9 — SELECT AND ASK (CN-24): its own page, its own answer. `--only 9` runs it alone. */
+async function selectAndAsk(conn) {
+  // ═══ 9 · SELECT AND ASK (CN-24, owner (a), Amendment 5 T8 / T9) ═════
+  console.log('\n9 · select and ask: the tool bar, the lasso, focus vs selection, Esc, ⌘Z, keys (real pointer and key events)');
+  {
+    const sp = await openStage(conn);
+    const S = helpers(sp);
+    await S.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+    await S.asleep();
+    const [qx, qy] = await S.stageXY();
+    await sp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+    await S.until('the reframe', () => !window.__stage.debug().flight, undefined, 10000);
+    await S.asleep();
+    // one announcement per selection change: every non-empty text the live line takes
+    await sp.evaluate(() => { window.__said = []; const l = document.querySelector('.cst-live'); new MutationObserver(() => { const t = l.textContent; if (t) window.__said.push(t); }).observe(l, { childList: true, characterData: true, subtree: true }); });
+    const said = () => sp.evaluate(() => window.__said.splice(0));
+    const tb = () => sp.evaluate(() => ({ text: document.querySelector('.cst-tools').innerText.replace(/\s+/g, ' ').trim(), tool: window.__stage.tool, move: (document.querySelector('[data-kit-seg="move"]') || {}).getAttribute?.('aria-checked'), count: (document.querySelector('[data-cst-selcount]') || {}).textContent || null }));
+    const t0 = await tb();
+    step('★ the tool bar: Move · Select · Layers · − · +; Move is the tool when the map opens', t0.tool === 'move' && t0.move === 'true' && /Move/.test(t0.text) && /Select/.test(t0.text) && /Layers/.test(t0.text) && /−/.test(t0.text) && /\+/.test(t0.text), t0);
+    const picked = async () => (await S.dbg()).nav.picked;
+    const quotedG = await sp.evaluate(() => [...document.querySelectorAll('.cst-badge')].map((b) => window.__stage.pageList().findIndex((r) => r.path === b._ref.path && r.domain === b._ref.domain)));
+    /** A box around the numbered pages (page coords), its corners on the canvas itself. */
+    const boxAround = () => sp.evaluate(() => {
+      const rs = [...document.querySelectorAll('.cst-badge:not([hidden])')].map((b) => b.getBoundingClientRect());
+      const x0 = Math.min(...rs.map((r) => r.left)) - 36; const x1 = Math.max(...rs.map((r) => r.right)) + 36;
+      const y0 = Math.min(...rs.map((r) => r.top)) - 36; const y1 = Math.max(...rs.map((r) => r.bottom)) + 36;
+      const onCanvas = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && e.classList.contains('cst-canvas'); };
+      return { x0, x1, y0, y1, ok: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].every(([x, y]) => onCanvas(x, y)) };
+    });
+    const emptyPage = () => sp.evaluate(() => { const s = window.__stage; const d = s.debug(); const sp2 = document.querySelector('.cst-space').getBoundingClientRect(); const L = s.pageList();
+      for (let y = 220; y < sp2.height - 160; y += 19) for (let x = 140; x < sp2.width - 330; x += 23) { let far = true; for (let g = 0; g < L.length && far; g++) { const p = d.nav.screen(L[g]); if (p && Math.abs(p[0] - x) < 22 && Math.abs(p[1] - y) < 22) far = false; } if (!far) continue; const e = document.elementFromPoint(sp2.left + x, sp2.top + y); if (e && e.classList.contains('cst-canvas')) return [sp2.left + x, sp2.top + y]; } return null; });
+
+    // T8a · a Move drag turns the map and selects nothing
+    const e0 = await emptyPage();
+    const c0 = (await S.dbg()).camera;
+    await S.drag(e0[0], e0[1], e0[0] + 120, e0[1] + 40);
+    await delay(500);
+    const d8a = await S.dbg();
+    step('★ T8: a Move drag TURNS the map and selects nothing', JSON.stringify(d8a.camera) !== JSON.stringify(c0) && d8a.nav.picked.length === 0, { cam: d8a.camera, picked: d8a.nav.picked.length });
+    await S.asleep();
+
+    // the tool: a real press on Select
+    await S.pressAt('[data-kit-seg="select"]');
+    const t1 = await tb();
+    step('★ Select pressed: the tool is Select and the tool bar says "Nothing selected" (always said in Select)', t1.tool === 'select' && t1.count === 'Nothing selected', t1);
+
+    // T8b · a Select drag lassoes; the camera does not move; the live line while drawing
+    const bx = await boxAround();
+    const cam1 = (await S.dbg()).camera; const tgt1 = (await S.dbg()).nav.target;
+    const mid = await S.loop([[bx.x0, bx.y0], [bx.x1, bx.y0 + 4], [bx.x1 - 4, bx.y1], [bx.x0 + 3, bx.y1 - 2], [bx.x0, bx.y0 + 6]], {
+      hold: () => sp.evaluate(() => { const l = document.querySelector('.cst-lasso-label'); return { shown: !l.hidden, text: l.innerText.replace(/\s+/g, ' '), path: !!document.querySelector('.cst-lasso .cst-lasso-path'), lasso: window.__stage.debug().nav.lasso }; }),
+    });
+    await delay(300);
+    const d8b = await S.dbg();
+    const inQ = quotedG.every((g) => d8b.nav.picked.includes(g));
+    step('★ T8: a Select drag LASSOES (' + d8b.nav.picked.length + ' pages, every numbered page inside) and the camera stays still', bx.ok && inQ && d8b.nav.picked.length >= quotedG.length && JSON.stringify(d8b.camera) === JSON.stringify(cam1) && JSON.stringify(d8b.nav.target) === JSON.stringify(tgt1), { box: bx, picked: d8b.nav.picked.length, cam1, cam: d8b.camera });
+    step('★ while drawing: the dashed loop and the live line "N pages · all in Fermentation · let go to select"', mid.shown && mid.path && mid.lasso && /\d+ pages? · all in Fermentation/.test(mid.text) && /let go to select/.test(mid.text), mid);
+    const n1 = d8b.nav.picked.length;
+    const t2 = await tb();
+    step('★ the tool bar says "' + n1 + ' selected" with Clear', t2.count === n1 + ' selected' && /Clear/.test(t2.text), t2);
+    const flags = await sp.evaluate((gs) => gs.every((g) => Math.floor(window.__stage.debug().nav.flags(g) / 2) % 2 === 1), d8b.nav.picked);
+    step('the selection is ONE flag attribute: every selected page carries the "selected" bit (its white ring)', flags);
+    const s1 = await said();
+    step('★ ONE announcement for the change: "' + (s1[0] || '') + '"', s1.length === 1 && new RegExp(n1 + ' pages selected · all in Fermentation').test(s1[0]), s1);
+    const card = await sp.evaluate(() => { const c = document.querySelector('.cst-selbox'); return c && !c.hidden ? c.innerText.replace(/\s+/g, ' ') : null; });
+    step('the selection card: "N selected · in Fermentation", the helpers worded as actions, Undo, Clear · Esc (s2)', card && new RegExp(n1 + ' selected').test(card) && /in Fermentation/.test(card) && /\+ Select their links · \d+/.test(card) && /Undo/.test(card) && /Clear · Esc/.test(card), card);
+
+    // T8 · an empty click in Select clears nothing
+    const e1 = await emptyPage();
+    await S.clickMods(e1[0], e1[1]);
+    step('★ T8: an empty click in Select clears NOTHING (the selection stays)', (await picked()).length === n1, (await picked()).length);
+
+    // a click on a page in Select toggles it AND focuses it
+    const readPage = await sp.evaluate((q) => { const s = window.__stage; const d = s.debug(); const L = s.pageList(); const sp2 = document.querySelector('.cst-space').getBoundingClientRect();
+      for (let g = 0; g < L.length; g++) { if (d.nav.picked.includes(g) || q.includes(g)) continue; const p = d.nav.screen(L[g]); if (!p || p[0] < 160 || p[1] < 200 || p[0] > sp2.width - 330 || p[1] > sp2.height - 160) continue; const e = document.elementFromPoint(sp2.left + p[0], sp2.top + p[1]); if (!e || !e.classList.contains('cst-canvas')) continue; if (d.nav.lit.includes(g)) return { g, x: sp2.left + p[0], y: sp2.top + p[1] }; } return null; }, quotedG);
+    await S.clickMods(readPage.x, readPage.y);
+    const d8c = await S.dbg();
+    step('★ a click on a page in Select toggles it into the selection AND focuses it (its card)', d8c.nav.picked.includes(readPage.g) && d8c.nav.sel === readPage.g && d8c.nav.picked.length === n1 + 1, { sel: d8c.nav.sel, n: d8c.nav.picked.length });
+    const s2 = await said();
+    step('one announcement for that click (the selection\'s, not two)', s2.length === 1 && /selected/.test(s2[0]), s2);
+    await S.clickMods(readPage.x, readPage.y + 0.5);
+    await delay(450); // not a double-click
+    step('a second click toggles it out again', (await picked()).length === n1, (await picked()).length);
+    await said();
+
+    // V: back to Move (the key on the map)
+    await sp.evaluate(() => document.querySelector('.cst-space').focus());
+    await S.key('v');
+    step('★ T9: V picks Move, S picks Select', (await tb()).tool === 'move' && await (async () => { await S.key('s'); const t = (await tb()).tool; await S.key('v'); return t === 'select'; })());
+    const t3 = await tb();
+    step('in Move with a selection, the tool bar still says "' + n1 + ' selected"', t3.count === n1 + ' selected', t3);
+
+    // a click on a page in Move FOCUSES it; the selection is untouched
+    await S.clickMods(readPage.x, readPage.y);
+    const d8d = await S.dbg();
+    step('★ a click in Move focuses the page, the selection untouched', d8d.nav.sel === readPage.g && d8d.nav.picked.length === n1, { sel: d8d.nav.sel, n: d8d.nav.picked.length });
+    await delay(450);
+    // Shift-click in Move toggles it in the selection
+    await S.clickMods(readPage.x, readPage.y, 8);
+    step('★ Shift-click in Move toggles the page into the selection', (await picked()).includes(readPage.g) && (await picked()).length === n1 + 1);
+    await said();
+    // an empty click in Move clears the focus only
+    const e2 = await emptyPage();
+    await S.clickMods(e2[0], e2[1]);
+    const d8e = await S.dbg();
+    step('★ T8: an empty click in Move clears the FOCUS only (the selection stays)', d8e.nav.sel === null && d8e.nav.picked.length === n1 + 1, { sel: d8e.nav.sel, n: d8e.nav.picked.length });
+
+    // ⌥-drag in Move removes; Shift-drag in Move adds — the camera never moves
+    await S.asleep();
+    const camM = (await S.dbg()).camera;
+    const bxM = await boxAround();
+    await S.loop([[bxM.x0, bxM.y0], [bxM.x1, bxM.y0 + 3], [bxM.x1 - 3, bxM.y1], [bxM.x0, bxM.y1 - 3], [bxM.x0 + 2, bxM.y0 + 5]], { modifiers: 1 });
+    await delay(300);
+    const d8f = await S.dbg();
+    step('★ T8: ⌥-drag in Move REMOVES the pages inside (the numbered ones gone) and the camera stays still', quotedG.every((g) => !d8f.nav.picked.includes(g)) && d8f.nav.picked.length < n1 + 1 && JSON.stringify(d8f.camera) === JSON.stringify(camM), { n: d8f.nav.picked.length, cam: d8f.camera, camM });
+    await S.loop([[bxM.x0, bxM.y0], [bxM.x1, bxM.y0 + 3], [bxM.x1 - 3, bxM.y1], [bxM.x0, bxM.y1 - 3], [bxM.x0 + 2, bxM.y0 + 5]], { modifiers: 8 });
+    await delay(300);
+    const d8g = await S.dbg();
+    step('★ T8: Shift-drag in Move LASSOES and adds (the numbered ones back) and the camera stays still — Shift-drag no longer pans', quotedG.every((g) => d8g.nav.picked.includes(g)) && JSON.stringify(d8g.camera) === JSON.stringify(camM), { n: d8g.nav.picked.length, cam: d8g.camera, camM });
+    const nNow = d8g.nav.picked.length;
+    await said();
+    // Ctrl-drag still moves (pans): the camera's target moves, nothing selected
+    const e3 = await emptyPage(); const tgM = (await S.dbg()).nav.target;
+    await S.drag(e3[0], e3[1], e3[0] + 90, e3[1] + 30, 2);
+    await delay(400);
+    const d8h = await S.dbg();
+    step('Ctrl-drag (and right-drag) still MOVE the map: the target moved, the selection unchanged', JSON.stringify(d8h.nav.target) !== JSON.stringify(tgM) && d8h.nav.picked.length === nNow, { t0: tgM, t1: d8h.nav.target });
+    await S.asleep();
+
+    // T9 · X on a focused number takes its page out / puts it back
+    await sp.evaluate(() => window.__stage.focusBadge(3));
+    const g3 = await sp.evaluate(() => window.__stage.pageList().findIndex((r) => r.path === document.querySelector('.cst-badge[data-n="3"]')._ref.path));
+    const kx = async () => { const c = { key: 'x', code: 'KeyX', windowsVirtualKeyCode: 88 }; await sp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...c }); await sp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...c }); await delay(150); };
+    await kx(); const x1 = (await picked()).includes(g3);
+    await kx(); const x2 = (await picked()).includes(g3);
+    step('★ T9: X on a focused number toggles its page in the selection (out, then back)', x1 === false && x2 === true && await sp.evaluate(() => document.activeElement.classList.contains('cst-badge')), { x1, x2 });
+    await said();
+
+    // ESC IN ORDER (§1): lasso · panel · focus · selection · out; ⌘Z restores
+    await sp.evaluate(() => document.querySelector('.cst-space').focus());
+    await S.key('s');
+    const bxE = await boxAround();
+    const esc1 = await S.loop([[bxE.x0, bxE.y0], [bxE.x0 + 140, bxE.y0 + 10], [bxE.x0 + 120, bxE.y0 + 120]], { release: false, hold: async () => { const before = (await S.dbg()).nav.lasso; await S.key('Escape'); return { before, after: (await S.dbg()).nav.lasso }; } });
+    await sp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: bxE.x0 + 120, y: bxE.y0 + 120, button: 'left', clickCount: 1, buttons: 0 });
+    await delay(200);
+    step('★ Esc 1: a lasso in progress is cancelled (nothing changed)', esc1.before === true && esc1.after === false && (await picked()).length === nNow, { esc1, n: (await picked()).length });
+    await S.key('l');
+    const pOpen = (await S.dbg()).nav.panel;
+    await sp.evaluate(() => document.querySelector('.cst-space').focus());
+    await S.key('Escape');
+    const pClosed = (await S.dbg()).nav.panel;
+    step('★ L opens Layers; Esc 2: an open panel closes (the selection stays)', pOpen === true && pClosed === false && (await picked()).length === nNow, { pOpen, pClosed });
+    await S.key('v');
+    await S.clickMods(readPage.x, readPage.y);
+    const fOn = (await S.dbg()).nav.sel;
+    await S.key('Escape');
+    const fOff = (await S.dbg()).nav.sel;
+    step('★ Esc 3: the focus clears (the selection stays)', fOn === readPage.g && fOff === null && (await picked()).length === nNow, { fOn, fOff });
+    await said();
+    await S.key('Escape');
+    const cleared = await picked(); const s3 = await said();
+    step('★ Esc 4: the selection clears, announced with its undo ("' + (s3[0] || '') + '")', cleared.length === 0 && s3.length === 1 && /Selection cleared · (⌘Z|Ctrl\+Z) brings it back/.test(s3[0]), { n: cleared.length, s3 });
+    const t4 = await tb();
+    step('in Move with nothing selected, the tool bar says nothing about a selection', t4.count === null, t4);
+    await S.key('z', 4);
+    const back = await picked(); const s4 = await said();
+    step('★ ⌘Z brings the selection back (' + back.length + ' pages), announced once', back.length === nNow && s4.length === 1 && /Selection restored/.test(s4[0]), { n: back.length, s4 });
+    await S.key('Escape'); await said(); // the selection again
+    const lv0 = (await S.dbg()).nav.level;
+    await S.key('Escape');
+    await S.until('the step out', () => !window.__stage.debug().flight, undefined, 6000);
+    const lv1 = (await S.dbg()).nav.level;
+    step('★ Esc 5: with nothing else to close, one level out (' + lv0 + ' → ' + lv1 + ')', lv0 !== lv1 || lv0 === 'brain', { lv0, lv1 });
+    // the pin: "N selected · Clear" is said in Select also at 0
+    await S.key('s');
+    const t5 = await tb();
+    step('★ pin: in Select with nothing selected the tool bar still says "Nothing selected"', t5.count === 'Nothing selected' && await sp.evaluate(() => { const e = document.querySelector('[data-cst-selcount]'); const r = e && e.getBoundingClientRect(); return !!r && r.width > 20 && getComputedStyle(e).visibility !== 'hidden' && getComputedStyle(e).display !== 'none'; }), t5);
+    const ev = await sp.evaluate(() => window.__events.filter((e) => e[0] === 'sel'));
+    step('the host heard every change (onSelectionChange) with its origin and whether Undo can', ev.length >= 8 && ev.some((e) => e[2] === 'map-lasso') && ev.some((e) => e[2] === 'map-click') && ev.some((e) => e[3] === true), ev.slice(-4));
+    await S.shot('cn24-s1-select');
+    await S.asleep();
+    step('★ idle after every gesture: 0 frames', (await S.rafIn(2000)) === 0);
+    await sp.close();
+  }
+
+}
+
+const ONLY = args.includes('--only') ? String(args[args.indexOf('--only') + 1]) : null;
 let browser = null; let conn = null;
 try {
+  if (ONLY) { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); if (ONLY === '9') await selectAndAsk(conn); if (ONLY === '10') await layersAtScale(conn); throw Object.assign(new Error('only'), { only: true }); }
   browser = await launchBrowser();
   conn = await CdpConnection.connect(browser.wsUrl);
   const page = await openStage(conn);
@@ -303,7 +606,7 @@ const hubNode = fer.nodes.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Mat
   const litS = await page.evaluate((gs) => { const L = window.__stage.pageList(); return gs.map((g) => L[g].path); }, ds.nav.lit);
   step('★ select lights EXACTLY the page and its one-step neighbours (' + nb.size + ', the layout\'s links both ways)', sel.path === hovRef.path && litS.length === nb.size + 1 && [...nb].every((p) => litS.includes(p)) && sel.neighbours.length === nb.size, { lit: litS.length, nbrs: nb.size });
   const selCard = await page.evaluate(() => { const c = document.querySelector('.cst-selcard'); return c && !c.hidden ? { text: c.innerText, open: !!c.querySelector('[data-cst-act="sel-open"]'), ask: (c.querySelector('[data-cst-act="sel-ask"]') || {}).innerText || null } : null; });
-  step('★ the selection card: Open and "Ask about this page" with its price on the button', selCard && selCard.open && /Ask about this page/.test(selCard.ask || '') && /\$/.test(selCard.ask || ''), selCard);
+  step('★ the page card: Open and a FREE "Ask about this page ›" (owner Q1: no price on it; the composer\'s button is the one priced button)', selCard && selCard.open && /Ask about this page ›/.test(selCard.ask || '') && !/\$/.test(selCard.ask || ''), selCard);
   const titled = (await H.dbg()).nav.labels.map((l) => l.g);
   const nbG = await page.evaluate((ps) => { const L = window.__stage.pageList(); return ps.map((p) => L.findIndex((x) => x.path === p.path && x.domain === p.domain)); }, sel.neighbours);
   const onScreen = [];
@@ -316,13 +619,15 @@ const hubNode = fer.nodes.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Mat
   await H.pressAt('.cst-selcard [data-cst-act="sel-ask"]');
   await H.pressAt('.cst-selcard [data-cst-act="sel-open"]');
   const ev = await page.evaluate(() => window.__events.filter((e) => e[0] === 'ask' || e[0] === 'open'));
-  step('★ real presses: Ask about this page reaches the host with the page, Open opens it', ev.length === 2 && ev[0][0] === 'ask' && ev[0][1].path === sel.path && ev[1][0] === 'open' && ev[1][1].path === sel.path, ev);
+  const askSel = await page.evaluate(() => window.__stage.getSelection());
+  step('★ real presses: "Ask about this page ›" makes the selection that ONE page and reaches the host (nothing sent); Open opens it', ev.length === 2 && ev[0][0] === 'ask' && ev[0][1].path === sel.path && ev[1][0] === 'open' && ev[1][1].path === sel.path && askSel.count === 1 && askSel.refs[0].path === sel.path && askSel.origin === 'map-page', { ev, askSel });
   // empty space: a click clears
   const findEmpty = () => page.evaluate(() => { const s = window.__stage; const d = s.debug(); const sp = document.querySelector('.cst-space').getBoundingClientRect(); for (let y = 200; y < sp.height - 150; y += 23) for (let x = 120; x < sp.width - 120; x += 29) { const L = s.pageList(); let far = true; for (const l of d.nav.labels) if (Math.abs(l.x - x) < 60 && Math.abs(l.y - y) < 40) { far = false; break; } if (far && !document.elementFromPoint(sp.left + x, sp.top + y).closest('.cst-pcard, .cst-nav, .cst-badge')) return [x, y]; } return null; });
   const empty = await findEmpty();
   await page.click(ox + empty[0], oy + empty[1], { settleMs: 250 });
   const dc = await H.dbg();
-  step('a click on empty space clears the selection (nothing lit, no card)', dc.nav.sel === null && dc.nav.lit.length === 0 && await page.evaluate(() => document.querySelector('.cst-selcard').hidden), dc.nav);
+  step('★ owner (a): a click on empty space (Move) clears the FOCUS (nothing lit, no card) and keeps the selection', dc.nav.sel === null && dc.nav.lit.length === 0 && await page.evaluate(() => document.querySelector('.cst-selcard').hidden) && dc.nav.picked.length === 1, dc.nav);
+  await page.evaluate(() => window.__stage.clearSelection());
   await H.asleep();
   step('★ idle after hover, click and clear: 0 frames', (await H.rafIn(2000)) === 0);
 
@@ -343,7 +648,7 @@ const hubNode = fer.nodes.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Mat
   const kref = await page.evaluate((g) => window.__stage.pageList()[g], k2.nav.sel);
   step('★ Enter opens the focused page', ke && ke[1].path === kref.path, { ke, kref });
   await H.key('Escape');
-  step('★ Esc steps out: the selection first', (await H.dbg()).nav.sel === null);
+  step('★ Esc steps out: the focus first', (await H.dbg()).nav.sel === null);
   const before = (await H.dbg()).nav.level;
   await H.key('Escape');
   await H.until('the step back', () => !window.__stage.debug().flight, undefined, 5000);
@@ -460,6 +765,9 @@ const hubNode = fer.nodes.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Mat
   step('reduced motion: 0 frames after', (await R.rafIn(2000)) === 0);
   await rp.close();
 
+  await selectAndAsk(conn);
+  await layersAtScale(conn);
+
   // ═══ 8 · measured: ~20,000 pages, Full and Light ══════════════════════
   console.log('\n8 · frame times at ' + BIGWORLD.totalPages + ' pages (orbiting and zooming)');
   for (const mode of ['full', 'light']) {
@@ -493,7 +801,7 @@ const hubNode = fer.nodes.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Mat
     await bp.close();
   }
 } catch (e) {
-  step('the run finished without an exception', false, e && e.stack ? e.stack : String(e));
+  if (!(e && e.only)) step('the run finished without an exception', false, e && e.stack ? e.stack : String(e));
 } finally {
   try { if (browser) await browser.close(); } catch { /* gone */ }
   child.kill('SIGTERM');
