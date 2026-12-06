@@ -556,20 +556,17 @@ try {
     await setPro(false);
   }
 
-  // ── R6. What they read: one bar + four rows; Reading budget drawer ──
+  // ── R6. What they read (v4.13.0: the mounted tab, views/projects/read-wire.js) ──
+  // RETIRED BY NAME (v4.13.0, N-14): 'What they read: ONE bar with its parts in words, and
+  // four rows, one action each (P7-9)', 'the bar never says the total is "of the reading
+  // budget"', 'no budget select on the tab', 'the Reading budget drawer holds the select…'
+  // — the Reading budget row is gone; e2e-what-they-read.mjs drives the new tab and its
+  // drawers. Re-pinned here: the tab is the mounted one, three rows, the picture to scale.
   await tab('kit');
-  step('What they read: ONE bar with its parts in words, and four rows, one action each (P7-9)', await page.evaluate(() =>
-    document.querySelectorAll('.prj-bar-card [data-viz="stack"]').length === 1 && /The Curator’s guide/.test(document.querySelector('.prj-bar-card').textContent)
-      && document.querySelectorAll('[data-kit-row^="kit:"]').length === 4));
-  step('the bar never says the total is "of the reading budget" (the budget caps the documents read first)', await page.evaluate(() =>
-    !/words · \d+% of the reading budget|tokens of a .* reading budget/.test(document.querySelector('.prj-bar-card').textContent)));
-  step('no budget select on the tab (it lives in its drawer)', !(await exists('[data-prj-panel="kit"] #mem-budget-lb')));
+  await until('What they read, mounted', () => document.querySelectorAll('[data-prj-panel="kit"] #rd-slot > #rd-host .rd-row').length === 3, null, 20000).catch(() => null);
+  step('What they read: the mounted tab — the picture and three rows (Brief · Foundational documents · Your brain and Team’s brain)', await page.evaluate(() =>
+    !!document.querySelector('#rd-host .rd-picture') && [...document.querySelectorAll('#rd-host .rd-row .kit-row-title')].map((t) => t.textContent.trim()).join('|') === 'Brief|Foundational documents|Your brain and Team’s brain'));
   await shot('r3-what-they-read-1440');
-  await pressAt('#prj-kit-budget');
-  await until('the budget drawer', () => !!document.querySelector('#reader-root #mem-budget-lb'), null, 8000);
-  step('the Reading budget drawer holds the select, says what it caps, and the select is live', await page.evaluate(() =>
-    /caps only the text of the documents set to Always read/.test(document.querySelector('#reader-root').textContent) && !document.getElementById('mem-budget-lb').disabled));
-  await esc(); await closedReader();
 
   // ── R7. the Every save drawer (v4.13.0; RETIRED BY NAME 'the History drawer:
   // the relay on straight lanes and this work-stream's journal' — the relay is
@@ -586,8 +583,9 @@ try {
   // ── R7b. focus return: History, budget, instructions, a needs-you › (audit m2) ──
   // v4.12.0: the instructions line is Pro's (a1), so this loop runs with Pro on.
   await setPro(true);
-  for (const [sel, label] of [['[data-kit-row-open="history"]', 'Every save'], ['#prj-kit-budget', 'Reading budget'], ['#prj-agents-instructions', 'instructions']]) {
-    if (sel === '#prj-kit-budget') await tab('kit'); else if (sel === '#prj-agents-instructions') await tab('agents'); else await tab('now');
+  // v4.13.0: the Reading budget row is gone (its drawer's focus return is e2e-what-they-read's).
+  for (const [sel, label] of [['[data-kit-row-open="history"]', 'Every save'], ['#prj-agents-instructions', 'instructions']]) {
+    if (sel === '#prj-agents-instructions') await tab('agents'); else await tab('now');
     const id = await page.evaluate((x) => { const el = document.querySelector(x); return el ? el.id : null; }, sel);
     await pressAt(sel);
     await until(label + ' drawer', () => !!document.querySelector('#reader-root .kit-drawer'), null, 8000);
@@ -635,12 +633,15 @@ try {
   await esc(); await closedReader();
 
   // ── R7e. Brief › Edit (the press that once threw the page on two primaries) ──
+  // v4.13.0: Edit is the mounted tab's, and the editor is in the drawer (N-15).
   await tab('kit');
-  await pressAt('[data-prj-act="brief-edit"]');
-  await until('the brief editor', () => !!document.querySelector('#mem-brief-text, textarea'), null, 8000);
+  await until('What they read, mounted', () => !!document.querySelector('#rd-host [data-rd-act="brief-edit"]'), null, 20000);
+  await pressAt('#rd-host [data-rd-act="brief-edit"]');
+  await until('the brief editor', () => !!document.querySelector('#reader-root textarea'), null, 8000);
   const pr = await r3primaries();
-  step('Brief › Edit opens the editor and the page keeps ONE primary (it never throws)', pr.n === 1 && await exists('.prj-page'), JSON.stringify(pr));
-  await page.evaluate(() => { const b = document.querySelector('[data-brief-act="cancel"], #mem-brief-cancel'); if (b) b.click(); });
+  // v4.13.0: the editor's Save is the DRAWER's primary; the page under it keeps at most one (none on What they read).
+  step('Brief › Edit opens the editor and the page keeps at most ONE primary (it never throws)', pr.n <= 1 && await exists('.prj-page') && await exists('#reader-root textarea'), JSON.stringify(pr));
+  await esc(); await closedReader();
   await delay(300);
 
   // ── R7f. the Connect drawer ──
@@ -701,18 +702,22 @@ try {
   step('Dismiss puts focus on the page (never body)', !(await active()).body, JSON.stringify(await active()));
 
   // ── R7i. a background refresh never takes focus from a field the user is in ──
+  // v4.13.0: the brief is edited in the drawer (shared/md-editor.js), over the page.
   await tab('kit');
-  await pressAt('[data-prj-act="brief-edit"]');
-  await until('the brief editor', () => !!document.getElementById('mem-brief-text'), null, 8000);
-  await page.evaluate(() => { const t = document.getElementById('mem-brief-text'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+  await until('What they read, mounted', () => !!document.querySelector('#rd-host [data-rd-act="brief-edit"]'), null, 20000);
+  await pressAt('#rd-host [data-rd-act="brief-edit"]');
+  await until('the brief editor', () => !!document.querySelector('#reader-root textarea'), null, 8000);
+  await page.evaluate(() => { const t = document.querySelector('#reader-root textarea'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
   await page.send('Input.insertText', { text: ' TYPING-HERE' });
   agentSave('claude-code', 'A SAVE WHILE TYPING');
   await wake();
   await delay(3000);
   step('a background refresh never takes focus from a field the user is in (nor its text)', await page.evaluate(() =>
-    document.activeElement && document.activeElement.id === 'mem-brief-text' && /TYPING-HERE$/.test(document.activeElement.value)),
+    document.activeElement && document.activeElement.tagName === 'TEXTAREA' && !!document.activeElement.closest('#reader-root') && /TYPING-HERE$/.test(document.activeElement.value)),
     await page.evaluate(() => JSON.stringify({ a: document.activeElement && (document.activeElement.id || document.activeElement.tagName) })));
-  await page.evaluate(() => { const b = document.querySelector('[data-brief-act="cancel"], #mem-brief-cancel'); if (b) b.click(); });
+  // Leave without saving: Esc asks (unsaved guard), Discard.
+  await page.evaluate(() => { const t = document.querySelector('#reader-root textarea'); if (t) { t.value = t.value.replace(/ TYPING-HERE$/, ''); t.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await esc(); await closedReader().catch(() => null);
   await delay(400);
 
   // ── R7j. over the window: said in Simple, as a needs-you row with its one fix ──
@@ -727,11 +732,14 @@ try {
   if (await exists('.kit-home-need [data-prj-act="budget-open"]')) {
     const fixId = await page.evaluate(() => document.querySelector('.kit-home-need [data-prj-act="budget-open"]').id);
     await pressAt('.kit-home-need [data-prj-act="budget-open"]');
-    await until('the budget drawer', () => (document.querySelector('#reader-root .reader-panel') || { getAttribute: () => '' }).getAttribute('aria-label') === 'Reading budget', null, 10000).catch(() => null);
-    step('…its one fix opens the Reading budget drawer', (await drawerOpen() || {}).label === 'Reading budget', JSON.stringify(await drawerOpen()));
+    // v4.13.0: the fix opens What they read's own "Change window or budget" drawer (the tab
+    // comes forward with it). RETIRED BY NAME: '…Esc hands focus back to that fix (never
+    // body)' — the fix is on Handoffs, the drawer on What they read; Esc lands on the tab.
+    await until('the budget drawer', () => /Change window or budget/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 10000).catch(() => null);
+    step('…its one fix opens What they read’s Change window or budget drawer', /Change window or budget/.test(await page.evaluate(() => (document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || '')) && !!fixId);
     await esc(); await closedReader(); await delay(400);
     const a = await active();
-    step('…Esc hands focus back to that fix (never body)', !!fixId && a.id === fixId && !a.body, JSON.stringify({ fixId, a }));
+    step('…Esc gives focus to What they read’s Change window or budget link (never body)', !a.body && a.id === 'rd-change-budget', JSON.stringify({ fixId, a }));
   }
   await page.evaluate(async () => { await fetch('/api/config/context-window', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contextWindowTokens: 200000, harnessEstimateTokens: null }) }); });
   await page.evaluate(() => location.reload());
@@ -770,8 +778,10 @@ try {
     JSON.stringify([...document.querySelectorAll('.prj-grid-tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ').trim().slice(0, 160)))));
   await shot('r3-agent-harnesses-pro-1440');
   await tab('kit');
-  step('Pro: What they read adds the bar against a window, with chips to compare', await page.evaluate(() =>
-    document.querySelectorAll('.prj-bar-card [data-viz="stack"]').length === 2 && !!document.querySelector('.prj-window-chips [data-kit-filter]')));
+  await until('What they read, mounted', () => !!document.querySelector('#rd-host [data-rd-total]'), null, 20000).catch(() => null);
+  // v4.13.0 (N-14): one picture in both modes — the window size chips are in it (Pro says tokens).
+  step('Pro: What they read draws the picture against a window, with the window size chips', await page.evaluate(() =>
+    !!document.querySelector('#rd-host .rd-scale [data-viz="stack"], #rd-host .rd-scale svg') && !!document.querySelector('#rd-host [data-kit-filter^="rdwin-"]') && /tokens/.test(document.querySelector('#rd-host [data-rd-total]').textContent)));
   await shot('r3-what-they-read-pro-1440');
   await setPro(false);
   await tab('now');

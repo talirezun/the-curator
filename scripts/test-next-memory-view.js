@@ -12890,10 +12890,10 @@ for (const n of ['prjComputerNames', 'prjComputersRaw', 'loadComputers', 'maybeL
 // v4.13.0 (P3): the Handoffs tab's glue — the saves window (CONTRACT §1.9),
 // one save (§1.10), the save / Older handoffs drawers and the pressed dot.
 // Its models (handoffsTimeline, saveDrawerModel, olderHandoffsModel,
-// savesFromCapture) are EXECUTED in test-projects-page.js §P3 and
+// the capture fallback is gone since the integration) are EXECUTED in test-projects-page.js §P3 and
 // test-sessions-view.js; the glue is driven with real pointer presses by
 // e2e-world-v412.mjs (k1–k4).
-for (const n of ['prjDays', 'prjSavesKey', 'savesRouteAnswered', 'maybeLoadSaves', 'prjSavesResp', 'prjSavesError', 'prjTimelineOpts', 'computerOfMachineFor',
+for (const n of ['prjDays', 'prjSavesKey', 'maybeLoadSaves', 'prjSavesResp', 'prjSavesError', 'prjTimelineOpts', 'computerOfMachineFor',
   'prjSavesOfKey', 'prjIndexSaves', 'maybeLoadOneSave', 'oneSaveOf', 'saveDrawer', 'olderDrawer', 'prjMarkPressedDot']) NOT_EXECUTED[n] = 'v4.13.0 P3 glue: models EXECUTED in test-projects-page.js §P3 / test-sessions-view.js; driven by e2e-world-v412.mjs k1–k4';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 // Retired v4.13.0 (What they read → read-wire.js): the functions commit 1a1fbb7d deleted leave BOTH lists, by name.

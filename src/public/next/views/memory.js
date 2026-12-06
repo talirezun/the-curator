@@ -411,7 +411,7 @@ import {
 import {
   harnessGrid, computerNameMap, computerLabel, toolInUse, WORDS as COMPUTER_WORDS, friendlyGroupName,
   // v4.13.0 (N-10, N-11): the Handoffs tab's timeline, drawers and rows.
-  handoffsTimeline, saveDrawerModel, olderHandoffsModel, olderLine, everySaveSum, savesFromCapture, savesOf, saveWho, fullDate,
+  handoffsTimeline, saveDrawerModel, olderHandoffsModel, olderLine, everySaveSum, savesOf, saveWho, fullDate,
 } from './projects/model.js';
 import { WHO_CAN_CONTINUE, LATEST_HANDOFF, OLDER_HANDOFFS, EVERY_SAVE, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
@@ -4102,11 +4102,14 @@ function prjHereName() {
 /**
  * v4.13.0 (N-10, CONTRACT §1.9) — THE SAVES WINDOW of the open project:
  * GET …/saves?days=7|30|all, read after the paint, once per (project, range,
- * newest save). Until P1's route answers (a 404 that is not one of its own
- * refusals), the same shape is built from the capture reading and the scope
- * index (model.js savesFromCapture) — the page draws one model either way.
+ * newest save). Integrated: P1's route is the only source (the capture
+ * fallback P3 drew while the route 404'd is gone — it was never tested). A
+ * re-read for a newer save keeps the last answer for the same project and
+ * range on screen until it lands (no skeleton, no shift: e2e-projects R4).
  */
 const savesByKey = new Map();
+const lastSaves = new Map();
+const savesPairKey = () => [state.activeDomain, state.activeProject, prjDays()].join('\n');
 const SAVES_LIMIT = 500;
 /** The range on screen: Simple is always the week; Pro remembers its chip. */
 function prjDays() {
@@ -4117,12 +4120,6 @@ function prjSavesKey(read) {
   const scopes = (read && Array.isArray(read.scopes)) ? read.scopes : [];
   const newest = newestScope(scopes, prjSeconds);
   return [state.activeDomain, state.activeProject, prjDays(), newest ? (newest.scope + '|' + (newest.machine || '') + '|' + (newest.writtenAt || '')) : ''].join('\n');
-}
-/** Is this reply P1's route refusing (its own codes), rather than no route at all? */
-function savesRouteAnswered(res, body) {
-  if (res.ok) return true;
-  const code = body && (body.code || body.reason);
-  return res.status !== 404 || ['project_not_found', 'invalid_project', 'invalid_days', 'save_not_found', 'invalid_stream', 'invalid_computer', 'invalid_at'].includes(code);
 }
 function maybeLoadSaves(token) {
   const read = state.projectRead;
@@ -4137,11 +4134,11 @@ function maybeLoadSaves(token) {
   fetch(url).then(async (res) => {
     let body = null;
     try { body = await res.json(); } catch { body = null; }
-    if (!savesRouteAnswered(res, body)) return { fallback: true };
     if (res.ok && savesOf(body)) return { resp: body };
     return { error: failText(body, res.status, 'The saves could not be read.') };
   }).catch((err) => ({ error: plainError(err) })).then((got) => {
-    savesByKey.set(key, { loading: false, resp: got.resp || null, error: got.error || null, fallback: !!got.fallback });
+    savesByKey.set(key, { loading: false, resp: got.resp || null, error: got.error || null });
+    if (got.resp) lastSaves.set([d, p, days].join('\n'), got.resp);
     if (isCurrentMount(token) && state.activeDomain === d && state.activeProject === p) {
       render(token, 'idle');
       if (prjDrawerOpen && ['save', 'older', 'history'].includes(prjDrawerOpen.kind)) refreshPrjDrawer(token);
@@ -4151,17 +4148,14 @@ function maybeLoadSaves(token) {
 /** The saves reply the page draws: the route's, or the fallback's (null while out). */
 function prjSavesResp(read) {
   const got = savesByKey.get(prjSavesKey(read));
-  if (!got || got.loading) return null;
-  if (got.resp) return got.resp;
-  if (got.fallback) {
-    const days = prjDays();
-    return savesFromCapture(prjCapture(), (read && read.scopes) || [], { days: days === 'all' ? CAPTURE_WINDOW_DAYS : days, secondsOf: prjSeconds });
-  }
+  if (got && got.resp) return got.resp;
+  // Stale while it revalidates: the last answer for this project and range.
+  if (!got || got.loading) return lastSaves.get(savesPairKey()) || null;
   return null;
 }
 function prjSavesError(read) {
   const got = savesByKey.get(prjSavesKey(read));
-  return got && got.error ? got.error : (state.capture && state.capture.error && savesByKey.get(prjSavesKey(read)) && savesByKey.get(prjSavesKey(read)).fallback ? String(state.capture.error) : null);
+  return got && got.error ? got.error : null;
 }
 /** The timeline's options: the computers by their friendly names (C-1). */
 function prjTimelineOpts() {
@@ -4219,19 +4213,8 @@ function maybeLoadOneSave(s, token) {
   fetch('/api/memory/' + encodeURIComponent(d) + '/' + encodeURIComponent(p) + '/handoff?' + q).then(async (res) => {
     let body = null;
     try { body = await res.json(); } catch { body = null; }
-    if (savesRouteAnswered(res, body)) return res.ok && body && body.ok ? body : { ok: false, error: failText(body, res.status, 'This save could not be read.') };
-    // Fallback (until P1): the pair's own read — its current text when this
-    // save IS the current one, else the journal line's headline.
-    const read = await fetchState(d, p, { scope: s.stream, machine: s.machine || '' }, token);
-    const data = read && read.data;
-    if (!data) return { ok: false, error: (read && read.error) || 'This save could not be read.' };
-    const t = Date.parse(s.at);
-    const cur = data.current && data.current.present ? data.current : null;
-    const curAt = cur ? Date.parse(cur.writtenAt || cur.savedAt || '') : NaN;
-    const entries = data.journal && Array.isArray(data.journal.entries) ? data.journal.entries : [];
-    const hit = entries.find((e) => Math.abs(Date.parse(e.at) - t) < 2000);
-    const isCur = s.kept === 'full' || (Number.isFinite(curAt) && Math.abs(curAt - t) < 2000);
-    return { ok: true, kept: isCur ? 'full' : 'headline', headline: (hit && hit.headline) || '', text: isCur && cur ? String(cur.text || '') : undefined };
+    // Integrated: P1's route only (the pair-read fallback P3 drew while it 404'd is gone).
+    return res.ok && body && body.ok ? body : { ok: false, error: failText(body, res.status, 'This save could not be read.') };
   }).catch((err) => ({ ok: false, error: plainError(err) })).then((got) => {
     oneSaveCache.set(sig, got);
     if (isCurrentMount(token) && prjDrawerOpen && prjDrawerOpen.kind === 'save') refreshPrjDrawer(token);
@@ -8622,7 +8605,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
     }
     return renderMonitor({
       id: 'mem-ss-monitor-compact',
-      label: 'What an agent receives at the start of a session, in short',
+      label: 'What an agent receives when it starts, in short',
       lines: shown,
       note: notes.join(' '),
       // v4.2.0 fix: each key near its value, in both modes.
@@ -8631,7 +8614,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
   }
   return renderMonitor({
     id: 'mem-ss-monitor',
-    label: 'What an agent receives at the start of a session',
+    label: 'What an agent receives when it starts',
     lines,
     note: notes.join(' '),
     width: 'readable',

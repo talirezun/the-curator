@@ -579,7 +579,7 @@ section('§5b audit M1 — over the window and the route\'s notes, in Simple too
     meter: { layers: [{ key: 'brief', label: 'Brief', tokens: 9400 }, { key: 'read', label: 'Read first', tokens: 10000, parts: [{ label: 'a', title: 'A', tokens: 10000 }] }] } };
   const SET_OVER = { contextWindowTokens: 32000, harnessEstimateTokens: 20000 };
   const pic = RDM.pictureModel({ ss: SS_OVER, settings: SET_OVER, pro: false });
-  ok(pic && pic.overLine === 'Over the window by ≈7.4k tokens at the start of a session.', 'CONTROL: the picture says the start is over the window by 7.4k', pic && pic.overLine);
+  ok(pic && pic.overLine === 'Over the window by ≈7.4k tokens when an agent harness starts.', 'CONTROL: the picture says the start is over the window by 7.4k', pic && pic.overLine);
   // Retired v4.13.0 (What they read → read-wire.js): P.budgetPanel's meter (B.renderWindowBar) — the over-the-window note is the picture's notice, on the tab.
   const NOTES = ['1 later page could not be read for the split; the total is still the measured one.',
     'the foundations manifest could not be read: Unexpected token'];

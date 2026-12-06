@@ -668,7 +668,8 @@ export function mountWhatTheyRead(el, ctx) {
       ariaLabel: SHARE_LABEL + ': ' + (share === null ? 'not set' : sayTokens(share, pro())), minWidth: 260,
       options: shareOptions(share, pro()),
       onChange: (v) => putSetting({ harnessEstimateTokens: v === 'none' ? null : Number(v) }) };
-    show(drawerContent({ brain: 'agents', kicker: 'reading', title: 'Change window or budget', infoHtml: infoTip({ id: 'rd-budget-info', key: 'projects.budget' }),
+    // Esc gives focus back to the link that opens it (never body; integration, e2e-projects R7j).
+    show(drawerContent({ brain: 'agents', kicker: 'reading', title: 'Change window or budget', returnFocusTo: 'rd-change-budget', infoHtml: infoTip({ id: 'rd-budget-info', key: 'projects.budget' }),
       line: 'They change the picture; only the reading budget changes what an agent harness reads.',
       body: budgetBody({ notices: S.budgetNotice ? [S.budgetNotice] : [], windowHtml: renderListboxHtml(winCfg), budgetHtml: ro ? bo.trigger : renderListboxHtml(budCfg), shareHtml: renderListboxHtml(shareCfg), shareLabel: SHARE_LABEL }),
     }), 'budget');

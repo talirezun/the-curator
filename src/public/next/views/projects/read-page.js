@@ -41,7 +41,7 @@ export const ROW_DRAWER = Object.freeze({ brief: 'brief', documents: 'documents'
  */
 export function pictureHtml(m, o = {}) {
   const aside = (m && m.measured ? '<span class="rd-measured" data-rd-measured>' + esc(m.measured) + '</span>' : '')
-    + linkButton({ label: CHANGE_WINDOW.replace(/…$/, ''), attrs: { 'data-rd-act': 'budget', 'aria-haspopup': 'dialog' } }).replace('<span aria-hidden="true">›</span>', '…');
+    + linkButton({ label: CHANGE_WINDOW.replace(/…$/, ''), attrs: { 'data-rd-act': 'budget', 'aria-haspopup': 'dialog' } }).replace('<span aria-hidden="true">›</span>', '…').replace(/^<button /, '<button id="rd-change-budget" ');
   // The ⓘ: 'context.session-start' — what an agent harness is handed at the
   // start (its words say "the latest handoff" since the v4.13.0 integration).
   const out = [head('What they read at the start', { info: infoTip({ id: 'rd-start-info', key: 'context.session-start' }), aside })];
