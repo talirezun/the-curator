@@ -672,7 +672,13 @@ export function createMapController(deps) {
       .then(({ ok, b }) => {
         if (mine !== cx.seq || destroyed) return;
         if (!ok || !b) { cx.state = 'failed'; cx.result = null; }
-        else if (b.found === true && Array.isArray(b.steps)) { cx.state = 'found'; cx.result = b; call('connect', { steps: b.steps, bridgeAt: b.bridgeAt || [] }); }
+        else if (b.found === true && Array.isArray(b.steps)) {
+          cx.state = 'found'; cx.result = b;
+          // the list first: the map fits the path into the room the list leaves (CN-19)
+          paintPanel();
+          call('connect', { steps: b.steps, bridgeAt: b.bridgeAt || [] });
+          return;
+        }
         else { cx.state = b.reason === 'not-ready' ? 'not-ready' : 'none'; cx.result = null; }
         paintPanel();
       })

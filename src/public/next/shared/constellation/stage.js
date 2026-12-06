@@ -547,12 +547,15 @@ export async function mountStage(el, o) {
    *  (the head, the legend, the inset) are cut off; a margin for the titles. */
   function freeArea() {
     const { w, h } = stageRect();
-    let top = 16; let bottom = h - 16;
+    let top = 16; let bottom = h - 16; let left = 16; let right = w - 16;
     for (const o of obstacles()) {
-      if (o.y0 <= 24) top = Math.max(top, o.y1 + 10);
+      const tall = o.y1 - o.y0 > h * 0.3;
+      if (tall && o.x0 <= 24 && o.x1 < w * 0.5) left = Math.max(left, o.x1 + 10);        // a side panel (Connect's list, full screen's Sources)
+      else if (tall && o.x1 >= w - 24 && o.x0 > w * 0.5) right = Math.min(right, o.x0 - 10);
+      else if (o.y0 <= 24) top = Math.max(top, o.y1 + 10);
       else if (o.y1 >= h - 24) bottom = Math.min(bottom, o.y0 - 10);
     }
-    return { x0: 16, y0: top, x1: w - 16, y1: Math.max(top + 40, bottom), w, h };
+    return { x0: left, y0: top, x1: Math.max(left + 40, right), y1: Math.max(top + 40, bottom), w, h };
   }
   /** The camera that fits `gs` (indices) inside the free area, or null. */
   function fitCamera(gs) {

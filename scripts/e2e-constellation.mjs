@@ -391,6 +391,11 @@ try {
   const quietLine = await page.evaluate(() => { const m = /about (\$[\d.]+)(?:–(\$[\d.]+))? an answer/.exec(document.body.innerText); return m ? [m[1], m[2] || m[1]] : null; });
   step('★ ONE paid follow-up, its price ON the button, the composer\'s own estimate ("about $x–$y an answer")',
     !!cpanel.cost && !!quietLine && cpanel.cost.includes(quietLine[0]) && cpanel.cost.includes(quietLine[1]) && /Ask about this link/.test(cpanel.text), JSON.stringify({ cost: cpanel.cost, quiet: quietLine }));
+  await page.evaluate(() => new Promise((r) => setTimeout(r, 900)));
+  step('★ CN-19: the path is fitted beside the list — no step held at an edge, none under the list', await page.evaluate(() => {
+    const list = document.querySelector('.chp-map-connect').getBoundingClientRect();
+    return [...document.querySelectorAll('#chat-map .cst-badge:not([hidden])')].every((b) => { const r = b.getBoundingClientRect(); return !b.hasAttribute('data-edge') && (r.left >= list.right || r.right <= list.left || r.top >= list.bottom || r.bottom <= list.top); });
+  }));
   await shot('c4-connect-fullscreen');
   {
     const title = await page.evaluate(() => document.querySelectorAll('[data-map-step]')[1].querySelector('.chp-map-step-title').textContent);
