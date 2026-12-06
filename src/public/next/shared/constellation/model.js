@@ -24,7 +24,7 @@ export const TIER_LINE = 'Running lighter on this computer';
 export const ARRANGING = 'Arranging your map…';
 export const UNLINKED = 'not linked to the other quoted pages';
 export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Sources';
-export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 flies back to the whole brain and keeps the answer on it';
+export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 flies back to the whole brain and keeps the answer on it; V moves, S selects, L opens Layers, X on a number adds or removes its page, ⌘Z or Ctrl+Z undoes a change to the selection';
 export const BUTTONS = Object.freeze({
   connect: 'Connect two notes',
   // owner (b), 2026-12-06: the head's button CLEARS the answer (the breadcrumb's
@@ -188,6 +188,189 @@ export function chipsSaid(display) {
   if (d.allLinks === true) out.push('all links shown');
   return out.join(' · ');
 }
+
+// ═══ CN-24 SELECT AND ASK · CN-25 LAYERS (Amendment 5, 2026-12-06) ═══════
+// FROZEN NAMES: the Ask view (views/chat/*) imports these. Change the words
+// freely; never rename or remove an export below without the integrator.
+// Focus = CN-23's one page and its card. Selection = the SET (white rings,
+// the composer's chip, the pinned ask). The two are separate (owner (a)).
+
+/** The map's tool bar: Move · Select · Layers · − / +, and "N selected · Clear". */
+export const TOOLS = Object.freeze({
+  label: 'Map tools',
+  tool: 'What a drag does',
+  move: 'Move',
+  select: 'Select',
+  layers: 'Layers',
+  moveKey: 'V',
+  selectKey: 'S',
+  layersKey: 'L',
+  moveTip: 'Move (V): drag turns the map · Shift-drag selects · right-drag or Ctrl/⌘-drag moves it',
+  selectTip: 'Select (S): drag around pages to select them · Shift adds · ⌥ removes · right-drag or Ctrl/⌘-drag moves the map',
+  clear: 'Clear',
+  clearLabel: 'Clear the selection',
+});
+
+const n0 = (x) => Math.max(0, Math.round(+x || 0));
+/** The tool bar's count (always drawn in Select mode): "Nothing selected" · "1 selected" · "18 selected". */
+export function selectedCount(count) {
+  const k = n0(count);
+  return k ? fmtCount(k) + ' selected' : 'Nothing selected';
+}
+/** The head line's part: '' with nothing selected, else "18 selected". */
+export function selectedSaid(count) {
+  const k = n0(count);
+  return k ? fmtCount(k) + ' selected' : '';
+}
+
+/** Where the pages are: "all in Fermentation" · "19 in Fermentation · 4 in Ocean Science". byDomain: [{ label, count }] */
+export function byDomainWords(byDomain) {
+  const list = (Array.isArray(byDomain) ? byDomain : []).filter((d) => d && n0(d.count) > 0);
+  if (!list.length) return '';
+  if (list.length === 1) return 'all in ' + String(list[0].label || '');
+  return list.map((d) => fmtCount(n0(d.count)) + ' in ' + String(d.label || '')).join(' · ');
+}
+/** The lasso's live label while it is drawn: "23 pages · 19 in Fermentation · 4 in Ocean Science". */
+export function lassoLine(o) {
+  const x = o || {};
+  const k = n0(x.count);
+  if (!k) return 'No pages inside yet';
+  const where = byDomainWords(x.byDomain);
+  return plural(k, 'page', 'pages') + (where ? ' · ' + where : '');
+}
+/** The lasso label's second line, by what letting go will do. mode: 'replace' | 'add' | 'remove' */
+export function lassoHint(mode) {
+  if (mode === 'add') return 'let go to add · ⌥ removes';
+  if (mode === 'remove') return 'let go to remove · Shift adds';
+  return 'let go to select · Shift adds · ⌥ removes';
+}
+
+/** The selection card (s2): its head and its helpers, all free, all local. */
+export const SELECTION = Object.freeze({
+  card: 'Your selection on the map',
+  path: 'Select this path',
+  addPages: 'Add pages…',
+  addLabel: 'Add a page to your selection',
+  undo: 'Undo',
+  clear: 'Clear · Esc',
+  toggleKey: 'X',
+});
+/** The card's head: "18 selected". */
+export function selectionHead(count) { return selectedCount(count); }
+/** The card's head, right: "in ● Fermentation" (the view draws the dot) · "in 2 domains". */
+export function selectionWhere(byDomain) {
+  const list = (Array.isArray(byDomain) ? byDomain : []).filter((d) => d && n0(d.count) > 0);
+  if (!list.length) return '';
+  return list.length === 1 ? 'in ' + String(list[0].label || '') : 'in ' + plural(list.length, 'domain', 'domains');
+}
+/** Helpers, worded as actions with their count. */
+export function helperAnswerPages(count) { return '+ Select the answer’s pages · ' + fmtCount(n0(count)); }
+export function helperReadNotQuoted(count) { return '+ Select the ' + fmtCount(n0(count)) + ' read but not quoted'; }
+export function helperLinks(count) { return '+ Select their links · ' + fmtCount(n0(count)); }
+export function helperLayer(count) { return 'Select the ' + plural(count, 'page', 'pages'); }
+
+/** What a screen reader hears, ONCE per selection change (the stage's live line).
+ *  change: 'replace' | 'add' | 'remove' | 'toggle' | 'clear' | 'undo'; undoKey '⌘Z' | 'Ctrl+Z'. */
+export function announceSelection(o) {
+  const x = o || {};
+  const k = n0(x.count);
+  if (x.change === 'clear') return 'Selection cleared · ' + String(x.undoKey || '⌘Z') + ' brings it back';
+  const where = byDomainWords(x.byDomain);
+  const head = k ? plural(k, 'page', 'pages') + ' selected' + (where ? ' · ' + where : '') : 'Nothing selected';
+  if (x.change === 'undo') return 'Selection restored · ' + head;
+  return head;
+}
+
+/** CN-24.11: a quoted page outside the selection, said in Sources (Simple and Pro). */
+export const OUTSIDE_SELECTION = 'not in your selection';
+export const OUTSIDE_SELECTION_EARLIER = 'from the earlier answer, not in your selection';
+/** The composer's line under a selection (CN-24.11). */
+export const SELECTION_LINE = 'Reads only the pages you selected · may refer to earlier answers in this chat';
+/** The card's free "Ask about this page ›": it makes the selection that one page (owner Q1). */
+export const ASK_PAGE = 'Ask about this page ›';
+
+/** LAYERS (CN-25): the panel's words. */
+export const LAYERS = Object.freeze({
+  button: 'Layers',
+  title: 'Layers on the map',
+  views: 'Views',
+  research: 'Research view',
+  everything: 'Everything view',
+  custom: 'Custom',
+  always: 'Always shown',
+  alwaysLine: 'quoted pages and their numbers, Sources, your selection',
+  remembered: 'Remembered on this computer: which layers are on',
+  links: 'Which links',
+  linksAnswer: 'The answer’s',
+  linksAll: 'All',
+  recentWhen: 'Added when',
+  recentWeek: 'This week',
+  recentMonth: 'This month',
+  orphansNote: 'Health’s rule, before dismissals: Wiki health may list fewer (it leaves out the ones you dismissed).',
+  noFacts: 'Could not read the pages’ dates and links just now.',
+  checking: 'Reading the pages’ dates and links…',
+  close: 'Close Layers',
+});
+/** One row per layer: its name, what it marks, and (Pro) where its data comes from. */
+export const LAYER_WORDS = Object.freeze({
+  titles: Object.freeze({ name: 'Titles', line: 'names by importance as you zoom', source: 'each page’s title' }),
+  links: Object.freeze({ name: 'Links', line: 'the answer’s links, or every link, faintly', source: 'the links between your pages' }),
+  read: Object.freeze({ name: 'Read for this answer', line: 'pages read but not quoted, as small lit dots', source: 'the pages the answer read' }),
+  earlier: Object.freeze({ name: 'Earlier in this chat', line: 'earlier answers’ pages, faint', source: 'the earlier answers in this chat' }),
+  domains: Object.freeze({ name: 'Domains', line: 'names; page counts at the wide view', source: 'your domains' }),
+  types: Object.freeze({ name: 'Page types', line: '● entity ▲ concept ■ summary — by shape', source: 'the folder each page is in' }),
+  mostLinked: Object.freeze({ name: 'Most linked', line: 'a ring on the most linked pages', source: 'how many pages link to each page' }),
+  orphans: Object.freeze({ name: 'Nothing links here', line: 'pages no other page links to', source: 'Health’s rule for pages nothing links to' }),
+  recent: Object.freeze({ name: 'Added recently', line: 'this week · this month', source: 'each page’s “created” date, never a file’s time' }),
+});
+/** "Layers · 2 on" (only layers beyond the Research view count); '' at the Research view. */
+export function layersOn(count) {
+  const k = n0(count);
+  return k ? LAYERS.button + ' · ' + fmtCount(k) + ' on' : LAYERS.button;
+}
+/** A layer row's count: "12 in view". */
+export function inView(count) { return fmtCount(n0(count)) + ' in view'; }
+/** Added recently's count: "14 this week" · "52 this month". */
+export function recentCount(count, when) { return fmtCount(n0(count)) + (when === 'month' ? ' this month' : ' this week'); }
+/** Under Added recently: where the dates come from, and how many have none. */
+export function recentNote(undated) {
+  const k = n0(undated);
+  return 'From each page’s “created” date' + (k ? ' · ' + plural(k, 'page has', 'pages have') + ' no date and ' + (k === 1 ? 'is' : 'are') + ' not marked' : '');
+}
+/** A non-default view, said in the head line in BOTH modes: '' · "Everything view" · "Custom layers". */
+export function viewSaid(view) {
+  if (view === 'everything') return LAYERS.everything;
+  if (view === 'custom') return 'Custom layers';
+  return '';
+}
+/** Under a domain's name (the wide view, or with Added recently on):
+ *  "900 pages · ✓ 6 added this week" · "500 pages · none added this week". */
+export function domainCounts(o) {
+  const x = o || {};
+  let t = plural(x.pages, 'page', 'pages');
+  if (x.recent === 'week' || x.recent === 'month') {
+    const when = x.recent === 'month' ? 'this month' : 'this week';
+    t += n0(x.added) ? ' · ✓ ' + fmtCount(n0(x.added)) + ' added ' + when : ' · none added ' + when;
+  }
+  return t;
+}
+/** The head line with a layer on at the whole brain: "41 added this week". */
+export function addedSaid(count, when) { return fmtCount(n0(count)) + ' added ' + (when === 'month' ? 'this month' : 'this week'); }
+
+/** The legend's lines for the layers' marks (only those DRAWN; layers.js legendEntries). */
+export const LAYER_LEGEND = Object.freeze({
+  selected: 'white ring = in your selection',
+  titleOnly: 'hollow = sent by its title only',
+  newPage: '✓ new = the page you just saved',
+  earlier: 'faint = quoted by an earlier answer in this chat',
+  allLinks: 'lines: all links',
+  types: '● entity ▲ concept ■ summary',
+  mostLinked: 'dashed ring = most linked',
+  orphans: 'grey ring = nothing links here',
+  recentWeek: '✓ added this week (from the page’s created date)',
+  recentMonth: '✓ added this month (from the page’s created date)',
+  counts: 'counts under each domain name',
+});
 
 /** Words that must never reach an app screen (T6b). Case-insensitive, whole words. */
 export const FORBIDDEN = Object.freeze(['Constellation', 'Flat', 'hub', 'hubs', 'dimmed']);
@@ -359,5 +542,15 @@ export function allScreenWords() {
     ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }),
     ...Object.values(NAV), cardFacts({ domain: 'Fermentation', kind: 'concept', linksIn: 12 }), linkedLit(0), linkedLit(1), linkedLit(7), askElsewhere('Ocean Science'), pageQuestion('Wild Miso'),
     announcePage({ title: 'Wild Miso', domain: 'Fermentation', kind: 'entity', linksIn: 3, neighbours: 5 }), announceDomain('Fermentation', 1500), announceLevel('domain', 'Fermentation'), announceLevel('brain'));
+  // CN-24 / CN-25
+  const two = [{ label: 'Fermentation', count: 19 }, { label: 'Ocean Science', count: 4 }];
+  out.push(...Object.values(TOOLS), selectedCount(0), selectedCount(1), selectedCount(18), selectedSaid(18), byDomainWords(two), byDomainWords(two.slice(0, 1)),
+    lassoLine({ count: 23, byDomain: two }), lassoLine({ count: 0 }), lassoHint('replace'), lassoHint('add'), lassoHint('remove'),
+    ...Object.values(SELECTION), selectionHead(18), selectionWhere(two), selectionWhere(two.slice(0, 1)), helperAnswerPages(12), helperReadNotQuoted(42), helperLinks(31), helperLayer(41),
+    ...['replace', 'add', 'remove', 'toggle', 'clear', 'undo'].map((change) => announceSelection({ count: 18, byDomain: two, change, undoKey: '⌘Z' })),
+    OUTSIDE_SELECTION, OUTSIDE_SELECTION_EARLIER, SELECTION_LINE, ASK_PAGE, ...Object.values(LAYERS),
+    ...Object.values(LAYER_WORDS).flatMap((v) => [v.name, v.line, v.source]), layersOn(0), layersOn(2), inView(12), recentCount(14, 'week'), recentCount(52, 'month'), recentNote(212), recentNote(1), recentNote(0),
+    viewSaid('everything'), viewSaid('custom'), domainCounts({ pages: 900, recent: 'week', added: 6 }), domainCounts({ pages: 500, recent: 'month', added: 0 }), addedSaid(41, 'week'),
+    ...Object.values(LAYER_LEGEND));
   return out;
 }
