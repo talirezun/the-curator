@@ -392,3 +392,26 @@
   width: 100%; box-sizing: border-box; padding: var(--space-4) var(--space-5);
   border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit;
 }
+
+/* v4.13.0 (P3) — the Handoffs tab: the timeline's legend and Pro's density,
+   the save drawer's parts, the grid row's place under its name. Layout only. */
+.prj-relay-legend { margin: var(--space-4) 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-8); }
+.prj-relay-legend > li { margin: 0; }
+.prj-range { display: inline-flex; gap: var(--space-2); }
+.prj-perday { padding: 0 var(--space-10) var(--space-8); display: flex; flex-direction: column; gap: var(--space-2); }
+.prj-eyebrow-sub { font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--text-3); letter-spacing: .06em; text-transform: uppercase; }
+.prj-save-kept { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-6); color: var(--text-2); font-weight: var(--weight-semibold); }
+.prj-save-list { list-style: none; margin: 0; padding: 0; }
+.prj-save-pick {
+  display: flex; align-items: center; gap: var(--space-4); width: 100%; text-align: left; cursor: pointer;
+  padding: var(--space-4) var(--space-3); border: 0; border-bottom: 1px solid var(--border-subtle); background: none;
+  color: var(--text); font: inherit; font-size: var(--text-sm);
+}
+.prj-save-pick:hover { background: var(--surface-inset); }
+.prj-save-pick[aria-current="true"] { font-weight: var(--weight-semibold); }
+.prj-save-mark { width: 8px; height: 8px; border-radius: 50%; flex: none; border: 1px solid var(--border); }
+.prj-save-mark[data-on="1"] { background: var(--brain, var(--accent)); border-color: var(--brain, var(--accent)); }
+.prj-save-text { font-size: var(--text-sm); line-height: var(--leading-normal); }
+.prj-grid-names { display: flex; flex-direction: column; min-width: 0; }
+.prj-grid-rsub { font-size: var(--text-xs); color: var(--text-3); }
+.prj-grid-code { margin: var(--space-3) 0 0; display: flex; align-items: center; gap: var(--space-2); }

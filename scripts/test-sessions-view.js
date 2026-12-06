@@ -1,23 +1,32 @@
 #!/usr/bin/env node
-// scripts/test-sessions-view.js — C-5 · C-6 (owner, 2026-12-03; pictures n1,
-// n2, n3): Next session's Recent sessions · last 7 days, the folded Past
-// sessions row and its drawer, and Every save.
+// scripts/test-sessions-view.js — v4.13.0 (P3, N-9 · N-10 · N-11): what took
+// the place of v4.12.0's sessions (C-5 · C-6, pictures n1 n2 n3).
 //
-//   §1 Recent is UNCAPPED (the 12 / 4 caps of "Other work-streams" are
-//      retired): every session of the last 7 days is listed — 8 on the card
-//      and the rest under "N more this week" in the same card.
-//   §2 the buckets come from the route when it answered (GET …/sessions),
-//      else from the project read's index (said "at least" when capped).
-//   §3 a row's TITLE is the save's headline; the scope name is never the
-//      title, never in Simple's row, and is Pro's sub-line / the drawer's.
-//   §4 Move to trash appears ONLY inside a session's own drawer: never on
-//      the Next session tab, never in the Past sessions drawer's list.
-//   §5 the Past sessions drawer groups by age and searches.
+// RETIRED BY NAME (v4.13.0, owner decisions N-9/N-10: "session" leaves
+// Agents' brain; "Recent sessions" and the sessions table go; the timeline is
+// the picture): '§1 Recent is UNCAPPED … 8 on the card and the rest under "N
+// more this week"', '§2 the buckets come from the route (GET …/sessions) else
+// the index', '§3 a row's TITLE is the save's headline; the scope is Pro's
+// sub-line', '§4 Move to trash appears ONLY inside a session's own drawer'
+// and '§5 the Past sessions drawer groups by age and searches'. Re-pinned
+// below on the Handoffs tab's own parts:
+//   §1 every save of the window is reachable: each is behind exactly one dot
+//      (no cap — a crowd of saves is one dot whose press lists them all);
+//   §2 a dot's title is the save's HEADLINE; the name it was saved under is
+//      never on a dot and is said only in Pro (Older handoffs, Every save);
+//   §3 Delete (the v3.75.0 act, typed confirm) is offered ONLY for a kept
+//      handoff, inside its own drawer — never on the tab, never on an older
+//      save (its text is gone; only its headline is kept, N-11);
+//   §4 Older handoffs groups by agent harness, the newest first.
 //
 // Offline, DOM-free.
 
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseHtml, textOf } from './test-helpers/pro-guard.js';
 
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const M = await import('../src/public/next/views/projects/model.js');
 const P = await import('../src/public/next/views/projects/page.js');
 
@@ -27,106 +36,71 @@ function ok(c, label, detail) {
   if (c) { pass++; console.log('  ✓ ' + label); } else { fail++; console.log('  ✗ ' + label + (detail !== undefined ? ' — ' + JSON.stringify(detail).slice(0, 400) : '')); }
 }
 const text = (h) => textOf(parseHtml(h)).replace(/\s+/g, ' ');
-const NOW = Date.parse('2026-12-04T09:12:00.000Z');
+const NOW = Date.parse('2026-12-04T15:12:00.000Z');
+const MIN = 60000;
 const DAY = 86400000;
 const iso = (msAgo) => new Date(NOW - msAgo).toISOString();
-const scope = (i, daysAgo, o = {}) => ({ scope: o.scope || ('session-' + i), machine: o.machine || 'sams-mac-mini-f8d40a', headline: o.headline === undefined ? 'Headline ' + i : o.headline,
-  harness: o.harness || 'claude-code', harnessLabel: o.label || 'Claude Code', writtenAt: iso(daysAgo * DAY) });
-const secondsOf = (s) => (s && s.writtenAt ? Math.round((NOW - Date.parse(s.writtenAt)) / 1000) : null);
-const nowModel = (sessions, pro) => ({ pro, hasSave: true, needs: [], notices: [], primary: 'continue',
-  note: { by: 'Claude Code', mono: 'CC', title: 'Latest', line: '', counts: [] }, picks: [], sessions });
-const sessFor = (model, pro) => {
-  const recent = (model.recent || []).map((r) => ({ ...M.sessionRow(r, { now: NOW }), latest: false }));
-  return { recent, total: model.buckets.recent7, pastCount: model.buckets.d8to30 + model.buckets.d31to90 + model.buckets.older,
-    pastLine: M.pastLine(model.buckets), everyLine: M.everySaveLine(model.totals || {}) || '7 saves', pro };
-};
+const save = (i, msAgo, o = {}) => ({ at: iso(msAgo), stream: o.stream || 'claude-code', machine: o.machine || 'mac-a', computerKey: o.machine || 'mac-a',
+  harnessId: o.harness || 'claude-code', rowId: null, label: o.label || 'Claude Code', headline: 'Headline ' + i, bytes: 100 + i, kept: o.kept || 'headline' });
+// 40 saves in one afternoon (a crowd), 3 other days, a second computer.
+const saves = [];
+for (let i = 0; i < 40; i++) saves.push(save(i, 10 * MIN + i * 3 * MIN, { kept: i === 0 ? 'full' : 'headline' }));
+saves.push(save(40, 2 * DAY, { stream: 'main', harness: 'antigravity', label: 'Antigravity', kept: 'full' }));
+saves.push(save(41, 3 * DAY, { machine: 'studio' }));
+saves.push(save(42, 5 * DAY, { stream: 'opencode', harness: 'opencode', label: 'OpenCode', kept: 'full' }));
+const RESP = { ok: true, now: iso(0), window: { days: 7, from: iso(7 * DAY) }, totals: { saves: 43 }, saves, partial: false,
+  streams: [
+    { stream: 'session-2026-09-01-a', machine: 'mac-a', harnessId: 'claude-code', label: 'Claude Code', latestAt: iso(40 * DAY), headline: 'Old A', saves: 9, role: 'older' },
+    { stream: 'claude-code-b', machine: 'mac-a', harnessId: 'claude-code', label: 'Claude Code', latestAt: iso(20 * DAY), headline: 'Old B', saves: 2, role: 'older' },
+    { stream: 'topic', machine: 'studio', harnessId: 'antigravity', label: 'Antigravity', latestAt: iso(30 * DAY), headline: 'Old C', saves: 1, role: 'older' },
+  ] };
+const OPTS = (pro) => ({ pro, now: NOW, machineName: (x) => (x === 'studio' ? 'Studio' : x), isHere: (x) => x === 'mac-a', hereName: 'Mac mini' });
 
-// ── §1 Recent is uncapped ──────────────────────────────────────────────────
-console.log('\n§1 Recent sessions · last 7 days — all of them');
-{
-  const scopes = [];
-  for (let i = 0; i < 15; i++) scopes.push(scope(i, i * 0.4));              // 15 within 6 days
-  for (let i = 15; i < 30; i++) scopes.push(scope(i, 10 + i));              // 15 older
-  const model = M.sessionsFromScopes(scopes, { now: NOW, secondsOf });
-  ok(model.recent.length === 15 && model.buckets.recent7 === 15, 'the model keeps all 15 recent sessions (no 12 / 4 cap)', model.buckets);
-  const simple = P.nowPanel(nowModel(sessFor(model, false), false));
-  const pro = P.nowPanel(nowModel(sessFor(model, true), true));
-  const shownIds = (h) => (h.match(/data-kit-row-open="note:session-\d+:/g) || []).length;
-  ok(shownIds(simple) === 15, 'Simple: all 15 are on the page', shownIds(simple));
-  ok(/7 more this week/.test(text(simple)), 'Simple: 8 on the card, then "7 more this week" in the same card');
-  const before = simple.split('7 more this week')[0];
-  ok(shownIds(before) === 8, 'Simple: exactly 8 before the fold', shownIds(before));
-  ok(shownIds(pro) === 15, 'Pro: the table lists all 15', shownIds(pro));
-  ok(/Recent sessions · last 7 days/.test(text(simple)) && /\b15\b/.test(text(simple).split('Recent sessions · last 7 days')[1].slice(0, 6)), 'the head counts them: 15');
-  ok(!/Other work-streams/.test(text(simple) + text(pro)), '"Other work-streams" is retired');
+console.log('\n§1 every save of the window is behind exactly one dot (no cap)');
+for (const pro of [false, true]) {
+  const t = M.handoffsTimeline(RESP, OPTS(pro));
+  const all = [...t.byKey.values()].flatMap((b) => b.saves);
+  ok(all.length === saves.length && new Set(all).size === saves.length, (pro ? 'Pro' : 'Simple') + ': all 43 saves are in the dots\' bundles, each once', all.length);
+  const crowd = [...t.byKey.values()].find((b) => b.saves.length === 40);
+  ok(crowd && t.saves.find((s) => s.key === crowd.key).caption === '40 saves', 'the afternoon\'s 40 saves are ONE dot, "40 saves"');
+  const fig = P.relayFigure(t, 820);
+  const keys = [...fig.matchAll(/data-save-key="([^"]+)"/g)].flatMap((m) => m[1].split('+'));
+  ok(t.saves.every((s) => keys.includes(s.key)), 'every dot is pressable');
 }
 
-// ── §2 buckets ──────────────────────────────────────────────────────────────
-console.log('\n§2 the buckets: the route when it answered, else the index');
+console.log('\n§2 a dot says the headline; the saved-under name is Pro\'s');
 {
-  const route = {
-    recent: { ok: true, totals: { sessions: 49, saves: 802, computers: 2 }, buckets: { recent7: 6, d8to30: 11, d31to90: 23, older: 9 }, group: 'recent', rows: [
-      { scope: 'claude-code', machine: 'sams-macbook-pro-a1b2c3', headline: 'Gallery map: filters done', harnessId: 'claude-code', harnessLabel: 'Claude Code', savedAt: iso(25 * 60000), saves: 31, ageGroup: 'recent7' }] },
-    past: { ok: true, totals: { sessions: 49, saves: 802, computers: 2 }, buckets: { recent7: 6, d8to30: 11, d31to90: 23, older: 9 }, group: 'past', offset: 0, limit: 50, total: 43, rows: [] },
-  };
-  const m = M.sessionsFromRoute(route.recent, route.past);
-  ok(m.buckets.d8to30 === 11 && m.pastTotal === 43 && m.source === 'route', 'the route\'s buckets and total are used as given', m);
-  ok(M.pastLine(m.buckets) === 'older than 7 days · 11 from 8–30 days ago · 32 older', 'the folded row: "older than 7 days · 11 from 8–30 days ago · 32 older"', M.pastLine(m.buckets));
-  ok(M.everySaveLine(m.totals) === '802 saves across 49 sessions · 2 computers', 'Every save: "802 saves across 49 sessions · 2 computers"', M.everySaveLine(m.totals));
-  ok(M.sessionsFromRoute(null, { ok: false }) === null, 'no route answer → null (the page uses the index)');
-  const capped = M.sessionsFromScopes(Array.from({ length: 60 }, (_, i) => scope(i, 40 + i)), { now: NOW, secondsOf });
-  ok(capped.capped === true && M.everySaveLine(capped.totals, { atLeast: true }).startsWith('at least'), 'an index at its 60-pair cap is said "at least"');
-  // one scope saved from two computers is ONE session (its newest pair names it)
-  const two = M.sessionsFromScopes([scope(1, 3, { scope: 'codex', machine: 'a-aaaa' }), scope(2, 1, { scope: 'codex', machine: 'b-bbbb', headline: 'Newer' })], { now: NOW, secondsOf });
-  ok(two.recent.length === 1 && two.recent[0].headline === 'Newer' && two.recent[0].machine === 'b-bbbb', 'one scope from two computers is one session, named by its newest save');
+  const t = M.handoffsTimeline(RESP, OPTS(false));
+  ok(t.saves.every((s) => /^Headline \d+$/.test(s.title)), 'each dot\'s title is its newest save\'s headline');
+  const fig = P.relayFigure(t, 820);
+  ok(!/session-2026|claude-code-b/.test(fig), 'no saved-under name on the timeline');
+  const os = P.olderDrawerBody(M.olderHandoffsModel(RESP, OPTS(false)));
+  const op = P.olderDrawerBody(M.olderHandoffsModel(RESP, OPTS(true)));
+  ok(!/session-2026-09-01-a/.test(os) && /saved under the name “session-2026-09-01-a”/.test(text(op)), 'Older handoffs: the name in Pro only');
 }
 
-// ── §3 the title is the headline ───────────────────────────────────────────
-console.log('\n§3 the row title is the headline; the scope only in Pro / the drawer');
+console.log('\n§3 Delete only for a kept handoff, inside its own drawer');
 {
-  const model = M.sessionsFromScopes([scope(1, 1, { scope: 'session-2026-11-28-release', headline: 'Release 2.3 checklist' })], { now: NOW, secondsOf });
-  const simple = P.nowPanel(nowModel(sessFor(model, false), false));
-  const pro = P.nowPanel(nowModel(sessFor(model, true), true));
-  ok(/Release 2\.3 checklist/.test(text(simple)) && !/session-2026-11-28-release/.test(text(simple)), 'Simple: the headline, never the scope', text(simple).slice(-200));
-  ok(/Release 2\.3 checklist/.test(text(pro)) && /session-2026-11-28-release/.test(text(pro)), 'Pro: the headline with the scope as its mono sub-line');
-  const r = M.sessionRow({ scope: 'codex', headline: '', harnessLabel: 'Codex', machine: null, savedAt: iso(DAY) }, { now: NOW });
-  ok(r.title === 'codex', 'a session with no headline falls back to its name (nothing blank)');
-  const names = M.computerNameMap({ ok: true, thisComputer: { key: 'install:f8d40a', name: 'Mac mini', installIds: ['f8d40a'], machineIds: [] }, others: [{ key: 'install:a1b2c3', name: 'MacBook Pro', installIds: ['a1b2c3'], machineIds: [] }] });
-  ok(/Mac mini \(this computer\)/.test(M.sessionRow({ scope: 'x', machine: 'sams-mac-mini-f8d40a', savedAt: iso(DAY) }, { now: NOW, names }).meta)
-    && /MacBook Pro/.test(M.sessionRow({ scope: 'x', machine: 'sams-macbook-pro-a1b2c3', savedAt: iso(DAY) }, { now: NOW, names }).meta),
-  'the computer is said by its friendly name (C-1): "Mac mini (this computer)", "MacBook Pro"');
+  const mem = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
+  const fn = mem.slice(mem.indexOf('function saveDrawer('), mem.indexOf('function olderDrawer('));
+  ok(/start: m\.kept === 'full' && !readonly && s\.stream \? \[\{ kind: 'destructive', label: DELETE_HANDOFF, asks: true/.test(fn), 'the save drawer offers Delete (asks first) only when the save is kept in full');
+  const tab = P.nowPanel({ pro: true, hasSave: true, needs: [], notices: [], primary: 'continue', picks: [],
+    note: { by: 'Claude Code', mono: 'CC', title: 'Latest', line: '', counts: [] },
+    timeline: { model: M.handoffsTimeline(RESP, OPTS(true)), days: 7 }, older: { total: 3, line: 'x' }, every: { line: '43 saves' } });
+  ok(!/data-ws-delete/.test(tab), 'never on the Handoffs tab itself');
+  const t = M.handoffsTimeline(RESP, OPTS(false));
+  const crowd = [...t.byKey.values()].find((b) => b.saves.length === 40);
+  const oldBody = P.saveDrawerBody(M.saveDrawerModel(crowd.saves[5], crowd.saves, { ok: true, kept: 'headline' }, OPTS(false)));
+  ok(/Older handoff · only its headline is kept/.test(text(oldBody)) && !/data-ws-delete/.test(oldBody), 'an older save: its headline, no text, no Delete');
+  ok(/Show 37 more/.test(text(oldBody)), 'a crowd lists 3 of its saves and folds the rest ("Show 37 more")');
 }
 
-// ── §4 Move to trash only in a session's drawer ─────────────────────────────
-console.log('\n§4 Move to trash only inside a session\'s own drawer');
+console.log('\n§4 Older handoffs: by agent harness, newest first');
 {
-  const scopes = [];
-  for (let i = 0; i < 4; i++) scopes.push(scope(i, i));
-  for (let i = 4; i < 20; i++) scopes.push(scope(i, 9 + i * 5));
-  const model = M.sessionsFromScopes(scopes, { now: NOW, secondsOf });
-  const tab = P.nowPanel(nowModel(sessFor(model, false), false)) + P.nowPanel(nowModel(sessFor(model, true), true));
-  const rows = model.past.map((r) => M.sessionRow(r, { now: NOW }));
-  const drawer = P.pastDrawerBody({ groups: M.pastGroups(rows, ''), q: '' });
-  ok(!/data-ws-delete|Move to trash/.test(tab.replace(/move it to the trash/g, '')), 'Next session draws no Move to trash');
-  ok(!/data-ws-delete/.test(drawer) && /move it to the trash \(you type its name; it can be put back\)/.test(text(drawer)), 'the Past sessions drawer lists no trash press — it says where it is (the session\'s own drawer, typed confirm)');
-  ok(rows.every((r) => drawer.includes('data-kit-row-open="' + r.id + '"')), 'every past row opens its session (whose drawer holds Move to trash)');
+  const o = M.olderHandoffsModel(RESP, OPTS(false));
+  ok(o.total === 3 && o.groups[0].who === 'Claude Code' && o.groups[0].rows.length === 2 && o.groups[0].rows[0].title === 'Old B', 'Claude Code (2, newest first), then Antigravity (1)', o.groups.map((g) => g.who + ':' + g.rows.map((r) => r.title)));
+  ok(/^the latest handoff of earlier work · kept in full · Claude Code 2 · Antigravity 1$/.test(M.olderLine(o)), 'its row line', M.olderLine(o));
 }
 
-// ── §5 the drawer's groups and search ───────────────────────────────────────
-console.log('\n§5 Past sessions: grouped by age, searchable');
-{
-  const scopes = [scope(1, 9, { headline: 'Opening-hours widget' }), scope(2, 12, { label: 'Codex', harness: 'codex', headline: 'Image pipeline' }),
-    scope(3, 35, { headline: 'Donation form' }), scope(4, 66, { label: 'Antigravity', harness: 'antigravity', headline: 'Translations' }), scope(5, 120, { headline: 'Very old' })];
-  const model = M.sessionsFromScopes(scopes, { now: NOW, secondsOf });
-  const rows = model.past.map((r) => M.sessionRow(r, { now: NOW }));
-  const g = M.pastGroups(rows, '');
-  ok(g.map((x) => x.id + ':' + x.total).join(',') === 'd8to30:2,d31to90:2,older:1', 'three groups: 8–30 · 31–90 · older', g.map((x) => x.total));
-  const q = M.pastGroups(rows, 'antigravity');
-  ok(q.reduce((n, x) => n + x.rows.length, 0) === 1 && q[1].rows[0].title === 'Translations', 'search by harness finds one');
-  const h = P.pastDrawerBody({ groups: q, q: 'antigravity' });
-  ok(/1 of 2/.test(text(h)) && /Translations/.test(text(h)) && !/Donation form/.test(text(h)), 'the drawer says "1 of 2" and shows only the match');
-}
-
-console.log('\n' + '─'.repeat(60));
-console.log('Passed: ' + pass + '   Failed: ' + fail);
+console.log('\n' + (fail ? '✗' : '✓') + ' test-sessions-view: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

@@ -56,7 +56,8 @@ import { wsDeleteLabel } from '../ws-delete.js';
 import { tabbedPage, needsHome, quietLine, primaryCount } from '../../shared/bands.js';
 import { relay, stackBar, stepsRail, activityBars } from '../../shared/viz.js';
 import { marker, markerShape, UNSEEN_WORD, inUseNowMark } from '../../shared/status.js';
-import { WORDS as CW, RECENT_SHOWN } from './model.js';
+import { WORDS as CW, HANDOFF_RANGES } from './model.js';
+import { HANDOFFS_TAB, LATEST_HANDOFF, OLDER_HANDOFFS, EVERY_SAVE, WHO_CAN_CONTINUE } from '../../shared/words.js';
 import { count, filterChip } from '../../shared/labels.js';
 import { button, linkButton, infoTip } from '../../shared/button.js';
 import { drawerSection, drawerFacts, drawerChecks, drawerGroup, drawerPart, drawerNote } from '../../shared/drawer.js';
@@ -79,7 +80,7 @@ const isStr = (v) => typeof v === 'string' && v.length > 0;
  *  the questions; the ids are the v4.x ids, so a remembered tab still lands). */
 export const TABS_ID = 'prj';
 export const TAB_ITEMS = Object.freeze([
-  { id: 'now', label: 'Next session' },
+  { id: 'now', label: HANDOFFS_TAB },
   { id: 'agents', label: 'Agent harnesses' },
   { id: 'kit', label: 'What they read' },
 ]);
@@ -108,7 +109,8 @@ export const MORE_IN_PRO_LINE = 'More in Pro';
 export const COPY_CONTINUE = 'Copy “continue” prompt';
 export const COPY_INSTRUCTIONS = 'Copy the instructions';
 export const COPY_MESSAGE = 'Copy a message for your agent harness';
-export const NEEDS_HOME_LABEL = 'Before your next session';
+/** v4.13.0 (N-9): "session" leaves Agents' brain — the needs home is Home's own name. */
+export const NEEDS_HOME_LABEL = 'Needs you';
 
 
 const flow = (html, key) => (isStr(html) ? '<div class="prj-flow" data-prj-flow="' + esc(key) + '">' + html + '</div>' : '');
@@ -128,10 +130,10 @@ const eyebrow = (label, o = {}) => '<div class="prj-eyebrow-bar"><h2 class="prj-
 export function needsLine(n, tab) {
   if (!Number.isInteger(n) || n <= 0) return '';
   const words = '<span>' + esc(fmtCount(n) + (n === 1 ? ' needs a step' : ' need a step')) + '</span>';
-  // v4.11.2 (gate F2): off Next session it is a link to Next session's
+  // v4.11.2 (gate F2): off Handoffs it is a link to the Handoffs tab's
   // needs-you home, where the fixes are (P7-3) — never a second list.
   if (tab && tab !== 'now') {
-    return '<button type="button" class="prj-needs-line prj-needs-link" data-state="needs-you" data-prj-act="needs-home" title="Open Next session’s list of what needs you">'
+    return '<button type="button" class="prj-needs-line prj-needs-link" data-state="needs-you" data-prj-act="needs-home" title="Open the Handoffs tab’s list of what needs you">'
       + markerShape('needs-you', 12) + words + '</button>';
   }
   return '<span class="prj-needs-line" data-state="needs-you">' + markerShape('needs-you', 12) + words + '</span>';
@@ -263,7 +265,7 @@ export function needsHtml(items, o = {}) {
 export function loadingPanel(words, shape) {
   if (shape === 'agents') return skeletonBlock(skeletonTable(5, 3), words || 'Checking this computer…');
   if (shape === 'kit') return skeletonBlock('<div class="prj-card prj-bar-card">' + skeletonRows(1) + '</div>' + skeletonRows(4), words || 'Measuring what an agent reads…');
-  return skeletonBlock(eyebrow('The latest note') + skeletonHandoff({ picks: 3 }) + eyebrow('Other work-streams') + skeletonRows(1), words || 'Reading this project…');
+  return skeletonBlock(eyebrow(LATEST_HANDOFF) + skeletonHandoff({ picks: 3 }) + eyebrow(HANDOFFS_TAB) + skeletonRows(2), words || 'Reading this project…');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -276,16 +278,33 @@ export function relayWidthFor(viewport) {
   return Number.isFinite(viewport) && viewport <= 700 ? 480 : 820;
 }
 
-/** The legend under the relay (P7-6 / gate #5): one line, plain. */
-export const RELAY_LEGEND = 'Each dot is one save, by the agent harness it names · the ringed dot is the latest note · the dashed one is your next session';
+/** The legend under the timeline (m3): what a save, a bundle and the ring are. */
+export const RELAY_LEGEND = Object.freeze([
+  'a save — it writes the latest handoff of that agent harness on that computer; the one it replaces keeps only its headline',
+  '“N saves” = saves close together, one dot',
+  'the ringed dot is the latest handoff (full text)',
+  'Press a dot to see that save: headline, who, where, when — full text for the latest',
+]);
 
-/** The week's saves, drawn as dots on straight lanes (P7-6; Pro's Next
- *  session and the History drawer, both modes). */
-export function relayFigure(r, width) {
-  return relay({ label: r.label, width: Number.isFinite(width) ? width : 820, lanes: r.lanes, saves: r.saves, now: r.now, from: r.from,
-    ticks: r.ticks, next: r.next, partial: r.partial, chainLine: false })
-    + '<p class="prj-sub prj-relay-legend">' + esc(RELAY_LEGEND) + '</p>'
-    + (r.partial === true ? '<p class="prj-sub prj-relay-floor">At least: only the newest saves were read — there may be more.</p>' : '');
+/** THE TIMELINE (m3/m4): the saves as dots on straight lanes, EVERY dot a
+ *  button (its key → the page's drawer, L-1), a dashed "now" line. */
+export function relayFigure(t, width) {
+  return relay({ label: t.label, width: Number.isFinite(width) ? width : 820, lanes: t.lanes, saves: t.saves, now: t.now, from: t.from,
+    ticks: t.ticks, partial: t.partial, chainLine: false, press: true, pressIdPrefix: 'prj-save-', latestWord: 'latest handoff', nowLine: true })
+    + '<ul class="prj-relay-legend">' + RELAY_LEGEND.map((l) => '<li class="prj-sub">' + esc(l) + '</li>').join('') + '</ul>'
+    + (t.partial === true ? '<p class="prj-sub prj-relay-floor">At least: only the newest saves were read — there may be more.</p>' : '');
+}
+
+/** Pro's range chips (N-10): 7 days · 30 days · All. */
+export function rangeChips(days) {
+  return '<span class="prj-range" role="group" aria-label="Range">' + HANDOFF_RANGES.map((r) => filterChip({ id: 'range-' + r.days, label: r.label, on: r.days === days })).join('') + '</span>';
+}
+
+/** Pro's saves per day under the axis (m4), labelled, with numbers. */
+export function perDayBars(days) {
+  if (!Array.isArray(days) || !days.length) return '';
+  return '<div class="prj-perday"><span class="prj-eyebrow-sub">Saves per day</span>'
+    + activityBars({ label: 'Saves per day', buckets: days.map((d) => ({ label: d.label, n: d.n })), unit: 'saves', width: 560, height: 36, lowerBound: days.lowerBound === true }) + '</div>';
 }
 
 /**
@@ -322,8 +341,8 @@ export function nowPanel(m) {
         out.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: early.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
       }
     }
-    out.push(eyebrow('The latest note'));
-    out.push('<div class="prj-card prj-card-dashed">' + row({ id: 'note:none', icon: 'handoff', title: 'No note yet', meta: 'It appears here after the first save', status: marker('off', { word: 'Not yet' }) }) + '</div>');
+    out.push(eyebrow(LATEST_HANDOFF));
+    out.push('<div class="prj-card prj-card-dashed">' + row({ id: 'note:none', icon: 'handoff', title: 'No handoff yet', meta: 'It appears here after the first save', status: marker('off', { word: 'Not yet' }) }) + '</div>');
     return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
   }
   const needs = Array.isArray(m.needs) ? m.needs : [];
@@ -334,32 +353,55 @@ export function nowPanel(m) {
       out.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: needs.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
     }
   }
-  out.push(eyebrow('The latest note', { id: 'prj-now-h', info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }) }));
+  out.push(eyebrow(LATEST_HANDOFF, { id: 'prj-now-h', info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }) }));
   const cont = button({ kind: m.primary === 'continue' ? 'primary' : 'secondary', size: 'sm', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue' } });
   if (m.note) {
+    // v4.13.0 (N-9): the kit part's own hidden words say "note"; this page says "handoff".
     out.push(handoff({
+      label: 'The latest handoff and who can continue',
       note: { by: m.note.by, mono: m.note.mono, title: m.note.title, line: noteCardLine(m.note.line, m.note.title), counts: m.note.counts, size: m.pro ? m.note.size : '', openId: 'note:latest', targetId: m.note.targetId },
       picks: m.picks || [],
-      picksLabel: m.picksLabel,
-      foot: cont,
-    }));
+      picksLabel: m.picksLabel || WHO_CAN_CONTINUE,
+      foot: cont + '<span class="prj-sub">paste it into the agent harness you open next — the same prompt works in each</span>',
+    }).replace('Open the latest note: ', 'Open the latest handoff: '));
   } else if (m.noteWait) {
     out.push(skeletonBlock(skeletonHandoff({ picks: (m.picks || []).length || 2 }), m.noteWait));
   }
   out.push(flow(m.deleteHtml, 'deleteHtml'));
-  if (m.pro && m.relay) {
-    out.push(eyebrow(m.relay.label.replace(/^The relay · /, 'Saves · '), { info: infoTip({ id: 'prj-relay-info', key: 'context.overview' }), aside: esc(m.relayAside || '') }));
-    out.push(card('<div class="prj-relay">' + relayFigure(m.relay, m.relayWidth) + '</div>', 'The week’s saves'));
-  }
-  // v4.12.0 (n1, C-5): Recent sessions · last 7 days (all of them), Past
-  // sessions folded into ONE row → its drawer, Every save → the relay and
-  // the journal. The 12 / 4 caps of "Other work-streams" are retired.
-  if (m.sessions) out.push(sessionsHtml({ ...m.sessions, pro: m.pro }));
-  else if (m.history) {
-    out.push(card('<div class="prj-list prj-history">' + row({ id: 'history', icon: 'clock', title: EVERY_SAVE_LABEL, meta: m.history.line, opens: true, targetId: 'prj-history-open',
-      status: m.pro && m.history.bars ? m.history.bars : '' }) + '</div>', EVERY_SAVE_LABEL));
-  }
+  out.push(timelineHtml(m.timeline || {}, m.pro));
+  out.push(handoffRowsHtml(m));
   return '<div class="prj-stack" data-prj-section="now">' + out.join('') + '</div>';
+}
+
+/**
+ * v4.13.0 (m3/m4, N-10) — THE SAVES TIMELINE, the tab's main picture in BOTH
+ * modes. m = { model: handoffsTimeline()|null, days, words, error, width }.
+ * Pro adds the range chips and the saves per day — density, same format.
+ */
+export function timelineHtml(t, pro) {
+  const mdl = t.model || null;
+  const label = mdl ? mdl.label : (t.label || 'Handoffs · last 7 days');
+  const aside = (mdl && mdl.aside ? '<span class="prj-sub">' + esc(mdl.aside) + '</span>' : '') + (pro ? rangeChips(mdl ? mdl.days : (t.days || 7)) : '');
+  const head = eyebrow(label, { id: 'prj-timeline-h', info: infoTip({ id: 'prj-relay-info', key: 'context.overview' }), aside });
+  if (t.error && !mdl) return head + notice({ tone: 'error', title: 'The saves could not be read.', line: t.error });
+  if (!mdl) {
+    return head + (t.words ? '<div class="prj-card prj-relay"><p class="prj-sub">' + esc(t.words) + '</p></div>' : skeletonBlock(skeletonRows(2), 'Reading the saves…'));
+  }
+  return head + card('<div class="prj-relay">' + relayFigure(mdl, t.width) + '</div>'
+    + (pro && mdl.perDay ? perDayBars(mdl.perDay) : ''), label);
+}
+
+/** Older handoffs (N) and Every save — the two rows under the timeline. */
+export function handoffRowsHtml(m) {
+  const rows = [];
+  const o = m.older || {};
+  if (Number.isInteger(o.total) && o.total > 0) {
+    rows.push(row({ id: 'older', icon: 'clock', title: OLDER_HANDOFFS + ' (' + fmtCount(o.total) + ')', meta: o.line || '', opens: true, targetId: 'prj-older-open' }));
+  }
+  if (m.every && m.every.line) {
+    rows.push(row({ id: 'history', icon: 'markdown', title: EVERY_SAVE, meta: m.every.line, opens: true, targetId: 'prj-history-open' }));
+  }
+  return rows.length ? card('<div class="prj-list prj-history">' + rows.join('') + '</div>', OLDER_HANDOFFS + ' and ' + EVERY_SAVE) : '';
 }
 
 /** The week's saves per day, for Pro's History row (gate #11: labelled). */
@@ -373,149 +415,90 @@ export function historyBars(days) {
  *  earlier notes are. Parts are TRUSTED markdown (shared/markdown.js). */
 export function noteDrawerBody(m) {
   const parts = (m.parts || []).map((p) => drawerPart({ label: p.heading, count: p.count, html: p.html })).join('');
-  return (m.waitHtml || parts || '<p class="prj-sub">This note is empty.</p>')
-    + (m.earlier ? drawerNote(m.earlier, linkButton({ label: 'History', attrs: { 'data-prj-act': 'history-open' } })) : '')
+  return (m.waitHtml || parts || '<p class="prj-sub">This handoff is empty.</p>')
+    + (m.earlier ? drawerNote(m.earlier, linkButton({ label: EVERY_SAVE, attrs: { 'data-prj-act': 'history-open' } })) : '')
     + flow(m.deleteHtml, 'deleteHtml');
 }
 
-/** The History drawer's body (P7-6): the relay on straight lanes, then this
- *  work-stream's journal, then (Pro) every note of every work-stream. */
-export function historyDrawerBody(m) {
+/**
+ * v4.13.0 — EVERY SAVE (the drawer behind the row): the sum, then one row
+ * per save in the range (newest first), each opening that save. Pro adds
+ * the name each was saved under. m = { pro, sum, rows: [{key, when, sort,
+ * who, computer, headline, kept, name}], words }
+ */
+export function everySaveDrawerBody(m) {
   const out = [];
-  out.push(drawerSection({ label: m.relayLabel || 'Saves', body: m.relay ? relayFigure(m.relay, m.relayWidth || 460) : '<p class="prj-sub">' + esc(m.relayWords || 'Reading the saves…') + '</p>' }));
-  out.push(drawerSection({ label: 'This work-stream’s journal', body: recordBody(m) }));
-  if (m.pro && m.history) out.push(drawerSection({ label: 'Every note', body: historyPanel(m.history) }));
+  if (m.sum) out.push('<p class="prj-sub">' + esc(m.sum) + '</p>');
+  const rows = Array.isArray(m.rows) ? m.rows : [];
+  if (!rows.length) { out.push('<p class="prj-sub">' + esc(m.words || 'No save in this range.') + '</p>'); return out.join(''); }
+  out.push(table({ id: 'prj-every', caption: EVERY_SAVE, opens: true, pro: !!m.pro, columns: [
+    { id: 'when', label: 'Saved' }, { id: 'who', label: 'Agent harness' }, { id: 'computer', label: 'Computer' },
+    { id: 'headline', label: 'Headline' }, { id: 'kept', label: 'Kept' }, { id: 'name', label: 'Saved under', pro: true }],
+  rows: rows.map((r) => ({ id: 'save:' + r.key, cells: { when: { text: r.when, sort: r.sort }, who: r.who, computer: r.computer, headline: r.headline || '—',
+    kept: r.kept === 'full' ? 'in full' : 'headline only', name: r.name || '—' } })) }));
+  if (m.words) out.push('<p class="prj-sub">' + esc(m.words) + '</p>');
   return out.join('');
+}
+
+/**
+ * v4.13.0 (m5, N-11) — ONE SAVE: marker + "Older handoff · only its headline
+ * is kept" (or "Latest handoff · kept in full"), the facts, the day's saves
+ * when the dot held several (each a press), the full text only for a kept
+ * handoff, and what is kept. m = model.js saveDrawerModel() + { textHtml }.
+ */
+export function saveDrawerBody(m) {
+  const out = [];
+  // The marker's words are this drawer's own (status.js's closed list has no "kept"), drawn beside its shape.
+  out.push('<p class="prj-save-kept" data-kept="' + (m.kept === 'full' ? 'full' : 'headline') + '">' + markerShape(m.kept === 'full' ? 'ready' : 'off', 12) + '<span>' + esc(m.keptWord) + '</span></p>');
+  out.push(drawerSection({ label: 'This save', body: drawerFacts(m.facts || []) }));
+  if (m.bundle) {
+    const shown = m.bundle.rows.slice(0, 3);
+    const rest = m.bundle.rows.slice(3);
+    const line = (r) => '<li><button type="button" class="prj-save-pick" data-save-pick="' + r.i + '"' + (r.current ? ' aria-current="true"' : '') + '>'
+      + '<span class="prj-save-mark" data-on="' + (r.current ? '1' : '0') + '" aria-hidden="true"></span>' + esc(r.time + ' · ' + r.headline) + '</button></li>';
+    out.push(drawerSection({ label: m.bundle.label, body: '<ul class="prj-save-list">' + shown.map(line).join('') + '</ul>'
+      + (rest.length ? renderFoldRows(renderFoldRow({ key: 'prj-save-more', label: 'Show ' + fmtCount(rest.length) + ' more', bodyHtml: '<ul class="prj-save-list">' + rest.map(line).join('') + '</ul>' })) : '') }));
+  }
+  if (m.error) out.push(notice({ tone: 'error', title: 'This save could not be read.', line: m.error }));
+  if (m.textHtml) out.push(drawerSection({ label: LATEST_HANDOFF, body: '<div class="prj-save-text">' + m.textHtml + '</div>' }));
+  else if (m.waiting) out.push('<p class="prj-wait" aria-busy="true">Reading the handoff…</p>');
+  if (m.replacedBy) out.push(drawerNote('Replaced by a later handoff: ' + m.replacedBy));
+  out.push(drawerNote(m.keptNote || ''));
+  return out.join('');
+}
+
+/**
+ * v4.13.0 (N-10) — OLDER HANDOFFS: grouped by agent harness, each row the
+ * latest handoff of earlier work (kept in full), opening it. The name it was
+ * saved under is Pro's (m.groups rows carry it only in Pro).
+ */
+export function olderDrawerBody(m) {
+  const groups = Array.isArray(m.groups) ? m.groups : [];
+  if (!groups.length) return '<p class="prj-sub">No older handoff.</p>';
+  return groups.map((g) => drawerSection({ label: g.who + ' · ' + fmtCount(g.rows.length), body: '<div class="prj-list">'
+    + g.rows.map((r) => row({ id: 'older:' + r.key, icon: 'handoff', title: r.title, meta: r.meta + (r.name ? ' · ' + r.name : ''), opens: true })).join('') + '</div>' })).join('')
+    + drawerNote('Each is the latest handoff of earlier work, kept in full. Open one to read it.');
 }
 
 /** This work-stream's journal (the History drawer). */
 export function recordBody(m) {
   if (m.journal && Array.isArray(m.journal.rows) && m.journal.rows.length) {
-    return table({ id: 'prj-journal', caption: 'This work-stream’s journal', columns: [
+    return table({ id: 'prj-journal', caption: 'This handoff’s journal', columns: [
       { id: 'when', label: 'When' }, { id: 'harness', label: 'Agent harness' }, { id: 'model', label: 'Model', pro: true },
       { id: 'headline', label: 'Headline' }, { id: 'notes', label: 'Notes' }],
     pro: !!m.pro,
     rows: m.journal.rows }) + (m.journal.moreHtml || '');
   }
-  return '<p class="prj-sub">' + esc(m.journalWords || 'No journal line was read for this work-stream yet.') + '</p>';
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// v4.12.0 — SESSIONS (n1/n2/n3, C-5 · C-6)
-// ═══════════════════════════════════════════════════════════════════════════
-
-export const RECENT_LABEL = 'Recent sessions · last 7 days';
-/** The one visible definition under Recent sessions (gate: session, save and latest note, said once). */
-export const SESSIONS_DEFINITION = 'A session is one agent harness’s work on this project. Each save updates its note; the newest note is the latest note above.';
-export const PAST_LABEL = 'Past sessions';
-export const EVERY_SAVE_LABEL = 'Every save';
-
-/** One session row (Simple): the headline, then harness · computer · age;
- *  the newest carries "Latest note". The scope is never the title. */
-function sessionListRow(r) {
-  return row({ id: r.id, icon: 'handoff', title: r.title, meta: r.meta, opens: true, targetId: r.targetId,
-    status: r.latest ? marker('ready', { word: 'Latest note' }) : '' });
-}
-
-/**
- * Recent sessions · last 7 days (ALL of them — C-5: no cap; more than 8
- * shows 8 and folds the rest under "N more this week" in the same card),
- * then ONE folded "Past sessions (N)" row and the "Every save" row.
- *   m = { pro, recent: [sessionRow + latest], total, pastCount, pastLine,
- *         everyLine, everyBars, capped }
- */
-/** Pro's line under a session's title: '' when the session is named for its agent harness; else the name, glossed (G13). PURE. */
-export function sessionNameGloss(r) {
-  const sc = r && typeof r.scope === 'string' ? r.scope : '';
-  if (!sc || (r.harnessId && sc === r.harnessId)) return '';
-  return 'saved under the name “' + sc + '”';
-}
-
-export function sessionsHtml(m) {
-  const out = [];
-  const recent = Array.isArray(m.recent) ? m.recent : [];
-  const info = infoTip({ id: 'prj-sessions-info', key: 'projects.sessions' });
-  if (recent.length) {
-    out.push(eyebrow(RECENT_LABEL, { count: Number.isInteger(m.total) ? m.total : recent.length, info, id: 'prj-recent-h' }));
-    out.push('<p class="prj-sub prj-sess-def">' + esc(SESSIONS_DEFINITION) + '</p>');
-    if (m.pro) {
-      out.push(table({ id: 'prj-sessions', caption: RECENT_LABEL, pro: true, opens: true, columns: [
-        { id: 'session', label: 'Session' }, { id: 'harness', label: 'Agent harness' }, { id: 'computer', label: 'Computer' },
-        { id: 'saved', label: 'Last saved' }, { id: 'saves', label: 'Saves (all time)', num: true }],
-      rows: recent.map((r) => ({ id: r.id, cells: {
-        // G13: never a harness id under a title. A session named for its
-        // agent harness (C-6, the usual case) says nothing more; another name
-        // is glossed ("saved under the name “main”").
-        session: { html: '<span class="prj-sess-title">' + esc(r.title) + '</span>' + (sessionNameGloss(r) ? '<span class="prj-sess-scope">' + esc(sessionNameGloss(r)) + '</span>' : '') },
-        harness: r.harness || '—', computer: (r.computer || '—') + (r.here ? ' · this' : ''),
-        saved: { text: r.savedAt ? fmtAgeShort(r.savedAt) : '—', sort: Date.parse(r.savedAt) || null },
-        saves: { text: Number.isInteger(r.saves) ? fmtCount(r.saves) : '—', sort: Number.isInteger(r.saves) ? r.saves : null },
-      } })) }));
-    } else {
-      const shown = recent.slice(0, RECENT_SHOWN);
-      const rest = recent.slice(RECENT_SHOWN);
-      out.push(card('<div class="prj-list">' + shown.map(sessionListRow).join('')
-        + (rest.length ? renderFoldRows(renderFoldRow({ key: 'prj-recent-more', label: fmtCount(rest.length) + ' more this week', bodyHtml: '<div class="prj-list">' + rest.map(sessionListRow).join('') + '</div>' })) : '')
-        + '</div>', RECENT_LABEL));
-    }
-  }
-  const tail = [];
-  if (Number.isInteger(m.pastCount) && m.pastCount > 0) {
-    tail.push(row({ id: 'past', icon: 'clock', title: PAST_LABEL + ' (' + fmtCount(m.pastCount) + ')', meta: m.pastLine || '', opens: true, targetId: 'prj-past-open' }));
-  }
-  if (m.everyLine) {
-    tail.push(row({ id: 'history', icon: 'markdown', title: EVERY_SAVE_LABEL, meta: m.everyLine, opens: true, targetId: 'prj-history-open',
-      status: m.pro && m.everyBars ? m.everyBars : '' }));
-  }
-  if (tail.length) out.push(card('<div class="prj-list prj-history">' + tail.join('') + '</div>', 'Past sessions and every save'));
-  return out.join('');
-}
-
-/** "25 min ago" for a table cell. */
-function fmtAgeShort(iso) {
-  const t = Date.parse(iso);
-  if (!Number.isFinite(t)) return '—';
-  return fmtAge(t) || '—';
-}
-
-/** The session/save picture (n1's ⓘ, n3's head): a save REPLACES its
- *  session's latest note and ADDS a line to Every save. */
-export const SAVE_PICTURE_LINES = Object.freeze([
-  'A session is one agent harness’s run of work, under one name. A save is what the harness writes when it stops; it is the only proof a session happened.',
-  // H7 (fix round 2): "How notes work" in two short sentences.
-  'Each save replaces its session’s note; “continue” resumes the newest one. Every save also adds a line to Every save.',
-]);
-
-/**
- * THE PAST SESSIONS DRAWER (n3): the save picture's words, a search, the
- * sessions grouped by age (8–30 days · 31–90 · older), each row harness ·
- * computer · age. A row opens that session's note, whose drawer holds Move
- * to trash (the v3.75.0 act, typed confirm, restorable) — the ONLY place.
- *   m = { groups: pastGroups(), q, total, all, words, capped }
- */
-export function pastDrawerBody(m) {
-  const out = [];
-  out.push(drawerSection({ label: 'How notes work', body: '<p class="prj-sub">' + esc(SAVE_PICTURE_LINES[1]) + '</p>' }));
-  out.push('<div class="prj-past-search"><label class="visually-hidden" for="prj-past-q">Find a past session</label>'
-    + '<input type="search" id="prj-past-q" class="prj-past-q" placeholder="A word from a note, an agent harness, a computer…" value="' + esc(m.q || '') + '" autocomplete="off"></div>');
-  if (m.words) out.push('<p class="prj-sub">' + esc(m.words) + '</p>');
-  for (const g of Array.isArray(m.groups) ? m.groups : []) {
-    if (!g.total) continue;
-    const body = g.rows.length ? '<div class="prj-list">' + g.rows.map((r) => row({ id: r.id, icon: 'handoff', title: r.title, meta: r.meta, opens: true })).join('') + '</div>'
-      : '<p class="prj-sub">No session here matches.</p>';
-    out.push(renderFoldRows(renderFoldRow({ key: 'prj-past-' + g.id, label: g.label, pill: g.rows.length === g.total ? g.total : g.rows.length + ' of ' + g.total, open: g.id !== 'older' || !!m.q, bodyHtml: body })));
-  }
-  out.push(drawerNote('Open a session to read its note, or to move it to the trash (you type its name; it can be put back).'));
-  return out.join('');
+  return '<p class="prj-sub">' + esc(m.journalWords || 'No journal line was read for this handoff yet.') + '</p>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // v4.12.0 — THE GRID (a1/a2, C-14): agent harness × computer
 // ═══════════════════════════════════════════════════════════════════════════
 
-/** One cell: a marker shape + ONE word, then a quiet "used …" or the neutral
- *  "in use now"; the ◆ cell carries "Fix it in Next session ›" (the fix
- *  lives once, in Next session's needs home — P7-3). */
+/** One cell: a marker shape + ONE word, then a quiet "open now" / "used …"
+ *  or the neutral "in use now"; the ◆ cell carries "Fix it in Handoffs ›"
+ *  (the fix lives once, in the Handoffs tab's needs home — P7-3). */
 function gridCell(c, rowId, colId) {
   const k = ['needs-you', 'ready', 'working', 'error', 'unknown', 'waiting'].includes(c.kind) ? c.kind : 'off';
   return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + (c.waiting ? ' data-waiting="1"' : '') + '>'
@@ -538,7 +521,8 @@ export function harnessGridHtml(g) {
       + (c.sub ? '<span class="prj-grid-col-sub">· ' + esc(c.sub) + '</span>' : '') + '</span>').join('') + '</div>';
   const rows = g.rows.map((r) => '<div class="prj-grid-tr' + (r.later ? ' is-later' : '') + '" role="row" data-harness="' + esc(r.id) + '">'
     + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
-    + '<button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button></span>'
+    + '<span class="prj-grid-names"><button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>'
+    + (r.sub ? '<span class="prj-grid-rsub">' + esc(r.sub) + '</span>' : '') + '</span></span>'
     + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id)).join('') + '</div>').join('');
   // The legend names the states the grid draws — never an amber key on a
   // grid where nothing needs you (amber is needs-you only).
@@ -550,7 +534,11 @@ export function harnessGridHtml(g) {
     + '<span class="prj-grid-key" data-state="off">' + markerShape('off', 12) + 'not in use, or no save</span>'
     + (cols.length > 1 ? '<span class="prj-grid-honesty">' + esc(g.honesty || CW.othersHonesty) + '</span>' : '')
     + '</div>';
-  return '<section class="prj-card prj-grid" role="table" aria-label="Agent harness × computer" style="--prj-grid-cols:' + cols.length + '">' + head + rows + legend + '</section>';
+  // N-6: the Claude app's Code tab is a row; Claude Code's own row is shown
+  // only when its setup is found or it was used here — else one quiet line.
+  const codeLine = g.codeNotHere ? '<p class="prj-sub prj-grid-code">Claude Code in the Terminal, VS Code or JetBrains: not set up here '
+    + infoTip({ id: 'prj-code-not-here', key: 'projects.harness' }) + '</p>' : '';
+  return '<section class="prj-card prj-grid" role="table" aria-label="Agent harness × computer" style="--prj-grid-cols:' + cols.length + '">' + head + rows + legend + '</section>' + codeLine;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -895,7 +883,7 @@ export function budgetPanel(m) {
 export function historyPanel(m) {
   const out = [];
   out.push('<div class="prj-toolbar">'
-    + '<input type="search" class="prj-search" id="prj-history-q" data-prj-filter="history" placeholder="Search notes…" aria-label="Search notes" value="' + esc(m.q || '') + '">'
+    + '<input type="search" class="prj-search" id="prj-history-q" data-prj-filter="history" placeholder="Search handoffs…" aria-label="Search handoffs" value="' + esc(m.q || '') + '">'
     + (m.harnessPickerHtml || '')
     + '</div>');
   if (m.summary || m.savesLine) {
@@ -905,12 +893,12 @@ export function historyPanel(m) {
   }
   out.push(table({
     id: 'prj-history',
-    caption: 'Every note: the latest of each work-stream, per computer',
+    caption: 'Every handoff: the latest under each name, per computer',
     opens: true,
     sortBy: m.sortBy || { id: 'when', dir: 'desc' },
     columns: [
       { id: 'when', label: 'When', sort: true },
-      { id: 'scope', label: 'Work-stream', sort: true },
+      { id: 'scope', label: 'Saved under', sort: true },
       { id: 'harness', label: 'Agent harness', sort: true },
       { id: 'model', label: 'Model', sort: true },
       { id: 'headline', label: 'Headline' },
@@ -925,7 +913,7 @@ export function historyPanel(m) {
       del: m.canDelete ? { html: button({ kind: 'destructive', size: 'sm', label: 'Delete', asks: true, attrs: { 'data-ws-delete': r.scope, 'aria-label': wsDeleteLabel(r.scope) } }) } : '',
     } })),
   }));
-  if (!(m.rows || []).length) out.push('<p class="prj-sub">No note matches.</p>');
+  if (!(m.rows || []).length) out.push('<p class="prj-sub">No handoff matches.</p>');
   out.push(flow(m.deleteHtml, 'deleteHtml'));
   return '<div class="prj-stack">' + out.join('') + '</div>';
 }
@@ -983,7 +971,7 @@ export function connectFlowHtml(m) {
     body = '<h3 class="prj-h" id="prj-connect-h" tabindex="-1">' + esc(name) + '</h3>'
       + (isStr(m.chosenHeadHtml) ? m.chosenHeadHtml : '')
       + (m.outcome ? notice(m.outcome) : '')
-      + (m.complete ? notice({ tone: 'info', title: name + ' is set up for this project.', line: 'Open it and say “save where we are” — the note appears on the Next session tab.' }) : '')
+      + (m.complete ? notice({ tone: 'info', title: name + ' is set up for this project.', line: 'Open it and say “save where we are” — the handoff appears on the Handoffs tab.' }) : '')
       + (m.computerHtml ? drawerSection({ label: 'On this computer', body: m.computerHtml }) : '')
       + (m.projectHtml ? drawerSection({ label: 'For this project', body: m.projectHtml }) : '')
       + (isStr(m.noteHtml) ? m.noteHtml : '')

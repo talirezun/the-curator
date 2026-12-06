@@ -23,7 +23,8 @@
 // earlier reading is `unknown`.
 
 import { fmtAgeSkew as fmtAge, fmtCount, fmtPages, fmtSize, fmtTokens, clockAheadNote, withAge } from '../../shared/format.js';
-import { SAVES_WAITING } from '../../shared/verbs.js';
+import { SAVES_WAITING, FIX_IT_IN_HANDOFFS } from '../../shared/verbs.js';
+import { HANDOFFS_WEEK, OLDER_HANDOFFS, EVERY_SAVE, OPEN_NOW, LATEST_HANDOFF } from '../../shared/words.js';
 import { overWindowSentence } from '../../shared/bucket.js';
 // v4.6.0 (P5-D12): a to-fix line says the server's Simple twin while Pro is off.
 import { isPro } from '../../shared/pro.js';
@@ -487,7 +488,7 @@ export function statusSentence(o) {
   // Round 3: the note's own computer is said only when it is ANOTHER one.
   const tail = (n.age ? ', ' + n.age : '') + (n.where && here !== true ? ', ' + n.where : '') + '.';
   if (!rows) {
-    parts.push('The newest note is ' + n.who + '’s' + tail);
+    parts.push('The newest handoff is ' + n.who + '’s' + tail);
   } else {
     // v4.12.0 (screen note C1): the SAME in-use rule as the grid (C-3) — a
     // harness the grid sets aside as "Set up later" is never named as
@@ -497,12 +498,12 @@ export function statusSentence(o) {
       // Gate final #20: one harness resuming from its OWN note says so
       // ("Claude Code resumes from its own note"), never its name twice.
       const own = ready.length === 1 && ready[0].label === n.who;
-      parts.push(namesList(ready.map((r) => r.label)) + ' resume' + (ready.length === 1 ? 's' : '') + ' from ' + (own ? 'its own' : n.who + '’s') + ' note' + tail);
+      parts.push(namesList(ready.map((r) => r.label)) + ' can continue from ' + (own ? 'its' : n.who + '’s') + ' handoff' + tail);
       // Round 3 (mockups a, b): ONE line; who needs a step is said by the ◆ count,
       // the picks and the rows, never a second sentence here.
     } else {
-      parts.push('The newest note is ' + n.who + '’s' + tail);
-      parts.push('No agent harness on this ' + word + ' resumes from it yet.');
+      parts.push('The newest handoff is ' + n.who + '’s' + tail);
+      parts.push('No agent harness on this ' + word + ' can continue from it yet.');
     }
   }
   if (opts.readonly) parts.push('This is a read-only Shared Brain mirror.');
@@ -554,12 +555,12 @@ export function nowNotices(f) {
       line: 'What is shown may not be the latest.', actions: [{ label: 'Reload', attrs: { 'data-prj-act': 'reload' } }] });
   }
   if (o.lastSaveKind === 'trimmed') {
-    out.push({ tone: 'error', title: 'Part of the last note did not survive the save.',
+    out.push({ tone: 'error', title: 'Part of the last handoff did not survive the save.',
       line: 'Content was dropped or cut short before it was written. Ask the agent to save it again.'
         + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
   } else if (o.lastSaveKind === 'clipped') {
-    out.push({ tone: 'info', title: 'The last note’s summary or a label was shortened.',
-      line: 'Nothing in the note was lost. It clears on the next save that fits.'
+    out.push({ tone: 'info', title: 'The last handoff’s summary or a label was shortened.',
+      line: 'Nothing in the handoff was lost. It clears on the next save that fits.'
         + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
   } else if (o.lastSaveKind === 'replaced') {
     out.push({ tone: 'info', title: 'The last save replaced a larger handoff.',
@@ -569,7 +570,7 @@ export function nowNotices(f) {
   for (const s of (Array.isArray(o.sharedHandoffs) ? o.sharedHandoffs : []).slice(0, 3)) {
     out.push({ tone: 'error', title: 'Two agents are writing the same handoff.',
       line: (s.who ? s.who + ' have both' : 'They have both') + ' saved into ' + s.scope
-        + ', and a save overwrites. Give each agent its own note; the History keeps both trails.' });
+        + ', and a save overwrites. Give each agent its own handoff; Every save keeps both trails.' });
   }
   if (o.elsewhere) {
     out.push({ tone: 'attention', title: o.elsewhere.machine + ' saved after this computer.',
@@ -585,11 +586,11 @@ export function nowNotices(f) {
       line: o.unlisted.reason || '' });
   }
   if (o.truncated) {
-    out.push({ tone: 'attention', title: 'This note is longer than the state budget.',
+    out.push({ tone: 'attention', title: 'This handoff is longer than the state budget.',
       line: 'The tail is not shown. The file is complete up to that budget; nothing below it was written.' });
   }
   if (o.sanitised) {
-    out.push({ tone: 'info', title: 'Protocol-shaped text in this note was neutralised on read.',
+    out.push({ tone: 'info', title: 'Protocol-shaped text in this handoff was neutralised on read.',
       line: 'The words are unchanged; only their markup is.' });
   }
   return out;
@@ -712,7 +713,7 @@ export function connectChecklist(o) {
       line: 'One paste into your project’s instruction file.',
       done: told, action: told ? null : { label: 'Copy agent instructions', attrs: { 'data-setup-act': 'copy-block' } } },
     { key: 'save', title: 'Open your agent harness and say “save where we are”',
-      line: 'The first note appears here.', done: false },
+      line: 'The first handoff appears here.', done: false },
   ];
 }
 
@@ -1066,7 +1067,7 @@ export function wrongPlaceMessage(o = {}) {
     steps.push('Update The Curator instructions in ' + file + ': replace the old Curator part (the paragraphs that begin “' + BLOCK_LEAD_WORDS + '”) with the instructions below, keep every line outside it exactly as it is, keep the block at the very top, then commit ' + file + ' with the message “Update The Curator instructions” and push it.');
   }
   steps.push('Save once now under "' + id + '", so The Curator can see it worked.');
-  return 'Please fix where you save your Curator notes for this project (you are ' + label + ').\n\n'
+  return 'Please fix where you save your Curator handoffs for this project (you are ' + label + ').\n\n'
     + steps.map((s, i) => (i + 1) + '. ' + s).join('\n') + '\n'
     + (isStr(o.instructions) ? '\nThe current instructions:\n\n' + String(o.instructions).trim() + '\n' : '');
 }
@@ -1164,7 +1165,7 @@ export function agentChecklist(t, data, o = {}) {
     const target = t.mcpTarget && isStr(t.mcpTarget.display) ? t.mcpTarget : null;
     let reason; let action = null;
     if (x.state === 'done') {
-      reason = label + ' can reach your notes from this ' + word + '.';
+      reason = label + ' can reach your handoffs from this ' + word + '.';
       if (target && isStr(target.file)) action = { label: 'Show the entry', attrs: { 'data-setup-act': 'reveal', 'data-path': target.file } };
     } else if (x.state === 'fix' && f) {
       reason = fixWords(f);
@@ -1273,7 +1274,7 @@ export function agentChecklist(t, data, o = {}) {
       // Where it last saved is the card's reason, said once.
       reason = 'Open ' + (repoWord || 'the project’s folder') + ' in ' + label + ' on this ' + word + ' and give it a task. It turns Ready after its first save.';
     }
-    items.push({ key: 'save', title: itemTitle('save', simple, word), where: 'its note, in your notes', proof: true,
+    items.push({ key: 'save', title: itemTitle('save', simple, word), where: 'its handoff, in your knowledge folder', proof: true,
       route: route('personal-sync'), state: x.state, reason, action });
   }
   // The ONE tinted line: the user's next step (the guide's first left step).
@@ -1398,7 +1399,7 @@ export function agentByComputer(t, data, o = {}) {
       { key: 'connection', what: 'Connection', here: here.connection, others: cols.map((c) => c.connection), travels: 'no — set up on each' },
       { key: 'skills', what: 'Skills', here: here.skills, others: cols.map((c) => c.skills), travels: 'no — set up on each' },
       { key: 'instructions', what: 'Instructions', here: here.instructions, others: cols.map((c) => c.instructions), travels: 'yes — git pull' },
-      { key: 'saved', what: 'Saved from here (the proof)', here: here.saved, others: cols.map((c) => c.saved), travels: 'the note — Back up now' },
+      { key: 'saved', what: 'Saved from here (the proof)', here: here.saved, others: cols.map((c) => c.saved), travels: 'the handoff — Back up now' },
       { key: 'folder', what: 'Project folder', here: here.folder, others: cols.map((c) => c.folder), travels: 'no — set on each' },
     ],
     computers: cols.map((c) => c.name),
@@ -1566,7 +1567,7 @@ export function relayModel(relay, o = {}) {
     from,
     now,
     ticks,
-    next: { label: 'next session' },
+    next: { label: 'next agent' },
     partial: r.partial === true,
     newest: { harness: isStr(newest.label) ? newest.label : (newest.tool || 'An agent harness'), at: newest.at,
       machine: newest.machine, here: here(newest.machine), wrongScope: newest.wrongScope === true, scope: newest.scope },
@@ -2111,9 +2112,11 @@ export function harnessPicks(data, o = {}) {
     const connectable = st.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
     return {
       id: t.id,
-      mono: monogram(t.id, labelOf(t)),
-      name: labelOf(t),
-      sub: o.pro && hereAt ? '· ' + shortAge(hereAt) : '',
+      mono: monogram(t.id, rowLabelOf(t)),
+      name: rowLabelOf(t),
+      // v4.13.0 (m3): the same presence word in both modes — "open now",
+      // "used ‹age›"; "in use now" is the live mark (one meaning per word).
+      sub: (use && use.inUseNow === true) ? '' : presenceWord(use, Date.now()),
       kind: st.kind,
       word: st.word,
       // ONE live word (one meaning per word): "in use now" only from the
@@ -2384,7 +2387,7 @@ export function harnessDrawerModel(t, data, o = {}) {
 export const READ_PARTS = Object.freeze({
   framing: Object.freeze({ label: 'The Curator’s guide', sub: 'how to use The Curator', tone: 'neutral' }),
   brief: Object.freeze({ label: 'Brief', sub: 'your standing instructions', tone: 'brain' }),
-  handoff: Object.freeze({ label: 'Latest note', sub: 'where the last session stopped', tone: 'brain-soft' }),
+  handoff: Object.freeze({ label: 'Latest handoff', sub: 'where the last agent stopped', tone: 'brain-soft' }),
   journal: Object.freeze({ label: 'Recent saves', sub: 'one line per save', tone: 'brain-dim' }),
   // v4.11.1 (gate #11): "Document list" read too close to "Documents".
   index: Object.freeze({ label: 'Names of your documents', sub: 'listed, so an agent can ask for one', tone: 'off' }),
@@ -2594,7 +2597,8 @@ export const WORDS = Object.freeze({
   backupNotKnown: 'its last backup isn’t known here yet',
   setUpLater: 'Set up later',
   iUseIt: 'I use it',
-  fixInNext: 'Fix it in Next session ›',
+  fixInNext: FIX_IT_IN_HANDOFFS,
+  openNow: OPEN_NOW,
   noSaveThere: 'No save there',
 });
 
@@ -2682,7 +2686,7 @@ export function useWords(use, now = Date.now()) {
  * A chat app never enters (C-13). Returns null before the check answers.
  */
 export function harnessGrid(data, o = {}) {
-  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id) && t.kind !== 'chat-app' && t.id !== 'claude-desktop');
+  const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id) && t.kind !== 'chat-app' && (t.id !== 'claude-desktop' || isCodeTabRow(t)));
   if (!tools.length) return null;
   const now = Number.isFinite(o.now) ? o.now : Date.now();
   const names = o.names || null;
@@ -2699,7 +2703,7 @@ export function harnessGrid(data, o = {}) {
     const st = harnessState(t, data, o);
     const use = t.use && typeof t.use === 'object' ? t.use : null;
     const live = !!(use && use.inUseNow === true);
-    const quiet = live ? '' : useWords(use, now);
+    const quiet = live ? '' : presenceWord(use, now);
     let here;
     if (inUse === false) {
       here = { kind: 'off', text: WORDS.setUpLater + (st.kind === 'needs-you' && st.word ? ' · ' + st.word : ''), later: true, quiet, live: false };
@@ -2726,115 +2730,291 @@ export function harnessGrid(data, o = {}) {
           // another name"; Pro (and the session drawer) name the scope.
           : { kind: 'off', text: 'Saved ' + (fmtAge(c.at, now) || 'earlier') + (o.pro === true && isStr(c.scope) ? ' under the name “' + c.scope + '”' : ' under another name'), quiet: WORDS.setupNotKnown, at: c.at };
     });
-    return { id: t.id, name: labelOf(t), mono: monogram(t.id, labelOf(t)), later: inUse === false, cells,
+    return { id: t.id, name: rowLabelOf(t), sub: isStr(t.place) ? t.place : '', mono: monogram(t.id, rowLabelOf(t)), later: inUse === false, cells,
       lastUsed: use && isStr(use.lastUsedAt) ? 'used ' + (fmtAge(use.lastUsedAt, now) || 'earlier') : '' };
   });
   // In use first, then Set up later (a2 draws a divider there).
   rows.sort((a, b) => (a.later === b.later ? 0 : a.later ? 1 : -1));
-  return { computers, rows, honesty: WORDS.othersHonesty };
+  // N-6: with the Claude app's row and no Claude Code row (shown only when
+  // its own setup is found or it was used here), one quiet line says so.
+  const codeNotHere = tools.some(isCodeTabRow) && !tools.some((t) => t.id === 'claude-code');
+  return { computers, rows, honesty: WORDS.othersHonesty, codeNotHere };
 }
 
-// ── C-5 · C-6 — sessions ─────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// v4.13.0 — HANDOFFS (N-9 · N-10 · N-11, m3 m4 m5) and the Claude app row (N-6)
+// Words, one meaning each: a SAVE is one write (a dot); a HANDOFF is what a
+// save leaves for the next agent; the LATEST handoff of each agent harness on
+// each computer is kept in full, an older save keeps only its headline.
+// ═══════════════════════════════════════════════════════════════════════════
 
-export const RECENT_DAYS = 7;
-export const RECENT_SHOWN = 8;
-const DAY_MS = 86400000;
-export const AGE_GROUPS = Object.freeze([
-  { id: 'd8to30', label: '8–30 days' },
-  { id: 'd31to90', label: '31–90 days' },
-  { id: 'older', label: 'Older than 90 days' },
-]);
-function ageGroupOf(ms, now) {
-  const d = (now - ms) / DAY_MS;
-  return d <= RECENT_DAYS ? 'recent7' : d <= 30 ? 'd8to30' : d <= 90 ? 'd31to90' : 'older';
+/** N-6: the Claude app's agent surface (its Code tab) is a grid row; its chat never is. */
+export function isCodeTabRow(t) {
+  return !!t && t.id === 'claude-desktop' && t.kind !== 'chat-app' && (t.place === 'Code tab' || t.agentSurface === 'code-tab');
+}
+
+/** A row's name: "Claude app" for the Code-tab row, else the harness's label. */
+export function rowLabelOf(t) {
+  return isCodeTabRow(t) ? 'Claude app' : labelOf(t);
 }
 
 /**
- * THE SESSIONS, in the route's shape (CONTRACT §5), from the project read's
- * scope index — what the page draws before (or without) GET …/sessions. The
- * index is capped at 60 pairs by the server, so `capped` says the counts are
- * "at least". One row per SCOPE (its newest machine pair names it). No cap
- * on the recent rows (C-5).
+ * ONE PRESENCE WORD under a harness (CONTRACT §1.3 presenceState): "in use
+ * now" is the live mark (drawn by the caller, '' here); "open now" while its
+ * connection runs; else "used ‹age›" / "saved ‹age›" (useWords). '' when none.
  */
-export function sessionsFromScopes(scopes, o = {}) {
-  const now = Number.isFinite(o.now) ? o.now : Date.now();
-  const secs = o.secondsOf || saveSeconds;
-  const list = Array.isArray(scopes) ? scopes.filter((s) => s && isStr(s.scope)) : [];
-  const by = new Map();
-  for (const s of list) {
-    const sec = secs(s, now);
-    const at = sec === null ? null : now - sec * 1000;
-    const cur = by.get(s.scope);
-    if (!cur || (at !== null && (cur.at === null || at > cur.at))) by.set(s.scope, { s, at });
+export function presenceWord(use, now = Date.now()) {
+  if (!use || typeof use !== 'object') return '';
+  if (use.inUseNow === true || use.state === 'in-use-now') return '';
+  if (use.state === 'open-now' || use.openNow === true) return OPEN_NOW;
+  return useWords(use, now);
+}
+
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const pad2 = (n) => (n < 10 ? '0' : '') + n;
+/** "Mon 30 Nov, 14:20" (this computer's clock). '' for no time. */
+export function fullDate(at) {
+  const t = typeof at === 'number' ? at : Date.parse(at);
+  if (!Number.isFinite(t)) return '';
+  const d = new Date(t);
+  return WD[d.getDay()] + ' ' + d.getDate() + ' ' + MO[d.getMonth()] + ', ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+/** Saves per local day from `from` to `now` ([{date:'YYYY-MM-DD', count}]). */
+export function perDayOf(saves, from, now) {
+  const out = [];
+  for (let t = dayStart(from); t <= now; t += DAY) {
+    const d = new Date(t);
+    out.push({ date: d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()), count: 0, t });
   }
-  const rows = [...by.values()].map(({ s, at }) => ({
-    scope: s.scope, machine: s.machine || null, headline: (isStr(s.headline) && s.headline) || '',
-    harnessId: isStr(s.harness) ? s.harness : null, harnessLabel: (isStr(s.harnessLabel) && s.harnessLabel) || (isStr(s.harness) && s.harness) || '',
-    savedAt: at === null ? null : new Date(at).toISOString(), saves: null, ageGroup: at === null ? 'older' : ageGroupOf(at, now),
-  })).sort((a, b) => (Date.parse(b.savedAt) || 0) - (Date.parse(a.savedAt) || 0));
-  const buckets = { recent7: 0, d8to30: 0, d31to90: 0, older: 0 };
-  for (const r of rows) buckets[r.ageGroup] += 1;
-  const machines = new Set(list.map((s) => s.machine).filter(isStr));
-  return { ok: true, totals: { sessions: rows.length, saves: null, computers: machines.size || null }, buckets,
-    recent: rows.filter((r) => r.ageGroup === 'recent7'), past: rows.filter((r) => r.ageGroup !== 'recent7'),
-    capped: list.length >= 60, source: 'index' };
+  for (const s of saves) { const k = dayStart(Date.parse(s.at)); const b = out.find((x) => x.t === k); if (b) b.count++; }
+  return out.map(({ date, count }) => ({ date, count }));
+}
+/** "Mon 30 Nov" */
+export function dayLabel(at) {
+  const t = typeof at === 'number' ? at : Date.parse(at);
+  if (!Number.isFinite(t)) return '';
+  const d = new Date(t);
+  return WD[d.getDay()] + ' ' + d.getDate() + ' ' + MO[d.getMonth()];
+}
+const dayStart = (t) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
+
+/** The ranges Pro offers (N-10): 7 d · 30 d · All. Simple is 7 days. */
+export const HANDOFF_RANGES = Object.freeze([
+  { days: 7, label: '7 days' }, { days: 30, label: '30 days' }, { days: 'all', label: 'All' },
+]);
+export function rangeLabel(days) {
+  return days === 'all' ? 'Handoffs · all' : days === 7 || !days ? HANDOFFS_WEEK : 'Handoffs · last ' + days + ' days';
 }
 
-/** The route's two answers (`group=recent`, `group=past`) as ONE model of
- *  sessionsFromScopes' shape; null when neither answered. */
-export function sessionsFromRoute(recent, past) {
-  const ok = (r) => !!(r && r.ok === true && Array.isArray(r.rows));
-  if (!ok(recent) && !ok(past)) return null;
-  const base = ok(recent) ? recent : past;
-  return { ok: true, totals: base.totals || {}, buckets: base.buckets || {},
-    recent: ok(recent) ? recent.rows : null, past: ok(past) ? past.rows : null,
-    pastTotal: ok(past) && Number.isInteger(past.total) ? past.total : null, capped: false, source: 'route' };
+/** A save's agent harness on screen: the Claude app's attributed saves say "Claude app (Code tab)". */
+export function saveWho(s) {
+  if (!s) return 'An agent harness';
+  if (s.rowId === 'claude-desktop') return 'Claude app (Code tab)';
+  return isStr(s.label) ? s.label : isStr(s.harnessId) ? s.harnessId : 'An agent harness';
 }
 
-/** A session row as the page says it: the HEADLINE is the title; harness ·
- *  computer · age the line; the scope only in the drawer and Pro's sub-line. */
-export function sessionRow(r, o = {}) {
-  const now = Number.isFinite(o.now) ? o.now : Date.now();
-  const comp = r && r.machine ? computerOfMachine(r.machine, o.names || null) : null;
-  const compName = comp ? comp.name : (typeof o.machineName === 'function' && isStr(r.machine) ? o.machineName(r.machine) : (r.machine || ''));
-  const here = comp ? comp.here : (typeof o.isHere === 'function' && isStr(r.machine) ? !!o.isHere(r.machine) : false);
+/** The saves reply's sanity: a §1.9 shape, else null. */
+export function savesOf(resp) {
+  return resp && resp.ok === true && Array.isArray(resp.saves) ? resp : null;
+}
+
+/**
+ * THE TIMELINE (m3 Simple, m4 Pro): the relay's lanes and dots from the saves
+ * window (CONTRACT §1.9). Simple: one lane per computer; Pro: one per agent
+ * harness × computer (density, same format). Saves of ONE harness on ONE
+ * lane on ONE day are one dot ("6 saves"); every dot carries a press key.
+ *   o = { pro, machineName(raw), isHere(raw), hereName, machineWord,
+ *         computerSub(raw) → string, now }
+ * Returns null when the window holds no save.
+ */
+export function handoffsTimeline(resp, o = {}) {
+  const r = savesOf(resp);
+  if (!r) return null;
+  const now = Number.isFinite(o.now) ? o.now : (Number.isFinite(Date.parse(r.now)) ? Date.parse(r.now) : Date.now());
+  const nameOf = typeof o.machineName === 'function' ? o.machineName : (x) => x;
+  const here = typeof o.isHere === 'function' ? o.isHere : () => false;
+  const word = o.machineWord || 'computer';
+  const list = r.saves.filter((s) => s && isStr(s.machine) && Number.isFinite(Date.parse(s.at)))
+    .map((s) => ({ ...s, ms: Math.min(Date.parse(s.at), now) }))
+    .sort((a, b) => b.ms - a.ms);
+  if (!list.length) return null;
+  const days = r.window && (r.window.days === 'all' || Number.isInteger(r.window.days)) ? r.window.days : 7;
+  const wFrom = r.window && Number.isFinite(Date.parse(r.window.from)) ? Date.parse(r.window.from) : null;
+  const oldest = list[list.length - 1].ms;
+  const from = Math.min(wFrom !== null ? wFrom : oldest, oldest);
+  const compId = (s) => (here(s.machine) ? 'here' : 'm:' + String(nameOf(s.machine) || s.machine));
+  const compName = (s) => (here(s.machine) ? (isStr(o.hereName) ? o.hereName : 'This ' + word) : String(nameOf(s.machine) || s.machine));
+  const compSub = (s) => (here(s.machine) ? 'this computer' : typeof o.computerSub === 'function' ? (o.computerSub(s.machine) || '') : '');
+  const laneOf = (s) => (o.pro ? compId(s) + '|' + (s.rowId || s.harnessId || saveWho(s)) : compId(s));
+  const lanes = [];
+  const seen = new Map();
+  // This computer first, then each lane by its newest save.
+  const ordered = list.slice().sort((a, b) => (here(b.machine) - here(a.machine)) || (b.ms - a.ms));
+  for (const s of ordered) {
+    const id = laneOf(s);
+    if (seen.has(id)) continue;
+    seen.set(id, lanes.length);
+    // Pro names the harness under the computer; a newer save waiting on GitHub is still said (H1).
+    const cs = compSub(s);
+    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) + (/waiting/.test(cs) ? ' · ' + cs : '') : cs });
+  }
+  // Bundles: one per lane × day × harness, newest first inside.
+  const bundles = new Map();
+  for (const s of list) {
+    const k = laneOf(s) + '|' + dayStart(s.ms) + '|' + (s.rowId || s.harnessId || saveWho(s));
+    if (!bundles.has(k)) bundles.set(k, []);
+    bundles.get(k).push(s);
+  }
+  const byKey = new Map();
+  const saves = [];
+  let i = 0;
+  for (const group of bundles.values()) {
+    const top = group[0];
+    const key = 'b' + (i++);
+    const who = saveWho(top);
+    byKey.set(key, { key, lane: laneOf(top), laneName: compName(top), day: dayLabel(top.ms), saves: group });
+    saves.push({ lane: laneOf(top), at: top.ms, harness: monogram(top.rowId === 'claude-desktop' ? 'claude-desktop' : top.harnessId, who), harnessName: who,
+      key, caption: group.length > 1 ? fmtCount(group.length) + ' saves' : '', title: isStr(top.headline) ? top.headline : '' });
+  }
+  saves.sort((a, b) => a.at - b.at);
+  // Day marks: "Sun 29" each day for a week; one a week for a month; one a month beyond.
+  const ticks = [];
+  const span = now - from;
+  const step = span <= 9 * DAY ? 1 : span <= 45 * DAY ? 7 : 30;
+  let t = dayStart(from) + DAY;
+  while (t < now - DAY / 4 && ticks.length < 12) {
+    const d = new Date(t);
+    ticks.push({ at: t, label: step === 30 ? MO[d.getMonth()] + ' ' + d.getFullYear() : WD[d.getDay()] + ' ' + d.getDate() });
+    t = step === 30 ? new Date(d.getFullYear(), d.getMonth() + 1, 1).getTime() : t + step * DAY;
+  }
+  ticks.push({ at: now, label: 'now' });
+  const computers = new Set(list.map((s) => compId(s))).size;
+  const harnesses = new Set(list.map((s) => s.rowId || s.harnessId || saveWho(s))).size;
+  const total = Number.isInteger(r.totals && r.totals.windowSaves) ? r.totals.windowSaves : list.length;
+  const lb = r.partial === true ? 'at least ' : '';
+  const aside = o.pro
+    ? [lb + plural(total, 'save'), plural(harnesses, 'agent harness', 'agent harnesses'), plural(computers, 'computer')].join(' · ')
+    : [dayLabel(from) + ' – ' + dayLabel(now), lb + plural(total, 'save')].join(' · ');
+  const perDay = Array.isArray(r.perDay) && r.perDay.length && r.perDay.length <= 31
+    ? r.perDay.map((d) => ({ label: dayLabel(Date.parse(d.date + 'T12:00:00')).replace(/ \w+$/, ''), n: Number.isInteger(d.count) ? d.count : 0 }))
+    : null;
+  return { days, label: rangeLabel(days), lanes, saves, byKey, from, now, ticks, aside, perDay, partial: r.partial === true,
+    latestKey: saves.length ? saves[saves.length - 1].key : null };
+}
+
+/**
+ * ONE SAVE IN THE DRAWER (m5, N-11). `pick` = the save shown, `bundle` = its
+ * dot's saves (newest first), `one` = GET …/handoff's reply (null while out).
+ *   o = { machineName(raw), isHere(raw), hereName }
+ */
+export function saveDrawerModel(pick, bundle, one, o = {}) {
+  const s = pick || {};
+  const here = typeof o.isHere === 'function' && isStr(s.machine) ? !!o.isHere(s.machine) : false;
+  const comp = here ? (isStr(o.hereName) ? o.hereName : 'This computer') + ' · this computer'
+    : (typeof o.machineName === 'function' && isStr(s.machine) ? o.machineName(s.machine) : s.machine) || 'Another computer';
+  const kept = (one && one.ok === true && isStr(one.kept) ? one.kept : s.kept) === 'full' ? 'full' : 'headline';
+  const list = Array.isArray(bundle) ? bundle : [s];
+  const idx = list.indexOf(s);
+  const same = list.length > 1;
+  const saved = fullDate(s.at) + (same ? ' · ' + (idx === 0 ? 'the last' : 'one') + ' of ' + fmtCount(list.length) + ' saves that day' : '');
+  const facts = [{ k: 'Agent harness', v: saveWho(s) }, { k: 'Computer', v: comp }, { k: 'Saved', v: saved }];
+  if (Number.isFinite(s.bytes)) facts.push({ k: 'Size', v: fmtSize(s.bytes) });
+  const headline = isStr(s.headline) ? s.headline : (one && isStr(one.headline) ? one.headline : '');
   return {
-    id: 'note:' + encodeURIComponent(r.scope || '') + ':' + encodeURIComponent(r.machine || ''),
-    scope: r.scope, machine: r.machine || null, ageGroup: r.ageGroup,
-    title: r.headline || r.scope,
-    meta: [r.harnessLabel || r.harnessId || '', compName ? compName + (here && !/^this /i.test(compName) ? ' (this computer)' : '') : '',
-      isStr(r.savedAt) ? 'saved ' + (fmtAge(r.savedAt, now) || 'earlier') : ''].filter(Boolean).join(' · '),
-    harness: r.harnessLabel || r.harnessId || '', harnessId: r.harnessId || null, computer: compName || '', here,
-    savedAt: r.savedAt || null, saves: Number.isInteger(r.saves) ? r.saves : null,
+    title: headline || 'A save by ' + saveWho(s),
+    kept,
+    keptWord: kept === 'full' ? LATEST_HANDOFF + ' · kept in full' : 'Older handoff · only its headline is kept',
+    facts,
+    text: kept === 'full' && one && one.ok === true && typeof one.text === 'string' ? one.text : null,
+    waiting: kept === 'full' && !one,
+    error: one && one.ok !== true ? (one.error || 'This save could not be read.') : '',
+    replacedBy: one && one.replacedBy && isStr(one.replacedBy.headline) ? one.replacedBy.headline + ' · ' + fullDate(one.replacedBy.at) : '',
+    bundle: same ? { label: 'The ' + fmtCount(list.length) + ' saves, ' + dayLabel(s.at), rows: list.map((x, i) => ({
+      i, time: fullDate(x.at).replace(/^.*, /, ''), headline: isStr(x.headline) ? x.headline : saveWho(x), current: x === s })) } : null,
+    keptNote: 'The full text is kept for the latest handoff of each agent harness on each computer. An older save keeps only its headline, who, where and when.',
   };
 }
 
-/** "older than 7 days · 9 from 8–30 days ago · 32 older" (n1's folded row). */
-export function pastLine(buckets) {
-  const b = buckets || {};
-  const n830 = Number.isInteger(b.d8to30) ? b.d8to30 : 0;
-  const older = (Number.isInteger(b.d31to90) ? b.d31to90 : 0) + (Number.isInteger(b.older) ? b.older : 0);
-  return ['older than 7 days', n830 ? fmtCount(n830) + ' from 8–30 days ago' : '', older ? fmtCount(older) + ' older' : ''].filter(Boolean).join(' · ');
+/**
+ * OLDER HANDOFFS (N-10): the latest handoff of earlier work, grouped by
+ * agent harness (old names grouped for display only; the name itself in Pro).
+ *   resp = the saves reply (its `streams`); o = { pro, machineName, isHere, hereName, now }
+ */
+export function olderHandoffsModel(resp, o = {}) {
+  const r = savesOf(resp);
+  const streams = r && Array.isArray(r.streams) ? r.streams.filter((x) => x && x.role === 'older' && isStr(x.stream)) : [];
+  const now = Number.isFinite(o.now) ? o.now : Date.now();
+  const groups = new Map();
+  for (const x of streams.slice().sort((a, b) => (Date.parse(b.latestAt) || 0) - (Date.parse(a.latestAt) || 0))) {
+    const who = saveWho(x);
+    if (!groups.has(who)) groups.set(who, []);
+    const here = typeof o.isHere === 'function' && isStr(x.machine) ? !!o.isHere(x.machine) : false;
+    const comp = here ? (isStr(o.hereName) ? o.hereName : 'this computer') : (typeof o.machineName === 'function' && isStr(x.machine) ? o.machineName(x.machine) : x.machine || '');
+    groups.get(who).push({
+      stream: x.stream, machine: x.machine || null, at: x.latestAt,
+      title: isStr(x.headline) ? x.headline : who,
+      meta: [comp, isStr(x.latestAt) ? 'saved ' + (fmtAge(x.latestAt, now) || 'earlier') : '', Number.isInteger(x.saves) ? plural(x.saves, 'save') : ''].filter(Boolean).join(' · '),
+      // Pro only: the name it was saved under, when it is not the harness's own.
+      name: o.pro && x.stream !== x.harnessId && x.stream !== x.rowId ? 'saved under the name “' + x.stream + '”' : '',
+    });
+  }
+  return { total: streams.length, groups: [...groups].map(([who, rows]) => ({ who, rows })) };
 }
 
-/** "312 saves across 45 sessions · 2 computers" (Every save's row). */
-export function everySaveLine(totals, o = {}) {
+/** "the latest handoff of earlier work · kept in full · Claude app 41 · Antigravity 3" */
+export function olderLine(m) {
+  if (!m || !m.total) return '';
+  return ['the latest handoff of earlier work · kept in full'].concat(m.groups.map((g) => g.who + ' ' + fmtCount(g.rows.length))).join(' · ');
+}
+
+/** "817 saves = 48 handoffs kept in full (3 latest + 45 older) + 769 replaced (headline only) · 2 computers" */
+export function everySaveSum(totals) {
   const t = totals || {};
-  const lb = o.atLeast ? 'at least ' : '';
-  const bits = [];
-  if (Number.isInteger(t.saves)) bits.push(lb + plural(t.saves, 'save') + (Number.isInteger(t.sessions) ? ' across ' + plural(t.sessions, 'session') : ''));
-  else if (Number.isInteger(t.sessions)) bits.push(lb + plural(t.sessions, 'session'));
-  if (Number.isInteger(t.computers)) bits.push(plural(t.computers, 'computer'));
-  return bits.join(' · ');
+  if (!Number.isInteger(t.saves)) return '';
+  const bits = [plural(t.saves, 'save')];
+  if (Number.isInteger(t.kept)) {
+    bits.push('= ' + plural(t.kept, 'handoff') + ' kept in full'
+      + (Number.isInteger(t.latest) && Number.isInteger(t.older) ? ' (' + fmtCount(t.latest) + ' latest + ' + fmtCount(t.older) + ' older)' : ''));
+    if (Number.isInteger(t.replaced)) bits.push('+ ' + fmtCount(t.replaced) + ' replaced (headline only)');
+  }
+  return bits.join(' ') + (Number.isInteger(t.computers) ? ' · ' + plural(t.computers, 'computer') : '');
 }
 
-/** The Past sessions drawer's groups (n3): by age, filtered by a word from
- *  the headline, the harness, the computer or the session's name. */
-export function pastGroups(rows, q) {
-  const needle = String(q || '').trim().toLowerCase();
-  const hit = (r) => !needle || [r.title, r.harness, r.computer, r.scope].some((x) => isStr(x) && x.toLowerCase().includes(needle));
-  return AGE_GROUPS.map((g) => {
-    const all = (Array.isArray(rows) ? rows : []).filter((r) => r.ageGroup === g.id);
-    return { ...g, total: all.length, rows: all.filter(hit) };
+/**
+ * FALLBACK (until P1's GET …/saves lands, CONTRACT §1.9): the same shape from
+ * the capture reading's relay (every save in its window) and the project's
+ * scope index (each pair's current save). Headlines of replaced saves are not
+ * in it (the drawer reads them from that pair's journal); `partial` is true.
+ */
+export function savesFromCapture(capture, scopes, o = {}) {
+  const rel = capture && capture.relay && Array.isArray(capture.relay.saves) ? capture.relay : null;
+  if (!rel) return null;
+  const now = Number.isFinite(o.now) ? o.now : Date.now();
+  const pairs = (Array.isArray(scopes) ? scopes : []).filter((p) => p && isStr(p.scope));
+  const secs = typeof o.secondsOf === 'function' ? o.secondsOf : saveSeconds;
+  const latestAt = new Map(pairs.map((p) => { const s = secs(p, now); return [p.scope + '\n' + (p.machine || ''), { at: s === null ? NaN : now - s * 1000, p }]; }));
+  const saves = rel.saves.filter((s) => s && isStr(s.scope) && Number.isFinite(Date.parse(s.at))).map((s) => {
+    const cur = latestAt.get(s.scope + '\n' + (s.machine || ''));
+    const isCur = !!cur && Math.abs(cur.at - Date.parse(s.at)) < 2000;
+    return { at: s.at, stream: s.scope, machine: s.machine || null, computerKey: s.machine || null, harnessId: s.tool || null, rowId: null,
+      label: isStr(s.label) ? s.label : (s.tool || ''), headline: isCur && isStr(cur.p.headline) ? cur.p.headline : '', bytes: null, kept: isCur ? 'full' : 'headline' };
   });
+  const byHarness = new Map();
+  for (const p of pairs) {
+    const at = latestAt.get(p.scope + '\n' + (p.machine || '')).at;
+    const k = (p.harness || p.scope) + '\n' + (p.machine || '');
+    if (!byHarness.has(k) || at > byHarness.get(k).at) byHarness.set(k, { at, p });
+  }
+  const latestSet = new Set([...byHarness.values()].map((x) => x.p));
+  const streams = pairs.map((p) => ({ stream: p.scope, machine: p.machine || null, computerKey: p.machine || null, harnessId: p.harness || null,
+    label: p.harnessLabel || p.harness || '', latestAt: new Date(latestAt.get(p.scope + '\n' + (p.machine || '')).at || 0).toISOString(),
+    headline: p.headline || '', saves: null, role: latestSet.has(p) ? 'latest' : 'older' }));
+  const days = Number.isInteger(o.days) ? o.days : 30;
+  const from = Math.max(now - days * DAY, Number.isFinite(Date.parse(rel.since)) ? Date.parse(rel.since) : -Infinity);
+  const inWin = saves.filter((s) => Date.parse(s.at) >= from);
+  return { ok: true, fallback: true, now: new Date(now).toISOString(), window: { days, from: new Date(from).toISOString() },
+    totals: { saves: null, windowSaves: inWin.length, kept: pairs.length, latest: latestSet.size, older: pairs.length - latestSet.size, replaced: null,
+      computers: new Set(pairs.map((p) => p.machine).filter(isStr)).size },
+    perDay: days <= 31 ? perDayOf(inWin, from, now) : null, saves: inWin, streams, partial: true };
 }

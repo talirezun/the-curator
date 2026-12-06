@@ -783,7 +783,7 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
     ok(it2.length === 1 && it2[0].id === 'folder' && it2[0].tools.length === 0, '(a) with every harness resuming, the folder is still ONE needs-you item (naming no harness)', JSON.stringify(it2));
     const sentence = M.statusSentence({ read: { scopes: [{ scope: 'claude-code', machine: 'demo-mac-4d3e2f', savedAt: tool(d, 'claude-code').saved.at }] },
       harnessRows: M.harnessRows(d, o), thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
-    ok(/^Claude Code resumes from /.test(sentence) && !/Antigravity/.test(sentence), '(a) the status sentence agrees: Claude Code resumes (Antigravity’s step is the ◆ count’s, not a second sentence)', sentence);
+    ok(/^Claude Code can continue from /.test(sentence) && !/Antigravity/.test(sentence), '(a) the status sentence agrees: Claude Code resumes (Antigravity’s step is the ◆ count’s, not a second sentence)', sentence);
     // The window: 7 days back from the check, inclusive of 6.9 days, not 7.1.
     const aged = (days) => {
       const x = load('folder-not-set');
@@ -881,7 +881,7 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
         if (!newest) continue;
         const s = M.statusSentence({ read: { scopes: [{ scope: newest.scope, machine: newest.machine, savedAt: newest.at }] }, harnessRows: rows, thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
         const ready = rows.filter((r) => r.kind === 'ready').map((r) => r.label);
-        const lead = (/^(.*?) resumes? from /.exec(s) || [])[1] || '';
+        const lead = (/^(.*?) can continue from /.exec(s) || [])[1] || '';
         const said = rows.filter((r) => lead.includes(r.label)).map((r) => r.label);
         if (said.join('|') !== ready.join('|')) bad.push(name + (noFolder ? '(no folder)' : '') + ' sentence: ' + s + ' ready=' + ready.join(','));
         const items = M.needsItems(d, o);

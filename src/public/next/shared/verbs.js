@@ -26,8 +26,11 @@ export const OPEN = 'Open';
 export const RENAME = 'Rename';
 /** The name drawer's one action. */
 export const SAVE_THE_NAME = 'Save the name';
-/** Agent harnesses → Next session's needs home. */
-export const FIX_IT_IN_NEXT_SESSION = 'Fix it in Next session ›';
+/** Agent harnesses → the Handoffs tab's needs home (v4.13.0, N-9 / §6-6:
+ *  the tab is renamed, the needs home moves with it; the export keeps its
+ *  name so every importer reads the new word). */
+export const FIX_IT_IN_HANDOFFS = 'Fix it in Handoffs ›';
+export const FIX_IT_IN_NEXT_SESSION = FIX_IT_IN_HANDOFFS;
 /** A Set up later row: this harness is used here after all. */
 export const I_USE_IT = 'I use it';
 /** The originals row → its drawer. */
@@ -59,5 +62,5 @@ export const SENT_SINCE_LAST_BACKUP = (n, name) => n + ' sent since ' + (name ||
 
 export const VERBS = Object.freeze({
   CHECK_AGAIN, BACK_UP_NOW, CONNECT, ADD, OPEN,
-  RENAME, SAVE_THE_NAME, FIX_IT_IN_NEXT_SESSION, I_USE_IT, SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST,
+  RENAME, SAVE_THE_NAME, FIX_IT_IN_NEXT_SESSION, FIX_IT_IN_HANDOFFS, I_USE_IT, SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST,
 });

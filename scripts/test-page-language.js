@@ -582,7 +582,7 @@ const GRID = {
   const rt = altText(relayFull);
   // RE-POINTED (6.1 fix round, S2): a note never "resumes" (that is a
   // harness's state on a computer); the latest is the note the next session opens.
-  ok(/Latest save: Claude Code on This Mac, 8 min ago — the note the next session opens\./.test(rt) && !/resumes/.test(rt), 'relay: the latest is DERIVED (newest save in the chain) and said — the note the next session opens', rt);
+  ok(/Latest save: Claude Code on This Mac, 8 min ago — the handoff the next agent continues from\./.test(rt) && !/resumes/.test(rt), 'relay: the latest is DERIVED (newest save in the chain) and said — the handoff the next agent continues from', rt);
   ok(/3 saves in the chain/.test(rt) && /Codex on Studio Mini, 2 days ago/.test(rt) && /Claude Code on This Mac, 3 days ago/.test(rt), 'relay: every save in the chain, with harness, computer and age');
   ok(/Needs you: Antigravity on Studio Mini saved outside the chain, 1 day ago \(saved as “main”\)/.test(rt), 'relay: the save outside the chain is said as needs-you with why');
   ok(/At least 1 save/.test(altText(relay({ now: NOW, partial: true, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - H, harness: 'CC', harnessName: 'Claude Code' }] }))), 'relay: a partial read says "at least"');
@@ -1206,7 +1206,7 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     ok(!/How this works|Learn more/.test(text(html)), m + ': no "How this works" / "Learn more" word marks');
     ok(!/Connect an agent(?! harness)/.test(text(html)) && /Connect an agent harness/.test(text(html)), m + ': "Connect an agent harness", never a bare "Connect an agent" button');
     const strip =html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000);
-    ok(/Next session/.test(text(strip)) && /Agent harnesses/.test(text(strip)) && /What they read/.test(text(strip)) && !/>Agents</.test(html) && !/Starting kit/.test(text(html)), m + ': the tabs are Next session · Agent harnesses · What they read');
+    ok(/Handoffs/.test(text(strip)) && /Agent harnesses/.test(text(strip)) && /What they read/.test(text(strip)) && !/>Agents</.test(html) && !/Starting kit/.test(text(html)), m + ': the tabs are Handoffs · Agent harnesses · What they read (v4.13.0 N-9)');
   }
 }
 

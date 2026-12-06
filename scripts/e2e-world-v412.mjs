@@ -33,7 +33,7 @@
  * Pro's steps table has no per-computer or Next session column and its
  * "can't check here" says why in an ⓘ.
  */
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -42,7 +42,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
-import { buildWorld, SERVER_PRELOAD, DOMAIN } from './fixtures/world-v412/world.mjs';
+import { buildWorld, SERVER_PRELOAD, DOMAIN, PROJECT } from './fixtures/world-v412/world.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -247,21 +247,21 @@ try {
   step('a1 H1: Claude Code’s MacBook Pro cell says its newer save waits on GitHub', a1.rows.some((r) => /^CC\s*Claude Code/.test(r) && /1 newer save waiting on GitHub · Back up now brings it in/.test(r)), JSON.stringify(a1.rows));
   await shot('a1-harnesses-simple');
   await tab('now');
-  await until('the note', () => !!document.querySelector('.kit-ho-note'), null, 20000);
+  await until('the handoff', () => !!document.querySelector('.kit-ho-note'), null, 20000);
   await delay(800);
+  // v4.13.0 (P3): RETIRED BY NAME 'n1: one visible definition under Recent
+  // sessions', 'n3: a session older than 7 days is under Past sessions' and
+  // 'n3: the drawer lists …' (N-10: the sessions rows are gone; Older
+  // handoffs and the timeline are k1–k4 below). n1's G8/G9 kept, in v4.13.0 words.
   const n1 = await page.evaluate(() => ({
     by: ((document.querySelector('.kit-ho-by') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
     line: ((document.querySelector('.kit-ho-line1') || {}).textContent || '').trim(),
     picks: ((document.querySelector('.kit-ho-picks-h') || {}).textContent || '').trim(),
-    def: ((document.querySelector('.prj-sess-def') || {}).textContent || '').trim(),
-    past: !!document.querySelector('[data-kit-row-open="past"]'),
     body: document.querySelector('[data-prj-panel="now"]').textContent.replace(/\s+/g, ' '),
   }));
-  step('n1 G8: "Picks it up on Mac mini"; the note is "Antigravity · Mac mini · just now"', /^Picks it up on Mac mini$/i.test(n1.picks) && /Antigravity · Mac mini · (just now|1 min ago|2 min ago)/.test(n1.by), JSON.stringify({ p: n1.picks, b: n1.by }));
+  step('n1 G8: "Who can continue on this computer"; the handoff is "Antigravity · Mac mini · just now"', /^Who can continue on this computer$/i.test(n1.picks) && /Antigravity · Mac mini · (just now|1 min ago|2 min ago)/.test(n1.by), JSON.stringify({ p: n1.picks, b: n1.by }));
   step('n1 G9: the card points at nothing below and says the next step', !/below/.test(n1.line) && /Next: Print the machine labels\./.test(n1.line), n1.line);
-  step('n1: one visible definition under Recent sessions', /A session is one agent harness’s work on this project/.test(n1.def), n1.def);
   step('n1: no git words or slugs in Simple', !NOT_SIMPLE.test(n1.body), (n1.body.match(NOT_SIMPLE) || [])[0]);
-  await shot('n1-next-simple');
   // v4.12.1 Q4 (owner F6): the "Picks it up" row's › is a real press.
   const pick = await page.evaluate(() => {
     const li = document.querySelector('.kit-ho-pick.is-open'); if (!li) return null;
@@ -276,15 +276,6 @@ try {
     await pressPoint(pick.x, pick.y);
     const opened = await until('the harness drawer', () => !!document.querySelector('#reader-root .reader-panel'), null, 8000).then(() => true).catch(() => false);
     step('n1 Q4: pressing the › opens that harness’s drawer', opened && new RegExp(pick.name).test(await words('#reader-root')), (await words('#reader-root')).slice(0, 200));
-    await esc();
-  }
-  step('n3: a session older than 7 days is under Past sessions', n1.past);
-  if (n1.past) {
-    await pressAt('[data-kit-row-open="past"]');
-    await until('the Past sessions drawer', () => /Past sessions/.test((document.querySelector('#reader-root .reader-panel') || {}).textContent || ''), null, 10000);
-    await delay(600);
-    step('n3: the drawer lists "Sources for the Colossus page gathered"', /Sources for the Colossus page gathered/.test(await words('#reader-root')));
-    await shot('n3-past-sessions-drawer', { keepScroll: true });
     await esc();
   }
   await setPro(true);
@@ -357,14 +348,14 @@ try {
   step('a2 Q3: no raw host part where a computer is named (never "sams-mac-mini", "sams-macbook-pro")', !/sams-mac-mini|sams-macbook-pro|demo-mac\b/.test(a2meta), (a2meta.match(/.{30}(sams-mac|demo-mac).{20}/) || [''])[0]);
   await shot('a2-harnesses-pro');
   await tab('now');
-  await until('the sessions table', () => !!document.querySelector('[data-kit-table="prj-sessions"]'), null, 20000);
-  const n2 = await page.evaluate(() => [...document.querySelectorAll('.prj-sess-scope')].map((x) => x.textContent.trim()));
-  step('n2 G13: no harness id under a session title in Pro', !n2.some((t) => /^(antigravity|claude-code|codex)$/.test(t)), JSON.stringify(n2));
+  await until('the timeline', () => !!document.querySelector('[data-prj-panel="now"] [data-save-key]'), null, 20000);
+  // v4.13.0: RETIRED BY NAME 'n2 G13: no harness id under a session title in
+  // Pro' (the sessions table is gone, N-10 — re-pinned on Older handoffs in
+  // k4) and 'n2 H7: "note", never "handoff"' (N-9 reverses H7/E4: k1's
+  // stale-word step pins the reverse).
   const n2t = await page.evaluate(() => document.querySelector('.prj-page').textContent.replace(/\s+/g, ' '));
-  step('n2 H11: no byte count on the note card, no "0 work-streams" in the sidebar', !/\d+ bytes\b/.test(n2t) && !/\b0 work-streams?\b/.test(n2t) && !/work-stream/.test(await page.evaluate(() => (document.querySelector('#sidebar, .sidebar, [data-sidebar]') || document.body).textContent)), (n2t.match(/\d+ bytes|0 work-streams?/) || [''])[0]);
+  step('n2 H11: no byte count on the handoff card, no "0 work-streams" in the sidebar', !/\d+ bytes\b/.test(n2t) && !/\b0 work-streams?\b/.test(n2t) && !/work-stream/.test(await page.evaluate(() => (document.querySelector('#sidebar, .sidebar, [data-sidebar]') || document.body).textContent)), (n2t.match(/\d+ bytes|0 work-streams?/) || [''])[0]);
   step('n2 H1: MacBook Pro\'s lane says "1 newer save waiting"', /1 newer save waiting/.test(await page.evaluate(() => (document.querySelector('[data-prj-panel="now"]') || document.body).innerHTML)));
-  step('n2 H7: "note", never "handoff" or "Personal Sync" on screen', !/handoff|Personal Sync/i.test(n2t), (n2t.match(/.{40}(handoff|Personal Sync).{20}/i) || [''])[0]);
-  await shot('n2-next-pro');
   await setPro(false);
   await page.setViewport(375, 812, 2);
   await go('memory', prjReady);
@@ -517,6 +508,100 @@ try {
   await go('sync', backupReady);
   step('p3: 375 px — no sideways scroll', await page.evaluate(() => document.scrollingElement.scrollWidth <= innerWidth + 1));
   await shot('p3-backup-375');
+  await page.setViewport(1440, 1000, 1);
+
+  // ═══ v4.13.0 (P3) — the Handoffs tab: k1 Simple, k2 Pro, k3 a pressed dot, k4 Older handoffs ═══
+  // Two saves of one more piece of work, 3 and 2 days ago, on this computer:
+  // the older is REPLACED (only its headline is kept, N-11). Made by the app's
+  // own store (save-as.mjs), AFTER the backup screens, so their counts stand.
+  const saveHere = (o) => execFileSync(process.execPath, [path.join(REPO, 'scripts/fixtures/world-v412/save-as.mjs'), JSON.stringify(o)], {
+    cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
+    env: { ...process.env, HOME: W.ws.home, CURATOR_TEST_DOMAINS_DIR: W.ws.domains, CURATOR_TEST_USER_DATA_DIR: W.ws.userData, CURATOR_NO_OPEN: '1' } });
+  saveHere({ at: new Date(W.T - 3 * 86400e3).toISOString(), domain: DOMAIN, project: PROJECT, scope: 'gallery', harness: 'Claude Code', model: 'claude-opus-5-5',
+    headline: 'Gallery map: first pass at the floor plan', nowState: 'A first pass.', nextSteps: [] });
+  saveHere({ at: new Date(W.T - 2 * 86400e3).toISOString(), domain: DOMAIN, project: PROJECT, scope: 'gallery', harness: 'Claude Code', model: 'claude-opus-5-5',
+    headline: 'Gallery map: legend placed', nowState: 'The legend is placed.', nextSteps: [] });
+  await setPro(false);
+  await go('memory', prjReady);
+  await tab('now');
+  await until('the timeline', () => document.querySelectorAll('[data-prj-panel="now"] [data-save-key]').length >= 3, null, 25000);
+  const k1 = await page.evaluate(() => {
+    const p = document.querySelector('[data-prj-panel="now"]');
+    const hits = [...p.querySelectorAll('.kit-relay-hit')];
+    const nodes = p.querySelectorAll('circle.kit-relay-save').length;
+    return { text: p.textContent.replace(/\s+/g, ' '), tab: (document.querySelector('#prj-tab-now') || {}).textContent || '', hits: hits.length, nodes,
+      buttons: hits.every((b) => b.tagName === 'BUTTON' && b.tabIndex === 0 && !!b.getAttribute('aria-label')),
+      order: ['.kit-ho-note', '[data-viz="relay"]', '[data-kit-row-open="history"]'].map((s) => { const e = p.querySelector(s); return e ? e.getBoundingClientRect().top : -1; }) };
+  });
+  step('k1: the tab is "Handoffs"; "Latest handoff", "Who can continue on this computer", "Handoffs · last 7 days", "Every save"', /Handoffs/.test(k1.tab)
+    && /Latest handoff/.test(k1.text) && /Who can continue on this computer/.test(k1.text) && /Handoffs · last 7 days/.test(k1.text) && /Every save/.test(k1.text), k1.text.slice(0, 300));
+  step('k1: the card, then the timeline, then the rows (the timeline is the picture in Simple too)', k1.order.every((y) => y >= 0) && k1.order[0] < k1.order[1] && k1.order[1] < k1.order[2], JSON.stringify(k1.order));
+  step('k1: one press target per dot — a real, focusable <button> with a name', k1.hits > 0 && k1.hits === k1.nodes && k1.buttons, JSON.stringify({ hits: k1.hits, nodes: k1.nodes, buttons: k1.buttons }));
+  step('k1: no retired word (note · session · Recent/Past sessions · work-stream) on the Handoffs tab', !/\b(notes?|sessions?|work-streams?)\b/i.test(k1.text.replace(/“[^”]*”/g, '').replace(/saved newer notes; they’re waiting in your backup on GitHub\./g, '')), (k1.text.replace(/saved newer notes; they’re waiting in your backup on GitHub\./g, '').match(/.{40}\b(notes?|sessions?|work-streams?)\b.{20}/i) || [''])[0]);
+  step('k1: no git words or slugs in Simple', !NOT_SIMPLE.test(k1.text), (k1.text.match(NOT_SIMPLE) || [])[0]);
+  await shot('k1-handoffs-simple');
+  // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
+  const dot = await page.evaluate(() => {
+    const hits = [...document.querySelectorAll('[data-prj-panel="now"] .kit-relay-hit')];
+    const b = hits.find((h) => /first pass at the floor plan|Claude Code on Mac mini, 3 days ago/.test(h.getAttribute('aria-label') || '')) || null;
+    if (!b) return { labels: hits.map((h) => h.getAttribute('aria-label')) };
+    b.scrollIntoView({ block: 'center' });
+    const r = b.getBoundingClientRect(); const x = r.left + r.width / 2; const y = r.top + r.height / 2;
+    const hit = document.elementFromPoint(x, y);
+    return { x, y, key: b.getAttribute('data-save-key'), own: hit === b };
+  });
+  step('k3: the older save\'s dot is under the pointer (elementFromPoint at its centre is that button)', !!dot && dot.own === true, JSON.stringify(dot));
+  if (dot && dot.own) {
+    await pressPoint(dot.x, dot.y);
+    await until('the save drawer', () => /a save/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
+    await until('its headline', () => /first pass at the floor plan/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
+    const k3 = await words('#reader-root');
+    step('k3: the pressed dot opens THAT save — "Older handoff · only its headline is kept", its headline, who, where, the full date; no text', /Older handoff · only its headline is kept/.test(k3)
+      && /Gallery map: first pass at the floor plan/.test(k3) && /Agent harness/.test(k3) && /Claude Code/.test(k3) && /Mac mini/.test(k3) && /Saved\s*(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(k3) && !/A first pass\./.test(k3), k3.slice(0, 400));
+    step('k3: the pressed dot stays ringed while its drawer is open', await page.evaluate((k) => (document.querySelector('[data-save-key="' + k + '"]') || {}).getAttribute?.('aria-pressed') === 'true', dot.key));
+    await shot('k3-handoff-drawer', { keepScroll: true });
+    await esc();
+    step('k3: Escape hands focus back to the dot', await page.evaluate((k) => (document.activeElement && document.activeElement.getAttribute('data-save-key')) === k, dot.key));
+  }
+  // k3b: the latest dot (Antigravity, just now) is kept in full: its text.
+  const latestDot = await page.evaluate(() => { const b = document.querySelector('[data-prj-panel="now"] .kit-relay-hit.is-latest'); if (!b) return null; b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  if (latestDot) {
+    await pressPoint(latestDot.x, latestDot.y);
+    await until('the latest handoff', () => /Print the machine labels/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
+    const k3b = await words('#reader-root');
+    step('k3: the latest dot\'s drawer says "Latest handoff · kept in full" and shows its text', /Latest handoff · kept in full/.test(k3b) && /Print the machine labels/.test(k3b), k3b.slice(0, 300));
+    await esc();
+  } else step('k3: a ringed latest dot to press', false);
+  // k4: Older handoffs, grouped by agent harness.
+  await pressAt('[data-kit-row-open="older"]');
+  await until('Older handoffs', () => /Older handoffs/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
+  await delay(500);
+  const k4 = await words('#reader-root');
+  step('k4: Older handoffs groups by agent harness and lists the earlier work ("Sources for the Colossus page gathered"; setup-check’s “saved newer notes” is P1’s word, excluded)', /Claude Code · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
+  await shot('k4-older-handoffs', { keepScroll: true });
+  await esc();
+  // k2: Pro — lanes per agent harness × computer, 7 days · 30 days · All, saves per day.
+  await setPro(true);
+  await go('memory', prjReady);
+  await tab('now');
+  await until('the timeline', () => !!document.querySelector('[data-prj-panel="now"] [data-save-key]'), null, 25000);
+  const k2 = await page.evaluate(() => {
+    const p = document.querySelector('[data-prj-panel="now"]');
+    return { text: p.textContent.replace(/\s+/g, ' '), chips: [...p.querySelectorAll('[data-kit-filter^="range-"]')].map((c) => c.textContent.trim()),
+      lanes: [...p.querySelectorAll('.kit-relay .kit-viz-t-name')].length };
+  });
+  step('k2: Pro adds 7 days · 30 days · All, saves per day and one lane per agent harness × computer — same format', k2.chips.join('|') === '7 days|30 days|All' && /Saves per day/i.test(k2.text) && k2.lanes >= 3, JSON.stringify({ chips: k2.chips, lanes: k2.lanes }));
+  await shot('k2-handoffs-pro');
+  await pressAt('[data-kit-filter="range-30"]');
+  await until('30 days', () => /Handoffs · last 30 days/.test((document.querySelector('[data-prj-panel="now"]') || {}).textContent || ''), null, 15000).catch(() => null);
+  step('k2: pressing "30 days" redraws the timeline for 30 days', /Handoffs · last 30 days/.test(await words('[data-prj-panel="now"]')));
+  await pressAt('[data-kit-row-open="older"]');
+  await until('Older handoffs', () => /Older handoffs/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
+  await delay(500);
+  const k4p = await words('#reader-root');
+  step('k4 (Pro): a handoff saved under another name says that name; never a bare harness id', !/\b(antigravity|claude-code|codex)\b/.test(k4p.replace(/“[^”]*”/g, '')), k4p.slice(0, 300));
+  await esc();
+  await setPro(false);
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));
