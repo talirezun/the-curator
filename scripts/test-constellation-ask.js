@@ -145,8 +145,21 @@ function makeStage() {
     cite(n, ref) { calls.push(['cite', n, ref.path]); badges.set(n, { path: ref.path, title: null, linked: true }); },
     settle(o) { calls.push(['settle', o]); badges.clear(); for (const c of o.cited) badges.set(c.n, { path: c.ref.path, title: c.title, linked: c.linked }); },
     connect(o) { calls.push(['connect', o]); badges.clear(); (o.steps || []).forEach((x, k) => badges.set(k + 1, { path: x.path, title: x.title, linked: true })); },
-    setDisplay(o) { calls.push(['setDisplay', o]); },
-    pageList() { return LAYOUT.nodes.map((nd) => ({ domain: D, label: 'Early Computing', path: nd.path, title: nd.title, kind: nd.kind })); },
+    // CN-24/CN-25 (amendment 5 §3.7): setDisplay is retired; the selection,
+    // the layers and the earlier answers' pages are their own calls
+    sel: [], layers: null, cam: { key: 'k1', pos: [1, 2, 3], target: [0, 0, 0] }, held: null,
+    setEarlier(list) { calls.push(['setEarlier', list]); },
+    setSelection(list, o) { calls.push(['setSelection', list.map((r) => r.domain + ':' + r.path), o]); st.sel = list.slice(); },
+    clearSelection() { calls.push(['clearSelection']); st.sel = []; },
+    getSelection() { return { refs: st.sel.slice(), count: st.sel.length }; },
+    setLayers(l) { calls.push(['setLayers', l]); st.layers = l; },
+    cameraState() { return st.cam; },
+    setCamera(c) { calls.push(['setCamera', c]); return !!c && c.key === st.cam.key; },
+    wholeView() { calls.push(['wholeView']); },
+    markNew(ref) { calls.push(['markNew', ref.domain + ':' + ref.path]); },
+    select(ref) { calls.push(['select', ref && ref.path]); },
+    flyTo(ref) { calls.push(['flyTo', ref && ref.path]); },
+    pageList() { return LAYOUT.nodes.map((nd) => ({ domain: D, label: 'Early Computing', path: nd.path, title: nd.title, kind: nd.kind })).concat(st.held ? [st.held] : []); },
     setFullScreen() {}, setMode() {}, focusBadge() {}, resize() { calls.push(['resize']); }, destroy() { calls.push(['destroy']); },
     refreshCard() { calls.push(['refreshCard']); },
   };
@@ -633,42 +646,57 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§9 PRO\'S CHIPS (CN-9) — what the map draws; a non-default one said in Simple');
+section('§9 LAYERS (CN-25) — Pro\'s chips leave the band; this computer keeps the layers; the old chips migrate once');
 // ═════════════════════════════════════════════════════════════════════════
+// RETIRED pins (amendment 5, "Retire §9 'Simple draws no chips' by name"):
+//   "Simple draws no chips", "★ Pro: Read pages · Earlier in this chat (1) · All links",
+//   "Read pages on, the others off, by default", "★ a chip goes to the stage (setDisplay)",
+//   "\"Earlier in this chat\" hands the stage the earlier answer's quoted pages" (setDisplay),
+//   "the chips are kept on this computer", "★ CN-9 Simple's head line says every chip not at its default",
+//   "back at the defaults, Simple says nothing more".
+// Pro's chips are the stage's Layers panel now (shown in BOTH modes, package E);
+// Ask hands the stage the earlier answers' pages as data (setEarlier), keeps
+// the layers on this computer and says a non-default view in both modes.
 {
-  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null, layers: null };
   store.clear();
+  store.set('curator-next-map-display-v1', JSON.stringify({ readPages: false, earlier: true, allLinks: true }));
+  posts.length = 0;
   const w = makeAsk();
   await w.ctl.load();
   w.ctl.open();
   await flush();
+  const mig = posts.find((b) => b.layers);
+  ok(!!mig && mig.layers.on.read === false && mig.layers.on.earlier === true && mig.layers.on.links === 'all' && mig.layers.on.titles === true,
+    '★ §3.5 the old chips are mapped ONCE to layers (readPages → read, earlier, allLinks → links: all) and kept by POST /api/config/constellation', JSON.stringify(mig));
+  ok(store.get('curator-next-map-display-v1') === undefined || store.get('curator-next-map-display-v1') === null, 'and the old key is let go (mapped once, never again)');
+  ok(w.stage.opts.layers && w.stage.opts.layers.on.links === 'all' && typeof w.stage.opts.onLayersChange === 'function' && typeof w.stage.opts.onSelectionChange === 'function',
+    '★ the stage is mounted with this computer\'s layers and hears Ask through onLayersChange / onSelectionChange');
+  ok(!('askPrice' in w.stage.opts), '★ askPrice is retired (the card\'s Ask about this page is free, owner Q1)');
   await askOnce(w);
   await askOnce(w);
-  const simpleBand = () => { w.setPro(false); w.paint(); w.stage.opts.onTierChange('full', '', {}); return w.doc.querySelector('.chp-map-headhost').innerHTML; };
-  ok(!/data-map-chip/.test(simpleBand()), 'Simple draws no chips');
-  w.setPro(true);
-  w.paint();
-  w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
-  const pb = w.doc.querySelector('.chp-map-headhost');
-  ok(/Read pages/.test(words(pb.innerHTML)) && /Earlier in this chat \(1\)/.test(words(pb.innerHTML)) && /All links/.test(words(pb.innerHTML)), '★ Pro: Read pages · Earlier in this chat (1) · All links', words(pb.innerHTML));
-  ok(pb.querySelector('[data-map-chip="readPages"]').getAttribute('aria-pressed') === 'true' && pb.querySelector('[data-map-chip="allLinks"]').getAttribute('aria-pressed') === 'false', 'Read pages on, the others off, by default');
-  ok(typeof w.stage.opts.card === 'function' && w.stage.opts.card() === true && w.stage.opts.head === false, 'the stage is told: Pro\'s hover card on, and no head of its own (Ask\'s band is the one head)');
-  pb.querySelector('[data-map-chip="allLinks"]').click();
-  const sd = w.stage.calls.filter((c) => c[0] === 'setDisplay').pop();
-  ok(sd && sd[1].allLinks === true && sd[1].readPages === true, '★ a chip goes to the stage (setDisplay)', JSON.stringify(sd));
-  w.doc.querySelector('[data-map-chip="earlier"]').click();
-  const sd2 = w.stage.calls.filter((c) => c[0] === 'setDisplay').pop();
-  ok(sd2 && Array.isArray(sd2[1].earlier) && sd2[1].earlier.length === 3 && sd2[1].earlier.every((r) => r.domain === D), '"Earlier in this chat" hands the stage the earlier answer\'s quoted pages', JSON.stringify(sd2 && sd2[1].earlier));
-  ok(JSON.parse(store.get('curator-next-map-display-v1')).allLinks === true, 'the chips are kept on this computer');
-  const sb = simpleBand();
-  ok(/all links shown/.test(words(sb)) && /earlier questions shown/.test(words(sb)) && /data-never-pro/.test(sb), '★ CN-9 Simple\'s head line says every chip not at its default', words(sb));
-  w.setPro(true);
-  w.paint();
-  w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
-  w.doc.querySelector('[data-map-chip="allLinks"]').click();
-  w.doc.querySelector('[data-map-chip="earlier"]').click();
-  ok(!/shown|hidden/.test(words(simpleBand())), 'back at the defaults, Simple says nothing more');
+  for (const pro of [false, true]) {
+    w.setPro(pro); w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
+    const band = w.doc.querySelector('.chp-map-headhost').innerHTML;
+    ok(!/data-map-chip/.test(band), (pro ? 'Pro' : 'Simple') + ': no chips in Ask\'s band (they are the Layers panel\'s)');
+    ok(/Custom layers/.test(words(band)) && /data-never-pro[^>]*><span aria-hidden="true">·<\/span> Custom layers/.test(band), '★ ' + (pro ? 'Pro' : 'Simple') + ': a view that is not the Research view is said in the head line', words(band));
+  }
+  const se = w.stage.calls.filter((c) => c[0] === 'setEarlier').pop();
+  ok(se && Array.isArray(se[1]) && se[1].length === 3 && se[1].every((r) => r.domain === D), '★ the earlier answer\'s quoted pages go to the stage as DATA (setEarlier), whatever the layer', JSON.stringify(se && se[1]));
+  ok(!w.stage.calls.some((c) => c[0] === 'setDisplay'), 'setDisplay is never called (retired)');
+  posts.length = 0;
+  w.stage.opts.onLayersChange({ on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } });
+  ok(posts.some((b) => b.layers && b.layers.on.links === 'answer'), '★ a change in the Layers panel is kept on this computer (POST layers)');
+  ok(!/Custom layers|Everything view/.test(words(w.doc.querySelector('.chp-map-headhost').innerHTML)), 'back at the Research view, the head line says nothing more');
   w.ctl.destroy();
+  // a computer that already keeps layers: no migration, its layers win
+  store.clear(); store.set('curator-next-map-display-v1', JSON.stringify({ allLinks: true }));
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null, layers: { on: { titles: false, links: 'answer', read: true, earlier: false, domains: true, types: true, mostLinked: false, orphans: false, recent: 'off' } } };
+  posts.length = 0;
+  const w2 = makeAsk(); await w2.ctl.load(); w2.ctl.open(); await flush();
+  ok(!posts.some((b) => b.layers) && w2.stage.opts.layers.on.types === true && w2.stage.opts.layers.on.links === 'answer', 'CONTROL: kept layers are used as they are; the old chips are not mapped over them');
+  w2.ctl.destroy();
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
 }
 
 // ═════════════════════════════════════════════════════════════════════════

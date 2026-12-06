@@ -139,6 +139,7 @@ import { renderDepthCell } from '../shared/depth-bar.js';
 // owns the split view, full screen and the stage's wiring; this view meets it
 // only through the `state.map*` fields it sets (see its header).
 import { createMapController } from './chat/map.js';
+import { priceFromPlan } from './chat/selection-model.js';
 
 // ── Markdown rendering ──────────────────────────────────────────────────
 // The renderer now lives in next/shared/markdown.js so the wiki-browse
@@ -853,6 +854,36 @@ registerView('chat', {
         sendCurrentMessage();
       },
       priceRange: () => nextAnswerPriceRange(),
+      // CN-24 Select and ask (amendment 5 §3.8). The ONE priced button's price:
+      // the plan's real prompt (inputTokens) plus the typical answer's output
+      // range, priced by the app's own tier-aware pricer for the model the
+      // next answer runs on (messageCostUsd), never a flat rate.
+      priceForPlan: (plan) => {
+        const next = nextAnswerModel();
+        const row = next.id ? resolveChatModel(next.id, state.offerable, state.availableProviders, next.provider || undefined) : null;
+        return row && row.entry
+          ? priceFromPlan(plan, row.entry, (usage) => messageCostUsd({ model: row.entry.id, usage },
+            { offerable: state.offerable, availableProviders: state.availableProviders }))
+          : null;
+      },
+      // The plan is the send: the SAME body fields sendCurrentMessage sends
+      // (the server runs them through the send's own normaliser).
+      planFields: (text) => ({
+        message: text,
+        conversationId: state.activeConversationId,
+        responseStyle: state.responseStyle,
+        provider: state.modelProvider,
+        ...(state.chatModel ? { model: state.chatModel } : {}),
+        ...(state.activeProject ? { project: state.activeProject } : {}),
+        ...(state.activeProject && state.activeProjectScope ? { scope: state.activeProjectScope } : {}),
+      }),
+      send: () => sendCurrentMessage(),
+      focusComposer: () => focusComposer(),
+      askIn: (slug) => switchDomain(slug),
+      // CN-26: Keep's "Save to your wiki" IS the existing Save to wiki
+      // (runCompile → POST /api/compile/conversation → writePage →
+      // ensurePagesInIndex), with the shape the menu priced.
+      keepCompile: (shape) => keepCompile(shape),
     }).load();
 
     bootGate = createLoadingGate({
@@ -1496,6 +1527,8 @@ async function selectConversation(id, mountToken, opts = {}) {
     if (!isCurrentMount(mountToken)) return;
     if (!res.ok) throw errorFromResponse(res, data, 'Could not load this conversation.');
     state.thread = Array.isArray(data.messages) ? data.messages : [];
+    // CN-26.2: the views saved with this conversation (the map's Keep ▾)
+    state.conversationViews = { id, views: Array.isArray(data.views) ? data.views : [] };
     applyConversationProject(domain, state.thread, mountToken);
   } catch (err) {
     if (selectToken !== state.selectToken) return;
@@ -1749,6 +1782,14 @@ async function sendCurrentMessage() {
   if (!ta || state.sending) return;
   const text = ta.value.trim();
   if (!text || !state.activeDomain) return;
+  // CN-24 (amendment 5): with pages selected on the map the ask reads exactly
+  // them — and is sent only from the ONE priced button's state: while the plan
+  // for this selection and this instruction is pending, over 200 pages, or
+  // failed, nothing is sent (the button says why). No selection: null, and the
+  // body below is byte-identical to before.
+  const pin = typeof state.mapPinned === 'function' ? state.mapPinned() : null;
+  if (pin && pin.blocked) return;
+  const pinnedAtSend = pin && pin.pinned ? pin.pinned : null;
 
   // H1 fix: this function is only ever entered directly from a click/
   // keydown handler (see wireComposer), so myMountToken is guaranteed
@@ -1835,7 +1876,7 @@ async function sendCurrentMessage() {
   // Started BEFORE the first render, so the bubble's very first paint already
   // carries "0s" rather than blank-then-jump.
   startSendClock(mountToken);
-  state.thread.push({ role: 'user', content: text });
+  state.thread.push({ role: 'user', content: text, ...(pinnedAtSend ? { pinned: { paths: pinnedAtSend.pages.slice(), origin: pinnedAtSend.origin } } : {}) });
   ta.value = '';
   autosize(ta);
   // THE ONE RENDER THAT FORCES A SCROLL. Every other paint follows the reader
@@ -1882,6 +1923,9 @@ async function sendCurrentMessage() {
         // would have to decide what to do with, and an absent scope already
         // means "the newest" at the store.
         ...(projectAtSend && scopeAtSend ? { scope: scopeAtSend } : {}),
+        // CN-24: the pages selected on the map, spread only when there are
+        // some — without a selection the body is byte-identical to before.
+        ...(pinnedAtSend ? { pinned: pinnedAtSend } : {}),
       }),
     });
 
@@ -1980,6 +2024,10 @@ async function sendCurrentMessage() {
       // normalizeReadRecord), so a live answer and a reopened one draw the
       // same "What was read" table. Absent from an older server.
       ...(data.read && typeof data.read === 'object' ? { read: data.read } : {}),
+      // CN-24: an answer from a selection keeps its read counts and the
+      // quoted pages outside the selection (`outside[].earlier`, CN-24.11) —
+      // the same record the server persisted.
+      ...(data.pinned && typeof data.pinned === 'object' ? { pinned: data.pinned } : {}),
       ...(typeof data.elapsedMs === 'number' && Number.isFinite(data.elapsedMs) ? { elapsedMs: data.elapsedMs } : {}),
       // `data.model` is the model that ANSWERED, measured by the server from
       // the provider's own usage payload (src/brain/chat.js `usedModel`) —
@@ -2981,6 +3029,20 @@ async function startCompile() {
   focusOffBody('#chat-compile-btn', '#chat-input');
 }
 
+/**
+ * CN-26: the map's Keep › Save to your wiki — the EXISTING runCompile (the one
+ * write path: POST /api/compile/conversation → compileConversation →
+ * writePage → ensurePagesInIndex), with the shape the Keep menu priced.
+ * `state.compileShape` is read by runCompile when it builds the request (no
+ * await before it) and cleared when the run ends, so Save to wiki's own body
+ * stays byte-identical.
+ */
+function keepCompile(shape) {
+  if (state.compileBusy || state.compileOwner !== null) return Promise.resolve();
+  state.compileShape = shape === 'research-page' || shape === 'full' ? shape : null;
+  return runCompile().finally(() => { state.compileShape = null; });
+}
+
 async function runCompile() {
   // Two independent expressions of the same single-flight invariant, both
   // read and both claimed SYNCHRONOUSLY (no `await` anywhere between this
@@ -3081,7 +3143,8 @@ async function runCompile() {
     const res = await fetch('/api/compile/conversation', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ domain: compileDomain, conversationId: compileConvId }),
+      // `shape` only from the map's Keep (CN-26): Save to wiki's body is byte-identical
+      body: JSON.stringify({ domain: compileDomain, conversationId: compileConvId, ...(state.compileShape ? { shape: state.compileShape } : {}) }),
     });
 
     if (!res.ok && res.status !== 200) {
@@ -3147,7 +3210,9 @@ async function runCompile() {
     // full → concise → summary-only ladder (a degraded compile paid for each
     // attempt, and the line says so by its figure). renderSpent returns ''
     // for an absent or empty payload, so an older server adds no line.
-    renderCompileOutcome(buildCompileOutcomeHtml(final.title, changes, warnings, renderSpent(final.spent)));
+    // CN-26: a research page kept from the map draws its own outcome card (k2)
+    const keepCard = state.compileShape && typeof state.mapCompileDone === 'function' ? state.mapCompileDone(final) : '';
+    renderCompileOutcome(keepCard || buildCompileOutcomeHtml(final.title, changes, warnings, renderSpent(final.spent)));
 
     // Best-effort refresh of `state.domains` (pageCount etc.) so the NEXT
     // natural full render (a domain switch, a remount) picks up what this
@@ -8416,7 +8481,10 @@ function renderThreadOnly(token, opts) {
       return (
         '<div class="chat-msg chat-msg-user">' +
           copyControlHtml(i, 'question', m) +
-          '<div class="chat-bubble">' + escapeHtml(m.content).replace(/\n/g, '<br>') + '</div>' +
+          '<div class="chat-bubble">' +
+            // CN-24: a question asked about pages selected on the map wears its chip
+            (m.pinned && typeof state.mapUserChipHtml === 'function' ? state.mapUserChipHtml(m) : '') +
+            escapeHtml(m.content).replace(/\n/g, '<br>') + '</div>' +
         '</div>'
       );
     }

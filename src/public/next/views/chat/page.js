@@ -23,7 +23,7 @@ import { fmtCount } from '../../shared/format.js';
 import { explainerMark } from '../../shared/explainer.js';
 import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS } from './model.js';
 import { icon } from '../../shared/icons.js';
-import { linkButton } from '../../shared/button.js';
+import { linkButton, iconButton } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
 import { MAP_WORDS, mapKicker, mapHeadline, tierLineShown } from './map-model.js';
 import * as W from '../../shared/constellation/model.js';
@@ -224,33 +224,39 @@ export function mapButtonHtml(o) {
 /**
  * The stage's head band (the ONE head over the map: the stage draws none of
  * its own in Ask, `head: false`): the kicker, the head line "50 pages read, 8
- * quoted · in ● Fermentation" (plus, in both modes, any chip not at its
- * default: "· all links shown", CN-9), the grey tier line when the map draws
- * lighter than the setting chose (CN-17: the off/unknown ○, never amber) with
- * its ⓘ, Pro's three chips with their ⓘ, and the buttons — Connect two notes,
- * Clear the map, Full screen (or Leave full screen · Esc), Close. In Connect the
- * switch "The answer's pages · Connect two notes" and the two page pickers
- * (the kit's listbox, `pickersHtml`) take the head line's place (c4).
+ * quoted · in ● Fermentation" (an answer from a selection: "18 selected · all
+ * 18 read in full · 8 quoted", CN-24.10; plus, in both modes, "· 18 selected"
+ * and a Layers view that is not the Research view, CN-25.2), the grey tier
+ * line when the map draws lighter than the setting chose (CN-17: the
+ * off/unknown ○, never amber) with its ⓘ, and the buttons — Keep ▾ (CN-26,
+ * its menu under it), Connect two notes, Clear the map, Full screen (or Leave
+ * full screen · Esc), Close. Pro's chips moved into the stage's Layers panel
+ * (CN-25.1). In Connect the switch "The answer's pages · Connect two notes"
+ * and the two page pickers (the kit's listbox, `pickersHtml`) take the head
+ * line's place (c4).
  *   o = { view: 'answer'|'connect', streaming, hasAnswer, read, quoted,
  *         domainName, dotClass, tier, tierReason, mode, full, fullScreen,
- *         tipOpen, pro, chips: {readPages, earlier, allLinks}, earlierCount,
- *         chipTipOpen, pickersHtml }
- * Every word is shared/constellation/model.js's. The tier line, the chips'
- * non-default words and Connect are in BOTH modes (data-never-pro); Pro adds
- * only the chips themselves.
+ *         tipOpen, pro, selectedSaid, viewSaid, selHeadline, keep, keepOpen,
+ *         keepMenuHtml (TRUSTED), pickersHtml }
+ * Every word is shared/constellation/model.js's (or keep-model.js's). Nothing
+ * in the band is Pro-only.
  */
 export function mapHeadHtml(o) {
   const x = o || {};
   const connect = x.view === 'connect';
   const kicker = mapKicker({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, tier: x.tier, view: x.view, fullScreen: x.full && x.fullScreen ? x.fullScreen : null });
-  const line = mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted, titleOnly: x.titleOnly, atLeast: x.atLeast });
+  const line = (typeof x.selHeadline === 'string' && x.selHeadline && !x.streaming) ? x.selHeadline
+    : mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted, titleOnly: x.titleOnly, atLeast: x.atLeast });
   const where = (x.hasAnswer || x.streaming) && x.domainName
     ? '<span class="chp-map-in"><span aria-hidden="true">·</span> in ' +
       (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
       '<span>' + escapeHtml(x.domainName) + '</span></span>'
     : '';
-  const said = W.chipsSaid(x.chips || W.CHIP_DEFAULTS);
-  const saidHtml = (said ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(said) + '</span>' : '') +
+  // CN-24/CN-25: the selection's size and a non-default Layers view are said
+  // in the head line in BOTH modes (Pro's chips moved into Layers, drawn by
+  // the stage, shown in both modes)
+  const saidWords = [x.selectedSaid, x.viewSaid].filter((t) => typeof t === 'string' && t);
+  const saidHtml = saidWords.map((t) => '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(t) + '</span>').join('') +
     (Number.isInteger(x.notOnMap) && x.notOnMap > 0 ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(W.notOnMapYet(x.notOnMap)) + '</span>' : '');
   const arranging = x.arranging ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.ARRANGING_LINE) + '</span></p>' : '';
   const ex = W.tierExplain({ tier: x.tier, reason: x.tierReason });
@@ -264,22 +270,6 @@ export function mapHeadHtml(o) {
         '<p class="chp-map-tip-quiet">' + escapeHtml(ex.body[1]) + '</p>' +
         '<button type="button" class="btn btn-secondary btn-xs" id="chat-map-open-settings">' + icon('gear', { size: 13 }) +
           '<span>' + escapeHtml(ex.action) + '</span></button>' +
-      '</div>'
-    : '';
-  const chips = x.chips || W.CHIP_DEFAULTS;
-  const chip = (key, label) => '<button type="button" class="chp-map-toggle" data-map-chip="' + key + '" aria-pressed="' + (chips[key] ? 'true' : 'false') + '">' +
-    escapeHtml(label) + '</button>';
-  const chipsRow = x.pro && !connect
-    ? '<div class="chp-map-toggles" role="group" aria-label="' + escapeHtml(W.CHIPS.label) + '">' +
-        chip('readPages', W.CHIPS.readPages) +
-        chip('earlier', W.CHIPS.earlier + (Number.isInteger(x.earlierCount) ? ' (' + x.earlierCount + ')' : '')) +
-        chip('allLinks', W.CHIPS.allLinks) +
-        '<button type="button" class="chp-map-info" id="chat-map-chips-info" aria-expanded="' + (x.chipTipOpen ? 'true' : 'false') + '"' +
-          ' aria-controls="chat-map-chips-panel" aria-label="' + escapeHtml(W.CHIPS.label) + '">' + icon('info', { size: 14 }) + '</button>' +
-      '</div>' +
-      '<div class="chp-map-tip chp-map-tip-left" id="chat-map-chips-panel" role="note"' + (x.chipTipOpen ? '' : ' hidden') + '>' +
-        '<p class="chp-map-tip-title">' + escapeHtml(W.CHIPS.label) + '</p><p>' + escapeHtml(W.CHIPS.info) + '</p>' +
-        (x.drawnAs ? '<p class="chp-map-tip-quiet">' + escapeHtml(x.drawnAs) + '</p>' : '') +
       '</div>'
     : '';
   const sw = connect
@@ -296,15 +286,19 @@ export function mapHeadHtml(o) {
         '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
         (connect ? sw : '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + '</p>') +
         (x.historyHtml ? '<div class="chp-map-history-bar">' + x.historyHtml + '</div>' : '') +
-        arranging + tier + chipsRow +
+        arranging + tier +
       '</div>' +
       '<div class="chp-map-acts">' +
+        // Keep ▾ (CN-26): the research, kept — its menu opens under it
+        (x.keep ? '<button type="button" class="btn btn-secondary btn-xs chp-map-keep-btn" id="chat-map-keep-btn" aria-expanded="' + (x.keepOpen ? 'true' : 'false') + '"' +
+          ' aria-controls="chat-map-keep">' + icon('markdown', { size: 13 }) + '<span>' + escapeHtml(x.keep) + '</span>' + icon('down', { size: 12 }) + '</button>' : '') +
         (connect ? '' : btn('chat-map-connect', 'link', MAP_WORDS.connect)) +
         btn('chat-map-clear', 'domain', MAP_WORDS.clearMap) +
         (x.full ? btn('chat-map-full', 'x', MAP_WORDS.leaveFull) : btn('chat-map-full', 'ext', MAP_WORDS.fullScreen)) +
         (x.full ? '' : '<button type="button" class="btn btn-ghost btn-xs chp-map-close" id="chat-map-close" aria-label="' +
           escapeHtml(MAP_WORDS.close) + '" title="' + escapeHtml(MAP_WORDS.close) + '">' + icon('x', { size: 14 }) + '</button>') +
       '</div>' +
+      (x.keepOpen && x.keepMenuHtml ? x.keepMenuHtml : '') +
     '</header>';
 }
 
@@ -380,4 +374,143 @@ export function alsoReadHtml(pages) {
     (list.length === 1 ? ' page' : ' pages')) + '</span> ' +
     list.map((p, i) => '<button type="button" class="chp-also-read-page" data-also-read="' + i + '">' + escapeHtml(p.title || p.path) + '</button>')
       .join('<span aria-hidden="true"> · </span>') + '</div>';
+}
+
+// ── SELECT AND ASK (CN-24) · KEEP YOUR RESEARCH (CN-26) ─────────────────────
+// The composer's chip (s2), the thread's chip on a question asked about a
+// selection (s3), the map's Keep ▾ menu (k1) and the research page's outcome
+// card (k2). Every word is views/chat/selection-model.js's or
+// views/chat/keep-model.js's (or shared/constellation/model.js's); every
+// price is the kit's AI-paid button (shared/button.js). A refusal, a price
+// and an outcome carry `data-never-pro`: nothing here is Pro-only except the
+// research page's file path (contract §4).
+
+/**
+ * The chip above the instruction: "● 18 pages from the map ✕", the truth line
+ * "✓ All 18 read in full · Edit ›", the selection outside this domain with
+ * "Ask in ‹domain› ›", the over-200 refusal, and (Edit open) the list.
+ *   o = { count, dotClass, truth, checking, failed, over, overText, outside: [{ domain, label, count, dotClass }],
+ *         editOpen, list: [{ path, title, status }], words }
+ */
+export function selectionTopHtml(o) {
+  const x = o || {};
+  const w = x.words || {};
+  const outside = Array.isArray(x.outside) ? x.outside : [];
+  const truth = x.truth
+    ? '<span class="chp-sel-ok" aria-hidden="true">✓</span><span id="chat-sel-fits-text">' + escapeHtml(x.truth) + '</span>'
+    : x.failed ? '<span>' + escapeHtml(w.planFailed || '') + '</span>'
+      : x.checking ? '<span>' + escapeHtml(w.checking || '') + '</span>' : '';
+  const edit = x.count > 0
+    ? linkButton({ label: w.edit || 'Edit', attrs: { 'data-sel-edit': '', 'aria-expanded': x.editOpen ? 'true' : 'false', 'aria-controls': 'chat-sel-list' } }) : '';
+  const list = x.editOpen && Array.isArray(x.list)
+    ? '<ul class="chp-sel-list" id="chat-sel-list" aria-label="' + escapeHtml(w.listLabel || '') + '">' + x.list.map((p, i) =>
+      '<li><span class="chp-sel-list-title">' + escapeHtml(p.title || p.path) + '</span>' +
+        (p.status ? '<span class="chp-sel-list-how">' + escapeHtml(p.status) + '</span>' : '') +
+        iconButton({ icon: 'x', size: 'sm', label: (w.removeOne || '') + ': ' + (p.title || p.path), attrs: { 'data-sel-remove': String(i) } }) + '</li>').join('') +
+      '</ul>'
+    : '';
+  return '<div class="chp-sel" id="chat-sel" data-never-pro>' +
+      '<div class="chp-sel-top">' +
+        '<span class="chp-sel-head" id="chat-sel-head">' + (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
+          '<span class="chp-sel-head-text">' + escapeHtml(x.chipText || '') + '</span>' +
+          iconButton({ icon: 'x', size: 'sm', label: w.remove || '', attrs: { 'data-sel-clear': '' } }) +
+        '</span>' +
+      '</div>' +
+      ((truth || edit) ? '<p class="chp-sel-fits" id="chat-sel-fits">' + truth + (truth && edit ? '<span aria-hidden="true"> · </span>' : '') + edit + '</p>' : '') +
+      outside.map((r) => '<p class="chp-sel-outside">' + (r.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(r.dotClass) + '" aria-hidden="true"></span>' : '') +
+        '<span>' + escapeHtml(r.text) + '</span><span aria-hidden="true"> · </span>' +
+        linkButton({ label: r.askIn, attrs: { 'data-sel-ask-in': r.domain } }) + '</p>').join('') +
+      (x.over ? notice({ tone: 'info', title: x.overText }) : '') +
+      list +
+    '</div>';
+}
+
+/** The one-press alternatives under the instruction: each REPLACES the text and sends nothing. */
+export function selectionSuggestHtml(o) {
+  const x = o || {};
+  const list = Array.isArray(x.alternatives) ? x.alternatives : [];
+  if (!list.length) return '';
+  return '<div class="chp-sel-sugg" id="chat-sel-sugg" role="group" aria-label="' + escapeHtml(x.label || '') + '">' +
+    list.map((t) => '<button type="button" class="chp-sel-sugg-btn" data-sel-suggest="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>').join('') +
+  '</div>';
+}
+
+/** The composer's line under a selection (CN-24.11), in both modes. */
+export function selectionLineHtml(text) {
+  return '<p class="chp-quiet chp-sel-line" id="chat-sel-line" data-never-pro>' + escapeHtml(text || '') + '</p>';
+}
+
+/** The chip on a question that was asked about a selection (s3): "● 18 pages from the map". */
+export function userChipHtml(o) {
+  const x = o || {};
+  return '<span class="chp-sel-head chp-sel-asked" data-never-pro>' + (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
+    '<span>' + escapeHtml(x.text || '') + '</span></span>';
+}
+
+/**
+ * The map's Keep ▾ menu (k1): Save to your wiki with its two shapes, each
+ * priced; the ONE priced button; Save this view and Copy as Markdown, each
+ * "free"; the saved views of this chat; the last outcome of a free action.
+ *   o = { words, domainName, quoted, shape, shapes: [{ id, label, sub, priceText }],
+ *         saveHtml (TRUSTED: the kit's paid button), saveNote, canView, viewNote,
+ *         views: [{ id, name }], status, statusTone }
+ */
+export function keepMenuHtml(o) {
+  const x = o || {};
+  const w = x.words || {};
+  const shapes = Array.isArray(x.shapes) ? x.shapes : [];
+  const views = Array.isArray(x.views) ? x.views : [];
+  return '<section class="chp-map-tip chp-map-keep" id="chat-map-keep" aria-label="' + escapeHtml(w.kicker || '') + '">' +
+      '<p class="chp-map-kicker">' + escapeHtml(w.kicker || '') + '</p>' +
+      '<p class="chp-keep-title">' + escapeHtml(w.save || '') + '</p>' +
+      '<p class="chp-keep-sub">' + escapeHtml(x.saveSub || '') + '</p>' +
+      '<div class="chp-keep-shapes" role="radiogroup" aria-label="' + escapeHtml(w.save || '') + '">' +
+        shapes.map((s) => '<label class="chp-keep-shape">' +
+          '<input type="radio" name="chat-keep-shape" value="' + escapeHtml(s.id) + '" data-keep-shape="' + escapeHtml(s.id) + '"' + (s.id === x.shape ? ' checked' : '') + '>' +
+          '<span class="chp-keep-shape-text"><span class="chp-keep-shape-label">' + escapeHtml(s.label) + '</span>' +
+            '<span class="chp-keep-shape-sub">' + escapeHtml(s.sub || '') + '</span></span>' +
+          '<span class="chp-keep-price" data-never-pro>' + escapeHtml(s.priceText || '') + '</span>' +
+        '</label>').join('') +
+      '</div>' +
+      '<div class="chp-keep-save">' + (x.saveHtml || '') + '</div>' +
+      (x.saveNote ? '<p class="chp-keep-says" data-never-pro>' + escapeHtml(x.saveNote) + '</p>' : '') +
+      '<div class="chp-keep-free">' +
+        '<div class="chp-keep-item">' +
+          '<button type="button" class="btn btn-secondary btn-xs" id="chat-keep-view"' + (x.canView ? '' : ' disabled aria-disabled="true"') + '>' + escapeHtml(w.view || '') + '</button>' +
+          '<span class="chp-keep-item-sub">' + escapeHtml(w.viewSub || '') + '</span><span class="chp-keep-free-word">' + escapeHtml(w.free || '') + '</span>' +
+        '</div>' +
+        (x.viewNote ? '<p class="chp-keep-says" data-never-pro>' + escapeHtml(x.viewNote) + '</p>' : '') +
+        (views.length ? '<div class="chp-keep-views"><p class="chp-keep-views-head">' + escapeHtml(w.views || '') + '</p><ul>' +
+          views.map((v) => '<li>' + linkButton({ label: v.name, attrs: { 'data-keep-restore': String(v.id) } }) + '</li>').join('') + '</ul></div>' : '') +
+        '<div class="chp-keep-item">' +
+          '<button type="button" class="btn btn-secondary btn-xs" id="chat-keep-copy">' + escapeHtml(w.copy || '') + '</button>' +
+          '<span class="chp-keep-item-sub">' + escapeHtml(w.copySub || '') + '</span><span class="chp-keep-free-word">' + escapeHtml(w.free || '') + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<p class="chp-keep-outcome" id="chat-keep-outcome" role="status" data-never-pro>' + escapeHtml(x.status || '') + '</p>' +
+    '</section>';
+}
+
+/**
+ * The research page's outcome card in the thread (k2): what was saved, where
+ * and what it cost; its title; what it links ("Links the 8 quoted pages ·
+ * added to the index · joins the map in a moment", then "on the map now");
+ * every quoted page it could not link, by name and why; Open and Show on the
+ * map. The file path only in Pro.
+ *   o = { words, headline, title, links, notLinked: [string], path, pro, key }
+ */
+export function keepOutcomeHtml(o) {
+  const x = o || {};
+  const w = x.words || {};
+  return '<div class="chp-keep-done" data-keep-card="' + escapeHtml(x.key || '') + '">' +
+      '<p class="chp-keep-done-head" data-never-pro><span aria-hidden="true">✓ </span>' + escapeHtml(x.headline || '') + '</p>' +
+      (x.title ? '<p class="chp-keep-done-title">' + escapeHtml(x.title) + '</p>' : '') +
+      (x.links ? '<p class="chp-keep-done-links" data-keep-links data-never-pro>' + escapeHtml(x.links) + '</p>' : '') +
+      (Array.isArray(x.notLinked) && x.notLinked.length ? '<ul class="chp-keep-done-notlinked" data-never-pro>' + x.notLinked.map((t) => '<li>' + escapeHtml(t) + '</li>').join('') + '</ul>' : '') +
+      (x.pro && x.path ? '<p class="chp-keep-done-file"><code>' + escapeHtml(x.path) + '</code></p>' : '') +
+      (x.path ? '<div class="chp-keep-done-acts">' +
+        '<button type="button" class="btn btn-secondary btn-xs" data-keep-open="' + escapeHtml(x.path) + '">' + escapeHtml(w.open || '') + '</button>' +
+        '<button type="button" class="btn btn-secondary btn-xs" data-keep-show="' + escapeHtml(x.path) + '">' + escapeHtml(w.showOnMap || '') + '</button>' +
+      '</div>' : '') +
+    '</div>';
 }
