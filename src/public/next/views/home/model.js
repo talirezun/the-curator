@@ -476,12 +476,15 @@ export function backupWords(s, now = Date.now()) {
  * then the need itself is a row in Needs you (OQ-6 unchanged). null at 0,
  * when Sync is not connected, or when the count is not known. PURE.
  */
-export function backupChip(s) {
+export function backupChip(s, now = Date.now()) {
   if (!s || s.configured !== true) return null;
   const pending = num(s.changesCount);
   if (pending === null || pending <= 0) return null;
   const needs = num(s.needsCount) !== null ? s.needsCount : (Array.isArray(s.needs) ? s.needs.length : 0);
-  return { count: pending, kind: needs > 0 ? 'needs-you' : 'waiting', words: fmtCount(pending) + (pending === 1 ? ' change not backed up' : ' changes not backed up'),
+  // m1: "20 changes since your last backup, 2 hr ago" (one fact, its age with it).
+  const age = s.lastSync ? fmtAge(s.lastSync, now) : '';
+  return { count: pending, kind: needs > 0 ? 'needs-you' : 'waiting',
+    words: fmtCount(pending) + (pending === 1 ? ' change' : ' changes') + (s.lastSync ? ' since your last backup' + (age ? ', ' + age : '') : ' not backed up yet'),
     auto: autoBackupWords(s) };
 }
 
@@ -520,7 +523,10 @@ export function homeSentence(o = {}) {
   const s = o.sync;
   // v4.12.1 (F1): the pending count is the backup chip's beside this line
   // (backupChip) — said once, so the sentence keeps only the last backup.
-  if (s && s.configured === true && s.lastSync) bits.push(backupChip(s) ? withAge('last backup', fmtAge(s.lastSync, now) || 'earlier') : backupWords(s, now));
+  // Fix round 1 (cold gate 4, m1): with changes waiting the CHIP says the whole fact —
+  // "N changes since your last backup, ‹age›" — so the sentence says nothing of the
+  // backup (never "last backup just now" beside "N not backed up").
+  if (s && s.configured === true && s.lastSync) { if (!backupChip(s, now)) bits.push(backupWords(s, now)); }
   else if (s && s.configured === true) bits.push('backup set up, not run yet');
   else if (s && s.configured === false) bits.push('no backup set up');
   return bits.join(' · ');

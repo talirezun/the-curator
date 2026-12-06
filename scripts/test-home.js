@@ -196,9 +196,12 @@ section('§5b G2 — the backup state in the header, one source with Backup');
   const sent = HM.homeSentence({ sync: { ...base, changesCount: 15, needsCount: 1 }, needsCount: 1, now: NOW });
   // v4.12.1 (F1): RETIRED PIN (named) the header's "· 15 changes waiting" — the
   // count is the backup chip's beside the line now (said once).
-  ok(!/backed up 3 hr ago/.test(sent) && /last backup 3 hr ago/.test(sent) && !/15 changes/.test(sent), 'the header never says "backed up" above a need; the count is the chip’s', sent);
-  const chip = HM.backupChip({ ...base, changesCount: 15, needsCount: 1 });
-  ok(chip && chip.count === 15 && chip.kind === 'needs-you' && chip.words === '15 changes not backed up', 'F1: with a need, the chip is ◆ "15 changes not backed up"', JSON.stringify(chip));
+  // Fix round 1 (cold gate 4, m1): with changes waiting the sentence says nothing of the backup;
+  // the chip says "N changes since your last backup, ‹age›" — never "last backup just now" beside "N not backed up".
+  ok(!/backed up|last backup/.test(sent) && !/15 changes/.test(sent), 'the header never says "backed up" or "last backup" beside the chip; the count and age are the chip’s', sent);
+  const chip = HM.backupChip({ ...base, changesCount: 15, needsCount: 1 }, NOW);
+  ok(chip && chip.count === 15 && chip.kind === 'needs-you' && chip.words === '15 changes since your last backup, 3 hr ago', 'F1 + gate 4: with a need, the chip is ◆ "15 changes since your last backup, 3 hr ago"', JSON.stringify(chip));
+  ok(HM.homeSentence({ sync: { ...base, changesCount: 0, needsCount: 0 }, now: NOW }).includes('backed up 3 hr ago'), 'gate 4: nothing waiting → the sentence says the last backup (no chip)');
   const grey = HM.backupChip({ ...base, changesCount: 20, needsCount: 0, needs: [] });
   ok(grey && grey.kind === 'waiting' && grey.count === 20, 'F1: 20 pending and no need → the grey waiting chip', JSON.stringify(grey));
   eq(HM.backupChip({ ...base, changesCount: 0, needsCount: 0 }), null, 'F1: nothing waiting → no chip');
@@ -206,7 +209,7 @@ section('§5b G2 — the backup state in the header, one source with Backup');
   const pg = (pro) => homePageHtml({ pro, needs: [], cards: HM.homeCards(DATA), sentence: HM.homeSentence({ sync: { ...base, changesCount: 20, needsCount: 0 }, now: NOW }), chip: grey, flow: null, folder: '~/Curator' });
   for (const pro of [false, true]) {
     const h = pg(pro);
-    ok(/data-hm-backup-count="20"/.test(h) && /data-state="waiting"/.test(h) && /20 changes not backed up/.test(words(h)) && /data-hm-act="back-up-now"/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip "● 20 changes not backed up · Back up now" beside the header', words(h).slice(0, 300));
+    ok(/data-hm-backup-count="20"/.test(h) && /data-state="waiting"/.test(h) && /20 changes since your last backup/.test(words(h)) && /data-hm-act="back-up-now"/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip "● 20 changes since your last backup, ‹age› · Back up now" beside the header', words(h).slice(0, 300));
     ok(!/kit-btn-primary[^>]*hm-back-up-now|id="hm-back-up-now"[^>]*kit-btn-primary/.test(h), (pro ? 'Pro' : 'Simple') + ': the chip’s Back up now is secondary');
   }
 }
@@ -529,7 +532,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
 section('§14 v4.13.0 the chip from v4.12.1 kept, with this computer’s automatic backup (N-5, §6-4)');
 {
   const s = { configured: true, lastSync: ago(2), changesCount: 20, needsCount: 0, needs: [] };
-  eq(HM.backupChip(s).words, '20 changes not backed up', 'v4.12.1’s chip words kept');
+  ok(/^20 changes since your last backup, /.test(HM.backupChip(s).words), 'the chip’s words (gate 4, m1): "20 changes since your last backup, ‹age›"', HM.backupChip(s).words);
   eq(HM.backupChip(s).auto, '', 'an older server (no `auto`): nothing said about automatic backup');
   eq(HM.backupChip({ ...s, auto: { enabled: false } }).auto, 'automatic backup is off on this computer', 'off → said, as m1');
   eq(HM.backupChip({ ...s, auto: { enabled: true, lastOutcome: 'sent' } }).auto, 'backs up automatically every 15 min', 'on → said');

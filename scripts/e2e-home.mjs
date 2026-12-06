@@ -258,7 +258,7 @@ try {
     // The chip from v4.12.1 is kept; this computer's automatic backup is said only when the server says it.
     const st = await page.evaluate(async () => (await fetch('/api/sync/status')).json());
     const chip = await page.evaluate(() => ((document.querySelector('.hm-backup-chip') || {}).textContent || '').replace(/\s+/g, ' '));
-    step('the v4.12.1 chip is kept ("N changes not backed up · Back up now")', /\d+ changes? not backed up/.test(chip) && /Back up now/.test(chip), chip);
+    step('the chip says "N changes since your last backup, ‹age› · Back up now" (gate 4, m1)', /\d+ changes? since your last backup/.test(chip) && /Back up now/.test(chip), chip);
     step('automatic backup is said in the chip only when the status reading carries `auto`', st && st.auto ? /automatic|automatically/.test(chip) : !/automatic/.test(chip), JSON.stringify({ auto: st && st.auto, chip }));
   }
   // h2 — Pro: the 24-hour strip.

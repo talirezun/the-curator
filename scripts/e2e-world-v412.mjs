@@ -176,7 +176,9 @@ try {
   // "last backup 4 days ago · 15 changes waiting", never "backed up"' — the
   // count is the backup chip's beside the sentence (said once).
   const sentenceOnly = await words('.hm-page .kit-op-status-text');
-  step('h1 G2: the header says "last backup 4 days ago" (never "backed up"), the chip beside it the 15', /last backup 4 days ago/.test(sentenceOnly) && !/\bbacked up\b/.test(sentenceOnly) && /15 changes not backed up/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
+  // Fix round 1 (cold gate 4, m1): RETIRED BY NAME 'h1 G2: the header says "last backup 4 days ago"…' — the
+  // chip says the whole fact, "15 changes since your last backup, 4 days ago"; the sentence says nothing of the backup.
+  step('h1 G2: the chip says "15 changes since your last backup, 4 days ago"; the sentence never says "last backup" or "backed up" beside it', !/\b(last backup|backed up)\b/.test(sentenceOnly) && /15 changes since your last backup, 4 days ago/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
   step('h1 D5: the Backup need says what it counts — "15 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /15 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
   // v4.13.0 (N-5, §2 AS_OF_BACKUP): "as of its backup ‹age›".
   step('h1 G6: MacBook Pro "as of its backup 20 min ago"', /MacBook Pro/.test(h.other) && /as of its backup 20 min ago/.test(h.other), h.other);
@@ -200,7 +202,7 @@ try {
       line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
   });
   const rb = await railBadge();
-  step('h1 Q0: Home’s chip says "◆ 15 changes not backed up · Back up now" (a need: stale changes), Back up now secondary', one.chip === 15 && one.chipState === 'needs-you' && /15 changes not backed up\s*(automatic backup is off on this computer\s*)?Back up now/.test(one.chipWords) && one.secondary, JSON.stringify(one));
+  step('h1 Q0: Home’s chip says "◆ 15 changes since your last backup, 4 days ago · Back up now" (a need: stale changes), Back up now secondary', one.chip === 15 && one.chipState === 'needs-you' && /15 changes since your last backup, 4 days ago\s*(automatic backup is off on this computer\s*)?Back up now/.test(one.chipWords) && one.secondary, JSON.stringify(one));
   step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 15', rb.state === 'needs-you' && /15 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
   step('h1 Q0: "Your backup" says the same 15', /15 changes (from this computer )?waiting/.test(one.line), one.line);
   // Q4: the ⓘ of the other computer travels with its "as of" words.
