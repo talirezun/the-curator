@@ -10,16 +10,16 @@
  *                                      the keyboard twin of the lasso)
  *   ↶ Undo · Clear · Esc
  * HTML from plain data; the stage owns the element and the presses
- * (data-cst-act). The listbox is the kit's (shared/listbox.js), mounted by
- * the stage with the SAME cfg it renders with.
+ * (data-cst-act). The listbox is the kit's (shared/listbox.js), rendered and
+ * mounted by the stage with ONE cfg (passed here as its trigger's HTML: the
+ * kit listbox imports the app shell, so the stage loads it only inside the app).
  */
 import { button } from '../button.js';
-import { renderListboxHtml } from '../listbox.js';
 import * as W from './model.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** o = { count, byDomain: [{ label, count, hex }], helpers: { answer, readNotQuoted, links, path }, canUndo, listbox (cfg) } */
+/** o = { count, byDomain: [{ label, count, hex }], helpers: { answer, readNotQuoted, links, path }, canUndo, addHtml (the listbox trigger) } */
 export function selectCardHtml(o) {
   const x = o || {};
   const hp = x.helpers || {};
@@ -32,7 +32,7 @@ export function selectCardHtml(o) {
   if (hp.readNotQuoted > 0) acts += sec(W.helperReadNotQuoted(hp.readNotQuoted), 'sel-read');
   if (hp.links > 0) acts += sec(W.helperLinks(hp.links), 'sel-links');
   if (hp.path > 0) acts += sec(W.SELECTION.path, 'sel-path');
-  let foot = (x.listbox ? '<span class="cst-sc-add">' + renderListboxHtml(x.listbox) + '</span>' : '') +
+  let foot = (x.addHtml ? '<span class="cst-sc-add">' + x.addHtml + '</span>' : '') +
     button({ kind: 'secondary', size: 'sm', icon: 'undo', label: W.SELECTION.undo, disabled: !x.canUndo, attrs: { 'data-cst-act': 'sel-undo', 'aria-keyshortcuts': 'Meta+Z Control+Z' } });
   if (x.count > 0) foot += sec(W.SELECTION.clear, 'sel-clear', { 'aria-keyshortcuts': 'Escape' });
   return '<p class="cst-sc-head"><span class="cst-sc-count">' + esc(W.selectionHead(x.count)) + '</span>' +

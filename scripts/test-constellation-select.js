@@ -37,6 +37,10 @@ console.log('§1 the lasso\'s shape');
   const bow = [[0, 0], [100, 100], [100, 0], [0, 100]]; // a bow tie: crosses itself at 50,50
   ok(S.pointInPolygon(90, 50, bow) && S.pointInPolygon(10, 50, bow) && !S.pointInPolygon(50, 10, bow), 'a self-crossing lasso is read even–odd');
   ok(!S.pointInPolygon(1, 1, [[0, 0], [5, 5]]), 'fewer than 3 points is no shape');
+  const box = S.lassoPolygon([[10, 10], [60, 40], [110, 70]]);
+  ok(box.length === 4 && S.pointInPolygon(100, 15, box) && S.pointInPolygon(15, 65, box), '"a lasso drawn straight is a box": a diagonal drag takes the rectangle it spans', box);
+  const loop = [[0, 0], [100, 0], [100, 100], [0, 100]];
+  ok(S.lassoPolygon(loop) === loop && S.polygonArea(loop) === 10000, 'a drawn loop stays the free-form shape');
   ok(S.pathLength([[0, 0], [3, 4], [6, 8]]) === 10 && S.LASSO_MIN_PX > 0, 'path length (a lasso shorter than LASSO_MIN_PX is a click)');
   const thin = S.simplifyPath([[0, 0], [1, 0], [2, 0], [5, 0], [5.5, 0]], 3);
   ok(thin.length === 3 && thin[1][0] === 5 && thin[2][0] === 5.5, 'the path is thinned while drawn, the last point kept', thin);
