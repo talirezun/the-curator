@@ -175,3 +175,8 @@
 .hm-backup-chip { margin-block: -6px; }
 /* The automatic-backup words in the chip: a link to the ONE switch (Backup › Connection). */
 .hm-backup-auto { font-size: var(--text-sm); color: var(--text-3); white-space: nowrap; }
+/* v4.13.0 integration (fluency): with the automatic-backup words the chip no
+   longer fits the kit's 48rem status line, so it wrapped below the sentence
+   when it arrived (a 24 px shift, CLS 0.16 in e2e-home). Home's status line
+   takes the header's width: the chip stays on the sentence's line. */
+.hm-page .kit-op-status { max-width: none; }

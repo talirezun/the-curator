@@ -630,7 +630,11 @@ export function presenceModel(p, o = {}) {
     };
   }).sort((a, b) => ((STATE_RANK[a.state] ?? 5) - (STATE_RANK[b.state] ?? 5)) || (b.at - a.at));
   const idleLine = later.length ? PRESENCE_WORDS.setUpLater
-    + later.map((h) => h.label + (str(h.lastUsedAt) ? ' · ' + withAge(USED, fmtAge(h.lastUsedAt, now) || 'earlier') : '')).join(' · ') : '';
+    // N-6 + P1 (routes/computers.js): the Claude app whose Code tab is not
+    // used here is listed under Set up later CARRYING its chat line — the
+    // chat is still never a row of its own and never a need.
+    + later.map((h) => h.label + (str(h.lastUsedAt) ? ' · ' + withAge(USED, fmtAge(h.lastUsedAt, now) || 'earlier') : '')
+      + (h.chat && str(h.chat.lastUsedAt) ? ' (' + PRESENCE_WORDS.chatLine + ' ' + (fmtAge(h.chat.lastUsedAt, now) || 'earlier') + ')' : '')).join(' · ') : '';
   const others = (Array.isArray(p.others) ? p.others : []).filter((c) => c && str(c.name)).map((c) => {
     const open = (Array.isArray(c.open) ? c.open : []).filter((x) => x && str(x.harnessId));
     const saves = (Array.isArray(c.saves) ? c.saves : []).filter((s) => s && str(s.label) && str(s.at));

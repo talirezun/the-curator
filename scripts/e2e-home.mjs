@@ -167,7 +167,9 @@ try {
   step('h1: "Who is working where" is drawn first, above Needs you', h1.first, JSON.stringify(h1));
   step('h1: "in use now" only where the real /api/presence says inUseNow', h1.live.slice().sort().join() === LIVE_IDS && LIVE_IDS.includes('codex'), JSON.stringify({ page: h1.live, route: LIVE_IDS }));
   // v4.13.0 (m1, N-6): RETIRED BY NAME "asked your notes … · a chat app" — the chat is the Claude app row's quiet sub-line.
-  step('m1: the Claude app’s chat says "its chat: last searched your brain …", never "in use now"', /Claude app\s*its chat: last searched your brain /.test(h1.here) && !/Claude app\s*its chat[^·]*in use now/.test(h1.here), h1.here);
+  // Integration: when the Claude app's Code tab is not used here, P1 lists it under Set up later
+  // carrying its chat line — on its row, or on that line, never a row of its own.
+  step('m1: the Claude app’s chat says "its chat: last searched your brain …", never "in use now"', /Claude app[^·]{0,40}its chat: last searched your brain /.test(h1.here) && !/Claude app\s*its chat[^·]*in use now/.test(h1.here), h1.here);
   step('h1: an agent harness that saved here just now is never "Set up later" (Antigravity, C-3)', !/Set up later here:[^]*Antigravity/.test(h1.here) && /Antigravity/.test(h1.here), h1.here);
   // v4.13.0 (N-5, words.js AS_OF_BACKUP): RETIRED BY NAME "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
   step('m1: the other computer is "as of its backup ‹age›", shows only its save and the honesty ⓘ',
@@ -221,7 +223,7 @@ try {
     const pageOpen = await page.evaluate(() => [...document.querySelectorAll('.hm-pc-chip[data-pc-state="open-now"]')].map((x) => x.getAttribute('data-presence')).sort().join());
     step('N-4: "open now" only where the real /api/presence says openNow (route: [' + OPEN_IDS + '])', pageOpen === OPEN_IDS, JSON.stringify({ page: pageOpen, route: OPEN_IDS }));
     step('N-4: open now is never under "Set up later"', await page.evaluate(() => { const idle = (document.querySelector('.hm-pc-idle') || {}).textContent || ''; return ![...document.querySelectorAll('.hm-pc-chip[data-pc-state="open-now"] .hm-pc-name')].some((n) => idle.includes(n.textContent)); }));
-    step('N-6: the Claude app is ONE row on this computer', await page.evaluate(() => document.querySelectorAll('.hm-pc-node.is-here [data-presence="claude-desktop"]').length === 1));
+    step('N-6: the Claude app is named ONCE on this computer (one row, or once on the Set up later line)', await page.evaluate(() => { const node = document.querySelector('.hm-pc-node.is-here'); const rows = node.querySelectorAll('[data-presence="claude-desktop"]').length; const idle = ((node.querySelector('.hm-pc-idle') || {}).textContent || '').split('Claude app').length - 1; return rows + idle === 1; }));
     const railCount = () => page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="home"] .rail-need'); return b ? Number(b.textContent.replace(/\D/g, '')) : 0; });
     const bandCount = () => page.evaluate(() => document.querySelectorAll('.hm-needs-list:not(.hm-snoozed-list) > .hm-need').length);
     const rowSel = '.hm-need[data-need="you:' + DOMAIN + '"]';

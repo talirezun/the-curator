@@ -492,6 +492,12 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   const m = HM.presenceModel(P, { now: NOW });
   eq(m.chips.map((c) => c.id + ':' + c.state).join(' '), 'claude-desktop:in-use-now antigravity:open-now cursor:open-now opencode:used', 'three states, in order: in use now › open now › used');
   ok(!/Cursor/.test(m.idleLine) && /^Set up later here: Codex · used /.test(m.idleLine), 'N-4: a harness open now is never under "Set up later" (Cursor), the rest are (Codex)', m.idleLine);
+  // Integration: the Claude app whose Code tab is not used here sits under Set up later
+  // CARRYING its chat line (P1, routes/computers.js) — named once, never a row of its own.
+  const idleChat = HM.presenceModel({ ...P, here: P.here.filter((h) => h.id !== 'claude-desktop'),
+    hereIdle: [{ id: 'claude-desktop', label: 'Claude app', state: 'set-up-later', lastUsedAt: null, chat: { lastUsedAt: ago(24 * 35) } }] }, { now: NOW });
+  ok(/Claude app \(its chat: last searched your brain [^)]+\)/.test(idleChat.idleLine) && !idleChat.chips.some((c) => c.id === 'claude-desktop'),
+    'N-6: a chat-only Claude app is named once, under Set up later, with its chat line', idleChat.idleLine);
   const ca = m.chips[0];
   ok(ca.line === 'Code tab · exhibit-site' && /^its chat: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
   ok(m.chips[1].line === 'exhibit-site · no save here yet' && m.chips[3].used === 'used 4 days ago' && /last save/.test(m.chips[3].line), 'what saves prove: "no save here yet" / "last save …"; "used ‹age›" on the right');
