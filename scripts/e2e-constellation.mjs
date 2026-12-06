@@ -78,6 +78,13 @@ execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), w
 const world = writeConstellationDomains(ws.domains, { scale: SCALE });
 writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
+// the stub's answers: the fixed ones, plus one that quotes 46 pages of the world (CN-20)
+const BIG = world.world.answerMany(46, 300);
+const answersFile = path.join(base, 'answers.json');
+writeFileSync(answersFile, JSON.stringify([   // the first match wins: the big one before 'koji'
+  { match: 'everything my notes say', answer: 'Your notes cover it widely. ' + BIG.cited.map((c) => c.title + ' [source: ' + c.ref.path + ']').join('; ') + '.' },
+  ...JSON.parse(readFileSync(path.join(REPO, 'scripts', 'fixtures', 'constellation', 'answers.json'), 'utf8')),
+]));
 const stubLog = path.join(base, 'stub.log');
 writeFileSync(stubLog, '');
 
@@ -86,7 +93,7 @@ const env = { ...process.env };
 for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
 Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData,
   CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, CHAT_STUB_LOG: stubLog,
-  CHAT_STUB_ANSWERS: path.join(REPO, 'scripts', 'fixtures', 'constellation', 'answers.json'),
+  CHAT_STUB_ANSWERS: answersFile,
   CHAT_STUB_CHUNK_MS: '450', CHAT_STUB_LATENCY_MS: '1200',
   // Package A's layout job, fast, on this isolated world (the routes' rules).
   CURATOR_BG_CONSTELLATION: '1', CURATOR_CONSTELLATION_FAST: '1' });
@@ -582,6 +589,45 @@ try {
     await until('the map again', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
     await delay(600);
     step('★ the stale-layout refresh: re-asked on the next open, the new page is on the map', await onMap(), JSON.stringify(await page.evaluate(() => window.__layoutStates)));
+    await press('#chat-map-close');
+    await until('closed', () => !document.getElementById('chat-map'), null, 5000);
+  }
+
+  // ── CN-20 many quoted pages; CN-21 going back to an earlier answer ────────
+  {
+    await setDomain('fermentation');
+    await page.evaluate(() => location.reload());
+    await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
+    await delay(800);
+    if (await page.evaluate(() => !!document.getElementById('chat-map'))) { await press('#chat-map-close'); await until('closed', () => !document.getElementById('chat-map'), null, 5000); }
+    await press('#chat-new-btn');
+    await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
+    await press('#chat-map-btn');
+    await until('the map', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
+    await ask('Everything my notes say about koji, miso and their cellars');
+    await delay(2500);
+    const big = await page.evaluate(() => {
+      const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop();
+      return { rows: m.querySelectorAll('[data-source-n]').length, fold: (m.querySelector('.answer-sources-fold summary') || {}).textContent || '',
+        legend: (document.querySelector('#chat-map .cst-legend') || {}).innerText || '', badges: document.querySelectorAll('#chat-map .cst-badge').length,
+        titles: document.querySelectorAll('#chat-map .cst-title:not(.is-via)').length };
+    });
+    step('★ CN-20: 46 quoted pages — all 46 in Sources (the first 12, then "and 34 more quoted pages"), 46 numbers on the map, at most 12 titles, and the legend says so',
+      big.rows === 46 && /and 34 more quoted pages/.test(big.fold) && big.badges === 46 && big.titles <= 12 && /of 46 labelled · all in Sources/.test(big.legend), JSON.stringify(big));
+    await shot('c9-many-quoted');
+    await ask(KOJI);
+    await delay(1800);
+    // CN-21: back to the first answer from the band's list, with real presses
+    await pickOption('#chat-map-history', await page.evaluate(() => { const o = document.getElementById('chat-map-history'); return o ? null : null; }) || 'Q1 · Everything my notes say about koji, miso and their cellars');
+    await until('the first answer on the map', (B) => document.querySelectorAll(B).length === 46, BADGE, 15000);
+    await delay(1500);
+    const back = await page.evaluate(() => ({ latest: !!document.getElementById('chat-map-latest'), marked: (() => { const s0 = document.querySelector('.answer-sources.is-on-map'); return s0 ? s0.closest('[data-msg-index]').getAttribute('data-msg-index') : null; })(),
+      band: document.querySelector('#chat-map .chp-map-head').innerText.replace(/\s+/g, ' ') }));
+    step('★ CN-21: picking Q1 brings that answer back (46 numbers), marks its Sources in the thread and offers Back to latest', back.latest && back.marked === '1' && /46 quoted/.test(back.band), JSON.stringify(back));
+    await shot('c10-going-back');
+    await press('#chat-map-latest');
+    await until('the latest again', (B) => document.querySelectorAll(B).length === 8, BADGE, 15000);
+    step('★ CN-21: Back to latest returns to the newest answer', await page.evaluate(() => !document.getElementById('chat-map-latest')));
     await press('#chat-map-close');
     await until('closed', () => !document.getElementById('chat-map'), null, 5000);
   }
