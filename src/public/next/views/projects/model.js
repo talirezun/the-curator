@@ -36,6 +36,7 @@ import {
   guideStepReason, nextGuideStep, guideTally, stepKeyOfItem, firstTaskPrompt, itemTitle, routeWords,
   otherComputersOf, hooksWord, ownSaveHereAt, itemsHere, isElsewhereItem, agentKindOf, effectiveFile, skillsFolderOf,
   repoCandidatesOf,
+  connectionProvenHere, entryNotFoundReason,
 } from '../setup-step.js';
 
 // The instruction file an agent reads (moved to setup-step.js so the folder
@@ -1107,6 +1108,9 @@ export function agentChecklist(t, data, o = {}) {
       action = fixActionOf(f, t, data, simple);
     } else if (x.state === 'cant') {
       reason = 'The Curator can’t read ' + label + '’s settings here.';
+    } else if (connectionProvenHere(t) && !isAppOnly(t)) {
+      // Audit A3 (T1): proven connected here — say so, offer no set-up as if it were not.
+      reason = entryNotFoundReason(word) + '.';
     } else {
       reason = label + '’s settings on this ' + word + ' don’t name The Curator yet. Set it up for me shows the change first — or the text to paste.';
       action = { label: 'Set it up for me', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id }, primary: next === x };
@@ -1623,14 +1627,17 @@ export function harnessListRows(data, o = {}) {
       where.push(c.name + ' · ' + withAge('saved', fmtAge(c.at)) + (c.own ? '' : ' under “' + c.scope + '”'));
     }
     const parts = toolParts(t);
-    const connectable = h.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
+    // Audit A3 (T1): the row's kind and word are harnessState's — ONE word per
+    // harness — and a connection proven here is never offered a set-up.
+    const st = harnessState(t, data, o);
+    const connectable = h.kind === 'off' && st.kind === 'off' && parts.mcp.state !== 'ok' && parts.mcp.state !== 'cant-check';
     return {
       id: 'harness:' + t.id,
       tool: t.id,
       title: h.label,
       meta: [reason, where.join(' · ')].filter(Boolean).join(' — ') || (h.kind === 'ready' ? 'Ready on this ' + word : ''),
-      kind: h.kind,
-      word: kindWord(h.kind, h.connected),
+      kind: st.kind === 'unknown' ? 'unknown' : h.kind,
+      word: st.kind === 'unknown' ? st.word : kindWord(h.kind, h.connected),
       reason,
       action: connectable ? { label: 'Set it up for me…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
       targetId: 'mem-setup-tool-' + t.id,
@@ -2025,19 +2032,8 @@ export function harnessState(t, data, o = {}) {
   return { kind: 'needs-you', word: (nx && STEP_REASON[nx.key]) || 'Needs you' };
 }
 
-/**
- * v4.13.0 (owner T1): is this harness's connection to The Curator PROVEN on
- * this computer? Only by the server's C-3 reading (src/brain/in-use.js
- * inUseOf): a call from this computer within the in-use window (`inUseNow`,
- * or `why` 'used' — this computer's usage log), or its connection open now
- * (`openNow`, `why` 'open'). A save from here or "added here" proves no
- * connection by itself and never counts.
- */
-export function connectionProvenHere(t) {
-  const u = t && t.use;
-  if (!u || typeof u !== 'object') return false;
-  return u.inUseNow === true || u.openNow === true || u.why === 'open' || u.why === 'used';
-}
+/** T1: connectionProvenHere lives in setup-step.js (ONE test, re-exported here). */
+export { connectionProvenHere };
 
 /** Is this harness connected only through the Claude app's file (setup-check `appOnly`)? */
 export function isAppOnly(t) {
@@ -2334,7 +2330,7 @@ export function harnessDrawerModel(t, data, o = {}) {
     kind: st.kind, word: st.word,
     // The drawer's ONE line beside its marker: where, and why (the card's reason).
     line: 'this ' + word + (st.kind === 'ready' ? ''
-      : st.tip === 'projects.entry-not-found' ? ' · it reaches The Curator from here, but not through a config file The Curator checks, so the other steps can’t be checked here'
+      : st.tip === 'projects.entry-not-found' ? ' · ' + entryNotFoundReason(word)
         : ' · ' + (card.reason || '')),
     tip: st.tip || null,
     reason: card.reason,

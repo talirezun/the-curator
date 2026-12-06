@@ -61,6 +61,7 @@ const state = {
   last: null,        // { at, outcome }
   pausedAt: null,    // ms; set by a pausing outcome
   pauseReason: null, // the pausing outcome
+  pauseWhy: null,    // A5: the sentence a person needs (≤ 600 chars), or null
   ticking: false,
   restored: false,   // the persisted pause has been read into this process
 };
@@ -74,18 +75,18 @@ const defaultDeps = {
   // Re-audit R1: any unfinished git state (merge, cherry-pick, revert, rebase, bisect, a HEAD off main) pauses.
   // Audit L3: conflict markers a merge done by hand left in a changed file pause it too
   // (a list git cannot give counts as one: fail-safe).
-  stoppedMerge: async () => {
-    try {
-      const { gitStateNeedsPerson, conflictMarkerFiles } = await import('./sync.js');
-      if (gitStateNeedsPerson()) return true;
-      const files = await conflictMarkerFiles();
-      return files === null || files.length > 0;
-    } catch { return true; }
+  // A5 (never-hide): the sentence a person needs, or null — any unfinished
+  // git state (merge, cherry-pick, revert, rebase, bisect, a HEAD off main),
+  // marker blocks, or a list git cannot give (fail-safe: a reason, a pause).
+  personNeeded: async () => {
+    try { const { personNeededSentence } = await import('./sync.js'); return await personNeededSentence(); }
+    catch { return 'The backup could not be checked. Press Back up now to see why.'; }
   },
   loadPause: async () => { const { getAutoBackupPause } = await import('./config.js'); return getAutoBackupPause(); },
   savePause: async (p) => { const { setAutoBackupPause } = await import('./config.js'); setAutoBackupPause(p); },
   // THE ONE CALL: push only. Never pull, never sync, never confirmDeletions.
-  push: async () => { const { push } = await import('./sync.js'); return push({}); },
+  // `automatic`: the tick never renames a branch (audit A1) — a person's press heals it.
+  push: async () => { const { push } = await import('./sync.js'); return push({ automatic: true }); },
   describe: async (err) => {
     const s = await import('./sync.js');
     const refusal = s.syncRefusalOf(err);
@@ -122,12 +123,12 @@ export function __setAutoBackupDepsForTest(o) { deps = o ? { ...defaultDeps, ...
 /** TEST-ONLY: forget all state and stop the timer. */
 export function __resetAutoBackupForTest() {
   stopAutoBackup();
-  Object.assign(state, { nextAt: null, last: null, pausedAt: null, pauseReason: null, ticking: false, restored: false });
+  Object.assign(state, { nextAt: null, last: null, pausedAt: null, pauseReason: null, pauseWhy: null, ticking: false, restored: false });
 }
 
 /** Persist the pause (best-effort: a damaged settings file keeps it in memory only). */
 async function persistPause() {
-  try { await deps.savePause(state.pausedAt === null ? null : { at: state.pausedAt, reason: state.pauseReason }); } catch { /* memory still holds it */ }
+  try { await deps.savePause(state.pausedAt === null ? null : { at: state.pausedAt, reason: state.pauseReason, ...(state.pauseWhy ? { why: state.pauseWhy } : {}) }); } catch { /* memory still holds it */ }
 }
 
 /** Once per process: the pause a previous run recorded (F7: survives a restart). */
@@ -137,7 +138,7 @@ async function restorePause() {
   if (state.pausedAt !== null) return;
   try {
     const p = await deps.loadPause();
-    if (p) { state.pausedAt = p.at; state.pauseReason = p.reason; }
+    if (p) { state.pausedAt = p.at; state.pauseReason = p.reason; state.pauseWhy = typeof p.why === 'string' ? p.why : null; }
   } catch { /* no pause known */ }
 }
 
@@ -149,12 +150,18 @@ async function clearPauseIfPressed() {
   if (!pressed) return;
   state.pausedAt = null;
   state.pauseReason = null;
+  state.pauseWhy = null;
   await persistPause();
 }
 
-async function record(outcome) {
+const WHY_MAX = 600;
+async function record(outcome, why) {
   state.last = { at: new Date(deps.now()).toISOString(), outcome: outcome === 'failed-token' ? 'failed' : outcome };
-  if (PAUSING.has(outcome)) { state.pausedAt = deps.now(); state.pauseReason = state.last.outcome; await persistPause(); }
+  if (PAUSING.has(outcome)) {
+    state.pausedAt = deps.now(); state.pauseReason = state.last.outcome;
+    state.pauseWhy = typeof why === 'string' && why.trim() ? why.trim().slice(0, WHY_MAX) : null;
+    await persistPause();
+  }
   return state.last;
 }
 
@@ -175,7 +182,8 @@ export async function runAutoBackupOnce() {
     // F1: a stopped merge is a question for a person, never for a tick. A sync
     // job running now may hold MERGE_HEAD mid-merge: that is busy, not stopped.
     if (getSyncJob().running) return await record('skipped-busy');
-    if (await deps.stoppedMerge()) return await record('waiting-for-back-up-now');
+    const why = await deps.personNeeded();
+    if (why) return await record('waiting-for-back-up-now', why);
     if (await deps.busy()) return await record('skipped-busy');
     let result;
     try {
@@ -187,7 +195,8 @@ export async function runAutoBackupOnce() {
       let d = { deletion: false, code: null };
       try { d = await deps.describe(err); } catch { /* unknown */ }
       if (d.deletion) return await record('needs-you-deletions');
-      if (d.code === 'sync-remote-ahead' || d.code === 'git-state-needs-person') return await record('waiting-for-back-up-now');
+      if (d.code === 'sync-remote-ahead') return await record('waiting-for-back-up-now');
+      if (d.code === 'git-state-needs-person') return await record('waiting-for-back-up-now', err && err.message);
       if (TOKEN_CODES.has(d.code)) return await record('failed-token');
       return await record('failed');
     }
@@ -229,6 +238,7 @@ export function stopAutoBackup() {
 export function noteAutoBackupChanged(enabled) {
   state.pausedAt = null;
   state.pauseReason = null;
+  state.pauseWhy = null;
   state.restored = true;
   if (enabled && state.timer) schedule();
   return persistPause(); // never rejects; callers may await the kept pause's clearing
@@ -246,11 +256,13 @@ export async function autoBackupStatus() {
     last: state.last ? { ...state.last } : null,
     nextAt: enabled && state.timer && state.pausedAt === null && state.nextAt ? new Date(state.nextAt).toISOString() : null,
     paused: enabled && state.pausedAt !== null ? state.pauseReason : null,
+    // A5: the sentence a person needs, when the pause has one.
+    pausedWhy: enabled && state.pausedAt !== null && state.pauseWhy ? state.pauseWhy : null,
   };
 }
 
 /** The short form carried on GET /api/sync/status (the shell's one store). */
 export async function autoBackupSummary() {
   const s = await autoBackupStatus();
-  return { enabled: s.enabled, lastAt: s.last ? s.last.at : null, lastOutcome: s.last ? s.last.outcome : null, paused: s.paused };
+  return { enabled: s.enabled, lastAt: s.last ? s.last.at : null, lastOutcome: s.last ? s.last.outcome : null, paused: s.paused, pausedWhy: s.pausedWhy };
 }

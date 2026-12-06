@@ -3977,7 +3977,26 @@ async function guardDeletions(remote, confirmed, halves, gitignoreBefore) {
 /** The subject ending of push()'s heartbeat-only commit (F7: at most one waits). */
 const STATUS_COMMIT_SUFFIX = 'this computer’s status';
 
+/**
+ * A person's Back up now (and Pull only) heals the pre-v3.96.1 branch name
+ * first (audit A1), then runs the normal flow with every guard; the result
+ * says what was healed and whether the marker scan hit its cap (audit A4).
+ */
+function withRunNotes(r, healedBranch) {
+  if (!r || typeof r !== 'object') return r;
+  // Added IN PLACE: a copy would drop pull()'s non-enumerable ASSESSED_REMOTE,
+  // and the push half of sync() would fetch again (test-sync-guard-audit-fixes).
+  if (healedBranch) r.healedBranch = healedBranch;
+  if (lastConflictScanCapped) r.markerScanCapped = lastConflictScanCapped;
+  return r;
+}
 export async function push(opts = {}) {
+  await assertSyncedFolderUnchanged();
+  const healedBranch = await healLegacyBranch(opts);
+  lastConflictScanCapped = 0;
+  return withRunNotes(await pushCore(opts), healedBranch);
+}
+async function pushCore(opts = {}) {
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
@@ -4285,6 +4304,12 @@ async function countIncoming(rev = 'origin/main') {
 }
 
 export async function pull(opts = {}) {
+  await assertSyncedFolderUnchanged();
+  const healedBranch = await healLegacyBranch(opts);
+  lastConflictScanCapped = 0;
+  return withRunNotes(await pullCore(opts), healedBranch);
+}
+async function pullCore(opts = {}) {
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
@@ -5310,36 +5335,74 @@ export function gitStateNeedsPerson() {
 /**
  * Back up now itself (re-audit R1, decided): a cherry-pick, revert, rebase or
  * bisect started BY HAND in the sync repository, a detached HEAD, or a HEAD on
- * any branch other than `main` (audit L1), is refused with a plain sentence —
- * committing over one would send its conflict markers, or commit where no
- * push ever sends. A stopped MERGE is not refused here: it is the C-10 need "A backup
- * stopped part-way", which a person's Back up now finishes (by design, kept).
+ * a hand-made branch while `main` also exists (audit L1), is refused with a
+ * plain sentence — committing over one would send its conflict markers, or
+ * commit where no push ever sends. A stopped MERGE is not refused here: it is
+ * the C-10 need "A backup stopped part-way", which a person's Back up now
+ * finishes (by design, kept). A HEAD on another branch with NO `main` is the
+ * pre-v3.96.1 install (audit A1): healLegacyBranch() renames it first.
  */
-function assertNoHandStartedGitOperation() {
+function handStartedGitRefusal() {
   let d;
-  try { d = currentGitDir(); } catch { return; }
+  try { d = currentGitDir(); } catch { return null; }
   for (const [f, what] of STATES_NEEDING_A_PERSON) {
     if (f === 'MERGE_HEAD') continue;
-    if (existsSync(path.join(d, f))) throw refusal('git-state-needs-person', 'Nothing was backed up: ' + what + ' was started by hand in the backup’s git folder and is not finished. Finish it or abort it in a terminal, then press Back up now.', { state: f });
+    if (existsSync(path.join(d, f))) return refusal('git-state-needs-person', 'Nothing was backed up: ' + what + ' was started by hand in the backup’s git folder and is not finished. Finish it or abort it in a terminal, then press Back up now.', { state: f });
   }
   let head = '';
-  try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { return; }
-  if (head && !head.startsWith('ref: ')) throw refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is not on a branch (a detached HEAD, set by hand). Check out main in a terminal, then press Back up now.', { state: 'detached-HEAD' });
-  // v4.13.0 (audit L1): a branch other than `main`, made by hand. Every
-  // connect path ends on `main` and push() sends only `main`, so a commit
-  // made on another branch never reaches GitHub while push() answered
-  // `pushed: true`. Refused like the detached HEAD; the branch name stays in
-  // the details, never in the sentence.
-  if (head && head !== 'ref: refs/heads/main') throw refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is on another branch, not main (switched by hand). Check out main in a terminal, then press Back up now.', { state: 'other-branch', branch: head.slice(5).replace(/^refs\/heads\//, '') });
+  try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { return null; }
+  if (head && !head.startsWith('ref: ')) return refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is not on a branch (a detached HEAD, set by hand). Check out main in a terminal, then press Back up now.', { state: 'detached-HEAD' });
+  // v4.13.0 (audit L1): a branch other than `main`, made by hand while `main`
+  // exists. Every connect path ends on `main` and push() sends only `main`,
+  // so a commit made on another branch never reaches GitHub while push()
+  // answered `pushed: true`. The branch name stays in the details, never in
+  // the sentence. (With no `main` at all, healLegacyBranch ran before this.)
+  if (head && head !== 'ref: refs/heads/main') return refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is on another branch, not main (switched by hand). Check out main in a terminal, then press Back up now.', { state: 'other-branch', branch: head.slice(5).replace(/^refs\/heads\//, '') });
+  return null;
+}
+function assertNoHandStartedGitOperation() {
+  const r = handStartedGitRefusal();
+  if (r) throw r;
+}
+
+/**
+ * v4.13.0 (audit A1, owner decided: HEAL). An install connected by a
+ * confirmed-overwrite Pull before v3.96.1 (fixed in 1d271e63, no heal) ran
+ * `reset --hard origin/main` on a new repository whose HEAD was git's default
+ * branch — often `master` — and never made `main`: it could pull, and every
+ * push failed (`src refspec main does not match any`). When a PERSON presses
+ * Back up now (push() or pull(), never the automatic tick: `automatic`) and
+ * HEAD is `ref: refs/heads/<x>` (x ≠ main) with NO `refs/heads/main`, the
+ * branch is renamed once with `git branch -M main` (argv only), logged to
+ * stderr, and said in the run's result (`healedBranch`). Every guard after it
+ * still applies (folder, deletion, merge, markers). A hand-started operation
+ * (cherry-pick, rebase, …) is never healed over: its refusal comes first.
+ * Returns the old branch name, or null when nothing was done.
+ */
+async function healLegacyBranch(opts = {}) {
+  if (opts.automatic === true) return null;
+  let d;
+  try { d = currentGitDir(); } catch { return null; }
+  for (const [f] of STATES_NEEDING_A_PERSON) if (f !== 'MERGE_HEAD' && existsSync(path.join(d, f))) return null;
+  let head = '';
+  try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { return null; }
+  const m = /^ref: refs\/heads\/(.+)$/.exec(head);
+  if (!m || m[1] === 'main') return null;
+  let hasMain = '';
+  try { hasMain = (await gitArgv(['rev-parse', '--verify', '--quiet', 'refs/heads/main'], { okCodes: [1] })).stdout.trim(); } catch { return null; }
+  if (hasMain) return null; // a hand-made branch beside main: refused, never renamed
+  try { await git(['branch', '-M', 'main']); } catch { return null; } // the refusal then says what is wrong
+  console.error('[sync] the backup’s git branch was renamed to main (it was “' + m[1] + '” with no main, from a connect before v3.96.1)');
+  return m[1];
 }
 
 /**
  * v4.13.0 (audit L3, owner decision 2026-12-06): conflict markers left by a
- * merge done by hand. A file that still holds a whole marker block — a line
- * starting `<<<<<<< `, later a line that is exactly `=======`, later a line
- * starting `>>>>>>> ` — would be committed and sent as it is. A lone
- * `=======` line is a Markdown heading underline and never counts; neither
- * does an opening line with no separator and close after it.
+ * merge. A file that still holds a whole marker block — a line starting
+ * `<<<<<<< `, later a line that is exactly `=======`, later a line starting
+ * `>>>>>>> ` — would be committed and sent as it is. A lone `=======` line is
+ * a Markdown heading underline and never counts; neither does an opening
+ * line with no separator and close after it.
  *
  * WHICH FILES (the bound): only TRACKED paths that differ from what GitHub
  * holds — unmerged paths (`ls-files -u`), paths changed against HEAD
@@ -5347,20 +5410,29 @@ function assertNoHandStartedGitOperation() {
  * (`diff origin/main HEAD`). A marker can only be NEW in one of those; a file
  * unchanged since the last backup is already on GitHub as it is, and refusing
  * over it would block every backup with no change of the user's own to fix.
- * At most CONFLICT_SCAN_MAX_FILES paths, each read only if a regular file
- * (never through a link) of at most CONFLICT_SCAN_MAX_BYTES with no NUL in
- * its first 8,000 bytes (a binary file is not text). A list git cannot give
- * returns null: the caller decides (Back up now goes on — its own git calls
- * fail on a broken repository anyway; the automatic tick pauses).
+ * EVERY unmerged path is read (audit A4: uncapped — that is where a merge's
+ * marks are); the others at most CONFLICT_SCAN_MAX_FILES, and a scan that
+ * hits the cap says so (stderr and the result's `capped`). Each file is read
+ * only if a regular file (never through a link) of at most
+ * CONFLICT_SCAN_MAX_BYTES with no NUL in its first 8,000 bytes (a binary
+ * file is not text), asynchronously, yielding to the event loop between
+ * files (audit A4: 100 × 3.9 MB stalled the server ~0.5 s in one block).
+ * A list git cannot give returns null: the caller decides (Back up now goes
+ * on — its own git calls fail on a broken repository anyway; the automatic
+ * tick pauses).
  */
-const CONFLICT_SCAN_MAX_FILES = 2000;
+let CONFLICT_SCAN_MAX_FILES = 2000;
 const CONFLICT_SCAN_MAX_BYTES = 4 * 1024 * 1024;
+/** TEST-ONLY: the path cap (null restores 2000). */
+export function __setConflictScanCapForTest(n) { CONFLICT_SCAN_MAX_FILES = Number.isInteger(n) && n > 0 ? n : 2000; }
 // Orchestrator review (L3 false positive): in a Markdown file, marker lines
 // inside a fenced code block are the page's own text (an article about git,
 // a code example) and never count. CommonMark fences: 0-3 spaces, then 3 or
 // more of ` or ~; closed by a fence of the SAME char at least as long with
 // nothing after it; an unclosed fence runs to the end of the file. Any other
-// text file keeps the strict rule (`markdown` false).
+// text file keeps the strict rule (`markdown` false) — and so does every
+// path of a merge (audit A2: an unmerged path, or any path while MERGE_HEAD
+// exists), where the marks inside a fence are the merge's own.
 export function isMarkdownPath(p) { return /\.(md|markdown)$/i.test(String(p || '')); }
 export function hasConflictMarkerBlock(text, { markdown = false } = {}) {
   let stage = 0; // 0 outside, 1 after <<<<<<<, 2 after =======
@@ -5381,51 +5453,102 @@ export function hasConflictMarkerBlock(text, { markdown = false } = {}) {
   }
   return false;
 }
+const yieldToLoop = () => new Promise((r) => setImmediate(r));
+let conflictScanOverride = null;
+/** TEST-ONLY: replace the scan (e.g. `async () => null`, a list git could not give); null restores it. */
+export function __setConflictScanForTest(fn) { conflictScanOverride = typeof fn === 'function' ? fn : null; }
+/** The last scan's cap hit (0 = none): push()/pull() say it in their result. */
+let lastConflictScanCapped = 0;
 export async function conflictMarkerFiles() {
-  const paths = new Set();
+  if (conflictScanOverride) return conflictScanOverride();
+  const unmerged = new Set();
+  const others = new Set();
   try {
     const { stdout } = await gitArgv(['--no-optional-locks', 'ls-files', '-u', '-z']);
-    for (const rec of zSplit(stdout)) { const t = rec.indexOf('\t'); if (t >= 0) paths.add(rec.slice(t + 1)); }
+    for (const rec of zSplit(stdout)) { const t = rec.indexOf('\t'); if (t >= 0) unmerged.add(rec.slice(t + 1)); }
     const head = (await gitArgv(['rev-parse', '--verify', '--quiet', 'HEAD'], { okCodes: [1] })).stdout.trim();
     if (head) {
-      for (const p of zSplit((await gitArgv(['--no-optional-locks', 'diff', '--name-only', '-z', '--no-renames', 'HEAD'])).stdout)) paths.add(p);
+      for (const p of zSplit((await gitArgv(['--no-optional-locks', 'diff', '--name-only', '-z', '--no-renames', 'HEAD'])).stdout)) if (!unmerged.has(p)) others.add(p);
       const origin = (await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { okCodes: [1] })).stdout.trim();
-      if (origin) for (const p of zSplit((await gitArgv(['diff', '--name-only', '-z', '--no-renames', origin, head])).stdout)) paths.add(p);
+      if (origin) for (const p of zSplit((await gitArgv(['diff', '--name-only', '-z', '--no-renames', origin, head])).stdout)) if (!unmerged.has(p)) others.add(p);
     }
   } catch { return null; }
+  const merging = mergeInProgress();
   const base = getDomainsDir();
   const found = [];
-  let seen = 0;
-  for (const rel of paths) {
-    if (++seen > CONFLICT_SCAN_MAX_FILES) break;
+  const list = [...unmerged].map((p) => [p, true]);
+  let capped = 0;
+  let n = 0;
+  for (const p of others) { if (n < CONFLICT_SCAN_MAX_FILES) { list.push([p, false]); n++; } else capped++; }
+  for (const [rel, isUnmerged] of list) {
     if (typeof rel !== 'string' || !rel || rel.startsWith('/') || rel.split('/').includes('..')) continue;
     const abs = path.join(base, rel);
     try {
       const st = lstatSync(abs);
       if (!st.isFile() || st.size > CONFLICT_SCAN_MAX_BYTES) continue;
-      const buf = readFileSync(abs);
+      const buf = await readFile(abs);
       if (buf.subarray(0, 8000).includes(0)) continue;
-      if (hasConflictMarkerBlock(buf.toString('utf8'), { markdown: isMarkdownPath(rel) })) found.push(rel);
+      // A2: a merge's paths keep the strict rule (no fence exemption).
+      const strict = isUnmerged || merging;
+      if (hasConflictMarkerBlock(buf.toString('utf8'), { markdown: !strict && isMarkdownPath(rel) })) found.push(rel);
     } catch { /* gone or unreadable: nothing to send from it */ }
+    await yieldToLoop();
   }
+  if (capped) console.error('[sync] conflict-marker scan: ' + capped + ' changed file(s) past the ' + CONFLICT_SCAN_MAX_FILES + '-file cap were not read');
+  found.capped = capped;
+  lastConflictScanCapped = capped;
   return found;
 }
-/** Back up now (push, and pull's auto-save): refuse to commit marker blocks. */
-async function assertNoConflictMarkers() {
-  const files = await conflictMarkerFiles();
-  if (!files || files.length === 0) return;
+
+/** The refusal for marker blocks, or null (also the automatic tick's reason). */
+export async function conflictMarkerRefusal(known) {
+  const files = known !== undefined ? known : await conflictMarkerFiles();
+  if (!files || files.length === 0) return null;
   const named = files.slice(0, 3).join(', ') + (files.length > 3 ? ' and ' + (files.length - 3) + ' more' : '');
   // Review: with a merge stopped part-way (MERGE_HEAD) the marks are that
   // merge's — whoever started it — so the sentence never says "by hand".
   // Order: this check runs before anything finishes the merge, so a stopped
   // merge WITH marks is never committed; one without marks is still C-10's,
   // finished by this same Back up now.
-  const who = mergeInProgress() ? 'a merge that stopped part-way leaves' : 'a merge done by hand leaves';
-  throw refusal('git-state-needs-person',
+  const merging = mergeInProgress();
+  const who = merging ? 'a merge that stopped part-way leaves' : 'a merge done by hand leaves';
+  // A5: a Markdown page that means to SHOW the marks can keep them in a code block.
+  const codeBlock = !merging && files.some(isMarkdownPath) ? ' — or, to keep them as text in a Markdown page, put them in a code block —' : '';
+  return refusal('git-state-needs-person',
     'Nothing was backed up: ' + (files.length === 1 ? '1 file still holds' : files.length + ' files still hold') +
     ' the clash marks ' + who + ' (lines starting <<<<<<<, ======= and >>>>>>>): ' + named +
-    '. Open ' + (files.length === 1 ? 'it' : 'them') + ', keep the right text, remove those marker lines, then press Back up now.',
-    { state: 'conflict-markers', files: files.slice(0, 20), count: files.length });
+    '. Open ' + (files.length === 1 ? 'it' : 'them') + ', keep the right text, remove those marker lines' + codeBlock + (codeBlock ? ' then' : ', then') + ' press Back up now.',
+    { state: 'conflict-markers', files: files.slice(0, 20), count: files.length, ...(files.capped ? { capped: files.capped } : {}) });
+}
+/** Back up now (push, and pull's auto-save): refuse to commit marker blocks. */
+async function assertNoConflictMarkers() {
+  const r = await conflictMarkerRefusal();
+  if (r) throw r;
+}
+
+/**
+ * A5 (never-hide): why the AUTOMATIC backup would pause now, in the words
+ * Back up now would refuse with — a hand-started operation, a branch that is
+ * not main (or the pre-v3.96.1 name Back up now heals), a merge stopped
+ * part-way, or marker blocks. null when nothing needs a person. Reads only.
+ */
+export async function personNeededSentence() {
+  const hand = handStartedGitRefusal();
+  if (hand) {
+    if (hand.curatorSyncDetails && hand.curatorSyncDetails.state === 'other-branch') {
+      let hasMain = '';
+      try { hasMain = (await gitArgv(['rev-parse', '--verify', '--quiet', 'refs/heads/main'], { okCodes: [1] })).stdout.trim(); } catch { hasMain = 'unknown'; }
+      if (!hasMain) return 'The backup’s git folder still has the branch name an older version gave it. Press Back up now: it renames it to main and backs up.';
+    }
+    return hand.message;
+  }
+  const files = await conflictMarkerFiles().catch(() => null);
+  if (files === null) return 'The Curator could not check the changes for clash marks (git did not answer). Press Back up now to see why.';
+  const markers = await conflictMarkerRefusal(files);
+  if (markers) return markers.message;
+  if (mergeInProgress()) return 'A backup stopped part-way. Press Back up now to finish it.';
+  if (gitStateNeedsPerson()) return 'The backup’s git folder could not be read. Press Back up now to see why.';
+  return null;
 }
 
 /**

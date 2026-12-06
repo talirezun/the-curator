@@ -701,6 +701,23 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
       '★ ' + name + ': the steps table\'s Connected cell says "entry not found" with its ⓘ', JSON.stringify(sr.cells.connected));
     const dm = M.harnessDrawerModel(t, d, { machineWord: 'Mac' });
     ok(dm.kind === 'unknown' && dm.word === WORD && /not through a config file The Curator checks/.test(dm.line), '★ ' + name + ': the drawer says the word and why', dm.line);
+    // Audit A3: every other place says the same — never "Not connected", never a set-up offered as if it were not.
+    const conn = dm.groups[0].rows[0];
+    ok(/not through a config file The Curator checks/.test(String(dm.reason)) && !/Not connected/i.test(String(dm.reason)) && !conn.action && !/don’t name The Curator/.test(conn.sub || ''),
+      '★ ' + name + ': the drawer\'s reason and its Connection line say the proof, with no "Set it up for me"', JSON.stringify({ reason: dm.reason, conn }));
+    const lr = M.harnessListRows(d, { machineWord: 'Mac' })[0];
+    ok(lr.kind === 'unknown' && lr.word === WORD && !lr.action && !/Not connected/i.test(lr.meta),
+      '★ ' + name + ': the list row (Pro\'s steps-table sub line) says the word, no "Not connected", no "Set it up for me…"', JSON.stringify({ kind: lr.kind, word: lr.word, meta: lr.meta, action: lr.action }));
+    for (const pro of [false, true]) {
+      const card = M.agentChecklist(t, d, { machineWord: 'Mac', simple: !pro });
+      const ci = card.items.find((x) => x.key === 'connect');
+      ok(!ci.action && /not through a config file The Curator checks/.test(ci.reason) && !/Not connected/i.test(card.reason),
+        '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': the checklist\'s connect line offers no set-up and says the proof', JSON.stringify({ reason: card.reason, ci: { reason: ci.reason, action: ci.action } }));
+    }
+    const stm = M.stepsTableModel(d, { machineWord: 'Mac', pro: true });
+    const strow = stm.rows.find((r) => r.tool === t.id);
+    ok(strow && !/Not connected to The Curator/.test(JSON.stringify(strow)) && !/Set it up for me/.test(JSON.stringify(strow)),
+      '★ ' + name + ': Pro\'s steps-table row never says "Not connected to The Curator" nor offers "Set it up for me…"', JSON.stringify(strow).slice(0, 400));
     // C-3: it IS in use (its call or open connection proves it), and the missing entry is NO ◆.
     ok(M.toolInUse(t) === true && !M.setUpLaterItems(d, { machineWord: 'Mac' }).some((it) => (it.tools || []).includes(t.id)), '★ ' + name + ': counted in use (C-3), never Set up later');
     const needs = M.needsItems(d, { machineWord: 'Mac' }).filter((it) => (it.tools || []).includes(t.id) && /Not connected|connect/i.test(String(it.reason)));

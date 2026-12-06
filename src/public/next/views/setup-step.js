@@ -1514,6 +1514,30 @@ export function stepKeyOfItem(f) {
  * real reason was step 4, a save from THIS computer. `step` is one of
  * toolGuideSteps' steps (key + state). '' when there is nothing to say. Pure.
  */
+/**
+ * v4.13.0 (owner T1): is this harness's connection to The Curator PROVEN on
+ * this computer? Only by the server's C-3 reading (src/brain/in-use.js
+ * inUseOf): a call from this computer within the in-use window (`inUseNow`,
+ * or `why` 'used' — this computer's usage log), or its connection open now
+ * (`openNow`, `why` 'open'). A save from here or "added here" proves no
+ * connection by itself and never counts. ONE test for every place that says
+ * a harness's connection (harnessState, the reasons, the rows, the drawer).
+ */
+export function connectionProvenHere(t) {
+  const u = t && t.use;
+  if (!u || typeof u !== 'object') return false;
+  return u.inUseNow === true || u.openNow === true || u.why === 'open' || u.why === 'used';
+}
+/** Named only in the Claude app's file (setup-check `appOnly`): that state has its own words. */
+function appOnlyHere(t) {
+  const b = t && ((t.parts && t.parts.mcp) || t.bridge);
+  return !!(b && typeof b === 'object' && (b.appOnly === true || b.word === 'connected in the Claude app only'));
+}
+/** T1: the ONE sentence for a proven connection with no entry found (no final stop). */
+export function entryNotFoundReason(word) {
+  return 'It reaches The Curator from this ' + (isStr(word) ? word : 'computer') + ', but not through a config file The Curator checks, so its other steps can’t be checked here';
+}
+
 export function guideStepReason(step, t, o = {}) {
   if (!step) return '';
   // Agents setup (2026-11-30): the machine word ("this Mac") and, for a save
@@ -1535,6 +1559,8 @@ export function guideStepReason(step, t, o = {}) {
       // A save there under another name says the name (audit M4).
       + (isStr(sv.scope) && t && sv.scope !== t.id && wrongSave({ ...sv, tool: t.id }, o.data) ? ', under “' + sv.scope + '”' : '')
     : '');
+  // Audit A3 (T1 truth): a connection PROVEN here is never "Not connected".
+  if (step.key === 'mcp' && !fix && connectionProvenHere(t) && !appOnlyHere(t)) return entryNotFoundReason(o.word);
   if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
   if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';

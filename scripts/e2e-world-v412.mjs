@@ -602,6 +602,20 @@ try {
     const bad = geo.filter((g) => g.out.length || !g.inCard || !g.chev || !g.hasChev);
     step('k1 T1 layout: every “Who can continue” row (Connected · entry not found and ⓘ included) stays in its card with its › visible and nothing outside it — 1440/1280/1024/768/481/480/375, Simple and Pro',
       geo.length >= 4 * 14 && !bad.length, JSON.stringify(bad.slice(0, 6))); }
+  // Audit A3 (T1 truth): Codex's drawer and the Connect drawer's pick list say the same word — never
+  // "Not connected to The Curator", never "Set it up for me" for a connection proven here.
+  { await pressAt('#prj-pick-codex');
+    await until('Codex’s drawer', () => /Codex/.test(((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent) || ''), null, 10000).catch(() => null);
+    await delay(400);
+    const dr = await words('#reader-root');
+    step('A3: Codex’s drawer says “Connected · entry not found” and why, never “Not connected to The Curator”, never “Set it up for me”',
+      /Connected · entry not found/.test(dr) && /not through a config file The Curator checks/.test(dr) && !/Not connected to The Curator|Set it up for me|don’t name The Curator/.test(dr), dr.slice(0, 500));
+    await esc();
+    await pressAt('#prj-connect');
+    await until('the pick list', () => !!document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'), null, 15000).catch(() => null);
+    const pk = await page.evaluate(() => { const b = document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'); const r = b && (b.closest('li') || b.closest('.kit-row') || b.parentElement); return r ? r.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    step('A3: the Connect drawer’s pick list says “Connected · entry not found” for Codex, never “Not connected here”', /Connected · entry not found/.test(pk) && !/Not connected here/.test(pk), pk);
+    await esc(); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {
     const hits = [...document.querySelectorAll('[data-prj-panel="now"] .kit-relay-hit')];

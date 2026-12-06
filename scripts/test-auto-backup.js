@@ -326,6 +326,8 @@ section('§10c conflict markers a merge done by hand left are a question for a p
     const rb = remoteHead();
     const o = await auto.runAutoBackupOnce();
     ok(o && o.outcome === 'waiting-for-back-up-now', '★ ' + label + ': one tick → paused, never "sent"', JSON.stringify(o));
+    const ast = await auto.autoBackupStatus();
+    ok(typeof ast.pausedWhy === 'string' && (ast.pausedWhy.includes(wantFile) || /stopped part-way/.test(ast.pausedWhy)), '★ ' + label + ': the pause carries its sentence (A5)', ast.pausedWhy);
     let err = null;
     try { await sync.push(); } catch (e) { err = e; }
     ok(err && err.curatorSyncCode === 'git-state-needs-person' && /Nothing was backed up/.test(err.message) &&
@@ -358,10 +360,68 @@ section('§10c conflict markers a merge done by hand left are a question for a p
   }
   g('merge --abort'); g('branch -q -D side');
 
+  // Audit A2: a REAL stopped merge whose conflict sits inside a ```js fence of a Markdown page is refused (strict rule).
+  const pmd = path.join(A.domains, 'd', 'wiki', 'p.md');
+  const fenced = (v) => '# P\n\n```js\nconst v = ' + v + ';\n```\n';
+  writeFileSync(pmd, fenced(0)); g('add -A'); g('commit -q -m p-base');
+  g('checkout -q -b side2');
+  writeFileSync(pmd, fenced(1)); g('commit -q -am p-side');
+  g('checkout -q main');
+  writeFileSync(pmd, fenced(2)); g('commit -q -am p-main');
+  try { g('merge side2'); } catch { /* the conflict, expected */ }
+  ok(sync.mergeInProgress() && /```js\n<<<<<<< /.test(readFileSync(pmd, 'utf8')), 'setup: a real merge stopped on a conflict INSIDE a ```js fence');
+  {
+    const hb = gitA('rev-parse HEAD').trim(); const rb = remoteHead();
+    let err = null;
+    try { await sync.push(); } catch (e) { err = e; }
+    ok(err && err.curatorSyncCode === 'git-state-needs-person' && /d\/wiki\/p\.md/.test(err.message) && remoteHead() === rb && gitA('rev-parse HEAD').trim() === hb,
+      '★ A2: a merge conflict inside a Markdown fence is refused — the fence exemption never applies to a merge; nothing committed, nothing pushed', err ? err.message : 'no refusal');
+    // A4: every unmerged path is read, whatever the cap.
+    sync.__setConflictScanCapForTest(1);
+    writeFileSync(path.join(A.domains, 'd', 'wiki', 'aaa-changed.md'), '# changed while merging\n');
+    const pmd2 = await sync.conflictMarkerFiles();
+    ok(Array.isArray(pmd2) && pmd2.includes('d/wiki/p.md'), '★ A4: an unmerged path is read even past the path cap', JSON.stringify(pmd2));
+    sync.__setConflictScanCapForTest(null);
+  }
+  g('merge --abort'); g('branch -q -D side2');
+  writeFileSync(pmd, fenced(2));
+
   // (3) markers already committed by hand, not yet sent.
   writeFileSync(page, BLOCK); g('commit -q -am by-hand-with-markers');
   await refusedEverywhere('markers in a commit not yet sent', 'd/wiki/l3.md');
   writeFileSync(page, '# L3\n\nresolved\n');
+
+  // Audit A6: the scan's bounds, pinned (each one survived a mutation before).
+  {
+    const wiki = path.join(A.domains, 'd', 'wiki');
+    const names = ['bin.txt', 'huge.txt', 'cap-a.txt', 'cap-b.txt'];
+    for (const n of names) writeFileSync(path.join(wiki, n), 'x\n');
+    g('add -A'); g('commit -q -m bounds-base');
+    const B5 = '<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n';
+    // The NUL comes AFTER the block, so only the binary skip keeps it from counting.
+    writeFileSync(path.join(wiki, 'bin.txt'), Buffer.concat([Buffer.from(B5), Buffer.from([0, 1, 2])]));
+    writeFileSync(path.join(wiki, 'huge.txt'), 'y'.repeat(4 * 1024 * 1024 + 10) + '\n' + B5);
+    let f = await sync.conflictMarkerFiles();
+    ok(Array.isArray(f) && !f.includes('d/wiki/bin.txt'), '★ A6: a binary file (a NUL in its first 8,000 bytes) is never read as text', JSON.stringify(f));
+    ok(Array.isArray(f) && !f.includes('d/wiki/huge.txt'), '★ A6: a file over 4 MB is not read (the size bound)', JSON.stringify(f));
+    writeFileSync(path.join(wiki, 'bin.txt'), 'x\n'); writeFileSync(path.join(wiki, 'huge.txt'), 'x\n');
+    writeFileSync(path.join(wiki, 'cap-a.txt'), 'changed\n'); writeFileSync(path.join(wiki, 'cap-b.txt'), B5);
+    sync.__setConflictScanCapForTest(1);
+    f = await sync.conflictMarkerFiles();
+    ok(Array.isArray(f) && f.length === 0 && f.capped >= 1, '★ A6/A4: past the path cap a changed file is not read, and the scan SAYS it was capped', JSON.stringify({ f, capped: f && f.capped }));
+    sync.__setConflictScanCapForTest(null);
+    f = await sync.conflictMarkerFiles();
+    ok(Array.isArray(f) && f.includes('d/wiki/cap-b.txt') && !f.capped, 'CONTROL: with the cap back, it is found', JSON.stringify(f));
+    writeFileSync(path.join(wiki, 'cap-a.txt'), 'x\n'); writeFileSync(path.join(wiki, 'cap-b.txt'), 'x\n');
+    // A list git cannot give: the tick pauses, with a sentence (fail-safe).
+    sync.__setConflictScanForTest(async () => null);
+    await auto.noteAutoBackupChanged(true);
+    const o = await auto.runAutoBackupOnce();
+    const st = await auto.autoBackupStatus();
+    ok(o && o.outcome === 'waiting-for-back-up-now' && /could not check the changes/.test(String(st.pausedWhy)), '★ A6: a scan git cannot answer pauses the tick, and says why', JSON.stringify({ o, why: st.pausedWhy }));
+    sync.__setConflictScanForTest(null);
+    await auto.noteAutoBackupChanged(true);
+  }
 
   // (4) NO false positive: a setext heading's `=======` (and a lone opener) is ordinary Markdown.
   writeFileSync(path.join(A.domains, 'd', 'wiki', 'setext.md'), 'Title\n=======\n\ntext\n\n<<<<<<< not a block on its own\n');
@@ -398,7 +458,8 @@ section('§10c conflict markers a merge done by hand left are a question for a p
   ok(sync.hasConflictMarkerBlock('```\n' + blk, md) === false, '★ an unclosed fence runs to the end of the file');
   ok(sync.hasConflictMarkerBlock('````\n```\n' + blk + '````\n', md) === false, '★ a fence closes only with the same char, at least as long (``` inside ```` stays inside)');
   ok(sync.hasConflictMarkerBlock('```\nx\n```\n' + blk, md) === true, '★ CONTROL: after the fence closes, a block counts again');
-  ok(sync.hasConflictMarkerBlock('~~~\n' + blk + '```\n' + 'x\n', md) === false && sync.hasConflictMarkerBlock('```\n' + blk + '~~~\n', md) === false, '★ a fence of the other char never closes it');
+  // Audit A6: the block comes AFTER the other-char line, so a fence that wrongly closed would let it count.
+  ok(sync.hasConflictMarkerBlock('```\nx\n~~~\n' + blk, md) === false && sync.hasConflictMarkerBlock('~~~\nx\n```\n' + blk, md) === false, '★ a fence of the other char never closes it (the block after that line stays inside)');
   ok(sync.hasConflictMarkerBlock('```\n' + blk + '```\n') === true, '★ CONTROL: a non-Markdown text file keeps the strict rule (fences mean nothing there)');
   ok(sync.isMarkdownPath('d/wiki/a.md') && sync.isMarkdownPath('x/B.MARKDOWN') && !sync.isMarkdownPath('x/notes.txt'), 'the Markdown test is by extension');
   ok(sync.hasConflictMarkerBlock('a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> b\n') === true &&
@@ -406,6 +467,53 @@ section('§10c conflict markers a merge done by hand left are a question for a p
      sync.hasConflictMarkerBlock('=======\n>>>>>>> b\n') === false &&
      sync.hasConflictMarkerBlock('<<<<<<< a\n>>>>>>> b\n') === false, 'the detector: a whole block only');
   await auto.noteAutoBackupChanged(true);
+}
+
+section('§10d a pre-v3.96.1 install on `master` with no `main` is HEALED by Back up now, never by the tick (audit A1)');
+{
+  const gitB = (args) => sh(`git --git-dir="${B.gitDir}" --work-tree="${B.domains}" -c user.name=t -c user.email=t@example.invalid ${args}`);
+  B.use();
+  await job.runSyncJob('sync', () => sync.sync());
+  // The old confirmed-overwrite pull: HEAD on git's default `master`, no `main`.
+  gitB('branch -m main master');
+  ok(gitB('symbolic-ref HEAD').trim() === 'refs/heads/master' && !gitB('branch --list main').trim(), 'setup: HEAD is master and there is no main');
+  // Local auto-save commits ahead of origin/main (the old pull's own saves).
+  writeFileSync(path.join(B.domains, 'd', 'wiki', 'legacy-1.md'), '# Legacy 1\n'); gitB('add -A'); gitB('commit -q -m legacy-auto-save-1');
+  writeFileSync(path.join(B.domains, 'd', 'wiki', 'legacy-2.md'), '# Legacy 2\n'); gitB('add -A'); gitB('commit -q -m legacy-auto-save-2');
+  const legacyHead = gitB('rev-parse HEAD').trim();
+  // Another computer sent a change meanwhile (a merge is needed).
+  A.use();
+  writeFileSync(path.join(A.domains, 'd', 'wiki', 'from-a-meanwhile.md'), '# From A meanwhile\n');
+  await job.runSyncJob('push', () => sync.push());
+  const remoteBefore = remoteHead();
+  B.use();
+  // The tick never renames: it pauses and says why.
+  auto.__setAutoBackupDepsForTest(QUIET);
+  await auto.noteAutoBackupChanged(true);
+  const o = await auto.runAutoBackupOnce();
+  const st = await auto.autoBackupStatus();
+  ok(o && o.outcome === 'waiting-for-back-up-now' && gitB('symbolic-ref HEAD').trim() === 'refs/heads/master' && remoteHead() === remoteBefore,
+    '★ the automatic tick pauses, renames nothing, sends nothing', JSON.stringify(o));
+  ok(/older version gave it/.test(String(st.pausedWhy)), '★ …and says Back up now fixes it', st.pausedWhy);
+  // The press heals, merges, pushes.
+  let r = null;
+  try { r = await job.runSyncJob('sync', () => sync.sync()); } catch (e) { r = { error: e.message }; }
+  ok(r && !r.error, '★ Back up now goes through (no refusal)', r && r.error);
+  ok(gitB('symbolic-ref HEAD').trim() === 'refs/heads/main' && !gitB('branch --list master').trim(), '★ Back up now renamed master to main (once)', gitB('branch --list'));
+  ok(r && r.pullResult && r.pullResult.healedBranch === 'master', '★ the run says it (healedBranch: master)', JSON.stringify(r && r.pullResult && { healedBranch: r.pullResult.healedBranch }));
+  const rf = remoteFiles();
+  ok(rf.includes('d/wiki/legacy-1.md') && rf.includes('d/wiki/legacy-2.md') && rf.includes('d/wiki/from-a-meanwhile.md'), '★ GitHub has both legacy commits and the other computer’s change');
+  ok(sh(`git --git-dir="${remote}" merge-base --is-ancestor ${legacyHead} main && echo yes`).trim() === 'yes', '★ nothing lost: the legacy head is in GitHub’s main');
+  ok(existsSync(path.join(B.domains, 'd', 'wiki', 'from-a-meanwhile.md')), '…and this computer has the other computer’s change');
+  // A hand-made branch beside main is still refused, never renamed.
+  gitB('checkout -q -b by-hand-2');
+  let err = null;
+  try { await sync.push(); } catch (e) { err = e; }
+  ok(err && /on another branch, not main/.test(err.message) && gitB('symbolic-ref HEAD').trim() === 'refs/heads/by-hand-2', '★ CONTROL: a hand-made branch while main exists is refused, never renamed', err && err.message);
+  gitB('checkout -q main'); gitB('branch -q -D by-hand-2');
+  await auto.noteAutoBackupChanged(true);
+  A.use();
+  await job.runSyncJob('sync', () => sync.sync());
 }
 
 section('§11 Disconnect turns automatic backup OFF (audit F7)');

@@ -393,6 +393,22 @@ section('§11 the Health row (OQ-5): one quiet row, never a page');
   ok(!/yh-ring|data-viz/.test(r) && !/data-state="needs-you"/.test(r), 'not in the ring, not a need (no ◆)');
 }
 
+// ════════════════════════════════════════════════════════════════════════════
+section('§12 a paused automatic backup says WHY on the page, in Simple (audit A5)');
+{
+  const WHY = 'Nothing was backed up: 1 file still holds the clash marks a merge done by hand leaves (lines starting <<<<<<<, ======= and >>>>>>>): d/wiki/l3.md. Open it, keep the right text, remove those marker lines, then press Back up now.';
+  const m = SM.autoBackupModel({ enabled: true, paused: 'waiting-for-back-up-now', pausedWhy: WHY, last: { at: FX.now, outcome: 'waiting-for-back-up-now' } }, NOW);
+  for (const pro of [false, true]) {
+    const s = render(SAFE());
+    const rows = SM.backupRows(s.f, NOW, { pro, auto: m });
+    const html = SP.backupRowsHtml(rows);
+    ok(text(html).includes('Automatic backup paused — ' + WHY) && /d\/wiki\/l3\.md/.test(text(html)), '★ ' + (pro ? 'Pro' : 'Simple') + ': the Automatic backup row says the refusal’s own sentence, with the file', text(html).slice(0, 300));
+  }
+  ok(text(SP.autoBackupGroupHtml({ ...m, title: SM.AUTO_BACKUP_WORDS.title }, false)).includes(WHY), '★ …and the switch’s drawer says it too');
+  const plain = SM.autoBackupModel({ enabled: true, paused: 'needs-you-deletions', last: null }, NOW);
+  ok(plain.sub === SM.AUTO_BACKUP_WORDS.paused, 'CONTROL: a pause with no sentence keeps the short line', plain.sub);
+}
+
 console.log('\n' + '─'.repeat(60));
 if (failures.length) { console.log('FAIL — ' + passed + ' passed, ' + failures.length + ' failed'); for (const x of failures) console.log('  ✗ ' + x); process.exit(1); }
 console.log('PASS — ' + passed + ' assertions');

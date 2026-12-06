@@ -777,5 +777,8 @@ export function autoBackupModel(a, now = Date.now()) {
   const age = last && last.at ? fmtAgeSkew(last.at, now) : '';
   let sub = AUTO_BACKUP_WORDS.off;
   if (a.enabled) sub = kind ? AUTO_BACKUP_WORDS[kind] + (age && (kind === 'sent' || kind === 'nothing') ? ' · ' + age : '') : AUTO_BACKUP_WORDS.waitingFirst;
-  return { enabled: a.enabled, sub, paused: a.enabled && (kind === 'paused' || kind === 'failed') };
+  // A5 (never-hide): a pause says WHY in Simple — the refusal's own sentence.
+  const why = kind === 'paused' && typeof a.pausedWhy === 'string' && a.pausedWhy.trim() ? a.pausedWhy.trim() : '';
+  if (a.enabled && why) sub = 'Automatic backup paused — ' + why;
+  return { enabled: a.enabled, sub, paused: a.enabled && (kind === 'paused' || kind === 'failed'), why };
 }
