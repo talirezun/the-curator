@@ -787,6 +787,59 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   w.ctl.destroy();
 }
 
+// ═════════════════════════════════════════════════════════════════════════
+section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  store.clear();
+  const w = makeAsk();
+  await w.ctl.load(); w.ctl.open(); await flush();
+  // two answers FROM THE RECORD (a reload): the first keeps its read list (`readPaths`), the second is older and has none
+  w.state.thread = [
+    { role: 'user', content: 'First question?' },
+    { role: 'assistant', content: 'A [source: entities/eniac.md] and B [source: concepts/punched-card.md].', citations: ['entities/eniac.md', 'concepts/punched-card.md'], citedPages: ['entities/eniac.md', 'concepts/punched-card.md'],
+      citationTitles: { 'entities/eniac.md': 'ENIAC', 'concepts/punched-card.md': 'Punched Card' }, read: { intent: 'explanation', pages: 3, pageChars: 1, pageBudget: 1, cataloguePages: 1, catalogueChars: 1, catalogueBudget: 1 },
+      readPaths: ['entities/eniac.md', 'concepts/punched-card.md', 'entities/ada-lovelace.md'] },
+    { role: 'user', content: 'Second question?' },
+    { role: 'assistant', content: 'C [source: entities/analytical-engine.md].', citations: ['entities/analytical-engine.md'], citedPages: ['entities/analytical-engine.md'],
+      citationTitles: { 'entities/analytical-engine.md': 'Analytical Engine' } },
+  ];
+  w.paint(); await flush();
+  const lastS = () => lastSettle(w.stage).map((c) => c.n + '=' + c.ref.path).join(',');
+  ok(lastS() === '1=entities/analytical-engine.md', 'the map shows the latest answer (an older record, no read list: rebuilt from its citations)', lastS());
+  const thread = w.doc.getElementById('chat-thread');
+  const shows = thread.querySelectorAll('[data-map-show]');
+  ok(shows.length === 1 && shows[0].closest('[data-msg-index]').getAttribute('data-msg-index') === '1', '★ CN-21: "Show on the map" is on the EARLIER answer while the map is open (and the shown one is marked instead)');
+  ok(/class="answer-sources is-on-map"/.test(thread.innerHTML), 'the answer on the map is marked in the thread');
+  const band0 = w.doc.querySelector('.chp-map-headhost').innerHTML;
+  ok(/id="chat-map-history"/.test(band0) && /role="combobox"/.test(band0) && /aria-label="Answers in this chat"/.test(band0), '★ CN-21: the band lists the answers of this chat (the kit\'s listbox: keyboard, screen reader)');
+  w.stage.calls.length = 0;
+  shows[0].click(); await flush();
+  const begin = w.stage.calls.find((c) => c[0] === 'beginAnswer');
+  const rd = w.stage.calls.find((c) => c[0] === 'read');
+  ok(begin && begin[1].restore === true, '★ CN-21: going back makes no opening flight (restore) — the settle makes the one move', JSON.stringify(begin));
+  ok(rd && rd[1].join(',') === 'entities/eniac.md,concepts/punched-card.md,entities/ada-lovelace.md', '★ CN-21: after a reload the earlier answer\'s read pages come back from its record', rd && rd[1]);
+  ok(lastS() === '1=entities/eniac.md,2=concepts/punched-card.md', '★ CN-21: its numbering is restored exactly (its Sources)', lastS());
+  const band1 = words(w.doc.querySelector('.chp-map-headhost').innerHTML);
+  ok(/3 pages read, 2 quoted/.test(band1) && /Back to latest/.test(band1), 'its counts are said, and "Back to latest" is offered', band1);
+  w.doc.getElementById('chat-map-latest').click(); await flush();
+  ok(lastS() === '1=entities/analytical-engine.md' && !w.doc.getElementById('chat-map-latest'), '★ CN-21: "Back to latest" returns to the newest answer', lastS());
+  w.ctl.destroy();
+}
+{
+  // CN-20: a long Sources list folds after its first rows; every quoted page stays in it
+  const many = Array.from({ length: 30 }, (_, i) => ({ n: i + 1, path: 'entities/p' + (i + 1) + '.md', title: 'Page ' + (i + 1), type: 'entity' }));
+  const W3 = await import(url('src/public/next/shared/constellation/model.js'));
+  const h = A.sourcesHtml(many, [], { detail: false, map: { head: 'Sources · 30 quoted', foldAfter: W3.SOURCES_FIRST, words: MM.SOURCES_WORDS } });
+  const doc3 = makeDocument('<div id="x">' + h + '</div>');
+  const rowsAll = doc3.querySelectorAll('[data-source-n]').map((b) => Number(b.getAttribute('data-source-n')));
+  ok(rowsAll.length === 30 && rowsAll.every((n, k) => n === k + 1), '★ CN-20: all 30 quoted pages are in Sources, in order (never hidden from the list)', rowsAll.length);
+  ok(/<details class="answer-sources-fold"><summary>and 18 more quoted pages<\/summary>/.test(h), '★ CN-20: after the first 12 the rest fold under "and 18 more quoted pages"');
+  ok(!/answer-sources-fold/.test(A.sourcesHtml(many.slice(0, 13), [], { detail: false, map: { head: 'x', foldAfter: 12, words: MM.SOURCES_WORDS } })), 'a list barely over the first rows is not folded (no fold for one or two)');
+  ok(W3.legend({ view: 'answer', quoted: 1, limited: { shown: 12, total: 46 } }).some((e) => /12 of 46 labelled · all in Sources/.test(e.text)), '★ CN-20: the legend says when titles are limited');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log(`Passed: ${pass}   Failed: ${fail}`);
 if (fail) { console.log('❌ test-constellation-ask: ' + fail + ' failed'); process.exit(1); }

@@ -2150,6 +2150,14 @@ export function buildAssistantMessage(content, citations, servedProvider, served
     if (typeof facts.elapsedMs === 'number' && Number.isFinite(facts.elapsedMs) && facts.elapsedMs >= 0) {
       msg.elapsedMs = Math.round(facts.elapsedMs);
     }
+    // The Map beside Ask (CN-21, 2026-12-06) — WHICH pages the answer read (the
+    // `read` frame's list: domain-relative paths, never text), so an earlier
+    // answer can be shown on the map again after a reload. APPENDED LAST and
+    // only when passed; an answer written before has none and the map rebuilds
+    // it from its citations.
+    if (Array.isArray(facts.readPaths)) {
+      msg.readPaths = facts.readPaths.filter((x) => typeof x === 'string' && x && x.length < 400).slice(0, 500);
+    }
   }
   return msg;
 }
@@ -2741,7 +2749,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   const priced = await priceServedAnswer(usedModel, usedUsage);
   conversation.messages.push({ role: 'user', content: userMessage });
   conversation.messages.push(buildAssistantMessage(answer, uniqueCitations, usedProvider, usedModel, usedUsage, citationTitles,
-    { project: recordedProject, priced, citedPages, read: Object.keys(read).length ? read : null, elapsedMs }));
+    { project: recordedProject, priced, citedPages, read: Object.keys(read).length ? read : null, elapsedMs, readPaths }));
   // LAST USE, written on every completed turn. The list sorts and groups by
   // `updatedAt ?? createdAt`; a conversation written before v3.72.0 has no
   // `updatedAt` until its next turn, and nothing back-fills it.

@@ -58,7 +58,7 @@ export const MAP_WORDS = Object.freeze({
 
 /** The Map's words for shared/answer.js's Sources slot (`opts.map.words`). */
 export const SOURCES_WORDS = Object.freeze({
-  show: W.SHOW_ON_MAP, more: W.MORE_SOON, unlinked: W.UNLINKED, linkedFrom: W.linkedFrom,
+  show: W.SHOW_ON_MAP, more: W.MORE_SOON, unlinked: W.UNLINKED, linkedFrom: W.linkedFrom, andMore: W.andMore,
 });
 
 /** The setting's modes (GET /api/config/constellation `mode`). */

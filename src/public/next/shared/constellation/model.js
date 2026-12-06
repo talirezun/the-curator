@@ -219,6 +219,24 @@ export function tierExplain(o) {
   };
 }
 
+/** GO BACK (CN-21): the answers of this chat, one choice away. */
+export const HISTORY = Object.freeze({ label: 'Answers in this chat', latest: 'Back to latest' });
+export function historyItem(k, question) {
+  const q = String(question || '').replace(/\s+/g, ' ').trim();
+  return 'Q' + k + ' · ' + (q.length > 60 ? q.slice(0, 59) + '…' : q);
+}
+
+/** Sources' fold for a long list (CN-20): the rows after the first ones. */
+export const SOURCES_FIRST = 12;
+export function andMore(k) {
+  return 'and ' + n(k) + ' more quoted ' + (Math.round(+k) === 1 ? 'page' : 'pages');
+}
+
+/** "12 of 46 labelled · all in Sources" (CN-20). */
+export function labelsLimited(shown, total) {
+  return n(shown) + ' of ' + n(total) + ' labelled · all in Sources · point at a number for its title';
+}
+
 /** The legend: only the entries present (one line or two). */
 export function legend(o) {
   const x = o || {};
@@ -229,6 +247,8 @@ export function legend(o) {
   }
   if (x.view !== 'answer') return [];
   const out = [];
+  // CN-20: many quoted pages — only some carry a title on the map, all are in Sources
+  if (x.limited && x.limited.total > x.limited.shown) out.push({ key: 'limited', text: labelsLimited(x.limited.shown, x.limited.total) });
   if (x.quoted) out.push({ key: 'quoted', text: 'quoted in the answer — same numbers as Sources' });
   if (x.read) out.push({ key: 'read', text: 'read for this answer, not quoted' });
   if (x.via) out.push({ key: 'via', text: '“via …” = a page that links two quoted pages · not quoted' });
@@ -285,7 +305,7 @@ export function allScreenWords() {
   }
   out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
   out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE, ALSO_READ,
-    linkedFrom(135), linkedFrom(1), titleOnlyWords(1), titleOnlyWords(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
+    linkedFrom(135), linkedFrom(1), labelsLimited(12, 46), andMore(34), ...Object.values(HISTORY), historyItem(2, 'What do my notes say?'), titleOnlyWords(1), titleOnlyWords(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
     ...['battery', 'software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
     ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),
     ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }));

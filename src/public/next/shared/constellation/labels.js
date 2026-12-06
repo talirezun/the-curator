@@ -211,6 +211,26 @@ export function placementFaults(res, lines, obstacles, maxLeader) {
 }
 
 /**
+ * labelBudget(list, k) — WHICH QUOTED PAGES CARRY A TITLE ON THE MAP when an
+ * answer quotes many (CN-20, 2026-12-06). PURE. list = [{ n, linksIn }] in any
+ * order; k = how many titles. Two thirds of the budget go to the first-cited
+ * pages (the answer's own order), the rest to the most linked-to of the
+ * others (ties: the earlier number). Returns the Set of numbers that get a
+ * title; every other number keeps its button and its number on hover or
+ * focus, and every page is in Sources.
+ */
+export const LABEL_BUDGET = 12;
+export function labelBudget(list, k = LABEL_BUDGET) {
+  const all = (list || []).filter((x) => x && Number.isInteger(x.n)).slice().sort((a, b) => a.n - b.n);
+  if (all.length <= k) return new Set(all.map((x) => x.n));
+  const first = Math.ceil((k * 2) / 3);
+  const out = new Set(all.slice(0, first).map((x) => x.n));
+  const rest = all.slice(first).sort((a, b) => ((b.linksIn || 0) - (a.linksIn || 0)) || a.n - b.n);
+  for (const x of rest) { if (out.size >= k) break; out.add(x.n); }
+  return out;
+}
+
+/**
  * boxClearOf(box, obstacles) — THE STILL DRAWING'S BOX, CLEAR OF OPEN PANELS
  * PURE. For each panel that reaches into the box
  * (the tier line's ⓘ, a card, the inset), the box gives up the side that

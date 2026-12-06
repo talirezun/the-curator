@@ -18,7 +18,7 @@
  *   §5  stability: the same input with `prev` gives the same places; adding
  *       pages later does not move the earlier badges
  */
-import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf } from '../src/public/next/shared/constellation/labels.js';
+import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET } from '../src/public/next/shared/constellation/labels.js';
 import { constellationFlatLayout } from '../src/public/next/shared/viz.js';
 
 let passed = 0; let failed = 0;
@@ -194,6 +194,25 @@ console.log('§ boxClearOf — the still drawing keeps clear of an open popover'
   ok(!rectsOverlap(b, tip), '★ the box no longer reaches under the open ⓘ', b);
   ok((b.x1 - b.x0) * (b.y1 - b.y0) >= 0.6 * (box.x1 - box.x0) * (box.y1 - box.y0), 'it gives up the cheaper side (most of the drawing stays)', b);
   ok(JSON.stringify(boxClearOf(box, [{ x0: 0, y0: 820, x1: 900, y1: 900 }])) === JSON.stringify(box), 'CONTROL: a panel outside the box changes nothing');
+}
+
+console.log('§ labelBudget — many quoted pages (CN-20)');
+{
+  const few = labelBudget([1, 2, 3].map((n) => ({ n, linksIn: 0 })));
+  ok(few.size === 3, 'within the budget every quoted page carries its title');
+  const list = Array.from({ length: 46 }, (_, i) => ({ n: i + 1, linksIn: i === 40 ? 500 : i === 30 ? 300 : i % 7 }));
+  const t = labelBudget(list);
+  ok(t.size === LABEL_BUDGET, '★ 46 quoted pages: exactly the budget carries titles (' + LABEL_BUDGET + ')', t.size);
+  ok([1, 2, 3, 4, 5, 6, 7, 8].every((n) => t.has(n)), '★ the first-cited pages come first (the answer\'s own order)', [...t]);
+  ok(t.has(41) && t.has(31), '★ then the most linked-to of the rest', [...t]);
+  ok(JSON.stringify([...labelBudget(list.slice().reverse())].sort((a, b) => a - b)) === JSON.stringify([...t].sort((a, b) => a - b)), 'the same whatever order it is given');
+  // no overlaps with many quoted pages: a 50-badge cluster placed with the budget
+  const items = []; const seed = (k) => (Math.sin(k * 12.9898) * 43758.5453) % 1;
+  const tb = labelBudget(Array.from({ length: 50 }, (_, i) => ({ n: i + 1, linksIn: i % 5 })));
+  for (let i = 0; i < 50; i++) { const x = 300 + Math.abs(seed(i + 1)) * 400; const y = 200 + Math.abs(seed(i + 99)) * 400; const has = tb.has(i + 1); items.push({ id: 'q' + (i + 1), n: i + 1, x, y, w: has ? 140 : 0, h: 20, badge: true }); }
+  const res = placeLabels({ items, lines: [], obstacles: [], landmarks: [], width: 1000, height: 800, prev: {} });
+  const faults = placementFaults({ items: res.items, landmarks: res.landmarks }, [], []);
+  ok(faults.length === 0, '★ 50 quoted pages with the budget: no title overlaps another title, a number or an edge', faults.slice(0, 3));
 }
 
 console.log('\n' + '─'.repeat(60));

@@ -295,6 +295,7 @@ export function mapHeadHtml(o) {
       '<div class="chp-map-titles">' +
         '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
         (connect ? sw : '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + '</p>') +
+        (x.historyHtml ? '<div class="chp-map-history-bar">' + x.historyHtml + '</div>' : '') +
         arranging + tier + chipsRow +
       '</div>' +
       '<div class="chp-map-acts">' +

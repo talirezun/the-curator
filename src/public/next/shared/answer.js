@@ -206,8 +206,15 @@ export function sourcesHtml(sources, mentions, opts) {
   sources = list;
   const present = new Set();
   let chips = '';
+  // A long list (CN-20, the Map): the first `foldAfter` rows, then the rest in
+  // ONE fold "and N more" — every quoted page stays in the list, one press away.
+  const foldAfter = map && Number.isInteger(map.foldAfter) && map.foldAfter > 0 && list.length > map.foldAfter + 2 ? map.foldAfter : 0;
+  let rowNo = 0;
+  let chipsMore = '';
   for (const s of sources) {
     if (!s || typeof s !== 'object') continue;
+    rowNo++;
+    if (foldAfter && rowNo === foldAfter + 1) { chipsMore = chips; chips = ''; }
     const type = Object.hasOwn(TYPE_WORD, s && s.type) ? s.type : 'other';
     present.add(type);
     const n = String(Number.isInteger(s.n) ? s.n : 0);
@@ -241,11 +248,15 @@ export function sourcesHtml(sources, mentions, opts) {
     : '';
   const more = map && map.more === true ? '<div class="answer-sources-more">' + escHtml(mwText('more')) + '</div>' : '';
   return (
-    '<section class="answer-sources" aria-label="Sources">' +
+    '<section class="answer-sources' + (map && map.current === true ? ' is-on-map' : '') + '" aria-label="Sources">' +
       (show
         ? '<div class="answer-sources-head answer-sources-head-map"><span>' + escHtml(headWords) + '</span>' + show + '</div>'
         : '<div class="answer-sources-head">' + escHtml(headWords) + '</div>') +
-      (chips ? '<div class="answer-sources-list">' + chips + '</div>' : '') +
+      (foldAfter
+        ? '<div class="answer-sources-list">' + chipsMore + '</div>' +
+          '<details class="answer-sources-fold"><summary>' + escHtml(typeof mw.andMore === 'function' ? mw.andMore(list.length - foldAfter) : String(list.length - foldAfter)) + '</summary>' +
+          '<div class="answer-sources-list">' + chips + '</div></details>'
+        : (chips ? '<div class="answer-sources-list">' + chips + '</div>' : '')) +
       more + (map && typeof map.after === 'string' ? map.after : '') +
       (map && typeof map.keyHtml === 'string' ? map.keyHtml : '') +
       (legend ? '<div class="answer-legend" aria-hidden="true">' + legend + '</div>' : '') +

@@ -42,7 +42,7 @@
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
-import { placeLabels, edgePlace, boxClearOf } from './labels.js';
+import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET } from './labels.js';
 import { answerShape, litLevels, cameraSet, frameOf } from './shape.js';
 import * as W from './model.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
@@ -214,8 +214,9 @@ export async function mountStage(el, o) {
     drawActions();
   }
 
+  const labelState = { titled: 0, total: 0 };
   function drawLegend() {
-    const entries = W.legend({ view: st.view, quoted: st.quoted.size > 0, read: st.read.length > 0, via: shape.via.length > 0, unlinked: st.unlinked.size > 0, faintRing: currentRings().length > 0, bridge: st.view === 'connect' && (st.bridgeAt.length > 0 || new Set(st.steps.map((s) => s.domain)).size > 1) });
+    const entries = W.legend({ limited: st.view === 'answer' && labelState.total > LABEL_BUDGET ? { shown: labelState.titled, total: labelState.total } : null, view: st.view, quoted: st.quoted.size > 0, read: st.read.length > 0, via: shape.via.length > 0, unlinked: st.unlinked.size > 0, faintRing: currentRings().length > 0, bridge: st.view === 'connect' && (st.bridgeAt.length > 0 || new Set(st.steps.map((s) => s.domain)).size > 1) });
     legendEl.hidden = !entries.length;
     const c = domainOf(st.domain) ? domainOf(st.domain).hex : '#A8A8BC';
     const glyph = { quoted: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', step: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', read: '<i class="cst-lg-read" style="--cst-c:' + c + '"></i>', via: '<i class="cst-lg-via"></i>', unlinked: '<i class="cst-lg-unlinked"></i>', ring: '<i class="cst-lg-ring"></i>', bridge: '<i class="cst-lg-via"></i>' };
@@ -569,7 +570,9 @@ export async function mountStage(el, o) {
     const mn = new THREE.Vector3(Infinity, Infinity, Infinity); const mx = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
     for (const p of pts) { mn.min(p); mx.max(p); }
     const target = mn.clone().add(mx).multiplyScalar(0.5);
-    const dir = G.camera.position.clone().sub(G.controls.target); if (dir.lengthSq() < 1) dir.set(0, 0.4, 1); dir.normalize();
+    // ONE direction for every fit, so an answer shown again is drawn exactly
+    // as it was when it settled (CN-21), whatever the camera did in between
+    const dir = galaxyPos().normalize();
     const radius = Math.max(30, mx.distanceTo(mn) / 2);
     const place = (d) => { cam.position.copy(target).add(dir.clone().multiplyScalar(d)); cam.lookAt(target); cam.updateMatrixWorld(); };
     const bboxAt = (d) => {
@@ -865,6 +868,9 @@ export async function mountStage(el, o) {
     if (answerish) {
       const badges = [...badgeEls.entries()].sort((a, b) => a[0] - b[0]);
       const obs = obstacles();
+      // CN-20: with many quoted pages only the label budget's carry a title
+      const titled = labelBudget(badges.filter(([, b]) => b._gi != null).map(([n, b]) => ({ n, linksIn: D.linksIn && D.linksIn[b._gi] > 0 ? D.linksIn[b._gi] : 0 })));
+      labelState.titled = titled.size; labelState.total = badges.filter(([, b]) => b._gi != null).length;
       for (const [n, b] of badges) {
         if (b._gi == null) continue;
         let p = project(b._gi, cam, w, h);
@@ -874,7 +880,10 @@ export async function mountStage(el, o) {
         const edge = edgePlace(p, w, h, obs);
         if (edge) { edgeMarks.push(edge.leader); p = { x: edge.x, y: edge.y, vis: true }; }
         const t = shownTitle(b._gi);
-        items.push({ id: 'q' + n, n, gi: b._gi, x: p.x, y: p.y, w: Math.ceil(measure(t)) + 10, h: 20, badge: true, text: t, edge: !!edge });
+        const has = titled.has(n);
+        b.classList.toggle('is-compact', !has);
+        if (!has) b.setAttribute('title', b.getAttribute('aria-label') || ''); else b.removeAttribute('title');
+        items.push({ id: 'q' + n, n, gi: b._gi, x: p.x, y: p.y, w: has ? Math.ceil(measure(t)) + 10 : 0, h: 20, badge: true, text: has ? t : '', edge: !!edge });
       }
       if (st.view === 'answer') for (const g of shape.via) {
         const p = project(g, cam, w, h); if (!p.vis) continue;
@@ -910,7 +919,7 @@ export async function mountStage(el, o) {
     // titles
     let th = '';
     for (let k = 0; k < res.items.length; k++) {
-      const it = res.items[k]; if (it.hidden) continue;
+      const it = res.items[k]; if (it.hidden || !items[k].text) continue;
       th += '<span class="cst-title' + (it.badge ? '' : ' is-via') + '" style="transform:translate(' + it.tx.toFixed(1) + 'px,' + it.ty.toFixed(1) + 'px)">' + esc(items[k].text) + '</span>';
     }
     titlesEl.innerHTML = th;
@@ -951,9 +960,12 @@ export async function mountStage(el, o) {
     const proj = (g) => ({ x: D.pos[g * 3], y: -D.pos[g * 3 + 1] });
     if (st.view === 'answer') {
       const d = domainOf(st.domain);
+      const titledS = labelBudget([...st.quoted.entries()].map(([n, v]) => ({ n, linksIn: v.gi != null && D.linksIn && D.linksIn[v.gi] > 0 ? D.linksIn[v.gi] : 0 })));
+      labelState.titled = titledS.size; labelState.total = st.quoted.size;
+      for (const [n, b] of badgeEls) b.classList.toggle('is-compact', !titledS.has(n));
       for (const [n, v] of [...st.quoted.entries()].sort((a, b) => a[0] - b[0])) {
         const g = v.gi;
-        nodes.push({ id: g != null ? id(g) : 'n' + n, ...(g != null ? proj(g) : {}), kind: 'quoted', n, title: g != null ? shownTitle(g) : String(v.title || ''), colour: d ? d.hex : '#A8A8BC', unlinked: st.unlinked.has(n) });
+        nodes.push({ id: g != null ? id(g) : 'n' + n, ...(g != null ? proj(g) : {}), kind: 'quoted', n, title: g != null ? shownTitle(g) : String(v.title || ''), noLabel: !titledS.has(n), colour: d ? d.hex : '#A8A8BC', unlinked: st.unlinked.has(n) });
       }
       for (const g of shape.via) nodes.push({ id: id(g), ...proj(g), kind: 'via', title: W.viaText(D.title[g]), colour: D.domains[D.dom[g]].hex });
       const rings = new Set(currentRings());
@@ -1017,9 +1029,11 @@ export async function mountStage(el, o) {
     if (Number.isInteger(x.readCount) && x.readCount >= 0) st.readCount = x.readCount;
     if (G) {
       applyLit(-1);
+      // an EARLIER answer shown again (CN-21): no opening flight — its settle
+      // makes the one move, straight to that answer's fitted view
       const far = G.camera.position.length() >= WORLD * 1.2;
-      if (!far) flyTo({ pos: galaxyPos(), target: new THREE.Vector3(0, 0, 0) }, 1400);
-      fadeTo(0, 600);
+      if (!far && !x.restore) flyTo({ pos: galaxyPos(), target: new THREE.Vector3(0, 0, 0) }, 1400);
+      fadeTo(0, x.restore ? 0 : 600);
     }
     paint();
     refreshIfStale();

@@ -982,7 +982,8 @@ export function constellationFlatLayout(o) {
   const lines = edges.map((e) => [...at(e[0]), ...at(e[1])]);
   const items = [];
   const quoted = nodes.filter((nd) => nd.kind === 'quoted').sort((a, b) => (a.n || 0) - (b.n || 0));
-  for (const nd of quoted) { const [px, py] = at(nd.id); const t = str(nd.title); items.push({ id: nd.id, x: px, y: py, w: t ? Math.ceil(measure(t)) + 8 : 0, h: 18, badge: true }); }
+  // `noLabel` (CN-20, many quoted pages): the number stays, its title is in Sources and the text alternative
+  for (const nd of quoted) { const [px, py] = at(nd.id); const t = str(nd.title); items.push({ id: nd.id, x: px, y: py, w: t && !nd.noLabel ? Math.ceil(measure(t)) + 8 : 0, h: 18, badge: true }); }
   for (const nd of nodes.filter((v) => v.kind === 'via')) { const [px, py] = at(nd.id); const t = str(nd.title); items.push({ id: nd.id, x: px, y: py, w: t ? Math.ceil(measure(t)) + 8 : 0, h: 18, badge: false }); }
   const lms = (Array.isArray(x.landmarks) ? x.landmarks : []).filter((l) => l && isFinite(l.x) && isFinite(l.y));
   const lmBox = view === 'brain' ? { x0: box.x0 + 60, y0: box.y0 + 40, x1: box.x1 - 60, y1: box.y1 - 40 } : box;

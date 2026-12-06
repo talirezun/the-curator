@@ -293,3 +293,10 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 /* the one colour key beside the map; the crossing's mark */
 .chp-map-key { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); color: var(--text-3); font-size: var(--text-xs); }
 .chp-map-bridge-mark { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--text-2); }
+
+/* CN-21: the answer the map shows is marked in the thread; the answers list in the band */
+.answer-sources.is-on-map { box-shadow: inset 3px 0 0 var(--accent-border); padding-left: var(--space-4); }
+.chp-map-history-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.chp-map-history .lb-btn { max-width: 340px; }
+/* CN-20: a long Sources list folds after its first rows */
+.answer-sources-fold > summary { margin-top: var(--space-3); color: var(--text-2); font-size: var(--text-sm); cursor: pointer; }

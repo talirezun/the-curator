@@ -455,17 +455,26 @@ export function createMapController(deps) {
     else bubble.insertAdjacentHTML('beforeend', html);
   }
 
+  /** An answer's read list: this session's (the `read` frame), else the one
+   *  its record keeps (`readPaths`, CN-21); an older answer has neither. */
+  function readListOf(m) {
+    if (!m) return null;
+    return readOf.get(m) || (Array.isArray(m.readPaths) ? m.readPaths : null);
+  }
+
   // ── the thread was painted: settle the map to the FINAL Sources ──────────
   function sourcesFor(i, m, sources) {
     const list = Array.isArray(sources) ? sources : [];
-    const live = m && readOf.get(m);
+    const live = readListOf(m);
     const rf = readFacts(m, live, list);
     // ONE Sources head, map on or off: "8 quoted · 50 pages read"
     // Off: the same head, and the quiet "Map is off · Turn on in Settings" by
     // the Sources too, so it is seen at any scroll
-    if (!available()) return list.length ? { map: { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
-    // "Show on the map" only while the map is closed
-    const map = { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), show: !open, words: SOURCES_WORDS };
+    if (!available()) return list.length ? { map: { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
+    // "Show on the map" on every answer the map is NOT showing (CN-21: any
+    // earlier answer is one press away); the one on the map is marked instead
+    const shownIdx = open ? answerIndexFor(state.thread, picked) : null;
+    const map = { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), show: !open || i !== shownIdx, current: open && i === shownIdx, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST };
     // beside the map a number wears its domain's colour, as on the map (gate 7)
     if (open) {
       const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : '';
@@ -532,8 +541,10 @@ export function createMapController(deps) {
     if (stage && key !== settledKey) {
       const liveJustDone = feed && feed.done !== null && m.content === feed.done && !feed.settled;
       if (!liveJustDone) {
-        call('beginAnswer', { domain: domainNow(), question: questionFor(state.thread, idx), readCount: readCountOf(m) });
-        const live = readOf.get(m);
+        // an answer already finished (an earlier one, or this one on a reopen):
+        // no opening flight — its settle makes the ONE move to its fitted view
+        call('beginAnswer', { domain: domainNow(), question: questionFor(state.thread, idx), readCount: readCountOf(m), restore: true });
+        const live = readListOf(m);
         if (live) call('read', refs(domainNow(), live));
       }
       if (feed && liveJustDone) feed.settled = true;
@@ -564,7 +575,7 @@ export function createMapController(deps) {
     const idx = streaming ? null : answerIndexFor(state.thread, picked);
     const m = idx === null ? null : state.thread[idx];
     const sources = idx === null ? [] : (lastSources.get(idx) || []);
-    const live = m ? readOf.get(m) : null;
+    const live = readListOf(m);
     return {
       streaming,
       hasAnswer: idx !== null,
@@ -580,8 +591,48 @@ export function createMapController(deps) {
       chips: Object.assign({}, chips), earlierCount: earlierRefs(idx).answers, chipTipOpen,
       drawnAs: tier ? 'This computer draws the map ' + (tier === 'still' ? W.STILL_KICKER : tier === 'full' ? 'Full' : 'Light') + '.' : '',
       pickersHtml: view === 'connect' ? pickersHtml() : '',
+      historyHtml: view === 'connect' ? '' : historyHtml(idx),
     };
   }
+  // ── GO BACK (CN-21): every answer in this chat is one choice away ─────────
+  function answerIndexes() {
+    const out = [];
+    (state.thread || []).forEach((m, i) => { if (m && m.role === 'assistant' && !m.error) out.push(i); });
+    return out;
+  }
+  function historyCfg(idx) {
+    const all = answerIndexes();
+    return {
+      id: 'chat-map-history', rootClass: 'chp-map-history',
+      ariaLabel: W.HISTORY.label,
+      options: all.map((i, k) => ({ value: String(i), label: W.historyItem(k + 1, questionFor(state.thread, i)), typeahead: questionFor(state.thread, i) })),
+      value: idx === null ? undefined : String(idx), placeholder: W.HISTORY.label,
+      onChange: (v) => goTo(Number(v)),
+    };
+  }
+  function historyHtml(idx) {
+    const all = answerIndexes();
+    if (all.length < 2 || idx === null) return '';
+    const latest = all[all.length - 1];
+    return renderListboxHtml(historyCfg(idx)) +
+      (idx !== latest ? '<button type="button" class="btn btn-secondary btn-xs" id="chat-map-latest">' + escText(W.HISTORY.latest) + '</button>' : '');
+  }
+  /** Show answer `i` on the map: its pages, numbers and fitted view (one move). */
+  function goTo(i) {
+    const all = answerIndexes();
+    if (!all.includes(i)) return;
+    picked = i === all[all.length - 1] ? null : i;
+    settledKey = null;
+    view = 'answer';
+    lastHeadHtml = '';
+    if (d.repaintThread) d.repaintThread(); else sync();
+    // the thread follows: that answer in view, its Sources marked
+    const msg = document.querySelector('#chat-thread [data-msg-index="' + i + '"]');
+    if (msg && typeof msg.scrollIntoView === 'function') {
+      try { msg.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); } catch { /* fine */ }
+    }
+  }
+
   /** Quoted pages the map's layout does not hold yet (written after it was arranged). */
   function notOnMapCount(list) {
     const lay = layouts.get(domainNow());
@@ -634,7 +685,7 @@ export function createMapController(deps) {
     return one('from') + '<span class="chp-map-goes" aria-hidden="true">→</span>' + one('to');
   }
   function mountPickers() {
-    if (view !== 'connect') return;
+    if (view !== 'connect') { try { mountListbox(historyCfg(answerIndexFor(state.thread, picked))); } catch { /* inert trigger */ } return; }
     // a picker that cannot wire never breaks the map (the band still says the path)
     for (const which of ['from', 'to']) { try { mountListbox(pickerCfg(which)); } catch { /* inert trigger */ } }
   }
@@ -774,6 +825,7 @@ export function createMapController(deps) {
       call('showBrain'); paintHead(); return;
     }
     if (t.closest('#chat-map-connect')) { enterConnect(); return; }
+    if (t.closest('#chat-map-latest')) { const all = answerIndexes(); if (all.length) goTo(all[all.length - 1]); return; }
     const chipBtn = t.closest('[data-map-chip]');
     if (chipBtn) {
       const k = chipBtn.getAttribute('data-map-chip');
@@ -810,9 +862,8 @@ export function createMapController(deps) {
     const show = t.closest('[data-map-show]');
     if (show) {
       const msg = show.closest('[data-msg-index]');
-      picked = msg ? Number(msg.getAttribute('data-msg-index')) : null;
-      settledKey = null;
-      if (!open) openMap(); else sync();
+      const at = msg ? Number(msg.getAttribute('data-msg-index')) : null;
+      if (!open) { picked = at; settledKey = null; openMap(); } else if (at !== null) goTo(at);
       return;
     }
     const liveChip = t.closest('#chat-map-live-sources [data-source-n]');
@@ -825,7 +876,7 @@ export function createMapController(deps) {
     if (also) {
       const msg = also.closest('[data-msg-index]');
       const m = msg ? state.thread[Number(msg.getAttribute('data-msg-index'))] : null;
-      const live = m ? readOf.get(m) : null;
+      const live = readListOf(m);
       const quoted = new Set((lastSources.get(Number(msg.getAttribute('data-msg-index'))) || []).map((s) => s.path));
       const rest = live ? live.filter((p) => !quoted.has(p)) : [];
       const p = rest[Number(also.getAttribute('data-also-read'))];
