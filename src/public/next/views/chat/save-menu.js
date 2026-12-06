@@ -240,8 +240,9 @@ export function createSaveMenu(deps) {
     if (m.open) estimate();
     paint();
     if (m.open) {
-      const f = host() && host().querySelector('#chat-save-menu button:not([disabled])');
-      if (f) f.focus({ preventScroll: true });
+      const menuEl = host() && host().querySelector('#chat-save-menu');
+      const f = menuEl ? Array.prototype.find.call(menuEl.querySelectorAll('button'), (b) => !b.disabled) : null;
+      if (f && typeof f.focus === 'function') f.focus({ preventScroll: true });
     } else {
       const b = document.getElementById('chat-compile-btn');
       if (b && !b.disabled) b.focus({ preventScroll: true });

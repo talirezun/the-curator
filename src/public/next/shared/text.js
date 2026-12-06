@@ -931,7 +931,7 @@ function wireInfoToggles() {
     const x = e.target && e.target.closest ? e.target.closest('[data-tx-close]') : null;
     if (x) {
       const panel = x.closest('[role="group"]');
-      const owner = panel && panel.id ? document.querySelector('[data-tx-info="' + panel.id + '"]') : null;
+      const owner = panel && panel.id ? Array.prototype.find.call(document.querySelectorAll('[data-tx-info]'), (b) => b.getAttribute('data-tx-info') === panel.id) || null : null;
       if (owner) { close(owner); if (typeof owner.focus === 'function') owner.focus(); }
       return;
     }

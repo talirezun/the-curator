@@ -153,7 +153,7 @@ globalThis.fetch = async (u, init) => {
   return json(404, { code: 'not-here' });
 };
 
-const A = await import(url('src/public/next/shared/answer.js'));
+const { A, AP, AM, AA } = await (await import(url('scripts/test-helpers/answer-modules.js'))).loadAnswerModules();
 const MM = await import(url('src/public/next/views/chat/map-model.js'));
 const P = await import(url('src/public/next/views/chat/page.js'));
 const SET = await import(url('src/public/next/views/settings/map-setting.js'));
@@ -227,12 +227,22 @@ function makeAsk(o = {}) {
       if (m.role !== 'assistant') return;
       const r = A.renderAnswer(m.content || '', { titles: m.citationTitles || null, citations: m.citations || [], pages: m.citedPages });
       answerSources.set(i, r.sources);
+      // Amendment 6: as views/chat.js renderThreadOnly now draws it — the
+      // map's options (readList removed), then the action row's map button
+      const mo = typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, r.sources) : null;
+      const map = Object.assign({}, mo && mo.map ? mo.map : {});
+      const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
+      delete map.readList;
+      map.readRow = AP.readRowHtml(AM.readRowModel(m, readList, r.sources.map((x) => x.path)), { index: i });
+      const avail = typeof state.mapAvailable === 'function' && state.mapAvailable();
       html += '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
-        A.sourcesHtml(r.sources, r.mentions, Object.assign({ detail: proOn },
-          typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, r.sources) : null)) + '</div>';
+        A.sourcesHtml(r.sources, r.mentions, { detail: proOn, map }) +
+        AP.answerActionsHtml({ index: i, copy: true, reask: true, map: avail ? (map.current ? 'on' : 'show') : 'off' }) + '</div>';
     });
     if (state.sending) html += '<div class="chat-msg chat-msg-assistant chat-msg-thinking"><div id="chat-stream-slot"></div></div>';
     doc.getElementById('chat-thread').innerHTML = html;
+    // H's ONE wiring (views/chat.js renderThreadOnly): "Show this answer on the map"
+    AA.wireAnswerBody(doc.getElementById('chat-thread'), { thread: () => state.thread, showOnMap: (i) => state.mapShowAnswer(i) });
     if (typeof state.mapAfterPaint === 'function') state.mapAfterPaint(1, answerSources);
   };
   const ctl = createMapController({
@@ -360,10 +370,11 @@ section('§2 T4 CITATION RECONCILIATION — provisional while streaming, the fin
 // ═════════════════════════════════════════════════════════════════════════
 section('§3 T2 NEVER VISUAL-ONLY — every badge has its Sources row, in every state');
 // ═════════════════════════════════════════════════════════════════════════
-const rowsOf = (root) => root.querySelectorAll('[data-source-n]').map((b) => ({
-  n: Number(b.getAttribute('data-source-n')),
-  title: (b.querySelector('.page-chip-label') || { textContent: '' }).textContent,
-  sub: (b.querySelector('.page-chip-sub') || { textContent: '' }).textContent,
+// Amendment 6 (ASK-4): one-line rows on the kit table (H's sourcesHtml)
+const rowsOf = (root) => root.querySelectorAll('[data-src-row]').map((b) => ({
+  n: Number(b.getAttribute('data-src-row')),
+  title: (b.querySelector('.answer-src-title') || { textContent: '' }).textContent,
+  sub: (() => { const tr = b.closest('tr'); const a = tr ? (tr.querySelectorAll('.answer-src-alone')[0] || tr.querySelectorAll('.answer-src-outside')[0]) : null; return a ? a.textContent : ''; })(),
 }));
 function badgesMatch(w, root) {
   const rows = rowsOf(root);
@@ -420,7 +431,10 @@ function badgesMatch(w, root) {
   w.doc.getElementById('chat-map-close').click();
   ok(!w.ctl.isOpen && !w.doc.getElementById('chat-map'), 'Close takes the map away');
   const closed = rowsOf(w.doc.getElementById('chat-thread'));
-  ok(closed.length === 3 && closed.every((x) => !x.sub), '★ map closed: Sources are all there (no ring, so no ring words)');
+  // Amendment 6 (§0.3): retired by name — "★ map closed: Sources are all there
+  // (no ring, so no ring words)". The layout is read whenever the map is
+  // AVAILABLE, so the closed map's Sources still say "stands alone".
+  ok(closed.length === 3 && closed.filter((x) => x.sub).length === 1, '★ map closed: Sources are all there, and the page that stands alone still says so', JSON.stringify(closed));
   ok(w.doc.activeElement === w.doc.getElementById('chat-map-btn'), 'focus returns to the Map button on close');
 
   // Off: one quiet line where the button was; Sources say the same head as with the map.
@@ -438,10 +452,14 @@ function badgesMatch(w, root) {
   ok(w.opened.some((o) => o.settings), 'its link opens Settings');
   ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 quoted · 5 pages read for this answer/.test(words(offHtml)) && !/Show on the map|not linked/.test(words(offHtml)),
     '★ gate 1: Off, Sources say the SAME head as with the map ("3 quoted · 5 pages read"), and nothing about the map', words(offHtml).slice(0, 200));
-  const offMarkup = A.sourcesHtml(r.sources, r.mentions, Object.assign({ detail: false }, w.state.mapSourcesFor(1, m1, r.sources)));
-  ok(/Map is off · Turn on in Settings/.test(words(offMarkup)), '★ gate a: Off, the quiet line is by the Sources too (seen at any scroll)');
-  ok(offMarkup.replace(/Sources · 3 quoted · 5 pages read for this answer/, 'Sources · 3 pages').replace(/<span class="chp-map-offline"[\s\S]*?<\/button><\/span>/, '') === A.sourcesHtml(r.sources, r.mentions, { detail: false }),
-    'Off: apart from that head the Sources markup is the renderer\'s own (no map slot)');
+  // Amendment 6: retired by name — "★ gate a: Off, the quiet line is by the
+  // Sources too" (`after` is retired; Q3: with the map Off the Sources ⓘ says
+  // there is no stands-alone, views/chat.js) and "Off: apart from that head the
+  // Sources markup is the renderer's own" — re-pointed: Off claims nothing the
+  // map would back (no stands-alone, no links, no colour, no "on the map").
+  const offMap = (w.state.mapSourcesFor(1, m1, r.sources) || {}).map || {};
+  ok(!('unlinked' in offMap) && !('linksIn' in offMap) && !('numClass' in offMap) && !offMap.current && !('after' in offMap) && !('show' in offMap),
+    'Off: the Sources options carry no map claim (no stands alone, no links column, no colour, no Show on the map)', Object.keys(offMap).join(','));
   serverSetting = { mode: 'auto', mapOpen: false, tier: null };
   w.ctl.destroy();
 }
@@ -463,6 +481,8 @@ function extract(source, name) {
 }
 const extractConst = (source, name) => new RegExp(`(?:^|\\n)const ${name} = [^\\n]*;`).exec(source)[0].trim();
 const CM = await import(url('src/public/next/views/chat/model.js'));
+const KIT_BTN = await import(url('src/public/next/shared/button.js'));
+const SAVE_MENU = await import(url('src/public/next/views/chat/save-menu.js'));
 const { identitySlotClass } = await import(url('src/public/next/shared/sidebar.js'));
 const { ageWordsFor } = await import(url('src/public/next/shared/age-ticker.js'));
 const { fmtTokens } = await import(url('src/public/next/shared/format.js'));
@@ -474,17 +494,18 @@ function paintMain(state, pro) {
   const src = 'let myMountToken = 1;\n' +
     ['COMPILE_MIN_USER_MESSAGES', 'CHAT_INFO', 'PROMPT_HISTORY_MESSAGES'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
     ['renderCompileButtonHtml', 'compileTurnCounts', 'compileCaptionText', 'compileControlHtml', 'activeConversationRow',
-      'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
+      'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'questionLineFor', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn renderMain;';
   new Function('document', 'state', 'isCurrentMount', 'setMain', 'escapeHtml', 'icon', 'renderViewHeader', 'gatedLoader', 'bootGate',
     'emptyCard', 'navigate', 'renderComposerHtml', 'wireComposer', 'renderThreadOnly', 'tickAgesNow', 'startCompile',
     'reportAsyncActionFailure', 'onThreadCitationClick', 'identitySlotClass', 'ageWordsFor', 'explainerHtml',
-    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', src)(
+    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', 'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts', src)(
     { getElementById: () => null }, Object.assign({ booted: true, loadError: null, compileBusy: false, compilePct: 0, compileKeyAttrs: '', compileKeyLineHtml: '',
       conversations: [{ id: 'conv-1', domain: D, title: 'Early machines', createdAt: '2026-12-01T10:00:00.000Z' }] }, state),
     () => true, (h) => { html = h; }, esc, () => '<svg></svg>', () => '', () => '', null,
     () => '', () => {}, () => '<div class="composer-stub"></div>', () => {}, () => {}, () => 0, () => {}, () => {}, () => {},
-    identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, CM.proHeadSentence, fmtTokens)(1);
+    identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, CM.proHeadSentence, fmtTokens,
+    CM.proHeadLine, KIT_BTN.infoTip, SAVE_MENU.saveTriggerHtml, null, null, () => {})(1);
   return html;
 }
 {
@@ -508,16 +529,22 @@ function paintMain(state, pro) {
   const faults = pageParityFaults({ simpleTabs: simple, proTabs: pro });
   ok(faults.length === 0, '★ every warning, state and outcome Pro shows is in Simple (pageParityFaults)', faults.join('\n'));
   ok(/id="chat-map-btn"/.test(simple.head) && /id="chat-map-btn"/.test(pro.head), '★ the REAL head draws the Map button in both modes, before Save to wiki');
-  ok(simple.head.indexOf('chat-map-btn') < simple.head.indexOf('Save to wiki'), 'the Map button sits before Save to wiki');
+  ok(simple.head.indexOf('chat-map-btn') < simple.head.indexOf('chat-compile-btn'), 'the Map button sits before Save ▾');
   const sw = words(simple.map + simple.thread);
   ok(/Running lighter on this computer/.test(sw), '★ Simple: the grey tier line (a state of this computer, CN-1)');
   ok(/markerShape|kit-mk-off/.test(simple.map) && !/kit-mk-needs-you|attention/.test(simple.map), 'the tier line is the off/unknown ○, never amber (CN-17)');
-  ok(/not linked to the other quoted pages/.test(sw), '★ Simple: the unlinked words (honest data, both modes)');
+  ok(sw.includes(MM.SOURCES_WORDS.unlinked), '★ Simple: the stands-alone words (honest data, both modes)');
   const pw = words(pro.thread);
-  ok(/linked from 135 pages/.test(pw) && !/linked from/.test(sw), '★ Pro adds "linked from N pages" per source (data only)');
-  ok(!/linked from 140 pages/.test(pw) && /linked from 5 pages/.test(pw), '★ "linked from N pages" is the pages linking TO it (linksIn 135), never its neighbours both ways (degree 140)');
-  ok(/Also read · 2 pages/.test(pw) && /Ada Lovelace/.test(pw) && !/Also read/.test(sw), '★ Pro adds "Also read · 2 pages", the read-not-quoted pages by name');
-  ok(/concepts\/punched-card\.md/.test(pw) && /page-chip-meta/.test(pro.thread), 'Pro shows each source\'s type and file');
+  // Amendment 6 (ASK-4/ASK-5/ASK-8): retired by name and re-pointed —
+  // "★ Pro adds 'linked from N pages'" and "…pages linking TO it…" become the
+  // Pro column "pages linking here"; "★ Pro adds 'Also read · 2 pages'" is the
+  // read row in BOTH modes ("2 more pages read, not quoted ›", the drawer
+  // names them); "Pro shows each source's type and file" is the kind column,
+  // with no path on the face.
+  ok(/pages linking here/.test(pw) && />135</.test(pro.thread) && !/pages linking here/.test(sw), '★ Pro adds the "pages linking here" column (data only)');
+  ok(!/>140</.test(pro.thread) && />5</.test(pro.thread), '★ "pages linking here" counts the pages linking TO it (linksIn 135), never its neighbours both ways (degree 140)');
+  ok(/2 more pages read, not quoted/.test(pw) && /2 more pages read, not quoted/.test(sw), '★ the read row says "2 more pages read, not quoted" in both modes');
+  ok(/class="answer-src-kind">entity</.test(pro.thread) && !/>concepts\/punched-card\.md</.test(pro.thread), 'Pro shows each source\'s kind as a column, and no path on the face');
   // CONTROL: the guard can fire on the map's band.
   const planted = pro.map.replace('</header>', '<p class="chp-map-warn">Planted only in Pro</p></header>');
   ok(pageParityFaults({ simpleTabs: simple, proTabs: Object.assign({}, pro, { map: planted }) }).some((f) => /Planted only in Pro/.test(f)),
@@ -536,11 +563,12 @@ section('§5 THE SETTING — remembered on this computer; the new tag; Off');
   ok(w.state.mapButtonHtml === '', 'before the setting is read the first time, no button is guessed (the kept value starts Off)');
   await w.ctl.load();
   const b = w.doc.getElementById('chat-map-btn');
-  ok(!!b && /new/.test(b.textContent) && b.getAttribute('aria-pressed') === 'false', 'Auto, never opened: the Map button with its neutral "new" word, not pressed');
+  ok(!!b && /new/.test((b.closest('.chp-map-entry') || b).textContent) && b.getAttribute('aria-pressed') === 'false' && /Show the map/.test(b.textContent),
+    'Auto, never opened: "Show the map" with its neutral "new" word beside it, not pressed');
   b.click();
   await flush();
   ok(posts.some((p) => p.mapOpen === true), '★ opening remembers Map on for this computer (POST {mapOpen: true})');
-  ok(!/new/.test(w.doc.getElementById('chat-map-btn').textContent) && w.doc.getElementById('chat-map-btn').getAttribute('aria-pressed') === 'true',
+  ok(!/new/.test((w.doc.getElementById('chat-map-btn').closest('.chp-map-entry') || w.doc.getElementById('chat-map-btn')).textContent) && w.doc.getElementById('chat-map-btn').getAttribute('aria-pressed') === 'true' && /Hide the map/.test(w.doc.getElementById('chat-map-btn').textContent),
     'the first open retires "new"; the button is pressed');
   ok(w.doc.documentElement.hasAttribute('data-no-sidebar') && w.doc.documentElement.getAttribute('data-chat-map') === 'split',
     'split view: the conversation list folds away while the map is open (B1)');
@@ -858,8 +886,9 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   await askOnce(w);
   const band = words(w.doc.querySelector('.chp-map-headhost').innerHTML);
   ok(/1 quoted page is not on the map yet/.test(band), '★ F5: a quoted page newer than the map is said, not silently left out', band);
-  ok(/class="page-chip-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML), '★ gate 7: beside the map each Sources number wears the domain\'s colour (the map\'s)');
-  ok(/numbers in Early Computing’s colour, as on the map/.test(words(w.doc.getElementById('chat-thread').innerHTML)), '★ gate d: and the Sources carry that colour\'s one key');
+  ok(/class="answer-src-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML), '★ gate 7: beside the map each Sources number wears the domain\'s colour (the map\'s)');
+  // Amendment 6 (ASK-8): retired by name — "★ gate d: and the Sources carry
+  // that colour's one key" (the key line moved into the Sources ⓘ).
   ok(W2.legend({ view: 'connect', bridge: 1 }).some((e) => e.text.includes(W2.CONNECT.sameName)), '★ gate e: the legend and Connect\'s list say a crossing in the same words (one mark)');
   LAYOUT.nodes.splice(2, 0, gone); LAYOUT.nodes.pop();
   w.ctl.destroy();
@@ -887,8 +916,12 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   const lastS = () => lastSettle(w.stage).map((c) => c.n + '=' + c.ref.path).join(',');
   ok(lastS() === '1=entities/analytical-engine.md', 'the map shows the latest answer (an older record, no read list: rebuilt from its citations)', lastS());
   const thread = w.doc.getElementById('chat-thread');
-  const shows = thread.querySelectorAll('[data-map-show]');
-  ok(shows.length === 1 && shows[0].closest('[data-msg-index]').getAttribute('data-msg-index') === '1', '★ CN-21: "Show on the map" is on the EARLIER answer while the map is open (and the shown one is marked instead)');
+  // Amendment 6 (ASK-7/ASK-18): every answer has its map button; the earlier
+  // one says "Show this answer on the map", the shown one is PRESSED.
+  const shows = thread.querySelectorAll('[data-ans-map][aria-pressed="false"]');
+  const pressed = thread.querySelectorAll('[data-ans-map][aria-pressed="true"]');
+  ok(shows.length === 1 && shows[0].closest('[data-msg-index]').getAttribute('data-msg-index') === '1' && pressed.length === 1 && /This answer is on the map ✓/.test(pressed[0].textContent),
+    '★ CN-21: "Show this answer on the map" is on the EARLIER answer while the map is open, and the shown one is pressed ("This answer is on the map ✓")');
   ok(/class="answer-sources is-on-map"/.test(thread.innerHTML), 'the answer on the map is marked in the thread');
   const band0 = w.doc.querySelector('.chp-map-headhost').innerHTML;
   ok(/id="chat-map-history"/.test(band0) && /role="combobox"/.test(band0) && /aria-label="Answers in this chat"/.test(band0), '★ CN-21: the band lists the answers of this chat (the kit\'s listbox: keyboard, screen reader)');
@@ -912,15 +945,15 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   w.paint(); await flush(); w.paint(); await flush();
   const after = w.stage.calls.map((c) => c[0]);
   ok(after.includes('showBrain') && !after.includes('settle') && !after.includes('beginAnswer'), '★ owner (b): Clear the map clears the answer, and the thread\'s repaints never put it back (no settle after)', after.join(','));
-  const showsC = w.doc.getElementById('chat-thread').querySelectorAll('[data-map-show]');
-  ok(showsC.length === 2 && !/is-on-map/.test(w.doc.getElementById('chat-thread').innerHTML), '★ owner (b): after Clear the map EVERY answer offers "Show on the map", none is marked as on the map', showsC.length);
+  const showsC = w.doc.getElementById('chat-thread').querySelectorAll('[data-ans-map][aria-pressed="false"]');
+  ok(showsC.length === 2 && !/is-on-map/.test(w.doc.getElementById('chat-thread').innerHTML), '★ owner (b): after Clear the map EVERY answer offers "Show this answer on the map", none is pressed', showsC.length);
   ok(!/pages read, \d+ quoted/.test(bandW()) && /id="chat-map-history"/.test(w.doc.querySelector('.chp-map-headhost').innerHTML) && !!w.doc.getElementById('chat-map-latest'), '★ owner (b): the band says no answer is on the map, and keeps the answers list and Back to latest', bandW());
   showsC[1].click(); await flush();
   ok(lastS() === '1=entities/analytical-engine.md', 'Show on the map puts an answer back after a clear', lastS());
   // the stage's own "Clear the map" (a host without head:false) reaches the same function
   ok(typeof w.stage.opts.onClearMap === 'function', 'the stage is told how to clear through Ask (onClearMap)');
   w.stage.calls.length = 0; w.stage.opts.onClearMap(); w.paint(); await flush();
-  ok(w.stage.calls.some((c) => c[0] === 'showBrain') && !w.stage.calls.some((c) => c[0] === 'settle') && w.doc.getElementById('chat-thread').querySelectorAll('[data-map-show]').length === 2, '★ owner (b): onClearMap clears the same way (band and Sources follow)');
+  ok(w.stage.calls.some((c) => c[0] === 'showBrain') && !w.stage.calls.some((c) => c[0] === 'settle') && w.doc.getElementById('chat-thread').querySelectorAll('[data-ans-map][aria-pressed="false"]').length === 2, '★ owner (b): onClearMap clears the same way (band and Sources follow)');
   // F9: the selection card's price follows the composer
   w.stage.calls.length = 0;
   ok(typeof w.state.mapPriceChanged === 'function', 'Ask hands the composer a hook for a new model (mapPriceChanged)');
@@ -934,7 +967,7 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   const W3 = await import(url('src/public/next/shared/constellation/model.js'));
   const h = A.sourcesHtml(many, [], { detail: false, map: { head: 'Sources · 30 quoted', foldAfter: W3.SOURCES_FIRST, words: MM.SOURCES_WORDS } });
   const doc3 = makeDocument('<div id="x">' + h + '</div>');
-  const rowsAll = doc3.querySelectorAll('[data-source-n]').map((b) => Number(b.getAttribute('data-source-n')));
+  const rowsAll = doc3.querySelectorAll('[data-src-row]').map((b) => Number(b.getAttribute('data-src-row')));
   ok(rowsAll.length === 30 && rowsAll.every((n, k) => n === k + 1), '★ CN-20: all 30 quoted pages are in Sources, in order (never hidden from the list)', rowsAll.length);
   // retired pin (fix round 4, F7): the page-private '<details class="answer-sources-fold"><summary>…' — the fold is now the kit's cur-fold
   ok(/<details class="cur-fold answer-sources-fold"[^>]*>\s*<summary class="cur-fold-summary">[\s\S]*?<span class="cur-fold-label">and 18 more quoted pages<\/span>/.test(h), '★ CN-20: after the first 12 the rest fold under "and 18 more quoted pages" — the kit\'s ONE fold (cur-fold), not a page-private <details>', h.slice(h.indexOf('<details'), h.indexOf('<details') + 200));
@@ -942,7 +975,8 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   const unl = new Set(['entities/p20.md', 'entities/p25.md', 'entities/p3.md']);
   const hu = A.sourcesHtml(many, [], { detail: false, map: { head: 'x', foldAfter: W3.SOURCES_FIRST, unlinked: unl, words: MM.SOURCES_WORDS } });
   const summ = hu.slice(hu.indexOf('<summary'), hu.indexOf('</summary>'));
-  ok(/data-never-pro[^>]*>2 not linked to the other quoted pages</.test(summ), '★ F7: "2 not linked to the other quoted pages" is on the fold\'s own line (the two folded rows that say it), outside the fold', summ);
+  // F7 re-worded (Amendment 6 §5): the fold's own line counts "stands alone"
+  ok(new RegExp('data-never-pro[^>]*>2 ' + MM.SOURCES_WORDS.unlinked + '<').test(summ), '★ F7: "2 ' + MM.SOURCES_WORDS.unlinked + '" is on the fold\'s own line (the two folded rows that say it), outside the fold', summ);
   ok(!/answer-sources-fold/.test(A.sourcesHtml(many.slice(0, 13), [], { detail: false, map: { head: 'x', foldAfter: 12, words: MM.SOURCES_WORDS } })), 'a list barely over the first rows is not folded (no fold for one or two)');
   // F7 through the REAL controller: the fold is the kit's (section.js renderFoldRow, with its chevron) and stays open across repaints
   {
@@ -1111,7 +1145,7 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     citationTitles: { 'entities/eniac.md': 'ENIAC', 'concepts/punched-card.md': 'Punched Card', 'entities/analytical-engine.md': 'Analytical Engine', 'entities/ada-lovelace.md': 'Ada Lovelace' },
     pinned: { count: 2, full: 2, part: 0, titleOnly: 0, notSent: 0, titleOnlyPaths: [], outside: [{ path: 'entities/analytical-engine.md', earlier: true }, { path: 'entities/ada-lovelace.md', earlier: false }] } };
   w.state.thread.push(pinnedQ, pinnedA);
-  const rowOf = (html, title) => { html = html.slice(html.indexOf('data-msg-index="3"') === -1 ? 0 : html.indexOf('data-msg-index="3"')); const m = new RegExp('<button[^>]*data-source-n[^>]*>(?:(?!</button>).)*' + title + '(?:(?!</button>).)*</button>').exec(html); return m ? words(m[0]) : ''; };
+  const rowOf = (html, title) => { html = html.slice(html.indexOf('data-msg-index="3"') === -1 ? 0 : html.indexOf('data-msg-index="3"')); const m = new RegExp('<tr[^>]*>(?:(?!</tr>).)*data-src-row(?:(?!</tr>).)*' + title + '(?:(?!</tr>).)*</tr>').exec(html); return m ? words(m[0]) : ''; };
   const capture = (pro) => { w.setPro(pro); w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
     return { thread: w.doc.getElementById('chat-thread').innerHTML, map: w.doc.querySelector('.chp-map-headhost').innerHTML }; };
   const simple = capture(false);
@@ -1129,7 +1163,7 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   // T18: "Show on the map" on the pinned answer brings its selection back
   w.stage.calls.length = 0;
   w.ctl.close(); w.paint();
-  const show = w.doc.getElementById('chat-thread').querySelector('[data-msg-index="3"] [data-map-show]');
+  const show = w.doc.getElementById('chat-thread').querySelector('[data-msg-index="3"] [data-ans-map]');
   show.click(); await settle();
   const set = w.stage.calls.filter((c) => c[0] === 'setSelection').pop();
   ok(set && set[1].join() === [D + ':entities/eniac.md', D + ':concepts/punched-card.md'].join() && /2 pages from the map/.test(words(w.doc.getElementById('chat-sel').innerHTML)),
@@ -1149,8 +1183,34 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§13 KEEP (CN-26) — the menu priced per shape; Save through the existing compile; k2; Save this view; Copy');
+section('§13 KEEP (CN-26) through SAVE ▾ (Amendment 6, ASK-2) — each shape priced; Save through the existing compile; k2; Save this view; Copy');
 // ═════════════════════════════════════════════════════════════════════════
+// Retired by name (Amendment 6 §5): "the band has Keep ▾" and "Esc closes the
+// Keep menu and gives focus back to Keep". Keep left the map band: Save ▾ in
+// Ask's head (views/chat/save-menu.js) is the ONE door, map open, closed or
+// Off; its menu reads what the map knows through `state.map*`.
+const SAVE6 = await import(url('src/public/next/views/chat/save-menu.js'));
+function mountSave(w) {
+  w.doc.getElementById('chat-head').insertAdjacentHTML('beforeend', SAVE6.saveTriggerHtml({}));
+  const sm = SAVE6.createSaveMenu({
+    state: w.state,
+    domainName: () => 'Early Computing',
+    quoted: () => w.state.mapQuotedNow(),
+    mapOpen: () => w.state.mapIsOpen(),
+    canSaveView: () => w.state.mapCanSaveView(),
+    viewNote: () => w.state.mapViewNote(),
+    views: () => w.state.mapViews(),
+    saveView: () => w.state.mapSaveView(),
+    restoreView: (id) => w.state.mapRestoreView(id),
+    copyText: () => w.state.mapCopyText(),
+    writeClipboard: (t) => { w.opened.push({ clip: t }); return Promise.resolve(); },
+    keepCompile: (shape) => { w.state.mapBeginKeep(shape); w.opened.push({ keep: shape }); return Promise.resolve(); },
+    askFirst: (shape) => { w.opened.push({ askFirst: shape }); },
+    runLineHtml: () => '',
+  });
+  w.doc.getElementById('view-root').addEventListener('click', (e) => sm.onClick(e));
+  return sm;
+}
 {
   store.clear(); estAsks.length = 0; viewPuts.length = 0;
   serverSetting = { mode: 'auto', mapOpen: false, tier: null, layers: { on: { titles: true, links: 'all', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } } };
@@ -1158,36 +1218,33 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   await w.ctl.load(); w.ctl.open(); await settle();
   await askOnce(w);
   const band = () => w.doc.querySelector('.chp-map-headhost');
-  ok(!!band().querySelector('#chat-map-keep-btn') && /Keep/.test(words(band().querySelector('#chat-map-keep-btn').outerHTML)), 'the band has Keep ▾');
-  band().querySelector('#chat-map-keep-btn').click();
+  ok(!band().querySelector('#chat-map-keep-btn') && !/Keep/.test(words(band().innerHTML)), 'Keep left the map band (Save ▾ in Ask\'s head is the one door)');
+  const sm = mountSave(w);
+  w.doc.getElementById('chat-compile-btn').click();
   await settle();
-  const menu = () => w.doc.getElementById('chat-map-keep');
-  ok(!!menu() && estAsks.slice().sort().join() === 'full,research-page', '★ the menu asks the compile estimate for EACH shape (GET /api/compile/estimate?shape=…)', estAsks.join());
+  const menu = () => w.doc.getElementById('chat-save-menu');
+  ok(!!menu() && estAsks.slice().sort().join() === 'full,research-page', '★ Save ▾ asks the compile estimate for EACH shape (GET /api/compile/estimate?shape=…)', estAsks.join());
   const mw = words(menu().outerHTML);
-  ok(mw.includes('One research page') && mw.includes(costTextOf({ usd: 0.004 })) && mw.includes(costTextOf({ low: 0.01, high: 0.02 })), '★ k1: both shapes priced (each from its own estimate)', mw);
-  const save = () => menu().querySelector('#chat-keep-save');
-  ok(/Save to Early Computing/.test(words(save().outerHTML)) && save().getAttribute('data-kit-cost') === '≈ $0.004', '★ k1: the ONE priced button "Save to Early Computing · ≈ $0.004" (the chosen shape)');
-  ok((mw.match(/free/g) || []).length >= 2 && /Save this view/.test(mw) && /Copy as Markdown/.test(mw), 'Save this view and Copy as Markdown are each said free');
+  const full = () => menu().querySelector('[data-save-shape="full"]');
+  const research = () => menu().querySelector('[data-save-shape="research-page"]');
+  ok(/Save to Early Computing/.test(words(full().outerHTML)) && full().getAttribute('data-kit-cost') === costTextOf({ low: 0.01, high: 0.02 }) && full().getAttribute('data-kit-btn') === 'primary',
+    '★ owner Q1: with no question about selected pages the default is the whole conversation — "Save to Early Computing" first, priced on its face', full().outerHTML.slice(0, 300));
+  ok(research().getAttribute('data-kit-cost') === costTextOf({ usd: 0.004 }) && /Save one research page/.test(words(research().outerHTML)), '★ the other shape is one choice away, priced from ITS estimate');
+  ok(/Save this view/.test(mw) && /Copy as Markdown/.test(mw) && (mw.match(/free/g) || []).length >= 2, 'Save this view (map open) and Copy as Markdown are each said free');
   {
-    // parity over the Keep menu in both modes (prices, refusals and outcomes are never Pro-only)
-    const bandOf = (pro) => { w.setPro(pro); w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {}); return { band: band().innerHTML }; };
-    const ks = bandOf(false); const kp = bandOf(true);
-    ok(/chat-map-keep/.test(ks.band) && pageParityFaults({ simpleTabs: ks, proTabs: kp }).length === 0, '★ parity: the Keep menu (both prices, the priced button, "free") is the same in Simple and Pro', pageParityFaults({ simpleTabs: ks, proTabs: kp }).join('\n'));
-    w.setPro(false); w.paint();
+    // parity over the menu in both modes (prices, refusals and outcomes are never Pro-only)
+    const ks = { m: menu().outerHTML };
+    w.setPro(true); sm.paint();
+    const kp = { m: menu().outerHTML };
+    ok(pageParityFaults({ simpleTabs: ks, proTabs: kp }).length === 0 && ks.m === kp.m, '★ parity: Save ▾\'s menu (both prices, "free") is the same in Simple and Pro', pageParityFaults({ simpleTabs: ks, proTabs: kp }).join('\n'));
+    w.setPro(false);
   }
-  menu().querySelector('[data-keep-shape="full"]').click();
-  ok(save().getAttribute('data-kit-cost') === costTextOf({ low: 0.01, high: 0.02 }), '★ choosing "Research page + new topic pages" re-prices the button');
-  menu().querySelector('[data-keep-shape="research-page"]').click();
-  save().click(); await settle();
-  ok(w.opened.some((x) => x.keep === 'research-page'), '★ §4: Save goes through the EXISTING compile (keepCompile → runCompile), with the chosen shape');
-  // k2: the compile's done → the research page's outcome card
-  // (the controller pairs `done` with the Save it started — views/chat.js runCompile
-  // calls state.mapCompileDone(final) before keepCompile's promise settles)
-  band().querySelector('#chat-map-keep-btn').click(); await settle();
-  const research = { path: 'summaries/research-early-machines.md', title: 'Research — Early machines', linksTo: ['entities/eniac.md', 'concepts/punched-card.md'], notLinked: [{ path: 'entities/analytical-engine.md', reason: 'not-linked' }] };
-  // drive keepSave → compileDone the way views/chat.js runCompile does
-  const done = { type: 'done', title: 'x', changes: [{ canonPath: research.path, status: 'created' }], spent: { usd: 0.004 }, research };
-  menu().querySelector('#chat-keep-save').click();
+  research().click(); await settle();
+  ok(w.opened.some((x) => x.keep === 'research-page') && !menu(), '★ §4: a press saves through the EXISTING compile (keepCompile → runCompile) with that shape — no confirm dialog (owner Q1)');
+  // k2: the compile's done → the research page's outcome card (Save ▾ told the
+  // map which shape it saved: state.mapBeginKeep)
+  const researchPage = { path: 'summaries/research-early-machines.md', title: 'Research — Early machines', linksTo: ['entities/eniac.md', 'concepts/punched-card.md'], notLinked: [{ path: 'entities/analytical-engine.md', reason: 'not-linked' }] };
+  const done = { type: 'done', title: 'x', changes: [{ canonPath: researchPage.path, status: 'created' }], spent: { usd: 0.004 }, research: researchPage };
   const cardHtml = w.state.mapCompileDone(done);
   ok(/Saved to Early Computing in Your brain · 1 page · cost \$0\.004/.test(words(cardHtml)), '★ k2: "Saved to Early Computing in Your brain · 1 page · cost $0.004"', words(cardHtml));
   ok(/Links 2 pages · added to the index · joins the map in a moment/.test(words(cardHtml)), '★ §6 Q3: "joins the map in a moment" while the stage does not hold the page');
@@ -1200,28 +1257,26 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   ok(/summaries\/research-early-machines\.md/.test(words(cardPro)), '★ §4: the raw file path only in Pro');
   const cardSimple = (() => { w.setPro(false); w.paint(); return w.doc.querySelector('[data-keep-card]').outerHTML; })();
   ok(pageParityFaults({ simpleTabs: { c: cardSimple }, proTabs: { c: cardPro } }).length === 0, 'parity: the outcome, its cost and its links are the same in Simple');
-  ok(w.stage.calls.some((c) => c[0] === 'markNew' && c[1] === D + ':' + research.path), '★ CN-26.1: the stage is told to mark the new page (markNew)');
-  // the stage says the page reached the map → "on the map now"
-  w.stage.held = { domain: D, label: 'Early Computing', path: research.path, title: research.title, kind: 'summary' };
-  w.stage.opts.onNewPlaced({ domain: D, path: research.path });
+  ok(w.stage.calls.some((c) => c[0] === 'markNew' && c[1] === D + ':' + researchPage.path), '★ CN-26.1: the stage is told to mark the new page (markNew)');
+  w.stage.held = { domain: D, label: 'Early Computing', path: researchPage.path, title: researchPage.title, kind: 'summary' };
+  w.stage.opts.onNewPlaced({ domain: D, path: researchPage.path });
   await settle();
   ok(/on the map now/.test(words(w.doc.querySelector('[data-keep-card]').outerHTML)),
     '★ §6 Q3: once the stage holds the page (onNewPlaced): "on the map now"', words(w.doc.querySelector('[data-keep-card]').outerHTML));
   ok(/on the map now/.test(w.state.thread[w.state.thread.length - 1].html), 'and the thread\'s own copy of the card says it too (a repaint keeps it)');
   w.doc.querySelector('[data-keep-open]').click();
-  ok(w.opened.some((x) => x.ref && x.ref.path === research.path), 'Open reads the research page in the reader');
+  ok(w.opened.some((x) => x.ref && x.ref.path === researchPage.path), 'Open reads the research page in the reader');
   // Save this view → PUT the WHOLE list; restore it
   w.stage.opts.onSelectionChange({ refs: SEL3.slice(0, 2), origin: 'map-lasso' });
   w.state.conversationViews = { id: 'conv-1', views: [{ id: 'old', name: 'View 1', answerIndex: null, selection: [], layers: { on: {} }, savedAt: '2026-12-01T00:00:00.000Z' }] };
-  if (!menu()) band().querySelector('#chat-map-keep-btn').click();
-  menu().querySelector('#chat-keep-view').click(); await settle();
+  if (!menu()) sm.toggle(true);
+  menu().querySelector('#chat-keep-view').click(); await settle(); await settle();
   const put = viewPuts.pop();
   ok(put && put.url === '/api/chat/' + D + '/conv-1/views' && put.body.views.length === 2 && put.body.views[0].id === 'old', '★ CN-26.2: Save this view PUTs the WHOLE list (the old view kept)', JSON.stringify(put && put.body));
   const nv = put.body.views[1];
   ok(JSON.stringify(nv.selection) === JSON.stringify([D + ':entities/eniac.md', D + ':concepts/punched-card.md']) && !!(nv.layers && nv.layers.on) && nv.layers.on.links === 'all' && Number.isInteger(nv.answerIndex) && nv.camera.key === 'k1' && /^[0-9a-f-]{36}$/.test(nv.id),
     '★ T17: the view keeps the selection, the layers, the answer and the camera with its layout key', JSON.stringify(nv));
-  ok(/View saved with this chat/.test(words(menu().outerHTML)), 'the outcome is said');
-  // restore: the selection, the layers, the camera (exact on the same layout)
+  ok(/View saved with this chat/.test(words(menu().outerHTML)), 'the outcome is said in the menu');
   w.stage.opts.onSelectionChange({ refs: [], origin: null });
   w.stage.calls.length = 0;
   menu().querySelector('[data-keep-restore="' + nv.id + '"]').click(); await settle();
@@ -1230,20 +1285,18 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   const rc = w.stage.calls.filter((c) => c[0] === 'setCamera').pop();
   ok(rs && rs[1].join() === nv.selection.join() && rl && rl[1] && rl[1].on && rl[1].on.links === 'all' && rc && rc[1].key === 'k1', '★ T17: a saved view restores the selection, the layers and the camera', JSON.stringify([rs, rl, rc]));
   ok(/2 pages from the map/.test(words(w.doc.getElementById('chat-sel').innerHTML)), 'and the chip says the restored selection');
-  // a different layout: the camera is not exact → the host fits
   w.stage.cam = { key: 'k2', pos: [0, 0, 1], target: [0, 0, 0] };
   w.state.conversationViews.views.push({ id: 'v3', name: 'brain', answerIndex: null, selection: [], layers: { on: {} }, camera: { key: 'k1', pos: [1, 1, 1], target: [0, 0, 0] } });
-  band().querySelector('#chat-map-keep-btn').click(); if (!menu()) band().querySelector('#chat-map-keep-btn').click();
+  if (!menu()) sm.toggle(true);
   w.stage.calls.length = 0;
   menu().querySelector('[data-keep-restore="v3"]').click(); await settle();
   ok(w.stage.calls.some((c) => c[0] === 'setCamera') && w.stage.calls.some((c) => c[0] === 'wholeView'), '★ T17: another layout key → setCamera refuses and the map fits instead');
-  // Esc closes the Keep menu first, focus back on Keep
-  if (!menu()) band().querySelector('#chat-map-keep-btn').click();
-  w.doc.getElementById('chat-map-keep').querySelector('#chat-keep-copy').focus();
-  w.doc.keydown('Escape');
-  ok(!menu() && w.doc.activeElement && w.doc.activeElement.id === 'chat-map-keep-btn', 'Esc closes the Keep menu and gives focus back to Keep');
+  // Esc closes Save ▾'s menu first, focus back on Save
+  if (!menu()) sm.toggle(true);
+  const esc = { key: 'Escape', preventDefault() {}, stopPropagation() {} };
+  ok(sm.onKey(esc) === true && !menu() && w.doc.activeElement && w.doc.activeElement.id === 'chat-compile-btn', 'Esc closes Save ▾\'s menu and gives focus back to Save');
   // Copy as Markdown: free, here
-  if (!menu()) band().querySelector('#chat-map-keep-btn').click();
+  sm.toggle(true);
   menu().querySelector('#chat-keep-copy').click(); await settle();
   const clip = w.opened.filter((x) => x.clip).pop();
   ok(clip && /\[\[eniac\]\]/.test(clip.clip) && /^# /.test(clip.clip) && /Copied to the clipboard/.test(words(menu().outerHTML)), '★ CN-26.3: Copy as Markdown writes [[links]] to the clipboard and says so');
@@ -1254,8 +1307,9 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   wm.state.domains[0].readonly = true;
   await wm.ctl.load(); wm.ctl.open(); await settle();
   await askOnce(wm);
-  wm.doc.querySelector('#chat-map-keep-btn').click(); await settle();
-  ok(wm.doc.querySelector('#chat-keep-view').hasAttribute('disabled') && /read-only domain: views cannot be saved here/.test(words(wm.doc.getElementById('chat-map-keep').outerHTML)), '★ a mirror chat: Save this view is not offered, and the reason is said');
+  const smm = mountSave(wm);
+  smm.toggle(true); await settle();
+  ok(wm.doc.querySelector('#chat-keep-view').hasAttribute('disabled') && /read-only domain: views cannot be saved here/.test(words(wm.doc.getElementById('chat-save-menu').outerHTML)), '★ a mirror chat: Save this view is not offered, and the reason is said');
   wm.ctl.destroy();
 }
 

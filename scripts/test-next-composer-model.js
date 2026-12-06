@@ -3426,7 +3426,9 @@ section('§15  THE RE-ASK CAVEAT — a claim about what the second model will se
   ok(PROMPT_HISTORY_MESSAGES === 20,
     '§15a chat.js pins the prompt window at 20 messages (literal, not read from the code under test)');
   const brainChat = readFileSync(path.join(ROOT, 'src/brain/chat.js'), 'utf8');
-  ok(/conversation\.messages\.slice\(-20\)/.test(brainChat),
+  // Amendment 6 (I): the slice names its constant, HISTORY_MAX_MESSAGES = 20.
+  ok(/conversation\.messages\.slice\(-20\)/.test(brainChat) ||
+    (/conversation\.messages\.slice\(-HISTORY_MAX_MESSAGES\)/.test(brainChat) && /HISTORY_MAX_MESSAGES = 20\b/.test(brainChat)),
     '§15a …and src/brain/chat.js STILL slices the last 20 — if this goes red the two ' +
     'have drifted and the dialog\'s sentence is wrong again; change both, never one');
 

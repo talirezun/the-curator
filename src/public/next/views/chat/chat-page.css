@@ -370,6 +370,7 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
   --ask-head-h: 0px;
   --ask-composer-h: 0px;
   --app-banner-h: 0px;
+  --chp-band-h: 120px;
 }
 
 /* ASK-11: the column follows ITS OWN width, never the window's. Under 640 px
@@ -507,7 +508,7 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 
 /* ASK-13: the full-screen panel sits BELOW the tool bar row, never over the
    breadcrumb; "Hide list" leaves a tab; the cost at its foot */
-:root[data-chat-map="full"] .chp-map-panel:not(.chp-map-connect) { top: calc(var(--chp-band-h, 120px) + 52px); max-height: calc(100% - var(--chp-band-h, 120px) - 80px); }
+:root[data-chat-map="full"] .chp-map-panel:not(.chp-map-connect) { top: calc(var(--chp-band-h) + 52px); max-height: calc(100% - var(--chp-band-h) - 80px); }
 .chp-map-panel-hide { display: flex; justify-content: flex-end; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0 0; float: right; }
 .chp-map-panel-min { width: auto; padding: var(--space-3); }
 .chp-map-panel-foot {

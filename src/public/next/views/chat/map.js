@@ -1244,7 +1244,7 @@ export function createMapController(deps) {
     // again — else the band covers Move · Select (s3)
     if (host.offsetHeight !== hBefore) call('resize');
     // ASK-13: the full-screen panel sits below the band and the tool bar row
-    if (el) el.style.setProperty('--chp-band-h', host.offsetHeight + 'px');
+    if (el && el.style && typeof el.style.setProperty === 'function') el.style.setProperty('--chp-band-h', host.offsetHeight + 'px');
     if (focusId) { const f = document.getElementById(focusId); if (f) f.focus({ preventScroll: true }); }
     else if (focusSel) { const f = host.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
   }
