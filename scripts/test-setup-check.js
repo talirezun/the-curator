@@ -1170,6 +1170,9 @@ section('§20 v4.13.0 (N-6, N-7, §1.5): the Claude app row, the Claude Code row
     const cc3 = r3.tools.find((t) => t.id === 'claude-code');
     ok(cc3 && cc3.shownBecause === 'found', 'its own setup found → emitted, shownBecause found', cc3 && cc3.shownBecause);
   } else ok(true, '(fixture HOME has no Claude Code entry — found case covered by the cross-check below)');
+  // Cold gate 2: a harness used here with no settings file and no save still has its row.
+  const r5 = S.collectProjectSetup({ ...base, rowOfPair: () => 'claude-code', usedHere: ['codex'] });
+  ok(r5.tools.some((t) => t.id === 'codex'), '★ a harness in use here (Codex: a call, no setup found, no save) has its row in the grid', r5.tools.map((t) => t.id));
   // The journal's word when the rule credits Claude Code.
   const r4 = S.collectProjectSetup({ ...base, rowOfPair: () => 'claude-code', usedHere: [] });
   ok(r4.tools.some((t) => t.id === 'claude-code' && t.saved.state === 'ok') && r4.tools.find((t) => t.id === 'claude-desktop')?.saved?.state === 'none',

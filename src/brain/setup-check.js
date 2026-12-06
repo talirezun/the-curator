@@ -1590,6 +1590,11 @@ export function collectProjectSetup(o) {
   const usedHere = new Set(Array.isArray(o.usedHere) ? o.usedHere : []);
   if (byId.get('claude-desktop')?.configured || usedHere.has('claude-desktop')) ids.add('claude-desktop');
   if (usedHere.has('claude-code')) ids.add('claude-code');
+  // Fix round 1 (cold gate 2): EVERY known agent harness in use here (a call,
+  // an open connection) gets its row — Home said Codex was in use on the
+  // project while its grid did not list it. (The Claude app's chat is never a
+  // harness: usedHere names the app only for its Code tab.)
+  for (const id of usedHere) if (adapterFor(id)) ids.add(id);
 
   const collision = toolScopeIds();
   const tools = [];
