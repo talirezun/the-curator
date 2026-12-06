@@ -411,12 +411,12 @@ const TL_OPTS = (pro) => ({ pro, machineName: (x) => (x === 'studio-mac' ? 'Stud
 const timelineOf = (pro) => M.handoffsTimeline(SAVES(), TL_OPTS(pro));
 const olderOf = (pro) => { const o = M.olderHandoffsModel(SAVES(), TL_OPTS(pro)); o.groups.forEach((g, gi) => g.rows.forEach((r, ri) => { r.key = 'o' + gi + '-' + ri; })); return o; };
 /** One save's drawer body (m5): an old save of a 2-save dot, and the latest with its text. */
-const saveDrawerOf = (latest) => {
-  const t = timelineOf(false);
+const saveDrawerOf = (latest, pro = false) => {
+  const t = timelineOf(pro);
   const b = [...t.byKey.values()].find((x) => x.saves.length > 1);
   const pick = latest ? b.saves[0] : b.saves[1];
   const one = latest ? { ok: true, kept: 'full', text: '# Gallery map\n\nFilters ship behind a flag.' } : { ok: true, kept: 'headline' };
-  const m = M.saveDrawerModel(pick, b.saves, one, TL_OPTS(false));
+  const m = M.saveDrawerModel(pick, b.saves, one, TL_OPTS(pro));
   if (m.text) m.textHtml = '<p>' + m.text + '</p>';
   return P.saveDrawerBody(m);
 };
@@ -2588,7 +2588,9 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
     const latest = saveDrawerOf(true);
     ok(/Older handoff · only its headline is kept/.test(words(old)) && !/Filters ship behind a flag/.test(old) && /data-kept="headline"/.test(old), 'an older save: "Older handoff · only its headline is kept", no text');
     ok(/Latest handoff · kept in full/.test(words(latest)) && /Filters ship behind a flag/.test(latest), 'the latest save: "Latest handoff · kept in full" and its full text');
-    ok(/Agent harness/.test(words(old)) && /Computer/.test(words(old)) && /Saved/.test(words(old)) && /Size/.test(words(old)) && /MacBook Pro · this computer/.test(words(old)), 'the drawer says who, where, the full date and the size');
+    ok(/Agent harness/.test(words(old)) && /Computer/.test(words(old)) && /Saved/.test(words(old)) && /MacBook Pro · this computer/.test(words(old)), 'the drawer says who, where and the full date');
+    // Cold gate 7: no bytes in Simple — the size is Pro's.
+    ok(!/Size|bytes|\bKB\b/.test(words(old)) && /Size/.test(words(saveDrawerOf(false, true))), '★ gate 7: no size in bytes in Simple; Pro says the size', words(old).slice(0, 200));
     ok(/The 2 saves, /.test(words(old)) && (old.match(/data-save-pick="/g) || []).length === 2 && /aria-current="true"/.test(old), 'a dot of several saves lists them, the one shown marked, each a press');
     const leak = M.saveDrawerModel({ at: iso(3600e3), stream: 's', machine: 'mac-a', kept: 'headline', headline: 'H' }, null, { ok: true, kept: 'headline', text: 'SECRET-OLD-TEXT' }, {});
     ok(leak.text === null && !/SECRET-OLD-TEXT/.test(P.saveDrawerBody(leak)), 'N-11: an older save never shows text, even if a reply carried some');

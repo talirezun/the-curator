@@ -24,6 +24,8 @@
 
 import { fmtCount, fmtTokens, fmtAgeSkew as fmtAge } from '../../shared/format.js';
 import { formatTokens } from '../../shared/bucket.js';
+// Cold gate 7: the Brief row and the editor say ONE word count (the editor's meter).
+import { sizeOf, meterWords } from '../../shared/md-editor.js';
 // v4.13.0 (N-9): What they read's own over-the-window sentence — "session" leaves
 // Agents' brain; shared/bucket.js's meter keeps its pinned v3.70.0 words.
 const overWindowSentence = (over) => 'Over the window by ≈' + formatTokens(over) + ' tokens when an agent harness starts.';
@@ -224,8 +226,9 @@ export function rowsModel(o) {
   // 1 · Brief
   const b = read.brief && read.brief.present ? read.brief : null;
   const bl = layer('brief');
+  const briefWords = b && isStr(b.text) ? meterWords(sizeOf(b.text, BRIEF_LIMIT_BYTES), { pro }).size.split(' · ')[0] : null;
   const briefMeta = b
-    ? ['your standing instructions for every agent harness', bl ? sayTokens(bl.tokens, pro) : null, 'always read'].filter(Boolean).join(' · ')
+    ? ['your standing instructions for every agent harness', briefWords, pro && bl ? sayTokens(bl.tokens, true) : null, 'always read'].filter(Boolean).join(' · ')
     : 'Not written yet — your standing instructions for every agent harness';
   // 2 · Foundational documents
   const f = read.foundations || {};

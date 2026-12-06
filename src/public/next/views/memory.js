@@ -4917,7 +4917,7 @@ function saveDrawer(w) {
   const s = list[pick];
   const one = oneSaveOf(s);
   if (!one) maybeLoadOneSave(s, myMountToken);
-  const opts = { machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName() };
+  const opts = { machineName: prjMachineName, isHere: prjIsHere, hereName: prjHereName(), pro: isPro() };
   const m = saveDrawerModel(one && one.ok && one.headline && !s.headline ? { ...s, headline: one.headline } : s, list, one, opts);
   if (m.text !== null) {
     const split = splitHandoffPreamble(m.text);

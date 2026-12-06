@@ -2795,7 +2795,8 @@ export function saveDrawerModel(pick, bundle, one, o = {}) {
   const same = list.length > 1;
   const saved = fullDate(s.at) + (same ? ' · ' + (idx === 0 ? 'the last' : 'one') + ' of ' + fmtCount(list.length) + ' saves that day' : '');
   const facts = [{ k: 'Agent harness', v: saveWho(s) }, { k: 'Computer', v: comp }, { k: 'Saved', v: saved }];
-  if (Number.isFinite(s.bytes)) facts.push({ k: 'Size', v: fmtSize(s.bytes) });
+  // Cold gate 7: no bytes in Simple — the size is a Pro fact.
+  if (o.pro && Number.isFinite(s.bytes)) facts.push({ k: 'Size', v: fmtSize(s.bytes) });
   const headline = isStr(s.headline) ? s.headline : (one && isStr(one.headline) ? one.headline : '');
   return {
     title: headline || 'A save by ' + saveWho(s),

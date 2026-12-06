@@ -52,7 +52,7 @@ export function pictureHtml(m, o = {}) {
     return out.join('');
   }
   const chips = '<span class="rd-chips" role="group" aria-label="Window size">'
-    + '<span class="rd-chips-label">Window size</span>'
+    + '<span class="rd-chips-label">Window size, tokens</span>'
     + m.chips.map((c) => filterChip({ id: 'rdwin-' + c.id, label: c.label, on: c.on })).join('') + '</span>';
   const top = '<div class="rd-top"><p class="rd-big"><span class="rd-big-n" data-rd-total>' + esc(m.headline) + '</span>'
     + '<span class="rd-sub"> · ' + esc(m.shareLine) + ' · ' + esc(m.leftLine) + '</span></p>' + chips + '</div>';

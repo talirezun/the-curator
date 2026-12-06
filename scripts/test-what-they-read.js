@@ -112,7 +112,11 @@ console.log('§2 three rows');
       && /data-rd-act="brief-edit"/.test(html) && /data-rd-act="doc-add"[^>]*>Add a document…/.test(html) && /data-rd-act="brain-add"[^>]*>Add a brain…/.test(html));
   }
   const s = M.rowsModel({ read: READ, ss: SS, pro: false, stats: STATS });
-  ok('Brief meta: what it is, its size in the picture’s figure, always read', s[0].meta === 'your standing instructions for every agent harness · ≈110 words · always read', s[0].meta);
+  // Cold gate 7: the row says the brief's words exactly as the editor's meter does (one count, never ≈ tokens × 0.75).
+  const ED = await import(path.join(NEXT, 'shared/md-editor.js'));
+  ok('gate 7: the window size says its unit (tokens)', /Window size, tokens/.test(P.pictureHtml(M.pictureModel({ ss: SS, pro: false }))), '');
+  const edWords = ED.meterWords(ED.sizeOf(READ.brief.text, M.BRIEF_LIMIT_BYTES), { pro: false }).size.split(' · ')[0];
+  ok('Brief meta: what it is, the editor’s word count, always read', s[0].meta === 'your standing instructions for every agent harness · ' + edWords + ' · always read' && /^about \d/.test(edWords), s[0].meta);
   ok('Documents meta: count · always read (counted above) · when needed (read only if asked)', s[1].meta === '2 documents · 1 always read (≈60 words, counted above) · 1 when needed — read only if an agent asks (≈30 words more)', s[1].meta);
   ok('Brains meta names Your brain and Team’s brain by name', s[2].meta === 'Your brain: Early Computing · Team’s brain: Lab Notes · searched when needed, not read at the start', s[2].meta);
   const ro = M.rowsModel({ read: { ...READ, readonly: true }, ss: SS, stats: STATS });
@@ -191,7 +195,7 @@ console.log('§6 never-hide, both modes');
   ok('every warning, refusal and outcome in Pro is visible in Simple (tab + six drawers)', faults.length === 0, faults);
   const sim = tabs(false);
   ok('the Simple render really carries the warnings (the check is not vacuous)', /does not fit/.test(visible(sim.tab)) && /over their budget/.test(visible(sim.tab))
-    && /Too long to save/.test(visible(sim.editor)) && /33,000 bytes and the limit is 32,768/.test(visible(sim.editor)));
+    && /Too long to save/.test(visible(sim.editor)) && /33,000 bytes and the limit is 32,479/.test(visible(sim.editor)));
 }
 
 console.log('§7 words');
