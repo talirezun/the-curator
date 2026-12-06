@@ -1147,6 +1147,13 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   const save = () => menu().querySelector('#chat-keep-save');
   ok(/Save to Early Computing/.test(words(save().outerHTML)) && save().getAttribute('data-kit-cost') === '≈ $0.004', '★ k1: the ONE priced button "Save to Early Computing · ≈ $0.004" (the chosen shape)');
   ok((mw.match(/free/g) || []).length >= 2 && /Save this view/.test(mw) && /Copy as Markdown/.test(mw), 'Save this view and Copy as Markdown are each said free');
+  {
+    // parity over the Keep menu in both modes (prices, refusals and outcomes are never Pro-only)
+    const bandOf = (pro) => { w.setPro(pro); w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {}); return { band: band().innerHTML }; };
+    const ks = bandOf(false); const kp = bandOf(true);
+    ok(/chat-map-keep/.test(ks.band) && pageParityFaults({ simpleTabs: ks, proTabs: kp }).length === 0, '★ parity: the Keep menu (both prices, the priced button, "free") is the same in Simple and Pro', pageParityFaults({ simpleTabs: ks, proTabs: kp }).join('\n'));
+    w.setPro(false); w.paint();
+  }
   menu().querySelector('[data-keep-shape="full"]').click();
   ok(save().getAttribute('data-kit-cost') === costTextOf({ low: 0.01, high: 0.02 }), '★ choosing "Research page + new topic pages" re-prices the button');
   menu().querySelector('[data-keep-shape="research-page"]').click();
@@ -1209,6 +1216,11 @@ section('§13 KEEP (CN-26) — the menu priced per shape; Save through the exist
   w.stage.calls.length = 0;
   menu().querySelector('[data-keep-restore="v3"]').click(); await settle();
   ok(w.stage.calls.some((c) => c[0] === 'setCamera') && w.stage.calls.some((c) => c[0] === 'wholeView'), '★ T17: another layout key → setCamera refuses and the map fits instead');
+  // Esc closes the Keep menu first, focus back on Keep
+  if (!menu()) band().querySelector('#chat-map-keep-btn').click();
+  w.doc.getElementById('chat-map-keep').querySelector('#chat-keep-copy').focus();
+  w.doc.keydown('Escape');
+  ok(!menu() && w.doc.activeElement && w.doc.activeElement.id === 'chat-map-keep-btn', 'Esc closes the Keep menu and gives focus back to Keep');
   // Copy as Markdown: free, here
   if (!menu()) band().querySelector('#chat-map-keep-btn').click();
   menu().querySelector('#chat-keep-copy').click(); await settle();

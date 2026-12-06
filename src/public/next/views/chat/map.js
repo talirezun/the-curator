@@ -318,8 +318,11 @@ export function createMapController(deps) {
     } catch { send = ''; }
     return { top, sugg, send: '<span class="chp-sel-send" id="chat-sel-send">' + send + '</span>', line: selectionLineHtml(SM.SEL_WORDS.composerLine) };
   }
+  const placed = new Map(); // id → the markup last placed (an unchanged part is left alone: focus and hover stay)
   function place(id, html, anchor, where) {
     const had = document.getElementById(id);
+    if (had && placed.get(id) === html) return;
+    placed.set(id, html);
     if (had) { had.outerHTML = html; return; }
     if (anchor) anchor.insertAdjacentHTML(where, html);
   }
@@ -328,7 +331,7 @@ export function createMapController(deps) {
     const ta = document.getElementById('chat-input');
     if (!comp || !ta) return;
     if (!sel.refs.length) {
-      for (const id of ['chat-sel', 'chat-sel-sugg', 'chat-sel-send', 'chat-sel-line']) { const n = document.getElementById(id); if (n) n.remove(); }
+      for (const id of ['chat-sel', 'chat-sel-sugg', 'chat-sel-send', 'chat-sel-line']) { const n = document.getElementById(id); if (n) n.remove(); placed.delete(id); }
       comp.removeAttribute('data-selection');
       if (ta.getAttribute('data-sel-placeholder') !== null) { ta.setAttribute('placeholder', ta.getAttribute('data-sel-placeholder')); ta.removeAttribute('data-sel-placeholder'); }
       return;
@@ -1451,6 +1454,8 @@ export function createMapController(deps) {
   function onKey(e) {
     if (e.key !== 'Escape' || !open || e.defaultPrevented) return;
     if (document.querySelector('.reader-scrim.open, .cur-drawer[open], dialog[open], [aria-modal="true"]')) return;
+    // the Keep ▾ menu is a panel: Esc closes it first, focus back on Keep
+    if (keep.open) { e.preventDefault(); toggleKeep(false); return; }
     // CN-23: on the map, Esc steps back first (the selection, then one level
     // out); only at the top does it leave full screen
     if (stage && el && el.contains(e.target) && typeof stage.stepOut === 'function') {
