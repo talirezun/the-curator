@@ -18,6 +18,12 @@
 //   · anything else → a short answer citing three demo pages.
 //   · a Save to wiki (compile) prompt → a canned two-page JSON reply, logged as
 //     kind "compile" (see the branch below).
+//   · a research-page compile (CN-26: "as ONE research page") → one summary
+//     page that links every page the prompt lists after "Pages quoted:".
+// PROMPT CAPTURE (Select and ask, CN-24): with CHAT_STUB_PROMPTS set to a file
+// path, every provider request's system prompt and user prompt are appended to
+// it as one JSON line `{ kind, model, system, prompt }`, so a browser suite can
+// check that the ask read exactly the selection (FILE blocks, catalogue).
 // Usage is reported the way Gemini reports it: promptTokenCount 2,000, which
 // INCLUDES cachedContentTokenCount 600, and 120 out. llm.js normalises that to
 // 1,400 in / 600 cached / 120 out, so every answer has a cost to show. (It is a
@@ -27,6 +33,14 @@ import { appendFileSync, readFileSync } from 'node:fs';
 const realFetch = globalThis.fetch;
 const LOG = process.env.CHAT_STUB_LOG;
 const log = (o) => { if (LOG) appendFileSync(LOG, JSON.stringify(o) + '\n'); };
+const PROMPTS = process.env.CHAT_STUB_PROMPTS;
+function capture(kind, model, body) {
+  if (!PROMPTS) return;
+  const text = (c) => (Array.isArray(c && c.parts) ? c.parts.map((p) => (p && typeof p.text === 'string' ? p.text : '')).join('') : '');
+  const system = text(body.systemInstruction || body.system_instruction);
+  const prompt = (Array.isArray(body.contents) ? body.contents : []).map(text).join('\n');
+  appendFileSync(PROMPTS, JSON.stringify({ kind, model, system, prompt }) + '\n');
+}
 
 const ANSWER = 'Two machines stand out. The **Analytical Engine** was designed to read its program from ' +
   'punched cards [source: entities/analytical-engine.md] [source: concepts/punched-card.md], and ' +
@@ -63,8 +77,28 @@ globalThis.fetch = async (url, opts) => {
   // (CHAT_STUB_COMPILE_MS, default 2,500 ms), so a browser suite can watch the
   // run's progress card and then the outcome replace it. The summary's path is
   // rewritten to the canonical one by compile.js itself.
+  if (/You are compiling a conversation into a persistent knowledge wiki as ONE research/.test(JSON.stringify(body))) {
+    log({ kind: 'compile-research', model, streaming });
+    capture('compile-research', model, body);
+    await new Promise((r) => setTimeout(r, Number(process.env.CHAT_STUB_COMPILE_MS || 2500)));
+    const whole = (Array.isArray(body.contents) ? body.contents : []).map((c) => (c.parts || []).map((p) => p.text || '').join('')).join('\n');
+    const path = (whole.match(/REQUIRED summary page path: "([^"]+)"/) || [])[1] || 'summaries/e2e-research.md';
+    const quoted = [...new Set([...whole.matchAll(/Pages quoted: ([^\n]+)/g)].flatMap((m) => m[1].match(/\[\[[^\]]+\]\]/g) || []))];
+    const json = JSON.stringify({
+      title: 'Research: what the selected pages say',
+      pages: [{ path, summary: 'A research page (synthetic).',
+        content: '# Research: what the selected pages say\n\nTags: e2e, research\n\n## Key Takeaways\n- The selected pages were read together (synthetic).\n'
+          + (quoted.length ? '\n## Sources\n' + quoted.map((l) => '- ' + l).join('\n') + '\n' : '') }],
+    });
+    if (!streaming) {
+      return new Response(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text: json }] }, finishReason: 'STOP', index: 0 }], usageMetadata: USAGE }),
+        { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(frame(json, 'STOP', true), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }
   if (/You are compiling a conversation into a persistent knowledge wiki/.test(JSON.stringify(body))) {
     log({ kind: 'compile', model, streaming });
+    capture('compile', model, body);
     await new Promise((r) => setTimeout(r, Number(process.env.CHAT_STUB_COMPILE_MS || 2500)));
     const json = JSON.stringify({
       title: 'How the Analytical Engine read its program',
@@ -82,6 +116,7 @@ globalThis.fetch = async (url, opts) => {
     return new Response(frame(json, 'STOP', true), { status: 200, headers: { 'content-type': 'text/event-stream' } });
   }
   log({ kind: 'chat', model, streaming, ask: ask.slice(0, 80) });
+  capture('chat', model, body);
   await new Promise((r) => setTimeout(r, Number(process.env.CHAT_STUB_LATENCY_MS || 400)));
   if (/FAIL/.test(ask)) {
     return new Response(JSON.stringify({ error: { code: 500, message: 'The stub provider is down (synthetic).', status: 'INTERNAL' } }),
