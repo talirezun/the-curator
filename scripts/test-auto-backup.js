@@ -702,9 +702,6 @@ section('§10e the heal\'s edges (re-audit F4/F5/F6): own sentences, both steps 
     auto.__forgetRecheckForTest();
     await auto.noteAutoBackupChanged(true);
   }
-  // Short audit A6: unrelated histories read in plain words.
-  const d6 = sync.describeSyncError(new Error('fatal: refusing to merge unrelated histories'));
-  ok(d6.code === 'sync-unrelated-histories' && !/fatal|refusing/.test(d6.error), '★ A6: "refusing to merge unrelated histories" is a plain sentence', JSON.stringify(d6));
   const long = Array.from({ length: 200 }, (_, i) => 'word' + i).join(' ');
   const cut = auto.shortWhy(long);
   ok(cut.length <= 600 && cut.endsWith('…') && long.startsWith(cut.slice(0, -1)) && long[cut.length - 1] === ' ', '★ F6: a long sentence ends with "…" at a word boundary', cut.slice(-30));

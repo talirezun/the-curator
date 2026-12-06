@@ -606,12 +606,6 @@ function classifySyncError(err) {
   // content conflict to go regenerate their token while the merge sits
   // unresolved. Both phrases below are long and specific, so they cannot
   // shadow anything in the other direction.
-  // Short audit A6: a backup's history and GitHub's share no commit (an old
-  // install whose branch held no backup yet). Plain words, never git's text.
-  if (msg.includes('refusing to merge unrelated histories')) {
-    return { error: 'This computer’s backup history and the one on GitHub share no starting point, so they can’t be combined automatically. ' +
-           'Nothing was lost. Ask for help before backing up again — this needs a manual look.', code: 'sync-unrelated-histories' };
-  }
   if (msg.includes('untracked working tree files would be overwritten')) {
     return { error: 'Pull found local files that would be overwritten by incoming changes, and at least one ' +
            'doesn\'t look like a routine sync file. Back up your domains folder, then ask for help ' +
