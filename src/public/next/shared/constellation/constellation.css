@@ -58,7 +58,7 @@
   color: var(--cst-c, var(--cst-ink-2)); opacity: 0.85;
   font-family: var(--font-mono); font-size: var(--text-xs); line-height: 18px; letter-spacing: 0.12em; white-space: nowrap;
 }
-/* quieter while an answer is shown, still readable (cold gate f) */
+/* quieter while an answer is shown, still readable */
 .cst-name.is-quiet { opacity: 0.75; }
 .cst-ring {
   position: absolute; left: 0; top: 0; width: 14px; height: 14px;

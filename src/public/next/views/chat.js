@@ -5553,7 +5553,7 @@ function streamSlotHtml(elapsedMs) {
       '</div>'
     : '';
 
-  // The draft never shows a raw citation marker (Constellation fix round 1,
+  // The draft never shows a raw citation marker (the Map beside Ask,
   // cold gate 3): a closed `[source: …]` is the finished answer's numbered
   // citation, and a marker still being written (a trailing `[source:` or any
   // start of it) would be one a moment later. Everything else streams as before.
@@ -7433,7 +7433,7 @@ function composerQuietText() {
   const row = next.id ? resolveChatModel(next.id, state.offerable, state.availableProviders, next.provider || undefined) : null;
   const fellFrom = !next.picked && state.buildFellBackFrom && state.buildFellBackFrom !== next.id
     ? modelDisplayLabel(state.buildFellBackFrom, state.offerable, state.availableProviders) : '';
-  // The model this line NAMES, kept for the thread paint (audit M4): in
+  // The model this line NAMES, kept for the thread paint: in
   // Simple an answer whose model differs from it names its own model on its
   // foot line, so a fallback stays visible after the conversation is reopened.
   state.quietModelId = next.id || null;
@@ -7442,7 +7442,7 @@ function composerQuietText() {
     noModel,
     modelLabel: next.label + (fellFrom ? ' (' + fellFrom + ' is not available)' : ''),
     modelPicked: next.picked,
-    // A RANGE (audit M1), priced by the app's own tier-aware formula for one
+    // A RANGE, priced by the app's own tier-aware formula for one
     // answer (messageCostUsd), never a flat rate read off the entry.
     price: nextAnswerPriceRange(row),
     style: state.responseStyle,
@@ -7454,7 +7454,7 @@ function composerQuietText() {
  * What a typical answer costs on the model the next answer runs on — the
  * quiet line's "about $x–$y an answer" and the Map's "Ask about this link"
  * button read this ONE estimate: { low, high } | 'free' | null. A RANGE
- * (audit M1), priced by the app's own tier-aware formula for one answer
+ *, priced by the app's own tier-aware formula for one answer
  * (messageCostUsd), never a flat rate read off the entry.
  */
 function nextAnswerPriceRange(rowIn) {
@@ -8387,7 +8387,7 @@ function renderThreadOnly(token, opts) {
     // does not happen while the material for it is sitting in the argument.
     chatModel: state.chatModel,
     // The model the quiet line names (composerQuietText): in Simple an answer
-    // by ANOTHER model says which on its foot line (audit M4). Not the pick:
+    // by ANOTHER model says which on its foot line. Not the pick:
     // it is only compared, never used to label an answer.
     quietModelId: typeof state.quietModelId === 'string' && state.quietModelId ? state.quietModelId : null,
   };

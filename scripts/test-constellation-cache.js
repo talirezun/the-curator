@@ -157,7 +157,7 @@ section('§4 unusable files read as absent; file names');
   ok(threw, 'a record for another domain is refused');
 }
 
-section('§ the layout goes with its domain (fix round 1, audit F7): delete and rename over the real routes');
+section('§ the layout goes with its domain: delete and rename over the real routes');
 {
   const { default: express } = await import('express');
   const { default: domainsRouter } = await import('../src/routes/domains.js');

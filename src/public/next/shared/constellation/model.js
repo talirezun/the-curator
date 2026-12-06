@@ -45,25 +45,25 @@ export const BRAIN_PROMPT = 'Ask a question to light the pages it reads';
 export const LOAD_FAILED = 'The map could not load on this computer';
 export const LOAD_FAILED_LINE = 'Your answers and their Sources are not affected.';
 export const ALSO_READ = 'Also read';
-/** Beside the map, the Sources' one colour key (cold gate d). */
+/** Beside the map, the Sources' one colour key. */
 export function numbersKey(domainLabel) {
   return 'numbers in ' + String(domainLabel || 'the domain') + '’s colour, as on the map';
 }
 
-/** Ask's band while the asked domain has no map yet (audit F2; CN-11). */
+/** Ask's band while the asked domain has no map yet (CN-11). */
 export const ARRANGING_LINE = 'Arranging your map of this domain… the answer and its Sources are not affected.';
-/** Quoted pages written after the map was arranged (audit F5). */
+/** Quoted pages written after the map was arranged. */
 export function notOnMapYet(count) {
   const n2 = Math.max(0, Math.round(+count || 0));
   return n2 === 1 ? '1 quoted page is not on the map yet' : n2 + ' quoted pages are not on the map yet';
 }
-/** Where the Map button was, with the map Off (cold gate 4; never-hide). */
+/** Where the Map button was, with the map Off (never-hide). */
 export const OFF_LINE = 'Map is off';
 export const OFF_ACTION = 'Turn on in Settings';
 /** "N pages read" is ONE number everywhere: the server's — the pages whose
  *  text went into the prompt (= the `read` frame, Pro's "Page text" row, the
  *  pages lit on the map). A quoted page that was not among them was seen only
- *  as a title in the catalogue, and is said so (fix round 2, re-audit R1):
+ *  as a title in the catalogue, and is said so:
  *  "1 quoted from its title only"; for an answer whose read list is gone,
  *  "at least N …" (quoted minus read, a provable floor). */
 export function titleOnlyWords(count, atLeast) {
@@ -193,7 +193,7 @@ export function tierLine(o) {
   return x.lighter ? { text: TIER_LINE, mark: 'off' } : null;
 }
 
-/** What happens next, per reason (fix round 1, audit F4) — true for each:
+/** What happens next, per reason — true for each:
  *  only a MEASURED step down is remembered on this computer (battery and a
  *  software renderer are read again each time the map opens). */
 export function tierAfter(reason) {

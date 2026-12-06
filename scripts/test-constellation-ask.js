@@ -5,9 +5,9 @@
  *
  * Drives the REAL controller (views/chat/map.js) in plain Node — a small
  * document (test-helpers/map-dom.js), a recording stage in place of
- * shared/constellation/stage.js (the contract's API, CONTRACT §2), and a
+ * shared/constellation/stage.js (the contract's API, the stage's API), and a
  * stubbed fetch for GET/POST /api/config/constellation and the layout route
- * (CONTRACT §1) — plus the REAL answer renderer and the REAL Ask head
+ * (the layout routes' shapes) — plus the REAL answer renderer and the REAL Ask head
  * (views/chat.js renderMain, lifted).
  *
  *   §1  T6b one name — no app string says "Constellation", "Flat", "hub" or
@@ -76,7 +76,7 @@ globalThis.window = {
 globalThis.queueMicrotask = globalThis.queueMicrotask || ((f) => Promise.resolve().then(f));
 
 const D = 'early-computing';
-// A layout of the domain (CONTRACT §1): ENIAC links to nothing quoted, the
+// A layout of the domain (the layout routes' shapes): ENIAC links to nothing quoted, the
 // Analytical Engine and the punched card link to each other.
 const LAYOUT = {
   domain: D, ready: true, key: 'k1', version: 1, count: 5,
@@ -91,7 +91,7 @@ const LAYOUT = {
   bridges: [],
 };
 let serverSetting = { mode: 'auto', mapOpen: false, tier: null };
-// Connect: A's /path (CONTRACT §1), answered per pair
+// Connect: A's /path (the layout routes' shapes), answered per pair
 const PATHS = {
   'early-computing:entities/eniac.md>night-sky:concepts/orbit.md': { found: true, hops: 3, bridgeAt: [2], steps: [
     { domain: D, path: 'entities/eniac.md', title: 'ENIAC', kind: 'entity' },
@@ -131,7 +131,7 @@ const P = await import(url('src/public/next/views/chat/page.js'));
 const SET = await import(url('src/public/next/views/settings/map-setting.js'));
 const { createMapController } = await import(url('src/public/next/views/chat/map.js'));
 
-/** A recording stage with the contract's API (CONTRACT §2). Its badges are the
+/** A recording stage with the contract's API (the stage's API). Its badges are the
  *  numbers it currently shows: `cite` pins one, `settle` replaces them all,
  *  `beginAnswer`/`showBrain` clear them. */
 function makeStage() {
@@ -495,7 +495,7 @@ section('§5 THE SETTING — remembered on this computer; the new tag; Off');
   ok(MM.showNewTag({ firstSeenAt: Date.now() - 31 * 864e5 }, Date.now()) === false && MM.showNewTag({ firstSeenAt: Date.now() - 29 * 864e5 }, Date.now()) === true && seen.opened === true,
     'the "new" word lasts 30 days at most');
   {
-    // The `read` frame comes on EVERY answer (CONTRACT amendments): with the
+    // The `read` frame comes on EVERY answer (the routes' rules): with the
     // map closed it never opens the map, never reaches a stage, never POSTs.
     const before = posts.length;
     const onFrame = w2.state.mapBeginTurn({ domain: D, question: 'q' });

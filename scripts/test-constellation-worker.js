@@ -53,7 +53,7 @@ function ok(c, name, detail) {
 }
 const section = (s) => console.log(`\n${s}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/** Wait until a job is RUNNING (a worker spawned), up to 10 s — never a fixed sleep (re-audit low: 50 ms failed under load). */
+/** Wait until a job is RUNNING (a worker spawned), up to 10 s — never a fixed sleep (a fixed sleep failed under load). */
 async function untilRunning() { const t = Date.now(); while (!jobs.jobsStatus().running && Date.now() - t < 10000) await sleep(5); }
 
 let clock = 2_000_000_000;
@@ -117,7 +117,7 @@ fresh({ lull: () => ({ inFlight: 0, sinceMs: 5_000 }) });
 ok(await jobs.jobGate('alpha') === 'recent-activity', 'one that ended < the quiet window ago closes it');
 fresh({ mode: () => 'off' });
 ok(await jobs.jobGate('alpha') === 'off', 'the setting Off closes it');
-// urgent (fix round 1, audit F2): a domain the map asked for with no layout yet
+// urgent: a domain the map asked for with no layout yet
 fresh({ lull: () => ({ inFlight: 0, sinceMs: 5_000 }) });
 ok(await jobs.jobGate('alpha', { urgent: true }) === null, '★ urgent: the quiet window after a request (every Ask) does not hold a map the person is waiting for');
 jobs.__resetConstellationJobsForTest(); jobs.__setConstellationSignalsForTest(quiet); jobs.__markJobsStartedForTest(clock - 1000);
@@ -233,7 +233,7 @@ for (const [label, over] of [['a wiki write', { hasActiveWrites: () => true }], 
   ok(jobs.jobsStatus().running === null, `${label}: nothing is left running`);
 }
 {
-  // Off while the worker ANSWERS (fix round 1, audit F8b): the answer arrives
+  // Off while the worker ANSWERS: the answer arrives
   // after the setting turned Off and before the 1 s watch notices — nothing is written.
   const log = [];
   let off = false;

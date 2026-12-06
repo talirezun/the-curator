@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test-constellation-labels.js — OFFLINE (PLAN T7, CN-18). Where the Map's
+ * test-constellation-labels.js — OFFLINE (T7, CN-18). Where the Map's
  * words go: shared/constellation/labels.js, proven ON GEOMETRY.
  *
  *   §1  the primitives against hand-checked answers (rect overlap, a segment
@@ -186,7 +186,7 @@ console.log('§ edgePlace — no quoted number is ever hidden or covered (integr
   ok(bad === 0, '★ 2,000 projections: every number lands inside the stage and under no panel', bad);
 }
 
-console.log('§ boxClearOf — the still drawing keeps clear of an open popover (fix round 1, gate 5)');
+console.log('§ boxClearOf — the still drawing keeps clear of an open popover');
 {
   const box = { x0: 40, y0: 90, x1: 860, y1: 810 };
   const tip = { x0: 520, y0: 80, x1: 880, y1: 300 };   // the tier line's ⓘ, top right

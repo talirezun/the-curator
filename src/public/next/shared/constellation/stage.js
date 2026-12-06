@@ -253,8 +253,8 @@ export async function mountStage(el, o) {
   let lastLoad = 0; let needsRefresh = false; let refreshing = false;
   /** The map's data arrived or changed: find every page of what is shown on
    *  it again (an answer drawn before its domain's layout existed — or before
-   *  the stage had loaded — was drawn with no positions; fix round 1, F2 and
-   *  gate 6: the still drawing then had no lines). */
+   *  the stage had loaded — was drawn with no positions;
+   * the still drawing then had no lines). */
   function reresolve() {
     for (const v of st.quoted.values()) v.gi = giOf(v.ref);
     st.read = (st.readRefs || []).map(giOf).filter((g) => g != null);
@@ -281,7 +281,7 @@ export async function mountStage(el, o) {
     await ensureScene();
     if (G) {
       applyLit(-1);
-      if (wasMissing) { timing.framed = false; const q = st.view === 'connect' ? st.steps.map(giOf).filter((g) => g != null) : quotedGis(); frameAnswer(q.length ? q : st.read, st.view === 'connect'); }
+      if (wasMissing) frameShown(true);
     }
     paint();
   }
@@ -517,7 +517,7 @@ export async function mountStage(el, o) {
     const fov = (cam.fov * Math.PI) / 180;
     const aspect = Math.max(0.3, cam.aspect);
     // a wider margin: the head band, the legend and the inset take the edges,
-    // and the quoted pages must sit in the free middle (cold gate b)
+    // and the quoted pages must sit in the free middle
     const dist = (rr / Math.tan(fov / 2)) * 1.8 / Math.min(1, aspect);
     return { pos: C.clone().add(dir.multiplyScalar(dist)), target: C };
   }
@@ -611,6 +611,27 @@ export async function mountStage(el, o) {
     if (!to) return;
     timing.framed = true;
     flyTo(to, REFRAME_MS); // reduced motion: an instant cut (flyTo)
+  }
+  /** The scene appeared (first load, or a layout that arrived late) under
+   *  something already shown. A SETTLED answer or a drawn path gets THE fit,
+   *  drawn fitted at once (an instant cut: the map was not on screen before);
+   *  an answer still streaming gets the opening frame, as before. */
+  function frameShown(instant) {
+    if (!G) return;
+    const settled = (st.view === 'answer' && !st.streaming && st.quoted.size > 0) || (st.view === 'connect' && st.steps.length > 0);
+    if (settled) {
+      const gs = shapeGis();
+      const to = gs.length ? fitCamera(gs) : null;
+      if (to) {
+        fitKey = st.view === 'connect' ? 'c:' + gs.join(',') : 'a:' + st.domain + ':' + quotedGis().join(',');
+        timing.framed = true;
+        flyTo(to, instant ? 0 : REFRAME_MS);
+        return;
+      }
+    }
+    timing.framed = false;
+    const q = st.view === 'connect' ? st.steps.map(giOf).filter((g) => g != null) : quotedGis();
+    frameAnswer(q.length ? q : st.read, st.view === 'connect');
   }
   /** The answer's shape: quoted pages, the via pages and both ends of every lit link. */
   function shapeGis() {
@@ -754,7 +775,7 @@ export async function mountStage(el, o) {
       let el2 = badgeEls.get(b.n);
       if (!el2) {
         el2 = document.createElement('button'); el2.type = 'button'; el2.className = 'cst-badge';
-        // hidden until a placement puts it on its page (audit F3): no frame
+        // hidden until a placement puts it on its page: no frame
         // runs while the window is unfocused, and an unplaced badge sat at 0,0
         el2.hidden = true;
         el2.addEventListener('click', () => { const v = el2._ref; if (v && typeof opts.onPageOpen === 'function') opts.onPageOpen({ domain: v.domain, path: v.path }); });
@@ -1003,12 +1024,12 @@ export async function mountStage(el, o) {
     paint();
     refreshIfStale();
   }
-  function frameAnswer(gs, whole) {
+  function frameAnswer(gs, whole, instant) {
     if (!G || timing.framed || !gs.length) return;
     timing.framed = true;
     // a path is framed whole (both ends); an answer without much-linked pages and far outliers
     const set = whole ? gs : cameraSet({ quoted: [], read: gs, isHub, pos: posOf });
-    flyTo(frameFor(set), MOTION.flight);
+    flyTo(frameFor(set), instant ? 0 : MOTION.flight);
     fadeTo(1, 2200);
   }
   function read(pages) {
@@ -1030,9 +1051,12 @@ export async function mountStage(el, o) {
     st.quoted.set(n, { ref: r, title: ref.title || (gi != null ? D.title[gi] : r.path), gi, linked: undefined, provisional: true });
     recomputeShape();
     if (G) {
+      // a citation lands on a STILL camera: the opening flight (begun when
+      // the pages were read) ends here, at its destination
+      if (timing.flight) { const f = timing.flight; G.camera.position.copy(f.toPos); G.controls.target.copy(f.toT); timing.flight = null; }
       applyLit(traceStart());
       if (gi != null) flareAt([gi]);
-      if (!timing.framed) frameAnswer(quotedGis());
+      if (!timing.framed) frameAnswer(quotedGis(), false, true); // no read list: framed at once, never a flight under a number
     }
     paint();
   }
@@ -1194,7 +1218,7 @@ export async function mountStage(el, o) {
     await ensureScene();
     if (destroyed) return;
     reresolve();
-    if (G) { applyLit(-1); if (!reducedNow() && st.view === 'brain') timing.turnUntil = performance.now() + 8000; if (st.view !== 'brain') { timing.framed = false; const q = st.view === 'connect' ? st.steps.map(giOf).filter((g) => g != null) : quotedGis(); frameAnswer(q.length ? q : st.read, st.view === 'connect'); } }
+    if (G) { applyLit(-1); if (!reducedNow() && st.view === 'brain') timing.turnUntil = performance.now() + 8000; if (st.view !== 'brain') frameShown(true); }
     paint();
     if (!readyCalled) { readyCalled = true; if (typeof opts.onReady === 'function') try { opts.onReady(); } catch { /* host */ } }
     // the probe after the first settled view (the wide view has no flight)

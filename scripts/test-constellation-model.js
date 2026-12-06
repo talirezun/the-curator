@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test-constellation-model.js — OFFLINE (PLAN T6b, T8; CN-8, CN-15, CN-16,
+ * test-constellation-model.js — OFFLINE (T6b, T8; CN-8, CN-15, CN-16,
  * CN-18). What the Map SAYS (shared/constellation/model.js) and what an
  * answer LIGHTS (shared/constellation/shape.js).
  *

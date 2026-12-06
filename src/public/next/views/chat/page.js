@@ -209,7 +209,7 @@ export function emptyStateHtml(o) {
  */
 export function mapButtonHtml(o) {
   const x = o || {};
-  // Off (cold gate 4, never-hide): one quiet line where the button was — the
+  // Off: one quiet line where the button was — the
   // map is still a feature of this app, and Settings is where it comes back.
   if (x.off) {
     return '<span class="chp-map-offline"' + (x.inSources ? '' : ' id="chat-map-off"') + ' data-never-pro>' + escapeHtml(W.OFF_LINE) +
@@ -335,7 +335,7 @@ export function mapConnectPanelHtml(o) {
   const hl = W.headline({ view: 'connect', pages: steps.length, domains: x.domains || 1 }).text;
   let list = '';
   steps.forEach((s, i) => {
-    // ONE mark for a crossing, the legend's own (cold gate e)
+    // ONE mark for a crossing, the legend's own
     if (s.bridge) list += '<li class="chp-map-step-bridge" data-never-pro><i class="chp-map-bridge-mark" aria-hidden="true"></i><span>' + escapeHtml(C.sameName) + '</span></li>';
     // its accessible name is the map badge's own ("Step n: title") + where it is
     list += '<li><button type="button" class="chp-map-step" data-map-step="' + i + '" aria-label="' +

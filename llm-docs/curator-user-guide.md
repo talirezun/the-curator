@@ -550,7 +550,7 @@ A shortcut: in **Domains**, the **Ask this domain** button drops you into Chat a
 
 ## What is the Map beside Ask?
 
-**Map** in Ask's header (or **Show on the map** under Sources) opens a 3D map beside the thread; the conversation list folds away. Read pages glint; quoted pages carry the SAME numbers as Sources, and the finished answer's Sources decide them. A dashed ring = "not linked to the other quoted pages", said in Sources too. Press a number to read the page. No extra AI call. **Connect two notes** shows how two pages link, free, from your links; **Ask about this link** is an ordinary answer, its price on the button. **Full screen** stays in the app; Esc leaves. Map on/off is remembered on this computer. **Settings › General › Map beside Ask**: Auto · Full · Light · Off; a slow computer steps down and says "Running lighter on this computer". Off: no Map button.
+**Map** in Ask's header (or **Show on the map** under Sources) opens a 3D map beside the thread; the conversation list folds away. Read pages glint; quoted pages carry the SAME numbers as Sources, and the finished answer's Sources decide them. A dashed ring = "not linked to the other quoted pages", said in Sources too. Press a number to read the page. No extra AI call. **Connect two notes** shows how two pages link, free, from your links; **Ask about this link** is an ordinary answer, its price on the button. **Full screen** stays in the app; Esc leaves. Map on/off is remembered on this computer. **Settings › General › Map beside Ask**: Auto · Full · Light · Off; a slow computer steps down and says "Running lighter on this computer". Off: "Map is off · Turn on in Settings" instead.
 
 ## I picked a domain but the answer came from another one
 

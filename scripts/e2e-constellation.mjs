@@ -88,7 +88,7 @@ Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CU
   CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, CHAT_STUB_LOG: stubLog,
   CHAT_STUB_ANSWERS: path.join(REPO, 'scripts', 'fixtures', 'constellation', 'answers.json'),
   CHAT_STUB_CHUNK_MS: '450', CHAT_STUB_LATENCY_MS: '1200',
-  // Package A's layout job, fast, on this isolated world (CONTRACT amendments).
+  // Package A's layout job, fast, on this isolated world (the routes' rules).
   CURATOR_BG_CONSTELLATION: '1', CURATOR_CONSTELLATION_FAST: '1' });
 const child = spawn(process.execPath, ['--import', path.join(REPO, 'scripts/test-helpers/chat-model-stub.mjs'), path.join(REPO, 'src', 'server.js')],
   { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -213,6 +213,15 @@ try {
   const badgesMatchRows = (p) => p.badges.length > 0 && p.badges.every((b) => p.rows.some((r) => r.n === b.n && sameTitle(b.title, r.title)));
   const band = () => page.evaluate(() => { const h = document.querySelector('#chat-map .chp-map-head'); return h ? h.innerText.replace(/\s+/g, ' ') : ''; });
   const KOJI = 'What do my notes say about wild koji and miso?';
+  /** CN-19 on an entry path: the map shows a FINISHED answer — wait until its
+   *  camera is still, then no quoted number may be held at an edge. */
+  const fittedOnEntry = async (label) => {
+    await until('the map with numbers', (B) => document.querySelectorAll(B).length > 0 && !document.querySelector('#chat-map .cst[data-still]'), BADGE, 20000);
+    let last = -1;
+    for (let i = 0; i < 40; i++) { const m = await page.evaluate(() => Number(document.querySelector('#chat-map .cst').getAttribute('data-moves') || 0)); if (m === last && i > 3) break; last = m; await delay(300); }
+    const r = await page.evaluate((B) => ({ n: document.querySelectorAll(B + ':not([hidden])').length, edge: [...document.querySelectorAll(B)].filter((b) => b.hasAttribute('data-edge')).map((b) => b.dataset.n) }), BADGE);
+    step('★ N1 ' + label + ': the finished answer is drawn fitted — no quoted number held at an edge', r.n > 0 && r.edge.length === 0, JSON.stringify(r));
+  };
 
   await until('the Ask page', () => !!document.getElementById('chat-input'), null, 40000);
   await delay(800);
@@ -225,7 +234,7 @@ try {
   await press('#chat-new-btn');
   await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
   // a question of its own for c1 (the capture's two koji chats were two
-  // deliberate chats with one title — cold gate h: the script, not a bug)
+  // deliberate chats with one title — the script, not a bug)
   await ask('What do my notes say about koji?');
   const head1 = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText.replace(/\s+/g, ' ') : ''; });
   step('map closed: Sources say "8 quoted · N pages read" and offer Show on the map', /Sources · 8 quoted · \d+ pages read for this answer/i.test(head1) && /Show on the map/i.test(head1), head1.slice(0, 160));
@@ -234,6 +243,17 @@ try {
   await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'end' }); });
   step('★ gate d: the Sources block carries its colour key (map closed)', await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); const k = s2 && s2.querySelector('.answer-legend'); return !!k && k.getBoundingClientRect().bottom <= innerHeight && k.getBoundingClientRect().height > 0; }));
   await shot('c1-ask-map-closed');
+  // CN-19 entry path: Map pressed on an answer that is already finished, at both sizes
+  for (const [vw, vh] of [[1440, 900], [1280, 800]]) {
+    await page.setViewport(vw, vh, 1);
+    await delay(300);
+    await press('#chat-map-btn');
+    await fittedOnEntry('(Map on a finished answer, ' + vw + '×' + vh + ')');
+    await press('#chat-map-close');
+    await until('closed', () => !document.getElementById('chat-map'), null, 5000);
+  }
+  await page.setViewport(1440, 900, 1);
+  await delay(300);
 
   // ── 2. Open with a REAL press, a NEW question streams (c2), settles (c3) ─
   await press('#chat-new-btn');
@@ -565,6 +585,20 @@ try {
     await press('#chat-map-close');
     await until('closed', () => !document.getElementById('chat-map'), null, 5000);
   }
+
+  // CN-19 entry path: a reload with the map open on a finished answer, at both sizes
+  await press('#chat-map-btn');
+  await until('the map', () => !!document.querySelector('#chat-map .cst'), null, 15000);
+  for (const [vw, vh] of [[1440, 900], [1280, 800]]) {
+    await page.setViewport(vw, vh, 1);
+    await page.evaluate(() => location.reload());
+    await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
+    await until('the map, remembered open', () => !!document.querySelector('#chat-map .cst'), null, 15000);
+    await fittedOnEntry('(reload with the map open, ' + vw + '×' + vh + ')');
+  }
+  await page.setViewport(1440, 900, 1);
+  await press('#chat-map-close');
+  await until('closed', () => !document.getElementById('chat-map'), null, 5000);
 
   // ── 9. Settings › General (c7): "Map beside Ask"; Off ──────────────────
   await page.evaluate(() => { localStorage.setItem('curator-next-view', 'settings'); location.reload(); });

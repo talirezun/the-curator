@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test-viz-live.js — OFFLINE (PLAN T5, T1; O8 L-1, L-10; CONTRACT §3). The
+ * test-viz-live.js — OFFLINE (T5, T1; O8 L-1, L-10; the motion driver's API). The
  * one motion driver, shared/viz-live.js, over a fake window and document
  * whose clock and frames this test turns by hand.
  *

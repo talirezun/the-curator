@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * test-constellation-tiers.js — OFFLINE (PLAN T6). The Map's drawing ladder,
+ * test-constellation-tiers.js — OFFLINE (T6). The Map's drawing ladder,
  * shared/constellation/tiers.js, and the grey line that says when it is
  * lighter (shared/constellation/model.js tierLine; CN-1, CN-15, CN-17).
  *

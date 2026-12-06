@@ -1,6 +1,6 @@
 /**
  * scripts/fixtures/constellation/world.mjs — A SYNTHETIC BRAIN FOR THE MAP,
- * in the exact shapes of CONTRACT §1 (GET /api/constellation/landmarks,
+ * in the exact shapes of the layout routes' shapes (GET /api/constellation/landmarks,
  * /:domain/layout, /path). Used by the stage's tests and its browser suite
  * (scripts/e2e-constellation-render.mjs) while package A's routes are built,
  * and kept afterwards as the rendering suite's fixed world.
@@ -67,7 +67,7 @@ function pageName(rnd, words) {
   return a + ' ' + w;
 }
 
-/** One domain's nodes + edges in the CONTRACT's shape, from pages with links. */
+/** One domain's nodes + edges in the routes' shape, from pages with links. */
 function layoutDomain(rnd, pages, edgesIn, clusters) {
   const n = pages.length;
   const adj = Array.from({ length: n }, () => new Set());
@@ -92,7 +92,7 @@ function layoutDomain(rnd, pages, edgesIn, clusters) {
   return { nodes, edges, hubLine: HUB };
 }
 
-/** The route's ETag shape (CONTRACT amendment): "<key>.<12-hex digest of bridges>". */
+/** The route's ETag shape (the routes' rules): "<key>.<12-hex digest of bridges>". */
 export function etagOf(L) {
   let h = 0x811c9dc5; const t = JSON.stringify(L.bridges || []);
   for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -190,7 +190,7 @@ export function buildConstellationWorld({ scale = 1, seed = 11 } = {}) {
   }
   const find = (domain, title) => { const L = layouts.get(domain); const nd = L.nodes.find((x) => x.title === title); return nd ? { domain, path: nd.path, title: nd.title, kind: nd.kind } : null; };
 
-  /** CONTRACT §1 path: BFS over links + same-name bridges (the fixture's stand-in for A's Dijkstra). */
+  /** the layout routes' shapes path: BFS over links + same-name bridges (the fixture's stand-in for A's Dijkstra). */
   function pathBetween(from, to) {
     const key = (d, p) => d + ':' + p;
     const [fd, ...fp] = String(from).split(':'); const [td, ...tp] = String(to).split(':');

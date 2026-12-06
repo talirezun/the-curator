@@ -244,7 +244,7 @@ section('§5 status and Connect');
   ok(r.body.steps.every((s) => JSON.stringify(Object.keys(s).sort()) === '["domain","kind","path","title"]'), 'each step: domain, path, title, kind');
 }
 
-// ── the graph memo (fix round 1, audit F6): a burst shares one read; a write is seen after it ──
+// ── the graph memo: a burst shares one read; a write is seen after it ──
 {
   get.keepMemo = true;
   __clearGraphMemoForTest();

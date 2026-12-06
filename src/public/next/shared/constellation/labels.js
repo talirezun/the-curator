@@ -212,7 +212,7 @@ export function placementFaults(res, lines, obstacles, maxLeader) {
 
 /**
  * boxClearOf(box, obstacles) — THE STILL DRAWING'S BOX, CLEAR OF OPEN PANELS
- * (fix round 1, cold gate 5). PURE. For each panel that reaches into the box
+ * PURE. For each panel that reaches into the box
  * (the tier line's ⓘ, a card, the inset), the box gives up the side that
  * costs it the least area: cut above, below, left or right of the panel.
  * A panel across the whole width or height is left to the box's own margins.

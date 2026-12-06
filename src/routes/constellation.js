@@ -30,7 +30,7 @@ import { combineGraphs, connect, parsePageRef } from '../brain/constellation-pat
 
 const router = Router();
 
-// ── A SHORT MEMO OF THE GRAPHS (fix round 1, audit F6) ───────────────────────
+// ── A SHORT MEMO OF THE GRAPHS ───────────────────────
 // Every graph read stats every page of the domain (the reader's cheap change
 // signal); the map opens with one /landmarks and one /layout per domain, each
 // of which needed every domain's graph for the bridges — 6 domains meant 36

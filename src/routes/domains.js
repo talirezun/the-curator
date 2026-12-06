@@ -7,7 +7,7 @@ import { getTrashDir } from '../brain/paths.js';
 import { isDomainActive, conflictResponse } from '../brain/write-registry.js';
 import { identityMap, recordDomainIdentities } from '../brain/domain-identity.js';
 import { readHealthSummaries, forgetHealthSummary, renameHealthSummary } from '../brain/health-summary.js';
-// The Map's layout file names the domain's pages: it goes with the domain (audit F7).
+// The Map's layout file names the domain's pages: it goes with the domain.
 import { removeLayoutCache } from '../brain/constellation-cache.js';
 import { getDomainsDir } from '../brain/config.js';
 import { classifyFolderError } from '../brain/folder-access.js';

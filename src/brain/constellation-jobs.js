@@ -141,7 +141,7 @@ export async function busyReason(domain) {
 
 /**
  * Why a job may not start now (null when it may). Never throws.
- * `urgent` (fix round 1, audit F2): a domain the map ASKED for that has no
+ * `urgent`: a domain the map ASKED for that has no
  * layout at all — the person is looking at an empty map. Only the hard busy
  * signals hold it (a wiki write, a backup, an update, an ingest, an AI
  * comparison, a Health scan, Off); the start-up grace, the quiet window after
@@ -207,7 +207,7 @@ export async function jobCandidates() {
     try { graph = await buildDomainGraph(d); } catch { continue; }
     const cache = await readLayoutCache(d);
     if (cache && cache.key === graph.key) continue;
-    // asked for AND no layout at all first (re-audit R3): a stale domain asked
+    // asked for AND no layout at all first: a stale domain asked
     // for earlier must never hold up the one the person is looking at, empty
     const asked = state.requested.includes(d);
     out.push({ domain: d, graph, cache, rank: asked ? (cache ? 0 : -1) : (cache ? 2 : 1), req: state.requested.indexOf(d) });

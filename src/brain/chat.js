@@ -724,7 +724,7 @@ export function digestPage(content, queryText, cap = DIGEST_CAP_CHARS) {
  * Exported for unit testing.
  */
 // How many retrievals ran (a counter only; tests read it to prove the Map's
-// `read` frame costs no second retrieval — fix round 1, audit F8a).
+// `read` frame costs no second retrieval).
 let retrievalCount = 0;
 export function selectRelevantPages(pages, queryText, opts = {}) {
   retrievalCount++;

@@ -215,7 +215,7 @@ export function createMapController(deps) {
     full = layoutFor(typeof window !== 'undefined' ? window.innerWidth : 1440, false) === 'full';
     ensureEl();
     // the thread narrows and its text grows taller: one at its end stays at
-    // its end (cold gate g — the last line was left under the composer)
+    // its end (the last line was otherwise left under the composer)
     const sh = scrollHostOf(document.getElementById('chat-thread'));
     const atEnd = !!sh && sh.scrollHeight - sh.scrollTop - sh.clientHeight < 24;
     setRootAttrs();
@@ -245,8 +245,8 @@ export function createMapController(deps) {
     settledKey = null;
     view = 'answer';
     lastHeadHtml = '';
-    // A layout may be served `stale` and re-arranged later (CONTRACT
-    // amendments): the next open asks again.
+    // A layout may be served `stale` and re-arranged later (the layout
+    // route's rule): the next open asks again.
     layoutAsked.clear();
     clearRetries();
     if (unwireSeg) { unwireSeg(); unwireSeg = null; }
@@ -337,7 +337,7 @@ export function createMapController(deps) {
   // is open; the moment it is there the stage reads it again (stage.refresh)
   // and the band's words go. Asking is also what puts the domain first in the
   // server's queue, arranged at once (constellation-jobs.js `urgent`).
-  // ONE retry timer PER DOMAIN (re-audit R2: one shared timer stranded a
+  // ONE retry timer PER DOMAIN (one shared timer stranded a
   // second domain on "Arranging…"): first soon — the server arranges an asked
   // domain in about two seconds — then every 30 s.
   const retryFirstMs = Number.isFinite(d.layoutRetryFirstMs) ? d.layoutRetryFirstMs : 3000;
@@ -409,10 +409,10 @@ export function createMapController(deps) {
   }
   function tick() {
     if (!feed || !feed.streaming || destroyed) return;
-    // Numbered in the order the finished answer numbers them (cold gate 2):
+    // Numbered in the order the finished answer numbers them:
     // every closed marker, by the renderer's own path rule — never filtered by
     // the read list, which the final Sources are not.
-    // only REAL pages get a provisional number (re-audit R4): the layout's
+    // only REAL pages get a provisional number: the layout's
     // pages and the pages read — the server's own rule; a path-shaped marker
     // that is no page of this wiki stays unnumbered, as it will at `done`
     const layP = layouts.get(feed.domain);
@@ -460,18 +460,18 @@ export function createMapController(deps) {
     const list = Array.isArray(sources) ? sources : [];
     const live = m && readOf.get(m);
     const rf = readFacts(m, live, list);
-    // ONE Sources head, map on or off (cold gate 1): "8 quoted · 50 pages read"
+    // ONE Sources head, map on or off: "8 quoted · 50 pages read"
     // Off: the same head, and the quiet "Map is off · Turn on in Settings" by
-    // the Sources too, so it is seen at any scroll (cold gate a)
+    // the Sources too, so it is seen at any scroll
     if (!available()) return list.length ? { map: { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
-    // "Show on the map" only while the map is closed (cold gate c)
+    // "Show on the map" only while the map is closed
     const map = { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), show: !open, words: SOURCES_WORDS };
     // beside the map a number wears its domain's colour, as on the map (gate 7)
     if (open) {
       const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : '';
       if (c) {
         map.numClass = c;
-        // the one colour key while the type tint is set aside (cold gate d)
+        // the one colour key while the type tint is set aside
         map.keyHtml = '<div class="chp-map-key" data-never-pro><span class="cur-sb-dot ' + c + '" aria-hidden="true"></span>' + escText(W.numbersKey(row.displayName || row.slug)) + '</div>';
       }
     }
@@ -546,8 +546,8 @@ export function createMapController(deps) {
 
   // ── painting the band and the full-screen panel ──────────────────────────
   /** "Pages read" = the server's count (the read list's length; for an answer
-   *  from the record, `read.pages`) — never a union, never clamped (re-audit
-   *  R1). Quoted pages outside the read list are counted apart: exactly when
+   *  from the record, `read.pages`) — never a union, never clamped.
+   *  Quoted pages outside the read list are counted apart: exactly when
    *  the list is known, as a floor (quoted − read) when it is not. */
   function readFacts(m, live, quotedList) {
     const q = Array.isArray(quotedList) ? quotedList : [];
@@ -582,7 +582,7 @@ export function createMapController(deps) {
       pickersHtml: view === 'connect' ? pickersHtml() : '',
     };
   }
-  /** Quoted pages the map's layout does not hold yet (written after it was arranged; audit F5). */
+  /** Quoted pages the map's layout does not hold yet (written after it was arranged). */
   function notOnMapCount(list) {
     const lay = layouts.get(domainNow());
     if (!lay || !Array.isArray(lay.nodes) || !Array.isArray(list) || !list.length) return 0;

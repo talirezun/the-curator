@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * e2e-constellation-render.mjs — THE MAP'S STAGE IN A REAL BROWSER
- * (LIVE_LOCAL; Constellation package B; PLAN T1, T2, T5, T6, T7b, T8).
+ * (LIVE_LOCAL; Constellation package B; T1, T2, T5, T6, T7b, T8).
  *
  * Starts the app on a free port against an ISOLATED world (the demo
  * workspace in its own domains dir, its own user-data dir, a FAKE HOME,
  * CURATOR_NO_OPEN) and mounts the stage (shared/constellation/stage.js) on a
- * bare host page. The Map's readings (CONTRACT §1) are the fixed synthetic
+ * bare host page. The Map's readings (the layout routes' shapes) are the fixed synthetic
  * brain of scripts/fixtures/constellation/world.mjs (≈ 5,000 pages, six
  * domains), served through CDP Fetch so the picture is the same on every
  * computer. Frames are counted by a requestAnimationFrame wrapper installed
@@ -125,14 +125,28 @@ window.__stage = await mountStage(document.getElementById('host'), {
 const RAF_COUNTER = `(() => { const r = window.requestAnimationFrame.bind(window); window.__raf = 0;
   window.requestAnimationFrame = (fn) => r((t) => { window.__raf++; fn(t); }); })();`;
 
-async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD } = {}) {
+async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD, slowLandmarksMs = 0, missingOnce = null } = {}) {
   const page = await CdpPage.create(conn);
   await page.setViewport(width, height, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
   await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RAF_COUNTER });
-  await page.send('Fetch.enable', { patterns: [...(FIXTURE ? [{ urlPattern: '*/api/constellation/*' }] : []), { urlPattern: '*/__cst-harness*' }] });
+  const extra = [];
+  if (!FIXTURE && slowLandmarksMs) extra.push({ urlPattern: '*/api/constellation/landmarks' });
+  if (!FIXTURE && missingOnce) extra.push({ urlPattern: '*/api/constellation/' + missingOnce + '/layout' });
+  let missedOnce = false;
+  await page.send('Fetch.enable', { patterns: [...(FIXTURE ? [{ urlPattern: '*/api/constellation/*' }] : extra), { urlPattern: '*/__cst-harness*' }] });
   page.conn.on(page.sessionId, 'Fetch.requestPaused', async (p) => {
     const u = new URL(p.request.url);
+    if (!FIXTURE && u.pathname !== '/__cst-harness') {
+      // real routes, held or answered once as "no layout yet" for an entry-path test
+      if (u.pathname === '/api/constellation/landmarks' && slowLandmarksMs) await delay(slowLandmarksMs);
+      if (missingOnce && !missedOnce && u.pathname === '/api/constellation/' + missingOnce + '/layout') {
+        missedOnce = true;
+        return page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 202, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+          body: Buffer.from(JSON.stringify({ domain: missingOnce, ready: false, state: 'arranging' })).toString('base64') }).catch(() => {});
+      }
+      return page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {});
+    }
     let body = null; let type = 'application/json'; let code = 200; let etag = null;
     if (u.pathname === '/__cst-harness') { body = HARNESS; type = 'text/html; charset=utf-8'; }
     else if (u.pathname === '/api/constellation/landmarks') body = JSON.stringify(world.landmarks);
@@ -198,7 +212,7 @@ async function freeAreaCheck(page) {
     let top = 0; let bottom = sp.height;
     for (const e of document.querySelectorAll('.cst-head, .chp-map-head, .cst-legend:not([hidden]), .cst-inset:not([hidden])')) {
       const q = rel(e.getBoundingClientRect()); if (!q.x1 || q.y1 - q.y0 < 1) continue;
-      if (q.y0 <= 24) top = Math.max(top, e.classList.contains('cst-head') || e.classList.contains('chp-map-head') ? (e.querySelector('.cst-head-text, .chp-map-titles') ? rel(e.querySelector('.cst-head-text, .chp-map-titles').getBoundingClientRect()).y1 : q.y1) : q.y1);
+      if (q.y0 <= 24) top = Math.max(top, q.y1);   // the whole head band, its fade included
       else if (q.y1 >= sp.height - 24) bottom = Math.min(bottom, q.y0);
     }
     const free = { x0: 0, y0: top, x1: sp.width, y1: bottom };
@@ -348,6 +362,56 @@ try {
     step('★ CN-19 (1280×800): every quoted number, title and link end lies in the free area — none held at an edge', ...(await freeAreaCheck(sp2)));
     await H2.shot('cn-B-3b-settled-1280');
     await sp2.close();
+  }
+
+  for (const [vw, vh] of [[1440, 900], [1280, 800]]) {
+    // CN-19 entry paths: an answer ALREADY settled when the map's data arrives
+    // (Map / Show on the map on a finished answer, a reload with the map open)
+    const ep = await openStagePage(conn, { width: vw, height: vh, slowLandmarksMs: 1500 });
+    const E = helpers(ep);
+    await ep.evaluate(() => { document.body.classList.add('full'); document.getElementById('host').style.height = innerHeight + 'px'; });
+    await E.until('the stage object', () => !!window.__stage, undefined, 20000);
+    const early = await ep.evaluate((A) => { const r = window.__ready === true; window.__stage.resize(); window.__stage.beginAnswer({ domain: A.domain, question: A.question, readCount: A.read.length }); window.__stage.settle({ cited: A.cited }); return r; }, ANSWER);
+    await E.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+    await E.until('no flight', () => !window.__stage.debug().flight, undefined, 15000);
+    await delay(700);
+    const [okE, rE] = await freeAreaCheck(ep);
+    step('★ N1 (' + vw + '×' + vh + '): settled BEFORE the map had its data — drawn fitted, no number held at an edge', !early && okE, JSON.stringify({ early, ...rE }));
+    await ep.close();
+    // a layout that arrives after "Arranging…": the domain answers 202 once, then the stage is asked again
+    const lp = await openStagePage(conn, { width: vw, height: vh, missingOnce: ANSWER.domain });
+    const L2 = helpers(lp);
+    await lp.evaluate(() => { document.body.classList.add('full'); document.getElementById('host').style.height = innerHeight + 'px'; });
+    await L2.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+    await lp.evaluate((A) => { window.__stage.resize(); window.__stage.beginAnswer({ domain: A.domain, question: A.question }); for (const c of A.cited) window.__stage.cite(c.n, c.ref); window.__stage.settle({ cited: A.cited }); }, ANSWER);
+    const stillFirst = await lp.evaluate(() => document.querySelector('.cst').hasAttribute('data-still'));
+    await lp.evaluate(() => window.__stage.refresh());
+    await L2.until('the map arrived', () => !document.querySelector('.cst').hasAttribute('data-still'), undefined, 20000);
+    await L2.until('no flight', () => !window.__stage.debug().flight, undefined, 15000);
+    await delay(700);
+    const [okL, rL] = await freeAreaCheck(lp);
+    step('★ N1 (' + vw + '×' + vh + '): the layout arrives after "Arranging…" — drawn fitted, no number held at an edge', stillFirst && okL, JSON.stringify({ stillFirst, ...rL }));
+    await lp.close();
+  }
+  {
+    // N2: a citation that arrives DURING the opening flight lands on a still camera
+    const np = await openStagePage(conn);
+    const N = helpers(np);
+    await N.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+    const r = await np.evaluate(async (A) => {
+      const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read);
+      const flyingBefore = s.debug().flight;
+      s.cite(1, A.cited[0].ref);
+      const d1 = s.debug();
+      await new Promise((res) => setTimeout(res, 600));
+      s.cite(2, A.cited[1].ref);
+      await new Promise((res) => setTimeout(res, 400));
+      const d2 = s.debug();
+      return { flyingBefore, flightAfter: d1.flight, cam1: d1.camera, cam2: d2.camera, moves1: d1.moves, moves2: d2.moves };
+    }, ANSWER);
+    step('★ N2: a citation that arrives during the opening flight lands on a still camera (the flight ends at once; nothing moves after)',
+      r.flyingBefore === true && r.flightAfter === false && JSON.stringify(r.cam1) === JSON.stringify(r.cam2) && r.moves1 === r.moves2, r);
+    await np.close();
   }
 
   // Connect, full screen

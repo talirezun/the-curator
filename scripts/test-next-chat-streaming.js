@@ -502,7 +502,7 @@ section('§2  THE BUBBLE IS TRANSIENT DOM, NEVER A THREAD ENTRY');
 }
 
 {
-  // Constellation fix round 1 (cold gate 3): the streaming draft shows no raw
+  // The Map: the streaming draft shows no raw
   // citation marker — closed or still being written — and nothing else changes.
   const s = makeSandbox();
   s.doc._ensure('chat-thread'); s.doc._ensure('main');
@@ -513,12 +513,13 @@ section('§2  THE BUBBLE IS TRANSIENT DOM, NEVER A THREAD ENTRY');
   ok(draftOf('the notes [sou') === 'the notes', '… nor its first letters');
   ok(draftOf('A [link](x) and [note] stay, as does a list:\n- one') === 'A [link](x) and [note] stay, as does a list:\n- one', 'CONTROL: other brackets and text stream exactly as before');
   ok(draftOf('<b>[source: x.md]</b>') === '&lt;b&gt;&lt;/b&gt;', 'still escaped after the markers go');
-  // re-audit R5: bounded — an unclosed marker never hides the rest of the draft — and linear
+  // bounded — an unclosed marker never hides the rest of the draft — and linear
   ok(draftOf('see [source: summaries/x\nthe rest of the answer') === 'see [source: summaries/x\nthe rest of the answer', '★ R5: an unclosed marker hides nothing past its line');
-  const big = '[source: '.repeat(3600) + 'x';
-  let worst = 0;
-  for (let i = 0; i < 5; i++) { const t0 = process.hrtime.bigint(); draftOf(big); const ms = Number(process.hrtime.bigint() - t0) / 1e6; worst = Math.max(worst, i ? ms : 0); }
-  ok(worst < 40, '★ R5: a 32 KB draft of repeated "[source:" paints in well under the 131 ms the unbounded rule took (' + worst.toFixed(1) + ' ms)', worst);
+  // linear, not quadratic: doubling the draft roughly doubles the time (a ratio, not a clock limit)
+  const timeOf = (n) => { const big = '[source: '.repeat(n) + 'x'; const v = []; for (let i = 0; i < 5; i++) { const t0 = process.hrtime.bigint(); draftOf(big); v.push(Number(process.hrtime.bigint() - t0)); } v.sort((a, b) => a - b); return v[2]; };
+  timeOf(1000);
+  const t32 = timeOf(3600); const t64 = timeOf(7200);
+  ok(t64 / t32 < 2.8, '★ R5: the marker rule is linear — a draft twice as long takes about twice as long (ratio ' + (t64 / t32).toFixed(2) + '; the unbounded rule was quadratic, about 4)', t64 / t32);
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -557,7 +558,7 @@ section('§3  THE FAST PATH  ★ never renderThreadOnly per token');
   ok(slot._writes === slotWrites + 1, 'the slot itself was re-rendered exactly once');
   ok(s.doc.getElementById('chat-stream-answer').textContent === 'the answer begins',
     'and the draft answer node appeared with the text in it');
-  // Constellation fix round 1 (gate 3): the FAST path's text update hides markers too
+  // The Map: the FAST path's text update hides markers too
   s.api.getStream().content = 'the answer begins [source: entities/x.md] here [source: con';
   s.api.paintStream(1);
   ok(s.doc.getElementById('chat-stream-answer').textContent === 'the answer begins here',
