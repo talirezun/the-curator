@@ -3982,6 +3982,7 @@ export async function push(opts = {}) {
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
   assertNoHandStartedGitOperation();
+  await assertNoConflictMarkers();
   // The remote commit the deletion guard assesses (audit M1), fetched before
   // anything here is touched: a fetch that fails (offline, no remembered
   // copy) then leaves the index and the folder exactly as they were.
@@ -4288,6 +4289,8 @@ export async function pull(opts = {}) {
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
   assertNoHandStartedGitOperation();
+  // Its auto-save commits too, and Back up now runs this half first (audit L3).
+  await assertNoConflictMarkers();
   // Self-heal: see push() — keeps .gitignore current on installs configured
   // before a DOMAINS_GITIGNORE_RULES addition. Safe to run before the merge:
   // it only writes a config FILE, never touches a path the incoming merge
@@ -5306,9 +5309,10 @@ export function gitStateNeedsPerson() {
 
 /**
  * Back up now itself (re-audit R1, decided): a cherry-pick, revert, rebase or
- * bisect started BY HAND in the sync repository, or a detached HEAD, is
- * refused with a plain sentence — committing over one would send its conflict
- * markers. A stopped MERGE is not refused here: it is the C-10 need "A backup
+ * bisect started BY HAND in the sync repository, a detached HEAD, or a HEAD on
+ * any branch other than `main` (audit L1), is refused with a plain sentence —
+ * committing over one would send its conflict markers, or commit where no
+ * push ever sends. A stopped MERGE is not refused here: it is the C-10 need "A backup
  * stopped part-way", which a person's Back up now finishes (by design, kept).
  */
 function assertNoHandStartedGitOperation() {
@@ -5321,6 +5325,84 @@ function assertNoHandStartedGitOperation() {
   let head = '';
   try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { return; }
   if (head && !head.startsWith('ref: ')) throw refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is not on a branch (a detached HEAD, set by hand). Check out main in a terminal, then press Back up now.', { state: 'detached-HEAD' });
+  // v4.13.0 (audit L1): a branch other than `main`, made by hand. Every
+  // connect path ends on `main` and push() sends only `main`, so a commit
+  // made on another branch never reaches GitHub while push() answered
+  // `pushed: true`. Refused like the detached HEAD; the branch name stays in
+  // the details, never in the sentence.
+  if (head && head !== 'ref: refs/heads/main') throw refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is on another branch, not main (switched by hand). Check out main in a terminal, then press Back up now.', { state: 'other-branch', branch: head.slice(5).replace(/^refs\/heads\//, '') });
+}
+
+/**
+ * v4.13.0 (audit L3, owner decision 2026-12-06): conflict markers left by a
+ * merge done by hand. A file that still holds a whole marker block — a line
+ * starting `<<<<<<< `, later a line that is exactly `=======`, later a line
+ * starting `>>>>>>> ` — would be committed and sent as it is. A lone
+ * `=======` line is a Markdown heading underline and never counts; neither
+ * does an opening line with no separator and close after it.
+ *
+ * WHICH FILES (the bound): only TRACKED paths that differ from what GitHub
+ * holds — unmerged paths (`ls-files -u`), paths changed against HEAD
+ * (`diff HEAD`) and paths changed in commits not yet sent
+ * (`diff origin/main HEAD`). A marker can only be NEW in one of those; a file
+ * unchanged since the last backup is already on GitHub as it is, and refusing
+ * over it would block every backup with no change of the user's own to fix.
+ * At most CONFLICT_SCAN_MAX_FILES paths, each read only if a regular file
+ * (never through a link) of at most CONFLICT_SCAN_MAX_BYTES with no NUL in
+ * its first 8,000 bytes (a binary file is not text). A list git cannot give
+ * returns null: the caller decides (Back up now goes on — its own git calls
+ * fail on a broken repository anyway; the automatic tick pauses).
+ */
+const CONFLICT_SCAN_MAX_FILES = 2000;
+const CONFLICT_SCAN_MAX_BYTES = 4 * 1024 * 1024;
+export function hasConflictMarkerBlock(text) {
+  let stage = 0; // 0 outside, 1 after <<<<<<<, 2 after =======
+  for (const line of String(text).split(/\r?\n/)) {
+    if (stage === 2 && /^>{7} /.test(line)) return true;
+    if (/^<{7} /.test(line)) { stage = 1; continue; }
+    if (stage === 1 && /^={7}[ \t]*$/.test(line)) stage = 2;
+  }
+  return false;
+}
+export async function conflictMarkerFiles() {
+  const paths = new Set();
+  try {
+    const { stdout } = await gitArgv(['--no-optional-locks', 'ls-files', '-u', '-z']);
+    for (const rec of zSplit(stdout)) { const t = rec.indexOf('\t'); if (t >= 0) paths.add(rec.slice(t + 1)); }
+    const head = (await gitArgv(['rev-parse', '--verify', '--quiet', 'HEAD'], { okCodes: [1] })).stdout.trim();
+    if (head) {
+      for (const p of zSplit((await gitArgv(['--no-optional-locks', 'diff', '--name-only', '-z', '--no-renames', 'HEAD'])).stdout)) paths.add(p);
+      const origin = (await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { okCodes: [1] })).stdout.trim();
+      if (origin) for (const p of zSplit((await gitArgv(['diff', '--name-only', '-z', '--no-renames', origin, head])).stdout)) paths.add(p);
+    }
+  } catch { return null; }
+  const base = getDomainsDir();
+  const found = [];
+  let seen = 0;
+  for (const rel of paths) {
+    if (++seen > CONFLICT_SCAN_MAX_FILES) break;
+    if (typeof rel !== 'string' || !rel || rel.startsWith('/') || rel.split('/').includes('..')) continue;
+    const abs = path.join(base, rel);
+    try {
+      const st = lstatSync(abs);
+      if (!st.isFile() || st.size > CONFLICT_SCAN_MAX_BYTES) continue;
+      const buf = readFileSync(abs);
+      if (buf.subarray(0, 8000).includes(0)) continue;
+      if (hasConflictMarkerBlock(buf.toString('utf8'))) found.push(rel);
+    } catch { /* gone or unreadable: nothing to send from it */ }
+  }
+  return found;
+}
+/** Back up now (push, and pull's auto-save): refuse to commit marker blocks. */
+async function assertNoConflictMarkers() {
+  const files = await conflictMarkerFiles();
+  if (!files || files.length === 0) return;
+  const named = files.slice(0, 3).join(', ') + (files.length > 3 ? ' and ' + (files.length - 3) + ' more' : '');
+  throw refusal('git-state-needs-person',
+    'Nothing was backed up: ' + (files.length === 1 ? '1 file still holds' : files.length + ' files still hold') +
+    ' the clash marks a merge done by hand leaves (lines starting <<<<<<<, ======= and >>>>>>>): ' + named +
+    '. Open ' + (files.length === 1 ? 'it' : 'them') + ', keep the right text, remove those marker lines, then press Back up now.',
+    { state: 'conflict-markers', files: files.slice(0, 20), count: files.length });
 }
 
 /**

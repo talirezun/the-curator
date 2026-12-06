@@ -23,7 +23,7 @@
  * CURATOR_NO_OPEN=1, file:// remotes only.
  */
 import { execSync } from 'child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, unlinkSync } from 'fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, unlinkSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import http from 'node:http';
@@ -279,6 +279,10 @@ section('§10b every unfinished git state is a question for a person (re-audit R
     ['a stopped rebase (rebase-apply/)', ...dir('rebase-apply')],
     ['a bisect (BISECT_LOG)', ...file('BISECT_LOG')],
     ['a detached HEAD', () => writeFileSync(path.join(gd, 'HEAD'), head + '\n'), () => writeFileSync(path.join(gd, 'HEAD'), 'ref: refs/heads/main\n')],
+    // Audit L1: `git checkout -b by-hand` in the backup's git folder. Before
+    // the fix push() committed onto it and answered pushed: true while
+    // GitHub's main never moved.
+    ['a hand-made branch that is not main', () => gitA('checkout -q -b by-hand'), () => { gitA('checkout -q main'); gitA('branch -q -D by-hand'); }],
   ];
   let i = 0;
   for (const [name, make, undo] of STATES) {
@@ -294,9 +298,76 @@ section('§10b every unfinished git state is a question for a person (re-audit R
     try { await sync.push(); } catch (e) { err = e; }
     ok(err && err.curatorSyncCode === 'git-state-needs-person' && /Nothing was backed up/.test(err.message) && remoteHead() === rb,
       '★ ' + name + ': Back up now refuses too, in a plain sentence, and sends nothing', err && err.message);
+    ok(gitA('rev-parse HEAD').trim() === hb, '★ ' + name + ': Back up now committed nothing, on any branch');
+    // Audit L2: pull() (Pull only) refuses the same states, before it writes.
+    let perr = null;
+    try { await sync.pull(); } catch (e) { perr = e; }
+    ok(perr && perr.curatorSyncCode === 'git-state-needs-person' && gitA('rev-parse HEAD').trim() === hb && remoteHead() === rb,
+      '★ ' + name + ': Pull only refuses too, and commits nothing', perr ? perr.message : 'no refusal');
     undo();
   }
   ok(sync.gitStateNeedsPerson() === false, 'back on main with nothing unfinished: not a question');
+  await auto.noteAutoBackupChanged(true);
+}
+
+section('§10c conflict markers a merge done by hand left are a question for a person (audit L3)');
+{
+  A.use();
+  auto.__setAutoBackupDepsForTest(QUIET);
+  const g = (args) => gitA('-c user.name=t -c user.email=t@example.invalid ' + args);
+  const page = path.join(A.domains, 'd', 'wiki', 'l3.md');
+  writeFileSync(page, '# L3\n\nfirst\n');
+  await job.runSyncJob('push', () => sync.push());
+  ok(remoteFiles().includes('d/wiki/l3.md'), 'setup: the page is on GitHub');
+  const BLOCK = '# L3\n\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n';
+  const refusedEverywhere = async (label, wantFile) => {
+    await auto.noteAutoBackupChanged(true);
+    const hb = gitA('rev-parse HEAD').trim();
+    const rb = remoteHead();
+    const o = await auto.runAutoBackupOnce();
+    ok(o && o.outcome === 'waiting-for-back-up-now', '★ ' + label + ': one tick → paused, never "sent"', JSON.stringify(o));
+    let err = null;
+    try { await sync.push(); } catch (e) { err = e; }
+    ok(err && err.curatorSyncCode === 'git-state-needs-person' && /Nothing was backed up/.test(err.message) &&
+       err.message.includes(wantFile) && /remove those marker lines/.test(err.message),
+      '★ ' + label + ': Back up now refuses in a plain sentence naming the file', err ? err.message : 'no refusal');
+    let perr = null;
+    try { await sync.pull(); } catch (e) { perr = e; }
+    ok(perr && perr.curatorSyncCode === 'git-state-needs-person', '★ ' + label + ': Pull only (its auto-save) refuses too', perr ? perr.message : 'no refusal');
+    ok(gitA('rev-parse HEAD').trim() === hb && remoteHead() === rb, '★ ' + label + ': nothing committed, nothing pushed');
+  };
+
+  // (1) markers in a changed, uncommitted tracked file.
+  writeFileSync(page, BLOCK);
+  await refusedEverywhere('markers in a changed file', 'd/wiki/l3.md');
+  writeFileSync(page, '# L3\n\nfirst\n');
+
+  // (2) a real merge done by hand that stopped on a conflict (MERGE_HEAD + unmerged path).
+  g('checkout -q -b side');
+  writeFileSync(page, '# L3\n\nside\n'); g('commit -q -am side');
+  g('checkout -q main');
+  writeFileSync(page, '# L3\n\nmain\n'); g('commit -q -am main-side');
+  try { g('merge side'); } catch { /* the conflict, expected */ }
+  ok(sync.mergeInProgress() && /<<<<<<< /.test(readFileSync(page, 'utf8')), 'setup: a hand merge stopped on a conflict');
+  await refusedEverywhere('a hand merge stopped on a conflict', 'd/wiki/l3.md');
+  g('merge --abort'); g('branch -q -D side');
+
+  // (3) markers already committed by hand, not yet sent.
+  writeFileSync(page, BLOCK); g('commit -q -am by-hand-with-markers');
+  await refusedEverywhere('markers in a commit not yet sent', 'd/wiki/l3.md');
+  writeFileSync(page, '# L3\n\nresolved\n');
+
+  // (4) NO false positive: a setext heading's `=======` (and a lone opener) is ordinary Markdown.
+  writeFileSync(path.join(A.domains, 'd', 'wiki', 'setext.md'), 'Title\n=======\n\ntext\n\n<<<<<<< not a block on its own\n');
+  await auto.noteAutoBackupChanged(true);
+  const o = await auto.runAutoBackupOnce();
+  ok(o && o.outcome === 'sent', '★ a setext heading underline and a lone opener never pause the tick', JSON.stringify(o));
+  ok(remoteFiles().includes('d/wiki/setext.md') && sh(`git --git-dir="${remote}" show main:d/wiki/l3.md`).includes('resolved'),
+    '…and the resolved page and the setext page are sent');
+  ok(sync.hasConflictMarkerBlock('a\n<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> b\n') === true &&
+     sync.hasConflictMarkerBlock('Title\n=======\n') === false &&
+     sync.hasConflictMarkerBlock('=======\n>>>>>>> b\n') === false &&
+     sync.hasConflictMarkerBlock('<<<<<<< a\n>>>>>>> b\n') === false, 'the detector: a whole block only');
   await auto.noteAutoBackupChanged(true);
 }
 

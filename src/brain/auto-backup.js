@@ -72,7 +72,16 @@ const defaultDeps = {
   // A merge stopped part-way in the sync repository (sync.js's own predicate,
   // the one the C-10 need reads). Unknown → treated as stopped (fail-safe).
   // Re-audit R1: any unfinished git state (merge, cherry-pick, revert, rebase, bisect, a HEAD off main) pauses.
-  stoppedMerge: async () => { try { const { gitStateNeedsPerson } = await import('./sync.js'); return gitStateNeedsPerson(); } catch { return true; } },
+  // Audit L3: conflict markers a merge done by hand left in a changed file pause it too
+  // (a list git cannot give counts as one: fail-safe).
+  stoppedMerge: async () => {
+    try {
+      const { gitStateNeedsPerson, conflictMarkerFiles } = await import('./sync.js');
+      if (gitStateNeedsPerson()) return true;
+      const files = await conflictMarkerFiles();
+      return files === null || files.length > 0;
+    } catch { return true; }
+  },
   loadPause: async () => { const { getAutoBackupPause } = await import('./config.js'); return getAutoBackupPause(); },
   savePause: async (p) => { const { setAutoBackupPause } = await import('./config.js'); setAutoBackupPause(p); },
   // THE ONE CALL: push only. Never pull, never sync, never confirmDeletions.
@@ -178,7 +187,7 @@ export async function runAutoBackupOnce() {
       let d = { deletion: false, code: null };
       try { d = await deps.describe(err); } catch { /* unknown */ }
       if (d.deletion) return await record('needs-you-deletions');
-      if (d.code === 'sync-remote-ahead') return await record('waiting-for-back-up-now');
+      if (d.code === 'sync-remote-ahead' || d.code === 'git-state-needs-person') return await record('waiting-for-back-up-now');
       if (TOKEN_CODES.has(d.code)) return await record('failed-token');
       return await record('failed');
     }
