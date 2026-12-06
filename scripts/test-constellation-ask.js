@@ -101,6 +101,15 @@ const PATHS = {
   'early-computing:entities/eniac.md>early-computing:summaries/catalogue-echo.md': { found: false, reason: 'no-path' },
 };
 const pathAsks = [];
+const planAsks = [];
+const planHold = [];
+const viewPuts = [];
+const estAsks = [];
+let viewsRefuse = 0;
+/** The plan route's answer for a body: every pinned page in full, its size from the pages. */
+let planFor = (body) => ({ full: body.pinned.pages.length, part: 0, titleOnly: 0, notSent: 0, readPaths: body.pinned.pages.slice(), titleOnlyPaths: [], notSentPaths: [], missing: [], promptChars: 4000 * body.pinned.pages.length, inputTokens: 1000 * body.pinned.pages.length });
+const settle = async () => { await new Promise((r) => setTimeout(r, 8)); await flush(); };
+const releasePlans = async (which) => { const q = planHold.splice(0); (which === 'reverse' ? q.reverse() : q).forEach((f) => f()); await flush(); };
 const posts = [];
 let layoutAsks = 0;
 globalThis.fetch = async (u, init) => {
@@ -116,6 +125,25 @@ globalThis.fetch = async (u, init) => {
     return json(200, serverSetting);
   }
   if (u === '/api/constellation/' + D + '/layout') { layoutAsks++; return json(200, LAYOUT); }
+  // CN-24 the plan (D's route, §3.2 shape), answered when the test lets it go (newest wins)
+  if (/^\/api\/chat\/[^/]+\/plan$/.test(u) && method === 'POST') {
+    const body = JSON.parse(init.body);
+    planAsks.push(body);
+    return new Promise((res) => planHold.push(() => res(json(200, planFor(body)))));
+  }
+  // CN-26.2 views (D's route, §3.3 shape)
+  if (/^\/api\/chat\/[^/]+\/[^/]+\/views$/.test(u) && method === 'PUT') {
+    const body = JSON.parse(init.body);
+    viewPuts.push({ url: u, body });
+    if (viewsRefuse) return json(viewsRefuse, { code: 'read-only', error: 'read-only' });
+    return json(200, { views: body.views });
+  }
+  if (u.startsWith('/api/compile/estimate?')) {
+    const q = new URLSearchParams(u.split('?')[1]);
+    estAsks.push(q.get('shape'));
+    const hi = q.get('shape') === 'research-page' ? 0.004 : 0.02;
+    return json(200, { compilable: true, estimate: { priceKnown: true, usdLow: q.get('shape') === 'research-page' ? 0.004 : 0.01, usdHigh: hi } });
+  }
   if (u.startsWith('/api/constellation/path?')) {
     const q = new URLSearchParams(u.split('?')[1]);
     pathAsks.push(q.get('from') + '>' + q.get('to'));
@@ -130,6 +158,11 @@ const MM = await import(url('src/public/next/views/chat/map-model.js'));
 const P = await import(url('src/public/next/views/chat/page.js'));
 const SET = await import(url('src/public/next/views/settings/map-setting.js'));
 const { createMapController } = await import(url('src/public/next/views/chat/map.js'));
+const SMOD = await import(url('src/public/next/views/chat/selection-model.js'));
+const KMOD = await import(url('src/public/next/views/chat/keep-model.js'));
+const WM = await import(url('src/public/next/shared/constellation/model.js'));
+const { costText: kitCost } = await import(url('src/public/next/shared/button.js'));
+const costTextOf = (p) => { try { return p ? kitCost(p) : ''; } catch { return ''; } };
 
 /** A recording stage with the contract's API (the stage's API). Its badges are the
  *  numbers it currently shows: `cite` pins one, `settle` replaces them all,
@@ -170,7 +203,11 @@ function makeStage() {
  *  that does what views/chat.js renderThreadOnly does for Sources. */
 function makeAsk(o = {}) {
   const doc = makeDocument('<div id="view-root"><div class="main-inner"><div id="chat-head"><div class="kit-op-acts"></div></div>' +
-    '<div id="chat-thread"></div></div></div><div class="reader-scrim"></div>');
+    '<div id="chat-thread"></div>' +
+    (o.composer ? '<div class="chat-composer-wrap"><div class="chat-composer" id="chat-composer"><textarea class="chat-input" id="chat-input" placeholder="Ask Early Computing…"></textarea>' +
+      '<div class="chat-composer-controls"><button class="chat-send-btn" id="chat-send-btn" aria-label="Send"></button></div></div><p class="chp-quiet" id="chat-quiet-line">q</p></div>' : '') +
+    '</div></div><div class="reader-scrim"></div>');
+  if (o.composer) { const ta = doc.getElementById('chat-input'); ta.value = ''; ta.disabled = false; }
   globalThis.document = doc;
   const state = {
     activeDomain: D, activeConversationId: 'conv-1', sending: false, thread: [],
@@ -184,6 +221,9 @@ function makeAsk(o = {}) {
     answerSources.clear();
     let html = '';
     state.thread.forEach((m, i) => {
+      // CN-24: a question asked about a selection wears its chip (views/chat.js renderThreadOnly)
+      if (m.role === 'user') { html += '<div class="chat-msg chat-msg-user"><div class="chat-bubble">' + (m.pinned && typeof state.mapUserChipHtml === 'function' ? state.mapUserChipHtml(m) : '') + String(m.content).replace(/[<>&]/g, '') + '</div></div>'; return; }
+      if (m.role === 'compile') { html += '<div class="chat-compile-card">' + m.html + '</div>'; return; }
       if (m.role !== 'assistant') return;
       const r = A.renderAnswer(m.content || '', { titles: m.citationTitles || null, citations: m.citations || [], pages: m.citedPages });
       answerSources.set(i, r.sources);
@@ -204,6 +244,15 @@ function makeAsk(o = {}) {
     isPro: () => proOn,
     askText: (text) => opened.push({ asked: text }),
     priceRange: () => ({ low: 0.0012, high: 0.009 }),
+    // CN-24/CN-26 seams: the plan priced by a fixed per-token pricer (the shape of messageCostUsd)
+    priceForPlan: (plan) => SMOD.priceFromPlan(plan, { id: 'm' }, (u) => u.inputTokens * 1e-6 + u.outputTokens * 4e-6),
+    planFields: (text) => ({ message: text, conversationId: state.activeConversationId, responseStyle: 'balanced', provider: 'gemini' }),
+    send: () => opened.push({ send: true, pinned: state.mapPinned() }),
+    focusComposer: () => opened.push({ focusComposer: true }),
+    askIn: (dom) => opened.push({ askIn: dom }),
+    keepCompile: (shape) => { opened.push({ keep: shape }); return Promise.resolve(); },
+    writeClipboard: (t) => { opened.push({ clip: t }); return Promise.resolve(); },
+    planDelayMs: 0, keepWatchMs: 5,
   });
   return { doc, state, stage, ctl, paint, opened, answerSources, setPro: (v) => { proOn = !!v; } };
 }
@@ -914,6 +963,264 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
     wf.ctl.destroy();
   }
   ok(W3.legend({ view: 'answer', quoted: 1, limited: { shown: 12, total: 46 } }).some((e) => /12 of 46 labelled · all in Sources/.test(e.text)), '★ CN-20: the legend says when titles are limited');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§12 SELECT AND ASK (CN-24, amendment 5) — the chip, the truth line, the ONE priced button, the free card Ask, CN-24.11');
+// ═════════════════════════════════════════════════════════════════════════
+const SEL3 = [
+  { domain: D, path: 'entities/eniac.md', title: 'ENIAC' },
+  { domain: D, path: 'concepts/punched-card.md', title: 'Punched Card' },
+  { domain: D, path: 'entities/ada-lovelace.md', title: 'Ada Lovelace' },
+  { domain: 'night-sky', path: 'concepts/orbit.md', title: 'Orbit' },
+];
+const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
+{
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  store.clear(); planAsks.length = 0; planHold.length = 0;
+  const w = makeAsk({ composer: true });
+  w.state.domains.push(NS);
+  await w.ctl.load(); w.ctl.open(); await settle();
+  await askOnce(w);
+  const ta = w.doc.getElementById('chat-input');
+  ok(!w.doc.getElementById('chat-sel') && !w.doc.getElementById('chat-composer').hasAttribute('data-selection'), 'no selection: the composer is exactly today\'s (no chip, no priced button)');
+  ok(w.state.mapPinned() === null, 'no selection: the send carries no `pinned` (its body is byte-identical)');
+  // a lasso on the map
+  w.stage.opts.onSelectionChange({ refs: SEL3, count: 4, origin: 'map-lasso' });
+  const chip = () => w.doc.getElementById('chat-sel');
+  const sendBtn = () => w.doc.getElementById('chat-sel-ask');
+  ok(!!chip() && /3 pages from the map/.test(words(chip().innerHTML)), '★ s2: the chip "3 pages from the map" (this domain\'s pages only)', chip() && words(chip().innerHTML));
+  ok(/1 in Night Sky is not read/.test(words(chip().innerHTML)) && !!chip().querySelector('[data-sel-ask-in="night-sky"]'), '★ CN-24.6: the page in another domain is said, with "Ask in Night Sky ›"');
+  ok(ta.value === 'How does this part relate to my question?', '★ CN-24.7: the instruction is pre-filled (the chat has a question)', ta.value);
+  ok(sendBtn() && sendBtn().hasAttribute('disabled') && /Checking what fits…/.test(words(sendBtn().outerHTML)), '★ §3.8: while the plan is pending the ONE button is disabled with "Checking what fits…"');
+  ok(w.state.mapPinned() && w.state.mapPinned().blocked === true, '★ and the send is held (Cmd+Enter cannot send an unpriced ask)');
+  ok(/Reads only the pages you selected · may refer to earlier answers in this chat/.test(words(w.doc.getElementById('chat-sel-line').outerHTML)), '★ CN-24.11: the composer\'s line under a selection');
+  await settle();
+  ok(planAsks.length === 1 && JSON.stringify(planAsks[0].pinned.pages) === JSON.stringify(['entities/eniac.md', 'concepts/punched-card.md', 'entities/ada-lovelace.md']) && planAsks[0].pinned.origin === 'map-lasso',
+    '★ §3.1: the plan asks for this domain\'s pages only (other domains stripped), with the selection\'s origin', JSON.stringify(planAsks[0] && planAsks[0].pinned));
+  ok(planAsks[0].message === 'How does this part relate to my question?' && planAsks[0].conversationId === 'conv-1' && planAsks[0].responseStyle === 'balanced' && planAsks[0].provider === 'gemini',
+    '★ the plan is the send: the send\'s own fields (message, conversation, style, provider)');
+  await releasePlans();
+  const plan3 = planFor(planAsks[0]);
+  const price = SMOD.priceFromPlan(plan3, { id: 'm' }, (u) => u.inputTokens * 1e-6 + u.outputTokens * 4e-6);
+  ok(/All 3 read in full/.test(words(chip().innerHTML)) && words(w.doc.getElementById('chat-sel-fits-text').outerHTML) === SMOD.truthLine(plan3),
+    '★ T2: the chip\'s line IS truthLine(plan) — "All 3 read in full"', words(chip().innerHTML));
+  ok(!sendBtn().hasAttribute('disabled') && /Ask about 3 pages/.test(words(sendBtn().outerHTML)) && sendBtn().getAttribute('data-kit-cost') === costTextOf(price),
+    '★ T6: "Ask about 3 pages" priced from the PLAN (the kit\'s AI-paid face)', sendBtn().getAttribute('data-kit-cost') + ' vs ' + costTextOf(price));
+  ok(sendBtn().getAttribute('data-kit-cost') !== costTextOf(w.ctl.__priceRange ? null : { low: 0.0012, high: 0.009 }), 'CONTROL: not the composer\'s typical range');
+  const pin = w.state.mapPinned();
+  ok(pin && pin.pinned && pin.pinned.pages.length === 3 && pin.pinned.origin === 'map-lasso', '★ ready: the send\'s `pinned` is exactly the plan\'s pages');
+  // newest wins: two plans in flight, the older lands last
+  ta.value = 'Summarise this part';
+  w.doc.getElementById('view-root').dispatch('input', { target: ta });
+  await settle();
+  ta.value = 'What connects these?';
+  w.doc.getElementById('view-root').dispatch('input', { target: ta });
+  await settle();
+  ok(planAsks.length === 3 && sendBtn().hasAttribute('disabled'), 'the instruction changed twice: two plans asked, the button checking');
+  planFor = (body) => ({ full: 1, part: 0, titleOnly: 2, notSent: 0, readPaths: body.pinned.pages.slice(0, 1), titleOnlyPaths: body.pinned.pages.slice(1), notSentPaths: [], inputTokens: body.message === 'Summarise this part' ? 77777 : 3000 });
+  await releasePlans('reverse');
+  ok(/1 read in full · 2 by title only/.test(words(chip().innerHTML)) && sendBtn().getAttribute('data-kit-cost') === costTextOf(SMOD.priceFromPlan({ inputTokens: 3000 }, { id: 'm' }, (u) => u.inputTokens * 1e-6 + u.outputTokens * 4e-6)),
+    '★ §3.8 newest wins: the older plan (77,777 tokens) landing last never prices the newer instruction');
+  planFor = (body) => ({ full: body.pinned.pages.length, part: 0, titleOnly: 0, notSent: 0, readPaths: body.pinned.pages.slice(), titleOnlyPaths: [], notSentPaths: [], missing: [], promptChars: 4000, inputTokens: 1000 * body.pinned.pages.length });
+  // Edit › lists the pages with how each is read; a page can be removed
+  chip().querySelector('[data-sel-edit]').click();
+  ok(!!w.doc.getElementById('chat-sel-list') && /ENIAC.*read in full/.test(words(w.doc.getElementById('chat-sel-list').outerHTML)) && /Punched Card.*by title only/.test(words(w.doc.getElementById('chat-sel-list').outerHTML)), 'Edit › lists the selection with how each page is read');
+  // the alternatives replace the instruction and send nothing
+  const before = w.opened.length;
+  chip(); w.doc.querySelector('[data-sel-suggest="Summarise this part"]').click();
+  ok(ta.value === 'Summarise this part' && !w.opened.slice(before).some((x) => x.send || x.asked), '★ CN-24.7: an alternative replaces the text and sends nothing');
+  await settle();
+  await releasePlans();
+  // the press
+  sendBtn().click();
+  const sent = w.opened.filter((x) => x.send).pop();
+  ok(sent && sent.pinned && sent.pinned.pinned && sent.pinned.pinned.pages.length === 3, '★ the ONE priced button sends the pinned ask');
+  // Ask in another domain
+  chip().querySelector('[data-sel-ask-in="night-sky"]').click();
+  ok(w.opened.some((x) => x.askIn === 'night-sky'), '"Ask in Night Sky ›" opens Ask there (the selection stays)');
+  // over 200: disabled, the reason shown
+  const asksBefore = planAsks.length;
+  const many = Array.from({ length: 201 }, (_, i) => ({ domain: D, path: 'entities/p' + i + '.md', title: 'P' + i }));
+  w.stage.opts.onSelectionChange({ refs: many, origin: 'map-lasso' });
+  await settle();
+  ok(sendBtn().hasAttribute('disabled') && /Up to 200 pages can be asked about at once — 201 are selected/.test(words(chip().innerHTML)) && w.state.mapPinned().blocked === true && planAsks.length === asksBefore,
+    '★ §4 over 200 pages: the button is disabled, the reason is shown (never hidden), no plan is asked', planAsks.length);
+  // parity over the composer's chip in both modes (nothing in it is Pro-only)
+  w.stage.opts.onSelectionChange({ refs: SEL3, origin: 'map-lasso' });
+  await settle(); await releasePlans();
+  const compOf = (pro) => { w.setPro(pro); w.paint(); return { composer: w.doc.querySelector('.chat-composer-wrap').innerHTML, map: w.doc.querySelector('.chp-map-headhost').innerHTML }; };
+  const cs = compOf(false); const cp = compOf(true);
+  ok(pageParityFaults({ simpleTabs: cs, proTabs: cp }).length === 0 && /Ask about 3 pages/.test(words(cs.composer)) && /· 4 selected/.test(words(cs.map)),
+    '★ parity: the chip, its line, the priced button and the band\'s "· 4 selected" (all domains) are the same in Simple and Pro', pageParityFaults({ simpleTabs: cs, proTabs: cp }).join('\n'));
+  // the chip's ✕ clears it (and the stage's selection)
+  w.stage.opts.onSelectionChange({ refs: SEL3, origin: 'map-click' });
+  chip().querySelector('[data-sel-clear]').click();
+  ok(!chip() && w.stage.calls.some((c) => c[0] === 'clearSelection') && w.state.mapPinned() === null && !w.doc.getElementById('chat-sel-send'), '★ the chip\'s ✕ clears the selection on the map and the chip');
+  ok(ta.getAttribute('placeholder') === 'Ask Early Computing…', 'and the composer is today\'s again (its own placeholder back)');
+  // Esc on the map: the stage clears the selection and tells Ask
+  w.stage.opts.onSelectionChange({ refs: SEL3, origin: 'map-click' });
+  w.stage.opts.onSelectionChange({ refs: [], count: 0, origin: null });
+  ok(!chip(), '★ Esc on the map (the stage\'s clear) clears the chip');
+  // "Clear the map" clears it; the stage's breadcrumb "Whole brain" and key 0 are camera-only (no selection change reaches Ask)
+  w.stage.opts.onSelectionChange({ refs: SEL3, origin: 'map-click' });
+  w.doc.getElementById('chat-map-clear').click();
+  ok(!chip() && w.stage.calls.filter((c) => c[0] === 'clearSelection').length >= 2, '★ amendment §1: "Clear the map" clears the selection and the chip');
+  // the card's "Ask about this page ›" is FREE: it selects that page and focuses the composer; nothing is sent
+  const nSend = w.opened.filter((x) => x.send || x.asked).length;
+  w.stage.opts.onAskPage({ domain: D, path: 'entities/eniac.md' }, 'ENIAC');
+  ok(/1 page from the map/.test(words(chip().innerHTML)) && w.opened.some((x) => x.focusComposer) && w.opened.filter((x) => x.send || x.asked).length === nSend,
+    '★ owner Q1: the card\'s Ask about this page is free — the selection becomes that page, the composer is focused, nothing is sent');
+  const sc = w.stage.calls.filter((c) => c[0] === 'setSelection').pop();
+  ok(sc && sc[1].join() === D + ':entities/eniac.md' && sc[2].origin === 'map-page', 'and the stage rings it (setSelection, origin map-page)');
+  w.ctl.destroy();
+}
+{
+  // T19 + CN-24.10 + T18 over a pinned answer's RECORD, both modes, map open and Off
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  store.clear();
+  const w = makeAsk({ composer: true });
+  await w.ctl.load(); w.ctl.open(); await settle();
+  await askOnce(w);
+  const pinnedQ = { role: 'user', content: 'How does this part relate?', pinned: { paths: ['entities/eniac.md', 'concepts/punched-card.md'], origin: 'map-lasso', plan: { full: 2, part: 0, titleOnly: 0, notSent: 0 } } };
+  const pinnedA = { role: 'assistant', content: 'ENIAC [source: entities/eniac.md], cards [source: concepts/punched-card.md], the engine [source: entities/analytical-engine.md] and Ada [source: entities/ada-lovelace.md].',
+    citations: ['entities/eniac.md', 'concepts/punched-card.md', 'entities/analytical-engine.md', 'entities/ada-lovelace.md'],
+    citedPages: ['entities/eniac.md', 'concepts/punched-card.md', 'entities/analytical-engine.md', 'entities/ada-lovelace.md'],
+    citationTitles: { 'entities/eniac.md': 'ENIAC', 'concepts/punched-card.md': 'Punched Card', 'entities/analytical-engine.md': 'Analytical Engine', 'entities/ada-lovelace.md': 'Ada Lovelace' },
+    pinned: { count: 2, full: 2, part: 0, titleOnly: 0, notSent: 0, titleOnlyPaths: [], outside: [{ path: 'entities/analytical-engine.md', earlier: true }, { path: 'entities/ada-lovelace.md', earlier: false }] } };
+  w.state.thread.push(pinnedQ, pinnedA);
+  const rowOf = (html, title) => { html = html.slice(html.indexOf('data-msg-index="3"') === -1 ? 0 : html.indexOf('data-msg-index="3"')); const m = new RegExp('<button[^>]*data-source-n[^>]*>(?:(?!</button>).)*' + title + '(?:(?!</button>).)*</button>').exec(html); return m ? words(m[0]) : ''; };
+  const capture = (pro) => { w.setPro(pro); w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
+    return { thread: w.doc.getElementById('chat-thread').innerHTML, map: w.doc.querySelector('.chp-map-headhost').innerHTML }; };
+  const simple = capture(false);
+  const pro = capture(true);
+  for (const [name, c] of [['Simple', simple], ['Pro', pro]]) {
+    ok(/from the earlier answer, not in your selection/.test(rowOf(c.thread, 'Analytical Engine')), '★ T19 ' + name + ': the row of a page an EARLIER answer quoted says "from the earlier answer, not in your selection"', rowOf(c.thread, 'Analytical Engine'));
+    ok(/not in your selection/.test(rowOf(c.thread, 'Ada Lovelace')) && !/earlier/.test(rowOf(c.thread, 'Ada Lovelace')), '★ T19 ' + name + ': a quoted page outside the selection otherwise says "not in your selection"');
+    ok(!/selection/.test(rowOf(c.thread, 'ENIAC')), name + ': a page in the selection says nothing of the kind');
+    ok(/Sources · 4 quoted · 2 selected, all 2 read in full/.test(words(c.thread)), '★ CN-24.10 ' + name + ': Sources\' head "Sources · 4 quoted · 2 selected, all 2 read in full"', words(c.thread).slice(0, 300));
+    ok(/2 pages from the map/.test(words(c.thread)), name + ': the question wears its chip in the thread');
+  }
+  ok(/2 selected · all 2 read in full · 4 quoted/.test(words(simple.map)), '★ s3: the map\'s head "2 selected · all 2 read in full · 4 quoted"', words(simple.map));
+  const faults = pageParityFaults({ simpleTabs: simple, proTabs: pro });
+  ok(faults.length === 0, '★ parity: every note, head and chip Pro shows is in Simple (pageParityFaults)', faults.join('\n'));
+  // T18: "Show on the map" on the pinned answer brings its selection back
+  w.stage.calls.length = 0;
+  w.ctl.close(); w.paint();
+  const show = w.doc.getElementById('chat-thread').querySelector('[data-msg-index="3"] [data-map-show]');
+  show.click(); await settle();
+  const set = w.stage.calls.filter((c) => c[0] === 'setSelection').pop();
+  ok(set && set[1].join() === [D + ':entities/eniac.md', D + ':concepts/punched-card.md'].join() && /2 pages from the map/.test(words(w.doc.getElementById('chat-sel').innerHTML)),
+    '★ T18: Show on the map on a pinned answer restores ITS selection (on the map and in the chip)', JSON.stringify(set));
+  // the answers list too (goTo): the earlier, unpinned answer leaves the selection as it was
+  w.ctl.destroy();
+  // the map OFF: the notes are still said (never hidden by a setting)
+  serverSetting = { mode: 'off', mapOpen: false, tier: null };
+  store.clear();
+  const w2 = makeAsk({ composer: true });
+  await w2.ctl.load(); await settle();
+  w2.state.thread = [{ role: 'user', content: 'Q' }, { role: 'assistant', content: 'x' }, pinnedQ, pinnedA];
+  w2.paint();
+  ok(/from the earlier answer, not in your selection/.test(rowOf(w2.doc.getElementById('chat-thread').innerHTML, 'Analytical Engine')), '★ T19 with the map Off: the note is still on the row');
+  w2.ctl.destroy();
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§13 KEEP (CN-26) — the menu priced per shape; Save through the existing compile; k2; Save this view; Copy');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  store.clear(); estAsks.length = 0; viewPuts.length = 0;
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null, layers: { on: { titles: true, links: 'all', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } } };
+  const w = makeAsk({ composer: true });
+  await w.ctl.load(); w.ctl.open(); await settle();
+  await askOnce(w);
+  const band = () => w.doc.querySelector('.chp-map-headhost');
+  ok(!!band().querySelector('#chat-map-keep-btn') && /Keep/.test(words(band().querySelector('#chat-map-keep-btn').outerHTML)), 'the band has Keep ▾');
+  band().querySelector('#chat-map-keep-btn').click();
+  await settle();
+  const menu = () => w.doc.getElementById('chat-map-keep');
+  ok(!!menu() && estAsks.slice().sort().join() === 'full,research-page', '★ the menu asks the compile estimate for EACH shape (GET /api/compile/estimate?shape=…)', estAsks.join());
+  const mw = words(menu().outerHTML);
+  ok(mw.includes('One research page') && mw.includes(costTextOf({ usd: 0.004 })) && mw.includes(costTextOf({ low: 0.01, high: 0.02 })), '★ k1: both shapes priced (each from its own estimate)', mw);
+  const save = () => menu().querySelector('#chat-keep-save');
+  ok(/Save to Early Computing/.test(words(save().outerHTML)) && save().getAttribute('data-kit-cost') === '≈ $0.004', '★ k1: the ONE priced button "Save to Early Computing · ≈ $0.004" (the chosen shape)');
+  ok((mw.match(/free/g) || []).length >= 2 && /Save this view/.test(mw) && /Copy as Markdown/.test(mw), 'Save this view and Copy as Markdown are each said free');
+  menu().querySelector('[data-keep-shape="full"]').click();
+  ok(save().getAttribute('data-kit-cost') === costTextOf({ low: 0.01, high: 0.02 }), '★ choosing "Research page + new topic pages" re-prices the button');
+  menu().querySelector('[data-keep-shape="research-page"]').click();
+  save().click(); await settle();
+  ok(w.opened.some((x) => x.keep === 'research-page'), '★ §4: Save goes through the EXISTING compile (keepCompile → runCompile), with the chosen shape');
+  // k2: the compile's done → the research page's outcome card
+  // (the controller pairs `done` with the Save it started — views/chat.js runCompile
+  // calls state.mapCompileDone(final) before keepCompile's promise settles)
+  band().querySelector('#chat-map-keep-btn').click(); await settle();
+  const research = { path: 'summaries/research-early-machines.md', title: 'Research — Early machines', linksTo: ['entities/eniac.md', 'concepts/punched-card.md'], notLinked: [{ path: 'entities/analytical-engine.md', reason: 'not-linked' }] };
+  // drive keepSave → compileDone the way views/chat.js runCompile does
+  const done = { type: 'done', title: 'x', changes: [{ canonPath: research.path, status: 'created' }], spent: { usd: 0.004 }, research };
+  menu().querySelector('#chat-keep-save').click();
+  const cardHtml = w.state.mapCompileDone(done);
+  ok(/Saved to Early Computing in Your brain · 1 page · cost \$0\.004/.test(words(cardHtml)), '★ k2: "Saved to Early Computing in Your brain · 1 page · cost $0.004"', words(cardHtml));
+  ok(/Links 2 pages · added to the index · joins the map in a moment/.test(words(cardHtml)), '★ §6 Q3: "joins the map in a moment" while the stage does not hold the page');
+  ok(/Analytical Engine is not linked/.test(words(cardHtml)), '★ §4: a quoted page it could not link is named, with why');
+  ok(!/summaries\/research-early-machines\.md/.test(words(cardHtml)), 'Simple: no file path on screen');
+  w.state.thread.push({ role: 'compile', html: cardHtml });
+  w.paint();
+  w.setPro(true); w.paint();
+  const cardPro = w.doc.querySelector('[data-keep-card]').outerHTML;
+  ok(/summaries\/research-early-machines\.md/.test(words(cardPro)), '★ §4: the raw file path only in Pro');
+  const cardSimple = (() => { w.setPro(false); w.paint(); return w.doc.querySelector('[data-keep-card]').outerHTML; })();
+  ok(pageParityFaults({ simpleTabs: { c: cardSimple }, proTabs: { c: cardPro } }).length === 0, 'parity: the outcome, its cost and its links are the same in Simple');
+  // the stage now holds the page → "on the map now", and it is marked new
+  w.stage.held = { domain: D, label: 'Early Computing', path: research.path, title: research.title, kind: 'summary' };
+  await new Promise((r) => setTimeout(r, 40)); await settle();
+  ok(/on the map now/.test(words(w.doc.querySelector('[data-keep-card]').outerHTML)) && w.stage.calls.some((c) => c[0] === 'markNew' && c[1] === D + ':' + research.path),
+    '★ §6 Q3: once the stage holds the page: "on the map now", and the stage marks it new', words(w.doc.querySelector('[data-keep-card]').outerHTML));
+  ok(/on the map now/.test(w.state.thread[w.state.thread.length - 1].html), 'and the thread\'s own copy of the card says it too (a repaint keeps it)');
+  w.doc.querySelector('[data-keep-open]').click();
+  ok(w.opened.some((x) => x.ref && x.ref.path === research.path), 'Open reads the research page in the reader');
+  // Save this view → PUT the WHOLE list; restore it
+  w.stage.opts.onSelectionChange({ refs: SEL3.slice(0, 2), origin: 'map-lasso' });
+  w.state.conversationViews = { id: 'conv-1', views: [{ id: 'old', name: 'View 1', answerIndex: null, selection: [], layers: { on: {} }, savedAt: '2026-12-01T00:00:00.000Z' }] };
+  if (!menu()) band().querySelector('#chat-map-keep-btn').click();
+  menu().querySelector('#chat-keep-view').click(); await settle();
+  const put = viewPuts.pop();
+  ok(put && put.url === '/api/chat/' + D + '/conv-1/views' && put.body.views.length === 2 && put.body.views[0].id === 'old', '★ CN-26.2: Save this view PUTs the WHOLE list (the old view kept)', JSON.stringify(put && put.body));
+  const nv = put.body.views[1];
+  ok(JSON.stringify(nv.selection) === JSON.stringify([D + ':entities/eniac.md', D + ':concepts/punched-card.md']) && nv.layers.on.links === 'all' && Number.isInteger(nv.answerIndex) && nv.camera.key === 'k1' && /^[0-9a-f-]{36}$/.test(nv.id),
+    '★ T17: the view keeps the selection, the layers, the answer and the camera with its layout key', JSON.stringify(nv));
+  ok(/View saved with this chat/.test(words(menu().outerHTML)), 'the outcome is said');
+  // restore: the selection, the layers, the camera (exact on the same layout)
+  w.stage.opts.onSelectionChange({ refs: [], origin: null });
+  w.stage.calls.length = 0;
+  menu().querySelector('[data-keep-restore="' + nv.id + '"]').click(); await settle();
+  const rs = w.stage.calls.filter((c) => c[0] === 'setSelection').pop();
+  const rl = w.stage.calls.filter((c) => c[0] === 'setLayers').pop();
+  const rc = w.stage.calls.filter((c) => c[0] === 'setCamera').pop();
+  ok(rs && rs[1].join() === nv.selection.join() && rl && rl[1].on.links === 'all' && rc && rc[1].key === 'k1', '★ T17: a saved view restores the selection, the layers and the camera', JSON.stringify([rs, rl, rc]));
+  ok(/2 pages from the map/.test(words(w.doc.getElementById('chat-sel').innerHTML)), 'and the chip says the restored selection');
+  // a different layout: the camera is not exact → the host fits
+  w.stage.cam = { key: 'k2', pos: [0, 0, 1], target: [0, 0, 0] };
+  w.state.conversationViews.views.push({ id: 'v3', name: 'brain', answerIndex: null, selection: [], layers: { on: {} }, camera: { key: 'k1', pos: [1, 1, 1], target: [0, 0, 0] } });
+  band().querySelector('#chat-map-keep-btn').click(); if (!menu()) band().querySelector('#chat-map-keep-btn').click();
+  w.stage.calls.length = 0;
+  menu().querySelector('[data-keep-restore="v3"]').click(); await settle();
+  ok(w.stage.calls.some((c) => c[0] === 'setCamera') && w.stage.calls.some((c) => c[0] === 'wholeView'), '★ T17: another layout key → setCamera refuses and the map fits instead');
+  // Copy as Markdown: free, here
+  if (!menu()) band().querySelector('#chat-map-keep-btn').click();
+  menu().querySelector('#chat-keep-copy').click(); await settle();
+  const clip = w.opened.filter((x) => x.clip).pop();
+  ok(clip && /\[\[eniac\]\]/.test(clip.clip) && /^# /.test(clip.clip) && /Copied to the clipboard/.test(words(menu().outerHTML)), '★ CN-26.3: Copy as Markdown writes [[links]] to the clipboard and says so');
+  w.ctl.destroy();
+  // a read-only mirror: Save this view is not offered, and says why
+  store.clear(); serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  const wm = makeAsk({ composer: true });
+  wm.state.domains[0].readonly = true;
+  await wm.ctl.load(); wm.ctl.open(); await settle();
+  await askOnce(wm);
+  wm.doc.querySelector('#chat-map-keep-btn').click(); await settle();
+  ok(wm.doc.querySelector('#chat-keep-view').hasAttribute('disabled') && /read-only domain: views cannot be saved here/.test(words(wm.doc.getElementById('chat-map-keep').outerHTML)), '★ a mirror chat: Save this view is not offered, and the reason is said');
+  wm.ctl.destroy();
 }
 
 console.log('\n' + '─'.repeat(60));

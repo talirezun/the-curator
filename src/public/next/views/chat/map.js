@@ -299,7 +299,7 @@ export function createMapController(deps) {
     }
     const top = selectionTopHtml({
       count: p.count, chipText: SM.chipText(p.count), dotClass: selDot(domainNow()), words: SM.SEL_WORDS,
-      truth, checking: st === 'checking' && !!instruction(), failed: st === 'failed', over: st === 'over', overText: SM.overLimitText(p.count),
+      truth, checking: st === 'checking' && !!instruction(), failed: st === 'failed', over: st === 'over', overTitle: SM.OVER_TITLE, overText: SM.overLimitText(p.count),
       outside, editOpen: plan.editOpen,
       list: p.pages.map((path) => ({ path, title: titles.get(domainNow() + ':' + path) || KM.slugOf(path), status: status.get(path) || '' })),
     });

@@ -397,9 +397,9 @@ export function selectionTopHtml(o) {
   const w = x.words || {};
   const outside = Array.isArray(x.outside) ? x.outside : [];
   const truth = x.truth
-    ? '<span class="chp-sel-ok" aria-hidden="true">✓</span><span id="chat-sel-fits-text">' + escapeHtml(x.truth) + '</span>'
-    : x.failed ? '<span>' + escapeHtml(w.planFailed || '') + '</span>'
-      : x.checking ? '<span>' + escapeHtml(w.checking || '') + '</span>' : '';
+    ? '<span data-never-pro><span class="chp-sel-ok" aria-hidden="true">✓ </span><span id="chat-sel-fits-text">' + escapeHtml(x.truth) + '</span></span>'
+    : x.failed ? '<span data-never-pro>' + escapeHtml(w.planFailed || '') + '</span>'
+      : x.checking ? '<span data-never-pro>' + escapeHtml(w.checking || '') + '</span>' : '';
   const edit = x.count > 0
     ? linkButton({ label: w.edit || 'Edit', attrs: { 'data-sel-edit': '', 'aria-expanded': x.editOpen ? 'true' : 'false', 'aria-controls': 'chat-sel-list' } }) : '';
   const list = x.editOpen && Array.isArray(x.list)
@@ -409,18 +409,18 @@ export function selectionTopHtml(o) {
         iconButton({ icon: 'x', size: 'sm', label: (w.removeOne || '') + ': ' + (p.title || p.path), attrs: { 'data-sel-remove': String(i) } }) + '</li>').join('') +
       '</ul>'
     : '';
-  return '<div class="chp-sel" id="chat-sel" data-never-pro>' +
+  return '<div class="chp-sel" id="chat-sel">' +
       '<div class="chp-sel-top">' +
-        '<span class="chp-sel-head" id="chat-sel-head">' + (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
+        '<span class="chp-sel-head" id="chat-sel-head" data-never-pro>' + (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
           '<span class="chp-sel-head-text">' + escapeHtml(x.chipText || '') + '</span>' +
           iconButton({ icon: 'x', size: 'sm', label: w.remove || '', attrs: { 'data-sel-clear': '' } }) +
         '</span>' +
       '</div>' +
       ((truth || edit) ? '<p class="chp-sel-fits" id="chat-sel-fits">' + truth + (truth && edit ? '<span aria-hidden="true"> · </span>' : '') + edit + '</p>' : '') +
       outside.map((r) => '<p class="chp-sel-outside">' + (r.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(r.dotClass) + '" aria-hidden="true"></span>' : '') +
-        '<span>' + escapeHtml(r.text) + '</span><span aria-hidden="true"> · </span>' +
+        '<span data-never-pro>' + escapeHtml(r.text) + '</span><span aria-hidden="true"> · </span>' +
         linkButton({ label: r.askIn, attrs: { 'data-sel-ask-in': r.domain } }) + '</p>').join('') +
-      (x.over ? notice({ tone: 'info', title: x.overText }) : '') +
+      (x.over ? '<div data-never-pro>' + notice({ tone: 'info', title: x.overTitle || '', line: x.overText }) + '</div>' : '') +
       list +
     '</div>';
 }

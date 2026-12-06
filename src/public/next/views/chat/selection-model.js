@@ -64,6 +64,7 @@ export function buttonLabel(count) {
 }
 
 /** Over the cap: the button is disabled and THIS sentence says why (never hidden). */
+export const OVER_TITLE = 'Too many pages for one ask';
 export function overLimitText(count) {
   return 'Up to ' + MAX_PINNED + ' pages can be asked about at once — ' + count + ' are selected. Remove some with Edit ›';
 }
