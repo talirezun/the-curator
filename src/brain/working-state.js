@@ -2050,6 +2050,20 @@ function renderBriefProvenance(authoredBy, at) {
 }
 
 /**
+ * v4.13.0 (audit F2): THE LARGEST BRIEF BODY THE STORE KEEPS WHOLE, for every
+ * writer. writeBriefDoc's budget is MAX_BRIEF_BYTES − (provenance + 2) − 8,
+ * and the longest provenance it can render is an agent's with every value at
+ * provenanceValue's 60-character cap and a 24-byte ISO time. A body of at most
+ * this many bytes is never cut; the app's route refuses anything larger (with
+ * both numbers) and the editor measures against the same number.
+ */
+export const MAX_BRIEF_BODY_BYTES = MAX_BRIEF_BYTES
+  - (Buffer.byteLength(renderBriefProvenance(
+    { kind: 'agent', harness: 'h'.repeat(60), model: 'm'.repeat(60), instructedBy: 'u'.repeat(60) },
+    new Date(0).toISOString()), 'utf8') + 2)
+  - 8;
+
+/**
  * Validate the domain for a WRITE.
  *
  * Refuses a name that is not a real domain — an invented one creates a

@@ -30,6 +30,16 @@
  *     after it is turned on). A failure that is not a question (offline) is
  *     `failed` and the next tick tries again.
  *
+ *   - A MERGE THAT STOPPED PART-WAY (MERGE_HEAD in the sync repository, sync.js
+ *     `mergeInProgress()` — the C-10 need "A backup stopped part-way") PAUSES
+ *     it before anything is staged (`waiting-for-back-up-now`, audit F1): a
+ *     push would commit, and so conclude, that merge (conflict markers
+ *     included) and send it. Only a person's Back up now may do that.
+ *   - A finished Back up now ends a pause AT ONCE: the status reads not paused
+ *     the moment the press is recorded (audit F3), not at the next tick.
+ *   - The pause (when and why) is kept in .curator-config.json's
+ *     `autoBackupPause` (config.js), so a restart does not try again (F7).
+ *
  * The outcome of the last tick is kept in memory (this process): after a
  * restart `last` is null until the next tick.
  */
@@ -52,12 +62,18 @@ const state = {
   pausedAt: null,    // ms; set by a pausing outcome
   pauseReason: null, // the pausing outcome
   ticking: false,
+  restored: false,   // the persisted pause has been read into this process
 };
 
 const defaultDeps = {
   now: () => Date.now(),
   enabled: async () => { const { getAutoBackup } = await import('./config.js'); return getAutoBackup(); },
   configured: async () => { const { isConfigured } = await import('./sync.js'); return isConfigured(); },
+  // A merge stopped part-way in the sync repository (sync.js's own predicate,
+  // the one the C-10 need reads). Unknown → treated as stopped (fail-safe).
+  stoppedMerge: async () => { try { const { mergeInProgress } = await import('./sync.js'); return mergeInProgress(); } catch { return true; } },
+  loadPause: async () => { const { getAutoBackupPause } = await import('./config.js'); return getAutoBackupPause(); },
+  savePause: async (p) => { const { setAutoBackupPause } = await import('./config.js'); setAutoBackupPause(p); },
   // THE ONE CALL: push only. Never pull, never sync, never confirmDeletions.
   push: async () => { const { push } = await import('./sync.js'); return push({}); },
   describe: async (err) => {
@@ -96,12 +112,39 @@ export function __setAutoBackupDepsForTest(o) { deps = o ? { ...defaultDeps, ...
 /** TEST-ONLY: forget all state and stop the timer. */
 export function __resetAutoBackupForTest() {
   stopAutoBackup();
-  Object.assign(state, { nextAt: null, last: null, pausedAt: null, pauseReason: null, ticking: false });
+  Object.assign(state, { nextAt: null, last: null, pausedAt: null, pauseReason: null, ticking: false, restored: false });
 }
 
-function record(outcome) {
+/** Persist the pause (best-effort: a damaged settings file keeps it in memory only). */
+async function persistPause() {
+  try { await deps.savePause(state.pausedAt === null ? null : { at: state.pausedAt, reason: state.pauseReason }); } catch { /* memory still holds it */ }
+}
+
+/** Once per process: the pause a previous run recorded (F7: survives a restart). */
+async function restorePause() {
+  if (state.restored) return;
+  state.restored = true;
+  if (state.pausedAt !== null) return;
+  try {
+    const p = await deps.loadPause();
+    if (p) { state.pausedAt = p.at; state.pauseReason = p.reason; }
+  } catch { /* no pause known */ }
+}
+
+/** A person's finished Back up now since the pause ends it (F3), at once. */
+async function clearPauseIfPressed() {
+  if (state.pausedAt === null) return;
+  let pressed = false;
+  try { pressed = !!deps.pressedSince(state.pausedAt); } catch { pressed = false; }
+  if (!pressed) return;
+  state.pausedAt = null;
+  state.pauseReason = null;
+  await persistPause();
+}
+
+async function record(outcome) {
   state.last = { at: new Date(deps.now()).toISOString(), outcome: outcome === 'failed-token' ? 'failed' : outcome };
-  if (PAUSING.has(outcome)) { state.pausedAt = deps.now(); state.pauseReason = state.last.outcome; }
+  if (PAUSING.has(outcome)) { state.pausedAt = deps.now(); state.pauseReason = state.last.outcome; await persistPause(); }
   return state.last;
 }
 
@@ -115,27 +158,30 @@ export async function runAutoBackupOnce() {
   try {
     if (!(await deps.enabled())) return null;
     if (!(await deps.configured())) return null;
-    if (state.pausedAt !== null) {
-      // A person pressed Back up now since the pause: they decided; resume.
-      if (deps.pressedSince(state.pausedAt)) { state.pausedAt = null; state.pauseReason = null; }
-      else return null;
-    }
-    if (await deps.busy()) return record('skipped-busy');
+    await restorePause();
+    // A person pressed Back up now since the pause: they decided; resume.
+    await clearPauseIfPressed();
+    if (state.pausedAt !== null) return null;
+    // F1: a stopped merge is a question for a person, never for a tick. A sync
+    // job running now may hold MERGE_HEAD mid-merge: that is busy, not stopped.
+    if (getSyncJob().running) return await record('skipped-busy');
+    if (await deps.stoppedMerge()) return await record('waiting-for-back-up-now');
+    if (await deps.busy()) return await record('skipped-busy');
     let result;
     try {
       // record: false — the gate is held while it runs, but an automatic run
       // never becomes the sync job's `last` (the page's question, the C-10 rules).
       result = await runSyncJob(AUTO_JOB_KIND, () => deps.push(), { record: false });
     } catch (err) {
-      if (err && err.code === 'sync_running') return record('skipped-busy');
+      if (err && err.code === 'sync_running') return await record('skipped-busy');
       let d = { deletion: false, code: null };
       try { d = await deps.describe(err); } catch { /* unknown */ }
-      if (d.deletion) return record('needs-you-deletions');
-      if (d.code === 'sync-remote-ahead') return record('waiting-for-back-up-now');
-      if (TOKEN_CODES.has(d.code)) return record('failed-token');
-      return record('failed');
+      if (d.deletion) return await record('needs-you-deletions');
+      if (d.code === 'sync-remote-ahead') return await record('waiting-for-back-up-now');
+      if (TOKEN_CODES.has(d.code)) return await record('failed-token');
+      return await record('failed');
     }
-    return record(result && result.pushed ? 'sent' : 'nothing');
+    return await record(result && result.pushed ? 'sent' : 'nothing');
   } finally {
     state.ticking = false;
   }
@@ -173,13 +219,17 @@ export function stopAutoBackup() {
 export function noteAutoBackupChanged(enabled) {
   state.pausedAt = null;
   state.pauseReason = null;
+  state.restored = true;
   if (enabled && state.timer) schedule();
+  return persistPause(); // never rejects; callers may await the kept pause's clearing
 }
 
 /** GET /api/sync/auto's body (without `ok`). */
 export async function autoBackupStatus() {
   let enabled = false;
   try { enabled = await deps.enabled(); } catch { enabled = false; }
+  await restorePause();
+  await clearPauseIfPressed();
   return {
     enabled,
     intervalMin: AUTO_INTERVAL_MIN,

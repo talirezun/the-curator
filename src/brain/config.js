@@ -1332,9 +1332,31 @@ export function setAutoBackup(enabled) {
     throw e;
   }
   const cfg = readRaw();
-  if (enabled) cfg.autoBackup = true; else delete cfg.autoBackup;
+  if (enabled) cfg.autoBackup = true; else { delete cfg.autoBackup; delete cfg.autoBackupPause; }
   writeRaw(cfg);
   return getAutoBackup();
+}
+
+/**
+ * v4.13.0 (audit F7): the automatic backup's PAUSE survives a restart. A
+ * separate key (`autoBackupPause` = { at: ms, reason }) so every reader of the
+ * `autoBackup` boolean is unchanged. Read-validated: anything else is no pause.
+ */
+export function getAutoBackupPause() {
+  try {
+    const p = readRaw().autoBackupPause;
+    if (!p || typeof p !== 'object' || !Number.isFinite(p.at) || typeof p.reason !== 'string' || !p.reason) return null;
+    return { at: p.at, reason: p.reason };
+  } catch { return null; }
+}
+
+/** `null` clears it. Follows the usual config_unreadable rule (throws). */
+export function setAutoBackupPause(pause) {
+  const cfg = readRaw();
+  if (pause && Number.isFinite(pause.at) && typeof pause.reason === 'string' && pause.reason) cfg.autoBackupPause = { at: pause.at, reason: pause.reason };
+  else if ('autoBackupPause' in cfg) delete cfg.autoBackupPause;
+  else return;
+  writeRaw(cfg);
 }
 
 

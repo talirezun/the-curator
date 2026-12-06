@@ -123,7 +123,7 @@ router.put('/auto', guardConcurrent('change automatic backup'), async (req, res)
     if (err && err.code === 'invalid-body') return res.status(400).json({ ok: false, code: 'invalid-body', error: err.message });
     return res.status(500).json({ ok: false, code: 'auto-backup-failed', error: 'The setting could not be saved.' });
   }
-  noteAutoBackupChanged(body.enabled);
+  await noteAutoBackupChanged(body.enabled);
   res.json({ ok: true, ...(await autoBackupStatus()) });
 });
 

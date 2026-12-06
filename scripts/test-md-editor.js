@@ -13,7 +13,7 @@
  *      text never reaches onSave, Esc with changes asks (and is consumed),
  *      Esc clean is left to the drawer, Discard calls onDiscard, Keep editing
  *      keeps the text
- *   §7 the brief's limit: BRIEF_LIMIT_BYTES is the store's MAX_BRIEF_BYTES
+ *   §7 the brief's limit: BRIEF_LIMIT_BYTES is the store's MAX_BRIEF_BODY_BYTES
  *      (32,768), and the route still measures against the store's constant
  *   §8 the markup: toolbar, Write · Preview · Side by side, outline, meter
  *
@@ -180,10 +180,15 @@ console.log('§7 the brief’s limit');
   __setDomainsDirOverride(path.join(tmp, 'd'));
   const store = await import(path.join(ROOT, 'src/brain/working-state.js'));
   ok('the store’s MAX_BRIEF_BYTES is still 32,768 (unchanged)', store.MAX_BRIEF_BYTES === 32768, store.MAX_BRIEF_BYTES);
-  ok('the editor’s limit is the store’s, never a second number', RM.BRIEF_LIMIT_BYTES === store.MAX_BRIEF_BYTES);
-  const big = ED.sizeOf('x'.repeat(store.MAX_BRIEF_BYTES + 1), RM.BRIEF_LIMIT_BYTES);
-  const fits = ED.sizeOf('x'.repeat(store.MAX_BRIEF_BYTES), RM.BRIEF_LIMIT_BYTES);
-  ok('one byte over the store’s cap is over in the editor; exactly the cap fits', big.over === true && fits.over === false);
+  // v4.13.0 (audit F2): the limit is the largest BODY the store keeps whole
+  // (MAX_BRIEF_BODY_BYTES, the file's cap less its provenance line) — the
+  // number the route's briefTooBig refuses over. The browser cannot import the
+  // brain module, so read-model.js carries it as a literal, pinned EQUAL here.
+  ok('the store’s MAX_BRIEF_BODY_BYTES is below the file cap', Number.isInteger(store.MAX_BRIEF_BODY_BYTES) && store.MAX_BRIEF_BODY_BYTES < store.MAX_BRIEF_BYTES, store.MAX_BRIEF_BODY_BYTES);
+  ok('★ the editor’s limit is the store’s body limit, never a second number', RM.BRIEF_LIMIT_BYTES === store.MAX_BRIEF_BODY_BYTES, `${RM.BRIEF_LIMIT_BYTES} vs ${store.MAX_BRIEF_BODY_BYTES}`);
+  const big = ED.sizeOf('x'.repeat(store.MAX_BRIEF_BODY_BYTES + 1), RM.BRIEF_LIMIT_BYTES);
+  const fits = ED.sizeOf('x'.repeat(store.MAX_BRIEF_BODY_BYTES), RM.BRIEF_LIMIT_BYTES);
+  ok('one byte over the store’s body limit is over in the editor; exactly the limit fits', big.over === true && fits.over === false);
   rmSync(tmp, { recursive: true, force: true });
 }
 

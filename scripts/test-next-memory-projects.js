@@ -312,6 +312,7 @@ function makeStubStore(seed) {
     resolveInsideState: realStore.resolveInsideState,
     BRIEF_FILENAME: realStore.BRIEF_FILENAME,
     MAX_BRIEF_BYTES: realStore.MAX_BRIEF_BYTES,
+    MAX_BRIEF_BODY_BYTES: realStore.MAX_BRIEF_BODY_BYTES,
 
     async listProjects(domain) {
       record('listProjects', [domain]);
@@ -1331,18 +1332,18 @@ section('S6 -- PATCH: rename and/or replace the brief');
 // route refuses, names both numbers, and writes nothing.
 {
   const stub = install();
-  const huge = 'x'.repeat(realStore.MAX_BRIEF_BYTES + 1);
+  const huge = 'x'.repeat(realStore.MAX_BRIEF_BODY_BYTES + 1);
   const r = await call('patch', '/:domain/projects/:project',
     { params: { domain: 'alpha', project: 'lumina' }, body: { brief: huge } });
   eq('an over-budget brief is REFUSED, not silently trimmed', r.status, 400);
   eq('...with a named reason', r.body.reason, 'brief_too_large');
-  eq('...naming the limit', r.body.limit, realStore.MAX_BRIEF_BYTES);
+  eq('...naming the limit (the store body limit, audit F2)', r.body.limit, realStore.MAX_BRIEF_BODY_BYTES);
   ok('...and the actual size', r.body.bytes > r.body.limit);
   eq('...and NOTHING was written', stub.__calls.filter((c) => c.name === 'saveProjectBriefText').length, 0);
 }
 {
   const stub = install();
-  const exact = 'x'.repeat(realStore.MAX_BRIEF_BYTES);
+  const exact = 'x'.repeat(realStore.MAX_BRIEF_BODY_BYTES);
   const r = await call('patch', '/:domain/projects/:project',
     { params: { domain: 'alpha', project: 'lumina' }, body: { brief: exact } });
   eq('a brief EXACTLY at the cap is accepted -- the boundary is not off by one', r.status, 200);
@@ -1352,13 +1353,51 @@ section('S6 -- PATCH: rename and/or replace the brief');
   // BYTES, NOT CHARACTERS. A brief of em-dashes and curly quotes is three
   // bytes a character in places, and a character count would let it through.
   const stub = install();
-  const multibyte = '—'.repeat(Math.ceil(realStore.MAX_BRIEF_BYTES / 3) + 1);
+  const multibyte = '—'.repeat(Math.ceil(realStore.MAX_BRIEF_BODY_BYTES / 3) + 1);
   const r = await call('patch', '/:domain/projects/:project',
     { params: { domain: 'alpha', project: 'lumina' }, body: { brief: multibyte } });
   ok('the cap is measured in BYTES: a multi-byte brief under the CHARACTER count is still refused',
-    r.status === 400 && multibyte.length < realStore.MAX_BRIEF_BYTES,
-    'chars ' + multibyte.length + ' vs cap ' + realStore.MAX_BRIEF_BYTES);
+    r.status === 400 && multibyte.length < realStore.MAX_BRIEF_BODY_BYTES,
+    'chars ' + multibyte.length + ' vs cap ' + realStore.MAX_BRIEF_BODY_BYTES);
   eq('...and nothing was written', stub.__calls.filter((c) => c.name === 'saveProjectBriefText').length, 0);
+}
+{
+  // v4.13.0 (audit F2): THE BOUNDARY THROUGH THE REAL ROUTE AND THE REAL STORE.
+  // A brief of 32,687–32,768 bytes used to pass the route (which refused only
+  // above the FILE cap) and be cut by the store (whose budget is the file cap
+  // less the provenance line) while the route answered "saved". The route now
+  // refuses above the store's MAX_BRIEF_BODY_BYTES, and a body of exactly that
+  // size is kept whole, byte for byte.
+  routerMod.__setWorkingStateStoreForTest(null);
+  const LIM = realStore.MAX_BRIEF_BODY_BYTES;
+  ok('the body limit is the file cap less a provenance line', Number.isInteger(LIM) && LIM < realStore.MAX_BRIEF_BYTES && LIM > realStore.MAX_BRIEF_BYTES - 400, String(LIM));
+  const made = await call('post', '/:domain/projects', { params: { domain: 'alpha' }, body: { project: 'f2-edge', brief: 'seed' } });
+  eq('a project for the boundary is created', made.status, 201);
+  const body = ('## Standing brief\n' + 'y'.repeat(LIM)).slice(0, LIM - 1) + 'z';
+  eq('the body is exactly the limit in bytes', Buffer.byteLength(body, 'utf8'), LIM);
+  const atLimit = await call('patch', '/:domain/projects/:project', { params: { domain: 'alpha', project: 'f2-edge' }, body: { brief: body } });
+  eq('★ exactly the limit: saved', atLimit.status, 200);
+  const file = readFileSync(join(DOMAINS, 'alpha', 'state', 'f2-edge', 'project.md'), 'utf8');
+  ok('★ ...WHOLE: no truncation marker in the file', !file.includes('truncated at the brief size budget'));
+  const back = await realStore.readProjectBrief('alpha', 'f2-edge');
+  const backText = back && typeof back.text === 'string' ? back.text : (back && typeof back.brief === 'string' ? back.brief : '');
+  ok('★ ...read back byte-identical (provenance aside)', backText === body || file.endsWith('\n\n' + body + '\n'),
+    `read ${Buffer.byteLength(backText, 'utf8')} bytes; file ends ${JSON.stringify(file.slice(-40))}`);
+  const over = await call('patch', '/:domain/projects/:project', { params: { domain: 'alpha', project: 'f2-edge' }, body: { brief: body + 'z' } });
+  eq('★ one byte over the limit: refused 400', over.status, 400);
+  eq('...as brief_too_large', over.body.reason, 'brief_too_large');
+  ok('★ ...naming BOTH numbers, the size and the limit',
+    over.body.bytes === LIM + 1 && over.body.limit === LIM
+    && over.body.error.includes((LIM + 1).toLocaleString()) && over.body.error.includes(LIM.toLocaleString()), JSON.stringify(over.body));
+  ok('...and the file on disk is unchanged', readFileSync(join(DOMAINS, 'alpha', 'state', 'f2-edge', 'project.md'), 'utf8') === file);
+  // The worst provenance the store can render (an agent's, every value at its
+  // cap) still keeps a body of the limit whole: the number holds for EVERY writer.
+  const agentSave = await realStore.saveProjectBriefText('alpha', 'f2-edge', body, {
+    authoredBy: { kind: 'agent', harness: 'h'.repeat(200), model: 'm'.repeat(200), instructedBy: 'u'.repeat(200) }, replace: true,
+  });
+  const notes = JSON.stringify(agentSave && agentSave.notes || []);
+  ok('★ the longest agent provenance keeps a body of the limit whole', agentSave && agentSave.ok !== false && !/truncated/.test(notes)
+    && readFileSync(join(DOMAINS, 'alpha', 'state', 'f2-edge', 'project.md'), 'utf8').endsWith('\n\n' + body + '\n'), notes);
 }
 
 // ── A RENAME IS REFUSED WHILE THE DOMAIN IS BUSY ─────────────────────────

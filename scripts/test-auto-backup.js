@@ -175,6 +175,113 @@ section('§4 never during a job');
   ok((await auto.runAutoBackupOnce())?.outcome === 'sent', 'once quiet, the next tick sends');
 }
 
+const gitA = (args) => sh(`git --git-dir="${A.gitDir}" --work-tree="${A.domains}" ${args}`);
+
+section('§7 a merge that stopped part-way is a question for a person (audit F1)');
+{
+  // B sends a change; A brings it in BY HAND with a merge that stops before
+  // its commit (MERGE_HEAD in A's sync repository) — the C-10 need "A backup
+  // stopped part-way". A push would commit (conclude) that merge and send it.
+  B.use();
+  await job.runSyncJob('sync', () => sync.sync());
+  writeFileSync(path.join(B.domains, 'd', 'wiki', 'from-b-f1.md'), '# From B F1\n');
+  await sync.sync();
+  A.use();
+  auto.__setAutoBackupDepsForTest(QUIET);
+  gitA('fetch -q origin');
+  gitA('-c user.name=t -c user.email=t@example.invalid merge --no-ff --no-commit origin/main');
+  ok(sync.mergeInProgress() === true, 'the hand-made stopped merge is there (MERGE_HEAD)');
+  writeFileSync(path.join(A.domains, 'd', 'wiki', 'from-a-f1.md'), '# From A F1\n');
+  const headBefore = gitA('rev-parse HEAD').trim();
+  const remoteBefore = remoteHead();
+  const o = await auto.runAutoBackupOnce();
+  ok(o && o.outcome === 'waiting-for-back-up-now', '★ one tick over a stopped merge → paused (waiting-for-back-up-now)', JSON.stringify(o));
+  ok((await auto.autoBackupStatus()).paused === 'waiting-for-back-up-now', '★ …the status says paused');
+  ok(gitA('rev-parse HEAD').trim() === headBefore, '★ nothing committed: HEAD unchanged (the merge was NOT concluded)');
+  ok(remoteHead() === remoteBefore, '★ nothing pushed: GitHub unchanged');
+  ok(sync.mergeInProgress() === true, '…and the stopped merge is still there for the person');
+  ok((await auto.runAutoBackupOnce()) === null && remoteHead() === remoteBefore, 'paused: the next tick does not try');
+}
+
+section('§8 a finished Back up now ends the pause AT ONCE (audit F3)');
+{
+  A.use();
+  if (sync.mergeInProgress()) gitA('merge --abort');
+  // The person presses Back up now (a finished manual sync job).
+  await job.runSyncJob('sync', () => sync.sync());
+  process.env.CURATOR_AUTO_BACKUP_TIMER = '1';
+  auto.startAutoBackup();
+  const st = await auto.autoBackupStatus();
+  ok(st.paused === null, '★ right after the press the status is NOT paused (no tick needed)', JSON.stringify(st));
+  ok(typeof st.nextAt === 'string' && Number.isFinite(Date.parse(st.nextAt)), '★ …and says when the next automatic backup is', JSON.stringify(st));
+  ok(config.getAutoBackupPause() === null, '…and the kept pause is cleared too');
+  auto.stopAutoBackup();
+  delete process.env.CURATOR_AUTO_BACKUP_TIMER;
+}
+
+section('§9 the pause survives a restart (audit F7)');
+{
+  A.use();
+  await new Promise((r) => setTimeout(r, 5)); // the pause comes strictly after §8's press
+  let pushes = 0;
+  auto.__setAutoBackupDepsForTest({ ...QUIET, push: async () => { pushes++; throw new Error('guard'); }, describe: async () => ({ deletion: true, code: 'x' }) });
+  const o = await auto.runAutoBackupOnce();
+  ok(o && o.outcome === 'needs-you-deletions' && pushes === 1, 'a deletion question pauses it', JSON.stringify(o));
+  const kept = config.getAutoBackupPause();
+  ok(kept && kept.reason === 'needs-you-deletions' && Number.isFinite(kept.at), 'the pause is kept in the settings file', JSON.stringify(kept));
+  ok(config.getAutoBackup() === true, '…and the autoBackup boolean still reads true');
+  // A restart: this process forgets everything in memory.
+  auto.__resetAutoBackupForTest();
+  auto.__setAutoBackupDepsForTest({ ...QUIET, push: async () => { pushes++; return { pushed: true }; } });
+  { const s9 = await auto.autoBackupStatus(); ok(s9.paused === 'needs-you-deletions', '★ after a restart the status still says paused, and why', JSON.stringify({ s9, kept: config.getAutoBackupPause(), last: job.getSyncJob().last })); }
+  ok((await auto.runAutoBackupOnce()) === null && pushes === 1, '★ after a restart the first tick does NOT try again');
+  await auto.noteAutoBackupChanged(true);
+  ok(config.getAutoBackupPause() === null && (await auto.autoBackupStatus()).paused === null, 'off-and-on clears the kept pause too');
+  auto.__setAutoBackupDepsForTest(QUIET);
+}
+
+section('§10 a push that keeps failing adds at most ONE status commit (audit F7)');
+{
+  A.use();
+  delete process.env.CURATOR_TEST_NO_COMPUTER_FILE; // the heartbeat is the subject here
+  // GitHub refuses the push itself; the fetch before it still works.
+  const hook = path.join(remote, 'hooks', 'pre-receive');
+  writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  writeFileSync(path.join(A.domains, 'd', 'wiki', 'f7.md'), '# F7\n');
+  const remoteBefore = remoteHead();
+  for (let i = 0; i < 3; i++) {
+    try { await sync.push(); } catch { /* refused by the hook, as expected */ }
+    await new Promise((r) => setTimeout(r, 5)); // a different heartbeat time each attempt
+  }
+  ok(remoteHead() === remoteBefore, 'the hook refused every push');
+  const subjects = gitA(`log --format=%s ${remoteBefore}..HEAD`).split('\n').filter(Boolean);
+  const statusCommits = subjects.filter((x) => x.endsWith('this computer’s status')).length;
+  ok(statusCommits <= 1, `★ three failing pushes → at most one status commit (got ${statusCommits})`, subjects.join(' | '));
+  ok(subjects.length >= 1 && subjects.length <= 2, '…the change commit plus at most one status commit', subjects.join(' | '));
+  unlinkSync(hook);
+  await job.runSyncJob('push', () => sync.push());
+  ok(remoteFiles().includes('d/wiki/f7.md'), 'once GitHub accepts again, the change is sent');
+  process.env.CURATOR_TEST_NO_COMPUTER_FILE = '1';
+}
+
+section('§11 Disconnect turns automatic backup OFF (audit F7)');
+{
+  const D = computer('d', 'dddd04', remote);
+  await setup(D.url, 't', 'pull');
+  config.setAutoBackup(true);
+  ok(config.getAutoBackup() === true, 'on while connected');
+  await sync.disconnect();
+  ok(config.getAutoBackup() === false, '★ Disconnect turned automatic backup OFF');
+  ok(!sync.isConfigured(), '…and it is disconnected');
+  await setup(D.url, 't', 'pull');
+  ok(config.getAutoBackup() === false, '★ connecting again later does NOT resume sending unasked');
+  // Back to A for §6 (one settings file serves every computer in this suite).
+  A.use();
+  config.setAutoBackup(true);
+  writeFileSync(path.join(A.domains, 'd', 'wiki', 'after-d.md'), '# After D\n');
+  ok((await auto.runAutoBackupOnce())?.outcome === 'sent', 'A sends again (its last outcome for §6)');
+}
+
 section('§6 the routes');
 {
   const express = (await import('express')).default;

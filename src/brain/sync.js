@@ -3974,6 +3974,9 @@ async function guardDeletions(remote, confirmed, halves, gitignoreBefore) {
   return assessed;
 }
 
+/** The subject ending of push()'s heartbeat-only commit (F7: at most one waits). */
+const STATUS_COMMIT_SUFFIX = 'this computer’s status';
+
 export async function push(opts = {}) {
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
@@ -4077,7 +4080,18 @@ export async function push(opts = {}) {
   // v4.13.0: the heartbeat, now that the push will go ahead. Staged by its
   // own path; counted only when the file also carries a fact change.
   let hideOwnComputer = false;
-  if (sendsOther && ownComputerRel) {
+  // Audit F7: a push that keeps failing after its fetch (offline at the push
+  // step) must not add a new status commit per attempt. With nothing
+  // uncommitted and HEAD already an unsent status commit, that commit's
+  // heartbeat stands: none is written now.
+  let statusAlreadyWaiting = false;
+  if (sendsOther && ownComputerRel && uncommittedCount === 0) {
+    try {
+      const { stdout: subj } = await gitRead(['log', '-1', '--format=%s', 'HEAD']);
+      statusAlreadyWaiting = subj.trim().endsWith(STATUS_COMMIT_SUFFIX);
+    } catch { statusAlreadyWaiting = false; }
+  }
+  if (sendsOther && ownComputerRel && !statusAlreadyWaiting) {
     try {
       const pub = await publishThisComputer({ syncConfigured: true, reason: 'push', heartbeat: true });
       if (pub && pub.written) {
@@ -4087,7 +4101,7 @@ export async function push(opts = {}) {
         // heartbeat gets its own small commit, riding the same push.
         if (uncommittedCount === 0) {
           const d = new Date();
-          await guardedCommit(`The Curator sync — ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} — this computer’s status`);
+          await guardedCommit(`The Curator sync — ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} — ${STATUS_COMMIT_SUFFIX}`);
         }
       }
     } catch { /* never fails a backup */ }
@@ -4858,6 +4872,15 @@ export async function disconnect() {
   const dir = currentGitDir();
   if (!adopted && existsSync(dir)) await rm(dir, { recursive: true, force: true });
   if (existsSync(currentConfigFile())) await unlink(currentConfigFile());
+  // Audit F7: Disconnect turns automatic backup OFF (and forgets its pause), so
+  // a later connection — even to another repository — never resumes sending
+  // unasked. Best-effort: a damaged settings file is never overwritten.
+  try {
+    const { getAutoBackup, setAutoBackup } = await import('./config.js');
+    if (getAutoBackup()) setAutoBackup(false);
+    const { noteAutoBackupChanged } = await import('./auto-backup.js');
+    await noteAutoBackupChanged(false);
+  } catch { /* config_unreadable: the switch stays as the file says */ }
 }
 
 // ── Replace token (2026-11-19) ────────────────────────────────────────────────

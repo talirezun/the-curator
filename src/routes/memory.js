@@ -4638,7 +4638,11 @@ function deprecationNote(domain, project) {
  */
 function briefTooBig(store, text) {
   if (typeof text !== 'string') return null;
-  const cap = Number.isInteger(store.MAX_BRIEF_BYTES) ? store.MAX_BRIEF_BYTES : 32 * 1024;
+  // v4.13.0 (audit F2): the largest BODY the store keeps whole (the file's cap
+  // less its provenance line), never the file's cap: a brief between the two
+  // was cut on save while this route said "saved". A store seam without the
+  // export gets the real one.
+  const cap = Number.isInteger(store.MAX_BRIEF_BODY_BYTES) ? store.MAX_BRIEF_BODY_BYTES : workingState.MAX_BRIEF_BODY_BYTES;
   const bytes = Buffer.byteLength(text, 'utf8');
   if (bytes <= cap) return null;
   return {

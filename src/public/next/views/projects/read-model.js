@@ -44,8 +44,8 @@ export const WINDOW_CHOICES = Object.freeze([200000, 400000, 1000000]);
 /** The picker's link in the picture's head (N-14: "Adjust…" → the picture's own words, m6). */
 export const CHANGE_WINDOW = 'Change window or budget…';
 
-/** The brief's on-screen size limit and the route's: the store's MAX_BRIEF_BYTES. NEVER a second cap. */
-export const BRIEF_LIMIT_BYTES = 32 * 1024;
+/** The brief's on-screen size limit and the route's: the store's MAX_BRIEF_BODY_BYTES (the largest body it keeps whole). NEVER a second cap. */
+export const BRIEF_LIMIT_BYTES = 32479; // = working-state.js MAX_BRIEF_BODY_BYTES (audit F2; test-md-editor §7 pins equality)
 
 /** The parts of the start, by the session-start route's layer keys (m6's words). */
 export const PARTS = Object.freeze({
