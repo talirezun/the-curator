@@ -107,7 +107,7 @@
 
 import { readdir } from 'fs/promises';
 import path from 'path';
-import { buildCompilePrompt, precheckCompile } from './compile.js';
+import { buildCompilePrompt, precheckCompile, quotedPages } from './compile.js';
 import { readSchema, wikiPath } from './files.js';
 import { CHARS_PER_TOKEN } from './ingest-queue.js';
 import {
@@ -287,6 +287,26 @@ export function estimateInputTokens(promptChars, provider, modelId) {
  * Returns `{provider, model, free, priceKnown, inPerM, outPerM, rungs}`; the
  * rates are null (never 0) when the rung is free or unpriced.
  */
+/**
+ * A research page's output (CN-26.1): ONE summary page, the summary-only
+ * rung's own figure (`low` of estimateOutputTokens) up to twice that. It never
+ * escalates, so there is no page-count high end.
+ */
+export function researchOutputTokens(transcriptChars) {
+  const { low } = estimateOutputTokens(transcriptChars);
+  return { low, high: Math.min(COMPILE_MAX_OUTPUT_TOKENS, low * 2), pagesHigh: 1 };
+}
+
+/** The research page's basis line: the full basis, without the ladder it never climbs. */
+function buildResearchBasis(args) {
+  const full = buildBasis(args);
+  const cut = full.indexOf('THE OUTPUT HALF CANNOT BE KNOWN IN ADVANCE');
+  const head = cut === -1 ? full : full.slice(0, cut);
+  const tail = cut === -1 ? '' : full.slice(full.indexOf('Both ends are estimates rather than limits'));
+  return head + 'This saves ONE research page (a summary page that links the pages the answers quoted); ' +
+    'it never retries with a larger or smaller extraction, so the input is sent once. ' + tail;
+}
+
 export function compileFallbackRung(provider, model) {
   if (typeof provider !== 'string' || !provider || typeof model !== 'string' || !model) return null;
   let rungs = null;
@@ -377,7 +397,11 @@ function buildBasis({
  * fields — the refusal is produced by `precheckCompile`, the same function
  * `compileConversation` calls, so the two can never disagree.
  */
-export async function estimateCompileCost(domain, conversationId) {
+export async function estimateCompileCost(domain, conversationId, opts = {}) {
+  // Keep your research (CN-26.1): `research-page` prices the ONE prompt that
+  // shape sends (compile.js's research-page rung, with the same transcript) and
+  // a one-page output; `full` (the default) is today's estimate, byte for byte.
+  const research = opts.shape === 'research-page';
   const pre = await precheckCompile(domain, conversationId);
   if (pre.refusal) {
     return {
@@ -411,7 +435,8 @@ export async function estimateCompileCost(domain, conversationId) {
     existingFiles,
     conversation: pre.conversation,
     summaryPath: pre.summaryPath,
-    mode: 'full',
+    mode: research ? 'research-page' : 'full',
+    ...(research ? { quotedOnDisk: new Set(quotedPages(domain, pre.messages).onDisk) } : {}),
   });
   const promptChars = (schema || '').length + userPrompt.length;
   const transcriptChars = pre.messages.reduce(
@@ -446,7 +471,7 @@ export async function estimateCompileCost(domain, conversationId) {
   }
 
   const inputTokens = estimateInputTokens(promptChars, provider, model);
-  const outputTokens = estimateOutputTokens(transcriptChars);
+  const outputTokens = research ? researchOutputTokens(transcriptChars) : estimateOutputTokens(transcriptChars);
 
   // usdLow/usdHigh stay NULL rather than becoming 0 when there is no price.
   // A zero here is a truthy figure on the money path and would let a caller
@@ -499,7 +524,7 @@ export async function estimateCompileCost(domain, conversationId) {
       // rungs}` or null. The range above is priced on `model` only; this is
       // the model a fallback walk would bill instead.
       fallback,
-      basis: buildBasis({
+      basis: (research ? buildResearchBasis : buildBasis)({
         domain, provider, model, priceKnown, costUnknown,
         entityPages: existingFiles.entities.length,
         conceptPages: existingFiles.concepts.length,
