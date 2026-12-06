@@ -120,6 +120,8 @@ window.__stage = await mountStage(document.getElementById('host'), {
   onReady: () => { window.__ready = true; },
   onConnect() { window.__events.push(['connect']); }, onFullScreen(on) { window.__events.push(['full', on]); },
   onClose() { window.__events.push(['close']); }, onOpenSettings() { window.__events.push(['settings']); },
+  onClearMap() { window.__events.push(['clear']); },
+  onAskPage: (r, t) => window.__events.push(['ask', r, t]), askPrice: () => ({ low: 0.01, high: 0.02 }), canAsk: () => true,
 });
 </script></body></html>`;
 
@@ -201,8 +203,40 @@ function helpers(page) {
     const al = [...s.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label')).join(' | ');
     return s.innerText + ' | ' + al + ' | ' + (s.getAttribute('aria-label') || '');
   });
-  return { until, asleep, rafIn, shot, pressAt, screenWords };
+  // real pointer input (CDP mouse events at coordinates), for the moving-around pins
+  const wheel = async (x, y, dy, n = 1, gap = 30) => { for (let i = 0; i < n; i++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: dy }); await delay(gap); } };
+  const settleZoom = () => until('the zoom to settle', () => { const d = window.__stage.debug(); return !d.nav.zooming && !d.flight; }, undefined, 20000);
+  const drag = async (x0, y0, x1, y1) => {
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0, y: y0 });
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', clickCount: 1, buttons: 1 });
+    for (let i = 1; i <= 10; i++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * i / 10, y: y0 + (y1 - y0) * i / 10, button: 'left', buttons: 1 }); await delay(16); }
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x1, y: y1, button: 'left', clickCount: 1, buttons: 0 });
+  };
+  const space = () => page.evaluate(() => { const r = document.querySelector('.cst-space').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  return { until, asleep, rafIn, shot, pressAt, screenWords, wheel, settleZoom, drag, space };
 }
+
+/** F1 / F5 (fix round 4): every quoted number VISIBLE and on top — not hidden,
+ *  inside the stage, and the element at its centre is the number itself (never
+ *  a panel, the breadcrumb, an SVG layer or another number), and no card drawn
+ *  over it. → { quoted, visible, bad: ['n:why'] } */
+const numbersOnTop = (page) => page.evaluate(() => {
+  const sp = document.querySelector('.cst-space').getBoundingClientRect();
+  const cards = [...document.querySelectorAll('.cst-pcard, .cst-card')].filter((c) => !c.hidden && getComputedStyle(c).display !== 'none' && getComputedStyle(c).visibility !== 'hidden').map((c) => c.getBoundingClientRect());
+  const bs = [...document.querySelectorAll('.cst-badge')];
+  const bad = []; let visible = 0;
+  for (const b of bs) {
+    const cs = getComputedStyle(b);
+    if (b.hidden || cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) { bad.push(b.dataset.n + ':hidden'); continue; }
+    const r = b.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+    if (r.width < 6 || cx < sp.left || cx > sp.right || cy < sp.top || cy > sp.bottom) { bad.push(b.dataset.n + ':outside'); continue; }
+    const hit = document.elementFromPoint(cx, cy);
+    if (hit !== b) { const c = hit ? (typeof hit.className === 'string' ? hit.className : (hit.className && hit.className.baseVal) || hit.tagName) : 'nothing'; bad.push(b.dataset.n + ':under ' + String(c).slice(0, 30)); continue; }
+    if (cards.some((c) => c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top)) { bad.push(b.dataset.n + ':under a card'); continue; }
+    visible++;
+  }
+  return { quoted: bs.length, visible, bad };
+});
 
 const FORBIDDEN = /(^|[^A-Za-z])(constellation|flat|hubs?|dimmed)($|[^A-Za-z])/i;
 /** CN-19's free area on screen: below the head band, above the legend and the inset, inside the stage. */
@@ -495,6 +529,24 @@ try {
     await M.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
     const BIG = WORLD.answerMany(46, 300);
     const play = (A) => mp.evaluate((X) => { const st = window.__stage; st.resize(); st.beginAnswer({ domain: X.domain, question: X.question, restore: true }); st.read(X.read); for (const c of X.cited) st.cite(c.n, c.ref); return st.settle({ cited: X.cited }); }, A);
+    if (mode === 'light') {
+      // F3 (fix round 4): CN-22's pin in LIGHT too — the resting network visible (it has no bloom)
+      await M.asleep();
+      const restL = await canvasLight(mp);
+      measured.restBrainLight = restL;
+      console.log('    CN-22 resting brain, Light: ' + JSON.stringify(restL));
+      step('★ F3 / CN-22 (Light): the brain at rest is a VISIBLE network — brightest dots and links ≥ 12 above the space, more than a speck on average', restL.p99 - restL.bg >= 12 && restL.restAbove >= 0.6, restL);
+      await M.shot('cn-F3-light-rest');
+      await play(ANSWER);
+      await M.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+      await M.asleep();
+      const geo = await mp.evaluate(() => window.__stage.debug().geometry);
+      const mids = (geo.lines || []).map((l) => [(l[0] + l[2]) / 2, (l[1] + l[3]) / 2]).filter(([x, y]) => x > 5 && y > 75 && x < geo.width - 5 && y < geo.height - 75);
+      const avoid = [...(geo.lines || []).flatMap((l) => { const o2 = []; for (let t = 0; t <= 1; t += 0.05) o2.push([l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t]); return o2; }), ...geo.items.map((it) => [it.x, it.y])];
+      const litL = await canvasLight(mp, { lit: mids, avoid });
+      measured.litAnswerLight = litL;
+      step('★ F3 / CN-22 (Light): the answer still pops — its lit links ≥ 2.5× the resting luminance around it', litL.litMean / litL.mean >= 2.5, { lit: litL.litMean, rest: litL.mean, ratio: Math.round((litL.litMean / litL.mean) * 100) / 100 });
+    }
     await play(BIG);
     await M.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
     await delay(800);
@@ -545,6 +597,48 @@ try {
       step('★ CN-21: the earlier answer comes back exactly — the same camera and the same numbers in the same places (±2 px)',
         JSON.stringify(camA) === JSON.stringify(camB) && posA.length === posB.length && Math.max(...drift) <= 2, { camA, camB, maxDrift: Math.max(...drift), fit: await mp.evaluate(() => window.__stage.debug().lastFit) });
       await M.shot('cn-B-6-many-pages');
+    }
+    if (g.tier !== 'still') {
+      // ── F1 / F5 (fix round 4): NEVER A QUOTED NUMBER UNDER A PANEL, NEVER
+      // HIDDEN — the auditor's scenarios, each read by elementFromPoint at every
+      // number's centre (the number itself must be there), counting the VISIBLE
+      // numbers (not merely the .cst-badge elements)
+      const sp0 = await M.space(); const ccx = sp0.x + sp0.w / 2; const ccy = sp0.y + sp0.h / 2;
+      const BIG60 = WORLD.answerMany(60, 500);
+      // F9: however many pages are quoted, the trace (and the one reframe) ends in a few seconds — then nothing moves
+      {
+        const t0 = Date.now();
+        await play(BIG60);
+        await M.until('the map to stop drawing', () => !window.__stage.debug().awake, undefined, 30000);
+        const settleMs = Date.now() - t0;
+        measured['settle60_' + g.tier] = settleMs;
+        step('★ F9 (' + g.tier + '): 60 quoted pages — the lit links\' trace and the reframe are over within 4 s (' + settleMs + ' ms; was ~12 s)', settleMs <= 4000, settleMs);
+      }
+      const scenarios = [
+        ['8 quoted, zoomed in at the centre', ANSWER, [0, 0], 60, false],
+        ['46 quoted, zoomed in at the bottom right, then a page selected', BIG, [sp0.w * 0.3, sp0.h * 0.3], 30, true],
+        ['46 quoted, zoomed in at the top left', BIG, [-sp0.w * 0.3, -sp0.h * 0.3], 30, false],
+        ['46 quoted, zoomed in hard at the centre', BIG, [0, 0], 60, false],
+        ['60 quoted, zoomed in at the centre, then a page selected', BIG60, [0, 0], 40, true],
+        ['60 quoted, zoomed all the way out', BIG60, [0, 0], -140, false],
+      ];
+      for (const [label, A, [dx, dy], clicks, sel] of scenarios) {
+        await play(A);
+        await M.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+        await delay(500);
+        await M.wheel(ccx + dx, ccy + dy, clicks > 0 ? -240 : 240, Math.abs(clicks));
+        await M.settleZoom(); await delay(700);
+        let r = await numbersOnTop(mp);
+        step('★ F1/F5 (' + g.tier + ', ' + label + '): all ' + A.cited.length + ' quoted numbers VISIBLE and on top — none under a panel, a card, a layer or another number', r.visible === A.cited.length && r.bad.length === 0, r);
+        if (sel) {
+          await mp.evaluate((ref) => window.__stage.select(ref), { domain: A.domain, path: A.read[A.read.length - 1] });
+          await delay(700);
+          r = await numbersOnTop(mp);
+          step('★ F1/F5 (' + g.tier + ', ' + label + ', the selection card open): still all ' + A.cited.length + ' visible and on top', r.visible === A.cited.length && r.bad.length === 0, r);
+          if (mode === 'auto' && A === BIG) await M.shot('cn-F1-46-zoomed-selected');
+          await mp.evaluate(() => window.__stage.select(null));
+        }
+      }
     }
     await mp.close();
   }

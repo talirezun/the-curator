@@ -4374,7 +4374,7 @@ Esc) returns. ✕ closes the map. Nothing about the answer changes either way.
 
 ```
  ┌ rail ┬──── thread (one column) ────┬─────────────────── the map ──────────────────────┐
- │      │ Koji and miso          Map ▣│ MAP · THE ANSWER’S PAGES      Whole brain  Full ✕ │
+ │      │ Koji and miso          Map ▣│ MAP · THE ANSWER’S PAGES    Clear the map Full ✕ │
  │      │ …answer with ① ② ③…         │ 50 pages read, 8 quoted · in ● Fermentation      │
  │      │ Sources · 8 quoted · 50     │        ③──④     ①                                 │
  │      │   pages read for this answer│       ②  ╲     ⑤ (dashed ring: no link to the    │
@@ -4404,7 +4404,7 @@ itself a few seconds later; your answers and their Sources are not affected.
 **While an answer is written the map holds still**, so the numbers stay where they appear. Once the
 answer is finished the map makes **one short move** that fits every quoted page and its links into
 the open part of the map — clear of its head, its legend and the small whole-brain picture — and then
-holds still again until your next question or **Whole brain** (with *reduce motion* set on your
+holds still again until your next question or **Clear the map** (with *reduce motion* set on your
 computer it cuts there at once; any press or drag stops the move). **Connect two notes** fits its
 path the same way. If a quoted page is too far away to fit at a readable size, its number waits at
 the map's edge with a short dashed line pointing toward it.
@@ -4433,7 +4433,11 @@ until you press it. *The answer's pages* switches back.
 most linked-to of them carry a title on the map; every other one is a small numbered dot that shows
 its number and title when you point at it or reach it with the keyboard. The legend says so
 (*"12 of 46 labelled · all in Sources"*), and Sources list every quoted page: the first 12, then
-*"and 34 more quoted pages"*, one press away.
+*"and 34 more quoted pages"*, one press away (the fold stays open while you read on; if any of the
+folded pages is *"not linked to the other quoted pages"*, the fold's own line says how many). However
+many pages are quoted and however you move the map, every number stays visible: none sits under the
+map's head, legend, breadcrumb, the whole-brain picture or a card, and none on another number — a
+number that would is drawn just beside it, joined to its dot by a short line.
 
 **Going back to an earlier answer.** Every answer in the chat can be shown on the map again: press
 **Show on the map** under an earlier answer, or pick it from **Answers in this chat** in the map's
@@ -4470,12 +4474,16 @@ titles never overlap — one that does not fit waits until you come closer (poin
 it). An answer's numbers and their titles always come first.
 
 **Where you are.** A breadcrumb under the map's head says **Whole brain › Fermentation › Wild Miso**;
-press a step to go back to it. The small whole-brain picture in the corner shows where the camera is
-and which way it looks.
+press a step to go back to it. **Whole brain** only moves the camera back out: an answer on the map,
+its numbers and its lit pages stay. To take the answer off the map, press **Clear the map** in the
+map's head — it clears the answer and returns to the whole brain; every answer then offers **Show
+on the map** again. The small whole-brain picture in the corner shows where the camera is and which
+way it looks.
 
 **Keyboard.** With the map focused (Tab to it): the **arrow keys** move between the named dots on
 screen (zoomed out, between the domains), **Enter** opens the page (or goes into the domain), **Esc**
-steps back, **Shift + arrow keys** turn the map, **+ / −** zoom, **0** shows the whole brain. A
+steps back, **Shift + arrow keys** turn the map, **+ / −** zoom, **0** flies back to the whole brain
+(like the breadcrumb, it keeps the answer on the map). A
 screen reader hears each page's title, domain, type and links as you reach it.
 
 Picking a page never changes an answer's numbers or its Sources. With *reduce motion* set on your

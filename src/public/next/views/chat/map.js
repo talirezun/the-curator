@@ -50,6 +50,7 @@ import {
 import { renderAnswer, sourcesHtml, sourceByNumber, pageTypeOf } from '../../shared/answer.js';
 import { identitySlotClass } from '../../shared/sidebar.js';
 import { isPro } from '../../shared/pro.js';
+import { renderFoldRow } from '../../shared/section.js';
 
 /** The stage module (package B), loaded only when the map first opens. */
 export const STAGE_URL = '/next/shared/constellation/stage.js';
@@ -111,6 +112,13 @@ export function createMapController(deps) {
   let feed = null;
   let settledKey = null;
   let picked = null;
+  // "Clear the map" (owner (b), 2026-12-06): no answer is on the map until the
+  // next question, a "Show on the map", an answer picked in the band's list or
+  // the map is opened again. The breadcrumb's "Whole brain" and the key 0 move
+  // only the camera and never set this.
+  let cleared = false;
+  /** The answer the map shows: none after Clear the map, else the picked one, else the newest. */
+  const shownIndex = () => (cleared ? null : answerIndexFor(state.thread, picked));
   let lastSources = new Map();
   let lastToken = null;
   let destroyed = false;
@@ -126,6 +134,20 @@ export function createMapController(deps) {
   const layouts = new Map();        // domain → layout | null (not ready / none)
   const layoutAsked = new Set();
   const readOf = new WeakMap();     // a live answer's message → the pages it read
+  // The "and N more" folds the person left open, by conversation + answer: a
+  // thread repaint draws them open again (fix round 4, F7). `toggle` does not
+  // bubble, so one capture listener on the document hears every fold.
+  const openFolds = new Set();
+  function onFoldToggle(e) {
+    const f = e && e.target;
+    if (!f || typeof f.getAttribute !== 'function' || typeof f.closest !== 'function' || !f.closest('details.answer-sources-fold')) return;
+    if (f.closest('details.answer-sources-fold') !== f) return;
+    const k = f.getAttribute('data-fold-key'); if (!k) return;
+    const isOpen = typeof f.open === 'boolean' ? f.open : f.hasAttribute('open');
+    if (isOpen) openFolds.add(k); else openFolds.delete(k);
+  }
+  /** The kit's ONE fold (section.js), open when the person left it open. */
+  const foldFor = (key) => (parts) => renderFoldRow({ key, open: openFolds.has(key), label: parts.label, metaHtml: parts.metaHtml || undefined, hostClass: 'answer-sources-fold', bodyHtml: parts.bodyHtml });
 
   const available = () => mapAvailable(setting);
   const domainNow = () => state.activeDomain || '';
@@ -236,6 +258,7 @@ export function createMapController(deps) {
   }
   function close(o) {
     open = false;
+    cleared = false;
     full = false;
     tipOpen = false;
     if (stage) { try { stage.destroy(); } catch { /* already gone */ } }
@@ -286,6 +309,8 @@ export function createMapController(deps) {
         // Ask draws the ONE head band (views/chat/page.js mapHeadHtml): the
         // stage draws none, and its labels keep clear of the band and panels.
         head: false,
+        // the stage's own "Clear the map" (drawn only with its own head) tells Ask the same way
+        onClearMap: () => clearMap(),
         obstacles: () => (el ? [el.querySelector('.chp-map-head'), el.querySelector('.chp-map-panel'), el.querySelector('.chp-map-tip:not([hidden])')] : []),
         card: () => pro(),
         // CN-23: a page picked on the map → an ordinary Ask about it, priced
@@ -386,6 +411,7 @@ export function createMapController(deps) {
     const x = o || {};
     feed = { domain: x.domain || domainNow(), question: x.question || '', streaming: true, readPages: null, text: '', shown: [], done: null };
     picked = null;
+    cleared = false;
     view = 'answer';
     settledKey = null;
     const mine = feed;
@@ -479,11 +505,13 @@ export function createMapController(deps) {
     // ONE Sources head, map on or off: "8 quoted · 50 pages read"
     // Off: the same head, and the quiet "Map is off · Turn on in Settings" by
     // the Sources too, so it is seen at any scroll
-    if (!available()) return list.length ? { map: { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
+    // the "and N more" fold keeps its open state across repaints by this key (F7)
+    const foldKey = (state.activeConversationId || 'new') + ':' + i;
+    if (!available()) return list.length ? { map: { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey), after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
     // "Show on the map" on every answer the map is NOT showing (CN-21: any
     // earlier answer is one press away); the one on the map is marked instead
-    const shownIdx = open ? answerIndexFor(state.thread, picked) : null;
-    const map = { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), show: !open || i !== shownIdx, current: open && i === shownIdx, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST };
+    const shownIdx = open ? shownIndex() : null;
+    const map = { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), show: !open || i !== shownIdx, current: open && i === shownIdx, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey) };
     // beside the map a number wears its domain's colour, as on the map (gate 7)
     if (open) {
       const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : '';
@@ -533,7 +561,7 @@ export function createMapController(deps) {
     if (!open) return;
     askLayout(domainNow());
     if (view === 'connect') { paintHead(); paintPanel(); return; }
-    const idx = answerIndexFor(state.thread, picked);
+    const idx = shownIndex();
     applyDisplay(idx);
     if (idx === null) {
       const key = 'brain:' + domainNow();
@@ -581,7 +609,7 @@ export function createMapController(deps) {
   function headModel() {
     const dom = domainRow(domainNow());
     const streaming = !!(feed && feed.streaming && state.sending);
-    const idx = streaming ? null : answerIndexFor(state.thread, picked);
+    const idx = streaming ? null : shownIndex();
     const m = idx === null ? null : state.thread[idx];
     const sources = idx === null ? [] : (lastSources.get(idx) || []);
     const live = readListOf(m);
@@ -621,7 +649,8 @@ export function createMapController(deps) {
   }
   function historyHtml(idx) {
     const all = answerIndexes();
-    if (all.length < 2 || idx === null) return '';
+    // after Clear the map the list stays, with nothing picked, so any answer is one choice away
+    if (!all.length || (idx === null && !cleared) || (all.length < 2 && !cleared)) return '';
     const latest = all[all.length - 1];
     return renderListboxHtml(historyCfg(idx)) +
       (idx !== latest ? '<button type="button" class="btn btn-secondary btn-xs" id="chat-map-latest">' + escText(W.HISTORY.latest) + '</button>' : '');
@@ -631,6 +660,7 @@ export function createMapController(deps) {
     const all = answerIndexes();
     if (!all.includes(i)) return;
     picked = i === all[all.length - 1] ? null : i;
+    cleared = false;
     settledKey = null;
     view = 'answer';
     lastHeadHtml = '';
@@ -666,7 +696,7 @@ export function createMapController(deps) {
     return { refs: out, answers };
   }
   function applyDisplay(idx) {
-    const i = idx === undefined ? answerIndexFor(state.thread, picked) : idx;
+    const i = idx === undefined ? shownIndex() : idx;
     call('setDisplay', { readPages: chips.readPages !== false, allLinks: chips.allLinks === true, earlier: chips.earlier ? earlierRefs(i).refs : [] });
   }
 
@@ -694,7 +724,7 @@ export function createMapController(deps) {
     return one('from') + '<span class="chp-map-goes" aria-hidden="true">→</span>' + one('to');
   }
   function mountPickers() {
-    if (view !== 'connect') { try { mountListbox(historyCfg(answerIndexFor(state.thread, picked))); } catch { /* inert trigger */ } return; }
+    if (view !== 'connect') { try { mountListbox(historyCfg(shownIndex())); } catch { /* inert trigger */ } return; }
     // a picker that cannot wire never breaks the map (the band still says the path)
     for (const which of ['from', 'to']) { try { mountListbox(pickerCfg(which)); } catch { /* inert trigger */ } }
   }
@@ -702,7 +732,7 @@ export function createMapController(deps) {
     view = 'connect';
     // the answer's first page starts the path when there is one
     if (!cx.from) {
-      const idx = answerIndexFor(state.thread, picked);
+      const idx = shownIndex();
       const first = idx === null ? null : (lastSources.get(idx) || [])[0];
       if (first) cx.from = domainNow() + ':' + first.path;
     }
@@ -767,6 +797,8 @@ export function createMapController(deps) {
   }
   function paintHead() {
     if (!el) return;
+    // the selection card's Ask price and its busy state follow the composer (F9)
+    call('refreshCard');
     const host = el.querySelector('.chp-map-headhost');
     if (!host) return;
     const html = mapHeadHtml(headModel());
@@ -786,7 +818,7 @@ export function createMapController(deps) {
     if (feed && feed.streaming && state.sending) {
       return feed.shown.map((s) => Object.assign({}, s, pageTypeOf(s.path)));
     }
-    const idx = answerIndexFor(state.thread, picked);
+    const idx = shownIndex();
     return idx === null ? [] : (lastSources.get(idx) || []);
   }
   function paintPanel() {
@@ -801,6 +833,19 @@ export function createMapController(deps) {
     host.innerHTML = mapPanelHtml(list.length ? sourcesHtml(list, [], {
       detail: pro(), map: { head: sourcesHeadWords({ quoted: list.length, read: hm.read, titleOnly: hm.titleOnly, atLeast: hm.atLeast, streaming: hm.streaming }), unlinked, words: SOURCES_WORDS },
     }) : '');
+  }
+
+  /** "Clear the map": the answer leaves the map (its lit pages and numbers), the
+   *  camera goes back to the whole brain, and the band, the Sources beside the
+   *  map and every answer's "Show on the map" say so (owner (b)). */
+  function clearMap() {
+    cleared = true; picked = null;
+    settledKey = 'brain:' + domainNow();
+    if (view === 'connect') view = 'answer';
+    call('showBrain');
+    lastHeadHtml = '';
+    paintHead(); paintPanel();
+    if (d.repaintThread) d.repaintThread();
   }
 
   // ── presses ─────────────────────────────────────────────────────────────
@@ -819,7 +864,7 @@ export function createMapController(deps) {
   }
   function settleTitles() {
     if (view === 'connect' && cx.result && Array.isArray(cx.result.steps)) return new Map(cx.result.steps.map((s2) => [s2.path, s2.title]));
-    const idx = answerIndexFor(state.thread, picked);
+    const idx = shownIndex();
     const list = (feed && feed.streaming) ? feed.shown : (idx === null ? [] : (lastSources.get(idx) || []));
     return new Map(list.map((s) => [s.path, s.title]));
   }
@@ -828,11 +873,7 @@ export function createMapController(deps) {
     if (!t) return;
     if (t.closest('#chat-map-close')) { close({ focus: true }); return; }
     if (t.closest('#chat-map-full')) { setFull(!full); return; }
-    if (t.closest('#chat-map-whole')) {
-      picked = null; settledKey = 'brain:' + domainNow();
-      if (view === 'connect') { view = 'answer'; paintPanel(); }
-      call('showBrain'); paintHead(); return;
-    }
+    if (t.closest('#chat-map-clear')) { clearMap(); return; }
     if (t.closest('#chat-map-connect')) { enterConnect(); return; }
     if (t.closest('#chat-map-latest')) { const all = answerIndexes(); if (all.length) goTo(all[all.length - 1]); return; }
     const chipBtn = t.closest('[data-map-chip]');
@@ -872,7 +913,7 @@ export function createMapController(deps) {
     if (show) {
       const msg = show.closest('[data-msg-index]');
       const at = msg ? Number(msg.getAttribute('data-msg-index')) : null;
-      if (!open) { picked = at; settledKey = null; openMap(); } else if (at !== null) goTo(at);
+      if (!open) { picked = at; cleared = false; settledKey = null; openMap(); } else if (at !== null) goTo(at);
       return;
     }
     const liveChip = t.closest('#chat-map-live-sources [data-source-n]');
@@ -915,6 +956,7 @@ export function createMapController(deps) {
   const root = document.getElementById('view-root');
   if (root) root.addEventListener('click', onViewClick);
   document.addEventListener('keydown', onKey, true);
+  document.addEventListener('toggle', onFoldToggle, true);
   window.addEventListener('resize', onResize);
 
   state.mapButtonHtml = buttonHtml();
@@ -922,6 +964,8 @@ export function createMapController(deps) {
   state.mapSourcesFor = sourcesFor;
   state.mapAfterPaint = afterPaint;
   state.mapDestroy = destroy;
+  // the composer's model changed: the selection card's Ask price follows (F9)
+  state.mapPriceChanged = () => call('refreshCard');
 
   function destroy() {
     destroyed = true;
@@ -929,6 +973,7 @@ export function createMapController(deps) {
     clearRetries();
     if (root) root.removeEventListener('click', onViewClick);
     document.removeEventListener('keydown', onKey, true);
+    document.removeEventListener('toggle', onFoldToggle, true);
     window.removeEventListener('resize', onResize);
     if (stage) { try { stage.destroy(); } catch { /* gone */ } }
     stage = null;
@@ -936,7 +981,7 @@ export function createMapController(deps) {
     if (el) el.remove();
     el = null;
     if (open) { open = false; full = false; setRootAttrs(); }
-    for (const k of ['mapButtonHtml', 'mapBeginTurn', 'mapSourcesFor', 'mapAfterPaint', 'mapDestroy']) delete state[k];
+    for (const k of ['mapButtonHtml', 'mapBeginTurn', 'mapSourcesFor', 'mapAfterPaint', 'mapDestroy', 'mapPriceChanged']) delete state[k];
   }
 
   return {

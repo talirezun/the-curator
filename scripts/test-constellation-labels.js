@@ -18,7 +18,7 @@
  *   §5  stability: the same input with `prev` gives the same places; adding
  *       pages later does not move the earlier badges
  */
-import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET } from '../src/public/next/shared/constellation/labels.js';
+import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, badgeFaults, badgeSpots } from '../src/public/next/shared/constellation/labels.js';
 import { constellationFlatLayout } from '../src/public/next/shared/viz.js';
 
 let passed = 0; let failed = 0;
@@ -213,6 +213,37 @@ console.log('§ labelBudget — many quoted pages (CN-20)');
   const res = placeLabels({ items, lines: [], obstacles: [], landmarks: [], width: 1000, height: 800, prev: {} });
   const faults = placementFaults({ items: res.items, landmarks: res.landmarks }, [], []);
   ok(faults.length === 0, '★ 50 quoted pages with the budget: no title overlaps another title, a number or an edge', faults.slice(0, 3));
+}
+
+console.log('§6 numbers never under a panel, never on another number (fix round 4: F1, F9)');
+{
+  const inWin = (it, w, h) => it.bx - 11 >= 0 && it.by - 11 >= 0 && it.bx + 11 <= w && it.by + 11 <= h;
+  // a dot clear of every panel keeps its number ON the dot (control)
+  const clear = placeLabels({ items: [{ id: 'q1', x: 450, y: 400, w: 0, h: 20, badge: true }], obstacles: PANELS, width: W, height: H });
+  ok(clear.items[0].bx === 450 && clear.items[0].by === 400, 'CONTROL: a number whose dot is under no panel sits on its dot');
+  // a dot under the legend: the number moves off the panel, joined by a leader
+  const under = placeLabels({ items: [{ id: 'q1', x: 200, y: H - 40, w: 0, h: 20, badge: true }], obstacles: PANELS, width: W, height: H });
+  ok(badgeFaults(under.items, PANELS).length === 0 && under.items[0].leaders.length === 1, '★ a dot under the legend: its number beside the panel, never on it, with a leader to the dot', under.items[0]);
+  // 60 dots on ONE spot (the whole brain far away): every number apart, all in the window
+  const pile = Array.from({ length: 60 }, (_, i) => ({ id: 'q' + (i + 1), x: 452, y: 451, w: 0, h: 20, badge: true }));
+  const pr = placeLabels({ items: pile, obstacles: PANELS, width: W, height: H });
+  ok(badgeFaults(pr.items, PANELS).length === 0, '★ 60 numbers whose dots are on one spot: no number on another, none under a panel', badgeFaults(pr.items, PANELS).slice(0, 3));
+  ok(pr.items.every((it) => inWin(it, W, H)), '★ and every one inside the window');
+  // 2,000 seeded crowds against the panels, a band and a breadcrumb bar
+  const R = rng(4242); let bad = 0; let outsideN = 0; let worst = null;
+  const obs = PANELS.concat([{ x0: 12, y0: 70, x1: 380, y1: 104 }]);
+  for (let s = 0; s < 2000; s++) {
+    const k = 8 + Math.floor(R() * 52);
+    const cx = R() * W; const cy = R() * H; const spread = 4 + R() * 400;
+    const its = Array.from({ length: k }, (_, i) => ({ id: 'q' + (i + 1), x: cx + (R() - 0.5) * spread, y: cy + (R() - 0.5) * spread, w: 0, h: 20, badge: true }));
+    const res = placeLabels({ items: its, obstacles: obs, width: W, height: H });
+    const f = badgeFaults(res.items, obs);
+    if (f.length) { bad++; worst = worst || { s, f: f.slice(0, 2) }; }
+    outsideN += res.items.filter((it) => !inWin(it, W, H)).length;
+  }
+  ok(bad === 0, '★ 2,000 crowds of 8–60 numbers anywhere (under panels too): no number under a panel or on another number', worst);
+  ok(outsideN === 0, '★ and every number inside the window', outsideN);
+  ok(badgeSpots()[0][0] === 0 && badgeSpots()[0][1] === 0 && badgeSpots().length > 500, 'the spots: on the dot first, then outward');
 }
 
 console.log('\n' + '─'.repeat(60));

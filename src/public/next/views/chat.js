@@ -7371,6 +7371,9 @@ function toggleChatModelStar(id) {
  * re-rendered trigger keeps the same id.
  */
 function renderComposerPickers() {
+  // Constellation: the map's selection card prices "Ask about this page" with
+  // the composer's model — it follows a new pick (fix round 4, F9)
+  if (typeof state.mapPriceChanged === 'function') { try { state.mapPriceChanged(); } catch { /* the map never breaks Ask */ } }
   const host = document.getElementById('chat-composer-pickers');
   if (!host) return;
   // Any menu still open belongs to a trigger we are about to destroy. The

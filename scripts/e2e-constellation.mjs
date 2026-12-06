@@ -219,6 +219,22 @@ try {
   const sameTitle = (badge, row) => badge === row || badge.startsWith(row + ' · ');
   const badgesMatchRows = (p) => p.badges.length > 0 && p.badges.every((b) => p.rows.some((r) => r.n === b.n && sameTitle(b.title, r.title)));
   const band = () => page.evaluate(() => { const h = document.querySelector('#chat-map .chp-map-head'); return h ? h.innerText.replace(/\s+/g, ' ') : ''; });
+  /** F5 (fix round 4): the quoted numbers a person can SEE and press — not hidden,
+   *  inside the stage, and the element at each one's centre is the number itself. */
+  const visibleNumbers = () => page.evaluate((B) => {
+    const sp = document.querySelector('#chat-map .cst-space').getBoundingClientRect();
+    const out = { total: 0, visible: 0, bad: [] };
+    for (const b of document.querySelectorAll(B)) {
+      out.total++;
+      const cs = getComputedStyle(b); const r = b.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+      if (b.hidden || cs.display === 'none' || cs.visibility === 'hidden' || r.width < 6) { out.bad.push(b.dataset.n + ':hidden'); continue; }
+      if (cx < sp.left || cx > sp.right || cy < sp.top || cy > sp.bottom) { out.bad.push(b.dataset.n + ':outside'); continue; }
+      const hit = document.elementFromPoint(cx, cy);
+      if (hit !== b) { out.bad.push(b.dataset.n + ':under ' + (hit ? String(typeof hit.className === 'string' ? hit.className : hit.tagName).slice(0, 30) : 'nothing')); continue; }
+      out.visible++;
+    }
+    return out;
+  }, BADGE);
   const KOJI = 'What do my notes say about wild koji and miso?';
   /** CN-19 on an entry path: the map shows a FINISHED answer — wait until its
    *  camera is still, then no quoted number may be held at an edge. */
@@ -313,8 +329,9 @@ try {
   const row5 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m.querySelector('[data-source-n="5"]'); return r ? r.innerText : ''; });
   step('★ CN-18 the page with no link to the others: a dashed ring on the map AND the words in Sources', !!b5 && b5.unlinked && /not linked to the other quoted pages/.test(row5), row5);
   const settledBand = await band();
-  step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two notes · Whole brain · Full screen',
-    /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two notes/.test(settledBand) && /Whole brain/.test(settledBand) && /Full screen/.test(settledBand), settledBand);
+  // retired pin (fix round 4, owner (b)): the band's "Whole brain" button — it is "Clear the map" now
+  step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two notes · Clear the map · Full screen',
+    /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two notes/.test(settledBand) && /Clear the map/.test(settledBand) && !/Whole brain/.test(settledBand) && /Full screen/.test(settledBand), settledBand);
   step('the stage\'s canvas is hidden from assistive technology', await page.evaluate(() => [...document.querySelectorAll('#chat-map canvas')].every((c) => c.getAttribute('aria-hidden') === 'true')));
   step('the map is a labelled region', await page.evaluate(() => { const r = document.getElementById('chat-map'); return r.getAttribute('role') === 'region' && /same pages are listed in Sources/.test(r.getAttribute('aria-label')); }));
   step('★ gate c: "Show on the map" is not offered while the map is open', await page.evaluate(() => !document.querySelector('.chat-msg-assistant [data-map-show]')));
@@ -612,11 +629,29 @@ try {
         legend: (document.querySelector('#chat-map .cst-legend') || {}).innerText || '', badges: document.querySelectorAll('#chat-map .cst-badge').length,
         titles: document.querySelectorAll('#chat-map .cst-title:not(.is-via)').length };
     });
-    step('★ CN-20: 46 quoted pages — all 46 in Sources (the first 12, then "and 34 more quoted pages"), 46 numbers on the map, at most 12 titles, and the legend says so',
-      big.rows === 46 && /and 34 more quoted pages/.test(big.fold) && big.badges === 46 && big.titles <= 12 && /of 46 labelled · all in Sources/.test(big.legend), JSON.stringify(big));
+    const vis46 = await visibleNumbers();
+    // F5 (fix round 4): counted as VISIBLE, unobscured numbers — not merely .cst-badge elements
+    step('★ CN-20 / F5: 46 quoted pages — all 46 in Sources (the first 12, then "and 34 more quoted pages"), 46 numbers VISIBLE and on top on the map, at most 12 titles, and the legend says so',
+      big.rows === 46 && /and 34 more quoted pages/.test(big.fold) && big.badges === 46 && vis46.visible === 46 && big.titles <= 12 && /of 46 labelled · all in Sources/.test(big.legend), JSON.stringify({ ...big, vis46 }));
+    // F1: zoomed in on the map (real wheel events), every one of the 46 numbers is still visible and on top
+    {
+      const c = await page.evaluate(() => { const r = document.querySelector('#chat-map .cst-space').getBoundingClientRect(); return [r.left + r.width * 0.6, r.top + r.height * 0.6]; });
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: c[0], y: c[1] });
+      for (let i = 0; i < 30; i++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: c[0], y: c[1], deltaX: 0, deltaY: -240 }); await delay(30); }
+      await delay(2500);
+      const z46 = await visibleNumbers();
+      step('★ F1: 46 quoted, zoomed in on the map — all 46 numbers visible, none under the band, the legend, the breadcrumb, the inset or another number', z46.visible === 46 && z46.bad.length === 0, JSON.stringify(z46));
+      await shot('c9b-46-quoted-zoomed-in');
+    }
+    // F7: the fold opened with a real press stays open across the thread's repaints (the next answer repaints it)
+    await press('.chat-msg-assistant:not(.chat-msg-thinking) .answer-sources-fold > summary', 'last');
+    await delay(300);
+    const foldOpen = () => page.evaluate(() => { const f = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking) .answer-sources-fold')][0]; return f ? f.open : null; });
+    step('F7: a real press opens the "and 34 more" fold (the kit\'s cur-fold)', (await foldOpen()) === true && await page.evaluate(() => !!document.querySelector('.answer-sources-fold.cur-fold')));
     await shot('c9-many-quoted');
     await ask(KOJI);
     await delay(1800);
+    step('★ F7: the fold the person opened is STILL open after the thread repainted for the next answer', (await foldOpen()) === true);
     // CN-21: back to the first answer from the band's list, with real presses
     await pickOption('#chat-map-history', await page.evaluate(() => { const o = document.getElementById('chat-map-history'); return o ? null : null; }) || 'Q1 · Everything my notes say about koji, miso and their cellars');
     await until('the first answer on the map', (B) => document.querySelectorAll(B).length === 46, BADGE, 15000);
@@ -628,6 +663,41 @@ try {
     await press('#chat-map-latest');
     await until('the latest again', (B) => document.querySelectorAll(B).length === 8, BADGE, 15000);
     step('★ CN-21: Back to latest returns to the newest answer', await page.evaluate(() => !document.getElementById('chat-map-latest')));
+    // ── owner (b), fix round 4: 0 and the breadcrumb move the camera; Clear the map clears, and Ask follows ──
+    await delay(1200);
+    const bandBefore = await band();
+    await page.evaluate(() => document.querySelector('#chat-map .cst-space').focus());
+    await key('0', 'Digit0', 48);
+    await until('the flight to end', () => { const s0 = document.querySelector('#chat-map .cst'); return s0 && !document.querySelector('#chat-map .cst-badge[hidden]'); }, null, 8000);
+    await delay(2600);
+    const after0 = { band: await band(), nums: await visibleNumbers(), shows: await page.evaluate(() => document.querySelectorAll('.chat-msg-assistant [data-map-show]').length) };
+    step('★ owner (b) / F2: the key 0 flies back but KEEPS the answer — the band still says it, its 8 numbers stay visible, nothing offers "Show on the map" for it', /8 quoted/.test(after0.band) && after0.band === bandBefore && after0.nums.visible === 8, JSON.stringify(after0));
+    await shot('c11-clear-the-map-head');
+    await press('#chat-map-clear');
+    await until('the answer off the map', (B) => document.querySelectorAll(B).length === 0, BADGE, 8000);
+    await delay(1500);
+    const cleared = { band: await band(), shows: await page.evaluate(() => document.querySelectorAll('.chat-msg-assistant [data-map-show]').length), marked: await page.evaluate(() => document.querySelectorAll('.answer-sources.is-on-map').length) };
+    step('★ owner (b): "Clear the map" takes the answer off — no number, the band says no answer, every answer offers "Show on the map" again, none marked', !/quoted/.test(cleared.band) && cleared.shows === 2 && cleared.marked === 0, JSON.stringify(cleared));
+    await press('.chat-msg-assistant [data-map-show]', 'last');
+    await until('the answer back', (B) => document.querySelectorAll(B).length === 8, BADGE, 15000);
+    step('Show on the map puts it back after a clear', /8 quoted/.test(await band()));
+    // ── F8: the light theme — the map stays the dark space; its buttons and focus ring are made for it ──
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+    await delay(1500);
+    const lt = await page.evaluate(() => {
+      const lum = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+      const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const cst = document.querySelector('#chat-map .cst');
+      const probe = document.createElement('i'); probe.style.color = 'var(--border-focus)'; cst.appendChild(probe); const ring = getComputedStyle(probe).color; probe.remove();
+      const sp = getComputedStyle(cst).backgroundColor;
+      const btns = [...document.querySelectorAll('#chat-map .cst-zoom .btn, #chat-map .chp-map-acts .btn-secondary')].map((b) => getComputedStyle(b).backgroundColor);
+      return { ring, space: sp, ringRatio: Math.round(ratio(ring, sp) * 100) / 100, btns, light: btns.filter((c) => lum(c) > 0.5).length, pop: getComputedStyle(cst).getPropertyValue('--shadow-pop') };
+    });
+    step('★ F8 (light theme): the focus ring on the map\'s space is ≥ 3:1 (' + lt.ringRatio + ':1)', lt.ringRatio >= 3, JSON.stringify(lt));
+    step('★ F8 (light theme): the kit\'s buttons on the map are drawn for the dark space (none white)', lt.btns.length >= 3 && lt.light === 0, JSON.stringify(lt.btns));
+    step('★ F8 (light theme): no light 1 px outline round the map\'s cards (their --shadow-pop edge is the dark border)', /#22222F/i.test(lt.pop) && !/#E2E2EA/i.test(lt.pop), lt.pop);
+    await shot('c12-light-theme-map');
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     await press('#chat-map-close');
     await until('closed', () => !document.getElementById('chat-map'), null, 5000);
   }
@@ -655,6 +725,20 @@ try {
   step('one line says what Auto does on this computer', /Auto is drawing it .* on this computer|Auto picks the level/.test(sect), sect.slice(0, 300));
   await page.evaluate(() => document.getElementById('stg-map').scrollIntoView({ block: 'start' }));
   await shot('c7-setting');
+  // F3: the Light level's resting network, on the real Ask page (the one world)
+  await press('#stg-map-host [data-kit-seg="light"]');
+  await until('Light saved', () => /Light (chosen|on this computer)/.test(document.getElementById('stg-map-host').innerText), null, 8000);
+  await page.evaluate(() => { localStorage.setItem('curator-next-view', 'chat'); location.reload(); });
+  await until('Ask', () => !!document.getElementById('chat-input'), null, 30000);
+  if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press('#chat-map-btn');
+  await until('the map', () => !!document.querySelector('#chat-map .cst-names span'), null, 20000);
+  if (await page.evaluate(() => !!document.getElementById('chat-map-clear'))) await press('#chat-map-clear');
+  await delay(10000);
+  step('F3: the map draws Light (the setting)', await page.evaluate(() => document.querySelector('#chat-map .cst').getAttribute('data-tier') === 'light'));
+  await shot('c13-light-tier-resting');
+  await page.evaluate(() => { localStorage.setItem('curator-next-view', 'settings'); location.reload(); });
+  await until('Settings › General', () => !!document.getElementById('stg-map-host') && !!document.querySelector('#stg-map-host [data-kit-seg="auto"]'), null, 30000);
+  await delay(600);
   await press('#stg-map-host [data-kit-seg="off"]');
   await until('Off saved', () => /Off on this computer/.test(document.getElementById('stg-map-host').innerText), null, 8000);
   const saved = await page.evaluate(async () => (await (await fetch('/api/config/constellation')).json()).mode);

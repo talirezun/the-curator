@@ -148,6 +148,7 @@ function makeStage() {
     setDisplay(o) { calls.push(['setDisplay', o]); },
     pageList() { return LAYOUT.nodes.map((nd) => ({ domain: D, label: 'Early Computing', path: nd.path, title: nd.title, kind: nd.kind })); },
     setFullScreen() {}, setMode() {}, focusBadge() {}, resize() { calls.push(['resize']); }, destroy() { calls.push(['destroy']); },
+    refreshCard() { calls.push(['refreshCard']); },
   };
   return st;
 }
@@ -825,6 +826,29 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   ok(/3 pages read, 2 quoted/.test(band1) && /Back to latest/.test(band1), 'its counts are said, and "Back to latest" is offered', band1);
   w.doc.getElementById('chat-map-latest').click(); await flush();
   ok(lastS() === '1=entities/analytical-engine.md' && !w.doc.getElementById('chat-map-latest'), '★ CN-21: "Back to latest" returns to the newest answer', lastS());
+
+  // ── owner (b), fix round 4: "Clear the map" is the ONE control that clears, and Ask follows it ──
+  const bandW = () => words(w.doc.querySelector('.chp-map-headhost').innerHTML);
+  ok(/Clear the map/.test(bandW()) && !/Whole brain/.test(bandW()) && !!w.doc.getElementById('chat-map-clear'), '★ owner (b): the band\'s button is "Clear the map" (no "Whole brain" in the band)', bandW());
+  w.stage.calls.length = 0;
+  w.doc.getElementById('chat-map-clear').click(); await flush();
+  w.paint(); await flush(); w.paint(); await flush();
+  const after = w.stage.calls.map((c) => c[0]);
+  ok(after.includes('showBrain') && !after.includes('settle') && !after.includes('beginAnswer'), '★ owner (b): Clear the map clears the answer, and the thread\'s repaints never put it back (no settle after)', after.join(','));
+  const showsC = w.doc.getElementById('chat-thread').querySelectorAll('[data-map-show]');
+  ok(showsC.length === 2 && !/is-on-map/.test(w.doc.getElementById('chat-thread').innerHTML), '★ owner (b): after Clear the map EVERY answer offers "Show on the map", none is marked as on the map', showsC.length);
+  ok(!/pages read, \d+ quoted/.test(bandW()) && /id="chat-map-history"/.test(w.doc.querySelector('.chp-map-headhost').innerHTML) && !!w.doc.getElementById('chat-map-latest'), '★ owner (b): the band says no answer is on the map, and keeps the answers list and Back to latest', bandW());
+  showsC[1].click(); await flush();
+  ok(lastS() === '1=entities/analytical-engine.md', 'Show on the map puts an answer back after a clear', lastS());
+  // the stage's own "Clear the map" (a host without head:false) reaches the same function
+  ok(typeof w.stage.opts.onClearMap === 'function', 'the stage is told how to clear through Ask (onClearMap)');
+  w.stage.calls.length = 0; w.stage.opts.onClearMap(); w.paint(); await flush();
+  ok(w.stage.calls.some((c) => c[0] === 'showBrain') && !w.stage.calls.some((c) => c[0] === 'settle') && w.doc.getElementById('chat-thread').querySelectorAll('[data-map-show]').length === 2, '★ owner (b): onClearMap clears the same way (band and Sources follow)');
+  // F9: the selection card's price follows the composer
+  w.stage.calls.length = 0;
+  ok(typeof w.state.mapPriceChanged === 'function', 'Ask hands the composer a hook for a new model (mapPriceChanged)');
+  w.state.mapPriceChanged();
+  ok(w.stage.calls.some((c) => c[0] === 'refreshCard'), '★ F9: a new model in the composer refreshes the map\'s selection card (its Ask price)');
   w.ctl.destroy();
 }
 {
@@ -835,8 +859,32 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   const doc3 = makeDocument('<div id="x">' + h + '</div>');
   const rowsAll = doc3.querySelectorAll('[data-source-n]').map((b) => Number(b.getAttribute('data-source-n')));
   ok(rowsAll.length === 30 && rowsAll.every((n, k) => n === k + 1), '★ CN-20: all 30 quoted pages are in Sources, in order (never hidden from the list)', rowsAll.length);
-  ok(/<details class="answer-sources-fold"><summary>and 18 more quoted pages<\/summary>/.test(h), '★ CN-20: after the first 12 the rest fold under "and 18 more quoted pages"');
+  // retired pin (fix round 4, F7): the page-private '<details class="answer-sources-fold"><summary>…' — the fold is now the kit's cur-fold
+  ok(/<details class="cur-fold answer-sources-fold"[^>]*>\s*<summary class="cur-fold-summary">[\s\S]*?<span class="cur-fold-label">and 18 more quoted pages<\/span>/.test(h), '★ CN-20: after the first 12 the rest fold under "and 18 more quoted pages" — the kit\'s ONE fold (cur-fold), not a page-private <details>', h.slice(h.indexOf('<details'), h.indexOf('<details') + 200));
+  // F7: a never-Pro fact past row 12 is said on the fold's own line, never only behind it
+  const unl = new Set(['entities/p20.md', 'entities/p25.md', 'entities/p3.md']);
+  const hu = A.sourcesHtml(many, [], { detail: false, map: { head: 'x', foldAfter: W3.SOURCES_FIRST, unlinked: unl, words: MM.SOURCES_WORDS } });
+  const summ = hu.slice(hu.indexOf('<summary'), hu.indexOf('</summary>'));
+  ok(/data-never-pro[^>]*>2 not linked to the other quoted pages</.test(summ), '★ F7: "2 not linked to the other quoted pages" is on the fold\'s own line (the two folded rows that say it), outside the fold', summ);
   ok(!/answer-sources-fold/.test(A.sourcesHtml(many.slice(0, 13), [], { detail: false, map: { head: 'x', foldAfter: 12, words: MM.SOURCES_WORDS } })), 'a list barely over the first rows is not folded (no fold for one or two)');
+  // F7 through the REAL controller: the fold is the kit's (section.js renderFoldRow, with its chevron) and stays open across repaints
+  {
+    store.clear(); serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+    const wf = makeAsk();
+    await wf.ctl.load(); wf.ctl.open(); await flush();
+    const cites = Array.from({ length: 20 }, (_, i) => 'entities/p' + (i + 1) + '.md');
+    wf.state.thread = [{ role: 'user', content: 'Q?' }, { role: 'assistant', content: cites.map((c) => 'x [source: ' + c + ']').join(' '), citations: cites, citedPages: cites, citationTitles: Object.fromEntries(cites.map((c, i) => [c, 'Page ' + (i + 1)])) }];
+    wf.paint(); await flush();
+    const fold = () => wf.doc.getElementById('chat-thread').querySelector('details.answer-sources-fold');
+    ok(!!fold() && fold().getAttribute('data-fold-key') === 'conv-1:1' && /cur-fold-summary/.test(fold().outerHTML) && /<svg/.test(fold().outerHTML) && !fold().hasAttribute('open'), '★ F7: the Sources fold is the kit\'s ONE fold (renderFoldRow: chevron, its key), closed at first', fold() && fold().outerHTML.slice(0, 160));
+    fold().setAttribute('open', ''); fold().dispatch('toggle');
+    wf.paint(); await flush(); wf.paint(); await flush();
+    ok(fold().hasAttribute('open'), '★ F7: opened by the person, it is drawn OPEN again after the thread repaints (twice)');
+    fold().removeAttribute('open'); fold().dispatch('toggle');
+    wf.paint(); await flush();
+    ok(!fold().hasAttribute('open'), 'CONTROL: closed by the person, it is drawn closed');
+    wf.ctl.destroy();
+  }
   ok(W3.legend({ view: 'answer', quoted: 1, limited: { shown: 12, total: 46 } }).some((e) => /12 of 46 labelled · all in Sources/.test(e.text)), '★ CN-20: the legend says when titles are limited');
 }
 

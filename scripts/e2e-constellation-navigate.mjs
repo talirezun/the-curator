@@ -112,6 +112,7 @@ window.__stage = await mountStage(document.getElementById('host'), {
   onTierChange: (t) => window.__events.push(['tier', t]),
   onReady: () => { window.__ready = true; },
   onConnect() {}, onFullScreen() {}, onClose() {},
+  onClearMap() { window.__events.push(['clear']); },
 });
 </script></body></html>`;
 const RAF_COUNTER = `(() => { const r = window.requestAnimationFrame.bind(window); window.__raf = 0;
@@ -153,9 +154,9 @@ function helpers(page) {
   const stageXY = () => page.evaluate(() => { const r = document.querySelector('.cst-space').getBoundingClientRect(); return [r.left, r.top]; });
   const move = async (x, y) => page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
   const wheel = async (x, y, dy, n = 1) => { for (let i = 0; i < n; i++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: dy }); await delay(30); } };
-  const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, Enter: 13 };
+  const KEYS = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40, Escape: 27, Enter: 13, 0: 48 };
   const key = async (k, mods = 0) => {
-    const c = { key: k, code: k, windowsVirtualKeyCode: KEYS[k], modifiers: mods };
+    const c = { key: k, code: k === '0' ? 'Digit0' : k, windowsVirtualKeyCode: KEYS[k], modifiers: mods };
     await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...c }); await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...c }); await delay(120);
   };
   const dbl = async (x, y) => {
@@ -169,7 +170,13 @@ function helpers(page) {
     if (!h || !h.ok) throw new Error('press refused (covered or missing): ' + sel);
     await move(h.x, h.y); await page.click(h.x, h.y);
   };
-  return { until, asleep, rafIn, shot, stageXY, move, wheel, key, dbl, dbg, screenOf, pressAt };
+  const drag = async (x0, y0, x1, y1) => {
+    await move(x0, y0);
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: x0, y: y0, button: 'left', clickCount: 1, buttons: 1 });
+    for (let i = 1; i <= 10; i++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x0 + (x1 - x0) * i / 10, y: y0 + (y1 - y0) * i / 10, button: 'left', buttons: 1 }); await delay(16); }
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x1, y: y1, button: 'left', clickCount: 1, buttons: 0 });
+  };
+  return { until, asleep, rafIn, shot, stageXY, move, wheel, key, dbl, dbg, screenOf, pressAt, drag };
 }
 
 /** The drawn titles: the stage's geometry checked by labels.js, and the boxes as the browser drew them. */
@@ -386,6 +393,45 @@ const hubNode = fer.nodes.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Mat
   const settled2 = await page.evaluate((A) => window.__stage.settle({ cited: A.cited }), ANSWER);
   step('★ selecting a page keeps every number and its name (8 badges, byte-identical), and Esc leaves them too', b0 === b1 && b1 === b2 && b0.split('|').length === 8 && JSON.stringify(settled) === JSON.stringify(settled2), { b0: b0.slice(0, 120), b1: b1.slice(0, 120) });
   step('the answer stays lit under a selection', lit1 > 50, lit1);
+
+  // ═══ 6b · fix round 4: owner (b), F4, F6 ══════════════════════════════
+  console.log('\n6b · Whole brain and 0 move only the camera; Clear the map clears; a crumb press keeps focus; idle after a real drag');
+  const litA = (await H.dbg()).nav.lit.length;
+  await page.evaluate(() => document.querySelector('.cst-space').focus());
+  await H.key('0');
+  await H.until('the flight to end', () => !window.__stage.debug().flight, undefined, 10000);
+  const k0 = await H.dbg();
+  step('★ owner (b): the key 0 flies back to the whole brain and KEEPS the answer (its 8 numbers, its lit pages); nothing is cleared', k0.nav.level === 'brain' && k0.view === 'answer' && (await badges()) === b0 && k0.nav.lit.length === litA && !(await page.evaluate(() => window.__events.some((e) => e[0] === 'clear'))), { level: k0.nav.level, view: k0.view, lit: k0.nav.lit.length, litA });
+  // the breadcrumb's "Whole brain", pressed with a real pointer
+  await page.evaluate((r) => window.__stage.flyTo(r), { domain: 'fermentation', path: notQuoted.path });
+  await H.until('the flight to end', () => !window.__stage.debug().flight, undefined, 10000);
+  await delay(300);
+  await H.pressAt('button.cst-crumb[data-cst-crumb="brain"]');
+  await H.until('the flight to end', () => !window.__stage.debug().flight, undefined, 10000);
+  await delay(400);
+  const kc = await H.dbg();
+  const focusNow = await page.evaluate(() => (document.activeElement === document.body ? 'BODY' : document.activeElement.className || document.activeElement.tagName));
+  step('★ owner (b): the breadcrumb\'s Whole brain moves only the camera — the answer\'s 8 numbers and lit pages stay', kc.nav.level === 'brain' && kc.view === 'answer' && (await badges()) === b0 && kc.nav.lit.length === litA, { level: kc.nav.level, view: kc.view, lit: kc.nav.lit.length });
+  step('★ F4: after a real press on the crumb, focus is on the map (the crumb became the current place), never on the page\'s body', focusNow !== 'BODY' && /cst-space|cst-crumb/.test(String(focusNow)), focusNow);
+  // the head's "Clear the map": the ONE thing that clears, and the host hears it
+  await H.pressAt('.cst-head [data-cst-act="clear"]');
+  await H.until('the flight to end', () => !window.__stage.debug().flight, undefined, 10000);
+  const kx = await H.dbg();
+  step('★ owner (b): "Clear the map" clears the answer (no number, nothing lit) and tells the host', kx.view === 'brain' && (await badges()) === '' && await page.evaluate(() => window.__events.filter((e) => e[0] === 'clear').length === 1), { view: kx.view });
+  step('the head\'s button is named "Clear the map"; no head button says Whole brain', await page.evaluate(() => /Clear the map/.test(document.querySelector('.cst-head').innerText) && !/Whole brain/.test(document.querySelector('.cst-head').innerText)));
+  // F6: a REAL drag, then the glide ends — 0 frames over 4 s (the epsilon idle
+  // guard in onFrame); at the closest and the farthest zoom too (the controls'
+  // own distance limits are left at 0 and ∞: nothing can clamp a hair under one)
+  await H.asleep();
+  const [fx, fy] = await H.stageXY(); const fcx = fx + 452; const fcy = fy + 450;
+  const dragIdle = async () => { await H.drag(fcx, fcy, fcx + 160, fcy + 60); await delay(3000); return H.rafIn(4000); };
+  const i0 = await dragIdle();
+  await H.wheel(fcx, fcy, -240, 90); await H.until('the zoom to settle', () => { const d = window.__stage.debug(); return !d.nav.zooming && !d.flight; }, undefined, 20000);
+  const iMin = await dragIdle();
+  await H.wheel(fcx, fcy, 240, 160); await H.until('the zoom to settle', () => { const d = window.__stage.debug(); return !d.nav.zooming && !d.flight; }, undefined, 20000);
+  const iMax = await dragIdle();
+  measured.idleAfterDrag = { mid: i0, closest: iMin, farthest: iMax };
+  step('★ F6: after a real pointer drag, 0 frames in the 4 s after the glide (at the whole brain, the closest zoom and the farthest)', i0 === 0 && iMin === 0 && iMax === 0, measured.idleAfterDrag);
   await page.close();
 
   // ═══ 7 · reduced motion ═══════════════════════════════════════════════

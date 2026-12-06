@@ -36,7 +36,7 @@ export const MAP_WORDS = Object.freeze({
   kickerWriting: 'writing the answer',
   kickerStill: W.STILL_KICKER,
   kickerBrain: 'your brain',
-  wholeBrain: W.BUTTONS.wholeBrain,
+  clearMap: W.BUTTONS.clearMap,
   fullScreen: W.BUTTONS.fullScreen,
   leaveFull: W.BUTTONS.leaveFullScreen,
   close: W.BUTTONS.close,

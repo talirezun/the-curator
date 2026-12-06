@@ -11,6 +11,34 @@
   --cst-veil: color-mix(in srgb, var(--space-bg) 82%, transparent);
   --cst-line: var(--ink-100);
   --cst-c: var(--ink-200);   /* a page's domain colour, set per element from the identity palette */
+  /* F8 (fix round 4): the space is dark in BOTH themes, so the kit's controls
+     on it, its cards' outline and the focus ring take the DARK theme's values
+     here (the light theme's white buttons, light 1 px card outline and
+     violet-600 ring — 2.9:1 on the space — were wrong on it). violet-500 is
+     4.2:1 on --space-bg. The dark :root's values (tokens/color.css,
+     material.css, shape.css), written from the ink ramp — no colour literal. */
+  --border-focus: var(--violet-500);
+  --ring-keyline: var(--space-bg);
+  --ring-halo: color-mix(in srgb, var(--violet-500) 85%, transparent);
+  --canvas: var(--ink-950);
+  --surface: var(--ink-900);
+  --surface-sunken: var(--ink-1000);
+  --surface-overlay: var(--ink-850);
+  --surface-raised: var(--ink-850);
+  --surface-hover: var(--ink-800);
+  --surface-active: var(--ink-750);
+  --text: var(--ink-50);
+  --text-2: var(--ink-100);
+  --text-3: var(--ink-300);
+  --border: var(--ink-700);
+  --border-strong: var(--ink-600);
+  --control-edge: var(--ink-400);
+  --gloss-face-quiet: linear-gradient(180deg, color-mix(in srgb, var(--ink-0) 5%, transparent) 0%, transparent 55%, color-mix(in srgb, var(--ink-1000) 3%, transparent) 100%);
+  --gloss-specular-quiet: inset 0 1px 0 color-mix(in srgb, var(--ink-0) 7%, transparent);
+  --gloss-contact: 0 1px 1.5px color-mix(in srgb, var(--ink-1000) 40%, transparent);
+  --gloss-pressed: inset 0 1px 3px color-mix(in srgb, var(--ink-1000) 36%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--ink-1000) 10%, transparent);
+  --elev-2: 0 1px 2px color-mix(in srgb, var(--ink-1000) 44%, transparent), 0 6px 16px -6px color-mix(in srgb, var(--ink-1000) 55%, transparent);
+  --shadow-pop: 0 12px 32px -8px color-mix(in srgb, var(--ink-1000) 55%, transparent), 0 0 0 1px var(--ink-700);
   position: relative;
   height: 100%;
   min-height: 320px;

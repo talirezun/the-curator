@@ -2094,6 +2094,8 @@ export function buildCitationTitles(citations, pages) {
  * scale. The new keys are appended AFTER the existing ones so an untouched
  * message serialises byte-identically to before.
  */
+/** The longest page path an answer's read record keeps (more than any file system allows). */
+const READ_PATH_MAX = 4096;
 export function buildAssistantMessage(content, citations, servedProvider, servedModel, servedUsage, citationTitles, facts) {
   const msg = { role: 'assistant', content, citations };
   if (typeof servedProvider === 'string' && servedProvider) msg.provider = servedProvider;
@@ -2155,8 +2157,11 @@ export function buildAssistantMessage(content, citations, servedProvider, served
     // answer can be shown on the map again after a reload. APPENDED LAST and
     // only when passed; an answer written before has none and the map rebuilds
     // it from its citations.
+    // EVERY read path is kept, a long one too (fix round 4, F9: a path of 400+
+    // characters was dropped, so "N pages read" after a reload said fewer than
+    // the live answer). Only a string no file system could hold is refused.
     if (Array.isArray(facts.readPaths)) {
-      msg.readPaths = facts.readPaths.filter((x) => typeof x === 'string' && x && x.length < 400).slice(0, 500);
+      msg.readPaths = facts.readPaths.filter((x) => typeof x === 'string' && x && x.length <= READ_PATH_MAX).slice(0, 500);
     }
   }
   return msg;

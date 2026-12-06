@@ -85,3 +85,19 @@ export function frameOf(points) {
   const r = Math.hypot(mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]) / 2;
   return { c, r };
 }
+
+/** THE TRACE'S TIMING (fix round 4, F9): each lit link is drawn in its turn,
+ *  `step` seconds after the one before, then a second to finish — but the
+ *  whole trace never takes more than TRACE_MAX_S however many pages an answer
+ *  quotes (it was 0.18 s per link + 1 s: about 12 s at 60 quoted pages).
+ *  orders = each link's turn (shape edges' 4th field). → { step, totalMs } */
+export const TRACE_STEP_S = 0.18;
+export const TRACE_TAIL_S = 1;
+export const TRACE_MAX_S = 3;
+export function traceTiming(orders) {
+  let last = 0;
+  for (const o of orders || []) if (Number.isFinite(o) && o > last) last = o;
+  const room = TRACE_MAX_S - TRACE_TAIL_S;
+  const step = last > 0 ? Math.min(TRACE_STEP_S, room / last) : TRACE_STEP_S;
+  return { step, totalMs: Math.round((last * step + TRACE_TAIL_S) * 1000) };
+}

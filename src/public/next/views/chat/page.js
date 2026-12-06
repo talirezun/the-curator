@@ -228,7 +228,7 @@ export function mapButtonHtml(o) {
  * default: "· all links shown", CN-9), the grey tier line when the map draws
  * lighter than the setting chose (CN-17: the off/unknown ○, never amber) with
  * its ⓘ, Pro's three chips with their ⓘ, and the buttons — Connect two notes,
- * Whole brain, Full screen (or Leave full screen · Esc), Close. In Connect the
+ * Clear the map, Full screen (or Leave full screen · Esc), Close. In Connect the
  * switch "The answer's pages · Connect two notes" and the two page pickers
  * (the kit's listbox, `pickersHtml`) take the head line's place (c4).
  *   o = { view: 'answer'|'connect', streaming, hasAnswer, read, quoted,
@@ -300,7 +300,7 @@ export function mapHeadHtml(o) {
       '</div>' +
       '<div class="chp-map-acts">' +
         (connect ? '' : btn('chat-map-connect', 'link', MAP_WORDS.connect)) +
-        btn('chat-map-whole', 'domain', MAP_WORDS.wholeBrain) +
+        btn('chat-map-clear', 'domain', MAP_WORDS.clearMap) +
         (x.full ? btn('chat-map-full', 'x', MAP_WORDS.leaveFull) : btn('chat-map-full', 'ext', MAP_WORDS.fullScreen)) +
         (x.full ? '' : '<button type="button" class="btn btn-ghost btn-xs chp-map-close" id="chat-map-close" aria-label="' +
           escapeHtml(MAP_WORDS.close) + '" title="' + escapeHtml(MAP_WORDS.close) + '">' + icon('x', { size: 14 }) + '</button>') +

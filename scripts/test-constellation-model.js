@@ -23,7 +23,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as M from '../src/public/next/shared/constellation/model.js';
-import { answerShape, litLevels, cameraSet, LIT } from '../src/public/next/shared/constellation/shape.js';
+import { answerShape, litLevels, cameraSet, LIT, traceTiming, TRACE_MAX_S } from '../src/public/next/shared/constellation/shape.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let passed = 0; let failed = 0;
@@ -110,6 +110,17 @@ console.log('§5 the answer\'s shape');
   const p = answerShape({ quoted: [5, 6, 7], neighbours: () => [], isHub: () => false, isPath: true });
   ok(p.edges.length === 2 && p.unlinked.length === 0, 'a Connect path draws its steps in order, nothing "unlinked"');
   ok(answerShape({ quoted: [0], neighbours: (i) => adj[i] || [], isHub: () => false }).unlinked.length === 0, 'a single quoted page is not "unlinked"');
+}
+
+
+console.log('§ the trace never runs long (fix round 4, F9)');
+{
+  const few = traceTiming([0, 1, 2, 3]);
+  ok(Math.abs(few.step - 0.18) < 1e-9 && few.totalMs === Math.round((3 * 0.18 + 1) * 1000), 'a short answer keeps its pace: 0.18 s a link, then a second', few);
+  let worst = 0;
+  for (const n of [10, 46, 60, 200, 2000]) worst = Math.max(worst, traceTiming(Array.from({ length: n }, (_, i) => i)).totalMs);
+  ok(worst <= TRACE_MAX_S * 1000, '★ 10 to 2,000 lit links: the whole trace takes at most ' + TRACE_MAX_S + ' s (was 0.18 s × links + 1 s)', worst);
+  ok(traceTiming([]).totalMs === 1000 && traceTiming(null).totalMs === 1000, 'no links: the one second tail');
 }
 
 console.log('\n' + '─'.repeat(60));

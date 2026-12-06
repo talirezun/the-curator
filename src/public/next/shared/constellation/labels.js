@@ -62,6 +62,34 @@ function nearestOnRect(x, y, r) {
 
 const sq = (x, y, s) => ({ x0: x - s / 2, y0: y - s / 2, x1: x + s / 2, y1: y + s / 2 });
 
+/** Where a number may sit around its dot, nearest first: on the dot, the
+ *  near ring (8 spots at 24, 40, 56 px), then a widening spiral out to
+ *  BADGE_REACH_PX (about one spot every 22 px of each circle). Computed once. */
+export const BADGE_REACH_PX = 640;
+let SPOTS = null;
+export function badgeSpots() {
+  if (SPOTS) return SPOTS;
+  const s = [[0, 0]];
+  for (const R of [24, 40, 56]) for (let a = 0; a < 8; a++) s.push([Math.round(Math.cos(a * Math.PI / 4 - Math.PI / 2) * R), Math.round(Math.sin(a * Math.PI / 4 - Math.PI / 2) * R)]);
+  for (let R = 72; R <= BADGE_REACH_PX; R += 16) {
+    const n = Math.max(8, Math.ceil((2 * Math.PI * R) / 22));
+    for (let a = 0; a < n; a++) s.push([Math.round(Math.cos((a / n) * 2 * Math.PI - Math.PI / 2) * R), Math.round(Math.sin((a / n) * 2 * Math.PI - Math.PI / 2) * R)]);
+  }
+  SPOTS = s;
+  return s;
+}
+
+/** Every number under a panel or on another number, for tests: [{ kind, a, b }]. */
+export function badgeFaults(items, obstacles) {
+  const out = [];
+  const bs = (items || []).filter((it) => it && it.badge).map((it) => ({ id: it.id, r: sq(it.bx, it.by, it.bs || BADGE_PX) }));
+  for (let i = 0; i < bs.length; i++) {
+    for (const o of obstacles || []) if (rectsOverlap(bs[i].r, o)) out.push({ kind: 'badge-panel', a: bs[i].id });
+    for (let j = i + 1; j < bs.length; j++) if (rectsOverlap(bs[i].r, bs[j].r)) out.push({ kind: 'badge-badge', a: bs[i].id, b: bs[j].id });
+  }
+  return out;
+}
+
 /** The candidate offsets (from the badge centre to the label's top-left) for a label w × h. */
 export function labelCandidates(w, h, bs, maxLeader) {
   const g = bs / 2 + GAP_PX;
@@ -113,17 +141,28 @@ export function placeLabels(o) {
   const dots = [];   // rects of every item's dot
   const leaders = []; // segments drawn
   const out = items.map((it) => ({ id: it.id, x: it.x, y: it.y, w: Math.max(0, +it.w || 0), h: Math.max(0, +it.h || 0), badge: !!it.badge, bs: it.badge ? BADGE_PX : DOT_PX, bx: it.x, by: it.y, hidden: false, cand: -1, leaders: [], tx: 0, ty: 0, wantHide: it.hide === true }));
-  const ring = [[0, 0]];
-  for (const R of [24, 40, 56]) for (let a = 0; a < 8; a++) ring.push([Math.round(Math.cos(a * Math.PI / 4 - Math.PI / 2) * R), Math.round(Math.sin(a * Math.PI / 4 - Math.PI / 2) * R)]);
+  // A number is NEVER under a panel and never on another number (fix round 4,
+  // F1/F9): the near ring first, then a widening spiral (badgeSpots), each
+  // spot inside the window and clear of every panel and every number placed.
   for (const it of out) {
     dots.push(sq(it.x, it.y, DOT_PX));
     if (!it.badge) continue;
     let chosen = null;
-    for (const [dx, dy] of ring) {
+    for (const [dx, dy] of badgeSpots()) {
       const r = sq(it.x + dx, it.y + dy, it.bs + 2);
-      if (outside(r) && !(dx === 0 && dy === 0)) continue;
+      if (outside(r)) continue;
+      if (obstacles.some((b) => rectsOverlap(r, b))) continue;
       if (badges.some((b) => rectsOverlap(r, b))) continue;
       chosen = [dx, dy, r]; break;
+    }
+    // no free spot at all (a window smaller than its panels): clear of the
+    // panels at least, the nearest spot inside the window
+    if (!chosen) {
+      for (const [dx, dy] of badgeSpots()) {
+        const r = sq(it.x + dx, it.y + dy, it.bs + 2);
+        if (outside(r) || obstacles.some((b) => rectsOverlap(r, b))) continue;
+        chosen = [dx, dy, r]; break;
+      }
     }
     if (!chosen) { const r = sq(it.x, it.y, it.bs + 2); chosen = [0, 0, r]; }
     it.bx = it.x + chosen[0]; it.by = it.y + chosen[1];

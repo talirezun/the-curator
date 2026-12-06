@@ -9,6 +9,7 @@
  *     onPageOpen(ref), onTierChange(tier, reason, info), onReady(),
  *     // optional head-band actions (drawn only when given):
  *     onConnect(), onFullScreen(on), onClose(), onOpenSettings(),
+ *     onClearMap() — "Clear the map" was pressed (the answer is cleared; the host's band follows),
  *     // integration (2026-12-05): a host that draws its OWN head band
  *     head: false, obstacles() → [Element] (the host's panels labels avoid),
  *     card() → bool (Pro's hover card on a numbered page) });
@@ -55,7 +56,7 @@ import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
 import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
-import { answerShape, litLevels, cameraSet, frameOf } from './shape.js';
+import { answerShape, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
 import { IDENTITY_PALETTE } from '../identity-palette.js';
@@ -74,6 +75,8 @@ const REFRESH_MS = 30000;
 const RING_MIN_LINKS_IN = 30;
 /** How bright an earlier question's quoted page is (Pro's chip): above a read page, under a via page. */
 const LIT_EARLIER = 0.3;
+/** Light's resting boost (no bloom): the web's alpha and the dots' size at rest, × Full's (F3, measured). */
+const LIGHT_REST = Object.freeze({ web: 3, size: 1.6 });
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const refKey = (domain, path) => String(domain) + ':' + String(path);
@@ -186,7 +189,7 @@ export async function mountStage(el, o) {
   function drawActions() {
     let h = '';
     if (typeof opts.onConnect === 'function' && tier !== 'still') h += button({ kind: 'secondary', size: 'sm', icon: 'link', label: W.BUTTONS.connect, attrs: { 'data-cst-act': 'connect' } });
-    h += button({ kind: 'secondary', size: 'sm', icon: 'you', label: W.BUTTONS.wholeBrain, attrs: { 'data-cst-act': 'brain' } });
+    h += button({ kind: 'secondary', size: 'sm', icon: 'you', label: W.BUTTONS.clearMap, attrs: { 'data-cst-act': 'clear' } });
     if (typeof opts.onFullScreen === 'function' && tier !== 'still') h += button({ kind: 'secondary', size: 'sm', icon: st.fullScreen ? 'x' : 'ext', label: st.fullScreen ? W.BUTTONS.leaveFullScreen : W.BUTTONS.fullScreen, attrs: { 'data-cst-act': 'full' } });
     if (typeof opts.onClose === 'function' && !st.fullScreen) h += iconButton({ icon: 'x', label: W.BUTTONS.close, size: 'sm', attrs: { 'data-cst-act': 'close' } });
     actionsEl.innerHTML = h;
@@ -194,7 +197,9 @@ export async function mountStage(el, o) {
   actionsEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cst-act]'); if (!b) return;
     const a = b.getAttribute('data-cst-act');
-    if (a === 'brain') { showBrain(); if (typeof opts.onWholeBrain === 'function') opts.onWholeBrain(); }
+    // "Clear the map" (owner (b)): the ONE control that clears the answer; the host is told
+    // so its band, Sources and "Show on the map" stay true
+    if (a === 'clear') clearMap();
     else if (a === 'connect') opts.onConnect();
     else if (a === 'full') opts.onFullScreen(!st.fullScreen);
     else if (a === 'close') opts.onClose();
@@ -451,13 +456,15 @@ export async function mountStage(el, o) {
     // plane); the wheel is ours (zoom toward the cursor, damped: onWheel)
     controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = true; controls.screenSpacePanning = true;
     controls.enableZoom = false;
-    // our zoom keeps the distance in [minDist, max]; the controls' own limits sit OUTSIDE it, never at it:
-    // a radius a hair under a limit the controls clamp every frame (float) reads as a move forever (never idle)
-    controls.minDistance = NAV.minDist * 0.5; controls.maxDistance = WORLD * NAV.maxDistWorld * 1.5;
+    // the controls' own distance limits are left at their defaults (0, ∞): with
+    // their zoom off they never change the distance, so they never clamp it —
+    // our zoom (zoomTick → clampZoom) is the one keeper of [minDist, max]. A
+    // float-sized change that would never end is caught by onFrame's epsilon
+    // (pinned: e2e-constellation-navigate, idle after a real drag at both limits).
     controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
     controls.addEventListener('start', () => { timing.flight = null; nav.zoom.rem = 0; nav.explored = true; userMoved(); });
     const N = D.N;
-    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 } };
+    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
     const lit = new Float32Array(N); const flare = new Float32Array(N).fill(-100);
@@ -475,10 +482,10 @@ export async function mountStage(el, o) {
     const nMat = new THREE.ShaderMaterial({
       uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'attribute vec3 color; attribute float size; attribute float lit; attribute float flare;\n' +
-        'uniform float uTime, uFade, uScale; varying vec3 vC; varying float vA;\n' +
+        'uniform float uTime, uFade, uScale, uRestSize; varying vec3 vC; varying float vA;\n' +
         'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0);\n' +
         ' float f = flare > 0.0 ? exp(-max(uTime - flare, 0.0) * 2.2) : 0.0; float L = clamp(lit, 0.0, 1.0);\n' +
-        ' float s = size * (1.15 + L * 1.6 + f * 3.0); gl_PointSize = clamp(s * uScale / -mv.z, 1.6, mix(16.0, 90.0, max(L, f)));\n' +
+        ' float s = size * (1.15 + L * 1.6 + f * 3.0) * mix(uRestSize, 1.0, max(uFade, L)); gl_PointSize = clamp(s * uScale / -mv.z, 1.6 * mix(uRestSize, 1.0, uFade), mix(16.0, 90.0, max(L, f)));\n' +
         ' vec3 dust = mix(color, vec3(0.62, 0.66, 0.8), 0.4);\n' +
         ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(1.0), 0.12 * L + 0.45 * f);\n' +
         ' vA = mix(mix(0.95, 0.3, uFade), 1.0, L) * (1.0 + f); gl_Position = projectionMatrix * mv; }',
@@ -506,7 +513,9 @@ export async function mountStage(el, o) {
     const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'attribute vec3 color; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
-      fragmentShader: 'uniform float uFade; uniform float uAll; varying vec3 vC; void main(){ float a = uAll > 0.5 ? 0.14 : mix(0.13, 0.045, uFade); gl_FragColor = vec4(vC * a, a); }' });
+      // Light has no bloom: its RESTING web is drawn uRest times brighter (F3,
+      // CN-22's pin in Light too); behind an answer it fades as in Full, so the lit pages still pop
+      fragmentShader: 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; void main(){ float a = uAll > 0.5 ? 0.14 * uRest : mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0); gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -560,6 +569,9 @@ export async function mountStage(el, o) {
     G.renderer.setClearColor(full ? bgCol.convertSRGBToLinear() : bgCol, 1);
     G.stars.visible = full; G.web.visible = tier !== 'still';   // CN-22: the network at rest, Full and Light
     G.U.uAll.value = st.display.allLinks ? 1 : 0;
+    // Light (no bloom): the resting network brighter and its dots larger, so it
+    // reads at rest as Full's does (F3: was 0.25 / 18 against Full's 1.92 / 49)
+    G.U.uRest.value = full ? 1 : LIGHT_REST.web; G.U.uRestSize.value = full ? 1 : LIGHT_REST.size;
     resize();
   }
 
@@ -752,18 +764,20 @@ export async function mountStage(el, o) {
     const list = shape.edges;
     if (!list.length) return;
     const n = list.length; const geo = new THREE.BufferGeometry();
+    // the trace never runs longer than 3 s however many pages are quoted (F9)
+    const tt = traceTiming(list.map((e) => e[3] || 0));
     const p = new Float32Array(n * 6); const c = new Float32Array(n * 6); const t = new Float32Array(n * 2); const s = new Float32Array(n * 2); const w = new Float32Array(n * 2);
     list.forEach(([a, b, wt, order], k) => {
       p.set(D.pos.subarray(a * 3, a * 3 + 3), k * 6); p.set(D.pos.subarray(b * 3, b * 3 + 3), k * 6 + 3);
       c.set(G.col.subarray(a * 3, a * 3 + 3), k * 6); c.set(G.col.subarray(b * 3, b * 3 + 3), k * 6 + 3);
       t[k * 2] = 0; t[k * 2 + 1] = 1;
-      const st0 = traceFrom < 0 ? -1 : traceFrom + (order || 0) * 0.18;
+      const st0 = traceFrom < 0 ? -1 : traceFrom + (order || 0) * tt.step;
       s[k * 2] = s[k * 2 + 1] = st0; w[k * 2] = w[k * 2 + 1] = wt;
     });
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
     geo.setAttribute('aT', new THREE.BufferAttribute(t, 1)); geo.setAttribute('aStart', new THREE.BufferAttribute(s, 1)); geo.setAttribute('aW', new THREE.BufferAttribute(w, 1));
     G.litLines = new THREE.LineSegments(geo, G.litMat); G.scene.add(G.litLines);
-    if (traceFrom >= 0) { timing.traceUntil = Math.max(timing.traceUntil, performance.now() + (list.length * 0.18 + 1) * 1000); driver.wake(1000); }
+    if (traceFrom >= 0) { timing.traceUntil = Math.max(timing.traceUntil, performance.now() + tt.totalMs); driver.wake(1000); }
   }
   /** The answer's lit levels (baseLit) plus the selection and the hover (CN-23). */
   function applyNavLit() {
@@ -1007,7 +1021,8 @@ export async function mountStage(el, o) {
       const label = d.label.toUpperCase();
       lm.push({ id: d.domain, k: D.domains.indexOf(d), x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, w: Math.ceil(measure(label) * 1.15) + 12, h: 18, label, hex: d.hex });
     }
-    const res = placeLabels({ items, lines, obstacles: obstacles(), landmarks: lm, width: w, height: h, prev: prevPlace });
+    // no number under any panel or card (F1): placeLabels moves it to the nearest free spot, a leader to its dot
+    const res = placeLabels({ items, lines, obstacles: obstacles().concat(cardRects()), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;
     if (answerish && st.view === 'answer') {
       const shownTitles = res.items.filter((it, k) => items[k].badge && items[k].text && !it.hidden).length;
@@ -1205,6 +1220,16 @@ export async function mountStage(el, o) {
     el.hidden = false; cardSize.delete(el);
     if (keepFocus) { const f = el.querySelector('[data-cst-act="' + keepFocus + '"]'); if (f) f.focus({ preventScroll: true }); }
   }
+  /** The selection card again when what it says may have changed (the composer's
+   *  model, so the Ask price; a send starting or ending) — only when its words differ (F9). */
+  function refreshCard() {
+    if (nav.sel == null || selCardEl.hidden || !D.ready) return false;
+    const html = cardHtml(nav.sel, true);
+    if (html === selCardEl.innerHTML) return false;
+    fillCard(selCardEl, nav.sel, true);
+    driver.wake();
+    return true;
+  }
   selCardEl.addEventListener('click', (e) => {
     const b = e.target.closest('[data-cst-act]'); if (!b || nav.sel == null) return;
     const g = nav.sel; const d = D.domains[D.dom[g]]; const ref = { domain: d.domain, path: D.path[g] };
@@ -1313,6 +1338,20 @@ export async function mountStage(el, o) {
     nav.zoom.rem = 0; nav.focusPage = null;
     flyTo({ pos: galaxyPos(), target: new THREE.Vector3(0, 0, 0) }, MOTION.go);
   }
+  /** "Whole brain" in the breadcrumb and the key 0: the camera flies back to
+   *  the whole brain (the one-page focus is let go); an answer, its numbers
+   *  and its lit pages STAY — only "Clear the map" clears them (owner (b)). */
+  function wholeView() {
+    clearSelection(); nav.kdom = null; drawDomainFocus();
+    flyWide();
+    announce(W.announceLevel('brain', ''));
+  }
+  /** "Clear the map": the answer is cleared and the camera goes back to the whole brain; the host hears it. */
+  function clearMap() {
+    showBrain();
+    const cb = typeof opts.onClearMap === 'function' ? opts.onClearMap : typeof opts.onWholeBrain === 'function' ? opts.onWholeBrain : null;
+    if (cb) { try { cb(); } catch { /* the host's problem */ } }
+  }
   function whereNow() {
     if (!G) return { level: 'brain', domain: null };
     const page = nav.sel != null ? nav.sel : nav.focusPage;
@@ -1358,7 +1397,9 @@ export async function mountStage(el, o) {
       ? '<span class="cst-crumb" aria-current="location"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + esc(c.key === 'page' ? shortTitle(c.text, 44) : c.text) + '</span>'
       : '<button type="button" class="cst-crumb" data-cst-crumb="' + c.key + '"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + esc(c.text) + '</button>') + '</li>').join('');
     crumbsEl.dataset.k = dk != null ? String(dk) : '';
-    if (focused) { const f = crumbsEl.querySelector('[data-cst-crumb="' + focused + '"]'); if (f) f.focus({ preventScroll: true }); }
+    // a pressed crumb that is now the current place (a span) hands focus to the
+    // map itself, never to the page's body (F4)
+    if (focused) { const f = crumbsEl.querySelector('[data-cst-crumb="' + focused + '"]'); (f || space).focus({ preventScroll: true }); }
     // under the head band (the host's or the stage's own)
     const s0 = space.getBoundingClientRect(); let top = 12;
     const host = typeof opts.obstacles === 'function' ? (() => { try { return (opts.obstacles() || []).filter(Boolean); } catch { return []; } })() : [];
@@ -1373,7 +1414,7 @@ export async function mountStage(el, o) {
     const c = e.target.closest('[data-cst-crumb]');
     if (c) {
       const k = c.getAttribute('data-cst-crumb');
-      if (k === 'brain') { clearSelection(); nav.kdom = null; flyWide(); }
+      if (k === 'brain') wholeView(); // camera only (owner (b))
       else if (k === 'domain') { const dk = Number(crumbsEl.dataset.k); clearSelection(); if (Number.isInteger(dk)) flyDomain(dk); }
       return;
     }
@@ -1643,8 +1684,8 @@ export async function mountStage(el, o) {
   // ── keyboard, pointer (CN-23) ─────────────────────────────────────────
   // Arrow keys walk the named dots on screen (the domain names when zoomed
   // out); Enter opens the page (or flies into the domain); Esc steps back
-  // (the selection first); Shift + arrows turn the map; + and − zoom; 0 is
-  // the whole brain.
+  // (the selection first); Shift + arrows turn the map; + and − zoom; 0 flies
+  // back to the whole brain (camera only: the answer stays, owner (b)).
   function keyTargets() {
     const pages = nav.placed.map((pl) => ({ id: 'p' + pl.id, g: pl.id, x: pl.x, y: pl.y }));
     if (pages.length) return pages;
@@ -1680,7 +1721,7 @@ export async function mountStage(el, o) {
       if (!stepOut()) return;
     } else if (e.key === '+' || e.key === '=') zoomBy(-0.3);
     else if (e.key === '-' || e.key === '_') zoomBy(0.3);
-    else if (e.key === '0') showBrain();
+    else if (e.key === '0') wholeView(); // camera only (owner (b)): the answer, its numbers and lit pages stay
     else return;
     e.preventDefault();
     driver.wake();
@@ -1728,7 +1769,9 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, setDisplay, pageList, refresh,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, setDisplay, pageList, refresh, refreshCard,
+    /** Camera only: back to the whole brain, the answer stays (the breadcrumb, key 0). */
+    wholeView: () => wholeView(),
     /** CN-23: select a page ({domain, path}; null clears), fly to one, step out (Esc). */
     select: (ref) => { if (ref == null) { clearSelection(); return true; } const g = giOf(ref); if (g == null) return false; select(g); return true; },
     flyTo: (ref) => { const g = giOf(ref); if (g == null) return false; select(g); flyToPage(g); return true; },

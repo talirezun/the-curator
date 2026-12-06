@@ -24,10 +24,12 @@ export const TIER_LINE = 'Running lighter on this computer';
 export const ARRANGING = 'Arranging your map…';
 export const UNLINKED = 'not linked to the other quoted pages';
 export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Sources';
-export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 shows the whole brain';
+export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 flies back to the whole brain and keeps the answer on it';
 export const BUTTONS = Object.freeze({
   connect: 'Connect two notes',
-  wholeBrain: 'Whole brain',
+  // owner (b), 2026-12-06: the head's button CLEARS the answer (the breadcrumb's
+  // "Whole brain" and the key 0 only move the camera)
+  clearMap: 'Clear the map',
   fullScreen: 'Full screen',
   leaveFullScreen: 'Leave full screen · Esc',
   close: 'Close the map',

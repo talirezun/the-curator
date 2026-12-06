@@ -176,6 +176,16 @@ section('§4 at the brain: before the call, never breaking it');
   ok(JSON.stringify(sdkCalls[0].body) === withCb, 'the prompt is byte-identical with or without onRead');
 }
 
+section('the answer\'s record keeps every read path, a long one too (fix round 4, F9)');
+{
+  const long = 'entities/' + 'a'.repeat(600) + '.md';
+  const paths = ['entities/koji.md', long, 'concepts/fermentation.md'];
+  const msg = chatTesting.buildAssistantMessage('x', [], 'anthropic', 'm', null, null, { readPaths: paths });
+  ok(Array.isArray(msg.readPaths) && msg.readPaths.length === 3 && msg.readPaths[1] === long, '★ a 600-character path is kept, so "N pages read" after a reload is the live count', msg.readPaths && msg.readPaths.length);
+  const junk = chatTesting.buildAssistantMessage('x', [], 'anthropic', 'm', null, null, { readPaths: ['a.md', '', 7, null, 'x'.repeat(5000)] });
+  ok(JSON.stringify(junk.readPaths) === '["a.md"]', 'CONTROL: empty, non-string and impossible (> 4096) entries are refused', JSON.stringify(junk.readPaths));
+}
+
 await new Promise((r) => server.close(r));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

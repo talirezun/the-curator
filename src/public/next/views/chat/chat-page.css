@@ -125,6 +125,39 @@
   pointer-events: none;
 }
 .chp-map-head > * { pointer-events: auto; }
+/* F8 (fix round 4): the band sits on the dark space in BOTH themes — its kit
+   controls and focus ring take the dark theme's values (the same block as
+   constellation.css's .cst) */
+.chp-map-head {
+  /* F8 (fix round 4): the space is dark in BOTH themes, so the kit's controls
+     on it, its cards' outline and the focus ring take the DARK theme's values
+     here (the light theme's white buttons, light 1 px card outline and
+     violet-600 ring — 2.9:1 on the space — were wrong on it). violet-500 is
+     4.2:1 on --space-bg. The dark :root's values (tokens/color.css,
+     material.css, shape.css), written from the ink ramp — no colour literal. */
+  --border-focus: var(--violet-500);
+  --ring-keyline: var(--space-bg);
+  --ring-halo: color-mix(in srgb, var(--violet-500) 85%, transparent);
+  --canvas: var(--ink-950);
+  --surface: var(--ink-900);
+  --surface-sunken: var(--ink-1000);
+  --surface-overlay: var(--ink-850);
+  --surface-raised: var(--ink-850);
+  --surface-hover: var(--ink-800);
+  --surface-active: var(--ink-750);
+  --text: var(--ink-50);
+  --text-2: var(--ink-100);
+  --text-3: var(--ink-300);
+  --border: var(--ink-700);
+  --border-strong: var(--ink-600);
+  --control-edge: var(--ink-400);
+  --gloss-face-quiet: linear-gradient(180deg, color-mix(in srgb, var(--ink-0) 5%, transparent) 0%, transparent 55%, color-mix(in srgb, var(--ink-1000) 3%, transparent) 100%);
+  --gloss-specular-quiet: inset 0 1px 0 color-mix(in srgb, var(--ink-0) 7%, transparent);
+  --gloss-contact: 0 1px 1.5px color-mix(in srgb, var(--ink-1000) 40%, transparent);
+  --gloss-pressed: inset 0 1px 3px color-mix(in srgb, var(--ink-1000) 36%, transparent), inset 0 0 0 1px color-mix(in srgb, var(--ink-1000) 10%, transparent);
+  --elev-2: 0 1px 2px color-mix(in srgb, var(--ink-1000) 44%, transparent), 0 6px 16px -6px color-mix(in srgb, var(--ink-1000) 55%, transparent);
+  --shadow-pop: 0 12px 32px -8px color-mix(in srgb, var(--ink-1000) 55%, transparent), 0 0 0 1px var(--ink-700);
+}
 .chp-map-titles { min-width: 0; }
 .chp-map-kicker {
   margin: 0 0 var(--space-2);
@@ -299,4 +332,7 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 .chp-map-history-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
 .chp-map-history .lb-btn { max-width: 340px; }
 /* CN-20: a long Sources list folds after its first rows */
-.answer-sources-fold > summary { margin-top: var(--space-3); color: var(--text-2); font-size: var(--text-sm); cursor: pointer; }
+/* the "and N more" fold is the kit's cur-fold (fix round 4, F7), by its host
+   class; here only its place under the list */
+.answer-sources-fold { margin-top: var(--space-3); border-top: none; }
+.answer-sources-fold-note { color: var(--text-2); }

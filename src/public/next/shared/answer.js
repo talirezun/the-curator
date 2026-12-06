@@ -147,6 +147,8 @@ export function sourceByNumber(sources, n) {
   return sources[k - 1] || null;
 }
 
+
+
 // 'other' reads "wiki page": it was "page", which made a screen reader say
 // "page page" for a source outside the three folders.
 const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept: 'concept', summary: 'summary', other: 'wiki' });
@@ -182,6 +184,15 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 //              linkedFrom(n) } — from shared/constellation/model.js, the ONE
 //              words file (views/chat/map-model.js SOURCES_WORDS); this module
 //              keeps no copy of them (integration, 2026-12-05)
+/** The "and N more" fold: the caller's kit fold (`map.fold`), else the same
+ *  cur-fold markup drawn here (closed). `parts.metaHtml` / `bodyHtml` TRUSTED. */
+function foldHtml(parts, map) {
+  if (map && typeof map.fold === 'function') { const h = map.fold(parts); if (typeof h === 'string' && h) return h; }
+  return '<details class="cur-fold answer-sources-fold"><summary class="cur-fold-summary"><span class="cur-fold-label">' + escHtml(parts.label) + '</span>' +
+    (parts.metaHtml ? '<span class="cur-fold-meta">' + parts.metaHtml + '</span>' : '') + '</summary>' +
+    '<div class="cur-fold-body">' + parts.bodyHtml + '</div></details>';
+}
+
 export function sourcesHtml(sources, mentions, opts) {
   const detail = !!(opts && opts.detail);
   const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : null;
@@ -211,6 +222,7 @@ export function sourcesHtml(sources, mentions, opts) {
   const foldAfter = map && Number.isInteger(map.foldAfter) && map.foldAfter > 0 && list.length > map.foldAfter + 2 ? map.foldAfter : 0;
   let rowNo = 0;
   let chipsMore = '';
+  let foldedUnlinked = 0; // rows inside the fold that say "not linked …" (said on the fold's own line too)
   for (const s of sources) {
     if (!s || typeof s !== 'object') continue;
     rowNo++;
@@ -219,6 +231,7 @@ export function sourcesHtml(sources, mentions, opts) {
     present.add(type);
     const n = String(Number.isInteger(s.n) ? s.n : 0);
     const unl = !!(map && map.unlinked instanceof Set && map.unlinked.has(s.path));
+    if (unl && foldAfter && rowNo > foldAfter) foldedUnlinked++;
     const from = map && detail && map.linkedFrom instanceof Map && Number.isInteger(map.linkedFrom.get(s.path))
       ? map.linkedFrom.get(s.path) : null;
     chips +=
@@ -254,8 +267,16 @@ export function sourcesHtml(sources, mentions, opts) {
         : '<div class="answer-sources-head">' + escHtml(headWords) + '</div>') +
       (foldAfter
         ? '<div class="answer-sources-list">' + chipsMore + '</div>' +
-          '<details class="answer-sources-fold"><summary>' + escHtml(typeof mw.andMore === 'function' ? mw.andMore(list.length - foldAfter) : String(list.length - foldAfter)) + '</summary>' +
-          '<div class="answer-sources-list">' + chips + '</div></details>'
+          // the kit's ONE fold (cur-fold), drawn by the caller's `fold` (views/chat/map.js
+          // renders it through section.js renderFoldRow and keeps its open state across
+          // the thread's repaints — fix round 4, F7; this module stays import-pure).
+          // A fact that is never Pro-only (a row "not linked …") is also said on the
+          // fold's own line, never only behind it.
+          foldHtml({
+            label: typeof mw.andMore === 'function' ? mw.andMore(list.length - foldAfter) : String(list.length - foldAfter),
+            metaHtml: foldedUnlinked ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedUnlinked + ' ' + mwText('unlinked')) + '</span>' : '',
+            bodyHtml: '<div class="answer-sources-list">' + chips + '</div>',
+          }, map)
         : (chips ? '<div class="answer-sources-list">' + chips + '</div>' : '')) +
       more + (map && typeof map.after === 'string' ? map.after : '') +
       (map && typeof map.keyHtml === 'string' ? map.keyHtml : '') +
