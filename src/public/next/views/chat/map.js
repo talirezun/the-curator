@@ -278,7 +278,13 @@ export function createMapController(deps) {
     if (!sel.refs.length) return null;
     const { p, st } = buttonNow();
     if (st !== 'ready') return { blocked: true, state: st };
-    return { pinned: { pages: p.pages.slice(), origin: sel.origin || 'map-click' } };
+    // integration: a page the plan found MISSING (no longer in the wiki) is
+    // dropped before the send — the plan already reads without it, and the
+    // send route refuses an unknown page (400 pinned-unknown-page).
+    const gone = new Set(plan.data && Array.isArray(plan.data.missing) ? plan.data.missing : []);
+    const pages = p.pages.filter((x) => !gone.has(x));
+    if (!pages.length) return { blocked: true, state: 'missing' };
+    return { pinned: { pages, origin: sel.origin || 'map-click' } };
   }
   // ── the chip, the truth line, the alternatives, the ONE priced button ────
   function selDot(slug) { const r = domainRow(slug); return r ? identitySlotClass(r.identitySlot) : ''; }

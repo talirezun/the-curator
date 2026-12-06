@@ -60,7 +60,7 @@ export function layersPanelHtml(o) {
   h += row({ key: 'titles', on: on.titles, pro });
   h += '<div class="cst-ly-row" data-cst-row="links"><div class="cst-ly-text"><p class="cst-ly-name">' + esc(W.LAYER_WORDS.links.name) + '</p>' +
       (pro ? '<p class="cst-ly-source">' + esc(W.LAYER_WORDS.links.source) + '</p>' : '') +
-      segmented({ id: 'cstlinks', label: W.LAYERS.links, items: [{ id: 'answer', label: W.LAYERS.linksAnswer }, { id: 'all', label: W.LAYERS.linksAll }], active: on.links }) +
+      '<div class="cst-ly-sub">' + segmented({ id: 'cstlinks', label: W.LAYERS.links, items: [{ id: 'answer', label: W.LAYERS.linksAnswer }, { id: 'all', label: W.LAYERS.linksAll }], active: on.links }) + '</div>' +
     '</div></div>';
   h += row({ key: 'read', on: on.read, count: num(c.read), pro });
   h += row({ key: 'earlier', on: on.earlier, count: num(c.earlier), pro });

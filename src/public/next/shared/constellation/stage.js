@@ -16,9 +16,6 @@
  *   stage.showBrain() · beginAnswer({domain, question, readCount?}) · read(pages) ·
  *   cite(n, ref) · settle({cited}) → { unlinked } · connect(steps | {steps, bridgeAt}) ·
  *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · destroy()
- *   setDisplay({ readPages, earlier: [ref], allLinks }) — Pro's chips (CN-9):
- *     read pages glint (default on), an earlier question's quoted pages lit
- *     faintly (default none), the whole web of links (default off)
  *   pageList() → [{ domain, label, path, title, kind }] — every page on the
  *     map, for Connect's two pickers (no second fetch)
  *   stage.tier ('full'|'light'|'still'|null) · stage.tierReason (plain words)
@@ -56,8 +53,7 @@
  *   setLayers(state) · layers · layerCounts() · zoomLevel · cameraState() ·
  *   setCamera(cam) → bool · read(pages, { titleOnly }) · markNew(ref) → bool ·
  *   setEarlier(refs). Retired: askPrice (the card's Ask is free) and
- *   setDisplay (kept as a thin shim onto setLayers + setEarlier until the
- *   Ask view stops calling it).
+ *   setDisplay (Pro's chips moved into Layers: setLayers + setEarlier).
  *   Every layer is a bit in ONE per-page attribute on the single Points draw;
  *   a toggle changes one uniform (no buffer upload); a selection change
  *   uploads that one attribute (layers.js).
@@ -1646,8 +1642,8 @@ export async function mountStage(el, o) {
   // ── the tool bar: Move · Select · Layers · − / + · "N selected · Clear" ──
   function toolsHtml() {
     let seg = segmented({ id: 'csttool', label: W.TOOLS.tool, items: [{ id: 'move', label: W.TOOLS.move }, { id: 'select', label: W.TOOLS.select }], active: tool });
-    seg = seg.replace('data-kit-seg="move">' + esc(W.TOOLS.move) + '</button>', 'data-kit-seg="move" title="' + esc(W.TOOLS.moveTip) + '" aria-keyshortcuts="V">' + esc(W.TOOLS.move) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.moveKey + '</kbd></button>')
-      .replace('data-kit-seg="select">' + esc(W.TOOLS.select) + '</button>', 'data-kit-seg="select" title="' + esc(W.TOOLS.selectTip) + '" aria-keyshortcuts="S">' + esc(W.TOOLS.select) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.selectKey + '</kbd></button>');
+    seg = seg.replace('data-kit-seg="move">' + esc(W.TOOLS.move) + '</button>', 'data-kit-seg="move" title="' + esc(W.TOOLS.moveTip) + '" aria-keyshortcuts="V"><span class="cst-segin">' + esc(W.TOOLS.move) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.moveKey + '</kbd></span></button>')
+      .replace('data-kit-seg="select">' + esc(W.TOOLS.select) + '</button>', 'data-kit-seg="select" title="' + esc(W.TOOLS.selectTip) + '" aria-keyshortcuts="S"><span class="cst-segin">' + esc(W.TOOLS.select) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.selectKey + '</kbd></span></button>');
     const n = selCount();
     // "N selected · Clear": ALWAYS said in Select (also "Nothing selected"); in Move while something is selected
     const count = tool === 'select' || n > 0
@@ -2222,17 +2218,6 @@ export async function mountStage(el, o) {
     computeFlags(); drawLegend(); if (panelOpen) drawPanel();
     driver.wake();
   }
-  /** RETIRED (CN-25: Pro's chips moved into Layers). A thin shim onto
-   *  setLayers + setEarlier while the Ask view still calls it; the integrator
-   *  may delete it once views/chat/map.js no longer does. */
-  function setDisplay(d) {
-    const x = d && typeof d === 'object' ? d : {};
-    const next = { ...layers };
-    if (typeof x.readPages === 'boolean') next.read = x.readPages;
-    if (typeof x.allLinks === 'boolean') next.links = x.allLinks ? 'all' : 'answer';
-    if (Array.isArray(x.earlier)) { next.earlier = x.earlier.length > 0 || layers.earlier; setEarlier(x.earlier); }
-    applyLayers(next, false);
-  }
   /** The page just saved (CN-26): a "new" tick ring; → true when it is on the map now. */
   function markNew(ref) {
     if (!ref || !ref.path) return false;
@@ -2423,7 +2408,7 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, setDisplay, pageList, refresh, refreshCard,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, pageList, refresh, refreshCard,
     // CN-24 · CN-25 (Amendment 5 §3.7)
     setSelection: (refs, o) => { setSelectionRefs(refs, o); return getSelection(); },
     getSelection: () => getSelection(),

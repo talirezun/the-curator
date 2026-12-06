@@ -108,13 +108,6 @@ if (!FIXTURE) {
   for (let i = 0; i < 400; i++) { try { st = (await (await fetch(origin + '/api/constellation/status')).json()).domains || []; } catch { st = []; } if (st.length && st.every((d) => d.state === 'ready')) break; await delay(500); }
   step('real routes: A\'s own job arranged every domain (' + st.length + ' domains, ' + WORLD.totalPages + ' pages)', st.length >= 6 && st.every((d) => d.state === 'ready'), (Date.now() - t0) + ' ms');
 } else console.log('  · fixture mode: the readings come from world.mjs through CDP Fetch');
-// the layouts as the app serves them (the facts stand-in's nothing-links-here reads their linksIn)
-const STANDIN_LAYOUTS = {};
-if (!FIXTURE) for (const d of (await (await fetch(origin + '/api/constellation/landmarks')).json()).domains || []) {
-  const r = await fetch(origin + '/api/constellation/' + encodeURIComponent(d.domain) + '/layout');
-  if (r.status === 200) STANDIN_LAYOUTS[d.domain] = await r.json();
-}
-
 const HARNESS = `<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Map stage</title>
 ${['tokens/base.css', 'tokens/color.css', 'tokens/identity.css', 'tokens/space.css', 'tokens/shape.css', 'tokens/motion.css', 'tokens/typography.css', 'tokens/fonts-local.css', 'tokens/material.css', 'shell.css', 'shared/marker.css', 'shared/button.css', 'shared/tabs.css', 'shared/switch.css', 'shared/viz.css', 'shared/constellation/constellation.css'].map((f) => '<link rel="stylesheet" href="/next/' + f + '">').join('\n')}
 <script type="importmap">{ "imports": { "three": "/next/vendor/three/three.module.js", "three/addons/": "/next/vendor/three/addons/" } }</script>
@@ -146,7 +139,7 @@ const RAF_COUNTER = `(() => { const r = window.requestAnimationFrame.bind(window
     const s0 = C.prototype.bufferSubData; C.prototype.bufferSubData = function () { window.__gl.sub++; return s0.apply(this, arguments); };
     const d0 = C.prototype.bufferData; C.prototype.bufferData = function () { window.__gl.data++; return d0.apply(this, arguments); }; } })();`;
 
-async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD, slowLandmarksMs = 0, missingOnce = null, factsStandIn = false } = {}) {
+async function openStagePage(conn, { query = '', reduced = false, width = 1440, height = 900, world = WORLD, slowLandmarksMs = 0, missingOnce = null } = {}) {
   const page = await CdpPage.create(conn);
   await page.setViewport(width, height, 1);
   await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] });
@@ -155,18 +148,9 @@ async function openStagePage(conn, { query = '', reduced = false, width = 1440, 
   if (!FIXTURE && slowLandmarksMs) extra.push({ urlPattern: '*/api/constellation/landmarks' });
   if (!FIXTURE && missingOnce) extra.push({ urlPattern: '*/api/constellation/' + missingOnce + '/layout' });
   let missedOnce = false;
-  if (factsStandIn && !FIXTURE) extra.push({ urlPattern: '*/api/constellation/*/facts', requestStage: 'Response' });
   await page.send('Fetch.enable', { patterns: [...(FIXTURE ? [{ urlPattern: '*/api/constellation/*' }] : extra), { urlPattern: '*/__cst-harness*' }] });
   page.conn.on(page.sessionId, 'Fetch.requestPaused', async (p) => {
     const u = new URL(p.request.url);
-    if (p.responseStatusCode !== undefined) {
-      // the facts route's own answer when it has one; the stand-in only on a 404 (no route yet)
-      if (p.responseStatusCode === 404 && /\/facts$/.test(u.pathname)) {
-        const f = factsStandIn2(decodeURIComponent(u.pathname.split('/')[3]));
-        return page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'application/json' }], body: Buffer.from(JSON.stringify(f)).toString('base64') }).catch(() => {});
-      }
-      return page.send('Fetch.continueResponse', { requestId: p.requestId }).catch(() => {});
-    }
     if (!FIXTURE && u.pathname !== '/__cst-harness') {
       // real routes, held or answered once as "no layout yet" for an entry-path test
       if (u.pathname === '/api/constellation/landmarks' && slowLandmarksMs) await delay(slowLandmarksMs);
@@ -318,43 +302,15 @@ async function canvasLight(page, { lit = [], avoid = [] } = {}) {
 const badgeRects = (page) => page.evaluate(() => [...document.querySelectorAll('.cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { n: +b.dataset.n, x: Math.round(r.left * 10) / 10, y: Math.round(r.top * 10) / 10, name: b.getAttribute('aria-label'), tag: b.tagName, unlinked: b.classList.contains('is-unlinked') }; }));
 
 
-/** The facts route's answer read from the pages ON DISK — a STAND-IN used only
- *  while the app has no `/facts` route (package D lands it; once it answers,
- *  its own answer is used and this is never called). `created` from each
- *  page's front matter (never a file's time); nothing-links-here from the
- *  layout's linksIn on entities and concepts (D's healthOrphans is the rule;
- *  this only makes the marks DRAWN, their truth is D's suite). */
-function factsStandIn2(domain) {
-  const wiki = path.join(dirs.domains, domain, 'wiki');
-  const created = {}; const undated = []; const malformed = []; const orphans = [];
-  for (const sub of ['entities', 'concepts', 'summaries']) {
-    let files = []; try { files = readdirSync(path.join(wiki, sub)); } catch { files = []; }
-    for (const f of files) {
-      if (!f.endsWith('.md')) continue;
-      const rel = sub + '/' + f;
-      const t = readFileSync(path.join(wiki, rel), 'utf8');
-      const fm = t.startsWith('---\n') ? t.slice(4, t.indexOf('\n---', 4)) : '';
-      const m = /^created:\s*(.+)$/m.exec(fm);
-      if (!m) undated.push(rel);
-      else if (/^\d{4}-\d{2}-\d{2}$/.test(m[1].trim()) && !Number.isNaN(Date.parse(m[1].trim() + 'T00:00:00Z')) && new Date(m[1].trim() + 'T00:00:00Z').toISOString().slice(0, 10) === m[1].trim()) created[rel] = m[1].trim();
-      else malformed.push(rel);
-    }
-  }
-  const L = STANDIN_LAYOUTS[domain];
-  if (L) for (const nd of L.nodes) if (nd.kind !== 'summary' && nd.linksIn === 0) orphans.push(nd.path);
-  return { domain, key: 'stand-in', created, undated, malformed, orphans };
-}
-
 /** §1c — LAYERS (CN-25) and the selection's screens (CN-24): T10, T11, T13
  *  with real pointer presses; the acceptance screens s1, s2 (map half), l1,
  *  l2, l3 from the ONE world. `--only layers` runs it alone. */
 async function layersRender(conn) {
   console.log('\n1c · layers (CN-25): one mask, never-hide, no upload on a toggle; the selection\'s screens');
-  const lp = await openStagePage(conn, { query: '?mode=full', factsStandIn: true });
+  const lp = await openStagePage(conn, { query: '?mode=full' });
   const H = helpers(lp);
   await H.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
   await H.asleep();
-  // the orphans of the stand-in: the layout's own linksIn (entities / concepts nothing links to)
   await lp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read, { titleOnly: A.titleOnly || [] }); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
   await H.until('the reframe', () => !window.__stage.debug().flight, undefined, 15000);
   await H.asleep();
@@ -392,6 +348,12 @@ async function layersRender(conn) {
   await H.asleep();
   const ev = await lp.evaluate(() => ({ d: window.__stage.debug().nav, view: document.querySelector('.cst-tools').innerText }));
   step('the facts are read only when a layer needs them (' + f0 + ' → ' + ev.d.facts + ')', f0 === 'idle' && ev.d.facts === 'ready', { f0, f: ev.d.facts });
+  if (!FIXTURE) {
+    // integration: the marks come from package D's REAL facts route (no stand-in, nothing intercepted)
+    const fr = await fetch(origin + '/api/constellation/' + encodeURIComponent(ANSWER.domain) + '/facts');
+    const fj = fr.status === 200 ? await fr.json() : null;
+    step('the facts are the real route\'s answer (200, created dates and Health\'s orphans from the files)', !!fj && fj.domain === ANSWER.domain && typeof fj.key === 'string' && fj.key !== 'stand-in' && Object.keys(fj.created || {}).length > 0 && Array.isArray(fj.orphans) && fj.orphans.length > 0, fj && { key: fj.key, created: Object.keys(fj.created).length, orphans: fj.orphans.length });
+  }
   const after = await badgeDom();
   await H.pressAt('.cst-tools [data-cst-act="layers"]'); await H.asleep();   // closed: the same conditions as the Research reading
   const everything = { rects: await badgeRects(lp) };

@@ -1037,6 +1037,20 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   sendBtn().click();
   const sent = w.opened.filter((x) => x.send).pop();
   ok(sent && sent.pinned && sent.pinned.pinned && sent.pinned.pinned.pages.length === 3, '★ the ONE priced button sends the pinned ask');
+  // integration (D × F): a selected page the plan finds MISSING (deleted since
+  // it was selected) is dropped from the send — D's send refuses an unknown
+  // page with 400 pinned-unknown-page, and the plan already reads without it
+  planFor = (body) => ({ full: 2, part: 0, titleOnly: 0, notSent: 1, readPaths: body.pinned.pages.slice(0, 2), titleOnlyPaths: [], notSentPaths: [body.pinned.pages[2]], missing: [body.pinned.pages[2]], promptChars: 8000, inputTokens: 2000 });
+  ta.value = 'Summarise these pages';
+  w.doc.getElementById('view-root').dispatch('input', { target: ta });
+  await settle(); await releasePlans();
+  const pinGone = w.state.mapPinned();
+  ok(pinGone && pinGone.pinned && pinGone.pinned.pages.length === 2 && !pinGone.pinned.pages.includes('entities/ada-lovelace.md'),
+    '★ a page the plan lists as missing is NOT in the send\'s `pinned` (no 400 pinned-unknown-page)', JSON.stringify(pinGone));
+  planFor = (body) => ({ full: body.pinned.pages.length, part: 0, titleOnly: 0, notSent: 0, readPaths: body.pinned.pages.slice(), titleOnlyPaths: [], notSentPaths: [], missing: [], promptChars: 4000, inputTokens: 1000 * body.pinned.pages.length });
+  ta.value = 'Summarise this part';
+  w.doc.getElementById('view-root').dispatch('input', { target: ta });
+  await settle(); await releasePlans();
   // Ask in another domain
   chip().querySelector('[data-sel-ask-in="night-sky"]').click();
   ok(w.opened.some((x) => x.askIn === 'night-sky'), '"Ask in Night Sky ›" opens Ask there (the selection stays)');
