@@ -283,6 +283,18 @@ try {
   step('★ CN-19: settling the same answer again moves nothing', (await page.evaluate(() => window.__stage.debug().moves)) === postDbg.moves);
   const fin = await badgeRects(page);
   step('★ CN-19 (1440×900): every quoted number, title and link end lies in the free area — none held at an edge', ...(await freeAreaCheck(page)));
+  {
+    // the free area, not the whole stage: a head band as tall as a wrapped
+    // head line with the tier line and the chips (a narrow window) — the fit
+    // must keep the answer below it, at 1440×900 too
+    await page.evaluate((A) => { document.querySelector('.cst-head').style.paddingBottom = '190px'; window.__stage.showBrain(); window.__stage.beginAnswer({ domain: A.domain, question: A.question }); window.__stage.read(A.read); for (const c of A.cited) window.__stage.cite(c.n, c.ref); window.__stage.settle({ cited: A.cited }); }, ANSWER);
+    await H.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+    await delay(700);
+    step('★ CN-19 (1440×900, a tall head band): the fit is to the FREE area, not the whole stage', ...(await freeAreaCheck(page)));
+    await page.evaluate((A) => { document.querySelector('.cst-head').style.paddingBottom = ''; window.__stage.showBrain(); window.__stage.beginAnswer({ domain: A.domain, question: A.question }); window.__stage.read(A.read); for (const c of A.cited) window.__stage.cite(c.n, c.ref); window.__stage.settle({ cited: A.cited }); }, ANSWER);
+    await H.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+    await delay(700);
+  }
   step('T2: 8 numbers, each a <button> named "Source n: title" in Sources order',
     fin.length === 8 && fin.every((b, k) => b.tag === 'BUTTON' && b.n === k + 1 && b.name === 'Source ' + (k + 1) + ': ' + ANSWER.cited[k].title), fin.map((b) => b.name));
   const tabOrder = await page.evaluate(() => [...document.querySelectorAll('.cst-badges > button')].map((b) => +b.dataset.n));
