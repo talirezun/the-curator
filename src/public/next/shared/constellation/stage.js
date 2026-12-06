@@ -602,7 +602,7 @@ export async function mountStage(el, o) {
         ' float s = size * (1.15 + L * 1.6 + f * 3.0) * mix(uRestSize, 1.0, max(uFade, L)); float ps = clamp(s * uScale / -mv.z, 1.6 * mix(uRestSize, 1.0, uFade), mix(16.0, 90.0, max(L, f)));\n' +
         ' float sel = on(2.0); float most = on(16.0); float orph = on(32.0); float rec = max(on(64.0), on(128.0)); float nw = on(512.0);\n' +
         ' float ringed = max(max(sel, most), max(max(orph, rec), max(nw, tonly)));\n' +
-        ' float full = ringed > 0.5 ? max(ps + 14.0, sel > 0.5 || rec > 0.5 || nw > 0.5 ? 20.0 : 15.0) : ps;\n' +
+        ' float full = ringed > 0.5 ? max(ps + 12.0, sel > 0.5 || nw > 0.5 ? 20.0 : rec > 0.5 ? 17.0 : 14.0) : ps;\n' +
         ' gl_PointSize = full; vDot = ps / full; vKind = bitOf(uMask, 2048.0) > 0.5 ? kind : 0.0; vM = vec4(sel, most, orph, rec); vM2 = vec2(tonly, nw);\n' +
         ' vec3 dust = mix(color, vec3(0.62, 0.66, 0.8), 0.4);\n' +
         ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(1.0), 0.12 * L + 0.45 * f);\n' +
@@ -620,7 +620,7 @@ export async function mountStage(el, o) {
         ' if (vM2.x > 0.5) a = smoothstep(0.5, 0.72, sd) * (1.0 - smoothstep(0.86, 1.05, sd)) * max(vA, 0.85);\n' +   // sent by its title only: hollow
         ' vec3 col = vC * a; float w = 0.0; float g = 0.0;\n' +
         ' if (vM.x > 0.5) w += 0.8 * ringA(d, 0.86, 0.1);\n' +                                                             // the selection: a white ring
-        ' if (vM.w > 0.5 || vM2.y > 0.5) { w += 0.8 * ringA(d, 0.66, 0.08); w += 1.0 - smoothstep(0.02, 0.05, min(seg(pc, vec2(0.17, -0.27), vec2(0.23, -0.21)), seg(pc, vec2(0.23, -0.21), vec2(0.33, -0.33)))); }\n' + // added recently / new: ring + tick
+        ' if (vM.w > 0.5 || vM2.y > 0.5) { w += 0.6 * ringA(d, 0.66, 0.08); w += 0.85 - 0.85 * smoothstep(0.02, 0.05, min(seg(pc, vec2(0.17, -0.27), vec2(0.23, -0.21)), seg(pc, vec2(0.23, -0.21), vec2(0.33, -0.33)))); }\n' + // added recently / new: ring + tick
         ' if (vM.y > 0.5) g += step(0.0, sin(atan(pc.y, pc.x) * 8.0)) * ringA(d, 0.56, 0.08);\n' +                     // most linked: dashed
         ' if (vM.z > 0.5) g += 0.85 * ringA(d, 0.47, 0.08);\n' +                                                       // nothing links here: grey
         ' col += vec3(1.0) * w + vec3(0.62, 0.66, 0.74) * g; gl_FragColor = vec4(col, min(a + w + g, 1.0)); }',

@@ -359,10 +359,13 @@ async function layersRender(conn) {
   await H.until('the reframe', () => !window.__stage.debug().flight, undefined, 15000);
   await H.asleep();
   const badgeDom = () => lp.evaluate(() => { const bs = [...document.querySelectorAll('.cst-badge')]; bs.forEach((b, i) => { if (!b.__id) b.__id = 'b' + i + '-' + Math.random(); }); return { ids: bs.map((b) => b.__id).join('|'), html: bs.map((b) => b.outerHTML.replace(/ style="[^"]*"/, '').replace(/ hidden=""/, '')).join('') }; });
-  const before = await badgeDom();
+  // the numbers' places with no panel open (a panel is an obstacle the numbers keep clear of)
+  const researchRects = await badgeRects(lp);
   // the Layers panel: a REAL press on the tool bar's button
   await H.pressAt('.cst-tools [data-cst-act="layers"]');
   await H.until('the panel', () => !document.querySelector('.cst-layers').hidden, undefined, 4000);
+  await H.asleep();
+  const before = await badgeDom();
   const panel = await lp.evaluate(() => document.querySelector('.cst-layers').innerText.replace(/\s+/g, ' '));
   step('the Layers panel opens from the tool bar: the two views, the locked "Always shown", every layer with its line (l1)', /Research view/.test(panel) && /Everything view/.test(panel) && /Always shown/.test(panel) && /Titles/.test(panel) && /Read for this answer/.test(panel) && /Nothing links here/.test(panel) && /Added recently/.test(panel) && /Remembered on this computer/.test(panel), panel.slice(0, 300));
   step('the panel is a labelled dialog and focus moved into it', await lp.evaluate(() => { const p = document.querySelector('.cst-layers'); return p.getAttribute('role') === 'dialog' && p.contains(document.activeElement) && !!document.getElementById(p.getAttribute('aria-labelledby')); }));
@@ -390,9 +393,13 @@ async function layersRender(conn) {
   const ev = await lp.evaluate(() => ({ d: window.__stage.debug().nav, view: document.querySelector('.cst-tools').innerText }));
   step('the facts are read only when a layer needs them (' + f0 + ' → ' + ev.d.facts + ')', f0 === 'idle' && ev.d.facts === 'ready', { f0, f: ev.d.facts });
   const after = await badgeDom();
+  await H.pressAt('.cst-tools [data-cst-act="layers"]'); await H.asleep();   // closed: the same conditions as the Research reading
   const everything = { rects: await badgeRects(lp) };
-  step('★ T10: the badges are the SAME elements, byte-identical, after every toggle and the Everything view (a layer never re-renders a number)', before.ids === after.ids && before.html === after.html && before.ids.split('|').length === 8, { before: before.html.slice(0, 160), after: after.html.slice(0, 160) });
-  step('★ l2: Research and Everything show the same numbers in the same places (±1 px)', research.rects.length === 8 && everything.rects.length === 8 && research.rects.every((r, i) => Math.abs(r.x - everything.rects[i].x) <= 1 && Math.abs(r.y - everything.rects[i].y) <= 1 && r.name === everything.rects[i].name), { research: research.rects.slice(0, 3), everything: everything.rects.slice(0, 3) });
+  research.rects = researchRects;
+  await H.pressAt('.cst-tools [data-cst-act="layers"]'); await H.asleep();
+  if (before.html !== after.html) console.log('    T10 diff: ' + JSON.stringify([before.html, after.html]).slice(0, 900));
+  step('★ T10: the badges are the SAME elements, byte-identical, after every toggle and the Everything view (a layer never re-renders a number)', before.ids === after.ids && before.html === after.html && before.ids.split('|').length === ANSWER.cited.length, { n: before.ids.split('|').length, ids: before.ids === after.ids, html: before.html === after.html, b: before.ids.slice(0, 80), a: after.ids.slice(0, 80) });
+  step('★ l2: Research and Everything show the same numbers in the same places (±1 px)', research.rects.length === ANSWER.cited.length && everything.rects.length === research.rects.length && research.rects.every((r, i) => Math.abs(r.x - everything.rects[i].x) <= 1 && Math.abs(r.y - everything.rects[i].y) <= 1 && r.name === everything.rects[i].name), { n: [research.rects.length, everything.rects.length], diff: research.rects.map((r, i) => [r, everything.rects[i]]).filter(([r, e]) => !e || Math.abs(r.x - e.x) > 1 || Math.abs(r.y - e.y) > 1) });
   const q = await lp.evaluate(() => { const L = window.__stage.pageList(); const d = window.__stage.debug().nav; return [...document.querySelectorAll('.cst-badge')].map((b) => L.findIndex((r) => r.path === b._ref.path && r.domain === b._ref.domain)).every((g) => Math.floor(d.flags(g) / 1) % 2 === 1); });
   step('★ T10: every quoted page carries the quoted bit, in the mask of both views', q && Math.floor(research.mask) % 2 === 1 && Math.floor(ev.d.mask) % 2 === 1, { research: research.mask, everything: ev.d.mask });
   // T11: never-hide — every DRAWN mark has its legend line, in both views
@@ -405,7 +412,7 @@ async function layersRender(conn) {
   const lgR = await legendCheck();
   step('★ T11 (Research): the quoted pages, the via pages and the read pages keep their lines; no layer line without its mark', lgR.missing.length === 0 && lgR.lf.length === 0 && lgR.drawn.includes('quoted') && lgR.drawn.includes('via') && !lgR.drawn.includes('types'), lgR);
   const r8 = await badgeRects(lp);
-  step('★ never-hide: in the Research view all 8 numbers are there', r8.length === 8, r8.length);
+  step('★ never-hide: in the Research view all ' + ANSWER.cited.length + ' numbers are there', r8.length === ANSWER.cited.length, r8.length);
   await H.pressAt('.cst-tools [data-cst-act="layers"]'); // close
   await H.shot('cn25-l2-research');
   // T13: a selection change uploads ONE attribute
@@ -447,11 +454,12 @@ async function layersRender(conn) {
   await lp.evaluate(() => { window.__stage.showBrain(); window.__stage.setLayers({ on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'week' } }); });
   await H.until('the flight to end', () => !window.__stage.debug().flight, undefined, 15000);
   await H.asleep();
-  await H.pressAt('.cst-tools [data-cst-act="layers"]');
   const l3 = await lp.evaluate(() => ({ names: [...document.querySelectorAll('.cst-name')].map((e) => e.innerText.replace(/\s+/g, ' ')), head: document.querySelector('.cst-headline').innerText, counts: window.__stage.layerCounts({ all: true }), legend: document.querySelector('.cst-legend').innerText, btn: document.querySelector('.cst-tools [data-cst-act="layers"]').innerText }));
   const sumNames = l3.names.reduce((a, t) => { const m = /✓ ([\d,]+) added this week/.exec(t); return a + (m ? Number(m[1].replace(/,/g, '')) : 0); }, 0);
   step('★ l3: at the whole brain every domain\'s name says its pages and "✓ N added this week"; they add up to the head line\'s figure (' + sumNames + ')', l3.names.length >= 6 && l3.names.every((t) => /pages · (✓ \d+ added this week|none added this week)/.test(t)) && new RegExp(sumNames + ' added this week').test(l3.head) && sumNames === l3.counts.recentWeek, l3);
   step('l3: the legend says the mark and where the counts are; the button says "Layers · 1 on"', /added this week \(from the page’s created date\)/.test(l3.legend) && /counts under each domain name/.test(l3.legend) && /Layers · 1 on/.test(l3.btn), { legend: l3.legend, btn: l3.btn });
+  await H.pressAt('.cst-tools [data-cst-act="layers"]');
+  await H.asleep();
   await H.shot('cn25-l3-added-recently');
   await lp.close();
 }
