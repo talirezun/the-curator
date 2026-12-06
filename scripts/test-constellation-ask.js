@@ -405,8 +405,10 @@ function badgesMatch(w, root) {
     '★ a page missing from the layout is never claimed unlinked (and ENIAC–Ada are linked)', [...un].join(','));
   ok(MM.unlinkedPaths(['entities/eniac.md', 'concepts/punched-card.md'], null).size === 0 && MM.unlinkedPaths(['entities/eniac.md'], LAYOUT).size === 0,
     'no layout, or one quoted page: nothing is claimed');
-  ok(/Sources · 3 quoted · 5 pages read for this answer/.test(words(thread.innerHTML)) && !thread.querySelector('[data-map-show]'),
-    'Sources\' head says "3 quoted · 5 pages read"; "Show on the map" is not offered while the map is open (gate c)');
+  // Amendment 6 §5: retired by name — "Sources · 3 quoted · 5 pages read for
+  // this answer" (the read count is the read row's now: "+ 2 more pages read").
+  ok(/Sources · 3 quoted/.test(words(thread.innerHTML)) && !/5 pages read for this answer/.test(words(thread.innerHTML)) && /2 more pages read, not quoted/.test(words(thread.innerHTML)) && !thread.querySelector('[data-map-show]'),
+    'Sources\' head says "Sources · 3 quoted", the read row "2 more pages read, not quoted"; no old "Show on the map" link');
 
   for (const t of ['light', 'still', 'full']) {
     w.stage.opts.onTierChange(t, 'test');
@@ -450,8 +452,8 @@ function badgesMatch(w, root) {
     '★ gate 4: Off says "Map is off · Turn on in Settings" where the button was (both modes)', offLine && offLine.outerHTML);
   offLine.querySelector('[data-map-turn-on]').click();
   ok(w.opened.some((o) => o.settings), 'its link opens Settings');
-  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 quoted · 5 pages read for this answer/.test(words(offHtml)) && !/Show on the map|not linked/.test(words(offHtml)),
-    '★ gate 1: Off, Sources say the SAME head as with the map ("3 quoted · 5 pages read"), and nothing about the map', words(offHtml).slice(0, 200));
+  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 quoted/.test(words(offHtml)) && /2 more pages read, not quoted/.test(words(offHtml)) && !/Show this answer on the map|not linked|stands alone/.test(words(offHtml)),
+    '★ gate 1: Off, Sources say the SAME head and read row as with the map ("3 quoted", "2 more pages read"), and nothing about the map', words(offHtml).slice(0, 200));
   // Amendment 6: retired by name — "★ gate a: Off, the quiet line is by the
   // Sources too" (`after` is retired; Q3: with the map Off the Sources ⓘ says
   // there is no stands-alone, views/chat.js) and "Off: apart from that head the
@@ -781,7 +783,8 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
 // ═════════════════════════════════════════════════════════════════════════
 {
   const W2 = await import(url('src/public/next/shared/constellation/model.js'));
-  ok(MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }) === 'Sources · 8 quoted · 6 pages read for this answer · 2 quoted from their titles only'
+  ok(MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }) === 'Sources · 8 quoted · 2 quoted from their titles only'
+    && MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2, streaming: true }) === 'Sources · 8 quoted so far · 6 pages read for this answer · 2 quoted from their titles only'
     && MM.mapHeadline({ hasAnswer: true, quoted: 8, read: 6, titleOnly: 2, atLeast: true }) === '6 pages read, 8 quoted · at least 2 quoted from their titles only',
     '★ R1: "pages read" is the server\'s count, never raised; a page quoted from the catalogue is said as quoted from its title', MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }));
   {
@@ -804,10 +807,10 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
     const head = words(w1.doc.getElementById('chat-thread').innerHTML);
     ok(/4 pages read, 3 quoted so far · 1 quoted from its title only/.test(midBand) && /4 pages read, 3 quoted · 1 quoted from its title only/.test(endBand),
       '★ R1: the same count mid-answer and settled — 4 read (the server\'s), never 5 — and the title-only page said', midBand + ' | ' + endBand);
-    ok(/Sources · 3 quoted · 4 pages read for this answer · 1 quoted from its title only/.test(head), '★ R1: Sources say the same', head.slice(0, 160));
+    ok(/Sources · 3 quoted · 1 quoted from its title only/.test(head), '★ R1: Sources say the same (the read count is the read row\'s)', head.slice(0, 160));
     w1.ctl.destroy();
   }
-  ok(MM.sourcesHeadWords({ quoted: 3, read: 50 }) === 'Sources · 3 quoted · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is');
+  ok(MM.sourcesHeadWords({ quoted: 3, read: 50, streaming: true }) === 'Sources · 3 quoted so far · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is (while streaming; settled, the read row says it)');
   // F4: the ⓘ says what happens next, true for each reason
   ok(/Plugged in/.test(W2.tierExplain({ tier: 'light', reason: 'battery' }).body[1]) && !/each time the map opens/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1])
     && /keeps the lighter level it measured/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1]), '★ F4: a remembered level is never "checked each time"; battery says plugging in brings it back');

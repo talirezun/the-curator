@@ -428,7 +428,9 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
   white-space: nowrap;
   text-overflow: ellipsis;
   font-size: var(--text-sm);
+  color: var(--text-3);
 }
+.chp-qline > [data-qline-to]:hover { color: var(--text); }
 
 @container ask (max-width: 639px) {
   .chp-head { padding: 14px 0 10px; }

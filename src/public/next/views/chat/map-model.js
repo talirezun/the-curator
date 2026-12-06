@@ -138,7 +138,10 @@ export function sourcesHeadWords(o) {
   const x = o || {};
   const quoted = countOk(x.quoted) ? x.quoted : 0;
   let s = 'Sources · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '');
-  if (countOk(x.read)) s += ' · ' + plural(x.read, 'page', 'pages') + ' read for this answer';
+  // Amendment 6 (ASK-5): a settled answer's read count is the read row's
+  // ("+ 42 more pages read, not quoted ›"); the head says "Sources · 8 quoted".
+  // While it streams there is no read row yet, so the head still says it.
+  if (x.streaming && countOk(x.read)) s += ' · ' + plural(x.read, 'page', 'pages') + ' read for this answer';
   const t = W.titleOnlyWords(x.titleOnly, x.atLeast);
   return s + (t ? ' · ' + t : '');
 }
