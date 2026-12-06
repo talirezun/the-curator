@@ -99,6 +99,8 @@ export function compileOutcomeEvent(result) {
     // fallback). Empty on a normal compile (v3.0.1-beta.27).
     warnings: r.warnings || [],
     ...spent,
+    // Keep your research (CN-26.1): only on a research page.
+    ...(r.research && typeof r.research === 'object' ? { research: r.research } : {}),
   };
 }
 
@@ -138,9 +140,19 @@ export function compileOutcomeEvent(result) {
  * `costUnknown` names WHICH of the three reasons applies
  * ('no-provider' | 'free-model' | 'no-price').
  */
+// Keep your research (CN-26.1): `shape` on both routes — 'full' (the default,
+// today's compile byte for byte) or 'research-page' (one page). Anything else 400.
+const SHAPES = ['full', 'research-page'];
+function shapeOf(v) {
+  if (v === undefined || v === null || v === '') return 'full';
+  return typeof v === 'string' && SHAPES.includes(v) ? v : null;
+}
+
 router.get('/estimate', async (req, res) => {
   const domain = typeof req.query.domain === 'string' ? req.query.domain : '';
   const conversationId = typeof req.query.conversationId === 'string' ? req.query.conversationId : '';
+  const shape = shapeOf(req.query.shape);
+  if (!shape) return res.status(400).json({ error: 'shape must be full or research-page' });
 
   if (!domain) return res.status(400).json({ error: 'domain is required' });
   if (!conversationId) return res.status(400).json({ error: 'conversationId is required' });
@@ -172,7 +184,9 @@ router.get('/estimate', async (req, res) => {
   }
 
   try {
-    const body = await estimateCompileCost(domain, conversationId);
+    const body = shape === 'full'
+      ? await estimateCompileCost(domain, conversationId)
+      : await estimateCompileCost(domain, conversationId, { shape });
     res.json({ ...body, runsOn: compileRunsOn(body) });
   } catch (err) {
     console.error('[compile] estimate error:', err);
@@ -182,6 +196,8 @@ router.get('/estimate', async (req, res) => {
 
 router.post('/conversation', async (req, res) => {
   const { domain, conversationId } = req.body || {};
+  const shape = shapeOf((req.body || {}).shape);
+  if (!shape) return res.status(400).json({ error: 'shape must be full or research-page' });
 
   if (!domain) return res.status(400).json({ error: 'domain is required' });
   if (!conversationId) return res.status(400).json({ error: 'conversationId is required' });
@@ -239,7 +255,7 @@ router.post('/conversation', async (req, res) => {
   try {
     const result = await compileConversation(domain, conversationId, ({ pct, message }) => {
       emit({ type: 'progress', pct, message });
-    });
+    }, shape === 'full' ? undefined : { shape });
 
     // Refusals (too-short conversation, not found) are not errors — they're
     // the normal "nothing to compile" outcome. Errors come from LLM failures.

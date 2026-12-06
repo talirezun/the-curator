@@ -14,7 +14,7 @@
  */
 
 import { localDateStamp } from './local-date.js';
-import { readdir } from 'fs/promises';
+import { readdir, readFile } from 'fs/promises';
 import { existsSync } from 'fs';
 import path from 'path';
 import crypto from 'node:crypto';
@@ -148,15 +148,59 @@ export async function precheckCompile(domain, conversationId, today = new Date()
  * spelled out so the model can distinguish "User said X" from "Assistant
  * replied Y" — important when extracting which insights came from where.
  */
-function formatTranscript(messages) {
+// ── KEEP YOUR RESEARCH (CN-26, 2026-12-06) ─────────────────────────────────
+// Two additions to the transcript, both from RECORDED, validated facts:
+//   · a question asked about pages selected on the map (a user message with
+//     `pinned`, chat.js) says so, with the pages as [[links]] — in BOTH shapes;
+//   · under the research-page shape, each answer lists the pages it quoted
+//     ("Pages quoted: [[…]]") — only its validated `citedPages` that are still on
+//     disk (`quoted.onDisk`), never a raw citation string.
+// A conversation with no pinned turn, compiled as `full`, is byte-identical.
+export const COMPILE_SHAPES = Object.freeze(['full', 'research-page']);
+const PAGE_PATH_RE = /^(entities|concepts|summaries)\/[^/\\]+\.md$/;
+/** A page path as the [[link]] a page writes: summaries keep their folder. */
+export function wikiLinkOf(p) {
+  const slug = p.split('/').pop().replace(/\.md$/, '');
+  return p.startsWith('summaries/') ? `[[summaries/${slug}]]` : `[[${slug}]]`;
+}
+function formatTranscript(messages, opts = {}) {
+  const research = opts.shape === 'research-page';
+  const onDisk = opts.quotedOnDisk instanceof Set ? opts.quotedOnDisk : null;
   return messages.map(m => {
     const role = m.role === 'user' ? 'User' : 'Assistant';
+    if (m.role === 'user' && m.pinned && Array.isArray(m.pinned.paths)) {
+      const paths = m.pinned.paths.filter((x) => typeof x === 'string' && PAGE_PATH_RE.test(x));
+      if (paths.length) {
+        return `${role} (asked about ${paths.length} page${paths.length === 1 ? '' : 's'} selected on the map: ${paths.map(wikiLinkOf).join(', ')}): ${m.content}`;
+      }
+    }
+    if (research && m.role === 'assistant' && Array.isArray(m.citedPages)) {
+      const quoted = [...new Set(m.citedPages.filter((x) => typeof x === 'string' && PAGE_PATH_RE.test(x) && (!onDisk || onDisk.has(x))))];
+      if (quoted.length) return `${role}: ${m.content}\n\nPages quoted: ${quoted.map(wikiLinkOf).join(', ')}`;
+    }
     return `${role}: ${m.content}`;
   }).join('\n\n');
 }
 
-export function buildCompilePrompt({ today, existingFiles, conversation, summaryPath, mode = 'full' }) {
-  const transcript = formatTranscript(conversation.messages);
+/**
+ * The pages a conversation's answers quoted (validated `citedPages` only, in
+ * first-quoted order), split into those still on disk and those gone. Read-only
+ * (existence checks). Shared by the compile and its estimate so both send the
+ * same transcript.
+ */
+export function quotedPages(domain, messages) {
+  const all = [];
+  for (const m of Array.isArray(messages) ? messages : []) {
+    if (!m || m.role !== 'assistant' || !Array.isArray(m.citedPages)) continue;
+    for (const p of m.citedPages) if (typeof p === 'string' && PAGE_PATH_RE.test(p) && !all.includes(p)) all.push(p);
+  }
+  const root = wikiPath(domain);
+  const onDisk = all.filter((p) => existsSync(path.join(root, ...p.split('/'))));
+  return { all, onDisk, gone: all.filter((p) => !onDisk.includes(p)) };
+}
+
+export function buildCompilePrompt({ today, existingFiles, conversation, summaryPath, mode = 'full', quotedOnDisk = null }) {
+  const transcript = formatTranscript(conversation.messages, { shape: mode === 'research-page' ? 'research-page' : 'full', quotedOnDisk });
   const entityFileList = existingFiles.entities.length
     ? existingFiles.entities.map(f => `  entities/${f}`).join('\n')
     : '  (none yet)';
@@ -169,12 +213,26 @@ export function buildCompilePrompt({ today, existingFiles, conversation, summary
   // summary page so the conversation is still captured (degraded but useful)
   // rather than the compile failing outright. Mirrors ingest's "reduce scope on
   // overflow" safety net. The page flows through the same writePage pipeline.
-  if (mode === 'summary-only') {
+  // `research-page` (CN-26.1, "One research page", chosen by the user) is THIS
+  // prompt with two honest changes: it does not claim "a previous attempt
+  // produced too much output" (none ran), and it asks for every page listed after
+  // "Pages quoted:" to be linked as written there ([[summaries/…]] keeps its
+  // folder). `summary-only` (the ladder's last rung) is byte-unchanged.
+  if (mode === 'summary-only' || mode === 'research-page') {
+    const research = mode === 'research-page';
+    const lead = research
+      ? `You are compiling a conversation into a persistent knowledge wiki as ONE research
+page. Produce ONLY a single summary page — do NOT create any entity or concept pages.`
+      : `You are compiling a conversation into a persistent knowledge wiki, but a previous
+attempt produced too much output. Produce ONLY a single summary page — do NOT
+create any entity or concept pages this time.`;
+    const researchRules = research
+      ? `\n- Link EVERY page listed after "Pages quoted:" in the conversation, writing the [[link]] exactly as it is written there.
+  Exception to the rule above: [[summaries/...]] keeps its prefix.`
+      : '';
     return `Today's date: ${today}
 
-You are compiling a conversation into a persistent knowledge wiki, but a previous
-attempt produced too much output. Produce ONLY a single summary page — do NOT
-create any entity or concept pages this time.
+${lead}
 
 --- CONVERSATION (title: "${conversation.title || 'untitled'}") ---
 ${transcript}
@@ -197,7 +255,7 @@ ${conceptFileList}
 Page body rules:
 - Do NOT include YAML frontmatter (--- blocks) — added automatically.
 - Include a "Tags: tag1, tag2" line.
-- Links: always [[page-name]] — NEVER [[concepts/x]] or [[entities/x]] (folder prefix forbidden).
+- Links: always [[page-name]] — NEVER [[concepts/x]] or [[entities/x]] (folder prefix forbidden).${researchRules}
 
 Return ONLY valid JSON in this exact shape (no markdown fences, no commentary):
 {
@@ -336,6 +394,38 @@ async function spentOf(totals) {
   return spentFromUsage(totals);
 }
 
+/** The targets of a page's [[links]] as written (no alias, no heading), trimmed. */
+function wikilinkTargetsOf(content) {
+  return [...String(content || '').matchAll(/\[\[([^\]|#\n]+?)(\|[^\]]+)?\]\]/g)].map((m) => m[1].trim());
+}
+
+/**
+ * What the saved research page links, read back off disk after the write
+ * (CN-26.1, k2 "Links the 8 quoted pages"): `linksTo` = the pages its [[links]]
+ * reach (the reader's rule: [[folder/slug]] that folder, a bare [[slug]] an
+ * entity or a concept); `notLinked` = every quoted page it does not link
+ * ('not-on-disk' when the page is gone, else 'not-linked') and every [[link]] it
+ * writes that reaches no page ('not-on-disk', `path` = the link as written).
+ */
+async function researchOutcome(domain, relPath, title, quoted) {
+  const root = wikiPath(domain);
+  let content = '';
+  try { content = await readFile(path.join(root, ...relPath.split('/')), 'utf8'); } catch { content = ''; }
+  const linksTo = [];
+  const notLinked = [];
+  for (const raw of [...new Set(wikilinkTargetsOf(content))]) {
+    const candidates = raw.includes('/') ? [raw.split('/').slice(0, 2).join('/') + '.md'] : [`entities/${raw}.md`, `concepts/${raw}.md`];
+    const hit = candidates.find((c) => PAGE_PATH_RE.test(c) && existsSync(path.join(root, ...c.split('/'))));
+    if (hit) { if (hit !== relPath && !linksTo.includes(hit)) linksTo.push(hit); }
+    else notLinked.push({ path: raw, reason: 'not-on-disk' });
+  }
+  for (const p of quoted ? quoted.all : []) {
+    if (linksTo.includes(p)) continue;
+    notLinked.push({ path: p, reason: quoted.gone.includes(p) ? 'not-on-disk' : 'not-linked' });
+  }
+  return { path: relPath, title, linksTo, notLinked };
+}
+
 export async function compileConversation(domain, conversationId, onProgress = () => {}, opts = {}) {
   const progress = (pct, message) => onProgress({ pct, message });
   // Test seam (v3.0.1-beta.27): allow injecting a fake LLM to exercise the
@@ -388,8 +478,16 @@ export async function compileConversation(domain, conversationId, onProgress = (
   //    (503/429/auth/network) surfaces immediately, so we never mask a real
   //    failure or burn retries on a provider outage. Output budget stays 65536;
   //    the concise/summary-only prompts naturally produce far less.
+  // KEEP YOUR RESEARCH (CN-26.1): `shape: 'research-page'` runs ONE rung, the
+  // research page (the summary-only prompt, said honestly) — a failure is the
+  // existing error and it never escalates to a larger mode. `full` (the
+  // default) is today's ladder, byte for byte.
+  const shape = opts.shape === 'research-page' ? 'research-page' : 'full';
+  const quoted = shape === 'research-page' ? quotedPages(domain, conversation.messages) : null;
   const warnings = [];
-  const ATTEMPTS = [
+  const ATTEMPTS = shape === 'research-page' ? [
+    { mode: 'research-page', pct: 20, msg: 'AI is writing one research page from the conversation…', note: null },
+  ] : [
     { mode: 'full', pct: 20, msg: 'AI is extracting knowledge from the conversation…', note: null },
     { mode: 'concise', pct: 30, msg: 'That was large — retrying with a more concise extraction…',
       note: 'The conversation was large, so it was compiled with a more concise extraction (fewer, broader pages).' },
@@ -410,7 +508,8 @@ export async function compileConversation(domain, conversationId, onProgress = (
         schema,
         // Note: the index is intentionally NOT passed to the prompt (Fix #1, see
         // buildCompilePrompt).
-        buildCompilePrompt({ today, existingFiles, conversation, summaryPath, mode: attempt.mode }),
+        buildCompilePrompt({ today, existingFiles, conversation, summaryPath, mode: attempt.mode,
+          ...(quoted ? { quotedOnDisk: new Set(quoted.onDisk) } : {}) }),
         65536,
         'json',
         (msg) => progress(attempt.pct, msg),
@@ -451,6 +550,14 @@ export async function compileConversation(domain, conversationId, onProgress = (
   if (!result) {
     // All attempts exhausted. Give COMPILE-SPECIFIC guidance — never ingest's
     // "split the PDF by chapter" (the user compiled a CONVERSATION, not a file).
+    if (lastErr && isOutputTokenLimit(lastErr) && shape === 'research-page') {
+      return await withSpent({
+        ok: false,
+        error: `This conversation is too large to save as one research page — the AI exceeded its output limit. ` +
+               `What to do: save a shorter conversation, or split this discussion into separate conversations by topic. ` +
+               `(This is an AI output-size limit, not a problem with The Curator or your data.)`,
+      });
+    }
     if (lastErr && isOutputTokenLimit(lastErr)) {
       return await withSpent({
         ok: false,
@@ -490,6 +597,25 @@ export async function compileConversation(domain, conversationId, onProgress = (
   //    refused the input). indexEntriesFrom uses this alignment to look up the
   //    LLM-supplied `page.summary` by the post-write canonical path, since
   //    writePage may have redirected (cross-folder dedup, hyphen normalisation).
+  // A research page is ONE page: the summary. Anything else the model returned
+  // is dropped and said (the pipeline never drops silently).
+  if (shape === 'research-page') {
+    const extra = result.pages.filter((pg) => pg.path !== summaryPath);
+    if (extra.length) {
+      warnings.push(`The AI also wrote ${extra.length} other page${extra.length === 1 ? '' : 's'} (${extra.slice(0, 3).map((pg) => pg.path).join(', ')}${extra.length > 3 ? ', …' : ''}); a research page is one page, so ${extra.length === 1 ? 'it was' : 'they were'} not saved.`);
+    }
+    result.pages = result.pages.filter((pg) => pg.path === summaryPath);
+    // Every quoted page still on disk is linked: the ones the model did not
+    // link are added, deterministically, under "Pages quoted" (outside the two
+    // summary link sections Health tidies), so the page joins its sources.
+    const page = result.pages[0];
+    const written = new Set(wikilinkTargetsOf(page.content));
+    const missingLinks = quoted.onDisk.filter((p) => !written.has(wikiLinkOf(p).slice(2, -2)));
+    if (missingLinks.length) {
+      page.content = String(page.content).replace(/\s*$/, '') + '\n\n## Pages quoted\n' + missingLinks.map((p) => `- ${wikiLinkOf(p)}`).join('\n') + '\n';
+    }
+  }
+
   progress(85, `Writing ${result.pages.length} pages to wiki…`);
   const canonicalPaths = [];
   const changes = [];
@@ -539,6 +665,15 @@ export async function compileConversation(domain, conversationId, onProgress = (
   const logEntry = `## [${localDateStamp()}] compile | ${compileTitle}\nFrom conversation: "${conversation.title || conversation.id}"\nPages created or updated:\n${pageList}\n`;
   await appendLog(domain, logEntry);
 
+  // The map places the new page soon (CN-26.1 / §6 Q3): ask the layout job for
+  // this domain first. A nudge, never a wait; nothing here can fail the compile.
+  try { (await import('./constellation-jobs.js')).requestLayout(domain); } catch { /* the map catches up on its own tick */ }
+
+  let research;
+  if (shape === 'research-page' && summaryCanonPath) {
+    research = await researchOutcome(domain, summaryCanonPath, compileTitle, quoted);
+  }
+
   progress(100, 'Done!');
   return {
     ok: true,
@@ -551,5 +686,8 @@ export async function compileConversation(domain, conversationId, onProgress = (
     // v3.67.0: what the compile actually cost, summed across every ladder
     // rung (spentFromUsage in src/brain/ai-run.js). Always present on success.
     spent: await spentOf(usage.totals),
+    // Keep your research (CN-26.1): what the research page links, read back off
+    // disk. Present only on a research page.
+    ...(research ? { research } : {}),
   };
 }
