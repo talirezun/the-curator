@@ -264,6 +264,42 @@ section('§10 a push that keeps failing adds at most ONE status commit (audit F7
   process.env.CURATOR_TEST_NO_COMPUTER_FILE = '1';
 }
 
+section('§10b every unfinished git state is a question for a person (re-audit R1)');
+{
+  A.use();
+  auto.__setAutoBackupDepsForTest(QUIET);
+  const gd = A.gitDir;
+  const head = gitA('rev-parse HEAD').trim();
+  const file = (n) => [() => writeFileSync(path.join(gd, n), head + '\n'), () => unlinkSync(path.join(gd, n))];
+  const dir = (n) => [() => mkdirSync(path.join(gd, n)), () => rmSync(path.join(gd, n), { recursive: true, force: true })];
+  const STATES = [
+    ['a stopped cherry-pick (CHERRY_PICK_HEAD)', ...file('CHERRY_PICK_HEAD')],
+    ['a stopped revert (REVERT_HEAD)', ...file('REVERT_HEAD')],
+    ['a stopped rebase (rebase-merge/)', ...dir('rebase-merge')],
+    ['a stopped rebase (rebase-apply/)', ...dir('rebase-apply')],
+    ['a bisect (BISECT_LOG)', ...file('BISECT_LOG')],
+    ['a detached HEAD', () => writeFileSync(path.join(gd, 'HEAD'), head + '\n'), () => writeFileSync(path.join(gd, 'HEAD'), 'ref: refs/heads/main\n')],
+  ];
+  let i = 0;
+  for (const [name, make, undo] of STATES) {
+    await auto.noteAutoBackupChanged(true); // a clean start: no pause
+    make();
+    writeFileSync(path.join(A.domains, 'd', 'wiki', 'r1-' + (i++) + '.md'), '# R1 ' + i + '\n');
+    const hb = gitA('rev-parse HEAD').trim();
+    const rb = remoteHead();
+    const o = await auto.runAutoBackupOnce();
+    ok(o && o.outcome === 'waiting-for-back-up-now', '★ ' + name + ': one tick → paused, never "sent"', JSON.stringify(o));
+    ok(gitA('rev-parse HEAD').trim() === hb && remoteHead() === rb, '★ ' + name + ': nothing committed, nothing pushed (GitHub unchanged)');
+    let err = null;
+    try { await sync.push(); } catch (e) { err = e; }
+    ok(err && err.curatorSyncCode === 'git-state-needs-person' && /Nothing was backed up/.test(err.message) && remoteHead() === rb,
+      '★ ' + name + ': Back up now refuses too, in a plain sentence, and sends nothing', err && err.message);
+    undo();
+  }
+  ok(sync.gitStateNeedsPerson() === false, 'back on main with nothing unfinished: not a question');
+  await auto.noteAutoBackupChanged(true);
+}
+
 section('§11 Disconnect turns automatic backup OFF (audit F7)');
 {
   const D = computer('d', 'dddd04', remote);

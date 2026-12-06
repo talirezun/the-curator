@@ -71,7 +71,8 @@ const defaultDeps = {
   configured: async () => { const { isConfigured } = await import('./sync.js'); return isConfigured(); },
   // A merge stopped part-way in the sync repository (sync.js's own predicate,
   // the one the C-10 need reads). Unknown → treated as stopped (fail-safe).
-  stoppedMerge: async () => { try { const { mergeInProgress } = await import('./sync.js'); return mergeInProgress(); } catch { return true; } },
+  // Re-audit R1: any unfinished git state (merge, cherry-pick, revert, rebase, bisect, a HEAD off main) pauses.
+  stoppedMerge: async () => { try { const { gitStateNeedsPerson } = await import('./sync.js'); return gitStateNeedsPerson(); } catch { return true; } },
   loadPause: async () => { const { getAutoBackupPause } = await import('./config.js'); return getAutoBackupPause(); },
   savePause: async (p) => { const { setAutoBackupPause } = await import('./config.js'); setAutoBackupPause(p); },
   // THE ONE CALL: push only. Never pull, never sync, never confirmDeletions.

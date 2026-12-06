@@ -3981,6 +3981,7 @@ export async function push(opts = {}) {
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
+  assertNoHandStartedGitOperation();
   // The remote commit the deletion guard assesses (audit M1), fetched before
   // anything here is touched: a fetch that fails (offline, no remembered
   // copy) then leaves the index and the folder exactly as they were.
@@ -4286,6 +4287,7 @@ export async function pull(opts = {}) {
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
+  assertNoHandStartedGitOperation();
   // Self-heal: see push() — keeps .gitignore current on installs configured
   // before a DOMAINS_GITIGNORE_RULES addition. Safe to run before the merge:
   // it only writes a config FILE, never touches a path the incoming merge
@@ -5281,6 +5283,44 @@ export const __testing = {
 /** A merge stopped part-way: MERGE_HEAD in the sync git dir (a stat, no git). */
 export function mergeInProgress() {
   try { return existsSync(path.join(currentGitDir(), 'MERGE_HEAD')); } catch { return false; }
+}
+
+/**
+ * v4.13.0 fix round 2 (re-audit R1): the sync repository is in a state only a
+ * PERSON should settle — a merge, cherry-pick, revert, rebase or bisect that
+ * stopped part-way, or a HEAD that is not the `main` branch. An automatic
+ * backup never commits or pushes over one (it pauses); an unreadable git
+ * folder counts as one (fail safe). Each state is a file git itself writes.
+ */
+const STATES_NEEDING_A_PERSON = Object.freeze([
+  ['MERGE_HEAD', 'a merge'], ['CHERRY_PICK_HEAD', 'a cherry-pick'], ['REVERT_HEAD', 'a revert'],
+  ['rebase-merge', 'a rebase'], ['rebase-apply', 'a rebase'], ['BISECT_LOG', 'a bisect'],
+]);
+export function gitStateNeedsPerson() {
+  try {
+    const d = currentGitDir();
+    for (const [f] of STATES_NEEDING_A_PERSON) if (existsSync(path.join(d, f))) return true;
+    return readFileSync(path.join(d, 'HEAD'), 'utf8').trim() !== 'ref: refs/heads/main';
+  } catch { return true; }
+}
+
+/**
+ * Back up now itself (re-audit R1, decided): a cherry-pick, revert, rebase or
+ * bisect started BY HAND in the sync repository, or a detached HEAD, is
+ * refused with a plain sentence — committing over one would send its conflict
+ * markers. A stopped MERGE is not refused here: it is the C-10 need "A backup
+ * stopped part-way", which a person's Back up now finishes (by design, kept).
+ */
+function assertNoHandStartedGitOperation() {
+  let d;
+  try { d = currentGitDir(); } catch { return; }
+  for (const [f, what] of STATES_NEEDING_A_PERSON) {
+    if (f === 'MERGE_HEAD') continue;
+    if (existsSync(path.join(d, f))) throw refusal('git-state-needs-person', 'Nothing was backed up: ' + what + ' was started by hand in the backup’s git folder and is not finished. Finish it or abort it in a terminal, then press Back up now.', { state: f });
+  }
+  let head = '';
+  try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { return; }
+  if (head && !head.startsWith('ref: ')) throw refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is not on a branch (a detached HEAD, set by hand). Check out main in a terminal, then press Back up now.', { state: 'detached-HEAD' });
 }
 
 /**
