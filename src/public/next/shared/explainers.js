@@ -1021,13 +1021,13 @@ const E = {
   'home.presence': {
     label: 'About who is working where',
     title: 'Who is working where',
-    lead: 'Which agent harnesses use your notes on this computer, and what your other computers saved.',
+    lead: 'Which agent harnesses use The Curator on this computer, and what your other computers saved.',
     points: [
       // H8 (fix round 2): "in use now" is defined here, the one place.
       { icon: 'agent', text: '**in use now**: it called The Curator here within ten minutes.' },
       // E2: the log's reach is this ⓘ's, never prose on the page.
       { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
-      { icon: 'computer', text: 'Other computers show only what they saved, as of their last backup.' },
+      { icon: 'computer', text: 'Other computers: what they saved and had open, as of their backup.' },
     ],
     guide: { key: 'home.presence', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },

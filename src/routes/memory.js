@@ -4292,6 +4292,9 @@ router.get('/:domain/:project/saves', async (req, res) => {
       const latestAt = Number.isFinite(p.currentAt) ? p.currentAt : null;
       return {
         stream: p.scope, machine: p.machine, computerKey: c.keyOf(p.machine), harnessId,
+        // The harness's display name, as each save carries it (an older stream's
+        // harness may have no save in the window: never the bare id on screen).
+        label: c.labelOf(harnessId, p.currentHarness),
         latestAt: latestAt === null ? null : new Date(latestAt).toISOString(),
         headline: p.currentHeadline,
         saves: r.saves.filter((s) => s.scope === p.scope && s.machine === p.machine).length,

@@ -34,7 +34,7 @@
  * "can't check here" says why in an ⓘ.
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -178,10 +178,13 @@ try {
   const sentenceOnly = await words('.hm-page .kit-op-status-text');
   step('h1 G2: the header says "last backup 4 days ago" (never "backed up"), the chip beside it the 15', /last backup 4 days ago/.test(sentenceOnly) && !/\bbacked up\b/.test(sentenceOnly) && /15 changes not backed up/.test(h.status), JSON.stringify({ sentenceOnly, status: h.status }));
   step('h1 D5: the Backup need says what it counts — "15 changes not backed up · the oldest is 4 days old"', h.needs.some((n) => /15 changes not backed up · the oldest is 4 days old/.test(n)), JSON.stringify(h.needs));
-  step('h1 G6: MacBook Pro "as of its last backup, 20 min ago"', /MacBook Pro/.test(h.other) && /as of its last backup, 20 min ago/.test(h.other), h.other);
+  // v4.13.0 (N-5, §2 AS_OF_BACKUP): "as of its backup ‹age›".
+  step('h1 G6: MacBook Pro "as of its backup 20 min ago"', /MacBook Pro/.test(h.other) && /as of its backup 20 min ago/.test(h.other), h.other);
   step('h1 H1: MacBook Pro’s node says "1 newer save waiting on GitHub · Back up now brings it in"', /1 newer save waiting on GitHub · Back up now brings it in/.test(h.other), h.other);
-  step('h1 H8/E1: the newer notes are folded into ONE Backup row with Back up now — no "saved newer notes" row of its own', !h.needs.some((n) => /saved newer notes/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer notes/.test(n) && /Back up now$/.test(n)), JSON.stringify(h.needs));
-  step('h1 E3: the Claude app chip reads "CA"', /CA\s*Claude app/.test(h.here), h.here);
+  step('h1 H8/E1: the newer handoffs are folded into ONE Backup row with Back up now — no "saved newer handoffs" row of its own', !h.needs.some((n) => /saved newer (notes|handoffs)/.test(n)) && h.needs.some((n) => /Back up now also brings in MacBook Pro’s newer handoffs/.test(n) && /Back up now$/.test(n)), JSON.stringify(h.needs));
+  // v4.13.0 (N-6) retires E3's "CA chat chip": the Claude app is ONE row (its Code tab; its chat a
+  // sub-line, never its own chip). In this world its only use is chat, so it is named once, set up later.
+  step('h1 N-6 (was E3): the Claude app is named ONCE on Home — never a chat chip of its own', (h.here.match(/Claude app/g) || []).length === 1, h.here);
   step('h1 E2: no "log covers less than 14 days" footnote', !/covers less than 14 days/.test(h.body));
   step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
@@ -197,9 +200,9 @@ try {
       line: ((document.querySelector('.hm-pc-link') || {}).textContent || '').replace(/\s+/g, ' ') };
   });
   const rb = await railBadge();
-  step('h1 Q0: Home’s chip says "◆ 15 changes not backed up · Back up now" (a need: stale changes), Back up now secondary', one.chip === 15 && one.chipState === 'needs-you' && /15 changes not backed up\s*Back up now/.test(one.chipWords) && one.secondary, JSON.stringify(one));
+  step('h1 Q0: Home’s chip says "◆ 15 changes not backed up · Back up now" (a need: stale changes), Back up now secondary', one.chip === 15 && one.chipState === 'needs-you' && /15 changes not backed up\s*(automatic backup is off on this computer\s*)?Back up now/.test(one.chipWords) && one.secondary, JSON.stringify(one));
   step('h1 Q0: the rail draws ◆ for the need, and its tooltip says the same 15', rb.state === 'needs-you' && /15 changes not backed up yet/.test(rb.tip), JSON.stringify(rb));
-  step('h1 Q0: "Your backup" says the same 15', /15 changes waiting/.test(one.line), one.line);
+  step('h1 Q0: "Your backup" says the same 15', /15 changes (from this computer )?waiting/.test(one.line), one.line);
   // Q4: the ⓘ of the other computer travels with its "as of" words.
   const tipGeo = await page.evaluate(() => {
     const w = document.querySelector('.hm-presence .hm-pc-node:not(.is-here) .hm-pc-asof-wrap');
@@ -497,7 +500,7 @@ try {
   step('R2: after Back up now no "newer save waiting on GitHub" is left on the other computer’s node', !after.waiting, JSON.stringify(after));
   step('Q0 (a): a fresh change, no need → Home’s chip is the GREY waiting chip, and no row tagged Backup in Needs you', a.state === 'waiting' && a.chip > 0 && a.needs === 0, JSON.stringify(a));
   step('Q0 (a): the rail draws a GREY count — the same number as the chip — never ◆, never amber', ar.state === 'waiting' && Number(ar.text) === a.chip && !/needs-you/.test(ar.state || ''), JSON.stringify({ ar, chip: a.chip }));
-  step('Q0 (a): "Your backup" says the same number', new RegExp('\\b' + a.chip + ' changes? waiting').test(a.line), a.line);
+  step('Q0 (a): "Your backup" says the same number', new RegExp('\\b' + a.chip + ' changes? (from this computer )?waiting').test(a.line), a.line);
   await shot('h3-home-pending');
   await shotRail('rail-a-pending');
   await go('sync', backupReady);
@@ -608,8 +611,27 @@ try {
   // stub process list), Codex in use now, Night Sky's Health choices snoozed
   // here, MacBook Pro's file saying it backs up automatically.
   const SCREEN_TEXT = {};
+  // ONE optional need, made the way a person meets one: a page named the same
+  // in two folders of Night Sky is a Health choice; the free local scan
+  // records it (as e2e-home does). The world's own snooze entry for Night
+  // Sky (world.mjs §9, count 3) no longer matches the count (1), so the need
+  // is BACK (its fingerprint differs) — then it is snoozed by a real press.
+  {
+    const ent = path.join(W.ws.domains, 'night-sky', 'wiki', 'entities');
+    const first = readdirSync(ent).filter((f) => f.endsWith('.md')).sort()[0];
+    writeFileSync(path.join(W.ws.domains, 'night-sky', 'wiki', 'concepts', first), readFileSync(path.join(ent, first)));
+    await fetch(origin + '/api/health/night-sky').catch(() => null);
+  }
   await setPro(false);
   await go('home', homeReady);
+  const nightRow = '.hm-need[data-need="you:night-sky"]';
+  step('m1 N-8: a changed need comes back early — Night Sky’s choice (now 1, snoozed at 3) is in Needs you with "Not now · back in 3 days"',
+    await page.evaluate((s) => !!document.querySelector(s) && /Not now · back in 3 days/.test(document.querySelector(s).textContent), nightRow));
+  if (await page.evaluate((s) => !!document.querySelector(s + ' [data-hm-act="snooze"]'), nightRow)) {
+    await pressAt(nightRow + ' [data-hm-act="snooze"]');
+    await until('the row left the count', (s) => !document.querySelector(s) && !!document.querySelector('.hm-snoozed'), nightRow, 15000).catch(() => null);
+    await delay(600);
+  }
   const m1 = await page.evaluate(() => ({
     presence: ((document.querySelector('.hm-presence') || {}).textContent || '').replace(/\s+/g, ' '),
     snoozed: ((document.querySelector('.hm-snoozed') || {}).textContent || '').replace(/\s+/g, ' '),
@@ -652,7 +674,8 @@ try {
   await shot('m6-what-they-read');
   await pressAt('#rd-row-brief');
   await until('the brief reader', () => !!document.querySelector('#reader-root [data-rd-dr="brief-edit"]'), null, 10000);
-  SCREEN_TEXT.briefDrawer = await words('#reader-root');
+  // The brief is the person's own document (data): only the drawer's chrome is the app's.
+  SCREEN_TEXT.briefDrawer = await page.evaluate(() => { const r = document.querySelector('#reader-root'); const c = r.cloneNode(true); c.querySelectorAll('.kit-drawer-body .md, .kit-drawer-body .mem-reader-doc, .kit-drawer-body article, .rd-doc').forEach((x) => x.remove()); return c.textContent.replace(/\s+/g, ' '); });
   await pressAt('#reader-root [data-rd-dr="brief-edit"]');
   await until('the editor', () => !!document.querySelector('#reader-root textarea'), null, 10000);
   await delay(500);

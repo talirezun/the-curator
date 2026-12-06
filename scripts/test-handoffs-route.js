@@ -98,6 +98,8 @@ section('§1 saves');
   const legacy = b.streams.find((s) => s.stream === 'session-2026-12-03-x');
   ok(legacy && legacy.harnessId === 'claude-code' && legacy.role === 'older', '★ a legacy session-* stream groups by its journal harness (display only), role older', JSON.stringify(legacy));
   const cc = b.streams.find((s) => s.stream === 'claude-code');
+  // Integration (k4): a stream says its harness's display name — an older stream's harness may have no save in the window.
+  ok(legacy && legacy.label === 'Claude Code' && b.streams.every((s) => typeof s.label === 'string' && s.label && s.label !== s.harnessId), 'every stream carries its harness’s display name (never the bare id)', JSON.stringify(b.streams.map((s) => [s.harnessId, s.label])));
   ok(cc && cc.role === 'latest' && cc.saves === 4 && cc.headline === 'cc an hour ago' && cc.computerKey === 'install:a1b2c3', 'the claude-code stream is that harness’s latest', JSON.stringify(cc));
   ok(b.saves.every((s) => s.rowId === null), 'rowId only for a save made on THIS computer (none here)');
   ok(b.saves.every((s) => !('text' in s)), 'the list carries no handoff text');

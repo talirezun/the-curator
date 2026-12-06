@@ -2821,8 +2821,11 @@ export function olderHandoffsModel(resp, o = {}) {
   const streams = r && Array.isArray(r.streams) ? r.streams.filter((x) => x && x.role === 'older' && isStr(x.stream)) : [];
   const now = Number.isFinite(o.now) ? o.now : Date.now();
   const groups = new Map();
+  // §1.9's streams carry no label: a stream is named by its saves' label for
+  // that harness (never the bare id, "claude-code" — integration finding k4).
+  const labelOf = new Map((Array.isArray(r && r.saves) ? r.saves : []).filter((v) => v && isStr(v.harnessId) && isStr(v.label)).map((v) => [v.harnessId, v.label]));
   for (const x of streams.slice().sort((a, b) => (Date.parse(b.latestAt) || 0) - (Date.parse(a.latestAt) || 0))) {
-    const who = saveWho(x);
+    const who = saveWho(isStr(x.label) ? x : { ...x, label: labelOf.get(x.harnessId) });
     if (!groups.has(who)) groups.set(who, []);
     const here = typeof o.isHere === 'function' && isStr(x.machine) ? !!o.isHere(x.machine) : false;
     const comp = here ? (isStr(o.hereName) ? o.hereName : 'this computer') : (typeof o.machineName === 'function' && isStr(x.machine) ? o.machineName(x.machine) : x.machine || '');
