@@ -410,7 +410,7 @@ try {
       ok('a hostile work-stream name is ESCAPED in the question line', titleLine.includes('&lt;img src=x onerror=alert(1)&gt;') && !/<img/.test(titleLine), titleLine);
     }
     ok('...says the consequence in one line', html.includes(V.WS_DELETE_CONSEQUENCE));
-    ok('...shows the name to type as visible text', /These notes are saved under the name <code class="mem-wsdel-name[^"]*">main<\/code>\. Type it to confirm:/.test(html), html);
+    ok('...shows the name to type as visible text', /These handoffs are saved under the name <code class="mem-wsdel-name[^"]*">main<\/code>\. Type it to confirm:/.test(html), html);
     ok('...and the confirm button says what it does', /id="mem-ws-del-go"[^>]*>Delete these handoffs</.test(html));
     ok('...lists each machine copy with its headline and age', html.includes('laptop-b') && html.includes('Theirs')
       && html.includes('saved 1 hr ago') && html.includes('saved 2 days ago'), html);

@@ -241,7 +241,7 @@ export function wsDeleteCardHtml(del, nowMs = Date.now()) {
       (savedBy ? '<div class="mem-wsdel-body mem-wsdel-savedby">' + escapeHtml(savedBy) + '</div>' : '') +
       '<div class="mem-wsdel-body">' + escapeHtml(WS_DELETE_CONSEQUENCE) + '</div>' +
       what + warn + where +
-      '<label class="mem-wsdel-label" for="mem-ws-del-input">These notes are saved under the name ' +
+      '<label class="mem-wsdel-label" for="mem-ws-del-input">These handoffs are saved under the name ' +
         '<code class="mem-wsdel-name mem-wsdel-copyable">' + escapeHtml(scope) + '</code>. Type it to confirm:</label>' +
       '<input class="mem-wsdel-input" id="mem-ws-del-input" type="text" autocomplete="off" spellcheck="false" value="' +
         escapeHtml(del.confirmText || '') + '"' + (busy ? ' disabled' : '') + ' />' +

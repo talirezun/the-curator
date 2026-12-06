@@ -1251,7 +1251,8 @@ refusal.
   each document's role and size, and the reading budget) and an AI arm (the same inputs plus each
   document's opening lines, never a whole document, through the one build-lane model). Neither
   writes anything — the owner reviews the proposal and applies it through the same `PATCH`
-  routes a hand-set flag uses.
+  routes a hand-set flag uses. Since v4.13.0 the app offers the free arm only, as **Fit them to the
+  budget** in What they read's **Foundational documents** drawer (a preview, then **Apply**).
 - **A refresh needs a source: a checkout here, or a recorded GitHub repository** (the remote arm
   shipped in v3.63.0 — see [Mirroring from GitHub](#mirroring-from-github-when-the-checkout-is-not-here-v3630)).
   A project with neither is refused on both arms, with a reason for each. What is still not there: a
@@ -1942,7 +1943,7 @@ what that measurement's own *"shape rather than a measured constant"* caveat ant
 **There is an in-app view.** The **Projects** rail item (until v4.3.0 *Context*, the page *Project
 context*) renders the store — every project's canonical documents, its brief, its handoffs and its
 journal, browsable without an MCP client at all — and opens on the project written to most recently.
-**Since v4.3.0 it is one header with a status sentence and tabs — Next session · Agent harnesses · What they read (Now · Agents · Starting kit, with
+**Since v4.3.0 it is one header with a status sentence and tabs — since v4.13.0 Handoffs · Agent harnesses · What they read (Next session · Agent harnesses · What they read from round 3 to v4.12.x; Now · Agents · Starting kit, with
 History · Budget · Computers in Pro, before round 3) — and the numbered steps described below are the page as it was
 from v3.55.0 to v4.2.x**, kept here as the design record; the current screen, word for word, is
 [the user guide's Projects chapter](user-guide.md#project-context--what-the-screen-shows). The **Domains** view carries
@@ -2857,6 +2858,17 @@ different facts and stay different.
 
 **It reports and never blocks.** A meter that could refuse a session would be the enforcement the
 fail-safe rule forbids.
+
+**Which app started the bridge (v4.13.0).** The session line may also carry `app`: the allow-listed
+harness id of the first app or command found among the bridge's parent processes (for example
+`claude-desktop`, `claude-code`, `cursor`), else `other`, and absent when it could not be told —
+read once at bridge start with an argument-only `ps`, never delaying a reply, never a raw
+process name. Nothing in the MCP server branches on it. The app uses it to credit a session to the
+right row on screen: a Claude Code session started by the Claude app is the **Claude app** row
+(its Code tab). The app also reads this computer's running bridges (read-only, from the process
+list) to say a harness is **open now** while its connection runs, before it has asked anything;
+another computer is never live — it is only *as of its backup*. Like the rest of the log, it is
+machine-local and never synced.
 
 **Where it appears.** `my-curator doctor` prints it in the terminal,
 `scripts/measure-harness.js` prints it as a matrix row per harness,
