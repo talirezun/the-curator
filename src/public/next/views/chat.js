@@ -5228,8 +5228,7 @@ function renderComposerHtml(active) {
         '<span><code>' + escapeHtml(state.buildModelId) + '</code> is no longer offered by its ' +
         'provider. Chat falls back rather than failing, and every answer names the model that ' +
         'actually ran.</span>' +
-        '<button type="button" class="btn btn-secondary btn-xs" id="chat-model-gone-settings">' +
-        'Open Settings</button>' +
+        button({ kind: 'secondary', size: 'sm', label: 'Open Settings', id: 'chat-model-gone-settings' }) +
       '</div>'
     : '';
 

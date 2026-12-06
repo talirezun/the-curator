@@ -75,10 +75,10 @@ export function chatHeadHtml(o) {
 export function qlineHtml(q) {
   if (!q) return '<p class="chp-qline" id="chat-qline" hidden></p>';
   const n = Number.isInteger(q.n) && q.n > 0 ? q.n : 1;
+  // a kit link: it only moves the view to the question (the view routes it)
   return '<p class="chp-qline" id="chat-qline">' +
-    '<button type="button" class="chp-qline-btn" data-qline-to="' + escapeHtml(String(q.index == null ? '' : q.index)) + '"' +
-      ' aria-label="' + escapeHtml('Go to question ' + n + ': ' + q.text) + '">' +
-      '<span aria-hidden="true">↑ Q' + n + ' · </span><span class="chp-qline-text">' + escapeHtml(q.text) + '</span></button></p>';
+    linkButton({ label: '↑ Q' + n + ' · ' + q.text, attrs: { 'data-qline-to': String(q.index == null ? '' : q.index), 'aria-label': 'Go to question ' + n + ': ' + q.text } }) +
+  '</p>';
 }
 
 /**
@@ -306,7 +306,7 @@ export function mapHeadHtml(o) {
   // The band is three rows (ASK, map chrome): the kicker and headline with the
   // buttons, then the question picker; the stage's tool bar is the third.
   return '<header class="chp-map-head">' +
-      '<div class="chp-map-row">' +
+      '<div class="chp-map-band-top">' +
         '<div class="chp-map-titles">' +
           '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
           (connect ? sw : '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + '</p>') +
@@ -386,7 +386,7 @@ export function mapPanelHtml(o) {
   if (!x.sourcesHtml) return '';
   const n = Number.isInteger(x.count) && x.count >= 0 ? x.count : null;
   if (x.hidden) {
-    return '<aside class="chp-map-panel chp-map-panel-tab" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' +
+    return '<aside class="chp-map-panel chp-map-panel-min" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' +
       button({ kind: 'secondary', size: 'sm', label: 'Sources' + (n !== null ? ' · ' + n : ''), id: 'chat-map-list-show', attrs: { 'aria-expanded': 'false' } }) +
     '</aside>';
   }

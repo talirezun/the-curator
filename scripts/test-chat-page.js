@@ -32,6 +32,7 @@
  *
  * Every guard here is proven by mutation (CONTRACT-chat-v4's build report).
  */
+import { loadAnswerModules } from './test-helpers/answer-modules.js';
 import './test-helpers/net-globals.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -44,22 +45,15 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHAT = readFileSync(join(ROOT, 'src/public/next/views/chat.js'), 'utf8');
 const M = await import('../src/public/next/views/chat/model.js');
 const P = await import('../src/public/next/views/chat/page.js');
+const BTN = await import('../src/public/next/shared/button.js');
+const SAVE = await import('../src/public/next/views/chat/save-menu.js');
 const LIST = await import('../src/public/next/views/chat-list.js');
 // THE REAL ANSWER RENDERER (shared/answer.js over shared/markdown.js), loaded
 // from source: markdown.js imports app.js for one icon, stubbed — the loader
 // scripts/test-next-answer.js and test-next-chat-streaming.js use.
-const A = (() => {
-  const md = readFileSync(join(ROOT, 'src/public/next/shared/markdown.js'), 'utf8');
-  const mdImp = /^import\s+\{\s*icon\s*\}\s+from\s+'\.\.\/app\.js';\s*$/m;
-  if (!mdImp.test(md)) throw new Error('markdown.js import changed — update this loader');
-  const MD = new Function('icon', md.replace(mdImp, '').replace(/^export\s+/gm, '') +
-    '\nreturn { renderMarkdown, escHtml, splitCitationParts };')(() => '<svg data-icon="dot"></svg>');
-  const an = readFileSync(join(ROOT, 'src/public/next/shared/answer.js'), 'utf8');
-  const anImp = /^import\s+\{\s*renderMarkdown,\s*escHtml,\s*splitCitationParts\s*\}\s+from\s+'\.\/markdown\.js';\s*$/m;
-  if (!anImp.test(an)) throw new Error('answer.js import changed — update this loader');
-  return new Function('renderMarkdown', 'escHtml', 'splitCitationParts', an.replace(anImp, '').replace(/^export\s+/gm, '') +
-    '\nreturn { renderAnswer, sourcesHtml, sourceByNumber };')(MD.renderMarkdown, MD.escHtml, MD.splitCitationParts);
-})();
+// Amendment 6: shared/answer.js imports the kit table — the real modules
+// load through H's resolve hook (test-helpers/answer-modules.js).
+const { A } = await loadAnswerModules();
 const { formatUsdHonest } = await import('../src/public/next/shared/format-usd.js');
 const { fmtTokens } = await import('../src/public/next/shared/format.js');
 const { identitySlotClass } = await import('../src/public/next/shared/sidebar.js');
@@ -244,25 +238,30 @@ section('§2 NEVER-HIDE over the REAL thread paint, both modes');
   ok(/Gemini is having problems on its side right now/.test(sw) && /The stub provider is down/.test(sw), '★ Simple: a provider error, in full, with its detail');
   ok(/One page was renamed to match an existing one\./.test(sw) && /Spent \$0\.0040/.test(sw), '★ Simple: Save to wiki\'s outcome, its warning and its spend');
   ok(/cannot be compiled/.test(sw), '★ Simple: Save to wiki\'s refusal');
-  ok(/A matching page did not fit this answer/.test(sw) && /Read 19 pages\. A page that matched this question better/.test(sw), '★ Simple: a budget that cost this answer a page is said');
-  ok((simple.match(/data-copy-msg="\d+"[^>]*aria-label="Copy answer"/g) || []).length === 4, 'Simple: Copy on every answer');
-  ok((simple.match(/data-reask="\d+"/g) || []).length === 5, 'Simple: Ask again on every answer and on the failure');
-  ok((simple.match(/data-source-n="\d"/g) || []).length === 4 && /class="page-chip-label">Analytical Engine</.test(simple), 'Simple: sources as page-title chips');
-  ok(!/in 14,280|What was read|page-chip-meta|3\.8 s/.test(simple), '★ Simple has NO tokens, NO time, NO paths, NO "What was read" (Pro detail)');
-  // The visible words: a closed disclosure's panel (the token breakdown behind
-  // the cost) is hidden until pressed, so it is left out here.
-  const pw = words(pro.replace(/<div class="chat-cost-panel"[^>]*hidden>[^<]*<\/div>/g, ''));
-  ok(/\$0\.0021 · Flash Lite 3\.5 · in 14,280 · out 310 · cached 9,900 · 3\.8 s · Copy/.test(pw), '★ Pro: model · in / out / cached tokens · time, per answer', pw.slice(pw.indexOf('Sources'), pw.indexOf('Sources') + 400));
-  ok(/class="page-chip-meta">entity/.test(pro) && /concepts\/punched-card\.md/.test(pro), '★ Pro: each source\'s page type and path');
-  ok(/What was read for this answer/.test(pw) && /Page text · asked as an explanation/.test(pw) && /98% of 60,000/.test(pw) && /21% of 12,000/.test(pw),
-    '★ Pro: the "What was read" table, against the 60,000 and 12,000 budgets');
-  ok((pro.match(/data-kit-table="chat-read-/g) || []).length === 1, 'the table is drawn only for the answer that has a record (nothing invented)');
+  // Amendment 6 (ASK-16): the left-out line is ON the face (the read row's
+  // second line) in both modes, the uncounted words when the record has no count.
+  ok(/17 more pages read, not quoted/.test(sw) && /A page that matched was left out for space/.test(sw), '★ Simple: a budget that cost this answer a page is said on the read row');
+  ok((simple.match(/data-ans-copy="\d+"/g) || []).length === 4, 'Simple: Copy on every answer (the action row)');
+  ok((simple.match(/data-ans-reask="\d+"/g) || []).length === 5, 'Simple: Ask again… on every answer and on the failure');
+  ok((simple.match(/data-src-row="\d"/g) || []).length === 4 && /class="answer-src-title"[^>]*>Analytical Engine</.test(simple), 'Simple: Sources as one-line rows, by title');
+  { const m = /in 14,280|What was read for this answer|3\.8 s|>concepts\/punched-card\.md<|answer-src-kind/.exec(simple);
+    ok(!m, '★ Simple has NO tokens, NO time, NO paths, NO kind column, NO read table', m && simple.slice(Math.max(0, m.index - 200), m.index + 60)); }
+  // Retired by name (Amendment 6 §5): "Simple: sources as page-title chips",
+  // "★ Pro: model · in / out / cached tokens · time, per answer" (tokens are
+  // the drawer's), "★ Pro: each source's page type and path" (no path on the
+  // face), "★ Pro: the "What was read" table, against the 60,000 and 12,000
+  // budgets" and "the table is drawn only for the answer that has a record"
+  // (the read table left the thread for the drawer).
+  const pw = words(pro);
+  ok(/Flash Lite 3\.5 · 3\.8 s · \$0\.0021/.test(pw), '★ Pro: the action row says model · time · cost (tokens are the drawer\'s)', pw.slice(0, 600));
+  ok(/class="answer-src-kind">entity</.test(pro) && !/>concepts\/punched-card\.md</.test(pro), '★ Pro: each source\'s kind as a column, and no path on the face');
+  ok(!/data-kit-table="chat-read-/.test(pro) && !/data-kit-table="chat-read-/.test(simple), '★ the read table is in neither mode\'s thread (the drawer holds it)');
 
   // THE GUARD CAN FIRE: a notice planted in Pro only is found.
   const planted = pro.replace('</div></div>', '</div><div class="kit-notice kit-notice-attention" role="status"><p class="kit-notice-title">Planted only in Pro</p></div></div>');
   ok(planted !== pro && pageParityFaults({ simpleTabs: { thread: simple }, proTabs: { thread: planted } }).some((f) => /Planted only in Pro/.test(f)),
     'CONTROL: a protected notice only Pro draws IS reported (the parity guard is not blind)');
-  const dropCost = simple.replace(/<span class="chp-foot-item" data-never-pro>[\s\S]*?<\/span><span class="chp-sep"/g, '<span class="chp-sep"');
+  const dropCost = simple.replace(/<span class="answer-cost-fig" data-never-pro>[\s\S]*?<\/span>/g, '');
   ok(pageParityFaults({ simpleTabs: { thread: dropCost }, proTabs: { thread: pro } }).length > 0,
     'CONTROL: a Simple render that drops a cost IS reported');
 }
@@ -282,15 +281,15 @@ function paintMain(over = {}, pro = false) {
   const src = 'let myMountToken = 1;\n' +
     ['COMPILE_MIN_USER_MESSAGES', 'CHAT_INFO', 'PROMPT_HISTORY_MESSAGES'].map((n) => extractConst(CHAT, n)).join('\n') + '\n' +
     ['renderCompileButtonHtml', 'compileTurnCounts', 'compileCaptionText', 'compileControlHtml', 'activeConversationRow',
-      'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
+      'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'questionLineFor', 'chatHeadModel', 'renderMain'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn renderMain;';
   new Function('document', 'state', 'isCurrentMount', 'setMain', 'escapeHtml', 'icon', 'renderViewHeader', 'gatedLoader', 'bootGate',
     'emptyCard', 'navigate', 'renderComposerHtml', 'wireComposer', 'renderThreadOnly', 'tickAgesNow', 'startCompile',
     'reportAsyncActionFailure', 'onThreadCitationClick', 'identitySlotClass', 'ageWordsFor', 'explainerHtml',
-    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', src)(
+    'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', 'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts', src)(
     { getElementById: () => null }, state, () => true, (h) => { html = h; }, esc, icon, renderViewHeader, () => '', null,
     () => '', () => {}, () => '<div class="composer-stub"></div>', () => {}, () => {}, () => 0, () => {}, () => {}, () => {},
-    identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, M.proHeadSentence, fmtTokens)(1);
+    identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, M.proHeadSentence, fmtTokens, M.proHeadLine, BTN.infoTip, SAVE.saveTriggerHtml, null, null, () => {})(1);
   return html;
 }
 {
@@ -301,13 +300,22 @@ function paintMain(over = {}, pro = false) {
     const p = paintMain(fx, true);
     const f = pageParityFaults({ simpleTabs: { head: s }, proTabs: { head: p } });
     ok(f.length === 0, '★ head parity' + (fx.compileKeyLineHtml ? ' (no key: the run line is never Pro-only)' : ''), f.join('\n'));
-    ok(/>Save to wiki</.test(s) && /class="btn btn-ai /.test(s), 'Simple: Save to wiki, a paid action\'s button');
+    // Amendment 6 (ASK-2): retired by name — "Simple: Save to wiki, a paid
+    // action's button" (the .btn-ai pill). Save ▾ is a kit secondary that opens
+    // the menu; no key is said INSIDE the menu (scripts/test-ask-save-menu.js).
+    ok(/id="chat-compile-btn"[^>]*data-save-trigger/.test(s) && /data-kit-btn="secondary"[^>]*id="chat-compile-btn"|id="chat-compile-btn"[^>]*data-kit-btn="secondary"/.test(s) && !/btn-ai/.test(s),
+      'Simple: Save ▾, a kit secondary button (no .btn-ai pill)');
   }
   const s = paintMain({}, false);
   const p = paintMain({}, true);
-  ok(/class="kit-op-title">How do retries usually fail\?</.test(s) && /<span>Articles<\/span>/.test(s), 'Simple: the title and the domain');
-  ok(!/kit-op-status/.test(s) && /class="kit-op-status">1 question and 1 answer[^<]*; the last answer read 19 pages\. About [^<]+ tokens of conversation go with the next question \(id conv…\)\.</.test(p),
-    '★ Pro adds its status in SENTENCES (counts, about, token estimate; audit minor 6)', (/class="kit-op-status">[^<]*/.exec(p) || [''])[0]);
+  ok(/class="kit-op-title"[^>]*>How do retries usually fail\?</.test(s) && /<span>Articles<\/span>/.test(s), 'Simple: the title and the domain');
+  // ASK-14: retired by name — "★ Pro adds its status in SENTENCES (counts,
+  // about, token estimate; audit minor 6)". Pro's ONE meta line in plain words.
+  ok(!/kit-op-status/.test(s) && /class="kit-op-status">1 question · [^<]*· about [^<]+ tokens of this chat go with your next question</.test(p) &&
+    !/last answer read|\(id /.test((/class="kit-op-status">[^<]*/.exec(p) || [''])[0]),
+    '★ Pro adds ONE meta line: questions · started · tokens (no "last answer read", no id)', (/class="kit-op-status">[^<]*/.exec(p) || [''])[0]);
+  ok(/data-explainer="chat\.page"/.test(s) && /data-kit-tip-more[^>]*data-ask-more|data-ask-more[^>]*data-kit-tip-more/.test(s) && /data-tip-bound/.test(s),
+    '★ Ask\'s ⓘ after the title: the kit toggletip with "More about Ask ›", kept in the column (data-tip-bound)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -322,20 +330,27 @@ function composer(over = {}) {
   }, over);
   const D = DEPS.simple;
   return new Function('escapeHtml', 'icon', 'state', 'quietLineHtml', 'quietLineText', 'typicalAnswerRange', 'messageCostUsd', 'resolveChatModel',
-    'modelDisplayLabel', 'providerDisplayLabel',
+    'modelDisplayLabel', 'providerDisplayLabel', 'button',
     ['composerPrimaryButtonHtml', 'nextAnswerModel', 'nextAnswerPriceRange', 'composerQuietText', 'renderComposerHtml'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn { renderComposerHtml, composerQuietText, nextAnswerModel };')(
-    esc, icon, state, P.quietLineHtml, M.quietLineText, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel, D.lifted.modelDisplayLabel, (p) => p);
+    esc, icon, state, P.quietLineHtml, M.quietLineText, M.typicalAnswerRange, D.lifted.messageCostUsd, D.lifted.resolveChatModel, D.lifted.modelDisplayLabel, (p) => p, BTN.button);
 }
 {
   const c = composer();
   const html = c.renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
   ok(/id="chat-input"/.test(html) && /id="chat-send-btn"/.test(html) && /id="chat-composer-pickers"/.test(html), 'the text box, Send and the picker host');
-  ok(/<p class="chp-quiet" id="chat-quiet-line">Answers from your Articles pages · runs on Flash Lite 3\.5 · about \$0\.001–\$0\.009 an answer<\/p>/.test(html),
-    '★ the quiet line under the composer, from the REAL model resolution', html.slice(html.indexOf('chp-quiet') - 10));
+  // Amendment 6 (ASK-9): re-pointed — the price left the quiet line for the
+  // ONE paid Ask button, the same estimate (retired by name: "★ the quiet
+  // line under the composer, from the REAL model resolution" with its price).
+  ok(/<p class="chp-quiet" id="chat-quiet-line">Answers from your Articles pages · runs on Flash Lite 3\.5<\/p>/.test(html) &&
+    !/\$/.test((/<p class="chp-quiet"[^>]*>[^<]*/.exec(html) || [''])[0]),
+    '★ the quiet line under the composer, from the REAL model resolution, with no price', html.slice(html.indexOf('chp-quiet') - 10));
+  ok(/data-kit-btn="primary"[^>]*data-kit-cost="≈ \$0\.001–\$0\.009"[^>]*id="chat-send-btn"|id="chat-send-btn"[^>]*data-kit-cost="≈ \$0\.001–\$0\.009"/.test(html.replace(/ id="chat-send-btn"/, ' id="chat-send-btn"')) || /data-kit-cost="≈ \$0\.001–\$0\.009"/.test(html) && /id="chat-send-btn"/.test(html),
+    '★ the composer\'s ONE paid primary "Ask | ≈ $0.001–$0.009" carries that estimate');
   ok(!/cost varies with response length/.test(html), 'the old hint is gone');
-  ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerQuietText() === 'Answers from your Articles pages · runs on Flash 3.7, your pick · about $0.002–$0.019 an answer',
-    '★ a model picked in Pro is said in Simple, with ITS price');
+  ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerQuietText() === 'Answers from your Articles pages · runs on Flash 3.7, your pick' &&
+    /data-kit-cost="≈ \$0\.002–\$0\.019"/.test(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' })),
+    '★ a model picked in Pro is said in Simple, with ITS price on the Ask button');
   ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerQuietText().endsWith('· answers Long · scoped to project my-app'),
     '★ length and project scope set in Pro are said in Simple');
   ok(composer({ buildModelId: 'gemini-3.7-flash', buildFellBackFrom: 'gemini-3.5-flash-lite' }).composerQuietText().includes('runs on Flash 3.7 (Flash Lite 3.5 is not available)'),
@@ -435,7 +450,7 @@ section('§8 every task finishes in Simple; the task code never asks the mode');
   ok(asks.length === 0, '★ ask, follow up, stop, change domain, read a source, copy, ask again, save to wiki, delete, search: none asks which mode is on', asks.join(', '));
   const sidebar = extract(CHAT, 'renderSidebar');
   ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New chat and search are drawn by code with no mode branch');
-  ok(/data-source-n=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a source chip opens its page in both modes (data-source-n)');
+  ok(/data-src-row=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a Sources row opens its page in both modes (data-src-row)');
   const del = extract(CHAT, 'deleteConversationRow');
   ok(/confirmThen\(/.test(del), 'delete asks its confirm (the same in both modes)');
   const start = extract(CHAT, 'startCompile');
@@ -443,7 +458,9 @@ section('§8 every task finishes in Simple; the task code never asks the mode');
   const lifted = /\bisPro\(\)/g;
   const where = [...CHAT.matchAll(/\n(?:async\s+)?function ([A-Za-z0-9_]+)\s*\(/g)].map((m) => m[1])
     .filter((n) => { try { return lifted.test(stripJs(extract(CHAT, n))); } finally { lifted.lastIndex = 0; } });
-  ok(JSON.stringify(where.sort()) === JSON.stringify(['chatHeadModel', 'conversationPaneBody', 'listCtx', 'renderComposerPickers', 'renderMain', 'renderThreadOnly', 'streamShapeKey', 'streamSlotHtml'].sort()),
+  // Amendment 6: two paint helpers join the list — answerCostLineHtml (the
+  // full-screen panel's cost foot) and answerBodyDeps (the drawer's Pro rows).
+  ok(JSON.stringify(where.sort()) === JSON.stringify(['answerBodyDeps', 'answerCostLineHtml', 'chatHeadModel', 'conversationPaneBody', 'listCtx', 'renderComposerPickers', 'renderMain', 'renderThreadOnly', 'streamShapeKey', 'streamSlotHtml'].sort()),
     '★ the mode is asked ONLY by the paint functions (the list of them is pinned)', where.join(', '));
 }
 

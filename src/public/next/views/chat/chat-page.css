@@ -376,9 +376,6 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
    is narrow (the head stacks, the "↑ Q2" line shows, Pro's pickers compact). */
 .chp-view { container: ask / inline-size; }
 
-/* a scrolled-to message clears the sticky head and the composer */
-.chp-view .chat-msg { scroll-margin-top: calc(var(--ask-head-top) + var(--ask-head-h) + 8px); scroll-margin-bottom: var(--ask-composer-h); }
-
 /* Save ▾: the trigger's caret (the kit button carries only its label) and
    the menu under it, inside the column, over the top of the thread */
 #chat-compile-btn::after {
@@ -422,44 +419,19 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 /* "↑ Q2 · ‹question›": the narrow column's one line under the head */
 .chp-qline { display: none; margin: var(--space-4) 0 0; }
 .chp-qline[hidden] { display: none; }
-.chp-qline-btn {
-  display: flex;
-  align-items: baseline;
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-3);
-  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.chp-qline-btn:hover { color: var(--text); }
-.chp-qline-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-
-/* the composer's picker never wraps a name */
-.chat-composer-pickers { min-width: 0; }
-#chat-composer-pickers .lb-btn { white-space: nowrap; }
-
-/* Ask again: each row's per-answer price, before anything is spent (§3) */
-.chat-browse-answer-price {
+/* the kit link on one line: the question ellipsed, never wrapped */
+.chp-qline > [data-qline-to] {
   display: block;
-  margin-top: var(--space-1);
-  font: var(--weight-medium) var(--text-xs)/var(--leading-snug) var(--font-mono);
-  color: var(--text-2);
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: var(--text-sm);
 }
 
 @container ask (max-width: 639px) {
   .chp-head { padding: 14px 0 10px; }
   .chp-qline:not([hidden]) { display: block; }
-  .chat-composer-controls { flex-wrap: wrap; row-gap: var(--space-3); }
-}
-@container ask (max-width: 419px) {
-  /* a phone: Ask on its own line, the cost under the buttons */
-  .chat-composer-controls > #chat-send-btn,
-  .chat-composer-controls > .chp-sel-send { flex: 1 1 100%; justify-content: center; }
 }
 
 /* ASK-17: with the split up, the app banner stays full width above Ask and
@@ -515,8 +487,8 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
    heading style — the headline with its buttons, the question picker, then
    the stage's tool bar; "Leave full screen" carries Esc as a key hint. */
 .chp-map-head { flex-direction: column; align-items: stretch; }
-.chp-map-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
-.chp-map-row > .chp-map-titles { flex: 1 1 auto; }
+.chp-map-band-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
+.chp-map-band-top > .chp-map-titles { flex: 1 1 auto; }
 .chp-map-head .chp-map-kicker {
   font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
   letter-spacing: normal;
@@ -537,7 +509,7 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
    breadcrumb; "Hide list" leaves a tab; the cost at its foot */
 :root[data-chat-map="full"] .chp-map-panel:not(.chp-map-connect) { top: calc(var(--chp-band-h, 120px) + 52px); max-height: calc(100% - var(--chp-band-h, 120px) - 80px); }
 .chp-map-panel-hide { display: flex; justify-content: flex-end; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0 0; float: right; }
-.chp-map-panel-tab { width: auto; padding: var(--space-3); }
+.chp-map-panel-min { width: auto; padding: var(--space-3); }
 .chp-map-panel-foot {
   display: flex;
   flex-wrap: wrap;
