@@ -74,6 +74,7 @@ const SYNC_TRIGGERS = {
   'sync-nested-repo': "error: 'notes/' does not have a commit checked out",
   'sync-git-missing': '/bin/sh: git: command not found',
   'sync-index-locked': "fatal: Unable to create '/Users/you/notes/.knowledge-git/index.lock': File exists.",
+  'sync-unrelated-histories': 'fatal: refusing to merge unrelated histories',
   'sync-failed': 'an error text The Curator does not recognise',
 };
 // sync-merge-conflict has two sentences, one per situation.
@@ -229,6 +230,9 @@ export const ENTRIES = {
   'sync-index-locked': { section: 'sync',
     means: 'A sync that stopped part-way left git’s lock file behind. Nothing was changed.',
     todo: 'If no other sync is running, delete index.lock in the hidden .knowledge-git folder in The Curator’s data folder, then sync again.' },
+  'sync-unrelated-histories': { section: 'sync',
+    means: 'This computer’s backup history and the one on GitHub share no starting point (an older install whose backup never held a commit). Nothing was lost.',
+    todo: 'Ask for help before backing up again — combining the two needs a manual look.' },
   'sync-deletions-need-confirm': { section: 'sync',
     means: 'This sync would delete over 5 files, a whole domain or over 10% from GitHub. Nothing was changed.',
     todo: 'On the Sync page: Show the pages, then Cancel or Delete them.' },
