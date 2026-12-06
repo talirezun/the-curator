@@ -1195,30 +1195,31 @@ try {
         return { inHome: !!(home && a && home.contains(a)), body: a === document.body }; });
       step('C-14: "Fix it in Handoffs ›" lands on Handoffs with focus in its needs home', f.inHome && !f.body, JSON.stringify(f));
     } else {
-      step('C-14: no harness in use needs you in this world, so no "Fix it in Next session ›" is drawn', !(await exists('[data-prj-panel="agents"] .prj-grid-fix, .prj-grid [data-prj-act="needs-home"]')));
+      step('C-14: no harness in use needs you in this world, so no "Fix it in Handoffs ›" is drawn', !(await exists('[data-prj-panel="agents"] .prj-grid-fix, .prj-grid [data-prj-act="needs-home"]')));
       await tab('now');
     }
-    // n1 — Recent sessions, Past sessions, Every save.
-    await until('Recent sessions', () => /Recent sessions · last 7 days/.test(document.querySelector('[data-prj-panel="now"]').textContent), null, 15000);
+    // v4.13.0 (P3, N-10): RETIRED BY NAME 'n1: Recent sessions · last 7 days
+    // lists the sessions…' and the n3 Past sessions drawer steps — re-pinned:
+    // the timeline, Older handoffs (N) → its drawer (a dialog), no Delete in it.
+    await until('the Handoffs timeline', () => !!document.querySelector('[data-prj-panel="now"] [data-save-key]'), null, 15000);
     const n1 = await page.evaluate(() => ({
-      recent: document.querySelectorAll('[data-prj-panel="now"] [data-kit-row-open^="note:"]').length,
-      past: !!document.querySelector('[data-kit-row-open="past"]'),
+      dots: document.querySelectorAll('[data-prj-panel="now"] [data-save-key]').length,
+      older: !!document.querySelector('[data-kit-row-open="older"]'),
       every: /Every save/.test(document.querySelector('[data-prj-panel="now"]').textContent),
-      oldWords: /Other work-streams/.test(document.querySelector('[data-prj-panel="now"]').textContent),
+      oldWords: /Other work-streams|Recent sessions|Past sessions/.test(document.querySelector('[data-prj-panel="now"]').textContent),
     }));
-    step('n1: Recent sessions · last 7 days lists the sessions; Every save is its own row; "Other work-streams" is gone', n1.recent >= 1 && n1.every && !n1.oldWords, JSON.stringify(n1));
-    await shot('n1-next-simple');
-    if (n1.past) {
-      await pressAt('[data-kit-row-open="past"]');
-      const d = await until('the Past sessions drawer', () => { const p = document.querySelector('#reader-root .reader-panel'); return p && /Past sessions/.test(p.textContent) ? p.getAttribute('role') : null; }, null, 8000);
-      step('n3: Past sessions opens its drawer (a dialog) with the age groups and a search', d === 'dialog' && await exists('#prj-past-q'), d);
-      step('n3: the drawer lists no Move to trash — it is in a session\'s own drawer', !(await exists('#reader-root [data-ws-delete]')));
-      await shot('n3-past-sessions-drawer');
+    step('k1: the timeline\'s dots are presses; Every save is its own row; no sessions words', n1.dots >= 1 && n1.every && !n1.oldWords, JSON.stringify(n1));
+    await shot('k1-handoffs-simple');
+    if (n1.older) {
+      await pressAt('[data-kit-row-open="older"]');
+      const d = await until('the Older handoffs drawer', () => { const p = document.querySelector('#reader-root .reader-panel'); return p && /Older handoffs/.test(p.textContent) ? p.getAttribute('role') : null; }, null, 8000);
+      step('k4: Older handoffs opens its drawer (a dialog), grouped by agent harness', d === 'dialog' && /· \d+/.test(await page.evaluate(() => document.querySelector('#reader-root').textContent)), d);
+      step('k4: the drawer lists no Delete — it is in one handoff\'s own drawer', !(await exists('#reader-root [data-ws-delete]')));
       await esc();
       await closedReader();
-      step('n3: Esc returns focus to the Past sessions row', await page.evaluate(() => { const a = document.activeElement; return !!a && a.getAttribute('data-kit-row-open') === 'past'; }));
+      step('k4: Esc returns focus to the Older handoffs row', await page.evaluate(() => { const a = document.activeElement; return !!a && a.getAttribute('data-kit-row-open') === 'older'; }));
     } else {
-      step('n3: every session here is within 7 days, so no Past sessions row (the demo world)', true);
+      step('k4: no older handoff here, so no Older handoffs row (the demo world)', true);
     }
     // n2 / a2 — Pro: the steps table under the grid; the relay's lanes by name.
     await setPro(true);
