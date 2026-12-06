@@ -304,10 +304,13 @@ const E = {
   },
 
   'chat.page': {
-    label: 'About Chat',
-    title: 'Chat',
-    lead: 'Ask your wiki a question. Answers are written from your own pages and number the pages they use.',
-    visual: { type: 'frame', here: 'second-brain' },
+    // Amendment 6 (ASK-15, 2026-12-06): Ask's ⓘ is the kit's toggletip — two
+    // sentences, then "More about Ask ›" into the drawer, which says the
+    // points below. The three-layer frame diagram is no longer drawn here (its
+    // words wait for v4.13.0, contract Q2).
+    label: 'About Ask',
+    title: 'Ask',
+    lead: 'Ask your notes a question: the answer is written only from your own pages, and numbers the pages it quotes. The same numbers mark those pages on the Map.',
     // v3.72.0: C2's multi-select claim ("the domain chips choose which wikis")
     // is gone with the chips, and the retired `chat.project` ⓘ folds in here.
     points: [
@@ -316,6 +319,21 @@ const E = {
       { icon: 'window', text: '**Length** sets how long answers are; **Model** picks who answers.' },
     ],
     try: 'Ask “What do I know about …?” about something you ingested.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  // Amendment 6 (§2.3): the answer's Sources and its read row.
+  'ask.sources': {
+    label: 'About Sources',
+    title: 'Sources',
+    lead: 'The numbers match the answer and the Map; press a row to open its page. A page that stands alone has no links to the other quoted pages.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'ask.read': {
+    label: 'About what this answer read',
+    title: 'What this answer read',
+    lead: 'What the AI was given: the pages it read, the titles it saw and the conversation so far. A matching page is left out when space for pages runs out.',
     guide: { key: 'chat.page', heading: 'Chat with your brain' },
   },
 

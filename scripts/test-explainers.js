@@ -121,6 +121,7 @@ const SCREEN = new Set(SCREEN_WORDS);
  * strings; [] is a clean entry. The SAME function runs over the real copy
  * (§2–§4) and over deliberately broken copies (§9).
  */
+const ASK_TIP_LABELS = new Set(['About Ask', 'About Sources', 'About what this answer read']);
 export function lintEntry(e) {
   const p = [];
   if (!e || typeof e !== 'object') return ['not an object'];
@@ -132,7 +133,10 @@ export function lintEntry(e) {
   if (p.length) return p;
 
   // caps
-  if (words(e.lead) > 20) p.push('lead is ' + words(e.lead) + ' words (cap 20)');
+  // Amendment 6 (§2.3, 2026-12-06): Ask's three toggletips say their contract
+  // words, two sentences each, up to 30 words; every other lead keeps 20.
+  const cap = ASK_TIP_LABELS.has(e.label) ? 30 : 20;
+  if (words(e.lead) > cap) p.push('lead is ' + words(e.lead) + ' words (cap ' + cap + ')');
   if (sentences(e.lead) > 2) p.push('lead is ' + sentences(e.lead) + ' sentences (cap 2)');
   if (words(e.title) > 4) p.push('title is ' + words(e.title) + ' words (cap 4)');
   const pts = e.points || [];
@@ -228,6 +232,8 @@ const REQUIRED = [
   'projects.harness', 'projects.budget',
   // v4.11 — the harness setup's two doors (owner D1 · D2): one setup, several places; a chat app.
   'connect.one-setup', 'connect.chat-app', 'connect.claude-app',
+  // Amendment 6 (2026-12-06): the answer's Sources and its read row.
+  'ask.sources', 'ask.read',
   // v4.11.1 (Team's brain, pictures t3 and t6): Combine's ⓘ and the Pro table's Sends ⓘ.
   'team.combine', 'team.sends', 'team.pages-sent', 'team.start-join',
   // v4.12.0 "computers" (CONTRACT §9)
@@ -380,8 +386,12 @@ for (const t of FRAMING.nodes.flatMap((n) => [n.name, n.places, n.line]).concat(
 }
 const TOPS = {
   'onboarding.frame': undefined, 'context.page': 'agent-memory', 'domains.page': 'second-brain',
-  'chat.page': 'second-brain', 'shared.page': 'shared-brain', 'domains.page-mirror': 'shared-brain',
+  'shared.page': 'shared-brain', 'domains.page-mirror': 'shared-brain',
 };
+// Amendment 6 (ASK-15, 2026-12-06): retired by name — "chat.page is a top ⓘ
+// and carries the frame, marking second-brain". Ask's ⓘ is a two-sentence
+// toggletip with "More about Ask ›"; it draws no frame.
+ok(!EXPLAINERS['chat.page'].visual, 'chat.page (Ask) carries no frame visual: its ⓘ is a two-sentence toggletip');
 for (const [k, here] of Object.entries(TOPS)) {
   const v = EXPLAINERS[k].visual;
   ok(v && v.type === 'frame' && v.here === here, `${k} is a top ⓘ and carries the frame` + (here ? `, marking ${here}` : ', with no marker'));
