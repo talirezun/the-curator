@@ -477,7 +477,14 @@ ok(selectOffenders.length === 0,
 //   · Projects round 3 (P7-9, owner 2026-12-02), memory.js 10 -> 9: the
 //     reading-budget picker beside the bar is gone — the budget select lives
 //     ONLY in the Reading budget drawer (the same `budgetPickerCfg`).
-const expectAdoptions = { 'ingest.js': 2, 'settings.js': 5, 'chat.js': 4, 'memory.js': 9 };
+//   · v4.13.0 (P3 then P4), memory.js 9 -> 2: P3's Handoffs tab dropped
+//     History's harness filter (`prjHistoryHarnessCfg`); P4's What they read
+//     moved the start-state picker (twice), the window, budget and harness
+//     pickers and the wiki picker out of memory.js into views/projects/
+//     read-page.js (1) and read-wire.js (3), pinned below. memory.js keeps
+//     "+ Add a tool" (`setupToolPickerCfg`) and the header's "···" (`prjMoreCfg`).
+// Retired v4.13.0 (What they read → read-wire.js): fndStartCfg, budgetPickerCfg, windowPickerCfg, harnessPickerCfg, renderKnowledgePicker — their memory.js adoptions.
+const expectAdoptions = { 'ingest.js': 2, 'settings.js': 5, 'chat.js': 4, 'memory.js': 2 };
 let total = 0;
 for (const f of ADOPTERS) {
   const src = readFileSync(path.join(VIEWS, f), 'utf8');
@@ -494,7 +501,17 @@ for (const f of ADOPTERS) {
   ok((code.match(/closeAllListboxes\(\)/g) || []).length >= 1,
     `${f} closes any open menu on teardown/repaint (in CODE, not in a comment)`);
 }
-ok(total === 20, `TWENTY adoptions across four views (found ${total})`);
+ok(total === 13, `THIRTEEN adoptions across four views (found ${total})`);
+// v4.13.0: What they read's pickers are the SAME shared component (never a local copy).
+{
+  const rp = readFileSync(path.join(VIEWS, 'projects', 'read-page.js'), 'utf8');
+  const rw = readFileSync(path.join(VIEWS, 'projects', 'read-wire.js'), 'utf8');
+  const rwCode = rw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+  ok((rp.match(/renderListboxHtml\(/g) || []).length === 1 && (rw.match(/renderListboxHtml\(/g) || []).length === 3
+    && /from '\.\.\/\.\.\/shared\/listbox\.js'/.test(rp) && /from '\.\.\/\.\.\/shared\/listbox\.js'/.test(rw),
+    'What they read: the At start picker (read-page.js) and the window, budget and share pickers (read-wire.js) import the shared component');
+  ok(/closeAllListboxes\(\)/.test(rwCode), 'read-wire.js closes any open menu on teardown (in CODE, not in a comment)');
+}
 
 // ── §5b — memory.js has exactly ONE picker, and it is this one ────────────
 //
@@ -518,19 +535,18 @@ ok(total === 20, `TWENTY adoptions across four views (found ${total})`);
   ok(!/pendingListboxes/.test(memCode),
     'memory.js needs no render -> wire handoff array — its one picker is mounted '
     + 'from the cfg `wire` composes, in the same function');
-  // THE ONE ADOPTION IS THE WIKI PICKER, by name, so the count above cannot be
-  // satisfied by some other menu appearing.
-  ok(/id: 'mem-k-add'/.test(memCode),
-    'the one adoption is step ③\'s wiki picker');
-  ok(/renderListboxHtml\(cfg\)/.test(memCode) && /mountListbox\(cfg\)/.test(memCode),
-    '...and both halves are handed the SAME cfg object — two literals is the '
+  // Retired v4.13.0 (What they read → read-wire.js): "the one adoption is step ③'s wiki picker" (renderKnowledgePicker), deleted; Add a brain… is P4's.
+  // Re-pointed: the header's "···" — both halves are built by ONE builder, prjMoreCfg.
+  ok(/renderListboxHtml\(prjMoreCfg\(\)\)/.test(memCode) && /const cfg = prjMoreCfg\(\);[\s\S]{0,300}mountListbox\(cfg\)/.test(memCode),
+    '...and both halves are handed a cfg from the SAME builder — two literals is the '
     + 'two-hand-maintained-copies shape the component\'s own header warns about');
   // AND THE TWO DELETED PICKERS HAVE NOT COME BACK.
   ok(!/mem-scope-lb|mem-machine-lb/.test(memSrc),
     'the scope and machine pickers stay deleted — the table replaced them');
   // Phase 2: the work-stream table became the History tab's kit table.
-  ok(/historyPanel/.test(memCode) && /id: 'prj-history'/.test(readFileSync(path.join(VIEWS, 'projects', 'page.js'), 'utf8')),
-    'CONTROL: the saved notes are a TABLE (the Projects History tab) — the pickers stay deleted');
+  // Re-pointed v4.13.0 (P3, the Handoffs tab): historyPanel is no longer drawn; every save is the Every save drawer's table.
+  ok(/everySaveDrawerBody\(/.test(memCode) && /table\(\{ id: 'prj-every'/.test(readFileSync(path.join(VIEWS, 'projects', 'page.js'), 'utf8')),
+    'CONTROL: the saves are a TABLE (the Projects Every save drawer) — the pickers stay deleted');
   // AND IT DID NOT HAND-ROLL A SECOND MENU. The component emits the only
   // `role="combobox"` on this screen, so any of these three in the VIEW's own
   // markup is a menu it built itself.
@@ -879,14 +895,7 @@ section('§9  ACTION ROWS, ASSERTED OVER THE REAL CALL SITES');
       && (setupCfg.match(/action:\s*true/g) || []).length === 1,
     '§9c setup-step.js grants ONE action value, "Custom tool…", and only when the server offers it');
   }
-  {
-    const memCfg = stripJsComments(nestedFunctionBody(stripJsComments(
-      readFileSync(path.join(VIEWS, 'memory.js'), 'utf8')), 'function budgetPickerCfg(read, data, busy) {', 'memory.js'));
-    ok(/actionValues:\s*untouched \? \['standard'\] : \[\]/.test(memCfg)
-      && (memCfg.match(/action:\s*true/g) || []).length === 1
-      && /untouched && p\.id === 'standard' \? \{ action: true \}/.test(memCfg),
-    '§9c memory.js grants ONE action value, Standard, and only while no budget is set');
-  }
+  // Retired v4.13.0 (What they read → read-wire.js): budgetPickerCfg (memory.js's Standard action row), deleted with the old Reading budget drawer.
 }
 
 console.log('\n────────────────────────────────────────────────────────────');
@@ -897,4 +906,4 @@ if (failed) {
   console.log('❌ /next listbox assertions FAILED');
   process.exit(1);
 }
-console.log('✅ /next shared listbox + eight adoptions green');
+console.log('✅ /next shared listbox + its adoptions green');

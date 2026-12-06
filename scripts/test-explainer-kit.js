@@ -133,7 +133,9 @@ section('§1  THE GLYPH TABLE');
     'shared/age.js:clock': clock,
     'shared/text.js:INFO_GLYPH': info,
   };
-  ok(!!sources['views/memory.js:pencil'] && !!clock && !!info, 'CONTROL: the three local glyphs were found in their files');
+  // Retired v4.13.0 (What they read → read-wire.js): the pencil's source in views/memory.js (the brief editor's pencil), deleted —
+  // explainer.js still names 'views/memory.js:pencil' as its src (reported to the integrator: it is the glyph's only copy now).
+  ok(!sources['views/memory.js:pencil'] && !!clock && !!info, 'CONTROL: the two local glyphs still shipped were found in their files (the memory.js pencil is gone)');
 
   const MODEL_SET = ['book', 'external', 'sparkles', 'layers', 'file', 'pencil', 'agent', 'refresh', 'grow',
     'search', 'start', 'folder', 'repo', 'clock', 'window', 'gauge', 'harness', 'computer', 'lock', 'check'];
@@ -142,11 +144,12 @@ section('§1  THE GLYPH TABLE');
   let reuse = 0;
   for (const [name, g] of Object.entries(GLYPHS)) {
     if (g.src === 'new') continue;
+    if (g.src === 'views/memory.js:pencil') continue; // Retired v4.13.0 (What they read → read-wire.js): its source is deleted (above).
     reuse++;
     const src = g.src.startsWith('app.js:ICON_BODY.') ? iconBody[g.src.slice('app.js:ICON_BODY.'.length)] : sources[g.src];
     ok(typeof src === 'string' && src === g.body, `REUSE ${name} is byte-equal to ${g.src}`);
   }
-  ok(reuse >= 12, `CONTROL: ${reuse} reuse glyphs were compared`);
+  ok(reuse >= 11, `CONTROL: ${reuse} reuse glyphs were compared`); // v4.13.0: 12 → 11, the retired memory.js pencil
   const dirty = Object.entries(GLYPHS).filter(([, g]) => {
     const t = tags(g.body);
     return !(t.length > 0 && t.every((x) => VOID_SVG.has(x.name) && x.self &&

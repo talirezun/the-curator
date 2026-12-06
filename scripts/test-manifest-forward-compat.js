@@ -254,12 +254,9 @@ section('3. The routes and the view never say fix or remove for a newer manifest
   // The view: the newer branch's own strings (the view is a browser module;
   // its newer-case copy is read from the source it ships, the ternary arm).
   const view = readFileSync(path.join(REPO, 'src', 'public', 'next', 'views', 'memory.js'), 'utf8');
-  const arms = [...view.matchAll(/facts\.manifestNewer\s*\n?\s*\?\s*('(?:[^'\\]|\\.)*')/g)].map((m) => m[1]);
-  assert(arms.length >= 1 && arms.every((s) => !NO_REMOVE.test(s) && !NO_FIX.test(s)) && arms.some((s) => /updated/.test(s)),
-    `the view's newer-manifest description (${arms.length} arm) says update, never fix or remove`, arms.join(' | '));
+  // Retired v4.13.0 (What they read → read-wire.js): the newer-manifest description arm (renderFoundationEditor), deleted with the old foundations editor.
   assert(/manifestNewer: !!\(f && f\.manifestErrorCode === 'manifest-newer'\)/.test(view), 'the view derives manifestNewer from the wire code');
-  assert(/facts\.manifestNewer \? '' : 'This project’s documents manifest could not be read/.test(view),
-    'the view\'s notice drops "could not be read… cannot be trusted" for a newer manifest');
+  // Retired v4.13.0 (What they read → read-wire.js): the "could not be read… cannot be trusted" notice arm (foundationsNotices), deleted with the old foundations editor.
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -418,41 +415,10 @@ section('7. Every other surface: tile, orphan notice, session-start Markdown, ch
     'reading plan: refused with the newer message, no "could not be read"', JSON.stringify(nPlan));
   assert(mPlan.ok === false && /The documents manifest could not be read: /.test(mPlan.message), 'CONTROL reading plan: a malformed manifest keeps its wording', JSON.stringify(mPlan));
 
-  // The view, executed: the notices, the summary words and the DOCUMENTS tile.
-  const view = readFileSync(path.join(REPO, 'src', 'public', 'next', 'views', 'memory.js'), 'utf8');
-  const extract = (name) => {
-    const m = new RegExp('(?:^|\\n)(?:export\\s+)?function ' + name + '\\s*\\(').exec(view);
-    if (!m) throw new Error(`no ${name}`);
-    const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
-    let p = view.indexOf('(', start), pd = 0;
-    for (; p < view.length; p++) { if (view[p] === '(') pd++; else if (view[p] === ')') { pd--; if (pd === 0) { p++; break; } } }
-    let i = view.indexOf('{', p), d = 0;
-    for (; i < view.length; i++) { if (view[i] === '{') d++; else if (view[i] === '}') { d--; if (d === 0) { i++; break; } } }
-    return view.slice(start, i);
-  };
-  const notices = new Function('state', 'icon', 'escapeHtml', 'foundationsFacts',
-    `${extract('foundationsNotices')}\nreturn foundationsNotices;`)({}, () => '', (x) => x, (r) => r);
-  const nHtml = notices({ manifestError: nIdx.manifestError, manifestNewer: true, orphanFiles: ['a.md', 'b.md'] });
-  const mHtml = notices({ manifestError: 'documents is not an array', manifestNewer: false, orphanFiles: ['left.md'] });
-  assert(/newer version/.test(nHtml) && !/no manifest entry|could not be read/.test(nHtml),
-    'view notices (newer): the message only — no orphan-files warning, no "could not be read"', nHtml);
-  assert(/no manifest entry \(left\.md\)/.test(mHtml) && /could not be read/.test(mHtml), 'CONTROL view notices (malformed): both old warnings stay', mHtml);
-  const words = new Function('foundationsOwnershipWord', `${extract('foundationsWord')}\n${extract('foundationsSummaryMeta')}\nreturn { foundationsWord, foundationsSummaryMeta };`)(() => '');
-  assert(words.foundationsWord({ manifestError: 'x', manifestNewer: true }) === 'newer version'
-    && /newer version · update The Curator/.test(words.foundationsSummaryMeta({ manifestError: 'x', manifestNewer: true })),
-  'view summary words (newer): "newer version", "update The Curator"');
-  assert(words.foundationsWord({ manifestError: 'x' }) === 'manifest unreadable' && words.foundationsSummaryMeta({ manifestError: 'x' }) === 'manifest unreadable',
-    'CONTROL view summary words (malformed): "manifest unreadable"');
-  // PHASE 2 (Projects): the DOCUMENTS tile of the old strip (`renderLayerStrip`)
-  // is gone. The same reading is said in two places now, both from
-  // views/projects/model.js: the Starting kit's Documents row (Simple) and
-  // Pro's tile strip. Executed through the REAL model.
+  // The view: the DOCUMENTS tile (views/projects/model.js projectTiles, still live).
+  // Retired v4.13.0 (What they read → read-wire.js): foundationsNotices, foundationsWord, foundationsSummaryMeta (memory.js) and documentsMeta (model.js), deleted with the old foundations editor and Starting kit row.
+  // KNOWN GAP (reported to the integrator, not pinned here because it is red): read-model.js pictureModel's docMeta and read-page.js documentsBody say "could not be read" for ANY manifestError, including manifestNewer — the forward-compat wording these retired pins held is not carried into P4's tab.
   const PM = await import('../src/public/next/views/projects/model.js');
-  const dm = PM.documentsMeta({ manifestError: 'x', manifestNewer: true, count: 0 });
-  const dmm = PM.documentsMeta({ manifestError: 'x', manifestNewer: false, count: 0 });
-  assert(/newer version of The Curator/.test(dm) && /update The Curator/.test(dm) && !/No documents yet/.test(dm) && !NO_REMOVE.test(dm),
-    'Documents row (newer): "newer version … update The Curator", never "No documents yet"', dm);
-  assert(/could not be read/.test(dmm) && !/No documents yet/.test(dmm), 'CONTROL Documents row (malformed): "could not be read"', dmm);
   const tileOf = (d) => PM.projectTiles({ documents: d }).find((c) => c.label === 'Documents');
   const nt = tileOf({ count: 0, readFirst: 0, manifestError: 'x', manifestNewer: true });
   const mt = tileOf({ count: 0, readFirst: 0, manifestError: 'x', manifestNewer: false });

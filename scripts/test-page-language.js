@@ -1141,6 +1141,19 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
   const PM = await import('../src/public/next/views/projects/model.js');
   const PP = await import('../src/public/next/views/projects/page.js');
   const SS = await import('../src/public/next/views/setup-step.js');
+  // Retired v4.13.0 (What they read → read-wire.js): PP.kitPanel and PM.readBarModel, deleted with the old tab; the kit tab is P4's
+  // whatTheyReadHtml over read-model (read-page.js imports listbox/markdown, which import app.js: stubbed as test-what-they-read does).
+  const { register } = await import('node:module');
+  const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
+  register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
+  const RM = await import('../src/public/next/views/projects/read-model.js');
+  const RP = await import('../src/public/next/views/projects/read-page.js');
+  const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
+    meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'standing brief', tokens: 1300 }] } };
+  const KIT_READ = { ok: true, project: 'harbor-api', domain: 'software', readonly: false, brief: { present: true, text: '# harbor-api\n', bytes: 120 },
+    foundations: { budgetBytes: 204800, totalBytes: 300, documents: [{ slug: 'architecture.md', title: 'Architecture', bytes: 300, readFirst: true, atStart: 'read-first', source: { kind: 'curator' } }] },
+    knowledgeDomains: ['software'] };
+  const kitTab = (pro) => RP.whatTheyReadHtml({ picture: RM.pictureModel({ ss: KIT_SS, pro }), rows: RM.rowsModel({ read: KIT_READ, ss: KIT_SS, pro }) });
   const fx = (n) => JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/agents-setup', n + '.json'), 'utf8'));
   const MW = { machineWord: 'Mac' };
   const ago = (ms) => new Date(Date.now() - ms).toISOString();
@@ -1159,8 +1172,7 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     const files = PM.instructionFiles(data);
     const panel = tab === 'agents'
       ? PP.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: PM.stepsTableModel(data, { ...MW, pro }), files, filesNeed: files.some((f) => f.kind === 'needs-you'), notices: [] })
-      : tab === 'kit' ? PP.kitPanel({ pro, notices: [], brief: { meta: 'b' }, documents: { meta: 'd' }, knowledge: { meta: 'k' }, budget: { meta: 'r' },
-        bar: PM.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 1300 }] }, { pro }) })
+      : tab === 'kit' ? kitTab(pro)
         : PP.nowPanel({ pro, hasSave: true, notices: [], needs, primary: PM.primaryByState({ hasSave: true, needs: needs.length }),
           note: { title: 'Checkout flow', by: 'Claude Code · this Mac · 27 min ago', mono: 'CC', line: 'Cart is done.', counts: ['2 next steps'] },
           picks: PM.harnessPicks(data, { ...MW, pro }), picksLabel: 'Picks it up on this Mac', others: PM.earlierNotes(READ.scopes, READ.scopes[0], {}), history: { line: '2 saves in 30 days' } });

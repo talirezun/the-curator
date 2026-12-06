@@ -689,17 +689,16 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
   // repository folder) — named with their bodies in test-next-memory-view.js.
   // v3.78.0: + step 5's custom-tool PUT (`{custom:{name}}` / `{removeCustom}`,
   // the same per-computer settings file) — named in test-next-memory-view.js.
-  ok('memory.js issues exactly TWENTY-ONE mutating-shaped HTTP method keys',
-    methods.length === 21, methods.join(','));
-  ok('...and they are DELETE x3, PATCH x4, POST x9 and PUT x5, every one a LITERAL',
-    methods.join(',') === "method: 'DELETE',method: 'DELETE',method: 'DELETE',method: 'PATCH',method: 'PATCH',"
-      + "method: 'PATCH',method: 'PATCH',method: 'POST',method: 'POST',method: 'POST',method: 'POST',"
+  // v4.13.0: FOURTEEN. What they read left for views/projects/read-wire.js and took seven with it — the brief PATCH,
+  // the {atStart} PATCH, the reading/budget PATCH, the three session-start previews and the reading-plan suggest.
+  ok('memory.js issues exactly FOURTEEN mutating-shaped HTTP method keys (v4.13.0: was twenty-one)',
+    methods.length === 14, methods.join(','));
+  ok('...and they are DELETE x3, PATCH x1, POST x5 and PUT x5, every one a LITERAL',
+    methods.join(',') === "method: 'DELETE',method: 'DELETE',method: 'DELETE',method: 'PATCH',"
       + "method: 'POST',method: 'POST',method: 'POST',method: 'POST',method: 'POST',"
       + "method: 'PUT',method: 'PUT',method: 'PUT',method: 'PUT',method: 'PUT'",
     methods.join(','));
-  ok('...the reading-budget PATCH sends ONE field, to the four-segment route',
-    /'\/reading\/budget'/.test(memCode)
-    && /body: JSON\.stringify\(\{ readingBudgetBytes: bytes \}\)/.test(memCode));
+  // Retired v4.13.0 (What they read → read-wire.js): the reading-budget PATCH (writeReadingBudget), deleted from memory.js.
   // THE THIRD PATCH SENDS ONE KEY TOO, and it is the same rule as the
   // `readFirst` one below: an instruction ABOUT a set of wikis, never a byte
   // of anything an agent wrote.
@@ -707,18 +706,16 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
     + 'whole list and nothing else',
   /'\/knowledge\/domains'/.test(memCode)
     && /body: JSON\.stringify\(\{ knowledgeDomains:/.test(memCode));
-  ok('...one PATCH aimed at the PROJECTS endpoint, which reaches tier 1 only',
-    /'\/api\/memory\/' \+ encodeURIComponent\(e\.domain\) \+ '\/projects\/'/.test(memCode));
+  // Retired v4.13.0 (What they read → read-wire.js): the brief PATCH to the PROJECTS endpoint (saveBrief), deleted from memory.js.
   ok('...and it never sends a handoff field',
     !/nowState|nextSteps|observations|traps/.test(memCode));
   // THE OTHER PATCH SENDS ONE KEY. `text` is the document and `readFirst` is
   // metadata about it; a PATCH carrying both would be a write to a mirror's
   // bytes by another name.
   // v3.67.0: the three-state `{atStart}` replaced `{readFirst}` at the same route.
-  ok('...the other PATCH aimed at ONE foundation, sending `atStart` and nothing else',
-    /'\/foundations\/' \+ encodeURIComponent\(slug\)/.test(memCode)
-    && /body: JSON\.stringify\(\{ atStart \}\)/.test(memCode)
-    && !/body: JSON\.stringify\(\{ readFirst/.test(memCode));
+  // Retired v4.13.0 (What they read → read-wire.js): the {atStart} PATCH (writeStartState), deleted from memory.js;
+  // the rule it carried — never `readFirst` beside the start state — still holds of what is left:
+  ok('...and no PATCH here sends `readFirst`', !/body: JSON\.stringify\(\{ readFirst/.test(memCode));
   ok('...one POST aimed at the foundations REFRESH endpoint',
     /'\/foundations\/refresh'/.test(memCode));
   // THE REFRESH CARRIES A FILE LIST OR NOTHING — never a document body. That
@@ -851,9 +848,10 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
 // what tiers 2 and 3 may never grow here.
 {
   const textareas = (memCode.match(/<textarea/gi) || []);
-  ok('memory.js renders exactly two <textarea>s', textareas.length === 2, 'found ' + textareas.length);
-  ok('...and they are the standing-brief editor and the foundation editor, by id',
-    /id="mem-brief-text"/.test(memCode) && /id="mem-fnd-text"/.test(memCode));
+  // v4.13.0: ZERO. Both editors (the standing brief's and the foundation's) left with What they read; the brief is edited in
+  // P4's Markdown editor (shared/md-editor.js, mounted by read-wire.js — test-md-editor). The count stays exact, not a floor.
+  // Retired v4.13.0 (What they read → read-wire.js): '...and they are the standing-brief editor and the foundation editor, by id'.
+  ok('memory.js renders NO <textarea> (v4.13.0: was two — both editors left with What they read)', textareas.length === 0, 'found ' + textareas.length);
   ok('...and neither belongs to a work-stream handoff or a journal',
     !/id="mem-(current|handoff|journal|scope)-text"/.test(memCode));
   ok('memory.js still renders no contenteditable and no <form>',

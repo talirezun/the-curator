@@ -212,20 +212,9 @@ section('7. The Context page\'s own requests (views/memory.js, lifted and run)')
     json: async () => { if (body === undefined) throw new SyntaxError('Unexpected end of JSON input'); return body; } });
   const always = () => true;
 
-  const budget = lift('writeReadingBudget')(fakeFetch(500, {}), always);
-  const b = await budget('d', 'p', 4096);
-  ok('reading budget: a reply with no message says the site\'s sentence, not "HTTP 500"',
-    b.ok === false && b.error === 'The reading budget could not be saved.' && !HTTPISH.test(b.error), JSON.stringify(b));
-  ok('...with the status as its technical detail', errorDetailOf(b.error) === 'HTTP 500');
-  const b2 = await lift('writeReadingBudget')(fakeFetch(500, undefined), always)('d', 'p', 4096);
-  ok('reading budget: an unreadable reply is a sentence too, never the JSON parser\'s words',
-    !/JSON|Unexpected/.test(b2.error) && errorDetailOf(b2.error).includes('Unexpected end of JSON input'), b2.error);
-
-  const start = lift('writeStartState')(fakeFetch(409, { ok: false, error: 'locked',
-    message: 'Another write is in progress on this project. Try again in a moment.' }), always);
-  const st = await start('d', 'p', 'a.md', true);
-  ok('read-first: a store refusal says its own sentence (message before the code word)',
-    st.error === 'Another write is in progress on this project. Try again in a moment.', st.error);
+  // Retired v4.13.0 (What they read → read-wire.js): writeReadingBudget (a reply with no message, an unreadable reply) and
+  // writeStartState (a store refusal says its own sentence) — deleted from memory.js; read-wire.js sends both writes through
+  // its own makeWriter (test-what-they-read §3).
 
   const ctx = lift('writeContextSettings')(async () => { throw new TypeError('Failed to fetch'); }, always);
   const c = await ctx({ contextWindow: 1 });

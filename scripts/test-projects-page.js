@@ -37,6 +37,16 @@ const D = await import('../src/public/next/shared/drawer.js');
 const BTN = await import('../src/public/next/shared/button.js');
 const F = await import('../src/public/next/shared/format.js');
 const V = await import('../src/public/next/shared/verbs.js');
+const N = await import('../src/public/next/shared/notice.js');
+// v4.13.0: What they read is P4's mounted tab (views/projects/read-model.js + read-page.js). read-page.js
+// imports listbox/markdown, which import app.js: stubbed as test-what-they-read does.
+{
+  const { register } = await import('node:module');
+  const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
+  register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
+}
+const RDM = await import('../src/public/next/views/projects/read-model.js');
+const RDP = await import('../src/public/next/views/projects/read-page.js');
 const MV = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
 /** Brace-matched lift of a REAL function from a source; a missing one THROWS. */
 function liftSrc(src, name) {
@@ -338,22 +348,33 @@ const agentsModel = (pro, view, data0) => {
     travel: M.NOT_TRAVEL_NOTICE,
   };
 };
-// The outcome of a failed reading-budget save: the view (memory.js
-// prjBudgetNotices) puts the SAME notice on What they read (both modes) and in
-// the Reading budget drawer — the fixture does the same, so §5 sees a real pair.
+// Retired v4.13.0 (What they read → read-wire.js): kitModel over P.kitPanel / M.readBarModel / M.briefMeta / M.documentsMeta.
+// The outcome of a failed reading-budget save is now said in the budget drawer (read-wire.js S.budgetNotice → budgetBody), both modes.
 const BUDGET_FAIL = { tone: 'error', title: 'The reading budget was not changed.', line: 'The store refused the write.' };
-const kitModel = (pro) => ({
-  pro, notices: [BUDGET_FAIL],
-  bar: M.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 4900 }, { key: 'read', tokens: 8400 }] }, { pro, budgetTokens: 16384 }),
-  brief: { meta: M.briefMeta({ present: true, words: 3038 }) },
-  documents: { meta: M.documentsMeta({ count: 9, readFirstCount: 2, hiddenCount: 0 }) },
-  knowledge: { meta: 'Work · 1,070 pages · searched when needed, not read first' },
-  budget: { meta: 'Standard ≈16.4k · caps the documents read first' },
-});
+// What they read, the world-v412 shape (synthetic): the session-start reply and the project read.
+const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
+  meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'standing brief', tokens: 4900 },
+    { key: 'read', label: 'read first', tokens: 8400, parts: [{ label: 'architecture', title: 'Architecture', tokens: 8400 }] }] } };
+const KIT_READ = { ok: true, project: 'my-app', domain: 'work', readonly: false, brief: { present: true, text: '# my-app\n\n## Goal\nA site.\n', bytes: 19500 },
+  foundations: { budgetBytes: 65536, totalBytes: 33600, readFirstBudgetExceeded: false, documents: [
+    { slug: 'architecture.md', title: 'Architecture', bytes: 33600, readFirst: true, atStart: 'read-first', source: { kind: 'curator' }, updatedAt: iso(2 * 86400e3) }] },
+  knowledgeDomains: ['work'] };
+/** The kit tab as the page draws it: the REAL prjKitSlotHtml (memory.js — the notices it keeps above the slot),
+ *  with the slot filled by what P4 mounts there (read-page.js whatTheyReadHtml over read-model.js). */
+const kitPanelOf = (pro, o = {}) => {
+  const slot = liftMem(['prjKitSlotHtml'], { foundationsFacts: (r) => ({ orphanFiles: [], manifestNewer: false, ...((r && r.foundations) || {}) }),
+    sessionStartFor: () => ({ data: { notes: o.notes || [] } }), routeNoteNotices: M.routeNoteNotices, notice: N.notice }).prjKitSlotHtml(o.read || KIT_READ);
+  const SLOT = '<div class="rd-slot" id="rd-slot" data-morph-owned=""></div>';
+  if (!slot.includes(SLOT)) throw new Error('kitPanelOf: the slot is not in prjKitSlotHtml’s output');
+  const ss = o.ss || KIT_SS;
+  const tab = RDP.whatTheyReadHtml({ picture: o.picture !== undefined ? o.picture : RDM.pictureModel({ ss, settings: o.settings || null, pro }), pictureError: o.pictureError,
+    rows: RDM.rowsModel({ read: o.read || KIT_READ, ss, pro }) });
+  return slot.replace(SLOT, SLOT.replace('></div>', '>' + tab + '</div>'));
+};
 /** What they read's needs-you items, from the REAL prjKitNeeds (memory.js). */
-const KIT_NEEDS = (figure, budgetSentence) => liftMem(['prjKitNeeds'], {
-  state: { detail: null }, foundationsFacts: () => ({ docs: [], sources: [] }),
-  foundationsBudgetWarning: () => budgetSentence || '', prjKitFigure: () => figure || null,
+const KIT_NEEDS = (ss, budgetSentence, settings) => liftMem(['prjKitNeeds'], {
+  state: { detail: null, ctxSettings: settings || null }, foundationsFacts: () => ({ docs: [], sources: [] }), isPro: () => false,
+  foundationsBudgetWarning: () => budgetSentence || '', sessionStartFor: () => (ss ? { data: ss } : null), rdPictureModel: RDM.pictureModel,
 }).prjKitNeeds({ readonly: false });
 const kitNeedsFixture = () => KIT_NEEDS(null, 'The always-read documents are 70 KB of a 64 KB budget.');
 /** The page's needs-you items, as prjNeeds gathers them. */
@@ -399,7 +420,7 @@ const saveDrawerOf = (latest) => {
   if (m.text) m.textHtml = '<p>' + m.text + '</p>';
   return P.saveDrawerBody(m);
 };
-const panelOf = (pro, tab, view, needs) => (tab === 'agents' ? P.agentsPanel(agentsModel(pro, view)) : tab === 'kit' ? P.kitPanel(kitModel(pro)) : P.nowPanel(nowModel(pro, needs)));
+const panelOf = (pro, tab, view, needs) => (tab === 'agents' ? P.agentsPanel(agentsModel(pro, view)) : tab === 'kit' ? kitPanelOf(pro) : P.nowPanel(nowModel(pro, needs)));
 const whole = (pro, tab, o = {}) => {
   const data = o.data || demo();
   const rows = M.harnessRows(data, MW);
@@ -428,7 +449,8 @@ const instructionsDrawerOf = (data0, pro = false) => {
   return liftMem(['instructionsDrawer'], { setupFor: () => ({ data }), thisMachine: () => 'Mac', isPro: () => pro, instructionFiles: M.instructionFiles,
     fmtCount: F.fmtCount, instructionsDrawerBody: P.instructionsDrawerBody, drawerContent: D.drawerContent, kitInfoTip: BTN.infoTip }).instructionsDrawer();
 };
-const budgetDrawerBody = () => P.budgetPanel({ notices: [BUDGET_FAIL], layers: [{ layer: 'Brief', tokens: '≈4.9k', tokenCount: 4900, size: '19 KB', bytes: 19500, share: '0.5%' }] });
+// Retired v4.13.0 (What they read → read-wire.js): P.budgetPanel; the drawer is read-page.js budgetBody (its pickers are read-wire's listboxes).
+const budgetDrawerBody = () => RDP.budgetBody({ notices: [BUDGET_FAIL], windowHtml: '', budgetHtml: '', shareHtml: '', shareLabel: RDM.SHARE_LABEL });
 const historyDrawerBody = (pro) => P.everySaveDrawerBody({ pro, sum: M.everySaveSum(SAVES().totals),
   rows: SAVES().saves.map((s, i) => ({ key: 'e' + i, when: M.fullDate(s.at), sort: Date.parse(s.at), who: M.saveWho(s), computer: s.machine, headline: s.headline, kept: s.kept, name: pro ? s.stream : '' })) });
 /** Everything a mode draws: each tab's WHOLE page and every drawer. */
@@ -551,48 +573,48 @@ section('§5 NEVER-HIDE over the whole page and its drawers, tab by tab (D1)');
 
 section('§5b audit M1 — over the window and the route\'s notes, in Simple too');
 {
-  const B = await import('../src/public/next/shared/bucket.js');
-  // The audit's repro: window 32k, the agent app's share 20k, the kit ≈19.4k.
-  const meter = { windowTokens: 32000, harnessTokens: 20000, budgetTokens: 16000,
-    layers: [{ key: 'brief', label: 'Brief', tokens: 9400 }, { key: 'read', label: 'Read first', tokens: 10000 }] };
-  const g = B.bucketModel(meter);
-  ok(g.over === 7400, 'CONTROL: the meter says the start is over the window by 7.4k', g.over);
-  // Release 6.1: the Reading budget is a DRAWER (both modes) from Starting
-  // kit; the over-full start is a needs-you item on the whole page (the REAL
-  // prjKitNeeds), so the parity guard compares the drawer with the page.
-  const budgetDrawer = P.budgetPanel({ notices: [], meterHtml: B.renderWindowBar(meter, { unsetHint: '' }), layers: [] });
-  ok(/Over the window by ≈7\.4k tokens/.test(words(budgetDrawer)), 'CONTROL: the Reading budget drawer draws the meter\'s over-the-window note');
+  // v4.13.0: re-pointed at P4's picture (read-model.js pictureModel) and the REAL prjKitNeeds, which reads it.
+  // The audit's repro: window 32k, the agent harness's share 20k, the kit ≈19.4k.
+  const SS_OVER = { ok: true, window: { tokens: 32000 }, harness: { tokens: 20000 },
+    meter: { layers: [{ key: 'brief', label: 'Brief', tokens: 9400 }, { key: 'read', label: 'Read first', tokens: 10000, parts: [{ label: 'a', title: 'A', tokens: 10000 }] }] } };
+  const SET_OVER = { contextWindowTokens: 32000, harnessEstimateTokens: 20000 };
+  const pic = RDM.pictureModel({ ss: SS_OVER, settings: SET_OVER, pro: false });
+  ok(pic && pic.overLine === 'Over the window by ≈7.4k tokens at the start of a session.', 'CONTROL: the picture says the start is over the window by 7.4k', pic && pic.overLine);
+  // Retired v4.13.0 (What they read → read-wire.js): P.budgetPanel's meter (B.renderWindowBar) — the over-the-window note is the picture's notice, on the tab.
   const NOTES = ['1 later page could not be read for the split; the total is still the measured one.',
     'the foundations manifest could not be read: Unexpected token'];
   // The receives reader ("What an agent harness receives, in full") carries the notes as the monitor's note.
   const proReader = '<p class="cur-mon-note">' + NOTES.join(' ') + '</p>';
   // Round 3 (P7-3): the needs-you items live in Next session; the route's
   // notes on What they read — Simple's view of both is the two tabs together.
-  const simplePage = (figure, notes) => {
-    const needs = needsOf(false).filter((n) => !/^kit:/.test(n.id || '')).concat(KIT_NEEDS(figure, ''));
-    return whole(false, 'kit', { needs, panelHtml: P.kitPanel({ ...kitModel(false), notices: kitModel(false).notices.concat(M.routeNoteNotices(notes)) }) })
+  const simplePage = (settings, notes) => {
+    const needs = needsOf(false).filter((n) => !/^kit:/.test(n.id || '')).concat(KIT_NEEDS(SS_OVER, '', settings));
+    return whole(false, 'kit', { needs, panelHtml: kitPanelOf(false, { ss: SS_OVER, settings, notes }) })
       + whole(false, 'now', { needs });
   };
-  const good = M.kitBudgetFigure(g.curator, g.windowTokens, { harness: g.harness });
+  const proOver = kitPanelOf(true, { ss: SS_OVER, settings: SET_OVER });
   const faultsOf = (kit, extraPro) => pageParityFaults({
     simpleTabs: { ...pages(false), kit },
-    proTabs: { ...pages(true), 'drawer:budget': budgetDrawer, ...(extraPro || {}) },
+    proTabs: { ...pages(true), 'kit-over': proOver, ...(extraPro || {}) },
     proOnly: [] });
-  ok(faultsOf(simplePage(good, NOTES)).length === 0, 'Simple\'s page says "Over the window by ≈7.4k tokens…" (a needs-you item) from the same arithmetic', faultsOf(simplePage(good, NOTES)).join('\n'));
-  ok(!/most of the room/.test(words(simplePage(good, NOTES))), '...and never "most of the room" over a start that does not fit');
-  const overItem = KIT_NEEDS(good, '').find((n) => n.id === 'kit:over');
-  ok(overItem && overItem.fix.attrs['data-prj-act'] === 'budget-open', '...its ONE fix opens the Reading budget drawer', JSON.stringify(overItem && overItem.fix));
-  // A figure that ignores the agent app's share (the candidate's bug) is CAUGHT.
-  const bad = M.kitBudgetFigure(g.curator, g.windowTokens);
-  ok(faultsOf(simplePage(bad, NOTES)).some((f) => /Over the window/.test(f)), 'a Simple figure without the harness share is caught by the parity guard', faultsOf(simplePage(bad, NOTES)).join('\n'));
-  // The route's notes: on Starting kit in both modes; dropping them is caught.
-  const fN = pageParityFaults({ simpleTabs: { ...pages(false), kit: simplePage(good, NOTES) }, proTabs: { ...pages(true), 'drawer:budget': budgetDrawer, receives: proReader }, proOnly: ['receives'] });
-  ok(fN.length === 0, 'the session-start route\'s notes are said on Simple\'s Starting kit (the receives reader\'s monitor note)', fN.join('\n'));
-  const fD = pageParityFaults({ simpleTabs: { ...pages(false), kit: simplePage(good, []) }, proTabs: { ...pages(true), 'drawer:budget': budgetDrawer, receives: proReader }, proOnly: ['receives'] });
-  ok(fD.length > 0, 'a Starting kit that drops the route\'s notes is caught', fD.length);
-  const k = simplePage(good, NOTES);
+  ok(/does not fit this window/.test(words(proOver)) && /Over the window by ≈7\.4k tokens/.test(words(proOver)), 'CONTROL: Pro\'s What they read says the start does not fit');
+  ok(faultsOf(simplePage(SET_OVER, NOTES)).length === 0, 'Simple\'s page says "Over the window by ≈7.4k tokens…" (a needs-you item and the picture\'s notice) from the same arithmetic', faultsOf(simplePage(SET_OVER, NOTES)).join('\n'));
+  ok(!/most of the room/.test(words(simplePage(SET_OVER, NOTES))), '...and never "most of the room" over a start that does not fit');
+  const overItem = KIT_NEEDS(SS_OVER, '', SET_OVER).find((n) => n.id === 'kit:over');
+  ok(overItem && overItem.fix.attrs['data-prj-act'] === 'budget-open', '...its ONE fix opens Change window or budget', JSON.stringify(overItem && overItem.fix));
+  // A figure that ignores the agent harness's share (the candidate's bug) is CAUGHT.
+  const noShare = { contextWindowTokens: 32000 };
+  ok(faultsOf(simplePage(noShare, NOTES)).some((f) => /Over the window|does not fit/.test(f)), 'a Simple figure without the harness share is caught by the parity guard', faultsOf(simplePage(noShare, NOTES)).join('\n'));
+  // The route's notes: on What they read in both modes (the REAL prjKitSlotHtml keeps them above the slot); dropping them is caught.
+  const fN = pageParityFaults({ simpleTabs: { ...pages(false), kit: simplePage(SET_OVER, NOTES) }, proTabs: { ...pages(true), 'kit-over': proOver, receives: proReader }, proOnly: ['receives'] });
+  ok(fN.length === 0, 'the session-start route\'s notes are said on Simple\'s What they read (the receives reader\'s monitor note)', fN.join('\n'));
+  const fD = pageParityFaults({ simpleTabs: { ...pages(false), kit: simplePage(SET_OVER, []) }, proTabs: { ...pages(true), 'kit-over': proOver, receives: proReader }, proOnly: ['receives'] });
+  ok(fD.length > 0, 'a What they read that drops the route\'s notes is caught', fD.length);
+  const k = simplePage(SET_OVER, NOTES);
   ok(words(k).includes(NOTES.join(' ')), 'the notes are said verbatim, in order, in one notice');
-  ok(M.kitBudgetFigure(19400, 200000, { harness: 20000 }).qualifier.includes('your estimate'), 'with the share set and room left, the qualifier says what is in use and that the share is an estimate');
+  // Retired v4.13.0 (What they read → read-wire.js): M.kitBudgetFigure's "your estimate" qualifier; the picture's own share part says "(your estimate)":
+  ok(RDM.pictureModel({ ss: SS_OVER, settings: { contextWindowTokens: 200000, harnessEstimateTokens: 20000 }, pro: false }).scale.parts.some((x) => /your estimate/.test(x.label)),
+    'with the share set, the picture says the share is an estimate');
 }
 
 section('§6 THE KIT GUARD — the page\'s own classes are layout only');
@@ -633,7 +655,9 @@ section('§6 THE KIT GUARD — the page\'s own classes are layout only');
   const stripSteps = (h) => h.replace(/<details class="cur-fold prj-drawer-steps"[\s\S]*$/m, '');
   const rendered = stripSteps(Object.values(pages(true)).join('\n')) + stripSteps(Object.values(pages(false)).join('\n'));
   // xp-: the explainer's own panel (shared/explainer.js); cur-fold: the kit's one fold (shared/section.js).
-  const KNOWN = /^(kit-|prj-|btn|visually-hidden$|is-|tx-|xp$|xp-|cur-sb-dot$|cur-ov|cur-fold|lb|kit$)/;
+  // rd-: v4.13.0, What they read's own layout set (views/projects/read.css, P4), held to the same rule as prj- below.
+  const KNOWN = /^(kit-|prj-|rd-|rd$|btn|visually-hidden$|is-|tx-|xp$|xp-|cur-sb-dot$|cur-ov|cur-fold|lb|kit$)/;
+  ok(!/(^|[\s,}])\.(?:kit|mem)-/m.test(readFileSync(join(dir, 'read.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')), 'read.css restyles no kit- or mem- class');
   const classes = [...new Set([...rendered.matchAll(/class="([^"]+)"/g)].flatMap((m) => m[1].split(/\s+/)))];
   const odd = classes.filter((c) => !KNOWN.test(c));
   ok(odd.length === 0, 'the rendered page and its drawers use only kit, prj- layout, button and listbox classes (' + classes.length + ' checked)', odd.join(', '));
@@ -667,14 +691,11 @@ section('§7 the connect checklist — until the first save');
 
 section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
 {
-  ok(M.documentsMeta({ count: 9, readFirstCount: 2, hiddenCount: 0 }) === '9 documents · 2 always read, 7 when needed', 'Documents: "9 documents · 2 always read, 7 when needed"');
-  ok(M.documentsMeta({ count: 3, readFirstCount: 1, hiddenCount: 1 }) === '3 documents · 1 always read, 1 when needed, 1 hidden', 'the read-first vocabulary on screen: Always read / When needed / Hidden');
+  // Retired v4.13.0 (What they read → read-wire.js): M.documentsMeta, deleted; the Documents row's words are read-model.js rowsModel's (test-what-they-read §2).
   ok(JSON.stringify(M.START_WORDS) === JSON.stringify({ 'read-first': 'Always read', 'on-request': 'When needed', 'not-at-start': 'Hidden' }), 'the on-disk values map to the three words');
-  ok(M.briefMeta({ present: true, words: 3038 }) === 'Your standing instructions for every agent harness · 3,038 words', 'Brief: its words, counted with the figure formatter');
-  const f = M.kitBudgetFigure(25900, 1000000);
-  ok(f.words === 'The starting kit uses 3% of the agent harness’s window' && f.qualifier === 'plenty of room left', 'the one bar: "uses 3%… plenty of room left"', JSON.stringify(f));
-  ok(M.kitBudgetFigure(500, 1000000).words.includes('less than 1%'), 'a sliver is "less than 1%", never "0%"');
-  ok(M.kitBudgetFigure(null, 1000) === null, 'no measurement, no bar (nothing invented)');
+  ok(JSON.stringify(RDM.START_WORDS) === JSON.stringify(M.START_WORDS), 'What they read draws the same three words (read-model.js START_WORDS)');
+  // Retired v4.13.0 (What they read → read-wire.js): M.briefMeta and M.kitBudgetFigure, deleted; the Brief row and the picture are read-model.js's (test-what-they-read §1, §2).
+  ok(RDM.pictureModel({ ss: { meter: { layers: [] } } }) === null, 'no measurement, no picture (nothing invented)');
   const h = M.historyRows(read().scopes);
   ok(h.length === 3 && h.every((r) => /^note:/.test(r.id)), 'History: one row per saved note, each opening its handoff');
   ok(M.filterHistory(h, 'payment', '').length === 1 && M.filterHistory(h, '', 'Cursor').length === 1, 'search and the harness filter narrow it');
@@ -869,11 +890,10 @@ section('§10 behaviours carried over from the retired five-step pins');
     'Pro tiles before their reads: "…", never 0');
   // The loading panel invents no reading (old skeleton rule).
   ok(/aria-busy="true"/.test(P.loadingPanel()) && !/\d/.test(words(P.loadingPanel())), 'until the read lands the tab says it is reading, with no figure');
-  // Edit on the Brief row opens TODAY's editor in the tab, in Simple (every task finishes in Simple).
-  const k = P.kitPanel({ ...kitModel(false), open: 'brief', briefEditorHtml: '<textarea id="mem-brief-text"></textarea>' });
-  ok(/data-prj-flow="briefEditorHtml"[^>]*><textarea id="mem-brief-text"/.test(k), 'Simple: Edit on Brief opens the brief editor on the Starting kit tab');
-  ok(!/mem-brief-text/.test(P.kitPanel({ ...kitModel(false), briefEditorHtml: '<textarea id="mem-brief-text"></textarea>' })), '...and only when asked');
-  ok(!/data-prj-act="brief-edit"/.test(P.kitPanel({ ...kitModel(false), readonly: true })), 'a read-only mirror is offered no Edit/Add actions');
+  // Retired v4.13.0 (What they read → read-wire.js): the brief editor inline on the kit tab (P.kitPanel briefEditorHtml); Edit on Brief opens
+  // read-wire's editor drawer (read-page.js editorBody, both modes — test-what-they-read §2/§6, test-md-editor).
+  ok(/data-rd-act="brief-edit"[^>]*>Edit</.test(kitPanelOf(false)), 'Simple: the Brief row carries Edit (every task finishes in Simple)');
+  ok(!/data-rd-act="(brief-edit|doc-add|brain-add)"/.test(kitPanelOf(false, { read: { ...KIT_READ, readonly: true } })) && /data-rd-act="doc-add"/.test(kitPanelOf(false)), 'a read-only mirror is offered no Edit/Add actions (CONTROL: a writable one is)');
 }
 
 section('§11 ESCAPING — hostile project, harness, headline, computer and document names');
@@ -912,11 +932,16 @@ section('§11 ESCAPING — hostile project, harness, headline, computer and docu
       P.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(data, MW), files: M.instructionFiles(data), notices: [] }),
       P.agentsPanel({ pro: true, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(data, { ...MW, pro: true }), files: M.instructionFiles(data), skills: M.skillsFolders(data), notices: [] }),
       P.instructionsDrawerBody({ pro: true, files: [{ name: H, kind: 'needs-you', word: 'old', readers: [H], diff: { added: [{ text: H, after: H }], missing: [{ text: H, after: H }] } }], old: { name: H }, folder: { display: H } }),
-      P.readBar({ ...M.readBarModel({ layers: [{ key: 'brief', tokens: 10, label: H }, { key: H, tokens: 5, label: H }] }, { pro: true }), window: { name: H, chips: [{ id: '1', label: H, on: true }], share: H, left: H, parts: [{ label: H, sub: H, value: 1, tone: 'brain' }], note: H } }),
+      // Retired v4.13.0 (What they read → read-wire.js): P.readBar / P.documentsTable; re-pointed at P4's tab and its documents drawer, hostile names in.
+      ...[false, true].map((pro) => RDP.whatTheyReadHtml({ notices: [{ tone: 'error', title: H, line: H }],
+        picture: RDM.pictureModel({ ss: { meter: { layers: [{ key: 'brief', tokens: 10, label: H }, { key: H, tokens: 5, label: H }, { key: 'read', tokens: 5, label: H, parts: [{ label: H, title: H, tokens: 5 }] }] } }, pro }),
+        rows: RDM.rowsModel({ read: { brief: { present: true, text: H }, foundations: { documents: [{ slug: H, title: H, bytes: 10, readFirst: true, atStart: 'read-first', source: { kind: 'curator' } }] }, knowledgeDomains: [H, 'shared-' + H] },
+          ss: null, pro, stats: { [H]: { slug: H, displayName: H, pageCount: 1 } } }) })),
+      RDP.documentsBody({ rows: RDM.docRowsModel({ foundations: { documents: [{ slug: H, title: H, bytes: 10, readFirst: true, atStart: 'read-first', source: { kind: 'curator' }, updatedAt: iso(60e3) }] } }, { pro: true }), pro: true, manifestError: H }),
+      RDP.brainsBody({ brains: RDM.brainsOf({ knowledgeDomains: [H] }, { stats: { [H]: { slug: H, displayName: H, pageCount: 1 } } }), pro: true }),
       ...data.tools.map((t) => D.drawerMarkup(harnessDrawerOf(true, t.id, data))),
       D.drawerMarkup(instructionsDrawerOf(data)),
       P.historyPanel({ rows: M.historyRows(rd.scopes), harnesses: [H], canDelete: true }),
-      P.documentsTable([{ slug: H, title: H, source: 'this computer', startWord: 'Always read', tokens: '1', tokenCount: 1, updated: 'now' }]),
       P.connectFlowHtml({ step: 'pick', harnesses: [{ id: H, label: H, meta: H, kind: 'off' }] }),
       P.connectFlowHtml({ step: 'computer', chosen: { id: H, label: H } }),
     ].join('\n');
@@ -1044,32 +1069,13 @@ section('§14 audit M5 — every press on the connect flow\'s plan and result ca
 
 section('§15 owner decision 2026-11-27 — Starting kit\'s controls in Simple');
 {
-  const table = P.documentsTable([{ slug: 'arch', title: 'Architecture', source: 'this computer', startWord: 'Always read',
-    startHtml: '<span data-fnd-first="arch"><button data-lb-trigger>Always read</button></span>', tokens: '≈8.4k', tokenCount: 8400, updated: '2 days ago',
-    actionsHtml: '<button type="button" data-fnd-edit="arch">Edit</button><button type="button" data-fnd-delete="arch">Delete</button>' }]);
-  const mv0 = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  const base = { ...kitModel(false), docTable: table };
-  const closed = P.kitPanel(base);
-  const open = P.kitPanel({ ...base, open: 'documents' });
-  ok(!/data-kit-table="prj-docs"/.test(closed), 'Simple: the document list stays shut until the Documents row is pressed');
-  ok(/data-kit-table="prj-docs"/.test(open), 'Simple: the Documents row opens the list');
-  ok(/data-fnd-first="arch"/.test(open) && /data-fnd-edit="arch"/.test(open) && /data-fnd-delete="arch"/.test(open),
-    '...each document with its Always read / When needed / Hidden picker, Edit and Delete (today\'s binders and confirms)');
-  ok(/data-kit-row-open="doc:arch"/.test(open), '...and the row opens the document in the reader');
-  // RETIRED BY NAME (round 3, P7-9): 'Simple: the reading-budget picker sits
-  // beside the bar…' and 'Pro: the same picker on Starting kit' — the budget
-  // select lives ONLY in the Reading budget drawer (both modes); "Set a
-  // reading budget" opens that drawer and its picker.
-  ok(!/id="mem-budget-lb"|kitBudgetPickerHtml/.test(closed + P.kitPanel({ ...base, pro: true })), 'the reading-budget picker is not on What they read (P7-9)');
-  ok(/data-prj-flow="budgetPickersHtml"/.test(P.budgetPanel({ budgetPickersHtml: '<button id="mem-budget-lb" data-lb-trigger>Default</button>' })), '…it is in the Reading budget drawer, in both modes');
-  const sb = mv0.slice(mv0.indexOf("const setBudget = one('#mem-ss-set-budget');"), mv0.indexOf("const setBudget = one('#mem-ss-set-budget');") + 700);
-  ok(/showPrjDrawer\(\{ kind: 'budget'/.test(sb) && /#reader-root #mem-budget-lb/.test(sb), '"Set a reading budget" opens the drawer, then its picker');
-  ok(/if \(which\.kind === 'budget'\) bindSessionAndPlan\(root, token\);/.test(mv0), '…and the drawer binds its own pickers (they are live the moment it opens)');
-  const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  const i = mv.indexOf("const choose = one('#mem-ss-choose');");
-  const chooseBody = mv.slice(i, mv.indexOf('\n  }\n', i));
-  ok(/state\.kitOpen = 'documents'/.test(chooseBody) && !/data-ov-jump/.test(chooseBody) && !/mem-fold-planner/.test(chooseBody),
-    '"Choose read-first documents" opens the Documents list in both modes (no Pro-only fold, no retired door)');
+  // Retired v4.13.0 (What they read → read-wire.js): P.documentsTable, P.kitPanel's Documents fold, P.budgetPanel's budgetPickersHtml, the
+  // '#mem-ss-set-budget' / '#mem-ss-choose' binders and bindSessionAndPlan's budget drawer — all deleted. Re-pointed: each document's
+  // At start picker, opener and the budget pickers in the drawer are P4's (read-page.js documentsBody / budgetBody).
+  const docs = RDP.documentsBody({ rows: RDM.docRowsModel(KIT_READ, { pro: false }), pro: false });
+  ok(/data-rd-start="architecture\.md"/.test(docs) && /data-lb-trigger/.test(docs), 'Simple: each document carries its Always read / When needed / Hidden picker (the shared listbox)');
+  ok(!/id="(mem-budget-lb|rd-budget-lb)"|data-lb-trigger/.test(kitPanelOf(false) + kitPanelOf(true)), 'the reading-budget picker is not on What they read (P7-9)');
+  ok(/data-rd-act="budget"/.test(kitPanelOf(false)) && /data-rd-act="budget"/.test(kitPanelOf(true)), '…Change window or budget… opens the drawer that holds it, in both modes');
 }
 
 section('§16 audit M4 — the retired five-step pins whose behaviour still exists, re-pinned here');
@@ -1106,18 +1112,9 @@ section('§16 audit M4 — the retired five-step pins whose behaviour still exis
   ok(r1.calls.includes('load:b') && r1.state.nowDetail === null && r1.state.nowFailed === null, 'Reload re-reads the pair the user was on, and the newest pair\'s kept read goes too', r1.calls);
   const r2 = await runReload([{ scope: 'a' }], 'gone');
   ok(r2.calls.includes('load:a:auto'), 'a pair that is gone falls back to the freshest, not deliberately pinned', r2.calls);
-  // 3–4. The cost line's action, over the reading budget, Index only: today's sentences, lifted and run.
-  const sn = new Function('escapeHtml', 'icon', 'plannerBody', 'ssSize', 'tok', lift('sessionNoticesHtml') + '\nreturn sessionNoticesHtml;')(
-    (x) => String(x).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), () => '', () => null,
-    (b) => Math.round(b / 1024) + ' KB', (t) => '≈' + (Math.round(t / 100) / 10) + 'k');
-  const cost = sn({ costLine: { applies: true, documentTextBytes: 64000 }, planned: false, tiers: { readFirst: { count: 0 }, omitted: { count: 0 } }, budget: { bytes: 122880 } }, { count: 3, readFirstCount: 0 }, false);
-  ok(/id="mem-ss-cost"/.test(cost) && /id="mem-ss-set-budget"/.test(cost), 'the cost line says what every session is handed and offers Set a reading budget (whose picker is on Starting kit, §15)');
-  ok(!/mem-ss-set-budget/.test(sn({ costLine: { applies: true, documentTextBytes: 64000 }, planned: false, tiers: {}, budget: {} }, { count: 3 }, true)), '...and a read-only mirror is offered no action');
-  const idx = sn({ planned: true, budget: { bytes: 0 }, tiers: {} }, { count: 2, readFirstCount: 2 }, false);
-  ok(/id="mem-ss-index-only"/.test(idx) && /handed none of/.test(idx), 'Index only with documents marked Always read says agents are handed none of their text');
-  const over = sn({ planned: true, budget: { bytes: 16384 }, tiers: { readFirst: { exceeded: true, bytes: 16000 } } }, { count: 2, readFirstCount: 2, readFirstBytes: 40000 }, false);
-  ok(/id="mem-ss-over"/.test(over) && /over the/.test(over), 'a read-first set over the reading budget says so, and what agents are handed');
-  ok(/flow\(m\.sessionNoticesHtml, 'sessionNoticesHtml'\)/.test(readFileSync(join(ROOT, 'src/public/next/views/projects/page.js'), 'utf8')), '...on the Starting kit tab, which both modes draw');
+  // 3–4. Retired v4.13.0 (What they read → read-wire.js): sessionNoticesHtml (the cost line + Set a reading budget, Index only's "handed none",
+  // the read-first set over the budget) and page.js's sessionNoticesHtml flow, deleted. P4 says the over-budget case as the tab's notice
+  // (test-what-they-read §6); the Index-only-with-Always-read sentence has no P4 equivalent (reported to the integrator).
   // 5. The journal's notes never claim a loss that did not happen.
   const norm = M.journalNotes(['observations[0].at: filled with the save time']);
   ok(/stored in full/.test(norm) && !/dropped|omitted|truncated|rejected|discarded|lost/i.test(norm.replace(/observations\[0\]\.at: filled with the save time/, '')), 'a normalisation is labelled as one — no loss word in the label');
@@ -1243,7 +1240,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   ok(lb.focused.length === 1, 'a picker (by its id): the same');
   const ad = focusRig({ 'data-prj-act': 'knowledge-add', __sel: '[data-prj-act="knowledge-add"]' });
   ok(ad.focused.length === 1, 'Add a domain (data-prj-act): the same');
-  ok(/'mem-brief-text': '\[data-prj-act="brief-edit"\]'/.test(mv) && /pendingFocusId = 'mem-brief-save';/.test(lift(mv, 'saveBrief')), 'Save brief lands on the Brief row\'s Edit (the editor is gone)');
+  // Retired v4.13.0 (What they read → read-wire.js): saveBrief's focus landing (memory.js), deleted; the brief is saved in read-wire's editor drawer.
   ok(!/#mem-fold-(streams|journal|foundations)'/.test(mv.slice(mv.indexOf('const FOCUS_FALLBACK'), mv.indexOf('};', mv.indexOf('const FOCUS_FALLBACK')))),
     'no focus fallback names a fold the five-step page took with it');
   // ── e2e M5/M6, m9, m14: one honest connect flow ──
@@ -1321,9 +1318,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
 section('§18 should-fix — one source per figure; the Simple note reader');
 {
   const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  const i = mv.indexOf('function prjBudgetModel(');
-  const body = mv.slice(i, mv.indexOf('\n}\n', i));
-  ok(/meterTokens\.has\(l\.key\) \? meterTokens\.get\(l\.key\)/.test(body), 'Budget\'s layer table takes each layer\'s tokens from the meter (one source: the bar and the table agree)');
+  // Retired v4.13.0 (What they read → read-wire.js): prjBudgetModel's layer table, deleted; the picture's parts are the meter's own layers (read-model.js layersOf).
   const j = mv.indexOf('function handoffReaderContent(');
   const rd = mv.slice(j, mv.indexOf('\n}\n', j));
   ok(/'saved on this computer'/.test(rd) && /hideBacklinks: true/.test(rd), 'Simple\'s note reader: plain words for the computer, no backlinks block');
@@ -1549,20 +1544,11 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
     ok(!('aria-disabled' in btn.attrs) && d.activeElement === btn, '...and afterwards it is pressable again, focus still on it');
   }
 
-  // ── item 6: the route's notes reach Starting kit (the real prjKitModel) ──
+  // ── item 6: the route's notes reach What they read ──
+  // Retired v4.13.0 (What they read → read-wire.js): prjKitModel, deleted; re-pointed at the REAL prjKitSlotHtml (the notices above the slot).
   {
-    const env = {
-      state: { detail: null, activeDomain: 'a', knowledge: new Map() },
-      isPro: () => false,
-      sessionStartFor: () => ({ data: { notes: ['the foundations manifest could not be read: manifest.json is not valid JSON'] } }),
-      foundationsFacts: () => ({ docs: [], sources: [] }), foundationsBudgetWarning: () => '', prjBudgetNotices: () => [],
-      routeNoteNotices: M.routeNoteNotices, contextWindowIsDefault: () => true, harnessNow: () => null, activeKey: () => 'a/p',
-      planFor: () => null,
-    };
-    const api = liftRun(['prjKitModel'], env);
-    const m = api.prjKitModel({ readonly: false, knowledgeDomains: ['a'] });
-    const said = JSON.stringify(m.notices);
-    ok(/manifest\.json is not valid JSON/.test(said), 'item 6 / audit M1: the session-start route\'s notes are notices on Starting kit, from the REAL prjKitModel', said.slice(0, 300));
+    const said = kitPanelOf(false, { notes: ['the foundations manifest could not be read: manifest.json is not valid JSON'] });
+    ok(/manifest\.json is not valid JSON/.test(words(said)), 'item 6 / audit M1: the session-start route\'s notes are notices on What they read, from the REAL prjKitSlotHtml', words(said).slice(0, 300));
   }
 
   // ── item 7: Edit lands in the editor; a delete press lands on its confirm ──
@@ -2298,8 +2284,9 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   }
   // P3, P4 (survivors) — two outcomes are said in Simple too.
   {
-    const kitS = P.kitPanel({ ...kitModel(false), bar: null, figureError: 'The session-start route did not answer.' });
-    const kitP = P.kitPanel({ ...kitModel(true), bar: null, figureError: 'The session-start route did not answer.' });
+    // Re-pointed v4.13.0 (What they read → read-wire.js): P.kitPanel's figureError → read-page.js pictureHtml's error.
+    const kitS = kitPanelOf(false, { picture: null, pictureError: 'The session-start route did not answer.' });
+    const kitP = kitPanelOf(true, { picture: null, pictureError: 'The session-start route did not answer.' });
     ok(words(kitS).includes('What an agent harness reads could not be measured.') && words(kitS).includes('The session-start route did not answer.'), 'P3: "could not be measured" is said in Simple');
     ok(pageParityFaults({ simpleTabs: { kit: kitS }, proTabs: { kit: kitP }, proOnly: [] }).length === 0, '…the same in both modes (never-hide)');
     const agS = P.agentsPanel({ ...agentsModel(false), recheckError: 'The check timed out.' });
@@ -2381,10 +2368,10 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   // relay (never "Checking…")' — there is no aside; Next session says it as
   // a notice (prjNowModel: "Could not check this ‹Mac›."), re-pinned in source.
   ok(/m\.notices\.push\(\{ tone: 'info', title: 'Could not check this ' \+ word \+ '\.'/.test(readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8')), 'm9: a failed check says so on Next session (never "Checking…")');
-  // m7 — the read bar paints no part in a page-type ink (round 3: model.js readBarModel; prjKitStack retired by name).
+  // m7 — the picture paints no part in a page-type ink (v4.13.0: re-pointed from model.js readBarModel, deleted, to read-model.js pictureModel).
   {
     const layers = ['framing', 'brief', 'handoff', 'journal', 'index', 'read', 'other'].map((key, i) => ({ key, label: key, tokens: 1000 * (i + 1) }));
-    const st = M.readBarModel({ layers }, { pro: true });
+    const st = RDM.pictureModel({ ss: { meter: { layers } }, pro: true });
     ok(st && st.parts.length === 7 && st.parts.every((x) => !['concept', 'entity', 'summary', 'need', 'done'].includes(x.tone)), 'm7: no part of what they read wears a page-type ink or a state colour', JSON.stringify(st && st.parts.map((x) => x.tone)));
   }
   // S3 — the detail rule holds for every item that reaches the band (the page's own too).
@@ -2475,34 +2462,9 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
   }
 }
 
-section('§G v4.11.1 (gate #11) — What they read: one count and one rounding per thing');
-{
-  // The brief's real text is 104 words; its tokens round to ≈100 in the bar (the bug: both on screen).
-  const g = { layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 139 }, { key: 'handoff', tokens: 300 }, { key: 'journal', tokens: 120 }, { key: 'index', tokens: 230 }, { key: 'read', tokens: 80 }] };
-  for (const pro of [false, true]) {
-    const m = M.readBarModel(g, { pro, budgetTokens: 30720 });
-    const html = P.readBar(m);
-    const t = words(html);
-    // The headline is the sum of the legend's figures, and the caption says it.
-    const legend = [...html.matchAll(/kit-stack-lg-v">([^<]+)</g)].map((x) => x[1]);
-    const num = (x) => Number(String(x).replace(/[^\d.]/g, ''));
-    const sum = legend.reduce((a, x) => a + num(x), 0);
-    if (!pro) ok(num(m.totalWords) === sum, (pro ? 'Pro' : 'Simple') + ': the headline equals the sum of the legend’s figures', m.totalWords + ' vs ' + legend.join(' + '));
-    ok(m.caption === 'What makes up the ' + m.totalWords && t.includes(m.caption) && /class="prj-bar-cap"/.test(html),
-      (pro ? 'Pro' : 'Simple') + ': the bar is labelled ON SCREEN “What makes up the ' + m.totalWords + '”', m.caption);
-    ok((t.match(new RegExp(m.totalWords.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length >= 2 && !/at the start/.test(t.replace(/What they read at the start/g, '')),
-      (pro ? 'Pro' : 'Simple') + ': the old scale "0 … at the start" is gone', t.slice(0, 200));
-    // The Brief row says the legend's own figure for the brief.
-    const briefLeg = (html.match(/Brief <span class="kit-stack-lg-v">([^<]+)</) || [])[1];
-    const meta = M.briefMeta({ present: true, words: 104, figure: m.briefFigure });
-    ok(briefLeg && m.briefFigure === briefLeg && meta.endsWith(' · ' + briefLeg) && !/104/.test(meta),
-      (pro ? 'Pro' : 'Simple') + ': the Brief row and the legend say ONE figure for the brief (' + briefLeg + ')', meta);
-    ok(/Names of your documents/.test(t) && !/Document list/.test(t), (pro ? 'Pro' : 'Simple') + ': the row word is “Names of your documents”, never “Document list”');
-  }
-  ok(M.readBarModel(g, { pro: false }).totalWords === '≈2,150 words', 'CONTROL: the figure is the rounded words of each part, summed (1500+100+230+90+170+60 = ≈2,150)', M.readBarModel(g, { pro: false }).totalWords);
-  ok(M.briefMeta({ present: true, words: 104 }).endsWith('104 words'), 'with no bar measured yet, the row keeps the brief’s real word count (only one figure is on screen)');
-  ok(/briefMeta\(\{ present: !!b, words: briefWords, figure: bar && bar\.briefFigure \}\)/.test(MV), 'memory.js hands the bar’s brief figure to the Brief row (the call site the pins above stand for)');
-}
+// Retired v4.13.0 (What they read → read-wire.js): §G v4.11.1 (gate #11) — M.readBarModel / P.readBar / M.briefMeta and memory.js's
+// briefMeta call site, deleted. One figure per thing is P4's: the Brief row says the picture's figure (test-what-they-read §2,
+// "Brief meta: … its size in the picture's figure").
 
 section('§R7 (v4.12.1 fix round 2) — a steps-table ⓘ floats in the window, the box keeps its scroll');
 {

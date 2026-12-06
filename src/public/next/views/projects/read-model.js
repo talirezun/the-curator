@@ -50,8 +50,8 @@ export const PARTS = Object.freeze({
   brief: Object.freeze({ label: 'Brief', sub: 'your standing instructions', tone: 'brain' }),
   handoff: Object.freeze({ label: 'Latest handoff', sub: 'where the last agent stopped', tone: 'brain-soft' }),
   journal: Object.freeze({ label: 'Recent saves (headlines)', sub: 'one line per save', tone: 'brain-dim' }),
-  index: Object.freeze({ label: 'List of the other documents', sub: 'so an agent can ask for one', tone: 'off' }),
-  read: Object.freeze({ label: 'foundational document', sub: 'always read, within the reading budget', tone: 'concept' }),
+  index: Object.freeze({ label: 'List of the other documents', sub: 'so an agent can ask for one', tone: 'neutral' }),
+  read: Object.freeze({ label: 'foundational document', sub: 'always read, within the reading budget', tone: 'off' }),
 });
 
 /** The read-first vocabulary on screen (on-disk values unchanged). */
