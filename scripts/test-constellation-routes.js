@@ -126,7 +126,7 @@ section('§2 Off stops the worker at once');
   });
   jobs.__markJobsStartedForTest(0);
   const p = jobs.tick();
-  await sleep(50);
+  for (let t = Date.now(); !jobs.jobsStatus().running && Date.now() - t < 10000;) await sleep(5);
   ok(log.join() === 'spawn' && jobs.jobsStatus().running, 'CONTROL: a worker is running (mode auto, read from the real settings)');
   const x = await post('/config/constellation', { mode: 'off' });
   ok(x.status === 200 && x.body.mode === 'off', 'Off is saved');

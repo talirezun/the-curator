@@ -249,7 +249,7 @@ export async function mountStage(el, o) {
   // A layout may arrive STALE (state 'stale': served at once, re-arranged
   // later) or not yet (202). It is asked for again only at a quiet moment —
   // showBrain() or the start of an answer, before anything is lit — so a
-  // refreshed map never jumps under a lit answer (CONTRACT amendments).
+  // refreshed map never jumps under a lit answer (the layout route's stale answer).
   let lastLoad = 0; let needsRefresh = false; let refreshing = false;
   /** The map's data arrived or changed: find every page of what is shown on
    *  it again (an answer drawn before its domain's layout existed — or before

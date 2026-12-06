@@ -53,6 +53,8 @@ function ok(c, name, detail) {
 }
 const section = (s) => console.log(`\n${s}`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Wait until a job is RUNNING (a worker spawned), up to 10 s — never a fixed sleep (re-audit low: 50 ms failed under load). */
+async function untilRunning() { const t = Date.now(); while (!jobs.jobsStatus().running && Date.now() - t < 10000) await sleep(5); }
 
 let clock = 2_000_000_000;
 let spawned = 0;
@@ -200,7 +202,7 @@ section('§3 one domain at a time');
   fresh({ spawn: hangingSpawn(log) });
   spawned = 0;
   const first = jobs.tick();
-  await sleep(50);
+  await untilRunning();
   ok(jobs.jobsStatus().running !== null, 'a job is running');
   const second = await jobs.tick();
   ok(second.why === 'running' && spawned === 1, 'a second tick starts nothing while it runs', JSON.stringify(second));
@@ -220,7 +222,7 @@ for (const [label, over] of [['a wiki write', { hasActiveWrites: () => true }], 
   fresh(sig);
   const before = await cache.readLayoutCache('alpha');
   const p = jobs.tick();
-  await sleep(100);
+  await untilRunning();
   ok(log.includes('spawn') && !log.includes('terminate'), `${label}: CONTROL — the job runs while all is quiet`);
   flip = true;
   const r = await Promise.race([p, sleep(4000).then(() => ({ outcome: 'timeout' }))]);
@@ -237,7 +239,7 @@ for (const [label, over] of [['a wiki write', { hasActiveWrites: () => true }], 
   let off = false;
   fresh({ spawn: hangingSpawn(log), mode: () => (off ? 'off' : 'auto') });
   const p = jobs.tick();
-  await sleep(100);
+  await untilRunning();
   const running = jobs.jobsStatus().running;
   ok(!!running && log.includes('spawn'), 'Off-at-answer: CONTROL — a job runs', running);
   const cg = await import('../src/brain/constellation-graph.js');
@@ -279,7 +281,7 @@ section('§5 the UI path never awaits a layout');
   ok(jobs.jobsStatus().requested.includes('gamma'), 'the route asked for gamma first');
   // While a job hangs on gamma, the route still answers at once.
   const job = jobs.tick();
-  await sleep(50);
+  await untilRunning();
   ok(jobs.jobsStatus().running === 'gamma', 'the requested domain is arranged first');
   const t1b = Date.now();
   const res2 = await fetch(`${base}/gamma/layout`, { signal: AbortSignal.timeout(5000) }).catch(() => ({ status: 0, json: async () => ({}) }));
@@ -321,6 +323,23 @@ section('§7 a domain the map asked for with no layout yet is arranged at once (
   const t1 = await jobs.tick();
   ok(t1.domain === 'waiting' && t1.outcome === 'written', '★ asked for by the map, it is arranged now (only hard busy signals hold it)', JSON.stringify(t1));
   ok(!!(await cache.readLayoutCache('waiting')), 'its layout exists');
+
+  // R3: a STALE domain asked for earlier never holds up an empty one asked for after it
+  writeSyntheticDomain(DOMAINS, 'empty-now', 40, { seed: 17 });
+  writeFileSync(path.join(DOMAINS, 'alpha', 'wiki', 'concepts', 'stale-maker.md'), '# Stale maker\n');
+  wr.__clearWikiReadCache();
+  jobs.__resetConstellationJobsForTest();
+  jobs.__setConstellationSignalsForTest({ ...quiet, lull: () => ({ inFlight: 0, sinceMs: 5_000 }), spawn: realSpawn });
+  jobs.__markJobsStartedForTest(clock - 1000);
+  jobs.requestLayout('alpha');       // stale (it has a layout), asked first
+  jobs.requestLayout('empty-now');   // no layout, asked second
+  const order = (await jobs.jobCandidates()).map((c) => c.domain);
+  ok(order[0] === 'empty-now', '★ R3: the asked domain with no layout comes first, before a stale one asked earlier', order.join(','));
+  ok(await jobs.jobGate('alpha', { urgent: false }) === 'starting' || await jobs.jobGate('alpha') === 'recent-activity', 'a stale domain is not urgent: it waits for a quiet moment');
+  const t3 = await jobs.tick();
+  ok(t3.domain === 'empty-now' && t3.outcome === 'written', '★ R3: while the person chats, the empty asked domain is arranged at once', JSON.stringify(t3));
+  const t4 = await jobs.tick();
+  ok(t4.domain === null, 'R3: the stale one still waits for quiet (it is not urgent)', JSON.stringify(t4));
 }
 
 jobs.__resetConstellationJobsForTest();

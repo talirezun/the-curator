@@ -212,7 +212,7 @@ export function mapButtonHtml(o) {
   // Off (cold gate 4, never-hide): one quiet line where the button was — the
   // map is still a feature of this app, and Settings is where it comes back.
   if (x.off) {
-    return '<span class="chp-map-offline" id="chat-map-off" data-never-pro>' + escapeHtml(W.OFF_LINE) +
+    return '<span class="chp-map-offline"' + (x.inSources ? '' : ' id="chat-map-off"') + ' data-never-pro>' + escapeHtml(W.OFF_LINE) +
       '<span aria-hidden="true"> · </span>' + linkButton({ label: W.OFF_ACTION, attrs: { 'data-map-turn-on': '' } }) + '</span>';
   }
   return '<button type="button" class="btn btn-secondary chp-map-btn" id="chat-map-btn" aria-pressed="' + (x.open ? 'true' : 'false') + '"' +
@@ -243,7 +243,7 @@ export function mapHeadHtml(o) {
   const x = o || {};
   const connect = x.view === 'connect';
   const kicker = mapKicker({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, tier: x.tier, view: x.view, fullScreen: x.full && x.fullScreen ? x.fullScreen : null });
-  const line = mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted });
+  const line = mapHeadline({ streaming: !!x.streaming, hasAnswer: !!x.hasAnswer, read: x.read, quoted: x.quoted, titleOnly: x.titleOnly, atLeast: x.atLeast });
   const where = (x.hasAnswer || x.streaming) && x.domainName
     ? '<span class="chp-map-in"><span aria-hidden="true">·</span> in ' +
       (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +

@@ -207,9 +207,12 @@ export async function jobCandidates() {
     try { graph = await buildDomainGraph(d); } catch { continue; }
     const cache = await readLayoutCache(d);
     if (cache && cache.key === graph.key) continue;
-    out.push({ domain: d, graph, cache, rank: state.requested.includes(d) ? 0 : (cache ? 2 : 1), req: state.requested.indexOf(d) });
+    // asked for AND no layout at all first (re-audit R3): a stale domain asked
+    // for earlier must never hold up the one the person is looking at, empty
+    const asked = state.requested.includes(d);
+    out.push({ domain: d, graph, cache, rank: asked ? (cache ? 0 : -1) : (cache ? 2 : 1), req: state.requested.indexOf(d) });
   }
-  out.sort((a, b) => a.rank - b.rank || (a.rank === 0 ? a.req - b.req : compareCodeUnits(a.domain, b.domain)));
+  out.sort((a, b) => a.rank - b.rank || (a.rank <= 0 ? a.req - b.req : compareCodeUnits(a.domain, b.domain)));
   return out;
 }
 
@@ -304,7 +307,7 @@ export async function tick() {
     const cands = await jobCandidates();
     if (!cands.length) return { domain: null, why: 'nothing' };
     const c = cands[0];
-    const gate = await jobGate(c.domain, { urgent: c.rank === 0 && !c.cache });
+    const gate = await jobGate(c.domain, { urgent: c.rank === -1 });
     if (gate) return { domain: null, why: gate };
     let r;
     if (c.graph.nodes.length === 0) {

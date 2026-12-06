@@ -331,8 +331,8 @@ function badgesMatch(w, root) {
     '★ a page missing from the layout is never claimed unlinked (and ENIAC–Ada are linked)', [...un].join(','));
   ok(MM.unlinkedPaths(['entities/eniac.md', 'concepts/punched-card.md'], null).size === 0 && MM.unlinkedPaths(['entities/eniac.md'], LAYOUT).size === 0,
     'no layout, or one quoted page: nothing is claimed');
-  ok(/Sources · 3 quoted · 5 pages read for this answer/.test(words(thread.innerHTML)) && !!thread.querySelector('[data-map-show]'),
-    'Sources\' head says "3 quoted · 5 pages read" and offers Show on the map');
+  ok(/Sources · 3 quoted · 5 pages read for this answer/.test(words(thread.innerHTML)) && !thread.querySelector('[data-map-show]'),
+    'Sources\' head says "3 quoted · 5 pages read"; "Show on the map" is not offered while the map is open (gate c)');
 
   for (const t of ['light', 'still', 'full']) {
     w.stage.opts.onTierChange(t, 'test');
@@ -376,7 +376,8 @@ function badgesMatch(w, root) {
   ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 quoted · 5 pages read for this answer/.test(words(offHtml)) && !/Show on the map|not linked/.test(words(offHtml)),
     '★ gate 1: Off, Sources say the SAME head as with the map ("3 quoted · 5 pages read"), and nothing about the map', words(offHtml).slice(0, 200));
   const offMarkup = A.sourcesHtml(r.sources, r.mentions, Object.assign({ detail: false }, w.state.mapSourcesFor(1, m1, r.sources)));
-  ok(offMarkup.replace(/Sources · 3 quoted · 5 pages read for this answer/, 'Sources · 3 pages') === A.sourcesHtml(r.sources, r.mentions, { detail: false }),
+  ok(/Map is off · Turn on in Settings/.test(words(offMarkup)), '★ gate a: Off, the quiet line is by the Sources too (seen at any scroll)');
+  ok(offMarkup.replace(/Sources · 3 quoted · 5 pages read for this answer/, 'Sources · 3 pages').replace(/<span class="chp-map-offline"[\s\S]*?<\/button><\/span>/, '') === A.sourcesHtml(r.sources, r.mentions, { detail: false }),
     'Off: apart from that head the Sources markup is the renderer\'s own (no map slot)');
   serverSetting = { mode: 'auto', mapOpen: false, tier: null };
   w.ctl.destroy();
@@ -674,8 +675,32 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
 // ═════════════════════════════════════════════════════════════════════════
 {
   const W2 = await import(url('src/public/next/shared/constellation/model.js'));
-  ok(MM.sourcesHeadWords({ quoted: 8, read: 6 }) === 'Sources · 8 quoted · 8 pages read for this answer' && MM.mapHeadline({ hasAnswer: true, quoted: 8, read: 6 }) === '8 pages read, 8 quoted',
-    '★ gate 1: "pages read" is never fewer than the pages quoted', MM.sourcesHeadWords({ quoted: 8, read: 6 }));
+  ok(MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }) === 'Sources · 8 quoted · 6 pages read for this answer · 2 quoted from their titles only'
+    && MM.mapHeadline({ hasAnswer: true, quoted: 8, read: 6, titleOnly: 2, atLeast: true }) === '6 pages read, 8 quoted · at least 2 quoted from their titles only',
+    '★ R1: "pages read" is the server\'s count, never raised; a page quoted from the catalogue is said as quoted from its title', MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }));
+  {
+    // R1 on the real controller: the read frame names 4 pages, the answer quotes one more
+    const w1 = makeAsk();
+    await w1.ctl.load(); w1.ctl.open(); await flush();
+    w1.state.sending = true;
+    w1.state.thread.push({ role: 'user', content: QUESTION });
+    const onF = w1.state.mapBeginTurn({ domain: D, question: QUESTION });
+    w1.paint();
+    onF({ type: 'read', domain: D, pages: READ.filter((p) => p !== 'entities/analytical-engine.md') });
+    onF({ type: 'content', text: FINAL });
+    runRaf();
+    const midBand = words(w1.doc.querySelector('.chp-map-headhost').innerHTML);
+    onF(DONE);
+    w1.state.sending = false;
+    w1.state.thread.push({ role: 'assistant', content: DONE.answer, citations: DONE.citations, citedPages: DONE.citedPages, citationTitles: DONE.citationTitles, read: { intent: 'explanation', pages: 4, pageChars: 1, pageBudget: 1, cataloguePages: 1, catalogueChars: 1, catalogueBudget: 1 } });
+    w1.paint(); await flush();
+    const endBand = words(w1.doc.querySelector('.chp-map-headhost').innerHTML);
+    const head = words(w1.doc.getElementById('chat-thread').innerHTML);
+    ok(/4 pages read, 3 quoted so far · 1 quoted from its title only/.test(midBand) && /4 pages read, 3 quoted · 1 quoted from its title only/.test(endBand),
+      '★ R1: the same count mid-answer and settled — 4 read (the server\'s), never 5 — and the title-only page said', midBand + ' | ' + endBand);
+    ok(/Sources · 3 quoted · 4 pages read for this answer · 1 quoted from its title only/.test(head), '★ R1: Sources say the same', head.slice(0, 160));
+    w1.ctl.destroy();
+  }
   ok(MM.sourcesHeadWords({ quoted: 3, read: 50 }) === 'Sources · 3 quoted · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is');
   // F4: the ⓘ says what happens next, true for each reason
   ok(/Plugged in/.test(W2.tierExplain({ tier: 'light', reason: 'battery' }).body[1]) && !/each time the map opens/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1])
@@ -691,7 +716,7 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   globalThis.document = doc0;
   const st0 = makeStage(); st0.refresh = () => st0.calls.push(['refresh']);
   const state0 = { activeDomain: D, sending: false, thread: [], domains: [{ slug: D, displayName: 'Early Computing', identitySlot: 2 }] };
-  const ctl0 = createMapController({ state: state0, repaintThread: () => {}, layoutRetryMs: 20,
+  const ctl0 = createMapController({ state: state0, repaintThread: () => {}, layoutRetryMs: 20, layoutRetryFirstMs: 20,
     importStage: async () => ({ mountStage: async (host, opts) => { st0.opts = opts; return st0; } }) });
   await ctl0.load();
   ctl0.open();
@@ -703,6 +728,47 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   const bandB = words(doc0.querySelector('.chp-map-headhost').innerHTML);
   ok(!/Arranging/.test(bandB) && st0.calls.some((c) => c[0] === 'refresh'), '★ F2: asked again while arranging; once ready the words go and the stage reads the map again', bandB + ' ' + JSON.stringify(st0.calls.map((c) => c[0])));
   ctl0.destroy();
+  {
+    // R4: a path-shaped marker that is no page of this wiki (a project document) gets no provisional number
+    const w4 = makeAsk();
+    await w4.ctl.load(); w4.ctl.open(); await flush(); await flush();
+    w4.state.sending = true;
+    const onF4 = w4.state.mapBeginTurn({ domain: D, question: 'q' });
+    onF4({ type: 'read', domain: D, pages: READ });
+    onF4({ type: 'content', text: 'Plan [source: foundations/plan.md] and ENIAC [source: entities/eniac.md] here.' });
+    runRaf();
+    const cites4 = w4.stage.calls.filter((c) => c[0] === 'cite').map((c) => c[1] + '=' + c[2]);
+    ok(cites4.join(',') === '1=entities/eniac.md', '★ R4: only real pages (the layout\'s and the read list) get a provisional number, so numbers do not shift at done', cites4.join(','));
+    w4.state.sending = false;
+    w4.ctl.destroy();
+  }
+  // R2: two domains, both arranging, the person switches between them — neither is stranded
+  {
+    const asked = { [D]: 0, 'night-sky': 0 };
+    const readyAt = { [D]: 2, 'night-sky': 2 };
+    globalThis.fetch = async (u, init) => {
+      const m2 = /^\/api\/constellation\/([^/]+)\/layout$/.exec(u);
+      if (m2) {
+        const dd = decodeURIComponent(m2[1]); asked[dd] = (asked[dd] || 0) + 1;
+        if (asked[dd] < readyAt[dd]) return { ok: true, status: 202, json: async () => ({ domain: dd, ready: false, state: 'queued' }) };
+        return { ok: true, status: 200, json: async () => Object.assign({}, LAYOUT, { domain: dd }) };
+      }
+      return realFetch(u, init);
+    };
+    const doc1 = makeDocument('<div id="view-root"><div id="chat-head"><div class="kit-op-acts"></div></div><div id="chat-thread"></div></div>');
+    globalThis.document = doc1;
+    const st1 = makeStage(); st1.refresh = () => st1.calls.push(['refresh']);
+    const state1 = { activeDomain: D, sending: false, thread: [], domains: [{ slug: D, displayName: 'Early Computing', identitySlot: 2 }, { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 }] };
+    const ctl1 = createMapController({ state: state1, repaintThread: () => {}, layoutRetryMs: 1000, layoutRetryFirstMs: 20,
+      importStage: async () => ({ mountStage: async (host, opts) => { st1.opts = opts; return st1; } }) });
+    await ctl1.load(); ctl1.open(); await flush(); await flush();
+    state1.activeDomain = 'night-sky';
+    state1.mapAfterPaint(1, new Map()); await flush(); await flush();
+    await new Promise((r) => setTimeout(r, 80)); await flush(); await flush();
+    const band1 = words(doc1.querySelector('.chp-map-headhost').innerHTML);
+    ok(asked[D] >= 2 && asked['night-sky'] >= 2 && !/Arranging/.test(band1), '★ R2: each arranging domain is asked again on its own (first retry soon), and the words go', JSON.stringify(asked) + ' ' + band1);
+    ctl1.destroy();
+  }
   globalThis.fetch = realFetch;
   // F5 + gate 7: a quoted page the layout does not hold is said; numbers wear the domain colour
   const w = makeAsk();

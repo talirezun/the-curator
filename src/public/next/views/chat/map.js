@@ -213,7 +213,12 @@ export function createMapController(deps) {
     open = true;
     full = layoutFor(typeof window !== 'undefined' ? window.innerWidth : 1440, false) === 'full';
     ensureEl();
+    // the thread narrows and its text grows taller: one at its end stays at
+    // its end (cold gate g — the last line was left under the composer)
+    const sh = scrollHostOf(document.getElementById('chat-thread'));
+    const atEnd = !!sh && sh.scrollHeight - sh.scrollTop - sh.clientHeight < 24;
     setRootAttrs();
+    if (sh && atEnd) { try { sh.scrollTop = sh.scrollHeight; } catch { /* fine */ } }
     refreshButton();
     paintHead();
     if (!(o && o.remember === false)) { setting.mapOpen = true; lsSet(SETTING_KEY, setting); postSetting({ mapOpen: true }); }
@@ -221,6 +226,12 @@ export function createMapController(deps) {
     mountStage();
     settledKey = null;
     if (d.repaintThread) d.repaintThread();
+  }
+  function scrollHostOf(node) {
+    for (let n = node; n && n !== document.body && n.nodeType === 1; n = n.parentNode) {
+      try { const oy = getComputedStyle(n).overflowY; if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight) return n; } catch { return null; }
+    }
+    return null;
   }
   function close(o) {
     open = false;
@@ -236,7 +247,7 @@ export function createMapController(deps) {
     // A layout may be served `stale` and re-arranged later (CONTRACT
     // amendments): the next open asks again.
     layoutAsked.clear();
-    if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
+    clearRetries();
     if (unwireSeg) { unwireSeg(); unwireSeg = null; }
     if (el) { el.removeEventListener('click', onMapClick); el.remove(); }
     el = null;
@@ -325,8 +336,13 @@ export function createMapController(deps) {
   // is open; the moment it is there the stage reads it again (stage.refresh)
   // and the band's words go. Asking is also what puts the domain first in the
   // server's queue, arranged at once (constellation-jobs.js `urgent`).
+  // ONE retry timer PER DOMAIN (re-audit R2: one shared timer stranded a
+  // second domain on "Arranging…"): first soon — the server arranges an asked
+  // domain in about two seconds — then every 30 s.
+  const retryFirstMs = Number.isFinite(d.layoutRetryFirstMs) ? d.layoutRetryFirstMs : 3000;
   const retryMs = Number.isFinite(d.layoutRetryMs) ? d.layoutRetryMs : 30000;
-  let retryTimer = 0;
+  const retries = new Map(); // domain → { timer, n }
+  function clearRetries() { for (const r of retries.values()) clearTimeout(r.timer); retries.clear(); }
   function askLayout(domain, force) {
     if (!domain || (layoutAsked.has(domain) && !force)) return;
     layoutAsked.add(domain);
@@ -337,10 +353,16 @@ export function createMapController(deps) {
         const was = layouts.has(domain) ? layouts.get(domain) : undefined;
         layouts.set(domain, lay && Array.isArray(lay.nodes) ? lay : null);
         if (!lay) {
-          if (open && !retryTimer) retryTimer = setTimeout(() => { retryTimer = 0; if (open && !destroyed) askLayout(domain, true); }, retryMs);
+          const r = retries.get(domain) || { timer: 0, n: 0 };
+          if (open && !r.timer) {
+            r.timer = setTimeout(() => { r.timer = 0; if (open && !destroyed) askLayout(domain, true); }, r.n === 0 ? retryFirstMs : retryMs);
+            r.n++;
+            retries.set(domain, r);
+          }
           lastHeadHtml = ''; paintHead();
           return;
         }
+        if (retries.has(domain)) { clearTimeout(retries.get(domain).timer); retries.delete(domain); }
         if (was === null) call('refresh');
         lastHeadHtml = ''; paintHead();
         if (open && d.repaintThread) d.repaintThread();
@@ -389,7 +411,13 @@ export function createMapController(deps) {
     // Numbered in the order the finished answer numbers them (cold gate 2):
     // every closed marker, by the renderer's own path rule — never filtered by
     // the read list, which the final Sources are not.
-    const prov = provisionalSources(feed.text, undefined, renderAnswer);
+    // only REAL pages get a provisional number (re-audit R4): the layout's
+    // pages and the pages read — the server's own rule; a path-shaped marker
+    // that is no page of this wiki stays unnumbered, as it will at `done`
+    const layP = layouts.get(feed.domain);
+    const realPages = layP && Array.isArray(layP.nodes)
+      ? [...new Set([...layP.nodes.map((n) => n.path), ...(feed.readPages || [])])] : undefined;
+    const prov = provisionalSources(feed.text, realPages, renderAnswer);
     // the map's own title for a page (the renderer guesses one from the path
     // until the server's titles arrive with `done`): one title on both sides
     const lay = layouts.get(feed.domain);
@@ -414,7 +442,7 @@ export function createMapController(deps) {
     const list = feed.shown.map((s) => Object.assign({}, s, pageTypeOf(s.path)));
     return '<div id="chat-map-live-sources">' + sourcesHtml(list, [], {
       detail: pro(),
-      map: { head: sourcesHeadWords({ quoted: list.length, read: feed.readPages ? feed.readPages.length : null, streaming: true }), more: true, words: SOURCES_WORDS },
+      map: { head: sourcesHeadWords(Object.assign({ quoted: list.length, streaming: true }, readFacts(null, feed.readPages, list))), more: true, words: SOURCES_WORDS },
     }) + '</div>';
   }
   function paintStreamSources() {
@@ -430,10 +458,13 @@ export function createMapController(deps) {
   function sourcesFor(i, m, sources) {
     const list = Array.isArray(sources) ? sources : [];
     const live = m && readOf.get(m);
-    const read = readUnion(m, live, list);
+    const rf = readFacts(m, live, list);
     // ONE Sources head, map on or off (cold gate 1): "8 quoted · 50 pages read"
-    if (!available()) return list.length ? { map: { head: sourcesHeadWords({ quoted: list.length, read }) } } : null;
-    const map = { head: sourcesHeadWords({ quoted: list.length, read }), show: true, words: SOURCES_WORDS };
+    // Off: the same head, and the quiet "Map is off · Turn on in Settings" by
+    // the Sources too, so it is seen at any scroll (cold gate a)
+    if (!available()) return list.length ? { map: { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
+    // "Show on the map" only while the map is closed (cold gate c)
+    const map = { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), show: !open, words: SOURCES_WORDS };
     // beside the map a number wears its domain's colour, as on the map (gate 7)
     if (open) { const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : ''; if (c) map.numClass = c; }
     if (open && list.length) {
@@ -465,7 +496,7 @@ export function createMapController(deps) {
           feed.attached = true;
           // The read list just became this answer's: its Sources head and
           // Pro's "Also read" say so on the next paint.
-          if (feed.readPages && readCountOf(m) === null && d.repaintThread) queueMicrotask(() => d.repaintThread());
+          if (feed.readPages && d.repaintThread) queueMicrotask(() => d.repaintThread());
           break;
         }
       }
@@ -506,11 +537,18 @@ export function createMapController(deps) {
   }
 
   // ── painting the band and the full-screen panel ──────────────────────────
-  /** Pages read for an answer: the read list and the quoted pages together
-   *  when the list is known, else the server's count — never fewer than quoted. */
-  function readUnion(m, live, quotedList) {
-    if (Array.isArray(live)) return new Set([...live, ...(quotedList || []).map((s) => s.path)]).size;
-    return readCountOf(m);
+  /** "Pages read" = the server's count (the read list's length; for an answer
+   *  from the record, `read.pages`) — never a union, never clamped (re-audit
+   *  R1). Quoted pages outside the read list are counted apart: exactly when
+   *  the list is known, as a floor (quoted − read) when it is not. */
+  function readFacts(m, live, quotedList) {
+    const q = Array.isArray(quotedList) ? quotedList : [];
+    if (Array.isArray(live)) {
+      const have = new Set(live);
+      return { read: live.length, titleOnly: q.filter((s) => s && !have.has(s.path)).length, atLeast: false };
+    }
+    const read = m ? readCountOf(m) : null;
+    return { read, titleOnly: read !== null && q.length > read ? q.length - read : 0, atLeast: true };
   }
   function headModel() {
     const dom = domainRow(domainNow());
@@ -522,7 +560,7 @@ export function createMapController(deps) {
     return {
       streaming,
       hasAnswer: idx !== null,
-      read: streaming ? (feed.readPages ? new Set([...feed.readPages, ...feed.shown.map((s) => s.path)]).size : null) : (m ? readUnion(m, live, sources) : null),
+      ...(streaming ? readFacts(null, feed.readPages, feed.shown) : readFacts(m, live, sources)),
       arranging: layouts.has(domainNow()) && layouts.get(domainNow()) === null,
       notOnMap: notOnMapCount(streaming ? feed.shown : sources),
       quoted: streaming ? feed.shown.length : sources.length,
@@ -687,7 +725,7 @@ export function createMapController(deps) {
     const hm = headModel();
     const unlinked = unlinkedPaths(list.map((s) => s.path), layouts.get(domainNow()) || null);
     host.innerHTML = mapPanelHtml(list.length ? sourcesHtml(list, [], {
-      detail: pro(), map: { head: sourcesHeadWords({ quoted: list.length, read: hm.read, streaming: hm.streaming }), unlinked, words: SOURCES_WORDS },
+      detail: pro(), map: { head: sourcesHeadWords({ quoted: list.length, read: hm.read, titleOnly: hm.titleOnly, atLeast: hm.atLeast, streaming: hm.streaming }), unlinked, words: SOURCES_WORDS },
     }) : '');
   }
 
@@ -807,7 +845,7 @@ export function createMapController(deps) {
   function destroy() {
     destroyed = true;
     if (raf) { try { cancelAnimationFrame(raf); } catch { clearTimeout(raf); } raf = 0; }
-    if (retryTimer) { clearTimeout(retryTimer); retryTimer = 0; }
+    clearRetries();
     if (root) root.removeEventListener('click', onViewClick);
     document.removeEventListener('keydown', onKey, true);
     window.removeEventListener('resize', onResize);

@@ -4393,6 +4393,14 @@ far"*), and when it is finished the final Sources decide: a page the finished an
 cites loses its number. A quoted page that links to none of the other quoted pages wears a dashed
 ring on the map and says *"not linked to the other quoted pages"* under its title in Sources.
 
+**"Pages read"** is one number everywhere — the map's head, Sources' head and Pro's *What was read*
+table: the pages whose text the answer was given. A page the answer quoted from the list of titles
+only (its text was not given) is said apart: *"50 pages read, 8 quoted · 1 quoted from its title
+only"* (for an older answer, *"at least …"*). Pages written after the map was last arranged are said
+too: *"1 quoted page is not on the map yet"*. Right after you install, or in a new domain, the map
+has no picture yet: its head says *"Arranging your map of this domain…"* and the picture appears by
+itself a few seconds later; your answers and their Sources are not affected.
+
 **Pressing a number** on the map, or a Sources row, opens that page in the right-side reader; Esc
 closes it and puts you back on the number you pressed. The map never replaces the Sources: they
 stay as text under every answer, map open or closed, and in full screen the answer's pages float
@@ -4427,7 +4435,9 @@ it is kept on this computer.
 The map draws only while something moves and stops when the window is hidden. On a computer that
 cannot keep up it steps down by itself — never silently: a grey line **○ Running lighter on this
 computer · ⓘ** says so, and its ⓘ explains why and opens Settings. The same pages and the same
-numbers are on every level.
+numbers are on every level. Only a level the map **measured** as too slow is kept on this computer
+(the next open starts there; choose Full in Settings to try again). On battery, or on a computer that
+draws 3D in software, it is read again each time the map opens.
 
 ```
    Full                         Light                        Light · still drawing
@@ -4449,7 +4459,7 @@ numbers are on every level.
 | **Auto** (default) | Full when this computer keeps up; steps down to Light by itself when it does not, or on battery. One line above the choices says what Auto is doing here. |
 | **Full** | Moving 3D map with glow · uses the graphics card while it moves, nothing when still. |
 | **Light** | A simpler map without glow, or a still drawing when even that is slow; same pages and numbers · uses little of the computer. |
-| **Off** | No map; Ask works as before — no Map button, and Sources read exactly as they did. |
+| **Off** | No map; Ask works as before. Where the Map button was, and under each answer's Sources, a quiet line says *"Map is off · Turn on in Settings"*. Sources keep the same head (*"8 quoted · 50 pages read for this answer"*) without *Show on the map*. |
 
 ### Starting a conversation
 

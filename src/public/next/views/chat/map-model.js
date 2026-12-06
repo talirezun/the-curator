@@ -122,8 +122,8 @@ export function mapHeadline(o) {
   if (!x.hasAnswer && !x.streaming) return MAP_WORDS.brainHeadline;
   const quoted = countOk(x.quoted) ? x.quoted : 0;
   const q = quoted + ' quoted' + (x.streaming ? ' so far' : '');
-  const read = W.readAtLeastQuoted(x.read, quoted);
-  return countOk(read) ? plural(read, 'page', 'pages') + ' read, ' + q : q;
+  const t = W.titleOnlyWords(x.titleOnly, x.atLeast);
+  return (countOk(x.read) ? plural(x.read, 'page', 'pages') + ' read, ' + q : q) + (t ? ' · ' + t : '');
 }
 
 /** Sources' head when the map is available: "Sources · 8 quoted · 50 pages read for this answer". */
@@ -131,9 +131,9 @@ export function sourcesHeadWords(o) {
   const x = o || {};
   const quoted = countOk(x.quoted) ? x.quoted : 0;
   let s = 'Sources · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '');
-  const read = W.readAtLeastQuoted(x.read, quoted);
-  if (countOk(read)) s += ' · ' + plural(read, 'page', 'pages') + ' read for this answer';
-  return s;
+  if (countOk(x.read)) s += ' · ' + plural(x.read, 'page', 'pages') + ' read for this answer';
+  const t = W.titleOnlyWords(x.titleOnly, x.atLeast);
+  return s + (t ? ' · ' + t : '');
 }
 
 /**

@@ -55,12 +55,16 @@ export function notOnMapYet(count) {
 /** Where the Map button was, with the map Off (cold gate 4; never-hide). */
 export const OFF_LINE = 'Map is off';
 export const OFF_ACTION = 'Turn on in Settings';
-/** "N pages read": never fewer than the pages quoted (cold gate 1) — a
- *  quoted page was at least seen in the catalogue; the read list and the
- *  quoted list together are the pages the answer drew on. */
-export function readAtLeastQuoted(read, quoted) {
-  if (!Number.isInteger(read)) return read;
-  return Math.max(read, Number.isInteger(quoted) ? quoted : 0);
+/** "N pages read" is ONE number everywhere: the server's — the pages whose
+ *  text went into the prompt (= the `read` frame, Pro's "Page text" row, the
+ *  pages lit on the map). A quoted page that was not among them was seen only
+ *  as a title in the catalogue, and is said so (fix round 2, re-audit R1):
+ *  "1 quoted from its title only"; for an answer whose read list is gone,
+ *  "at least N …" (quoted minus read, a provable floor). */
+export function titleOnlyWords(count, atLeast) {
+  const k = Math.max(0, Math.round(+count || 0));
+  if (!k) return '';
+  return (atLeast ? 'at least ' : '') + k + ' quoted from ' + (k === 1 ? 'its title only' : 'their titles only');
 }
 
 /** "linked from N pages": how many OTHER pages link TO this one (the layout's
@@ -276,7 +280,7 @@ export function allScreenWords() {
   }
   out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
   out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE, ALSO_READ,
-    linkedFrom(135), linkedFrom(1), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
+    linkedFrom(135), linkedFrom(1), titleOnlyWords(1), titleOnlyWords(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
     ...['battery', 'software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
     ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),
     ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }));

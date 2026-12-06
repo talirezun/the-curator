@@ -513,6 +513,12 @@ section('§2  THE BUBBLE IS TRANSIENT DOM, NEVER A THREAD ENTRY');
   ok(draftOf('the notes [sou') === 'the notes', '… nor its first letters');
   ok(draftOf('A [link](x) and [note] stay, as does a list:\n- one') === 'A [link](x) and [note] stay, as does a list:\n- one', 'CONTROL: other brackets and text stream exactly as before');
   ok(draftOf('<b>[source: x.md]</b>') === '&lt;b&gt;&lt;/b&gt;', 'still escaped after the markers go');
+  // re-audit R5: bounded — an unclosed marker never hides the rest of the draft — and linear
+  ok(draftOf('see [source: summaries/x\nthe rest of the answer') === 'see [source: summaries/x\nthe rest of the answer', '★ R5: an unclosed marker hides nothing past its line');
+  const big = '[source: '.repeat(3600) + 'x';
+  let worst = 0;
+  for (let i = 0; i < 5; i++) { const t0 = process.hrtime.bigint(); draftOf(big); const ms = Number(process.hrtime.bigint() - t0) / 1e6; worst = Math.max(worst, i ? ms : 0); }
+  ok(worst < 40, '★ R5: a 32 KB draft of repeated "[source:" paints in well under the 131 ms the unbounded rule took (' + worst.toFixed(1) + ' ms)', worst);
 }
 
 // ═════════════════════════════════════════════════════════════════════════

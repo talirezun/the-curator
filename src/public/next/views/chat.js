@@ -5559,7 +5559,7 @@ function streamSlotHtml(elapsedMs) {
   // start of it) would be one a moment later. Everything else streams as before.
   const draft = started
     ? '<div class="chat-stream-draft" id="chat-stream-answer">' +
-      escapeHtml(s.content.replace(/ ?\[source:[^\]]*\]/g, '').replace(/ ?\[(?:s(?:o(?:u(?:r(?:c(?:e(?::[^\]]*)?)?)?)?)?)?)?$/, '')) + '</div>'
+      escapeHtml(s.content.replace(/ ?\[source:[^\]\n]{0,512}\]/g, '').replace(/ ?\[(?:s(?:o(?:u(?:r(?:c(?:e(?::[^\]\n]{0,512})?)?)?)?)?)?)?$/, '')) + '</div>'
     : '';
 
   return (
@@ -5791,7 +5791,7 @@ function paintStream(token) {
     if (r) r.textContent = s.reasoningView === 'full' ? s.reasoning : reasoningTailText(s.reasoning);
     const a = document.getElementById('chat-stream-answer');
     // the same marker rule as streamSlotHtml's draft (no raw `[source: …]`)
-    if (a) a.textContent = s.content.replace(/ ?\[source:[^\]]*\]/g, '').replace(/ ?\[(?:s(?:o(?:u(?:r(?:c(?:e(?::[^\]]*)?)?)?)?)?)?)?$/, '');
+    if (a) a.textContent = s.content.replace(/ ?\[source:[^\]\n]{0,512}\]/g, '').replace(/ ?\[(?:s(?:o(?:u(?:r(?:c(?:e(?::[^\]\n]{0,512})?)?)?)?)?)?)?$/, '');
   }
 
   if (following) stickThreadToBottom(host);
