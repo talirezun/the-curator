@@ -490,6 +490,11 @@ const OFFLINE = [
   'test-compile-research.js',     // CN-26.1 Keep: full compile prompts byte-identical (sha pinned on 1ccaea77); the transcript says what a question was asked about and, for a research page, "Pages quoted" from validated citedPages on disk only; the estimate prices the research prompt and one page; ONE call that never escalates; writePage → ensurePagesInIndex → log, one page, index.md never from the model; every [[link]] grounded or in notLinked; shape 400s on both routes.
   'test-constellation-facts.js',  // CN-25 Layers' facts: created only from a real front-matter date (cross-checked against the world's files; never a file time); healthOrphans = health.js scanWiki's orphans on every world domain and on the rule's corners (self-link counts, [[summaries/x]] reaches entities/x by slug, code, table alias, .trash, index.md); the facts route 200/ETag/304/404.
   // ── end package D ──
+  // ── packages E (stage) and F (Ask): listed by D; the files land with E and F ──
+  'test-constellation-select.js', // CN-24 (E): the lasso hit-test with the visibility rule (behind the camera, below dust), set operations, per-domain counts, the undo stack.
+  'test-constellation-layers.js', // CN-25 (E): layer definitions, Research / Everything / viewOf, the flag bit layout (a toggle changes only its bit), legend entries for every drawn mark, per-zoom defaults, the most-linked rule.
+  'test-map-selection-model.js',  // CN-24 (F): chip words, truthLine(plan), suggestions, the button label, price from the plan (not the typical range), outside notes in Simple and Pro.
+  'test-map-keep.js',             // CN-26 (F): the Keep menu (both shapes priced), outcome words, Copy as Markdown.
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is

@@ -510,5 +510,11 @@ src/routes/constellation.js       — /api/constellation/{:domain/layout,landmar
 scripts/fixtures/constellation/   — synthetic brains for the Constellation suites (world.mjs in memory;
                                     write-world.mjs on disk as wiki pages; answers.json for the stub)
 src/public/next/shared/constellation/ — the map's stage (stage.js), ladder (tiers.js), labels, words (model.js)
-src/public/next/views/chat/map.js — the Map beside Ask's controller (split, full screen, Connect, chips)
+src/public/next/views/chat/map.js — the Map beside Ask's controller (split, full screen, Connect; CN-24
+                                    the composer's selection chip, the plan, the ONE priced button; CN-25
+                                    layers kept on this computer; CN-26 Keep ▾, views, Copy)
+src/public/next/views/chat/selection-model.js — pure: Select and ask's words, the truth line from the
+                                    plan, the button's state, the price from the plan, CN-24.11 notes
+src/public/next/views/chat/keep-model.js — pure: Keep ▾'s words, the research page's outcome,
+                                    saved views' list, Copy as Markdown
 ```

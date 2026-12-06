@@ -179,3 +179,62 @@ The wiki write pipeline and Health, ingest, chat and compile, and sync / Shared 
   passes it and emits `{type:'read', domain, pages}` once. No second retrieval,
   no extra model call, the JSON path unchanged
   (`test-constellation-read-frame.js`).
+
+## Select and ask, Layers, Keep your research — Ask's invariants (CN-24..26, 2026-12-06)
+
+- **The ask reads exactly the selection.** A chat send with `pinned: { pages, origin }`
+  (`POST /api/chat/:domain`) replaces retrieval, never mixes with it: the selected
+  pages of the chat's domain go through the SAME budget loop and digest pass as an
+  ordinary answer (`fitCandidates`, the same constants), the catalogue holds only
+  the selected titles, and no `selectRelevantPages` call is made. The client strips
+  other domains' pages (`views/chat/selection-model.js pinnedFromRefs`) and names
+  them ("4 in Ocean Science are not read · Ask in Ocean Science ›"). Without a
+  selection the send body is byte-identical to before (`pinned` is spread only
+  when there is one).
+- **The plan is the send.** The composer's truth line ("All 18 read in full" /
+  "31 read in full · 2 in part · 87 by title only · +12 not sent") is said ONLY
+  from `POST /api/chat/:domain/plan`, which runs the send's own normaliser and the
+  same `buildPrompt` with no model call and no write; the plan is asked 300 ms
+  after the selection or the instruction last changed and the newest answer wins
+  (`map.js fetchPlan`, a sequence number). While the plan for THIS selection and
+  THIS instruction is pending, the button is disabled ("Checking what fits…") and
+  `sendCurrentMessage` holds the send (`state.mapPinned()` → `{ blocked }`), so an
+  unpriced selection ask cannot be sent, not even with ⌘/Ctrl+Enter.
+- **One priced button.** "Ask about N pages · ≈ $a–$b" is the kit's AI-paid button,
+  priced from the plan's `inputTokens` plus the typical answer's output range by
+  the app's own tier-aware pricer (`priceFromPlan` over `messageCostUsd`) — never
+  the composer's typical input. The lasso, the helpers, the card's "Ask about this
+  page ›" (free since amendment 5: it makes the selection that one page and focuses
+  the composer), the suggestions, Save this view and Copy as Markdown spend nothing
+  and send nothing. Over 200 pages the button is disabled and the reason is shown.
+- **Honest about earlier answers (CN-24.11).** The chat so far stays in a pinned
+  prompt, so an answer may cite a page an EARLIER answer quoted: the server's
+  record (`pinned.outside[].earlier`) drives the row note "from the earlier answer,
+  not in your selection" (else "not in your selection") through
+  `shared/answer.js`'s `map.outside` — in Simple AND Pro, map on or Off. The
+  composer's line under a selection says "may refer to earlier answers in this chat".
+- **The selection travels with the answer.** The user message keeps
+  `pinned.paths`; "Show on the map" (and the band's answers list) on such an answer
+  restores its selection (`restoreAnswerSelection`). "Clear the map", the chip's ✕
+  and Esc on the map clear the selection and the chip; the breadcrumb's "Whole
+  brain" and the key 0 move only the camera.
+- **Layers are this computer's.** `layers` is kept by `POST /api/config/constellation`
+  (outside `domains/`); the old Pro chips key is mapped ONCE when the server has no
+  `layers` and is then let go. The view (Research / Everything / Custom) is derived
+  by `layers.js viewOf`, never stored; a non-Research view is said in the band in
+  both modes. Layers only add marks.
+- **Keep is the existing compile.** Keep ▾ › Save to your wiki calls the EXISTING
+  `runCompile` (`keepCompile` sets `state.compileShape` for that one run, so Save
+  to wiki's own body stays byte-identical) with `shape: 'research-page' | 'full'`,
+  each priced on the button from `GET /api/compile/estimate?shape=…`: one write
+  path (`compileConversation` → `writePage` → `ensurePagesInIndex`), `index.md`
+  never from the model, every `[[link]]` resolved or listed in `research.notLinked`
+  and said on the outcome card. The card says "joins the map in a moment" until the
+  stage holds the page (`stage.markNew` → true, or `onNewPlaced` later), then "on
+  the map now"; the file path only in Pro.
+- **Saved views live in the conversation.** `PUT /api/chat/:domain/:id/views` takes
+  the WHOLE list (≤ 20 × ≤ 200 refs), written under the conversation lock so a send
+  in flight cannot overwrite it; refused on a read-only mirror. A view restores the
+  answer, the selection and the layers; the camera exactly only when its layout key
+  matches this computer's map (`stage.setCamera` → false, then the map fits).
+  Copy as Markdown is built on this computer from what is on screen.

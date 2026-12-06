@@ -82,6 +82,12 @@ function decorate(n) {
     for (const c of root.children) { c.parent = n; adopt(c, n.doc); }
     if (where === 'afterbegin') n.children.unshift(...root.children);
     else if (where === 'beforeend') n.children.push(...root.children);
+    else if ((where === 'beforebegin' || where === 'afterend') && n.parent) {
+      // CN-24 (package F): the composer's chip goes in beside the instruction
+      const p = n.parent; const i = p.children.indexOf(n) + (where === 'afterend' ? 1 : 0);
+      for (const c of root.children) c.parent = p;
+      p.children.splice(i, 0, ...root.children);
+    }
     else throw new Error('map-dom: insertAdjacentHTML ' + where);
   };
   n.focus = () => { n.doc.activeElement = n; };

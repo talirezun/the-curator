@@ -34,14 +34,31 @@
 // computer", and ONE paid follow-up "Ask about this link · ≈ $x" — an ordinary
 // Ask through the composer (deps.askText), priced on the button with the
 // composer's own typical-answer estimate (deps.priceRange); no new money path.
-// Pro's chips (Read pages · Earlier in this chat · All links) go to
-// stage.setDisplay and are kept on this computer; one not at its default is
-// said in the head line in BOTH modes.
+// Pro's chips moved into the stage's Layers panel (CN-25, both modes); Ask
+// keeps the layers on this computer (POST /api/config/constellation `layers`)
+// and says a view that is not the Research view in the head line.
+//
+// SELECT AND ASK (CN-24) AND KEEP (CN-26), amendment 5. Three more fields:
+//   state.mapPinned()             the send's `pinned`, or { blocked } while the
+//                                 ONE priced button cannot be pressed, or null
+//   state.mapUserChipHtml(m)      the chip on a question asked about a selection
+//   state.mapCompileDone(final)   a research page's outcome card, or ''
+// The selection is the stage's (white rings, the card, its helpers); Ask
+// keeps a copy for the composer's chip, the truth line (from POST
+// /api/chat/:domain/plan, debounced 300 ms, newest wins) and the priced
+// button "Ask about N pages · ≈ $a–$b" (deps.priceForPlan: the plan's prompt
+// size, priced by the app's own pricer). Keep ▾ on the band: Save to your wiki
+// in one of two shapes, each priced (the EXISTING compile, deps.keepCompile),
+// Save this view (PUT …/views, free) and Copy as Markdown (free, here).
 
-import { mapButtonHtml, mapHeadHtml, mapPanelHtml, mapFailedHtml, alsoReadHtml, mapConnectPanelHtml } from './page.js';
+import { mapButtonHtml, mapHeadHtml, mapPanelHtml, mapFailedHtml, alsoReadHtml, mapConnectPanelHtml,
+  selectionTopHtml, selectionSuggestHtml, selectionLineHtml, userChipHtml, keepMenuHtml, keepOutcomeHtml } from './page.js';
+import * as SM from './selection-model.js';
+import * as KM from './keep-model.js';
 import * as W from '../../shared/constellation/model.js';
+import * as L from '../../shared/constellation/layers.js';
 import { renderListboxHtml, mountListbox } from '../../shared/listbox.js';
-import { button } from '../../shared/button.js';
+import { button, costText } from '../../shared/button.js';
 import { wireSegmented } from '../../shared/tabs.js';
 import {
   MAP_WORDS, normalizeMapSetting, mapAvailable, provisionalSources, settleList, citeDiff,
@@ -50,6 +67,7 @@ import {
 import { renderAnswer, sourcesHtml, sourceByNumber, pageTypeOf } from '../../shared/answer.js';
 import { identitySlotClass } from '../../shared/sidebar.js';
 import { isPro } from '../../shared/pro.js';
+import { BRAINS } from '../../shared/brains.js';
 import { renderFoldRow } from '../../shared/section.js';
 
 /** The stage module (package B), loaded only when the map first opens. */
@@ -59,6 +77,10 @@ const SEEN_KEY = 'curator-next-map-seen-v1';
 const SETTING_KEY = 'curator-next-map-setting-v1';
 const DISPLAY_KEY = 'curator-next-map-display-v1';
 const PATH_URL = '/api/constellation/path';
+// The Research view's switches and which view a set of switches is: the
+// stage's own rules (shared/constellation/layers.js), never a second copy.
+const LAYER_DEFAULTS = L.RESEARCH;
+const layerView = (on) => (on && typeof on === 'object' ? L.viewOf(on) : 'research');
 
 function lsGet(key) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; }
@@ -92,6 +114,16 @@ function postSetting(body) {
  *   askText(text)            optional: send `text` as an ordinary Ask (Connect's follow-up)
  *   priceRange()             optional: the composer's typical-answer estimate,
  *                            { low, high } | 'free' | null (views/chat/model.js)
+ *   priceForPlan(plan)       optional (CN-24.8): the ONE priced button's price from
+ *                            the plan's prompt size — { low, high } | 'free' | null
+ *   planFields(text)         optional: the send's own body fields for a plan
+ *                            (message, conversationId, responseStyle, provider,
+ *                            model, project, scope) — the plan is the send
+ *   send()                   optional: the composer's send (sendCurrentMessage)
+ *   focusComposer()          optional: focus the instruction
+ *   askIn(domain)            optional: Ask in that domain (a new chat there)
+ *   keepCompile(shape)       optional (CN-26): the EXISTING Save to wiki with `shape`
+ *   writeClipboard(text)     optional: → Promise (a test seam; navigator.clipboard)
  * }
  */
 export function createMapController(deps) {
@@ -123,11 +155,9 @@ export function createMapController(deps) {
   let lastToken = null;
   let destroyed = false;
   let raf = 0;
-  // Connect (CN-6) and Pro's chips (CN-9)
+  // Connect (CN-6)
   let view = 'answer';
   const cx = { from: null, to: null, state: 'pick', result: null, freeOpen: false, seq: 0 };
-  let chips = Object.assign({}, W.CHIP_DEFAULTS, pickChips(lsGet(DISPLAY_KEY)));
-  let chipTipOpen = false;
   let tierReason = null;
   let lastHeadHtml = '';
   let unwireSeg = null;
@@ -152,6 +182,417 @@ export function createMapController(deps) {
   const available = () => mapAvailable(setting);
   const domainNow = () => state.activeDomain || '';
   const domainRow = (slug) => (state.domains || []).find((x) => x.slug === slug) || null;
+
+  // ── SELECT AND ASK (CN-24; contract amendment 5, §1 and §3.8) ────────────
+  // The SELECTION is the set the stage rings white (shared/constellation/
+  // stage.js owns the gestures and the card); Ask keeps a copy so the
+  // composer's chip, the plan and the send say the same pages even while the
+  // map is closed. FOCUS (CN-23's one page and its card) is the stage's alone.
+  const ORIGINS = ['map-lasso', 'map-click', 'map-helper', 'map-search', 'map-page', 'view'];
+  let sel = { refs: [], origin: null };
+  const plan = { data: null, key: null, seq: 0, timer: 0, failed: false, editOpen: false };
+  const planDelay = Number.isFinite(d.planDelayMs) ? d.planDelayMs : 300;
+  const refsOk = (list) => (Array.isArray(list) ? list : [])
+    .filter((r) => r && typeof r.domain === 'string' && typeof r.path === 'string' && r.domain && r.path)
+    .map((r) => ({ domain: r.domain, path: r.path, title: typeof r.title === 'string' ? r.title : '' }));
+  const originOf = (o) => (ORIGINS.indexOf(o) !== -1 ? o : 'map-click');
+  const pinnedNow = () => SM.pinnedFromRefs(sel.refs, domainNow());
+  const instruction = () => { const ta = document.getElementById('chat-input'); return ta && typeof ta.value === 'string' ? ta.value.trim() : ''; };
+  function planWant() {
+    const f = typeof d.planFields === 'function' ? (d.planFields(instruction()) || {}) : { message: instruction() };
+    return SM.planKey({ domain: domainNow(), pages: pinnedNow().pages, message: f.message, conversationId: f.conversationId, model: f.model,
+      provider: f.provider, style: f.responseStyle, project: f.project, scope: f.scope });
+  }
+  /** The stage told us the selection changed (a lasso, a click, a helper, Esc, ⌘Z…). */
+  function onSelectionChange(s) {
+    const refs = refsOk(s && s.refs);
+    const had = sel.refs.length;
+    sel = { refs, origin: refs.length ? originOf(s && s.origin) : null };
+    afterSelection(had);
+  }
+  /** Ask changed the selection (the chip's ✕, Clear the map, a saved view, an answer's own). */
+  function setSel(refs, origin) {
+    const had = sel.refs.length;
+    sel = { refs: refsOk(refs), origin: refs && refs.length ? originOf(origin) : null };
+    if (stage) {
+      if (sel.refs.length) call('setSelection', sel.refs.map((r) => ({ domain: r.domain, path: r.path })), { origin: sel.origin, add: false });
+      else call('clearSelection');
+    }
+    afterSelection(had);
+  }
+  function afterSelection(had) {
+    if (!had && sel.refs.length) prefill();
+    if (!sel.refs.length) { plan.editOpen = false; plan.data = null; plan.key = null; plan.failed = false; }
+    paintComposer();
+    schedulePlan();
+    lastHeadHtml = ''; paintHead();
+  }
+  /** CN-24.7: the instruction is pre-filled and editable; a press on an alternative replaces it, nothing is sent. */
+  function setInstruction(text) {
+    const ta = document.getElementById('chat-input');
+    if (!ta || ta.disabled) return;
+    ta.value = text;
+    try { ta.dispatchEvent(new Event('input', { bubbles: true })); } catch { /* no Event here: the plan is asked below */ }
+    schedulePlan();
+  }
+  function prefill() {
+    const ta = document.getElementById('chat-input');
+    if (!ta || !SM.isSuggested(ta.value)) return;
+    const hasQuestion = (state.thread || []).some((m) => m && m.role === 'user');
+    setInstruction(SM.suggestions({ hasQuestion, hasAnswer: answerIndexes().length > 0 }).prefill);
+  }
+  // ── the plan: debounced, newest wins (§3.8) ──────────────────────────────
+  function schedulePlan() {
+    if (plan.timer) { clearTimeout(plan.timer); plan.timer = 0; }
+    const p = pinnedNow();
+    if (!p.count || p.count > SM.MAX_PINNED || !instruction()) { plan.seq++; paintComposer(); return; }
+    paintComposer();
+    plan.timer = setTimeout(() => { plan.timer = 0; fetchPlan(); }, planDelay);
+  }
+  function fetchPlan() {
+    const p = pinnedNow();
+    const text = instruction();
+    if (!p.count || p.count > SM.MAX_PINNED || !text || destroyed) return;
+    const key = planWant();
+    const mine = ++plan.seq;
+    const fields = typeof d.planFields === 'function' ? (d.planFields(text) || {}) : { message: text };
+    const body = Object.assign({}, fields, { pinned: { pages: p.pages, origin: sel.origin || 'map-click' } });
+    fetch('/api/chat/' + encodeURIComponent(domainNow()) + '/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then((r) => r.json().then((b) => ({ ok: r.ok, b })).catch(() => ({ ok: false, b: null })))
+      .then(({ ok, b }) => {
+        if (mine !== plan.seq || destroyed) return; // a newer plan was asked: this one is stale
+        if (ok && b && typeof b === 'object') { plan.data = b; plan.key = key; plan.failed = false; }
+        else { plan.data = null; plan.key = null; plan.failed = true; }
+        paintComposer();
+      })
+      .catch(() => { if (mine === plan.seq) { plan.data = null; plan.key = null; plan.failed = true; paintComposer(); } });
+  }
+  function buttonNow() {
+    const p = pinnedNow();
+    const st = SM.buttonState({ count: p.count, plan: plan.data, planKey: plan.key, wantKey: p.count ? planWant() : null, failed: plan.failed && plan.key === null });
+    return { p, st };
+  }
+  /** The send's gate (views/chat.js sendCurrentMessage): null without a selection,
+   *  { blocked } while the ONE priced button cannot be pressed, else the body's `pinned`. */
+  function pinnedForSend() {
+    if (!sel.refs.length) return null;
+    const { p, st } = buttonNow();
+    if (st !== 'ready') return { blocked: true, state: st };
+    return { pinned: { pages: p.pages.slice(), origin: sel.origin || 'map-click' } };
+  }
+  // ── the chip, the truth line, the alternatives, the ONE priced button ────
+  function selDot(slug) { const r = domainRow(slug); return r ? identitySlotClass(r.identitySlot) : ''; }
+  function composerParts() {
+    const { p, st } = buttonNow();
+    const project = !!state.activeProject;
+    const outside = p.outside.map((o) => { const r = domainRow(o.domain); const label = r ? (r.displayName || r.slug) : o.domain;
+      return { domain: o.domain, label, count: o.count, dotClass: selDot(o.domain), text: SM.outsideText(o.count, label), askIn: SM.askInText(label) }; });
+    const truth = st === 'ready' ? SM.truthLine(plan.data, { project }) : '';
+    const titles = new Map(sel.refs.map((r) => [r.domain + ':' + r.path, r.title]));
+    const status = new Map();
+    if (st === 'ready' && plan.data) {
+      for (const x of Array.isArray(plan.data.readPaths) ? plan.data.readPaths : []) status.set(x, SM.SEL_WORDS.inFull);
+      for (const x of Array.isArray(plan.data.titleOnlyPaths) ? plan.data.titleOnlyPaths : []) status.set(x, SM.SEL_WORDS.byTitle);
+      for (const x of Array.isArray(plan.data.notSentPaths) ? plan.data.notSentPaths : []) status.set(x, SM.SEL_WORDS.notSent);
+    }
+    const top = selectionTopHtml({
+      count: p.count, chipText: SM.chipText(p.count), dotClass: selDot(domainNow()), words: SM.SEL_WORDS,
+      truth, checking: st === 'checking' && !!instruction(), failed: st === 'failed', over: st === 'over', overTitle: SM.OVER_TITLE, overText: SM.overLimitText(p.count),
+      outside, editOpen: plan.editOpen,
+      list: p.pages.map((path) => ({ path, title: titles.get(domainNow() + ':' + path) || KM.slugOf(path), status: status.get(path) || '' })),
+    });
+    const hasQuestion = (state.thread || []).some((m) => m && m.role === 'user');
+    const sugg = selectionSuggestHtml({ label: SM.SEL_WORDS.suggestLabel, alternatives: SM.suggestions({ hasQuestion, hasAnswer: answerIndexes().length > 0 }).alternatives });
+    let send = '';
+    const label = SM.buttonLabel(p.count);
+    const price = st === 'ready' && typeof d.priceForPlan === 'function' ? d.priceForPlan(plan.data) : null;
+    try {
+      if (st === 'ready' && price) {
+        send = button({ kind: 'primary', size: 'sm', label, paid: price === 'free' ? { usd: 0 } : price, id: 'chat-sel-ask', attrs: { 'data-never-pro': '' } });
+      } else if (st === 'ready') {
+        // no published price for this model: the button says so in words, never "$0"
+        send = button({ kind: 'primary', size: 'sm', label: label + ' · price not published', id: 'chat-sel-ask', attrs: { 'data-never-pro': '' } });
+      } else {
+        send = button({ kind: 'primary', size: 'sm', label: st === 'checking' && instruction() ? SM.SEL_WORDS.checking : label, id: 'chat-sel-ask', disabled: true, attrs: { 'data-never-pro': '' } });
+      }
+    } catch { send = ''; }
+    return { top, sugg, send: '<span class="chp-sel-send" id="chat-sel-send">' + send + '</span>', line: selectionLineHtml(SM.SEL_WORDS.composerLine) };
+  }
+  const placed = new Map(); // id → the markup last placed (an unchanged part is left alone: focus and hover stay)
+  function place(id, html, anchor, where) {
+    const had = document.getElementById(id);
+    if (had && placed.get(id) === html) return;
+    placed.set(id, html);
+    if (had) { had.outerHTML = html; return; }
+    if (anchor) anchor.insertAdjacentHTML(where, html);
+  }
+  function paintComposer() {
+    const comp = document.getElementById('chat-composer');
+    const ta = document.getElementById('chat-input');
+    if (!comp || !ta) return;
+    if (!sel.refs.length) {
+      for (const id of ['chat-sel', 'chat-sel-sugg', 'chat-sel-send', 'chat-sel-line']) { const n = document.getElementById(id); if (n) n.remove(); placed.delete(id); }
+      comp.removeAttribute('data-selection');
+      if (ta.getAttribute('data-sel-placeholder') !== null) { ta.setAttribute('placeholder', ta.getAttribute('data-sel-placeholder')); ta.removeAttribute('data-sel-placeholder'); }
+      return;
+    }
+    const act = document.activeElement;
+    const focusSel = act && act.getAttribute && document.getElementById('chat-sel') && document.getElementById('chat-sel').contains(act)
+      ? (act.id ? '#' + act.id : ['data-sel-clear', 'data-sel-edit', 'data-sel-remove', 'data-sel-ask-in'].map((a) => (act.getAttribute(a) !== null ? '[' + a + (act.getAttribute(a) ? '="' + act.getAttribute(a) + '"' : '') + ']' : '')).find(Boolean) || null)
+      : act && act.id === 'chat-sel-ask' ? '#chat-sel-ask' : null;
+    const parts = composerParts();
+    comp.setAttribute('data-selection', '');
+    if (ta.getAttribute('data-sel-placeholder') === null) ta.setAttribute('data-sel-placeholder', ta.getAttribute('placeholder') || '');
+    ta.setAttribute('placeholder', SM.SEL_WORDS.followUp);
+    place('chat-sel', parts.top, ta, 'beforebegin');
+    place('chat-sel-sugg', parts.sugg || '<div id="chat-sel-sugg" hidden></div>', ta, 'afterend');
+    place('chat-sel-send', parts.send, document.getElementById('chat-send-btn'), 'beforebegin');
+    place('chat-sel-line', parts.line, comp, 'afterend');
+    if (focusSel && act && !document.contains(act)) {
+      const f = document.querySelector(focusSel) || document.querySelector('[data-sel-clear]');
+      if (f) f.focus({ preventScroll: true });
+    }
+  }
+  /** The thread's chip on a question asked about a selection (s3). Shown in both modes, map on or off. */
+  function userChip(m) {
+    const paths = SM.pinnedOfQuestion(m);
+    if (!paths) return '';
+    return userChipHtml({ text: SM.chipText(paths.length), dotClass: selDot(domainNow()) });
+  }
+  // ── LAYERS (CN-25): this computer's choice, kept by POST /api/config/constellation ──
+  // The panel and its switches are the stage's (layers-panel.js); Ask only
+  // remembers what is on and says a non-default view in the head line.
+  let layers = null;
+  function migrateChips() {
+    // once (§3.5): the old Pro chips become the layers they were
+    const old = lsGet(DISPLAY_KEY);
+    if (!old || typeof old !== 'object') return null;
+    const c = pickChips(old);
+    const on = Object.assign({}, LAYER_DEFAULTS);
+    if (typeof c.readPages === 'boolean') on.read = c.readPages;
+    if (typeof c.earlier === 'boolean') on.earlier = c.earlier;
+    if (c.allLinks === true) on.links = 'all';
+    return { on };
+  }
+  function onLayersChange(next) {
+    if (!next || typeof next !== 'object' || !next.on || typeof next.on !== 'object') return;
+    layers = { on: Object.assign({}, next.on) };
+    postSetting({ layers });
+    lastHeadHtml = ''; paintHead();
+  }
+  const viewNow = () => layerView(layers && layers.on);
+
+  // ── KEEP YOUR RESEARCH (CN-26) ───────────────────────────────────────────
+  const keep = { open: false, shape: 'research-page', est: {}, estSeq: 0, status: '', note: '', busy: false };
+  const keepCards = new Map(); // card key → its outcome (repainted on every thread paint: Pro, "on the map now")
+  let keepSeq = 0;
+  const mirrorNow = () => { const r = domainRow(domainNow()); return !!(r && r.readonly === true); };
+  const viewsNow = () => { const v = state.conversationViews; return v && v.id === state.activeConversationId && Array.isArray(v.views) ? v.views : []; };
+  function keepEstimate() {
+    const conv = state.activeConversationId;
+    const dom = domainNow();
+    if (!conv || !dom) { keep.est = {}; return; }
+    const mine = ++keep.estSeq;
+    for (const shape of KM.SHAPES) {
+      keep.est[shape] = 'loading';
+      fetch('/api/compile/estimate?domain=' + encodeURIComponent(dom) + '&conversationId=' + encodeURIComponent(conv) + '&shape=' + encodeURIComponent(shape))
+        .then((r) => r.json().then((b) => (r.ok ? b : null)).catch(() => null))
+        .then((b) => { if (mine === keep.estSeq) { keep.est[shape] = b; paintKeep(); } })
+        .catch(() => { if (mine === keep.estSeq) { keep.est[shape] = null; paintKeep(); } });
+    }
+  }
+  function quotedNow() { const idx = shownIndex(); return idx === null ? 0 : (lastSources.get(idx) || []).length; }
+  function keepMenuModel() {
+    const row = domainRow(domainNow());
+    const domainName = row ? (row.displayName || row.slug) : domainNow();
+    const shapes = KM.SHAPES.map((id) => {
+      const e = keep.est[id];
+      const price = e && e !== 'loading' ? KM.priceOfEstimate(e) : null;
+      let priceText = '';
+      if (e === 'loading') priceText = KM.KEEP_WORDS.estimating;
+      else if (e && e.compilable === false) priceText = '';
+      else if (price) { try { priceText = costText(price === 'free' ? { usd: 0 } : price); } catch { priceText = ''; } }
+      else priceText = KM.KEEP_WORDS.noEstimate;
+      return { id, label: KM.KEEP_WORDS.shapes[id], sub: id === 'full' ? KM.KEEP_WORDS.fullSub : KM.researchSub(quotedNow()), priceText, price, est: e };
+    });
+    const chosen = shapes.find((x) => x.id === keep.shape) || shapes[0];
+    let saveHtml = '';
+    let saveNote = '';
+    const noChat = !state.activeConversationId;
+    const refusal = chosen.est && chosen.est !== 'loading' && chosen.est.compilable === false ? (chosen.est.refusal || '') : '';
+    const busy = keep.busy || !!state.compileBusy || state.compileOwner != null;
+    try {
+      if (noChat) { saveNote = KM.KEEP_WORDS.noChat; saveHtml = button({ kind: 'primary', size: 'sm', label: KM.saveButton(domainName), id: 'chat-keep-save', disabled: true }); }
+      else if (refusal) { saveNote = refusal; saveHtml = button({ kind: 'primary', size: 'sm', label: KM.saveButton(domainName), id: 'chat-keep-save', disabled: true }); }
+      else if (chosen.est === 'loading') saveHtml = button({ kind: 'primary', size: 'sm', label: KM.KEEP_WORDS.estimating, id: 'chat-keep-save', disabled: true });
+      else if (chosen.price) saveHtml = button({ kind: 'primary', size: 'sm', label: busy ? KM.KEEP_WORDS.saving : KM.saveButton(domainName), paid: chosen.price === 'free' ? { usd: 0 } : chosen.price, id: 'chat-keep-save', disabled: busy, attrs: { 'data-never-pro': '' } });
+      else {
+        // no readable price: said in words beside the button, never "$0" (the existing compile's rule)
+        saveNote = KM.KEEP_WORDS.noEstimate;
+        saveHtml = button({ kind: 'primary', size: 'sm', label: busy ? KM.KEEP_WORDS.saving : KM.saveButton(domainName), id: 'chat-keep-save', disabled: busy, attrs: { 'data-never-pro': '' } });
+      }
+    } catch { saveHtml = ''; }
+    const canView = !noChat && !mirrorNow() && viewsNow().length < KM.MAX_VIEWS;
+    const viewNote = noChat ? '' : mirrorNow() ? KM.KEEP_WORDS.viewMirror : viewsNow().length >= KM.MAX_VIEWS ? KM.KEEP_WORDS.viewsFull : '';
+    return {
+      words: KM.KEEP_WORDS, domainName, saveSub: KM.saveSub(domainName), shape: keep.shape, shapes, saveHtml, saveNote,
+      canView, viewNote, views: viewsNow().map((v) => ({ id: String(v.id), name: String(v.name || '') })), status: keep.status,
+    };
+  }
+  function keepHtml() { return keep.open ? keepMenuHtml(keepMenuModel()) : ''; }
+  function paintKeep() {
+    if (!el) return;
+    const had = el.querySelector('#chat-map-keep');
+    if (!keep.open) { if (had) had.remove(); return; }
+    if (had) {
+      const act = document.activeElement;
+      const focusId = act && had.contains(act) ? (act.id || (act.getAttribute('data-keep-shape') ? '[data-keep-shape="' + act.getAttribute('data-keep-shape') + '"]' : null)) : null;
+      had.outerHTML = keepHtml();
+      if (focusId) { const f = focusId.charAt(0) === '[' ? el.querySelector(focusId) : document.getElementById(focusId); if (f) f.focus({ preventScroll: true }); }
+    } else { lastHeadHtml = ''; paintHead(); }
+  }
+  function toggleKeep(on) {
+    keep.open = typeof on === 'boolean' ? on : !keep.open;
+    keep.status = '';
+    if (keep.open) keepEstimate();
+    lastHeadHtml = ''; paintHead();
+    if (keep.open) { const f = el && el.querySelector('[data-keep-shape="' + keep.shape + '"]'); if (f) f.focus({ preventScroll: true }); }
+    else { const b = document.getElementById('chat-map-keep-btn'); if (b) b.focus({ preventScroll: true }); }
+  }
+  /** Save to your wiki — the EXISTING compile, the chosen shape, priced on the button (§4). */
+  function keepSave() {
+    if (keep.busy || typeof d.keepCompile !== 'function' || !state.activeConversationId) return;
+    const m = keepMenuModel();
+    const chosen = m.shapes.find((x) => x.id === keep.shape);
+    if (!chosen || chosen.est === 'loading' || (chosen.est && chosen.est.compilable === false)) return;
+    keep.busy = true;
+    keep.pending = { shape: keep.shape, domain: domainNow(), quoted: quotedNow(), titles: settleTitles() };
+    paintKeep();
+    Promise.resolve().then(() => d.keepCompile(keep.shape)).catch(() => {}).finally(() => { keep.busy = false; keep.pending = null; keep.open = false; lastHeadHtml = ''; paintHead(); });
+  }
+  /** views/chat.js runCompile's `done`: a research page's outcome card (k2), or '' (today's card). */
+  function compileDone(final) {
+    const pend = keep.pending;
+    if (!pend || !final || typeof final !== 'object' || !final.research || typeof final.research !== 'object') return '';
+    const key = 'keep-' + (++keepSeq);
+    const r = final.research;
+    const row = domainRow(pend.domain);
+    keepCards.set(key, {
+      domain: pend.domain, research: r, changes: Array.isArray(final.changes) ? final.changes : [],
+      domainName: row ? (row.displayName || row.slug) : pend.domain,
+      brainName: /^shared-/.test(pend.domain) ? BRAINS.team.name : BRAINS.you.name,
+      costText: spentText(final.spent), quoted: pend.quoted, titles: pend.titles, onMap: false,
+    });
+    watchNewPage(key);
+    return keepCardHtml(key);
+  }
+  function spentText(sp) {
+    const v = sp && typeof sp === 'object' ? (typeof sp.usd === 'number' ? sp.usd : typeof sp.costUsd === 'number' ? sp.costUsd : null) : null;
+    if (v === null || !Number.isFinite(v) || v < 0) return '';
+    try { return costText({ usd: v }).replace(/^≈ /, ''); } catch { return ''; }
+  }
+  function keepCardHtml(key) {
+    const c = keepCards.get(key);
+    if (!c) return '';
+    const w = KM.outcomeWords({ research: c.research, changes: c.changes, domainName: c.domainName, brainName: c.brainName, costText: c.costText,
+      quoted: c.quoted, onMap: c.onMap, titleOf: (p) => (c.titles && c.titles.get(p)) || KM.slugOf(p) });
+    return keepOutcomeHtml(Object.assign({ words: KM.KEEP_WORDS, pro: pro(), key }, w));
+  }
+  /** k2: "joins the map in a moment" until the stage holds the page, then "on the map now"
+   *  (contract §6 Q3): the stage marks it new and says when it reached the map
+   *  (stage.markNew → true when it is there now, else onNewPlaced later). */
+  function watchNewPage(key) {
+    const c = keepCards.get(key);
+    if (!c || c.onMap || !c.research || typeof c.research.path !== 'string' || !stage || typeof stage.markNew !== 'function') return;
+    let here = false;
+    try { here = stage.markNew({ domain: c.domain, path: c.research.path }) === true; } catch { here = false; }
+    if (here) { c.onMap = true; repaintKeepCards(); }
+  }
+  function onNewPlaced(ref) {
+    if (!ref || typeof ref.path !== 'string') return;
+    let hit = false;
+    for (const c of keepCards.values()) if (!c.onMap && c.research && c.research.path === ref.path && c.domain === ref.domain) { c.onMap = true; hit = true; }
+    if (hit) repaintKeepCards();
+  }
+  function repaintKeepCards() {
+    for (const n of document.querySelectorAll('[data-keep-card]')) {
+      const key = n.getAttribute('data-keep-card');
+      if (!keepCards.has(key)) continue;
+      const html = keepCardHtml(key);
+      if (n.outerHTML !== html) n.outerHTML = html;
+      // the thread keeps its copy too (views/chat.js keeps a compile card in state.thread)
+      for (const m of state.thread || []) if (m && m.role === 'compile' && typeof m.html === 'string' && m.html.indexOf('data-keep-card="' + key + '"') !== -1) m.html = html;
+    }
+  }
+  // ── Save this view (CN-26.2): free, kept with the conversation (PUT …/views) ──
+  function saveView() {
+    const conv = state.activeConversationId;
+    if (!conv || mirrorNow()) return;
+    const idx = shownIndex();
+    const cam = stage && typeof stage.cameraState === 'function' ? (() => { try { return stage.cameraState(); } catch { return null; } })() : null;
+    const view = {
+      id: uuid(), name: KM.viewName(viewsNow().length + 1, idx === null ? '' : questionFor(state.thread, idx)),
+      answerIndex: idx, selection: sel.refs.map((r) => r.domain + ':' + r.path),
+      layers: layers || { on: Object.assign({}, LAYER_DEFAULTS) },
+      ...(cam && typeof cam.key === 'string' && Array.isArray(cam.pos) && Array.isArray(cam.target) ? { camera: { key: cam.key, pos: cam.pos.slice(0, 3), target: cam.target.slice(0, 3) } } : {}),
+      savedAt: new Date().toISOString(),
+    };
+    const list = KM.viewsWith(viewsNow(), view);
+    if (!list) { keep.status = KM.KEEP_WORDS.viewsFull; paintKeep(); return; }
+    const dom = domainNow();
+    fetch('/api/chat/' + encodeURIComponent(dom) + '/' + encodeURIComponent(conv) + '/views', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ views: list }),
+    }).then((r) => r.json().then((b) => ({ ok: r.ok, status: r.status, b })).catch(() => ({ ok: false, status: r.status, b: null })))
+      .then(({ ok, status, b }) => {
+        if (destroyed) return;
+        if (ok && b && Array.isArray(b.views)) { state.conversationViews = { id: conv, views: b.views }; keep.status = KM.KEEP_WORDS.viewSaved; }
+        else keep.status = status === 409 ? KM.KEEP_WORDS.viewMirror : (b && typeof b.error === 'string' && b.error) || KM.KEEP_WORDS.viewFailed;
+        paintKeep();
+      })
+      .catch(() => { keep.status = KM.KEEP_WORDS.viewFailed; paintKeep(); });
+  }
+  function uuid() {
+    try { if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') return globalThis.crypto.randomUUID(); } catch { /* below */ }
+    const h = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+    return h() + h() + '-' + h() + '-4' + h().slice(1) + '-a' + h().slice(1) + '-' + h() + h() + h();
+  }
+  /** A saved view restored: its answer, its selection, its layers; the camera exact only on the same layout. */
+  function restoreView(id) {
+    const v = viewsNow().find((x) => x && String(x.id) === String(id));
+    if (!v) return;
+    keep.open = false;
+    if (Number.isInteger(v.answerIndex) && answerIndexes().includes(v.answerIndex)) goTo(v.answerIndex, { keepSelection: true });
+    else { cleared = true; picked = null; settledKey = null; sync(); }
+    const refs = (Array.isArray(v.selection) ? v.selection : []).map((x) => refOf(x)).filter(Boolean);
+    setSel(refs, 'view');
+    if (v.layers && v.layers.on) { layers = { on: Object.assign({}, v.layers.on) }; call('setLayers', layers); postSetting({ layers }); }
+    let exact = false;
+    if (v.camera && stage && typeof stage.setCamera === 'function') { try { exact = stage.setCamera(v.camera) === true; } catch { exact = false; } }
+    if (!exact && !Number.isInteger(v.answerIndex)) call('wholeView');
+    lastHeadHtml = ''; paintHead();
+  }
+  // ── Copy as Markdown (CN-26.3): built here, from what is on screen ───────
+  function copyMarkdown() {
+    const row = domainRow(domainNow());
+    const text = KM.copyAsMarkdown({ title: conversationTitle(), domainName: row ? (row.displayName || row.slug) : domainNow(),
+      messages: state.thread, selection: sel.refs.filter((r) => r.domain === domainNow()) });
+    const write = typeof d.writeClipboard === 'function' ? d.writeClipboard
+      : (t) => (globalThis.navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard.writeText(t) : Promise.reject(new Error('no clipboard')));
+    Promise.resolve().then(() => write(text))
+      .then(() => { keep.status = KM.KEEP_WORDS.copied; paintKeep(); })
+      .catch(() => { keep.status = KM.KEEP_WORDS.copyFailed; paintKeep(); });
+  }
+
+  /** T18: the question before answer `i` was asked about a selection → those pages again. */
+  function restoreAnswerSelection(i) {
+    for (let k = i - 1; k >= 0; k--) {
+      const m = state.thread[k];
+      if (!m || m.role !== 'user') continue;
+      const paths = SM.pinnedOfQuestion(m);
+      if (paths && paths.length) setSel(paths.map((path) => ({ domain: domainNow(), path })), 'view');
+      return;
+    }
+  }
 
   // ── the Map button ───────────────────────────────────────────────────────
   function seen() {
@@ -188,12 +629,22 @@ export function createMapController(deps) {
   // ── the setting (this computer) ──────────────────────────────────────────
   async function load() {
     let next = null;
+    let raw = null;
     try {
       const r = await fetch(CONFIG_URL);
       // No route (an older server) or a refusal: the map is not offered.
-      next = r.ok ? normalizeMapSetting(await r.json()) : normalizeMapSetting({ mode: 'off' });
+      raw = r.ok ? await r.json() : null;
+      next = r.ok ? normalizeMapSetting(raw) : normalizeMapSetting({ mode: 'off' });
     } catch { next = null; }
     if (destroyed || !next) return;
+    // CN-25: the layers this computer keeps; with none, the old Pro chips are
+    // mapped ONCE (§3.5) and the old key is let go
+    if (raw && raw.layers && typeof raw.layers === 'object' && raw.layers.on && typeof raw.layers.on === 'object') layers = { on: Object.assign({}, raw.layers.on) };
+    else if (raw && raw.layers === null) {
+      const mig = migrateChips();
+      if (mig) { layers = mig; postSetting({ layers }); try { localStorage.removeItem(DISPLAY_KEY); } catch { /* fine */ } }
+    }
+    if (layers && stage) call('setLayers', layers);
     const was = available();
     settingRead = true;
     setting = next;
@@ -313,15 +764,24 @@ export function createMapController(deps) {
         onClearMap: () => clearMap(),
         obstacles: () => (el ? [el.querySelector('.chp-map-head'), el.querySelector('.chp-map-panel'), el.querySelector('.chp-map-tip:not([hidden])')] : []),
         card: () => pro(),
-        // CN-23: a page picked on the map → an ordinary Ask about it, priced
-        // on the card's button with the composer's own estimate (no new money
-        // path); Ask reads one domain at a time, so a page elsewhere says so
-        onAskPage: typeof d.askText === 'function' ? (ref, title) => { if (full) setFull(false); d.askText(W.pageQuestion(title)); } : undefined,
-        askPrice: () => {
-          const range = typeof d.priceRange === 'function' ? d.priceRange() : null;
-          return range === 'free' ? { usd: 0 } : range && typeof range === 'object' ? { low: range.low, high: range.high } : null;
+        pro: () => pro(),
+        // CN-24 (owner Q1, 2026-12-06): the card's "Ask about this page ›" is
+        // FREE — it makes the selection that one page and puts the cursor in
+        // the instruction; the composer's "Ask about N pages · ≈ $x" is the
+        // ONE priced button. A page of another domain is said by the chip
+        // ("Ask in ‹domain› ›"), never asked silently here.
+        onAskPage: (ref) => {
+          if (!ref || typeof ref.path !== 'string') return;
+          if (full) setFull(false);
+          setSel([{ domain: ref.domain || domainNow(), path: ref.path, title: settleTitles().get(ref.path) || '' }], 'map-page');
+          if (typeof d.focusComposer === 'function') d.focusComposer();
         },
         canAsk: (ref) => (ref && ref.domain !== domainNow() ? false : state.sending ? 'busy' : true),
+        // CN-24/CN-25: the selection's changes and this computer's layers
+        layers,
+        onLayersChange: (next) => onLayersChange(next),
+        onSelectionChange: (s2) => onSelectionChange(s2),
+        onNewPlaced: (ref) => onNewPlaced(ref),
         onTierChange: (t, why, info) => {
           tierReason = info && typeof info.reasonKey === 'string' ? info.reasonKey : tierReason;
           if (t === tier) { paintHead(); return; }
@@ -345,6 +805,10 @@ export function createMapController(deps) {
         if (st && typeof st.tier === 'string') tier = st.tier;
         settledKey = null;
         applyDisplay();
+        // the selection Ask kept while the map was closed is ringed again, and
+        // a research page saved meanwhile is marked new
+        if (sel.refs.length) call('setSelection', sel.refs.map((r) => ({ domain: r.domain, path: r.path })), { origin: sel.origin, add: false });
+        for (const key of keepCards.keys()) watchNewPage(key);
         paintHead();
         if (feed && feed.streaming) replayFeed();
         else if (view === 'connect' && cx.result && cx.result.found) { call('connect', { steps: cx.result.steps, bridgeAt: cx.result.bridgeAt }); paintHead(); paintPanel(); }
@@ -363,6 +827,11 @@ export function createMapController(deps) {
   }
   function refs(domain, pages) {
     return (Array.isArray(pages) ? pages : []).map((p) => ({ domain, path: p }));
+  }
+  /** stage.read, with the pages sent by their title only when the ask was pinned (drawn hollow). */
+  function readCall(domain, pages, titleOnly) {
+    if (Array.isArray(titleOnly) && titleOnly.length) call('read', refs(domain, pages), { titleOnly: refs(domain, titleOnly) });
+    else call('read', refs(domain, pages));
   }
 
   // ── the layout: "not linked to the others" and Pro's link counts ─────────
@@ -424,7 +893,9 @@ export function createMapController(deps) {
       if (ev.type === 'read') {
         if (Array.isArray(ev.pages)) {
           mine.readPages = ev.pages.filter((p) => typeof p === 'string');
-          if (open) call('read', refs(mine.domain, mine.readPages));
+          // a pinned ask (CN-24.10): the pages sent by their title only are drawn hollow
+          mine.titleOnly = ev.pinned === true && Array.isArray(ev.titleOnly) ? ev.titleOnly.filter((p) => typeof p === 'string') : null;
+          if (open) readCall(mine.domain, mine.readPages, mine.titleOnly);
           schedule();
         }
       } else if (ev.type === 'content') {
@@ -468,7 +939,7 @@ export function createMapController(deps) {
   /** The stage mounted mid-answer: bring it to where the answer is. */
   function replayFeed() {
     call('beginAnswer', { domain: feed.domain, question: feed.question });
-    if (feed.readPages) call('read', refs(feed.domain, feed.readPages));
+    if (feed.readPages) readCall(feed.domain, feed.readPages, feed.titleOnly);
     for (const s of feed.shown) call('cite', s.n, { domain: feed.domain, path: s.path });
   }
 
@@ -507,11 +978,17 @@ export function createMapController(deps) {
     // the Sources too, so it is seen at any scroll
     // the "and N more" fold keeps its open state across repaints by this key (F7)
     const foldKey = (state.activeConversationId || 'new') + ':' + i;
-    if (!available()) return list.length ? { map: { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey), after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
+    // CN-24.10/24.11: an answer from a selection says so in its head, and a
+    // quoted page outside the selection says so on its row — Simple AND Pro,
+    // map on or off (its own record, never a guess)
+    const pin = m && m.role === 'assistant' && m.pinned && typeof m.pinned === 'object' ? m.pinned : null;
+    const outside = SM.outsideNotes(pin, { earlier: W.OUTSIDE_SELECTION_EARLIER, outside: W.OUTSIDE_SELECTION });
+    const headOf = () => (pin && SM.selectedSourcesHead(pin, list.length)) || sourcesHeadWords(Object.assign({ quoted: list.length }, rf));
+    if (!available()) return list.length ? { map: { head: headOf(), outside, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey), after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
     // "Show on the map" on every answer the map is NOT showing (CN-21: any
     // earlier answer is one press away); the one on the map is marked instead
     const shownIdx = open ? shownIndex() : null;
-    const map = { head: sourcesHeadWords(Object.assign({ quoted: list.length }, rf)), show: !open || i !== shownIdx, current: open && i === shownIdx, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey) };
+    const map = { head: headOf(), outside, show: !open || i !== shownIdx, current: open && i === shownIdx, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey) };
     // beside the map a number wears its domain's colour, as on the map (gate 7)
     if (open) {
       const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : '';
@@ -539,6 +1016,10 @@ export function createMapController(deps) {
   function afterPaint(token, answerSources) {
     lastToken = token;
     if (answerSources instanceof Map) lastSources = answerSources;
+    // the composer was (re)drawn with the thread: the chip goes back in, and
+    // a research page's card says what is true now (CN-24, CN-26)
+    paintComposer();
+    if (keepCards.size) repaintKeepCards();
     if (!available()) return;
     if (feed && feed.streaming && state.sending) { paintStreamSources(); return; }
     if (feed && feed.streaming && !state.sending) feed.streaming = false;
@@ -582,7 +1063,8 @@ export function createMapController(deps) {
         // no opening flight — its settle makes the ONE move to its fitted view
         call('beginAnswer', { domain: domainNow(), question: questionFor(state.thread, idx), readCount: readCountOf(m), restore: true });
         const live = readListOf(m);
-        if (live) call('read', refs(domainNow(), live));
+        const t0 = m && m.pinned && Array.isArray(m.pinned.titleOnlyPaths) ? m.pinned.titleOnlyPaths : null;
+        if (live) readCall(domainNow(), live, t0);
       }
       if (feed && liveJustDone) feed.settled = true;
       call('settle', { cited });
@@ -625,8 +1107,11 @@ export function createMapController(deps) {
       tier, mode: setting.mode, full, tipOpen, pro: pro(),
       view, tierReason,
       fullScreen: { title: conversationTitle(), domains: (state.domains || []).length },
-      chips: Object.assign({}, chips), earlierCount: earlierRefs(idx).answers, chipTipOpen,
-      drawnAs: tier ? 'This computer draws the map ' + (tier === 'still' ? W.STILL_KICKER : tier === 'full' ? 'Full' : 'Light') + '.' : '',
+      // CN-24/CN-25: "· 18 selected" and a Layers view that is not Research, in both modes
+      selectedSaid: W.selectedSaid(pinnedNow().count + pinnedNow().outside.reduce((a, o) => a + o.count, 0)),
+      viewSaid: W.viewSaid(viewNow()),
+      selHeadline: !streaming && m && m.pinned && typeof m.pinned === 'object' ? SM.selectedHeadline(m.pinned, sources.length) : '',
+      keep: view === 'connect' ? '' : KM.KEEP_WORDS.button, keepOpen: keep.open && view !== 'connect', keepMenuHtml: keep.open && view !== 'connect' ? keepHtml() : '',
       pickersHtml: view === 'connect' ? pickersHtml() : '',
       historyHtml: view === 'connect' ? '' : historyHtml(idx),
     };
@@ -656,9 +1141,11 @@ export function createMapController(deps) {
       (idx !== latest ? '<button type="button" class="btn btn-secondary btn-xs" id="chat-map-latest">' + escText(W.HISTORY.latest) + '</button>' : '');
   }
   /** Show answer `i` on the map: its pages, numbers and fitted view (one move). */
-  function goTo(i) {
+  function goTo(i, o) {
     const all = answerIndexes();
     if (!all.includes(i)) return;
+    // T18: an answer to a question about a selection brings its selection back
+    if (!(o && o.keepSelection)) restoreAnswerSelection(i);
     picked = i === all[all.length - 1] ? null : i;
     cleared = false;
     settledKey = null;
@@ -695,9 +1182,11 @@ export function createMapController(deps) {
     }
     return { refs: out, answers };
   }
+  /** CN-25: the earlier answers' pages are DATA for the stage's "Earlier in this
+   *  chat" layer (setDisplay retired: what is drawn is the Layers panel's). */
   function applyDisplay(idx) {
     const i = idx === undefined ? shownIndex() : idx;
-    call('setDisplay', { readPages: chips.readPages !== false, allLinks: chips.allLinks === true, earlier: chips.earlier ? earlierRefs(i).refs : [] });
+    call('setEarlier', earlierRefs(i).refs);
   }
 
   // ── Connect (CN-5, CN-6) ─────────────────────────────────────────────────
@@ -840,6 +1329,10 @@ export function createMapController(deps) {
    *  map and every answer's "Show on the map" say so (owner (b)). */
   function clearMap() {
     cleared = true; picked = null;
+    // owner (b) + amendment 5 §1: Clear the map also clears the selection and
+    // the composer's chip (the breadcrumb's "Whole brain" and the key 0 do not)
+    if (sel.refs.length) setSel([], null);
+    keep.open = false;
     settledKey = 'brain:' + domainNow();
     if (view === 'connect') view = 'answer';
     call('showBrain');
@@ -876,13 +1369,14 @@ export function createMapController(deps) {
     if (t.closest('#chat-map-clear')) { clearMap(); return; }
     if (t.closest('#chat-map-connect')) { enterConnect(); return; }
     if (t.closest('#chat-map-latest')) { const all = answerIndexes(); if (all.length) goTo(all[all.length - 1]); return; }
-    const chipBtn = t.closest('[data-map-chip]');
-    if (chipBtn) {
-      const k = chipBtn.getAttribute('data-map-chip');
-      if (Object.hasOwn(W.CHIP_DEFAULTS, k)) { chips[k] = !chips[k]; lsSet(DISPLAY_KEY, chips); applyDisplay(); paintHead(); }
-      return;
-    }
-    if (t.closest('#chat-map-chips-info')) { chipTipOpen = !chipTipOpen; paintHead(); call('resize'); return; }
+    if (t.closest('#chat-map-keep-btn')) { toggleKeep(); return; }
+    const shapeIn = t.closest('[data-keep-shape]');
+    if (shapeIn) { const v = shapeIn.getAttribute('data-keep-shape'); if (KM.SHAPES.indexOf(v) !== -1 && v !== keep.shape) { keep.shape = v; paintKeep(); } return; }
+    if (t.closest('#chat-keep-save')) { keepSave(); return; }
+    if (t.closest('#chat-keep-view')) { saveView(); return; }
+    if (t.closest('#chat-keep-copy')) { copyMarkdown(); return; }
+    const rv = t.closest('[data-keep-restore]');
+    if (rv) { restoreView(rv.getAttribute('data-keep-restore')); return; }
     if (t.closest('#chat-map-free-info')) { cx.freeOpen = !cx.freeOpen; paintPanel(); return; }
     const stepBtn = t.closest('[data-map-step]');
     if (stepBtn && cx.result && Array.isArray(cx.result.steps)) {
@@ -908,12 +1402,35 @@ export function createMapController(deps) {
     const t = e.target && e.target.closest ? e.target : null;
     if (!t) return;
     if (t.closest('#chat-map-btn')) { if (open) close({ focus: true }); else openMap(); return; }
+    // ── the composer's chip (CN-24) ──
+    if (t.closest('[data-sel-clear]')) { setSel([], null); const ta = document.getElementById('chat-input'); if (ta) ta.focus({ preventScroll: true }); return; }
+    if (t.closest('[data-sel-edit]')) { plan.editOpen = !plan.editOpen; paintComposer(); const b = document.querySelector('[data-sel-edit]'); if (b) b.focus({ preventScroll: true }); return; }
+    const rm = t.closest('[data-sel-remove]');
+    if (rm) {
+      const path = pinnedNow().pages[Number(rm.getAttribute('data-sel-remove'))];
+      if (path) setSel(sel.refs.filter((r) => !(r.domain === domainNow() && r.path === path)), sel.origin);
+      return;
+    }
+    const sug = t.closest('[data-sel-suggest]');
+    if (sug) { setInstruction(sug.getAttribute('data-sel-suggest') || ''); const ta = document.getElementById('chat-input'); if (ta) ta.focus({ preventScroll: true }); return; }
+    const askIn = t.closest('[data-sel-ask-in]');
+    if (askIn) { const dom = askIn.getAttribute('data-sel-ask-in'); if (dom && typeof d.askIn === 'function') d.askIn(dom); return; }
+    if (t.closest('#chat-sel-ask')) { if (!t.closest('#chat-sel-ask').disabled && typeof d.send === 'function') d.send(); return; }
+    // ── a research page's outcome card (CN-26) ──
+    const ko = t.closest('[data-keep-open]');
+    if (ko) { const path = ko.getAttribute('data-keep-open'); const card = ko.closest('[data-keep-card]'); const c = card ? keepCards.get(card.getAttribute('data-keep-card')) : null;
+      if (path && d.openPage) d.openPage({ domain: c ? c.domain : domainNow(), path }, c && c.research ? c.research.title : null, focusIdOf(ko)); return; }
+    const ks = t.closest('[data-keep-show]');
+    if (ks) { const path = ks.getAttribute('data-keep-show'); const card = ks.closest('[data-keep-card]'); const c = card ? keepCards.get(card.getAttribute('data-keep-card')) : null;
+      const go = () => { call('select', { domain: c ? c.domain : domainNow(), path }); call('flyTo', { domain: c ? c.domain : domainNow(), path }); };
+      if (!open) { openMap(); setTimeout(go, 0); } else go();
+      return; }
     if (t.closest('[data-map-turn-on]')) { if (d.openSettings) d.openSettings(); return; }
     const show = t.closest('[data-map-show]');
     if (show) {
       const msg = show.closest('[data-msg-index]');
       const at = msg ? Number(msg.getAttribute('data-msg-index')) : null;
-      if (!open) { picked = at; cleared = false; settledKey = null; openMap(); } else if (at !== null) goTo(at);
+      if (!open) { picked = at; cleared = false; settledKey = null; if (at !== null) restoreAnswerSelection(at); openMap(); } else if (at !== null) goTo(at);
       return;
     }
     const liveChip = t.closest('#chat-map-live-sources [data-source-n]');
@@ -937,6 +1454,8 @@ export function createMapController(deps) {
   function onKey(e) {
     if (e.key !== 'Escape' || !open || e.defaultPrevented) return;
     if (document.querySelector('.reader-scrim.open, .cur-drawer[open], dialog[open], [aria-modal="true"]')) return;
+    // the Keep ▾ menu is a panel: Esc closes it first, focus back on Keep
+    if (keep.open) { e.preventDefault(); toggleKeep(false); return; }
     // CN-23: on the map, Esc steps back first (the selection, then one level
     // out); only at the top does it leave full screen
     if (stage && el && el.contains(e.target) && typeof stage.stepOut === 'function') {
@@ -953,8 +1472,14 @@ export function createMapController(deps) {
     if (stage && typeof stage.resize === 'function') { try { stage.resize(); } catch { /* next frame */ } }
   }
 
+  /** The instruction changed: the plan is asked again (debounced, newest wins). */
+  function onViewInput(e) {
+    const t = e && e.target;
+    if (!t || t.id !== 'chat-input' || !sel.refs.length) return;
+    schedulePlan();
+  }
   const root = document.getElementById('view-root');
-  if (root) root.addEventListener('click', onViewClick);
+  if (root) { root.addEventListener('click', onViewClick); root.addEventListener('input', onViewInput); }
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('toggle', onFoldToggle, true);
   window.addEventListener('resize', onResize);
@@ -965,13 +1490,20 @@ export function createMapController(deps) {
   state.mapAfterPaint = afterPaint;
   state.mapDestroy = destroy;
   // the composer's model changed: the selection card's Ask price follows (F9)
-  state.mapPriceChanged = () => call('refreshCard');
+  state.mapPriceChanged = () => { call('refreshCard'); paintComposer(); };
+  // CN-24: the send asks for the pinned pages (or is held while the ONE priced
+  // button cannot be pressed); a question asked about a selection wears its chip;
+  // CN-26: a research page's outcome card
+  state.mapPinned = pinnedForSend;
+  state.mapUserChipHtml = userChip;
+  state.mapCompileDone = compileDone;
 
   function destroy() {
     destroyed = true;
     if (raf) { try { cancelAnimationFrame(raf); } catch { clearTimeout(raf); } raf = 0; }
     clearRetries();
-    if (root) root.removeEventListener('click', onViewClick);
+    if (root) { root.removeEventListener('click', onViewClick); root.removeEventListener('input', onViewInput); }
+    if (plan.timer) { clearTimeout(plan.timer); plan.timer = 0; }
     document.removeEventListener('keydown', onKey, true);
     document.removeEventListener('toggle', onFoldToggle, true);
     window.removeEventListener('resize', onResize);
@@ -981,7 +1513,7 @@ export function createMapController(deps) {
     if (el) el.remove();
     el = null;
     if (open) { open = false; full = false; setRootAttrs(); }
-    for (const k of ['mapButtonHtml', 'mapBeginTurn', 'mapSourcesFor', 'mapAfterPaint', 'mapDestroy', 'mapPriceChanged']) delete state[k];
+    for (const k of ['mapButtonHtml', 'mapBeginTurn', 'mapSourcesFor', 'mapAfterPaint', 'mapDestroy', 'mapPriceChanged', 'mapPinned', 'mapUserChipHtml', 'mapCompileDone']) delete state[k];
   }
 
   return {
@@ -995,7 +1527,10 @@ export function createMapController(deps) {
     get view() { return view; },
     /** Connect two given notes ('domain:path' each): the same path as the pickers. */
     connectPages: (from, to) => { if (!open) return; if (view !== 'connect') enterConnect(); cx.from = from || null; cx.to = to || null; findPath(); },
-    get chips() { return Object.assign({}, chips); },
+    get layers() { return layers ? { on: Object.assign({}, layers.on) } : null; },
+    get selection() { return sel.refs.map((r) => Object.assign({}, r)); },
+    setSelection: (list, origin) => setSel(list, origin),
+    get plan() { return plan.data; },
     __feed: () => feed,
   };
 }

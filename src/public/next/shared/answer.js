@@ -180,6 +180,11 @@ const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept
 //              views/chat/page.js alsoReadHtml)
 //   numClass   the domain's identity class for each number (beside the map)
 //   keyHtml    TRUSTED markup: that colour's one key line (views/chat/map.js)
+//   outside    (CN-24.11) a Map path → words: a quoted page of an answer
+//              asked about a selection that is NOT in that selection says so
+//              on its row — "from the earlier answer, not in your selection"
+//              or "not in your selection" — visibly and in its accessible
+//              name, in BOTH modes (views/chat/selection-model.js outsideNotes)
 //   words      the Map's words for this slot — { show, more, unlinked,
 //              linkedFrom(n) } — from shared/constellation/model.js, the ONE
 //              words file (views/chat/map-model.js SOURCES_WORDS); this module
@@ -223,6 +228,8 @@ export function sourcesHtml(sources, mentions, opts) {
   let rowNo = 0;
   let chipsMore = '';
   let foldedUnlinked = 0; // rows inside the fold that say "not linked …" (said on the fold's own line too)
+  let foldedOutside = 0;  // rows inside the fold that say "… not in your selection" (CN-24.11, said on the fold's line too)
+  const outsideOf = (p) => (map && map.outside instanceof Map && typeof map.outside.get(p) === 'string' ? map.outside.get(p) : '');
   for (const s of sources) {
     if (!s || typeof s !== 'object') continue;
     rowNo++;
@@ -232,6 +239,8 @@ export function sourcesHtml(sources, mentions, opts) {
     const n = String(Number.isInteger(s.n) ? s.n : 0);
     const unl = !!(map && map.unlinked instanceof Set && map.unlinked.has(s.path));
     if (unl && foldAfter && rowNo > foldAfter) foldedUnlinked++;
+    const outs = outsideOf(s.path);
+    if (outs && foldAfter && rowNo > foldAfter) foldedOutside++;
     const from = map && detail && map.linkedFrom instanceof Map && Number.isInteger(map.linkedFrom.get(s.path))
       ? map.linkedFrom.get(s.path) : null;
     chips +=
@@ -247,6 +256,7 @@ export function sourcesHtml(sources, mentions, opts) {
         (from !== null ? '<span class="page-chip-meta"><span aria-hidden="true"> · </span><span class="visually-hidden">, </span>' +
           escHtml(typeof mw.linkedFrom === 'function' ? mw.linkedFrom(from) : String(from)) + '</span>' : '') +
         (unl ? '<span class="page-chip-sub" data-never-pro><span class="visually-hidden">, </span>' + escHtml(mwText('unlinked')) + '</span>' : '') +
+        (outs ? '<span class="page-chip-sub page-chip-outside" data-never-pro><span class="visually-hidden">, </span>' + escHtml(outs) + '</span>' : '') +
       '</button>';
   }
   // The legend names only the types on screen, in the fixed order the rest
@@ -274,7 +284,8 @@ export function sourcesHtml(sources, mentions, opts) {
           // fold's own line, never only behind it.
           foldHtml({
             label: typeof mw.andMore === 'function' ? mw.andMore(list.length - foldAfter) : String(list.length - foldAfter),
-            metaHtml: foldedUnlinked ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedUnlinked + ' ' + mwText('unlinked')) + '</span>' : '',
+            metaHtml: (foldedUnlinked ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedUnlinked + ' ' + mwText('unlinked')) + '</span>' : '') +
+              (foldedOutside ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedOutside + ' ' + (foldedOutside === 1 ? 'is' : 'are') + ' not in your selection') + '</span>' : ''),
             bodyHtml: '<div class="answer-sources-list">' + chips + '</div>',
           }, map)
         : (chips ? '<div class="answer-sources-list">' + chips + '</div>' : '')) +

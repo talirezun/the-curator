@@ -4458,11 +4458,12 @@ Pro, with or without an answer lit.
 
 | You do | The map does |
 |---|---|
-| **Drag** | turns the map around what you look at |
-| **Right-drag** or **Shift-drag** (two fingers on a trackpad) | moves it sideways |
+| **Drag** (the **Move** tool, the default) | turns the map around what you look at |
+| **Right-drag**, **middle-drag** or **Ctrl/⌘-drag** | moves it sideways (on a trackpad: Ctrl/⌘ and drag) |
+| **Shift-drag** | draws a lasso and adds the pages inside it to your selection (see *Select and ask* below); **⌥-drag** removes |
 | **Scroll** or **pinch** | zooms toward the point under the pointer — that point stays where it is, so you zoom *into* what you point at |
 | **Point at a dot** | a card beside it: the page's title, its domain, its type, *"linked from N pages"* (how many pages link **to** it — the Domain page's number) and its first line; the pages it links with glow faintly |
-| **Click a dot** (or its title) | picks the page: it gets a white ring, the pages one link away light up with their titles and lines to it, everything else dims; its card offers **Open** (the reader) and **Ask about this page · ≈ $x** — an ordinary question about it, priced on the button like any answer (a page in another domain says *"Ask reads one domain at a time"* instead). A click on empty space puts it back |
+| **Click a dot** (or its title) | focuses the page: the pages one link away light up with their titles and lines to it; its card offers **Open** (the reader) and **Ask about this page ›** — free: it makes your selection that one page and puts the cursor in the composer, where the one priced button waits (see below). **Shift-click** adds the page to your selection or takes it out. A click on empty space lets the focus go and keeps the selection |
 | **Double-click a dot** | flies to it, close up |
 | **Double-click empty space** or **Esc** | steps back: first the page you picked, then one level out (page → its domain → the whole brain) |
 | **− / +** beside the breadcrumb | zoom without a wheel |
@@ -4490,13 +4491,127 @@ Picking a page never changes an answer's numbers or its Sources. With *reduce mo
 computer, zooms and flights are instant cuts. The map still draws only while something moves.
 
 **Simple and Pro.** Pro adds data, never a warning: each source's type and file, *"linked from N
-pages"* (how many other pages link **to** it — the same number the Domain page shows), and an
-**Also read** line naming the pages read but not quoted (for answers asked in this session). Pro's
-map has three switches under its head line — **Read pages** (on: the pages read glint), **Earlier in
-this chat (N)** (the pages earlier answers in this chat quoted, faintly) and **All links** (every
-link, faintly) — and a card on a number you point at (type, *"linked from N pages"*, file,
-**Open**). A switch you changed is said in the head line in both modes (*"· all links shown"*), and
-it is kept on this computer.
+pages"* (how many other pages link **to** it — the same number the Domain page shows), an
+**Also read** line naming the pages read but not quoted (for answers asked in this session), and a
+card on a number you point at (type, *"linked from N pages"*, file, **Open**). The switches Pro used
+to have under the head line (*Read pages · Earlier in this chat · All links*) are now **Layers**, in
+both modes (below).
+
+#### Select and ask
+
+Ask any group of pages on the map — not the whole domain, only the part you point at.
+
+```
+  1  SELECT ON THE MAP                 2  THE COMPOSER SAYS WHAT IT WILL READ        3  ONE PRICED BUTTON
+  ┌──────────────────────────┐        ┌──────────────────────────────────────┐
+  │ Move · Select · Layers   │        │ ● 18 pages from the map  ✕           │
+  │   ╭───────────╮ lasso    │  ───►  │ ✓ All 18 read in full · Edit ›       │
+  │   │ ○ ○  ○    │ white    │        │ How does this part relate to my      │
+  │   │  ○   ○ ○  │ rings    │        │ question?   (pre-filled, editable)   │
+  │   ╰───────────╯          │        │ What connects these? · Summarise …   │  ──►  [✦ Ask about 18 pages │ ≈ $0.002–$0.004]
+  │ 18 selected · Clear      │        └──────────────────────────────────────┘
+  └──────────────────────────┘          Reads only the pages you selected · may refer to earlier answers in this chat
+     free, local                          free: worked out by the app, nothing sent               the only thing that spends
+```
+
+**Selecting.** Three ways, all free and all on this computer:
+
+| You do | What gets selected |
+|---|---|
+| **Select** in the map's tool bar (or **S**), then **drag** around pages | every page drawn inside the line (only pages you can see at this zoom; **Shift** adds, **⌥** removes). The line shows a live count while you draw (*"23 pages · 19 in Fermentation · 4 in Ocean Science"*) |
+| **Shift-drag** with **Move** | the same lasso without changing tool |
+| **Shift-click** a dot | that page, in or out |
+| the selection card's helpers | **+ Select the answer's pages** · **+ Select the 42 read but not quoted** · **+ Select their links · 31** · **Select this path** (in Connect) · **Add pages…** (search by title) |
+
+Selected pages wear a **white ring**. The tool bar says **N selected · Clear** (in Select it always
+says it, *Nothing selected* too). **Undo** (⌘Z / Ctrl+Z) steps back one change. **Move** is the
+tool every time the map opens. **Esc** works one step per press: it cancels a lasso you are drawing,
+closes an open panel, lets the focused page go, then clears the selection (said aloud; ⌘Z brings it
+back), then steps out one level.
+
+**The chip in the composer.** As soon as pages are selected, the composer shows **"18 pages from
+the map ✕"** and an instruction already written for you — *"How does this part relate to my
+question?"* when the chat has a question, else *"What connects these pages?"* — which you can edit.
+The buttons under it (*What connects these? · Summarise this part · What is in these that the answer
+missed?*) only replace the text; they send nothing. **Edit ›** lists the selected pages and how each
+will be read, and removes any of them.
+
+**The truth line, before you pay.** Under the chip one line says exactly what the question will
+read — worked out by the app from the same budget the answer uses (60,000 characters of page text,
+at most 50 pages, a few long ones shortened), for free, before anything is sent:
+
+| The line says | Meaning |
+|---|---|
+| *All 18 read in full* | every selected page goes in whole |
+| *31 read in full · 2 in part · 87 by title only* | the pages that did not fit are sent by their title only |
+| *+12 not sent* | the selection is bigger than even the titles' room |
+| *4 in Ocean Science are not read · Ask in Ocean Science ›* | an ask reads one domain; the other domain's pages are named, never read silently |
+| *+ your project's notes* | (Pro) a pinned project still adds its context |
+
+While it is being worked out the button says **Checking what fits…** and cannot be pressed.
+
+**The one priced button.** Send becomes **Ask about 18 pages · ≈ $0.002–$0.004**, priced from the
+real size of what will be sent. It is the only thing in Select and ask that costs money. More than
+200 selected pages cannot be asked at once: the button stays off and says why. The question reads
+**only** the selected pages (no other page of the domain is searched), so an answer may say the
+selection does not cover something — that is the point.
+
+**The answer.** The question wears its chip in the thread. Sources say *"8 quoted · 18 selected, all
+18 read in full"*, the map's head *"18 selected · all 18 read in full · 8 quoted"*, and the
+selection keeps its rings (a page sent by its title only is drawn hollow). The chat so far is still
+part of the question, so an answer may refer to a page from an **earlier** answer: such a source says
+*"from the earlier answer, not in your selection"* (any other source outside the selection says
+*"not in your selection"*) — in Simple and Pro alike. The chip stays for follow-up questions about
+the same pages until you press ✕, press Esc on the map or **Clear the map** (the breadcrumb's *Whole
+brain* and the key **0** only move the camera and keep it). **Show on the map** under such an answer
+brings its selection back. The card's **Ask about this page ›** makes the selection that one page.
+
+#### Layers
+
+**Layers** in the map's tool bar (or **L**) opens a small panel of what the map can show on top of
+your pages. Two views: the **Research view** (the default: the answer, its links, titles by zoom, the
+pages it read, your selection) and the **Everything view**; change any switch and it reads
+**Custom**. Which layers are on is **remembered on this computer**, and a view other than Research
+is said in the map's head line in both modes (*"Custom layers"*).
+
+| Layer | What it marks | Where it comes from |
+|---|---|---|
+| Titles | names by importance as you zoom | each page's title |
+| Links | the answer's links, or **All** links faintly | the links between your pages |
+| Read for this answer | pages read but not quoted | the pages the answer read |
+| Earlier in this chat | earlier answers' pages, faint | the earlier answers in this chat |
+| Domains | names, and page counts at the wide view | your domains |
+| Page types | ● entity ▲ concept ■ summary, by shape | the folder each page is in |
+| Most linked | a ring on the most linked pages | how many pages link to each page |
+| Nothing links here | pages no other page links to | Health's rule, before dismissals — Wiki health may list fewer |
+| Added recently | this week · this month | each page's `created:` date — never a file's time; pages with no date are counted |
+
+**Always shown, whatever the layers:** the quoted pages and their numbers, Sources, your selection,
+the legend line of everything drawn, the tier line, every price and every outcome. Layers only add
+marks. A layer you turn on costs the computer nothing more to draw.
+
+#### Keep your research
+
+**Keep ▾** in the map's head keeps what you found:
+
+| In the menu | What it does | Cost |
+|---|---|---|
+| **Save to your wiki** — **One research page** (default) | one summary page of the questions and answers, linked to the quoted pages | priced on the button, e.g. **Save to Fermentation · ≈ $0.004** |
+| **Save to your wiki** — **Research page + new topic pages** | today's full Save to wiki: may also add entity and concept pages | priced on the button |
+| **Save this view** | the selection, the layers, the answer it belongs to and the camera, kept **with the chat** (it travels with the conversation through Sync); restored from the same menu | free |
+| **Copy as Markdown** | questions, answers and sources as `[[links]]`, the selection as a list, to the clipboard | free |
+
+**Save to your wiki is the same Save to wiki** as the chat's header — the same writer, the same
+index, the same cost estimate — with one shape chosen for you from the map. The transcript it writes
+from says what each question was asked about (*"asked about 18 pages selected on the map:
+[[wild-miso]], …"*) and which pages each answer quoted, so the research page links only to real
+pages. When it is done a card in the thread says **"Saved to Fermentation in Your brain · 1 page ·
+cost $0.004"**, the page's title, *"Links the 8 quoted pages · added to the index · joins the map in
+a moment"* — and *"on the map now"* once the map holds the page, which wears a **new** ring there.
+A quoted page it could not link is named, with why. **Open** reads it; **Show on the map** finds it.
+Pro adds the file's path. A saved view restores the camera exactly only on the same computer's map;
+elsewhere it fits the view. Views cannot be saved in a read-only (Shared Brain mirror) chat — the menu
+says so — and a chat keeps at most 20.
 
 #### How much the map draws on this computer
 

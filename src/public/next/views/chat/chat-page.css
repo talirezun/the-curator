@@ -216,17 +216,6 @@
 .chp-map-stage { position: absolute; inset: 0; overflow: hidden; }
 .chp-map-tip-left { left: var(--space-8); right: auto; }
 
-/* Pro's chips (CN-9): what the map draws beyond the answer */
-.chp-map-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
-.chp-map-toggle {
-  height: 26px; padding: 0 var(--space-4);
-  border: 1px solid color-mix(in srgb, var(--chp-ink) 22%, transparent); border-radius: var(--radius-full);
-  background: transparent; color: var(--chp-ink-2);
-  font: var(--weight-medium) var(--text-sm)/1 var(--font-sans); cursor: pointer;
-}
-.chp-map-toggle:hover { color: var(--chp-ink); border-color: color-mix(in srgb, var(--chp-ink) 40%, transparent); }
-.chp-map-toggle[aria-pressed="true"] { background: color-mix(in srgb, var(--chp-ink) 14%, transparent); color: var(--chp-ink); border-color: color-mix(in srgb, var(--chp-ink) 30%, transparent); }
-
 /* Connect (CN-6, c4): the switch and two pickers in the band, the steps panel */
 .chp-map-connect-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-2); }
 .chp-map-pickwrap { display: inline-flex; align-items: center; gap: var(--space-2); }
@@ -336,3 +325,62 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
    class; here only its place under the list */
 .answer-sources-fold { margin-top: var(--space-3); border-top: none; }
 .answer-sources-fold-note { color: var(--text-2); }
+
+/* ── CN-24 Select and ask: the composer's chip, truth line, alternatives, the ONE priced button ── */
+.chp-sel { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-3); }
+.chp-sel-top { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.chp-sel-head {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  height: 26px; padding: 0 var(--space-2) 0 var(--space-4);
+  border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: var(--surface-raised); color: var(--text);
+  font: var(--weight-medium) var(--text-sm)/1 var(--font-sans);
+}
+.chp-sel-asked { padding-right: var(--space-4); margin: 0 0 var(--space-3); }
+.chp-sel-fits, .chp-sel-outside { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); color: var(--text-2); }
+.chp-sel-ok { color: var(--text); }
+.chp-sel-list { list-style: none; margin: 0; padding: 0; max-height: 180px; overflow-y: auto;
+  border: 1px solid var(--border); border-radius: var(--radius-md); }
+.chp-sel-list li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-1) var(--space-3);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans); }
+.chp-sel-list li + li { border-top: 1px solid var(--border); }
+.chp-sel-list-title { flex: 1; min-width: 0; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chp-sel-list-how { color: var(--text-3); }
+.chp-sel-sugg { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.chp-sel-sugg[hidden] { display: none; }
+.chp-sel-sugg-btn {
+  height: 26px; padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: transparent; color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1 var(--font-sans); cursor: pointer;
+}
+.chp-sel-sugg-btn:hover { color: var(--text); background: var(--surface-raised); }
+.chp-sel-send { display: inline-flex; }
+/* with a selection the priced button IS Send; while a turn runs, Stop shows instead (never hidden) */
+#chat-composer[data-selection] #chat-send-btn:not(.chat-send-btn-stop) { display: none; }
+#chat-composer[data-selection]:has(.chat-send-btn-stop) .chp-sel-send { display: none; }
+
+/* ── CN-26 Keep ▾: the menu under the band's button, and the research page's card ── */
+.chp-map-keep { width: min(380px, calc(100% - 2 * var(--space-8))); z-index: 4; }
+.chp-keep-title { color: var(--text); font-weight: var(--weight-semibold); margin-bottom: var(--space-1) !important; }
+.chp-keep-sub, .chp-keep-shape-sub, .chp-keep-item-sub { color: var(--text-3); }
+.chp-keep-shapes { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0; }
+.chp-keep-shape { display: flex; align-items: flex-start; gap: var(--space-3); cursor: pointer; }
+.chp-keep-shape input { margin-top: 3px; cursor: pointer; }
+.chp-keep-shape-text { flex: 1; display: flex; flex-direction: column; }
+.chp-keep-shape-label { color: var(--text); }
+.chp-keep-price, .chp-keep-free-word { font: var(--weight-regular) var(--text-xs)/var(--leading-normal) var(--font-mono); color: var(--text-2); white-space: nowrap; }
+.chp-keep-save { margin-bottom: var(--space-3); }
+.chp-keep-says, .chp-keep-outcome { color: var(--text-2); }
+.chp-keep-outcome:empty { display: none; }
+.chp-keep-free { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.chp-keep-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); }
+.chp-keep-views ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.chp-keep-views-head { color: var(--text-3); margin-bottom: var(--space-1) !important; }
+.chp-keep-done { display: flex; flex-direction: column; gap: var(--space-2); }
+.chp-keep-done p { margin: 0; }
+.chp-keep-done-head { color: var(--text); font-weight: var(--weight-semibold); }
+.chp-keep-done-title { color: var(--text); }
+.chp-keep-done-links, .chp-keep-done-notlinked { color: var(--text-2); font-size: var(--text-sm); }
+.chp-keep-done-notlinked { margin: 0; padding-left: var(--space-6); }
+.chp-keep-done-file code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-2); }
+.chp-keep-done-acts { display: flex; gap: var(--space-3); margin-top: var(--space-2); }
