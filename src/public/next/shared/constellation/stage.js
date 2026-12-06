@@ -2464,7 +2464,8 @@ export async function mountStage(el, o) {
           picked: [...sel.set].sort((a, b) => a - b), away: sel.away.size, tool, lasso: !!sel.lasso, panel: panelOpen, mask: G ? G.U.uMask.value : null, allLinks: G ? G.U.uAll.value : null,
           flags: (g) => (G ? G.flags[g] : null), drawn: drawnNow(), facts: facts.state, zoomLevel: zoomLevel(),
           labels: nav.placed.map((p) => ({ g: p.id, title: shownTitle(p.id), x: p.x, y: p.y, box: [p.bx, p.by, p.w, p.h], leader: p.leader })),
-          lit: G ? [...G.lit.keys()].filter((g) => G.lit[g] > 0) : [],
+          // drawn lit: the lit attribute, or a read / earlier / quoted / title-only bit the mask draws
+          lit: G ? (() => { const m = (G.U.uMask.value | 0) & (bit('read') | bit('earlier') | bit('quoted') | bit('titleOnly')); return [...G.lit.keys()].filter((g) => G.lit[g] > 0 || ((G.flags[g] | 0) & m) !== 0); })() : [],
           target: G ? G.controls.target.toArray() : null,
           /** a page's dot on screen now (a test's measuring stick) */
           /** the camera's distance to a page ({domain, path}) or to a point [x, y, z] */
