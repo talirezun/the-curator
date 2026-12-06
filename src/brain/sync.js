@@ -606,6 +606,12 @@ function classifySyncError(err) {
   // content conflict to go regenerate their token while the merge sits
   // unresolved. Both phrases below are long and specific, so they cannot
   // shadow anything in the other direction.
+  // Short audit A6: a backup's history and GitHub's share no commit (an old
+  // install whose branch held no backup yet). Plain words, never git's text.
+  if (msg.includes('refusing to merge unrelated histories')) {
+    return { error: 'This computer’s backup history and the one on GitHub share no starting point, so they can’t be combined automatically. ' +
+           'Nothing was lost. Ask for help before backing up again — this needs a manual look.', code: 'sync-unrelated-histories' };
+  }
   if (msg.includes('untracked working tree files would be overwritten')) {
     return { error: 'Pull found local files that would be overwritten by incoming changes, and at least one ' +
            'doesn\'t look like a routine sync file. Back up your domains folder, then ask for help ' +
@@ -5358,7 +5364,8 @@ async function branchFacts() {
   try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { return null; }
   const m = /^ref: refs\/heads\/(.+)$/.exec(head);
   let names = [];
-  try { names = String((await gitArgv(['for-each-ref', '--format=%(refname:short)', 'refs/heads/'])).stdout).split('\n').map((x) => x.trim()).filter(Boolean); } catch { return null; }
+  // Short audit A3: the FULL ref name, stripped — `refname:short` is ambiguous with a tag of the same name.
+  try { names = String((await gitArgv(['for-each-ref', '--format=%(refname)', 'refs/heads/'])).stdout).split('\n').map((x) => x.trim()).filter((x) => x.startsWith('refs/heads/')).map((x) => x.slice('refs/heads/'.length)); } catch { return null; }
   const branch = m ? m[1] : null;
   return { head, branch, hasMain: names.includes('main'), others: names.filter((x) => x !== branch && x !== 'main') };
 }
@@ -5474,24 +5481,60 @@ const CONFLICT_SCAN_MAX_BYTES = 4 * 1024 * 1024;
 // merge or a person made during it. A page that only arrived from one side
 // keeps the fence rule, so a clean stopped merge is never a dead end.
 export function isMarkdownPath(p) { return /\.(md|markdown)$/i.test(String(p || '')); }
-export function hasConflictMarkerBlock(text, { markdown = false } = {}) {
+/**
+ * Every whole marker block of `text`, each with `fenced` — true when the
+ * block opens AND closes inside a Markdown fenced code block (only when
+ * `markdown`). A block's `text` is its lines from `<<<<<<< ` to `>>>>>>> `,
+ * joined with "\n".
+ */
+export function markerBlocks(text, { markdown = false } = {}) {
+  const blocks = [];
   let stage = 0; // 0 outside, 1 after <<<<<<<, 2 after =======
+  let cur = [];
+  let openedFenced = false;
   let fence = null; // { ch, len } while inside a fenced code block
   for (const line of String(text).split(/\r?\n/)) {
     if (markdown) {
       if (fence) {
         const c = /^ {0,3}(`+|~+)[ \t]*$/.exec(line);
-        if (c && c[1][0] === fence.ch && c[1].length >= fence.len) fence = null;
-        continue;
+        if (c && c[1][0] === fence.ch && c[1].length >= fence.len) { fence = null; if (stage) cur.push(line); continue; }
+      } else {
+        const o = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+        if (o && !(o[1][0] === '`' && o[2].includes('`'))) { fence = { ch: o[1][0], len: o[1].length }; if (stage) cur.push(line); continue; }
       }
-      const o = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
-      if (o && !(o[1][0] === '`' && o[2].includes('`'))) { fence = { ch: o[1][0], len: o[1].length }; continue; }
     }
-    if (stage === 2 && /^>{7} /.test(line)) return true;
-    if (/^<{7} /.test(line)) { stage = 1; continue; }
+    if (/^<{7} /.test(line)) { stage = 1; cur = [line]; openedFenced = !!fence; continue; }
+    if (!stage) continue;
+    cur.push(line);
     if (stage === 1 && /^={7}[ \t]*$/.test(line)) stage = 2;
+    else if (stage === 2 && /^>{7} /.test(line)) { blocks.push({ text: cur.join('\n'), fenced: openedFenced && !!fence }); stage = 0; cur = []; }
+  }
+  return blocks;
+}
+/**
+ * Does `text` hold a marker block that counts? Not Markdown: any block.
+ * Markdown, the fence rule: a block outside a fence. Markdown, STRICT
+ * (`sideFenced`, a Set — a merge's own text): a block outside a fence, or a
+ * fenced block whose text does NOT also sit in a fence on either side of the
+ * merge (short audit A1: a documented conflict example that both sides
+ * already had is the page's own text; marks git writes are never inside a
+ * fence on either side).
+ */
+export function hasConflictMarkerBlock(text, { markdown = false, sideFenced = null } = {}) {
+  for (const b of markerBlocks(text, { markdown })) {
+    if (!markdown || !b.fenced) return true;
+    if (sideFenced instanceof Set && !sideFenced.has(b.text)) return true;
   }
   return false;
+}
+/** The fenced marker blocks of `path` as it is in `rev` (HEAD, MERGE_HEAD): a Set of block texts. */
+async function fencedBlocksAt(rev, rel) {
+  const out = new Set();
+  try {
+    const { stdout } = await gitArgv(['show', rev + ':' + rel], { okCodes: [128] });
+    for (const b of markerBlocks(stdout, { markdown: true })) if (b.fenced) out.add(b.text);
+  } catch { /* not on that side */ }
+  return out;
 }
 const yieldToLoop = () => new Promise((r) => setImmediate(r));
 let conflictScanOverride = null;
@@ -5526,9 +5569,16 @@ export async function conflictMarkerFiles() {
       if (!st.isFile() || st.size > CONFLICT_SCAN_MAX_BYTES) continue;
       const buf = await readFile(abs);
       if (buf.subarray(0, 8000).includes(0)) continue;
-      // F1: strict for a merge's own text only (see above).
+      // F1: strict for a merge's own text only (see above); A1: in a Markdown
+      // page a fenced block both sides already had stays the page's own text.
       const strict = isUnmerged || (merging && changedVsHead.has(rel) && changedVsMerge.has(rel));
-      if (hasConflictMarkerBlock(buf.toString('utf8'), { markdown: !strict && isMarkdownPath(rel) })) found.push(rel);
+      const md = isMarkdownPath(rel);
+      let sideFenced = null;
+      if (strict && md) {
+        sideFenced = await fencedBlocksAt('HEAD', rel);
+        if (merging) for (const t of await fencedBlocksAt('MERGE_HEAD', rel)) sideFenced.add(t);
+      }
+      if (hasConflictMarkerBlock(buf.toString('utf8'), { markdown: md, sideFenced })) found.push(rel);
     } catch { /* gone or unreadable: nothing to send from it */ }
     await yieldToLoop();
   }
@@ -5552,7 +5602,9 @@ export async function conflictMarkerRefusal(known) {
   return refusal('git-state-needs-person',
     'Nothing was backed up: ' + (files.length === 1 ? '1 file still holds' : files.length + ' files still hold') +
     ' the clash marks ' + who + ' (lines starting <<<<<<<, ======= and >>>>>>>): ' + named +
-    '. Open ' + (files.length === 1 ? 'it' : 'them') + ', keep the right text, remove those marker lines' + codeBlock + (codeBlock ? ' then' : ', then') + ' press Back up now.',
+    '. Open ' + (files.length === 1 ? 'it' : 'them') + ', keep the right text, remove those marker lines' + codeBlock + (codeBlock ? ' then' : ', then') + ' press Back up now'
+    // Short audit A1: during a merge, its real exit too, in plain words.
+    + (merging ? ' — or, to give up this merge, run git merge --abort in a terminal.' : '.'),
     { state: 'conflict-markers', files: files.slice(0, 20), count: files.length });
 }
 /** Back up now (push, and pull's auto-save): refuse to commit marker blocks. */
@@ -5569,6 +5621,15 @@ async function assertNoConflictMarkers() {
  * marker blocks. null when nothing needs a person. Reads only.
  */
 const dropLead = (m) => String(m || '').replace(/^Nothing was backed up: /, '').replace(/^./, (c) => c.toUpperCase());
+/** Short audit A4: a cheap key of the repository's state (HEAD, the index's mtime, MERGE_HEAD) — the pause's re-check memo. */
+export function repoStateKey() {
+  try {
+    const d = currentGitDir();
+    let head = ''; try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { /* none */ }
+    let idx = 0; try { idx = lstatSync(path.join(d, 'index')).mtimeMs; } catch { /* none */ }
+    return head + '|' + idx + '|' + (existsSync(path.join(d, 'MERGE_HEAD')) ? 'M' : '');
+  } catch { return ''; }
+}
 export async function personNeededSentence() {
   const hand = await handStartedGitRefusal();
   let lead = '';

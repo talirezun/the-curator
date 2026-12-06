@@ -116,6 +116,7 @@ const defaultDeps = {
     } catch { /* idem */ }
     return false;
   },
+  stateKey: async () => { try { const { repoStateKey } = await import('./sync.js'); return repoStateKey(); } catch { return ''; } },
   pressedSince: (ms) => {
     const { last } = getSyncJob();
     if (!last || !PRESS_KINDS.has(last.kind) || last.state !== 'done') return false;
@@ -126,6 +127,12 @@ const defaultDeps = {
 let deps = { ...defaultDeps };
 /** TEST-ONLY: replace some dependencies; null restores all. */
 export function __setAutoBackupDepsForTest(o) { deps = o ? { ...defaultDeps, ...o } : { ...defaultDeps }; }
+/** TEST-ONLY: set the pause as a tick would have recorded it. */
+export function __setPauseForTest(p) { state.restored = true; state.pausedAt = p.at; state.pauseReason = p.reason; state.pauseWhy = p.why || null; state.pauseKind = p.kind || null; }
+/** TEST-ONLY: the recorded pause kind. */
+export function __pauseKindForTest() { return state.pauseKind; }
+/** TEST-ONLY: forget the shared re-check. */
+export function __forgetRecheckForTest() { recheck = null; }
 /** TEST-ONLY: the recorded pause sentence, as stored (no re-derivation). */
 export function __pauseWhyForTest() { return state.pauseWhy; }
 /** TEST-ONLY: forget all state and stop the timer. */
@@ -189,10 +196,28 @@ async function record(outcome, why, kind) {
  * re-derived when read — a cause gone (finished or aborted by hand in a
  * terminal) ends the pause; a cause still there keeps it, with today's words.
  */
+// Short audit A4: ONE re-check in flight, and its answer kept for 15 s while
+// the repository's state key (HEAD, index mtime, MERGE_HEAD) is unchanged.
+const RECHECK_MS = 15000;
+let recheck = null; // { key, at, promise }
+async function personNeededShared() {
+  let key = '';
+  try { key = await deps.stateKey(); } catch { key = ''; }
+  const now = deps.now();
+  if (recheck && recheck.key === key && (recheck.pending || now - recheck.at < RECHECK_MS)) return recheck.promise;
+  const entry = { key, at: now, pending: true, promise: null };
+  entry.promise = Promise.resolve().then(() => deps.personNeeded()).finally(() => { entry.pending = false; entry.at = deps.now(); });
+  recheck = entry;
+  return entry.promise;
+}
 async function rederivePersonPause() {
   if (state.pausedAt === null || state.pauseKind !== 'person') return;
+  const at = state.pausedAt;
   let why = null;
-  try { why = await deps.personNeeded(); } catch { return; }
+  try { why = await personNeededShared(); } catch { return; }
+  // Short audit A2: the pause may have changed while the scan ran (a newer
+  // pause — a deletion question — must never be wiped by an older re-check).
+  if (state.pausedAt !== at || state.pauseKind !== 'person') return;
   if (!why) {
     state.pausedAt = null; state.pauseReason = null; state.pauseWhy = null; state.pauseKind = null;
     await persistPause();

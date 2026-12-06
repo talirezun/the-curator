@@ -395,7 +395,9 @@ section('§10c conflict markers a merge done by hand left are a question for a p
     try { await job.runSyncJob('sync', () => sync.sync()); } catch (e) { err = e; }
     ok(!err && !sync.mergeInProgress() && sh(`git --git-dir="${remote}" show main:d/wiki/explained.md`) === DOCB,
       '★ F1: Back up now finishes that merge and sends — a page that only arrived from one side keeps the fence rule', err && err.message);
-    // …but marks a person STAGED during a stopped merge (content equal to neither side) are refused, fence or not.
+    // …but a NEW fenced marker block made during a stopped merge — on neither side — is refused (strict).
+    // RETIRED FORM (short audit A1): "a page changed from BOTH sides with marks in a fence is refused
+    // (strict)" — a fenced example BOTH sides already had is now the page's own text (pinned below).
     B.use();
     writeFileSync(path.join(B.domains, 'd', 'wiki', 'from-b-f1b.md'), '# B again\n');
     await job.runSyncJob('sync', () => sync.sync());
@@ -408,8 +410,33 @@ section('§10c conflict markers a merge done by hand left are a question for a p
     err = null;
     try { await sync.push(); } catch (e) { err = e; }
     ok(err && err.curatorSyncCode === 'git-state-needs-person' && /explained\.md/.test(err.message) && remoteHead() === rb,
-      '★ F1: during a stopped merge, a page changed from BOTH sides with marks in a fence is refused (strict)', err ? err.message : 'no refusal');
+      '★ F1/A1: during a stopped merge, a NEW fenced marker block on neither side is refused (strict)', err ? err.message : 'no refusal');
+    ok(err && /to give up this merge, run git merge --abort in a terminal/.test(err.message), '★ A1: during a merge the sentence names the real exit too (git merge --abort)', err && err.message);
     g('merge --abort');
+    // Short audit A1: a page with a fenced conflict EXAMPLE, edited on both sides away from the fence, merges
+    // cleanly; the merge stopped for ANOTHER reason (modify/delete). Once that is resolved, Back up now sends.
+    {
+      const ex = path.join(A.domains, 'd', 'wiki', 'example.md');
+      const EXB = (top, bottom) => '# Example\n\n' + top + '\n\n```text\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n```\n\nmiddle\n\n' + bottom + '\n';
+      writeFileSync(ex, EXB('top', 'bottom')); writeFileSync(path.join(A.domains, 'd', 'wiki', 'gone.md'), '# Gone\n');
+      await job.runSyncJob('sync', () => sync.sync());
+      B.use(); await job.runSyncJob('sync', () => sync.sync());
+      writeFileSync(path.join(B.domains, 'd', 'wiki', 'example.md'), EXB('top from B', 'bottom'));
+      unlinkSync(path.join(B.domains, 'd', 'wiki', 'gone.md'));
+      await job.runSyncJob('sync', () => sync.sync());
+      A.use();
+      writeFileSync(ex, EXB('top', 'bottom from A')); writeFileSync(path.join(A.domains, 'd', 'wiki', 'gone.md'), '# Gone, but edited here\n');
+      g('commit -q -am a-side');
+      gitA('fetch -q origin');
+      try { g('merge origin/main'); } catch { /* modify/delete, expected */ }
+      const merged = readFileSync(ex, 'utf8');
+      ok(sync.mergeInProgress() && merged === EXB('top from B', 'bottom from A'), 'setup: the example page auto-merged (equal to neither side); the merge stopped on a modify/delete', merged);
+      g('rm -q d/wiki/gone.md');
+      let e2 = null;
+      try { await job.runSyncJob('sync', () => sync.sync()); } catch (e) { e2 = e; }
+      ok(!e2 && !sync.mergeInProgress() && sh(`git --git-dir="${remote}" show main:d/wiki/example.md`) === EXB('top from B', 'bottom from A'),
+        '★ A1: a fenced example both sides already had is the page\'s own text — Back up now finishes the merge and sends it', e2 && e2.message);
+    }
     // A stash pop that stopped on a conflict inside a fence: unmerged, no MERGE_HEAD — strict.
     const q = path.join(A.domains, 'd', 'wiki', 'q.md');
     const qf = (v) => '# Q\n\n```js\nconst q = ' + v + ';\n```\n';
@@ -590,6 +617,27 @@ section('§10e the heal\'s edges (re-audit F4/F5/F6): own sentences, both steps 
   ok(err && err.curatorSyncDetails && err.curatorSyncDetails.state === 'legacy-branches' && !/switched by hand|Check out main/.test(err.message) && head() === 'refs/heads/master' && !gitB('branch --list main').trim(),
     '★ F5: more than one branch and no main → its own sentence, nothing renamed', err && err.message);
   gitB('branch -q -D other-old');
+  // Short audit A5 (M6): the TICK over many branches never says "Press Back up now: it renames it".
+  gitB('branch -q other-old master');
+  await auto.noteAutoBackupChanged(true);
+  await auto.runAutoBackupOnce();
+  const m6 = auto.__pauseWhyForTest();
+  ok(/can’t tell which one holds your backups/.test(String(m6)) && !/it renames it/.test(String(m6)), '★ A5/M6: over many branches the tick says the person decides — never "it renames it"', m6);
+  gitB('branch -q -D other-old');
+  await auto.noteAutoBackupChanged(true);
+  // Short audit A3: a TAG named like the branch never confuses the branch facts.
+  gitB('tag master');
+  let r3 = null;
+  try { r3 = await job.runSyncJob('push', () => sync.push()); } catch (e) { r3 = { error: e.message }; }
+  ok(r3 && !r3.error && r3.healedBranch === 'master' && head() === 'refs/heads/main', '★ A3: master + a tag named master → healed (the tag is not a second branch)', JSON.stringify(r3));
+  gitB('tag -d master');
+  gitB('checkout -q -b byhand'); gitB('tag main');
+  err = null;
+  try { await sync.push(); } catch (e) { err = e; }
+  ok(err && /on another branch, not main \(switched by hand\)/.test(err.message) && head() === 'refs/heads/byhand', '★ A3: byhand + main + a tag named main → the hand-made-branch sentence', err && err.message);
+  gitB('checkout -q main'); gitB('branch -q -D byhand'); gitB('tag -d main');
+  await job.runSyncJob('sync', () => sync.sync());
+  gitB('branch -m main master');
   // F6: master + a CONFLICTED stopped merge: the tick says both steps; the press heals, is refused, and says the rename.
   const cpage = path.join(B.domains, 'd', 'wiki', 'clash.md');
   A.use(); await job.runSyncJob('sync', () => sync.sync());
@@ -618,6 +666,45 @@ section('§10e the heal\'s edges (re-audit F4/F5/F6): own sentences, both steps 
   ok(/Nothing else was changed/.test(hr.message) && !/Nothing was changed/.test(hr.message) && hr.message.endsWith(sync.HEALED_LINE) && hr.curatorSyncDetails.healedBranch === 'master' && hr.curatorSyncDetails.x === 1,
     '★ F6: after a rename, "Nothing was changed" reads "Nothing else was changed" and the rename is said', hr.message);
   // F6: a long sentence is cut at a word boundary with "…".
+  // Short audit A5 (M9): the push-error path records a 'person' pause.
+  auto.__setAutoBackupDepsForTest({ ...QUIET, personNeeded: async () => null });
+  gitB('branch -m main master');
+  await auto.noteAutoBackupChanged(true);
+  await auto.runAutoBackupOnce();
+  ok(auto.__pauseKindForTest() === 'person' && /older version gave it/.test(String(auto.__pauseWhyForTest())), '★ A5/M9: a git-state refusal from push records a "person" pause', String(auto.__pauseKindForTest()));
+  auto.__setAutoBackupDepsForTest(QUIET);
+  await job.runSyncJob('sync', () => sync.sync()); // heals back to main
+  await new Promise((r) => setTimeout(r, 10)); // a pause recorded after that press, never in its millisecond
+  // Short audit A2: a re-check that started on one pause never wipes a NEWER pause.
+  {
+    let release;
+    auto.__setAutoBackupDepsForTest({ ...QUIET, personNeeded: async () => 'x' });
+    await auto.noteAutoBackupChanged(true);
+    await auto.runAutoBackupOnce();
+    ok(auto.__pauseKindForTest() === 'person', 'setup: a person pause');
+    auto.__forgetRecheckForTest();
+    auto.__setAutoBackupDepsForTest({ ...QUIET, personNeeded: () => new Promise((res) => { release = () => res(null); }) });
+    const pending = auto.autoBackupStatus();
+    await new Promise((r) => setTimeout(r, 20));
+    auto.__setPauseForTest({ at: Date.now() + 5, reason: 'needs-you-deletions', why: null, kind: null });
+    release();
+    const st4 = await pending;
+    ok(st4.paused === 'needs-you-deletions', '★ A2: the newer pause (a deletion question) survives the older re-check', JSON.stringify(st4));
+    // Short audit A4: concurrent status reads share ONE re-check.
+    let calls = 0;
+    auto.__setAutoBackupDepsForTest({ ...QUIET, personNeeded: async () => { calls++; await new Promise((r) => setTimeout(r, 30)); return 'still'; } });
+    auto.__setPauseForTest({ at: Date.now(), reason: 'waiting-for-back-up-now', why: 'still', kind: 'person' });
+    auto.__forgetRecheckForTest();
+    await Promise.all([auto.autoBackupStatus(), auto.autoBackupStatus(), auto.autoBackupStatus()]);
+    await auto.autoBackupStatus();
+    ok(calls === 1, '★ A4: three concurrent status reads (and one right after) run ONE re-check', String(calls));
+    auto.__setAutoBackupDepsForTest(QUIET);
+    auto.__forgetRecheckForTest();
+    await auto.noteAutoBackupChanged(true);
+  }
+  // Short audit A6: unrelated histories read in plain words.
+  const d6 = sync.describeSyncError(new Error('fatal: refusing to merge unrelated histories'));
+  ok(d6.code === 'sync-unrelated-histories' && !/fatal|refusing/.test(d6.error), '★ A6: "refusing to merge unrelated histories" is a plain sentence', JSON.stringify(d6));
   const long = Array.from({ length: 200 }, (_, i) => 'word' + i).join(' ');
   const cut = auto.shortWhy(long);
   ok(cut.length <= 600 && cut.endsWith('…') && long.startsWith(cut.slice(0, -1)) && long[cut.length - 1] === ' ', '★ F6: a long sentence ends with "…" at a word boundary', cut.slice(-30));
