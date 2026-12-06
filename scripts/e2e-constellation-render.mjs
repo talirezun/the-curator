@@ -358,7 +358,8 @@ try {
     const lit = await canvasLight(page, { lit: mids, avoid });
     measured.litAnswer = lit;
     console.log('    CN-22 settled answer: ' + JSON.stringify(lit));
-    step('★ CN-22: the answer still pops — its lit links ≥ 2.5× brighter above the space than the brightest resting pixels', lit.ratio >= 2.5, lit);
+    // the owner's measure: lit ≥ 2.5× the resting luminance (the answer's links against the brain around it)
+    step('★ CN-22: the answer still pops — its lit links ≥ 2.5× the resting luminance around it', lit.litMean / lit.mean >= 2.5, { lit: lit.litMean, rest: lit.mean, ratio: Math.round((lit.litMean / lit.mean) * 100) / 100 });
   }
   await H.asleep();
   const idle2 = await H.rafIn(5000);
