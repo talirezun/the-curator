@@ -7,30 +7,29 @@
    refuses a rule here that restyles a kit- class. */
 
 .chp-head {
-  position: relative;
+  /* Amendment 6 (ASK-11): a sticky head on a SOLID background with a short
+     fade under it — nothing shows through, and the title is always on screen.
+     With the split, it sits under the app banner (--ask-head-top). */
+  position: sticky;
+  top: var(--ask-head-top);
+  z-index: 4;
   width: 100%;
   max-width: 780px;
   margin: 0 auto;
   padding: 26px 0 14px;
   border-bottom: 1px solid var(--border-subtle);
+  background: var(--canvas);
 }
-/* The page's ⓘ panel (views/chat/page.js chatHeadHtml, the explainer
-   'chat.page'): laid OVER the top of the thread, anchored to the head's full
-   width, never a row in the flow — the maintainer's rule that an open ⓘ never
-   pushes the thread (v3.x "M2"; the panel's colours stay shared/text.css's). */
-#chat-page-info {
+.chp-head::after {
+  content: "";
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(100% - 6px);
-  z-index: 4;
-  margin-top: 0;
-  box-shadow: var(--shadow-pop);
+  top: 100%;
+  height: 14px;
+  background: linear-gradient(to bottom, var(--canvas), transparent);
+  pointer-events: none;
 }
-.chp-head-line:empty { display: none; }
-.chp-head-line { display: flex; justify-content: flex-end; }
-.chp-head-line > .ai-run { margin: 6px 0 0; text-align: right; }
-
 /* One answer's foot line: cost · (Pro: model · tokens · time) · Copy · Ask
    again. Body font, the secondary ink; figures in tabular numerals. */
 .chp-foot {
@@ -92,15 +91,16 @@
    centring back (never a rule on the shell's column itself). */
 :root[data-chat-map="split"] .chp-view {
   box-sizing: border-box;
-  width: 460px;
+  width: var(--ask-col-w);
   margin-left: calc(-28px - max(0px, (100vw - var(--app-rail-w) - 1200px) / 2));
 }
 .chp-map {
   position: fixed;
-  top: 0;
+  /* ASK-17: the app banner keeps its place, full width above Ask AND the map */
+  top: var(--app-banner-h);
   right: 0;
   bottom: 0;
-  left: calc(var(--app-rail-w) + 460px);
+  left: calc(var(--app-rail-w) + var(--ask-col-w));
   z-index: 20;
   display: block;
   /* the map's ONE surface, the stage's own (--space-bg; bend B8) — never a
@@ -261,7 +261,7 @@
 .chp-map-panel .answer-sources { margin-top: var(--space-3); }
 
 /* The header's Map button and its neutral "new" word (CN-3). */
-.chp-map-btn[aria-pressed="true"] { border-color: var(--accent-border); color: var(--text); }
+.chp-map-entry { display: inline-flex; align-items: center; }
 .chp-map-new {
   margin-left: var(--space-2);
   padding: 0 var(--space-2);
@@ -291,12 +291,6 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 :root[data-chat-map] .answer-sources-list button.page-chip { height: auto; min-height: var(--hit-min); padding-top: var(--space-2); padding-bottom: var(--space-2); flex-wrap: wrap; border-radius: var(--radius-md); }
 :root[data-chat-map] .answer-sources-list .page-chip-meta { white-space: normal; overflow-wrap: anywhere; }
 
-/* Pro: "Also read · N pages" (CN-9). */
-.chp-also-read { margin-top: var(--space-4); font-size: var(--text-sm); color: var(--text-2); overflow-wrap: anywhere; }
-.chp-also-read-head { color: var(--text-3); }
-.chp-also-read-page { padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 2px; }
-.chp-also-read-page:hover { color: var(--text); }
-
 /* The Map beside Ask: Off's line, one colour code, the Sources head ------ */
 /* Off: one quiet line where the Map button was */
 .chp-map-offline { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-3); font-size: var(--text-sm); white-space: nowrap; }
@@ -312,8 +306,7 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 /* the Sources head never leaves one word alone on a line (gate 8) */
 .answer-sources-head-map > span { text-wrap: balance; }
 
-/* the one colour key beside the map; the crossing's mark */
-.chp-map-key { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); color: var(--text-3); font-size: var(--text-xs); }
+/* the crossing's mark */
 .chp-map-bridge-mark { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--text-2); }
 
 /* CN-21: the answer the map shows is marked in the thread; the answers list in the band */
@@ -349,33 +342,12 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 .chp-sel-list-how { color: var(--text-3); }
 .chp-sel-sugg { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .chp-sel-sugg[hidden] { display: none; }
-.chp-sel-sugg-btn {
-  height: 26px; padding: 0 var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-full);
-  background: transparent; color: var(--text-2); font: var(--weight-regular) var(--text-sm)/1 var(--font-sans); cursor: pointer;
-}
-.chp-sel-sugg-btn:hover { color: var(--text); background: var(--surface-raised); }
 .chp-sel-send { display: inline-flex; }
 /* with a selection the priced button IS Send; while a turn runs, Stop shows instead (never hidden) */
-#chat-composer[data-selection] #chat-send-btn:not(.chat-send-btn-stop) { display: none; }
-#chat-composer[data-selection]:has(.chat-send-btn-stop) .chp-sel-send { display: none; }
+#chat-composer[data-selection] #chat-send-btn:not([data-send-stop]) { display: none; }
+#chat-composer[data-selection]:has([data-send-stop]) .chp-sel-send { display: none; }
 
-/* ── CN-26 Keep ▾: the menu under the band's button, and the research page's card ── */
-.chp-map-keep { width: min(380px, calc(100% - 2 * var(--space-8))); z-index: 4; }
-.chp-keep-title { color: var(--text); font-weight: var(--weight-semibold); margin-bottom: var(--space-1) !important; }
-.chp-keep-sub, .chp-keep-shape-sub, .chp-keep-item-sub { color: var(--text-3); }
-.chp-keep-shapes { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-3) 0; }
-.chp-keep-shape { display: flex; align-items: flex-start; gap: var(--space-3); cursor: pointer; }
-.chp-keep-shape input { margin-top: 3px; cursor: pointer; }
-.chp-keep-shape-text { flex: 1; display: flex; flex-direction: column; }
-.chp-keep-shape-label { color: var(--text); }
-.chp-keep-price, .chp-keep-free-word { font: var(--weight-regular) var(--text-xs)/var(--leading-normal) var(--font-mono); color: var(--text-2); white-space: nowrap; }
-.chp-keep-save { margin-bottom: var(--space-3); }
-.chp-keep-says, .chp-keep-outcome { color: var(--text-2); }
-.chp-keep-outcome:empty { display: none; }
-.chp-keep-free { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border); }
-.chp-keep-item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); }
-.chp-keep-views ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.chp-keep-views-head { color: var(--text-3); margin-bottom: var(--space-1) !important; }
+/* ── CN-26: the research page's outcome card (Save ▾ is views/chat/save-menu.js) ── */
 .chp-keep-done { display: flex; flex-direction: column; gap: var(--space-2); }
 .chp-keep-done p { margin: 0; }
 .chp-keep-done-head { color: var(--text); font-weight: var(--weight-semibold); }
@@ -384,3 +356,199 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 .chp-keep-done-notlinked { margin: 0; padding-left: var(--space-6); }
 .chp-keep-done-file code { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-2); }
 .chp-keep-done-acts { display: flex; gap: var(--space-3); margin-top: var(--space-2); }
+
+/* ══ Amendment 6 — the Ask column (G) ══════════════════════════════════════
+   LAYOUT ONLY, `chp-` and ids; no kit- rule here. */
+
+/* The variables G sets (contract §2.4): the split column's width (split.js
+   writes the kept width on <html> and .chp-view), the head's sticky top (the
+   banner's height while the split is up), the measured composer and head
+   heights (chat.js), the app banner's height (shared/model-retirement.js). */
+:root {
+  --ask-col-w: 500px;
+  --ask-head-top: 0px;
+  --ask-head-h: 0px;
+  --ask-composer-h: 0px;
+  --app-banner-h: 0px;
+}
+
+/* ASK-11: the column follows ITS OWN width, never the window's. Under 640 px
+   is narrow (the head stacks, the "↑ Q2" line shows, Pro's pickers compact). */
+.chp-view { container: ask / inline-size; }
+
+/* a scrolled-to message clears the sticky head and the composer */
+.chp-view .chat-msg { scroll-margin-top: calc(var(--ask-head-top) + var(--ask-head-h) + 8px); scroll-margin-bottom: var(--ask-composer-h); }
+
+/* Save ▾: the trigger's caret (the kit button carries only its label) and
+   the menu under it, inside the column, over the top of the thread */
+#chat-compile-btn::after {
+  content: "";
+  width: 0;
+  height: 0;
+  margin-left: 2px;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 4px solid currentColor;
+}
+.chp-save-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% - 6px);
+  z-index: 6;
+  width: min(380px, 100%);
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-pop);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans);
+  color: var(--text-2);
+}
+.chp-save-item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.chp-save-sub, .chp-save-says { margin: 0; }
+.chp-save-sub { color: var(--text-3); font-size: var(--text-xs); }
+.chp-save-says { color: var(--text-2); }
+.chp-save-line .ai-run { margin: 0; }
+.chp-save-free { display: flex; flex-direction: column; gap: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.chp-save-views { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.chp-save-outcome { margin: 0; color: var(--text); }
+.chp-save-outcome:empty { display: none; }
+
+/* "↑ Q2 · ‹question›": the narrow column's one line under the head */
+.chp-qline { display: none; margin: var(--space-4) 0 0; }
+.chp-qline[hidden] { display: none; }
+.chp-qline-btn {
+  display: flex;
+  align-items: baseline;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-3);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chp-qline-btn:hover { color: var(--text); }
+.chp-qline-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* the composer's picker never wraps a name */
+.chat-composer-pickers { min-width: 0; }
+#chat-composer-pickers .lb-btn { white-space: nowrap; }
+
+/* Ask again: each row's per-answer price, before anything is spent (§3) */
+.chat-browse-answer-price {
+  display: block;
+  margin-top: var(--space-1);
+  font: var(--weight-medium) var(--text-xs)/var(--leading-snug) var(--font-mono);
+  color: var(--text-2);
+}
+
+@container ask (max-width: 639px) {
+  .chp-head { padding: 14px 0 10px; }
+  .chp-qline:not([hidden]) { display: block; }
+  .chat-composer-controls { flex-wrap: wrap; row-gap: var(--space-3); }
+}
+@container ask (max-width: 419px) {
+  /* a phone: Ask on its own line, the cost under the buttons */
+  .chat-composer-controls > #chat-send-btn,
+  .chat-composer-controls > .chp-sel-send { flex: 1 1 100%; justify-content: center; }
+}
+
+/* ASK-17: with the split up, the app banner stays full width above Ask and
+   the map (sticky in the one scroll), and Ask's head sits under it */
+:root[data-chat-map="split"] #model-retirement-banner {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  max-width: none;
+  margin: 0 0 0 calc(-28px - max(0px, (100vw - var(--app-rail-w) - 1200px) / 2));
+  width: calc(100vw - var(--app-rail-w));
+  box-sizing: border-box;
+  padding: var(--space-4) var(--space-8);
+  background: var(--canvas);
+}
+:root[data-chat-map="split"] { --ask-head-top: var(--app-banner-h); }
+
+/* The split's grip (views/chat/split.js): on the column's right edge, over
+   the map's left border, 420–640 px, by pointer, keys and double-click. */
+.chp-grip {
+  position: fixed;
+  z-index: 22;
+  top: var(--app-banner-h);
+  bottom: 0;
+  left: calc(var(--app-rail-w) + var(--ask-col-w) - 5px);
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.chp-grip::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: var(--radius-full);
+  background: var(--border-strong);
+}
+.chp-grip:hover::before, .chp-grip:focus-visible::before, .chp-grip[data-dragging]::before { background: var(--accent-border); }
+:root:not([data-chat-map="split"]) .chp-grip { display: none; }
+
+/* ASK-12: the light theme frames the DARK stage as an inset card — a 6 px mat
+   of the page and an outline — so it reads as a deliberate surface */
+[data-theme="light"] .chp-map {
+  border: 6px solid var(--canvas);
+  outline: 1px solid var(--border-strong);
+  outline-offset: -7px;
+  border-radius: var(--radius-lg);
+}
+[data-theme="light"]:root[data-chat-map="split"] .chp-map { border-left-width: 6px; }
+
+/* The map band (Amendment 6, map chrome): three rows in the app's normal
+   heading style — the headline with its buttons, the question picker, then
+   the stage's tool bar; "Leave full screen" carries Esc as a key hint. */
+.chp-map-head { flex-direction: column; align-items: stretch; }
+.chp-map-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
+.chp-map-row > .chp-map-titles { flex: 1 1 auto; }
+.chp-map-head .chp-map-kicker {
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--chp-ink-2);
+}
+.chp-kbd {
+  margin-left: var(--space-2);
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font: var(--weight-medium) var(--text-2xs)/1.4 var(--font-mono);
+  opacity: 0.8;
+}
+.chp-map-history .lb-btn { max-width: min(900px, 100%); }
+
+/* ASK-13: the full-screen panel sits BELOW the tool bar row, never over the
+   breadcrumb; "Hide list" leaves a tab; the cost at its foot */
+:root[data-chat-map="full"] .chp-map-panel:not(.chp-map-connect) { top: calc(var(--chp-band-h, 120px) + 52px); max-height: calc(100% - var(--chp-band-h, 120px) - 80px); }
+.chp-map-panel-hide { display: flex; justify-content: flex-end; margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-3)) 0 0; float: right; }
+.chp-map-panel-tab { width: auto; padding: var(--space-3); }
+.chp-map-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+  font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
+  font-variant-numeric: var(--numeric-tabular);
+}

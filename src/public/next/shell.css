@@ -772,6 +772,10 @@ textarea {
    plane in either theme: measured 1.16:1 hover and 1.32:1 active against the
    sidebar plane. */
 .rail-btn:hover { background: var(--mat-row-hover); color: var(--text-2); }
+/* Amendment 6 (owner Q4, 2026-12-06): in the light theme the rail's resting
+   labels read as normal text, never as disabled — --text-2 on the rail's
+   plane (≥ 4.5:1, scripts/test-ask-split.js measures it). */
+[data-theme="light"] .rail-btn:not(.active) { color: var(--text-2); }
 .rail-btn.active {
   background: var(--accent-tint);
   color: var(--accent-text);

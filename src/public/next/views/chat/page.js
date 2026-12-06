@@ -20,10 +20,9 @@ import { table } from '../../shared/table.js';
 import { notice } from '../../shared/notice.js';
 import { segmented } from '../../shared/tabs.js';
 import { fmtCount } from '../../shared/format.js';
-import { explainerMark } from '../../shared/explainer.js';
 import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS } from './model.js';
 import { icon } from '../../shared/icons.js';
-import { linkButton, iconButton } from '../../shared/button.js';
+import { linkButton, iconButton, button } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
 import { MAP_WORDS, mapKicker, mapHeadline, tierLineShown } from './map-model.js';
 import * as W from '../../shared/constellation/model.js';
@@ -35,38 +34,51 @@ function escapeHtml(s) {
 }
 
 /**
- * The head: the kit's page anatomy — the domain (identity dot + name) as the
- * kicker, the conversation's title, Save to wiki as the one action, and in Pro
- * ONE status sentence (views/chat/model.js proHeadSentence).
+ * The head (Amendment 6, ASK-1/ASK-11/ASK-14/ASK-15): the kit's page anatomy —
+ * the domain (identity dot + name) as the kicker, the conversation's title
+ * with Ask's ⓘ right after it (the kit toggletip, "More about Ask ›" into the
+ * drawer), then two kit secondary buttons: Show the map / Hide the map and
+ * Save ▾. No primary here: the composer's Ask is the view's one primary.
+ * Pro adds ONE meta line (views/chat/model.js proHeadLine). The head is a
+ * container-query stack (`stack: 'container'`): under 640 px of COLUMN width
+ * the buttons share the kicker's row and the title takes the full width, at
+ * most two lines. The "↑ Q2 · ‹question›" line under it is drawn here and
+ * shown only in the narrow column (views/chat/chat-page.css).
  *
  *   o.title       the conversation's title ("New chat" for none)
  *   o.dotClass    the domain's identity class (its RECORDED slot)
  *   o.domainName  the domain's name
- *   o.sentence    the Pro sentence ('' in Simple)
- *   o.actionHtml  TRUSTED: the Save to wiki control (views/chat.js), or ''
- *   o.lineHtml    TRUSTED: a line under the head that is never Pro-only (the
- *                 no-key run line of Save to wiki), or ''
+ *   o.sentence    Pro's meta line ('' in Simple)
+ *   o.infoHtml    TRUSTED: the ⓘ (shared/button.js infoTip, key 'chat.page')
+ *   o.mapHtml     TRUSTED: the map button (or the Off line), or ''
+ *   o.actionHtml  TRUSTED: Save ▾ and its caption, or ''
+ *   o.qline       { n, text } the question the answer in view belongs to, or null
  */
 export function chatHeadHtml(o) {
   const x = o || {};
-  // The page's ⓘ (audit minor 5: it was drawn only by the boot and no-domain
-  // headers, so the normal page had none). Beside Save to wiki, in both
-  // modes, with the explainer every other Chat header uses ('chat.page').
-  const info = explainerMark('chat-page-info', 'chat.page');
-  return '<div class="chp-head" id="chat-head" data-chat-mode="' + (x.pro ? 'pro' : 'simple') + '">' +
+  const q = x.qline && typeof x.qline === 'object' && x.qline.text ? x.qline : null;
+  return '<div class="chp-head" id="chat-head" data-tip-bound data-chat-mode="' + (x.pro ? 'pro' : 'simple') + '">' +
     objectPage({
       identityDot: x.dotClass || '',
       kicker: x.domainName || '',
       title: x.title || 'New chat',
+      titleInfo: x.infoHtml || '',
       statusSentence: x.pro ? (x.sentence || '') : '',
-      // The Map button (Constellation, CN-2) sits before Save to wiki; '' when
-      // the map is Off on this computer (views/chat/map.js).
       primaryAction: (x.mapHtml || '') + (x.actionHtml || ''),
-      moreMenu: info.btn,
+      stack: 'container',
     }) +
-    info.panel +
-    '<div class="chp-head-line" id="chat-compile-keyline-host">' + (x.lineHtml || '') + '</div>' +
+    qlineHtml(q) +
   '</div>';
+}
+
+/** "↑ Q2 · ‹question›": a press scrolls to that question (the narrow column only). */
+export function qlineHtml(q) {
+  if (!q) return '<p class="chp-qline" id="chat-qline" hidden></p>';
+  const n = Number.isInteger(q.n) && q.n > 0 ? q.n : 1;
+  return '<p class="chp-qline" id="chat-qline">' +
+    '<button type="button" class="chp-qline-btn" data-qline-to="' + escapeHtml(String(q.index == null ? '' : q.index)) + '"' +
+      ' aria-label="' + escapeHtml('Go to question ' + n + ': ' + q.text) + '">' +
+      '<span aria-hidden="true">↑ Q' + n + ' · </span><span class="chp-qline-text">' + escapeHtml(q.text) + '</span></button></p>';
 }
 
 /**
@@ -188,8 +200,7 @@ export function emptyStateHtml(o) {
   return '<div class="chp-empty">' +
     '<p class="chp-empty-lede" id="chat-empty-lede">' + escapeHtml(emptyLedeText(x)) + '</p>' +
     (x.example
-      ? '<button type="button" class="btn btn-secondary btn-sm chp-example" data-chat-example="' + escapeHtml(x.example) + '">' +
-          escapeHtml('Try: ' + x.example) + '</button>'
+      ? '<span class="chp-example">' + button({ kind: 'secondary', size: 'sm', label: 'Try: ' + x.example, attrs: { 'data-chat-example': x.example } }) + '</span>'
       : '') +
   '</div>';
 }
@@ -215,10 +226,14 @@ export function mapButtonHtml(o) {
     return '<span class="chp-map-offline"' + (x.inSources ? '' : ' id="chat-map-off"') + ' data-never-pro>' + escapeHtml(W.OFF_LINE) +
       '<span aria-hidden="true"> · </span>' + linkButton({ label: W.OFF_ACTION, attrs: { 'data-map-turn-on': '' } }) + '</span>';
   }
-  return '<button type="button" class="btn btn-secondary chp-map-btn" id="chat-map-btn" aria-pressed="' + (x.open ? 'true' : 'false') + '"' +
-    ' aria-controls="chat-map">' + icon('you', { size: 15 }) + '<span>' + escapeHtml(MAP_WORDS.button) + '</span>' +
-    (x.isNew ? '<span class="chp-map-new">' + escapeHtml(MAP_WORDS.newTag) + '</span>' : '') +
-  '</button>';
+  // ASK-18: the head's button opens and closes the whole map — "Show the map"
+  // / pressed "Hide the map" (a phone opens it full screen: "Map ⤢"). A kit
+  // secondary button with the map glyph; the "new" word sits beside it (CN-3).
+  const label = x.phone ? MAP_WORDS.phone : x.open ? MAP_WORDS.hide : MAP_WORDS.show;
+  return '<span class="chp-map-entry">' + button({
+    kind: 'secondary', size: 'md', icon: 'you', label, id: 'chat-map-btn',
+    attrs: { 'aria-pressed': x.open ? 'true' : 'false', 'aria-controls': 'chat-map' },
+  }) + (x.isNew ? '<span class="chp-map-new">' + escapeHtml(MAP_WORDS.newTag) + '</span>' : '') + '</span>';
 }
 
 /**
@@ -282,26 +297,29 @@ export function mapHeadHtml(o) {
         (x.pickersHtml || '') +
       '</div>'
     : '';
-  const btn = (id, ic, label) => '<button type="button" class="btn btn-secondary btn-xs" id="' + id + '">' +
-    icon(ic, { size: 13 }) + '<span>' + escapeHtml(label) + '</span></button>';
+  // Amendment 6: every control on the band is the kit's; Keep left the band
+  // (Save ▾ in Ask's head is the one door, ASK-2); "Leave full screen" carries
+  // its key as a key hint.
+  const btn = (id, ic, label) => button({ kind: 'secondary', size: 'sm', icon: ic, label, id });
+  const leave = button({ kind: 'secondary', size: 'sm', label: MAP_WORDS.leaveFull, id: 'chat-map-full', attrs: { 'aria-keyshortcuts': 'Escape' } })
+    .replace(/<\/button>$/, '<kbd class="chp-kbd" aria-hidden="true">Esc</kbd></button>');
+  // The band is three rows (ASK, map chrome): the kicker and headline with the
+  // buttons, then the question picker; the stage's tool bar is the third.
   return '<header class="chp-map-head">' +
-      '<div class="chp-map-titles">' +
-        '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
-        (connect ? sw : '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + '</p>') +
-        (x.historyHtml ? '<div class="chp-map-history-bar">' + x.historyHtml + '</div>' : '') +
-        arranging + tier +
+      '<div class="chp-map-row">' +
+        '<div class="chp-map-titles">' +
+          '<p class="chp-map-kicker">' + escapeHtml(kicker) + '</p>' +
+          (connect ? sw : '<p class="chp-map-line"><span>' + escapeHtml(line) + '</span>' + where + saidHtml + '</p>') +
+          arranging + tier +
+        '</div>' +
+        '<div class="chp-map-acts">' +
+          (connect ? '' : btn('chat-map-connect', 'link', MAP_WORDS.connect)) +
+          btn('chat-map-clear', 'domain', MAP_WORDS.clearMap) +
+          (x.full ? leave : btn('chat-map-full', 'ext', MAP_WORDS.fullScreen)) +
+          (x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, attrs: { 'data-map-close': '' } }).replace('<button ', '<button id="chat-map-close" ')) +
+        '</div>' +
       '</div>' +
-      '<div class="chp-map-acts">' +
-        // Keep ▾ (CN-26): the research, kept — its menu opens under it
-        (x.keep ? '<button type="button" class="btn btn-secondary btn-xs chp-map-keep-btn" id="chat-map-keep-btn" aria-expanded="' + (x.keepOpen ? 'true' : 'false') + '"' +
-          ' aria-controls="chat-map-keep">' + icon('markdown', { size: 13 }) + '<span>' + escapeHtml(x.keep) + '</span>' + icon('down', { size: 12 }) + '</button>' : '') +
-        (connect ? '' : btn('chat-map-connect', 'link', MAP_WORDS.connect)) +
-        btn('chat-map-clear', 'domain', MAP_WORDS.clearMap) +
-        (x.full ? btn('chat-map-full', 'x', MAP_WORDS.leaveFull) : btn('chat-map-full', 'ext', MAP_WORDS.fullScreen)) +
-        (x.full ? '' : '<button type="button" class="btn btn-ghost btn-xs chp-map-close" id="chat-map-close" aria-label="' +
-          escapeHtml(MAP_WORDS.close) + '" title="' + escapeHtml(MAP_WORDS.close) + '">' + icon('x', { size: 14 }) + '</button>') +
-      '</div>' +
-      (x.keepOpen && x.keepMenuHtml ? x.keepMenuHtml : '') +
+      (x.historyHtml ? '<div class="chp-map-history-bar">' + x.historyHtml + '</div>' : '') +
     '</header>';
 }
 
@@ -355,28 +373,33 @@ export function mapConnectPanelHtml(o) {
 
 /**
  * Full screen covers the thread, so the answer's pages float on the stage
- * (never visual-only): the SAME Sources block the thread draws under the
- * answer (`sourcesBlockHtml`: shared/answer.js sourcesHtml, trusted markup).
+ * (never visual-only, ASK-13): the SAME Sources block the thread draws under
+ * the answer (H's shared/answer.js sourcesHtml with `map.panel`, trusted), a
+ * quiet "Hide list" (leaving a tab "Sources · 8" that brings it back), and the
+ * answer's cost at its foot — in BOTH modes (`data-never-pro`).
+ *   o = { sourcesHtml (TRUSTED), count, hidden, footHtml (TRUSTED: the cost line) }
+ * A bare string is the old call (the block only).
  */
-export function mapPanelHtml(sourcesBlockHtml) {
-  if (!sourcesBlockHtml) return '';
+export function mapPanelHtml(o) {
+  const x = typeof o === 'string' ? { sourcesHtml: o } : (o || {});
+  if (!x.sourcesHtml) return '';
+  const n = Number.isInteger(x.count) && x.count >= 0 ? x.count : null;
+  if (x.hidden) {
+    return '<aside class="chp-map-panel chp-map-panel-tab" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' +
+      button({ kind: 'secondary', size: 'sm', label: 'Sources' + (n !== null ? ' · ' + n : ''), id: 'chat-map-list-show', attrs: { 'aria-expanded': 'false' } }) +
+      (x.footHtml ? '<div class="chp-map-panel-foot" data-never-pro>' + x.footHtml + '</div>' : '') +
+    '</aside>';
+  }
   return '<aside class="chp-map-panel" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' +
-    '<p class="chp-map-kicker">' + escapeHtml(MAP_WORDS.panelTitle) + '</p>' + sourcesBlockHtml + '</aside>';
+      '<div class="chp-map-panel-hide">' + button({ kind: 'quiet', size: 'sm', label: MAP_WORDS.hideList, id: 'chat-map-list-hide', attrs: { 'aria-expanded': 'true' } }) + '</div>' +
+      x.sourcesHtml +
+      (x.footHtml ? '<div class="chp-map-panel-foot" data-never-pro>' + x.footHtml + '</div>' : '') +
+    '</aside>';
 }
 
 /** The map could not load here: said in both modes; Ask is unaffected. */
 export function mapFailedHtml() {
   return '<div class="chp-map-failed">' + notice({ tone: 'info', title: MAP_WORDS.loadFailed, line: MAP_WORDS.loadFailedLine }) + '</div>';
-}
-
-/** Pro (CN-9): "Also read · 42 pages" under the Sources, each name opens its page. */
-export function alsoReadHtml(pages) {
-  const list = Array.isArray(pages) ? pages.filter((p) => p && typeof p.path === 'string') : [];
-  if (!list.length) return '';
-  return '<div class="chp-also-read"><span class="chp-also-read-head">' + escapeHtml(MAP_WORDS.alsoRead + ' · ' + fmtCount(list.length) +
-    (list.length === 1 ? ' page' : ' pages')) + '</span> ' +
-    list.map((p, i) => '<button type="button" class="chp-also-read-page" data-also-read="' + i + '">' + escapeHtml(p.title || p.path) + '</button>')
-      .join('<span aria-hidden="true"> · </span>') + '</div>';
 }
 
 // ── SELECT AND ASK (CN-24) · KEEP YOUR RESEARCH (CN-26) ─────────────────────
@@ -434,7 +457,7 @@ export function selectionSuggestHtml(o) {
   const list = Array.isArray(x.alternatives) ? x.alternatives : [];
   if (!list.length) return '';
   return '<div class="chp-sel-sugg" id="chat-sel-sugg" role="group" aria-label="' + escapeHtml(x.label || '') + '">' +
-    list.map((t) => '<button type="button" class="chp-sel-sugg-btn" data-sel-suggest="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>').join('') +
+    list.map((t) => button({ kind: 'secondary', size: 'sm', label: t, attrs: { 'data-sel-suggest': t } })).join('') +
   '</div>';
 }
 
@@ -448,50 +471,6 @@ export function userChipHtml(o) {
   const x = o || {};
   return '<span class="chp-sel-head chp-sel-asked" data-never-pro>' + (x.dotClass ? '<span class="cur-sb-dot ' + escapeHtml(x.dotClass) + '" aria-hidden="true"></span>' : '') +
     '<span>' + escapeHtml(x.text || '') + '</span></span>';
-}
-
-/**
- * The map's Keep ▾ menu (k1): Save to your wiki with its two shapes, each
- * priced; the ONE priced button; Save this view and Copy as Markdown, each
- * "free"; the saved views of this chat; the last outcome of a free action.
- *   o = { words, domainName, quoted, shape, shapes: [{ id, label, sub, priceText }],
- *         saveHtml (TRUSTED: the kit's paid button), saveNote, canView, viewNote,
- *         views: [{ id, name }], status, statusTone }
- */
-export function keepMenuHtml(o) {
-  const x = o || {};
-  const w = x.words || {};
-  const shapes = Array.isArray(x.shapes) ? x.shapes : [];
-  const views = Array.isArray(x.views) ? x.views : [];
-  return '<section class="chp-map-tip chp-map-keep" id="chat-map-keep" aria-label="' + escapeHtml(w.kicker || '') + '">' +
-      '<p class="chp-map-kicker">' + escapeHtml(w.kicker || '') + '</p>' +
-      '<p class="chp-keep-title">' + escapeHtml(w.save || '') + '</p>' +
-      '<p class="chp-keep-sub">' + escapeHtml(x.saveSub || '') + '</p>' +
-      '<div class="chp-keep-shapes" role="radiogroup" aria-label="' + escapeHtml(w.save || '') + '">' +
-        shapes.map((s) => '<label class="chp-keep-shape">' +
-          '<input type="radio" name="chat-keep-shape" value="' + escapeHtml(s.id) + '" data-keep-shape="' + escapeHtml(s.id) + '"' + (s.id === x.shape ? ' checked' : '') + '>' +
-          '<span class="chp-keep-shape-text"><span class="chp-keep-shape-label">' + escapeHtml(s.label) + '</span>' +
-            '<span class="chp-keep-shape-sub">' + escapeHtml(s.sub || '') + '</span></span>' +
-          '<span class="chp-keep-price" data-never-pro>' + escapeHtml(s.priceText || '') + '</span>' +
-        '</label>').join('') +
-      '</div>' +
-      '<div class="chp-keep-save">' + (x.saveHtml || '') + '</div>' +
-      (x.saveNote ? '<p class="chp-keep-says" data-never-pro>' + escapeHtml(x.saveNote) + '</p>' : '') +
-      '<div class="chp-keep-free">' +
-        '<div class="chp-keep-item">' +
-          '<button type="button" class="btn btn-secondary btn-xs" id="chat-keep-view"' + (x.canView ? '' : ' disabled aria-disabled="true"') + '>' + escapeHtml(w.view || '') + '</button>' +
-          '<span class="chp-keep-item-sub">' + escapeHtml(w.viewSub || '') + '</span><span class="chp-keep-free-word">' + escapeHtml(w.free || '') + '</span>' +
-        '</div>' +
-        (x.viewNote ? '<p class="chp-keep-says" data-never-pro>' + escapeHtml(x.viewNote) + '</p>' : '') +
-        (views.length ? '<div class="chp-keep-views"><p class="chp-keep-views-head">' + escapeHtml(w.views || '') + '</p><ul>' +
-          views.map((v) => '<li>' + linkButton({ label: v.name, attrs: { 'data-keep-restore': String(v.id) } }) + '</li>').join('') + '</ul></div>' : '') +
-        '<div class="chp-keep-item">' +
-          '<button type="button" class="btn btn-secondary btn-xs" id="chat-keep-copy">' + escapeHtml(w.copy || '') + '</button>' +
-          '<span class="chp-keep-item-sub">' + escapeHtml(w.copySub || '') + '</span><span class="chp-keep-free-word">' + escapeHtml(w.free || '') + '</span>' +
-        '</div>' +
-      '</div>' +
-      '<p class="chp-keep-outcome" id="chat-keep-outcome" role="status" data-never-pro>' + escapeHtml(x.status || '') + '</p>' +
-    '</section>';
 }
 
 /**
@@ -512,8 +491,8 @@ export function keepOutcomeHtml(o) {
       (Array.isArray(x.notLinked) && x.notLinked.length ? '<ul class="chp-keep-done-notlinked" data-never-pro>' + x.notLinked.map((t) => '<li>' + escapeHtml(t) + '</li>').join('') + '</ul>' : '') +
       (x.pro && x.path ? '<p class="chp-keep-done-file"><code>' + escapeHtml(x.path) + '</code></p>' : '') +
       (x.path ? '<div class="chp-keep-done-acts">' +
-        '<button type="button" class="btn btn-secondary btn-xs" data-keep-open="' + escapeHtml(x.path) + '">' + escapeHtml(w.open || '') + '</button>' +
-        '<button type="button" class="btn btn-secondary btn-xs" data-keep-show="' + escapeHtml(x.path) + '">' + escapeHtml(w.showOnMap || '') + '</button>' +
+        button({ kind: 'secondary', size: 'sm', label: w.open || 'Open', attrs: { 'data-keep-open': x.path } }) +
+        button({ kind: 'secondary', size: 'sm', label: w.showOnMap || 'Show on the map', attrs: { 'data-keep-show': x.path } }) +
       '</div>' : '') +
     '</div>';
 }
