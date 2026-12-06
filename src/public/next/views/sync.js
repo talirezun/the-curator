@@ -1498,7 +1498,7 @@ function renderConfigured(s) {
   const asks = SP.primaryCount(alertsHtml) > 0;
   const glance = SP.glanceHtml(SM.glanceModel(f, now, { pro: isPro() }), checkingFigureHtml(state));
   const needsHtml = SP.backupNeedsHtml(needs, disabled, asks);
-  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro: isPro() }));
+  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro: isPro(), auto: SM.autoBackupModel(state.auto || (state.status && state.status.auto)) }));
 
   let panels = '';
   if (pro) {
@@ -1556,7 +1556,7 @@ let pendingDrawer = null;
 // It waits (≤ 5 s) for THIS view's mount and its status reading, then opens
 // the drawer once — onEnter and loadAll are untouched.
 export function requestBackupDrawer(kind) {
-  pendingDrawer = kind === 'connection' ? kind : null;
+  pendingDrawer = kind === 'connection' || kind === 'auto' ? kind : null;
   if (pendingDrawer) setTimeout(() => openPendingDrawer(0), 50);
 }
 function openPendingDrawer(tries) {
@@ -1565,7 +1565,15 @@ function openPendingDrawer(tries) {
   if (!ready) { if (tries < 100) setTimeout(() => openPendingDrawer(tries + 1), 50); else pendingDrawer = null; return; }
   const kind = pendingDrawer;
   pendingDrawer = null;
-  if (state.status.configured === true) openBackupDrawer(kind, myMountToken, 'syn-open-' + kind);
+  if (state.status.configured === true) {
+    if (kind === 'auto') openAutoSwitch(myMountToken);
+    else openBackupDrawer(kind, myMountToken, 'syn-open-' + kind);
+  }
+}
+/** The connection drawer, with focus on its automatic-backup switch (gate 3). */
+function openAutoSwitch(token) {
+  openBackupDrawer('connection', token, 'syn-open-auto');
+  setTimeout(() => { const sw = document.getElementById('syn-auto-switch'); if (sw) { try { sw.focus({ preventScroll: false }); } catch { sw.focus(); } } }, 120);
 }
 async function readAuto(token) {
   try {
@@ -2123,7 +2131,8 @@ function wirePage(token) {
   // v4.12.0: each row opens its drawer; "This computer: … · Rename" opens the
   // name drawer (shared/computer-name.js), and a saved name is re-read here.
   const rows = root.querySelector('[data-syn-list]');
-  if (rows) wireRows(rows, (id) => openBackupDrawer(id, token, 'syn-open-' + id));
+  // Cold gate 3: the Automatic backup row opens the connection drawer on its switch.
+  if (rows) wireRows(rows, (id) => (id === 'auto' ? openAutoSwitch(token) : openBackupDrawer(id, token, 'syn-open-' + id)));
   wireThisComputerLine(root, {
     token,
     computers: state.computers,

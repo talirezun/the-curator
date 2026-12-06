@@ -560,7 +560,7 @@ export function tokenMark(f, now) {
  * THE ROWS (Simple; Pro's Now). Changes only when there are changes; the
  * original files when there are any; Connection always.
  */
-export function backupRows(f, now, { pro = false } = {}) {
+export function backupRows(f, now, { pro = false, auto = null } = {}) {
   const rows = [];
   if (f.pending !== null && f.pending > 0) {
     const from = incomingFromWords(f);
@@ -582,6 +582,17 @@ export function backupRows(f, now, { pro = false } = {}) {
       meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'only on ' + (f.thisName || 'this computer') + ' · a lost disk loses them',
       mark: { kind: 'off', word: 'Not in the backup' },
       link: BACKUP_VERBS.SEE_WHICH_FILES,
+      opens: true,
+    });
+  }
+  // Fix round 1 (cold gate 3): automatic backup is said on the page itself —
+  // its own row (On / Off / Paused, the one line), opening the switch.
+  if (auto && typeof auto.enabled === 'boolean') {
+    rows.push({
+      id: 'auto', icon: 'clock',
+      title: 'Automatic backup',
+      meta: auto.sub,
+      mark: auto.paused ? { kind: 'needs-you', word: 'Paused' } : auto.enabled ? { kind: 'ready', word: 'On' } : { kind: 'off', word: 'Off' },
       opens: true,
     });
   }

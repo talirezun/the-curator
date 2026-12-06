@@ -288,7 +288,7 @@ function onAct(token, el) {
     case 'snooze': snoozeRow(token, el.getAttribute('data-hm-key') || '').catch(() => {}); return;
     case 'snoozed-show': openSnoozedDrawer(token); return;
     // §6-4: the ONE automatic-backup switch is in Backup › Connection.
-    case 'auto-backup': requestBackupDrawer('connection'); navigate('sync'); return;
+    case 'auto-backup': requestBackupDrawer('auto'); navigate('sync'); return;
     // OQ-6 / E1 (fix round 2): Back up now starts the run in the shell (the
     // same runner the Backup page uses: its deletion question, its outcome)
     // and shows it on Backup, where it is said as it runs.

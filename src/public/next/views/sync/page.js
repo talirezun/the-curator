@@ -420,7 +420,7 @@ export function autoBackupGroupHtml(m, busy) {
     + ' aria-checked="' + (m.enabled ? 'true' : 'false') + '" aria-label="' + esc(m.title || 'Back up automatically') + '"'
     + (busy ? ' aria-disabled="true"' : '') + '><span class="cur-switch-knob"></span></button>';
   return '<section class="kit-drawer-grp syn-auto" aria-label="Automatic backup" data-never-pro>'
-    + '<h3 class="kit-drawer-grp-h">Automatic backup<span class="kit-drawer-grp-route"> · this computer only</span></h3>'
+    + '<h3 class="kit-drawer-grp-h">Automatic backup<span class="kit-drawer-grp-route"> · this computer only</span>' + infoTip({ id: 'syn-auto-info', key: 'backup.auto' }) + '</h3>'
     + '<div class="kit-drawer-row is-' + (!m.paused && m.enabled ? 'ready' : 'off') + ' syn-auto-item" data-state="' + (!m.paused && m.enabled ? 'ready' : 'off') + '" data-auto-enabled="' + (m.enabled ? '1' : '0') + '">' + markerShape(!m.paused && m.enabled ? 'ready' : 'off', 16)
     + '<span class="kit-drawer-row-text"><label class="kit-drawer-row-title" for="syn-auto-switch">' + esc(m.title) + '</label>'
     + '<span class="kit-drawer-row-sub" id="syn-auto-sub" aria-live="polite">' + esc(m.sub) + '</span></span>'
@@ -436,9 +436,10 @@ export function connectionDrawerBody(facts, busy, revealWord, auto) {
       rows: [{ kind: 'ready', title: 'The folder this backup copies', sub: 'plain markdown, yours',
         action: { kind: 'secondary', label: revealWord, attrs: { 'data-syn-act': 'reveal-folder' } } }],
     }) : '')
+    // Cold gate 3: an action, not a state — no ✓ beside it.
     + drawerGroup({
       label: 'Token',
-      rows: [{ kind: 'ready', title: 'Replace the token', sub: 'when GitHub says it expired, or to use a new one',
+      rows: [{ icon: 'key', title: 'Replace the token', sub: 'when GitHub says it expired, or to use a new one',
         action: { kind: 'secondary', label: 'Replace token…', attrs: { 'data-syn-act': 'token-open', ...(busy ? { 'aria-disabled': 'true' } : {}) } } }],
     })
     // G4: how to roll a backup back is the ⓘ's (backup.page), never prose here.

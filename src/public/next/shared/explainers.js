@@ -981,9 +981,20 @@ const E = {
     title: 'Backup and your computers',
     lead: '**Back up now** sends this computer’s changes to your private GitHub copy and brings in your other computers’.',
     points: [
-      { icon: 'file', text: 'Pages, chats and project notes travel; original files stay here.' },
+      { icon: 'file', text: 'Pages, chats and project handoffs travel; original files stay here.' },
       { icon: 'computer', text: 'A backup that sends names its computer; a receive-only one leaves none.' },
       { icon: 'clock', text: 'Each backup is a git commit; a git client can undo one.' },
+    ],
+    guide: { key: 'backup.page', heading: 'Sync across computers' },
+  },
+  'backup.auto': {
+    label: 'About automatic backup',
+    title: 'Automatic backup',
+    lead: 'Every 15 min while The Curator is open, this computer sends its changes to your GitHub copy.',
+    points: [
+      { icon: 'computer', text: 'Sends only: it never brings in another computer’s changes.' },
+      { icon: 'clock', text: 'It never answers a question; it pauses for **Back up now**.' },
+      { icon: 'computer', text: 'This computer only, off until you turn it on.' },
     ],
     guide: { key: 'backup.page', heading: 'Sync across computers' },
   },

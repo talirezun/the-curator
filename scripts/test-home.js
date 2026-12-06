@@ -611,5 +611,23 @@ section('§16 v4.13.0 fix round (audit F4/F5) — ONE snooze rule on Your brain 
   ok(g({ tool: 'opencode' }, data, 'projects', 'lecture-series') === null, 'F4: another project’s need is not snoozed');
 }
 
+section('§17 v4.13.0 fix round 1 (cold gate 3) — automatic backup on the Backup page itself');
+{
+  const SM17 = await import('../src/public/next/views/sync/model.js');
+  const SP17 = await import('../src/public/next/views/sync/page.js');
+  const f = { pending: 0, pendingDomains: [], incoming: 0, originals: null, repo: 'github.com/example/my-brain', folder: null };
+  const rowsOf = (a) => SM17.backupRows(f, Date.now(), { auto: a });
+  const off = rowsOf(SM17.autoBackupModel({ enabled: false, last: null })).find((r) => r.id === 'auto');
+  const on = rowsOf(SM17.autoBackupModel({ enabled: true, lastAt: new Date().toISOString(), lastOutcome: 'sent' })).find((r) => r.id === 'auto');
+  const paused = rowsOf(SM17.autoBackupModel({ enabled: true, paused: 'waiting-for-back-up-now' })).find((r) => r.id === 'auto');
+  ok(off && off.mark.word === 'Off' && on && on.mark.word === 'On' && paused && paused.mark.word === 'Paused' && /paused/i.test(paused.meta),
+    '★ the page has its own Automatic backup row — Off / On / Paused, with the one line', JSON.stringify([off, on, paused]));
+  ok(!rowsOf(null).some((r) => r.id === 'auto'), 'an older server (no reading) draws no guessed row');
+  const body = SP17.connectionDrawerBody([{ k: 'Repository', v: 'github.com/example/my-brain' }], false, '', SM17.autoBackupModel({ enabled: false }));
+  const tokenRow = (body.match(/<div class="kit-drawer-row[^"]*"[^>]*>(?:(?!<div class="kit-drawer-row).)*Replace the token/s) || [''])[0];
+  ok(/Replace the token/.test(body) && !/data-state="ready"/.test(tokenRow), '★ no ✓ beside the action "Replace the token" (an action, not a state)', tokenRow.slice(0, 200));
+  ok(/data-tx-info="syn-auto-info"|id="syn-auto-info/.test(body), 'the switch’s ⓘ ("sends only") is beside its heading');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
