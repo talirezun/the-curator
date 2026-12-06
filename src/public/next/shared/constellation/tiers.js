@@ -6,7 +6,7 @@
  * words (model.js): "Full", "Light" and, for the still drawing, "Light · still
  * drawing". `still` is the code name of the drawing the design calls Flat.
  *   full   moving 3D map with glow (bloom), stars, the faint whole web, DPR ≤ 2
- *   light  moving 3D map, no glow, no stars, only the lit links, DPR 1
+ *   light  moving 3D map, no glow, no stars, the web faintly (CN-22), DPR 1
  *   still  no WebGL: the still SVG drawing of the same pages and numbers
  *
  * The setting (Settings › General, "Map beside Ask"; this computer only):

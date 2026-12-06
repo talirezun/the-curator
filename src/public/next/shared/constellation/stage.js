@@ -430,10 +430,10 @@ export async function mountStage(el, o) {
         'uniform float uTime, uFade, uScale; varying vec3 vC; varying float vA;\n' +
         'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0);\n' +
         ' float f = flare > 0.0 ? exp(-max(uTime - flare, 0.0) * 2.2) : 0.0; float L = clamp(lit, 0.0, 1.0);\n' +
-        ' float s = size * (1.0 + L * 1.6 + f * 3.0); gl_PointSize = clamp(s * uScale / -mv.z, 1.0, mix(14.0, 90.0, max(L, f)));\n' +
-        ' vec3 dust = mix(color, vec3(0.55, 0.6, 0.75), 0.65);\n' +
+        ' float s = size * (1.15 + L * 1.6 + f * 3.0); gl_PointSize = clamp(s * uScale / -mv.z, 1.6, mix(16.0, 90.0, max(L, f)));\n' +
+        ' vec3 dust = mix(color, vec3(0.62, 0.66, 0.8), 0.4);\n' +
         ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(1.0), 0.12 * L + 0.45 * f);\n' +
-        ' vA = mix(mix(0.85, 0.16, uFade), 1.0, L) * (1.0 + f); gl_Position = projectionMatrix * mv; }',
+        ' vA = mix(mix(0.95, 0.3, uFade), 1.0, L) * (1.0 + f); gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying vec3 vC; varying float vA;\n' +
         'void main() { float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float core = smoothstep(1.0, 0.0, d);\n' +
         ' float a = (pow(core, 2.5) * 0.9 + smoothstep(0.35, 0.0, d) * 0.6) * vA; gl_FragColor = vec4(vC * a, a); }',
@@ -457,7 +457,8 @@ export async function mountStage(el, o) {
     webGeo.setAttribute('position', new THREE.BufferAttribute(wp.subarray(0, e * 6), 3)); webGeo.setAttribute('color', new THREE.BufferAttribute(wc.subarray(0, e * 6), 3));
     const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: 'attribute vec3 color; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform float uFade; uniform float uAll; varying vec3 vC; void main(){ float a = uAll > 0.5 ? 0.09 : mix(0.07, 0.015, uFade); gl_FragColor = vec4(vC * a, a); }' });
+      // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
+      fragmentShader: 'uniform float uFade; uniform float uAll; varying vec3 vC; void main(){ float a = uAll > 0.5 ? 0.14 : mix(0.13, 0.045, uFade); gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -494,12 +495,16 @@ export async function mountStage(el, o) {
   function configureScene() {
     if (!G) return;
     const full = tier === 'full';
-    // Full draws through the composer, whose last pass already writes the
-    // screen's colours: encoding them again on the way out washed the space
-    // to a grey-blue haze (#0B0E1C read as #3A425E). Light renders directly
-    // and keeps the renderer's sRGB output (integration, 2026-12-05).
-    G.renderer.outputColorSpace = full ? THREE.LinearSRGBColorSpace : THREE.SRGBColorSpace;
-    G.stars.visible = full; G.web.visible = full || !!st.display.allLinks;
+    // Full draws through the composer, which encodes the space's colour once
+    // more on the way out (#0B0E1C read as #3A425E). The pages and links keep
+    // the renderer's sRGB output — their brightness is the network you see at
+    // rest (CN-22: linear output had dimmed them to near black) — and only the
+    // clear colour is given pre-darkened under the composer, so the space
+    // stays the token's dark. Light renders directly and needs neither.
+    G.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const bgCol = new THREE.Color(getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#0B0E1C');
+    G.renderer.setClearColor(full ? bgCol.convertSRGBToLinear() : bgCol, 1);
+    G.stars.visible = full; G.web.visible = tier !== 'still';   // CN-22: the network at rest, Full and Light
     G.U.uAll.value = st.display.allLinks ? 1 : 0;
     resize();
   }
@@ -564,7 +569,7 @@ export async function mountStage(el, o) {
     const fr = freeArea();
     const titleRoom = 150; // titles sit beside their numbers: keep room for them
     const box = { x0: fr.x0 + titleRoom, x1: fr.x1 - titleRoom, y0: fr.y0 + 44, y1: fr.y1 - 44 };
-    if (box.x1 - box.x0 < 80 || box.y1 - box.y0 < 80) return null;
+    if (box.x1 - box.x0 < 80 || box.y1 - box.y0 < 80) { lastFit = { fail: 'no room', box }; return null; }
     const pts = gs.map((g) => new THREE.Vector3(D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]));
     const cam = G.camera.clone();
     const mn = new THREE.Vector3(Infinity, Infinity, Infinity); const mx = new THREE.Vector3(-Infinity, -Infinity, -Infinity);
@@ -592,7 +597,7 @@ export async function mountStage(el, o) {
     let dist = radius * 1.2;
     let b = bboxAt(dist);
     for (let k = 0; k < 60 && !inBox(b); k++) { dist *= 1.12; b = bboxAt(dist); }
-    if (!inBox(b)) return null;
+    if (!inBox(b)) { lastFit = { fail: 'no fit', n: pts.length, radius: Math.round(radius), box }; return null; }
     // 2 · centre it in the free area, then make sure it still fits
     const wpp = (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / fr.h;
     const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
@@ -602,7 +607,7 @@ export async function mountStage(el, o) {
     for (let k = 0; k < 20 && !inBox(b2); k++) { dist *= 1.06; b2 = bboxAt(dist); }
     if (!inBox(b2)) { target.copy(keep); b2 = bboxAt(dist); }
     lastFit = { box, dist: Math.round(dist), n: pts.length };
-    if (dist > WORLD * 8) return null; // not at a readable size: edge-holding stays the fallback
+    if (dist > WORLD * 8) { lastFit.fail = 'too far'; return null; } // not at a readable size: edge-holding stays the fallback
     return { pos: target.clone().add(dir.multiplyScalar(dist)), target };
   }
   let fitKey = null; let lastFit = null;
@@ -906,6 +911,10 @@ export async function mountStage(el, o) {
     }
     const res = placeLabels({ items, lines, obstacles: obstacles(), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;
+    if (answerish && st.view === 'answer') {
+      const shownTitles = res.items.filter((it, k) => items[k].badge && items[k].text && !it.hidden).length;
+      if (labelState.total > LABEL_BUDGET && labelState.titled !== shownTitles) { labelState.titled = shownTitles; drawLegend(); }
+    }
     lastGeometry = { items: res.items.map((it, k) => ({ ...it, n: items[k].n, text: items[k].text, edge: items[k].edge || false })), landmarks: res.landmarks, lines, width: w, height: h };
     // badges
     const byId = new Map(res.items.map((it) => [it.id, it]));
@@ -1027,6 +1036,8 @@ export async function mountStage(el, o) {
     resetAnswer(); timing.turnUntil = 0;
     // an answer from the record: the server kept how many pages it read, not which
     if (Number.isInteger(x.readCount) && x.readCount >= 0) st.readCount = x.readCount;
+    // a finished answer shown again: no opening frame either — the settle's fit is the one move
+    if (x.restore) timing.framed = true;
     if (G) {
       applyLit(-1);
       // an EARLIER answer shown again (CN-21): no opening flight — its settle

@@ -4429,6 +4429,24 @@ something, and says how much on its face: **Ask about this link · ≈ $x–$y**
 question about the path to Ask (the same estimate as the line under the composer); nothing is spent
 until you press it. *The answer's pages* switches back.
 
+**Answers that quote many pages.** With more than 12 quoted pages, the first-cited and the
+most linked-to of them carry a title on the map; every other one is a small numbered dot that shows
+its number and title when you point at it or reach it with the keyboard. The legend says so
+(*"12 of 46 labelled · all in Sources"*), and Sources list every quoted page: the first 12, then
+*"and 34 more quoted pages"*, one press away.
+
+**Going back to an earlier answer.** Every answer in the chat can be shown on the map again: press
+**Show on the map** under an earlier answer, or pick it from **Answers in this chat** in the map's
+head. The map makes one move to that answer — its pages, its numbers and its view, exactly as when it
+finished (an instant cut with *reduce motion* on) — the thread scrolls to it and its Sources are
+marked. **Back to latest** returns to the newest answer. This works after a reload too: each answer
+keeps the list of pages it read (only their names, never their text); an answer from before this
+version is shown from its citations.
+
+**The brain at rest.** With no answer lit, the map shows your whole brain as a visible network —
+every page a dot in its domain's colour, every link a faint line — in Full and in Light; an answer's
+pages and links stand out clearly above it.
+
 **Simple and Pro.** Pro adds data, never a warning: each source's type and file, *"linked from N
 pages"* (how many other pages link **to** it — the same number the Domain page shows), and an
 **Also read** line naming the pages read but not quoted (for answers asked in this session). Pro's
@@ -4451,8 +4469,8 @@ draws 3D in software, it is read again each time the map opens.
    Full                         Light                        Light · still drawing
    ┌────────────────────┐       ┌────────────────────┐       ┌────────────────────┐
    │ moving 3D map,     │  ──►  │ moving 3D map,     │  ──►  │ a still drawing of │
-   │ glow, stars, the   │ slow  │ no glow, lit links │ still │ the answer's pages,│
-   │ whole web faintly  │  or   │ only               │ slow  │ same numbers and   │
+   │ glow, stars, the   │ slow  │ no glow or stars;  │ still │ the answer's pages,│
+   │ whole web faintly  │  or   │ the web faintly    │ slow  │ same numbers and   │
    │                    │battery│                    │       │ dashed rings       │
    └────────────────────┘       └────────────────────┘       └────────────────────┘
    uses the graphics card       uses little of the           no 3D at all

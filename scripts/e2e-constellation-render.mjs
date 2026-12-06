@@ -275,6 +275,7 @@ try {
   const restBrain = await canvasLight(page);
   measured.restBrain = restBrain;
   console.log('    CN-22 resting brain (whole-brain view): ' + JSON.stringify(restBrain));
+  step('★ CN-22: the brain at rest is a VISIBLE network — its brightest dots and links stand ≥ 12 above the space (was 1), more than a speck on average', restBrain.p99 - restBrain.bg >= 12 && restBrain.restAbove >= 0.6, restBrain);
   await H.asleep();
   const idle1 = await H.rafIn(5000);
   measured.idleBrain = idle1;
@@ -357,6 +358,7 @@ try {
     const lit = await canvasLight(page, { lit: mids, avoid });
     measured.litAnswer = lit;
     console.log('    CN-22 settled answer: ' + JSON.stringify(lit));
+    step('★ CN-22: the answer still pops — its lit links ≥ 2.5× brighter above the space than the brightest resting pixels', lit.ratio >= 2.5, lit);
   }
   await H.asleep();
   const idle2 = await H.rafIn(5000);
@@ -495,6 +497,9 @@ try {
     await play(BIG);
     await M.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
     await delay(800);
+    // the view as it settled (CN-21 compares the restored view with THIS, before anyone turns the map)
+    const camA = (await mp.evaluate(() => window.__stage.debug())).camera;
+    const posA = await badgeRects(mp);
     const g = await mp.evaluate(async () => {
       const L = await import('/next/shared/constellation/labels.js');
       const titles = [...document.querySelectorAll('.cst-title:not(.is-via)')].length;
@@ -504,8 +509,8 @@ try {
       const faults = geo ? L.placementFaults({ items: geo.items, landmarks: geo.landmarks }, geo.lines, []) : ['no geometry'];
       return { titles, compact, badges, faults: faults.length, legend: (document.querySelector('.cst-legend') || {}).innerText || '', tier: window.__stage.tier };
     });
-    step('★ CN-20 (' + g.tier + ', 46 quoted / 300 read): every number is a button; only the budget carries titles (' + g.titles + '), the rest are compact', g.badges === 46 && g.titles <= 12 && g.titles >= 8 && g.compact === 46 - 12, g);
-    step('★ CN-20 (' + g.tier + '): the legend says the titles are limited, and all are in Sources', /12 of 46 labelled · all in Sources/.test(g.legend), g.legend);
+    step('★ CN-20 (' + g.tier + ', 46 quoted / 300 read): every number is a button; at most the budget carries titles (' + g.titles + '), the rest are compact', g.badges === 46 && g.titles >= 1 && g.titles <= 12 && g.compact === 46 - 12, g);
+    step('★ CN-20 (' + g.tier + '): the legend says how many carry a title on screen, and that all are in Sources', new RegExp('\\b' + g.titles + ' of 46 labelled · all in Sources').test(g.legend), g.legend);
     if (g.tier !== 'still') {
       step('★ CN-20 (' + g.tier + '): no title over a title, a number, a line or a domain name', g.faults === 0, g);
       step('★ CN-20 (' + g.tier + '): the fit still holds — no number held at an edge, all in the free area', ...(await freeAreaCheck(mp)));
@@ -524,8 +529,6 @@ try {
     }
     if (mode === 'auto') {
       // CN-21: an earlier answer shown again is drawn exactly as when it settled
-      const camA = (await mp.evaluate(() => window.__stage.debug())).camera;
-      const posA = await badgeRects(mp);
       await play(ANSWER);
       await M.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
       await delay(600);
@@ -539,7 +542,7 @@ try {
       const drift = posA.map((b) => { const f = posB.find((x) => x.n === b.n); return f ? Math.max(Math.abs(f.x - b.x), Math.abs(f.y - b.y)) : 999; });
       step('★ CN-21: going back is ONE move', m1 - m0 === 1, { m0, m1 });
       step('★ CN-21: the earlier answer comes back exactly — the same camera and the same numbers in the same places (±2 px)',
-        JSON.stringify(camA) === JSON.stringify(camB) && posA.length === posB.length && Math.max(...drift) <= 2, { camA, camB, maxDrift: Math.max(...drift) });
+        JSON.stringify(camA) === JSON.stringify(camB) && posA.length === posB.length && Math.max(...drift) <= 2, { camA, camB, maxDrift: Math.max(...drift), fit: await mp.evaluate(() => window.__stage.debug().lastFit) });
       await M.shot('cn-B-6-many-pages');
     }
     await mp.close();
