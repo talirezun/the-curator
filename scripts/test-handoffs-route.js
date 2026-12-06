@@ -58,7 +58,7 @@ function pair(scope, machine, harness, saves) {
   return dir;
 }
 const MBP = 'sams-macbook-pro-a1b2c3';
-const MINI = 'sams-mac-mini-f8d40a';
+const MINI = 'sams-mac-mini-9e2c71';
 const ccSaves = [
   { at: iso(40 * D), headline: 'cc forty days ago' },
   { at: iso(10 * D), headline: 'cc ten days ago' },
