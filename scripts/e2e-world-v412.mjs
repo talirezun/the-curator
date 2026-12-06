@@ -537,7 +537,7 @@ try {
     && /Latest handoff/.test(k1.text) && /Who can continue on this computer/.test(k1.text) && /Handoffs · last 7 days/.test(k1.text) && /Every save/.test(k1.text), k1.text.slice(0, 300));
   step('k1: the card, then the timeline, then the rows (the timeline is the picture in Simple too)', k1.order.every((y) => y >= 0) && k1.order[0] < k1.order[1] && k1.order[1] < k1.order[2], JSON.stringify(k1.order));
   step('k1: one press target per dot — a real, focusable <button> with a name', k1.hits > 0 && k1.hits === k1.nodes && k1.buttons, JSON.stringify({ hits: k1.hits, nodes: k1.nodes, buttons: k1.buttons }));
-  step('k1: no retired word (note · session · Recent/Past sessions · work-stream) on the Handoffs tab', !/\b(notes?|sessions?|work-streams?)\b/i.test(k1.text.replace(/“[^”]*”/g, '')), (k1.text.match(/.{40}\b(notes?|sessions?|work-streams?)\b.{20}/i) || [''])[0]);
+  step('k1: no retired word (note · session · Recent/Past sessions · work-stream) on the Handoffs tab', !/\b(notes?|sessions?|work-streams?)\b/i.test(k1.text.replace(/“[^”]*”/g, '').replace(/saved newer notes; they’re waiting in your backup on GitHub\./g, '')), (k1.text.replace(/saved newer notes; they’re waiting in your backup on GitHub\./g, '').match(/.{40}\b(notes?|sessions?|work-streams?)\b.{20}/i) || [''])[0]);
   step('k1: no git words or slugs in Simple', !NOT_SIMPLE.test(k1.text), (k1.text.match(NOT_SIMPLE) || [])[0]);
   await shot('k1-handoffs-simple');
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
@@ -557,7 +557,7 @@ try {
     await until('its headline', () => /first pass at the floor plan/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
     const k3 = await words('#reader-root');
     step('k3: the pressed dot opens THAT save — "Older handoff · only its headline is kept", its headline, who, where, the full date; no text', /Older handoff · only its headline is kept/.test(k3)
-      && /Gallery map: first pass at the floor plan/.test(k3) && /Agent harness/.test(k3) && /Claude Code/.test(k3) && /Mac mini/.test(k3) && /Saved (Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(k3) && !/A first pass\./.test(k3), k3.slice(0, 400));
+      && /Gallery map: first pass at the floor plan/.test(k3) && /Agent harness/.test(k3) && /Claude Code/.test(k3) && /Mac mini/.test(k3) && /Saved\s*(Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d+ [A-Z][a-z]{2}, \d\d:\d\d/.test(k3) && !/A first pass\./.test(k3), k3.slice(0, 400));
     step('k3: the pressed dot stays ringed while its drawer is open', await page.evaluate((k) => (document.querySelector('[data-save-key="' + k + '"]') || {}).getAttribute?.('aria-pressed') === 'true', dot.key));
     await shot('k3-handoff-drawer', { keepScroll: true });
     await esc();
@@ -577,7 +577,7 @@ try {
   await until('Older handoffs', () => /Older handoffs/.test(((document.querySelector('#reader-root .reader-panel') || {}).textContent) || ''), null, 10000).catch(() => null);
   await delay(500);
   const k4 = await words('#reader-root');
-  step('k4: Older handoffs groups by agent harness and lists the earlier work ("Exhibit outline drafted from the checkout")', /Claude Code · \d+/.test(k4) && /Exhibit outline drafted from the checkout/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
+  step('k4: Older handoffs groups by agent harness and lists the earlier work ("Sources for the Colossus page gathered"; setup-check’s “saved newer notes” is P1’s word, excluded)', /Claude Code · \d+/.test(k4) && /Sources for the Colossus page gathered/.test(k4) && !/saved under the name/.test(k4), k4.slice(0, 400));
   await shot('k4-older-handoffs', { keepScroll: true });
   await esc();
   // k2: Pro — lanes per agent harness × computer, 7 days · 30 days · All, saves per day.

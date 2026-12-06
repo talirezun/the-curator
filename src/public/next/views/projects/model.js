@@ -2780,6 +2780,16 @@ export function fullDate(at) {
   const d = new Date(t);
   return WD[d.getDay()] + ' ' + d.getDate() + ' ' + MO[d.getMonth()] + ', ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
 }
+/** Saves per local day from `from` to `now` ([{date:'YYYY-MM-DD', count}]). */
+export function perDayOf(saves, from, now) {
+  const out = [];
+  for (let t = dayStart(from); t <= now; t += DAY) {
+    const d = new Date(t);
+    out.push({ date: d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()), count: 0, t });
+  }
+  for (const s of saves) { const k = dayStart(Date.parse(s.at)); const b = out.find((x) => x.t === k); if (b) b.count++; }
+  return out.map(({ date, count }) => ({ date, count }));
+}
 /** "Mon 30 Nov" */
 export function dayLabel(at) {
   const t = typeof at === 'number' ? at : Date.parse(at);
@@ -2845,7 +2855,9 @@ export function handoffsTimeline(resp, o = {}) {
     const id = laneOf(s);
     if (seen.has(id)) continue;
     seen.set(id, lanes.length);
-    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) : compSub(s) });
+    // Pro names the harness under the computer; a newer save waiting on GitHub is still said (H1).
+    const cs = compSub(s);
+    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) + (/waiting/.test(cs) ? ' · ' + cs : '') : cs });
   }
   // Bundles: one per lane × day × harness, newest first inside.
   const bundles = new Map();
@@ -3004,5 +3016,5 @@ export function savesFromCapture(capture, scopes, o = {}) {
   return { ok: true, fallback: true, now: new Date(now).toISOString(), window: { days, from: new Date(from).toISOString() },
     totals: { saves: null, windowSaves: inWin.length, kept: pairs.length, latest: latestSet.size, older: pairs.length - latestSet.size, replaced: null,
       computers: new Set(pairs.map((p) => p.machine).filter(isStr)).size },
-    perDay: null, saves: inWin, streams, partial: true };
+    perDay: days <= 31 ? perDayOf(inWin, from, now) : null, saves: inWin, streams, partial: true };
 }

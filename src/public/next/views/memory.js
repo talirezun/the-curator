@@ -5151,6 +5151,11 @@ function prjDrawerContent(w) {
 }
 
 
+/** A drawer's identity for a repaint: its body AND its title (a save's headline lands after its read). */
+function prjDrawerSig(c) {
+  return String((c && c.bodyHtml) || '') + '\n' + JSON.stringify((c && (c.drawer || c.title)) || '');
+}
+
 /** Open (or repaint) a page drawer and bind its controls. */
 function showPrjDrawer(which, token) {
   let content = prjDrawerContent(which);
@@ -5158,7 +5163,7 @@ function showPrjDrawer(which, token) {
   const back = prjDrawerBack(which, content.returnFocusTo);
   if (back) content = { ...content, returnFocusTo: back };
   const epoch = openReader(content, token);
-  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, back: back || null, epoch, lastBody: content.bodyHtml };
+  prjDrawerOpen = { kind: which.kind, key: which.key, pick: which.pick, back: back || null, epoch, lastBody: prjDrawerSig(content) };
   prjMarkPressedDot();
   if (which.kind === 'harness') setupReader = { kind: 'tool', key: which.key, epoch };
   const root = typeof document !== 'undefined' && typeof document.getElementById === 'function' ? document.getElementById('reader-root') : null;
@@ -5244,7 +5249,7 @@ function refreshPrjDrawer(token) {
   if (!prjDrawerOpen || !isCurrentReader(prjDrawerOpen.epoch)) { prjDrawerOpen = null; return; }
   const w = prjDrawerOpen;
   const next = prjDrawerContent(w);
-  if (!next || next.bodyHtml === w.lastBody) return;
+  if (!next || prjDrawerSig(next) === w.lastBody) return;
   const root = document.getElementById('reader-root');
   const body = root ? root.querySelector('.reader-body') : null;
   const scroll = body ? body.scrollTop : 0;
