@@ -113,41 +113,145 @@ blockquote.chat-md-quote > p.chat-md-attrib {
    shown as inert text so nothing opens a joined or invented path. */
 .chat-cite-unresolved { color: var(--text-3); font-size: 0.88em; }
 
-/* ── THE SOURCES LIST ────────────────────────────────────────────────────── */
+/* ── THE SOURCES BLOCK (Ask answer redesign, CONTRACT Amendment 6, H) ──────
+   ONE bordered block: the head "Sources · 8 quoted ⓘ", one-line rows on the
+   kit table (number + title; Pro adds "kind" and "pages linking here"), the
+   "N more pages read, not quoted ›" row, mentions, an optional foot. Layout
+   only: every row, button and ⓘ is the kit's own (no kit- class restyled). */
 .answer-sources {
   max-width: min(var(--prose-max), 100%);
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--border);
+  margin-top: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  overflow: hidden;
 }
 .answer-sources-head {
-  font: var(--type-eyebrow);
-  letter-spacing: var(--track-eyebrow);
-  text-transform: uppercase;
-  color: var(--text-2);
-  margin-bottom: 10px;
-}
-.answer-sources-list { display: flex; flex-wrap: wrap; gap: 7px; }
-.answer-legend {
   display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 10px;
-  font-size: var(--text-2xs);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-2) var(--space-5);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
   color: var(--text-2);
 }
-.answer-legend-item { display: inline-flex; align-items: center; gap: 5px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .chat-cite-n { transition: none; }
+.answer-sources-words { min-width: 0; }
+.answer-sources-name { font-weight: var(--weight-semibold); color: var(--text); }
+.answer-sources-head-end { margin-left: auto; flex: none; }
+/* Simple has no labelled columns: its (empty) head row is not drawn */
+.answer-sources:not(.is-pro) table > thead { display: none; }
+.answer-src { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; max-width: 100%; vertical-align: middle; }
+.answer-src-n {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+  color: var(--text-2);
+  font: var(--weight-semibold) var(--text-2xs)/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
+/* the domain's identity colour (cur-sb-dot-N sets the background) */
+.answer-src-n[class*="cur-sb-dot-"] { color: var(--ink-1000); }
+.answer-src-title {
+  display: block;
+  min-width: 0;
+  max-width: min(52ch, calc(var(--ask-col-w, 760px) - 220px));
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: var(--weight-regular);
+}
+.answer-src-alone,
+.answer-src-outside {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.answer-src-outside + .answer-src-alone,
+.answer-src-alone + .answer-src-outside { margin-left: var(--space-4); }
+/* ◌ — the map's dashed ring, said in words beside it */
+.answer-src-alone-mark {
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  border: 1.5px dashed currentColor;
+}
+.answer-src-kind { color: var(--text-2); font-size: var(--text-sm); }
+.answer-sources-more { padding: var(--space-3) var(--space-5); color: var(--text-3); font-size: var(--text-sm); }
+.answer-sources-fold { border-top: 1px solid var(--border-subtle); }
+.answer-sources-fold-note { color: var(--text-2); }
+/* the read row: the last row of the block, quiet */
+.answer-read { border-top: 1px solid var(--border-subtle); color: var(--text-2); }
+.answer-read-left { color: var(--text-3); font-weight: var(--weight-regular); white-space: normal; }
+.answer-sources-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+.answer-sources.is-on-map { box-shadow: inset 3px 0 0 var(--accent-border); }
+/* the full-screen panel's block (320 px): the title may take the room */
+.answer-sources.is-panel .answer-src-title { max-width: 22ch; }
 
 /* v3.76.0 (truth audit F9): mentions the model wrote as `[source: …]` that
    resolve to no wiki page — listed apart from the numbered pages, never a
    control, never counted as a page. */
 .answer-mentions {
-  margin-top: 10px;
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border-subtle);
   font-size: var(--text-2xs);
   color: var(--text-2);
 }
 .answer-mention { font-style: italic; }
+
+/* ── THE ACTION ROW: Copy · Ask again… · Show this answer on the map, and
+   the cost at the right (it wraps under the buttons when narrow) ───────── */
+.answer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  max-width: min(var(--prose-max), 100%);
+  margin-top: var(--space-4);
+}
+.answer-actions-btns { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.answer-act-copy { display: inline-flex; }
+.answer-cost { margin-left: auto; color: var(--text-2); font-size: var(--text-sm); white-space: nowrap; }
+.answer-cost-fig { font-family: var(--font-mono); font-weight: var(--weight-semibold); color: var(--text); }
+/* the cost figure may carry G's token-breakdown control: a plain figure face */
+.answer-sep { color: var(--text-3); }
+
+/* ── "WHAT THIS ANSWER READ" (the drawer's body) ─────────────────────────── */
+.answer-rd-bars { display: flex; flex-direction: column; gap: var(--space-5); }
+.answer-rd-bar-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+.answer-rd-bar-label { color: var(--text); }
+.answer-rd-bar-fig { color: var(--text-2); text-align: right; }
+.answer-rd-bar-note { margin: var(--space-2) 0 0; color: var(--text-3); font-size: var(--text-xs); }
+.answer-rd-rows { display: flex; flex-direction: column; }
+.answer-rd-all { margin: var(--space-3) 0 0; }
+.answer-rd-cost { margin: 0; color: var(--text-2); }
+.answer-rd-cost-fig { font-family: var(--font-mono); font-weight: var(--weight-semibold); color: var(--text); }
+.answer-rd-tokens { margin: var(--space-2) 0 0; color: var(--text-3); font-size: var(--text-xs); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-cite-n { transition: none; }
+}
+
