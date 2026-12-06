@@ -103,6 +103,14 @@ section('3 · semantic zoom');
   const withSel = at(100, { always });
   ok(withSel.length === 2 && withSel.every((c) => always.has(c.g)), 'the selection and its links are candidates even zoomed out');
   ok(at(1500, { skip: new Set([0, 1, 2]) }).every((c) => c.g > 2), 'pages with their own label (quoted, via) are skipped');
+  // CN-25.5: ONE label budget — quoted (placed first, skipped here) > selected > focus/hover > most linked
+  const pick = new Set([1700, 1701, 1702]);
+  const ranked = at(1500, { selected: pick, always: new Set([1600]) });
+  ok(ranked.slice(0, 3).every((c) => pick.has(c.g)) && ranked[3].g === 1600, '★ the order: the selection first, then the focus/hover, then by importance', ranked.slice(0, 5).map((c) => c.g));
+  ok(at(100, { selected: pick }).length === 3, 'selected pages are candidates even zoomed out');
+  const off = at(1500, { allowanceScale: 0, selected: pick, always: new Set([1600]) });
+  ok(off.length === 4 && off.every((c) => pick.has(c.g) || c.g === 1600), 'Titles off (allowance × 0): only the selection\'s and the focus\'s titles', off.length);
+  ok(at(600, { allowanceScale: 1.4 }).length > at(600).length, 'Everything view (× 1.4) puts more titles on a screen');
   const behind = new Float32Array(N).fill(-1);
   ok(semanticCandidates({ N, sx, sy, depth: behind, rank, dom, count: [N], pxRadius: () => 3000, width: 900, height: 700 }).length === 0, 'nothing behind the camera');
 }
