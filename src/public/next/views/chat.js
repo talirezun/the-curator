@@ -1007,8 +1007,8 @@ registerView('chat', {
     split = mountSplit({
       // the stage follows the column's new width (one resize per frame)
       onResize: () => {
-        if (splitRaf || typeof requestAnimationFrame !== 'function') return;
-        splitRaf = requestAnimationFrame(() => { splitRaf = 0; try { window.dispatchEvent(new Event('resize')); } catch { /* fine */ } });
+        if (splitRaf) return;
+        splitRaf = setTimeout(() => { splitRaf = 0; try { window.dispatchEvent(new Event('resize')); } catch { /* fine */ } }, 32);
       },
     });
     if (viewClickHandler) document.getElementById('view-root')?.removeEventListener('click', viewClickHandler);
@@ -4886,8 +4886,10 @@ function patchQline() {
  */
 let qlineRaf = 0;
 function onThreadScrollForQline() {
-  if (qlineRaf || typeof requestAnimationFrame !== 'function') return;
-  qlineRaf = requestAnimationFrame(() => {
+  // throttled by a short timer (this file's one animation frame is the
+  // stream's scheduler, test-next-chat-waiting)
+  if (qlineRaf) return;
+  qlineRaf = setTimeout(() => {
     qlineRaf = 0;
     const head = document.getElementById('chat-head');
     const thread = document.getElementById('chat-thread');
@@ -4899,7 +4901,7 @@ function onThreadScrollForQline() {
       if (r.bottom > top) { at = Number(n.getAttribute('data-msg-index') || n.getAttribute('data-msg-q')); break; }
     }
     if (at !== state.qlineAnswer) { state.qlineAnswer = at; patchQline(); }
-  });
+  }, 60);
 }
 
 /**

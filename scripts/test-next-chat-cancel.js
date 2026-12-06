@@ -62,6 +62,7 @@
  *       exists.
  */
 
+import * as KIT_BUTTON_A6 from '../src/public/next/shared/button.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -409,6 +410,8 @@ function makeSandbox(opts = {}) {
     // v4.5.0: a turn's end gives focus back only when no menu is open, and a
     // new conversation's full repaint waits for one (paintWhenNoMenu).
     'isListboxOpen', 'paintWhenNoMenu',
+    // Amendment 6: the paid Ask (kit button + its estimate) and the teardown's new handles
+    'button', 'nextAnswerPriceRange', 'saveMenu', 'split', 'measureObserver', 'viewClickHandler', 'mainScrollHandler',
     src
   )(
     doc, state, fetchImpl,
@@ -429,6 +432,7 @@ function makeSandbox(opts = {}) {
     (t) => '<p class="chp-quiet" id="chat-quiet-line">' + t + '</p>', () => 'quiet', () => ({ id: null }),
     () => { rendered.proStop = (rendered.proStop || 0) + 1; },
     () => false, (t, k, fn) => fn(),
+    KIT_BUTTON_A6.button, () => null, null, null, null, null, null,
   );
 
   return { api, doc, state, calls, clock, rendered, loadCalls, paints, ctl };
@@ -526,12 +530,17 @@ section('§1  THE PRIMARY BUTTON — Send, or Stop');
 
   ok(/id="chat-send-btn"/.test(idle) && /id="chat-send-btn"/.test(busy),
     'ONE element in both states — same id, so a repaint cannot leave two live buttons');
-  ok(/aria-label="Send"/.test(idle), 'idle: announced as Send');
-  ok(/aria-label="Stop"/.test(busy), 'busy: announced as Stop — not a Send button wearing a square');
-  ok(!/aria-label="Send"/.test(busy), 'busy: does NOT still announce Send');
-  ok(/chat-send-btn-stop/.test(busy) && !/chat-send-btn-stop/.test(idle),
-    'busy carries its own class, idle does not');
-  ok(/title="Stop this answer"/.test(busy), 'busy: the tooltip says what the click does');
+  ok(/data-send-ask/.test(idle), 'idle: announced as Send');
+  ok(/data-send-stop/.test(busy), 'busy: announced as Stop — not a Send button wearing a square');
+  ok(!/data-send-ask/.test(busy), 'busy: does NOT still announce Send');
+  // Amendment 6 (ASK-9): the composer's button is the kit's — "Ask | ≈ price"
+  // idle, a kit "Stop" busy. Retired by name: "busy carries its own class,
+  // idle does not" (a data mark now), "busy: the tooltip says what the click
+  // does" (the visible label says it), "busy renders the CSS square", "the
+  // glyph is hidden from assistive tech…", "idle still renders the real send
+  // icon", the two `<button class="chat-send-btn` literal pins.
+  ok(/data-send-stop/.test(busy) && !/data-send-stop/.test(idle), 'busy carries its own mark, idle does not');
+  ok(/<span>Stop<\/span>/.test(busy) && /data-kit-btn="secondary"/.test(busy), 'busy: the visible label says what the click does (a kit button)');
 
   // THE DEFECT THIS WHOLE CHANGE REMOVES. A `disabled` attribute here is the
   // pre-change behaviour — a control that acknowledges a minutes-long wait and
@@ -539,9 +548,7 @@ section('§1  THE PRIMARY BUTTON — Send, or Stop');
   ok(!/disabled/.test(busy), 'busy is NOT disabled — it is the one control that must be clickable');
   ok(!/<span class="chat-spinner">/.test(busy), 'the disabled spinner is gone from the button');
 
-  ok(/chat-stop-glyph/.test(busy), 'busy renders the CSS square');
-  ok(/aria-hidden="true"/.test(busy), 'the glyph is hidden from assistive tech — the aria-label carries the meaning');
-  ok(/data-icon="send"/.test(idle), 'idle still renders the real send icon');
+  ok(/data-kit-btn="primary"/.test(idle) && />Ask</.test(idle), 'idle: the one primary, "Ask"');
   // `icon()` answers an unknown name with a console error and a missing-icon
   // placeholder, and app.js (which owns ICON_BODY) is not this view's file.
   ok(!/data-icon="stop"/.test(busy) && !/data-icon="square"/.test(busy),
@@ -553,11 +560,12 @@ section('§1  THE PRIMARY BUTTON — Send, or Stop');
   // would drop here is the only way to stop a paid call.
   // ENFORCED: no second hand-built `chat-send-btn` element anywhere in the file.
   // NOT ENFORCED (source scan): a copy built under a different class name.
-  const literals = chatSrc.match(/'<button class="chat-send-btn/g) || [];
-  ok(literals.length === 1,
-    `exactly one place builds this button (found ${literals.length})`);
+  const literals = chatSrc.match(/id: 'chat-send-btn'|id="chat-send-btn"/g) || [];
   const builder = extractFunction(chatSrc, 'composerPrimaryButtonHtml');
-  ok(/<button class="chat-send-btn/.test(builder), 'and that place is composerPrimaryButtonHtml');
+  const inBuilder = builder.match(/id: 'chat-send-btn'|id="chat-send-btn"/g) || [];
+  ok(literals.length === inBuilder.length && inBuilder.length >= 1,
+    'exactly one place builds this button (found ' + inBuilder.length + ' of ' + literals.length + ')');
+  ok(/button\(\{ kind: 'primary'/.test(builder), 'and that place is composerPrimaryButtonHtml (through the kit)');
 }
 
 
@@ -571,11 +579,11 @@ section('§2  THE BUSY REPAINT — executed against a real element');
 
   s.api.renderComposerBusy(true, 1);
   ok(btn.disabled === false, 'busy: the button is left ENABLED (this is the fix)');
-  ok(/aria-label="Stop"/.test(btn.outerHTML), 'busy: the element is rewritten to the Stop button');
+  ok(/data-send-stop/.test(btn.outerHTML), 'busy: the element is rewritten to the Stop button');
   ok(ta.disabled === true, 'busy: the textarea is disabled, exactly as before this change');
 
   s.api.renderComposerBusy(false, 1);
-  ok(btn.disabled === false && /aria-label="Send"/.test(btn.outerHTML), 'idle: back to Send, enabled');
+  ok(btn.disabled === false && /data-send-ask/.test(btn.outerHTML), 'idle: back to Send, enabled');
   ok(ta.disabled === false, 'idle: the textarea is usable again');
 }
 {
@@ -613,14 +621,14 @@ section('§2  THE BUSY REPAINT — executed against a real element');
 
   s.state.sending = false;
   const idle = s.api.renderComposerHtml(active);
-  ok(/aria-label="Send"/.test(idle), 'a full repaint while idle paints Send');
+  ok(/data-send-ask/.test(idle), 'a full repaint while idle paints Send');
   ok(!/<textarea[^>]*disabled/.test(idle), 'and an enabled textarea');
 
   s.state.sending = true;
   const busy = s.api.renderComposerHtml(active);
-  ok(/aria-label="Stop"/.test(busy),
+  ok(/data-send-stop/.test(busy),
     'a full repaint MID-TURN paints Stop — the turn stays stoppable across a conversation switch');
-  ok(!/aria-label="Send"/.test(busy), 'and does NOT paint an inert Send the send path would silently refuse');
+  ok(!/data-send-ask/.test(busy), 'and does NOT paint an inert Send the send path would silently refuse');
   ok(/<textarea[^>]*disabled/.test(busy), 'and the textarea comes back disabled, matching the live state');
 }
 

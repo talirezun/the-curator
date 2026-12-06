@@ -354,7 +354,7 @@ section('§1 — The head on the kit: the domain, the title, Save to wiki; Pro\'
   // (v4.5.0; was "Compile to Wiki")" and the two `chat-compile-pill` pins: the
   // head's Save is "Save ▾", a kit secondary that opens views/chat/save-menu.js.
   ok(!!btn && ancestorClasses(btn).includes('kit-op-acts') && btn.attrs['data-kit-btn'] === 'secondary', '★ Save ▾ is in the head\'s actions, a kit secondary button');
-  ok(/<span>Save<\/span><\/button>/.test(r.html) && /aria-haspopup="true"/.test(r.html) && !/chat-compile-pill|btn-ai/.test(r.html), '…and it says "Save" and opens its menu (no .btn-ai pill)');
+  ok(/<span id="chat-compile-btn-label">Save<\/span><\/button>/.test(r.html) && /aria-haspopup="true"/.test(r.html) && !/chat-compile-pill|btn-ai/.test(r.html), '…and it says "Save" and opens its menu (no .btn-ai pill)');
   ok(!findByClass(head, 'kit-op-status'), '★ Simple: no status sentence — the title and the domain say where you are');
   // The page ⓘ's panel (hidden until pressed; v4.5.0 fix round, audit minor 5)
   // explains Chat in general words — it is left out of this check.
