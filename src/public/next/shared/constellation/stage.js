@@ -21,6 +21,17 @@
  *   pageList() → [{ domain, label, path, title, kind }] — every page on the
  *     map, for Connect's two pickers (no second fetch)
  *   stage.tier ('full'|'light'|'still'|null) · stage.tierReason (plain words)
+ *   MOVING AROUND (CN-23): drag turns, right-drag or Shift-drag moves, the
+ *   wheel or a pinch zooms toward the cursor (damped), a double-click on a
+ *   dot flies to it, on empty space (or Esc) steps back; titles appear as
+ *   you come closer (navigate.js, labels.js placeNavLabels); a card beside
+ *   the dot under the cursor; a click SELECTS a page (its links lit with
+ *   titles, the rest dimmed, a card with Open and a priced "Ask about this
+ *   page" when the host gives onAskPage + askPrice); the arrow keys walk the
+ *   named dots; a breadcrumb "Whole brain › Domain › Page"; the inset shows
+ *   the camera. stage.select(ref|null) · stage.flyTo(ref) · stage.stepOut()
+ *   → bool (Esc: the selection first, then one level out; false at the top).
+ *   A selection never touches an answer's numbers (CN-24 builds on it).
  *
  * WHAT IT PROMISES (tests T1, T2, T5, T6, T7b, T8 and e2e-constellation-render.mjs):
  *   · NEVER VISUAL-ONLY: the canvas is aria-hidden; every number on the map is
@@ -42,7 +53,8 @@
 
 import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
-import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET } from './labels.js';
+import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
+import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
 import { answerShape, litLevels, cameraSet, frameOf } from './shape.js';
 import * as W from './model.js';
 import { constellationFlat, constellationFlatLayout } from '../viz.js';
@@ -111,8 +123,13 @@ export async function mountStage(el, o) {
       '<div class="cst-names" aria-hidden="true"></div>' +
       '<div class="cst-rings" aria-hidden="true"></div>' +
       '<div class="cst-titles" aria-hidden="true"></div>' +
+      '<div class="cst-navlabels" aria-hidden="true"></div>' +
+      '<div class="cst-marks" aria-hidden="true"></div>' +
       '<div class="cst-badges"></div>' +
+      '<p class="cst-live" role="status" aria-live="polite"></p>' +
     '</div>' +
+    '<nav class="cst-nav" aria-label="' + esc(W.NAV.where) + '" hidden><div class="cst-tools" role="toolbar" aria-label="' + esc(W.NAV.tools) + '" hidden></div><ol class="cst-crumbs"></ol>' +
+      '<span class="cst-zoom">' + button({ kind: 'secondary', size: 'sm', label: '−', attrs: { 'data-cst-act': 'zoom-out', 'aria-label': W.NAV.zoomOut } }) + button({ kind: 'secondary', size: 'sm', label: '+', attrs: { 'data-cst-act': 'zoom-in', 'aria-label': W.NAV.zoomIn } }) + '</span></nav>' +
     '<header class="cst-head">' +
       '<div class="cst-head-text"><p class="cst-kicker"></p><p class="cst-headline"></p><p class="cst-tierline" hidden></p><p class="cst-arranging" hidden>' + esc(W.ARRANGING) + '</p></div>' +
       '<div class="cst-actions"></div>' +
@@ -120,7 +137,9 @@ export async function mountStage(el, o) {
     '<div class="cst-pop" role="dialog" aria-label="' + esc(W.TIER_LINE) + '" hidden></div>' +
     '<div class="cst-legend" hidden></div>' +
     '<div class="cst-inset" aria-hidden="true" hidden><svg class="cst-inset-svg"></svg><span class="cst-inset-label"></span></div>' +
-    '<div class="cst-card" role="group" hidden></div>';
+    '<div class="cst-card" role="group" hidden></div>' +
+    '<div class="cst-pcard cst-hovcard" aria-hidden="true" hidden></div>' +
+    '<div class="cst-pcard cst-selcard" role="group" aria-label="' + esc(W.NAV.card) + '" hidden></div>';
   el.appendChild(root);
   const $ = (s) => root.querySelector(s);
   const space = $('.cst-space'); const canvas = $('.cst-canvas'); const stillEl = $('.cst-still');
@@ -129,6 +148,8 @@ export async function mountStage(el, o) {
   const kickerEl = $('.cst-kicker'); const headlineEl = $('.cst-headline'); const tierEl = $('.cst-tierline');
   const arrangingEl = $('.cst-arranging'); const actionsEl = $('.cst-actions'); const popEl = $('.cst-pop');
   const legendEl = $('.cst-legend'); const insetEl = $('.cst-inset'); const cardEl = $('.cst-card');
+  const navLabelsEl = $('.cst-navlabels'); const marksEl = $('.cst-marks'); const liveEl = $('.cst-live');
+  const navEl = $('.cst-nav'); const crumbsEl = $('.cst-crumbs'); const hovCardEl = $('.cst-hovcard'); const selCardEl = $('.cst-selcard');
   const measureCtx = document.createElement('canvas').getContext('2d');
   if (measureCtx) measureCtx.font = LABEL_FONT;
   const measure = (t) => (measureCtx ? measureCtx.measureText(String(t)).width : String(t).length * 6.6);
@@ -141,7 +162,14 @@ export async function mountStage(el, o) {
     // Pro's chips (setDisplay): the defaults are what Simple draws
     display: { readPages: true, allLinks: false, earlier: [] },
   };
-  const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, linksIn: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), ready: false };
+  const D = { domains: [], N: 0, pos: null, colHex: [], dom: null, title: [], kind: [], hub: null, deg: null, linksIn: null, path: [], refIndex: new Map(), adj: [], titleCount: new Map(), rank: null, ready: false };
+  // CN-23: moving around. sel = the selected page (CN-24's one-page selection),
+  // nbrs its links; hover = the dot under the cursor; focusPage = the page
+  // flown to; kdom = a domain reached by the arrow keys (zoomed out);
+  // explored = the person moved the map since the answer settled (titles of
+  // semantic zoom join an answer's view only then); zoom = the damped wheel.
+  const nav = { sel: null, nbrs: [], hover: null, hoverNbrs: [], focusPage: null, kdom: null, kbd: false, explored: false,
+    zoom: { rem: 0, anchor: null }, placed: [], prev: {}, where: { level: 'brain', domain: null }, crumbKey: '', insetKey: '', cursor: null, firstLines: new Map() };
   let tier = null; let tierReason = ''; let tierKey = null; let lighter = false;
   let destroyed = false; let readyCalled = false;
   let G = null; // three.js scene bundle
@@ -224,7 +252,8 @@ export async function mountStage(el, o) {
   }
 
   function drawInset() {
-    const show = D.domains.length > 1 && st.view !== 'brain' && tier !== 'still';
+    const lvl = nav.where ? nav.where.level : 'brain';
+    const show = D.domains.length > 1 && (st.view !== 'brain' || lvl !== 'brain') && tier !== 'still';
     insetEl.hidden = !show;
     if (!show) return;
     const pts = D.domains.map((d) => ({ x: d.cw[0], y: d.cw[2], d }));
@@ -232,7 +261,9 @@ export async function mountStage(el, o) {
     for (const p of pts) { mnx = Math.min(mnx, p.x - p.d.rw); mxx = Math.max(mxx, p.x + p.d.rw); mny = Math.min(mny, p.y - p.d.rw); mxy = Math.max(mxy, p.y + p.d.rw); }
     const Wd = 196, Hd = 96, k = Math.min((Wd - 12) / Math.max(1, mxx - mnx), (Hd - 12) / Math.max(1, mxy - mny));
     const X = (x) => 6 + (x - mnx) * k + ((Wd - 12) - (mxx - mnx) * k) / 2; const Y = (y) => 6 + (y - mny) * k + ((Hd - 12) - (mxy - mny) * k) / 2;
-    const here = st.view === 'connect' ? new Set(st.steps.map((s) => s.domain)) : new Set([st.domain]);
+    // where the camera is (CN-23) wins over the answer's domain once you move away from it
+    const camDom = nav.where && nav.where.domain != null && D.domains[nav.where.domain] ? D.domains[nav.where.domain].domain : null;
+    const here = camDom && (st.view === 'brain' || camDom !== st.domain || nav.explored) ? new Set([camDom]) : st.view === 'connect' ? new Set(st.steps.map((s) => s.domain)) : new Set([st.domain]);
     let svg = '';
     for (const p of pts) svg += '<circle cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + Math.max(3, p.d.rw * k * 0.6).toFixed(1) + '" style="--cst-c:' + p.d.hex + '" class="cst-inset-cloud' + (here.has(p.d.domain) ? ' is-here' : '') + '"/>';
     const hs = pts.filter((p) => here.has(p.d.domain));
@@ -241,9 +272,17 @@ export async function mountStage(el, o) {
       const y0 = Math.min(...hs.map((p) => Y(p.y) - p.d.rw * k * 0.6)) - 3; const y1 = Math.max(...hs.map((p) => Y(p.y) + p.d.rw * k * 0.6)) + 3;
       svg += '<rect class="cst-inset-frame" x="' + x0.toFixed(1) + '" y="' + y0.toFixed(1) + '" width="' + (x1 - x0).toFixed(1) + '" height="' + (y1 - y0).toFixed(1) + '" rx="2"/>';
     }
+    // the camera: where it looks (a dot) and which way (a short wedge), seen from above
+    if (G) {
+      const T = G.controls.target; const C = G.camera.position;
+      const tx = X(T.x); const ty = Y(T.z); let vx = T.x - C.x; let vz = T.z - C.z; const vl = Math.hypot(vx, vz) || 1; vx /= vl; vz /= vl;
+      const bx = tx - vx * 14; const by = ty - vz * 14; const px = -vz * 6; const py = vx * 6;
+      svg += '<path class="cst-inset-cam" d="M' + tx.toFixed(1) + ' ' + ty.toFixed(1) + ' L' + (bx + px).toFixed(1) + ' ' + (by + py).toFixed(1) + ' L' + (bx - px).toFixed(1) + ' ' + (by - py).toFixed(1) + ' Z"/>' +
+        '<circle class="cst-inset-target" cx="' + tx.toFixed(1) + '" cy="' + ty.toFixed(1) + '" r="2.5"/>';
+    }
     const s = insetEl.querySelector('svg'); s.setAttribute('viewBox', '0 0 ' + Wd + ' ' + Hd); s.setAttribute('width', Wd); s.setAttribute('height', Hd); s.innerHTML = svg;
-    const d = domainOf(st.domain);
-    insetEl.querySelector('.cst-inset-label').innerHTML = (st.view === 'connect' ? '' : '<i class="cst-dot" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '"></i>') + esc(W.insetLabel({ view: st.view, domain: d ? d.label : st.domain }));
+    const d = camDom && here.has(camDom) ? domainOf(camDom) : domainOf(st.domain);
+    insetEl.querySelector('.cst-inset-label').innerHTML = (st.view === 'connect' && !camDom ? '' : '<i class="cst-dot" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '"></i>') + esc(W.insetLabel({ view: camDom && here.has(camDom) ? 'answer' : st.view, domain: d ? d.label : st.domain }));
   }
 
   // ── data ───────────────────────────────────────────────────────────────
@@ -349,7 +388,9 @@ export async function mountStage(el, o) {
       }
       off += d.nodes.length;
     });
-    Object.assign(D, { domains, N, pos, dom, hub, deg, linksIn, title, kind, path, adj, refIndex, titleCount, ready: true });
+    const score = new Float64Array(N); for (let g = 0; g < N; g++) score[g] = linksIn[g] >= 0 ? linksIn[g] : deg[g];
+    Object.assign(D, { domains, N, pos, dom, hub, deg, linksIn, title, kind, path, adj, refIndex, titleCount, rank: rankWithin(dom, score, N), ready: true });
+    nav.sel = null; nav.nbrs = []; nav.hover = null; nav.hoverNbrs = []; nav.focusPage = null; nav.kdom = null; nav.placed = []; nav.prev = {};
     st.display.earlierGis = (st.display.earlier || []).map(giOf).filter((g) => g != null);
   }
 
@@ -406,8 +447,15 @@ export async function mountStage(el, o) {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(55, 1, 1, WORLD * 30);
     const controls = new OrbitControls(camera, canvas);
-    controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = false;
-    controls.addEventListener('start', () => { timing.flight = null; userMoved(); });
+    // CN-23: drag turns, right-drag / Shift-drag moves (pans, in the screen's
+    // plane); the wheel is ours (zoom toward the cursor, damped: onWheel)
+    controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = true; controls.screenSpacePanning = true;
+    controls.enableZoom = false;
+    // our zoom keeps the distance in [minDist, max]; the controls' own limits sit OUTSIDE it, never at it:
+    // a radius a hair under a limit the controls clamp every frame (float) reads as a move forever (never idle)
+    controls.minDistance = NAV.minDist * 0.5; controls.maxDistance = WORLD * NAV.maxDistWorld * 1.5;
+    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
+    controls.addEventListener('start', () => { timing.flight = null; nav.zoom.rem = 0; nav.explored = true; userMoved(); });
     const N = D.N;
     const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 } };
     // pages: one Points draw
@@ -477,7 +525,11 @@ export async function mountStage(el, o) {
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.12);
     composer.addPass(bloom);
-    G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, flare, col, web, stars, litMat, litLines: null, composer, bloom };
+    // the selection's links (CN-23): the selected page to each page one link away
+    const selMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: 'attribute vec3 color; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35) * 0.75, 0.75); }' });
+    G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, baseLit: new Float32Array(N), flare, col, web, stars, litMat, litLines: null, selMat, selLines: null, composer, bloom };
     camera.position.copy(galaxyPos()); controls.target.set(0, 0, 0); camera.lookAt(0, 0, 0);
     configureScene();
     resize();
@@ -485,6 +537,8 @@ export async function mountStage(el, o) {
 
   function disposeScene() {
     if (!G) return;
+    if (G.selLines) { G.selLines.geometry.dispose(); G.selLines = null; }
+    G.selMat.dispose();
     G.controls.dispose();
     G.scene.traverse((ob) => { if (ob.geometry) ob.geometry.dispose(); if (ob.material) ob.material.dispose(); });
     if (G.composer.dispose) G.composer.dispose();
@@ -561,6 +615,8 @@ export async function mountStage(el, o) {
       else if (o.y0 <= 24) top = Math.max(top, o.y1 + 10);
       else if (o.y1 >= h - 24) bottom = Math.min(bottom, o.y0 - 10);
     }
+    // the breadcrumb bar sits under the head band: the free area starts below it
+    if (!navEl.hidden) { const s0 = space.getBoundingClientRect(); const r = navEl.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom - s0.top + 10); }
     return { x0: left, y0: top, x1: Math.max(left + 40, right), y1: Math.max(top + 40, bottom), w, h };
   }
   /** The camera that fits `gs` (indices) inside the free area, or null. */
@@ -655,7 +711,8 @@ export async function mountStage(el, o) {
     timing.fade = { t0: performance.now(), dur, from: G.U.uFade.value, to: v };
     driver.wake(dur);
   }
-  function userMoved() { timing.turnUntil = 0; driver.wake(400); }
+  // reduced motion: one frame per input, never a run of frames after it
+  function userMoved() { timing.turnUntil = 0; driver.wake(reducedNow() ? 0 : 400); }
 
   // ── what is lit ────────────────────────────────────────────────────────
   function quotedGis() { return [...st.quoted.keys()].sort((a, b) => a - b).map((n) => st.quoted.get(n).gi).filter((g) => g != null); }
@@ -689,7 +746,8 @@ export async function mountStage(el, o) {
     } else if (st.view === 'connect') {
       for (const s of st.steps) { const g = giOf(s); if (g != null) G.lit[g] = 1; }
     }
-    G.litAttr.needsUpdate = true;
+    G.baseLit.set(G.lit);
+    applyNavLit();
     if (G.litLines) { G.scene.remove(G.litLines); G.litLines.geometry.dispose(); G.litLines = null; }
     const list = shape.edges;
     if (!list.length) return;
@@ -706,6 +764,33 @@ export async function mountStage(el, o) {
     geo.setAttribute('aT', new THREE.BufferAttribute(t, 1)); geo.setAttribute('aStart', new THREE.BufferAttribute(s, 1)); geo.setAttribute('aW', new THREE.BufferAttribute(w, 1));
     G.litLines = new THREE.LineSegments(geo, G.litMat); G.scene.add(G.litLines);
     if (traceFrom >= 0) { timing.traceUntil = Math.max(timing.traceUntil, performance.now() + (list.length * 0.18 + 1) * 1000); driver.wake(1000); }
+  }
+  /** The answer's lit levels (baseLit) plus the selection and the hover (CN-23). */
+  function applyNavLit() {
+    if (!G) return;
+    G.lit.set(G.baseLit);
+    if (nav.sel != null) {
+      G.lit[nav.sel] = 1;
+      for (const h of nav.nbrs) if (G.lit[h] < 0.75) G.lit[h] = 0.75;
+    }
+    if (nav.hover != null && nav.hover !== nav.sel) {
+      if (G.lit[nav.hover] < 0.8) G.lit[nav.hover] = 0.8;
+      for (const h of nav.hoverNbrs) if (G.lit[h] < 0.32) G.lit[h] = 0.32;
+    }
+    G.litAttr.needsUpdate = true;
+  }
+  function buildSelLines() {
+    if (!G) return;
+    if (G.selLines) { G.scene.remove(G.selLines); G.selLines.geometry.dispose(); G.selLines = null; }
+    if (nav.sel == null || !nav.nbrs.length) return;
+    const n = nav.nbrs.length; const p = new Float32Array(n * 6); const c = new Float32Array(n * 6);
+    nav.nbrs.forEach((h, k) => {
+      p.set(D.pos.subarray(nav.sel * 3, nav.sel * 3 + 3), k * 6); p.set(D.pos.subarray(h * 3, h * 3 + 3), k * 6 + 3);
+      c.set(G.col.subarray(nav.sel * 3, nav.sel * 3 + 3), k * 6); c.set(G.col.subarray(h * 3, h * 3 + 3), k * 6 + 3);
+    });
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    G.selLines = new THREE.LineSegments(geo, G.selMat); G.scene.add(G.selLines);
   }
   function flareAt(gs) {
     if (!G || reducedNow() || tier === 'still') return;
@@ -737,11 +822,20 @@ export async function mountStage(el, o) {
       G.camera.position.copy(G.controls.target).add(off); moving = true;
     }
     if (timing.fade) { const f = timing.fade; const x = span(f.t0, f.dur, now); G.U.uFade.value = lerp(f.from, f.to, ease(x)); if (x >= 1) timing.fade = null; else moving = true; }
+    if (nav.zoom.rem && nav.zoom.anchor && !timing.flight) { if (zoomTick(dt)) moving = true; }
     G.controls.enabled = !timing.flight;
     G.controls.enableDamping = !reducedNow(); // reduced motion: no glide after a drag either
-    const camMoved = G.controls.update();
+    // a move the eye can see: the controls may report a float-sized change
+    // forever (a radius clamped at a limit); that is not a move (idle = 0 frames)
+    const was = timing.lastCam || [0, 0, 0, 0, 0, 0];
+    G.controls.update();
+    const P = G.camera.position; const Tg = G.controls.target;
+    const eps = 1e-5 * Math.max(1, P.distanceTo(Tg));
+    const camMoved = Math.abs(P.x - was[0]) + Math.abs(P.y - was[1]) + Math.abs(P.z - was[2]) + Math.abs(Tg.x - was[3]) + Math.abs(Tg.y - was[4]) + Math.abs(Tg.z - was[5]) > eps;
+    timing.lastCam = [P.x, P.y, P.z, Tg.x, Tg.y, Tg.z];
     if (tier === 'full') G.composer.render(); else G.renderer.render(G.scene, G.camera);
     placeOverlay();
+    updateWhere();
     const busy = moving || camMoved || now < timing.flareUntil || now < timing.traceUntil;
     return probeTick() || busy;
   }
@@ -849,7 +943,7 @@ export async function mountStage(el, o) {
     const s = space.getBoundingClientRect(); const out = [];
     let host = [];
     if (typeof opts.obstacles === 'function') { try { host = (opts.obstacles() || []).filter(Boolean); } catch { host = []; } }
-    for (const e of [root.querySelector('.cst-head'), legendEl, insetEl, popEl, cardEl, ...host]) {
+    for (const e of [root.querySelector('.cst-head'), legendEl, insetEl, popEl, cardEl, navEl, ...host]) {
       if (!e || e.hidden) continue;
       const r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
       out.push({ x0: r.left - s.left - 4, y0: r.top - s.top - 4, x1: r.right - s.left + 4, y1: r.bottom - s.top + 4 });
@@ -906,8 +1000,12 @@ export async function mountStage(el, o) {
       if (!d.nodes) continue;
       const v = new THREE.Vector3(d.cw[0], d.cw[1], d.cw[2]).project(cam);
       if (v.z > 1 || v.z < -1) continue;
+      // CN-23: close up, the cloud fills the view and its pages carry titles;
+      // its name gives way (the breadcrumb says where you are)
+      const dc = cam.position.distanceTo(new THREE.Vector3(d.cw[0], d.cw[1], d.cw[2]));
+      if (d.rw * pxPerUnit(dc, cam.fov, h) > NAV.nameUntilPx) continue;
       const label = d.label.toUpperCase();
-      lm.push({ id: d.domain, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, w: Math.ceil(measure(label) * 1.15) + 12, h: 18, label, hex: d.hex });
+      lm.push({ id: d.domain, k: D.domains.indexOf(d), x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, w: Math.ceil(measure(label) * 1.15) + 12, h: 18, label, hex: d.hex });
     }
     const res = placeLabels({ items, lines, obstacles: obstacles(), landmarks: lm, width: w, height: h, prev: prevPlace });
     prevPlace = res.prev;
@@ -941,14 +1039,367 @@ export async function mountStage(el, o) {
     let nh = '';
     res.landmarks.forEach((r, k) => {
       if (r.hidden) return;
-      nh += '<span class="cst-name' + (answerish ? ' is-quiet' : '') + '" style="--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)">' + esc(lm[k].label) + '</span>';
+      nh += '<span class="cst-name' + (answerish ? ' is-quiet' : '') + '" data-k="' + lm[k].k + '" style="--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)">' + esc(lm[k].label) + '</span>';
     });
     namesEl.innerHTML = nh;
+    nav.names = res.landmarks.map((r, k) => ({ k: lm[k].k, x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, hidden: r.hidden }));
     // faint rings: read pages linked from many pages, not quoted
     let rh = '';
     for (const g of currentRings()) { const p = project(g, cam, w, h); if (p.vis) rh += '<i class="cst-ring" style="transform:translate(' + (p.x - 7).toFixed(1) + 'px,' + (p.y - 7).toFixed(1) + 'px)"></i>'; }
     ringsEl.innerHTML = rh;
+    // CN-23: the titles of semantic zoom, the selection's marks and the cards
+    const reserved = [];
+    for (const it of res.items) {
+      if (it.badge) reserved.push({ x0: it.bx - 12, y0: it.by - 12, x1: it.bx + 12, y1: it.by + 12 }); else reserved.push({ x0: it.x - 5, y0: it.y - 5, x1: it.x + 5, y1: it.y + 5 });
+      if (!it.hidden && it.w) reserved.push({ x0: it.tx - 2, y0: it.ty - 2, x1: it.tx + it.w + 2, y1: it.ty + it.h + 2 });
+    }
+    for (const r of res.landmarks) if (!r.hidden) reserved.push(r);
+    navPass(cam, w, h, reserved, lines, new Set(items.map((it) => it.gi)));
   }
+
+  // ── CN-23: moving around the map ───────────────────────────────────────
+  // Every rule is in navigate.js (pure); this part reads the pointer and the
+  // keys, moves the camera and draws the titles, the marks and the cards.
+  const proj = { sx: null, sy: null, depth: null, key: '' };
+  /** Every page on screen (x, y, depth) for the current camera: one pass, typed arrays. */
+  function projectAll(cam, w, h) {
+    if (!D.N) return proj;
+    cam.updateMatrixWorld();
+    const m = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).elements;
+    const key = m.map((v) => v.toFixed(5)).join(',') + '|' + w + 'x' + h;
+    if (key === proj.key && proj.sx && proj.sx.length === D.N) return proj;
+    if (!proj.sx || proj.sx.length !== D.N) { proj.sx = new Float32Array(D.N); proj.sy = new Float32Array(D.N); proj.depth = new Float32Array(D.N); }
+    const P = D.pos;
+    for (let g = 0; g < D.N; g++) {
+      const x = P[g * 3]; const y = P[g * 3 + 1]; const z = P[g * 3 + 2];
+      const cw = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (cw <= 1e-6) { proj.depth[g] = -1; continue; }
+      proj.sx[g] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) / cw + 1) / 2 * w;
+      proj.sy[g] = (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / cw) / 2 * h;
+      proj.depth[g] = cw;
+    }
+    proj.key = key;
+    return proj;
+  }
+  const titleW = new Map();
+  const navW = (g) => { let v = titleW.get(g); if (v == null) { v = Math.ceil(measure(shortTitle(shownTitle(g)))) + 16; titleW.set(g, v); } return v; };
+  const labelPool = [];
+  /** The titles of semantic zoom (labels.js placeNavLabels), the selection's and the hover's marks, the cards. */
+  function navPass(cam, w, h, reserved, lines, skip) {
+    const p = projectAll(cam, w, h);
+    const on = st.view === 'brain' || nav.explored || nav.sel != null;
+    let placed = [];
+    if (on && D.N) {
+      const always = new Set();
+      if (nav.sel != null) { always.add(nav.sel); for (const g of nav.nbrs) always.add(g); }
+      const tanH = Math.tan((cam.fov * Math.PI) / 360);
+      const cands = semanticCandidates({
+        N: D.N, sx: p.sx, sy: p.sy, depth: p.depth, rank: D.rank, dom: D.dom, count: D.domains.map((d) => (d.nodes ? d.nodes.length : 0)),
+        pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, always, skip, limit: 500,
+      }).map((c) => ({ id: c.g, x: c.x, y: c.y, w: navW(c.g), h: 20 }));
+      const obs = obstacles().filter((o) => o.x1 - o.x0 > 0);
+      const res = placeNavLabels({ cands, reserved: reserved.concat(obs, cardRects()), lines, width: w, height: h, budget: titleBudget(w, h), prev: nav.prev, margin: 6 });
+      nav.prev = res.prev; placed = res.placed;
+    }
+    nav.placed = placed;
+    // the boxes: a pool of spans, reused frame to frame
+    while (labelPool.length < placed.length) { const e = document.createElement('span'); e.className = 'cst-navlabel'; navLabelsEl.appendChild(e); labelPool.push(e); }
+    let svg = '';
+    placed.forEach((pl, k) => {
+      const e = labelPool[k]; const g = pl.id;
+      const t = shortTitle(shownTitle(g));
+      if (e.textContent !== t) e.textContent = t;
+      e.hidden = false;
+      e.style.setProperty('--cst-c', D.domains[D.dom[g]].hex);
+      e.style.transform = 'translate(' + pl.bx.toFixed(1) + 'px,' + pl.by.toFixed(1) + 'px)';
+      e.classList.toggle('is-sel', g === nav.sel); e.classList.toggle('is-near', nav.sel != null && g !== nav.sel && nav.nbrs.includes(g));
+      e.classList.toggle('is-kfocus', g === nav.sel && nav.kbd);
+      e.classList.toggle('is-dim', nav.sel != null && g !== nav.sel && !nav.nbrs.includes(g)); // the rest dims with its dots
+      svg += '<line class="cst-nav-leader" x1="' + pl.leader[0].toFixed(1) + '" y1="' + pl.leader[1].toFixed(1) + '" x2="' + pl.leader[2].toFixed(1) + '" y2="' + pl.leader[3].toFixed(1) + '" style="--cst-c:' + D.domains[D.dom[g]].hex + '"/>';
+    });
+    for (let k = placed.length; k < labelPool.length; k++) labelPool[k].hidden = true;
+    // marks: the selected page's white ring, the keyboard's focus ring, the hover's ring
+    const mk = (g, cls, r) => { if (g == null || !(p.depth[g] > 0)) return ''; return '<circle class="' + cls + '" cx="' + p.sx[g].toFixed(1) + '" cy="' + p.sy[g].toFixed(1) + '" r="' + r + '"/>'; };
+    svg += mk(nav.sel, 'cst-selring', 9) + (nav.kbd ? mk(nav.sel, 'cst-kring', 13) : '') + (nav.hover !== nav.sel ? mk(nav.hover, 'cst-hovring', 7) : '');
+    // the cards, beside their dots on a leader
+    svg += placeCards(p, w, h, reserved);
+    marksSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h); marksSvg.innerHTML = svg;
+    drawDomainFocus();
+  }
+  const marksSvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  marksSvg.setAttribute('class', 'cst-marks-svg'); marksEl.appendChild(marksSvg);
+  function cardRects() {
+    const s0 = space.getBoundingClientRect(); const out = [];
+    for (const c of [selCardEl, hovCardEl]) { if (c.hidden) continue; const r = c.getBoundingClientRect(); out.push({ x0: r.left - s0.left - 4, y0: r.top - s0.top - 4, x1: r.right - s0.left + 4, y1: r.bottom - s0.top + 4 }); }
+    return out;
+  }
+  const cardSize = new WeakMap();
+  function placeCards(p, w, h, reserved) {
+    let svg = '';
+    const badges = [...badgeEls.values()].filter((b) => !b.hidden).map((b) => { const s0 = space.getBoundingClientRect(); const q = b.getBoundingClientRect(); return { x0: q.left - s0.left - 4, y0: q.top - s0.top - 4, x1: q.right - s0.left + 4, y1: q.bottom - s0.top + 4 }; });
+    const obs = obstacles();
+    const one = (el, g, cursor, avoid) => {
+      if (el.hidden || g == null) return null;
+      if (!(p.depth[g] > 0) || p.sx[g] < 0 || p.sy[g] < 0 || p.sx[g] > w || p.sy[g] > h) { el.style.visibility = 'hidden'; return null; }
+      el.style.visibility = '';
+      let sz = cardSize.get(el);
+      if (!sz) { sz = { w: el.offsetWidth || 260, h: el.offsetHeight || 110 }; cardSize.set(el, sz); }
+      const pl = placeCard({ dot: { x: p.sx[g], y: p.sy[g] }, cursor, w: sz.w, h: sz.h, width: w, height: h, avoid });
+      el.style.transform = 'translate(' + Math.round(pl.x) + 'px,' + Math.round(pl.y) + 'px)';
+      el._placed = pl;
+      svg += '<line class="cst-card-leader" x1="' + pl.leader[0].toFixed(1) + '" y1="' + pl.leader[1].toFixed(1) + '" x2="' + pl.leader[2].toFixed(1) + '" y2="' + pl.leader[3].toFixed(1) + '"/>';
+      return { x0: pl.x - 4, y0: pl.y - 4, x1: pl.x + pl.w + 4, y1: pl.y + pl.h + 4 };
+    };
+    // a card never covers a number, an answer's title, a domain name or a panel
+    const avoid = badges.concat(obs.filter((o) => !cardRects().some((c) => Math.abs(c.x0 - o.x0) < 1 && Math.abs(c.y0 - o.y0) < 1)), reserved);
+    const selR = one(selCardEl, nav.sel, nav.hover === nav.sel ? nav.cursor : null, avoid);
+    one(hovCardEl, nav.hover !== nav.sel ? nav.hover : null, nav.cursor, avoid.concat(selR ? [selR] : []));
+    return svg;
+  }
+  /** The keyboard's ring on a domain name (zoomed out, the arrow keys walk the domains). */
+  function drawDomainFocus() {
+    const k = nav.kdom;
+    for (const e of namesEl.children) e.classList.toggle('is-kfocus', k != null && e.dataset.k === String(k));
+  }
+
+  // ── the card ─────────────────────────────────────────────────────────
+  function cardHtml(g, withActions) {
+    const d = D.domains[D.dom[g]];
+    const ref = { domain: d.domain, path: D.path[g] };
+    const li = D.linksIn && D.linksIn[g] >= 0 ? D.linksIn[g] : null;
+    const fl = nav.firstLines.get(refKey(ref.domain, ref.path));
+    let h = '<p class="cst-pcard-title" style="--cst-c:' + d.hex + '">' + esc(shownTitle(g)) + '</p>' +
+      '<p class="cst-pcard-meta">' + esc(W.cardFacts({ domain: d.label, kind: D.kind[g], linksIn: li })) + '</p>' +
+      '<p class="cst-pcard-line">' + (fl === undefined ? '…' : esc(fl || W.NAV.noText)) + '</p>';
+    if (!withActions) return h;
+    h += '<p class="cst-pcard-lit">' + esc(W.linkedLit(nav.nbrs.length)) + '</p><div class="cst-pcard-acts">' +
+      button({ kind: 'secondary', size: 'sm', icon: 'page', label: W.NAV.open, attrs: { 'data-cst-act': 'sel-open' } });
+    if (typeof opts.onAskPage === 'function') {
+      let can = true; try { can = typeof opts.canAsk === 'function' ? opts.canAsk(ref) : true; } catch { can = false; }
+      let price = null; try { price = typeof opts.askPrice === 'function' ? opts.askPrice(ref) : null; } catch { price = null; }
+      if (can === false) h += '</div><p class="cst-pcard-note">' + esc(W.askElsewhere(d.label)) + '</p>';
+      else if (price) { try { h += button({ kind: 'secondary', size: 'sm', label: W.NAV.ask, paid: price, disabled: can === 'busy', attrs: { 'data-cst-act': 'sel-ask', 'data-never-pro': '' } }); } catch { /* no readable price: no button */ } h += '</div>'; }
+      else h += '</div>';
+    } else h += '</div>';
+    return h;
+  }
+  /** The page's first line, read once per page (the reader's own route). */
+  function loadFirstLine(g) {
+    const d = D.domains[D.dom[g]]; const k = refKey(d.domain, D.path[g]);
+    if (nav.firstLines.has(k) || nav.firstLines.has('?' + k)) return;
+    nav.firstLines.set('?' + k, true);
+    getJson(fetchFn, '/api/wiki/' + encodeURIComponent(d.domain) + '/page?path=' + encodeURIComponent(D.path[g])).then((r) => {
+      if (destroyed) return;
+      const body = r.status === 200 && r.data ? String(r.data.body != null ? r.data.body : r.data.content || '') : null;
+      nav.firstLines.set(k, body == null ? '' : firstLine(body));
+      if (nav.hover === g) fillCard(hovCardEl, g, false);
+      if (nav.sel === g) fillCard(selCardEl, g, true);
+      driver.wake();
+    });
+  }
+  function fillCard(el, g, actions) {
+    if (g == null) { el.hidden = true; return; }
+    const keepFocus = el.contains(document.activeElement) ? document.activeElement.getAttribute('data-cst-act') : null;
+    el.innerHTML = cardHtml(g, actions);
+    el.style.setProperty('--cst-c', D.domains[D.dom[g]].hex);
+    el.hidden = false; cardSize.delete(el);
+    if (keepFocus) { const f = el.querySelector('[data-cst-act="' + keepFocus + '"]'); if (f) f.focus({ preventScroll: true }); }
+  }
+  selCardEl.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cst-act]'); if (!b || nav.sel == null) return;
+    const g = nav.sel; const d = D.domains[D.dom[g]]; const ref = { domain: d.domain, path: D.path[g] };
+    if (b.getAttribute('data-cst-act') === 'sel-open' && typeof opts.onPageOpen === 'function') opts.onPageOpen(ref);
+    else if (b.getAttribute('data-cst-act') === 'sel-ask' && typeof opts.onAskPage === 'function' && !b.disabled) opts.onAskPage(ref, D.title[g]);
+  });
+
+  // ── selection (CN-24's one-page case) ────────────────────────────────
+  function announce(t) { liveEl.textContent = ''; liveEl.textContent = t; }
+  function select(g, o) {
+    const x = o || {};
+    if (g == null) { clearSelection(); return; }
+    if (!G || g < 0 || g >= D.N) return;
+    const was = nav.sel;
+    const nb = neighbourhood(g, D.adj);
+    nav.sel = nb.sel; nav.nbrs = nb.nbrs; nav.kbd = !!x.kbd; nav.kdom = null;
+    if (nav.hover === g) { nav.hover = null; nav.hoverNbrs = []; hovCardEl.hidden = true; }
+    applyNavLit(); buildSelLines();
+    if (st.view === 'brain' && was == null) fadeTo(1, MOTION.base * 2);
+    fillCard(selCardEl, g, true); loadFirstLine(g);
+    const d = D.domains[D.dom[g]];
+    announce(W.announcePage({ title: shownTitle(g), domain: d.label, kind: D.kind[g], linksIn: D.linksIn[g] >= 0 ? D.linksIn[g] : null, neighbours: nav.nbrs.length }));
+    driver.wake();
+  }
+  function clearSelection() {
+    if (nav.sel == null) return false;
+    nav.sel = null; nav.nbrs = []; nav.kbd = false;
+    selCardEl.hidden = true;
+    if (G) { applyNavLit(); buildSelLines(); if (st.view === 'brain') fadeTo(0, MOTION.base * 2); }
+    driver.wake();
+    return true;
+  }
+  function setHover(g) {
+    if (g === nav.hover) return;
+    nav.hover = g;
+    nav.hoverNbrs = g != null ? neighbourhood(g, D.adj).nbrs : [];
+    applyNavLit();
+    if (g != null && g !== nav.sel) { fillCard(hovCardEl, g, false); loadFirstLine(g); } else hovCardEl.hidden = true;
+    driver.wake();
+  }
+
+  // ── the camera's moves ───────────────────────────────────────────────
+  /** The point to zoom about: the dot under the cursor (exactly), else where
+   *  the cursor's ray meets the plane through the target facing the camera. */
+  function zoomAnchor(px, py) {
+    const { w, h } = stageRect();
+    const g = pickAt(px, py, false);
+    if (g != null) return posOf(g);
+    const cam = G.camera;
+    const ndc = new THREE.Vector3((px / w) * 2 - 1, -(py / h) * 2 + 1, 0.5).unproject(cam);
+    const dir = ndc.sub(cam.position).normalize();
+    const n = new THREE.Vector3(); cam.getWorldDirection(n);
+    const denom = dir.dot(n);
+    const t = denom > 1e-6 ? G.controls.target.clone().sub(cam.position).dot(n) / denom : 0;
+    const P = cam.position.clone().add(dir.multiplyScalar(Math.max(0, t)));
+    return [P.x, P.y, P.z];
+  }
+  function zoomBy(amount, anchor) {
+    if (!G || tier === 'still') return;
+    timing.flight = null; timing.turnUntil = 0; nav.explored = true;
+    nav.zoom.anchor = anchor || G.controls.target.toArray();
+    nav.zoom.rem += amount;
+    if (reducedNow()) zoomTick(0);
+    driver.wake();
+  }
+  /** One frame of the damped zoom: spend part of what is left. → still zooming? */
+  function zoomTick(dt) {
+    const z = nav.zoom; if (!z.rem || !z.anchor) return false;
+    const k = dampStep(dt || 16, NAV.tauMs, reducedNow());
+    let step = z.rem * k;
+    if (Math.abs(z.rem - step) < 2e-4) step = z.rem;
+    const cam = G.camera; const T = G.controls.target;
+    const dist = cam.position.distanceTo(T);
+    const s = clampZoom(dist, Math.exp(step), NAV.minDist, WORLD * NAV.maxDistWorld);
+    const out = zoomAbout(cam.position.toArray(), T.toArray(), z.anchor, s);
+    cam.position.fromArray(out.pos); T.fromArray(out.target);
+    z.rem -= step;
+    if (Math.abs(Math.log(s) - step) > 1e-9) z.rem = 0; // at a limit: the rest is dropped
+    if (!z.rem) z.anchor = null;
+    return !!z.rem;
+  }
+  function flyCam(target, dist, dur) {
+    const T = new THREE.Vector3().fromArray(target);
+    const dir = G.camera.position.clone().sub(G.controls.target);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 0.4, 1);
+    dir.normalize();
+    flyTo({ pos: T.clone().add(dir.multiplyScalar(dist)), target: T }, dur);
+  }
+  /** Fly to a page (double-click, Enter on a domain's page): it fills the middle, close up. */
+  function flyToPage(g) {
+    if (!G || g == null) return;
+    nav.explored = true; nav.zoom.rem = 0;
+    const d = D.domains[D.dom[g]];
+    const now = G.camera.position.distanceTo(G.controls.target);
+    const dist = Math.min(now, Math.max(28, d.rw * 0.4));
+    nav.focusPage = g;
+    flyCam(posOf(g), dist, MOTION.go);
+  }
+  function flyDomain(k) {
+    const d = D.domains[k]; if (!G || !d) return;
+    nav.explored = true; nav.zoom.rem = 0; nav.focusPage = null; nav.kdom = null;
+    flyCam(d.cw, d.rw * 2.6, MOTION.go);
+  }
+  function flyWide() {
+    if (!G) return;
+    nav.zoom.rem = 0; nav.focusPage = null;
+    flyTo({ pos: galaxyPos(), target: new THREE.Vector3(0, 0, 0) }, MOTION.go);
+  }
+  function whereNow() {
+    if (!G) return { level: 'brain', domain: null };
+    const page = nav.sel != null ? nav.sel : nav.focusPage;
+    return whereAmI({ target: G.controls.target.toArray(), dist: G.camera.position.distanceTo(G.controls.target), wideDist: galaxyPos().length(), domains: D.domains.map((d) => (d.nodes ? { c: d.cw, r: d.rw } : null)), page: page != null ? { domain: D.dom[page] } : null });
+  }
+  /** One level out: the page flown to → its domain → the whole brain. → moved? */
+  function stepBack() {
+    if (!G || tier === 'still') return false;
+    const w0 = whereNow();
+    if (nav.focusPage != null) { const k = D.dom[nav.focusPage]; nav.focusPage = null; flyDomain(k); return true; }
+    if (w0.level === 'domain') { flyWide(); return true; }
+    return false;
+  }
+  /** Esc: the selection first, then one level out. → handled? */
+  function stepOut() {
+    if (clearSelection()) { announce(W.announceLevel(whereNow().level, whereNow().domain != null ? D.domains[whereNow().domain].label : '')); return true; }
+    if (nav.kdom != null) { nav.kdom = null; drawDomainFocus(); return true; }
+    const moved = stepBack();
+    return moved;
+  }
+
+  // ── the breadcrumb and the inset follow the camera ───────────────────
+  function updateWhere() {
+    const w0 = whereNow();
+    nav.where = w0;
+    const page = nav.sel != null ? nav.sel : nav.focusPage;
+    const key = w0.level + ':' + w0.domain + ':' + (page != null ? page : '') + ':' + tier;
+    if (key !== nav.crumbKey) { nav.crumbKey = key; drawNav(); drawInset(); }
+    else if (!insetEl.hidden && G) {
+      const T = G.controls.target; const k2 = Math.round(T.x / 4) + ',' + Math.round(T.z / 4) + ',' + Math.round(G.camera.position.x / 8) + ',' + Math.round(G.camera.position.z / 8);
+      if (k2 !== nav.insetKey) { nav.insetKey = k2; drawInset(); }
+    }
+  }
+  function drawNav() {
+    const show = !!G && tier !== 'still' && tier !== null && D.domains.some((d) => d.nodes);
+    navEl.hidden = !show;
+    if (!show) return;
+    const w0 = nav.where; const page = nav.sel != null ? nav.sel : nav.focusPage;
+    const dk = page != null ? D.dom[page] : w0.domain;
+    const crumbs = breadcrumb({ wholeBrain: W.NAV.wholeBrain, domainLabel: dk != null ? D.domains[dk].label : null, pageTitle: page != null ? shownTitle(page) : null });
+    const focused = crumbsEl.contains(document.activeElement) ? document.activeElement.getAttribute('data-cst-crumb') : null;
+    crumbsEl.innerHTML = crumbs.map((c) => '<li>' + (c.current
+      ? '<span class="cst-crumb" aria-current="location"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + esc(c.key === 'page' ? shortTitle(c.text, 44) : c.text) + '</span>'
+      : '<button type="button" class="cst-crumb" data-cst-crumb="' + c.key + '"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + esc(c.text) + '</button>') + '</li>').join('');
+    crumbsEl.dataset.k = dk != null ? String(dk) : '';
+    if (focused) { const f = crumbsEl.querySelector('[data-cst-crumb="' + focused + '"]'); if (f) f.focus({ preventScroll: true }); }
+    // under the head band (the host's or the stage's own)
+    const s0 = space.getBoundingClientRect(); let top = 12;
+    const host = typeof opts.obstacles === 'function' ? (() => { try { return (opts.obstacles() || []).filter(Boolean); } catch { return []; } })() : [];
+    for (const e of [root.querySelector('.cst-head'), ...host]) {
+      if (!e || e.hidden) continue; const r = e.getBoundingClientRect(); if (!r.height || r.top - s0.top > 24) continue;
+      if (getComputedStyle(e).display === 'none') continue;
+      top = Math.max(top, Math.round(r.bottom - s0.top + 2));
+    }
+    navEl.style.top = top + 'px';
+  }
+  navEl.addEventListener('click', (e) => {
+    const c = e.target.closest('[data-cst-crumb]');
+    if (c) {
+      const k = c.getAttribute('data-cst-crumb');
+      if (k === 'brain') { clearSelection(); nav.kdom = null; flyWide(); }
+      else if (k === 'domain') { const dk = Number(crumbsEl.dataset.k); clearSelection(); if (Number.isInteger(dk)) flyDomain(dk); }
+      return;
+    }
+    const z = e.target.closest('[data-cst-act]');
+    if (z && G) zoomBy(z.getAttribute('data-cst-act') === 'zoom-in' ? -0.35 : 0.35);
+  });
+
+  // ── picking ──────────────────────────────────────────────────────────
+  /** The page at stage point (px, py): a title box first, else the nearest
+   *  dot within NAV.pickPx (lit pages win a close call). null for none. */
+  function pickAt(px, py, boxes = true) {
+    if (!G || !D.N) return null;
+    const { w, h } = stageRect();
+    if (boxes) for (const pl of nav.placed) if (px >= pl.bx && px <= pl.bx + pl.w && py >= pl.by && py <= pl.by + pl.h) return pl.id;
+    const p = projectAll(G.camera, w, h);
+    let best = null; let bd = Infinity;
+    for (let g = 0; g < D.N; g++) {
+      if (!(p.depth[g] > 0)) continue;
+      const dx = p.sx[g] - px; if (dx > NAV.pickPx || dx < -NAV.pickPx) continue;
+      const dy = p.sy[g] - py; if (dy > NAV.pickPx || dy < -NAV.pickPx) continue;
+      const dd = Math.hypot(dx, dy) - G.lit[g] * 3;
+      if (dd < bd) { bd = dd; best = g; }
+    }
+    return best != null && bd <= NAV.pickPx ? best : null;
+  }
+  const local = (e) => { const r = space.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 
   // ── the still drawing (tier still, or a domain still being arranged) ───
   function useStillView() {
@@ -1013,7 +1464,8 @@ export async function mountStage(el, o) {
     root.setAttribute('data-view', st.view);
     root.toggleAttribute('data-streaming', st.streaming);
     canvas.hidden = tier === 'still' || tier === null;
-    drawHead(); drawLegend(); drawInset(); syncBadges(); drawStill();
+    drawHead(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav();
+    if (tier === 'still' || !G) { navLabelsEl.textContent = ''; labelPool.length = 0; marksSvg.innerHTML = ''; hovCardEl.hidden = true; selCardEl.hidden = true; }
     driver.wake();
   }
 
@@ -1024,8 +1476,13 @@ export async function mountStage(el, o) {
     if (G) { G.flare.fill(-100); G.flareAttr.needsUpdate = true; }
     timing.framed = false;
   }
+  function resetNav() {
+    nav.sel = null; nav.nbrs = []; nav.focusPage = null; nav.kdom = null; nav.kbd = false; nav.explored = false; nav.zoom.rem = 0; nav.zoom.anchor = null;
+    selCardEl.hidden = true;
+    if (G) buildSelLines();
+  }
   function showBrain() {
-    st.view = 'brain'; st.streaming = false; st.domain = null; resetAnswer();
+    st.view = 'brain'; st.streaming = false; st.domain = null; resetAnswer(); resetNav();
     if (G) { applyLit(-1); fadeTo(0, 1400); flyTo({ pos: galaxyPos(), target: new THREE.Vector3(0, 0, 0) }, 2000); if (!reducedNow()) { timing.turnUntil = performance.now() + 8000; driver.wake(400); } }
     paint();
     refreshIfStale();
@@ -1033,7 +1490,7 @@ export async function mountStage(el, o) {
   function beginAnswer(a) {
     const x = a || {};
     st.view = 'answer'; st.streaming = true; st.domain = x.domain ? String(x.domain) : null; st.question = String(x.question || '');
-    resetAnswer(); timing.turnUntil = 0;
+    resetAnswer(); resetNav(); timing.turnUntil = 0;
     // an answer from the record: the server kept how many pages it read, not which
     if (Number.isInteger(x.readCount) && x.readCount >= 0) st.readCount = x.readCount;
     // a finished answer shown again: no opening frame either — the settle's fit is the one move
@@ -1112,7 +1569,7 @@ export async function mountStage(el, o) {
   }
   function connect(arg) {
     const steps = Array.isArray(arg) ? arg : arg && Array.isArray(arg.steps) ? arg.steps : [];
-    st.view = 'connect'; st.streaming = false; resetAnswer();
+    st.view = 'connect'; st.streaming = false; resetAnswer(); resetNav();
     st.steps = steps.filter((s) => s && s.domain && s.path).map((s) => ({ domain: String(s.domain), path: String(s.path), title: String(s.title || s.path), kind: s.kind || 'other' }));
     st.bridgeAt = arg && Array.isArray(arg.bridgeAt) ? arg.bridgeAt.slice() : [];
     if (st.steps.length) st.domain = st.steps[0].domain;
@@ -1171,7 +1628,7 @@ export async function mountStage(el, o) {
       G.camera.aspect = w / h; G.camera.updateProjectionMatrix();
       G.U.uScale.value = h * dpr * 0.9;
     }
-    drawStill();
+    drawStill(); drawNav();
     driver.wake();
   }
   function destroy() {
@@ -1183,35 +1640,83 @@ export async function mountStage(el, o) {
     root.remove();
   }
 
-  // ── keyboard, pointer ──────────────────────────────────────────────────
+  // ── keyboard, pointer (CN-23) ─────────────────────────────────────────
+  // Arrow keys walk the named dots on screen (the domain names when zoomed
+  // out); Enter opens the page (or flies into the domain); Esc steps back
+  // (the selection first); Shift + arrows turn the map; + and − zoom; 0 is
+  // the whole brain.
+  function keyTargets() {
+    const pages = nav.placed.map((pl) => ({ id: 'p' + pl.id, g: pl.id, x: pl.x, y: pl.y }));
+    if (pages.length) return pages;
+    return (nav.names || []).filter((n) => !n.hidden).map((n) => ({ id: 'd' + n.k, k: n.k, x: n.x, y: n.y }));
+  }
+  function keyFrom() {
+    const { w, h } = stageRect();
+    if (nav.sel != null && proj.depth && proj.depth[nav.sel] > 0) return { x: proj.sx[nav.sel], y: proj.sy[nav.sel] };
+    if (nav.kdom != null) { const n = (nav.names || []).find((x) => x.k === nav.kdom); if (n) return n; }
+    return { x: w / 2 - 1, y: h / 2 - 1 };
+  }
   space.addEventListener('keydown', (e) => {
-    if (e.target !== space || !G) return;
+    if (e.target !== space || !G || e.defaultPrevented) return;
     const c = G.controls; const off = G.camera.position.clone().sub(c.target);
-    const rot = (axis, a) => { off.applyAxisAngle(axis, a); G.camera.position.copy(c.target).add(off); userMoved(); };
-    if (e.key === 'ArrowLeft') rot(new THREE.Vector3(0, 1, 0), 0.12);
-    else if (e.key === 'ArrowRight') rot(new THREE.Vector3(0, 1, 0), -0.12);
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { const ax = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), off).normalize(); rot(ax, e.key === 'ArrowUp' ? -0.1 : 0.1); }
-    else if (e.key === '+' || e.key === '=') { G.camera.position.copy(c.target).add(off.multiplyScalar(0.85)); userMoved(); }
-    else if (e.key === '-' || e.key === '_') { G.camera.position.copy(c.target).add(off.multiplyScalar(1.18)); userMoved(); }
+    const rot = (axis, a) => { timing.flight = null; off.applyAxisAngle(axis, a); G.camera.position.copy(c.target).add(off); nav.explored = true; userMoved(); };
+    const arrow = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.key];
+    if (arrow && e.shiftKey) {
+      if (arrow === 'left') rot(new THREE.Vector3(0, 1, 0), 0.12);
+      else if (arrow === 'right') rot(new THREE.Vector3(0, 1, 0), -0.12);
+      else { const ax = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), off).normalize(); rot(ax, arrow === 'up' ? -0.1 : 0.1); }
+    } else if (arrow) {
+      const from = keyFrom(); const ts = keyTargets().filter((t) => !(t.g != null && t.g === nav.sel) && !(t.k != null && t.k === nav.kdom));
+      const t = (nav.sel == null && nav.kdom == null)
+        ? ts.slice().sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y))[0]
+        : nextInDirection(from, arrow, ts);
+      if (t && t.g != null) { nav.explored = true; select(t.g, { kbd: true }); }
+      else if (t && t.k != null) { nav.kdom = t.k; drawDomainFocus(); const d = D.domains[t.k]; announce(W.announceDomain(d.label, d.count)); }
+    } else if (e.key === 'Enter') {
+      if (nav.sel != null && typeof opts.onPageOpen === 'function') { const d = D.domains[D.dom[nav.sel]]; opts.onPageOpen({ domain: d.domain, path: D.path[nav.sel] }); }
+      else if (nav.kdom != null) { const k = nav.kdom; flyDomain(k); announce(W.announceLevel('domain', D.domains[k].label)); }
+      else return;
+    } else if (e.key === 'Escape') {
+      if (!stepOut()) return;
+    } else if (e.key === '+' || e.key === '=') zoomBy(-0.3);
+    else if (e.key === '-' || e.key === '_') zoomBy(0.3);
     else if (e.key === '0') showBrain();
     else return;
-    e.preventDefault(); timing.flight = null;
+    e.preventDefault();
+    driver.wake();
   });
-  let down = null;
-  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; timing.flight = null; userMoved(); });
-  canvas.addEventListener('wheel', () => { timing.flight = null; userMoved(); }, { passive: true });
+  let down = null; let hoverRaf = 0;
+  // a press on the map focuses it (the drag handler prevents the default focus), so Esc and the arrow keys work after a click
+  canvas.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, e.button]; timing.flight = null; nav.zoom.rem = 0; if (document.activeElement !== space) space.focus({ preventScroll: true }); userMoved(); });
+  canvas.addEventListener('wheel', (e) => {
+    if (!G || tier === 'still') return;
+    e.preventDefault();
+    const [x, y] = local(e);
+    zoomBy(wheelAmount(e.deltaY, e.deltaMode, e.ctrlKey), zoomAnchor(x, y));
+    userMoved();
+  }, { passive: false });
+  canvas.addEventListener('pointermove', (e) => {
+    nav.cursor = (() => { const [x, y] = local(e); return { x, y }; })();
+    if (e.buttons || !G) return;
+    if (hoverRaf) return;
+    hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; if (destroyed || !nav.cursor) return; setHover(pickAt(nav.cursor.x, nav.cursor.y)); });
+  });
+  canvas.addEventListener('pointerleave', () => { nav.cursor = null; if (hoverRaf) { cancelAnimationFrame(hoverRaf); hoverRaf = 0; } setHover(null); });
   canvas.addEventListener('pointerup', (e) => {
-    if (!down || !G || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 4) return;
-    const r = canvas.getBoundingClientRect(); const { w, h } = stageRect();
-    // the nearest lit page within 12 px, else any page within 6 px
-    let best = null; let bd = Infinity;
-    for (let g = 0; g < D.N; g++) {
-      const lv = G.lit[g]; if (lv <= 0 && D.N > 20000) continue;
-      const p = project(g, G.camera, w, h); if (!p.vis) continue;
-      const dd = Math.hypot(p.x - (e.clientX - r.left), p.y - (e.clientY - r.top)) - lv * 6;
-      if (dd < bd) { bd = dd; best = g; }
-    }
-    if (best != null && bd < 8 && typeof opts.onPageOpen === 'function') opts.onPageOpen({ domain: D.domains[D.dom[best]].domain, path: D.path[best] });
+    const d0 = down; down = null;
+    if (!d0 || !G || d0[2] !== 0 || Math.hypot(e.clientX - d0[0], e.clientY - d0[1]) > NAV.clickPx) return;
+    const [x, y] = local(e);
+    const g = pickAt(x, y);
+    // a click SELECTS a page (its links lit, a card with Open); a click on
+    // empty space clears the selection (CN-24 may keep it: one line here)
+    if (g != null) { nav.explored = true; select(g); } else clearSelection();
+  });
+  canvas.addEventListener('dblclick', (e) => {
+    if (!G) return;
+    e.preventDefault();
+    const [x, y] = local(e);
+    const g = pickAt(x, y);
+    if (g != null) { select(g); flyToPage(g); } else stepBack();
   });
   const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => resize()) : null;
   if (ro) ro.observe(space);
@@ -1224,6 +1729,11 @@ export async function mountStage(el, o) {
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
     showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, setDisplay, pageList, refresh,
+    /** CN-23: select a page ({domain, path}; null clears), fly to one, step out (Esc). */
+    select: (ref) => { if (ref == null) { clearSelection(); return true; } const g = giOf(ref); if (g == null) return false; select(g); return true; },
+    flyTo: (ref) => { const g = giOf(ref); if (g == null) return false; select(g); flyToPage(g); return true; },
+    stepOut: () => stepOut(),
+    get selection() { return nav.sel == null ? null : { domain: D.domains[D.dom[nav.sel]].domain, path: D.path[nav.sel], neighbours: nav.nbrs.map((g) => ({ domain: D.domains[D.dom[g]].domain, path: D.path[g] })) }; },
     get tier() { return tier; },
     get tierReason() { return tierReason; },
     /** Measuring stick for tests and the e2e (no screen words): frames drawn,
@@ -1234,6 +1744,19 @@ export async function mountStage(el, o) {
         probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming, moves, lastFit,
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
+        nav: {
+          level: nav.where.level, domain: nav.where.domain != null && D.domains[nav.where.domain] ? D.domains[nav.where.domain].domain : null,
+          sel: nav.sel, nbrs: nav.nbrs.slice(), hover: nav.hover, focusPage: nav.focusPage, zooming: !!nav.zoom.rem, explored: nav.explored,
+          labels: nav.placed.map((p) => ({ g: p.id, title: shownTitle(p.id), x: p.x, y: p.y, box: [p.bx, p.by, p.w, p.h], leader: p.leader })),
+          lit: G ? [...G.lit.keys()].filter((g) => G.lit[g] > 0) : [],
+          target: G ? G.controls.target.toArray() : null,
+          /** a page's dot on screen now (a test's measuring stick) */
+          /** the camera's distance to a page ({domain, path}) or to a point [x, y, z] */
+          dist: (r) => { if (!G) return null; if (Array.isArray(r)) return G.camera.position.distanceTo(new THREE.Vector3().fromArray(r)); const g = giOf(r); return g == null ? null : G.camera.position.distanceTo(new THREE.Vector3().fromArray(posOf(g))); },
+          /** the share of titles semantic zoom allows at this page's depth (navigate.js labelAllowance) */
+          allowance: (r) => { const g = giOf(r); if (g == null || !G) return null; const dep = G.camera.position.distanceTo(new THREE.Vector3().fromArray(posOf(g))); return labelAllowance(D.domains[D.dom[g]].rw * pxPerUnit(dep, G.camera.fov, stageRect().h)); },
+          screen: (ref) => { const g = giOf(ref); if (g == null || !G) return null; const { w, h } = stageRect(); const p = project(g, G.camera, w, h); return p.vis ? [p.x, p.y] : null; },
+        },
       };
     },
   };

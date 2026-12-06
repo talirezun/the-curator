@@ -4447,6 +4447,40 @@ version is shown from its citations.
 every page a dot in its domain's colour, every link a faint line — in Full and in Light; an answer's
 pages and links stand out clearly above it.
 
+#### Moving around the map
+
+The map is a place to explore, not only a picture of the answer. It works the same in Simple and
+Pro, with or without an answer lit.
+
+| You do | The map does |
+|---|---|
+| **Drag** | turns the map around what you look at |
+| **Right-drag** or **Shift-drag** (two fingers on a trackpad) | moves it sideways |
+| **Scroll** or **pinch** | zooms toward the point under the pointer — that point stays where it is, so you zoom *into* what you point at |
+| **Point at a dot** | a card beside it: the page's title, its domain, its type, *"linked from N pages"* (how many pages link **to** it — the Domain page's number) and its first line; the pages it links with glow faintly |
+| **Click a dot** (or its title) | picks the page: it gets a white ring, the pages one link away light up with their titles and lines to it, everything else dims; its card offers **Open** (the reader) and **Ask about this page · ≈ $x** — an ordinary question about it, priced on the button like any answer (a page in another domain says *"Ask reads one domain at a time"* instead). A click on empty space puts it back |
+| **Double-click a dot** | flies to it, close up |
+| **Double-click empty space** or **Esc** | steps back: first the page you picked, then one level out (page → its domain → the whole brain) |
+| **− / +** beside the breadcrumb | zoom without a wheel |
+
+**Titles appear as you come closer.** Zoomed out you see only the domain names; as a domain fills
+the view its most linked-to pages get a title; close up every page in view does, as long as it fits.
+Each title is a small box joined to its dot by a short line, edged in its domain's colour, and two
+titles never overlap — one that does not fit waits until you come closer (point at the dot to read
+it). An answer's numbers and their titles always come first.
+
+**Where you are.** A breadcrumb under the map's head says **Whole brain › Fermentation › Wild Miso**;
+press a step to go back to it. The small whole-brain picture in the corner shows where the camera is
+and which way it looks.
+
+**Keyboard.** With the map focused (Tab to it): the **arrow keys** move between the named dots on
+screen (zoomed out, between the domains), **Enter** opens the page (or goes into the domain), **Esc**
+steps back, **Shift + arrow keys** turn the map, **+ / −** zoom, **0** shows the whole brain. A
+screen reader hears each page's title, domain, type and links as you reach it.
+
+Picking a page never changes an answer's numbers or its Sources. With *reduce motion* set on your
+computer, zooms and flights are instant cuts. The map still draws only while something moves.
+
 **Simple and Pro.** Pro adds data, never a warning: each source's type and file, *"linked from N
 pages"* (how many other pages link **to** it — the same number the Domain page shows), and an
 **Also read** line naming the pages read but not quoted (for answers asked in this session). Pro's

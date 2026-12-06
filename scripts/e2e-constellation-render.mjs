@@ -234,7 +234,7 @@ async function freeAreaCheck(page) {
  *  30 px neighbourhood is left out of the RESTING reading (the lit answer). */
 async function canvasLight(page, { lit = [], avoid = [] } = {}) {
   const box = await page.evaluate(() => {
-    document.querySelectorAll('.cst-names, .cst-titles, .cst-badges, .cst-leaders, .cst-rings, .cst-legend, .cst-inset, .cst-head').forEach((e) => { e.dataset.cn22 = e.style.visibility; e.style.visibility = 'hidden'; });
+    document.querySelectorAll('.cst-names, .cst-titles, .cst-badges, .cst-leaders, .cst-rings, .cst-legend, .cst-inset, .cst-head, .cst-navlabels, .cst-marks, .cst-nav, .cst-pcard').forEach((e) => { e.dataset.cn22 = e.style.visibility; e.style.visibility = 'hidden'; });
     const r = document.querySelector('.cst-space').getBoundingClientRect();
     return { x: r.left, y: r.top, w: r.width, h: r.height };
   });
@@ -515,11 +515,11 @@ try {
     if (g.tier !== 'still') {
       step('★ CN-20 (' + g.tier + '): no title over a title, a number, a line or a domain name', g.faults === 0, g);
       step('★ CN-20 (' + g.tier + '): the fit still holds — no number held at an edge, all in the free area', ...(await freeAreaCheck(mp)));
-      // frame times while the person turns the map (arrow keys), measured by rAF time stamps
+      // frame times while the person turns the map (Shift + arrow keys; CN-23: plain arrows walk the named dots), measured by rAF time stamps
       const ft = await mp.evaluate(async () => {
         const sp = document.querySelector('.cst-space'); sp.focus();
         const ts = []; let on = true; const tick = (t) => { ts.push(t); if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
-        for (let i = 0; i < 30; i++) { sp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await new Promise((r) => setTimeout(r, 50)); }
+        for (let i = 0; i < 30; i++) { sp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', shiftKey: true, bubbles: true })); await new Promise((r) => setTimeout(r, 50)); }
         on = false;
         const d = []; for (let i = 1; i < ts.length; i++) d.push(ts[i] - ts[i - 1]);
         d.sort((a, b) => a - b);

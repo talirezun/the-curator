@@ -28,8 +28,10 @@
  */
 
 /** The motion vocabulary (P7-12): two short steps, plus the Map's one long
- *  flight (bend B5: it spans the real wait from retrieval to the first words). */
-export const MOTION = Object.freeze({ fast: 120, base: 180, flight: 2600, flare: 2500, trace: 900 });
+ *  flight (bend B5: it spans the real wait from retrieval to the first words),
+ *  and `go` (CN-23): a move the person asked for — a double-click on a page,
+ *  a step back, a breadcrumb — short enough to never make them wait. */
+export const MOTION = Object.freeze({ fast: 120, base: 180, go: 650, flight: 2600, flare: 2500, trace: 900 });
 
 /** Cubic ease in-out, x in [0, 1]. Pure. */
 export function ease(x) {

@@ -24,7 +24,7 @@ export const TIER_LINE = 'Running lighter on this computer';
 export const ARRANGING = 'Arranging your map…';
 export const UNLINKED = 'not linked to the other quoted pages';
 export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Sources';
-export const VIEW_LABEL = 'The map: arrow keys turn it, plus and minus zoom, 0 shows the whole brain';
+export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 shows the whole brain';
 export const BUTTONS = Object.freeze({
   connect: 'Connect two notes',
   wholeBrain: 'Whole brain',
@@ -84,6 +84,52 @@ export function cardMeta(o) {
   const x = o || {};
   const kind = ['entity', 'concept', 'summary'].includes(x.kind) ? x.kind : 'page';
   return kind + (Number.isInteger(x.linksIn) && x.linksIn >= 0 ? ' · ' + linkedFrom(x.linksIn) : '');
+}
+
+/** MOVING AROUND THE MAP (CN-23): the breadcrumb, the zoom buttons, the
+ *  page card and what a screen reader hears. "linked from N pages" is the
+ *  layout's linksIn (linkedFrom), never a page's neighbours. */
+export const NAV = Object.freeze({
+  where: 'Where you are on the map',
+  wholeBrain: 'Whole brain',
+  tools: 'Map tools',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  open: 'Open',
+  ask: 'Ask about this page',
+  card: 'The page you picked on the map',
+  noText: 'No text on this page yet',
+});
+/** The card's facts line: "Fermentation · concept · linked from 12 pages". */
+export function cardFacts(o) {
+  const x = o || {};
+  return (x.domain ? String(x.domain) + ' · ' : '') + cardMeta({ kind: x.kind, linksIn: x.linksIn });
+}
+/** The card's line under the facts when the page is selected: how many pages are lit with it. */
+export function linkedLit(count) {
+  const k = Math.max(0, Math.round(+count || 0));
+  return k ? plural(k, 'linked page', 'linked pages') + ' lit with it' : 'no links to other pages';
+}
+/** Ask reads one domain at a time: a page in another domain says so instead of the button. */
+export function askElsewhere(domainLabel) {
+  return 'Ask reads one domain at a time · this page is in ' + String(domainLabel || 'another domain');
+}
+/** The ordinary Ask that "Ask about this page" sends (no new money path). */
+export function pageQuestion(title) {
+  return 'What do my notes say about “' + String(title || '') + '”, and how does it connect to the pages it links to?';
+}
+/** What a screen reader hears when the arrow keys reach a page or a domain. */
+export function announcePage(o) {
+  const x = o || {};
+  return String(x.title || '') + ' · ' + cardFacts(x) + ' · ' + linkedLit(x.neighbours) + '. Enter opens it, Esc steps back.';
+}
+export function announceDomain(label, pages) {
+  return String(label || '') + ' · ' + plural(pages, 'page', 'pages') + '. Enter goes there.';
+}
+export function announceLevel(level, label) {
+  if (level === 'domain') return 'In ' + String(label || 'the domain');
+  if (level === 'brain') return 'The whole brain';
+  return '';
 }
 
 /** CONNECT (CN-5, CN-6): free, local, worked out from the links. */
@@ -308,6 +354,8 @@ export function allScreenWords() {
     linkedFrom(135), linkedFrom(1), labelsLimited(12, 46), andMore(34), ...Object.values(HISTORY), historyItem(2, 'What do my notes say?'), titleOnlyWords(1), titleOnlyWords(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
     ...['battery', 'software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
     ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),
-    ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }));
+    ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }),
+    ...Object.values(NAV), cardFacts({ domain: 'Fermentation', kind: 'concept', linksIn: 12 }), linkedLit(0), linkedLit(1), linkedLit(7), askElsewhere('Ocean Science'), pageQuestion('Wild Miso'),
+    announcePage({ title: 'Wild Miso', domain: 'Fermentation', kind: 'entity', linksIn: 3, neighbours: 5 }), announceDomain('Fermentation', 1500), announceLevel('domain', 'Fermentation'), announceLevel('brain'));
   return out;
 }

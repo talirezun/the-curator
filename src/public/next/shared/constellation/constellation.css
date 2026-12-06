@@ -169,3 +169,68 @@
    number and title show on pointer or keyboard focus (it is in Sources too) */
 .cst-badge.is-compact { width: 12px; height: 12px; margin: 4px 0 0 4px; font-size: 0; line-height: 12px; }
 .cst-badge.is-compact:hover, .cst-badge.is-compact:focus-visible { width: 20px; height: 20px; margin: 0; font-size: var(--text-xs); line-height: 20px; z-index: 2; }
+
+/* CN-23 — moving around the map. The titles of semantic zoom: small boxes
+   joined to their dot by a leader, the domain's colour on the box's edge. */
+.cst-navlabels, .cst-marks { position: absolute; inset: 0; pointer-events: none; }
+.cst-marks-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.cst-navlabel {
+  position: absolute; left: 0; top: 0; height: 20px; max-width: 280px; padding: 0 6px 0 5px;
+  border-radius: var(--radius-xs); border-left: 3px solid var(--cst-c, var(--ink-200));
+  background: var(--cst-veil); color: var(--cst-ink-2);
+  font-family: var(--font-sans); font-size: var(--text-sm); line-height: 20px; white-space: nowrap; overflow: hidden;
+}
+.cst-navlabel[hidden] { display: none; }
+.cst-navlabel.is-near { color: var(--cst-ink); }
+.cst-navlabel.is-dim { opacity: 0.45; }
+.cst-navlabel.is-sel { color: var(--cst-ink); font-weight: var(--weight-semibold); box-shadow: 0 0 0 1px var(--ink-50); }
+.cst-navlabel.is-kfocus { box-shadow: 0 0 0 2px var(--border-focus); }
+.cst-marks-svg .cst-nav-leader { stroke: var(--cst-c, var(--cst-line)); stroke-opacity: 0.7; stroke-width: 1; }
+.cst-marks-svg .cst-card-leader { stroke: var(--cst-ink-2); stroke-opacity: 0.8; stroke-width: 1; }
+.cst-marks-svg .cst-selring { fill: none; stroke: var(--ink-50); stroke-width: 2; }
+.cst-marks-svg .cst-kring { fill: none; stroke: var(--border-focus); stroke-width: 2; }
+.cst-marks-svg .cst-hovring { fill: none; stroke: var(--cst-ink-2); stroke-width: 1.2; }
+.cst-name.is-kfocus { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); opacity: 1; }
+.cst-live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* the breadcrumb bar: "Whole brain › Domain › Page", the zoom buttons; the
+   empty tools slot is CN-24's Move · Select */
+.cst-nav {
+  position: absolute; left: var(--space-4); top: 12px; z-index: 2; max-width: calc(100% - 260px);
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: 2px 4px 2px var(--space-2); border-radius: var(--radius-md);
+  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 10%, transparent);
+}
+.cst-nav[hidden], .cst-tools[hidden] { display: none; }
+.cst-crumbs { display: flex; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none; min-width: 0; overflow: hidden; }
+.cst-crumbs li { display: inline-flex; align-items: center; min-width: 0; font-size: var(--text-sm); color: var(--cst-ink-2); }
+.cst-crumbs li + li::before { content: '›'; padding: 0 6px; color: var(--cst-ink-3); }
+.cst-crumb { padding: 2px 4px; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.cst-crumb { cursor: pointer; color: var(--cst-ink-2); }
+button.cst-crumb:hover { color: var(--cst-ink); background: color-mix(in srgb, var(--cst-ink) 8%, transparent); }
+button.cst-crumb:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 1px; }
+.cst-crumb[style*="--cst-c"] { box-shadow: inset 3px 0 0 var(--cst-c); padding-left: 8px; }
+span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
+.cst-zoom { display: inline-flex; gap: 4px; }
+
+/* the page card (hover: facts only; selection: Open · Ask about this page) */
+.cst-pcard {
+  position: absolute; left: 0; top: 0; z-index: 3; width: 268px;
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
+  background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 16%, transparent);
+  border-left: 3px solid var(--cst-c, var(--ink-200));
+  box-shadow: var(--shadow-pop); color: var(--cst-ink); font-size: var(--text-sm); line-height: 1.5;
+}
+.cst-hovcard { pointer-events: none; }
+.cst-pcard[hidden] { display: none; }
+.cst-pcard p { margin: 0 0 var(--space-1); }
+.cst-pcard-title { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.cst-pcard-meta { color: var(--cst-ink-2); }
+.cst-pcard-line { color: var(--cst-ink-2); }
+.cst-pcard-lit, .cst-pcard-note { color: var(--cst-ink-3); }
+.cst-pcard p.cst-pcard-note { margin: var(--space-2) 0 0; }
+.cst-pcard-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.cst-inset-cam { fill: var(--ink-50); fill-opacity: 0.85; }
+.cst-inset-target { fill: var(--ink-50); }
+.cst-canvas { cursor: grab; }
+.cst-canvas:active { cursor: grabbing; }

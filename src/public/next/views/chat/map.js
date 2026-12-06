@@ -288,6 +288,15 @@ export function createMapController(deps) {
         head: false,
         obstacles: () => (el ? [el.querySelector('.chp-map-head'), el.querySelector('.chp-map-panel'), el.querySelector('.chp-map-tip:not([hidden])')] : []),
         card: () => pro(),
+        // CN-23: a page picked on the map → an ordinary Ask about it, priced
+        // on the card's button with the composer's own estimate (no new money
+        // path); Ask reads one domain at a time, so a page elsewhere says so
+        onAskPage: typeof d.askText === 'function' ? (ref, title) => { if (full) setFull(false); d.askText(W.pageQuestion(title)); } : undefined,
+        askPrice: () => {
+          const range = typeof d.priceRange === 'function' ? d.priceRange() : null;
+          return range === 'free' ? { usd: 0 } : range && typeof range === 'object' ? { low: range.low, high: range.high } : null;
+        },
+        canAsk: (ref) => (ref && ref.domain !== domainNow() ? false : state.sending ? 'busy' : true),
         onTierChange: (t, why, info) => {
           tierReason = info && typeof info.reasonKey === 'string' ? info.reasonKey : tierReason;
           if (t === tier) { paintHead(); return; }
@@ -885,8 +894,15 @@ export function createMapController(deps) {
   }
   /** Esc leaves full screen — but never while the reader (or another overlay) is up: it closes first. */
   function onKey(e) {
-    if (e.key !== 'Escape' || !open || !full || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || !open || e.defaultPrevented) return;
     if (document.querySelector('.reader-scrim.open, .cur-drawer[open], dialog[open], [aria-modal="true"]')) return;
+    // CN-23: on the map, Esc steps back first (the selection, then one level
+    // out); only at the top does it leave full screen
+    if (stage && el && el.contains(e.target) && typeof stage.stepOut === 'function') {
+      let handled = false; try { handled = !!stage.stepOut(); } catch { handled = false; }
+      if (handled) { e.preventDefault(); return; }
+    }
+    if (!full) return;
     e.preventDefault();
     setFull(false);
   }

@@ -301,3 +301,94 @@ export function edgePlace(p, w, h, obs) {
   }
   return leader ? { x, y, leader } : null;
 }
+
+/**
+ * placeNavLabels(o) — THE TITLES OF SEMANTIC ZOOM (CN-23, 2026-12-06). PURE.
+ * Each title is a small box joined to its dot by a leader line, placed in one
+ * of eight spots around the dot (right, left, the four diagonals, above,
+ * below; the previous spot first, so titles do not shuffle while the map
+ * moves). A box never overlaps another box, a reserved rect (the answer's
+ * numbers and titles, the domain names, the panels), any other titled dot,
+ * the window's edge, or a reserved line (the answer's links); its leader
+ * never runs through another box. A title with no free spot is simply not
+ * drawn (its dot stays; the card says the title on hover or focus). At most
+ * `budget` titles. A uniform grid keeps it linear in practice.
+ *   o = { cands: [{ id, x, y, w, h }] in PRIORITY order, reserved: [rects],
+ *         lines: [[x1,y1,x2,y2]], width, height, budget, prev: { [id]: spot }, margin }
+ * → { placed: [{ id, x, y, bx, by, w, h, spot, leader: [x1,y1,x2,y2] }], prev, skipped }
+ */
+export const NAV_LEADER_PX = 12;
+export function placeNavLabels(o) {
+  const opt = o || {};
+  const W = +opt.width || 0; const H = +opt.height || 0; const m = opt.margin == null ? 4 : +opt.margin;
+  const budget = Number.isInteger(opt.budget) ? opt.budget : 40;
+  const lines = (opt.lines || []).filter((l) => Array.isArray(l) && l.length === 4);
+  const prevIn = opt.prev || {};
+  const CELL = 64;
+  const grid = new Map();
+  const key = (cx, cy) => cx + ',' + cy;
+  const add = (r) => {
+    for (let cx = Math.floor(r.x0 / CELL); cx <= Math.floor(r.x1 / CELL); cx++) for (let cy = Math.floor(r.y0 / CELL); cy <= Math.floor(r.y1 / CELL); cy++) {
+      const k = key(cx, cy); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(r);
+    }
+  };
+  const hits = (r) => {
+    for (let cx = Math.floor(r.x0 / CELL); cx <= Math.floor(r.x1 / CELL); cx++) for (let cy = Math.floor(r.y0 / CELL); cy <= Math.floor(r.y1 / CELL); cy++) {
+      const list = grid.get(key(cx, cy)); if (!list) continue;
+      for (const b of list) if (rectsOverlap(r, b)) return true;
+    }
+    return false;
+  };
+  for (const r of opt.reserved || []) if (r && isFinite(r.x0)) add(r);
+  const cands = (opt.cands || []).filter((c) => c && isFinite(c.x) && isFinite(c.y) && c.w > 0 && c.h > 0);
+  // every candidate's dot is kept clear of other titles once it is titled
+  const placed = []; const boxes = []; const prev = {}; let skipped = 0;
+  const L = NAV_LEADER_PX;
+  for (const c of cands) {
+    if (placed.length >= budget) { skipped++; continue; }
+    const { w, h } = c;
+    const spots = [
+      [c.x + L, c.y - h / 2], [c.x - L - w, c.y - h / 2],
+      [c.x + L * 0.7, c.y - L * 0.7 - h], [c.x + L * 0.7, c.y + L * 0.7], [c.x - L * 0.7 - w, c.y - L * 0.7 - h], [c.x - L * 0.7 - w, c.y + L * 0.7],
+      [c.x - w / 2, c.y - L - h], [c.x - w / 2, c.y + L],
+    ];
+    const order = spots.map((_, i) => i);
+    const p = prevIn[c.id];
+    if (Number.isInteger(p) && p >= 0 && p < spots.length) { order.splice(order.indexOf(p), 1); order.unshift(p); }
+    const dot = sq(c.x, c.y, DOT_PX);
+    if (hits(dot)) { skipped++; continue; } // its dot is under another title or a reserved mark
+    let got = null;
+    for (const si of order) {
+      const [x0, y0] = spots[si];
+      const r = { x0, y0, x1: x0 + w, y1: y0 + h };
+      if (r.x0 < m || r.y0 < m || r.x1 > W - m || r.y1 > H - m) continue;
+      if (hits(r)) continue;
+      if (lines.some((l) => segmentHitsRect(l[0], l[1], l[2], l[3], r))) continue;
+      const [ex, ey] = nearestOnRect(c.x, c.y, r);
+      if (boxes.some((b) => segmentHitsRect(c.x, c.y, ex, ey, b))) continue;
+      got = { r, si, leader: [c.x, c.y, ex, ey] };
+      break;
+    }
+    if (!got) { skipped++; continue; }
+    add(got.r); add(dot); boxes.push(got.r);
+    prev[c.id] = got.si;
+    placed.push({ id: c.id, x: c.x, y: c.y, bx: got.r.x0, by: got.r.y0, w, h, spot: got.si, leader: got.leader });
+  }
+  return { placed, prev, skipped };
+}
+
+/** Every overlap the nav labels must never have, for tests: [{ kind, a, b }]. */
+export function navLabelFaults(placed, reserved) {
+  const out = [];
+  const box = (p) => ({ x0: p.bx, y0: p.by, x1: p.bx + p.w, y1: p.by + p.h });
+  for (let i = 0; i < placed.length; i++) {
+    const a = box(placed[i]);
+    for (let j = i + 1; j < placed.length; j++) {
+      if (rectsOverlap(a, box(placed[j]))) out.push({ kind: 'title-title', a: placed[i].id, b: placed[j].id });
+      if (rectsOverlap(a, sq(placed[j].x, placed[j].y, DOT_PX))) out.push({ kind: 'title-dot', a: placed[i].id, b: placed[j].id });
+      if (rectsOverlap(box(placed[j]), sq(placed[i].x, placed[i].y, DOT_PX))) out.push({ kind: 'title-dot', a: placed[j].id, b: placed[i].id });
+    }
+    for (const r of reserved || []) if (rectsOverlap(a, r)) out.push({ kind: 'title-reserved', a: placed[i].id });
+  }
+  return out;
+}

@@ -477,6 +477,7 @@ const OFFLINE = [
   // ── end Constellation package A ──
   // ── Constellation (the Map beside Ask) package B — appended by builder B ──
   'test-constellation-tiers.js',  // T6: the ladder (software → Light, p90 > 25 → Light, > 40 → the still drawing, battery, never up by itself) and the grey line exactly when lighter
+  'test-constellation-navigate.js', // CN-23 moving around the map, the pure rules: zoom toward the cursor keeps the pointed point's pixel (500 seeded perspective cameras, a dumb cross-check), damping and reduced motion, semantic zoom grows with the cloud on screen, nav titles never overlap (300 seeded scenes, brute force), neighbourhood, arrow keys, breadcrumb, the card never under the cursor, first line, words
   'test-constellation-labels.js', // T7: 200 seeded answers + the still drawing, zero label–label/badge/line/landmark intersections, a brute-force cross-check, badges never moved by later quotes
   'test-constellation-model.js',  // T6b, T8: every Map word (never Constellation, Flat, hub, dimmed), the head line, legend, badge names; quoted much-linked pages drawn as quoted, never framed
   'test-constellation-flat.js',   // the still drawing (viz.js constellationFlat): facts as text, same numbers and rings, escape-first; the vendored three.js pinned by sha256, the import map, --space-bg
@@ -605,6 +606,8 @@ const LIVE_LOCAL = [
   'e2e-constellation-render.mjs',
   // e2e-constellation.mjs (Constellation package C, 2026-12-05): the Map beside Ask in a real browser, real pointer presses — split view folding the list, T2 badges↔Sources in every state, T4 settle to the final Sources, T14 a badge pressed at its coordinates opens the reader and Esc returns focus, full screen and Esc, Map remembered, Settings › Off. Uses package B's stage and A's routes when served, else stand-ins inside the harness only (CDP Fetch).
   'e2e-constellation.mjs',
+  // e2e-constellation-navigate.mjs (CN-23): moving around the map in a real browser, real pointer and key events — zoom toward the cursor (±2 px), semantic zoom without overlaps, a TRUE hover card (linksIn, first line from disk), select lights exactly the 1-step neighbours, keys, double-click, numbering untouched, reduced motion, idle 0 frames, frame times at ~20,000 pages Full and Light. Self-skips with no browser.
+  'e2e-constellation-navigate.mjs',
   // e2e-sync.mjs (phase 5, CONTRACT-sync-v480): the Sync page on the kit in a real browser, real pointer presses, against an isolated world (fake HOME, its own knowledge and user-data folders) whose GitHub is a LOCAL BARE repository and whose "other computer" is a second clone — no network, no token, model stubbed: not connected → connect through today's card; Simple's one sentence, Up / Down / Shared Brain rows, "···" › Replace token… and Disconnect… with focus; another computer's push counted Down; Pro's strip, tabs, By domain, Files with Up/Down and the filter, Connection's folder and token fact; Push only refused by GitHub in full, Pull only, Push only; the deletion question in both modes (Cancel changes nothing, Delete them runs); a forced token error opening Replace token; 375 px both modes; Disconnect back to the card with focus in its field. --shots writes the screenshots.
   'e2e-sync.mjs',
   // ── v4.12.0 package B (the Backup page) — append-only ──
