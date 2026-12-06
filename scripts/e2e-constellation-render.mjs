@@ -52,6 +52,7 @@ import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { writeDemoDomains } from './demo-domain.mjs';
 import { buildConstellationWorld, etagOf } from './fixtures/constellation/world.mjs';
 import { writeConstellationDomains } from './fixtures/constellation/write-world.mjs';
+import { decodePng } from './visual/png.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -228,6 +229,31 @@ async function freeAreaCheck(page) {
   });
   return [r.badges >= 8 && r.bad.length === 0, r];
 }
+/** CN-22: luminance on screen (Rec. 709, 0–255) of the map's canvas, with
+ *  every overlay hidden for the reading. `avoid` = [x, y] stage points whose
+ *  30 px neighbourhood is left out of the RESTING reading (the lit answer). */
+async function canvasLight(page, { lit = [], avoid = [] } = {}) {
+  const box = await page.evaluate(() => {
+    document.querySelectorAll('.cst-names, .cst-titles, .cst-badges, .cst-leaders, .cst-rings, .cst-legend, .cst-inset, .cst-head').forEach((e) => { e.dataset.cn22 = e.style.visibility; e.style.visibility = 'hidden'; });
+    const r = document.querySelector('.cst-space').getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  });
+  await delay(250);
+  const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { x: box.x, y: box.y, width: box.w, height: box.h, scale: 1 } });
+  await page.evaluate(() => document.querySelectorAll('[data-cn22]').forEach((e) => { e.style.visibility = e.dataset.cn22; delete e.dataset.cn22; }));
+  const img = decodePng(Buffer.from(data, 'base64'));
+  const Y = (x, y) => { const i = (Math.min(img.height - 1, Math.max(0, Math.round(y))) * img.width + Math.min(img.width - 1, Math.max(0, Math.round(x)))) * img.channels; return 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]; };
+  const near = (x, y) => avoid.some(([ax, ay]) => Math.abs(ax - x) < 30 && Math.abs(ay - y) < 30);
+  const rest = [];
+  for (let y = 70; y < img.height - 70; y += 3) for (let x = 0; x < img.width; x += 3) if (!near(x, y)) rest.push(Y(x, y));
+  rest.sort((a, b) => a - b);
+  const bg = rest[Math.floor(rest.length * 0.2)];
+  const mean = rest.reduce((a, b) => a + b, 0) / rest.length;
+  const p99 = rest[Math.floor(rest.length * 0.99)];
+  const litVals = lit.map(([x, y]) => { let m = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) m = Math.max(m, Y(x + dx, y + dy)); return m; });
+  const litMean = litVals.length ? litVals.reduce((a, b) => a + b, 0) / litVals.length : null;
+  return { bg: Math.round(bg * 10) / 10, mean: Math.round(mean * 10) / 10, restAbove: Math.round((mean - bg) * 100) / 100, p99: Math.round(p99), litMean: litMean === null ? null : Math.round(litMean), ratio: litMean === null ? null : Math.round(((litMean - bg) / Math.max(1, p99 - bg)) * 100) / 100 };
+}
 const badgeRects = (page) => page.evaluate(() => [...document.querySelectorAll('.cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return { n: +b.dataset.n, x: Math.round(r.left * 10) / 10, y: Math.round(r.top * 10) / 10, name: b.getAttribute('aria-label'), tag: b.tagName, unlinked: b.classList.contains('is-unlinked') }; }));
 
 let browser = null; let conn = null; let swBrowser = null;
@@ -245,6 +271,10 @@ try {
   const hiddenCanvas = await page.evaluate(() => { const c = document.querySelector('.cst-canvas'); return c && c.getAttribute('aria-hidden') === 'true'; });
   step('T2: the canvas is aria-hidden', hiddenCanvas);
   await H.shot('cn-B-0-brain');
+  await H.asleep();
+  const restBrain = await canvasLight(page);
+  measured.restBrain = restBrain;
+  console.log('    CN-22 resting brain (whole-brain view): ' + JSON.stringify(restBrain));
   await H.asleep();
   const idle1 = await H.rafIn(5000);
   measured.idleBrain = idle1;
@@ -319,6 +349,15 @@ try {
   step('T6b: no "Constellation", "Flat", "hub" or "dimmed" on the stage (settled answer)', !FORBIDDEN.test(words), words.match(FORBIDDEN));
   step('the head says the answer in one line: "50 pages read, 8 quoted"', /50 pages read, 8 quoted/.test(words), words.slice(0, 200));
   await H.shot('cn-B-3-settled');
+  {
+    // CN-22: the lit answer (its links' midpoints) against the resting brain around it
+    const geo = await page.evaluate(() => window.__stage.debug().geometry);
+    const mids = (geo.lines || []).map((l) => [(l[0] + l[2]) / 2, (l[1] + l[3]) / 2]).filter(([x, y]) => x > 5 && y > 75 && x < geo.width - 5 && y < geo.height - 75);
+    const avoid = [...(geo.lines || []).flatMap((l) => { const out = []; for (let t = 0; t <= 1; t += 0.05) out.push([l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t]); return out; }), ...geo.items.map((it) => [it.x, it.y])];
+    const lit = await canvasLight(page, { lit: mids, avoid });
+    measured.litAnswer = lit;
+    console.log('    CN-22 settled answer: ' + JSON.stringify(lit));
+  }
   await H.asleep();
   const idle2 = await H.rafIn(5000);
   measured.idleSettled = idle2;
@@ -443,6 +482,68 @@ try {
   await H.shot('cn-B-4-connect-fullscreen');
   await page.evaluate(() => { document.body.classList.remove('full'); window.__stage.setFullScreen(false); window.__stage.resize(); });
   await page.close();
+
+  // ═══ 1b · many pages (CN-20) and going back (CN-21) ═══════════════════
+  console.log('\n1b · an answer that quotes many pages; going back to an earlier answer');
+  for (const mode of ['auto', 'light']) {
+    const mp = await openStagePage(conn, { query: '?mode=' + mode });
+    const M = helpers(mp);
+    await mp.evaluate(() => { document.body.classList.add('full'); document.getElementById('host').style.height = innerHeight + 'px'; });
+    await M.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+    const BIG = WORLD.answerMany(46, 300);
+    const play = (A) => mp.evaluate((X) => { const st = window.__stage; st.resize(); st.beginAnswer({ domain: X.domain, question: X.question, restore: true }); st.read(X.read); for (const c of X.cited) st.cite(c.n, c.ref); return st.settle({ cited: X.cited }); }, A);
+    await play(BIG);
+    await M.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+    await delay(800);
+    const g = await mp.evaluate(async () => {
+      const L = await import('/next/shared/constellation/labels.js');
+      const titles = [...document.querySelectorAll('.cst-title:not(.is-via)')].length;
+      const compact = document.querySelectorAll('.cst-badge.is-compact').length;
+      const badges = document.querySelectorAll('.cst-badge').length;
+      const geo = window.__stage.debug().geometry;
+      const faults = geo ? L.placementFaults({ items: geo.items, landmarks: geo.landmarks }, geo.lines, []) : ['no geometry'];
+      return { titles, compact, badges, faults: faults.length, legend: (document.querySelector('.cst-legend') || {}).innerText || '', tier: window.__stage.tier };
+    });
+    step('★ CN-20 (' + g.tier + ', 46 quoted / 300 read): every number is a button; only the budget carries titles (' + g.titles + '), the rest are compact', g.badges === 46 && g.titles <= 12 && g.titles >= 8 && g.compact === 46 - 12, g);
+    step('★ CN-20 (' + g.tier + '): the legend says the titles are limited, and all are in Sources', /12 of 46 labelled · all in Sources/.test(g.legend), g.legend);
+    if (g.tier !== 'still') {
+      step('★ CN-20 (' + g.tier + '): no title over a title, a number, a line or a domain name', g.faults === 0, g);
+      step('★ CN-20 (' + g.tier + '): the fit still holds — no number held at an edge, all in the free area', ...(await freeAreaCheck(mp)));
+      // frame times while the person turns the map (arrow keys), measured by rAF time stamps
+      const ft = await mp.evaluate(async () => {
+        const sp = document.querySelector('.cst-space'); sp.focus();
+        const ts = []; let on = true; const tick = (t) => { ts.push(t); if (on) requestAnimationFrame(tick); }; requestAnimationFrame(tick);
+        for (let i = 0; i < 30; i++) { sp.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); await new Promise((r) => setTimeout(r, 50)); }
+        on = false;
+        const d = []; for (let i = 1; i < ts.length; i++) d.push(ts[i] - ts[i - 1]);
+        d.sort((a, b) => a - b);
+        return { frames: d.length, p50: Math.round(d[d.length >> 1] * 10) / 10, p90: Math.round(d[Math.floor(d.length * 0.9)] * 10) / 10 };
+      });
+      measured['turn_' + g.tier + '_' + WORLD.totalPages] = ft;
+      step('CN-20 measured (' + g.tier + ', ' + WORLD.totalPages + ' pages, 46 quoted / 300 read): turning the map p50 ' + ft.p50 + ' ms, p90 ' + ft.p90 + ' ms a frame', ft.frames > 10, ft);
+    }
+    if (mode === 'auto') {
+      // CN-21: an earlier answer shown again is drawn exactly as when it settled
+      const camA = (await mp.evaluate(() => window.__stage.debug())).camera;
+      const posA = await badgeRects(mp);
+      await play(ANSWER);
+      await M.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+      await delay(600);
+      const m0 = await mp.evaluate(() => window.__stage.debug().moves);
+      await play(BIG);
+      const m1 = await mp.evaluate(() => window.__stage.debug().moves);
+      await M.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
+      await delay(800);
+      const camB = (await mp.evaluate(() => window.__stage.debug())).camera;
+      const posB = await badgeRects(mp);
+      const drift = posA.map((b) => { const f = posB.find((x) => x.n === b.n); return f ? Math.max(Math.abs(f.x - b.x), Math.abs(f.y - b.y)) : 999; });
+      step('★ CN-21: going back is ONE move', m1 - m0 === 1, { m0, m1 });
+      step('★ CN-21: the earlier answer comes back exactly — the same camera and the same numbers in the same places (±2 px)',
+        JSON.stringify(camA) === JSON.stringify(camB) && posA.length === posB.length && Math.max(...drift) <= 2, { camA, camB, maxDrift: Math.max(...drift) });
+      await M.shot('cn-B-6-many-pages');
+    }
+    await mp.close();
+  }
 
   // ═══ 2 · reduced motion (T1) ══════════════════════════════════════════
   console.log('\n2 · reduced motion (the computer\'s setting, emulated)');

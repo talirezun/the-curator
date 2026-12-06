@@ -227,7 +227,25 @@ export function buildConstellationWorld({ scale = 1, seed = 11 } = {}) {
     return { domain: D, question: 'What do my notes say about wild koji and miso?', read: readPaths, cited };
   }
 
+  /** A BIG answer (CN-20): `q` quoted pages and `r` read, from one domain's
+   *  linked neighbourhood (the koji answer's pages first), deterministic. */
+  function answerMany(q = 50, r = 400) {
+    const D = 'fermentation';
+    const L = layouts.get(D);
+    const base = answer();
+    const idx = new Map(L.nodes.map((nd, i) => [nd.path, i]));
+    const nb = new Map(); for (const [i, j] of L.edges) { (nb.get(i) || nb.set(i, []).get(i)).push(j); (nb.get(j) || nb.set(j, []).get(j)).push(i); }
+    const order = []; const seen = new Set();
+    const queue = base.cited.map((c) => idx.get(c.ref.path)).filter((i) => i != null);
+    while (queue.length && order.length < Math.max(q, r)) { const i = queue.shift(); if (seen.has(i)) continue; seen.add(i); order.push(i); for (const j of nb.get(i) || []) if (!seen.has(j)) queue.push(j); }
+    for (let i = 0; order.length < Math.max(q, r) && i < L.nodes.length; i++) if (!seen.has(i)) { seen.add(i); order.push(i); }
+    const cited = order.slice(0, q).map((i, k) => ({ n: k + 1, ref: { domain: D, path: L.nodes[i].path }, title: L.nodes[i].title }));
+    const read = order.slice(0, r).map((i) => L.nodes[i].path);
+    return { domain: D, question: 'Everything my notes say about koji, miso and their cellars', read, cited };
+  }
+
   return {
+    answerMany,
     domains: doms.map((d) => d.domain),
     landmarks: { domains: landmarks },
     layout: (d) => layouts.get(d) || null,
