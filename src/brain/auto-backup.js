@@ -48,6 +48,11 @@ import { hasActiveWrites, isUpdateInProgress } from './write-registry.js';
 
 export const AUTO_INTERVAL_MIN = 15;
 export const AUTO_INTERVAL_MS = AUTO_INTERVAL_MIN * 60 * 1000;
+/** The tick's interval: 15 min; a TEST WORLD only (CURATOR_TEST_USER_DATA_DIR) may shorten it with CURATOR_TEST_AUTO_BACKUP_MS (≥ 1000). */
+function intervalMs() {
+  const t = Number(process.env.CURATOR_TEST_AUTO_BACKUP_MS);
+  return process.env.CURATOR_TEST_USER_DATA_DIR && Number.isInteger(t) && t >= 1000 ? t : AUTO_INTERVAL_MS;
+}
 export const AUTO_JOB_KIND = 'auto-push';
 export const OUTCOMES = Object.freeze(['sent', 'nothing', 'failed', 'skipped-busy', 'needs-you-deletions', 'waiting-for-back-up-now']);
 /** Outcomes that stop the automatic backup until a person presses Back up now. */
@@ -62,6 +67,7 @@ const state = {
   pausedAt: null,    // ms; set by a pausing outcome
   pauseReason: null, // the pausing outcome
   pauseWhy: null,    // A5: the sentence a person needs (≤ 600 chars), or null
+  pauseKind: null,   // re-audit F6: 'person' — a cause read from the repository, re-derived on read
   ticking: false,
   restored: false,   // the persisted pause has been read into this process
 };
@@ -120,15 +126,17 @@ const defaultDeps = {
 let deps = { ...defaultDeps };
 /** TEST-ONLY: replace some dependencies; null restores all. */
 export function __setAutoBackupDepsForTest(o) { deps = o ? { ...defaultDeps, ...o } : { ...defaultDeps }; }
+/** TEST-ONLY: the recorded pause sentence, as stored (no re-derivation). */
+export function __pauseWhyForTest() { return state.pauseWhy; }
 /** TEST-ONLY: forget all state and stop the timer. */
 export function __resetAutoBackupForTest() {
   stopAutoBackup();
-  Object.assign(state, { nextAt: null, last: null, pausedAt: null, pauseReason: null, pauseWhy: null, ticking: false, restored: false });
+  Object.assign(state, { nextAt: null, last: null, pausedAt: null, pauseReason: null, pauseWhy: null, pauseKind: null, ticking: false, restored: false });
 }
 
 /** Persist the pause (best-effort: a damaged settings file keeps it in memory only). */
 async function persistPause() {
-  try { await deps.savePause(state.pausedAt === null ? null : { at: state.pausedAt, reason: state.pauseReason, ...(state.pauseWhy ? { why: state.pauseWhy } : {}) }); } catch { /* memory still holds it */ }
+  try { await deps.savePause(state.pausedAt === null ? null : { at: state.pausedAt, reason: state.pauseReason, ...(state.pauseWhy ? { why: state.pauseWhy } : {}), ...(state.pauseKind ? { kind: state.pauseKind } : {}) }); } catch { /* memory still holds it */ }
 }
 
 /** Once per process: the pause a previous run recorded (F7: survives a restart). */
@@ -138,7 +146,7 @@ async function restorePause() {
   if (state.pausedAt !== null) return;
   try {
     const p = await deps.loadPause();
-    if (p) { state.pausedAt = p.at; state.pauseReason = p.reason; state.pauseWhy = typeof p.why === 'string' ? p.why : null; }
+    if (p) { state.pausedAt = p.at; state.pauseReason = p.reason; state.pauseWhy = typeof p.why === 'string' ? p.why : null; state.pauseKind = p.kind === 'person' ? 'person' : null; }
   } catch { /* no pause known */ }
 }
 
@@ -151,18 +159,47 @@ async function clearPauseIfPressed() {
   state.pausedAt = null;
   state.pauseReason = null;
   state.pauseWhy = null;
+  state.pauseKind = null;
   await persistPause();
 }
 
 const WHY_MAX = 600;
-async function record(outcome, why) {
+/** Re-audit F6: a long sentence is cut at a word boundary and ends with "…". */
+export function shortWhy(why) {
+  const w = typeof why === 'string' ? why.replace(/\s+/g, ' ').trim() : '';
+  if (!w) return null;
+  if (w.length <= WHY_MAX) return w;
+  const cut = w.slice(0, WHY_MAX - 1);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > WHY_MAX / 2 ? cut.slice(0, sp) : cut).replace(/[\s,;:—-]+$/, '') + '…';
+}
+async function record(outcome, why, kind) {
   state.last = { at: new Date(deps.now()).toISOString(), outcome: outcome === 'failed-token' ? 'failed' : outcome };
   if (PAUSING.has(outcome)) {
     state.pausedAt = deps.now(); state.pauseReason = state.last.outcome;
-    state.pauseWhy = typeof why === 'string' && why.trim() ? why.trim().slice(0, WHY_MAX) : null;
+    state.pauseWhy = shortWhy(why);
+    state.pauseKind = kind === 'person' ? 'person' : null;
     await persistPause();
   }
   return state.last;
+}
+
+/**
+ * Re-audit F6: a pause whose cause is in the repository (`person`) is
+ * re-derived when read — a cause gone (finished or aborted by hand in a
+ * terminal) ends the pause; a cause still there keeps it, with today's words.
+ */
+async function rederivePersonPause() {
+  if (state.pausedAt === null || state.pauseKind !== 'person') return;
+  let why = null;
+  try { why = await deps.personNeeded(); } catch { return; }
+  if (!why) {
+    state.pausedAt = null; state.pauseReason = null; state.pauseWhy = null; state.pauseKind = null;
+    await persistPause();
+    return;
+  }
+  const w = shortWhy(why);
+  if (w !== state.pauseWhy) { state.pauseWhy = w; await persistPause(); }
 }
 
 /**
@@ -178,12 +215,13 @@ export async function runAutoBackupOnce() {
     await restorePause();
     // A person pressed Back up now since the pause: they decided; resume.
     await clearPauseIfPressed();
+    await rederivePersonPause();
     if (state.pausedAt !== null) return null;
     // F1: a stopped merge is a question for a person, never for a tick. A sync
     // job running now may hold MERGE_HEAD mid-merge: that is busy, not stopped.
     if (getSyncJob().running) return await record('skipped-busy');
     const why = await deps.personNeeded();
-    if (why) return await record('waiting-for-back-up-now', why);
+    if (why) return await record('waiting-for-back-up-now', why, 'person');
     if (await deps.busy()) return await record('skipped-busy');
     let result;
     try {
@@ -196,7 +234,7 @@ export async function runAutoBackupOnce() {
       try { d = await deps.describe(err); } catch { /* unknown */ }
       if (d.deletion) return await record('needs-you-deletions');
       if (d.code === 'sync-remote-ahead') return await record('waiting-for-back-up-now');
-      if (d.code === 'git-state-needs-person') return await record('waiting-for-back-up-now', err && err.message);
+      if (d.code === 'git-state-needs-person') return await record('waiting-for-back-up-now', err && err.message, 'person');
       if (TOKEN_CODES.has(d.code)) return await record('failed-token');
       return await record('failed');
     }
@@ -208,12 +246,12 @@ export async function runAutoBackupOnce() {
 
 function schedule() {
   if (state.timer) clearTimeout(state.timer);
-  state.nextAt = deps.now() + AUTO_INTERVAL_MS;
+  state.nextAt = deps.now() + intervalMs();
   state.timer = setTimeout(async () => {
     state.timer = null;
     try { await runAutoBackupOnce(); } catch { /* never surfaces */ }
     schedule();
-  }, AUTO_INTERVAL_MS);
+  }, intervalMs());
   if (state.timer && typeof state.timer.unref === 'function') state.timer.unref();
 }
 
@@ -239,6 +277,7 @@ export function noteAutoBackupChanged(enabled) {
   state.pausedAt = null;
   state.pauseReason = null;
   state.pauseWhy = null;
+  state.pauseKind = null;
   state.restored = true;
   if (enabled && state.timer) schedule();
   return persistPause(); // never rejects; callers may await the kept pause's clearing
@@ -250,6 +289,7 @@ export async function autoBackupStatus() {
   try { enabled = await deps.enabled(); } catch { enabled = false; }
   await restorePause();
   await clearPauseIfPressed();
+  if (enabled) await rederivePersonPause();
   return {
     enabled,
     intervalMin: AUTO_INTERVAL_MIN,

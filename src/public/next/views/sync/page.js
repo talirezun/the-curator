@@ -343,7 +343,7 @@ export function backupNeedsHtml(items, disabled, stepDown) {
 /** The page's rows (Simple; Pro's Now). */
 export function backupRowsHtml(rows) {
   return '<div class="syn-card" data-syn-list>' + rows.map((r) => row({
-    id: r.id, icon: r.icon, title: r.title, meta: r.meta, opens: !!r.opens, wrap: true, targetId: 'syn-open-' + r.id,
+    id: r.id, icon: r.icon, title: r.title, meta: r.meta, opens: !!r.opens, wrap: true, wrapMeta: r.wrapMeta === true, targetId: 'syn-open-' + r.id,
     status: r.mark ? stateMark(r.mark.kind, r.mark.word) : '',
     action: r.link ? { label: r.link, attrs: { 'data-syn-act': 'open-' + r.id } } : null,
   })).join('') + '</div>';

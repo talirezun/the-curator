@@ -376,15 +376,54 @@ section('§10c conflict markers a merge done by hand left are a question for a p
     try { await sync.push(); } catch (e) { err = e; }
     ok(err && err.curatorSyncCode === 'git-state-needs-person' && /d\/wiki\/p\.md/.test(err.message) && remoteHead() === rb && gitA('rev-parse HEAD').trim() === hb,
       '★ A2: a merge conflict inside a Markdown fence is refused — the fence exemption never applies to a merge; nothing committed, nothing pushed', err ? err.message : 'no refusal');
-    // A4: every unmerged path is read, whatever the cap.
-    sync.__setConflictScanCapForTest(1);
-    writeFileSync(path.join(A.domains, 'd', 'wiki', 'aaa-changed.md'), '# changed while merging\n');
-    const pmd2 = await sync.conflictMarkerFiles();
-    ok(Array.isArray(pmd2) && pmd2.includes('d/wiki/p.md'), '★ A4: an unmerged path is read even past the path cap', JSON.stringify(pmd2));
-    sync.__setConflictScanCapForTest(null);
   }
   g('merge --abort'); g('branch -q -D side2');
   writeFileSync(pmd, fenced(2));
+
+  // Re-audit F1: a CLEAN stopped merge (C-10) whose incoming page DOCUMENTS a conflict in a fence is NOT a dead end.
+  {
+    const DOCB = '# Git conflicts, explained\n\n```text\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n```\n';
+    B.use();
+    await job.runSyncJob('sync', () => sync.sync());
+    writeFileSync(path.join(B.domains, 'd', 'wiki', 'explained.md'), DOCB);
+    await job.runSyncJob('sync', () => sync.sync());
+    A.use();
+    gitA('fetch -q origin');
+    g('merge --no-ff --no-commit origin/main');
+    ok(sync.mergeInProgress() && readFileSync(path.join(A.domains, 'd', 'wiki', 'explained.md'), 'utf8') === DOCB, 'setup: a clean stopped merge brought in a page that documents a conflict');
+    let err = null;
+    try { await job.runSyncJob('sync', () => sync.sync()); } catch (e) { err = e; }
+    ok(!err && !sync.mergeInProgress() && sh(`git --git-dir="${remote}" show main:d/wiki/explained.md`) === DOCB,
+      '★ F1: Back up now finishes that merge and sends — a page that only arrived from one side keeps the fence rule', err && err.message);
+    // …but marks a person STAGED during a stopped merge (content equal to neither side) are refused, fence or not.
+    B.use();
+    writeFileSync(path.join(B.domains, 'd', 'wiki', 'from-b-f1b.md'), '# B again\n');
+    await job.runSyncJob('sync', () => sync.sync());
+    A.use();
+    gitA('fetch -q origin');
+    g('merge --no-ff --no-commit origin/main');
+    writeFileSync(path.join(A.domains, 'd', 'wiki', 'explained.md'), DOCB + '\n```js\n<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\n```\n');
+    g('add d/wiki/explained.md');
+    const rb = remoteHead();
+    err = null;
+    try { await sync.push(); } catch (e) { err = e; }
+    ok(err && err.curatorSyncCode === 'git-state-needs-person' && /explained\.md/.test(err.message) && remoteHead() === rb,
+      '★ F1: during a stopped merge, a page changed from BOTH sides with marks in a fence is refused (strict)', err ? err.message : 'no refusal');
+    g('merge --abort');
+    // A stash pop that stopped on a conflict inside a fence: unmerged, no MERGE_HEAD — strict.
+    const q = path.join(A.domains, 'd', 'wiki', 'q.md');
+    const qf = (v) => '# Q\n\n```js\nconst q = ' + v + ';\n```\n';
+    writeFileSync(q, qf(0)); g('add -A'); g('commit -q -m q-base');
+    writeFileSync(q, qf(1)); g('stash -q');
+    writeFileSync(q, qf(2)); g('commit -q -am q-two');
+    try { g('stash pop -q'); } catch { /* the conflict, expected */ }
+    ok(!sync.mergeInProgress() && /```js\n<<<<<<< /.test(readFileSync(q, 'utf8')) && /UU|AA/.test(gitA('status --porcelain d/wiki/q.md')), 'setup: a stash pop stopped on a conflict inside a fence (unmerged, no MERGE_HEAD)');
+    err = null;
+    try { await sync.push(); } catch (e) { err = e; }
+    ok(err && err.curatorSyncCode === 'git-state-needs-person' && /q\.md/.test(err.message), '★ F1: that unmerged path is refused (strict)', err ? err.message : 'no refusal');
+    g('checkout -q HEAD -- d/wiki/q.md'); g('reset -q'); g('stash drop -q');
+    await job.runSyncJob('sync', () => sync.sync()); // A brings B's change in, so the sections below start level
+  }
 
   // (3) markers already committed by hand, not yet sent.
   writeFileSync(page, BLOCK); g('commit -q -am by-hand-with-markers');
@@ -405,14 +444,17 @@ section('§10c conflict markers a merge done by hand left are a question for a p
     ok(Array.isArray(f) && !f.includes('d/wiki/bin.txt'), '★ A6: a binary file (a NUL in its first 8,000 bytes) is never read as text', JSON.stringify(f));
     ok(Array.isArray(f) && !f.includes('d/wiki/huge.txt'), '★ A6: a file over 4 MB is not read (the size bound)', JSON.stringify(f));
     writeFileSync(path.join(wiki, 'bin.txt'), 'x\n'); writeFileSync(path.join(wiki, 'huge.txt'), 'x\n');
-    writeFileSync(path.join(wiki, 'cap-a.txt'), 'changed\n'); writeFileSync(path.join(wiki, 'cap-b.txt'), B5);
-    sync.__setConflictScanCapForTest(1);
+    // Re-audit F3: NO path cap. 2,100 changed files, the marks in the last one read.
+    const many = path.join(A.domains, 'd', 'many');
+    mkdirSync(many, { recursive: true });
+    const nm = (i) => 'm' + String(i).padStart(4, '0') + '.txt';
+    for (let i = 0; i < 2100; i++) writeFileSync(path.join(many, nm(i)), 'x\n');
+    g('add -A'); g('commit -q -m many-base');
+    for (let i = 0; i < 2100; i++) writeFileSync(path.join(many, nm(i)), i === 2099 ? B5 : 'changed\n');
+    const t0 = Date.now();
     f = await sync.conflictMarkerFiles();
-    ok(Array.isArray(f) && f.length === 0 && f.capped >= 1, '★ A6/A4: past the path cap a changed file is not read, and the scan SAYS it was capped', JSON.stringify({ f, capped: f && f.capped }));
-    sync.__setConflictScanCapForTest(null);
-    f = await sync.conflictMarkerFiles();
-    ok(Array.isArray(f) && f.includes('d/wiki/cap-b.txt') && !f.capped, 'CONTROL: with the cap back, it is found', JSON.stringify(f));
-    writeFileSync(path.join(wiki, 'cap-a.txt'), 'x\n'); writeFileSync(path.join(wiki, 'cap-b.txt'), 'x\n');
+    ok(Array.isArray(f) && f.includes('d/many/' + nm(2099)), '★ F3: every changed path is read — no cap (2,100 files, the marks in the last; ' + (Date.now() - t0) + ' ms)', JSON.stringify(f && f.slice(0, 3)));
+    rmSync(many, { recursive: true, force: true }); g('add -A'); g('commit -q -m many-gone');
     // A list git cannot give: the tick pauses, with a sentence (fail-safe).
     sync.__setConflictScanForTest(async () => null);
     await auto.noteAutoBackupChanged(true);
@@ -511,6 +553,75 @@ section('§10d a pre-v3.96.1 install on `master` with no `main` is HEALED by Bac
   try { await sync.push(); } catch (e) { err = e; }
   ok(err && /on another branch, not main/.test(err.message) && gitB('symbolic-ref HEAD').trim() === 'refs/heads/by-hand-2', '★ CONTROL: a hand-made branch while main exists is refused, never renamed', err && err.message);
   gitB('checkout -q main'); gitB('branch -q -D by-hand-2');
+  await auto.noteAutoBackupChanged(true);
+  A.use();
+  await job.runSyncJob('sync', () => sync.sync());
+}
+
+section('§10e the heal\'s edges (re-audit F4/F5/F6): own sentences, both steps said, the rename said after a refusal, the tick never renames');
+{
+  const gitB = (args) => sh(`git --git-dir="${B.gitDir}" --work-tree="${B.domains}" -c user.name=t -c user.email=t@example.invalid ${args}`);
+  const head = () => gitB('symbolic-ref HEAD').trim();
+  B.use();
+  await job.runSyncJob('sync', () => sync.sync());
+  gitB('branch -m main master');
+  auto.__setAutoBackupDepsForTest(QUIET);
+  // The tick never renames — even with its own pre-check gone (personNeeded → null): push({automatic}) refuses.
+  auto.__setAutoBackupDepsForTest({ ...QUIET, personNeeded: async () => null });
+  await auto.noteAutoBackupChanged(true);
+  const o = await auto.runAutoBackupOnce();
+  const recorded = auto.__pauseWhyForTest();
+  auto.__setAutoBackupDepsForTest(QUIET);
+  const st = { pausedWhy: recorded };
+  ok(o && o.outcome === 'waiting-for-back-up-now' && head() === 'refs/heads/master', '★ tick with personNeeded stubbed to null: push(automatic) refuses, nothing renamed', JSON.stringify(o));
+  ok(/older version gave it/.test(String(st.pausedWhy)) && !/switched by hand/.test(String(st.pausedWhy)), '★ …and its sentence (the push refusal\'s own) is the old-name one, never "switched by hand"', st.pausedWhy);
+  await auto.noteAutoBackupChanged(true);
+  // F4/F5: a rename git refuses (a lock) — its own sentence, HEAD unchanged.
+  writeFileSync(path.join(B.gitDir, 'HEAD.lock'), '');
+  let err = null;
+  try { await sync.push(); } catch (e) { err = e; }
+  ok(err && err.curatorSyncDetails && err.curatorSyncDetails.state === 'legacy-rename-failed' && !/switched by hand|Check out main/.test(err.message) && head() === 'refs/heads/master',
+    '★ F4: a rename git refuses → its own sentence ("could not be renamed to main"), never "check out main"', err && err.message);
+  unlinkSync(path.join(B.gitDir, 'HEAD.lock'));
+  // F5: another branch beside master and no main — the person decides which holds the backups.
+  gitB('branch -q other-old master');
+  err = null;
+  try { await sync.push(); } catch (e) { err = e; }
+  ok(err && err.curatorSyncDetails && err.curatorSyncDetails.state === 'legacy-branches' && !/switched by hand|Check out main/.test(err.message) && head() === 'refs/heads/master' && !gitB('branch --list main').trim(),
+    '★ F5: more than one branch and no main → its own sentence, nothing renamed', err && err.message);
+  gitB('branch -q -D other-old');
+  // F6: master + a CONFLICTED stopped merge: the tick says both steps; the press heals, is refused, and says the rename.
+  const cpage = path.join(B.domains, 'd', 'wiki', 'clash.md');
+  A.use(); await job.runSyncJob('sync', () => sync.sync());
+  writeFileSync(path.join(A.domains, 'd', 'wiki', 'clash.md'), '# Clash\n\nbase\n'); await job.runSyncJob('push', () => sync.push());
+  B.use(); gitB('fetch -q origin'); gitB('merge -q origin/main');
+  writeFileSync(cpage, '# Clash\n\nfrom B\n'); gitB('commit -q -am b-side');
+  A.use(); writeFileSync(path.join(A.domains, 'd', 'wiki', 'clash.md'), '# Clash\n\nfrom A\n'); await job.runSyncJob('push', () => sync.push());
+  B.use(); gitB('fetch -q origin');
+  try { gitB('merge origin/main'); } catch { /* the conflict, expected */ }
+  ok(sync.mergeInProgress() && head() === 'refs/heads/master' && /<<<<<<< /.test(readFileSync(cpage, 'utf8')), 'setup: master, no main, a conflicted stopped merge');
+  await auto.noteAutoBackupChanged(true);
+  await auto.runAutoBackupOnce();
+  const s2 = await auto.autoBackupStatus();
+  ok(/renames it to main/.test(String(s2.pausedWhy)) && /Then: /.test(String(s2.pausedWhy)) && /clash\.md/.test(String(s2.pausedWhy)) && /stopped part-way/.test(String(s2.pausedWhy)),
+    '★ F6: the tick\'s sentence says BOTH steps — the rename, then the clash marks', s2.pausedWhy);
+  err = null;
+  try { await job.runSyncJob('sync', () => sync.sync()); } catch (e) { err = e; }
+  ok(err && head() === 'refs/heads/main' && err.curatorSyncDetails && err.curatorSyncDetails.healedBranch === 'master' && err.message.includes(sync.HEALED_LINE),
+    '★ F6: a healing press that is then refused still says the rename (details + its own line)', err && err.message);
+  gitB('merge --abort');
+  // The cause is gone: the pause is re-derived away without a press.
+  const s3 = await auto.autoBackupStatus();
+  ok(s3.paused === null && s3.pausedWhy === null, '★ F6: once the cause is gone the pause and its sentence clear (no press needed)', JSON.stringify(s3));
+  // healedRefusal: a deletion question after a rename never says "Nothing was changed".
+  const hr = sync.healedRefusal(Object.assign(new Error('3 files would be deleted. Sync stopped to ask first. Nothing was changed. Confirm…'), { curatorSyncDetails: { x: 1 } }), 'master');
+  ok(/Nothing else was changed/.test(hr.message) && !/Nothing was changed/.test(hr.message) && hr.message.endsWith(sync.HEALED_LINE) && hr.curatorSyncDetails.healedBranch === 'master' && hr.curatorSyncDetails.x === 1,
+    '★ F6: after a rename, "Nothing was changed" reads "Nothing else was changed" and the rename is said', hr.message);
+  // F6: a long sentence is cut at a word boundary with "…".
+  const long = Array.from({ length: 200 }, (_, i) => 'word' + i).join(' ');
+  const cut = auto.shortWhy(long);
+  ok(cut.length <= 600 && cut.endsWith('…') && long.startsWith(cut.slice(0, -1)) && long[cut.length - 1] === ' ', '★ F6: a long sentence ends with "…" at a word boundary', cut.slice(-30));
+  await job.runSyncJob('sync', () => sync.sync());
   await auto.noteAutoBackupChanged(true);
   A.use();
   await job.runSyncJob('sync', () => sync.sync());

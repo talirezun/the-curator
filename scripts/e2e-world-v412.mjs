@@ -68,7 +68,8 @@ const W = buildWorld(base);
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const env = { ...process.env };
 for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
-Object.assign(env, W.env, { PORT: String(port), CURATOR_NO_OPEN: '1' });
+// Re-audit F6: the automatic-backup timer runs in this world (every 8 s; each tick reads the setting, off unless s2 turns it on).
+Object.assign(env, W.env, { PORT: String(port), CURATOR_NO_OPEN: '1', CURATOR_AUTO_BACKUP_TIMER: '1', CURATOR_TEST_AUTO_BACKUP_MS: '8000' });
 const child = spawn(process.execPath, [...SERVER_PRELOAD, path.join(REPO, 'src', 'server.js')], { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverLog = '';
 child.stdout.on('data', (d) => { serverLog += d; });
@@ -615,6 +616,13 @@ try {
     await until('the pick list', () => !!document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'), null, 15000).catch(() => null);
     const pk = await page.evaluate(() => { const b = document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'); const r = b && (b.closest('li') || b.closest('.kit-row') || b.parentElement); return r ? r.textContent.replace(/\s+/g, ' ').trim() : ''; });
     step('A3: the Connect drawer’s pick list says “Connected · entry not found” for Codex, never “Not connected here”', /Connected · entry not found/.test(pk) && !/Not connected here/.test(pk), pk);
+    // Re-audit F2: pick Codex — the drawer's Connect step says the proof and offers no set-up.
+    await pressAt('#reader-root [data-kit-row-open="pick:codex"]');
+    await until('Codex’s steps', () => /Connect it to The Curator|not through a config file/.test(((document.querySelector('#reader-root') || {}).textContent) || ''), null, 10000).catch(() => null);
+    await delay(400);
+    const cd = await words('#reader-root');
+    step('F2: after picking Codex, the Connect drawer says “not through a config file The Curator checks” and never offers “Set it up for me”',
+      /not through a config file The Curator checks/.test(cd) && !/Set it up for me/.test(cd) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
     await esc(); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {
@@ -785,6 +793,33 @@ try {
   await until('the switch is off', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'false'; }, null, 10000).catch(() => null);
   step('s1: …and off again (this computer only; nothing left running)', (await page.evaluate(async () => (await fetch('/api/sync/auto')).json())).enabled === false);
   await esc();
+  // s2 (re-audit F6): a PAUSED automatic backup says WHY on the page, in Simple — the real tick (8 s in this
+  // world) meets clash marks in a changed page and pauses with the refusal's own (long) sentence.
+  { const cdir = path.join(W.ws.domains, DOMAIN, 'wiki', 'concepts');
+    const cfile = path.join(cdir, readdirSync(cdir).filter((f) => f.endsWith('.md')).sort()[0]);
+    const before = readFileSync(cfile);
+    writeFileSync(cfile, before.toString('utf8') + '\n<<<<<<< HEAD\nmine\n=======\ntheirs\n>>>>>>> other\n');
+    await setPro(false);
+    await page.evaluate(async () => { await fetch('/api/sync/auto', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: true }) }); });
+    let why = null;
+    for (let i = 0; i < 40 && !why; i++) { await delay(1000); why = (await page.evaluate(async () => (await fetch('/api/sync/auto')).json())).pausedWhy; }
+    await go('sync', backupReady);
+    await until('the paused row', () => /Automatic backup paused —/.test(((document.getElementById('syn-open-auto') || {}).closest?.('.kit-row') || document.body).textContent || ''), null, 15000).catch(() => null);
+    const s2 = await page.evaluate(() => {
+      const t = document.getElementById('syn-open-auto'); const r = t && (t.closest('.kit-row') || t.parentElement);
+      if (!r) return null;
+      const rb = r.getBoundingClientRect(); const card = (r.closest('[data-syn-list]') || r).getBoundingClientRect();
+      const out = [...r.querySelectorAll('*')].filter((el) => { const b = el.getBoundingClientRect(); return b.width > 0 && (b.right > rb.right + 1 || b.left < rb.left - 1); }).length;
+      const meta = r.querySelector('.kit-row-meta'); const clipped = meta ? meta.scrollWidth > meta.clientWidth + 1 : false;
+      r.scrollIntoView({ block: 'center' });
+      return { text: r.textContent.replace(/\s+/g, ' ').trim(), out, clipped, inCard: rb.right <= card.right + 1 && rb.left >= card.left - 1 };
+    });
+    step('s2 (F6/A5): the paused Automatic backup row says WHY in Simple — the refusal’s own sentence with the file — and the long line stays in its row and card',
+      !!why && !!s2 && /Automatic backup paused — /.test(s2.text) && s2.text.includes(path.basename(cfile)) && s2.out === 0 && !s2.clipped && s2.inCard, JSON.stringify({ why, s2 }));
+    await shot('s2-auto-paused-why', { keepScroll: true });
+    writeFileSync(cfile, before);
+    await page.evaluate(async () => { await fetch('/api/sync/auto', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: false }) }); });
+  }
   // THE ONE STALE-WORD SCAN (N-9, CONTRACT §2): Home and every Agents' brain
   // screen above, Simple and Pro. A person's own words (a headline in “…”) are
   // data, not the app's. Agents' brain also never says the other retired words.

@@ -714,6 +714,16 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
       ok(!ci.action && /not through a config file The Curator checks/.test(ci.reason) && !/Not connected/i.test(card.reason),
         '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': the checklist\'s connect line offers no set-up and says the proof', JSON.stringify({ reason: card.reason, ci: { reason: ci.reason, action: ci.action } }));
     }
+    // Re-audit F2: the guide's Connect step (the Connect drawer after a pick, and the reader) — no set-up door.
+    const g1 = S.toolGuideSteps(t, d).steps.find((x) => x.key === 'mcp');
+    ok(g1 && /not through a config file The Curator checks/.test(g1.html) && !/connect-tool|Set it up for me/.test(g1.doors + g1.html),
+      '★ ' + name + ': the guide\'s Connect step says the proof and offers no "Set it up for me"', JSON.stringify(g1 && { html: g1.html, doors: g1.doors }));
+    for (const pro of [false, true]) {
+      const rc = S.toolReaderContent(d, t.id, { pro, word: 'Mac' });
+      const body = rc && rc.bodyHtml ? rc.bodyHtml : '';
+      ok(body && !/Set it up for me|data-prj-act="connect-tool"/.test(body) && !/Not connected to The Curator/.test(body),
+        '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': toolReaderContent never offers "Set it up for me" nor says "Not connected to The Curator"', body.slice(0, 300));
+    }
     const stm = M.stepsTableModel(d, { machineWord: 'Mac', pro: true });
     const strow = stm.rows.find((r) => r.tool === t.id);
     ok(strow && !/Not connected to The Curator/.test(JSON.stringify(strow)) && !/Set it up for me/.test(JSON.stringify(strow)),

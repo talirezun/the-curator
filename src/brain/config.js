@@ -1347,14 +1347,14 @@ export function getAutoBackupPause() {
     const p = readRaw().autoBackupPause;
     if (!p || typeof p !== 'object' || !Number.isFinite(p.at) || typeof p.reason !== 'string' || !p.reason) return null;
     // A5: the pause's sentence (optional, plain text, ≤ 600 chars).
-    return { at: p.at, reason: p.reason, ...(typeof p.why === 'string' && p.why && p.why.length <= 600 ? { why: p.why } : {}) };
+    return { at: p.at, reason: p.reason, ...(typeof p.why === 'string' && p.why && p.why.length <= 600 ? { why: p.why } : {}), ...(p.kind === 'person' ? { kind: 'person' } : {}) };
   } catch { return null; }
 }
 
 /** `null` clears it. Follows the usual config_unreadable rule (throws). */
 export function setAutoBackupPause(pause) {
   const cfg = readRaw();
-  if (pause && Number.isFinite(pause.at) && typeof pause.reason === 'string' && pause.reason) cfg.autoBackupPause = { at: pause.at, reason: pause.reason, ...(typeof pause.why === 'string' && pause.why && pause.why.length <= 600 ? { why: pause.why } : {}) };
+  if (pause && Number.isFinite(pause.at) && typeof pause.reason === 'string' && pause.reason) cfg.autoBackupPause = { at: pause.at, reason: pause.reason, ...(typeof pause.why === 'string' && pause.why && pause.why.length <= 600 ? { why: pause.why } : {}), ...(pause.kind === 'person' ? { kind: 'person' } : {}) };
   else if ('autoBackupPause' in cfg) delete cfg.autoBackupPause;
   else return;
   writeRaw(cfg);

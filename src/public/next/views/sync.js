@@ -477,7 +477,8 @@ let unsubscribeSyncRun = null;
 // so the remote badge's fetch finishes before any Sync button is live again.
 configureSyncRun({
   beforeSettle: settleSyncBadges,
-  describe: (kind, data) => (data && data.message) || describeResult(kind, data),
+  // Re-audit F6: a renamed branch is said after the outcome (SM.withHealedLine).
+  describe: (kind, data) => SM.withHealedLine((data && data.message) || describeResult(kind, data), data),
 });
 
 // Repaint the RAIL badge after a push/pull/sync — both halves become wrong at

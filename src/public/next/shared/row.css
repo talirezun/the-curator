@@ -62,6 +62,9 @@
 
 /* `wrap: true` (v4.7.0): the title wraps rather than being cut off. */
 .kit-row-wrap .kit-row-title { white-space: normal; overflow-wrap: anywhere; }
+/* v4.13.0 re-audit F6 (never-hide): a meta line that is a SENTENCE a person needs
+   (a paused automatic backup's reason) wraps in full, never ellipsised. */
+.kit-row-wrap-meta .kit-row-meta { white-space: normal; overflow-wrap: anywhere; }
 
 /* The open target: a plain-looking button or link whose ::after covers the
    row. */

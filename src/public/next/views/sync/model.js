@@ -592,6 +592,8 @@ export function backupRows(f, now, { pro = false, auto = null } = {}) {
       id: 'auto', icon: 'clock',
       title: 'Automatic backup',
       meta: auto.sub,
+      // Re-audit F6: a pause's reason is a sentence a person needs — said in full.
+      wrapMeta: !!auto.why,
       mark: auto.paused ? { kind: 'needs-you', word: 'Paused' } : auto.enabled ? { kind: 'ready', word: 'On' } : { kind: 'off', word: 'Off' },
       opens: true,
     });
@@ -781,4 +783,18 @@ export function autoBackupModel(a, now = Date.now()) {
   const why = kind === 'paused' && typeof a.pausedWhy === 'string' && a.pausedWhy.trim() ? a.pausedWhy.trim() : '';
   if (a.enabled && why) sub = 'Automatic backup paused — ' + why;
   return { enabled: a.enabled, sub, paused: a.enabled && (kind === 'paused' || kind === 'failed'), why };
+}
+
+/**
+ * Re-audit F6 (an outcome is never hidden): when Back up now renamed the
+ * backup's branch to main (sync.js healLegacyBranch: `healedBranch` on the
+ * result, the pull half's or the push half's), the outcome says so in one
+ * plain line after its own sentence.
+ */
+export const HEALED_WORDS = 'Your backup’s branch was renamed to main so it can send again.';
+export function withHealedLine(text, data) {
+  const d = data && typeof data === 'object' ? data : {};
+  const healed = d.healedBranch || (d.pullResult && d.pullResult.healedBranch) || (d.pushResult && d.pushResult.healedBranch);
+  const t = String(text || '');
+  return healed && !t.includes(HEALED_WORDS) ? (t ? t + ' ' : '') + HEALED_WORDS : t;
 }

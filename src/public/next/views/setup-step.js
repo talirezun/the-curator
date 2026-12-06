@@ -1730,6 +1730,11 @@ export function toolGuideSteps(t, data) {
     if (parts.mcp.state === 'ok') {
       state = 'done';
       html = p(target && target.exists ? target.display + ' names The Curator.' : 'Connected — ' + parts.mcp.word + '.');
+    } else if (!got.length && parts.mcp.state !== 'cant-check' && connectionProvenHere(t) && !appOnlyHere(t)) {
+      // Re-audit F2 (T1): proven connected here, no entry found — the step
+      // says so and offers no set-up as if it were not connected.
+      state = 'todo';
+      html = p(entryNotFoundReason(thisMachine()) + '.');
     } else {
       state = got.length ? 'fix' : parts.mcp.state === 'cant-check' ? 'cant' : 'todo';
       const fmt = FORMAT_WORDS[(snip && snip.format) || (target && target.format)] || null;

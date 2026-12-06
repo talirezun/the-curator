@@ -403,10 +403,19 @@ section('§12 a paused automatic backup says WHY on the page, in Simple (audit A
     const rows = SM.backupRows(s.f, NOW, { pro, auto: m });
     const html = SP.backupRowsHtml(rows);
     ok(text(html).includes('Automatic backup paused — ' + WHY) && /d\/wiki\/l3\.md/.test(text(html)), '★ ' + (pro ? 'Pro' : 'Simple') + ': the Automatic backup row says the refusal’s own sentence, with the file', text(html).slice(0, 300));
+    ok(/kit-row-wrap-meta/.test(html), '★ ' + (pro ? 'Pro' : 'Simple') + ': …and its meta line wraps in full (never ellipsised)');
   }
   ok(text(SP.autoBackupGroupHtml({ ...m, title: SM.AUTO_BACKUP_WORDS.title }, false)).includes(WHY), '★ …and the switch’s drawer says it too');
   const plain = SM.autoBackupModel({ enabled: true, paused: 'needs-you-deletions', last: null }, NOW);
   ok(plain.sub === SM.AUTO_BACKUP_WORDS.paused, 'CONTROL: a pause with no sentence keeps the short line', plain.sub);
+}
+
+section('§13 a renamed branch is said in the Back up now outcome (re-audit F6)');
+{
+  const line = SM.HEALED_WORDS;
+  ok(SM.withHealedLine('Backed up — sent 3 changes to GitHub.', { pullResult: { healedBranch: 'master' }, pushResult: {} }) === 'Backed up — sent 3 changes to GitHub. ' + line, '★ the sync outcome adds the one plain line');
+  ok(SM.withHealedLine('Backed up — sent 1 change to GitHub.', { healedBranch: 'master' }).endsWith(line), '★ …and a push outcome too');
+  ok(SM.withHealedLine('Backed up — sent 1 change to GitHub.', { pullResult: {}, pushResult: {} }) === 'Backed up — sent 1 change to GitHub.', 'CONTROL: no rename, no line');
 }
 
 console.log('\n' + '─'.repeat(60));
