@@ -151,6 +151,13 @@ function factsFor(world, domain, today) {
   return { domain, key: L.key, created, undated: [], malformed: [], orphans };
 }
 const TODAY = new Date().toISOString().slice(0, 10);
+/** The synthetic big brain's layout carries no linksIn: count it from its edges (i links to j), as the app's layout does. */
+function withLinksIn(L) {
+  if (!L || L.nodes.every((nd) => Number.isInteger(nd.linksIn))) return L;
+  const inn = new Array(L.nodes.length).fill(0);
+  for (const [i, j] of L.edges) if (i !== j) inn[j]++;
+  return { ...L, nodes: L.nodes.map((nd, i) => ({ ...nd, linksIn: inn[i] })) };
+}
 
 async function openStage(conn, { query = '', reduced = false, width = 1440, height = 900, world = null } = {}) {
   const page = await CdpPage.create(conn);
@@ -166,7 +173,7 @@ async function openStage(conn, { query = '', reduced = false, width = 1440, heig
     else if (/\/facts$/.test(u.pathname)) { const f = factsFor(world, decodeURIComponent(u.pathname.split('/')[3]), TODAY); if (f) body = JSON.stringify(f); else { code = 404; body = JSON.stringify({ code: 'unknown-domain' }); } }
     else {
       const m = u.pathname.match(/^\/api\/constellation\/([^/]+)\/layout$/);
-      const L = m ? world.layout(decodeURIComponent(m[1])) : null;
+      const L = m ? withLinksIn(world.layout(decodeURIComponent(m[1]))) : null;
       if (L) { etag = etagOf(L); body = JSON.stringify(L); } else { code = 404; body = JSON.stringify({ code: 'unknown-domain' }); }
     }
     try { await page.send('Fetch.fulfillRequest', { requestId: p.requestId, responseCode: code, responseHeaders: [{ name: 'Content-Type', value: type }, ...(etag ? [{ name: 'ETag', value: etag }] : [])], body: Buffer.from(body).toString('base64') }); } catch { /* gone */ }
