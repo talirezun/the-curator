@@ -93,7 +93,7 @@ export const RETIRED_TABS = Object.freeze({ history: 'now', budget: 'kit', compu
 export const EMBEDDED_FLOWS = Object.freeze([
   'briefEditorHtml', 'documentsHtml', 'knowledgeHtml', 'plannerHtml', 'meterHtml',
   'sessionNoticesHtml', 'repoHtml', 'customHtml', 'pickerHtml', 'deleteHtml', 'budgetPickersHtml',
-  'receivesHtml', 'reachHtml', 'copyOutcomeHtml', 'mirrorsHtml',
+  'receivesHtml', 'reachHtml', 'copyOutcomeHtml', 'mirrorsHtml', 'snoozedHtml',
 ]);
 
 /** The one header action (P6-D0 wording). ALWAYS secondary (P7-10). */
@@ -353,6 +353,8 @@ export function nowPanel(m) {
       out.push(notice({ tone: 'error', title: 'Could not draw the Needs you list.', line: needs.map((n) => [n && n.reason, n && n.detail].filter(isStr).join(' ')).filter(isStr).join(' · ') }));
     }
   }
+  // v4.13.0 fix round (audit F4): the needs snoozed on Home — grey, never hidden.
+  out.push(flow(m.snoozedHtml, 'snoozedHtml'));
   out.push(eyebrow(LATEST_HANDOFF, { id: 'prj-now-h', info: infoTip({ id: 'prj-latest-info', key: 'context.memory' }) }));
   const cont = button({ kind: m.primary === 'continue' ? 'primary' : 'secondary', size: 'sm', label: COPY_CONTINUE, icon: 'copy', id: 'prj-copy-continue', attrs: { 'data-prj-act': 'copy-continue' } });
   if (m.note) {

@@ -282,6 +282,28 @@ section('§11 Disconnect turns automatic backup OFF (audit F7)');
   ok((await auto.runAutoBackupOnce())?.outcome === 'sent', 'A sends again (its last outcome for §6)');
 }
 
+section('§12 one timer: a second start never restarts the clock (audit F5)');
+{
+  auto.stopAutoBackup(); // keeps `last` for §6
+  A.use();
+  const wasOn = config.getAutoBackup();
+  config.setAutoBackup(true);
+  let t = 1_000_000;
+  auto.__setAutoBackupDepsForTest({ now: () => t });
+  process.env.CURATOR_AUTO_BACKUP_TIMER = '1';
+  auto.startAutoBackup();
+  const first = (await auto.autoBackupStatus()).nextAt;
+  t += 60_000;
+  auto.startAutoBackup();
+  auto.startAutoBackup();
+  const again = (await auto.autoBackupStatus()).nextAt;
+  ok(typeof first === 'string' && first === again, '★ start ×3 keeps ONE timer: the next run stays where the first start put it', JSON.stringify({ first, again }));
+  auto.stopAutoBackup();
+  config.setAutoBackup(wasOn);
+  auto.__setAutoBackupDepsForTest(null);
+  delete process.env.CURATOR_AUTO_BACKUP_TIMER;
+}
+
 section('§6 the routes');
 {
   const express = (await import('express')).default;

@@ -573,5 +573,43 @@ section('§15 v4.13.0 the ONE automatic-backup switch (Backup › Connection, §
   ok(DM.healthMark({ n: 3, free: 0 }).kind === 'needs-you', 'not snoozed: ◆ as before');
 }
 
+section('§16 v4.13.0 fix round (audit F4/F5) — ONE snooze rule on Your brain and Agents’ brain');
+{
+  const { functionSource } = await import('./test-helpers/source-scan.js');
+  const RULE16 = await import('../src/public/next/shared/needs-snooze-rule.js');
+  const DOMAINS_SRC = readFileSync(new URL('../src/public/next/views/domains.js', import.meta.url), 'utf8');
+  const MEMORY_SRC = readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8');
+  const T = Date.parse('2026-12-06T10:00:00Z');
+  const until = new Date(T + 2 * 86400e3).toISOString();
+  const entry = (key, item) => ({ key, until, fingerprint: RULE16.fingerprintOf(item), snoozedAt: new Date(T).toISOString() });
+  // domains.js snoozedUntilFor, lifted with its module state.
+  const forDomain = (items) => new Function('SNOOZE_RULE', 'domainSnoozes', 'Date',
+    functionSource(DOMAINS_SRC, 'snoozedUntilFor') + '\nreturn snoozedUntilFor;')(RULE16, items, { now: () => T, parse: Date.parse });
+  const key = RULE16.healthChoicesKey('night-sky');
+  const f = forDomain([entry(key, { key, count: 3 })]);
+  ok(f({ slug: 'night-sky' }, 3) === until, 'F5: the same count snoozed on Home → the domain says it is snoozed (its until)');
+  ok(f({ slug: 'night-sky' }, 4) === undefined, 'F5: ★ a CHANGED count is not grey (it came back)');
+  ok(f({ slug: 'early-computing' }, 3) === undefined && forDomain(null)({ slug: 'night-sky' }, 3) === undefined && f({ slug: 'night-sky' }, 0) === undefined,
+    'F5: another domain, no reading, or nothing waiting → not snoozed');
+  // The two Your brain marks: the sidebar row and the Health tab.
+  const DM = await import('../src/public/next/views/domain/model.js');
+  const tabs = (snoozed) => DM.domainTabItems({ counts: { pages: 6, choices: 3, choicesSnoozed: snoozed } }).find((t) => t.id === 'health');
+  ok(tabs(false).need === 3 && tabs(true).need === undefined && tabs(true).count === 3, 'F4: the Health tab’s ◆ 3 becomes a plain 3 when snoozed (still said)', JSON.stringify([tabs(false), tabs(true)]));
+  const badge = new Function('markerShape', 'formatAge', functionSource(DOMAINS_SRC, 'domainHealthBadgeHtml') + '\nreturn domainHealthBadgeHtml;')(
+    (k) => '<i data-k="' + k + '"></i>', () => null);
+  const b0 = badge({ choices: 3 }, T, false);
+  const b1 = badge({ choices: 3 }, T, false, until);
+  ok(/data-state="needs-you"/.test(b0) && /data-state="off"/.test(b1) && /3/.test(b1) && /snoozed/.test(b1), 'F4: Your brain’s sidebar row: ◆ 3 → a grey 3 “snoozed”', b1);
+  // Agents' brain: prjSnoozedUntil, the same key and item as Home.
+  const prj = (items) => new Function('SNOOZE_RULE', 'prjSnoozes', 'harnessState', 'snoozeReasonId', 'Date',
+    functionSource(MEMORY_SRC, 'prjSnoozedUntil') + '\nreturn prjSnoozedUntil;')(RULE16, items, () => ({ word: 'Skills old' }), HM.reasonId, { now: () => T, parse: Date.parse });
+  const hk = RULE16.harnessNeedKey('projects', 'exhibit-site', 'opencode', 'skills-old');
+  const data = { tools: [{ id: 'opencode' }] };
+  const g = prj([entry(hk, { key: hk, word: 'Skills old' })]);
+  ok(g({ tool: 'opencode' }, data, 'projects', 'exhibit-site') === until, 'F4: Agents’ brain finds the need Home snoozed (same key, same item)');
+  ok(prj([entry(hk, { key: hk, word: 'Skills missing' })])({ tool: 'opencode' }, data, 'projects', 'exhibit-site') === null, 'F4: ★ a need that changed is not snoozed there either');
+  ok(g({ tool: 'opencode' }, data, 'projects', 'lecture-series') === null, 'F4: another project’s need is not snoozed');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

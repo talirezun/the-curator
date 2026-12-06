@@ -418,6 +418,10 @@ import { WHO_CAN_CONTINUE, LATEST_HANDOFF, OLDER_HANDOFFS, EVERY_SAVE, AS_OF_BAC
 // view hands it the kit panel's slot and the shell's primitives; it owns its
 // fetches, drawers, re-read and selection (views/projects/read-wire.js).
 import { mountWhatTheyRead } from './projects/read-wire.js';
+// v4.13.0 fix round (audit F4): ONE snooze rule everywhere — a need snoozed on
+// Home is grey here too (out of the ◆ counts, still said), by the same rule and item.
+import * as SNOOZE_RULE from '../shared/needs-snooze-rule.js';
+import { reasonId as snoozeReasonId, fmtBackDay } from './home/model.js';
 import { pictureModel as rdPictureModel } from './projects/read-model.js';
 import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
@@ -3863,7 +3867,11 @@ function prjSidebarMark(p) {
   const kept = !isOpen && !(open && open.data) ? keptReadingNeeds(data, setupKeptAt.get(key) || null) : null;
   if (kept && kept.state === 'old') return '';
   let n = 0;
-  try { n = isOpen ? prjNeeds(state.projectRead).length : (kept ? (kept.count || 0) : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).length : 0)); } catch { n = 0; }
+  try {
+    n = isOpen ? prjNeeds(state.projectRead).length : (kept ? (kept.count || 0)
+      // Audit F4: a snoozed need leaves this row's ◆ as it leaves Home's.
+      : (data ? needsItems(data, { pro: false, machineWord: thisMachine() }).filter((it) => !prjSnoozedUntil(it, data, p.domain, p.project)).length : 0));
+  } catch { n = 0; }
   if (n > 0) return kitCount(n, { need: true });
   if (!(p.scopeCount > 0)) return kitMarker('off', { word: 'Not yet', solo: true });
   if (!data) return open && open.loading ? kitMarker('working', { word: 'Checking…', solo: true }) : '';
@@ -4387,6 +4395,7 @@ function prjNowModel(read) {
   // drawn too — under the rail, whose pending step keeps the primary.
   if (!m.hasSave) { m.rail = prjFirstRail(data); m.needs = prjNeeds(read); return m; }
   m.needs = prjNeeds(read);
+  m.snoozedHtml = prjSnoozedLineHtml();
   m.primary = primaryByState({ hasSave: true, needs: m.needs.length });
   const openIsNewest = !d || (newest && d.scope === newest.scope && (d.machine || null) === (newest.machine || null));
   const eff = effectiveSave(cur || newest);
@@ -4520,12 +4529,44 @@ function prjAgentsModel() {
  *  press — ONE home, the top of Next session. Each item's title says the
  *  EFFECT with the harness's name (P7-4's reason, in a sentence); the
  *  server's sentence is its detail; its › opens the drawer with the steps. */
+// ── SNOOZED NEEDS (audit F4) ─────────────────────────────────────────────
+// This computer's snoozes (GET /api/needs/snooze), read at most every 30 s.
+let prjSnoozes = null;
+let prjSnoozesAt = 0;
+function loadPrjSnoozes(token) {
+  if (typeof fetch !== 'function' || Date.now() - prjSnoozesAt < 30000) return;
+  prjSnoozesAt = Date.now();
+  fetch('/api/needs/snooze').then((r) => r.json().then((d) => ({ r, d }))).then(({ r, d }) => {
+    const items = r.ok && d && d.ok === true && Array.isArray(d.items) ? d.items : null;
+    const changed = JSON.stringify(items) !== JSON.stringify(prjSnoozes);
+    prjSnoozes = items;
+    if (changed && items && items.length && isCurrentMount(token)) render(token, 'idle');
+  }).catch(() => { prjSnoozes = null; });
+}
+/** The `until` of a harness need snoozed now on this computer, else null —
+ *  the key and item Home snoozed it with (`agents:<d>/<p>:<harness>:<reason>`,
+ *  { key, word: the harness's P7-4 word }). */
+function prjSnoozedUntil(it, data, domain, project) {
+  if (!Array.isArray(prjSnoozes) || !prjSnoozes.length || !it || !it.tool || !data) return null;
+  const t = (Array.isArray(data.tools) ? data.tools : []).find((x) => x && x.id === it.tool);
+  let w = null;
+  try { w = t ? harnessState(t, data).word : null; } catch { w = null; }
+  if (!w) return null;
+  const key = SNOOZE_RULE.harnessNeedKey(domain, project, it.tool, snoozeReasonId(w));
+  const e = prjSnoozes.find((x) => x && x.key === key);
+  return e && SNOOZE_RULE.isSnoozed({ key, word: w }, e, Date.now()) ? e.until : null;
+}
+/** The snoozed needs of the open project (drawn grey under the list). */
+let prjSnoozedNow = [];
+
 function prjNeeds(read) {
   const s = setupFor();
   const data = s && s.data;
   const kit = prjKitNeeds(read);
   const now = read && Array.isArray(read.scopes) && read.scopes.length ? prjNowSplit(read).needs : [];
   const items = needsItems(data || null, { pro: isPro(), machineWord: thisMachine(), extra: now.concat(kit), hereName: prjHereName() });
+  const snoozedOut = [];
+  if (typeof prjSnoozedNow !== 'undefined') prjSnoozedNow = snoozedOut;
   const toFix = Array.isArray(data && data.toFix) ? data.toFix.filter(Boolean) : [];
   const tools = (data && data.tools) || [];
   return items.map((it) => {
@@ -4546,7 +4587,22 @@ function prjNeeds(read) {
     // index — a kept button can never silently become another fix.
     const id = f ? 'fix:' + f.kind + ':' + (f.tool || 'project') : it.id;
     return { ...it, id, reason: title || it.reason, detail, fix, opens };
-  }).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }));
+  }).map((it, i, all) => (all.findIndex((x) => x.id === it.id) === i ? it : { ...it, id: it.id + ':' + i }))
+    // Audit F4: a need snoozed on Home leaves this list's ◆ too; it is said below it, grey.
+    .filter((it) => {
+      const until = typeof prjSnoozedUntil === 'function' ? prjSnoozedUntil(it, data, state.activeDomain, state.activeProject) : null;
+      if (until) { snoozedOut.push({ ...it, until }); return false; }
+      return true;
+    });
+}
+
+/** "N snoozed on this computer · back ‹day› — ‹what›" (grey; audit F4). '' when none. */
+function prjSnoozedLineHtml() {
+  const list = Array.isArray(prjSnoozedNow) ? prjSnoozedNow : [];
+  if (!list.length) return '';
+  const back = list.map((x) => Date.parse(x.until)).filter(Number.isFinite).sort((a, b) => a - b)[0];
+  return '<p class="prj-sub prj-snoozed" data-state="off">' + kitMarker('off', { word: list.length + ' snoozed on this computer' + (Number.isFinite(back) ? ' · back ' + fmtBackDay(back) : '') })
+    + ' <span>' + escapeHtml(list.map((x) => x.reason).filter(Boolean).join(' · ')) + '</span></p>';
 }
 
 /** What they read's needs-you items (both are attention in v4.x, with a press).
@@ -4584,6 +4640,7 @@ function prjPanelHtmlOf(tab, read) {
     return notice({ tone: 'error', title: 'Could not read this project’s context.', line: state.detailError });
   }
   // P7-12: a tab with no data yet is its skeleton, in its final shape.
+  if (typeof loadPrjSnoozes === 'function') loadPrjSnoozes(myMountToken);
   if (tab === 'agents') return agentsPanel(prjAgentsModel());
   // v4.13.0: What they read is the mounted tab's slot (it reads for itself).
   if (tab === 'kit') return prjKitSlotHtml(read);

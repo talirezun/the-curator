@@ -67,7 +67,10 @@ export function domainTabItems(o) {
     const item = { id: t.id, label: t.label };
     if (HOSTED_PANEL_IDS[t.id]) item.panelId = HOSTED_PANEL_IDS[t.id];
     if (t.id === 'pages' && whole(counts.pages) !== null) item.count = counts.pages;
-    if (t.id === 'health' && whole(counts.choices) !== null && counts.choices > 0) item.need = counts.choices;
+    if (t.id === 'health' && whole(counts.choices) !== null && counts.choices > 0) {
+      // Audit F4: a snoozed Health need is a plain count (grey), never ◆.
+      if (counts.choicesSnoozed === true) item.count = counts.choices; else item.need = counts.choices;
+    }
     out.push(item);
   }
   return out;

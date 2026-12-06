@@ -3859,7 +3859,9 @@ ok('the view fetches only /api/memory endpoints, the ONE domain-stats read and t
   const SETUP_FACTS = ['/api/setup/projects/', '/api/setup/reveal', '/api/setup/tools',
     '/api/sync/sync', '/api/sync/remote-status',
     // v4.12.0 (C-1): the computers' friendly names, a local read named here.
-    '/api/computers'];
+    '/api/computers',
+    // v4.13.0 fix round (audit F4): this computer's snoozes, a local read named here.
+    '/api/needs/snooze'];
   return urls.every((u) => u.startsWith('/api/memory') || u === '/api/domains/' || u === '/api/domains'
     || u === '/api/reading-plan/' || TOKEN_FACTS.includes(u) || SETUP_FACTS.includes(u))
     && built && stats && list && plan;
@@ -12895,6 +12897,7 @@ for (const n of ['prjComputerNames', 'prjComputersRaw', 'loadComputers', 'maybeL
 // e2e-world-v412.mjs (k1–k4).
 for (const n of ['prjDays', 'prjSavesKey', 'maybeLoadSaves', 'prjSavesResp', 'prjSavesError', 'prjTimelineOpts', 'computerOfMachineFor',
   'prjSavesOfKey', 'prjIndexSaves', 'maybeLoadOneSave', 'oneSaveOf', 'saveDrawer', 'olderDrawer', 'prjMarkPressedDot']) NOT_EXECUTED[n] = 'v4.13.0 P3 glue: models EXECUTED in test-projects-page.js §P3 / test-sessions-view.js; driven by e2e-world-v412.mjs k1–k4';
+for (const n of ['loadPrjSnoozes', 'prjSnoozedUntil', 'prjSnoozedLineHtml']) NOT_EXECUTED[n] = 'v4.13.0 fix round (audit F4): prjSnoozedUntil EXECUTED in test-home.js §16 (lifted, the real rule); the read and the grey line driven by e2e-world-v412.mjs';
 for (const n of ['seedFromLastIndex', 'arrivalPick']) NOT_EXECUTED[n] = 'v4.5.1 kept index: EXECUTED in test-nav-transition.js §5 (with the real loadIndex); measured by e2e-navigation.mjs';
 // Retired v4.13.0 (What they read → read-wire.js): the functions commit 1a1fbb7d deleted leave BOTH lists, by name.
 for (const n of [

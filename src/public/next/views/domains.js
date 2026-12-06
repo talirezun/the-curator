@@ -1636,7 +1636,7 @@ function relTime(iso) {
  * (older state), or undefined. PURE — `now` is passed in. Returns TRUSTED
  * host markup (an integer and fixed words; the age is formatAge's words).
  */
-function domainHealthBadgeHtml(entry, now, scanning) {
+function domainHealthBadgeHtml(entry, now, scanning, snoozedUntil) {
   // Fix round A (audit M2, gate #9/#14): the row's mark counts CHOICES — the
   // rows of Health's "Your choices", the same figure as the domain header,
   // the Health tab and Home — never the raw issue total. Free repairs alone
@@ -1667,6 +1667,11 @@ function domainHealthBadgeHtml(entry, now, scanning) {
       '</span>';
   }
   const when = age ? ', checked ' + age : '';
+  // Audit F4: snoozed on Home → the same count, grey (out of the ◆, still said).
+  if (count > 0 && typeof snoozedUntil === 'string' && snoozedUntil) {
+    return '<span class="dm-row-health" data-state="off" aria-hidden="true">' + markerShape('off', 10) + count + '</span>' +
+      '<span class="visually-hidden">' + count + (count === 1 ? ' choice waits' : ' choices wait') + ', snoozed' + when + '</span>';
+  }
   if (count > 0) {
     return '<span class="dm-row-health" data-state="needs-you" aria-hidden="true">' + markerShape('needs-you', 10) + count + '</span>' +
       '<span class="visually-hidden">' + count + (count === 1 ? ' choice waits' : ' choices wait') + when + '</span>';
@@ -3948,7 +3953,8 @@ function renderSidebar(token) {
           : '') +
         // "Your brain" (y1): the health mark ends the row in BOTH modes — ◆ N
         // or ✓ — drawn by Wiki health's own badge (its content is Health's).
-        domainHealthBadgeHtml(state.healthSummary[d.slug], now, scanningNow),
+        domainHealthBadgeHtml(state.healthSummary[d.slug], now, scanningNow,
+          typeof snoozedUntilFor === 'function' && state.healthSummary[d.slug] ? snoozedUntilFor(d, state.healthSummary[d.slug].choices) : undefined),
     });
   }).join('');
 
@@ -4407,6 +4413,8 @@ function domainPageItems(domain, readonly) {
       // Health's ◆ N: the "choices waiting" figure Wiki health owns
       // (healthCountFor); null or 0 draws no badge.
       choices: healthCountFor(domain).n,
+      // Audit F4: snoozed on Home → the tab's count is grey, not ◆.
+      choicesSnoozed: typeof snoozedUntilFor === 'function' && !!snoozedUntilFor(domain, healthCountFor(domain).n),
     },
   });
 }
