@@ -753,8 +753,6 @@ async function loadAll(token) {
     }
   });
   await Promise.all([statusRead, loadDomains(token), loadSharedBrainSummary(token), loadJob(token), loadBackup(token)]);
-  // v4.13.0 (§6-4): Home's "automatic backup …" link asked for the Connection drawer.
-  schedulePendingDrawer(token);
   if (!isCurrentMount(token)) return;
   // Re-audit R3: a newer reading that landed meanwhile is the page's now.
   takeQueuedStatus(token);
@@ -1555,14 +1553,19 @@ function renderConfigured(s) {
 // drawer opens (the status reading's `auto` draws it at once), PUT on a press.
 let pendingDrawer = null;
 /** Home's "automatic backup …" words open Backup with this drawer up. */
-export function requestBackupDrawer(kind) { pendingDrawer = kind === 'connection' ? kind : null; }
-function schedulePendingDrawer(token, tries = 0) {
+// It waits (≤ 5 s) for THIS view's mount and its status reading, then opens
+// the drawer once — onEnter and loadAll are untouched.
+export function requestBackupDrawer(kind) {
+  pendingDrawer = kind === 'connection' ? kind : null;
+  if (pendingDrawer) setTimeout(() => openPendingDrawer(0), 50);
+}
+function openPendingDrawer(tries) {
   if (!pendingDrawer) return;
-  if (!isCurrentMount(token)) { pendingDrawer = null; return; }
-  if (state.loading && tries < 40) { setTimeout(() => schedulePendingDrawer(token, tries + 1), 50); return; }
+  const ready = state && myMountToken && isCurrentMount(myMountToken) && !state.loading && state.status;
+  if (!ready) { if (tries < 100) setTimeout(() => openPendingDrawer(tries + 1), 50); else pendingDrawer = null; return; }
   const kind = pendingDrawer;
   pendingDrawer = null;
-  if (state.status && state.status.configured === true) openBackupDrawer(kind, token, 'syn-open-' + kind);
+  if (state.status.configured === true) openBackupDrawer(kind, myMountToken, 'syn-open-' + kind);
 }
 async function readAuto(token) {
   try {

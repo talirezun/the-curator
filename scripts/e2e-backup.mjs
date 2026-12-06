@@ -281,7 +281,7 @@ try {
     /the first automatic backup is within 15 min/.test(sw1.row) && sw1.focus === 'syn-auto-switch' && calls.some((c) => c.at === '/api/sync/auto' && c.method === 'PUT' && c.body === '{"enabled":true}') === AUTO_STUB,
     JSON.stringify({ sw1, calls: calls.filter((c) => c.at === '/api/sync/auto') }));
   step('D v4.13.0: the switch row lays out as a drawer line (its words one or two lines wide, never a ragged column)',
-    await page.evaluate(() => { const t = document.querySelector('#reader-root .syn-auto-row .kit-drawer-row-title'); const r = t && t.getBoundingClientRect(); return !!r && r.width > 250 && r.height < 48; }));
+    await page.evaluate(() => { const t = document.querySelector('#reader-root .syn-auto-item .kit-drawer-row-title'); const r = t && t.getBoundingClientRect(); return !!r && r.width > 250 && r.height < 48; }));
   await shot('b5b-connection-auto-on');
   await press('#syn-auto-switch');
   await until('the switch is off again', () => { const s = document.getElementById('syn-auto-switch'); return s && s.getAttribute('aria-checked') === 'false'; }, null, 10000);

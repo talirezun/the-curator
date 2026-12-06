@@ -329,7 +329,7 @@ function onHomeSyncStatus(r) {
   if (!r || r.origin === 'home' || !homeCache || !painted || !isCurrentMount(myToken)) return;
   if (!(r.ok && r.data)) return;
   homeCache = { ...homeCache, sync: r.data };
-  setHomeNeedsCount(splitNeeds(homeCache).active.length);
+  // paint() sets the rail's count from the SAME split (snoozed needs left out).
   paint(myToken);
 }
 onSyncStatus(onHomeSyncStatus);
