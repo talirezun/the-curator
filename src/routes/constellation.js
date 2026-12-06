@@ -27,6 +27,8 @@ import { buildDomainGraph as buildDomainGraphNow, buildAllGraphs as buildAllGrap
 import { readLayoutCache } from '../brain/constellation-cache.js';
 import { requestLayout, jobStateFor } from '../brain/constellation-jobs.js';
 import { combineGraphs, connect, parsePageRef } from '../brain/constellation-path.js';
+import { readWikiLinkIndex } from '../brain/wiki-read.js';
+import { factsFromEntries } from '../brain/constellation-facts.js';
 
 const router = Router();
 
@@ -213,6 +215,42 @@ router.get('/:domain/layout', async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: 'The map could not be read.' });
+  }
+});
+
+// ── Layers' facts (CN-25, 2026-12-06) ──────────────────────────────────────
+//   GET /api/constellation/:domain/facts
+//       200 { domain, key, created: { '<path>': 'YYYY-MM-DD' }, undated, malformed,
+//             orphans: ['<path>'] }   (ETag = key; 304 on If-None-Match)
+//       404 { code: 'unknown-domain' }
+// `created` only from a front-matter `created:` that is a real date (never a
+// file time); `orphans` by HEALTH's rule (constellation-facts.js, before any
+// Health dismissal). From the reader's cached link index — no second read of
+// the wiki; derived once per index rebuild. Fetched lazily by the stage, only
+// when "Added recently" or "Nothing links here" is on.
+const factsMemo = new WeakMap();   // index object → { key, facts }
+router.get('/:domain/facts', async (req, res) => {
+  const domain = req.params.domain;
+  try {
+    await assertKnownDomain(domain);
+  } catch {
+    return res.status(404).json({ code: 'unknown-domain', error: 'Unknown domain.' });
+  }
+  try {
+    const idx = await readWikiLinkIndex(domain);
+    let hit = factsMemo.get(idx);
+    if (!hit) {
+      const facts = factsFromEntries(idx.entries);
+      const key = createHash('sha256').update(JSON.stringify(facts)).digest('hex').slice(0, 16);
+      hit = { key, facts };
+      factsMemo.set(idx, hit);
+    }
+    res.setHeader('ETag', '"' + hit.key + '"');
+    res.setHeader('Cache-Control', 'no-cache');
+    if (stripEtag(req.headers['if-none-match']).includes(hit.key)) return res.status(304).end();
+    res.json({ domain, key: hit.key, ...hit.facts });
+  } catch (err) {
+    res.status(500).json({ error: 'The map\'s page facts could not be read.' });
   }
 });
 
