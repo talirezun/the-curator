@@ -9,12 +9,11 @@
  * proves what answer.js builds on top of them, with the REAL renderer — not a
  * stub — so a change on either side goes red here.
  *
- * TECHNIQUE. Both modules are ES modules; markdown.js imports `icon` from the
- * /next shell, which needs a DOM. So each is loaded as TEXT, its import line
- * removed and its `export` keywords dropped, and evaluated with the imports
- * injected (the same technique test-next-memory-view.js uses for markdown.js).
- * A failed load THROWS — it never degrades into a green suite that tested
- * nothing.
+ * TECHNIQUE. The REAL modules, imported through a resolve hook
+ * (test-helpers/answer-modules.js) that answers only markdown.js's import of
+ * the /next shell. A failed load THROWS — it never degrades into a green suite
+ * that tested nothing. The Sources block's Ask-redesign rules (parity, the
+ * read row, the action row, the drawer) are scripts/test-ask-answer.js's.
  */
 
 import { readFileSync } from 'node:fs';
@@ -35,18 +34,14 @@ function section(t) { console.log(`\n${t}`); }
 const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 
 // ── Load the real modules ─────────────────────────────────────────────────
-const mdText = read('shared/markdown.js');
-const mdImport = /^import\s+\{\s*icon\s*\}\s+from\s+'\.\.\/app\.js';\s*$/m;
-if (!mdImport.test(mdText)) throw new Error('markdown.js no longer imports exactly { icon } from ../app.js — update this loader');
-const MD = new Function('icon', mdText.replace(mdImport, '').replace(/^export\s+/gm, '') +
-  '\nreturn { renderMarkdown, escHtml, splitCitationParts };')(() => '<svg data-icon="dot"></svg>');
-
-const anText = read('shared/answer.js');
-const anImport = /^import\s+\{\s*renderMarkdown,\s*escHtml,\s*splitCitationParts\s*\}\s+from\s+'\.\/markdown\.js';\s*$/m;
-if (!anImport.test(anText)) throw new Error('answer.js no longer imports { renderMarkdown, escHtml, splitCitationParts } from ./markdown.js — update this loader');
-if (/^import\s/m.test(anText.replace(anImport, ''))) throw new Error('answer.js gained a second import — it is meant to be pure');
-const A = new Function('renderMarkdown', 'escHtml', 'splitCitationParts', anText.replace(anImport, '').replace(/^export\s+/gm, '') +
-  '\nreturn { renderAnswer, sourcesHtml, sourceByNumber, pageTypeOf };')(MD.renderMarkdown, MD.escHtml, MD.splitCitationParts);
+// (Ask answer redesign, package H) answer.js now imports the kit table, so the
+// old `new Function` loader cannot follow it: the real modules are imported
+// through test-helpers/answer-modules.js, whose resolve hook answers ONLY a
+// shared module's `../app.js` with icon/escapeHtml stand-ins.
+import { loadAnswerModules } from './test-helpers/answer-modules.js';
+const { A } = await loadAnswerModules();
+const MD = await import('../src/public/next/shared/markdown.js');
+if (typeof A.sourcesHtml !== 'function' || typeof MD.splitCitationParts !== 'function') throw new Error('answer modules did not load');
 
 const realTags = (h) => String(h).match(/<[^>]*>/g) || [];
 const attrNames = (h) => realTags(h).flatMap((t) => [...t.matchAll(/\s([a-zA-Z:-]+)=/g)].map((m) => m[1]));
@@ -129,26 +124,26 @@ section('3. sourceByNumber — the click resolves through the list, bounded');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('4. sourcesHtml — the ONE Sources list');
+section('4. sourcesHtml — the ONE Sources list (Ask redesign: one-line kit table rows)');
 // ═════════════════════════════════════════════════════════════════════════
+// RETIRED (package H, CONTRACT Amendment 6 §5 / ASK-4, ASK-8): the page-chip
+// pins of this section — "one <button> page chip per source", "source n is
+// drawn in the TYPE colour", "the accessible name carries … its path", "the
+// legend names the types present", "only the legend's types on screen". The
+// Sources rows are the kit table now: number + title, no path anywhere, no
+// type legend (the colour-key line moved into the Sources ⓘ).
 {
   const { sources } = A.renderAnswer('[source: entities/a.md, concepts/b.md, summaries/c.md, misc/d.md]');
   const h = A.sourcesHtml(sources);
-  ok(h.includes('Sources · 4 pages'), 'the head counts the pages');
-  ok(A.sourcesHtml(sources.slice(0, 1)).includes('Sources · 1 page<'), '…singular for one');
+  ok(h.includes('<strong class="answer-sources-name">Sources</strong> · 4 quoted'), 'the head counts the quoted pages: "Sources · 4 quoted"');
   ok(A.sourcesHtml([]) === '' && A.sourcesHtml(null) === '', 'no sources → no block at all');
-  ok((h.match(/<button type="button" class="page-chip /g) || []).length === 4, 'one <button> page chip per source');
-  for (const [ty, n] of [['entity', 1], ['concept', 2], ['summary', 3], ['other', 4]]) {
-    ok(h.includes(`class="page-chip page-chip-${ty}" data-source-n="${n}"`), `source ${n} is drawn in the ${ty} colour`);
-  }
-  ok(!/\.md/.test(face(h)), 'no raw path on the face of the Sources list');
-  ok(/<span class="visually-hidden">, concept page, concepts\/b\.md<\/span>/.test(h),
-    'each chip\'s accessible name carries its type in words and its path');
-  ok(!/\stitle=/.test(h), 'no title= tooltip (test-next-title-affordances): the path is in the accessible name');
-  ok(/answer-legend[^>]*aria-hidden="true"/.test(h) && (h.match(/answer-legend-item/g) || []).length === 3,
-    'the legend names the three page types present and is hidden from assistive tech (chips say it in words)');
-  ok((A.sourcesHtml(A.renderAnswer('[source: entities/a.md]').sources).match(/answer-legend-item/g) || []).length === 1,
-    'the legend names only the types on screen');
+  ok((h.match(/data-kit-row-open="src-\d+"/g) || []).length === 4 && /data-kit-table="answer-sources"/.test(h),
+    'one kit table row per source, each opened by its first-cell button');
+  for (const n of [1, 2, 3, 4]) ok(h.includes('data-src-row="' + n + '"'), 'row ' + n + ' carries its number for the ONE press handler');
+  ok(!/\.md/.test(h), 'no raw path anywhere in the Sources block — not on the face, not in the accessible name');
+  ok(/<span class="visually-hidden">, concept page<\/span>/.test(h), 'each row\'s accessible name says its type in words');
+  ok(!/answer-legend|page-chip/.test(h), 'no type legend and no page chip any more');
+  ok(!/\stitle=/.test(h), 'no title= tooltip (test-next-title-affordances): the full title is the row button\'s own name');
 
   // XSS — titles and paths are hostile input (a page's H1 is hand-editable).
   const evil = A.sourcesHtml([
@@ -156,15 +151,12 @@ section('4. sourcesHtml — the ONE Sources list');
     { n: 2, path: 'a" onclick="x', type: 'constructor', title: '" onmouseover="y' },
     { n: '3" onclick="z', path: 'b.md', type: 'summary', title: 'ok' },
     null,
-  ]);
+  ], [], { detail: true });
   ok(!/<script|<img/i.test(evil) && !liveAttr(evil), 'hostile titles/paths/types/numbers emit no live tag or attribute');
-  ok(evil.includes('&lt;script&gt;') && evil.includes('&lt;img'), '…they are shown as escaped text, not dropped');
-  ok(/page-chip-other" data-source-n="2"/.test(evil), 'an unknown or prototype-named type falls back to `other`');
-  ok(/data-source-n="0"/.test(evil) && !/data-source-n="3"/.test(evil), 'a non-integer number is replaced, never interpolated');
-  const attrs = [...new Set(attrNames(evil))].sort();
-  ok(JSON.stringify(attrs) === '["aria-hidden","aria-label","class","data-source-n","type"]',
-    `only fixed attributes are emitted (${attrs.join(',')})`);
-  ok(realTags(evil).every((t) => !/data-source-n="[^"]*[^0-9"]/.test(t)), 'every data-source-n is digits only');
+  ok(evil.includes('&lt;script&gt;'), '…a hostile title is shown as escaped text, not dropped');
+  ok(/data-src-row="2"[\s\S]*?answer-src-kind">page</.test(evil), 'an unknown or prototype-named type falls back to `other` ("page")');
+  ok(/data-src-row="0"/.test(evil) && !/data-src-row="3"/.test(evil), 'a non-integer number is replaced, never interpolated');
+  ok(realTags(evil).every((t) => !/data-src-row="[^"]*[^0-9"]/.test(t)), 'every data-src-row is digits only');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -248,10 +240,10 @@ section('9. v3.76.0 (truth audit F9) — only a citation that resolves to a page
   ok(JSON.stringify(r.mentions) === JSON.stringify(['handoff state', 'CLAUDE.md rows v3.69.0, v3.68.1', 'catalogue']),
     '★ the rest are unverified mentions, in order — and the version list is ONE mention, not split on its comma: ' + JSON.stringify(r.mentions));
   const html = A.sourcesHtml(r.sources, r.mentions);
-  ok(/Sources · 2 pages/.test(html), '★ the head counts PAGES only: "Sources · 2 pages"');
+  ok(/Sources<\/strong> · 2 quoted/.test(html), '★ the head counts PAGES only: "Sources · 2 quoted"');
   ok(/3 unverified mentions — not a wiki page: /.test(html) && (html.match(/class="answer-mention"/g) || []).length === 3,
     '...and the mentions are listed apart, plain spans, never buttons');
-  ok((html.match(/data-source-n=/g) || []).length === 2, '...only the pages are controls');
+  ok((html.match(/data-src-row=/g) || []).length === 2, '...only the pages are rows');
   ok(!/page page/.test(html.replace(/<[^>]*>/g, '')), 'no chip is read as "page page"');
   const nums = [...r.html.matchAll(/data-cite-n="(\d+)"/g)].map((m) => +m[1]);
   ok(JSON.stringify(nums) === '[1,2]', 'inline, only pages get a number (' + nums + ')');
@@ -261,7 +253,7 @@ section('9. v3.76.0 (truth audit F9) — only a citation that resolves to a page
   const x = A.renderAnswer('[source: <b>x</b> & y]', { pages: [] });
   const xh = A.sourcesHtml(x.sources, x.mentions);
   ok(!/<b>/.test(xh) && !liveAttr(xh), 'a hostile mention is escaped and inert in the list');
-  ok(/Sources · no wiki page/.test(A.sourcesHtml([], ['catalogue'])), 'mentions but no page: the head says "no wiki page", not "0 pages"');
+  ok(/Sources · no wiki page/.test(A.sourcesHtml([], ['catalogue']).replace(/<[^>]*>/g, '')), 'mentions but no page: the head says "no wiki page", not "0 pages"');
   ok(A.sourcesHtml([], []) === '', 'neither: no block');
 
   // THE COMMA RULE, both ways, and the server's copy agrees with the renderer's.

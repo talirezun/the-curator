@@ -1,11 +1,14 @@
 /**
  * test-next-chat-copy.js — OFFLINE suite for two things a user asked for in
- * the Chat view (src/public/next/views/chat.js + chat.css):
+ * the Chat view:
  *
- *   §1–§5  THE PER-MESSAGE COPY CONTROL. An icon-only button on every
- *          question and every answer that puts that message's own MARKDOWN on
- *          the clipboard. Asked for by a user; specified by the maintainer as
- *          an icon with no word beside it.
+ *   §1–§5  THE ANSWER'S COPY. Since the Ask answer redesign (CONTRACT
+ *          Amendment 6, package H) it is the kit's secondary "Copy" button on
+ *          the answer's action row (views/chat/answer-parts.js
+ *          answerActionsHtml), and the clipboard mechanics live in
+ *          views/chat/answer-actions.js (copyText, markCopyOutcome,
+ *          wireAnswerBody's `data-ans-copy`), moved out of views/chat.js. It
+ *          still puts that message's own MARKDOWN on the clipboard.
  *   §6–§7  THE COST BREAKDOWN'S MISSING HALF. A user compared two answers to
  *          the same question — Sonnet 5 "$0.10" against Flash Lite 2.5
  *          "$0.0024", 41.7x — where the price table implies about 21x. The
@@ -14,43 +17,34 @@
  *          not say so because `normalizeReportedUsage` dropped the one field
  *          that knows: `reasoningTokens`.
  *
- * WHY A NEW FILE. The existing chat suites each own one subject and say so in
- * their headers: `test-next-chat-streaming.js` owns the in-flight bubble,
- * `test-next-chat-scopebar.js` the scope bar, `test-next-composer-model.js`
- * the model picker and the cost FIGURE. None owns "what a finished message
- * renders beside its eyebrow", and the copy control spans the renderer, the
- * stylesheet and the clipboard handler.
+ * RETIRED BY NAME (package H, Amendment 6 §5): §1's `chat-copy-btn` markup
+ * pins ("a real <button … class=\"chat-copy-btn", the icon-only QUESTION
+ * control, "Copy question", data-copy-msg, data-px="13"), §2's
+ * copyControlHtml(i, kind, m) table (whether an answer HAS a copy is now the
+ * caller's `copy` flag, pinned in §2 below), §5's renderThreadOnly pins (both
+ * roles carry a copy, never the streaming bubble — the question's glyph is
+ * gone by the owner's decision, and the thread is views/chat.js's, held by
+ * test-chat-page) and §5b's `.chat-copy-btn` CSS pins (resting visibility,
+ * press scale, the ::before --hit-min extender): the control is a kit button,
+ * whose face and 28 px target are shared/button.css's.
  *
- * TECHNIQUE. Everything here EXECUTES the shipped functions — extracted from
- * the real source by brace matching, run against a fake document and a fake
- * clipboard. Nothing is asserted by grepping for a line, except where the
- * property genuinely IS a source property (a stylesheet rule, an absent
- * `title=`), and those are labelled as source guards rather than implied to be
- * behavioural. A desync in the extractor THROWS rather than degrading into a
- * green suite that tested nothing.
- *
- * NOT ENFORCED, NAMED RATHER THAN IMPLIED AWAY:
- *  · Nothing here renders. Whether the button LANDS on the meta line, at the
- *    right edge, is a browser measurement and was taken separately.
- *  · The real `navigator.clipboard` is not exercised; a host that refuses the
- *    write is modelled by a rejecting promise.
- *  · The 1.5 s reset is driven by an injected clock, never by waiting.
+ * TECHNIQUE. Everything here EXECUTES the shipped functions — the real
+ * modules (test-helpers/answer-modules.js), a fake button and a fake
+ * clipboard, an injected clock. The cost half lifts views/chat.js functions by
+ * brace matching; a desync THROWS rather than degrading into a green suite.
  */
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import './test-helpers/net-globals.js'; // v3.99.2: the real net.js helpers, visible to lifted view functions
-// v4.5.0 (CONTRACT-chat-v4): the thread paint's new collaborators, REAL.
-import { chatThreadDeps } from './test-helpers/chat-thread-deps.js';
-const CHAT_DEPS = await chatThreadDeps({ pro: false });
+import { loadAnswerModules } from './test-helpers/answer-modules.js';
+const { AP, AA } = await loadAnswerModules();
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHAT_JS = path.join(ROOT, 'src/public/next/views/chat.js');
-const CHAT_CSS = path.join(ROOT, 'src/public/next/views/chat.css');
 const BRAIN_CHAT = path.join(ROOT, 'src/brain/chat.js');
 const chatSrc = readFileSync(CHAT_JS, 'utf8');
-const chatCss = readFileSync(CHAT_CSS, 'utf8');
 const brainSrc = readFileSync(BRAIN_CHAT, 'utf8');
 
 let passed = 0, failed = 0;
@@ -86,55 +80,15 @@ function extractFunction(src, name, where) {
   if (!/\n\}$/.test(out)) throw new Error(`extractFunction: "${name}" extraction desynced`);
   return out;
 }
-function extractConst(src, name) {
-  const re = new RegExp(`(?:^|\\n)const ${name} = [^\\n]*\\n`);
-  const m = re.exec(src);
-  if (!m) throw new Error(`extractConst: "${name}" not found`);
-  return m[0].trim();
-}
-/** Strip comments so a rule's own prose cannot satisfy a CSS assertion. */
-function stripCssComments(s) { return s.replace(/\/\*[\s\S]*?\*\//g, ''); }
 /**
- * The same rule for JavaScript. Deliberately crude — it can also blank a `//`
- * inside a string literal — and that is safe in ONE direction only: it can
- * make an assertion demand MORE than it needs, never less. Every use of it
- * below is paired with a CONTROL asserting the stripped text really did lose
- * something, so a stripper that silently stopped working cannot pass quietly.
+ * Strip comments from JavaScript. Deliberately crude — it can also blank a
+ * `//` inside a string literal — and that is safe in ONE direction only: it
+ * can make an assertion demand MORE than it needs, never less. Every use of it
+ * below is paired with a CONTROL.
  */
 function stripJsComments(s) {
   return s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
 }
-function cssBody(sel) {
-  const re = new RegExp('(?:^|\\})\\s*' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}');
-  const m = re.exec(stripCssComments(chatCss));
-  return m ? m[1] : '';
-}
-/**
- * EVERY rule body whose selector MENTIONS this class — not just the first.
- *
- * `cssBody` returns the first match, and that is a real blind spot rather than
- * a theoretical one: it was FOUND by its own mutation. Adding
- * `.chat-copy-btn { opacity: 0 }` LATER in the sheet — the exact edit that
- * would make the control hover-only again, which is the thing §5b exists to
- * forbid — left every §5b assertion green, because they were all reading the
- * first rule and the first rule was untouched. A "is it visible at rest"
- * question has to be asked of the whole cascade, not of one declaration block.
- *
- * `opts.stateless` drops any rule carrying a pseudo-class or pseudo-element,
- * so `:hover` and `:active` (which are SUPPOSED to change things) are not
- * counted as hiding the resting state.
- */
-function cssBodiesFor(cls, opts = {}) {
-  const out = [];
-  for (const m of stripCssComments(chatCss).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
-    const sel = m[1].trim().replace(/\s+/g, ' ');
-    if (!new RegExp('\\.' + cls + '\\b').test(sel)) continue;
-    if (opts.stateless && /::?[a-z-]+/.test(sel)) continue;
-    out.push({ sel, body: m[2] });
-  }
-  return out;
-}
-
 const iconStub = (n, px) => `<svg data-icon="${n}" data-px="${px}"></svg>`;
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -145,166 +99,98 @@ section('§0  Harness self-check — this suite can fail');
   let sawThrow = false;
   try { extractFunction(chatSrc, 'noSuchFunctionAnywhere', 'chat.js'); } catch { sawThrow = true; }
   ok(sawThrow, 'control: a missing extraction THROWS rather than yielding an empty, always-green subject');
-  ok(cssBody('.chat-copy-btn').length > 0, 'control: the CSS reader finds a real rule body');
-  ok(cssBody('.chat-no-such-class-anywhere') === '', 'control: …and returns nothing for a class that does not exist');
+  ok(typeof AA.copyText === 'function' && typeof AA.markCopyOutcome === 'function' && typeof AA.wireAnswerBody === 'function',
+    'control: the real answer-actions module loaded');
 }
 
-// ─────────────────────────────────────────────────────────────────────────
-// The markup sandbox: the REAL copyControlHtml.
-// ─────────────────────────────────────────────────────────────────────────
-const markup = new Function('icon',
-  extractFunction(chatSrc, 'copyControlHtml', 'chat.js') + '\n' +
-  'return { copyControlHtml };')(iconStub);
-const { copyControlHtml } = markup;
-
 // ═══════════════════════════════════════════════════════════════════════════
-section('§1  The control is an ICON, named for assistive technology, with no title=');
+section('§1  The control is the kit\'s "Copy" button, with its live region beside it');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  const a = copyControlHtml(3, 'answer', { role: 'assistant', content: 'Some **answer**.' });
-  const q = copyControlHtml(2, 'question', { role: 'user', content: 'Some question?' });
-
-  ok(/^<button type="button" class="chat-copy-btn[" ]/.test(a),
-    'it is a real <button type="button">, not a div with a click handler');
-  ok(!/\bdisabled\b/.test(a), '…and never disabled — a disabled control is out of the tab order');
-  ok(a.includes('data-copy-msg="3"') && q.includes('data-copy-msg="2"'),
-    'each carries its own message INDEX, which is the handle the click handler resolves text through');
-
-  // THE ICON-ONLY REQUIREMENT, asserted as an absence of visible words rather
-  // than as the presence of a glyph: a check for the <svg> alone would stay
-  // green with the word "Copy" printed beside it.
-  // v4.5.0 (CONTRACT-chat-v4, mockup-chat.png): the ANSWER's copy is the word
-  // "Copy" on its foot line, beside the cost and Ask again; the QUESTION's
-  // stays the icon with no word, under its bubble.
-  const visibleOf = (h) => h
-    .replace(/<span class="visually-hidden"[^>]*>[\s\S]*?<\/span>/g, '')
-    .replace(/<[^>]+>/g, '')
-    .trim();
-  eq(visibleOf(q), '', 'the QUESTION\'s button shows NO visible text — an icon with no word');
-  eq(visibleOf(a), 'Copy', 'the ANSWER\'s button shows the one word "Copy" (its foot line, v4.5.0)');
-  ok(a.includes('data-icon="copy"'), '…and the glyph is the shared `copy` icon, so Chat and Agent memory read alike');
-  ok(a.includes('data-px="13"'), '…at one stated size, so the success swap cannot change the box');
-
-  // NAMED. aria-label plus a visually-hidden label, from the same variable, so
-  // the two can never drift apart (WCAG 2.5.3's containment is trivial when
-  // the strings are identical).
-  ok(a.includes('aria-label="Copy answer"') && !a.includes('>Copy answer</span>'),
-    'an answer is named "Copy answer" by its aria-label (which contains the visible word, WCAG 2.5.3)');
-  ok(q.includes('aria-label="Copy question"') && q.includes('>Copy question</span>'),
-    'a question is named "Copy question" in both');
-  ok(!/title=/.test(a) && !/title=/.test(q),
-    'NO title= — a tooltip is the hover-only carrier this repo has been removing since v3.20.0');
-
-  // The live region: present, polite, and OUTSIDE the button.
-  ok(a.indexOf('data-copy-status') > a.indexOf('</button>'),
-    'the aria-live region is a SIBLING after the button, never inside the control it reports on');
-  ok(/role="status" aria-live="polite"/.test(a), '…and is polite, not assertive');
-  ok(/<span class="visually-hidden" role="status"[^>]*><\/span>/.test(a),
-    '…and starts EMPTY, so nothing is announced before anything is copied');
+  const a = AP.answerActionsHtml({ index: 3, copy: true, reask: true, map: 'off', costHtml: '$0.002' });
+  const btn = (a.match(/<button[^>]*data-ans-copy="3"[^>]*>[\s\S]*?<\/button>/) || [''])[0];
+  ok(!!btn, 'the answer\'s Copy is a real <button> carrying its message INDEX (data-ans-copy), the handle the press resolves text through');
+  ok(/data-kit-btn="secondary"/.test(btn) && /data-kit-size="sm"/.test(btn), '…drawn by the kit: a secondary button at 28 px');
+  ok(!/\bdisabled\b/.test(btn), '…and never disabled');
+  ok(/data-icon="copy"/.test(btn) && />Copy<\/span>/.test(btn), '…with the shared `copy` glyph and the one word "Copy"');
+  ok(!/title=/.test(btn), 'NO title= — a tooltip is the hover-only carrier this repo has been removing since v3.20.0');
+  ok(!/chat-copy-btn|chat-copy-word|chat-copy-glyph/.test(a), 'no retired chat-copy-* class anywhere on the row');
+  ok(a.indexOf('data-copy-status') > a.indexOf(btn) + btn.length - 1, 'the aria-live region is a SIBLING after the button, never inside it');
+  ok(/<span class="visually-hidden" role="status" aria-live="polite" data-copy-status><\/span>/.test(a),
+    '…polite, and EMPTY until something is copied');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2  It is offered only where there is something to copy');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  const nothing = [
-    ['no message at all', 0, null],
-    ['content missing', 0, { role: 'assistant' }],
-    ['content null', 0, { role: 'assistant', content: null }],
-    ['content is not a string', 0, { role: 'assistant', content: 42 }],
-    ['content empty', 0, { role: 'assistant', content: '' }],
-    ['content is whitespace only', 0, { role: 'assistant', content: '   \n\t ' }],
-    // The shape an ERRORED turn has: the provider's sentence lives in
-    // `m.error`, and it is not an answer.
-    ['an errored turn (content empty, error set)', 0, { role: 'assistant', content: '', error: 'Rate limited.' }],
-  ];
-  for (const [label, i, m] of nothing) {
-    eq(copyControlHtml(i, 'answer', m), '', `${label} → no control at all`);
-  }
+  ok(!/data-ans-copy/.test(AP.answerActionsHtml({ index: 0, copy: false, reask: true, costHtml: '$0.002' })), 'copy: false → no Copy button');
+  ok(!/data-ans-copy/.test(AP.answerActionsHtml({ index: 0, copy: true, reask: true, failed: true })), 'a FAILED turn has no Copy (Ask again only)');
+  ok(/data-ans-copy="0"/.test(AP.answerActionsHtml({ index: 0, copy: true })), 'CONTROL: index 0 IS valid — the first answer in a thread is copyable');
   for (const [label, bad] of [['negative', -1], ['fractional', 1.5], ['NaN', NaN], ['a string', '2']]) {
-    eq(copyControlHtml(bad, 'answer', { content: 'x' }), '', `a ${label} index → no control (a broken handle is worse than none)`);
+    ok(/data-ans-copy="0"/.test(AP.answerActionsHtml({ index: bad, copy: true })), `a ${label} index never reaches the markup (it is read as 0, never interpolated)`);
   }
-  ok(copyControlHtml(0, 'answer', { content: 'x' }) !== '',
-    'CONTROL: index 0 IS valid — the first message in a thread must be copyable');
 }
 
 // ─────────────────────────────────────────────────────────────────────────
-// The behaviour sandbox: the REAL click path, against a fake DOM, a fake
-// clipboard and an injected clock.
+// The behaviour sandbox: the REAL press path (wireAnswerBody → copyText →
+// markCopyOutcome) against a fake button, a fake clipboard, an injected clock.
 // ─────────────────────────────────────────────────────────────────────────
-function makeButton() {
-  const glyph = { innerHTML: '<svg data-icon="copy" data-px="13"></svg>' };
-  const status = { textContent: '', hasAttribute: (n) => n === 'data-copy-status' };
+const timers = [];
+globalThis.setTimeout = ((orig) => (fn, ms) => { if (ms === AA.COPY_FEEDBACK_MS) { timers.push({ fn, ms }); return timers.length; } return orig(fn, ms); })(globalThis.setTimeout);
+globalThis.clearTimeout = ((orig) => (id) => { if (typeof id === 'number' && timers[id - 1]) timers[id - 1].cancelled = true; else orig(id); })(globalThis.clearTimeout);
+const runTimers = () => timers.filter((t) => !t.cancelled && !t.ran).forEach((t) => { t.ran = true; t.fn(); });
+
+function makeButton(i = 0) {
+  const svg = { _html: '<svg data-icon="copy"></svg>', get outerHTML() { return this._html; }, set outerHTML(v) { this._html = v; } };
+  const status = { textContent: '' };
   const classes = new Set();
-  return {
-    glyph, status,
-    attrs: { 'data-copy-msg': '0' },
-    getAttribute(n) { return this.attrs[n]; },
-    querySelector: (s) => (s === '.chat-copy-glyph' ? glyph : null),
-    nextElementSibling: status,
-    classList: {
-      add: (...c) => c.forEach((x) => classes.add(x)),
-      remove: (...c) => c.forEach((x) => classes.delete(x)),
-      has: (c) => classes.has(c),
-      list: () => [...classes],
-    },
+  const attrs = { 'data-ans-copy': String(i) };
+  const btn = {
+    svg, status, disabled: false,
+    attrs,
+    hasAttribute: (n) => n in attrs,
+    getAttribute: (n) => attrs[n],
+    querySelector: (s) => (s === 'svg' ? svg : null),
+    closest: (s) => (/\[data-ans-copy\]/.test(s) ? btn : null),
+    classList: { add: (...c) => c.forEach((x) => classes.add(x)), remove: (...c) => c.forEach((x) => classes.delete(x)), has: (c) => classes.has(c) },
   };
+  btn.parentNode = { querySelector: (s) => (s === '[data-copy-status]' ? status : null) };
+  return btn;
 }
-
-function makeCopyApi(opts = {}) {
-  const timers = [];
-  const state = { thread: opts.thread || [{ role: 'assistant', content: 'the **answer**' }] };
-  const navigatorStub = opts.navigator === undefined
-    ? { clipboard: { writeText: (t) => { written.push(t); return opts.reject ? Promise.reject(new Error('nope')) : Promise.resolve(); } } }
-    : opts.navigator;
-  const written = [];
-  const api = new Function('state', 'icon', 'navigator', 'setTimeout', 'clearTimeout', 'WeakMap',
-    extractConst(chatSrc, 'COPY_FEEDBACK_MS') + '\n' +
-    extractConst(chatSrc, 'copyResetTimers') + '\n' +
-    extractFunction(chatSrc, 'markCopyOutcome', 'chat.js') + '\n' +
-    extractFunction(chatSrc, 'copyMessageText', 'chat.js') + '\n' +
-    'return { copyMessageText, markCopyOutcome, COPY_FEEDBACK_MS };'
-  )(
-    state, iconStub, navigatorStub,
-    (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
-    (id) => { if (timers[id - 1]) timers[id - 1].cancelled = true; },
-    WeakMap,
-  );
-  return { api, state, written, timers, runTimers: () => timers.filter((t) => !t.cancelled && !t.ran).forEach((t) => { t.ran = true; t.fn(); }) };
+function makeThread(thread) {
+  const handlers = [];
+  const el = { addEventListener: (t, fn) => handlers.push(fn), removeEventListener: () => {}, contains: () => true };
+  AA.wireAnswerBody(el, { thread: () => thread });
+  return { press: (btn) => handlers.forEach((h) => h({ target: btn })) };
 }
-
-const settle = () => new Promise((r) => setTimeout(r, 0));
+const written = [];
+function setClipboard(mode) {
+  const nav = mode === 'none' ? {} : { clipboard: { writeText: (t) => { written.push(t); return mode === 'reject' ? Promise.reject(new Error('nope')) : Promise.resolve(); } } };
+  Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true, writable: true });
+}
+const settle = () => new Promise((r) => setImmediate(r));
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§3  Pressing it writes the message MARKDOWN, then confirms, then resets');
 // ═══════════════════════════════════════════════════════════════════════════
 {
+  setClipboard('ok');
   const MD = '1. **Attention is scarce**\n[source: summaries/x.md]\n\n2. Second';
-  const h = makeCopyApi({ thread: [{ role: 'assistant', content: MD }] });
-  const btn = makeButton();
-
-  h.api.copyMessageText(btn);
+  const t = makeThread([{ role: 'assistant', content: MD }]);
+  const btn = makeButton(0);
+  written.length = 0; timers.length = 0;
+  t.press(btn);
   await settle();
-
-  eq(h.written.length, 1, 'exactly one clipboard write');
-  eq(h.written[0], MD,
-    'and it is the RAW MARKDOWN the model wrote — citations as written, not the rendered HTML');
-  ok(!/<span|chat-citation-tag|<ol|<li>/.test(h.written[0]),
-    '…so no markup this view added can reach the clipboard');
-
-  eq(btn.glyph.innerHTML, '<svg data-icon="check" data-px="13"></svg>',
-    'the glyph flips to a check');
+  eq(written.length, 1, 'exactly one clipboard write');
+  eq(written[0], MD, 'and it is the RAW MARKDOWN the model wrote — citations as written, not the rendered HTML');
+  ok(/data-copy-glyph="ok"/.test(btn.svg.outerHTML), 'the glyph flips to a check, in place (same 15 px box: nothing on the row moves)');
   ok(btn.classList.has('is-copied') && !btn.classList.has('is-failed'), '…and the copied class is on');
   eq(btn.status.textContent, 'Copied', 'the live region says "Copied" for a reader who cannot see the glyph');
-
-  // The reset is a TIMER, driven here rather than waited on.
-  eq(h.timers.length, 1, 'one reset timer was scheduled');
-  eq(h.timers[0].ms, h.api.COPY_FEEDBACK_MS, `…at COPY_FEEDBACK_MS (${h.api.COPY_FEEDBACK_MS} ms)`);
-  ok(h.api.COPY_FEEDBACK_MS >= 1000 && h.api.COPY_FEEDBACK_MS <= 3000,
-    '…which is inside the "long enough to read, short enough not to linger" band the brief asked for (~1.5 s)');
-
-  h.runTimers();
-  eq(btn.glyph.innerHTML, '<svg data-icon="copy" data-px="13"></svg>', 'after the timer the glyph is the copy icon again');
+  eq(timers.length, 1, 'one reset timer was scheduled');
+  ok(AA.COPY_FEEDBACK_MS >= 1000 && AA.COPY_FEEDBACK_MS <= 3000, `…at COPY_FEEDBACK_MS (${AA.COPY_FEEDBACK_MS} ms), inside the ~1.5 s band`);
+  runTimers();
+  eq(btn.svg.outerHTML, '<svg data-icon="copy"></svg>', 'after the timer the glyph is the copy icon again');
   ok(!btn.classList.has('is-copied'), '…the class is off');
   eq(btn.status.textContent, '', '…and the live region is CLEARED — a region still saying "Copied" is a stale claim');
 }
@@ -313,202 +199,62 @@ section('§3  Pressing it writes the message MARKDOWN, then confirms, then reset
 section('§4  A refusal is SHOWN, not swallowed');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  // writeText rejects: insecure context, unfocused document, denied permission.
-  const rejecting = makeCopyApi({ reject: true });
-  const b1 = makeButton();
-  rejecting.api.copyMessageText(b1);
+  setClipboard('reject');
+  const b1 = makeButton(0);
+  makeThread([{ role: 'assistant', content: 'x' }]).press(b1);
   await settle();
-  eq(b1.glyph.innerHTML, '<svg data-icon="alertCircle" data-px="13"></svg>', 'a rejected write shows the alert glyph');
+  ok(/data-copy-glyph="fail"/.test(b1.svg.outerHTML), 'a rejected write shows the alert glyph');
   ok(b1.classList.has('is-failed') && !b1.classList.has('is-copied'), '…and the failed class, never the copied one');
   eq(b1.status.textContent, 'Could not copy', '…and says so in the live region');
 
-  // No Clipboard API at all (an insecure origin drops `navigator.clipboard`).
-  const noApi = makeCopyApi({ navigator: {} });
-  const b2 = makeButton();
+  setClipboard('none');
+  const b2 = makeButton(0);
   let threw = false;
-  try { noApi.api.copyMessageText(b2); } catch { threw = true; }
+  written.length = 0;
+  try { makeThread([{ role: 'assistant', content: 'x' }]).press(b2); } catch { threw = true; }
   await settle();
-  ok(!threw, 'a host with no Clipboard API does not throw out of a click handler');
+  ok(!threw, 'a host with no Clipboard API does not throw out of a press');
   ok(b2.classList.has('is-failed'), '…it reports the failure');
-  eq(noApi.written.length, 0, '…and nothing was written');
+  eq(written.length, 0, '…and nothing was written');
+  ok(await AA.copyText('x') === false, 'copyText resolves false (never rejects) with no Clipboard API');
 
-  // A message that vanished from the thread between paint and click.
-  const gone = makeCopyApi({ thread: [] });
-  const b3 = makeButton();
-  gone.api.copyMessageText(b3);
+  setClipboard('ok');
+  const b3 = makeButton(5);
+  written.length = 0;
+  makeThread([]).press(b3);
   await settle();
-  eq(gone.written.length, 0, 'an index that no longer resolves writes nothing');
+  eq(written.length, 0, 'an index that no longer resolves writes nothing');
   ok(b3.classList.has('is-failed'), '…and says so rather than silently doing nothing');
 
-  // A second press while the first confirmation is still showing must not
-  // leave two timers racing to reset one button.
-  const twice = makeCopyApi();
-  const b4 = makeButton();
-  twice.api.copyMessageText(b4);
-  await settle();
-  twice.api.copyMessageText(b4);
-  await settle();
-  eq(twice.timers.filter((t) => !t.cancelled).length, 1,
-    'a second press cancels the first reset timer rather than stacking one on top of it');
+  const b4 = makeButton(0);
+  timers.length = 0;
+  const t4 = makeThread([{ role: 'assistant', content: 'x' }]);
+  t4.press(b4); await settle();
+  t4.press(b4); await settle();
+  eq(timers.filter((t) => !t.cancelled).length, 1, 'a second press cancels the first reset timer rather than stacking one on top of it');
+  runTimers();
+  eq(b4.svg.outerHTML, '<svg data-icon="copy"></svg>', '…and the glyph that comes back is the ORIGINAL, not the check it replaced');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§5  Rendered into the thread: both roles, never the streaming bubble');
+section('§5  The caller\'s own copy wins, and a disabled press does nothing');
 // ═══════════════════════════════════════════════════════════════════════════
-/* Drives the SHIPPED `renderThreadOnly` against a fake document and reads back
-   what it wrote — the same technique test-model-failure-ux.js uses, and for
-   the same reason: a guard that exercised copyControlHtml alone would stay
-   green if the renderer never called it. */
-function renderThread(thread, over = {}) {
-  const el = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
-  const doc = { getElementById: (id) => (id === 'chat-thread' ? el : null), querySelector: () => null };
-  const state = Object.assign({
-    thread, sending: false, cancelNotice: null,
-    activeDomain: 'articles', activeConversationId: 'conv-1',
-    domains: [{ slug: 'articles', displayName: 'Articles', pageCount: 12 }],
-    offerable: {}, availableProviders: [], modelProvider: null, activeProvider: null, chatModel: null,
-  }, over);
-  // `sendIsOnScreen` gates the in-flight bubble on an identity match, not on a
-  // bare `state.sending` — so a sending state needs a matching abort record or
-  // the bubble is (correctly) not painted at all.
-  const abort = state.sending
-    ? { mountToken: 1, domain: state.activeDomain, conversationId: state.activeConversationId }
-    : null;
-  const src =
-    'let myMountToken = 1;\n' +
-    `let sendAbort = ${JSON.stringify(abort)}, sendStream = null, lastRenderedConvId;\n` +
-    `const THREAD_FOLLOW_SLACK_PX = ${(/const THREAD_FOLLOW_SLACK_PX = (\d+);/.exec(chatSrc) || [])[1]};\n` +
-    extractFunction(chatSrc, 'sendIsOnScreen', 'chat.js') + '\n' +
-    extractFunction(chatSrc, 'threadScrollHost', 'chat.js') + '\n' +
-    extractFunction(chatSrc, 'isThreadAtBottom', 'chat.js') + '\n' +
-    extractFunction(chatSrc, 'stickThreadToBottom', 'chat.js') + '\n' +
-    extractFunction(chatSrc, 'wireStreamToggle', 'chat.js') + '\n' +
-    extractFunction(chatSrc, 'copyControlHtml', 'chat.js') + '\n' +
-    extractFunction(chatSrc, 'renderThreadOnly', 'chat.js') + '\n' +
-    'return () => renderThreadOnly(1);';
-  new Function(
-    'document', 'state', 'isCurrentMount', 'escapeHtml', 'icon', 'renderMarkdown',
-    'assistantEyebrowHtml', 'cancelNoticeHtml', 'thinkingBodyHtml', 'folderOfPath',
-    'typeChipClass', 'citationLabel', 'openWikiReader', 'openBrowseDialog',
-    'reaskButtonHtml', 'refreshCompileCaption', 'failedModelNoteHtml',
-    // v3.72.0 (P3, M4): the answer renderer and the per-message source map.
-    'answerSources', 'renderAnswer', 'sourcesHtml',
-    ...CHAT_DEPS.names,
-    src,
-  )(
-    doc, state, () => true,
-    (s) => String(s === undefined || s === null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'),
-    iconStub, (s) => `<md>${s}</md>`,
-    () => '<div class="chat-msg-eyebrow mono">THE CURATOR</div>',
-    () => '', () => '<thinking>', () => 'entities', () => 'chip', (c) => c,
-    () => {}, () => {}, () => '', () => {}, () => '',
-    new Map(),
-    (c, o) => ({ html: `<md>${c}</md>`, sources: ((o && o.citations) || []).map((p, i) => ({ n: i + 1, path: p })) }),
-    (src) => (src.length ? '<section class="answer-sources"></section>' : ''),
-    ...CHAT_DEPS.values,
-  )();
-  return el.innerHTML;
-}
 {
-  const html = renderThread([
-    { role: 'user', content: 'what does my wiki say about RAG?' },
-    { role: 'assistant', content: 'It says **plenty**.' },
-  ]);
-  const buttons = html.match(/<button type="button" class="chat-copy-btn[^"]*"[^>]*>/g) || [];
-  eq(buttons.length, 2, 'a finished question and a finished answer each get exactly ONE copy control');
-  ok(buttons[0].includes('aria-label="Copy question"') && buttons[0].includes('data-copy-msg="0"'),
-    'the first is the question, indexed 0');
-  ok(buttons[1].includes('aria-label="Copy answer"') && buttons[1].includes('data-copy-msg="1"'),
-    'the second is the answer, indexed 1');
-
-  // ── THE STREAMING BUBBLE ────────────────────────────────────────────────
-  // It is painted from `sendStream` and never pushed into state.thread, so an
-  // answer becomes copyable at the moment it becomes final. Asserted by
-  // rendering WITH a live stream on screen and counting.
-  const streaming = renderThread(
-    [{ role: 'user', content: 'a question' }],
-    { sending: true },
-  );
-  ok(streaming.includes('chat-msg-thinking'), 'precondition: the in-flight bubble really is on screen');
-  const liveButtons = streaming.match(/class="chat-copy-btn[ "]/g) || [];
-  eq(liveButtons.length, 1,
-    'while an answer streams there is ONE copy control — the question\'s — and none on the bubble');
-  const bubble = streaming.slice(streaming.indexOf('chat-msg-thinking'));
-  ok(!bubble.includes('chat-copy-btn'), '…and nothing after the bubble opens carries one');
-
-  // An error renders no control, because there is no answer to copy.
-  const errored = renderThread([
-    { role: 'user', content: 'q' },
-    { role: 'assistant', content: '', error: 'The provider refused.' },
-  ]);
-  eq((errored.match(/class="chat-copy-btn[ "]/g) || []).length, 1,
-    'an errored turn adds no copy control — only the question keeps one');
-
-  // A compile outcome card is not a message.
-  const compiled = renderThread([
-    { role: 'user', content: 'q' },
-    { role: 'assistant', content: 'a' },
-    { role: 'compile', html: '<div>done</div>' },
-  ]);
-  eq((compiled.match(/class="chat-copy-btn[ "]/g) || []).length, 2,
-    'a compile outcome card gets none');
-
-  // The existing affordances still render beside it.
-  // v4.5.0: the eyebrow is gone (chat-gone.js assistantEyebrowHtml); the
-  // answer's copy sits on its foot line.
-  ok(/class="chp-foot"[\s\S]*data-copy-msg="1"/.test(html), 'the answer\'s Copy is on its foot line');
-  ok(renderThread([
-    { role: 'user', content: 'q' },
-    { role: 'assistant', content: 'a', citations: ['summaries/x.md'] },
-  ]).includes('answer-sources'), 'and the Sources list still renders (v3.72.0: one list, not a chip row)');
-}
-
-// ── §5b — SOURCE GUARDS on the stylesheet (labelled as such) ──────────────
-{
-  const btn = cssBody('.chat-copy-btn');
-  ok(/position:\s*absolute/.test(btn) && /right:\s*0/.test(btn),
-    '§5b SOURCE: the control is pinned to the right of the message block');
-  ok(/position:\s*relative/.test(cssBody('.chat-msg')),
-    '§5b SOURCE: …inside .chat-msg, which is its containing block');
-  // v4.5.0 fix round: `.chat-msg-eyebrow` is gone (dead since v4.5.0's foot
-  // line; orchestrator's screen review item 3). The lane it reserved is moot:
-  // the answer's copy is a word on the foot line, in the flow.
-  ok(!/\.chat-msg-eyebrow\s*\{/.test(stripCssComments(chatCss)),
-    '§5b SOURCE: the retired eyebrow rule is gone (the copy control lives on the foot line)');
-  ok(/color:\s*var\(--text-3\)/.test(btn),
-    '§5b SOURCE: it is visible at REST in the eyebrow\'s own ink — not hover-only (v3.16.1)');
-
-  // VISIBILITY AT REST, ASKED OF THE WHOLE CASCADE. Every stateless rule that
-  // mentions the class, not merely the first one — see cssBodiesFor's own note
-  // for the mutation that found this reading the wrong block and staying green.
-  const resting = cssBodiesFor('chat-copy-btn', { stateless: true });
-  ok(resting.length >= 1, `§5b SOURCE: ${resting.length} stateless rule(s) reach the control (precondition)`);
-  const hiders = resting.filter((r) =>
-    /display:\s*none/.test(r.body) ||
-    /visibility:\s*hidden/.test(r.body) ||
-    /opacity:\s*0(?:\.0+)?\s*[;}]?/.test(r.body) ||
-    /(?:^|[;\s])(?:width|height):\s*0\b/.test(r.body));
-  ok(hiders.length === 0,
-    hiders.length === 0
-      ? '§5b SOURCE: NO stateless rule anywhere in the sheet hides it — it is there before you point at it'
-      : '§5b SOURCE: a rule hides the control at rest: ' + hiders.map((r) => r.sel).join(', '));
-  // ANTI-VACUITY: the scan must be able to SEE such a rule.
-  ok(cssBodiesFor('chat-copy-btn').length > resting.length,
-    '§5b CONTROL: the scan does find the :hover/:active rules too, and is excluding them deliberately');
-  ok(/transform:\s*scale\(var\(--press-scale-icon\)\)/.test(cssBody('.chat-copy-btn:active')),
-    '§5b SOURCE: the press reads a press TOKEN, never a literal amplitude');
-  ok(/transform/.test(btn) && /--t-press/.test(btn),
-    '§5b SOURCE: …and the class declares a transform transition, or the press would snap');
-  ok(stripCssComments(chatCss).includes('.chat-copy-btn:active,'),
-    '§5b SOURCE: the reduced-motion block in this same file neutralises that press');
-  ok(/user-select:\s*none/.test(btn), '§5b SOURCE: chrome does not drag-select');
-  ok(/cursor:\s*pointer/.test(btn) && !/cursor:\s*default/.test(btn),
-    '§5b SOURCE: the pointer cursor, because it does something (2026-11-26 rule)');
-  ok(/var\(--hit-min\)/.test(cssBody('.chat-copy-btn::before')),
-    '§5b SOURCE: the 24px glyph is grown to the platform hit minimum by a transparent ::before');
-  ok(/width:\s*13px/.test(cssBody('.chat-copy-glyph')) && /height:\s*13px/.test(cssBody('.chat-copy-glyph')),
-    '§5b SOURCE: the glyph box is fixed, so copy → check → alert cannot resize the button');
+  setClipboard('ok');
+  const calls = [];
+  const handlers = [];
+  const el = { addEventListener: (t, fn) => handlers.push(fn), removeEventListener: () => {}, contains: () => true };
+  AA.wireAnswerBody(el, { thread: () => [{ content: 'x' }], copy: (i, b) => calls.push([i, b]) });
+  const b = makeButton(0);
+  written.length = 0;
+  handlers.forEach((h) => h({ target: b }));
+  await settle();
+  ok(calls.length === 1 && calls[0][0] === 0 && calls[0][1] === b && written.length === 0, 'deps.copy(i, btn) is called instead of the default write');
+  AA.wireAnswerBody(el, { thread: () => [{ content: 'x' }] });
+  ok(handlers.length === 1, 'a second wireAnswerBody on the same element REPLACES the deps, it never binds a second listener');
+  b.disabled = true; written.length = 0;
+  handlers.forEach((h) => h({ target: b })); await settle();
+  eq(written.length, 0, 'a disabled control does nothing');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -19,17 +19,26 @@
  * real-pointer half is scripts/e2e-chat.mjs (CDP mouse events at coordinates,
  * hit-tested before each press).
  *
- *   §1 the pseudo-element is what the pin says it is (absolute, negative inset)
- *   §2 every copy-button context is its containing block (the B1 fix)
- *   §3 the cascade reader can fire: the v4.5.0 candidate's sheet is red
- *   §4 no OTHER chat rule makes a box with an absolute ::before static
+ *   §1 the answer body's own controls (Ask redesign) grow no ::before at all
+ *   §4 no chat or answer rule makes a box with an absolute ::before static,
+ *      and the reader can fire (a stranded box is found)
+ *
+ * RETIRED BY NAME (Ask answer redesign, CONTRACT Amendment 6 §5, package H):
+ * §1–§3's `.chat-copy-btn::before` extender pins ("`.chat-copy-btn::before` is
+ * position:absolute", "★ every copy button is the containing block of its
+ * ::before", "CONTROL: without the fix BOTH contexts compute static") and §4's
+ * "the scan finds the known owner (chat-copy-btn)". The answer's Copy is the
+ * kit's 28 px secondary button now (views/chat/answer-parts.js), which needs
+ * no extender, and the question's copy glyph is gone. The same B1 defect
+ * class stays guarded by §4 over every chat and answer sheet, and by the
+ * real-pointer presses of scripts/e2e-chat.mjs.
  */
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const CSS_FILES = ['src/public/next/views/chat.css', 'src/public/next/views/chat/chat-page.css', 'src/public/next/shared/page-chip.css'];
+const CSS_FILES = ['src/public/next/views/chat.css', 'src/public/next/views/chat/chat-page.css', 'src/public/next/shared/page-chip.css', 'src/public/next/shared/answer.css'];
 
 let pass = 0;
 let fail = 0;
@@ -136,39 +145,14 @@ function computed(rules, el, prop) {
 const sheet = (files) => parseRules(files.map((f) => readFileSync(join(ROOT, f), 'utf8')).join('\n'));
 const RULES = sheet(CSS_FILES);
 
-/** The copy controls the chat thread draws (views/chat.js copyControlHtml, page.js answerFootHtml). */
-const CONTEXTS = [
-  { name: 'the answer\'s foot-line Copy (.chat-copy-btn.chat-copy-word)', classes: ['chat-copy-btn', 'chat-copy-word'],
-    ancestors: [['chp-foot-item'], ['chp-foot'], ['chat-msg', 'chat-msg-assistant']] },
-  { name: 'the question\'s copy glyph (.chat-msg-user .chat-copy-btn)', classes: ['chat-copy-btn'],
-    ancestors: [['chat-msg', 'chat-msg-user']] },
-];
-
-section('§1 the pseudo-element the pin is about');
+section('§1 the answer body\'s own controls grow no hit-target ::before (Ask redesign)');
 {
-  const pos = computed(RULES, { classes: ['chat-copy-btn'], pseudo: '::before' }, 'position');
-  const inset = computed(RULES, { classes: ['chat-copy-btn'], pseudo: '::before' }, 'inset');
-  ok(pos && pos.value === 'absolute', '`.chat-copy-btn::before` is position:absolute (a hit-target extender)', JSON.stringify(pos));
-  ok(inset && /-/.test(inset.value) || (inset && /\/\s*-2/.test(inset.value)), '…with a NEGATIVE inset, so it reaches past its containing block', JSON.stringify(inset));
+  const css = readFileSync(join(ROOT, 'src/public/next/shared/answer.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const extenders = parseRules(css).filter((r) => r.decls.position === 'absolute' && r.selectors.some((x) => /\.answer-[A-Za-z0-9_-]+::?before/.test(x)));
+  ok(extenders.length === 0, 'no `.answer-*::before` is absolutely positioned: the action row and the read row are kit buttons and rows, whose own box is the target', extenders.map((r) => r.selectors.join(',')).join(' | '));
 }
 
-section('§2 ★ every copy button is the containing block of its ::before (B1)');
-for (const c of CONTEXTS) {
-  const pos = computed(RULES, c, 'position');
-  ok(!!pos && pos.value !== 'static', '★ ' + c.name + ': final position is "' + (pos && pos.value) + '" (from ' + (pos && pos.sel) + ')', JSON.stringify(pos));
-}
-
-section('§3 the reader can fire: the candidate\'s sheet (the fix removed) is red');
-{
-  const css = readFileSync(join(ROOT, CSS_FILES[0]), 'utf8');
-  const fix = /\.chat-copy-btn\.chat-copy-word,\s*\n?\s*\.chat-msg-user \.chat-copy-btn \{ position: relative; top: auto; right: auto; \}/;
-  ok(fix.test(css), 'precondition: the fix rule is in views/chat.css (so this control removes exactly it)');
-  const without = parseRules(css.replace(fix, '') + '\n' + CSS_FILES.slice(1).map((f) => readFileSync(join(ROOT, f), 'utf8')).join('\n'));
-  const red = CONTEXTS.filter((c) => { const p = computed(without, c, 'position'); return p && p.value === 'static'; });
-  ok(red.length === CONTEXTS.length, 'CONTROL: without the fix BOTH contexts compute "static" — the pin is not blind', red.map((c) => c.name).join(' | '));
-}
-
-section('§4 no other chat rule strands an absolute ::before on a static box');
+section('§4 no chat or answer rule strands an absolute ::before on a static box');
 {
   // Every class that carries an absolutely positioned ::before in these sheets…
   const owners = new Set();
@@ -179,7 +163,7 @@ section('§4 no other chat rule strands an absolute ::before on a static box');
       if (m) owners.add(m[1]);
     }
   }
-  ok(owners.has('chat-copy-btn'), 'the scan finds the known owner (chat-copy-btn)', [...owners].join(', '));
+  ok(owners.has('chat-cite-n'), 'the scan finds a known owner (chat-cite-n, the inline citation marker in shared/answer.css)', [...owners].join(', '));
   // …and every rule that makes one of them `static` must be overridden back.
   const strand = [];
   for (const r of RULES) {
@@ -198,6 +182,10 @@ section('§4 no other chat rule strands an absolute ::before on a static box');
     }
   }
   ok(strand.length === 0, '★ every `position: static` on such a box is overridden (no stranded hit-target extender)', strand.join(' | '));
+  // CONTROL: the reader can fire — a sheet that strands the marker is red.
+  const bad = parseRules('.chat-cite-n { position: relative; } .chat-cite-n::before { position: absolute; inset: -4px; } .chat-answer .chat-cite-n { position: static; }');
+  const fin = computed(bad, { classes: ['chat-cite-n'], ancestors: [['chat-answer']] }, 'position');
+  ok(!!fin && fin.value === 'static', 'CONTROL: a later rule making the marker static IS seen as stranding it — the scan is not blind', JSON.stringify(fin));
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-chat-hit-target: ' + pass + ' passed, ' + fail + ' failed');
