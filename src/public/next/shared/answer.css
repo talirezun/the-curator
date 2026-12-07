@@ -150,13 +150,19 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   height: 18px;
   padding: 0 4px;
   border-radius: var(--radius-full);
-  background: var(--surface-raised);
-  color: var(--text-2);
   font: var(--weight-semibold) var(--text-2xs)/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-/* the domain's identity colour (cur-sb-dot-N sets the background) */
+/* The neutral face only WITHOUT the domain's identity class: answer.css loads
+   after sidebar.css at the same specificity, so a background here used to win
+   over cur-sb-dot-N and left ink-1000 on --surface-raised — invisible in the
+   dark theme (integration fix). With the class, sidebar.css's cur-sb-dot-N sets
+   the background and the ink is the one that reads on it in each theme: the
+   dark theme's identity rungs are light (ink-1000), the light theme's are dark
+   (ink-0). Pinned in e2e-chat (computed colours, both themes). */
+.answer-src-n:not([class*="cur-sb-dot-"]) { background: var(--surface-raised); color: var(--text-2); }
 .answer-src-n[class*="cur-sb-dot-"] { color: var(--ink-1000); }
+[data-theme="light"] .answer-src-n[class*="cur-sb-dot-"] { color: var(--ink-0); }
 .answer-src-title {
   display: block;
   min-width: 0;

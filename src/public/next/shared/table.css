@@ -147,3 +147,35 @@
     text-align: left;
   }
 }
+
+/* ── `line` (opt-in, Ask's Sources — Amendment 6): one-line rows at every
+   width. The first column takes the room left (width 100% + max-width 0 is
+   the table's way to let a cell shrink below its text), its text ends in an
+   ellipsis, the other cells keep their figures on one line; below 900 px the
+   rows do NOT become cards (the stacked rules above are undone here, scoped
+   to the opt-in, so no other table changes). ── */
+.kit-table-line .kit-table { table-layout: auto; }
+.kit-table-line .kit-td { white-space: nowrap; }
+.kit-table-line .kit-td:first-child { width: 100%; max-width: 0; overflow: hidden; }
+.kit-table-line .kit-td-open { display: block; max-width: 100%; }
+@media (max-width: 900px) {
+  .kit-table-line .kit-table { display: table; width: 100%; }
+  .kit-table-line .kit-table thead { display: table-header-group; }
+  .kit-table-line .kit-table tbody { display: table-row-group; }
+  .kit-table-line .kit-table tr,
+  .kit-table-line .kit-table thead tr { display: table-row; width: auto; padding: 0; }
+  .kit-table-line .kit-table .kit-th,
+  .kit-table-line .kit-table .kit-th:not(:has(.kit-th-btn)) { display: table-cell; width: auto; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--border); }
+  .kit-table-line .kit-table .kit-td {
+    display: table-cell;
+    width: auto;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border-subtle);
+    text-align: left;
+    overflow-wrap: normal;
+  }
+  .kit-table-line .kit-table .kit-td:first-child { width: 100%; }
+  .kit-table-line .kit-table .kit-num { text-align: right; }
+  .kit-table-line .kit-table .kit-tr:last-child .kit-td { border-bottom: 0; }
+  .kit-table-line .kit-table .kit-td::before { content: none; }
+}

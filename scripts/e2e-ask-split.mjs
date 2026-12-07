@@ -176,6 +176,39 @@ try {
     };
   });
   const scrollEnd = () => page.evaluate(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; });
+  /** The last answer's Sources block (integration: H's narrow-layout bugs and the dark badge). */
+  const srcGeo = () => page.evaluate(() => {
+    const msgs = [...document.querySelectorAll('.chat-msg-assistant .answer-sources:not(.is-panel)')];
+    const box = msgs[msgs.length - 1];
+    if (!box) return null;
+    const b = box.getBoundingClientRect();
+    const view = document.querySelector('.chp-view').getBoundingClientRect();
+    const spill = [...box.querySelectorAll('*')].reduce((m, el) => { const r = el.getBoundingClientRect(); return r.width ? Math.max(m, r.right - b.right) : m; }, -1e9);
+    const rows = [...box.querySelectorAll('.kit-tr')].map((tr) => {
+      const t = tr.querySelector('.answer-src-n').getBoundingClientRect();
+      const tb = tr.getBoundingClientRect();
+      return { lead: Math.round(t.left - tb.left), h: Math.round(tb.height) };
+    });
+    const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const rgb = (x) => (x.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+    const L = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    const badges = [...box.querySelectorAll('.answer-src-n')].map((n) => {
+      const cs = getComputedStyle(n);
+      const bg = rgb(cs.backgroundColor);
+      const fg = rgb(cs.color);
+      const [x, y] = [L(fg), L(bg)].sort((m, k) => k - m);
+      return { idc: /cur-sb-dot-/.test(n.className), alpha: bg.length > 3 ? bg[3] : 1, ratio: (x + 0.05) / (y + 0.05) };
+    });
+    return { right: b.right, viewR: view.right, scrollOver: box.scrollWidth - box.clientWidth, spill, rows, badges };
+  });
+  const sourcesFit = async (tag) => {
+    const sg = await srcGeo();
+    step(tag + ': ★ the Sources block stays inside the column (nothing spills past it)', sg && sg.right <= sg.viewR + 1 && sg.spill <= 1 && sg.scrollOver <= 1, sg && JSON.stringify({ right: sg.right, viewR: sg.viewR, spill: sg.spill, over: sg.scrollOver }));
+    step(tag + ': ★ every Sources row is one line, its number at the row\'s start', sg && sg.rows.length >= 8 && sg.rows.every((r) => r.lead <= 24 && r.h <= 48), sg && JSON.stringify(sg.rows));
+    const id = sg ? sg.badges.filter((x) => x.idc) : [];
+    step(tag + ': ★ a number in its domain\'s colour is drawn ON that colour and reads (≥ 3:1)', !sg || id.length === 0 || id.every((x) => x.alpha > 0.9 && x.ratio >= 3), sg && JSON.stringify(id.slice(0, 3)));
+    return sg;
+  };
 
   await until('the Ask page', () => !!document.getElementById('chat-input'), null, 40000);
   await delay(800);
@@ -234,6 +267,7 @@ try {
       step(t + ' ' + w + ': the title is at most two lines', lines <= 2, gg.h1 && gg.h1.h + ' / ' + gg.lh);
       step(t + ' ' + w + ': the head\'s buttons sit inside the column', gg.acts.length >= 2 && gg.acts.every((a) => a.x >= gg.view.x - 1 && a.r <= gg.view.r + 1), JSON.stringify(gg.acts.map((a) => [Math.round(a.x), Math.round(a.r)])) + ' in ' + Math.round(gg.view.x) + '–' + Math.round(gg.view.r));
       step(t + ' ' + w + ': ★ the banner\'s bottom ≤ the map\'s top (the map no longer covers it)', gg.banner && gg.map && gg.banner.b <= gg.map.y + 1, JSON.stringify([gg.banner && gg.banner.b, gg.map && gg.map.y]));
+      { const sg = await sourcesFit(t + ' ' + w); if (t === 'dark') step(t + ' ' + w + ': the map is open, so the numbers wear the domain\'s colour (precondition)', sg && sg.badges.some((x) => x.idc), sg && sg.badges.length); }
       step(t + ' ' + w + ': the "↑ Q" line shows in the narrow column', await page.evaluate(() => { const q = document.getElementById('chat-qline'); return !!q && !q.hidden && getComputedStyle(q).display !== 'none' && /↑ Q\d/.test(q.textContent); }));
       await scrollEnd(); await delay(200);
       const g2 = await geo();
@@ -281,6 +315,30 @@ try {
   await until('the map again', () => document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('.chp-view'), null, 30000);
   await delay(1500);
   step('★ the width survives a reload (kept on this computer)', Math.abs((await geo()).view.w - 600) <= 2, (await geo()).view.w);
+  // integration (H's narrow-layout bug): Pro adds the kind and pages-linking-here
+  // columns — at 420–500 px they must not push the Sources table past the column
+  {
+    const proTo = async (on) => {
+      await page.evaluate(async (v) => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: v ? 'pro' : 'simple' }) }); }, on);
+      await page.navigate(origin);
+      await until('the split after a mode change', (want) => document.documentElement.getAttribute('data-pro') === want && document.documentElement.getAttribute('data-chat-map') === 'split' && !!document.querySelector('.chat-msg-assistant .answer-sources'), on ? 'on' : 'off', 30000);
+      await delay(1200);
+    };
+    await proTo(true);
+    for (const w of [420, 460, 500]) {
+      await gripTo(w);
+      for (const t of ['dark', 'light']) {
+        await theme(t);
+        await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'center' }); });
+        await delay(200);
+        const sg = await sourcesFit('Pro ' + t + ' ' + w);
+        if (w === 420 && t === 'dark') step('Pro 420: the kind column is drawn (precondition)', await page.evaluate(() => !!document.querySelector('.chat-msg-assistant .answer-src-kind')), sg && sg.rows.length);
+      }
+    }
+    await theme('dark');
+    await proTo(false);
+    await gripTo(600);
+  }
   await gripTo(500);
 
   // ── Ask's ⓘ: inside the column, clear of Sources and the actions, nothing moves ──
@@ -397,6 +455,9 @@ try {
   });
   step('★ m7 phone: the head\'s button says "Map ⤢" (it opens full screen)', /Map ⤢/.test(phone.label), phone.label);
   step('★ m7: Ask takes its own line; the brain picker never wraps', phone.askW > 250 && phone.pickH > 0 && phone.pickH < 40, JSON.stringify(phone));
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'start' }); });
+  await delay(200);
+  await sourcesFit('375 phone');
   await scrollEnd();
   await shot('m7');
   await page.setViewport(1440, 900, 1);

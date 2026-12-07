@@ -346,6 +346,13 @@ section('§6  DATA TABLE');
   ok(/\.kit-num\s*\{[^}]*text-align:\s*right[^}]*font-variant-numeric:\s*var\(--numeric-tabular\)/.test(css), 'numbers: right-aligned, tabular figures');
   ok(/@media \(max-width: 900px\)[\s\S]*display:\s*block[\s\S]*content:\s*attr\(data-label\)/.test(css), 'below 900 px the rows stack with their labels');
   ok(/\.kit-tr-opens\s*\{[^}]*cursor:\s*pointer/.test(css) && /\.kit-th-btn\s*\{[^}]*cursor:\s*pointer/.test(css), 'an opening row and a sort head show the pointer');
+  // `line` (opt-in, Ask's Sources — integration of Amendment 6): one-line rows at every width
+  const plainT = table({ id: 't3', columns: COLS, rows: ROWS });
+  ok(table({ id: 't3', columns: COLS, rows: ROWS, line: false }) === plainT && !/kit-table-line/.test(plainT), 'without `line` the table is byte-identical (no kit-table-line)');
+  ok(/class="kit-table-wrap kit-table-line"/.test(table({ id: 't3', columns: COLS, rows: ROWS, line: true })), '`line: true` adds kit-table-line to the wrap');
+  ok(/@media \(max-width: 900px\)\s*\{[^@]*\.kit-table-line \.kit-table \.kit-td\s*\{[^}]*display:\s*table-cell[^@]*\.kit-table-line \.kit-table \.kit-td::before\s*\{\s*content:\s*none/.test(css),
+    'below 900 px a `line` table stays a table (cells, no stacked labels)');
+  ok(/\.kit-table-line \.kit-td:first-child\s*\{[^}]*width:\s*100%[^}]*max-width:\s*0/.test(css), 'its first column takes the room left and may shrink (the ellipsis, never a spill)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

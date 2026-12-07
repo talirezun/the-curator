@@ -12,6 +12,11 @@
  *            `wide`: the column keeps room to read a sentence (min 15em)
  *   compact  true: tighter cells, top-aligned, the small type — a wide
  *            table of words (Pro's Agents table) fits its column
+ *   line     true (opt-in; Ask's Sources, Amendment 6): one-line rows at EVERY
+ *            width — the table never stacks into cards, the first column
+ *            takes the room left and its text ends in an ellipsis, so the
+ *            table never spills past a narrow column. Without it the markup
+ *            is byte-identical.
  *            `numeric` right-aligns the column in tabular figures (and sorts it
  *            as numbers); `align: 'right'` alone right-aligns text.
  *            `sort: true` makes the head a button (wireTable → onSort).
@@ -145,7 +150,7 @@ export function table(o) {
     }).join('');
     return '<tr class="kit-tr' + (opens ? ' kit-tr-opens' : '') + '"' + (rid ? ' data-kit-row="' + escapeHtml(rid) + '"' : '') + '>' + tds + '</tr>';
   }).join('');
-  return '<div class="kit-table-wrap' + (opts.compact ? ' kit-table-compact' : '') + '" data-kit-table="' + opts.id + '">' +
+  return '<div class="kit-table-wrap' + (opts.compact ? ' kit-table-compact' : '') + (opts.line === true ? ' kit-table-line' : '') + '" data-kit-table="' + opts.id + '">' +
     '<table class="kit-table">' +
       (opts.caption ? '<caption class="kit-table-caption">' + escapeHtml(opts.caption) + '</caption>' : '') +
       '<thead><tr>' + head + '</tr></thead>' +

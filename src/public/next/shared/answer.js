@@ -273,7 +273,7 @@ export function sourcesHtml(sources, mentions, opts) {
     return { id: 'src-' + n, cells };
   };
   const tableOf = (rows) => table({
-    id: 'answer-sources', compact: true, opens: true, pro: true,
+    id: 'answer-sources', compact: true, line: true, opens: true, pro: true,
     columns, rows,
   });
   const rows = list.map(rowOf);
