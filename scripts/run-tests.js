@@ -497,6 +497,8 @@ const OFFLINE = [
   'test-map-keep.js',             // CN-26 (F): the Keep menu (both shapes priced), outcome words, Copy as Markdown.
   // ── Amendment 6, the Ask answer redesign (packages G, H, I) ──
   'test-chat-left-out.js',        // (I) the answer's read record: leftOut / leftOutCount name ONLY the notable pages withBudgetNotable picks (pivots, strictly outranking, the best match) — never every unloaded candidate (v4.5.0 M2), cross-checked by brute force over 300 seeded lists; historyMax = the slice (20), proven on the wire; readTitles on disk = done; older records keep their keys; the prompt byte-identical; one provider call per send.
+  'test-ask-answer.js',            // (H) the answer body over the REAL renderers: Sources as one-line kit table rows (Pro kind + pages linking here; stands alone in both modes; map Off has no layout, so neither), the read row with the left-out line keyed on budgetNotable, the action row (Show this answer on the map pressed when shown), the What this answer read drawer (three bars with the limit hit, left out, read-not-quoted rows, Show all, cost), parity in both modes, the delegated presses in a small DOM.
+  'test-ask-kit-controls.js',     // (H) no control outside the kit over the answer surfaces in both modes (Sources, panel, read row, action row, drawer); the rule fires on btn-ai, chat-copy-btn, chat-reask-btn, a kit-link that acts and a bare button.
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is

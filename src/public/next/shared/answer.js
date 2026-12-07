@@ -36,8 +36,9 @@
 //                appearance order; path RAW (unescaped); folder is
 //                'entities' | 'concepts' | 'summaries' | null; type is
 //                'entity' | 'concept' | 'summary' | 'other'.
-//   sourcesHtml(sources, mentions) → the Sources block ('' when there is
-//                neither); the count is pages only, mentions listed apart
+//   sourcesHtml(sources, mentions, opts) → the Sources block ('' when there
+//                is neither); the count is pages only, mentions listed apart.
+//                Its rows are the kit table (shared/table.js) — see below.
 //   sourceByNumber(sources, n) → the entry, or null for anything that is not
 //                one of its numbers (so a stray attribute cannot index
 //                outside the list)
@@ -47,6 +48,7 @@
 // inline marker, the Sources block) and shared/page-chip.css (the ONE page
 // chip, shared with the reader). Both linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
+import { table } from './table.js';
 
 // Page type from the path's first segment — the same rule views/chat.js's
 // folderOfPath and the reader's type chip use. Anything else is 'other'.
@@ -152,43 +154,49 @@ export function sourceByNumber(sources, n) {
 // 'other' reads "wiki page": it was "page", which made a screen reader say
 // "page page" for a source outside the three folders.
 const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept: 'concept', summary: 'summary', other: 'wiki' });
+// Pro's "kind" column (ASK-4): plain words, never pills.
+const KIND_COLUMN_WORD = Object.assign(Object.create(null), { entity: 'entity', concept: 'concept', summary: 'summary', other: 'page' });
 
 // The Sources block. Every string that came from a page or a model goes
 // through escHtml; the only attribute values are this file's own literals and
-// the integer `n`. The chip's accessible name reads "Source 3: Servant
-// leadership, concept page, concepts/servant-leadership.md" — the number and
-// dot are aria-hidden (the number is spoken in words, the dot's meaning is
-// the type word), and the path is visually hidden, never a `title=` tooltip.
+// the integer `n`. A row's accessible name reads "Source 3: Servant
+// leadership, concept page" — the number is aria-hidden (spoken in words) and
+// no path is in it or on the face, and no title= (hover-only text is a
+// defect, test-next-title-affordances): the full title is the button's name.
 //
-// `opts.detail` (Pro, v4.5.0): each chip also SHOWS the page's type and path
-// (visibly, in the code face), which Simple keeps for screen readers only.
+// ── sourcesHtml(sources, mentions, opts) — Ask answer redesign (CONTRACT
+// Amendment 6 §2.2, package H; PROPOSAL ASK-4, ASK-8, mockups m1 m2 m5) ─────
+// ONE bordered block: the head "Sources · N quoted ⓘ", then ONE-LINE rows on
+// the kit table (shared/table.js `table` + `drawnColumns`): the number (in the
+// domain's colour when `map.numClass` is given) and the title. No raw path on
+// the face in either mode (the reader and the drawer show it). A row press
+// opens the page (views/chat/answer-actions.js wireAnswerBody, `data-src-row`).
 //
-// `opts.map` (Constellation, CN-8 / CN-18; only while the Map is available —
-// with the map Off this block is byte-identical to before):
-//   head       the head's words ("Sources · 8 quoted · 50 pages read for this
-//              answer"), from views/chat/map-model.js sourcesHeadWords
-//   show       true: the head carries "Show on the map" (`data-map-show`)
-//   unlinked   a Set of paths: each such chip says, visibly and in its
-//              accessible name, "not linked to the other quoted pages" — the
-//              words for the map's dashed ring, so the ring is never the only
-//              place that fact is said
-//   linkedFrom (Pro) a Map path → N, the layout's `linksIn` (pages linking TO
-//              it, the reader's backlinks count): "linked from N pages"
-//   more       true while the answer streams: a last quiet line "more as the
-//              answer quotes them"
-//   after      TRUSTED markup after the list (Pro's "Also read · N pages",
-//              views/chat/page.js alsoReadHtml)
-//   numClass   the domain's identity class for each number (beside the map)
-//   keyHtml    TRUSTED markup: that colour's one key line (views/chat/map.js)
-//   outside    (CN-24.11) a Map path → words: a quoted page of an answer
-//              asked about a selection that is NOT in that selection says so
-//              on its row — "from the earlier answer, not in your selection"
-//              or "not in your selection" — visibly and in its accessible
-//              name, in BOTH modes (views/chat/selection-model.js outsideNotes)
-//   words      the Map's words for this slot — { show, more, unlinked,
-//              linkedFrom(n) } — from shared/constellation/model.js, the ONE
-//              words file (views/chat/map-model.js SOURCES_WORDS); this module
-//              keeps no copy of them (integration, 2026-12-05)
+//   opts.detail   Pro: the labelled columns "kind" (plain text) and "pages
+//                 linking here" (only with `map.linksIn`, i.e. a layout).
+//   opts.map      (any answer the thread draws; '' fields mean "not known"):
+//     head       the head's words (default "Sources · N quoted")
+//     words      the Map's words ({ unlinked, andMore, more }) — the ONE words
+//                file (shared/constellation/model.js via SOURCES_WORDS)
+//     unlinked   a Set of paths: "◌ stands alone", BOTH modes (a layout only;
+//                with the map Off there is none and nothing is claimed)
+//     linksIn    a Map path → N pages linking here (Pro column; a layout only)
+//     outside    a Map path → words (CN-24.11), BOTH modes, on the row
+//     numClass   the domain's identity class for each number
+//     foldAfter  CN-20: rows after this many go in ONE "and N more" fold
+//     fold       the caller's kit fold renderer (keeps its open state)
+//     current    true: this answer is the one on the map
+//     more       true while the answer streams ("more as the answer quotes them")
+//     readRow    TRUSTED: views/chat/answer-parts.js readRowHtml — the last row
+//     info       TRUSTED: the head's ⓘ (shared/button.js infoTip, key
+//                'ask.sources'; with the map Off its `detail` says there is no
+//                stands-alone / links column)
+//     panel      true: the full-screen panel (320 px): no columns at all
+//     headEnd    TRUSTED: a control at the head's end (the panel's "Hide list")
+//     foot       TRUSTED: a foot line inside the block (the panel's cost,
+//                drawn `data-never-pro` here)
+//   Retired: `show`, `keyHtml`, `after`, `linkedFrom` (now `linksIn`), the type
+//   legend and the colour-key line (into the ⓘ).
 /** The "and N more" fold: the caller's kit fold (`map.fold`), else the same
  *  cur-fold markup drawn here (closed). `parts.metaHtml` / `bodyHtml` TRUSTED. */
 function foldHtml(parts, map) {
@@ -199,19 +207,17 @@ function foldHtml(parts, map) {
 }
 
 export function sourcesHtml(sources, mentions, opts) {
-  const detail = !!(opts && opts.detail);
-  const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : null;
-  const mw = map && map.words && typeof map.words === 'object' ? map.words : {};
+  const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : {};
+  const panel = map.panel === true;
+  const detail = !!(opts && opts.detail) && !panel;
+  const mw = map.words && typeof map.words === 'object' ? map.words : {};
   const mwText = (k) => (typeof mw[k] === 'string' ? mw[k] : '');
   // beside the map a number wears its domain's identity colour (the map's)
-  const numClass = map && typeof map.numClass === 'string' && /^[a-z0-9-]+$/.test(map.numClass) ? ' ' + map.numClass : '';
-  const list = Array.isArray(sources) ? sources : [];
+  const numClass = typeof map.numClass === 'string' && /^[a-z0-9-]+$/.test(map.numClass) ? ' ' + map.numClass : '';
+  const list = (Array.isArray(sources) ? sources : []).filter((s) => s && typeof s === 'object');
   const loose = Array.isArray(mentions) ? mentions.filter((m) => typeof m === 'string' && m) : [];
   if (list.length === 0 && loose.length === 0) return '';
-  // THE COUNT IS PAGES, AND ONLY PAGES (v3.76.0, F9). With none resolved the
-  // head says so rather than "0 pages" beside a list of mentions.
-  const count = list.length === 0 ? 'no wiki page'
-    : list.length + (list.length === 1 ? ' page' : ' pages');
+  // Mentions that are not pages: ONE quiet line, both modes (v3.76.0, F9).
   const mentionsHtml = loose.length
     ? '<div class="answer-mentions">'
       + escHtml(loose.length + (loose.length === 1 ? ' unverified mention' : ' unverified mentions')
@@ -219,80 +225,97 @@ export function sourcesHtml(sources, mentions, opts) {
       + loose.map((m) => '<span class="answer-mention">' + escHtml(m) + '</span>').join(' · ')
       + '</div>'
     : '';
-  sources = list;
-  const present = new Set();
-  let chips = '';
-  // A long list (CN-20, the Map): the first `foldAfter` rows, then the rest in
-  // ONE fold "and N more" — every quoted page stays in the list, one press away.
-  const foldAfter = map && Number.isInteger(map.foldAfter) && map.foldAfter > 0 && list.length > map.foldAfter + 2 ? map.foldAfter : 0;
-  let rowNo = 0;
-  let chipsMore = '';
-  let foldedUnlinked = 0; // rows inside the fold that say "not linked …" (said on the fold's own line too)
-  let foldedOutside = 0;  // rows inside the fold that say "… not in your selection" (CN-24.11, said on the fold's line too)
-  const outsideOf = (p) => (map && map.outside instanceof Map && typeof map.outside.get(p) === 'string' ? map.outside.get(p) : '');
-  for (const s of sources) {
-    if (!s || typeof s !== 'object') continue;
-    rowNo++;
-    if (foldAfter && rowNo === foldAfter + 1) { chipsMore = chips; chips = ''; }
-    const type = Object.hasOwn(TYPE_WORD, s && s.type) ? s.type : 'other';
-    present.add(type);
-    const n = String(Number.isInteger(s.n) ? s.n : 0);
-    const unl = !!(map && map.unlinked instanceof Set && map.unlinked.has(s.path));
-    if (unl && foldAfter && rowNo > foldAfter) foldedUnlinked++;
+  const unlinked = map.unlinked instanceof Set ? map.unlinked : null;
+  const linksMap = map.linksIn instanceof Map ? map.linksIn : (map.linkedFrom instanceof Map ? map.linkedFrom : null);
+  const outsideOf = (p) => (map.outside instanceof Map && typeof map.outside.get(p) === 'string' ? map.outside.get(p) : '');
+  // "◌ stands alone" (ASK-8): the Map's word (one words file), both modes;
+  // only from a layout (`unlinked`), so with the map Off nothing is claimed.
+  const aloneWord = mwText('unlinked') || 'stands alone';
+  const noteOf = (s) => {
+    const parts = [];
+    if (unlinked && unlinked.has(s.path)) parts.push({ cls: 'answer-src-alone', text: aloneWord, mark: true });
     const outs = outsideOf(s.path);
-    if (outs && foldAfter && rowNo > foldAfter) foldedOutside++;
-    const from = map && detail && map.linkedFrom instanceof Map && Number.isInteger(map.linkedFrom.get(s.path))
-      ? map.linkedFrom.get(s.path) : null;
-    chips +=
-      '<button type="button" class="page-chip page-chip-' + type + (unl ? ' page-chip-unlinked' : '') + '" data-source-n="' + n + '">' +
-        '<span class="page-chip-n' + numClass + '" aria-hidden="true">' + n + '</span>' +
-        '<span class="page-chip-dot" aria-hidden="true"></span>' +
+    if (outs) parts.push({ cls: 'answer-src-outside', text: outs, mark: false });
+    return parts;
+  };
+  const notes = list.map(noteOf);
+  const anyNote = notes.some((n) => n.length);
+  const links = detail && linksMap !== null;
+  const columns = [
+    { id: 'page', label: '' },
+    ...(anyNote ? [{ id: 'note', label: '', align: 'right' }] : []),
+    ...(detail ? [{ id: 'kind', label: 'kind', align: 'right' }] : []),
+    ...(links ? [{ id: 'links', label: 'pages linking here', numeric: true }] : []),
+  ];
+  const rowOf = (s, k) => {
+    const type = Object.hasOwn(TYPE_WORD, s.type) ? s.type : 'other';
+    const n = String(Number.isInteger(s.n) ? s.n : 0);
+    const note = notes[k];
+    const cells = {
+      // The press target is the kit table's first-cell button; its name reads
+      // "Source 3: Servant leadership, concept page, stands alone". No path.
+      page: { html: '<span class="answer-src" data-src-row="' + n + '">' +
+        '<span class="answer-src-n' + numClass + '" aria-hidden="true">' + n + '</span>' +
         '<span class="visually-hidden">Source ' + n + ': </span>' +
-        '<span class="page-chip-label">' + escHtml(s.title) + '</span>' +
-        (detail
-          ? '<span class="visually-hidden">, </span><span class="page-chip-meta">' + TYPE_WORD[type] +
-            '<span aria-hidden="true"> · </span><span class="visually-hidden"> page, </span>' + escHtml(s.path) + '</span>'
-          : '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page, ' + escHtml(s.path) + '</span>') +
-        (from !== null ? '<span class="page-chip-meta"><span aria-hidden="true"> · </span><span class="visually-hidden">, </span>' +
-          escHtml(typeof mw.linkedFrom === 'function' ? mw.linkedFrom(from) : String(from)) + '</span>' : '') +
-        (unl ? '<span class="page-chip-sub" data-never-pro><span class="visually-hidden">, </span>' + escHtml(mwText('unlinked')) + '</span>' : '') +
-        (outs ? '<span class="page-chip-sub page-chip-outside" data-never-pro><span class="visually-hidden">, </span>' + escHtml(outs) + '</span>' : '') +
-      '</button>';
+        '<span class="answer-src-title">' + escHtml(s.title) + '</span>' +
+        '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page' +
+          note.map((x) => ', ' + escHtml(x.text)).join('') + '</span></span>' },
+    };
+    if (anyNote) {
+      cells.note = { html: note.map((x) => '<span class="' + x.cls + '" data-never-pro aria-hidden="true">' +
+        (x.mark ? '<span class="answer-src-alone-mark"></span>' : '') + escHtml(x.text) + '</span>').join('') };
+    }
+    if (detail) cells.kind = { html: '<span class="answer-src-kind">' + escHtml(KIND_COLUMN_WORD[type]) + '</span>' };
+    if (links) {
+      const v = linksMap.get(s.path);
+      cells.links = Number.isInteger(v) && v >= 0 ? v : { text: '—' };
+    }
+    return { id: 'src-' + n, cells };
+  };
+  const tableOf = (rows) => table({
+    id: 'answer-sources', compact: true, opens: true, pro: true,
+    columns, rows,
+  });
+  const rows = list.map(rowOf);
+  // A long list (CN-20): the first `foldAfter` rows, then the rest in ONE
+  // fold "and N more" — every quoted page stays in the list, one press away.
+  const foldAfter = Number.isInteger(map.foldAfter) && map.foldAfter > 0 && rows.length > map.foldAfter + 2 ? map.foldAfter : 0;
+  let body = '';
+  if (rows.length && foldAfter) {
+    const folded = list.slice(foldAfter);
+    const foldedUnlinked = unlinked ? folded.filter((s) => unlinked.has(s.path)).length : 0;
+    const foldedOutside = folded.filter((s) => outsideOf(s.path)).length;
+    body = tableOf(rows.slice(0, foldAfter)) +
+      // the kit's ONE fold (cur-fold), drawn by the caller's `fold` (it keeps
+      // its open state across repaints — fix round 4, F7). A fact that is
+      // never Pro-only ("stands alone") is also said on the fold's own line.
+      foldHtml({
+        label: typeof mw.andMore === 'function' ? mw.andMore(rows.length - foldAfter) : 'and ' + (rows.length - foldAfter) + ' more',
+        metaHtml: (foldedUnlinked ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedUnlinked + ' ' + aloneWord) + '</span>' : '') +
+          (foldedOutside ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedOutside + ' ' + (foldedOutside === 1 ? 'is' : 'are') + ' not in your selection') + '</span>' : ''),
+        bodyHtml: tableOf(rows.slice(foldAfter)),
+      }, map);
+  } else if (rows.length) {
+    body = tableOf(rows);
   }
-  // The legend names only the types on screen, in the fixed order the rest
-  // of the app uses. aria-hidden: each chip already says its type in words.
-  let legend = '';
-  for (const t of ['entity', 'concept', 'summary']) {
-    if (present.has(t)) legend += '<span class="answer-legend-item"><span class="page-chip-dot page-chip-dot-' + t + '"></span>' + t + '</span>';
-  }
-  const headWords = map && typeof map.head === 'string' && map.head && list.length ? map.head : 'Sources · ' + count;
-  const show = map && map.show === true && list.length
-    ? '<button type="button" class="kit-link answer-map-show" data-map-show>' + escHtml(mwText('show')) + '<span aria-hidden="true">›</span></button>'
-    : '';
-  const more = map && map.more === true ? '<div class="answer-sources-more">' + escHtml(mwText('more')) + '</div>' : '';
+  // THE COUNT IS PAGES, AND ONLY PAGES (v3.76.0, F9).
+  const headWords = typeof map.head === 'string' && map.head && list.length ? map.head
+    : list.length ? 'Sources · ' + list.length + ' quoted' : 'Sources · no wiki page';
+  const cut = headWords.indexOf(' · ');
+  const headHtml = cut > 0
+    ? '<strong class="answer-sources-name">' + escHtml(headWords.slice(0, cut)) + '</strong>' + escHtml(headWords.slice(cut))
+    : '<strong class="answer-sources-name">' + escHtml(headWords) + '</strong>';
+  const more = map.more === true ? '<div class="answer-sources-more">' + escHtml(mwText('more')) + '</div>' : '';
   return (
-    '<section class="answer-sources' + (map && map.current === true ? ' is-on-map' : '') + '" aria-label="Sources">' +
-      (show
-        ? '<div class="answer-sources-head answer-sources-head-map"><span>' + escHtml(headWords) + '</span>' + show + '</div>'
-        : '<div class="answer-sources-head">' + escHtml(headWords) + '</div>') +
-      (foldAfter
-        ? '<div class="answer-sources-list">' + chipsMore + '</div>' +
-          // the kit's ONE fold (cur-fold), drawn by the caller's `fold` (views/chat/map.js
-          // renders it through section.js renderFoldRow and keeps its open state across
-          // the thread's repaints — fix round 4, F7; this module stays import-pure).
-          // A fact that is never Pro-only (a row "not linked …") is also said on the
-          // fold's own line, never only behind it.
-          foldHtml({
-            label: typeof mw.andMore === 'function' ? mw.andMore(list.length - foldAfter) : String(list.length - foldAfter),
-            metaHtml: (foldedUnlinked ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedUnlinked + ' ' + mwText('unlinked')) + '</span>' : '') +
-              (foldedOutside ? '<span class="answer-sources-fold-note" data-never-pro>' + escHtml(foldedOutside + ' ' + (foldedOutside === 1 ? 'is' : 'are') + ' not in your selection') + '</span>' : ''),
-            bodyHtml: '<div class="answer-sources-list">' + chips + '</div>',
-          }, map)
-        : (chips ? '<div class="answer-sources-list">' + chips + '</div>' : '')) +
-      more + (map && typeof map.after === 'string' ? map.after : '') +
-      (map && typeof map.keyHtml === 'string' ? map.keyHtml : '') +
-      (legend ? '<div class="answer-legend" aria-hidden="true">' + legend + '</div>' : '') +
+    '<section class="answer-sources' + (detail ? ' is-pro' : '') + (panel ? ' is-panel' : '') + (map.current === true ? ' is-on-map' : '') + '" aria-label="Sources">' +
+      '<div class="answer-sources-head"><span class="answer-sources-words">' + headHtml + '</span>' +
+        (typeof map.info === 'string' ? map.info : '') +
+        (typeof map.headEnd === 'string' && map.headEnd ? '<span class="answer-sources-head-end">' + map.headEnd + '</span>' : '') +
+      '</div>' +
+      body + more +
+      (typeof map.readRow === 'string' ? map.readRow : '') +
       mentionsHtml +
+      (typeof map.foot === 'string' && map.foot ? '<div class="answer-sources-foot">' + map.foot + '</div>' : '') +
     '</section>'
   );
 }

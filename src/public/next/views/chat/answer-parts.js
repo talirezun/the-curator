@@ -1,0 +1,181 @@
+// views/chat/answer-parts.js — the answer body's MARKUP beyond the Sources
+// block (CONTRACT Amendment 6, package H). DOM-FREE: every export returns a
+// string, drawn ONLY from kit parts (shared/button.js, row.js, viz.js,
+// drawer.js). Classes of its own are `answer-*`, layout only.
+//
+// ── THE INTERFACE (frozen in H's first commit; G calls it) ───────────────────
+//   readRowHtml(model, { index, panel }) → TRUSTED markup for
+//       shared/answer.js sourcesHtml's `map.readRow`: the "+ 42 more pages
+//       read, not quoted ›" row (both modes) and, only when true, its calm
+//       second line (never-hide, `data-never-pro`). '' for a null model.
+//       Hook: `data-ans-read="<index>"`; the press target's id is
+//       `ans-read-<index>` (`ans-read-p-<index>` in the full-screen panel).
+//   answerActionsHtml({ index, copy, reask, map, mapFull, costHtml,
+//       answeredBy, pro, modelLabel, elapsedMs, failed }) → the per-answer
+//       action row: [Copy] [Ask again…] [Show this answer on the map] and the
+//       cost at the right (Simple "Cost $x"; Pro "‹model› · 1.9 s · $x").
+//       copy / reask  booleans: draw that button
+//       map      'off' (no button) | 'show' | 'on' (pressed: "This answer is on
+//                the map ✓", aria-pressed="true")
+//       mapFull  true: the button opens the map full screen ("… ⤢", phone)
+//       costHtml TRUSTED: the cost figure (G's), '' when none
+//       answeredBy Simple: the answering model when it is not the quiet
+//                line's ("answered by …"), else ''
+//       failed   true: a failed turn — Ask again only, no cost
+//       Hooks: `data-ans-copy`, `data-ans-reask`, `data-ans-map` = index.
+//   readDrawerBodyHtml(model, { showAll, pro }) → the drawer's body.
+//
+// ── NEVER-HIDE ───────────────────────────────────────────────────────────────
+// The cost figure and the left-out line carry `data-never-pro` and are drawn
+// the same in both modes (scripts/test-ask-answer.js runs the parity guard
+// over these functions and proves it by mutation). Pro adds only the model and
+// the time beside the cost, and tokens and rates in the drawer.
+
+import { button } from '../../shared/button.js';
+import { row } from '../../shared/row.js';
+import { stackBar } from '../../shared/viz.js';
+import { drawerSection, drawerNote } from '../../shared/drawer.js';
+import { ICON_NAMES } from '../../shared/icons.js';
+import { fmtCount } from '../../shared/format.js';
+import { readRowTitle, leftOutLine, secondsWords, DRAWER_FIRST } from './answer-model.js';
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+const idx = (i) => (Number.isInteger(i) && i >= 0 ? i : 0);
+const plural = (n, one, many) => fmtCount(n) + ' ' + (n === 1 ? one : many);
+
+/** The "+ 42 more pages read, not quoted ›" row; its second line only when true. */
+export function readRowHtml(model, o) {
+  if (!model) return '';
+  const x = o || {};
+  const i = idx(x.index);
+  const line = leftOutLine(model);
+  return '<div class="answer-read" data-ans-read="' + i + '">' +
+    row({
+      id: 'ans-read-' + i,
+      targetId: 'ans-read-' + (x.panel ? 'p-' : '') + i,
+      icon: 'plus',
+      title: readRowTitle(model),
+      opens: true,
+      metaHtml: line ? '<span class="answer-read-left" data-never-pro>' + escapeHtml(line) + '</span>' : undefined,
+    }) +
+  '</div>';
+}
+
+/** The map's icon once the set has one (G may add it); none until then. */
+const MAP_ICON = ICON_NAMES.indexOf('map') !== -1 ? 'map' : undefined;
+
+export function answerActionsHtml(o) {
+  const x = o || {};
+  const i = String(idx(x.index));
+  const failed = x.failed === true;
+  const btns = [];
+  if (!failed && x.copy) {
+    btns.push('<span class="answer-act-copy">' + button({ kind: 'secondary', size: 'sm', icon: 'copy', label: 'Copy', attrs: { 'data-ans-copy': i } }) +
+      // the outcome for a reader who cannot see the glyph change; OUTSIDE the
+      // button (a live region inside a named control is not announced well)
+      '<span class="visually-hidden" role="status" aria-live="polite" data-copy-status></span></span>');
+  }
+  if (x.reask) {
+    btns.push(button({ kind: 'secondary', size: 'sm', icon: 'sync', label: 'Ask again', asks: true, attrs: { 'data-ans-reask': i } }));
+  }
+  if (!failed && (x.map === 'show' || x.map === 'on')) {
+    const on = x.map === 'on';
+    btns.push(button({
+      kind: 'secondary', size: 'sm', icon: MAP_ICON,
+      label: on ? 'This answer is on the map ✓' : 'Show this answer on the map' + (x.mapFull ? ' ⤢' : ''),
+      attrs: { 'data-ans-map': i, 'aria-pressed': on ? 'true' : 'false' },
+    }));
+  }
+  let cost = '';
+  if (!failed && typeof x.costHtml === 'string' && x.costHtml) {
+    const fig = '<span class="answer-cost-fig" data-never-pro>' + x.costHtml + '</span>';
+    if (x.pro) {
+      const meta = [typeof x.modelLabel === 'string' ? x.modelLabel : '', secondsWords(x.elapsedMs)].filter(Boolean)
+        .map((t) => escapeHtml(t) + '<span class="answer-sep" aria-hidden="true"> · </span>').join('');
+      cost = '<span class="answer-cost">' + meta + fig + '</span>';
+    } else {
+      cost = '<span class="answer-cost">Cost ' + fig +
+        (x.answeredBy ? '<span class="answer-sep" aria-hidden="true"> · </span>answered by ' + escapeHtml(x.answeredBy) : '') + '</span>';
+    }
+  }
+  if (!btns.length && !cost) return '';
+  return '<div class="answer-actions"><span class="answer-actions-btns">' + btns.join('') + '</span>' + cost + '</div>';
+}
+
+/** One labelled bar: what it counts, its figure, the bar, the limit's note. */
+function barHtml(b) {
+  const parts = [{ label: b.label, value: Math.max(0, b.value), tone: 'brain' }];
+  const total = typeof b.total === 'number' && b.total > 0 ? Math.max(b.total, b.value) : undefined;
+  let svg = '';
+  try {
+    svg = stackBar({ label: b.label + ' · ' + b.figure, parts, total, unit: b.unit || 'count', fluid: true, width: 240, height: 6 });
+  } catch { svg = ''; }
+  return '<div class="answer-rd-bar' + (b.full ? ' is-full' : '') + '" data-bar="' + escapeHtml(b.id) + '">' +
+    '<p class="answer-rd-bar-head"><span class="answer-rd-bar-label">' + escapeHtml(b.label) + '</span>' +
+      '<span class="answer-rd-bar-fig">' + escapeHtml(b.figure) + '</span></p>' +
+    svg +
+    (b.note ? '<p class="answer-rd-bar-note">' + escapeHtml(b.note) + '</p>' : '') +
+  '</div>';
+}
+
+/** A page row in the drawer: its title, its kind, opens the page. */
+function pageRowHtml(r, key) {
+  return row({ id: key, title: r.title, meta: r.kind, opens: true });
+}
+
+/**
+ * The drawer's body (m4): What the AI was given (three bars) · Left out for
+ * space · Of the N pages read: Q quoted · R not quoted (rows, "Show all R") ·
+ * Cost. Row ids are `rd-lo-<k>` (left out) and `rd-nq-<k>` (not quoted); the
+ * drawer resolves them against its own model, never a path in the DOM.
+ */
+export function readDrawerBodyHtml(model, o) {
+  if (!model) return '';
+  const x = o || {};
+  let html = '';
+  if (model.bars.length) {
+    html += drawerSection({ label: 'What the AI was given', body: '<div class="answer-rd-bars">' + model.bars.map(barHtml).join('') + '</div>' });
+  }
+  if (model.leftOut) {
+    const lo = model.leftOut;
+    const n = typeof lo.count === 'number' ? lo.count : lo.rows.length;
+    const label = 'Left out for space' + (n > 0 ? ' · ' + plural(n, 'page', 'pages') : '');
+    const rows = lo.rows.map((r, k) => pageRowHtml(r, 'rd-lo-' + k)).join('');
+    html += drawerSection({
+      label,
+      body: '<div class="answer-rd-left" data-never-pro>' +
+        (rows ? '<div class="answer-rd-rows">' + rows + '</div>' : drawerNote('This answer did not record which page; a page that matched did not fit.')) +
+        (lo.more ? drawerNote('and ' + plural(lo.more, 'more page', 'more pages') + ' like it') : '') +
+        drawerNote(lo.note) + '</div>',
+    });
+  }
+  if (model.pinnedLine) {
+    html += drawerSection({ label: 'Your selection', body: '<div data-never-pro>' + drawerNote(model.pinnedLine) + '</div>' });
+  }
+  const nq = model.notQuoted;
+  const readLabel = 'Of the ' + plural(model.readCount, 'page', 'pages') + ' read: ' + fmtCount(model.quotedCount) + ' quoted (the Sources) · ' + fmtCount(nq.length) + ' not quoted';
+  if (model.readCount > 0) {
+    const shown = x.showAll ? nq : nq.slice(0, DRAWER_FIRST);
+    html += drawerSection({
+      label: readLabel,
+      id: 'answer-rd-read',
+      body: (shown.length ? '<div class="answer-rd-rows">' + shown.map((r, k) => pageRowHtml(r, 'rd-nq-' + k)).join('') + '</div>' : '') +
+        (!x.showAll && nq.length > DRAWER_FIRST
+          ? '<p class="answer-rd-all">' + button({ kind: 'secondary', size: 'sm', label: 'Show all ' + fmtCount(nq.length), attrs: { 'data-rd-all': '' } }) + '</p>' : '') +
+        (!nq.length && model.readCount && !model.listKept ? drawerNote('This answer did not keep the list of the pages it read.') : ''),
+    });
+  }
+  const c = model.cost;
+  const fig = '<span class="answer-rd-cost-fig" data-never-pro>' + escapeHtml(c.figure || 'not recorded for this answer') + '</span>';
+  const rest = c.line.split(' · ').slice(1).map(escapeHtml).join(' · ');
+  html += drawerSection({
+    label: 'Cost',
+    body: '<p class="answer-rd-cost">' + fig + (rest ? ' · ' + rest : '') + '</p>' +
+      (x.pro && (c.tokens || c.rates) ? '<p class="answer-rd-tokens">' + escapeHtml([c.tokens, c.rates].filter(Boolean).join(' · ')) + '</p>' : ''),
+  });
+  return html;
+}
