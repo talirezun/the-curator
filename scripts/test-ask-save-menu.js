@@ -82,14 +82,38 @@ section('§1 SAVE ▾ — the default shape, each price on its face, every outco
     ok(first === def, '★ the default (' + def + ') is the FIRST item, the other one choice away');
     for (const shape of KM.SHAPES) {
       const btn = new RegExp('<button[^>]*data-save-shape="' + shape + '"[^>]*>').exec(html)[0];
-      const want = SM.priceFaceOf(PRICED[shape]);
+      // fix round A (M18): the face is checked against the kit's words for the estimate's OWN
+      // numbers (a dumb cross-check), never against priceFaceOf/priceOfEstimate — the code under test
+      const e = PRICED[shape].estimate;
+      const want = BTN.costText(e.usdLow === e.usdHigh ? { usd: e.usdHigh } : { low: e.usdLow, high: e.usdHigh });
       ok(new RegExp('data-kit-cost="' + want.replace(/[$.*+?()[\]{}|^]/g, '\\$&') + '"').test(btn), '★ ' + def + ': "' + shape + '" carries ITS estimate on its face (' + want + ')', btn);
+      ok(SM.priceFaceOf(PRICED[shape]) === want, def + ': priceFaceOf says the same words', SM.priceFaceOf(PRICED[shape]) + ' vs ' + want);
     }
     ok(/<button[^>]*data-kit-btn="primary"[^>]*data-save-shape="/.test(html.slice(0, html.indexOf('data-save-shape') + 40)) || /data-kit-btn="primary"/.test(html.slice(0, html.indexOf('</button>'))),
       def + ': the default is the menu\'s one primary');
     ok(/>Save to Early Computing</.test(html), def + ': the default reads "Save to ‹domain›"');
   }
   ok(!/confirm|Are you sure/i.test(SM.saveMenuHtml(base())), '★ no confirm in the menu — the price is on the button (owner Q1)');
+  ok(/\$0\.01/.test(words(SM.saveMenuHtml(base()))) && /\$0\.02/.test(words(SM.saveMenuHtml(base()))), 'M18 CROSS-CHECK: the whole conversation\'s range shows BOTH ends ($0.01 and $0.02)', words(SM.saveMenuHtml(base())));
+
+  // fix round A (F3): the fallback rung the estimate names is said on the priced item, before the press
+  {
+    const FB = { provider: 'gemini', model: 'gemini-3.7-flash', free: false, priceKnown: true, inPerM: 0.75, outPerM: 3.75, rungs: 2 };
+    const withFb = (est) => ({ ...est, provider: 'gemini', model: 'gemini-3.5-flash-lite', estimate: { ...est.estimate, fallback: FB } });
+    const h = SM.saveMenuHtml(base({ shapes: [{ shape: 'full', est: withFb(PRICED.full) }, { shape: 'research-page', est: withFb(PRICED['research-page']) }] }));
+    const said = 'If Gemini "gemini-3.5-flash-lite" is unavailable, The Curator may fall back to Gemini "gemini-3.7-flash", priced $0.75 / $3.75 per 1M input / output tokens.';
+    const items = h.split('<div class="chp-save-item">').slice(1, 3);
+    ok(items.length === 2 && items.every((it) => words(it).replace(/&quot;/g, '"').includes(said)),
+      '★ F3: each priced Save item says the model a fallback walk would bill and its price (v4.13.0\'s words)', items.map((it) => words(it)).join(' || '));
+    ok(items.every((it) => /<p class="chp-save-says" data-save-fallback data-never-pro>/.test(it)), '★ F3: the fallback line is never Pro-only (data-never-pro; the menu takes no `pro`)');
+    ok(!/fall back/.test(words(SM.saveMenuHtml(base()))), 'F3 CONTROL: an estimate with no fallback rung says nothing of one');
+    const freeFb = withFb(PRICED.full); freeFb.estimate.fallback = { ...FB, free: true };
+    ok(/may fall back to Gemini &quot;gemini-3\.7-flash&quot;, which is free\./.test(SM.saveMenuHtml(base({ shapes: [{ shape: 'full', est: freeFb }] }))), 'F3: a free rung is said free');
+    const noPrice = withFb(PRICED.full); noPrice.estimate.fallback = { ...FB, priceKnown: false, inPerM: null, outPerM: null };
+    ok(/which has no published price/.test(SM.saveMenuHtml(base({ shapes: [{ shape: 'full', est: noPrice }] }))), 'F3: an unpriced rung is said unpriced, never "$0"');
+    const fp = pageParityFaults({ simpleTabs: { m: h }, proTabs: { m: h } });
+    ok(fp.length === 0, 'F3: nothing about the fallback is Pro-only', fp.join('\n'));
+  }
 
   // the outcomes, both modes: the menu takes no `pro` — the SAME markup in Simple and Pro
   const states = {
@@ -145,9 +169,12 @@ section('§2 the controller — one estimate per shape, a priced press saves wit
   await flush(); await flush();
   ok(asked.sort().join() === 'early/c1/full,early/c1/research-page', '★ opening asks the estimate once per shape', asked.join());
   ok(doc.getElementById('chat-compile-btn').getAttribute('aria-expanded') === 'true' && !!doc.getElementById('chat-save-menu'), 'the trigger says it is expanded; the menu is in the head');
+  // F5: the priced item holds focus when it is pressed (a keyboard user's Enter)
+  doc.getElementById('chat-save-menu').querySelector('[data-save-shape="full"]').focus();
   doc.getElementById('chat-save-menu').querySelector('[data-save-shape="full"]').click();
   await flush();
   ok(did.join() === 'save:full' && !doc.getElementById('chat-save-menu'), '★ a priced press saves THAT shape at once — no confirm dialog (owner Q1)');
+  ok(doc.activeElement === doc.getElementById('chat-compile-btn'), '★ F5: the pressed item is gone — focus goes back to Save, never <body>', doc.activeElement && (doc.activeElement.id || doc.activeElement.tagName));
   ests = { full: { compilable: true, estimate: { priceKnown: false } }, 'research-page': PRICED['research-page'] };
   menu.toggle(true); await flush(); await flush();
   doc.getElementById('chat-save-menu').querySelector('[data-save-shape="full"]').click();
@@ -155,6 +182,47 @@ section('§2 the controller — one estimate per shape, a priced press saves wit
   menu.toggle(true); await flush();
   ok(menu.onKey({ key: 'Escape', preventDefault() {}, stopPropagation() {} }) === true && !doc.getElementById('chat-save-menu') && doc.activeElement === doc.getElementById('chat-compile-btn'),
     'Esc closes the menu first, focus back on Save');
+  delete globalThis.document;
+}
+{
+  // F5 while the save runs: Save is disabled ("Saving… N%", views/chat.js updateCompileButtonBusy runs
+  // synchronously inside keepCompile), so focus goes where the run is — focusWhileSaving — never <body>
+  const { makeDocument } = await import('./test-helpers/map-dom.js');
+  const doc = makeDocument('<div id="view-root"><div id="chat-head">' + SM.saveTriggerHtml({}) + '</div><div id="chat-thread"></div><textarea id="chat-input"></textarea></div>');
+  globalThis.document = doc;
+  const state = { activeDomain: 'early', activeConversationId: 'c1', thread: [{ role: 'user', content: 'q' }], compileBusy: false, compileOwner: null, compileKeyAttrs: '' };
+  let landed = 0;
+  let ests = PRICED;
+  const asked = [];
+  const menu = SM.createSaveMenu({
+    state, domainName: () => 'Early Computing', quoted: () => 8, mapOpen: () => false,
+    fetchEstimate: (dom, conv, shape) => { asked.push(shape); return Promise.resolve(ests[shape]); },
+    keepCompile: () => { doc.getElementById('chat-compile-btn').disabled = true; return new Promise(() => {}); },
+    focusWhileSaving: () => { landed++; doc.getElementById('chat-input').focus(); },
+  });
+  doc.getElementById('view-root').addEventListener('click', (e) => menu.onClick(e));
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  menu.toggle(true); await flush(); await flush();
+  const item = doc.getElementById('chat-save-menu').querySelector('[data-save-shape="full"]');
+  item.focus(); item.click();
+  ok(landed === 1 && doc.activeElement === doc.getElementById('chat-input'), '★ F5: Save is disabled while the run lasts — focus goes to what the run shows (focusWhileSaving), never <body>',
+    doc.activeElement && (doc.activeElement.id || doc.activeElement.tagName));
+  doc.getElementById('chat-compile-btn').disabled = false;
+  // L4: an answer lands while the menu is open — its prices are read again
+  menu.toggle(true); await flush(); await flush();
+  const n0 = asked.length;
+  const faceOf = () => (doc.getElementById('chat-save-menu').querySelector('[data-save-shape="full"]') || { getAttribute: () => null }).getAttribute('data-kit-cost');
+  const before = faceOf();
+  ests = { full: EST(0.03, 0.05), 'research-page': EST(0.004, 0.004) };
+  menu.refresh();
+  ok(/Checking the cost…/.test(words(doc.getElementById('chat-save-menu').outerHTML)), '★ L4: while the new estimate is read the old price is not pressable ("Checking the cost…")');
+  await flush(); await flush();
+  ok(asked.length === n0 + 2 && faceOf() === BTN.costText({ low: 0.03, high: 0.05 }) && faceOf() !== before && !!doc.getElementById('chat-save-menu'),
+    '★ L4: refresh() re-reads both prices and the open menu shows the new one (it stays open)', before + ' → ' + faceOf());
+  menu.toggle(false);
+  const n1 = asked.length;
+  menu.refresh(); await flush();
+  ok(asked.length === n1, 'L4 CONTROL: a closed menu asks nothing (the next open estimates)');
   delete globalThis.document;
 }
 

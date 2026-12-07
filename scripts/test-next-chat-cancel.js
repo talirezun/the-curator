@@ -334,6 +334,11 @@ function makeSandbox(opts = {}) {
     'let stopAgeTicker = __ageStop;\n' +
     // v4.5.0: the Pro switch's unsubscribe, which the teardown also calls.
     'let stopProWatch = __proStop;\n' +
+    // fix round A (F4, L1): the follow state's module bindings — a turn's start
+    // forgets the reader's press, its end settles "↓ End of answer" (both are
+    // e2e-chat's subject; here they only have to resolve)
+    'let readerGrewThread = false;\n' +
+    'function endOfAnswerAtStreamEnd() {}\n' +
     extractFunction(chatSrc, 'sendCurrentMessage') + '\n' +
     // ── THE CONTINUITY PAIR (v3.64.1) ─────────────────────────────────────
     // Both REAL. §12 drives a turn across a simulated re-mount, so nothing

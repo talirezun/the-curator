@@ -623,6 +623,114 @@ try {
     await sourcesFit('left-out answer, 375 phone');
     await page.setViewport(1440, 900, 1);
   }
+
+  // ── FIX ROUND A (F1, F2): Select and ask never dead-ends. Pro; a real lasso;
+  //    ask; after the answer the model and the length change and the ONE priced
+  //    button re-prices and sends; Ask again… with the selection on the map is
+  //    ONE provider call and ONE new answer. Real pointer presses throughout. ──
+  {
+    const stubPath = path.join(base, 'stub.log');
+    const chatCalls = () => readFileSync(stubPath, 'utf8').split('\n').filter((l) => /"kind":"chat"/.test(l));
+    await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'pro' }) }); });
+    await page.evaluate(() => { localStorage.setItem('curator-next-chat-domain', 'fermentation'); localStorage.setItem('curator-next-view', 'chat'); location.reload(); });
+    await until('Ask (Pro)', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-model-lb'), null, 30000);
+    await delay(800);
+    await press('#chat-new-btn');
+    await until('the empty state', () => !!document.getElementById('chat-empty-lede'), null, 8000);
+    if (!(await page.evaluate(() => !!document.getElementById('chat-map')))) await press('#chat-map-btn');
+    await until('the full map', () => { const c = document.querySelector('#chat-map .cst'); return c && c.getAttribute('data-tier') !== 'still' && !!document.querySelector('#chat-map .cst-names span'); }, null, 20000);
+    await ask('What do my notes say about wild koji and miso?');
+    const BADGE = '#chat-map .chp-map-stage button.cst-badge';
+    await until('the answer settled on the map', (B) => document.querySelectorAll(B).length >= 6, BADGE, 20000);
+    await delay(1500);
+    // count the plans the page asks (instrumentation only; every press below is a real pointer)
+    await page.evaluate(() => { if (window.__planAsks === undefined) { window.__planAsks = 0; const f = window.fetch; window.fetch = (u, i) => { if (/\/api\/chat\/[^/]+\/plan$/.test(String(u))) window.__planAsks++; return f(u, i); }; } });
+    const plans = () => page.evaluate(() => window.__planAsks);
+    await press('#chat-map [data-kit-segmented="csttool"] [data-kit-seg="select"]', 0, true);
+    const box = await page.evaluate((B) => {
+      const sp = document.querySelector('#chat-map .cst-space').getBoundingClientRect();
+      const rs = [...document.querySelectorAll(B)].filter((b) => !b.hidden).map((b) => b.getBoundingClientRect());
+      const x0 = Math.max(sp.left + 6, Math.min(...rs.map((r) => r.left)) - 28); const x1 = Math.min(sp.right - 6, Math.max(...rs.map((r) => r.right)) + 28);
+      const y0 = Math.max(sp.top + 60, Math.min(...rs.map((r) => r.top)) - 28); const y1 = Math.min(sp.bottom - 6, Math.max(...rs.map((r) => r.bottom)) + 28);
+      return { x0, x1, y0, y1 };
+    }, BADGE);
+    const pts = [];
+    for (let k = 0; k <= 8; k++) pts.push([box.x0 + (box.x1 - box.x0) * k / 8, box.y0]);
+    for (let k = 1; k <= 8; k++) pts.push([box.x1, box.y0 + (box.y1 - box.y0) * k / 8]);
+    for (let k = 1; k <= 8; k++) pts.push([box.x1 - (box.x1 - box.x0) * k / 8, box.y1]);
+    for (let k = 1; k <= 8; k++) pts.push([box.x0, box.y1 - (box.y1 - box.y0) * k / 8]);
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pts[0][0], y: pts[0][1] });
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pts[0][0], y: pts[0][1], button: 'left', buttons: 1, clickCount: 1 });
+    for (const [x, y] of pts.slice(1)) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1 }); await delay(12); }
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pts[0][0], y: pts[0][1], button: 'left', buttons: 0, clickCount: 1 });
+    await until('the chip', () => !!document.getElementById('chat-sel'), null, 8000);
+    const selBtn = () => page.evaluate(() => { const b = document.getElementById('chat-sel-ask'); return b ? { text: b.innerText.replace(/\s+/g, ' '), cost: b.getAttribute('data-kit-cost'), disabled: b.disabled } : null; });
+    const ready = (ms = 15000) => until('the ONE button ready', () => { const b = document.getElementById('chat-sel-ask'); return !!b && !b.disabled && !!b.getAttribute('data-kit-cost'); }, null, ms);
+    await ready();
+    step('fix A precondition: a real lasso, the ONE button "Ask about N pages" priced from the plan', /Ask about \d+ pages/.test((await selBtn()).text), JSON.stringify(await selBtn()));
+    let a0 = await answers(); let c0 = chatCalls().length;
+    await press('#chat-sel-ask');
+    await until('the selection answer', (n) => !document.querySelector('#chat-send-btn[data-send-stop]') && document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > n, a0, 40000);
+    await delay(800);
+    step('fix A: the selection ask was ONE provider call and ONE answer', chatCalls().length === c0 + 1 && (await answers()) === a0 + 1, (chatCalls().length - c0) + ' / ' + ((await answers()) - a0));
+    // F2: a new question about the same selection after the answer: planned for the LONGER conversation
+    const p0 = await plans();
+    await press('#chat-input');
+    await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.send('Input.insertText', { text: 'Summarise this part' });
+    await ready();
+    step('★ F2: after the answer a question about the same selection is planned again (the plan names the longer conversation)', (await plans()) > p0, (await plans()) - p0);
+    // F1: a MODEL pick re-prices at once and leaves the button pressable (no plan is needed)
+    const before = await selBtn();
+    const p1 = await plans();
+    await press('#chat-model-lb', 0, true);
+    await until('the model menu', () => [...document.querySelectorAll('.lb-opt[role="option"]')].some((o) => o.offsetParent !== null), null, 5000);
+    const picked = await page.evaluate(() => {
+      const o = [...document.querySelectorAll('.lb-opt[role="option"]')].filter((x) => x.offsetParent !== null && x.getAttribute('aria-selected') !== 'true' && x.getAttribute('aria-disabled') !== 'true')
+        .find((x) => /\$/.test(x.textContent) && !/free/i.test(x.textContent));
+      if (!o) return null;
+      o.setAttribute('data-e2e-model', '1'); o.scrollIntoView({ block: 'center' });
+      return (o.querySelector('.lb-opt-label') || o).textContent.trim();
+    });
+    step('fix A precondition: another priced model to pick', !!picked, picked);
+    if (picked) await press('[data-e2e-model="1"]', 0, true);
+    await delay(700);
+    const afterModel = await selBtn();
+    step('★ F1: after a model pick the ONE button is still pressable and priced (never a dead "Checking what fits…")', !!afterModel && !afterModel.disabled && !!afterModel.cost && !/Checking/.test(afterModel.text), JSON.stringify({ before, afterModel }));
+    step('F1: a model pick asks no plan (the prompt does not depend on the model)', (await plans()) === p1, (await plans()) - p1);
+    // F1: a LENGTH pick asks the plan again and comes back ready
+    const p2 = await plans();
+    // at the default 500 px column the Pro pickers' length control is covered by the priced
+    // button (a layout fault reported to package fix-b: chat-page.css); the column is widened
+    // here so this pin is about the plan, not the overlap
+    await gripTo(640);
+    await press('[data-kit-segmented="chat-length"] [data-kit-seg="comprehensive"]');
+    await ready(10000).catch(() => null);
+    const afterLen = await selBtn();
+    step('★ F1: after a length pick the plan IS asked again and the ONE button comes back ready and priced', (await plans()) > p2 && !!afterLen && !afterLen.disabled && !!afterLen.cost, JSON.stringify({ asked: (await plans()) - p2, afterLen }));
+    a0 = await answers(); c0 = chatCalls().length;
+    await press('#chat-sel-ask');
+    await until('the answer after the picks', (n) => !document.querySelector('#chat-send-btn[data-send-stop]') && document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > n, a0, 40000).catch(() => null);
+    await delay(800);
+    step('★ F1: …and the press SENDS: one provider call, one new answer', chatCalls().length === c0 + 1 && (await answers()) === a0 + 1, (chatCalls().length - c0) + ' / ' + ((await answers()) - a0));
+    // F1 scenario 3: Ask again… with the selection still on the map
+    step('fix A precondition: the selection is still on the map', await page.evaluate(() => !!document.getElementById('chat-sel')));
+    a0 = await answers(); c0 = chatCalls().length;
+    await press('[data-ans-reask]', 'last');
+    await until('the Ask again dialog', () => !!document.querySelector('.chat-browse'), null, 5000);
+    const rowIdx = await page.evaluate(() => { const r = [...document.querySelectorAll('.chat-browse-pick')]; const i = r.findIndex((b, k) => k > 0 && /an answer$/.test((b.querySelector('[data-reask-price]') || {}).textContent || '')); return i === -1 ? 0 : i; });
+    const rowId = await page.evaluate((i) => document.querySelectorAll('.chat-browse-pick')[i].getAttribute('data-model-id'), rowIdx);
+    await press('.chat-browse-pick', rowIdx, false);
+    await until('the re-asked answer', (n) => !document.querySelector('#chat-send-btn[data-send-stop]') && document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > n, a0, 30000).catch(() => null);
+    await delay(1200);
+    const calls = chatCalls().slice(c0);
+    step('★ F1: Ask again… with a selection on the map is ONE provider call and ONE new answer, on the model picked', calls.length === 1 && (await answers()) === a0 + 1 && calls[0].includes('"model":"' + rowId + '"'),
+      JSON.stringify({ calls: calls.map((l) => l.slice(0, 120)), answers: (await answers()) - a0, rowId }));
+    step('F1: …the composer is not left holding the question, and the ONE button is never a dead "Checking what fits…" afterwards',
+      await page.evaluate(() => { const b = document.getElementById('chat-sel-ask'); return document.getElementById('chat-input').value.trim() === '' && (!b || !/Checking what fits/.test(b.innerText)); }),
+      JSON.stringify({ composer: await page.evaluate(() => document.getElementById('chat-input').value), btn: await selBtn() }));
+    await page.evaluate(async () => { await fetch('/api/config/ui-detail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ uiDetail: 'simple' }) }); });
+  }
 } catch (e) {
   step('the run reached its end', false, (e && e.stack) || e);
   if (KEEP) console.log(serverLog.slice(-3000));

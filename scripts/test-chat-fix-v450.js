@@ -453,8 +453,12 @@ section('§m the minors');
     && JSON.stringify(st.modelRecents) === '["gemini-3.5-flash-lite"]' && !ls.has('curator-chat-model-provider'),
     '★ 4. the re-ask runs on the picked model, then the pick, its memory and the recents are as they were', JSON.stringify({ during, now: st.chatModel, ls: [...ls] }));
   const pickFn = stripJs(CHAT);
-  ok(/const once = mode === 'reask' \? snapshotChatModel\(\) : null;[\s\S]{0,260}if \(mode === 'reask'\) reaskMessage\(messageIndex, question\);\s*if \(once\) restoreChatModel\(once\);/.test(pickFn),
-    'SOURCE 4. the dialog\'s pick restores after the re-ask has sent (one rule in both modes: no mode branch in task code)');
+  // fix round A (F1): the re-ask may wait for a selection's plan before it sends, so the restore is
+  // handed to reaskMessage as its `after` (run once the send has read the pick). Retired by name:
+  // the adjacency form "reaskMessage(messageIndex, question); if (once) restoreChatModel(once);".
+  ok(/const once = mode === 'reask' \? snapshotChatModel\(\) : null;[\s\S]{0,400}if \(mode === 'reask'\) reaskMessage\(messageIndex, question, once \? \(\) => restoreChatModel\(once\) : null\);/.test(pickFn)
+    && /function reaskMessage\(index, question, after\)[\s\S]{0,2400}sendCurrentMessage\(\);\s*return done\(\);/.test(CHAT),
+    'SOURCE 4. the dialog\'s pick restores after the re-ask has sent — reaskMessage runs `after` once the send read it (one rule in both modes: no mode branch in task code)');
 
   // 5. Ask's ⓘ on the normal page, in both modes. Amendment 6 (ASK-15):
   // retired by name — "★ 5. the head draws the page ⓘ" (an explainerMark

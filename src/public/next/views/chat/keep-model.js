@@ -84,6 +84,31 @@ export function priceOfEstimate(est) {
   return e.usdLow === e.usdHigh ? { usd: e.usdHigh } : { low: Math.min(e.usdLow, e.usdHigh), high: Math.max(e.usdLow, e.usdHigh) };
 }
 
+/**
+ * Fix round A (F3): the fallback rung the estimate names, in v4.13.0's words —
+ * "If Gemini "m" is unavailable, The Curator may fall back to Gemini "f",
+ * priced $0.75 / $3.75 per 1M input / output tokens." A run that walks the
+ * fallback chain bills a DIFFERENT, possibly dearer model, so the priced item
+ * says it before the press (a cost is never hidden, never Pro-only). '' when
+ * the estimate names no rung (no chain, a server from before v3.72.0) or has
+ * no provider to run on.
+ */
+const PROVIDER_WORDS = Object.freeze({ gemini: 'Gemini', anthropic: 'Claude', openrouter: 'OpenRouter' });
+const providerWords = (p) => PROVIDER_WORDS[p] || 'your AI provider';
+export function fallbackWords(est) {
+  const x = est && typeof est === 'object' ? est : null;
+  const e = x && x.estimate && typeof x.estimate === 'object' ? x.estimate : null;
+  const fb = e && e.fallback && typeof e.fallback === 'object' && typeof e.fallback.model === 'string' && e.fallback.model ? e.fallback : null;
+  if (!fb || e.costUnknown === 'no-provider') return '';
+  const model = typeof x.model === 'string' && x.model ? providerWords(x.provider) + ' "' + x.model + '"' : 'your AI model';
+  const rate = (n) => (typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null);
+  const fin = rate(fb.inPerM);
+  const fout = rate(fb.outPerM);
+  const priced = fb.free === true ? 'which is free'
+    : (fb.priceKnown === true && fin !== null && fout !== null ? 'priced $' + fin + ' / $' + fout + ' per 1M input / output tokens' : 'which has no published price');
+  return 'If ' + model + ' is unavailable, The Curator may fall back to ' + providerWords(fb.provider) + ' "' + fb.model + '", ' + priced + '.';
+}
+
 /** The basename of a wiki path, as a [[link]] target: "entities/wild-miso.md" → "wild-miso". */
 export function slugOf(path) {
   const p = typeof path === 'string' ? path : '';

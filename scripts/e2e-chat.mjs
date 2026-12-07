@@ -87,8 +87,13 @@ writeFileSync(stubLog, '');
 const LONG_PARA = 'The **Analytical Engine** was designed to read its program from punched cards [source: entities/analytical-engine.md], ' +
   'a technique borrowed from the Jacquard loom [source: concepts/punched-card.md]; a century later **ENIAC** computed with ' +
   'decimal counters at electronic speed [source: entities/eniac.md]. Each step kept what the one before had learned.\n\n';
+// fix round A (F4): one answer that quotes 19 pages, so its Sources end in the
+// fold "and N more quoted pages" — a control the reader presses AT THE END of the thread
+const FOLD_CONCEPTS = ['algorithm', 'binary-arithmetic', 'compiler', 'computability', 'general-purpose-computer', 'punched-card', 'stored-program-computer', 'turing-machine'];
+const FOLD_ENTITIES = ['ada-lovelace', 'alan-turing', 'analytical-engine', 'charles-babbage', 'colossus', 'difference-engine', 'eniac', 'grace-hopper', 'harvard-mark-i', 'john-von-neumann', 'konrad-zuse'];
+const FOLDY = FOLD_ENTITIES.map((p, i) => 'Fact ' + i + ' is here [source: entities/' + p + '.md].').join(' ') + ' ' + FOLD_CONCEPTS.map((p, i) => 'Idea ' + i + ' [source: concepts/' + p + '.md].').join(' ');
 const answersFile = path.join(base, 'answers.json');
-writeFileSync(answersFile, JSON.stringify([{ match: 'LONGREAD', answer: LONG_PARA.repeat(10) }]));
+writeFileSync(answersFile, JSON.stringify([{ match: 'LONGREAD', answer: LONG_PARA.repeat(10) }, { match: 'FOLDY', answer: FOLDY }]));
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const env = { ...process.env };
@@ -400,17 +405,24 @@ try {
   await press('#chat-compile-btn');
   await until('the priced first choice', () => { const b = document.querySelector('#chat-save-menu [data-save-shape]'); return !!b && !!b.getAttribute('data-kit-cost') && !b.disabled; }, null, 20000);
   await press('#chat-save-menu [data-save-shape]');
+  const focusRun = [];
+  focusRun.push(await page.evaluate(() => (document.activeElement && document.activeElement !== document.body ? document.activeElement.id || document.activeElement.tagName : 'BODY')));
   const live = await until('the progress card', () => {
     const c = document.getElementById('chat-compile-live');
     const b = document.getElementById('chat-compile-btn');
     return c ? { text: c.innerText, ring: !!c.querySelector('.pring-svg'), clock: !!document.getElementById('chat-compile-elapsed'),
       btn: b ? b.textContent.trim() : '', top: c.getBoundingClientRect().top, scroll: document.getElementById('main').scrollTop } : null;
   }, null, 8000).catch(() => null);
+  await delay(150);
+  focusRun.push(await page.evaluate(() => (document.activeElement && document.activeElement !== document.body ? document.activeElement.id || document.activeElement.tagName : 'BODY')));
   step('★ Save: the pressed control answers at once ("Saving… N%")', !!live && /^Saving… \d+%$/.test(live.btn), live && live.btn);
   step('★ Save to wiki: a progress card in the thread — the ring, what it is doing, and a clock', !!live && live.ring && live.clock && /^Saving to wiki · .+/.test(live.text), live && live.text);
-  await delay(1300);
+  await delay(1150);
   const ticking = await page.evaluate(() => (document.getElementById('chat-compile-elapsed') || {}).textContent || '');
+  focusRun.push(await page.evaluate(() => (document.activeElement && document.activeElement !== document.body ? document.activeElement.id || document.activeElement.tagName : 'BODY')));
   step('…the clock ticks while it runs', /^[1-9]\d*s$|^\d+m/.test(ticking), ticking);
+  step('★ F5: a priced Save press by mouse leaves focus OFF <body> at once and for the whole run (on the progress card while Save is disabled)',
+    focusRun.every((f) => f !== 'BODY') && focusRun.slice(1).every((f) => f === 'chat-compile-live'), JSON.stringify(focusRun));
   await until('the outcome card', () => !document.getElementById('chat-compile-live') && !!document.querySelector('#chat-thread > .chat-compile-card .chat-compile-change-summary'), null, 30000);
   await delay(300);
   const landed = await page.evaluate(() => {
@@ -651,6 +663,71 @@ try {
     await delay(1500);
     g = await endVsComposer();
     step('★ …following again, the landed answer\'s end is above the composer', g.last <= g.comp + 1 && !(await endBtn()), JSON.stringify(g));
+
+    // ── fix round A (L1): "↓ End of answer" once the stream ends. DECIDED: a
+    // reader who is AWAY keeps it (it still goes to the end of the answer they
+    // left); a reader within the slack of the end loses it at once.
+    const gapNow = () => page.evaluate(() => { const m = document.getElementById('main'); return Math.round(m.scrollHeight - m.scrollTop - m.clientHeight); });
+    const longAgain = async (q) => {
+      await press('#chat-input');
+      await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); });
+      await typeText(q);
+      await press('#chat-send-btn');
+      await until('the long answer streaming', () => { const a = document.getElementById('chat-stream-answer'); return !!a && a.textContent.length > 700; }, null, 20000);
+      const m2 = await page.evaluate(() => { const r = document.getElementById('chat-thread').getBoundingClientRect(); return { x: r.x + r.width / 2 }; });
+      for (let k = 0; k < 4; k++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: m2.x, y: 300, deltaX: 0, deltaY: -400 }); await delay(80); }
+      await delay(400);
+    };
+    await longAgain('LONGREAD a third time: the engines?');
+    step('L1 precondition: away mid-stream, "↓ End of answer" shown', !!(await endBtn()) && (await gapNow()) > 100);
+    await until('landed (away)', () => !document.querySelector('#chat-send-btn[data-send-stop]'), null, 40000);
+    await delay(1200);
+    step('★ L1: the answer landed with the reader AWAY — "↓ End of answer" is kept (one press to the end they left)', !!(await endBtn()) && (await gapNow()) > 100, JSON.stringify({ gap: await gapNow() }));
+    const b3 = await endBtn();
+    if (b3) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b3.x, y: b3.y }); await page.click(b3.x, b3.y); }
+    await delay(400);
+    step('L1: …and its press still goes to the end and hides it', (await gapNow()) <= 48 && !(await endBtn()), await gapNow());
+    // the reader comes back WITHIN the slack while no scroll reaches the follow
+    // state (the final answer can be shorter than its stream): the stream's end hides it
+    await longAgain('LONGREAD a fourth time: the engines?');
+    step('L1 precondition (2): away mid-stream, the button shown', !!(await endBtn()));
+    await page.evaluate(() => {
+      window.__e2eSwallow = (e) => { if (e.target && e.target.id === 'main') e.stopImmediatePropagation(); };
+      window.addEventListener('scroll', window.__e2eSwallow, true);
+      window.__e2eHold = setInterval(() => { const m = document.getElementById('main'); m.scrollTop = m.scrollHeight; }, 40);
+    });
+    await until('landed (at the end)', () => !document.querySelector('#chat-send-btn[data-send-stop]'), null, 40000);
+    await page.evaluate(() => { clearInterval(window.__e2eHold); });
+    await delay(300);
+    const atEnd = { gap: await gapNow(), btn: !!(await endBtn()) };
+    await page.evaluate(() => { window.removeEventListener('scroll', window.__e2eSwallow, true); });
+    step('★ L1: the answer landed with the reader within the slack of the end — "↓ End of answer" is gone', atEnd.gap <= 48 && !atEnd.btn, JSON.stringify(atEnd));
+
+    // ── fix round A (F4): the reader's own press at the end of the thread is
+    // never answered by a re-stick — the pressed control stays where it was ──
+    await ask('FOLDY: now an answer with many sources');
+    await delay(1200);
+    const SUM = '.chat-msg-assistant details.answer-sources-fold > summary';
+    step('F4 precondition: the last answer\'s Sources end in the fold "and N more quoted pages"', await page.evaluate((q) => document.querySelectorAll(q).length > 0, SUM));
+    await toBottom();
+    await delay(400);
+    const f0 = await page.evaluate((q) => { const all = document.querySelectorAll(q); const e = all[all.length - 1]; const r = e.getBoundingClientRect();
+      const m = document.getElementById('main'); return { top: Math.round(r.top), x: r.x + 40, y: r.y + r.height / 2, gap: Math.round(m.scrollHeight - m.scrollTop - m.clientHeight) }; }, SUM);
+    const hitF = await page.evaluate((p) => { const t = document.elementFromPoint(p.x, p.y); return !!t && !!t.closest('summary'); }, f0);
+    step('F4: the reader is at the end, and the pointer HITS the fold (elementFromPoint)', f0.gap <= 48 && hitF, JSON.stringify(f0));
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: f0.x, y: f0.y });
+    await page.click(f0.x, f0.y);
+    await delay(800);
+    const f1 = await page.evaluate((q) => { const all = document.querySelectorAll(q); const e = all[all.length - 1]; return { top: Math.round(e.getBoundingClientRect().top), open: e.parentElement.open }; }, SUM);
+    step('★ F4: pressing "and N more quoted pages" at the end of the thread opens it and the pressed control does NOT move (no re-stick)', f1.open && Math.abs(f1.top - f0.top) <= 2, JSON.stringify({ before: f0.top, after: f1.top, open: f1.open }));
+    // and the composer still re-sticks a reader who follows the end (Robin's fix kept)
+    await toBottom(); await delay(300);
+    await press('#chat-input');
+    await typeText('Four lines:\ntwo\nthree\nfour');
+    await delay(500);
+    g = await endVsComposer();
+    step('F4 CONTROL: after the press, a growing composer still keeps a reader at the end above it (Robin)', g.last <= g.comp + 1, JSON.stringify(g));
+    await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.setViewport(1360, 1000, 1);
   }
 

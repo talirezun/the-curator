@@ -193,7 +193,9 @@ export function createMapController(deps) {
   // map is closed. FOCUS (CN-23's one page and its card) is the stage's alone.
   const ORIGINS = ['map-lasso', 'map-click', 'map-helper', 'map-search', 'map-page', 'view'];
   let sel = { refs: [], origin: null };
-  const plan = { data: null, key: null, seq: 0, timer: 0, failed: false, editOpen: false };
+  // `asked`: the key of the plan scheduled or in flight (null when none) — a
+  // repaint that finds the wanted key neither answered nor asked asks it (F1)
+  const plan = { data: null, key: null, asked: null, seq: 0, timer: 0, failed: false, editOpen: false };
   const planDelay = Number.isFinite(d.planDelayMs) ? d.planDelayMs : 300;
   const refsOk = (list) => (Array.isArray(list) ? list : [])
     .filter((r) => r && typeof r.domain === 'string' && typeof r.path === 'string' && r.domain && r.path)
@@ -201,10 +203,13 @@ export function createMapController(deps) {
   const originOf = (o) => (ORIGINS.indexOf(o) !== -1 ? o : 'map-click');
   const pinnedNow = () => SM.pinnedFromRefs(sel.refs, domainNow());
   const instruction = () => { const ta = document.getElementById('chat-input'); return ta && typeof ta.value === 'string' ? ta.value.trim() : ''; };
+  /** The thread's length as the next prompt will see it: the turn in flight
+   *  (its question is already in the thread) is not counted until it lands. */
+  const historyNow = () => { const n = Array.isArray(state.thread) ? state.thread.length : 0; return state.sending && n ? n - 1 : n; };
   function planWant() {
     const f = typeof d.planFields === 'function' ? (d.planFields(instruction()) || {}) : { message: instruction() };
-    return SM.planKey({ domain: domainNow(), pages: pinnedNow().pages, message: f.message, conversationId: f.conversationId, model: f.model,
-      provider: f.provider, style: f.responseStyle, project: f.project, scope: f.scope });
+    return SM.planKey({ domain: domainNow(), pages: pinnedNow().pages, message: f.message, conversationId: f.conversationId,
+      history: historyNow(), style: f.responseStyle, project: f.project, scope: f.scope });
   }
   /** The stage told us the selection changed (a lasso, a click, a helper, Esc, ⌘Z…). */
   function onSelectionChange(s) {
@@ -248,19 +253,51 @@ export function createMapController(deps) {
   function schedulePlan() {
     if (plan.timer) { clearTimeout(plan.timer); plan.timer = 0; }
     const p = pinnedNow();
-    if (!p.count || p.count > SM.MAX_PINNED || !instruction()) { plan.seq++; paintComposer(); return; }
+    if (!p.count || p.count > SM.MAX_PINNED || !instruction()) { plan.seq++; plan.asked = null; paintComposer(); return; }
+    plan.asked = planWant();
     paintComposer();
     plan.timer = setTimeout(() => { plan.timer = 0; fetchPlan(); }, planDelay);
+  }
+  /**
+   * Fix round A (F1): ANY change of the plan's key asks the plan again — a
+   * length, project or scope pick, an answer that landed (F2's history), a
+   * text set without an input event — not only typing and the selection. Run
+   * from every composer paint, so no path that changes the key can leave the
+   * ONE priced button on "Checking what fits…" with nothing asked. Debounced
+   * like typing; never while a turn is in flight (its plan is asked when it
+   * lands and the thread repaints); a failed plan is not re-asked in a loop
+   * (its key stays `asked`, the button says it failed).
+   */
+  function replanIfStale() {
+    if (destroyed || state.sending || !sel.refs.length) return;
+    const p = pinnedNow();
+    if (!p.count || p.count > SM.MAX_PINNED || !instruction()) return;
+    const want = planWant();
+    if (want === plan.key || want === plan.asked) return;
+    schedulePlan();
+  }
+  /** Ask's "Ask again…" (views/chat.js reaskMessage): the plan for the text now
+   *  in the composer, asked at once (no debounce) → true when the ONE button is
+   *  ready for it, false when it cannot be (failed, over, nothing selected). */
+  function planNow() {
+    if (plan.timer) { clearTimeout(plan.timer); plan.timer = 0; }
+    const p = pinnedNow();
+    if (!sel.refs.length || !p.count || p.count > SM.MAX_PINNED || !instruction()) return Promise.resolve(false);
+    if (plan.key === planWant() && plan.data) return Promise.resolve(true);
+    plan.asked = planWant();
+    paintComposer();
+    return fetchPlan().then(() => buttonNow().st === 'ready');
   }
   function fetchPlan() {
     const p = pinnedNow();
     const text = instruction();
-    if (!p.count || p.count > SM.MAX_PINNED || !text || destroyed) return;
+    if (!p.count || p.count > SM.MAX_PINNED || !text || destroyed) return Promise.resolve();
     const key = planWant();
+    plan.asked = key;
     const mine = ++plan.seq;
     const fields = typeof d.planFields === 'function' ? (d.planFields(text) || {}) : { message: text };
     const body = Object.assign({}, fields, { pinned: { pages: p.pages, origin: sel.origin || 'map-click' } });
-    fetch('/api/chat/' + encodeURIComponent(domainNow()) + '/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return fetch('/api/chat/' + encodeURIComponent(domainNow()) + '/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then((r) => r.json().then((b) => ({ ok: r.ok, b })).catch(() => ({ ok: false, b: null })))
       .then(({ ok, b }) => {
         if (mine !== plan.seq || destroyed) return; // a newer plan was asked: this one is stale
@@ -339,6 +376,7 @@ export function createMapController(deps) {
     const comp = document.getElementById('chat-composer');
     const ta = document.getElementById('chat-input');
     if (!comp || !ta) return;
+    replanIfStale();
     if (!sel.refs.length) {
       for (const id of ['chat-sel', 'chat-sel-sugg', 'chat-sel-send', 'chat-sel-line']) { const n = document.getElementById(id); if (n) n.remove(); placed.delete(id); }
       comp.removeAttribute('data-selection');
@@ -1479,7 +1517,11 @@ export function createMapController(deps) {
   state.mapAfterPaint = afterPaint;
   state.mapDestroy = destroy;
   // the composer's model changed: the selection card's Ask price follows (F9)
+  // fix round A (F1): and a length, project or scope pick asks the plan again
+  // (paintComposer → replanIfStale); a model pick only re-prices (not in the key)
   state.mapPriceChanged = () => { call('refreshCard'); paintComposer(); };
+  state.mapPlanNow = planNow;
+  state.mapComposerChanged = () => paintComposer();
   // CN-24: the send asks for the pinned pages (or is held while the ONE priced
   // button cannot be pressed); a question asked about a selection wears its chip;
   // CN-26: a research page's outcome card
@@ -1527,7 +1569,7 @@ export function createMapController(deps) {
     if (el) el.remove();
     el = null;
     if (open) { open = false; full = false; setRootAttrs(); }
-    for (const k of ['mapButtonHtml', 'mapBeginTurn', 'mapSourcesFor', 'mapAfterPaint', 'mapDestroy', 'mapPriceChanged', 'mapPinned', 'mapUserChipHtml', 'mapCompileDone']) delete state[k];
+    for (const k of ['mapButtonHtml', 'mapBeginTurn', 'mapSourcesFor', 'mapAfterPaint', 'mapDestroy', 'mapPriceChanged', 'mapPlanNow', 'mapComposerChanged', 'mapPinned', 'mapUserChipHtml', 'mapCompileDone']) delete state[k];
   }
 
   return {

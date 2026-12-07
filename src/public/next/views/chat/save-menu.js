@@ -105,6 +105,7 @@ function shapeRowHtml(s) {
   const kind = s.primary ? 'primary' : 'secondary';
   let btn;
   let note = '';
+  let fallback = '';
   if (s.noChat) { btn = button({ kind, size: 'sm', label: s.label, disabled: true, attrs }); }
   else if (s.est === 'loading') btn = button({ kind, size: 'sm', label: SAVE_WORDS.estimating, disabled: true, attrs });
   else if (s.est && s.est.compilable === false) {
@@ -112,6 +113,9 @@ function shapeRowHtml(s) {
     note = s.est.refusal || 'This conversation cannot be saved to your wiki.';
   } else if (s.price) {
     btn = button({ kind, size: 'sm', label: s.busy ? SAVE_WORDS.saving(s.pct) : s.label, paid: s.price === 'free' ? { usd: 0 } : s.price, disabled: !!(s.busy || s.noKey), attrs });
+    // fix round A (F3): the model a fallback walk would bill, and its price,
+    // said on the item before the press (the cost-unknown path's confirm says it)
+    fallback = KM.fallbackWords(s.est);
   } else {
     // no readable price: the button asks first ("…") and the menu says why
     btn = button({ kind, size: 'sm', label: s.label, asks: true, disabled: !!(s.busy || s.noKey), attrs: Object.assign({ 'data-save-unknown': '' }, attrs) });
@@ -120,6 +124,7 @@ function shapeRowHtml(s) {
   return '<div class="chp-save-item">' + btn +
     '<p class="chp-save-sub">' + escapeHtml(s.sub) + '</p>' +
     (note ? '<p class="chp-save-says" data-never-pro>' + escapeHtml(note) + '</p>' : '') +
+    (fallback ? '<p class="chp-save-says" data-save-fallback data-never-pro>' + escapeHtml(fallback) + '</p>' : '') +
   '</div>';
 }
 
@@ -179,6 +184,7 @@ export function priceFaceOf(est) {
  *   writeClipboard(text) → Promise, keepCompile(shape) → Promise,
  *   askFirst(shape)   the cost-unknown path (views/chat.js startCompile(shape)),
  *   runLineHtml(est) → TRUSTED html | '',
+ *   focusWhileSaving()  where focus goes while the save a press started runs
  *   fetchEstimate(domain, conv, shape) (a test seam; defaults to fetch)
  * }
  */
@@ -238,7 +244,11 @@ export function createSaveMenu(deps) {
       ? (act.id ? '#' + act.id : act.getAttribute('data-save-shape') ? '[data-save-shape="' + act.getAttribute('data-save-shape') + '"]' : null) : null;
     const html = saveMenuHtml(model());
     if (had) had.outerHTML = html; else h.insertAdjacentHTML('beforeend', html);
-    if (focusKey) { const f = h.querySelector(focusKey); if (f && typeof f.focus === 'function') f.focus({ preventScroll: true }); }
+    if (focusKey) {
+      const f = h.querySelector(focusKey);
+      if (f && typeof f.focus === 'function' && !f.disabled) f.focus({ preventScroll: true });
+      else if (trig && typeof trig.focus === 'function' && !trig.disabled) trig.focus({ preventScroll: true }); // re-reading its price: never <body>
+    }
   }
   function toggle(on) {
     m.open = typeof on === 'boolean' ? on : !m.open;
@@ -255,6 +265,22 @@ export function createSaveMenu(deps) {
     }
   }
   function say(text) { m.status = text || ''; paint(); }
+  /**
+   * Fix round A (F5): a press that closes the menu removes the button that
+   * held focus — focus goes back to Save, or, while the save it started runs
+   * (Save is disabled: "Saving… N%"), to what the run shows (views/chat.js
+   * focusWhileSaving: the progress card, else the composer). Never <body>.
+   * Only when focus fell: a dialog the press opened (the cost-unknown confirm)
+   * keeps its own.
+   */
+  function landFocus() {
+    if (typeof document === 'undefined') return;
+    const a = document.activeElement;
+    if (a && a !== document.body && (typeof document.contains !== 'function' || document.contains(a))) return;
+    const b = document.getElementById('chat-compile-btn');
+    if (b && !b.disabled && typeof b.focus === 'function') { b.focus({ preventScroll: true }); return; }
+    call('focusWhileSaving');
+  }
   function onClick(e) {
     const t = e && e.target && e.target.closest ? e.target : null;
     if (!t) return false;
@@ -271,6 +297,7 @@ export function createSaveMenu(deps) {
       m.open = false; paint();
       if (shapeBtn.hasAttribute('data-save-unknown')) call('askFirst', shape);
       else call('keepCompile', shape);
+      landFocus();
       return true;
     }
     if (t.closest('#chat-keep-view')) {
@@ -278,7 +305,7 @@ export function createSaveMenu(deps) {
       return true;
     }
     const rv = t.closest('[data-keep-restore]');
-    if (rv) { m.open = false; paint(); call('restoreView', rv.getAttribute('data-keep-restore')); return true; }
+    if (rv) { m.open = false; paint(); call('restoreView', rv.getAttribute('data-keep-restore')); landFocus(); return true; }
     if (t.closest('#chat-keep-copy')) {
       const text = call('copyText') || '';
       const write = typeof d.writeClipboard === 'function' ? d.writeClipboard
@@ -299,6 +326,8 @@ export function createSaveMenu(deps) {
   return {
     toggle, close: () => { if (m.open) toggle(false); }, paint, onClick, onKey, model,
     get isOpen() { return m.open; },
+    /** Fix round A (L4): the conversation changed while the menu is open — its prices are read again. */
+    refresh: () => { if (m.open) { estimate(); paint(); } },
     /** The compile ended: the next open estimates again. */
     reset: () => { m.est = {}; m.seq++; m.status = ''; },
   };
