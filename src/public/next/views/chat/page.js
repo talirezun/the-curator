@@ -304,10 +304,10 @@ export function mapHeadHtml(o) {
   // are TEXT buttons (no icon) with a tooltip — `title` for the pointer,
   // `aria-description` for everyone (a title does not show on keyboard focus);
   // a divider; Full screen and Close are icon buttons. No primary.
-  const textBtn = (id, label, tip) => button({ kind: 'secondary', size: 'sm', label, id, attrs: { 'aria-description': tip } }).replace('<button ', '<button title="' + escapeHtml(tip) + '" ');
+  const textBtn = (id, label, tip) => button({ kind: 'secondary', size: 'sm', label, id, attrs: { 'aria-description': tip } }).replace(/^<(\w+) /, '<$1 title="' + escapeHtml(tip) + '" ');
   const leave = button({ kind: 'secondary', size: 'sm', label: String(MAP_WORDS.leaveFull).replace(/\s*·\s*Esc$/, ''), id: 'chat-map-full', attrs: { 'aria-keyshortcuts': 'Escape' } })
     .replace(/<\/button>$/, '<kbd class="chp-kbd" aria-hidden="true">Esc</kbd></button>');
-  const fullIcon = iconButton({ icon: 'ext', size: 'sm', label: MAP_WORDS.fullScreen }).replace('<button ', '<button id="chat-map-full" ');
+  const fullIcon = iconButton({ icon: 'ext', size: 'sm', label: MAP_WORDS.fullScreen }).replace(/^<(\w+) /, '<$1 id="chat-map-full" ');
   // The band is three rows (ASK, map chrome): the kicker and headline with the
   // buttons, then the question picker; the stage's tool bar is the third.
   return '<header class="chp-map-head">' +
