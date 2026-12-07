@@ -722,7 +722,11 @@ try {
     await press('.chat-msg-assistant [data-ans-map]', 'last');
     await until('the answer back', (B) => document.querySelectorAll(B).length === 8, BADGE, 15000);
     step('Show on the map puts it back after a clear', /8 quoted/.test(await band()));
-    // ── F8: the light theme — the map stays the dark space; its buttons and focus ring are made for it ──
+    // ── F8 → LM-1 (owner 2026-12-07): the light theme — the map is the LIGHT stage now; its
+    //    buttons, cards and focus ring are the light theme's own. RETIRED by name: "★ F8 (light
+    //    theme): the kit's buttons on the map are drawn for the dark space (none white)" and
+    //    "★ F8 (light theme): no light 1 px outline round the map's cards (their --shadow-pop edge
+    //    is the dark border)" — both said the space stays dark in the light theme (bend B8). ──
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
     await delay(1500);
     const lt = await page.evaluate(() => {
@@ -734,9 +738,10 @@ try {
       const btns = [...document.querySelectorAll('#chat-map .cst-zoom .btn, #chat-map .chp-map-acts .btn-secondary')].map((b) => getComputedStyle(b).backgroundColor);
       return { ring, space: sp, ringRatio: Math.round(ratio(ring, sp) * 100) / 100, btns, light: btns.filter((c) => lum(c) > 0.5).length, pop: getComputedStyle(cst).getPropertyValue('--shadow-pop') };
     });
-    step('★ F8 (light theme): the focus ring on the map\'s space is ≥ 3:1 (' + lt.ringRatio + ':1)', lt.ringRatio >= 3, JSON.stringify(lt));
-    step('★ F8 (light theme): the kit\'s buttons on the map are drawn for the dark space (none white)', lt.btns.length >= 3 && lt.light === 0, JSON.stringify(lt.btns));
-    step('★ F8 (light theme): no light 1 px outline round the map\'s cards (their --shadow-pop edge is the dark border)', /#22222F/i.test(lt.pop) && !/#E2E2EA/i.test(lt.pop), lt.pop);
+    const lum2 = (c) => { const m = c.match(/\d+(\.\d+)?/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]); };
+    step('★ F8 (light theme): the focus ring on the map\'s stage is ≥ 3:1 (' + lt.ringRatio + ':1)', lt.ringRatio >= 3, JSON.stringify(lt));
+    step('★ LM-1 (light theme): the map is the light stage (' + lt.space + ') and the kit\'s buttons on it are the light theme\'s (every one light)', lum2(lt.space) > 0.8 && lt.btns.length >= 3 && lt.light === lt.btns.length, JSON.stringify(lt));
+    step('★ LM-1 (light theme): the map\'s cards wear the light theme\'s edge (no dark #22222F outline)', !/#22222F/i.test(lt.pop), lt.pop);
     await shot('c12-light-theme-map');
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     await press('#chat-map-close');

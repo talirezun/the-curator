@@ -344,11 +344,12 @@ export const LAYER_STATE = Object.freeze({
     if (f.length) return 'Your own mix: ' + andList(f) + ' are faint.';
     return 'Your own mix of the layers below.';
   },
-  /** The legend's filter entry (line 2): "bright = concepts · other pages faint" */
+  /** The legend's filter entry (line 2): "full colour = concepts · other pages faint" (LM-5:
+   *  one word for both themes — "bright" read wrong on the light stage, where emphasis is darker) */
   legend: (o) => {
     const x = o || {};
     if (x.allFaint) return 'faint = every page type · quoted and selected pages stay';
-    if (x.kind) return 'bright = ' + typeWord(x.kind).many + ' · other pages faint';
+    if (x.kind) return 'full colour = ' + typeWord(x.kind).many + ' · other pages faint';
     return 'faint = ' + andList((x.faint || []).map((k) => typeWord(k).many));
   },
 });
@@ -429,7 +430,7 @@ export const LAYER_WORDS = Object.freeze({
 });
 /** Under a domain's name (the wide view, with Added recently on, or with a
  *  page type faint): "900 pages · ✓ 6 added this week" · "61 concepts of 240
- *  pages" (MAP-5) · "179 of 240 pages bright" · "none of 240 pages bright".
+ *  pages" (MAP-5) · "179 of 240 pages in full colour" · "none of 240 pages in full colour" (LM-5).
  *  bright: null, or { count, kind } — kind when exactly one type is bright. */
 export function domainCounts(o) {
   const x = o || {};
@@ -437,7 +438,7 @@ export function domainCounts(o) {
   if (x.bright && typeof x.bright === 'object') {
     const b = n0(x.bright.count);
     if (x.bright.kind) t = fmtCount(b) + ' ' + (b === 1 ? typeWord(x.bright.kind).one : typeWord(x.bright.kind).many) + ' of ' + plural(x.pages, 'page', 'pages');
-    else t = (b ? fmtCount(b) : 'none') + ' of ' + plural(x.pages, 'page', 'pages') + ' bright';
+    else t = (b ? fmtCount(b) : 'none') + ' of ' + plural(x.pages, 'page', 'pages') + ' in full colour';
   } else t = plural(x.pages, 'page', 'pages');
   if (x.recent === 'week' || x.recent === 'month') {
     const when = x.recent === 'month' ? 'this month' : 'this week';

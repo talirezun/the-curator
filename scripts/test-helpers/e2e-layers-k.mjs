@@ -249,7 +249,8 @@ export async function runLayersChecks(C) {
       offOutline: K.ratio(edge, panelBg), offKnob: K.ratio(K.bgOf(knob), trk), offStyle: { opacity: cs.opacity, cursor: cs.cursor }, probeStyle,
       onKnob: on ? K.ratio(K.bgOf(on.querySelector('.cur-switch-knob')), K.bgOf(on)) : null }; })()`);
   const violet = (f) => f.hue >= 245 && f.hue <= 290 && f.sat >= 0.25 && f.text >= 4.5;
-  const good = (f) => f.panelBgLum < 0.05 && f.panelText >= 4.5 && violet(f.pressedTool) && violet(f.openLayers) && f.layersOpenClass && f.offOutline >= 3 && f.offKnob >= 3 && f.offStyle.opacity === '1' && f.offStyle.cursor !== 'not-allowed'
+  // LM-1 (owner 2026-12-07): the panel wears its stage's ink — dark on the dark stage, a white card on the light one
+  const good = (f) => (f.theme === 'light' ? f.panelBgLum > 0.85 : f.panelBgLum < 0.05) && f.panelText >= 4.5 && violet(f.pressedTool) && violet(f.openLayers) && f.layersOpenClass && f.offOutline >= 3 && f.offKnob >= 3 && f.offStyle.opacity === '1' && f.offStyle.cursor !== 'not-allowed'
     && (f.offStyle.opacity !== f.probeStyle.opacity || f.offStyle.cursor !== f.probeStyle.cursor);
   const dark = await faces();
   await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
@@ -259,7 +260,8 @@ export async function runLayersChecks(C) {
   await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
   await delay(300);
   step('★ k6 DARK: the pressed tool and the open Layers button are violet (hue 245–290°) with text ≥ 4.5:1; an OFF switch\'s outline ≥ 3:1 vs the panel, its knob ≥ 3:1 vs its track, and it is not the disabled face', dark.theme === 'dark' && good(dark), JSON.stringify(dark));
-  step('★ k6 LIGHT: the same, and the panel keeps the stage\'s dark ink (m5)', light.theme === 'light' && good(light), JSON.stringify(light));
+  // RETIRED (LM-1): "★ k6 LIGHT: the same, and the panel keeps the stage's dark ink (m5)" — the stage follows the theme now
+  step('★ k6 LIGHT: the same on the light stage, the panel a white card with the light theme\'s ink (LM-1)', light.theme === 'light' && good(light), JSON.stringify(light));
   const prosOff = await page.evaluate(() => document.documentElement.getAttribute('data-pro'));
 
   // ── k7 1440×800 (m6) ──────────────────────────────────────────────────

@@ -82,10 +82,27 @@
   --surface-hover:   var(--ink-800);
   --surface-active:  var(--ink-750);
   --surface-inset:   #0A0A11;
-  /* The Map's "space" (Constellation, bend B8): the one dark navy behind the
-     stage, in BOTH themes (it is not redefined under light) — the 3D picture
-     needs depth; the chrome around it stays kit. Not a status, not a brain. */
+  /* The Map's stage (Constellation): the dark navy "space" behind the stage in
+     the dark theme — the 3D picture needs depth; the chrome around it stays
+     kit. Not a status, not a brain. The light theme has its own (LM-1/LM-2). */
   --space-bg:        #0B0E1C;
+  /* The Map's domain colours ON its stage, by identity slot: the identity
+     palette's hexes (tokens/identity.css — restated, not aliased: the tray
+     popover loads this file without identity.css), except three light rungs
+     tuned for the light stage. stage.js reads them on the light stage only.
+     scripts/test-constellation-paper.js pins every slot against the palette. */
+  --map-id-1: #86CDFF;  /* = --id-1 */
+  --map-id-2: #8A9513;  /* = --id-2 */
+  --map-id-3: #EA5202;  /* = --id-3 */
+  --map-id-4: #289DA9;  /* = --id-4 */
+  --map-id-5: #E34CBB;  /* = --id-5 */
+  --map-id-6: #DB8AFE;  /* = --id-6 */
+  --map-id-7: #B6D431;  /* = --id-7 */
+  --map-id-8: #4588F7;  /* = --id-8 */
+  --map-id-9: #BC56E5;  /* = --id-9 */
+  --map-id-10: #089AC3;  /* = --id-10 */
+  --map-id-11: #FB79E3;  /* = --id-11 */
+  --map-id-12: #5FA1F3;  /* = --id-12 */
 
   /* Borders */
   --border:        #22222F;
@@ -316,8 +333,28 @@
 
 [data-theme="light"] {
   --canvas:          #FBFBFD;
-  /* the Map's space stays dark in the light theme too (bend B8): restated, not changed */
-  --space-bg:        #0B0E1C;
+  /* LM-1/LM-2 (owner 2026-12-07, retires bend B8's "dark in both themes"):
+     the Map's stage follows the theme — a soft cool surface one step off the
+     page (1.09:1 on --canvas), so it still reads as a place and the white
+     cards sit visibly on it */
+  --space-bg:        #EFF1F7;
+  /* the gate on the light map (owner 2026-12-07): sky, olive and cyan-teal
+     read alike as washes on the light stage (sky↔teal ΔE00 5.7 at a 30 %
+     wash); these rungs keep each slot's hue family and part them (≥ 16.9),
+     every one ≥ 4:1 on the stage and a white number on it ≥ 4.5:1 —
+     re-computed by scripts/test-constellation-paper.js */
+  --map-id-1: #005ADB;  /* sky, bluer (identity #1479B0) */
+  --map-id-2: #7D7800;  /* olive, yellower (identity #70790E) */
+  --map-id-3: #7A2A06;  /* = --id-3 */
+  --map-id-4: #018076;  /* cyan-teal, greener (identity #157079) */
+  --map-id-5: #BD2099;  /* = --id-5 */
+  --map-id-6: #63287A;  /* = --id-6 */
+  --map-id-7: #424E15;  /* = --id-7 */
+  --map-id-8: #03409C;  /* = --id-8 */
+  --map-id-9: #9F36C7;  /* = --id-9 */
+  --map-id-10: #105E77;  /* = --id-10 */
+  --map-id-11: #910080;  /* = --id-11 */
+  --map-id-12: #026FD7;  /* = --id-12 */
   --surface:         #FFFFFF;
   --surface-raised:  #FFFFFF;
   --surface-sunken:  #F3F3F7;

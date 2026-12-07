@@ -113,9 +113,43 @@ const LINKS_ALL = Object.freeze({ full: 0.34, light: 0.6 });
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const refKey = (domain, path) => String(domain) + ':' + String(path);
+// ── THE LIGHT STAGE (LM-1…LM-8, owner 2026-12-07) ────────────────────────
+// The stage follows the app's theme. In the light theme it is a light
+// surface (--space-bg): the domains take the map's light rungs (--map-id-N,
+// tokens/color.css: the identity palette's light rungs, three tuned for the
+// stage), the blending is NORMAL (additive light cannot show on a light
+// ground), there is no bloom and no star field, a page is a crisp disc with a
+// soft wash of its colour, and the marks are ink. The dark stage is
+// untouched: every light branch below is chosen ONCE per scene build (the
+// shaders are compiled per theme, so no per-frame branch), and a theme change
+// rebuilds the scene once, keeping the camera (LM-8).
+/** Is the stage light? The app's theme, read from the document. */
+const isLightStage = () => typeof document !== 'undefined' && !!document.documentElement && document.documentElement.getAttribute('data-theme') === 'light';
+/** The light stage's resting boost: the web's alpha and the dots' size at rest, × Full's. */
+const LIGHT_STAGE_REST = Object.freeze({ web: 1.5, size: 1.3 });
+/** Links = All on the light stage: each link's alpha (normal blending, drawn once). */
+const LIGHT_STAGE_ALL = 0.26;
+/** The ink the light stage draws its marks in (a selection ring, a tick, a lit link's head): --text's family, near black. */
+const LIGHT_STAGE_INK = '0.08, 0.09, 0.16';
+/** A grey mark on the light stage (most linked, nothing links here). */
+const LIGHT_STAGE_GREY = '0.36, 0.38, 0.47';
+/** The smallest dot on the light stage, px (no page goes sub-pixel on paper; dark: 1.6). */
+const LIGHT_STAGE_MIN_PX = 2.6;
+/** A wash's strength around a page on the light stage (× its alpha). */
+const LIGHT_STAGE_WASH = 0.3;
+/** A FAINT page on the light stage is drawn in its colour deepened this far toward the ink, at FAINT_ALPHA
+ *  (LM-7: the one constant) — so it reads as there, and plainly faint (the gate: 1.2:1 was too ghostly). */
+const LIGHT_STAGE_FAINT_INK = 0.5;
+/** The map's light rung for a slot: the --map-id-N token (tokens/color.css), the identity palette's light rung if unset. */
+function lightRung(s) {
+  let v = '';
+  try { v = getComputedStyle(document.documentElement).getPropertyValue('--map-id-' + s).trim(); } catch { v = ''; }
+  return /^#[0-9a-fA-F]{6}$/.test(v) ? v.toUpperCase() : IDENTITY_PALETTE.light[(s - 1) % IDENTITY_PALETTE.light.length];
+}
 const hexOf = (slot, k) => {
   const pal = IDENTITY_PALETTE.dark;
   const s = Number.isInteger(slot) && slot >= 1 ? slot : (k % pal.length) + 1;
+  if (isLightStage()) return lightRung(((s - 1) % pal.length) + 1);
   return pal[(s - 1) % pal.length];
 };
 
@@ -369,7 +403,7 @@ export async function mountStage(el, o) {
       .concat(legendEntries(dn));
     legendEl.hidden = !entries.length;
     const c = domainOf(st.domain) ? domainOf(st.domain).hex : '#A8A8BC';
-    const glyph = { quoted: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', step: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', read: '<i class="cst-lg-read" style="--cst-c:' + c + '"></i>', via: '<i class="cst-lg-via"></i>', unlinked: '<i class="cst-lg-unlinked"></i>', ring: '<i class="cst-lg-ring"></i>', bridge: '<i class="cst-lg-via"></i>',
+    const glyph = { quoted: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', step: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', read: '<i class="cst-lg-read" style="--cst-c:' + c + '"></i>', via: '<i class="cst-lg-via" style="--cst-c:' + c + '"></i>', unlinked: '<i class="cst-lg-unlinked"></i>', ring: '<i class="cst-lg-ring"></i>', bridge: '<i class="cst-lg-via"></i>',
       selected: '<i class="cst-lg-sel"></i>', titleOnly: '<i class="cst-lg-hollow" style="--cst-c:' + c + '"></i>', newPage: '<i class="cst-lg-tick"></i>', earlier: '<i class="cst-lg-read is-earlier" style="--cst-c:' + c + '"></i>',
       allLinks: '<i class="cst-lg-line"></i>', faint: '<i class="cst-lg-faint" style="--cst-c:' + c + '"></i>', mostLinked: '<i class="cst-lg-most"></i>', orphans: '<i class="cst-lg-orphan"></i>', recentWeek: '<i class="cst-lg-tick"></i>', recentMonth: '<i class="cst-lg-tick"></i>' };
     // one line (Ask redesign): a narrow stage says the short words; every
@@ -616,21 +650,23 @@ export async function mountStage(el, o) {
   }
 
   // ── three.js ───────────────────────────────────────────────────────────
-  async function ensureScene() {
-    if (G || tier === 'still' || tier === null || !D.ready || D.N === 0) return;
+  /** kept: { camera, controls } carried over a theme rebuild (LM-8): the view is the SAME
+   *  objects, so a dark → light → dark round trip draws the dark frame it left. */
+  async function ensureScene(kept) {
+    if (G || tier === 'still' || tier === null || !D.ready || D.N === 0) { dropKept(kept); return; }
     THREE = await import('three');
     const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OrbitControls }] = await Promise.all([
       import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
       import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/controls/OrbitControls.js')]);
-    if (destroyed || G) return;
-    let renderer;
-    try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
-    catch { applyTier(chooseTier({ setting, webgl: false }), 'no-webgl'); return; }
+    if (destroyed || G) { dropKept(kept); return; }
+    let renderer = kept ? kept.renderer : null;
+    if (!renderer) try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
+    catch { dropKept(kept); applyTier(chooseTier({ setting, webgl: false }), 'no-webgl'); return; }
     const bg = getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#0B0E1C';
     renderer.setClearColor(new THREE.Color(bg), 1);
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(55, 1, 1, WORLD * 30);
-    const controls = new OrbitControls(camera, canvas);
+    const camera = kept ? kept.camera : new THREE.PerspectiveCamera(55, 1, 1, WORLD * 30);
+    const controls = kept ? kept.controls : new OrbitControls(camera, canvas);
     // the map's pointer is the stylesheet's (arrow in Move, crosshair in Select): the
     // controls write an inline `cursor: auto` that would hide it (owner 2026-12-06)
     canvas.style.removeProperty('cursor');
@@ -647,14 +683,23 @@ export async function mountStage(el, o) {
     // float-sized change that would never end is caught by onFrame's epsilon
     // (pinned: e2e-constellation-navigate, idle after a real drag at both limits).
     controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
-    controls.addEventListener('start', () => { timing.flight = null; nav.zoom.rem = 0; nav.explored = true; userMoved(); });
+    if (!kept) controls.addEventListener('start', () => { timing.flight = null; nav.zoom.rem = 0; nav.explored = true; userMoved(); });
     const N = D.N;
+    // the light stage: chosen ONCE for this scene (a theme change rebuilds it: themeObs)
+    const LS = isLightStage();
+    const BLEND = LS ? THREE.NormalBlending : THREE.AdditiveBlending;
+    // the light stage's colours stay sRGB as written: a ShaderMaterial writes them
+    // as they are (the dark stage's linear colours, tuned for additive light, would
+    // print near black on paper — a measured first-render bug of the prototype)
+    const srgb = (hex) => { const n = parseInt(String(hex).replace('#', '').slice(0, 6), 16) || 0; return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }; };
+    const stageRgb = srgb(getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#EFF1F7');
+    const stageVec = stageRgb.r.toFixed(3) + ', ' + stageRgb.g.toFixed(3) + ', ' + stageRgb.b.toFixed(3);
     const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
     const lit = new Float32Array(N); const flare = new Float32Array(N).fill(-100);
     for (let g = 0; g < N; g++) {
-      const c = new THREE.Color(D.domains[D.dom[g]].hex); col[g * 3] = c.r; col[g * 3 + 1] = c.g; col[g * 3 + 2] = c.b;
+      const c = LS ? srgb(D.domains[D.dom[g]].hex) : new THREE.Color(D.domains[D.dom[g]].hex); col[g * 3] = c.r; col[g * 3 + 1] = c.g; col[g * 3 + 2] = c.b;
       const base = D.kind[g] === 'summary' ? 1.6 : D.kind[g] === 'concept' ? 2.4 : 2.1;
       size[g] = base * (1 + 0.32 * Math.log2(1 + Math.min(D.deg[g], 40)));
     }
@@ -679,10 +724,33 @@ export async function mountStage(el, o) {
     // Faint = FAINT_ALPHA, no glow, no light, no ring, rest size. A type
     // toggle or "Only" changes uMask only: 0 buffer uploads.
     const pinExpr = PINNED.concat(['answerLit']).map((k) => 'bitOf(flags, ' + bit(k).toFixed(1) + ')').reduce((a, b) => 'max(' + a + ', ' + b + ')');
+    // the light stage's vertex tail: dust is the page's colour PALED toward the
+    // stage (emphasis on paper is darker and stronger, dimming is paler); a faint
+    // page is its colour deepened toward the ink (drawn at FAINT_ALPHA); the wash
+    // (vW) only on a NUMBERED page (quoted, or a Connect step) and on the resting
+    // brain — never on a via or read page, so only a numbered disc wears one (the gate)
+    const vTail = LS
+      ? ' vec3 dust = mix(color, vec3(' + stageVec + '), 0.45);\n' +
+        ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(' + LIGHT_STAGE_INK + '), ' + LIGHT_STAGE_FAINT_INK.toFixed(3) + ' * fa);\n' +
+        ' float numbered = max(on(1.0), step(0.99, lit)) * keep; vPs = ps; vW = max(numbered, (1.0 - step(0.01, L)) * (1.0 - uFade) * keep);\n'
+      : ' vec3 dust = mix(color, vec3(0.62, 0.66, 0.8), 0.4);\n' +
+        ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(1.0), 0.12 * L + 0.45 * f);\n';
+    // the light stage's disc: a crisp ink disc and a soft wash of the domain's
+    // colour around it (the glow's place on a light ground: normal alpha)
+    const fDisc = LS
+      ? ' float dr = clamp(3.0 / max(vPs, 1.0), 0.42, 0.95); float disc = 1.0 - smoothstep(dr * 0.8, dr, sd); float wash = (1.0 - smoothstep(dr * 0.7, 1.0, sd)) * ' + LIGHT_STAGE_WASH.toFixed(3) + ' * min(vA, 1.0) * (1.0 - vFaint) * vW;\n' +
+        ' float a = max(disc * min(vA, 1.0), wash);\n'
+      : ' float core = sd < 1.0 ? smoothstep(1.0, 0.0, sd) : 0.0;\n' +
+        ' float a = (pow(core, 2.5) * 0.9 + smoothstep(0.35, 0.0, sd) * 0.6 * (1.0 - vFaint)) * vA;\n';   // faint: no glow
+    // the marks: white and grey light on the dark stage, ink and a darker grey MIXED on the light one
+    const fMarks = LS
+      ? ' w = clamp(w, 0.0, 1.0); g = clamp(g, 0.0, 1.0); col = mix(mix(col, vec3(' + LIGHT_STAGE_GREY + '), g), vec3(' + LIGHT_STAGE_INK + '), w); gl_FragColor = vec4(col, min(max(a, max(w, g)), 1.0)); }'
+      : ' col += vec3(1.0) * w + vec3(0.62, 0.66, 0.74) * g; gl_FragColor = vec4(col, min(a + w + g, 1.0)); }';
+    const lsVary = LS ? ' varying float vPs; varying float vW;' : '';
     const nMat = new THREE.ShaderMaterial({
-      uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
       vertexShader: 'attribute vec3 color; attribute float size; attribute float lit; attribute float flare; attribute float flags; attribute float kind;\n' +
-        'uniform float uTime, uFade, uScale, uRestSize, uMask; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint;\n' +
+        'uniform float uTime, uFade, uScale, uRestSize, uMask; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint;' + lsVary + '\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         'float on(float b) { return bitOf(flags, b) * bitOf(uMask, b); }\n' +
         'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0);\n' +
@@ -692,15 +760,18 @@ export async function mountStage(el, o) {
         // read (a much-linked read page fainter), earlier (faint), quoted — each only while its bit is in the mask
         ' float rd = on(4.0) * (bitOf(flags, 1024.0) > 0.5 ? 0.06 : 0.16); float tonly = on(256.0);\n' +
         ' float L = clamp(max(max(lit, on(1.0)), max(max(rd, tonly * 0.16), on(8.0) * 0.3)), 0.0, 1.0) * keep;\n' +
-        ' float s = size * (1.15 + L * 1.6 + f * 3.0) * mix(uRestSize, 1.0, max(uFade, L)); float ps = clamp(s * uScale / -mv.z, 1.6 * mix(uRestSize, 1.0, uFade), mix(16.0, 90.0, max(L, f)));\n' +
+        ' float s = size * (1.15 + L * 1.6 + f * 3.0) * mix(uRestSize, 1.0, max(uFade, L)); float ps = clamp(s * uScale / -mv.z, ' + (LS ? LIGHT_STAGE_MIN_PX.toFixed(1) : '1.6') + ' * mix(uRestSize, 1.0, uFade), mix(16.0, 90.0, max(L, f)));\n' +
         ' float sel = on(2.0); float most = on(16.0) * keep; float orph = on(32.0) * keep; float rec = max(on(64.0), on(128.0)) * keep; float nw = on(512.0);\n' +
         ' float ringed = max(max(sel, most), max(max(orph, rec), max(nw, tonly)));\n' +
         ' float full = ringed > 0.5 ? max(ps + 12.0, sel > 0.5 || nw > 0.5 ? 20.0 : rec > 0.5 ? 17.0 : 14.0) : ps;\n' +
         ' gl_PointSize = full; vDot = ps / full; vKind = bitOf(uMask, 2048.0) > 0.5 ? kind : 0.0; vM = vec4(sel, most, orph, rec); vM2 = vec2(tonly, nw); vFaint = fa;\n' +
-        ' vec3 dust = mix(color, vec3(0.62, 0.66, 0.8), 0.4);\n' +
-        ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(1.0), 0.12 * L + 0.45 * f);\n' +
-        ' vA = mix(mix(0.95, 0.3, uFade), 1.0, L) * (1.0 + f) * mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', fa); gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint;\n' +
+        vTail +
+        ' vA = mix(mix(0.95, 0.3, uFade), 1.0, L) * (1.0 + f) * mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', fa);' +
+        // the light stage: a faint page is drawn AT FAINT_ALPHA (LM-7's one constant), never
+        // dimmed again behind an answer (0.3 × 15 % vanished on paper: 1.06:1, the gate)
+        (LS ? ' vA = mix(vA, ' + FAINT_ALPHA.toFixed(3) + ', fa);' : '') +
+        ' gl_Position = projectionMatrix * mv; }',
+      fragmentShader: 'varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint;' + lsVary + '\n' +
         'float ringA(float d, float r, float w) { return 1.0 - smoothstep(0.0, w, abs(d - r)); }\n' +
         'float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a; vec2 ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
         'void main() { vec2 pc = gl_PointCoord - 0.5; float d = length(pc) * 2.0; if (d > 1.0) discard;\n' +
@@ -708,15 +779,14 @@ export async function mountStage(el, o) {
         ' vec2 p = vec2(pc.x, -pc.y) * 2.0 / max(vDot, 0.02); float sd = length(p);\n' +
         ' if (vKind > 0.5 && vKind < 1.5) sd = max(-p.y, max(dot(p, vec2(0.866, 0.5)), dot(p, vec2(-0.866, 0.5)))) * 2.0;\n' +
         ' else if (vKind > 1.5 && vKind < 2.5) sd = max(abs(p.x), abs(p.y)) * 1.25;\n' +
-        ' float core = sd < 1.0 ? smoothstep(1.0, 0.0, sd) : 0.0;\n' +
-        ' float a = (pow(core, 2.5) * 0.9 + smoothstep(0.35, 0.0, sd) * 0.6 * (1.0 - vFaint)) * vA;\n' +   // faint: no glow
+        fDisc +
         ' if (vM2.x > 0.5) a = smoothstep(0.5, 0.72, sd) * (1.0 - smoothstep(0.86, 1.05, sd)) * max(vA, 0.85);\n' +   // sent by its title only: hollow
-        ' vec3 col = vC * a; float w = 0.0; float g = 0.0;\n' +
+        ' vec3 col = vC * ' + (LS ? '1.0' : 'a') + '; float w = 0.0; float g = 0.0;\n' +
         ' if (vM.x > 0.5) w += 0.8 * ringA(d, 0.86, 0.1);\n' +                                                             // the selection: a white ring
         ' if (vM.w > 0.5 || vM2.y > 0.5) { w += 0.6 * ringA(d, 0.66, 0.08); w += 0.85 - 0.85 * smoothstep(0.02, 0.05, min(seg(pc, vec2(0.17, -0.27), vec2(0.23, -0.21)), seg(pc, vec2(0.23, -0.21), vec2(0.33, -0.33)))); }\n' + // added recently / new: ring + tick
         ' if (vM.y > 0.5) g += step(0.0, sin(atan(pc.y, pc.x) * 8.0)) * ringA(d, 0.56, 0.08);\n' +                     // most linked: dashed
         ' if (vM.z > 0.5) g += 0.85 * ringA(d, 0.47, 0.08);\n' +                                                       // nothing links here: grey
-        ' col += vec3(1.0) * w + vec3(0.62, 0.66, 0.74) * g; gl_FragColor = vec4(col, min(a + w + g, 1.0)); }',
+        fMarks,
     });
     const points = new THREE.Points(nGeo, nMat); scene.add(points);
     // the faint whole web (Full only); links to much-linked pages damped
@@ -733,7 +803,12 @@ export async function mountStage(el, o) {
         if (a >= N || b >= N) continue;
         wp.set(D.pos.subarray(a * 3, a * 3 + 3), e * 6); wp.set(D.pos.subarray(b * 3, b * 3 + 3), e * 6 + 3);
         const w = isHub(a) || isHub(b) ? 0.35 : 1;
-        wc.set([col[a * 3] * w, col[a * 3 + 1] * w, col[a * 3 + 2] * w], e * 6); wc.set([col[b * 3] * w, col[b * 3 + 1] * w, col[b * 3 + 2] * w], e * 6 + 3);
+        if (LS) { // the light stage: a damped link is PALER (toward the stage), never darker
+          const m = (c, q) => c * w + q * (1 - w);
+          wc.set([m(col[a * 3], stageRgb.r), m(col[a * 3 + 1], stageRgb.g), m(col[a * 3 + 2], stageRgb.b)], e * 6); wc.set([m(col[b * 3], stageRgb.r), m(col[b * 3 + 1], stageRgb.g), m(col[b * 3 + 2], stageRgb.b)], e * 6 + 3);
+        } else {
+          wc.set([col[a * 3] * w, col[a * 3 + 1] * w, col[a * 3 + 2] * w], e * 6); wc.set([col[b * 3] * w, col[b * 3 + 1] * w, col[b * 3 + 2] * w], e * 6 + 3);
+        }
         const pair = (1 << D.kc[a]) | (1 << D.kc[b]); wk[e * 2] = pair; wk[e * 2 + 1] = pair;
         e++;
       }
@@ -741,7 +816,7 @@ export async function mountStage(el, o) {
     const webGeo = new THREE.BufferGeometry();
     webGeo.setAttribute('position', new THREE.BufferAttribute(wp.subarray(0, e * 6), 3)); webGeo.setAttribute('color', new THREE.BufferAttribute(wc.subarray(0, e * 6), 3));
     webGeo.setAttribute('kpair', new THREE.BufferAttribute(wk.subarray(0, e * 2), 1));
-    const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
       vertexShader: 'attribute vec3 color; attribute float kpair; uniform float uMask; varying vec3 vC; varying float vF;\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         'void main(){ vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
@@ -756,7 +831,10 @@ export async function mountStage(el, o) {
       // once): every link reads, the answer's lit links stay above it.
       // The resting web (the answer's links only) is unchanged (CN-22's pins).
       // A link with a faint end (vF): not drawn under The answer's, drawn at FAINT_ALPHA of All's under All.
-      fragmentShader: 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * fk, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0); gl_FragColor = vec4(vC * a, a); }' });
+      // The light stage: the colour at an alpha (normal blending), All at LIGHT_STAGE_ALL.
+      fragmentShader: LS
+        ? 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * fk); return; } float a = mix(0.13 * uRest, 0.05, uFade); gl_FragColor = vec4(vC, min(a, 1.0)); }'
+        : 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * fk, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0); gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -766,41 +844,60 @@ export async function mountStage(el, o) {
     const stars = new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0x8090b0, size: 1.2, sizeAttenuation: false, transparent: true, opacity: 0.5, depthWrite: false }));
     scene.add(stars);
     // the answer's links
-    const litMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    const litMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
       vertexShader: 'attribute vec3 color; attribute float aT; attribute float aStart; attribute float aW; uniform float uTime; varying vec3 vC; varying float vT; varying float vP; varying float vW;\n' +
         'void main(){ vC = color; vT = aT; vW = aW; vP = aStart < 0.0 ? 1.0 : clamp((uTime - aStart) / 0.9, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: 'varying vec3 vC; varying float vT; varying float vP; varying float vW;\n' +
-        'void main(){ if (vT > vP) discard; float head = smoothstep(vP - 0.12, vP, vT) * (1.0 - step(1.0, vP)); float a = 0.85 * vW + head * 0.8; vec3 c = mix(vC, vec3(1.0), 0.25 + head); gl_FragColor = vec4(c * a, a); }' });
-    const composer = new EffectComposer(renderer);
-    composer.addPass(new RenderPass(scene, camera));
-    const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.12);
-    composer.addPass(bloom);
+        'void main(){ if (vT > vP) discard; float head = smoothstep(vP - 0.12, vP, vT) * (1.0 - step(1.0, vP)); float a = 0.85 * vW + head * 0.8; ' +
+        // the light stage: the domain's colour with a little ink, more at the tracing head
+        (LS ? 'vec3 c = mix(vC, vec3(' + LIGHT_STAGE_INK + '), 0.2 + 0.5 * head); gl_FragColor = vec4(c, min(a, 1.0)); }' : 'vec3 c = mix(vC, vec3(1.0), 0.25 + head); gl_FragColor = vec4(c * a, a); }') });
+    let composer; let bloom;
+    if (kept) { composer = kept.composer; bloom = kept.bloom; composer.passes[0].scene = scene; }
+    else {
+      composer = new EffectComposer(renderer);
+      composer.addPass(new RenderPass(scene, camera));
+      bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.85, 0.55, 0.12);
+      composer.addPass(bloom);
+    }
     // the selection's links (CN-23): the selected page to each page one link away
-    const selMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    const selMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: BLEND,
       vertexShader: 'attribute vec3 color; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35) * 0.75, 0.75); }' });
-    G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, baseLit: new Float32Array(N), flare, col, web, stars, litMat, litLines: null, selMat, selLines: null, composer, bloom, flags, flagsAttr, focusedG: null, flagsUploads: 0 };
+      fragmentShader: LS ? 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(' + LIGHT_STAGE_INK + '), 0.3), 0.8); }' : 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35) * 0.75, 0.75); }' });
+    G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, baseLit: new Float32Array(N), flare, col, web, stars, litMat, litLines: null, selMat, selLines: null, composer, bloom, flags, flagsAttr, focusedG: null, flagsUploads: 0, lightStage: LS };
     computeFlags();
-    camera.position.copy(galaxyPos()); controls.target.set(0, 0, 0); camera.lookAt(0, 0, 0);
+    if (!kept) { camera.position.copy(galaxyPos(true)); controls.target.set(0, 0, 0); camera.lookAt(0, 0, 0); }
     configureScene();
     resize();
   }
 
-  function disposeScene() {
-    if (!G) return;
+  /** keepView (a theme rebuild, LM-8): hand back the view and the drawing machinery —
+   *  the camera, the controls, the renderer and the composer with its bloom — and dispose
+   *  only the scene's geometries and materials. A rebuild then changes what is drawn and
+   *  nothing about how: a dark → light → dark round trip draws the very frame it left. */
+  function disposeScene(keepView) {
+    if (!G) return null;
+    const kept = keepView ? { camera: G.camera, controls: G.controls, renderer: G.renderer, composer: G.composer, bloom: G.bloom } : null;
     if (G.selLines) { G.selLines.geometry.dispose(); G.selLines = null; }
     G.selMat.dispose();
-    G.controls.dispose();
+    if (!keepView) G.controls.dispose();
     canvas.style.removeProperty('cursor'); // dispose writes `cursor: auto` inline
     G.scene.traverse((ob) => { if (ob.geometry) ob.geometry.dispose(); if (ob.material) ob.material.dispose(); });
-    if (G.composer.dispose) G.composer.dispose();
-    G.renderer.dispose();
+    if (!keepView) { if (G.composer.dispose) G.composer.dispose(); G.renderer.dispose(); }
     G = null;
+    return kept;
+  }
+  /** A kept view that is not used after all (the stage went still, or away): dispose it. */
+  function dropKept(kept) {
+    if (!kept) return;
+    kept.controls.dispose();
+    if (kept.composer.dispose) kept.composer.dispose();
+    kept.renderer.dispose();
   }
 
   function configureScene() {
     if (!G) return;
-    const full = tier === 'full';
+    // the light stage: no bloom and no stars — it renders directly, as Light does (LM-4)
+    const full = tier === 'full' && !G.lightStage;
     // Full draws through the composer, which encodes the space's colour once
     // more on the way out (#0B0E1C read as #3A425E). The pages and links keep
     // the renderer's sRGB output — their brightness is the network you see at
@@ -814,11 +911,67 @@ export async function mountStage(el, o) {
     G.U.uAll.value = layers.links === 'all' ? 1 : 0; G.U.uMask.value = maskOf(layers);
     // Light (no bloom): the resting network brighter and its dots larger, so it
     // reads at rest as Full's does (F3: was 0.25 / 18 against Full's 1.92 / 49)
-    G.U.uRest.value = full ? 1 : LIGHT_REST.web; G.U.uRestSize.value = full ? 1 : LIGHT_REST.size;
+    G.U.uRest.value = G.lightStage ? LIGHT_STAGE_REST.web : full ? 1 : LIGHT_REST.web; G.U.uRestSize.value = G.lightStage ? LIGHT_STAGE_REST.size : full ? 1 : LIGHT_REST.size;
     resize();
   }
 
-  const galaxyPos = () => (THREE ? new THREE.Vector3(0, WORLD * 0.75, WORLD * 1.9) : null);
+  // The whole-brain camera: always this direction; its distance is the fixed
+  // one unless the stage is too small for it. The gate on the light map
+  // (2026-12-07): in Ask's split a domain's cloud was cut at the stage's top
+  // edge under the band at the whole-brain view. brainDistance() pulls back
+  // just enough that every domain's cloud (its centre and radius, through the
+  // whole-brain turn) sits inside the stage below the host's band — never
+  // closer than the fixed distance, so a stage that fits keeps its picture.
+  const GALAXY_DIR = Object.freeze([0, 0.75, 1.9]);
+  const BRAIN_TURN = 0.4; // rad: the whole-brain turn (0.045 rad/s for 8 s) and a margin, either way
+  let brainD = 0;
+  function brainDistance() {
+    const base = WORLD * Math.hypot(GALAXY_DIR[1], GALAXY_DIR[2]);
+    brainD = base;
+    if (!THREE || !G) return base;
+    const { w, h } = stageRect();
+    const doms = D.domains.filter((d) => d.nodes && d.cw);
+    if (!(w > 40 && h > 40) || !doms.length) return base;
+    // the host's band across the top (Ask's head) takes the top of the stage
+    let top = 8;
+    if (typeof opts.obstacles === 'function') {
+      const s0 = space.getBoundingClientRect();
+      let host = []; try { host = (opts.obstacles() || []).filter(Boolean); } catch { host = []; }
+      for (const e of host) { const r = e.getBoundingClientRect(); if (r.width >= w * 0.5 && r.top - s0.top <= 24 && r.bottom - s0.top < h * 0.45) top = Math.max(top, r.bottom - s0.top); }
+    }
+    const cam = G.camera.clone(); cam.aspect = w / h; cam.updateProjectionMatrix();
+    const k = (h / 2) / Math.tan((cam.fov * Math.PI) / 360);
+    const dir = new THREE.Vector3(GALAXY_DIR[0], GALAXY_DIR[1], GALAXY_DIR[2]).normalize();
+    const v = new THREE.Vector3();
+    const fits = (dist) => {
+      cam.position.copy(dir).multiplyScalar(dist); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+      for (const d of doms) {
+        for (let a = -BRAIN_TURN; a <= BRAIN_TURN + 1e-6; a += BRAIN_TURN / 4) {
+          const c = Math.cos(a); const sn = Math.sin(a);
+          v.set(d.cw[0] * c + d.cw[2] * sn, d.cw[1], -d.cw[0] * sn + d.cw[2] * c);
+          const depth = v.distanceTo(cam.position); if (depth <= d.rw) return false;
+          const rp = (d.rw / depth) * k;
+          v.project(cam);
+          const x = (v.x + 1) / 2 * w; const y = (1 - v.y) / 2 * h;
+          if (x - rp < 8 || x + rp > w - 8 || y - rp < top || y + rp > h - 8) return false;
+        }
+      }
+      return true;
+    };
+    if (fits(base)) return base;
+    let lo = base; let hi = base * 3;
+    if (!fits(hi)) { brainD = hi; return hi; }
+    for (let i = 0; i < 18; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    brainD = hi;
+    return hi;
+  }
+  /** The whole-brain camera position. fresh: measure the stage again (a flight there); else the last measured distance. */
+  const galaxyPos = (fresh) => {
+    if (!THREE) return null;
+    const dist = fresh || !brainD ? brainDistance() : brainD;
+    const p = new THREE.Vector3(0, WORLD * GALAXY_DIR[1], WORLD * GALAXY_DIR[2]); // the fixed whole-brain camera
+    return dist > p.length() + 1e-6 ? p.setLength(dist) : p;
+  };
 
   // ── camera ─────────────────────────────────────────────────────────────
   function frameFor(gs) {
@@ -907,7 +1060,7 @@ export async function mountStage(el, o) {
     const target = mn.clone().add(mx).multiplyScalar(0.5);
     // ONE direction for every fit, so an answer shown again is drawn exactly
     // as it was when it settled (CN-21), whatever the camera did in between
-    const dir = galaxyPos().normalize();
+    const dir = new THREE.Vector3(0, WORLD * GALAXY_DIR[1], WORLD * GALAXY_DIR[2]).normalize();
     const radius = Math.max(30, mx.distanceTo(mn) / 2);
     const place = (d) => { cam.position.copy(target).add(dir.clone().multiplyScalar(d)); cam.lookAt(target); cam.updateMatrixWorld(); };
     const bboxAt = (d) => {
@@ -1048,7 +1201,7 @@ export async function mountStage(el, o) {
     driver.wake(dur);
   }
   // reduced motion: one frame per input, never a run of frames after it
-  function userMoved() { timing.turnUntil = 0; driver.wake(reducedNow() ? 0 : 400); }
+  function userMoved() { timing.turnUntil = 0; releaseHeldFrame(); driver.wake(reducedNow() ? 0 : 400); }
 
   // ── the flags (CN-24/25): ONE per-page bit field, uploaded once per change ──
   const selCount = () => sel.set.size + sel.away.size;
@@ -1188,15 +1341,22 @@ export async function mountStage(el, o) {
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
     G.selLines = new THREE.LineSegments(geo, G.selMat); G.scene.add(G.selLines);
   }
+  /** A held frame (LM-8) lets go: the clock is now again. */
+  function releaseHeldFrame() {
+    if (!timing.themeCam) return;
+    timing.themeCam = null;
+    if (G) G.U.uTime.value = performance.now() / 1000;
+  }
   function flareAt(gs) {
     if (!G || reducedNow() || tier === 'still') return;
+    releaseHeldFrame();
     const t = G.U.uTime.value;
     for (const g of gs) G.flare[g] = t;
     G.flareAttr.needsUpdate = true;
     timing.flareUntil = performance.now() + MOTION.flare;
     driver.wake(MOTION.flare);
   }
-  const traceStart = () => (reducedNow() || !G ? -1 : G.U.uTime.value + 0.2);
+  const traceStart = () => (reducedNow() || !G ? -1 : (releaseHeldFrame(), G.U.uTime.value + 0.2));
 
   // ── the frame ──────────────────────────────────────────────────────────
   function onFrame(t, dt) {
@@ -1225,11 +1385,20 @@ export async function mountStage(el, o) {
     // forever (a radius clamped at a limit); that is not a move (idle = 0 frames)
     const was = timing.lastCam || [0, 0, 0, 0, 0, 0];
     G.controls.update();
+    // LM-8: after a theme rebuild the frame is held EXACTLY as it was — the
+    // camera (the controls' own sums may move a float by its last bit on a
+    // frame with no input) and the clock its fading lights read (a flare's
+    // light is a function of the time) — until the person, a flight, a zoom,
+    // the turn or a new light moves it
+    if (timing.themeCam) {
+      if (timing.flight || nav.zoom.rem || now < timing.turnUntil) releaseHeldFrame();
+      else { G.camera.position.copy(timing.themeCam.p); G.camera.quaternion.copy(timing.themeCam.q); G.controls.target.copy(timing.themeCam.t); G.U.uTime.value = timing.themeCam.time; }
+    }
     const P = G.camera.position; const Tg = G.controls.target;
     const eps = 1e-5 * Math.max(1, P.distanceTo(Tg));
     const camMoved = Math.abs(P.x - was[0]) + Math.abs(P.y - was[1]) + Math.abs(P.z - was[2]) + Math.abs(Tg.x - was[3]) + Math.abs(Tg.y - was[4]) + Math.abs(Tg.z - was[5]) > eps;
     timing.lastCam = [P.x, P.y, P.z, Tg.x, Tg.y, Tg.z];
-    if (tier === 'full') G.composer.render(); else G.renderer.render(G.scene, G.camera);
+    if (tier === 'full' && !G.lightStage) G.composer.render(); else G.renderer.render(G.scene, G.camera);
     placeOverlay();
     updateWhere();
     const busy = moving || camMoved || now < timing.flareUntil || now < timing.traceUntil;
@@ -2191,7 +2360,7 @@ export async function mountStage(el, o) {
   function flyWide() {
     if (!G) return;
     nav.zoom.rem = 0; nav.focusPage = null;
-    flyTo({ pos: galaxyPos(), target: new THREE.Vector3(0, 0, 0) }, MOTION.go);
+    flyTo({ pos: galaxyPos(true), target: new THREE.Vector3(0, 0, 0) }, MOTION.go);
   }
   /** "Whole brain" in the breadcrumb and the key 0: the camera flies back to
    *  the whole brain (the one-page focus is let go); an answer, its numbers
@@ -2415,7 +2584,7 @@ export async function mountStage(el, o) {
   }
   function showBrain() {
     st.view = 'brain'; st.streaming = false; st.domain = null; resetAnswer(); resetNav();
-    if (G) { applyLit(-1); fadeTo(0, 1400); flyTo({ pos: galaxyPos(), target: new THREE.Vector3(0, 0, 0) }, 2000); if (!reducedNow()) { timing.turnUntil = performance.now() + 8000; driver.wake(400); } }
+    if (G) { applyLit(-1); fadeTo(0, 1400); flyTo({ pos: galaxyPos(true), target: new THREE.Vector3(0, 0, 0) }, 2000); if (!reducedNow()) { timing.turnUntil = performance.now() + 8000; driver.wake(400); } }
     paint();
     refreshIfStale();
   }
@@ -2433,7 +2602,7 @@ export async function mountStage(el, o) {
       // an EARLIER answer shown again (CN-21): no opening flight — its settle
       // makes the one move, straight to that answer's fitted view
       const far = G.camera.position.length() >= WORLD * 1.2;
-      if (!far && !x.restore) flyTo({ pos: galaxyPos(), target: new THREE.Vector3(0, 0, 0) }, 1400);
+      if (!far && !x.restore) flyTo({ pos: galaxyPos(true), target: new THREE.Vector3(0, 0, 0) }, 1400);
       fadeTo(0, x.restore ? 0 : 600);
     }
     paint();
@@ -2599,6 +2768,35 @@ export async function mountStage(el, o) {
     applyTier(next, 'setting');
     ensureScene().then(() => { if (G) { applyLit(-1); recomputeShape(); applyLit(-1); } paint(); });
   }
+  // LM-8: a theme change re-colours the domains (the light or the dark rungs)
+  // and rebuilds the scene ONCE (the shaders and the blending are per theme);
+  // the camera, the answer's dimming, the lit shape and the selection stay
+  // where they were. Nothing is rebuilt or uploaded while the theme stays put.
+  let lightNow = isLightStage(); let themeRebuilds = 0;
+  function onThemeChange() {
+    const lt = isLightStage();
+    if (lt === lightNow || destroyed) return;
+    lightNow = lt;
+    D.domains.forEach((d, k) => { d.hex = hexOf(d.slot, k); });
+    if (!G) { paint(); return; }
+    const fade = G.U.uFade.value; const flare = G.flare.slice();
+    timing.themeCam = timing.flight ? null : { p: G.camera.position.clone(), q: G.camera.quaternion.clone(), t: G.controls.target.clone(), time: G.U.uTime.value };
+    themeRebuilds++;
+    // the SAME camera and controls carry over (never a copy: a copy goes through
+    // the controls' own sums once more, and the round trip would not be exact)
+    const kept = disposeScene(true);
+    ensureScene(kept).then(() => {
+      if (G) {
+        G.U.uFade.value = fade;
+        // a page's flare carries over (its fading light: the same frame, not a new one)
+        if (flare.length === G.flare.length) { G.flare.set(flare); G.flareAttr.needsUpdate = true; }
+        applyLit(-1); recomputeShape(); applyLit(-1); applyNavLit(); buildSelLines();
+      }
+      paint(); driver.wake();
+    });
+  }
+  const themeObs = typeof MutationObserver === 'function' && typeof document !== 'undefined' ? new MutationObserver(onThemeChange) : null;
+  if (themeObs) themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   function setFullScreen(on, info) {
     st.fullScreen = on ? (info && typeof info === 'object' ? { title: info.title || '', domains: info.domains || D.domains.length } : { title: '', domains: D.domains.length }) : null;
     paint(); resize();
@@ -2654,6 +2852,7 @@ export async function mountStage(el, o) {
     driver.destroy();
     if (ro) ro.disconnect();
     if (headRo) headRo.disconnect();
+    if (themeObs) themeObs.disconnect();
     clearTimeout(resizeTimer);
     disposeScene();
     root.remove();
@@ -2815,6 +3014,8 @@ export async function mountStage(el, o) {
       return {
         frames: driver.frames, awake: driver.isAwake, reduced: driver.reduced, tier, lighter, renderer: env.renderer,
         probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming, moves, lastFit,
+        lightStage: G ? !!G.lightStage : lightNow, themeRebuilds, target: G ? G.controls.target.toArray().map((v) => Math.round(v * 10) / 10) : null,
+        domainHex: D.domains.map((d) => d.hex), domainSlot: D.domains.map((d) => d.slot),
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
         titleFont: titleCtx ? titleCtx.font : null,

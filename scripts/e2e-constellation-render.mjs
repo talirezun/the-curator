@@ -36,6 +36,11 @@
  *     uploads no buffer (bufferSubData / bufferData counted), a selection
  *     change uploads one; l1 l2 l3 s1 s2 (map half) captured with --shots.
  *     `--only layers` runs §1c alone.
+ *   · §1t THE LIGHT STAGE (LM-1…LM-8): one live theme switch rebuilds once and
+ *     keeps the view, 0 frames and 0 uploads after; ink against the stage
+ *     (dots ≥ 3:1, a wash only round a numbered page, faint 1.1–1.5:1, the
+ *     resting web); the words ≥ 4.5:1; near-opaque name plates; dark → light →
+ *     dark draws the very dark canvas it left. `--only light` runs it alone.
  *
  *   node scripts/e2e-constellation-render.mjs [--shots <dir>] [--keep] [--fixture] [--scale 0.3]
  *
@@ -284,20 +289,25 @@ async function fitFill(page) {
   const centred = Math.abs((f.bbox.x0 + f.bbox.x1) / 2 - (f.box.x0 + f.box.x1) / 2) <= 6 && Math.abs((f.bbox.y0 + f.bbox.y1) / 2 - (f.box.y0 + f.box.y1) / 2) <= 6;
   return [Math.max(fx, fy) >= 0.9 && centred, { fill: [Math.round(fx * 100), Math.round(fy * 100)], centred, fit: f }];
 }
-/** CN-22: luminance on screen (Rec. 709, 0–255) of the map's canvas, with
+/** CN-22: INK on screen (Rec. 709 luminance, 0–255) of the map's canvas, with
  *  every overlay hidden for the reading. `avoid` = [x, y] stage points whose
- *  30 px neighbourhood is left out of the RESTING reading (the lit answer). */
+ *  30 px neighbourhood is left out of the RESTING reading (the lit answer).
+ *  LM-1 (2026-12-07): the reading is SYMMETRIC — ink against the stage. On the
+ *  dark stage ink is light above the space (Y, as ever: every dark pin reads
+ *  the same numbers); on the light stage ink is dark below it (255 − Y), so
+ *  "above the space" means "away from the stage" in both themes. */
 async function canvasLight(page, { lit = [], avoid = [] } = {}) {
   const box = await page.evaluate(() => {
     document.querySelectorAll('.cst-names, .cst-titles, .cst-badges, .cst-leaders, .cst-rings, .cst-legend, .cst-inset, .cst-head, .cst-navlabels, .cst-marks, .cst-nav, .cst-pcard').forEach((e) => { e.dataset.cn22 = e.style.visibility; e.style.visibility = 'hidden'; });
     const r = document.querySelector('.cst-space').getBoundingClientRect();
-    return { x: r.left, y: r.top, w: r.width, h: r.height };
+    return { x: r.left, y: r.top, w: r.width, h: r.height, light: document.documentElement.getAttribute('data-theme') === 'light' };
   });
   await delay(250);
   const { data } = await page.send('Page.captureScreenshot', { format: 'png', clip: { x: box.x, y: box.y, width: box.w, height: box.h, scale: 1 } });
   await page.evaluate(() => document.querySelectorAll('[data-cn22]').forEach((e) => { e.style.visibility = e.dataset.cn22; delete e.dataset.cn22; }));
   const img = decodePng(Buffer.from(data, 'base64'));
-  const Y = (x, y) => { const i = (Math.min(img.height - 1, Math.max(0, Math.round(y))) * img.width + Math.min(img.width - 1, Math.max(0, Math.round(x)))) * img.channels; return 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]; };
+  const Y0 = (x, y) => { const i = (Math.min(img.height - 1, Math.max(0, Math.round(y))) * img.width + Math.min(img.width - 1, Math.max(0, Math.round(x)))) * img.channels; return 0.2126 * img.data[i] + 0.7152 * img.data[i + 1] + 0.0722 * img.data[i + 2]; };
+  const Y = box.light ? (x, y) => 255 - Y0(x, y) : Y0;
   const near = (x, y) => avoid.some(([ax, ay]) => Math.abs(ax - x) < 30 && Math.abs(ay - y) < 30);
   const rest = [];
   for (let y = 70; y < img.height - 70; y += 3) for (let x = 0; x < img.width; x += 3) if (!near(x, y)) rest.push(Y(x, y));
@@ -752,11 +762,188 @@ async function linksAll(conn) {
   }
 }
 
+/** §1t — THE LIGHT STAGE (LM-1…LM-8, owner 2026-12-07): the map follows the
+ *  theme. ONE live switch rebuilds the scene once and keeps the view (camera,
+ *  target, no move), then 0 frames and 0 uploads; on the light stage every
+ *  mark is INK against the stage (numbered and via dots ≥ 3:1, a wash only
+ *  round a numbered page, faint pages plainly faint yet there, the resting
+ *  brain a visible web); the words on it ≥ 4.5:1 (titles, via titles, the
+ *  leader lines, the numbers, the legend), the domain names on near-opaque
+ *  plates; and the switch back draws the very dark canvas it left (0 values
+ *  differ). `--only light` runs it alone. */
+async function lightStage(conn) {
+  console.log('\n1t · the light stage (LM-1…LM-8): one live switch, the view kept, ink against the stage');
+  const lp = await openStagePage(conn, { query: '?mode=full' });
+  const H = helpers(lp);
+  await H.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+  await H.asleep();
+  const showAnswer = async () => {
+    await lp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+    await H.until('the reframe', () => !window.__stage.debug().flight, undefined, 15000);
+    await H.asleep();
+  };
+  await showAnswer();
+  const OVER = '.cst-names, .cst-titles, .cst-badges, .cst-leaders, .cst-rings, .cst-legend, .cst-inset, .cst-head, .cst-navlabels, .cst-marks, .cst-nav, .cst-pcard';
+  const canvasPng = async () => {
+    const box = await lp.evaluate((sel) => { document.querySelectorAll(sel).forEach((e) => { e.dataset.lt = e.style.visibility; e.style.visibility = 'hidden'; }); const r = document.querySelector('.cst-space').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, OVER);
+    await delay(250);
+    const { data } = await lp.send('Page.captureScreenshot', { format: 'png', clip: { x: box.x, y: box.y, width: box.w, height: box.h, scale: 1 } });
+    await lp.evaluate(() => document.querySelectorAll('[data-lt]').forEach((e) => { e.style.visibility = e.dataset.lt; delete e.dataset.lt; }));
+    return decodePng(Buffer.from(data, 'base64'));
+  };
+  const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const relL = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+  const ratio = (a, b) => { const x = relL(a); const y = relL(b); return Math.round(((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)) * 100) / 100; };
+  const px = (img, x, y) => { const i = (Math.min(img.height - 1, Math.max(0, Math.round(y))) * img.width + Math.min(img.width - 1, Math.max(0, Math.round(x)))) * img.channels; return [img.data[i], img.data[i + 1], img.data[i + 2]]; };
+  /** the darkest pixel within r of (x, y): a dot's own ink */
+  const inkAt = (img, x, y, r = 2) => { let best = px(img, x, y); let bl = relL(best); for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const c = px(img, x + dx, y + dy); const l = relL(c); if (l < bl) { bl = l; best = c; } } return best; };
+  /** a wash round the dot at (x, y): the mean contrast against the stage over a ring just
+   *  OUTSIDE the dot's own disc (its edge found where the ink drops under 1.6:1), every
+   *  pixel near one of the answer's lines left out (a line is not a wash) */
+  const ringMean = (img, x, y, stage, r0, r1, skip) => { let sum = 0; let n = 0; for (let dy = -r1; dy <= r1; dy++) for (let dx = -r1; dx <= r1; dx++) { const d = Math.hypot(dx, dy); if (d < r0 || d > r1 || skip(x + dx, y + dy)) continue; sum += ratio(px(img, x + dx, y + dy), stage); n++; } return n ? sum / n : 1; };
+  const segD = (p, l) => { const [x1, y1, x2, y2] = l; const vx = x2 - x1; const vy = y2 - y1; const t = Math.max(0, Math.min(1, ((p[0] - x1) * vx + (p[1] - y1) * vy) / Math.max(1e-9, vx * vx + vy * vy))); return Math.hypot(p[0] - x1 - t * vx, p[1] - y1 - t * vy); };
+  const haloAt = (img, x, y, stage, lines) => {
+    const skip = (a, b) => lines.some((l) => segD([a, b], l) < 3);
+    let rd = 1; while (rd < 14 && ringMean(img, x, y, stage, rd, rd + 1, () => false) >= 1.6) rd++;
+    return Math.round(ringMean(img, x, y, stage, rd + 1, rd + 6, skip) * 1000) / 1000;
+  };
+  const med = (a) => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+  const sameArr = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => v === b[i]);
+  const up = () => lp.evaluate(() => window.__gl.sub + window.__gl.data);
+  const stageOf = (im) => { const v = []; for (const [x, y] of [[8, 80], [im.width - 8, 80], [8, im.height - 8], [im.width - 8, im.height - 8], [im.width / 2, im.height - 8]]) v.push(px(im, x, y)); v.sort((a, b) => relL(b) - relL(a)); return v[0]; };
+
+  const d0 = await lp.evaluate(() => window.__stage.debug());
+  step('PRECONDITION: the stage starts dark, no theme rebuild yet', d0.lightStage === false && d0.themeRebuilds === 0, { lightStage: d0.lightStage, rebuilds: d0.themeRebuilds });
+
+  // ── the live switch → light ──────────────────────────────────────────
+  await lp.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await H.until('the light stage', () => { const d = window.__stage.debug(); return d.lightStage === true && d.themeRebuilds === 1; }, undefined, 15000);
+  await H.asleep();
+  const d1 = await lp.evaluate(() => window.__stage.debug());
+  step('★ LM-8: ONE live theme switch → ONE rebuild, the view kept (the camera and its target the same, no camera move)', d1.themeRebuilds === 1 && sameArr(d1.camera, d0.camera) && sameArr(d1.target, d0.target) && d1.moves === d0.moves && d1.view === 'answer', { d0: [d0.camera, d0.target, d0.moves], d1: [d1.camera, d1.target, d1.moves] });
+  const ua = await up(); const idle = await H.rafIn(5000); const ub = await up();
+  step('★ LM-8: the switch settled — 0 frames in 5 s and 0 buffer uploads (' + idle + ' frames, ' + (ub - ua) + ' uploads)', idle === 0 && ub === ua, { idle, uploads: ub - ua });
+  const rungs = await lp.evaluate((slots) => slots.map((s) => getComputedStyle(document.documentElement).getPropertyValue('--map-id-' + s).trim().toUpperCase()), d1.domainSlot);
+  step('★ LM-3: every domain wears its map light rung (--map-id-N) on the light stage', d1.domainHex.every((h, i) => h.toUpperCase() === rungs[i]) && !sameArr(d1.domainHex, d0.domainHex), { hex: d1.domainHex, rungs });
+  await H.shot('lt-answer-light');
+
+  // ── ink against the stage, on the canvas ─────────────────────────────
+  const img = await canvasPng();
+  const stageC = stageOf(img);
+  step('LM-2: the stage is the soft cool #EFF1F7 (read ' + JSON.stringify(stageC) + ')', Math.abs(stageC[0] - 239) <= 2 && Math.abs(stageC[1] - 241) <= 2 && Math.abs(stageC[2] - 247) <= 2, stageC);
+  const quoted = await lp.evaluate((A) => { const d = window.__stage.debug(); return A.cited.map((c) => d.nav.screen(c.ref)).filter(Boolean); }, ANSWER);
+  const viaP = await lp.evaluate(() => { const s = window.__stage; const d = s.debug(); const L = s.pageList(); return (d.geometry.items || []).filter((it) => !it.badge && /^v\d+$/.test(it.id)).map((it) => d.nav.screen(L[+it.id.slice(1)])).filter(Boolean); });
+  const qInk = quoted.map(([x, y]) => ratio(inkAt(img, x, y), stageC));
+  const vInk = viaP.map(([x, y]) => ratio(inkAt(img, x, y), stageC));
+  measured.lightStage = { stage: stageC, quotedDots: qInk, viaDots: vInk };
+  step('★ the quoted dots are ink on the stage, each ≥ 3:1 (lowest ' + Math.min(...qInk) + ':1, ' + qInk.length + ' dots)', qInk.length === ANSWER.cited.length && qInk.every((r) => r >= 3), qInk);
+  step('★ the via dots are ink on the stage, each ≥ 3:1 (lowest ' + (vInk.length ? Math.min(...vInk) : '–') + ':1, ' + vInk.length + ' dots)', vInk.length >= 1 && vInk.every((r) => r >= 3), vInk);
+  const lines = (d1.geometry && d1.geometry.lines) || [];
+  const qHalo = quoted.map(([x, y]) => haloAt(img, x, y, stageC, lines)); const vHalo = viaP.map(([x, y]) => haloAt(img, x, y, stageC, lines));
+  measured.lightStage.halo = { quoted: qHalo, via: vHalo };
+  console.log('    halo round a dot (mean contrast at 7–11 px): quoted ' + JSON.stringify(qHalo) + ' · via ' + JSON.stringify(vHalo));
+  step('the dumb cross-check: a quoted page DOES wear a wash on the light stage (ring median ' + med(qHalo) + ':1 > 1.02)', med(qHalo) > 1.02, qHalo);
+  step('★ the gate: a wash only round a NUMBERED page — the via pages wear none (ring median ' + med(vHalo) + ':1, at most half the quoted pages\' ' + med(qHalo) + ':1 above the stage)', vHalo.length >= 1 && med(vHalo) - 1 <= (med(qHalo) - 1) * 0.5, { qHalo, vHalo });
+
+  // ── the words on the light stage ─────────────────────────────────────
+  const words = await lp.evaluate(() => {
+    const rgb = (s) => { const t = String(s); const v = (t.match(/[\d.]+/g) || []).map(Number); if (/^color\(srgb/.test(t)) return [v[0] * 255, v[1] * 255, v[2] * 255, v.length > 3 ? v[3] : 1]; return [v[0], v[1], v[2], v.length > 3 ? v[3] : 1]; };
+    const lin = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    const L = (c) => 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2]);
+    const ratio = (a, b) => { const x = L(a); const y = L(b); return Math.round(((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)) * 100) / 100; };
+    const over = (top, bot) => { const a = top[3]; return [0, 1, 2].map((i) => top[i] * a + bot[i] * (1 - a)); };
+    const cst = document.querySelector('.cst'); const stage = rgb(getComputedStyle(cst).backgroundColor);
+    // a word on its own veil over the stage; an element faded by opacity counts its opacity in
+    const onIts = (e) => { const cs = getComputedStyle(e); const bg = over(rgb(cs.backgroundColor), stage); const fg = rgb(cs.color); const o = Number(cs.opacity); return ratio(over([fg[0], fg[1], fg[2], fg[3] * o], bg), bg); };
+    const strokeOn = (e, prop, op) => { const cs = getComputedStyle(e); const c = rgb(cs[prop]); return ratio(over([c[0], c[1], c[2], c[3] * Number(cs[op])], stage), stage); };
+    return {
+      titles: [...cst.querySelectorAll('.cst-title:not(.is-via)')].map(onIts),
+      viaTitles: [...cst.querySelectorAll('.cst-title.is-via')].map(onIts),
+      leaders: [...cst.querySelectorAll('.cst-leaders line')].map((e) => strokeOn(e, 'stroke', 'strokeOpacity')),
+      numbers: [...cst.querySelectorAll('.cst-badge')].map((b) => ratio(rgb(getComputedStyle(b).color), rgb(getComputedStyle(b).backgroundColor))),
+      legend: onIts(cst.querySelector('.cst-legend')),
+    };
+  });
+  measured.lightStage.words = words;
+  const allAt = (a, f) => a.length > 0 && a.every((r) => r >= f);
+  step('★ the titles on the light stage ≥ 4.5:1 on their veil (lowest ' + Math.min(...words.titles) + ':1)', allAt(words.titles, 4.5), words.titles);
+  step('★ the gate: the via titles ≥ 4.5:1 (lowest ' + (words.viaTitles.length ? Math.min(...words.viaTitles) : '–') + ':1)', allAt(words.viaTitles, 4.5), words.viaTitles);
+  step('★ the gate: the leader lines ≥ 4.5:1 on the stage (lowest ' + (words.leaders.length ? Math.min(...words.leaders) : '–') + ':1, ' + words.leaders.length + ' lines)', allAt(words.leaders, 4.5), words.leaders);
+  step('★ a white number on its domain colour ≥ 4.5:1 (lowest ' + Math.min(...words.numbers) + ':1)', allAt(words.numbers, 4.5), words.numbers);
+  step('the legend\'s words ≥ 4.5:1 on its veil (' + words.legend + ':1)', words.legend >= 4.5, words.legend);
+
+  // ── the faint pages on the light stage (LM-7: one constant, 15 %) ────
+  const kinds = await lp.evaluate((A) => { const L = window.__stage.pageList(); const k = {}; for (const c of A.cited) { const r = L.find((x) => x.domain === c.ref.domain && x.path === c.ref.path); if (r) k[r.kind] = (k[r.kind] || 0) + 1; } return k; }, ANSWER);
+  const KEEP = ['summary', 'concept', 'entity'].sort((a, b) => (kinds[a] || 0) - (kinds[b] || 0))[0];
+  const pick = await lp.evaluate((keep) => {
+    const s = window.__stage; const d = s.debug(); const L = s.pageList(); const sp = document.querySelector('.cst-space').getBoundingClientRect();
+    const pts = L.map((r, g) => ({ g, kind: r.kind, p: d.nav.screen(r) })).filter((x) => x.p && x.p[0] > 30 && x.p[1] > 120 && x.p[0] < sp.width - 30 && x.p[1] < sp.height - 120);
+    const busy = (d.geometry.items || []).map((it) => [it.x, it.y]);
+    const lone = (x) => !busy.some(([a, b]) => Math.hypot(a - x.p[0], b - x.p[1]) < 34) && !pts.some((y) => y !== x && Math.hypot(y.p[0] - x.p[0], y.p[1] - x.p[1]) < 16);
+    return pts.filter((x) => x.kind !== keep && lone(x)).slice(0, 40).map((x) => x.p);
+  }, KEEP);
+  const RESEARCH = { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' };
+  const u0 = await up();
+  await lp.evaluate((on) => window.__stage.setLayers({ on }), { ...RESEARCH, summaries: KEEP === 'summary', entities: KEEP === 'entity', concepts: KEEP === 'concept', others: false });
+  await H.asleep();
+  const onlyUploads = (await up()) - u0;
+  const imgF = await canvasPng();
+  const fInk = pick.map(([x, y]) => ratio(inkAt(imgF, x, y, 1), stageC)).sort((a, b) => a - b);
+  const qInkF = quoted.map(([x, y]) => ratio(inkAt(imgF, x, y), stageC));
+  measured.lightStage.faint = { median: med(fInk), min: fInk[0], max: fInk[fInk.length - 1], n: fInk.length, quotedLowest: Math.min(...qInkF) };
+  console.log('    faint dots on the light stage: median ' + med(fInk) + ':1 (' + fInk[0] + '–' + fInk[fInk.length - 1] + ', ' + fInk.length + ' dots) · quoted lowest ' + Math.min(...qInkF));
+  step('★ T13 on the light stage: "Only" changes one uniform — 0 buffer uploads (' + onlyUploads + ')', onlyUploads === 0, onlyUploads);
+  step('★ LM-7 + the gate: a faint page on the light stage is THERE and plainly faint — its median ink > 1.1:1 and < 1.5:1 (' + med(fInk) + ':1)', fInk.length >= 10 && med(fInk) > 1.1 && med(fInk) < 1.5, measured.lightStage.faint);
+  step('★ never-hide on the light stage: the quoted (pinned) dots stay full strength, ≥ 3:1 (lowest ' + Math.min(...qInkF) + ':1)', qInkF.every((r) => r >= 3), qInkF);
+  await H.shot('lt-faint-light');
+  await lp.evaluate((on) => window.__stage.setLayers({ on }), RESEARCH);
+  await H.asleep();
+
+  // ── the resting brain on the light stage (CN-22, ink against the stage) ──
+  await lp.evaluate(() => window.__stage.showBrain());
+  await H.until('the flight', () => !window.__stage.debug().flight, undefined, 15000);
+  await H.asleep();
+  const rest = await canvasLight(lp);
+  const imgB = await canvasPng();
+  const names = await lp.evaluate(() => { const sp = document.querySelector('.cst-space').getBoundingClientRect(); return [...document.querySelectorAll('.cst-name')].map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2 - sp.left, r.top + r.height / 2 - sp.top]; }); });
+  const cover = names.map(([cx, cy]) => { let ink = 0; let n = 0; for (let y = cy - 100; y <= cy + 100; y += 2) for (let x = cx - 100; x <= cx + 100; x += 2) { if (x < 0 || y < 0 || x >= imgB.width || y >= imgB.height) continue; n++; if (ratio(px(imgB, x, y), stageC) >= 1.05) ink++; } return Math.round((ink / Math.max(1, n)) * 100); }).sort((a, b) => b - a);
+  measured.lightStage.rest = { rest, cover };
+  console.log('    the resting brain on the light stage: ' + JSON.stringify(rest) + ' · ink cover round each name ' + JSON.stringify(cover) + ' %');
+  step('★ CN-22 on the light stage: the brain at rest is a VISIBLE web — its darkest dots and links ≥ 12 from the stage, more than a speck on average', rest.p99 - rest.bg >= 12 && rest.restAbove >= 0.6, rest);
+  step('★ the resting brain reads: ≥ 20 % of a domain\'s cloud carries ink (the densest ' + cover[0] + ' %)', cover.length >= 3 && cover[0] >= 20, cover);
+  const plates = await lp.evaluate(() => [...document.querySelectorAll('.cst-name')].map((e) => { const t = getComputedStyle(e).backgroundColor; const v = (t.match(/[\d.]+/g) || []).map(Number); return v.length > 3 ? v[3] : 1; }));
+  step('★ the gate: every domain name sits on a near-opaque plate (alpha ≥ 0.95; lowest ' + Math.min(...plates) + ')', plates.length >= 3 && plates.every((a) => a >= 0.95), plates);
+  await H.shot('lt-brain-light');
+
+  // ── dark → light → dark: the very canvas it left ─────────────────────
+  await showAnswer();
+  await lp.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await H.until('the dark stage', () => { const d = window.__stage.debug(); return d.lightStage === false && d.themeRebuilds === 2; }, undefined, 15000);
+  await H.asleep();
+  const darkC = await canvasPng();
+  const dc = await lp.evaluate(() => window.__stage.debug());
+  await lp.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await H.until('light again', () => window.__stage.debug().themeRebuilds === 3, undefined, 15000);
+  await H.asleep();
+  await lp.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  await H.until('dark again', () => window.__stage.debug().themeRebuilds === 4, undefined, 15000);
+  await H.asleep();
+  const darkD = await canvasPng();
+  const dd = await lp.evaluate(() => window.__stage.debug());
+  let diff = 0; for (let i = 0; i < darkC.data.length; i++) if (darkC.data[i] !== darkD.data[i]) diff++;
+  measured.lightStage.roundTripDiff = diff;
+  step('★ LM-8: dark → light → dark draws the very dark canvas it left (' + diff + ' of ' + darkC.data.length + ' channel values differ), the camera unmoved', darkC.width === darkD.width && darkC.height === darkD.height && diff === 0 && sameArr(dc.camera, dd.camera) && dc.moves === dd.moves, { diff, dc: dc.camera, dd: dd.camera });
+  const idleD = await H.rafIn(5000);
+  step('★ back on the dark stage: 0 frames in 5 s', idleD === 0, idleD);
+  await lp.close();
+}
+
 const ONLY = args.includes('--only') ? String(args[args.indexOf('--only') + 1]) : null;
 let browser = null; let conn = null; let swBrowser = null;
 try {
   if (ONLY === 'layers') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await layersRender(conn); throw Object.assign(new Error('only'), { only: true }); }
   if (ONLY === 'links') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await linksAll(conn); throw Object.assign(new Error('only'), { only: true }); }
+  if (ONLY === 'light') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await lightStage(conn); throw Object.assign(new Error('only'), { only: true }); }
   if (ONLY === 'faint') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await faintRender(conn); throw Object.assign(new Error('only'), { only: true }); }
   // ═══ 1 · the GPU browser: render on demand, the answer, presses ═══════
   console.log('\n1 · render on demand and the answer (this computer\'s GPU)');
@@ -1174,6 +1361,7 @@ try {
 
   await layersRender(conn);
   await faintRender(conn);
+  await lightStage(conn);
 
   // ═══ 2 · reduced motion (T1) ══════════════════════════════════════════
   console.log('\n2 · reduced motion (the computer\'s setting, emulated)');

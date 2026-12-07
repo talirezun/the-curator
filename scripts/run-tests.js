@@ -481,6 +481,7 @@ const OFFLINE = [
   'test-constellation-labels.js', // T7: 200 seeded answers + the still drawing, zero label–label/badge/line/landmark intersections, a brute-force cross-check, badges never moved by later quotes
   'test-constellation-model.js',  // T6b, T8: every Map word (never Constellation, Flat, hub, dimmed), the head line, legend, badge names; quoted much-linked pages drawn as quoted, never framed
   'test-constellation-flat.js',   // the still drawing (viz.js constellationFlat): facts as text, same numbers and rings, escape-first; the vendored three.js pinned by sha256, the import map, --space-bg
+  'test-constellation-paper.js',  // THE LIGHT STAGE (LM-1…LM-8): every map rung ≥ 3:1 on the light --space-bg, white numbers ≥ 4.5:1, names ≥ 4.5:1 on their plates, via/leader ink ≥ 4.5:1, sky/olive/teal parted as washes, hue families kept — re-computed from the token hexes; no raw colour in constellation.css / chat-page.css; no direct --ink-50/--ink-1000 in a rule; every dark-restated kit token given back in light; LM-5's theme-neutral words
   'test-viz-live.js',             // T5, T1: the one motion driver — render on demand, 0 frames idle, hidden, blurred; reduced motion from the computer; destroy
   // ── end Constellation B ──
   // ── Select and ask (CN-24), Layers (CN-25), Keep your research (CN-26) — package D (server) ──
