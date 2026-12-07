@@ -109,3 +109,20 @@
   .kit-row-text + .kit-row-chev { margin-left: auto; }
   .kit-row-meta { white-space: normal; }
 }
+
+/* `quiet: true` (Ask fix round 1, D6; m1/m7): the read row under Sources —
+   a small plain glyph (not the boxed tile), quieter words (a second line when
+   true), the chevron at the right, ONE row at every width. After the narrow
+   window's rules on purpose: the same specificity, the later rule wins. */
+.kit-row-quiet { flex-wrap: nowrap; gap: var(--space-4); min-height: 34px; padding: var(--space-3) var(--space-5); }
+.kit-row-quiet .kit-row-ic { width: auto; height: auto; background: none; border-radius: 0; color: var(--text-3); }
+.kit-row-quiet .kit-row-ic svg { width: 12px; height: 12px; }
+.kit-row-quiet .kit-row-text { flex: 1 1 auto; }
+.kit-row-quiet .kit-row-title { font-size: var(--text-sm); font-weight: var(--weight-regular); color: var(--text-2); white-space: normal; }
+.kit-row-quiet .kit-row-meta { font-size: var(--text-xs); }
+.kit-row-quiet .kit-row-chev { margin-left: auto; }
+/* `metaEnd: true` (Ask fix round 1, D4; m4): one line — the title (ellipsised,
+   never broken) and the meta at the right */
+.kit-row-meta-end .kit-row-text { flex-direction: row; align-items: baseline; gap: var(--space-4); }
+.kit-row-meta-end .kit-row-title { flex: 1 1 auto; min-width: 0; }
+.kit-row-meta-end .kit-row-meta { flex: none; margin-left: auto; white-space: nowrap; }

@@ -38,6 +38,13 @@
  *            names the KIND of thing (the marker in `status` names its state).
  *            An unknown name THROWS. Without it the markup is byte-identical
  *            to v1.
+ *   quiet    (Ask fix round 1, D6) true: a QUIET row — the icon a small plain
+ *            glyph (no tile), smaller text, and ONE row at every width (the
+ *            narrow window's wrap of icon / text / chevron onto three lines
+ *            does not apply). Without it the markup is byte-identical.
+ *   metaEnd  (Ask fix round 1, D4) true: the meta sits at the row's RIGHT on
+ *            the title's line (a drawer's page and its kind), never under it.
+ *            Without it the markup is byte-identical.
  *
  * DOM-free at import; wireRows() touches only the root it is given.
  */
@@ -99,7 +106,7 @@ export function row(o) {
   const actionHtml = a && typeof a === 'object' && a.label
     ? '<button type="button" class="btn btn-xs btn-secondary kit-row-act"' + attrsHtml(a.attrs) + '>' + escapeHtml(a.label) + '</button>'
     : '';
-  return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
+  return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + (opts.quiet === true ? ' kit-row-quiet' : '') + (opts.metaEnd === true ? ' kit-row-meta-end' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
       (dot ? '<span class="kit-row-dot cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') + tile +
       '<span class="kit-row-text">' + target +
         (typeof opts.metaHtml === 'string' && opts.metaHtml

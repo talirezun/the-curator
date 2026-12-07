@@ -707,10 +707,61 @@ function openAskExplainer(back) {
   }), myMountToken);
 }
 
+/**
+ * D5 (fix round 1; ASK-15, m9): Ask's ⓘ bubble overlays only the top of the
+ * thread — never a Sources block or an action row. The bubble sits under the
+ * title, so at the end of a long thread (the Sources right under the sticky
+ * head, 1440×900 and 1440×700, map on or off) it covered the Sources head and
+ * rows. Once it is open, the thread is scrolled back by the least amount that
+ * leaves every Sources block and action row clear of it (the answer's text,
+ * already read, goes under it instead); the layout never changes (nothing is
+ * pushed), and closing it puts the scroll back when the reader did not move.
+ * The arithmetic is `tipClearShift`; scripts/e2e-ask-split.mjs pins it (D5).
+ */
+function tipClearShift(bubble, rects, room, gap) {
+  const g = Number.isFinite(gap) ? gap : 8;
+  const hits = (s) => rects.some((r) => r.top + s < bubble.bottom + g && r.bottom + s > bubble.top - g);
+  const cands = [0, ...rects.map((r) => bubble.bottom + g - r.top)].filter((s) => s >= 0 && s <= room).sort((a, b) => a - b);
+  for (const s of cands) if (!hits(s)) return s;
+  return 0;
+}
+let tipScrollBack = null;
+function clearAskTipOfSources() {
+  const panel = document.getElementById('chat-page-info');
+  const main = document.getElementById('main');
+  if (!panel || panel.hidden || !main) return;
+  const b = panel.getBoundingClientRect();
+  if (!b.height) return;
+  const rects = [...document.querySelectorAll('#chat-thread .answer-sources, #chat-thread .answer-actions')]
+    .map((n) => n.getBoundingClientRect()).filter((r) => r.height > 0 && r.right > b.left && r.left < b.right);
+  const shift = Math.round(tipClearShift({ top: b.top, bottom: b.bottom }, rects, main.scrollTop, 8));
+  if (!(shift > 0)) return;
+  const before = main.scrollTop;
+  main.scrollTop = before - shift;
+  const after = main.scrollTop;
+  tipScrollBack = { before, after };
+  if (typeof MutationObserver === 'function') {
+    const mo = new MutationObserver(() => {
+      if (!panel.hidden && panel.isConnected) return;
+      mo.disconnect();
+      const m2 = document.getElementById('main');
+      if (tipScrollBack && m2 && Math.abs(m2.scrollTop - tipScrollBack.after) <= 1) m2.scrollTop = tipScrollBack.before;
+      tipScrollBack = null;
+    });
+    mo.observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+  }
+}
+
 /** Delegated on #view-root: Save ▾ (and its menu), the "↑ Q2" line, "More about Ask ›". */
 function onAskViewClick(e) {
   const t = e && e.target && e.target.closest ? e.target : null;
   if (!t) return;
+  // the ⓘ opens in the shell's own (document) listener, after this one:
+  // measure once this press has been handled (a task, not a frame:
+  // the animation-frame throttle stays the streaming paint's alone)
+  if (t.closest('#chat-page-info-btn')) {
+    setTimeout(() => { if (document.getElementById('chat-page-info-btn')?.getAttribute('aria-expanded') === 'true') clearAskTipOfSources(); }, 0);
+  }
   if (t.closest('[data-ask-more]')) {
     const tipBtn = document.getElementById('chat-page-info-btn');
     if (tipBtn && tipBtn.getAttribute('aria-expanded') === 'true') tipBtn.click();

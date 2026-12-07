@@ -184,6 +184,8 @@ export function createMapController(deps) {
   const available = () => mapAvailable(setting);
   const domainNow = () => state.activeDomain || '';
   const domainRow = (slug) => (state.domains || []).find((x) => x.slug === slug) || null;
+  /** The asked domain's identity class (its recorded slot), '' when unknown. */
+  const numClassNow = () => { const r = domainRow(domainNow()); return r ? identitySlotClass(r.identitySlot) : ''; };
 
   // ── SELECT AND ASK (CN-24; contract amendment 5, §1 and §3.8) ────────────
   // The SELECTION is the set the stage rings white (shared/constellation/
@@ -936,11 +938,12 @@ export function createMapController(deps) {
     askLayout(domainNow());
     const shownIdx = open ? shownIndex() : null;
     map.current = open && i === shownIdx;
-    // beside the map a number wears its domain's colour, as on the map (gate 7)
-    if (open) {
-      const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : '';
-      if (c) map.numClass = c;
-    }
+    // D1 (fix round 1; PROPOSAL "number in the domain colour + title"): a
+    // number wears its domain's colour — the RECORDED identity slot, never a
+    // list position — whenever the map is available, OPEN OR CLOSED (it was
+    // open only: m1 and the phone drew grey numbers); Off claims no colour
+    const numClass = numClassNow();
+    if (numClass) map.numClass = numClass;
     const lay = layouts.get(domainNow()) || null;
     if (list.length && lay) {
       map.unlinked = unlinkedPaths(list.map((s) => s.path), lay);
@@ -1279,6 +1282,8 @@ export function createMapController(deps) {
       unlinked, words: SOURCES_WORDS, panel: true,
       linksIn: new Map(list.filter((s) => counts.has(s.path)).map((s) => [s.path, counts.get(s.path).linksIn])),
     }, opts.map || {});
+    // D1: the full-screen panel's numbers in the domain's colour too (m5 drew them grey)
+    { const nc = numClassNow(); if (nc) panelMap.numClass = nc; }
     if (idx === null) host.removeAttribute('data-ans-index'); else host.setAttribute('data-ans-index', String(idx));
     panelMap.headEnd = hideListButtonHtml();
     panelMap.foot = idx !== null && typeof d.costLine === 'function' ? panelFootHtml(d.costLine(idx) || '') : '';

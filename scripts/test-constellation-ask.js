@@ -892,6 +892,12 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   const band = words(w.doc.querySelector('.chp-map-headhost').innerHTML);
   ok(/1 quoted page is not on the map yet/.test(band), '★ F5: a quoted page newer than the map is said, not silently left out', band);
   ok(/class="answer-src-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML), '★ gate 7: beside the map each Sources number wears the domain\'s colour (the map\'s)');
+  // D1 (fix round 1): the map CLOSED (still available) — the numbers keep the
+  // domain's colour (m1, the phone); it was drawn only while the map was open
+  w.ctl.close(); w.paint();
+  ok(/class="answer-src-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML) && (w.doc.getElementById('chat-thread').innerHTML.match(/answer-src-n cur-sb-dot-2/g) || []).length === (w.doc.getElementById('chat-thread').innerHTML.match(/answer-src-n/g) || []).length,
+    '★ D1: with the map CLOSED every Sources number still wears the domain\'s colour (its recorded slot)');
+  w.ctl.open(); await flush();
   // Amendment 6 (ASK-8): retired by name — "★ gate d: and the Sources carry
   // that colour's one key" (the key line moved into the Sources ⓘ).
   ok(W2.legend({ view: 'connect', bridge: 1 }).some((e) => e.text.includes(W2.CONNECT.sameName)), '★ gate e: the legend and Connect\'s list say a crossing in the same words (one mark)');

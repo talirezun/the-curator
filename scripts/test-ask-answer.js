@@ -229,6 +229,15 @@ section('§5 the "What this answer read" drawer (m4)');
   ok(/It matched the question, but 50 pages had already been read\./.test(t), '…with why');
   ok(/Of the 50 pages read: 8 quoted \(the Sources\) · 42 not quoted/.test(t), '"Of the 50 pages read: 8 quoted (the Sources) · 42 not quoted"');
   ok((b.match(/data-kit-row-open="rd-nq-\d+"/g) || []).length === 6 && /data-rd-all[^>]*><span>Show all 42<\/span>/.test(b), 'six rows, then "Show all 42"');
+  {
+    // D4 (fix round 1): a page quoted from its TITLE only (in the Sources, not
+    // among the pages read) — the drawer's quoted figure is the Sources' own,
+    // never "7 quoted" beside Sources' "8 quoted · 1 quoted from its title only"
+    const readNoEdvac = READ.filter((p) => p !== 'summaries/first-draft-edvac.md').concat(['entities/page-extra.md']);
+    const t1 = face(RD.readDrawerContent(Object.assign({}, opts, { message: msg({ readPaths: readNoEdvac }) })).payload.bodyHtml);
+    ok(/8 quoted \(the Sources; 1 of them from its title only\) · 43 of the 50 pages read, not quoted/.test(t1) && !/\b7 quoted/.test(t1),
+      '★ D4: a page quoted from its title only is QUOTED — "8 quoted (the Sources; 1 of them from its title only) · 43 of the 50 pages read, not quoted"', t1.slice(0, 700));
+  }
   ok(/rd-nq-0">Read Page 0<\/button><span class="kit-row-meta"[^>]*>concept</.test(b), 'one row per page: its title (from the answer\'s readTitles) and its kind, never a name broken across lines');
   const all = RD.readDrawerContent(opts, { showAll: true }).payload.bodyHtml;
   ok((all.match(/data-kit-row-open="rd-nq-\d+"/g) || []).length === 42 && !/data-rd-all/.test(all), 'Show all: all 42 rows');

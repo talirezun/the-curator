@@ -199,7 +199,7 @@ function barsOf(read) {
 /**
  * The drawer as data:
  *   { bars, leftOut: { count, rows, more, note } | null,
- *     pinnedLine, quotedCount, readCount, listKept, notQuoted: [rows], cost }
+ *     pinnedLine, quotedCount, titleOnlyQuoted, readCount, listKept, notQuoted: [rows], cost }
  * rows are { path, title, kind }. `leftOut.rows` is [] when the record names
  * no page (an answer from before I's record): `note` then says the fact.
  */
@@ -232,7 +232,12 @@ export function readDrawerModel(o) {
     pinnedLine: row && row.pinned ? leftOutLine(row) : '',
     readCount: list.length || (read && isCount(read.pages) ? read.pages : 0),
     listKept: list.length > 0,
-    quotedCount: list.length ? list.filter((p) => quoted.has(p)).length : sources.length,
+    // D4 (fix round 1): ONE count for one thing — the drawer's "quoted" is the
+    // Sources' count (a page quoted from its title only is quoted: it is in
+    // the Sources, not in the read list). `titleOnlyQuoted` says how many of
+    // them were not among the pages read.
+    quotedCount: sources.length,
+    titleOnlyQuoted: list.length ? sources.filter((s) => !list.includes(s.path)).length : 0,
     notQuoted,
     cost: costWords(x),
   };

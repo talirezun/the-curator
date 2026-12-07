@@ -224,6 +224,14 @@ section('§4  ROW — the whole row is the target');
   ok(/\.kit-row-open\s*\{[^}]*cursor:\s*pointer/.test(css), 'the open target shows the pointer');
   ok(/\.kit-row-wrap \.kit-row-title\s*\{[^}]*white-space:\s*normal/.test(css) && /kit-row-wrap/.test(row({ title: 'x', wrap: true })) && !/kit-row-wrap/.test(row({ title: 'x' })),
     'row `wrap` (v4.7.0): opt-in, the title wraps instead of being ellipsised; off by default');
+  {
+    const plain = row({ id: 'q', title: 'x', meta: 'm', icon: 'plus', opens: true });
+    ok(/kit-row-quiet/.test(row({ id: 'q', title: 'x', meta: 'm', icon: 'plus', opens: true, quiet: true })) && /kit-row-meta-end/.test(row({ id: 'q', title: 'x', meta: 'm', opens: true, metaEnd: true })) &&
+      !/kit-row-quiet|kit-row-meta-end/.test(plain) && plain === row({ id: 'q', title: 'x', meta: 'm', icon: 'plus', opens: true, quiet: false, metaEnd: false }),
+      'row `quiet` and `metaEnd` (Ask fix round 1, D6/D4): opt-in classes; byte-identical without them');
+    ok(/\.kit-row-quiet\s*\{[^}]*flex-wrap:\s*nowrap/.test(css) && /\.kit-row-quiet \.kit-row-ic\s*\{[^}]*background:\s*none/.test(css) && /\.kit-row-meta-end \.kit-row-text\s*\{[^}]*flex-direction:\s*row/.test(css),
+      '…a quiet row never wraps and its icon is a plain glyph; metaEnd puts the meta on the title\'s line');
+  }
   ok(/\.kit-row-open::after\s*\{[^}]*position:\s*absolute[^}]*inset:\s*0/.test(css) && /\.kit-row\s*\{[^}]*position:\s*relative/.test(css), 'its ::after is stretched over the row');
   ok(/\.kit-row-opens:hover\s*\{[^}]*var\(--mat-row-hover\)/.test(css), 'a visible hover, on the alpha overlay');
   ok(/\.kit-row-act\s*\{[^}]*z-index:\s*1/.test(css.replace(/\.kit-row-status,\s*/, '')), 'the action sits ABOVE the stretch');

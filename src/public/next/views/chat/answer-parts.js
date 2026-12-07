@@ -58,6 +58,8 @@ export function readRowHtml(model, o) {
       id: 'ans-read-' + i,
       targetId: 'ans-read-' + (x.panel ? 'p-' : '') + i,
       icon: 'plus',
+      // D6 (fix round 1): one quiet row at every width — a small plain "+"
+      quiet: true,
       title: readRowTitle(model),
       opens: true,
       metaHtml: line ? '<span class="answer-read-left" data-never-pro>' + escapeHtml(line) + '</span>' : undefined,
@@ -124,7 +126,8 @@ function barHtml(b) {
 
 /** A page row in the drawer: its title, its kind, opens the page. */
 function pageRowHtml(r, key) {
-  return row({ id: key, title: r.title, meta: r.kind, opens: true });
+  // D4 (fix round 1, m4): the kind at the RIGHT, on the title's line
+  return row({ id: key, title: r.title, meta: r.kind, opens: true, metaEnd: true });
 }
 
 /**
@@ -157,7 +160,14 @@ export function readDrawerBodyHtml(model, o) {
     html += drawerSection({ label: 'Your selection', body: '<div data-never-pro>' + drawerNote(model.pinnedLine) + '</div>' });
   }
   const nq = model.notQuoted;
-  const readLabel = 'Of the ' + plural(model.readCount, 'page', 'pages') + ' read: ' + fmtCount(model.quotedCount) + ' quoted (the Sources) · ' + fmtCount(nq.length) + ' not quoted';
+  // D4 (fix round 1): the quoted figure is the Sources' own; a page quoted
+  // from its title only is said apart, never subtracted (the drawer said
+  // "7 quoted" beside Sources' "8 quoted · 1 quoted from its title only")
+  const tq = Number.isInteger(model.titleOnlyQuoted) ? model.titleOnlyQuoted : 0;
+  const readLabel = tq > 0
+    ? fmtCount(model.quotedCount) + ' quoted (the Sources; ' + fmtCount(tq) + ' of them from ' + (tq === 1 ? 'its title' : 'their titles') + ' only) · ' +
+      fmtCount(nq.length) + ' of the ' + plural(model.readCount, 'page', 'pages') + ' read, not quoted'
+    : 'Of the ' + plural(model.readCount, 'page', 'pages') + ' read: ' + fmtCount(model.quotedCount) + ' quoted (the Sources) · ' + fmtCount(nq.length) + ' not quoted';
   if (model.readCount > 0) {
     const shown = x.showAll ? nq : nq.slice(0, DRAWER_FIRST);
     html += drawerSection({

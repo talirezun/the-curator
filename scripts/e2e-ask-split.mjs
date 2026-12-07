@@ -34,6 +34,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { writeConstellationDomains } from './fixtures/constellation/write-world.mjs';
+import { writeLeftOutConversation, LEFT_OUT_TITLE } from './fixtures/constellation/left-out-conversation.mjs';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -61,7 +62,9 @@ execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), w
   cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
   env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
 });
-writeConstellationDomains(ws.domains, { scale: 0.3, mirror: true });
+const worldOut = writeConstellationDomains(ws.domains, { scale: 0.3, mirror: true });
+// D4/ASK-16 (fix round 1): one saved answer whose read record names a page left out for space
+const LEFT = writeLeftOutConversation(ws.domains, worldOut.world);
 writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
 const answersFile = path.join(base, 'answers.json');
@@ -199,7 +202,17 @@ try {
       const [x, y] = [L(fg), L(bg)].sort((m, k) => k - m);
       return { idc: /cur-sb-dot-/.test(n.className), alpha: bg.length > 3 ? bg[3] : 1, ratio: (x + 0.05) / (y + 0.05) };
     });
-    return { right: b.right, viewR: view.right, scrollOver: box.scrollWidth - box.clientWidth, spill, rows, badges };
+    // D6: the read row — glyph, words, chevron on ONE row (the words may take
+    // two lines: the title and, when true, the left-out line)
+    const rr = box.querySelector('.answer-read .kit-row');
+    let read = null;
+    if (rr) {
+      const q = (sel) => { const e = rr.querySelector(sel); if (!e) return null; const k = e.getBoundingClientRect(); return { l: k.left, r: k.right, t: k.top, b: k.bottom, w: k.width, h: k.height, cy: k.top + k.height / 2 }; };
+      const ic = rr.querySelector('.kit-row-ic');
+      read = { row: rr.getBoundingClientRect().height, ic: q('.kit-row-ic'), text: q('.kit-row-text'), chev: q('.kit-row-chev'),
+        icBg: ic ? getComputedStyle(ic).backgroundColor : '', left: (rr.querySelector('.answer-read-left') || {}).textContent || '' };
+    }
+    return { right: b.right, viewR: view.right, scrollOver: box.scrollWidth - box.clientWidth, spill, rows, badges, read };
   });
   const sourcesFit = async (tag) => {
     const sg = await srcGeo();
@@ -207,7 +220,65 @@ try {
     step(tag + ': ★ every Sources row is one line, its number at the row\'s start', sg && sg.rows.length >= 8 && sg.rows.every((r) => r.lead <= 24 && r.h <= 48), sg && JSON.stringify(sg.rows));
     const id = sg ? sg.badges.filter((x) => x.idc) : [];
     step(tag + ': ★ a number in its domain\'s colour is drawn ON that colour and reads (≥ 3:1)', !sg || id.length === 0 || id.every((x) => x.alpha > 0.9 && x.ratio >= 3), sg && JSON.stringify(id.slice(0, 3)));
+    // D1 (fix round 1, PROPOSAL "number in the domain colour + title"): EVERY
+    // Sources number wears the domain's colour — map open, closed, phone
+    step(tag + ': ★ D1: every Sources number is in the domain\'s colour', sg && sg.badges.length >= 8 && id.length === sg.badges.length, sg && (id.length + ' of ' + sg.badges.length));
+    // D6: the read row is ONE row — a small plain "+" glyph, the words, the › at the right
+    const rd = sg && sg.read;
+    const oneRow = !!rd && !!rd.ic && !!rd.text && !!rd.chev && rd.ic.r <= rd.text.l + 1 && rd.chev.l >= rd.text.r - 1 &&
+      rd.ic.cy >= rd.text.t && rd.ic.cy <= rd.text.b && rd.chev.cy >= rd.text.t && rd.chev.cy <= rd.text.b;
+    step(tag + ': ★ D6: the read row is one row (+ · words · ›), its "+" a small plain glyph (no tile)', oneRow && rd.ic.w <= 16 && /rgba\(0, 0, 0, 0\)|transparent/.test(rd.icBg), rd && JSON.stringify(rd));
     return sg;
+  };
+
+  /** D3 (fix round 1, CN-19): once the camera has settled (its move count
+   *  unchanged for 1.5 s), the quoted numbers' extent on the stage, as a share
+   *  of the stage's height and width. The integrated m3/m5 drew 8 numbers in
+   *  ~25 % of the height (a fit that never came back in; full screen kept the
+   *  split view's camera). */
+  const mapSpread = async () => {
+    let last = null; let since = Date.now(); const t0 = Date.now();
+    for (;;) {
+      const m = await page.evaluate(() => { const c = document.querySelector('#chat-map .cst'); return c ? c.getAttribute('data-moves') : null; });
+      if (m !== last) { last = m; since = Date.now(); } else if (Date.now() - since >= 1500) break;
+      if (Date.now() - t0 > 15000) break;
+      await delay(150);
+    }
+    return page.evaluate(() => {
+      const sp = document.querySelector('#chat-map .cst-space').getBoundingClientRect();
+      const bs = [...document.querySelectorAll('#chat-map button.cst-badge')].filter((b) => !b.hidden && b.getBoundingClientRect().width).map((b) => b.getBoundingClientRect());
+      if (!bs.length) return null;
+      const y0 = Math.min(...bs.map((r) => r.top)); const y1 = Math.max(...bs.map((r) => r.bottom)); const x0 = Math.min(...bs.map((r) => r.left)); const x1 = Math.max(...bs.map((r) => r.right));
+      // the free area's horizontal centre: the stage less the full-screen panel at its left
+      const pn = document.querySelector('.chp-map-panel .answer-sources'); const pr = pn ? pn.getBoundingClientRect() : null;
+      const fx0 = pr && pr.width ? pr.right : sp.left;
+      return { n: bs.length, h: Math.round((y1 - y0) / sp.height * 100), w: Math.round((x1 - x0) / sp.width * 100), moves: Number(document.querySelector('#chat-map .cst').getAttribute('data-moves')),
+        off: Math.round((x0 + x1) / 2 - (fx0 + sp.right) / 2) };
+    });
+  };
+
+  /** D5 (fix round 1, ASK-15 m9): Ask's ⓘ bubble, opened at the END of the
+   *  thread, covers no Sources row, Sources head, read row or action row — the
+   *  thread scrolls back instead (nothing is pushed) and closing puts it back. */
+  const tipClear = async (tag) => {
+    await scrollEnd(); await delay(300);
+    const top0 = await page.evaluate(() => document.getElementById('main').scrollTop);
+    await press('#chat-page-info-btn', 0, true);
+    await delay(500);
+    const r = await page.evaluate(() => {
+      const p = document.getElementById('chat-page-info');
+      const b = p.getBoundingClientRect();
+      const hits = [...document.querySelectorAll('#chat-thread .answer-sources .kit-tr, #chat-thread .answer-sources-head, #chat-thread .answer-read, #chat-thread .answer-actions')]
+        .map((n) => ({ c: n.className.split(' ')[0], q: n.getBoundingClientRect() }))
+        .filter(({ q }) => q.height > 0 && q.bottom > b.top && q.top < b.bottom && q.right > b.left && q.left < b.right)
+        .map(({ c, q }) => c + '@' + Math.round(q.top));
+      return { open: !p.hidden, top: Math.round(b.top), bottom: Math.round(b.bottom), hits, scroll: document.getElementById('main').scrollTop };
+    });
+    step(tag + ': ★ D5: the ⓘ bubble covers no Sources row, Sources head, read row or action row', r.open && r.hits.length === 0, JSON.stringify(r));
+    await key('Escape', 'Escape', 27);
+    await delay(250);
+    const top2 = await page.evaluate(() => document.getElementById('main').scrollTop);
+    if (r.scroll !== top0) step(tag + ': …closing it puts the thread\'s scroll back', Math.abs(top2 - top0) <= 1, top0 + ' → ' + r.scroll + ' → ' + top2);
   };
 
   await until('the Ask page', () => !!document.getElementById('chat-input'), null, 40000);
@@ -232,6 +303,8 @@ try {
     await scrollEnd(); await delay(200);
     const g2 = await geo();
     step(t + ' 760: at the end of the scroll the last action row sits above the composer', g2.lastActions && g2.composer && g2.lastActions.b <= g2.composer.y + 1, JSON.stringify([g2.lastActions, g2.composer]));
+    // D1 (m1): with the map CLOSED the numbers wear the domain's colour too
+    await sourcesFit(t + ' 760 (closed)');
     if (t === 'dark') await shot('m1');
   }
   await theme('dark');
@@ -243,6 +316,7 @@ try {
   step('★ ASK-18: pressed, the head\'s button says "Hide the map"', await page.evaluate(() => document.getElementById('chat-map-btn').getAttribute('aria-pressed') === 'true' && /Hide the map/.test(document.getElementById('chat-map-btn').textContent)));
   step('★ the answer\'s own button is pressed: "This answer is on the map ✓"', await page.evaluate(() => [...document.querySelectorAll('[data-ans-map]')].some((b) => b.getAttribute('aria-pressed') === 'true' && /This answer is on the map ✓/.test(b.textContent))));
   step('★ the default split column is 500 px', Math.round((await geo()).view.w) === 500, (await geo()).view.w);
+  { const sp = await mapSpread(); step('★ D3 (m3): the settled fit fills the split stage — the 8 numbers span ≥ 45 % of its height or width', !!sp && sp.n >= 8 && Math.max(sp.h, sp.w) >= 45, JSON.stringify(sp)); }
 
   const gripTo = async (target) => {
     const h = await hitTest('#chat-split-grip', 0, true);
@@ -344,7 +418,9 @@ try {
   // ── Ask's ⓘ: inside the column, clear of Sources and the actions, nothing moves ──
   await page.evaluate(() => { document.getElementById('main').scrollTop = document.getElementById('main').scrollHeight; });
   await delay(300);
-  const before = await page.evaluate(() => [...document.querySelectorAll('#chat-thread > *')].map((n) => Math.round(n.getBoundingClientRect().y)).join(','));
+  // the thread's nodes relative to the first: a scroll moves them together, a push would not
+  const gaps = () => page.evaluate(() => { const a = [...document.querySelectorAll('#chat-thread > *')].map((n) => Math.round(n.getBoundingClientRect().y)); return a.map((y) => y - a[0]).join(','); });
+  const before = await gaps();
   await press('#chat-page-info-btn', 0, true);
   await delay(400);
   const tip = await page.evaluate(() => {
@@ -355,10 +431,13 @@ try {
     return { open: !p.hidden, l: r.left, r: r.right, t: r.top, b: r.bottom, vl: v.left, vr: v.right, headB: head.bottom,
       close: !!p.querySelector('[data-tx-close]'), more: !!p.querySelector('[data-ask-more]'), words: p.textContent.replace(/\s+/g, ' ') };
   });
-  const after = await page.evaluate(() => [...document.querySelectorAll('#chat-thread > *')].map((n) => Math.round(n.getBoundingClientRect().y)).join(','));
+  const after = await gaps();
   step('★ ASK-15: the ⓘ opens a bubble INSIDE the column', tip.open && tip.l >= tip.vl - 1 && tip.r <= tip.vr + 1, JSON.stringify(tip));
   step('…with its two sentences, "More about Ask ›" and a visible ✕', tip.close && tip.more && /Ask your notes a question/.test(tip.words) && /same numbers mark those pages on the Map/.test(tip.words), tip.words);
-  step('…and no thread node moved (it overlays, it never pushes)', before === after, before + ' → ' + after);
+  // D5 (fix round 1) retires "…and no thread node moved (it overlays, it never
+  // pushes)": the thread may now SCROLL back so no Sources row is under the
+  // bubble — the layout still never changes
+  step('…and nothing is pushed: the thread\'s nodes keep their distances (it overlays; the thread may only scroll)', before === after, before + ' → ' + after);
   await shot('m9');
   await press('#chat-page-info [data-tx-close]', 0, true);
   step('★ ✕ closes it and focus goes back to the ⓘ', await page.evaluate(() => document.getElementById('chat-page-info').hidden && document.activeElement && document.activeElement.id === 'chat-page-info-btn'));
@@ -370,6 +449,15 @@ try {
   await until('the About Ask drawer', () => /About Ask/.test((document.querySelector('.kit-drawer-title') || {}).textContent || ''), null, 5000).catch(() => null);
   step('★ "More about Ask ›" opens the right-side drawer', await page.evaluate(() => /About Ask/.test((document.querySelector('.kit-drawer-title') || {}).textContent || '')));
   await key('Escape', 'Escape', 27);
+  await delay(300);
+  // D5 with the map open: 1440 × 900 and 1440 × 700, the column at 420 / 500 / 640
+  for (const h of [900, 700]) {
+    await page.setViewport(1440, h, 1);
+    await delay(500);
+    for (const w of [420, 640, 500]) { await gripTo(w); await tipClear('map on, ' + w + ' px column, 1440×' + h); }
+  }
+  await page.setViewport(1440, 900, 1);
+  await delay(400);
   await delay(300);
 
   // ── Save ▾: both shapes priced on their face, no confirm ──
@@ -418,9 +506,11 @@ try {
   await gripTo(500);
 
   // ── full screen: the panel below the breadcrumb, its cost foot, Hide list ──
+  const movesSplit = (await mapSpread()).moves;
   await press('#chat-map-full', 0, true);
   await until('full screen', () => document.documentElement.getAttribute('data-chat-map') === 'full' && !!document.querySelector('.chp-map-panel .answer-sources'), null, 10000);
   await delay(1200);
+  { const sp = await mapSpread(); step('★ D3 (m5): entering full screen fits the answer AGAIN — ONE camera move, centred in the free area beside the list (±80 px), spanning ≥ 45 % of the height or width', !!sp && sp.n >= 8 && sp.moves === movesSplit + 1 && Math.abs(sp.off) <= 80 && Math.max(sp.h, sp.w) >= 45, JSON.stringify(Object.assign({ movesSplit }, sp))); }
   const fp = await page.evaluate(() => {
     const p = document.querySelector('.chp-map-panel').getBoundingClientRect();
     const nav = document.querySelector('#chat-map .cst-nav');
@@ -430,6 +520,8 @@ try {
   });
   step('★ ASK-13: the full-screen panel sits below the breadcrumb (never over it)', fp.navB !== null && fp.top >= fp.navB, JSON.stringify(fp));
   step('★ …its foot says the cost (both modes), and it has "Hide list"', /Cost (\$|free)/.test(fp.foot) && fp.hide, fp.foot);
+  const pn = await page.evaluate(() => [...document.querySelectorAll('.chp-map-panel .answer-src-n')].map((n) => /cur-sb-dot-/.test(n.className)));
+  step('★ D1 (m5): the full-screen panel\'s Sources numbers are in the domain\'s colour too', pn.length >= 8 && pn.every(Boolean), JSON.stringify(pn));
   await shot('m5');
   await press('#chat-map-list-hide', 0, true);
   step('Hide list leaves a tab "Sources · N"', await page.evaluate(() => /^Sources · \d+$/.test((document.getElementById('chat-map-list-show') || {}).textContent || '')));
@@ -443,6 +535,10 @@ try {
   await press('#chat-map-btn', 0, true);
   await delay(600);
   await shot('m8');
+  // D5 with the map closed (the same bubble, the same rule)
+  for (const h of [900, 700]) { await page.setViewport(1440, h, 1); await delay(500); await tipClear('map closed, 1440×' + h); }
+  await page.setViewport(1440, 900, 1);
+  await delay(400);
   await page.setViewport(375, 812, 2);
   await page.send('Emulation.setTouchEmulationEnabled', { enabled: false }).catch(() => {});
   await delay(800);
@@ -461,6 +557,46 @@ try {
   await scrollEnd();
   await shot('m7');
   await page.setViewport(1440, 900, 1);
+  await delay(600);
+
+  // ── D4 / D6 / ASK-16 (fix round 1): a saved answer whose read record names
+  //    a page left out for space (the world never produces one by asking) ──
+  {
+    const at = await page.evaluate((t) => [...document.querySelectorAll('.chat-conv-pane [data-conv-select]')].findIndex((x) => x.textContent.includes(t)), LEFT_OUT_TITLE);
+    step('the saved left-out answer is listed (precondition)', at >= 0, at);
+    await press('.chat-conv-pane [data-conv-select]', at);
+    await until('the left-out answer', () => !!document.querySelector('.chat-msg-assistant .answer-read-left'), null, 15000);
+    await delay(600);
+    const lo = await page.evaluate(() => (document.querySelector('.chat-msg-assistant .answer-read-left') || {}).textContent || '');
+    step('★ ASK-16: the read row\'s calm second line says "1 page that matched was left out for space"', lo.trim() === '1 page that matched was left out for space', lo);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'center' }); });
+    await delay(200);
+    await sourcesFit('left-out answer, 760');
+    await press('.chat-msg-assistant .answer-read [data-kit-row-open]', 'last');
+    await until('the read drawer', () => !!document.querySelector('#reader-root .answer-rd-rows'), null, 6000);
+    await delay(500);
+    const dw = await page.evaluate(() => {
+      const root = document.getElementById('reader-root');
+      const words = root.textContent.replace(/\s+/g, ' ');
+      const rows = [...root.querySelectorAll('.answer-rd-rows .kit-row')].map((r) => {
+        const t = r.querySelector('.kit-row-title').getBoundingClientRect(); const m = r.querySelector('.kit-row-meta'); const k = m ? m.getBoundingClientRect() : null; const rb = r.getBoundingClientRect();
+        return { title: r.querySelector('.kit-row-title').textContent, dy: k ? Math.abs((t.top + t.height / 2) - (k.top + k.height / 2)) : 99, right: k ? Math.round(rb.right - k.right) : 999, after: k ? k.left >= t.right - 1 : false, h: Math.round(rb.height) };
+      });
+      return { words, rows };
+    });
+    step('★ D4/ASK-16: the drawer names the page left out for space', /Left out for space · 1 page/.test(dw.words) && dw.rows.some((r) => r.title === LEFT.leftOut.title), dw.words.slice(0, 300));
+    step('★ D4: one count — the drawer says the Sources\' "8 quoted"', /8 quoted \(the Sources\)/.test(dw.words), (dw.words.match(/[^·]*quoted[^·]*/g) || []).join(' | '));
+    step('★ D4 (m4): every page row is ONE line — the title, then its kind at the RIGHT', dw.rows.length >= 7 && dw.rows.every((r) => r.dy <= 4 && r.after && r.right <= 48 && r.h <= 56), JSON.stringify(dw.rows.slice(0, 3)));
+    await shot('m4-left-out');
+    await key('Escape', 'Escape', 27);
+    await delay(300);
+    await page.setViewport(375, 812, 2);
+    await delay(800);
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'start' }); });
+    await delay(200);
+    await sourcesFit('left-out answer, 375 phone');
+    await page.setViewport(1440, 900, 1);
+  }
 } catch (e) {
   step('the run reached its end', false, (e && e.stack) || e);
   if (KEEP) console.log(serverLog.slice(-3000));
