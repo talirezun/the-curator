@@ -151,12 +151,13 @@ const V = new Function('state', 'escapeHtml', 'icon', 'renderMarkdown', 'renderS
   'renderRoleOptions', 'FOUNDATION_ROLES', 'FOUNDATION_SLUG_RE', 'MAX_FOUNDATION_BYTES', 'FOUNDATIONS_BUDGET_BYTES',
   'formatBytes', 'renderDepthCell', 'renderListboxHtml', 'fndSuggestCellHtml', 'FSRC',
   'const READ_FIRST_BUDGET_BYTES = 120 * 1024;\n' + constSrc('START_STATES')
-  + ['skeletonOf', 'copiedFromOf', 'formatAge', 'fndSize', 'fndStartOf', 'fndStartCfg', 'foundationsFacts',
-    'foundationsOwnershipWord', 'foundationsWord', 'foundationsSummaryMeta', 'foundationsUncheckedWhy',
-    'fndRowHtml', 'renderFoundationStop', 'fndStats', 'fndSlugError', 'fndShrinkWarn', 'renderFoundationEditor']
+  // Retired v4.13.0 (What they read → read-wire.js): fndStartCfg, foundationsOwnershipWord, foundationsWord,
+  // foundationsSummaryMeta, fndRowHtml, renderFoundationStop, renderFoundationEditor — deleted with the old foundations
+  // table and editor; what is lifted below still ships.
+  + ['skeletonOf', 'copiedFromOf', 'formatAge', 'fndSize', 'fndStartOf', 'foundationsFacts',
+    'foundationsUncheckedWhy', 'fndStats', 'fndSlugError', 'fndShrinkWarn']
     .map((n) => extractFunction(viewSrc, n)).join('\n')
-  + '\nreturn { foundationsFacts, foundationsSummaryMeta, foundationsWord, foundationsUncheckedWhy, fndRowHtml, '
-  + 'renderFoundationStop, renderFoundationEditor };')(
+  + '\nreturn { foundationsFacts, foundationsUncheckedWhy };')(
   stateBox, escapeHtml, () => '<svg></svg>', (t) => '<md>' + escapeHtml(t) + '</md>',
   (o) => '<div class="tx-status">' + escapeHtml(o.title) + escapeHtml(o.detail || '') + '</div>',
   (t) => '<p class="tx-desc">' + escapeHtml(t) + '</p>',
@@ -165,12 +166,7 @@ const V = new Function('state', 'escapeHtml', 'icon', 'renderMarkdown', 'renderS
   (cfg) => '<button type="button" id="' + cfg.id + '"></button>', () => '<td></td>', FSRC);
 const setState = (o) => { for (const k of Object.keys(stateBox)) delete stateBox[k]; Object.assign(stateBox, o); };
 const facts = (env) => V.foundationsFacts({ foundations: env });
-const row = (env, slug) => {
-  const f = facts(env);
-  const d = f.docs.find((x) => x.slug === slug);
-  const keptOnly = f.count > 0 && f.kinds.folder + f.kinds.github === 0;
-  return V.fndRowHtml(d, keptOnly, false, f.budgetBytes, undefined, f.sources);
-};
+// Retired v4.13.0 (What they read → read-wire.js): the `row` helper over fndRowHtml (deleted).
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§1 — the source groups, normalised: v1 and v2 of the same project agree');
@@ -242,48 +238,16 @@ section('§3 — the per-row words (§3.4), from each row\'s OWN group');
   eq('a GitHub-group row reads "GitHub · not checked" even with no remote recorded',
     FSRC.rowFreshWord({ source: { kind: 'repo', path: 'a.md', group: 's9' }, freshness: 'unreachable' }, bare).word,
     'GitHub · not checked');
-  // THE TABLE PAINTS THOSE WORDS
-  const r = row(F.mixed, 'lumina-architecture.md');
-  ok('the painted GitHub row says "GitHub · not checked", as a why-button',
-    /data-fnd-why="lumina-architecture\.md"[^>]*>GitHub · not checked</.test(r), r);
-  ok('the painted folder-not-here row says "source not here"', />source not here</.test(row(F.mixed, 'field-notes.md')));
+  // Retired v4.13.0 (What they read → read-wire.js): the painted rows (fndRowHtml) saying those words — deleted; P4's documents drawer is read-model.js docRowsModel's.
   const why = V.foundationsUncheckedWhy(facts(F.mixed), 'lumina-architecture.md');
   ok('...and its "why?" names THAT row\'s repository', /acme\/lumina/.test(why.title), JSON.stringify(why));
   const why3 = V.foundationsUncheckedWhy(facts(F.mixed), 'field-notes.md');
   ok('...while the folder row\'s names ITS folder', /field-notes is not on this computer/.test(why3.title), JSON.stringify(why3));
-  eq('the summary word counts a real missing folder as unreachable', V.foundationsWord(facts(F.mixed)), '1 stale');
+  // Retired v4.13.0 (What they read → read-wire.js): foundationsWord's summary word — deleted with the fold summary.
 }
 
-// ═════════════════════════════════════════════════════════════════════════
-section('§4 — the row controls (§5.1): pencil on kept rows, trash on EVERY row');
-// ═════════════════════════════════════════════════════════════════════════
-{
-  for (const d of F.mixed.documents) {
-    const h = row(F.mixed, d.slug);
-    const kept = !d.source || d.source.kind !== 'repo';
-    // v3.72.0 (P5, DESIGN.md §4, M3): the trash icon now also carries
-    // `row-act`, shared/row-action.css's ONE row-action class app-wide.
-    ok('[' + d.slug + '] carries the trash icon, labelled, with no title=',
-      new RegExp('class="btn btn-ghost btn-xs fnd-delete row-act" data-fnd-delete="' + d.slug.replace(/\./g, '\\.')
-        + '" aria-label="Delete [^"]+"><svg').test(h) && !/fnd-delete row-act"[^>]*title=/.test(h), h);
-    ok('[' + d.slug + '] ' + (kept ? 'carries' : 'does NOT carry') + ' the pencil',
-      /data-fnd-edit=/.test(h) === kept, h);
-  }
-  const ro = (() => {
-    const f = facts(F.mixed);
-    return V.fndRowHtml(f.docs[0], false, true, f.budgetBytes, undefined, f.sources);
-  })();
-  ok('a read-only row carries neither', !/fnd-delete|fnd-edit/.test(ro));
-  // THE TABLE VARIANT: kept-only keeps its State column; any mirror → Source + Freshness.
-  ok('a kept-only project keeps its State column', /fnd-cell-state/.test(row(F.v2Kept, 'notes.md'))
-    && !/fnd-cell-source/.test(row(F.v2Kept, 'notes.md')));
-  ok('a mixed project\'s kept row says its kind in the Source cell', /fnd-cell-source">written here</.test(row(F.mixed, 'notes.md'))
-    && /fnd-cell-source">copied in</.test(row(F.mixed, 'dev-arch.md')));
-  ok('...and a mirrored row its path, with the group under it when there are several',
-    /fnd-src-path">docs\/architecture\.md<[\s\S]*fnd-src-group">GitHub · acme\/lumina</.test(row(F.mixed, 'lumina-architecture.md')));
-  ok('...but a single-source project shows no group label',
-    !/fnd-src-group/.test(row(F.v2Folder, 'decisions.md')));
-}
+// Retired v4.13.0 (What they read → read-wire.js): §4 — the row controls (fndRowHtml: pencil on kept rows, trash on every row,
+// the State / Source columns) — deleted with the old documents table; P4's documents drawer draws its rows (test-what-they-read).
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§5 — ONE delete sentence per kind (§5.2), escaped, exactly');
@@ -321,28 +285,8 @@ section('§5 — ONE delete sentence per kind (§5.2), escaped, exactly');
   const hostile = FSRC.deleteConfirmCopy({ slug: '<img src=x onerror=1>.md', source: { kind: 'repo', path: '"><script>', group: 'h' } },
     [{ id: 'h', kind: 'github', label: '<b>x</b>', remote: { owner: '<o>', repo: 'r"', ref: null, path: null }, documentCount: 2 }]);
   ok('every interpolated value is escaped', !/<img|<script|<o>/.test(hostile.html) && /&lt;img/.test(hostile.html), hostile.html);
-  // ── THE ROW STRIP AND THE EDITOR STRIP SAY THE SAME THING ─────────────
-  for (const slug of ['notes.md', 'dev-arch.md', 'conventions.md']) {
-    const f = facts(F.mixed);
-    setState({ activeDomain: 'a', activeProject: 'p', fndStop: { domain: 'a', project: 'p', slug } });
-    const rowStrip = V.renderFoundationStop(f);
-    setState({ activeDomain: 'a', activeProject: 'p', fndEdit: { domain: 'a', project: 'p', slug, isNew: false,
-      loading: false, loaded: 'x', text: 'x', title: slug, role: 'other', confirmDelete: true } });
-    const edStrip = V.renderFoundationEditor(f);
-    const sentence = (h) => (/role="alertdialog"[^>]*><span>([\s\S]*?)<\/span><button/.exec(h) || [])[1];
-    const btn = (h, id) => (new RegExp('id="' + id + '"[^>]*>([^<]*)<').exec(h) || [])[1];
-    ok('[' + slug + '] the editor\'s Delete and the row\'s trash render IDENTICAL words',
-      !!sentence(rowStrip) && sentence(rowStrip) === sentence(edStrip), sentence(rowStrip) + ' ||| ' + sentence(edStrip));
-    ok('[' + slug + '] ...and the same primary', btn(rowStrip, 'mem-fnd-stop-go') === btn(edStrip, 'mem-fnd-delete-go'),
-      btn(rowStrip, 'mem-fnd-stop-go') + ' vs ' + btn(edStrip, 'mem-fnd-delete-go'));
-  }
-  {
-    const f = facts(F.mixed);
-    setState({ activeDomain: 'a', activeProject: 'p', fndStop: { domain: 'a', project: 'p', slug: 'field-notes.md' } });
-    const h = V.renderFoundationStop(f);
-    ok('the row strip for a folder-not-here mirror uses the same in-flow alertdialog and "Keep it"',
-      /class="mem-fnd-delete-bar" role="alertdialog"/.test(h) && /btn-danger-solid/.test(h) && />Keep it</.test(h), h);
-  }
+  // Retired v4.13.0 (What they read → read-wire.js): the row strip and the editor strip (renderFoundationStop, renderFoundationEditor) — deleted;
+  // deleteConfirmCopy, which composed both sentences, is still pinned above.
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -363,10 +307,7 @@ section('§6 — the summary\'s origin clause, from the documents');
     doc('g2.md', { source: { kind: 'repo', path: 'g2.md', group: 's2' }, freshness: 'unreachable' })],
   { sources: [group('s2', { kind: 'github', label: 'o/r', remote: { owner: 'o', repo: 'r' }, reachableHere: false, documentCount: 2 })] });
   eq('written + GitHub', o(wg), 'written and 2 from GitHub');
-  ok('...and it reaches the summary line', /· written and 2 from GitHub ·/.test(V.foundationsSummaryMeta(facts(wg))),
-    V.foundationsSummaryMeta(facts(wg)));
-  eq('the state word of a copied-only project is "copied"', V.foundationsWord(facts(envelope([doc('a.md', { copiedFrom: 'x' })]))), 'copied');
-  eq('...of written and copied, "written and copied"', V.foundationsWord(facts(F.v1Kept)), 'written and copied');
+  // Retired v4.13.0 (What they read → read-wire.js): the summary line and the state word (foundationsSummaryMeta, foundationsWord) — deleted.
 }
 
 // ═════════════════════════════════════════════════════════════════════════

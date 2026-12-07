@@ -142,6 +142,9 @@ export const NEEDS_REASONS = Object.freeze(['Not connected', 'No skills', 'Skill
  *  reader mistook for the "checking" arc. */
 export const UNSEEN_WORD = 'Can’t be seen from here';
 
+/** v4.13.0 (owner T1): proven connected here, no settings entry found. */
+export const ENTRY_NOT_FOUND_WORD = 'Connected · entry not found';
+
 /** kind → the words a marker may say (the first is the default). */
 export const MARKER_WORDS = Object.freeze({
   // v4.11: 'On this project' / 'Not on this project' — a harness's place in
@@ -158,7 +161,11 @@ export const MARKER_WORDS = Object.freeze({
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
   'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet']),
-  'unknown': Object.freeze(['Unknown', UNSEEN_WORD, 'Token not checked yet', 'Last backup not known here', 'Changes not counted']),
+  // v4.13.0 (owner T1): 'Connected · entry not found' — a harness PROVEN
+  // connected on this computer (it called within the in-use window, or its
+  // connection is open now) whose settings entry The Curator did not find.
+  // Neutral grey, never ◆, never the ✓: the other steps can't be checked here.
+  'unknown': Object.freeze(['Unknown', UNSEEN_WORD, 'Token not checked yet', 'Last backup not known here', 'Changes not counted', 'Connected · entry not found']),
   'error': Object.freeze(['Failed', 'Refused', 'Token refused']),
   // v4.11.1 (V-1 a): the neutral WAITING mark — work is there, nothing is
   // wrong. The caller's count form says it with countFirst: "1 person sent since".

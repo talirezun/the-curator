@@ -170,12 +170,67 @@ r = await call('GET', '/api/presence');
 ok(r.status === 200 && r.body.ok, 'presence 200', JSON.stringify(r.body).slice(0, 400));
 const codex = r.body.here.find((h) => h.id === 'codex');
 ok(codex && codex.kind === 'harness' && codex.inUseNow === true && codex.why === 'used', 'a harness used a minute ago: in use now', JSON.stringify(r.body.here));
-const chat = r.body.here.find((h) => h.kind === 'chat-app');
-ok(chat && chat.id === 'claude-desktop' && chat.label === 'Claude app', 'the Claude app is a chat-app row');
+// v4.13.0 (§1.4): the Claude app's CHAT is a sub-line of the Claude app's row,
+// never its own row and never a need (here: its Code tab is not used, so the
+// row is listed under Set up later, carrying the chat line).
+const chatRow = [...r.body.here, ...r.body.hereIdle].find((h) => h.id === 'claude-desktop');
+ok(!r.body.here.some((h) => h.kind === 'chat-app'), '★ v4.13.0: no chat-app row of its own');
+ok(chatRow && chatRow.label === 'Claude app' && chatRow.chat && typeof chatRow.chat.lastUsedAt === 'string' && chatRow.place === 'Code tab', '★ the chat rides the Claude app row as `chat`', JSON.stringify(chatRow));
+ok(r.body.hereIdle.some((h) => h.id === 'claude-desktop') && !r.body.here.some((h) => h.id === 'claude-desktop'), 'a chat alone never puts the Claude app in use (never a need)');
 ok(!r.body.here.some((h) => h.kind === 'harness' && h.id === 'claude-desktop'), 'a chat app is never a harness row');
 ok(r.body.others.every((o) => Array.isArray(o.saves) && !('setup' in o) && !('inUse' in o)), 'other computers carry saves only');
 ok(r.body.activity && r.body.activity.bucketMs === 3600000 && (r.body.activity.here.find((x) => x.id === 'codex') || {}).buckets?.reduce((a, b) => a + b, 0) === 1, 'the 24-h strip counts this computer’s calls');
 ok(r.body.logCovers && r.body.logCovers.full14d === false, 'a short log says it does not cover 14 days');
+
+section('§5 v4.13.0 presence: open now, the Claude app row, another computer as of its backup');
+{
+  const { appPath } = await import('../src/brain/paths.js');
+  const bs = await import('../src/brain/mcp-bridge-status.js');
+  const LS = 'Sat Dec  5 09:27:00 2026';
+  const lsMs = Date.parse(LS);
+  const PS = path.join(TMP, 'ps.txt');
+  writeFileSync(PS, [
+    `600 1 ${LS} /Applications/Antigravity.app/Contents/MacOS/Electron`,
+    `610 600 ${LS} /Applications/Antigravity.app/Contents/Resources/bin/language_server`,
+    `903 610 ${LS} node ${appPath('mcp', 'server.js')}`,
+  ].join('\n') + '\n');
+  process.env.CURATOR_TEST_BRIDGE_PS = PS;
+  bs.__clearOpenBridgesCache();
+  const t = Date.now();
+  writeFileSync(logPath, [
+    // Antigravity: OPEN (bridge alive, its session line), never called.
+    { ts: new Date(lsMs + 2000).toISOString(), ev: 'session', sid: 'cccccccccccc', client: 'other', pid: 903, app: 'antigravity' },
+    // The Claude app's Code tab: client other, parent app the Claude app, a call 2 min ago.
+    { ts: new Date(t - 300000).toISOString(), ev: 'session', sid: 'dddddddddddd', client: 'other', pid: 950, app: 'claude-desktop' },
+    { ts: new Date(t - 120000).toISOString(), tool: 'get_project_context', domain: 'projects', ok: true, refused: false, ms: 5, sid: 'dddddddddddd', project: 'curator' },
+    // …and its chat, an hour ago.
+    { ts: new Date(t - 3600000).toISOString(), ev: 'session', sid: 'eeeeeeeeeeee', client: 'claude-desktop', pid: 951, app: 'claude-desktop' },
+    { ts: new Date(t - 3500000).toISOString(), tool: 'search_wiki', domain: 'projects', ok: true, refused: false, ms: 5, sid: 'eeeeeeeeeeee' },
+  ].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  __clearUsageCache();
+  // Another computer: its file says when it last backed up and what was open.
+  const seenAt = new Date(t - 12 * 60000).toISOString();
+  writeFileSync(path.join(DOM, '.curator', 'computers', 'eeee05.json'), JSON.stringify({ v: 1, name: 'Mac mini', nameSource: 'default', platform: 'darwin', siblings: [], updatedAt: '2026-12-01T09:00:00.000Z', seenAt, open: ['antigravity', 'claude-code'], autoBackup: true }));
+  mod.invalidatePresence();
+  const p = await call('GET', '/api/presence');
+  ok(p.status === 200 && p.body.ok, 'presence 200', JSON.stringify(p.body).slice(0, 300));
+  const ag = p.body.here.find((h) => h.id === 'antigravity');
+  ok(ag && ag.state === 'open-now' && ag.openNow === true && ag.openSince === new Date(lsMs).toISOString() && ag.why === 'open', '★ an OPEN bridge puts its harness in `here`, state open-now (never Set up later)', JSON.stringify(ag));
+  ok(!p.body.hereIdle.some((h) => h.id === 'antigravity'), '…and never in hereIdle');
+  const app = p.body.here.find((h) => h.id === 'claude-desktop');
+  ok(app && app.label === 'Claude app' && app.place === 'Code tab' && app.state === 'in-use-now', '★ the Code tab (other under the Claude app) is the Claude app row, in use now, place Code tab', JSON.stringify(app));
+  ok(app && app.chat && Date.parse(app.chat.lastUsedAt) === t - 3500000, '…with its chat as a sub-line', JSON.stringify(app && app.chat));
+  ok(p.body.here.findIndex((h) => h.id === 'claude-desktop') < p.body.here.findIndex((h) => h.id === 'antigravity'), 'in use now is listed above open now');
+  ok(p.body.here.every((h) => ['in-use-now', 'open-now', 'used'].includes(h.state)) && p.body.hereIdle.every((h) => h.state === 'set-up-later'), 'every row carries its one state');
+  const mini = p.body.others.find((o) => o.key === 'install:eeee05') || p.body.others.find((o) => /Mac mini/.test(o.name));
+  if (!mini) console.log(JSON.stringify(p.body.others.map((o) => [o.key, o.name])));
+  ok(mini && mini.asOf === new Date(seenAt).toISOString() && mini.asOfKind === 'backup', '★ another computer is "as of its backup" — its file’s seenAt', JSON.stringify(mini));
+  ok(mini && JSON.stringify(mini.open) === JSON.stringify([{ harnessId: 'antigravity', label: 'Antigravity' }, { harnessId: 'claude-code', label: 'Claude Code' }]) && mini.autoBackup === true, '…with what was open there then and its automatic-backup setting', JSON.stringify(mini));
+  ok(!('live' in mini) && !('openNow' in mini) && !('state' in mini), '★ never live, never "open now" for another computer');
+  delete process.env.CURATOR_TEST_BRIDGE_PS;
+  bs.__clearOpenBridgesCache();
+}
+
 
 server.close();
 rmSync(TMP, { recursive: true, force: true });

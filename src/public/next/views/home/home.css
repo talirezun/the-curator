@@ -139,3 +139,50 @@
 .hm-backup-chip-word > svg { flex: none; color: var(--st-wait); }
 .hm-backup-chip[data-state="needs-you"] { border-color: var(--status-attn-border); }
 .hm-backup-chip[data-state="needs-you"] .hm-backup-chip-word > svg { color: var(--st-need); }
+
+/* ── v4.13.0 (m1) — who is working where, the snooze ─────────────────────── */
+/* A row's state on the right: ● in use now · ○ open now · used ‹age›. */
+.hm-pc-state { margin-left: auto; flex: none; display: inline-flex; }
+.hm-pc-used { color: var(--text-3); font-size: var(--text-xs); white-space: nowrap; }
+.hm-mk-open > svg { color: var(--text-2); }
+.hm-pc-sub { color: var(--text-3); }
+.hm-pc-auto { padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+.hm-pc-link-wait { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hm-pc-link-wait > svg { flex: none; color: var(--st-wait); }
+/* The legend: each live word once, with its meaning (quiet, one line). */
+.hm-pc-legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin: 0; padding: var(--space-5) var(--space-4) 0; border-top: 1px solid var(--border-subtle); color: var(--text-3); font-size: var(--text-xs); }
+.hm-pc-legend-item { display: inline-flex; align-items: center; gap: var(--space-2); }
+.hm-pc-legend-item > strong { color: var(--text-2); font-weight: 600; }
+.hm-pc-legend-item > svg { flex: none; color: var(--text-2); }
+/* Not now sits beside the row's one fix (a quiet press, never a second primary). */
+.hm-need-fix { display: inline-flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; justify-content: flex-end; }
+/* "2 snoozed · back Tue 8 Dec  ‹what›  Show" — under the list, dashed (a state, not a need). */
+.hm-snoozed {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-5);
+  margin: var(--space-4) 0 0; padding: var(--space-4) var(--space-8);
+  border: 1px dashed var(--border); border-radius: 8px; color: var(--text-3); font-size: var(--text-sm);
+}
+.hm-snoozed > svg { flex: none; }
+.hm-snoozed-count { color: var(--text-2); }
+.hm-snoozed-what { min-width: 0; overflow-wrap: anywhere; }
+.hm-snoozed-show { margin-left: auto; }
+/* The snoozed drawer's list is a STATE (grey), never the amber needs band. */
+.hm-needs-list.hm-snoozed-list { border-color: var(--border); background: transparent; box-shadow: none; }
+.hm-snoozed-list .hm-need { padding-left: var(--space-5); padding-right: var(--space-5); }
+/* Fluency (P7-12): the chip arrives with the status reading; it must not grow
+   the header line it sits in (an 11 px shift, measured in e2e-home), so its
+   extra height hangs outside the line box. */
+.hm-backup-chip { margin-block: -6px; }
+/* The automatic-backup words in the chip: a link to the ONE switch (Backup › Connection). */
+.hm-backup-auto { font-size: var(--text-sm); color: var(--text-3); white-space: nowrap; }
+/* v4.13.0 integration (fluency): with the automatic-backup words the chip no
+   longer fits the kit's 48rem status line, so it wrapped below the sentence
+   when it arrived (a 24 px shift, CLS 0.16 in e2e-home). Home's status line
+   takes the header's width: the chip stays on the sentence's line. */
+.hm-page p:has(> .hm-backup-chip) { max-width: none; }
+/* v4.13.0 fix round 1 (cold gate 5, p1): on a phone the chip is its own block
+   under the sentence — its negative margin (which keeps the 1440 line from
+   growing) made a wrapped chip overlap the headline at 375 px. */
+@media (max-width: 600px) {
+  .hm-backup-chip { display: flex; margin: var(--space-3) 0 0; border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
+}

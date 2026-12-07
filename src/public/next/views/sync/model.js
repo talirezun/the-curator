@@ -17,6 +17,7 @@
 //     minutes ago"): it is a cached reading, not a live one.
 
 import { fmtCount, fmtAgeSkew, fmtSize, withAge } from '../../shared/format.js';
+import { AUTO_BACKUP } from '../../shared/words.js';
 import { SEE_WHICH_FILES, SHOW_IN_FINDER, SHOW_IN_EXPLORER, COPY_THE_LIST, FIX_GARBLED_NAMES, SAVES_WAITING, SENT_SINCE_LAST_BACKUP } from '../../shared/verbs.js';
 
 /** The tab strip's id prefix (`synt-tab-now`, `synt-panel-now`). */
@@ -559,7 +560,7 @@ export function tokenMark(f, now) {
  * THE ROWS (Simple; Pro's Now). Changes only when there are changes; the
  * original files when there are any; Connection always.
  */
-export function backupRows(f, now, { pro = false } = {}) {
+export function backupRows(f, now, { pro = false, auto = null } = {}) {
   const rows = [];
   if (f.pending !== null && f.pending > 0) {
     const from = incomingFromWords(f);
@@ -581,6 +582,19 @@ export function backupRows(f, now, { pro = false } = {}) {
       meta: (o.bytes !== null ? fmtSize(o.bytes) + ' · ' : '') + 'only on ' + (f.thisName || 'this computer') + ' · a lost disk loses them',
       mark: { kind: 'off', word: 'Not in the backup' },
       link: BACKUP_VERBS.SEE_WHICH_FILES,
+      opens: true,
+    });
+  }
+  // Fix round 1 (cold gate 3): automatic backup is said on the page itself —
+  // its own row (On / Off / Paused, the one line), opening the switch.
+  if (auto && typeof auto.enabled === 'boolean') {
+    rows.push({
+      id: 'auto', icon: 'clock',
+      title: 'Automatic backup',
+      meta: auto.sub,
+      // Re-audit F6: a pause's reason is a sentence a person needs — said in full.
+      wrapMeta: !!auto.why,
+      mark: auto.paused ? { kind: 'needs-you', word: 'Paused' } : auto.enabled ? { kind: 'ready', word: 'On' } : { kind: 'off', word: 'Off' },
       opens: true,
     });
   }
@@ -732,4 +746,55 @@ export function connectionFacts(f, { pro = false } = {}) {
     { k: 'Token', v: 'saved on this computer only · GitHub does not say when it expires' },
     ...(names.length ? [{ k: 'Your computers', v: names.join(' · ') }] : []),
   ];
+}
+
+/**
+ * v4.13.0 (N-5, CONTRACT §1.7, §6-4 / §6-8) — THE AUTOMATIC-BACKUP SWITCH, in
+ * ONE place: this drawer (Simple and Pro). Off by default, this computer only,
+ * sends only. `a` is GET/PUT /api/sync/auto's answer, else the status
+ * reading's `auto` ({enabled, lastAt, lastOutcome}). null when neither says
+ * (an older server: no switch is drawn rather than a guessed one).
+ * A refused automatic backup is a QUIET state here ("paused · Back up now to
+ * decide"); it is never a need of its own (§6-8: only the existing C-10 rules).
+ */
+export const AUTO_BACKUP_WORDS = Object.freeze({
+  title: AUTO_BACKUP,
+  off: 'Off on this computer — every backup is a press of Back up now',
+  paused: 'Automatic backup paused · Back up now to decide',
+  failed: 'The last automatic backup failed · Back up now to see why',
+  sent: 'Last automatic backup sent changes',
+  nothing: 'Last automatic backup: nothing to send',
+  busy: 'Skipped while The Curator was busy · tries again in 15 min',
+  waitingFirst: 'On · the first automatic backup is within 15 min',
+});
+const AUTO_LAST = Object.freeze({ 'needs-you-deletions': 'paused', 'waiting-for-back-up-now': 'paused', failed: 'failed', sent: 'sent', nothing: 'nothing', 'skipped-busy': 'busy' });
+export function autoBackupModel(a, now = Date.now()) {
+  if (!a || typeof a !== 'object' || typeof a.enabled !== 'boolean') return null;
+  const last = a.last && typeof a.last === 'object' ? a.last : (a.lastOutcome ? { at: a.lastAt || null, outcome: a.lastOutcome } : null);
+  // The server's `paused` (P1: auto-backup.js — a deletion question, GitHub
+  // ahead, a refused token) is the authority: it holds until Back up now is
+  // pressed, whatever the last outcome reads (a refused token records
+  // 'failed' and is still a pause).
+  const kind = typeof a.paused === 'string' && a.paused ? 'paused' : last && AUTO_LAST[last.outcome] ? AUTO_LAST[last.outcome] : null;
+  const age = last && last.at ? fmtAgeSkew(last.at, now) : '';
+  let sub = AUTO_BACKUP_WORDS.off;
+  if (a.enabled) sub = kind ? AUTO_BACKUP_WORDS[kind] + (age && (kind === 'sent' || kind === 'nothing') ? ' · ' + age : '') : AUTO_BACKUP_WORDS.waitingFirst;
+  // A5 (never-hide): a pause says WHY in Simple — the refusal's own sentence.
+  const why = kind === 'paused' && typeof a.pausedWhy === 'string' && a.pausedWhy.trim() ? a.pausedWhy.trim() : '';
+  if (a.enabled && why) sub = 'Automatic backup paused — ' + why;
+  return { enabled: a.enabled, sub, paused: a.enabled && (kind === 'paused' || kind === 'failed'), why };
+}
+
+/**
+ * Re-audit F6 (an outcome is never hidden): when Back up now renamed the
+ * backup's branch to main (sync.js healLegacyBranch: `healedBranch` on the
+ * result, the pull half's or the push half's), the outcome says so in one
+ * plain line after its own sentence.
+ */
+export const HEALED_WORDS = 'Your backup’s branch was renamed to main so it can send again.';
+export function withHealedLine(text, data) {
+  const d = data && typeof data === 'object' ? data : {};
+  const healed = d.healedBranch || (d.pullResult && d.pullResult.healedBranch) || (d.pushResult && d.pushResult.healedBranch);
+  const t = String(text || '');
+  return healed && !t.includes(HEALED_WORDS) ? (t ? t + ' ' : '') + HEALED_WORDS : t;
 }

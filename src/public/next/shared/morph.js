@@ -157,7 +157,31 @@ function syncChildren(parent, nextParent, keyOf, active) {
 function syncElement(live, next, keyOf, active) {
   syncAttributes(live, next);
   syncFormValue(live, next, active);
+  // AN OWNED SUBTREE IS NOT OURS TO PATCH (v4.13.0). A widget that draws and
+  // keeps its own nodes (What they read, mounted by views/memory.js) sits in
+  // an element marked `data-morph-owned` on BOTH sides: its attributes follow
+  // the composed markup, its children are the widget's and are left alone.
+  if (live.hasAttribute(OWNED) && next.hasAttribute(OWNED)) return;
   syncChildren(live, next, keyOf, active);
+}
+
+const OWNED = 'data-morph-owned';
+
+/** isEqualNode, except that the children of an element marked OWNED on both
+ *  sides are not compared (they belong to the widget, not to the markup). */
+function equalOwned(a, b) {
+  if (a.nodeType !== b.nodeType) return false;
+  if (a.nodeType !== ELEMENT) return a.isEqualNode(b);
+  if (a.namespaceURI !== b.namespaceURI || a.localName !== b.localName || a.prefix !== b.prefix) return false;
+  if (a.attributes.length !== b.attributes.length) return false;
+  for (const attr of Array.from(a.attributes)) {
+    if (b.getAttributeNS(attr.namespaceURI, attr.localName) !== attr.value) return false;
+  }
+  if (a.hasAttribute(OWNED) && b.hasAttribute(OWNED)) return true;
+  const ak = a.childNodes; const bk = b.childNodes;
+  if (ak.length !== bk.length) return false;
+  for (let i = 0; i < ak.length; i++) if (!equalOwned(ak[i], bk[i])) return false;
+  return true;
 }
 
 /**
@@ -184,5 +208,8 @@ export function patchInPlace(live, next, opts = {}) {
     if (waiting.disabled) live.__morphWaiting = waiting;
     else if (doc.activeElement !== waiting) waiting.focus({ preventScroll: true });
   }
-  return live.isEqualNode(next);
+  // Only a tree that holds an owned subtree takes the slower walk; every other
+  // caller (Wiki health, the domain page) is compared exactly as before.
+  return typeof live.querySelector === 'function' && live.querySelector('[' + OWNED + ']')
+    ? equalOwned(live, next) : live.isEqualNode(next);
 }

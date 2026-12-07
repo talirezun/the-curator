@@ -49,7 +49,7 @@ Each row links straight to that section.
 | 6. Starting and quitting | Launching, closing, restarting the app | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6-starting-and-quitting |
 | 6b. The menu bar icon (Mac app) | The optional macOS menu bar readout | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6b-the-menu-bar-icon-mac-app |
 | 7. Finding your way around | The left rail and screens | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7-finding-your-way-around |
-| 7. Projects — what the screen shows | A project's header, its tabs (Next session, Agent harnesses, What they read), Connect an agent harness | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows |
+| 7. Projects — what the screen shows | A project's header, its tabs (Handoffs, Agent harnesses, What they read), Connect an agent harness | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows |
 | 7c. Simple and Pro | The Pro switch: two layouts of one data model, and what is never Pro-only | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7c-simple-and-pro |
 | 8. Ingest a source | Adding a PDF or article | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#8-ingest-a-source |
 | 8. What ingest keeps from a document full of numbers or technical detail | Key Facts, the one-time re-reading, model choice, limits, domain or Documents | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-ingest-keeps-from-a-document-full-of-numbers-or-technical-detail |

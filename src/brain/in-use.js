@@ -3,7 +3,8 @@
  * THIS computer? ONE pure function, no I/O. It decides what reads as ◆ (needs
  * you) and what goes to the quiet "Set up later" row — never what is hidden.
  *
- *   inUse = used here within 14 days (a tool call in the usage log)
+ *   inUse = OPEN now (v4.13.0: its connection to The Curator is running here)
+ *        || used here within 14 days (a tool call in the usage log)
  *        || saved THIS project from here within 30 days
  *        || added here through the app (setupTools)
  *   why   = the first true clause, in that order.
@@ -56,8 +57,31 @@ export function isChatAppClient(client) {
 }
 
 /**
- * Raw usage-log records → sessions `{ sid, client, firstAt, lastAt, projects, saveAts }`
- * (ms). Pure. Tool lines carry {ts, tool, sid, project}; a session line {ev:'session', sid, client}.
+ * v4.13.0 (N-6): the Claude app's agent row. Its CHAT reports `claude-desktop`
+ * as its client (a chat app, never a harness); its Code tab reports a name not
+ * yet observed (`other`) from a bridge whose PARENT APP is the Claude app — so
+ * `app: claude-desktop` with a non-chat client is this row.
+ */
+export const CLAUDE_APP_ROW = 'claude-desktop';
+export const CLAUDE_CODE_ROW = 'claude-code';
+
+/**
+ * Steps 1–2 of the attribution order (CONTRACT §1.3), from a client label and
+ * the bridge's parent `app` (both already allow-listed): (1) a canonical
+ * client → its harness (the chat → null, never a harness); (2) the parent app
+ * → its row (`claude-desktop` = the Claude app row); `other`/absent → null.
+ */
+export function harnessOfClientApp(client, app) {
+  if (isChatAppClient(client)) return null;
+  const direct = harnessOfClient(client);
+  if (direct) return direct;
+  if (typeof app === 'string' && app && app !== 'other') return app;
+  return null;
+}
+
+/**
+ * Raw usage-log records → sessions `{ sid, client, app, pid, firstAt, lastAt, projects, saveAts }`
+ * (ms). Pure. Tool lines carry {ts, tool, sid, project}; a session line {ev:'session', sid, client, app}.
  */
 export function sessionsFromUsage(records) {
   const list = Array.isArray(records) ? records : (records && records.records) || [];
@@ -67,9 +91,11 @@ export function sessionsFromUsage(records) {
     const at = Date.parse(r.ts);
     if (!Number.isFinite(at)) continue;
     let s = by.get(r.sid);
-    if (!s) { s = { sid: r.sid, client: null, firstAt: at, lastAt: at, projects: new Set(), saveAts: [], calls: 0 }; by.set(r.sid, s); }
+    if (!s) { s = { sid: r.sid, client: null, app: null, pid: null, firstAt: at, lastAt: at, projects: new Set(), saveAts: [], calls: 0 }; by.set(r.sid, s); }
     if (r.ev === 'session') {
       if (typeof r.client === 'string' && r.client) s.client = r.client;
+      if (typeof r.app === 'string' && r.app) s.app = r.app;
+      if (Number.isInteger(r.pid)) s.pid = r.pid;
       continue;
     }
     if (typeof r.tool !== 'string') continue;
@@ -82,13 +108,17 @@ export function sessionsFromUsage(records) {
   return [...by.values()].filter((s) => s.calls > 0).map((s) => ({ ...s, projects: [...s.projects] }));
 }
 
-/** The harness a session is attributed to on this computer (display only), or null. */
+/**
+ * The harness a session is attributed to on this computer (display only), or
+ * null. THE ORDER (CONTRACT §1.3): (1) its canonical client; (2) its bridge's
+ * parent app; (3) a save made here within ±2 s of one of its save calls.
+ */
 export function harnessOfSession(session, savesHereAnyProject = []) {
   if (!session) return null;
   if (isChatAppClient(session.client)) return null;
-  const direct = harnessOfClient(session.client);
-  if (direct) return direct;
-  // `other` / null: a save made here within ±2 s of one of its save calls names it.
+  const byClientOrApp = harnessOfClientApp(session.client, session.app);
+  if (byClientOrApp) return byClientOrApp;
+  // `other` / null and no app: a save made here within ±2 s of one of its save calls names it.
   for (const t of session.saveAts || []) {
     for (const sv of savesHereAnyProject || []) {
       const at = typeof sv.at === 'number' ? sv.at : Date.parse(sv.at);
@@ -98,12 +128,61 @@ export function harnessOfSession(session, savesHereAnyProject = []) {
   return null;
 }
 
+/**
+ * §6-2 (SETTLED): the ROW a save from THIS computer is credited to. Only a
+ * save the journal names `claude-code` can belong to either Claude row (the
+ * Claude app's Code tab and the Claude Code CLI both write `claude-code`);
+ * every other save keeps its harness. For a `claude-code` save:
+ *   (a) a session of this computer's log with a save call within ±2 s of it,
+ *       attributed by client/app to one of the two rows → that row;
+ *   (b) else the row whose bridge from this computer was seen most recently
+ *       BEFORE the save (by client/app) → that row;
+ *   (c) else the row that is connected here (both connected → the Claude app,
+ *       the place the owner works; neither → Claude Code, the journal's word).
+ * Never both. Pure; `connected` lists the row ids set up on this computer.
+ */
+export function rowOfSave(save, { sessions = [], connected = [] } = {}) {
+  const h = save && typeof save.harnessId === 'string' ? save.harnessId : null;
+  if (h !== CLAUDE_CODE_ROW) return h;
+  const at = typeof save.at === 'number' ? save.at : Date.parse(save.at);
+  const rows = new Set([CLAUDE_CODE_ROW, CLAUDE_APP_ROW]);
+  if (Number.isFinite(at)) {
+    for (const s of sessions || []) {
+      const r = harnessOfClientApp(s.client, s.app);
+      if (!rows.has(r)) continue;
+      if ((s.saveAts || []).some((t) => Math.abs(t - at) <= SAME_SESSION_SLACK_MS)) return r;
+    }
+    let best = null;
+    let bestAt = -Infinity;
+    for (const s of sessions || []) {
+      const r = harnessOfClientApp(s.client, s.app);
+      if (!rows.has(r) || !Number.isFinite(s.firstAt) || s.firstAt > at) continue;
+      if (s.firstAt > bestAt) { best = r; bestAt = s.firstAt; }
+    }
+    if (best) return best;
+  }
+  const c = new Set(Array.isArray(connected) ? connected : []);
+  if (c.has(CLAUDE_APP_ROW)) return CLAUDE_APP_ROW;
+  return CLAUDE_CODE_ROW;
+}
+
+/** `rowOfSave` over a list: each save gains `rowId` (its harnessId re-credited). */
+export function attributeSaves(saves, opts = {}) {
+  return (saves || []).map((sv) => ({ ...sv, rowId: rowOfSave(sv, opts) }));
+}
+
 const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
 
 /**
- * @returns {{ inUse, why, inUseNow, lastUsedAt, lastSavedAt }}
+ * @param openBridges  the open-bridges reading's `bridges` ([{harnessId, startedAt}])
+ * @returns {{ inUse, why, inUseNow, openNow, openSince, lastUsedAt, lastSavedAt }}
+ *
+ * v4.13.0 (owner's gate amendment to C-3): an OPEN connection counts as in
+ * use. `why` = the first true clause in the order open → used → saved → added.
+ * A save counts for the row it is credited to (`rowId` when present —
+ * attributeSaves — else its harnessId).
  */
-export function inUseOf({ harnessId, project = null, now, sessions = [], savesHere = [], savesHereAnyProject = [], addedTools = [] } = {}) {
+export function inUseOf({ harnessId, project = null, now, sessions = [], savesHere = [], savesHereAnyProject = [], addedTools = [], openBridges = [] } = {}) {
   const nowMs = typeof now === 'number' ? now : Date.now();
   let lastUsed = -Infinity;
   for (const s of sessions || []) {
@@ -112,21 +191,44 @@ export function inUseOf({ harnessId, project = null, now, sessions = [], savesHe
   }
   let lastSaved = -Infinity;
   for (const sv of savesHere || []) {
-    if (sv.harnessId !== harnessId) continue;
+    const row = typeof sv.rowId === 'string' ? sv.rowId : sv.harnessId;
+    if (row !== harnessId) continue;
     const at = typeof sv.at === 'number' ? sv.at : Date.parse(sv.at);
     if (Number.isFinite(at) && at > lastSaved) lastSaved = at;
   }
+  let openSince = Infinity;
+  for (const b of Array.isArray(openBridges) ? openBridges : []) {
+    if (!b || b.harnessId !== harnessId) continue;
+    const t = Date.parse(b.startedAt);
+    openSince = Math.min(openSince, Number.isFinite(t) ? t : nowMs);
+  }
+  const openNow = Number.isFinite(openSince);
   const used = Number.isFinite(lastUsed) && nowMs - lastUsed <= USED_WINDOW_MS;
   const saved = Number.isFinite(lastSaved) && nowMs - lastSaved <= SAVED_WINDOW_MS;
   const added = Array.isArray(addedTools) && addedTools.includes(harnessId);
-  const why = used ? 'used' : saved ? 'saved' : added ? 'added' : null;
+  const why = openNow ? 'open' : used ? 'used' : saved ? 'saved' : added ? 'added' : null;
   return {
     inUse: why !== null,
     why,
     inUseNow: Number.isFinite(lastUsed) && nowMs - lastUsed <= IN_USE_NOW_MS,
+    openNow,
+    openSince: openNow ? iso(openSince) : null,
     lastUsedAt: Number.isFinite(lastUsed) ? iso(lastUsed) : null,
     lastSavedAt: Number.isFinite(lastSaved) ? iso(lastSaved) : null,
   };
+}
+
+/**
+ * The ONE display state of a harness on this computer (CONTRACT §1.3), from an
+ * inUseOf answer: 'in-use-now' (a call in the last 10 min) › 'open-now' (its
+ * connection is running) › 'used' (in use by the C-3 rule) › 'set-up-later'.
+ */
+export function presenceState(u) {
+  if (!u) return 'set-up-later';
+  if (u.inUseNow) return 'in-use-now';
+  if (u.openNow) return 'open-now';
+  if (u.inUse) return 'used';
+  return 'set-up-later';
 }
 
 /** Saves from this project's scope index made by THIS computer's machine ids: [{at, harnessId}]. */

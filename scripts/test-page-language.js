@@ -583,7 +583,7 @@ const GRID = {
   const rt = altText(relayFull);
   // RE-POINTED (6.1 fix round, S2): a note never "resumes" (that is a
   // harness's state on a computer); the latest is the note the next session opens.
-  ok(/Latest save: Claude Code on This Mac, 8 min ago — the note the next session opens\./.test(rt) && !/resumes/.test(rt), 'relay: the latest is DERIVED (newest save in the chain) and said — the note the next session opens', rt);
+  ok(/Latest save: Claude Code on This Mac, 8 min ago — the handoff the next agent continues from\./.test(rt) && !/resumes/.test(rt), 'relay: the latest is DERIVED (newest save in the chain) and said — the handoff the next agent continues from', rt);
   ok(/3 saves in the chain/.test(rt) && /Codex on Studio Mini, 2 days ago/.test(rt) && /Claude Code on This Mac, 3 days ago/.test(rt), 'relay: every save in the chain, with harness, computer and age');
   ok(/Needs you: Antigravity on Studio Mini saved outside the chain, 1 day ago \(saved as “main”\)/.test(rt), 'relay: the save outside the chain is said as needs-you with why');
   ok(/At least 1 save/.test(altText(relay({ now: NOW, partial: true, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - H, harness: 'CC', harnessName: 'Claude Code' }] }))), 'relay: a partial read says "at least"');
@@ -1142,6 +1142,19 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
   const PM = await import('../src/public/next/views/projects/model.js');
   const PP = await import('../src/public/next/views/projects/page.js');
   const SS = await import('../src/public/next/views/setup-step.js');
+  // Retired v4.13.0 (What they read → read-wire.js): PP.kitPanel and PM.readBarModel, deleted with the old tab; the kit tab is P4's
+  // whatTheyReadHtml over read-model (read-page.js imports listbox/markdown, which import app.js: stubbed as test-what-they-read does).
+  const { register } = await import('node:module');
+  const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
+  register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
+  const RM = await import('../src/public/next/views/projects/read-model.js');
+  const RP = await import('../src/public/next/views/projects/read-page.js');
+  const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
+    meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'standing brief', tokens: 1300 }] } };
+  const KIT_READ = { ok: true, project: 'harbor-api', domain: 'software', readonly: false, brief: { present: true, text: '# harbor-api\n', bytes: 120 },
+    foundations: { budgetBytes: 204800, totalBytes: 300, documents: [{ slug: 'architecture.md', title: 'Architecture', bytes: 300, readFirst: true, atStart: 'read-first', source: { kind: 'curator' } }] },
+    knowledgeDomains: ['software'] };
+  const kitTab = (pro) => RP.whatTheyReadHtml({ picture: RM.pictureModel({ ss: KIT_SS, pro }), rows: RM.rowsModel({ read: KIT_READ, ss: KIT_SS, pro }) });
   const fx = (n) => JSON.parse(readFileSync(path.join(ROOT, 'scripts/fixtures/agents-setup', n + '.json'), 'utf8'));
   const MW = { machineWord: 'Mac' };
   const ago = (ms) => new Date(Date.now() - ms).toISOString();
@@ -1160,8 +1173,7 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     const files = PM.instructionFiles(data);
     const panel = tab === 'agents'
       ? PP.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: PM.stepsTableModel(data, { ...MW, pro }), files, filesNeed: files.some((f) => f.kind === 'needs-you'), notices: [] })
-      : tab === 'kit' ? PP.kitPanel({ pro, notices: [], brief: { meta: 'b' }, documents: { meta: 'd' }, knowledge: { meta: 'k' }, budget: { meta: 'r' },
-        bar: PM.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 1300 }] }, { pro }) })
+      : tab === 'kit' ? kitTab(pro)
         : PP.nowPanel({ pro, hasSave: true, notices: [], needs, primary: PM.primaryByState({ hasSave: true, needs: needs.length }),
           note: { title: 'Checkout flow', by: 'Claude Code · this Mac · 27 min ago', mono: 'CC', line: 'Cart is done.', counts: ['2 next steps'] },
           picks: PM.harnessPicks(data, { ...MW, pro }), picksLabel: 'Picks it up on this Mac', others: PM.earlierNotes(READ.scopes, READ.scopes[0], {}), history: { line: '2 saves in 30 days' } });
@@ -1207,7 +1219,7 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     ok(!/How this works|Learn more/.test(text(html)), m + ': no "How this works" / "Learn more" word marks');
     ok(!/Connect an agent(?! harness)/.test(text(html)) && /Connect an agent harness/.test(text(html)), m + ': "Connect an agent harness", never a bare "Connect an agent" button');
     const strip =html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000);
-    ok(/Next session/.test(text(strip)) && /Agent harnesses/.test(text(strip)) && /What they read/.test(text(strip)) && !/>Agents</.test(html) && !/Starting kit/.test(text(html)), m + ': the tabs are Next session · Agent harnesses · What they read');
+    ok(/Handoffs/.test(text(strip)) && /Agent harnesses/.test(text(strip)) && /What they read/.test(text(strip)) && !/>Agents</.test(html) && !/Starting kit/.test(text(html)), m + ': the tabs are Handoffs · Agent harnesses · What they read (v4.13.0 N-9)');
   }
 }
 
@@ -1224,6 +1236,58 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     'each line fits inside its node box (width at 6.4 px a character, and height)', JSON.stringify({ box: bx && bx.slice(1), caps: caps.map((c) => [c[1], c[2], c[3].length]) }));
   const short = flowDiagram({ nodes: [{ id: 'a', col: 0, row: 0, title: 'A', icon: 'domain', sub: 'reads it' }], edges: [] });
   ok(/height="60"/.test(short) && (short.match(/kit-viz-t-cap/g) || []).length === 1, 'control: a short line stays one line in a 60 px box');
+}
+
+
+section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words, verbatim');
+{
+  const W = await import('../src/public/next/shared/words.js');
+  const want = {
+    HANDOFF: 'handoff', LATEST_HANDOFF: 'Latest handoff', HANDOFFS_TAB: 'Handoffs', HANDOFFS_WEEK: 'Handoffs · last 7 days',
+    OLDER_HANDOFFS: 'Older handoffs', EARLIER_WORK: 'Earlier work', EVERY_SAVE: 'Every save', SAVE: 'save', OPEN_NOW: 'open now', IN_USE_NOW: 'in use now',
+    USED: 'used', SET_UP_LATER: 'Set up later', NOT_NOW: 'Not now · back in 3 days',
+    AUTO_BACKUP: 'Back up automatically while The Curator is open · every 15 min · sends only',
+    WHO_CAN_CONTINUE: 'Who can continue on this computer', ASK_AGENT_DRAFT: 'Ask your agent to draft them',
+    FIT_TO_BUDGET: 'Fit them to the budget', ADD_A_DOCUMENT: 'Add a document…', ADD_A_BRAIN: 'Add a brain…',
+    BRAINS_ROW: 'Your brain and Team’s brain', FOUNDATIONAL: 'Foundational documents',
+  };
+  for (const [k, v] of Object.entries(want)) ok(W[k] === v, `words.js ${k} = "${v}"`, W[k]);
+  ok(W.SNOOZED(2, 'Tue 8 Dec') === '2 snoozed · back Tue 8 Dec', 'SNOOZED(n, day)', W.SNOOZED(2, 'Tue 8 Dec'));
+  ok(W.AS_OF_BACKUP('12 min ago') === 'as of its backup 12 min ago', 'AS_OF_BACKUP(age)', W.AS_OF_BACKUP('12 min ago'));
+  ok(Array.isArray(W.RETIRED_AGENTS_WORDS) && ['note', 'session', 'Next session', 'Recent sessions', 'Past sessions', 'stream', 'run', 'Knowledge',
+    'Copy the drafting request', 'Suggest a reading plan'].every((w) => W.RETIRED_AGENTS_WORDS.includes(w)), 'the retired words are listed for the stale-word scans');
+  // The words themselves are page words: no retired word inside any of them.
+  const all = Object.values(want).join(' | ');
+  ok(!/\bnote\b|\bsession\b|\bstream\b/i.test(all), 'no retired word hides inside the new words', all);
+}
+
+// ═══ §13 (v4.13.0 fix round, audit F6) — the retired words in the SOURCE of every
+// Agents' brain and Home screen ════════════════════════════════════════════════
+// The world e2e scans what it draws; empty states, errors and refusals are not
+// in that world, so this scans every sentence literal (a quoted string with a
+// space in it) of the screens' files for note / session / Next session /
+// Recent or Past sessions / "Domains → Projects". Markup literals (class and
+// role attributes, selectors) are not words on screen and are skipped.
+{
+  console.log('\n§13 retired words in the sentences of the Agents’ brain and Home source');
+  const FILES = ['views/memory.js', 'views/projects/model.js', 'views/projects/page.js', 'views/projects/read-model.js', 'views/projects/read-page.js',
+    'views/projects/read-wire.js', 'views/home/model.js', 'views/home/page.js', 'views/home.js', 'views/setup-step.js', 'views/ws-delete.js'];
+  const RETIRED = /\b(notes?|sessions?)\b|Next session|Recent sessions|Past sessions|Domains → Projects/;
+  // An old component default that page.js rewrites on its way out (not shown).
+  const REWRITTEN = new Set(['Open the latest note: ']);
+  const hits = [];
+  for (const f of FILES) {
+    const src = readFileSync(path.join(NEXT, f), 'utf8');
+    const lines = src.split('\n');
+    for (const m of src.matchAll(/'((?:[^'\\\n]|\\.)*)'/g)) {
+      const t = m[1];
+      if (!/\s/.test(t) || !/[A-Za-z]{3}/.test(t) || /[<\[]|class=|role=|^\s*[.#]/.test(t) || REWRITTEN.has(t)) continue;
+      const line = src.slice(0, m.index).split('\n').length;
+      if (/^\s*(\/\/|\*)/.test(lines[line - 1])) continue;
+      if (RETIRED.test(t)) hits.push(f + ':' + line + ' “' + t.slice(0, 80) + '”');
+    }
+  }
+  ok(hits.length === 0, 'no sentence in the Agents’ brain or Home source says note, session, Next session or Domains → Projects (' + FILES.length + ' files)', hits.join(' | '));
 }
 
 console.log('\n' + '─'.repeat(60));

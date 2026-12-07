@@ -739,7 +739,7 @@ section('§8  `via` — the one optional key, the literal, and the session gate'
   eq(usage.LINE_KEYS_ALWAYS.join(','), 'ts,tool,domain,ok,refused,ms,sid',
     'LINE_KEYS_ALWAYS is the seven every tool line carries');
   eq(usage.LINE_KEYS_OPTIONAL.join(','), 'project,via', 'and the two optional ones are named apart');
-  eq(usage.SESSION_LINE_KEYS.join(','), 'ts,ev,sid,client,via,pid,v,tsig', 'a session line has its own eight (v3.88.0: + pid, v, tsig)');
+  eq(usage.SESSION_LINE_KEYS.join(','), 'ts,ev,sid,client,via,pid,v,tsig,app', 'a session line has its own nine (v3.88.0: + pid, v, tsig; v4.13.0: + app, a NAMED widening, CONTRACT §1.1)');
   eq(usage.VIA_SELF_TEST, 'self-test', 'the literal is "self-test"');
   eq(usage.VIA_ENV_VAR, 'CURATOR_MCP_VIA', 'the environment variable is CURATOR_MCP_VIA');
 
@@ -1746,6 +1746,187 @@ section('§14  v3.66.0 — count7dAgent, summariseSessionsByProject, the union r
   }
 
   eq(fp(), fpBefore, 'real credential files unchanged (sha256 + size + existence)');
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('§15  v4.13.0 — `app` on the session line: allow-listed, bounded, never read by mcp/');
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const harnessIds = (await import('../src/brain/harness-adapters.js')).listHarnesses();
+  const bs = await import('../src/brain/mcp-bridge-status.js');
+  // ── the line ──
+  const withApp = JSON.parse(usage.buildSessionLine({ sid: '0123456789ab', client: 'claude-code', pid: 42, app: 'antigravity' }, 'T'));
+  eq(withApp.app, 'antigravity', 'an allow-listed adapter id is written as `app`');
+  eq(Object.keys(withApp).join(','), 'ts,ev,sid,client,pid,app', '…last, in SESSION_LINE_KEYS order');
+  eq(JSON.parse(usage.buildSessionLine({ sid: '0123456789ab', app: 'other' }, 'T')).app, 'other', '`other` is the one non-adapter value');
+  ok(!('app' in JSON.parse(usage.buildSessionLine({ sid: '0123456789ab' }, 'T'))), 'no app → the key is ABSENT (not determined), never `other`');
+  // ★ THE ALLOW-LIST: a raw process name, a path, a bundle, an argv token,
+  // a near-miss or an over-long value never reaches the line.
+  for (const raw of ['Antigravity.app', '/Applications/Claude.app/Contents/MacOS/Claude', 'Claude', 'claude', 'Claude Desktop',
+    'language_server', 'claude-desktop-helper', 'x'.repeat(25), 'ANTIGRAVITY', '', 42, null, {}, ['cursor']]) {
+    const rec = JSON.parse(usage.buildSessionLine({ sid: '0123456789ab', app: raw }, 'T'));
+    ok(!('app' in rec), `★ app ${JSON.stringify(raw).slice(0, 30)} is DROPPED (not an adapter id)`);
+  }
+  // DUMB CROSS-CHECK: every adapter id is accepted and fits the bound.
+  for (const id of harnessIds) {
+    ok(id.length <= usage.BRIDGE_APP_MAX && usage.normaliseBridgeApp(id) === id, `adapter id "${id}" is accepted and ≤ ${usage.BRIDGE_APP_MAX} chars`);
+  }
+  // The process identity carries it once set (the bridge's own seam).
+  usage.setSessionApp('cursor');
+  eq(JSON.parse(usage.buildSessionLine({ sid: '0123456789ab' }, 'T')).app, 'cursor', 'setSessionApp → the next session line carries it');
+  usage.setSessionApp('/bin/zsh');
+  eq(JSON.parse(usage.buildSessionLine({ sid: '0123456789ab' }, 'T')).app, 'cursor', '…and a raw value given later is ignored, never written');
+  usage.__resetSessionIdentity();
+  // ── the byte proof ──
+  const widest = usage.buildSessionLine({
+    sid: '0123456789ab', client: undefined, via: 'self-test', pid: usage.BRIDGE_PID_MAX, v: '999.999.999', tsig: 'ffffffff', app: 'other',
+  }, '2026-09-18T12:34:56.789Z').replace('"ev":"session"', `"ev":"session","client":"${'y'.repeat(32)}"`)
+    .replace('"app":"other"', `"app":"${'z'.repeat(usage.BRIDGE_APP_MAX)}"`);
+  eq(Buffer.byteLength(widest, 'utf8'), 215, `the widest session line with \`app\` is 215 bytes (got ${Buffer.byteLength(widest, 'utf8')})`);
+  ok(Buffer.byteLength(widest, 'utf8') + 291 + 2 < 512, '…and the coupled first write stays under the 512-byte PIPE_BUF floor');
+  ok(Buffer.byteLength(widest, 'utf8') < usage.MAX_LINE_BYTES, '…under MAX_LINE_BYTES');
+  // ── read side: a hand-edited raw app is dropped on read too ──
+  {
+    clearLog();
+    const L = LOG;
+    writeFileSync(L, [
+      JSON.stringify({ ts: new Date().toISOString(), ev: 'session', sid: 'aaaaaaaaaaaa', client: 'other', pid: 10, app: 'antigravity' }),
+      JSON.stringify({ ts: new Date().toISOString(), ev: 'session', sid: 'bbbbbbbbbbbb', client: 'other', pid: 11, app: '/Applications/Evil.app' }),
+    ].join('\n') + '\n', 'utf8');
+    usage.__clearUsageCache();
+    const rd = await usage.readUsageLines();
+    const byS = new Map((rd.records || []).map((r) => [r.sid, r]));
+    eq(byS.get('aaaaaaaaaaaa')?.app, 'antigravity', 'a well-formed `app` is read back');
+    eq(byS.get('bbbbbbbbbbbb')?.app, null, '★ a hand-edited raw `app` is null on read (the allow-list runs on read)');
+    clearLog();
+  }
+  // ── detectOwnApp over a STUB process table (never the real list) ──
+  const T0 = 'Fri Sep 18 10:10:34 2026';
+  const table = (rows) => rows.map(([pid, ppid, cmd]) => `${pid} ${ppid} ${T0} ${cmd}`).join('\n') + '\n';
+  const stubExec = (text) => (file, args, opts, cb) => { stubCalls.push([file, args]); cb(null, text); };
+  let stubCalls = [];
+  const SERVER = '/x/app/mcp/server.js';
+  const cases = [
+    ['Claude.app', table([[500, 1, '/Applications/Claude.app/Contents/MacOS/Claude'], [510, 500, '/Applications/Claude.app/Contents/Helpers/disclaimer'], [900, 510, `node ${SERVER}`]]), 'claude-desktop'],
+    ['Antigravity.app', table([[600, 1, '/Applications/Antigravity.app/Contents/MacOS/Electron'], [610, 600, '/Applications/Antigravity.app/Contents/Resources/bin/language_server'], [900, 610, `node ${SERVER}`]]), 'antigravity'],
+    ['claude CLI in a terminal', table([[700, 1, '/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal'], [710, 700, '-zsh'], [720, 710, 'claude'], [900, 720, `node ${SERVER}`]]), 'claude-code'],
+    ['an unknown bundle', table([[800, 1, '/Applications/Mystery.app/Contents/MacOS/Mystery'], [900, 800, `node ${SERVER}`]]), 'other'],
+    ['launchd only', table([[900, 1, `node ${SERVER}`]]), 'other'],
+    ['The Curator (self-test)', table([[300, 1, '/Applications/The Curator.app/Contents/MacOS/The Curator'], [900, 300, `node ${SERVER}`]]), undefined],
+    ['a broken chain', table([[900, 4242, `node ${SERVER}`]]), undefined],
+    ['own pid absent', table([[1, 0, 'launchd']]), undefined],
+  ];
+  for (const [name, text, want] of cases) {
+    stubCalls = [];
+    const got = await bs.detectOwnApp({ platform: 'darwin', pid: 900, env: {}, execFile: stubExec(text) });
+    eq(got, want, `detectOwnApp: ${name} → ${want === undefined ? 'absent' : want}`);
+    ok(stubCalls.length === 1 && stubCalls[0][0] === 'ps' && Array.isArray(stubCalls[0][1]), '…one argv-only `ps` read');
+  }
+  eq(await bs.detectOwnApp({ platform: 'darwin', pid: 900, env: { CURATOR_MCP_VIA: 'self-test' }, execFile: stubExec(cases[0][1]) }), undefined,
+    '★ the app’s self-test (via: self-test) never carries an app');
+  eq(await bs.detectOwnApp({ platform: 'darwin', pid: 900, env: {}, execFile: (f, a, o, cb) => cb(new Error('boom'), '') }), undefined,
+    'a failed listing → absent, never `other`');
+  {
+    const t1 = Date.now();
+    const got = await bs.detectOwnApp({ platform: 'darwin', pid: 900, env: {}, timeoutMs: 150, execFile: () => { /* never answers */ } });
+    eq(got, undefined, 'a listing that never answers → absent');
+    ok(Date.now() - t1 < 2000, `…after the bound, not forever (${Date.now() - t1} ms)`);
+  }
+  // ── LINUX: procps `ps -eo pid=,ppid=,lstart=,args=` output (lstart pads a
+  // one-digit day with TWO spaces), GUI apps by executable base name, CLIs by
+  // argv — never by a macOS bundle path. Captured shape, synthetic paths.
+  const T0L = 'Sun Dec  6 18:44:06 2026';
+  const tableL = (rows) => rows.map(([pid, ppid, cmd]) => `${String(pid).padStart(7)} ${String(ppid).padStart(7)} ${T0L} ${cmd}`).join('\n') + '\n';
+  const linuxCases = [
+    ['Antigravity (deb install)', tableL([[600, 1, '/usr/share/antigravity/antigravity'], [610, 600, '/usr/share/antigravity/antigravity --type=utility --utility-sub-type=node.mojom.NodeService'], [900, 610, `node ${SERVER}`]]), 'antigravity'],
+    ['Cursor AppImage', tableL([[600, 1, '/tmp/.mount_Cursor/cursor --no-sandbox'], [900, 600, `node ${SERVER}`]]), 'cursor'],
+    ['claude CLI in a terminal', tableL([[700, 1, '/usr/libexec/gnome-terminal-server'], [710, 700, 'bash'], [720, 710, 'claude'], [900, 720, `node ${SERVER}`]]), 'claude-code'],
+    ['an unknown program', tableL([[800, 1, '/opt/mystery/mystery'], [900, 800, `node ${SERVER}`]]), 'other'],
+    ['a macOS-shaped table is NOT read as a bundle on Linux', table([[600, 1, '/Applications/Antigravity.app/Contents/MacOS/Electron'], [900, 600, `node ${SERVER}`]]), 'other'],
+  ];
+  for (const [name, text, want] of linuxCases) {
+    stubCalls = [];
+    const got = await bs.detectOwnApp({ platform: 'linux', pid: 900, env: {}, execFile: stubExec(text) });
+    eq(got, want, `detectOwnApp (linux): ${name} → ${want}`);
+    ok(stubCalls.length === 1 && stubCalls[0][0] === 'ps' && JSON.stringify(stubCalls[0][1]) === JSON.stringify(bs.PS_ARGS_LINUX),
+      '…one argv-only `ps` read with the procps (System V) flags');
+  }
+  ok(bs.parsePsRow(tableL([[900, 720, 'node /x']]).trim())?.startedAt === new Date('Sun Dec 6 18:44:06 2026').toISOString(),
+    'a procps row with a two-space day parses to the right start time');
+  // ── WINDOWS: the PowerShell rows (P|pid|ppid|iso|exe|cmdline) ──
+  const tableW = (rows) => rows.map(([pid, ppid, exe, cmd]) => `P|${pid}|${ppid}|2026-12-06T18:44:06.000Z|${exe}|${cmd || ''}`).join('\r\n') + '\r\n';
+  stubCalls = [];
+  eq(await bs.detectOwnApp({ platform: 'win32', pid: 900, env: {}, execFile: stubExec(tableW([[600, 4, 'C:\\Programs\\Antigravity\\Antigravity.exe'], [900, 600, 'C:\\node\\node.exe', `node C:\\x\\app\\mcp\\server.js`]])) }),
+    'antigravity', 'detectOwnApp (win32): Antigravity.exe → antigravity');
+  ok(stubCalls.length === 1 && /powershell/i.test(stubCalls[0][0]), '…one PowerShell read on Windows, never `ps`');
+  eq(await bs.detectOwnApp({ platform: 'win32', pid: 900, env: {}, execFile: (f, a, o, cb) => { throw new Error('spawn EACCES'); } }), undefined,
+    'win32: a runner that THROWS → absent, never a throw');
+  eq(await bs.detectOwnApp({ platform: 'freebsd', pid: 900, env: {} }), undefined, 'an unsupported platform → absent');
+  const realSpy = []; 
+  eq(await bs.detectOwnApp({ platform: 'darwin', pid: 900, env: { CURATOR_TEST_USER_DATA_DIR: TMP }, __realExecFile: (f, a, o, cb) => { realSpy.push(f); cb(null, cases[0][1]); } }), undefined,
+    '★ a test world with no stub: absent…');
+  eq(realSpy.length, 0, '★ …and the real process list is never read (the runner is not called)');
+  eq(await bs.detectOwnApp({ platform: 'darwin', pid: 900, env: {}, __realExecFile: (f, a, o, cb) => { realSpy.push(f); cb(null, cases[0][1]); } }), 'claude-desktop',
+    'CONTROL: outside a test world the runner IS what is read');
+  eq(await bs.detectOwnApp({ platform: 'darwin', pid: 900, env: { CURATOR_TEST_USER_DATA_DIR: TMP } }), undefined,
+    '★ a test world with no stub never reads the real process list (absent)');
+
+  // ── OVER REAL STDIO: the bridge writes `app` from its (stubbed) parent ──
+  const APP_USER_DATA = path.join(TMP, 'app-userdata');
+  mkdirSync(APP_USER_DATA, { recursive: true });
+  const APP_LOG = path.join(APP_USER_DATA, '.mcp-usage.jsonl');
+  const PS_STUB = path.join(TMP, 'ps-stub.txt');
+  // The stub stands in for the listing THIS platform's bridge reads, so it is
+  // shaped for it: a macOS table on Linux names no bundle (CI, 2026-12-06:
+  // the darwin-only fixture read `other` on ubuntu — the test, not the product).
+  const PS_STUB_TEXT = process.platform === 'win32'
+    ? tableW([[600, 4, 'C:\\Programs\\Antigravity\\Antigravity.exe'], [610, 600, 'C:\\Programs\\Antigravity\\resources\\bin\\language_server.exe'], ['{{PID}}', 610, process.execPath, `node ${MCP_SERVER}`]])
+    : process.platform === 'linux'
+      ? tableL([[600, 1, '/usr/share/antigravity/antigravity'], [610, 600, '/usr/share/antigravity/resources/bin/language_server_linux_x64'], ['{{PID}}', 610, `node ${MCP_SERVER}`]])
+      : table([[600, 1, '/Applications/Antigravity.app/Contents/MacOS/Electron'], [610, 600, '/Applications/Antigravity.app/Contents/Resources/bin/language_server'], ['{{PID}}', 610, `node ${MCP_SERVER}`]]);
+  writeFileSync(PS_STUB, PS_STUB_TEXT, 'utf8');
+  const appEnv = { ...env, CURATOR_TEST_USER_DATA_DIR: APP_USER_DATA, CURATOR_TEST_BRIDGE_PS: PS_STUB };
+  delete appEnv.CURATOR_MCP_VIA;
+  const br = spawn(process.execPath, [MCP_SERVER, '--domains-path', DOMAINS], { stdio: ['pipe', 'pipe', 'pipe'], env: appEnv });
+  let brOut = '';
+  br.stdout.on('data', (d) => { brOut += d; });
+  const waitUntil2 = async (cond, ms) => { const end = Date.now() + ms; while (Date.now() < end) { if (cond()) return true; await new Promise((r) => setTimeout(r, 25)); } return cond(); };
+  const readApp = () => { try { return readFileSync(APP_LOG, 'utf8').split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l)); } catch { return []; } };
+  br.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'mystery-agent', version: '1' } } })}\n`);
+  ok(await waitUntil2(() => /"id":1\b/.test(brOut), 20_000), 'the bridge answered initialize');
+  br.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
+  await waitUntil2(() => readApp().length > 0, 20_000);
+  await new Promise((r) => setTimeout(r, 200));
+  try { br.kill('SIGKILL'); } catch { /* gone */ }
+  const appLines = readApp();
+  eq(appLines.length, 1, 'one session line');
+  eq(appLines[0]?.client, 'other', 'its client is `other` (an unknown name)…');
+  eq(appLines[0]?.app, 'antigravity', '★ …and its `app` names the parent app the bridge found above itself');
+  ok(!/Antigravity\.app|language_server|Electron/.test(readFileSync(APP_LOG, 'utf8')), '★ no process name or path reached the log');
+  ok(brOut.split('\n').filter((l) => l.trim()).every((l) => { try { JSON.parse(l); return true; } catch { return false; } }), 'stdout stayed pure JSON-RPC');
+
+  // ── NOTHING in mcp/ reads the value: setSessionApp/detectOwnApp only in server.js ──
+  {
+    const { readdirSync } = await import('node:fs');
+    const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((d) => {
+      const full = path.join(dir, d.name);
+      if (d.isDirectory()) return d.name === 'node_modules' ? [] : walk(full);
+      return d.name.endsWith('.js') ? [full] : [];
+    });
+    const APP_READ_RE = /\bdetectOwnApp\b|\bsetSessionApp\b|\.app\b(?!\/)|\bapp\s*(===|!==)/;
+    const hits = [];
+    for (const f of walk(path.join(ROOT, 'mcp'))) {
+      readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+        const bare = line.replace(/\/\/.*$/, '').replace(/^\s*\*.*$/, '');
+        if (APP_READ_RE.test(bare)) hits.push(`${path.relative(ROOT, f)}:${i + 1}: ${bare.trim().slice(0, 90)}`);
+      });
+    }
+    const allowed = hits.filter((h) => h.startsWith('mcp/server.js'));
+    eq(hits.length - allowed.length, 0, `nothing under mcp/ but server.js names the app (${hits.filter((h) => !h.startsWith('mcp/server.js')).join(' | ')})`);
+    ok(allowed.length >= 2 && allowed.every((h) => /detectOwnApp|setSessionApp/.test(h)), 'server.js only starts the detection and hands it to the logger');
+    ok(APP_READ_RE.test('if (a.app === "cursor") x();'), 'CONTROL: a planted `.app ===` read IS caught');
+  }
 }
 
 // ── Cleanup ────────────────────────────────────────────────────────────────

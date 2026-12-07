@@ -18,6 +18,8 @@
  *   wrap     true: the title wraps instead of being ellipsised (v4.7.0: a
  *            row whose title IS the answer, e.g. "What leaves this computer",
  *            must not be cut off at 375 px). Default: one ellipsised line.
+ *   wrapMeta true: the meta line wraps in full (v4.13.0: a sentence a person
+ *            needs, e.g. a paused automatic backup's reason, is never cut).
  *   opens    true when the whole row opens something. With `href` the target
  *            is a link; otherwise a button carrying `data-kit-row-open="id"`,
  *            handled by wireRows().
@@ -106,7 +108,7 @@ export function row(o) {
   const actionHtml = a && typeof a === 'object' && a.label
     ? '<button type="button" class="btn btn-xs btn-secondary kit-row-act"' + attrsHtml(a.attrs) + '>' + escapeHtml(a.label) + '</button>'
     : '';
-  return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + (opts.quiet === true ? ' kit-row-quiet' : '') + (opts.metaEnd === true ? ' kit-row-meta-end' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
+  return '<div class="kit-row' + (opens ? ' kit-row-opens' : '') + (opts.wrap ? ' kit-row-wrap' : '') + (opts.wrapMeta ? ' kit-row-wrap-meta' : '') + (opts.quiet === true ? ' kit-row-quiet' : '') + (opts.metaEnd === true ? ' kit-row-meta-end' : '') + '"' + (id ? ' data-kit-row="' + escapeHtml(id) + '"' : '') + '>' +
       (dot ? '<span class="kit-row-dot cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') + tile +
       '<span class="kit-row-text">' + target +
         (typeof opts.metaHtml === 'string' && opts.metaHtml

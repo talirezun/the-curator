@@ -81,7 +81,8 @@ const iso = (ms) => new Date(Date.now() - ms).toISOString();
 const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /** The Projects glue, lifted, over a setup payload and a project read. */
-const NAMES = ['prjNowModel', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjSavesPerDay', 'prjMonoOf',
+// Retired v4.13.0 (P3, the Handoffs tab): prjSavesPerDay, deleted from memory.js with the old History bars; no lifted function calls it.
+const NAMES = ['prjNowModel', 'prjNowSplit', 'prjSplitNotices', 'prjNeeds', 'prjKitNeeds', 'prjFirstRail', 'firstTaskPromptOf', 'prjMonoOf',
   'renderProjectsPage', 'prjCheckingShown', 'prjSidebarMark', 'prjAgentsModel', 'harnessDrawer', 'formatAge', 'effectiveSave', 'splitHandoffPreamble', 'harnessOf'];
 function glue(data, read, o = {}) {
   const calls = { page: null };
@@ -96,7 +97,8 @@ function glue(data, read, o = {}) {
     newerOnAnotherMachine: () => null, unlistedCount: () => 0, firstNote: () => null, wsDeleteCardHtml: () => '', escapeHtml: esc,
     fmtSize: F.fmtSize, fmtCount: F.fmtCount, fmtAge: F.fmtAge, CAPTURE_WINDOW_DAYS: 30, PRJ_QUIET_CHECK_MS: 400,
     computerRows: M.computerRows, relayWidthFor: P.relayWidthFor, historyBars: P.historyBars, relayModel: M.relayModel,
-    foundationsFacts: () => ({ docs: [], sources: [] }), foundationsBudgetWarning: () => '', prjKitFigure: () => null,
+    foundationsFacts: () => ({ docs: [], sources: [] }), foundationsBudgetWarning: () => '',
+    // Retired v4.13.0 (What they read → read-wire.js): the prjKitFigure stub, its function is deleted and nothing lifted calls it.
     COPY_INSTRUCTIONS: P.COPY_INSTRUCTIONS, CONNECT_LABEL: P.CONNECT_LABEL,
     kitCount: LABELS.count, kitMarker: STATUS.marker,
     renderCopyOutcome: () => '', prjPanelHtml: o.panel || ((tab, rd) => (rd && rd.scopes && rd.scopes.length ? '' : '')),
@@ -240,13 +242,7 @@ section('§5 behaviour pins — S1, S7, A5, the step-down');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§6 M4 the History window; m8 one monogram; M5 one short needs line');
 {
-  const d = payload('saved-both');
-  const cap = { savesByTool: { windowSeconds: 7 * 86400, tools: [{ id: 'antigravity', events: 5 }, { id: 'claude-code', events: 2 }] }, relay: { saves: [] } };
-  const g = glue(d, READ, { capture: cap });
-  const m = g.api.prjNowModel(READ);
-  ok(/^7 saves in 7 days/.test(m.history.line), 'M4: the History line says the count’s OWN window ("7 saves in 7 days")', m.history.line);
-  const cap30 = { savesByTool: { windowSeconds: 30 * 86400, tools: [{ id: 'antigravity', events: 5 }] }, relay: { saves: [] } };
-  ok(/in 30 days/.test(glue(d, READ, { capture: cap30 }).api.prjNowModel(READ).history.line), 'M4: …from the data, not a constant');
+  // Retired v4.13.0 (P3, the Handoffs tab): M4 the History window — prjNowModel no longer builds `history` (the History line and prjSavesPerDay are gone with the old tab).
   const rd = { scopes: [{ scope: 'codex', machine: 'm', headline: 'h', harness: 'codex', harnessLabel: 'OpenAI Codex CLI', writtenAt: iso(60e3) }] };
   const dd = payload('ready'); dd.tools.push({ ...dd.tools[0], id: 'codex', label: 'OpenAI Codex CLI' });
   const g8 = glue(dd, rd, { detail: { current: { present: true, text: '## Where things stand\nx' } } });
@@ -365,8 +361,8 @@ section('§10 gate final #4 — the footer says what the folder is; Simple never
   const gs = glue(d, READ); gs.api.renderProjectsPage();
   const gp = glue(d, READ, { pro: true }); gp.api.renderProjectsPage();
   const sq = String(gs.calls.page.quietPath || ''); const pq = String(gp.calls.page.quietPath || '');
-  ok(!/state\//.test(sq) && /This project’s notes · kept with the early-computing domain/.test(sq), 'Simple: "This project’s notes · kept with the ‹domain› domain", no state/ path', sq);
-  ok(/^early-computing\/state\/exhibit-site\/ · this project’s notes/.test(pq), 'Pro: the path, said for what it is', pq);
+  ok(!/state\//.test(sq) && /This project’s handoffs · kept with the early-computing domain/.test(sq), 'Simple: "This project’s handoffs · kept with the ‹domain› domain", no state/ path', sq);
+  ok(/^early-computing\/state\/exhibit-site\/ · this project’s handoffs/.test(pq), 'Pro: the path, said for what it is', pq);
   // v4.11.2 (gate F5): Simple names the domain by its display name when the read carries it for THIS domain.
   const gn = glue(d, { ...READ, domain: 'early-computing', domainName: 'Early Computing' }); gn.api.renderProjectsPage();
   ok(/kept with the Early Computing domain/.test(String(gn.calls.page.quietPath || '')), 'F5: Simple says the domain\'s display name, not its slug', gn.calls.page.quietPath);

@@ -60,7 +60,7 @@ function plural(n, one, many) {
 }
 
 /** One line: what deleting a work-stream's notes does (e2e M7). */
-export const WS_DELETE_CONSEQUENCE = 'Its latest note and its journal go to The Curator’s trash, from every computer that saved them. Its connection to The Curator is not touched.';
+export const WS_DELETE_CONSEQUENCE = 'Its latest handoff and its journal go to The Curator’s trash, from every computer that saved them. Its connection to The Curator is not touched.';
 
 /**
  * THE QUESTION NAMES THE NOTES, NEVER ONE AGENT (re-audit 2 item 3, v4.3.0
@@ -72,18 +72,18 @@ export const WS_DELETE_CONSEQUENCE = 'Its latest note and its journal go to The 
  * saved into it (`wsDeleteSavedBy`, from the delete preview).
  */
 export function wsDeleteQuestion(del) {
-  return 'Delete the notes saved as “' + String((del && del.scope) || '') + '”?';
+  return 'Delete the handoffs saved as “' + String((del && del.scope) || '') + '”?';
 }
 
 /** The latest note's drawer (gate final #10): the press says WHAT it deletes —
  *  the latest note and the journal saved under that name — and asks first. */
 export function wsDeleteDrawerLabel(scope) {
-  return 'Delete the latest note and journal saved as “' + String(scope || '') + '”';
+  return 'Delete the latest handoff and journal saved as “' + String(scope || '') + '”';
 }
 
 /** The press's own words, on the Now card and on a History row. */
 export function wsDeleteLabel(scope) {
-  return 'Delete the notes saved as “' + String(scope || '') + '”…';
+  return 'Delete the handoffs saved as “' + String(scope || '') + '”…';
 }
 
 /**
@@ -241,7 +241,7 @@ export function wsDeleteCardHtml(del, nowMs = Date.now()) {
       (savedBy ? '<div class="mem-wsdel-body mem-wsdel-savedby">' + escapeHtml(savedBy) + '</div>' : '') +
       '<div class="mem-wsdel-body">' + escapeHtml(WS_DELETE_CONSEQUENCE) + '</div>' +
       what + warn + where +
-      '<label class="mem-wsdel-label" for="mem-ws-del-input">These notes are saved under the name ' +
+      '<label class="mem-wsdel-label" for="mem-ws-del-input">These handoffs are saved under the name ' +
         '<code class="mem-wsdel-name mem-wsdel-copyable">' + escapeHtml(scope) + '</code>. Type it to confirm:</label>' +
       '<input class="mem-wsdel-input" id="mem-ws-del-input" type="text" autocomplete="off" spellcheck="false" value="' +
         escapeHtml(del.confirmText || '') + '"' + (busy ? ' disabled' : '') + ' />' +
@@ -250,7 +250,7 @@ export function wsDeleteCardHtml(del, nowMs = Date.now()) {
         : '') +
       '<div class="mem-wsdel-actions">' +
         '<button type="button" class="btn btn-danger-solid btn-xs" id="mem-ws-del-go"' + (can ? '' : ' disabled') + '>' +
-          (busy ? 'Deleting…' : 'Delete these notes') + '</button>' +
+          (busy ? 'Deleting…' : 'Delete these handoffs') + '</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" id="mem-ws-del-no"' + (busy ? ' disabled' : '') +
           '>Keep it</button>' +
       '</div>' +
@@ -265,7 +265,7 @@ export function wsDeleteOutcomeText(result, scope) {
   const machines = Array.isArray(r.machines) ? r.machines.filter((m) => typeof m === 'string') : [];
   const unlisted = Number.isInteger(r.unlistedMachines) ? r.unlistedMachines : 0;
   const n = machines.length + unlisted;
-  let text = 'Deleted the notes saved as “' + name + '”';
+  let text = 'Deleted the handoffs saved as “' + name + '”';
   if (n) text += ' — ' + plural(n, 'saved copy', 'saved copies') + (machines.length ? ' (' + machines.join(', ') + ')' : '');
   text += '.';
   if (typeof r.trashPath === 'string' && r.trashPath) {

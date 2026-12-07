@@ -809,6 +809,20 @@ export function getHealthSummaryPath() {
 }
 
 /**
+ * v4.13.0 (N-8, CONTRACT §1.8): the needs this computer's person said "Not now"
+ * to (`src/routes/needs.js`, rule `shared/needs-snooze-rule.js`).
+ *
+ * OUTSIDE `domains/` and NEVER synced, on purpose: a snooze is one person's
+ * choice on one computer — synced, a "Not now" pressed on the laptop would hide
+ * a need on the desktop. Lost, every snoozed need simply shows again.
+ *
+ * Pure resolver — never creates the file.
+ */
+export function getNeedsSnoozePath() {
+  return userDataPath('needs-snooze.json');
+}
+
+/**
  * What "Find duplicate pages" remembers, one JSON file per domain, written by
  * `src/brain/duplicate-checks.js`.
  *

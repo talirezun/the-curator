@@ -1011,7 +1011,7 @@ function syncCell(group, sync) {
     return (isStr(sync.lastSync) ? ageSpan(sync.lastSync, 'synced') : 'never synced')
       + (Number.isInteger(sync.pending) && sync.pending > 0 ? ' · ' + plural(sync.pending, 'change') + ' to send' : '');
   }
-  if (group.waiting) return st('fix', 'a newer note is waiting on GitHub');
+  if (group.waiting) return st('fix', 'a newer handoff is waiting on GitHub');
   return '—<span class="visually-hidden"> its own sync time is not recorded here</span>';
 }
 
@@ -1262,7 +1262,7 @@ export function unsyncedLine(data) {
   const sync = (data && data.sync) || {};
   if (!sync.configured || !Number.isInteger(sync.pending) || sync.pending <= 0) return '';
   return noteHtml(ICON_CIRC, escapeHtml(plural(sync.pending, 'file') + ' here ' + (sync.pending === 1 ? 'is' : 'are') + ' not on GitHub yet, across all domains.'),
-    escapeHtml('Your other computers see this project’s newest note only after you Back up now here.'),
+    escapeHtml('Your other computers see this project’s newest handoff only after you Back up now here.'),
     btn2('sync', 'Back up now'), 'mem-setup-unsynced');
 }
 
@@ -1514,6 +1514,30 @@ export function stepKeyOfItem(f) {
  * real reason was step 4, a save from THIS computer. `step` is one of
  * toolGuideSteps' steps (key + state). '' when there is nothing to say. Pure.
  */
+/**
+ * v4.13.0 (owner T1): is this harness's connection to The Curator PROVEN on
+ * this computer? Only by the server's C-3 reading (src/brain/in-use.js
+ * inUseOf): a call from this computer within the in-use window (`inUseNow`,
+ * or `why` 'used' — this computer's usage log), or its connection open now
+ * (`openNow`, `why` 'open'). A save from here or "added here" proves no
+ * connection by itself and never counts. ONE test for every place that says
+ * a harness's connection (harnessState, the reasons, the rows, the drawer).
+ */
+export function connectionProvenHere(t) {
+  const u = t && t.use;
+  if (!u || typeof u !== 'object') return false;
+  return u.inUseNow === true || u.openNow === true || u.why === 'open' || u.why === 'used';
+}
+/** Named only in the Claude app's file (setup-check `appOnly`): that state has its own words. */
+function appOnlyHere(t) {
+  const b = t && ((t.parts && t.parts.mcp) || t.bridge);
+  return !!(b && typeof b === 'object' && (b.appOnly === true || b.word === 'connected in the Claude app only'));
+}
+/** T1: the ONE sentence for a proven connection with no entry found (no final stop). */
+export function entryNotFoundReason(word) {
+  return 'It reaches The Curator from this ' + (isStr(word) ? word : 'computer') + ', but not through a config file The Curator checks, so its other steps can’t be checked here';
+}
+
 export function guideStepReason(step, t, o = {}) {
   if (!step) return '';
   // Agents setup (2026-11-30): the machine word ("this Mac") and, for a save
@@ -1535,6 +1559,8 @@ export function guideStepReason(step, t, o = {}) {
       // A save there under another name says the name (audit M4).
       + (isStr(sv.scope) && t && sv.scope !== t.id && wrongSave({ ...sv, tool: t.id }, o.data) ? ', under “' + sv.scope + '”' : '')
     : '');
+  // Audit A3 (T1 truth): a connection PROVEN here is never "Not connected".
+  if (step.key === 'mcp' && !fix && connectionProvenHere(t) && !appOnlyHere(t)) return entryNotFoundReason(o.word);
   if (step.key === 'mcp') return fix ? 'Its connection to The Curator needs a fix' : 'Not connected to The Curator on ' + here + ' yet' + elsewhere();
   if (step.key === 'skills') return fix ? 'Its skills need a fix' : 'Its skills are not installed yet';
   if (step.key === 'block') return fix ? 'Its instructions need a fix' : 'Its instructions don’t mention this project yet';
@@ -1630,7 +1656,7 @@ export function firstTaskPrompt(data) {
   const project = isStr(data && data.project) ? data.project : 'this project';
   const domain = isStr(data && data.domain) ? data.domain : '';
   return 'Load the project context for "' + project + '"' + (domain ? ' in the "' + domain + '" domain' : '')
-    + ' from The Curator (get_project_context), read the latest note, tell me in two lines where the work stands,'
+    + ' from The Curator (get_project_context), read the latest handoff, tell me in two lines where the work stands,'
     + ' then save your working state (save_working_state).';
 }
 
@@ -1704,6 +1730,11 @@ export function toolGuideSteps(t, data) {
     if (parts.mcp.state === 'ok') {
       state = 'done';
       html = p(target && target.exists ? target.display + ' names The Curator.' : 'Connected — ' + parts.mcp.word + '.');
+    } else if (!got.length && parts.mcp.state !== 'cant-check' && connectionProvenHere(t) && !appOnlyHere(t)) {
+      // Re-audit F2 (T1): proven connected here, no entry found — the step
+      // says so and offers no set-up as if it were not connected.
+      state = 'todo';
+      html = p(entryNotFoundReason(thisMachine()) + '.');
     } else {
       state = got.length ? 'fix' : parts.mcp.state === 'cant-check' ? 'cant' : 'todo';
       const fmt = FORMAT_WORDS[(snip && snip.format) || (target && target.format)] || null;
@@ -1767,7 +1798,7 @@ export function toolGuideSteps(t, data) {
       // (when it reads one), or the Claude account — Claude: Customize → Skills.
       html = p(SKILL_GLOSS) + (homeDir
         ? p(label + ' reads skills from ' + homeDir + ' on this computer and from your Claude account. The Curator can’t read your account, so this step can’t be checked here.')
-          + p('If they are in neither yet: unzip both into ' + homeDir + ' — one folder per skill — or upload both in Claude: Customize → Skills. Then start a new ' + label + ' session.')
+          + p('If they are in neither yet: unzip both into ' + homeDir + ' — one folder per skill — or upload both in Claude: Customize → Skills. Then restart ' + label + '.')
         : p(label + ' keeps skills in your Claude account, which The Curator can’t read. If they are not there yet, upload both in Claude: Customize → Skills.'));
       doors = zipLinksFor(t);
     } else if (tree && tree.path && parts.skills.state === 'cant-check') {
@@ -1782,7 +1813,7 @@ export function toolGuideSteps(t, data) {
         : tree.path;
       html = p(SKILL_GLOSS) + p('Its skills can’t be checked here: The Curator did not read ' + where + ' on this computer.'
         + (inProject && !repoWhere ? ' Set this project’s folder so it can.' : ''))
-        + p('If they are not installed yet, unzip both into ' + where + ' — one folder per skill — then start a new ' + label + ' session.');
+        + p('If they are not installed yet, unzip both into ' + where + ' — one folder per skill — then restart ' + label + '.');
       doors = zipLinksFor(t);
     } else if (tree && tree.verified && tree.path) {
       state = 'todo';
@@ -1790,7 +1821,7 @@ export function toolGuideSteps(t, data) {
         ? tree.path + ' in your project’s top folder' + (repoWhere ? ' (' + repoWhere + ')' : '')
         : tree.path;
       html = p(SKILL_GLOSS) + p('Unzip both into ' + where + ' — one folder per skill' + (inProject && homeDir ? ', or into ' + homeDir + ' for every project' : '')
-        + ' — then start a new ' + label + ' session.');
+        + ' — then restart ' + label + '.');
       if (inProject) when = homeDir ? 'once per project (or once per computer, in ' + homeDir + ')' : 'once per project';
       doors = zipLinksFor(t);
     } else if (tree && tree.verified && !tree.path) {
@@ -1949,7 +1980,7 @@ export const ITEM_ROUTE = Object.freeze({ mcp: 'this-computer', skills: 'this-co
 export function routeWords(key, simple, word = 'computer') {
   if (key === 'this-computer') return simple ? 'this ' + word + ' only' : 'this computer only';
   if (key === 'project-git') return 'project’s git';
-  if (key === 'personal-sync') return simple ? 'Back up now' : 'the note: Back up now';
+  if (key === 'personal-sync') return simple ? 'Back up now' : 'the handoff: Back up now';
   return '';
 }
 
@@ -2533,7 +2564,7 @@ export function fileReaderContent(data, name, resp, opts = {}) {
         ? escapeHtml('.curator-project holds one line — ' + (data.domain ? data.domain + '/' : '') + who
           + ' — so agents and hooks in this folder know which project it is. Create it at the top of the folder, then commit and push.')
         : escapeHtml((row.readBy && row.readBy !== '—' ? row.readBy : 'An agent harness') + ' reads ' + name
-          + ' at the start of every session. Create it at the top of ' + (repoWhere || 'the folder')
+          + ' every time it starts. Create it at the top of ' + (repoWhere || 'the folder')
           + ', paste the agent instructions at its very top, then commit and push.'))
       + '</p></section>';
   } else {
@@ -2655,7 +2686,7 @@ export function computerReaderContent(data, idx) {
     }
   } else {
     syncLines = [escapeHtml(g.waiting
-      ? 'A newer note from it is waiting in your backup on GitHub. Back up now before you start the agent.'
+      ? 'A newer handoff from it is waiting in your backup on GitHub. Back up now before you start the agent.'
       : 'Its saves reach this ' + thisMachine() + ' after it syncs and you Back up now here. Its own sync time is not recorded here.')];
   }
   const syncDoors = sync.configured && (g.thisComputer || g.waiting) ? '<span class="mem-k-doors">' + btn2('sync', 'Back up now') + '</span>' : '';

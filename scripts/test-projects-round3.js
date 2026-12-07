@@ -45,6 +45,19 @@ import { handoff } from '../src/public/next/shared/handoff.js';
 import { button } from '../src/public/next/shared/button.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// v4.13.0: the kit tab is P4's What they read (read-page.js imports listbox/markdown, which import app.js: stubbed as test-what-they-read does).
+{
+  const { register } = await import('node:module');
+  const STUB = `export function icon(){return '<svg></svg>';} export function escapeHtml(s){return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));}`;
+  register('data:text/javascript,' + encodeURIComponent('export async function resolve(s,c,n){ if (/(^|\\/)app\\.js$/.test(s) && c.parentURL && c.parentURL.includes("/src/public/next/")) return { url: "data:text/javascript," + encodeURIComponent(' + JSON.stringify(STUB) + '), shortCircuit: true }; return n(s,c); }'));
+}
+const RM = await import('../src/public/next/views/projects/read-model.js');
+const RP = await import('../src/public/next/views/projects/read-page.js');
+const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
+  meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'standing brief', tokens: 1800 }] } };
+const KIT_READ = { ok: true, project: 'tidepool', domain: 'work', readonly: false, brief: { present: true, text: '# tidepool\n', bytes: 120 },
+  foundations: { budgetBytes: 204800, totalBytes: 0, documents: [] }, knowledgeDomains: ['work'] };
+const kitTab = (pro) => RP.whatTheyReadHtml({ picture: RM.pictureModel({ ss: KIT_SS, pro }), rows: RM.rowsModel({ read: KIT_READ, ss: KIT_SS, pro }) });
 let passed = 0, failed = 0;
 function ok(c, m, detail) {
   if (c) { passed++; console.log('  ✓ ' + m); }
@@ -167,7 +180,8 @@ section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primar
       note, picks, picksLabel: 'Picks it up on this Mac', others: [], history: { line: '9 saves in 7 days' }, notices: [] };
     const panel = tab === 'now' ? P.nowPanel(model)
       : tab === 'agents' ? P.agentsPanel({ pro, state: 'ok', machineWord: 'Mac', table: M.stepsTableModel(busy, { ...MW, pro }), grid: M.harnessGrid(busy, { ...MW, pro }), files: M.instructionFiles(busy), filesNeed: M.instructionFiles(busy).some((f) => f.kind === 'needs-you'), notices: [] })
-        : P.kitPanel({ pro, notices: [], brief: { meta: 'b' }, documents: { meta: 'none yet' }, knowledge: { meta: 'k' }, budget: { meta: 'r' }, bar: M.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 1800 }] }, { pro }) });
+        // Retired v4.13.0 (What they read → read-wire.js): P.kitPanel + M.readBarModel; the kit tab is P4's whatTheyReadHtml.
+        : kitTab(pro);
     return P.renderProjectsPage({ pro, tab, title: 'tidepool', sentence: 'Claude Code resumes from Codex’s note, 12 min ago.', needs: withNeeds ? needs.length : 0,
       counts: { harnesses: busy.tools.length }, panelHtml: P.stepDownPrimaries(panel, 1), quietPath: 'work/state/tidepool/' });
   };
@@ -198,32 +212,21 @@ section('§4 P7-5 / P7-3 / P7-10 — the tabbed page, the needs home, one primar
   const faults = pageParityFaults({ simpleTabs: tabsOf(false), proTabs: tabsOf(true) });
   ok(faults.length === 0, 'Simple and Pro: two layouts, one data model (pageParityFaults over the real render)', faults.join(' | '));
   // The tab names follow the questions; the ids are unchanged.
-  ok(JSON.stringify(P.TAB_ITEMS.map((t) => t.id)) === '["now","agents","kit"]' && P.TAB_ITEMS.map((t) => t.label).join(' · ') === 'Next session · Agent harnesses · What they read', 'tabs: Next session · Agent harnesses · What they read (ids now · agents · kit)');
+  ok(JSON.stringify(P.TAB_ITEMS.map((t) => t.id)) === '["now","agents","kit"]' && P.TAB_ITEMS.map((t) => t.label).join(' · ') === 'Handoffs · Agent harnesses · What they read', 'tabs: Handoffs · Agent harnesses · What they read (ids now · agents · kit; v4.13.0 N-9, was Next session)');
   // Before a first save: the rail, the pending step's button is the primary.
   const first = P.nowPanel({ hasSave: false, rail: { steps: [{ label: 'Connect an agent harness', state: 'done' }, { label: 'Give it this project’s instructions', state: 'now' }, { label: 'Let it save once', state: 'todo' }], actions: [{ label: 'Copy the instructions', attrs: { 'data-setup-act': 'copy-block' } }, { label: 'Show the file', attrs: {} }] } });
-  ok(primaryCount(first) === 1 && /data-viz="steps"/.test(first) && /No note yet/.test(text(first)), 'before a first save: the steps rail, ONE primary (the pending step), the note’s slot');
+  ok(primaryCount(first) === 1 && /data-viz="steps"/.test(first) && /No handoff yet/.test(text(first)), 'before a first save: the steps rail, ONE primary (the pending step), the handoff’s slot');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§5 P7-9 — the read bar says only what the reading budget caps');
 {
-  const g = { layers: [{ key: 'framing', tokens: 2000 }, { key: 'brief', tokens: 1373 }, { key: 'handoff', tokens: 800 }, { key: 'journal', tokens: 500 }, { key: 'read', tokens: 300 }] };
-  const s = M.readBarModel(g, { pro: false, budgetTokens: 30720 });
-  const p = M.readBarModel(g, { pro: true, budgetTokens: 30720 });
-  ok(s.unit === 'words' && /^≈[\d,]+ words$/.test(s.totalWords) && p.unit === 'tokens' && /tokens$/.test(p.totalWords), 'Simple says words, Pro says tokens', s.totalWords + ' / ' + p.totalWords);
-  ok(s.subWords === 'documents use 1% of their reading budget', 'the budget is said ONLY of the documents (300 of 30,720 tokens)', s.subWords);
-  const html = P.readBar(s);
-  ok(!/of the reading budget/.test(text(html).replace(/documents use [^%]+% of their reading budget/, '')), 'the total is never said "of the reading budget"');
-  ok(/The Curator’s guide/.test(text(html)) && /how to use The Curator/.test(text(html)) && !/Starting kit/.test(text(html)), 'the parts in user words with their sub-labels; no "Starting kit"');
-  const noDocs = M.readBarModel({ layers: [{ key: 'framing', tokens: 2000 }] }, { budgetTokens: 30720 });
-  ok(noDocs.subWords === 'no document read first', 'no document read first: said so, not "0% of the budget"');
-  ok(M.readBarModel({ layers: [{ key: 'read', tokens: 3 }] }, { budgetTokens: 30720 }).subWords === 'documents use <1% of their reading budget', 'a sliver is "<1%", never "0%"');
+  // Retired v4.13.0 (What they read → read-wire.js): M.readBarModel and P.readBar (words vs tokens, the budget said only of the documents, "<1%"),
+  // deleted with the old read bar; P4's picture is pinned by test-what-they-read §1 (to scale, Simple words / Pro tokens, "does not fit").
   const src = readFileSync(path.join(ROOT, 'src/brain/working-state.js'), 'utf8');
   ok(/`readingBudgetBytes` in `project\.json`: how much document TEXT an agent is/.test(src), 'control: the store still defines the budget as document text (re-check this suite if it changes)');
-  const kit = P.kitPanel({ pro: false, notices: [], brief: { meta: 'b' }, documents: { meta: 'none yet' }, knowledge: { meta: 'k' }, budget: { meta: 'Default · caps the documents read first' }, bar: s });
-  ok(!/<select|data-lb-trigger/.test(kit), 'the budget select is not on the tab (it lives in the Reading budget drawer)');
-  ok((text(kit).match(/none yet/g) || []).length === 1 && !/kit-notice[\s\S]*No documents/.test(kit), 'no empty-documents notice: the row’s own word says it');
-  ok((kit.match(/data-kit-row="kit:/g) || []).length === 4, 'four rows: Brief, Documents, Knowledge, Reading budget');
+  // Retired v4.13.0 (What they read → read-wire.js): P.kitPanel's four rows, its budget select and its empty-documents word; P4 has three rows,
+  // no Reading budget row, the budget pickers inside the budget drawer (test-what-they-read §2 and §6).
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

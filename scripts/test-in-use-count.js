@@ -167,7 +167,7 @@ console.log('\n§6 the header sentence never names a set-aside harness as resumi
     const idle = withUse(f.data, (id) => (id === target.id ? USE.idle : USE.used));
     const sIn = M.statusSentence({ read, harnessRows: M.harnessRows(inUse, MW), machineWord: 'computer' });
     const sIdle = M.statusSentence({ read, harnessRows: M.harnessRows(idle, MW), machineWord: 'computer' });
-    const said = (s) => new RegExp('(^|, | and )' + target.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( resume|,| and )').test(s);
+    const said = (s) => new RegExp('(^|, | and )' + target.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '( resume| can continue|,| and )').test(s); // v4.13.0 (P3): "… can continue from …’s handoff"
     ok(said(sIn), f.name + ': control — in use, ' + target.label + ' is named as resuming', sIn);
     ok(!said(sIdle), f.name + ': set up later, ' + target.label + ' is NOT named as resuming', sIdle);
     tried++;
@@ -189,6 +189,15 @@ console.log('\n§7 the grid names no scope in Simple; Pro does');
   ok(simpleQuoted.length === 0, 'Simple: no grid cell quotes a scope name', simpleQuoted);
   ok(anotherName > 0, 'Simple: a save under another scope reads "under another name" (' + anotherName + ' cells)');
   ok(proQuoted > 0 && proQuoted <= anotherName, 'Pro: those cells name the scope when the save has one (' + proQuoted + ' of ' + anotherName + ')');
+}
+
+// Fix round 1 (cold gate 9): after "‹Harness›: " the reason goes on in lower case ("Antigravity: its skills…").
+{
+  const caps = [];
+  for (const f of FIXTURES) for (const it of M.needsItems(f.data, { pro: false, machineWord: 'computer' })) {
+    if (/^[^:]+: [A-Z][a-z]/.test(String(it.reason || '')) && !/: (The Curator|GitHub|Claude|AGENTS|CLAUDE)/.test(it.reason)) caps.push(f.name + ': ' + it.reason);
+  }
+  ok(caps.length === 0, 'gate 9: no need reads "‹Harness›: Its …" — lower case after the colon (' + FIXTURES.length + ' real payloads)', caps.join(' | '));
 }
 
 console.log('\n' + '─'.repeat(60));

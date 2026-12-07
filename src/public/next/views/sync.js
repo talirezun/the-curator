@@ -477,7 +477,8 @@ let unsubscribeSyncRun = null;
 // so the remote badge's fetch finishes before any Sync button is live again.
 configureSyncRun({
   beforeSettle: settleSyncBadges,
-  describe: (kind, data) => (data && data.message) || describeResult(kind, data),
+  // Re-audit F6: a renamed branch is said after the outcome (SM.withHealedLine).
+  describe: (kind, data) => SM.withHealedLine((data && data.message) || describeResult(kind, data), data),
 });
 
 // Repaint the RAIL badge after a push/pull/sync — both halves become wrong at
@@ -1498,7 +1499,7 @@ function renderConfigured(s) {
   const asks = SP.primaryCount(alertsHtml) > 0;
   const glance = SP.glanceHtml(SM.glanceModel(f, now, { pro: isPro() }), checkingFigureHtml(state));
   const needsHtml = SP.backupNeedsHtml(needs, disabled, asks);
-  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro: isPro() }));
+  const rowsHtml = SP.backupRowsHtml(SM.backupRows(f, now, { pro: isPro(), auto: SM.autoBackupModel(state.auto || (state.status && state.status.auto)) }));
 
   let panels = '';
   if (pro) {
@@ -1548,10 +1549,66 @@ function renderConfigured(s) {
 // ── v4.12.0: the Backup page's drawers (b4 originals, b5 connection, the
 // changes and the report). One right-side drawer at a time (app.js
 // openReader); Esc and Close hand the focus back to the row that opened it.
-function openBackupDrawer(kind, token, returnFocusTo, keepFlow) {
+// ── v4.13.0 (N-5, CONTRACT §1.7, §6-4): THE AUTOMATIC-BACKUP SWITCH ─────
+// One place — the Connection drawer, both modes. GET /api/sync/auto when the
+// drawer opens (the status reading's `auto` draws it at once), PUT on a press.
+let pendingDrawer = null;
+/** Home's "automatic backup …" words open Backup with this drawer up. */
+// It waits (≤ 5 s) for THIS view's mount and its status reading, then opens
+// the drawer once — onEnter and loadAll are untouched.
+export function requestBackupDrawer(kind) {
+  pendingDrawer = kind === 'connection' || kind === 'auto' ? kind : null;
+  if (pendingDrawer) setTimeout(() => openPendingDrawer(0), 50);
+}
+function openPendingDrawer(tries) {
+  if (!pendingDrawer) return;
+  const ready = state && myMountToken && isCurrentMount(myMountToken) && !state.loading && state.status;
+  if (!ready) { if (tries < 100) setTimeout(() => openPendingDrawer(tries + 1), 50); else pendingDrawer = null; return; }
+  const kind = pendingDrawer;
+  pendingDrawer = null;
+  if (state.status.configured === true) {
+    if (kind === 'auto') openAutoSwitch(myMountToken);
+    else openBackupDrawer(kind, myMountToken, 'syn-open-' + kind);
+  }
+}
+/** The connection drawer, with focus on its automatic-backup switch (gate 3). */
+function openAutoSwitch(token) {
+  openBackupDrawer('connection', token, 'syn-open-auto');
+  setTimeout(() => { const sw = document.getElementById('syn-auto-switch'); if (sw) { try { sw.focus({ preventScroll: false }); } catch { sw.focus(); } } }, 120);
+}
+async function readAuto(token) {
+  try {
+    const r = await fetch('/api/sync/auto');
+    const d = r.ok ? await r.json() : null;
+    if (d && d.ok === true && typeof d.enabled === 'boolean') state.auto = d;
+  } catch { /* the status reading's `auto` stays */ }
+  if (isCurrentMount(token) && state.drawer === 'connection') openBackupDrawer('connection', token, 'syn-open-connection', false, true);
+}
+async function toggleAutoBackup(token, btn) {
+  if (!btn || btn.getAttribute('aria-disabled') === 'true') return;
+  const want = btn.getAttribute('aria-checked') !== 'true';
+  let d = null;
+  let ok = false;
+  try {
+    const r = await fetch('/api/sync/auto', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled: want }) });
+    try { d = await r.json(); } catch { d = null; }
+    ok = r.ok && d && d.ok === true && typeof d.enabled === 'boolean';
+  } catch { ok = false; }
+  if (ok) state.auto = d;
+  else showToast({ key: 'syn-auto', tone: 'attention', title: 'Automatic backup was not changed', lines: [(d && d.error) || 'Nothing was changed.'] });
+  if (!isCurrentMount(token)) return;
+  if (state.drawer === 'connection') openBackupDrawer('connection', token, 'syn-open-connection', false, true);
+  const sw = document.getElementById('syn-auto-switch');
+  if (sw) sw.focus();
+  // The rail, Home's chip and this page read the ONE status store.
+  readSyncStatus({ origin: 'sync-auto' }).catch(() => {});
+}
+
+function openBackupDrawer(kind, token, returnFocusTo, keepFlow, noAutoRead) {
   const s = state.status;
   if (!s || s.configured !== true) return;
   state.drawer = kind;
+  if (kind === 'connection' && !noAutoRead) readAuto(token);
   const f = SM.backupFacts({ status: s, remote: state.remote, overview: state.overview, originals: state.originals, computers: state.computers });
   const back = returnFocusTo || ('syn-open-' + kind);
   let content = null;
@@ -1587,7 +1644,7 @@ function openBackupDrawer(kind, token, returnFocusTo, keepFlow) {
       title: 'Connected to ' + f.repo,
       marker: { kind: t.kind === 'unknown' ? 'unknown' : t.kind, word: t.kind === 'ready' ? 'Works' : t.kind === 'error' ? 'Refused' : 'Unknown' },
       line: t.word + (t.when ? ' · ' + t.when : ''),
-      body: SP.connectionDrawerBody(SM.connectionFacts(f, { pro: isPro() }), !!(state.acting || crossWriteBusy()), revealFolderWord()),
+      body: SP.connectionDrawerBody(SM.connectionFacts(f, { pro: isPro() }), !!(state.acting || crossWriteBusy()), revealFolderWord(), SM.autoBackupModel(state.auto || s.auto)),
       footer: { start: [{ kind: 'destructive', label: 'Disconnect', asks: true, id: 'syn-dr-disconnect', attrs: { 'data-syn-dr': 'disconnect' } }] },
       returnFocusTo: back,
     });
@@ -1624,6 +1681,7 @@ function wireBackupDrawer(kind, token, back) {
     if (b.getAttribute('aria-disabled') === 'true') return;
     state.drawer = null; closeReader(); openTokenPanel(token);
   }));
+  root.querySelectorAll('[data-syn-act="auto-toggle"]').forEach((b) => b.addEventListener('click', () => toggleAutoBackup(token, b)));
   root.querySelectorAll('[data-syn-dr="disconnect"]').forEach((b) => b.addEventListener('click', () => {
     state.drawer = null; closeReader(); openDisconnect(token);
   }));
@@ -2074,7 +2132,8 @@ function wirePage(token) {
   // v4.12.0: each row opens its drawer; "This computer: … · Rename" opens the
   // name drawer (shared/computer-name.js), and a saved name is re-read here.
   const rows = root.querySelector('[data-syn-list]');
-  if (rows) wireRows(rows, (id) => openBackupDrawer(id, token, 'syn-open-' + id));
+  // Cold gate 3: the Automatic backup row opens the connection drawer on its switch.
+  if (rows) wireRows(rows, (id) => (id === 'auto' ? openAutoSwitch(token) : openBackupDrawer(id, token, 'syn-open-' + id)));
   wireThisComputerLine(root, {
     token,
     computers: state.computers,

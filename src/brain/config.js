@@ -1314,6 +1314,54 @@ export function setComputerName(name) {
 }
 
 /**
+ * v4.13.0 (N-5, CONTRACT §1.7): AUTOMATIC BACKUP — opt-in, this computer only,
+ * OFF BY DEFAULT. Only the literal `true` turns it on; anything else (absent,
+ * a hand-edited "yes", 1) reads as off. Never synced (it is a setting of this
+ * install; other computers learn it only from this computer's file, published
+ * at a backup). The write follows the usual config_unreadable rule.
+ */
+export function getAutoBackup() {
+  try { return readRaw().autoBackup === true; } catch { return false; }
+}
+
+export function setAutoBackup(enabled) {
+  if (typeof enabled !== 'boolean') {
+    const e = new Error('enabled must be true or false.');
+    e.status = 400;
+    e.code = 'invalid-body';
+    throw e;
+  }
+  const cfg = readRaw();
+  if (enabled) cfg.autoBackup = true; else { delete cfg.autoBackup; delete cfg.autoBackupPause; }
+  writeRaw(cfg);
+  return getAutoBackup();
+}
+
+/**
+ * v4.13.0 (audit F7): the automatic backup's PAUSE survives a restart. A
+ * separate key (`autoBackupPause` = { at: ms, reason }) so every reader of the
+ * `autoBackup` boolean is unchanged. Read-validated: anything else is no pause.
+ */
+export function getAutoBackupPause() {
+  try {
+    const p = readRaw().autoBackupPause;
+    if (!p || typeof p !== 'object' || !Number.isFinite(p.at) || typeof p.reason !== 'string' || !p.reason) return null;
+    // A5: the pause's sentence (optional, plain text, ≤ 600 chars).
+    return { at: p.at, reason: p.reason, ...(typeof p.why === 'string' && p.why && p.why.length <= 600 ? { why: p.why } : {}), ...(p.kind === 'person' ? { kind: 'person' } : {}) };
+  } catch { return null; }
+}
+
+/** `null` clears it. Follows the usual config_unreadable rule (throws). */
+export function setAutoBackupPause(pause) {
+  const cfg = readRaw();
+  if (pause && Number.isFinite(pause.at) && typeof pause.reason === 'string' && pause.reason) cfg.autoBackupPause = { at: pause.at, reason: pause.reason, ...(typeof pause.why === 'string' && pause.why && pause.why.length <= 600 ? { why: pause.why } : {}), ...(pause.kind === 'person' ? { kind: 'person' } : {}) };
+  else if ('autoBackupPause' in cfg) delete cfg.autoBackupPause;
+  else return;
+  writeRaw(cfg);
+}
+
+
+/**
  * Tools the user NAMED in the Setup check that no adapter knows (v3.78.0) —
  * "Custom tool…". Stored as the display names the user typed (already
  * normalised by the route with `normaliseHarness`), per machine, never synced.

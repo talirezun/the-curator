@@ -2050,6 +2050,20 @@ function renderBriefProvenance(authoredBy, at) {
 }
 
 /**
+ * v4.13.0 (audit F2): THE LARGEST BRIEF BODY THE STORE KEEPS WHOLE, for every
+ * writer. writeBriefDoc's budget is MAX_BRIEF_BYTES − (provenance + 2) − 8,
+ * and the longest provenance it can render is an agent's with every value at
+ * provenanceValue's 60-character cap and a 24-byte ISO time. A body of at most
+ * this many bytes is never cut; the app's route refuses anything larger (with
+ * both numbers) and the editor measures against the same number.
+ */
+export const MAX_BRIEF_BODY_BYTES = MAX_BRIEF_BYTES
+  - (Buffer.byteLength(renderBriefProvenance(
+    { kind: 'agent', harness: 'h'.repeat(60), model: 'm'.repeat(60), instructedBy: 'u'.repeat(60) },
+    new Date(0).toISOString()), 'utf8') + 2)
+  - 8;
+
+/**
  * Validate the domain for a WRITE.
  *
  * Refuses a name that is not a real domain — an invented one creates a
@@ -10195,5 +10209,152 @@ export async function listSessions(project, opts = {}) {
     total: inGroup.length,
     rows,
     unlistedEntries: walk.unlisted,
+  };
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+// v4.13.0 (CONTRACT §1.9, §1.10) — READ HELPERS for the Handoffs tab.
+//
+// Two reads, nothing written. Every path goes through resolveInsideState (the
+// one chokepoint: lexical AND physical containment, a symlinked pair that
+// leaves state/ is refused), every segment is isSafeSegment's, every file is
+// byte-capped. What a save KEEPS (N-11): current.md is the FULL text of each
+// (scope, machine) pair's latest save; previous.md (one copy, kept when
+// another tool replaced it); journal.jsonl keeps only the headline, harness,
+// machine, time and size of every save. So an old save has a headline, never
+// its text — and no other stream's text is ever served for it.
+// ═════════════════════════════════════════════════════════════════════════
+
+/** Per pair, at most this much of journal.jsonl is read (its END). */
+export const SAVES_JOURNAL_TAIL_BYTES = 512 * 1024;
+/** At most this many pairs are read; past it the answer is `partial`. */
+export const SAVES_MAX_PAIRS = 400;
+
+function provenanceOf(text) {
+  const clean = neutraliseProtocol(String(text || ''));
+  const prov = /^_(.*Saved: .*)_$/m.exec(clean);
+  const field = (name) => {
+    if (!prov) return null;
+    const m = new RegExp(`(?:^|· )${name}: ([^·]+?)(?: ·|$)`).exec(prov[1]);
+    return m ? m[1].trim().slice(0, MAX_META_CHARS) : null;
+  };
+  const saved = field('Saved');
+  const hl = /^>\s?(.+)$/m.exec(clean);
+  return {
+    clean,
+    savedMs: saved && isIsoish(saved) ? Date.parse(saved) : NaN,
+    harness: field('Harness'),
+    headline: hl ? hl[1].slice(0, MAX_HEADLINE_CHARS) : null,
+  };
+}
+
+function savesRoot(domain, opts) {
+  if (!isSafeSegment(domain)) return { error: { ok: false, reason: 'invalid-project', message: `"${domain}" is not a valid project name.` } };
+  const inner = opts && opts.project !== undefined && opts.project !== null && opts.project !== '' ? String(opts.project) : domain;
+  const prefix = projectPrefix(domain, inner);
+  if (prefix === null) return { error: { ok: false, reason: 'invalid-state-project', message: `"${opts.project}" is not a usable project name.` } };
+  const root = prefix ? resolveInsideState(domain, inner) : stateRoot(domain);
+  if (!root) return { error: { ok: false, reason: 'unsafe-path', message: 'That project resolves outside the state folder.' } };
+  return { inner, prefix, root };
+}
+
+/**
+ * Every save of one project that the journals still hold, and each pair's
+ * current save. Never throws.
+ *
+ *   { ok, project, domain,
+ *     pairs: [{ scope, machine, currentAt, currentHeadline, currentBytes,
+ *               currentHarness, previousAt }],
+ *     saves: [{ at, scope, machine, harness, headline, bytes }],   // ms, newest first
+ *     partial }   // a journal tail was cut, or pairs past SAVES_MAX_PAIRS
+ */
+export async function listProjectSaves(domain, opts = {}) {
+  const r = savesRoot(domain, opts);
+  if (r.error) return r.error;
+  const walk = await statWalkPairs(domain, r.prefix, r.root);
+  let partial = walk.pairs.length > SAVES_MAX_PAIRS || walk.unlisted > 0;
+  const pairs = [];
+  const saves = [];
+  for (const p of walk.pairs.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, SAVES_MAX_PAIRS)) {
+    const rel = `${r.prefix}${p.scope}/${p.machine}`;
+    const cur = await readCapped(resolveInsideState(domain, `${rel}/${CURRENT_FILENAME}`), 16 * 1024);
+    const pv = cur ? provenanceOf(cur.text) : null;
+    const prev = await readPreviousHandoff(domain, rel, false);
+    const jAbs = resolveInsideState(domain, `${rel}/${JOURNAL_FILENAME}`);
+    const tail = jAbs ? await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) : null;
+    if (tail && tail.truncated) partial = true;
+    for (const e of tail ? parseJournalLines(tail.text) : []) {
+      const at = Date.parse(e.at);
+      if (!Number.isFinite(at)) continue;
+      saves.push({
+        at, scope: p.scope, machine: p.machine,
+        harness: typeof e.harness === 'string' ? e.harness.slice(0, MAX_META_CHARS) : null,
+        headline: typeof e.headline === 'string' ? neutraliseProtocol(e.headline).slice(0, MAX_HEADLINE_CHARS) : null,
+        bytes: Number.isInteger(e.bytes) && e.bytes >= 0 ? e.bytes : null,
+      });
+    }
+    pairs.push({
+      scope: p.scope, machine: p.machine,
+      currentAt: pv && Number.isFinite(pv.savedMs) ? pv.savedMs : null,
+      currentHeadline: pv ? pv.headline : null,
+      currentBytes: cur ? cur.bytes : null,
+      currentHarness: pv ? pv.harness : null,
+      previousAt: prev && prev.writtenAt ? Date.parse(prev.writtenAt) : null,
+    });
+  }
+  saves.sort((a, b) => b.at - a.at);
+  return { ok: true, project: r.inner, domain, pairs, saves, partial };
+}
+
+/**
+ * ONE save: its facts, and its FULL TEXT only when it is still kept — the
+ * pair's current save (current.md's own stamp equals `at`) or the one copy in
+ * previous.md whose stamp equals `at`. Otherwise its headline and the save
+ * that replaced it. `scope` and `machine` must be safe segments AND name an
+ * existing pair; nothing outside that pair's folder is ever read.
+ *
+ *   { ok, scope, machine, at, harness, headline, bytes, kept: 'full'|'headline',
+ *     text?, replacedBy?: { at, headline } }
+ *   { ok: false, reason: 'invalid-stream'|'invalid-computer'|'invalid-at'|'save-not-found'|… }
+ */
+export async function readHandoffAt(domain, opts = {}) {
+  const r = savesRoot(domain, opts);
+  if (r.error) return r.error;
+  const { scope, machine } = opts;
+  if (!isSafeSegment(scope)) return { ok: false, reason: 'invalid-stream' };
+  if (!isSafeSegment(machine)) return { ok: false, reason: 'invalid-computer' };
+  const atMs = typeof opts.at === 'number' ? opts.at : Date.parse(opts.at);
+  if (!Number.isFinite(atMs) || !isIsoish(String(opts.at))) return { ok: false, reason: 'invalid-at' };
+  const rel = `${r.prefix}${scope}/${machine}`;
+  const curAbs = resolveInsideState(domain, `${rel}/${CURRENT_FILENAME}`);
+  if (!curAbs) return { ok: false, reason: 'save-not-found' };
+  const cur = await readCapped(curAbs, MAX_STATE_BYTES);
+  if (!cur) return { ok: false, reason: 'save-not-found' };
+  const pv = provenanceOf(cur.text);
+  const base = { ok: true, scope, machine, at: new Date(atMs).toISOString() };
+  if (Number.isFinite(pv.savedMs) && pv.savedMs === atMs) {
+    return { ...base, harness: pv.harness, headline: pv.headline, bytes: cur.bytes, kept: 'full', text: pv.clean, truncated: cur.truncated };
+  }
+  const prev = await readPreviousHandoff(domain, rel, true);
+  if (prev && prev.writtenAt && Date.parse(prev.writtenAt) === atMs) {
+    return { ...base, harness: prev.harness, headline: prev.headline, bytes: prev.bytes, kept: 'full', text: prev.text, truncated: prev.truncated === true };
+  }
+  const jAbs = resolveInsideState(domain, `${rel}/${JOURNAL_FILENAME}`);
+  const tail = jAbs ? await readTail(jAbs, SAVES_JOURNAL_TAIL_BYTES) : null;
+  const entries = (tail ? parseJournalLines(tail.text) : [])
+    .map((e) => ({ ...e, ms: Date.parse(e.at) })).filter((e) => Number.isFinite(e.ms)).sort((a, b) => a.ms - b.ms);
+  const i = entries.findIndex((e) => e.ms === atMs);
+  if (i === -1) return { ok: false, reason: 'save-not-found' };
+  const e = entries[i];
+  const next = entries[i + 1] || null;
+  return {
+    ...base,
+    harness: typeof e.harness === 'string' ? e.harness.slice(0, MAX_META_CHARS) : null,
+    headline: typeof e.headline === 'string' ? neutraliseProtocol(e.headline).slice(0, MAX_HEADLINE_CHARS) : null,
+    bytes: Number.isInteger(e.bytes) ? e.bytes : null,
+    kept: 'headline',
+    replacedBy: next
+      ? { at: new Date(next.ms).toISOString(), headline: typeof next.headline === 'string' ? neutraliseProtocol(next.headline).slice(0, MAX_HEADLINE_CHARS) : null }
+      : (Number.isFinite(pv.savedMs) ? { at: new Date(pv.savedMs).toISOString(), headline: pv.headline } : null),
   };
 }

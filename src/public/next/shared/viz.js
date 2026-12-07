@@ -321,6 +321,9 @@ export function fitLabel(text, n) {
   return t.length <= n ? t : t.slice(0, Math.max(1, n - 1)).trimEnd() + '…';
 }
 
+/** A save's press key (v4.13.0): the page's own short id, never user text. */
+export const RELAY_KEY_RE = /^[A-Za-z0-9_:.-]{1,64}$/;
+
 export function relay(o) {
   const opts = o || {};
   const lanes = Array.isArray(opts.lanes) ? opts.lanes : [];
@@ -339,6 +342,10 @@ export function relay(o) {
     if (!Number.isFinite(at)) throw new Error('relay: a save needs a time');
     if (!/^[A-Za-z0-9]{1,3}$/.test(String(s.harness || ''))) throw new Error('relay: a harness monogram is 1–3 letters');
     if (!str(s.harnessName)) throw new Error('relay: a save needs its harness name');
+    // v4.13.0 (F6, L-1): a PRESS TARGET is data only — `key` names the save
+    // for the page that handles the press; the relay stays a pure function.
+    if (s.key !== undefined && !RELAY_KEY_RE.test(String(s.key))) throw new Error('relay: a save key is 1–64 letters, digits, _ : . -');
+    if (opts.press === true && s.key === undefined) throw new Error('relay: with `press`, every save needs its key');
     return { ...s, at, li: laneAt.get(s.lane) };
   });
   const chain = list.filter((s) => !s.outside).sort((a, b) => a.at - b.at);
@@ -476,7 +483,7 @@ export function relay(o) {
   }
   if (latest) {
     const ln = at.get(latest);
-    const words = 'latest · ' + (fmtAge(latest.at, now) || '');
+    const words = (str(opts.latestWord) || 'latest') + ' · ' + (fmtAge(latest.at, now) || '');
     g += '<text class="kit-viz-t-cap is-latest kit-relay-latest-cap" x="' + num(ln.x) + '" y="' + (ln.y - 21) + '" text-anchor="middle">' + escapeHtml(words) + '</text>';
     boxes.push(boxOf(ln.x, ln.y - 21, words, 'middle'));
   }
@@ -500,6 +507,38 @@ export function relay(o) {
   if (nowTick) {
     g += '<text class="kit-viz-t-tick" x="' + num(X(nowTick.at)) + '" y="11" text-anchor="middle">' + escapeHtml(nowTick.label) + '</text>';
     tickWords.push(nowTick.label);
+  }
+  // v4.13.0 (m3): a dashed "now" line down the figure.
+  if (opts.nowLine === true) {
+    const xn = X(now);
+    g += '<line class="kit-relay-now" x1="' + num(xn) + '" x2="' + num(xn) + '" y1="16" y2="' + (h - 4) + '" stroke-dasharray="3 3"/>';
+  }
+  // v4.13.0 (m3): a bundle's caption ("6 saves") under its node, left out
+  // when it would print over words already drawn (the text alternative says it).
+  for (const n of nodes) {
+    if (n.count || !str(n.s.caption)) continue;
+    const cy = n.y + n.r + 13;
+    const b = boxOf(n.x, cy, n.s.caption, 'middle', 6.2);
+    if (hits(b)) continue;
+    boxes.push(b);
+    g += '<text class="kit-viz-t-cap kit-relay-cap" x="' + num(n.x) + '" y="' + cy + '" text-anchor="middle">' + escapeHtml(n.s.caption) + '</text>';
+  }
+  // v4.13.0 (F6, L-1): ONE press target per drawn node, as data — a real
+  // <button> over the node (the SVG itself is aria-hidden). A count node's
+  // key is its saves' keys joined by "+"; the PAGE opens the drawer.
+  const press = [];
+  if (opts.press === true) {
+    for (const n of nodes) {
+      const keys = n.saves.map((q) => q.key);
+      const label = n.count
+        ? plural(n.saves.length, 'save', 'saves') + ' on ' + lanes[n.s.li].name + ', ' + (fmtAge(n.saves[0].at, now) || '') + ' to ' + (fmtAge(n.saves[n.saves.length - 1].at, now) || '')
+        : (str(n.s.title) || n.s.harnessName) + ' — ' + n.s.harnessName + ' on ' + lanes[n.s.li].name + ', ' + (fmtAge(n.s.at, now) || '') + (str(n.s.caption) ? ' (' + n.s.caption + ')' : '');
+      const r = n.isLatest ? 17 : n.r + 3;
+      const pid = str(opts.pressIdPrefix) && /^[A-Za-z][A-Za-z0-9_-]*$/.test(opts.pressIdPrefix) ? ' id="' + opts.pressIdPrefix + escapeHtml(keys[0]).replace(/[^A-Za-z0-9_-]/g, '-') + '"' : '';
+      press.push('<button type="button" class="kit-relay-hit' + (n.isLatest ? ' is-latest' : '') + '"' + pid + ' data-save-key="' + escapeHtml(keys.join('+')) + '"'
+        + ' style="left:' + num(n.x - r) + 'px;top:' + num(n.y - r) + 'px;width:' + (2 * r) + 'px;height:' + (2 * r) + 'px"'
+        + ' aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '"></button>');
+    }
   }
   for (const n of nodes) {
     const { s, isLatest, x, y, r } = n;
@@ -538,8 +577,8 @@ export function relay(o) {
   const laneName = (s) => lanes[s.li].name;
   const when = (s) => fmtAge(s.at, now) || 'at an unreadable time';
   const facts = [];
-  if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the note the next session opens.');
-  else facts.push('No save in the chain yet — the next session starts fresh.');
+  if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the handoff the next agent continues from.');
+  else facts.push('No save in the chain yet — the next agent starts fresh.');
   facts.push((opts.partial === true ? 'At least ' : '') + plural(chain.length, 'save', 'saves') + ' in the chain, oldest first:');
   for (const s of chain) facts.push(s.harnessName + ' on ' + laneName(s) + ', ' + when(s) + '.');
   for (const n of nodes.filter((q) => q.count)) {
@@ -559,7 +598,9 @@ export function relay(o) {
     facts.push('Lane ' + str(ln.name) + (str(ln.sub) ? ' (' + str(ln.sub) + ')' : '') + ': ' + (k ? plural(k, 'save', 'saves') : 'no save') + '.');
   });
   if (tickWords.length) facts.push('Time marks: ' + tickWords.join(', ') + '.');
-  return figure('relay', str(opts.label) || 'Notes across computers', svgOpen(w, h, 'kit-relay') + g + '</svg>', facts, opts);
+  const svg = svgOpen(w, h, 'kit-relay') + g + '</svg>';
+  return figure('relay', str(opts.label) || 'Handoffs across computers',
+    press.length ? '<div class="kit-relay-box" style="width:' + num(w) + 'px;height:' + num(h) + 'px">' + svg + '<div class="kit-relay-hits">' + press.join('') + '</div></div>' : svg, facts, opts);
 }
 
 // ═══ 5 · STEPS RAIL ════════════════════════════════════════════════════════

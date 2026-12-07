@@ -135,7 +135,7 @@ export function asPanel(html, tab, active, first) {
  *  marker shape and colour, with the page's own count in words. */
 export function healthMarkHtml(h) {
   if (!h || !h.kind || !h.word) return '';
-  return '<span class="dmp-state-mark" data-state="' + esc(h.kind) + '">'
+  return '<span class="dmp-state-mark" data-state="' + esc(h.kind) + '"' + (h.snoozed ? ' data-snoozed="1" data-never-pro' : '') + '>'
     + markerShape(h.kind, 12) + '<span>' + esc(h.word) + '</span></span>';
 }
 

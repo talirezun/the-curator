@@ -16,6 +16,12 @@
 //   · MacBook Pro: Claude Code saved 25 min ago and backed up 20 min ago —
 //     on GitHub, not here yet (it arrives with Back up now)
 //   · 97 original files; two domains hold a garbled file name
+//   · v4.13.0 (P1): Cursor is OPEN on the Mac mini — its bridge runs (a
+//     STUB process list, CURATOR_TEST_BRIDGE_PS; the real one is never read)
+//     and wrote its session line 50 min ago, but it never called and never
+//     saved; MacBook Pro's computer file, from its backup 20 min ago, says
+//     Claude Code was open there and it backs up automatically; one need is
+//     snoozed on this computer (night-sky's Health choices, back in 3 days)
 //   · v4.12.1 (N-2 / F2): the knowledge folder sits INSIDE a source checkout
 //     (`base/` is a Curator checkout: package.json + bin/curator.js) carrying
 //     a SECOND install id, 7c6b5a (machine sams-mac-mini-7c6b5a), which saved
@@ -27,7 +33,7 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync, writeFileSync, utimesSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(DIR, '..', '..', '..');
@@ -59,10 +65,39 @@ function saveAs(o, { domains, userData, home }) {
   });
 }
 
-function computerFile(dir, id, name, updatedAt) {
+function computerFile(dir, id, name, updatedAt, extra = {}) {
   mkdirSync(path.join(dir, '.curator', 'computers'), { recursive: true });
+  // v4.13.0: the optional keys (seenAt, open, autoBackup) after updatedAt; `v` stays 1.
   writeFileSync(path.join(dir, '.curator', 'computers', id + '.json'),
-    JSON.stringify({ v: 1, name, nameSource: 'user', platform: 'darwin', siblings: [], updatedAt }, null, 2) + '\n');
+    JSON.stringify({ v: 1, name, nameSource: 'user', platform: 'darwin', siblings: [], updatedAt, ...extra }, null, 2) + '\n');
+}
+
+/** v4.13.0: the snooze rule (pure ESM) — ONE rule for the server, the views and this world. */
+const SNOOZE_RULE = await import(pathToFileURL(path.join(REPO, 'src', 'public', 'next', 'shared', 'needs-snooze-rule.js')).href);
+
+/** `ps -o lstart` spelling of a time, in this process's local zone ("Sat Dec  5 09:27:00 2026"). */
+function lstart(ms) {
+  const d = new Date(ms);
+  const D3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+  const M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+  const p2 = (n) => String(n).padStart(2, '0');
+  return `${D3} ${M3} ${String(d.getDate()).padStart(2, ' ')} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())} ${d.getFullYear()}`;
+}
+
+/** v4.13.0: the open bridge's pid in the stub process list. */
+export const OPEN_BRIDGE_PID = 4242;
+
+/**
+ * v4.13.0: write (or replace) this computer's snooze file with ONE entry for
+ * `item` ({ key, count?, word?, detail? } — the SAME item the view
+ * fingerprints, shared/needs-snooze-rule.js), snoozed at `at`. A screen
+ * suite whose view words the item differently calls this with its own item.
+ */
+export function snoozeNeed(ws, item, at) {
+  const R = SNOOZE_RULE;
+  const e = { key: item.key, until: iso(at + R.SNOOZE_MS), fingerprint: R.fingerprintOf(item), snoozedAt: iso(at) };
+  writeFileSync(path.join(ws.userData, 'needs-snooze.json'), JSON.stringify({ v: 1, items: [e] }, null, 2) + '\n');
+  return e;
 }
 
 export function buildWorld(base, { now = Date.now() } = {}) {
@@ -122,7 +157,8 @@ export function buildWorld(base, { now = Date.now() } = {}) {
   writeFileSync(path.join(mbp.userData, '.curator-install-id'), OTHER_ID + '\n', { mode: 0o600 });
   writeFileSync(path.join(mbp.userData, '.curator-machine-id'), OTHER_MACHINE + '\n', { mode: 0o600 });
   git(['clone', '-q', ws.remote, mbp.domains]);
-  computerFile(mbp.domains, OTHER_ID, 'MacBook Pro', iso(T - 6 * DAY));
+  // v4.13.0: written by its backup — when, what was open, automatic backup on.
+  computerFile(mbp.domains, OTHER_ID, 'MacBook Pro', iso(T - 6 * DAY), { seenAt: iso(T - 6 * DAY), open: ['claude-code'], autoBackup: true });
   saveAs({ at: iso(T - 6 * DAY), domain: DOMAIN, project: PROJECT, scope: 'claude-code', harness: 'Claude Code', model: 'claude-opus-5-5',
     headline: 'Timeline labels proof-read on the laptop', nowState: 'All timeline labels match the wiki.', nextSteps: ['Hand the labels to the printer.'] }, mbp);
   git(['add', '-A'], { cwd: mbp.domains });
@@ -139,6 +175,14 @@ export function buildWorld(base, { now = Date.now() } = {}) {
   here(['push', '-q', 'origin', 'main']);
   here(['fetch', '-q', 'origin', 'main']);
   git(['--git-dir', ws.gitDir, 'config', 'curator.lastSyncAt', iso(T - 4 * DAY - 2 * HR)]);
+  // The identity the app's own connect writes into the sync repository
+  // (sync.js setup: user.email / user.name). Without it the server's Back up
+  // now depended on git guessing an identity from this machine's host name —
+  // it cannot on a host name with no domain ("Mac"), and every commit the
+  // world's Back up now made failed "Author identity unknown" (v4.13.0
+  // integration: b1, R1, R2 and Q0 red on clean main 109df519 for that reason).
+  git(['--git-dir', ws.gitDir, 'config', 'user.email', 'thecurator@local']);
+  git(['--git-dir', ws.gitDir, 'config', 'user.name', 'The Curator']);
 
   // 5. 12 changes here, 4 days ago, committed by an auto-save and never sent.
   const edit = (d, folder, n) => {
@@ -171,12 +215,38 @@ export function buildWorld(base, { now = Date.now() } = {}) {
   git(['pull', '-q', '--no-rebase', 'origin', 'main'], { cwd: mbp.domains, env: dated(T - 26 * MIN) });
   saveAs({ at: iso(T - 25 * MIN), domain: DOMAIN, project: PROJECT, scope: 'claude-code', harness: 'Claude Code', model: 'claude-opus-5-5',
     headline: 'Labels sent to the printer', nowState: 'The machine labels went to the printer.', nextSteps: ['Collect the labels on Friday.'] }, mbp);
+  // v4.13.0: its backup records when (seenAt), what was open there, and that
+  // it backs up automatically (the optional v1 keys, src/brain/computers.js).
+  computerFile(mbp.domains, OTHER_ID, 'MacBook Pro', iso(T - 6 * DAY), { seenAt: iso(T - 20 * MIN), open: ['claude-code'], autoBackup: true });
   git(['add', '-A'], { cwd: mbp.domains });
   git(['commit', '-q', '-m', msg('The Curator sync — MacBook Pro', OTHER_ID)], { cwd: mbp.domains, env: dated(T - 20 * MIN) });
   git(['push', '-q', 'origin', 'main'], { cwd: mbp.domains });
 
+  // 8. v4.13.0: Cursor OPEN on the Mac mini — a STUB process list (the server
+  //    reads it instead of `ps`, CURATOR_TEST_BRIDGE_PS) with Cursor's bridge
+  //    running THIS checkout's mcp/server.js since 50 min ago, and its session
+  //    line (client other, app cursor). It never called, never saved.
+  const psStub = path.join(ws.userData, 'ps-stub.txt');
+  writeFileSync(psStub, [
+    `4100 1 ${lstart(T - 3 * HR)} /Applications/Cursor.app/Contents/MacOS/Cursor`,
+    `4110 4100 ${lstart(T - 3 * HR)} /Applications/Cursor.app/Contents/Frameworks/Cursor Helper (Plugin).app/Contents/MacOS/Cursor Helper (Plugin)`,
+    `${OPEN_BRIDGE_PID} 4100 ${lstart(T - 50 * MIN)} node ${path.join(REPO, 'mcp', 'server.js')} --domains-path ${ws.domains}`,
+  ].join('\n') + '\n');
+  line({ ts: iso(T - 50 * MIN + 2000), ev: 'session', sid: '5e5520000004', client: 'other', pid: OPEN_BRIDGE_PID, app: 'cursor' });
+
+  // 9. v4.13.0: one need snoozed here — night-sky's Health choices (3), 1 day ago.
+  //    (The file is this computer's only; never under domains/, never synced.)
+  {
+    const { fingerprintOf, healthChoicesKey, SNOOZE_MS } = SNOOZE_RULE;
+    const item = { key: healthChoicesKey('night-sky'), count: 3 };
+    writeFileSync(path.join(ws.userData, 'needs-snooze.json'), JSON.stringify({ v: 1, items: [
+      { key: item.key, until: iso(T - DAY + SNOOZE_MS), fingerprint: fingerprintOf(item), snoozedAt: iso(T - DAY) },
+    ] }, null, 2) + '\n');
+  }
+
   const env = { HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData, CURATOR_TEST_DOMAINS_DIR: ws.domains,
-    CURATOR_TEST_INSTALL_HOME: ws.home, CURATOR_NO_OPEN: '1', CURATOR_NO_BG_HEALTH: '1' };
+    CURATOR_TEST_INSTALL_HOME: ws.home, CURATOR_NO_OPEN: '1', CURATOR_NO_BG_HEALTH: '1',
+    CURATOR_TEST_BRIDGE_PS: psStub };
   return { ws, mbp, env, T };
 }
 

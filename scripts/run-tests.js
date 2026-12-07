@@ -502,6 +502,14 @@ const OFFLINE = [
   'test-ask-kit-controls.js',     // (H) no control outside the kit over the answer surfaces in both modes (Sources, panel, read row, action row, drawer); the rule fires on btn-ai, chat-copy-btn, chat-reask-btn, a kit-link that acts and a bare button.
   'test-ask-save-menu.js',        // (G) Save ▾ — owner Q1's default shape, each shape priced on its face (== priceOfEstimate), a refusal / unknown cost (asks first) / no key / the run line said in both modes, no confirm; the controller (one estimate per shape, a priced press saves, Esc); the composer's ONE paid primary == costText(nextAnswerPriceRange()), no "$" in the quiet line; Ask again priced PER ANSWER on every dialog row before it spends; no control outside the kit over the head, composer, menu, map band and panel.
   'test-ask-split.js',            // (G) the split's grip (420–640, default 500, keys, kept on this computer); the column a CSS container, narrow under 640, the kit object page opt-in byte-identical without it; the sticky solid head; --app-banner-h and the map below the banner; Ask's ⓘ kept inside the column with a ✕ (data-tip-bound); the light theme's framed stage and the rail labels ≥ 4.5:1 from the tokens; Ask's explainer words.
+  // ── v4.13.0 "Who is working, handoffs, and what they read" ──
+  'test-open-bridges.js', // §1.2 (N-4): openBridges over a STUBBED process list (never the real one) — alive AND started ≤ its session line + 1 s, a recycled pid never counts, self-test excluded, the 15 s cache.
+  'test-auto-backup.js', // §1.7 (N-5, §6-8): the opt-in automatic backup — off by default, push ONLY (never /sync), skips while any job or write runs, never confirms a deletion (pauses: "Automatic backup paused · Back up now to decide"), the route's 400/409 shapes.
+  'test-needs-snooze.js', // §1.8 (N-8, §6-3): the snooze rule and route — Backup/Team/failure/unknown keys refused, a changed fingerprint brings a need back, expiry, ≤ 200 items, the file under userData and never under domains/.
+  'test-handoffs-route.js', // §1.9/§1.10 (N-10, N-11): the saves window and one save — totals add up, text only for a pair's current save, never another stream's text, traversal and a symlinked pair refused.
+  'test-what-they-read.js', // N-14/N-16/N-17 (P4): What they read — three rows into drawers, the pressed row stays selected, the Reading budget row gone, re-read after every write, one Add a document door.
+  'test-md-editor.js', // N-15 (P4): shared/md-editor — save/discard, ⌘S, the Esc and ✕ unsaved guard, over-size refused with both numbers, MAX_BRIEF_BYTES unchanged.
+  // ── end v4.13.0 ──
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is
@@ -685,6 +693,8 @@ const LIVE_LOCAL = [
   // ── end package C ──
   // e2e-world-v412.mjs (v4.12.0 fix round 1): the 16 screens from ONE consistent world (scripts/fixtures/world-v412/: Mac mini here, MacBook Pro elsewhere, a local bare GitHub, 12 changes 4 days old, Antigravity's note just now, Codex in use now, 97 originals, two garbled names) through the REAL routes — no shim, no fixture reading. Checks the same fact across screens (Home's header vs Backup, another computer's last backup on Home / Agents' brain / Backup, C-3 for a harness that saved here, friendly names, no git words or slugs in Simple, Back up now's V-4 outcome, Fix across two domains). `--shots <dir>` writes all 16 pictures. Self-skips at exit 0 without a browser.
   'e2e-world-v412.mjs',
+  // e2e-what-they-read.mjs (v4.13.0, N-14…N-17): What they read on the ONE world through the real app's Projects tab — three rows into the right-side drawer with the pressed row kept selected, the brief edited in the Markdown editor and saved through PATCH, the picture re-read after the write, one Add a document door, Add a brain… listing a Shared Brain mirror; real pointer presses. `--shots <dir>` writes r1–r4. Self-skips at exit 0 without a browser.
+  'e2e-what-they-read.mjs',
 ];
 
 // All live suites, for labelling.

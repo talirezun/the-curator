@@ -381,7 +381,7 @@ try {
     const html = V.wsDeleteCardHtml(del(), NOW);
     // v4.3.0 fix round (e2e M7): whose notes, in plain words; the consequence
     // in one line; the name to type shown as text.
-    ok('the card asks whose notes go: "Delete the notes saved as “main”?" (no agent known)', html.includes('Delete the notes saved as “main”?'), html);
+    ok('the card asks whose notes go: "Delete the handoffs saved as “main”?" (no agent known)', html.includes('Delete the handoffs saved as “main”?'), html);
     // Re-audit 2 item 3 (v4.3.0 final fix round): the question names the
     // NOTES, never one agent — a work-stream can hold several agents' saves.
     {
@@ -389,13 +389,13 @@ try {
         { machine: 'demo-mac-4d3e2f', isThisMachine: true, hasCurrent: true, headline: 'A', writtenAt: '2026-09-25T11:00:00Z', harnessLabel: 'Claude Code' },
         { machine: 'studio-mac-9a8b7c', isThisMachine: false, hasCurrent: true, headline: 'B', writtenAt: '2026-09-25T10:00:00Z', harnessLabel: 'Antigravity' },
       ], total: 2, otherMachines: 1 } }), NOW);
-      ok('a work-stream two agents saved into: the question names the NOTES ("Delete the notes saved as “main”?")',
-        shared.includes('>Delete the notes saved as “main”?</div>'), shared);
+      ok('a work-stream two agents saved into: the question names the HANDOFFS ("Delete the handoffs saved as “main”?")',
+        shared.includes('>Delete the handoffs saved as “main”?</div>'), shared);
       ok('...then says who saved them, every agent with its computer', shared.includes('Saved by Claude Code (this Mac) and Antigravity (studio-mac).'), shared);
       ok('...and no sentence names ONE agent\'s notes', !/[A-Z][a-z]+(?: [A-Z][a-z]+)?’s notes/.test(shared), (shared.match(/.{30}’s notes.{20}/) || [''])[0]);
       ok('the question is the same with or without a preview (never "Delete <agent>’s notes")',
-        V.wsDeleteQuestion({ scope: 'main', who: 'Antigravity' }) === 'Delete the notes saved as “main”?');
-      ok('the press says the same: "Delete the notes saved as “main”…"', V.wsDeleteLabel('main') === 'Delete the notes saved as “main”…');
+        V.wsDeleteQuestion({ scope: 'main', who: 'Antigravity' }) === 'Delete the handoffs saved as “main”?');
+      ok('the press says the same: "Delete the handoffs saved as “main”…"', V.wsDeleteLabel('main') === 'Delete the handoffs saved as “main”…');
       ok('who saved them: one agent, one computer', V.wsDeleteSavedBy([{ machine: 'x-aaaaaa', isThisMachine: true, harnessLabel: 'Cursor' }], 'this Mac') === 'Saved by Cursor (this Mac).');
       ok('...the same agent on two copies of one computer is said once', V.wsDeleteSavedBy([{ machine: 'a', isThisMachine: true, harness: 'codex' }, { machine: 'a', isThisMachine: true, harness: 'codex' }], 'this Mac') === 'Saved by codex (this Mac).');
       ok('...three are listed with commas and "and"; a copy with no agent named says "an agent"',
@@ -410,8 +410,8 @@ try {
       ok('a hostile work-stream name is ESCAPED in the question line', titleLine.includes('&lt;img src=x onerror=alert(1)&gt;') && !/<img/.test(titleLine), titleLine);
     }
     ok('...says the consequence in one line', html.includes(V.WS_DELETE_CONSEQUENCE));
-    ok('...shows the name to type as visible text', /These notes are saved under the name <code class="mem-wsdel-name[^"]*">main<\/code>\. Type it to confirm:/.test(html), html);
-    ok('...and the confirm button says what it does', /id="mem-ws-del-go"[^>]*>Delete these notes</.test(html));
+    ok('...shows the name to type as visible text', /These handoffs are saved under the name <code class="mem-wsdel-name[^"]*">main<\/code>\. Type it to confirm:/.test(html), html);
+    ok('...and the confirm button says what it does', /id="mem-ws-del-go"[^>]*>Delete these handoffs</.test(html));
     ok('...lists each machine copy with its headline and age', html.includes('laptop-b') && html.includes('Theirs')
       && html.includes('saved 1 hr ago') && html.includes('saved 2 days ago'), html);
     ok('...marks this machine', html.includes('this machine'));
@@ -433,7 +433,7 @@ try {
     eq('wsDeleteBody sends the typed text as {confirm} and nothing else', V.wsDeleteBody(del({ confirmText: 'main' })), '{"confirm":"main"}');
     const out = V.wsDeleteOutcomeText({ scope: 'main', trashPath: '/t/alpha--alpha--main--x', machines: ['a', 'b'], restoreTo: 'state/', recreated: false }, 'main');
     eq('the outcome says what went, where, and how to restore it', out,
-      'Deleted the notes saved as “main” — 2 saved copies (a, b). They are in The Curator’s trash: to restore them, open Settings › Trash and press Restore.');
+      'Deleted the handoffs saved as “main” — 2 saved copies (a, b). They are in The Curator’s trash: to restore them, open Settings › Trash and press Restore.');
     ok('...and a save that landed during the move is SAID', /exists again holding only that save/.test(
       V.wsDeleteOutcomeText({ scope: 'main', trashPath: '/t', machines: ['a'], recreated: true }, 'main')));
   }
@@ -478,15 +478,18 @@ try {
     // card, before Earlier notes" — re-pinned below on the drawer, whose press
     // closes the drawer and opens the confirm card under the latest note.
     const noteDrawerSrc = lift('noteDrawer');
+    const WORDS13 = await import('../src/public/next/shared/words.js');
+    // v4.13.0 (P3): the drawer's press is memory.js's DELETE_HANDOFF constant, read from the source.
+    const DELETE_HANDOFF_LIT = (/const DELETE_HANDOFF = '([^']+)';/.exec(readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8')) || [])[1];
     const card = (scope, readonly = false) => {
       const newest = scope === null ? null : { scope, machine: 'm', headline: 'T', harnessLabel: 'Claude Code', writtenAt: new Date().toISOString() };
       const f = new Function('state', 'newestScope', 'prjSeconds', 'prjNewestDetail', 'splitHandoffPreamble', 'noteCardModel', 'renderMarkdown',
-        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'wsDeleteLabel', 'wsDeleteDrawerLabel',
+        'effectiveSave', 'harnessOf', 'thisMachine', 'prjMachineName', 'formatAge', 'fmtCount', 'wsDeleteCardHtml', 'drawerContent', 'noteDrawerBody', 'wsDeleteLabel', 'wsDeleteDrawerLabel', 'LATEST_HANDOFF', 'DELETE_HANDOFF',
         noteDrawerSrc + '\nreturn noteDrawer;');
       const fn = f({ projectRead: { scopes: newest ? [newest] : [], readonly }, detail: null, wsDelete: null },
         (s) => s[0] || null, () => 60, () => ({ current: { present: true, text: '## Where things stand\nb' }, journal: { entries: [] } }),
         (t) => ({ headline: 'T', body: t }), PM.noteCardModel, (md) => '<p>' + md + '</p>',
-        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WSD.wsDeleteLabel, WSD.wsDeleteDrawerLabel);
+        () => ({ seconds: 60 }), () => '', () => 'Mac', (x) => x, () => '1 min ago', String, () => '', D.drawerContent, P.noteDrawerBody, WSD.wsDeleteLabel, WSD.wsDeleteDrawerLabel, WORDS13.LATEST_HANDOFF, DELETE_HANDOFF_LIT);
       const c = fn();
       return c ? D.drawerMarkup(c) : '';
     };
@@ -495,10 +498,12 @@ try {
       (w.match(/data-ws-delete=/g) || []).length === 1 && w.includes('data-ws-delete="a&quot;b"'), w);
     // (kit v2 buttons wrap their label in a <span>)
     // Gate final #10: the drawer's press says WHAT it deletes — the latest note and the journal.
-    ok('...saying what it deletes: the latest note and journal saved under that name', w.includes('<span>Delete the latest note and journal saved as “a&quot;b”…</span></button>'), w);
+    // v4.13.0 (P3, N-9): the press is "Delete this handoff and its journal…"; the name it
+    // is saved under is in its accessible name (escaped), never one agent's name.
+    ok('...saying what it deletes: this handoff and its journal, the name in its accessible name', w.includes('<span>' + DELETE_HANDOFF_LIT + '</span></button>') && w.includes('aria-label="' + DELETE_HANDOFF_LIT + ' (saved as “a&quot;b”)"'), w);
     const w2 = card('main');
-    ok('...by the NOTES\' name even when an agent is known (re-audit 2 item 3: "main" may hold several agents\' saves)',
-      w2.includes('<span>Delete the latest note and journal saved as “main”…</span></button>') && !/Claude Code’s notes/.test(w2), w2);
+    ok('...by the name it is saved under even when an agent is known (re-audit 2 item 3: "main" may hold several agents\' saves)',
+      w2.includes('(saved as “main”)') && !/Claude Code’s (notes|handoffs?)/.test(w2), w2);
     ok('...in the drawer footer’s DESTRUCTIVE place (left), apart from Copy “continue” prompt (right)',
       w.indexOf('data-ws-delete') > w.indexOf('kit-drawer-foot-start') && w.indexOf('data-ws-delete') < w.indexOf('kit-drawer-foot-end'));
     ok('...the kit\'s destructive OUTLINE that asks first, never the solid red face (the confirm\'s only)',
@@ -514,12 +519,13 @@ try {
     // v4.12.0 (C-5): "Other work-streams" became Recent sessions · last 7 days.
     const w0 = P.nowPanel({ hasSave: true, notices: [], sessions: { recent: [{ id: 'note:x:m', scope: 'x', machine: 'm', title: 'Earlier notes row', meta: 'm' }], total: 1 },
       note: { title: 'T', by: 'Claude Code · this Mac' }, picks: [], deleteHtml: '<div class="mem-wsdel-card">CARD</div>' });
-    ok('the confirm card renders under the latest note, before the recent sessions',
-      w0.indexOf('CARD') > w0.indexOf('data-part="handoff"') && w0.indexOf('CARD') < w0.indexOf('Recent sessions') && w0.indexOf('Recent sessions') > 0);
+    // v4.13.0 (N-10): Recent sessions is gone; the card sits under the latest handoff, before the timeline.
+    ok('the confirm card renders under the latest handoff, before the saves timeline',
+      w0.indexOf('CARD') > w0.indexOf('data-part="handoff"') && !/Recent sessions/.test(w0));
     const rows = [{ id: 'note:a', scope: 'a"b', machine: 'm1', harness: 'Claude Code', model: '', headline: 'h', bytes: 10, seconds: 60, when: '1 min ago', computer: 'this Mac' }];
     const hist = P.historyPanel({ rows, harnesses: [], canDelete: true });
     ok('History: one delete press per row, the same data-ws-delete and label',
-      (hist.match(/data-ws-delete="a&quot;b"/g) || []).length === 1 && hist.includes('aria-label="Delete the notes saved as “a&quot;b”…"') && !/’s notes/.test(hist), hist);
+      (hist.match(/data-ws-delete="a&quot;b"/g) || []).length === 1 && hist.includes('aria-label="Delete the handoffs saved as “a&quot;b”…"') && !/’s notes/.test(hist), hist);
     ok('History on a read-only mirror (canDelete false) carries NO press', !/data-ws-delete/.test(P.historyPanel({ rows, harnesses: [], canDelete: false })));
   }
 
@@ -576,7 +582,7 @@ try {
     eq('...with {confirm: "main"} as its body', sent && sent.init.body, '{"confirm":"main"}');
     eq('on success the card closes', h.state.wsDelete, null);
     ok('...its outcome takes the slot, from the server\'s answer', h.state.wsDeleteOutcome
-      && /Deleted the notes saved as “main” — 1 saved copy \(a\)\. They are in The Curator’s trash/.test(h.state.wsDeleteOutcome.text) && h.state.wsDeleteOutcome.project === 'alpha',
+      && /Deleted the handoffs saved as “main” — 1 saved copy \(a\)\. They are in The Curator’s trash/.test(h.state.wsDeleteOutcome.text) && h.state.wsDeleteOutcome.project === 'alpha',
       h.state.wsDeleteOutcome && h.state.wsDeleteOutcome.text);
     ok('...the open handoff, which went with it, is dropped', h.state.scope === null && h.state.detail === null);
     ok('...and the table and the rail are re-read, not patched', h.calls.reload === 1 && h.calls.index === 1);

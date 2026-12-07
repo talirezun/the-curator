@@ -208,7 +208,7 @@ for (const name of Object.keys(CAUSES)) {
   const sm = agentsModel(d, false); sm.table.rows = sm.table.rows.map((r) => ({ ...r, sub: 'Needs you.' }));
   const simple = agentsPage(d, false, undefined, lost).replace(/<table[\s\S]*?<\/table>/, P.agentsPanel(sm));
   const faults = pageParityFaults({ simpleTabs: { agents: simple }, proTabs: { agents: agentsPage(d, true) }, proOnly: [] });
-  ok(faults.some((f) => /Has not saved from this Mac yet/.test(f)), 'CONTROL: a Simple page without the reason is caught', faults);
+  ok(faults.some((f) => /[Hh]as not saved from this Mac yet/.test(f)), 'CONTROL: a Simple page without the reason is caught', faults);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -657,6 +657,95 @@ section('§M minors on synthetic data: two stale skills, the Then marks, Set it 
   ok(/>Connected<small>its settings file<\/small>/.test(st) && !/Connected · its settings file<\/th>/.test(st), 'M6: where a check lives sits under its column name');
 }
 
+section('§T1 a connection PROVEN here never reads "Not connected here" (owner T1, v4.13.0)');
+{
+  const H = await import('../src/public/next/shared/handoff.js');
+  const ST = await import('../src/public/next/shared/status.js');
+  const WORD = 'Connected · entry not found';
+  const now = Date.now();
+  const iso = (ms) => new Date(ms).toISOString();
+  // No settings entry found (the "skills missing" world with no mcp entry), and ONE proof each.
+  const world = (use) => {
+    const d = build('skills missing');
+    d.toFix = [];
+    d.tools[0].parts.skills = { state: 'none', word: 'missing' };
+    d.tools[0].saved = { state: 'none', at: null };
+    d.tools[0].parts.mcp = { state: 'none', word: 'not found' };
+    if (use) d.tools[0].use = use;
+    return d;
+  };
+  const PROVEN = {
+    'in use now (a call within 10 min)': { inUse: true, why: 'used', inUseNow: true, openNow: false, lastUsedAt: iso(now - 60e3), lastSavedAt: null },
+    'used 3 days ago (this computer\'s usage log)': { inUse: true, why: 'used', inUseNow: false, openNow: false, lastUsedAt: iso(now - 3 * 864e5), lastSavedAt: null },
+    'open now (N-4)': { inUse: true, why: 'open', inUseNow: false, openNow: true, openSince: iso(now - 600e3), lastUsedAt: null, lastSavedAt: null },
+  };
+  ok(ST.MARKER_WORDS.unknown.includes(WORD) && !ST.MARKER_WORDS['needs-you'].includes(WORD) && !ST.MARKER_WORDS.ready.includes(WORD), 'the word is in the closed vocabulary, grey (unknown), never ◆ and never ✓');
+  for (const [name, use] of Object.entries(PROVEN)) {
+    const d = world(use);
+    const t = d.tools[0];
+    const st = M.harnessState(t, d, { machineWord: 'Mac' });
+    ok(st.kind === 'unknown' && st.word === WORD && st.tip === 'projects.entry-not-found', '★ ' + name + ': "' + WORD + '", never "Not connected here"', JSON.stringify(st));
+    const pk = M.harnessPicks(d, { machineWord: 'Mac' })[0];
+    ok(pk && pk.word === WORD && pk.kind === 'unknown' && !pk.action, '★ ' + name + ': Who can continue says the same word, with no Connect… (it is connected)', JSON.stringify(pk));
+    const html = H.handoff({ note: { title: 'n' }, picks: [pk] });
+    ok(html.includes(WORD) && /data-explainer="projects\.entry-not-found"/.test(html) && !/Not connected here/.test(html), '★ ' + name + ': the pick carries its ⓘ (the explainer), in markup', html.slice(0, 200));
+    for (const pro of [false, true]) {
+      const g = M.harnessGrid(d, { machineWord: 'Mac', pro });
+      const cell = g && g.rows[0] && g.rows[0].cells.here;
+      ok(cell && cell.text === WORD && cell.kind === 'unknown' && !cell.later && !cell.fix, '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': the grid cell says the same word, no ◆, not Set up later', JSON.stringify(cell));
+      const gh = P.harnessGridHtml(g);
+      ok(/data-explainer="projects\.entry-not-found"/.test(gh) && !/Not connected here/.test(gh), '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': the grid draws its ⓘ, never the old words');
+    }
+    const sr = M.stepsRow(t, d, { machineWord: 'Mac' });
+    ok(sr.end.word === WORD && sr.cells.connected.kind === 'unknown' && sr.cells.connected.text === 'entry not found' && sr.cells.connected.tip && sr.cells.connected.tip.key === 'projects.entry-not-found',
+      '★ ' + name + ': the steps table\'s Connected cell says "entry not found" with its ⓘ', JSON.stringify(sr.cells.connected));
+    const dm = M.harnessDrawerModel(t, d, { machineWord: 'Mac' });
+    ok(dm.kind === 'unknown' && dm.word === WORD && /not through a config file The Curator checks/.test(dm.line), '★ ' + name + ': the drawer says the word and why', dm.line);
+    // Audit A3: every other place says the same — never "Not connected", never a set-up offered as if it were not.
+    const conn = dm.groups[0].rows[0];
+    ok(/not through a config file The Curator checks/.test(String(dm.reason)) && !/Not connected/i.test(String(dm.reason)) && !conn.action && !/don’t name The Curator/.test(conn.sub || ''),
+      '★ ' + name + ': the drawer\'s reason and its Connection line say the proof, with no "Set it up for me"', JSON.stringify({ reason: dm.reason, conn }));
+    const lr = M.harnessListRows(d, { machineWord: 'Mac' })[0];
+    ok(lr.kind === 'unknown' && lr.word === WORD && !lr.action && !/Not connected/i.test(lr.meta),
+      '★ ' + name + ': the list row (Pro\'s steps-table sub line) says the word, no "Not connected", no "Set it up for me…"', JSON.stringify({ kind: lr.kind, word: lr.word, meta: lr.meta, action: lr.action }));
+    for (const pro of [false, true]) {
+      const card = M.agentChecklist(t, d, { machineWord: 'Mac', simple: !pro });
+      const ci = card.items.find((x) => x.key === 'connect');
+      ok(!ci.action && /not through a config file The Curator checks/.test(ci.reason) && !/Not connected/i.test(card.reason),
+        '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': the checklist\'s connect line offers no set-up and says the proof', JSON.stringify({ reason: card.reason, ci: { reason: ci.reason, action: ci.action } }));
+    }
+    // Re-audit F2: the guide's Connect step (the Connect drawer after a pick, and the reader) — no set-up door.
+    const g1 = S.toolGuideSteps(t, d).steps.find((x) => x.key === 'mcp');
+    ok(g1 && /not through a config file The Curator checks/.test(g1.html) && !/connect-tool|Set it up for me/.test(g1.doors + g1.html),
+      '★ ' + name + ': the guide\'s Connect step says the proof and offers no "Set it up for me"', JSON.stringify(g1 && { html: g1.html, doors: g1.doors }));
+    for (const pro of [false, true]) {
+      const rc = S.toolReaderContent(d, t.id, { pro, word: 'Mac' });
+      const body = rc && rc.bodyHtml ? rc.bodyHtml : '';
+      ok(body && !/Set it up for me|data-prj-act="connect-tool"/.test(body) && !/Not connected to The Curator/.test(body),
+        '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': toolReaderContent never offers "Set it up for me" nor says "Not connected to The Curator"', body.slice(0, 300));
+    }
+    const stm = M.stepsTableModel(d, { machineWord: 'Mac', pro: true });
+    const strow = stm.rows.find((r) => r.tool === t.id);
+    ok(strow && !/Not connected to The Curator/.test(JSON.stringify(strow)) && !/Set it up for me/.test(JSON.stringify(strow)),
+      '★ ' + name + ': Pro\'s steps-table row never says "Not connected to The Curator" nor offers "Set it up for me…"', JSON.stringify(strow).slice(0, 400));
+    // C-3: it IS in use (its call or open connection proves it), and the missing entry is NO ◆.
+    ok(M.toolInUse(t) === true && !M.setUpLaterItems(d, { machineWord: 'Mac' }).some((it) => (it.tools || []).includes(t.id)), '★ ' + name + ': counted in use (C-3), never Set up later');
+    const needs = M.needsItems(d, { machineWord: 'Mac' }).filter((it) => (it.tools || []).includes(t.id) && /Not connected|connect/i.test(String(it.reason)));
+    ok(needs.length === 0, '★ ' + name + ': the missing entry raises no ◆ need', JSON.stringify(needs));
+  }
+  // CONTROLS: no proof → still "Not connected here" (a save or "added here" proves no connection).
+  for (const [name, use] of Object.entries({
+    'no use reading': null,
+    'saved from here only': { inUse: true, why: 'saved', inUseNow: false, openNow: false, lastUsedAt: null, lastSavedAt: iso(now - 864e5) },
+    'added here only': { inUse: true, why: 'added', inUseNow: false, openNow: false, lastUsedAt: null, lastSavedAt: null },
+    'used a month ago (outside the window)': { inUse: false, why: null, inUseNow: false, openNow: false, lastUsedAt: iso(now - 30 * 864e5), lastSavedAt: null },
+  })) {
+    const d = world(use);
+    const st = M.harnessState(d.tools[0], d, { machineWord: 'Mac' });
+    ok(st.kind === 'off' && st.word === 'Not connected here' && !st.tip, 'CONTROL ' + name + ': still "Not connected here"', JSON.stringify(st));
+  }
+}
+
 section('§W findOtherCopies: a linked worktree is the same repository; the cap counts after the exclusions');
 {
   const { execFileSync } = await import('node:child_process');
@@ -783,7 +872,7 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
     ok(it2.length === 1 && it2[0].id === 'folder' && it2[0].tools.length === 0, '(a) with every harness resuming, the folder is still ONE needs-you item (naming no harness)', JSON.stringify(it2));
     const sentence = M.statusSentence({ read: { scopes: [{ scope: 'claude-code', machine: 'demo-mac-4d3e2f', savedAt: tool(d, 'claude-code').saved.at }] },
       harnessRows: M.harnessRows(d, o), thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
-    ok(/^Claude Code resumes from /.test(sentence) && !/Antigravity/.test(sentence), '(a) the status sentence agrees: Claude Code resumes (Antigravity’s step is the ◆ count’s, not a second sentence)', sentence);
+    ok(/^Claude Code can continue from /.test(sentence) && !/Antigravity/.test(sentence), '(a) the status sentence agrees: Claude Code resumes (Antigravity’s step is the ◆ count’s, not a second sentence)', sentence);
     // The window: 7 days back from the check, inclusive of 6.9 days, not 7.1.
     const aged = (days) => {
       const x = load('folder-not-set');
@@ -881,7 +970,7 @@ section('§RP "Resumes, proven by its save" (owner decision 2026-12-02): an own-
         if (!newest) continue;
         const s = M.statusSentence({ read: { scopes: [{ scope: newest.scope, machine: newest.machine, savedAt: newest.at }] }, harnessRows: rows, thisNames: M.thisComputerNames(d), machineWord: 'Mac' });
         const ready = rows.filter((r) => r.kind === 'ready').map((r) => r.label);
-        const lead = (/^(.*?) resumes? from /.exec(s) || [])[1] || '';
+        const lead = (/^(.*?) can continue from /.exec(s) || [])[1] || '';
         const said = rows.filter((r) => lead.includes(r.label)).map((r) => r.label);
         if (said.join('|') !== ready.join('|')) bad.push(name + (noFolder ? '(no folder)' : '') + ' sentence: ' + s + ' ready=' + ready.join(','));
         const items = M.needsItems(d, o);

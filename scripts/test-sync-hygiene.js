@@ -1470,7 +1470,8 @@ try {
       // merge command textually BEFORE the two new untrack calls (i.e. the
       // fix is actually shipped in the position this whole section assumes).
       const syncSrc = await readFile(path.join(ROOT, 'src/brain/sync.js'), 'utf8');
-      const pullFnMatch = syncSrc.match(/export async function pull\(opts = \{\}\)[\s\S]*?\n}\n/);
+      // v4.13.0 (audit A1): pull() is a wrapper that heals the branch name; its body is pullCore().
+      const pullFnMatch = syncSrc.match(/async function pullCore\(opts = \{\}\)[\s\S]*?\n}\n/);
       assertTrue(!!pullFnMatch, 'mutation sanity — pull() was extractable from the real source file');
       const pullFnSrc = pullFnMatch[0];
       const mergeIdx = pullFnSrc.indexOf('await git(mergeArgs');

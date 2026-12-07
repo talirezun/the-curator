@@ -15,7 +15,7 @@ import { scrubSecrets } from './logger.js';
 import { scrubPaths } from './scrub-paths.js';
 import { toUserError } from './user-errors.js';
 import { installId as thisInstallId, INSTALL_ID_RE } from './working-state.js';
-import { publishComputerFile } from './computers.js';
+import { publishComputerFile, computerFactsEqual } from './computers.js';
 import { getComputerName } from './config.js';
 import {
   summarizeDeletions, confirmedTokens, deletionGuardMessage, DELETION_CODES, isDeletionCode,
@@ -2960,7 +2960,10 @@ export async function getPendingChanges({ cap = PENDING_LIST_CAP } = {}) {
       const mb = baseOut.trim();
       if (mb) {
         const { stdout: names } = await gitRead(['diff', '--name-status', '-z', `${mb}..origin/main`]);
-        for (const [p, change] of parseNameStatusZ(names)) down.push({ path: p, change });
+        const rows = parseNameStatusZ(names);
+        // v4.13.0 (§6-7): the same rule as countIncoming — one total.
+        const hbOnly = await heartbeatOnlyPaths(mb, 'origin/main', rows.map(([p]) => p));
+        for (const [p, change] of rows) if (!hbOnly.has(p)) down.push({ path: p, change });
       }
     }
   }
@@ -3495,7 +3498,25 @@ async function collisionsAreIdentical(gitDir) {
  * v4.12.0 (C-1): publish this install's computer file. Never throws; returns
  * what publishComputerFile said (or {written:false, reason:'error'}).
  */
-export async function publishThisComputer({ syncConfigured, reason = null } = {}) {
+/**
+ * v4.13.0: the path of one porcelain status line, whether or not the caller's
+ * runner trimmed the line's leading space (" M a" and "M a" both give a).
+ * A quoted path (the escaping of unusual names) is returned as written.
+ */
+export function porcelainPath(line) {
+  return String(line || '').replace(/^\s*[ MADRCU?!]{1,2}\s+/, '');
+}
+
+
+/**
+ * v4.13.0 (CONTRACT §1.6): `heartbeat: true` also records, in the same file,
+ * WHEN this push happened (`seenAt`) and which agent harnesses were open here
+ * at that moment (`open`, from openBridges — read-only, argv-only `ps`). push()
+ * asks for it only when the push sends something else: the heartbeat rides a
+ * backup push and never makes a push of its own (FINDINGS R3: a commit per beat
+ * was the rejected option). `autoBackup` is this install's setting, always.
+ */
+export async function publishThisComputer({ syncConfigured, reason = null, heartbeat = false } = {}) {
   // TEST-ONLY switch for suites that count exact files per push (they predate
   // the computer file); never set in production.
   if (process.env.CURATOR_TEST_NO_COMPUTER_FILE === '1') return { written: false, reason: 'test-off' };
@@ -3513,8 +3534,21 @@ export async function publishThisComputer({ syncConfigured, reason = null } = {}
     try { siblings = (await localInstallsHere()).map((x) => x.installId).filter((x) => x && x !== own); } catch { siblings = []; }
     let setting = null;
     try { setting = getComputerName(); } catch { setting = null; }
+    let autoBackup;
+    try { const { getAutoBackup } = await import('./config.js'); autoBackup = getAutoBackup(); } catch { autoBackup = undefined; }
+    let hb = null;
+    if (heartbeat) {
+      let open = [];
+      try {
+        const { openBridges } = await import('./mcp-bridge-status.js');
+        const r = await openBridges();
+        if (r && r.checked) open = [...new Set(r.bridges.map((b) => b.harnessId).filter(Boolean))].sort().slice(0, 16);
+      } catch { open = []; }
+      hb = { open };
+    }
     return await publishComputerFile({
       domainsDir: getDomainsDir(), installId: own, syncConfigured, setting, siblings, reason,
+      heartbeat: hb, autoBackup,
     });
   } catch (err) {
     console.error('[sync] computer file not published:', scrubPaths(String(err && err.message)));
@@ -3946,10 +3980,50 @@ async function guardDeletions(remote, confirmed, halves, gitignoreBefore) {
   return assessed;
 }
 
+/** The subject ending of push()'s heartbeat-only commit (F7: at most one waits). */
+const STATUS_COMMIT_SUFFIX = 'this computer’s status';
+
+/**
+ * A person's Back up now (and Pull only) heals the pre-v3.96.1 branch name
+ * first (audit A1), then runs the normal flow with every guard; the result
+ * says what was healed. A refusal AFTER a heal still says the rename (re-audit
+ * F6): its details carry `healedBranch`, its sentence the HEALED_LINE, and a
+ * "Nothing was changed" becomes "Nothing else was changed".
+ */
+export const HEALED_LINE = 'Your backup’s branch was renamed to main so it can send again.';
+function withRunNotes(r, healedBranch) {
+  if (!r || typeof r !== 'object') return r;
+  // Added IN PLACE: a copy would drop pull()'s non-enumerable ASSESSED_REMOTE,
+  // and the push half of sync() would fetch again (test-sync-guard-audit-fixes).
+  if (healedBranch) r.healedBranch = healedBranch;
+  return r;
+}
+export function healedRefusal(err, healedBranch) {
+  if (!healedBranch || !err || typeof err !== 'object') return err;
+  try {
+    err.curatorSyncDetails = { ...(err.curatorSyncDetails || {}), healedBranch };
+    if (typeof err.message === 'string' && !err.message.includes(HEALED_LINE)) {
+      err.message = err.message.replace(/Nothing was changed/g, 'Nothing else was changed') + ' ' + HEALED_LINE;
+    }
+  } catch { /* the refusal stands as it was */ }
+  return err;
+}
+async function runHealed(opts, core) {
+  await assertSyncedFolderUnchanged();
+  const heal = await healLegacyBranch(opts);
+  if (heal && heal.refusal) throw heal.refusal;
+  const healedBranch = heal && heal.healed ? heal.healed : null;
+  try { return withRunNotes(await core(opts), healedBranch); } catch (err) { throw healedRefusal(err, healedBranch); }
+}
 export async function push(opts = {}) {
+  return runHealed(opts, pushCore);
+}
+async function pushCore(opts = {}) {
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
+  await assertNoHandStartedGitOperation();
+  await assertNoConflictMarkers();
   // The remote commit the deletion guard assesses (audit M1), fetched before
   // anything here is touched: a fetch that fails (offline, no remembered
   // copy) then leaves the index and the folder exactly as they were.
@@ -4001,9 +4075,37 @@ export async function push(opts = {}) {
   // never fails a backup.
   // Only beside a real domain: a folder with nothing to back up stays so
   // (the "nothing but a nested repository" refusal must still fire).
+  //
+  // v4.13.0 (CONTRACT §1.6, §6-7): first the file's FACTS, exactly as
+  // v4.12 (name, siblings, the automatic-backup setting); its `seenAt`/`open`
+  // heartbeat is written further down, only AFTER the deletion guard has let
+  // this push through (a refused push changes nothing — test-sync-deletion-
+  // guard) and only when this push sends something else, so it never makes a
+  // push of its own. A heartbeat-only rewrite is app bookkeeping, left out of
+  // the "sent N changes" count and the commit message's count.
+  let ownComputerRel = null;
+  let ownDirty = false;
+  let sendsOther = false;
   try {
     const { listDomains } = await import('./files.js');
-    if ((await listDomains()).length > 0) await publishThisComputer({ syncConfigured: true, reason: 'push' });
+    if ((await listDomains()).length > 0) {
+      await publishThisComputer({ syncConfigured: true, reason: 'push' });
+      const own = syncInstallId();
+      ownComputerRel = own ? `.curator/computers/${own}.json` : null;
+      const { stdout: before } = await git(['status', '--porcelain']);
+      const isOwnLine = (l) => { const p = porcelainPath(l); return !!ownComputerRel && (p === ownComputerRel || p === '.curator/' || p === '.curator/computers/'); };
+      const beforeLines = before.split('\n').filter(Boolean);
+      ownDirty = beforeLines.some(isOwnLine);
+      sendsOther = beforeLines.some((l) => !isOwnLine(l));
+      // …or commits GitHub lacks: Back up now's pull half auto-saves the
+      // changes into a commit first, so its push sees nothing uncommitted.
+      if (!sendsOther) {
+        if (remoteHasNoMain) sendsOther = true;
+        else if (remote) {
+          try { const { stdout: a } = await git(['rev-list', '--count', `${remote}..HEAD`]); sendsOther = (parseInt(a.trim(), 10) || 0) > 0; } catch { sendsOther = false; }
+        }
+      }
+    }
   } catch { /* never fails a backup */ }
 
   // Stage and commit any uncommitted changes
@@ -4018,6 +4120,39 @@ export async function push(opts = {}) {
   // since is refused by GitHub anyway.
   await guardDeletions(remote, confirmed, ['out'], gitignoreBefore);
 
+  // v4.13.0: the heartbeat, now that the push will go ahead. Staged by its
+  // own path; counted only when the file also carries a fact change.
+  let hideOwnComputer = false;
+  // Audit F7: a push that keeps failing after its fetch (offline at the push
+  // step) must not add a new status commit per attempt. With nothing
+  // uncommitted and HEAD already an unsent status commit, that commit's
+  // heartbeat stands: none is written now.
+  let statusAlreadyWaiting = false;
+  if (sendsOther && ownComputerRel && uncommittedCount === 0) {
+    try {
+      const { stdout: subj } = await gitRead(['log', '-1', '--format=%s', 'HEAD']);
+      statusAlreadyWaiting = subj.trim().endsWith(STATUS_COMMIT_SUFFIX);
+    } catch { statusAlreadyWaiting = false; }
+  }
+  if (sendsOther && ownComputerRel && !statusAlreadyWaiting) {
+    try {
+      const pub = await publishThisComputer({ syncConfigured: true, reason: 'push', heartbeat: true });
+      if (pub && pub.written) {
+        await git(['add', '--', ownComputerRel], safety.opts);
+        hideOwnComputer = !ownDirty;
+        // Only earlier commits to send (the pull half's auto-save): the
+        // heartbeat gets its own small commit, riding the same push.
+        if (uncommittedCount === 0) {
+          const d = new Date();
+          await guardedCommit(`The Curator sync — ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} — ${STATUS_COMMIT_SUFFIX}`);
+        }
+      }
+    } catch { /* never fails a backup */ }
+  }
+  const isHiddenPath = (p) => hideOwnComputer && p === ownComputerRel;
+  // uncommittedCount was taken before the heartbeat, so it never counts it.
+  const changesWord = uncommittedCount;
+
   if (uncommittedCount > 0) {
     const now  = new Date();
     const date = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -4031,7 +4166,7 @@ export async function push(opts = {}) {
     // delete back to a clean index, and an unguarded commit then throws
     // "nothing to commit" and takes push() down with it. setup() and pull()
     // already guard their own commits this way; push() must match.
-    await guardedCommit(`The Curator sync — ${date} ${time} — ${uncommittedCount} change${uncommittedCount !== 1 ? 's' : ''}`);
+    await guardedCommit(`The Curator sync — ${date} ${time} — ${changesWord} change${changesWord !== 1 ? "s" : ""}`);
   }
 
   // Determine what will be pushed BEFORE pushing. We want the union of files
@@ -4062,7 +4197,7 @@ export async function push(opts = {}) {
       const base = baseOut.trim();
       const diffRange = base ? `${base}..HEAD` : `${countBase}..HEAD`;
       const { stdout: names } = await git(['diff', '--name-only', diffRange]);
-      const list = names.split('\n').filter(Boolean);
+      const list = names.split("\n").filter(Boolean).filter((p) => !isHiddenPath(p));
       filesToPush = list.length;
       filePreview = list.slice(0, 20);
     }
@@ -4070,7 +4205,7 @@ export async function push(opts = {}) {
     // First push ever: origin/main doesn't exist yet. Count tracked files.
     try {
       const { stdout: names } = await git(['ls-files']);
-      const list = names.split('\n').filter(Boolean);
+      const list = names.split("\n").filter(Boolean).filter((p) => !isHiddenPath(p));
       filesToPush = list.length;
       filePreview = list.slice(0, 20);
       aheadCount = 1;
@@ -4132,6 +4267,28 @@ export async function push(opts = {}) {
  * Throws if there is no origin/main yet (first sync) — both callers treat
  * that as "nothing known to be incoming", never as an error to surface.
  */
+/**
+ * v4.13.0 (CONTRACT §6-7): the computer files (`.curator/computers/<id>.json`)
+ * whose change between two commits is ONLY the heartbeat (`seenAt`, `open`)
+ * — every fact (name, platform, siblings, automatic-backup setting) the same.
+ * Such a rewrite rides another computer's backup commit; it is left out of
+ * the user-facing counts ("brought in N", "N waiting"), like this computer's
+ * own in push(). A new file, a fact change or anything unreadable counts.
+ * Reads only. Never throws.
+ */
+async function heartbeatOnlyPaths(base, rev, paths) {
+  const out = new Set();
+  for (const p of paths || []) {
+    if (!/^\.curator\/computers\/[0-9a-f]{4,16}\.json$/.test(p)) continue;
+    try {
+      const { stdout: a } = await gitRead(['show', `${base}:${p}`]);
+      const { stdout: b } = await gitRead(['show', `${rev}:${p}`]);
+      if (computerFactsEqual(JSON.parse(a), JSON.parse(b))) out.add(p);
+    } catch { /* counted */ }
+  }
+  return out;
+}
+
 async function countIncoming(rev = 'origin/main') {
   // Reads only (gitRead: never index.lock, audit 4).
   const { stdout: cnt } = await gitRead(['rev-list', '--count', `HEAD..${rev}`]);
@@ -4143,7 +4300,10 @@ async function countIncoming(rev = 'origin/main') {
   if (!base) return { commits, files: 0, preview: [], byDomain: {} };
 
   const { stdout: names } = await gitRead(['diff', '--name-only', `${base}..${rev}`]);
-  const list = names.split('\n').filter(Boolean);
+  // v4.13.0 (§6-7): another computer's heartbeat-only rewrite of its file is
+  // app bookkeeping, never "a change coming in" (it still arrives).
+  const hbOnly = await heartbeatOnlyPaths(base, rev, names.split('\n').filter(Boolean));
+  const list = names.split('\n').filter(Boolean).filter((p) => !hbOnly.has(p));
   // byDomain (phase 5, additive): per top folder, from the FULL list (the
   // preview is the first 20). Read with -z so a name git would quote (a
   // non-ASCII folder) is counted under its own folder. EVERY incoming file
@@ -4157,6 +4317,7 @@ async function countIncoming(rev = 'origin/main') {
   try {
     const { stdout: raw } = await gitRead(['diff', '--name-only', '-z', `${base}..${rev}`]);
     for (const p of zList(raw)) {
+      if (hbOnly.has(p)) continue;
       const d = pendingDomainOf(p);
       byDomain[d] = (byDomain[d] || 0) + 1;
     }
@@ -4165,9 +4326,15 @@ async function countIncoming(rev = 'origin/main') {
 }
 
 export async function pull(opts = {}) {
+  return runHealed(opts, pullCore);
+}
+async function pullCore(opts = {}) {
   const confirmed = confirmedTokens(opts.confirmDeletions);
   // Before anything is written, the work tree included (audit O1).
   await assertSyncedFolderUnchanged();
+  await assertNoHandStartedGitOperation();
+  // Its auto-save commits too, and Back up now runs this half first (audit L3).
+  await assertNoConflictMarkers();
   // Self-heal: see push() — keeps .gitignore current on installs configured
   // before a DOMAINS_GITIGNORE_RULES addition. Safe to run before the merge:
   // it only writes a config FILE, never touches a path the incoming merge
@@ -4754,6 +4921,15 @@ export async function disconnect() {
   const dir = currentGitDir();
   if (!adopted && existsSync(dir)) await rm(dir, { recursive: true, force: true });
   if (existsSync(currentConfigFile())) await unlink(currentConfigFile());
+  // Audit F7: Disconnect turns automatic backup OFF (and forgets its pause), so
+  // a later connection — even to another repository — never resumes sending
+  // unasked. Best-effort: a damaged settings file is never overwritten.
+  try {
+    const { getAutoBackup, setAutoBackup } = await import('./config.js');
+    if (getAutoBackup()) setAutoBackup(false);
+    const { noteAutoBackupChanged } = await import('./auto-backup.js');
+    await noteAutoBackupChanged(false);
+  } catch { /* config_unreadable: the switch stays as the file says */ }
 }
 
 // ── Replace token (2026-11-19) ────────────────────────────────────────────────
@@ -5154,6 +5330,325 @@ export const __testing = {
 /** A merge stopped part-way: MERGE_HEAD in the sync git dir (a stat, no git). */
 export function mergeInProgress() {
   try { return existsSync(path.join(currentGitDir(), 'MERGE_HEAD')); } catch { return false; }
+}
+
+/**
+ * v4.13.0 fix round 2 (re-audit R1): the sync repository is in a state only a
+ * PERSON should settle — a merge, cherry-pick, revert, rebase or bisect that
+ * stopped part-way, or a HEAD that is not the `main` branch. An automatic
+ * backup never commits or pushes over one (it pauses); an unreadable git
+ * folder counts as one (fail safe). Each state is a file git itself writes.
+ */
+const STATES_NEEDING_A_PERSON = Object.freeze([
+  ['MERGE_HEAD', 'a merge'], ['CHERRY_PICK_HEAD', 'a cherry-pick'], ['REVERT_HEAD', 'a revert'],
+  ['rebase-merge', 'a rebase'], ['rebase-apply', 'a rebase'], ['BISECT_LOG', 'a bisect'],
+]);
+export function gitStateNeedsPerson() {
+  try {
+    const d = currentGitDir();
+    for (const [f] of STATES_NEEDING_A_PERSON) if (existsSync(path.join(d, f))) return true;
+    return readFileSync(path.join(d, 'HEAD'), 'utf8').trim() !== 'ref: refs/heads/main';
+  } catch { return true; }
+}
+
+/**
+ * The local branches of the sync repository and where HEAD points (one
+ * `for-each-ref`, argv only). `branch` is HEAD's branch name, or null when
+ * HEAD is detached; `hasMain` whether `refs/heads/main` exists; `others` the
+ * other local branch names. null when git cannot say.
+ */
+async function branchFacts() {
+  let d;
+  try { d = currentGitDir(); } catch { return null; }
+  let head = '';
+  try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { return null; }
+  const m = /^ref: refs\/heads\/(.+)$/.exec(head);
+  let names = [];
+  // Short audit A3: the FULL ref name, stripped — `refname:short` is ambiguous with a tag of the same name.
+  try { names = String((await gitArgv(['for-each-ref', '--format=%(refname)', 'refs/heads/'])).stdout).split('\n').map((x) => x.trim()).filter((x) => x.startsWith('refs/heads/')).map((x) => x.slice('refs/heads/'.length)); } catch { return null; }
+  const branch = m ? m[1] : null;
+  return { head, branch, hasMain: names.includes('main'), others: names.filter((x) => x !== branch && x !== 'main') };
+}
+
+/**
+ * Back up now itself (re-audit R1, decided): a cherry-pick, revert, rebase or
+ * bisect started BY HAND in the sync repository, a detached HEAD, or a HEAD on
+ * a hand-made branch while `main` also exists (audit L1), is refused with a
+ * plain sentence — committing over one would send its conflict markers, or
+ * commit where no push ever sends. A stopped MERGE is not refused here: it is
+ * the C-10 need "A backup stopped part-way", which a person's Back up now
+ * finishes (by design, kept). A HEAD on another branch with NO `main` is the
+ * pre-v3.96.1 install (audit A1): a person's press renames it first
+ * (healLegacyBranch); what reaches here with no `main` is the automatic tick,
+ * or a heal that could not run — each with its OWN sentence, never "switched
+ * by hand … check out main" (re-audit F4/F5: that advice strands the old
+ * branch's commits).
+ */
+const LEGACY_PRESS = 'The backup’s git folder still has the branch name an older version gave it (not main). Press Back up now: it renames it to main, then backs up.';
+async function handStartedGitRefusal() {
+  let d;
+  try { d = currentGitDir(); } catch { return null; }
+  for (const [f, what] of STATES_NEEDING_A_PERSON) {
+    if (f === 'MERGE_HEAD') continue;
+    if (existsSync(path.join(d, f))) return refusal('git-state-needs-person', 'Nothing was backed up: ' + what + ' was started by hand in the backup’s git folder and is not finished. Finish it or abort it in a terminal, then press Back up now.', { state: f });
+  }
+  let head = '';
+  try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { return null; }
+  if (head && !head.startsWith('ref: ')) return refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is not on a branch (a detached HEAD, set by hand). Check out main in a terminal, then press Back up now.', { state: 'detached-HEAD' });
+  if (!head || head === 'ref: refs/heads/main') return null;
+  const branch = head.slice(5).replace(/^refs\/heads\//, '');
+  const facts = await branchFacts();
+  // v4.13.0 (audit L1): a branch other than `main`, made by hand while `main`
+  // exists. Every connect path ends on `main` and push() sends only `main`,
+  // so a commit made on another branch never reaches GitHub while push()
+  // answered `pushed: true`. The branch name stays in the details.
+  if (!facts || facts.hasMain) return refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder is on another branch, not main (switched by hand). Check out main in a terminal, then press Back up now.', { state: 'other-branch', branch });
+  if (facts.others.length) return legacyManyRefusal(branch, facts.others);
+  return refusal('git-state-needs-person', 'Nothing was backed up: ' + LEGACY_PRESS.charAt(0).toLowerCase() + LEGACY_PRESS.slice(1), { state: 'legacy-branch', branch });
+}
+function legacyManyRefusal(branch, others) {
+  return refusal('git-state-needs-person', 'Nothing was backed up: the backup’s git folder has no branch called main and more than one other branch, so The Curator can’t tell which one holds your backups. In a terminal, rename the one that holds them to main (git branch -m ‹its name› main), then press Back up now.', { state: 'legacy-branches', branch, others: others.slice(0, 10) });
+}
+async function assertNoHandStartedGitOperation() {
+  const r = await handStartedGitRefusal();
+  if (r) throw r;
+}
+
+/**
+ * v4.13.0 (audit A1, owner decided: HEAL). An install connected by a
+ * confirmed-overwrite Pull before v3.96.1 (fixed in 1d271e63, no heal) ran
+ * `reset --hard origin/main` on a new repository whose HEAD was git's default
+ * branch — often `master` — and never made `main`: it could pull, and every
+ * push failed (`src refspec main does not match any`). When a PERSON presses
+ * Back up now (push() or pull(), never the automatic tick: `automatic`) and
+ * HEAD is `ref: refs/heads/<x>` (x ≠ main), there is NO `refs/heads/main`
+ * and no OTHER local branch, the CURRENT branch is renamed once with
+ * `git branch -M main` (argv only), logged to stderr, and said in the run's
+ * result (`healedBranch`). Every guard after it still applies (folder,
+ * deletion, merge, markers). Never healed over: a hand-started operation
+ * (its refusal comes first), a branch beside main (refused), more than one
+ * branch and no main (its own refusal: which one holds the backups is the
+ * person's call), a rename git refuses (its own refusal, re-audit F4/F5).
+ * Returns { healed } | { refusal } | null.
+ */
+async function healLegacyBranch(opts = {}) {
+  if (opts.automatic === true) return null;
+  let d;
+  try { d = currentGitDir(); } catch { return null; }
+  for (const [f] of STATES_NEEDING_A_PERSON) if (f !== 'MERGE_HEAD' && existsSync(path.join(d, f))) return null;
+  const facts = await branchFacts();
+  if (!facts || !facts.branch || facts.branch === 'main' || facts.hasMain) return null; // a branch beside main: refused, never renamed
+  if (facts.others.length) return { refusal: legacyManyRefusal(facts.branch, facts.others) };
+  try { await git(['branch', '-M', 'main']); } catch (err) {
+    return { refusal: refusal('git-state-needs-person', 'Nothing was backed up: the backup’s branch (named by an older version) could not be renamed to main. Close any other program using the backup’s git folder, then press Back up now.', { state: 'legacy-rename-failed', branch: facts.branch, detail: scrubPaths(String(err && err.message || '')).slice(0, 300) }) };
+  }
+  console.error('[sync] the backup’s git branch was renamed to main (it was “' + facts.branch + '” with no main, from a connect before v3.96.1)');
+  return { healed: facts.branch };
+}
+
+/**
+ * v4.13.0 (audit L3, owner decision 2026-12-06): conflict markers left by a
+ * merge. A file that still holds a whole marker block — a line starting
+ * `<<<<<<< `, later a line that is exactly `=======`, later a line starting
+ * `>>>>>>> ` — would be committed and sent as it is. A lone `=======` line is
+ * a Markdown heading underline and never counts; neither does an opening
+ * line with no separator and close after it.
+ *
+ * WHICH FILES: only TRACKED paths that differ from what GitHub holds —
+ * unmerged paths (`ls-files -u`), paths changed against HEAD (`diff HEAD`)
+ * and paths changed in commits not yet sent (`diff origin/main HEAD`). A
+ * marker can only be NEW in one of those; a file unchanged since the last
+ * backup is already on GitHub as it is, and refusing over it would block
+ * every backup with no change of the user's own to fix. EVERY candidate path
+ * is read (re-audit F3: no path cap — a cap failed open), each only if a
+ * regular file (never through a link) of at most CONFLICT_SCAN_MAX_BYTES with
+ * no NUL in its first 8,000 bytes (a binary file is not text), asynchronously,
+ * yielding to the event loop between files (audit A4: 100 × 3.9 MB stalled
+ * the server ~0.5 s in one block). A list git cannot give returns null: the
+ * caller decides (Back up now goes on — its own git calls fail on a broken
+ * repository anyway; the automatic tick pauses).
+ */
+const CONFLICT_SCAN_MAX_BYTES = 4 * 1024 * 1024;
+// Orchestrator review (L3 false positive): in a Markdown file, marker lines
+// inside a fenced code block are the page's own text (an article about git,
+// a code example) and never count. CommonMark fences: 0-3 spaces, then 3 or
+// more of ` or ~; closed by a fence of the SAME char at least as long with
+// nothing after it; an unclosed fence runs to the end of the file. Any other
+// text file keeps the strict rule (`markdown` false). So does a MERGE's own
+// work (audit A2, narrowed by re-audit F1): an unmerged path (a merge or a
+// stash pop that stopped), and — while MERGE_HEAD exists — a path whose
+// content equals NEITHER side (HEAD:path nor MERGE_HEAD:path), i.e. text the
+// merge or a person made during it. A page that only arrived from one side
+// keeps the fence rule, so a clean stopped merge is never a dead end.
+export function isMarkdownPath(p) { return /\.(md|markdown)$/i.test(String(p || '')); }
+/**
+ * Every whole marker block of `text`, each with `fenced` — true when the
+ * block opens AND closes inside a Markdown fenced code block (only when
+ * `markdown`). A block's `text` is its lines from `<<<<<<< ` to `>>>>>>> `,
+ * joined with "\n".
+ */
+export function markerBlocks(text, { markdown = false } = {}) {
+  const blocks = [];
+  let stage = 0; // 0 outside, 1 after <<<<<<<, 2 after =======
+  let cur = [];
+  let openedFenced = false;
+  let fence = null; // { ch, len } while inside a fenced code block
+  for (const line of String(text).split(/\r?\n/)) {
+    if (markdown) {
+      if (fence) {
+        const c = /^ {0,3}(`+|~+)[ \t]*$/.exec(line);
+        if (c && c[1][0] === fence.ch && c[1].length >= fence.len) { fence = null; if (stage) cur.push(line); continue; }
+      } else {
+        const o = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+        if (o && !(o[1][0] === '`' && o[2].includes('`'))) { fence = { ch: o[1][0], len: o[1].length }; if (stage) cur.push(line); continue; }
+      }
+    }
+    if (/^<{7} /.test(line)) { stage = 1; cur = [line]; openedFenced = !!fence; continue; }
+    if (!stage) continue;
+    cur.push(line);
+    if (stage === 1 && /^={7}[ \t]*$/.test(line)) stage = 2;
+    else if (stage === 2 && /^>{7} /.test(line)) { blocks.push({ text: cur.join('\n'), fenced: openedFenced && !!fence }); stage = 0; cur = []; }
+  }
+  return blocks;
+}
+/**
+ * Does `text` hold a marker block that counts? Not Markdown: any block.
+ * Markdown, the fence rule: a block outside a fence. Markdown, STRICT
+ * (`sideFenced`, a Set — a merge's own text): a block outside a fence, or a
+ * fenced block whose text does NOT also sit in a fence on either side of the
+ * merge (short audit A1: a documented conflict example that both sides
+ * already had is the page's own text; marks git writes are never inside a
+ * fence on either side).
+ */
+export function hasConflictMarkerBlock(text, { markdown = false, sideFenced = null } = {}) {
+  for (const b of markerBlocks(text, { markdown })) {
+    if (!markdown || !b.fenced) return true;
+    if (sideFenced instanceof Set && !sideFenced.has(b.text)) return true;
+  }
+  return false;
+}
+/** The fenced marker blocks of `path` as it is in `rev` (HEAD, MERGE_HEAD): a Set of block texts. */
+async function fencedBlocksAt(rev, rel) {
+  const out = new Set();
+  try {
+    const { stdout } = await gitArgv(['show', rev + ':' + rel], { okCodes: [128] });
+    for (const b of markerBlocks(stdout, { markdown: true })) if (b.fenced) out.add(b.text);
+  } catch { /* not on that side */ }
+  return out;
+}
+const yieldToLoop = () => new Promise((r) => setImmediate(r));
+let conflictScanOverride = null;
+/** TEST-ONLY: replace the scan (e.g. `async () => null`, a list git could not give); null restores it. */
+export function __setConflictScanForTest(fn) { conflictScanOverride = typeof fn === 'function' ? fn : null; }
+export async function conflictMarkerFiles() {
+  if (conflictScanOverride) return conflictScanOverride();
+  const unmerged = new Set();
+  const others = new Set();
+  const changedVsHead = new Set();
+  const changedVsMerge = new Set();
+  const merging = mergeInProgress();
+  try {
+    const { stdout } = await gitArgv(['--no-optional-locks', 'ls-files', '-u', '-z']);
+    for (const rec of zSplit(stdout)) { const t = rec.indexOf('\t'); if (t >= 0) unmerged.add(rec.slice(t + 1)); }
+    const head = (await gitArgv(['rev-parse', '--verify', '--quiet', 'HEAD'], { okCodes: [1] })).stdout.trim();
+    if (head) {
+      for (const p of zSplit((await gitArgv(['--no-optional-locks', 'diff', '--name-only', '-z', '--no-renames', 'HEAD'])).stdout)) { changedVsHead.add(p); if (!unmerged.has(p)) others.add(p); }
+      const origin = (await gitArgv(['rev-parse', '--verify', '--quiet', 'origin/main'], { okCodes: [1] })).stdout.trim();
+      if (origin) for (const p of zSplit((await gitArgv(['diff', '--name-only', '-z', '--no-renames', origin, head])).stdout)) if (!unmerged.has(p)) others.add(p);
+      if (merging) for (const p of zSplit((await gitArgv(['--no-optional-locks', 'diff', '--name-only', '-z', '--no-renames', 'MERGE_HEAD'])).stdout)) changedVsMerge.add(p);
+    }
+  } catch { return null; }
+  const base = getDomainsDir();
+  const found = [];
+  const list = [...[...unmerged].map((p) => [p, true]), ...[...others].map((p) => [p, false])];
+  for (const [rel, isUnmerged] of list) {
+    if (typeof rel !== 'string' || !rel || rel.startsWith('/') || rel.split('/').includes('..')) continue;
+    const abs = path.join(base, rel);
+    try {
+      const st = lstatSync(abs);
+      if (!st.isFile() || st.size > CONFLICT_SCAN_MAX_BYTES) continue;
+      const buf = await readFile(abs);
+      if (buf.subarray(0, 8000).includes(0)) continue;
+      // F1: strict for a merge's own text only (see above); A1: in a Markdown
+      // page a fenced block both sides already had stays the page's own text.
+      const strict = isUnmerged || (merging && changedVsHead.has(rel) && changedVsMerge.has(rel));
+      const md = isMarkdownPath(rel);
+      let sideFenced = null;
+      if (strict && md) {
+        sideFenced = await fencedBlocksAt('HEAD', rel);
+        if (merging) for (const t of await fencedBlocksAt('MERGE_HEAD', rel)) sideFenced.add(t);
+      }
+      if (hasConflictMarkerBlock(buf.toString('utf8'), { markdown: md, sideFenced })) found.push(rel);
+    } catch { /* gone or unreadable: nothing to send from it */ }
+    await yieldToLoop();
+  }
+  return found;
+}
+
+/** The refusal for marker blocks, or null (also the automatic tick's reason). */
+export async function conflictMarkerRefusal(known) {
+  const files = known !== undefined ? known : await conflictMarkerFiles();
+  if (!files || files.length === 0) return null;
+  const named = files.slice(0, 3).join(', ') + (files.length > 3 ? ' and ' + (files.length - 3) + ' more' : '');
+  // Review: with a merge stopped part-way (MERGE_HEAD) the marks are that
+  // merge's — whoever started it — so the sentence never says "by hand".
+  // Order: this check runs before anything finishes the merge, so a stopped
+  // merge WITH marks is never committed; one without marks is still C-10's,
+  // finished by this same Back up now.
+  const merging = mergeInProgress();
+  const who = merging ? 'a merge that stopped part-way leaves' : 'a merge done by hand leaves';
+  // A5: a Markdown page that means to SHOW the marks can keep them in a code block.
+  const codeBlock = !merging && files.some(isMarkdownPath) ? ' — or, to keep them as text in a Markdown page, put them in a code block —' : '';
+  return refusal('git-state-needs-person',
+    'Nothing was backed up: ' + (files.length === 1 ? '1 file still holds' : files.length + ' files still hold') +
+    ' the clash marks ' + who + ' (lines starting <<<<<<<, ======= and >>>>>>>): ' + named +
+    '. Open ' + (files.length === 1 ? 'it' : 'them') + ', keep the right text, remove those marker lines' + codeBlock + (codeBlock ? ' then' : ', then') + ' press Back up now'
+    // Short audit A1: during a merge, its real exit too, in plain words.
+    + (merging ? ' — or, to give up this merge, run git merge --abort in a terminal.' : '.'),
+    { state: 'conflict-markers', files: files.slice(0, 20), count: files.length });
+}
+/** Back up now (push, and pull's auto-save): refuse to commit marker blocks. */
+async function assertNoConflictMarkers() {
+  const r = await conflictMarkerRefusal();
+  if (r) throw r;
+}
+
+/**
+ * A5 (never-hide): why the AUTOMATIC backup would pause now, in the words
+ * Back up now would use — a hand-started operation, a branch that is not
+ * main, the pre-v3.96.1 name Back up now heals (and what is left after that
+ * heal: re-audit F6 — both steps, truthfully), a merge stopped part-way, or
+ * marker blocks. null when nothing needs a person. Reads only.
+ */
+const dropLead = (m) => String(m || '').replace(/^Nothing was backed up: /, '').replace(/^./, (c) => c.toUpperCase());
+/** Short audit A4: a cheap key of the repository's state (HEAD, the index's mtime, MERGE_HEAD) — the pause's re-check memo. */
+export function repoStateKey() {
+  try {
+    const d = currentGitDir();
+    let head = ''; try { head = readFileSync(path.join(d, 'HEAD'), 'utf8').trim(); } catch { /* none */ }
+    let idx = 0; try { idx = lstatSync(path.join(d, 'index')).mtimeMs; } catch { /* none */ }
+    return head + '|' + idx + '|' + (existsSync(path.join(d, 'MERGE_HEAD')) ? 'M' : '');
+  } catch { return ''; }
+}
+export async function personNeededSentence() {
+  const hand = await handStartedGitRefusal();
+  let lead = '';
+  if (hand) {
+    if (!(hand.curatorSyncDetails && hand.curatorSyncDetails.state === 'legacy-branch')) return hand.message;
+    lead = LEGACY_PRESS;
+  }
+  const files = await conflictMarkerFiles().catch(() => null);
+  let rest = null;
+  if (files === null) rest = 'The Curator could not check the changes for clash marks (git did not answer). Press Back up now to see why.';
+  else {
+    const markers = await conflictMarkerRefusal(files);
+    if (markers) rest = dropLead(markers.message);
+    else if (mergeInProgress()) rest = 'A backup stopped part-way. Press Back up now to finish it.';
+  }
+  if (lead) return rest ? lead.replace(', then backs up.', '.') + ' Then: ' + rest : lead;
+  if (rest) return rest;
+  if (gitStateNeedsPerson()) return 'The backup’s git folder could not be read. Press Back up now to see why.';
+  return null;
 }
 
 /**

@@ -326,7 +326,7 @@ try {
       ok(s.body.workTree === A.domains, 'workTree is the recorded folder, as recorded', `${s.body.workTree} vs ${A.domains}`);
       ok(s.body.workTreeShown === '~/' + path.basename(A.domains), 'workTreeShown is ~-relative under the home folder', s.body.workTreeShown);
       const keys = Object.keys(s.body);
-      ok(keys.indexOf('workTree') > keys.indexOf('adoptedSyncRepo') && keys.indexOf('workTreeShown') === keys.indexOf('workTree') + 1 && keys.slice(-3).join() === 'heldBack,needs,needsCount', 'additive: appended after every earlier field (heldBack, then v4.12.0 needs + needsCount last)', keys.join(','));
+      ok(keys.indexOf('workTree') > keys.indexOf('adoptedSyncRepo') && keys.indexOf('workTreeShown') === keys.indexOf('workTree') + 1 && keys.slice(-4).join() === 'heldBack,needs,needsCount,auto', 'additive: appended after every earlier field (heldBack, then v4.12.0 needs + needsCount, then v4.13.0 auto last — CONTRACT §1.7)', keys.join(','));
     } finally { process.env.HOME = prevHome; }
     const C = await machine(remote, 'c');
     use(C);

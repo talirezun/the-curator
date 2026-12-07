@@ -20,7 +20,10 @@ import {
   readComputerFiles, readOwnComputerFile, resolveOwnName, defaultComputerName, osComputerName,
 } from '../brain/computers.js';
 import { groupComputers2, computerNames, installIdOfMachine } from '../public/next/shared/machine-name.js';
-import { inUseOf, sessionsFromUsage, harnessOfSession, isChatAppClient, USED_WINDOW_MS, IN_USE_NOW_MS } from '../brain/in-use.js';
+import {
+  inUseOf, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
+  CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
+} from '../brain/in-use.js';
 
 export const presenceRouter = Router();
 const router = Router();
@@ -231,6 +234,31 @@ router.put('/this', async (req, res) => {
 
 const HOUR = 3600 * 1000;
 
+/**
+ * v4.13.0 (§6-2): which of the two Claude rows is CONNECTED on this computer
+ * (its own settings file names my-curator) — the last rule that credits a
+ * Claude Code save with no matching session. Read-only file reads (the setup
+ * check's own reader). Never throws.
+ */
+async function connectedClaudeRows() {
+  try {
+    const os = (await import('node:os')).default;
+    const { collectMachineSetup } = await import('../brain/setup-check.js');
+    const home = process.env.CURATOR_TEST_SETUP_HOME || os.homedir();
+    const rows = collectMachineSetup({ home, repo: '', skillsDir: null, domainsDir: getDomainsDir(), repoSkills: null });
+    return rows.filter((r) => (r.id === CLAUDE_APP_ROW || r.id === CLAUDE_CODE_ROW) && r.configured).map((r) => r.id);
+  } catch { return []; }
+}
+
+/** v4.13.0 (§1.2): the open bridges on this computer, or none when not read. */
+async function openHere() {
+  try {
+    const { openBridges } = await import('../brain/mcp-bridge-status.js');
+    const r = await openBridges();
+    return r && r.checked ? r.bridges : [];
+  } catch { return []; }
+}
+
 export async function presencePayload(now = Date.now()) {
   let records = [];
   try {
@@ -246,16 +274,25 @@ export async function presencePayload(now = Date.now()) {
   const hereMachines = new Set(comp.thisComputer.machineIds);
   const savesHere = saves.filter((s) => hereMachines.has(s.machine));
   const addedTools = getSetupTools();
-  const { normaliseHarness } = await import('../brain/harness-names.js');
-  const labelOf = (id) => { try { const n = normaliseHarness(id); return (n && n.label) || id; } catch { return id; } };
+  const { harnessRowLabel } = await import('../brain/harness-names.js');
+  const labelOf = (id) => { try { return harnessRowLabel(id) || id; } catch { return id; } };
+  // v4.13.0: open connections (§1.2), and each save from here credited to ONE
+  // row (§6-2: a Claude Code save → the Claude app or Claude Code).
+  const openList = await openHere();
+  const credited = attributeSaves(savesHere, { sessions, connected: await connectedClaudeRows() });
   const ids = new Set(addedTools);
   for (const s of sessions) { const h = harnessOfSession(s, savesHere); if (h) ids.add(h); }
-  for (const s of savesHere) ids.add(s.harnessId);
+  for (const s of credited) if (s.rowId) ids.add(s.rowId);
+  for (const b of openList) if (b.harnessId) ids.add(b.harnessId);
+  // The Claude app's CHAT: a sub-line of the Claude app's row, never its own
+  // row and never a need (C-13; §1.4).
+  const chatSession = sessions.filter((s) => isChatAppClient(s.client)).sort((a, b) => b.lastAt - a.lastAt)[0];
+  const chat = chatSession && now - chatSession.lastAt <= USED_WINDOW_MS ? { lastUsedAt: new Date(chatSession.lastAt).toISOString() } : null;
   const hereRows = [];
   const idle = [];
   for (const id of ids) {
-    const mine = savesHere.filter((s) => s.harnessId === id).sort((a, b) => b.at - a.at);
-    const u = inUseOf({ harnessId: id, now, sessions, savesHere: mine, savesHereAnyProject: savesHere, addedTools });
+    const mine = credited.filter((s) => s.rowId === id).sort((a, b) => b.at - a.at);
+    const u = inUseOf({ harnessId: id, now, sessions, savesHere: mine, savesHereAnyProject: savesHere, addedTools, openBridges: openList });
     const lastSession = sessions.filter((s) => harnessOfSession(s, savesHere) === id).sort((a, b) => b.lastAt - a.lastAt)[0];
     // H8 (fix round 2): a harness in use on a project it has not SAVED from
     // here (Codex reading exhibit-site) still names that project — its call
@@ -264,20 +301,26 @@ export async function presencePayload(now = Date.now()) {
       ? (mine.find((s) => lastSession.projects.includes(s.project))
         || (saves.find((s) => s.project === lastSession.projects[0]) ? { domain: saves.find((s) => s.project === lastSession.projects[0]).domain, project: lastSession.projects[0] } : { domain: null, project: lastSession.projects[0] }))
       : (mine[0] || null);
+    const extra = {
+      state: presenceState(u), openNow: u.openNow, openSince: u.openSince,
+      place: id === CLAUDE_APP_ROW ? 'Code tab' : null,
+      chat: id === CLAUDE_APP_ROW ? chat : null,
+    };
     if (u.inUse) {
       hereRows.push({ id, label: labelOf(id), kind: 'harness', inUseNow: u.inUseNow, lastUsedAt: u.lastUsedAt,
-        project: proj ? { domain: proj.domain, project: proj.project } : null, inUse: true, why: u.why });
+        project: proj ? { domain: proj.domain, project: proj.project } : null, inUse: true, why: u.why, ...extra });
     } else {
-      idle.push({ id, label: labelOf(id), lastUsedAt: u.lastUsedAt });
+      idle.push({ id, label: labelOf(id), lastUsedAt: u.lastUsedAt, ...extra });
     }
   }
-  // Chat apps (C-13): used within 14 days, their own row kind; never a harness.
-  const chat = sessions.filter((s) => isChatAppClient(s.client)).sort((a, b) => b.lastAt - a.lastAt)[0];
-  if (chat && now - chat.lastAt <= USED_WINDOW_MS) {
-    hereRows.push({ id: chat.client, label: chat.client === 'claude-desktop' ? 'Claude app' : chat.client, kind: 'chat-app',
-      inUseNow: now - chat.lastAt <= IN_USE_NOW_MS, lastUsedAt: new Date(chat.lastAt).toISOString(), project: null, inUse: true, why: 'used' });
+  // The chat used with no Claude app row anywhere (its Code tab never used
+  // here, not added): the row is listed under Set up later CARRYING the chat
+  // line — the chat is still never its own row and never a need.
+  if (chat && !ids.has(CLAUDE_APP_ROW)) {
+    idle.push({ id: CLAUDE_APP_ROW, label: labelOf(CLAUDE_APP_ROW), lastUsedAt: null, state: 'set-up-later', openNow: false, openSince: null, place: 'Code tab', chat });
   }
-  hereRows.sort((a, b) => (b.inUseNow ? 1 : 0) - (a.inUseNow ? 1 : 0) || Date.parse(b.lastUsedAt || 0) - Date.parse(a.lastUsedAt || 0));
+  const rank = { 'in-use-now': 0, 'open-now': 1, used: 2, 'set-up-later': 3 };
+  hereRows.sort((a, b) => (rank[a.state] - rank[b.state]) || Date.parse(b.lastUsedAt || 0) - Date.parse(a.lastUsedAt || 0));
   // Other computers: only what they saved.
   const others = [];
   for (const g of comp._groups.filter((x) => !x.here)) {
@@ -286,9 +329,19 @@ export async function presencePayload(now = Date.now()) {
     const newestPer = [];
     for (const s of theirs) { if (!newestPer.some((x) => x.harnessId === s.harnessId)) newestPer.push(s); if (newestPer.length >= 5) break; }
     const other = comp.others.find((o) => o.key === g.key);
-    const asOf = other && other.lastBackupAt ? other.lastBackupAt : (theirs[0] ? new Date(theirs[0].at).toISOString() : null);
+    // v4.13.0 (§1.4): what that computer's OWN file said at its last backup
+    // (seenAt, open, autoBackup — validated on read; never "live").
+    const newestFile = (g.files || []).filter((f) => f && typeof f.seenAt === 'string')
+      .sort((a, b) => Date.parse(b.seenAt) - Date.parse(a.seenAt))[0] || null;
+    const anyFile = newestFile || (g.files || [])[0] || null;
+    const backupAt = [other && other.lastBackupAt, newestFile && newestFile.seenAt]
+      .filter((t) => typeof t === 'string' && Number.isFinite(Date.parse(t)))
+      .sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
+    const asOf = backupAt || (theirs[0] ? new Date(theirs[0].at).toISOString() : null);
     others.push({
-      key: g.key, name: n.name, asOf, asOfKind: other && other.lastBackupAt ? 'backup' : 'saves',
+      key: g.key, name: n.name, asOf, asOfKind: backupAt ? 'backup' : 'saves',
+      open: newestFile && Array.isArray(newestFile.open) ? newestFile.open.map((h) => ({ harnessId: h, label: labelOf(h) })) : [],
+      autoBackup: anyFile && typeof anyFile.autoBackup === 'boolean' ? anyFile.autoBackup : null,
       // Fix round 2 (H1): its newer saves on GitHub, not here yet (Back up now brings them in).
       savesWaiting: other && Array.isArray(other.savesWaiting) ? other.savesWaiting.length : 0,
       saves: newestPer.map((s) => ({ harnessId: s.harnessId, label: labelOf(s.harnessId), at: new Date(s.at).toISOString(), domain: s.domain, project: s.project })),

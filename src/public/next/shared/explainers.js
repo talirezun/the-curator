@@ -47,9 +47,9 @@ const E = {
     lead: 'A notebook your agent harnesses share: they read it when they start, and write in it when they stop.',
     visual: { type: 'frame', here: 'agent-memory' },
     points: [
-      { icon: 'layers', text: '**Next session**, **Agent harnesses** and **What they read** each answer one question.' },
-      { icon: 'pencil', text: 'You write **the brief** and choose the **Documents**.' },
-      { icon: 'agent', text: 'Agent harnesses save **Notes** as they work, as plain markdown.' },
+      { icon: 'layers', text: '**Handoffs**, **Agent harnesses** and **What they read** each answer one question.' },
+      { icon: 'pencil', text: 'You write **the brief** and choose the documents agents should know.' },
+      { icon: 'agent', text: 'Agent harnesses save handoffs as they work, as plain markdown — on **Handoffs**.' },
     ],
     try: 'Press **Connect an agent harness**, then ask it to save where you are.',
     guide: { key: 'context.page', heading: 'Project context — what the screen shows' },
@@ -118,9 +118,9 @@ const E = {
   },
 
   'context.overview': {
-    label: 'About the relay',
-    title: 'The relay',
-    lead: 'Every save of the last days, one line per computer. The next session opens the newest note.',
+    label: 'About the saves timeline',
+    title: 'The saves timeline',
+    lead: 'Every save of the last days, one line per computer. The next agent continues from the newest handoff.',
     points: [
       { icon: 'agent', text: 'A circle is one save; its letters name the agent harness.' },
       { icon: 'clock', text: 'A save under another name sits off the line, in amber.' },
@@ -130,9 +130,9 @@ const E = {
   },
 
   'context.documents': {
-    label: 'About Documents',
-    title: 'Documents',
-    lead: '**Documents** are the files your agents read word for word: your decisions, conventions and plans.',
+    label: 'About the documents',
+    title: 'The documents',
+    lead: 'The files your agents read word for word: your decisions, conventions and plans.',
     visual: {
       type: 'table',
       caption: 'The three start states',
@@ -152,32 +152,32 @@ const E = {
   },
 
   'context.memory': {
-    label: 'About the latest note',
-    title: 'The latest note',
-    lead: 'The note the last agent harness left: where the work stands and what comes next.',
+    label: 'About the latest handoff',
+    title: 'The latest handoff',
+    lead: 'The handoff the last agent harness left: where the work stands and what comes next.',
     visual: {
       type: 'table',
       caption: 'Who writes what',
       head: ['', 'Who writes it', 'What it holds'],
       rows: [
         ['The brief', { icon: 'pencil', text: 'you' }, 'your goal and firm decisions'],
-        ['Notes', { icon: 'agent', text: 'agents' }, 'where each piece of work stopped'],
+        ['Handoffs', { icon: 'agent', text: 'agents' }, 'where each piece of work stopped'],
         ['Journal', { icon: 'agent', text: 'agents' }, 'one line per save; only grows'],
         ['Agent connections', { icon: 'search', text: 'a reading' }, 'did agents read first, and save?'],
       ],
     },
     points: [
-      { icon: 'computer', text: 'Each computer keeps its own notes, so syncing never overwrites them.' },
-      { icon: 'agent', text: 'Each save replaces that note; the Journal keeps one line per save.' },
+      { icon: 'computer', text: 'Each computer keeps its own handoffs, so syncing never overwrites them.' },
+      { icon: 'agent', text: 'Each save replaces that handoff; the Journal keeps one line per save.' },
     ],
     try: 'Copy the “continue” prompt and paste it into your agent.',
     guide: { key: 'context.memory', heading: 'Memory — the brief, Handoffs and the Journal' },
   },
 
   'context.knowledge': {
-    label: 'About Knowledge',
-    title: 'Knowledge',
-    lead: '**Knowledge** is the wiki your agents search when a task needs it. None of it loads at the start.',
+    label: 'About your brain and Team’s brain',
+    title: 'The brains they search',
+    lead: 'The wikis your agents search when a task needs them. None of it loads at the start.',
     points: [
       { icon: 'grow', text: 'A domain grows: each new source deepens the pages already there.' },
       { icon: 'search', text: 'Agents search it by topic; they never read it all.' },
@@ -189,14 +189,14 @@ const E = {
   'context.session-start': {
     label: 'About what they read',
     title: 'What they read',
-    lead: 'What an agent harness is handed the moment it starts: **the brief**, the latest note, and **Always read** documents.',
+    lead: 'What an agent harness is handed the moment it starts: **the brief**, the latest handoff, and **Always read** documents.',
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
       { icon: 'gauge', text: '**Reading budget** — caps the documents read first. The rest is always read.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
-    try: 'The **Reading budget** row opens every layer and the three settings.',
+    try: '**Change window or budget…** beside the picture opens the three settings.',
     guide: { key: 'context.session-start', heading: 'Session start and the context window' },
   },
 
@@ -230,9 +230,9 @@ const E = {
   },
 
   'context.drafting-request': {
-    label: 'About the drafting request',
-    title: 'The drafting request',
-    lead: 'Copies one sentence that asks your agent to draft this project’s Documents from its own code.',
+    label: 'About asking your agent',
+    title: 'Ask your agent',
+    lead: 'Copies one sentence that asks your agent to draft this project’s documents from its own code.',
     points: [
       { icon: 'agent', text: 'Your agent writes the drafts; The Curator sends nothing to a model.' },
       { icon: 'check', text: 'Nothing is kept until you approve each document.' },
@@ -1100,9 +1100,20 @@ const E = {
     title: 'Backup and your computers',
     lead: '**Back up now** sends this computer’s changes to your private GitHub copy and brings in your other computers’.',
     points: [
-      { icon: 'file', text: 'Pages, chats and project notes travel; original files stay here.' },
+      { icon: 'file', text: 'Pages, chats and project handoffs travel; original files stay here.' },
       { icon: 'computer', text: 'A backup that sends names its computer; a receive-only one leaves none.' },
       { icon: 'clock', text: 'Each backup is a git commit; a git client can undo one.' },
+    ],
+    guide: { key: 'backup.page', heading: 'Sync across computers' },
+  },
+  'backup.auto': {
+    label: 'About automatic backup',
+    title: 'Automatic backup',
+    lead: 'Every 15 min while The Curator is open, this computer sends its changes to your GitHub copy.',
+    points: [
+      { icon: 'computer', text: 'Sends only: it never brings in another computer’s changes.' },
+      { icon: 'clock', text: 'It never answers a question; it pauses for **Back up now**.' },
+      { icon: 'computer', text: 'This computer only, off until you turn it on.' },
     ],
     guide: { key: 'backup.page', heading: 'Sync across computers' },
   },
@@ -1140,13 +1151,13 @@ const E = {
   'home.presence': {
     label: 'About who is working where',
     title: 'Who is working where',
-    lead: 'Which agent harnesses use your notes on this computer, and what your other computers saved.',
+    lead: 'Which agent harnesses use The Curator on this computer, and what your other computers saved.',
     points: [
       // H8 (fix round 2): "in use now" is defined here, the one place.
       { icon: 'agent', text: '**in use now**: it called The Curator here within ten minutes.' },
       // E2: the log's reach is this ⓘ's, never prose on the page.
       { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
-      { icon: 'computer', text: 'Other computers show only what they saved, as of their last backup.' },
+      { icon: 'computer', text: 'Other computers: what they saved and had open, as of their backup.' },
     ],
     guide: { key: 'home.presence', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
@@ -1175,16 +1186,18 @@ const E = {
     ],
     guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
-  'projects.sessions': {
-    label: 'About sessions',
-    title: 'Sessions and saves',
-    lead: 'A session is one agent harness’s run of work. Each save adds a note to it.',
+  // v4.13.0 (owner T1): "Connected · entry not found" — a harness that
+  // reached The Curator from this computer (a call within the in-use window,
+  // or its connection open now) with no settings entry The Curator checks.
+  'projects.entry-not-found': {
+    label: 'Why the entry was not found',
+    title: 'Connected · entry not found',
+    lead: 'This harness reaches The Curator from here, not through a config file The Curator checks.',
     points: [
-      { icon: 'clock', text: 'Recent sessions are the last seven days; older ones are folded.' },
-      { icon: 'pencil', text: 'Every save is kept, newest first.' },
-      { icon: 'folder', text: 'Moving a session to the trash can be put back.' },
+      { icon: 'agent', text: 'So its other setup steps can’t be checked here.' },
+      { icon: 'computer', text: 'Its calls from here prove the connection; nothing needs you.' },
     ],
-    guide: { key: 'projects.sessions', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
   'projects.set-up-later': {
     label: 'About Set up later',
@@ -1192,7 +1205,7 @@ const E = {
     lead: 'Agent harnesses you have not used here lately. Their setup can wait.',
     points: [
       { icon: 'harness', text: 'Not used for two weeks, not saved here for a month.' },
-      { icon: 'check', text: 'Press **I use it** to bring one back to Next session.' },
+      { icon: 'check', text: 'Press **I use it** to bring one back to Handoffs.' },
     ],
     guide: { key: 'projects.set-up-later', heading: 'Working with several agent tools and several computers — the setup checklist' },
   },
@@ -1270,6 +1283,8 @@ export const SCREEN_WORDS = [
   'Agent harnesses', 'Repository on this computer', 'Your harness’s share',
   // v3.90.0 — Settings › MCP bridge from the copy deck: its section titles and buttons.
   'Skills', 'Connection test', 'Tool activity', 'Test connection', 'Default domain for writes',
+  // v4.13.0 — Agents' brain: the Handoffs tab and What they read's rows and link.
+  'Handoffs', 'Latest handoff', 'Change window or budget…',
 ];
 
 // Frozen DEEPLY: a caller that could assign into this map would be a second,
