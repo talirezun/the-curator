@@ -766,7 +766,11 @@ export async function mountStage(el, o) {
         ' float full = ringed > 0.5 ? max(ps + 12.0, sel > 0.5 || nw > 0.5 ? 20.0 : rec > 0.5 ? 17.0 : 14.0) : ps;\n' +
         ' gl_PointSize = full; vDot = ps / full; vKind = bitOf(uMask, 2048.0) > 0.5 ? kind : 0.0; vM = vec4(sel, most, orph, rec); vM2 = vec2(tonly, nw); vFaint = fa;\n' +
         vTail +
-        ' vA = mix(mix(0.95, 0.3, uFade), 1.0, L) * (1.0 + f) * mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', fa); gl_Position = projectionMatrix * mv; }',
+        ' vA = mix(mix(0.95, 0.3, uFade), 1.0, L) * (1.0 + f) * mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', fa);' +
+        // the light stage: a faint page is drawn AT FAINT_ALPHA (LM-7's one constant), never
+        // dimmed again behind an answer (0.3 × 15 % vanished on paper: 1.06:1, the gate)
+        (LS ? ' vA = mix(vA, ' + FAINT_ALPHA.toFixed(3) + ', fa);' : '') +
+        ' gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint;' + lsVary + '\n' +
         'float ringA(float d, float r, float w) { return 1.0 - smoothstep(0.0, w, abs(d - r)); }\n' +
         'float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a; vec2 ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
@@ -3011,7 +3015,7 @@ export async function mountStage(el, o) {
         frames: driver.frames, awake: driver.isAwake, reduced: driver.reduced, tier, lighter, renderer: env.renderer,
         probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming, moves, lastFit,
         lightStage: G ? !!G.lightStage : lightNow, themeRebuilds, target: G ? G.controls.target.toArray().map((v) => Math.round(v * 10) / 10) : null,
-        domainHex: D.domains.map((d) => d.hex),
+        domainHex: D.domains.map((d) => d.hex), domainSlot: D.domains.map((d) => d.slot),
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
         titleFont: titleCtx ? titleCtx.font : null,
