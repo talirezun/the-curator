@@ -481,10 +481,12 @@ try {
       await until('the change with Undo', () => !!document.querySelector('#reader-root .dm-change-undo-btn') && /Added 1 publication date/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 15000).catch(() => null);
       step('…Recent changes lists "Added 1 publication date" with Undo', /Added 1 publication date/.test(await drawerText()) && (await page.evaluate(() => !!document.querySelector('#reader-root .dm-change-undo-btn'))), (await drawerText()).slice(0, 300));
       step('…Undo is hit by a real pointer', await pressReal('#reader-root .dm-change-undo-btn'));
-      await until('the undo question', () => !!document.getElementById('dm-confirm-yes'), null, 10000).catch(() => null);
-      step('…Yes is hit by a real pointer', await pressReal('#dm-confirm-yes'));
+      await until('the undo question', () => !!document.querySelector('#reader-root #dm-confirm-yes'), null, 10000).catch(() => null);
+      await delay(500);
+      step('…Yes ("Undo" on the question) is hit by a real pointer', await pressReal('#reader-root #dm-confirm-yes'));
       await until('undone', () => /Undone/.test(((document.querySelector('#reader-root') || {}).textContent || '') + ((document.querySelector('.dm-health') || {}).textContent || '')), null, 15000).catch(() => null);
-      step('…after Undo the summary is byte-identical to before', readFileSync(sumPath, 'utf8') === before);
+      step('…after Undo the summary is byte-identical to before', readFileSync(sumPath, 'utf8') === before,
+        (await drawerText()).slice(0, 500) + ' | ' + ((await page.evaluate(() => ((document.querySelector('.dm-health') || {}).textContent || '').replace(/\s+/g, ' '))).match(/.{0,200}(Undone|Nothing was undone|undo).{0,200}/i) || [''])[0]);
       await key('Escape', 'Escape', 27);
       await until('the count row again', () => !!document.querySelector('#yh-open-published[data-yh-published="1"]'), null, 15000).catch(() => null);
       step('…and the row offers the date again (the count is back)', await page.evaluate(() => !!document.querySelector('#yh-open-published[data-yh-published="1"]')));
