@@ -23,6 +23,15 @@ export const BADGE_PX = 20;
 export const DOT_PX = 8;
 export const GAP_PX = 4;
 export const MAX_LEADER_PX = 120;
+/** NEAR THE RIGHT EDGE A TITLE FLIPS LEFT (Ask redesign, 2026-12-06: a title
+ *  ran out of the canvas at the right edge). A title placed to the RIGHT of
+ *  its badge must leave this much room before the window's edge — the larger
+ *  of EDGE_FLIP_PX and EDGE_FLIP_SHARE of its own width, the slack a measured
+ *  width can be short by — or the spots on the left are tried first. A right
+ *  spot is still used when no other fits (never hidden for this rule alone). */
+export const EDGE_FLIP_PX = 16;
+export const EDGE_FLIP_SHARE = 0.15;
+export function edgeFlipRoom(w) { return Math.max(EDGE_FLIP_PX, Math.round((+w || 0) * EDGE_FLIP_SHARE)); }
 
 /** Two rects {x0,y0,x1,y1} overlap (touching edges do not count). */
 export function rectsOverlap(a, b) {
@@ -180,6 +189,11 @@ export function placeLabels(o) {
     const order = cands.map((_, i) => i);
     const p = prevIn[it.id];
     if (Number.isInteger(p) && p >= 0 && p < cands.length) { order.splice(order.indexOf(p), 1); order.unshift(p); }
+    // near the right edge: the spots to the right of the badge go last
+    const room = edgeFlipRoom(it.w);
+    const tight = (ci) => cands[ci][0] >= 0 && it.bx + cands[ci][0] + it.w > W - m - room;
+    const flipped = order.filter((ci) => !tight(ci)).concat(order.filter(tight));
+    order.length = 0; order.push(...flipped);
     const ownBadge = it.badge ? sq(it.bx, it.by, it.bs + 2) : sq(it.x, it.y, DOT_PX);
     let placed = null;
     for (const ci of order) {

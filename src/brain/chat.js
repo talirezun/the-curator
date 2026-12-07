@@ -890,6 +890,21 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
     : pivot ? 'pivot'
     : candidates.length > 0 && !loaded.has(candidates[0].page.path) ? 'best'
     : outranked ? 'outranked' : 'other';
+  // WHICH pages made it notable (Ask answer redesign, Amendment 6 §2.1), in
+  // rank order: the left-out pivots, the left-out pages that STRICTLY outrank
+  // the lowest loaded non-pivot, and the best match when it was not loaded.
+  // Exactly the pages the three tests above look at — never every unloaded
+  // candidate (that is the v4.5.0 M2 defect: nearly every answer has some).
+  // Empty unless notable. A record only: the prompt never reads it.
+  const leftOut = [];
+  if (notable) {
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      if (loaded.has(c.page.path)) continue;
+      if (c.priority === true || c.score > lowest || i === 0) leftOut.push(c.page.path);
+    }
+  }
+  result.leftOutPaths = leftOut;
   return result;
 }
 
@@ -1672,7 +1687,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const pin = pinned && Array.isArray(pinned.paths) ? planPinnedReading(pages, pinned.paths, queryContext, userMessage) : null;
   const summaryToEntities = pin ? null : buildSummaryToEntitiesIndex(pages);
 
-  const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason } =
+  const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason, leftOutPaths } =
     pin ? pin.fit : selectRelevantPages(pages, queryContext);
   if (pin && pinned.out && typeof pinned.out === 'object') {
     const part = selected.filter((s) => s.digest).length;
@@ -1720,6 +1735,10 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       cataloguePages: catLines.length - (catMore ? 1 : 0),
       catalogueChars: catalogue.length,
       catalogueCut: catMore,
+      // Ask answer redesign (Amendment 6 §2.1): the notable left-out pages —
+      // an ordinary answer only (a selection ask has titleOnly / notSent).
+      ...(pin ? {} : { leftOut: (budgetNotable === true && Array.isArray(leftOutPaths) ? leftOutPaths : []).map((path) => ({ path })) }),
+      historyMax: HISTORY_MAX_MESSAGES,
     }));
   }
 
@@ -2154,6 +2173,35 @@ export function buildCitationTitles(citations, pages) {
 }
 
 /**
+ * THE TITLES OF THE PAGES READ (Ask answer redesign, Amendment 6 §2.1):
+ * `{ path: title }` for the answer's `readPaths`, under the same caps (500
+ * paths, READ_PATH_MAX each), derived exactly as buildCitationTitles derives a
+ * cited page's title — so "Also read" names its pages with the map closed or
+ * Off (the layout that held them is then absent). Null when none resolves.
+ */
+const READ_TITLE_MAX = 300;
+export function buildReadTitles(readPaths, pages) {
+  if (!Array.isArray(readPaths) || readPaths.length === 0) return null;
+  if (!Array.isArray(pages) || pages.length === 0) return null;
+  const byPath = new Map();
+  for (const p of pages) {
+    if (p && typeof p.path === 'string' && typeof p.content === 'string') byPath.set(p.path, p.content);
+  }
+  const out = {};
+  for (const c of readPaths.filter((x) => typeof x === 'string' && x && x.length <= READ_PATH_MAX).slice(0, 500)) {
+    if (Object.prototype.hasOwnProperty.call(out, c)) continue;
+    const content = byPath.get(c);
+    if (typeof content !== 'string') continue;
+    const slug = c.split('/').pop().replace(/\.md$/i, '');
+    if (!slug) continue;
+    const { frontmatter, body } = parseFrontmatter(content);
+    const title = deriveTitle(frontmatter, body, slug);
+    if (typeof title === 'string' && title.trim()) out[c] = title.trim().slice(0, READ_TITLE_MAX);
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
  * Build the assistant message RECORD that is persisted into the conversation
  * JSON. Pure; exported for testing.
  *
@@ -2280,6 +2328,19 @@ export function buildAssistantMessage(content, citations, servedProvider, served
     // APPENDED LAST and only when passed, so every other answer serialises as before.
     const pinned = normalizePinnedRecord(facts.pinned);
     if (pinned) msg.pinned = pinned;
+    // Ask answer redesign (Amendment 6 §2.1): the titles of the pages read,
+    // APPENDED LAST and only when passed (see buildReadTitles).
+    if (facts.readTitles && typeof facts.readTitles === 'object' && !Array.isArray(facts.readTitles)) {
+      const t = {};
+      const keep = Array.isArray(msg.readPaths) ? new Set(msg.readPaths) : null;
+      for (const k of Object.keys(facts.readTitles)) {
+        const v = facts.readTitles[k];
+        if (!k || k.length > READ_PATH_MAX || (keep && !keep.has(k))) continue;
+        if (typeof v === 'string' && v.trim()) t[k] = v.trim().slice(0, READ_TITLE_MAX);
+        if (Object.keys(t).length >= 500) break;
+      }
+      if (Object.keys(t).length) msg.readTitles = t;
+    }
   }
   return msg;
 }
@@ -2373,6 +2434,12 @@ export async function priceServedAnswer(servedModel, servedUsage) {
  *     budgetNotable, historyMessages, historyChars, projectChars }
  */
 export const READ_INTENTS = Object.freeze(['enumerate', 'decision', 'synthesis']);
+/** How many earlier messages a turn's prompt keeps (10 turns). The ONE number
+ *  the history slice and the answer's record (`read.historyMax`) both read. */
+export const HISTORY_MAX_MESSAGES = 20;
+/** At most this many notable left-out pages are NAMED on an answer's record;
+ *  `leftOutCount` keeps the full count. */
+export const LEFT_OUT_MAX = 10;
 function buildReadRecord(r) {
   return normalizeReadRecord({
     ...r,
@@ -2410,6 +2477,33 @@ export function normalizeReadRecord(r) {
     // withBudgetNotable), or null — never without budgetNotable.
     budgetNotableReason: r.budgetNotable === true && BUDGET_NOTABLE_REASONS.includes(r.budgetNotableReason) ? r.budgetNotableReason : null,
   };
+  // Ask answer redesign (Amendment 6 §2.1), appended LAST and ONLY when the
+  // record being normalised carries them, so an answer written before keeps
+  // its exact keys (absent means "not recorded", never "nothing left out").
+  //   leftOut      [{ path }] — the NOTABLE left-out pages (withBudgetNotable),
+  //                rank order, at most LEFT_OUT_MAX; [] unless budgetNotable.
+  //   leftOutCount the full count of those pages; null when the notice is due
+  //                but no single page can be named (the best match got in only
+  //                in part: budgetNotableReason 'other') — say it uncounted.
+  //   historyMax   how many earlier messages the prompt keeps (the slice).
+  if (Object.prototype.hasOwnProperty.call(r, 'leftOut') || Object.prototype.hasOwnProperty.call(r, 'leftOutCount')) {
+    const all = out.budgetNotable && Array.isArray(r.leftOut)
+      ? r.leftOut.map((x) => (x && typeof x === 'object' ? x.path : null))
+        .filter((x) => typeof x === 'string' && x && x.length <= READ_PATH_MAX)
+      : [];
+    const given = Object.prototype.hasOwnProperty.call(r, 'leftOutCount');
+    let count = !out.budgetNotable ? 0
+      : given ? (r.leftOutCount === null ? null : n(r.leftOutCount))
+      : (all.length > 0 ? all.length : null);
+    if (out.budgetNotable && count === 0) count = null;
+    if (typeof count === 'number' && count < Math.min(all.length, LEFT_OUT_MAX)) count = Math.min(all.length, LEFT_OUT_MAX);
+    out.leftOut = all.slice(0, LEFT_OUT_MAX).map((path) => ({ path }));
+    out.leftOutCount = count;
+  }
+  if (Object.prototype.hasOwnProperty.call(r, 'historyMax')) {
+    const hm = n(r.historyMax);
+    if (hm) out.historyMax = hm;
+  }
   if (out.intent === null || out.pages === null || out.pageChars === null || !out.pageBudget
     || out.cataloguePages === null || out.catalogueChars === null || !out.catalogueBudget) return null;
   NORMALIZED_READS.add(out);
@@ -2658,7 +2752,7 @@ async function prepareTurn(domain, conversationId, userMessage, opts = {}) {
   }
 
   // Use up to last 20 messages (10 turns) for context
-  const history = conversation.messages.slice(-20);
+  const history = conversation.messages.slice(-HISTORY_MAX_MESSAGES);
 
   // ── THE PINNED PROJECT (v3.64.0) ────────────────────────────────────────
   //
@@ -2957,6 +3051,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   // the rule above is untouched: a failed turn writes none of them.
   const recordedProject = (typeof opts.project === 'string' && opts.project) ? opts.project : null;
   const priced = await priceServedAnswer(usedModel, usedUsage);
+  const readTitles = buildReadTitles(readPaths, pages);
   // Select and ask (CN-24): the selection travels with the question (CN-21 can
   // restore it) and the answer says what it read and what it quoted from
   // OUTSIDE the selection — `earlier` when an earlier answer in this chat quoted
@@ -2982,7 +3077,8 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     : { role: 'user', content: userMessage });
   conversation.messages.push(buildAssistantMessage(answer, uniqueCitations, usedProvider, usedModel, usedUsage, citationTitles,
     { project: recordedProject, priced, citedPages, read: Object.keys(read).length ? read : null, elapsedMs, readPaths,
-      ...(pinnedRecord ? { pinned: pinnedRecord } : {}) }));
+      ...(pinnedRecord ? { pinned: pinnedRecord } : {}),
+      ...(readTitles ? { readTitles } : {}) }));
   // LAST USE, written on every completed turn. The list sorts and groups by
   // `updatedAt ?? createdAt`; a conversation written before v3.72.0 has no
   // `updatedAt` until its next turn, and nothing back-fills it.
@@ -3076,8 +3172,11 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     // Select and ask (CN-24): present ONLY on a selection ask, so an ordinary
     // answer's keys are unchanged.
     ...(pinnedRecord ? { pinned: pinnedRecord } : {}),
+    // Ask answer redesign (Amendment 6 §2.1): the titles of the pages read —
+    // the same object that went to disk, present only when one resolved.
+    ...(readTitles ? { readTitles: conversation.messages[conversation.messages.length - 1].readTitles || readTitles } : {}),
   };
 }
 
 // Exported for tests (v3.0.1-beta.11+)
-export const __testing = { retrievals: () => retrievalCount, planPinnedReading, normalizePinnedRecord, buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };
+export const __testing = { retrievals: () => retrievalCount, planPinnedReading, normalizePinnedRecord, buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, buildReadTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };

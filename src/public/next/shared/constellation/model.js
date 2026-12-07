@@ -22,7 +22,12 @@ export const MAP = 'Map';
 export const STILL_KICKER = 'Light · still drawing';
 export const TIER_LINE = 'Running lighter on this computer';
 export const ARRANGING = 'Arranging your map…';
-export const UNLINKED = 'not linked to the other quoted pages';
+// Ask redesign (Amendment 6, 2026-12-06): ONE wording for one fact. Sources'
+// row, the fold's line and the map's legend all say "stands alone"; the legend
+// explains it once (UNLINKED_LEGEND). Was "not linked to the other quoted
+// pages" in Sources and "quoted, no link to the others" on the map.
+export const UNLINKED = 'stands alone';
+export const UNLINKED_LEGEND = UNLINKED + ': no links to the other quoted pages';
 export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Sources';
 export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 flies back to the whole brain and keeps the answer on it; V moves, S selects, L opens Layers, X on a number adds or removes its page, ⌘Z or Ctrl+Z undoes a change to the selection';
 export const BUTTONS = Object.freeze({
@@ -46,7 +51,8 @@ export const PANEL_TITLE = 'The answer’s pages';
 export const BRAIN_PROMPT = 'Ask a question to light the pages it reads';
 export const LOAD_FAILED = 'The map could not load on this computer';
 export const LOAD_FAILED_LINE = 'Your answers and their Sources are not affected.';
-export const ALSO_READ = 'Also read';
+// ALSO_READ ('Also read') retired by the Ask redesign (Amendment 6): the pages
+// read and not quoted are the read row and its drawer (views/chat/read-drawer.js).
 /** Beside the map, the Sources' one colour key. */
 export function numbersKey(domainLabel) {
   return 'numbers in ' + String(domainLabel || 'the domain') + '’s colour, as on the map';
@@ -469,6 +475,9 @@ export function labelsLimited(shown, total) {
 }
 
 /** The legend: only the entries present (one line or two). */
+/** Under this stage width the legend says its short words, spans the stage's
+ *  width and the whole-brain inset sits above it (one line, never two). */
+export const NARROW_STAGE_PX = 760;
 export function legend(o) {
   const x = o || {};
   if (x.view === 'connect') {
@@ -480,11 +489,15 @@ export function legend(o) {
   const out = [];
   // CN-20: many quoted pages — only some carry a title on the map, all are in Sources
   if (x.limited && x.limited.total > x.limited.shown) out.push({ key: 'limited', text: labelsLimited(x.limited.shown, x.limited.total) });
-  if (x.quoted) out.push({ key: 'quoted', text: 'quoted in the answer — same numbers as Sources' });
-  if (x.read) out.push({ key: 'read', text: 'read for this answer, not quoted' });
-  if (x.via) out.push({ key: 'via', text: '“via …” = a page that links two quoted pages · not quoted' });
-  if (x.unlinked) out.push({ key: 'unlinked', text: 'quoted, no link to the others' });
-  if (x.faintRing) out.push({ key: 'ring', text: 'faint ring = linked from many pages' });
+  // ONE line (Ask redesign): "① quoted — same numbers as Sources · ◌ stands
+  // alone: no links to the other quoted pages · • read, not quoted"
+  // `short`: the words on a narrow stage (under NARROW_STAGE_PX), where the
+  // full line cannot stay one line; the full words stay the entry's title.
+  if (x.quoted) out.push({ key: 'quoted', text: 'quoted — same numbers as Sources', short: 'quoted' });
+  if (x.unlinked) out.push({ key: 'unlinked', text: UNLINKED_LEGEND, short: UNLINKED });
+  if (x.read) out.push({ key: 'read', text: 'read, not quoted', short: 'read, not quoted' });
+  if (x.via) out.push({ key: 'via', text: '“via …” = a page that links two quoted pages · not quoted', short: '“via …” links two' });
+  if (x.faintRing) out.push({ key: 'ring', text: 'faint ring = linked from many pages', short: 'linked from many' });
   return out;
 }
 
@@ -522,12 +535,12 @@ export function stillLabel(o) {
 
 /** Every string this module can say, for the word guard (T6b). */
 export function allScreenWords() {
-  const out = [MAP, STILL_KICKER, TIER_LINE, ARRANGING, UNLINKED, REGION_LABEL, VIEW_LABEL, ...Object.values(BUTTONS)];
+  const out = [MAP, STILL_KICKER, TIER_LINE, ARRANGING, UNLINKED, UNLINKED_LEGEND, REGION_LABEL, VIEW_LABEL, ...Object.values(BUTTONS)];
   for (const view of ['brain', 'answer', 'connect']) {
     for (const tier of ['full', 'light', 'still']) for (const streaming of [true, false]) out.push(kicker({ view, tier, streaming }));
     out.push(headline({ view, pages: 8, domains: 2, read: 50, quoted: 4, streaming: true, domain: 'Fermentation' }).text);
     out.push(headline({ view, pages: 1, domains: 1, read: 0, quoted: 0 }).text);
-    out.push(...legend({ view, quoted: 1, read: 1, via: 1, unlinked: 1, faintRing: 1, bridge: 1 }).map((e) => e.text));
+    out.push(...legend({ view, quoted: 1, read: 1, via: 1, unlinked: 1, faintRing: 1, bridge: 1 }).flatMap((e) => (e.short ? [e.text, e.short] : [e.text])));
     out.push(insetLabel({ view, domain: 'Fermentation' }), stillLabel({ view }));
   }
   out.push(kicker({ fullScreen: { title: 'Koji and miso', domains: 6 } }));
@@ -535,7 +548,7 @@ export function allScreenWords() {
     for (const tier of ['light', 'still']) { const e = tierExplain({ tier, reason }); out.push(e.title, ...e.body, e.action); }
   }
   out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
-  out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE, ALSO_READ,
+  out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE,
     linkedFrom(135), linkedFrom(1), labelsLimited(12, 46), andMore(34), ...Object.values(HISTORY), historyItem(2, 'What do my notes say?'), titleOnlyWords(1), titleOnlyWords(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
     ...['battery', 'software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
     ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),

@@ -772,6 +772,11 @@ textarea {
    plane in either theme: measured 1.16:1 hover and 1.32:1 active against the
    sidebar plane. */
 .rail-btn:hover { background: var(--mat-row-hover); color: var(--text-2); }
+/* Light theme (owner, Amendment 6 Q4, 2026-12-06): --text-3 on the light rail
+   read as DISABLED. The captions and their glyphs take the body's secondary
+   ink instead (≥ 4.5:1 on the rail, measured in e2e-constellation-navigate
+   §11 on two views); dark is unchanged, the active item keeps its own. */
+[data-theme="light"] .rail-btn:not(.active) { color: var(--text-2); }
 .rail-btn.active {
   background: var(--accent-tint);
   color: var(--accent-text);

@@ -495,6 +495,8 @@ const OFFLINE = [
   'test-constellation-layers.js', // CN-25 (E): layer definitions, Research / Everything / viewOf, the flag bit layout (a toggle changes only its bit), legend entries for every drawn mark, per-zoom defaults, the most-linked rule.
   'test-map-selection-model.js',  // CN-24 (F): chip words, truthLine(plan), suggestions, the button label, price from the plan (not the typical range), outside notes in Simple and Pro.
   'test-map-keep.js',             // CN-26 (F): the Keep menu (both shapes priced), outcome words, Copy as Markdown.
+  // ── Amendment 6, the Ask answer redesign (packages G, H, I) ──
+  'test-chat-left-out.js',        // (I) the answer's read record: leftOut / leftOutCount name ONLY the notable pages withBudgetNotable picks (pivots, strictly outranking, the best match) — never every unloaded candidate (v4.5.0 M2), cross-checked by brute force over 300 seeded lists; historyMax = the slice (20), proven on the wire; readTitles on disk = done; older records keep their keys; the prompt byte-identical; one provider call per send.
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is

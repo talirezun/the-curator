@@ -169,15 +169,26 @@
 .cst-pop .cst-pop-quiet { color: var(--text-3); }
 
 /* the legend and the whole-brain inset */
+/* ONE line (Ask redesign, 2026-12-06): "① quoted — same numbers as Sources ·
+   ◌ stands alone: no links to the other quoted pages · • read, not quoted";
+   a narrow stage shortens the last words (each item keeps its full text as
+   its title), it never grows a second line over the map */
 .cst-legend {
-  position: absolute; left: var(--space-4); bottom: var(--space-3); max-width: min(560px, calc(100% - 260px));
-  display: flex; flex-wrap: wrap; gap: 4px var(--space-4);
+  position: absolute; left: var(--space-4); bottom: var(--space-3); max-width: calc(100% - 260px);
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 0; white-space: nowrap; overflow: hidden;
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
   background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 9%, transparent);
   font-size: var(--text-sm); line-height: 18px; color: var(--cst-ink-2);
 }
 .cst-legend[hidden] { display: none; }
-.cst-lg-item { display: inline-flex; align-items: center; gap: 6px; }
+/* a narrow stage (stage.js is-narrow, under NARROW_STAGE_PX): the legend's
+   short words across the stage's width, the inset above it */
+.cst.is-narrow .cst-legend { max-width: calc(100% - 2 * var(--space-4)); }
+.cst.is-narrow .cst-inset { bottom: calc(var(--space-3) + 38px); }
+.cst-lg-item { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.cst-lg-item > i { flex: none; }
+.cst-lg-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cst-lg-item + .cst-lg-item::before { content: '·'; flex: none; padding: 0 var(--space-2); color: var(--cst-ink-3); }
 .cst-lg-badge { display: inline-block; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--cst-c); color: var(--ink-1000); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-2xs); line-height: 16px; font-style: normal; text-align: center; }
 .cst-lg-read { display: inline-block; width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--cst-c); opacity: 0.7; }
 .cst-lg-via { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--cst-line); }
@@ -267,14 +278,19 @@
 /* the breadcrumb bar: "Whole brain › Domain › Page", the zoom buttons; the
    empty tools slot is CN-24's Move · Select */
 .cst-nav {
-  position: absolute; left: var(--space-4); top: 12px; z-index: 2; max-width: calc(100% - 260px);
+  position: absolute; left: var(--space-4); top: 12px; z-index: 2; max-width: calc(100% - 2 * var(--space-4));
   display: flex; align-items: center; gap: var(--space-2);
   padding: 2px 4px 2px var(--space-2); border-radius: var(--radius-md);
   background: var(--cst-veil); border: 1px solid color-mix(in srgb, var(--cst-ink) 10%, transparent);
 }
 .cst-nav[hidden], .cst-tools[hidden] { display: none; }
-.cst-crumbs { display: flex; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none; min-width: 0; overflow: hidden; }
-.cst-crumbs li { display: inline-flex; align-items: center; min-width: 0; font-size: var(--text-sm); color: var(--cst-ink-2); }
+/* the breadcrumb NEVER wraps (Ask redesign): one line; short of room every
+   place shortens with an ellipsis, the current place (the last) least */
+.cst-crumbs { display: flex; flex-wrap: nowrap; align-items: center; gap: 0; margin: 0; padding: 0; list-style: none; min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; }
+.cst-crumbs li { display: inline-flex; flex-wrap: nowrap; align-items: center; min-width: 0; flex: 0 1 auto; white-space: nowrap; font-size: var(--text-sm); color: var(--cst-ink-2); }
+.cst-crumbs li:last-child { flex-shrink: 0.25; }
+.cst-crumbs li + li::before { flex: none; }
+.cst-crumb { min-width: 0; }
 .cst-crumbs li + li::before { content: '›'; padding: 0 6px; color: var(--cst-ink-3); }
 .cst-crumb { padding: 2px 4px; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button.cst-crumb { cursor: pointer; color: var(--cst-ink-2); }
@@ -314,8 +330,10 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
    lasso and its live line, the selection card, the Layers panel, the legend's
    new glyphs. Kit tokens only; the pickers are the kit's (tabs.css segmented,
    switch.css). The marks on the dots themselves are drawn by the shader. */
-.cst-nav { flex-wrap: wrap; row-gap: 4px; }
-.cst-tools { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* one row (Ask redesign, 2026-12-06): the tools keep their size, the
+   breadcrumb after them shortens — it never drops to a second line */
+.cst-nav { flex-wrap: nowrap; white-space: nowrap; }
+.cst-tools { display: inline-flex; flex: none; flex-wrap: nowrap; align-items: center; gap: var(--space-2); }
 /* the pressed tool must show at a glance on the space: its face ≥ 3:1 against the other (owner 2026-12-06, measured) */
 .cst-tools { --mat-row-active: color-mix(in srgb, var(--ink-0) 37%, transparent); }
 /* the label and its key inside the kit's segmented option (a cst- span: no other sheet styles a kit- class) */
@@ -362,7 +380,9 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 
 /* the Layers panel (l1): under the tool bar */
 .cst-layers {
-  position: absolute; left: var(--space-4); top: 60px; z-index: 4; width: 360px; max-height: calc(100% - 90px); overflow: auto;
+  position: absolute; left: var(--space-4); top: 60px; z-index: 4; width: 360px; max-height: calc(100% - 90px); overflow-x: hidden; overflow-y: auto;
+  /* stage.js drawPanel bounds it to the space below the tool bar; it scrolls inside, with a scrollbar you can see */
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent;
   padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
   background: var(--surface-overlay); border: 1px solid var(--border-strong); box-shadow: var(--shadow-pop);
   color: var(--text); font-size: var(--text-sm); line-height: 1.45;
