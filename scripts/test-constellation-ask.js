@@ -87,7 +87,9 @@ const LAYOUT = {
     { id: 3, path: 'summaries/catalogue-echo.md', title: 'Catalogue Echo', kind: 'summary', degree: 1, hub: false, x: 0, y: 0, z: 0 },
     { id: 4, path: 'entities/ada-lovelace.md', title: 'Ada Lovelace', kind: 'entity', degree: 4, hub: false, x: 0, y: 0, z: 0 },
   ],
-  edges: [[1, 2], [2, 4], [0, 4]],
+  // fix round B (B4): Ada–Catalogue Echo, not Ada–Analytical Engine — ENIAC must not reach the
+  // others through a via page (Ada) to stand alone, as the map draws it
+  edges: [[1, 2], [3, 4], [0, 4]],
   bridges: [],
 };
 let serverSetting = { mode: 'auto', mapOpen: false, tier: null };
@@ -410,7 +412,7 @@ function badgesMatch(w, root) {
     'no layout, or one quoted page: nothing is claimed');
   // Amendment 6 §5: retired by name — "Sources · 3 quoted · 5 pages read for
   // this answer" (the read count is the read row's now: "+ 2 more pages read").
-  ok(/Sources · 3 quoted/.test(words(thread.innerHTML)) && !/5 pages read for this answer/.test(words(thread.innerHTML)) && /2 more pages read, not quoted/.test(words(thread.innerHTML)) && !thread.querySelector('[data-map-show]'),
+  ok(/Sources · 3 quoted/.test(words(thread.innerHTML)) && !/5 pages read for this answer/.test(words(thread.innerHTML)) && /2 of the \d+ pages read, not quoted/.test(words(thread.innerHTML)) && !thread.querySelector('[data-map-show]'),
     'Sources\' head says "Sources · 3 quoted", the read row "2 more pages read, not quoted"; no old "Show on the map" link');
 
   for (const t of ['light', 'still', 'full']) {
@@ -455,7 +457,7 @@ function badgesMatch(w, root) {
     '★ gate 4: Off says "Map is off · Turn on in Settings" where the button was (both modes)', offLine && offLine.outerHTML);
   offLine.querySelector('[data-map-turn-on]').click();
   ok(w.opened.some((o) => o.settings), 'its link opens Settings');
-  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 quoted/.test(words(offHtml)) && /2 more pages read, not quoted/.test(words(offHtml)) && !/Show this answer on the map|not linked|stands alone/.test(words(offHtml)),
+  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 quoted/.test(words(offHtml)) && /2 of the \d+ pages read, not quoted/.test(words(offHtml)) && !/Show this answer on the map|not linked|stands alone/.test(words(offHtml)),
     '★ gate 1: Off, Sources say the SAME head and read row as with the map ("3 quoted", "2 more pages read"), and nothing about the map', words(offHtml).slice(0, 200));
   // Amendment 6: retired by name — "★ gate a: Off, the quiet line is by the
   // Sources too" (`after` is retired; Q3: with the map Off the Sources ⓘ says
@@ -548,7 +550,7 @@ function paintMain(state, pro) {
   // with no path on the face.
   ok(/pages linking here/.test(pw) && />135</.test(pro.thread) && !/pages linking here/.test(sw), '★ Pro adds the "pages linking here" column (data only)');
   ok(!/>140</.test(pro.thread) && />5</.test(pro.thread), '★ "pages linking here" counts the pages linking TO it (linksIn 135), never its neighbours both ways (degree 140)');
-  ok(/2 more pages read, not quoted/.test(pw) && /2 more pages read, not quoted/.test(sw), '★ the read row says "2 more pages read, not quoted" in both modes');
+  ok(/2 of the \d+ pages read, not quoted/.test(pw) && /2 of the \d+ pages read, not quoted/.test(sw), '★ the read row says "2 more pages read, not quoted" in both modes');
   ok(/class="answer-src-kind">entity</.test(pro.thread) && !/>concepts\/punched-card\.md</.test(pro.thread), 'Pro shows each source\'s kind as a column, and no path on the face');
   // CONTROL: the guard can fire on the map's band.
   const planted = pro.map.replace('</header>', '<p class="chp-map-warn">Planted only in Pro</p></header>');
@@ -791,9 +793,10 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
 // ═════════════════════════════════════════════════════════════════════════
 {
   const W2 = await import(url('src/public/next/shared/constellation/model.js'));
-  ok(MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }) === 'Sources · 8 quoted · 2 quoted from their titles only'
-    && MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2, streaming: true }) === 'Sources · 8 quoted so far · 6 pages read for this answer · 2 quoted from their titles only'
-    && MM.mapHeadline({ hasAnswer: true, quoted: 8, read: 6, titleOnly: 2, atLeast: true }) === '6 pages read, 8 quoted · at least 2 quoted from their titles only',
+  // RETIRED (fix round B, B2): the "· 2 quoted from their titles only" tail — an aside now
+  ok(MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }) === 'Sources · 8 quoted (2 from their titles only)'
+    && MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2, streaming: true }) === 'Sources · 8 quoted so far (2 from their titles only) · 6 pages read for this answer'
+    && MM.mapHeadline({ hasAnswer: true, quoted: 8, read: 6, titleOnly: 2, atLeast: true }) === '6 pages read, 8 quoted (at least 2 from their titles only)',
     '★ R1: "pages read" is the server\'s count, never raised; a page quoted from the catalogue is said as quoted from its title', MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }));
   {
     // R1 on the real controller: the read frame names 4 pages, the answer quotes one more
@@ -813,9 +816,9 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
     w1.paint(); await flush();
     const endBand = words(w1.doc.querySelector('.chp-map-headhost').innerHTML);
     const head = words(w1.doc.getElementById('chat-thread').innerHTML);
-    ok(/4 pages read, 3 quoted so far · 1 quoted from its title only/.test(midBand) && /4 pages read, 3 quoted · 1 quoted from its title only/.test(endBand),
+    ok(/4 pages read, 3 quoted so far \(1 from its title only\)/.test(midBand) && /4 pages read, 3 quoted \(1 from its title only\)/.test(endBand),
       '★ R1: the same count mid-answer and settled — 4 read (the server\'s), never 5 — and the title-only page said', midBand + ' | ' + endBand);
-    ok(/Sources · 3 quoted · 1 quoted from its title only/.test(head), '★ R1: Sources say the same (the read count is the read row\'s)', head.slice(0, 160));
+    ok(/Sources · 3 quoted \(1 from its title only\)/.test(head), '★ R1: Sources say the same (the read count is the read row\'s)', head.slice(0, 160));
     w1.ctl.destroy();
   }
   ok(MM.sourcesHeadWords({ quoted: 3, read: 50, streaming: true }) === 'Sources · 3 quoted so far · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is (while streaming; settled, the read row says it)');
@@ -901,7 +904,7 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
   // D1 (fix round 1): the map CLOSED (still available) — the numbers keep the
   // domain's colour (m1, the phone); it was drawn only while the map was open
   w.ctl.close(); w.paint();
-  ok(/class="answer-src-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML) && (w.doc.getElementById('chat-thread').innerHTML.match(/answer-src-n cur-sb-dot-2/g) || []).length === (w.doc.getElementById('chat-thread').innerHTML.match(/answer-src-n/g) || []).length,
+  ok(/class="answer-src-n cur-sb-dot-2"/.test(w.doc.getElementById('chat-thread').innerHTML) && (w.doc.getElementById('chat-thread').innerHTML.match(/answer-src-n cur-sb-dot-2/g) || []).length === (w.doc.getElementById('chat-thread').innerHTML.match(/answer-src-n[ "]/g) || []).length,
     '★ D1: with the map CLOSED every Sources number still wears the domain\'s colour (its recorded slot)');
   w.ctl.open(); await flush();
   // Amendment 6 (ASK-8): retired by name — "★ gate d: and the Sources carry
@@ -1356,6 +1359,34 @@ function mountSave(w) {
   ok(A.withCiteClass(html, '') === html && A.withCiteClass(html, undefined) === html, 'the map Off (no class) leaves the text untouched');
   ok(A.withCiteClass(html, 'x" onclick="y') === html, 'a class that is not a plain identifier is ignored');
   ok(/withCiteClass\(rendered\.html, map\.numClass\)/.test(CHAT), '★ the thread paints the answer text through the SAME numClass the Sources rows use (open or closed, m1)');
+}
+
+// ── Fix round B (B4): "stands alone" is the DRAWING's word ──────────────────
+{
+  const SH = await import(url('src/public/next/shared/constellation/shape.js'));
+  // k-m1's world: quoted 5 links to nothing quoted, only to a saved
+  // "Research: …" page (not quoted, not much-linked) that links the others
+  const L2 = { nodes: [
+    { id: 0, path: 'a.md' }, { id: 1, path: 'b.md' }, { id: 2, path: 'c.md' }, { id: 3, path: 'five.md' },
+    { id: 4, path: 'summaries/research-what-the-selected-pages-say.md' }, { id: 5, path: 'hub.md', hub: true }, { id: 6, path: 'lone.md' },
+  ], edges: [[0, 1], [1, 2], [3, 4], [4, 0], [6, 5], [5, 0]] };
+  const un2 = MM.unlinkedPaths(['a.md', 'b.md', 'c.md', 'five.md', 'lone.md'], L2);
+  ok(!un2.has('five.md'), '★ B4: a quoted page joined to the others through a via page (a saved Research page) does NOT "stand alone" — the map draws that line', [...un2].join(','));
+  ok(un2.has('lone.md') && un2.size === 1, '★ B4: a page whose only common neighbour is much-linked (never a via) still stands alone', [...un2].join(','));
+  // a dumb cross-check over random layouts: "stands alone" ⇔ no drawn line touches it
+  let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  let bad = 0; let checked = 0;
+  for (let t = 0; t < 60; t++) {
+    const n = 12; const nodes = Array.from({ length: n }, (_, i) => ({ id: i, path: 'p' + i + '.md', hub: rnd() < 0.15 }));
+    const edges = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (rnd() < 0.12) edges.push([i, j]);
+    const q = [...new Set(Array.from({ length: 5 }, () => Math.floor(rnd() * n)))];
+    const un = MM.unlinkedPaths(q.map((i) => 'p' + i + '.md'), { nodes, edges });
+    const adj = Array.from({ length: n }, () => []); for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
+    const shape = SH.answerShape({ quoted: q, neighbours: (g) => adj[g], isHub: (g) => nodes[g].hub });
+    const touched = new Set(shape.edges.flatMap((e) => [e[0], e[1]]));
+    for (const i of q) { checked++; if (q.length > 1 && un.has('p' + i + '.md') === touched.has(i)) bad++; }
+  }
+  ok(checked > 200 && bad === 0, '★ B4 cross-check: over 60 random layouts, a quoted page stands alone exactly when no line of the answer\'s drawing touches it (' + checked + ' pages)', bad + ' disagreements');
 }
 
 console.log('\n' + '─'.repeat(60));

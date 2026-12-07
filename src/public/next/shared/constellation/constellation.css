@@ -9,6 +9,7 @@
   --cst-ink-2: var(--ink-200);
   --cst-ink-3: var(--ink-300);
   --cst-veil: color-mix(in srgb, var(--space-bg) 82%, transparent);
+  --cst-name-plate: color-mix(in srgb, var(--space-bg) 88%, transparent); /* B8: a domain name's plate */
   --cst-line: var(--ink-100);
   --cst-c: var(--ink-200);   /* a page's domain colour, set per element from the identity palette */
   /* F8 (fix round 4): the space is dark in BOTH themes, so the kit's controls
@@ -128,6 +129,9 @@
 .cst-title.is-via { color: var(--cst-ink-2); }
 .cst-name {
   position: absolute; left: 0; top: 0; height: 18px; padding: 0 6px;
+  /* fix round B (B8): a plate under the words, so a name reads over the
+     links and the glow behind it (k-m6, l2, l3: names struck through) */
+  background: var(--cst-name-plate); border-radius: var(--radius-xs);
   color: var(--cst-c, var(--cst-ink-2)); opacity: 0.85;
   font-family: var(--font-mono); font-size: var(--text-xs); line-height: 18px; letter-spacing: 0.12em; white-space: nowrap;
 }
@@ -501,4 +505,4 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-lg-faint { display: inline-block; width: 9px; height: 9px; border-radius: var(--radius-full); background: var(--cst-c, var(--cst-ink-2)); opacity: 0.3; }
 /* the domain name's count while a type filter is on ("61 concepts of 240 pages") */
 .cst-name-count.cst-dlabel-filter { color: var(--violet-200); font-weight: var(--weight-semibold); }
-.cst-lg-read.is-faint { opacity: 0.4; }
+.cst-lg-read.is-earlier { width: 7px; height: 7px; opacity: 0.55; } /* half-lit (B3): never the faint glyph */

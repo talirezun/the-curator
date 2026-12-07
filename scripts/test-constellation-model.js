@@ -61,7 +61,8 @@ console.log('§2 the head line, the legend, the names');
   // Ask redesign (Amendment 6, 2026-12-06): the legend is ONE line in the proposal's words
   ok(M.legend({ view: 'answer', quoted: 1, read: 1, unlinked: 1 }).map((e) => e.text).join(' · ') === 'quoted — always shown, same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted',
     '★ the legend line: "quoted — always shown, same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted" (MAP-5)');
-  ok(M.legend({ view: 'answer', faintRing: 1 })[0].text === 'faint ring = linked from many pages', 'the faint ring says "linked from many pages" (CN-16)');
+  // RETIRED (fix round B, B3): 'the faint ring says "linked from many pages"' — "faint" is a page type switched off only
+  ok(M.legend({ view: 'answer', faintRing: 1 })[0].text === 'thin ring = linked from many pages', 'the thin ring says "linked from many pages" (CN-16; B3: never "faint")');
   ok(M.legend({ view: 'brain' }).length === 0, 'no legend on the whole brain');
   ok(M.badgeName(3, 'Wild Cider') === 'Source 3: Wild Cider' && M.badgeName(2, 'Talunda Brewery', { step: true }) === 'Step 2: Talunda Brewery', 'badge names: "Source n: title" / "Step n: title"');
   ok(M.displayTitle('Acidity Index', 'Ocean Science', true) === 'Acidity Index · Ocean Science' && M.displayTitle('Wild Cider', 'Fermentation', false) === 'Wild Cider', 'a same-named page carries its domain');

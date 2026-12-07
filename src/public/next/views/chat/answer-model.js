@@ -17,7 +17,7 @@
 //     is nearly every answer — v4.5.0 audit M2) and is only for an UNPINNED
 //     answer; its count comes from I's `read.leftOutCount` / `read.leftOut`
 //     when recorded, else null (the uncounted words).
-//   readRowTitle(model)   "42 more pages read, not quoted"
+//   readRowTitle(model)   "42 of the 50 pages read, not quoted"
 //   leftOutLine(model)    the calm second line, or '' when nothing was left
 //                         out: "1 page that matched was left out for space",
 //                         "A page that matched was left out for space"
@@ -90,10 +90,13 @@ export function readRowModel(message, readList, quoted) {
   return out;
 }
 
-/** The row's title: "42 more pages read, not quoted", or, when every page
- *  read was quoted, the drawer's own name. */
+/** The row's title: "43 of the 50 pages read, not quoted", or, when every page
+ *  read was quoted, the drawer's own name. Fix round B (B2): it names the read
+ *  total — "43 more pages read" beside "8 quoted" added up to 51 when one quoted
+ *  page was seen by its title only (7 of the 8 were read; 7 + 43 = 50). */
 export function readRowTitle(model) {
   if (!model) return '';
+  if (model.notQuoted > 0 && isCount(model.total) && model.total >= model.notQuoted) return fmtCount(model.notQuoted) + ' of the ' + plural(model.total, 'page', 'pages') + ' read, not quoted';
   if (model.notQuoted > 0) return plural(model.notQuoted, 'more page', 'more pages') + ' read, not quoted';
   return 'What this answer read';
 }

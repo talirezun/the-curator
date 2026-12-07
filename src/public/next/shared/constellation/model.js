@@ -79,6 +79,15 @@ export function titleOnlyWords(count, atLeast) {
   if (!k) return '';
   return (atLeast ? 'at least ' : '') + k + ' quoted from ' + (k === 1 ? 'its title only' : 'their titles only');
 }
+/** Fix round B (B2): the same fact as an ASIDE to the quoted count, so the
+ *  words add up for a reader: "8 quoted (1 from its title only)" beside the
+ *  read row's "43 of the 50 pages read, not quoted" — 7 of the 8 were read,
+ *  7 + 43 = 50. '' when none. */
+export function titleOnlyAside(count, atLeast) {
+  const k = Math.max(0, Math.round(+count || 0));
+  if (!k) return '';
+  return ' (' + (atLeast ? 'at least ' : '') + k + ' from ' + (k === 1 ? 'its title only' : 'their titles only') + ')';
+}
 
 /** "linked from N pages": how many OTHER pages link TO this one (the layout's
  *  `linksIn`, the reader's backlinks count — the Domain page says the same
@@ -181,7 +190,7 @@ export const CHIPS = Object.freeze({
   readPages: 'Read pages',
   earlier: 'Earlier in this chat',
   allLinks: 'All links',
-  info: 'Read pages: the pages read for this answer glint (on unless you turn it off). Earlier in this chat: the pages earlier answers in this chat quoted, faintly. All links: every link between your pages, faintly. They change only what the map draws on this computer.',
+  info: 'Read pages: the pages read for this answer glint (on unless you turn it off). Earlier in this chat: the pages earlier answers in this chat quoted, half-lit. All links: every link between your pages, as thin lines. They change only what the map draws on this computer.',
 });
 export const CHIP_DEFAULTS = Object.freeze({ readPages: true, earlier: false, allLinks: false });
 
@@ -353,7 +362,7 @@ export const LAYER_PANEL = Object.freeze({
   always: 'Always shown: quoted pages and your selection',
   groups: Object.freeze({ answer: 'This answer', types: 'Page types', map: 'On the map' }),
   /** the Page types group head (MAP-1) */
-  typesNote: 'off = faint on the map, never gone',
+  typesNote: 'types switched off turn faint, never gone',
   /** "Only" on a type row (MAP-16) */
   only: 'Only',
   links: 'Which links',
@@ -387,9 +396,9 @@ export function undatedLine(undated) {
 export const LAYER_TIPS = Object.freeze({
   layers: 'Layers add marks to the map. Page types switched off turn faint; quoted pages and your selection always stay.',
   titles: 'Each page’s title, more of them as you zoom in.',
-  links: 'The links between your pages: the answer’s own, or every link, drawn faintly.',
+  links: 'The links between your pages: the answer’s own, or every link, drawn as thin lines.',
   read: 'The pages this answer read but did not quote, as small lit dots.',
-  earlier: 'The pages earlier answers in this chat quoted, drawn faint.',
+  earlier: 'The pages earlier answers in this chat quoted, drawn half-lit.',
   domains: 'Your domains’ names, with their page counts at the wide view.',
   types: 'Draws each dot by the folder its page is in: ● entity, ▲ concept, ■ summary.',
   mostLinked: 'A dashed ring on the pages the most other pages link to, in each domain.',
@@ -403,7 +412,9 @@ export const LAYER_TIPS = Object.freeze({
 export const LAYER_WORDS = Object.freeze({
   titles: Object.freeze({ name: 'Titles', phrase: 'as you zoom', source: LAYER_TIPS.titles }),
   links: Object.freeze({ name: 'Links', phrase: '', source: LAYER_TIPS.links }),
-  read: Object.freeze({ name: 'Read for this answer', phrase: '', source: LAYER_TIPS.read }),
+  // Fix round B (B2): the row counts the pages read and NOT quoted (43 beside the head's
+  // "50 pages read"): its name says so, as the legend's "read, not quoted" does
+  read: Object.freeze({ name: 'Read, not quoted', phrase: '', source: LAYER_TIPS.read }),
   earlier: Object.freeze({ name: 'Earlier in this chat', phrase: '', source: LAYER_TIPS.earlier }),
   domains: Object.freeze({ name: 'Domains', phrase: 'names and counts', source: LAYER_TIPS.domains }),
   /** MAP-3: the on-disk key `types` is the SHAPES row (never switches itself on) */
@@ -443,7 +454,9 @@ export const LAYER_LEGEND = Object.freeze({
   selected: 'white ring = in your selection',
   titleOnly: 'hollow = sent by its title only',
   newPage: '✓ new = the page you just saved',
-  earlier: 'faint = quoted by an earlier answer in this chat',
+  // Fix round B (B3): "faint" is ONLY a page type switched off; an earlier answer's
+  // pages are drawn half-lit (the shader's 0.3), and said so
+  earlier: 'half-lit = quoted by an earlier answer in this chat',
   allLinks: 'lines: all links',
   faint: 'faint = page types switched off',
   types: '● ▲ ■ entity · concept · summary',
@@ -462,7 +475,7 @@ export const LAYER_LEGEND_SHORT = Object.freeze({
   selected: 'white ring = selected',
   titleOnly: 'hollow = title only',
   newPage: '✓ new = just saved',
-  earlier: 'faint = earlier answers',
+  earlier: 'half-lit = earlier answers',
   faint: 'faint = types off',
   mostLinked: 'dashed = most linked',
   orphans: 'grey = nothing links here',
@@ -592,7 +605,7 @@ export function legend(o) {
   if (x.unlinked) out.push({ key: 'unlinked', text: UNLINKED_LEGEND, short: UNLINKED });
   if (x.read) out.push({ key: 'read', text: 'read, not quoted', short: 'read, not quoted' });
   if (x.via) out.push({ key: 'via', text: '“via …” = not quoted, links two quoted pages', short: '“via …” links two' });
-  if (x.faintRing) out.push({ key: 'ring', text: 'faint ring = linked from many pages', short: 'linked from many' });
+  if (x.faintRing) out.push({ key: 'ring', text: 'thin ring = linked from many pages', short: 'linked from many' });
   return out;
 }
 
@@ -644,7 +657,7 @@ export function allScreenWords() {
   }
   out.push(badgeName(1, 'x'), badgeName(2, 'y', { step: true }), viaText('x', 'Ocean Science'));
   out.push(NEW_TAG, SHOW_ON_MAP, MORE_SOON, PANEL_TITLE, BRAIN_PROMPT, LOAD_FAILED, LOAD_FAILED_LINE,
-    linkedFrom(135), linkedFrom(1), labelsLimited(12, 46), andMore(34), ...Object.values(HISTORY), historyItem(2, 'What do my notes say?'), titleOnlyWords(1), titleOnlyWords(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
+    linkedFrom(135), linkedFrom(1), labelsLimited(12, 46), andMore(34), ...Object.values(HISTORY), historyItem(2, 'What do my notes say?'), titleOnlyWords(1), titleOnlyWords(3, true), titleOnlyAside(1), titleOnlyAside(3, true), ARRANGING_LINE, notOnMapYet(1), notOnMapYet(3), OFF_LINE, OFF_ACTION,
     ...['battery', 'software', 'no-webgl', 'slow', 'remembered'].map(tierAfter), cardMeta({ kind: 'concept', linksIn: 135 }), cardMeta({ kind: 'other' }),
     ...Object.values(CONNECT), stepMeta('Fermentation', 'summary'), connectQuestion([{ title: 'A' }, { title: 'B' }]),
     ...Object.values(CHIPS), chipsSaid({ readPages: false, earlier: true, allLinks: true }),

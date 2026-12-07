@@ -26,6 +26,12 @@
  *              that spends money carries its price ON it, as a spark and a
  *              mono cost segment — `[✦ Suggest links | ≈ $0.003]`.
  *              `paid: { usd: 0.003 }` or `paid: { low: 0.02, high: 0.11 }`.
+ *              `exact: true` (fix round B, B9 — ADDITIVE, opt-in): the
+ *              figures in the SHARED formatter's digits (shared/format.js
+ *              fmtUsd: "$0.0009", "$0.0090"), the ones the bill it becomes
+ *              is said in — Ask's "≈ $0.001–$0.009" beside an answer that
+ *              cost "$0.0009" read as two money styles. Default: the
+ *              typical figure, one significant figure under a cent.
  *              A paid button with no readable price THROWS: a cost is never
  *              behind a chevron and never missing (never-hide). Cost has no
  *              colour of its own.
@@ -68,7 +74,7 @@
  */
 
 import { icon } from './icons.js';
-import { formatUsdTypical } from './format-usd.js';
+import { formatUsdTypical, formatUsdHonest } from './format-usd.js';
 import { renderInfoMark } from './text.js';
 import { EXPLAINERS } from './explainers.js';
 import { inline } from './explainer.js';
@@ -105,9 +111,9 @@ const isPrice = (x) => typeof x === 'number' && Number.isFinite(x) && x >= 0;
 // v4.11.2 fix round (audit L6): costReadout's rule on the kit's paid face —
 // a free model's exact zero reads "free" (never "≈ $0.00"), and a bound
 // ("< $0.0001") is already honest, so it never gains the ≈.
-function priceWords(n) {
+function priceWords(n, exact) {
   if (n === 0) return { text: 'free', bound: true };
-  const v = formatUsdTypical(n);
+  const v = exact ? formatUsdHonest(n) : formatUsdTypical(n);
   if (v === '$0.00' || v.charAt(0) === '<') return { text: v === '$0.00' ? '< $0.0001' : v, bound: true };
   return { text: v, bound: false };
 }
@@ -122,20 +128,20 @@ export function costText(paid) {
     // a single `usd` takes a unit; a range is always a total.
     const per = typeof paid.per === 'string' && /^[a-z][a-z ]{0,23}$/.test(paid.per) ? ' per ' + paid.per : '';
     if (paid.per !== undefined && !per) throw new Error('button: `per` is a short lower-case unit ("difference")');
-    const w = priceWords(paid.usd);
+    const w = priceWords(paid.usd, paid.exact === true);
     if (w.text === 'free') return 'free';
     return (w.bound ? '' : '≈ ') + w.text + per;
   }
   if (!isPrice(paid.low) || !isPrice(paid.high) || paid.high < paid.low) {
     throw new Error('button: an AI-paid range needs low ≤ high, both numbers ≥ 0');
   }
-  if (paid.low === paid.high || paid.high === 0) return costText({ usd: paid.high });
+  if (paid.low === paid.high || paid.high === 0) return costText({ usd: paid.high, exact: paid.exact });
   // v4.12.0 (re-audit low C-1): L6 holds at EACH END of a range. A low end
   // that is free or rounds below a hundredth of a cent is no end at all —
   // "≈ $0.00–$0.50" and "≈ < $0.0001–$0.004" become "up to ≈ $0.50" and
   // "up to ≈ $0.004"; a high end that is itself a bound is said as the bound.
-  const lo = priceWords(paid.low);
-  const hi = priceWords(paid.high);
+  const lo = priceWords(paid.low, paid.exact === true);
+  const hi = priceWords(paid.high, paid.exact === true);
   if (hi.bound) return hi.text;
   if (lo.bound) return 'up to ≈ ' + hi.text;
   return '≈ ' + lo.text + '–' + hi.text;

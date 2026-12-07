@@ -452,7 +452,10 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
    screen (pinned in e2e-ask-split). Was `position: relative` (e2e-chat 375 px). */
 @media (max-width: 600px) {
   .chp-head { padding: 6px 0 6px; }
-  .chp-head::after { height: 8px; }
+  /* Fix round B (B7, m7): the 8 px fade let the half of a line scrolled under
+     the "↑ Q2" line show through it — the line under the head is now covered
+     SOLID for its first 8 px, then fades over the next 18 (one line) */
+  .chp-head::after { height: 26px; background: linear-gradient(to bottom, var(--canvas) 0 8px, transparent); }
 }
 
 /* ASK-17: with the split up, the app banner stays full width above Ask and

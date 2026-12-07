@@ -155,6 +155,26 @@ export async function runLayersChecks(C) {
     const said = await page.evaluate(() => ({ head: document.querySelector('#chat-map .chp-map-line').innerText.replace(/\s+/g, ' '), button: document.querySelector('#chat-map .cst-tools [data-cst-act="layers"]').innerText.trim(),
       line: document.querySelector('#chat-map .cst-layers .cst-ly-tabline').innerText, tab: (document.querySelector('#chat-map .cst-layers [data-kit-segmented="cstview"] [aria-checked="true"]') || {}).textContent }));
     step('★ k4 (m4): the head, the Layers button, the tab and its line all say "Concepts only"', /· Concepts only/.test(said.head) && /Concepts only/.test(said.button) && said.tab === 'Custom' && /Concepts only: the other types are faint/.test(said.line), JSON.stringify(said));
+    // Fix round B (B5): the head line wrapped ("· Concepts only" joined it) — the
+    // tool bar moved down, and the panel must hang UNDER it, never over it (k-m4)
+    const clearOfBar = () => page.evaluate((p) => {
+      const pn = document.querySelector(p).getBoundingClientRect();
+      const bar = [...document.querySelectorAll('#chat-map .cst-nav, #chat-map .cst-tools button, #chat-map .cst-crumbs .cst-crumb')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height);
+      const over = bar.filter((r) => r.left < pn.right && r.right > pn.left && r.top < pn.bottom && r.bottom > pn.top);
+      const head = document.querySelector('#chat-map .chp-map-head').getBoundingClientRect();
+      return { panelTop: Math.round(pn.top), barBottom: Math.round(Math.max(...bar.map((r) => r.bottom))), headBottom: Math.round(head.bottom), over: over.length, bars: bar.length };
+    }, PANEL);
+    const c1440 = await clearOfBar();
+    step('★ B5 (k-m4): with the head line wrapped, the Layers panel sits BELOW the tool bar (no tool or crumb under it), and the bar below the head',
+      c1440.bars >= 4 && c1440.over === 0 && c1440.panelTop >= c1440.barBottom && c1440.barBottom > c1440.headBottom, JSON.stringify(c1440));
+    const widths = [];
+    for (const [w, h] of [[1280, 800], [1100, 800], [1600, 900]]) {
+      await page.setViewport(w, h, 1); await delay(700);
+      if (!(await panelOpen())) { widths.push({ w, closed: true }); continue; }
+      widths.push(Object.assign({ w }, await clearOfBar()));
+    }
+    await page.setViewport(1440, 900, 1); await delay(500);
+    step('★ B5: …at 1280, 1100 and 1600 wide too (the head wraps differently at each)', widths.every((r) => r.closed || (r.over === 0 && r.panelTop >= r.barBottom)), JSON.stringify(widths));
     await shot('k-m4-concepts-only');
     await press(PANEL + ' [data-kit-seg="research"]'); await delay(400);
   } else wait('★ k4 (m4): Enter on "Only" turns the other types faint, and the head / button / tab say "Concepts only"', 'the stage wires data-cst-only (now: ' + JSON.stringify(only && { s: only.summaries, e: only.entities, c: only.concepts }) + ')');

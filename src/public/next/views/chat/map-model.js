@@ -23,6 +23,7 @@
 // whose citation the final answer dropped is gone after `done`.
 
 import * as W from '../../shared/constellation/model.js';
+import { answerShape } from '../../shared/constellation/shape.js';
 
 /** The words — every one of them from shared/constellation/model.js, the ONE
  *  words file the stage reads too (integration, 2026-12-05). */
@@ -131,21 +132,22 @@ export function mapHeadline(o) {
   if (!x.hasAnswer && !x.streaming) return MAP_WORDS.brainHeadline;
   const quoted = countOk(x.quoted) ? x.quoted : 0;
   const q = quoted + ' quoted' + (x.streaming ? ' so far' : '');
-  const t = W.titleOnlyWords(x.titleOnly, x.atLeast);
-  return (countOk(x.read) ? plural(x.read, 'page', 'pages') + ' read, ' + q : q) + (t ? ' · ' + t : '');
+  // Fix round B (B2): the pages quoted from their title only are an ASIDE to the
+  // quoted count ("8 quoted (1 from its title only)"), so 50 read = 7 quoted + 43
+  // not quoted reads true beside the read row's "43 of the 50 pages read"
+  return (countOk(x.read) ? plural(x.read, 'page', 'pages') + ' read, ' + q : q) + W.titleOnlyAside(x.titleOnly, x.atLeast);
 }
 
 /** Sources' head when the map is available: "Sources · 8 quoted · 50 pages read for this answer". */
 export function sourcesHeadWords(o) {
   const x = o || {};
   const quoted = countOk(x.quoted) ? x.quoted : 0;
-  let s = 'Sources · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '');
+  let s = 'Sources · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '') + W.titleOnlyAside(x.titleOnly, x.atLeast);
   // Amendment 6 (ASK-5): a settled answer's read count is the read row's
   // ("+ 42 more pages read, not quoted ›"); the head says "Sources · 8 quoted".
   // While it streams there is no read row yet, so the head still says it.
   if (x.streaming && countOk(x.read)) s += ' · ' + plural(x.read, 'page', 'pages') + ' read for this answer';
-  const t = W.titleOnlyWords(x.titleOnly, x.atLeast);
-  return s + (t ? ' · ' + t : '');
+  return s;
 }
 
 /**
@@ -181,34 +183,41 @@ export function provisionalSources(text, readPages, render) {
 }
 
 /**
- * Which quoted pages link to none of the other quoted pages (CN-18's dashed
- * ring and Sources' "not linked to the other quoted pages"). Read from the
- * map's own layout (`nodes[].path`, `edges[[i, j]]`), the same graph the map
- * draws. A page the layout does not hold, or no layout at all, is NOT claimed
- * unlinked: nothing is said that the app cannot back. One quoted page has no
- * "others" and is never unlinked.
+ * Which quoted pages STAND ALONE (CN-18's dashed ring and Sources' "stands
+ * alone"): no line of the answer's drawing reaches them. Read from the map's
+ * own layout (`nodes[].path`, `nodes[].hub`, `edges[[i, j]]`), through the
+ * SAME rule the map draws its links by (shared/constellation/shape.js
+ * answerShape: a direct link to another quoted page, or one "via" page — not
+ * quoted, not much-linked — that links two of them). Fix round B (B4): this
+ * counted direct links only, so a page joined to the others through a via page
+ * (a saved "Research: …" page) was said to stand alone while the map drew its
+ * line into the cluster. A page the layout does not hold, or no layout at all,
+ * is NOT claimed unlinked: nothing is said that the app cannot back. One
+ * quoted page has no "others" and is never unlinked.
  *   → Set of paths that are unlinked
  */
 export function unlinkedPaths(paths, layout) {
   const out = new Set();
   const list = Array.isArray(paths) ? paths.filter((p) => typeof p === 'string') : [];
   if (list.length < 2 || !layout || !Array.isArray(layout.nodes) || !Array.isArray(layout.edges)) return out;
-  const id = new Map();
-  for (const nd of layout.nodes) {
-    if (nd && typeof nd.path === 'string' && Number.isInteger(nd.id)) id.set(nd.path, nd.id);
+  // the edges number the nodes as the stage reads them (their place in `nodes`; `id` when given)
+  const id = new Map(); const hub = new Set();
+  layout.nodes.forEach((nd, i) => {
+    if (!nd || typeof nd.path !== 'string') return;
+    const k = Number.isInteger(nd.id) ? nd.id : i;
+    id.set(nd.path, k);
+    if (nd.hub === true) hub.add(k);
+  });
+  const adj = new Map();
+  const nbrs = (a) => { let s = adj.get(a); if (!s) { s = []; adj.set(a, s); } return s; };
+  for (const e of layout.edges) {
+    if (!Array.isArray(e) || e.length < 2 || !Number.isInteger(e[0]) || !Number.isInteger(e[1]) || e[0] === e[1]) continue;
+    nbrs(e[0]).push(e[1]); nbrs(e[1]).push(e[0]);
   }
   const ids = list.map((p) => (id.has(p) ? id.get(p) : null));
-  const want = new Set(ids.filter((v) => v !== null));
-  const linked = new Set();
-  for (const e of layout.edges) {
-    if (!Array.isArray(e) || e.length < 2) continue;
-    const a = e[0];
-    const b = e[1];
-    if (a === b || !want.has(a) || !want.has(b)) continue;
-    linked.add(a);
-    linked.add(b);
-  }
-  list.forEach((p, i) => { if (ids[i] !== null && !linked.has(ids[i])) out.add(p); });
+  const q = [...new Set(ids.filter((v) => v !== null))];
+  const alone = new Set(q.length === 1 ? q : answerShape({ quoted: q, neighbours: (g) => adj.get(g) || [], isHub: (g) => hub.has(g) }).unlinked);
+  list.forEach((p, i) => { if (ids[i] !== null && alone.has(ids[i])) out.add(p); });
   return out;
 }
 

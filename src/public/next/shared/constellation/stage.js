@@ -168,10 +168,12 @@ export async function mountStage(el, o) {
       '<canvas class="cst-canvas" aria-hidden="true"></canvas>' +
       '<div class="cst-still" aria-hidden="true"></div>' +
       '<svg class="cst-leaders" aria-hidden="true"></svg>' +
-      '<div class="cst-names" aria-hidden="true"></div>' +
       '<div class="cst-rings" aria-hidden="true"></div>' +
       '<div class="cst-titles" aria-hidden="true"></div>' +
       '<div class="cst-navlabels" aria-hidden="true"></div>' +
+      // fix round B (B8): the domains' names ABOVE the rings and the zoom's
+      // titles (l3: "195 p… 19 added th… week" under rings), on a plate
+      '<div class="cst-names" aria-hidden="true"></div>' +
       '<div class="cst-marks" aria-hidden="true"></div>' +
       '<svg class="cst-lasso" aria-hidden="true"></svg>' +
       '<div class="cst-lasso-label" aria-hidden="true" hidden></div>' +
@@ -368,7 +370,7 @@ export async function mountStage(el, o) {
     legendEl.hidden = !entries.length;
     const c = domainOf(st.domain) ? domainOf(st.domain).hex : '#A8A8BC';
     const glyph = { quoted: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', step: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', read: '<i class="cst-lg-read" style="--cst-c:' + c + '"></i>', via: '<i class="cst-lg-via"></i>', unlinked: '<i class="cst-lg-unlinked"></i>', ring: '<i class="cst-lg-ring"></i>', bridge: '<i class="cst-lg-via"></i>',
-      selected: '<i class="cst-lg-sel"></i>', titleOnly: '<i class="cst-lg-hollow" style="--cst-c:' + c + '"></i>', newPage: '<i class="cst-lg-tick"></i>', earlier: '<i class="cst-lg-read is-faint" style="--cst-c:' + c + '"></i>',
+      selected: '<i class="cst-lg-sel"></i>', titleOnly: '<i class="cst-lg-hollow" style="--cst-c:' + c + '"></i>', newPage: '<i class="cst-lg-tick"></i>', earlier: '<i class="cst-lg-read is-earlier" style="--cst-c:' + c + '"></i>',
       allLinks: '<i class="cst-lg-line"></i>', faint: '<i class="cst-lg-faint" style="--cst-c:' + c + '"></i>', mostLinked: '<i class="cst-lg-most"></i>', orphans: '<i class="cst-lg-orphan"></i>', recentWeek: '<i class="cst-lg-tick"></i>', recentMonth: '<i class="cst-lg-tick"></i>' };
     // one line (Ask redesign): a narrow stage says the short words; every
     // entry keeps its full words as its title
@@ -885,10 +887,18 @@ export async function mountStage(el, o) {
   function fitCamera(gs) {
     if (!G || !gs.length) return null;
     const fr = freeArea();
-    const titleRoom = 150; // titles sit beside their numbers: keep room for them
+    // titles sit beside their numbers: keep room for them (150 px a side), and
     // above and below: a title may sit under or over its number with a short
-    // leader — 64 px keeps it in the free area now that the fit is TIGHT (D3)
-    const box = { x0: fr.x0 + titleRoom, x1: fr.x1 - titleRoom, y0: fr.y0 + 64, y1: fr.y1 - 64 };
+    // leader — 64 px keeps it in the free area now that the fit is TIGHT (D3).
+    // Fix round B (B1): on a narrow stage (Ask's column at 640 beside a
+    // 1100 px window: a 376 px stage) the fixed 150 + 150 left a 44 px box,
+    // the fit gave up ("no room") and the answer kept whatever frame it had —
+    // the numbers held at the edges. The room now gives way so the box is
+    // never under MIN_FIT_BOX: the shape fits, its titles flip to the inside.
+    const MIN_FIT_BOX = 120;
+    const titleRoom = Math.max(12, Math.min(150, Math.floor((fr.x1 - fr.x0 - MIN_FIT_BOX) / 2)));
+    const vRoom = Math.max(12, Math.min(64, Math.floor((fr.y1 - fr.y0 - MIN_FIT_BOX) / 2)));
+    const box = { x0: fr.x0 + titleRoom, x1: fr.x1 - titleRoom, y0: fr.y0 + vRoom, y1: fr.y1 - vRoom };
     if (box.x1 - box.x0 < 80 || box.y1 - box.y0 < 80) { lastFit = { fail: 'no room', box }; return null; }
     const pts = gs.map((g) => new THREE.Vector3(D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]));
     const cam = G.camera.clone();
@@ -954,6 +964,7 @@ export async function mountStage(el, o) {
     let b = centredAt(hi);
     for (let k = 0; k < 60 && !inBox(b); k++) { lo = hi; hi *= 1.12; b = centredAt(hi); }
     if (!inBox(b)) { lastFit = { fail: 'no fit', n: pts.length, radius: Math.round(radius), box }; return null; }
+    fitSize = { w: fr.w, h: fr.h }; // the size this fit was made for (refitAfterResize)
     // 2 · then come in as close as it still fits: the shape FILLS the free area
     if (lo !== null) {
       for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (inBox(centredAt(mid))) hi = mid; else lo = mid; }
@@ -971,8 +982,20 @@ export async function mountStage(el, o) {
     if (!G || tier === 'still' || !gs.length || key === fitKey) return;
     fitKey = key;
     const to = fitCamera(gs);
-    if (!to) return;
-    timing.framed = true;
+    if (!to) {
+      // Fix round B (B1): the fit failed (no room at a readable size). An answer
+      // shown again (`restore`) made no opening move, so the camera stayed
+      // wherever it was — another answer, the whole brain, a place the person
+      // had flown to — and every quoted number was held at an edge. It is
+      // framed the opening frame's way instead: the quoted pages, centred.
+      if (timing.restored) {
+        const set = cameraSet({ quoted: quotedGis(), read: st.read, isHub, pos: posOf });
+        if (set.length) { timing.framed = true; flyTo(frameFor(set), REFRAME_MS); }
+      }
+      timing.restored = false;
+      return;
+    }
+    timing.framed = true; timing.restored = false;
     flyTo(to, REFRAME_MS); // reduced motion: an instant cut (flyTo)
   }
   /** The free area changed under a settled answer (split ↔ full screen, the
@@ -1093,10 +1116,14 @@ export async function mountStage(el, o) {
     const q = quotedGis();
     if (st.view === 'connect') shape = answerShape({ quoted: st.steps.map((s) => giOf(s)).filter((g) => g != null), neighbours: (g) => D.adj[g], isHub, isPath: true });
     else shape = q.length ? answerShape({ quoted: q, neighbours: (g) => D.adj[g], isHub }) : { edges: [], via: [], unlinked: [] };
-    // unlinked: the caller's word wins (settle linked:false); else the graph's.
+    // unlinked: the caller's word wins (settle linked:false); else the graph's —
+    // but never against the drawing (fix round B, B4): a quoted page a line of
+    // the answer's shape reaches (a direct link, or a via page) does not
+    // "stand alone", whatever the caller computed
     st.unlinked = new Set();
+    const drawnTo = new Set(); for (const e of shape.edges || []) { drawnTo.add(e[0]); drawnTo.add(e[1]); }
     for (const [n, v] of st.quoted) {
-      if (v.linked === false) st.unlinked.add(n);
+      if (v.linked === false && !(v.gi != null && drawnTo.has(v.gi))) st.unlinked.add(n);
       else if (v.linked !== true && v.gi != null && shape.unlinked.includes(v.gi)) st.unlinked.add(n);
     }
   }
@@ -2256,7 +2283,22 @@ export async function mountStage(el, o) {
       if (getComputedStyle(e).display === 'none') continue;
       top = Math.max(top, Math.round(r.bottom - s0.top + 2));
     }
-    navEl.style.top = top + 'px';
+    watchHead(host);
+    if (navEl.style.top !== top + 'px') navEl.style.top = top + 'px';
+    // the open Layers panel hangs under the tool bar: wherever the bar went (B5)
+    if (panelOpen) boundPanel();
+  }
+  // Fix round B (B5): the host's head band grows under the stage's feet (its
+  // line wraps when "· Concepts only" joins it) and the stage was never told —
+  // the tool bar kept its old place under the old band and the open Layers
+  // panel covered it (k-m4: Move, Select and "Layers · Concepts only" cut in
+  // half). A ResizeObserver on the head (and its container, which survives the
+  // host's repaint of the head) puts the bar and the panel under it again.
+  const headRo = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!destroyed && !navEl.hidden) drawNav(); }) : null;
+  const headWatched = new WeakSet();
+  function watchHead(els) {
+    if (!headRo) return;
+    for (const e of els) for (const n of [e, e && e.parentElement]) if (n && n !== root && !root.contains(n) && !headWatched.has(n)) { headWatched.add(n); headRo.observe(n); }
   }
   navEl.addEventListener('click', (e) => {
     const c = e.target.closest('[data-cst-crumb]');
@@ -2385,6 +2427,7 @@ export async function mountStage(el, o) {
     if (Number.isInteger(x.readCount) && x.readCount >= 0) st.readCount = x.readCount;
     // a finished answer shown again: no opening frame either — the settle's fit is the one move
     if (x.restore) timing.framed = true;
+    timing.restored = !!x.restore;
     if (G) {
       applyLit(-1);
       // an EARLIER answer shown again (CN-21): no opening flight — its settle
@@ -2577,6 +2620,31 @@ export async function mountStage(el, o) {
     }
     drawStill(); drawNav();
     driver.wake();
+    refitAfterResize(w, h);
+  }
+  // Fix round B (B1): the stage changed size under a settled answer (the window
+  // resized, Ask's column dragged, the head band grew): the fit made for the
+  // old size is stale — on a narrower or shorter stage its numbers end under
+  // the band or at an edge. Once the size has held still for RESIZE_REFIT_MS,
+  // the same fit again (refit(): never once the person moved the map or picked
+  // a page). A change under 6 % of a side is not a resize worth a move.
+  const RESIZE_REFIT_MS = 350;
+  let fitSize = null; let resizeTimer = 0;
+  const sameSize = (a, w, h) => !!a && Math.abs(w - a.w) < a.w * 0.06 && Math.abs(h - a.h) < a.h * 0.06;
+  function refitAfterResize(w, h) {
+    if (!(w > 0 && h > 0)) return;
+    if (!fitSize || !fitKey || fitKey === 'camera') { fitSize = { w, h }; return; }
+    if (sameSize(fitSize, w, h)) return;
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeTimer = 0;
+      if (destroyed) return;
+      const now = stageRect();
+      // the host may have fitted the new size itself meanwhile (Ask's full
+      // screen calls refit()): one move, never two
+      if (sameSize(fitSize, now.w, now.h)) return;
+      if (!refit()) fitSize = { w: now.w, h: now.h };
+    }, RESIZE_REFIT_MS);
   }
   function destroy() {
     if (destroyed) return;
@@ -2585,6 +2653,8 @@ export async function mountStage(el, o) {
     if (newTimer) { clearInterval(newTimer); newTimer = 0; }
     driver.destroy();
     if (ro) ro.disconnect();
+    if (headRo) headRo.disconnect();
+    clearTimeout(resizeTimer);
     disposeScene();
     root.remove();
   }

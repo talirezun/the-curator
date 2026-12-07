@@ -240,5 +240,21 @@ console.log('§13 Amendment 7 MAP-6: scope counts (and their cost at 20,000 page
   ok(ms < 30, 'scope counts at 20,000 pages stay well under a frame budget per breadcrumb change (' + ms.toFixed(2) + ' ms)');
 }
 
+// ── Fix round B (B3): "faint" means ONE thing — a page type switched off ──
+{
+  console.log('\nB3 · "faint" is only ever a page type switched off');
+  const EX = await import('../src/public/next/shared/explainers.js');
+  const legendAll = W.legend({ view: 'answer', quoted: true, unlinked: true, read: true, via: true, faintRing: true, limited: { shown: 3, total: 9 } });
+  const words = [
+    ...W.allScreenWords(), ...Object.values(W.LAYER_LEGEND), ...Object.values(W.LAYER_LEGEND_SHORT), W.CHIPS.info,
+    ...legendAll.flatMap((e) => [e.text, e.short]).filter(Boolean),
+    ...Object.entries(EX.EXPLAINERS).filter(([k]) => /^map\./.test(k)).flatMap(([, e]) => [e.label, e.title, e.lead, ...(Array.isArray(e.body) ? e.body : [])]).filter((x) => typeof x === 'string'),
+  ];
+  const aboutTypes = /page types?|\btypes\b|concepts|entities|summaries|other pages|every page type/i;
+  const strays = words.filter((t) => /faint/i.test(t) && !aboutTypes.test(t));
+  ok(words.length > 200 && strays.length === 0, '★ B3: every "faint" on the map\'s words is about page types switched off (' + words.filter((t) => /faint/i.test(t)).length + ' uses checked)', JSON.stringify(strays));
+  ok(/^half-lit = /.test(W.LAYER_LEGEND.earlier) && /^half-lit = /.test(W.LAYER_LEGEND_SHORT.earlier), '★ B3: an earlier answer\'s pages are "half-lit" in the legend (its own word)', W.LAYER_LEGEND.earlier);
+}
+
 console.log('\n' + '─'.repeat(60) + '\nPassed: ' + passed + '   Failed: ' + failed);
 process.exit(failed ? 1 : 0);
