@@ -37,6 +37,8 @@
 // `title` is the name in the panel's head (the thing, as the screen names
 // it); `label` is the ⓘ button's accessible name.
 
+import { BRAINS } from './brains.js';
+
 const E = {
   // ── Context (views/memory.js) ──────────────────────────────────────────
   'context.page': {
@@ -263,7 +265,7 @@ const E = {
   'onboarding.frame': {
     label: 'How The Curator fits together',
     title: 'How it fits together',
-    lead: 'Build a second brain from what you read, share it with a team, and give it to your agents.',
+    lead: 'Build your brain from what you read, share it with your team, and give it to your agents.',
     visual: { type: 'frame' },
     points: [
       { icon: 'file', text: 'Start with one door; the other works whenever you want it.' },
@@ -1108,12 +1110,12 @@ const E = {
  * first node works alone.
  */
 export const FRAMING = {
-  sentence: 'Build a second brain from what you read, share it with a team, and give it to your agents.',
+  sentence: 'Build your brain from what you read, share it with your team, and give it to your agents.',
   caption: 'One knowledge folder on this computer',
   nodes: [
-    { id: 'second-brain', name: 'Second brain', places: 'Domains · Chat', line: 'Your reading, turned into a wiki.' },
-    { id: 'shared-brain', name: 'Shared Brain', places: 'optional', line: 'The same wiki, written with a team.' },
-    { id: 'agent-memory', name: 'Agent memory', places: 'Context · optional', line: 'What your agents read and save.' },
+    { id: 'second-brain', name: BRAINS.you.name, places: 'Pages · Ask', line: 'Your reading, turned into a wiki.' },
+    { id: 'shared-brain', name: BRAINS.team.name, places: 'optional', line: 'The same wiki, written with a team.' },
+    { id: 'agent-memory', name: BRAINS.agents.name, places: 'Projects · optional', line: 'What your agents read and save.' },
   ],
 };
 
