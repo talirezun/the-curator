@@ -97,7 +97,8 @@ section('§1 readRowModel: the counts, and the left-out fact keyed on budgetNota
   const rm = AM.readRowModel(M, READ, R.sources.map((s) => s.path));
   ok(rm && rm.total === 50 && rm.notQuoted === 42, 'the m1 world: 50 read, 42 not quoted', JSON.stringify(rm));
   ok(rm.leftOut && rm.leftOut.count === 1, 'leftOutCount 1 → { count: 1 }');
-  ok(AM.readRowTitle(rm) === '42 more pages read, not quoted', 'the row says "42 more pages read, not quoted"', AM.readRowTitle(rm));
+  // RETIRED (fix round B, B2): 'the row says "42 more pages read, not quoted"' — the row names the read total now
+  ok(AM.readRowTitle(rm) === '42 of the 50 pages read, not quoted', 'the row says "42 of the 50 pages read, not quoted"', AM.readRowTitle(rm));
   ok(AM.leftOutLine(rm) === '1 page that matched was left out for space', 'the calm second line names the count', AM.leftOutLine(rm));
   const three = AM.readRowModel(msg({ read: Object.assign({}, M.read, { leftOutCount: 3 }) }), READ, 8);
   ok(AM.leftOutLine(three) === '3 pages that matched were left out for space', '…plural for three', AM.leftOutLine(three));
@@ -131,7 +132,8 @@ section('§2 Sources: one-line kit rows; Pro columns; stands alone in both modes
     ok(!/\.md\b/.test(h), mode + ': no raw path anywhere (face or accessible name)');
     ok(/Sources · 8 quoted/.test(face(h)), mode + ': the head says "Sources · 8 quoted"', face(h).slice(0, 80));
     ok(!/pages read for this answer/.test(h), mode + ': RETIRED the "Sources · N quoted · M pages read" head');
-    ok(/data-src-row="7"[\s\S]*?answer-src-alone" data-never-pro[^>]*><span class="answer-src-alone-mark"><\/span>stands alone/.test(h),
+    // fix round B (B6): the note sits in the title's cell (answer-src-notes, never-pro), no longer its own column
+    ok(/data-src-row="7"[\s\S]*?answer-src-notes" data-never-pro[^>]*><span class="answer-src-alone"><span class="answer-src-alone-mark"><\/span><span class="answer-src-note-t">stands alone/.test(h),
       mode + ': ★ row 7 says "◌ stands alone" on its face (never-hide)');
     ok(/Source 7: <\/span><span class="answer-src-title">On Computable Numbers<\/span><span class="visually-hidden">, summary page, stands alone/.test(h),
       mode + ': …and in its accessible name');
@@ -298,6 +300,58 @@ section('§6 the presses, delegated (a small DOM)');
   ok(root.querySelectorAll('[data-kit-row-open^="rd-nq-"]').length === 42 || root.querySelectorAll('.kit-row').length >= 42, '"Show all 42" repaints the list in full');
   ok(doc.activeElement && doc.activeElement.getAttribute && doc.activeElement.getAttribute('data-kit-row-open') === 'rd-nq-6', '…and focus lands on the first newly shown row, never on body');
   delete globalThis.document;
+}
+
+section('§B2 (fix round B): the counts ADD UP for a reader, in every place they appear');
+{
+  // the gate's world: 50 read, 8 quoted, ONE of the 8 seen by its title only
+  // (not in the read list) → 7 read and quoted, 43 read and not quoted
+  const MMOD = await import(new URL('../src/public/next/views/chat/map-model.js', import.meta.url).href);
+  const titleOnlyPath = 'summaries/seen-by-title.md';
+  const read50 = [...QUOTED.slice(0, 7).map((q) => q[0]), ...Array.from({ length: 43 }, (_, k) => 'entities/n-' + k + '.md')];
+  const quoted8 = [...QUOTED.slice(0, 7).map((q) => q[0]), titleOnlyPath];
+  const m = msg({ readPaths: read50, read: Object.assign({}, M.read, { pages: 50 }) });
+  const rm = AM.readRowModel(m, read50, quoted8);
+  const row = AM.readRowTitle(rm);
+  const titleOnly = quoted8.filter((p) => !read50.includes(p)).length;
+  const head = MMOD.mapHeadline({ hasAnswer: true, read: 50, quoted: 8, titleOnly });
+  const src = MMOD.sourcesHeadWords({ quoted: 8, read: 50, titleOnly });
+  const sources = quoted8.map((p, k) => ({ n: k + 1, path: p, title: 'T' + k }));
+  const dm = AM.readDrawerModel({ message: m, readList: read50, sources });
+  // read the numbers back off the WORDS, as a reader does
+  const r = /^(\d+) of the (\d+) pages read, not quoted$/.exec(row);
+  const h = /^(\d+) pages read, (\d+) quoted \((\d+) from its title only\)$/.exec(head);
+  const s = /^Sources · (\d+) quoted \((\d+) from its title only\)$/.exec(src);
+  ok(!!r && !!h && !!s, 'the words: "' + row + '" · "' + head + '" · "' + src + '"', JSON.stringify({ row, head, src }));
+  if (r && h && s) {
+    const [nq, total] = [Number(r[1]), Number(r[2])];
+    const [hRead, hQuoted, hTitle] = [Number(h[1]), Number(h[2]), Number(h[3])];
+    ok(total === hRead, '★ B2: the read row\'s total is the head\'s "pages read" (' + total + ' = ' + hRead + ')');
+    ok(nq + (hQuoted - hTitle) === hRead, '★ B2: not quoted + (quoted − from its title only) = pages read (' + nq + ' + (' + hQuoted + ' − ' + hTitle + ') = ' + hRead + ')');
+    ok(Number(s[1]) === hQuoted && Number(s[2]) === hTitle, '★ B2: Sources\' head says the same quoted count and the same aside as the map\'s head');
+  }
+  ok(dm.quotedCount === 8 && dm.titleOnlyQuoted === 1 && dm.notQuoted.length === 43 && dm.readCount === 50,
+    '★ B2: the drawer\'s figures are the same four (8 quoted, 1 by title, 43 not quoted, 50 read)', JSON.stringify({ q: dm.quotedCount, t: dm.titleOnlyQuoted, nq: dm.notQuoted.length, r: dm.readCount }));
+  // the Layers row counts the 43: its name must not say the 50's words
+  const CM = await import(new URL('../src/public/next/shared/constellation/model.js', import.meta.url).href);
+  ok(/not quoted/i.test(CM.LAYER_WORDS.read.name) && !/^Read for this answer$/.test(CM.LAYER_WORDS.read.name),
+    '★ B2: the Layers row that counts the read-not-quoted pages is named for them ("' + CM.LAYER_WORDS.read.name + '"), never "Read for this answer" beside the head\'s "50 pages read"');
+}
+
+section('§B9 (fix round B): ONE money format — an estimate and the bill it becomes in the same digits');
+{
+  const BT = await import(new URL('../src/public/next/shared/button.js', import.meta.url).href);
+  const F = await import(new URL('../src/public/next/shared/format.js', import.meta.url).href);
+  const bad = [];
+  for (const c of [0.00087, 0.0009, 0.0035, 0.0048, 0.0125, 0.25, 1.2]) {
+    const bill = AM.costWords({ message: msg({ priced: { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: c } }) }).figure;
+    const est = BT.costText({ usd: c, exact: true });
+    if (bill !== F.fmtUsd(c) || est !== '≈ ' + F.fmtUsd(c)) bad.push({ c, bill, est, shared: F.fmtUsd(c) });
+  }
+  const range = BT.costText({ low: 0.0012, high: 0.0087, exact: true });
+  ok(bad.length === 0 && range === '≈ ' + F.fmtUsd(0.0012) + '–' + F.fmtUsd(0.0087),
+    '★ B9: the drawer\'s cost and an exact estimate are both the shared formatter\'s (fmtUsd) — "' + range + '" beside "' + F.fmtUsd(0.00087) + '"', JSON.stringify({ bad, range }));
+  ok(BT.costText({ low: 0.0012, high: 0.0087 }) === '≈ $0.001–$0.009', 'B9: without `exact` every other paid button keeps its typical figure (additive)', BT.costText({ low: 0.0012, high: 0.0087 }));
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-ask-answer: ' + pass + ' passed, ' + fail + ' failed');

@@ -285,7 +285,7 @@ try {
   // Amendment 6 §5: re-pointed — the head "Sources · 8 quoted", the read row
   // says the pages read, the action row offers "Show this answer on the map"
   const act1 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const a = m && m.querySelector('.answer-actions'); return a ? a.innerText.replace(/\s+/g, ' ') : ''; });
-  step('map closed: Sources say "8 quoted" with "N more pages read, not quoted", and the answer offers "Show this answer on the map"', /Sources · 8 quoted/i.test(head1) && /\d+ more pages read, not quoted/i.test(head1) && /Show this answer on the map/i.test(act1), head1.slice(0, 160) + ' | ' + act1);
+  step('map closed: Sources say "8 quoted" with "N of the M pages read, not quoted", and the answer offers "Show this answer on the map"', /Sources · 8 quoted/i.test(head1) && /\d+ of the \d+ pages read, not quoted/i.test(head1) && /Show this answer on the map/i.test(act1), head1.slice(0, 160) + ' | ' + act1);
   step('map closed: the conversation list is there', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
   // c1 shows the answer's end: Sources with their key and Show on the map (gate d)
   await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'end' }); });
@@ -580,7 +580,7 @@ try {
     const rq = /(\d+) pages? read, (\d+) quoted/.exec(proHead);
     const tableRead = await page.evaluate(() => { const m = /Page text[^\n]*?\s(\d+)\s/.exec(([...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop() || {}).innerText || ''); return m ? Number(m[1]) : null; });
     step('★ R1: "pages read" is the server\'s count (Pro\'s "Page text" row); quoted pages beyond it are said as quoted from their titles',
-      !!rq && (tableRead === null || Number(rq[1]) === tableRead) && (Number(rq[1]) >= Number(rq[2]) || /quoted from (its title|their titles) only/.test(proHead)), proHead.slice(0, 160) + ' | table ' + tableRead);
+      !!rq && (tableRead === null || Number(rq[1]) === tableRead) && (Number(rq[1]) >= Number(rq[2]) || /quoted \((at least )?\d+ from (its title|their titles) only\)/.test(proHead)), proHead.slice(0, 160) + ' | table ' + tableRead);
     await shot('c6-pro');
     await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 700, y: 400 });
   }
@@ -841,6 +841,8 @@ try {
     const overlap = await page.evaluate(() => { const h = document.querySelector('#chat-map .chp-map-head'); const n = document.querySelector('#chat-map .cst-nav'); if (!h || !n) return null; const a = h.getBoundingClientRect(); const b = n.getBoundingClientRect(); return { headBottom: Math.round(a.bottom), navTop: Math.round(b.top) }; });
     step('★ E × F: the tool bar sits under Ask\'s band after the band grew a line (Move · Select never covered)', !!overlap && overlap.navTop >= overlap.headBottom, JSON.stringify(overlap));
     await shot('s3-answer-from-selection');
+    // fix round B (B6): the selection answer's long side notes at three column widths
+    { const FB = await import('./test-helpers/e2e-fixb.mjs'); await FB.runSplitNotes({ page, press, delay, step, key }); }
     // Esc on the map clears the selection (after the focus), ⌘Z brings it back
     await page.evaluate(() => document.querySelector('#chat-map .cst-space').focus());
     for (let k = 0; k < 4 && /pages from the map/.test(await chipText()); k++) { await key('Escape', 'Escape', 27); await delay(250); }
@@ -961,7 +963,9 @@ try {
     // under Ask's ONE band), and the ONE world's mirror ──────────────────────
     const lyOpen = () => page.evaluate(() => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; });
     await hideChrome(); // the same layout for both readings, --shots or not (A7)
-    await delay(400);
+    // fix round B (B1): a stage that grew (the banner hidden) is fitted again once it holds still
+    // (stage.js refitAfterResize: 350 ms, then one 450 ms move) — the reading waits for that move to end
+    await delay(1500);
     const badgesNow = () => page.evaluate(() => [...document.querySelectorAll('#chat-map .cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.n, Math.round(r.left), Math.round(r.top)].join(':'); }).join('|'));
     const nBadges = await badgesNow();
     const chromeNow = () => page.evaluate(() => { const r = (sel) => { const e = document.querySelector(sel); if (!e || e.hidden) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)].join(','); }; return { head: r('#chat-map .chp-map-head'), space: r('#chat-map .cst-space'), nav: r('#chat-map .cst-nav'), legend: r('#chat-map .cst-legend'), inset: r('#chat-map .cst-inset'), rows: document.querySelectorAll('#chat-map .cst-lg-row').length,
@@ -975,7 +979,7 @@ try {
     step('l1 (in Ask): the Layers panel opens from the tool bar with the three fixed tabs, the always-shown fact line and every layer', (await lyOpen()) && /Research/.test(lyText) && /Everything/.test(lyText) && /Custom/.test(lyText) && /Always shown: quoted pages and your selection/.test(lyText) && /Nothing links here/.test(lyText) && /Added recently/.test(lyText), lyText.slice(0, 240));
     step('l1: "Always shown" is a FACT line — no switch, no disabled control, nothing that reads as broken (MAP-8)', await page.evaluate(() => { const r = document.querySelector('#chat-map [data-cst-row="always"]'); return !!r && !r.querySelector('button, [role="switch"], .cur-switch'); }));
     const readN = await page.evaluate(() => { const r = document.querySelector('#chat-map [data-cst-row="read"] .cst-ly-chip'); return r ? Number((r.innerText.match(/\d+/) || [])[0]) : NaN; });
-    step('★ E × F: the answer\'s read pages reach the stage — "Read for this answer" counts them (Ask hands {domain, path} refs to stage.read)', readN > 0, String(readN));
+    step('★ E × F: the answer\'s read pages reach the stage — "Read, not quoted" counts them (Ask hands {domain, path} refs to stage.read)', readN > 0, String(readN));
     await shot('l1-layers-panel');
     await shot('l2-research');
     await press('#chat-map .cst-layers [data-kit-seg="everything"]');
@@ -1015,6 +1019,12 @@ try {
   {
     const { runLayersChecks } = await import('./test-helpers/e2e-layers-k.mjs');
     await runLayersChecks({ page, press, until, delay, key, step, shot, ask, KOJI, outDir: SHOTS });
+  }
+
+  // ── 8c. Fix round B (B1 in Ask, B6 at 375, B7 the phone) ────────────────
+  {
+    const FB = await import('./test-helpers/e2e-fixb.mjs');
+    await FB.runEnd({ page, press, until, delay, key, step, shot, ask, KOJI, decodePng });
   }
 
   // ── 9. Settings › General (c7): "Map beside Ask"; Off ──────────────────

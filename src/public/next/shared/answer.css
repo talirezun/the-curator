@@ -149,6 +149,24 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 /* Simple has no labelled columns: its (empty) head row is not drawn */
 .answer-sources:not(.is-pro) table > thead { display: none; }
 .answer-src { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; max-width: 100%; vertical-align: middle; }
+/* Fix round B (B6): a row with a side note spans its cell, and the NOTE gives
+   way first: it takes at most about a third of the row's text room (the cell less the
+   number), ellipsized, its words in its tooltip; the title keeps the rest
+   (≥ 60%, or its own width when shorter). l1–l3 crushed titles to "Notes on …". */
+.answer-src:has(.answer-src-notes) { display: flex; width: 100%; }
+.answer-src:has(.answer-src-notes) .answer-src-title { flex: 0 1 auto; max-width: none; }
+.answer-src-notes {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: calc((100% - 36px) * 0.34); /* with the gap, the title keeps ≥ 60% */
+  margin-left: auto;
+  overflow: hidden;
+}
+.answer-src-notes > span { min-width: 0; }
+.answer-src-notes > span:last-child { flex: 0 1 auto; overflow: hidden; }
+.answer-src-note-t { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .answer-src-n {
   display: inline-grid;
   place-items: center;
@@ -186,8 +204,10 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   gap: var(--space-2);
   color: var(--text-3);
   font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
   white-space: nowrap;
 }
+.answer-src-alone { flex: none; }
 .answer-src-outside + .answer-src-alone,
 .answer-src-alone + .answer-src-outside { margin-left: var(--space-4); }
 /* ◌ — the map's dashed ring, said in words beside it */
@@ -242,7 +262,7 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 .answer-actions-btns { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .answer-act-copy { display: inline-flex; }
 .answer-cost { margin-left: auto; color: var(--text-2); font-size: var(--text-sm); white-space: nowrap; }
-.answer-cost-fig { font-family: var(--font-mono); font-weight: var(--weight-semibold); color: var(--text); }
+.answer-cost-fig { font-family: var(--font-mono); font-weight: var(--weight-medium); color: var(--text); } /* B9: the kit's paid figure face (mono, medium) */
 /* the cost figure may carry G's token-breakdown control: a plain figure face */
 .answer-sep { color: var(--text-3); }
 
@@ -261,7 +281,7 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 .answer-rd-rows { display: flex; flex-direction: column; }
 .answer-rd-all { margin: var(--space-3) 0 0; }
 .answer-rd-cost { margin: 0; color: var(--text-2); }
-.answer-rd-cost-fig { font-family: var(--font-mono); font-weight: var(--weight-semibold); color: var(--text); }
+.answer-rd-cost-fig { font-family: var(--font-mono); font-weight: var(--weight-medium); color: var(--text); }
 .answer-rd-tokens { margin: var(--space-2) 0 0; color: var(--text-3); font-size: var(--text-xs); }
 
 @media (prefers-reduced-motion: reduce) {

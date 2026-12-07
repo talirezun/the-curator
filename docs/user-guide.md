@@ -4458,13 +4458,15 @@ same page, with the same title. Pages the answer **read** but did not quote glin
 colour with no number (Sources' head says how many: *"8 quoted · 50 pages read for this answer"*).
 While the answer is still being written, numbers appear as the answer quotes pages (*"4 quoted so
 far"*), and when it is finished the final Sources decide: a page the finished answer no longer
-cites loses its number. A quoted page that links to none of the other quoted pages wears a dashed
-ring on the map and says *"not linked to the other quoted pages"* under its title in Sources.
+cites loses its number. A quoted page that no line of the answer reaches — no link to another quoted page, and no
+"via" page joining it to one — wears a dashed ring on the map and says *"stands alone"* beside its
+title in Sources (the title keeps the room; the note shortens first).
 
 **"Pages read"** is one number everywhere — the map's head, Sources' head and Pro's *What was read*
 table: the pages whose text the answer was given. A page the answer quoted from the list of titles
-only (its text was not given) is said apart: *"50 pages read, 8 quoted · 1 quoted from its title
-only"* (for an older answer, *"at least …"*). Pages written after the map was last arranged are said
+only (its text was not given) is said beside the quoted count: *"50 pages read, 8 quoted (1 from its
+title only)"* (for an older answer, *"at least …"*), and the read row under Sources names the total:
+*"43 of the 50 pages read, not quoted"* — 7 of the 8 were read, and 7 + 43 = 50. Pages written after the map was last arranged are said
 too: *"1 quoted page is not on the map yet"*. Right after you install, or in a new domain, the map
 has no picture yet: its head says *"Arranging your map of this domain…"* and the picture appears by
 itself a few seconds later; your answers and their Sources are not affected.
@@ -4646,9 +4648,9 @@ is said in the map's head line in both modes (*"Custom layers"*).
 | Layer | What it marks | Where it comes from |
 |---|---|---|
 | Titles | names by importance as you zoom | each page's title |
-| Links | the answer's links, or **All** links faintly | the links between your pages |
-| Read for this answer | pages read but not quoted | the pages the answer read |
-| Earlier in this chat | earlier answers' pages, faint | the earlier answers in this chat |
+| Links | the answer's links, or **All** links as thin lines | the links between your pages |
+| Read, not quoted | pages read but not quoted (the read row's "43 of the 50 pages read, not quoted") | the pages the answer read |
+| Earlier in this chat | earlier answers' pages, half-lit | the earlier answers in this chat |
 | Domains | names, and page counts at the wide view | your domains |
 | Page types | ● entity ▲ concept ■ summary, by shape | the folder each page is in |
 | Most linked | a ring on the most linked pages | how many pages link to each page |
@@ -4657,7 +4659,8 @@ is said in the map's head line in both modes (*"Custom layers"*).
 
 **Always shown, whatever the layers:** the quoted pages and their numbers, Sources, your selection,
 the legend line of everything drawn, the tier line, every price and every outcome. Layers only add
-marks. A layer you turn on costs the computer nothing more to draw.
+marks. On the map **faint** means one thing only: a page type you switched off (earlier answers'
+pages are **half-lit**). A layer you turn on costs the computer nothing more to draw.
 
 #### Keep your research
 

@@ -240,7 +240,7 @@ section('§2 NEVER-HIDE over the REAL thread paint, both modes');
   ok(/cannot be compiled/.test(sw), '★ Simple: Save to wiki\'s refusal');
   // Amendment 6 (ASK-16): the left-out line is ON the face (the read row's
   // second line) in both modes, the uncounted words when the record has no count.
-  ok(/17 more pages read, not quoted/.test(sw) && /A page that matched was left out for space/.test(sw), '★ Simple: a budget that cost this answer a page is said on the read row');
+  ok(/17 of the \d+ pages read, not quoted/.test(sw) && /A page that matched was left out for space/.test(sw), '★ Simple: a budget that cost this answer a page is said on the read row');
   ok((simple.match(/data-ans-copy="\d+"/g) || []).length === 4, 'Simple: Copy on every answer (the action row)');
   ok((simple.match(/data-ans-reask="\d+"/g) || []).length === 5, 'Simple: Ask again… on every answer and on the failure');
   ok((simple.match(/data-src-row="\d"/g) || []).length === 4 && /class="answer-src-title"[^>]*>Analytical Engine</.test(simple), 'Simple: Sources as one-line rows, by title');

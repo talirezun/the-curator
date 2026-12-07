@@ -357,13 +357,13 @@ const E = {
   'map.layer-links': {
     label: 'About the Links layer',
     title: 'Links',
-    lead: 'The links between your pages: the answer’s own, or every link, drawn faintly.',
+    lead: 'The links between your pages: the answer’s own, or every link, drawn as thin lines.',
     guide: { key: 'chat.page', heading: 'Chat with your brain' },
   },
 
   'map.layer-read': {
     label: 'About the read pages layer',
-    title: 'Read for this answer',
+    title: 'Read, not quoted',
     lead: 'The pages this answer read but did not quote, as small lit dots.',
     guide: { key: 'chat.page', heading: 'Chat with your brain' },
   },
@@ -371,7 +371,7 @@ const E = {
   'map.layer-earlier': {
     label: 'About the earlier pages layer',
     title: 'Earlier in this chat',
-    lead: 'The pages earlier answers in this chat quoted, drawn faint.',
+    lead: 'The pages earlier answers in this chat quoted, drawn half-lit.',
     guide: { key: 'chat.page', heading: 'Chat with your brain' },
   },
 

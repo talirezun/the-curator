@@ -333,7 +333,7 @@ async function layersRender(conn) {
   await H.asleep();
   const before = await badgeDom();
   const panel = await lp.evaluate(() => document.querySelector('.cst-layers').innerText.replace(/\s+/g, ' '));
-  step('the Layers panel opens from the tool bar: the views, "Always shown", the layers by name, "remembered" (l1; Amendment 7: no locked switch, no per-row line)', /Research/.test(panel) && /Everything/.test(panel) && /Always shown/.test(panel) && /Titles/.test(panel) && /Read for this answer/.test(panel) && /Nothing links here/.test(panel) && /Added recently/.test(panel) && /remembered/i.test(panel), panel.slice(0, 300));
+  step('the Layers panel opens from the tool bar: the views, "Always shown", the layers by name, "remembered" (l1; Amendment 7: no locked switch, no per-row line)', /Research/.test(panel) && /Everything/.test(panel) && /Always shown/.test(panel) && /Titles/.test(panel) && /Read, not quoted/.test(panel) && /Nothing links here/.test(panel) && /Added recently/.test(panel) && /remembered/i.test(panel), panel.slice(0, 300));
   step('the panel is a labelled dialog and focus moved into it', await lp.evaluate(() => { const p = document.querySelector('.cst-layers'); return p.getAttribute('role') === 'dialog' && p.contains(document.activeElement) && !!document.getElementById(p.getAttribute('aria-labelledby')); }));
   await H.shot('cn25-l1-layers-panel');
   const research = { mask: (await lp.evaluate(() => window.__stage.debug().nav.mask)), rects: await badgeRects(lp) };
@@ -432,6 +432,27 @@ async function layersRender(conn) {
   step('l3: the legend says the mark and where the counts are; the button names the state, "Layers · Custom" (MAP-14: no count)', /\badded this week/.test(l3.legend) && !/created date|✓ added/.test(l3.legend) && /counts under each domain name/.test(l3.legend) && /Layers · Custom/.test(l3.btn) && !/\d+ on/.test(l3.btn), { legend: l3.legend, btn: l3.btn });
   await H.pressAt('.cst-tools [data-cst-act="layers"]');
   await H.asleep();
+  // Fix round B (B8): every domain name sits ON a plate, above the rings and the
+  // zoom's titles — its words read over the brightest thing that can be under them
+  const plates = await lp.evaluate(() => {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d', { willReadFrequently: true });
+    const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+    const over = (t, b) => [0, 1, 2].map((i) => t[i] * t[3] + b[i] * (1 - t[3]));
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+    const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const names = document.querySelector('.cst-names'); const later = (sel) => { const e = document.querySelector(sel); return !!e && !!(names.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING); };
+    // the worst underlay: a bright link or glow (the ink ramp's lightest)
+    const bright = rgba(getComputedStyle(document.querySelector('.cst')).getPropertyValue('--cst-ink').trim() || '#fff'); bright[3] = 1;
+    return { above: later('.cst-rings') && later('.cst-titles') && later('.cst-navlabels'), names: [...document.querySelectorAll('.cst-name')].filter((e) => e.getBoundingClientRect().width > 0).map((e) => {
+      // the element's opacity applies to the plate and its words together, over the underlay
+      const cs = getComputedStyle(e); const op = Number(cs.opacity); const bg = rgba(cs.backgroundColor); const tx = rgba(cs.color);
+      const P = over(bg, bright); const T = over(tx, P);
+      const seenP = over([...P, op], bright); const seenT = over([...T, op], bright);
+      return { t: e.innerText.split('\n')[0], ratio: Math.round(ratio(seenT, seenP) * 100) / 100, plateA: bg[3] };
+    }) };
+  });
+  step('★ B8 (k-m6, l2, l3): every domain name is drawn ABOVE the rings and titles, on a plate, its words ≥ 4.5:1 over the brightest link or glow under it',
+    plates.above && plates.names.length >= 3 && plates.names.every((n) => n.plateA > 0.5 && n.ratio >= 4.5), JSON.stringify(plates));
   await H.shot('cn25-l3-added-recently');
   await lp.close();
 }
@@ -820,6 +841,53 @@ try {
     await page.evaluate((A) => { document.querySelector('.cst-head').style.paddingBottom = ''; window.__stage.showBrain(); window.__stage.beginAnswer({ domain: A.domain, question: A.question }); window.__stage.read(A.read); for (const c of A.cited) window.__stage.cite(c.n, c.ref); window.__stage.settle({ cited: A.cited }); }, ANSWER);
     await H.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
     await delay(700);
+  }
+  // ── Fix round B (B1): the fit on a NARROW stage, after a RESIZE, and an answer
+  // shown again whose fit fails (the owner's numbers stacked at the left edge) ──
+  {
+    const runAnswer = (o) => page.evaluate((A, x) => { const s = window.__stage; s.showBrain(); s.beginAnswer({ domain: A.domain, question: A.question, restore: !!x.restore }); s.read(A.read); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER, o || {});
+    const flightDone = async () => { await H.until('the flight to end', () => !window.__stage.debug().flight, undefined, 15000); await delay(700); };
+    const setHost = (w) => page.evaluate((x) => { document.getElementById('host').style.width = x; }, w);
+    // B1c: the stage shrinks under the settled answer (Ask's column dragged to 640 px)
+    const m0 = await page.evaluate(() => window.__stage.debug().moves);
+    await setHost('376px');
+    await delay(1300); await flightDone();
+    const m1 = await page.evaluate(() => window.__stage.debug().moves);
+    const [okR, infoR] = await freeAreaCheck(page);
+    step('★ B1: the stage shrank under a settled answer (904 → 376 px): the SAME fit again, in ONE move, and every number on its dot in the new free area', m1 - m0 === 1 && okR, { moves: m1 - m0, bad: infoR.bad, fit: infoR.fit });
+    // B1a: an answer settling on that narrow stage fits (the fixed 150 px title room left a 44 px box: "no room")
+    await runAnswer(); await flightDone();
+    const nf = await page.evaluate(() => window.__stage.debug().lastFit);
+    const [okN, infoN] = await freeAreaCheck(page);
+    step('★ B1: on a 376 px stage the answer FITS (no "no room"), every number on its dot, none held at an edge', !!nf && !nf.fail && okN, { fit: nf, bad: infoN.bad });
+    // B1b: an answer shown again (restore) whose fit FAILS, after the camera flew far away:
+    // the camera still comes to the answer (it stayed where it was: every number at an edge)
+    await page.evaluate(() => { document.querySelector('.cst-head').style.paddingBottom = '820px'; });
+    await page.evaluate((A) => { const far = A.farRef; window.__stage.showBrain(); if (far) window.__stage.flyTo(far); }, (() => { const dd = WORLD.domains.find((d) => d !== ANSWER.domain); const L = WORLD.layout(dd); return { farRef: L && L.nodes.length ? { domain: dd, path: L.nodes[L.nodes.length - 1].path } : null }; })());
+    await flightDone();
+    const onStage = () => page.evaluate((A) => { const d = window.__stage.debug(); const r = document.querySelector('.cst-space').getBoundingClientRect(); return { moves: d.moves, fit: d.lastFit, on: A.cited.map((c) => { const p = d.nav.screen(c.ref); return !!p && p[0] >= 0 && p[0] <= r.width && p[1] >= 0 && p[1] <= r.height; }) }; }, ANSWER);
+    const pre = await onStage();
+    // shown again (the record's answer, as Ask's sync() does it): no showBrain, no opening flight
+    await page.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question, restore: true }); s.read(A.read); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+    await flightDone();
+    const rb = await onStage();
+    rb.before = pre.on;
+    step('★ B1: an answer shown again whose fit fails ("no room") is still framed — one move to it, every quoted page on the stage (they were off it before)', !!rb.fit && !!rb.fit.fail && rb.moves - pre.moves === 1 && rb.on.every(Boolean) && !pre.on.every(Boolean), JSON.stringify(rb));
+    await page.evaluate(() => { document.querySelector('.cst-head').style.paddingBottom = ''; });
+    await setHost('');
+    await delay(1300);
+    await runAnswer(); await flightDone();
+  }
+  // ── Fix round B (B4): "stands alone" never rings a page a drawn line reaches ──
+  {
+    const drawn = await page.evaluate(() => { const g = window.__stage.debug().geometry; return g && g.lines ? g.lines.length : 0; });
+    const linked1 = ANSWER.cited.map((c) => (c.n === 1 ? Object.assign({}, c, { linked: false }) : c));
+    await page.evaluate((C) => { window.__stage.settle({ cited: C }); }, linked1);
+    await delay(300);
+    const b1 = (await badgeRects(page)).find((b) => b.n === 1);
+    step('★ B4: a quoted page the answer\'s lines reach is never ringed "stands alone", even when the host says linked:false', drawn > 0 && !!b1 && b1.unlinked === false, JSON.stringify({ drawn, b1 }));
+    await page.evaluate((A) => window.__stage.settle({ cited: A.cited }), ANSWER);
+    await delay(300);
   }
   step('T2: 8 numbers, each a <button> named "Source n: title" in Sources order',
     fin.length === 8 && fin.every((b, k) => b.tag === 'BUTTON' && b.n === k + 1 && b.name === 'Source ' + (k + 1) + ': ' + ANSWER.cited[k].title), fin.map((b) => b.name));

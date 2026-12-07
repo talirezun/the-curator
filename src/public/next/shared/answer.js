@@ -250,9 +250,15 @@ export function sourcesHtml(sources, mentions, opts) {
   const notes = list.map(noteOf);
   const anyNote = notes.some((n) => n.length);
   const links = detail && linksMap !== null;
+  // Fix round B (B6): the side notes ("◌ stands alone", "from the earlier
+  // answer, not in your selection") sit INSIDE the title's cell, after the
+  // title, no longer in a column of their own: the kit's one-line table gives
+  // every column after the first its full width, so a long note crushed the
+  // title to "Notes on …" (l1–l3). In the cell the note gives way first
+  // (answer.css .answer-src-notes): at most about a third of the row's text room,
+  // ellipsized, its full words as its tooltip; the title keeps the rest.
   const columns = [
     { id: 'page', label: '' },
-    ...(anyNote ? [{ id: 'note', label: '', align: 'right' }] : []),
     ...(detail ? [{ id: 'kind', label: 'kind', align: 'right' }] : []),
     ...(links ? [{ id: 'links', label: 'pages linking here', numeric: true }] : []),
   ];
@@ -268,12 +274,12 @@ export function sourcesHtml(sources, mentions, opts) {
         '<span class="visually-hidden">Source ' + n + ': </span>' +
         '<span class="answer-src-title">' + escHtml(s.title) + '</span>' +
         '<span class="visually-hidden">, ' + TYPE_WORD[type] + ' page' +
-          note.map((x) => ', ' + escHtml(x.text)).join('') + '</span></span>' },
+          note.map((x) => ', ' + escHtml(x.text)).join('') + '</span>' +
+        (note.length ? '<span class="answer-src-notes" data-never-pro aria-hidden="true" title="' + escHtml(note.map((x) => x.text).join(' · ')) + '">' +
+          note.map((x) => '<span class="' + x.cls + '">' + (x.mark ? '<span class="answer-src-alone-mark"></span>' : '') +
+            '<span class="answer-src-note-t">' + escHtml(x.text) + '</span></span>').join('') + '</span>' : '') +
+        '</span>' },
     };
-    if (anyNote) {
-      cells.note = { html: note.map((x) => '<span class="' + x.cls + '" data-never-pro aria-hidden="true">' +
-        (x.mark ? '<span class="answer-src-alone-mark"></span>' : '') + escHtml(x.text) + '</span>').join('') };
-    }
     if (detail) cells.kind = { html: '<span class="answer-src-kind">' + escHtml(KIND_COLUMN_WORD[type]) + '</span>' };
     if (links) {
       const v = linksMap.get(s.path);
