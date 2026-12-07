@@ -358,6 +358,11 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 /* the pressed tool: violet (MAP-14), its face ≥ 3:1 against the other (owner 2026-12-06, measured) — set with the panel's rules below */
 /* the label and its key inside the kit's segmented option (a cst- span: no other sheet styles a kit- class) */
 .cst-segin { display: inline-flex; align-items: center; gap: 6px; }
+/* a phone (375 px): the tool bar never runs past its own box — the key hints (V, S) are for a keyboard, so they go, and the gaps tighten */
+@media (max-width: 600px) {
+  .cst-tools .cst-kbd { display: none; }
+  .cst-tools { gap: var(--space-1); }
+}
 .cst-kbd {
   display: inline-block; min-width: 14px; padding: 0 3px; border-radius: var(--radius-xs);
   border: 1px solid color-mix(in srgb, var(--cst-ink) 25%, transparent); color: var(--cst-ink-3);

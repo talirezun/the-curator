@@ -221,7 +221,7 @@
 .chp-map-tip-title { color: var(--text); font-weight: var(--weight-semibold); }
 .chp-map-tip-quiet { color: var(--text-3); }
 /* Amendment 7 (MAP-13): two text buttons, a divider, then the two icon buttons — one row of one weight, no primary */
-.chp-map-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3); flex: none; }
+.chp-map-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3); flex: none; max-width: 100%; min-width: 0; }
 .chp-map-sep { align-self: center; flex: none; width: 1px; height: 20px; background: var(--ink-600); margin: 0 var(--space-1); }
 .chp-map-stage { position: absolute; inset: 0; overflow: hidden; }
 .chp-map-tip-left { left: var(--space-8); right: auto; }
@@ -556,6 +556,8 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 @media (max-width: 600px) {
   .chp-map-band-top { flex-wrap: wrap; }
   .chp-map-band-top > .chp-map-titles { flex-basis: 100%; }
+  /* the buttons never run past the window (375 px, both themes): they wrap inside it, left-aligned under the titles */
+  .chp-map-band-top > .chp-map-acts { flex: 1 1 100%; justify-content: flex-start; }
 }
 .chp-map-head .chp-map-kicker {
   font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);

@@ -629,6 +629,28 @@ try {
     step('★ ASK-11 phone: its buttons (Map ⤢, Save ▾) are inside it, in view', h.btns.length === 2 && h.btns.every(Boolean), JSON.stringify(h.btns));
     step('★ ASK-11 phone: between the sticky head and the sticky composer the thread keeps ≥ 50 % of the 812 px screen', h.composerTop - h.headBottom >= h.vh * 0.5, (h.composerTop - h.headBottom) + ' of ' + h.vh + ' (head ' + h.headH + ', composer ' + h.composerH + ')'); }
   await shot('m7');
+  // the map's band and tool bar at 375 px, full screen, both themes (owner, 2026-12-07): nothing runs past the window's right edge
+  for (const t of ['light', 'dark']) {
+    await theme(t);
+    await press('#chat-map-btn', 0, true);
+    await until('the phone map (' + t + ')', () => document.documentElement.getAttribute('data-chat-map') === 'full' && !!document.querySelector('#chat-map .cst-tools'), null, 15000);
+    await delay(900);
+    const ph = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const rs = [...document.querySelectorAll('#chat-map .chp-map-head button, #chat-map .chp-map-head .cst-nav, #chat-map .cst-nav, #chat-map .cst-tools, #chat-map .cst-tools button, #chat-map .cst-tools [role="radio"], #chat-map #chat-map-full')]
+        .map((e) => ({ id: (e.id || e.className || e.tagName).toString().slice(0, 40), r: e.getBoundingClientRect() })).filter((x) => x.r.width > 0);
+      const over = rs.filter((x) => x.r.right > vw + 0.5 || x.r.left < -0.5).map((x) => x.id + ' ' + Math.round(x.r.left) + '→' + Math.round(x.r.right));
+      // …and the tool bar's buttons end inside the tool bar's own box
+      const nav = document.querySelector('#chat-map .cst-nav').getBoundingClientRect();
+      const outBox = [...document.querySelectorAll('#chat-map .cst-tools button, #chat-map .cst-tools [role="radio"]')].filter((b) => b.getBoundingClientRect().width && b.getBoundingClientRect().right > nav.right + 0.5).map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 14));
+      return { vw, n: rs.length, over, outBox, leave: !!document.getElementById('chat-map-full') };
+    });
+    step('★ phone map (' + t + '): the band\'s buttons, "Leave full screen" and the tool bar all end inside the 375 px window', ph.n >= 6 && ph.leave && ph.over.length === 0 && ph.outBox.length === 0 && ph.vw === 375, JSON.stringify(ph));
+    if (t === 'light') await shot('m7-map-light');
+    await press('#chat-map-full', 0, true);
+    await delay(500);
+  }
+  await theme('dark');
   await page.setViewport(1440, 900, 1);
   await delay(600);
   { const l = await ansLbl();
