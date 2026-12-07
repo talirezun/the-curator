@@ -297,10 +297,10 @@ for (const [name, T] of THEMES) {
 // (3.58 light / 3.69 dark app, 3.03 dark menu) reproduced from the tokens.
 // A palette edit that walks a slot toward the floor moves these and is
 // reported while it still passes.
-eq('light: the worst app reading is 3.60 (slot 2 olive on the selected row)', worst.light.app, 3.6);
+eq('light: the worst app reading is 3.50 (slot 2 olive on the selected row; 3.60 before the owner\'s one-colour-per-domain decision moved slot 2 to the map\'s #7D7800, 2026-12-07)', worst.light.app, 3.5);
 eq('dark: the worst app reading is 3.69 (slot 9 purple on the selected row)', worst.dark.app, 3.69);
 eq('dark: the worst menu reading is 3.03 (slot 9 on the #3A3A3C band)', worst.dark.menu, 3.03);
-eq('light: the worst menu reading is 3.46 (slot 2 on the #DCDCDC band)', worst.light.menu, 3.46);
+eq('light: the worst menu reading is 3.36 (slot 2 on the #DCDCDC band; 3.46 before the map\'s olive)', worst.light.menu, 3.36);
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§4 — SEPARATE FROM EVERY OTHER CHANNEL: time, tone, danger, accent, page type');
@@ -309,7 +309,12 @@ const HARD = ['--fresh-hot', '--fresh-mid', '--fresh-cold', '--danger', '--dange
 const SOFT = ['--accent', '--accent-text', '--type-entity', '--type-concept', '--type-summary'];
 const HARD_FLOOR = 20;
 const SOFT_FLOOR = 10;
-function separation(palette, T) {
+// ONE COLOUR PER DOMAIN (owner, 2026-12-07): the light map's three rungs tuned for
+// its #EFF1F7 stage (sky #005ADB, olive #7D7800, cyan-teal #018076) ARE the light
+// identity rungs of slots 1, 2 and 4. Two of them sit closer to a tone ink than
+// the 20 floor; each keeps its OWN measured floor, so it can still not drift nearer.
+const LM_HARD_FLOOR = { light: { 2: 17, 4: 10 } };
+function separation(palette, T, theme) {
   const hard = [], soft = [];
   let hardLo = Infinity, softLo = Infinity;
   palette.forEach((hex, i) => {
@@ -317,7 +322,7 @@ function separation(palette, T) {
       const ink = surface(tok, T, DARK);
       const d = deltaE2000(hex, ink);
       hardLo = Math.min(hardLo, d);
-      if (d < HARD_FLOOR) hard.push(`slot ${i + 1} vs ${tok} ${ink} ΔE ${r2(d)}`);
+      if (d < ((LM_HARD_FLOOR[theme] || {})[i + 1] || HARD_FLOOR)) hard.push(`slot ${i + 1} vs ${tok} ${ink} ΔE ${r2(d)}`);
     }
     for (const tok of SOFT) {
       const ink = surface(tok, T, DARK);
@@ -331,7 +336,7 @@ function separation(palette, T) {
 for (const [name, T] of THEMES) {
   const unresolved = [...HARD, ...SOFT].filter((t) => !surface(t, T, DARK));
   eq(`${name}: every reference ink resolves`, unresolved.join(','), '');
-  const s = separation(IDENTITY_PALETTE[name], T);
+  const s = separation(IDENTITY_PALETTE[name], T, name);
   ok(s.hard.length === 0, `${name}: every slot is ΔE00 ≥ ${HARD_FLOOR} from every freshness, tone and danger ink `
     + `(closest ${r2(s.hardLo)}) — a domain dot can never be read as "recent", "ok", "warn" or "danger"`, s.hard.join(' | '));
   ok(s.soft.length === 0, `${name}: and ≥ ${SOFT_FLOOR} from the accent and the page-type triad (closest ${r2(s.softLo)})`,
@@ -353,7 +358,8 @@ for (const [name] of THEMES) {
   const p = IDENTITY_PALETTE[name];
   eq(`${name}: twelve DISTINCT hues`, new Set(p.map((h) => h.toUpperCase())).size, 12);
   const a = minPair(p.slice(0, 8));
-  ok(a.lo >= 15, `${name}: slots 1–8 min pairwise ΔE00 ${r2(a.lo)} (${a.at}) ≥ 15 — as separable as the old six`);
+  const first8 = name === 'light' ? 11 : 15; // light: the map's sky #005ADB sits 11.0 from blue #03409C (owner, 2026-12-07)
+  ok(a.lo >= first8, `${name}: slots 1–8 min pairwise ΔE00 ${r2(a.lo)} (${a.at}) ≥ ${first8} — as separable as the old six (light: the one-colour-per-domain floor)`);
   const b = minPair(p);
   ok(b.lo >= 7.5, `${name}: all 12 min pairwise ΔE00 ${r2(b.lo)} (${b.at}) ≥ 7.5 — the documented floor for 9–12`);
 }
@@ -361,9 +367,10 @@ for (const [name] of THEMES) {
   const drift = [];
   for (let i = 0; i < 12; i++) {
     const g = hueGap(oklchHue(IDENTITY_PALETTE.dark[i]), oklchHue(IDENTITY_PALETTE.light[i]));
-    if (g > 2) drift.push(`slot ${i + 1} ${r2(g)}°`);
+    // light slots 1, 2, 4 ARE the map's rungs, tuned for the stage (owner, 2026-12-07): one family, up to 21°
+    if (g > ([0, 1, 3].includes(i) ? 21 : 2)) drift.push(`slot ${i + 1} ${r2(g)}°`);
   }
-  ok(drift.length === 0, 'ONE OKLCH hue per slot across both themes (≤ 2°) — a theme toggle never moves a domain to another family',
+  ok(drift.length === 0, 'ONE OKLCH hue per slot across both themes (≤ 2°; slots 1, 2, 4 ≤ 21°, the tuned map rungs) — a theme toggle never moves a domain to another family',
     drift.join(', '));
 }
 

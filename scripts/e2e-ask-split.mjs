@@ -362,7 +362,11 @@ try {
       await scrollEnd(); await delay(200);
       const g2 = await geo();
       step(t + ' ' + w + ': at the end of the scroll the last action row sits above the composer', g2.lastActions && g2.composer && g2.lastActions.b <= g2.composer.y + 1, JSON.stringify([g2.lastActions && g2.lastActions.b, g2.composer && g2.composer.y]));
-      if (w === 500 && t === 'dark') await shot('m3');
+      if (w === 500 && t === 'dark') {
+        const dk = await page.evaluate(() => { const map = getComputedStyle(document.getElementById('chat-map')); return { top: map.borderTopWidth, left: map.borderLeftWidth, outline: map.outlineStyle }; });
+        step('★ LM-1 dark: the dark map is unchanged (only its 1 px left edge against the page; no top border, no outline, no mat)', dk.top === '0px' && dk.left === '1px' && dk.outline === 'none', JSON.stringify(dk));
+        await shot('m3');
+      }
       if (w === 500 && t === 'light') {
         const c = await page.evaluate(() => {
           const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -381,7 +385,8 @@ try {
           return { ratio: (x + 0.05) / (y + 0.05), border: map.borderTopWidth, outline: map.outlineStyle };
         });
         step('★ Q4 light: a rail label reads ' + c.ratio.toFixed(2) + ':1 on the rail (≥ 4.5)', c.ratio >= 4.5);
-        step('★ ASK-12 light: the dark stage is framed (a 6 px mat and an outline)', c.border === '6px' && c.outline === 'solid', JSON.stringify(c));
+        // ASK-12's "the dark stage is framed (a 6 px mat and an outline)" is RETIRED for the light theme by the owner's light-map decision LM-1
+        step('★ LM-1 light: the map has a 1 px border and no outline or mat (the dark frame is the dark theme\'s)', c.border === '1px' && c.outline === 'none', JSON.stringify(c));
         await shot('m6a');
       }
     }
@@ -522,6 +527,42 @@ try {
   await gripTo(500);
 
   // ── full screen: the panel below the breadcrumb, its cost foot, Hide list ──
+  // ── a way back (owner, 2026-12-07): pressing "This answer is on the map ✓" fits THAT answer again ──
+  {
+    const freeCheck = () => page.evaluate(() => {
+      const sp = document.querySelector('#chat-map .cst-space').getBoundingClientRect();
+      let top = sp.top; let bottom = sp.bottom;
+      for (const e of document.querySelectorAll('#chat-map .cst-head, #chat-map .chp-map-head, #chat-map .cst-legend:not([hidden]), #chat-map .cst-inset:not([hidden])')) {
+        const q = e.getBoundingClientRect(); if (!q.width || q.height < 1) continue;
+        if (q.top <= sp.top + 24) top = Math.max(top, q.bottom); else if (q.bottom >= sp.bottom - 24) bottom = Math.min(bottom, q.top);
+      }
+      const bs = [...document.querySelectorAll('#chat-map button.cst-badge')].filter((b) => !b.hidden && b.getBoundingClientRect().width);
+      const bad = bs.filter((b) => { const r = b.getBoundingClientRect(); return b.hasAttribute('data-edge') || r.left < sp.left - 1 || r.right > sp.right + 1 || r.top < top - 1 || r.bottom > bottom + 1; }).map((b) => b.dataset.n);
+      const xs = bs.map((b) => b.getBoundingClientRect()); const cx = xs.length ? (Math.min(...xs.map((r) => r.left)) + Math.max(...xs.map((r) => r.right))) / 2 : 0;
+      return { n: bs.length, bad, cx: Math.round(cx), moves: Number(document.querySelector('#chat-map .cst').getAttribute('data-moves')) };
+    });
+    const before = await freeCheck();
+    // move the map away with real pointer events: a drag on the stage orbits it, a wheel turn zooms it
+    const sp0 = await page.evaluate(() => { const r = document.querySelector('#chat-map .cst-space').getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.55 }; });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp0.x, y: sp0.y });
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: sp0.x, y: sp0.y, button: 'left', buttons: 1, clickCount: 1 });
+    for (let k = 1; k <= 20; k++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp0.x - k * 12, y: sp0.y + k * 4, button: 'left', buttons: 1 }); await delay(30); }
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: sp0.x - 240, y: sp0.y + 80, button: 'left', buttons: 0, clickCount: 1 });
+    await delay(300);
+    for (let k = 0; k < 4; k++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: sp0.x, y: sp0.y, deltaX: 0, deltaY: -240 }); await delay(120); }
+    await delay(1500);
+    const moved = await freeCheck();
+    step('★ way back, precondition: the person moved the map away (a numbered page left the free area, or the shape shifted)', moved.n === before.n && (moved.bad.length > 0 || Math.abs(moved.cx - before.cx) > 8), JSON.stringify({ before, moved }));
+    const m0 = (await mapSpread()).moves;
+    await press('[data-ans-map][aria-pressed="true"]', 0);
+    await delay(300);
+    const sp1 = await mapSpread();
+    const after = await freeCheck();
+    step('★ way back: pressing "This answer is on the map ✓" makes ONE move that fits the answer again — every numbered page inside the free area', sp1 && sp1.moves === m0 + 1 && after.n >= 8 && after.bad.length === 0 && Math.abs(after.cx - before.cx) <= 12, JSON.stringify({ m0, moves: sp1 && sp1.moves, before, after }));
+    // never automatic: a second look a moment later shows no further move
+    await delay(1200);
+    step('★ way back: nothing moves by itself afterwards (one press = one move)', (await freeCheck()).moves === after.moves);
+  }
   const movesSplit = (await mapSpread()).moves;
   await press('#chat-map-full', 0, true);
   await until('full screen', () => document.documentElement.getAttribute('data-chat-map') === 'full' && !!document.querySelector('.chp-map-panel .answer-sources'), null, 10000);
@@ -588,6 +629,28 @@ try {
     step('★ ASK-11 phone: its buttons (Map ⤢, Save ▾) are inside it, in view', h.btns.length === 2 && h.btns.every(Boolean), JSON.stringify(h.btns));
     step('★ ASK-11 phone: between the sticky head and the sticky composer the thread keeps ≥ 50 % of the 812 px screen', h.composerTop - h.headBottom >= h.vh * 0.5, (h.composerTop - h.headBottom) + ' of ' + h.vh + ' (head ' + h.headH + ', composer ' + h.composerH + ')'); }
   await shot('m7');
+  // the map's band and tool bar at 375 px, full screen, both themes (owner, 2026-12-07): nothing runs past the window's right edge
+  for (const t of ['light', 'dark']) {
+    await theme(t);
+    await press('#chat-map-btn', 0, true);
+    await until('the phone map (' + t + ')', () => document.documentElement.getAttribute('data-chat-map') === 'full' && !!document.querySelector('#chat-map .cst-tools'), null, 15000);
+    await delay(900);
+    const ph = await page.evaluate(() => {
+      const vw = document.documentElement.clientWidth;
+      const rs = [...document.querySelectorAll('#chat-map .chp-map-head button, #chat-map .chp-map-head .cst-nav, #chat-map .cst-nav, #chat-map .cst-tools, #chat-map .cst-tools button, #chat-map .cst-tools [role="radio"], #chat-map #chat-map-full')]
+        .map((e) => ({ id: (e.id || e.className || e.tagName).toString().slice(0, 40), r: e.getBoundingClientRect() })).filter((x) => x.r.width > 0);
+      const over = rs.filter((x) => x.r.right > vw + 0.5 || x.r.left < -0.5).map((x) => x.id + ' ' + Math.round(x.r.left) + '→' + Math.round(x.r.right));
+      // …and the tool bar's buttons end inside the tool bar's own box
+      const nav = document.querySelector('#chat-map .cst-nav').getBoundingClientRect();
+      const outBox = [...document.querySelectorAll('#chat-map .cst-tools button, #chat-map .cst-tools [role="radio"]')].filter((b) => b.getBoundingClientRect().width && b.getBoundingClientRect().right > nav.right + 0.5).map((b) => (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 14));
+      return { vw, n: rs.length, over, outBox, leave: !!document.getElementById('chat-map-full') };
+    });
+    step('★ phone map (' + t + '): the band\'s buttons, "Leave full screen" and the tool bar all end inside the 375 px window', ph.n >= 6 && ph.leave && ph.over.length === 0 && ph.outBox.length === 0 && ph.vw === 375, JSON.stringify(ph));
+    if (t === 'light') await shot('m7-map-light');
+    await press('#chat-map-full', 0, true);
+    await delay(500);
+  }
+  await theme('dark');
   await page.setViewport(1440, 900, 1);
   await delay(600);
   { const l = await ansLbl();
