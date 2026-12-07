@@ -567,6 +567,12 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 .chp-map-head { flex-direction: column; align-items: stretch; }
 .chp-map-band-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6); }
 .chp-map-band-top > .chp-map-titles { flex: 1 1 auto; }
+/* a phone's map band (seen on the light map's phone check, both themes): the
+   buttons go under the titles instead of squeezing them to one word a line */
+@media (max-width: 600px) {
+  .chp-map-band-top { flex-wrap: wrap; }
+  .chp-map-band-top > .chp-map-titles { flex-basis: 100%; }
+}
 .chp-map-head .chp-map-kicker {
   font: var(--weight-regular) var(--text-sm)/var(--leading-snug) var(--font-sans);
   letter-spacing: normal;

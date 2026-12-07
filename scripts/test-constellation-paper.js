@@ -149,8 +149,9 @@ function blockOf(css, selector) {
 const names = (body) => [...body.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]).filter((n) => !n.startsWith('--cst-') && !n.startsWith('--chp-'));
 for (const [file, css, dark, light] of [['constellation.css', CST, '.cst', '[data-theme="light"] .cst'], ['constellation.css', CST, '.cst-layers', '[data-theme="light"] .cst-layers'], ['chat-page.css', CHP, '.chp-map-head', '[data-theme="light"] .chp-map-head']]) {
   const d = names(blockOf(css, dark)); const lb = blockOf(css, light);
-  const missing = d.filter((n) => !new RegExp(n.replace(/-/g, '\\-') + ':\\s*inherit;').test(lb));
-  ok(d.length >= 7 && missing.length === 0 && /color-scheme:\s*light/.test(lb), '★ ' + file + ' ' + dark + ': all ' + d.length + ' restated kit tokens are given back to the light theme (inherit), color-scheme light', missing);
+  // given back (inherit), or — where the light stage needs its own (MAP-15's OFF switch) — restated light
+  const missing = d.filter((n) => !new RegExp(n.replace(/-/g, '\\-') + ':\\s*(inherit|var\\(--(?:text|surface|border|accent|ink-(?:0|25|50|100|200|300|400)))\\b').test(lb));
+  ok(d.length >= 7 && missing.length === 0 && /color-scheme:\s*light/.test(lb), '★ ' + file + ' ' + dark + ': all ' + d.length + ' restated kit tokens are given back to the light theme (inherit, or a light value), color-scheme light', missing);
 }
 
 console.log('§5 LM-5: theme-neutral words');

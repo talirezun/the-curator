@@ -603,8 +603,6 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 }
 [data-theme="light"] .cst-layers {
   --surface-overlay: inherit;
-  --surface-sunken: inherit;
-  --control-edge-quiet: inherit;
   --accent: inherit;
   --text: inherit;
   --text-2: inherit;
@@ -617,6 +615,11 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
   --cst-ly-edge: var(--border-strong);
   --cst-ly-glyph: var(--text-2);
   --cst-ly-scroll: var(--border-strong);
+  /* MAP-15 on the light panel, measured (e2e-layers-k k6): the light theme's own OFF
+     switch is a pale well with a pale edge (1.6:1 and a 1.1:1 knob) — here an OFF
+     switch is a grey well with a dark edge, its white knob ≥ 3:1 on it: clearly OFF */
+  --surface-sunken: var(--ink-300);
+  --control-edge-quiet: var(--ink-400);
 }
 /* a leader line on the light stage: full strength (≥ 4.5:1), not 55 % of a grey */
 [data-theme="light"] .cst-leaders line { stroke-opacity: 1; }
