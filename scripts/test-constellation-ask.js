@@ -395,8 +395,10 @@ function badgesMatch(w, root) {
   let m = badgesMatch(w, thread);
   ok(m.ok, '★ split view: every badge n has Sources row n with the same title', m.miss.join(', '));
   const eniac = m.rows.find((x) => x.n === 1);
-  ok(/not linked to the other quoted pages/.test(eniac.sub) && w.stage.badges.get(1).linked === false,
-    '★ the page the map rings (linked: false) says "not linked to the other quoted pages" in Sources, and only it', JSON.stringify(m.rows));
+  // Retired by name (Amendment 6, c3): "★ the page the map rings (linked: false) says
+  // "not linked to the other quoted pages" in Sources" — re-pointed at "stands alone".
+  ok(/stands alone/.test(eniac.sub) && !/not linked/.test(eniac.sub) && w.stage.badges.get(1).linked === false,
+    '★ the page the map rings (linked: false) says "stands alone" in Sources, and only it', JSON.stringify(m.rows));
   ok(m.rows.filter((x) => x.sub).length === 1, 'the linked pages carry no such line');
   // Nothing is claimed that the map cannot back: a page the layout does not
   // hold, no layout at all, or a single quoted page is never "not linked".

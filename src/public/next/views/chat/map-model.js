@@ -60,7 +60,6 @@ export const MAP_WORDS = Object.freeze({
   brainHeadline: W.BRAIN_PROMPT,
   loadFailed: W.LOAD_FAILED,
   loadFailedLine: W.LOAD_FAILED_LINE,
-  alsoRead: W.ALSO_READ,
 });
 
 /** The Map's words for shared/answer.js's Sources slot (`opts.map.words`). */

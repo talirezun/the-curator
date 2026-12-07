@@ -348,7 +348,7 @@ try {
   step('★ every quoted page keeps its number on the map (a far page sits on the edge, none hidden)', p.badges.length === 8 && p.badges.every((b) => !b.hidden), JSON.stringify(p.badges.map((b) => b.n + (b.hidden ? 'h' : ''))));
   const b5 = p.badges.find((b) => b.n === 5);
   const row5 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m.querySelector('[data-src-row="5"]'); const tr = r && r.closest('tr'); return tr ? tr.innerText : ''; });
-  step('★ CN-18 the page with no link to the others: a dashed ring on the map AND the words in Sources', !!b5 && b5.unlinked && /not linked to the other quoted pages|stands alone/.test(row5), row5);
+  step('★ CN-18 the page with no link to the others: a dashed ring on the map AND the words in Sources', !!b5 && b5.unlinked && /stands alone/.test(row5) && !/not linked/.test(row5), row5);
   const settledBand = await band();
   // retired pin (fix round 4, owner (b)): the band's "Whole brain" button — it is "Clear the map" now
   step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two notes · Clear the map · Full screen',
