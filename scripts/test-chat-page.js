@@ -345,11 +345,11 @@ function composer(over = {}) {
   ok(/<p class="chp-quiet" id="chat-quiet-line">Answers from your Articles pages · runs on Flash Lite 3\.5<\/p>/.test(html) &&
     !/\$/.test((/<p class="chp-quiet"[^>]*>[^<]*/.exec(html) || [''])[0]),
     '★ the quiet line under the composer, from the REAL model resolution, with no price', html.slice(html.indexOf('chp-quiet') - 10));
-  ok(/data-kit-btn="primary"[^>]*data-kit-cost="≈ \$0\.001–\$0\.009"[^>]*id="chat-send-btn"|id="chat-send-btn"[^>]*data-kit-cost="≈ \$0\.001–\$0\.009"/.test(html.replace(/ id="chat-send-btn"/, ' id="chat-send-btn"')) || /data-kit-cost="≈ \$0\.001–\$0\.009"/.test(html) && /id="chat-send-btn"/.test(html),
-    '★ the composer\'s ONE paid primary "Ask | ≈ $0.001–$0.009" carries that estimate');
+  ok(/data-kit-btn="primary"[^>]*data-kit-cost="≈ \$0\.0010–\$0\.0086"[^>]*id="chat-send-btn"|id="chat-send-btn"[^>]*data-kit-cost="≈ \$0\.0010–\$0\.0086"/.test(html.replace(/ id="chat-send-btn"/, ' id="chat-send-btn"')) || /data-kit-cost="≈ \$0\.0010–\$0\.0086"/.test(html) && /id="chat-send-btn"/.test(html),
+    '★ the composer\'s ONE paid primary "Ask | ≈ $0.0010–$0.0086" carries that estimate');
   ok(!/cost varies with response length/.test(html), 'the old hint is gone');
   ok(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).composerQuietText() === 'Answers from your Articles pages · runs on Flash 3.7, your pick' &&
-    /data-kit-cost="≈ \$0\.002–\$0\.019"/.test(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' })),
+    /data-kit-cost="≈ \$0\.0019–\$0\.02"/.test(composer({ chatModel: 'gemini-3.7-flash', modelProvider: 'gemini' }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' })),
     '★ a model picked in Pro is said in Simple, with ITS price on the Ask button');
   ok(composer({ responseStyle: 'comprehensive', activeProject: 'my-app' }).composerQuietText().endsWith('· answers Long · scoped to project my-app'),
     '★ length and project scope set in Pro are said in Simple');
@@ -605,6 +605,19 @@ section('§11 the gone-list throws');
   let refused = false;
   try { goneStub('renderThreadOnly'); } catch { refused = true; }
   ok(refused, 'a name that is not on the list cannot get a stand-in');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§12 fix round C — the Ask estimate and the kept answer\'s cost read in ONE money style');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const MAP = readFileSync(join(ROOT, 'src/public/next/views/chat/map.js'), 'utf8');
+  const { costText } = await import('../src/public/next/shared/button.js');
+  ok(costText({ low: 0.0013, high: 0.0086 }) !== costText({ low: 0.0013, high: 0.0086, exact: true }) && costText({ low: 0.0013, high: 0.0086, exact: true }) === '≈ $0.0013–$0.0086', 'exact: true gives the shared formatter\'s figures (behaviour)');
+  // source pins (said as such: three call sites, behaviour is in e2e-ask-split)
+  ok(/composerPrimaryButtonHtml[\s\S]{0,1800}high: range\.high, exact: true/.test(CHAT), 'the composer Ask passes exact: true');
+  ok(/id: 'chat-sel-ask'/.test(MAP) && /paid: price === 'free' \? \{ usd: 0 \} : Object\.assign\(\{\}, price, \{ exact: true \}\)/.test(MAP), 'the selection Ask passes exact: true');
+  ok(/costText\(\{ usd: v, exact: true \}\)/.test(MAP), 'the kept answer\'s cost passes exact: true');
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-chat-page: ' + pass + ' passed, ' + fail + ' failed');

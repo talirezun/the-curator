@@ -5311,7 +5311,7 @@ function composerPrimaryButtonHtml(busy) {
   }
   const range = nextAnswerPriceRange();
   const paid = range === 'free' ? { usd: 0 }
-    : (range && typeof range === 'object' && Number.isFinite(range.low) && Number.isFinite(range.high) ? { low: range.low, high: range.high } : null);
+    : (range && typeof range === 'object' && Number.isFinite(range.low) && Number.isFinite(range.high) ? { low: range.low, high: range.high, exact: true } : null);
   const known = Array.isArray(state.availableProviders) && state.availableProviders.length > 0 && !!nextAnswerModel().id;
   const attrs = { 'data-send-ask': '', 'data-never-pro': '', 'aria-keyshortcuts': 'Meta+Enter Control+Enter' };
   try {

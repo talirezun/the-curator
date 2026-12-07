@@ -354,7 +354,7 @@ export function createMapController(deps) {
     const price = st === 'ready' && typeof d.priceForPlan === 'function' ? d.priceForPlan(plan.data) : null;
     try {
       if (st === 'ready' && price) {
-        send = button({ kind: 'primary', size: 'sm', label, paid: price === 'free' ? { usd: 0 } : price, id: 'chat-sel-ask', attrs: { 'data-never-pro': '' } });
+        send = button({ kind: 'primary', size: 'sm', label, paid: price === 'free' ? { usd: 0 } : Object.assign({}, price, { exact: true }), id: 'chat-sel-ask', attrs: { 'data-never-pro': '' } });
       } else if (st === 'ready') {
         // no published price for this model: the button says so in words, never "$0"
         send = button({ kind: 'primary', size: 'sm', label: label + ' · price not published', id: 'chat-sel-ask', attrs: { 'data-never-pro': '' } });
@@ -466,7 +466,7 @@ export function createMapController(deps) {
   function spentText(sp) {
     const v = sp && typeof sp === 'object' ? (typeof sp.usd === 'number' ? sp.usd : typeof sp.costUsd === 'number' ? sp.costUsd : null) : null;
     if (v === null || !Number.isFinite(v) || v < 0) return '';
-    try { return costText({ usd: v }).replace(/^≈ /, ''); } catch { return ''; }
+    try { return costText({ usd: v, exact: true }).replace(/^≈ /, ''); } catch { return ''; }
   }
   function keepCardHtml(key) {
     const c = keepCards.get(key);
