@@ -103,7 +103,7 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (497 suites total — 454 OFFLINE
+The Curator has an extensive battle-test suite (498 suites total — 455 OFFLINE
 + 15 LIVE_CI + 28 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.**
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the
