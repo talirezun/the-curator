@@ -36,6 +36,11 @@
  *     uploads no buffer (bufferSubData / bufferData counted), a selection
  *     change uploads one; l1 l2 l3 s1 s2 (map half) captured with --shots.
  *     `--only layers` runs §1c alone.
+ *   · §1t THE LIGHT STAGE (LM-1…LM-8): one live theme switch rebuilds once and
+ *     keeps the view, 0 frames and 0 uploads after; ink against the stage
+ *     (dots ≥ 3:1, a wash only round a numbered page, faint 1.1–1.5:1, the
+ *     resting web); the words ≥ 4.5:1; near-opaque name plates; dark → light →
+ *     dark draws the very dark canvas it left. `--only light` runs it alone.
  *
  *   node scripts/e2e-constellation-render.mjs [--shots <dir>] [--keep] [--fixture] [--scale 0.3]
  *
