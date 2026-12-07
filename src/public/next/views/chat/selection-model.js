@@ -219,11 +219,21 @@ export function buttonState(o) {
   return 'ready';
 }
 
-/** The key a plan answers: its pages, its instruction and the model it is priced for. */
+/**
+ * The key a plan answers: everything that shapes the PROMPT the send will
+ * build — its pages, its instruction, the conversation and how long it is
+ * (`history`: an answer that landed since is in the next prompt, so a plan
+ * from before it is stale — fix round A, F2), the answer length, the project
+ * and its scope. NOT the model or the provider: the prompt does not depend on
+ * them (prepareTurn), and the price is computed in the browser for the model
+ * the next answer runs on at the moment it is drawn (priceFromPlan), so a
+ * model pick — Ask again's included — never waits for a plan (fix round A, F1).
+ */
 export function planKey(o) {
   const x = o || {};
+  const h = Number.isInteger(x.history) && x.history >= 0 ? x.history : 0;
   return JSON.stringify([x.domain || '', Array.isArray(x.pages) ? x.pages : [], String(x.message || ''), x.conversationId || null,
-    x.model || null, x.provider || null, x.style || null, x.project || null, x.scope || null]);
+    h, x.style || null, x.project || null, x.scope || null]);
 }
 
 /**

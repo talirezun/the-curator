@@ -150,7 +150,18 @@ section('§6 THE BUTTON\'S STATE, AND THE PLAN\'S KEY');
   ok(SM.buttonState({ count: 3, plan: null, planKey: null, wantKey: k }) === 'checking', 'no plan yet: checking');
   ok(SM.buttonState({ count: 201, plan: { full: 1 }, planKey: k, wantKey: k }) === 'over', '★ 201 pages: over (disabled, the reason shown)');
   ok(SM.buttonState({ count: 0 }) === 'empty' && SM.buttonState({ count: 2, failed: true }) === 'failed', 'nothing in this domain: empty; a failed plan: failed');
-  ok(SM.planKey({ domain: 'f', pages: ['a'], message: 'Q', model: 'm' }) !== SM.planKey({ domain: 'f', pages: ['a'], message: 'Q', model: 'n' }), 'a different model is a different plan (its price differs)');
+  // fix round A (F1): retired by name — "a different model is a different plan (its price differs)".
+  // The prompt does not depend on the model (prepareTurn); the price is computed in the browser for
+  // the model at the moment it is drawn, so a model pick (Ask again's included) never waits for a plan.
+  ok(SM.planKey({ domain: 'f', pages: ['a'], message: 'Q', model: 'm', provider: 'gemini' }) === SM.planKey({ domain: 'f', pages: ['a'], message: 'Q', model: 'n', provider: 'anthropic' }),
+    '★ F1: a different model or provider is the SAME plan (the prompt does not depend on it; the price is re-read for the model)');
+  const base = { domain: 'f', pages: ['a'], message: 'Q', conversationId: 'c', style: 'balanced', project: null, scope: null };
+  for (const [what, change] of [['the answer length', { style: 'long' }], ['the project', { project: 'p' }], ['the scope', { scope: 's' }], ['the conversation', { conversationId: 'd' }]]) {
+    ok(SM.planKey(base) !== SM.planKey(Object.assign({}, base, change)), '★ F1: ' + what + ' shapes the prompt — a different plan');
+  }
+  ok(SM.planKey(Object.assign({}, base, { history: 2 })) !== SM.planKey(Object.assign({}, base, { history: 4 })),
+    '★ F2: an answer that landed since (the thread is longer) is a different plan — a plan from before it never prices the send');
+  ok(SM.planKey(Object.assign({}, base, { history: 4 })) === SM.planKey(Object.assign({}, base, { history: 4 })), 'F2 CONTROL: the same thread length is the same plan');
   ok(JSON.stringify(SM.pinnedOfQuestion({ role: 'user', pinned: { paths: ['entities/a.md', 3], origin: 'map-lasso' } })) === '["entities/a.md"]' && SM.pinnedOfQuestion({ role: 'user' }) === null, 'a question\'s pinned pages, from its own record');
 }
 

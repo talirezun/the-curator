@@ -629,7 +629,7 @@ function measureAskParts() {
   // survives a repaint only while the reader is still away from the end of a
   // streaming answer
   threadFollowing = isThreadAtBottom(threadScrollHost());
-  const put = () => {
+  const put = (entries) => {
     if (head && head.isConnected) view.style.setProperty('--ask-head-h', Math.ceil(head.getBoundingClientRect().height) + 'px');
     if (comp && comp.isConnected) view.style.setProperty('--ask-composer-h', Math.ceil(comp.getBoundingClientRect().height) + 'px');
     // Robin's bug (v4.12.1, owner-approved fix): the thread or the composer
@@ -637,12 +637,29 @@ function measureAskParts() {
     // a narrower window) — a reader who was following the end is kept on it.
     // The decision is the state kept from the last scroll or stick, never a
     // measurement taken after the growth (which would read "scrolled away").
-    if (threadFollowing) stickThreadToBottom(threadScrollHost());
+    //
+    // Fix round A (F4): EXCEPT a growth of the thread alone that the reader's
+    // own press inside it caused ("and N more quoted pages", a fold, a table)
+    // while no answer streams — the pressed control answers and nothing above
+    // it moves (the press rule). Re-sticking there threw the pressed fold
+    // 260 px up. The composer, the head and a window resize still re-stick.
+    const host = threadScrollHost();
+    if (!threadFollowing) return;
+    const threadOnly = Array.isArray(entries) && entries.length > 0 && entries.every((en) => en && en.target === thread);
+    if (threadOnly && readerGrewThread && !state.sending) {
+      threadFollowing = isThreadAtBottom(host);
+      return;
+    }
+    stickThreadToBottom(host);
   };
   put();
   if (measureObserver) measureObserver.disconnect();
   measureObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(put) : null;
   if (measureObserver) { if (head) measureObserver.observe(head); if (comp) measureObserver.observe(comp); if (thread) measureObserver.observe(thread); }
+  // F4: a press inside the thread marks the growth that follows as the reader's
+  // (same function each time, so adding it again is a no-op)
+  readerGrewThread = false;
+  if (thread) { thread.addEventListener('click', markReaderPressInThread, true); thread.addEventListener('toggle', markReaderPressInThread, true); }
   showEndOfAnswerButton(endBtnShown && !threadFollowing && !!state.sending);
 }
 
@@ -655,9 +672,31 @@ function measureAskParts() {
 // reaching the end by any scroll hides it too.
 let threadFollowing = true;
 let endBtnShown = false;
+// Fix round A (F4): true from a press inside the thread (a click — a key's
+// Enter/Space on a button is a click — or a fold's toggle) until the reader
+// scrolls, a turn starts, or the window resizes: the thread's growth in that
+// span is the reader's own and is never answered by a re-stick.
+let readerGrewThread = false;
+function markReaderPressInThread() { if (!state.sending) readerGrewThread = true; }
+function forgetReaderPress() { readerGrewThread = false; }
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('resize', forgetReaderPress);
+
+/**
+ * Fix round A (L1): the stream ended. "↓ End of answer" is a streaming control
+ * that still goes somewhere useful once the answer landed, so a reader who is
+ * AWAY keeps it (one press to the end of the answer they left); a reader who
+ * is within the slack of the end (the final answer can be shorter than its
+ * stream, so no scroll ever said so) does not.
+ */
+function endOfAnswerAtStreamEnd() {
+  if (!endBtnShown) return;
+  const host = threadScrollHost();
+  if (isThreadAtBottom(host)) { threadFollowing = true; showEndOfAnswerButton(false); }
+}
 
 function onThreadScrollForFollow() {
   const host = threadScrollHost();
+  readerGrewThread = false;
   threadFollowing = isThreadAtBottom(host);
   if (threadFollowing) showEndOfAnswerButton(false);
   else if (state.sending) showEndOfAnswerButton(true);
@@ -1104,6 +1143,18 @@ registerView('chat', {
         return startCompile(shape).catch(reportAsyncActionFailure).finally(() => { if (saveMenu) saveMenu.reset(); });
       },
       runLineHtml: (est) => (est && est.runsOn && typeof est.runsOn === 'object' ? renderRunsOn(est.runsOn) : ''),
+      // fix round A (F5): the pressed item is gone and Save is disabled while
+      // the run lasts — focus goes to the run's progress card (its outcome
+      // replaces it; the run's finally then puts focus on Save), else the composer
+      focusWhileSaving: () => {
+        const live = document.getElementById('chat-compile-live');
+        if (live) {
+          if (!live.hasAttribute('tabindex')) live.setAttribute('tabindex', '-1');
+          live.focus({ preventScroll: true });
+          if (document.activeElement === live) return;
+        }
+        focusOffBody('#chat-input');
+      },
     });
     if (split) split.destroy();
     let splitRaf = 0;
@@ -2034,7 +2085,10 @@ async function sendCurrentMessage() {
   // failed, nothing is sent (the button says why). No selection: null, and the
   // body below is byte-identical to before.
   const pin = typeof state.mapPinned === 'function' ? state.mapPinned() : null;
-  if (pin && pin.blocked) return;
+  // fix round A (F1): a held send repaints the ONE button (its reason on its
+  // face) and asks the plan if nothing is asked for this key yet — never a
+  // silent refusal
+  if (pin && pin.blocked) { if (typeof state.mapComposerChanged === 'function') { try { state.mapComposerChanged(); } catch { /* the map never breaks Ask */ } } return; }
   const pinnedAtSend = pin && pin.pinned ? pin.pinned : null;
 
   // H1 fix: this function is only ever entered directly from a click/
@@ -2119,6 +2173,7 @@ async function sendCurrentMessage() {
   state.answeringDomain = domainAtSend;
 
   state.sending = true;
+  readerGrewThread = false; // F4: a turn's growth is never the reader's press
   // Started BEFORE the first render, so the bubble's very first paint already
   // carries "0s" rather than blank-then-jump.
   startSendClock(mountToken);
@@ -2304,6 +2359,9 @@ async function sendCurrentMessage() {
     // The header's meta line counts questions and answers and names the
     // pinned project; patched in place, never by a repaint (see patchChatHead).
     patchChatHead();
+    // fix round A (L4): an answer that lands while Save ▾ is open changes
+    // what Save would send — its prices are read again (the menu stays open)
+    if (saveMenu && saveMenu.isOpen) saveMenu.refresh();
     // F3: a save an agent made while this view was open is seen after the
     // next answer, not only on a domain switch. Quiet: the picker is patched
     // in place and an open menu is left open.
@@ -2446,6 +2504,7 @@ async function sendCurrentMessage() {
       state.answeringDomain = null;
     }
     state.sending = false;
+    endOfAnswerAtStreamEnd();
     // EVERY exit path — resolved, thrown, or returned early as irrelevant —
     // passes through here, which is the only placement that cannot be skipped by
     // a future `return` added above it. See stopSendClock.
@@ -7921,6 +7980,10 @@ function patchQuietLine() {
   const want = composerQuietText();
   if (el.textContent !== want) el.textContent = want;
   patchSendPrice();
+  // fix round A (F1): the length, the project and its scope shape a selection's
+  // prompt — the map repaints its ONE priced button and asks the plan again
+  // when its key moved (never a silent "Checking what fits…")
+  if (typeof state.mapComposerChanged === 'function') { try { state.mapComposerChanged(); } catch { /* the map never breaks Ask */ } }
 }
 
 // ── THE DOMAIN PILL (v3.72.0, M2) ─────────────────────────────────────────
@@ -8360,8 +8423,10 @@ function openBrowseDialog(opts) {
       const once = mode === 'reask' ? snapshotChatModel() : null;
       if (!selectChatModel(id, provider)) return;   // refused: unkeyed provider, stale id
       closeBrowseDialog();
-      if (mode === 'reask') reaskMessage(messageIndex, question);
-      if (once) restoreChatModel(once);
+      // the pick is put back once the re-ask has read it — at once, or after
+      // the selection's plan arrived (fix round A, F1)
+      if (mode === 'reask') reaskMessage(messageIndex, question, once ? () => restoreChatModel(once) : null);
+      else if (once) restoreChatModel(once);
     }
   });
 }
@@ -8688,14 +8753,34 @@ function reaskButtonHtml(index) {
  * that fires after the user has moved on is spend they did not authorise at the
  * moment it happens.
  */
-function reaskMessage(index, question) {
-  if (state.sending) return;
-  if (typeof question !== 'string' || !question.trim()) return;
+function reaskMessage(index, question, after) {
+  const done = () => { if (typeof after === 'function') after(); };
+  if (state.sending) return done();
+  if (typeof question !== 'string' || !question.trim()) return done();
   const ta = document.getElementById('chat-input');
-  if (!ta) return;
+  if (!ta) return done();
   ta.value = question;
   autosize(ta);
+  // Fix round A (F1): with pages selected on the map the re-ask reads them,
+  // and is sent only once THIS text's plan is in (the plan is the send). The
+  // text was set without an input event, so the plan is asked here, at once;
+  // the ONE button says "Checking what fits…" meanwhile, and the send goes
+  // out when the plan lands — the person already chose to send it (Ask
+  // again's dialog priced each model). A plan that fails sends nothing and
+  // the button says so. The model picked for this one answer stays picked
+  // until the send has read it, then `after` puts the composer's back.
+  const pin = typeof state.mapPinned === 'function' ? state.mapPinned() : null;
+  if (pin && pin.blocked && pin.state === 'checking' && typeof state.mapPlanNow === 'function') {
+    const mountToken = myMountToken;
+    const conv = state.activeConversationId;
+    state.mapPlanNow().then((ready) => {
+      if (ready && isCurrentMount(mountToken) && state.activeConversationId === conv && !state.sending
+        && (document.getElementById('chat-input')?.value || '').trim() === question.trim()) sendCurrentMessage();
+    }).catch(() => {}).finally(done);
+    return undefined;
+  }
   sendCurrentMessage();
+  return done();
 }
 
 // H1 fix: reaches into #chat-send-btn/#chat-input directly, bypassing

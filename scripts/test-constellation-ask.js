@@ -256,8 +256,11 @@ function makeAsk(o = {}) {
     askText: (text) => opened.push({ asked: text }),
     priceRange: () => ({ low: 0.0012, high: 0.009 }),
     // CN-24/CN-26 seams: the plan priced by a fixed per-token pricer (the shape of messageCostUsd)
-    priceForPlan: (plan) => SMOD.priceFromPlan(plan, { id: 'm' }, (u) => u.inputTokens * 1e-6 + u.outputTokens * 4e-6),
-    planFields: (text) => ({ message: text, conversationId: state.activeConversationId, responseStyle: 'balanced', provider: 'gemini' }),
+    // fix round A: the pricer follows the composer's model (as views/chat.js's does: nextAnswerModel)
+    // and the plan's fields follow the composer's length, provider, model and project — the key can move here
+    priceForPlan: (plan) => SMOD.priceFromPlan(plan, { id: 'm' }, (u) => (u.inputTokens * 1e-6 + u.outputTokens * 4e-6) * (state.chatModel === 'dear' ? 5 : 1)),
+    planFields: (text) => ({ message: text, conversationId: state.activeConversationId, responseStyle: state.responseStyle || 'balanced', provider: state.modelProvider || 'gemini',
+      ...(state.chatModel ? { model: state.chatModel } : {}), ...(state.activeProject ? { project: state.activeProject } : {}) }),
     send: () => opened.push({ send: true, pinned: state.mapPinned() }),
     focusComposer: () => opened.push({ focusComposer: true }),
     askIn: (dom) => opened.push({ askIn: dom }),
@@ -1215,6 +1218,85 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   ok(/from the earlier answer, not in your selection/.test(rowOf(w2.doc.getElementById('chat-thread').innerHTML, 'Analytical Engine')), '★ T19 with the map Off: the note is still on the row');
   w2.ctl.destroy();
   serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§12b FIX ROUND A (F1, F2) — every change of the plan\'s key asks the plan again; a model pick re-prices; an answer that landed is a new plan');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null };
+  store.clear(); planAsks.length = 0; planHold.length = 0;
+  const w = makeAsk({ composer: true });
+  await w.ctl.load(); w.ctl.open(); await settle();
+  await askOnce(w);
+  const btn = () => w.doc.getElementById('chat-sel-ask');
+  const face = () => (btn() ? btn().getAttribute('data-kit-cost') : null);
+  const priceAt = (tokens, mult) => costTextOf({ low: (tokens * 1e-6 + 300 * 4e-6) * mult, high: (tokens * 1e-6 + 800 * 4e-6) * mult });
+  w.stage.opts.onSelectionChange({ refs: SEL3.slice(0, 3), origin: 'map-lasso' });
+  await settle(); await releasePlans();
+  ok(btn() && !btn().hasAttribute('disabled') && face() === priceAt(3000, 1) && planAsks.length === 1, 'ready: the ONE button priced from the plan', face());
+  // a MODEL pick (views/chat.js renderComposerPickers / patchSendPrice → state.mapPriceChanged)
+  w.state.chatModel = 'dear';
+  w.state.mapPriceChanged();
+  await settle();
+  ok(planAsks.length === 1 && !btn().hasAttribute('disabled'), '★ F1: a model pick asks NO plan (the prompt does not depend on it) — the button stays pressable', planAsks.length);
+  ok(face() === priceAt(3000, 5), '★ F1: …and the button is re-priced for the new model at once (mapPriceChanged repaints the composer — M19 must be red)', face() + ' vs ' + priceAt(3000, 5));
+  ok(w.state.mapPinned() && w.state.mapPinned().pinned, 'F1: the send is not held after a model pick');
+  w.state.chatModel = null; w.state.mapPriceChanged();
+  // a LENGTH pick (views/chat.js wireSegmented → patchQuietLine → state.mapComposerChanged)
+  w.state.responseStyle = 'long';
+  w.state.mapComposerChanged();
+  ok(btn().hasAttribute('disabled') && /Checking what fits…/.test(words(btn().outerHTML)), '★ F1: a length pick: the button says "Checking what fits…" (its reason on its face)');
+  await settle();
+  ok(planAsks.length === 2 && planAsks[1].responseStyle === 'long', '★ F1: …and the plan IS asked again, with the new length (never a dead "Checking what fits…")', JSON.stringify(planAsks.map((b) => b.responseStyle)));
+  await releasePlans();
+  ok(!btn().hasAttribute('disabled') && face() === priceAt(3000, 1), 'F1: the new plan lands: ready and priced');
+  // a PROJECT pick
+  w.state.activeProject = 'curator';
+  w.state.mapComposerChanged();
+  await settle();
+  ok(planAsks.length === 3 && planAsks[2].project === 'curator', '★ F1: a project pick asks the plan again (the project shapes the prompt)', planAsks.length);
+  await releasePlans();
+  // a repaint with nothing changed asks nothing (no loop)
+  w.paint(); w.state.mapComposerChanged(); await settle();
+  ok(planAsks.length === 3, 'F1 CONTROL: a repaint with the key unchanged asks no plan', planAsks.length);
+  // a failed plan is said and not re-asked in a loop
+  const keepPlanFor = planFor;
+  planFor = () => null; // an unreadable plan reply
+  w.state.responseStyle = 'short'; w.state.mapComposerChanged(); await settle();
+  await releasePlans(); await settle();
+  w.paint(); w.state.mapComposerChanged(); await settle();
+  planFor = keepPlanFor;
+  ok(planAsks.length === 4 && btn().hasAttribute('disabled') && !/Checking what fits…/.test(words(btn().outerHTML)), 'F1: a failed plan is said (not "Checking…"), and repaints do not re-ask it in a loop', planAsks.length + ' ' + words(btn().outerHTML));
+  w.state.responseStyle = 'balanced'; w.state.mapComposerChanged(); await settle(); await releasePlans();
+  ok(!btn().hasAttribute('disabled'), 'F1: a new key after the failure asks again and lands');
+  // F2: an answer lands in this conversation (the same selection, the same text)
+  const asked = planAsks.length;
+  const ta = w.doc.getElementById('chat-input');
+  w.state.sending = true;
+  w.state.thread.push({ role: 'user', content: ta.value });
+  w.paint();
+  ok(planAsks.length === asked && w.state.mapPinned() && w.state.mapPinned().pinned, 'F2: while the turn is in flight its question is not counted (no plan asked mid-send)');
+  w.state.sending = false;
+  w.state.thread.push({ role: 'assistant', content: 'An answer [source: entities/eniac.md].', citations: ['entities/eniac.md'] });
+  w.paint();
+  const held = w.state.mapPinned();
+  ok(held && held.blocked === true && held.state === 'checking', '★ F2: after an answer landed the pre-answer plan never prices or sends (the send is held, "checking")', JSON.stringify(held));
+  await settle();
+  ok(planAsks.length === asked + 1, '★ F2: …and the plan is asked again for the longer conversation (by the repaint, no input event)', planAsks.length - asked);
+  await releasePlans();
+  ok(w.state.mapPinned() && w.state.mapPinned().pinned && !btn().hasAttribute('disabled'), 'F2: the new plan lands: ready');
+  // Ask again (views/chat.js reaskMessage): the text set without an input event, the plan asked AT ONCE
+  w.state.thread.push({ role: 'user', content: 'x' }, { role: 'assistant', content: 'y' });
+  ta.value = QUESTION;
+  const before = planAsks.length;
+  const p = w.state.mapPlanNow();
+  await flush();
+  ok(planAsks.length === before + 1 && planAsks[planAsks.length - 1].message === QUESTION, '★ F1: Ask again\'s mapPlanNow asks the plan for the composer\'s text at once', planAsks.length - before);
+  await releasePlans();
+  ok((await p) === true && w.state.mapPinned().pinned, '★ F1: …and resolves ready, so the re-ask sends (pinned)');
+  ok((await w.state.mapPlanNow()) === true && planAsks.length === before + 1, 'F1: with the plan already in, mapPlanNow asks nothing and is ready');
+  w.ctl.destroy();
 }
 
 // ═════════════════════════════════════════════════════════════════════════
