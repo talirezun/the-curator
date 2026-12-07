@@ -855,6 +855,56 @@ export function placeKitTip(panel, vw) {
   return Math.round(shift);
 }
 
+/**
+ * Amendment 6 (Ask, 2026-12-06): `data-tip-bound` — an OPT-IN on a box (Ask's
+ * head). A kit-tip opened inside it is a compact bubble kept INSIDE that box
+ * (under its ⓘ, never past the box's edges, its width capped to the box less
+ * both margins), with its name as a small title and a visible ✕ that closes it
+ * (focus back on the ⓘ, as Escape does). Pure over the elements it is given,
+ * so a suite can drive it with stand-ins. Without the attribute nothing here
+ * runs: every other ⓘ is byte-identical.
+ * @returns {{left:number,width:number}|null} the panel's offset from its anchor and width
+ */
+export function bindTipToBox(panel, box, margin) {
+  const m = Number.isFinite(margin) ? margin : KIT_TIP_MARGIN;
+  const anchor = panel && panel.parentElement;
+  if (!anchor || !box || typeof anchor.getBoundingClientRect !== 'function' || typeof box.getBoundingClientRect !== 'function' || !panel.style) return null;
+  const a = anchor.getBoundingClientRect();
+  const b = box.getBoundingClientRect();
+  if (!(b.width > 0)) return null;
+  const w = Math.round(Math.max(160, Math.min(380, b.width - 2 * m)));
+  let left = a.left - 8;
+  left = Math.min(left, b.right - m - w);
+  left = Math.max(left, b.left + m);
+  panel.style.width = w + 'px';
+  panel.style.maxWidth = w + 'px';
+  panel.style.left = Math.round(left - a.left) + 'px';
+  panel.setAttribute('data-tip-boxed', '');
+  if (typeof panel.querySelector === 'function' && !panel.querySelector('[data-tx-close]') && typeof document !== 'undefined') {
+    const head = document.createElement('div');
+    head.className = 'tx-vh-boxhead';
+    const t = document.createElement('p');
+    t.className = 'tx-vh-boxtitle';
+    t.textContent = panel.getAttribute('aria-label') || '';
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'tx-vh-close';
+    x.setAttribute('data-tx-close', '');
+    x.setAttribute('aria-label', 'Close');
+    x.setAttribute('title', 'Close');
+    x.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    head.appendChild(t);
+    head.appendChild(x);
+    panel.insertBefore(head, panel.firstChild);
+  }
+  return { left: Math.round(left - a.left), width: w };
+}
+function unbindTip(panel) {
+  if (!panel || !panel.hasAttribute || !panel.hasAttribute('data-tip-boxed')) return;
+  panel.removeAttribute('data-tip-boxed');
+  panel.style.width = ''; panel.style.maxWidth = ''; panel.style.left = '';
+}
+
 // ── The info affordance's behaviour: ONE delegated listener, installed once ──
 //
 // Guarded on `typeof document` so importing this module in Node — which every
@@ -869,7 +919,7 @@ function wireInfoToggles() {
 
   const close = (btn) => {
     const panel = panelFor(btn);
-    if (panel) { panel.hidden = true; panel.removeAttribute('data-tx-entering'); unpinTip(panel); }
+    if (panel) { panel.hidden = true; panel.removeAttribute('data-tx-entering'); unpinTip(panel); unbindTip(panel); }
     btn.setAttribute('aria-expanded', 'false');
   };
 
@@ -877,6 +927,14 @@ function wireInfoToggles() {
     Array.prototype.slice.call(document.querySelectorAll('[data-tx-info][aria-expanded="true"]'));
 
   document.addEventListener('click', (e) => {
+    // A boxed bubble's ✕ (data-tip-bound): close it, focus back on its ⓘ.
+    const x = e.target && e.target.closest ? e.target.closest('[data-tx-close]') : null;
+    if (x) {
+      const panel = x.closest('[role="group"]');
+      const owner = panel && panel.id ? Array.prototype.find.call(document.querySelectorAll('[data-tx-info]'), (b) => b.getAttribute('data-tx-info') === panel.id) || null : null;
+      if (owner) { close(owner); if (typeof owner.focus === 'function') owner.focus(); }
+      return;
+    }
     const btn = e.target && e.target.closest ? e.target.closest('[data-tx-info]') : null;
     if (btn) {
       const panel = panelFor(btn);
@@ -896,7 +954,10 @@ function wireInfoToggles() {
       btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
       if (willOpen) placeKitTip(panel, document.documentElement ? document.documentElement.clientWidth : 0);
       // Re-audit R7: inside a sideways-scrolling box, the panel floats in the window's layer.
-      if (willOpen && btn.closest('[data-tip-fixed]')) {
+      // Amendment 6: inside a `data-tip-bound` box, the bubble stays in that box.
+      const box = willOpen && btn.closest('[data-tip-bound]');
+      if (box) bindTipToBox(panel, box);
+      else if (willOpen && btn.closest('[data-tip-fixed]')) {
         pinTipFixed(btn, panel, document.documentElement ? document.documentElement.clientWidth : 0, typeof innerHeight === 'number' ? innerHeight : 0);
       } else if (!willOpen) unpinTip(panel);
       return;

@@ -55,6 +55,8 @@ import { ageWordsFor, tickAges } from '../src/public/next/shared/age-ticker.js';
 // v4.5.0 (CONTRACT-chat-v4): the head is the kit's page anatomy, drawn by
 // views/chat/page.js from views/chat/model.js; the old meta line is gone.
 import * as CHATPAGE from '../src/public/next/views/chat/page.js';
+import * as BTN_A6 from '../src/public/next/shared/button.js';
+import * as SAVE_A6 from '../src/public/next/views/chat/save-menu.js';
 import * as CHATMODEL from '../src/public/next/views/chat/model.js';
 import { fmtTokens } from '../src/public/next/shared/format.js';
 import { isGone } from './test-helpers/chat-gone.js';
@@ -227,6 +229,7 @@ function render(over = {}, pro = false) {
     extractFunction(chatSrc, 'chatHeadTitle') + '\n' +
     extractFunction(chatSrc, 'lastAnswerProject') + '\n' +
     extractFunction(chatSrc, 'chatHeadSentence') + '\n' +
+    extractFunction(chatSrc, 'questionLineFor') + '\n' +
     extractFunction(chatSrc, 'chatHeadModel') + '\n' +
     extractFunction(chatSrc, 'renderMain') + '\n' +
     'return { renderMain, compileControlHtml, compileCaptionText, chatHeadModel, chatHeadTitle, chatHeadSentence };';
@@ -237,6 +240,7 @@ function render(over = {}, pro = false) {
     'startCompile', 'reportAsyncActionFailure', 'onThreadCitationClick',
     'identitySlotClass', 'ageWordsFor', 'explainerHtml',
     'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens',
+    'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts',
     src,
   )(
     { getElementById: () => null, querySelectorAll: () => [] },
@@ -250,6 +254,7 @@ function render(over = {}, pro = false) {
     () => {}, () => {}, () => {},
     identitySlotClass, ageWordsFor, explainerHtml,
     () => pro, CHATPAGE.chatHeadHtml, CHATMODEL.proHeadSentence, fmtTokens,
+    CHATMODEL.proHeadLine, BTN_A6.infoTip, SAVE_A6.saveTriggerHtml, null, null, () => {},
   );
   api.renderMain(1);
   return { state, api, html: captured.html, tree: parseTree(captured.html || '') };
@@ -297,6 +302,14 @@ function picker(over = {}) {
   return { state, api, calls };
 }
 
+/** Amendment 6: Save ▾ is the kit's button, found by its id. */
+function findById(t, id) {
+  if (!t) return null;
+  if (t.attrs && t.attrs.id === id) return t;
+  for (const c of t.children || []) { const f = findById(c, id); if (f) return f; }
+  return null;
+}
+
 // ═════════════════════════════════════════════════════════════════════════
 section('§0 — Harness self-check');
 // ═════════════════════════════════════════════════════════════════════════
@@ -336,34 +349,42 @@ section('§1 — The head on the kit: the domain, the title, Save to wiki; Pro\'
   const kickerHtml = r.html.slice(r.html.indexOf('class="kit-op-kicker"'), r.html.indexOf('class="kit-op-title"'));
   ok(r.html.includes('class="kit-op-kicker"') && /cur-sb-dot cur-sb-dot-7"/.test(kickerHtml) && /Articles/.test(kickerHtml),
     '★ the domain is named in words beside its identity dot (its RECORDED slot, 7)');
-  const btn = findByClass(r.tree, 'chat-compile-pill');
-  ok(!!btn && ancestorClasses(btn).includes('kit-op-acts'), '★ Save to wiki is the head\'s ONE action');
-  ok(/>Save to wiki</.test(r.html), '…and it says "Save to wiki" (v4.5.0; was "Compile to Wiki")');
+  const btn = findById(r.tree, 'chat-compile-btn');
+  // Amendment 6 (ASK-2): retired by name — "…and it says "Save to wiki"
+  // (v4.5.0; was "Compile to Wiki")" and the two `chat-compile-pill` pins: the
+  // head's Save is "Save ▾", a kit secondary that opens views/chat/save-menu.js.
+  ok(!!btn && ancestorClasses(btn).includes('kit-op-acts') && btn.attrs['data-kit-btn'] === 'secondary', '★ Save ▾ is in the head\'s actions, a kit secondary button');
+  ok(/<span id="chat-compile-btn-label">Save<\/span><\/button>/.test(r.html) && /aria-haspopup="true"/.test(r.html) && !/chat-compile-pill|btn-ai/.test(r.html), '…and it says "Save" and opens its menu (no .btn-ai pill)');
   ok(!findByClass(head, 'kit-op-status'), '★ Simple: no status sentence — the title and the domain say where you are');
   // The page ⓘ's panel (hidden until pressed; v4.5.0 fix round, audit minor 5)
   // explains Chat in general words — it is left out of this check.
   ok(!/question|started|conversation conv/.test(r.html.slice(r.html.indexOf('chp-head'), r.html.indexOf('chat-thread'))
     .replace(/<span class="chat-compile-caption visually-hidden"[^>]*>[^<]*<\/span>/, '')
-    .replace(/<div class="tx-vh-panel" id="chat-page-info"[\s\S]*?<\/div><div class="chp-head-line"/, '<div class="chp-head-line"')),
+    .replace(/<div class="tx-vh-panel" id="chat-page-info"[\s\S]*?<\/div><\/span>/, '')
+    .replace(/<p class="chp-qline"[\s\S]*?<\/p>/, '')),
     '…so no counts, no age, no id in Simple\'s head');
 
   const p = render({}, true);
   const status = findByClass(p.tree, 'kit-op-status');
   ok(!!status, '★ Pro: ONE status sentence under the title');
-  ok(/1 question and 1 answer/.test(status.text), 'it carries the thread\'s real counts (in a sentence: v4.5.0 fix round, audit minor 6)');
+  // Amendment 6 (ASK-14): Pro's ONE meta line in plain words. Retired by name:
+  // "it carries the thread's real counts (in a sentence…)", "…and the
+  // conversation's short id" (the id is the drawer's) and "the pages the last
+  // answer READ are said" (the read row and the map say it).
+  ok(/^1 question · /.test(status.text), 'it carries the thread\'s real question count', status.text);
   ok(/started /.test(status.text), '…when the conversation STARTED (never read as last use)');
-  ok(/\(id conv…\)/.test(status.text), '…and the conversation\'s short id (about this conversation)');
-  ok(/tokens of conversation go with the next question/.test(status.text), '…and the token estimate of what the next question carries');
+  ok(!/\(id |conv…/.test(status.text), '…and no conversation id');
+  ok(/about [^·]+ tokens of this chat go with your next question$/.test(status.text), '…and the token estimate of what the next question carries');
   const withProj = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', project: 'curator' }] }, true);
   ok(/project curator/.test(findByClass(withProj.tree, 'kit-op-status').text), '★ the LAST answer\'s recorded project is named');
   const oldMsg = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }], activeProject: 'curator' }, true);
   ok(!/project curator/.test(findByClass(oldMsg.tree, 'kit-op-status').text), '★ an answer from before v3.72 (no `project` key) names none — never guessed from the pin');
   const readMsg = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', read: { pages: 23 } }] }, true);
-  ok(/the last answer read 23 pages/.test(findByClass(readMsg.tree, 'kit-op-status').text), 'the pages the last answer READ are said, from its own record');
+  ok(!/23 pages|last answer read/.test(findByClass(readMsg.tree, 'kit-op-status').text), 'the head no longer repeats the pages the last answer read (the read row says it)');
 
   const fresh = render({ activeConversationId: null, thread: [] });
   eq(findByClass(fresh.tree, 'kit-op-title').text, 'New chat', 'a new chat is titled "New chat"');
-  ok(!findByClass(fresh.tree, 'chat-compile-pill'), '…with no Save to wiki (nothing to save yet)');
+  ok(!findById(fresh.tree, 'chat-compile-btn'), '…with no Save to wiki (nothing to save yet)');
   ok(!findByClass(render({ activeConversationId: null, thread: [] }, true).tree, 'kit-op-status'), '…and Pro has no sentence for an empty new chat');
 
   const unlisted = render({ conversations: [], thread: [{ role: 'user', content: 'x'.repeat(70) }] });
@@ -382,7 +403,7 @@ section('§2 — THE DOM PATH: no count can be read as Save to wiki\'s caption')
 {
   for (const pro of [false, true]) {
     const r = render({}, pro);
-    const btn = findByClass(r.tree, 'chat-compile-pill');
+    const btn = findById(r.tree, 'chat-compile-btn');
     const acts = findByClass(r.tree, 'kit-op-acts');
     const sibs = siblingClasses(btn);
     ok(sibs.every((c) => c === 'chat-compile-caption' || c === 'visually-hidden'),
@@ -410,11 +431,14 @@ section('§3 — Save to wiki\'s caption: the real counts, and the button\'s des
   ok(!!cap && cap.classes.includes('visually-hidden') && cap.attrs.id === 'chat-compile-caption',
     'the caption is visually hidden…');
   ok(/aria-describedby="chat-compile-caption"/.test(r.html), '★ …and it IS the button\'s description, so it is not lost — in Simple too');
+  // Amendment 6 (ASK-2): retired by name — "with no key, the button is
+  // described by the no-key line instead" and "★ the no-key run line is under
+  // the head in Simple". Save ▾ stays pressable with no key (Copy as Markdown
+  // is free); the key line is said INSIDE its menu, in both modes
+  // (scripts/test-ask-save-menu.js).
   const noKey = render({ compileKeyAttrs: ' disabled aria-disabled="true" aria-describedby="chat-compile-runline"', compileKeyLineHtml: '<p class="ai-run" id="chat-compile-runline">No key</p>' });
-  ok(!/aria-describedby="chat-compile-caption"/.test(noKey.html) && /aria-describedby="chat-compile-runline"/.test(noKey.html),
-    'with no key, the button is described by the no-key line instead — ONE describedby, never two');
-  ok(/id="chat-compile-keyline-host"><p class="ai-run" id="chat-compile-runline">No key<\/p>/.test(noKey.html),
-    '★ the no-key run line is under the head in Simple (never Pro-only)');
+  ok(/aria-describedby="chat-compile-caption"/.test(noKey.html) && !/id="chat-compile-btn"[^>]*\sdisabled/.test(noKey.html) && !/chat-compile-runline">No key/.test(noKey.html),
+    'with no key, Save ▾ is still pressable and described by its caption; the key line waits in its menu');
   const none = render({ thread: [{ role: 'user', content: 'a' }] });
   ok(/no answers yet/.test(none.api.compileCaptionText()), '"0 answers" reads "no answers yet"');
 }
@@ -429,7 +453,7 @@ section('§3b — the head\'s facts TICK with the thread, and nothing repaints')
     conversations: [{ id: 'conv-1', domain: 'articles', title: 'T', createdAt: '2026-09-25T08:00:00.000Z' }],
     thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }],
   };
-  const title = { textContent: 'T' };
+  const title = { textContent: 'T', setAttribute() {} };
   const status = { textContent: 'OLD', removed: 0, remove() { this.removed++; } };
   const cap = { textContent: 'OLD' };
   const head = { querySelector: (sel) => (sel === '.kit-op-title' ? title : sel === '.kit-op-status' ? status : sel === '.kit-op-head' ? {} : null) };
@@ -438,14 +462,16 @@ section('§3b — the head\'s facts TICK with the thread, and nothing repaints')
   const doc = { getElementById: (id) => (id === 'chat-head' ? head : id === 'chat-compile-caption' ? cap : null) };
   const api = new Function('document', 'state', 'escapeHtml', 'identitySlotClass', 'ageWordsFor', 'renderMain',
     'isPro', 'proHeadSentence', 'fmtTokens', 'PROMPT_HISTORY_MESSAGES', 'COMPILE_MIN_USER_MESSAGES', 'icon',
-    ['activeConversationRow', 'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'chatHeadModel', 'renderCompileButtonHtml',
-      'compileControlHtml', 'compileTurnCounts', 'compileCaptionText', 'refreshCompileCaption', 'patchChatHead']
+    'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'qlineHtml',
+    ['activeConversationRow', 'chatHeadTitle', 'lastAnswerProject', 'chatHeadSentence', 'questionLineFor', 'chatHeadModel', 'renderCompileButtonHtml',
+      'compileControlHtml', 'compileTurnCounts', 'compileCaptionText', 'refreshCompileCaption', 'patchQline', 'patchChatHead']
       .map((n) => extractFunction(chatSrc, n)).join('\n') + '\nreturn { patchChatHead };',
   )(doc, Object.assign(state, { compileKeyAttrs: '' }), escapeHtmlStub, identitySlotClass, ageWordsFor, () => { renders++; },
-    () => pro, CHATMODEL.proHeadSentence, fmtTokens, 20, 1, () => '');
+    () => pro, CHATMODEL.proHeadSentence, fmtTokens, 20, 1, () => '',
+    CHATMODEL.proHeadLine, BTN_A6.infoTip, SAVE_A6.saveTriggerHtml, null, CHATPAGE.qlineHtml);
   state.thread.push({ role: 'user', content: 'q2' }, { role: 'assistant', content: 'a2', project: 'curator' });
   api.patchChatHead();
-  ok(/2 questions and 2 answers/.test(status.textContent), '★ Pro: the sentence states the new counts');
+  ok(/^2 questions · /.test(status.textContent), '★ Pro: the meta line states the new count', status.textContent);
   ok(/project curator/.test(status.textContent), '…and the project the new answer recorded');
   ok(/2 questions and 2 answers/.test(cap.textContent), '…and the caption agrees with it');
   eq(renders, 0, '★ by targeted writes — the head (and Save to wiki\'s focus) is never repainted');
@@ -514,10 +540,13 @@ section('§6 — the populated head has its ⓘ, laid OVER the thread (never pus
   const headHtml = r.html.slice(r.html.indexOf('chp-head'), r.html.indexOf('chat-thread'));
   ok(/id="chat-page-info-btn"[^>]*aria-controls="chat-page-info"/.test(headHtml) && /class="tx-vh-panel" id="chat-page-info"[^>]*hidden/.test(headHtml),
     '★ the kit head draws the page ⓘ and its (hidden) panel, in Simple too');
-  const pageCss = readFileSync(path.join(ROOT, 'src/public/next/views/chat/chat-page.css'), 'utf8');
-  const rule = (/#chat-page-info\s*\{([^}]*)\}/.exec(pageCss) || [])[1] || '';
-  ok(/position:\s*absolute/.test(rule) && /top:/.test(rule) && /z-index/.test(rule),
-    '★ …and the panel is laid over the thread, so opening it pushes nothing (M2)');
+  // Amendment 6 (ASK-15): retired by name — the `chat-page-info` panel pin
+  // ("★ …and the panel is laid over the thread…" by an id rule in
+  // chat-page.css). The ⓘ is the kit toggletip now: its panel floats in its
+  // kit-tip anchor (shared/button.css), kept in the column by
+  // shared/text.js bindTipToBox (`data-tip-bound` on the head).
+  ok(/<span class="kit-tip"><button[^>]*id="chat-page-info-btn"/.test(headHtml) && /class="chp-head"[^>]*data-tip-bound/.test(r.html),
+    '★ …and the panel floats in the kit toggletip, kept inside the column (data-tip-bound), so opening it pushes nothing (M2)');
   const boot = render({ booted: false, domains: [] });
   ok(/id="tx-vh-info-chat-boot"/.test(boot.html), 'CONTROL: the loading header keeps the page ⓘ');
 }
@@ -554,7 +583,9 @@ section('§8 — The PROJECT control\'s three states, and its dropped handle');
 {
   const html = (over) => picker(over).api.projectPickerHtml();
   ok(/Reading projects…/.test(html({ projectsState: 'loading', projectRows: [] })), 'NOT ASKED YET: "Reading projects…"');
-  ok(/>No projects yet</.test(html({ projectsState: 'ready', projectRows: [] })), 'NONE: said as a fact');
+  // Amendment 6 (ASK-10, owner Q5): retired by name — "NONE: said as a fact".
+  // With no projects, the composer draws no project control at all.
+  ok(html({ projectsState: 'ready', projectRows: [] }) === '', 'NONE: no "No projects yet" pill — nothing to choose');
   ok(/Projects could not be read\./.test(html({ projectsState: 'error', projectRows: [] })), 'FAILED: said as a failure, never as "none"');
   const p = picker();
   const ready = p.api.projectPickerHtml();

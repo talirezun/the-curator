@@ -62,6 +62,7 @@
  * the real thread renderer against a DOM rather than reading it as text.
  */
 
+import { loadAnswerModules } from './test-helpers/answer-modules.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -125,18 +126,9 @@ function escapeHtmlStub(s) {
    themselves, so it runs shared/answer.js over shared/markdown.js — loaded
    from their sources (markdown.js imports app.js for one icon, stubbed), the
    loader scripts/test-next-answer.js uses. */
-const ANSWER = (() => {
-  const md = readFileSync(path.join(ROOT, 'src/public/next/shared/markdown.js'), 'utf8');
-  const mdImp = /^import\s+\{\s*icon\s*\}\s+from\s+'\.\.\/app\.js';\s*$/m;
-  if (!mdImp.test(md)) throw new Error('markdown.js import changed — update this loader');
-  const MD = new Function('icon', md.replace(mdImp, '').replace(/^export\s+/gm, '') +
-    '\nreturn { renderMarkdown, escHtml, splitCitationParts };')(() => '<svg data-icon="dot"></svg>');
-  const an = readFileSync(path.join(ROOT, 'src/public/next/shared/answer.js'), 'utf8');
-  const anImp = /^import\s+\{\s*renderMarkdown,\s*escHtml,\s*splitCitationParts\s*\}\s+from\s+'\.\/markdown\.js';\s*$/m;
-  if (!anImp.test(an)) throw new Error('answer.js import changed — update this loader');
-  return new Function('renderMarkdown', 'escHtml', 'splitCitationParts', an.replace(anImp, '').replace(/^export\s+/gm, '') +
-    '\nreturn { renderAnswer, sourcesHtml, sourceByNumber };')(MD.renderMarkdown, MD.escHtml, MD.splitCitationParts);
-})();
+// Amendment 6: shared/answer.js imports the kit table — the real module loads
+// through H's resolve hook (test-helpers/answer-modules.js).
+const ANSWER = (await loadAnswerModules()).A;
 
 const summarySrc = readFileSync(path.join(ROOT, 'src/public/next/shared/model-summary.js'), 'utf8');
 const formatDurationMs = new Function(
@@ -817,7 +809,7 @@ section('§7  CITATIONS ARE WIRED ON THE TERMINAL FRAME ONLY');
   });
   r.doc._ensure('chat-thread'); r.doc._ensure('main');
   r.api.renderThreadOnly(1);
-  ok(/class="answer-sources"/.test(r.doc.getElementById('chat-thread').innerHTML),
+  ok(/class="answer-sources[\s"]/.test(r.doc.getElementById('chat-thread').innerHTML),
     'and its Sources list is rendered on the terminal frame');
 }
 
@@ -855,14 +847,17 @@ section('§8  NUMBERED CITATIONS + ONE SOURCES LIST (v3.72.0, M4)');
   s.doc._ensure('chat-thread'); s.doc._ensure('main');
   s.api.renderThreadOnly(1);
   const html = s.doc.getElementById('chat-thread').innerHTML;
-  const labels = [...html.matchAll(/<span class="page-chip-label">([^<]*)<\/span>/g)].map(m => m[1]);
+  // Amendment 6 (ASK-4): one-line rows on the kit table, by title
+  const labels = [...html.matchAll(/<span class="answer-src-title"[^>]*>([^<]*)<\/span>/g)].map(m => m[1]);
   ok(JSON.stringify(labels) === JSON.stringify(['International Energy Agency', 'Water Footprint',
     'The Energy and Water Footprint of Generative AI']),
     `★ ONE Sources list: titles in first-appearance order, the unmapped page humanised (got ${JSON.stringify(labels)})`);
   const face = html.replace(/<span class="visually-hidden">[^<]*<\/span>/g, '').replace(/<[^>]*>/g, '');
   // v4.5.0 (D6): Pro SHOWS each source's type and path on its chip (this
   // render is Pro); Simple keeps the face to titles — rendered below.
-  ok(/class="page-chip-meta">entity/.test(html) && /entities\/iea\.md/.test(face), 'Pro: each chip shows its page type and path');
+  // Retired by name (Amendment 6, ASK-4): "Pro: each chip shows its page type
+  // and path" — Pro shows the kind as a column; no path is on the face.
+  ok(/class="answer-src-kind">entity</.test(html) && !/entities\/iea\.md/.test(face), 'Pro: each row shows its kind as a column, and no path on the face');
   const sim = makeSandbox({ pro: false, realChips: true, sending: false, thread: s.state.thread });
   sim.doc._ensure('chat-thread'); sim.doc._ensure('main');
   sim.api.renderThreadOnly(1);
@@ -870,7 +865,7 @@ section('§8  NUMBERED CITATIONS + ONE SOURCES LIST (v3.72.0, M4)');
   ok(!/\.md/.test(simFace), '★ Simple: NO raw path is on the answer\'s face (the path stays for screen readers)');
   ok(!/chat-cite-row|chat-cite-chip|data-cite="/.test(html),
     '★ the title-chip row that repeated every citation is gone');
-  const types = [...html.matchAll(/class="page-chip page-chip-([a-z]+)"/g)].map(m => m[1]);
+  const types = [...html.matchAll(/<span class="visually-hidden">, ([a-z]+) page/g)].map(m => m[1]);
   ok(JSON.stringify(types) === '["entity","concept","summary"]', '★ each chip\'s type comes from its path\'s folder');
   ok((html.match(/data-cite-n="/g) || []).length === 2, 'the inline [source: a, b] became TWO numbered markers');
   ok(/data-msg-index="1"/.test(html), 'the answer carries its message index, which the one delegated click resolves against');
@@ -904,7 +899,7 @@ section('§8  NUMBERED CITATIONS + ONE SOURCES LIST (v3.72.0, M4)');
   s.doc._ensure('chat-thread'); s.doc._ensure('main');
   s.api.renderThreadOnly(1);
   const html = s.doc.getElementById('chat-thread').innerHTML;
-  ok(/<span class="page-chip-label">Tali Rezun<\/span>/.test(html),
+  ok(/<span class="answer-src-title"[^>]*>Tali Rezun<\/span>/.test(html),
     '★ a pre-v3.46.0 message with NO citationTitles renders a humanised label, never a crash and never a path');
 
   const s3 = makeSandbox({

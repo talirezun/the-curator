@@ -818,8 +818,14 @@ section('7. The gate — cancel spends nothing, and a refusal never opens a dial
   }
 
   // ── THE CLICK HANDLER GOES THROUGH THE GATE ──────────────────────────────
-  ok(/getElementById\('chat-compile-btn'\)\?\.addEventListener\('click', \(\) => startCompile\(\)/.test(chatCode),
-    'the Compile button\'s click handler calls startCompile, not runCompile');
+  // Amendment 6 (ASK-2/ASK-3, owner Q1): retired by name — "the Compile
+  // button's click handler calls startCompile, not runCompile". Save ▾'s
+  // menu carries each shape's price ON its button (no confirm); only a shape
+  // with NO readable estimate goes through this estimate-then-confirm gate
+  // (askFirst → startCompile(shape)), and a priced press never reaches
+  // runCompile without its price on screen.
+  ok(/askFirst: \(shape\) => \{[\s\S]{0,200}startCompile\(shape\)/.test(chatCode) && !/addEventListener\('click', \(\) => runCompile/.test(chatCode),
+    'Save ▾\'s cost-unknown press goes through startCompile (the confirm that says the cost is unknown), never runCompile directly');
   ok(!/addEventListener\('click', \(\) => runCompile\(\)/.test(chatCode),
     'and runCompile is not wired to any click handler — the paid path is unreachable without the gate');
 }

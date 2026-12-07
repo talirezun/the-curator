@@ -45,6 +45,14 @@
  *                   (`strip`) and before the tabs.
  *   after           TRUSTED HTML: the record band and the quiet line, after
  *                   the body.
+ *
+ *   ── Amendment 6 (Ask, 2026-12-06) — an opt-in, byte-identical without it ──
+ *   stack           'container': the head follows its CONTAINER's width (the
+ *                   nearest `container-type: inline-size` ancestor), not the
+ *                   window — under 640 px the actions share the kicker's row
+ *                   and the title takes the full width, at most two lines;
+ *                   wider, the title is one line with an ellipsis beside the
+ *                   actions. `kit-op-cq` on the article (object-page.css).
  * The TRUSTED fields follow shared/section.js's contract: they are markup the
  * view composed from kit parts, never text a user or a provider typed.
  *
@@ -76,7 +84,8 @@ export function objectPage(o) {
   const brain = opts.brain === 'you' || opts.brain === 'team' || opts.brain === 'agents' ? opts.brain : '';
   const kickerHtml = typeof opts.kickerHtml === 'string' && opts.kickerHtml ? opts.kickerHtml : '';
   const info = typeof opts.titleInfo === 'string' ? opts.titleInfo : '';
-  return '<article class="kit-op' + (brain ? ' kit-op-v2' : '') + '"' + (brain ? ' data-brain="' + brain + '"' : '') + '>' +
+  const cq = opts.stack === 'container';
+  return '<article class="kit-op' + (brain ? ' kit-op-v2' : '') + (cq ? ' kit-op-cq' : '') + '"' + (brain ? ' data-brain="' + brain + '"' : '') + '>' +
       '<header class="kit-op-head">' +
         '<div class="kit-op-titles">' +
           (kickerHtml ? kickerHtml : kicker || dot
@@ -89,7 +98,7 @@ export function objectPage(o) {
           // dot has no kicker line to sit in, so it leads the title row.
           (info || (kickerHtml && dot)
             ? '<div class="kit-op-title-row">' + (kickerHtml && dot ? '<span class="cur-sb-dot ' + dot + '" aria-hidden="true"></span>' : '') +
-              '<h1 class="kit-op-title">' + escapeHtml(title) + '</h1>' + info + '</div>'
+              '<h1 class="kit-op-title"' + (cq ? ' title="' + escapeHtml(title) + '"' : '') + '>' + escapeHtml(title) + '</h1>' + info + '</div>'
             : '<h1 class="kit-op-title">' + escapeHtml(title) + '</h1>') +
         '</div>' +
         (acts ? '<div class="kit-op-acts">' + acts + '</div>' : '') +

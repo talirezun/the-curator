@@ -449,10 +449,12 @@ const RATE_MSG = T.buildRateLimitMessage('OpenRouter', 'openrouter', 30);
     'no alert icon — the v3.13.2 rule: state the fact, do not decorate it');
 
   // THE WAY FORWARD. v3.18.0's control, reused rather than reinvented.
-  ok(/data-reask="1"/.test(html),
+  // Amendment 6: the action row is H's kit buttons (`data-ans-reask`); a
+  // failed turn has Ask again… only.
+  ok(/data-ans-reask="1"/.test(html),
     'the failed turn offers "ask again with another model", pointed at its own index');
-  // v4.5.0: one name per thing — "Ask again" on a failure and on an answer (the dialog it opens picks the model).
-  ok(/>Ask again</.test(html), '…with the same wording a successful answer uses ("Ask again")');
+  // v4.5.0: one name per thing — "Ask again…" on a failure and on an answer (the dialog it opens picks the model).
+  ok(/>Ask again…</.test(html) && !/data-ans-copy="1"/.test(html), '…with the same wording a successful answer uses ("Ask again…"), and no Copy');
 
   // The provider's own message still reaches the user in full — the fix is
   // presentation, never truncation. A cut-off remedy link is worse than none.

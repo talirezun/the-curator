@@ -896,6 +896,11 @@ section('§4 Chat: the first paint lands at the bottom; the open thread is kept'
     function createLoadingGate() { return { begin() {}, cancel() {} }; }
     // Constellation (package C): the Map beside Ask's controller, inert here.
     function createMapController() { return { load() {} }; }
+    // Amendment 6: Save ▾, the split's grip and the view's delegated presses, inert here.
+    function createSaveMenu() { return { onKey() { return false; }, onClick() {}, close() {}, paint() {}, reset() {} }; }
+    function mountSplit() { return { destroy() {}, reapply() {} }; }
+    function onAskViewClick() {} function onThreadScrollForQline() {}
+    let saveMenu = null; let split = null; let viewClickHandler = null; let mainScrollHandler = null; let measureObserver = null;
     function renderShell() { at.push(lastRenderedConvId); }
     function boot() { return Promise.resolve(); } function settleGate(g, f) { f(); }
     function reportAsyncMountFailure() {} function isCurrentMount() { return true; }

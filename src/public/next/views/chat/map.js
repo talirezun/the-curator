@@ -51,8 +51,8 @@
 // in one of two shapes, each priced (the EXISTING compile, deps.keepCompile),
 // Save this view (PUT …/views, free) and Copy as Markdown (free, here).
 
-import { mapButtonHtml, mapHeadHtml, mapPanelHtml, mapFailedHtml, alsoReadHtml, mapConnectPanelHtml,
-  selectionTopHtml, selectionSuggestHtml, selectionLineHtml, userChipHtml, keepMenuHtml, keepOutcomeHtml } from './page.js';
+import { mapButtonHtml, mapHeadHtml, mapPanelHtml, hideListButtonHtml, panelFootHtml, mapFailedHtml, mapConnectPanelHtml,
+  selectionTopHtml, selectionSuggestHtml, selectionLineHtml, userChipHtml, keepOutcomeHtml } from './page.js';
 import * as SM from './selection-model.js';
 import * as KM from './keep-model.js';
 import * as W from '../../shared/constellation/model.js';
@@ -159,6 +159,8 @@ export function createMapController(deps) {
   let view = 'answer';
   const cx = { from: null, to: null, state: 'pick', result: null, freeOpen: false, seq: 0 };
   let tierReason = null;
+  // ASK-13: the full-screen panel's "Hide list" (a tab "Sources · 8" brings it back)
+  let listHidden = false;
   let lastHeadHtml = '';
   let unwireSeg = null;
   const layouts = new Map();        // domain → layout | null (not ready / none)
@@ -389,96 +391,24 @@ export function createMapController(deps) {
   const viewNow = () => layerView(layers && layers.on);
 
   // ── KEEP YOUR RESEARCH (CN-26) ───────────────────────────────────────────
-  const keep = { open: false, shape: 'research-page', est: {}, estSeq: 0, status: '', note: '', busy: false };
+  const keep = { pending: null };
   const keepCards = new Map(); // card key → its outcome (repainted on every thread paint: Pro, "on the map now")
   let keepSeq = 0;
   const mirrorNow = () => { const r = domainRow(domainNow()); return !!(r && r.readonly === true); };
   const viewsNow = () => { const v = state.conversationViews; return v && v.id === state.activeConversationId && Array.isArray(v.views) ? v.views : []; };
-  function keepEstimate() {
-    const conv = state.activeConversationId;
-    const dom = domainNow();
-    if (!conv || !dom) { keep.est = {}; return; }
-    const mine = ++keep.estSeq;
-    for (const shape of KM.SHAPES) {
-      keep.est[shape] = 'loading';
-      fetch('/api/compile/estimate?domain=' + encodeURIComponent(dom) + '&conversationId=' + encodeURIComponent(conv) + '&shape=' + encodeURIComponent(shape))
-        .then((r) => r.json().then((b) => (r.ok ? b : null)).catch(() => null))
-        .then((b) => { if (mine === keep.estSeq) { keep.est[shape] = b; paintKeep(); } })
-        .catch(() => { if (mine === keep.estSeq) { keep.est[shape] = null; paintKeep(); } });
-    }
-  }
   function quotedNow() { const idx = shownIndex(); return idx === null ? 0 : (lastSources.get(idx) || []).length; }
-  function keepMenuModel() {
-    const row = domainRow(domainNow());
-    const domainName = row ? (row.displayName || row.slug) : domainNow();
-    const shapes = KM.SHAPES.map((id) => {
-      const e = keep.est[id];
-      const price = e && e !== 'loading' ? KM.priceOfEstimate(e) : null;
-      let priceText = '';
-      if (e === 'loading') priceText = KM.KEEP_WORDS.estimating;
-      else if (e && e.compilable === false) priceText = '';
-      else if (price) { try { priceText = costText(price === 'free' ? { usd: 0 } : price); } catch { priceText = ''; } }
-      else priceText = KM.KEEP_WORDS.noEstimate;
-      return { id, label: KM.KEEP_WORDS.shapes[id], sub: id === 'full' ? KM.KEEP_WORDS.fullSub : KM.researchSub(quotedNow()), priceText, price, est: e };
-    });
-    const chosen = shapes.find((x) => x.id === keep.shape) || shapes[0];
-    let saveHtml = '';
-    let saveNote = '';
-    const noChat = !state.activeConversationId;
-    const refusal = chosen.est && chosen.est !== 'loading' && chosen.est.compilable === false ? (chosen.est.refusal || '') : '';
-    const busy = keep.busy || !!state.compileBusy || state.compileOwner != null;
-    try {
-      if (noChat) { saveNote = KM.KEEP_WORDS.noChat; saveHtml = button({ kind: 'primary', size: 'sm', label: KM.saveButton(domainName), id: 'chat-keep-save', disabled: true }); }
-      else if (refusal) { saveNote = refusal; saveHtml = button({ kind: 'primary', size: 'sm', label: KM.saveButton(domainName), id: 'chat-keep-save', disabled: true }); }
-      else if (chosen.est === 'loading') saveHtml = button({ kind: 'primary', size: 'sm', label: KM.KEEP_WORDS.estimating, id: 'chat-keep-save', disabled: true });
-      else if (chosen.price) saveHtml = button({ kind: 'primary', size: 'sm', label: busy ? KM.KEEP_WORDS.saving : KM.saveButton(domainName), paid: chosen.price === 'free' ? { usd: 0 } : chosen.price, id: 'chat-keep-save', disabled: busy, attrs: { 'data-never-pro': '' } });
-      else {
-        // no readable price: said in words beside the button, never "$0" (the existing compile's rule)
-        saveNote = KM.KEEP_WORDS.noEstimate;
-        saveHtml = button({ kind: 'primary', size: 'sm', label: busy ? KM.KEEP_WORDS.saving : KM.saveButton(domainName), id: 'chat-keep-save', disabled: busy, attrs: { 'data-never-pro': '' } });
-      }
-    } catch { saveHtml = ''; }
-    const canView = !noChat && !mirrorNow() && viewsNow().length < KM.MAX_VIEWS;
-    const viewNote = noChat ? '' : mirrorNow() ? KM.KEEP_WORDS.viewMirror : viewsNow().length >= KM.MAX_VIEWS ? KM.KEEP_WORDS.viewsFull : '';
-    return {
-      words: KM.KEEP_WORDS, domainName, saveSub: KM.saveSub(domainName), shape: keep.shape, shapes, saveHtml, saveNote,
-      canView, viewNote, views: viewsNow().map((v) => ({ id: String(v.id), name: String(v.name || '') })), status: keep.status,
-    };
+  /** Amendment 6 (ASK-2): Save ▾ (views/chat/save-menu.js) is the one door; it
+   *  tells the map which shape it is about to save, so the research page's
+   *  outcome card (k2) can be drawn when the compile ends. */
+  function beginKeep(shape) {
+    keep.pending = { shape, domain: domainNow(), quoted: quotedNow(), titles: settleTitles() };
   }
-  function keepHtml() { return keep.open ? keepMenuHtml(keepMenuModel()) : ''; }
-  function paintKeep() {
-    if (!el) return;
-    const had = el.querySelector('#chat-map-keep');
-    if (!keep.open) { if (had) had.remove(); return; }
-    if (had) {
-      const act = document.activeElement;
-      const focusId = act && had.contains(act) ? (act.id || (act.getAttribute('data-keep-shape') ? '[data-keep-shape="' + act.getAttribute('data-keep-shape') + '"]' : null)) : null;
-      had.outerHTML = keepHtml();
-      if (focusId) { const f = focusId.charAt(0) === '[' ? el.querySelector(focusId) : document.getElementById(focusId); if (f) f.focus({ preventScroll: true }); }
-    } else { lastHeadHtml = ''; paintHead(); }
-  }
-  function toggleKeep(on) {
-    keep.open = typeof on === 'boolean' ? on : !keep.open;
-    keep.status = '';
-    if (keep.open) keepEstimate();
-    lastHeadHtml = ''; paintHead();
-    if (keep.open) { const f = el && el.querySelector('[data-keep-shape="' + keep.shape + '"]'); if (f) f.focus({ preventScroll: true }); }
-    else { const b = document.getElementById('chat-map-keep-btn'); if (b) b.focus({ preventScroll: true }); }
-  }
-  /** Save to your wiki — the EXISTING compile, the chosen shape, priced on the button (§4). */
-  function keepSave() {
-    if (keep.busy || typeof d.keepCompile !== 'function' || !state.activeConversationId) return;
-    const m = keepMenuModel();
-    const chosen = m.shapes.find((x) => x.id === keep.shape);
-    if (!chosen || chosen.est === 'loading' || (chosen.est && chosen.est.compilable === false)) return;
-    keep.busy = true;
-    keep.pending = { shape: keep.shape, domain: domainNow(), quoted: quotedNow(), titles: settleTitles() };
-    paintKeep();
-    Promise.resolve().then(() => d.keepCompile(keep.shape)).catch(() => {}).finally(() => { keep.busy = false; keep.pending = null; keep.open = false; lastHeadHtml = ''; paintHead(); });
-  }
+  const canSaveView = () => open && !!state.activeConversationId && !mirrorNow() && viewsNow().length < KM.MAX_VIEWS;
+  const viewNote = () => (!state.activeConversationId ? '' : mirrorNow() ? KM.KEEP_WORDS.viewMirror : viewsNow().length >= KM.MAX_VIEWS ? KM.KEEP_WORDS.viewsFull : '');
   /** views/chat.js runCompile's `done`: a research page's outcome card (k2), or '' (today's card). */
   function compileDone(final) {
     const pend = keep.pending;
+    keep.pending = null;
     if (!pend || !final || typeof final !== 'object' || !final.research || typeof final.research !== 'object') return '';
     const key = 'keep-' + (++keepSeq);
     const r = final.research;
@@ -531,9 +461,10 @@ export function createMapController(deps) {
     }
   }
   // ── Save this view (CN-26.2): free, kept with the conversation (PUT …/views) ──
+  /** → Promise<string>: the outcome Save ▾ says in its menu (both modes). */
   function saveView() {
     const conv = state.activeConversationId;
-    if (!conv || mirrorNow()) return;
+    if (!conv || mirrorNow()) return Promise.resolve(mirrorNow() ? KM.KEEP_WORDS.viewMirror : '');
     const idx = shownIndex();
     const cam = stage && typeof stage.cameraState === 'function' ? (() => { try { return stage.cameraState(); } catch { return null; } })() : null;
     const view = {
@@ -544,18 +475,17 @@ export function createMapController(deps) {
       savedAt: new Date().toISOString(),
     };
     const list = KM.viewsWith(viewsNow(), view);
-    if (!list) { keep.status = KM.KEEP_WORDS.viewsFull; paintKeep(); return; }
+    if (!list) return Promise.resolve(KM.KEEP_WORDS.viewsFull);
     const dom = domainNow();
-    fetch('/api/chat/' + encodeURIComponent(dom) + '/' + encodeURIComponent(conv) + '/views', {
+    return fetch('/api/chat/' + encodeURIComponent(dom) + '/' + encodeURIComponent(conv) + '/views', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ views: list }),
     }).then((r) => r.json().then((b) => ({ ok: r.ok, status: r.status, b })).catch(() => ({ ok: false, status: r.status, b: null })))
       .then(({ ok, status, b }) => {
-        if (destroyed) return;
-        if (ok && b && Array.isArray(b.views)) { state.conversationViews = { id: conv, views: b.views }; keep.status = KM.KEEP_WORDS.viewSaved; }
-        else keep.status = status === 409 ? KM.KEEP_WORDS.viewMirror : (b && typeof b.error === 'string' && b.error) || KM.KEEP_WORDS.viewFailed;
-        paintKeep();
+        if (destroyed) return '';
+        if (ok && b && Array.isArray(b.views)) { state.conversationViews = { id: conv, views: b.views }; return KM.KEEP_WORDS.viewSaved; }
+        return status === 409 ? KM.KEEP_WORDS.viewMirror : (b && typeof b.error === 'string' && b.error) || KM.KEEP_WORDS.viewFailed;
       })
-      .catch(() => { keep.status = KM.KEEP_WORDS.viewFailed; paintKeep(); });
+      .catch(() => KM.KEEP_WORDS.viewFailed);
   }
   function uuid() {
     try { if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') return globalThis.crypto.randomUUID(); } catch { /* below */ }
@@ -566,7 +496,6 @@ export function createMapController(deps) {
   function restoreView(id) {
     const v = viewsNow().find((x) => x && String(x.id) === String(id));
     if (!v) return;
-    keep.open = false;
     if (Number.isInteger(v.answerIndex) && answerIndexes().includes(v.answerIndex)) goTo(v.answerIndex, { keepSelection: true });
     else { cleared = true; picked = null; settledKey = null; sync(); }
     const refs = (Array.isArray(v.selection) ? v.selection : []).map((x) => refOf(x)).filter(Boolean);
@@ -578,15 +507,11 @@ export function createMapController(deps) {
     lastHeadHtml = ''; paintHead();
   }
   // ── Copy as Markdown (CN-26.3): built here, from what is on screen ───────
-  function copyMarkdown() {
+  /** The conversation as Markdown, with the selection (Save ▾'s Copy as Markdown). */
+  function copyText() {
     const row = domainRow(domainNow());
-    const text = KM.copyAsMarkdown({ title: conversationTitle(), domainName: row ? (row.displayName || row.slug) : domainNow(),
+    return KM.copyAsMarkdown({ title: conversationTitle(), domainName: row ? (row.displayName || row.slug) : domainNow(),
       messages: state.thread, selection: sel.refs.filter((r) => r.domain === domainNow()) });
-    const write = typeof d.writeClipboard === 'function' ? d.writeClipboard
-      : (t) => (globalThis.navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function' ? navigator.clipboard.writeText(t) : Promise.reject(new Error('no clipboard')));
-    Promise.resolve().then(() => write(text))
-      .then(() => { keep.status = KM.KEEP_WORDS.copied; paintKeep(); })
-      .catch(() => { keep.status = KM.KEEP_WORDS.copyFailed; paintKeep(); });
   }
 
   /** T18: the question before answer `i` was asked about a selection → those pages again. */
@@ -608,7 +533,7 @@ export function createMapController(deps) {
   }
   let settingRead = false;
   function buttonHtml() {
-    if (available()) return mapButtonHtml({ open, isNew: showNewTag(seen(), Date.now()) });
+    if (available()) return mapButtonHtml({ open, isNew: showNewTag(seen(), Date.now()), phone: typeof window !== 'undefined' && layoutFor(window.innerWidth, false) === 'full' });
     // Off, once this computer's setting has been read: one quiet line instead
     return settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true }) : '';
   }
@@ -627,9 +552,13 @@ export function createMapController(deps) {
       if (acts) acts.insertAdjacentHTML('afterbegin', state.mapButtonHtml);
       return;
     }
-    b.setAttribute('aria-pressed', open ? 'true' : 'false');
-    const tag = b.querySelector('.chp-map-new');
-    if (tag && !showNewTag(seen(), Date.now())) tag.remove();
+    // ASK-18: the words change with the state ("Show the map" / "Hide the
+    // map"), so the entry is drawn again — focus stays on the button
+    const entry = b.closest('.chp-map-entry') || b;
+    if (entry.outerHTML === state.mapButtonHtml) return;
+    const had = document.activeElement === b;
+    entry.outerHTML = state.mapButtonHtml;
+    if (had) { const nb = document.getElementById('chat-map-btn'); if (nb) nb.focus({ preventScroll: true }); }
   }
 
   // ── the setting (this computer) ──────────────────────────────────────────
@@ -678,6 +607,8 @@ export function createMapController(deps) {
     el.setAttribute('aria-label', MAP_WORDS.region);
     el.innerHTML = '<div class="chp-map-headhost"></div><div class="chp-map-stage"></div><div class="chp-map-panelhost"></div>';
     el.addEventListener('click', onMapClick);
+    // the full-screen panel's rows and read row: the SAME wiring as the thread's
+    if (typeof d.wireBody === 'function') { try { d.wireBody(el); } catch { /* the panel still draws */ } }
     // the Connect switch (the kit's segmented control: click and arrow keys)
     unwireSeg = wireSegmented(el, (choice, b, group) => {
       if (!group || group.getAttribute('data-kit-segmented') !== 'chat-map-view') return;
@@ -875,7 +806,8 @@ export function createMapController(deps) {
         if (retries.has(domain)) { clearTimeout(retries.get(domain).timer); retries.delete(domain); }
         if (was === null) call('refresh');
         lastHeadHtml = ''; paintHead();
-        if (open && d.repaintThread) d.repaintThread();
+        // Amendment 6 (§0.3): the Sources say "stands alone" with the map closed too
+        if (d.repaintThread) d.repaintThread();
       })
       .catch(() => { layoutAsked.delete(domain); });
   }
@@ -990,34 +922,35 @@ export function createMapController(deps) {
     const pin = m && m.role === 'assistant' && m.pinned && typeof m.pinned === 'object' ? m.pinned : null;
     const outside = SM.outsideNotes(pin, { earlier: W.OUTSIDE_SELECTION_EARLIER, outside: W.OUTSIDE_SELECTION });
     const headOf = () => (pin && SM.selectedSourcesHead(pin, list.length)) || sourcesHeadWords(Object.assign({ quoted: list.length }, rf));
-    if (!available()) return list.length ? { map: { head: headOf(), outside, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey), after: settingRead && setting.mode === 'off' ? mapButtonHtml({ off: true, inSources: true }) : '' } } : null;
-    // "Show on the map" on every answer the map is NOT showing (CN-21: any
-    // earlier answer is one press away); the one on the map is marked instead
+    // Amendment 6 (H's sourcesHtml, §2.2): `show`, `keyHtml` and `after` are
+    // retired — "Show this answer on the map" is on the answer's action row,
+    // the colour key is in the Sources ⓘ, "Also read" is the read row. The
+    // layout is read whenever the map is AVAILABLE (open or not), so "stands
+    // alone" and Pro's "pages linking here" show with the map closed (§0.3);
+    // Off: neither (Q3).
+    const map = { head: headOf(), outside, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey), readList: live };
+    if (!available()) return list.length ? { map } : null;
+    askLayout(domainNow());
     const shownIdx = open ? shownIndex() : null;
-    const map = { head: headOf(), outside, show: !open || i !== shownIdx, current: open && i === shownIdx, words: SOURCES_WORDS, foldAfter: W.SOURCES_FIRST, fold: foldFor(foldKey) };
+    map.current = open && i === shownIdx;
     // beside the map a number wears its domain's colour, as on the map (gate 7)
     if (open) {
       const row = domainRow(domainNow()); const c = row ? identitySlotClass(row.identitySlot) : '';
-      if (c) {
-        map.numClass = c;
-        // the one colour key while the type tint is set aside
-        map.keyHtml = '<div class="chp-map-key" data-never-pro><span class="cur-sb-dot ' + c + '" aria-hidden="true"></span>' + escText(W.numbersKey(row.displayName || row.slug)) + '</div>';
-      }
+      if (c) map.numClass = c;
     }
-    if (open && list.length) {
-      const lay = layouts.get(domainNow()) || null;
+    const lay = layouts.get(domainNow()) || null;
+    if (list.length && lay) {
       map.unlinked = unlinkedPaths(list.map((s) => s.path), lay);
-      if (pro()) {
-        const counts = linkCounts(lay);
-        map.linkedFrom = new Map(list.filter((s) => counts.has(s.path)).map((s) => [s.path, counts.get(s.path).linksIn]));
-        if (live) {
-          const quoted = new Set(list.map((s) => s.path));
-          const titles = new Map((lay && lay.nodes || []).map((n) => [n.path, n.title]));
-          map.after = alsoReadHtml(live.filter((p) => !quoted.has(p)).map((p) => ({ path: p, title: titles.get(p) || '' })));
-        }
-      }
+      const counts = linkCounts(lay);
+      map.linksIn = new Map(list.filter((s) => counts.has(s.path)).map((s) => [s.path, counts.get(s.path).linksIn]));
     }
     return { map };
+  }
+  /** A page's title from the layout (the read drawer's names with the map closed; I's readTitles first). */
+  function titleFromLayout(path) {
+    const lay = layouts.get(domainNow()) || null;
+    const n = lay && Array.isArray(lay.nodes) ? lay.nodes.find((x) => x && x.path === path) : null;
+    return n && typeof n.title === 'string' ? n.title : '';
   }
   function afterPaint(token, answerSources) {
     lastToken = token;
@@ -1117,7 +1050,7 @@ export function createMapController(deps) {
       selectedSaid: W.selectedSaid(pinnedNow().count + pinnedNow().outside.reduce((a, o) => a + o.count, 0)),
       viewSaid: W.viewSaid(viewNow()),
       selHeadline: !streaming && m && m.pinned && typeof m.pinned === 'object' ? SM.selectedHeadline(m.pinned, sources.length) : '',
-      keep: view === 'connect' ? '' : KM.KEEP_WORDS.button, keepOpen: keep.open && view !== 'connect', keepMenuHtml: keep.open && view !== 'connect' ? keepHtml() : '',
+
       pickersHtml: view === 'connect' ? pickersHtml() : '',
       historyHtml: view === 'connect' ? '' : historyHtml(idx),
     };
@@ -1144,7 +1077,7 @@ export function createMapController(deps) {
     if (!all.length || (idx === null && !cleared) || (all.length < 2 && !cleared)) return '';
     const latest = all[all.length - 1];
     return renderListboxHtml(historyCfg(idx)) +
-      (idx !== latest ? '<button type="button" class="btn btn-secondary btn-xs" id="chat-map-latest">' + escText(W.HISTORY.latest) + '</button>' : '');
+      (idx !== latest ? button({ kind: 'secondary', size: 'sm', label: W.HISTORY.latest, id: 'chat-map-latest' }) : '');
   }
   /** Show answer `i` on the map: its pages, numbers and fitted view (one move). */
   function goTo(i, o) {
@@ -1310,6 +1243,8 @@ export function createMapController(deps) {
     // answers picker); the stage's tool bar sits under it, so it is placed
     // again — else the band covers Move · Select (s3)
     if (host.offsetHeight !== hBefore) call('resize');
+    // ASK-13: the full-screen panel sits below the band and the tool bar row
+    if (el && el.style && typeof el.style.setProperty === 'function') el.style.setProperty('--chp-band-h', host.offsetHeight + 'px');
     if (focusId) { const f = document.getElementById(focusId); if (f) f.focus({ preventScroll: true }); }
     else if (focusSel) { const f = host.querySelector(focusSel); if (f) f.focus({ preventScroll: true }); }
   }
@@ -1329,10 +1264,25 @@ export function createMapController(deps) {
     if (!full) { host.innerHTML = ''; return; }
     const list = panelSources();
     const hm = headModel();
-    const unlinked = unlinkedPaths(list.map((s) => s.path), layouts.get(domainNow()) || null);
-    host.innerHTML = mapPanelHtml(list.length ? sourcesHtml(list, [], {
-      detail: pro(), map: { head: sourcesHeadWords({ quoted: list.length, read: hm.read, titleOnly: hm.titleOnly, atLeast: hm.atLeast, streaming: hm.streaming }), unlinked, words: SOURCES_WORDS },
-    }) : '');
+    const lay = layouts.get(domainNow()) || null;
+    const unlinked = unlinkedPaths(list.map((s) => s.path), lay);
+    const counts = linkCounts(lay);
+    const idx = hm.streaming ? null : shownIndex();
+    // ASK-13: the SAME Sources block (H's sourcesHtml, `map.panel`: 320 px, no
+    // columns), "Hide list", and the answer's cost at its foot (both modes)
+    const opts = typeof d.sourcesPanelOpts === 'function' ? (d.sourcesPanelOpts(idx) || {}) : {};
+    const panelMap = Object.assign({
+      head: sourcesHeadWords({ quoted: list.length, read: hm.read, titleOnly: hm.titleOnly, atLeast: hm.atLeast, streaming: hm.streaming }),
+      unlinked, words: SOURCES_WORDS, panel: true,
+      linksIn: new Map(list.filter((s) => counts.has(s.path)).map((s) => [s.path, counts.get(s.path).linksIn])),
+    }, opts.map || {});
+    if (idx === null) host.removeAttribute('data-ans-index'); else host.setAttribute('data-ans-index', String(idx));
+    panelMap.headEnd = hideListButtonHtml();
+    panelMap.foot = idx !== null && typeof d.costLine === 'function' ? panelFootHtml(d.costLine(idx) || '') : '';
+    host.innerHTML = list.length ? mapPanelHtml({
+      sourcesHtml: sourcesHtml(list, [], Object.assign({}, opts, { detail: false, map: panelMap })),
+      count: list.length, hidden: listHidden,
+    }) : '';
   }
 
   /** "Clear the map": the answer leaves the map (its lit pages and numbers), the
@@ -1343,7 +1293,6 @@ export function createMapController(deps) {
     // owner (b) + amendment 5 §1: Clear the map also clears the selection and
     // the composer's chip (the breadcrumb's "Whole brain" and the key 0 do not)
     if (sel.refs.length) setSel([], null);
-    keep.open = false;
     settledKey = 'brain:' + domainNow();
     if (view === 'connect') view = 'answer';
     call('showBrain');
@@ -1380,14 +1329,8 @@ export function createMapController(deps) {
     if (t.closest('#chat-map-clear')) { clearMap(); return; }
     if (t.closest('#chat-map-connect')) { enterConnect(); return; }
     if (t.closest('#chat-map-latest')) { const all = answerIndexes(); if (all.length) goTo(all[all.length - 1]); return; }
-    if (t.closest('#chat-map-keep-btn')) { toggleKeep(); return; }
-    const shapeIn = t.closest('[data-keep-shape]');
-    if (shapeIn) { const v = shapeIn.getAttribute('data-keep-shape'); if (KM.SHAPES.indexOf(v) !== -1 && v !== keep.shape) { keep.shape = v; paintKeep(); } return; }
-    if (t.closest('#chat-keep-save')) { keepSave(); return; }
-    if (t.closest('#chat-keep-view')) { saveView(); return; }
-    if (t.closest('#chat-keep-copy')) { copyMarkdown(); return; }
-    const rv = t.closest('[data-keep-restore]');
-    if (rv) { restoreView(rv.getAttribute('data-keep-restore')); return; }
+    if (t.closest('#chat-map-list-hide')) { listHidden = true; paintPanel(); const b = document.getElementById('chat-map-list-show'); if (b) b.focus({ preventScroll: true }); return; }
+    if (t.closest('#chat-map-list-show')) { listHidden = false; paintPanel(); const b = document.getElementById('chat-map-list-hide'); if (b) b.focus({ preventScroll: true }); return; }
     if (t.closest('#chat-map-free-info')) { cx.freeOpen = !cx.freeOpen; paintPanel(); return; }
     const stepBtn = t.closest('[data-map-step]');
     if (stepBtn && cx.result && Array.isArray(cx.result.steps)) {
@@ -1402,9 +1345,13 @@ export function createMapController(deps) {
     }
     if (t.closest('#chat-map-tier-info')) { tipOpen = !tipOpen; paintHead(); call('resize'); return; }
     if (t.closest('#chat-map-open-settings')) { tipOpen = false; if (full) setFull(false); if (d.openSettings) d.openSettings(); return; }
-    const chip = t.closest('.chp-map-panel [data-source-n]');
+    // a settled answer's panel rows are H's wiring (data-ans-index); while the
+    // answer streams the panel has no index, so its rows open here
+    const chip = t.closest('.chp-map-panel [data-source-n], .chp-map-panelhost:not([data-ans-index]) .kit-tr-opens');
     if (chip) {
-      const src = sourceByNumber(panelSources(), chip.getAttribute('data-source-n'));
+      const mark = chip.matches && chip.matches('[data-source-n]') ? chip : chip.querySelector('[data-src-row]');
+      const n = mark ? (mark.getAttribute('data-source-n') || mark.getAttribute('data-src-row')) : null;
+      const src = sourceByNumber(panelSources(), n);
       if (src && d.openPage) d.openPage({ domain: domainNow(), path: src.path }, src.title, focusIdOf(chip));
     }
   }
@@ -1444,9 +1391,11 @@ export function createMapController(deps) {
       if (!open) { picked = at; cleared = false; settledKey = null; if (at !== null) restoreAnswerSelection(at); openMap(); } else if (at !== null) goTo(at);
       return;
     }
-    const liveChip = t.closest('#chat-map-live-sources [data-source-n]');
+    // the live Sources' rows (H's one-line kit rows while the answer streams)
+    const liveChip = t.closest('#chat-map-live-sources [data-source-n], #chat-map-live-sources .kit-tr-opens');
     if (liveChip && feed) {
-      const src = sourceByNumber(feed.shown, liveChip.getAttribute('data-source-n'));
+      const mk = liveChip.hasAttribute('data-source-n') ? liveChip : liveChip.querySelector('[data-src-row]');
+      const src = sourceByNumber(feed.shown, mk ? (mk.getAttribute('data-source-n') || mk.getAttribute('data-src-row')) : null);
       if (src && d.openPage) d.openPage({ domain: feed.domain, path: src.path }, src.title, focusIdOf(liveChip));
       return;
     }
@@ -1465,8 +1414,6 @@ export function createMapController(deps) {
   function onKey(e) {
     if (e.key !== 'Escape' || !open || e.defaultPrevented) return;
     if (document.querySelector('.reader-scrim.open, .cur-drawer[open], dialog[open], [aria-modal="true"]')) return;
-    // the Keep ▾ menu is a panel: Esc closes it first, focus back on Keep
-    if (keep.open) { e.preventDefault(); toggleKeep(false); return; }
     // CN-23: on the map, Esc steps back first (the selection, then one level
     // out); only at the top does it leave full screen
     if (stage && el && el.contains(e.target) && typeof stage.stepOut === 'function') {
@@ -1478,6 +1425,7 @@ export function createMapController(deps) {
     setFull(false);
   }
   function onResize() {
+    refreshButton();
     if (!open) return;
     if (!full && layoutFor(window.innerWidth, false) === 'full') { full = true; setRootAttrs(); paintHead(); paintPanel(); }
     if (stage && typeof stage.resize === 'function') { try { stage.resize(); } catch { /* next frame */ } }
@@ -1508,6 +1456,31 @@ export function createMapController(deps) {
   state.mapPinned = pinnedForSend;
   state.mapUserChipHtml = userChip;
   state.mapCompileDone = compileDone;
+  // Amendment 6 (ASK-2): what Save ▾ asks of the map (views/chat/save-menu.js)
+  state.mapIsOpen = () => open;
+  // Amendment 6: the answer's "Show this answer on the map" (H's action row)
+  // and a Sources row's fly-to, and whether the map opens full screen here (a phone)
+  state.mapShowAnswer = (at) => {
+    if (!available() || !Number.isInteger(at)) return;
+    if (!open) { picked = at; cleared = false; settledKey = null; restoreAnswerSelection(at); openMap(); }
+    else goTo(at);
+  };
+  state.mapFlyTo = (i, path) => {
+    if (!open || !stage || typeof path !== 'string' || i !== shownIndex()) return;
+    call('flyTo', { domain: domainNow(), path });
+  };
+  state.mapOpensFull = () => typeof window !== 'undefined' && layoutFor(window.innerWidth, false) === 'full';
+  state.mapIsFull = () => open && full;
+  state.mapTitleOf = titleFromLayout;
+  state.mapAvailable = () => available();
+  state.mapQuotedNow = () => quotedNow();
+  state.mapBeginKeep = beginKeep;
+  state.mapCanSaveView = canSaveView;
+  state.mapViewNote = viewNote;
+  state.mapViews = () => viewsNow().map((v) => ({ id: String(v.id), name: String(v.name || '') }));
+  state.mapSaveView = saveView;
+  state.mapRestoreView = restoreView;
+  state.mapCopyText = copyText;
 
   function destroy() {
     destroyed = true;

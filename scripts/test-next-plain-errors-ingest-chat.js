@@ -270,7 +270,8 @@ section('§8 chat: the failed turn renders the detail under the sentence');
   // The exact markup the thread uses for an errored turn (lifted from the
   // render's own branch would need the whole thread renderer; the line that
   // matters is asserted on the SOURCE of that branch plus the helper's output).
-  const branch = /if \(m\.error\) \{[\s\S]*?reaskButtonHtml\(i\)/.exec(stripComments(chatSrc));
+  // Amendment 6: the failed turn's action row is H's answerActionsHtml (Ask again… only)
+  const branch = /if \(m\.error\) \{[\s\S]*?answerActionsHtml\(\{ index: i, reask: true, failed: true \}\)/.exec(stripComments(chatSrc));
   ok(branch && /renderErrorDetail\(m\.errorDetail\)/.test(branch[0]), 'the errored-turn branch renders m.errorDetail (source guard)');
   ok(net.renderErrorDetail(undefined) === '', 'a turn with no detail adds nothing');
 }

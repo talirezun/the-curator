@@ -212,6 +212,8 @@ const STAYS = {
     'the closest call in the census, and it stays. It is an accessibility setting, so its loss is worse than cosmetic — but it is still visible on the first frame and one control in Settings, and app.js applies it SYNCHRONOUSLY before the first paint precisely so no frame renders at the wrong size. A server read cannot be synchronous, so moving it would mean a localStorage cache plus a reflow on every fresh partition — a second writer for a preference the user can see is wrong.',
   'curator-ingest-activity-ack-v1':
     'REFUTED as a loss. src/brain/ingest-activity.js keeps its records in a module-level Map that dies with the process, and a migration is by definition a new process — so a carried-over ack list would have nothing to acknowledge. views/ingest.js\'s own header already argues this is per-VIEWER state; moving it would buy an observable nothing at the cost of a mutating endpoint.',
+  'curator-next-ask-split-v1':
+    'per-device layout by design (Amendment 6, ASK-11): the width of Ask beside the map depends on THIS screen; another computer with another window must not inherit it, and a lost value is the 500 px default.',
   'curator-next-chat-domain':
     'per-device convenience; chat.js already re-validates it against the live domain list and falls back safely when it is absent or stale.',
   'curator-next-chat-model':

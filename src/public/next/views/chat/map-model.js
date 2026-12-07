@@ -29,6 +29,13 @@ import * as W from '../../shared/constellation/model.js';
 const EXPLAIN = W.tierExplain({ tier: 'light', reason: 'slow' });
 export const MAP_WORDS = Object.freeze({
   button: W.MAP,
+  // Amendment 6 (ASK-18, owner words): the head's button opens and closes the
+  // whole map; a phone opens it full screen, and the ⤢ says so.
+  show: 'Show the map',
+  hide: 'Hide the map',
+  phone: 'Map ⤢',
+  // ASK-13: the full-screen panel's quiet button, and the tab it leaves
+  hideList: 'Hide list',
   newTag: W.NEW_TAG,
   showOnMap: W.SHOW_ON_MAP,
   kicker: W.MAP,
@@ -131,7 +138,10 @@ export function sourcesHeadWords(o) {
   const x = o || {};
   const quoted = countOk(x.quoted) ? x.quoted : 0;
   let s = 'Sources · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '');
-  if (countOk(x.read)) s += ' · ' + plural(x.read, 'page', 'pages') + ' read for this answer';
+  // Amendment 6 (ASK-5): a settled answer's read count is the read row's
+  // ("+ 42 more pages read, not quoted ›"); the head says "Sources · 8 quoted".
+  // While it streams there is no read row yet, so the head still says it.
+  if (x.streaming && countOk(x.read)) s += ' · ' + plural(x.read, 'page', 'pages') + ' read for this answer';
   const t = W.titleOnlyWords(x.titleOnly, x.atLeast);
   return s + (t ? ' · ' + t : '');
 }

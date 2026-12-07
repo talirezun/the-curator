@@ -272,6 +272,25 @@ export function proHeadSentence(o) {
   return out.join(' ');
 }
 
+/**
+ * ASK-14 (Amendment 6): Pro's ONE meta line under the head, in plain words —
+ * "2 questions · started 6 h ago · about 940 tokens of this chat go with your
+ * next question". The "last answer read N pages" phrase (it is the read row's
+ * and the map's) and the conversation id (the drawer's) are gone from it.
+ */
+export function proHeadLine(o) {
+  const x = o || {};
+  const parts = [];
+  if (x.conversationId) {
+    const q = x.questions || 0;
+    parts.push(q + ' question' + (q === 1 ? '' : 's'));
+    if (x.startedAge) parts.push(String(x.startedAge));
+  }
+  if (x.project) parts.push('project ' + x.project);
+  if (x.tokensText) parts.push('about ' + String(x.tokensText).replace(/^≈\s*/, '') + ' tokens of this chat go with your next question');
+  return parts.join(' · ');
+}
+
 /** The empty state's example question, by domain kind — one line, a real ask. */
 export function exampleQuestion(domainName) {
   return 'What are the main ideas in my ' + (domainName || 'domain') + ' pages?';

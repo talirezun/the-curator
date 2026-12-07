@@ -60,11 +60,11 @@ import { fmtSize, fmtTokens } from '../shared/format.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import { wireSegmented } from '../shared/tabs.js';
 import {
-  quietLineText, typicalAnswerRange, proHeadSentence, exampleQuestion,
+  quietLineText, typicalAnswerRange, proHeadSentence, proHeadLine, exampleQuestion,
 } from './chat/model.js';
 import {
   chatHeadHtml, answerFootHtml, readTableHtml, readNoticeHtml, quietLineHtml,
-  lengthSegmentedHtml, emptyStateHtml, emptyLedeText,
+  lengthSegmentedHtml, emptyStateHtml, emptyLedeText, qlineHtml, secondsText,
 } from './chat/page.js';
 import { migrateStoredChatModel } from '../shared/model-retirement.js';
 import { formatModelSummary, formatDurationMs } from '../shared/model-summary.js';
@@ -140,6 +140,18 @@ import { renderDepthCell } from '../shared/depth-bar.js';
 // only through the `state.map*` fields it sets (see its header).
 import { createMapController } from './chat/map.js';
 import { priceFromPlan } from './chat/selection-model.js';
+// Amendment 6 (ASK-2): Save ▾ — the ONE door to keeping a conversation, map
+// open, closed or Off (views/chat/save-menu.js).
+import { createSaveMenu, saveTriggerHtml } from './chat/save-menu.js';
+// ASK-11: the split's grip, 420–640 px, kept on this computer.
+import { mountSplit } from './chat/split.js';
+// Amendment 6: the answer body is package H's (views/chat/answer-*.js,
+// read-drawer.js, shared/answer.js) — this view draws it and wires it.
+import { readRowModel } from './chat/answer-model.js';
+import { readRowHtml, answerActionsHtml } from './chat/answer-parts.js';
+import { wireAnswerBody } from './chat/answer-actions.js';
+import { infoTip, button, costText } from '../shared/button.js';
+import { drawerContent } from '../shared/drawer.js';
 
 // ── Markdown rendering ──────────────────────────────────────────────────
 // The renderer now lives in next/shared/markdown.js so the wiki-browse
@@ -595,6 +607,73 @@ const COMPILE_CONFIRM_RUNLINE_ID = 'chat-compile-confirm-runline';
 let compileRunSeq = 0;
 
 let escHandler = null;
+// Amendment 6: Save ▾'s controller, the view's delegated click (Save ▾, the
+// "↑ Q2" line, "More about Ask ›") and the scroll that moves the "↑ Q2" line.
+let saveMenu = null;
+let split = null;
+let measureObserver = null;
+
+/**
+ * The column's measured parts (contract §2.4): `--ask-head-h` and
+ * `--ask-composer-h` on `.chp-view`, kept true by one ResizeObserver, so a
+ * scrolled-to message clears the sticky head and the composer.
+ */
+function measureAskParts() {
+  const view = document.querySelector('.chp-view');
+  const head = document.getElementById('chat-head');
+  const comp = document.querySelector('.chp-view .chat-composer-wrap');
+  if (!view) return;
+  const put = () => {
+    if (head && head.isConnected) view.style.setProperty('--ask-head-h', Math.ceil(head.getBoundingClientRect().height) + 'px');
+    if (comp && comp.isConnected) view.style.setProperty('--ask-composer-h', Math.ceil(comp.getBoundingClientRect().height) + 'px');
+  };
+  put();
+  if (measureObserver) measureObserver.disconnect();
+  measureObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(put) : null;
+  if (measureObserver) { if (head) measureObserver.observe(head); if (comp) measureObserver.observe(comp); }
+}
+let viewClickHandler = null;
+let mainScrollHandler = null;
+
+/** The newest answer's quoted count (Save ▾'s research-page line, with no map). */
+function lastQuotedCount() {
+  for (let i = state.thread.length - 1; i >= 0; i--) {
+    const m = state.thread[i];
+    if (m && m.role === 'assistant' && !m.error) {
+      const n = answerSources.get(i);
+      return Array.isArray(n) ? n.length : 0;
+    }
+  }
+  return 0;
+}
+
+/** "More about Ask ›": the longer explainer, in the right-side drawer (ASK-15). */
+function openAskExplainer(back) {
+  openReader(drawerContent({
+    title: 'About Ask', kicker: 'Ask', body: explainerHtml('chat.page'),
+    returnFocusTo: back || 'chat-page-info-btn',
+  }), myMountToken);
+}
+
+/** Delegated on #view-root: Save ▾ (and its menu), the "↑ Q2" line, "More about Ask ›". */
+function onAskViewClick(e) {
+  const t = e && e.target && e.target.closest ? e.target : null;
+  if (!t) return;
+  if (t.closest('[data-ask-more]')) {
+    const tipBtn = document.getElementById('chat-page-info-btn');
+    if (tipBtn && tipBtn.getAttribute('aria-expanded') === 'true') tipBtn.click();
+    openAskExplainer('chat-page-info-btn');
+    return;
+  }
+  const q = t.closest('[data-qline-to]');
+  if (q) {
+    const i = Number(q.getAttribute('data-qline-to'));
+    const node = document.querySelector('#chat-thread .chat-msg[data-msg-q="' + i + '"]');
+    if (node && typeof node.scrollIntoView === 'function') node.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    return;
+  }
+  if (saveMenu) saveMenu.onClick(e);
+}
 // The age ticker's unsubscribe, held for the teardown (v3.72.0).
 let stopAgeTicker = null;
 let stopProWatch = null;
@@ -884,7 +963,60 @@ registerView('chat', {
       // (runCompile → POST /api/compile/conversation → writePage →
       // ensurePagesInIndex), with the shape the menu priced.
       keepCompile: (shape) => keepCompile(shape),
+      // ASK-13: the full-screen panel's foot says the shown answer's cost (both modes)
+      costLine: (i) => answerCostLineHtml(i),
+      // the full-screen panel: the same read row and ⓘ as the thread's block,
+      // and the same answer-body wiring
+      sourcesPanelOpts: (i) => {
+        const m = Number.isInteger(i) ? state.thread[i] : null;
+        if (!m) return {};
+        const src = answerSources.get(i) || [];
+        const list = Array.isArray(m.readPaths) ? m.readPaths : null;
+        return { map: {
+          readRow: readRowHtml(readRowModel(m, list, src.map((x) => x.path)), { index: i, panel: true }),
+          info: infoTip({ id: 'ask-src-info-p', key: 'ask.sources' }),
+        } };
+      },
+      wireBody: (node) => wireAnswerBody(node, answerBodyDeps()),
     }).load();
+
+    // Amendment 6 (ASK-2): Save ▾ in Ask's head, map open, closed or Off.
+    saveMenu = createSaveMenu({
+      state,
+      domainName: () => { const d = state.domains.find((x) => x.slug === state.activeDomain); return d ? (d.displayName || d.slug) : state.activeDomain; },
+      quoted: () => (typeof state.mapQuotedNow === 'function' ? state.mapQuotedNow() : lastQuotedCount()),
+      mapOpen: () => typeof state.mapIsOpen === 'function' && state.mapIsOpen(),
+      canSaveView: () => typeof state.mapCanSaveView === 'function' && state.mapCanSaveView(),
+      viewNote: () => (typeof state.mapViewNote === 'function' ? state.mapViewNote() : ''),
+      views: () => (typeof state.mapViews === 'function' ? state.mapViews() : []),
+      saveView: () => (typeof state.mapSaveView === 'function' ? state.mapSaveView() : ''),
+      restoreView: (id) => { if (typeof state.mapRestoreView === 'function') state.mapRestoreView(id); },
+      copyText: () => (typeof state.mapCopyText === 'function' ? state.mapCopyText() : ''),
+      keepCompile: (shape) => {
+        if (typeof state.mapBeginKeep === 'function') state.mapBeginKeep(shape);
+        return keepCompile(shape).finally(() => { if (saveMenu) saveMenu.reset(); });
+      },
+      askFirst: (shape) => {
+        if (typeof state.mapBeginKeep === 'function') state.mapBeginKeep(shape);
+        return startCompile(shape).catch(reportAsyncActionFailure).finally(() => { if (saveMenu) saveMenu.reset(); });
+      },
+      runLineHtml: (est) => (est && est.runsOn && typeof est.runsOn === 'object' ? renderRunsOn(est.runsOn) : ''),
+    });
+    if (split) split.destroy();
+    let splitRaf = 0;
+    split = mountSplit({
+      // the stage follows the column's new width (one resize per frame)
+      onResize: () => {
+        if (splitRaf) return;
+        splitRaf = setTimeout(() => { splitRaf = 0; try { window.dispatchEvent(new Event('resize')); } catch { /* fine */ } }, 32);
+      },
+    });
+    if (viewClickHandler) document.getElementById('view-root')?.removeEventListener('click', viewClickHandler);
+    viewClickHandler = onAskViewClick;
+    document.getElementById('view-root')?.addEventListener('click', viewClickHandler);
+    if (mainScrollHandler) document.getElementById('main')?.removeEventListener('scroll', mainScrollHandler);
+    mainScrollHandler = onThreadScrollForQline;
+    document.getElementById('main')?.addEventListener('scroll', mainScrollHandler, { passive: true });
 
     bootGate = createLoadingGate({
       onChange: () => { if (isCurrentMount(mountToken)) renderShell(mountToken); },
@@ -933,6 +1065,8 @@ registerView('chat', {
     // and is why this must not also close the dialog unconditionally.
     escHandler = (e) => {
       if (e.key !== 'Escape') return;
+      // Save ▾'s menu is a panel: Esc closes it first, focus back on Save.
+      if (saveMenu && saveMenu.onKey(e)) return;
       if (isBrowseDialogOpen()) { e.preventDefault(); closeBrowseDialog(); }
     };
     document.addEventListener('keydown', escHandler);
@@ -964,6 +1098,13 @@ registerView('chat', {
       cancelSearchTimer();
       if (escHandler) document.removeEventListener('keydown', escHandler);
       escHandler = null;
+      if (viewClickHandler) document.getElementById('view-root')?.removeEventListener('click', viewClickHandler);
+      viewClickHandler = null;
+      if (mainScrollHandler) document.getElementById('main')?.removeEventListener('scroll', mainScrollHandler);
+      mainScrollHandler = null;
+      if (saveMenu) saveMenu.close();
+      if (split) { split.destroy(); split = null; }
+      if (measureObserver) { measureObserver.disconnect(); measureObserver = null; }
 
       // Shell hard rule #2 (see app.js's navigate() doc comment): rail
       // selection must close the composer's model/length picker,
@@ -2422,11 +2563,10 @@ function updateCompileButtonBusy(owner, busy, pct) {
   if (!busy) state.compileOwner = null;
   const btn = document.getElementById('chat-compile-btn');
   const labelEl = document.getElementById('chat-compile-btn-label');
-  // Released to ENABLED only when a run is possible: a key that went away
-  // while a compile ran (the key removed in Settings mid-run) leaves the
-  // button in its no-key state, whose markup `applyCompileRunsOn` set.
-  if (btn) btn.disabled = busy || !!state.compileKeyAttrs;
-  if (labelEl) labelEl.textContent = busy ? ('Saving… ' + Math.round(pct || 0) + '%') : 'Save to wiki';
+  // Amendment 6: Save ▾ is pressable whenever no save runs (no key is said
+  // inside its menu, and Copy as Markdown is free).
+  if (btn) btn.disabled = busy;
+  if (labelEl) labelEl.textContent = busy ? ('Saving… ' + Math.round(pct || 0) + '%') : 'Save';
 }
 
 // Scrolls so the card's TOP lands at the top of the visible thread area —
@@ -2651,8 +2791,9 @@ function setCompilePrepUi(on) {
   const btn = document.getElementById('chat-compile-btn');
   const labelEl = document.getElementById('chat-compile-btn-label');
   if (btn) btn.disabled = on;
-  if (labelEl) labelEl.textContent = on ? 'Checking cost…' : 'Save to wiki';
+  if (labelEl) labelEl.textContent = on ? 'Checking cost…' : 'Save';
 }
+
 
 function providerDisplayLabel(provider) {
   if (provider === 'gemini') return 'Gemini';
@@ -2931,30 +3072,16 @@ function applyCompileRunsOn(runsOn) {
   state.compileKeyAttrs = needsKey ? aiActionDisabledAttrs(runsOn, COMPILE_RUNLINE_ID) : '';
   state.compileKeyLineHtml = needsKey ? renderRunsOn(runsOn, { id: COMPILE_RUNLINE_ID }) : '';
 
-  const btn = document.getElementById('chat-compile-btn');
-  if (!btn) return;
-  const host = document.getElementById('chat-compile-keyline-host');
-  const oldLine = document.getElementById(COMPILE_RUNLINE_ID);
-  if (oldLine) oldLine.remove();
-  if (needsKey) {
-    if (host) host.insertAdjacentHTML('beforeend', state.compileKeyLineHtml);
-    btn.disabled = true;
-    btn.setAttribute('aria-disabled', 'true');
-    btn.setAttribute('aria-describedby', COMPILE_RUNLINE_ID);
-  } else {
-    btn.removeAttribute('aria-disabled');
-    btn.setAttribute('aria-describedby', 'chat-compile-caption');
-    // A run in flight or an estimate being fetched owns `disabled`; only an
-    // idle button is released here.
-    if (!state.compileBusy && !compilePrepping) btn.disabled = false;
-  }
+  // Amendment 6: the key line lives INSIDE Save ▾'s menu (said in both modes);
+  // an open menu says it now.
+  if (saveMenu && saveMenu.isOpen) saveMenu.paint();
 }
 
 /**
  * The Compile button's click handler. Estimates, then asks, then — and only
  * then — calls runCompile(), which is the function that spends money.
  */
-async function startCompile() {
+async function startCompile(shape) {
   // Same shape as runCompile's own guard: read and claim with no `await` in
   // between, so a second click cannot pass. `compilePrepping` is checked
   // alongside the run lock so a click during the estimate is a no-op rather
@@ -2975,7 +3102,8 @@ async function startCompile() {
   try {
     const res = await fetch(
       '/api/compile/estimate?domain=' + encodeURIComponent(domain) +
-      '&conversationId=' + encodeURIComponent(convId));
+      '&conversationId=' + encodeURIComponent(convId) +
+      (shape === 'research-page' || shape === 'full' ? '&shape=' + encodeURIComponent(shape) : ''));
     let body = null;
     try { body = await res.json(); } catch { /* non-JSON body */ }
     // v3.99.2: the server's plain sentence, never a bare status code.
@@ -3021,7 +3149,9 @@ async function startCompile() {
       // only through the keyboard (the scrim covers the page), which is
       // exactly why it is checked rather than assumed.
       if (!compileStillTargetsActive(state.activeConversationId, convId, state.activeDomain, domain)) return;
-      return runCompile();
+      // Amendment 6 (ASK-3): Save ▾'s cost-unknown press asks here first, then
+      // saves the shape the menu offered.
+      return shape === 'research-page' || shape === 'full' ? keepCompile(shape) : runCompile();
     },
   });
   // The button was disabled while the cost was checked, so focus fell to
@@ -4417,9 +4547,9 @@ function projectPickerHtml() {
   projectLbCfg = null;
 
   if (loading) return '<span class="chat-project-note">Reading projects…</span>';
-  // Short, because it sits among the composer's pills; still the fact —
-  // this domain holds no projects — and never "none" for a failed read.
-  if (none) return '<span class="chat-project-note">No projects yet</span>';
+  // Amendment 6 (ASK-10, owner Q5): with no projects, nothing — a pill that
+  // only says "No projects yet" is not a choice. A failed read still says so.
+  if (none) return '';
   if (state.projectsState === 'error') return '<span class="chat-project-note">Projects could not be read.</span>';
   const cfg = projectListboxCfg();
   pendingListboxes.push(cfg);
@@ -4578,9 +4708,8 @@ function renderMain(token) {
     token
   );
 
-  // startCompile, NOT runCompile: the estimate-then-confirm gate is the entry
-  // point and runCompile is unreachable from the UI without passing it.
-  document.getElementById('chat-compile-btn')?.addEventListener('click', () => startCompile().catch(reportAsyncActionFailure));
+  // Amendment 6: Save ▾ (#chat-compile-btn) opens its menu — the Save menu's
+  // controller is delegated on #view-root (onEnter), so nothing binds here.
   // The one-click route out of the retired-model notice.
   // v4.6.0: it lands ON Your AI model (AI model & keys, #stg-model), never
   // the tab Settings last showed — the same door Domain › Add's model-gone
@@ -4595,6 +4724,9 @@ function renderMain(token) {
   wireComposer();
   renderThreadOnly(token);
   tickAgesNow();
+  // Amendment 6: the kept split width on the new column, and its measured parts
+  if (split) split.reapply();
+  measureAskParts();
 }
 
 /** The open conversation's row in the list, or null (a new chat, a mirror's
@@ -4653,10 +4785,33 @@ function chatHeadModel() {
     domainName: d ? (d.displayName || d.slug) : '',
     sentence: chatHeadSentence(),
     actionHtml: action,
+    // Amendment 6 (ASK-15): Ask's ⓘ right after the title — the kit's
+    // toggletip, kept inside the column (`data-tip-bound` on the head), with
+    // "More about Ask ›" into the drawer.
+    infoHtml: infoTip({ id: 'chat-page-info', key: 'chat.page', more: { label: 'More about Ask', attrs: { 'data-ask-more': '' } } }),
     // Constellation: the Map button, composed by views/chat/map.js ('' Off).
     mapHtml: typeof state.mapButtonHtml === 'string' ? state.mapButtonHtml : '',
-    lineHtml: action ? (state.compileKeyLineHtml || '') : '',
+    qline: questionLineFor(state.qlineAnswer),
   };
+}
+
+/**
+ * "↑ Q2 · ‹question›" (Amendment 6, the narrow column): the question the
+ * answer in view belongs to — `answerIndex` is the answer at the top of the
+ * thread's visible part (null: the newest). { n, text, index } or null.
+ */
+function questionLineFor(answerIndex) {
+  const thread = state.thread || [];
+  let at = Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < thread.length ? answerIndex : thread.length - 1;
+  for (let i = at; i >= 0; i--) {
+    const m = thread[i];
+    if (m && m.role === 'user' && typeof m.content === 'string' && m.content.trim()) {
+      let n = 0;
+      for (let k = 0; k <= i; k++) if (thread[k] && thread[k].role === 'user') n++;
+      return { n, index: i, text: m.content.replace(/\s+/g, ' ').trim() };
+    }
+  }
+  return null;
 }
 
 /** The Pro head's sentence, from the thread on screen. */
@@ -4676,7 +4831,8 @@ function chatHeadSentence() {
   const recent = state.thread.filter(m => m && (m.role === 'user' || (m.role === 'assistant' && !m.error)))
     .slice(-PROMPT_HISTORY_MESSAGES);
   for (const m of recent) chars += typeof m.content === 'string' ? m.content.length : 0;
-  return proHeadSentence({
+  // ASK-14: one meta line in plain words (views/chat/model.js proHeadLine).
+  return proHeadLine({
     questions, answers, lastRead,
     conversationId: state.activeConversationId || null,
     project: lastAnswerProject(),
@@ -4698,7 +4854,7 @@ function patchChatHead() {
   if (head) {
     const m = chatHeadModel();
     const title = head.querySelector('.kit-op-title');
-    if (title && title.textContent !== m.title) title.textContent = m.title;
+    if (title && title.textContent !== m.title) { title.textContent = m.title; title.setAttribute('title', m.title); }
     const hd = head.querySelector('.kit-op-head');
     let status = head.querySelector('.kit-op-status');
     const want = m.pro ? m.sentence : '';
@@ -4711,8 +4867,41 @@ function patchChatHead() {
       if (!want) status.remove();
       else if (status.textContent !== want) status.textContent = want;
     }
+    patchQline();
   }
   refreshCompileCaption();
+}
+
+/** Re-state "↑ Q2 · ‹question›" in place for the answer in view (never a head repaint). */
+function patchQline() {
+  const el = document.getElementById('chat-qline');
+  if (!el) return;
+  const html = qlineHtml(questionLineFor(state.qlineAnswer));
+  if (el.outerHTML !== html) el.outerHTML = html;
+}
+
+/**
+ * The answer at the top of the thread's visible part (the narrow column's
+ * "↑ Q2" line follows it). rAF-throttled over the scroll host's scroll.
+ */
+let qlineRaf = 0;
+function onThreadScrollForQline() {
+  // throttled by a short timer (this file's one animation frame is the
+  // stream's scheduler, test-next-chat-waiting)
+  if (qlineRaf) return;
+  qlineRaf = setTimeout(() => {
+    qlineRaf = 0;
+    const head = document.getElementById('chat-head');
+    const thread = document.getElementById('chat-thread');
+    if (!head || !thread) return;
+    const top = head.getBoundingClientRect().bottom + 4;
+    let at = null;
+    for (const n of thread.querySelectorAll('.chat-msg[data-msg-index], .chat-msg[data-msg-q]')) {
+      const r = n.getBoundingClientRect();
+      if (r.bottom > top) { at = Number(n.getAttribute('data-msg-index') || n.getAttribute('data-msg-q')); break; }
+    }
+    if (at !== state.qlineAnswer) { state.qlineAnswer = at; patchQline(); }
+  }, 60);
 }
 
 /**
@@ -4743,24 +4932,12 @@ function patchScopeCount() {
 function renderCompileButtonHtml() {
   const userTurns = state.thread.filter((m) => m.role === 'user').length;
   if (!state.activeConversationId || userTurns < COMPILE_MIN_USER_MESSAGES) return '';
-  const label = state.compileBusy
-    ? ('Saving… ' + Math.round(state.compilePct || 0) + '%')
-    : 'Save to wiki';
-  return (
-    // No key: `state.compileKeyAttrs` is aiActionDisabledAttrs' ' disabled
-    // aria-disabled="true" aria-describedby="chat-compile-runline"', read off
-    // state because this body is lifted by two suites (see the field's own
-    // comment); '' whenever a run is possible. Busy wins, and prints ONE
-    // `disabled`, never two.
-    // v3.72.0: with no key line, the button is described by its caption —
-    // the sentence the old scope bar printed beside it, now visually hidden
-    // because the header's meta line shows the same counts on the face.
-    '<button type="button" class="btn btn-ai btn-xs chat-compile-pill" id="chat-compile-btn"' + (state.compileBusy ? ' disabled' : (state.compileKeyAttrs || '')) +
-      (state.compileKeyAttrs ? '' : ' aria-describedby="chat-compile-caption"') +
-      ' title="Save this conversation as wiki pages">' +
-      icon('sparkles', 13) + ' <span id="chat-compile-btn-label">' + escapeHtml(label) + '</span>' +
-    '</button>'
-  );
+  // Amendment 6 (ASK-2, owner Q1): Save ▾ — a kit secondary button with the
+  // save glyph that opens the menu (views/chat/save-menu.js). While a save
+  // runs it says "Saving… N%" and cannot be pressed. No key does NOT disable
+  // it: the key line and its door are said INSIDE the menu, and Copy as
+  // Markdown is free.
+  return saveTriggerHtml({ busy: !!state.compileBusy, pct: state.compilePct || 0, open: !!(saveMenu && saveMenu.isOpen) });
 }
 
 /**
@@ -4959,13 +5136,37 @@ function composerPrimaryButtonHtml(busy) {
   // NOT `disabled` while busy — the whole point is that it is clickable. It was
   // a disabled spinner before this change, which is what left a minutes-long
   // turn with no way out.
-  return (
-    '<button class="chat-send-btn' + (busy ? ' chat-send-btn-stop' : '') + '" id="chat-send-btn"' +
-      (busy
-        ? ' title="Stop this answer" aria-label="Stop">' + '<span class="chat-stop-glyph" aria-hidden="true"></span>'
-        : ' title="Send (⌘/Ctrl + Enter)" aria-label="Send">' + icon('send', 15)) +
-    '</button>'
-  );
+  // Amendment 6 (ASK-9): the composer's ONE kit paid primary, "✦ Ask | ≈
+  // price" — the price is the quiet line's old "about $x–$y an answer", the
+  // SAME estimate (nextAnswerPriceRange: the app's tier-aware pricer for the
+  // model the next answer runs on), now ON the button. While a selection
+  // exists, #chat-sel-ask ("Ask about N pages | ≈ price") is the one button
+  // instead. Busy: Stop, a kit secondary with the same id and listener.
+  if (busy) {
+    return button({ kind: 'secondary', size: 'md', label: 'Stop', id: 'chat-send-btn', attrs: { 'data-send-stop': '', 'aria-keyshortcuts': 'Escape' } });
+  }
+  const range = nextAnswerPriceRange();
+  const paid = range === 'free' ? { usd: 0 }
+    : (range && typeof range === 'object' && Number.isFinite(range.low) && Number.isFinite(range.high) ? { low: range.low, high: range.high } : null);
+  const known = Array.isArray(state.availableProviders) && state.availableProviders.length > 0 && !!nextAnswerModel().id;
+  const attrs = { 'data-send-ask': '', 'data-never-pro': '', 'aria-keyshortcuts': 'Meta+Enter Control+Enter' };
+  try {
+    if (paid) return button({ kind: 'primary', size: 'md', label: 'Ask', paid, id: 'chat-send-btn', attrs });
+  } catch { /* an unreadable price is said in words below */ }
+  return button({ kind: 'primary', size: 'md', label: known ? 'Ask · price not published' : 'Ask', id: 'chat-send-btn', attrs });
+}
+
+/** Re-state Ask's price on its face after a pick or a catalogue load (never a composer repaint). */
+function patchSendPrice() {
+  const btn = document.getElementById('chat-send-btn');
+  if (!btn || state.sending || btn.hasAttribute('data-send-stop')) return;
+  const html = composerPrimaryButtonHtml(false);
+  if (btn.outerHTML === html) return;
+  const had = document.activeElement === btn;
+  btn.outerHTML = html;
+  wireComposerPrimaryButton();
+  if (had) { const nb = document.getElementById('chat-send-btn'); if (nb) nb.focus({ preventScroll: true }); }
+  if (typeof state.mapPriceChanged === 'function') state.mapPriceChanged();
 }
 
 // ── THE SIGNATURE IS BYTE-IDENTICAL, AND THE TEST IS INLINE ───────────────
@@ -5023,8 +5224,7 @@ function renderComposerHtml(active) {
         '<span><code>' + escapeHtml(state.buildModelId) + '</code> is no longer offered by its ' +
         'provider. Chat falls back rather than failing, and every answer names the model that ' +
         'actually ran.</span>' +
-        '<button type="button" class="btn btn-secondary btn-xs" id="chat-model-gone-settings">' +
-        'Open Settings</button>' +
+        button({ kind: 'secondary', size: 'sm', label: 'Open Settings', id: 'chat-model-gone-settings' }) +
       '</div>'
     : '';
 
@@ -6988,6 +7188,27 @@ function assistantCostHtml(m, ctx, index) {
  * computed from THIS message (never the composer's current pick), so a
  * dropdown change can never relabel an answer it never saw (v3.13.2).
  */
+/**
+ * One answer's cost line (Amendment 6, ASK-13: the full-screen panel's foot):
+ * Simple "Cost $0.0048"; Pro "Flash Lite 3.5 · 1.9 s · Cost $0.0048". The
+ * cost is in BOTH modes (the caller wraps it `data-never-pro`); '' for an
+ * answer with nothing to say.
+ */
+function answerCostLineHtml(index) {
+  const m = state.thread[index];
+  if (!m || m.role !== 'assistant' || m.error) return '';
+  const ctx = { offerable: state.offerable, availableProviders: state.availableProviders, modelProvider: state.modelProvider, activeProvider: state.activeProvider };
+  const cost = assistantCostHtml(m, ctx, index).replace(/^ · /, '');
+  const parts = [];
+  if (isPro()) {
+    const d = describeAnswerModel(m, ctx);
+    if (d.label) parts.push('<span>' + escapeHtml(d.label) + '</span>');
+    if (typeof m.elapsedMs === 'number' && Number.isFinite(m.elapsedMs) && m.elapsedMs >= 0) parts.push('<span class="chp-fig">' + escapeHtml(secondsText(m.elapsedMs)) + '</span>');
+  }
+  if (cost) parts.push('<span>Cost ' + cost + '</span>');
+  return parts.join('<span class="chp-sep" aria-hidden="true"> · </span>');
+}
+
 function answerMetaHtml(m, ctx, index, pro, controls) {
   const d = describeAnswerModel(m, ctx);
   const c = ctx || {};
@@ -7021,7 +7242,12 @@ function answerMetaHtml(m, ctx, index, pro, controls) {
     copyHtml: k.copyHtml || '',
     reaskHtml: k.reaskHtml || '',
   });
-  return { notice, foot };
+  // Amendment 6: the action row's cost is the figure ALONE, as plain words
+  // ("$0.0048"); the token breakdown is the drawer's.
+  const costCell = assistantCostHtml(m, ctx, index);
+  const costMatch = /<button[^>]*class="chat-msg-cost"[^>]*>([^<]*)<\/button>/.exec(costCell);
+  const costText = costMatch ? costMatch[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : '';
+  return { notice, foot, answeredBy, modelLabel: d.label, costText };
 }
 
 // ── THE MODEL ROW (v3.72.0, P4) ─────────────────────────────────────────────
@@ -7077,8 +7303,28 @@ function renderModelOptionHtml(provider, entry, selectedId, opts) {
       '"' + (isActive ? ' aria-current="true"' : '') +
       ' data-model-id="' + escapeHtml(entry.id) + '" data-model-provider="' + escapeHtml(provider) + '">' +
       renderModelRowBodyHtml(provider, entry, Object.assign({}, opts || {}, { surface: 'browse' })) +
+      // Amendment 6 (§3, the money gap): in Ask again a press SENDS, so each
+      // row says what one answer on that model costs BEFORE anything is
+      // spent — the same per-answer estimate the Ask button carries.
+      (opts && typeof opts.perAnswer === 'function'
+        ? '<span class="chat-browse-answer-price" data-reask-price data-never-pro>' + escapeHtml(opts.perAnswer(provider, entry)) + '</span>'
+        : '') +
     '</button>'
   );
+}
+
+/**
+ * Ask again's per-answer price for one model row: "≈ $0.001–$0.009 an
+ * answer" — typicalAnswerRange over the app's tier-aware pricer
+ * (messageCostUsd), the estimate the composer's Ask button carries; "free";
+ * or "price not published", never "$0".
+ */
+function reaskRowPriceText(provider, entry) {
+  const range = typicalAnswerRange(entry, (usage) => messageCostUsd({ model: entry.id, usage },
+    { offerable: state.offerable, availableProviders: state.availableProviders }));
+  if (range === 'free') return 'free';
+  if (!range || typeof range !== 'object') return 'price not published';
+  try { return costText({ low: range.low, high: range.high }) + ' an answer'; } catch { return 'price not published'; }
 }
 
 /**
@@ -7104,7 +7350,7 @@ function renderModelMenuHtml(rowList, selectedId, opts) {
     }
     const isStarred = starred.has(row.entry.id);
     html += '<li class="chat-browse-row">' +
-      renderModelOptionHtml(row.provider, row.entry, selectedId) +
+      renderModelOptionHtml(row.provider, row.entry, selectedId, o.perAnswer ? { perAnswer: o.perAnswer } : undefined) +
       // THE STAR IS A SIBLING, NOT A CHILD (the v3.13.0 pattern): no control
       // inside a control, so there is no propagation to suppress and none to
       // forget. `aria-pressed` makes it a toggle; the label names the model.
@@ -7510,9 +7756,9 @@ function composerQuietText() {
     noModel,
     modelLabel: next.label + (fellFrom ? ' (' + fellFrom + ' is not available)' : ''),
     modelPicked: next.picked,
-    // A RANGE, priced by the app's own tier-aware formula for one
-    // answer (messageCostUsd), never a flat rate read off the entry.
-    price: nextAnswerPriceRange(row),
+    // Amendment 6 (ASK-9): the price left this line — it is ON the Ask
+    // button now (composerPrimaryButtonHtml), the same estimate.
+    price: null,
     style: state.responseStyle,
     project: state.activeProject || null,
   });
@@ -7569,6 +7815,7 @@ function patchQuietLine() {
   if (!el) return;
   const want = composerQuietText();
   if (el.textContent !== want) el.textContent = want;
+  patchSendPrice();
 }
 
 // ── THE DOMAIN PILL (v3.72.0, M2) ─────────────────────────────────────────
@@ -7697,7 +7944,7 @@ function renderBrowseBodyHtml() {
     freeOnly: browseUi.freeOnly,
   });
   const starred = new Set(Array.isArray(state.modelStarred) ? state.modelStarred : []);
-  const list = renderModelMenuHtml(rows, state.chatModel, { starred });
+  const list = renderModelMenuHtml(rows, state.chatModel, { starred, perAnswer: browseUi.mode === 'reask' ? reaskRowPriceText : null });
 
   // ── AN EMPTY RESULT SAYS SO, AND OFFERS THE WAY BACK ────────────────────
   // "no results" with no exit is how a search box becomes a trap. The button
@@ -8479,8 +8726,9 @@ function renderThreadOnly(token, opts) {
     }
     if (m.role === 'user') {
       return (
-        '<div class="chat-msg chat-msg-user">' +
-          copyControlHtml(i, 'question', m) +
+        // Amendment 6: the question's copy glyph is gone — the answer's Copy is
+        // the one copy (a question's text can still be selected by hand).
+        '<div class="chat-msg chat-msg-user" data-msg-q="' + i + '">' +
           '<div class="chat-bubble">' +
             // CN-24: a question asked about pages selected on the map wears its chip
             (m.pinned && typeof state.mapUserChipHtml === 'function' ? state.mapUserChipHtml(m) : '') +
@@ -8513,7 +8761,8 @@ function renderThreadOnly(token, opts) {
             renderErrorDetail(m.errorDetail) +
             failedModelNoteHtml(m, eyebrowCtx) +
           '</div>' +
-          reaskButtonHtml(i) +
+          // Amendment 6: a failed turn's action row is Ask again… only (H's)
+          answerActionsHtml({ index: i, reask: true, failed: true }) +
         '</div>'
       );
     }
@@ -8543,23 +8792,41 @@ function renderThreadOnly(token, opts) {
     // the model-divergence line here, the cut-off note inside the answer text
     // (llm.js appends it), the budget notice under the Sources. Pro adds the
     // "What was read" table last.
-    const meta = answerMetaHtml(m, eyebrowCtx, i, pro, {
-      copyHtml: copyControlHtml(i, 'answer', m),
-      reaskHtml: reaskButtonHtml(i),
+    const meta = answerMetaHtml(m, eyebrowCtx, i, pro, {});
+    // ── THE ANSWER BODY (Amendment 6, package H's parts) ─────────────────
+    // ONE Sources block (one-line rows; Pro adds kind and pages linking
+    // here), its last row "+ N more pages read, not quoted ›" with the calm
+    // left-out line when true (never-hide), then ONE action row — Copy · Ask
+    // again… · Show this answer on the map — with the cost at its right in
+    // both modes. The read table and the foot line left the thread (the
+    // drawer holds the read record).
+    const mapOpts = typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, rendered.sources) : null;
+    const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {});
+    const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
+    delete map.readList;
+    const readRow = readRowHtml(readRowModel(m, readList, rendered.sources.map((s2) => s2.path)), { index: i });
+    map.readRow = readRow;
+    const mapAvail = typeof state.mapAvailable === 'function' && state.mapAvailable();
+    // Q3: with the map Off there is no layout, so no "stands alone" and no
+    // links column — Sources' ⓘ says so
+    map.info = infoTip({ id: 'ask-src-info-' + i, key: 'ask.sources', detail: mapAvail ? undefined : 'The Map is off, so no page is marked as standing alone.' });
+    let sourcesBlock = sourcesHtml(rendered.sources, rendered.mentions, { detail: pro, map });
+    if (!sourcesBlock && readRow) sourcesBlock = '<section class="answer-sources" aria-label="Sources">' + readRow + '</section>';
+    const shown = !!map.current;
+    const actions = answerActionsHtml({
+      index: i, copy: true, reask: true,
+      map: mapAvail ? (shown ? 'on' : 'show') : 'off',
+      mapFull: typeof state.mapOpensFull === 'function' && state.mapOpensFull(),
+      costHtml: meta.costText ? escapeHtml(meta.costText) : '',
+      answeredBy: meta.answeredBy, pro, modelLabel: meta.modelLabel,
+      elapsedMs: m && typeof m.elapsedMs === 'number' ? m.elapsedMs : null,
     });
     return (
       '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
         '<div class="chat-answer">' + rendered.html + '</div>' +
         meta.notice +
-        // Constellation (CN-8, CN-18): with the Map available the head says
-        // "N quoted · M pages read", offers "Show on the map", and — map open —
-        // says "not linked to the other quoted pages" where the map draws a
-        // dashed ring. With the map Off this is byte-identical to before.
-        sourcesHtml(rendered.sources, rendered.mentions, Object.assign({ detail: pro },
-          typeof state.mapSourcesFor === 'function' ? state.mapSourcesFor(i, m, rendered.sources) : null)) +
-        readNoticeHtml(m.read) +
-        meta.foot +
-        readTableHtml(m.read, i, pro) +
+        sourcesBlock +
+        actions +
       '</div>'
     );
   }).join('') + compileLiveHtml() + (sendIsOnScreen(token) ? (
@@ -8591,36 +8858,11 @@ function renderThreadOnly(token, opts) {
   // be inventing an answer for it.
   refreshCompileCaption();
 
-  // Delegated click for the re-ask control. One handler for the whole thread,
-  // not one per message: `renderThreadOnly` replaces this element's entire
-  // innerHTML on every send, so per-row listeners would be re-bound (and their
-  // predecessors orphaned) on every turn.
-  el.querySelectorAll('[data-reask]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const i = Number(btn.getAttribute('data-reask'));
-      const q = questionForAnswerIndex(i);
-      if (!q) return;
-      openBrowseDialog({
-        mode: 'reask',
-        messageIndex: i,
-        question: q,
-        // Focus returns to the composer's model trigger rather than to this
-        // button: by the time the dialog closes the thread has usually been
-        // rebuilt by the re-ask itself, so this button's element is gone. The
-        // trigger is stable and is the control that now reflects the choice.
-        // In Simple there is no Model picker: closeBrowseDialog falls back to
-        // the composer, so focus never lands on <body> (audit minor 1).
-        restoreFocusTo: 'chat-model-lb',
-      });
-    });
-  });
-
-  // Delegated click for the copy controls. Bound here, with every other
-  // listener in this block, for the same reason they are: the `innerHTML`
-  // replacement above dropped the previous buttons and their handlers.
-  el.querySelectorAll('[data-copy-msg]').forEach(btn => {
-    btn.addEventListener('click', () => copyMessageText(btn));
-  });
+  // Amendment 6: ONE delegated wiring for the answer body (H's
+  // wireAnswerBody, bound once per thread element; a repaint only refreshes
+  // its deps): Copy, Ask again…, Show this answer on the map, the read row's
+  // drawer and a Sources row.
+  wireAnswerBody(el, answerBodyDeps());
 
   // The reasoning fold's toggle. Same reason as every other listener in this
   // block: the `innerHTML` replacement above dropped the previous one with the
@@ -8639,6 +8881,45 @@ function renderThreadOnly(token, opts) {
   // Constellation: the map settles to the Sources this paint just drew (the
   // final numbering governs, CN-7) — after the paint, from the same list.
   if (typeof state.mapAfterPaint === 'function') state.mapAfterPaint(token, answerSources);
+}
+
+/**
+ * What H's wireAnswerBody asks of this view (views/chat/answer-actions.js).
+ * The thread and the full-screen panel use the same deps.
+ */
+function answerBodyDeps() {
+  return {
+    thread: () => state.thread,
+    pro: () => isPro(),
+    reask: (i, btn) => {
+      const q = questionForAnswerIndex(i);
+      if (!q) return;
+      openBrowseDialog({
+        mode: 'reask',
+        messageIndex: i,
+        question: q,
+        // Focus returns to the composer's model trigger (the thread is usually
+        // rebuilt by the re-ask itself); in Simple there is none and
+        // closeBrowseDialog falls back to the composer (audit minor 1).
+        restoreFocusTo: 'chat-model-lb',
+      });
+    },
+    showOnMap: (i) => { if (typeof state.mapShowAnswer === 'function') state.mapShowAnswer(i); },
+    flyTo: (i, path) => { if (typeof state.mapFlyTo === 'function') state.mapFlyTo(i, path); },
+    sourceOf: (i, n) => sourceByNumber(answerSources.get(i) || [], n),
+    openPage: (path, title, back) => openWikiReader(path, title || null, back ? { returnFocusTo: back } : undefined),
+    openReader: (content) => openReader(content, myMountToken),
+    titleOf: (path) => {
+      for (const m of state.thread) if (m && m.readTitles && typeof m.readTitles === 'object' && typeof m.readTitles[path] === 'string') return m.readTitles[path];
+      return typeof state.mapTitleOf === 'function' ? (state.mapTitleOf(path) || '') : '';
+    },
+    drawerOpts: (i) => {
+      const m = state.thread[i];
+      const ctx = { offerable: state.offerable, availableProviders: state.availableProviders, modelProvider: state.modelProvider, activeProvider: state.activeProvider, quietModelId: state.quietModelId || null };
+      const meta = m ? answerMetaHtml(m, ctx, i, isPro(), {}) : null;
+      return { costText: meta ? meta.costText : '', modelLabel: meta ? meta.modelLabel : '', sources: answerSources.get(i) || undefined };
+    },
+  };
 }
 
 /**

@@ -14,6 +14,7 @@
 //   new Function(...theirNames, ...D.names, src)(...theirValues, ...D.values)
 
 import { readFileSync } from 'node:fs';
+import { loadAnswerModules } from './answer-modules.js';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,8 +64,19 @@ export async function chatThreadDeps({ pro = false } = {}) {
   const compileLiveHtml = new Function('state', 'progressRingHtml', 'escapeHtml', 'formatDurationMs',
     ['compileStillTargetsActive', 'compileLivePhase', 'compileLiveHtml'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn compileLiveHtml;')({ compileLive: null }, progressRingHtml, esc, (ms) => Math.round(ms / 1000) + 's');
+  // Amendment 6: the answer body is package H's — the REAL modules (loaded
+  // through H's resolve hook), and the REAL kit ⓘ for Sources' head.
+  const { AM, AP } = await loadAnswerModules();
+  const { infoTip } = await import('../../src/public/next/shared/button.js');
   const values = {
     isPro: () => pro,
+    readRowModel: AM.readRowModel,
+    readRowHtml: AP.readRowHtml,
+    answerActionsHtml: AP.answerActionsHtml,
+    infoTip,
+    // the presses are wired in a browser (scripts/test-ask-answer.js drives them)
+    wireAnswerBody: () => () => {},
+    answerBodyDeps: () => ({}),
     compileLiveHtml,
     answerFootHtml: P.answerFootHtml,
     readTableHtml: P.readTableHtml,

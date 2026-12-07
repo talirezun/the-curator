@@ -37,6 +37,7 @@
  * Run: node scripts/test-next-model-gone-ui.js
  */
 
+import * as KIT_BUTTON_A6 from '../src/public/next/shared/button.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -988,7 +989,8 @@ section('\u00a79  THE COMPOSER NOTICE — chat.js, driven across the matrix');
   // v4.5.0 (CONTRACT-chat-v4): the composer's quiet line. Its words are
   // test-chat-page.js's subject; here a stub, because THIS section's subject
   // is the notice above the field (drawn in both modes).
-  const chatNames = ['escapeHtml', 'icon', 'state', 'quietLineHtml', 'composerQuietText'];
+  // Amendment 6: the composer's paid Ask (the kit button, priced by nextAnswerPriceRange)
+  const chatNames = ['escapeHtml', 'icon', 'state', 'quietLineHtml', 'composerQuietText', 'button', 'nextAnswerPriceRange', 'nextAnswerModel'];
   const chatBody =
     extractFunction(chatSrc, 'composerPrimaryButtonHtml', 'chat.js') + '\n' +
     extractFunction(chatSrc, 'renderComposerHtml', 'chat.js') + '\n' +
@@ -997,7 +999,7 @@ section('\u00a79  THE COMPOSER NOTICE — chat.js, driven across the matrix');
     escapeHtmlStub,
     (name, size) => `<svg data-icon="${name}" width="${size}"></svg>`,
     chatState,
-    (t) => '<p class="chp-quiet" id="chat-quiet-line">' + t + '</p>', () => 'quiet');
+    (t) => '<p class="chp-quiet" id="chat-quiet-line">' + t + '</p>', () => 'quiet', KIT_BUTTON_A6.button, () => null, () => ({ id: null }));
 
   const draw = (over) => {
     Object.assign(chatState, { chatModel: null, buildModelId: '', buildLiveMissing: null }, over);

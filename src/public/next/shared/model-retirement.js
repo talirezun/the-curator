@@ -85,7 +85,31 @@ export async function dismissRetirementNotes(storage = globalThis.localStorage) 
   try { storage.removeItem(LS_RETIREMENT_NOTES); } catch { /* nothing to clear */ }
   const el = typeof document !== 'undefined' ? document.getElementById(BANNER_ID) : null;
   if (el) el.remove();
+  publishBannerHeight(null);
   try { await fetch('/api/config/model-retirement/dismiss', { method: 'POST' }); } catch { /* shown again next boot; harmless */ }
+}
+
+/**
+ * Amendment 6 (ASK-17): the banner's height, published as `--app-banner-h` on
+ * <html> (0 when there is none), so a fixed box beside the scroll — the map
+ * beside Ask — starts BELOW the banner instead of covering it. Kept true by a
+ * ResizeObserver while the banner is on screen.
+ */
+let bannerObserver = null;
+export function publishBannerHeight(el) {
+  if (typeof document === 'undefined') return 0;
+  const root = document.documentElement;
+  if (bannerObserver) { try { bannerObserver.disconnect(); } catch { /* gone */ } bannerObserver = null; }
+  const h = el && el.isConnected && typeof el.getBoundingClientRect === 'function' ? Math.ceil(el.getBoundingClientRect().height) : 0;
+  root.style.setProperty('--app-banner-h', h + 'px');
+  if (el && el.isConnected && typeof ResizeObserver === 'function') {
+    bannerObserver = new ResizeObserver(() => {
+      const hh = el.isConnected ? Math.ceil(el.getBoundingClientRect().height) : 0;
+      root.style.setProperty('--app-banner-h', hh + 'px');
+    });
+    bannerObserver.observe(el);
+  }
+  return h;
 }
 
 /** Draw (or remove) the banner above the view, the same place the instance banner sits. */
@@ -94,7 +118,7 @@ export function renderModelRetirementBanner(notes = pendingRetirementNotes()) {
   const existing = document.getElementById(BANNER_ID);
   if (existing) existing.remove();
   const list = Array.isArray(notes) ? notes.filter(n => n && n.text) : [];
-  if (list.length === 0) return;
+  if (list.length === 0) { publishBannerHeight(null); return; }
   const main = document.getElementById('main');
   const viewRoot = document.getElementById('view-root');
   if (!main || !viewRoot) return;
@@ -113,6 +137,7 @@ export function renderModelRetirementBanner(notes = pendingRetirementNotes()) {
       '<button type="button" class="btn btn-ghost" id="' + BANNER_ID + '-dismiss">Dismiss</button>' +
     '</div>';
   main.insertBefore(wrap, viewRoot);
+  publishBannerHeight(wrap);
   const btn = document.getElementById(BANNER_ID + '-dismiss');
   if (btn) btn.addEventListener('click', () => { dismissRetirementNotes(); });
 }

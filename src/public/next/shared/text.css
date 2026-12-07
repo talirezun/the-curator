@@ -807,3 +807,31 @@
    margin here would DOUBLE the space under the sidebar title. */
 .tx-vh-sidebar { margin: 0; }
 .tx-vh-sidebar .tx-vh-panel { font-size: var(--text-xs); }
+
+/* Amendment 6 (Ask, 2026-12-06): a kit-tip opened inside a `data-tip-bound`
+   box (shared/text.js bindTipToBox) is a compact bubble with its name and a
+   visible ✕. Only `[data-tip-boxed]` panels carry these parts. */
+.tx-vh-boxhead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-3);
+}
+.tx-vh-boxtitle { margin: 0; font-weight: var(--weight-semibold); color: var(--text); }
+.tx-vh-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--hit-min);
+  height: var(--hit-min);
+  margin: -4px -6px -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.tx-vh-close:hover { color: var(--text); background: var(--surface-hover); }

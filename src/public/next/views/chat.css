@@ -1642,3 +1642,31 @@
 .chat-copy-btn.chat-copy-word,
 .chat-msg-user .chat-copy-btn { position: relative; top: auto; right: auto; }
 .chat-list-from { font-size: var(--text-xs); color: var(--text-3); }
+
+/* ══ Amendment 6 — the Ask column (G): the view's own message and composer
+   classes in the container query (chat-page.css holds the chp- layout). ══ */
+/* a scrolled-to message clears the sticky head and the composer */
+.chp-view .chat-msg { scroll-margin-top: calc(var(--ask-head-top) + var(--ask-head-h) + 8px); scroll-margin-bottom: var(--ask-composer-h); }
+
+
+/* the composer's picker never wraps a name */
+.chat-composer-pickers { min-width: 0; }
+#chat-composer-pickers .lb-btn { white-space: nowrap; }
+
+/* Ask again: each row's per-answer price, before anything is spent (§3) */
+.chat-browse-answer-price {
+  display: block;
+  margin-top: var(--space-1);
+  font: var(--weight-medium) var(--text-xs)/var(--leading-snug) var(--font-mono);
+  color: var(--text-2);
+}
+
+
+@container ask (max-width: 639px) {
+  .chat-composer-controls { flex-wrap: wrap; row-gap: var(--space-3); }
+}
+@container ask (max-width: 419px) {
+  /* a phone: Ask on its own line, the cost under the buttons */
+  .chat-composer-controls > #chat-send-btn,
+  .chat-composer-controls > .chp-sel-send { flex: 1 1 100%; justify-content: center; }
+}

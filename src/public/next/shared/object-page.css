@@ -57,3 +57,41 @@
 
 /* v4.12.0: the quiet line under the sentence ("This computer: Mac mini · Rename"). */
 .kit-op-subline { margin: var(--space-3) 0 0; color: var(--text-2); font-size: var(--text-sm); }
+
+/* Amendment 6 (Ask, 2026-12-06): `stack: 'container'` — the head follows its
+   CONTAINER (the nearest `container-type: inline-size` ancestor), never the
+   window. Wide: the title is one line with an ellipsis beside the actions.
+   Under 640 px of container: the actions share the kicker's row and the title
+   takes the full width, at most two lines. Only `.kit-op-cq` is touched. */
+.kit-op-cq .kit-op-title-row { min-width: 0; }
+.kit-op-cq .kit-op-title {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.kit-op-cq .kit-op-title-row > .kit-tip { flex: none; }
+@container (max-width: 639px) {
+  .kit-op-cq > .kit-op-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "kicker acts" "title title";
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-3);
+  }
+  .kit-op-cq > .kit-op-head > .kit-op-titles { display: contents; }
+  .kit-op-cq > .kit-op-head .kit-op-kicker { grid-area: kicker; margin: 0; min-width: 0; }
+  .kit-op-cq > .kit-op-head .kit-op-title-row,
+  .kit-op-cq > .kit-op-head > .kit-op-titles > .kit-op-title { grid-area: title; }
+  .kit-op-cq > .kit-op-head > .kit-op-acts { grid-area: acts; }
+  .kit-op-cq .kit-op-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--text-2xl);
+  }
+}
