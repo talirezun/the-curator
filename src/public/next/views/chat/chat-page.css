@@ -22,6 +22,9 @@
   border-bottom: 1px solid var(--border-subtle);
   background: var(--canvas);
 }
+/* an overlay the head OWNS (Save ▾'s menu, Ask's ⓘ bubble) must not slide under the
+   sticky composer (z 3) on a short screen: the head rises above it while one is open */
+.chp-head:has(.chp-save-menu), .chp-head:has([aria-expanded="true"]) { z-index: 4; }
 .chp-head::after {
   content: "";
   position: absolute;

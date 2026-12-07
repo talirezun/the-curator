@@ -425,7 +425,7 @@ try {
   const panel = await page.evaluate(() => { const pn = document.querySelector('.chp-map-panel'); return pn ? [...pn.querySelectorAll('[data-src-row]')].map((b) => Number(b.getAttribute('data-src-row')) + ':' + b.querySelector('.answer-src-title').textContent) : []; });
   p = await pairs();
   step('★ T2 full screen: the answer\'s pages float on the stage with the same numbers and titles', panel.length === p.rows.length && p.rows.every((r) => panel.includes(r.n + ':' + r.title)), JSON.stringify(panel));
-  step('focus moves to "Leave full screen · Esc"', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-full' && /Leave full screen · Esc/.test(document.activeElement.textContent)));
+  step('focus moves to "Leave full screen" with its Esc key hint', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-full' && /Leave full screen\s*Esc/.test(document.activeElement.textContent) && document.activeElement.getAttribute('aria-keyshortcuts') === 'Escape'));
   const fullBand = await band();
   step('full screen\'s kicker: "Full screen · Opened from Ask · ‹the chat› · All ' + st0.length + ' domains" (the ONE world: six and the mirror)', /FULL SCREEN · OPENED FROM ASK/i.test(fullBand) && new RegExp('ALL ' + st0.length + ' DOMAINS', 'i').test(fullBand), fullBand.slice(0, 160));
 
