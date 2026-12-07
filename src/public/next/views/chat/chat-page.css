@@ -538,22 +538,6 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 [data-theme="light"] .chp-map-sep { background: var(--border-strong); }
 /* a number ON a domain colour, on the light theme's rungs: white (≥ 4.5:1), as on the map */
 [data-theme="light"] .chp-map-step-n { color: var(--ink-0); }
-/* beside the light map, Sources' numbers and the answer's inline numbers wear
-   the map's own rungs (--map-id-N: three slots are tuned for the light stage),
-   so a number in the list, in the answer and on the map is the same colour */
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-1 { background: var(--map-id-1); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-2 { background: var(--map-id-2); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-3 { background: var(--map-id-3); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-4 { background: var(--map-id-4); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-5 { background: var(--map-id-5); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-6 { background: var(--map-id-6); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-7 { background: var(--map-id-7); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-8 { background: var(--map-id-8); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-9 { background: var(--map-id-9); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-10 { background: var(--map-id-10); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-11 { background: var(--map-id-11); }
-:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-12 { background: var(--map-id-12); }
-
 /* the gate (L3): in full screen the Sources card's titles are never cut
    shorter than beside the split (answer.css: there a title takes up to
    min(52ch, the column − 220 px), 280 px at the default column). The card is
