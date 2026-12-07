@@ -84,6 +84,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { progressRingHtml, PRING_ORBIT_PERIOD_S } from '../src/public/next/shared/progress-ring.js';
+import { button as kitButton } from '../src/public/next/shared/button.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHAT_JS = path.join(ROOT, 'src/public/next/views/chat.js');
@@ -502,10 +503,12 @@ section('§5  The activity-only accessibility contract, end to end');
 section('§6  Stop is still the way out of a long wait');
 {
   const busy = new Function(
-    'escapeHtml', 'icon', 'state',
+    'escapeHtml', 'icon', 'state', 'button',
     extractFunction(chatSrc, 'composerPrimaryButtonHtml') + '\nreturn composerPrimaryButtonHtml;'
-  )(escapeHtmlStub, () => '', { sending: true })(true);
-  ok(/aria-label="Stop"/.test(busy), 'while a turn is in flight the primary button is Stop');
+  )(escapeHtmlStub, () => '', { sending: true }, kitButton)(true);
+  // Ask integration (ASK-9): Stop is the kit's secondary button, so its accessible
+  // name is its visible label, not a hand-written aria-label="Stop" (retired pin).
+  ok(/id="chat-send-btn"/.test(busy) && /data-send-stop/.test(busy) && /<span>Stop<\/span>/.test(busy), 'while a turn is in flight the primary button is Stop');
   ok(!/\bdisabled\b/.test(busy), 'Stop is NEVER disabled — the wait is exactly when it is wanted');
 
   // §6b CLASS SCAN, labelled as one: aborting from anywhere but the Stop
