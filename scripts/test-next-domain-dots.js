@@ -742,7 +742,7 @@ for (const theme of THEMES) {
      Both clear WCAG 1.4.11's 3:1 floor with the design's 0.3 margin.
      scripts/test-identity-palette.js grades the same hexes on every surface
      the design lists, and the widget's menu bands, independently. */
-  eq(wLight.lo, 3.6, `light: worst dot reads 3.60 (${wLight.at}) — was 3.07 with the v3.65.1 palette`);
+  eq(wLight.lo, 3.5, `light: worst dot reads 3.50 (${wLight.at}) — was 3.07 with the v3.65.1 palette, 3.60 before the map's olive (2026-12-07)`);
   eq(wDark.lo, 3.69, `dark: worst dot reads 3.69 (${wDark.at}) — was 5.49 with the v3.65.1 palette`);
   ok(wDark.lo >= 3.3, `dark: worst dot ${wDark.lo} still clears the palette's 3.3 selection floor`);
   ok(wLight.lo >= 3.3, `light: worst dot ${wLight.lo} still clears the palette's 3.3 selection floor (WCAG 1.4.11 is 3:1)`);
@@ -805,7 +805,8 @@ for (const name of ['dark', 'light']) {
   const set = resolvedSlots[name].map((s) => s.hex);
   eq(new Set(set).size, set.length, `${name}: all ${set.length} values are distinct`);
   const a = minPair(set.slice(0, 8));
-  ok(a.min >= DE_FLOOR_FIRST8, `${name}: slots 1–8 — minimum pairwise CIEDE2000 is ${r2(a.min)} (${a.pair}) >= ${DE_FLOOR_FIRST8}`);
+  const f8 = name === 'light' ? 11 : DE_FLOOR_FIRST8; // light: the map's sky sits 11.0 from blue (owner, 2026-12-07)
+  ok(a.min >= f8, `${name}: slots 1–8 — minimum pairwise CIEDE2000 is ${r2(a.min)} (${a.pair}) >= ${f8}`);
   const b = minPair(set);
   ok(b.min >= DE_FLOOR_ALL12, `${name}: all ${set.length} — minimum pairwise CIEDE2000 is ${r2(b.min)} (${b.pair}) >= ${DE_FLOOR_ALL12} — over the ~2.3 JND`);
 }

@@ -104,8 +104,12 @@ ok(contrast(STAGE, resolve('light', '--canvas')) < 1.2 && contrast(STAGE, resolv
 const RUNG = Array.from({ length: 12 }, (_, i) => resolve('light', '--map-id-' + (i + 1)));
 ok(RUNG.every((h) => hexRgb(h)), 'every slot has a map rung on the light stage (--map-id-1…12 resolve to a hex)', RUNG);
 ok(Array.from({ length: 12 }, (_, i) => resolve('dark', '--map-id-' + (i + 1))).every((h, i) => h === IDENTITY_PALETTE.dark[i]), 'the dark map rungs ARE the identity palette (the dark map is untouched)');
-const TUNED = [1, 2, 4];
-ok(RUNG.every((h, i) => TUNED.includes(i + 1) ? h !== IDENTITY_PALETTE.light[i] : h === IDENTITY_PALETTE.light[i]), 'every light map rung IS the identity palette\'s light rung except the three tuned for the stage (sky, olive, cyan-teal)', RUNG);
+// ONE COLOUR PER DOMAIN (owner, 2026-12-07): the light map's rungs and the identity palette's light rungs are the SAME twelve values
+// (sky #005ADB, olive #7D7800 and cyan-teal #018076 were tuned for this stage and are now the identity rungs too)
+ok(RUNG.every((h, i) => h === IDENTITY_PALETTE.light[i].toUpperCase()), '★ one colour per domain: every light map rung (--map-id-N) EQUALS the identity palette\'s light rung — the map, Sources and the sidebar draw a domain the same', RUNG);
+ok(['#005ADB', '#7D7800', '#018076'].every((h, k) => RUNG[[0, 1, 3][k]] === h), 'the three rungs tuned for the stage (sky, olive, cyan-teal) keep their tuned values as the identity rungs');
+const identityCss = read('src/public/next/tokens/identity.css');
+ok(['--id-1:  #005ADB', '--id-2:  #7D7800', '--id-4:  #018076'].every((d) => identityCss.includes(d)), 'tokens/identity.css (the sidebar dots, Sources numbers) carries the same three light values');
 const rows = RUNG.map((h, i) => ({ slot: i + 1, h, onStage: contrast(h, STAGE), white: contrast(WHITE, h), name: contrast(mix(h, INK, 0.78), mix(STAGE, h, 0.96)) }));
 console.log('    slot  rung     dot:stage  white:dot  name:plate');
 for (const r of rows) console.log('    ' + String(r.slot).padStart(4) + '  ' + r.h + '  ' + r.onStage.toFixed(2).padStart(8) + '  ' + r.white.toFixed(2).padStart(8) + '  ' + r.name.toFixed(2).padStart(9));

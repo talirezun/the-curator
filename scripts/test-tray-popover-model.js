@@ -283,7 +283,10 @@ section('§4 THE MAC IS BYTE-IDENTICAL');
   // came from a popover or Windows option, the option leaked.
   const GOLDEN = {
     'rich/dark': '77676d48ca7d88a57b60',
-    'rich/light': '4026d2ca1e8843ce2544',
+    // 2026-12-07 (one colour per domain): the light identity rungs of slots 1, 2 and 4 are the map's tuned
+    // #005ADB / #7D7800 / #018076, so the light menu's domain bars change colour — the ONLY change to this golden
+    // (was '4026d2ca1e8843ce2544'); the rich/dark golden and every word are unchanged.
+    'rich/light': 'e053db9897d0ee052ac8',
     'plainPulse/dark': 'e407a826ab8c24d4a82b',
     'empty/dark': '8174f4ed06268fc055fe',
     'unreadable/dark': '9b6598f5fbca0f77c429',

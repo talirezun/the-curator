@@ -66,10 +66,10 @@ export const IDENTITY_PALETTE = Object.freeze({
     '#5FA1F3', // 12 cornflower
   ]),
   light: Object.freeze([
-    '#1479B0', // 1  sky
-    '#70790E', // 2  olive
+    '#005ADB', // 1  sky (= the light map's rung, LM tuned for the stage)
+    '#7D7800', // 2  olive (= the light map's rung)
     '#7A2A06', // 3  orange
-    '#157079', // 4  cyan-teal
+    '#018076', // 4  cyan-teal (= the light map's rung)
     '#BD2099', // 5  magenta
     '#63287A', // 6  orchid
     '#424E15', // 7  lime
