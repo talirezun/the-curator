@@ -110,6 +110,17 @@ section('§1 the setting route');
   r = await get('/config/constellation');
   ok(JSON.stringify(r.body) === '{"mode":"auto","mapOpen":false,"tier":null,"layers":null}', 'values a newer build wrote read as the defaults, field by field (CN-25: layers null)', r.text);
   await post('/config/constellation', { mode: 'auto' });
+  // Amendment 7 (MAP-1): the four page-type keys are optional booleans — kept when present, refused mistyped; nine keys alone stay nine
+  const L9 = { on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } };
+  const L13 = { on: { ...L9.on, summaries: false, entities: false, concepts: true, others: false } };
+  x = await post('/config/constellation', { layers: L13 });
+  ok(x.status === 200 && JSON.stringify(x.body.layers) === JSON.stringify(L13), '★ layers with the page-type keys: saved and answered with them (Amendment 7)', JSON.stringify(x));
+  x = await post('/config/constellation', { layers: L9 });
+  ok(x.status === 200 && JSON.stringify(x.body.layers) === JSON.stringify(L9), '★ nine keys alone stay nine (no type key invented on disk)', JSON.stringify(x));
+  const before7 = readFileSync(CONFIG, 'utf8');
+  x = await post('/config/constellation', { layers: { on: { ...L9.on, entities: 'off' } } });
+  ok(x.status === 400 && x.body.code === 'invalid-constellation-setting' && readFileSync(CONFIG, 'utf8') === before7, '★ a mistyped page-type key → 400, the file unchanged', JSON.stringify(x));
+  await post('/config/constellation', { layers: null });
 }
 
 // ── §2 ───────────────────────────────────────────────────────────────────

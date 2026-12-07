@@ -303,6 +303,29 @@ async function layersAtScale(conn) {
     ups.push(b - a);
   }
   step('★ T13 at scale: a layer toggle uploads NO buffer (' + ups.join(', ') + ' uploads for types, most linked, nothing links here, read, earlier)', ups.every((u) => u === 0), { ups, gl0 });
+  // Amendment 7 at scale: each page-type switch and "Only" change the ONE mask uniform (0 uploads);
+  // the scope counts (MAP-6) cost, per breadcrumb change / panel draw, at this size
+  const tups = [];
+  for (const k of ['summaries', 'entities', 'concepts']) {
+    const a = await bp.evaluate(() => window.__gl.sub + window.__gl.data);
+    await bp.evaluate((key) => { const s = window.__stage; const on = s.layers.on; s.setLayers({ on: { ...on, [key]: !on[key] } }); }, k);
+    await B.asleep();
+    tups.push((await bp.evaluate(() => window.__gl.sub + window.__gl.data)) - a);
+    await bp.evaluate((key) => { const s = window.__stage; const on = s.layers.on; s.setLayers({ on: { ...on, [key]: !on[key] } }); }, k);
+    await B.asleep();
+  }
+  const oa = await bp.evaluate(() => window.__gl.sub + window.__gl.data);
+  await bp.evaluate(() => { const s = window.__stage; s.setLayers({ on: { ...s.layers.on, summaries: false, entities: false, concepts: true, others: false } }); });
+  await B.asleep();
+  const onlyUp = (await bp.evaluate(() => window.__gl.sub + window.__gl.data)) - oa;
+  const cost = await bp.evaluate(() => { const s = window.__stage; const t = []; for (let i = 0; i < 10; i++) { const t0 = performance.now(); s.layerCounts(); s.layerCounts({ all: true }); t.push((performance.now() - t0) / 2); } t.sort((a, b) => a - b); return { median: Math.round(t[5] * 100) / 100, max: Math.round(t[9] * 100) / 100, faint: s.debug().nav.faintCount }; });
+  measured.scopeCounts20k = cost;
+  step('★ T13 at scale: each page-type toggle and "Only" upload NO buffer (' + tups.join(', ') + ' · Only ' + onlyUp + ')', tups.every((u) => u === 0) && onlyUp === 0, { tups, onlyUp });
+  step('measured: the scope counts over ' + BIGWORLD.totalPages + ' pages with ' + cost.faint + ' faint take ' + cost.median + ' ms (max ' + cost.max + ') per breadcrumb change or panel draw — never per frame', cost.median < 50, cost);
+  const fz = await bp.evaluate(() => { const s = window.__stage; const u = s.debug().nav.flagsUploads; const L = s.pageList(); s.select(L[123]); const a = s.debug().nav.flagsUploads - u; s.select(L[4567]); const b = s.debug().nav.flagsUploads - u - a; s.select(null); return [a, b]; });
+  step('★ a focus change at scale uploads the flags at most once (' + fz.join(', ') + ')', fz.every((x) => x <= 1), fz);
+  await bp.evaluate(() => { const s = window.__stage; s.setLayers({ on: { ...s.layers.on, summaries: true, entities: true, concepts: true, others: true } }); });
+  await B.asleep();
   const s0 = await bp.evaluate(() => window.__gl.sub + window.__gl.data);
   await bp.evaluate(() => { const s = window.__stage; s.setSelection(s.pageList().slice(0, 50), { origin: 'map-helper', add: true }); });
   await B.asleep();
