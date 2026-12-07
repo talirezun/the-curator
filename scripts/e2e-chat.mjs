@@ -82,12 +82,19 @@ writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ a
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
 const stubLog = path.join(base, 'stub.log');
 writeFileSync(stubLog, '');
+// Robin's bug (integration): ONE long answer, asked by "LONGREAD", streamed in
+// ~90-character pieces (about ten seconds), so a reader can scroll away mid-stream.
+const LONG_PARA = 'The **Analytical Engine** was designed to read its program from punched cards [source: entities/analytical-engine.md], ' +
+  'a technique borrowed from the Jacquard loom [source: concepts/punched-card.md]; a century later **ENIAC** computed with ' +
+  'decimal counters at electronic speed [source: entities/eniac.md]. Each step kept what the one before had learned.\n\n';
+const answersFile = path.join(base, 'answers.json');
+writeFileSync(answersFile, JSON.stringify([{ match: 'LONGREAD', answer: LONG_PARA.repeat(10) }]));
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const env = { ...process.env };
 for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) delete env[k];
 Object.assign(env, { PORT: String(port), CURATOR_NO_OPEN: '1', HOME: ws.home, CURATOR_TEST_USER_DATA_DIR: ws.userData,
-  CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, CHAT_STUB_LOG: stubLog });
+  CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_INSTALL_HOME: ws.home, CHAT_STUB_LOG: stubLog, CHAT_STUB_ANSWERS: answersFile });
 const child = spawn(process.execPath, ['--import', path.join(REPO, 'scripts/test-helpers/chat-model-stub.mjs'), path.join(REPO, 'src', 'server.js')],
   { cwd: REPO, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let serverLog = '';
@@ -576,6 +583,75 @@ try {
     await until('a conversation opened', () => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > 0, null, 10000);
     await delay(500);
     step('opening a chat from the list by mouse leaves focus off <body> (audit minor 1)', rows > 1 && await notBody(), await activeId());
+  }
+
+  // ── Robin's bug (v4.12.1, owner-approved fix): the end of an answer never
+  // hides behind the sticky composer. 1440x900; nothing here scrolls the
+  // thread itself except the reader's wheel in part 3.
+  {
+    await page.setViewport(1440, 900, 1);
+    await delay(400);
+    const endVsComposer = () => page.evaluate(() => {
+      const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop();
+      let last = m;
+      while (last && last.lastElementChild && last.lastElementChild.getBoundingClientRect().height > 0) last = last.lastElementChild;
+      const wrap = document.querySelector('.chat-composer-wrap');
+      return { end: m ? Math.round(m.getBoundingClientRect().bottom) : null, last: last ? Math.round(last.getBoundingClientRect().bottom) : null, comp: wrap ? Math.round(wrap.getBoundingClientRect().top) : null };
+    });
+    const endBtn = () => page.evaluate(() => {
+      const b = document.getElementById('chat-end-btn');
+      if (!b || b.closest('[hidden]')) return null;
+      const r = b.getBoundingClientRect();
+      if (!r.width) return null;
+      const x = r.x + r.width / 2; const y = r.y + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      return { x, y, hit: !!top && (top === b || b.contains(top)), kit: b.getAttribute('data-kit-btn'), text: b.textContent.trim() };
+    });
+    await press('#chat-new-btn');
+    await until('a new chat', () => !!document.getElementById('chat-empty-lede'));
+    await ask('LONGREAD: what do my notes say about the engines, from the cards to ENIAC?');
+    await delay(1500);
+    let g = await endVsComposer();
+    step('★ Robin: after a long answer lands (1440×900), its last element ends above the composer', g.last !== null && g.comp !== null && g.last <= g.comp + 1, JSON.stringify(g));
+    await press('#chat-input');
+    await typeText('A four-line draft:\nline two\nline three\nline four');
+    await delay(500);
+    g = await endVsComposer();
+    step('★ Robin: the composer grows (a 4-line draft) — the end stays above it', g.last <= g.comp + 1, JSON.stringify(g));
+    await page.setViewport(1100, 900, 1);
+    await delay(800);
+    g = await endVsComposer();
+    step('★ Robin: the window narrows to 1,100 px (the answer re-wraps taller) — the end stays above the composer', g.last <= g.comp + 1, JSON.stringify(g));
+    await page.setViewport(1440, 900, 1);
+    await page.evaluate(() => { const ta = document.getElementById('chat-input'); ta.value = ''; ta.dispatchEvent(new Event('input', { bubbles: true })); });
+    await delay(400);
+    // part 3: scroll away WHILE it streams
+    await press('#chat-input');
+    await typeText('LONGREAD again: the engines, once more?');
+    await press('#chat-send-btn');
+    await until('the long answer streaming', () => { const a = document.getElementById('chat-stream-answer'); return !!a && a.textContent.length > 700; }, null, 20000);
+    step('no "End of answer" button while the reader follows the stream', !(await endBtn()));
+    const mid = await page.evaluate(() => { const r = document.getElementById('chat-thread').getBoundingClientRect(); return { x: r.x + r.width / 2 }; });
+    for (let k = 0; k < 4; k++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid.x, y: 300, deltaX: 0, deltaY: -400 }); await delay(80); }
+    await delay(500);
+    const away = await page.evaluate(() => { const m = document.getElementById('main'); return m.scrollHeight - m.scrollTop - m.clientHeight; });
+    const b = await endBtn();
+    step('★ Robin: scrolled up mid-stream, the reader is NOT dragged back, and "↓ End of answer" appears by the composer (a kit button)',
+      away > 100 && !!b && b.kit === 'secondary' && /End of answer/.test(b.text), JSON.stringify({ away, b }));
+    await delay(800);
+    const still = await page.evaluate(() => { const m = document.getElementById('main'); return m.scrollHeight - m.scrollTop - m.clientHeight; });
+    step('…and the stream keeps the reader\'s place (still away after more text arrived)', still > 100 && !!(await endBtn()), still);
+    const b2 = await endBtn();
+    step('★ the pointer HITS "↓ End of answer" (elementFromPoint at its centre)', !!b2 && b2.hit, JSON.stringify(b2));
+    if (b2) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: b2.x, y: b2.y }); await page.click(b2.x, b2.y); }
+    await delay(400);
+    const gap = await page.evaluate(() => { const m = document.getElementById('main'); return m.scrollHeight - m.scrollTop - m.clientHeight; });
+    step('★ a press goes to the end of the answer, and the button hides', gap <= 48 && !(await endBtn()), JSON.stringify({ gap }));
+    await until('the long answer landed', () => !document.querySelector('#chat-send-btn[data-send-stop]'), null, 40000);
+    await delay(1500);
+    g = await endVsComposer();
+    step('★ …following again, the landed answer\'s end is above the composer', g.last <= g.comp + 1 && !(await endBtn()), JSON.stringify(g));
+    await page.setViewport(1360, 1000, 1);
   }
 
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
