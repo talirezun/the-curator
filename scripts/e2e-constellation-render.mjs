@@ -333,7 +333,7 @@ async function layersRender(conn) {
   await H.asleep();
   const before = await badgeDom();
   const panel = await lp.evaluate(() => document.querySelector('.cst-layers').innerText.replace(/\s+/g, ' '));
-  step('the Layers panel opens from the tool bar: the two views, the locked "Always shown", every layer with its line (l1)', /Research view/.test(panel) && /Everything view/.test(panel) && /Always shown/.test(panel) && /Titles/.test(panel) && /Read for this answer/.test(panel) && /Nothing links here/.test(panel) && /Added recently/.test(panel) && /Remembered on this computer/.test(panel), panel.slice(0, 300));
+  step('the Layers panel opens from the tool bar: the views, "Always shown", the layers by name, "remembered" (l1; Amendment 7: no locked switch, no per-row line)', /Research/.test(panel) && /Everything/.test(panel) && /Always shown/.test(panel) && /Titles/.test(panel) && /Read for this answer/.test(panel) && /Nothing links here/.test(panel) && /Added recently/.test(panel) && /remembered/i.test(panel), panel.slice(0, 300));
   step('the panel is a labelled dialog and focus moved into it', await lp.evaluate(() => { const p = document.querySelector('.cst-layers'); return p.getAttribute('role') === 'dialog' && p.contains(document.activeElement) && !!document.getElementById(p.getAttribute('aria-labelledby')); }));
   await H.shot('cn25-l1-layers-panel');
   const research = { mask: (await lp.evaluate(() => window.__stage.debug().nav.mask)), rects: await badgeRects(lp) };
@@ -429,10 +429,233 @@ async function layersRender(conn) {
   const l3 = await lp.evaluate(() => ({ names: [...document.querySelectorAll('.cst-name')].map((e) => e.innerText.replace(/\s+/g, ' ')), head: document.querySelector('.cst-headline').innerText, counts: window.__stage.layerCounts({ all: true }), legend: document.querySelector('.cst-legend').innerText, btn: document.querySelector('.cst-tools [data-cst-act="layers"]').innerText }));
   const sumNames = l3.names.reduce((a, t) => { const m = /✓ ([\d,]+) added this week/.exec(t); return a + (m ? Number(m[1].replace(/,/g, '')) : 0); }, 0);
   step('★ l3: at the whole brain every domain\'s name says its pages and "✓ N added this week"; they add up to the head line\'s figure (' + sumNames + ')', l3.names.length >= 6 && l3.names.every((t) => /pages · (✓ \d+ added this week|none added this week)/.test(t)) && new RegExp(sumNames + ' added this week').test(l3.head) && sumNames === l3.counts.recentWeek, l3);
-  step('l3: the legend says the mark and where the counts are; the button says "Layers · 1 on"', /added this week \(from the page’s created date\)/.test(l3.legend) && /counts under each domain name/.test(l3.legend) && /Layers · 1 on/.test(l3.btn), { legend: l3.legend, btn: l3.btn });
+  step('l3: the legend says the mark and where the counts are; the button names the state, "Layers · Custom" (MAP-14: no count)', /added this week \(from the page’s created date\)/.test(l3.legend) && /counts under each domain name/.test(l3.legend) && /Layers · Custom/.test(l3.btn) && !/\d+ on/.test(l3.btn), { legend: l3.legend, btn: l3.btn });
   await H.pressAt('.cst-tools [data-cst-act="layers"]');
   await H.asleep();
   await H.shot('cn25-l3-added-recently');
+  await lp.close();
+}
+
+/** §1e — MAP LAYERS (Amendment 7, MAP-1…16): page types FADE, never hide.
+ *  The ONE world's answer; "Only" (a real press on the panel's [data-cst-only]
+ *  when the panel draws it, else the same applyLayers through setLayers);
+ *  never-hide (quoted, numbered, via, focused, selected stay full strength —
+ *  measured on the canvas); faint is INERT (no hover at a faint page's own
+ *  coordinates, a lasso over faint pages selects 0, no title so the arrow keys
+ *  skip it, a chip's N = the selection it makes); 0 buffer uploads on a type
+ *  toggle and on Only; ≤ 1 flags upload per focus change; 0 frames idle after;
+ *  the legend's quoted entry says "always shown" in every state and on a
+ *  narrow stage; the domain label. `--only faint` runs it alone. */
+async function faintRender(conn) {
+  console.log('\n1e · map layers (Amendment 7): page types fade, never hide; faint is inert; one uniform');
+  const lp = await openStagePage(conn, { query: '?mode=full' });
+  const H = helpers(lp);
+  await H.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+  await H.asleep();
+  await lp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read, { titleOnly: A.titleOnly || [] }); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+  await H.until('the reframe', () => !window.__stage.debug().flight, undefined, 15000);
+  await H.asleep();
+  const RESEARCH = { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' };
+  // the kinds of the quoted pages; the kind kept bright is the one FEWEST quoted pages have (most quoted pages pinned)
+  const kinds = await lp.evaluate((A) => { const L = window.__stage.pageList(); const k = {}; for (const c of A.cited) { const r = L.find((x) => x.domain === c.ref.domain && x.path === c.ref.path); if (r) k[r.kind] = (k[r.kind] || 0) + 1; } return k; }, ANSWER);
+  const KEEP = ['summary', 'concept', 'entity'].sort((a, b) => (kinds[a] || 0) - (kinds[b] || 0))[0];
+  const onlyOn = { ...RESEARCH, summaries: KEEP === 'summary', entities: KEEP === 'entity', concepts: KEEP === 'concept', others: false };
+  console.log('    quoted pages by kind ' + JSON.stringify(kinds) + ' · "Only" keeps ' + KEEP + ' bright');
+  // the state of the map, read in the page
+  const probe = () => lp.evaluate((A) => {
+    const s = window.__stage; const d = s.debug(); const L = s.pageList(); const sp = document.querySelector('.cst-space').getBoundingClientRect();
+    const gOf = (r) => L.findIndex((x) => x.domain === r.domain && x.path === r.path);
+    const quoted = A.cited.map((c) => gOf(c.ref)).filter((g) => g >= 0);
+    const via = (d.geometry && d.geometry.items ? d.geometry.items : []).filter((it) => !it.badge && /^v\d+$/.test(it.id)).map((it) => +it.id.slice(1));
+    return { quoted, via, faintQuoted: quoted.filter((g) => d.nav.faint(g)), faintVia: via.filter((g) => d.nav.faint(g)), faintCount: d.nav.faintCount, mask: d.nav.mask, labels: d.nav.labels.map((l) => l.g), faintLabels: d.nav.labels.filter((l) => d.nav.faint(l.g)).map((l) => l.g),
+      badges: [...document.querySelectorAll('.cst-badge:not([hidden])')].length, btn: (document.querySelector('.cst-tools [data-cst-act="layers"]') || {}).innerText || '', head: document.querySelector('.cst-headline').innerText,
+      legendQuoted: ((document.querySelector('.cst-legend .cst-lg-item[data-key="quoted"] .cst-lg-t') || {}).textContent) || '', line2: [...document.querySelectorAll('.cst-legend .cst-lg-line2 .cst-lg-item')].map((e) => e.dataset.key), w: sp.width };
+  }, ANSWER);
+  const up = () => lp.evaluate(() => window.__gl.sub + window.__gl.data);
+  const panelHas = (sel) => lp.evaluate((x) => { const p = document.querySelector('.cst-layers'); return !!(p && !p.hidden && p.querySelector(x)); }, sel);
+  const openPanel = async (on) => { const open = await lp.evaluate(() => !document.querySelector('.cst-layers').hidden); if (open !== on) { await H.pressAt('.cst-tools [data-cst-act="layers"]'); await H.asleep(); } };
+  // ── the canvas, before: the quoted pages and the pages that will fade
+  const pick = await lp.evaluate((keep) => {
+    const s = window.__stage; const d = s.debug(); const L = s.pageList(); const sp = document.querySelector('.cst-space').getBoundingClientRect();
+    const pts = L.map((r, g) => ({ g, kind: r.kind, p: d.nav.screen(r) })).filter((x) => x.p && x.p[0] > 30 && x.p[1] > 120 && x.p[0] < sp.width - 30 && x.p[1] < sp.height - 120);
+    const busy = (d.geometry.items || []).map((it) => [it.x, it.y]);
+    const lone = (x) => !busy.some(([a, b]) => Math.hypot(a - x.p[0], b - x.p[1]) < 34) && !pts.some((y) => y !== x && Math.hypot(y.p[0] - x.p[0], y.p[1] - x.p[1]) < 16);
+    return { fade: pts.filter((x) => x.kind !== keep && lone(x)).slice(0, 40).map((x) => ({ g: x.g, p: x.p })) };
+  }, KEEP);
+  const qPts = async () => lp.evaluate((A) => { const s = window.__stage; const d = s.debug(); return A.cited.map((c) => d.nav.screen(c.ref)).filter(Boolean); }, ANSWER);
+  // the via pages of a kind that will fade (lit by the answer's shape only: answerLit pins them in the shader)
+  const viaPts = async () => lp.evaluate((keep) => { const s = window.__stage; const d = s.debug(); const L = s.pageList(); return (d.geometry.items || []).filter((it) => !it.badge && /^v\d+$/.test(it.id)).map((it) => +it.id.slice(1)).filter((g) => L[g].kind !== keep).map((g) => d.nav.screen(L[g])).filter(Boolean); }, KEEP);
+  const vp0 = await viaPts();
+  const before = { fade: await canvasLight(lp, { lit: pick.fade.map((x) => x.p) }), quoted: await canvasLight(lp, { lit: await qPts() }), via: vp0.length ? await canvasLight(lp, { lit: vp0 }) : null };
+  const r0 = await probe();
+  step('PRECONDITION: Research has nothing faint, every quoted number drawn (' + r0.badges + ')', r0.faintCount === 0 && r0.badges === ANSWER.cited.length && pick.fade.length >= 10, { faint: r0.faintCount, badges: r0.badges, fade: pick.fade.length });
+  // ── "Only": a real press when the panel draws it; T13 0 uploads
+  await openPanel(true);
+  const onlySel = '.cst-layers [data-cst-only="' + KEEP + '"]';
+  const pressed = await panelHas('[data-cst-only="' + KEEP + '"]');
+  let u0 = await up();
+  if (pressed) await H.pressAt(onlySel); else await lp.evaluate((on) => window.__stage.setLayers({ on }), onlyOn);
+  await H.asleep();
+  const onlyUploads = (await up()) - u0;
+  await openPanel(false);
+  const idle = await H.rafIn(5000);
+  const r1 = await probe();
+  const sw = await lp.evaluate(async (on) => { const Ly = await import('/next/shared/constellation/layers.js'); return Ly.stateWords(on, { hasOthers: window.__stage.hasOtherPages }); }, onlyOn);
+  step('"Only" ' + KEEP + (pressed ? ' (a real press on the panel\'s Only)' : ' (setLayers: this panel draws no Only yet — package K)') + ' fades the other types (' + r1.faintCount + ' pages faint)', r1.faintCount > 0 && r1.mask !== r0.mask, { faint: r1.faintCount });
+  step('★ T13: "Only" changes ONE uniform — 0 buffer uploads (' + onlyUploads + ')', onlyUploads === 0, onlyUploads);
+  step('★ T5: 0 frames in 5 s once the change settled (' + idle + ')', idle === 0, idle);
+  step('★ never-hide: every quoted (numbered) page stays full strength — none faint, all ' + ANSWER.cited.length + ' numbers drawn', r1.faintQuoted.length === 0 && r1.badges === ANSWER.cited.length, r1);
+  step('★ never-hide: the via pages (the answer\'s lit shape) stay full strength (' + r1.via.length + ')', r1.faintVia.length === 0, r1);
+  const after = { fade: await canvasLight(lp, { lit: pick.fade.map((x) => x.p) }), quoted: await canvasLight(lp, { lit: await qPts() }), via: vp0.length ? await canvasLight(lp, { lit: await viaPts() }) : null };
+  measured.faint = { before, after };
+  console.log('    canvas: the fading pages ' + before.fade.litMean + ' → ' + after.fade.litMean + ' (space ' + after.fade.bg + '); the quoted pages ' + before.quoted.litMean + ' → ' + after.quoted.litMean);
+  step('★ the shader fades them: the faint pages\' light above the space drops below half (' + (before.fade.litMean - before.fade.bg).toFixed(0) + ' → ' + (after.fade.litMean - after.fade.bg).toFixed(0) + ')', (after.fade.litMean - after.fade.bg) <= 0.5 * (before.fade.litMean - before.fade.bg), { before: before.fade, after: after.fade });
+  step('★ the shader keeps the quoted pages full strength (≥ 85 % of their light)', (after.quoted.litMean - after.quoted.bg) >= 0.85 * (before.quoted.litMean - before.quoted.bg), { before: before.quoted, after: after.quoted });
+  if (before.via) step('★ the shader keeps the via pages of a faint kind full strength (answerLit: ' + vp0.length + ' pages, ' + before.via.litMean + ' → ' + after.via.litMean + ')', (after.via.litMean - after.via.bg) >= 0.85 * (before.via.litMean - before.via.bg), { before: before.via, after: after.via });
+  else console.log('    (no via page of a fading kind in this answer: the shader\'s answerLit is checked through the quoted and via flags only)');
+  step('MAP-5: the Layers button, the head and the legend say "' + sw.label + '"', r1.btn.includes(sw.button) && r1.head.includes(sw.head) && r1.line2.includes('faint'), { btn: r1.btn, head: r1.head, line2: r1.line2 });
+  step('★ the legend\'s quoted entry says "always shown" (' + r1.legendQuoted + ')', /always shown/.test(r1.legendQuoted), r1.legendQuoted);
+  // each type toggle (a real press when the panel draws the switch): 0 uploads
+  const tog = [];
+  await openPanel(true);
+  for (const k of ['summaries', 'entities', 'concepts']) {
+    const has = await panelHas('[data-cst-layer="' + k + '"]');
+    const a = await up();
+    if (has) await H.pressAt('.cst-layers [data-cst-layer="' + k + '"]'); else await lp.evaluate((key) => { const s = window.__stage; s.setLayers({ on: { ...s.layers.on, [key]: !s.layers.on[key] } }); }, k);
+    await H.asleep();
+    tog.push({ k, press: has, uploads: (await up()) - a });
+    if (has) await H.pressAt('.cst-layers [data-cst-layer="' + k + '"]'); else await lp.evaluate((key) => { const s = window.__stage; s.setLayers({ on: { ...s.layers.on, [key]: !s.layers.on[key] } }); }, k);
+    await H.asleep();
+  }
+  await openPanel(false);
+  step('★ T13: each page-type toggle changes ONE uniform — 0 buffer uploads', tog.every((t) => t.uploads === 0), tog);
+  // every type off: still every quoted number, still "always shown"
+  await lp.evaluate((on) => window.__stage.setLayers({ on }), { ...RESEARCH, summaries: false, entities: false, concepts: false, others: false });
+  await H.asleep();
+  const r2 = await probe();
+  step('★ every type off (allowed): the quoted and via pages stay, the legend says "always shown", the button "' + r2.btn + '"', r2.faintQuoted.length === 0 && r2.faintVia.length === 0 && r2.badges === ANSWER.cited.length && /always shown/.test(r2.legendQuoted) && /Custom/.test(r2.btn), r2);
+  // the legend in every state, and on a narrow stage
+  const states = [['Research', RESEARCH], ['Everything', { titles: true, links: 'all', read: true, earlier: true, domains: true, types: true, mostLinked: true, orphans: true, recent: 'week' }],
+    ...['summary', 'entity', 'concept'].map((k) => ['only ' + k, { ...RESEARCH, summaries: k === 'summary', entities: k === 'entity', concepts: k === 'concept', others: false }]), ['Custom', { ...RESEARCH, orphans: true }]];
+  const lg = [];
+  for (const [name, on] of states) { await lp.evaluate((o) => window.__stage.setLayers({ on: o }), on); await H.asleep(); const r = await probe(); lg.push({ name, q: r.legendQuoted, btn: r.btn }); }
+  await lp.evaluate(() => { document.getElementById('host').style.width = '700px'; });
+  await H.until('the narrow stage', () => document.querySelector('.cst').classList.contains('is-narrow'), undefined, 4000);
+  await H.asleep();
+  lg.push({ name: 'narrow stage', q: (await probe()).legendQuoted });
+  await lp.evaluate(() => { document.getElementById('host').style.width = ''; });
+  await H.until('the wide stage', () => !document.querySelector('.cst').classList.contains('is-narrow'), undefined, 4000);
+  await H.asleep();
+  step('★ the legend\'s quoted entry says "always shown" in EVERY state and on a narrow stage (' + lg.length + ')', lg.every((x) => /always shown/.test(x.q)), lg);
+  // ── faint is INERT
+  await lp.evaluate((on) => window.__stage.setLayers({ on }), onlyOn);
+  await H.asleep();
+  const sp = await H.space();
+  const fadeNow = await lp.evaluate((fs) => fs.filter((x) => window.__stage.debug().nav.faint(x.g)), pick.fade);
+  // hover: a real pointer at a faint page's own coordinates — no hover, no card; the same point with the type on hovers it
+  const hov = [];
+  for (const f of fadeNow.slice(0, 6)) {
+    await lp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp.x + 5, y: sp.y + sp.h - 5 });
+    await delay(80);
+    await lp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp.x + f.p[0], y: sp.y + f.p[1] });
+    await delay(250);
+    hov.push(await lp.evaluate((g) => ({ g, hover: window.__stage.debug().nav.hover, card: !document.querySelector('.cst-hovcard').hidden }), f.g));
+  }
+  step('★ faint is inert: a real pointer on ' + hov.length + ' faint pages hovers none and shows no card', hov.length >= 3 && hov.every((h) => h.hover == null && !h.card), hov);
+  await lp.evaluate(() => window.__stage.setLayers({ on: { ...window.__stage.layers.on, summaries: true, entities: true, concepts: true, others: true } }));
+  await H.asleep();
+  const hov2 = [];
+  for (const f of fadeNow.slice(0, 6)) {
+    await lp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp.x + 5, y: sp.y + sp.h - 5 });
+    await delay(80);
+    await lp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp.x + f.p[0], y: sp.y + f.p[1] });
+    await delay(250);
+    hov2.push(await lp.evaluate(() => window.__stage.debug().nav.hover));
+  }
+  await lp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp.x + 5, y: sp.y + sp.h - 5 });
+  step('the dumb cross-check: the same pointer with every type on hovers those pages (' + hov2.filter((h, i) => h === fadeNow[i].g).length + '/' + hov2.length + ')', hov2.filter((h, i) => h === fadeNow[i].g).length >= Math.min(3, hov2.length), hov2);
+  // close up (the titles of semantic zoom on): fly to a bright page, then let go of it
+  await lp.evaluate((keep) => { const s = window.__stage; s.showBrain(); const L = s.pageList(); const r = L.find((x) => x.kind === keep && x.domain === 'early-computing') || L.find((x) => x.kind === keep); s.flyTo(r); }, KEEP);
+  await H.until('the flight', () => !window.__stage.debug().flight, undefined, 15000);
+  await lp.evaluate(() => window.__stage.select(null));
+  await H.asleep();
+  // with every type on: titled pages of the kinds that will fade, alone on screen (their dot is above the dust: the lasso reads it)
+  await lp.evaluate(() => { const s = window.__stage; s.setLayers({ on: { ...s.layers.on, summaries: true, entities: true, concepts: true, others: true } }); });
+  await H.asleep();
+  const boxes = await lp.evaluate((keep) => {
+    const s = window.__stage; const d = s.debug().nav; const L = s.pageList(); const sp = document.querySelector('.cst-space').getBoundingClientRect();
+    const pts = L.map((r, g) => ({ g, kind: r.kind, p: d.screen(r) })).filter((x) => x.p);
+    return d.labels.map((l) => pts.find((x) => x.g === l.g)).filter((x) => x && x.kind !== keep && x.p[0] > 40 && x.p[1] > 140 && x.p[0] < sp.width - 40 && x.p[1] < sp.height - 120)
+      .filter((x) => !pts.some((y) => y.g !== x.g && Math.abs(y.p[0] - x.p[0]) < 13 && Math.abs(y.p[1] - x.p[1]) < 13)).slice(0, 8).map((x) => ({ g: x.g, p: x.p }));
+  }, KEEP);
+  await H.pressAt('[data-kit-seg="select"]');
+  const lassoBox = async (f) => { const x0 = sp.x + f.p[0] - 9; const y0 = sp.y + f.p[1] - 9; await H.drag(x0, y0, x0 + 18, y0 + 18); await H.asleep(); const n = await lp.evaluate(() => window.__stage.getSelection().count); await lp.evaluate(() => window.__stage.clearSelection()); await H.asleep(); return n; };
+  const lassoOn = []; for (const f of boxes) lassoOn.push({ g: f.g, n: await lassoBox(f) });
+  const usable = boxes.filter((f, i) => lassoOn[i].n > 0);
+  await lp.evaluate((on) => window.__stage.setLayers({ on: { ...window.__stage.layers.on, summaries: on.summaries, entities: on.entities, concepts: on.concepts, others: on.others } }), onlyOn);
+  await H.asleep();
+  const lassoOff = []; for (const f of usable) lassoOff.push({ g: f.g, faint: await lp.evaluate((g) => window.__stage.debug().nav.faint(g), f.g), n: await lassoBox(f) });
+  step('★ faint is inert: a lasso over faint pages selects 0 (' + lassoOff.length + ' boxes that select ' + lassoOn.filter((x) => x.n > 0).map((x) => x.n).join('/') + ' with every type on)', usable.length >= 2 && lassoOff.every((x) => x.n === 0 && x.faint), { on: lassoOn, off: lassoOff });
+  await H.pressAt('[data-kit-seg="move"]');
+  await H.asleep();
+  // the titles and the arrow keys: no faint page carries a title, the arrow keys never land on one
+  const r3 = await probe();
+  await lp.evaluate(() => document.querySelector('.cst-space').focus());
+  const walk = [];
+  for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+    const code = { ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }[key];
+    for (const t of ['keyDown', 'keyUp']) await lp.send('Input.dispatchKeyEvent', { type: t, key, code: key, windowsVirtualKeyCode: code });
+    await delay(150);
+    walk.push(await lp.evaluate(() => { const d = window.__stage.debug().nav; return { sel: d.sel, faint: d.sel != null && d.faint(d.sel) }; }));
+  }
+  step('★ faint is inert: no title on a faint page (' + r3.labels.length + ' titles, ' + r3.faintLabels.length + ' faint)', r3.labels.length > 0 && r3.faintLabels.length === 0, { labels: r3.labels.length, faint: r3.faintLabels });
+  step('★ the arrow keys (real keys) never land on a faint page (' + walk.filter((w) => w.sel != null).length + ' steps)', walk.some((w) => w.sel != null) && walk.every((w) => !w.faint), walk);
+  // focus: ≤ 1 flags upload per focus change; a focused page is pinned
+  await lp.evaluate(() => window.__stage.select(null));
+  const fcs = await lp.evaluate((fs) => {
+    const s = window.__stage; const L = s.pageList(); const out = [];
+    const f0 = fs.find((x) => s.debug().nav.faint(x.g));
+    for (const g of [f0 ? f0.g : 0, fs[fs.length - 1].g]) {
+      const u = s.debug().nav.flagsUploads; s.select(L[g]); const d = s.debug().nav;
+      out.push({ g, uploads: d.flagsUploads - u, faintWhileFocused: d.faint(g) });
+    }
+    const u = s.debug().nav.flagsUploads; s.select(null); out.push({ clear: true, uploads: s.debug().nav.flagsUploads - u, faintAfter: f0 ? s.debug().nav.faint(f0.g) : null });
+    return out;
+  }, fadeNow);
+  step('★ a focus change uploads the flags at most once, and the focused page is full strength (pinned) while its card is open', fcs.every((x) => x.uploads <= 1) && fcs.slice(0, 2).every((x) => x.faintWhileFocused === false) && fcs[2].faintAfter === true, fcs);
+  // "Add pages…" by name may select a faint page: it is then pinned
+  const add = await lp.evaluate((g) => { const s = window.__stage; const r = s.pageList()[g]; s.setSelection([r], { origin: 'map-search', add: true }); const f = s.debug().nav.faint(g); s.clearSelection(); return { f, after: s.debug().nav.faint(g) }; }, fadeNow[0].g);
+  step('"Add pages…" by name selects a faint page; it is then pinned (full strength) — and faint again once unselected', add.f === false && add.after === true, add);
+  // a chip's N = the selection it makes (scope: the breadcrumb's; faint pages left out)
+  await lp.evaluate((on) => window.__stage.setLayers({ on: { ...on, mostLinked: true } }), onlyOn);
+  await H.asleep();
+  await openPanel(true);
+  let chip = null;
+  for (const key of ['read', 'mostLinked', 'orphans']) { if (await panelHas('[data-cst-act="layer-select"][data-cst-layer-sel="' + key + '"]')) { chip = key; break; } }
+  if (chip) {
+    const n = await lp.evaluate((k) => window.__stage.layerCounts()[k], chip);
+    const nAll = await lp.evaluate((k) => { const s = window.__stage; const was = s.layers; s.setLayers({ on: { ...was.on, summaries: true, entities: true, concepts: true, others: true } }); const c = s.layerCounts()[k]; s.setLayers(was); return c; }, chip);
+    await H.asleep();
+    await H.pressAt('.cst-layers [data-cst-act="layer-select"][data-cst-layer-sel="' + chip + '"]');
+    await H.asleep();
+    const got = await lp.evaluate(() => { const s = window.__stage; const sel = s.getSelection(); const L = s.pageList(); return { count: sel.count }; });
+    step('★ the "' + chip + '" chip selects exactly its count (' + n + ' of ' + nAll + ' with every type on: faint pages are not counted)', got.count === n && n > 0 && n <= nAll, { n, nAll, got });
+    await lp.evaluate(() => window.__stage.clearSelection());
+  } else step('the panel draws a count chip', false, 'no [data-cst-act="layer-select"] in the panel');
+  await openPanel(false);
+  // the domain label: "61 concepts of 240 pages"
+  await lp.evaluate((on) => window.__stage.setLayers({ on }), onlyOn);
+  await lp.evaluate(() => window.__stage.showBrain());
+  await H.until('the flight', () => !window.__stage.debug().flight, undefined, 15000);
+  await H.asleep();
+  const names = await lp.evaluate(() => [...document.querySelectorAll('.cst-name')].map((e) => { const c = e.querySelector('.cst-name-count'); return { t: c ? c.textContent : '', filter: !!(c && c.classList.contains('cst-dlabel-filter')) }; }));
+  const word = { summary: 'summar(y|ies)', entity: 'entit(y|ies)', concept: 'concepts?' }[KEEP];
+  step('★ MAP-5: every domain label says what is bright ("N ' + KEEP + 's of M pages", cst-dlabel-filter) (' + names.length + ')', names.length >= 3 && names.every((x) => x.filter && new RegExp('^[\\d,]+ ' + word + ' of [\\d,]+ pages?').test(x.t)), names);
+  const cms = await lp.evaluate(() => window.__stage.debug().nav.countMs);
+  measured.scopeCountMs = cms;
+  console.log('    the scope counts took ' + (+cms).toFixed(2) + ' ms (' + (await lp.evaluate(() => window.__stage.pageList().length)) + ' pages)');
+  await H.shot('map-j-only-' + KEEP);
+  await lp.evaluate(() => window.__stage.setLayers({ on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } }));
   await lp.close();
 }
 
@@ -513,6 +736,7 @@ let browser = null; let conn = null; let swBrowser = null;
 try {
   if (ONLY === 'layers') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await layersRender(conn); throw Object.assign(new Error('only'), { only: true }); }
   if (ONLY === 'links') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await linksAll(conn); throw Object.assign(new Error('only'), { only: true }); }
+  if (ONLY === 'faint') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await faintRender(conn); throw Object.assign(new Error('only'), { only: true }); }
   // ═══ 1 · the GPU browser: render on demand, the answer, presses ═══════
   console.log('\n1 · render on demand and the answer (this computer\'s GPU)');
   browser = await launchBrowser();
@@ -881,6 +1105,7 @@ try {
   }
 
   await layersRender(conn);
+  await faintRender(conn);
 
   // ═══ 2 · reduced motion (T1) ══════════════════════════════════════════
   console.log('\n2 · reduced motion (the computer\'s setting, emulated)');

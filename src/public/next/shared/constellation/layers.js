@@ -54,8 +54,10 @@
  *   Rows' order and their data-cst-row names are frozen: views, always,
  *   read, earlier, links, summaries, entities, concepts, others, types,
  *   titles, domains, mostLinked, orphans, recent.
- *   Classes the stage emits and the panel's CSS styles: cst-lg-line,
- *   cst-lg-line2, cst-tool-pressed, cst-ly-*, cst-dlabel-filter.
+ *   Classes the stage emits and the panel's CSS styles: cst-lg-row (each
+ *   legend line; NOT cst-lg-line, which is the All-links glyph) with
+ *   cst-lg-line2 on the second, cst-lg-faint (the faint entry's glyph),
+ *   cst-tool-pressed, cst-ly-*, cst-dlabel-filter.
  *
  * Phase 2 (Health) and phase 3 (Who wrote it) are NOT here: no layer draws
  * what the app cannot yet back.
