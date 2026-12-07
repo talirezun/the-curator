@@ -558,14 +558,32 @@ try {
     return { label: b ? b.textContent.trim() : '', askW: ask.width, pickH: pr ? pr.height : 0 };
   });
   step('★ m7 phone: the head\'s button says "Map ⤢" (it opens full screen)', /Map ⤢/.test(phone.label), phone.label);
+  // the same window narrowed with NO repaint of the thread: each answer's "Show this answer on the map" follows the width
+  const ansLbl = () => page.evaluate(() => [...document.querySelectorAll('[data-ans-map]')].filter((b) => b.getAttribute('aria-pressed') !== 'true').map((b) => b.textContent.trim()));
+  { const l = await ansLbl();
+    step('★ narrowing past the phone width: every "Show this answer on the map" gains its ⤢ without a repaint (precondition: one exists)', l.length >= 1 && l.every((t) => /^Show this answer on the map ⤢$/.test(t)), JSON.stringify(l)); }
   step('★ m7: Ask takes its own line; the brain picker never wraps', phone.askW > 250 && phone.pickH > 0 && phone.pickH < 40, JSON.stringify(phone));
   await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant .answer-sources')].pop(); if (b) b.scrollIntoView({ block: 'start' }); });
   await delay(200);
   await sourcesFit('375 phone');
   await scrollEnd();
+  // ASK-11 (m7): the head is STICKY on a phone too — still at the top of the window after a
+  // scroll to the end — and the thread keeps at least half of the screen between head and composer
+  { const h = await page.evaluate(() => {
+      const hd = document.querySelector('.chp-head').getBoundingClientRect();
+      const cp = document.querySelector('.chat-composer').getBoundingClientRect();
+      const m = document.getElementById('main'); const mb = m.getBoundingClientRect();
+      const solid = getComputedStyle(document.querySelector('.chp-head')).backgroundColor;
+      return { headTop: Math.round(hd.top), headBottom: Math.round(hd.bottom), headH: Math.round(hd.height), mainTop: Math.round(mb.top), composerTop: Math.round(cp.top), composerH: Math.round(cp.height), vh: innerHeight, scrolled: m.scrollTop > 200, solid, btns: ['#chat-map-btn', '#chat-save-btn, .chp-head [aria-haspopup]'].map((q) => { const e = document.querySelector(q); const r = e ? e.getBoundingClientRect() : null; return !!r && r.width > 0 && r.top >= hd.top - 1 && r.bottom <= hd.bottom + 1; }) };
+    });
+    step('★ ASK-11 phone: the head is sticky — after scrolling to the end it still sits at the top of the window, on a solid background', h.scrolled && Math.abs(h.headTop - h.mainTop) <= 2 && !/rgba\(0, 0, 0, 0\)|transparent/.test(h.solid), JSON.stringify(h));
+    step('★ ASK-11 phone: its buttons (Map ⤢, Save ▾) are inside it, in view', h.btns.length === 2 && h.btns.every(Boolean), JSON.stringify(h.btns));
+    step('★ ASK-11 phone: between the sticky head and the sticky composer the thread keeps ≥ 50 % of the 812 px screen', h.composerTop - h.headBottom >= h.vh * 0.5, (h.composerTop - h.headBottom) + ' of ' + h.vh + ' (head ' + h.headH + ', composer ' + h.composerH + ')'); }
   await shot('m7');
   await page.setViewport(1440, 900, 1);
   await delay(600);
+  { const l = await ansLbl();
+    step('★ widening again: the ⤢ goes (the label follows the width both ways)', l.length >= 1 && l.every((t) => /^Show this answer on the map$/.test(t)), JSON.stringify(l)); }
 
   // ── D4 / D6 / ASK-16 (fix round 1): a saved answer whose read record names
   //    a page left out for space (the world never produces one by asking) ──
