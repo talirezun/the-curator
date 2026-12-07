@@ -308,7 +308,7 @@ function makeSandbox(opts = {}) {
     'document', 'state', 'isCurrentMount', 'escapeHtml', 'formatDurationMs',
     'progressRingHtml', 'slowTurnNoticeText', 'renderMarkdown', 'cancelNoticeHtml',
     'assistantEyebrowHtml', 'failedModelNoteHtml', 'reaskButtonHtml',
-    'renderAnswer', 'sourcesHtml', 'sourceByNumber',
+    'renderAnswer', 'withCiteClass', 'sourcesHtml', 'sourceByNumber',
     'openBrowseDialog', 'openWikiReader', 'questionForAnswerIndex', 'window',
     // `icon` is what the extracted copyControlHtml reaches for; the Compile
     // caption's targeted refresh is a no-op here because this fake document
@@ -328,6 +328,7 @@ function makeSandbox(opts = {}) {
     () => '', () => '<eyebrow>', () => '', () => '',
     opts.realChips ? ANSWER.renderAnswer
       : (c) => { calls.markdown.push(c); return { html: '<md>' + escapeHtmlStub(c) + '</md>', sources: [] }; },
+    ANSWER.withCiteClass,
     opts.realChips ? ANSWER.sourcesHtml : () => '',
     ANSWER.sourceByNumber,
     // BOTH arguments recorded. It used to push only the path, so a mutation

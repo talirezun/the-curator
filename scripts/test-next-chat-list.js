@@ -313,7 +313,7 @@ section('§6 — ADOPTION: the one sidebar row, the one row action, the one iden
   ok(!/chat-conv-delete|--danger/.test(listSrc + read('views/chat-list.css')), '…and neither the retired class nor a danger ink is anywhere in the pane');
   ok(!/\.chat-conv-delete|\.chat-cite-chip|\.chat-cite-row|\.chat-scope-pill|\.chat-scopebar/.test(stripJs(read('views/chat.css'))),
     'chat.css carries none of the retired idioms (conversation delete, cite chips, scope bar)');
-  ok(/import \{ renderAnswer, sourcesHtml, sourceByNumber \} from '\.\.\/shared\/answer\.js'/.test(chatCode),
+  ok(/import \{ renderAnswer, withCiteClass, sourcesHtml, sourceByNumber \} from '\.\.\/shared\/answer\.js'/.test(chatCode),
     '★ Chat imports P2\'s answer API');
   const thread = extractFunction(chatCode, 'renderThreadOnly');
   ok(/renderAnswer\(m\.content \|\| '', \{/.test(thread) && /sourcesHtml\(rendered\.sources, rendered\.mentions, \{ detail: pro, map \}\)/.test(thread),
