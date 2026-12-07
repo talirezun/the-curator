@@ -623,10 +623,158 @@ async function selectAndAsk(conn) {
 
 }
 
+/** §11 — THE ASK REDESIGN'S MAP CHROME (Amendment 6, package I): the answer's
+ *  titles stay inside the canvas (a title near the right edge flips left), at
+ *  the Largest text too (the titles are measured in the font they are drawn
+ *  in); the breadcrumb never wraps and the legend is one line at a 500 px
+ *  stage; the pressed Move reads ≥ 4.5:1 at 500 px in both themes; the
+ *  light rail's captions read ≥ 4.5:1 on two views. `--only 11` runs it alone. */
+const CONTRAST = () => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1; const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return [d[0], d[1], d[2], d[3] / 255]; };
+  const over = (top, bot) => [0, 1, 2].map((i) => top[i] * top[3] + bot[i] * (1 - top[3])).concat(1);
+  const bgOf = (el) => { const chain = []; for (let n = el; n && n.nodeType === 1; n = n.parentElement) chain.push(rgba(getComputedStyle(n).backgroundColor)); let c = [255, 255, 255, 1]; for (let i = chain.length - 1; i >= 0; i--) c = over(chain[i], c); return c; };
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a, b) => { const x = lum(a); const y = lum(b); return Math.round(((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)) * 100) / 100; };
+  window.__textOn = (el) => { const bg = bgOf(el); return ratio(over(rgba(getComputedStyle(el).color), bg), bg); };
+};
+async function askChrome(conn) {
+  console.log('\n11 · the Ask redesign\'s map chrome: titles inside the canvas, one-line breadcrumb and legend, Move and the light rail readable');
+  for (const [width, scale] of [[500, 1], [500, 1.3], [1440, 1.3]]) {
+    const sp = await openStage(conn, { width });
+    const S = helpers(sp);
+    await S.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+    await sp.evaluate((k) => { document.documentElement.style.setProperty('--font-scale', String(k)); window.__stage.resize(); }, scale);
+    await S.asleep();
+    await sp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+    await S.until('the reframe', () => !window.__stage.debug().flight, undefined, 10000);
+    await S.asleep();
+    const tag = width + ' px' + (scale !== 1 ? ', text ×' + scale : '');
+    // the answer's titles as the browser drew them, against the canvas
+    const titles = async () => sp.evaluate(() => {
+      const c = document.querySelector('.cst-space').getBoundingClientRect();
+      const ts = [...document.querySelectorAll('.cst-title')].map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, x0: r.left - c.left, x1: r.right - c.left, y0: r.top - c.top, y1: r.bottom - c.top, sw: e.scrollWidth, cw: e.clientWidth }; });
+      const bs = [...document.querySelectorAll('.cst-badge:not([hidden])')].map((e) => { const r = e.getBoundingClientRect(); return { n: e.dataset.n, x0: r.left - c.left + 1, x1: r.right - c.left - 1, y0: r.top - c.top + 1, y1: r.bottom - c.top - 1 }; });
+      const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+      const geo = (window.__stage.debug().geometry || { items: [] }).items.filter((it) => !it.hidden && it.text);
+      const wide = ts.map((r) => { const g = geo.find((it) => it.text === r.t); return g && (r.x1 - r.x0) > g.w + 1 ? { t: r.t, drawn: Math.round(r.x1 - r.x0), placed: g.w } : null; }).filter(Boolean);
+      return { w: c.width, h: c.height, ts, out: ts.filter((r) => r.x0 < 0 || r.y0 < 0 || r.x1 > c.width || r.y1 > c.height), clipped: ts.filter((r) => r.sw > r.cw + 1),
+        underBadge: ts.flatMap((r) => bs.filter((b) => hit(r, b)).map((b) => ({ t: r.t, n: b.n }))), wide, font: window.__stage.debug().titleFont, drawnFont: (() => { const e = document.querySelector('.cst-title'); if (!e) return null; const cs = getComputedStyle(e); return [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily].join(' '); })() };
+    });
+    // pan the answer toward the right edge, so titles sit by it (a real drag, Move)
+    const before = await titles();
+    const [qx, qy] = await S.stageXY();
+    const dragged = [];
+    for (const dx of [0, Math.round(before.w * 0.28)]) {
+      if (dx) { await S.drag(qx + before.w * 0.3, qy + before.h * 0.55, qx + before.w * 0.3 + dx, qy + before.h * 0.55); await S.asleep(); }
+      dragged.push(await titles());
+    }
+    const all = dragged.flatMap((d) => d.ts);
+    const out = dragged.flatMap((d) => d.out);
+    const nearRight = all.filter((r) => r.x1 > before.w * 0.8).length;
+    step('★ ' + tag + ': every answer title as drawn is inside the canvas (' + all.length + ' drawn, ' + nearRight + ' by the right edge)', all.length >= 3 && out.length === 0, { out: out.slice(0, 3), w: before.w });
+    step(tag + ': no title is cut inside its own box (the measured width holds the drawn words)', dragged.every((d) => d.clipped.length === 0), dragged.flatMap((d) => d.clipped).slice(0, 3));
+    step('★ ' + tag + ': every title is drawn no wider than it was placed (measured in the font it is drawn in)', dragged.every((d) => d.wide.length === 0), { wide: dragged.flatMap((d) => d.wide).slice(0, 4), font: dragged[0].font, drawnFont: dragged[0].drawnFont });
+    step('★ ' + tag + ': no title is drawn under a number', dragged.every((d) => d.underBadge.length === 0), dragged.flatMap((d) => d.underBadge).slice(0, 4));
+    if (width === 500) {
+      // focus a page, so the breadcrumb has all three places
+      await sp.evaluate(() => document.querySelector('.cst-space').focus({ preventScroll: true }));
+      await S.key('ArrowRight'); await delay(300); await S.asleep();
+      const nav = await sp.evaluate(() => {
+        const n = document.querySelector('.cst-nav'); const cr = document.querySelector('.cst-crumbs'); const tl = document.querySelector('.cst-tools');
+        const lis = [...cr.querySelectorAll('li')].map((l) => l.getBoundingClientRect());
+        const rn = n.getBoundingClientRect(); const rc = cr.getBoundingClientRect(); const rt = tl.getBoundingClientRect(); const sp2 = document.querySelector('.cst-space').getBoundingClientRect();
+        return { crumbs: lis.length, text: cr.innerText.replace(/\s+/g, ' '), navH: Math.round(rn.height), toolsH: Math.round(rt.height), crumbsH: Math.round(rc.height), sameRow: Math.abs((rc.top + rc.bottom) / 2 - (rt.top + rt.bottom) / 2) <= 3, liTops: lis.map((r) => Math.round(r.top)), inside: rn.right <= sp2.right + 0.5 };
+      });
+      step('★ ' + tag + ': the breadcrumb never wraps: one row beside the tools (' + nav.crumbs + ' places, "' + nav.text + '")', nav.crumbs >= 3 && nav.sameRow && new Set(nav.liTops).size === 1 && nav.navH <= nav.toolsH + 8 && nav.inside, nav);
+      const lg = await sp.evaluate(() => {
+        const l = document.querySelector('.cst-legend'); const items = [...l.querySelectorAll('.cst-lg-item')].map((e) => e.getBoundingClientRect());
+        const r = l.getBoundingClientRect(); const ins = document.querySelector('.cst-inset'); const ri = ins && !ins.hidden ? ins.getBoundingClientRect() : null;
+        return { text: l.innerText.replace(/\s+/g, ' ').trim(), titles: [...l.querySelectorAll('.cst-lg-item')].map((e) => e.title).join(' · '), h: Math.round(r.height), tops: [...new Set(items.map((x) => Math.round(x.top)))], n: items.length,
+          cut: [...l.querySelectorAll('.cst-lg-t')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent), overInset: !!ri && r.left < ri.right && r.right > ri.left && r.top < ri.bottom && r.bottom > ri.top };
+      });
+      step('★ ' + tag + ': the legend is ONE line (' + lg.n + ' entries, ' + lg.h + ' px)', !l_hidden(lg) && lg.tops.length === 1 && lg.h <= 34, lg);
+      step(tag + ': the legend says "stands alone"; its entries keep the proposal\'s full words as their titles', /^quoted — same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted/.test(lg.titles) && /quoted stands alone read, not quoted/.test(lg.text) && !/no link to the others|not linked/.test(lg.text + lg.titles), lg);
+      step('★ ' + tag + ': a narrow stage\'s legend shortens no word and sits clear of the inset', (scale !== 1 || lg.cut.length === 0) && !lg.overInset, lg);
+      if (scale === 1) {
+        await sp.evaluate(CONTRAST);
+        const mv = async () => sp.evaluate(() => { const on = document.querySelector('.cst-tools [aria-checked="true"]'); return { theme: document.documentElement.dataset.theme, text: on && on.textContent.trim(), ratio: on ? window.__textOn(on) : 0 }; });
+        const dk = await mv();
+        await sp.evaluate(() => { document.documentElement.dataset.theme = 'light'; }); await delay(200);
+        const lt = await mv();
+        await sp.evaluate(() => { document.documentElement.dataset.theme = 'dark'; }); await delay(200);
+        step('★ ' + tag + ': the pressed "' + lt.text + '" reads ' + lt.ratio + ':1 (light) and ' + dk.ratio + ':1 (dark), each ≥ 4.5:1', lt.theme === 'light' && /Move/.test(lt.text || '') && lt.ratio >= 4.5 && dk.ratio >= 4.5, { lt, dk });
+      }
+    }
+    await S.shot('ask-i-chrome-' + width + '-' + scale);
+    await sp.close();
+  }
+  // the Layers panel at a short window (owner, 2026-12-06: with Added recently
+  // on, its last rows and its foot were cut off): every expanding layer on, the
+  // panel stays inside the stage and its last switch and its foot can be reached
+  {
+    const sp = await openStage(conn, { width: 500, height: 800, query: '?today=' + TODAY });
+    const S = helpers(sp);
+    await S.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+    await sp.evaluate(() => { document.getElementById('host').style.height = '100vh'; window.__stage.resize(); });
+    await S.asleep();
+    await sp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+    await S.until('the reframe', () => !window.__stage.debug().flight, undefined, 10000);
+    await S.asleep();
+    await S.pressAt('.cst-tools [data-cst-act="layers"]');
+    await S.until('the panel', () => !document.querySelector('.cst-layers').hidden, undefined, 4000);
+    const pressInPanel = async (sel) => {
+      await sp.evaluate((x) => { document.querySelector(x).scrollIntoView({ block: 'nearest' }); }, sel);
+      await delay(120); await S.pressAt(sel); await delay(250);
+    };
+    for (const k of ['recent', 'orphans', 'mostLinked', 'types', 'earlier', 'domains']) {
+      const off = await sp.evaluate((key) => { const e = document.querySelector('.cst-layers [data-cst-layer="' + key + '"]'); return !!e && e.getAttribute('aria-checked') !== 'true'; }, k);
+      if (off) await pressInPanel('.cst-layers [data-cst-layer="' + k + '"]');
+    }
+    try { await S.until('the facts', () => window.__stage.debug().nav.facts === 'ready', undefined, 15000); } catch { /* reported below */ }
+    await S.asleep();
+    const reach = (sel) => sp.evaluate((x) => {
+      const e = [...document.querySelectorAll(x)].pop(); if (!e) return { found: false };
+      e.scrollIntoView({ block: 'nearest' });
+      const r = e.getBoundingClientRect(); const cx = r.left + r.width / 2; const cy = r.top + r.height / 2;
+      const hit = document.elementFromPoint(cx, cy);
+      return { found: true, ok: !!hit && (hit === e || e.contains(hit)), cy: Math.round(cy), vh: innerHeight };
+    }, sel);
+    const box = await sp.evaluate(() => { const p = document.querySelector('.cst-layers'); const r = p.getBoundingClientRect(); const s0 = document.querySelector('.cst-space').getBoundingClientRect(); return { bottom: Math.round(r.bottom), spaceBottom: Math.round(s0.bottom), vh: innerHeight, scrolls: p.scrollHeight > p.clientHeight + 1, on: [...p.querySelectorAll('[data-cst-layer][aria-checked="true"]')].map((b) => b.dataset.cstLayer) }; });
+    const lastSwitch = await reach('.cst-layers [data-cst-layer]');
+    const foot = await reach('.cst-layers .cst-ly-foot');
+    step('★ the Layers panel with every expanding layer on (' + box.on.join(', ') + ') stays inside the stage at 500 × 800 and scrolls inside', box.bottom <= box.spaceBottom && box.bottom <= box.vh && box.scrolls && box.on.includes('recent'), box);
+    step('★ its last switch and its foot can be reached: scrolled into view, the point at their centre is theirs', lastSwitch.ok && foot.ok, { lastSwitch, foot });
+    await S.shot('ask-i-layers-short');
+    await sp.close();
+  }
+  // the light rail on two views of the real app
+  {
+    const page = await CdpPage.create(conn);
+    await page.setViewport(1280, 900, 1);
+    await page.navigate(origin + '/api/version');
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); localStorage.setItem('curator-next-theme', 'light'); localStorage.setItem('curator-next-view', 'home'); localStorage.setItem('curator-next-onboarding-dismissed-v1', '1'); sessionStorage.setItem('curator-next-instance-banner-dismissed-v1', '1'); });
+    const rails = [];
+    for (const view of ['home', 'domains']) {
+      await page.evaluate((v) => localStorage.setItem('curator-next-view', v), view);
+      await page.navigate(origin);
+      const t0 = Date.now();
+      while (Date.now() - t0 < 20000) { const ok = await page.evaluate(() => document.querySelectorAll('.rail-btn').length > 3).catch(() => false); if (ok) break; await delay(100); }
+      await delay(400);
+      await page.evaluate(CONTRAST);
+      rails.push(await page.evaluate((v) => ({ view: v, theme: document.documentElement.dataset.theme, caps: [...document.querySelectorAll('.rail-btn:not(.active)')].filter((b) => b.offsetParent).map((b) => [b.innerText.replace(/\s+/g, ' ').trim(), window.__textOn(b)]) }), view));
+    }
+    // ≥ 4.5:1 is the floor (Q4); ≥ 7:1 is the owner's "normal text, not disabled": the old --text-3 grey met the floor and still read as disabled
+    for (const r of rails) step('★ light theme, ' + r.view + ': every rail caption reads as normal text, ≥ 7:1 (lowest ' + Math.min(...r.caps.map((c) => c[1])) + ':1, ' + r.caps.length + ' captions)', r.theme === 'light' && r.caps.length >= 3 && r.caps.every((c) => c[1] >= 7), r);
+    await page.close();
+  }
+}
+const l_hidden = (lg) => lg.n === 0;
+
 const ONLY = args.includes('--only') ? String(args[args.indexOf('--only') + 1]) : null;
 let browser = null; let conn = null;
 try {
-  if (ONLY) { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); if (ONLY === '9') await selectAndAsk(conn); if (ONLY === '10') await layersAtScale(conn); throw Object.assign(new Error('only'), { only: true }); }
+  if (ONLY) { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); if (ONLY === '9') await selectAndAsk(conn); if (ONLY === '10') await layersAtScale(conn); if (ONLY === '11') await askChrome(conn); throw Object.assign(new Error('only'), { only: true }); }
   browser = await launchBrowser();
   conn = await CdpConnection.connect(browser.wsUrl);
   const page = await openStage(conn);
@@ -879,6 +1027,7 @@ const hubNode = fer.nodes.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Mat
   await rp.close();
 
   await selectAndAsk(conn);
+  await askChrome(conn);
   await layersAtScale(conn);
 
   // ═══ 8 · measured: ~20,000 pages, Full and Light ══════════════════════

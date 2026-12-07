@@ -426,10 +426,83 @@ async function layersRender(conn) {
   await lp.close();
 }
 
+/** §1d — LINKS = ALL IS VISIBLE (owner bug, 2026-12-06: "links are not visible"
+ *  with Links = All). In both tiers and both themes, with the answer on the
+ *  map, at the whole brain and zoomed in: a REAL press on "All" in the Layers
+ *  panel raises the links above the space past a threshold (CN-22's
+ *  canvasLight), a press on "The answer's" brings them down again, and the
+ *  answer's lit links still stand ≥ 2.5× above the All web around them.
+ *  `--only links` runs it alone. */
+async function linksAll(conn) {
+  console.log('\n1d · Links = All: every link visible, the answer still above it (both tiers, both themes)');
+  for (const mode of ['full', 'light']) {
+    for (const theme of ['dark', 'light']) {
+      const lp = await openStagePage(conn, { query: '?mode=' + mode });
+      const H = helpers(lp);
+      await H.until('the stage to be ready', () => window.__ready === true, undefined, 30000);
+      await lp.evaluate((t) => { document.documentElement.dataset.theme = t; }, theme);
+      await H.asleep();
+      const tier = await lp.evaluate(() => window.__stage.tier);
+      await lp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+      await H.until('the reframe', () => !window.__stage.debug().flight, undefined, 15000);
+      await H.asleep();
+      const tag = tier + ', ' + theme;
+      const answerArea = async () => {
+        const geo = await lp.evaluate(() => window.__stage.debug().geometry);
+        const mids = (geo.lines || []).map((l) => [(l[0] + l[2]) / 2, (l[1] + l[3]) / 2]).filter(([x, y]) => x > 5 && y > 75 && x < geo.width - 5 && y < geo.height - 75);
+        const avoid = [...(geo.lines || []).flatMap((l) => { const out = []; for (let t = 0; t <= 1; t += 0.05) out.push([l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t]); return out; }), ...geo.items.map((it) => [it.x, it.y])];
+        return { mids, avoid };
+      };
+      const pressLinks = async (id) => {
+        await H.pressAt('.cst-tools [data-cst-act="layers"]');
+        await H.until('the panel', () => !document.querySelector('.cst-layers').hidden, undefined, 4000);
+        await H.pressAt('.cst-layers [data-kit-seg="' + id + '"]');
+        await H.pressAt('.cst-tools [data-cst-act="layers"]');
+        await H.asleep();
+      };
+      const a0 = await answerArea();
+      const off = await canvasLight(lp, { lit: a0.mids, avoid: a0.avoid });
+      await pressLinks('all');
+      const flag = await lp.evaluate(() => window.__stage.debug().nav.allLinks);
+      const a1 = await answerArea();
+      const on = await canvasLight(lp, { lit: a1.mids, avoid: a1.avoid });
+      measured['linksAll_' + tier + '_' + theme] = { off, on };
+      console.log('    links ' + tag + ': answer\'s ' + JSON.stringify(off) + ' · All ' + JSON.stringify(on));
+      step('the press on "All" reaches the stage (its links uniform is 1)', flag === 1, flag);
+      step('★ ' + tag + ', the answer on the map: with Links = All the web stands clearly above the space (p99 ' + (on.p99 - on.bg) + ' above, mean +' + on.restAbove + '; the answer\'s links only: ' + (off.p99 - off.bg) + ', +' + off.restAbove + ')',
+        on.p99 - on.bg >= 40 && on.restAbove >= 2 && on.restAbove >= off.restAbove * 3, { on, off });
+      step('★ ' + tag + ': the answer\'s lit links still stand ≥ 2.5× above the All web around them', on.litMean / Math.max(1, on.mean) >= 2.5, { lit: on.litMean, mean: on.mean });
+      // the whole brain, then zoomed in, still All
+      await lp.evaluate(() => window.__stage.showBrain());
+      await H.until('the flight', () => !window.__stage.debug().flight, undefined, 15000);
+      await H.asleep();
+      const brain = await canvasLight(lp);
+      step('★ ' + tag + ', the whole brain: every domain\'s links visible (p99 ' + (brain.p99 - brain.bg) + ' above the space, mean +' + brain.restAbove + ')', brain.p99 - brain.bg >= 40 && brain.restAbove >= 2, brain);
+      const [sx, sy] = await lp.evaluate(() => { const r = document.querySelector('.cst-space').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      for (let i = 0; i < 8; i++) { await lp.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: sx, y: sy, deltaX: 0, deltaY: -120 }); await delay(40); }
+      await H.until('the zoom', () => !window.__stage.debug().nav.zooming, undefined, 8000);
+      await H.asleep();
+      const close = await canvasLight(lp);
+      step('★ ' + tag + ', zoomed in: the links stay visible (p99 ' + (close.p99 - close.bg) + ' above, mean +' + close.restAbove + ')', close.p99 - close.bg >= 40 && close.restAbove >= 1.0, close);
+      await H.shot('links-all-' + tier + '-' + theme);
+      // back to the answer's links: the web drops again
+      await lp.evaluate((A) => { const s = window.__stage; s.beginAnswer({ domain: A.domain, question: A.question }); s.read(A.read); for (const c of A.cited) s.cite(c.n, c.ref); s.settle({ cited: A.cited }); }, ANSWER);
+      await H.until('the reframe', () => !window.__stage.debug().flight, undefined, 15000);
+      await H.asleep();
+      await pressLinks('answer');
+      const a2 = await answerArea();
+      const back = await canvasLight(lp, { lit: a2.mids, avoid: a2.avoid });
+      step('★ ' + tag + ': "The answer\'s" again — the web drops back (mean +' + back.restAbove + ' vs All +' + on.restAbove + ')', (await lp.evaluate(() => window.__stage.debug().nav.allLinks)) === 0 && back.restAbove <= on.restAbove / 3, { back, on });
+      await lp.close();
+    }
+  }
+}
+
 const ONLY = args.includes('--only') ? String(args[args.indexOf('--only') + 1]) : null;
 let browser = null; let conn = null; let swBrowser = null;
 try {
   if (ONLY === 'layers') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await layersRender(conn); throw Object.assign(new Error('only'), { only: true }); }
+  if (ONLY === 'links') { browser = await launchBrowser(); conn = await CdpConnection.connect(browser.wsUrl); await linksAll(conn); throw Object.assign(new Error('only'), { only: true }); }
   // ═══ 1 · the GPU browser: render on demand, the answer, presses ═══════
   console.log('\n1 · render on demand and the answer (this computer\'s GPU)');
   browser = await launchBrowser();

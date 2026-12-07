@@ -57,7 +57,10 @@ console.log('§2 the head line, the legend, the names');
   ok(M.headline({ view: 'connect', pages: 2, domains: 1 }).text === '1 step · 2 pages · 1 domain', 'singulars');
   ok(M.headline({ view: 'brain', pages: 5000, domains: 6 }).text === '5,000 pages in 6 domains', 'the whole brain');
   ok(M.legend({ view: 'answer', quoted: true }).length === 1, 'the legend lists only what is on screen (quoted only → one entry)');
-  ok(M.legend({ view: 'answer', quoted: 1, read: 1, via: 1, unlinked: 1, faintRing: 1 }).map((e) => e.key).join() === 'quoted,read,via,unlinked,ring', 'all five when all are present, in order');
+  ok(M.legend({ view: 'answer', quoted: 1, read: 1, via: 1, unlinked: 1, faintRing: 1 }).map((e) => e.key).join() === 'quoted,unlinked,read,via,ring', 'all five when all are present, in order (the one line: quoted · stands alone · read first)');
+  // Ask redesign (Amendment 6, 2026-12-06): the legend is ONE line in the proposal's words
+  ok(M.legend({ view: 'answer', quoted: 1, read: 1, unlinked: 1 }).map((e) => e.text).join(' · ') === 'quoted — same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted',
+    '★ the legend line: "quoted — same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted"');
   ok(M.legend({ view: 'answer', faintRing: 1 })[0].text === 'faint ring = linked from many pages', 'the faint ring says "linked from many pages" (CN-16)');
   ok(M.legend({ view: 'brain' }).length === 0, 'no legend on the whole brain');
   ok(M.badgeName(3, 'Wild Cider') === 'Source 3: Wild Cider' && M.badgeName(2, 'Talunda Brewery', { step: true }) === 'Step 2: Talunda Brewery', 'badge names: "Source n: title" / "Step n: title"');
@@ -67,7 +70,13 @@ console.log('§2 the head line, the legend, the names');
   ok(ex.title === M.TIER_LINE && /still drawing with the same pages and the same numbers/.test(ex.body[0]) && /not affected/.test(ex.body[0]) && ex.action === 'Open Settings', 'the ⓘ says what changed, that answers are not affected, and opens Settings (c5)', ex);
   ok(/software/.test(M.tierExplain({ tier: 'light', reason: 'software' }).body[0]) && /battery/.test(M.tierExplain({ tier: 'light', reason: 'battery' }).body[0]), 'the ⓘ names the reason');
   ok(M.insetLabel({ view: 'answer', domain: 'Fermentation' }) === 'You are here · Fermentation' && M.insetLabel({ view: 'connect' }) === 'Both ends of the path', 'the inset captions');
-  ok(M.UNLINKED === 'not linked to the other quoted pages', 'the unlinked words (c3)');
+  // Ask redesign (Amendment 6): ONE wording for one fact, in Sources and on the map
+  ok(M.UNLINKED === 'stands alone', '★ the unlinked words: "stands alone" (c3, Amendment 6)');
+  ok(M.UNLINKED_LEGEND === 'stands alone: no links to the other quoted pages' && M.legend({ view: 'answer', unlinked: 1 })[0].text === M.UNLINKED_LEGEND, '★ the legend explains it once, with the same two words first');
+  ok(M.legend({ view: 'answer', quoted: 1, unlinked: 1, read: 1 }).map((e) => e.short).join(' · ') === 'quoted · stands alone · read, not quoted' && M.NARROW_STAGE_PX === 760,
+    '★ a narrow stage (under 760 px) says the short words, "stands alone" kept whole');
+  ok(!('ALSO_READ' in M) && !M.allScreenWords().includes('Also read'), '★ "Also read" is retired (the read row and its drawer say it)');
+  ok(!M.allScreenWords().some((w) => /not linked to the other|no link to the others/.test(w)), 'no screen word keeps the old wordings');
 }
 
 console.log('§3 the stage\'s own words');

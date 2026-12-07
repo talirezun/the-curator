@@ -105,6 +105,11 @@ const REFRESH_MS = 30000;
 const RING_MIN_LINKS_IN = 30;
 /** Light's resting boost (no bloom): the web's alpha and the dots' size at rest, × Full's (F3, measured). */
 const LIGHT_REST = Object.freeze({ web: 3, size: 1.6 });
+/** Links = All: the share of each link's colour drawn ONCE (alpha 1, additive).
+ *  Light has no bloom, so its links are drawn brighter. Measured in
+ *  e2e-constellation-render §1d (canvasLight): visible at the whole brain and
+ *  zoomed in, the answer's lit links still ≥ 2.5× the All web around them. */
+const LINKS_ALL = Object.freeze({ full: 0.34, light: 0.6 });
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const refKey = (domain, path) => String(domain) + ':' + String(path);
@@ -202,6 +207,26 @@ export async function mountStage(el, o) {
   const measureCtx = document.createElement('canvas').getContext('2d');
   if (measureCtx) measureCtx.font = LABEL_FONT;
   const measure = (t) => (measureCtx ? measureCtx.measureText(String(t)).width : String(t).length * 6.6);
+  // An answer's titles are measured in the font they are DRAWN in (Ask
+  // redesign, 2026-12-06): `.cst-title` is var(--font-sans) at var(--text-sm),
+  // which scales with the app's text size, while LABEL_FONT is a fixed 12 px
+  // system face — a measured box narrower than the drawn one is how a title
+  // near the right edge ran out of the canvas. Read once per resize.
+  const titleCtx = document.createElement('canvas').getContext('2d');
+  function syncTitleFont() {
+    if (!titleCtx || !titlesEl) return;
+    const probe = document.createElement('span');
+    probe.className = 'cst-title'; probe.style.visibility = 'hidden'; probe.textContent = 'x';
+    titlesEl.appendChild(probe);
+    const cs = getComputedStyle(probe); // live: read it BEFORE the probe leaves the page
+    const size = cs.fontSize;
+    const f = [cs.fontStyle, cs.fontWeight, size, cs.fontFamily].filter(Boolean).join(' ');
+    probe.remove();
+    titleCtx.font = size ? f : LABEL_FONT;
+  }
+  const measureTitle = (t) => (titleCtx && titleCtx.font ? titleCtx.measureText(String(t)).width : measure(t));
+  if (titleCtx) titleCtx.font = LABEL_FONT;
+  syncTitleFont();
 
   // ── state ──────────────────────────────────────────────────────────────
   const st = {
@@ -335,7 +360,10 @@ export async function mountStage(el, o) {
     const glyph = { quoted: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', step: '<i class="cst-lg-badge" style="--cst-c:' + c + '">1</i>', read: '<i class="cst-lg-read" style="--cst-c:' + c + '"></i>', via: '<i class="cst-lg-via"></i>', unlinked: '<i class="cst-lg-unlinked"></i>', ring: '<i class="cst-lg-ring"></i>', bridge: '<i class="cst-lg-via"></i>',
       selected: '<i class="cst-lg-sel"></i>', titleOnly: '<i class="cst-lg-hollow" style="--cst-c:' + c + '"></i>', newPage: '<i class="cst-lg-tick"></i>', earlier: '<i class="cst-lg-read is-faint" style="--cst-c:' + c + '"></i>',
       allLinks: '<i class="cst-lg-line"></i>', mostLinked: '<i class="cst-lg-most"></i>', orphans: '<i class="cst-lg-orphan"></i>', recentWeek: '<i class="cst-lg-tick"></i>', recentMonth: '<i class="cst-lg-tick"></i>' };
-    const html = entries.map((e) => '<span class="cst-lg-item" data-key="' + e.key + '">' + (glyph[e.key] || '') + esc(e.text) + '</span>').join('');
+    // one line (Ask redesign): a narrow stage says the short words; every
+    // entry keeps its full words as its title
+    const narrow = root.classList.contains('is-narrow');
+    const html = entries.map((e) => '<span class="cst-lg-item" data-key="' + e.key + '" title="' + esc(e.text) + '">' + (glyph[e.key] || '') + '<span class="cst-lg-t">' + esc(narrow && e.short ? e.short : e.text) + '</span></span>').join('');
     if (legendEl.innerHTML !== html) legendEl.innerHTML = html;
   }
 
@@ -659,7 +687,13 @@ export async function mountStage(el, o) {
       // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
       // Light has no bloom: its RESTING web is drawn uRest times brighter (F3,
       // CN-22's pin in Light too); behind an answer it fades as in Full, so the lit pages still pop
-      fragmentShader: 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; void main(){ float a = uAll > 0.5 ? 0.14 * uRest : mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0); gl_FragColor = vec4(vC * a, a); }' });
+      // LINKS = ALL (owner bug, 2026-12-06, "links are not visible"): the
+      // material blends ADDITIVELY with SrcAlpha, so vec4(vC * a, a) lands as
+      // vC·a² — at All's a = 0.14 that is 2% of the colour, measured +1.4 of
+      // 255 above the space. All now writes its colour at alpha 1 (vC·ALL,
+      // once): every link reads, the answer's lit links stay above it.
+      // The resting web (the answer's links only) is unchanged (CN-22's pins).
+      fragmentShader: 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; void main(){ if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + '), 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0); gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -1188,13 +1222,13 @@ export async function mountStage(el, o) {
         const has = titled.has(n);
         b.classList.toggle('is-compact', !has);
         if (!has) b.setAttribute('title', b.getAttribute('aria-label') || ''); else b.removeAttribute('title');
-        items.push({ id: 'q' + n, n, gi: b._gi, x: p.x, y: p.y, w: has ? Math.ceil(measure(t)) + 10 : 0, h: 20, badge: true, text: has ? t : '', edge: !!edge });
+        items.push({ id: 'q' + n, n, gi: b._gi, x: p.x, y: p.y, w: has ? Math.ceil(measureTitle(t)) + 10 : 0, h: 20, badge: true, text: has ? t : '', edge: !!edge });
       }
       if (st.view === 'answer') for (const g of shape.via) {
         const p = project(g, cam, w, h); if (!p.vis) continue;
         const other = st.domain && D.domains[D.dom[g]].domain !== st.domain ? D.domains[D.dom[g]].label : null;
         const t = W.viaText(D.title[g], other);
-        items.push({ id: 'v' + g, gi: g, x: p.x, y: p.y, w: Math.ceil(measure(t)) + 10, h: 20, badge: false, text: t });
+        items.push({ id: 'v' + g, gi: g, x: p.x, y: p.y, w: Math.ceil(measureTitle(t)) + 10, h: 20, badge: false, text: t });
       }
       for (const [a, b] of shape.edges) {
         const pa = project(a, cam, w, h); const pb = project(b, cam, w, h);
@@ -1812,7 +1846,12 @@ export async function mountStage(el, o) {
     const html = layersPanelHtml({ on: layers, counts: layerCounts(), facts: { state: facts.state, undated: facts.undated }, pro: proOn() });
     layersEl.hidden = false;
     const s0 = space.getBoundingClientRect(); const r = navEl.getBoundingClientRect();
-    layersEl.style.top = Math.round((r.height ? r.bottom - s0.top : 52) + 6) + 'px';
+    const top = Math.round((r.height ? r.bottom - s0.top : 52) + 6);
+    layersEl.style.top = top + 'px';
+    // BOUNDED by the space below the tool bar (owner, 2026-12-06: with Added
+    // recently on, the panel grew past the map and its last rows could not be
+    // reached): it scrolls inside, the tool bar stays put
+    layersEl.style.maxHeight = Math.max(120, Math.round(s0.height - top - 12)) + 'px';
     if (layersEl._html === html) return;
     layersEl._html = html;
     keepFocusIn(layersEl, () => { layersEl.innerHTML = html; });
@@ -2315,6 +2354,9 @@ export async function mountStage(el, o) {
   function resize() {
     if (destroyed) return;
     const { w, h } = stageRect();
+    syncTitleFont();
+    if (panelOpen) drawPanel();
+    if (root.classList.contains('is-narrow') !== (w > 0 && w < W.NARROW_STAGE_PX)) { root.classList.toggle('is-narrow', w > 0 && w < W.NARROW_STAGE_PX); drawLegend(); }
     if (G) {
       const dpr = tier === 'full' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
       G.renderer.setPixelRatio(dpr); G.renderer.setSize(w, h, false);
@@ -2492,6 +2534,7 @@ export async function mountStage(el, o) {
         probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming, moves, lastFit,
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
+        titleFont: titleCtx ? titleCtx.font : null,
         nav: {
           level: nav.where.level, domain: nav.where.domain != null && D.domains[nav.where.domain] ? D.domains[nav.where.domain].domain : null,
           sel: nav.sel, nbrs: nav.nbrs.slice(), hover: nav.hover, focusPage: nav.focusPage, zooming: !!nav.zoom.rem, explored: nav.explored,

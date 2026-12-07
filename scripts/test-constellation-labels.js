@@ -18,7 +18,7 @@
  *   §5  stability: the same input with `prev` gives the same places; adding
  *       pages later does not move the earlier badges
  */
-import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, badgeFaults, badgeSpots } from '../src/public/next/shared/constellation/labels.js';
+import { placeLabels, placementFaults, rectsOverlap, segmentHitsRect, pointRectDistance, MAX_LEADER_PX, BADGE_PX, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, badgeFaults, badgeSpots, edgeFlipRoom, EDGE_FLIP_PX } from '../src/public/next/shared/constellation/labels.js';
 import { constellationFlatLayout } from '../src/public/next/shared/viz.js';
 
 let passed = 0; let failed = 0;
@@ -244,6 +244,35 @@ console.log('§6 numbers never under a panel, never on another number (fix round
   ok(bad === 0, '★ 2,000 crowds of 8–60 numbers anywhere (under panels too): no number under a panel or on another number', worst);
   ok(outsideN === 0, '★ and every number inside the window', outsideN);
   ok(badgeSpots()[0][0] === 0 && badgeSpots()[0][1] === 0 && badgeSpots().length > 500, 'the spots: on the dot first, then outward');
+}
+
+console.log('\n§9 near the right edge a title flips left (Ask redesign, 2026-12-06)');
+{
+  const one = (x, w, obstacles) => placeLabels({ items: [{ id: 'q1', x, y: 400, w, h: 20, badge: true }], obstacles: obstacles || [], width: W, height: H }).items[0];
+  // 160 px of title; right of the badge needs bx + 14 + 160 ≤ W − 4 − room
+  const w = 160; const room = edgeFlipRoom(w);
+  ok(room === Math.max(EDGE_FLIP_PX, 24), 'the room is the larger of 16 px and 15% of the title', room);
+  const far = one(300, w);
+  ok(!far.hidden && far.tx > far.bx, 'CONTROL: away from the edge the title sits to the right of its number', far);
+  // it would FIT on the right (inside the window) but with less than `room` to spare
+  const x = W - 4 - 14 - w - Math.floor(room / 2);
+  const near = one(x, w);
+  ok(x + 14 + w <= W - 4, 'CONTROL: the right spot is inside the window (the old rule took it)');
+  ok(!near.hidden && near.tx + near.w <= near.bx, '★ within the room of the right edge, the title flips to the left of its number', near);
+  ok(near.tx + near.w <= W - 4 - room, '★ and the flipped title ends a full room clear of the edge', near.tx + near.w);
+  // the left side is blocked: the right spot is still used (never hidden for this rule alone)
+  const blocked = one(x, w, [{ x0: 0, y0: 0, x1: x - 12, y1: H }]);
+  ok(!blocked.hidden && blocked.tx > blocked.bx && blocked.tx + blocked.w <= W - 4, '★ left blocked: the right spot inside the window is still used, not hidden', blocked);
+  // the 200 seeded answers of §2 stay clean with the rule (no new fault from the reordering)
+  const R = rng(99); let faults = 0; let rightTight = 0;
+  for (let s = 0; s < 200; s++) {
+    const its = Array.from({ length: 6 + Math.floor(R() * 8) }, (_, i) => ({ id: 'q' + i, x: W - 40 - R() * 260, y: 90 + R() * (H - 260), w: 60 + Math.floor(R() * 160), h: 20, badge: true }));
+    const res = placeLabels({ items: its, obstacles: PANELS, width: W, height: H });
+    faults += placementFaults(res, [], PANELS).length;
+    for (const it of res.items) if (!it.hidden && it.tx > it.bx && it.tx + it.w > W - 4 - edgeFlipRoom(it.w)) rightTight++;
+  }
+  ok(faults === 0, '★ 200 crowds by the right edge: no placement fault', faults);
+  ok(rightTight < 20, 'and a title tight on the right edge is the exception (left was full)', rightTight);
 }
 
 console.log('\n' + '─'.repeat(60));
