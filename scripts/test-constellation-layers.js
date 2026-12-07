@@ -96,7 +96,7 @@ console.log('§5 T11 the legend');
   ok(W.LAYER_LEGEND.recentWeek === 'added this week' && W.LAYER_LEGEND.recentMonth === 'added this month' && W.LAYER_TIPS.recent.includes('“created” date'), 'Added recently\'s legend entry is its glyph (the ✓ ring) and two words; where the date comes from is its ⓘ');
   const all = L.legendEntries(Object.fromEntries(L.LEGEND_KEYS.map((k) => [k, true])));
   ok(all.filter((e) => e.short).every((e) => e.short.length < e.text.length) && ['selected', 'titleOnly', 'newPage', 'earlier', 'mostLinked', 'orphans', 'counts'].every((k) => all.find((e) => e.key === k).short), 'the marks that can be said in fewer words carry a SHORTER short form', all);
-  ok(L.legendEntries({ faint: 'bright = concepts · other pages faint' })[0].short === undefined, 'the filter entry (stateWords) has no short form: it is already the state in words');
+  ok(L.legendEntries({ faint: 'full colour = concepts · other pages faint' })[0].short === undefined, 'the filter entry (stateWords) has no short form: it is already the state in words');
 }
 
 console.log('§6 per-zoom defaults');
@@ -188,7 +188,7 @@ console.log('§11 Amendment 7: the state words (ONE source)');
   const S = (on, o) => L.stateWords(on, o);
   ok(S(L.RESEARCH).button === 'Layers · Research' && S(L.RESEARCH).head === '' && S(L.EVERYTHING).button === 'Layers · Everything', 'Research and Everything name themselves; the head says nothing at Research');
   const c = S(L.onlyType(L.RESEARCH, 'concept'));
-  ok(c.key === 'only' && c.label === 'Concepts only' && c.button === 'Layers · Concepts only' && c.head === 'Concepts only' && c.tabLine === 'Concepts only: the other types are faint.' && c.legend === 'bright = concepts · other pages faint', 'm4: "Concepts only" on the button, the head, the tab line and the legend', c);
+  ok(c.key === 'only' && c.label === 'Concepts only' && c.button === 'Layers · Concepts only' && c.head === 'Concepts only' && c.tabLine === 'Concepts only: the other types are faint.' && c.legend === 'full colour = concepts · other pages faint', 'm4: "Concepts only" on the button, the head, the tab line and the legend', c);
   ok(S({ ...L.onlyType(L.RESEARCH, 'concept'), orphans: true }).key === 'only', '"Only" names the state whatever the other layers');
   const all = S({ ...L.RESEARCH, summaries: false, entities: false, concepts: false, others: false });
   ok(all.key === 'custom' && all.allFaint && all.tabLine === 'All page types are faint.' && all.button === 'Layers · Custom', 'every type off is allowed: "All page types are faint" (owner)', all);
@@ -203,11 +203,11 @@ console.log('§12 Amendment 7: the legend\'s quoted entry, the domain label');
   const q = W.legend({ view: 'answer', quoted: 1 }).find((e) => e.key === 'quoted');
   ok(/always shown/.test(q.text) && /always shown/.test(q.short) && /same numbers as Sources/.test(q.text), '★ the quoted entry says "always shown" in full AND in its narrow-stage short form (the short "quoted" must be red)', q);
   ok(W.domainCounts({ pages: 240, bright: { count: 61, kind: 'concept' } }) === '61 concepts of 240 pages', 'm4: "61 concepts of 240 pages"');
-  ok(W.domainCounts({ pages: 240, bright: { count: 1, kind: 'entity' } }) === '1 entity of 240 pages' && W.domainCounts({ pages: 240, bright: { count: 0 } }) === 'none of 240 pages bright' && W.domainCounts({ pages: 240, bright: { count: 179 } }) === '179 of 240 pages bright', 'one type, a mix, none bright');
+  ok(W.domainCounts({ pages: 240, bright: { count: 1, kind: 'entity' } }) === '1 entity of 240 pages' && W.domainCounts({ pages: 240, bright: { count: 0 } }) === 'none of 240 pages in full colour' && W.domainCounts({ pages: 240, bright: { count: 179 } }) === '179 of 240 pages in full colour', 'one type, a mix, none bright');
   ok(W.domainCounts({ pages: 240, bright: { count: 61, kind: 'concept' }, recent: 'week', added: 6 }) === '61 concepts of 240 pages · ✓ 6 added this week' && W.domainCounts({ pages: 900, recent: 'week', added: 6 }) === '900 pages · ✓ 6 added this week', 'the filter and Added recently together; no filter: as before');
   ok(L.countsShown(L.onlyType(L.RESEARCH, 'concept'), 'answer') && !L.countsShown(L.RESEARCH, 'answer') && !L.countsShown({ ...L.onlyType(L.RESEARCH, 'concept'), domains: false }, 'answer'), 'a type filter puts its count under the domain name in every view (with Domains on)');
   ok(L.LEGEND_LINE2.includes('faint') && L.LEGEND_LINE2.includes('types') && !L.LEGEND_LINE2.includes('earlier') && !L.LEGEND_LINE2.includes('selected'), 'line 2 holds the type and map layers; line 1 the answer and its layers');
-  ok(L.legendEntries({ faint: 'bright = concepts · other pages faint' })[0].text === 'bright = concepts · other pages faint', 'the faint entry says the stateWords legend');
+  ok(L.legendEntries({ faint: 'full colour = concepts · other pages faint' })[0].text === 'full colour = concepts · other pages faint', 'the faint entry says the stateWords legend');
   ok(W.screenWordFaults(W.allScreenWords().join(' \n ')).length === 0, 'no MAP word says Constellation, Flat, hub or dimmed', W.screenWordFaults(W.allScreenWords().join(' \n ')));
   ok(W.layersFoot('Early Computing') === 'Counts for Early Computing · remembered here' && W.layersFoot(null) === 'Counts for your whole brain · remembered here' && W.undatedLine(12) === '12 pages have no date and are not marked' && W.chipLabel(42) === 'Select the 42 pages', 'the foot, the undated line, the chip (m2, m6)');
 }

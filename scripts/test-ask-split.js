@@ -158,8 +158,12 @@ section('§5 the light theme — the framed dark stage, the rail labels at ≥ 4
 // ═════════════════════════════════════════════════════════════════════════
 {
   const css = strip(read('src/public/next/views/chat/chat-page.css'));
-  ok(/\[data-theme="light"\] \.chp-map \{[^}]*border: 6px solid var\(--canvas\);[^}]*outline: 1px solid var\(--border-strong\);/.test(css),
-    '★ ASK-12: the dark stage in a light frame — a 6 px mat of the page and an outline');
+  // RETIRED (LM-1, owner 2026-12-07): "★ ASK-12: the dark stage in a light frame —
+  // a 6 px mat of the page and an outline". The stage follows the theme; the gate
+  // asked for ONE 1 px edge round the light map instead of the mat.
+  const lightMap = /\[data-theme="light"\] \.chp-map \{[^}]*\}/.exec(css);
+  ok(!!lightMap && /border: 1px solid var\(--border-strong\);/.test(lightMap[0]) && !/6px|outline/.test(lightMap[0]),
+    '★ LM-1: the light map is the light stage with ONE 1 px edge (no 6 px mat, no outline)', lightMap && lightMap[0]);
   const shell = strip(read('src/public/next/shell.css'));
   ok(/\[data-theme="light"\] \.rail-btn:not\(\.active\) \{ color: var\(--text-2\); \}/.test(shell), '★ owner Q4: one rule — the light rail\'s labels at --text-2, app-wide');
   // the contrast, from the tokens themselves

@@ -1,8 +1,14 @@
 /* shared/constellation/constellation.css — THE MAP BESIDE ASK (Constellation).
-   Layout only, `cst-` classes only, kit tokens. The stage sits on the one
-   "space" surface (--space-bg, tokens/color.css; bend B8) in BOTH themes, so
-   the words ON the space use the theme-free ink ramp (--ink-*), never the
-   themed --text (dark in the light theme). The chrome buttons are the kit's. */
+   Layout only, `cst-` classes only, kit tokens. The stage sits on its own
+   surface (--space-bg, tokens/color.css). In the DARK theme that is the navy
+   "space", and the block below restates the dark kit tokens on it from the
+   ink ramp. In the LIGHT theme the stage follows the theme (LM-1, owner
+   2026-12-07; retires bend B8's "dark in both themes" and ASK-12's framed
+   dark card): the LIGHT block at the foot gives every restated token back
+   to the light theme and the stage's own inks become the text inks — one
+   surface, one ink. No colour literal anywhere in this file (pinned:
+   scripts/test-constellation-paper.js); a mark ON the stage is --cst-mark,
+   a number ON a domain colour is --cst-on-c. The chrome buttons are the kit's. */
 
 .cst {
   --cst-ink: var(--ink-50);
@@ -12,6 +18,9 @@
   --cst-name-plate: color-mix(in srgb, var(--space-bg) 94%, transparent); /* B8: a domain name's plate */
   --cst-line: var(--ink-100);
   --cst-c: var(--ink-200);   /* a page's domain colour, set per element from the identity palette */
+  --cst-mark: var(--ink-50);   /* a mark ON the stage: the selection ring, the lasso, the inset's camera (light: ink) */
+  --cst-on-c: var(--ink-1000); /* a number ON a domain colour (light: white on the light rung) */
+  --cst-lead: var(--cst-line); /* a leader line to a title, and a via page's dot beside the titles (light: ≥ 4.5:1 ink) */
   /* F8 (fix round 4): the space is dark in BOTH themes, so the kit's controls
      on it, its cards' outline and the focus ring take the DARK theme's values
      here (the light theme's white buttons, light 1 px card outline and
@@ -104,14 +113,14 @@
   position: absolute; inset: 0; pointer-events: none;
 }
 .cst-leaders { width: 100%; height: 100%; overflow: visible; }
-.cst-leaders line { stroke: var(--cst-line); stroke-opacity: 0.55; stroke-width: 1; }
-.cst-leaders .cst-via-dot { fill: var(--cst-line); fill-opacity: 0.8; }
+.cst-leaders line { stroke: var(--cst-lead); stroke-opacity: 0.55; stroke-width: 1; }
+.cst-leaders .cst-via-dot { fill: var(--cst-lead); fill-opacity: 0.8; }
 
 /* the numbers: real buttons in Sources order (never canvas text) */
 .cst-badge {
   position: absolute; left: 0; top: 0;
   width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--radius-full);
-  background: var(--cst-c, var(--ink-200)); color: var(--ink-1000);
+  background: var(--cst-c, var(--ink-200)); color: var(--cst-on-c);
   font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-xs); line-height: 20px; text-align: center;
   pointer-events: auto; cursor: pointer;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--space-bg) 70%, transparent);
@@ -201,7 +210,7 @@
 .cst-lg-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cst-lg-row .cst-lg-t { overflow: visible; text-overflow: clip; }
 .cst-lg-item + .cst-lg-item::before { content: '·'; flex: none; padding: 0 var(--space-2); color: var(--cst-ink-3); }
-.cst-lg-badge { display: inline-block; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--cst-c); color: var(--ink-1000); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-2xs); line-height: 16px; font-style: normal; text-align: center; }
+.cst-lg-badge { display: inline-block; width: 16px; height: 16px; border-radius: var(--radius-full); background: var(--cst-c); color: var(--cst-on-c); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-2xs); line-height: 16px; font-style: normal; text-align: center; }
 .cst-lg-read { display: inline-block; width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--cst-c); opacity: 0.7; }
 .cst-lg-via { display: inline-block; width: 7px; height: 7px; border-radius: var(--radius-full); background: var(--cst-line); }
 .cst-lg-unlinked { display: inline-block; width: 14px; height: 14px; border-radius: var(--radius-full); border: 1.5px dashed var(--cst-ink-2); }
@@ -225,12 +234,12 @@
 .cst-flat .cst-flat-dom.is-quiet { opacity: 0.4; }
 .cst-flat .cst-flat-line { stroke: var(--cst-line); stroke-opacity: 0.65; stroke-width: 1.4; }
 .cst-flat .cst-flat-line.is-via { stroke-opacity: 0.4; }
-.cst-flat .cst-flat-leader { stroke: var(--cst-line); stroke-opacity: 0.5; stroke-width: 1; }
+.cst-flat .cst-flat-leader { stroke: var(--cst-lead); stroke-opacity: 0.5; stroke-width: 1; }
 .cst-flat .cst-flat-read { fill: var(--cst-c); fill-opacity: 0.55; }
 .cst-flat .cst-flat-ring { fill: none; stroke: var(--cst-ink-3); stroke-opacity: 0.5; }
 .cst-flat .cst-flat-via { fill: var(--cst-c); fill-opacity: 0.8; }
 .cst-flat .cst-flat-badge { fill: var(--cst-c); }
-.cst-flat .cst-flat-num { fill: var(--ink-1000); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-xs); }
+.cst-flat .cst-flat-num { fill: var(--cst-on-c); font-family: var(--font-sans); font-weight: var(--weight-bold); font-size: var(--text-xs); }
 .cst-flat .cst-flat-unlinked { fill: none; stroke: var(--cst-c); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .cst-flat .cst-flat-tag { fill: var(--space-bg); fill-opacity: 0.7; }
 .cst-flat .cst-flat-title { fill: var(--cst-ink); font-family: var(--font-sans); font-size: var(--text-sm); }
@@ -277,11 +286,11 @@
 .cst-navlabel[hidden] { display: none; }
 .cst-navlabel.is-near { color: var(--cst-ink); }
 .cst-navlabel.is-dim { opacity: 0.45; }
-.cst-navlabel.is-sel { color: var(--cst-ink); font-weight: var(--weight-semibold); box-shadow: 0 0 0 1px var(--ink-50); }
+.cst-navlabel.is-sel { color: var(--cst-ink); font-weight: var(--weight-semibold); box-shadow: 0 0 0 1px var(--cst-mark); }
 .cst-navlabel.is-kfocus { box-shadow: 0 0 0 2px var(--border-focus); }
 .cst-marks-svg .cst-nav-leader { stroke: var(--cst-c, var(--cst-line)); stroke-opacity: 0.7; stroke-width: 1; }
 .cst-marks-svg .cst-card-leader { stroke: var(--cst-ink-2); stroke-opacity: 0.8; stroke-width: 1; }
-.cst-marks-svg .cst-selring { fill: none; stroke: var(--ink-50); stroke-width: 2; }
+.cst-marks-svg .cst-selring { fill: none; stroke: var(--cst-mark); stroke-width: 2; }
 .cst-marks-svg .cst-kring { fill: none; stroke: var(--border-focus); stroke-width: 2; }
 .cst-marks-svg .cst-hovring { fill: none; stroke: var(--cst-ink-2); stroke-width: 1.2; }
 .cst-name.is-kfocus { outline: 2px solid var(--border-focus); outline-offset: 2px; border-radius: var(--radius-xs); opacity: 1; }
@@ -329,8 +338,8 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-pcard-lit, .cst-pcard-note { color: var(--cst-ink-3); }
 .cst-pcard p.cst-pcard-note { margin: var(--space-2) 0 0; }
 .cst-pcard-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
-.cst-inset-cam { fill: var(--ink-50); fill-opacity: 0.85; }
-.cst-inset-target { fill: var(--ink-50); }
+.cst-inset-cam { fill: var(--cst-mark); fill-opacity: 0.85; }
+.cst-inset-target { fill: var(--cst-mark); }
 /* the map's pointer (owner 2026-12-06): the ordinary arrow in Move, grabbing
    while a drag turns it; a crosshair in Select and while any lasso is drawn
    (the CN-24 block below). A number keeps its hand in both tools. */
@@ -361,10 +370,10 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 /* a lasso being drawn (Select, or Shift/⌥ in Move): the map holds the pointer, so both say crosshair */
 .cst[data-lassoing] .cst-space, .cst[data-lassoing] .cst-canvas, .cst[data-lassoing] .cst-canvas:active { cursor: crosshair; }
 
-/* the lasso: a dashed white loop, the pages it takes ringed faintly, a live line */
+/* the lasso: a dashed loop in the stage's mark ink (white on dark, ink on light), the pages it takes ringed faintly, a live line */
 .cst-lasso { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.cst-lasso .cst-lasso-path { fill: color-mix(in srgb, var(--ink-50) 5%, transparent); stroke: var(--ink-50); stroke-width: 1.5; stroke-dasharray: 5 4; }
-.cst-lasso .cst-lasso-hit { fill: none; stroke: var(--ink-50); stroke-opacity: 0.55; stroke-width: 1; }
+.cst-lasso .cst-lasso-path { fill: color-mix(in srgb, var(--cst-mark) 5%, transparent); stroke: var(--cst-mark); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.cst-lasso .cst-lasso-hit { fill: none; stroke: var(--cst-mark); stroke-opacity: 0.55; stroke-width: 1; }
 .cst-lasso-label {
   position: absolute; left: 0; top: 0; z-index: 3; display: flex; flex-direction: column; gap: 2px;
   padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
@@ -410,12 +419,15 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
   --text-3: var(--ink-200);
   --border: var(--cst-ly-line);
   --border-strong: var(--ink-500);
+  --cst-ly-edge: var(--ink-600);           /* the panel's own edge */
+  --cst-ly-glyph: var(--ink-100);          /* a layer's glyph */
+  --cst-ly-scroll: var(--ink-500);         /* the body's scrollbar thumb */
   color-scheme: dark;
   position: absolute; left: var(--space-4); top: 60px; z-index: 4; width: 344px; max-width: calc(100% - 2 * var(--space-4));
   /* stage.js drawPanel sets `top` and `max-height` (the space below the tool bar): the head and foot stay, the body scrolls */
   display: flex; flex-direction: column; overflow: hidden;
   padding: 0; border-radius: var(--radius-lg);
-  background: var(--cst-ly-bg); border: 1px solid var(--ink-600); box-shadow: var(--shadow-pop);
+  background: var(--cst-ly-bg); border: 1px solid var(--cst-ly-edge); box-shadow: var(--shadow-pop);
   color: var(--text); font-size: var(--text-sm); line-height: 1.4;
 }
 .cst-layers[hidden] { display: none; }
@@ -427,7 +439,7 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-ly-x { margin-left: auto; display: inline-flex; }
 .cst-ly-body {
   flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
-  scrollbar-width: thin; scrollbar-color: var(--ink-500) transparent;
+  scrollbar-width: thin; scrollbar-color: var(--cst-ly-scroll) transparent;
   padding: 0 var(--space-6);
 }
 .cst-ly-views { padding-top: var(--space-2); }
@@ -446,7 +458,7 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
   height: 28px; overflow: visible; border-top: 1px solid var(--cst-ly-line);
 }
 .cst-ly-row.is-off .cst-ly-name { color: var(--text-2); }
-.cst-ly-glyph { display: inline-flex; align-items: center; justify-content: center; color: var(--ink-100); }
+.cst-ly-glyph { display: inline-flex; align-items: center; justify-content: center; color: var(--cst-ly-glyph); }
 .cst-ly-glyph.is-dom { color: var(--cst-c); }
 .cst-ly-g { display: block; }
 .cst-ly-nm { display: flex; align-items: center; min-width: 0; white-space: nowrap; }
@@ -491,13 +503,13 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 /* a domain's name and its counts (the wide view, or Added recently) */
 .cst-name.has-count { height: 34px; display: flex; flex-direction: column; align-items: center; }
 .cst-name-count { font-family: var(--font-mono); font-size: var(--text-2xs); letter-spacing: 0.02em; color: var(--cst-ink-2); line-height: 16px; }
-.cst-navlabel.is-picked { box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink-50) 70%, transparent); color: var(--cst-ink); }
+.cst-navlabel.is-picked { box-shadow: 0 0 0 1px color-mix(in srgb, var(--cst-mark) 70%, transparent); color: var(--cst-ink); }
 
 /* the legend's glyphs for the layers' marks (as the shader draws them) */
-.cst-lg-sel { display: inline-block; width: 12px; height: 12px; border-radius: var(--radius-full); border: 2px solid var(--ink-50); }
+.cst-lg-sel { display: inline-block; width: 12px; height: 12px; border-radius: var(--radius-full); border: 2px solid var(--cst-mark); }
 .cst-lg-hollow { display: inline-block; width: 9px; height: 9px; border-radius: var(--radius-full); border: 2px solid var(--cst-c); }
-.cst-lg-tick { display: inline-block; width: 12px; height: 12px; border-radius: var(--radius-full); border: 1px solid var(--ink-50); position: relative; }
-.cst-lg-tick::after { content: '✓'; position: absolute; right: -7px; top: -8px; font-size: var(--text-2xs); font-style: normal; color: var(--ink-50); }
+.cst-lg-tick { display: inline-block; width: 12px; height: 12px; border-radius: var(--radius-full); border: 1px solid var(--cst-mark); position: relative; }
+.cst-lg-tick::after { content: '✓'; position: absolute; right: -7px; top: -8px; font-size: var(--text-2xs); font-style: normal; color: var(--cst-mark); }
 .cst-lg-most { display: inline-block; width: 12px; height: 12px; border-radius: var(--radius-full); border: 1.5px dashed var(--cst-ink-2); }
 .cst-lg-orphan { display: inline-block; width: 11px; height: 11px; border-radius: var(--radius-full); border: 1.5px solid var(--cst-ink-3); }
 .cst-lg-line { display: inline-block; width: 14px; height: 0; border-top: 1px solid var(--cst-ink-2); }
@@ -506,3 +518,121 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 /* the domain name's count while a type filter is on ("61 concepts of 240 pages") */
 .cst-name-count.cst-dlabel-filter { color: var(--violet-200); font-weight: var(--weight-semibold); }
 .cst-lg-read.is-earlier { width: 7px; height: 7px; opacity: 0.55; } /* half-lit (B3): never the faint glyph */
+
+/* ── THE LIGHT STAGE (LM-1…LM-8, owner 2026-12-07) ──────────────────────────
+   In the light theme the stage FOLLOWS the theme: --space-bg is the soft cool
+   stage (tokens/color.css), every token the dark block above restates is
+   given back to the light theme (inherit: the html element's light value),
+   and the stage's own inks become the app's text inks. One surface, one ink:
+   the tool bar, the legend, the labels, the Layers panel and the cards are
+   all light (m6b's failure was dark pills on a washed-out light map). The
+   pictures, the numbers and the measurements: the light-map handoff
+   (PROPOSAL.md, built/), e2e-constellation-render §1t. */
+[data-theme="light"] .cst {
+  --border-focus: inherit;
+  --ring-keyline: inherit;
+  --ring-halo: inherit;
+  --canvas: inherit;
+  --surface: inherit;
+  --surface-sunken: inherit;
+  --surface-overlay: inherit;
+  --surface-raised: inherit;
+  --surface-hover: inherit;
+  --surface-active: inherit;
+  --text: inherit;
+  --text-2: inherit;
+  --text-3: inherit;
+  --border: inherit;
+  --border-strong: inherit;
+  --control-edge: inherit;
+  --gloss-face-quiet: inherit;
+  --gloss-specular-quiet: inherit;
+  --gloss-contact: inherit;
+  --gloss-pressed: inherit;
+  --elev-2: inherit;
+  --shadow-pop: inherit;
+  --surface-inset: inherit;
+  --border-subtle: inherit;
+  --mat-row-hover: inherit;
+  --mat-row-active: inherit;
+  --mat-menu-row-active: inherit;
+  --accent: inherit;
+  --accent-text: inherit;
+  --accent-tint: inherit;
+  --accent-tint-strong: inherit;
+  --accent-border: inherit;
+  --text-link: inherit;
+  --text-link-hover: inherit;
+  --text-faint: inherit;
+  --control-edge-quiet: inherit;
+  --gloss-shade: inherit;
+  --gloss-specular: inherit;
+  --gloss-specular-hi: inherit;
+  --gloss-well-quiet: inherit;
+  --elev-1: inherit;
+  --elev-3: inherit;
+  --ring-focus: inherit;
+  --status-ok: inherit;
+  --status-attn: inherit;
+  --status-err: inherit;
+  --success-text: inherit;
+  --attention-text: inherit;
+  --danger-text: inherit;
+  --st-done: inherit;
+  --st-need: inherit;
+  --st-work: inherit;
+  --st-fail: inherit;
+  --st-off: inherit;
+  --st-wait: inherit;
+  --type-entity: inherit;
+  --type-concept: inherit;
+  --type-summary: inherit;
+  color-scheme: light;
+  --cst-ink: var(--text);
+  --cst-ink-2: var(--text-2);
+  --cst-ink-3: var(--text-3);
+  --cst-line: var(--text-3);
+  --cst-mark: var(--text);
+  --cst-on-c: var(--ink-0);
+  --cst-deep: var(--ink-1000); /* the step a domain's name is deepened toward (≥ 4.5:1 on every rung) */
+  /* the gate (2026-12-07): a leader line and a via page's dot at ≥ 4.5:1 (--text-2 is 8.3:1 on the stage) */
+  --cst-lead: var(--text-2);
+  --cst-veil: color-mix(in srgb, var(--space-bg) 86%, transparent);
+  /* the gate: a domain name's plate near-opaque, so its words and counts read over a dense cloud */
+  --cst-name-plate: color-mix(in srgb, var(--space-bg) 96%, transparent);
+}
+[data-theme="light"] .cst-layers {
+  --surface-overlay: inherit;
+  --surface-sunken: inherit;
+  --control-edge-quiet: inherit;
+  --accent: inherit;
+  --text: inherit;
+  --text-2: inherit;
+  --text-3: inherit;
+  --border: inherit;
+  --border-strong: inherit;
+  color-scheme: light;
+  --cst-ly-bg: var(--surface-raised);
+  --cst-ly-line: var(--border);
+  --cst-ly-edge: var(--border-strong);
+  --cst-ly-glyph: var(--text-2);
+  --cst-ly-scroll: var(--border-strong);
+}
+/* a leader line on the light stage: full strength (≥ 4.5:1), not 55 % of a grey */
+[data-theme="light"] .cst-leaders line { stroke-opacity: 1; }
+[data-theme="light"] .cst-leaders .cst-via-dot { fill-opacity: 1; }
+[data-theme="light"] .cst-flat .cst-flat-leader { stroke-opacity: 1; }
+/* a number's ring is the stage itself (a light halo would read as a second ring) */
+[data-theme="light"] .cst-badge { box-shadow: 0 0 0 2px var(--space-bg); }
+/* a domain's name on the light stage: a deeper step of its colour (≥ 4.5:1 on
+   every rung), semibold, on its near-opaque plate; its counts in the text ink */
+[data-theme="light"] .cst-name { color: color-mix(in srgb, var(--cst-c) 78%, var(--cst-deep)); font-weight: var(--weight-semibold); }
+[data-theme="light"] .cst-name .cst-name-count { color: var(--text-2); font-weight: var(--weight-regular); }
+[data-theme="light"] .cst-name-count.cst-dlabel-filter { color: var(--accent-text); font-weight: var(--weight-semibold); }
+/* LM-6: the legend's via glyph is the domain colour, as the via pages are on the light map */
+[data-theme="light"] .cst-lg-via { background: var(--cst-c, var(--cst-line)); }
+/* "Only" on a white panel: the accent's own text ink on its tint (white on a pale violet would vanish) */
+[data-theme="light"] .cst-ly-only { color: var(--accent-text); }
+[data-theme="light"] .cst-ly-only:hover { color: var(--accent-text); }
+/* a faint page's legend glyph on the light stage: the faint dot's own ink (its colour deepened halfway toward the ink, LIGHT_STAGE_FAINT_INK) */
+[data-theme="light"] .cst-lg-faint { background: color-mix(in srgb, var(--cst-c, var(--cst-ink-2)) 50%, var(--cst-deep)); }

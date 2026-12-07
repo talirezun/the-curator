@@ -180,7 +180,11 @@ console.log('\n§6 the stylesheet (MAP-14, 15)');
   const sel = [...CSS.matchAll(/([^{}]+)\{/g)].map((m) => m[1]).join('\n');
   ok(!/\.cur-switch|\.kit-[a-z]/.test(sel.replace(/\/\*[\s\S]*?\*\//g, '')), '★ no selector in constellation.css names a cur-switch or kit- class (the kit owns them; the panel restates TOKENS)');
   const scope = /\.cst-layers\s*\{[^}]*\}/.exec(CSS);
-  ok(scope && ['--surface-sunken', '--control-edge-quiet', '--accent', '--text', '--text-2', '--text-3', '--border'].every((t) => scope[0].includes(t + ':')) && /color-scheme:\s*dark/.test(scope[0]), '★ MAP-15: the panel states the stage\'s ink by token scope on .cst-layers (an off switch\'s well and outline, the on track, the text ramp), dark in both themes');
+  ok(scope && ['--surface-sunken', '--control-edge-quiet', '--accent', '--text', '--text-2', '--text-3', '--border'].every((t) => scope[0].includes(t + ':')) && /color-scheme:\s*dark/.test(scope[0]), '★ MAP-15: the panel states the dark stage\'s ink by token scope on .cst-layers (an off switch\'s well and outline, the on track, the text ramp)');
+  // RETIRED (LM-1, owner 2026-12-07): "… dark in both themes". The light stage's
+  // panel is a white card: the light block gives every one of those tokens back.
+  const lscope = /\[data-theme="light"\] \.cst-layers\s*\{[^}]*\}/.exec(CSS);
+  ok(!!lscope && ['--surface-sunken', '--control-edge-quiet', '--accent', '--text', '--text-2', '--text-3', '--border'].every((t) => new RegExp(t + ':\\s*inherit;').test(lscope[0])) && /color-scheme:\s*light/.test(lscope[0]) && /--cst-ly-bg:\s*var\(--surface-raised\)/.test(lscope[0]), '★ MAP-15 (LM-1): on the light stage the panel gives every restated token back to the light theme — a white card, the light switches', lscope && lscope[0]);
   const only = /\.cst-ly-only\s*\{[^}]*\}/.exec(CSS);
   ok(only && /opacity:\s*0\b/.test(only[0]) && !/display:\s*none|visibility:\s*hidden/.test(only[0]) && /\.cst-ly-row:has\(:focus-visible\) \.cst-ly-only/.test(CSS) && /\.cst-ly-row:hover \.cst-ly-only/.test(CSS), '★ MAP-16: "Only" is hidden by OPACITY (still Tab-reachable), shown on row hover and on keyboard focus anywhere in the row');
   ok(/\.cst-ly-body\s*\{[^}]*overflow-y:\s*auto/.test(CSS) && /\.cst-ly-foot\s*\{[^}]*flex:\s*none/.test(CSS) && /\.cst-ly-head\s*\{[^}]*flex:\s*none/.test(CSS), 'MAP-11: the body scrolls; the head and foot are fixed (flex: none)');

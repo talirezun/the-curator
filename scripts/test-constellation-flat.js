@@ -121,7 +121,10 @@ console.log('§6 the vendored three.js, the import map, the space token');
   ok(/<link rel="stylesheet" href="\/next\/shared\/constellation\/constellation\.css">/.test(html), 'constellation.css is linked (test-css-tokens finds stylesheets from index.html)');
   const color = readFileSync(path.join(ROOT, 'src/public/next/tokens/color.css'), 'utf8');
   const sb = [...color.matchAll(/--space-bg:\s*(#[0-9A-Fa-f]{6})/g)].map((m) => m[1]);
-  ok(sb.length === 2 && sb[0] === sb[1], '--space-bg in tokens/color.css: dark and restated under light with the SAME value (the space is dark in both themes)', sb);
+  // RETIRED (LM-1, owner 2026-12-07): "--space-bg in tokens/color.css: dark and
+  // restated under light with the SAME value (the space is dark in both themes)".
+  // The stage follows the theme now; scripts/test-constellation-paper.js grades it.
+  ok(sb.length === 2 && sb[0].toUpperCase() === '#0B0E1C' && sb[1].toUpperCase() === '#EFF1F7', '--space-bg in tokens/color.css: the dark navy space under :root, the soft cool light stage (LM-2) under light', sb);
 }
 
 console.log('§7 a far page never squeezes the answer into a corner (integration)');

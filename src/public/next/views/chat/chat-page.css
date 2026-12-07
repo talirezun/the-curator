@@ -112,7 +112,7 @@
      second panel colour around it (integration) */
   background: var(--space-bg);
   border-left: 1px solid var(--border-subtle);
-  /* the words ON the space use the theme-free ink ramp in both themes */
+  /* the words ON the dark space use the theme-free ink ramp (the light stage: below) */
   --chp-ink: var(--ink-50);
   --chp-ink-2: var(--ink-200);
   --chp-ink-3: var(--ink-300);
@@ -497,15 +497,69 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
 .chp-grip:hover::before, .chp-grip:focus-visible::before, .chp-grip[data-dragging]::before { background: var(--accent-border); }
 :root:not([data-chat-map="split"]) .chp-grip { display: none; }
 
-/* ASK-12: the light theme frames the DARK stage as an inset card — a 6 px mat
-   of the page and an outline — so it reads as a deliberate surface */
+/* LM-1 (owner 2026-12-07; retires ASK-12's 6 px mat and outline around a DARK
+   card): in the light theme the stage follows the theme — a soft cool surface
+   (--space-bg) with ONE 1 px edge (the gate: the panel's edge against the
+   chat column), the band's words on the text inks, and the band's kit
+   controls in the light theme's own values (every token the dark head block
+   restates is given back: inherit) */
 [data-theme="light"] .chp-map {
-  border: 6px solid var(--canvas);
-  outline: 1px solid var(--border-strong);
-  outline-offset: -7px;
-  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  --chp-ink: var(--text);
+  --chp-ink-2: var(--text-2);
+  --chp-ink-3: var(--text-3);
 }
-[data-theme="light"]:root[data-chat-map="split"] .chp-map { border-left-width: 6px; }
+:root[data-theme="light"][data-chat-map="full"] .chp-map { border-width: 0; }
+[data-theme="light"] .chp-map-head {
+  --border-focus: inherit;
+  --ring-keyline: inherit;
+  --ring-halo: inherit;
+  --canvas: inherit;
+  --surface: inherit;
+  --surface-sunken: inherit;
+  --surface-overlay: inherit;
+  --surface-raised: inherit;
+  --surface-hover: inherit;
+  --surface-active: inherit;
+  --text: inherit;
+  --text-2: inherit;
+  --text-3: inherit;
+  --border: inherit;
+  --border-strong: inherit;
+  --control-edge: inherit;
+  --gloss-face-quiet: inherit;
+  --gloss-specular-quiet: inherit;
+  --gloss-contact: inherit;
+  --gloss-pressed: inherit;
+  --elev-2: inherit;
+  --shadow-pop: inherit;
+  color-scheme: light;
+}
+[data-theme="light"] .chp-map-sep { background: var(--border-strong); }
+/* a number ON a domain colour, on the light theme's rungs: white (≥ 4.5:1), as on the map */
+[data-theme="light"] .chp-map-step-n { color: var(--ink-0); }
+/* beside the light map, Sources' numbers and the answer's inline numbers wear
+   the map's own rungs (--map-id-N: three slots are tuned for the light stage),
+   so a number in the list, in the answer and on the map is the same colour */
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-1 { background: var(--map-id-1); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-2 { background: var(--map-id-2); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-3 { background: var(--map-id-3); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-4 { background: var(--map-id-4); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-5 { background: var(--map-id-5); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-6 { background: var(--map-id-6); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-7 { background: var(--map-id-7); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-8 { background: var(--map-id-8); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-9 { background: var(--map-id-9); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-10 { background: var(--map-id-10); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-11 { background: var(--map-id-11); }
+:root[data-theme="light"][data-chat-map] :is(.answer-src-n, .chat-cite-n, .chp-map-step-n, .chp-map .cur-sb-dot).cur-sb-dot-12 { background: var(--map-id-12); }
+
+/* the gate (L3): in full screen the Sources card's titles are never cut
+   shorter than beside the split (answer.css: there a title takes up to
+   min(52ch, the column − 220 px), 280 px at the default column). The card is
+   400 px and its titles take its room (answer.css's 22ch cap was 170 px). */
+:root[data-chat-map="full"] .chp-map-panel:not(.chp-map-connect) { width: 400px; max-width: calc(100% - 2 * var(--space-8)); }
+:root[data-chat-map="full"] .chp-map-panel .answer-sources.is-panel .answer-src-title { max-width: 300px; }
 
 /* The map band (Amendment 6, map chrome): three rows in the app's normal
    heading style — the headline with its buttons, the question picker, then
