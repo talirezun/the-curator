@@ -182,9 +182,11 @@ console.log('\n§6 the stylesheet (MAP-14, 15)');
   const scope = /\.cst-layers\s*\{[^}]*\}/.exec(CSS);
   ok(scope && ['--surface-sunken', '--control-edge-quiet', '--accent', '--text', '--text-2', '--text-3', '--border'].every((t) => scope[0].includes(t + ':')) && /color-scheme:\s*dark/.test(scope[0]), '★ MAP-15: the panel states the stage\'s ink by token scope on .cst-layers (an off switch\'s well and outline, the on track, the text ramp), dark in both themes');
   const only = /\.cst-ly-only\s*\{[^}]*\}/.exec(CSS);
-  ok(only && /opacity:\s*0\b/.test(only[0]) && !/display:\s*none|visibility:\s*hidden/.test(only[0]) && /\.cst-ly-row:focus-within \.cst-ly-only/.test(CSS) && /\.cst-ly-row:hover \.cst-ly-only/.test(CSS), '★ MAP-16: "Only" is hidden by OPACITY (still Tab-reachable), shown on row hover and on keyboard focus anywhere in the row');
+  ok(only && /opacity:\s*0\b/.test(only[0]) && !/display:\s*none|visibility:\s*hidden/.test(only[0]) && /\.cst-ly-row:has\(:focus-visible\) \.cst-ly-only/.test(CSS) && /\.cst-ly-row:hover \.cst-ly-only/.test(CSS), '★ MAP-16: "Only" is hidden by OPACITY (still Tab-reachable), shown on row hover and on keyboard focus anywhere in the row');
   ok(/\.cst-ly-body\s*\{[^}]*overflow-y:\s*auto/.test(CSS) && /\.cst-ly-foot\s*\{[^}]*flex:\s*none/.test(CSS) && /\.cst-ly-head\s*\{[^}]*flex:\s*none/.test(CSS), 'MAP-11: the body scrolls; the head and foot are fixed (flex: none)');
   ok(/\.cst-tools\s*\{\s*--mat-row-active:\s*var\(--cst-violet-face\)/.test(CSS) && /\.cst-tool-pressed/.test(CSS) && !/--mat-row-active:\s*color-mix\(in srgb, var\(--ink-0\) 37%/.test(CSS), '★ MAP-14: the pressed tool and the open Layers button are VIOLET (never the old grey 37 % white)');
+  const face = /--cst-violet-face:\s*([^;]+);/.exec(CSS);
+  ok(face && /--violet-[3-7]00/.test(face[1]) && !/--ink-|grey|gray/.test(face[1]), '★ MAP-14: the pressed/open face token is made of the violet ramp (not an ink grey)', face && face[1]);
   ok(/\.cst-legend:has\(> \.cst-lg-row\)\s*\{[^}]*flex-direction:\s*column/.test(CSS) && /\.cst-lg-row\s*\{[^}]*white-space:\s*nowrap/.test(CSS) && /\.cst-lg-row > \.cst-lg-item\s*\{[^}]*flex:\s*none/.test(CSS), 'the legend is a column of two nowrap lines whose entries are drawn whole (flex: none)');
   ok(/\.cst-lg-faint\b/.test(CSS) && /\.cst-dlabel-filter\b/.test(CSS), 'the classes the stage emits are styled: cst-lg-faint, cst-dlabel-filter');
 }

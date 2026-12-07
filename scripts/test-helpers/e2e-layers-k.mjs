@@ -60,6 +60,8 @@ export async function runLayersChecks(C) {
   const openPanel = async () => { if (!(await panelOpen())) { await press('#chat-map .cst-tools [data-cst-act="layers"]'); await until('the panel', (p) => { const e = document.querySelector(p); return !!e && !e.hidden && !!e.querySelector('.cst-ly-row'); }, PANEL, 6000); await delay(300); } };
   const closePanel = async () => { if (await panelOpen()) { await press('#chat-map .cst-tools [data-cst-act="layers"]'); await delay(300); } };
   const heights = () => page.evaluate((p) => Object.fromEntries([...document.querySelectorAll(p + ' .cst-ly-row')].map((r) => [r.dataset.cstRow, Math.round(r.getBoundingClientRect().height * 100) / 100])), PANEL);
+  /** The rows whose CONTENT is taller than the row (a fixed-height row cannot grow, so its note would spill over the next one). */
+  const spills = () => page.evaluate((p) => [...document.querySelectorAll(p + ' .cst-ly-row')].filter((r) => r.scrollHeight > r.clientHeight + 1).map((r) => r.dataset.cstRow), PANEL);
   const shotClip = async (name, sel, scale) => {
     if (!outDir) return;
     const r = await page.evaluate((s) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height }; }, sel);
@@ -115,19 +117,20 @@ export async function runLayersChecks(C) {
 
   // ── k3 no row grows ────────────────────────────────────────────────────
   const h0 = await heights();
-  step('★ k3: every row is ONE line — 28 px each, at rest', Object.keys(h0).length >= 10 && Object.values(h0).every((v) => v === 28), JSON.stringify(h0));
+  step('★ k3: every row is ONE line — 28 px each, at rest, and nothing in it is taller than it', Object.keys(h0).length >= 10 && Object.values(h0).every((v) => v === 28) && (await spills()).length === 0, JSON.stringify([h0, await spills()]));
   const grew = [];
   for (const k of ['read', 'earlier', 'types', 'mostLinked', 'orphans', 'recent', 'titles', 'domains', 'summaries']) {
     const sel = PANEL + ' [data-cst-layer="' + k + '"]';
     const was = await page.evaluate((s) => document.querySelector(s).getAttribute('aria-checked'), sel);
     await press(sel); await delay(350);
     const on = await heights();
+    const spillOn = await spills();
     await press(sel); await delay(350);
     const off = await heights();
     const now = await page.evaluate((s) => document.querySelector(s).getAttribute('aria-checked'), sel);
-    if (now !== was || JSON.stringify(on) !== JSON.stringify(h0) || JSON.stringify(off) !== JSON.stringify(h0)) grew.push(k + ':' + was + '→' + now + ' ' + JSON.stringify(Object.entries(on).filter(([n, v]) => v !== h0[n])));
+    if (now !== was || JSON.stringify(on) !== JSON.stringify(h0) || JSON.stringify(off) !== JSON.stringify(h0) || spillOn.length) grew.push(k + ':' + was + '→' + now + ' ' + JSON.stringify(Object.entries(on).filter(([n, v]) => v !== h0[n])) + (spillOn.length ? ' spills ' + spillOn.join() : ''));
   }
-  step('★ k3 (real presses): no row changes height when ANY layer is switched on and off again (Week ▾, chips and notes all sit inside their row)', grew.length === 0, grew.join(' | '));
+  step('★ k3 (real presses): no row changes height — and none spills over the next — when ANY layer is switched on and off again (Week ▾, chips and notes all sit inside their row)', grew.length === 0, grew.join(' | '));
   await press(PANEL + ' [data-kit-seg="research"]').catch(() => {}); await delay(300);
 
   // ── k4 "Only" by Tab + Enter (m4) ──────────────────────────────────────
