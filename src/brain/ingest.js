@@ -45,6 +45,7 @@ import {
   HARD_DATA_MIN_TABLE_ROWS, HARD_DATA_MIN_TABLE_ROWS_PER_1000, hardDataDensity, sourceHasHardData,
 } from '../public/next/shared/hard-data.js';
 import { createHash } from 'crypto';
+import { statedDateInSource } from './published-date.js';
 import { listOtherInstances, describeOthers } from './instance-probe.js';
 
 /**
@@ -4088,6 +4089,15 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     page.content = page.content.replace(/\s*$/, '\n') + `Source: ${originalName}\n`;
   }
 
+  // F4 (2026-12-07): the source's OWN publication date, when the source states
+  // it (frontmatter, a "Published:"/"Date:" line or a byline at its top) —
+  // read deterministically from the source text, never asked of the model
+  // (the prompts and the batch prefix are unchanged), never the ingest day.
+  // It reaches the summary's frontmatter as `published:` only when this
+  // ingest CREATES the summary (writePage ignores it on an existing page).
+  const statedPublished = statedDateInSource(fullText, { today: localDateStamp() });
+  if (statedPublished) console.error(`[ingest] publication date stated by the source (${statedPublished.how}): ${statedPublished.date}`);
+
   // Write all wiki pages — collect canonical paths (writePage may redirect
   // dr-tali-rezun.md → tali-rezun.md, concepts/google.md → entities/google.md, etc.)
   // Each writePage now returns a change record {canonPath, status, bytesBefore,
@@ -4122,6 +4132,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       record = await writePage(domain, page.path, page.content, {
         onWarn: (w) => warnings.push(w),
         splitHeadings: true,   // fresh model output: a swallowed template heading may be split
+        ...(statedPublished && page.path === summaryPath ? { published: statedPublished.date } : {}),
         ...(foldedFrom ? { foldedFrom } : {}),
         ...(repeatSource ? { repeatSource: true, onLeftOut: (n) => { repeatLeftOut += n; } } : {}),
       });

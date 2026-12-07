@@ -25,9 +25,12 @@
  *   buildRecentCatalogue(rows, budget, titleOf) → the catalogue for this intent.
  *
  * ── THE ONE DATE RULE (pageDate) ──────────────────────────────────────────
- *   1. `published: YYYY-MM-DD` in the page's frontmatter → kind 'published'.
- *      No other text is read as a publication date: a date in the prose is
- *      the model's to read, never ours to claim.
+ *   1. `published: YYYY-MM-DD` (or `YYYY-MM` when the source stated only a
+ *      month; F4, published-date.js) in the page's frontmatter → kind
+ *      'published'. No other text is read as a publication date: a date in
+ *      the prose is the model's to read, never ours to claim (Health's "Add
+ *      publication dates" turns a stated one into `published:`, previewed).
+ *      A month sorts before every day of that month (string order).
  *   2. else the FIRST `ingest`, `compile` or `mcp:compile_to_wiki` entry in
  *      log.md that names the page → kind 'added' (when it entered this wiki).
  *   3. else `created: YYYY-MM-DD` in the frontmatter → kind 'added' (the same
@@ -88,6 +91,7 @@ export function recentCount(ask) {
 
 // ── Dates ────────────────────────────────────────────────────────────────
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
 const ADDED_KINDS = new Set(['ingest', 'compile', 'mcp:compile_to_wiki']);
 const PAGE_IN_LOG = /(?:^|[\s(\[])((?:summaries|entities|concepts)\/[^\s)\]|]+?\.md)\b/g;
 
@@ -129,7 +133,7 @@ export function pageDate(page, ctx = {}) {
   if (!page || typeof page.path !== 'string') return null;
   const { frontmatter } = parseFrontmatter(typeof page.content === 'string' ? page.content : '');
   const pub = typeof frontmatter.published === 'string' ? frontmatter.published.trim() : '';
-  if (ISO_DAY.test(pub)) return { date: pub, kind: 'published' };
+  if (ISO_DAY.test(pub) || ISO_MONTH.test(pub)) return { date: pub, kind: 'published' };
   const logged = ctx.log instanceof Map ? ctx.log.get(page.path) : null;
   if (logged) return { date: logged.date, kind: 'added' };
   const created = typeof frontmatter.created === 'string' ? frontmatter.created.trim() : '';
