@@ -1833,6 +1833,35 @@ section('§15  v4.13.0 — `app` on the session line: allow-listed, bounded, nev
     eq(got, undefined, 'a listing that never answers → absent');
     ok(Date.now() - t1 < 2000, `…after the bound, not forever (${Date.now() - t1} ms)`);
   }
+  // ── LINUX: procps `ps -eo pid=,ppid=,lstart=,args=` output (lstart pads a
+  // one-digit day with TWO spaces), GUI apps by executable base name, CLIs by
+  // argv — never by a macOS bundle path. Captured shape, synthetic paths.
+  const T0L = 'Sun Dec  6 18:44:06 2026';
+  const tableL = (rows) => rows.map(([pid, ppid, cmd]) => `${String(pid).padStart(7)} ${String(ppid).padStart(7)} ${T0L} ${cmd}`).join('\n') + '\n';
+  const linuxCases = [
+    ['Antigravity (deb install)', tableL([[600, 1, '/usr/share/antigravity/antigravity'], [610, 600, '/usr/share/antigravity/antigravity --type=utility --utility-sub-type=node.mojom.NodeService'], [900, 610, `node ${SERVER}`]]), 'antigravity'],
+    ['Cursor AppImage', tableL([[600, 1, '/tmp/.mount_Cursor/cursor --no-sandbox'], [900, 600, `node ${SERVER}`]]), 'cursor'],
+    ['claude CLI in a terminal', tableL([[700, 1, '/usr/libexec/gnome-terminal-server'], [710, 700, 'bash'], [720, 710, 'claude'], [900, 720, `node ${SERVER}`]]), 'claude-code'],
+    ['an unknown program', tableL([[800, 1, '/opt/mystery/mystery'], [900, 800, `node ${SERVER}`]]), 'other'],
+    ['a macOS-shaped table is NOT read as a bundle on Linux', table([[600, 1, '/Applications/Antigravity.app/Contents/MacOS/Electron'], [900, 600, `node ${SERVER}`]]), 'other'],
+  ];
+  for (const [name, text, want] of linuxCases) {
+    stubCalls = [];
+    const got = await bs.detectOwnApp({ platform: 'linux', pid: 900, env: {}, execFile: stubExec(text) });
+    eq(got, want, `detectOwnApp (linux): ${name} → ${want}`);
+    ok(stubCalls.length === 1 && stubCalls[0][0] === 'ps' && JSON.stringify(stubCalls[0][1]) === JSON.stringify(bs.PS_ARGS_LINUX),
+      '…one argv-only `ps` read with the procps (System V) flags');
+  }
+  ok(bs.parsePsRow(tableL([[900, 720, 'node /x']]).trim())?.startedAt === new Date('Sun Dec 6 18:44:06 2026').toISOString(),
+    'a procps row with a two-space day parses to the right start time');
+  // ── WINDOWS: the PowerShell rows (P|pid|ppid|iso|exe|cmdline) ──
+  const tableW = (rows) => rows.map(([pid, ppid, exe, cmd]) => `P|${pid}|${ppid}|2026-12-06T18:44:06.000Z|${exe}|${cmd || ''}`).join('\r\n') + '\r\n';
+  stubCalls = [];
+  eq(await bs.detectOwnApp({ platform: 'win32', pid: 900, env: {}, execFile: stubExec(tableW([[600, 4, 'C:\\Programs\\Antigravity\\Antigravity.exe'], [900, 600, 'C:\\node\\node.exe', `node C:\\x\\app\\mcp\\server.js`]])) }),
+    'antigravity', 'detectOwnApp (win32): Antigravity.exe → antigravity');
+  ok(stubCalls.length === 1 && /powershell/i.test(stubCalls[0][0]), '…one PowerShell read on Windows, never `ps`');
+  eq(await bs.detectOwnApp({ platform: 'win32', pid: 900, env: {}, execFile: (f, a, o, cb) => { throw new Error('spawn EACCES'); } }), undefined,
+    'win32: a runner that THROWS → absent, never a throw');
   eq(await bs.detectOwnApp({ platform: 'freebsd', pid: 900, env: {} }), undefined, 'an unsupported platform → absent');
   const realSpy = []; 
   eq(await bs.detectOwnApp({ platform: 'darwin', pid: 900, env: { CURATOR_TEST_USER_DATA_DIR: TMP }, __realExecFile: (f, a, o, cb) => { realSpy.push(f); cb(null, cases[0][1]); } }), undefined,
@@ -1848,7 +1877,15 @@ section('§15  v4.13.0 — `app` on the session line: allow-listed, bounded, nev
   mkdirSync(APP_USER_DATA, { recursive: true });
   const APP_LOG = path.join(APP_USER_DATA, '.mcp-usage.jsonl');
   const PS_STUB = path.join(TMP, 'ps-stub.txt');
-  writeFileSync(PS_STUB, table([[600, 1, '/Applications/Antigravity.app/Contents/MacOS/Electron'], [610, 600, '/Applications/Antigravity.app/Contents/Resources/bin/language_server'], ['{{PID}}', 610, `node ${MCP_SERVER}`]]), 'utf8');
+  // The stub stands in for the listing THIS platform's bridge reads, so it is
+  // shaped for it: a macOS table on Linux names no bundle (CI, 2026-12-06:
+  // the darwin-only fixture read `other` on ubuntu — the test, not the product).
+  const PS_STUB_TEXT = process.platform === 'win32'
+    ? tableW([[600, 4, 'C:\\Programs\\Antigravity\\Antigravity.exe'], [610, 600, 'C:\\Programs\\Antigravity\\resources\\bin\\language_server.exe'], ['{{PID}}', 610, process.execPath, `node ${MCP_SERVER}`]])
+    : process.platform === 'linux'
+      ? tableL([[600, 1, '/usr/share/antigravity/antigravity'], [610, 600, '/usr/share/antigravity/resources/bin/language_server_linux_x64'], ['{{PID}}', 610, `node ${MCP_SERVER}`]])
+      : table([[600, 1, '/Applications/Antigravity.app/Contents/MacOS/Electron'], [610, 600, '/Applications/Antigravity.app/Contents/Resources/bin/language_server'], ['{{PID}}', 610, `node ${MCP_SERVER}`]]);
+  writeFileSync(PS_STUB, PS_STUB_TEXT, 'utf8');
   const appEnv = { ...env, CURATOR_TEST_USER_DATA_DIR: APP_USER_DATA, CURATOR_TEST_BRIDGE_PS: PS_STUB };
   delete appEnv.CURATOR_MCP_VIA;
   const br = spawn(process.execPath, [MCP_SERVER, '--domains-path', DOMAINS], { stdio: ['pipe', 'pipe', 'pipe'], env: appEnv });
