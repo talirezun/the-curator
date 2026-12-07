@@ -56,7 +56,7 @@ Since version 3.99.2 every error is a plain sentence: what happened, whether any
 | ai-unreachable | The Curator could not connect to the provider. | Check the internet connection (and any VPN or firewall), then try again. |
 | ai-timeout | The provider took too long to answer. It may still bill the request. | Try again in a few minutes. |
 | ai-model-unavailable | The provider says the chosen model is not available. | Pick another model in Settings › AI model & keys. |
-| ai-too-long | The text is more than the model can read at once. The request was not charged. | Pick a model that reads more. When ingesting, split the source into smaller files; in chat, start a New chat; in Compile to Wiki, compile with a model that reads more. |
+| ai-too-long | The text is more than the model can read at once. The request was not charged. | Pick a model that reads more. When ingesting, split the source into smaller files; in chat, start a New question; in Compile to Wiki, compile with a model that reads more. |
 | ai-bad-answer | The model answered, but not in a form The Curator could read. That answer is charged. | Try again; if it repeats, pick a different model. |
 | ai-provider-error | The provider could not complete the request, for another reason. | Try again in a few minutes, or pick a different model or provider. |
 
