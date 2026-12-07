@@ -622,15 +622,67 @@ function measureAskParts() {
   const view = document.querySelector('.chp-view');
   const head = document.getElementById('chat-head');
   const comp = document.querySelector('.chp-view .chat-composer-wrap');
+  const thread = document.getElementById('chat-thread');
   if (!view) return;
+  // a fresh shell: the paint that just ran stuck (or kept the reader's place),
+  // so the follow state is read once here, before any growth; the button
+  // survives a repaint only while the reader is still away from the end of a
+  // streaming answer
+  threadFollowing = isThreadAtBottom(threadScrollHost());
   const put = () => {
     if (head && head.isConnected) view.style.setProperty('--ask-head-h', Math.ceil(head.getBoundingClientRect().height) + 'px');
     if (comp && comp.isConnected) view.style.setProperty('--ask-composer-h', Math.ceil(comp.getBoundingClientRect().height) + 'px');
+    // Robin's bug (v4.12.1, owner-approved fix): the thread or the composer
+    // grew AFTER the last stick (the Sources block, a font, a 4-line draft,
+    // a narrower window) — a reader who was following the end is kept on it.
+    // The decision is the state kept from the last scroll or stick, never a
+    // measurement taken after the growth (which would read "scrolled away").
+    if (threadFollowing) stickThreadToBottom(threadScrollHost());
   };
   put();
   if (measureObserver) measureObserver.disconnect();
   measureObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(put) : null;
-  if (measureObserver) { if (head) measureObserver.observe(head); if (comp) measureObserver.observe(comp); }
+  if (measureObserver) { if (head) measureObserver.observe(head); if (comp) measureObserver.observe(comp); if (thread) measureObserver.observe(thread); }
+  showEndOfAnswerButton(endBtnShown && !threadFollowing && !!state.sending);
+}
+
+// ── FOLLOWING THE END, AND "↓ End of answer" (Robin's bug, integration) ────
+// `threadFollowing` is the reader's last known choice: true after a stick or
+// a scroll that ended at the bottom (isThreadAtBottom's slack), false after a
+// scroll away. measureAskParts' observer reads it, so a growth never decides
+// on its own. A reader who scrolls away WHILE an answer streams is offered a
+// small kit button by the composer; a press goes to the end and hides it, and
+// reaching the end by any scroll hides it too.
+let threadFollowing = true;
+let endBtnShown = false;
+
+function onThreadScrollForFollow() {
+  const host = threadScrollHost();
+  threadFollowing = isThreadAtBottom(host);
+  if (threadFollowing) showEndOfAnswerButton(false);
+  else if (state.sending) showEndOfAnswerButton(true);
+}
+
+function showEndOfAnswerButton(on) {
+  endBtnShown = !!on;
+  const wrap = document.querySelector('.chp-view .chat-composer-wrap');
+  if (!wrap) return;
+  let box = wrap.querySelector('.chat-end-wrap');
+  if (!box && !on) return;
+  if (!box) {
+    box = document.createElement('div');
+    box.className = 'chat-end-wrap';
+    box.innerHTML = button({ kind: 'secondary', size: 'sm', label: '↓ End of answer', id: 'chat-end-btn' });
+    box.querySelector('button').addEventListener('click', () => {
+      const host = threadScrollHost();
+      stickThreadToBottom(host);
+      threadFollowing = true;
+      showEndOfAnswerButton(false);
+      document.getElementById('chat-input')?.focus({ preventScroll: true });
+    });
+    wrap.insertBefore(box, wrap.firstChild);
+  }
+  box.hidden = !on;
 }
 let viewClickHandler = null;
 let mainScrollHandler = null;
@@ -1015,7 +1067,7 @@ registerView('chat', {
     viewClickHandler = onAskViewClick;
     document.getElementById('view-root')?.addEventListener('click', viewClickHandler);
     if (mainScrollHandler) document.getElementById('main')?.removeEventListener('scroll', mainScrollHandler);
-    mainScrollHandler = onThreadScrollForQline;
+    mainScrollHandler = () => { onThreadScrollForQline(); onThreadScrollForFollow(); };
     document.getElementById('main')?.addEventListener('scroll', mainScrollHandler, { passive: true });
 
     bootGate = createLoadingGate({
@@ -1032,6 +1084,8 @@ registerView('chat', {
     // this column whatever its id, so the decision is reset here and the
     // first paint is already at the bottom — no visible jump.
     lastRenderedConvId = undefined;
+    threadFollowing = true;
+    endBtnShown = false;
     renderShell(mountToken); // paints the kept list and thread at once; boot() revalidates them
     boot(mountToken, scopeReq)
       .catch((err) => reportAsyncMountFailure(mountToken, err))

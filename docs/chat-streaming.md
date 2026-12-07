@@ -616,6 +616,18 @@ reasoningView }`, and paints from it.
   this project has no corpus at all. Putting a total-call figure beside it would
   invite exactly the arithmetic it cannot support. There is no honest
   replacement, so there is no replacement.
+- **The thread follows a reader who is at the end, and only them.** A paint
+  follows when the reader was within 48 px of the bottom (`isThreadAtBottom`).
+  Since the Ask redesign the decision also survives growth that happens AFTER a
+  paint (the Sources block landing, a font, a four-line draft growing the sticky
+  composer, a narrower window): one ResizeObserver on the thread and the
+  composer re-sticks when the reader's last known state — kept from their last
+  scroll or the last stick, never measured after the growth — was "at the end".
+  Before this, the end of an answer could sit behind the composer (a user's
+  report on v4.12.1). A reader who scrolls away while an answer streams is never
+  dragged back; a small **↓ End of answer** button appears above the composer,
+  and a press (or scrolling back to the end) takes them there and hides it.
+  `scripts/e2e-chat.mjs` pins all three at 1440×900.
 
 The client picks its path from the **response**, not from what it asked for:
 `res.ok` **and** a `text/event-stream` content type **and** a readable body. A

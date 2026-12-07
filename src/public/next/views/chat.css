@@ -865,6 +865,17 @@
    the same pair); the gloss FACE and shade are deliberately withheld,
    because a text field is the inversion of a raised object and gets a well,
    not a dome. */
+/* "↓ End of answer" (Robin's bug, integration): offered only while a reader
+   who scrolled away from a streaming answer is away; it floats just above the
+   composer, centred, and never moves the thread (absolute in the sticky wrap). */
+.chat-end-wrap {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  z-index: 1;
+}
+.chat-end-wrap[hidden] { display: none; }
 .chat-composer-wrap {
   position: sticky;
   bottom: 0;
