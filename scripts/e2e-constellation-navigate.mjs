@@ -353,11 +353,22 @@ async function selectAndAsk(conn) {
     const quotedG = await sp.evaluate(() => [...document.querySelectorAll('.cst-badge')].map((b) => window.__stage.pageList().findIndex((r) => r.path === b._ref.path && r.domain === b._ref.domain)));
     /** A box around the numbered pages (page coords), its corners on the canvas itself. */
     const boxAround = () => sp.evaluate(() => {
-      const rs = [...document.querySelectorAll('.cst-badge:not([hidden])')].map((b) => b.getBoundingClientRect());
-      const x0 = Math.min(...rs.map((r) => r.left)) - 36; const x1 = Math.max(...rs.map((r) => r.right)) + 36;
-      const y0 = Math.min(...rs.map((r) => r.top)) - 36; const y1 = Math.max(...rs.map((r) => r.bottom)) + 36;
+      // the numbers AND their pages' dots (a lasso picks a page by its dot)
+      const s1 = document.querySelector('.cst-space').getBoundingClientRect(); const d1 = window.__stage.debug();
+      const dots = [...document.querySelectorAll('.cst-badge')].map((b) => d1.nav.screen(b._ref));
+      if (dots.some((p) => !p)) return { ok: false, why: 'a numbered page is out of view' };
+      const rs = [...[...document.querySelectorAll('.cst-badge:not([hidden])')].map((b) => b.getBoundingClientRect()),
+        ...dots.map(([x, y]) => ({ left: s1.left + x - 3, right: s1.left + x + 3, top: s1.top + y - 3, bottom: s1.top + y + 3 }))];
+      let x0 = Math.min(...rs.map((r) => r.left)) - 36; let x1 = Math.max(...rs.map((r) => r.right)) + 36;
+      let y0 = Math.min(...rs.map((r) => r.top)) - 36; let y1 = Math.max(...rs.map((r) => r.bottom)) + 36;
+      // fix round 1 (D3): the fit now FILLS the free area, so after T8a's turn
+      // a number can sit within 36 px of the stage's edge — the loop is
+      // clamped to the stage (4 px in), every number still inside it
+      const sp = document.querySelector('.cst-space').getBoundingClientRect();
+      x0 = Math.max(x0, sp.left + 4); x1 = Math.min(x1, sp.right - 4); y0 = Math.max(y0, sp.top + 4); y1 = Math.min(y1, sp.bottom - 4);
       const onCanvas = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && e.classList.contains('cst-canvas'); };
-      return { x0, x1, y0, y1, ok: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].every(([x, y]) => onCanvas(x, y)) };
+      const inside = rs.every((r) => r.left >= x0 && r.right <= x1 && r.top >= y0 && r.bottom <= y1);
+      return { x0, x1, y0, y1, ok: inside && [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].every(([x, y]) => onCanvas(x, y)) };
     });
     const emptyPage = () => sp.evaluate(() => { const s = window.__stage; const d = s.debug(); const sp2 = document.querySelector('.cst-space').getBoundingClientRect(); const L = s.pageList();
       for (let y = 220; y < sp2.height - 160; y += 19) for (let x = 140; x < sp2.width - 330; x += 23) { let far = true; for (let g = 0; g < L.length && far; g++) { const p = d.nav.screen(L[g]); if (p && Math.abs(p[0] - x) < 22 && Math.abs(p[1] - y) < 22) far = false; } if (!far) continue; const e = document.elementFromPoint(sp2.left + x, sp2.top + y); if (e && e.classList.contains('cst-canvas')) return [sp2.left + x, sp2.top + y]; } return null; });
@@ -446,7 +457,9 @@ async function selectAndAsk(conn) {
     // T8a · a Move drag turns the map and selects nothing
     const e0 = await emptyPage();
     const c0 = (await S.dbg()).camera;
-    await S.drag(e0[0], e0[1], e0[0] + 120, e0[1] + 40);
+    // a SHORT turn (fix round 1, D3): the fit now fills the free area, so a
+    // 120 px turn carried a numbered page out of view before T8b's lasso
+    await S.drag(e0[0], e0[1], e0[0] + 40, e0[1] + 14);
     await delay(500);
     const d8a = await S.dbg();
     step('★ T8: a Move drag TURNS the map and selects nothing', JSON.stringify(d8a.camera) !== JSON.stringify(c0) && d8a.nav.picked.length === 0, { cam: d8a.camera, picked: d8a.nav.picked.length });
