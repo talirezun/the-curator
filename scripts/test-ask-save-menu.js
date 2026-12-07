@@ -255,7 +255,7 @@ function composer(over = {}) {
     const html = c.renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
     const btn = /<button[^>]*id="chat-send-btn"[^>]*>/.exec(html)[0];
     const range = c.nextAnswerPriceRange();
-    const want = BTN.costText(range === 'free' ? { usd: 0 } : range);
+    const want = BTN.costText(range === "free" ? { usd: 0 } : Object.assign({}, range, { exact: true }));
     ok(/data-kit-btn="primary"/.test(btn) && btn.includes('data-kit-cost="' + want + '"'), '★ Ask\'s price == costText(nextAnswerPriceRange()) on ' + (over.chatModel || 'the default') + ' (' + want + ')', btn);
     ok(!/\$/.test(c.composerQuietText()), '★ …and the quiet line carries no "$"', c.composerQuietText());
   }
@@ -277,7 +277,7 @@ section('§4 ASK AGAIN is priced before it spends — per answer, on every row')
     const text = c.reaskRowPriceText('gemini', entry);
     const c2 = composer({ chatModel: entry.id, modelProvider: 'gemini' });
     const r = c2.nextAnswerPriceRange();
-    const want = r === 'free' ? 'free' : BTN.costText(r) + ' an answer';
+    const want = r === 'free' ? 'free' : BTN.costText(Object.assign({}, r, { exact: true })) + " an answer";
     ok(text === want, '★ ' + entry.label + ': the dialog row says "' + text + '" — what ONE answer costs, the Ask button\'s own estimate', want);
   }
   ok(!/\/\s*1M|per million/i.test(c.reaskRowPriceText('gemini', OFFERABLE.gemini[0])), '★ never a $/1M rate alone');

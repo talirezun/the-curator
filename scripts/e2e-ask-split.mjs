@@ -296,8 +296,16 @@ try {
   await delay(400);
   await ask('What do my notes say about wild koji and miso?');
   step('an answer arrived from the stub (no provider call)', (await answers()) >= 1);
+  // fix round C: the figures on an Ask button are the shared formatter's (fmtUsd / formatUsdHonest), read back
+  // through the page's own module: every "$x" parsed to a number and re-formatted is the same text
+  const moneyStyleOk = (costAttr) => page.evaluate(async (c) => {
+    const { formatUsdHonest } = await import('/next/shared/format-usd.js');
+    const figs = String(c || '').match(/<?\$[0-9.]+/g) || [];
+    return figs.length > 0 && figs.every((f) => { const bare = f.replace(/^</, ''); return f.startsWith('<') ? true : formatUsdHonest(Number(bare.slice(1))) === bare; });
+  }, costAttr);
   const askPrice = await page.evaluate(() => document.getElementById('chat-send-btn').getAttribute('data-kit-cost'));
   step('★ ASK-9: the composer\'s ONE paid primary "Ask | ≈ price"', /^≈ \$|^up to|^free$/.test(askPrice || '') && /Ask/.test(await page.evaluate(() => document.getElementById('chat-send-btn').textContent)), askPrice);
+  step('★ fix C: the composer Ask estimate reads in the shared formatter\'s money style (same as the answer\'s cost)', await moneyStyleOk(askPrice), askPrice);
   step('the quiet line has no price', await page.evaluate(() => !/\$/.test(document.getElementById('chat-quiet-line').textContent)));
 
   // ── 760, map closed: m1 / m8's left half ──
@@ -668,6 +676,7 @@ try {
     const ready = (ms = 15000) => until('the ONE button ready', () => { const b = document.getElementById('chat-sel-ask'); return !!b && !b.disabled && !!b.getAttribute('data-kit-cost'); }, null, ms);
     await ready();
     step('fix A precondition: a real lasso, the ONE button "Ask about N pages" priced from the plan', /Ask about \d+ pages/.test((await selBtn()).text), JSON.stringify(await selBtn()));
+    step('★ fix C: the selection Ask button\'s figures are the shared formatter\'s output', await moneyStyleOk((await selBtn()).cost), (await selBtn()).cost);
     let a0 = await answers(); let c0 = chatCalls().length;
     await press('#chat-sel-ask');
     await until('the selection answer', (n) => !document.querySelector('#chat-send-btn[data-send-stop]') && document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > n, a0, 40000);

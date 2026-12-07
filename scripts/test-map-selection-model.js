@@ -51,6 +51,16 @@ section('§1 T2 THE TRUTH LINE — the plan\'s own counts, in words');
   const rec = { count: 18, full: 18, part: 0, titleOnly: 0, notSent: 0 };
   ok(SM.selectedHeadline(rec, 8) === '18 selected · all 18 read in full · 8 quoted', '★ the map\'s head after the answer: "18 selected · all 18 read in full · 8 quoted"', SM.selectedHeadline(rec, 8));
   ok(SM.selectedSourcesHead(rec, 8) === 'Sources · 8 quoted · 18 selected, all 18 read in full', 'Sources\' head: "Sources · 8 quoted · 18 selected, all 18 read in full"');
+  {
+    // fix round C: the numbers add up — parse them back from the words
+    const r2 = { count: 19, full: 19, part: 0, titleOnly: 0, notSent: 0, outside: [{ path: 'a.md', earlier: true }, { path: 'b.md', earlier: true }, { path: 'c.md' }] };
+    const head = SM.selectedSourcesHead(r2, 5);
+    ok(head === 'Sources · 5 quoted (2 from the earlier answer, 1 outside your selection) · 19 selected, all 19 read in full', '★ Sources\' head says where the quoted pages outside the selection came from', head);
+    const m = /(\d+) quoted \((?:(\d+) from the earlier answer)?(?:, )?(?:(\d+) outside your selection)?\)/.exec(head);
+    const extras = m ? (Number(m[2] || 0) + Number(m[3] || 0)) : -1;
+    ok(m && extras === r2.outside.length && Number(m[1]) - extras === 2 && Number(m[1]) <= 19 + extras, 'the head adds up: extras parsed back from the words equal the record\'s outside pages');
+    ok(SM.selectedSourcesHead(rec, 8) === 'Sources · 8 quoted · 18 selected, all 18 read in full', 'no outside pages: no parenthesis');
+  }
   ok(SM.selectedHeadline({ count: 120, full: 31, part: 2, titleOnly: 87, notSent: 0 }, 6) === '120 selected · 31 read in full, 2 in part, 87 by title only · 6 quoted', 'a partial read is said in the head too');
   ok(SM.selectedHeadline(null, 3) === '' && SM.selectedSourcesHead({}, 3) === '', 'an answer with no record says nothing invented');
 }

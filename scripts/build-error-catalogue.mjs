@@ -308,7 +308,7 @@ export const ENTRIES = {
     todo: 'Pick another model in Settings › AI model & keys.' },
   'ai-too-long': { section: 'ai',
     means: 'The text is more than the model can read at once. The request was not charged.',
-    todo: 'Pick a model that reads more. When ingesting, split the source into smaller files; in chat, start a New chat; in Compile to Wiki, compile with a model that reads more.' },
+    todo: 'Pick a model that reads more. When ingesting, split the source into smaller files; in chat, start a New question; in Compile to Wiki, compile with a model that reads more.' },
   'ai-bad-answer': { section: 'ai',
     means: 'The model answered, but not in a form The Curator could read. That answer is charged.',
     todo: 'Try again; if it repeats, pick a different model.' },

@@ -166,6 +166,7 @@ const WM = await import(url('src/public/next/shared/constellation/model.js'));
 const L = await import(url('src/public/next/shared/constellation/layers.js'));
 const { costText: kitCost } = await import(url('src/public/next/shared/button.js'));
 const costTextOf = (p) => { try { return p ? kitCost(p) : ''; } catch { return ''; } };
+const costTextExact = (p) => costTextOf(p && Object.assign({}, p, { exact: true }));
 
 /** A recording stage with the contract's API (the stage's API). Its badges are the
  *  numbers it currently shows: `cite` pins one, `settle` replaces them all,
@@ -1063,8 +1064,8 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   const price = { low: plan3.inputTokens * 1e-6 + 300 * 4e-6, high: plan3.inputTokens * 1e-6 + 800 * 4e-6 };
   ok(/All 3 read in full/.test(words(chip().innerHTML)) && words(w.doc.getElementById('chat-sel-fits-text').outerHTML) === SMOD.truthLine(plan3),
     '★ T2: the chip\'s line IS truthLine(plan) — "All 3 read in full"', words(chip().innerHTML));
-  ok(!sendBtn().hasAttribute('disabled') && /Ask about 3 pages/.test(words(sendBtn().outerHTML)) && sendBtn().getAttribute('data-kit-cost') === costTextOf(price),
-    '★ T6: "Ask about 3 pages" priced from the PLAN (the kit\'s AI-paid face)', sendBtn().getAttribute('data-kit-cost') + ' vs ' + costTextOf(price));
+  ok(!sendBtn().hasAttribute('disabled') && /Ask about 3 pages/.test(words(sendBtn().outerHTML)) && sendBtn().getAttribute('data-kit-cost') === costTextExact(price),
+    '★ T6: "Ask about 3 pages" priced from the PLAN (the kit\'s AI-paid face)', sendBtn().getAttribute('data-kit-cost') + ' vs ' + costTextExact(price));
   ok(sendBtn().getAttribute('data-kit-cost') !== costTextOf(w.ctl.__priceRange ? null : { low: 0.0012, high: 0.009 }), 'CONTROL: not the composer\'s typical range');
   const pin = w.state.mapPinned();
   ok(pin && pin.pinned && pin.pinned.pages.length === 3 && pin.pinned.origin === 'map-lasso', '★ ready: the send\'s `pinned` is exactly the plan\'s pages');
@@ -1078,7 +1079,7 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   ok(planAsks.length === 3 && sendBtn().hasAttribute('disabled'), 'the instruction changed twice: two plans asked, the button checking');
   planFor = (body) => ({ full: 1, part: 0, titleOnly: 2, notSent: 0, readPaths: body.pinned.pages.slice(0, 1), titleOnlyPaths: body.pinned.pages.slice(1), notSentPaths: [], inputTokens: body.message === 'Summarise this part' ? 77777 : 3000 });
   await releasePlans('reverse');
-  ok(/1 read in full · 2 by title only/.test(words(chip().innerHTML)) && sendBtn().getAttribute('data-kit-cost') === costTextOf(SMOD.priceFromPlan({ inputTokens: 3000 }, { id: 'm' }, (u) => u.inputTokens * 1e-6 + u.outputTokens * 4e-6)),
+  ok(/1 read in full · 2 by title only/.test(words(chip().innerHTML)) && sendBtn().getAttribute('data-kit-cost') === costTextExact(SMOD.priceFromPlan({ inputTokens: 3000 }, { id: 'm' }, (u) => u.inputTokens * 1e-6 + u.outputTokens * 4e-6)),
     '★ §3.8 newest wins: the older plan (77,777 tokens) landing last never prices the newer instruction');
   planFor = (body) => ({ full: body.pinned.pages.length, part: 0, titleOnly: 0, notSent: 0, readPaths: body.pinned.pages.slice(), titleOnlyPaths: [], notSentPaths: [], missing: [], promptChars: 4000, inputTokens: 1000 * body.pinned.pages.length });
   // Edit › lists the pages with how each is read; a page can be removed
@@ -1195,7 +1196,7 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     ok(/from the earlier answer, not in your selection/.test(rowOf(c.thread, 'Analytical Engine')), '★ T19 ' + name + ': the row of a page an EARLIER answer quoted says "from the earlier answer, not in your selection"', rowOf(c.thread, 'Analytical Engine'));
     ok(/not in your selection/.test(rowOf(c.thread, 'Ada Lovelace')) && !/earlier/.test(rowOf(c.thread, 'Ada Lovelace')), '★ T19 ' + name + ': a quoted page outside the selection otherwise says "not in your selection"');
     ok(!/selection/.test(rowOf(c.thread, 'ENIAC')), name + ': a page in the selection says nothing of the kind');
-    ok(/Sources · 4 quoted · 2 selected, all 2 read in full/.test(words(c.thread)), '★ CN-24.10 ' + name + ': Sources\' head "Sources · 4 quoted · 2 selected, all 2 read in full"', words(c.thread).slice(0, 300));
+    ok(/Sources · 4 quoted \(1 from the earlier answer, 1 outside your selection\) · 2 selected, all 2 read in full/.test(words(c.thread)), '★ CN-24.10 ' + name + ': Sources\' head "Sources · 4 quoted (1 from the earlier answer, 1 outside your selection) · 2 selected, all 2 read in full"', words(c.thread).slice(0, 300));
     ok(/2 pages from the map/.test(words(c.thread)), name + ': the question wears its chip in the thread');
   }
   ok(/2 selected · all 2 read in full · 4 quoted/.test(words(simple.map)), '★ s3: the map\'s head "2 selected · all 2 read in full · 4 quoted"', words(simple.map));
@@ -1234,7 +1235,7 @@ section('§12b FIX ROUND A (F1, F2) — every change of the plan\'s key asks the
   await askOnce(w);
   const btn = () => w.doc.getElementById('chat-sel-ask');
   const face = () => (btn() ? btn().getAttribute('data-kit-cost') : null);
-  const priceAt = (tokens, mult) => costTextOf({ low: (tokens * 1e-6 + 300 * 4e-6) * mult, high: (tokens * 1e-6 + 800 * 4e-6) * mult });
+  const priceAt = (tokens, mult) => costTextExact({ low: (tokens * 1e-6 + 300 * 4e-6) * mult, high: (tokens * 1e-6 + 800 * 4e-6) * mult });
   w.stage.opts.onSelectionChange({ refs: SEL3.slice(0, 3), origin: 'map-lasso' });
   await settle(); await releasePlans();
   ok(btn() && !btn().hasAttribute('disabled') && face() === priceAt(3000, 1) && planAsks.length === 1, 'ready: the ONE button priced from the plan', face());

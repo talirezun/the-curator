@@ -278,7 +278,25 @@ export function selectedHeadline(rec, quoted) {
 export function selectedSourcesHead(rec, quoted) {
   const s = selectedWords(rec);
   if (!s) return '';
-  return 'Sources · ' + (countOk(quoted) ? quoted : 0) + ' quoted · ' + s;
+  return 'Sources · ' + (countOk(quoted) ? quoted : 0) + ' quoted' + quotedOutsideNote(rec) + ' · ' + s;
+}
+/**
+ * Fix round C: the quoted count includes pages that were NOT in the selection
+ * (rec.outside), so beside "19 selected, all 19 read in full" a bare "5 quoted"
+ * does not add up. Say where the extras came from, in the "(N from …)" pattern:
+ * " (2 from the earlier answer)", " (1 outside your selection)", or both.
+ */
+export function quotedOutsideNote(rec) {
+  const list = rec && typeof rec === 'object' && Array.isArray(rec.outside) ? rec.outside : [];
+  let earlier = 0; let other = 0;
+  for (const o of list) {
+    if (!o || typeof o.path !== 'string' || !o.path) continue;
+    if (o.earlier === true) earlier++; else other++;
+  }
+  const parts = [];
+  if (earlier) parts.push(earlier + ' from the earlier answer');
+  if (other) parts.push(other + ' outside your selection');
+  return parts.length ? ' (' + parts.join(', ') + ')' : '';
 }
 
 /** The pages an earlier user message was asked about (its `pinned.paths`), or null. */
