@@ -161,6 +161,7 @@ const { createMapController } = await import(url('src/public/next/views/chat/map
 const SMOD = await import(url('src/public/next/views/chat/selection-model.js'));
 const KMOD = await import(url('src/public/next/views/chat/keep-model.js'));
 const WM = await import(url('src/public/next/shared/constellation/model.js'));
+const L = await import(url('src/public/next/shared/constellation/layers.js'));
 const { costText: kitCost } = await import(url('src/public/next/shared/button.js'));
 const costTextOf = (p) => { try { return p ? kitCost(p) : ''; } catch { return ''; } };
 
@@ -760,7 +761,8 @@ section('§9 LAYERS (CN-25) — Pro\'s chips leave the band; this computer keeps
     w.setPro(pro); w.paint(); w.stage.opts.onTierChange('light', '', {}); w.stage.opts.onTierChange('full', '', {});
     const band = w.doc.querySelector('.chp-map-headhost').innerHTML;
     ok(!/data-map-chip/.test(band), (pro ? 'Pro' : 'Simple') + ': no chips in Ask\'s band (they are the Layers panel\'s)');
-    ok(/Custom layers/.test(words(band)) && /data-never-pro[^>]*><span aria-hidden="true">·<\/span> Custom layers/.test(band), '★ ' + (pro ? 'Pro' : 'Simple') + ': a view that is not the Research view is said in the head line', words(band));
+    // Amendment 7 (MAP-14), RETIRED by name: "Custom layers" → the state's words ("Custom", "Everything", "Concepts only"), from layers.js stateWords
+    ok(/ · Custom\b/.test(words(band)) && !/Custom layers/.test(words(band)) && /data-never-pro[^>]*><span aria-hidden="true">·<\/span> Custom<\/span>/.test(band), '★ ' + (pro ? 'Pro' : 'Simple') + ': a view that is not the Research view is said in the head line, in the state words', words(band));
   }
   const se = w.stage.calls.filter((c) => c[0] === 'setEarlier').pop();
   ok(se && Array.isArray(se[1]) && se[1].length === 3 && se[1].every((r) => r.domain === D), '★ the earlier answer\'s quoted pages go to the stage as DATA (setEarlier), whatever the layer', JSON.stringify(se && se[1]));
@@ -768,7 +770,11 @@ section('§9 LAYERS (CN-25) — Pro\'s chips leave the band; this computer keeps
   posts.length = 0;
   w.stage.opts.onLayersChange({ on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } });
   ok(posts.some((b) => b.layers && b.layers.on.links === 'answer'), '★ a change in the Layers panel is kept on this computer (POST layers)');
-  ok(!/Custom layers|Everything view/.test(words(w.doc.querySelector('.chp-map-headhost').innerHTML)), 'back at the Research view, the head line says nothing more');
+  ok(!/Custom|Everything|only\b/.test(words(w.doc.querySelector('.chp-map-headhost').querySelector('.chp-map-line').innerHTML)), 'back at the Research view, the head line says nothing more');
+  // MAP-14: "Concepts only" — one type bright — is said in the head line, from the same words as the Layers button
+  w.stage.opts.onLayersChange({ on: { ...L.RESEARCH, summaries: false, entities: false, concepts: true, others: false } });
+  ok(/ · Concepts only\b/.test(words(w.doc.querySelector('.chp-map-headhost').querySelector('.chp-map-line').innerHTML)), '★ MAP-14: a type filter is said in the head line ("· Concepts only")', words(w.doc.querySelector('.chp-map-headhost').innerHTML));
+  w.stage.opts.onLayersChange({ on: { ...L.RESEARCH } });
   w.ctl.destroy();
   // a computer that already keeps layers: no migration, its layers win
   store.clear(); store.set('curator-next-map-display-v1', JSON.stringify({ allLinks: true }));
@@ -1096,10 +1102,28 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   ta.value = 'Summarise this part';
   w.doc.getElementById('view-root').dispatch('input', { target: ta });
   await settle(); await releasePlans();
+  // ── Amendment 7 (MAP-13, package K): the head's two text buttons, a divider, two icon buttons ──
+  {
+    const base = { hasAnswer: true, read: 50, quoted: 8, domainName: 'Early Computing', tier: 'full', mode: 'auto' };
+    const H = P.mapHeadHtml(base);
+    const btn = (html, id) => { const m = new RegExp('<button[^>]*id="' + id + '"[^>]*>[\\s\\S]*?</button>').exec(html); return m ? m[0] : ''; };
+    const c = btn(H, 'chat-map-connect'); const k = btn(H, 'chat-map-clear');
+    ok(c && k && !/<svg/.test(c) && !/<svg/.test(k), '★ MAP-13: "Connect two notes" and "Clear the map" are TEXT buttons — no icon', { c: c.slice(0, 120), k: k.slice(0, 120) });
+    ok(/>\s*<span>Connect two notes<\/span>/.test(c) && /<span>Clear the map<\/span>/.test(k), 'MAP-13: the owner\'s words are kept');
+    ok(new RegExp('title="' + MM.MAP_WORDS.connectTip + '"').test(c) && new RegExp('aria-description="' + MM.MAP_WORDS.connectTip + '"').test(c)
+      && new RegExp('title="' + MM.MAP_WORDS.clearTip + '"').test(k) && new RegExp('aria-description="' + MM.MAP_WORDS.clearTip + '"').test(k),
+      '★ MAP-13: each carries its tooltip as title (the pointer) AND aria-description (the keyboard, a title does not show on focus)');
+    const f = btn(H, 'chat-map-full'); const x = btn(H, 'chat-map-close');
+    ok(/data-kit-btn="icon"/.test(f) && /aria-label="Full screen"/.test(f) && /<svg/.test(f) && /data-kit-btn="icon"/.test(x) && /aria-label="Close the map"/.test(x), '★ MAP-13: Full screen and Close are icon buttons with their accessible names');
+    ok(H.indexOf('chat-map-clear') < H.indexOf('chp-map-sep') && H.indexOf('chp-map-sep') < H.indexOf('id="chat-map-full"') && H.indexOf('id="chat-map-full"') < H.indexOf('id="chat-map-close"'), '★ MAP-13: order — Connect · Clear | divider | Full screen · Close');
+    ok(!/data-kit-btn="primary"|Keep/.test(H), 'MAP-13: no primary button and no Keep on the band');
+    const F = P.mapHeadHtml({ ...base, full: true });
+    ok(/Leave full screen/.test(words(F)) && !/id="chat-map-close"/.test(F), 'in full screen the Full screen icon becomes the text button "Leave full screen" and Close is gone');
+  }
   // integration (s3): a selection answer's head opens with "N selected" — the band never says it twice
   {
-    const h = words(P.mapHeadHtml({ hasAnswer: true, read: 18, quoted: 8, domainName: 'Fermentation', tier: 'full', mode: 'auto', selHeadline: '18 selected · all 18 read · 8 quoted', selectedSaid: '18 selected', viewSaid: 'Everything view' }));
-    ok((h.match(/18 selected/g) || []).length === 1 && /Everything view/.test(h), '★ the band says "18 selected" ONCE under a selection answer\'s head (the view still said)', h);
+    const h = words(P.mapHeadHtml({ hasAnswer: true, read: 18, quoted: 8, domainName: 'Fermentation', tier: 'full', mode: 'auto', selHeadline: '18 selected · all 18 read · 8 quoted', selectedSaid: '18 selected', stateSaid: 'Everything' }));
+    ok((h.match(/18 selected/g) || []).length === 1 && /· Everything/.test(h), '★ the band says "18 selected" ONCE under a selection answer\'s head (the view still said)', h);
     const h2 = words(P.mapHeadHtml({ hasAnswer: true, read: 50, quoted: 8, domainName: 'Fermentation', tier: 'full', mode: 'auto', selectedSaid: '18 selected' }));
     ok(/18 selected/.test(h2), 'CONTROL: under an ordinary answer the selection is still said in the band', h2);
   }

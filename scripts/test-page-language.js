@@ -468,6 +468,7 @@ section('§7  ICONS — one set, closed');
     sync: 'sync', markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock', send: 'send', pull: 'pull',
     chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo', link: 'link', info: 'info', chev: 'opens', down: 'expand',
     more: 'more', x: 'close', plus: 'add', copy: 'copy', ext: 'external', clock: 'time', search: 'search',
+    lasso: 'select pages',   // Amendment 7 (owner Q2, 2026-12-06): the ONE added entry
   };
   ok(JSON.stringify(ICON_NAMES) === JSON.stringify(Object.keys(ICON_SET)), 'the icon set is EXACTLY the listed ' + Object.keys(ICON_SET).length + ' names, in order', ICON_NAMES.join(','));
   ok(JSON.stringify(ICON_MEANS) === JSON.stringify(ICON_SET), 'and each means exactly what the list says');

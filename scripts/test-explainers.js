@@ -242,6 +242,9 @@ const REQUIRED = [
   // v4.12.0 integration (screen note C6): another computer's ⓘ on Home.
   'home.other-computer',
   'projects.cant-check',
+  // Amendment 7 (Map layers, package K): the Layers panel's ⓘ — leads are model.js LAYER_TIPS verbatim.
+  'map.layers', 'map.layer-titles', 'map.layer-links', 'map.layer-read', 'map.layer-earlier', 'map.layer-domains', 'map.layer-shapes',
+  'map.layer-most-linked', 'map.layer-orphans', 'map.layer-recent', 'map.type-summaries', 'map.type-entities', 'map.type-concepts', 'map.type-others',
 ];
 for (const k of REQUIRED) ok(keys.includes(k), `COPY.md §2–§3 entry "${k}" is present`);
 ok(keys.every((k) => REQUIRED.includes(k)), `…and nothing else (${keys.length} entries) — a new entry is added here as well, on purpose`);

@@ -48,6 +48,9 @@ export const MAP_WORDS = Object.freeze({
   leaveFull: W.BUTTONS.leaveFullScreen,
   close: W.BUTTONS.close,
   connect: W.BUTTONS.connect,
+  // Amendment 7 (MAP-13, K): the head's two text buttons carry their tooltip (title + aria-description)
+  connectTip: 'Find the pages that link two notes',
+  clearTip: 'Remove this answer from the map',
   tierLine: W.TIER_LINE,
   tierInfo: W.BUTTONS.tierInfo,
   tierLead: EXPLAIN.body[0],

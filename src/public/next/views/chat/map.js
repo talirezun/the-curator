@@ -80,7 +80,6 @@ const PATH_URL = '/api/constellation/path';
 // The Research view's switches and which view a set of switches is: the
 // stage's own rules (shared/constellation/layers.js), never a second copy.
 const LAYER_DEFAULTS = L.RESEARCH;
-const layerView = (on) => (on && typeof on === 'object' ? L.viewOf(on) : 'research');
 
 function lsGet(key) {
   try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; } catch { return null; }
@@ -390,7 +389,9 @@ export function createMapController(deps) {
     postSetting({ layers });
     lastHeadHtml = ''; paintHead();
   }
-  const viewNow = () => layerView(layers && layers.on);
+  // Amendment 7 (MAP-14): the state in words — "" at Research, else "Everything" · "Concepts only" · "Custom" —
+  // from the ONE source the Layers button, the tab line and the legend read (layers.js stateWords)
+  const stateNow = () => (layers && layers.on ? L.stateWords(layers.on, { hasOthers: !!(stage && stage.hasOtherPages) }).head : '');
 
   // ── KEEP YOUR RESEARCH (CN-26) ───────────────────────────────────────────
   const keep = { pending: null };
@@ -1054,7 +1055,7 @@ export function createMapController(deps) {
       fullScreen: { title: conversationTitle(), domains: (state.domains || []).length },
       // CN-24/CN-25: "· 18 selected" and a Layers view that is not Research, in both modes
       selectedSaid: W.selectedSaid(pinnedNow().count + pinnedNow().outside.reduce((a, o) => a + o.count, 0)),
-      viewSaid: W.viewSaid(viewNow()),
+      stateSaid: stateNow(),
       selHeadline: !streaming && m && m.pinned && typeof m.pinned === 'object' ? SM.selectedHeadline(m.pinned, sources.length) : '',
 
       pickersHtml: view === 'connect' ? pickersHtml() : '',

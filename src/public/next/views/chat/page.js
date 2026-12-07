@@ -251,7 +251,7 @@ export function mapButtonHtml(o) {
  * line's place (c4).
  *   o = { view: 'answer'|'connect', streaming, hasAnswer, read, quoted,
  *         domainName, dotClass, tier, tierReason, mode, full, fullScreen,
- *         tipOpen, pro, selectedSaid, viewSaid, selHeadline, keep, keepOpen,
+ *         tipOpen, pro, selectedSaid, stateSaid, selHeadline, keep, keepOpen,
  *         keepMenuHtml (TRUSTED), pickersHtml }
  * Every word is shared/constellation/model.js's (or keep-model.js's). Nothing
  * in the band is Pro-only.
@@ -273,7 +273,7 @@ export function mapHeadHtml(o) {
   // a selection answer's own head already opens with "N selected" (selHeadline):
   // the same words are not said twice on one band (integration, s3)
   const saidSel = typeof x.selectedSaid === 'string' && x.selectedSaid && !(line === x.selHeadline && x.selHeadline.indexOf(x.selectedSaid) === 0) ? x.selectedSaid : '';
-  const saidWords = [saidSel, x.viewSaid].filter((t) => typeof t === 'string' && t);
+  const saidWords = [saidSel, x.stateSaid].filter((t) => typeof t === 'string' && t);
   const saidHtml = saidWords.map((t) => '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(t) + '</span>').join('') +
     (Number.isInteger(x.notOnMap) && x.notOnMap > 0 ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(W.notOnMapYet(x.notOnMap)) + '</span>' : '');
   const arranging = x.arranging ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.ARRANGING_LINE) + '</span></p>' : '';
@@ -300,9 +300,14 @@ export function mapHeadHtml(o) {
   // Amendment 6: every control on the band is the kit's; Keep left the band
   // (Save ▾ in Ask's head is the one door, ASK-2); "Leave full screen" carries
   // its key as a key hint.
-  const btn = (id, ic, label) => button({ kind: 'secondary', size: 'sm', icon: ic, label, id });
+  // Amendment 7 (MAP-13): the owner's words "Connect two notes" and "Clear the map"
+  // are TEXT buttons (no icon) with a tooltip — `title` for the pointer,
+  // `aria-description` for everyone (a title does not show on keyboard focus);
+  // a divider; Full screen and Close are icon buttons. No primary.
+  const textBtn = (id, label, tip) => button({ kind: 'secondary', size: 'sm', label, id, attrs: { 'aria-description': tip } }).replace('<button ', '<button title="' + escapeHtml(tip) + '" ');
   const leave = button({ kind: 'secondary', size: 'sm', label: String(MAP_WORDS.leaveFull).replace(/\s*·\s*Esc$/, ''), id: 'chat-map-full', attrs: { 'aria-keyshortcuts': 'Escape' } })
     .replace(/<\/button>$/, '<kbd class="chp-kbd" aria-hidden="true">Esc</kbd></button>');
+  const fullIcon = iconButton({ icon: 'ext', size: 'sm', label: MAP_WORDS.fullScreen }).replace('<button ', '<button id="chat-map-full" ');
   // The band is three rows (ASK, map chrome): the kicker and headline with the
   // buttons, then the question picker; the stage's tool bar is the third.
   return '<header class="chp-map-head">' +
@@ -313,9 +318,10 @@ export function mapHeadHtml(o) {
           arranging + tier +
         '</div>' +
         '<div class="chp-map-acts">' +
-          (connect ? '' : btn('chat-map-connect', 'link', MAP_WORDS.connect)) +
-          btn('chat-map-clear', 'domain', MAP_WORDS.clearMap) +
-          (x.full ? leave : btn('chat-map-full', 'ext', MAP_WORDS.fullScreen)) +
+          (connect ? '' : textBtn('chat-map-connect', MAP_WORDS.connect, MAP_WORDS.connectTip)) +
+          textBtn('chat-map-clear', MAP_WORDS.clearMap, MAP_WORDS.clearTip) +
+          '<span class="chp-map-sep" aria-hidden="true"></span>' +
+          (x.full ? leave : fullIcon) +
           (x.full ? '' : iconButton({ icon: 'x', size: 'sm', label: MAP_WORDS.close, attrs: { 'data-map-close': '' } }).replace('<button ', '<button id="chat-map-close" ')) +
         '</div>' +
       '</div>' +

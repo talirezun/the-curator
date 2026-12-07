@@ -71,6 +71,8 @@ const BODIES = {
   ext: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
   search: '<path d="M16 16l4 4"/><circle cx="11" cy="11" r="6.5"/>',
+  // Amendment 7 (owner Q2, 2026-12-06): ONE entry — a loop with its rope; used only where a count selects pages and for the map's Select tool
+  lasso: '<ellipse cx="12" cy="9.5" rx="8.4" ry="5.4"/><path d="M9.4 14.6c-.9 2.1-.3 4.1 2 5.1 1.5.6 3 .1 3.7-1"/>',
 };
 
 /** The closed set, in the order the kit page shows it. */
@@ -84,7 +86,7 @@ export const ICON_MEANS = Object.freeze({
   markdown: 'markdown', git: 'git', person: 'person', invite: 'invite', key: 'key', lock: 'lock',
   send: 'send', pull: 'pull', chat: 'chat', home: 'home', gear: 'settings', merge: 'merge', undo: 'undo',
   link: 'link', info: 'info', chev: 'opens', down: 'expand', more: 'more', x: 'close', plus: 'add',
-  copy: 'copy', ext: 'external', clock: 'time', search: 'search',
+  copy: 'copy', ext: 'external', clock: 'time', search: 'search', lasso: 'select pages',
 });
 
 function escapeHtml(s) {

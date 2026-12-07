@@ -339,6 +339,105 @@ const E = {
     guide: { key: 'chat.page', heading: 'Chat with your brain' },
   },
 
+  // Amendment 7 (MAP-9, K): the Layers panel's ⓘ — each lead IS shared/constellation/model.js LAYER_TIPS[key], verbatim (pinned in test-constellation-layers-panel.js).
+  'map.layers': {
+    label: 'About the Layers panel',
+    title: 'Layers',
+    lead: 'Layers add marks to the map. Page types switched off turn faint; quoted pages and your selection always stay.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-titles': {
+    label: 'About the Titles layer',
+    title: 'Titles',
+    lead: 'Each page’s title, more of them as you zoom in.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-links': {
+    label: 'About the Links layer',
+    title: 'Links',
+    lead: 'The links between your pages: the answer’s own, or every link, drawn faintly.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-read': {
+    label: 'About the read pages layer',
+    title: 'Read for this answer',
+    lead: 'The pages this answer read but did not quote, as small lit dots.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-earlier': {
+    label: 'About the earlier pages layer',
+    title: 'Earlier in this chat',
+    lead: 'The pages earlier answers in this chat quoted, drawn faint.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-domains': {
+    label: 'About the Domains layer',
+    title: 'Domains',
+    lead: 'Your domains’ names, with their page counts at the wide view.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-shapes': {
+    label: 'About the Shapes layer',
+    title: 'Shapes',
+    lead: 'Draws each dot by the folder its page is in: ● entity, ▲ concept, ■ summary.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-most-linked': {
+    label: 'About the Most linked layer',
+    title: 'Most linked',
+    lead: 'A dashed ring on the pages the most other pages link to, in each domain.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-orphans': {
+    label: 'About the Nothing links here layer',
+    title: 'Nothing links here',
+    lead: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you dismissed.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.layer-recent': {
+    label: 'About the Added recently layer',
+    title: 'Added recently',
+    lead: 'From each page’s “created” date, never a file’s time.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.type-summaries': {
+    label: 'About the Summaries type',
+    title: 'Summaries',
+    lead: 'Summary pages: one for each source you added.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.type-entities': {
+    label: 'About the Entities type',
+    title: 'Entities',
+    lead: 'Entity pages: the people, places, things and works your sources name.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.type-concepts': {
+    label: 'About the Concepts type',
+    title: 'Concepts',
+    lead: 'Concept pages: the ideas your sources explain.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
+  'map.type-others': {
+    label: 'About the Other pages type',
+    title: 'Other pages',
+    lead: 'Pages outside the summaries, entities and concepts folders.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
+
   'domains.pages': {
     label: 'About Pages',
     title: 'Pages',

@@ -43,7 +43,8 @@
  *       reload; T18 Show on the map on a pinned answer; the card's free Ask.
  *
  *   node scripts/e2e-constellation.mjs [--shots <dir>] [--keep] [--scale 0.3]
- *   --shots writes c1…c7 and s2, s3, k1, k2, the acceptance screens (1440×900, dark).
+ *   --shots writes c1…c7 and s2, s3, k1, k2, the acceptance screens (1440×900, dark), and Amendment 7's k-m1…k-m6 + m2z.
+ *   Amendment 7 (package K): the Layers panel, the map head and the pressed faces — scripts/test-helpers/e2e-layers-k.mjs, run in section 8b.
  */
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
@@ -351,8 +352,8 @@ try {
   step('★ CN-18 the page with no link to the others: a dashed ring on the map AND the words in Sources', !!b5 && b5.unlinked && /stands alone/.test(row5) && !/not linked/.test(row5), row5);
   const settledBand = await band();
   // retired pin (fix round 4, owner (b)): the band's "Whole brain" button — it is "Clear the map" now
-  step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two notes · Clear the map · Full screen',
-    /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two notes/.test(settledBand) && /Clear the map/.test(settledBand) && !/Whole brain/.test(settledBand) && /Full screen/.test(settledBand), settledBand);
+  step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two notes · Clear the map | Full screen (an icon, Amendment 7 MAP-13)',
+    /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two notes/.test(settledBand) && /Clear the map/.test(settledBand) && !/Whole brain/.test(settledBand) && (await page.evaluate(() => { const f = document.getElementById('chat-map-full'); return !!f && f.getAttribute('aria-label') === 'Full screen' && f.getAttribute('data-kit-btn') === 'icon'; })), settledBand);
   step('the stage\'s canvas is hidden from assistive technology', await page.evaluate(() => [...document.querySelectorAll('#chat-map canvas')].every((c) => c.getAttribute('aria-hidden') === 'true')));
   step('the map is a labelled region', await page.evaluate(() => { const r = document.getElementById('chat-map'); return r.getAttribute('role') === 'region' && /same pages are listed in Sources/.test(r.getAttribute('aria-label')); }));
   // Amendment 6 (ASK-18): retired by name — "★ gate c: "Show on the map" is not
@@ -591,8 +592,9 @@ try {
   await delay(1200);
   const simpleBand = await band();
   // RETIRED: "★ CN-9 a chip not at its default is said in Simple's head line ("all links shown")"
-  step('★ CN-25.2 a Layers view that is not the Research view is said in Simple\'s head line ("Custom layers")',
-    /Custom layers/.test(simpleBand) && !(await page.evaluate(() => !!document.querySelector('.chp-map-toggles'))), simpleBand);
+  // Amendment 7 (MAP-14), RETIRED by name: "Custom layers" — the head says the state's words now ("· Custom", "· Concepts only")
+  step('★ CN-25.2 a Layers view that is not the Research view is said in Simple\'s head line, in the state words ("· Custom")',
+    / · Custom\b/.test(simpleBand) && !/Custom layers/.test(simpleBand) && !(await page.evaluate(() => !!document.querySelector('.chp-map-toggles'))), simpleBand);
   await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ layers: { on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } } }) }); });
 
   // ── 7. Close with ✕: the list returns, focus on Map ─────────────────────
@@ -955,21 +957,23 @@ try {
     await press('#chat-map .cst-tools [data-cst-act="layers"]');
     await until('the Layers panel', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; }, null, 5000).catch(() => {});
     const lyText = await page.evaluate(() => ((document.querySelector('#chat-map .cst-layers') || {}).innerText || '').replace(/\s+/g, ' '));
-    step('l1 (in Ask): the Layers panel opens from the tool bar with both views, the locked "Always shown" and every layer', (await lyOpen()) && /Research view/.test(lyText) && /Everything view/.test(lyText) && /Always shown/.test(lyText) && /Nothing links here/.test(lyText) && /Added recently/.test(lyText), lyText.slice(0, 240));
-    step('l1: the locked "Always shown" switch is the kit\'s disabled switch (not-allowed, never the arrow)', await page.evaluate(() => { const b = document.querySelector('#chat-map [data-cst-row="always"] .cur-switch'); return !!b && b.disabled && getComputedStyle(b).cursor === 'not-allowed'; }));
-    const readN = await page.evaluate(() => { const r = document.querySelector('#chat-map [data-cst-row="read"] .cst-ly-count'); return r ? Number((r.innerText.match(/\d+/) || [])[0]) : NaN; });
+    // Amendment 7, RETIRED by name: l1's "Research view" / "Everything view" words and "the locked 'Always shown' switch (not-allowed)" —
+    // three fixed tabs, and the always-shown FACT line (no control at all)
+    step('l1 (in Ask): the Layers panel opens from the tool bar with the three fixed tabs, the always-shown fact line and every layer', (await lyOpen()) && /Research/.test(lyText) && /Everything/.test(lyText) && /Custom/.test(lyText) && /Always shown: quoted pages and your selection/.test(lyText) && /Nothing links here/.test(lyText) && /Added recently/.test(lyText), lyText.slice(0, 240));
+    step('l1: "Always shown" is a FACT line — no switch, no disabled control, nothing that reads as broken (MAP-8)', await page.evaluate(() => { const r = document.querySelector('#chat-map [data-cst-row="always"]'); return !!r && !r.querySelector('button, [role="switch"], .cur-switch'); }));
+    const readN = await page.evaluate(() => { const r = document.querySelector('#chat-map [data-cst-row="read"] .cst-ly-chip'); return r ? Number((r.innerText.match(/\d+/) || [])[0]) : NaN; });
     step('★ E × F: the answer\'s read pages reach the stage — "Read for this answer" counts them (Ask hands {domain, path} refs to stage.read)', readN > 0, String(readN));
     await shot('l1-layers-panel');
     await shot('l2-research');
     await press('#chat-map .cst-layers [data-kit-seg="everything"]');
-    await until('the facts read', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && /this week/.test(p.innerText) && !/Checking/.test(p.innerText); }, null, 15000).catch(() => {});
+    await until('the facts read', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !/Reading the pages/.test(p.innerText) && !!p.querySelector('[data-cst-row="recent"] .cst-ly-chip'); }, null, 15000).catch(() => {});
     await delay(900);
     await shot('l2-everything');
     const evText = await page.evaluate(() => ((document.querySelector('#chat-map .cst-layers') || {}).innerText || '').replace(/\s+/g, ' '));
     await press('#chat-map .cst-tools [data-cst-act="layers"]');
     await delay(700);
     step('★ l2 (in Ask): Everything keeps every number in the same place (Research → Everything, panel closed)', nBadges.length > 0 && (await badgesNow()) === nBadges, nBadges.slice(0, 120) + ' → ' + (await badgesNow()).slice(0, 120));
-    step('★ D × E: the Everything view\'s counts come from the real facts route', /\d+ this week/.test(evText) && !/Checking/.test(evText), evText.slice(0, 300));
+    step('★ D × E: the Everything view\'s counts come from the real facts route (Added recently\'s chip "Select the N pages", the undated line in the foot)', /Select the \d+ pages?/.test(await page.evaluate(() => { const c = document.querySelector('#chat-map [data-cst-row="recent"] .cst-ly-chip'); return c ? c.getAttribute('aria-label') : ''; })) && !/Reading the pages/.test(evText), evText.slice(0, 300));
     // l3: the whole brain with Added recently on (Everything carries it): a count under each domain's name
     // (as the mockup: the answer leaves the map with "Clear the map", the camera at the whole brain)
     await press('#chat-map-clear');
@@ -989,6 +993,12 @@ try {
     await press('#chat-map .cst-layers [data-kit-seg="research"]');
     await press('#chat-map .cst-tools [data-cst-act="layers"]');
     await delay(400);
+  }
+
+  // ── 8b. Amendment 7 (package K): the Layers panel, the map head and the pressed faces ──
+  {
+    const { runLayersChecks } = await import('./test-helpers/e2e-layers-k.mjs');
+    await runLayersChecks({ page, press, until, delay, key, step, shot, ask, KOJI, outDir: SHOTS });
   }
 
   // ── 9. Settings › General (c7): "Map beside Ask"; Off ──────────────────
