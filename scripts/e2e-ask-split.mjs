@@ -212,7 +212,13 @@ try {
       read = { row: rr.getBoundingClientRect().height, ic: q('.kit-row-ic'), text: q('.kit-row-text'), chev: q('.kit-row-chev'),
         icBg: ic ? getComputedStyle(ic).backgroundColor : '', left: (rr.querySelector('.answer-read-left') || {}).textContent || '' };
     }
-    return { right: b.right, viewR: view.right, scrollOver: box.scrollWidth - box.clientWidth, spill, rows, badges, read };
+    // m1: the numbers INSIDE the answer text, drawn the same way as the Sources rows'
+    const cites = [...(box.closest('.chat-msg') || document).querySelectorAll('.chat-answer .chat-cite-n')].map((n) => {
+      const cs = getComputedStyle(n); const bg = rgb(cs.backgroundColor); const fg = rgb(cs.color);
+      const [x, y] = [L(fg), L(bg)].sort((m, k) => k - m); const r = n.getBoundingClientRect();
+      return { idc: /cur-sb-dot-/.test(n.className), alpha: bg.length > 3 ? bg[3] : 1, ratio: (x + 0.05) / (y + 0.05), round: parseFloat(cs.borderRadius) >= r.height / 2 - 0.5, h: Math.round(r.height) };
+    });
+    return { right: b.right, viewR: view.right, scrollOver: box.scrollWidth - box.clientWidth, spill, rows, badges, cites, read };
   });
   const sourcesFit = async (tag) => {
     const sg = await srcGeo();
@@ -223,6 +229,8 @@ try {
     // D1 (fix round 1, PROPOSAL "number in the domain colour + title"): EVERY
     // Sources number wears the domain's colour — map open, closed, phone
     step(tag + ': ★ D1: every Sources number is in the domain\'s colour', sg && sg.badges.length >= 8 && id.length === sg.badges.length, sg && (id.length + ' of ' + sg.badges.length));
+    // m1 (owner 2026-12-07): the numbers in the answer's TEXT are the Sources numbers' colour, round, readable
+    step(tag + ': ★ m1: every number inside the answer text wears the domain\'s colour, round, and reads (≥ 3:1)', !!sg && sg.cites.length >= 1 && sg.cites.every((x) => x.idc && x.alpha > 0.9 && x.ratio >= 3 && x.round), sg && JSON.stringify(sg.cites.slice(0, 3)));
     // D6: the read row is ONE row — a small plain "+" glyph, the words, the › at the right
     const rd = sg && sg.read;
     const oneRow = !!rd && !!rd.ic && !!rd.text && !!rd.chev && rd.ic.r <= rd.text.l + 1 && rd.chev.l >= rd.text.r - 1 &&

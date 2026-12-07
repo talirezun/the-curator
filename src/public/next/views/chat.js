@@ -46,7 +46,7 @@ import { renderMarkdown } from '../shared/markdown.js';
 // v3.72.0 (P2 + P3): the answer renderer — numbered inline citation markers
 // and ONE Sources list under the answer, in the page-type channel. Replaces
 // the raw `[source:]` path tags AND the title-chip row that repeated them.
-import { renderAnswer, sourcesHtml, sourceByNumber } from '../shared/answer.js';
+import { renderAnswer, withCiteClass, sourcesHtml, sourceByNumber } from '../shared/answer.js';
 // The ONE honest USD renderer for /next. Imported, never re-implemented: a
 // local `'$' + n.toFixed(4)` renders any charge below $0.00005 as the string
 // `$0.0000`, i.e. a paid answer labelled free — and a one-word chat turn on the
@@ -8928,7 +8928,7 @@ function renderThreadOnly(token, opts) {
     });
     return (
       '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
-        '<div class="chat-answer">' + rendered.html + '</div>' +
+        '<div class="chat-answer">' + withCiteClass(rendered.html, map.numClass) + '</div>' +
         meta.notice +
         sourcesBlock +
         actions +

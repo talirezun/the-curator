@@ -102,6 +102,15 @@ function pageTest(opts) {
   return (key) => (titles !== null && Object.hasOwn(titles, key)) || WIKI_PATH_RE.test(key);
 }
 
+/** The inline numbers in the domain's colour (Ask, m1): adds the identity
+ *  class (`cur-sb-dot-N`, the SAME one the Sources rows' numbers wear) to every
+ *  inline citation marker of an answer's html. A class that is not a plain
+ *  identifier is ignored; no class (the map Off) leaves the html untouched. */
+export function withCiteClass(html, cls) {
+  if (typeof html !== 'string' || typeof cls !== 'string' || !/^[a-z0-9-]+$/.test(cls)) return html;
+  return html.split('class="chat-cite-n"').join('class="chat-cite-n ' + cls + '"');
+}
+
 export function renderAnswer(raw, opts) {
   const o = opts || {};
   const isPage = pageTest(o);
