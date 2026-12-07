@@ -527,6 +527,42 @@ try {
   await gripTo(500);
 
   // ── full screen: the panel below the breadcrumb, its cost foot, Hide list ──
+  // ── a way back (owner, 2026-12-07): pressing "This answer is on the map ✓" fits THAT answer again ──
+  {
+    const freeCheck = () => page.evaluate(() => {
+      const sp = document.querySelector('#chat-map .cst-space').getBoundingClientRect();
+      let top = sp.top; let bottom = sp.bottom;
+      for (const e of document.querySelectorAll('#chat-map .cst-head, #chat-map .chp-map-head, #chat-map .cst-legend:not([hidden]), #chat-map .cst-inset:not([hidden])')) {
+        const q = e.getBoundingClientRect(); if (!q.width || q.height < 1) continue;
+        if (q.top <= sp.top + 24) top = Math.max(top, q.bottom); else if (q.bottom >= sp.bottom - 24) bottom = Math.min(bottom, q.top);
+      }
+      const bs = [...document.querySelectorAll('#chat-map button.cst-badge')].filter((b) => !b.hidden && b.getBoundingClientRect().width);
+      const bad = bs.filter((b) => { const r = b.getBoundingClientRect(); return b.hasAttribute('data-edge') || r.left < sp.left - 1 || r.right > sp.right + 1 || r.top < top - 1 || r.bottom > bottom + 1; }).map((b) => b.dataset.n);
+      const xs = bs.map((b) => b.getBoundingClientRect()); const cx = xs.length ? (Math.min(...xs.map((r) => r.left)) + Math.max(...xs.map((r) => r.right))) / 2 : 0;
+      return { n: bs.length, bad, cx: Math.round(cx), moves: Number(document.querySelector('#chat-map .cst').getAttribute('data-moves')) };
+    });
+    const before = await freeCheck();
+    // move the map away with real pointer events: a drag on the stage orbits it, a wheel turn zooms it
+    const sp0 = await page.evaluate(() => { const r = document.querySelector('#chat-map .cst-space').getBoundingClientRect(); return { x: r.left + r.width * 0.5, y: r.top + r.height * 0.55 }; });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp0.x, y: sp0.y });
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: sp0.x, y: sp0.y, button: 'left', buttons: 1, clickCount: 1 });
+    for (let k = 1; k <= 20; k++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: sp0.x - k * 12, y: sp0.y + k * 4, button: 'left', buttons: 1 }); await delay(30); }
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: sp0.x - 240, y: sp0.y + 80, button: 'left', buttons: 0, clickCount: 1 });
+    await delay(300);
+    for (let k = 0; k < 4; k++) { await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: sp0.x, y: sp0.y, deltaX: 0, deltaY: -240 }); await delay(120); }
+    await delay(1500);
+    const moved = await freeCheck();
+    step('★ way back, precondition: the person moved the map away (a numbered page left the free area, or the shape shifted)', moved.n === before.n && (moved.bad.length > 0 || Math.abs(moved.cx - before.cx) > 8), JSON.stringify({ before, moved }));
+    const m0 = (await mapSpread()).moves;
+    await press('[data-ans-map][aria-pressed="true"]', 0);
+    await delay(300);
+    const sp1 = await mapSpread();
+    const after = await freeCheck();
+    step('★ way back: pressing "This answer is on the map ✓" makes ONE move that fits the answer again — every numbered page inside the free area', sp1 && sp1.moves === m0 + 1 && after.n >= 8 && after.bad.length === 0 && Math.abs(after.cx - before.cx) <= 12, JSON.stringify({ m0, moves: sp1 && sp1.moves, before, after }));
+    // never automatic: a second look a moment later shows no further move
+    await delay(1200);
+    step('★ way back: nothing moves by itself afterwards (one press = one move)', (await freeCheck()).moves === after.moves);
+  }
   const movesSplit = (await mapSpread()).moves;
   await press('#chat-map-full', 0, true);
   await until('full screen', () => document.documentElement.getAttribute('data-chat-map') === 'full' && !!document.querySelector('.chp-map-panel .answer-sources'), null, 10000);

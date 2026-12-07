@@ -15,7 +15,7 @@
  *     card() → bool (Pro's hover card on a numbered page) });
  *   stage.showBrain() · beginAnswer({domain, question, readCount?}) · read(pages) ·
  *   cite(n, ref) · settle({cited}) → { unlinked } · connect(steps | {steps, bridgeAt}) ·
- *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · refit() · openTip() · destroy()
+ *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · refit() · fitAnswer({force}) · openTip() · destroy()
  *   pageList() → [{ domain, label, path, title, kind }] — every page on the
  *     map, for Connect's two pickers (no second fetch)
  *   stage.tier ('full'|'light'|'still'|null) · stage.tierReason (plain words)
@@ -1162,6 +1162,22 @@ export async function mountStage(el, o) {
     if (!settled) return false;
     const to = fitCamera(shapeGis());
     if (!to) return false;
+    flyTo(to, REFRAME_MS);
+    return true;
+  }
+  /** A PERSON's press on "This answer is on the map ✓": the settled answer is
+   *  fitted again — the same one smooth fit as CN-19's settle — even after the
+   *  map was moved or a page picked (a way back). Never called by the stage
+   *  itself; one press = one move; reduced motion = an instant cut (flyTo). The
+   *  selection is left as it is. → true when a move was made. */
+  function fitAnswer(o) {
+    if (!(o && o.force)) return refit();
+    if (!G || tier === 'still') return false;
+    const settled = (st.view === 'answer' && !st.streaming && st.quoted.size > 0) || (st.view === 'connect' && st.steps.length > 0);
+    if (!settled) return false;
+    const to = fitCamera(shapeGis());
+    if (!to) return false;
+    nav.explored = false; // the camera is back on the answer: a later resize may fit it again
     flyTo(to, REFRAME_MS);
     return true;
   }
@@ -2979,7 +2995,7 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, destroy, pageList, refresh, refreshCard, openTip,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, fitAnswer, destroy, pageList, refresh, refreshCard, openTip,
     // CN-24 · CN-25 (Amendment 5 §3.7)
     setSelection: (refs, o) => { setSelectionRefs(refs, o); return getSelection(); },
     getSelection: () => getSelection(),

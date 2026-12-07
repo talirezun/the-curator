@@ -1535,7 +1535,11 @@ export function createMapController(deps) {
   state.mapShowAnswer = (at) => {
     if (!available() || !Number.isInteger(at)) return;
     if (!open) { picked = at; cleared = false; settledKey = null; restoreAnswerSelection(at); openMap(); }
-    else goTo(at);
+    else if (at === shownIndex() && view === 'answer') {
+      // the pressed button of the answer already on the map: a way back — the
+      // camera is fitted to THIS answer again, once, even after the map was moved
+      call('fitAnswer', { force: true });
+    } else goTo(at);
   };
   state.mapFlyTo = (i, path) => {
     if (!open || !stage || typeof path !== 'string' || i !== shownIndex()) return;
