@@ -703,7 +703,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   ok((pw.match(/two pages with the same name, one in each domain/g) || []).length === 1, 'the crossing is said once, where A says the path crossed (bridgeAt), as two pages with the same name (never a link)');
   ok(/Free · worked out from your links on this computer/.test(pw), '★ "Free · worked out from your links on this computer"');
   const ask = panel.querySelector('#chat-map-ask-link');
-  ok(!!ask && /Ask about this link/.test(words(ask.outerHTML)) && /≈ \$0\.001–\$0\.009/.test(ask.getAttribute('data-kit-cost') || ''), '★ ONE paid follow-up, its price on the button (the composer\'s estimate)', ask && ask.outerHTML.slice(0, 300));
+  ok(!!ask && /Ask about this link/.test(words(ask.outerHTML)) && /≈ \$0\.0012–\$0\.0090/.test(ask.getAttribute('data-kit-cost') || ''), '★ ONE paid follow-up, its price on the button (the composer\'s estimate)', ask && ask.outerHTML.slice(0, 300));
   ask.click();
   const asked = w.opened.filter((o) => o.asked).pop();
   ok(asked && /“ENIAC” and “Orbit”/.test(asked.asked) && /ENIAC → Ada Lovelace → Ada Lovelace → Orbit/.test(asked.asked), '★ pressing it sends an ORDINARY Ask through the composer, naming the path', asked && asked.asked);

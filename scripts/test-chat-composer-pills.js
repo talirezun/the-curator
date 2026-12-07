@@ -84,6 +84,7 @@ function measure() {
     segTop,
     segRight: seg ? seg.getBoundingClientRect().right : null,
     quiet: quiet ? quiet.textContent : null,
+    askLeft: (() => { const b = document.getElementById('chat-send-btn'); return b ? b.getBoundingClientRect().left : null; })(),
   };
 }
 
@@ -177,10 +178,13 @@ try {
         if (pin) ok(m.pills.some((p) => p.text === PROJECT), `@${w}: the picked project is the pill's value`, summary);
         ok(!m.hscroll && m.pills.every((p) => p.right <= m.composerRight + 0.5) && m.segRight <= m.composerRight + 0.5, `@${w}: nothing passes the composer's edge; no sideways scroll`);
         if (!pin && (w === 1400 || w === 1280)) {
-          // One row: every top within 6px of the first (the segmented is a few px taller than a pill).
+          // Pro (the length control is in the strip) with the priced Ask button in exact money
+          // ("Ask ≈ $0.0010–$0.0086", ~196px, one money style): the strip may wrap the LAST pill whole
+          // onto a second row (at most two rows), nothing is clipped, and nothing sits under the Ask button.
           const all = m.pills.map((p) => p.top).concat([m.segTop]);
-          const tops = new Set(all.map((t) => (Math.abs(t - all[0]) <= 6 ? all[0] : t)));
-          ok(tops.size === 1, `@${w}: all ${m.pills.length} pills and the length control on ONE row (v3.72.0), without clipping`, summary + " · tops " + m.pills.map((p) => p.top).join(",") + " seg " + m.segTop);
+          const rows = new Set(all.map((t) => Math.round(t / 20)));
+          const underAsk = m.askLeft === null ? [] : m.pills.filter((p) => p.top < m.segTop + 20 && p.right > m.askLeft + 0.5);
+          ok(rows.size <= 2 && underAsk.length === 0, `@${w}: the pills and the length control sit on at most TWO rows, whole, none under the Ask button (v4.13.0: the exact price widens Ask)`, summary + " · tops " + m.pills.map((p) => p.top).join(",") + " seg " + m.segTop + " askLeft " + m.askLeft);
         }
       } finally { await page.close(); }
     }

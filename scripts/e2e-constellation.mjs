@@ -836,7 +836,7 @@ try {
       return { head: last ? ((last.querySelector('.answer-sources-head') || {}).innerText || '').replace(/\s+/g, ' ') : '', rows, q: q ? q.innerText.replace(/\s+/g, ' ') : '' };
     });
     step('★ s3: the question wears its chip in the thread', /\d+ pages from the map/.test(s3.q), s3.q);
-    step('★ CN-24.10: Sources\' head "N quoted · M selected, …"', /quoted · \d+ selected/i.test(s3.head), s3.head);
+    step('★ CN-24.10: Sources\' head "N quoted · M selected, …"', /\d+ quoted(?: \(\d+ from the earlier answer[^)]*\))? · \d+ selected/i.test(s3.head), s3.head);
     step('★ T19 CN-24.11: the page quoted from the earlier answer says "from the earlier answer, not in your selection" (Simple)', s3.rows.some((r) => /Haloth/.test(r) && /from the earlier answer, not in your selection/.test(r)), JSON.stringify(s3.rows));
     step('★ the map\'s head "N selected · … · K quoted"', /\d+ selected · .* · \d+ quoted/.test(await band()), await band());
     step('CN-24.9: the chip stays for a follow-up', /pages from the map/.test(await chipText()));
