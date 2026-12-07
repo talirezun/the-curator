@@ -730,7 +730,7 @@ async function askChrome(conn) {
           cut: [...l.querySelectorAll('.cst-lg-t')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent), overInset: !!ri && r.left < ri.right && r.right > ri.left && r.top < ri.bottom && r.bottom > ri.top };
       });
       step('★ ' + tag + ': the legend is ONE line (' + lg.n + ' entries, ' + lg.h + ' px)', !l_hidden(lg) && lg.tops.length === 1 && lg.h <= 34, lg);
-      step(tag + ': the legend says "stands alone"; its entries keep the proposal\'s full words as their titles', /^quoted — same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted/.test(lg.titles) && /quoted stands alone read, not quoted/.test(lg.text) && !/no link to the others|not linked/.test(lg.text + lg.titles), lg);
+      step(tag + ': the legend says "stands alone" and "quoted — always shown" (MAP-5, also on a narrow stage); its entries keep the full words as their titles', /^quoted — always shown, same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted/.test(lg.titles) && /quoted — always shown(, same numbers as Sources)? stands alone(: no links to the other quoted pages)? read, not quoted/.test(lg.text) && !/no link to the others|not linked/.test(lg.text + lg.titles), lg);
       step('★ ' + tag + ': a narrow stage\'s legend shortens no word and sits clear of the inset', (scale !== 1 || lg.cut.length === 0) && !lg.overInset, lg);
       if (scale === 1) {
         await sp.evaluate(CONTRAST);

@@ -483,7 +483,10 @@ async function faintRender(conn) {
     return { fade: pts.filter((x) => x.kind !== keep && lone(x)).slice(0, 40).map((x) => ({ g: x.g, p: x.p })) };
   }, KEEP);
   const qPts = async () => lp.evaluate((A) => { const s = window.__stage; const d = s.debug(); return A.cited.map((c) => d.nav.screen(c.ref)).filter(Boolean); }, ANSWER);
-  const before = { fade: await canvasLight(lp, { lit: pick.fade.map((x) => x.p) }), quoted: await canvasLight(lp, { lit: await qPts() }) };
+  // the via pages of a kind that will fade (lit by the answer's shape only: answerLit pins them in the shader)
+  const viaPts = async () => lp.evaluate((keep) => { const s = window.__stage; const d = s.debug(); const L = s.pageList(); return (d.geometry.items || []).filter((it) => !it.badge && /^v\d+$/.test(it.id)).map((it) => +it.id.slice(1)).filter((g) => L[g].kind !== keep).map((g) => d.nav.screen(L[g])).filter(Boolean); }, KEEP);
+  const vp0 = await viaPts();
+  const before = { fade: await canvasLight(lp, { lit: pick.fade.map((x) => x.p) }), quoted: await canvasLight(lp, { lit: await qPts() }), via: vp0.length ? await canvasLight(lp, { lit: vp0 }) : null };
   const r0 = await probe();
   step('PRECONDITION: Research has nothing faint, every quoted number drawn (' + r0.badges + ')', r0.faintCount === 0 && r0.badges === ANSWER.cited.length && pick.fade.length >= 10, { faint: r0.faintCount, badges: r0.badges, fade: pick.fade.length });
   // ── "Only": a real press when the panel draws it; T13 0 uploads
@@ -503,11 +506,13 @@ async function faintRender(conn) {
   step('★ T5: 0 frames in 5 s once the change settled (' + idle + ')', idle === 0, idle);
   step('★ never-hide: every quoted (numbered) page stays full strength — none faint, all ' + ANSWER.cited.length + ' numbers drawn', r1.faintQuoted.length === 0 && r1.badges === ANSWER.cited.length, r1);
   step('★ never-hide: the via pages (the answer\'s lit shape) stay full strength (' + r1.via.length + ')', r1.faintVia.length === 0, r1);
-  const after = { fade: await canvasLight(lp, { lit: pick.fade.map((x) => x.p) }), quoted: await canvasLight(lp, { lit: await qPts() }) };
+  const after = { fade: await canvasLight(lp, { lit: pick.fade.map((x) => x.p) }), quoted: await canvasLight(lp, { lit: await qPts() }), via: vp0.length ? await canvasLight(lp, { lit: await viaPts() }) : null };
   measured.faint = { before, after };
   console.log('    canvas: the fading pages ' + before.fade.litMean + ' → ' + after.fade.litMean + ' (space ' + after.fade.bg + '); the quoted pages ' + before.quoted.litMean + ' → ' + after.quoted.litMean);
   step('★ the shader fades them: the faint pages\' light above the space drops below half (' + (before.fade.litMean - before.fade.bg).toFixed(0) + ' → ' + (after.fade.litMean - after.fade.bg).toFixed(0) + ')', (after.fade.litMean - after.fade.bg) <= 0.5 * (before.fade.litMean - before.fade.bg), { before: before.fade, after: after.fade });
   step('★ the shader keeps the quoted pages full strength (≥ 85 % of their light)', (after.quoted.litMean - after.quoted.bg) >= 0.85 * (before.quoted.litMean - before.quoted.bg), { before: before.quoted, after: after.quoted });
+  if (before.via) step('★ the shader keeps the via pages of a faint kind full strength (answerLit: ' + vp0.length + ' pages, ' + before.via.litMean + ' → ' + after.via.litMean + ')', (after.via.litMean - after.via.bg) >= 0.85 * (before.via.litMean - before.via.bg), { before: before.via, after: after.via });
+  else console.log('    (no via page of a fading kind in this answer: the shader\'s answerLit is checked through the quoted and via flags only)');
   step('MAP-5: the Layers button, the head and the legend say "' + sw.label + '"', r1.btn.includes(sw.button) && r1.head.includes(sw.head) && r1.line2.includes('faint'), { btn: r1.btn, head: r1.head, line2: r1.line2 });
   step('★ the legend\'s quoted entry says "always shown" (' + r1.legendQuoted + ')', /always shown/.test(r1.legendQuoted), r1.legendQuoted);
   // each type toggle (a real press when the panel draws the switch): 0 uploads
