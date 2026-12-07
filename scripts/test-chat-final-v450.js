@@ -98,9 +98,17 @@ try {
     const strong = mk('strong', 'alpha beta gamma ' + filler(9000), 'concepts', 'Strong');
     const small = mk('small', 'alpha beta gamma ' + filler(100), 'concepts', 'Small');
     const weak = mk('weak', 'alpha ' + filler(100), 'concepts', 'Weak');
+    // 2026-12-07 (owner F5): RETIRED 'a left-out page that strictly outranks one
+    // read: reason "outranked"' over selectRelevantPages: `weak` is a filler
+    // read AFTER the budget turned `strong` away, and fillers no longer count.
+    // In score order a real outranking cannot happen; it still can in a
+    // selection ask's order (fitCandidates directly, below).
     const ro = chat.selectRelevantPages([small, strong, weak], 'alpha beta gamma', { digestThreshold: Infinity, contentBudget: 5000 });
-    ok(ro.budgetNotable === true && ro.budgetNotableReason === 'outranked', 'a left-out page that strictly outranks one read: reason "outranked"',
+    ok(ro.budgetNotable === false && ro.budgetLimited === true, 'a left-out page that outranks only a filler read after it: not notable',
       JSON.stringify({ sel: ro.selected.map((e) => e.page.path + ':' + e.score), why: ro.budgetNotableReason }));
+    const fo = chat.fitCandidates([{ page: weak, score: 1 }, { page: strong, score: 3 }, { page: small, score: 3 }], 'alpha', { digestThreshold: Infinity, contentBudget: 5000 });
+    ok(fo.budgetNotable === true && fo.budgetNotableReason === 'outranked', 'a left-out page that strictly outranks one read BEFORE it (selection order): reason "outranked"',
+      JSON.stringify({ sel: fo.selected.map((e) => e.page.path + ':' + e.score), why: fo.budgetNotableReason }));
     ok(M.readLimitedSentence({ pages: 2, budgetNotable: true, budgetNotableReason: 'outranked' })
       === 'Read 2 pages. A page that matched this question better than one of those did not fit the reading budget, so this answer was written without it.',
       '…and only then "matched this question better than one of those"');

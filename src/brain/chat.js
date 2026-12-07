@@ -46,6 +46,11 @@ import { getProjectContext as storeGetProjectContext } from './working-state.js'
 // between the two surfaces.
 import { briefAuthorityNote, composeContentIsData } from './context-framing.js';
 import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER } from './chat-pinned.js';
+import { isRecentAsk, recentCount, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER } from './chat-recency.js';
+import { localDateStamp } from './local-date.js';
+// The ONE rule for which page a cited string names — the browser's Sources
+// list imports the same file (shared/answer.js), so the two never disagree.
+import { resolveCitedPath } from '../public/next/shared/cited-path.js';
 
 export { listConversations, readConversation, deleteConversation };
 
@@ -274,7 +279,20 @@ export function extractAsk(text) {
 }
 
 // Exported for tests.
+//
+// 'recent' (2026-12-07): a time word WITH a source noun — "the last 5
+// articles", "my newest notes", "what did I add this week" (chat-recency.js
+// isRecentAsk; the near-misses that must not match are a list in
+// scripts/test-chat-recency.js). Checked FIRST and only on that match, so
+// every other ask keeps the class it had: detectQueryIntentWithoutRecency is
+// the pre-recency classifier, unchanged, and a selection ask (CN-24) uses it.
 export function detectQueryIntent(queryText) {
+  if (typeof queryText !== 'string') return 'synthesis';
+  if (isRecentAsk(extractAsk(queryText))) return 'recent';
+  return detectQueryIntentWithoutRecency(queryText);
+}
+
+export function detectQueryIntentWithoutRecency(queryText) {
   if (typeof queryText !== 'string') return 'synthesis';
   // Classify on the ASK, not buried pasted content (v3.0.8, audit edge #1).
   const lc = extractAsk(queryText).toLowerCase().trim();
@@ -340,6 +358,45 @@ export function detectQueryIntent(queryText) {
   return 'synthesis';
 }
 
+// ── A page's title: ONE rule (2026-12-07, owner F3) ─────────────────────
+// The catalogue, the scorer and the named-page test took the first `#`, `##`
+// or `###` heading as the title, so a page with no `# H1` was called by its
+// first section: on a real domain 55 of 126 summaries were listed as "Key
+// Takeaways". This is deriveTitle's rule — the MCP's get_index, the reader
+// and the answer's chips use it: frontmatter `title`, else the `# H1`, else
+// the slug made readable. One function, imported, never a second copy.
+// Memoised per page object (a turn reads every page more than once).
+//
+// WHAT THE MODEL SEES, NOT WHAT RANKS. scorePage and namedPagePaths keep
+// their first-heading (`#`–`###`) words as a relevance signal, unchanged:
+// moving them to this rule re-ranked ordinary asks (measured on a real
+// 3,503-page domain: with the slug fallback 3 of 17 questions read different
+// pages, with the page's own title only 1 of 17), and the owner's bar for this
+// change was that an ordinary prompt differs ONLY in its titles. The display
+// title (catalogue lines, chips, the reader) is this one rule.
+const TITLE_MEMO = new WeakMap();
+function titleInfo(page) {
+  const hit = TITLE_MEMO.get(page);
+  if (hit && hit.content === page.content && hit.path === page.path) return hit;
+  const slug = page.path.split('/').pop().replace(/\.md$/, '');
+  const { frontmatter, body } = parseFrontmatter(page.content);
+  // deriveTitle with an EMPTY slug returns '' exactly when the page has no
+  // title of its own — the same rule, asked without its last resort.
+  const own = deriveTitle(frontmatter, body, '');
+  const info = { content: page.content, path: page.path, title: own || deriveTitle(frontmatter, body, slug), own };
+  TITLE_MEMO.set(page, info);
+  return info;
+}
+export function pageTitle(page) {
+  if (!page || typeof page.content !== 'string' || typeof page.path !== 'string') return '';
+  return titleInfo(page).title;
+}
+/** True when pageTitle fell back to the slug (the page has no `title:` and no `# H1`). */
+export function pageTitleIsSlug(page) {
+  if (!page || typeof page.content !== 'string' || typeof page.path !== 'string') return false;
+  return !titleInfo(page).own;
+}
+
 // ── Catalogue builder ─────────────────────────────────────────────────────
 //
 // Compact one-line-per-page directory. Excludes index.md and log.md (they
@@ -382,8 +439,10 @@ function buildSlugCatalogue(pages, summaryToEntities = new Map(), pivotSlugs = n
 
   for (const p of sorted) {
     if (p.path === 'index.md' || p.path === 'log.md') continue;
-    const titleMatch = p.content.match(/^#{1,3}\s+(.+)/m);
-    const title = titleMatch ? titleMatch[1].trim().slice(0, 80) : '';
+    // A page with no title of its own is listed by its path alone: its
+    // deriveTitle would be the slug made readable, which the path already says
+    // (and a longer line costs catalogue room — measured: 113 → 90 lines).
+    const title = pageTitleIsSlug(p) ? '' : pageTitle(p).trim().slice(0, 80);
     let line = title ? `${p.path} — ${title}` : p.path;
 
     // Enrich summaries with referenced-by entities.
@@ -432,6 +491,8 @@ function scorePage(page, queryTokens) {
   const slugTokens = base.split('-').filter(t => t.length > 1);
   for (const t of slugTokens) if (queryTokens.has(t)) score += 3;
 
+  // The first heading's words, a RELEVANCE signal — deliberately not
+  // pageTitle (the display title): see the note above pageTitle.
   const titleMatch = page.content.match(/^#{1,3}\s+(.+)/m);
   if (titleMatch) {
     const titleTokens = tokenize(titleMatch[1]);
@@ -512,6 +573,8 @@ function keyFactsScore(content, queryTokens) {
 // +4 / -3 on the same sets, so it stays off; folding is used for the never-shorten
 // name match only.
 export const DIGEST_THRESHOLD_CHARS = 12_000;
+/** The score of a newest-N page of a RECENT ask (as a pivot's 1000: above every keyword score). */
+const RECENT_SCORE = 1000;
 export const DIGEST_CAP_CHARS = 12_000;
 export const DIGEST_MAX_PAGES = 3;
 const FOLD_PIVOT_NAMES = false;
@@ -736,10 +799,27 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
     digestCap = DIGEST_CAP_CHARS,
     maxDigests = DIGEST_MAX_PAGES,
     foldNames = FOLD_PIVOT_NAMES,
+    recentPaths = null,
   } = opts;
 
   const queryTokens = new Set(tokenize(queryText));
   const contentPages = pages.filter(p => p.path !== 'index.md' && p.path !== 'log.md');
+
+  // ── Stage 0 (the RECENT intent only, 2026-12-07): the newest N articles ──
+  // `recentPaths` (newest first, chat-recency.js) enter the prompt FIRST, in
+  // date order, before pivots and keyword matches, which then fill the rest of
+  // the same budget. Score RECENT_SCORE so the digest pass never shortens one
+  // to admit a keyword page (it shortens only pages scoring no higher than
+  // the page it admits), `recent: true` so the notice can say one was lost.
+  // Absent (every other ask) — the stages below are byte-for-byte as before.
+  const recentSet = new Set();
+  const recentCandidates = [];
+  if (Array.isArray(recentPaths)) {
+    for (const path of recentPaths) {
+      const page = contentPages.find(p => p.path === path);
+      if (page && !recentSet.has(path)) { recentSet.add(path); recentCandidates.push({ page, score: RECENT_SCORE, recent: true }); }
+    }
+  }
 
   // ── Stage 1: entity-pivot retrieval ────────────────────────────────────
   const pivots = detectEntityPivots(foldNames ? foldName(queryText) : queryText, contentPages);
@@ -755,33 +835,37 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
   // Build the lookup so we can identify priority pages in the page list.
   const priorityCandidates = [];
   for (const path of priorityPaths) {
+    if (recentSet.has(path)) continue;
     const page = contentPages.find(p => p.path === path);
     if (page) priorityCandidates.push({ page, score: 1000, priority: true });
   }
 
   // ── Stage 2: keyword-scored remaining pages ────────────────────────────
   const scored = contentPages
-    .filter(p => !priorityPaths.has(p.path))
+    .filter(p => !priorityPaths.has(p.path) && !recentSet.has(p.path))
     .map(page => ({ page, score: scorePage(page, queryTokens) }))
     .filter(s => s.score > 0)
     .sort((a, b) => b.score - a.score || a.page.path.localeCompare(b.page.path));
 
   // ── Stage 3: assemble candidates ───────────────────────────────────────
   let candidates;
-  if (priorityCandidates.length === 0 && scored.length === 0) {
+  if (recentCandidates.length > 0 && priorityCandidates.length === 0 && scored.length === 0) {
+    candidates = recentCandidates;
+  } else if (priorityCandidates.length === 0 && scored.length === 0) {
     // Fallback: most-linked pages (hub heuristic).
     candidates = contentPages
       .map(page => ({ page, score: (page.content.match(/\[\[/g) || []).length }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 10);
   } else {
-    candidates = [...priorityCandidates, ...scored];
+    candidates = [...recentCandidates, ...priorityCandidates, ...scored];
   }
 
   return fitCandidates(candidates, queryText, {
     contentBudget, maxPages, digestThreshold, digestCap, maxDigests,
     pivotPaths: new Set(pivots.map(p => p.page.path)),
-    counts: { scoredCount: scored.length, pivotCount: pivots.length, pivotSlugs: pivots.map(p => p.slug) },
+    counts: { scoredCount: scored.length, pivotCount: pivots.length, pivotSlugs: pivots.map(p => p.slug),
+      ...(Array.isArray(recentPaths) ? { recentCount: recentCandidates.length } : {}) },
   });
 }
 
@@ -822,7 +906,7 @@ export function fitCandidates(candidates, queryText, opts = {}) {
       if (firstSkip === -1) firstSkip = i;
       continue;
     }
-    selected.push({ page, score, priority: priority === true });
+    selected.push(candidates[i].recent === true ? { page, score, priority: priority === true, recent: true } : { page, score, priority: priority === true });
     taken.push(i);
     used += cost;
   }
@@ -866,20 +950,40 @@ export function fitCandidates(candidates, queryText, opts = {}) {
  * Additive and in place: the result object keeps its identity (withDigests'
  * "today's result, byte for byte" shortcut), and nothing here changes which
  * pages are loaded or the prompt.
+ *
+ * FILLERS DO NOT COUNT (2026-12-07, owner F5). The loop takes pages in rank
+ * order and, when one does not fit, goes on to SMALLER, lower-ranked pages
+ * that still fit. Those fillers are the budget being used well, not a loss,
+ * but "the lowest page read" was almost always one of them (a 495-character
+ * page scoring 1, read 12th), so every page left out "outranked" it: the card
+ * showed on 12 of 17 measured questions on a 3,503-page domain, 10 of them for
+ * this reason alone. `lowest` is now taken only over the pages read in rank
+ * order BEFORE the first page the budget turned away (`rankedPrefix`), so
+ * 'outranked' means what it says: a page left out ranked above a page that
+ * was read in its place. The pivot and best-match cases are unchanged.
+ *
+ * A RECENT ask (one of the newest N articles was turned away) is notable too,
+ * reason 'recent': the question was about exactly those pages.
  */
 function withBudgetNotable(result, candidates, rankedPrefix) {
   const loaded = new Set(result.selected.map((e) => e.page.path));
   let lowest = Infinity;
-  for (const e of result.selected) if (!e.priority && e.score < lowest) lowest = e.score;
+  for (let i = 0; i < rankedPrefix && i < candidates.length; i++) {
+    const c = candidates[i];
+    if (c.priority === true || c.recent === true || !loaded.has(c.page.path)) continue;
+    if (c.score < lowest) lowest = c.score;
+  }
   let notable = rankedPrefix === 0 && candidates.some((c) => !loaded.has(c.page.path));
   let pivot = false;
+  let recent = false;
   let outranked = false;
   for (const c of candidates) {
     if (loaded.has(c.page.path)) continue;
     if (c.priority === true) pivot = true;
+    else if (c.recent === true) recent = true;
     else if (c.score > lowest) outranked = true;
   }
-  if (pivot || outranked) notable = true;
+  if (pivot || recent || outranked) notable = true;
   result.budgetNotable = notable;
   // WHY it is notable (v4.5.0 final round), so the notice says what is true:
   // 'pivot' (a page about the entity the question names, or a summary it
@@ -888,6 +992,7 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
   // or 'other' (the best match got in only in part and a page was left out).
   result.budgetNotableReason = !notable ? null
     : pivot ? 'pivot'
+    : recent ? 'recent'
     : candidates.length > 0 && !loaded.has(candidates[0].page.path) ? 'best'
     : outranked ? 'outranked' : 'other';
   // WHICH pages made it notable (Ask answer redesign, Amendment 6 §2.1), in
@@ -901,7 +1006,7 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i];
       if (loaded.has(c.page.path)) continue;
-      if (c.priority === true || c.score > lowest || i === 0) leftOut.push(c.page.path);
+      if (c.priority === true || c.recent === true || c.score > lowest || i === 0) leftOut.push(c.page.path);
     }
   }
   result.leftOutPaths = leftOut;
@@ -945,6 +1050,7 @@ function withDigests(result, candidates, taken, queryText, o) {
   const entryOf = (i, d) => {
     const { page, score, priority } = candidates[i];
     const e = { page, score, priority: priority === true };
+    if (candidates[i].recent === true) e.recent = true;
     if (d) {
       e.page = { ...page, content: d.content };
       e.digest = { fullChars: page.content.length, omittedSections: d.omittedSections };
@@ -1031,7 +1137,7 @@ function namedPagePaths(queryText, pages) {
     const slug = p.path.split('/').pop().replace(/\.md$/, '');
     const st = tokenize(foldName(slug.replace(/-/g, ' ')));
     if (st.length > 0 && st.every(t => q.has(t)) && !(st.length === 1 && COMMON_TOKENS_BLOCKLIST.has(st[0]))) { out.add(p.path); continue; }
-    const m = p.content.match(/^#{1,3}\s+(.+)/m);
+    const m = p.content.match(/^#{1,3}\s+(.+)/m);   // a relevance signal, as scorePage's
     if (m) {
       const tt = tokenize(foldName(m[1]));
       if (tt.length >= 2 && qText.includes(` ${tt.join(' ')} `)) out.add(p.path);
@@ -1679,16 +1785,27 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   // when the user types just "tell me more about HNSW".
   const queryContext = composeQueryContext(history, userMessage);
 
-  const intent = detectQueryIntent(userMessage);  // base on current message, not history
-
   // ── SELECT AND ASK (CN-24.3): a selection REPLACES retrieval ──────────────
   // `pinned` = { paths, out? } — paths already validated by the route. With it
   // absent every line below is the pre-CN-24 code path, byte for byte.
   const pin = pinned && Array.isArray(pinned.paths) ? planPinnedReading(pages, pinned.paths, queryContext, userMessage) : null;
   const summaryToEntities = pin ? null : buildSummaryToEntitiesIndex(pages);
 
+  // base on current message, not history. A selection ask reads exactly the
+  // selection, so the RECENT intent (which chooses pages by date) never
+  // applies to it: it is classified as before the recent intent existed.
+  const intent = pin ? detectQueryIntentWithoutRecency(userMessage) : detectQueryIntent(userMessage);
+
+  // ── THE RECENT INTENT (2026-12-07): pages and catalogue by DATE ──────────
+  // Every summary dated by chat-recency.js's one rule; the newest N articles
+  // (N from the ask) go first into the SAME budget loop; the catalogue is the
+  // summaries newest first. Any other intent: none of this runs.
+  const recentRows = intent === 'recent' ? datedSummaries(pages) : null;
+  const recentN = recentRows ? recentCount(extractAsk(userMessage)) : 0;
+  const recentPaths = recentRows ? newestArticles(recentRows, recentN).map((r) => r.path) : null;
+
   const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason, leftOutPaths } =
-    pin ? pin.fit : selectRelevantPages(pages, queryContext);
+    pin ? pin.fit : selectRelevantPages(pages, queryContext, recentPaths ? { recentPaths } : {});
   if (pin && pinned.out && typeof pinned.out === 'object') {
     const part = selected.filter((s) => s.digest).length;
     Object.assign(pinned.out, {
@@ -1714,7 +1831,9 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       `--- FILE: ${page.path} ---${priority ? '  [pivot]' : ''}\n${page.content}`)
     .join('\n\n');
 
-  const catalogue = pin ? pin.catalogue : buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
+  const catalogue = pin ? pin.catalogue
+    : recentRows ? buildRecentCatalogue(recentRows, CATALOGUE_BUDGET_CHARS, (pg) => (pageTitleIsSlug(pg) ? null : pageTitle(pg)))
+    : buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
 
   // ── WHAT WAS READ (v4.5.0, chat on the kit) ─────────────────────────────
   // The figures THIS retrieval already computed, copied out for the answer's
@@ -1760,6 +1879,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   }
 
   const selectionParts = [];
+  if (recentPaths) selectionParts.push(`the ${recentPaths.length} newest article${recentPaths.length === 1 ? '' : 's'} by date (first in the pages below)`);
   if (pivotCount > 0) selectionParts.push(`${pivotCount} entity pivot${pivotCount === 1 ? '' : 's'} (${pivotSlugs.slice(0, 3).join(', ')}${pivotSlugs.length > 3 ? '…' : ''})`);
   if (scoredCount > 0) selectionParts.push(`${scoredCount} keyword-scored pages`);
   if (selectionParts.length === 0) selectionParts.push('no direct match — fell back to most-linked hubs');
@@ -1804,8 +1924,20 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
 - NEVER paste the domain catalogue verbatim or output bare file paths — cite with [source: …] beside prose.
 - Be conversational — this is a multi-turn chat, not a one-shot Q&A. Keep answers focused and concise.`;
 
+  // The RECENT intent's block, and the only prompt that carries today's date
+  // (the model needs it to say "this week"; no other intent changes a byte).
+  const recentInstructions = `Instructions (RECENCY query — the user asks about their NEWEST sources):
+- Today's date: ${localDateStamp()}.
+- The catalogue above lists this domain's summaries NEWEST FIRST. Each line says which date it shows: "published" is the publication date the page records; "added" is the day the page was added to this wiki, which is NOT a publication date.
+- Take the items from the top of that list, in its order. The ${recentPaths ? recentPaths.length : 0} newest articles are loaded first below (whole, or in part where marked); the pages after them matched the question's words.
+- Say which kind of date you give. Never present an "added" date as a publication date: if the user asks when something was written or published and the page records no publication date, say it is not recorded (the page text may state one — quote it only if it does).
+- A line marked "supplement" adds facts to the article above it and a line marked "saved chat" is a saved conversation: neither is a separate article, so do not count them as articles.
+- Cite each item with [source: path/to/page.md] beside its title.
+- NEVER paste the catalogue verbatim or output bare file paths — cite with [source: …] beside prose.`;
+
   const baseIntentInstructions =
-    (intent === 'enumerate' ? enumerateInstructions
+    (intent === 'recent' ? recentInstructions
+    : intent === 'enumerate' ? enumerateInstructions
     : intent === 'decision' ? decisionInstructions
     : synthesisInstructions) + `\n${WIKI_ONLY_CLAUSE}`;
   // One clause, appended ONLY when a project is pinned — see
@@ -1834,7 +1966,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
 
   return `The user is having a conversation about the "${domain}" domain wiki.
 
-${projectSection}${pin ? PINNED_CATALOGUE_HEADER : '[Domain catalogue — FOR YOUR REFERENCE ONLY: this is the index of pages available. Do NOT copy it into your answer or reproduce bare file paths; cite what you use with [source: path].]'}
+${projectSection}${pin ? PINNED_CATALOGUE_HEADER : recentRows ? RECENT_CATALOGUE_HEADER : '[Domain catalogue — FOR YOUR REFERENCE ONLY: this is the index of pages available. Do NOT copy it into your answer or reproduce bare file paths; cite what you use with [source: path].]'}
 ${catalogue}
 
 ---
@@ -2114,11 +2246,13 @@ export function buildCitedPages(citations, pages) {
     if (p && typeof p.path === 'string') known.add(p.path);
   }
   const out = [];
+  const isPage = (x) => known.has(x);
   for (const c of citations) {
     for (const raw of citationParts(c)) {
-      // A model often drops `.md`: `entities/x` is the page `entities/x.md`.
-      const part = !known.has(raw) && raw.indexOf('/') !== -1 && !/\.md$/i.test(raw) ? raw + '.md' : raw;
-      if (known.has(part) && !out.includes(part)) out.push(part);
+      // A model often drops `.md`, and sometimes doubles the folder
+      // (`summaries/summaries/x.md`): shared/cited-path.js's one rule.
+      const part = resolveCitedPath(raw, isPage, known);
+      if (part && !out.includes(part)) out.push(part);
     }
   }
   return out;
@@ -2139,11 +2273,15 @@ export function citedPagesOnDisk(domain, citations) {
   if (!Array.isArray(citations) || !citations.length) return [];
   const root = wikiPath(domain);
   const out = [];
+  const isPage = (x) => {
+    if (!PAGE_PATH_RE.test(x)) return false;
+    const abs = resolveInsideWiki(root, x);
+    return !!(abs && existsSync(abs));
+  };
   for (const c of citations) {
-    for (const part of citationParts(c)) {
-      if (!PAGE_PATH_RE.test(part) || out.includes(part)) continue;
-      const abs = resolveInsideWiki(root, part);
-      if (abs && existsSync(abs)) out.push(part);
+    for (const raw of citationParts(c)) {
+      const part = resolveCitedPath(raw, isPage);
+      if (part && !out.includes(part)) out.push(part);
     }
   }
   return out;
@@ -2159,8 +2297,12 @@ export function buildCitationTitles(citations, pages) {
   const out = {};
   // Each capture split as the renderer splits it (v3.76.0), so the two pages
   // of `[source: a.md, b.md]` get their titles too.
-  for (const c of citations.flatMap((x) => (typeof x === 'string' ? citationParts(x) : []))) {
-    if (typeof c !== 'string' || !c) continue;
+  const isPage = (x) => byPath.has(x);
+  for (const raw of citations.flatMap((x) => (typeof x === 'string' ? citationParts(x) : []))) {
+    if (typeof raw !== 'string' || !raw) continue;
+    // keyed by the page's real path (the Sources list resolves the same way)
+    const c = resolveCitedPath(raw, isPage, byPath.keys());
+    if (!c) continue;
     const content = byPath.get(c);
     if (typeof content !== 'string') continue;
     const slug = c.split('/').pop().replace(/\.md$/i, '');
@@ -2433,7 +2575,7 @@ export async function priceServedAnswer(servedModel, servedUsage) {
  *     cataloguePages, catalogueChars, catalogueBudget, catalogueCut,
  *     budgetNotable, historyMessages, historyChars, projectChars }
  */
-export const READ_INTENTS = Object.freeze(['enumerate', 'decision', 'synthesis']);
+export const READ_INTENTS = Object.freeze(['enumerate', 'decision', 'synthesis', 'recent']);
 /** How many earlier messages a turn's prompt keeps (10 turns). The ONE number
  *  the history slice and the answer's record (`read.historyMax`) both read. */
 export const HISTORY_MAX_MESSAGES = 20;
@@ -2448,7 +2590,7 @@ function buildReadRecord(r) {
     catalogueBudget: CATALOGUE_BUDGET_CHARS,
   });
 }
-export const BUDGET_NOTABLE_REASONS = Object.freeze(['pivot', 'best', 'outranked', 'other']);
+export const BUDGET_NOTABLE_REASONS = Object.freeze(['pivot', 'best', 'outranked', 'other', 'recent']);
 export function normalizeReadRecord(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
   const n = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);

@@ -1310,7 +1310,8 @@ of the guard.
   `{intent, pages, pageChars, pageBudget, maxPages, digests, budgetLimited,
   cataloguePages, catalogueChars, catalogueBudget, catalogueCut,
   budgetNotable, historyMessages, historyChars, projectChars}`. Sizes are
-  CHARACTERS. `intent` is `enumerate` \| `decision` \| `synthesis`;
+  CHARACTERS. `intent` is `enumerate` \| `decision` \| `synthesis` \|
+  `recent` (2026-12-07: a question about the newest sources, read by date);
   `pageBudget` / `maxPages` / `catalogueBudget` are the fixed budgets
   (60,000 / 50 / 12,000). `budgetLimited` is the raw fact that some matching
   page did not fit; `budgetNotable` (v4.5.0 fix round) is true only when a
@@ -1318,7 +1319,11 @@ of the guard.
   or is a pivot (the entity the question names, or a summary that entity
   links) — the app's both-modes notice keys on it, Pro's table shows the raw
   fact. `budgetNotableReason` (v4.5.0, appended last) says which: `pivot`,
-  `best`, `outranked` or `other`, and is `null` when `budgetNotable` is false. `historyMessages` /
+  `best`, `outranked`, `other` or `recent` (a newest article of a `recent`
+  ask was left out), and is `null` when `budgetNotable` is false. Since
+  2026-12-07 `outranked` compares a left-out page only with pages read in rank
+  order BEFORE the first page the budget turned away: smaller pages read
+  after it (fillers) never make an answer notable. `historyMessages` /
   `historyChars` are the conversation sent with the question and
   `projectChars` the pinned project's block, as sent.
 - `elapsedMs` (v4.5.0) is how long the model call took, in milliseconds.

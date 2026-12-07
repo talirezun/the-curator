@@ -155,8 +155,14 @@ section('§M2 the budget notice only when the budget cost this answer a page');
     { path: 'concepts/c-weak-small.md', content: '# Weak\n\nstorm' + pad(2000) },
   ];
   const l = BRAIN_MOD.selectRelevantPages(leap, 'retry storm', NO_DIGEST);
-  ok(l.selected.map((e) => e.page.path).join() === 'concepts/a-best.md,concepts/c-weak-small.md' && l.budgetNotable === true,
-    '★ a left-out page that OUTRANKS a smaller one read after it is notable', JSON.stringify({ s: l.selected.map((e) => e.page.path), n: l.budgetNotable }));
+  // 2026-12-07 (owner F5): RETIRED "★ a left-out page that OUTRANKS a smaller
+  // one read after it is notable". The weak small page is a FILLER — read after
+  // the budget first turned a page away — and fillers no longer count: the card
+  // showed on 12 of 17 measured questions on a real domain for this reason
+  // alone. 'outranked' now compares only pages read in rank order BEFORE the
+  // first skip (test-chat-recency.js §F pins both directions).
+  ok(l.selected.map((e) => e.page.path).join() === 'concepts/a-best.md,concepts/c-weak-small.md' && l.budgetNotable === false && l.budgetLimited === true,
+    '★ a left-out page that outranks only a FILLER read after it is not notable (the raw fact stays budgetLimited)', JSON.stringify({ s: l.selected.map((e) => e.page.path), n: l.budgetNotable }));
   // T: a TIE at the budget's edge is the tail (scores are keyword-hit counts;
   // the pages at the edge are nearly always tied) — not notable.
   const tie = [
