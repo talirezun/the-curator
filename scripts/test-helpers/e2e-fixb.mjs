@@ -19,6 +19,51 @@
  *                  scrolled under the sticky "↑ Q" line shows through it.
  */
 
+/** B10: every picker in the composer's strip sits inside it, clear of the
+ *  priced button (Ask or "Ask about N pages"), and a real point on each
+ *  length segment hits that segment. */
+function composerFaults(page) {
+  return page.evaluate(() => {
+    const strip = document.getElementById('chat-composer-pickers'); if (!strip) return { missing: true };
+    const sel = document.querySelector('#chat-composer[data-selection] .chp-sel-send #chat-sel-ask');
+    const send = sel && sel.getBoundingClientRect().width ? sel : document.getElementById('chat-send-btn');
+    const sr = send ? send.getBoundingClientRect() : null; const st = strip.getBoundingClientRect();
+    const bad = [];
+    const parts = [...strip.querySelectorAll('.lb-btn, [data-kit-seg]')].filter((e) => e.getBoundingClientRect().width > 0);
+    for (const e of parts) {
+      const r = e.getBoundingClientRect(); const t = (e.textContent || '').trim().slice(0, 20);
+      if (r.right > st.right + 1) bad.push(t + ' past the strip');
+      if (sr && r.left < sr.right && r.right > sr.left && r.top < sr.bottom && r.bottom > sr.top) bad.push(t + ' under ' + send.id);
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!hit || !(hit === e || e.contains(hit))) bad.push(t + ' covered');
+    }
+    return { segs: strip.querySelectorAll('[data-kit-seg]').length, parts: parts.length, sendId: send && send.id, selection: !!sel, bad };
+  });
+}
+async function composerAtWidths(C, label) {
+  const { page, delay, key } = C;
+  const out = [];
+  for (const [k, code, vk, want] of [['Home', 'Home', 36, 420], ['Enter', 'Enter', 13, 500], ['End', 'End', 35, 640]]) {
+    await page.evaluate(() => { const e = document.querySelector('.chp-grip'); if (e) e.focus(); });
+    await key(k, code, vk); await delay(450);
+    out.push(Object.assign({ want, label }, await composerFaults(page)));
+  }
+  await page.evaluate(() => { const e = document.querySelector('.chp-grip'); if (e) e.focus(); });
+  await key('Enter', 'Enter', 13); await delay(300);
+  return out;
+}
+/** B10 in Simple and Pro (Pro's length control is the kit segmented), at the three column widths. */
+export async function runComposerFit(C, label) {
+  const { page, press, delay, step } = C;
+  const simple = await composerAtWidths(C, label + ' · Simple');
+  await press('[data-pro-toggle]'); await delay(900);
+  const pro = await composerAtWidths(C, label + ' · Pro');
+  await press('[data-pro-toggle]'); await delay(900);
+  const all = simple.concat(pro);
+  step('★ B10 (' + label + '): at 420, 500 and 640 px, Simple and Pro, every composer picker (Pro\'s Short · Balanced · Long included) is inside its strip, clear of the priced button, and a real point on it hits it',
+    all.length === 6 && all.every((o) => !o.missing && o.parts >= 1 && o.bad.length === 0) && pro.some((o) => o.segs >= 3), JSON.stringify(all));
+}
+
 /** The last answer's rows that carry a side note, measured. */
 function notesRows(page) {
   return page.evaluate(() => {
@@ -51,6 +96,7 @@ export async function runSplitNotes(C) {
   }
   // back to the default column (Enter)
   if (await focusGrip()) { await key('Enter', 'Enter', 13); await delay(400); }
+  await runComposerFit(C, 'with a selection');
   step('★ B6 (l1–l3): with Ask\'s column at 420, 500 and 640 px every Sources title keeps ≥ 60% of its row (or its whole width) — the side note gives way, ellipsized, never the title',
     out.length === 3 && out.every((o) => o.at === o.want && o.rows.length >= 1 && o.rows.every((r) => r.ok)), JSON.stringify(out));
 }
@@ -58,6 +104,8 @@ export async function runSplitNotes(C) {
 export async function runEnd(C) {
   const { page, press, until, delay, step, ask, KOJI, decodePng, shot } = C;
   const grip = '.chp-grip';
+  // B10 again here, where the selection of §10 has been cleared (Ask's own priced button)
+  await runComposerFit(C, 'later in the chat');
   // ── B1 in Ask: an answer on a narrow stage is FITTED (the owner's numbers held at the edge) ──
   await page.setViewport(1100, 800, 1);
   await delay(700);

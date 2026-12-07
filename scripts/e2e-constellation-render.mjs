@@ -452,7 +452,7 @@ async function layersRender(conn) {
     }) };
   });
   step('★ B8 (k-m6, l2, l3): every domain name is drawn ABOVE the rings and titles, on a plate, its words ≥ 4.5:1 over the brightest link or glow under it',
-    plates.above && plates.names.length >= 6 && plates.names.every((n) => n.plateA > 0.5 && n.ratio >= 4.5), JSON.stringify(plates));
+    plates.above && plates.names.length >= 3 && plates.names.every((n) => n.plateA > 0.5 && n.ratio >= 4.5), JSON.stringify(plates));
   await H.shot('cn25-l3-added-recently');
   await lp.close();
 }

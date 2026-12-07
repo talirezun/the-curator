@@ -842,7 +842,7 @@ try {
     step('★ E × F: the tool bar sits under Ask\'s band after the band grew a line (Move · Select never covered)', !!overlap && overlap.navTop >= overlap.headBottom, JSON.stringify(overlap));
     await shot('s3-answer-from-selection');
     // fix round B (B6): the selection answer's long side notes at three column widths
-    { const FB = await import('./test-helpers/e2e-fixb.mjs'); await FB.runSplitNotes({ page, delay, step, key }); }
+    { const FB = await import('./test-helpers/e2e-fixb.mjs'); await FB.runSplitNotes({ page, press, delay, step, key }); }
     // Esc on the map clears the selection (after the focus), ⌘Z brings it back
     await page.evaluate(() => document.querySelector('#chat-map .cst-space').focus());
     for (let k = 0; k < 4 && /pages from the map/.test(await chipText()); k++) { await key('Escape', 'Escape', 27); await delay(250); }
