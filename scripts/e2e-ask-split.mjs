@@ -362,7 +362,11 @@ try {
       await scrollEnd(); await delay(200);
       const g2 = await geo();
       step(t + ' ' + w + ': at the end of the scroll the last action row sits above the composer', g2.lastActions && g2.composer && g2.lastActions.b <= g2.composer.y + 1, JSON.stringify([g2.lastActions && g2.lastActions.b, g2.composer && g2.composer.y]));
-      if (w === 500 && t === 'dark') await shot('m3');
+      if (w === 500 && t === 'dark') {
+        const dk = await page.evaluate(() => { const map = getComputedStyle(document.getElementById('chat-map')); return { top: map.borderTopWidth, left: map.borderLeftWidth, outline: map.outlineStyle }; });
+        step('★ LM-1 dark: the dark map is unchanged (only its 1 px left edge against the page; no top border, no outline, no mat)', dk.top === '0px' && dk.left === '1px' && dk.outline === 'none', JSON.stringify(dk));
+        await shot('m3');
+      }
       if (w === 500 && t === 'light') {
         const c = await page.evaluate(() => {
           const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
@@ -381,7 +385,8 @@ try {
           return { ratio: (x + 0.05) / (y + 0.05), border: map.borderTopWidth, outline: map.outlineStyle };
         });
         step('★ Q4 light: a rail label reads ' + c.ratio.toFixed(2) + ':1 on the rail (≥ 4.5)', c.ratio >= 4.5);
-        step('★ ASK-12 light: the dark stage is framed (a 6 px mat and an outline)', c.border === '6px' && c.outline === 'solid', JSON.stringify(c));
+        // ASK-12's "the dark stage is framed (a 6 px mat and an outline)" is RETIRED for the light theme by the owner's light-map decision LM-1
+        step('★ LM-1 light: the map has a 1 px border and no outline or mat (the dark frame is the dark theme\'s)', c.border === '1px' && c.outline === 'none', JSON.stringify(c));
         await shot('m6a');
       }
     }
