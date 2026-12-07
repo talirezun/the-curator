@@ -396,7 +396,7 @@ function makeThreadRenderer(state) {
     // v3.72.0 (P3, M4): the answer is rendered by shared/answer.js and its
     // sources kept per message for the one delegated click. Stubbed like
     // renderMarkdown above — this suite's subject is the FAILURE markup.
-    'answerSources', 'renderAnswer', 'sourcesHtml',
+    'answerSources', 'renderAnswer', 'withCiteClass', 'sourcesHtml',
     ...CHAT_DEPS.names,
     src,
   )(
@@ -410,7 +410,7 @@ function makeThreadRenderer(state) {
     () => '', () => '', () => 'entities', () => '', () => '',
     () => {}, () => {}, (ms) => `${Math.round(ms / 1000)}s`, true,
     () => '', () => {},
-    new Map(), (c) => ({ html: `<p>${c}</p>`, sources: [] }), () => '',
+    new Map(), (c) => ({ html: `<p>${c}</p>`, sources: [] }), (h) => h, () => '',
     ...CHAT_DEPS.values,
   );
   run();

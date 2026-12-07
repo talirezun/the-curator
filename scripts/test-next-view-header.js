@@ -688,7 +688,7 @@ ok('ingest.js: BOTH blocks the report named — centre (with the ingest.page ⓘ
 ok('chat.js: both centre branches build the header from the SAME explainer, with DISTINCT panel ids',
   (VIEWS['chat.js'].match(/renderViewHeader\(\{ eyebrow: 'ask your wiki', title: 'Chat', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-(?:boot|empty)' \}\)/g) || []).length === 2);
 ok('chat.js: the sidebar uses the sidebar DENSITY, so the screen keeps one <h1>',
-  /renderViewHeader\(\{ variant: 'sidebar', title: 'Chat' \}\)/.test(VIEWS['chat.js']));
+  /renderViewHeader\(\{ variant: 'sidebar', title: 'Ask' \}\)/.test(VIEWS['chat.js']));
 // v3.71.0 (G2): Chat had NO ⓘ at all — the gap INVENTORY.md found. Both
 // centre calls now carry the SAME framing explainer, computed once as a
 // module const (`CHAT_INFO = explainerHtml('chat.page')`), so there is

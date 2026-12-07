@@ -194,10 +194,10 @@ function paintThread(thread, pro, over = {}) {
       'composerShowsModelPicker', 'reaskButtonHtml', 'copyControlHtml', 'cancelNoticeHtml', 'renderThreadOnly']
       .map((n) => extract(CHAT, n)).join('\n') + '\nreturn () => renderThreadOnly(1);';
   new Function('document', 'state', 'isCurrentMount', 'escapeHtml', 'icon', 'thinkingBodyHtml', 'refreshCompileCaption',
-    'openBrowseDialog', 'copyMessageText', 'renderAnswer', 'sourcesHtml', 'resolveChatModel', 'formatDurationMs',
+    'openBrowseDialog', 'copyMessageText', 'renderAnswer', 'withCiteClass', 'sourcesHtml', 'resolveChatModel', 'formatDurationMs',
     ...D.names, src)(
     doc, state, () => true, esc, icon, () => '<thinking>', () => {}, () => {}, () => {},
-    A.renderAnswer, A.sourcesHtml, D.lifted.resolveChatModel, (ms) => Math.round(ms / 1000) + 's', ...D.values)();
+    A.renderAnswer, A.withCiteClass, A.sourcesHtml, D.lifted.resolveChatModel, (ms) => Math.round(ms / 1000) + 's', ...D.values)();
   return el.innerHTML;
 }
 const COMPILE_OUT = new Function('escapeHtml', 'formatUsdHonest', 'renderSpent', 'icon',

@@ -1432,8 +1432,25 @@ export function createMapController(deps) {
     e.preventDefault();
     setFull(false);
   }
+  /** Each answer's "Show this answer on the map" carries the ⤢ while the map
+   *  opens full screen (a narrow window). The thread is not repainted on a
+   *  resize, so the label follows the width here: the button's own text, in
+   *  place — no repaint, no node replaced, focus untouched. */
+  function refreshAnswerMapLabels() {
+    const full = layoutFor(window.innerWidth, false) === 'full';
+    document.querySelectorAll('[data-ans-map]').forEach((btn) => {
+      if (btn.getAttribute('aria-pressed') === 'true') return;
+      const spans = btn.querySelectorAll(':scope > span');
+      const sp = spans[spans.length - 1];
+      if (!sp) return;
+      const base = sp.textContent.replace(/ ⤢$/, '');
+      const want = base + (full ? ' ⤢' : '');
+      if (sp.textContent !== want) sp.textContent = want;
+    });
+  }
   function onResize() {
     refreshButton();
+    refreshAnswerMapLabels();
     if (!open) return;
     if (!full && layoutFor(window.innerWidth, false) === 'full') { full = true; setRootAttrs(); paintHead(); paintPanel(); }
     if (stage && typeof stage.resize === 'function') { try { stage.resize(); } catch { /* next frame */ } }

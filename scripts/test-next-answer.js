@@ -207,7 +207,7 @@ section('6. Styles — answer.css, page-chip.css, the reader chip block');
   ok(/\.chat-cite-n\s*\{[^}]*position:\s*relative/.test(answerCss) &&
      /\.chat-cite-n::before\s*\{[^}]*inset:\s*calc\(\(var\(--hit-min\) - 16px\) \/ -2\)/.test(answerCss),
     'the 16px marker grows its pointer target to --hit-min with a positioned ::before');
-  ok(/\.chat-cite-n\s*\{[^}]*color:\s*var\(--text-2\)/.test(answerCss), 'the marker number is --text-2 (AA), not --text-3');
+  ok(/\.chat-cite-n:not\(\[class\*="cur-sb-dot-"\]\)\s*\{[^}]*color:\s*var\(--text-2\)/.test(answerCss), 'the marker number is --text-2 (AA), not --text-3');
 
   // ONE page chip: type is the dot, label is neutral — for Chat AND the reader.
   ok(/\.page-chip,\s*\.reader-tag-chip\s*\{/.test(chipCss), 'the reader\'s chip is GROUPED onto the one .page-chip rule');

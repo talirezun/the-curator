@@ -595,7 +595,7 @@ try {
       [/Settings › General/, "'General'"],
       [/Try Back up now again/, 'Back up now'],
       [/Add key/, "'Add key'"],
-      [/New chat/, ' New chat</button>'],
+      [/New chat/, 'New chat in '],  // the sidebar's button became New question (2026-12-07); this sentence still says New chat, docs/errors.md mirrors it
       [/Save to wiki/, "'Save to wiki'"],
       // v3.99.2: Shared Brain's Replace token, on the connection's card.
       [/Replace token/, 'data-sb-action="token-replace-open">Replace token'],

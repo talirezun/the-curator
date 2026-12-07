@@ -276,7 +276,7 @@ const DOORS = [
   {
     id: 'knowledge',
     view: 'domains',
-    title: 'Build a second brain',
+    title: 'Build your brain',
     body: 'Read sources, get a wiki. Ingest and chat need an AI key.',
   },
   {

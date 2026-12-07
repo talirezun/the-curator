@@ -1324,6 +1324,16 @@ function mountSave(w) {
   wm.ctl.destroy();
 }
 
+// ── the inline numbers wear the domain's colour (m1; owner 2026-12-07) ──
+{
+  const html = '<p>x <button type="button" class="chat-cite-n" data-cite-n="1">1</button> y <button type="button" class="chat-cite-n" data-cite-n="2">2</button></p>';
+  const out = A.withCiteClass(html, 'cur-sb-dot-2');
+  ok((out.match(/class="chat-cite-n cur-sb-dot-2"/g) || []).length === 2, '★ withCiteClass puts the Sources numbers\' identity class on every inline marker');
+  ok(A.withCiteClass(html, '') === html && A.withCiteClass(html, undefined) === html, 'the map Off (no class) leaves the text untouched');
+  ok(A.withCiteClass(html, 'x" onclick="y') === html, 'a class that is not a plain identifier is ignored');
+  ok(/withCiteClass\(rendered\.html, map\.numClass\)/.test(CHAT), '★ the thread paints the answer text through the SAME numClass the Sources rows use (open or closed, m1)');
+}
+
 console.log('\n' + '─'.repeat(60));
 console.log(`Passed: ${pass}   Failed: ${fail}`);
 if (fail) { console.log('❌ test-constellation-ask: ' + fail + ' failed'); process.exit(1); }

@@ -444,10 +444,13 @@ button.page-chip.page-chip-unlinked { height: auto; min-height: var(--hit-min); 
   .chp-head { padding: 14px 0 10px; }
   .chp-qline:not([hidden]) { display: block; }
 }
-/* a phone's column: the head scrolls with the thread — a sticky head and a
-   sticky composer together would leave a short screen no room (e2e-chat 375 px) */
+/* a phone's column: ASK-11's stacked STICKY head on a solid background stays
+   (m7: "Map ⤢" and "Save ▾" always in reach), made compact so a sticky head and
+   a sticky composer together still leave the thread at least half of a 375×812
+   screen (pinned in e2e-ask-split). Was `position: relative` (e2e-chat 375 px). */
 @media (max-width: 600px) {
-  .chp-head { position: relative; top: auto; }
+  .chp-head { padding: 6px 0 6px; }
+  .chp-head::after { height: 8px; }
 }
 
 /* ASK-17: with the split up, the app banner stays full width above Ask and

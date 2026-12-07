@@ -7451,7 +7451,7 @@ try { blockStart();
   ok('the About panel ends with the guide card from the frozen table',
     /<a class="xp-guide"[^>]*href="https:\/\/github\.com\/[^"]*user-guide\.md#project-context--what-the-screen-shows"/.test(about), about.slice(-600));
   ok('...and Agent memory is marked "you are here" on its framing',
-    /<li class="xp-node is-here" aria-current="true">[^]*?Agent memory[^]*?you are here/.test(about));
+    /<li class="xp-node is-here" aria-current="true">[^]*?Agents’ brain[^]*?you are here/.test(about));
   ok('the sidebar\'s lock CARD is gone and its sentence is behind the rail\'s own mark',
     !/mem-sidebar-foot/.test(src)
     // Release 6.1 (P6-D0): reworded — "Agent harnesses save **Notes**".
@@ -14352,7 +14352,7 @@ try { blockStart();
   // NINE since v3.77.0: step 5's `context.setup`.
   eq('CONTROL: nine panels, one per key — no ⓘ painted twice', panelSpans(page).length, 9);
   ok('the header marks Agent memory "you are here" on the framing',
-    /<li class="xp-node is-here" aria-current="true">[\s\S]*?Agent memory[\s\S]*?you are here/.test(header));
+    /<li class="xp-node is-here" aria-current="true">[\s\S]*?Agents’ brain[\s\S]*?you are here/.test(header));
 
   // ── NEGATIVE CONTROLS: the guard reds on the shapes it exists to refuse ──
   const rogue = renderInfoMark('rogue', 'About rogue', '<p>An inline paragraph.</p>', { html: true });

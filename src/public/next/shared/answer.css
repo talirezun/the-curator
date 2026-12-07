@@ -96,8 +96,6 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   vertical-align: 2px;
   border: 0;
   border-radius: var(--radius-xs);
-  background: var(--surface-raised);
-  color: var(--text-2);
   font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -108,7 +106,16 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   position: absolute;
   inset: calc((var(--hit-min) - 16px) / -2) -2px;
 }
-.chat-cite-n:hover { background: var(--accent-tint-strong); color: var(--text); }
+.chat-cite-n:not([class*="cur-sb-dot-"]) { background: var(--surface-raised); color: var(--text-2); }
+.chat-cite-n:not([class*="cur-sb-dot-"]):hover { background: var(--accent-tint-strong); color: var(--text); }
+/* Ask, the inline number in the DOMAIN's colour — a circle, like the Sources
+   rows' numbers (m1) and with the same legibility rule as .answer-src-n: the
+   neutral face only without the identity class (this file loads after
+   sidebar.css at equal specificity), ink-1000 on the dark theme's light rungs
+   and ink-0 on the light theme's dark ones. */
+.chat-cite-n[class*="cur-sb-dot-"] { min-width: 18px; height: 18px; border-radius: var(--radius-full); color: var(--ink-1000); }
+[data-theme="light"] .chat-cite-n[class*="cur-sb-dot-"] { color: var(--ink-0); }
+.chat-cite-n[class*="cur-sb-dot-"]:hover { filter: brightness(1.12); }
 /* A citation whose path could not be a page (it held markup, or was empty):
    shown as inert text so nothing opens a joined or invented path. */
 .chat-cite-unresolved { color: var(--text-3); font-size: 0.88em; }
