@@ -153,6 +153,8 @@ export function readRows(read) {
       // fit, even when it ranked below every page read (no notice for that).
       what: 'Page text · asked as ' + ASKED_AS[read.intent] +
         (digests ? ' · ' + digests + ' long page' + (digests === 1 ? '' : 's') + ' in part' : '') +
+        // the recent intent's skim: openings of the newest articles (2026-12-08)
+        (num(read.skimmed) ? ' · ' + read.skimmed + ' as opening' + (read.skimmed === 1 ? '' : 's') + ' only' : '') +
         (read.budgetLimited === true ? ' · some matches did not fit' : ''),
       pages: read.pages,
       chars: read.pageChars,

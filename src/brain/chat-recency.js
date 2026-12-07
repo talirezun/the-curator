@@ -143,7 +143,14 @@ export function pageDate(page, ctx = {}) {
 
 // "Fact supplement to [[summaries/x]]" / "supplement to [[x]] and [[y]]" — the
 // sentence's links are the parents. Only the head of the page is read.
-const SUPPLEMENT_RE = /\bsupplement\s+to\b([^\n]*)/i;
+// Widened 2026-12-08: the MCP also wrote "Fact supplement covering four
+// articles …: [[summaries/a]], [[summaries/b]]" and "Key facts supplement for
+// [[summaries/x]]". "supplement to" stays as it was; the other verbs (covering,
+// for, of, on) count only after "fact(s)" / "key facts", so "a dietary
+// supplement for [[summaries/trial]]" or "the supplement market" never makes a
+// page a supplement (the negative list is in scripts/test-chat-recency.js §3).
+// Either way a parent must be a summary that exists.
+const SUPPLEMENT_RE = /\b(?:supplement\s+to|(?:key[\s-]+)?facts?\s+supplement\s+(?:covering|for|of|on))\b([^\n]*)/i;
 const LINK_RE = /\[\[([^\]|#\n]+?)(?:[|#][^\]]*)?\]\]/g;
 
 /** The summary paths a supplement names as its parents ([] when it is not a supplement). */
@@ -279,4 +286,74 @@ export function buildRecentCatalogue(rows, budget, titleOf) {
     out = [...kept, MORE_RE_LINE(lines.length - kept.length)];
   }
   return out.join('\n');
+}
+
+// ── The skim (2026-12-08) ────────────────────────────────────────────────
+// WHY. Most summaries carry only the day they were ADDED, and many old
+// articles were added recently (on a real 3,503-page domain the five newest by
+// that rule were all added on one day; their own text says "August 2025",
+// "October 2026", "current as of July 2026"), while the newest articles by
+// their stated dates sat 7th to 11th. The MCP's model gets this right by
+// opening many candidates before it ranks; Ask has one call. So the recent
+// prompt carries the OPENING of each of the newest SKIM_K articles by the date
+// rule — where a summary states its source's date — and the model is told to
+// rank by the date each text states, saying which date it used. Nothing here
+// reads a date out of the prose: the model reads it.
+export const SKIM_K = 24;                   // the newest K articles skimmed
+export const SKIM_EXCERPT_CHARS = 1500;     // each opening, after the frontmatter
+export const SKIM_SUPPLEMENT_CHARS = 400;   // + the opening of its first supplement
+export const SKIM_RESERVE_CHARS = 36000;    // of the 60,000 page budget, kept for openings
+
+export const SKIM_HEADER = (n) =>
+  `[Openings of the ${n} newest article${n === 1 ? '' : 's'} by the date in the catalogue that are not loaded in full above — ` +
+  'the first part of each page (and of its Key Facts supplement, when it has one). Read them to find the date each text itself states.]';
+
+/** The first `max` characters of a page's body (frontmatter dropped), cut at a line end; `{ text, whole }`. */
+export function openingOf(content, max) {
+  const { body } = parseFrontmatter(typeof content === 'string' ? content : '');
+  const b = body.replace(/^\s+/, '').replace(/\s+$/, '');
+  if (b.length <= max) return { text: b, whole: true };
+  let cut = b.lastIndexOf('\n', max);
+  if (cut < max * 0.6) cut = max;
+  return { text: b.slice(0, cut).replace(/\s+$/, '') + '\n…', whole: false };
+}
+
+/**
+ * The skim block for the recent intent. `rows` = datedSummaries; `exclude` =
+ * the paths already loaded in full (or in part) as FILE blocks; `budget` = the
+ * characters left for it. Takes the newest `k` ARTICLES in the rows' order,
+ * skips the excluded ones, and adds openings until the next would not fit
+ * (the oldest are the ones cut). Each entry:
+ *   --- OPENING: summaries/x.md · Title · 2026-12-04 added ---
+ *   <opening>
+ *   (Key Facts supplement summaries/x-key-facts.md:)
+ *   <its opening>
+ * Returns { text, paths, chars } — text '' when nothing is skimmed.
+ */
+export function buildSkim(rows, { exclude = new Set(), budget = SKIM_RESERVE_CHARS, k = SKIM_K,
+  excerpt = SKIM_EXCERPT_CHARS, supplementExcerpt = SKIM_SUPPLEMENT_CHARS, titleOf = () => null } = {}) {
+  const list = Array.isArray(rows) ? rows : [];
+  const firstSupplement = new Map();
+  for (const r of list) if (r.role === 'supplement' && r.parent && !firstSupplement.has(r.parent)) firstSupplement.set(r.parent, r);
+  const arts = newestArticles(list, k).filter((r) => !exclude.has(r.path));
+  const entries = [];
+  for (const r of arts) {
+    const t = titleOf(r.page);
+    const dated = r.date ? `${r.date} ${r.kind}` : 'date not recorded';
+    const op = openingOf(r.page.content, excerpt);
+    let e = `--- OPENING: ${r.path}${t ? ' · ' + String(t).trim().slice(0, 80) : ''} · ${dated}${op.whole ? ' · whole page' : ''} ---\n${op.text}`;
+    const sup = firstSupplement.get(r.path);
+    if (sup && supplementExcerpt > 0) {
+      const so = openingOf(sup.page.content, supplementExcerpt);
+      if (so.text) e += `\n(Key Facts supplement ${sup.path}:)\n${so.text}`;
+    }
+    entries.push({ path: r.path, text: e });
+  }
+  if (!entries.length) return { text: '', paths: [], chars: 0 };
+  // Fit: the header names the count, so try the longest prefix that fits.
+  for (let n = entries.length; n > 0; n--) {
+    const text = SKIM_HEADER(n) + '\n' + entries.slice(0, n).map((x) => x.text).join('\n\n');
+    if (text.length <= budget) return { text, paths: entries.slice(0, n).map((x) => x.path), chars: text.length };
+  }
+  return { text: '', paths: [], chars: 0 };
 }
