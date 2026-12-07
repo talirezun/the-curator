@@ -73,6 +73,7 @@ import { holdLeavingRows, startRowMotion, releaseHeldRows, createScrollFloor } f
 // once regardless of how many times it is imported.
 import * as shell from '../app.js';
 import { openGarbledDrawer } from './sync/garbled.js';
+import { openPublishedDrawer } from './domain/published-dates.js';
 
 // The paste-into-your-entry-file block, and the banner that confirms it was
 // copied. ONE text, shared with the Agent-memory view, the docs suite and any
@@ -569,6 +570,9 @@ const state = {
   // cost — `{slug, spent}` from the run's own done frame. Keyed by slug so a
   // domain switch never shows another domain's bill.
   aiSpent: null,
+  // F4 B (2026-12-08): the last "Add publication dates" outcome, { slug, added },
+  // kept on its quiet row (never Pro-only) until the count comes back.
+  publishedDone: null,
   estimates: {},          // 'brokenLinks' | 'orphans' | 'semanticDupes' -> result object | 'loading' | 'error'
 
   expandedGroups: new Set(),   // category keys (+ 'dismissed') currently expanded
@@ -8160,6 +8164,10 @@ function renderYourBrainHealth(domain, report, readonly, crossMountBusy, revalid
     changes: readonly ? null : recentChangeCount(), left,
     // C-12 (v4.12.0): the quiet garbled-names row (never on a mirror).
     garbled: readonly ? null : report.garbledSourceNames,
+    // F4 B (2026-12-08): the quiet "Add publication dates" row (never on a
+    // mirror), and its outcome after a fill ran here.
+    published: readonly ? null : report.statedPublicationDates,
+    publishedOutcome: readonly || !domain || !state.publishedDone || state.publishedDone.slug !== domain.slug ? null : state.publishedDone,
     after: { changes: renderAnchorHere('quiet:changes', crossMountBusy), left: renderAnchorHere('quiet:left', crossMountBusy) },
   }));
   // Fix round A (gate #8): no closing prose — undo is the Recent changes row.
@@ -9637,6 +9645,22 @@ function onHealthClick(e) {
       token, domain: slug, count: Number(btn.getAttribute('data-yh-garbled')) || 0,
       returnFocusTo: 'yh-open-garbled', openReader, isCurrentReader,
       onDone: () => { if (isCurrentMount(token)) loadHealth(slug, token, { silent: true, keepSemanticScan: true }).catch(reportAsyncActionFailure); },
+    });
+    return;
+  }
+  // F4 B (2026-12-08): the quiet "Add publication dates" row opens its drawer
+  // (views/domain/published-dates.js): the preview on opening, one primary
+  // "Add N dates"; a finished fill re-reads Health and the row keeps the outcome.
+  if (btn.hasAttribute('data-yh-published')) {
+    const token = myMountToken;
+    const slug = domain.slug;
+    openPublishedDrawer({
+      token, domain: slug, pro: isPro(),
+      returnFocusTo: 'yh-open-published', openReader, isCurrentReader,
+      onDone: (outcome) => {
+        state.publishedDone = outcome && outcome.added > 0 ? { slug, added: outcome.added } : null;
+        if (isCurrentMount(token)) loadHealth(slug, token, { silent: true, keepSemanticScan: true }).catch(reportAsyncActionFailure);
+      },
     });
     return;
   }

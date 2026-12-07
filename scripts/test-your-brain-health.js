@@ -22,6 +22,9 @@
  *       opens the review desk, whose 500 ms seen-gate and server basis are the
  *       desk's own (scripts/test-merge-basis-gate.js, test-next-semantic-gate.js
  *       — this suite proves the choice never bypasses it).
+ *   §K  F4 B: the quiet "Add publication dates" row (count > 0, never on a
+ *       mirror, never in the ring or counts, the outcome kept on the row in both
+ *       modes) and its drawer (preview words, one primary, basis only in Pro).
  *   §7  Y-S1: a domain switch draws the SAME domain's cached report at once with
  *       "checking…" and every action held; another domain's cache never shows.
  *
@@ -706,6 +709,73 @@ section('§J v4.11.1 (gate #14): the Recent changes drawer — the domain\'s nam
   const css = readFileSync(join(ROOT, 'src/public/next/views/domain/health.css'), 'utf8');
   ok(/\.yh-drawer-list \.dm-issue-main\.mono \{ font-family: var\(--font-sans\); \}/.test(css) && /class="mono cur-fold-item-main[^"]*\bdm-issue-main\b/.test(d.bodyHtml) && /yh-drawer-list/.test(d.bodyHtml),
     'J: the drawer\'s change text is in the normal face (its .mono main is set to the sans face inside .yh-drawer-list, which beats shell.css .mono)');
+}
+
+section('§K F4 B (2026-12-08): the quiet "Add publication dates" row and its drawer');
+{
+  const PD = await import('../src/public/next/views/domain/published-dates.js');
+  const withN = (n, extra) => Object.assign(demoReport(), n === undefined ? {} : { statedPublicationDates: n }, extra || {});
+  const row = (html) => (/<li class="yh-quiet-row" data-row-key="quiet:published"[^]*?<\/li>/.exec(html) || [''])[0];
+  const h12 = RENDER({ report: withN(12) }).html;
+  const r12 = row(h12);
+  ok(/id="yh-open-published"/.test(r12) && /data-yh-published="12"/.test(r12) && /12 summaries state when they were published/.test(words(r12)) && /Add… · free/.test(words(r12)),
+    '★ K1: count > 0 → ONE quiet row "12 summaries state when they were published · Add… · free", a button that opens the drawer', words(r12));
+  ok((h12.match(/data-row-key="quiet:published"/g) || []).length === 1, 'K1: exactly one');
+  const quiet = (/<ul class="yh-quiet"[^]*?<\/ul>/.exec(h12) || [''])[0];
+  ok(quiet.includes('id="yh-open-published"') && quiet.indexOf('id="yh-open-published"') > quiet.indexOf('id="yh-open-left"'), 'K1: it is a quiet row, after Left as is');
+  ok(/1 summary states when it was published/.test(words(row(RENDER({ report: withN(1) }).html))), 'K1: one summary, singular');
+  for (const v of [0, null, undefined, -1, '12', 1.5]) ok(row(RENDER({ report: withN(v) }).html) === '', `★ K2: no row for statedPublicationDates = ${JSON.stringify(v)}`);
+  ok(row(RENDER({ report: withN(12), readonly: true }).html) === '', '★ K3: a read-only (mirror) domain shows no row, whatever the count');
+  // Never in the ring or the counts: the ring card and every lane are byte-identical with and without it.
+  const h0 = RENDER({ report: withN(undefined) }).html;
+  const ring = (h) => (/<section class="yh-ring-card"[^]*?<\/section>/.exec(h) || [h.slice(0, 4000)])[0];
+  ok(ring(h12) === ring(h0) && h12.replace(r12, '') === h0, '★ K4: never in the ring, the choices or the free count — the page is the same but for the row');
+  ok(JSON.stringify(MODEL.healthTally(withN(99), { pairs: [] })) === JSON.stringify(MODEL.healthTally(withN(undefined), { pairs: [] })), 'K4: healthTally ignores it');
+  const p12 = RENDER({ report: withN(12), pro: true }).html;
+  ok(words(row(p12)) === words(r12) && pageParityFaults({ simpleTabs: { health: h12 }, proTabs: { health: p12 } }).length === 0, 'K5: Simple and Pro draw the same row');
+  // The outcome stays on the row, in both modes, and opens Recent changes (where the undo is).
+  const done = { state: { publishedDone: { slug: 'early-computing', added: 12 } } };
+  const o0 = row(RENDER({ report: withN(0), ...done }).html);
+  ok(/Added 12 publication dates/.test(words(o0)) && /undo in Recent changes/.test(words(o0)) && /data-never-pro/.test(o0) && /data-health-open="changes"/.test(o0) && !/data-yh-published/.test(o0),
+    '★ K6: after a fill the row keeps the OUTCOME ("Added 12 publication dates · undo in Recent changes"), never Pro-only, and opens Recent changes', o0);
+  ok(words(row(RENDER({ report: withN(0), pro: true, ...done }).html)) === words(o0), 'K6: the outcome is the same in Pro');
+  ok(row(RENDER({ report: withN(0), state: { publishedDone: { slug: 'night-sky', added: 3 } } }).html) === '', 'K6: another domain\'s outcome is never drawn here');
+  ok(row(RENDER({ report: withN(0), readonly: true, ...done }).html) === '', 'K6: a mirror draws no outcome either');
+  ok(/data-yh-published="2"/.test(row(RENDER({ report: withN(2), ...done }).html)), 'K6: a count again (after Undo) is the count row');
+  ok(PAGE.publishedRow(0, { added: 0 }) === '' && PAGE.publishedRow(null, null) === '', 'K6: nothing added, nothing drawn');
+
+  // The drawer (pure): the preview — page · date · the exact text; left out with its reason; ONE primary.
+  const reply = { ok: true, domain: 'early-computing', count: 3, fixable: 2, basis: 'pd-' + 'a'.repeat(40),
+    items: [{ path: 'summaries/on-computable-numbers.md', date: '1936-11-12', text: 'Published: 12 November 1936 <b>bold</b>', from: 'summaries/on-computable-numbers.md' },
+      { path: 'summaries/first-draft.md', date: '1945-06', text: 'Published: June 1945', from: 'summaries/first-draft-key-facts.md' }],
+    skipped: [{ path: 'summaries/two-dates.md', reason: 'ambiguous', lines: ['Published: 1 May 2026', 'Written on 3 June 2026'] }] };
+  const m = PD.publishedPreviewModel(reply);
+  const pv = PD.publishedSectionHtml({ phase: 'preview', preview: m });
+  const pt = words(pv);
+  ok(/summaries\/on-computable-numbers\.md/.test(pt) && /1936-11-12 · “Published: 12 November 1936 <b>bold<\/b>”/.test(pt) && !/<b>bold/.test(pv),
+    '★ K7: each row says the page, the date and the exact text (escaped)', pt.slice(0, 300));
+  ok(/1945-06 · “Published: June 1945” · from its Key Facts supplement/.test(pt), 'K7: a date found on the supplement says so');
+  ok(/Left out · 1/.test(pt) && /summaries\/two-dates\.md/.test(pt) && /left out: its text gives more than one date/.test(pt) && /Written on 3 June 2026/.test(pt), '★ K7: a summary left out says why, with its lines');
+  ok((pv.match(/btn-primary|data-kind="primary"|kit-btn-primary/g) || []).length === 1 && /id="yh-pd-fix"/.test(pv) && /Add 2 dates/.test(pt), '★ K7: ONE primary, "Add 2 dates"', pv.match(/class="[^"]*btn[^"]*"/g));
+  ok(/Undo it for 30 days in Wiki health › Recent changes/.test(pt), 'K7: the undo pointer is said before the press');
+  ok(!/pd-a{40}/.test(pv) && /pd-a{40}/.test(PD.publishedSectionHtml({ phase: 'preview', preview: m, pro: true })) && /data-pro-drawn/.test(PD.publishedSectionHtml({ phase: 'preview', preview: m, pro: true })),
+    'K8: Pro may show the basis (marked data-pro-drawn); Simple does not');
+  ok(words(PD.publishedSectionHtml({ phase: 'preview', preview: m, pro: true })).replace(/Preview pd-a{40}/, '').replace(/\s+/g, ' ') === pt.replace(/\s+/g, ' '), 'K8: otherwise Simple and Pro say the same');
+  const dn = PD.publishedSectionHtml({ phase: 'done', outcome: PD.publishedOutcomeWords({ ok: true, added: 2, undo: { id: 'x' } }) });
+  ok(/data-never-pro/.test(dn) && /Added 2 publication dates\./.test(words(dn)) && /Wiki health › Recent changes/.test(words(dn)), '★ K9: the outcome in the drawer, never Pro-only, with where to undo it');
+  const st = PD.publishedSectionHtml({ phase: 'error', stale: true });
+  ok(/Something changed since the preview/.test(words(st)) && /Nothing was changed/.test(words(st)) && /data-pd-act="preview"/.test(st), 'K9: a stale basis is said, with Check again');
+  ok(PD.publishedPreviewModel({ ok: true, items: 'x', skipped: [] }) === null && PD.publishedOutcomeWords({ ok: true }) === null, 'K9: a reply of the wrong shape is no preview and no outcome');
+  // The flow: GET the preview for THIS domain; the press POSTs that domain and that basis, nothing else.
+  const calls = [];
+  const fake = async (url, init) => { calls.push({ url, init }); return { ok: true, json: async () => (/preview/.test(url) ? reply : { ok: true, added: 2, undo: { domain: 'early-computing', id: 'u1' } }) }; };
+  const flow = PD.createPublishedFlow({ domain: 'early-computing', onChange: () => {}, fetchImpl: fake });
+  await flow.act('preview');
+  await flow.act('fix');
+  ok(calls.length === 2 && calls[0].url === '/api/published-dates/preview?domain=early-computing' && !calls[0].init, 'K10: opening reads the preview of this domain');
+  ok(calls[1].url === '/api/published-dates/fix' && calls[1].init.method === 'POST' && calls[1].init.body === JSON.stringify({ domain: 'early-computing', basis: reply.basis }),
+    '★ K10: the press posts the domain and the PREVIEW\'s basis, nothing else', calls[1] && calls[1].init && calls[1].init.body);
+  ok(flow.state.phase === 'done' && flow.state.outcome.added === 2, 'K10: the outcome lands');
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
