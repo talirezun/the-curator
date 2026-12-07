@@ -394,7 +394,11 @@ async function selectAndAsk(conn) {
       return { x0, x1, y0, y1, ok: inside && [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].every(([x, y]) => onCanvas(x, y)) };
     });
     const emptyPage = () => sp.evaluate(() => { const s = window.__stage; const d = s.debug(); const sp2 = document.querySelector('.cst-space').getBoundingClientRect(); const L = s.pageList();
-      for (let y = 220; y < sp2.height - 160; y += 19) for (let x = 140; x < sp2.width - 330; x += 23) { let far = true; for (let g = 0; g < L.length && far; g++) { const p = d.nav.screen(L[g]); if (p && Math.abs(p[0] - x) < 22 && Math.abs(p[1] - y) < 22) far = false; } if (!far) continue; const e = document.elementFromPoint(sp2.left + x, sp2.top + y); if (e && e.classList.contains('cst-canvas')) return [sp2.left + x, sp2.top + y]; } return null; });
+      const boxes = d.nav.labels.map((l) => l.box);
+      for (let y = 220; y < sp2.height - 160; y += 19) for (let x = 140; x < sp2.width - 330; x += 23) { let far = true; for (let g = 0; g < L.length && far; g++) { const p = d.nav.screen(L[g]); if (p && Math.abs(p[0] - x) < 22 && Math.abs(p[1] - y) < 22) far = false; }
+        // a title's box picks its page too (stage.js pickAt): an "empty" point is outside every drawn title
+        for (const b of boxes) if (far && x >= b[0] - 6 && x <= b[0] + b[2] + 6 && y >= b[1] - 6 && y <= b[1] + b[3] + 6) far = false;
+        if (!far) continue; const e = document.elementFromPoint(sp2.left + x, sp2.top + y); if (e && e.classList.contains('cst-canvas')) return [sp2.left + x, sp2.top + y]; } return null; });
 
     // the tool bar in BOTH themes (owner 2026-12-06: "select and move buttons are broken in the
     // light mode"): every word on its own background ≥ 4.5:1, the pressed segment ≥ 3:1 against
@@ -777,10 +781,15 @@ async function askChrome(conn) {
       const hit = document.elementFromPoint(cx, cy);
       return { found: true, ok: !!hit && (hit === e || e.contains(hit)), cy: Math.round(cy), vh: innerHeight };
     }, sel);
-    const box = await sp.evaluate(() => { const p = document.querySelector('.cst-layers'); const r = p.getBoundingClientRect(); const s0 = document.querySelector('.cst-space').getBoundingClientRect(); return { bottom: Math.round(r.bottom), spaceBottom: Math.round(s0.bottom), vh: innerHeight, scrolls: p.scrollHeight > p.clientHeight + 1, on: [...p.querySelectorAll('[data-cst-layer][aria-checked="true"]')].map((b) => b.dataset.cstLayer) }; });
+    const box = await sp.evaluate(() => { const p = document.querySelector('.cst-layers'); const r = p.getBoundingClientRect(); const s0 = document.querySelector('.cst-space').getBoundingClientRect(); return { bottom: Math.round(r.bottom), spaceBottom: Math.round(s0.bottom), vh: innerHeight, scrolls: p.scrollHeight > p.clientHeight + 1, body: (() => { const b = p.querySelector('.cst-ly-body'); return b ? { sh: b.scrollHeight, ch: b.clientHeight, overflowY: getComputedStyle(b).overflowY } : null; })(), legendTop: (() => { const l = document.querySelector('.cst-legend'); return l && !l.hidden ? Math.round(l.getBoundingClientRect().top) : null; })(), on: [...p.querySelectorAll('[data-cst-layer][aria-checked="true"]')].map((b) => b.dataset.cstLayer) }; });
     const lastSwitch = await reach('.cst-layers [data-cst-layer]');
     const foot = await reach('.cst-layers .cst-ly-foot');
-    step('★ the Layers panel with every expanding layer on (' + box.on.join(', ') + ') stays inside the stage at 500 × 800 and scrolls inside', box.bottom <= box.spaceBottom && box.bottom <= box.vh && box.scrolls && box.on.includes('recent'), box);
+    // RETIRED (integration): "… stays inside the stage at 500 × 800 and scrolls inside" read the PANEL's own scrollHeight —
+    // since Amendment 7 (K) the panel never scrolls (overflow hidden), its BODY does, and with 28 px rows every layer fits
+    // 500 × 800 unscrolled (red on f7f887c2 before this integration). The body scrolling when it does not fit is
+    // e2e-constellation k7's (1440 × 640); here: inside the stage, above the legend, and the body either whole or scrolling.
+    const bodyOk = !!box.body && (box.body.sh <= box.body.ch + 1 || box.body.overflowY === 'auto');
+    step('★ the Layers panel with every expanding layer on (' + box.on.join(', ') + ') stays inside the stage at 500 × 800, ends above the legend, and its body is whole or scrolls inside', box.bottom <= box.spaceBottom && box.bottom <= box.vh && (box.legendTop == null || box.bottom <= box.legendTop + 1) && !box.scrolls && bodyOk && box.on.includes('recent'), box);
     step('★ its last switch and its foot can be reached: scrolled into view, the point at their centre is theirs', lastSwitch.ok && foot.ok, { lastSwitch, foot });
     await S.shot('ask-i-layers-short');
     await sp.close();
