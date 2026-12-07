@@ -7488,7 +7488,7 @@ function reaskRowPriceText(provider, entry) {
     { offerable: state.offerable, availableProviders: state.availableProviders }));
   if (range === 'free') return 'free';
   if (!range || typeof range !== 'object') return 'price not published';
-  try { return costText({ low: range.low, high: range.high }) + ' an answer'; } catch { return 'price not published'; }
+  try { return costText({ low: range.low, high: range.high, exact: true }) + ' an answer'; } catch { return 'price not published'; }
 }
 
 /**
