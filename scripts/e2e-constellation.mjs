@@ -954,6 +954,8 @@ try {
     const lyOpen = () => page.evaluate(() => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; });
     const badgesNow = () => page.evaluate(() => [...document.querySelectorAll('#chat-map .cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.n, Math.round(r.left), Math.round(r.top)].join(':'); }).join('|'));
     const nBadges = await badgesNow();
+    const chromeNow = () => page.evaluate(() => { const r = (sel) => { const e = document.querySelector(sel); if (!e || e.hidden) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)].join(','); }; return { head: r('#chat-map .chp-map-head'), nav: r('#chat-map .cst-nav'), legend: r('#chat-map .cst-legend'), inset: r('#chat-map .cst-inset'), rows: document.querySelectorAll('#chat-map .cst-lg-row').length }; });
+    const chrome0 = await chromeNow();
     await press('#chat-map .cst-tools [data-cst-act="layers"]');
     await until('the Layers panel', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; }, null, 5000).catch(() => {});
     const lyText = await page.evaluate(() => ((document.querySelector('#chat-map .cst-layers') || {}).innerText || '').replace(/\s+/g, ' '));
@@ -972,7 +974,7 @@ try {
     const evText = await page.evaluate(() => ((document.querySelector('#chat-map .cst-layers') || {}).innerText || '').replace(/\s+/g, ' '));
     await press('#chat-map .cst-tools [data-cst-act="layers"]');
     await delay(700);
-    step('★ l2 (in Ask): Everything keeps every number in the same place (Research → Everything, panel closed)', nBadges.length > 0 && (await badgesNow()) === nBadges, nBadges.slice(0, 120) + ' → ' + (await badgesNow()).slice(0, 120));
+    step('★ l2 (in Ask): Everything keeps every number in the same place (Research → Everything, panel closed)', nBadges.length > 0 && (await badgesNow()) === nBadges, nBadges.slice(0, 120) + ' → ' + (await badgesNow()).slice(0, 120) + ' | chrome ' + JSON.stringify(chrome0) + ' → ' + JSON.stringify(await chromeNow()));
     step('★ D × E: the Everything view\'s counts come from the real facts route (Added recently\'s chip "Select the N pages", the undated line in the foot)', /Select the \d+ pages?/.test(await page.evaluate(() => { const c = document.querySelector('#chat-map [data-cst-row="recent"] .cst-ly-chip'); return c ? c.getAttribute('aria-label') : ''; })) && !/Reading the pages/.test(evText), evText.slice(0, 300));
     // l3: the whole brain with Added recently on (Everything carries it): a count under each domain's name
     // (as the mockup: the answer leaves the map with "Clear the map", the camera at the whole brain)
