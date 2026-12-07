@@ -234,7 +234,7 @@ section('§1  THE CLASS GUARD — no view hand-rolls a header');
     // the eyebrow+title PREFIX, which is what "comes from the component"
     // actually claims; test-next-view-header.js §8 pins the exact call shape.
     /renderViewHeader\(\{ eyebrow: 'ask your wiki', title: 'Chat',/.test(SRC['chat.js'])
-    && /renderViewHeader\(\{ variant: 'sidebar', title: 'Chat' \}\)/.test(SRC['chat.js']));
+    && /renderViewHeader\(\{ variant: 'sidebar', title: 'Ask' \}\)/.test(SRC['chat.js']));
   // CONTROL: the inverted assertion can still go red — proven on a copy that
   // restores the exact original two lines.
   ok('CONTROL: the inverted assertion FIRES if the old shape is put back',

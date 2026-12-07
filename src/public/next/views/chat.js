@@ -3978,8 +3978,8 @@ function renderSidebar(token) {
   // another flex item and the spacing is unchanged — the same arrangement
   // views/ingest.js already ships.
   setSidebar(
-    renderViewHeader({ variant: 'sidebar', title: 'Chat' }) +
-    '<button class="btn btn-primary chat-new-btn" id="chat-new-btn">' + icon('plus', 14) + ' New chat</button>' +
+    renderViewHeader({ variant: 'sidebar', title: 'Ask' }) +
+    '<button class="btn btn-primary chat-new-btn" id="chat-new-btn">' + icon('plus', 14) + ' New question</button>' +
     (state.domains.length > 0
       // ── THIS FIELD IS A FILTER, AND IT HAD TO STOP LOOKING LIKE A COMPOSER ─
       // REPORTED: a power user typed a question into this box three times —
