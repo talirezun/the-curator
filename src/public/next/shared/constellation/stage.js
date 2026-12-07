@@ -810,8 +810,11 @@ export async function mountStage(el, o) {
       const tall = o.y1 - o.y0 > h * 0.3;
       if (tall && o.x0 <= 24 && o.x1 < w * 0.5) left = Math.max(left, o.x1 + 10);        // a side panel (Connect's list, full screen's Sources)
       else if (tall && o.x1 >= w - 24 && o.x0 > w * 0.5) right = Math.min(right, o.x0 - 10);
-      else if (o.y0 <= 24) top = Math.max(top, o.y1 + 10);
-      else if (o.y1 >= h - 24) bottom = Math.min(bottom, o.y0 - 10);
+      // a panel that does not touch an edge still bands its half: in a short
+      // split stage (1280×800) the inset sits ABOVE the wrapped legend, 44 px
+      // clear of the bottom, and a tight fit put a quoted page under it
+      else if (o.y0 <= 24 || o.y1 < h * 0.4) top = Math.max(top, o.y1 + 10);
+      else if (o.y1 >= h - 24 || o.y0 > h * 0.6) bottom = Math.min(bottom, o.y0 - 10);
     }
     // the breadcrumb bar sits under the head band: the free area starts below it
     if (!navEl.hidden) { const s0 = space.getBoundingClientRect(); const r = navEl.getBoundingClientRect(); if (r.height) top = Math.max(top, r.bottom - s0.top + 10); }
