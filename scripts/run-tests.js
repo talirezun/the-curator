@@ -492,7 +492,8 @@ const OFFLINE = [
   // ── end package D ──
   // ── packages E (stage) and F (Ask): listed by D; the files land with E and F ──
   'test-constellation-select.js', // CN-24 (E): the lasso hit-test with the visibility rule (behind the camera, below dust), set operations, per-domain counts, the undo stack.
-  'test-constellation-layers.js', // CN-25 (E): layer definitions, Research / Everything / viewOf, the flag bit layout (a toggle changes only its bit), legend entries for every drawn mark, per-zoom defaults, the most-linked rule.
+  'test-constellation-layers.js', // CN-25 (E): layer definitions, Research / Everything / viewOf, the flag bit layout (a toggle changes only its bit), legend entries for every drawn mark, per-zoom defaults, the most-linked rule. Amendment 7 (J): the page-type keys, PINNED vs ALWAYS, isFaint (the shader's rule), onlyType, stateWords, scope counts.
+  'test-constellation-layers-panel.js', // Amendment 7 (K): the Layers panel's HTML in BOTH modes (pageParityFaults over the REAL layersPanelHtml); moved from test-constellation-layers.js §8.
   'test-map-selection-model.js',  // CN-24 (F): chip words, truthLine(plan), suggestions, the button label, price from the plan (not the typical range), outside notes in Simple and Pro.
   'test-map-keep.js',             // CN-26 (F): the Keep menu (both shapes priced), outcome words, Copy as Markdown.
   // ── Amendment 6, the Ask answer redesign (packages G, H, I) ──

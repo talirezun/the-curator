@@ -717,7 +717,9 @@ router.post('/ui-detail', (req, res) => {
 //   POST /api/config/constellation, body a NON-EMPTY subset of
 //        {"mode":"auto"|"full"|"light"|"off", "mapOpen":bool, "tier":"full"|"light"|"still"|null,
 //         "layers": LayersState|null}  (CN-25: config.js validateLayersState; unknown
-//        layer keys dropped, a missing or mistyped one refused)
+//        layer keys dropped, a missing or mistyped one refused; Amendment 7's four
+//        page-type keys summaries/entities/concepts/others are OPTIONAL booleans,
+//        absent = on, kept only when present)
 //        → 200 {settings} | 400 {"code":"invalid-constellation-setting"}
 //        | 409 {"code":"config_unreadable"} when the settings file is damaged.
 //

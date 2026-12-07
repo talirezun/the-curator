@@ -14,14 +14,11 @@
  *   §5  T11 the legend: every DRAWN mark has its line, nothing undrawn has one
  *   §6  per-zoom defaults: the four zooms, the title budget, the count line
  *   §7  the words: the panel, the head line's view, the domain counts
- *   §8  the Layers panel in BOTH modes (pageParityFaults over the REAL
- *       layersPanelHtml): every switch, count, refusal and the locked
- *       "Always shown" row are in Simple; Pro only ADDS where the data comes from
+ *   (the Layers panel's own suite is test-constellation-layers-panel.js,
+ *   package K's from Amendment 7 on)
  */
 import * as L from '../src/public/next/shared/constellation/layers.js';
 import * as W from '../src/public/next/shared/constellation/model.js';
-import { layersPanelHtml } from '../src/public/next/shared/constellation/layers-panel.js';
-import { pageParityFaults, parseHtml, textOf } from './test-helpers/pro-guard.js';
 
 let passed = 0; let failed = 0;
 function ok(cond, name, detail) {
@@ -37,7 +34,6 @@ console.log('§1 the two views');
   const n = L.normalizeLayers({ on: { titles: 'yes', links: 'some', recent: 'year', bogus: 1, orphans: true } });
   ok(n.titles === true && n.links === 'answer' && n.recent === 'off' && n.orphans === true && !('bogus' in n), 'wrong values take Research\'s, unknown keys are dropped', n);
   ok(JSON.stringify(Object.keys(L.layersState(L.EVERYTHING))) === '["on"]', 'the stored shape is { on: { … } } (the view is derived, never stored)');
-  ok(L.layersOnCount(L.RESEARCH) === 0 && L.layersOnCount({ ...L.RESEARCH, recent: 'week' }) === 1, '"Layers · 1 on" counts switches beyond Research');
   ok(L.RESEARCH.read === true && L.RESEARCH.links === 'answer' && L.RESEARCH.earlier === false && L.RESEARCH.types === false, 'Research: the answer, its links, read pages; no extra marks');
 }
 
@@ -53,13 +49,13 @@ console.log('§2 T10 one mask, each toggle its own bits');
   };
   let isolated = 0; const bad = [];
   for (const base of [L.RESEARCH, L.EVERYTHING]) {
-    for (const k of L.LAYER_KEYS) {
+    for (const k of L.ALL_KEYS) {
       const a = L.maskOf(base); const b = L.maskOf(toggled(base, k));
       const diff = Object.keys(L.BIT).filter((nm) => L.hasBit(a, nm) !== L.hasBit(b, nm));
       if (diff.every((d) => L.LAYER_BITS[k].includes(d))) isolated++; else bad.push({ k, diff });
     }
   }
-  ok(isolated === L.LAYER_KEYS.length * 2, '★ T10: every toggle in both views changes only its own bits (' + isolated + '/' + L.LAYER_KEYS.length * 2 + ')', bad);
+  ok(isolated === L.ALL_KEYS.length * 2, '★ T10: every toggle in both views, the four page types included, changes only its own bits (' + isolated + '/' + L.ALL_KEYS.length * 2 + ')', bad);
   ok(L.maskOf({ ...L.RESEARCH, recent: 'month' }) !== L.maskOf({ ...L.RESEARCH, recent: 'week' }) && L.hasBit(L.maskOf({ ...L.RESEARCH, recent: 'month' }), 'recentMonth'), 'this week and this month are two bits');
   ok(L.hasBit(5, 'quoted') && L.hasBit(5, 'read') && !L.hasBit(5, 'selected'), 'hasBit reads a float bit field exactly');
   ok(L.kindCode('entity') === 0 && L.kindCode('concept') === 1 && L.kindCode('summary') === 2 && L.kindCode('x') === 3, 'the kind (shape) code');
@@ -109,28 +105,130 @@ console.log('§7 the words');
   ok(W.viewSaid('research') === '' && W.viewSaid('everything') === 'Everything view' && W.viewSaid('custom') === 'Custom layers', 'a non-default view is said in the head line');
   ok(W.domainCounts({ pages: 900, recent: 'week', added: 6 }) === '900 pages · ✓ 6 added this week' && W.domainCounts({ pages: 500, recent: 'week', added: 0 }) === '500 pages · none added this week', 'the counts under a domain name (l2, l3)');
   ok(W.recentNote(212) === 'From each page’s “created” date · 212 pages have no date and are not marked', 'Added recently says how many pages have no date (l3)');
-  ok(W.layersOn(1) === 'Layers · 1 on' && W.layersOn(0) === 'Layers', '"Layers · 1 on" (l3)');
-  ok(L.LAYER_KEYS.every((k) => W.LAYER_WORDS[k] && W.LAYER_WORDS[k].name && W.LAYER_WORDS[k].line && W.LAYER_WORDS[k].source), 'every layer has a name, a line and (Pro) its source');
+  ok(L.ALL_KEYS.every((k) => W.LAYER_WORDS[k] && W.LAYER_WORDS[k].name && typeof W.LAYER_WORDS[k].phrase === 'string' && W.LAYER_WORDS[k].source === W.LAYER_TIPS[k]), 'every layer row has a name, its phrase (or none) and its ⓘ sentence (MAP-7, MAP-9)');
   ok(!/preset/i.test(JSON.stringify(W.LAYERS)) && W.LAYERS.research === 'Research view' && W.LAYERS.everything === 'Everything view', 'the word "preset" is never on screen');
 }
 
-console.log('§8 the Layers panel in both modes');
+console.log('§8 Amendment 7: the page-type keys (optional, absent = on)');
 {
-  const counts = { read: 26, earlier: 1, mostLinked: 12, orphans: 37, recentWeek: 14, recentMonth: 40 };
-  for (const [name, on, facts] of [['Research', L.RESEARCH, { state: 'idle', undated: 0 }], ['Everything', L.EVERYTHING, { state: 'ready', undated: 212 }], ['Everything, facts failed', L.EVERYTHING, { state: 'failed', undated: 0 }], ['Custom', { ...L.RESEARCH, recent: 'month', orphans: true }, { state: 'ready', undated: 3 }]]) {
-    const simple = layersPanelHtml({ on, counts, facts, pro: false });
-    const pro = layersPanelHtml({ on, counts, facts, pro: true });
-    const faults = pageParityFaults({ simpleTabs: { layers: simple }, proTabs: { layers: pro } });
-    ok(faults.length === 0, '★ ' + name + ': Pro\'s panel holds nothing never-hide that Simple lacks', faults);
-    const t = textOf(parseHtml(simple));
-    ok(t.includes(W.LAYERS.always) && t.includes(W.LAYERS.alwaysLine) && /aria-checked="true"[^>]*disabled/.test(simple.replace(/\n/g, '')), name + ': the locked "Always shown" row is drawn (never-hide)');
-    ok(L.LAYER_KEYS.filter((k) => k !== 'links').every((k) => simple.includes('data-cst-layer="' + k + '"')), name + ': every switch is in Simple');
-    ok(!simple.includes('cst-ly-source') && pro.includes('cst-ly-source'), name + ': Pro adds the data sources, Simple does not draw them');
+  const old9 = { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' };
+  const n = L.normalizeLayers({ on: old9 });
+  ok(L.TYPE_KEYS.every((k) => n[k] === true), 'an old-shape state (nine keys) reads every type as on', n);
+  ok(L.viewOf(old9) === 'research' && L.viewOf({ ...L.EVERYTHING, summaries: undefined }) === 'everything', 'an old-shape state keeps its view');
+  for (const k of L.TYPE_KEYS) ok(L.viewOf({ ...L.RESEARCH, [k]: false }) === 'custom' && L.viewOf({ ...L.EVERYTHING, [k]: false }) === 'custom', 'viewOf: "' + k + '" off is Custom (from Research and from Everything)');
+  ok(L.TYPE_KEYS.every((k) => L.RESEARCH[k] === true && L.EVERYTHING[k] === true), 'Research and Everything both set every type on');
+  ok(L.normalizeLayers({ on: { ...old9, concepts: 'no', entities: false } }).concepts === true && L.normalizeLayers({ on: { ...old9, entities: false } }).entities === false, 'a mistyped type key reads as on; false stays false');
+  ok(JSON.stringify(Object.keys(L.layersState(L.RESEARCH).on)) === JSON.stringify(['titles', 'read', 'earlier', 'domains', 'types', 'mostLinked', 'orphans', 'links', 'recent', 'summaries', 'entities', 'concepts', 'others']), 'the stored `on` holds the nine keys and the four types (`types` stays the Shapes row on disk)');
+  ok(L.RESEARCH.types === false && L.onlyType(L.RESEARCH, 'concept').types === false, 'MAP-3: Shapes never switches itself on (not by Research, not by "Only")');
+}
+
+console.log('§9 Amendment 7: the kind bits, "Only", one uniform');
+{
+  ok(L.BIT.kindOff0 === 12 && L.BIT.kindOff1 === 13 && L.BIT.kindOff2 === 14 && L.BIT.kindOff3 === 15 && L.BIT.focused === 16, 'kindOff0..3 are bits 12–15, focused is 16 (§2.2)');
+  ok(Math.max(...Object.values(L.BIT)) < 24, 'every bit stays below 2^24 (a float attribute holds it exactly)');
+  for (const [t, kind] of Object.entries(L.KIND_OF_TYPE)) {
+    const m = L.maskOf({ ...L.RESEARCH, [t]: false });
+    ok(L.hasBit(m, 'kindOff' + L.kindCode(kind)) && !L.hasBit(L.maskOf(L.RESEARCH), 'kindOff' + L.kindCode(kind)), 'maskOf: "' + t + '" off sets kindOff' + L.kindCode(kind) + ' (its kind code), on clears it');
   }
-  const everything = textOf(parseHtml(layersPanelHtml({ on: L.EVERYTHING, counts, facts: { state: 'ready', undated: 212 }, pro: false })));
-  ok(everything.includes('12 in view') && everything.includes('14 this week') && everything.includes(W.recentNote(212)) && everything.includes(W.helperLayer(14)), 'the counts, the undated note and "Select the 14 pages" are in Simple (l1, l3)');
-  ok(textOf(parseHtml(layersPanelHtml({ on: L.EVERYTHING, counts, facts: { state: 'failed', undated: 0 }, pro: false }))).includes(W.LAYERS.noFacts), 'a failed read of the facts is SAID, in Simple');
-  ok(layersPanelHtml({ on: { ...L.RESEARCH, types: true }, counts, pro: false }).includes('data-kit-seg="custom"') && !layersPanelHtml({ on: L.RESEARCH, counts, pro: false }).includes('data-kit-seg="custom"'), '"Custom" appears only when a switch differs');
+  for (const kind of ['summary', 'entity', 'concept', 'other']) {
+    const o = L.onlyType(L.EVERYTHING, kind);
+    const t = L.TYPE_OF_KIND[kind];
+    ok(L.TYPE_KEYS.every((k) => o[k] === (k === t)) && L.LAYER_KEYS.every((k) => o[k] === L.EVERYTHING[k]), '"Only" ' + kind + ': that type on, the other three off (others included), every other layer unchanged');
+    // a toggle and Only change the ONE mask uniform: the mask is all that differs
+    const diff = Object.keys(L.BIT).filter((nm) => L.hasBit(L.maskOf(L.EVERYTHING), nm) !== L.hasBit(L.maskOf(o), nm));
+    ok(diff.every((nm) => /^kindOff\d$/.test(nm)) && diff.length === 3, '"Only" ' + kind + ' changes only kind bits of the mask (' + diff.join(',') + ')');
+  }
+  ok(L.onlyType(L.RESEARCH, 'concepts').concepts === true && L.onlyType(L.RESEARCH, 'concepts').entities === false, '"Only" takes a type key or a kind');
+}
+
+console.log('§10 Amendment 7: never-hide — PINNED, not ALWAYS; the faint rule');
+{
+  const allOff = L.maskOf({ ...L.RESEARCH, summaries: false, entities: false, concepts: false, others: false });
+  const onlyC = L.maskOf(L.onlyType(L.RESEARCH, 'concept'));
+  ok(!L.PINNED.includes('muchLinked') && L.ALWAYS.includes('muchLinked'), 'PINNED is its own set: ALWAYS holds muchLinked, PINNED does not');
+  // ★ mutation PINNED → ALWAYS: a much-linked entity would stay full strength under "Concepts only"
+  ok(L.isFaint(L.bit('muchLinked'), 'entity', 0, onlyC) === true, '★ a much-linked page of a faint type IS faint (PINNED → ALWAYS must be red)');
+  ok(L.isFaint(L.bit('mostLinked') + L.bit('read') + L.bit('earlier') + L.bit('orphan') + L.bit('recentWeek'), 'summary', 0, onlyC) === true, 'a layer mark does not pin a page (read, earlier, most linked, orphan, recent)');
+  for (const k of ['quoted', 'selected', 'titleOnly', 'newPage', 'focused']) ok(L.PINNED.includes(k) && L.isFaint(L.bit(k), 'entity', 0, allOff) === false, '★ ' + k + ' stays full strength with every type off');
+  ok(L.isFaint(L.bit('focused'), 'summary', 0, onlyC) === false && L.isFaint(0, 'summary', 0, onlyC) === true, '★ the focused bit pins the page whose card is open (the focused bit dropped must be red)');
+  ok(L.isFaint(0, 'entity', 1, allOff) === false && L.isFaint(0, 'entity', 0.5, onlyC) === false, '★ lit > 0 (the answer\'s shape: via pages, Connect\'s steps) pins (lit ignored must be red)');
+  ok(L.isFaint(0, 'concept', 0, onlyC) === false && L.isFaint(0, 1, 0, onlyC) === false, 'a bright type is never faint (kind as a name or a code)');
+  ok(L.isFaint(0, 'other', 0, L.maskOf({ ...L.RESEARCH, others: false })) === true && L.isFaint(0, 'other', 0, L.maskOf(L.RESEARCH)) === false, 'other pages follow the Other pages switch');
+  // DUMB CROSS-CHECK: the shader's float arithmetic (floor / mod) over random flags and masks
+  let seed = 11; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const bitOf = (v, b) => Math.floor(v / b) % 2;
+  const shader = (flags, kind, litBit, mask) => {
+    const koff = bitOf(mask, kind < 0.5 ? 4096 : kind < 1.5 ? 8192 : kind < 2.5 ? 16384 : 32768);
+    let pin = 0; for (const b of [1, 2, 256, 512, 65536]) pin = Math.max(pin, bitOf(flags, b));
+    pin = Math.max(pin, litBit);
+    return koff > 0.5 && pin < 0.5;
+  };
+  let agree = 0; const bad = [];
+  for (let i = 0; i < 5000; i++) {
+    const flags = Math.floor(rnd() * 2 ** 18); const kind = Math.floor(rnd() * 4); const lit = rnd() < 0.2 ? 1 : 0;
+    const on = { ...L.RESEARCH }; for (const k of L.TYPE_KEYS) on[k] = rnd() < 0.5;
+    const m = L.maskOf(on);
+    const flagsNoLit = flags - (L.hasBit(flags, 'answerLit') ? L.bit('answerLit') : 0);
+    if (L.isFaint(flagsNoLit, kind, lit, m) === shader(flagsNoLit, kind, lit, m)) agree++; else bad.push({ flags, kind, lit, m });
+  }
+  ok(agree === 5000, '★ isFaint agrees with the shader\'s floor/mod arithmetic on 5,000 random pages (' + agree + ')', bad.slice(0, 3));
+}
+
+console.log('§11 Amendment 7: the state words (ONE source)');
+{
+  const S = (on, o) => L.stateWords(on, o);
+  ok(S(L.RESEARCH).button === 'Layers · Research' && S(L.RESEARCH).head === '' && S(L.EVERYTHING).button === 'Layers · Everything', 'Research and Everything name themselves; the head says nothing at Research');
+  const c = S(L.onlyType(L.RESEARCH, 'concept'));
+  ok(c.key === 'only' && c.label === 'Concepts only' && c.button === 'Layers · Concepts only' && c.head === 'Concepts only' && c.tabLine === 'Concepts only: the other types are faint.' && c.legend === 'bright = concepts · other pages faint', 'm4: "Concepts only" on the button, the head, the tab line and the legend', c);
+  ok(S({ ...L.onlyType(L.RESEARCH, 'concept'), orphans: true }).key === 'only', '"Only" names the state whatever the other layers');
+  const all = S({ ...L.RESEARCH, summaries: false, entities: false, concepts: false, others: false });
+  ok(all.key === 'custom' && all.allFaint && all.tabLine === 'All page types are faint.' && all.button === 'Layers · Custom', 'every type off is allowed: "All page types are faint" (owner)', all);
+  ok(S({ ...L.RESEARCH, entities: false }).key === 'custom' && S({ ...L.RESEARCH, orphans: true }).key === 'custom' && S({ ...L.RESEARCH, orphans: true }).legend === null, 'two types bright is Custom; Custom with every type bright has no filter entry');
+  ok(S({ ...L.RESEARCH, others: false }).key === 'research' && S({ ...L.RESEARCH, others: false }, { hasOthers: true }).key === 'custom', '`others` counts only when the brain has other pages');
+  ok(S(L.onlyType(L.RESEARCH, 'other'), { hasOthers: true }).label === 'Other pages only', '"Other pages only"');
+  ok(!('layersOnCount' in L) && !('layersOn' in W), '"Layers · 1 on" retired: no count on the button (MAP-14)');
+}
+
+console.log('§12 Amendment 7: the legend\'s quoted entry, the domain label');
+{
+  const q = W.legend({ view: 'answer', quoted: 1 }).find((e) => e.key === 'quoted');
+  ok(/always shown/.test(q.text) && /always shown/.test(q.short) && /same numbers as Sources/.test(q.text), '★ the quoted entry says "always shown" in full AND in its narrow-stage short form (the short "quoted" must be red)', q);
+  ok(W.domainCounts({ pages: 240, bright: { count: 61, kind: 'concept' } }) === '61 concepts of 240 pages', 'm4: "61 concepts of 240 pages"');
+  ok(W.domainCounts({ pages: 240, bright: { count: 1, kind: 'entity' } }) === '1 entity of 240 pages' && W.domainCounts({ pages: 240, bright: { count: 0 } }) === 'none of 240 pages bright' && W.domainCounts({ pages: 240, bright: { count: 179 } }) === '179 of 240 pages bright', 'one type, a mix, none bright');
+  ok(W.domainCounts({ pages: 240, bright: { count: 61, kind: 'concept' }, recent: 'week', added: 6 }) === '61 concepts of 240 pages · ✓ 6 added this week' && W.domainCounts({ pages: 900, recent: 'week', added: 6 }) === '900 pages · ✓ 6 added this week', 'the filter and Added recently together; no filter: as before');
+  ok(L.countsShown(L.onlyType(L.RESEARCH, 'concept'), 'answer') && !L.countsShown(L.RESEARCH, 'answer') && !L.countsShown({ ...L.onlyType(L.RESEARCH, 'concept'), domains: false }, 'answer'), 'a type filter puts its count under the domain name in every view (with Domains on)');
+  ok(L.LEGEND_LINE2.includes('faint') && L.LEGEND_LINE2.includes('types') && !L.LEGEND_LINE2.includes('earlier') && !L.LEGEND_LINE2.includes('selected'), 'line 2 holds the type and map layers; line 1 the answer and its layers');
+  ok(L.legendEntries({ faint: 'bright = concepts · other pages faint' })[0].text === 'bright = concepts · other pages faint', 'the faint entry says the stateWords legend');
+  ok(W.screenWordFaults(W.allScreenWords().join(' \n ')).length === 0, 'no MAP word says Constellation, Flat, hub or dimmed', W.screenWordFaults(W.allScreenWords().join(' \n ')));
+  ok(W.layersFoot('Early Computing') === 'Counts for Early Computing · remembered here' && W.layersFoot(null) === 'Counts for your whole brain · remembered here' && W.undatedLine(12) === '12 pages have no date and are not marked' && W.chipLabel(42) === 'Select the 42 pages', 'the foot, the undated line, the chip (m2, m6)');
+}
+
+console.log('§13 Amendment 7 MAP-6: scope counts (and their cost at 20,000 pages)');
+{
+  // a world: 3 domains; kinds by g % 4; a few marks
+  const N = 20000; const dom = new Uint16Array(N); const kc = new Uint8Array(N);
+  for (let g = 0; g < N; g++) { dom[g] = g < 9000 ? 0 : g < 15000 ? 1 : 2; kc[g] = g % 4; }
+  const sets = { read: [1, 2, 3, 9001, 9002], earlier: [5, 6], mostLinked: new Set([10, 11, 12, 15003]), orphans: new Set([4, 8, 9004, 15000]), recentWeek: new Set([16000, 16001]), recentMonth: null };
+  const mask = L.maskOf(L.onlyType(L.RESEARCH, 'concept'));
+  const flags = new Float32Array(N); flags[2] = L.bit('selected');
+  const faint = (g) => L.isFaint(flags[g], kc[g], 0, mask);
+  const c = L.scopeCounts({ N, dom, kindCode: kc, scope: 0, faint, sets });
+  // the dumb count
+  const dumb = (gs) => (gs == null ? null : [...gs].filter((g) => dom[g] === 0 && !(kc[g] !== 1 && !(g === 2))).length);
+  ok(c.read === dumb(sets.read) && c.earlier === dumb(sets.earlier) && c.mostLinked === dumb(sets.mostLinked) && c.orphans === dumb(sets.orphans) && c.recentWeek === 0 && c.recentMonth === null, '★ a selecting count = in scope AND not faint (a dumb cross-check), null where not known', { c, read: dumb(sets.read) });
+  ok(c.read === 2, 'the selected (pinned) entity counts, the faint ones do not (read 1, 2, 3 in scope: 1 concept + 1 selected)', c.read);
+  ok(c.types.entity === 2250 && c.types.concept === 2250 && c.types.summary === 2250 && c.types.other === 2250, 'type counts include faint pages, over the scope only', c.types);
+  const whole = L.scopeCounts({ N, dom, kindCode: kc, scope: null, faint: () => false, sets });
+  ok(whole.types.entity + whole.types.concept + whole.types.summary + whole.types.other === N && whole.read === 5, 'the whole brain: every page');
+  for (const key of ['read', 'earlier', 'mostLinked', 'orphans', 'recentWeek']) {
+    const picked = L.scopePages(sets[key], { N, dom, scope: 0, faint });
+    ok(picked.length === c[key], '★ the "' + key + '" chip selects exactly its count (' + picked.length + ')');
+  }
+  const t0 = process.hrtime.bigint();
+  for (let i = 0; i < 20; i++) L.scopeCounts({ N, dom, kindCode: kc, scope: 1, faint, sets: { ...sets, mostLinked: new Set(Array.from({ length: 500 }, (_, k) => k * 37)) } });
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6 / 20;
+  console.log('    measured: scopeCounts over 20,000 pages = ' + ms.toFixed(2) + ' ms per breadcrumb change / panel draw (never per frame)');
+  ok(ms < 30, 'scope counts at 20,000 pages stay well under a frame budget per breadcrumb change (' + ms.toFixed(2) + ' ms)');
 }
 
 console.log('\n' + '─'.repeat(60) + '\nPassed: ' + passed + '   Failed: ' + failed);

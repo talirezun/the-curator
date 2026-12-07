@@ -83,7 +83,7 @@ import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPer
 import { answerShape, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
 import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
-import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, layersOnCount, maskOf, bit, hasBit, kindCode, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
+import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, stateWords, maskOf, bit, hasBit, kindCode, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
 import { selectCardHtml } from './select-card.js';
 import { layersPanelHtml } from './layers-panel.js';
 import { segmented, wireSegmented } from '../tabs.js';
@@ -253,6 +253,8 @@ export async function mountStage(el, o) {
   const facts = { state: 'idle', byDomain: new Map(), undated: 0 };
   const marks = { most: new Set(), orphan: new Set(), week: new Set(), month: new Set(), titleOnly: [], titleOnlyRefs: [], newKeys: new Set(), placed: new Set(), earlierRefs: [], earlierGis: [] };
   let panelOpen = false;
+  /** Amendment 7 MAP-4: any loaded page of kind 'other' (does not depend on scope). */
+  const hasOthers = () => { for (let g = 0; g < D.N; g++) if (D.kind[g] === 'other') return true; return false; };
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
   const undoKey = isMac ? '⌘Z' : 'Ctrl+Z';
   const proOn = () => { try { return typeof opts.pro === 'function' ? !!opts.pro() : typeof opts.card === 'function' ? !!opts.card() : false; } catch { return false; } };
@@ -1762,7 +1764,9 @@ export async function mountStage(el, o) {
       ? '<span class="cst-selcount" data-cst-selcount role="status">' + esc(W.selectedCount(n)) + '</span>' + (n > 0 ? button({ kind: 'quiet', size: 'sm', label: W.TOOLS.clear, attrs: { 'data-cst-act': 'tool-clear', 'aria-label': W.TOOLS.clearLabel } }) : '')
       : '';
     return '<span class="cst-toolseg">' + seg + '</span>' +
-      button({ kind: 'secondary', size: 'sm', label: W.layersOn(layersOnCount(layers)), attrs: { 'data-cst-act': 'layers', 'aria-expanded': String(panelOpen), 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'L' } }) +
+      // MAP-14: the Layers button NAMES the state in words ("Layers · Concepts only"), no number (layers.js stateWords)
+      // (open: the pressed face, cst-tool-pressed — K styles it violet, never grey)
+      button({ kind: 'secondary', size: 'sm', label: stateWords(layers, { hasOthers: hasOthers() }).button, attrs: { 'data-cst-act': 'layers', 'aria-expanded': String(panelOpen), 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'L' } }).replace('class="btn ', panelOpen ? 'class="btn cst-tool-pressed ' : 'class="btn ') +
       '<span class="cst-zoom">' + button({ kind: 'secondary', size: 'sm', label: '−', attrs: { 'data-cst-act': 'zoom-out', 'aria-label': W.NAV.zoomOut } }) + button({ kind: 'secondary', size: 'sm', label: '+', attrs: { 'data-cst-act': 'zoom-in', 'aria-label': W.NAV.zoomIn } }) + '</span>' +
       (count ? '<span class="cst-selwrap">' + count + '</span>' : '');
   }
@@ -2569,6 +2573,8 @@ export async function mountStage(el, o) {
     get tool() { return tool; },
     setLayers: (state) => applyLayers(state, false),
     get layers() { return layersState(layers); },
+    /** Amendment 7: the loaded layouts hold a page outside the three folders (kind 'other'): the panel draws "Other pages", stateWords counts `others`. */
+    get hasOtherPages() { return hasOthers(); },
     layerCounts: (o) => layerCounts(o),
     get zoomLevel() { return zoomLevel(); },
     cameraState: () => cameraState(),

@@ -14,10 +14,18 @@
  *      `layers`; POST validates it (config.js validateLayersState — the same
  *      validator as a view's), drops unknown layer keys, refuses a missing or
  *      mistyped one, null clears it; a write of the other keys keeps it.
+ *   §4 COMPATIBILITY BOTH WAYS (Amendment 7, MAP-1): the four page-type keys
+ *      are OPTIONAL — an old-shape view (nine keys) passes and comes back
+ *      byte-identical; a new view (with type keys) passes and keeps them; a
+ *      mistyped type key is refused. And the OLD validator (a build before
+ *      Amendment 7, copied verbatim below from e90fd99f's config.js) accepts a
+ *      new view, DROPPING the type keys: an older build re-saving a view loses
+ *      only its type filter (Q3, no migration by design).
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { startHarness } from './test-helpers/pinned-harness.mjs';
+import { validateLayersState } from '../src/brain/config.js';
 
 const H = await startHarness({ mirror: true });
 let pass = 0, fail = 0;
@@ -122,6 +130,51 @@ section('§3 the remembered layers (the setting)');
   ok(p.status === 200 && p.json.layers === null, 'null clears it');
   const cfg2 = JSON.parse(readFileSync(path.join(H.UD, '.curator-config.json'), 'utf8'));
   ok(!('layers' in cfg2.constellation), 'a cleared layers key is not stored');
+}
+
+section('§4 compatibility both ways (Amendment 7: the page-type keys are optional)');
+{
+  // the validator of a build before Amendment 7, VERBATIM (e90fd99f src/brain/config.js)
+  const OLD_BOOL = ['titles', 'read', 'earlier', 'domains', 'types', 'mostLinked', 'orphans'];
+  function oldValidateLayersState(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const on = v.on;
+    if (!on || typeof on !== 'object' || Array.isArray(on)) return null;
+    const own = (k) => (Object.prototype.hasOwnProperty.call(on, k) ? on[k] : undefined);
+    const out = {};
+    for (const k of OLD_BOOL) {
+      if (typeof own(k) !== 'boolean') return null;
+    }
+    const links = own('links');
+    const recent = own('recent');
+    if (typeof links !== 'string' || !['answer', 'all'].includes(links)) return null;
+    if (typeof recent !== 'string' || !['off', 'week', 'month'].includes(recent)) return null;
+    out.titles = own('titles'); out.links = links; out.read = own('read'); out.earlier = own('earlier');
+    out.domains = own('domains'); out.types = own('types'); out.mostLinked = own('mostLinked');
+    out.orphans = own('orphans'); out.recent = recent;
+    return { on: out };
+  }
+  const NEW = { on: { ...LAYERS.on, summaries: false, entities: false, concepts: true, others: false } };
+  // new validator: old shape byte-identical, new shape kept
+  ok(JSON.stringify(validateLayersState(LAYERS)) === JSON.stringify(LAYERS), '★ an old-shape state (nine keys) passes the NEW validator byte-identical (no type key invented)');
+  ok(JSON.stringify(validateLayersState(NEW)) === JSON.stringify(NEW), '★ a new state (with the type keys) passes the new validator, the type keys kept');
+  ok(JSON.stringify(validateLayersState({ on: { ...LAYERS.on, concepts: false } }).on) === JSON.stringify({ ...LAYERS.on, concepts: false }), 'one type key alone is kept (the others absent = on)');
+  ok(validateLayersState({ on: { ...LAYERS.on, concepts: 'no' } }) === null && validateLayersState({ on: { ...LAYERS.on, others: 1 } }) === null, '★ a mistyped type key is refused like the nine');
+  // old validator: accepts the new shape, drops the type keys
+  ok(JSON.stringify(oldValidateLayersState(NEW)) === JSON.stringify(LAYERS), '★ the OLD validator accepts a new state and DROPS the type keys (an older build keeps the view, loses its type filter)');
+  ok(JSON.stringify(oldValidateLayersState(LAYERS)) === JSON.stringify(validateLayersState(LAYERS)), 'old and new agree on the old shape');
+  // over the route: a view with the type keys round-trips; an old view stays nine keys
+  const v9 = view(40); const v13 = view(41, { layers: NEW });
+  const r = await H.put(`/chat/${D}/${ID}/views`, { views: [v9, v13] });
+  ok(r.status === 200, 'PUT a nine-key view and a thirteen-key view → 200', r.text);
+  const got = (await H.get(`/chat/${D}/${ID}`)).json.views;
+  ok(JSON.stringify(got[0].layers) === JSON.stringify(LAYERS) && JSON.stringify(got[1].layers) === JSON.stringify(NEW), '★ GET: the old view as it was (nine keys), the new one with its type filter', JSON.stringify(got.map((v) => v.layers)));
+  const before = readFileSync(path.join(H.DOM, D, 'conversations', `${ID}.json`), 'utf8');
+  const x = await H.put(`/chat/${D}/${ID}/views`, { views: [view(42, { layers: { on: { ...LAYERS.on, concepts: 'only' } } })] });
+  ok(x.status === 400 && x.json.code === 'invalid-views' && readFileSync(path.join(H.DOM, D, 'conversations', `${ID}.json`), 'utf8') === before, '★ a view with a mistyped type key → 400 invalid-views, nothing written', x.text);
+  const p = await H.post('/config/constellation', { layers: NEW });
+  ok(p.status === 200 && JSON.stringify(p.json.layers) === JSON.stringify(NEW), 'the remembered setting keeps the type keys too', p.text);
+  await H.post('/config/constellation', { layers: null });
 }
 
 await H.close();

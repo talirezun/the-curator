@@ -1753,13 +1753,24 @@ export const CONSTELLATION_DEFAULTS = Object.freeze({ mode: 'auto', mapOpen: fal
 
 // ── Layers (CN-25, 2026-12-06): which map layers are on, this computer only ──
 // LayersState = { on: { titles, links: 'answer'|'all', read, earlier, domains,
-// types, mostLinked, orphans, recent: 'off'|'week'|'month' } }. The VIEW
+// types, mostLinked, orphans, recent: 'off'|'week'|'month',
+// [summaries], [entities], [concepts], [others] } }. The VIEW
 // (Research / Everything / Custom) is derived in the browser, never stored.
 // ONE validator: the setting below AND a saved view in a conversation
 // (routes/chat.js PUT …/views) both go through it. Every one of the nine keys
 // is required with its type; keys this build does not know are DROPPED (a newer
 // build's layer never makes an older build refuse the whole state).
+//
+// Amendment 7 (MAP-1, 2026-12-06): the four PAGE-TYPE keys are OPTIONAL
+// booleans — absent reads as on (the browser's normalizeLayers fills them in),
+// present they must be booleans (a mistyped one is refused like the nine), and
+// they are kept only when present, so an old-shape state (nine keys) comes back
+// byte-identical. `types` keeps its on-disk name (it is the Shapes row): saved
+// views sync with conversations, and a build before Amendment 7 REQUIRES the
+// nine keys and DROPS these four — it accepts a new view, and re-saving it
+// there loses only its type filter (no migration, by design).
 const LAYER_BOOL_KEYS = Object.freeze(['titles', 'read', 'earlier', 'domains', 'types', 'mostLinked', 'orphans']);
+const LAYER_TYPE_KEYS = Object.freeze(['summaries', 'entities', 'concepts', 'others']);
 const LAYER_LINKS = Object.freeze(['answer', 'all']);
 const LAYER_RECENT = Object.freeze(['off', 'week', 'month']);
 export function validateLayersState(v) {
@@ -1775,9 +1786,14 @@ export function validateLayersState(v) {
   const recent = own('recent');
   if (typeof links !== 'string' || !LAYER_LINKS.includes(links)) return null;
   if (typeof recent !== 'string' || !LAYER_RECENT.includes(recent)) return null;
+  for (const k of LAYER_TYPE_KEYS) {
+    const t = own(k);
+    if (t !== undefined && typeof t !== 'boolean') return null;
+  }
   out.titles = own('titles'); out.links = links; out.read = own('read'); out.earlier = own('earlier');
   out.domains = own('domains'); out.types = own('types'); out.mostLinked = own('mostLinked');
   out.orphans = own('orphans'); out.recent = recent;
+  for (const k of LAYER_TYPE_KEYS) if (typeof own(k) === 'boolean') out[k] = own(k);
   return { on: out };
 }
 
