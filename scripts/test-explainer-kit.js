@@ -250,8 +250,8 @@ ok(VISUAL_TYPES.join(' ') === 'frame flow meter table steps', 'exactly five visu
   const h = explainerHtml('onboarding.frame');
   const items = h.match(/<li class="xp-node[^"]*"/g) || [];
   ok(/<ol class="xp-nodes" aria-label="How The Curator fits together">/.test(h) && items.length === 3, 'frame: an <ol> of exactly three nodes');
-  const order = ['Second brain', 'Shared Brain', 'Agent memory'].map((n) => h.indexOf('>' + n + '<'));
-  ok(order.every((i, n) => i > 0 && (!n || i > order[n - 1])), '…in the one order: Second brain → Shared Brain → Agent memory');
+  const order = ['Your brain', 'Team’s brain', 'Agents’ brain'].map((n) => h.indexOf('>' + n + '<'));
+  ok(order.every((i, n) => i > 0 && (!n || i > order[n - 1])), '…in the one order: Your brain → Team’s brain → Agents’ brain');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -261,12 +261,12 @@ section('§5  "YOU ARE HERE"');
   const count = (h) => (h.match(/you are here/g) || []).length;
   const hereOf = (h) => ((h.match(/<li class="xp-node is-here" aria-current="true">[\s\S]*?class="xp-node-name">([^<]+)</) || [])[1]);
   ok(count(explainerHtml('onboarding.frame')) === 0, 'no marker where the entry names none (onboarding)');
-  ok(hereOf(explainerHtml('context.page')) === 'Agent memory' && count(explainerHtml('context.page')) === 1, 'the entry\'s own `here` is the default: Context marks Agent memory, once');
-  ok(hereOf(explainerHtml('domains.page')) === 'Second brain', 'Domains marks Second brain');
-  ok(hereOf(explainerHtml('shared.page')) === 'Shared Brain', 'Shared Brain marks Shared Brain');
-  ok(hereOf(explainerHtml('domains.page', { here: 'shared-brain' })) === 'Shared Brain', 'opts.here overrides the entry (a mirror domain page)');
-  ok(hereOf(explainerHtml('onboarding.frame', { here: 'agent-memory' })) === 'Agent memory', '…and can add a marker where the entry has none');
-  ok(hereOf(explainerHtml('domains.page', { here: 'nowhere' })) === 'Second brain', 'an unknown `here` is ignored, never rendered');
+  ok(hereOf(explainerHtml('context.page')) === 'Agents’ brain' && count(explainerHtml('context.page')) === 1, 'the entry\'s own `here` is the default: Context marks Agents’ brain, once');
+  ok(hereOf(explainerHtml('domains.page')) === 'Your brain', 'Domains marks Your brain');
+  ok(hereOf(explainerHtml('shared.page')) === 'Team’s brain', 'Shared Brain marks Team’s brain');
+  ok(hereOf(explainerHtml('domains.page', { here: 'shared-brain' })) === 'Team’s brain', 'opts.here overrides the entry (a mirror domain page)');
+  ok(hereOf(explainerHtml('onboarding.frame', { here: 'agent-memory' })) === 'Agents’ brain', '…and can add a marker where the entry has none');
+  ok(hereOf(explainerHtml('domains.page', { here: 'nowhere' })) === 'Your brain', 'an unknown `here` is ignored, never rendered');
   ok(/<span class="xp-here">you are here<\/span>/.test(explainerHtml('context.page')), '"you are here" is real text, not colour alone');
   ok(FRAME_NODES.join(',') === 'second-brain,shared-brain,agent-memory', 'FRAME_NODES exposes the three ids');
   ok(explainerHtml('context.memory', { here: 'agent-memory' }) === explainerHtml('context.memory'), 'opts.here is inert on an entry without a frame');
@@ -285,7 +285,7 @@ section('§6  explainerMark IS renderInfoMark, WITH THE ENTRY\'S LABEL');
     '…and the panel is the same hidden, in-flow group, now holding the explainer');
   ok(explainerLabel('context.session-start') === 'About what they read', 'explainerLabel gives the ⓘ its name');
   const here = explainerMark('x', 'domains.page', { here: 'shared-brain' });
-  ok(/is-here[\s\S]*?Shared Brain/.test(here.panel), 'opts pass through to the body');
+  ok(/is-here[\s\S]*?Team’s brain/.test(here.panel), 'opts pass through to the body');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

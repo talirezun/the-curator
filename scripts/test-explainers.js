@@ -56,6 +56,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { BRAINS } from '../src/public/next/shared/brains.js';
 import { EXPLAINERS, FRAMING, SCREEN_WORDS } from '../src/public/next/shared/explainers.js';
 import { GLYPHS, VISUAL_TYPES, explainerHtml } from '../src/public/next/shared/explainer.js';
 import { DOCS_LINKS } from '../src/public/next/shared/docs-links.js';
@@ -373,8 +374,11 @@ for (const [k, { file, anchor }] of Object.entries(DOCS_LINKS)) {
 section('§8  THE FRAMING');
 
 ok(FRAMING.nodes.map((n) => n.id).join(' → ') === 'second-brain → shared-brain → agent-memory',
-  'three nodes, always in this order: Second brain → Shared Brain → Agent memory');
-ok(FRAMING.nodes.map((n) => n.name).join('|') === 'Second brain|Shared Brain|Agent memory', '…named as the maintainer decided ("Agent memory" for the node, Context for the page)');
+  'three nodes, always in this order (ids are keys: second-brain, shared-brain, agent-memory)');
+ok(FRAMING.nodes.map((n) => n.name).join('|') === 'Your brain|Team’s brain|Agents’ brain', '…named Your brain · Team’s brain · Agents’ brain (today\'s names, v4.x)');
+ok(FRAMING.nodes.map((n) => n.name).join('|') === [BRAINS.you, BRAINS.team, BRAINS.agents].map((b) => b.name).join('|'), '…and they are brains.js\'s own names, not a copy');
+ok(FRAMING.nodes[0].places === 'Pages · Ask' && FRAMING.nodes[2].places === 'Projects · optional', 'the places are today\'s (Pages · Ask, Projects), not Domains · Chat or Context');
+ok(!/second brain|Shared Brain|Agent memory/i.test(JSON.stringify(FRAMING)), 'FRAMING carries none of the retired diagram words');
 ok(!/optional/.test(FRAMING.nodes[0].places) && /optional/.test(FRAMING.nodes[1].places) && /optional/.test(FRAMING.nodes[2].places),
   'the first node works alone: ② and ③ say optional, ① does not');
 ok(FRAMING.nodes.every((n) => words(n.line) <= 8), 'each node\'s line is ≤ 8 words');
@@ -400,8 +404,8 @@ ok(keys.filter((k) => (EXPLAINERS[k].visual || {}).type === 'frame').every((k) =
   'no STEP ⓘ repeats the frame — a step says where it sits in one word of its lead instead');
 {
   const html = explainerHtml('context.page');
-  ok((html.match(/you are here/g) || []).length === 1 && /is-here[^>]*>[\s\S]*?Agent memory/.test(html),
-    'rendered: Context\'s top ⓘ marks Agent memory "you are here", once');
+  ok((html.match(/you are here/g) || []).length === 1 && /is-here[^>]*>[\s\S]*?Agents’ brain/.test(html),
+    'rendered: Context\'s top ⓘ marks Agents’ brain "you are here", once');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
