@@ -57,6 +57,10 @@ function pinnedOf(m) {
 function leftOutOf(read) {
   if (!read || read.budgetNotable !== true) return null;
   if (isCount(read.leftOutCount) && read.leftOutCount > 0) return { count: read.leftOutCount };
+  // I's record says null when the notice is due but no page can be counted
+  // (budgetNotableReason 'other'): the uncounted words, never a count guessed
+  // from the named list (integration fix)
+  if (Object.prototype.hasOwnProperty.call(read, 'leftOutCount') && read.leftOutCount === null) return { count: null };
   const list = Array.isArray(read.leftOut) ? read.leftOut.filter((x) => x && typeof x.path === 'string' && x.path) : null;
   return { count: list && list.length ? list.length : null };
 }

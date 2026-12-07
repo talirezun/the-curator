@@ -105,6 +105,10 @@ section('§1 readRowModel: the counts, and the left-out fact keyed on budgetNota
   const om = AM.readRowModel(old, READ, 8);
   ok(om.leftOut && om.leftOut.count === null && AM.leftOutLine(om) === 'A page that matched was left out for space',
     'an answer from before I\'s record: the UNCOUNTED words ("A page that matched was left out for space")', AM.leftOutLine(om));
+  // integration: I's record says leftOutCount null (budgetNotableReason 'other') even with a named list — never a count from the list
+  const nul = AM.readRowModel(msg({ read: Object.assign({}, M.read, { budgetNotableReason: 'other', leftOut: [{ path: 'entities/a.md' }, { path: 'entities/b.md' }], leftOutCount: null }) }), READ, 8);
+  ok(nul.leftOut && nul.leftOut.count === null && AM.leftOutLine(nul) === AM.LEFT_OUT_UNCOUNTED,
+    '★ leftOutCount null on a notable answer: the UNCOUNTED words, never "2 pages" from the named list', AM.leftOutLine(nul));
   const limitedOnly = msg({ read: Object.assign({}, M.read, { budgetNotable: false, budgetNotableReason: null, budgetLimited: true, leftOut: [], leftOutCount: 0 }) });
   const lm = AM.readRowModel(limitedOnly, READ, 8);
   ok(lm.leftOut === null && AM.leftOutLine(lm) === '', '★ budgetLimited alone (nearly every answer) says NOTHING — the line is keyed on budgetNotable (v4.5.0 M2)');
