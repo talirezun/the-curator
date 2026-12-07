@@ -15,7 +15,7 @@
  *     card() → bool (Pro's hover card on a numbered page) });
  *   stage.showBrain() · beginAnswer({domain, question, readCount?}) · read(pages) ·
  *   cite(n, ref) · settle({cited}) → { unlinked } · connect(steps | {steps, bridgeAt}) ·
- *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · destroy()
+ *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · refit() · destroy()
  *   pageList() → [{ domain, label, path, title, kind }] — every page on the
  *     map, for Connect's two pickers (no second fetch)
  *   stage.tier ('full'|'light'|'still'|null) · stage.tierReason (plain words)
@@ -798,6 +798,12 @@ export async function mountStage(el, o) {
   /** The free area in stage pixels: bands touching the top or the bottom
    *  (the head, the legend, the inset) are cut off; a margin for the titles. */
   function freeArea() {
+    // the chrome as it will be drawn for THIS view: a fit made before the
+    // first paint of an answer (the map opened on a settled answer, a settle
+    // before its paint) measured a hidden inset and let pages under it
+    // (the breadcrumb is placed under the CURRENT head: a head that changed
+    // height since the last paint moved it)
+    drawLegend(); drawInset(); drawNav();
     const { w, h } = stageRect();
     let top = 16; let bottom = h - 16; let left = 16; let right = w - 16;
     for (const o of obstacles(true)) {
@@ -816,7 +822,9 @@ export async function mountStage(el, o) {
     if (!G || !gs.length) return null;
     const fr = freeArea();
     const titleRoom = 150; // titles sit beside their numbers: keep room for them
-    const box = { x0: fr.x0 + titleRoom, x1: fr.x1 - titleRoom, y0: fr.y0 + 44, y1: fr.y1 - 44 };
+    // above and below: a title may sit under or over its number with a short
+    // leader — 64 px keeps it in the free area now that the fit is TIGHT (D3)
+    const box = { x0: fr.x0 + titleRoom, x1: fr.x1 - titleRoom, y0: fr.y0 + 64, y1: fr.y1 - 64 };
     if (box.x1 - box.x0 < 80 || box.y1 - box.y0 < 80) { lastFit = { fail: 'no room', box }; return null; }
     const pts = gs.map((g) => new THREE.Vector3(D.pos[g * 3], D.pos[g * 3 + 1], D.pos[g * 3 + 2]));
     const cam = G.camera.clone();
@@ -840,21 +848,56 @@ export async function mountStage(el, o) {
       return { bx0, bx1, by0, by1 };
     };
     const inBox = (b) => b && b.bx0 >= box.x0 && b.bx1 <= box.x1 && b.by0 >= box.y0 && b.by1 <= box.y1;
-    // 1 · back away from the centre of the shape until it fits (moving away
-    //     only ever shrinks the picture toward the screen's middle)
-    let dist = radius * 1.2;
-    let b = bboxAt(dist);
-    for (let k = 0; k < 60 && !inBox(b); k++) { dist *= 1.12; b = bboxAt(dist); }
+    // The shape CENTRED in the free area at distance d → its projected box, or
+    // null. Fix round 1 (D3): the old search backed away from the shape's 3D
+    // centre until the UNCENTRED picture fitted, centred it with one linear
+    // pan, and never came back in. A deep shape (pages spread along the line
+    // of sight) is strongly non-linear under perspective, and the breadcrumb
+    // pushes the free area's centre down, so it stopped early and shrank on
+    // centring: 8 quoted pages drew 156 × 176 px in a 535 × 487 box (m3).
+    // A pan keeps the camera's direction, so every page's depth is fixed and
+    // its screen position moves monotonically with the pan: the pan that
+    // centres the picture is found exactly by bisection, per axis.
+    const base = target.clone();
+    place(radius);
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
+    const fwd = dir.clone().negate();
+    const tanH = Math.tan((cam.fov * Math.PI) / 360);
+    const Fx = (fr.w / 2) / (tanH * (cam.aspect || fr.w / fr.h)); const Fy = (fr.h / 2) / tanH;
+    const cxBox = (box.x0 + box.x1) / 2; const cyBox = (box.y0 + box.y1) / 2;
+    const centredAt = (d) => {
+      const C = base.clone().add(dir.clone().multiplyScalar(d));
+      const q = pts.map((p) => { const r = p.clone().sub(C); return [r.dot(right), r.dot(up), r.dot(fwd)]; });
+      if (q.some((x) => !(x[2] > cam.near))) { target.copy(base); return null; }
+      const spanX = (u) => { let a = Infinity, z = -Infinity; for (const x of q) { const v = fr.w / 2 + ((x[0] - u) / x[2]) * Fx; a = Math.min(a, v); z = Math.max(z, v); } return [a, z]; };
+      const spanY = (v) => { let a = Infinity, z = -Infinity; for (const x of q) { const y = fr.h / 2 - ((x[1] - v) / x[2]) * Fy; a = Math.min(a, y); z = Math.max(z, y); } return [a, z]; };
+      // centre(u) falls as u grows; centre(v) rises as v grows
+      const solve = (span, want, falls) => {
+        let lo = -10 * (d + radius); let hi = 10 * (d + radius);
+        for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; const [a, z] = span(m); const c = (a + z) / 2; if ((c > want) === falls) lo = m; else hi = m; }
+        return (lo + hi) / 2;
+      };
+      const u = solve(spanX, cxBox, true); const v = solve(spanY, cyBox, false);
+      target.copy(base).add(right.clone().multiplyScalar(u)).add(up.clone().multiplyScalar(v));
+      const [bx0, bx1] = spanX(u); const [by0, by1] = spanY(v);
+      return { bx0, bx1, by0, by1 };
+    };
+    // 1 · back away until the centred shape fits (the camera never closer than
+    //     the shape's own size: no page passes behind it, no extreme perspective)
+    let hi = radius * 1.2;
+    let lo = null;
+    let b = centredAt(hi);
+    for (let k = 0; k < 60 && !inBox(b); k++) { lo = hi; hi *= 1.12; b = centredAt(hi); }
     if (!inBox(b)) { lastFit = { fail: 'no fit', n: pts.length, radius: Math.round(radius), box }; return null; }
-    // 2 · centre it in the free area, then make sure it still fits
-    const wpp = (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / fr.h;
-    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0); const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1);
-    const shifted = target.clone().add(right.multiplyScalar(((b.bx0 + b.bx1) / 2 - (box.x0 + box.x1) / 2) * wpp)).sub(up.multiplyScalar(((b.by0 + b.by1) / 2 - (box.y0 + box.y1) / 2) * wpp));
-    const keep = target.clone(); target.copy(shifted);
-    let b2 = bboxAt(dist);
-    for (let k = 0; k < 20 && !inBox(b2); k++) { dist *= 1.06; b2 = bboxAt(dist); }
-    if (!inBox(b2)) { target.copy(keep); b2 = bboxAt(dist); }
-    lastFit = { box, dist: Math.round(dist), n: pts.length };
+    // 2 · then come in as close as it still fits: the shape FILLS the free area
+    if (lo !== null) {
+      for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; if (inBox(centredAt(mid))) hi = mid; else lo = mid; }
+    }
+    const dist = hi;
+    centredAt(dist);
+    b = bboxAt(dist); // measured with the real projection, as drawn
+    lastFit = { box, dist: Math.round(dist), n: pts.length, bbox: b && { x0: Math.round(b.bx0), y0: Math.round(b.by0), x1: Math.round(b.bx1), y1: Math.round(b.by1) } };
     if (dist > WORLD * 8) { lastFit.fail = 'too far'; return null; } // not at a readable size: edge-holding stays the fallback
     return { pos: target.clone().add(dir.multiplyScalar(dist)), target };
   }
@@ -867,6 +910,20 @@ export async function mountStage(el, o) {
     if (!to) return;
     timing.framed = true;
     flyTo(to, REFRAME_MS); // reduced motion: an instant cut (flyTo)
+  }
+  /** The free area changed under a settled answer (split ↔ full screen, the
+   *  full-screen list shown or hidden): the same fit again, as one smooth
+   *  move — unless the person has moved the map or picked a page since, whose
+   *  view stays theirs. Fix round 1 (D3): entering full screen kept the split
+   *  view's camera, so the answer sat small in the middle of a wide stage. */
+  function refit() {
+    if (!G || tier === 'still' || nav.explored || nav.sel != null || !fitKey || fitKey === 'camera') return false;
+    const settled = (st.view === 'answer' && !st.streaming && st.quoted.size > 0) || (st.view === 'connect' && st.steps.length > 0);
+    if (!settled) return false;
+    const to = fitCamera(shapeGis());
+    if (!to) return false;
+    flyTo(to, REFRAME_MS);
+    return true;
   }
   /** The scene appeared (first load, or a layout that arrived late) under
    *  something already shown. A SETTLED answer or a drawn path gets THE fit,
@@ -2499,7 +2556,7 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, destroy, pageList, refresh, refreshCard,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, destroy, pageList, refresh, refreshCard,
     // CN-24 · CN-25 (Amendment 5 §3.7)
     setSelection: (refs, o) => { setSelectionRefs(refs, o); return getSelection(); },
     getSelection: () => getSelection(),

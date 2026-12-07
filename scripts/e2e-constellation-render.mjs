@@ -274,6 +274,16 @@ async function freeAreaCheck(page) {
   });
   return [r.badges >= 8 && r.bad.length === 0, r];
 }
+/** D3 (fix round 1): how much of the fit box the answer's shape fills, as the
+ *  stage measured it with the real projection (lastFit.bbox); one axis must
+ *  reach the box (a bisection on the distance), the other is the shape's own. */
+async function fitFill(page) {
+  const f = await page.evaluate(() => window.__stage.debug().lastFit);
+  if (!f || !f.bbox || !f.box || f.fail) return [false, { fit: f }];
+  const fx = (f.bbox.x1 - f.bbox.x0) / (f.box.x1 - f.box.x0); const fy = (f.bbox.y1 - f.bbox.y0) / (f.box.y1 - f.box.y0);
+  const centred = Math.abs((f.bbox.x0 + f.bbox.x1) / 2 - (f.box.x0 + f.box.x1) / 2) <= 6 && Math.abs((f.bbox.y0 + f.bbox.y1) / 2 - (f.box.y0 + f.box.y1) / 2) <= 6;
+  return [Math.max(fx, fy) >= 0.9 && centred, { fill: [Math.round(fx * 100), Math.round(fy * 100)], centred, fit: f }];
+}
 /** CN-22: luminance on screen (Rec. 709, 0–255) of the map's canvas, with
  *  every overlay hidden for the reading. `avoid` = [x, y] stage points whose
  *  30 px neighbourhood is left out of the RESTING reading (the lit answer). */
@@ -559,6 +569,7 @@ try {
   step('★ CN-19: settling the same answer again moves nothing', (await page.evaluate(() => window.__stage.debug().moves)) === postDbg.moves);
   const fin = await badgeRects(page);
   step('★ CN-19 (1440×900): every quoted number, title and link end lies in the free area — none held at an edge', ...(await freeAreaCheck(page)));
+  step('★ CN-19 (fix round 1, D3): the fit FILLS the free area — the answer\'s shape spans ≥ 90% of the fit box on one axis (was 29% × 36% in Ask)', ...(await fitFill(page)));
   {
     // the free area, not the whole stage: a head band as tall as a wrapped
     // head line with the tier line and the chips (a narrow window) — the fit
@@ -567,6 +578,21 @@ try {
     await H.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
     await delay(700);
     step('★ CN-19 (1440×900, a tall head band): the fit is to the FREE area, not the whole stage', ...(await freeAreaCheck(page)));
+    step('★ CN-19 (a tall head band): the fit still FILLS what is left', ...(await fitFill(page)));
+    // D3: the free area changes under the SETTLED answer (Ask's split ↔ full
+    // screen): refit() fits it again in ONE move, and never once the person moved
+    {
+      await page.evaluate(() => { document.querySelector('.cst-head').style.paddingBottom = ''; });
+      const m0 = await page.evaluate(() => window.__stage.debug().moves);
+      const did = await page.evaluate(() => window.__stage.refit());
+      await H.until('the refit to end', () => !window.__stage.debug().flight, undefined, 15000);
+      await delay(600);
+      const m1 = await page.evaluate(() => window.__stage.debug().moves);
+      const [ok, info] = await fitFill(page);
+      const [okFree, infoFree] = await freeAreaCheck(page);
+      step('★ D3: refit() after the free area grew is ONE move, fills the new free area and keeps every number in it', did === true && m1 - m0 === 1 && ok && okFree, { did, moves: m1 - m0, info, bad: infoFree.bad });
+      await page.evaluate(() => { document.querySelector('.cst-head').style.paddingBottom = '330px'; });
+    }
     await page.evaluate((A) => { document.querySelector('.cst-head').style.paddingBottom = ''; window.__stage.showBrain(); window.__stage.beginAnswer({ domain: A.domain, question: A.question }); window.__stage.read(A.read); for (const c of A.cited) window.__stage.cite(c.n, c.ref); window.__stage.settle({ cited: A.cited }); }, ANSWER);
     await H.until('the reframe to end', () => !window.__stage.debug().flight, undefined, 15000);
     await delay(700);

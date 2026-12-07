@@ -678,6 +678,9 @@ export function createMapController(deps) {
     paintHead();
     paintPanel();
     if (stage && typeof stage.resize === 'function') { try { stage.resize(); } catch { /* next frame */ } }
+    // CN-19 in the new free area (fix round 1, D3): the settled answer is
+    // fitted again to the stage it now has, unless the person moved the map
+    call('refit');
     const b = document.getElementById('chat-map-full');
     if (b) b.focus({ preventScroll: true });
   }
