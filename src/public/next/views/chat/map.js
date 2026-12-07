@@ -1259,7 +1259,7 @@ export function createMapController(deps) {
     let askHtml = '';
     if (r && typeof d.askText === 'function') {
       const range = typeof d.priceRange === 'function' ? d.priceRange() : null;
-      const paid = range === 'free' ? { usd: 0 } : range && typeof range === 'object' ? { low: range.low, high: range.high } : null;
+      const paid = range === 'free' ? { usd: 0 } : range && typeof range === 'object' ? { low: range.low, high: range.high, exact: true } : null;
       try {
         askHtml = paid
           ? button({ kind: 'secondary', size: 'sm', label: W.CONNECT.askLink, paid, id: 'chat-map-ask-link', disabled: !!state.sending, attrs: { 'data-never-pro': '' } })
