@@ -91,6 +91,12 @@ console.log('§5 T11 the legend');
   ok(L.legendFaults(drawn, e).length === 0 && e.length === Object.keys(drawn).length, '★ every drawn mark has its line (' + e.length + ')');
   ok(L.legendFaults(drawn, e.filter((x) => x.key !== 'orphans')).join() === 'orphans', '★ the guard catches a drawn mark without its line');
   ok(L.legendEntries({}).length === 0 && L.legendEntries({ recentWeek: true }).map((x) => x.text).join() === W.LAYER_LEGEND.recentWeek, 'nothing undrawn has a line; the words are model.js\'s');
+  // A1 (integration): at 1440×800 beside Ask's column the full words did not fit; the date's source is the ⓘ's, and a
+  // line that does not fit says its entries' short words (stage.js drawLegend, e2e k7)
+  ok(W.LAYER_LEGEND.recentWeek === 'added this week' && W.LAYER_LEGEND.recentMonth === 'added this month' && W.LAYER_TIPS.recent.includes('“created” date'), 'Added recently\'s legend entry is its glyph (the ✓ ring) and two words; where the date comes from is its ⓘ');
+  const all = L.legendEntries(Object.fromEntries(L.LEGEND_KEYS.map((k) => [k, true])));
+  ok(all.filter((e) => e.short).every((e) => e.short.length < e.text.length) && ['selected', 'titleOnly', 'newPage', 'earlier', 'mostLinked', 'orphans', 'counts'].every((k) => all.find((e) => e.key === k).short), 'the marks that can be said in fewer words carry a SHORTER short form', all);
+  ok(L.legendEntries({ faint: 'bright = concepts · other pages faint' })[0].short === undefined, 'the filter entry (stateWords) has no short form: it is already the state in words');
 }
 
 console.log('§6 per-zoom defaults');
@@ -102,11 +108,14 @@ console.log('§6 per-zoom defaults');
 
 console.log('§7 the words');
 {
-  ok(W.viewSaid('research') === '' && W.viewSaid('everything') === 'Everything view' && W.viewSaid('custom') === 'Custom layers', 'a non-default view is said in the head line');
+  // RETIRED (integration, A6): "a non-default view is said in the head line" (W.viewSaid), "Added recently says how many pages
+  // have no date (l3)" (W.recentNote) and "the word \"preset\" is never on screen" (W.LAYERS) — the CN-25 words, unused since
+  // Amendment 7: the head says stateWords().head (§3), the undated line is the panel foot's (undatedLine), and the words are LAYER_PANEL's
+  ok(['LAYERS', 'viewSaid', 'inView', 'recentNote', 'recentCount'].every((k) => !(k in W)) && L.ALL_KEYS.every((k) => !('line' in W.LAYER_WORDS[k])), 'the CN-25 panel\'s words are gone (nothing on screen says them)');
+  ok(!/preset/i.test(JSON.stringify([W.LAYER_PANEL, W.LAYER_STATE.research, W.LAYER_STATE.everything, W.LAYER_STATE.custom])), 'the word "preset" is never on screen');
   ok(W.domainCounts({ pages: 900, recent: 'week', added: 6 }) === '900 pages · ✓ 6 added this week' && W.domainCounts({ pages: 500, recent: 'week', added: 0 }) === '500 pages · none added this week', 'the counts under a domain name (l2, l3)');
-  ok(W.recentNote(212) === 'From each page’s “created” date · 212 pages have no date and are not marked', 'Added recently says how many pages have no date (l3)');
+  ok(W.undatedLine(212) === '212 pages have no date and are not marked', 'Added recently says how many pages have no date (the panel foot)');
   ok(L.ALL_KEYS.every((k) => W.LAYER_WORDS[k] && W.LAYER_WORDS[k].name && typeof W.LAYER_WORDS[k].phrase === 'string' && W.LAYER_WORDS[k].source === W.LAYER_TIPS[k]), 'every layer row has a name, its phrase (or none) and its ⓘ sentence (MAP-7, MAP-9)');
-  ok(!/preset/i.test(JSON.stringify(W.LAYERS)) && W.LAYERS.research === 'Research view' && W.LAYERS.everything === 'Everything view', 'the word "preset" is never on screen');
 }
 
 console.log('§8 Amendment 7: the page-type keys (optional, absent = on)');

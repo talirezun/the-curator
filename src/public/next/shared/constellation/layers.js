@@ -63,7 +63,7 @@
  * what the app cannot yet back.
  */
 
-import { LAYER_LEGEND, LAYER_STATE } from './model.js';
+import { LAYER_LEGEND, LAYER_LEGEND_SHORT, LAYER_STATE } from './model.js';
 
 /** The switches, in the panel's order. `types` is the on-disk key of the
  *  SHAPES row (● ▲ ■ on each dot; never renamed on disk: saved views sync with
@@ -341,7 +341,12 @@ export const LEGEND_LINE2 = Object.freeze(['faint', 'types', 'mostLinked', 'orph
 /** drawn = { selected: bool, …, faint: stateWords(…).legend | null } (what IS drawn now) → [{ key, text }]. */
 export function legendEntries(drawn) {
   const d = drawn || {};
-  return LEGEND_KEYS.filter((k) => d[k]).map((k) => ({ key: k, text: k === 'faint' && typeof d.faint === 'string' ? d.faint : LAYER_LEGEND[k] }));
+  // `short`: the same mark in fewer words (LAYER_LEGEND_SHORT), said only while the line would not fit
+  return LEGEND_KEYS.filter((k) => d[k]).map((k) => {
+    const text = k === 'faint' && typeof d.faint === 'string' ? d.faint : LAYER_LEGEND[k];
+    const short = k === 'faint' && typeof d.faint === 'string' ? null : LAYER_LEGEND_SHORT[k];
+    return short && short !== text ? { key: k, text, short } : { key: k, text };
+  });
 }
 /** The drawn marks with no legend line (T11: must be []). */
 export function legendFaults(drawn, entries) {

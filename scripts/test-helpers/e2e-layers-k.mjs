@@ -80,19 +80,22 @@ export async function runLayersChecks(C) {
   await closePanel();
 
   // ── k1 the head (m1) ───────────────────────────────────────────────────
+  // A5 (Q2): the lasso icon marks the Select tool, as it marks every count that selects pages
+  const selTool = await page.evaluate(() => { const b = document.querySelector('#chat-map .cst-tools [data-kit-seg="select"]'); return b && { lasso: !!b.querySelector('svg[data-icon="lasso"][aria-hidden="true"]'), text: b.textContent.replace(/\s+/g, ' ').trim() }; });
+  step('★ A5 (Q2): the Select tool carries the lasso icon (decorative) beside its word', !!selTool && selTool.lasso && /^Select/.test(selTool.text), JSON.stringify(selTool));
   const head = await page.evaluate(() => {
     const q = (id) => document.getElementById(id); const acts = document.querySelector('#chat-map .chp-map-acts');
     const c = q('chat-map-connect'); const k = q('chat-map-clear'); const f = q('chat-map-full'); const x = q('chat-map-close');
     const order = [...acts.children].map((e) => e.id || e.className);
     return { connect: c && { svg: !!c.querySelector('svg'), title: c.title, desc: c.getAttribute('aria-description'), text: c.textContent.trim() },
       clear: k && { svg: !!k.querySelector('svg'), title: k.title, desc: k.getAttribute('aria-description'), text: k.textContent.trim() },
-      full: f && { kind: f.getAttribute('data-kit-btn'), name: f.getAttribute('aria-label') }, close: x && { kind: x.getAttribute('data-kit-btn'), name: x.getAttribute('aria-label') },
+      full: f && { kind: f.getAttribute('data-kit-btn'), name: f.getAttribute('aria-label'), title: f.title, icon: (f.querySelector('svg[data-icon]') || { getAttribute: () => null }).getAttribute('data-icon') }, close: x && { kind: x.getAttribute('data-kit-btn'), name: x.getAttribute('aria-label') },
       order, hasKeep: !!document.querySelector('#chat-map .chp-map-head [data-keep], #chat-map .chp-map-head #chat-map-keep') };
   });
   step('★ k1 (m1): "Connect two notes" and "Clear the map" are TEXT buttons — no icon — with a tooltip (title + aria-description)',
     head.connect && head.clear && !head.connect.svg && !head.clear.svg && head.connect.text === 'Connect two notes' && head.clear.text === 'Clear the map'
     && head.connect.title === 'Find the pages that link two notes' && head.connect.desc === head.connect.title && head.clear.title === 'Remove this answer from the map' && head.clear.desc === head.clear.title, JSON.stringify(head));
-  step('★ k1: then a divider, then Full screen and Close as ICON buttons', head.full && head.close && head.full.kind === 'icon' && head.close.kind === 'icon' && head.full.name === 'Full screen' && head.close.name === 'Close the map'
+  step('★ k1: then a divider, then Full screen and Close as ICON buttons', head.full && head.close && head.full.kind === 'icon' && head.close.kind === 'icon' && head.full.name === 'Full screen' && head.full.title === 'Full screen' && head.close.name === 'Close the map'
     && head.order.join(',') === 'chat-map-connect,chat-map-clear,chp-map-sep,chat-map-full,chat-map-close', JSON.stringify(head.order));
   const moveFace = await evalIn(`(() => { const K = ${KIT}; const on = document.querySelector('#chat-map .cst-tools [data-kit-seg][aria-checked="true"]'); const bg = K.bgOf(on); const h = K.hs(bg); return { text: on.textContent.trim(), ...h, textRatio: K.textOn(on) }; })()`);
   step('★ k1 (m1): the pressed Move is VIOLET (hue 245–290°, saturated) with its text ≥ 4.5:1 — never grey', /Move/.test(moveFace.text) && moveFace.hue >= 245 && moveFace.hue <= 290 && moveFace.sat >= 0.25 && moveFace.textRatio >= 4.5, JSON.stringify(moveFace));
@@ -178,11 +181,31 @@ export async function runLayersChecks(C) {
   await delay(400);
   const esc2 = await page.evaluate((p) => ({ panelOpen: !document.querySelector(p).hidden, focus: document.activeElement && (document.activeElement.getAttribute('data-cst-act') || document.activeElement.tagName) }), PANEL);
   step('★ k5 (m3): the next Esc closes the panel and focus returns to the Layers button', !esc2.panelOpen && esc2.focus === 'layers', JSON.stringify(esc2));
-  // the ✕
+  // the ✕ (A2: wired by the stage itself; focus back on the Layers button)
   await openPanel();
   await press(PANEL + ' [data-cst-act="layers-close"]');
   await delay(500);
-  step('k5: the panel\'s ✕ closes it (one press, not toggled twice)', !(await panelOpen()));
+  const afterX = await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-cst-act'));
+  step('k5: the panel\'s ✕ closes it (one press, not toggled twice) and focus returns to the Layers button', !(await panelOpen()) && afterX === 'layers', afterX);
+  // A3: the ONE rule in FULL SCREEN too — Ask's own Esc (views/chat/map.js onKey) yields to an open ⓘ: the ⓘ closes,
+  // the panel stays and the map stays full screen; the next Esc closes the panel, still full screen
+  await press('#chat-map-full');
+  await until('full screen', () => document.documentElement.getAttribute('data-chat-map') === 'full', null, 6000);
+  await delay(600);
+  await openPanel();
+  await press(PANEL + ' #cst-ly-tip-orphans-btn');
+  await delay(300);
+  await keyDown('Escape', 'Escape', 27);
+  await delay(300);
+  const fs1 = await page.evaluate((p) => ({ tipHidden: document.getElementById('cst-ly-tip-orphans').hidden, panelOpen: !document.querySelector(p).hidden, full: document.documentElement.getAttribute('data-chat-map'), focus: document.activeElement && document.activeElement.id }), PANEL);
+  await keyDown('Escape', 'Escape', 27);
+  await delay(400);
+  const fs2 = await page.evaluate((p) => ({ panelOpen: !document.querySelector(p).hidden, full: document.documentElement.getAttribute('data-chat-map') }), PANEL);
+  step('★ A3 (m3, full screen): Esc closes the open ⓘ only — the panel stays, the map stays full screen, focus on the ⓘ; the next Esc closes the panel and full screen stays',
+    fs1.tipHidden && fs1.panelOpen && fs1.full === 'full' && fs1.focus === 'cst-ly-tip-orphans-btn' && !fs2.panelOpen && fs2.full === 'full', JSON.stringify({ fs1, fs2 }));
+  await press('#chat-map-full');
+  await until('back beside Ask', () => document.documentElement.getAttribute('data-chat-map') === 'split', null, 6000);
+  await delay(800);
 
   // ── k6 the faces, in BOTH themes ──────────────────────────────────────
   await openPanel();
@@ -230,8 +253,15 @@ export async function runLayersChecks(C) {
     step('★ k7 (m6): the Layers panel ends above the legend (nothing covers it)', fit.clearOfLegend, JSON.stringify({ panelBottom: fit.panelBottom, legendTop: fit.legendTop }));
   } else wait('★ k7 (m6): the legend is two nowrap lines and every entry is whole; the panel ends above it', 'drawLegend emits cst-lg-row / cst-lg-line2 (J step 2)');
   await shot('k-m6-everything-800');
-  // short of height — the model-retirement banner showing: the body scrolls, the head and foot stay
+  // A4: the panel ends above the legend's two lines with the model-retirement banner showing too (the stage shorter)
+  const clear = () => page.evaluate((p) => { const pn = document.querySelector(p).getBoundingClientRect(); const lg = document.querySelector('#chat-map .cst-legend'); const lr = lg && !lg.hidden ? lg.getBoundingClientRect() : null;
+    const ban = document.getElementById('model-retirement-banner');
+    return { panelBottom: Math.round(pn.bottom), legendTop: lr ? Math.round(lr.top) : null, rows: document.querySelectorAll('#chat-map .cst-legend .cst-lg-row').length, banner: !!ban && getComputedStyle(ban).display !== 'none' && ban.getBoundingClientRect().height > 0, clear: !lr || pn.bottom <= lr.top + 1 }; }, PANEL);
   await hideBanner(false);
+  await delay(700);
+  const c800 = await clear();
+  step('★ A4: at 1440×800 with every layer on AND the model-retirement banner showing, the Layers panel ends above the legend\'s two lines', c800.clear && c800.rows === 2 && c800.banner, JSON.stringify(c800));
+  // short of height — the model-retirement banner showing: the body scrolls, the head and foot stay
   await page.setViewport(1440, 640, 1);
   await delay(700);
   const short = await page.evaluate((p) => { const pn = document.querySelector(p); const bd = pn.querySelector('.cst-ly-body'); const rect = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
@@ -242,6 +272,8 @@ export async function runLayersChecks(C) {
   const after = await page.evaluate((p) => { const pn = document.querySelector(p); const bd = pn.querySelector('.cst-ly-body'); const rect = (e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom)]; };
     const last = pn.querySelector('[data-cst-row="recent"]').getBoundingClientRect(); const br = bd.getBoundingClientRect();
     return { top: bd.scrollTop, head: rect(pn.querySelector('.cst-ly-head')), foot: rect(pn.querySelector('.cst-ly-foot')), lastVisible: last.top >= br.top - 1 && last.bottom <= br.bottom + 1 }; }, PANEL);
+  const c640 = await clear();
+  step('★ A4: short of height (1440×640, banner showing) the panel still ends above the legend', c640.clear && c640.rows === 2, JSON.stringify(c640));
   step('★ k7 (m6, banner showing): short of height the BODY scrolls — its head and foot do not move, and the last row (Added recently) is reachable', short.scrolls && after.top > 0 && JSON.stringify(after.head) === JSON.stringify(short.head) && JSON.stringify(after.foot) === JSON.stringify(short.foot) && after.lastVisible, JSON.stringify({ short, after }));
   await page.setViewport(1440, 900, 1);
   await delay(500);

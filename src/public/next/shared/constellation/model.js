@@ -295,30 +295,6 @@ export const SELECTION_LINE = 'Reads only the pages you selected · may refer to
 /** The card's free "Ask about this page ›": it makes the selection that one page (owner Q1). */
 export const ASK_PAGE = 'Ask about this page ›';
 
-/** LAYERS (CN-25): the panel's words. Kept for the CN-25 panel's names; the
- *  Amendment 7 panel reads LAYER_PANEL, LAYER_STATE and LAYER_WORDS below. */
-export const LAYERS = Object.freeze({
-  button: 'Layers',
-  title: 'Layers on the map',
-  views: 'Views',
-  research: 'Research view',
-  everything: 'Everything view',
-  custom: 'Custom',
-  always: 'Always shown',
-  alwaysLine: 'quoted pages and their numbers, Sources, your selection',
-  remembered: 'Remembered on this computer: which layers are on',
-  links: 'Which links',
-  linksAnswer: 'The answer’s',
-  linksAll: 'All',
-  recentWhen: 'Added when',
-  recentWeek: 'This week',
-  recentMonth: 'This month',
-  orphansNote: 'Health’s rule, before dismissals: Wiki health may list fewer (it leaves out the ones you dismissed).',
-  noFacts: 'Could not read the pages’ dates and links just now.',
-  checking: 'Reading the pages’ dates and links…',
-  close: 'Close Layers',
-});
-
 // ═══ MAP LAYERS (Amendment 7, MAP-1…MAP-16, 2026-12-06) ═════════════════
 // FROZEN NAMES (J's first commit): the panel (layers-panel.js), the map head
 // (views/chat/*) and the stage read these. Change the words freely; never
@@ -407,7 +383,7 @@ export function undatedLine(undated) {
 
 /** One row per layer (MAP-7): its name, the 2–3 word phrase where no glyph
  *  says it ('' for none), and `source` — the sentence Pro's per-row ⓘ says
- *  (= LAYER_TIPS[key]). `line` is the CN-25 panel's grey line (retiring). */
+ *  (= LAYER_TIPS[key]). */
 export const LAYER_TIPS = Object.freeze({
   layers: 'Layers add marks to the map. Page types switched off turn faint; quoted pages and your selection always stay.',
   titles: 'Each page’s title, more of them as you zoom in.',
@@ -425,37 +401,21 @@ export const LAYER_TIPS = Object.freeze({
   others: 'Pages outside the summaries, entities and concepts folders.',
 });
 export const LAYER_WORDS = Object.freeze({
-  titles: Object.freeze({ name: 'Titles', phrase: 'as you zoom', line: 'names by importance as you zoom', source: LAYER_TIPS.titles }),
-  links: Object.freeze({ name: 'Links', phrase: '', line: 'the answer’s links, or every link, faintly', source: LAYER_TIPS.links }),
-  read: Object.freeze({ name: 'Read for this answer', phrase: '', line: 'pages read but not quoted, as small lit dots', source: LAYER_TIPS.read }),
-  earlier: Object.freeze({ name: 'Earlier in this chat', phrase: '', line: 'earlier answers’ pages, faint', source: LAYER_TIPS.earlier }),
-  domains: Object.freeze({ name: 'Domains', phrase: 'names and counts', line: 'names; page counts at the wide view', source: LAYER_TIPS.domains }),
+  titles: Object.freeze({ name: 'Titles', phrase: 'as you zoom', source: LAYER_TIPS.titles }),
+  links: Object.freeze({ name: 'Links', phrase: '', source: LAYER_TIPS.links }),
+  read: Object.freeze({ name: 'Read for this answer', phrase: '', source: LAYER_TIPS.read }),
+  earlier: Object.freeze({ name: 'Earlier in this chat', phrase: '', source: LAYER_TIPS.earlier }),
+  domains: Object.freeze({ name: 'Domains', phrase: 'names and counts', source: LAYER_TIPS.domains }),
   /** MAP-3: the on-disk key `types` is the SHAPES row (never switches itself on) */
-  types: Object.freeze({ name: 'Shapes', phrase: 'on each dot', line: '● ▲ ■ on each dot', source: LAYER_TIPS.types }),
-  mostLinked: Object.freeze({ name: 'Most linked', phrase: '', line: 'a ring on the most linked pages', source: LAYER_TIPS.mostLinked }),
-  orphans: Object.freeze({ name: 'Nothing links here', phrase: '', line: 'pages no other page links to', source: LAYER_TIPS.orphans }),
-  recent: Object.freeze({ name: 'Added recently', phrase: '', line: 'this week · this month', source: LAYER_TIPS.recent }),
-  summaries: Object.freeze({ name: TYPE_WORDS.summary.name, phrase: '', line: '', source: LAYER_TIPS.summaries }),
-  entities: Object.freeze({ name: TYPE_WORDS.entity.name, phrase: '', line: '', source: LAYER_TIPS.entities }),
-  concepts: Object.freeze({ name: TYPE_WORDS.concept.name, phrase: '', line: '', source: LAYER_TIPS.concepts }),
-  others: Object.freeze({ name: TYPE_WORDS.other.name, phrase: '', line: '', source: LAYER_TIPS.others }),
+  types: Object.freeze({ name: 'Shapes', phrase: 'on each dot', source: LAYER_TIPS.types }),
+  mostLinked: Object.freeze({ name: 'Most linked', phrase: '', source: LAYER_TIPS.mostLinked }),
+  orphans: Object.freeze({ name: 'Nothing links here', phrase: '', source: LAYER_TIPS.orphans }),
+  recent: Object.freeze({ name: 'Added recently', phrase: '', source: LAYER_TIPS.recent }),
+  summaries: Object.freeze({ name: TYPE_WORDS.summary.name, phrase: '', source: LAYER_TIPS.summaries }),
+  entities: Object.freeze({ name: TYPE_WORDS.entity.name, phrase: '', source: LAYER_TIPS.entities }),
+  concepts: Object.freeze({ name: TYPE_WORDS.concept.name, phrase: '', source: LAYER_TIPS.concepts }),
+  others: Object.freeze({ name: TYPE_WORDS.other.name, phrase: '', source: LAYER_TIPS.others }),
 });
-/** A layer row's count: "12 in view" (CN-25; retiring with MAP-6's scope counts — the panel draws plain numbers). */
-export function inView(count) { return fmtCount(n0(count)) + ' in view'; }
-/** Added recently's count: "14 this week" · "52 this month". */
-export function recentCount(count, when) { return fmtCount(n0(count)) + (when === 'month' ? ' this month' : ' this week'); }
-/** Under Added recently: where the dates come from, and how many have none. */
-export function recentNote(undated) {
-  const k = n0(undated);
-  return 'From each page’s “created” date' + (k ? ' · ' + plural(k, 'page has', 'pages have') + ' no date and ' + (k === 1 ? 'is' : 'are') + ' not marked' : '');
-}
-/** CN-25's head-line word for a view: '' · "Everything view" · "Custom layers".
- *  RETIRING (Amendment 7 §5): the head says layers.js stateWords(…).head. */
-export function viewSaid(view) {
-  if (view === 'everything') return LAYERS.everything;
-  if (view === 'custom') return 'Custom layers';
-  return '';
-}
 /** Under a domain's name (the wide view, with Added recently on, or with a
  *  page type faint): "900 pages · ✓ 6 added this week" · "61 concepts of 240
  *  pages" (MAP-5) · "179 of 240 pages bright" · "none of 240 pages bright".
@@ -489,9 +449,24 @@ export const LAYER_LEGEND = Object.freeze({
   types: '● ▲ ■ entity · concept · summary',
   mostLinked: 'dashed ring = most linked',
   orphans: 'grey ring = nothing links here',
-  recentWeek: '✓ added this week (from the page’s created date)',
-  recentMonth: '✓ added this month (from the page’s created date)',
+  // where the date comes from is the Added recently ⓘ's (LAYER_TIPS.recent), not the legend's;
+  // the entry's glyph is the mark itself (a ring with its ✓), so the words do not repeat the ✓
+  recentWeek: 'added this week',
+  recentMonth: 'added this month',
   counts: 'counts under each domain name',
+});
+/** The same marks in fewer words: drawLegend says these, entry by entry
+ *  (the most words saved first), only while a line would not fit the stage
+ *  in full. Each entry keeps its full words as its title. */
+export const LAYER_LEGEND_SHORT = Object.freeze({
+  selected: 'white ring = selected',
+  titleOnly: 'hollow = title only',
+  newPage: '✓ new = just saved',
+  earlier: 'faint = earlier answers',
+  faint: 'faint = types off',
+  mostLinked: 'dashed = most linked',
+  orphans: 'grey = nothing links here',
+  counts: 'counts under names',
 });
 
 /** Words that must never reach an app screen (T6b). Case-insensitive, whole words. */
@@ -608,7 +583,7 @@ export function legend(o) {
   if (x.view !== 'answer') return [];
   const out = [];
   // CN-20: many quoted pages — only some carry a title on the map, all are in Sources
-  if (x.limited && x.limited.total > x.limited.shown) out.push({ key: 'limited', text: labelsLimited(x.limited.shown, x.limited.total) });
+  if (x.limited && x.limited.total > x.limited.shown) out.push({ key: 'limited', text: labelsLimited(x.limited.shown, x.limited.total), short: n(x.limited.shown) + ' of ' + n(x.limited.total) + ' labelled · all in Sources' });
   // ONE line (Ask redesign): "① quoted — same numbers as Sources · ◌ stands
   // alone: no links to the other quoted pages · • read, not quoted"
   // `short`: the words on a narrow stage (under NARROW_STAGE_PX), where the
@@ -616,7 +591,7 @@ export function legend(o) {
   if (x.quoted) out.push({ key: 'quoted', text: QUOTED_LEGEND, short: QUOTED_LEGEND_SHORT });
   if (x.unlinked) out.push({ key: 'unlinked', text: UNLINKED_LEGEND, short: UNLINKED });
   if (x.read) out.push({ key: 'read', text: 'read, not quoted', short: 'read, not quoted' });
-  if (x.via) out.push({ key: 'via', text: '“via …” = a page that links two quoted pages · not quoted', short: '“via …” links two' });
+  if (x.via) out.push({ key: 'via', text: '“via …” = not quoted, links two quoted pages', short: '“via …” links two' });
   if (x.faintRing) out.push({ key: 'ring', text: 'faint ring = linked from many pages', short: 'linked from many' });
   return out;
 }
@@ -681,10 +656,10 @@ export function allScreenWords() {
     lassoLine({ count: 23, byDomain: two }), lassoLine({ count: 0 }), lassoHint('replace'), lassoHint('add'), lassoHint('remove'),
     ...Object.values(SELECTION), selectionHead(18), selectionWhere(two), selectionWhere(two.slice(0, 1)), helperAnswerPages(12), helperReadNotQuoted(42), helperLinks(31), helperLayer(41),
     ...['replace', 'add', 'remove', 'toggle', 'clear', 'undo'].map((change) => announceSelection({ count: 18, byDomain: two, change, undoKey: '⌘Z' })),
-    OUTSIDE_SELECTION, OUTSIDE_SELECTION_EARLIER, SELECTION_LINE, ASK_PAGE, ...Object.values(LAYERS),
-    ...Object.values(LAYER_WORDS).flatMap((v) => [v.name, v.phrase, v.line, v.source].filter(Boolean)), inView(12), recentCount(14, 'week'), recentCount(52, 'month'), recentNote(212), recentNote(1), recentNote(0),
-    viewSaid('everything'), viewSaid('custom'), domainCounts({ pages: 900, recent: 'week', added: 6 }), domainCounts({ pages: 500, recent: 'month', added: 0 }), addedSaid(41, 'week'),
-    ...Object.values(LAYER_LEGEND));
+    OUTSIDE_SELECTION, OUTSIDE_SELECTION_EARLIER, SELECTION_LINE, ASK_PAGE,
+    ...Object.values(LAYER_WORDS).flatMap((v) => [v.name, v.phrase, v.source].filter(Boolean)),
+    domainCounts({ pages: 900, recent: 'week', added: 6 }), domainCounts({ pages: 500, recent: 'month', added: 0 }), addedSaid(41, 'week'),
+    ...Object.values(LAYER_LEGEND), ...Object.values(LAYER_LEGEND_SHORT), ...legend({ view: 'answer', limited: { shown: 12, total: 46 } }).map((e) => e.short));
   // MAP-1…16 (Amendment 7)
   const kinds = Object.keys(TYPE_WORDS);
   out.push(...kinds.flatMap((k) => [TYPE_WORDS[k].name, LAYER_STATE.only(k), onlyLabel(k), LAYER_STATE.tabLine('only', { kind: k }), LAYER_STATE.legend({ kind: k }),

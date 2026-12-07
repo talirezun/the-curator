@@ -181,39 +181,3 @@ export function layersPanelHtml(o) {
 
   return '<div class="cst-ly" data-tip-bound>' + head + '<div class="cst-ly-body">' + body + '</div>' + foot + '</div>';
 }
-
-// ── the ✕ (data-cst-act="layers-close") ─────────────────────────────────
-// The stage wires the press; until it does (and as a guard for a host that
-// mounts this panel without it) a press that left the panel open presses the
-// Layers button once more — which closes it. Idempotent: a panel the stage
-// already closed is left alone.
-if (typeof document !== 'undefined' && typeof document.addEventListener === 'function' && !globalThis.__cstLayersCloseWired) {
-  globalThis.__cstLayersCloseWired = true;
-  document.addEventListener('click', (e) => {
-    const t = e.target && e.target.closest ? e.target.closest('[data-cst-act="layers-close"]') : null;
-    const panel = t && t.closest('.cst-layers');
-    if (!panel) return;
-    const root = panel.closest('.cst');
-    setTimeout(() => {
-      if (panel.hidden || !root) return;
-      const b = root.querySelector('.cst-tools [data-cst-act="layers"]');
-      if (b) b.click();
-    }, 0);
-  });
-}
-
-// ── Esc: the open ⓘ first, then the panel (m3) ───────────────────────────
-// The stage closes the panel on Esc and stops the event, which would keep the
-// kit's own Esc (close the ⓘ, focus back on it) from ever running. While an ⓘ
-// is open inside the panel a capture-phase guard marks the key handled
-// (defaultPrevented: the stage's and Ask's handlers skip it) and lets it travel on to the
-// kit, which closes the tip; the next Esc finds no tip open and closes the panel.
-if (typeof window !== 'undefined' && typeof window.addEventListener === 'function' && !globalThis.__cstLayersEscWired) {
-  globalThis.__cstLayersEscWired = true;
-  // on `window`, capture phase: before Ask's own capture-phase Esc (views/chat/map.js onKey steps the map out, which closes the panel)
-  window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !e.target || !e.target.closest) return;
-    const panel = e.target.closest('.cst-layers');
-    if (panel && panel.querySelector('[data-tx-info][aria-expanded="true"]')) e.preventDefault();
-  }, true);
-}

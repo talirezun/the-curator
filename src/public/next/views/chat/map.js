@@ -1423,6 +1423,10 @@ export function createMapController(deps) {
   function onKey(e) {
     if (e.key !== 'Escape' || !open || e.defaultPrevented) return;
     if (document.querySelector('.reader-scrim.open, .cur-drawer[open], dialog[open], [aria-modal="true"]')) return;
+    // ONE RULE (m3): an ⓘ open in the map takes this Esc — the kit closes it
+    // and gives focus back to its ⓘ; the panel, the selection and full screen
+    // wait for the next Esc (stage.openTip)
+    if (stage && typeof stage.openTip === 'function' && stage.openTip()) return;
     // CN-23: on the map, Esc steps back first (the selection, then one level
     // out); only at the top does it leave full screen
     if (stage && el && el.contains(e.target) && typeof stage.stepOut === 'function') {

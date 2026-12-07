@@ -15,7 +15,7 @@
  *     card() → bool (Pro's hover card on a numbered page) });
  *   stage.showBrain() · beginAnswer({domain, question, readCount?}) · read(pages) ·
  *   cite(n, ref) · settle({cited}) → { unlinked } · connect(steps | {steps, bridgeAt}) ·
- *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · refit() · destroy()
+ *   setMode(mode) · setFullScreen(on, {title, domains}) · focusBadge(n) · resize() · refit() · openTip() · destroy()
  *   pageList() → [{ domain, label, path, title, kind }] — every page on the
  *     map, for Connect's two pickers (no second fetch)
  *   stage.tier ('full'|'light'|'still'|null) · stage.tierReason (plain words)
@@ -378,11 +378,32 @@ export async function mountStage(el, o) {
     // and the answer's own layers; line 2 the page-type and map layers'
     // marks (layers.js LEGEND_LINE2), drawn only when one of them is drawn.
     // Each line is one line (nowrap, constellation.css).
-    const item = (e) => '<span class="cst-lg-item" data-key="' + e.key + '" title="' + esc(e.text) + '">' + (glyph[e.key] || '') + '<span class="cst-lg-t">' + esc(narrow && e.short ? e.short : e.text) + '</span></span>';
+    const item = (e, short) => '<span class="cst-lg-item" data-key="' + e.key + '" title="' + esc(e.text) + '">' + (glyph[e.key] || '') + '<span class="cst-lg-t">' + esc(short && e.short ? e.short : e.text) + '</span></span>';
     const two = new Set(LEGEND_LINE2);
-    const l1 = entries.filter((e) => !two.has(e.key)); const l2 = entries.filter((e) => two.has(e.key));
-    const html = (l1.length ? '<div class="cst-lg-row">' + l1.map(item).join('') + '</div>' : '') + (l2.length ? '<div class="cst-lg-row cst-lg-line2">' + l2.map(item).join('') + '</div>' : '');
+    const lines = [entries.filter((e) => !two.has(e.key)), entries.filter((e) => two.has(e.key))];
+    const rowHtml = (list, shortKeys) => list.map((e) => item(e, narrow || shortKeys.has(e.key))).join('');
+    const none = new Set();
+    // a line that does not fit the stage in full says its entries' short
+    // words, the entry that saves the most first, until it fits (A1,
+    // 1440×800 beside Ask's column): every drawn entry stays WHOLE. Measured
+    // once per (words, stage width); the full words stay each entry's title.
+    const key = narrow + '|' + Math.round(space.clientWidth) + '|' + lines.map((l) => rowHtml(l, none)).join('\n');
+    if (legendEl._fitKey === key) { boundPanel(); return; }
+    legendEl._fitKey = key;
+    const html = lines.map((l, i) => (l.length ? '<div class="cst-lg-row' + (i ? ' cst-lg-line2' : '') + '">' + rowHtml(l, none) + '</div>' : '')).join('');
     if (legendEl.innerHTML !== html) legendEl.innerHTML = html;
+    if (narrow || legendEl.hidden) { boundPanel(); return; }
+    const rows = legendEl.querySelectorAll('.cst-lg-row');
+    let r = 0;
+    for (const list of lines) {
+      if (!list.length) continue;
+      const row = rows[r++];
+      if (!row) break;
+      const shortKeys = new Set();
+      const byGain = list.filter((e) => e.short && e.short !== e.text).sort((a, b) => (b.text.length - b.short.length) - (a.text.length - a.short.length));
+      while (row.scrollWidth > row.clientWidth + 1 && byGain.length) { shortKeys.add(byGain.shift().key); row.innerHTML = rowHtml(list, shortKeys); }
+    }
+    boundPanel();
   }
 
   function drawInset() {
@@ -1815,7 +1836,8 @@ export async function mountStage(el, o) {
   function toolsHtml() {
     let seg = segmented({ id: 'csttool', label: W.TOOLS.tool, items: [{ id: 'move', label: W.TOOLS.move }, { id: 'select', label: W.TOOLS.select }], active: tool });
     seg = seg.replace('data-kit-seg="move">' + esc(W.TOOLS.move) + '</button>', 'data-kit-seg="move" title="' + esc(W.TOOLS.moveTip) + '" aria-keyshortcuts="V"><span class="cst-segin">' + esc(W.TOOLS.move) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.moveKey + '</kbd></span></button>')
-      .replace('data-kit-seg="select">' + esc(W.TOOLS.select) + '</button>', 'data-kit-seg="select" title="' + esc(W.TOOLS.selectTip) + '" aria-keyshortcuts="S"><span class="cst-segin">' + esc(W.TOOLS.select) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.selectKey + '</kbd></span></button>');
+      .replace('data-kit-seg="select">' + esc(W.TOOLS.select) + '</button>', 'data-kit-seg="select" title="' + esc(W.TOOLS.selectTip) + '" aria-keyshortcuts="S"><span class="cst-segin">' + icon('lasso', { size: 14 }) + esc(W.TOOLS.select) + '<kbd class="cst-kbd" aria-hidden="true">' + W.TOOLS.selectKey + '</kbd></span></button>');
+    // Q2: the lasso icon marks the Select tool (and every count that selects pages)
     // MAP-14: the pressed tool's face (K styles it violet, never grey)
     seg = seg.replace('class="kit-seg-opt is-active"', 'class="kit-seg-opt is-active cst-tool-pressed"');
     const n = selCount();
@@ -1986,16 +2008,27 @@ export async function mountStage(el, o) {
     const sc = scopeNow();
     const html = layersPanelHtml({ on: layers, counts: layerCounts(), facts: { state: facts.state, undated: facts.undated }, pro: proOn(), scopeLabel: sc != null && D.domains[sc] ? D.domains[sc].label : null, hasOthers: D.others });
     layersEl.hidden = false;
-    const s0 = space.getBoundingClientRect(); const r = navEl.getBoundingClientRect();
-    const top = Math.round((r.height ? r.bottom - s0.top : 52) + 6);
-    layersEl.style.top = top + 'px';
-    // BOUNDED by the space below the tool bar (owner, 2026-12-06: with Added
-    // recently on, the panel grew past the map and its last rows could not be
-    // reached): it scrolls inside, the tool bar stays put
-    layersEl.style.maxHeight = Math.max(120, Math.round(s0.height - top - 12)) + 'px';
+    boundPanel();
     if (layersEl._html === html) return;
     layersEl._html = html;
     keepFocusIn(layersEl, () => { layersEl.innerHTML = html; fillRecentSlot(); });
+  }
+  /** The panel's place: under the tool bar, BOUNDED by the space down to the
+   *  legend (owner, 2026-12-06: with Added recently on, the panel grew past
+   *  the map and its last rows could not be reached; A4: the legend's second
+   *  line, and the stage made short by the model-retirement banner, must
+   *  never sit under it) — it scrolls inside, the tool bar stays put.
+   *  Called by drawPanel and again by drawLegend (the legend changes height
+   *  as its lines come and go). */
+  function boundPanel() {
+    if (!panelOpen || layersEl.hidden) return;
+    const s0 = space.getBoundingClientRect(); const r = navEl.getBoundingClientRect();
+    const top = Math.round((r.height ? r.bottom - s0.top : 52) + 6);
+    let bottom = s0.height - 12;
+    if (!legendEl.hidden) { const lr = legendEl.getBoundingClientRect(); if (lr.height) bottom = Math.min(bottom, lr.top - s0.top - 8); }
+    const t = top + 'px'; const mh = Math.max(120, Math.round(bottom - top)) + 'px';
+    if (layersEl.style.top !== t) layersEl.style.top = t;
+    if (layersEl.style.maxHeight !== mh) layersEl.style.maxHeight = mh;
   }
   /** MAP-10: Added recently's inline Week ▾ — the panel draws an empty
    *  [data-cst-recent] slot; the stage fills it with the kit listbox inside
@@ -2031,6 +2064,12 @@ export async function mountStage(el, o) {
     else if (which === 'cstrecent') applyLayers({ ...layers, recent: id === 'month' ? 'month' : 'week' }, true);
   });
   layersEl.addEventListener('click', (e) => {
+    // the panel's ✕: closed, focus back on the Layers button
+    if (e.target.closest('[data-cst-act="layers-close"]')) {
+      openPanel(false);
+      const b = toolsEl.querySelector('[data-cst-act="layers"]'); if (b) b.focus({ preventScroll: true });
+      return;
+    }
     const sw = e.target.closest('[data-cst-layer]');
     if (sw && !sw.disabled) {
       const k = sw.getAttribute('data-cst-layer');
@@ -2047,7 +2086,8 @@ export async function mountStage(el, o) {
       if (gs.length) changeSelection(applyChange(sel.set, gs, 'add'), { origin: 'map-helper', change: 'add' });
     }
   });
-  layersEl.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); openPanel(false); } });
+  // Esc on the panel closes it — unless an ⓘ is open in the map: that Esc is the ⓘ's (openTip)
+  layersEl.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !openTip()) { e.preventDefault(); e.stopPropagation(); openPanel(false); } });
 
   /** The pages given to markNew() that reached the map: the host hears it once. */
   function notifyPlaced() {
@@ -2154,10 +2194,17 @@ export async function mountStage(el, o) {
     if (w0.level === 'domain') { flyWide(); return true; }
     return false;
   }
+  /** ONE RULE FOR Esc (m3): while a kit ⓘ is open anywhere in the map (the
+   *  Layers panel's included), Esc is the ⓘ's — the kit's own document
+   *  listener closes it and gives focus back to its ⓘ. The panel, the
+   *  selection and the levels step out only on the NEXT Esc. The host's own
+   *  Esc (views/chat/map.js onKey) asks this too, before it steps out. */
+  function openTip() { return !!root.querySelector('[data-tx-info][aria-expanded="true"]'); }
   /** Esc, ONE step per press, the same in both tools (§1, select.js escStep):
    *  a lasso in progress → an open panel → the focus → the selection
    *  (announced; ⌘Z brings it back) → one level out. → handled? */
   function stepOut() {
+    if (openTip()) return false; // the open ⓘ takes this Esc (the kit closes it, focus back on its ⓘ)
     const step = escStep({ lasso: !!sel.lasso, panel: panelOpen || !popEl.hidden || isListboxOpen(), focus: nav.sel != null || nav.kdom != null, selection: selCount() > 0 });
     if (step === 'lasso') return cancelLasso();
     if (step === 'panel') {
@@ -2519,7 +2566,8 @@ export async function mountStage(el, o) {
     const { w, h } = stageRect();
     syncTitleFont();
     if (panelOpen) drawPanel();
-    if (root.classList.contains('is-narrow') !== (w > 0 && w < W.NARROW_STAGE_PX)) { root.classList.toggle('is-narrow', w > 0 && w < W.NARROW_STAGE_PX); drawLegend(); }
+    root.classList.toggle('is-narrow', w > 0 && w < W.NARROW_STAGE_PX);
+    drawLegend(); // the width changed: a line is measured again (A1)
     if (G) {
       const dpr = tier === 'full' ? Math.min(window.devicePixelRatio || 1, 2) : 1;
       G.renderer.setPixelRatio(dpr); G.renderer.setSize(w, h, false);
@@ -2662,7 +2710,7 @@ export async function mountStage(el, o) {
   env.onBattery = await batteryState();
   applyTier(chooseTier({ setting, rendererString: env.renderer, webgl: env.webgl, onBattery: env.onBattery, remembered }), 'start');
   const stage = {
-    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, destroy, pageList, refresh, refreshCard,
+    showBrain, beginAnswer, read, cite, settle, connect, setMode, setFullScreen, focusBadge, resize, refit, destroy, pageList, refresh, refreshCard, openTip,
     // CN-24 · CN-25 (Amendment 5 §3.7)
     setSelection: (refs, o) => { setSelectionRefs(refs, o); return getSelection(); },
     getSelection: () => getSelection(),

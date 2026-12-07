@@ -149,9 +149,17 @@ try {
       await delay(120);
     }
   };
+  // The screenshots leave out the model-retirement banner and the toasts. Hiding the banner
+  // makes the stage TALLER (--app-banner-h → 0): a resize, not a camera move — so a step that
+  // compares positions across a shot() hides them first too (hideChrome), with or without --shots
+  // (A7: l2 "flaked" only with --shots, the banner hidden between its two readings; data-moves unchanged).
+  const hideChrome = async () => {
+    const changed = await page.evaluate(() => { let n = 0; document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast], .model-update-banner').forEach((t) => { if (t.style.display !== 'none') { t.style.display = 'none'; n++; } }); return n; });
+    if (changed) await delay(350);
+  };
   const shot = async (name) => {
     if (!SHOTS) return;
-    await page.evaluate(() => document.querySelectorAll('#model-retirement-banner, .cur-toast, [data-toast], .model-update-banner').forEach((t) => { t.style.display = 'none'; }));
+    await hideChrome();
     await delay(350);
     const { data } = await page.send('Page.captureScreenshot', { format: 'png' });
     writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(data, 'base64'));
@@ -952,9 +960,12 @@ try {
     // ── integration: l1 · l2 · l3 IN Ask (the stage mounted with head:false
     // under Ask's ONE band), and the ONE world's mirror ──────────────────────
     const lyOpen = () => page.evaluate(() => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; });
+    await hideChrome(); // the same layout for both readings, --shots or not (A7)
+    await delay(400);
     const badgesNow = () => page.evaluate(() => [...document.querySelectorAll('#chat-map .cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.n, Math.round(r.left), Math.round(r.top)].join(':'); }).join('|'));
     const nBadges = await badgesNow();
-    const chromeNow = () => page.evaluate(() => { const r = (sel) => { const e = document.querySelector(sel); if (!e || e.hidden) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)].join(','); }; return { head: r('#chat-map .chp-map-head'), nav: r('#chat-map .cst-nav'), legend: r('#chat-map .cst-legend'), inset: r('#chat-map .cst-inset'), rows: document.querySelectorAll('#chat-map .cst-lg-row').length }; });
+    const chromeNow = () => page.evaluate(() => { const r = (sel) => { const e = document.querySelector(sel); if (!e || e.hidden) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)].join(','); }; return { head: r('#chat-map .chp-map-head'), space: r('#chat-map .cst-space'), nav: r('#chat-map .cst-nav'), legend: r('#chat-map .cst-legend'), inset: r('#chat-map .cst-inset'), rows: document.querySelectorAll('#chat-map .cst-lg-row').length,
+      moves: (document.querySelector('#chat-map .cst') || {}).getAttribute ? document.querySelector('#chat-map .cst').getAttribute('data-moves') : null }; });
     const chrome0 = await chromeNow();
     await press('#chat-map .cst-tools [data-cst-act="layers"]');
     await until('the Layers panel', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; }, null, 5000).catch(() => {});
@@ -974,7 +985,10 @@ try {
     const evText = await page.evaluate(() => ((document.querySelector('#chat-map .cst-layers') || {}).innerText || '').replace(/\s+/g, ' '));
     await press('#chat-map .cst-tools [data-cst-act="layers"]');
     await delay(700);
-    step('★ l2 (in Ask): Everything keeps every number in the same place (Research → Everything, panel closed)', nBadges.length > 0 && (await badgesNow()) === nBadges, nBadges.slice(0, 120) + ' → ' + (await badgesNow()).slice(0, 120) + ' | chrome ' + JSON.stringify(chrome0) + ' → ' + JSON.stringify(await chromeNow()));
+    const chrome1 = await chromeNow();
+    step('★ l2 (in Ask): Everything keeps every number in the same place (Research → Everything, panel closed)', nBadges.length > 0 && (await badgesNow()) === nBadges, nBadges.slice(0, 120) + ' → ' + (await badgesNow()).slice(0, 120) + ' | chrome ' + JSON.stringify(chrome0) + ' → ' + JSON.stringify(chrome1));
+    // A7 (CN-19): ONE reframe at settle — the legend gaining its second line (and the inset lifting over it) is no camera move
+    step('★ l2 / CN-19: no camera move after the settle while the legend gains its second line (data-moves unchanged, the stage the same size)', chrome0.rows === 1 && chrome1.rows === 2 && chrome0.moves != null && chrome1.moves === chrome0.moves && chrome1.space === chrome0.space, JSON.stringify({ chrome0, chrome1 }));
     step('★ D × E: the Everything view\'s counts come from the real facts route (Added recently\'s chip "Select the N pages", the undated line in the foot)', /Select the \d+ pages?/.test(await page.evaluate(() => { const c = document.querySelector('#chat-map [data-cst-row="recent"] .cst-ly-chip'); return c ? c.getAttribute('aria-label') : ''; })) && !/Reading the pages/.test(evText), evText.slice(0, 300));
     // l3: the whole brain with Added recently on (Everything carries it): a count under each domain's name
     // (as the mockup: the answer leaves the map with "Clear the map", the camera at the whole brain)

@@ -429,7 +429,7 @@ async function layersRender(conn) {
   const l3 = await lp.evaluate(() => ({ names: [...document.querySelectorAll('.cst-name')].map((e) => e.innerText.replace(/\s+/g, ' ')), head: document.querySelector('.cst-headline').innerText, counts: window.__stage.layerCounts({ all: true }), legend: document.querySelector('.cst-legend').innerText, btn: document.querySelector('.cst-tools [data-cst-act="layers"]').innerText }));
   const sumNames = l3.names.reduce((a, t) => { const m = /✓ ([\d,]+) added this week/.exec(t); return a + (m ? Number(m[1].replace(/,/g, '')) : 0); }, 0);
   step('★ l3: at the whole brain every domain\'s name says its pages and "✓ N added this week"; they add up to the head line\'s figure (' + sumNames + ')', l3.names.length >= 6 && l3.names.every((t) => /pages · (✓ \d+ added this week|none added this week)/.test(t)) && new RegExp(sumNames + ' added this week').test(l3.head) && sumNames === l3.counts.recentWeek, l3);
-  step('l3: the legend says the mark and where the counts are; the button names the state, "Layers · Custom" (MAP-14: no count)', /added this week \(from the page’s created date\)/.test(l3.legend) && /counts under each domain name/.test(l3.legend) && /Layers · Custom/.test(l3.btn) && !/\d+ on/.test(l3.btn), { legend: l3.legend, btn: l3.btn });
+  step('l3: the legend says the mark and where the counts are; the button names the state, "Layers · Custom" (MAP-14: no count)', /\badded this week/.test(l3.legend) && !/created date|✓ added/.test(l3.legend) && /counts under each domain name/.test(l3.legend) && /Layers · Custom/.test(l3.btn) && !/\d+ on/.test(l3.btn), { legend: l3.legend, btn: l3.btn });
   await H.pressAt('.cst-tools [data-cst-act="layers"]');
   await H.asleep();
   await H.shot('cn25-l3-added-recently');
