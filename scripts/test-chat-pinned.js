@@ -52,7 +52,15 @@ section('§1 unpinned: byte-identical to before (prompt sha for 5 questions + a 
       'fe6f6234e649b9c094d321709aa30b8a66ce1aad9e373339fbcb1bcffeaaf2d2',
       '03b0d95aa03d0033e3a9357a915684cea3ac2507b94fbe0fa717ec8ad0c3e4c8',
     ],
-    seeded: '2a6a8c8c0bbe4885b6b5c2d891c75da1019dc5c9ed0cd2bc6bc9dee9b1e0ba92',
+    // RE-PINNED 2026-12-07 (owner F5, "fillers do not count"), deliberately:
+    // retired 2a6a8c8c0bbe4885b6b5c2d891c75da1019dc5c9ed0cd2bc6bc9dee9b1e0ba92.
+    // Measured against the pre-change code over this same world: all 112
+    // prompts and all 112 selections byte-identical; the only change is two
+    // zzbig records whose budgetNotableReason was 'outranked' by a filler and
+    // is now null ("barrel Hbene Sjumi cellar", "koji Gpene Hbene"). The five
+    // shas above are unchanged: every page of this world has a `# H1`, so the
+    // display-title rule (F3) changes no catalogue line here.
+    seeded: '809662fed1904e05b43e4f2d04beba0af33f6233e47fa3e381bc0754fadb6984',
     n: 112, digests: 8, limited: 10,
   };
   const now = await unpinnedDigests(chat, readWikiPages);

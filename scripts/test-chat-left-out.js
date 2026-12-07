@@ -49,11 +49,15 @@ const page = (p, size) => ({ path: p, content: 'x'.repeat(size) });
 const cand = (p, size, score, priority = false) => ({ page: page(p, size), score, priority });
 const FIT = { contentBudget: 1000, maxPages: 50, digestThreshold: Infinity };
 
-// The definition, restated by brute force (the dumb cross-check).
+// The definition, restated by brute force (the dumb cross-check). 2026-12-07
+// (owner F5): `lowest` is over the pages read in rank order BEFORE the first
+// page left out; a filler read after it does not count.
 function bruteNotable(cands, res) {
   if (!res.budgetNotable) return [];
   const loaded = new Set(res.selected.map((e) => e.page.path));
-  const nonPivot = res.selected.filter((e) => !e.priority).map((e) => e.score);
+  let first = cands.findIndex((c) => !loaded.has(c.page.path));
+  if (first === -1) first = cands.length;
+  const nonPivot = cands.slice(0, first).filter((c) => !c.priority).map((c) => c.score);
   const lowest = nonPivot.length ? Math.min(...nonPivot) : Infinity;
   return cands.filter((c, i) => !loaded.has(c.page.path) && (c.priority === true || c.score > lowest || i === 0)).map((c) => c.page.path);
 }
@@ -81,10 +85,20 @@ section('§1 notable only (pure fitCandidates)');
   const C = [cand('concepts/best.md', 100, 9), cand('concepts/strong.md', 950, 5),
     ...Array.from({ length: 8 }, (_, i) => cand(`concepts/c-${i}.md`, 170, 2))];
   const c = chat.fitCandidates(C, 'q', FIT);
-  ok(c.budgetNotable === true && c.budgetNotableReason === 'outranked', 'CONTROL C: notable, outranked', c.budgetNotableReason);
-  ok(same(c.leftOutPaths, ['concepts/strong.md']), '★ C: only the page that strictly outranks a loaded one', JSON.stringify(c.leftOutPaths));
-  ok(c.selected.length + c.leftOutPaths.length < C.length, 'CONTROL C: some unloaded pages are NOT named');
-  ok(same(c.leftOutPaths, bruteNotable(C, c)), 'C: equals the brute-force definition');
+  // 2026-12-07 (owner F5): RETIRED "CONTROL C: notable, outranked" and "★ C:
+  // only the page that strictly outranks a loaded one" — the weaker small pages
+  // were read AFTER the budget turned `strong` away (fillers), and no longer count.
+  ok(c.budgetLimited === true && c.budgetNotable === false, '★ C: a strong page left out while weaker small pages FILL the rest is not notable', c.budgetNotableReason);
+  ok(same(c.leftOutPaths, []), 'C: nothing named', JSON.stringify(c.leftOutPaths));
+  // C2: the same pages in an order where a weaker page was read BEFORE the
+  // strong one was turned away (a selection ask's order): still notable.
+  const C2 = [cand('concepts/best.md', 100, 9), cand('concepts/c-0.md', 170, 2), cand('concepts/strong.md', 950, 5),
+    ...Array.from({ length: 7 }, (_, i) => cand(`concepts/c-${i + 1}.md`, 170, 2))];
+  const c2 = chat.fitCandidates(C2, 'q', FIT);
+  ok(c2.budgetNotable === true && c2.budgetNotableReason === 'outranked', 'CONTROL C2: notable, outranked', c2.budgetNotableReason);
+  ok(same(c2.leftOutPaths, ['concepts/strong.md']), '★ C2: only the page that strictly outranks a page read before it', JSON.stringify(c2.leftOutPaths));
+  ok(c2.selected.length + c2.leftOutPaths.length < C2.length, 'CONTROL C2: some unloaded pages are NOT named');
+  ok(same(c2.leftOutPaths, bruteNotable(C2, c2)), 'C2: equals the brute-force definition');
 
   // D: the best match is the one that does not fit.
   const D = [cand('concepts/huge-best.md', 2000, 9), cand('concepts/d-1.md', 100, 3), cand('concepts/d-2.md', 100, 3)];
@@ -96,7 +110,9 @@ section('§1 notable only (pure fitCandidates)');
   const E = [cand('entities/p1.md', 1200, 9, true), cand('entities/p2.md', 1200, 8, true), cand('concepts/e-small.md', 100, 4),
     cand('concepts/e-big.md', 1200, 6), cand('concepts/e-3.md', 100, 4), cand('concepts/e-low.md', 1200, 1)];
   const e = chat.fitCandidates(E, 'q', FIT);
-  ok(same(e.leftOutPaths, ['entities/p1.md', 'entities/p2.md', 'concepts/e-big.md']), '★ E: pivots and the outranking page, in rank order; the low one is not named', JSON.stringify(e.leftOutPaths));
+  // 2026-12-07 (owner F5): RETIRED "★ E: pivots and the outranking page …":
+  // e-big outranked only e-small, read after the first skip (a filler).
+  ok(same(e.leftOutPaths, ['entities/p1.md', 'entities/p2.md']), '★ E: the pivots, in rank order; a page that outranks only a filler is not named', JSON.stringify(e.leftOutPaths));
   ok(same(e.leftOutPaths, bruteNotable(E, e)), 'E: equals the brute-force definition');
 
   // F: nothing turned away — nothing named.

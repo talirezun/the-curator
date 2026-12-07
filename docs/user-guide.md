@@ -4140,7 +4140,8 @@ written (not estimated afterwards):
 | Conversation so far · 4 earlier messages | | 5,600 | no budget |
 
 - **Asked as** says how the question was read: *a list* (list all…, how many…), *a decision*
-  (which should I…, recommend one) or *an explanation* (everything else).
+  (which should I…, recommend one), *newest first* (the last 5 articles, my latest notes, what did
+  I add this week) or *an explanation* (everything else).
 - The page-text row adds *"N long pages in part"* when a very long page was sent as its opening,
   its Key Facts and the parts that best match, so another page could fit; and *"some matches did
   not fit"* when any matching page was left out. The catalogue row adds *"cut at its budget"*
@@ -4152,13 +4153,15 @@ written (not estimated afterwards):
 - An answer written before v4.5.0 recorded none of this and shows no table; nothing is invented
   for it.
 
-**When the budget cost an answer a page, both modes say so.** If a page the budget left out
-matched your question better than a page that was read, is the best match itself, or is the page
-your question names, the answer carries a notice: *"A matching page did not fit this answer. Read
-19 pages. A page that matched this question better than one of those did not fit the reading
-budget, so this answer was written without it."* A page left out that ranked no higher than every
-page read is the budget doing its job; that is said only in Pro's table, as *"some matches did not
-fit"*.
+**When the budget cost an answer a page, both modes say so.** If the page left out is the best
+match itself, the page your question names (or a summary it links), one of the newest articles a
+*newest first* question asked about, or a page that ranked above a page read in its place, the
+answer carries a notice: *"A matching page did not fit this answer. Read 19 pages. The page that
+best matched this question did not fit the reading budget, so this answer was written without
+it."* When a long page does not fit, the reading goes on with smaller, lower-ranked pages that
+still do; those fill the room and are not a loss, so they never raise the notice (from 2026-12-07;
+before, they raised it on most answers in a large domain). Pro's table still says *"some matches
+did not fit"* whenever any matching page was left out.
 
 ### How Chat finds the right pages
 
@@ -4166,6 +4169,10 @@ fit"*.
 > 1. **Entity pivot** — if your question mentions an entity that exists in your wiki (a person, tool, company, etc.), chat automatically loads that entity's page AND every summary it backlinks to. So "list articles by Dr. Tali Rezun" loads her entity page plus all 50+ summaries that reference her, not just the few summaries with "tali" or "rezun" in the filename.
 > 2. **Author-aware catalogue** — every summary in your domain shows up in the catalogue with a "referenced by: X, Y, Z" suffix listing which entities link to it. The chat can enumerate "everything by X" from this catalogue alone.
 > 3. **Intent detection (v3.0.8)** — the chat reads what you're actually asking and shapes the answer to match: a **decision** question ("which of these should I write — recommend one") gets a direct recommendation up front; a **list** question ("list all…", "how many…") gets a focused, de-duplicated list; everything else gets a synthesised answer. It classifies your *question* (not text you paste in), so a word like "everything" buried in pasted notes no longer turns a recommendation request into a full-domain dump.
+>
+> 4. **Newest first (2026-12-07)** — a question about your newest sources ("the last 5 articles", "my latest notes", "what did I add this week") is read by DATE, not by keyword. Every summary gets one date: the publication date its page records (a `published:` line in its front matter), otherwise the day it was first added to the wiki (its first entry in `log.md`). The newest articles are read in full first, the catalogue lists your summaries newest first with that date and whether it is *published* or *added*, and the answer is told today's date. A Key Facts supplement takes its article's date and is not counted as an article, and a saved chat answer is not an article either. Until ingest records publication dates, most dates are *added* dates: an older article added last week counts as new.
+>
+> **Titles (2026-12-07)** — the catalogue names a page by its `# H1` (or a front-matter `title:`), the same title the reader and the MCP show; a page with no H1 is listed by its path. Before, a page without an H1 was listed under its first section heading, so many supplements read "Key Takeaways".
 >
 > **This is what makes chat work on large mature domains** (3,000+ pages, multi-megabyte wikis). Earlier versions hard-truncated wiki content at 90 KB and dropped 98% of pages on large domains; beta.11 added keyword scoring; beta.13 added entity-pivot + author metadata + intent detection.
 

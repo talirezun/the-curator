@@ -118,7 +118,7 @@ export function quietLineText(o) {
 }
 
 /** How the retrieval read the question — `read.intent` in words. */
-export const ASKED_AS = Object.freeze({ enumerate: 'a list', decision: 'a decision', synthesis: 'an explanation' });
+export const ASKED_AS = Object.freeze({ enumerate: 'a list', decision: 'a decision', synthesis: 'an explanation', recent: 'newest first' });
 
 /**
  * A part of a budget as a whole percent: never 0 for a non-zero part, never
@@ -206,6 +206,8 @@ export function readLimitedSentence(read) {
   // pivot's summaries share one rank, so none outranked another).
   const why = read.budgetNotableReason;
   if (why === 'pivot') return head + 'A page about the subject you named did not fit the reading budget, so this answer was written without it.';
+  // A RECENT ask (src/brain/chat.js, 2026-12-07): one of the newest articles it asked about.
+  if (why === 'recent') return head + 'One of the newest articles this question asked about did not fit the reading budget, so this answer was written without it.';
   if (why === 'best') return head + 'The page that best matched this question did not fit the reading budget, so this answer was written without it.';
   if (why === 'outranked') {
     return head + 'A page that matched this question better than ' + (n === 1 ? 'that one' : 'one of those') +

@@ -21,7 +21,7 @@
  * Deterministic + free (no network).
  */
 
-import { detectQueryIntent, stripCatalogueEcho, extractAsk, __testing } from '../src/brain/chat.js';
+import { detectQueryIntent, detectQueryIntentWithoutRecency, stripCatalogueEcho, extractAsk, __testing } from '../src/brain/chat.js';
 
 let passed = 0, failed = 0;
 function ok(cond, label) {
@@ -104,10 +104,15 @@ for (const q of [
 section('4c. detectQueryIntent — "most/least/different" in list phrasing stays enumerate');
 for (const q of [
   'list at least 10 articles about RAG',               // "at least" ≠ analytical
-  'list the most recent articles',                     // "most recent" ≠ analytical
   'show me all the most relevant concepts',            // "most relevant" ≠ analytical
   'list all the different concepts in my wiki',        // "different" ≠ "differ"
 ]) eq(detectQueryIntent(q), 'enumerate', `not-analytical: "${q.slice(0, 50)}…"`);
+// 2026-12-07: "list the most recent articles" is the RECENT intent now (a time
+// word with a source noun, src/brain/chat-recency.js). Its old pin here
+// ('enumerate') is retired by name; the point it made — "most" is not
+// analytical — still holds without the recency check:
+eq(detectQueryIntentWithoutRecency('list the most recent articles'), 'enumerate', 'not-analytical (without the recent intent): "list the most recent articles"');
+eq(detectQueryIntent('list the most recent articles'), 'recent', 'the same ask is the RECENT intent');
 
 // ── 4d. Audit edge #1: enumerate words buried in pasted content don't hijack ─
 section('4d. detectQueryIntent — classifies the ASK, not buried pasted content');

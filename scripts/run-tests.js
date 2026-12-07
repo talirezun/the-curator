@@ -510,6 +510,7 @@ const OFFLINE = [
   'test-what-they-read.js', // N-14/N-16/N-17 (P4): What they read — three rows into drawers, the pressed row stays selected, the Reading budget row gone, re-read after every write, one Add a document door.
   'test-md-editor.js', // N-15 (P4): shared/md-editor — save/discard, ⌘S, the Esc and ✕ unsaved guard, over-size refused with both numbers, MAX_BRIEF_BYTES unchanged.
   // ── end v4.13.0 ──
+  'test-chat-recency.js', // Ask retrieval, 2026-12-07 (owner F1 F2 F3 F5): the RECENT intent (a time word WITH a source noun; a negative list of near-misses never routes there, each keeps its old class); ONE date rule (published: frontmatter, else the FIRST ingest/compile log entry, else created:, never a prose date; deterministic); a supplement takes its parent's date and is not an article, a compile page is a saved chat; the newest N articles are the first pages read and the catalogue lists summaries newest first with their date kind (paths dropped oldest first, then lines cut, 12,000 held); today's date in that prompt only; one provider call; the cached prefix unchanged; a selection ask is never recent and its plan is its send; fillers read after the first skip never make the card; titles are deriveTitle's (no "Key Takeaways"), scoring unchanged, the ordinary prompt sha-pinned; a doubled-folder / no-.md / bare cited path resolves to the real page on the server and in the Sources list (one shared rule).
 ];
 
 // LIVE suites hit real Gemini/Anthropic/GitHub. Each self-skips when its key is

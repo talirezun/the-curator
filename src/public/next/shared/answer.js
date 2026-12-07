@@ -49,6 +49,7 @@
 // chip, shared with the reader). Both linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
 import { table } from './table.js';
+import { resolveCitedPath } from './cited-path.js';
 
 // Page type from the path's first segment — the same rule views/chat.js's
 // folderOfPath and the reader's type chip use. Anything else is 'other'.
@@ -121,9 +122,10 @@ export function renderAnswer(raw, opts) {
   const cite = (p) => {
     let key = String(p == null ? '' : p).trim();
     if (!key || key.length > 512) return 0;
-    // `entities/x` (no .md) is the page `entities/x.md` - only a path-shaped
-    // key, so a word like "catalogue" is never turned into a page.
-    if (!isPage(key) && key.indexOf('/') !== -1 && !/\.md$/i.test(key) && isPage(key + '.md')) key += '.md';
+    // `entities/x` (no .md) is the page `entities/x.md`, and
+    // `summaries/summaries/x.md` (the folder twice) is `summaries/x.md`:
+    // shared/cited-path.js, the SAME rule the server's citedPages used.
+    if (!isPage(key)) { const real = resolveCitedPath(key, isPage, Array.isArray(o.pages) ? o.pages : null); if (real) key = real; }
     if (!isPage(key)) {
       if (!mentioned.has(key)) { mentioned.add(key); mentions.push(key); }
       return 0;
