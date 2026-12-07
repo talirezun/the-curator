@@ -150,7 +150,7 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 .answer-sources:not(.is-pro) table > thead { display: none; }
 .answer-src { display: inline-flex; align-items: center; gap: var(--space-3); min-width: 0; max-width: 100%; vertical-align: middle; }
 /* Fix round B (B6): a row with a side note spans its cell, and the NOTE gives
-   way first: it takes at most 40% of the row's text room (the cell less the
+   way first: it takes at most about a third of the row's text room (the cell less the
    number), ellipsized, its words in its tooltip; the title keeps the rest
    (≥ 60%, or its own width when shorter). l1–l3 crushed titles to "Notes on …". */
 .answer-src:has(.answer-src-notes) { display: flex; width: 100%; }
@@ -160,7 +160,7 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   align-items: center;
   flex: 0 0 auto;
   min-width: 0;
-  max-width: calc((100% - 36px) * 0.4);
+  max-width: calc((100% - 36px) * 0.34); /* with the gap, the title keeps ≥ 60% */
   margin-left: auto;
   overflow: hidden;
 }

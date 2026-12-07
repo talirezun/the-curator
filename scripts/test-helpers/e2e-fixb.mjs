@@ -67,8 +67,11 @@ export async function runComposerFit(C, label) {
 /** The last answer's rows that carry a side note, measured. */
 function notesRows(page) {
   return page.evaluate(() => {
-    const last = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop();
+    // the last answer with a side note (the newest answer may have none)
+    const withNotes = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].filter((m) => m.querySelector('.answer-src-notes'));
+    const last = withNotes.pop();
     if (!last) return [];
+    last.scrollIntoView({ block: 'center' });
     return [...last.querySelectorAll('.answer-src')].filter((s) => s.querySelector('.answer-src-notes') && s.getBoundingClientRect().width > 0).map((s) => {
       const box = s.getBoundingClientRect();
       const num = s.querySelector('.answer-src-n').getBoundingClientRect();

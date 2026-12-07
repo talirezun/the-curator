@@ -255,7 +255,7 @@ export function sourcesHtml(sources, mentions, opts) {
   // title, no longer in a column of their own: the kit's one-line table gives
   // every column after the first its full width, so a long note crushed the
   // title to "Notes on …" (l1–l3). In the cell the note gives way first
-  // (answer.css .answer-src-notes): at most 40% of the row's text room,
+  // (answer.css .answer-src-notes): at most about a third of the row's text room,
   // ellipsized, its full words as its tooltip; the title keeps the rest.
   const columns = [
     { id: 'page', label: '' },

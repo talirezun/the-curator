@@ -963,7 +963,9 @@ try {
     // under Ask's ONE band), and the ONE world's mirror ──────────────────────
     const lyOpen = () => page.evaluate(() => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; });
     await hideChrome(); // the same layout for both readings, --shots or not (A7)
-    await delay(400);
+    // fix round B (B1): a stage that grew (the banner hidden) is fitted again once it holds still
+    // (stage.js refitAfterResize: 350 ms, then one 450 ms move) — the reading waits for that move to end
+    await delay(1500);
     const badgesNow = () => page.evaluate(() => [...document.querySelectorAll('#chat-map .cst-badge')].filter((b) => !b.hidden).map((b) => { const r = b.getBoundingClientRect(); return [b.dataset.n, Math.round(r.left), Math.round(r.top)].join(':'); }).join('|'));
     const nBadges = await badgesNow();
     const chromeNow = () => page.evaluate(() => { const r = (sel) => { const e = document.querySelector(sel); if (!e || e.hidden) return null; const b = e.getBoundingClientRect(); return [Math.round(b.top), Math.round(b.bottom), Math.round(b.left), Math.round(b.right)].join(','); }; return { head: r('#chat-map .chp-map-head'), space: r('#chat-map .cst-space'), nav: r('#chat-map .cst-nav'), legend: r('#chat-map .cst-legend'), inset: r('#chat-map .cst-inset'), rows: document.querySelectorAll('#chat-map .cst-lg-row').length,
