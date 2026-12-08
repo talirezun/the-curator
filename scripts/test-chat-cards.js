@@ -22,6 +22,13 @@
  *      out; pages handed in are never read again.
  *   §4 SMALL WIKI: domainNeedsPlanning (the Ask button's `planned`) agrees
  *      with needsPlanning (the send's decision) and with the answer's budgets.
+ *   §5 FIX ROUND R (the live evaluation's T1 failure, invented names): own
+ *      dates from the top lines only, content dates refused, newest first by
+ *      own date, agent-written undated pages last, month-only inside its
+ *      month, a companion folded, series and co-authors, chats last, one card
+ *      per name, untitled titles; completePlan's additions and by-date order.
+ *   §6 THE ADDITIONS ARE BOUNDED AND READ SECOND: a hub adds only matches, at
+ *      most 10, a source naming the subject first; fitPlanned's extra tier.
  */
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, utimesSync } from 'node:fs';
 import path from 'node:path';
@@ -57,7 +64,8 @@ function world() {
     { path: 'summaries/a-pub.md', content: fm({ type: 'summary', created: '2026-01-02', published: '2026-11-30' }) + '# Annealing Kilns\n\n## Key Takeaways\n- Annealing removes stress from [[kiln-works]] glass.\n' },
     { path: 'summaries/b-label.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Batch Recipes\n\n- Published: April 23, 2026, by an invented author.\n\nSilica and soda.\n' },
     { path: 'summaries/c-byline.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Cullet Notes\n\nMay 14, 2026 · 5 min read\n\nCullet is broken glass.\n' },
-    { path: 'summaries/d-dateline.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Dichroic Coatings\n\n- Compiled into this wiki before 4 December 2026.\n- Field note by an invented glassblower, October 2025, on coatings.\n' },
+    { path: 'summaries/d-dateline.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Dichroic Coatings\n\n- Compiled into this wiki before 4 December 2026.\n- Field essay by an invented glassblower, October 2025, on coatings.\n' },
+    { path: 'summaries/h-content-date.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Harbour Glass\n\n- The first harbour kiln opened in November 1998; the trade arrived in May 2001.\n' },
     { path: 'summaries/e-added.md', content: fm({ type: 'summary', created: '2026-03-03' }) + '# Enamel Basics\n\nEnamel is fused glass powder on [[kiln-works]].\n' },
     { path: 'summaries/f-nodate.md', content: '# Fusing\n\nFusing joins glass.\n' },
     { path: 'summaries/e-added-key-facts-2026-12-04-ab12.md', content: fm({ type: 'summary', created: '2026-12-04' }) + '## Key Takeaways\n- Fact supplement to [[summaries/e-added]]: its figures.\n\n## Key Facts\n- Published: 2025-09-01\n' },
@@ -93,18 +101,22 @@ section('§1 the fields');
   ok(card('summaries/b-label.md').stated.date === '2026-04-23' && card('summaries/b-label.md').stated.how === 'label', '★ stated from a labelled line in the summary', J(card('summaries/b-label.md').stated));
   ok(card('summaries/c-byline.md').stated && card('summaries/c-byline.md').stated.date === '2026-05-14', '★ stated from a byline near the top', J(card('summaries/c-byline.md').stated));
   const d = card('summaries/d-dateline.md');
-  ok(!d.stated && d.dateLine && d.dateLine.includes('October 2025') && !d.dateLine.includes('4 December'),
-    '★ a date line when nothing is stated; the line about the wiki itself ("compiled … before 4 December 2026") is skipped', J(d.dateLine));
-  ok(/ · date line: "[^"]*October 2025[^"]*" · added 2026-01-02 · /.test(d.full) && !/stated/.test(d.full), 'the card quotes the date line and never calls it published or stated', d.full);
+  ok(!d.stated && d.own && / · dated 2025-10 \(its text: "Field essay[^"]*"\)/.test(d.full) && !d.own.line.includes('4 December') && d.own.date === '2025-10',
+    '★ the line about the wiki itself ("compiled … before 4 December 2026") is skipped', d.full);
+  ok(/ · dated 2025-10 \(its text: "[^"]*October 2025[^"]*"\) · added 2026-01-02 · /.test(d.full) && !/stated/.test(d.full) && d.own && d.own.date === '2025-10',
+    '★ a date the text gives as its OWN ("Field essay by …, October 2025"): "dated", with the words it comes from — never "stated"', d.full);
+  const h = card('summaries/h-content-date.md');
+  ok(!h.own && !h.stated && / · no date of its own · added 2026-01-02 · The first harbour/.test(h.full) && !/dated|date line|stated/.test(h.full),
+    '★ a date the text TALKS ABOUT ("opened in November 1998") is not the page\'s date and is not shown', h.full);
   const e = card('summaries/e-added.md');
   ok(e.added === '2026-02-01', '★ added = the EARLIEST log entry (a re-ingest higher in the file never wins)', e.added);
   ok(e.stated && e.stated.date === '2025-09-01' && / · stated 2025-09-01 \(key facts\) · /.test(e.full), '★ an article with no date of its own takes its supplement\'s, said "(key facts)"', e.full);
   ok(e.supplements.length === 2 && / · \+2 key facts · /.test(e.full), '★ its supplements are folded (a supplement of a supplement too) and counted', J(e.supplements));
   ok(!R.cards.has('summaries/e-added-key-facts-2026-12-04-ab12.md') && !R.cards.has('summaries/e-added-key-facts-part-2-2026-12-05-cd34.md'), '★ a folded supplement has no card of its own');
   const f = card('summaries/f-nodate.md');
-  ok(f.added === null && / · added \? · /.test(f.full), 'no date at all: "added ?"', f.full);
+  ok(f.added === null && / · no date of its own · added \? · /.test(f.full) && f.sortKey === '', 'no date at all: "no date of its own · added ?", sorts last', f.full);
   const g = card('summaries/glass-myths-2026-12-04-0bbd.md');
-  ok(g.title === 'glass myths' && g.full.startsWith(`[${g.id}] S · glass myths · `), '★ no title of its own: the slug without the "-YYYY-MM-DD-xxxx" suffix', g.full);
+  ok(g.title === 'Glass Myths' && g.full.startsWith(`[${g.id}] S · Glass Myths · `), '★ no title of its own: the slug without the "-YYYY-MM-DD-xxxx" suffix, titled as Sources title it', g.full);
   ok(g.first === 'Glass is not a slow liquid; kiln works says so.', 'the first line: links as their words, markdown stripped', g.first);
   ok(card('summaries/s-saved-chat.md').kind === 'chat' && card('summaries/s-saved-chat.md').full.includes('] chat · Kiln Questions Answered'), '★ a page first written by `compile` is a saved chat: kind chat');
   const kw = card('entities/kiln-works.md');
@@ -117,7 +129,8 @@ section('§1 the fields');
   const R2 = C.buildCards([...pages].reverse(), { today: TODAY });
   ok(J([...R.cards.values()].map((c) => c.full)) === J([...R2.cards.values()].map((c) => c.full)), 'deterministic: the same pages in another order give the same cards');
   // a short source card: id, kind, title and ONE date
-  ok(a.short === `[${a.id}] S · Annealing Kilns · stated 2026-11-30` && e.short.endsWith(' · stated 2025-09-01 (key facts)') && f.short.endsWith(' · added ?'), 'the short source card carries one date', J([a.short, e.short, f.short]));
+  ok(a.short === `[${a.id}] S · Annealing Kilns · stated 2026-11-30 · added 2026-01-10` && e.short.endsWith(' · stated 2025-09-01 (key facts) · added 2026-02-01')
+    && f.short.endsWith(' · no date of its own · added ?'), 'the short source card carries its own date (or says it has none) and the added day', J([a.short, e.short, f.short]));
 }
 
 // ── §2 ───────────────────────────────────────────────────────────────────
@@ -128,8 +141,11 @@ const score = (q) => { const t = new Set(tokenize(q)); return (p) => chat.__test
   const b2 = C.cardBlocks(R, 'enamel and fusing', { score: score('enamel and fusing'), readLastTime: new Set(['concepts/kiln.md']) });
   ok(b1.stable === b2.stable && b1.stable.length > 0, '★ the stable block is byte-identical across two questions and a follow-up');
   const srcLines = b1.stable.split('\n');
-  ok(srcLines.length === 8 && srcLines[0].includes('glass myths') && srcLines[1].includes('Kiln Questions Answered') && srcLines[2].includes('Annealing Kilns') && srcLines[3].includes('Cullet Notes'), 'every source card, newest first (stated, else added)', b1.stable);
-  ok(srcLines[srcLines.length - 1].includes('Fusing'), 'the undated source last');
+  // own dates: a 11-30, c 05-14, b 04-23, d 2025-10, e 2025-09-01 (key facts); h ingested? no (created only) → last; glass myths (mcp) → last; f none → last; the chat after every source
+  const order = srcLines.map((l) => (/ · ([^·]+?) · /.exec(l) || [])[1]);
+  ok(srcLines.length === 9 && J(order) === J(['Annealing Kilns', 'Cullet Notes', 'Batch Recipes', 'Dichroic Coatings', 'Enamel Basics', 'Fusing', 'Glass Myths', 'Harbour Glass', 'Kiln Questions Answered']),
+    '★ every source card, newest first by its OWN date; no date of its own and not ingested → last (by path); the saved chat after every source', J(order));
+  ok(srcLines[srcLines.length - 1].includes('] chat · '), 'the saved chat answer is the last card');
   ok(b2.dynamic.startsWith(C.READ_LAST_TIME_LINE([card('concepts/kiln.md').id])), '★ "read last time" opens the question\'s block', b2.dynamic.split('\n')[0]);
   const ids = (text) => [...text.matchAll(/(?:^|\s)\[(\d+)\]/g)].map((m) => Number(m[1]));
   for (const [label, b] of [['b1', b1], ['b2', b2]]) {
@@ -137,7 +153,7 @@ const score = (q) => { const t = new Set(tokenize(q)); return (p) => chat.__test
     ok([...shownInText].every((i) => b.shownIds.has(i)) && [...b.shownIds.keys()].every((i) => shownInText.has(i)), `★ ${label}: every id in the text is in shownIds, and only those`, J({ text: [...shownInText], ids: [...b.shownIds.keys()] }));
   }
   ok(b1.dynamic.split('\n')[0] === card('entities/kiln-works.md').short, 'the question\'s words choose the first other card', b1.dynamic);
-  ok(b1.shown.sources === 8 && b1.shown.other === 3 && b1.total === R.total, 'shown counts', J(b1.shown));
+  ok(b1.shown.sources === 9 && b1.shown.other === 3 && b1.total === R.total, 'shown counts', J(b1.shown));
 
   // A big wiki: the budget is never exceeded; sources past 60% go short, past 75% are counted.
   const big = [{ path: 'log.md', content: '# Log\n' }];
@@ -218,6 +234,138 @@ section('§4 small wiki: the Ask button and the send agree');
     ok(viaButton === want && viaSend === want, `★ ${name}: planned = ${want} for the button and for the send`, J({ viaButton, viaSend }));
   }
   ok(await C.domainNeedsPlanning('no-such-domain') === true, 'an unreadable wiki answers true (the costlier price is shown)');
+}
+
+// ── §5 ───────────────────────────────────────────────────────────────────
+// FIX ROUND R (2026-12-08): the live evaluation's T1 failure, rebuilt with
+// invented names. Five truly newest articles; five OLD papers an agent wrote
+// on one recent day (each with its own older date in its text); a date the
+// text talks about; a companion page of the same article; month-only dates
+// inside one month; a draft; a saved chat; three namesake entity pages.
+section('§5 fix round R: own dates, newest first, one card per article, the app\'s part of the plan');
+{
+  const W5 = [];
+  let log5 = '# Log\n';
+  const add = (p, content, date, kind = 'ingest') => { W5.push({ path: p, content }); if (date) log5 += entry(date, kind, p, [p]); return p; };
+  const N1 = add('summaries/slow-cooling-season.md', fm({ type: 'summary' }) + '# Slow Cooling Season\n\n## Key Takeaways\n- Field essay by an invented writer, December 2026. Cooling slowly.\n', '2026-12-01');
+  const N2 = add('summaries/kiln-logbook.md', fm({ type: 'summary' }) + '# Kiln Logbook\n\n## Key Takeaways\n- The logbook keeps every firing, worked on 14 and 15 November 2026.\n- by [[mara-vetro]] and [[ivo-pane]].\n', '2026-11-16');
+  const N2C = add('summaries/kiln-logbook-numbers-2026-12-04-0bbd.md', fm({ type: 'summary', created: '2026-12-04' }) + '## Key Takeaways\n- Article 13 of the Kiln Diaries series by an invented writer.\n- Companion to [[summaries/kiln-logbook]], which covers the same firings.\n\n## Key Facts\n- Published: November 2026 on an invented blog.\n', '2026-12-04', 'mcp:compile_to_wiki');
+  const N3 = add('summaries/crates-for-cullet.md', fm({ type: 'summary' }) + '# Crates for Cullet\n\nThe carrying problem.\n', '2026-11-15');
+  add('summaries/crates-for-cullet-key-facts-2026-12-04-aa11.md', fm({ type: 'summary', created: '2026-12-04' }) + '## Key Takeaways\n- Fact supplement to [[summaries/crates-for-cullet]]: its figures.\n\n## Key Facts\n- Published: 2026-11-15\n', '2026-12-04', 'mcp:compile_to_wiki');
+  const N4 = add('summaries/shop-window.md', fm({ type: 'summary' }) + '# Glass in the Shop Window\n\nWindows sell.\n', '2026-11-12');
+  add('summaries/shop-window-key-facts-2026-12-04-bb22.md', fm({ type: 'summary', created: '2026-12-04' }) + '## Key Takeaways\n- Fact supplement to [[summaries/shop-window]]: stated in the November 2026 article.\n\n## Key Facts\n- Published November 2026.\n', '2026-12-04', 'mcp:compile_to_wiki');
+  const N5 = add('summaries/bench-tools.md', fm({ type: 'summary' }) + '# Four Bench Tools\n\n- The blowpipe arrived in Europe in November 1622; the jacks followed in May 1701.\n', '2026-10-30');
+  const DRAFT = add('summaries/kiln-x-piece.md', fm({ type: 'summary' }) + '# Kiln X Piece (DRAFT, NOT POSTED)\n\nA draft.\n', '2026-10-28');
+  const OLDP = [
+    ['old-a-2026-12-04-1111', '- Research paper by an invented author (May 2025, invented.example), on kilns.', '2025-05'],
+    ['old-b-2026-12-04-2222', '- The paper behind the Kiln Diaries.\n\n## Key Facts\n- Research article, October 2026; Glass Notes Series, Kiln Diaries: Article 12.', '2026-10'],
+    ['old-c-2026-12-04-3333', '- Blog article by an invented author, current as of July 2026: a follow-up.', '2026-07'],
+    ['old-d-2026-12-04-4444', '- Glass Notes article by an invented author (August 2025): a guide.', '2025-08'],
+    ['old-e-2026-12-04-5555', '- Research report from an invented folder (PDF dated October 2025) on agents.', '2025-10'],
+  ].map(([slug, line, d]) => ({ p: add(`summaries/${slug}.md`, fm({ type: 'summary', created: '2026-12-04' }) + `## Key Takeaways\n${line}\n`, '2026-12-04', 'mcp:compile_to_wiki'), d }));
+  const DEEP = add('summaries/old-f-2026-12-04-6666.md', fm({ type: 'summary', created: '2026-12-04' }) + '## Key Takeaways\n- On kiln policy.\n- Two.\n- Three.\n- Four.\n- Five.\n- Six.\n- A national kiln strategy was published in July 2025.\n', '2026-12-04', 'mcp:compile_to_wiki');
+  const CHAT = add('summaries/a-what-are-my-kiln-topics-2026-11-08-f074.md', fm({ type: 'summary' }) + '# What Are My Kiln Topics\n\nAn earlier answer; see [[summaries/bench-tools]] and [[summaries/shop-window]].\n', '2026-11-08', 'compile');
+  for (const [slug, title] of [['mara-vetro', 'Mara Vetro'], ['vetro-m', 'Mara Větro'], ['m-vetro', 'MARA VETRO!']]) add(`entities/${slug}.md`, `# ${title}\n\nAn invented glassblower.\n`);
+  add('entities/ivo-pane.md', '# Ivo Pane\n\nAn invented writer.\n');
+  add('summaries/vetro-profile.md', fm({ type: 'summary' }) + '# A Profile of Mara\n\nOn [[mara-vetro]], [[vetro-m]] and [[m-vetro]].\n', '2026-03-01');
+  W5.push({ path: 'log.md', content: log5 });
+  const R5 = C.buildCards(W5, { today: TODAY });
+  const c5 = (p) => R5.cards.get(p);
+  const b5 = C.cardBlocks(R5, 'Can you check my latest five articles?', { score: score('latest five articles') });
+  const lines = b5.stable.split('\n');
+  const pathAt = (l) => R5.byId.get(Number(/^\[(\d+)\]/.exec(l)[1]));
+  ok(J(lines.slice(0, 5).map(pathAt)) === J([N1, N2, N3, N4, N5]), '★ T1 rebuilt: the five truly newest are the FIRST five source cards, in true order', J(lines.slice(0, 7)));
+  ok(lines.slice(0, 5).every((l) => !/old-/.test(pathAt(l))), '★ no paper an agent wrote on the recent day is among them');
+  const k2 = c5(N2);
+  ok(!R5.cards.has(N2C) && k2.supplements.includes(N2C) && / · stated 2026-11 \(key facts\) · added 2026-11-16 · series: Kiln Diaries, Article 13 · by Mara Vetro and Ivo Pane · \+1 key facts/.test(k2.full),
+    '★ a companion page of the same article folds into ONE card (its stated date, its series, the co-authors on the card)', k2.full);
+  ok(k2.sortKey === '2026-11-16' && c5(N4).sortKey === '2026-11-12' && c5(N3).sortKey === '2026-11-15', '★ month-only dates sort inside their month, on the day each was ingested', J([k2.sortKey, c5(N3).sortKey, c5(N4).sortKey]));
+  ok(/ · stated 2026-11 \(key facts\)/.test(c5(N4).full), 'a supplement\'s "Published November 2026" dates its article');
+  ok(/ · no date of its own · added 2026-10-30/.test(c5(N5).full) && c5(N5).sortKey === '2026-10-30', '★ "arrived in Europe in November 1622" is not the page\'s date: no date of its own, placed by its ingest day', c5(N5).full);
+  for (const { p, d } of OLDP) ok(c5(p).own && c5(p).own.date === d && / · dated \d{4}-\d{2} \((its text|its key facts)?.*"/.test(c5(p).full), `★ an agent-written paper is placed by its OWN date from its text (${d})`, c5(p).full);
+  ok(c5(DEEP).own === null && c5(DEEP).sortKey === '' && lines.indexOf(c5(DEEP).full) > lines.indexOf(c5(OLDP[0].p).full),
+    '★ a date deep in a list ("strategy was published in July 2025") is not read; written by an agent with no date of its own → after every dated card', c5(DEEP).full);
+  ok(lines[lines.length - 1] === c5(CHAT).full && c5(CHAT).kind === 'chat', '★ the saved chat sits after every source', lines[lines.length - 1]);
+  ok(c5(DRAFT).full.includes('(DRAFT, NOT POSTED)') && P.PLANNER_SYSTEM.includes('DRAFT or NOT POSTED is not a published piece'), 'a draft says so on its card; the planner is told what that means');
+  // namesakes
+  const ents = [...R5.cards.values()].filter((c) => c.kind === 'E' && /vetro/i.test(c.path));
+  ok(ents.length === 1 && J(ents[0].aliases) === J(['entities/m-vetro.md', 'entities/vetro-m.md']) && ents[0].path === 'entities/mara-vetro.md' && ents[0].sources === 2,
+    '★ three pages of one name ("Mara Vetro", "Mara Větro", "MARA VETRO!"): ONE card, the others follow it, its count the union', J(ents.map((c) => ({ p: c.path, a: c.aliases, n: c.sources }))));
+  ok(![...b5.shownIds.values()].some((p) => ents[0].aliases.includes(p)), 'a namesake is never shown (its id cannot be chosen)');
+  ok(J(P.pathsOf([{ path: ents[0].path }], R5.cards)) === J([ents[0].path, ...ents[0].aliases]), '★ opening the card reads its namesakes too');
+
+  // completePlan: the app's part
+  const sc = (q) => { const t = new Set(tokenize(q)); const by = new Map(W5.map((x) => [x.path, x])); return (p) => (by.has(p) ? chat.__testing.scorePage(by.get(p), t) : 0); };
+  const plan = (chosen, by = 'relevance') => ({ ok: true, chosen: chosen.map((p) => ({ path: p, why: 'p' })), by, paths: P.pathsOf(chosen.map((p) => ({ path: p })), R5.cards), dropped: 0, capped: 0 });
+  const e1 = P.completePlan(plan([ents[0].path]), R5, { score: sc('everything about Mara Vetro') });
+  ok(J(e1.chosen.map((c) => c.path)) === J([ents[0].path, 'summaries/vetro-profile.md', N2]) && e1.added === 2 && e1.chosen.slice(1).every((c) => c.why.startsWith('added: a source that links Mara Vetro')),
+    '★ an opened entity brings every source that links it or a namesake (best keyword match first), said as added by the app', J(e1.chosen));
+  const e2 = P.completePlan(plan([ents[0].path]), R5, {});
+  ok(J(e2.chosen.map((c) => c.path)) === J([ents[0].path, N2, 'summaries/vetro-profile.md']), 'at equal score, the newest source first', J(e2.chosen));
+  ok(e1.paths.includes(N2C) && e1.paths.includes('entities/vetro-m.md'), 'their key facts and the namesakes follow in the read list');
+  const many = W5.filter((x) => x.path.startsWith('summaries/') && !x.path.includes('key-facts') && x.path !== N2C && x.path !== CHAT).map((x) => x.path);
+  const capped = P.completePlan(plan([...many.slice(0, 19), ents[0].path].slice(0, 20)), R5, {});
+  ok(capped.chosen.length <= P.PLAN_MAX_PICKS, '★ never more than 20 picks with the added sources', capped.chosen.length);
+  const linkedChat = P.completePlan(plan([CHAT]), R5, {});
+  ok(J(linkedChat.chosen.map((c) => c.path)) === J([CHAT, N4, N5]) && /^added: a source the saved chat/.test(linkedChat.chosen[1].why),
+    '★ a plan of saved chats only gets the sources the chat rests on', J(linkedChat.chosen));
+  const shuffled = P.completePlan(plan([N5, ents[0].path, N2, OLDP[1].p, N1], 'date'), R5, {});
+  ok(J(shuffled.chosen.map((c) => c.path).filter((p) => p.startsWith('summaries/')).slice(0, 4)) === J([N1, N2, N5, OLDP[1].p]) && shuffled.chosen[shuffled.chosen.length - 1].path === ents[0].path,
+    '★ by date the CODE orders the chosen sources newest first by their own dates (12-01, 11-16, 10-30 ingested, then October 2026 month-only); the entity page after them', J(shuffled.chosen.map((c) => [c.path, (c5(c.path) || {}).sortKey])));
+  // an untitled page's title in Sources and "Also read": the slug without the date-hash, as on its card
+  const ct = chat.buildCitationTitles([OLDP[0].p], W5);
+  const rt = chat.buildReadTitles([OLDP[0].p, N1], W5);
+  ok(ct[OLDP[0].p] === 'Old A' && rt[OLDP[0].p] === 'Old A' && rt[N1] === 'Slow Cooling Season' && c5(OLDP[0].p).title === 'Old A',
+    '★ an untitled page is "Old A" in Sources, "Also read" and on its card — never "Old A 2026 12 04 1111"', J({ ct, rt }));
+  const rel = P.completePlan(plan([N5, N1]), R5, {});
+  ok(J(rel.chosen.map((c) => c.path)) === J([N5, N1]), 'by relevance the planner\'s order stays');
+}
+
+// ── §6 ───────────────────────────────────────────────────────────────────
+section('§6 fix round R: what the app adds is bounded and read second');
+{
+  const W6 = [];
+  let log6 = '# Log\n';
+  const day = (i) => `2026-${String(1 + (i % 11)).padStart(2, '0')}-${String(1 + (i % 27)).padStart(2, '0')}`;
+  for (let i = 0; i < 40; i++) {
+    const p = `summaries/s-${String(i).padStart(2, '0')}.md`;
+    const links = ['[[hub-thing]]', ...(i < 15 ? ['[[mid-thing]]'] : [])].join(' ');
+    const words = i === 7 ? 'about lanterns' : i === 9 ? 'Mid Thing is the subject here' : 'about glass';
+    W6.push({ path: p, content: fm({ type: 'summary' }) + `# Source ${i}\n\nA source ${words}. ${links}\n` });
+    log6 += entry(day(i), 'ingest', p, [p]);
+  }
+  W6.push({ path: 'entities/hub-thing.md', content: '# Hub Thing\n\nLinked by every source.\n' });
+  W6.push({ path: 'entities/mid-thing.md', content: '# Mid Thing\n\nLinked by fifteen.\n' });
+  W6.push({ path: 'log.md', content: log6 });
+  const R6 = C.buildCards(W6, { today: TODAY });
+  const by6 = new Map(W6.map((x) => [x.path, x]));
+  const sc6 = (q) => { const t = new Set(tokenize(q)); return (p) => (by6.has(p) ? chat.__testing.scorePage(by6.get(p), t) : 0); };
+  const plan6 = (paths) => ({ ok: true, chosen: paths.map((p) => ({ path: p, why: '' })), by: 'relevance', paths: P.pathsOf(paths.map((p) => ({ path: p })), R6.cards), dropped: 0, capped: 0 });
+  ok(R6.cards.get('entities/hub-thing.md').sources === 40 && 40 > Math.max(P.PLAN_HUB_SOURCES, 40 * P.PLAN_HUB_SHARE), 'PRECONDITION: the hub is linked by all 40 sources');
+  const hub = P.completePlan(plan6(['entities/hub-thing.md']), R6, { score: sc6('lanterns') });
+  ok(J(hub.chosen.map((c) => c.path)) === J(['entities/hub-thing.md', 'summaries/s-07.md']), '★ a HUB adds only the sources the question\'s words pick out', J(hub.chosen));
+  const mid = P.completePlan(plan6(['entities/mid-thing.md']), R6, { score: sc6('tell me everything') });
+  ok(mid.added === P.PLAN_MAX_ADDED && mid.chosen.length === 1 + P.PLAN_MAX_ADDED, '★ at most PLAN_MAX_ADDED (10) sources are added for one plan', J({ added: mid.added }));
+  ok(mid.chosen[1].path === 'summaries/s-09.md', '★ a source that NAMES the subject in its own words ranks first', J(mid.chosen.slice(0, 3)));
+  const rest = mid.chosen.slice(2).map((c) => R6.cards.get(c.path).sortKey);
+  ok(rest.every((k, i) => i === 0 || rest[i - 1] >= k), 'then newest first', J(rest));
+  ok(J(mid.extraPaths) === J(mid.chosen.slice(1).map((c) => c.path)), 'extraPaths = the pages the app added', J(mid.extraPaths));
+
+  // fitPlanned: the additions are read SECOND and are never "notable"
+  const big = [{ path: 'summaries/p-main.md', content: '# Main\n\n## Key Facts\n- Figure: 421 of 636.\n\n' + 'main text line\n'.repeat(2400) }];
+  for (let i = 0; i < 12; i++) big.push({ path: `summaries/x-${i}.md`, content: `# Extra ${i}\n\n` + `extra text ${i}\n`.repeat(400) });
+  const paths6 = big.map((x) => x.path);
+  const extra = new Set(paths6.slice(1));
+  const plain = P.fitPlanned(big, paths6, 'figure');
+  const tiered = P.fitPlanned(big, paths6, 'figure', { extra });
+  const mainPlain = plain.selected.find((e) => e.page.path === 'summaries/p-main.md');
+  const mainTiered = tiered.selected.find((e) => e.page.path === 'summaries/p-main.md');
+  ok(mainTiered.page.content.length > 3 * mainPlain.page.content.length, '★ the planner\'s page keeps its room: the app\'s additions take at most 40 % of it', J({ plain: mainPlain.page.content.length, tiered: mainTiered.page.content.length }));
+  ok(tiered.contentBytes <= 60000 && tiered.budgetNotable === false && tiered.notSentPaths.length === 0, '★ within 60,000; an addition with no room is never "notable"', J({ bytes: tiered.contentBytes, notSent: tiered.notSentPaths, extraNotSent: tiered.extraNotSentPaths }));
+  const small = [{ path: 'summaries/p-main.md', content: '# Main\n\nshort\n' }, ...big.slice(1, 3)];
+  const sp = small.map((x) => x.path);
+  ok(J(P.fitPlanned(small, sp, 'q', { extra: new Set(sp.slice(1)) }).selected) === J(P.fitPlanned(small, sp, 'q').selected), 'when everything fits whole, the tiers change nothing');
+  ok(J({ ...P.fitPlanned(big, paths6, 'figure', { extra: new Set() }), extraNotSentPaths: [] }) === J({ ...plain, extraNotSentPaths: [] }), 'no additions → exactly the one-tier fit');
 }
 
 rmSync(TMP, { recursive: true, force: true });

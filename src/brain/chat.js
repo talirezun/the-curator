@@ -49,8 +49,8 @@ import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER
 import { supplementParents } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
 // PLAN, THEN READ (2026-12-08): the cards (step 1's input) and the planner call.
-import { loadCards, cardBlocks, PLAN_CARDS_BUDGET_CHARS } from './chat-cards.js';
-import { PLANNER_SYSTEM, PLAN_MAX_PICKS, PLAN_MAX_TOKENS, PLAN_FAILURES, PLAN_HOWS, buildPlannerPrompt, parsePlan, fitPlanned, needsPlanning } from './chat-plan.js';
+import { loadCards, cardBlocks, PLAN_CARDS_BUDGET_CHARS, SLUG_DATE_HASH_RE } from './chat-cards.js';
+import { PLANNER_SYSTEM, PLAN_MAX_PICKS, PLAN_MAX_TOKENS, PLAN_FAILURES, PLAN_HOWS, PLAN_REPLY_MAX_CHARS, buildPlannerPrompt, parsePlan, completePlan, fitPlanned, needsPlanning } from './chat-plan.js';
 // The ONE rule for which page a cited string names — the browser's Sources
 // list imports the same file (shared/answer.js), so the two never disagree.
 import { resolveCitedPath, mdLinkRe, isSourceLabel, resolveLinkedReadPage } from '../public/next/shared/cited-path.js';
@@ -1802,23 +1802,55 @@ const intentInstructionsOf = (intent) => (intent === 'enumerate' ? ENUMERATE_INS
 export const PLANNED_INSTRUCTION =
   '- These pages were chosen for this question from cards of every page in the wiki. Answer from them; ' +
   'if they do not cover the question, say what is missing rather than guess.';
+/**
+ * THE PLANNED ANSWER'S RULES (fix round R, 2026-12-08), each from a measured
+ * failure of the live evaluation (31 questions on a real 3,500-page domain):
+ * facts read and not used (a 30 Oct article read, not named for "October");
+ * a conflict resolved silently (2030 vs 2026 for one figure; 17 + 7 vs 14 + 10
+ * tools); the author addressed in the third person by name; [[wikilinks]],
+ * page links, "frontmatter" and "file date" printed in answers.
+ */
+export const PLANNED_ANSWER_RULES = [
+  '- Go through EVERY page given above before you answer. For a list, a series, "what did I write …" or "everything about …", every page that bears on the question belongs in the answer.',
+  '- When pages give different values for the same figure, date, version or name, give EACH value with its own source — never pick one silently and never explain one away.',
+  '- When the question speaks of the person\'s own writing ("my articles", "I wrote", "my notes"), the author the pages name is the person asking: say "you" and "your", never their name in the third person.',
+  '- A page whose title or card says DRAFT or NOT POSTED is not a published piece: say so when you use it. A "chat" page is an earlier saved answer, not a source.',
+  '- Never print [[wikilinks]], markdown links to pages, or file paths outside a [source: …] citation, and never talk about frontmatter, file dates, or when or how a page was added to the wiki. Cite every page you use with [source: path/to/page.md].',
+].join('\n');
+/** The planned answer's no-paths line: there is no catalogue in a planned prompt, only the chosen pages' cards. */
+export const PLANNED_NO_PATHS_LINE = 'NEVER paste the cards above verbatim or output bare file paths on their own — every path must sit inside a [source: …] citation beside prose.';
+/**
+ * The intent's instructions as a PLANNED answer reads them: a planned prompt
+ * has no domain catalogue (decision D6), so no line may send the answer to one
+ * (measured: "I would need to look at those specific source files" — the
+ * synthesis block's catalogue line, in a prompt with no catalogue).
+ */
+export function plannedIntentInstructionsOf(intent) {
+  return intentInstructionsOf(intent)
+    .replace('- Answer using the full content of the loaded pages above, plus the catalogue for what else exists in the domain.\n', '- Answer using the content of the pages above (each loaded whole or in part).\n')
+    .replace('- If the answer is in a catalogue page that wasn\'t loaded in full, say "I see we have a page on X but I\'d need to look at it directly" and cite the path.\n', '')
+    .replace('- NEVER paste the domain catalogue verbatim or output bare file paths — cite with [source: …] beside prose.', `- ${PLANNED_NO_PATHS_LINE}`)
+    .replace(`- ${LIST_NO_PATHS_LINE}`, `- ${PLANNED_NO_PATHS_LINE}`)
+    .replace('- NEVER paste the domain catalogue or dump long lists of sources or bare file paths.', '- NEVER paste the cards above or dump long lists of sources or bare file paths.');
+}
 /** The planned answer's card header (it takes the domain catalogue's place, decision D6). */
 export const PLANNED_CARDS_HEADER =
   '[Pages chosen for this question — their cards: what the wiki records about each page. FOR YOUR REFERENCE ONLY: ' +
   'do NOT copy this list; cite what you use with [source: path].]';
-/** When the planner ordered the pages by date: the only planned prompt that carries today's date. */
+/** When the plan is by date: the only planned prompt that carries today's date. The CODE ordered the pages (completePlan). */
 export const DATE_ORDER_INSTRUCTION = (today) => `- Today's date: ${today}.
-- The pages above were chosen and ordered by date. RANK by the date each text itself states when it states one (a "Published: …" line, "Research article, October 2026", "(August 2025)", "current as of July 2026"), else by the date on its card. For each item, say which date you used and where it comes from.
-- An "added" date is the day a page entered this wiki, never a publication date: if neither the card nor the page states when something was written, say it is not recorded.
+- The pages above are ordered NEWEST FIRST by each source's own date: the date on its card (stated, or dated from its own text). Keep that order (reverse it if the person asked for oldest first) unless a page's text clearly gives a different date of its own.
+- Give each item's date as the source gives it (a month when only the month is known). A card with "no date of its own" has none recorded: say "date not recorded" — never present the day a page entered this wiki as its date.
 - A key-facts page belongs to the article before it, and a "chat" page is a saved conversation, not a source: count neither as an article of its own.
 - ${LIST_CITE_LINE}
-- ${LIST_NO_PATHS_LINE}`;
+- ${PLANNED_NO_PATHS_LINE}`;
 
 /** A chosen page's card as the answer sees it: no planner id, its path at the end; its key facts named. */
 function plannedCardLine(card, path) {
   if (!card) return `${path}`;
   const text = card.full.replace(/^\[\d+\] /, '');
-  const sups = (card.supplements || []).map((s) => `\n  ↳ key facts: ${s}`).join('');
+  const sups = (card.supplements || []).map((s) => `\n  ↳ key facts: ${s}`).join('')
+    + (card.aliases || []).map((s) => `\n  ↳ same name: ${s}`).join('');
   return `${text} · ${path}${sups}`;
 }
 
@@ -1833,7 +1865,8 @@ function plannedCardLine(card, path) {
 function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, readOut, readPathsOut, plan) {
   const queryContext = composeQueryContext(history, userMessage);
   const intent = detectQueryIntentWithoutRecency(userMessage);
-  const fit = fitPlanned(pages, plan.paths, queryContext, { contentBudget: CONTENT_BUDGET_CHARS, maxPages: MAX_PAGES_LOADED });
+  const fit = fitPlanned(pages, plan.paths, queryContext, { contentBudget: CONTENT_BUDGET_CHARS, maxPages: MAX_PAGES_LOADED,
+    ...(Array.isArray(plan.extraPaths) && plan.extraPaths.length ? { extra: new Set(plan.extraPaths) } : {}) });
   const { selected, contentBytes } = fit;
   if (Array.isArray(readPathsOut)) for (const s of selected) readPathsOut.push(s.page.path);
   const cards = plan.cards instanceof Map ? plan.cards : new Map();
@@ -1874,9 +1907,9 @@ function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, 
     + `Loaded ${whole} in full${digestCount ? `, ${digestCount} in part (gaps marked …)` : ''} (${(contentBytes / 1024).toFixed(1)} KB).`
     + (fit.notSentPaths.length ? ` ${fit.notSentPaths.length} chosen page${fit.notSentPaths.length === 1 ? ' was' : 's were'} not sent (no room).` : '');
   const wikiContext = selected.map(({ page }) => `--- FILE: ${page.path} ---\n${page.content}`).join('\n\n');
-  const base = `${intentInstructionsOf(intent)}\n${WIKI_ONLY_CLAUSE}`;
+  const base = `${plannedIntentInstructionsOf(intent)}\n${WIKI_ONLY_CLAUSE}`;
   const withProject = projectBlock ? `${base}\n${PROJECT_CONFLICT_CLAUSE}` : base;
-  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}` + (plan.by === 'date' ? `\n${DATE_ORDER_INSTRUCTION(typeof plan.today === 'string' ? plan.today : localDateStamp())}` : '');
+  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}\n${PLANNED_ANSWER_RULES}` + (plan.by === 'date' ? `\n${DATE_ORDER_INSTRUCTION(typeof plan.today === 'string' ? plan.today : localDateStamp())}` : '');
   const styleDirective = RESPONSE_STYLES[normalizeResponseStyle(responseStyle)].directive;
   const instructions = styleDirective ? `${withPlan}\n\n${styleDirective}` : withPlan;
   const projectSection = projectBlock ? `${projectBlock}\n\n---\n` : '';
@@ -2438,6 +2471,17 @@ export function foldSupplementCitations(citedPages, pages) {
   return { pages: out, via: Object.keys(via).length ? via : null };
 }
 
+/**
+ * The slug a page with no title of its own is titled from (fix round R): the
+ * MCP's `-YYYY-MM-DD-xxxx` suffix dropped, so Sources and the map read
+ * "Knowledge Accumulates State Supersedes Research Paper", never "… 2026 12 04
+ * 99e9" (51 such pages on the measured domain). The cards title it the same way.
+ */
+function slugForTitle(slug) {
+  const s = String(slug).replace(SLUG_DATE_HASH_RE, '');
+  return s || String(slug);
+}
+
 export function buildCitationTitles(citations, pages) {
   if (!Array.isArray(citations) || citations.length === 0) return null;
   if (!Array.isArray(pages) || pages.length === 0) return null;
@@ -2459,7 +2503,7 @@ export function buildCitationTitles(citations, pages) {
     const slug = c.split('/').pop().replace(/\.md$/i, '');
     if (!slug) continue;
     const { frontmatter, body } = parseFrontmatter(content);
-    const title = deriveTitle(frontmatter, body, slug);
+    const title = deriveTitle(frontmatter, body, slugForTitle(slug));
     if (typeof title === 'string' && title.trim()) out[c] = title.trim();
   }
   return Object.keys(out).length ? out : null;
@@ -2488,7 +2532,7 @@ export function buildReadTitles(readPaths, pages) {
     const slug = c.split('/').pop().replace(/\.md$/i, '');
     if (!slug) continue;
     const { frontmatter, body } = parseFrontmatter(content);
-    const title = deriveTitle(frontmatter, body, slug);
+    const title = deriveTitle(frontmatter, body, slugForTitle(slug));
     if (typeof title === 'string' && title.trim()) out[c] = title.trim().slice(0, READ_TITLE_MAX);
   }
   return Object.keys(out).length ? out : null;
@@ -2794,6 +2838,12 @@ export function normalizePlanRecord(p) {
     model: typeof p.model === 'string' && p.model && p.model.length <= 200 ? p.model : null,
     usage: normalizeReportedUsage(p.usage),
     priced: normalizePriced(p.priced),
+    // Fix round R, appended LAST and only when present: the planner's own reply
+    // when it could not be used (bad-reply or empty), ≤ PLAN_REPLY_MAX_CHARS,
+    // control characters but line breaks and tabs replaced.
+    ...(p.how === 'fallback' && (p.failed === 'bad-reply' || p.failed === 'empty') && typeof p.reply === 'string' && p.reply
+      // eslint-disable-next-line no-control-regex
+      ? { reply: p.reply.slice(0, PLAN_REPLY_MAX_CHARS).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ') } : {}),
   };
 }
 export function normalizeReadRecord(r) {
@@ -3246,6 +3296,12 @@ async function runPlanner(t, opts) {
   if (!failed) {
     parsed = parsePlan(raw, blocks.shownIds, cardsResult.cards);
     if (!parsed.ok) failed = parsed.failed;
+    // The app's part (fix round R): sources that link an opened E/C page, the
+    // sources a chats-only plan rests on, and the order of a by-date plan.
+    else {
+      const byPath = new Map(cardsResult.pages.map((p) => [p.path, p]));
+      parsed = completePlan(parsed, cardsResult, { score: (path) => { const pg = byPath.get(path); return pg ? scorePage(pg, tokens) : 0; } });
+    }
   }
   const record = {
     how: failed ? 'fallback' : 'planner',
@@ -3257,11 +3313,15 @@ async function runPlanner(t, opts) {
     dropped: parsed ? parsed.dropped : 0,
     capped: parsed ? parsed.capped : 0,
     model, usage, priced,
+    // An unusable reply is KEPT (cut to PLAN_REPLY_MAX_CHARS) so its shape can
+    // be diagnosed — 3 of 31 measured asks fell back with nothing to read.
+    ...((failed === 'bad-reply' || failed === 'empty') && typeof raw === 'string' ? { reply: raw.slice(0, PLAN_REPLY_MAX_CHARS) } : {}),
   };
   if (typeof opts.onPlan === 'function') { try { opts.onPlan(record); } catch { /* a preview */ } }
   return {
     record,
     plan: failed ? null : { origin: 'planner', paths: parsed.paths, chosen: parsed.chosen, by: parsed.by,
+      extraPaths: Array.isArray(parsed.extraPaths) ? parsed.extraPaths : [],
       cards: cardsResult.cards, cardsTotal: blocks.total, today },
   };
 }
