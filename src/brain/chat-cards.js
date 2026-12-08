@@ -175,7 +175,7 @@ const OWN_DATE_AFTER_RE = /^\s*(?:article|paper|essay|piece|post|report|issue|ed
 // about its article (supplement mode) keeps the cue rule: that line is always about the page.
 const OWN_KIND = '(?:article|paper|report|essay|post|piece|newsletter|dissertation|thesis|whitepaper|white\\s+paper|talk|keynote|lecture|study|pdf|document|memo|note|notes|column|blog\\s+post)';
 // the sentence OPENS with what the text is ("Research article, …", "Substack article by …",
-// "From Lab to Life article by …", "Field essay by …"): up to four words before the kind, none a
+// "Glass Notes article by …", "Field essay by …"): up to four words before the kind, none a
 // determiner or a preposition that points at another work ("The original paper", "A second
 // edition", "In the episode")
 const OWN_LEAD_RE = new RegExp(`^\\s*(?:(?!(?:the|a|an|that|those|these|its|his|her|their|our|whose|in|on|of|from\\s+the|about|after|before|since)\\b)[\\w'’-]+\\s+){0,4}?${OWN_KIND}\\b`, 'i');
