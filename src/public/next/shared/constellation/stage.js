@@ -2170,6 +2170,9 @@ export async function mountStage(el, o) {
       // MAP-14: the Layers button NAMES the state in words ("Layers · Concepts only"), no number (layers.js stateWords)
       // (open: the pressed face, cst-tool-pressed — K styles it violet, never grey)
       button({ kind: 'secondary', size: 'sm', label: stateWords(layers, { hasOthers: hasOthers() }).button, attrs: { 'data-cst-act': 'layers', 'aria-expanded': String(panelOpen), 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'L' } }).replace('class="btn ', panelOpen ? 'class="btn cst-tool-pressed ' : 'class="btn ') +
+      // fix round R4: a state that is not Research is one press from it (the head line says the state; this is the way back)
+      (stateWords(layers, { hasOthers: hasOthers() }).key !== 'research'
+        ? button({ kind: 'quiet', size: 'sm', label: W.LAYER_STATE.toResearch, attrs: { 'data-cst-act': 'layers-research', title: W.LAYER_STATE.toResearchTip, 'aria-description': W.LAYER_STATE.toResearchTip } }) : '') +
       '<span class="cst-zoom">' + button({ kind: 'secondary', size: 'sm', label: '−', attrs: { 'data-cst-act': 'zoom-out', 'aria-label': W.NAV.zoomOut } }) + button({ kind: 'secondary', size: 'sm', label: '+', attrs: { 'data-cst-act': 'zoom-in', 'aria-label': W.NAV.zoomIn } }) + '</span>' +
       (count ? '<span class="cst-selwrap">' + count + '</span>' : '');
   }
@@ -2193,6 +2196,8 @@ export async function mountStage(el, o) {
     const b = e.target.closest('[data-cst-act]'); if (!b) return;
     const a = b.getAttribute('data-cst-act');
     if (a === 'layers') openPanel(!panelOpen);
+    // fix round R4: "Show Research" beside a non-Research Layers button — one press, kept as the person's choice (onLayersChange)
+    else if (a === 'layers-research') { applyLayers(RESEARCH, true); const lb = toolsEl.querySelector('[data-cst-act="layers"]'); if (lb) lb.focus({ preventScroll: true }); }
     else if (a === 'tool-clear') clearSel();
     else if ((a === 'zoom-in' || a === 'zoom-out') && G) zoomBy(a === 'zoom-in' ? -0.35 : 0.35);
   });

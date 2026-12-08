@@ -212,17 +212,13 @@ section('§3 the map\'s via: relevant first, a hub for a page that would stand a
 // ── §4 ───────────────────────────────────────────────────────────────────
 section('§4 layers: the state said, and Research one press away');
 {
-  const base = { view: 'answer', hasAnswer: true, read: 12, quoted: 5, domainName: 'R4 Lab', tier: 'full', mode: 'auto' };
-  const custom = PG.mapHeadHtml({ ...base, stateSaid: 'Custom' });
-  ok(/<\/span> Custom<\/span> <button/.test(custom) && /id="chat-map-research"/.test(custom) && custom.includes('>' + W.LAYER_STATE.toResearch + '<') && /data-never-pro/.test(custom.slice(custom.indexOf('chat-map-research') - 400, custom.indexOf('chat-map-research') + 400)),
-    '★ a Custom state: said in the head line, with "Show Research" beside it (both modes)', custom.slice(custom.indexOf('chp-map-line'), custom.indexOf('chp-map-line') + 700));
-  ok(!/chat-map-research/.test(PG.mapHeadHtml({ ...base, stateSaid: '' })), 'CONTROL: at Research there is nothing to go back to');
-  ok(!/chat-map-research/.test(PG.mapHeadHtml({ ...base, view: 'connect', stateSaid: 'Custom' })), 'CONTROL: not in Connect');
+  // the head line says the state (unchanged, test-constellation-ask); the way back sits beside the stage's Layers button.
+  // SOURCE-LEVEL LINE PINS (said as such: the stage needs WebGL; e2e-constellation presses it with real pointer events)
+  const src = (await import('node:fs')).readFileSync(new URL('../src/public/next/shared/constellation/stage.js', import.meta.url), 'utf8');
+  ok(/stateWords\(layers, \{ hasOthers: hasOthers\(\) \}\)\.key !== 'research'\n\s+\? button\(\{ kind: 'quiet', size: 'sm', label: W\.LAYER_STATE\.toResearch, attrs: \{ 'data-cst-act': 'layers-research'/.test(src),
+    '★ stage.js: "Show Research" is drawn beside the Layers button only while the state is not Research (source pin)');
+  ok(/else if \(a === 'layers-research'\) \{ applyLayers\(RESEARCH, true\);/.test(src), '★ stage.js: its press applies Research AS the person\'s choice (fromUser → kept on this computer) (source pin)');
   ok(W.allScreenWords().includes(W.LAYER_STATE.toResearch) && W.allScreenWords().includes(W.LAYER_STATE.toResearchTip), 'the words are the word guard\'s');
-  // SOURCE-LEVEL LINE PIN (said as such): map.js routes the press to backToResearch, which shows Research AND keeps it
-  const src = (await import('node:fs')).readFileSync(new URL('../src/public/next/views/chat/map.js', import.meta.url), 'utf8');
-  ok(/t\.closest\('#chat-map-research'\)\) \{ backToResearch\(\); return; \}/.test(src) && /function backToResearch\(\) \{\n\s+const on = Object\.assign\(\{\}, LAYER_DEFAULTS\);\n\s+call\('setLayers', \{ on \}\);\n\s+onLayersChange\(\{ on \}\);/.test(src),
-    'map.js: "Show Research" sets the Research layers on the map and keeps them as this computer\'s choice (source pin)');
 }
 
 // ── §5 ───────────────────────────────────────────────────────────────────

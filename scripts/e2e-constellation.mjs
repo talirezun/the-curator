@@ -627,6 +627,13 @@ try {
   // Amendment 7 (MAP-14), RETIRED by name: "Custom layers" — the head says the state's words now ("· Custom", "· Concepts only")
   step('★ CN-25.2 a Layers view that is not the Research view is said in Simple\'s head line, in the state words ("· Custom")',
     / · Custom\b/.test(simpleBand) && !/Custom layers/.test(simpleBand) && !(await page.evaluate(() => !!document.querySelector('.chp-map-toggles'))), simpleBand);
+  // fix round R4: "Show Research" beside the Layers button — ONE real press shows Research and keeps it on this computer
+  await press('#chat-map [data-cst-act="layers-research"]');
+  await until('Research kept', async () => { const r = await (await fetch('/api/config/constellation')).json(); return r.layers && r.layers.on && r.layers.on.links === 'answer' && r.layers.on.read === true; }, null, 8000)
+    .then(() => step('★ R4: "Show Research" (one press beside Layers · Custom) shows Research and keeps it on this computer', true))
+    .catch((e) => step('★ R4: "Show Research" (one press beside Layers · Custom) shows Research and keeps it on this computer', false, String(e)));
+  await delay(400);
+  step('★ R4: back at Research the head says nothing more and the button is gone', !/ · Custom\b/.test(await band()) && !(await page.evaluate(() => !!document.querySelector('#chat-map [data-cst-act="layers-research"]'))), await band());
   await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ layers: { on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } } }) }); });
 
   // ── 7. Close with ✕: the list returns, focus on Map ─────────────────────
