@@ -173,7 +173,12 @@ section('§2 the fit: the planner\'s order, every chosen page sent, budgets held
   ok(greedy < many.length || fit.selected.filter((e) => !e.digest).length < many.length, 'CONTROL: the whole pages do not all fit (the budget is exercised)');
 
   // 50 long picks: the digest's 1,500-char lead overshoots its share; the trim holds the budget
-  const fifty = Array.from({ length: 50 }, (_, i) => ({ path: `summaries/long-${String(i).padStart(2, '0')}.md`, content: '# Long ' + i + '\n\n' + para(`lead sentence ${i} about glass`, 2500) + '\n\n## Key Takeaways\n' + Array.from({ length: 30 }, (_, k) => `- point ${k}: ${para('glass', 120)}`).join('\n') + '\n' }));
+  // a lead of short lines (kept whole up to 1,500) and a Key Facts section (always kept): a digest over its ~1,100 share
+  const fifty = Array.from({ length: 50 }, (_, i) => ({ path: `summaries/long-${String(i).padStart(2, '0')}.md`, content: '# Long ' + i + '\n\n'
+    + Array.from({ length: 8 }, (_, k) => para(`lead line ${k} of page ${i} about glass`, 170)).join('\n') + '\n\n## Key Facts\n'
+    + Array.from({ length: 6 }, (_, k) => `- fact ${k}: ${para('kiln figure', 110)}`).join('\n') + '\n\n## Key Takeaways\n' + Array.from({ length: 30 }, (_, k) => `- point ${k}: ${para('glass', 120)}`).join('\n') + '\n' }));
+  const overshoot = chat.digestPage(fifty[0].content, 'glass', 1100);
+  ok(overshoot && overshoot.content.length > 1100, 'CONTROL: here a digest overshoots its share (the lead and Key Facts are always kept)', overshoot && overshoot.content.length);
   const f50 = P.fitPlanned(fifty, fifty.map((p) => p.path), 'glass');
   ok(f50.contentBytes <= 60000 && f50.selected.length === 50, '★ 50 long picks: 60,000 held, all 50 sent in part', J({ bytes: f50.contentBytes, n: f50.selected.length }));
   const f60 = P.fitPlanned([...fifty, ...Array.from({ length: 10 }, (_, i) => ({ path: `concepts/x-${i}.md`, content: 'x' }))], [...fifty.map((p) => p.path), ...Array.from({ length: 10 }, (_, i) => `concepts/x-${i}.md`)], 'glass');
