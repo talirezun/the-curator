@@ -30,6 +30,10 @@
  *      source block only; today's date is after it; in step 2 only for a
  *      by-date plan.
  *   §8 SILENCE: a planned send writes nothing to stdout.
+ *   §9 FIX ROUND R over the real router: a by-date plan is ordered by the
+ *      code; an opened entity brings its source; the planned answer's rules;
+ *      no catalogue line in a planned prompt. (§3 tolerance of the reply's
+ *      shape, never its content; §4 the unusable reply kept in the record.)
  */
 import { mkdirSync, writeFileSync, readdirSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -88,7 +92,7 @@ TRUE.push(mkSum('t6-case-study', fm({ type: 'summary' }) + '# A Case Study in An
 const OLD = [];
 for (let i = 0; i < 110; i++) {
   const slug = `old-${String(i).padStart(3, '0')}-${['cullet', 'batch', 'enamel', 'lustre', 'mould'][i % 5]}`;
-  OLD.push(mkSum(slug, fm({ type: 'summary' }) + `# Old Note ${i} on ${['Cullet', 'Batch', 'Enamel', 'Lustre', 'Mould'][i % 5]}\n\nA note from March 2024 about glass ${i} and the furnace.\n\n` + para(`old note ${i} glass`, 3000) + '\n',
+  OLD.push(mkSum(slug, fm({ type: 'summary' }) + `# Old Note ${i} on ${['Cullet', 'Batch', 'Enamel', 'Lustre', 'Mould'][i % 5]}\n\nA note from March 2024 about glass ${i} and the furnace, the batch, the kiln and the slow cooling schedule of the week.\n\n` + para(`old note ${i} glass`, 3000) + '\n',
     i < 40 ? '2026-12-04' : `2025-0${1 + (i % 9)}-1${i % 9}`, i < 40 ? 'mcp:compile_to_wiki' : 'ingest'));
 }
 for (let i = 0; i < 30; i++) writeFileSync(path.join(W, 'entities', `maker-${i}.md`), `# Maker ${i}\n\nAn invented maker. [[summaries/${OLD[i].slice(10, -3)}]]\n`);
@@ -208,7 +212,24 @@ section('§3 the planner\'s reply, read strictly');
   ok(r25.chosen.length === 20 && r25.capped === 5, '★ 25 picks → 20, capped 5', J({ n: r25.chosen.length, capped: r25.capped }));
   ok(J(P.parsePlan('{"open":[]}', blocks.shownIds, cr)) === J({ ok: false, failed: 'empty', dropped: 0, capped: 0 }), 'open: [] → empty');
   ok(P.parsePlan('I would open the essays.', blocks.shownIds, cr).failed === 'bad-reply', 'prose → bad-reply');
-  ok(P.parsePlan('{"pages":[1,2]}', blocks.shownIds, cr).failed === 'bad-reply', 'no `open` array → bad-reply');
+  ok(P.parsePlan('{"a":[1],"b":[2]}', blocks.shownIds, cr).failed === 'bad-reply', 'no `open` array and two other arrays (which one?) → bad-reply');
+  // Fix round R: tolerant of the reply's SHAPE, never of its content.
+  const [s0, s1] = [shown[0], shown[1]].map((i) => blocks.shownIds.get(i));
+  const shapes = [
+    ['prose, then a fenced block', 'Here is my plan:\n```json\n{"open":[{"id":' + shown[0] + '},{"id":' + shown[1] + '}],"by":"date"}\n```\nDone.'],
+    ['prose around a bare object', 'I would open these: {"open":[' + shown[0] + ',' + shown[1] + '],"by":"date"} — thanks'],
+    ['a bare array', '[{"id":' + shown[0] + '},{"id":' + shown[1] + '}]'],
+    ['another key for the list', '{"pages":[' + shown[0] + ',' + shown[1] + '],"by":"date"}'],
+    ['ids written "[12]", under `page`, or as a card line', JSON.stringify({ open: [`[${shown[0]}]`, { page: shown[1] }] })],
+    ['a shown page\'s path', JSON.stringify({ open: [{ path: s0 }, `${shown[1]} S · some title`] })],
+  ];
+  for (const [label, raw] of shapes) {
+    const x = P.parsePlan(raw, blocks.shownIds, cr);
+    ok(x.ok && J(x.chosen.map((c) => c.path)) === J([s0, s1]), `★ tolerant: ${label}`, J(x));
+  }
+  const notShownPath = cr.byId.get(notShown);
+  ok(P.parsePlan(JSON.stringify({ open: [{ path: notShownPath }, { path: 'summaries/ghost.md' }] }), blocks.shownIds, cr).failed === 'bad-reply',
+    '★ …never of its content: a path that was not shown (or does not exist) is still dropped', notShownPath);
   ok(P.parsePlan(JSON.stringify({ open: [{ id: notShown }, { id: 999999 }] }), blocks.shownIds, cr).failed === 'bad-reply', '★ nothing valid → bad-reply (never a page that was not shown)');
   ok(P.parsePlan('```json\n{"open":[' + shown[0] + '],"by":"date"}\n```', blocks.shownIds, cr).ok, 'a fenced reply parses');
 }
@@ -238,7 +259,19 @@ section('§4 failure → today\'s keyword retrieval, said honestly');
     ok(billed ? !!(pl && pl.priced) : !(pl && pl.priced), `${why}: step 1 ${billed ? 'completed, so it is priced and recorded' : 'never completed: no price'}`, J(pl && pl.priced));
     const pf = s.frames.find((f) => f.type === 'plan');
     ok(pf && pf.how === 'fallback' && pf.failed === why, `${why}: the plan frame says so before the read frame`, J(pf));
+    const keeps = why === 'bad-reply' || why === 'empty';
+    ok(keeps ? typeof pl.reply === 'string' && pl.reply.length > 0 : !('reply' in pl), `★ ${why}: the record ${keeps ? 'KEEPS the unusable reply for diagnosis' : 'has no reply to keep'}`, J(pl && pl.reply));
   }
+  // the kept reply is cut to PLAN_REPLY_MAX_CHARS and control characters go (line breaks stay)
+  planScript = () => 'No JSON here.\u0007\n' + 'x'.repeat(5000);
+  H.calls.length = 0;
+  const big = await H.sse(D, { message: Q });
+  const bpl = (big.frames.find((f) => f.type === 'done') || {}).read.plan;
+  ok(bpl.failed === 'bad-reply' && bpl.reply.length === P.PLAN_REPLY_MAX_CHARS && bpl.reply.startsWith('No JSON here. \n') && !/\u0007/.test(bpl.reply),
+    '★ the kept reply: ≤ 2,048 chars, control characters replaced, line breaks kept', J({ n: bpl.reply.length, head: bpl.reply.slice(0, 20) }));
+  ok(!('reply' in (big.frames.find((f) => f.type === 'plan') || {})), 'the plan frame does not carry the reply (the record does)');
+  ok(chat.normalizePlanRecord({ how: 'planner', by: 'date', chosen: [], reply: 'x' }).reply === undefined && chat.normalizePlanRecord({ how: 'fallback', failed: 'provider', chosen: [], reply: 'x' }).reply === undefined,
+    'a reply is kept only with a bad-reply or empty fallback');
   H.fail = null;
   planScript = (prompt) => JSON.stringify({ open: TITLES.map((t) => ({ id: idByTitle(prompt, t), why: `newest by date: ${t}` })), by: 'date' });
 }
@@ -350,7 +383,7 @@ section('§7 the cache boundary and today\'s date');
   const datePrompt = T.buildPrompt(D, pages, [], Q, 'balanced', null, {}, [], { origin: 'planner', paths: [TRUE[5]], chosen: [{ path: TRUE[5], why: '' }], by: 'date', cards: new Map(), cardsTotal: 9, today: '2026-12-08' });
   ok(!relPrompt.includes("Today's date") && datePrompt.includes("- Today's date: 2026-12-08.") && datePrompt.indexOf("Today's date") > datePrompt.indexOf('[New message from user]'),
     '★ step 2 carries today\'s date only for a by-date plan, after the question');
-  ok(datePrompt.includes(chat.LIST_CITE_LINE) && datePrompt.includes(chat.LIST_NO_PATHS_LINE), 'the date-order block carries the list citation lines');
+  ok(datePrompt.includes(chat.LIST_CITE_LINE) && datePrompt.includes(chat.PLANNED_NO_PATHS_LINE), 'the date-order block carries the list citation lines (the planned form: no catalogue)');
   // a follow-up: the previous answer's pages are named for the planner
   const first = planned.frames.find((f) => f.type === 'done');
   H.calls.length = 0;
@@ -358,6 +391,39 @@ section('§7 the cache boundary and today\'s date');
   const fp = H.calls.find(isPlan);
   ok(fp && /^Read last time \(the pages the previous answer read\): \[\d+\]/m.test(fp.prompt) && fp.prompt.indexOf('Read last time') > fp.body.messages[0].content[0].text.length,
     '★ a follow-up: "read last time" names the previous answer\'s pages, after the cached prefix');
+}
+
+// ── §9 ───────────────────────────────────────────────────────────────────
+section('§9 fix round R: the app\'s part of the plan, the planned answer\'s rules');
+{
+  // (a) by date, the CODE orders: the planner lists the true six shuffled.
+  const shuffled = [TITLES[3], TITLES[0], TITLES[5], TITLES[1], TITLES[4], TITLES[2]];
+  planScript = (prompt) => JSON.stringify({ open: shuffled.map((t) => ({ id: idByTitle(prompt, t) })), by: 'date' });
+  H.calls.length = 0;
+  const s = await H.sse(D, { message: Q });
+  const files = parsePrompt(H.calls[1].prompt).files;
+  const want = [...TRUE.slice(0, 3), 'summaries/t3-crates-key-facts-2026-12-04-aa11.md', ...TRUE.slice(3)];
+  ok(J(files) === J(want), '★ a by-date plan: step 2 reads the chosen pages NEWEST FIRST by their own dates, whatever order the planner listed', J(files));
+  const pf = s.frames.find((f) => f.type === 'plan');
+  ok(J(pf.chosen.map((c) => c.path)) === J(TRUE), 'the plan frame shows the code\'s order', J(pf.chosen.map((c) => c.path)));
+  // (b) an E page opened → the sources that link it (or that it names) follow, within 20.
+  const entity = 'entities/maker-3.md';
+  planScript = (prompt) => JSON.stringify({ open: [{ id: Number((new RegExp('^\\[(\\d+)\\] E · Maker 3(?: · |$)', 'm').exec(prompt) || [])[1]) }], by: 'relevance' });
+  H.calls.length = 0;
+  const e = await H.sse(D, { message: 'Everything about Maker 3.' });
+  const efiles = parsePrompt(H.calls[1].prompt).files;
+  ok(J(efiles) === J([entity, OLD[3]]), '★ an opened entity page brings the source it names (the app adds it, never the planner)', J(efiles));
+  const epf = e.frames.find((f) => f.type === 'plan');
+  ok(epf.chosen.length === 2 && epf.chosen[1].path === OLD[3] && /^added: a source that links Maker 3/.test(epf.chosen[1].why), 'the plan says the app added it, and why', J(epf.chosen));
+  // (c) the planned answer's rules, and no catalogue anywhere in a planned prompt
+  const ap = H.calls[1].prompt;
+  ok(ap.includes(chat.PLANNED_ANSWER_RULES) && /EVERY page/.test(ap) && /give EACH value with its own source/.test(ap) && /say "you" and "your"/.test(ap) && /Never print \[\[wikilinks\]\]/.test(ap),
+    '★ the planned answer: every page, every disagreeing value with its source, "you" for the author, no wikilinks / paths / file-date talk');
+  for (const intent of ['synthesis', 'enumerate', 'decision']) {
+    ok(!/catalogue/i.test(chat.plannedIntentInstructionsOf(intent)), `★ the planned ${intent} instructions never mention a catalogue (a planned prompt has none)`);
+  }
+  ok(/catalogue/i.test(T.buildPrompt(D, pages, [], 'What is annealing?', 'balanced')), 'CONTROL: the keyword prompt still has its catalogue');
+  planScript = (prompt) => JSON.stringify({ open: TITLES.map((t) => ({ id: idByTitle(prompt, t), why: `newest by date: ${t}` })), by: 'date' });
 }
 
 // ── §8 ───────────────────────────────────────────────────────────────────

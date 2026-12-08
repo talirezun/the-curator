@@ -98,7 +98,12 @@ export function pageDate(page, ctx = {}) {
 // supplement for [[summaries/trial]]" or "the supplement market" never makes a
 // page a supplement (the negative list is in scripts/test-chat-recency.js §3).
 // Either way a parent must be a summary that exists.
-const SUPPLEMENT_RE = /\b(?:supplement\s+to|(?:key[\s-]+)?facts?\s+supplement\s+(?:covering|for|of|on))\b([^\n]*)/i;
+// Widened again (fix round R, 2026-12-08): "Companion to [[summaries/x]]" — a
+// second summary of the SAME article (measured: one article on a real domain had two
+// cards, one titled, one a 2026-12-04 page that says "Companion to
+// [[summaries/…]], which covers the same release set"). Only with the folder
+// prefix, so "a companion to [[some-person]]" (an entity) never counts.
+const SUPPLEMENT_RE = /\b(?:supplement\s+to|(?:key[\s-]+)?facts?\s+supplement\s+(?:covering|for|of|on)|companion\s+(?:page\s+)?to(?=\s+\[\[summaries\/))\b([^\n]*)/i;
 const LINK_RE = /\[\[([^\]|#\n]+?)(?:[|#][^\]]*)?\]\]/g;
 
 /** The summary paths a supplement names as its parents ([] when it is not a supplement). */
