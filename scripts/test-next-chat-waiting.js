@@ -85,6 +85,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { progressRingHtml, PRING_ORBIT_PERIOD_S } from '../src/public/next/shared/progress-ring.js';
 import { button as kitButton } from '../src/public/next/shared/button.js';
+import { PLAN_WORDS } from '../src/public/next/views/chat/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHAT_JS = path.join(ROOT, 'src/public/next/views/chat.js');
@@ -186,6 +187,7 @@ function sandboxWith(opts) {
     const src = `
       let sendStartedAt = null, sendTimerId = null, sendLatencyHint = null;
       let sendStream = null;
+      const PLAN_WORDS = ${JSON.stringify(PLAN_WORDS)};
       const SLOW_TURN_NOTICE_AFTER_MS = ${(/const SLOW_TURN_NOTICE_AFTER_MS = (\d+);/.exec(chatSrc) || [])[1]};
       const STREAM_TAIL_LINES = ${tailLines};
       const STREAM_TAIL_CHARS = ${tailChars};

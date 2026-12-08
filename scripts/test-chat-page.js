@@ -194,10 +194,10 @@ function paintThread(thread, pro, over = {}) {
       'composerShowsModelPicker', 'reaskButtonHtml', 'copyControlHtml', 'cancelNoticeHtml', 'renderThreadOnly']
       .map((n) => extract(CHAT, n)).join('\n') + '\nreturn () => renderThreadOnly(1);';
   new Function('document', 'state', 'isCurrentMount', 'escapeHtml', 'icon', 'thinkingBodyHtml', 'refreshCompileCaption',
-    'openBrowseDialog', 'copyMessageText', 'renderAnswer', 'withCiteClass', 'sourcesHtml', 'resolveChatModel', 'formatDurationMs',
+    'openBrowseDialog', 'copyMessageText', 'renderAnswer', 'withCiteClass', 'sourcesHtml', 'resolveChatModel', 'formatDurationMs', 'formatUsdHonest',
     ...D.names, src)(
     doc, state, () => true, esc, icon, () => '<thinking>', () => {}, () => {}, () => {},
-    A.renderAnswer, A.withCiteClass, A.sourcesHtml, D.lifted.resolveChatModel, (ms) => Math.round(ms / 1000) + 's', ...D.values)();
+    A.renderAnswer, A.withCiteClass, A.sourcesHtml, D.lifted.resolveChatModel, (ms) => Math.round(ms / 1000) + 's', formatUsdHonest, ...D.values)();
   return el.innerHTML;
 }
 const COMPILE_OUT = new Function('escapeHtml', 'formatUsdHonest', 'renderSpent', 'icon',
@@ -618,6 +618,93 @@ section('§12 fix round C — the Ask estimate and the kept answer\'s cost read 
   ok(/composerPrimaryButtonHtml[\s\S]{0,1800}high: range\.high, exact: true/.test(CHAT), 'the composer Ask passes exact: true');
   ok(/id: 'chat-sel-ask'/.test(MAP) && /paid: price === 'free' \? \{ usd: 0 \} : Object\.assign\(\{\}, price, \{ exact: true \}\)/.test(MAP), 'the selection Ask passes exact: true');
   ok(/costText\(\{ usd: v, exact: true \}\)/.test(MAP), 'the kept answer\'s cost passes exact: true');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line says both, a fallback is said');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  const LITE = OFFERABLE.gemini[0];
+  const price = (entry, provider) => (u) => DEPS.simple.lifted.messageCostUsd({ model: entry.id, usage: u },
+    { offerable: { gemini: [entry], anthropic: [], openrouter: [] }, availableProviders: ['gemini'] });
+  const full = (u) => Object.assign({ cachedReadTokens: 0, cacheWriteTokens: 0 }, u);
+  const p1 = price(LITE);
+  const one = M.typicalAnswerRange(LITE, p1);
+  const two = M.twoStepAnswerRange(LITE, p1, { planned: true, provider: 'gemini' });
+  const lo = p1(full(M.TYPICAL_PLAN_RANGE.low)) + p1(full(M.TYPICAL_ANSWER_RANGE.low));
+  const hi = p1(full(M.TYPICAL_PLAN_RANGE.high)) + p1(full(M.TYPICAL_ANSWER_RANGE.high));
+  ok(Math.abs(two.low - lo) < 1e-12 && Math.abs(two.high - hi) < 1e-12 && two.high > one.high && two.low > one.low,
+    '★ the two-step range = price(choosing, low) + price(answer, low) … high + high', JSON.stringify({ one, two }));
+  ok(JSON.stringify(M.TYPICAL_PLAN_RANGE.low) === JSON.stringify({ inputTokens: 1500, outputTokens: 150, cachedReadTokens: 0, cacheWriteTokens: 0 }) &&
+    M.TYPICAL_PLAN_RANGE.high.inputTokens === 17000 && M.TYPICAL_PLAN_RANGE.high.outputTokens === 2000, 'the constants are DESIGN §4\'s, as literals');
+  ok(JSON.stringify(M.typicalAnswerRange(LITE, p1, { planned: false })) === JSON.stringify(one) && JSON.stringify(M.twoStepAnswerRange(LITE, p1, { planned: false })) === JSON.stringify(one) &&
+    JSON.stringify(M.twoStepAnswerRange(LITE, p1)) === JSON.stringify(one), 'a small brain (not planned): the one-call range, byte-identical to before');
+  ok(JSON.stringify(M.typicalAnswerRange(LITE, p1, { planned: true, provider: 'gemini' })) === JSON.stringify(two), 'typicalAnswerRange(…, { planned }) is the two-step range (the one call site chat.js reads)');
+  ok(M.twoStepAnswerRange({ free: true }, p1, { planned: true }) === 'free' && M.twoStepAnswerRange(null, p1, { planned: true }) === null && M.twoStepAnswerRange(LITE, () => null, { planned: true }) === null, 'free → "free"; no entry or no price → null (never "$0")');
+  // Anthropic: the stable card block is written to the cache at 1.25x (the HIGH end only)
+  const HAIKU = { id: 'claude-haiku-4-5', label: 'Haiku 4.5', input: 1, output: 5 };
+  const pa = (u) => DEPS.simple.lifted.messageCostUsd({ model: HAIKU.id, usage: u }, { offerable: { gemini: [], anthropic: [Object.assign({ provider: 'anthropic' }, HAIKU)], openrouter: [] }, availableProviders: ['anthropic'] });
+  const aHi = M.twoStepAnswerRange(HAIKU, pa, { planned: true, provider: 'anthropic' });
+  const aHiPlain = M.twoStepAnswerRange(HAIKU, pa, { planned: true, provider: 'gemini' });
+  ok(aHi.high > aHiPlain.high - 1 && Math.abs(aHi.high - (pa(full(M.TYPICAL_PLAN_RANGE.highCached)) + pa(full(M.TYPICAL_ANSWER_RANGE.high)))) < 1e-12 && aHi.low === aHiPlain.low,
+    'Anthropic: the high end prices the stable card block at the cache-write rate (10,200 in + 6,800 written); the low end is unchanged', JSON.stringify({ aHi, aHiPlain }));
+  // each call priced SEPARATELY by the tier-aware pricer: a tiered model under 100k per call is NOT priced as one 100k+ call
+  const TIERED = { id: 'claude-haiku-5-5', label: 'Haiku 5.5', input: 0.1, output: 0.5, priceTierThresholdTokens: 100000, priceAbove: { input: 0.5, output: 2.5 } };
+  const pt = (u) => DEPS.simple.lifted.messageCostUsd({ model: TIERED.id, usage: u }, { offerable: { gemini: [], anthropic: [Object.assign({ provider: 'anthropic' }, TIERED)], openrouter: [] }, availableProviders: ['anthropic'] });
+  const tr = M.twoStepAnswerRange(TIERED, pt, { planned: true, provider: 'anthropic' });
+  const merged = pt({ inputTokens: 17000 + 22000, outputTokens: 2800, cachedReadTokens: 0, cacheWriteTokens: 0 });
+  ok(Math.abs(tr.high - (pt(full(M.TYPICAL_PLAN_RANGE.highCached)) + pt(full(M.TYPICAL_ANSWER_RANGE.high)))) < 1e-12 && tr.high > 0, 'a TIERED model: each call priced on its own prompt (summing tokens first would price one call: ' + merged + ')');
+  ok(/Ask first chooses|includes choosing the pages/.test(M.PLAN_WORDS.priceNote) && /one AI call/.test(M.PLAN_WORDS.priceNote), 'the price note says both calls');
+
+  // the REAL composer button, over a planned and an unplanned domain
+  const dom = (planned) => ({ domains: [Object.assign({ slug: 'articles', displayName: 'Articles' }, planned === undefined ? {} : { planned })] });
+  const btnOf = (over) => {
+    const h = composer(over).renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
+    return /<button[^>]*id="chat-send-btn"[^>]*>/.exec(h)[0];
+  };
+  const expectCost = (r) => BTN.costText({ low: r.low, high: r.high, exact: true });
+  const bPlanned = btnOf(dom(true));
+  const bSmall = btnOf(dom(false));
+  const bOld = btnOf(dom());
+  ok(bPlanned.includes('data-kit-cost="' + expectCost(two) + '"'), '★ planned domain: the button says the TWO-step range "' + expectCost(two) + '" (exact style)', bPlanned);
+  ok(/title="The price includes choosing the pages/.test(bPlanned) && /aria-description="The price includes choosing the pages/.test(bPlanned) && /data-two-step/.test(bPlanned),
+    '★ …and its tooltip and accessible description say the price includes choosing the pages');
+  ok(bSmall.includes('data-kit-cost="' + expectCost(one) + '"') && !/title=|data-two-step/.test(bSmall), '★ small brain: the one-call price, no note');
+  ok(bOld.includes('data-kit-cost="' + expectCost(one) + '"') && !/title=/.test(bOld), 'a server that sends no `planned`: the one-call price (additive)');
+  ok(!/title=/.test(btnOf(Object.assign(dom(true), { offerable: { gemini: [{ id: 'free-m', label: 'F', free: true }] }, models: { gemini: 'free-m' }, buildModelId: 'free-m' }))), 'a free model: no two-call note (nothing to price)');
+
+  // the kit button's one addition: a title (and the same words as aria-description)
+  ok(/title="T &amp; more" aria-description="T &amp; more"/.test(BTN.button({ kind: 'primary', label: 'Ask', paid: { usd: 0.01 }, title: 'T & more' })) &&
+    !/title=|aria-description/.test(BTN.button({ kind: 'primary', label: 'Ask', paid: { usd: 0.01 } })), 'shared/button.js: `title` is escaped and doubled as aria-description; without it the markup is byte-identical');
+  // Ask again's per-model rows say the same two-step range
+  {
+    const D = DEPS.simple;
+    const state = { offerable: OFFERABLE, availableProviders: ['gemini'], domains: [{ slug: 'articles', planned: true }], activeDomain: 'articles' };
+    const rowText = (st) => new Function('typicalAnswerRange', 'messageCostUsd', 'state', 'costText', extract(CHAT, 'reaskRowPriceText') + '\nreturn reaskRowPriceText;')(
+      M.typicalAnswerRange, D.lifted.messageCostUsd, Object.assign({}, state, st), BTN.costText)('gemini', LITE);
+    ok(rowText({}) === BTN.costText({ low: two.low, high: two.high, exact: true }) + ' an answer', '★ Ask again, planned domain: the row says the two-step range "' + rowText({}) + '"');
+    ok(rowText({ domains: [{ slug: 'articles', planned: false }] }) === BTN.costText({ low: one.low, high: one.high, exact: true }) + ' an answer', 'Ask again, small brain: the one-call range');
+  }
+
+  // the thread: total + two parts, in BOTH modes; fallback sentence; a failure after step 1 was billed
+  const PL = { how: 'planner', by: 'date', chosen: [{ path: 'concepts/punched-card.md', why: 'named in the question' }], cardsShown: { sources: 40, other: 60 }, cardsTotal: 3457, failed: null,
+    model: 'gemini-3.5-flash-lite', usage: { inputTokens: 9000, outputTokens: 300, cachedReadTokens: 0, cacheWriteTokens: 0 }, priced: { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: 0.0036, at: '2026-12-08T10:00:00.000Z' } };
+  const T1 = [{ role: 'user', content: 'q' }, Object.assign({}, FIXTURE[1], { read: Object.assign({}, READ, { plan: PL }) })];
+  const FB = [{ role: 'user', content: 'q' }, Object.assign({}, FIXTURE[1], { read: Object.assign({}, READ, { plan: { how: 'fallback', chosen: [], failed: 'bad-reply', priced: PL.priced, usage: PL.usage } }) })];
+  const BAD = [{ role: 'user', content: 'q' }, { role: 'assistant', content: '', error: 'Gemini is having problems on its side right now.', errorSpentPlan: PL.priced }];
+  for (const pro of [false, true]) {
+    const mode = pro ? 'Pro' : 'Simple';
+    const t = textOf(parseHtml(paintThread(T1, pro)), { skipPro: true }).replace(/\s+/g, ' ');
+    ok(/\$0\.0057/.test(t) && /choosing pages \$0\.0036 · answer \$0\.0021/.test(t), '★ ' + mode + ': the cost line is the TOTAL ($0.0036 + $0.0021 = $0.0057) and its two parts', t.slice(-260));
+    const fb = textOf(parseHtml(paintThread(FB, pro)), { skipPro: true }).replace(/\s+/g, ' ');
+    ok(fb.includes('Pages were chosen by matching words — choosing pages from the wiki’s cards failed (the reply could not be read).') && /choosing pages \$0\.0036/.test(fb), '★ ' + mode + ': the fallback sentence and the billed step 1 are on the face');
+    const bad = textOf(parseHtml(paintThread(BAD, pro)), { skipPro: true }).replace(/\s+/g, ' ');
+    ok(/Choosing the pages to read was already billed: \$0\.0036\./.test(bad), '★ ' + mode + ': a failure after step 1 was billed says what step 1 cost');
+  }
+  const plain = textOf(parseHtml(paintThread([FIXTURE[0], FIXTURE[1]], false)), { skipPro: true }).replace(/\s+/g, ' ');
+  ok(!/choosing pages|already billed/.test(plain), 'CONTROL: an ordinary one-call answer says nothing of choosing pages');
+  const faults = pageParityFaults({ simpleTabs: { thread: paintThread([...T1, ...FB.slice(1), ...BAD.slice(1)], false) }, proTabs: { thread: paintThread([...T1, ...FB.slice(1), ...BAD.slice(1)], true) } });
+  ok(faults.length === 0, '★ parity over the planned, fallback and failed threads: nothing Pro shows is missing in Simple', faults.join(' | '));
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-chat-page: ' + pass + ' passed, ' + fail + ' failed');
