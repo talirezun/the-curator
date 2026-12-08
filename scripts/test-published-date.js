@@ -22,7 +22,7 @@
  * Isolated: CURATOR_TEST_USER_DATA_DIR + CURATOR_TEST_DOMAINS_DIR + a domains
  * override in a tmp dir; no network, no model; synthetic fixtures only.
  */
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, symlinkSync, rmSync, cpSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
@@ -321,6 +321,123 @@ try {
 
   ok(PF.insertPublishedLine('---\ntype: summary\npublished: 2020-01-01\n---\n# X\n', '2026-01-01') === null, 'insertPublishedLine refuses a page that already records it');
   ok(PF.insertPublishedLine('# X\n', '2026-01-01') === null, 'insertPublishedLine refuses a page with no frontmatter');
+
+  // ── §4 the audit-2 fixes (N2, N3, N5, N6, N10) ────────────────────────────
+  section('§4 containment, YAML shape, ambiguity, BOM/case, un-tick, money');
+  const FM2 = (extra = '') => `---\ntype: summary\nsource: a.pdf\ndate: 2026-10-01\n${extra}tags: [type/summary]\n---\n`;
+
+  // N2: a linked summaries/ folder — never read, never written.
+  {
+    const outside = path.join(TMP, 'outside');
+    mkdirSync(outside, { recursive: true });
+    const victim = FM2() + '# Victim\n\n- Published: 2026-03-03\n';
+    writeFileSync(path.join(outside, 'victim.md'), victim, 'utf8');
+    const l = mkDomain('linked', {});
+    rmSync(path.join(l.wiki, 'summaries'), { recursive: true });
+    symlinkSync(outside, path.join(l.wiki, 'summaries'));
+    const pv = await call('GET', '/api/published-dates/preview?domain=linked');
+    ok(pv.status === 200 && pv.body.items.length === 0 && pv.body.skipped.some((x) => x.path === 'summaries/victim.md' && x.reason === 'outside-wiki'),
+      '★ N2: a page behind a linked summaries/ folder is never proposed; it is left out with its reason', JSON.stringify(pv.body));
+    const fx = await call('POST', '/api/published-dates/fix', { domain: 'linked', basis: pv.body.basis });
+    ok(fx.status === 200 && fx.body.added === 0 && readFileSync(path.join(outside, 'victim.md'), 'utf8') === victim,
+      '★ N2: Fix writes nothing outside the knowledge folder', JSON.stringify(fx.body));
+
+    // …and the write itself refuses a path that became a link after the preview.
+    const sw = mkDomain('swap', { 'summaries/s.md': FM2() + '# S\n\n- Published: 2026-03-04\n' });
+    const plan2 = await PF.planPublishedDates('swap', { ignoreBusy: true });
+    const copy = path.join(TMP, 'outside2');
+    cpSync(path.join(sw.wiki, 'summaries'), copy, { recursive: true });
+    rmSync(path.join(sw.wiki, 'summaries'), { recursive: true });
+    symlinkSync(copy, path.join(sw.wiki, 'summaries'));
+    const before = readFileSync(path.join(copy, 's.md'), 'utf8');
+    let t2 = null;
+    quiet();
+    try { await PF.applyPublishedDates('swap', plan2); } catch (e) { t2 = e; } finally { loud(); }
+    ok(t2 && readFileSync(path.join(copy, 's.md'), 'utf8') === before, '★ N2: the write refuses a page whose folder became a link after the preview', t2 && t2.message);
+  }
+
+  // N3: the line goes after the WHOLE entry.
+  {
+    const ins = (fm, extra = '# X\n') => PF.insertPublishedLine('---\n' + fm + '---\n' + extra, '2026-02-02');
+    const cases = [
+      ['source:\n  - a.pdf\n  - b.pdf\ntype: summary\n', 'source:\n  - a.pdf\n  - b.pdf\npublished: 2026-02-02\ntype: summary\n', 'a multi-line indented list'],
+      ['source:\n- a.pdf\n- b.pdf\ntype: summary\n', 'source:\n- a.pdf\n- b.pdf\npublished: 2026-02-02\ntype: summary\n', 'an unindented list'],
+      ['type: summary\ndate: >\n  2026-10-01\n', 'type: summary\ndate: >\n  2026-10-01\npublished: 2026-02-02\n', 'a block scalar at the end'],
+      ['date: |\n  2026-10-01\n\n  more\nsource: a.pdf\n', 'date: |\n  2026-10-01\n\n  more\npublished: 2026-02-02\nsource: a.pdf\n', 'a block scalar with a blank line'],
+      ['date: "2026-10-01\n  (draft)"\ntags: [a]\n', 'date: "2026-10-01\n  (draft)"\npublished: 2026-02-02\ntags: [a]\n', 'a multi-line quoted value'],
+      ['source: a.pdf\n# a comment\ntype: x\n', 'source: a.pdf\npublished: 2026-02-02\n# a comment\ntype: x\n', 'a one-line value (unchanged shape)'],
+    ];
+    for (const [fm, want, name] of cases) {
+      const out = ins(fm);
+      ok(out === '---\n' + want + '---\n# X\n', '★ N3: ' + name, JSON.stringify(out));
+      if (out) ok(out.replace('published: 2026-02-02\n', '') === '---\n' + fm + '---\n# X\n', 'N3: ' + name + ': every other byte unchanged');
+    }
+  }
+
+  // N5: a line about another work or edition is ambiguous, not a date.
+  {
+    for (const [t, name] of [
+      ['- Originally published March 1962; this review is from 2026.', 'originally published … review'],
+      ['- First published 12 May 1998; this reprint 2026-03-01', 'first published, reprint'],
+      ['- Published: 2026-03-01 (second edition)', 'an edition'],
+      ['- Published: 12 May 2026, a translation of the 2019 text', 'another year'],
+    ]) {
+      const r = sum('# X\n' + t + '\n');
+      ok(r && r.ambiguous === true, '★ N5: ' + name + ' is skipped as ambiguous', JSON.stringify(r));
+    }
+    ok(dateOf(sum('# X\n- Published: April 23, 2026, by A. Writer; Article 2.\n')) === '2026-04-23', 'N5: a plain labelled line still dates');
+  }
+
+  // N6: a BOM or another case never reads as "no front matter".
+  {
+    mkDomain('bomcase', {
+      'summaries/bom.md': '﻿' + FM2() + '# Bom\n\n- Published: 2026-03-05\n',
+      'summaries/capkey.md': FM2('Published: 2025-01-01\n') + '# Cap\n\n- Published: 2026-03-06\n',
+    });
+    const pv = await call('GET', '/api/published-dates/preview?domain=bomcase');
+    ok(pv.body.items.length === 1 && pv.body.items[0].path === 'summaries/bom.md' && !pv.body.skipped.some((x) => x.reason === 'no-frontmatter'),
+      '★ N6: a BOM page is proposed; a `Published:` key (any case) means already dated, not "no front matter"', JSON.stringify(pv.body));
+    const out = PF.insertPublishedLine('﻿' + FM2() + '# Bom\n', '2026-03-05');
+    ok(out && out.startsWith('﻿---\n') && out.replace('published: 2026-03-05\n', '') === '﻿' + FM2() + '# Bom\n', 'N6: the BOM is kept, one line added');
+    ok(PF.insertPublishedLine(FM2('PUBLISHED: 2020-01-01\n') + '# X\n', '2026-01-01') === null, 'N6: any-case key refused by insertPublishedLine');
+  }
+
+  // N5 (drawer): un-ticked rows are not written; the write is previewed minus those.
+  {
+    const un = mkDomain('untick', {
+      'summaries/u1.md': FM2() + '# U1\n\n- Published: 2026-03-07\n',
+      'summaries/u2.md': FM2() + '# U2\n\n- Published: 2026-03-08\n',
+      'summaries/u3.md': FM2() + '# U3\n\n- Published: 2026-03-09\n',
+    });
+    const pv = await call('GET', '/api/published-dates/preview?domain=untick');
+    const t0 = tree(un.wiki);
+    const bad = await call('POST', '/api/published-dates/fix', { domain: 'untick', basis: pv.body.basis, skip: ['summaries/nope.md'] });
+    ok(bad.status === 409 && JSON.stringify(tree(un.wiki)) === JSON.stringify(t0), 'un-tick: a skipped page that is not in the previewed list is refused, nothing written', JSON.stringify(bad.body));
+    ok((await call('POST', '/api/published-dates/fix', { domain: 'untick', basis: pv.body.basis, skip: 'u1' })).status === 400, 'un-tick: a malformed skip is 400');
+    const fx = await call('POST', '/api/published-dates/fix', { domain: 'untick', basis: pv.body.basis, skip: ['summaries/u2.md'] });
+    const t1 = tree(un.wiki);
+    const ch = Object.keys(t1).filter((k) => t1[k] !== t0[k]).sort();
+    ok(fx.status === 200 && fx.body.added === 2 && JSON.stringify(ch) === JSON.stringify(['summaries/u1.md', 'summaries/u3.md']),
+      '★ un-tick: the write is the previewed list minus the left-out page', JSON.stringify({ b: fx.body, ch }));
+    ok(!/published:/.test(un.read('summaries/u2.md')), 'un-tick: the left-out page is byte-identical');
+    const html = (await import(pathToFileURL(path.join(REPO, 'src/public/next/views/domain/published-dates.js')).href));
+    const model = html.publishedPreviewModel(pv.body);
+    const flow = html.createPublishedFlow({ domain: 'untick', onChange: () => {}, fetchImpl: async () => ({ ok: true, json: async () => pv.body }) });
+    await flow.act('preview');
+    flow.toggle('summaries/u2.md');
+    const sec = html.publishedSectionHtml(flow.state);
+    ok(/Add 2 dates/.test(sec) && /Left out by you · 1/.test(sec) && /Put back/.test(sec) && /Leave out/.test(sec), '★ un-tick: the drawer says Add 2 dates, lists the left-out row with Put back', model && sec.slice(0, 200));
+    flow.toggle('summaries/u2.md');
+    ok(/Add 3 dates/.test(html.publishedSectionHtml(flow.state)), 'un-tick: Put back restores the count');
+  }
+
+  // N10: one price, said once.
+  {
+    const BT = await import(pathToFileURL(path.join(REPO, 'src/public/next/shared/button.js')).href);
+    ok(BT.costText({ low: 0.011, high: 0.014, exact: true }) === '≈ $0.01', '★ N10: equal ends collapse (exact)', BT.costText({ low: 0.011, high: 0.014, exact: true }));
+    ok(BT.costText({ low: 0.00091, high: 0.00094 }) === '≈ $0.0009', 'N10: equal ends collapse (typical)', BT.costText({ low: 0.00091, high: 0.00094 }));
+    ok(BT.costText({ low: 0.0012, high: 0.0087 }) === '≈ $0.001–$0.009', 'N10: a real range stays a range');
+  }
 } finally {
   server.close();
 }

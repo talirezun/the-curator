@@ -1410,6 +1410,21 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     guardClasses: HEALTH_GUARD_CLASSES,
   });
 
+  // F4 B (2026-12-08): Wiki health's "Add publication dates" — ONE mutating
+  // route, and it takes the same three-guard concurrency combo as every other
+  // write into a domain's wiki (its read-only/mirror refusal is planPublishedDates,
+  // run before any lock, pinned in test-published-date.js).
+  auditRouteGuards('src/routes/published-dates.js', {
+    label: 'published-dates.js',
+    expectedMutatingCount: 1, // POST /fix
+    guardClasses: [{
+      name: 'concurrency',
+      guardTokens: ['registerWrite', 'acquireFileLock', 'isUpdateInProgress'],
+      guardMode: 'all',
+      exemptions: [],
+    }],
+  });
+
   // Control: prove the classifier CAN see a missing guard on a synthetic
   // handler shaped like the real bug this section exists to catch (an
   // unguarded call to a destructive write helper) — so the assertions above
