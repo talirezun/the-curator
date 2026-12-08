@@ -860,7 +860,7 @@ section('§8  NUMBERED CITATIONS + ONE SOURCES LIST (v3.72.0, M4)');
   // render is Pro); Simple keeps the face to titles — rendered below.
   // Retired by name (Amendment 6, ASK-4): "Pro: each chip shows its page type
   // and path" — Pro shows the kind as a column; no path is on the face.
-  ok(/class="answer-src-kind">entity</.test(html) && !/entities\/iea\.md/.test(face), 'Pro: each row shows its kind as a column, and no path on the face');
+  ok(/class="answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-entity" aria-hidden="true"><\/span>entity</.test(html) && !/entities\/iea\.md/.test(face), 'Pro: each row shows its kind as a column, and no path on the face');
   const sim = makeSandbox({ pro: false, realChips: true, sending: false, thread: s.state.thread });
   sim.doc._ensure('chat-thread'); sim.doc._ensure('main');
   sim.api.renderThreadOnly(1);

@@ -4161,8 +4161,11 @@ one call, as before.
   is still in the cost. **Ask again** runs both steps again and prices both.
 - **A lighter answer model** (Flash Lite, the default) is told to keep to what its pages support
   and stay short: it answers accurately, with less detail. Such an answer carries one small info
-  note, *Answers are more accurate with a stronger model — choose one in Settings*, and Settings ›
-  AI model & keys › Chat shows the same note beside the model while a light model answers.
+  note, *For the most accurate answers, choose ‹the recommended model› for Ask* (or, with no
+  recommendation, *A stronger model answers more accurately — choose one for Ask*), with a
+  **Choose a model** press that opens Ask's model menu under the message box — that menu is
+  where the Ask model is chosen. Settings › AI model & keys › Chat shows the same note beside
+  the model while a light model answers.
 
 ### What was read for this answer *(Pro)*
 

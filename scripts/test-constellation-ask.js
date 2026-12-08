@@ -555,7 +555,7 @@ function paintMain(state, pro) {
   ok(/pages linking here/.test(pw) && />135</.test(pro.thread) && !/pages linking here/.test(sw), '★ Pro adds the "pages linking here" column (data only)');
   ok(!/>140</.test(pro.thread) && />5</.test(pro.thread), '★ "pages linking here" counts the pages linking TO it (linksIn 135), never its neighbours both ways (degree 140)');
   ok(/2 of the \d+ pages read, not quoted/.test(pw) && /2 of the \d+ pages read, not quoted/.test(sw), '★ the read row says "2 more pages read, not quoted" in both modes');
-  ok(/class="answer-src-kind">entity</.test(pro.thread) && !/>concepts\/punched-card\.md</.test(pro.thread), 'Pro shows each source\'s kind as a column, and no path on the face');
+  ok(/class="answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-entity" aria-hidden="true"><\/span>entity</.test(pro.thread) && !/>concepts\/punched-card\.md</.test(pro.thread), 'Pro shows each source\'s kind as a column, and no path on the face');
   // CONTROL: the guard can fire on the map's band.
   const planted = pro.map.replace('</header>', '<p class="chp-map-warn">Planted only in Pro</p></header>');
   ok(pageParityFaults({ simpleTabs: simple, proTabs: Object.assign({}, pro, { map: planted }) }).some((f) => /Planted only in Pro/.test(f)),

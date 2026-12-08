@@ -269,6 +269,7 @@ section('§7 a stronger model recommended for Ask (owner decision 2026-12-08): s
   const llm = await import('../src/brain/llm.js');
   const MR = await import('../src/public/next/shared/model-row.js');
   const { AP } = await loadAnswerModules();
+  const MW = await import('../src/public/next/views/chat/model.js');
   const fs = await import('node:fs');
   ok(J(llm.RECOMMENDED_ASK_MODELS) === J({ gemini: 'gemini-3.7-flash', anthropic: 'claude-sonnet-5-5', openrouter: 'moonshotai/kimi-k2-0905' }), '★ ONE table: Gemini 3.7 Flash · Sonnet 5.5 · Kimi K2 (0905)', J(llm.RECOMMENDED_ASK_MODELS));
   for (const [p, m] of Object.entries(llm.RECOMMENDED_ASK_MODELS)) {
@@ -298,10 +299,13 @@ section('§7 a stronger model recommended for Ask (owner decision 2026-12-08): s
   // the note by tier
   const light = ['gemini-3.5-flash-lite'];
   const lite = AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light, 'Gemini 3.7 Flash');
-  ok(lite.includes('For the most accurate answers, choose Gemini 3.7 Flash in Settings') && /data-light-pick/.test(lite) && /kit-notice-info/.test(lite) && /data-never-pro/.test(lite),
-    '★ a light answer: "For the most accurate answers, choose Gemini 3.7 Flash in Settings", info tone, one press to the picker', lite);
+  ok(lite.includes('For the most accurate answers, choose Gemini 3.7 Flash for Ask') && /data-light-pick/.test(lite) && /kit-notice-info/.test(lite) && /data-never-pro/.test(lite),
+    '★ a light answer: "For the most accurate answers, choose Gemini 3.7 Flash for Ask", info tone, one press to the picker', lite);
+  // pre-release (2026-12-08): the model is chosen in Ask's composer picker — Settings has no picker — so no light-note word sends the person to Settings
+  ok(!/in Settings/.test(lite) && !/in Settings/.test(AP.LIGHT_LINE) && !/in Settings/.test(MW.PLAN_WORDS.lightLine) && MW.PLAN_WORDS.lightLine === AP.LIGHT_LINE,
+    '★ the light note never says "in Settings" (the picker is Ask\'s); the words agree in answer-parts and model.js');
   ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.7-flash', content: 'x' }, light, 'Gemini 3.7 Flash') === '', '★ never under a stronger model');
-  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light, '').includes(AP.LIGHT_LINE) && !/data-light-pick/.test(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite' }, light)), 'no recommendation offerable: the plain line, no press');
+  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light, '').includes(AP.LIGHT_LINE) && /data-light-pick/.test(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite' }, light)), 'no recommendation offerable: the plain line, with the same press to the picker');
   // Settings › Chat: its three functions evaluated from the source with their helpers injected
   const setSrc = fs.readFileSync(new URL('../src/public/next/views/settings.js', import.meta.url), 'utf8');
   const fnSrc = (name) => { const i = setSrc.indexOf('function ' + name + '('); let d = 0; let j = setSrc.indexOf('{', i); for (; j < setSrc.length; j++) { if (setSrc[j] === '{') d++; else if (setSrc[j] === '}' && --d === 0) break; } return setSrc.slice(i, j + 1); };
@@ -315,7 +319,7 @@ section('§7 a stronger model recommended for Ask (owner decision 2026-12-08): s
   const k = { recommendedAsk: { gemini: 'gemini-3.7-flash', anthropic: null, openrouter: null }, lightModels: light, offerable: { gemini: [entry, { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash Lite' }] } };
   const rows = S7.recommendedAskRowsHtml(k);
   ok(/data-stg-recommended-ask="gemini"/.test(rows) && rows.includes('Recommended for Ask') && rows.includes('Gemini 3.7 Flash') && rows.includes('$1.5 in · $7.5 out per 1M tokens'), '★ Settings › Chat: the recommended model, tagged, with its registry price', rows);
-  ok(S7.lightModelNoteHtml(k).includes('For the most accurate answers, choose Gemini 3.7 Flash in Settings'), '★ Settings\' light note names it (light tier)');
+  ok(S7.lightModelNoteHtml(k).includes('For the most accurate answers, choose Gemini 3.7 Flash for Ask') && !/in Settings/.test(S7.lightModelNoteHtml(k)), '★ Settings\' light note names it for Ask (light tier), never "in Settings"');
   const S7b = mk(esc, price, (p) => p, MR.RECOMMENDED_FOR_ASK, (o) => o.title, () => ({ provider: 'gemini', model: 'gemini-3.7-flash', count: 9 }), () => null, () => null);
   ok(S7b.lightModelNoteHtml(k) === '', 'CONTROL: no note on a stronger model');
   ok(S7.recommendedAskRowsHtml({ recommendedAsk: { gemini: 'gemini-3.7-flash' }, offerable: { gemini: [] } }) === '', 'CONTROL: a model the install does not offer is not shown');

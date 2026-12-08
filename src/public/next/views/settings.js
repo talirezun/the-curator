@@ -2738,9 +2738,9 @@ function planningRowHtml(k, pro) {
  * LIGHT_ANSWER_MODELS), one INFO note beside it in Settings › Chat — the same
  * words the answer carries. Simple and Pro; '' for a stronger model.
  */
-const LIGHT_NOTE_WORDS = 'Answers are more accurate with a stronger model \u2014 choose one in Settings';
+const LIGHT_NOTE_WORDS = 'A stronger model answers more accurately \u2014 choose one for Ask';
 /** Fix round R4 (owner decision 2026-12-08): the note names the model recommended for Ask (views/chat/answer-parts.js says the same). */
-const LIGHT_NOTE_RECOMMENDED = (label) => 'For the most accurate answers, choose ' + label + ' in Settings';
+const LIGHT_NOTE_RECOMMENDED = (label) => 'For the most accurate answers, choose ' + label + ' for Ask';
 function lightModelNoteHtml(k) {
   const c = chatStartFacts(k);
   if (!c || !c.model) return '';

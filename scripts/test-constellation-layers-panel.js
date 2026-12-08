@@ -120,9 +120,12 @@ console.log('\n§3 counts: ONE chip for every selecting count; type counts plain
   for (const kind of ['summary', 'entity', 'concept', 'other']) {
     const tk = L.TYPE_OF_KIND[kind];
     const r = rowHtml(h, tk);
-    const m = /<button type="button" class="cst-ly-only" data-cst-only="([a-z]+)" aria-label="([^"]*)" title="([^"]*)">Only<\/button>/.exec(r);
-    ok(!!m && m[1] === kind && m[2] === W.onlyLabel(kind) && m[3] === W.onlyLabel(kind) && !/tabindex="-1"/.test(r.slice(r.indexOf('cst-ly-only') - 40, r.indexOf('cst-ly-only') + 200)),
-      '★ ' + tk + ': "Only" is a real button (Tab-reachable), named "' + W.onlyLabel(kind) + '"', r.slice(0, 300));
+    // pre-release consistency pass (2026-12-08): "Only" is the KIT's secondary sm button (data-kit-btn), no hand-drawn face
+    const b = (/<button\b[^>]*data-cst-only="[a-z]+"[^>]*>[\s\S]*?<\/button>/.exec(r) || [''])[0];
+    const at = (n) => (new RegExp(' ' + n + '="([^"]*)"').exec(b) || [])[1];
+    ok(!!b && at('data-cst-only') === kind && at('aria-label') === W.onlyLabel(kind) && at('title') === W.onlyLabel(kind) && !/tabindex="-1"/.test(b)
+      && at('data-kit-btn') === 'secondary' && at('data-kit-size') === 'sm' && /\bcst-ly-only\b/.test(at('class') || '') && /<span>Only<\/span>/.test(b),
+      '★ ' + tk + ': "Only" is a real button (Tab-reachable), the kit\'s secondary sm button, named "' + W.onlyLabel(kind) + '"', b.slice(0, 300));
   }
   ok(!/data-cst-only/.test(rowHtml(h, 'types')) && !/data-cst-only/.test(rowHtml(h, 'titles')), 'Shapes and the map layers have no "Only"');
   const shapes = rowHtml(h, 'types');

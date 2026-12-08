@@ -160,7 +160,6 @@ export const CONNECT = Object.freeze({
   toLabel: 'The note the path ends at',
   panelKicker: 'How they link in your notes',
   free: 'Free · worked out from your links on this computer',
-  freeInfo: 'Found on this computer from the links between your pages: no AI, no cost. The path steps into another domain only where both domains have a page with the same name.',
   sameName: 'two pages with the same name, one in each domain',
   askLink: 'Ask about this link',
   working: 'Working out the path…',

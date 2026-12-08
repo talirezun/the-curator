@@ -144,8 +144,10 @@ section('§2 Sources: one-line kit rows; Pro columns; stands alone in both modes
   }
   ok(!/>kind</.test(simple) && !/pages linking here/.test(simple), 'Simple: no kind and no links column');
   ok(/>kind<\/th>/.test(pro) && />pages linking here<\/th>/.test(pro), 'Pro: the labelled columns "kind" and "pages linking here"');
-  ok(/data-src-row="4"[\s\S]*?answer-src-kind">entity<[\s\S]*?data-label="pages linking here">6</.test(pro), 'Pro: ENIAC reads "entity · 6"');
-  ok(/answer-src-kind">concept</.test(pro) && !/kit-chip|tag-/.test(pro.slice(pro.indexOf('answer-src-kind'))), 'Pro: kinds are plain text, not pills');
+  ok(/data-src-row="4"[\s\S]*?answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-entity" aria-hidden="true"><\/span>entity<[\s\S]*?data-label="pages linking here">6</.test(pro), 'Pro: ENIAC reads "entity · 6"');
+  ok(/answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-concept" aria-hidden="true"><\/span>concept</.test(pro) && !/kit-chip|kit-filter|kit-count/.test(pro.slice(pro.indexOf('answer-src-kind'))), 'Pro: kinds are the kit\'s neutral kind tag with the app\'s page-type dot (shared/page-kind.js), never a pill or a filter chip');
+  // RETIRED by name (pre-release consistency pass, owner 2026-12-08): "Pro: kinds are plain text, not pills" — the word is
+  // now drawn as the kit's KIND tag (labels.js tag, the one part for a kind), the same tag the map's cards show
   ok(!/page-chip-meta/.test(pro), 'RETIRED: Pro\'s path chips (page-chip-meta "concept · concepts/x.md")');
   const off = body({ pro: true, layout: false });
   ok(!/stands alone/.test(off) && !/pages linking here/.test(off) && />kind<\/th>/.test(off),
@@ -241,7 +243,8 @@ section('§5 the "What this answer read" drawer (m4)');
     ok(/8 quoted \(the Sources; 1 of them from its title only\) · 43 of the 50 pages read, not quoted/.test(t1) && !/\b7 quoted/.test(t1),
       '★ D4: a page quoted from its title only is QUOTED — "8 quoted (the Sources; 1 of them from its title only) · 43 of the 50 pages read, not quoted"', t1.slice(0, 700));
   }
-  ok(/rd-nq-0">Read Page 0<\/button><span class="kit-row-meta"[^>]*>concept</.test(b), 'one row per page: its title (from the answer\'s readTitles) and its kind, never a name broken across lines');
+  // pre-release consistency pass (2026-12-08): the kind is the kit's tag with the app's page-type dot (shared/page-kind.js)
+  ok(/rd-nq-0">Read Page 0<\/button><span class="kit-row-meta kit-row-meta-tags"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-concept" aria-hidden="true"><\/span>concept</.test(b), 'one row per page: its title (from the answer\'s readTitles) and its kind as the kit\'s type tag, never a name broken across lines');
   const all = RD.readDrawerContent(opts, { showAll: true }).payload.bodyHtml;
   ok((all.match(/data-kit-row-open="rd-nq-\d+"/g) || []).length === 42 && !/data-rd-all/.test(all), 'Show all: all 42 rows');
   ok(/Cost \$0\.0048 · Flash Lite 3\.5 · 1\.9 s|Cost \$0\.0048 · 1\.9 s/.test(t) && /12,343 tokens in · 426 out · priced when answered: \$0\.10 in \/ \$0\.40 out per 1M/.test(t), 'Pro: the cost, then tokens and the rates priced when answered', t.slice(-200));

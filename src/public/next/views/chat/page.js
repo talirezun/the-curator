@@ -22,7 +22,8 @@ import { segmented } from '../../shared/tabs.js';
 import { fmtCount } from '../../shared/format.js';
 import { readRows, readLimitedSentence, READ_LIMITED_TITLE, STYLE_ORDER, STYLE_WORDS } from './model.js';
 import { icon } from '../../shared/icons.js';
-import { linkButton, iconButton, button } from '../../shared/button.js';
+import { pageKindTag } from '../../shared/page-kind.js';
+import { linkButton, iconButton, button, infoTip } from '../../shared/button.js';
 import { markerShape } from '../../shared/status.js';
 import { MAP_WORDS, mapKicker, mapHeadline, tierLineShown } from './map-model.js';
 import * as W from '../../shared/constellation/model.js';
@@ -286,8 +287,8 @@ export function mapHeadHtml(o) {
         '<p class="chp-map-tip-title">' + escapeHtml(ex.title) + '</p>' +
         '<p>' + escapeHtml(ex.body[0]) + '</p>' +
         '<p class="chp-map-tip-quiet">' + escapeHtml(ex.body[1]) + '</p>' +
-        '<button type="button" class="btn btn-secondary btn-xs" id="chat-map-open-settings">' + icon('gear', { size: 13 }) +
-          '<span>' + escapeHtml(ex.action) + '</span></button>' +
+        // the kit's button (pre-release consistency pass: it was a hand-built face with a 13 px icon)
+        button({ kind: 'secondary', size: 'sm', icon: 'gear', label: ex.action, id: 'chat-map-open-settings' }) +
       '</div>'
     : '';
   const sw = connect
@@ -338,7 +339,7 @@ export function mapHeadHtml(o) {
  * ordinary Ask; `askHtml` is the kit's paid button, built by the caller).
  *   o = { state: 'pick'|'same'|'working'|'found'|'none'|'not-ready'|'failed',
  *         steps: [{ title, domainLabel, kind, dotClass, bridge }], domains,
- *         freeOpen, askHtml }
+ *         askHtml }
  * Every state says something in words; nothing here is Pro-only.
  */
 export function mapConnectPanelHtml(o) {
@@ -364,15 +365,13 @@ export function mapConnectPanelHtml(o) {
         escapeHtml(W.badgeName(i + 1, s.title, { step: true }) + ', ' + W.stepMeta(s.domainLabel, s.kind)) + '">' +
       '<span class="chp-map-step-n ' + escapeHtml(s.dotClass || '') + '" aria-hidden="true">' + (i + 1) + '</span>' +
       '<span class="chp-map-step-text"><span class="chp-map-step-title">' + escapeHtml(s.title) + '</span>' +
-      '<span class="chp-map-step-meta">' + escapeHtml(W.stepMeta(s.domainLabel, s.kind)) + '</span></span></button></li>';
+      '<span class="chp-map-step-meta"><span>' + escapeHtml(String(s.domainLabel || '')) + '</span>' + pageKindTag(s.kind) + '</span></span></button></li>';
   });
   return '<aside class="chp-map-panel chp-map-connect" aria-label="' + escapeHtml(C.panelKicker) + '">' + head +
     '<p class="chp-map-connect-hl" data-never-pro>' + escapeHtml(hl) + '</p>' +
     '<ol class="chp-map-steps">' + list + '</ol>' +
-    '<p class="chp-map-free" data-never-pro>' + escapeHtml(C.free) +
-      '<button type="button" class="chp-map-info" id="chat-map-free-info" aria-expanded="' + (x.freeOpen ? 'true' : 'false') + '"' +
-      ' aria-controls="chat-map-free-panel" aria-label="' + escapeHtml(C.free) + '">' + icon('info', { size: 14 }) + '</button></p>' +
-    '<p class="chp-map-free-more" id="chat-map-free-panel" role="note"' + (x.freeOpen ? '' : ' hidden') + '>' + escapeHtml(C.freeInfo) + '</p>' +
+    // the kit's ⓘ (pre-release consistency pass: it was a hand-built ⓘ whose panel pushed the list down)
+    '<p class="chp-map-free" data-never-pro><span>' + escapeHtml(C.free) + '</span>' + infoTip({ id: 'chat-map-free-tip', key: 'map.connect-free' }) + '</p>' +
     (x.askHtml || '') +
   '</aside>';
 }

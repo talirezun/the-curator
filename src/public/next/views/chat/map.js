@@ -157,7 +157,7 @@ export function createMapController(deps) {
   let raf = 0;
   // Connect (CN-6)
   let view = 'answer';
-  const cx = { from: null, to: null, state: 'pick', result: null, freeOpen: false, seq: 0 };
+  const cx = { from: null, to: null, state: 'pick', result: null, seq: 0 };
   let tierReason = null;
   // ASK-13: the full-screen panel's "Hide list" (a tab "Sources · 8" brings it back)
   let listHidden = false;
@@ -1282,7 +1282,7 @@ export function createMapController(deps) {
           : '';
       } catch { askHtml = ''; }
     }
-    return mapConnectPanelHtml({ state: cx.state, steps, domains: new Set(steps.map((s2) => s2.domainLabel)).size, freeOpen: cx.freeOpen, askHtml });
+    return mapConnectPanelHtml({ state: cx.state, steps, domains: new Set(steps.map((s2) => s2.domainLabel)).size, askHtml });
   }
   function paintHead() {
     if (!el) return;
@@ -1394,7 +1394,6 @@ export function createMapController(deps) {
     if (t.closest('#chat-map-latest')) { const all = answerIndexes(); if (all.length) goTo(all[all.length - 1]); return; }
     if (t.closest('#chat-map-list-hide')) { listHidden = true; paintPanel(); const b = document.getElementById('chat-map-list-show'); if (b) b.focus({ preventScroll: true }); return; }
     if (t.closest('#chat-map-list-show')) { listHidden = false; paintPanel(); const b = document.getElementById('chat-map-list-hide'); if (b) b.focus({ preventScroll: true }); return; }
-    if (t.closest('#chat-map-free-info')) { cx.freeOpen = !cx.freeOpen; paintPanel(); return; }
     const stepBtn = t.closest('[data-map-step]');
     if (stepBtn && cx.result && Array.isArray(cx.result.steps)) {
       const s2 = cx.result.steps[Number(stepBtn.getAttribute('data-map-step'))];

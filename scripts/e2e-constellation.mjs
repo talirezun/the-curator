@@ -47,7 +47,7 @@
  *   Amendment 7 (package K): the Layers panel, the map head and the pressed faces — scripts/test-helpers/e2e-layers-k.mjs, run in section 8b.
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync, appendFileSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -57,6 +57,9 @@ import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { writeConstellationDomains } from './fixtures/constellation/write-world.mjs';
 import { datedSummaries, newestArticles } from '../src/brain/chat-recency.js';
+import { buildCards } from '../src/brain/chat-cards.js';
+import { dateAskOf, selectByDate } from '../src/brain/chat-date-select.js';
+import { localDateStamp } from '../src/brain/local-date.js';
 import { decodePng } from './visual/png.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -94,21 +97,49 @@ writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ a
 const BIG = world.world.answerMany(46, 300);
 // 2026-12-08 (owner report: a recent ask, "N pages read, 0 quoted"): the stub
 // answers "my latest five articles" with MARKDOWN LINKS to the three newest
-// articles of Fermentation by the app's own date rule (chat-recency.js), the
-// form a model used — the third without its `.md`.
+// articles of Fermentation by the app's own date rule, the form a model used —
+// the third without its `.md`.
+// PRE-RELEASE (2026-12-08): the app's rule is fix round R3's code selection
+// (chat-date-select.js selectByDate: a source's own date, else the day it was
+// INGESTED; a page with neither is never "my latest"). The scaled world's
+// summaries carry only a frontmatter `created:` and one aggregate log line, so
+// R3 rightly selected nothing and the stub linked pages that were never read:
+// no citation, no number, "timed out waiting for the map with numbers". Section
+// 8d now records five sources the way a real ingest does (one log entry per
+// source naming its summary, ingest.js's form) and takes the three linked
+// articles from the app's own selection (recentLinks below), not from the
+// retired chat-recency order.
 const RECENT_Q = 'Can you check my latest five articles? List them from newest to oldest with a short note on each.';
-const RECENT_LINKS = (() => {
-  const dir = path.join(ws.domains, 'fermentation', 'wiki');
-  const pages = readdirSync(path.join(dir, 'summaries')).filter((f) => f.endsWith('.md')).map((f) => ({ path: 'summaries/' + f, content: readFileSync(path.join(dir, 'summaries', f), 'utf8') }));
-  pages.push({ path: 'log.md', content: readFileSync(path.join(dir, 'log.md'), 'utf8') });
-  return newestArticles(datedSummaries(pages), 3).map((r) => ({ path: r.path, title: (/^# (.+)$/m.exec(r.page.content) || [null, r.path])[1] }));
-})();
+const FERM_WIKI = path.join(ws.domains, 'fermentation', 'wiki');
+const fermPages = (sub) => readdirSync(path.join(FERM_WIKI, sub)).filter((f) => f.endsWith('.md')).map((f) => ({ path: sub + '/' + f, content: readFileSync(path.join(FERM_WIKI, sub, f), 'utf8') }));
+/** Five Fermentation sources entered as real ingests do: one dated `ingest` entry each, naming its summary. */
+function ingestFiveSources() {
+  const logPage = { path: 'log.md', content: readFileSync(path.join(FERM_WIKI, 'log.md'), 'utf8') };
+  const five = newestArticles(datedSummaries([...fermPages('summaries'), logPage]), 5);
+  const entries = five.map((r, i) => {
+    const d = new Date(Date.now() - (i + 1) * 86400000);
+    const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    return '## [' + day + '] ingest | ' + ((/^# (.+)$/m.exec(r.page.content) || [null, r.path])[1]) + '\nPages created or updated:\n- ' + r.path + '\n';
+  });
+  appendFileSync(path.join(FERM_WIKI, 'log.md'), '\n' + entries.reverse().join('\n'));
+}
+/** The three newest by the APP'S selection (the same functions the server runs, on the same files). */
+function recentLinks() {
+  const pages = [...fermPages('entities'), ...fermPages('concepts'), ...fermPages('summaries'), { path: 'log.md', content: readFileSync(path.join(FERM_WIKI, 'log.md'), 'utf8') }];
+  const today = localDateStamp();
+  const cards = buildCards(pages, { today });
+  const sel = selectByDate(cards, dateAskOf(RECENT_Q, today));
+  return sel.paths.slice(0, 3).map((p) => ({ path: p, title: cards.cards.get(p).title }));
+}
+let RECENT_LINKS = [];
+const recentAnswer = () => ({ match: 'my latest five articles', answer: 'Here are your newest articles, newest first:\n\n' + RECENT_LINKS.map((l, i) => (i + 1) + '. [' + l.title + '](' + (i === 2 ? l.path.replace(/\.md$/, '') : l.path) + ') — a short note.').join('\n') });
 const answersFile = path.join(base, 'answers.json');
-writeFileSync(answersFile, JSON.stringify([   // the first match wins: the big one before 'koji'
-  { match: 'my latest five articles', answer: 'Here are your newest articles, newest first:\n\n' + RECENT_LINKS.map((l, i) => (i + 1) + '. [' + l.title + '](' + (i === 2 ? l.path.replace(/\.md$/, '') : l.path) + ') — a short note.').join('\n') },
+const writeAnswers = () => writeFileSync(answersFile, JSON.stringify([   // the first match wins: the big one before 'koji'
+  recentAnswer(),
   { match: 'everything my notes say', answer: 'Your notes cover it widely. ' + BIG.cited.map((c) => c.title + ' [source: ' + c.ref.path + ']').join('; ') + '.' },
   ...JSON.parse(readFileSync(path.join(REPO, 'scripts', 'fixtures', 'constellation', 'answers.json'), 'utf8')),
 ]));
+writeAnswers();   // the stub reads this file on every call: 8d rewrites it with the app's selection
 const stubLog = path.join(base, 'stub.log');
 writeFileSync(stubLog, '');
 
@@ -1080,6 +1111,10 @@ try {
     await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
     await press('#chat-map-btn');
     await until('the map\'s pages', () => !!document.querySelector('#chat-map .cst') && !document.querySelector('#chat-map .cst-canvas[hidden]') && !!document.querySelector('#chat-map .cst-names span'), null, 20000);
+    ingestFiveSources();
+    RECENT_LINKS = recentLinks();
+    writeAnswers();
+    step('the world has five ingested Fermentation sources, and the app\'s own selection names the three the answer links', RECENT_LINKS.length === 3, JSON.stringify(RECENT_LINKS));
     await ask(RECENT_Q);
     await until('the map with numbers', (B) => document.querySelectorAll(B).length > 0, BADGE, 20000);
     let last = -1;

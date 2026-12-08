@@ -396,6 +396,12 @@ const E = {
     guide: { key: 'chat.page', heading: 'Chat with your brain' },
   },
 
+  'map.connect-free': {
+    label: 'About how the path is found',
+    title: 'How paths are found',
+    lead: 'Worked out from your page links, with no AI. It crosses domains only where both have a same-named page.',
+    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+  },
   'map.layer-orphans': {
     label: 'About the Nothing links here layer',
     title: 'Nothing links here',

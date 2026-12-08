@@ -1926,7 +1926,11 @@ export const DATE_SELECTED_HEADER = (sel) => (sel.kind === 'month' ? `- The app 
   : `- The app chose the ${sel.n === 1 ? 'newest source' : `${sel.n} newest sources`} by their own dates — the list the person asked for, newest first`)
   + ' (reverse it for oldest first). List exactly these, in this order; never add, drop or re-date one. Give each date as written below: a month-only date as its month (with the day its own text gives, when shown in brackets):';
 export const DATE_CONTEXT_HEADER = '- Other pages opened for context only — never part of that list, never counted as one of its items:';
-export const DATE_NONE_LINE = (sel) => `- The app found no source of the person's own dated ${sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year}: say so plainly; never present another page as one.`;
+// Pre-release (2026-12-08): a "latest N" ask with nothing dated said "dated undefined" (only month and year had a period).
+export const DATE_NONE_LINE = (sel) => (sel.kind === 'month' || sel.kind === 'year'
+  ? `- The app found no source of the person's own dated ${sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year}`
+  : "- The app found no source of the person's own with a date (its own, or the day it was ingested)")
+  + ': say so plainly; never present another page as one.';
 function dateSelectedList(sel, chosen, cards) {
   const inSel = new Set(sel.paths);
   const rows = [];

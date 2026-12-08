@@ -254,7 +254,7 @@ section('§2 NEVER-HIDE over the REAL thread paint, both modes');
   // (the read table left the thread for the drawer).
   const pw = words(pro);
   ok(/Flash Lite 3\.5 · 3\.8 s · \$0\.0021/.test(pw), '★ Pro: the action row says model · time · cost (tokens are the drawer\'s)', pw.slice(0, 600));
-  ok(/class="answer-src-kind">entity</.test(pro) && !/>concepts\/punched-card\.md</.test(pro), '★ Pro: each source\'s kind as a column, and no path on the face');
+  ok(/class="answer-src-kind"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-entity" aria-hidden="true"><\/span>entity</.test(pro) && !/>concepts\/punched-card\.md</.test(pro), '★ Pro: each source\'s kind as a column, and no path on the face');
   ok(!/data-kit-table="chat-read-/.test(pro) && !/data-kit-table="chat-read-/.test(simple), '★ the read table is in neither mode\'s thread (the drawer holds it)');
 
   // THE GUARD CAN FIRE: a notice planted in Pro only is found.

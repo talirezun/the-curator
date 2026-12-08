@@ -35,6 +35,7 @@
 
 import { button } from '../../shared/button.js';
 import { row } from '../../shared/row.js';
+import { pageKindTag } from '../../shared/page-kind.js';
 import { stackBar } from '../../shared/viz.js';
 import { drawerSection, drawerNote } from '../../shared/drawer.js';
 import { ICON_NAMES } from '../../shared/icons.js';
@@ -95,13 +96,15 @@ export function planNoticeHtml(message) {
  * BOTH modes, an info note. Fix round R4 (owner decision 2026-12-08: "release
  * with a stronger model recommended for Ask"): it NAMES the model recommended
  * for Ask on that provider (`recommended` = its label; llm.js
- * RECOMMENDED_ASK_MODELS) — "For the most accurate answers, choose ‹model› in
- * Settings" — and carries one press that opens the model picker
- * (`data-light-pick`). With no recommendation it says LIGHT_LINE. Never under
+ * RECOMMENDED_ASK_MODELS) — "For the most accurate answers, choose ‹model› for
+ * Ask" — and carries one press that opens the model picker
+ * (`data-light-pick`). With no recommendation it says LIGHT_LINE, with the same
+ * press. The model is chosen in Ask's composer picker (Settings has none), so
+ * the words never send the person to Settings (pre-release, 2026-12-08). Never under
  * a stronger model, a failed answer, or an answer with no model. ''.
  */
-export const LIGHT_LINE = 'Answers are more accurate with a stronger model — choose one in Settings';
-export const LIGHT_LINE_RECOMMENDED = (label) => 'For the most accurate answers, choose ' + String(label) + ' in Settings';
+export const LIGHT_LINE = 'A stronger model answers more accurately — choose one for Ask';
+export const LIGHT_LINE_RECOMMENDED = (label) => 'For the most accurate answers, choose ' + String(label) + ' for Ask';
 export const LIGHT_PICK_LABEL = 'Choose a model';
 export function lightLineHtml(message, lightModels, recommended) {
   const m = message || null;
@@ -111,7 +114,7 @@ export function lightLineHtml(message, lightModels, recommended) {
   const label = typeof recommended === 'string' && recommended.trim() ? recommended.trim().slice(0, 80) : '';
   // owner decision 2026-12-08: an INFO note (kit notice, tone info — never amber), the same in Simple and Pro
   return '<div class="answer-light-line" data-light-line data-never-pro>' + notice({ tone: 'info', title: label ? LIGHT_LINE_RECOMMENDED(label) : LIGHT_LINE,
-    ...(label ? { actions: [{ label: LIGHT_PICK_LABEL, attrs: { 'data-light-pick': '' } }] } : {}) }) + '</div>';
+    actions: [{ label: LIGHT_PICK_LABEL, attrs: { 'data-light-pick': '' } }] }) + '</div>';
 }
 
 /** The map's icon once the set has one (G may add it); none until then. */
@@ -177,7 +180,8 @@ function barHtml(b) {
 /** A page row in the drawer: its title, its kind, opens the page. */
 function pageRowHtml(r, key) {
   // D4 (fix round 1, m4): the kind at the RIGHT, on the title's line
-  return row({ id: key, title: r.title, meta: r.kind, opens: true, metaEnd: true });
+  // the kind is the kit's tag with the app's page-type dot (shared/page-kind.js), as Sources and the map show it
+  return row({ id: key, title: r.title, metaHtml: r.kind ? pageKindTag(r.kind) : '', opens: true, metaEnd: true });
 }
 
 /**
