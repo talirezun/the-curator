@@ -334,11 +334,19 @@ function diffOf(a, b, R) {
 }
 
 /** The pixel verdicts for one navigation. `frames` = [{ts(ms epoch), img}]. */
-function analysePixels(frames, pressEpoch, geom, clickEpoch) {
+function analysePixels(frames, pressEpoch, geom, clickEpoch, rawPressEpoch = pressEpoch) {
   if (!frames.length || pressEpoch == null) return { err: 'no frames' };
   const decoded = frames.map((f) => ({ ts: f.ts, png: f.png, f: lumaOf(decodePng(f.png)) }));
-  const before = decoded.filter((d) => d.ts < pressEpoch);
-  const after = decoded.filter((d) => d.ts >= pressEpoch);
+  // The split is the latency-CORRECTED press (every timing below is measured from it).
+  // fix-r5: a view painted FASTER than the median screen latency (Team's brain under
+  // reduced motion: its one changed frame ~25 ms after the press, latency 28 ms) has
+  // no frame after the corrected press — "no frame after the press (3/0)". Only then
+  // the split falls back to the press itself (the raw pointerdown: no frame before it
+  // can show the new view); every other navigation is measured exactly as before.
+  let split = pressEpoch;
+  if (rawPressEpoch != null && !decoded.some((d) => d.ts >= pressEpoch)) split = Math.min(rawPressEpoch, pressEpoch);
+  const before = decoded.filter((d) => d.ts < split);
+  const after = decoded.filter((d) => d.ts >= split);
   if (!before.length || !after.length) return { err: 'no frame before or after the press (' + before.length + '/' + after.length + ')' };
   const old = before[before.length - 1];
   const fin = after[after.length - 1];
@@ -348,7 +356,7 @@ function analysePixels(frames, pressEpoch, geom, clickEpoch) {
   const stdOld = stdOf(old.f, M); const stdFin = stdOf(fin.f, M);
   const floor = Math.min(stdOld, stdFin);
   const D = diffOf(old.f, fin.f, M);
-  const rows = after.map((d) => ({ t: Math.round(d.ts - pressEpoch), std: +stdOf(d.f, M).toFixed(1), dOld: +diffOf(d.f, old.f, M).toFixed(2), dFin: +diffOf(d.f, fin.f, M).toFixed(2),
+  const rows = after.map((d) => ({ t: Math.max(0, Math.round(d.ts - pressEpoch)), std: +stdOf(d.f, M).toFixed(1), dOld: +diffOf(d.f, old.f, M).toFixed(2), dFin: +diffOf(d.f, fin.f, M).toFixed(2),
     railFin: RB ? diffOf(d.f, fin.f, RB) : 0, railOld: RB ? diffOf(d.f, old.f, RB) : 0 }));
   const blank = floor > 4 ? rows.filter((r) => r.std < BLANK_RATIO * floor) : [];
   // VISIBLE: the column has moved 30% of the way to the new picture AND is not
@@ -551,7 +559,7 @@ try {
     const frames = prof.pixels ? await stopCast() : [];
     const raw = await page.evaluate(collect);
     const dom = analyseDom(raw, before);
-    const px = prof.pixels ? analysePixels(frames, raw.t0Epoch == null ? null : raw.t0Epoch + latency, geom, raw.tClickEpoch == null ? null : raw.tClickEpoch + latency) : null;
+    const px = prof.pixels ? analysePixels(frames, raw.t0Epoch == null ? null : raw.t0Epoch + latency, geom, raw.tClickEpoch == null ? null : raw.tClickEpoch + latency, raw.t0Epoch) : null;
     // v4.6.0: Settings is one object page with no sidebar — the shell's flag
     // (data-no-sidebar) is on exactly while Settings is mounted; v4.8.0: Sync
     // too (its object page, `.syn-head`).

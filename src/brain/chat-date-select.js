@@ -110,6 +110,22 @@ function yearOf(lc, today) {
 const orderOf = (lc) => (/\b(?:oldest|earliest)\s+(?:first|to\s+(?:the\s+)?newest)\b|\bin\s+(?:the\s+)?order\s+(?:i|we)\s+(?:wrote|published)\b|\bchronological(?:ly)?\b/.test(lc) ? 'oldest' : 'newest');
 const flagsOf = (lc) => ({ chats: /\b(?:chats?|conversations?|saved\s+answers?)\b/.test(lc), drafts: /\bdrafts?\b|\bunpublished\b|\bnot\s+posted\b/.test(lc) });
 
+// FINAL AUDIT A3 (2026-12-08): a question with a TOPIC and a period ("What have I
+// written about koji in October?", "Which of my essays mention zinc in 2024?")
+// was read as the period's whole LIST — every October source, "never drop one".
+// The topic is the words after about / mention / regarding / concerning / say
+// about, up to the period; its selection is the period's sources whose text
+// names every topic word, and the answer is told to answer from them.
+const TOPIC_RE = /\b(?:about|regarding|concerning|mentions?|mentioned|mentioning|say\s+about|said\s+about|wrote\s+about|written\s+about)\s+(.+?)(?=\s+(?:in|during|from|for|this|last|since|over)\s+(?:the\s+)?(?:january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec|this|last|\d{4})\b|\s+(?:this|last)\s+(?:year|month|week)\b|\s*[?.!,;]|$)/;
+const TOPIC_STOP = new Set(['the', 'a', 'an', 'my', 'our', 'it', 'them', 'this', 'that', 'these', 'those', 'what', 'anything', 'something', 'things', 'stuff', 'articles', 'article', 'essays', 'essay', 'posts', 'post', 'notes', 'note', 'writing', 'pieces', 'piece', 'papers', 'paper', 'and', 'or', 'of', 'in', 'on', 'for', 'with', 'to', 'i', 'we', 'me', 'you']);
+/** The topic words of a period ask (lower case, ≥ 3 letters), or null. */
+export function topicOf(question) {
+  const m = TOPIC_RE.exec(norm(question));
+  if (!m) return null;
+  const words = m[1].split(/[^a-z0-9.+#-]+/).map((w) => w.replace(/^[.-]+|[.-]+$/g, '')).filter((w) => w.length >= 3 && !TOPIC_STOP.has(w) && !/^\d{4}$/.test(w));
+  return words.length ? words.slice(0, 4).join(' ') : null;
+}
+
 /** The careful reading (see the header). */
 export function dateAskOf(question, today) {
   const lc = norm(question);
@@ -117,9 +133,11 @@ export function dateAskOf(question, today) {
   const own = RE_OWN.test(lc) || RE_I_VERB.test(lc) || RE_COUNT.test(lc) || RE_COMMAND.test(lc);
   const ownWriting = RE_DID_I_WHEN.test(lc) || RE_OWN_NOUN.test(lc);
   const month = monthOf(lc, today);
-  if (month && ownWriting) return { kind: 'month', month, order: orderOf(lc), ...flagsOf(lc) };
+  const topic = topicOf(question);
+  const withTopic = (o) => (topic ? { ...o, topic } : o);
+  if (month && ownWriting) return withTopic({ kind: 'month', month, order: orderOf(lc), ...flagsOf(lc) });
   const year = yearOf(lc, today);
-  if (year && ownWriting && !own) return { kind: 'year', year, order: orderOf(lc), ...flagsOf(lc) };
+  if (year && ownWriting && !own) return withTopic({ kind: 'year', year, order: orderOf(lc), ...flagsOf(lc) });
   if (own) return { kind: 'latest', n: dateCountOf(lc), order: orderOf(lc), ...flagsOf(lc) };
   return null;
 }
@@ -130,9 +148,11 @@ export function looseDateAskOf(question, today) {
   if (strict) return strict;
   const lc = norm(question);
   const month = monthOf(lc, today);
-  if (month) return { kind: 'month', month, order: orderOf(lc), ...flagsOf(lc) };
+  const topic = topicOf(question);
+  const withTopic = (o) => (topic ? { ...o, topic } : o);
+  if (month) return withTopic({ kind: 'month', month, order: orderOf(lc), ...flagsOf(lc) });
   const year = yearOf(lc, today);
-  if (year) return { kind: 'year', year, order: orderOf(lc), ...flagsOf(lc) };
+  if (year) return withTopic({ kind: 'year', year, order: orderOf(lc), ...flagsOf(lc) });
   if (new RegExp(`\\b${TIME}\\b`).test(lc)) return { kind: 'latest', n: dateCountOf(lc), order: orderOf(lc), ...flagsOf(lc) };
   return null;
 }
@@ -161,23 +181,31 @@ export function isTopicLatestAsk(question) {
 }
 
 const DRAFT_RE = /\bdraft\b|\bnot\s+posted\b|\bunpublished\b/i;
-/** The date a card is SELECTED by: its own date (stated, else from its text), else the day it was ingested. */
+/** The date a card is SELECTED by: its own date (stated, else from its text), else the day it was ingested,
+ *  else — a page no log entry names (a brain built elsewhere) — its frontmatter's created/date day (chat-cards.js). */
 export function selectDateOf(card) {
   if (!card) return null;
   const own = card.stated && card.stated.date ? card.stated.date : card.own && card.own.date ? card.own.date : null;
   if (own) return own;
-  return card.added && card.addedHow === 'ingest' ? card.added : null;
+  return card.added && (card.addedHow === 'ingest' || card.addedHow === 'created') ? card.added : null;
 }
 
 /** The code's selection (see the header). Pure; deterministic (ties by path, code units). */
 export function selectByDate(cardsResult, ask) {
   const cards = cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map();
   if (!ask) return { paths: [], total: 0, capped: 0 };
-  const pool = [...cards.values()].filter((c) => (c.kind === 'S' || (ask.chats && c.kind === 'chat'))
+  let pool = [...cards.values()].filter((c) => (c.kind === 'S' || (ask.chats && c.kind === 'chat'))
     && (ask.drafts || !DRAFT_RE.test(c.title || ''))
     && typeof c.sortKey === 'string' && c.sortKey && selectDateOf(c));
   pool.sort(newestFirst);
   let hits;
+  // A3: a topic in a period — only the sources whose text (the page or its key facts) names every topic word
+  if (ask.topic && ask.kind !== 'latest') {
+    const words = String(ask.topic).split(' ').filter(Boolean).map((w) => new RegExp(`(?<![a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/s$/, '')}`, 'i'));
+    const textOf = new Map((cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).map((p) => [p.path, String(p.content || '')]));
+    const names = (c) => { const t = [c.path, ...(c.supplements || [])].map((x) => textOf.get(x) || '').join('\n') + '\n' + (c.title || ''); return words.every((re) => re.test(t)); };
+    pool = pool.filter(names);
+  }
   if (ask.kind === 'month') hits = pool.filter((c) => selectDateOf(c).slice(0, 7) === ask.month);
   else if (ask.kind === 'year') hits = pool.filter((c) => selectDateOf(c).slice(0, 4) === ask.year);
   else hits = pool.slice(0, Math.max(1, Math.min(ask.n || DATE_SELECT_DEFAULT_N, DATE_SELECT_MAX)));

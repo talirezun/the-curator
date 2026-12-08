@@ -26,7 +26,7 @@
  *
  * Card = { id, path, kind: 'S'|'chat'|'E'|'C', title, stated: { date, how }|null,
  *          own: { date, from, line }|null, dateKind: 'stated'|'text'|'added'|null,
- *          addedHow: 'ingest'|'other'|null,
+ *          addedHow: 'ingest'|'created'|'other'|null,
  *          sortKey: string, dateLine: string|null, added: string|null,
  *          series: string|null, authors: string[]|null, supplements: string[],
  *          aliases: string[], linkedFrom: string[], first: string,
@@ -44,7 +44,7 @@
  * Facts supplement as `stated D (key facts)` — else `date line: "…"` (the first
  * line of the head that holds a date, lines about the wiki itself skipped; the
  * MODEL judges it), `added D` (the first ingest/compile log entry, else
- * `created:`; never a publication date), `+N key facts` (supplements are folded
+ * `created:`, else `date:`; never a publication date), `+N key facts` (supplements are folded
  * into their article: no card of their own), and the first body line. An
  * ENTITY/CONCEPT card is short: kind, title, how many summaries link it.
  */
@@ -164,6 +164,39 @@ const DATEISH_G = new RegExp(DATEISH_SOURCE, 'gi');
 
 // "the November 2026 article", "an August 2025 paper": the kind of text right AFTER the date.
 const OWN_DATE_AFTER_RE = /^\s*(?:article|paper|essay|piece|post|report|issue|edition|newsletter)\b/i;
+// FINAL AUDIT A1 (2026-12-08): a cue word ANYWHERE before the date dated a page
+// from a sentence about something else — "The original paper (June 2017)
+// introduced attention", "The EU AI Act was published in July 2024", "As of
+// January 2023 the tool had…", "A second edition dated 1 March 1999 exists"
+// each became the page's own date, and the code then selected, ordered and
+// labelled by it. A page's body line now gives its OWN date only when the
+// sentence is about THIS text (aboutThisText); when unsure, none — the card
+// falls back to the added day, said as such. A Key Facts supplement's one line
+// about its article (supplement mode) keeps the cue rule: that line is always about the page.
+const OWN_KIND = '(?:article|paper|report|essay|post|piece|newsletter|dissertation|thesis|whitepaper|white\\s+paper|talk|keynote|lecture|study|pdf|document|memo|note|notes|column|blog\\s+post)';
+// the sentence OPENS with what the text is ("Research article, …", "Substack article by …",
+// "Glass Notes article by …", "Field essay by …"): up to four words before the kind, none a
+// determiner or a preposition that points at another work ("The original paper", "A second
+// edition", "In the episode")
+const OWN_LEAD_RE = new RegExp(`^\\s*(?:(?!(?:the|a|an|that|those|these|its|his|her|their|our|whose|in|on|of|from\\s+the|about|after|before|since)\\b)[\\w'’-]+\\s+){0,4}?${OWN_KIND}\\b`, 'i');
+// "An article by the studio, December 2026": a/an only with its author after the kind
+const OWN_LEAD_BY_RE = new RegExp(`^\\s*an?\\s+(?:[\\w'’-]+\\s+){0,2}?${OWN_KIND}\\s+by\\b`, 'i');
+// …and nothing after that names ANOTHER work before the date ("Research article citing the original paper (June 2017)")
+const OTHER_WORK_RE = new RegExp(`\\b(?:the|a|an|that|its|his|her|their)\\s+(?:[\\w'’-]+\\s+){0,2}(?:${OWN_KIND}|book|edition|issue|episode|report|act|law|release|version)\\b`, 'i');
+// "this article (was written) …", "this paper, …"
+const OWN_THIS_RE = new RegExp(`\\bthis\\s+(?:[\\w-]+\\s+)?${OWN_KIND}\\b`, 'i');
+// a sentence that opens with the writing itself: "Written 1 December 2026", "Draft v1 written …", "Published October 2026"
+const OWN_VERB_LEAD_RE = /^\s*(?:(?:first\s+)?draft(?:\s+v\d+(?:\.\d+)*)?\s+)?(?:written|published|posted|dated|released)\b/i;
+// "current as of July 2026", "accurate as of …", "up to date as of …"
+const OWN_CURRENT_RE = /\b(?:current|accurate|up\s+to\s+date|correct)\s+as\s+of\s*$/i;
+/** Is the sentence before a date (`before`, from its start) about THIS text? */
+export function aboutThisText(before) {
+  const b = String(before || '');
+  if (OWN_THIS_RE.test(b) || OWN_VERB_LEAD_RE.test(b) || OWN_CURRENT_RE.test(b.replace(/[\s(,:]+$/, ''))) return true;
+  const lead = OWN_LEAD_RE.exec(b) || OWN_LEAD_BY_RE.exec(b);
+  if (!lead) return false;
+  return !OTHER_WORK_RE.test(b.slice(lead[0].length));
+}
 /** How many of a page's first body lines may state its own date (its "top lines"). */
 export const OWN_DATE_TOP_LINES = 6;
 // The one line of a Key Facts supplement that speaks about its article ("Fact supplement to [[…]]: … stated in the November 2026 article").
@@ -204,7 +237,7 @@ export function ownDateOf(body, today, { supplement = false } = {}) {
       let before = s.slice(Math.max(0, m.index - OWN_DATE_WINDOW), m.index);
       const cut = Math.max(before.lastIndexOf('. '), before.lastIndexOf('; '), before.lastIndexOf('! '), before.lastIndexOf('? '));
       if (cut >= 0) before = before.slice(cut + 2);
-      if (!OWN_DATE_CUE_RE.test(before) && !OWN_DATE_AFTER_RE.test(s.slice(m.index + m[0].length))) continue;
+      if (supplement ? (!OWN_DATE_CUE_RE.test(before) && !OWN_DATE_AFTER_RE.test(s.slice(m.index + m[0].length))) : !aboutThisText(before)) continue;
       // the matched words alone ("14 and 15 November 2026" → "15 November 2026")
       const r = readDateAt(m[0]);
       if (!r || r.ambiguous || !validStatedDate(r.date, today)) continue;
@@ -291,6 +324,22 @@ function authorsOf(text) {
   return m ? [m[1].trim(), m[2].trim()] : null;
 }
 
+/**
+ * The day a page entered its wiki, from its own frontmatter: `created:`, else
+ * `date:` (a brain built ELSEWHERE — Obsidian templates, another tool — often
+ * has only `date:`), a day with an optional time after it ("2024-03-05",
+ * "2024-03-05T10:23", "2024-03-05 10:23"). Never a publication date: a card
+ * calls it "added", the answer "added to the person's notes".
+ */
+export function wikiDayOf(frontmatter) {
+  for (const k of ['created', 'date']) {
+    const v = frontmatter && typeof frontmatter[k] === 'string' ? frontmatter[k].trim() : '';
+    const m = /^(\d{4}-\d{2}-\d{2})(?:$|[T ]\d{1,2}:\d{2})/.exec(v);
+    if (m) return m[1];
+  }
+  return null;
+}
+
 // Per-page facts, memoised by content (and the day: "after today" refusals move).
 const FACTS = new Map();   // path → { content, today, facts }
 const FACTS_MAX = 50_000;
@@ -301,7 +350,7 @@ function factsOf(p, today) {
   const isSummary = p.path.startsWith('summaries/');
   const facts = {
     title: cardTitleOf(p.path, frontmatter, body),
-    created: typeof frontmatter.created === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(frontmatter.created.trim()) ? frontmatter.created.trim() : null,
+    created: wikiDayOf(frontmatter),
     stated: isSummary ? statedOf(frontmatter, body, today) : null,
     dateLine: isSummary ? dateLineOf(body) : null,
     own: isSummary ? ownDateOf(body, today) : null,
@@ -433,6 +482,12 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
     // 2026-12-04 sat above the true newest articles. So only an ingest day
     // orders a card that has no date of its own; every other such card sorts last.
     const ingested = !!(log.get(p.path) && log.get(p.path).kind === 'ingest');
+    // A BRAIN BUILT ELSEWHERE (2026-12-08): a page with NO log entry at all (its
+    // log.md never named it — another tool or the person wrote it) is ordered by
+    // its frontmatter's `created:` / `date:` when it has no date of its own,
+    // AFTER every card with an own date or an ingest day (newestFirst's second
+    // tier), so "my latest N" still answers there; still "added", never its date.
+    // A page the log names (an agent's `compile`) keeps the rule above: last.
     if (folder === 'summaries') {
       const r = roleOf.get(p.path);
       const kind = r && r.role === 'saved-chat' ? 'chat' : 'S';
@@ -451,6 +506,7 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
       }
       const dateLine = stated || own ? null : f.dateLine;
       const ownDate = stated ? stated.date : own ? own.date : null;
+      const unlogged = !log.get(p.path) && supplements.every((x) => !log.get(x));
       // A page added with its companions takes the EARLIEST day any of them entered the wiki.
       let addedAll = added;
       for (const x of supplements) {
@@ -478,8 +534,9 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
       cards.set(p.path, { id, path: p.path, kind, title: f.title, stated: stated || null, own: own ? { date: own.date, from: own.from, line: own.line } : null,
         dateLine: dateLine || null, dateKind: stated ? 'stated' : own ? 'text' : addedAll ? 'added' : null,
         // fix round R2: how the page entered the wiki — an INGEST day is near when its source was written; an agent's or a saved chat's day is not
-        addedHow: addedAll ? (ingested ? 'ingest' : 'other') : null,
-        sortKey: cardSortKey(ownDate, ownDate || ingested ? addedAll : null), added: addedAll, series, authors,
+        // 'created': no log entry at all, ordered by its frontmatter day (a brain built elsewhere)
+        addedHow: addedAll ? (ingested ? 'ingest' : !ownDate && unlogged ? 'created' : 'other') : null,
+        sortKey: cardSortKey(ownDate, ownDate || ingested || unlogged ? addedAll : null), added: addedAll, series, authors,
         supplements: supplements.slice(), aliases: [], first: f.first, sources: 0, linkedFrom: [], full, short,
         // R4: a month-only own date, and the day the source's own text gives in that month (never on the planner's card)
         ...(ownDate && ownDate.length === 7 ? { dayInText: dayInTextOf(f.body, ownDate) || supFacts.map((sf) => dayInTextOf(sf.body, ownDate)).find(Boolean) || null } : {}) });
@@ -821,6 +878,8 @@ export function gapLines(cardsResult, { max = GAP_LINES_MAX } = {}) {
  */
 export const newestFirst = (a, b) => {
   const da = typeof a.sortKey === 'string' ? a.sortKey : '', db = typeof b.sortKey === 'string' ? b.sortKey : '';
+  // the own-date-first order: a card placed only by its frontmatter day (addedHow 'created') after every card with an own date or an ingest day
+  if (da && db) { const ta = a.addedHow === 'created' ? 1 : 0, tb = b.addedHow === 'created' ? 1 : 0; if (ta !== tb) return ta - tb; }
   if (da !== db) { if (!da) return 1; if (!db) return -1; return da < db ? 1 : -1; }
   return byCodeUnits(a.path, b.path);
 };

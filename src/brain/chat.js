@@ -1888,6 +1888,8 @@ export function plannedDateOf(card) {
   if (card.stated && card.stated.date) return { text: withDay(card.stated.date, 'stated by the source'), kind: 'stated' };
   if (card.own && card.own.date) return { text: withDay(card.own.date, "from the source's own text"), kind: 'text' };
   if (card.added && card.addedHow === 'ingest') return { text: `no date of its own; added to the person's notes ${humanDate(card.added)}`, kind: 'added' };
+  // a brain built elsewhere: the page's own frontmatter day (no log entry names it) — when it was added, never its date
+  if (card.added && card.addedHow === 'created') return { text: `no date of its own; added to the person's notes ${humanDate(card.added)} (by the page's created date — never call it the source's date)`, kind: 'added' };
   return { text: 'no date of its own (none recorded)', kind: 'none' };
 }
 /** The line under a page's file header: its date, or its article's date for a key-facts page; '' for an entity or concept page. */
@@ -1921,15 +1923,18 @@ function dateOrderList(chosen, cards) {
 }
 
 // ── THE CODE'S DATE SELECTION, AS THE ANSWER READS IT (fix round R3) ────
-export const DATE_SELECTED_HEADER = (sel) => (sel.kind === 'month' ? `- The app chose EVERY source dated ${humanDate(sel.month).replace(' (month only)', '')} by its own date — the list the person asked for, newest first`
+// A3: a topic in a period — the sources of that period that name it; the answer answers the question from them
+const periodWords = (sel) => (sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year);
+export const DATE_TOPIC_HEADER = (sel) => `- The app chose the sources dated ${periodWords(sel)} whose text names "${sel.topic}", by their own dates, newest first (reverse it for oldest first). Answer the person's question from them (other pages may add context); give each date as written below:`;
+export const DATE_SELECTED_HEADER = (sel) => (sel.topic && sel.kind !== 'latest') ? DATE_TOPIC_HEADER(sel) : (sel.kind === 'month' ? `- The app chose EVERY source dated ${humanDate(sel.month).replace(' (month only)', '')} by its own date — the list the person asked for, newest first`
   : sel.kind === 'year' ? `- The app chose the sources dated ${sel.year} by their own dates — the list the person asked for, newest first`
   : `- The app chose the ${sel.n === 1 ? 'newest source' : `${sel.n} newest sources`} by their own dates — the list the person asked for, newest first`)
   + ' (reverse it for oldest first). List exactly these, in this order; never add, drop or re-date one. Give each date as written below: a month-only date as its month (with the day its own text gives, when shown in brackets):';
 export const DATE_CONTEXT_HEADER = '- Other pages opened for context only — never part of that list, never counted as one of its items:';
 // Pre-release (2026-12-08): a "latest N" ask with nothing dated said "dated undefined" (only month and year had a period).
-export const DATE_NONE_LINE = (sel) => (sel.kind === 'month' || sel.kind === 'year'
+export const DATE_NONE_LINE = (sel) => (sel.topic && sel.kind !== 'latest') ? `- The app found no source of the person's own dated ${periodWords(sel)} whose text names "${sel.topic}": say so plainly; never present another page as one.` : (sel.kind === 'month' || sel.kind === 'year'
   ? `- The app found no source of the person's own dated ${sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year}`
-  : "- The app found no source of the person's own with a date (its own, or the day it was ingested)")
+  : "- The app found no source of the person's own with a date (its own, the day it was ingested, or the day its page was created)")
   + ': say so plainly; never present another page as one.';
 function dateSelectedList(sel, chosen, cards) {
   const inSel = new Set(sel.paths);
@@ -3022,6 +3027,7 @@ function normalizeDateSelected(d) {
     kind: d.kind, order: d.order === 'oldest' ? 'oldest' : 'newest',
     ...(d.kind === 'latest' ? { n: n(d.n) } : d.kind === 'month' ? { month: typeof d.month === 'string' && /^\d{4}-\d{2}$/.test(d.month) ? d.month : null } : { year: typeof d.year === 'string' && /^\d{4}$/.test(d.year) ? d.year : null }),
     paths, total: n(d.total), capped: n(d.capped),
+    ...(typeof d.topic === 'string' && d.topic && d.topic.length <= 120 ? { topic: d.topic } : {}),
   };
 }
 export function normalizeReadRecord(r) {
@@ -3459,7 +3465,9 @@ async function runPlanner(t, opts) {
   try { answerInfo = llmModule.getProviderInfo(t.chatProvider, t.chatModel); } catch { answerInfo = null; }
   const planning = answerInfo && typeof llmModule.planningModelFor === 'function' ? llmModule.planningModelFor(answerInfo.provider) : null;
   const tries = [];
-  if (planning) tries.push({ role: 'planning', provider: answerInfo.provider, model: planning.model, thinking: 'limited' });
+  if (planning) tries.push({ role: 'planning', provider: answerInfo.provider, model: planning.model, thinking: 'limited',
+    // final audit B3: the record says "limited" only when a parameter is actually sent for this model
+    limitedSent: typeof llmModule.thinkingParamsFor === 'function' && !!llmModule.thinkingParamsFor(answerInfo.provider, planning.model, 'limited') });
   if (!planning || planning.model !== answerInfo.model) tries.push({ role: 'answer', provider: t.chatProvider, model: t.chatModel, thinking: null });
   const attempt = async (tr) => {
     let raw = null; let failed = null; let model = null; let usage = null;
@@ -3480,7 +3488,11 @@ async function runPlanner(t, opts) {
         },
       });
     } catch (err) {
-      if ((typeof llmModule.isAbortError === 'function' && llmModule.isAbortError(err)) || (opts.signal && opts.signal.aborted)) throw err;
+      if ((typeof llmModule.isAbortError === 'function' && llmModule.isAbortError(err)) || (opts.signal && opts.signal.aborted)) {
+        // final audit B4: a cancel during the retry still carries what the first try spent
+        if (first && first.priced && err && typeof err === 'object' && !err.spent) { try { err.spent = { plan: first.priced }; } catch { /* frozen */ } }
+        throw err;
+      }
       failed = isOutputTokenLimitError(err) ? 'max-tokens' : 'provider';
     }
     const priced = usage ? await priceServedAnswer(model, usage) : null;
@@ -3544,7 +3556,7 @@ async function runPlanner(t, opts) {
     ...((failed === 'bad-reply' || failed === 'empty') && typeof res.raw === 'string' ? { reply: res.raw.slice(0, PLAN_REPLY_MAX_CHARS) } : {}),
     // R3: which model planned, and the planning model's failed try when the answer's model planned instead.
     planner: res.role,
-    thinking: res.thinking === 'limited' ? 'limited' : null,
+    thinking: res.thinking === 'limited' && res.limitedSent === true ? 'limited' : null,
     ...(first ? { firstTry: { asked: typeof first.asked === 'string' ? first.asked : null, model: first.model, failed: first.failed, usage: first.usage, priced: first.priced } } : {}),
     ...(parsed && parsed.ok && parsed.dateSelected ? { dateSelected: parsed.dateSelected } : {}),
     ...(parsed && parsed.ok && parsed.floor ? { floor: parsed.floor } : {}),
