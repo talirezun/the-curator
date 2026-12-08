@@ -76,13 +76,13 @@ const mkSum = (slug, text, date, kind = 'ingest') => {
   return `summaries/${slug}.md`;
 };
 // the six newest by their own dates (t1 is 28 KB)
-TRUE.push(mkSum('t1-pacing-essay', fm({ type: 'summary' }) + '# Pacing the Furnace\n\nEssay by an invented writer, December 2026.\n\n## Key Takeaways\n'
-  + Array.from({ length: 60 }, (_, i) => `- Takeaway ${i}: ${para('furnace pacing argument', 300)}`).join('\n') + '\n\n## Body\n' + para('long essay body about pacing the furnace', 9000) + '\n', '2026-12-01'));
-TRUE.push(mkSum('t2-remembers', fm({ type: 'summary' }) + '# Kilns Remember Numbers\n\n- Published: 2026-11-16\n\n' + para('kiln numbers memory', 6000) + '\n', '2026-11-16'));
-TRUE.push(mkSum('t3-postman', fm({ type: 'summary' }) + '# Stop Carrying Glass\n\nThe carrying problem.\n\n' + para('carrying glass postman', 6000) + '\n', '2026-11-15'));
-writeFileSync(path.join(W, 'summaries', 't3-postman-key-facts-2026-12-04-aa11.md'), fm({ type: 'summary' }) + '## Key Takeaways\n- Fact supplement to [[summaries/t3-postman]]: its figures.\n\n## Key Facts\n- Published: 2026-11-15\n');
-TRUE.push(mkSum('t4-front-page', fm({ type: 'summary' }) + '# The Glassblower Is the Front Page\n\n- Published: November 2026\n\n' + para('front page glassblower', 6000) + '\n', '2026-11-12'));
-TRUE.push(mkSum('t5-four-verbs', fm({ type: 'summary' }) + '# Melt, Blow, Cut, Polish\n\n- Published: 2026-10-30\n\n' + para('four verbs of glass', 6000) + '\n', '2026-10-30'));
+TRUE.push(mkSum('t1-cooling-essay', fm({ type: 'summary' }) + '# Slow Cooling Season\n\nEssay by an invented writer, December 2026.\n\n## Key Takeaways\n'
+  + Array.from({ length: 60 }, (_, i) => `- Takeaway ${i}: ${para('slow cooling argument', 300)}`).join('\n') + '\n\n## Body\n' + para('long essay body about slow cooling', 9000) + '\n', '2026-12-01'));
+TRUE.push(mkSum('t2-logbook', fm({ type: 'summary' }) + '# Kiln Logbook Figures\n\n- Published: 2026-11-16\n\n' + para('kiln logbook figures', 6000) + '\n', '2026-11-16'));
+TRUE.push(mkSum('t3-crates', fm({ type: 'summary' }) + '# Crates for Cullet\n\nThe carrying problem.\n\n' + para('crates for cullet', 6000) + '\n', '2026-11-15'));
+writeFileSync(path.join(W, 'summaries', 't3-crates-key-facts-2026-12-04-aa11.md'), fm({ type: 'summary' }) + '## Key Takeaways\n- Fact supplement to [[summaries/t3-crates]]: its figures.\n\n## Key Facts\n- Published: 2026-11-15\n');
+TRUE.push(mkSum('t4-shop-window', fm({ type: 'summary' }) + '# Glass in the Shop Window\n\n- Published: November 2026\n\n' + para('shop window glass', 6000) + '\n', '2026-11-12'));
+TRUE.push(mkSum('t5-bench-tools', fm({ type: 'summary' }) + '# Four Bench Tools\n\n- Published: 2026-10-30\n\n' + para('four bench tools', 6000) + '\n', '2026-10-30'));
 TRUE.push(mkSum('t6-case-study', fm({ type: 'summary' }) + '# A Case Study in Annealing\n\n- Published: 2026-10-21\n\n' + para('annealing case study', 6000) + '\n', '2026-10-21'));
 // old articles, many added on one recent compile day
 const OLD = [];
@@ -99,9 +99,9 @@ const Q = 'Can you check my latest five articles? List them from the newest to t
 
 // The scripted planner: ids by title from the cards it was shown.
 const idByTitle = (prompt, title) => { const m = new RegExp(`^\\[(\\d+)\\] (?:S|chat|E|C) · ${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: · |$)`, 'm').exec(prompt); return m ? Number(m[1]) : null; };
-const TITLES = ['Pacing the Furnace', 'Kilns Remember Numbers', 'Stop Carrying Glass', 'The Glassblower Is the Front Page', 'Melt, Blow, Cut, Polish', 'A Case Study in Annealing'];
+const TITLES = ['Slow Cooling Season', 'Kiln Logbook Figures', 'Crates for Cullet', 'Glass in the Shop Window', 'Four Bench Tools', 'A Case Study in Annealing'];
 let planScript = (prompt) => JSON.stringify({ open: TITLES.map((t) => ({ id: idByTitle(prompt, t), why: `newest by date: ${t}` })), by: 'date' });
-const ANSWER = 'Newest first: Pacing the Furnace [source: summaries/t1-pacing-essay.md].';
+const ANSWER = 'Newest first: Slow Cooling Season [source: summaries/t1-cooling-essay.md].';
 H.answer = (call) => (isPlan(call) ? planScript(call.prompt) : ANSWER);
 const answerCalls = () => H.calls.filter((c) => !isPlan(c));
 const convFiles = (d) => (existsSync(path.join(H.DOM, d, 'conversations')) ? readdirSync(path.join(H.DOM, d, 'conversations')).filter((f) => f.endsWith('.json')) : []);
@@ -119,7 +119,7 @@ let planned = null;
   const firstDelta = types.findIndex((t) => t === 'content' || t === 'reasoning');
   ok(types[0] === 'planning' && types[1] === 'plan' && types[2] === 'read' && firstDelta > 2 && types[types.length - 1] === 'done',
     '★ frames in order: planning, plan, read, delta…, done', J(types));
-  const want = [...TRUE.slice(0, 3), 'summaries/t3-postman-key-facts-2026-12-04-aa11.md', ...TRUE.slice(3)];
+  const want = [...TRUE.slice(0, 3), 'summaries/t3-crates-key-facts-2026-12-04-aa11.md', ...TRUE.slice(3)];
   const files = parsePrompt(H.calls[1].prompt).files;
   ok(J(files) === J(want), '★ step 2 reads the chosen pages, each Key Facts supplement right after its article, in the planner\'s order', J(files));
   const planF = s.frames.find((f) => f.type === 'plan');
@@ -151,9 +151,9 @@ section('§2 the fit: the planner\'s order, every chosen page sent, budgets held
     return JSON.stringify({ open: ids.map((id) => ({ id })), by: 'relevance' });
   };
   H.calls.length = 0;
-  const s = await H.sse(D, { message: 'Tell me about melting, old cullet notes and pacing.' });
+  const s = await H.sse(D, { message: 'Tell me about bench tools, old cullet notes and slow cooling.' });
   const files = parsePrompt(H.calls[1].prompt).files;
-  const want = [TRUE[4], OLD[3], TRUE[0], OLD[50], TRUE[2], 'summaries/t3-postman-key-facts-2026-12-04-aa11.md'];
+  const want = [TRUE[4], OLD[3], TRUE[0], OLD[50], TRUE[2], 'summaries/t3-crates-key-facts-2026-12-04-aa11.md'];
   ok(J(files) === J(want), '★ the planner\'s order is kept (never re-ranked by keyword score or links)', J(files));
   const byOrderPinned = (await import('../src/brain/chat-pinned.js')).orderPinned(want.map((p) => ({ path: p, content: pages.find((x) => x.path === p).content })), 'cullet', 'cullet', { score: (pg) => T.scorePage(pg, new Set(['cullet'])) }).map((c) => c.page.path);
   ok(J(byOrderPinned) !== J(want), 'CONTROL: a selection\'s order (orderPinned) would differ here', J(byOrderPinned));
@@ -202,7 +202,7 @@ section('§3 the planner\'s reply, read strictly');
   ok(r.by === 'relevance', '`by` junk → relevance');
   const t3 = cr.cards.get(TRUE[2]);
   const withSup = P.parsePlan({ open: [{ id: t3.id }], by: 'date' }, new Map([[t3.id, TRUE[2]]]), cr);
-  ok(J(withSup.paths) === J([TRUE[2], 'summaries/t3-postman-key-facts-2026-12-04-aa11.md']) && withSup.chosen.length === 1 && withSup.by === 'date', '★ a chosen article brings its supplement right after it (not a pick)');
+  ok(J(withSup.paths) === J([TRUE[2], 'summaries/t3-crates-key-facts-2026-12-04-aa11.md']) && withSup.chosen.length === 1 && withSup.by === 'date', '★ a chosen article brings its supplement right after it (not a pick)');
   const ids25 = shown.slice(0, 25);
   const r25 = P.parsePlan(JSON.stringify({ open: ids25.map((id) => ({ id })) }), blocks.shownIds, cr);
   ok(r25.chosen.length === 20 && r25.capped === 5, '★ 25 picks → 20, capped 5', J({ n: r25.chosen.length, capped: r25.capped }));
