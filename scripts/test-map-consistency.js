@@ -70,7 +70,7 @@ section('§2 every surface that shows one page\'s type uses it');
 const STAGE = read('src/public/next/shared/constellation/stage.js');
 ok(/'<p class="cst-card-meta">' \+ pageKindTag\(kind\)/.test(STAGE) && !/esc\(W\.cardMeta\(/.test(STAGE),
   '★ the hover card shows the type as the kit tag (SOURCE-LEVEL LINE PIN, said as such: the stage needs WebGL)');
-ok(/'<p class="cst-pcard-meta"><span>' \+ esc\(d\.label\) \+ '<\/span>' \+ pageKindTag\(D\.kind\[g\]\)/.test(STAGE) && !/esc\(W\.cardFacts\(/.test(STAGE),
+ok(/'<p class="cst-pcard-meta">' \+ esc\(d\.label\) \+ ' · ' \+ pageKindTag\(D\.kind\[g\]\)/.test(STAGE) && !/esc\(W\.cardFacts\(/.test(STAGE),
   '★ the page card shows the type as the kit tag (source pin)');
 ok(/import \{ pageKindTag, pageKindIcon \} from '\.\.\/page-kind\.js';/.test(STAGE), 'stage.js reads both from shared/page-kind.js (source pin)');
 const P = await import('../src/public/next/views/chat/page.js');

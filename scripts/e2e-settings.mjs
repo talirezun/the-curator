@@ -208,8 +208,11 @@ try {
     if (t === 'providers') step('Simple · AI model & keys › Chat: "Pages chosen by Flash 3.7", no listbox', /Pages chosen by Flash 3\.7/.test(await text())
       && await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-planning-pick]')));
     // owner decision 2026-12-08: a light answer model (the Lite default) shows ONE info note beside it — never amber
-    if (t === 'providers') step('Simple · Chat: the light model carries the info note "A stronger model answers more accurately — choose one for Ask"',
-      await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /A stronger model answers more accurately — choose one for Ask/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }));
+    // R4: with a recommended model offerable the note names it ("For the most accurate answers, choose ‹model› for Ask");
+    // pre-release 2026-12-08: either way it names Ask, never "in Settings" (the Ask model is chosen in Ask's composer)
+    if (t === 'providers') step('Simple · Chat: the light model carries the info note "… for Ask" (the recommended model, else "A stronger model answers more accurately — choose one for Ask"), never "in Settings"',
+      await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /(For the most accurate answers, choose .+ for Ask|A stronger model answers more accurately — choose one for Ask)/.test(n.textContent) && !/in Settings/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }),
+      await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return n ? n.textContent : 'no note'; }));
     step('Simple · ' + t + ': the quiet line names what Pro adds, with Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet [data-stg-act="pro-on"]')));
     await shot('simple-' + t + '-1440-dark');
   }

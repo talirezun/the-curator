@@ -1604,7 +1604,7 @@ export async function mountStage(el, o) {
     const d = domainOf(b._ref.domain);
     cardEl.innerHTML = '<p class="cst-card-title"><i class="cst-lg-badge" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '">' + esc(b.dataset.n) + '</i>' + esc(title) + '</p>' +
       // the page's type is the app's kit tag with its type dot (shared/page-kind.js), the words "linked from N pages" after it
-      '<p class="cst-card-meta">' + pageKindTag(kind) + (Number.isInteger(li) && li >= 0 ? '<span>' + esc(W.linkedFrom(li)) + '</span>' : '') + '</p>' +
+      '<p class="cst-card-meta">' + pageKindTag(kind) + (Number.isInteger(li) && li >= 0 ? ' · ' + esc(W.linkedFrom(li)) : '') + '</p>' +
       '<p class="cst-card-path">' + esc(b._ref.path) + '</p>' +
       button({ kind: 'secondary', size: 'sm', icon: pageKindIcon(kind), label: W.BUTTONS.open, attrs: { 'data-cst-act': 'card-open' } });
     cardEl.setAttribute('aria-label', title);
@@ -1892,7 +1892,7 @@ export async function mountStage(el, o) {
     const li = D.linksIn && D.linksIn[g] >= 0 ? D.linksIn[g] : null;
     const fl = nav.firstLines.get(refKey(ref.domain, ref.path));
     let h = '<p class="cst-pcard-title" style="--cst-c:' + d.hex + '">' + esc(shownTitle(g)) + '</p>' +
-      '<p class="cst-pcard-meta"><span>' + esc(d.label) + '</span>' + pageKindTag(D.kind[g]) + (Number.isInteger(li) && li >= 0 ? '<span>' + esc(W.linkedFrom(li)) + '</span>' : '') + '</p>' +
+      '<p class="cst-pcard-meta">' + esc(d.label) + ' · ' + pageKindTag(D.kind[g]) + (Number.isInteger(li) && li >= 0 ? ' · ' + esc(W.linkedFrom(li)) : '') + '</p>' +
       '<p class="cst-pcard-line">' + (fl === undefined ? '…' : esc(fl || W.NAV.noText)) + '</p>';
     if (!withActions) return h;
     h += '<p class="cst-pcard-lit">' + esc(W.linkedLit(nav.nbrs.length)) + '</p><div class="cst-pcard-acts">' +

@@ -271,8 +271,8 @@
 .cst-card[hidden] { display: none; }
 .cst-card p { margin: 0 0 var(--space-1); }
 .cst-card-title { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); }
-/* the type is the kit's tag (shared/page-kind.js, the app's type dot); the facts sit beside it on one wrapping line */
-.cst-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--cst-ink-2); }
+/* the type is the kit's tag (shared/page-kind.js, the app's type dot), inline among the facts with their · */
+.cst-card-meta { color: var(--cst-ink-2); line-height: 1.6; }
 .cst-card-path { color: var(--cst-ink-3); font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .cst-card p.cst-card-path { margin-bottom: var(--space-3); }
 .cst-flat .cst-flat-far { stroke: var(--cst-ink-2); stroke-opacity: 0.7; stroke-width: 1.2; stroke-dasharray: 3 3; }
@@ -342,7 +342,7 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-pcard[hidden] { display: none; }
 .cst-pcard p { margin: 0 0 var(--space-1); }
 .cst-pcard-title { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
-.cst-pcard-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--cst-ink-2); }
+.cst-pcard-meta { color: var(--cst-ink-2); line-height: 1.6; }
 .cst-pcard-line { color: var(--cst-ink-2); }
 .cst-pcard-lit, .cst-pcard-note { color: var(--cst-ink-3); }
 .cst-pcard p.cst-pcard-note { margin: var(--space-2) 0 0; }
