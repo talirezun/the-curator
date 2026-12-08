@@ -720,6 +720,30 @@ try {
     await delay(800);
     const f1 = await page.evaluate((q) => { const all = document.querySelectorAll(q); const e = all[all.length - 1]; return { top: Math.round(e.getBoundingClientRect().top), open: e.parentElement.open }; }, SUM);
     step('★ F4: pressing "and N more quoted pages" at the end of the thread opens it and the pressed control does NOT move (no re-stick)', f1.open && Math.abs(f1.top - f0.top) <= 2, JSON.stringify({ before: f0.top, after: f1.top, open: f1.open }));
+    // N9 (2026-12-08): a press that grows nothing leaves no lasting mark — a
+    // thread-only growth that is NOT the reader's, past the press's moment, is
+    // followed (a Save run's progress card). With the reader at the end: a real
+    // press on the answer's text, 2 s, then the thread grows by 400 px.
+    await toBottom(); await delay(400);
+    // a plain, non-interactive spot of the thread that is ON SCREEN (the
+    // last answer's text or Sources head nearest the end, hit-tested)
+    const p9 = await page.evaluate(() => {
+      const th = document.getElementById('chat-thread').getBoundingClientRect();
+      for (let y = innerHeight - 60; y > 100; y -= 8) for (let x = th.left + 16; x < th.right - 16; x += 24) {
+        const t = document.elementFromPoint(x, y);
+        if (t && t.closest('#chat-thread') && !t.closest('button, a, summary, details, [role="button"], input, textarea, select, label')) return { x, y, what: (t.className && typeof t.className === 'string' ? t.className : t.tagName).slice(0, 40) };
+      }
+      return null;
+    }) || { x: -1, y: -1 };
+    const hit9 = p9.x >= 0;
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p9.x, y: p9.y });
+    await page.click(p9.x, p9.y);
+    await delay(2000);
+    await page.evaluate(() => { const d = document.createElement('div'); d.id = 'e2e-n9-grow'; d.style.height = '400px'; document.getElementById('chat-thread').appendChild(d); });
+    await delay(600);
+    const gap9 = await gapNow();
+    await page.evaluate(() => { const d = document.getElementById('e2e-n9-grow'); if (d) d.remove(); });
+    step('★ N9: 2 s after a press that grew nothing, a growth of the thread that is not the reader\'s keeps a reader at the end (gap ≤ 48)', hit9 && gap9 <= 48, JSON.stringify({ p9, gap9 }));
     // and the composer still re-sticks a reader who follows the end (Robin's fix kept)
     await toBottom(); await delay(300);
     await press('#chat-input');

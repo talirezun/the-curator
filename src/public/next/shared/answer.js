@@ -49,7 +49,7 @@
 // chip, shared with the reader). Both linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
 import { table } from './table.js';
-import { resolveCitedPath } from './cited-path.js';
+import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel } from './cited-path.js';
 
 // Page type from the path's first segment — the same rule views/chat.js's
 // folderOfPath and the reader's type chip use. Anything else is 'other'.
@@ -112,26 +112,72 @@ export function withCiteClass(html, cls) {
   return html.split('class="chat-cite-n"').join('class="chat-cite-n ' + cls + '"');
 }
 
+// A page-shaped link target that is not a page read: an unverified mention.
+const PAGE_LINK_RE = /^(?:entities|concepts|summaries)\/[^/\s]+$/i;
+
 export function renderAnswer(raw, opts) {
   const o = opts || {};
   const isPage = pageTest(o);
+  // 2026-12-08: { supplement: article } — a cited Key Facts supplement is
+  // numbered as its article (the server's citedVia); the supplement is kept
+  // as that source's companion.
+  const via = o.via && typeof o.via === 'object' && !Array.isArray(o.via) ? o.via : null;
+  const viaOf = (k) => (via && Object.hasOwn(via, k) && typeof via[k] === 'string' && via[k] ? via[k] : null);
+  const isPageOrVia = (k) => isPage(k) || viaOf(k) !== null;
+  const knownList = Array.isArray(o.pages) ? o.pages.concat(via ? Object.keys(via) : []) : null;
   const order = [];
   const index = new Map(); // a Map, not an object: paths are untrusted keys
+  const companions = new Map();
   const mentions = [];
   const mentioned = new Set();
+  const mention = (key) => { if (!mentioned.has(key)) { mentioned.add(key); mentions.push(key); } };
+  const number = (key) => {
+    if (!index.has(key)) { order.push(key); index.set(key, order.length); }
+    return index.get(key);
+  };
   const cite = (p) => {
     let key = String(p == null ? '' : p).trim();
     if (!key || key.length > 512) return 0;
     // `entities/x` (no .md) is the page `entities/x.md`, and
     // `summaries/summaries/x.md` (the folder twice) is `summaries/x.md`:
     // shared/cited-path.js, the SAME rule the server's citedPages used.
-    if (!isPage(key)) { const real = resolveCitedPath(key, isPage, Array.isArray(o.pages) ? o.pages : null); if (real) key = real; }
-    if (!isPage(key)) {
-      if (!mentioned.has(key)) { mentioned.add(key); mentions.push(key); }
-      return 0;
+    if (!isPageOrVia(key)) { const real = resolveCitedPath(key, isPageOrVia, knownList); if (real) key = real; }
+    const parent = viaOf(key);
+    if (parent !== null) {
+      if (!companions.has(parent)) companions.set(parent, []);
+      if (!companions.get(parent).includes(key)) companions.get(parent).push(key);
+      key = parent;
     }
-    if (!index.has(key)) { order.push(key); index.set(key, order.length); }
-    return index.get(key);
+    if (!isPage(key)) { mention(key); return 0; }
+    return number(key);
+  };
+  // A markdown link `[label](target)` (shared/cited-path.js, the server's
+  // extractCitations rule): numbered when the target resolves to a page READ
+  // for this answer (`o.read`, the answer's readPaths) that is a source page;
+  // with no read list, the server's verdict (`pages`) alone decides. A
+  // page-shaped target that is not read is an unverified mention; anything
+  // else (a URL) is no citation and its text is left as written.
+  const read = Array.isArray(o.read) ? o.read.filter((x) => typeof x === 'string') : null;
+  const readSet = read ? new Set(read) : null;
+  cite.linkRe = mdLinkRe();
+  cite.link = (target, label) => {
+    if (isSourceLabel(label)) return 0;
+    const t = linkTargetPath(target);
+    if (!t || t.length > 512) return 0;
+    // a Key Facts supplement of an article that was read counts as read (the
+    // server's extractCitations rule): it is numbered as that article
+    const isRead = readSet ? (k) => readSet.has(k) || (viaOf(k) !== null && readSet.has(viaOf(k))) : isPageOrVia;
+    const real = resolveCitedPath(t, isRead, read ? read.concat(via ? Object.keys(via) : []) : knownList);
+    // a page in the read list IS a page (the server recorded it as read), so
+    // an answer saved before the server counted links numbers it too
+    if (real && readSet) {
+      const parent = viaOf(real);
+      if (parent !== null) return cite(real);
+      return number(real);
+    }
+    if (real && isPageOrVia(real)) return cite(real);
+    if (PAGE_LINK_RE.test(t.replace(/^\.?\/+/, '').replace(/^wiki\//, ''))) mention(t);
+    return 0;
   };
   const html = renderMarkdown(raw, { cite });
   // The server's list, after the inline ones. Numbers are assigned here but
@@ -146,9 +192,24 @@ export function renderAnswer(raw, opts) {
   }
   const sources = order.map((path, i) => {
     const { folder, type } = pageTypeOf(path);
-    return { n: i + 1, path, folder, type, title: sourceTitle(path, o.titles) };
+    const src = { n: i + 1, path, folder, type, title: sourceTitle(path, o.titles) };
+    if (companions.has(path)) src.companions = companions.get(path).slice();
+    return src;
   });
   return { html, sources, mentions };
+}
+
+/** The pages an answer QUOTED: each source's page and its companions (a Key
+ *  Facts supplement numbered as its article) — what "read, not quoted"
+ *  subtracts, so a quoted supplement is never counted as not quoted. */
+export function quotedPathsOf(sources) {
+  const out = [];
+  for (const s of Array.isArray(sources) ? sources : []) {
+    if (!s || typeof s.path !== 'string') continue;
+    if (!out.includes(s.path)) out.push(s.path);
+    for (const c of Array.isArray(s.companions) ? s.companions : []) if (typeof c === 'string' && !out.includes(c)) out.push(c);
+  }
+  return out;
 }
 
 // The bound and the `|| null` each cover the other — measured by mutation:
@@ -217,6 +278,9 @@ function foldHtml(parts, map) {
     '<div class="cur-fold-body">' + parts.bodyHtml + '</div></details>';
 }
 
+// A source numbered for its Key Facts supplement says so on its row (both modes).
+export const COMPANION_WORDS = 'quoted from its Key Facts';
+
 export function sourcesHtml(sources, mentions, opts) {
   const map = opts && opts.map && typeof opts.map === 'object' ? opts.map : {};
   const panel = map.panel === true;
@@ -244,6 +308,8 @@ export function sourcesHtml(sources, mentions, opts) {
   const aloneWord = mwText('unlinked') || 'stands alone';
   const noteOf = (s) => {
     const parts = [];
+    // 2026-12-08: the answer quoted this article's Key Facts supplement
+    if (Array.isArray(s.companions) && s.companions.length) parts.push({ cls: 'answer-src-companion', text: COMPANION_WORDS, mark: false });
     if (unlinked && unlinked.has(s.path)) parts.push({ cls: 'answer-src-alone', text: aloneWord, mark: true });
     const outs = outsideOf(s.path);
     if (outs) parts.push({ cls: 'answer-src-outside', text: outs, mark: false });

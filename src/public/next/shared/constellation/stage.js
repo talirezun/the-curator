@@ -111,6 +111,24 @@ const LIGHT_REST = Object.freeze({ web: 3, size: 1.6 });
  *  zoomed in, the answer's lit links still ≥ 2.5× the All web around them. */
 const LINKS_ALL = Object.freeze({ full: 0.34, light: 0.6 });
 
+/** THE DENSE OVERVIEW (2026-12-08; owner: a ~3,500-page domain drew as a
+ *  washed-out white blob at the whole-brain view and read fine zoomed in —
+ *  "when you zoom in, it's okay"). On the DARK stage light ADDS, so where many
+ *  resting links share a pixel the sum (and the bloom on it) goes white. A
+ *  link is one pixel wide, so how many share a pixel = the domain's link
+ *  length per world area × the world one pixel covers at that depth: it grows
+ *  with the distance. Each resting link is scaled by
+ *  gain = clamp(links / overlap, min, 1) — exactly 1 wherever the overlap is
+ *  under `links` (every domain close up; a small or sparse domain at any
+ *  view) and less only where the sum would saturate, rising back to 1 as one
+ *  zooms in. The dots, the answer's links, a lit or read page are untouched
+ *  (the lit pages still pop). One static figure per link vertex and the
+ *  camera's own depth: no upload on a toggle, no frame of its own. The light
+ *  stage blends normally and is unchanged. Measured with
+ *  scripts/e2e-constellation-density.mjs (3,500 pages, 17,864 links;
+ *  whole brain: blown pixels 3.15 % → 0.04 %, close view unchanged). */
+const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
+
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const refKey = (domain, path) => String(domain) + ':' + String(path);
 // ── THE LIGHT STAGE (LM-1…LM-8, owner 2026-12-07) ────────────────────────
@@ -694,7 +712,8 @@ export async function mountStage(el, o) {
     const srgb = (hex) => { const n = parseInt(String(hex).replace('#', '').slice(0, 6), 16) || 0; return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }; };
     const stageRgb = srgb(getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#EFF1F7');
     const stageVec = stageRgb.r.toFixed(3) + ', ' + stageRgb.g.toFixed(3) + ', ' + stageRgb.b.toFixed(3);
-    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) } };
+    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) },
+      uDenseKL: { value: DENSITY.links }, uDenseMin: { value: DENSITY.min } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
     const lit = new Float32Array(N); const flare = new Float32Array(N).fill(-100);
@@ -718,6 +737,16 @@ export async function mountStage(el, o) {
     for (let g = 0; g < N; g++) kindA[g] = kindCode(D.kind[g]);
     const flagsAttr = new THREE.BufferAttribute(flags, 1).setUsage(THREE.DynamicDrawUsage); nGeo.setAttribute('flags', flagsAttr);
     nGeo.setAttribute('kind', new THREE.BufferAttribute(kindA, 1));
+    // THE DENSE OVERVIEW: each domain's link length per world area (its disc
+    // of radius rw), static, one figure per link vertex
+    const domDens = D.domains.map((d) => { const area = Math.PI * Math.max(1, d.rw) * Math.max(1, d.rw); return { links: 0, area }; });
+    D.domains.forEach((d, k) => {
+      if (!d.nodes || !d.edges) return;
+      let len = 0;
+      for (const ed of d.edges) { const a = d.offset + (ed[0] | 0); const b = d.offset + (ed[1] | 0); if (a >= N || b >= N) continue; len += Math.hypot(D.pos[a * 3] - D.pos[b * 3], D.pos[a * 3 + 1] - D.pos[b * 3 + 1], D.pos[a * 3 + 2] - D.pos[b * 3 + 2]); }
+      domDens[k].links = len / domDens[k].area;
+    });
+
     // MAP-1/2 (Amendment 7): the FAINT branch — the same rule as layers.js
     // isFaint: the page's type is off in the mask (kindOff<kind>) AND it is
     // not pinned (a PINNED flag bit, or answerLit: the answer's lit shape).
@@ -795,7 +824,7 @@ export async function mountStage(el, o) {
     // Amendment 7: each link's KIND PAIR (a static attribute, built once here):
     // bit k set when one end is of kind code k. A link with an end whose type
     // is off is drawn only under Links · All, and then faint (uMask only).
-    const wk = new Float32Array(E * 2);
+    const wk = new Float32Array(E * 2); const wl = new Float32Array(E * 2);
     for (const d of D.domains) {
       if (!d.nodes) continue;
       for (const ed of d.edges) {
@@ -810,17 +839,20 @@ export async function mountStage(el, o) {
           wc.set([col[a * 3] * w, col[a * 3 + 1] * w, col[a * 3 + 2] * w], e * 6); wc.set([col[b * 3] * w, col[b * 3 + 1] * w, col[b * 3 + 2] * w], e * 6 + 3);
         }
         const pair = (1 << D.kc[a]) | (1 << D.kc[b]); wk[e * 2] = pair; wk[e * 2 + 1] = pair;
+        const lam = domDens[D.dom[a]] ? domDens[D.dom[a]].links : 0; wl[e * 2] = lam; wl[e * 2 + 1] = lam;
         e++;
       }
     }
     const webGeo = new THREE.BufferGeometry();
     webGeo.setAttribute('position', new THREE.BufferAttribute(wp.subarray(0, e * 6), 3)); webGeo.setAttribute('color', new THREE.BufferAttribute(wc.subarray(0, e * 6), 3));
     webGeo.setAttribute('kpair', new THREE.BufferAttribute(wk.subarray(0, e * 2), 1));
+    webGeo.setAttribute('lam', new THREE.BufferAttribute(wl.subarray(0, e * 2), 1));
     const webMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
-      vertexShader: 'attribute vec3 color; attribute float kpair; uniform float uMask; varying vec3 vC; varying float vF;\n' +
+      vertexShader: 'attribute vec3 color; attribute float kpair; attribute float lam; uniform float uMask, uScale, uDenseKL, uDenseMin; varying vec3 vC; varying float vF; varying float vG;\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
-        'void main(){ vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
-        ' gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+        // the dense overview: a link is one pixel wide, so its overlap = link length per world area × the world one pixel covers
+        'void main(){ vec4 mvw = modelViewMatrix * vec4(position, 1.0); vG = ' + (LS ? '1.0' : 'clamp(uDenseKL / max(lam * (-mvw.z) / max(uScale, 1.0), 1e-6), uDenseMin, 1.0)') + '; vC = color; vF = max(max(bitOf(kpair, 1.0) * bitOf(uMask, ' + bit('kindOff0').toFixed(1) + '), bitOf(kpair, 2.0) * bitOf(uMask, ' + bit('kindOff1').toFixed(1) + ')), max(bitOf(kpair, 4.0) * bitOf(uMask, ' + bit('kindOff2').toFixed(1) + '), bitOf(kpair, 8.0) * bitOf(uMask, ' + bit('kindOff3').toFixed(1) + ')));\n' +
+        ' gl_Position = projectionMatrix * mvw; }',
       // CN-22: the web of links reads at rest (it was 0.07 → 0.015 behind an answer)
       // Light has no bloom: its RESTING web is drawn uRest times brighter (F3,
       // CN-22's pin in Light too); behind an answer it fades as in Full, so the lit pages still pop
@@ -834,7 +866,7 @@ export async function mountStage(el, o) {
       // The light stage: the colour at an alpha (normal blending), All at LIGHT_STAGE_ALL.
       fragmentShader: LS
         ? 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * fk); return; } float a = mix(0.13 * uRest, 0.05, uFade); gl_FragColor = vec4(vC, min(a, 1.0)); }'
-        : 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * fk, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0); gl_FragColor = vec4(vC * a, a); }' });
+        : 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * fk * vG, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0) * vG; gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -863,7 +895,7 @@ export async function mountStage(el, o) {
     const selMat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: BLEND,
       vertexShader: 'attribute vec3 color; varying vec3 vC; void main(){ vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
       fragmentShader: LS ? 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(' + LIGHT_STAGE_INK + '), 0.3), 0.8); }' : 'varying vec3 vC; void main(){ gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35) * 0.75, 0.75); }' });
-    G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, baseLit: new Float32Array(N), flare, col, web, stars, litMat, litLines: null, selMat, selLines: null, composer, bloom, flags, flagsAttr, focusedG: null, flagsUploads: 0, lightStage: LS };
+    G = { renderer, scene, camera, controls, U, points, nGeo, litAttr, flareAttr, lit, baseLit: new Float32Array(N), flare, col, web, stars, litMat, litLines: null, selMat, selLines: null, composer, bloom, flags, flagsAttr, focusedG: null, flagsUploads: 0, lightStage: LS, domDens };
     computeFlags();
     if (!kept) { camera.position.copy(galaxyPos(true)); controls.target.set(0, 0, 0); camera.lookAt(0, 0, 0); }
     configureScene();
@@ -3032,6 +3064,11 @@ export async function mountStage(el, o) {
         probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming, moves, lastFit,
         lightStage: G ? !!G.lightStage : lightNow, themeRebuilds, target: G ? G.controls.target.toArray().map((v) => Math.round(v * 10) / 10) : null,
         domainHex: D.domains.map((d) => d.hex), domainSlot: D.domains.map((d) => d.slot),
+        // the dense overview's per-domain figures and constants (a test's measuring stick)
+        // `off()` / `on()`: the gain held at 1 (as before 2026-12-08) or as designed — for
+        // the density suite's same-camera comparison; one uniform, one paint
+        density: G ? { k: DENSITY, uScale: G.U.uScale.value, gainOn: G.U.uDenseMin.value < 1,
+          off: () => { if (G) { G.U.uDenseMin.value = 1; paint(); } }, on: () => { if (G) { G.U.uDenseMin.value = DENSITY.min; paint(); } }, domains: D.domains.map((d, k) => ({ domain: d.domain, pages: d.nodes ? d.nodes.length : 0, rw: Math.round(d.rw * 10) / 10, links: G.domDens[k] ? G.domDens[k].links : 0 })) } : null,
         camera: G ? G.camera.position.toArray().map((v) => Math.round(v * 10) / 10) : null,
         geometry: lastGeometry,
         titleFont: titleCtx ? titleCtx.font : null,

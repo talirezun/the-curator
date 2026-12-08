@@ -46,11 +46,11 @@ import { getProjectContext as storeGetProjectContext } from './working-state.js'
 // between the two surfaces.
 import { briefAuthorityNote, composeContentIsData } from './context-framing.js';
 import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER } from './chat-pinned.js';
-import { isRecentAsk, recentCount, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER, buildSkim, SKIM_RESERVE_CHARS } from './chat-recency.js';
+import { isRecentAsk, recentCount, recentTopic, supplementParents, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER, buildSkim, SKIM_RESERVE_CHARS } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
 // The ONE rule for which page a cited string names — the browser's Sources
 // list imports the same file (shared/answer.js), so the two never disagree.
-import { resolveCitedPath } from '../public/next/shared/cited-path.js';
+import { resolveCitedPath, mdLinkRe, isSourceLabel, resolveLinkedReadPage } from '../public/next/shared/cited-path.js';
 
 export { listConversations, readConversation, deleteConversation };
 
@@ -253,16 +253,20 @@ const ASK_OPENER = /^(list|name|enumerate|show|give|tell|explain|describe|summar
 const ABBR_RE = /\b(dr|prof|mr|mrs|ms|sr|jr|st|vs|etc|e\.g|i\.e|u\.s|u\.k|a\.m|p\.m)\./gi;
 const ABBR_DOT = '~CURATOR_DOT~';  // visible placeholder; never appears in real input
 
-export function extractAsk(text) {
-  const t = String(text || '').trim();
-  if (!t) return '';
-  // Split into sentence-ish units on . ! ? followed by whitespace, or newlines —
-  // after protecting abbreviations so "Dr. X" / "e.g. Y" don't false-split.
+// Sentence-ish units on . ! ? followed by whitespace, or newlines — after
+// protecting abbreviations so "Dr. X" / "e.g. Y" don't false-split.
+function askUnits(t) {
   const protectedText = t.replace(ABBR_RE, (m) => m.replace(/\./g, ABBR_DOT));
-  const units = protectedText
+  return protectedText
     .split(/(?<=[?!.])\s+|\n+/)
     .map(s => s.split(ABBR_DOT).join('.').trim())
     .filter(Boolean);
+}
+
+export function extractAsk(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  const units = askUnits(t);
   if (units.length <= 1) return t;                 // single sentence → use whole
   // The real ask is the LAST qualifying clause — a trailing question, or a
   // trailing imperative/interrogative command. Scanning from the end correctly
@@ -288,8 +292,52 @@ export function extractAsk(text) {
 // the pre-recency classifier, unchanged, and a selection ask (CN-24) uses it.
 export function detectQueryIntent(queryText) {
   if (typeof queryText !== 'string') return 'synthesis';
-  if (isRecentAsk(extractAsk(queryText))) return 'recent';
+  if (recentAskOf(queryText) !== null) return 'recent';
   return detectQueryIntentWithoutRecency(queryText);
+}
+
+// A follow-on command that points back at the sentence before it: "Can you
+// check my latest five articles? List them …" — the ask extractAsk picks is
+// "List them …", and the time word and the noun are in the question before it.
+const POINTS_BACK_RE = /\b(?:them|these|those|they)\b/i;
+/**
+ * The sentence that makes an ask RECENT, or null (2026-12-08). The extracted
+ * ask itself when it is recent (as before); else, when that ask points back
+ * ("them", "these", "those", "they") at the qualifying question or command
+ * directly before it, that sentence when IT is recent. The owner's "Can you
+ * check my latest five articles? List them based on the newest …" was read as
+ * an enumeration: the recent catalogue, the newest articles and the skim never
+ * ran. Pasted content stays out: the sentence before must itself be a question
+ * or a command, and the last ask must point back at it.
+ */
+/**
+ * The dated rows a recent ask with a TOPIC reads from (2026-12-08, audit N1):
+ * the articles whose page matches the topic's words (scorePage > 0), each
+ * with its supplements, and the saved chats that match. When no article
+ * matches, or there is no topic, every row (the ask is about the newest
+ * items, whatever they cover).
+ */
+function topicRows(rows, topic) {
+  if (!topic || !Array.isArray(rows)) return rows;
+  const tokens = new Set(tokenize(topic));
+  if (!tokens.size) return rows;
+  const hit = new Set(rows.filter((r) => r.role !== 'supplement' && scorePage(r.page, tokens) > 0).map((r) => r.path));
+  if (!rows.some((r) => r.role === 'article' && hit.has(r.path))) return rows;
+  return rows.filter((r) => hit.has(r.path) || (r.role === 'supplement' && r.parent && hit.has(r.parent)));
+}
+
+export function recentAskOf(queryText) {
+  const t = String(queryText == null ? '' : queryText).trim();
+  if (!t) return null;
+  const ask = extractAsk(t);
+  if (isRecentAsk(ask)) return ask;
+  if (!POINTS_BACK_RE.test(ask)) return null;
+  const units = askUnits(t);
+  const i = units.lastIndexOf(ask);
+  if (i < 1) return null;
+  const prev = units[i - 1];
+  const qualifies = /\?\s*$/.test(prev) || ASK_OPENER.test(prev);
+  return qualifies && isRecentAsk(prev) ? prev : null;
 }
 
 export function detectQueryIntentWithoutRecency(queryText) {
@@ -800,6 +848,7 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
     maxDigests = DIGEST_MAX_PAGES,
     foldNames = FOLD_PIVOT_NAMES,
     recentPaths = null,
+    recentTopic = false,
   } = opts;
 
   const queryTokens = new Set(tokenize(queryText));
@@ -864,6 +913,7 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
   return fitCandidates(candidates, queryText, {
     contentBudget, maxPages, digestThreshold, digestCap, maxDigests,
     pivotPaths: new Set(pivots.map(p => p.page.path)),
+    ...(recentTopic ? { recentTopic: true } : {}),
     counts: { scoredCount: scored.length, pivotCount: pivots.length, pivotSlugs: pivots.map(p => p.slug),
       ...(Array.isArray(recentPaths) ? { recentCount: recentCandidates.length } : {}) },
   });
@@ -891,6 +941,7 @@ export function fitCandidates(candidates, queryText, opts = {}) {
     maxDigests = DIGEST_MAX_PAGES,
     pivotPaths = new Set(),
     counts = null,
+    recentTopic = false,
   } = opts;
   const selected = [];
   const taken = [];          // candidate index of each selected page
@@ -925,8 +976,8 @@ export function fitCandidates(candidates, queryText, opts = {}) {
   // byte for byte. (A shortcut: withDigests also returns `result` itself whenever
   // no new page gets in, which is what guarantees the identity.)
   const rankedPrefix = firstSkip === -1 ? candidates.length : firstSkip;
-  if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return withBudgetNotable(result, candidates, rankedPrefix);
-  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths }), candidates, rankedPrefix);
+  if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return withBudgetNotable(result, candidates, rankedPrefix, recentTopic);
+  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths }), candidates, rankedPrefix, recentTopic);
 }
 
 /**
@@ -965,7 +1016,7 @@ export function fitCandidates(candidates, queryText, opts = {}) {
  * A RECENT ask (one of the newest N articles was turned away) is notable too,
  * reason 'recent': the question was about exactly those pages.
  */
-function withBudgetNotable(result, candidates, rankedPrefix) {
+function withBudgetNotable(result, candidates, rankedPrefix, recentTopic = false) {
   const loaded = new Set(result.selected.map((e) => e.page.path));
   let lowest = Infinity;
   for (let i = 0; i < rankedPrefix && i < candidates.length; i++) {
@@ -973,7 +1024,14 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
     if (c.priority === true || c.recent === true || !loaded.has(c.page.path)) continue;
     if (c.score < lowest) lowest = c.score;
   }
-  let notable = rankedPrefix === 0 && candidates.some((c) => !loaded.has(c.page.path));
+  // the BEST match: in a recent ask WITH a topic ("the latest articles about
+  // zinc") the first candidate that is not one of the newest articles (audit
+  // N1: candidates[0] is a recent page there, so a displaced best match of the
+  // topic never raised the card); in every other ask candidates[0], exactly as
+  // before (a recent ask without a topic matched only "latest articles")
+  const bestIndex = recentTopic ? candidates.findIndex((c) => c.recent !== true) : (candidates.length ? 0 : -1);
+  let notable = (rankedPrefix === 0 && candidates.some((c) => !loaded.has(c.page.path)))
+    || (bestIndex > 0 && !loaded.has(candidates[bestIndex].page.path));
   let pivot = false;
   let recent = false;
   let outranked = false;
@@ -993,7 +1051,7 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
   result.budgetNotableReason = !notable ? null
     : pivot ? 'pivot'
     : recent ? 'recent'
-    : candidates.length > 0 && !loaded.has(candidates[0].page.path) ? 'best'
+    : bestIndex >= 0 && !loaded.has(candidates[bestIndex].page.path) ? 'best'
     : outranked ? 'outranked' : 'other';
   // WHICH pages made it notable (Ask answer redesign, Amendment 6 §2.1), in
   // rank order: the left-out pivots, the left-out pages that STRICTLY outrank
@@ -1006,7 +1064,7 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i];
       if (loaded.has(c.page.path)) continue;
-      if (c.priority === true || c.recent === true || c.score > lowest || i === 0) leftOut.push(c.page.path);
+      if (c.priority === true || c.recent === true || c.score > lowest || i === 0 || i === bestIndex) leftOut.push(c.page.path);
     }
   }
   result.leftOutPaths = leftOut;
@@ -1779,6 +1837,9 @@ function planPinnedReading(pages, paths, queryContext, userMessage) {
   return { fit, catalogue, titleOnlyPaths, notSentPaths, missing };
 }
 
+export const LIST_CITE_LINE = 'Cite each with [source: path/to/page.md] next to a short readable title.';
+export const LIST_NO_PATHS_LINE = 'NEVER paste the domain catalogue verbatim or output bare file paths on their own — every path must sit inside a [source: …] citation beside prose.';
+
 function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null, readPathsOut = null, pinned = null) {
   // Pull recent history into the query context so a multi-turn
   // conversation about "vector databases" still finds the right pages
@@ -1800,8 +1861,15 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   // Every summary dated by chat-recency.js's one rule; the newest N articles
   // (N from the ask) go first into the SAME budget loop; the catalogue is the
   // summaries newest first. Any other intent: none of this runs.
-  const recentRows = intent === 'recent' ? datedSummaries(pages) : null;
-  const recentN = recentRows ? recentCount(extractAsk(userMessage)) : 0;
+  const recentAsk = intent === 'recent' ? (recentAskOf(userMessage) || extractAsk(userMessage)) : '';
+  const recentAll = intent === 'recent' ? datedSummaries(pages) : null;
+  // A recent ask WITH a topic ("the latest articles about zinc", audit N1):
+  // the newest N and the openings are taken among the articles that match it
+  // (when any does), so the topic's pages are never displaced by unrelated
+  // newer ones. The catalogue still lists every summary, newest first.
+  const topic = recentAll ? recentTopic(recentAsk) : null;
+  const recentRows = recentAll ? topicRows(recentAll, topic) : null;
+  const recentN = recentRows ? recentCount(recentAsk) : 0;
   const recentPaths = recentRows ? newestArticles(recentRows, recentN).map((r) => r.path) : null;
 
   // THE SKIM (2026-12-08): the recent intent also carries the OPENING of each
@@ -1814,7 +1882,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     ? buildSkim(recentRows, { exclude: new Set(recentPaths), budget: SKIM_RESERVE_CHARS, titleOf: titleOrNull }).chars
     : 0;
   const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason, leftOutPaths } =
-    pin ? pin.fit : selectRelevantPages(pages, queryContext, recentPaths ? { recentPaths, contentBudget: CONTENT_BUDGET_CHARS - skimReserve } : {});
+    pin ? pin.fit : selectRelevantPages(pages, queryContext, recentPaths ? { recentPaths, contentBudget: CONTENT_BUDGET_CHARS - skimReserve, ...(topic ? { recentTopic: true } : {}) } : {});
   const skim = recentRows
     ? buildSkim(recentRows, { exclude: new Set(selected.map((s) => s.page.path)), budget: CONTENT_BUDGET_CHARS - contentBytes, titleOf: titleOrNull })
     : null;
@@ -1847,7 +1915,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     .join('\n\n');
 
   const catalogue = pin ? pin.catalogue
-    : recentRows ? buildRecentCatalogue(recentRows, CATALOGUE_BUDGET_CHARS, titleOrNull)
+    : recentAll ? buildRecentCatalogue(recentAll, CATALOGUE_BUDGET_CHARS, titleOrNull)
     : buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
 
   // ── WHAT WAS READ (v4.5.0, chat on the kit) ─────────────────────────────
@@ -1860,7 +1928,9 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     const catMore = catLines.length > 0 && /^\(… \d+ more pages not shown in catalogue …\)$/.test(catLines[catLines.length - 1]);
     Object.assign(readOut, buildReadRecord({
       intent,
-      pages: selected.length + (skim ? skim.paths.length : 0),
+      // whole pages (and pages in part) only, never above maxPages; the
+      // openings are `skimmed`, counted apart (audit N4: "68 pages" of 50)
+      pages: selected.length,
       pageChars: contentBytes + (skim ? skim.chars : 0),
       digests: selected.filter(s => s.digest).length,
       budgetLimited: budgetLimited === true,
@@ -1913,13 +1983,18 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
 
   // Intent-aware instructions block (v3.0.1-beta.13+; v3.0.7 Tier 1 reshaped
   // enumerate, added decision, and hardened all three against catalogue dumps).
+  // THE CITATION LINES OF A LIST ANSWER (2026-12-08): the enumerate block's
+  // own two lines, word for word, shared with the recent block. The recent
+  // block once had its own wording ("beside its title"), and a model answered
+  // a recent ask with markdown links [title](path) — nothing was numbered or lit.
+  // One wording for both list asks; the enumerate prompt is byte-identical.
   const enumerateInstructions = `Instructions (ENUMERATION query — the user wants a focused list):
 - Lead with ONE sentence summarising what the list covers and how many items there are.
-- List the RELEVANT items, grouped by topic where useful. Cite each with [source: path/to/page.md] next to a short readable title.
+- List the RELEVANT items, grouped by topic where useful. ${LIST_CITE_LINE}
 - DEDUPLICATE: if two pages share the same or nearly the same title, list it once.
 - Cap the list at roughly the 40 most relevant items. If more exist, end with "…and N more — ask me to narrow by topic" instead of dumping everything.
 - Give a 1-line topic note for items you have full content for.
-- NEVER paste the domain catalogue verbatim or output bare file paths on their own — every path must sit inside a [source: …] citation beside prose.
+- ${LIST_NO_PATHS_LINE}
 - If the user asked "how many", give an actual number.`;
 
   const decisionInstructions = `Instructions (DECISION / RECOMMENDATION query — give a clear answer, not a list):
@@ -1945,12 +2020,12 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const recentInstructions = `Instructions (RECENCY query — the user asks about their NEWEST sources):
 - Today's date: ${localDateStamp()}.
 - The catalogue above lists this domain's summaries NEWEST FIRST. Each line says which date it shows: "published" is the publication date the page records; "added" is the day the page was added to this wiki, which is NOT a publication date.
-- Many pages were added to this wiki long after they were written, so the list's order is only a first guess. The ${recentPaths ? recentPaths.length : 0} newest are loaded first below (whole, or in part where marked) and the pages after them matched the question's words; after those come the OPENINGS of the next ${skim ? skim.paths.length : 0} newest articles.
+- Many pages were added to this wiki long after they were written, so the list's order is only a first guess. The ${recentPaths ? recentPaths.length : 0} newest are loaded first below (whole, or in part where marked) and the pages after them matched the question's words${skim && skim.paths.length ? `; after those come the OPENINGS of the next ${skim.paths.length} newest articles` : ''}.
 - RANK by the date each text itself states when it states one (a "Published: …" line, "Research article, October 2026", "(August 2025)", "current as of July 2026"), and by the list's date only when the text states none. For each item, say which date you used and where it comes from; when a page's only date is the day it was "added", say so plainly.
 - Never present an "added" date as a publication date: if the user asks when something was written or published and neither the list nor the page text states it, say it is not recorded.
 - A line marked "supplement" adds facts to the article above it and a line marked "saved chat" is a saved conversation: neither is a separate article, so do not count them as articles.
-- Cite each item with [source: path/to/page.md] beside its title.
-- NEVER paste the catalogue verbatim or output bare file paths — cite with [source: …] beside prose.`;
+- ${LIST_CITE_LINE}
+- ${LIST_NO_PATHS_LINE}`;
 
   const baseIntentInstructions =
     (intent === 'recent' ? recentInstructions
@@ -2304,6 +2379,90 @@ export function citedPagesOnDisk(domain, citations) {
   return out;
 }
 
+/**
+ * THE ANSWER'S CITATIONS, IN THE ORDER THEY APPEAR (2026-12-08): every
+ * `[source: …]` capture, and every markdown link `[label](target)` whose target
+ * resolves to a page READ for this answer (shared/cited-path.js, the one rule
+ * the browser's renderer applies too) — that link is recorded as the page's
+ * real path, so it is numbered, in the Sources and lit on the map exactly like
+ * `[source: path]`. A link to a page not read is not a citation. With no link
+ * in the answer the list is exactly the `[source: …]` captures, as before.
+ */
+// (a Key Facts supplement whose one article was read counts as read: it is
+// numbered as that article)
+export function extractCitations(answer, readPaths, pages) {
+  const text = String(answer == null ? '' : answer);
+  const found = [];
+  for (const m of text.matchAll(/\[source:\s*([^\]]+)\]/g)) found.push({ at: m.index, cite: m[1].trim() });
+  const read = Array.isArray(readPaths) ? readPaths.filter((x) => typeof x === 'string') : [];
+  if (read.length) {
+    const readSet = new Set(read);
+    // A Key Facts supplement of an article that was read counts as read: it
+    // is numbered as that article (foldSupplementCitations), which WAS read.
+    const supOfRead = supplementOfReadTest(pages, readSet);
+    for (const m of text.matchAll(mdLinkRe())) {
+      if (isSourceLabel(m[1])) continue;
+      const page = resolveLinkedReadPage(m[2], (x) => readSet.has(x) || supOfRead(x), read);
+      if (page) found.push({ at: m.index, cite: page });
+    }
+  }
+  return found.sort((a, b) => a.at - b.at).map((f) => f.cite);
+}
+
+/**
+ * A CITED KEY FACTS SUPPLEMENT IS NUMBERED AS ITS ARTICLE (2026-12-08). A
+ * supplement ("Fact supplement to [[summaries/x]]", chat-recency.js's one
+ * test) adds facts to ONE article; a person asked for the article. So the
+ * Sources and the map carry the ARTICLE (one number, one light) and the
+ * supplement rides along as its companion: `via` maps supplement → article
+ * and the browser names it on the article's row. A supplement naming several
+ * articles stays itself (which one it quoted would be a guess).
+ *   → { pages: [paths, first appearance kept], via: { supplement: article } | null }
+ */
+function supplementOfReadTest(pages, readSet) {
+  if (!Array.isArray(pages) || !pages.length) return () => false;
+  let byPath = null;
+  let summaryPaths = null;
+  const memo = new Map();
+  return (x) => {
+    if (typeof x !== 'string' || !x.startsWith('summaries/')) return false;
+    if (memo.has(x)) return memo.get(x);
+    if (byPath === null) {
+      byPath = new Map(); summaryPaths = new Set();
+      for (const p of pages) if (p && typeof p.path === 'string' && typeof p.content === 'string') { byPath.set(p.path, p.content); if (p.path.startsWith('summaries/')) summaryPaths.add(p.path); }
+    }
+    let yes = false;
+    if (byPath.has(x)) {
+      const parents = supplementParents(byPath.get(x), summaryPaths).filter((q) => q !== x);
+      yes = parents.length === 1 && readSet.has(parents[0]);
+    }
+    memo.set(x, yes);
+    return yes;
+  };
+}
+
+export function foldSupplementCitations(citedPages, pages) {
+  const list = Array.isArray(citedPages) ? citedPages : [];
+  const byPath = new Map();
+  const summaryPaths = new Set();
+  for (const p of Array.isArray(pages) ? pages : []) {
+    if (!p || typeof p.path !== 'string' || typeof p.content !== 'string') continue;
+    byPath.set(p.path, p.content);
+    if (p.path.startsWith('summaries/')) summaryPaths.add(p.path);
+  }
+  const out = [];
+  const via = {};
+  for (const path of list) {
+    let key = path;
+    if (typeof path === 'string' && summaryPaths.has(path)) {
+      const parents = supplementParents(byPath.get(path), summaryPaths).filter((x) => x !== path);
+      if (parents.length === 1) { via[path] = parents[0]; key = parents[0]; }
+    }
+    if (typeof key === 'string' && !out.includes(key)) out.push(key);
+  }
+  return { pages: out, via: Object.keys(via).length ? via : null };
+}
+
 export function buildCitationTitles(citations, pages) {
   if (!Array.isArray(citations) || citations.length === 0) return null;
   if (!Array.isArray(pages) || pages.length === 0) return null;
@@ -2464,6 +2623,10 @@ export function buildAssistantMessage(content, citations, servedProvider, served
     if (Array.isArray(facts.citedPages)) {
       msg.citedPages = facts.citedPages.filter((x) => typeof x === 'string' && x).slice(0, 200);
     }
+    // 2026-12-08: a cited Key Facts supplement → the article it was numbered
+    // as. Only when passed and non-empty; both sides page paths.
+    const via = normalizeCitedVia(facts.citedVia);
+    if (via) msg.citedVia = via;
     // v4.5.0 (chat on the kit) — what the retrieval read, and how long the
     // model call took. APPENDED LAST and only when passed, like citedPages, so
     // an older call site serialises byte-for-byte as before.
@@ -2502,6 +2665,17 @@ export function buildAssistantMessage(content, citations, servedProvider, served
     }
   }
   return msg;
+}
+
+const VIA_PATH_RE = /^summaries\/[^/\\]+\.md$/;
+function normalizeCitedVia(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  for (const k of Object.keys(v).slice(0, 200)) {
+    const p = v[k];
+    if (VIA_PATH_RE.test(k) && typeof p === 'string' && VIA_PATH_RE.test(p) && k !== p) out[k] = p;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 const isRate = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
@@ -2664,12 +2838,13 @@ export function normalizeReadRecord(r) {
     if (hm) out.historyMax = hm;
   }
   // The recent intent's skim (2026-12-08), appended LAST and only when
-  // recorded: how many of `pages` are OPENINGS of the newest articles (the
-  // first part of each page), not whole pages. Their characters are in
+  // recorded: how many OPENINGS of the newest articles (the first part of
+  // each page) were sent BESIDE the `pages` read whole (2026-12-08: counted
+  // apart, so `pages` never exceeds maxPages). Their characters are in
   // `pageChars`, inside the same page budget.
   if (Object.prototype.hasOwnProperty.call(r, 'skimmed')) {
     const sk = n(r.skimmed);
-    if (sk !== null && out.pages !== null && sk <= out.pages) out.skimmed = sk;
+    if (sk !== null) out.skimmed = sk;
   }
   if (out.intent === null || out.pages === null || out.pageChars === null || !out.pageBudget
     || out.cataloguePages === null || out.catalogueChars === null || !out.catalogueBudget) return null;
@@ -3138,15 +3313,21 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   const elapsedMs = Date.now() - callStartedAt;
   const answer = stripCatalogueEcho(rawAnswer);
 
-  const citations = [...answer.matchAll(/\[source:\s*([^\]]+)\]/g)].map(m => m[1].trim());
+  // `[source: …]` captures and markdown links to pages read, in text order.
+  const citations = extractCitations(answer, readPaths, pages);
   const uniqueCitations = [...new Set(citations)];
-  // Built from `pages` — the FULL in-memory wiki read at the top of this
-  // function, not the scored subset that went into the prompt — so a citation
-  // the model produced from the catalogue alone still gets its real title.
-  const citationTitles = buildCitationTitles(uniqueCitations, pages);
   // v3.76.0 (truth audit F9): which cited strings ARE wiki pages — checked
   // against the same full wiki read. The Sources list counts only these.
-  const citedPages = buildCitedPages(uniqueCitations, pages);
+  // 2026-12-08: a cited Key Facts supplement is numbered as its article
+  // (`citedVia` keeps which supplement was quoted).
+  const folded = foldSupplementCitations(buildCitedPages(uniqueCitations, pages), pages);
+  const citedPages = folded.pages;
+  const citedVia = folded.via;
+  // Built from `pages` — the FULL in-memory wiki read at the top of this
+  // function, not the scored subset that went into the prompt — so a citation
+  // the model produced from the catalogue alone still gets its real title
+  // (an article numbered for its supplement too).
+  const citationTitles = buildCitationTitles(citedVia ? [...new Set([...uniqueCitations, ...citedPages])] : uniqueCitations, pages);
 
   // ── THE PERSISTENCE RULE, STATED SO NOBODY "IMPROVES" IT ────────────────
   //
@@ -3235,7 +3416,10 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     }
     pinnedRecord = normalizePinnedRecord({
       ...pinOut,
-      outside: citedPages.filter((p) => !inSelection.has(p)).map((path) => ({ path, earlier: earlier.has(path) })),
+      // an article numbered for its supplement is inside when that supplement was selected
+      outside: citedPages.filter((p) => !inSelection.has(p)
+        && !(citedVia && Object.keys(citedVia).some((sup) => citedVia[sup] === p && inSelection.has(sup))))
+        .map((path) => ({ path, earlier: earlier.has(path) })),
     });
   }
   conversation.messages.push(pinnedPaths
@@ -3243,7 +3427,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
       plan: { full: pinOut.full, part: pinOut.part, titleOnly: pinOut.titleOnly, notSent: pinOut.notSent } } }
     : { role: 'user', content: userMessage });
   conversation.messages.push(buildAssistantMessage(answer, uniqueCitations, usedProvider, usedModel, usedUsage, citationTitles,
-    { project: recordedProject, priced, citedPages, read: Object.keys(read).length ? read : null, elapsedMs, readPaths,
+    { project: recordedProject, priced, citedPages, ...(citedVia ? { citedVia } : {}), read: Object.keys(read).length ? read : null, elapsedMs, readPaths,
       ...(pinnedRecord ? { pinned: pinnedRecord } : {}),
       ...(readTitles ? { readTitles } : {}) }));
   // LAST USE, written on every completed turn. The list sorts and groups by
@@ -3278,6 +3462,13 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
     // the ONLY ones the Sources list may count as pages. Beside `citations`,
     // never folded into it, for the reason `citationTitles` gives above.
     citedPages,
+    // 2026-12-08: { supplement: article } for a cited Key Facts supplement
+    // numbered as its article; present only when one was.
+    ...(citedVia ? { citedVia } : {}),
+    // The pages read, in prompt order — the same list that went to disk, so
+    // the live answer's "What this answer read" lists them (it said "did not
+    // keep the list" until a reload).
+    readPaths: conversation.messages[conversation.messages.length - 1].readPaths || [],
     responseStyle,
     // Present and TRUE on every ordinary turn, so a consumer reads one field
     // rather than inferring persistence from the domain name. False means the

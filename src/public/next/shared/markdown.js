@@ -229,6 +229,26 @@ function formatSegment(t, cite) {
     const label = (alias != null ? alias : String(target).split('/').pop().replace(/\.md$/, '')).trim();
     return '<span class="chat-wikilink">' + label + '</span>';
   });
+  // A markdown link to a page READ for the answer (2026-12-08): only with the
+  // answer's hook (`cite.link`, shared/answer.js), and only when the hook
+  // numbers it — then the label stays as text and the link's target becomes
+  // the same numbered marker `[source: path]` makes. Anything else (no hook, a
+  // URL, a page not read) is left EXACTLY as written. Runs before the passes
+  // below; its output holds no `[`, so neither the citation pass nor a later
+  // pass can start a match inside it (label and target classes admit no
+  // bracket and no character escaping produced).
+  // The pattern comes WITH the hook (`cite.linkRe`, shared/cited-path.js's
+  // one pattern), so this file imports nothing new.
+  if (cite && typeof cite.link === 'function' && cite.linkRe instanceof RegExp) {
+    t = t.replace(new RegExp(cite.linkRe.source, 'g'), (all, label, target) => {
+      const n = cite.link(unescHtml(target), unescHtml(label));
+      if (!(Number.isInteger(n) && n > 0 && n < 100000)) return all;
+      const num = String(n);
+      return label + '<button type="button" class="chat-cite-n" data-cite-n="' + num + '">' +
+        '<span aria-hidden="true">' + num + '</span>' +
+        '<span class="visually-hidden">Source ' + num + ': ' + target + '</span></button>';
+    });
+  }
   t = t.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
   t = t.replace(/__([^_\n]+)__/g, '<strong>$1</strong>');
   t = t.replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, '$1<em>$2</em>');

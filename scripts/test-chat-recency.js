@@ -125,9 +125,13 @@ export const RECENT_POSITIVES = [
   'articles I ingested recently',
   'what did I add recently?',
   'what have I written in the last two weeks... sorry, what have I added this month',
-  'Is there a recent article about zinc?',
   'summarise my latest post',
   'give me the latest articles',
+  // 2026-12-08: the owner's own wording, and the own-items forms of the tightened rule
+  'Can you check my latest five articles? List them based on the newest and the oldest',
+  'What is in my latest notes?',
+  'What have I written about stoicism recently?',
+  'give me the 10 newest articles about zinc kiln',
 ];
 export const RECENT_NEGATIVES = [
   'What is the last chapter of the kiln book about?',
@@ -147,6 +151,36 @@ export const RECENT_NEGATIVES = [
   'Should I read about the Analytical Engine or ENIAC first?',
   'what are the latest trends in glass art',
   'compare the recent and the old kiln designs',
+  // 2026-12-08 (audit N1): ordinary questions the first rule read as recent — a
+  // noun that doubles as a verb or a common noun, or a topical "latest X"
+  'What did Tesla report last year?',
+  'How many patents did IBM file last year?',
+  'What did the Fed report this week?',
+  'Summarize the IPCC report this year',
+  'What does the recent paper by Smith say about zinc?',
+  'What was the last document Lincoln signed?',
+  'What did we add to the recipe last week?',
+  'what are the latest papers saying about transformers',
+  'Explain the last essay of Montaigne',
+  'Which notes today matter',
+  'who wrote the last report on koji',
+  'What is the latest source of lithium?',
+  'what is the newest page table format in linux',
+  'In the last few pages the author argues what?',
+  'Did Apple file recently for a patent?',
+  'what does the latest report say about brine salinity',
+  'How did the paper last year change the field?',
+  'What notes did Beethoven write last',
+  'is the recent article on koji right about temperature?',
+  'show the last file system design',
+  'summarise my notes on recent ingest failures',
+  'What documents did Nixon sign in the last days of his presidency?',
+  'how do I save recently edited files',
+  'What got published this year about zinc?',
+  'the last two sources of error in the kiln model',
+  // RETIRED from the positives (deliberate, 2026-12-08): a topical existence
+  // question, not a request for the person's newest items
+  'Is there a recent article about zinc?',
 ];
 for (const q of RECENT_POSITIVES) ok(chat.detectQueryIntent(q) === 'recent', `★ recent: "${q.slice(0, 60)}"`, chat.detectQueryIntent(q));
 for (const q of RECENT_NEGATIVES) {
@@ -416,7 +450,9 @@ section('§9 the skim: the openings of the newest articles, inside the same budg
   ok(bBlock.includes('(Key Facts supplement summaries/q-multi-key-facts-2026-12-06-cd34.md:)\n## Key Takeaways\n- Fact supplement to'),
     'an article\'s first supplement opening rides with it (a supplement often states the article\'s date)', bBlock.slice(-300));
   ok(P9.includes('--- OPENING: summaries/v-undated.md · Vitrification · date not recorded · whole page ---'), 'an undated article says "date not recorded"');
-  ok(read9.skimmed === 4 && read9.pages === parsePrompt(P9).files.length + 4, '★ the record: skimmed 4, counted in pages', JSON.stringify(read9));
+  // RE-PINNED 2026-12-08 (audit N4): the openings are counted APART from the
+  // pages read whole (was: pages = files + openings, "68 pages" of 50)
+  ok(read9.skimmed === 4 && read9.pages === parsePrompt(P9).files.length && read9.pages <= read9.maxPages, '★ the record: skimmed 4, counted APART from the pages read whole', JSON.stringify(read9));
   const skimText = P9.slice(P9.indexOf(R.SKIM_HEADER(4)), P9.indexOf('\n\n---\n', P9.indexOf(R.SKIM_HEADER(4))));
   const fileChars = read9.pageChars - skimText.length;
   ok(skimText.length > 0 && read9.pageChars <= 60000 && fileChars > 0, '★ pageChars = the whole pages + the openings, within 60,000', JSON.stringify({ pc: read9.pageChars, skim: skimText.length }));
@@ -425,9 +461,19 @@ section('§9 the skim: the openings of the newest articles, inside the same budg
   const plain9 = T.buildPrompt(D, pages, [], 'What is a zinc glaze?', 'balanced');
   ok(!plain9.includes('--- OPENING:') && !plain9.includes('[Openings of') && !/RANK by the date/.test(plain9), '★ an ordinary ask carries no openings and no ranking line');
   // The recent prompt itself, pinned (today's date normalised): computed on this change.
-  const RECENT_PIN = '32963359dfe7ea1aa66a7a1d347935891d69d41e917e83b275342f73cd135642';
-  const h9 = sha(P9.split(localDateStamp()).join('YYYY-MM-DD'));
+  // RE-PINNED 2026-12-08 (deliberate): the recent block's two citation lines
+  // are now the enumerate block's own (chat.js LIST_CITE_LINE /
+  // LIST_NO_PATHS_LINE) — a recent answer came back with markdown links. The
+  // pin before was 32963359…5642; the cross-check below proves the prompt
+  // differs from it ONLY in those two lines.
+  const RECENT_PIN = '75d336ba2242b579fc774d01e39a43da6e5a471eb136a27f33899b1a1c66a1ae';
+  const norm9 = P9.split(localDateStamp()).join('YYYY-MM-DD');
+  const h9 = sha(norm9);
   ok(h9 === RECENT_PIN, '★ the recent prompt over the fixture is byte-identical to its pin', h9);
+  const back9 = norm9
+    .replace('- ' + chat.LIST_CITE_LINE + '\n- ' + chat.LIST_NO_PATHS_LINE + '\n', '- Cite each item with [source: path/to/page.md] beside its title.\n- NEVER paste the catalogue verbatim or output bare file paths — cite with [source: …] beside prose.\n');
+  ok(sha(back9) === '32963359dfe7ea1aa66a7a1d347935891d69d41e917e83b275342f73cd135642',
+    '★ cross-check: with its two old citation lines put back, the recent prompt is the pre-2026-12-08 pin (nothing else changed)', sha(back9));
   if (process.env.RECENCY_PRINT_PIN) console.log('  recent pin:', h9);
 
   // Over the real send: one provider call, the openings in what was sent, the read frame the same.
@@ -460,6 +506,47 @@ section('§9 the skim: the openings of the newest articles, inside the same budg
   const sk = R.buildSkim(R.datedSummaries(big), { exclude: new Set([newest[0]]), budget: 5000 });
   ok(sk.chars <= 5000 && !sk.paths.includes(newest[0]) && sk.paths[0] === newest[1], 'buildSkim: the excluded page skipped, the budget held, newest first', JSON.stringify(sk.paths));
   ok(R.buildSkim(R.datedSummaries(big), { budget: 50 }).text === '', 'buildSkim: nothing fits → no block at all');
+}
+
+// ── §10 ──────────────────────────────────────────────────────────────────
+section('§10 (audit N1, N4, N8, 2026-12-08) a recent ask with a topic keeps its pages; the best match counts; no "next 0"');
+{
+  // TOPIC: "about annealing" — only a-oldest is about it; without the topic rule the five newest (none about it) are read first
+  ok(R.recentTopic('give me the latest articles about annealing') === 'annealing' && R.recentTopic('my latest articles') === null
+    && R.recentTopic('what have I written about stoicism recently?') === 'stoicism', 'recentTopic: the words after about / on, time words dropped; none → null');
+  const rpT = [];
+  const PT = T.buildPrompt(D, pages, [], 'give me the latest articles about annealing', 'balanced', null, {}, rpT, null);
+  const filesT = parsePrompt(PT).files;
+  ok(filesT[0] === 'summaries/a-oldest.md', '★ the topic\'s newest article is read FIRST (not displaced by five unrelated newer ones)', JSON.stringify(filesT));
+  ok(!NEWEST5.slice(0, 2).every((p) => filesT.slice(0, 2).includes(p)), 'the five newest unrelated articles are not the first pages read', JSON.stringify(filesT.slice(0, 5)));
+  ok(PT.includes('[Summaries in this domain, NEWEST FIRST') && PT.includes('summaries/z-newest.md'), 'the catalogue still lists every summary, newest first');
+  // A topic no article matches: the newest articles, as for no topic
+  const rpN = [];
+  const PN = T.buildPrompt(D, pages, [], 'give me the latest articles about tungsten', 'balanced', null, {}, rpN, null);
+  ok(parsePrompt(PN).files[0] === NEWEST5[0], 'a topic no article matches: the newest articles, as without a topic', JSON.stringify(parsePrompt(PN).files.slice(0, 3)));
+  // BEST: a recent ask WITH a topic whose best keyword match did not fit raises the card
+  const big = (p, n) => ({ path: p, content: '# ' + p + '\n\n' + 'zinc '.repeat(n) });
+  const cands = [
+    { page: big('summaries/r1.md', 3000), score: 1e6, recent: true },
+    { page: big('summaries/r2.md', 3000), score: 1e6, recent: true },
+    { page: big('concepts/zinc-best.md', 9000), score: 40 },
+    { page: big('concepts/zinc-small.md', 100), score: 2 },
+  ];
+  const withTopic = T.fitCandidates ? T.fitCandidates(cands, 'latest articles about zinc', { contentBudget: 33000, digestThreshold: Infinity, recentTopic: true })
+    : chat.fitCandidates(cands, 'latest articles about zinc', { contentBudget: 33000, digestThreshold: Infinity, recentTopic: true });
+  const noTopic = chat.fitCandidates(cands, 'latest articles about zinc', { contentBudget: 33000, digestThreshold: Infinity });
+  const loadedT = withTopic.selected.map((x) => x.page.path);
+  ok(loadedT.includes('summaries/r1.md') && !loadedT.includes('concepts/zinc-best.md'), 'PRECONDITION: the recent pages filled the budget, the best topic match did not fit', JSON.stringify(loadedT));
+  ok(withTopic.budgetNotable === true && withTopic.budgetNotableReason === 'best' && withTopic.leftOutPaths.includes('concepts/zinc-best.md'),
+    '★ a recent ask with a topic: the displaced best match raises the card (reason best, named in leftOut)', JSON.stringify({ n: withTopic.budgetNotable, why: withTopic.budgetNotableReason, lo: withTopic.leftOutPaths }));
+  ok(noTopic.budgetNotable === false, 'without a topic the same pages raise no card (a plain recent ask matched only "latest articles")', JSON.stringify({ n: noTopic.budgetNotable, why: noTopic.budgetNotableReason }));
+  // N8: every newest article read in full → no openings, and no "the next 0" sentence
+  const P8 = T.buildPrompt(D, pages, [], 'ten newest articles please', 'balanced', null, {}, [], null);
+  ok(P8.includes('Instructions (RECENCY query') && !P8.includes('[Openings of'), 'PRECONDITION: a recent ask with no openings');
+  ok(!/next 0 newest/.test(P8) && !/OPENINGS of the next/.test(P8), '★ N8: no "OPENINGS of the next 0 newest articles" when nothing is skimmed');
+  // N4: the record's pages never exceed maxPages and the openings are counted apart
+  const rec = chat.normalizeReadRecord({ intent: 'recent', pages: 6, skimmed: 19, pageChars: 59000, pageBudget: 60000, maxPages: 50, cataloguePages: 126, catalogueChars: 11962, catalogueBudget: 12000 });
+  ok(rec && rec.pages === 6 && rec.skimmed === 19, '★ N4: the normalised record keeps openings apart (19 openings beside 6 pages)', JSON.stringify(rec));
 }
 
 await H.close();
