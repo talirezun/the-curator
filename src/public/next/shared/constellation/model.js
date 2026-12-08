@@ -332,6 +332,9 @@ export const LAYER_STATE = Object.freeze({
   custom: 'Custom',
   /** "Concepts only" */
   only: (kind) => typeWord(kind).name + ' only',
+  /** Fix round R4: the head line's one-click way back when the layers are not Research ("· Custom · Show Research") */
+  toResearch: 'Show Research',
+  toResearchTip: 'Back to the Research layers: the answer, its links and titles. Your layers are kept as Research from now on.',
   /** The tool bar's Layers button: "Layers · Research" · "Layers · Concepts only" (no number) */
   button: (label) => 'Layers · ' + String(label || ''),
   /** The line under the three tabs, for the active one. key: research | everything | only | custom */
@@ -688,7 +691,7 @@ export function allScreenWords() {
   const kinds = Object.keys(TYPE_WORDS);
   out.push(...kinds.flatMap((k) => [TYPE_WORDS[k].name, LAYER_STATE.only(k), onlyLabel(k), LAYER_STATE.tabLine('only', { kind: k }), LAYER_STATE.legend({ kind: k }),
       domainCounts({ pages: 240, bright: { count: 61, kind: k } }), domainCounts({ pages: 240, bright: { count: 1, kind: k } })]),
-    LAYER_STATE.research, LAYER_STATE.everything, LAYER_STATE.custom, LAYER_STATE.button('Research'),
+    LAYER_STATE.research, LAYER_STATE.everything, LAYER_STATE.custom, LAYER_STATE.button('Research'), LAYER_STATE.toResearch, LAYER_STATE.toResearchTip,
     ...['research', 'everything', 'custom'].map((k) => LAYER_STATE.tabLine(k, {})), LAYER_STATE.tabLine('custom', { allFaint: true }), LAYER_STATE.tabLine('custom', { faint: ['entity', 'summary'] }),
     LAYER_STATE.legend({ allFaint: true }), LAYER_STATE.legend({ faint: ['entity'] }),
     ...Object.values(LAYER_PANEL).flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v))), chipLabel(42), chipLabel(1), layersFoot('Early Computing'), layersFoot(null), undatedLine(12), undatedLine(1),

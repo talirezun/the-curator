@@ -715,6 +715,8 @@ const RENDER_INJECTED_VALUES = {
   // fix round R3: the planning model's row in the Chat block (its own suite: test-plan-r3.js / e2e-settings)
   planningRowHtml: () => '',
   lightModelNoteHtml: () => '',
+  // fix round R4: the recommended-for-Ask rows of the Chat block (their own suite: test-ask-r4.js)
+  recommendedAskRowsHtml: () => '',
   icon: (name, size) => '<svg data-icon="' + name + '" width="' + size + '"></svg>',
   state: stubState,
   crossWriteBusy: () => false,                 // no write in flight

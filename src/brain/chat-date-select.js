@@ -137,6 +137,29 @@ export function looseDateAskOf(question, today) {
   return null;
 }
 
+// ── "THE LATEST <THING>" IS A TOPIC, NOT A DATE (fix round R4) ──────────
+// MEASURED (run 4, N2): "What are the latest Claude models I mention in my
+// notes?" — the planner said "by":"date", the loose reading took the bare
+// "latest", and the code sent the five newest ARTICLES as "the list the person
+// asked for"; a light answer then named Sonnet 5 / Opus 4.8. The newest MODELS,
+// the newest VERSION of a tool, the latest RESEARCH on a subject are answered
+// by topic (the rubric: "answered by topic, not by the latest articles"). A
+// time word counts as a date ask only when it qualifies the person's WRITING:
+// a writing noun right after it (at most two words between: "latest five
+// articles", "newest AgentLink posts"), or "I / we" + a writing verb. chat.js
+// asks it of the ask AND the whole message (an ask "List them from the newest"
+// follows "my latest five articles"), and then neither date-selects nor keeps
+// the planner's "by":"date"; looseDateAskOf itself is unchanged.
+const WRITING_AFTER_TIME = new RegExp(`\\b${TIME}\\s+(?:${COUNT}\\s+)?(?:[\\w'-]+\\s+){0,2}?${NOUN}\\b`);
+const I_WROTE = new RegExp(`\\b(?:i|we)\\s+(?:have\\s+|'ve\\s+|had\\s+)?${VERB}\\b`);
+/** A question whose time word qualifies something other than the person's writing ("the latest Claude models", "the newest version of X"). */
+export function isTopicLatestAsk(question) {
+  const lc = norm(question);
+  if (!lc || !new RegExp(`\\b${TIME}\\b`).test(lc)) return false;
+  if (dateAskOf(lc, null)) return false;
+  return !WRITING_AFTER_TIME.test(lc) && !I_WROTE.test(lc);
+}
+
 const DRAFT_RE = /\bdraft\b|\bnot\s+posted\b|\bunpublished\b/i;
 /** The date a card is SELECTED by: its own date (stated, else from its text), else the day it was ingested. */
 export function selectDateOf(card) {

@@ -92,17 +92,26 @@ export function planNoticeHtml(message) {
  * GRACEFUL DEGRADATION (fix round R3, owner input 2026-12-08): under an answer
  * the LIGHT tier wrote (the SERVED model, `message.model`, is one of
  * `lightModels` — the server's llm.js LIGHT_ANSWER_MODELS), one quiet line in
- * BOTH modes, an info note: "Answers are more accurate with a stronger model — choose one in Settings". Never
- * under a stronger model, a failed answer, or an answer with no model. ''.
+ * BOTH modes, an info note. Fix round R4 (owner decision 2026-12-08: "release
+ * with a stronger model recommended for Ask"): it NAMES the model recommended
+ * for Ask on that provider (`recommended` = its label; llm.js
+ * RECOMMENDED_ASK_MODELS) — "For the most accurate answers, choose ‹model› in
+ * Settings" — and carries one press that opens the model picker
+ * (`data-light-pick`). With no recommendation it says LIGHT_LINE. Never under
+ * a stronger model, a failed answer, or an answer with no model. ''.
  */
 export const LIGHT_LINE = 'Answers are more accurate with a stronger model — choose one in Settings';
-export function lightLineHtml(message, lightModels) {
+export const LIGHT_LINE_RECOMMENDED = (label) => 'For the most accurate answers, choose ' + String(label) + ' in Settings';
+export const LIGHT_PICK_LABEL = 'Choose a model';
+export function lightLineHtml(message, lightModels, recommended) {
   const m = message || null;
   const id = m && typeof m.model === 'string' ? m.model : '';
   if (!id || !Array.isArray(lightModels) || !lightModels.includes(id)) return '';
   if (m.failed === true || m.error) return '';
+  const label = typeof recommended === 'string' && recommended.trim() ? recommended.trim().slice(0, 80) : '';
   // owner decision 2026-12-08: an INFO note (kit notice, tone info — never amber), the same in Simple and Pro
-  return '<div class="answer-light-line" data-light-line data-never-pro>' + notice({ tone: 'info', title: LIGHT_LINE }) + '</div>';
+  return '<div class="answer-light-line" data-light-line data-never-pro>' + notice({ tone: 'info', title: label ? LIGHT_LINE_RECOMMENDED(label) : LIGHT_LINE,
+    ...(label ? { actions: [{ label: LIGHT_PICK_LABEL, attrs: { 'data-light-pick': '' } }] } : {}) }) + '</div>';
 }
 
 /** The map's icon once the set has one (G may add it); none until then. */

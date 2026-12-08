@@ -439,6 +439,39 @@ export function withDateSelection(parsed, cardsResult, sel, ask) {
   };
 }
 
+// ── "THE LATEST <FAMILY>": THE PAGES THAT NAME THE HIGHEST VERSIONS (fix round R4) ──
+// MEASURED (run 4, N2): the two pages naming the 5.5 generation and Fable 5.2
+// were read as app additions among 30 pages. For a "latest <family>" question
+// the code (chat-cards.js familyVersions) knows which pages name each member's
+// highest version: they become the plan's FIRST pages (its own, never an
+// addition read second), at most PLAN_FAMILY_PAGES_MAX, the plan held at
+// PLAN_MAX_PICKS (the app's own additions leave first, then the last picks).
+export const PLAN_FAMILY_PAGES_MAX = 3;
+export const FAMILY_WHY = (family, row) => `added: names ${family} ${row.name} ${row.v}, the highest ${row.name} version in the notes`.slice(0, PLAN_WHY_MAX_CHARS);
+export function withFamilyPages(parsed, cardsResult, families) {
+  if (!parsed || !parsed.ok || !Array.isArray(families) || !families.length) return parsed;
+  const cardMap = cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map();
+  const folded = cardsResult && cardsResult.foldedInto instanceof Map ? cardsResult.foldedInto : new Map();
+  const want = [];
+  for (const f of families) for (const row of f.rows || []) for (const p of row.paths || []) {
+    const cp = cardMap.has(p) ? p : folded.get(p);
+    if (cp && cardMap.has(cp) && !want.some((w) => w.path === cp)) want.push({ path: cp, why: FAMILY_WHY(f.family, row) });
+  }
+  const mine = want.slice(0, PLAN_FAMILY_PAGES_MAX);
+  if (!mine.length) return parsed;
+  const minePaths = new Set(mine.map((w) => w.path));
+  let chosen = [...mine, ...parsed.chosen.filter((c) => !minePaths.has(c.path))];
+  while (chosen.length > PLAN_MAX_PICKS) {
+    let k = -1;
+    for (let j = chosen.length - 1; j >= mine.length; j--) if (/^added: a source /.test(chosen[j].why || '')) { k = j; break; }
+    chosen.splice(k < 0 ? chosen.length - 1 : k, 1);
+  }
+  const paths = pathsOf(chosen, cardMap);
+  const own = new Set(pathsOf(mine, cardMap));
+  const extraPaths = (Array.isArray(parsed.extraPaths) ? parsed.extraPaths : []).filter((p) => !own.has(p) && paths.includes(p));
+  return { ...parsed, chosen, paths, extraPaths, family: mine.length };
+}
+
 /** At most this many pages for a fact question, and for how two things connect — fix round R2 (measured on run 2's real picks: 8 cut a bridge's one example page, 10 kept it). */
 export const PLAN_FACT_MAX_PICKS = 8;
 export const PLAN_BRIDGE_MAX_PICKS = 10;
@@ -678,7 +711,7 @@ export function fitPlanned(pages, paths, queryText, { contentBudget = SMALL_WIKI
   };
   const twoRounds = (list, room, alloc) => {
     const fair = list.length ? Math.floor(room / list.length) : 0;
-    const first = waterFill(list, room, alloc, (i) => Math.min(partNeed(i.content), fair));
+    const first = waterFill(list, room, alloc, (i) => partNeed(i.content));
     const second = waterFill(list, room - first, alloc, (i) => i.content.length - (alloc.get(i.path) || 0));
     return first + second;
   };

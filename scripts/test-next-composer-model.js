@@ -313,6 +313,8 @@ function scanTags(html) {
 const FN_NAMES = [
   'normalizeOfferable', 'offerableEntries', 'resolveChatModel',
   'isChatDefaultRow',
+  // fix round R4: the row recommended for Ask (its own suite: test-ask-r4.js)
+  'isRecommendedAskRow',
   'renderModelRowBodyHtml', 'renderModelOptionHtml', 'renderModelMenuHtml',
   // §13 — the WORKING SET. Pure, so the whole "which models does the composer
   // show by default" decision is executable offline with no DOM and no server.

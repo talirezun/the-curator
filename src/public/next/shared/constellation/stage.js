@@ -80,7 +80,7 @@ import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
 import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
-import { answerShape, degreePercentile, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
+import { answerShape, degreePercentile, centrePages, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
 import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
 import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, stateWords, onlyType, typesOn, typesOff, KIND_OF_TYPE, maskOf, bit, hasBit, kindCode, isFaint, PINNED, FAINT_ALPHA, scopeCounts, scopePages, LEGEND_LINE2, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
@@ -1381,10 +1381,13 @@ export async function mountStage(el, o) {
   let viaCapFor = null; let viaCap = Infinity;
   /** the p90 of the graph's link counts: a page above it is never a "via" (round V) */
   function viaDegreeCap() { if (viaCapFor !== D.adj) { viaCapFor = D.adj; viaCap = degreePercentile((D.adj || []).map((l) => (l ? l.length : 0))); } return viaCap; }
+  /** fix round R4: the brain's centre (a page linked by most of its domain's sources: the author's own page) is never a via */
+  let centreFor = null; let centre = new Set();
+  function centreSet() { if (centreFor !== D.adj) { centreFor = D.adj; centre = centrePages({ count: D.N || 0, kindOf: (g) => D.kind[g], neighbours: (g) => D.adj[g] || [], domOf: (g) => D.dom[g], titleOf: (g) => D.title[g] }); } return centre; }
   function recomputeShape() {
     const q = quotedGis();
     if (st.view === 'connect') shape = answerShape({ quoted: st.steps.map((s) => giOf(s)).filter((g) => g != null), neighbours: (g) => D.adj[g], isHub, isPath: true });
-    else shape = q.length ? answerShape({ quoted: q, neighbours: (g) => D.adj[g], isHub, viaMaxDegree: viaDegreeCap() }) : { edges: [], via: [], unlinked: [] };
+    else if (q.length) { const ctr = centreSet(); shape = answerShape({ quoted: q, neighbours: (g) => D.adj[g], isHub, viaMaxDegree: viaDegreeCap(), isCentre: (g) => ctr.has(g) }); } else shape = { edges: [], via: [], unlinked: [] };
     // unlinked: the caller's word wins (settle linked:false); else the graph's —
     // but never against the drawing (fix round B, B4): a quoted page a line of
     // the answer's shape reaches (a direct link, or a via page) does not
@@ -2167,6 +2170,9 @@ export async function mountStage(el, o) {
       // MAP-14: the Layers button NAMES the state in words ("Layers · Concepts only"), no number (layers.js stateWords)
       // (open: the pressed face, cst-tool-pressed — K styles it violet, never grey)
       button({ kind: 'secondary', size: 'sm', label: stateWords(layers, { hasOthers: hasOthers() }).button, attrs: { 'data-cst-act': 'layers', 'aria-expanded': String(panelOpen), 'aria-haspopup': 'dialog', 'aria-keyshortcuts': 'L' } }).replace('class="btn ', panelOpen ? 'class="btn cst-tool-pressed ' : 'class="btn ') +
+      // fix round R4: a state that is not Research is one press from it (the head line says the state; this is the way back)
+      (stateWords(layers, { hasOthers: hasOthers() }).key !== 'research'
+        ? button({ kind: 'quiet', size: 'sm', label: W.LAYER_STATE.toResearch, attrs: { 'data-cst-act': 'layers-research', title: W.LAYER_STATE.toResearchTip, 'aria-description': W.LAYER_STATE.toResearchTip } }) : '') +
       '<span class="cst-zoom">' + button({ kind: 'secondary', size: 'sm', label: '−', attrs: { 'data-cst-act': 'zoom-out', 'aria-label': W.NAV.zoomOut } }) + button({ kind: 'secondary', size: 'sm', label: '+', attrs: { 'data-cst-act': 'zoom-in', 'aria-label': W.NAV.zoomIn } }) + '</span>' +
       (count ? '<span class="cst-selwrap">' + count + '</span>' : '');
   }
@@ -2190,6 +2196,8 @@ export async function mountStage(el, o) {
     const b = e.target.closest('[data-cst-act]'); if (!b) return;
     const a = b.getAttribute('data-cst-act');
     if (a === 'layers') openPanel(!panelOpen);
+    // fix round R4: "Show Research" beside a non-Research Layers button — one press, kept as the person's choice (onLayersChange)
+    else if (a === 'layers-research') { applyLayers(RESEARCH, true); const lb = toolsEl.querySelector('[data-cst-act="layers"]'); if (lb) lb.focus({ preventScroll: true }); }
     else if (a === 'tool-clear') clearSel();
     else if ((a === 'zoom-in' || a === 'zoom-out') && G) zoomBy(a === 'zoom-in' ? -0.35 : 0.35);
   });

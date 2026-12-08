@@ -64,9 +64,9 @@ export function composer(over = {}) {
 
 /** The Ask again dialog's list builder (views/chat.js renderModelMenuHtml) with a stand-in row body. */
 export function modelMenuHtml(rows, opts) {
-  const list = new Function('escapeHtml', 'icon', 'modelRowBodyHtml', 'formatModelSummary', 'providerWord', 'isChatDefaultRow',
+  const list = new Function('escapeHtml', 'icon', 'modelRowBodyHtml', 'formatModelSummary', 'providerWord', 'isChatDefaultRow', 'isRecommendedAskRow',
     ['renderModelRowBodyHtml', 'renderModelOptionHtml', 'renderModelMenuHtml'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn renderModelMenuHtml;')(
-    esc, () => '<svg></svg>', () => '<span class="mr-body"></span>', () => '', (p) => p, () => false);
+    esc, () => '<svg></svg>', () => '<span class="mr-body"></span>', () => '', (p) => p, () => false, () => false);
   return list(rows, null, opts);
 }
 

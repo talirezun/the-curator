@@ -283,9 +283,9 @@ section('§4 ASK AGAIN is priced before it spends — per answer, on every row')
   ok(!/\/\s*1M|per million/i.test(c.reaskRowPriceText('gemini', OFFERABLE.gemini[0])), '★ never a $/1M rate alone');
   ok(c.reaskRowPriceText('gemini', { id: 'mystery', label: 'Mystery' }) === 'price not published', 'an unpriced model says so in words, never "$0"');
   // the dialog's REAL list builder draws it on every row in re-ask mode only
-  const list = new Function('escapeHtml', 'icon', 'modelRowBodyHtml', 'formatModelSummary', 'providerWord', 'isChatDefaultRow',
+  const list = new Function('escapeHtml', 'icon', 'modelRowBodyHtml', 'formatModelSummary', 'providerWord', 'isChatDefaultRow', 'isRecommendedAskRow',
     ['renderModelRowBodyHtml', 'renderModelOptionHtml', 'renderModelMenuHtml'].map((n) => extract(CHAT, n)).join('\n') + '\nreturn renderModelMenuHtml;')(
-    esc, () => '<svg></svg>', () => '<span class="mr-body"></span>', () => '', (p) => p, () => false);
+    esc, () => '<svg></svg>', () => '<span class="mr-body"></span>', () => '', (p) => p, () => false, () => false);
   const rows = OFFERABLE.gemini.map((entry) => ({ provider: 'gemini', entry }));
   const reask = list(rows, null, { starred: [], perAnswer: c.reaskRowPriceText });
   const pick = list(rows, null, { starred: [] });

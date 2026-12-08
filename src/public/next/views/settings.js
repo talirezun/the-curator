@@ -193,7 +193,7 @@ import { createLoadingGate, gatedLoader, settleGate } from '../shared/loading-ga
 import { formatUsdHonest } from '../shared/format-usd.js';
 // v3.72.1 — ONE price-per-1M formatter app-wide: the exact one Chat's model
 // menu uses. formatUsdHonest stays for amounts spent (it rounds to cents).
-import { formatPricePerM } from '../shared/model-row.js';
+import { formatPricePerM, RECOMMENDED_FOR_ASK } from '../shared/model-row.js';
 import { formatModelSummary } from '../shared/model-summary.js';
 // ── THE AI JOBS, AS DATA (v3.67.0) ────────────────────────────────────────
 // Block 2 ("Your AI model") derives its lede and its "Used by · N jobs" row
@@ -2739,14 +2739,42 @@ function planningRowHtml(k, pro) {
  * words the answer carries. Simple and Pro; '' for a stronger model.
  */
 const LIGHT_NOTE_WORDS = 'Answers are more accurate with a stronger model \u2014 choose one in Settings';
+/** Fix round R4 (owner decision 2026-12-08): the note names the model recommended for Ask (views/chat/answer-parts.js says the same). */
+const LIGHT_NOTE_RECOMMENDED = (label) => 'For the most accurate answers, choose ' + label + ' in Settings';
 function lightModelNoteHtml(k) {
   const c = chatStartFacts(k);
   if (!c || !c.model) return '';
   const pick = rememberedChatPick(k, readStoredChatPick());
   const model = pick ? pick.model : c.model;
+  const provider = pick ? pick.provider : c.provider;
   const light = k && Array.isArray(k.lightModels) ? k.lightModels : [];
   if (!light.includes(model)) return '';
-  return '<div data-stg-light-tier data-never-pro>' + kitNotice({ tone: 'info', title: LIGHT_NOTE_WORDS }) + '</div>';
+  const rec = recommendedAskOf(k, provider);
+  return '<div data-stg-light-tier data-never-pro>' + kitNotice({ tone: 'info', title: rec ? LIGHT_NOTE_RECOMMENDED(rec.label) : LIGHT_NOTE_WORDS }) + '</div>';
+}
+/** The model recommended for Ask on a keyed provider (GET api-keys `recommendedAsk`, llm.js RECOMMENDED_ASK_MODELS) → { provider, id, label, entry } | null. */
+function recommendedAskOf(k, provider) {
+  const r = k && k.recommendedAsk && typeof k.recommendedAsk === 'object' ? k.recommendedAsk : null;
+  const id = r && typeof r[provider] === 'string' ? r[provider] : '';
+  if (!id) return null;
+  const list = k && k.offerable && Array.isArray(k.offerable[provider]) ? k.offerable[provider] : [];
+  const entry = list.find((m) => m && m.id === id) || null;
+  return entry ? { provider, id, label: entry.label || id, entry } : null;
+}
+/**
+ * Fix round R4: Settings › Chat names the model RECOMMENDED for Ask on each keyed provider, with its price
+ * (a quiet tag row; Simple and Pro). It is shown, never chosen for the person: no stored pick or default changes.
+ */
+function recommendedAskRowsHtml(k) {
+  const rows = ['gemini', 'anthropic', 'openrouter'].map((p) => recommendedAskOf(k, p)).filter(Boolean);
+  return rows.map((r) => {
+    const price = formatModelPrice(r.entry.input, r.entry.output);
+    return '<div class="chat-start-row" data-stg-recommended-ask="' + escapeHtml(r.provider) + '" data-never-pro>' +
+      '<span class="chat-start-k"><span class="tx-badge tx-badge-neutral mr-badge">' + escapeHtml(RECOMMENDED_FOR_ASK) + '</span></span>' +
+      '<span class="chat-start-v">' + escapeHtml(r.label) +
+        '<small>' + escapeHtml((providerLabel(r.provider) || r.provider) + ' · ' + r.id + (price ? ' · ' + price + ' per 1M tokens' : '')) + '</small>' +
+      '</span></div>';
+  }).join('');
 }
 async function onPickPlanningModel(provider, model) {
   const token = myMountToken;
@@ -6898,6 +6926,7 @@ function renderChatBlock(k) {
           '</div>'
         : '') +
       // v4.6.0 (P5-D10): Chat's own typical range, the quiet line's figure.
+      (typeof recommendedAskRowsHtml === 'function' ? recommendedAskRowsHtml(k) : '') +
       ((typeof state !== 'undefined' && state && state.chatTypicalWords)
         ? '<p class="stg-typical" data-stg-chat-typical>' + escapeHtml(state.chatTypicalWords) + '</p>' : '') +
       '<p class="settings-block-footnote">New chats start on ' + escapeHtml(label) +

@@ -23,7 +23,7 @@
 // whose citation the final answer dropped is gone after `done`.
 
 import * as W from '../../shared/constellation/model.js';
-import { answerShape, degreePercentile } from '../../shared/constellation/shape.js';
+import { answerShape, degreePercentile, centrePages } from '../../shared/constellation/shape.js';
 
 /** The words — every one of them from shared/constellation/model.js, the ONE
  *  words file the stage reads too (integration, 2026-12-05). */
@@ -196,6 +196,20 @@ export function provisionalSources(text, readPages, render) {
  * quoted page has no "others" and is never unlinked.
  *   → Set of paths that are unlinked
  */
+const CENTRES = new WeakMap();
+/** The layout's centre pages (shape.js centrePages, by node id), memoised per layout object. */
+function centreOfLayout(layout, adj) {
+  if (CENTRES.has(layout)) return CENTRES.get(layout);
+  const kind = new Map(); const title = new Map(); let count = 0;
+  layout.nodes.forEach((nd, i) => {
+    if (!nd) return;
+    const k = Number.isInteger(nd.id) ? nd.id : i;
+    kind.set(k, nd.kind); title.set(k, W.nodeTitle(nd)); count = Math.max(count, k + 1);
+  });
+  const out = centrePages({ count, kindOf: (g) => kind.get(g), neighbours: (g) => adj.get(g) || [], titleOf: (g) => title.get(g) });
+  CENTRES.set(layout, out);
+  return out;
+}
 export function unlinkedPaths(paths, layout) {
   const out = new Set();
   const list = Array.isArray(paths) ? paths.filter((p) => typeof p === 'string') : [];
@@ -216,7 +230,9 @@ export function unlinkedPaths(paths, layout) {
   }
   const ids = list.map((p) => (id.has(p) ? id.get(p) : null));
   const q = [...new Set(ids.filter((v) => v !== null))];
-  const alone = new Set(q.length === 1 ? q : answerShape({ quoted: q, neighbours: (g) => adj.get(g) || [], isHub: (g) => hub.has(g), viaMaxDegree: degreePercentile(layout.nodes.map((nd, i) => (adj.get(nd && Number.isInteger(nd.id) ? nd.id : i) || []).length)) }).unlinked);
+  // fix round R4: the brain's centre (the author's own page) is never a via — the stage's rule (centreOfLayout)
+  const centre = centreOfLayout(layout, adj);
+  const alone = new Set(q.length === 1 ? q : answerShape({ quoted: q, neighbours: (g) => adj.get(g) || [], isHub: (g) => hub.has(g), viaMaxDegree: degreePercentile(layout.nodes.map((nd, i) => (adj.get(nd && Number.isInteger(nd.id) ? nd.id : i) || []).length)), isCentre: (g) => centre.has(g) }).unlinked);
   list.forEach((p, i) => { if (ids[i] !== null && alone.has(ids[i])) out.add(p); });
   return out;
 }
