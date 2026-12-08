@@ -135,8 +135,8 @@ const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
  *  answer's drops to ONE lowest brightness, both themes: FAINT_ALPHA (the
  *  Layers' faint, layers.js). The answer — its quoted pages, the via pages and
  *  every lit link, the read pages glinting, a pinned page (layers.js PINNED),
- *  a selected or hovered page and its links — stays at full strength, and the
- *  answer's links are drawn at full alpha. Titles of other pages are not drawn
+ *  a selected or hovered page and its links — stays as it is drawn (the
+ *  answer's links unchanged: their light measured 5–60× the rest's). Titles of other pages are not drawn
  *  (whatever the Titles layer says; the selection keeps its own), domain names
  *  sit at the floor. The web of links is drawn at the floor; Links · All on
  *  the dark stage at the floor TWICE (FAINT_ALPHA²): there light ADDS, and
@@ -912,8 +912,8 @@ export async function mountStage(el, o) {
     const litMat = new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
       vertexShader: 'attribute vec3 color; attribute float aT; attribute float aStart; attribute float aW; uniform float uTime; varying vec3 vC; varying float vT; varying float vP; varying float vW;\n' +
         'void main(){ vC = color; vT = aT; vW = aW; vP = aStart < 0.0 ? 1.0 : clamp((uTime - aStart) / 0.9, 0.0, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform float uFocus; varying vec3 vC; varying float vT; varying float vP; varying float vW;\n' +
-        'void main(){ if (vT > vP) discard; float head = smoothstep(vP - 0.12, vP, vT) * (1.0 - step(1.0, vP)); float a = mix(0.85, 1.0, uFocus) * vW + head * 0.8; ' +
+      fragmentShader: 'varying vec3 vC; varying float vT; varying float vP; varying float vW;\n' +
+        'void main(){ if (vT > vP) discard; float head = smoothstep(vP - 0.12, vP, vT) * (1.0 - step(1.0, vP)); float a = 0.85 * vW + head * 0.8; ' +
         // the light stage: the domain's colour with a little ink, more at the tracing head
         (LS ? 'vec3 c = mix(vC, vec3(' + LIGHT_STAGE_INK + '), 0.2 + 0.5 * head); gl_FragColor = vec4(c, min(a, 1.0)); }' : 'vec3 c = mix(vC, vec3(1.0), 0.25 + head); gl_FragColor = vec4(c * a, a); }') });
     let composer; let bloom;
