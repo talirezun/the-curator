@@ -430,14 +430,14 @@ for (const RULE of RULES) {
   // Snooze two: they leave the ◆ count, they stay visible.
   const it1 = by(/choices wait/);
   const it2 = by(/Skills old/);
-  const until = new Date(Date.parse('2026-12-08T09:00:00Z')).toISOString();
+  const until = new Date(NOW + 48 * 3600 * 1000).toISOString(); // derived from NOW, never a calendar date (a fixed date went stale on 2026-12-08)
   const items = [it1, it2].map((x) => ({ key: x.snoozeKey, until, fingerprint: RULE.fingerprintOf(HM.snoozeItemOf(x)), snoozedAt: ago(1) }));
   const s1 = HM.applySnooze(all, { rule: RULE, items, now: NOW });
   eq(s1.active.length, all.length - 2, 'two snoozed: the ◆ count drops by two');
   eq(s1.snoozed.length, 2, 'the two are kept, as snoozed');
   ok(s1.active[0].primary === true && s1.active.filter((x) => x.primary).length === 1, 'the first counted row keeps the one primary');
   const line = HM.snoozedLine(s1);
-  ok(line && line.count === 2 && /^2 snoozed · back (Mon|Tue|Wed) \d+ Dec$/.test(line.words) && /Early Computing · 3 choices · OpenCode · Skills old/.test(line.what), 'the line: "2 snoozed · back ‹day›" and what they are', line);
+  ok(line && line.count === 2 && line.words === '2 snoozed · back ' + HM.fmtBackDay(until) && /Early Computing · 3 choices · OpenCode · Skills old/.test(line.what), 'the line: "2 snoozed · back ‹day›" and what they are', line);
   eq(HM.homeSentence({ ...base, needsCount: s1.active.length }).split(' · ')[0], fmtN(s1.active.length) + ' things need you', 'the header counts the counted rows only');
   // The cards: a snoozed need leaves their ◆ too, said in grey.
   const cs = HM.homeCards({ ...base, snoozed: s1.snoozed });
@@ -470,7 +470,7 @@ for (const RULE of RULES) {
   // The drawer: each snoozed need with its day and Show again.
   const { snoozedDrawerBody } = await import('../src/public/next/views/home/page.js');
   const dr = snoozedDrawerBody(s1.snoozed, HM.fmtBackDay);
-  ok((dr.match(/data-hm-unsnooze=/g) || []).length === 2 && /Show again/.test(dr) && /back (Mon|Tue|Wed) \d+ Dec/.test(words(dr)), 'Show: the drawer lists both, each with its day and Show again');
+  ok((dr.match(/data-hm-unsnooze=/g) || []).length === 2 && /Show again/.test(dr) && words(dr).includes('back ' + HM.fmtBackDay(until)), 'Show: the drawer lists both, each with its day and Show again');
   // All snoozed: the clear line and the snoozed line, never a silent list.
   const onlyOpt = HM.homeNeeds({ domains: [DOMAINS[0]], now: NOW });
   const sAll = HM.applySnooze(onlyOpt, { rule: RULE, items: [{ key: onlyOpt[0].snoozeKey, until, fingerprint: RULE.fingerprintOf(HM.snoozeItemOf(onlyOpt[0])) }], now: NOW });
