@@ -337,14 +337,14 @@ function diffOf(a, b, R) {
 function analysePixels(frames, pressEpoch, geom, clickEpoch, rawPressEpoch = pressEpoch) {
   if (!frames.length || pressEpoch == null) return { err: 'no frames' };
   const decoded = frames.map((f) => ({ ts: f.ts, png: f.png, f: lumaOf(decodePng(f.png)) }));
-  // fix-r5: the OLD picture is the last frame produced before the press itself
-  // (the raw pointerdown: no frame before it can show the new view); every frame
-  // after the press is the arrival. Splitting at the latency-CORRECTED press put a
-  // view painted faster than the median latency (Team's brain under reduced
-  // motion: its one changed frame ~25 ms after the press, latency 28 ms) wholly
-  // "before" — "no frame after the press (3/0)" — and could take a frame already
-  // showing the new view as the old picture. Times stay measured from the corrected press (≥ 0).
-  const split = rawPressEpoch != null ? Math.min(rawPressEpoch, pressEpoch) : pressEpoch;
+  // The split is the latency-CORRECTED press (every timing below is measured from it).
+  // fix-r5: a view painted FASTER than the median screen latency (Team's brain under
+  // reduced motion: its one changed frame ~25 ms after the press, latency 28 ms) has
+  // no frame after the corrected press — "no frame after the press (3/0)". Only then
+  // the split falls back to the press itself (the raw pointerdown: no frame before it
+  // can show the new view); every other navigation is measured exactly as before.
+  let split = pressEpoch;
+  if (rawPressEpoch != null && !decoded.some((d) => d.ts >= pressEpoch)) split = Math.min(rawPressEpoch, pressEpoch);
   const before = decoded.filter((d) => d.ts < split);
   const after = decoded.filter((d) => d.ts >= split);
   if (!before.length || !after.length) return { err: 'no frame before or after the press (' + before.length + '/' + after.length + ')' };
