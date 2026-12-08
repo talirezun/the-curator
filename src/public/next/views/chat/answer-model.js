@@ -286,7 +286,8 @@ export function dateSelectedSentence(plan) {
   const what = d.kind === 'month' && typeof d.month === 'string' ? 'every source dated ' + monthWords(d.month)
     : d.kind === 'year' && typeof d.year === 'string' ? (n === 1 ? 'the source' : 'the ' + n + ' sources') + ' dated ' + d.year
     : (n === 1 ? 'the newest source' : 'the ' + n + ' newest sources');
-  if (!n) return 'The app found no source dated ' + (d.kind === 'month' ? monthWords(d.month) : d.year) + '.';
+  // a "latest N" ask with nothing dated has no period to name (it said "dated undefined")
+  if (!n) return d.kind === 'month' || d.kind === 'year' ? 'The app found no source dated ' + (d.kind === 'month' ? monthWords(d.month) : d.year) + '.' : 'The app found no source with a date.';
   return 'The app chose ' + what + ' by their own dates' + (n > 0 && d.kind === 'month' ? ' (' + n + ')' : '') + '; any other page was read for context.';
 }
 const MONTH_WORDS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];

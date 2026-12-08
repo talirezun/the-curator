@@ -1888,6 +1888,8 @@ export function plannedDateOf(card) {
   if (card.stated && card.stated.date) return { text: withDay(card.stated.date, 'stated by the source'), kind: 'stated' };
   if (card.own && card.own.date) return { text: withDay(card.own.date, "from the source's own text"), kind: 'text' };
   if (card.added && card.addedHow === 'ingest') return { text: `no date of its own; added to the person's notes ${humanDate(card.added)}`, kind: 'added' };
+  // a brain built elsewhere: the page's own frontmatter day (no log entry names it) — when it was added, never its date
+  if (card.added && card.addedHow === 'created') return { text: `no date of its own; added to the person's notes ${humanDate(card.added)} (by the page's created date — never call it the source's date)`, kind: 'added' };
   return { text: 'no date of its own (none recorded)', kind: 'none' };
 }
 /** The line under a page's file header: its date, or its article's date for a key-facts page; '' for an entity or concept page. */
@@ -1929,7 +1931,7 @@ export const DATE_CONTEXT_HEADER = '- Other pages opened for context only — ne
 // Pre-release (2026-12-08): a "latest N" ask with nothing dated said "dated undefined" (only month and year had a period).
 export const DATE_NONE_LINE = (sel) => (sel.kind === 'month' || sel.kind === 'year'
   ? `- The app found no source of the person's own dated ${sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year}`
-  : "- The app found no source of the person's own with a date (its own, or the day it was ingested)")
+  : "- The app found no source of the person's own with a date (its own, the day it was ingested, or the day its page was created)")
   + ': say so plainly; never present another page as one.';
 function dateSelectedList(sel, chosen, cards) {
   const inSel = new Set(sel.paths);

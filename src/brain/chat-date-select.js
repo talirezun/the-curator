@@ -161,12 +161,13 @@ export function isTopicLatestAsk(question) {
 }
 
 const DRAFT_RE = /\bdraft\b|\bnot\s+posted\b|\bunpublished\b/i;
-/** The date a card is SELECTED by: its own date (stated, else from its text), else the day it was ingested. */
+/** The date a card is SELECTED by: its own date (stated, else from its text), else the day it was ingested,
+ *  else — a page no log entry names (a brain built elsewhere) — its frontmatter's created/date day (chat-cards.js). */
 export function selectDateOf(card) {
   if (!card) return null;
   const own = card.stated && card.stated.date ? card.stated.date : card.own && card.own.date ? card.own.date : null;
   if (own) return own;
-  return card.added && card.addedHow === 'ingest' ? card.added : null;
+  return card.added && (card.addedHow === 'ingest' || card.addedHow === 'created') ? card.added : null;
 }
 
 /** The code's selection (see the header). Pure; deterministic (ties by path, code units). */

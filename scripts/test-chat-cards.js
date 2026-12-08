@@ -141,10 +141,13 @@ const score = (q) => { const t = new Set(tokenize(q)); return (p) => chat.__test
   const b2 = C.cardBlocks(R, 'enamel and fusing', { score: score('enamel and fusing'), readLastTime: new Set(['concepts/kiln.md']) });
   ok(b1.stable === b2.stable && b1.stable.length > 0, '★ the stable block is byte-identical across two questions and a follow-up');
   const srcLines = b1.stable.split('\n');
-  // own dates: a 11-30, c 05-14, b 04-23, d 2025-10, e 2025-09-01 (key facts); h ingested? no (created only) → last; glass myths (mcp) → last; f none → last; the chat after every source
+  // own dates: a 11-30, c 05-14, b 04-23, d 2025-10, e 2025-09-01 (key facts); h: no own date and NO log entry (created only) →
+  // placed by its created day AFTER every card with a date of its own or an ingest day (a brain built elsewhere, 2026-12-08;
+  // retired pin: "no date of its own and not ingested → last (by path)", which put h after Fusing and Glass Myths);
+  // glass myths (the log names it: mcp) → last; f none → last; the chat after every source
   const order = srcLines.map((l) => (/ · ([^·]+?) · /.exec(l) || [])[1]);
-  ok(srcLines.length === 9 && J(order) === J(['Annealing Kilns', 'Cullet Notes', 'Batch Recipes', 'Dichroic Coatings', 'Enamel Basics', 'Fusing', 'Glass Myths', 'Harbour Glass', 'Kiln Questions Answered']),
-    '★ every source card, newest first by its OWN date; no date of its own and not ingested → last (by path); the saved chat after every source', J(order));
+  ok(srcLines.length === 9 && J(order) === J(['Annealing Kilns', 'Cullet Notes', 'Batch Recipes', 'Dichroic Coatings', 'Enamel Basics', 'Harbour Glass', 'Fusing', 'Glass Myths', 'Kiln Questions Answered']),
+    '★ every source card, newest first by its OWN date; a page no log entry names by its created day after those; an agent\'s page or no day at all → last (by path); the saved chat after every source', J(order));
   ok(srcLines[srcLines.length - 1].includes('] chat · '), 'the saved chat answer is the last card');
   ok(b2.dynamic.startsWith(C.READ_LAST_TIME_LINE([card('concepts/kiln.md').id])), '★ "read last time" opens the question\'s block', b2.dynamic.split('\n')[0]);
   const ids = (text) => [...text.matchAll(/(?:^|\s)\[(\d+)\]/g)].map((m) => Number(m[1]));

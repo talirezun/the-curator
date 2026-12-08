@@ -26,7 +26,7 @@
  *
  * Card = { id, path, kind: 'S'|'chat'|'E'|'C', title, stated: { date, how }|null,
  *          own: { date, from, line }|null, dateKind: 'stated'|'text'|'added'|null,
- *          addedHow: 'ingest'|'other'|null,
+ *          addedHow: 'ingest'|'created'|'other'|null,
  *          sortKey: string, dateLine: string|null, added: string|null,
  *          series: string|null, authors: string[]|null, supplements: string[],
  *          aliases: string[], linkedFrom: string[], first: string,
@@ -44,7 +44,7 @@
  * Facts supplement as `stated D (key facts)` — else `date line: "…"` (the first
  * line of the head that holds a date, lines about the wiki itself skipped; the
  * MODEL judges it), `added D` (the first ingest/compile log entry, else
- * `created:`; never a publication date), `+N key facts` (supplements are folded
+ * `created:`, else `date:`; never a publication date), `+N key facts` (supplements are folded
  * into their article: no card of their own), and the first body line. An
  * ENTITY/CONCEPT card is short: kind, title, how many summaries link it.
  */
@@ -291,6 +291,22 @@ function authorsOf(text) {
   return m ? [m[1].trim(), m[2].trim()] : null;
 }
 
+/**
+ * The day a page entered its wiki, from its own frontmatter: `created:`, else
+ * `date:` (a brain built ELSEWHERE — Obsidian templates, another tool — often
+ * has only `date:`), a day with an optional time after it ("2024-03-05",
+ * "2024-03-05T10:23", "2024-03-05 10:23"). Never a publication date: a card
+ * calls it "added", the answer "added to the person's notes".
+ */
+export function wikiDayOf(frontmatter) {
+  for (const k of ['created', 'date']) {
+    const v = frontmatter && typeof frontmatter[k] === 'string' ? frontmatter[k].trim() : '';
+    const m = /^(\d{4}-\d{2}-\d{2})(?:$|[T ]\d{1,2}:\d{2})/.exec(v);
+    if (m) return m[1];
+  }
+  return null;
+}
+
 // Per-page facts, memoised by content (and the day: "after today" refusals move).
 const FACTS = new Map();   // path → { content, today, facts }
 const FACTS_MAX = 50_000;
@@ -301,7 +317,7 @@ function factsOf(p, today) {
   const isSummary = p.path.startsWith('summaries/');
   const facts = {
     title: cardTitleOf(p.path, frontmatter, body),
-    created: typeof frontmatter.created === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(frontmatter.created.trim()) ? frontmatter.created.trim() : null,
+    created: wikiDayOf(frontmatter),
     stated: isSummary ? statedOf(frontmatter, body, today) : null,
     dateLine: isSummary ? dateLineOf(body) : null,
     own: isSummary ? ownDateOf(body, today) : null,
@@ -433,6 +449,12 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
     // 2026-12-04 sat above the true newest articles. So only an ingest day
     // orders a card that has no date of its own; every other such card sorts last.
     const ingested = !!(log.get(p.path) && log.get(p.path).kind === 'ingest');
+    // A BRAIN BUILT ELSEWHERE (2026-12-08): a page with NO log entry at all (its
+    // log.md never named it — another tool or the person wrote it) is ordered by
+    // its frontmatter's `created:` / `date:` when it has no date of its own,
+    // AFTER every card with an own date or an ingest day (newestFirst's second
+    // tier), so "my latest N" still answers there; still "added", never its date.
+    // A page the log names (an agent's `compile`) keeps the rule above: last.
     if (folder === 'summaries') {
       const r = roleOf.get(p.path);
       const kind = r && r.role === 'saved-chat' ? 'chat' : 'S';
@@ -451,6 +473,7 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
       }
       const dateLine = stated || own ? null : f.dateLine;
       const ownDate = stated ? stated.date : own ? own.date : null;
+      const unlogged = !log.get(p.path) && supplements.every((x) => !log.get(x));
       // A page added with its companions takes the EARLIEST day any of them entered the wiki.
       let addedAll = added;
       for (const x of supplements) {
@@ -478,8 +501,9 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
       cards.set(p.path, { id, path: p.path, kind, title: f.title, stated: stated || null, own: own ? { date: own.date, from: own.from, line: own.line } : null,
         dateLine: dateLine || null, dateKind: stated ? 'stated' : own ? 'text' : addedAll ? 'added' : null,
         // fix round R2: how the page entered the wiki — an INGEST day is near when its source was written; an agent's or a saved chat's day is not
-        addedHow: addedAll ? (ingested ? 'ingest' : 'other') : null,
-        sortKey: cardSortKey(ownDate, ownDate || ingested ? addedAll : null), added: addedAll, series, authors,
+        // 'created': no log entry at all, ordered by its frontmatter day (a brain built elsewhere)
+        addedHow: addedAll ? (ingested ? 'ingest' : !ownDate && unlogged ? 'created' : 'other') : null,
+        sortKey: cardSortKey(ownDate, ownDate || ingested || unlogged ? addedAll : null), added: addedAll, series, authors,
         supplements: supplements.slice(), aliases: [], first: f.first, sources: 0, linkedFrom: [], full, short,
         // R4: a month-only own date, and the day the source's own text gives in that month (never on the planner's card)
         ...(ownDate && ownDate.length === 7 ? { dayInText: dayInTextOf(f.body, ownDate) || supFacts.map((sf) => dayInTextOf(sf.body, ownDate)).find(Boolean) || null } : {}) });
@@ -821,6 +845,8 @@ export function gapLines(cardsResult, { max = GAP_LINES_MAX } = {}) {
  */
 export const newestFirst = (a, b) => {
   const da = typeof a.sortKey === 'string' ? a.sortKey : '', db = typeof b.sortKey === 'string' ? b.sortKey : '';
+  // the own-date-first order: a card placed only by its frontmatter day (addedHow 'created') after every card with an own date or an ingest day
+  if (da && db) { const ta = a.addedHow === 'created' ? 1 : 0, tb = b.addedHow === 'created' ? 1 : 0; if (ta !== tb) return ta - tb; }
   if (da !== db) { if (!da) return 1; if (!db) return -1; return da < db ? 1 : -1; }
   return byCodeUnits(a.path, b.path);
 };
