@@ -7,6 +7,8 @@ import {
   readConversation,
   deleteConversation,
   citedPagesOnDisk,
+  normalizePlanRecord,
+  normalizePriced,
 } from '../brain/chat.js';
 import { assertKnownDomain, isDomainReadonly, listAllConversations, wikiPath } from '../brain/files.js';
 import { readdir } from 'fs/promises';
@@ -85,11 +87,34 @@ const CONVERSATION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
 // sentence, an abort, anything unrecognised — it is exactly the old scrubbed
 // text with no detail, so every deliberate refusal is byte-identical.
 function errorBody(err) {
+  return withSpent(errorBodyOf(err), err);
+}
+function errorBodyOf(err) {
   if (!isAbortError(err)) {
     const u = toUserError(err, { area: 'ai', surface: 'chat' });
     if (u) return u.detail ? u : { error: u.error, code: u.code };
   }
   return { error: scrubPaths(String((err && err.message) || 'Unexpected error')) };
+}
+
+/**
+ * PLAN, THEN READ (2026-12-08): a turn that failed AFTER step 1 (the planner
+ * call) completed was billed for it. sendMessage puts `err.spent = { plan:
+ * priced }` on that error (chat.js); it rides on the error body and the SSE
+ * error frame as `spent`, so the notice can say what step 1 cost. Absent when
+ * nothing was billed. Nothing is persisted (the throw rule is unchanged).
+ */
+function withSpent(body, err) {
+  const sp = err && err.spent && typeof err.spent === 'object' ? err.spent : null;
+  const plan = sp ? normalizePriced(sp.plan) : null;
+  return plan ? { ...body, spent: { plan } } : body;
+}
+
+/** The `plan` SSE frame, field by field (chat.js sendMessage's onPlan argument). */
+export function planFrame(p) {
+  const r = normalizePlanRecord(p) || { how: 'fallback', by: null, chosen: [], cardsShown: null, cardsTotal: null, failed: null, priced: null };
+  return { type: 'plan', how: r.how, by: r.by, chosen: r.chosen, failed: r.failed,
+    cardsShown: r.cardsShown, cardsTotal: r.cardsTotal, priced: r.priced };
 }
 
 function sendError(res, err) {
@@ -544,6 +569,13 @@ router.post('/:domain', async (req, res) => {
       // without one those keys are absent.
       onRead: wantsStream ? (pages, extra) => emit({ type: 'read', domain, pages: pages.filter((p) => typeof p === 'string'),
         ...(extra && extra.pinned === true ? { pinned: true, titleOnly: (extra.titleOnly || []).filter((p) => typeof p === 'string') } : {}) }) : undefined,
+      // PLAN, THEN READ (2026-12-08): two additive frames around step 1 (the
+      // planner call), SSE only. `planning` when it starts; `plan` when it
+      // returns — chosen pages and why, or the fallback and why it failed —
+      // BEFORE the `read` frame. Constructed field by field (the wire contract
+      // belongs to this file). A small wiki and a selection ask send neither.
+      onPlanning: wantsStream ? () => emit({ type: 'planning' }) : undefined,
+      onPlan: wantsStream ? (p) => emit(planFrame(p)) : undefined,
       ...(pinned ? { pinned } : {}),
     });
     // The client hung up while we were working. The turn still ran to
@@ -608,6 +640,7 @@ router.post('/:domain', async (req, res) => {
         type: 'error', message: b.error,
         ...(b.detail ? { detail: b.detail } : {}),
         ...(b.code ? { code: b.code } : {}),
+        ...(b.spent ? { spent: b.spent } : {}),
       });
     }
     // An abort with the connection still OPEN is not something this route can

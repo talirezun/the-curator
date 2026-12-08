@@ -48,6 +48,9 @@ import { briefAuthorityNote, composeContentIsData } from './context-framing.js';
 import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER } from './chat-pinned.js';
 import { isRecentAsk, recentCount, recentTopic, supplementParents, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER, buildSkim, SKIM_RESERVE_CHARS } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
+// PLAN, THEN READ (2026-12-08): the cards (step 1's input) and the planner call.
+import { loadCards, cardBlocks, PLAN_CARDS_BUDGET_CHARS } from './chat-cards.js';
+import { PLANNER_SYSTEM, PLAN_MAX_PICKS, PLAN_MAX_TOKENS, PLAN_FAILURES, PLAN_HOWS, buildPlannerPrompt, parsePlan, fitPlanned, needsPlanning } from './chat-plan.js';
 // The ONE rule for which page a cited string names — the browser's Sources
 // list imports the same file (shared/answer.js), so the two never disagree.
 import { resolveCitedPath, mdLinkRe, isSourceLabel, resolveLinkedReadPage } from '../public/next/shared/cited-path.js';
@@ -2691,7 +2694,7 @@ const isRate = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
  * A free record carries NO per-1M rates: a zero written where a price belongs
  * is the inert-budget-cap shape llm.js's FREE_MODELS docblock refuses.
  */
-function normalizePriced(p) {
+export function normalizePriced(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
   if (typeof p.at !== 'string' || !Number.isFinite(Date.parse(p.at))) return null;
   if (p.free === true) return { free: true, costUsd: 0, at: p.at };
@@ -2781,7 +2784,46 @@ function buildReadRecord(r) {
     catalogueBudget: CATALOGUE_BUDGET_CHARS,
   });
 }
-export const BUDGET_NOTABLE_REASONS = Object.freeze(['pivot', 'best', 'outranked', 'other', 'recent']);
+// 'recent' stays for reading answers written before plan-then-read (2026-12-08);
+// 'planned-not-sent': a page the planner chose was not sent at all.
+export const BUDGET_NOTABLE_REASONS = Object.freeze(['pivot', 'best', 'outranked', 'other', 'recent', 'planned-not-sent']);
+
+/**
+ * THE PLAN PART OF THE READ RECORD (plan, then read, 2026-12-08). A fresh
+ * allow-listed literal (it goes to disk and over the wire):
+ *   { how: 'planner'|'fallback'|'small-wiki', by: 'date'|'relevance'|null,
+ *     chosen: [{ path, why }] (≤ PLAN_MAX_PICKS, the planner's order),
+ *     cardsShown: { sources, other } | null, cardsTotal: int | null,
+ *     failed: null | 'provider'|'max-tokens'|'bad-reply'|'empty',
+ *     dropped: int, capped: int,
+ *     model: string|null, usage: {4 counts}|null, priced: priced|null }  ← step 1's own
+ * `failed` only with how 'fallback'; null otherwise.
+ */
+const PLAN_WHY_MAX = 120;
+export function normalizePlanRecord(p) {
+  if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+  if (!PLAN_HOWS.includes(p.how)) return null;
+  const n = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0);
+  const chosen = (Array.isArray(p.chosen) ? p.chosen : [])
+    .filter((c) => c && typeof c.path === 'string' && PAGE_PATH_RE.test(c.path))
+    .slice(0, PLAN_MAX_PICKS)
+    // eslint-disable-next-line no-control-regex
+    .map((c) => ({ path: c.path, why: typeof c.why === 'string' ? c.why.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, PLAN_WHY_MAX) : '' }));
+  const cs = p.cardsShown && typeof p.cardsShown === 'object' ? { sources: n(p.cardsShown.sources), other: n(p.cardsShown.other) } : null;
+  return {
+    how: p.how,
+    by: p.by === 'date' || p.by === 'relevance' ? p.by : null,
+    chosen,
+    cardsShown: cs,
+    cardsTotal: Number.isInteger(p.cardsTotal) && p.cardsTotal >= 0 ? p.cardsTotal : null,
+    failed: p.how === 'fallback' && PLAN_FAILURES.includes(p.failed) ? p.failed : null,
+    dropped: n(p.dropped),
+    capped: n(p.capped),
+    model: typeof p.model === 'string' && p.model && p.model.length <= 200 ? p.model : null,
+    usage: normalizeReportedUsage(p.usage),
+    priced: normalizePriced(p.priced),
+  };
+}
 export function normalizeReadRecord(r) {
   if (!r || typeof r !== 'object' || Array.isArray(r)) return null;
   const n = (v) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
@@ -2845,6 +2887,13 @@ export function normalizeReadRecord(r) {
   if (Object.prototype.hasOwnProperty.call(r, 'skimmed')) {
     const sk = n(r.skimmed);
     if (sk !== null) out.skimmed = sk;
+  }
+  // PLAN, THEN READ (2026-12-08), appended LAST and only when recorded: how
+  // the pages were chosen (normalizePlanRecord). Absent on a selection ask and
+  // on every answer written before.
+  if (Object.prototype.hasOwnProperty.call(r, 'plan')) {
+    const pl = normalizePlanRecord(r.plan);
+    if (pl) out.plan = pl;
   }
   if (out.intent === null || out.pages === null || out.pageChars === null || !out.pageBudget
     || out.cataloguePages === null || out.catalogueChars === null || !out.catalogueBudget) return null;
