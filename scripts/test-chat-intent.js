@@ -112,7 +112,9 @@ for (const q of [
 // ('enumerate') is retired by name; the point it made — "most" is not
 // analytical — still holds without the recency check:
 eq(detectQueryIntentWithoutRecency('list the most recent articles'), 'enumerate', 'not-analytical (without the recent intent): "list the most recent articles"');
-eq(detectQueryIntent('list the most recent articles'), 'recent', 'the same ask is the RECENT intent');
+// 2026-12-08 (plan, then read): the recent intent is retired; "the same ask is
+// the RECENT intent" is retired by name — it is an enumeration again.
+eq(detectQueryIntent('list the most recent articles'), 'enumerate', 'the same ask is an enumeration again (the recent intent is retired)');
 
 // ── 4d. Audit edge #1: enumerate words buried in pasted content don't hijack ─
 section('4d. detectQueryIntent — classifies the ASK, not buried pasted content');

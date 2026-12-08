@@ -11,6 +11,9 @@ import { readHealthSummaries, forgetHealthSummary, renameHealthSummary } from '.
 import { removeLayoutCache } from '../brain/constellation-cache.js';
 import { getDomainsDir } from '../brain/config.js';
 import { classifyFolderError } from '../brain/folder-access.js';
+// Ask's plan-then-read (2026-12-08): does an unpinned ask on this domain make
+// two priced calls (choose pages, then answer) or one (a small wiki)?
+import { domainNeedsPlanning } from '../brain/chat-cards.js';
 
 const router = Router();
 
@@ -108,7 +111,7 @@ router.get('/stats', async (req, res) => {
     for (let i = 0; i < domains.length; i++) {
       const s = statsList[i];
       if (s && typeof s === 'object') {
-        statsList[i] = { ...s, identitySlot: identity[domains[i]] ?? null, health: health[domains[i]] || null };
+        statsList[i] = { ...s, identitySlot: identity[domains[i]] ?? null, health: health[domains[i]] || null, planned: await domainNeedsPlanning(domains[i]) };
       }
     }
     res.json({ domains: statsList, readonlyDomains, identity });
@@ -141,7 +144,7 @@ router.get('/:domain/stats', async (req, res) => {
     // did, or the patched row would lose its colour.
     const identity = await identityMap(domains);
     const health = await readHealthSummaries([domain]);
-    res.json({ ...stats, identitySlot: identity[domain] ?? null, health: health[domain] || null });
+    res.json({ ...stats, identitySlot: identity[domain] ?? null, health: health[domain] || null, planned: await domainNeedsPlanning(domain) });
   } catch (err) {
     const status = err.message.includes('not found') ? 404 : 500;
     res.status(status).json({ error: err.message });

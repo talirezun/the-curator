@@ -20,7 +20,10 @@
  *      and the record says the same number.
  *   §6 END TO END (the REAL router + sendMessage, provider faked): the done
  *      frame and the conversation on disk carry the same read.leftOut and
- *      readTitles; one provider call per send.
+ *      readTitles. PLAN, THEN READ (2026-12-08): "★ one provider call per send"
+ *      is retired by name — zzbig is past the answer's budget, so the send asks
+ *      the planner first; the harness's plain-text answer is not a plan, so the
+ *      keyword retrieval answers (the fallback) and leftOut keeps its meaning.
  *   §7 buildAssistantMessage / buildReadTitles: titles only for read paths,
  *      absent when not passed (an older call site is byte-identical).
  *
@@ -222,14 +225,15 @@ section('§5 the history cap');
 }
 
 // ── §6 ───────────────────────────────────────────────────────────────────
-section('§6 end to end: the done frame, the disk, one call');
+section('§6 end to end: the done frame, the disk; the planner\'s unreadable reply falls back');
 {
   ok(!!notableQ, 'PRECONDITION: a notable question');
   if (notableQ) {
     const before = H.calls.length;
     const s = await H.sse('zzbig', { message: notableQ.q });
     const done = s.frames.find((f) => f.type === 'done');
-    ok(H.calls.length === before + 1, '★ one provider call per send', H.calls.length - before);
+    ok(H.calls.length === before + 2, '★ two provider calls: the planner (its reply unreadable), then the answer', H.calls.length - before);
+    ok(done && done.read && done.read.plan && done.read.plan.how === 'fallback' && done.read.plan.failed === 'bad-reply', 'the record says the keyword retrieval answered, and why', done && JSON.stringify(done.read && done.read.plan));
     ok(done && done.read && done.read.leftOut.length > 0 && done.read.leftOutCount >= done.read.leftOut.length, '★ done carries read.leftOut / leftOutCount', done && JSON.stringify(done.read));
     const readFrame = s.frames.find((f) => f.type === 'read');
     const readPaths = (readFrame && (readFrame.paths || readFrame.readPaths)) || [];
