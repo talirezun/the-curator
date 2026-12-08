@@ -271,7 +271,8 @@
 .cst-card[hidden] { display: none; }
 .cst-card p { margin: 0 0 var(--space-1); }
 .cst-card-title { display: flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); }
-.cst-card-meta { color: var(--cst-ink-2); }
+/* the type is the kit's tag (shared/page-kind.js, the app's type dot); the facts sit beside it on one wrapping line */
+.cst-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--cst-ink-2); }
 .cst-card-path { color: var(--cst-ink-3); font-family: var(--font-mono); font-size: var(--text-xs); overflow-wrap: anywhere; }
 .cst-card p.cst-card-path { margin-bottom: var(--space-3); }
 .cst-flat .cst-flat-far { stroke: var(--cst-ink-2); stroke-opacity: 0.7; stroke-width: 1.2; stroke-dasharray: 3 3; }
@@ -341,7 +342,7 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-pcard[hidden] { display: none; }
 .cst-pcard p { margin: 0 0 var(--space-1); }
 .cst-pcard-title { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
-.cst-pcard-meta { color: var(--cst-ink-2); }
+.cst-pcard-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); color: var(--cst-ink-2); }
 .cst-pcard-line { color: var(--cst-ink-2); }
 .cst-pcard-lit, .cst-pcard-note { color: var(--cst-ink-3); }
 .cst-pcard p.cst-pcard-note { margin: var(--space-2) 0 0; }
@@ -490,14 +491,11 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 .cst-ly-row[data-cst-row="links"] [data-kit-seg][aria-checked="true"] { background: var(--cst-violet-face); color: var(--ink-0); box-shadow: inset 0 -2px 0 var(--violet-300); }
 .cst-ly-recent [data-kit-seg][aria-checked="true"] { background: var(--cst-violet-face); color: var(--ink-0); }
 /* "Only" (MAP-16): a real button, Tab-reachable at all times, SHOWN on hover, on keyboard focus anywhere in the row, and where there is no hover */
+/* "Only" is the kit's secondary sm button (pre-release consistency pass); only its place and its reveal are the panel's */
 .cst-ly-only {
-  margin-left: var(--space-3); height: 20px; padding: 0 var(--space-3); border-radius: var(--radius-sm);
-  border: 1px solid var(--violet-300); background: color-mix(in srgb, var(--violet-500) 18%, transparent); color: var(--ink-0);
-  font: var(--weight-medium) var(--text-xs)/1 var(--font-sans); cursor: pointer; opacity: 0;
+  margin-left: var(--space-3); opacity: 0;
 }
 .cst-ly-row:hover .cst-ly-only, .cst-ly-row:has(:focus-visible) .cst-ly-only, .cst-ly-only:focus-visible { opacity: 1; }
-.cst-ly-only:hover { background: color-mix(in srgb, var(--violet-500) 36%, transparent); }
-.cst-ly-only:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 @media (hover: none) { .cst-ly-only { opacity: 1; } }
 .cst-ly-row:has(:focus-visible) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--violet-300) 45%, transparent); border-radius: var(--radius-sm); }
 /* a tip near the foot opens UPWARD so it never leaves the scrolling body */
@@ -648,7 +646,5 @@ span.cst-crumb { color: var(--cst-ink); font-weight: var(--weight-semibold); }
 /* LM-6: the legend's via glyph is the domain colour, as the via pages are on the light map */
 [data-theme="light"] .cst-lg-via { background: var(--cst-c, var(--cst-line)); }
 /* "Only" on a white panel: the accent's own text ink on its tint (white on a pale violet would vanish) */
-[data-theme="light"] .cst-ly-only { color: var(--accent-text); }
-[data-theme="light"] .cst-ly-only:hover { color: var(--accent-text); }
 /* a faint page's legend glyph on the light stage: the faint dot's own ink (its colour deepened halfway toward the ink, LIGHT_STAGE_FAINT_INK) */
 [data-theme="light"] .cst-lg-faint { background: color-mix(in srgb, var(--cst-c, var(--cst-ink-2)) 50%, var(--cst-deep)); }

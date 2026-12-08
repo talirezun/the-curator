@@ -122,7 +122,10 @@ function typeRow(typeKey, on, counts, pro) {
   const kind = KIND_OF_TYPE[typeKey];
   return row(typeKey, {
     on: on[typeKey], pro, count: plain((counts.types || {})[kind]),
-    only: '<button type="button" class="cst-ly-only" data-cst-only="' + kind + '" aria-label="' + esc(W.onlyLabel(kind)) + '" title="' + esc(W.onlyLabel(kind)) + '">' + esc(W.LAYER_PANEL.only) + '</button>',
+    // pre-release consistency pass (owner 2026-12-08): the kit's secondary button (its own face, as the count chips
+    // beside it), not a hand-drawn violet one; revealed on the row's hover or focus by cst-ly-only
+    only: withTitle(button({ kind: 'secondary', size: 'sm', label: W.LAYER_PANEL.only, attrs: { 'data-cst-only': kind, 'aria-label': W.onlyLabel(kind) } })
+      .replace('class="btn ', 'class="btn cst-ly-only '), W.onlyLabel(kind)),
   });
 }
 

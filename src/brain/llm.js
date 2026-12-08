@@ -1868,7 +1868,8 @@ export function planningModelFor(provider, pick = undefined) {
  * GRACEFUL DEGRADATION: a light answer model must still answer ACCURATELY, only
  * less fully. For an answer on one of these models the planned answer is told
  * to state only what its pages support and keep it concise, and the answer
- * shows one quiet line, "Answers are more accurate with a stronger model — choose one in Settings"
+ * shows one quiet line, "A stronger model answers more accurately — choose one for Ask"
+ * (pre-release 2026-12-08: the words name Ask, where the model is chosen)
  * (Simple and Pro; never under a stronger model). ONE LIST, here beside the
  * registry: measured light — run 3 (31 questions, the Lite default): answers
  * one figure short on 11 questions where gemini-3.7-flash answered in full.

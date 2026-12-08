@@ -208,8 +208,8 @@ try {
     if (t === 'providers') step('Simple · AI model & keys › Chat: "Pages chosen by Flash 3.7", no listbox', /Pages chosen by Flash 3\.7/.test(await text())
       && await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-planning-pick]')));
     // owner decision 2026-12-08: a light answer model (the Lite default) shows ONE info note beside it — never amber
-    if (t === 'providers') step('Simple · Chat: the light model carries the info note "Answers are more accurate with a stronger model — choose one in Settings"',
-      await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /Answers are more accurate with a stronger model — choose one in Settings/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }));
+    if (t === 'providers') step('Simple · Chat: the light model carries the info note "A stronger model answers more accurately — choose one for Ask"',
+      await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /A stronger model answers more accurately — choose one for Ask/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }));
     step('Simple · ' + t + ': the quiet line names what Pro adds, with Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet [data-stg-act="pro-on"]')));
     await shot('simple-' + t + '-1440-dark');
   }

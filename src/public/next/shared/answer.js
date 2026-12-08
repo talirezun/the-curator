@@ -49,6 +49,7 @@
 // chip, shared with the reader). Both linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
 import { table } from './table.js';
+import { pageKindTag } from './page-kind.js';
 import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel, cleanPageTitle, slugTitle, keyFactsParent } from './cited-path.js';
 
 // Page type from the path's first segment — the same rule views/chat.js's
@@ -243,7 +244,7 @@ export function sourceByNumber(sources, n) {
 // 'other' reads "wiki page": it was "page", which made a screen reader say
 // "page page" for a source outside the three folders.
 const TYPE_WORD = Object.assign(Object.create(null), { entity: 'entity', concept: 'concept', summary: 'summary', other: 'wiki' });
-// Pro's "kind" column (ASK-4): plain words, never pills.
+// Pro's "kind" column (ASK-4): plain words, never pills — drawn as the kit's neutral kind tag (pageKindTag).
 const KIND_COLUMN_WORD = Object.assign(Object.create(null), { entity: 'entity', concept: 'concept', summary: 'summary', other: 'page' });
 
 // The Sources block. Every string that came from a page or a model goes
@@ -365,7 +366,9 @@ export function sourcesHtml(sources, mentions, opts) {
             '<span class="answer-src-note-t">' + escHtml(x.text) + '</span></span>').join('') + '</span>' : '') +
         '</span>' },
     };
-    if (detail) cells.kind = { html: '<span class="answer-src-kind">' + escHtml(KIND_COLUMN_WORD[type]) + '</span>' };
+    // pre-release consistency pass (owner 2026-12-08): the word is the kit's KIND tag with the app's page-type dot
+    // (shared/page-kind.js) — the same tag the map's cards and the read drawer show; never a pill or a chip
+    if (detail) cells.kind = { html: '<span class="answer-src-kind">' + pageKindTag(KIND_COLUMN_WORD[type]) + '</span>' };
     if (links) {
       const v = linksMap.get(s.path);
       cells.links = Number.isInteger(v) && v >= 0 ? v : { text: '—' };

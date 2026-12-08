@@ -92,6 +92,7 @@ import { IDENTITY_PALETTE } from '../identity-palette.js';
 import { button, iconButton } from '../button.js';
 import { markerShape } from '../status.js';
 import { icon } from '../icons.js';
+import { pageKindTag, pageKindIcon } from '../page-kind.js';
 
 const API = '/api/constellation';
 const WORLD = 1000;            // the whole brain fits a sphere of this radius
@@ -1602,9 +1603,10 @@ export async function mountStage(el, o) {
     const li = g != null && D.linksIn && D.linksIn[g] >= 0 ? D.linksIn[g] : null;
     const d = domainOf(b._ref.domain);
     cardEl.innerHTML = '<p class="cst-card-title"><i class="cst-lg-badge" style="--cst-c:' + (d ? d.hex : '#A8A8BC') + '">' + esc(b.dataset.n) + '</i>' + esc(title) + '</p>' +
-      '<p class="cst-card-meta">' + esc(W.cardMeta({ kind, linksIn: li })) + '</p>' +
+      // the page's type is the app's kit tag with its type dot (shared/page-kind.js), the words "linked from N pages" after it
+      '<p class="cst-card-meta">' + pageKindTag(kind) + (Number.isInteger(li) && li >= 0 ? '<span>' + esc(W.linkedFrom(li)) + '</span>' : '') + '</p>' +
       '<p class="cst-card-path">' + esc(b._ref.path) + '</p>' +
-      button({ kind: 'secondary', size: 'sm', icon: 'page', label: W.BUTTONS.open, attrs: { 'data-cst-act': 'card-open' } });
+      button({ kind: 'secondary', size: 'sm', icon: pageKindIcon(kind), label: W.BUTTONS.open, attrs: { 'data-cst-act': 'card-open' } });
     cardEl.setAttribute('aria-label', title);
     cardEl.hidden = false;
     cardFor = b;
@@ -1890,11 +1892,11 @@ export async function mountStage(el, o) {
     const li = D.linksIn && D.linksIn[g] >= 0 ? D.linksIn[g] : null;
     const fl = nav.firstLines.get(refKey(ref.domain, ref.path));
     let h = '<p class="cst-pcard-title" style="--cst-c:' + d.hex + '">' + esc(shownTitle(g)) + '</p>' +
-      '<p class="cst-pcard-meta">' + esc(W.cardFacts({ domain: d.label, kind: D.kind[g], linksIn: li })) + '</p>' +
+      '<p class="cst-pcard-meta"><span>' + esc(d.label) + '</span>' + pageKindTag(D.kind[g]) + (Number.isInteger(li) && li >= 0 ? '<span>' + esc(W.linkedFrom(li)) + '</span>' : '') + '</p>' +
       '<p class="cst-pcard-line">' + (fl === undefined ? '…' : esc(fl || W.NAV.noText)) + '</p>';
     if (!withActions) return h;
     h += '<p class="cst-pcard-lit">' + esc(W.linkedLit(nav.nbrs.length)) + '</p><div class="cst-pcard-acts">' +
-      button({ kind: 'secondary', size: 'sm', icon: 'page', label: W.NAV.open, attrs: { 'data-cst-act': 'sel-open' } });
+      button({ kind: 'secondary', size: 'sm', icon: pageKindIcon(D.kind[g]), label: W.NAV.open, attrs: { 'data-cst-act': 'sel-open' } });
     // owner Q1 (2026-12-06): FREE — it makes the selection this one page and
     // hands the composer to the host; the composer's button is the ONE priced one
     if (typeof opts.onAskPage === 'function') {

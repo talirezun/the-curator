@@ -154,7 +154,7 @@ section('4. sourcesHtml — the ONE Sources list (Ask redesign: one-line kit tab
   ], [], { detail: true });
   ok(!/<script|<img/i.test(evil) && !liveAttr(evil), 'hostile titles/paths/types/numbers emit no live tag or attribute');
   ok(evil.includes('&lt;script&gt;'), '…a hostile title is shown as escaped text, not dropped');
-  ok(/data-src-row="2"[\s\S]*?answer-src-kind">page</.test(evil), 'an unknown or prototype-named type falls back to `other` ("page")');
+  ok(/data-src-row="2"[\s\S]*?answer-src-kind"><span class="kit-tag">page</.test(evil), 'an unknown or prototype-named type falls back to `other` ("page")');
   ok(/data-src-row="0"/.test(evil) && !/data-src-row="3"/.test(evil), 'a non-integer number is replaced, never interpolated');
   ok(realTags(evil).every((t) => !/data-src-row="[^"]*[^0-9"]/.test(t)), 'every data-src-row is digits only');
 }
