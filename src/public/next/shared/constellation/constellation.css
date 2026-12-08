@@ -11,6 +11,8 @@
    a number ON a domain colour is --cst-on-c. The chrome buttons are the kit's. */
 
 .cst {
+  /* the answer focus's one lowest brightness: layers.js FAINT_ALPHA (stage.js sets it on the root from that constant) */
+  --cst-floor: 0.15;
   --cst-ink: var(--ink-50);
   --cst-ink-2: var(--ink-200);
   --cst-ink-3: var(--ink-300);
