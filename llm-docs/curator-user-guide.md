@@ -546,8 +546,6 @@ Chat adapts its shape to your question: a decision question gets a direct recomm
 
 **What was read for this answer (Pro).** Chat does not send the whole wiki. It picks the best-matching pages within fixed budgets: up to 50 pages and 60,000 characters of page text, plus a catalogue of the domain's other titles of up to 12,000 characters. The Pro table, measured when the answer was written, lists: Page text (asked as a list, a decision or an explanation) with pages, characters and percent of 60,000; the Catalogue of titles against 12,000; and, when present, Project context and Conversation so far (no budget of their own). Figures are characters, not tokens. An answer from before v4.5.0 shows no table. When the budget left out a page that matched better than one that was read, was the best match, or is the page the question names, BOTH modes show the notice "A matching page did not fit this answer"; a left-out page that ranked no higher than every page read is said only in Pro's table, as "some matches did not fit".
 
-**Plan, then read.** On a big wiki Ask makes two AI calls: one chooses the pages, one answers. The Ask price and the cost line show both ("choosing pages $x · answer $y"); the drawer says how pages were chosen; a failed choice says so.
-
 A shortcut: in **Domains**, the **Ask this domain** button drops you into Chat already scoped to that domain. If you have no domains yet, Chat offers a **Go to Domains** button.
 
 ## What is the Map beside Ask?
