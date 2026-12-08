@@ -19,6 +19,8 @@
 //                the map ✓", aria-pressed="true")
 //       mapFull  true: the button opens the map full screen ("… ⤢", phone)
 //       costHtml TRUSTED: the cost figure (G's), '' when none
+//       costParts  text: "choosing pages $0.005 · answer $0.008" when the answer
+//                chose its pages first (plan, then read), else ''
 //       answeredBy Simple: the answering model when it is not the quiet
 //                line's ("answered by …"), else ''
 //       failed   true: a failed turn — Ask again only, no cost
@@ -37,7 +39,8 @@ import { stackBar } from '../../shared/viz.js';
 import { drawerSection, drawerNote } from '../../shared/drawer.js';
 import { ICON_NAMES } from '../../shared/icons.js';
 import { fmtCount } from '../../shared/format.js';
-import { readRowTitle, leftOutLine, secondsWords, DRAWER_FIRST } from './answer-model.js';
+import { notice } from '../../shared/notice.js';
+import { readRowTitle, leftOutLine, secondsWords, planOf, fallbackSentence, DRAWER_FIRST } from './answer-model.js';
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -67,6 +70,19 @@ export function readRowHtml(model, o) {
   '</div>';
 }
 
+/**
+ * A fallback's one sentence, under the answer in BOTH modes (an outcome, never
+ * behind a control): "Pages were chosen by matching words — choosing pages from
+ * the wiki's cards failed (the reply could not be read)." '' for every other
+ * answer.
+ */
+export function planNoticeHtml(message) {
+  const plan = planOf(message);
+  if (!plan || plan.how !== 'fallback') return '';
+  return '<div class="answer-plan-notice" data-plan-notice data-never-pro>' +
+    notice({ tone: 'info', title: 'Pages were chosen by matching words', line: fallbackSentence(plan.failed) }) + '</div>';
+}
+
 /** The map's icon once the set has one (G may add it); none until then. */
 const MAP_ICON = ICON_NAMES.indexOf('map') !== -1 ? 'map' : undefined;
 
@@ -94,7 +110,10 @@ export function answerActionsHtml(o) {
   }
   let cost = '';
   if (!failed && typeof x.costHtml === 'string' && x.costHtml) {
-    const fig = '<span class="answer-cost-fig" data-never-pro>' + x.costHtml + '</span>';
+    // plan, then read: the total, then its two parts, in BOTH modes (never Pro-only)
+    const fig = '<span class="answer-cost-fig" data-never-pro>' + x.costHtml + '</span>' +
+      (typeof x.costParts === 'string' && x.costParts
+        ? '<span class="answer-cost-parts" data-never-pro> (' + escapeHtml(x.costParts) + ')</span>' : '');
     if (x.pro) {
       const meta = [typeof x.modelLabel === 'string' ? x.modelLabel : '', secondsWords(x.elapsedMs)].filter(Boolean)
         .map((t) => escapeHtml(t) + '<span class="answer-sep" aria-hidden="true"> · </span>').join('');
@@ -140,6 +159,27 @@ export function readDrawerBodyHtml(model, o) {
   if (!model) return '';
   const x = o || {};
   let html = '';
+  // HOW THE PAGES WERE CHOSEN (plan, then read): first, because it is what the
+  // other sections are the result of. The counts are the record's own; a
+  // fallback's reason and a chosen page that was not sent are outcomes — the
+  // same in Simple and Pro, never behind a control.
+  const hc = model.howChosen;
+  if (hc) {
+    const rows = hc.rows.map((r, k) => row({
+      id: 'rd-pl-' + k, title: r.title,
+      meta: (r.notSent ? 'not sent, no room — ' : '') + (r.why || ''),
+      wrapMeta: true, opens: true, quiet: true,
+    })).join('');
+    html += drawerSection({
+      label: 'How the pages were chosen', id: 'answer-rd-chosen',
+      body: '<div class="answer-rd-chosen" data-how="' + escapeHtml(hc.how) + '" data-never-pro>' +
+        '<p class="answer-rd-how">' + escapeHtml(hc.title) + '</p>' +
+        (hc.headline ? drawerNote(hc.headline) : '') +
+        (hc.sentence ? '<p class="kit-drawer-note answer-rd-fallback" role="note">' + escapeHtml(hc.sentence) + '</p>' : '') +
+        (rows ? '<div class="answer-rd-rows">' + rows + '</div>' : '') +
+        '</div>',
+    });
+  }
   if (model.bars.length) {
     html += drawerSection({ label: 'What the AI was given', body: '<div class="answer-rd-bars">' + model.bars.map(barHtml).join('') + '</div>' });
   }
@@ -185,7 +225,9 @@ export function readDrawerBodyHtml(model, o) {
   html += drawerSection({
     label: 'Cost',
     body: '<p class="answer-rd-cost">' + fig + (rest ? ' · ' + rest : '') + '</p>' +
-      (x.pro && (c.tokens || c.rates) ? '<p class="answer-rd-tokens">' + escapeHtml([c.tokens, c.rates].filter(Boolean).join(' · ')) + '</p>' : ''),
+      (c.parts ? '<p class="answer-rd-cost-parts" data-never-pro>' + escapeHtml(c.parts) + '</p>' : '') +
+      (x.pro && (c.planTokens || c.tokens || c.rates)
+        ? '<p class="answer-rd-tokens">' + escapeHtml([c.planTokens, c.planTokens ? c.answerTokens : c.tokens, c.rates].filter(Boolean).join(' · ')) + '</p>' : ''),
   });
   return html;
 }

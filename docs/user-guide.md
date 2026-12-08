@@ -4124,6 +4124,28 @@ Simple and Pro. The full story — why the cost is a range, what is written, and
 same conversation twice is refused — is in [Saving a conversation to your
 wiki](#saving-a-conversation-to-your-wiki--save-to-wiki) below.
 
+### How Ask chooses the pages on a large wiki
+
+When a wiki is too big to read whole (more than 50 pages, or more than 60,000 characters of page
+text), an Ask makes **two AI calls** instead of one. The first **chooses the pages to read**: it is
+shown one short card for every page (its title, the date the source itself states, how it was
+added) and returns the few pages that answer your question, each with a short reason. The second
+reads those pages and answers. A small wiki, and an Ask about pages you selected on the map, make
+one call, as before.
+
+- The **Ask** button's price is both calls, as one range, and its tooltip says it includes choosing
+  the pages. While the first call runs the thread says **Choosing pages…**; then it reads and
+  answers as usual, and the map lights the chosen pages.
+- The answer's cost is the total and its two parts, in Simple and Pro alike: *Cost $0.0018
+  (choosing pages $0.0009 · answer $0.0009)*. Pro adds the tokens of each step in the drawer.
+- Open the row under Sources to see **How the pages were chosen**: how many pages were chosen out of
+  how many cards, each chosen page in order with its reason, and how many were read whole or in
+  part. A chosen page that did not fit is said ("not sent, no room").
+- If the first call fails or its reply cannot be used, the answer says so in plain words ("Pages
+  were chosen by matching words — choosing pages from the wiki's cards failed (the reply could not
+  be read).") and falls back to the older word-matching, never to an answer from no pages. A first
+  call that was billed is still in the cost. **Ask again** runs both steps again and prices both.
+
 ### What was read for this answer *(Pro)*
 
 Chat does not send your whole wiki. It picks the pages that best match your question, within

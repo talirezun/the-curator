@@ -67,6 +67,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { progressRingHtml } from '../src/public/next/shared/progress-ring.js';
+import { PLAN_WORDS } from '../src/public/next/views/chat/model.js';
 // v4.5.0 (CONTRACT-chat-v4): the thread paint's new collaborators, REAL. The
 // reasoning stream is PRO detail, so this suite (whose subject it is) runs
 // Pro by default; §0b pins that Simple never draws it.
@@ -265,6 +266,7 @@ function makeSandbox(opts = {}) {
     `let sendAbort = ${JSON.stringify(opts.abort === undefined
       ? { mountToken: 1, domain: 'articles', conversationId: 'conv-1' } : opts.abort)};\n` +
     'let sendStream = null;\n' +
+    `const PLAN_WORDS = ${JSON.stringify(PLAN_WORDS)};\n` +
     'let sendStartedAt = 0, sendTimerId = null, sendLatencyHint = null;\n' +
     'let streamPaintQueued = false;\n' +
     'let lastRenderedConvId;\n' +
@@ -918,6 +920,27 @@ section('§8  NUMBERED CITATIONS + ONE SOURCES LIST (v3.72.0, M4)');
   ok(!/function|native code/i.test(h3), '★ a citation named `constructor` reads NOTHING off the prototype chain');
 }
 
+
+{
+  // "Plan, then read": while step 1 runs the waiting state says "Choosing pages…"
+  // (not a bare "Thinking…"), then "Reading N pages…" once the plan is in; the
+  // structure key moves with it so the slot repaints; the streamed text takes over.
+  const s = makeSandbox();
+  s.doc._ensure('chat-thread'); s.doc._ensure('main');
+  const slot = (rec) => { s.api.setStream(rec); return { html: s.api.streamSlotHtml(2000), key: s.api.streamShapeKey() }; };
+  const base = slot(streamRec({ seen: false }));
+  const planning = slot(streamRec({ seen: false, planning: true, planned: null }));
+  const planned = slot(streamRec({ seen: false, planning: false, planned: { how: 'planner', count: 8 } }));
+  const one = slot(streamRec({ seen: false, planned: { how: 'planner', count: 1 } }));
+  const fb = slot(streamRec({ seen: false, planned: { how: 'fallback', count: 0 } }));
+  const txt = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  ok(/Thinking…/.test(txt(base.html)) && !/Choosing pages/.test(base.html), 'CONTROL: before any plan frame the ring says "Thinking…" (one-call turns are unchanged)');
+  ok(/Choosing pages…/.test(txt(planning.html)) && /data-planning/.test(planning.html) && !/Thinking…/.test(txt(planning.html)), '★ step 1 running: "Choosing pages…" with the elapsed clock, on the thread');
+  ok(/chat-think-elapsed/.test(planning.html), '…and the elapsed clock is still the live one (#chat-think-elapsed)');
+  ok(/Reading 8 pages…/.test(txt(planned.html)) && /Reading 1 page…/.test(txt(one.html)) && /Reading pages…/.test(txt(fb.html)), '★ plan in: "Reading 8 pages…" (singular for one; a fallback says "Reading pages…")');
+  ok(new Set([base.key, planning.key, planned.key, one.key]).size === 4 && planning.key !== base.key, 'the structure key differs per state, so the slot repaints (text deltas still do not)');
+  ok(/Answering…|Thought for/.test(txt(slot(streamRec({ seen: true, content: 'Hi' })).html)) && !/Choosing pages/.test(slot(streamRec({ seen: true, content: 'Hi', planning: false })).html), 'once text streams, the ordinary Answering… state takes over');
+}
 
 console.log(`\n${'─'.repeat(60)}`);
 console.log(`Passed: ${passed}   Failed: ${failed}`);

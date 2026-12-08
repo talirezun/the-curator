@@ -16,6 +16,7 @@
 //     that answer, streamed in ~90-character pieces (the Map's acceptance
 //     screens ask the scaled demo workspace their own question).
 //   · anything else → a short answer citing three demo pages.
+//   · the page-choosing call of "plan, then read" (PLANNER_SYSTEM) → a JSON pick of source cards, kind "plan" (see the branch below).
 //   · a Save to wiki (compile) prompt → a canned two-page JSON reply, logged as
 //     kind "compile" (see the branch below).
 //   · a research-page compile (CN-26: "as ONE research page") → one summary
@@ -114,6 +115,38 @@ globalThis.fetch = async (url, opts) => {
         { status: 200, headers: { 'content-type': 'application/json' } });
     }
     return new Response(frame(json, 'STOP', true), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+  }
+  // "PLAN, THEN READ" step 1 (the page-choosing call): recognised by its fixed
+  // system prompt. The stub reads the cards off the prompt ("[id] S · Title …")
+  // and chooses the first CHAT_STUB_PLAN_PICKS (default 3) source cards, in
+  // order, each with a short reason. The question picks the scenario:
+  //   · "PLANBAD"   → a reply that is not JSON (the planner's reply cannot be read)
+  //   · "PLANEMPTY" → {"open":[]} (it chose no page)
+  //   · "PLANDOWN"  → every planner call answers 500 (the AI call failed)
+  //   · "PLANSLOW"  → the planner answers after CHAT_STUB_PLAN_MS (default 2,500 ms)
+  // Logged as kind "plan"; its usage is the same canned figure.
+  if (/You choose which pages of a person's wiki to open/.test(JSON.stringify(body.systemInstruction || body.system_instruction || ''))) {
+    const whole = (Array.isArray(body.contents) ? body.contents : []).map((c) => (c.parts || []).map((p) => p.text || '').join('')).join('\n');
+    const q = (whole.split('[Question]\n').pop() || '').slice(0, 300);
+    log({ kind: 'plan', model, streaming, ask: q.slice(0, 80) });
+    capture('plan', model, body);
+    await new Promise((r) => setTimeout(r, Number(/PLANSLOW/.test(q) ? (process.env.CHAT_STUB_PLAN_MS || 2500) : 150)));
+    if (/PLANDOWN/.test(q)) {
+      return new Response(JSON.stringify({ error: { code: 500, message: 'The stub provider is down (synthetic).', status: 'INTERNAL' } }),
+        { status: 500, headers: { 'content-type': 'application/json' } });
+    }
+    let text;
+    if (/PLANBAD/.test(q)) text = 'I would open the pages about computers, I think.';
+    else if (/PLANEMPTY/.test(q)) text = JSON.stringify({ open: [], by: 'relevance' });
+    else {
+      const picks = [...whole.matchAll(/^\[(\d+)\] S\b[^\n]*/gm)].slice(0, Number(process.env.CHAT_STUB_PLAN_PICKS || 3));
+      text = JSON.stringify({ open: picks.map((m, k) => ({ id: Number(m[1]), why: 'stub reason ' + (k + 1) })), by: 'relevance' });
+    }
+    if (!streaming) {
+      return new Response(JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP', index: 0 }], usageMetadata: USAGE }),
+        { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    return new Response(frame(text, 'STOP', true), { status: 200, headers: { 'content-type': 'text/event-stream' } });
   }
   log({ kind: 'chat', model, streaming, ask: ask.slice(0, 80) });
   capture('chat', model, body);

@@ -67,6 +67,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSseFrames } from '../src/public/next/shared/sse.js';
+import { PLAN_WORDS as PLAN_WORDS_REAL } from '../src/public/next/views/chat/model.js';
 import './test-helpers/net-globals.js'; // v3.99.2: the real net.js helpers, visible to lifted view functions
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -338,6 +339,7 @@ function makeSandbox(opts = {}) {
     // forgets the reader's press, its end settles "↓ End of answer" (both are
     // e2e-chat's subject; here they only have to resolve)
     'let readerGrewThread = false;\n' +
+    `const PLAN_WORDS = ${JSON.stringify(PLAN_WORDS_REAL)};\n` +
     'function endOfAnswerAtStreamEnd() {}\n' +
     extractFunction(chatSrc, 'sendCurrentMessage') + '\n' +
     // ── THE CONTINUITY PAIR (v3.64.1) ─────────────────────────────────────
@@ -359,6 +361,8 @@ function makeSandbox(opts = {}) {
     // above, not stubbed) — so what is asserted below is the frame parsing that
     // actually ships, including how an abort lands inside it.
     extractFunction(chatSrc, 'consumeChatStream') + '\n' +
+    // plan, then read: the `planning` / `plan` frames put the Stop button in its "choosing pages" state
+    extractFunction(chatSrc, 'patchStopPlanning') + '\n' +
     extractFunction(chatSrc, 'cancelCurrentSend') + '\n' +
     extractFunction(chatSrc, 'restoreDraft') + '\n' +
     extractFunction(chatSrc, 'cancelNoticeHtml') + '\n' +
@@ -1614,6 +1618,61 @@ section('§12  A TURN THAT OUTLIVES ITS MOUNT  ★ the v3.64.1 defect');
     'CONTROL: opening a DIFFERENT conversation does not inherit the running turn\'s question');
   ok(rec2.mountToken === 1, 'CONTROL: and that turn keeps belonging to the mount it started on');
   ok(other.state.sending === false, 'CONTROL: nor does it switch the composer into Stop for a turn elsewhere');
+}
+
+{
+  // §13b — the Stop button says what it is stopping while step 1 runs
+  const s = makeSandbox({ mode: 'ok', payload: {} });
+  s.state.choosingPages = true;
+  const busyPlanning = s.api.composerPrimaryButtonHtml(true);
+  s.state.choosingPages = false;
+  const busy = s.api.composerPrimaryButtonHtml(true);
+  ok(/data-send-stop/.test(busyPlanning) && /data-planning/.test(busyPlanning) && /title="Choosing pages…"/.test(busyPlanning), '★ §13b while choosing pages the Stop button carries the state (data-planning, title)');
+  ok(/data-send-stop/.test(busy) && !/data-planning|title=/.test(busy), '§13b CONTROL: otherwise Stop is as before');
+}
+{
+  // §13 — "plan, then read": a `planning` frame puts the turn in step 1 ("Choosing
+  // pages…") until the `plan` frame; the thread entry still comes from `done`
+  // alone, and a failure after step 1 was billed carries what it cost.
+  const s = makeSandbox({
+    mode: 'sseHang',
+    payload: [{ type: 'planning' }],
+  });
+  s.doc.getElementById('chat-input').value = 'q';
+  const p = s.api.sendCurrentMessage();
+  await tick(); await tick();
+  const rec = s.api.peekStream();
+  ok(!!rec && rec.planning === true && s.state.choosingPages === true && rec.planned === null && rec.seen === false,
+    '★ §13 a `planning` frame: the turn is in step 1 (choosing pages), nothing has streamed');
+  ok(s.paints.length > 0, '§13 …and the thread is asked to repaint so it can say "Choosing pages…"');
+  s.ctl[0].push({ type: 'plan', how: 'planner', by: 'date', chosen: [{ path: 'a.md', why: 'x' }, { path: 'b.md', why: 'y' }], failed: null, cardsShown: null, cardsTotal: null, priced: null });
+  s.ctl[0].push({ type: 'content', text: 'The answer ' });
+  await tick(); await tick();
+  ok(rec.planning === false && s.state.choosingPages === false && rec.planned && rec.planned.how === 'planner' && rec.planned.count === 2,
+    '★ §13 the `plan` frame ends step 1 and counts the chosen pages (2)');
+  s.ctl[0].push({ type: 'done', answer: 'The answer is x.', conversationId: 'conv-1', citations: [] });
+  s.ctl[0].close();
+  await p;
+  ok(s.state.thread.filter((m) => m.role === 'assistant').length === 1 && s.state.choosingPages === false && s.api.peekStream() === null,
+    '§13 the entry comes from `done`; nothing is left in the choosing state');
+}
+{
+  const s = makeSandbox({
+    mode: 'sse',
+    payload: [{ type: 'planning' }, { type: 'plan', how: 'planner', chosen: [], failed: null },
+      { type: 'error', message: 'Gemini is having problems on its side right now.', spent: { plan: { free: false, costUsd: 0.0036, inPerM: 0.3, outPerM: 2.5, at: '2026-12-08T10:00:00.000Z' } } }],
+  });
+  s.doc.getElementById('chat-input').value = 'q';
+  await s.api.sendCurrentMessage();
+  const failed1 = s.state.thread.find((m) => m.error);
+  ok(failed1 && failed1.errorSpentPlan && failed1.errorSpentPlan.costUsd === 0.0036, '★ §13 a step-2 failure after step 1 was billed keeps `spent.plan` on the failed entry');
+  ok(s.state.choosingPages === false, '§13 and the turn is not left "choosing pages"');
+}
+{
+  const s = makeSandbox({ mode: 'ok', payload: { answer: 'x', conversationId: 'conv-1', citations: [] } });
+  s.doc.getElementById('chat-input').value = 'q';
+  await s.api.sendCurrentMessage();
+  ok(JSON.parse(s.calls[0].body).pinned === undefined && !s.state.thread.some((m) => m.errorSpentPlan), 'CONTROL: an ordinary turn records no spent plan');
 }
 
 console.log(`\n${'─'.repeat(60)}`);

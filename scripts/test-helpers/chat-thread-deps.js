@@ -52,10 +52,12 @@ export async function chatThreadDeps({ pro = false } = {}) {
   const P = await import('../../src/public/next/views/chat/page.js');
   const M = await import('../../src/public/next/views/chat/model.js');
   const { formatUsdHonest } = await import('../../src/public/next/shared/format-usd.js');
-  const lifted = new Function('escapeHtml', 'formatUsdHonest', 'exampleQuestion', 'answerFootHtml',
+  // the REAL answer modules (costWords is answerMetaHtml's callee)
+  const { AM, AP } = await loadAnswerModules();
+  const lifted = new Function('escapeHtml', 'formatUsdHonest', 'exampleQuestion', 'answerFootHtml', 'costWords',
     extractConst(CHAT, 'PROVIDER_LABELS') + '\n' +
     LIFTED.map((n) => extract(CHAT, n)).join('\n') +
-    '\nreturn { ' + LIFTED.join(', ') + ' };')(esc, formatUsdHonest, M.exampleQuestion, P.answerFootHtml);
+    '\nreturn { ' + LIFTED.join(', ') + ' };')(esc, formatUsdHonest, M.exampleQuestion, P.answerFootHtml, AM.costWords);
   // 2026-12-01: renderThreadOnly paints a running Save to wiki's progress card
   // (compileLiveHtml). Lifted REAL, over a state with no run in flight — the
   // state a thread paint suite renders — so it draws nothing here; its
@@ -66,11 +68,12 @@ export async function chatThreadDeps({ pro = false } = {}) {
     '\nreturn compileLiveHtml;')({ compileLive: null }, progressRingHtml, esc, (ms) => Math.round(ms / 1000) + 's');
   // Amendment 6: the answer body is package H's — the REAL modules (loaded
   // through H's resolve hook), and the REAL kit ⓘ for Sources' head.
-  const { AM, AP } = await loadAnswerModules();
   const { infoTip } = await import('../../src/public/next/shared/button.js');
   const values = {
     isPro: () => pro,
     readRowModel: AM.readRowModel,
+    costWords: AM.costWords,
+    planNoticeHtml: AP.planNoticeHtml,
     readRowHtml: AP.readRowHtml,
     answerActionsHtml: AP.answerActionsHtml,
     infoTip,

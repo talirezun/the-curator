@@ -56,6 +56,13 @@ function pinnedOf(m) {
  */
 function leftOutOf(read) {
   if (!read || read.budgetNotable !== true) return null;
+  // plan, then read: a page the AI CHOSE that was not sent at all ('planned-not-sent') —
+  // said as that, never as "a page that matched"
+  if (read.budgetNotableReason === 'planned-not-sent') {
+    const list = Array.isArray(read.leftOut) ? read.leftOut.filter((x) => x && typeof x.path === 'string' && x.path) : [];
+    const c = isCount(read.leftOutCount) && read.leftOutCount > 0 ? read.leftOutCount : (list.length || null);
+    return { count: c, planned: true };
+  }
   if (isCount(read.leftOutCount) && read.leftOutCount > 0) return { count: read.leftOutCount };
   // I's record says null when the notice is due but no page can be counted
   // (budgetNotableReason 'other'): the uncounted words, never a count guessed
@@ -112,6 +119,9 @@ export function leftOutLine(model) {
   }
   const lo = model.leftOut;
   if (!lo) return '';
+  if (lo.planned) {
+    return isCount(lo.count) && lo.count > 0 ? plural(lo.count, 'chosen page was', 'chosen pages were') + ' not sent, no room' : 'A chosen page was not sent, no room';
+  }
   if (isCount(lo.count) && lo.count > 0) return plural(lo.count, 'page that matched was', 'pages that matched were') + ' left out for space';
   return LEFT_OUT_UNCOUNTED;
 }
@@ -201,6 +211,98 @@ function barsOf(read) {
   return bars;
 }
 
+// ── HOW THE PAGES WERE CHOSEN (2026-12-08, "plan, then read", DESIGN §3.3) ───
+// `read.plan` is the record of step 1 (the AI choosing pages from a short card
+// each); the words below are the same in Simple and Pro and never behind a
+// control: a fallback's reason and a chosen page that was not sent are
+// outcomes (data-never-pro).
+const PLAN_HOWS = ['planner', 'fallback', 'small-wiki'];
+const PLAN_FAILED_WORDS = Object.freeze({
+  provider: 'the AI call failed',
+  'max-tokens': 'the reply was cut off',
+  'bad-reply': 'the reply could not be read',
+  empty: 'it chose no page',
+});
+/** "Pages were chosen by matching words — choosing pages from the wiki's cards failed (the reply could not be read)." */
+export function fallbackSentence(failed) {
+  const why = Object.hasOwn(PLAN_FAILED_WORDS, failed) ? PLAN_FAILED_WORDS[failed] : null;
+  return 'Pages were chosen by matching words — choosing pages from the wiki\u2019s cards failed' + (why ? ' (' + why + ')' : '') + '.';
+}
+
+/** The answer's validated `read.plan`, or null (selection asks, small wikis before this release, older answers). */
+export function planOf(message) {
+  const read = readOf(message);
+  const p = read && read.plan && typeof read.plan === 'object' && !Array.isArray(read.plan) ? read.plan : null;
+  if (!p || !PLAN_HOWS.includes(p.how)) return null;
+  const chosen = (Array.isArray(p.chosen) ? p.chosen : [])
+    .filter((c) => c && typeof c.path === 'string' && c.path)
+    .map((c) => ({ path: c.path, why: typeof c.why === 'string' ? c.why.trim() : '' }));
+  const cs = p.cardsShown && typeof p.cardsShown === 'object' && isCount(p.cardsShown.sources) && isCount(p.cardsShown.other) ? p.cardsShown : null;
+  return {
+    how: p.how, by: p.by === 'date' || p.by === 'relevance' ? p.by : null, chosen,
+    cardsShown: cs, cardsTotal: isCount(p.cardsTotal) ? p.cardsTotal : null,
+    failed: Object.hasOwn(PLAN_FAILED_WORDS, p.failed) ? p.failed : null,
+    priced: p.priced && typeof p.priced === 'object' ? p.priced : null,
+    usage: p.usage && typeof p.usage === 'object' ? p.usage : null,
+  };
+}
+
+/**
+ * The drawer's "How the pages were chosen" section as data, or null for an
+ * answer that has nothing to say (an older answer with no record).
+ *   { how: 'planner'|'fallback'|'small-wiki'|'selection', title, headline,
+ *     sentence, rows: [{ path, title, why, notSent }], cards }
+ * `headline` says the counts; every count here is the record's own, and the
+ * pages read are the Sources' / row's / map's (`read.pages`, `read.digests`).
+ */
+export function howChosenModel(o) {
+  const x = o || {};
+  const m = x.message || null;
+  const read = readOf(m);
+  const pin = pinnedOf(m);
+  const plan = planOf(m);
+  if (!plan) {
+    if (!pin) return null;
+    const n = isCount(pin.count) && pin.count > 0 ? pin.count : null;
+    return {
+      how: 'selection', title: 'You chose the pages',
+      headline: n !== null ? plural(n, 'page', 'pages') + ' selected on the map — none had to be chosen for you.' : 'The pages were selected on the map — none had to be chosen for you.',
+      sentence: '', rows: [], cards: '',
+    };
+  }
+  const pages = read && isCount(read.pages) ? read.pages : null;
+  const part = read && isCount(read.digests) ? Math.min(read.digests, pages === null ? read.digests : pages) : 0;
+  const readLine = pages === null ? '' : 'read ' + fmtCount(Math.max(0, pages - part)) + ' whole' + (part ? ', ' + fmtCount(part) + ' in part' : '');
+  const notSentPaths = new Set(read && Array.isArray(read.leftOut) ? read.leftOut.filter((e) => e && typeof e.path === 'string').map((e) => e.path) : []);
+  if (plan.how === 'small-wiki') {
+    return {
+      how: 'small-wiki', title: 'Every page fit',
+      headline: 'This wiki is small enough to read whole, so no pages had to be chosen' + (readLine ? ' · ' + readLine : '') + '.',
+      sentence: '', rows: [], cards: '',
+    };
+  }
+  if (plan.how === 'fallback') {
+    return {
+      how: 'fallback', title: 'Chosen by matching words',
+      headline: readLine ? readLine.charAt(0).toUpperCase() + readLine.slice(1) + '.' : '',
+      sentence: fallbackSentence(plan.failed), rows: [], cards: '',
+    };
+  }
+  const n = plan.chosen.length;
+  const cards = plan.cardsTotal !== null
+    ? 'from the cards of ' + fmtCount(plan.cardsTotal) + (plan.cardsShown ? ' (' + fmtCount(plan.cardsShown.sources) + ' sources, ' + fmtCount(plan.cardsShown.other) + ' others shown)' : '')
+    : '';
+  const notSent = plan.chosen.filter((c) => notSentPaths.has(c.path)).length;
+  const headline = ['Chose ' + plural(n, 'page', 'pages') + (cards ? ' ' + cards : ''), readLine, notSent ? plural(notSent, 'chosen page was', 'chosen pages were') + ' not sent, no room' : '']
+    .filter(Boolean).join(' · ');
+  return {
+    how: 'planner', title: plan.by === 'date' ? 'Chosen by date' : (plan.by === 'relevance' ? 'Chosen by relevance' : 'Chosen by the AI'),
+    headline, sentence: '',
+    rows: plan.chosen.map((c) => ({ path: c.path, title: titleFor(c.path, m, x.titleOf), why: c.why, notSent: notSentPaths.has(c.path) })),
+    cards,
+  };
+}
+
 /**
  * The drawer as data:
  *   { bars, leftOut: { count, rows, more, note } | null,
@@ -228,13 +330,16 @@ export function readDrawerModel(o) {
       count,
       rows,
       more: isCount(count) && count > rows.length ? count - rows.length : 0,
-      note: isCount(read && read.pages) && read.pages > 0
+      note: row.leftOut.planned
+        ? (count === 1 ? 'It was chosen as one to read, but no room was left to send it.' : 'They were chosen to be read, but no room was left to send them.')
+        : isCount(read && read.pages) && read.pages > 0
         ? (count === 1 || (!isCount(count) && rows.length <= 1) ? 'It matched the question, but ' : 'They matched the question, but ') + plural(read.pages, 'page', 'pages') + ' had already been read.'
         : 'It matched the question, but no room was left to read it.',
     };
   }
   const notQuoted = list.filter((p) => !quoted.has(p)).map((p) => pageRow(p, m, x.titleOf));
   return {
+    howChosen: howChosenModel(x),
     bars: barsOf(read),
     leftOut,
     pinnedLine: row && row.pinned ? leftOutLine(row) : '',
@@ -264,7 +369,9 @@ export function costWords(o) {
   const pr = m && m.priced && typeof m.priced === 'object' ? m.priced : null;
   let figure = typeof x.costText === 'string' && x.costText.trim() ? x.costText.trim() : '';
   if (!figure && pr) {
-    if (pr.free === true) figure = 'free';
+    const tot = recordedTotalUsd(m);
+    if (pr.free === true && tot === null) figure = 'free';
+    else if (tot !== null) figure = tot === 0 ? 'free' : (formatUsdHonest(tot) || '');
     else if (typeof pr.costUsd === 'number') figure = formatUsdHonest(pr.costUsd) || '';
   }
   const model = typeof x.modelLabel === 'string' ? x.modelLabel.trim() : '';
@@ -282,5 +389,41 @@ export function costWords(o) {
       rates = 'priced when answered: ' + r(pr.inPerM) + ' in / ' + r(pr.outPerM) + ' out per 1M';
     }
   }
-  return { figure, line, tokens, rates };
+  // THE TWO PARTS (plan, then read): when step 1 (choosing the pages) was
+  // billed, the cost says it apart — "choosing pages $0.005 · answer $0.008" —
+  // in both modes (never Pro-only); Pro adds each step's tokens. The figure
+  // above is then the TOTAL (the caller sums the two recorded prices).
+  let parts = ''; let planTokens = ''; let answerTokens = '';
+  const plan = planOf(m);
+  const pp = plan && plan.priced ? plan.priced : null;
+  const money = (r) => (r && r.free === true ? 'free' : (r && typeof r.costUsd === 'number' && Number.isFinite(r.costUsd) ? formatUsdHonest(r.costUsd) : ''));
+  if (pp && pr) {
+    const a = money(pp); const b = money(pr);
+    if (a && b) parts = PLAN_PART_LABEL + ' ' + a + ' · ' + ANSWER_PART_LABEL + ' ' + b;
+  }
+  if (x.pro && pp && plan.usage) {
+    const u = plan.usage;
+    if (isCount(u.inputTokens) && isCount(u.outputTokens) && (u.inputTokens || u.outputTokens)) {
+      planTokens = PLAN_PART_LABEL + ': ' + fmtCount(u.inputTokens) + ' tokens in · ' + fmtCount(u.outputTokens) + ' out';
+      if (tokens) answerTokens = ANSWER_PART_LABEL + ': ' + tokens;
+    }
+  }
+  return { figure, line, tokens, rates, parts, planTokens, answerTokens };
+}
+const PLAN_PART_LABEL = 'choosing pages';
+const ANSWER_PART_LABEL = 'answer';
+
+/**
+ * The recorded TOTAL of an answer that made two calls, in USD: the answer's
+ * price plus step 1's, each as recorded when answered. null when either is not
+ * a recorded price (the caller then says only what it can). A free pair is 0.
+ */
+export function recordedTotalUsd(message) {
+  const plan = planOf(message);
+  const pp = plan && plan.priced ? plan.priced : null;
+  const pr = message && message.priced && typeof message.priced === 'object' ? message.priced : null;
+  if (!pp || !pr) return null;
+  const n = (r) => (r.free === true ? 0 : (typeof r.costUsd === 'number' && Number.isFinite(r.costUsd) && r.costUsd >= 0 ? r.costUsd : null));
+  const a = n(pp); const b = n(pr);
+  return a === null || b === null ? null : a + b;
 }

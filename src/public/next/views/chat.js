@@ -60,7 +60,7 @@ import { fmtSize, fmtTokens } from '../shared/format.js';
 import { isPro, onProChange } from '../shared/pro.js';
 import { wireSegmented } from '../shared/tabs.js';
 import {
-  quietLineText, typicalAnswerRange, proHeadSentence, proHeadLine, exampleQuestion,
+  quietLineText, typicalAnswerRange, PLAN_WORDS, proHeadSentence, proHeadLine, exampleQuestion,
 } from './chat/model.js';
 import {
   chatHeadHtml, answerFootHtml, readTableHtml, readNoticeHtml, quietLineHtml,
@@ -147,8 +147,8 @@ import { createSaveMenu, saveTriggerHtml } from './chat/save-menu.js';
 import { mountSplit } from './chat/split.js';
 // Amendment 6: the answer body is package H's (views/chat/answer-*.js,
 // read-drawer.js, shared/answer.js) — this view draws it and wires it.
-import { readRowModel } from './chat/answer-model.js';
-import { readRowHtml, answerActionsHtml } from './chat/answer-parts.js';
+import { readRowModel, costWords } from './chat/answer-model.js';
+import { readRowHtml, answerActionsHtml, planNoticeHtml } from './chat/answer-parts.js';
 import { wireAnswerBody } from './chat/answer-actions.js';
 import { infoTip, button, costText } from '../shared/button.js';
 import { drawerContent } from '../shared/drawer.js';
@@ -389,6 +389,8 @@ const state = {
   activeConversationId: null,
   thread: [],             // [{role, content, citations?, citationTitles?, error?}]
   sending: false,
+  // plan, then read: true while step 1 (choosing the pages) runs, from the `planning` frame to the `plan` frame
+  choosingPages: false,
   // ── WHICH CONVERSATION IS BEING ANSWERED (v3.64.1) ──────────────────────
   //
   // The sidebar's "answering" mark, and nothing else. Written by
@@ -2146,6 +2148,8 @@ async function sendCurrentMessage() {
   // the same reason, as `sendAbort` above), and so an abandoned turn keeps
   // writing into a detached object that nothing paints from.
   const streamRec = { sse: false, seen: false, reasoning: '', content: '', reasoningView: 'tail',
+    // plan, then read: true from the `planning` frame to the `plan` frame (step 1 is running)
+    planning: false, planned: null,
     // Constellation (CN-7): the map's frame handler for THIS turn — the `read`
     // frame, the streaming text and `done` — or null (the map is Off). It
     // only ever draws; the answer, its Sources and its numbering are the
@@ -2258,6 +2262,8 @@ async function sendCurrentMessage() {
     // on the Error so the failed turn can show the detail under the sentence.
     // A body with no message says 'The request failed.' with the status as the
     // detail (it used to throw on a null body).
+    // plan, then read: a JSON error body can carry `spent` (step 1 was billed)
+    if (!res.ok && data && data.spent && typeof data.spent === 'object') streamRec.spent = data.spent;
     if (!res.ok) throw errorFromResponse(res, data, 'The request failed.');
 
     // Must flip BEFORE the relevance check below, regardless of outcome —
@@ -2489,6 +2495,7 @@ async function sendCurrentMessage() {
     state.thread.push({
       role: 'assistant', content: '', error: failure.error,
       ...(failure.detail ? { errorDetail: failure.detail } : {}),
+      ...((err && err.spent && err.spent.plan) || (streamRec.spent && streamRec.spent.plan) ? { errorSpentPlan: (err && err.spent && err.spent.plan) || streamRec.spent.plan } : {}),
       requestedModel: requestedModelAtSend || null,
     });
     renderThreadOnly(here());
@@ -2507,6 +2514,7 @@ async function sendCurrentMessage() {
     // Same identity rule, same reason: a turn may only clear the buffers it
     // owns. Clearing another turn's would blank a live streaming bubble.
     if (sendStream === streamRec) sendStream = null;
+    state.choosingPages = false;
     // The sidebar's "answering" mark, under the same identity rule and for the
     // same reason. Cleared on EVERY exit — resolved, stopped, failed — because
     // a mark that outlives its turn tells the user a conversation is still
@@ -5319,17 +5327,40 @@ function composerPrimaryButtonHtml(busy) {
   // exists, #chat-sel-ask ("Ask about N pages | ≈ price") is the one button
   // instead. Busy: Stop, a kit secondary with the same id and listener.
   if (busy) {
-    return button({ kind: 'secondary', size: 'md', label: 'Stop', id: 'chat-send-btn', attrs: { 'data-send-stop': '', 'aria-keyshortcuts': 'Escape' } });
+    // plan, then read: while step 1 runs the button says what it is stopping
+    const choosing = state.choosingPages === true;
+    return button({ kind: 'secondary', size: 'md', label: 'Stop', id: 'chat-send-btn',
+      attrs: { 'data-send-stop': '', 'aria-keyshortcuts': 'Escape', ...(choosing ? { 'data-planning': '' } : {}) },
+      ...(choosing ? { title: PLAN_WORDS.choosing } : {}) });
   }
   const range = nextAnswerPriceRange();
   const paid = range === 'free' ? { usd: 0 }
     : (range && typeof range === 'object' && Number.isFinite(range.low) && Number.isFinite(range.high) ? { low: range.low, high: range.high, exact: true } : null);
   const known = Array.isArray(state.availableProviders) && state.availableProviders.length > 0 && !!nextAnswerModel().id;
   const attrs = { 'data-send-ask': '', 'data-never-pro': '', 'aria-keyshortcuts': 'Meta+Enter Control+Enter' };
+  // plan, then read: a price of TWO calls says so (tooltip + accessible description)
+  const twoCalls = !!paid && !!range && typeof range === 'object' && typeof range.note === 'string' && !!range.note;
+  if (twoCalls) attrs['data-two-step'] = '';
   try {
-    if (paid) return button({ kind: 'primary', size: 'md', label: 'Ask', paid, id: 'chat-send-btn', attrs });
+    if (paid) return button({ kind: 'primary', size: 'md', label: 'Ask', paid, id: 'chat-send-btn', attrs, ...(twoCalls ? { title: range.note } : {}) });
   } catch { /* an unreadable price is said in words below */ }
   return button({ kind: 'primary', size: 'md', label: known ? 'Ask · price not published' : 'Ask', id: 'chat-send-btn', attrs });
+}
+
+/** While step 1 runs (frames `planning` → `plan`) the Stop button carries the state in place. */
+function patchStopPlanning() {
+  if (typeof document === 'undefined') return;
+  const btn = document.getElementById('chat-send-btn');
+  if (!btn || !btn.hasAttribute || !btn.hasAttribute('data-send-stop')) return;
+  if (state.choosingPages === true) {
+    btn.setAttribute('data-planning', '');
+    btn.setAttribute('title', PLAN_WORDS.choosing);
+    btn.setAttribute('aria-description', PLAN_WORDS.choosing);
+  } else {
+    btn.removeAttribute('data-planning');
+    btn.removeAttribute('title');
+    btn.removeAttribute('aria-description');
+  }
 }
 
 /** Re-state Ask's price on its face after a pick or a catalogue load (never a composer repaint). */
@@ -5898,7 +5929,8 @@ function thinkingBodyHtml() {
  */
 function streamShapeKey() {
   const s = sendStream;
-  if (!s || !s.seen) return 'ring';
+  // plan, then read: the waiting ring says "Choosing pages…" and then "Reading N pages…"
+  if (!s || !s.seen) return s && s.planning ? 'ring|plan' : (s && s.planned ? 'ring|read|' + s.planned.how + '|' + s.planned.count : 'ring');
   return [
     'text',
     s.reasoningView,
@@ -5958,7 +5990,12 @@ function streamSlotHtml(elapsedMs) {
     escapeHtml(formatDurationMs(Math.max(0, elapsedMs || 0))) + '</span>';
 
   if (!s || !s.seen) {
-    return '<div class="chat-thinking">' + preRollRingHtml(elapsedMs) + '</div>';
+    // plan, then read: "Choosing pages…" while step 1 runs (never a bare "Thinking…"
+    // for what is a visible first step), "Reading N pages…" once the plan is in
+    const label = s && s.planning ? PLAN_WORDS.choosing
+      : (s && s.planned ? (s.planned.how === 'fallback' ? 'Reading pages…'
+        : 'Reading ' + s.planned.count + ' page' + (s.planned.count === 1 ? '' : 's') + '…') : 'Thinking…');
+    return '<div class="chat-thinking"' + (s && s.planning ? ' data-planning' : '') + '>' + preRollRingHtml(elapsedMs, label) + '</div>';
   }
 
   // v4.5.0: the reasoning stream is Pro detail; Simple keeps the title and
@@ -6018,7 +6055,7 @@ function streamSlotHtml(elapsedMs) {
 
 /** The pre-roll ring — today's waiting state, unchanged, now time-boxed to the
  *  gap before the first delta. */
-function preRollRingHtml(elapsedMs) {
+function preRollRingHtml(elapsedMs, labelIn) {
   return (
       progressRingHtml({
         // ── THE TWO ARGUMENTS THAT CARRY THE HONESTY RULE ──────────────────
@@ -6059,7 +6096,7 @@ function preRollRingHtml(elapsedMs) {
         // is the accent case. `attention` would dress an ordinary slow model up
         // as a fault; `success` is for a ring that has settled.
         tone: 'accent',
-        label: 'Thinking…',
+        label: typeof labelIn === 'string' && labelIn ? labelIn : 'Thinking…',
         // Pre-built so the id survives: `startSendClock`'s tick patches this
         // node's textContent once a second and must not re-render the ring
         // (which would restart the orbit's phase every tick). Same seam, and
@@ -6367,7 +6404,23 @@ async function consumeChatStream(body, rec, mountTokenNow) {
     if (typeof rec.onFrame === 'function') {
       try { rec.onFrame(ev); } catch { /* the map draws; it never stops an answer */ }
     }
-    if (ev.type === 'reasoning') {
+    if (ev.type === 'planning') {
+      // step 1 (choosing the pages) started: the thread says so until `plan`
+      rec.planning = true;
+      rec.planned = null;
+      state.choosingPages = true;
+      schedulePaintStream(paintInto());
+      patchStopPlanning();
+    } else if (ev.type === 'plan') {
+      rec.planning = false;
+      state.choosingPages = false;
+      rec.planned = {
+        how: ev.how === 'fallback' ? 'fallback' : 'planner',
+        count: Array.isArray(ev.chosen) ? ev.chosen.length : 0,
+      };
+      schedulePaintStream(paintInto());
+      patchStopPlanning();
+    } else if (ev.type === 'reasoning') {
       if (typeof ev.text === 'string' && ev.text) {
         rec.reasoning += ev.text;
         rec.seen = true;
@@ -6403,6 +6456,8 @@ async function consumeChatStream(body, rec, mountTokenNow) {
     // v3.99.2: the frame's technical detail and code travel with the sentence.
     if (typeof errored.detail === 'string' && errored.detail) e.detail = errored.detail;
     if (typeof errored.code === 'string' && errored.code) e.code = errored.code;
+    // step 1 was already billed when step 2 failed (`spent: { plan }`)
+    if (errored.spent && typeof errored.spent === 'object') e.spent = errored.spent;
     throw e;
   }
   if (!final) {
@@ -7251,7 +7306,15 @@ function assistantCostHtml(m, ctx, index) {
       return '$' + t + (dec === '' ? '.00' : (dec.length < 2 ? '0' : ''));
     })
     : null;
-  const usd = recorded ? (recorded.free ? null : recorded.usd) : messageCostUsd(m, ctx);
+  // PLAN, THEN READ: an answer that first chose its pages made TWO calls; the
+  // figure is their TOTAL (the answer's recorded price + step 1's, each priced
+  // per call by the server). `m.priced` stays the answer's alone.
+  const planPr = m && m.read && typeof m.read === 'object' && m.read.plan && typeof m.read.plan === 'object'
+    && m.read.plan.priced && typeof m.read.plan.priced === 'object' ? m.read.plan.priced : null;
+  const planUsd = planPr && planPr.free !== true && typeof planPr.costUsd === 'number'
+    && Number.isFinite(planPr.costUsd) && planPr.costUsd >= 0 ? planPr.costUsd : 0;
+  const usdOne = recorded ? (recorded.free ? null : recorded.usd) : messageCostUsd(m, ctx);
+  const usd = typeof usdOne === 'number' ? usdOne + planUsd : usdOne;
   const u = messageUsageTokens(m);
   // See the block comment above this function for why this is inline and what
   // each clause is for. `.toLocaleString()` is spelled out at each of the five
@@ -7315,13 +7378,20 @@ function assistantCostHtml(m, ctx, index) {
           : '')) +
       '.' + priceNote
     : (recorded ? priceNote.trim() : '');
+  const planUse = planPr && m.read.plan.usage && typeof m.read.plan.usage === 'object' ? m.read.plan.usage : null;
+  const titleAll = planPr
+    ? (title ? title + ' ' : '') + 'The figure is the total of two AI calls: choosing the pages' +
+      (planUse && Number.isFinite(planUse.inputTokens) && Number.isFinite(planUse.outputTokens)
+        ? ' (' + Number(planUse.inputTokens).toLocaleString() + ' in / ' + Number(planUse.outputTokens).toLocaleString() + ' out tokens)' : '') +
+      ' and the answer.'
+    : title;
   // `renderThreadOnly` rebuilds the whole thread with one innerHTML write, so
   // an id only has to be unique WITHIN one paint of one conversation — the
   // message's own index is exactly that. It is not persisted anywhere and no
   // open state survives a rebuild, which is correct: the thread it described
   // has just been replaced.
   const panelId = 'chat-cost-' + (Number.isInteger(index) && index >= 0 ? index : 0);
-  if (recorded && recorded.free) return costMarkHtml(panelId, title, 'free');
+  if (recorded && recorded.free) return costMarkHtml(panelId, titleAll, 'free');
   if (usd === null) {
     // `messageCostUsd` returned null for one of several reasons (see its own
     // docblock) — free is only ONE of them, and must be checked with the
@@ -7334,7 +7404,7 @@ function assistantCostHtml(m, ctx, index) {
     const c = ctx || {};
     const row = resolveChatModel(modelId, c.offerable, c.availableProviders);
     if (!row || !row.entry || row.entry.free !== true) return '';
-    return costMarkHtml(panelId, title, recorded ? 'free' : 'free today');
+    return costMarkHtml(panelId, titleAll, recorded ? 'free' : 'free today');
   }
   const text = formatUsdHonest(usd);
   // formatUsdHonest returns null for anything that is not a finite number. It
@@ -7342,7 +7412,7 @@ function assistantCostHtml(m, ctx, index) {
   // that CAN say "no figure" must never have that answer interpolated as the
   // string "null" on a spend line.
   if (text === null) return '';
-  return costMarkHtml(panelId, title, recorded ? text : text + ' at today\u2019s price');
+  return costMarkHtml(panelId, titleAll, recorded ? text : text + ' at today\u2019s price');
 }
 
 
@@ -7381,7 +7451,8 @@ function answerCostLineHtml(index) {
     if (d.label) parts.push('<span>' + escapeHtml(d.label) + '</span>');
     if (typeof m.elapsedMs === 'number' && Number.isFinite(m.elapsedMs) && m.elapsedMs >= 0) parts.push('<span class="chp-fig">' + escapeHtml(secondsText(m.elapsedMs)) + '</span>');
   }
-  if (cost) parts.push('<span>Cost ' + cost + '</span>');
+  const split = costWords({ message: m }).parts;
+  if (cost) parts.push('<span>Cost ' + cost + (split ? ' <span data-never-pro>(' + escapeHtml(split) + ')</span>' : '') + '</span>');
   return parts.join('<span class="chp-sep" aria-hidden="true"> · </span>');
 }
 
@@ -7423,7 +7494,7 @@ function answerMetaHtml(m, ctx, index, pro, controls) {
   const costCell = assistantCostHtml(m, ctx, index);
   const costMatch = /<button[^>]*class="chat-msg-cost"[^>]*>([^<]*)<\/button>/.exec(costCell);
   const costText = costMatch ? costMatch[1].replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : '';
-  return { notice, foot, answeredBy, modelLabel: d.label, costText };
+  return { notice, foot, answeredBy, modelLabel: d.label, costText, costParts: costWords({ message: m }).parts };
 }
 
 // ── THE MODEL ROW (v3.72.0, P4) ─────────────────────────────────────────────
@@ -7497,7 +7568,8 @@ function renderModelOptionHtml(provider, entry, selectedId, opts) {
  */
 function reaskRowPriceText(provider, entry) {
   const range = typicalAnswerRange(entry, (usage) => messageCostUsd({ model: entry.id, usage },
-    { offerable: state.offerable, availableProviders: state.availableProviders }));
+    { offerable: state.offerable, availableProviders: state.availableProviders }),
+  { planned: (state.domains || []).some((x) => x && x.slug === state.activeDomain && x.planned === true), provider });
   if (range === 'free') return 'free';
   if (!range || typeof range !== 'object') return 'price not published';
   try { return costText({ low: range.low, high: range.high, exact: true }) + ' an answer'; } catch { return 'price not published'; }
@@ -7953,9 +8025,13 @@ function nextAnswerPriceRange(rowIn) {
     const next = nextAnswerModel();
     row = next.id ? resolveChatModel(next.id, state.offerable, state.availableProviders, next.provider || undefined) : null;
   }
+  // "Plan, then read": on a domain too big to read whole the next Ask makes TWO
+  // priced calls (choosing the pages, then the answer) — the range says both.
   return row && row.entry
     ? typicalAnswerRange(row.entry, (usage) => messageCostUsd({ model: row.entry.id, usage },
-      { offerable: state.offerable, availableProviders: state.availableProviders }))
+      { offerable: state.offerable, availableProviders: state.availableProviders }),
+    // `planned` is the domain's flag on /api/domains/stats (a server without it: one call)
+    { planned: (state.domains || []).some((x) => x && x.slug === state.activeDomain && x.planned === true), provider: row.provider })
     : null;
 }
 
@@ -8961,6 +9037,12 @@ function renderThreadOnly(token, opts) {
           '<div class="chat-error-note" role="status">' +
             '<div class="chat-error-detail">' + escapeHtml(m.error) + '</div>' +
             renderErrorDetail(m.errorDetail) +
+            // plan, then read: step 1 (choosing the pages) was already billed when
+            // the answer failed — said in BOTH modes, with its price; nothing when free
+            (m.errorSpentPlan && typeof m.errorSpentPlan === 'object' && m.errorSpentPlan.free !== true
+              && typeof m.errorSpentPlan.costUsd === 'number' && m.errorSpentPlan.costUsd >= 0
+              ? '<div class="chat-error-detail" data-spent-plan data-never-pro>Choosing the pages to read was already billed: ' +
+                escapeHtml(formatUsdHonest(m.errorSpentPlan.costUsd)) + '.</div>' : '') +
             failedModelNoteHtml(m, eyebrowCtx) +
           '</div>' +
           // Amendment 6: a failed turn's action row is Ask again… only (H's)
@@ -9024,6 +9106,7 @@ function renderThreadOnly(token, opts) {
       map: mapAvail ? (shown ? 'on' : 'show') : 'off',
       mapFull: typeof state.mapOpensFull === 'function' && state.mapOpensFull(),
       costHtml: meta.costText ? escapeHtml(meta.costText) : '',
+      costParts: meta.costParts,
       answeredBy: meta.answeredBy, pro, modelLabel: meta.modelLabel,
       elapsedMs: m && typeof m.elapsedMs === 'number' ? m.elapsedMs : null,
     });
@@ -9031,6 +9114,7 @@ function renderThreadOnly(token, opts) {
       '<div class="chat-msg chat-msg-assistant" data-msg-index="' + i + '">' +
         '<div class="chat-answer">' + withCiteClass(rendered.html, map.numClass) + '</div>' +
         meta.notice +
+        planNoticeHtml(m) +
         sourcesBlock +
         actions +
       '</div>'

@@ -88,6 +88,7 @@ function body(o) {
     }, x.layout ? { unlinked: LAYOUT_UNLINKED, linksIn: LINKS } : {}),
   }) + AP.answerActionsHtml({
     index: x.index, copy: true, reask: true, map: x.layout ? x.map : 'off', costHtml: '$0.0048',
+    costParts: AM.costWords({ message: x.m }).parts,
     pro: x.pro, modelLabel: 'Flash Lite 3.5', elapsedMs: 1900,
   });
 }
@@ -352,6 +353,70 @@ section('§B9 (fix round B): ONE money format — an estimate and the bill it be
   ok(bad.length === 0 && range === '≈ ' + F.fmtUsd(0.0012) + '–' + F.fmtUsd(0.0087),
     '★ B9: the drawer\'s cost and an exact estimate are both the shared formatter\'s (fmtUsd) — "' + range + '" beside "' + F.fmtUsd(0.00087) + '"', JSON.stringify({ bad, range }));
   ok(BT.costText({ low: 0.0012, high: 0.0087 }) === '≈ $0.001–$0.009', 'B9: without `exact` every other paid button keeps its typical figure (additive)', BT.costText({ low: 0.0012, high: 0.0087 }));
+}
+
+section('§P "plan, then read": how the pages were chosen, the two costs, the fallback sentence');
+{
+  const CHOSEN = [
+    { path: 'summaries/from-looms-to-memory.md', why: 'the article that names the stored-program idea' },
+    { path: 'concepts/punched-card.md', why: 'how the first machines took their program' },
+    { path: 'entities/eniac.md', why: 'the machine it is compared with' },
+    { path: 'entities/harvard-mark-i.md', why: 'the electromechanical contrast' },
+  ];
+  const PLAN = { how: 'planner', by: 'relevance', chosen: CHOSEN, cardsShown: { sources: 82, other: 502 }, cardsTotal: 3457, failed: null, dropped: 0, capped: 0,
+    model: 'gemini-3.5-flash-lite', usage: { inputTokens: 9200, outputTokens: 310, cachedReadTokens: 0, cacheWriteTokens: 0 },
+    priced: { free: false, inPerM: 0.1, outPerM: 0.4, costUsd: 0.0052, at: '2026-12-08T10:00:00.000Z' } };
+  const planned = msg({ read: Object.assign({}, M.read, { pages: 12, digests: 3, budgetNotable: true, budgetNotableReason: 'planned-not-sent',
+    leftOut: [{ path: 'entities/harvard-mark-i.md' }], leftOutCount: 1, plan: PLAN }) });
+  const opts = { message: planned, index: 1, question: 'q', questionNo: 1, pro: false, returnFocusTo: 'ans-read-1' };
+  const dm = AM.readDrawerModel({ message: planned, readList: READ.slice(0, 12), sources: R.sources });
+  ok(dm.howChosen && dm.howChosen.how === 'planner' && dm.howChosen.rows.length === 4, 'the drawer model carries "how the pages were chosen": the four pages, in the planner\'s order');
+  ok(dm.howChosen.rows.map((r) => r.path).join() === CHOSEN.map((c) => c.path).join(), '…in the planner\'s ORDER, not sorted');
+  const sTxt = face(RD.readDrawerContent(opts).payload.bodyHtml);
+  const pTxt = face(RD.readDrawerContent(Object.assign({}, opts, { pro: true })).payload.bodyHtml);
+  for (const [mode, t] of [['Simple', sTxt], ['Pro', pTxt]]) {
+    ok(/How the pages were chosen/.test(t), '★ ' + mode + ': a "How the pages were chosen" section');
+    ok(/Chose 4 pages from the cards of 3,457 \(82 sources, 502 others shown\) · read 9 whole, 3 in part · 1 chosen page was not sent, no room/.test(t),
+      '★ ' + mode + ': the headline counts — chose 4 of 3,457 cards, read 9 whole + 3 in part (= the 12 pages read), 1 chosen page not sent', t.slice(0, 500));
+    ok(/the article that names the stored-program idea/.test(t) && /not sent, no room — the electromechanical contrast/.test(t), '★ ' + mode + ': each chosen page with the planner\'s short reason; the unsent one says so');
+  }
+  ok(dm.readCount === 12, 'the same 12 pages read as the Sources, the read row and the map\'s head (readCount)');
+  ok(/data-kit-row-open="rd-pl-0"/.test(RD.readDrawerContent(opts).payload.bodyHtml) && /Chosen by relevance/.test(sTxt), 'a chosen page opens its page (rd-pl-k); the section names how: "Chosen by relevance"');
+  ok(AM.readRowModel(planned, READ.slice(0, 12), []).leftOut.planned === true && /1 chosen page was not sent, no room/.test(AM.leftOutLine(AM.readRowModel(planned, READ.slice(0, 12), []))),
+    'the read row\'s calm line says "1 chosen page was not sent, no room" (never "a page that matched")');
+  // cost in two parts, in BOTH modes
+  const cw = AM.costWords({ message: planned, pro: false });
+  ok(cw.parts === 'choosing pages $0.0052 · answer $0.0048', '★ the cost line in two parts: "' + cw.parts + '"');
+  ok(AM.recordedTotalUsd(planned) === 0.0052 + 0.0048 && cw.figure === '$0.0100', 'the TOTAL is the two recorded prices added ($0.0100)', cw.figure);
+  ok(/choosing pages \$0\.0052 · answer \$0\.0048/.test(sTxt) && /choosing pages \$0\.0052 · answer \$0\.0048/.test(pTxt), '★ both parts are on the drawer\'s face in Simple AND Pro');
+  ok(!/tokens/.test(sTxt) && /choosing pages: 9,200 tokens in · 310 out/.test(pTxt) && /answer: 12,343 tokens in · 426 out/.test(pTxt), 'Pro adds the tokens per step; Simple has none');
+  const bodyP = (pro) => body({ pro, m: planned });
+  for (const pro of [false, true]) {
+    ok(/\(choosing pages \$0\.0052 · answer \$0\.0048\)/.test(face(bodyP(pro))) && /class="answer-cost-parts" data-never-pro>/.test(bodyP(pro)),
+      '★ ' + (pro ? 'Pro' : 'Simple') + ': the answer\'s action row carries the two parts, data-never-pro');
+    ok(pageParityFaults({ simpleTabs: { answer: bodyP(false) }, proTabs: { answer: bodyP(true) } }).length === 0, 'parity: every never-hide text Pro shows is on Simple\'s face');
+  }
+  ok(AP.answerActionsHtml({ index: 0, copy: true, costHtml: '$0.01', costParts: '' }).indexOf('answer-cost-parts') === -1, 'CONTROL: one call → no parts, the bare figure');
+  // fallback: the outcome sentence, never Pro-only
+  for (const [failed, why] of [['provider', 'the AI call failed'], ['max-tokens', 'the reply was cut off'], ['bad-reply', 'the reply could not be read'], ['empty', 'it chose no page']]) {
+    const fb = msg({ read: Object.assign({}, M.read, { plan: { how: 'fallback', by: null, chosen: [], cardsShown: null, cardsTotal: null, failed, priced: failed === 'provider' ? null : PLAN.priced, usage: null } }) });
+    const html = AP.planNoticeHtml(fb);
+    const sentence = 'Pages were chosen by matching words — choosing pages from the wiki’s cards failed (' + why + ').';
+    ok(face(html).includes(sentence) && /data-never-pro/.test(html), '★ fallback (' + failed + '): "' + sentence + '" on the face, data-never-pro');
+    ok(face(RD.readDrawerContent({ message: fb, pro: false }).payload.bodyHtml).includes(sentence), '…and in the drawer\'s section, in Simple');
+  }
+  const noCharge = AM.costWords({ message: msg({ read: Object.assign({}, M.read, { plan: { how: 'fallback', failed: 'provider', chosen: [], priced: null } }) }) });
+  ok(noCharge.parts === '' && AM.recordedTotalUsd(msg({ read: Object.assign({}, M.read, { plan: { how: 'fallback', failed: 'provider', chosen: [], priced: null } }) })) === null,
+    'a failed step 1 that completed no call was not billed: no first part');
+  ok(AP.planNoticeHtml(planned) === '' && AP.planNoticeHtml(M) === '', 'CONTROL: a planned answer and an older answer carry no fallback sentence');
+  // other ways the pages came
+  const sel = msg({ pinned: { count: 18, full: 15, part: 1, titleOnly: 2, notSent: 0, titleOnlyPaths: [], outside: [] } });
+  ok(/18 pages selected on the map — none had to be chosen for you/.test(face(RD.readDrawerContent({ message: sel, pro: false }).payload.bodyHtml)), 'a selection ask: "You chose the pages", the count from its record');
+  const small = msg({ read: Object.assign({}, M.read, { pages: 6, plan: { how: 'small-wiki', chosen: [], failed: null, priced: null } }) });
+  ok(/small enough to read whole, so no pages had to be chosen · read 6 whole/.test(face(RD.readDrawerContent({ message: small, pro: false }).payload.bodyHtml)), 'a small wiki: says no pages had to be chosen');
+  ok(AM.howChosenModel({ message: M }) === null && !/How the pages were chosen/.test(face(RD.readDrawerContent({ message: M, pro: false }).payload.bodyHtml)), 'CONTROL: an answer from before this release has no such section');
+  // an unreadable plan record is no plan, never a throw
+  ok(AM.planOf(msg({ read: Object.assign({}, M.read, { plan: { how: 'nonsense' } }) })) === null && AM.planOf(msg({ read: Object.assign({}, M.read, { plan: 'x' }) })) === null, 'a malformed plan record is ignored');
 }
 
 console.log('\n' + (fail ? '✗' : '✓') + ' test-ask-answer: ' + pass + ' passed, ' + fail + ' failed');

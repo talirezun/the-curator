@@ -35,6 +35,11 @@
  *              A paid button with no readable price THROWS: a cost is never
  *              behind a chevron and never missing (never-hide). Cost has no
  *              colour of its own.
+ *   title      (2026-12-08, ADDITIVE) one plain sentence for hover and focus,
+ *              written as the `title` AND the `aria-description`: what the
+ *              price on a paid button includes (Ask: "The price includes
+ *              choosing the pages to read (one AI call) and then the answer").
+ *              Never a place for a cost or a warning on its own.
  *   asks       true: the button asks before it acts — its label ends in "…".
  *   attrs      data-* / aria-* attributes only (others are dropped).
  *   disabled   true: the REAL `disabled` attribute (a press cannot fire, the
@@ -173,7 +178,12 @@ export function button(o) {
   const cls = face + (size === 'sm' ? ' btn-xs' : '') + ' kit-btn' + (paid ? ' kit-btn-paid' : '');
   return '<button type="button" class="btn ' + cls + '"' + id + ' data-kit-btn="' + kind + '" data-kit-size="' + size + '"' +
     (paid ? ' data-kit-cost="' + escapeHtml(cost) + '"' : '') +
-    (opts.disabled === true ? ' disabled aria-disabled="true"' : '') + attrsHtml(opts.attrs) + '>' +
+    (opts.disabled === true ? ' disabled aria-disabled="true"' : '') +
+    // 2026-12-08: a hover/focus description for a paid button that prices more
+    // than one call (Ask: "includes choosing the pages"). The same words go in
+    // `aria-description` so a keyboard or screen-reader user has them too.
+    (str(opts.title) ? ' title="' + escapeHtml(str(opts.title)) + '" aria-description="' + escapeHtml(str(opts.title)) + '"' : '') +
+    attrsHtml(opts.attrs) + '>' +
     (paid
       ? '<span class="kit-btn-label">' + lead + '<span>' + escapeHtml(label) + '</span></span><span class="kit-btn-cost">' + escapeHtml(cost) + '</span>'
       : lead + '<span>' + escapeHtml(label) + '</span>') +
