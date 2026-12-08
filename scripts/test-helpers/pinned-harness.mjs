@@ -9,7 +9,10 @@
  *
  *   const H = await startHarness({ mirror })
  *   H.calls            the captured requests [{ system, prompt, body }]
- *   H.answer = '…'     the next answers' text (default: cites one page)
+ *   H.answer = '…'     the next answers' text (default: cites one page); or (call) → text
+ *                      | { stop_reason, text } (e.g. 'max_tokens')
+ *   H.usage = (call) → { input_tokens, output_tokens, … }  (default 11 / 7)
+ *   H.fail = (call) → Error | null   a provider error for that call
  *   H.hold()           → release(): the NEXT provider call waits until release()
  *   H.post(path, body) / H.put / H.get  → { status, ctype, text, json }
  *   H.sse(domain, body) → { status, frames }
@@ -54,14 +57,23 @@ export async function startHarness({ mirror = false } = {}) {
         H.calls.push(call);
         const hold = H._hold; H._hold = null;
         const listeners = {};
-        const text = H.answer;
+        // A function answers per call (plan-then-read: the planner's call and the
+        // answer's are told apart by their system prompt); a string answers all.
+        const text = typeof H.answer === 'function' ? H.answer(call) : H.answer;
+        const usage = typeof H.usage === 'function' ? H.usage(call) : { input_tokens: 11, output_tokens: 7 };
+        const fail = typeof H.fail === 'function' ? H.fail(call) : null;
         return {
           on(evt, cb) { (listeners[evt] = listeners[evt] || []).push(cb); return this; },
           finalMessage: async () => {
             if (hold) await hold;
+            if (fail) throw fail;
+            if (text && typeof text === 'object' && text.stop_reason) {
+              await tick();
+              return { stop_reason: text.stop_reason, content: [{ type: 'text', text: text.text || '' }], usage };
+            }
             (listeners.text || []).forEach((cb) => cb(text));
             await tick();
-            return { stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 11, output_tokens: 7 } };
+            return { stop_reason: 'end_turn', content: [{ type: 'text', text }], usage };
           },
         };
       },
