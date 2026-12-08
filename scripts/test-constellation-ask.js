@@ -1465,11 +1465,46 @@ function mountSave(w) {
     const q = [...new Set(Array.from({ length: 5 }, () => Math.floor(rnd() * n)))];
     const un = MM.unlinkedPaths(q.map((i) => 'p' + i + '.md'), { nodes, edges });
     const adj = Array.from({ length: n }, () => []); for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
-    const shape = SH.answerShape({ quoted: q, neighbours: (g) => adj[g], isHub: (g) => nodes[g].hub });
+    const shape = SH.answerShape({ quoted: q, neighbours: (g) => adj[g], isHub: (g) => nodes[g].hub, viaMaxDegree: SH.degreePercentile(adj.map((l) => l.length)) });
     const touched = new Set(shape.edges.flatMap((e) => [e[0], e[1]]));
     for (const i of q) { checked++; if (q.length > 1 && un.has('p' + i + '.md') === touched.has(i)) bad++; }
   }
   ok(checked > 200 && bad === 0, '★ B4 cross-check: over 60 random layouts, a quoted page stands alone exactly when no line of the answer\'s drawing touches it (' + checked + ' pages)', bad + ' disagreements');
+}
+
+// ═════════════════════════════════════════════════════════════════════════
+section('§V3 ROUND V item 3 — a restored saved view never becomes this computer\'s layers; a new question opens in the person\'s own');
+// ═════════════════════════════════════════════════════════════════════════
+{
+  store.clear(); viewPuts.length = 0; posts.length = 0;
+  // the person never chose layers on this computer: none kept → Research
+  serverSetting = { mode: 'auto', mapOpen: false, tier: null, layers: null };
+  const w = makeAsk({ composer: true });
+  await w.ctl.load(); w.ctl.open(); await settle();
+  ok(w.ctl.layers === null || (w.ctl.layers.on && L.viewOf(w.ctl.layers.on) === 'research'), '★ V3: with no layers kept, the map opens in the Research view (the default)', JSON.stringify(w.ctl.layers));
+  await askOnce(w);
+  const sm = mountSave(w);
+  const menu = () => w.doc.getElementById('chat-save-menu');
+  const custom = { on: { titles: true, links: 'all', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } };
+  w.state.conversationViews = { id: 'conv-1', views: [{ id: 'vcustom', name: 'View 1', answerIndex: null, selection: [], layers: custom, savedAt: '2026-12-01T00:00:00.000Z' }] };
+  w.doc.getElementById('chat-compile-btn').click(); await settle();
+  if (!menu()) sm.toggle(true);
+  posts.length = 0; w.stage.calls.length = 0;
+  menu().querySelector('[data-keep-restore="vcustom"]').click(); await settle();
+  const shown = w.stage.calls.filter((c) => c[0] === 'setLayers').pop();
+  ok(shown && shown[1].on.links === 'all', 'V3: the saved view\'s layers ARE shown while it is restored', JSON.stringify(shown));
+  ok(!posts.some((b) => b.layers), '★ V3: …and are NOT kept as this computer\'s layers (no POST /api/config/constellation layers)', JSON.stringify(posts));
+  ok(serverSetting.layers === null, 'V3: the kept setting is still "none" (Research)', JSON.stringify(serverSetting.layers));
+  // a new question: the person\'s own layers (Research) again
+  w.stage.calls.length = 0;
+  const onFrame = w.state.mapBeginTurn({ domain: D, question: 'next?' });
+  const back = w.stage.calls.filter((c) => c[0] === 'setLayers').pop();
+  ok(back && L.viewOf(back[1].on) === 'research', '★ V3: a new question opens in Research again, not in the restored view\'s layers', JSON.stringify(back));
+  ok(typeof onFrame === 'function', 'V3: the new turn is live');
+  // a switch the person presses IS a choice: kept, and a later view never undoes it
+  w.stage.opts.onLayersChange({ on: Object.assign({}, custom.on, { links: 'answer', orphans: true }) });
+  ok(posts.some((b) => b.layers && b.layers.on.orphans === true), 'V3 control: a switch the person presses is kept on this computer', JSON.stringify(posts));
+  w.ctl.destroy();
 }
 
 console.log('\n' + '─'.repeat(60));

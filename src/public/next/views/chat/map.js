@@ -69,6 +69,7 @@ import { identitySlotClass } from '../../shared/sidebar.js';
 import { isPro } from '../../shared/pro.js';
 import { BRAINS } from '../../shared/brains.js';
 import { renderFoldRow } from '../../shared/section.js';
+import { readUnits } from '../../shared/cited-path.js';
 
 /** The stage module (package B), loaded only when the map first opens. */
 export const STAGE_URL = '/next/shared/constellation/stage.js';
@@ -410,6 +411,18 @@ export function createMapController(deps) {
   // The panel and its switches are the stage's (layers-panel.js); Ask only
   // remembers what is on and says a non-default view in the head line.
   let layers = null;
+  // Round V (item 3): the layers THIS COMPUTER keeps (what the person chose by
+  // pressing a switch) apart from the layers a restored SAVED VIEW shows. A
+  // restored view used to overwrite the kept choice, so every later answer
+  // opened as "Custom · lines: all links" instead of Research.
+  let kept = null; let viewShown = false;
+  function dropViewLayers() {
+    if (!viewShown) return;
+    viewShown = false;
+    layers = kept ? { on: Object.assign({}, kept.on) } : null;
+    call('setLayers', layers || { on: Object.assign({}, LAYER_DEFAULTS) });
+    lastHeadHtml = ''; paintHead();
+  }
   function migrateChips() {
     // once (§3.5): the old Pro chips become the layers they were
     const old = lsGet(DISPLAY_KEY);
@@ -424,6 +437,7 @@ export function createMapController(deps) {
   function onLayersChange(next) {
     if (!next || typeof next !== 'object' || !next.on || typeof next.on !== 'object') return;
     layers = { on: Object.assign({}, next.on) };
+    kept = { on: Object.assign({}, next.on) }; viewShown = false; // a switch the person pressed IS the choice
     postSetting({ layers });
     lastHeadHtml = ''; paintHead();
   }
@@ -541,7 +555,7 @@ export function createMapController(deps) {
     else { cleared = true; picked = null; settledKey = null; sync(); }
     const refs = (Array.isArray(v.selection) ? v.selection : []).map((x) => refOf(x)).filter(Boolean);
     setSel(refs, 'view');
-    if (v.layers && v.layers.on) { layers = { on: Object.assign({}, v.layers.on) }; call('setLayers', layers); postSetting({ layers }); }
+    if (v.layers && v.layers.on) { viewShown = true; layers = { on: Object.assign({}, v.layers.on) }; call('setLayers', layers); }
     let exact = false;
     if (v.camera && stage && typeof stage.setCamera === 'function') { try { exact = stage.setCamera(v.camera) === true; } catch { exact = false; } }
     if (!exact && !Number.isInteger(v.answerIndex)) call('wholeView');
@@ -615,10 +629,10 @@ export function createMapController(deps) {
     if (destroyed || !next) return;
     // CN-25: the layers this computer keeps; with none, the old Pro chips are
     // mapped ONCE (§3.5) and the old key is let go
-    if (raw && raw.layers && typeof raw.layers === 'object' && raw.layers.on && typeof raw.layers.on === 'object') layers = { on: Object.assign({}, raw.layers.on) };
+    if (raw && raw.layers && typeof raw.layers === 'object' && raw.layers.on && typeof raw.layers.on === 'object') { layers = { on: Object.assign({}, raw.layers.on) }; kept = { on: Object.assign({}, raw.layers.on) }; }
     else if (raw && raw.layers === null) {
       const mig = migrateChips();
-      if (mig) { layers = mig; postSetting({ layers }); try { localStorage.removeItem(DISPLAY_KEY); } catch { /* fine */ } }
+      if (mig) { layers = mig; kept = { on: Object.assign({}, mig.on) }; postSetting({ layers }); try { localStorage.removeItem(DISPLAY_KEY); } catch { /* fine */ } }
     }
     if (layers && stage) call('setLayers', layers);
     const was = available();
@@ -865,6 +879,7 @@ export function createMapController(deps) {
     cleared = false;
     view = 'answer';
     settledKey = null;
+    dropViewLayers(); // a new question opens in the person's own layers, never a restored view's
     const mine = feed;
     if (open) { call('beginAnswer', { domain: mine.domain, question: mine.question }); paintHead(); }
     return (ev) => {
@@ -1066,8 +1081,9 @@ export function createMapController(deps) {
   function readFacts(m, live, quotedList) {
     const q = Array.isArray(quotedList) ? quotedList : [];
     if (Array.isArray(live)) {
-      const have = new Set(live);
-      return { read: live.length, titleOnly: q.filter((s) => s && !have.has(s.path)).length, atLeast: false };
+      // round V (item 4): pages read in the Sources' unit (a source and its Key Facts companions are one)
+      const ru = readUnits(live, q);
+      return { read: ru.units.length, titleOnly: ru.titleOnly, atLeast: false };
     }
     const read = m ? readCountOf(m) : null;
     return { read, titleOnly: read !== null && q.length > read ? q.length - read : 0, atLeast: true };

@@ -80,7 +80,7 @@ import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
 import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
-import { answerShape, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
+import { answerShape, degreePercentile, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
 import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
 import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, stateWords, onlyType, typesOn, typesOff, KIND_OF_TYPE, maskOf, bit, hasBit, kindCode, isFaint, PINNED, FAINT_ALPHA, scopeCounts, scopePages, LEGEND_LINE2, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
@@ -425,6 +425,7 @@ export async function mountStage(el, o) {
   }
 
   const labelState = { titled: 0, total: 0 };
+  let legendLimitedKey = '';
   /** What IS drawn now, per legend key (T11: every drawn mark has its line). */
   function drawnNow() {
     const ans = st.view === 'answer';
@@ -620,7 +621,8 @@ export async function mountStage(el, o) {
         pos[g * 3 + 2] = (d.centre[2] + d.radius * (+nd.z || 0)) * S;
         dom[g] = k; hub[g] = nd.hub ? 1 : 0; deg[g] = Math.min(65535, +nd.degree || 0);
         if (Number.isInteger(nd.linksIn) && nd.linksIn >= 0) linksIn[g] = nd.linksIn;
-        title[g] = String(nd.title || nd.path || ''); kind[g] = nd.kind || 'other'; path[g] = String(nd.path || '');
+        // round V (item 5): the title without a date-and-hash tail (model.js nodeTitle)
+        title[g] = W.nodeTitle(nd); kind[g] = nd.kind || 'other'; path[g] = String(nd.path || '');
         refIndex.set(refKey(d.domain, nd.path), g);
         titleCount.set(title[g].toLowerCase(), (titleCount.get(title[g].toLowerCase()) || 0) + 1);
       });
@@ -1376,10 +1378,13 @@ export async function mountStage(el, o) {
     if (st.view !== 'answer' || !D.ready) return [];
     return litLevels({ read: readShown(), quoted: quotedGis(), via: shape.via, isHub }).rings.filter(manyIn);
   }
+  let viaCapFor = null; let viaCap = Infinity;
+  /** the p90 of the graph's link counts: a page above it is never a "via" (round V) */
+  function viaDegreeCap() { if (viaCapFor !== D.adj) { viaCapFor = D.adj; viaCap = degreePercentile((D.adj || []).map((l) => (l ? l.length : 0))); } return viaCap; }
   function recomputeShape() {
     const q = quotedGis();
     if (st.view === 'connect') shape = answerShape({ quoted: st.steps.map((s) => giOf(s)).filter((g) => g != null), neighbours: (g) => D.adj[g], isHub, isPath: true });
-    else shape = q.length ? answerShape({ quoted: q, neighbours: (g) => D.adj[g], isHub }) : { edges: [], via: [], unlinked: [] };
+    else shape = q.length ? answerShape({ quoted: q, neighbours: (g) => D.adj[g], isHub, viaMaxDegree: viaDegreeCap() }) : { edges: [], via: [], unlinked: [] };
     // unlinked: the caller's word wins (settle linked:false); else the graph's —
     // but never against the drawing (fix round B, B4): a quoted page a line of
     // the answer's shape reaches (a direct link, or a via page) does not
@@ -1709,7 +1714,11 @@ export async function mountStage(el, o) {
     prevPlace = res.prev;
     if (answerish && st.view === 'answer') {
       const shownTitles = res.items.filter((it, k) => items[k].badge && items[k].text && !it.hidden).length;
-      if (labelState.total > LABEL_BUDGET && labelState.titled !== shownTitles) { labelState.titled = shownTitles; drawLegend(); }
+      // the legend says "N of M labelled" while M is over the budget: drawn again when that line appears, disappears or changes
+      // (every title that was asked for now finds its place, so the count no longer differs from the budget's — round V)
+      const limitedKey = labelState.total > LABEL_BUDGET ? shownTitles + '/' + labelState.total : '';
+      if (labelState.total > LABEL_BUDGET) labelState.titled = shownTitles;
+      if (limitedKey !== legendLimitedKey) { legendLimitedKey = limitedKey; drawLegend(); }
     }
     lastGeometry = { items: res.items.map((it, k) => ({ ...it, n: items[k].n, text: items[k].text, edge: items[k].edge || false })), landmarks: res.landmarks, lines, width: w, height: h };
     // badges
@@ -1725,7 +1734,7 @@ export async function mountStage(el, o) {
     let th = '';
     for (let k = 0; k < res.items.length; k++) {
       const it = res.items[k]; if (it.hidden || !items[k].text) continue;
-      th += '<span class="cst-title' + (it.badge ? '' : ' is-via') + '" style="transform:translate(' + it.tx.toFixed(1) + 'px,' + it.ty.toFixed(1) + 'px)">' + esc(items[k].text) + '</span>';
+      th += '<span class="cst-title' + (it.badge ? '' : ' is-via') + (it.short ? ' is-short' : '') + '" style="transform:translate(' + it.tx.toFixed(1) + 'px,' + it.ty.toFixed(1) + 'px)' + (it.short ? ';width:' + Math.round(it.w) + 'px' : '') + '">' + esc(items[k].text) + '</span>';
     }
     titlesEl.innerHTML = th;
     let ls = '';

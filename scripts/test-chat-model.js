@@ -2657,7 +2657,9 @@ section('21. Citation titles — the map that turns a path into a page name');
     const answerSrc = readFileSync(path.join(ROOT, 'src/public/next/shared/answer.js'), 'utf8');
     const stMatch = /function sourceTitle\(path, titles\) \{\n([\s\S]*?)\n\}/.exec(answerSrc);
     ok(!!stMatch, 'the client fallback (shared/answer.js sourceTitle) is findable (a rename must not silently skip this check)');
-    const sourceTitle = new Function('path', 'titles', stMatch[1]);
+    const CPmod = await import('../src/public/next/shared/cited-path.js'); // round V: the fallback now also strips the date-and-hash tail (cited-path.js's slugTitle)
+    const sourceTitle0 = new Function('path', 'titles', 'cleanPageTitle', 'slugTitle', stMatch[1]);
+    const sourceTitle = (p, t) => sourceTitle0(p, t, CPmod.cleanPageTitle, CPmod.slugTitle);
     const clientTitleFromSlug = (slug) => sourceTitle('concepts/' + slug + '.md', null);
     eq(m['concepts/two-worlds-of-code.md'], 'Two Worlds Of Code',
       '★ a page with no H1 falls back to the humanised slug');

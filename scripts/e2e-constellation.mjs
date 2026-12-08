@@ -391,6 +391,17 @@ try {
     });
     step('★ gate b: no number or title under the head, the legend or the inset, none past the edges', g.n > 0 && g.under === 0 && g.out === 0, JSON.stringify(g));
   }
+  {
+    // round V (item 1): every quoted (numbered, visible) page carries its title when the answer settles — the badge's
+    // own words are in a drawn title (shortened with an ellipsis at worst), measured at the badge's coordinates
+    const tt = await page.evaluate(() => {
+      const bs = [...document.querySelectorAll('#chat-map .cst-badge:not([hidden])')].map((b) => ({ n: b.dataset.n, label: b.getAttribute('aria-label') || '' }));
+      const titles = [...document.querySelectorAll('#chat-map .cst-title:not(.is-via)')].map((e) => ({ t: e.textContent, short: e.classList.contains('is-short'), w: e.getBoundingClientRect().width }));
+      const missing = bs.filter((b) => { const name = b.label.replace(/^Source \d+: /, '').split(' · ')[0]; return !titles.some((t) => name.startsWith(t.t.replace(/…$/, '').trim().slice(0, 8)) || t.t === name); });
+      return { badges: bs.length, titles: titles.length, missing: missing.map((m) => m.n), short: titles.filter((t) => t.short).length };
+    });
+    step('★ round V (1): every quoted page\'s title is drawn when the answer settles (' + tt.titles + ' titles for ' + tt.badges + ' numbers)', tt.badges > 0 && tt.missing.length === 0, JSON.stringify(tt));
+  }
   await shot('c3-stage-settled');
   {
     // the space stays the space token's dark (#0B0E1C), never a washed
@@ -1076,15 +1087,24 @@ try {
     const rm = /(\d+) pages? read, (\d+) quoted/.exec(rb);
     const head = await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); return s2 ? s2.innerText.replace(/\s+/g, ' ') : ''; });
     const rowM = /(\d+) of the (\d+) pages read, not quoted/.exec(head);
-    step('★ one count: the band "N pages read, 3 quoted", Sources "3 quoted", the read row "N−3 of the N pages read, not quoted"',
-      !!rm && rm[2] === '3' && /Sources · 3 quoted/.test(head) && !!rowM && rowM[2] === rm[1] && Number(rowM[1]) === Number(rm[1]) - 3, JSON.stringify({ band: rb, head: head.slice(0, 200) }));
+    // RETIRED by name (fix round V): "★ one count: the band 'N pages read, 3 quoted', Sources '3 quoted', the read row
+    // 'N−3 of the N pages read, not quoted'" and "★ the drawer: 'Of the N pages read: 3 quoted · N−3 not quoted'" — they
+    // assumed the retired recent intent, which read many pages and quoted three. Plan-then-read reads and quotes THE chosen
+    // pages, so the row may say nothing "not quoted" at all. The pin is now the ARITHMETIC in the Sources' unit:
+    // read = quoted + not quoted, the same N in the band, the read row and the drawer, with or without an unquoted page.
+    const readTxt = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const r = m && m.querySelector('[data-ans-read]'); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+    const rowM2 = /(\d+) of the (\d+) pages? read, not quoted/.exec(readTxt);
+    const N = rm ? Number(rm[1]) : -1; const Q = rm ? Number(rm[2]) : -1;
+    const notQ = rowM2 ? Number(rowM2[1]) : 0;
+    step('★ one count (planned read): the band "N pages read, 3 quoted", Sources "3 quoted"; the read row says "K of the N pages read, not quoted" with K = N − 3, or nothing unquoted when N = 3',
+      !!rm && Q === 3 && /Sources · 3 quoted/.test(head) && (rowM2 ? Number(rowM2[2]) === N && notQ === N - 3 : N === 3 && !/not quoted/.test(readTxt)), JSON.stringify({ band: rb, head: head.slice(0, 160), row: readTxt.slice(0, 120) }));
     // the drawer, opened with a REAL press on the read row: it keeps the list and counts the same
     await press('[data-ans-read] [id^="ans-read-"]:not([id^="ans-read-p-"])', 'last');
     await delay(600);
     const dr = await page.evaluate(() => { const r = document.getElementById('reader-root') || document.body; return r.innerText.replace(/\s+/g, ' '); });
-    const dm = /OF THE (\d+) PAGES READ: (\d+) QUOTED[^·]*· (\d+) NOT QUOTED/i.exec(dr);
-    step('★ the drawer: "Of the N pages read: 3 quoted · N−3 not quoted", and it lists them (never "did not keep the list")',
-      !!dm && !!rm && dm[1] === rm[1] && dm[2] === '3' && Number(dm[3]) === Number(rm[1]) - 3 && !/did not keep the list/.test(dr), JSON.stringify({ dm: dm && dm.slice(1), band: rm && rm.slice(1) }));
+    const dm = /OF THE (\d+) PAGES? READ: (\d+) QUOTED[^·]*(?:· (\d+) NOT QUOTED)?/i.exec(dr);
+    step('★ the drawer adds up in the same unit: read N = quoted 3 + not quoted (N − 3), the same N as the band and the row; it lists them (never "did not keep the list")',
+      !!dm && !!rm && Number(dm[1]) === N && Number(dm[2]) === 3 && N === 3 + Number(dm[3] || 0) && !/did not keep the list/.test(dr), JSON.stringify({ dm: dm && dm.slice(1), band: rm && rm.slice(1) }));
     await key('Escape', 'Escape', 27);
     await delay(400);
   }

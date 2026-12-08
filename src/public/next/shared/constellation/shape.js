@@ -19,7 +19,16 @@
 
 /** Links between quoted pages + via pages + the unlinked quoted pages.
  *  quoted: [i] in Sources order; neighbours(i) → [j]; isHub(i) → bool. */
-export function answerShape({ quoted, neighbours, isHub, isPath = false, maxVia = 6 }) {
+export const MAX_VIA = 3;
+/** The degree at or below which a page is "specific" (fix round V, item 2):
+ *  the p-th percentile of a list of link counts. A page above it is a hub of
+ *  the brain (OpenAI, a business school) and never a "via" connector. */
+export function degreePercentile(lengths, p = 0.9) {
+  const v = (lengths || []).filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  if (!v.length) return Infinity;
+  return v[Math.min(v.length - 1, Math.floor(v.length * p))];
+}
+export function answerShape({ quoted, neighbours, isHub, isPath = false, maxVia = MAX_VIA, viaMaxDegree = Infinity }) {
   const q = (quoted || []).filter((i) => Number.isInteger(i) && i >= 0);
   const set = new Set(q);
   const edges = []; const seen = new Set(); const via = [];
@@ -33,16 +42,32 @@ export function answerShape({ quoted, neighbours, isHub, isPath = false, maxVia 
   q.forEach((a, ka) => {
     for (const b of nb.get(a)) if (set.has(b) && b !== a) { add(a, b, 1, Math.max(ka, q.indexOf(b))); touched.add(a); touched.add(b); }
   });
+  // Round V (item 2): per unlinked pair the MOST SPECIFIC common neighbour (the
+  // fewest links of its own), never a hub nor a page above the degree cap; then
+  // the most specific few overall (MAX_VIA), so a hub never stands as "via"
+  // while a specific link exists.
+  const degs = new Map();
+  const degOf = (j) => { if (!degs.has(j)) degs.set(j, (neighbours(j) || []).length); return degs.get(j); };
+  const picks = [];
   for (let x = 0; x < q.length; x++) {
     for (let y = x + 1; y < q.length; y++) {
       const a = q[x]; const b = q[y];
       if (nb.get(a).has(b) || nb.get(b).has(a)) continue;
       let v = null;
-      for (const j of nb.get(b)) if (nb.get(a).has(j) && !set.has(j) && !isHub(j)) { v = j; break; }
-      if (v === null) continue;
-      if (!via.includes(v)) { if (via.length >= maxVia) continue; via.push(v); }
-      add(a, v, 0.6, y); add(v, b, 0.6, y); touched.add(a); touched.add(b);
+      for (const j of nb.get(b)) {
+        if (!nb.get(a).has(j) || set.has(j) || isHub(j) || degOf(j) > viaMaxDegree) continue;
+        if (v === null || degOf(j) < degOf(v) || (degOf(j) === degOf(v) && j < v)) v = j;
+      }
+      if (v !== null) picks.push({ a, b, v, y });
     }
+  }
+  const uses = new Map(); for (const p of picks) uses.set(p.v, (uses.get(p.v) || 0) + 1);
+  const keep = [...uses.keys()].sort((m, n) => degOf(m) - degOf(n) || uses.get(n) - uses.get(m) || m - n).slice(0, Math.max(0, maxVia));
+  for (const v of keep) via.push(v);
+  const ok = new Set(keep);
+  for (const p of picks) {
+    if (!ok.has(p.v)) continue;
+    add(p.a, p.v, 0.6, p.y); add(p.v, p.b, 0.6, p.y); touched.add(p.a); touched.add(p.b);
   }
   const unlinked = q.length > 1 ? q.filter((i) => !touched.has(i)) : [];
   return { edges, via, unlinked };

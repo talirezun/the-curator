@@ -17,6 +17,7 @@
  */
 
 import { fmtCount } from '../format.js';
+import { cleanPageTitle, slugTitle } from '../cited-path.js';
 
 export const MAP = 'Map';
 export const STILL_KICKER = 'Light · still drawing';
@@ -619,6 +620,15 @@ export function badgeName(num, title, o) {
 /** "Acidity Index · Ocean Science" when two domains have a page of that name. */
 export function displayTitle(title, domainLabel, sameNameElsewhere) {
   return String(title || '') + (sameNameElsewhere && domainLabel ? ' · ' + domainLabel : '');
+}
+
+/** The title a layout node is drawn with (round V, item 5): its own title, or
+ *  its file name as words — never with the `-YYYY-MM-DD-xxxx` tail the app adds
+ *  to a page's file name when it has no title of its own. */
+export function nodeTitle(nd) {
+  const n = nd && typeof nd === 'object' ? nd : {};
+  if (n.title) return cleanPageTitle(n.title);
+  return n.path ? slugTitle(n.path) : '';
 }
 
 /** "via Torelle Brewery" (+ " · ‹domain›" when it sits in another domain). */

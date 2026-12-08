@@ -51,6 +51,13 @@ export function resolveCitedPath(raw, isPage, pagePaths) {
   for (const v of tries) if (isPage(v)) return v;
   // A bare name: no folder at all (after the clean-up above).
   const last = tries[tries.length - 1];
+  // A near-miss (fix round V, B3): a model rewrote the words of a page's file
+  // name and kept its `-YYYY-MM-DD-xxxx` tail. The tail names ONE page when
+  // exactly one page of that folder ends with it; two pages: never a guess.
+  if (last && last.indexOf('/') !== -1 && pagePaths) {
+    const near = nearMissByTail(last, isPage, pagePaths);
+    if (near) return near;
+  }
   if (!last || last.indexOf('/') !== -1 || !pagePaths) return null;
   const name = /\.md$/i.test(last) ? last : last + '.md';
   if (/\s/.test(name)) return null;
@@ -117,4 +124,84 @@ export function markdownLinks(text) {
     out.push({ label: m[1], target: m[2] });
   }
   return out;
+}
+
+
+// ── A page's file name can end in a date and a hash (fix round V) ─────────
+const DATE_HASH_TAIL = /-\d{4}-\d{2}-\d{2}-[0-9a-f]{4}(?:\.md)?$/i;
+function nearMissByTail(path, isPage, pagePaths) {
+  const m = /^((?:entities|concepts|summaries))\/([^/\s]+)$/.exec(path);
+  if (!m) return null;
+  const t = DATE_HASH_TAIL.exec(m[2]);
+  if (!t) return null;
+  const tail = t[0].replace(/\.md$/i, '') + '.md';
+  let found = null;
+  for (const p of pagePaths) {
+    if (typeof p !== 'string' || p.indexOf(m[1] + '/') !== 0) continue;
+    if (p.slice(m[1].length + 1).indexOf('/') !== -1 || !p.endsWith(tail)) continue;
+    if (found !== null && found !== p) return null;
+    found = p;
+  }
+  return found !== null && isPage(found) ? found : null;
+}
+
+/** The "clean" words of a page that has no title of its own: its file name as
+ *  words, WITHOUT the `-YYYY-MM-DD-xxxx` tail the app adds to a slug (fix round
+ *  V, item 5). A title that already reads as words is only trimmed. */
+export function cleanPageTitle(title) {
+  const s = String(title == null ? '' : title).trim();
+  // a humanised slug: "… Research Paper 2026 12 04 99e9"
+  const w = /\s+\d{4}\s+\d{2}\s+\d{2}\s+[0-9a-f]{4}$/i.exec(s);
+  if (w && w.index > 0) return s.slice(0, w.index).trim();
+  const d = /-\d{4}-\d{2}-\d{2}-[0-9a-f]{4}$/i.exec(s);
+  if (d && d.index > 0) return s.slice(0, d.index);
+  return s;
+}
+
+/** The humanised file name of a page path, tail removed ("Knowledge Accumulates …"). */
+export function slugTitle(path) {
+  const slug = String(path == null ? '' : path).split('/').pop().replace(/\.md$/i, '').replace(DATE_HASH_TAIL, '');
+  return slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : String(path == null ? '' : path);
+}
+
+// ── KEY FACTS SUPPLEMENTS (fix round V, item 4) ───────────────────────────
+// `<article>-key-facts-DATE-HASH.md` and `<article>-key-facts-part-2-DATE-HASH.md`
+// both belong to `<article>.md`: ONE source, whichever part was quoted.
+const KEY_FACTS = /^(entities|concepts|summaries)\/(.+?)-key-facts(?:-part-\d+)?-\d{4}-\d{2}-\d{2}-[0-9a-f]{4}\.md$/i;
+/** The article a Key Facts page belongs to by its file name, when `has(path)` knows it; else null. */
+export function keyFactsParent(path, has) {
+  const m = KEY_FACTS.exec(String(path == null ? '' : path));
+  if (!m || typeof has !== 'function') return null;
+  const parent = m[1] + '/' + m[2] + '.md';
+  return has(parent) ? parent : null;
+}
+/** The file-name stem of a Key Facts page (`folder/article`), or null. */
+export function keyFactsStem(path) {
+  const m = KEY_FACTS.exec(String(path == null ? '' : path));
+  return m ? m[1] + '/' + m[2] : null;
+}
+
+/**
+ * The pages read, counted in the SAME unit as the Sources: a quoted source and
+ * its Key Facts companions are ONE unit; an uncited Key Facts page whose
+ * article was read is folded into that article. → { units: [path], quoted: Set,
+ * titleOnly: number } where units are the unit heads (a source's own path
+ * when it has one), `quoted` the units that are sources.
+ */
+export function readUnits(list, sources) {
+  const read = (Array.isArray(list) ? list : []).filter((x) => typeof x === 'string');
+  const srcs = (Array.isArray(sources) ? sources : []).filter((s) => s && typeof s.path === 'string');
+  const head = new Map();
+  for (const s of srcs) for (const c of Array.isArray(s.companions) ? s.companions : []) if (typeof c === 'string' && !head.has(c)) head.set(c, s.path);
+  const have = new Set(read);
+  const units = [];
+  const add = (u) => { if (!units.includes(u)) units.push(u); };
+  for (const p of read) {
+    if (head.has(p)) { add(head.get(p)); continue; }
+    const par = keyFactsParent(p, (x) => have.has(x) || srcs.some((s) => s.path === x));
+    add(par || p);
+  }
+  const quoted = new Set(srcs.map((s) => s.path));
+  const inUnits = new Set(units);
+  return { units, quoted, titleOnly: srcs.filter((s) => !inUnits.has(s.path)).length };
 }

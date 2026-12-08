@@ -29,6 +29,7 @@
 import { fmtCount } from '../../shared/format.js';
 import { formatUsdHonest } from '../../shared/format-usd.js';
 import { pageTypeOf } from '../../shared/answer.js';
+import { cleanPageTitle, slugTitle, readUnits } from '../../shared/cited-path.js';
 
 export const LEFT_OUT_UNCOUNTED = 'A page that matched was left out for space';
 /** The kind column's words (Pro), and the drawer's rows. */
@@ -77,9 +78,15 @@ export function readRowModel(message, readList, quoted) {
   const list = strList(readList);
   if (!read && !list) return null;
   const total = list ? list.length : (isCount(read.pages) ? read.pages : null);
-  let notQuoted = 0;
+  let notQuoted = 0; const out0 = {};
   if (total !== null) {
-    if (Array.isArray(quoted) && list) {
+    if (Array.isArray(quoted) && list && (!quoted.length || quoted.some((x) => x && typeof x === 'object'))) {
+      // round V (item 4): the SAME unit as the Sources — a source with its Key
+      // Facts companions is one; the read pages fold into them
+      const ru = readUnits(list, quoted);
+      out0.units = ru.units.length;
+      notQuoted = ru.units.filter((u) => !ru.quoted.has(u)).length;
+    } else if (Array.isArray(quoted) && list) {
       const q = new Set(quoted.filter((x) => typeof x === 'string'));
       notQuoted = list.filter((p) => !q.has(p)).length;
     } else {
@@ -88,7 +95,7 @@ export function readRowModel(message, readList, quoted) {
     }
   }
   const pin = pinnedOf(message);
-  const out = { total, notQuoted, leftOut: pin ? null : leftOutOf(read) };
+  const out = { total: out0.units != null ? out0.units : total, notQuoted, leftOut: pin ? null : leftOutOf(read) };
   if (pin) {
     const titleOnly = isCount(pin.titleOnly) ? pin.titleOnly : 0;
     const notSent = isCount(pin.notSent) ? pin.notSent : 0;
@@ -140,16 +147,15 @@ export function secondsWords(ms) {
  *  the caller's (the map's layout), then the humanised file name. */
 function titleFor(path, message, titleOf) {
   const rt = message && message.readTitles && typeof message.readTitles === 'object' ? message.readTitles : null;
-  if (rt && Object.hasOwn(rt, path) && typeof rt[path] === 'string' && rt[path].trim()) return rt[path].trim();
+  if (rt && Object.hasOwn(rt, path) && typeof rt[path] === 'string' && rt[path].trim()) return cleanPageTitle(rt[path]);
   const ct = message && message.citationTitles && typeof message.citationTitles === 'object' ? message.citationTitles : null;
-  if (ct && Object.hasOwn(ct, path) && typeof ct[path] === 'string' && ct[path].trim()) return ct[path].trim();
+  if (ct && Object.hasOwn(ct, path) && typeof ct[path] === 'string' && ct[path].trim()) return cleanPageTitle(ct[path]);
   if (typeof titleOf === 'function') {
     let t = '';
     try { t = titleOf(path); } catch { t = ''; }
-    if (typeof t === 'string' && t.trim()) return t.trim();
+    if (typeof t === 'string' && t.trim()) return cleanPageTitle(t);
   }
-  const slug = String(path).split('/').pop().replace(/\.md$/i, '');
-  return slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : String(path);
+  return slugTitle(path);
 }
 
 /** One page as a drawer row. */
@@ -320,7 +326,8 @@ export function readDrawerModel(o) {
   const quotedPaths = [];
   for (const s of sources) { quotedPaths.push(s.path); for (const c of Array.isArray(s.companions) ? s.companions : []) if (typeof c === 'string') quotedPaths.push(c); }
   const quoted = new Set(quotedPaths);
-  const row = readRowModel(m, list.length ? list : null, quotedPaths);
+  const row = readRowModel(m, list.length ? list : null, list.length ? sources : quotedPaths);
+  const ru = list.length ? readUnits(list, sources) : null;
   let leftOut = null;
   if (row && row.leftOut) {
     const recorded = read && Array.isArray(read.leftOut) ? read.leftOut.filter((e) => e && typeof e.path === 'string' && e.path) : [];
@@ -337,21 +344,20 @@ export function readDrawerModel(o) {
         : 'It matched the question, but no room was left to read it.',
     };
   }
-  const notQuoted = list.filter((p) => !quoted.has(p)).map((p) => pageRow(p, m, x.titleOf));
+  const notQuoted = (ru ? ru.units.filter((u) => !ru.quoted.has(u)) : list.filter((p) => !quoted.has(p))).map((p) => pageRow(p, m, x.titleOf));
   return {
     howChosen: howChosenModel(x),
     bars: barsOf(read),
     leftOut,
     pinnedLine: row && row.pinned ? leftOutLine(row) : '',
-    readCount: list.length || (read && isCount(read.pages) ? read.pages : 0),
+    readCount: ru ? ru.units.length : (list.length || (read && isCount(read.pages) ? read.pages : 0)),
     listKept: list.length > 0,
     // D4 (fix round 1): ONE count for one thing — the drawer's "quoted" is the
     // Sources' count (a page quoted from its title only is quoted: it is in
     // the Sources, not in the read list). `titleOnlyQuoted` says how many of
     // them were not among the pages read.
     quotedCount: sources.length,
-    titleOnlyQuoted: list.length ? sources.filter((s) => !list.includes(s.path)
-      && !(Array.isArray(s.companions) && s.companions.some((c) => list.includes(c)))).length : 0,
+    titleOnlyQuoted: ru ? ru.titleOnly : 0,
     notQuoted,
     cost: costWords(x),
   };

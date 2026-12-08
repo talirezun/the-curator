@@ -273,7 +273,7 @@ __setAnthropicClientFactory(() => ({
     ok(settle.length === r.sources.length && settle.every((x, i) => x.ref.path === r.sources[i].path), `${label}: the map lights exactly the Sources (settleList)`);
     const row = AM.readRowModel(msg, msg.readPaths, A.quotedPathsOf(r.sources));
     const drawer = AM.readDrawerModel({ message: msg, sources: r.sources });
-    ok(drawer.listKept === true && drawer.readCount === (msg.readPaths || []).length, `★ ${label}: the drawer keeps the list of the pages read`, J({ kept: drawer.listKept, n: drawer.readCount }));
+    ok(drawer.listKept === true && drawer.readCount === CP.readUnits(msg.readPaths || [], r.sources).units.length, `★ ${label}: the drawer keeps the list of the pages read (counted in the Sources' unit since round V: a Key Facts page folds into its article)`, J({ kept: drawer.listKept, n: drawer.readCount }));
     ok(row.notQuoted === drawer.notQuoted.length, `★ ${label}: row and drawer agree on "not quoted"`, J({ row: row.notQuoted, drawer: drawer.notQuoted.length }));
     ok(drawer.quotedCount === r.sources.length && r.sources.length === msg.citedPages.length && r.sources.length > 0, `★ ${label}: drawer quoted = Sources = map = citedPages (${r.sources.length})`);
     const quotedRead = (msg.readPaths || []).filter((p) => A.quotedPathsOf(r.sources).includes(p)).length;

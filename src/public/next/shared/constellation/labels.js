@@ -23,6 +23,10 @@ export const BADGE_PX = 20;
 export const DOT_PX = 8;
 export const GAP_PX = 4;
 export const MAX_LEADER_PX = 120;
+/** The least width a quoted page's SHORTENED title is given (round V, item 1). */
+export const MIN_TITLE_PX = 56;
+/** The longest leader a quoted page's title may be given as a LAST RESORT (round V). */
+export const FAR_LEADER_PX = 220;
 /** NEAR THE RIGHT EDGE A TITLE FLIPS LEFT (Ask redesign, 2026-12-06: a title
  *  ran out of the canvas at the right edge). A title placed to the RIGHT of
  *  its badge must leave this much room before the window's edge — the larger
@@ -185,40 +189,56 @@ export function placeLabels(o) {
   for (let k = 0; k < out.length; k++) {
     const it = out[k];
     if (!it.w || !it.h || it.wantHide) { it.hidden = true; continue; }
-    const cands = labelCandidates(it.w, it.h, it.bs, maxLeader);
-    const order = cands.map((_, i) => i);
-    const p = prevIn[it.id];
-    if (Number.isInteger(p) && p >= 0 && p < cands.length) { order.splice(order.indexOf(p), 1); order.unshift(p); }
-    // near the right edge: the spots to the right of the badge go last
-    const room = edgeFlipRoom(it.w);
-    const tight = (ci) => cands[ci][0] >= 0 && it.bx + cands[ci][0] + it.w > W - m - room;
-    const flipped = order.filter((ci) => !tight(ci)).concat(order.filter(tight));
-    order.length = 0; order.push(...flipped);
-    const ownBadge = it.badge ? sq(it.bx, it.by, it.bs + 2) : sq(it.x, it.y, DOT_PX);
-    let placed = null;
-    for (const ci of order) {
-      const [dx, dy] = cands[ci];
-      const r = { x0: it.bx + dx, y0: it.by + dy, x1: it.bx + dx + it.w, y1: it.by + dy + it.h };
-      if (outside(r)) continue;
-      if (pointRectDistance(it.bx, it.by, r) > maxLeader) continue;
-      if (obstacles.some((b) => rectsOverlap(r, b))) continue;
-      if (titles.some((b) => rectsOverlap(r, b))) continue;
-      if (badges.some((b) => rectsOverlap(r, b))) continue;
-      if (dots.some((b) => rectsOverlap(r, b))) continue;
-      if (lines.some((l) => segmentHitsRect(l[0], l[1], l[2], l[3], r))) continue;
-      if (leaders.some((l) => segmentHitsRect(l[0], l[1], l[2], l[3], r))) continue;
-      // A label away from its badge gets a leader; the leader must not run
-      // through another title, badge or dot.
-      const near = pointRectDistance(it.bx, it.by, r) > it.bs / 2 + GAP_PX + 2;
-      let seg = null;
-      if (near) {
-        const [ex, ey] = nearestOnRect(it.bx, it.by, r);
-        seg = [it.bx, it.by, ex, ey];
-        const hitsOther = (b) => b !== ownBadge && segmentHitsRect(seg[0], seg[1], seg[2], seg[3], b);
-        if (titles.some(hitsOther) || badges.some((b) => !rectsOverlap(b, ownBadge) && hitsOther(b))) continue;
+    const fullW = it.w;
+    const prevCi = prevIn[it.id];
+    const attempt = (w, useLines, reach = maxLeader, crossOk = false) => {
+      const cands = labelCandidates(w, it.h, it.bs, reach);
+      const order = cands.map((_, i) => i);
+      const p = prevCi;
+      if (Number.isInteger(p) && p >= 0 && p < cands.length && w === fullW) { order.splice(order.indexOf(p), 1); order.unshift(p); }
+      // near the right edge: the spots to the right of the badge go last
+      const room = edgeFlipRoom(w);
+      const tight = (ci) => cands[ci][0] >= 0 && it.bx + cands[ci][0] + w > W - m - room;
+      const flipped = order.filter((ci) => !tight(ci)).concat(order.filter(tight));
+      order.length = 0; order.push(...flipped);
+      const ownBadge = it.badge ? sq(it.bx, it.by, it.bs + 2) : sq(it.x, it.y, DOT_PX);
+      for (const ci of order) {
+        const [dx, dy] = cands[ci];
+        const r = { x0: it.bx + dx, y0: it.by + dy, x1: it.bx + dx + w, y1: it.by + dy + it.h };
+        if (outside(r)) continue;
+        if (pointRectDistance(it.bx, it.by, r) > reach) continue;
+        if (obstacles.some((b) => rectsOverlap(r, b))) continue;
+        if (titles.some((b) => rectsOverlap(r, b))) continue;
+        if (badges.some((b) => rectsOverlap(r, b))) continue;
+        if (dots.some((b) => rectsOverlap(r, b))) continue;
+        if (useLines && lines.some((l) => segmentHitsRect(l[0], l[1], l[2], l[3], r))) continue;
+        if (!crossOk && leaders.some((l) => segmentHitsRect(l[0], l[1], l[2], l[3], r))) continue;
+        // A label away from its badge gets a leader; the leader must not run
+        // through another title, badge or dot.
+        const near = pointRectDistance(it.bx, it.by, r) > it.bs / 2 + GAP_PX + 2;
+        let seg = null;
+        if (near) {
+          const [ex, ey] = nearestOnRect(it.bx, it.by, r);
+          seg = [it.bx, it.by, ex, ey];
+          const hitsOther = (b) => b !== ownBadge && segmentHitsRect(seg[0], seg[1], seg[2], seg[3], b);
+          if (!crossOk && (titles.some(hitsOther) || badges.some((b) => !rectsOverlap(b, ownBadge) && hitsOther(b)))) continue;
+        }
+        return { r, ci, seg };
       }
-      placed = { r, ci, seg };
-      break;
+      return null;
+    };
+    // Round V (item 1): a QUOTED page's title is never left out while a place
+    // is free. In order: the whole title clear of every link line; then the
+    // title SHORTENED with an ellipsis (3/4, 1/2, 1/3 of its width, never under
+    // MIN_TITLE_PX) clear of the lines; then, last, over a link line (a faint
+    // line under a title reads; a number with no words does not).
+    let placed = attempt(fullW, true);
+    if (!placed && it.badge) {
+      const widths = [0.75, 0.5, 0.33, 0.22, 0.15].map((f) => Math.max(MIN_TITLE_PX, Math.round(fullW * f))).filter((w, i, a) => w < fullW && a.indexOf(w) === i);
+      for (const w of widths) { placed = attempt(w, true); if (placed) { it.w = w; it.short = true; break; } }
+      if (!placed) { for (const w of [fullW].concat(widths)) { placed = attempt(w, false); if (placed) { it.overLine = true; if (w < fullW) { it.w = w; it.short = true; } break; } } }
+      // further out: a longer leader (never past FAR_LEADER_PX); the title is still clear of every title, badge, dot and panel
+      if (!placed) { for (const reach of [Math.round(maxLeader * 1.5), FAR_LEADER_PX]) { for (const w of [fullW].concat(widths)) { placed = attempt(w, false, reach, reach > maxLeader * 1.5); if (placed) { it.overLine = true; if (reach > maxLeader) it.reach = reach; if (w < fullW) { it.w = w; it.short = true; } break; } } if (placed) break; } }
     }
     if (!placed) { it.hidden = true; continue; }
     it.cand = placed.ci; it.tx = placed.r.x0; it.ty = placed.r.y0;
@@ -251,10 +271,10 @@ export function placementFaults(res, lines, obstacles, maxLeader) {
     for (const it of res.items) {
       if (it.badge && rectsOverlap(shown[i].r, sq(it.bx, it.by, it.bs))) faults.push({ kind: 'label-badge', a: shown[i].it.id, b: it.id });
     }
-    for (const l of lines || []) if (segmentHitsRect(l[0], l[1], l[2], l[3], shown[i].r)) faults.push({ kind: 'label-line', a: shown[i].it.id, b: l.join(',') });
+    if (!shown[i].it.overLine) for (const l of lines || []) if (segmentHitsRect(l[0], l[1], l[2], l[3], shown[i].r)) faults.push({ kind: 'label-line', a: shown[i].it.id, b: l.join(',') });
     for (const lm of res.landmarks) if (!lm.hidden && rectsOverlap(shown[i].r, lm)) faults.push({ kind: 'label-landmark', a: shown[i].it.id, b: lm.id });
     for (const ob of obstacles || []) if (rectsOverlap(shown[i].r, ob)) faults.push({ kind: 'label-panel', a: shown[i].it.id });
-    if (pointRectDistance(shown[i].it.bx, shown[i].it.by, shown[i].r) > L) faults.push({ kind: 'label-too-far', a: shown[i].it.id });
+    if (pointRectDistance(shown[i].it.bx, shown[i].it.by, shown[i].r) > Math.max(L, shown[i].it.reach || 0)) faults.push({ kind: 'label-too-far', a: shown[i].it.id });
   }
   for (const lm of res.landmarks) {
     if (lm.hidden) continue;

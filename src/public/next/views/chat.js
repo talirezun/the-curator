@@ -1124,7 +1124,7 @@ registerView('chat', {
         const src = answerSources.get(i) || [];
         const list = Array.isArray(m.readPaths) ? m.readPaths : null;
         return { map: {
-          readRow: readRowHtml(readRowModel(m, list, src.flatMap((x) => [x.path, ...(Array.isArray(x.companions) ? x.companions : [])])), { index: i, panel: true }),
+          readRow: readRowHtml(readRowModel(m, list, src), { index: i, panel: true }),
           info: infoTip({ id: 'ask-src-info-p', key: 'ask.sources' }),
         } };
       },
@@ -9092,7 +9092,7 @@ function renderThreadOnly(token, opts) {
     const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {});
     const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
     delete map.readList;
-    const readRow = readRowHtml(readRowModel(m, readList, rendered.sources.flatMap((s2) => [s2.path, ...(Array.isArray(s2.companions) ? s2.companions : [])])), { index: i });
+    const readRow = readRowHtml(readRowModel(m, readList, rendered.sources), { index: i });
     map.readRow = readRow;
     const mapAvail = typeof state.mapAvailable === 'function' && state.mapAvailable();
     // Q3: with the map Off there is no layout, so no "stands alone" and no

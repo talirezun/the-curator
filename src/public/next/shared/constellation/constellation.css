@@ -138,6 +138,8 @@
   font-family: var(--font-sans); font-size: var(--text-sm); line-height: 20px; white-space: nowrap;
 }
 .cst-title.is-via { color: var(--cst-ink-2); }
+/* round V (item 1): a quoted page's title shortened to fit the free room */
+.cst-title.is-short { overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
 .cst-name {
   position: absolute; left: 0; top: 0; height: 18px; padding: 0 6px;
   /* fix round B (B8): a plate under the words, so a name reads over the

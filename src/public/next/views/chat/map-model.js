@@ -23,7 +23,7 @@
 // whose citation the final answer dropped is gone after `done`.
 
 import * as W from '../../shared/constellation/model.js';
-import { answerShape } from '../../shared/constellation/shape.js';
+import { answerShape, degreePercentile } from '../../shared/constellation/shape.js';
 
 /** The words — every one of them from shared/constellation/model.js, the ONE
  *  words file the stage reads too (integration, 2026-12-05). */
@@ -216,7 +216,7 @@ export function unlinkedPaths(paths, layout) {
   }
   const ids = list.map((p) => (id.has(p) ? id.get(p) : null));
   const q = [...new Set(ids.filter((v) => v !== null))];
-  const alone = new Set(q.length === 1 ? q : answerShape({ quoted: q, neighbours: (g) => adj.get(g) || [], isHub: (g) => hub.has(g) }).unlinked);
+  const alone = new Set(q.length === 1 ? q : answerShape({ quoted: q, neighbours: (g) => adj.get(g) || [], isHub: (g) => hub.has(g), viaMaxDegree: degreePercentile(layout.nodes.map((nd, i) => (adj.get(nd && Number.isInteger(nd.id) ? nd.id : i) || []).length)) }).unlinked);
   list.forEach((p, i) => { if (ids[i] !== null && alone.has(ids[i])) out.add(p); });
   return out;
 }
