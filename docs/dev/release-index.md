@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.12.0` | Computers get a name and are shown once; "in use" decides what needs you (one count); Home says who is working where; Next session splits Recent from Past sessions; Backup is rebuilt as "Backup and your computers" with the originals told honestly, and a previewed, undoable fix for garbled file names. |
 | `v4.11.2` | Audit and polish after v4.11.1: the connect doors never say Ready for an entry that cannot work, a newer "Token rejected" is never hidden by an older "Token works" (which now means read AND send), drawer footers sit at the bottom, the paid button's price is readable, upload file names stay UTF-8, and the Claude app's 17-digit token no longer blocks Install for me. |
 | `v4.11.1` | Polish after v4.11.0: one connect drawer for both doors, the Claude app and Claude Code told apart, one stepper system with a neutral waiting mark, Team's brain's words and first-send pages, "Back up now", a Health ring centre that fits, and a long Shared Brain name that stays inside its node. |
 | `v4.11.0` | Phase 6 redesign, round 3: Projects rebuilt so a newcomer can use it (Next session · Agent harnesses · What they read), the agent harness setup simplified, and the three brains joined — Home, Your brain, Team's brain, Agents' brain on one rail, with Sync shown as Backup and Chat as Ask. |
