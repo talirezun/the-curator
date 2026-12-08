@@ -149,6 +149,9 @@ try {
   for (const theme of THEMES) {
     console.log('\n' + theme + ' · ' + DOMAIN + ' · Q1 ' + Q1.length + ' pages, Q2 ' + Q2.length);
     const page = await CdpPage.create(conn);
+    // the other pages' dots against the quoted ones: measured 0.08 dark / 0.20 light with the floor,
+    // 0.19 / 0.29 without it (a page drawn at the answer's own dimming only)
+    const FLOOR_SHARE = theme === 'light' ? 0.24 : 0.12;
     await page.setViewport(1440, 900, 1);
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RAF_AND_GL });
@@ -189,6 +192,13 @@ try {
     async function light(quotedPaths) {
       const dots = (await screenOfRefs(quotedPaths)).filter(Boolean);
       const lines = await S(() => { const d = document.querySelector('#chat-map .cst').__cstStage.debug(); return (d.geometry && d.geometry.lines) || []; });
+      // up to 400 pages of the answer's domain that are NOT lit, where they are on screen: their dots' own light
+      const others = await S((dom) => {
+        const s = document.querySelector('#chat-map .cst').__cstStage; const d = s.debug(); const lit = new Set(d.nav.lit);
+        const all = s.pageList().filter((r) => r.domain === dom); const step = Math.max(1, Math.floor(all.length / 400)); const out = [];
+        for (let i = 0; i < all.length; i += step) { const g = d.nav.gi(all[i]); if (g == null || lit.has(g)) continue; const p = d.nav.screen(all[i]); if (p) out.push(p); }
+        return out;
+      }, DOMAIN);
       const box = await S(() => {
         document.querySelectorAll('#chat-map .cst-names, #chat-map .cst-titles, #chat-map .cst-badges, #chat-map .cst-leaders, #chat-map .cst-rings, #chat-map .cst-legend, #chat-map .cst-inset, #chat-map .cst-navlabels, #chat-map .cst-marks, #chat-map .cst-nav, #chat-map .cst-pcard, #chat-map .chp-map-head, #chat-map .chp-map-panel').forEach((e) => { e.dataset.fv = e.style.visibility; e.style.visibility = 'hidden'; });
         const r = document.querySelector('#chat-map .cst-space').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, light: document.documentElement.getAttribute('data-theme') === 'light' };
@@ -208,8 +218,10 @@ try {
       const mean = (a) => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : 0);
       const stage = q(0.5);
       const above = (v) => Math.max(0, v - stage);
+      const otherPts = others.filter(([x, y]) => x > 4 && y > 4 && x < img.width - 4 && y < img.height - 4 && !near(x, y));
+      const other = mean(otherPts.map((p) => above(peak(p, 1))));
       const dot = mean(dots.map((p) => above(peak(p, 3)))); const link = mean(lp.map((p) => above(peak(p, 2)))); const p90 = Math.max(1, above(q(0.9)));
-      return { stage: Math.round(stage), restP90: Math.round(above(q(0.9))), restMean: Math.round(mean(rest.map(above)) * 10) / 10, dot: Math.round(dot), link: Math.round(link),
+      return { other: Math.round(other * 10) / 10, otherShare: Math.round((other / Math.max(1, dot)) * 1000) / 1000, others: otherPts.length, stage: Math.round(stage), restP90: Math.round(above(q(0.9))), restMean: Math.round(mean(rest.map(above)) * 10) / 10, dot: Math.round(dot), link: Math.round(link),
         dotX: Math.round((dot / p90) * 100) / 100, linkX: lp.length ? Math.round((link / p90) * 100) / 100 : null, dots: dots.length, links: lines.length, img };
     }
     const strip = (r) => { const { img, ...o } = r; return o; };
@@ -256,6 +268,7 @@ try {
     const L1 = await light(Q1);
     step('★ F2 · Research: the quoted pages stand out ≥ 3× the rest (light above the stage)', L1.dots === Q1.length && L1.dotX >= 3, strip(L1));
     if (L1.links > 0) step('★ F2 · Research: the answer\'s links stand out ≥ 2× the rest', L1.linkX >= 2, strip(L1));
+    step('★ F2 · every other page\'s dot sits at the floor: its light ≤ ' + FLOOR_SHARE * 100 + '% of the quoted pages\'', L1.others > 50 && L1.otherShare <= FLOOR_SHARE, strip(L1));
     const f1 = await fitFacts(); const pf1 = await faults();
     step('★ F4 · the fit: every number visible inside the free area, none at an edge, no two overlapping', f1.total === Q1.length && f1.visible === f1.total && f1.edge === 0 && f1.minGap >= f1.badge, f1);
     step('F4 · no forbidden intersection in the answer\'s placement', Array.isArray(pf1) && pf1.length === 0, pf1);
@@ -286,10 +299,10 @@ try {
     await ask(Q2_TEXT);
     await still();
     const d2 = await dbg();
-    const lit2 = await S((a) => { const s = document.querySelector('#chat-map .cst').__cstStage; const d = s.debug(); const lit = new Set(d.nav.lit); const gi = (p) => d.nav.gi({ domain: a.d, path: p }); return { q1: a.q1.filter((p) => lit.has(gi(p))).length, q2: a.q2.filter((p) => lit.has(gi(p))).length }; }, { d: DOMAIN, q1: Q1.filter((p) => !Q2.includes(p)), q2: Q2 });
-    step('★ F5 · a new answer replaces the focus: its pages lit, the old answer\'s not', d2.focus.on && lit2.q2 === Q2.length && lit2.q1 === 0, lit2);
+    const lit2 = await S((a) => { const s = document.querySelector('#chat-map .cst').__cstStage; const d = s.debug(); const lit = new Set(d.nav.lit); const gi = (p) => d.nav.gi({ domain: a.d, path: p }); const quoted = (p) => gi(p) != null && (Math.floor(d.nav.flags(gi(p)) % 2) === 1); return { q1: a.q1.filter(quoted).length, q2: a.q2.filter((p) => lit.has(gi(p)) && quoted(p)).length }; }, { d: DOMAIN, q1: Q1.filter((p) => !Q2.includes(p)), q2: Q2 });
+    step('★ F5 · a new answer replaces the focus: its pages lit and numbered, the old answer\'s numbered no more (lit only where the new one reads or passes through them)', d2.focus.on && lit2.q2 === Q2.length && lit2.q1 === 0, lit2);
     const L2 = await light(Q2);
-    step('F5 · the new answer stands out ≥ 3× the rest', L2.dotX >= 3, strip(L2));
+    step('F5 · the new answer stands out ≥ 3× the rest, every other page at the floor (≤ ' + FLOOR_SHARE * 100 + '%)', L2.dotX >= 3 && L2.otherShare <= FLOOR_SHARE, strip(L2));
     step('★ F2 · the answer\'s links (and via pages) stand out ≥ 2× the rest', L2.links > 0 && L2.linkX >= 2, strip(L2));
     await setLinksAll(true); await still();
     const L2A = await light(Q2);
