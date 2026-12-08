@@ -49,7 +49,7 @@
 // chip, shared with the reader). Both linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
 import { table } from './table.js';
-import { resolveCitedPath, linkTargetPath } from './cited-path.js';
+import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel } from './cited-path.js';
 
 // Page type from the path's first segment — the same rule views/chat.js's
 // folderOfPath and the reader's type chip use. Anything else is 'other'.
@@ -159,7 +159,9 @@ export function renderAnswer(raw, opts) {
   // else (a URL) is no citation and its text is left as written.
   const read = Array.isArray(o.read) ? o.read.filter((x) => typeof x === 'string') : null;
   const readSet = read ? new Set(read) : null;
-  cite.link = (target) => {
+  cite.linkRe = mdLinkRe();
+  cite.link = (target, label) => {
+    if (isSourceLabel(label)) return 0;
     const t = linkTargetPath(target);
     if (!t || t.length > 512) return 0;
     // a Key Facts supplement of an article that was read counts as read (the

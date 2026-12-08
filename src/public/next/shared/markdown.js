@@ -76,7 +76,6 @@
 // ever CALLED at render time, never during module evaluation, so the ESM
 // cycle is resolved long before the binding is read.
 import { icon } from '../app.js';
-import { mdLinkRe, isSourceLabel } from './cited-path.js';
 
 // ── /next addition 1 ─────────────────────────────────────────────────────
 // Citation spans carry their path in a nested `.chat-cite-path` TEXT node
@@ -238,10 +237,11 @@ function formatSegment(t, cite) {
   // below; its output holds no `[`, so neither the citation pass nor a later
   // pass can start a match inside it (label and target classes admit no
   // bracket and no character escaping produced).
-  if (cite && typeof cite.link === 'function') {
-    t = t.replace(mdLinkRe(), (all, label, target) => {
-      if (isSourceLabel(label)) return all;
-      const n = cite.link(unescHtml(target));
+  // The pattern comes WITH the hook (`cite.linkRe`, shared/cited-path.js's
+  // one pattern), so this file imports nothing new.
+  if (cite && typeof cite.link === 'function' && cite.linkRe instanceof RegExp) {
+    t = t.replace(new RegExp(cite.linkRe.source, 'g'), (all, label, target) => {
+      const n = cite.link(unescHtml(target), unescHtml(label));
       if (!(Number.isInteger(n) && n > 0 && n < 100000)) return all;
       const num = String(n);
       return label + '<button type="button" class="chat-cite-n" data-cite-n="' + num + '">' +
