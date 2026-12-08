@@ -31,6 +31,7 @@ export const ADD_DATES = (n) => 'Add ' + plural(n, 'date', 'dates');
 export const SKIP_WORDS = Object.freeze({
   ambiguous: 'left out: its text gives more than one date',
   'no-frontmatter': 'left out: the page has no front matter to add the date to',
+  'outside-wiki': 'left out: its file is outside the knowledge folder (a linked folder or file), so it is never read or changed',
   'domain-busy': 'left out for now: this domain is busy; check again in a moment',
 });
 
@@ -78,23 +79,29 @@ export function publishedSectionHtml(st) {
     }) + '</div>';
   } else if ((s.phase === 'preview' || s.phase === 'fixing') && s.preview) {
     const p = s.preview;
-    const rows = p.items.map((it) => ({
-      kind: 'ready', title: it.path,
-      sub: it.date + ' · “' + it.text + '”' + (it.viaSupplement ? ' · from its Key Facts supplement' : ''),
-    }));
+    const skip = s.skip instanceof Set ? s.skip : new Set();
+    const busy = s.phase === 'fixing';
+    const toggle = (it, label) => busy ? undefined : { label, kind: 'secondary', attrs: { 'data-pd-toggle': it.path } };
+    const keep = p.items.filter((it) => !skip.has(it.path));
+    const dropped = p.items.filter((it) => skip.has(it.path));
+    const sub = (it) => it.date + ' · “' + it.text + '”' + (it.viaSupplement ? ' · from its Key Facts supplement' : '');
+    const rows = keep.map((it) => ({ kind: 'ready', title: it.path, sub: sub(it), action: toggle(it, 'Leave out') }));
+    const mine = dropped.map((it) => ({ kind: 'off', title: it.path, sub: 'left out by you · ' + sub(it), action: toggle(it, 'Put back') }));
     const skipped = p.skipped.map((it) => ({
       kind: 'off', title: it.path,
       sub: it.why + (it.lines.length ? ' · “' + it.lines.join('” · “') + '”' : ''),
     }));
+    const n = keep.length;
     body = (rows.length ? drawerGroup({ label: 'Dates to add · ' + rows.length, rows }) : '')
+      + (mine.length ? drawerGroup({ label: 'Left out by you · ' + mine.length, rows: mine }) : '')
       + (skipped.length ? drawerGroup({ label: 'Left out · ' + skipped.length, rows: skipped }) : '')
       + '<p class="kit-drawer-lede">Writes one line, published: …, into each listed summary’s front matter and changes nothing else. Free, no AI. '
       + 'Ask then dates these summaries by when they were published, not by when they were added. Undo it for 30 days in Wiki health › Recent changes, on this computer.</p>'
       + (s.pro && p.basis ? '<p class="kit-drawer-lede"' + proDrawnAttr() + '>Preview ' + p.basis + '</p>' : '')
       + '<p class="syn-gb-acts">'
-      + (p.fixable > 0
-        ? button({ kind: 'primary', size: 'sm', label: s.phase === 'fixing' ? 'Adding…' : ADD_DATES(p.fixable), disabled: s.phase === 'fixing', id: 'yh-pd-fix', attrs: { 'data-pd-act': 'fix' } })
-        : '<span class="kit-drawer-lede">Nothing to add: no summary’s text states a date that is not recorded yet.</span>')
+      + (n > 0
+        ? button({ kind: 'primary', size: 'sm', label: s.phase === 'fixing' ? 'Adding…' : ADD_DATES(n), disabled: s.phase === 'fixing', id: 'yh-pd-fix', attrs: { 'data-pd-act': 'fix' } })
+        : '<span class="kit-drawer-lede">' + (p.items.length ? 'Nothing to add: every date was left out.' : 'Nothing to add: no summary’s text states a date that is not recorded yet.') + '</span>')
       + '</p>';
   } else {
     body = '<p class="kit-drawer-lede" aria-busy="true">Reading the summaries…</p>';
@@ -109,7 +116,7 @@ async function readJson(res) {
 /** The flow's state and its two requests for ONE domain. onChange() repaints. */
 export function createPublishedFlow({ domain, pro = false, onChange, fetchImpl }) {
   const f = fetchImpl || ((...a) => fetch(...a));
-  const st = { phase: 'loading', preview: null, outcome: null, error: null, stale: false, pro: pro === true };
+  const st = { phase: 'loading', preview: null, skip: new Set(), outcome: null, error: null, stale: false, pro: pro === true };
   const changed = () => { try { onChange(st); } catch { /* the drawer went away */ } };
   async function preview() {
     st.phase = 'loading'; st.error = null; st.stale = false; changed();
@@ -118,7 +125,7 @@ export function createPublishedFlow({ domain, pro = false, onChange, fetchImpl }
       const data = await readJson(res);
       const m = res.ok ? publishedPreviewModel(data) : null;
       if (!m) throw new Error((data && data.error) || 'The summaries could not be read.');
-      st.preview = m; st.phase = 'preview';
+      st.preview = m; st.skip = new Set(); st.phase = 'preview';
     } catch (e) {
       st.phase = 'error'; st.error = e && e.message ? e.message : 'The summaries could not be read.';
     }
@@ -128,7 +135,7 @@ export function createPublishedFlow({ domain, pro = false, onChange, fetchImpl }
     if (!st.preview || !st.preview.basis || st.phase === 'fixing') return;
     st.phase = 'fixing'; changed();
     try {
-      const res = await f('/api/published-dates/fix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain, basis: st.preview.basis }) });
+      const res = await f('/api/published-dates/fix', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domain, basis: st.preview.basis, skip: [...st.skip] }) });
       const data = await readJson(res);
       const words = res.ok ? publishedOutcomeWords(data) : null;
       if (!words) {
@@ -150,12 +157,20 @@ export function createPublishedFlow({ domain, pro = false, onChange, fetchImpl }
       if (a === 'fix') return fix();
       return null;
     },
+    toggle(path) {
+      if (st.phase !== 'preview' || !st.preview || !st.preview.items.some((i) => i.path === path)) return;
+      if (st.skip.has(path)) st.skip.delete(path); else st.skip.add(path);
+      changed();
+    },
   };
 }
 
 /** Wire the section's presses under `root` (the drawer). */
 export function wirePublished(root, flow) {
   if (!root || !flow) return;
+  root.querySelectorAll('[data-pd-toggle]').forEach((b) => {
+    b.addEventListener('click', () => { if (!b.disabled) flow.toggle(b.getAttribute('data-pd-toggle')); });
+  });
   root.querySelectorAll('[data-pd-act]').forEach((b) => {
     b.addEventListener('click', () => { if (!b.disabled) flow.act(b.getAttribute('data-pd-act')); });
   });

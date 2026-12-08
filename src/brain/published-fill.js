@@ -25,7 +25,7 @@ import path from 'path';
 import { createHash } from 'crypto';
 import { readdir, readFile, lstat } from 'fs/promises';
 import { listDomains, wikiPath, isDomainReadonly } from './files.js';
-import { parseFrontmatter } from './wiki-read.js';
+import { parseFrontmatter, resolveInsideWiki } from './wiki-read.js';
 import { statedDateInSummary } from './published-date.js';
 import { supplementParents, readLogFirstDates } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
@@ -37,18 +37,41 @@ const sha256 = (x) => createHash('sha256').update(x).digest('hex');
 
 function isMirror(domain) { return typeof domain === 'string' && domain.startsWith('shared-'); }
 
+const TOP_KEY = /^[A-Za-z_][A-Za-z0-9_-]*\s*:/;
+
+/** The front matter's own `published:` key, in any case, BOM or not. */
+export function hasPublishedKey(text) {
+  if (typeof text !== 'string') return false;
+  const t = text.replace(/^\uFEFF/, '');
+  const m = t.match(/^---\r?\n/);
+  if (!m) return false;
+  const lines = t.split('\n');
+  for (let i = 1; i < lines.length; i++) {
+    const l = lines[i].replace(/\r$/, '');
+    if (l === '---') return false;
+    if (/^published\s*:/i.test(l)) return true;
+  }
+  return false;
+}
+
 /**
- * Insert `published: <date>` into a page's frontmatter: after its `date:` line,
- * else after `source:`, else before the closing `---`. Returns the new text, or
- * null when the page has no frontmatter, already records `published`, or the
- * result would differ from the input by anything but that one line.
+ * Insert `published: <date>` into a page's frontmatter: after its `date:`
+ * entry, else after `source:`, else before the closing `---`. "After" means
+ * after the WHOLE entry: a value that goes on over further lines (a list, a
+ * block scalar, a multi-line quoted string) is never split; the line goes at
+ * the next top-level key, comment or the closing `---`. A leading BOM is kept.
+ * Returns the new text, or null when the page has no (closed) frontmatter,
+ * already records `published` (any case), or the result would differ from the
+ * input by anything but that one line.
  */
 export function insertPublishedLine(text, date) {
   if (typeof text !== 'string' || typeof date !== 'string') return null;
-  const m = text.match(/^---(\r?\n)/);
+  const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
+  const t = text.slice(bom.length);
+  const m = t.match(/^---(\r?\n)/);
   if (!m) return null;
   const eol = m[1];
-  const lines = text.split('\n');
+  const lines = t.split('\n');
   let close = -1;
   for (let i = 1; i < lines.length; i++) {
     if (lines[i].replace(/\r$/, '') === '---') { close = i; break; }
@@ -57,33 +80,47 @@ export function insertPublishedLine(text, date) {
   const fm = lines.slice(1, close).map((l) => l.replace(/\r$/, ''));
   if (fm.some((l) => /^published\s*:/i.test(l))) return null;
   const at = (re) => { let k = -1; fm.forEach((l, i) => { if (re.test(l)) k = i; }); return k; };
-  let after = at(/^date\s*:/);
-  if (after < 0) after = at(/^source\s*:/);
-  const insertAt = after >= 0 ? after + 2 : close;           // index in `lines`
+  let after = at(/^date\s*:/i);
+  if (after < 0) after = at(/^source\s*:/i);
+  let insertAt = close;                                       // index in `lines`
+  if (after >= 0) {
+    let j = after + 1;
+    while (j < fm.length && !TOP_KEY.test(fm[j]) && !/^#/.test(fm[j])) j++;
+    insertAt = j + 1;                                         // fm[j] is lines[j + 1]
+  }
   const newLine = `published: ${date}` + (eol === '\r\n' ? '\r' : '');
   const out = [...lines.slice(0, insertAt), newLine, ...lines.slice(insertAt)].join('\n');
   // Guard: exactly one line more, and removing it gives the input back.
   const b = out.split('\n');
   if (b.length !== lines.length + 1) return null;
-  if ([...b.slice(0, insertAt), ...b.slice(insertAt + 1)].join('\n') !== text) return null;
-  return out;
+  if ([...b.slice(0, insertAt), ...b.slice(insertAt + 1)].join('\n') !== t) return null;
+  return bom + out;
 }
 
+/** A page's body after its front matter (a BOM never hides the front matter). */
+function bodyOf(text) { return parseFrontmatter(text.replace(/^\uFEFF/, '')).body; }
+
 async function readSummaries(domain) {
-  const dir = path.join(wikiPath(domain), 'summaries');
+  const wiki = wikiPath(domain);
+  const dir = path.join(wiki, 'summaries');
   let names;
-  try { names = await readdir(dir); } catch { return []; }
-  const out = [];
+  try { names = await readdir(dir); } catch { return { pages: [], outside: [] }; }
+  const pages = [];
+  const outside = [];
   for (const n of names.sort()) {
     if (!n.endsWith('.md') || n.startsWith('.')) continue;
-    const abs = path.join(dir, n);
+    const rel = 'summaries/' + n;
+    // The one containment every Health write goes through: a page whose REAL
+    // path (a linked folder or file) is outside the wiki is never read or written.
+    const abs = resolveInsideWiki(wiki, rel);
+    if (!abs) { outside.push(rel); continue; }
     try {
       const st = await lstat(abs);
       if (!st.isFile()) continue;                 // never through a link
-      out.push({ path: 'summaries/' + n, abs, text: await readFile(abs, 'utf8') });
+      pages.push({ path: rel, abs, text: await readFile(abs, 'utf8') });
     } catch { /* unreadable: not proposed */ }
   }
-  return out;
+  return { pages, outside };
 }
 
 /**
@@ -101,7 +138,7 @@ export async function planPublishedDates(domain, { today = localDateStamp(), ign
   if (isMirror(domain) || await isDomainReadonly(domain)) {
     const e = new Error('A shared brain\'s copy is read-only here; nothing is dated in it.'); e.status = 409; e.code = 'read-only'; throw e;
   }
-  const sums = await readSummaries(domain);
+  const { pages: sums, outside } = await readSummaries(domain);
   let log = new Map();
   try { log = readLogFirstDates(await readFile(path.join(wikiPath(domain), 'log.md'), 'utf8')); } catch { /* no log */ }
   const byPath = new Map(sums.map((s) => [s.path, s]));
@@ -110,14 +147,14 @@ export async function planPublishedDates(domain, { today = localDateStamp(), ign
   const ambiguous = new Map();    // target path → lines
   const push = (target, ev) => { if (!evidence.has(target)) evidence.set(target, []); evidence.get(target).push(ev); };
   for (const s of sums) {
-    const { frontmatter, body } = parseFrontmatter(s.text);
+    const body = bodyOf(s.text);
     const parents = supplementParents(s.text, paths).filter((p) => p !== s.path);
     const logged = log.get(s.path);
     // A saved chat answer quotes other pages' dates; it is not a source.
     if (!parents.length && logged && logged.kind === 'compile') continue;
     const target = parents.length === 1 ? parents[0] : parents.length ? null : s.path;
     if (target === null) continue;                // a supplement of several: whose date?
-    if (parents.length === 0 && frontmatter.published !== undefined) continue;
+    if (parents.length === 0 && hasPublishedKey(s.text)) continue;
     const r = statedDateInSummary(body, { today });
     if (!r) continue;
     if (r.ambiguous) { ambiguous.set(target, [...(ambiguous.get(target) || []), ...r.lines]); continue; }
@@ -127,11 +164,12 @@ export async function planPublishedDates(domain, { today = localDateStamp(), ign
   const skipped = [];
   const busy = !ignoreBusy && isDomainActive(domain);
   const keys = [];
+  for (const rel of outside) skipped.push({ path: rel, reason: 'outside-wiki' });
   for (const target of [...new Set([...evidence.keys(), ...ambiguous.keys()])].sort()) {
     const page = byPath.get(target);
     if (!page) continue;
     if (supplementParents(page.text, paths).some((p) => p !== target)) continue;   // a supplement is never dated itself
-    if (parseFrontmatter(page.text).frontmatter.published !== undefined) continue;   // already dated
+    if (hasPublishedKey(page.text)) continue;   // already dated
     const evs = evidence.get(target) || [];
     if (ambiguous.has(target)) { skipped.push({ path: target, reason: 'ambiguous', lines: ambiguous.get(target) }); continue; }
     // every date for one page agrees (one may only add precision to another)
@@ -158,6 +196,19 @@ export function publicPublishedPlan(plan) {
   return rest;
 }
 
+/**
+ * The plan narrowed to what the person kept ticked: every item except those
+ * whose path is in `skip`. Returns null when `skip` names a page that is not an
+ * item of this plan (the list moved since the preview). The basis still names
+ * the whole previewed list, so a moved page is refused before this is called.
+ */
+export function chooseItems(plan, skip) {
+  const drop = new Set(Array.isArray(skip) ? skip : []);
+  const have = new Set(plan.items.map((i) => i.path));
+  for (const p of drop) if (!have.has(p)) return null;
+  return { ...plan, items: plan.items.filter((i) => !drop.has(i.path)), fixable: plan.items.length - drop.size };
+}
+
 /** How many summaries the fill would date (the Health tab's quiet row); null when unknown, 0 for a mirror. */
 export async function countUndatedStated(domain) {
   try { return (await planPublishedDates(domain, { ignoreBusy: true })).fixable; }
@@ -173,7 +224,8 @@ export async function applyPublishedDates(domain, plan) {
   let added = 0;
   const run = async () => {
     for (const it of plan.items) {
-      const abs = path.join(wikiPath(domain), ...it.path.split('/'));
+      const abs = resolveInsideWiki(wikiPath(domain), it.path);
+      if (!abs) { const e = new Error(`"${it.path}" is not inside the knowledge folder.`); e.code = 'changed'; throw e; }
       const text = await readFile(abs, 'utf8');
       if (sha256(text) !== plan._shas.get(it.path)) {
         const e = new Error(`"${it.path}" changed since the preview.`); e.code = 'changed'; throw e;

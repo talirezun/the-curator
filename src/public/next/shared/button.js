@@ -144,6 +144,8 @@ export function costText(paid) {
   const hi = priceWords(paid.high, paid.exact === true);
   if (hi.bound) return hi.text;
   if (lo.bound) return 'up to ≈ ' + hi.text;
+  // Both ends print the same ("≈ $0.01–$0.01"): one price, said once.
+  if (lo.text === hi.text) return '≈ ' + hi.text;
   return '≈ ' + lo.text + '–' + hi.text;
 }
 

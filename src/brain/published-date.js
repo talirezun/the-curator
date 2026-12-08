@@ -259,6 +259,22 @@ export function statedDateInSource(text, { today } = {}) {
 }
 
 /**
+ * A labelled line that may be about ANOTHER work or edition ("Originally
+ * published March 1962; this review is from 2026", "First published 1998, this
+ * reprint 2026"): it says "originally"/"first published", mentions a review,
+ * reprint, reissue, edition or translation, or names a year other than the
+ * date's own. Such a line is ambiguous, never a date to write (F4 B, N5).
+ */
+function describesAnotherWork(c) {
+  const line = c.text;
+  if (/\b(?:originally|first)\s+published\b/i.test(line)) return true;
+  if (/\b(?:review|reviews|reviewed|reprint|reprinted|republish(?:ed)?|reissue[d]?|re-?release[d]?|edition|translation|translated)\b/i.test(line)) return true;
+  const own = c.date.slice(0, 4);
+  const years = line.match(/(?<![\d-])(?:1[5-9]\d\d|20\d\d)(?![\d])/g) || [];
+  return years.some((y) => y !== own);
+}
+
+/**
  * The date a SUMMARY's own text states its source was published or written:
  * a LABELLED line anywhere in the body (outside code and quotes).
  * Returns { date, text } | { ambiguous: true, lines } | null.
@@ -271,6 +287,7 @@ export function statedDateInSummary(body, { today } = {}) {
     const c = labelled(l, RE_PUB_LINE, today, {});
     if (!c) continue;
     if (c.ambiguous || c.invalid) { odd.push(c.line); continue; }
+    if (describesAnotherWork(c)) { odd.push(c.text); continue; }
     cands.push(c);
   }
   if (!cands.length) return odd.length ? { ambiguous: true, lines: odd } : null;

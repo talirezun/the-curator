@@ -7,7 +7,7 @@
  * preview's basis. A read-only mirror is refused.
  */
 import { Router } from 'express';
-import { planPublishedDates, publicPublishedPlan, applyPublishedDates } from '../brain/published-fill.js';
+import { planPublishedDates, publicPublishedPlan, applyPublishedDates, chooseItems } from '../brain/published-fill.js';
 import { domainPath } from '../brain/files.js';
 import { getSyncJob } from '../brain/sync-job.js';
 import {
@@ -42,6 +42,12 @@ router.post('/fix', async (req, res) => {
   const domain = req.body && typeof req.body.domain === 'string' ? req.body.domain : '';
   if (!SLUG_RE.test(domain)) return fail(res, 400, 'invalid-domain', 'That is not a domain name.');
   if (typeof basis !== 'string' || !BASIS_RE.test(basis)) return fail(res, 400, 'invalid-basis', 'The preview is missing; check again.');
+  // The pages the person un-ticked in the preview (optional): the write is the
+  // previewed list minus these, nothing else.
+  const skip = req.body && req.body.skip !== undefined ? req.body.skip : [];
+  if (!Array.isArray(skip) || skip.length > 5000 || skip.some((p) => typeof p !== 'string' || p.length > 300)) {
+    return fail(res, 400, 'invalid-skip', 'The list of left-out pages is not valid; check again.');
+  }
   if (getSyncJob().running) return fail(res, 409, 'sync-busy', 'A backup is running; try again when it has finished.');
   if (hasActiveWrites() || isUpdateInProgress()) {
     const { status, body } = conflictResponse('add publication dates');
@@ -62,10 +68,14 @@ router.post('/fix', async (req, res) => {
       releases.push(lock);
       const plan = await planPublishedDates(domain, { ignoreBusy: true });
       if (plan.basis !== basis) out = [409, { ok: false, code: 'basis-stale', error: 'Something changed since the preview; check again.' }];
-      else if (!plan.items.length) out = [200, { ok: true, added: 0, undo: null }];
       else {
-        const r = await applyPublishedDates(domain, plan);
-        out = [200, { ok: true, added: r.added, undo: r.undo }];
+        const chosen = chooseItems(plan, skip);
+        if (!chosen) out = [409, { ok: false, code: 'basis-stale', error: 'Something changed since the preview; check again.' }];
+        else if (!chosen.items.length) out = [200, { ok: true, added: 0, undo: null }];
+        else {
+          const r = await applyPublishedDates(domain, chosen);
+          out = [200, { ok: true, added: r.added, undo: r.undo }];
+        }
       }
     }
   } catch (err) {
