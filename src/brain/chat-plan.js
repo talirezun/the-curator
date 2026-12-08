@@ -4,12 +4,14 @@
  * fit of the pages it chose. Pure (no file, no network); never writes stdout.
  * chat.js makes the call (generateText, the answer's own provider and model).
  *
- *   PLANNER_SYSTEM, PLAN_MAX_PICKS = 20, PLAN_MAX_TOKENS = 4096
+ *   PLANNER_SYSTEM, PLAN_MAX_PICKS = 20, PLAN_MAX_TOKENS = 12288 (fix round R2; was 4096)
  *   buildPlannerPrompt(blocks, history, userMessage, today) → { prompt, cachePrefixChars }
  *   parsePlan(raw, shownIds, cards)
  *       → { ok: true, paths, chosen: [{ path, why }], by, dropped, capped }
  *       | { ok: false, failed: 'bad-reply' | 'empty', dropped, capped }
- *   completePlan(parsed, cards, { score }) → the same + { added, extraPaths }
+ *   completePlan(parsed, cards, { score, question }) → the same + { added, extraPaths }
+ *       (fix round R2: a fact question reads ≤ 8 pages, a bridge ≤ 10 — focusOf)
+ *   plannedPart(content, queryText, cap) / partNeed(content) — a page read in part (fix round R2)
  *       (fix round R: the app's deterministic part — sources linked to an
  *       opened E/C page, a chats-only plan's sources, a by-date plan's order)
  *   pathsOf(chosen, cards) → the read list (each pick, its key facts, its namesakes)
@@ -38,18 +40,27 @@
  * took half the budget). So step 2 keeps the PLANNER'S order and shares the
  * budget: every chosen page gets min(its length, an equal share of what is
  * left) by water-filling; a longer page is read in part through chat.js's
- * digestPage (lead, Key Facts, Key Takeaways, query-matched sections), cut at a
+ * plannedPart (title and opening, Key Facts, lines with figures or the question's
+ * words, Key Takeaways; repeated lines and link lists left out — fix round R2), cut at a
  * line boundary when the digest is still over its share. Budgets unchanged:
  * 60,000 characters (path + 30 per page counted, as the greedy loop counts
  * them) and 50 pages.
  */
 import { jsonrepair } from 'jsonrepair';
 import { ANTHROPIC_CACHE_MIN_PREFIX_CHARS } from './llm.js';
-import { digestPage } from './chat.js';
 import { SMALL_WIKI_CONTENT_CHARS, SMALL_WIKI_MAX_PAGES } from './chat-cards.js';
+import { tokenize } from './sharedbrain-delta.js';
 
 export const PLAN_MAX_PICKS = 20;
-export const PLAN_MAX_TOKENS = 4096;
+/**
+ * The planner call's output ceiling. Fix round R2: 4,096 → 12,288, measured —
+ * a thinking model (gemini-3.7-flash) spent 3,932 hidden reasoning tokens of
+ * the 4,096 and the plan fell back as "max-tokens". The reply itself is small
+ * (≤ 20 ids with a short why, ≈ 500 tokens); the ceiling only stops a runaway
+ * and is never what a call costs (output is billed as produced). 12,288 is the
+ * answer's own smallest ceiling (concise), so a model that can answer can plan.
+ */
+export const PLAN_MAX_TOKENS = 12288;
 export const PLAN_HISTORY_MESSAGES = 6;
 export const PLAN_HISTORY_ANSWER_CHARS = 600;
 export const PLAN_WHY_MAX_CHARS = 120;
@@ -100,6 +111,12 @@ Rules
 - Saved chat answers: open one only when the question is about an earlier chat, or with the
   sources it rests on — never as the only pages.
 - A follow-up ("shorter", "the second one", "why?") usually needs the pages listed as read last time.
+- "Pages whose text names the question's rare words" lists pages whose TEXT holds the question's
+  exact words (a version, a name, a number) even when their card does not show them: open them when
+  the question is about those words (for "the latest …", the highest versions listed come first).
+- What is missing, planned, coming next or not yet written: open the pages listed under "Pages that
+  say what is planned …" that bear on the question (a saved chat that analysed the writing counts
+  here), with the sources they name.
 - If no card fits the question, return an empty list.
 
 Reply with JSON only:
@@ -260,11 +277,16 @@ export const CHAT_SOURCE_WHY = (title) => `added: a source the saved chat ${titl
  * `score(path)` → the question's keyword score of a page (0 when absent).
  * Returns { chosen, paths, added } (added = how many pages the app added).
  */
-export function completePlan(parsed, cardsResult, { score = null } = {}) {
+export function completePlan(parsed, cardsResult, { score = null, question = null } = {}) {
   if (!parsed || !parsed.ok) return parsed;
   const cardMap = cardsResult instanceof Map ? cardsResult : (cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map());
   const scoreOf = typeof score === 'function' ? (p) => { try { return Number(score(p)) || 0; } catch { return 0; } } : () => 0;
-  const chosen = parsed.chosen.map((c) => ({ path: c.path, why: c.why }));
+  // A FOCUSED question (a fact, or how two things connect) reads at most
+  // PLAN_FACT_MAX_PICKS / PLAN_BRIDGE_MAX_PICKS pages — the planner's first, then the app's additions (fix round R2).
+  const focus = focusOf(question);
+  const maxPicks = focus === 'fact' ? PLAN_FACT_MAX_PICKS : focus === 'bridge' ? PLAN_BRIDGE_MAX_PICKS : PLAN_MAX_PICKS;
+  const base = parsed.chosen.slice(0, maxPicks);
+  const chosen = base.map((c) => ({ path: c.path, why: c.why }));
   const have = new Set(chosen.map((c) => c.path));
   const isSourceCard = (c) => c && c.kind === 'S';
   const pageOf = new Map((cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).map((p) => [p.path, p.content]));
@@ -281,8 +303,12 @@ export function completePlan(parsed, cardsResult, { score = null } = {}) {
     if (!plainOf.has(c.path)) plainOf.set(c.path, fold((pageOf.get(c.path) || '').replace(/\[\[[^\]\n]*\]\]/g, ' ')));
     return plainOf.get(c.path).includes(t);
   };
+  // A source that links MORE THAN ONE opened E/C page (how two things connect) ranks first (fix round R2).
+  const openedLinks = chosen.map((c) => cardMap.get(c.path)).filter((c) => c && (c.kind === 'E' || c.kind === 'C'))
+    .map((c) => new Set(Array.isArray(c.linkedFrom) ? c.linkedFrom : []));
+  const linksMany = (p) => openedLinks.filter((set) => set.has(p)).length > 1;
   const rank = (paths, title = null) => paths.map((p) => cardMap.get(p)).filter((c) => isSourceCard(c) && !have.has(c.path))
-    .map((c) => ({ c, s: scoreOf(c.path) + (title && names(c, title) ? PLAN_NAMES_BONUS : 0) }))
+    .map((c) => ({ c, s: scoreOf(c.path) + (title && names(c, title) ? PLAN_NAMES_BONUS : 0) + (linksMany(c.path) ? PLAN_NAMES_BONUS * 2 : 0) }))
     .sort((a, b) => b.s - a.s || (a.c.sortKey !== b.c.sortKey ? (a.c.sortKey < b.c.sortKey ? 1 : -1) : (a.c.path < b.c.path ? -1 : 1)));
   const sourceCount = [...cardMap.values()].filter(isSourceCard).length;
   const hubAt = Math.max(PLAN_HUB_SOURCES, Math.floor(sourceCount * PLAN_HUB_SHARE));
@@ -296,9 +322,9 @@ export function completePlan(parsed, cardsResult, { score = null } = {}) {
       const ranked = rank(from, c.title);
       return { title: c.title, list: (from.length > hubAt ? ranked.filter((x) => x.s > 0) : ranked).map((x) => x.c) };
     });
-  while (chosen.length < PLAN_MAX_PICKS && added < PLAN_MAX_ADDED && queues.some((q) => q.list.length)) {
+  while (chosen.length < maxPicks && added < PLAN_MAX_ADDED && queues.some((q) => q.list.length)) {
     for (const q of queues) {
-      if (chosen.length >= PLAN_MAX_PICKS || added >= PLAN_MAX_ADDED) break;
+      if (chosen.length >= maxPicks || added >= PLAN_MAX_ADDED) break;
       while (q.list.length && have.has(q.list[0].path)) q.list.shift();
       const c = q.list.shift();
       if (!c) continue;
@@ -312,7 +338,7 @@ export function completePlan(parsed, cardsResult, { score = null } = {}) {
       const page = cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages.find((p) => p.path === ch.path) : null;
       const linked = page ? [...page.content.matchAll(/\[\[(summaries\/[^\]|#\n]+?)(?:[|#][^\]]*)?\]\]/g)].map((m) => `${m[1].trim()}.md`) : [];
       for (const { c } of rank(linked)) {
-        if (chosen.length >= PLAN_MAX_PICKS || added >= PLAN_MAX_ADDED) break;
+        if (chosen.length >= maxPicks || added >= PLAN_MAX_ADDED) break;
         if (have.has(c.path)) continue;
         chosen.push({ path: c.path, why: CHAT_SOURCE_WHY(ch.title) }); have.add(c.path); added++;
       }
@@ -326,9 +352,31 @@ export function completePlan(parsed, cardsResult, { score = null } = {}) {
     const key = (c) => cardMap.get(c.path).sortKey;
     ordered = [...dated.slice().sort((a, b) => (key(a) !== key(b) ? (key(a) < key(b) ? 1 : -1) : (a.path < b.path ? -1 : 1))), ...rest];
   }
-  const addedSet = new Set(chosen.slice(parsed.chosen.length).map((c) => c.path));
-  const extraPaths = pathsOf(chosen.slice(parsed.chosen.length), cardMap).filter((p) => addedSet.has(p) || !pathsOf(parsed.chosen, cardMap).includes(p));
-  return { ...parsed, chosen: ordered, paths: pathsOf(ordered, cardMap), added, extraPaths };
+  const addedSet = new Set(chosen.slice(base.length).map((c) => c.path));
+  const extraPaths = pathsOf(chosen.slice(base.length), cardMap).filter((p) => addedSet.has(p) || !pathsOf(base, cardMap).includes(p));
+  return { ...parsed, chosen: ordered, paths: pathsOf(ordered, cardMap), added, extraPaths,
+    ...(base.length < parsed.chosen.length ? { capped: (parsed.capped || 0) + parsed.chosen.length - base.length } : {}) };
+}
+
+/** At most this many pages for a fact question, and for how two things connect — fix round R2 (measured on run 2's real picks: 8 cut a bridge's one example page, 10 kept it). */
+export const PLAN_FACT_MAX_PICKS = 8;
+export const PLAN_BRIDGE_MAX_PICKS = 10;
+const FOCUS_FACT_RE = /\b(?:how (?:many|much|long|fast|big|often|large)|statistics?|stats|figures?|costs?|prices?|numbers?)\b/i;
+const FOCUS_BRIDGE_RE = /\b(?:connects?|connected|connection|links?|linked|relates?|related|relation(?:ship)?|between)\b/i;
+const FOCUS_WIDE_RE = /\b(?:every|everything|all|list|series|each|latest|newest|oldest|across|themes?|threads?|timeline|whole|history|over the (?:year|years)|agree\w*|disagree\w*|differ\w*|consisten\w*|contradict\w*|conflict\w*|compare\w*|versus)\b/i;
+/**
+ * 'fact' | 'bridge' | null. MEASURED (run 2): 20–34 pages shared 60 KB at
+ * ~2 KB each and a question that needed 4–6 pages lost its specifics ("which
+ * concepts link A to B" read 22 pages and answered with a bare list). A
+ * question that asks for every / all / a list / a series / across / the
+ * latest — or whether sources agree (it needs every page that states the figure) — is never focused.
+ */
+export function focusOf(question) {
+  const q = typeof question === 'string' ? question : '';
+  if (!q || FOCUS_WIDE_RE.test(q)) return null;
+  if (FOCUS_FACT_RE.test(q)) return 'fact';
+  if (FOCUS_BRIDGE_RE.test(q)) return 'bridge';
+  return null;
 }
 
 /** Cut `text` to at most `max` chars at a line boundary, the cut marked "…". */
@@ -339,6 +387,147 @@ export function trimToLines(text, max) {
   let cut = text.lastIndexOf('\n', room);
   if (cut < room * 0.5) cut = room;
   return text.slice(0, cut).replace(/\s+$/, '') + '\n…';
+}
+
+// ── A PAGE READ IN PART (fix round R2) ────────────────────────────────────
+// MEASURED (run 2, S3): a 18.6 KB case study read at ~2 KB was its title, seven
+// near-identical takeaways ("Documentation served as the control plane" is on
+// that page ten times) and its 400-character "Entities Mentioned" link list —
+// and none of its figures. A planned page read in part now keeps, in this
+// order: its title and opening (≤ PLAN_PART_LEAD_CHARS), its `## Key Facts`,
+// the lines with figures or the question's words, its Key Takeaways, then the
+// rest; a line that repeats one already kept (most of its words the same) is
+// left out, and a list of links (Entities Mentioned, Concepts …, Related,
+// Sources) is never read in part — the cards already name them. Rendered in
+// page order with "…" at each gap. Only a planned part: the keyword path's
+// digestPage is unchanged.
+export const PLAN_PART_LEAD_CHARS = 600;
+/** A page's NEED: its title, opening and Key Facts, at most this — what its share is never cut below while the budget allows. */
+export const PLAN_PART_NEED_MAX = 4000;
+const PART_DUP_JACCARD = 0.6;
+/** A line whose words are mostly in lines already kept is a paraphrase: left out below this share of new words. */
+const PART_MIN_NOVELTY = 0.5;
+const PART_LINK_SECTION_RE = /^#{2,6}\s+(?:Entities Mentioned|Concepts(?: Introduced| Referenced| Mentioned)?(?: or Referenced)?|Related(?: Pages| Concepts| Entities)?|Sources|See Also|Backlinks|Links|Tags)\b/i;
+const PART_HEADING_RE = /^#{1,6}\s/;
+const PART_FENCE_RE = /^\s*(?:```|~~~)/;
+const PART_ITEM_RE = /^\s*(?:[-*+]|\d{1,3}[.)])\s+/;
+const LINK_ONLY_RE = /^\s*(?:[-*+]\s*)?(?:\[\[[^\]]+\]\]|[a-z0-9][a-z0-9._-]*)\s*(?:—.*)?$/;
+
+function partUnits(lines) {
+  const units = [];
+  let cur = null; let fence = false;
+  const flush = () => { if (cur) units.push(cur.join('\n')); cur = null; };
+  for (const line of lines) {
+    if (fence) { cur.push(line); if (PART_FENCE_RE.test(line)) { fence = false; flush(); } continue; }
+    if (PART_FENCE_RE.test(line)) { flush(); cur = [line]; fence = true; continue; }
+    if (!line.trim()) { flush(); continue; }
+    if (!cur || PART_ITEM_RE.test(line) || (PART_ITEM_RE.test(cur[0]) && !/^\s+\S/.test(line))) { flush(); cur = [line]; } else cur.push(line);
+  }
+  flush();
+  return units;
+}
+
+/** The planned part of a long page within `cap` chars ({ content, omittedSections }), or null when the page fits. */
+export function plannedPart(content, queryText, cap) {
+  if (typeof content !== 'string' || content.length <= cap) return null;
+  let body = content;
+  const fm = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(body);
+  if (fm) body = body.slice(fm[0].length);
+  const sections = [{ heading: null, lines: [] }];
+  let fence = false;
+  for (const line of body.split('\n')) {
+    if (PART_FENCE_RE.test(line)) fence = !fence;
+    if (!fence && /^#{2,6}\s/.test(line)) sections.push({ heading: line, lines: [] });
+    else sections[sections.length - 1].lines.push(line);
+  }
+  const q = new Set(tokenize(String(queryText || '')));
+  const all = [];
+  sections.forEach((sec, si) => {
+    const units = partUnits(sec.lines);
+    sec.links = (sec.heading && PART_LINK_SECTION_RE.test(sec.heading)) || (units.length > 0 && units.filter((u) => LINK_ONLY_RE.test(u)).length >= units.length * 0.6);
+    sec.kind = !sec.heading ? 'lead' : /^#{2,6}\s+Key Facts\b/i.test(sec.heading) ? 'facts' : /^#{2,6}\s+Key Takeaways\b/i.test(sec.heading) ? 'takeaways' : 'body';
+    sec.units = units.map((text, k) => ({ text, si, k, id: all.length + k, tok: new Set(tokenize(text)) }));
+    all.push(...sec.units);
+  });
+  // the opening: the first lines before any section, up to PLAN_PART_LEAD_CHARS (the title aside)
+  const leadIds = new Set();
+  let leadChars = 0;
+  for (const u of sections[0].units) {
+    if (PART_HEADING_RE.test(u.text)) continue;
+    if (leadChars > 0 && leadChars + u.text.length > PLAN_PART_LEAD_CHARS) break;
+    leadIds.add(u.id); leadChars += u.text.length;
+  }
+  const rankOf = (u) => {
+    const sec = sections[u.si];
+    if (sec.links) return -1;
+    if (sec.kind === 'lead' && PART_HEADING_RE.test(u.text)) return 5e6;     // the title
+    let m = 0; for (const t of u.tok) if (q.has(t)) m++;
+    const fig = /\d/.test(u.text) ? 1 : 0;
+    if (sec.kind === 'facts') return 4e6 - u.id;
+    if (leadIds.has(u.id)) return 3e6 - u.id;
+    if (fig || m) return 2e6 + m * 10 + fig * 5 - u.id / 1e6;
+    if (sec.kind === 'takeaways') return 1e6 - u.id;
+    return -u.id / 1e6;
+  };
+  const order = all.filter((u) => rankOf(u) >= -0.5 && !(sections[u.si].links)).sort((a, b) => rankOf(b) - rankOf(a) || a.id - b.id);
+  const kept = [];
+  let used = 0;
+  // a paraphrase of what is already kept ("over 400 agents in eight weeks" said four ways) adds little:
+  // the share of its words not yet in any kept line
+  const seenTok = new Set();
+  const novelty = (u) => { let n = 0; for (const t of u.tok) if (!seenTok.has(t)) n++; return n / u.tok.size; };
+  const similar = (a, b) => { let i = 0; for (const t of a.tok) if (b.tok.has(t)) i++; const u = a.tok.size + b.tok.size - i; return u > 0 && i / u >= PART_DUP_JACCARD; };
+  let firstSkipped = null;
+  for (const u of order) {
+    const sec = sections[u.si];
+    // Key Facts are never thinned (a list of figures in one template is not a repeat); elsewhere a
+    // repeat or a paraphrase is left out — unless it carries a number not yet kept
+    const newNumber = [...u.tok].some((t) => /\d/.test(t) && !seenTok.has(t));
+    if (sec.kind !== 'facts' && !newNumber && u.tok.size >= 4 && (kept.some((k) => k.tok.size >= 4 && similar(u, k)) || novelty(u) < PART_MIN_NOVELTY)) continue;
+    const costU = u.text.length + 3 + (sec.heading && !kept.some((k) => k.si === u.si) ? sec.heading.length + 2 : 0);
+    if (used + costU > cap) { if (!firstSkipped && !/^\s*(?:```|~~~)/.test(u.text)) firstSkipped = u; continue; }
+    kept.push(u); used += costU;
+    for (const t of u.tok) seenTok.add(t);
+  }
+  // the room left goes to the best unit that did not fit whole, cut at a word ("…")
+  if (firstSkipped) {
+    const sec = sections[firstSkipped.si];
+    const room = cap - used - 3 - 2 - (sec.heading && !kept.some((k) => k.si === firstSkipped.si) ? sec.heading.length + 2 : 0) - 8;
+    if (room >= PLAN_MIN_PART_CHARS) {
+      const cut = firstSkipped.text.slice(0, room).replace(/\s+\S*$/, '');
+      if (cut.length >= PLAN_MIN_PART_CHARS / 2) { kept.push({ ...firstSkipped, text: cut + ' …' }); used += cut.length + 5; }
+    }
+  }
+  const keep = new Map(kept.map((u) => [u.id, u.text]));
+  const out = [];
+  const omitted = [];
+  let gap = false;
+  for (const sec of sections) {
+    const ks = sec.units.filter((u) => keep.has(u.id));
+    if (!ks.length) { if (sec.heading) omitted.push(sec.heading.replace(/^#+\s+/, '').trim().slice(0, 80)); if (sec.units.length || sec.heading) gap = true; continue; }
+    if (gap && out.length) out.push('…');
+    gap = false;
+    if (sec.heading) out.push('', sec.heading);
+    let prev = -1;
+    for (const u of ks) { if (u.k !== prev + 1 && prev !== -1) out.push('…'); else if (u.k !== 0 && prev === -1 && sec.heading) out.push('…'); out.push(keep.get(u.id)); prev = u.k; }
+    if (prev < sec.units.length - 1) gap = true;
+  }
+  if (gap) out.push('…');
+  while (out.length && out[0] === '') out.shift();
+  let text = out.join('\n');
+  if (text.length > cap) text = trimToLines(text, cap);
+  return { content: text, omittedSections: omitted };
+}
+
+/** What a page needs of its share: title + opening + Key Facts (≤ PLAN_PART_NEED_MAX), or the whole page when shorter. */
+export function partNeed(content) {
+  if (typeof content !== 'string') return 0;
+  if (content.length <= PLAN_PART_NEED_MAX) return content.length;
+  const body = content.replace(/^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '');
+  const kf = /^##[ \t]+Key Facts[ \t]*$/m.exec(body);
+  let need = Math.min(PLAN_PART_LEAD_CHARS, body.length);
+  if (kf) { const rest = body.slice(kf.index); const end = rest.slice(3).search(/\n##\s/); need += end < 0 ? rest.length : end + 3; }
+  return Math.min(PLAN_PART_NEED_MAX, Math.max(need, 0));
 }
 
 /**
@@ -389,38 +578,68 @@ export function fitPlanned(pages, paths, queryText, { contentBudget = SMALL_WIKI
     const [gone] = items.splice(k, 1);
     if (gone.extra) extraNotSent.unshift(gone.path); else notSent.unshift(gone.path);
   }
-  // Water-filling, the planner's pages first.
-  const waterFill = (list, room, alloc) => {
+  // Water-filling, the planner's pages first. Fix round R2: in two rounds —
+  // first every page up to its NEED (title, opening, Key Facts: partNeed) but
+  // never past an equal share, then what is left up to each page's length — so
+  // a long page never takes the room a key-facts page needs for its figures
+  // (measured: 28 pages at ~2 KB each lost the figures).
+  const waterFill = (list, room, alloc, sizeOf = (i) => i.content.length) => {
     let left = room;
-    let open = list.slice();
+    let open = list.filter((i) => sizeOf(i) > 0);
     while (open.length) {
       const share = Math.floor(left / open.length);
-      const small = open.filter((i) => i.content.length <= share);
-      if (!small.length) { for (const i of open) alloc.set(i.path, share); left -= share * open.length; break; }
-      for (const i of small) { alloc.set(i.path, i.content.length); left -= i.content.length; }
-      open = open.filter((i) => i.content.length > share);
+      const small = open.filter((i) => sizeOf(i) <= share);
+      if (!small.length) { for (const i of open) alloc.set(i.path, (alloc.get(i.path) || 0) + share); left -= share * open.length; break; }
+      for (const i of small) { const sz = sizeOf(i); alloc.set(i.path, (alloc.get(i.path) || 0) + sz); left -= sz; }
+      open = open.filter((i) => sizeOf(i) > share);
     }
     return room - left;
+  };
+  const twoRounds = (list, room, alloc) => {
+    const fair = list.length ? Math.floor(room / list.length) : 0;
+    const first = waterFill(list, room, alloc, (i) => Math.min(partNeed(i.content), fair));
+    const second = waterFill(list, room - first, alloc, (i) => i.content.length - (alloc.get(i.path) || 0));
+    return first + second;
   };
   const left = contentBudget - items.reduce((a, i) => a + i.oh, 0);
   const primaries = items.filter((i) => !i.extra);
   const extras = items.filter((i) => i.extra);
   const reserve = extras.length ? Math.min(Math.floor(left * PLAN_EXTRA_SHARE_MAX), extras.reduce((a, i) => a + i.content.length, 0)) : 0;
   const alloc = new Map();
-  const usedByPrimaries = waterFill(primaries, left - reserve, alloc);
-  if (extras.length) waterFill(extras, left - usedByPrimaries, alloc);
+  const usedByPrimaries = twoRounds(primaries, left - reserve, alloc);
+  if (extras.length) twoRounds(extras, left - usedByPrimaries, alloc);
   const selected = [];
   const sentNot = [];
   for (const i of items) {
     const a = alloc.get(i.path);
     if (a >= i.content.length) { selected.push({ page: { path: i.path, content: i.content }, score: 0, priority: false }); continue; }
     if (a < PLAN_MIN_PART_CHARS) { (i.extra ? extraNotSent : sentNot).push(i.path); continue; }
-    const d = digestPage(i.content, queryText, a);
+    const d = plannedPart(i.content, queryText, a);
     let text = d && typeof d.content === 'string' ? d.content : i.content;
     if (text.length > a) text = trimToLines(text, a);
     if (!text) { (i.extra ? extraNotSent : sentNot).push(i.path); continue; }
     selected.push({ page: { path: i.path, content: text }, score: 0, priority: false,
       digest: { fullChars: i.content.length, omittedSections: d && Array.isArray(d.omittedSections) ? d.omittedSections : [] } });
+  }
+  // A part shorter than its share (repeated lines left out) leaves room: one more pass gives it to the
+  // pages read in part, each at most an equal piece of it — the budget is never exceeded (fix round R2).
+  const slack = contentBudget - selected.reduce((a, e) => a + e.page.content.length + e.page.path.length + 30, 0);
+  // only a part that its room limited (it used most of its share) can use more
+  const parted = selected.filter((e) => e.digest && e.page.content.length >= 0.8 * (alloc.get(e.page.path) || 0));
+  if (parted.length && slack >= parted.length * PLAN_MIN_PART_CHARS) {
+    const more = Math.floor(slack / parted.length);
+    for (const e of parted) {
+      const full = byPath.get(e.page.path);
+      const cap = e.page.content.length + more;
+      const d = plannedPart(full, queryText, cap);
+      let text = d && typeof d.content === 'string' ? d.content : full;
+      if (text.length > cap) text = trimToLines(text, cap);
+      if (text.length > e.page.content.length) {
+        e.page = { path: e.page.path, content: text };
+        e.digest = { fullChars: full.length, omittedSections: d && Array.isArray(d.omittedSections) ? d.omittedSections : [] };
+        if (text === full) delete e.digest;
+      }
+    }
   }
   const notSentPaths = [...sentNot, ...notSent];
   const contentBytes = selected.reduce((a, e) => a + e.page.content.length + e.page.path.length + 30, 0);
