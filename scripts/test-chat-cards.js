@@ -264,7 +264,7 @@ section('§5 fix round R: own dates, newest first, one card per article, the app
     ['old-e-2026-12-04-5555', '- Research report from an invented folder (PDF dated October 2025) on agents.', '2025-10'],
   ].map(([slug, line, d]) => ({ p: add(`summaries/${slug}.md`, fm({ type: 'summary', created: '2026-12-04' }) + `## Key Takeaways\n${line}\n`, '2026-12-04', 'mcp:compile_to_wiki'), d }));
   const DEEP = add('summaries/old-f-2026-12-04-6666.md', fm({ type: 'summary', created: '2026-12-04' }) + '## Key Takeaways\n- On kiln policy.\n- Two.\n- Three.\n- Four.\n- Five.\n- Six.\n- A national kiln strategy was published in July 2025.\n', '2026-12-04', 'mcp:compile_to_wiki');
-  const CHAT = add('summaries/what-are-my-kiln-topics-2026-11-08-f074.md', fm({ type: 'summary' }) + '# What Are My Kiln Topics\n\nAn earlier answer; see [[summaries/bench-tools]] and [[summaries/shop-window]].\n', '2026-11-08', 'compile');
+  const CHAT = add('summaries/a-what-are-my-kiln-topics-2026-11-08-f074.md', fm({ type: 'summary' }) + '# What Are My Kiln Topics\n\nAn earlier answer; see [[summaries/bench-tools]] and [[summaries/shop-window]].\n', '2026-11-08', 'compile');
   for (const [slug, title] of [['mara-vetro', 'Mara Vetro'], ['vetro-m', 'Mara Větro'], ['m-vetro', 'MARA VETRO!']]) add(`entities/${slug}.md`, `# ${title}\n\nAn invented glassblower.\n`);
   add('entities/ivo-pane.md', '# Ivo Pane\n\nAn invented writer.\n');
   add('summaries/vetro-profile.md', fm({ type: 'summary' }) + '# A Profile of Mara\n\nOn [[mara-vetro]], [[vetro-m]] and [[m-vetro]].\n', '2026-03-01');
