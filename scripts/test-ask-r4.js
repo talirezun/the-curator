@@ -224,7 +224,7 @@ section('§4 layers: the state said, and Research one press away');
 // ── §5 ───────────────────────────────────────────────────────────────────
 section('§5 dates: the day the text gives, never the day it was added');
 {
-  ok(J(Cd.dayInTextOf('From Lab to Life article, December 2026. Draft v1 written 1 December 2026, about 3,750 words.', '2026-12')) === J({ date: '2026-12-01', phrase: 'draft written' }), '★ "Draft v1 written 1 December 2026" → draft written, 1 December');
+  ok(J(Cd.dayInTextOf('Glass Notes article, December 2026. Draft v1 written 1 December 2026, about 2,100 words.', '2026-12')) === J({ date: '2026-12-01', phrase: 'draft written' }), '★ "Draft v1 written 1 December 2026" → draft written, 1 December');
   ok(J(Cd.dayInTextOf('Published on November 8, 2026 by the studio.', '2026-11')) === J({ date: '2026-11-08', phrase: 'published' }), 'the US order too');
   ok(Cd.dayInTextOf('Draft v1 written 1 December 2026.', '2026-11') === null && Cd.dayInTextOf('The kiln ran on 1 December 2026.', '2026-12') === null, 'CONTROL: another month, or a day with no writing verb, is not the source\'s day');
   const pg = [

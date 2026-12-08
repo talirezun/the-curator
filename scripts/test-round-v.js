@@ -53,16 +53,16 @@ section('§1 via pages (item 2): the most specific connector; a hub never stands
 
 section('§2 a near-miss supplement path (item 4, B3)');
 {
-  const real = 'summaries/stop-playing-postman-why-i-built-agentlink-key-facts-2026-12-04-84f5.md';
+  const real = 'summaries/carry-the-kiln-why-i-built-glassbox-key-facts-2026-03-02-7c1e.md';
   const other = 'summaries/some-other-key-facts-2026-12-04-1111.md';
-  const pages = [real, other, 'summaries/why-i-built-agentlink.md'];
+  const pages = [real, other, 'summaries/why-i-built-glassbox.md'];
   const isPage = (p) => pages.includes(p);
-  const miss = 'summaries/stop-playing-postman-agentlink-key-facts-2026-12-04-84f5.md';
+  const miss = 'summaries/carry-the-kiln-glassbox-key-facts-2026-03-02-7c1e.md';
   ok(CP.resolveCitedPath(miss, isPage, pages) === real, '★ a cited path with the right date-and-hash tail and wrong words resolves to the ONE page that ends with it', CP.resolveCitedPath(miss, isPage, pages));
   ok(CP.resolveCitedPath('summaries/nothing-key-facts-2026-12-04-9999.md', isPage, pages) === null, 'a tail no page has stays a mention (never a guess)');
-  const two = pages.concat(['summaries/another-x-key-facts-2026-12-04-84f5.md']);
+  const two = pages.concat(['summaries/another-x-key-facts-2026-03-02-7c1e.md']);
   ok(CP.resolveCitedPath(miss, (p) => two.includes(p), two) === null, 'two pages with that tail: never a guess');
-  const r = A.renderAnswer('Postman is dead [source: ' + miss + '].', { pages: [real], titles: {} , read: [real] });
+  const r = A.renderAnswer('The kiln is carried [source: ' + miss + '].', { pages: [real], titles: {} , read: [real] });
   ok(r.sources.length === 1 && r.sources[0].path === real && r.mentions.length === 0, '★ end to end: the near-miss is numbered as the real page (Source 1), no mention, never silently dropped', JSON.stringify({ s: r.sources.map((x) => x.path), m: r.mentions }));
   const r2 = A.renderAnswer('Gone [source: summaries/zzz-nothing-2026-01-01-ffff.md].', { pages: [real] });
   ok(r2.sources.length === 0 && r2.mentions.length === 1, '★ a path that resolves to nothing is shown as an unverified mention — never dropped', JSON.stringify(r2.mentions));

@@ -1414,7 +1414,13 @@ export async function mountStage(el, o) {
     G.baseLit.set(G.lit);
     computeFlags();
     applyNavLit();
+    // the answer's links drawn already, the SAME links again (settle once more with the same
+    // pages, a host's linked:false): kept as they are — never wiped and traced again from
+    // nothing, which left the settled answer's links half-drawn for up to 3 s (CN-22's measure)
+    const litKey = shape.edges.map((e) => e[0] + '-' + e[1] + ':' + e[2]).join(',');
+    if (traceFrom >= 0 && G.litLines && G.litKey === litKey) return;
     if (G.litLines) { G.scene.remove(G.litLines); G.litLines.geometry.dispose(); G.litLines = null; }
+    G.litKey = litKey;
     const list = shape.edges;
     if (!list.length) return;
     const n = list.length; const geo = new THREE.BufferGeometry();

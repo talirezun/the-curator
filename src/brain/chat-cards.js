@@ -164,6 +164,39 @@ const DATEISH_G = new RegExp(DATEISH_SOURCE, 'gi');
 
 // "the November 2026 article", "an August 2025 paper": the kind of text right AFTER the date.
 const OWN_DATE_AFTER_RE = /^\s*(?:article|paper|essay|piece|post|report|issue|edition|newsletter)\b/i;
+// FINAL AUDIT A1 (2026-12-08): a cue word ANYWHERE before the date dated a page
+// from a sentence about something else — "The original paper (June 2017)
+// introduced attention", "The EU AI Act was published in July 2024", "As of
+// January 2023 the tool had…", "A second edition dated 1 March 1999 exists"
+// each became the page's own date, and the code then selected, ordered and
+// labelled by it. A page's body line now gives its OWN date only when the
+// sentence is about THIS text (aboutThisText); when unsure, none — the card
+// falls back to the added day, said as such. A Key Facts supplement's one line
+// about its article (supplement mode) keeps the cue rule: that line is always about the page.
+const OWN_KIND = '(?:article|paper|report|essay|post|piece|newsletter|dissertation|thesis|whitepaper|white\\s+paper|talk|keynote|lecture|study|pdf|document|memo|note|notes|column|blog\\s+post)';
+// the sentence OPENS with what the text is ("Research article, …", "Substack article by …",
+// "From Lab to Life article by …", "Field essay by …"): up to four words before the kind, none a
+// determiner or a preposition that points at another work ("The original paper", "A second
+// edition", "In the episode")
+const OWN_LEAD_RE = new RegExp(`^\\s*(?:(?!(?:the|a|an|that|those|these|its|his|her|their|our|whose|in|on|of|from\\s+the|about|after|before|since)\\b)[\\w'’-]+\\s+){0,4}?${OWN_KIND}\\b`, 'i');
+// "An article by the studio, December 2026": a/an only with its author after the kind
+const OWN_LEAD_BY_RE = new RegExp(`^\\s*an?\\s+(?:[\\w'’-]+\\s+){0,2}?${OWN_KIND}\\s+by\\b`, 'i');
+// …and nothing after that names ANOTHER work before the date ("Research article citing the original paper (June 2017)")
+const OTHER_WORK_RE = new RegExp(`\\b(?:the|a|an|that|its|his|her|their)\\s+(?:[\\w'’-]+\\s+){0,2}(?:${OWN_KIND}|book|edition|issue|episode|report|act|law|release|version)\\b`, 'i');
+// "this article (was written) …", "this paper, …"
+const OWN_THIS_RE = new RegExp(`\\bthis\\s+(?:[\\w-]+\\s+)?${OWN_KIND}\\b`, 'i');
+// a sentence that opens with the writing itself: "Written 1 December 2026", "Draft v1 written …", "Published October 2026"
+const OWN_VERB_LEAD_RE = /^\s*(?:(?:first\s+)?draft(?:\s+v\d+(?:\.\d+)*)?\s+)?(?:written|published|posted|dated|released)\b/i;
+// "current as of July 2026", "accurate as of …", "up to date as of …"
+const OWN_CURRENT_RE = /\b(?:current|accurate|up\s+to\s+date|correct)\s+as\s+of\s*$/i;
+/** Is the sentence before a date (`before`, from its start) about THIS text? */
+export function aboutThisText(before) {
+  const b = String(before || '');
+  if (OWN_THIS_RE.test(b) || OWN_VERB_LEAD_RE.test(b) || OWN_CURRENT_RE.test(b.replace(/[\s(,:]+$/, ''))) return true;
+  const lead = OWN_LEAD_RE.exec(b) || OWN_LEAD_BY_RE.exec(b);
+  if (!lead) return false;
+  return !OTHER_WORK_RE.test(b.slice(lead[0].length));
+}
 /** How many of a page's first body lines may state its own date (its "top lines"). */
 export const OWN_DATE_TOP_LINES = 6;
 // The one line of a Key Facts supplement that speaks about its article ("Fact supplement to [[…]]: … stated in the November 2026 article").
@@ -204,7 +237,7 @@ export function ownDateOf(body, today, { supplement = false } = {}) {
       let before = s.slice(Math.max(0, m.index - OWN_DATE_WINDOW), m.index);
       const cut = Math.max(before.lastIndexOf('. '), before.lastIndexOf('; '), before.lastIndexOf('! '), before.lastIndexOf('? '));
       if (cut >= 0) before = before.slice(cut + 2);
-      if (!OWN_DATE_CUE_RE.test(before) && !OWN_DATE_AFTER_RE.test(s.slice(m.index + m[0].length))) continue;
+      if (supplement ? (!OWN_DATE_CUE_RE.test(before) && !OWN_DATE_AFTER_RE.test(s.slice(m.index + m[0].length))) : !aboutThisText(before)) continue;
       // the matched words alone ("14 and 15 November 2026" → "15 November 2026")
       const r = readDateAt(m[0]);
       if (!r || r.ambiguous || !validStatedDate(r.date, today)) continue;

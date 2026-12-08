@@ -137,6 +137,47 @@ section('§3 end to end');
   ok(AM.dateSelectedSentence({ dateSelected: { kind: 'month', month: '2025-07', paths: [] } }) === 'The app found no source dated July 2025.', 'CONTROL: an empty month keeps its sentence');
 }
 
+// ── §4 ───────────────────────────────────────────────────────────────────
+// FINAL AUDIT A1: a page was dated from a sentence about something ELSE; the
+// code then selected, ordered and labelled by that date.
+section('§4 a date about something else is never the page\'s own');
+{
+  const OTHER = [
+    'The EU AI Act was published in July 2024 and takes effect in stages.',
+    'Thinking, Fast and Slow, the book from October 2011, still frames the debate.',
+    'The original paper (June 2017) introduced attention.',
+    'The report of 12 March 2020 cut rates to zero.',
+    'As of January 2023 the tool had 100 million users, I note.',
+    'In the episode, recorded 3 May 2019, the guest says X.',
+    'A second edition dated 1 March 1999 exists.',
+    'Research article citing the original paper (June 2017) on attention.',
+  ];
+  const got = OTHER.map((l) => Cd.ownDateOf(`## Key Takeaways\n- ${l}\n- Another line.\n`, TODAY));
+  ok(got.every((x) => x === null), '★ eight sentences about another work or event: none dates the page', J(OTHER.filter((l, i) => got[i])));
+  const OWN = [
+    ['Research article, October 2026; part of an invented series.', '2026-10'],
+    ['Field essay by an invented glassblower (August 2025): on coatings.', '2025-08'],
+    ['An article by the studio, December 2026.', '2026-12'],
+    ['Newsletter by an invented writer, current as of July 2026: a follow-up.', '2026-07'],
+    ['Written 4 May 2026 for the kiln club.', '2026-05-04'],
+    ['This essay was published in September 2025.', '2025-09'],
+    ['Research report from the kiln folder (PDF dated October 2025).', '2025-10'],
+  ];
+  const own = OWN.map(([l]) => Cd.ownDateOf(`## Key Takeaways\n- ${l}\n`, TODAY));
+  ok(own.every((x, i) => x && x.date === OWN[i][1]), '★ CONTROL: a sentence about THIS text still gives its own date', J(own.map((x, i) => [OWN[i][1], x && x.date])));
+  // end to end on cards: nine notes added 10–18 November, seven with such a sentence → "my latest five" are the five newest
+  const pg = OTHER.map((l, i) => ({ path: `summaries/note-${i}.md`, content: `---\ntype: summary\n---\n# Note ${i}\n\n## Key Takeaways\n- ${l}\n` }));
+  pg.push({ path: 'summaries/note-x.md', content: '---\ntype: summary\n---\n# Note X\n\n## Key Takeaways\n- Nothing dated.\n' });
+  for (let i = 0; i < 6; i++) pg.push({ path: `summaries/old-${i}.md`, content: `---\ntype: summary\n---\n# Old ${i}\n\n- Plain.\n` });
+  let log = '# Log\n';
+  pg.forEach((p, i) => { const d = i < 9 ? `2026-11-${10 + i}` : `2026-09-1${i - 9}`; log += `## [${d}] ingest | x\nPages created or updated:\n  - ${p.path}\n\n`; });
+  pg.push({ path: 'log.md', content: log });
+  const cr2 = Cd.buildCards(pg, { today: TODAY });
+  const sel = DS.selectByDate(cr2, DS.dateAskOf('What are my latest five articles?', TODAY));
+  ok(J(sel.paths) === J(['summaries/note-x.md', 'summaries/note-7.md', 'summaries/note-6.md', 'summaries/note-5.md', 'summaries/note-4.md']), '★ "my latest five": the five newest notes (by the days they were added), none pushed out by a date about something else', J(sel.paths));
+  ok(chat.plannedDateOf(cr2.cards.get('summaries/note-2.md')).text === "no date of its own; added to the person's notes 12 November 2026", 'the answer is told the day it was added — never "June 2017 … from the source\'s own text"', chat.plannedDateOf(cr2.cards.get('summaries/note-2.md')).text);
+}
+
 H.close && await H.close();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
