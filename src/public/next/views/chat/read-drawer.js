@@ -39,6 +39,8 @@ function sourcesOfMessage(m) {
       titles: m.citationTitles && typeof m.citationTitles === 'object' ? m.citationTitles : null,
       citations: Array.isArray(m.citations) ? m.citations : [],
       pages: Array.isArray(m.citedPages) ? m.citedPages : (Array.isArray(m.citedPagesNow) ? m.citedPagesNow : undefined),
+      read: Array.isArray(m.readPaths) ? m.readPaths : undefined,
+      via: m.citedVia && typeof m.citedVia === 'object' ? m.citedVia : undefined,
     }).sources;
   } catch { return []; }
 }

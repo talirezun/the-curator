@@ -1115,7 +1115,7 @@ registerView('chat', {
         const src = answerSources.get(i) || [];
         const list = Array.isArray(m.readPaths) ? m.readPaths : null;
         return { map: {
-          readRow: readRowHtml(readRowModel(m, list, src.map((x) => x.path)), { index: i, panel: true }),
+          readRow: readRowHtml(readRowModel(m, list, src.flatMap((x) => [x.path, ...(Array.isArray(x.companions) ? x.companions : [])])), { index: i, panel: true }),
           info: infoTip({ id: 'ask-src-info-p', key: 'ask.sources' }),
         } };
       },
@@ -2320,6 +2320,11 @@ async function sendCurrentMessage() {
       // The same array it persisted onto the message, so a live answer and a
       // reopened one count the same pages. Absent from an older server.
       ...(Array.isArray(data.citedPages) ? { citedPages: data.citedPages } : {}),
+      // 2026-12-08: the same supplement → article record and read list the
+      // server persisted, so the live answer and a reopened one number, light
+      // and count the same pages ("What this answer read" lists them live).
+      ...(data.citedVia && typeof data.citedVia === 'object' ? { citedVia: data.citedVia } : {}),
+      ...(Array.isArray(data.readPaths) ? { readPaths: data.readPaths } : {}),
       // v4.5.0: what the retrieval read and how long the call took — the same
       // record the server persisted onto the message (src/brain/chat.js
       // normalizeReadRecord), so a live answer and a reopened one draw the
@@ -8972,6 +8977,10 @@ function renderThreadOnly(token, opts) {
       // server's check of its citations against the wiki on disk at read.
       pages: Array.isArray(m.citedPages) ? m.citedPages
         : (Array.isArray(m.citedPagesNow) ? m.citedPagesNow : undefined),
+      // 2026-12-08: a markdown link to a page READ is a citation (the read
+      // list), and a cited Key Facts supplement is numbered as its article
+      read: Array.isArray(m.readPaths) ? m.readPaths : undefined,
+      via: m.citedVia && typeof m.citedVia === 'object' ? m.citedVia : undefined,
     });
     answerSources.set(i, rendered.sources);
     // ── THE ANSWER ON THE KIT (v4.5.0) ────────────────────────────────────
@@ -8994,7 +9003,7 @@ function renderThreadOnly(token, opts) {
     const map = Object.assign({}, mapOpts && mapOpts.map ? mapOpts.map : {});
     const readList = Array.isArray(map.readList) ? map.readList : (Array.isArray(m.readPaths) ? m.readPaths : null);
     delete map.readList;
-    const readRow = readRowHtml(readRowModel(m, readList, rendered.sources.map((s2) => s2.path)), { index: i });
+    const readRow = readRowHtml(readRowModel(m, readList, rendered.sources.flatMap((s2) => [s2.path, ...(Array.isArray(s2.companions) ? s2.companions : [])])), { index: i });
     map.readRow = readRow;
     const mapAvail = typeof state.mapAvailable === 'function' && state.mapAvailable();
     // Q3: with the map Off there is no layout, so no "stands alone" and no

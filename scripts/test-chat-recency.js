@@ -425,9 +425,19 @@ section('§9 the skim: the openings of the newest articles, inside the same budg
   const plain9 = T.buildPrompt(D, pages, [], 'What is a zinc glaze?', 'balanced');
   ok(!plain9.includes('--- OPENING:') && !plain9.includes('[Openings of') && !/RANK by the date/.test(plain9), '★ an ordinary ask carries no openings and no ranking line');
   // The recent prompt itself, pinned (today's date normalised): computed on this change.
-  const RECENT_PIN = '32963359dfe7ea1aa66a7a1d347935891d69d41e917e83b275342f73cd135642';
-  const h9 = sha(P9.split(localDateStamp()).join('YYYY-MM-DD'));
+  // RE-PINNED 2026-12-08 (deliberate): the recent block's two citation lines
+  // are now the enumerate block's own (chat.js LIST_CITE_LINE /
+  // LIST_NO_PATHS_LINE) — a recent answer came back with markdown links. The
+  // pin before was 32963359…5642; the cross-check below proves the prompt
+  // differs from it ONLY in those two lines.
+  const RECENT_PIN = '75d336ba2242b579fc774d01e39a43da6e5a471eb136a27f33899b1a1c66a1ae';
+  const norm9 = P9.split(localDateStamp()).join('YYYY-MM-DD');
+  const h9 = sha(norm9);
   ok(h9 === RECENT_PIN, '★ the recent prompt over the fixture is byte-identical to its pin', h9);
+  const back9 = norm9
+    .replace('- ' + chat.LIST_CITE_LINE + '\n- ' + chat.LIST_NO_PATHS_LINE + '\n', '- Cite each item with [source: path/to/page.md] beside its title.\n- NEVER paste the catalogue verbatim or output bare file paths — cite with [source: …] beside prose.\n');
+  ok(sha(back9) === '32963359dfe7ea1aa66a7a1d347935891d69d41e917e83b275342f73cd135642',
+    '★ cross-check: with its two old citation lines put back, the recent prompt is the pre-2026-12-08 pin (nothing else changed)', sha(back9));
   if (process.env.RECENCY_PRINT_PIN) console.log('  recent pin:', h9);
 
   // Over the real send: one provider call, the openings in what was sent, the read frame the same.

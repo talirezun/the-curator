@@ -212,8 +212,11 @@ export function readDrawerModel(o) {
   const read = readOf(m);
   const list = strList(Array.isArray(x.readList) ? x.readList : (m && m.readPaths)) || [];
   const sources = Array.isArray(x.sources) ? x.sources.filter((s) => s && typeof s.path === 'string') : [];
-  const quoted = new Set(sources.map((s) => s.path));
-  const row = readRowModel(m, list.length ? list : null, sources.map((s) => s.path));
+  // a source's companions (a Key Facts supplement numbered as its article) are quoted too
+  const quotedPaths = [];
+  for (const s of sources) { quotedPaths.push(s.path); for (const c of Array.isArray(s.companions) ? s.companions : []) if (typeof c === 'string') quotedPaths.push(c); }
+  const quoted = new Set(quotedPaths);
+  const row = readRowModel(m, list.length ? list : null, quotedPaths);
   let leftOut = null;
   if (row && row.leftOut) {
     const recorded = read && Array.isArray(read.leftOut) ? read.leftOut.filter((e) => e && typeof e.path === 'string' && e.path) : [];
@@ -240,7 +243,8 @@ export function readDrawerModel(o) {
     // the Sources, not in the read list). `titleOnlyQuoted` says how many of
     // them were not among the pages read.
     quotedCount: sources.length,
-    titleOnlyQuoted: list.length ? sources.filter((s) => !list.includes(s.path)).length : 0,
+    titleOnlyQuoted: list.length ? sources.filter((s) => !list.includes(s.path)
+      && !(Array.isArray(s.companions) && s.companions.some((c) => list.includes(c)))).length : 0,
     notQuoted,
     cost: costWords(x),
   };

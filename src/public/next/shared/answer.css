@@ -198,7 +198,8 @@ blockquote.chat-md-quote > p.chat-md-attrib {
   font-weight: var(--weight-regular);
 }
 .answer-src-alone,
-.answer-src-outside {
+.answer-src-outside,
+.answer-src-companion {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -209,7 +210,9 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 }
 .answer-src-alone { flex: none; }
 .answer-src-outside + .answer-src-alone,
-.answer-src-alone + .answer-src-outside { margin-left: var(--space-4); }
+.answer-src-alone + .answer-src-outside,
+.answer-src-companion + .answer-src-alone,
+.answer-src-companion + .answer-src-outside { margin-left: var(--space-4); }
 /* ◌ — the map's dashed ring, said in words beside it */
 .answer-src-alone-mark {
   width: 9px;
