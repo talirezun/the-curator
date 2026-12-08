@@ -129,6 +129,31 @@ const LINKS_ALL = Object.freeze({ full: 0.34, light: 0.6 });
  *  whole brain: blown pixels 3.15 % → 0.04 %, close view unchanged). */
 const DENSITY = Object.freeze({ links: 4.0, min: 0.45 });
 
+/** THE ANSWER FOCUS (owner, 2026-12-08: "the results must pop out … all the
+ *  other second brains at the lowest brightness"). While an answer (or a
+ *  Connect path) is on the map, every page, link and label that is NOT the
+ *  answer's drops to ONE lowest brightness, both themes: FAINT_ALPHA (the
+ *  Layers' faint, layers.js). The answer — its quoted pages, the via pages and
+ *  every lit link, the read pages glinting, a pinned page (layers.js PINNED),
+ *  a selected or hovered page and its links — stays as it is drawn (the
+ *  answer's links unchanged: their light measured 5–60× the rest's). Titles of other pages are not drawn
+ *  (whatever the Titles layer says; the selection keeps its own), domain names
+ *  sit at the floor. The web of links is drawn at the floor; Links · All on
+ *  the dark stage at the floor TWICE (FAINT_ALPHA²): there light ADDS, and
+ *  where hundreds of links share a pixel one floor still summed to a glowing
+ *  core (3,500 pages, 17,900 links: rest p90 115 above the stage, the quoted
+ *  dots 1.9× it; with the square: p90 21, dots 9.8×) — the web stays visible.
+ *  ONE uniform (uFocus), faded in FOCUS_MS: no buffer upload,
+ *  no frame of its own once still. A new answer keeps the focus (no flash of the
+ *  whole brain between two answers); an answer chosen again gets it back;
+ *  "Clear the map" and the breadcrumb's "Whole brain" let it go (everything at
+ *  one brightness again; the numbers stay after Whole brain, owner (b)).
+ *  Measured before this (a COPY of a ~3,500-page domain, 1440×900, dark): a
+ *  restored answer drew at uFade 0 — the rest at full brightness (rest p90 92
+ *  vs 27) — and with Links · All the whole stage was white (median 216 of 255,
+ *  the answer's dots 1.47× the rest). */
+const FOCUS_MS = 900;
+
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const refKey = (domain, path) => String(domain) + ':' + String(path);
 // ── THE LIGHT STAGE (LM-1…LM-8, owner 2026-12-07) ────────────────────────
@@ -324,7 +349,10 @@ export async function mountStage(el, o) {
   let THREE = null;
   let prevPlace = {};
   let shape = { edges: [], via: [], unlinked: [] };
-  const timing = { flight: null, fade: null, flareUntil: 0, traceUntil: 0, turnUntil: 0, probe: null, watch: [] };
+  const timing = { flight: null, fade: null, focus: null, flareUntil: 0, traceUntil: 0, turnUntil: 0, probe: null, watch: [] };
+  // THE ANSWER FOCUS: `to` the wanted level (0 | 1), `released` after the
+  // breadcrumb's Whole brain until an answer is shown (or fitted) again
+  const focus = { to: 0, released: false };
   const reducedNow = () => driver.reduced;
 
   // ── the driver ─────────────────────────────────────────────────────────
@@ -712,7 +740,7 @@ export async function mountStage(el, o) {
     const srgb = (hex) => { const n = parseInt(String(hex).replace('#', '').slice(0, 6), 16) || 0; return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }; };
     const stageRgb = srgb(getComputedStyle(root).getPropertyValue('--space-bg').trim() || '#EFF1F7');
     const stageVec = stageRgb.r.toFixed(3) + ', ' + stageRgb.g.toFixed(3) + ', ' + stageRgb.b.toFixed(3);
-    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) },
+    const U = { uTime: { value: 0 }, uFade: { value: 0 }, uScale: { value: 800 }, uAll: { value: 0 }, uRest: { value: 1 }, uRestSize: { value: 1 }, uMask: { value: maskOf(layers) }, uFocus: { value: focus.to },
       uDenseKL: { value: DENSITY.links }, uDenseMin: { value: DENSITY.min } };
     // pages: one Points draw
     const col = new Float32Array(N * 3); const size = new Float32Array(N);
@@ -761,7 +789,7 @@ export async function mountStage(el, o) {
     const vTail = LS
       ? ' vec3 dust = mix(color, vec3(' + stageVec + '), 0.45);\n' +
         ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(' + LIGHT_STAGE_INK + '), ' + LIGHT_STAGE_FAINT_INK.toFixed(3) + ' * fa);\n' +
-        ' float numbered = max(on(1.0), step(0.99, lit)) * keep; vPs = ps; vW = max(numbered, (1.0 - step(0.01, L)) * (1.0 - uFade) * keep);\n'
+        ' float numbered = max(on(1.0), step(0.99, lit)) * keep; vPs = ps; vW = max(numbered, (1.0 - step(0.01, L)) * (1.0 - uFade) * (1.0 - uFocus) * keep);\n'
       : ' vec3 dust = mix(color, vec3(0.62, 0.66, 0.8), 0.4);\n' +
         ' vC = mix(mix(color, dust, uFade * (1.0 - L)), vec3(1.0), 0.12 * L + 0.45 * f);\n';
     // the light stage's disc: a crisp ink disc and a soft wash of the domain's
@@ -779,7 +807,7 @@ export async function mountStage(el, o) {
     const nMat = new THREE.ShaderMaterial({
       uniforms: U, transparent: true, depthWrite: false, blending: BLEND,
       vertexShader: 'attribute vec3 color; attribute float size; attribute float lit; attribute float flare; attribute float flags; attribute float kind;\n' +
-        'uniform float uTime, uFade, uScale, uRestSize, uMask; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint;' + lsVary + '\n' +
+        'uniform float uTime, uFade, uScale, uRestSize, uMask, uFocus; varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint; varying float vFoc;' + lsVary + '\n' +
         'float bitOf(float v, float b) { return mod(floor(v / b), 2.0); }\n' +
         'float on(float b) { return bitOf(flags, b) * bitOf(uMask, b); }\n' +
         'void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0);\n' +
@@ -799,8 +827,12 @@ export async function mountStage(el, o) {
         // the light stage: a faint page is drawn AT FAINT_ALPHA (LM-7's one constant), never
         // dimmed again behind an answer (0.3 × 15 % vanished on paper: 1.06:1, the gate)
         (LS ? ' vA = mix(vA, ' + FAINT_ALPHA.toFixed(3) + ', fa);' : '') +
+        // THE ANSWER FOCUS: a page that is not the answer's (not lit, not pinned,
+        // not read or sent by its title) is drawn at the ONE lowest brightness, and its layer marks with it
+        ' float ans = max(step(0.01, lit), max(' + pinExpr + ', max(on(4.0), tonly))); vFoc = uFocus * (1.0 - ans);' +
+        ' vA = mix(vA, min(vA, ' + FAINT_ALPHA.toFixed(3) + '), vFoc);' +
         ' gl_Position = projectionMatrix * mv; }',
-      fragmentShader: 'varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint;' + lsVary + '\n' +
+      fragmentShader: 'varying vec3 vC; varying float vA; varying float vDot; varying float vKind; varying vec4 vM; varying vec2 vM2; varying float vFaint; varying float vFoc;' + lsVary + '\n' +
         'float ringA(float d, float r, float w) { return 1.0 - smoothstep(0.0, w, abs(d - r)); }\n' +
         'float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a; vec2 ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }\n' +
         'void main() { vec2 pc = gl_PointCoord - 0.5; float d = length(pc) * 2.0; if (d > 1.0) discard;\n' +
@@ -815,6 +847,7 @@ export async function mountStage(el, o) {
         ' if (vM.w > 0.5 || vM2.y > 0.5) { w += 0.6 * ringA(d, 0.66, 0.08); w += 0.85 - 0.85 * smoothstep(0.02, 0.05, min(seg(pc, vec2(0.17, -0.27), vec2(0.23, -0.21)), seg(pc, vec2(0.23, -0.21), vec2(0.33, -0.33)))); }\n' + // added recently / new: ring + tick
         ' if (vM.y > 0.5) g += step(0.0, sin(atan(pc.y, pc.x) * 8.0)) * ringA(d, 0.56, 0.08);\n' +                     // most linked: dashed
         ' if (vM.z > 0.5) g += 0.85 * ringA(d, 0.47, 0.08);\n' +                                                       // nothing links here: grey
+        ' float fm = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', vFoc); w *= fm; g *= fm;\n' +                                   // the answer focus: a layer never outshines it
         fMarks,
     });
     const points = new THREE.Points(nGeo, nMat); scene.add(points);
@@ -865,8 +898,8 @@ export async function mountStage(el, o) {
       // A link with a faint end (vF): not drawn under The answer's, drawn at FAINT_ALPHA of All's under All.
       // The light stage: the colour at an alpha (normal blending), All at LIGHT_STAGE_ALL.
       fragmentShader: LS
-        ? 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * fk); return; } float a = mix(0.13 * uRest, 0.05, uFade); gl_FragColor = vec4(vC, min(a, 1.0)); }'
-        : 'uniform float uFade; uniform float uAll; uniform float uRest; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * fk * vG, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0) * vG; gl_FragColor = vec4(vC * a, a); }' });
+        ? 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; varying vec3 vC; varying float vF; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC, ' + LIGHT_STAGE_ALL.toFixed(3) + ' * fk * wf); return; } float a = mix(0.13 * uRest, 0.05, uFade); gl_FragColor = vec4(vC, min(a, 1.0) * wf); }'
+        : 'uniform float uFade; uniform float uAll; uniform float uRest; uniform float uFocus; varying vec3 vC; varying float vF; varying float vG; void main(){ if (vF > 0.5 && uAll < 0.5) discard; float wf = mix(1.0, ' + FAINT_ALPHA.toFixed(3) + ', uFocus); float fk = vF > 0.5 ? ' + FAINT_ALPHA.toFixed(3) + ' : 1.0; if (uAll > 0.5) { gl_FragColor = vec4(vC * (uRest > 1.5 ? ' + LINKS_ALL.light.toFixed(3) + ' : ' + LINKS_ALL.full.toFixed(3) + ') * fk * vG * wf * wf, 1.0); return; } float a = mix(0.13 * uRest, 0.045, uFade); a = min(a, 1.0) * vG * wf; gl_FragColor = vec4(vC * a, a); }' });
     const web = new THREE.LineSegments(webGeo, webMat); scene.add(web);
     // stars (Full only), seeded: the same sky every time
     const M = 1800; const sp = new Float32Array(M * 3); let seed = 7;
@@ -1204,6 +1237,8 @@ export async function mountStage(el, o) {
    *  selection is left as it is. → true when a move was made. */
   function fitAnswer(o) {
     if (!(o && o.force)) return refit();
+    // a person's way back to the answer: its focus too
+    if (focus.released) { focus.released = false; paint(); }
     if (!G || tier === 'still') return false;
     const settled = (st.view === 'answer' && !st.streaming && st.quoted.size > 0) || (st.view === 'connect' && st.steps.length > 0);
     if (!settled) return false;
@@ -1247,6 +1282,34 @@ export async function mountStage(el, o) {
     if (reducedNow() || tier === 'still') { G.U.uFade.value = v; timing.fade = null; return; }
     timing.fade = { t0: performance.now(), dur, from: G.U.uFade.value, to: v };
     driver.wake(dur);
+  }
+  /** THE ANSWER FOCUS wanted now: an answer on the map (streaming, or with
+   *  something to show) or a drawn path, unless Whole brain let it go. */
+  function focusWanted() {
+    if (focus.released) return false;
+    if (st.view === 'connect') return st.steps.length > 0;
+    return st.view === 'answer' && (st.streaming || st.quoted.size > 0 || st.read.length > 0 || marks.titleOnly.length > 0);
+  }
+  /** The focus follows the state (called by every paint): ONE uniform, faded
+   *  over FOCUS_MS (reduced motion and the still drawing: at once). A settled
+   *  answer also gets the answer's own dimming (uFade): an answer SHOWN AGAIN
+   *  (`restore`: the map opened on it, an earlier answer chosen, a late layout)
+   *  made no opening frame, so nothing ever faded the rest down — the measured
+   *  regression. Whole brain sets both back to the one brightness. */
+  function syncFocus() {
+    const want = focusWanted() ? 1 : 0;
+    root.toggleAttribute('data-focus', want === 1);
+    root.style.setProperty('--cst-floor', String(FAINT_ALPHA));
+    if (!G) { focus.to = want; return; }
+    const settled = want === 1 && st.view === 'answer' && !st.streaming && st.quoted.size > 0;
+    const fadeGoal = timing.fade ? timing.fade.to : G.U.uFade.value;
+    if (settled && fadeGoal < 1) fadeTo(1, FOCUS_MS);
+    if (want === 0 && focus.released && fadeGoal > 0) fadeTo(0, FOCUS_MS);
+    if (want === focus.to && (timing.focus || G.U.uFocus.value === want)) return;
+    focus.to = want;
+    if (reducedNow() || tier === 'still') { G.U.uFocus.value = want; timing.focus = null; return; }
+    timing.focus = { t0: performance.now(), dur: FOCUS_MS, from: G.U.uFocus.value, to: want };
+    driver.wake(FOCUS_MS);
   }
   // reduced motion: one frame per input, never a run of frames after it
   function userMoved() { timing.turnUntil = 0; releaseHeldFrame(); driver.wake(reducedNow() ? 0 : 400); }
@@ -1426,6 +1489,7 @@ export async function mountStage(el, o) {
       G.camera.position.copy(G.controls.target).add(off); moving = true;
     }
     if (timing.fade) { const f = timing.fade; const x = span(f.t0, f.dur, now); G.U.uFade.value = lerp(f.from, f.to, ease(x)); if (x >= 1) timing.fade = null; else moving = true; }
+    if (timing.focus) { const f = timing.focus; const x = span(f.t0, f.dur, now); G.U.uFocus.value = lerp(f.from, f.to, ease(x)); if (x >= 1) timing.focus = null; else moving = true; }
     if (nav.zoom.rem && nav.zoom.anchor && !timing.flight) { if (zoomTick(dt)) moving = true; }
     G.controls.enabled = !timing.flight;
     G.controls.enableDamping = !reducedNow(); // reduced motion: no glide after a drag either
@@ -1673,7 +1737,7 @@ export async function mountStage(el, o) {
     let nh = '';
     res.landmarks.forEach((r, k) => {
       if (r.hidden) return;
-      nh += '<span class="cst-name' + (answerish ? ' is-quiet' : '') + (lm[k].count ? ' has-count' : '') + '" data-k="' + lm[k].k + '" style="--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)">' + esc(lm[k].label) +
+      nh += '<span class="cst-name' + (answerish ? ' is-quiet' : '') + (focus.to === 1 && lm[k].id !== st.domain ? ' is-floor' : '') + (lm[k].count ? ' has-count' : '') + '" data-k="' + lm[k].k + '" style="--cst-c:' + lm[k].hex + ';transform:translate(' + r.x0.toFixed(1) + 'px,' + r.y0.toFixed(1) + 'px)">' + esc(lm[k].label) +
         (lm[k].count ? '<span class="cst-name-count' + (lm[k].filter ? ' cst-dlabel-filter' : '') + '">' + esc(lm[k].count) + '</span>' : '') + '</span>';
     });
     namesEl.innerHTML = nh;
@@ -1733,7 +1797,8 @@ export async function mountStage(el, o) {
       // ONE label budget (CN-25.5): quoted (placed already) > selected > focus > most linked;
       // the Titles layer off keeps only the selection's and the focus's titles
       // (an answer not yet explored: only the selection's and the focus's titles join its own)
-      const scale = !layers.titles || !(st.view === 'brain' || nav.explored) ? 0 : viewOf(layers) === 'everything' ? 1.4 : 1;
+      // THE ANSWER FOCUS: no other page's title while an answer is on the map (whatever the Titles layer says)
+      const scale = focus.to === 1 || !layers.titles || !(st.view === 'brain' || nav.explored) ? 0 : viewOf(layers) === 'everything' ? 1.4 : 1;
       const cands = semanticCandidates({
         N: D.N, sx: p.sx, sy: p.sy, depth: p.depth, rank: D.rank, dom: D.dom, count: D.domains.map((d) => (d.nodes ? d.nodes.length : 0)),
         pxRadius: (k, dep) => D.domains[k].rw * h / (2 * dep * tanH), width: w, height: h, margin: 12, always, selected: sel.set, allowanceScale: scale, skip, limit: 500,
@@ -2414,6 +2479,8 @@ export async function mountStage(el, o) {
    *  the whole brain (the one-page focus is let go); an answer, its numbers
    *  and its lit pages STAY — only "Clear the map" clears them (owner (b)). */
   function wholeView() {
+    // the answer focus is let go: everything at one brightness (the numbers stay)
+    focus.released = true; syncFocus(); drawNav();
     clearFocus(); nav.kdom = null; drawDomainFocus();
     flyWide();
     announce(W.announceLevel('brain', ''));
@@ -2485,7 +2552,9 @@ export async function mountStage(el, o) {
     const dk = page != null ? D.dom[page] : w0.domain;
     const crumbs = breadcrumb({ wholeBrain: W.NAV.wholeBrain, domainLabel: dk != null ? D.domains[dk].label : null, pageTitle: page != null ? shownTitle(page) : null });
     const focused = crumbsEl.contains(document.activeElement) ? document.activeElement.getAttribute('data-cst-crumb') : null;
-    crumbsEl.innerHTML = crumbs.map((c) => '<li>' + (c.current
+    // THE ANSWER FOCUS: "Whole brain" stays a press while an answer is in focus,
+    // even with the camera already at the whole brain — it lets the focus go
+    crumbsEl.innerHTML = crumbs.map((c) => '<li>' + (c.current && !(c.key === 'brain' && focus.to === 1)
       ? '<span class="cst-crumb" aria-current="location"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + esc(c.key === 'page' ? shortTitle(c.text, 44) : c.text) + '</span>'
       : '<button type="button" class="cst-crumb" data-cst-crumb="' + c.key + '"' + (c.key === 'domain' ? ' style="--cst-c:' + D.domains[dk].hex + '"' : '') + '>' + esc(c.text) + '</button>') + '</li>').join('');
     crumbsEl.dataset.k = dk != null ? String(dk) : '';
@@ -2612,6 +2681,7 @@ export async function mountStage(el, o) {
     root.setAttribute('data-view', st.view);
     root.toggleAttribute('data-streaming', st.streaming);
     canvas.hidden = tier === 'still' || tier === null;
+    syncFocus();
     drawHead(); drawLegend(); drawInset(); syncBadges(); drawStill(); drawNav(); drawTools(); drawSelBox();
     if (tier === 'still' || !G) { navLabelsEl.textContent = ''; labelPool.length = 0; marksSvg.innerHTML = ''; hovCardEl.hidden = true; selCardEl.hidden = true; if (panelOpen) openPanel(false); }
     driver.wake();
@@ -2631,7 +2701,7 @@ export async function mountStage(el, o) {
     if (G) buildSelLines();
   }
   function showBrain() {
-    st.view = 'brain'; st.streaming = false; st.domain = null; resetAnswer(); resetNav();
+    st.view = 'brain'; st.streaming = false; st.domain = null; resetAnswer(); resetNav(); focus.released = false;
     if (G) { applyLit(-1); fadeTo(0, 1400); flyTo({ pos: galaxyPos(true), target: new THREE.Vector3(0, 0, 0) }, 2000); if (!reducedNow()) { timing.turnUntil = performance.now() + 8000; driver.wake(400); } }
     paint();
     refreshIfStale();
@@ -2639,6 +2709,7 @@ export async function mountStage(el, o) {
   function beginAnswer(a) {
     const x = a || {};
     st.view = 'answer'; st.streaming = true; st.domain = x.domain ? String(x.domain) : null; st.question = String(x.question || '');
+    focus.released = false; // a new answer (or one chosen again) takes the focus
     resetAnswer(); resetNav(); timing.turnUntil = 0;
     // an answer from the record: the server kept how many pages it read, not which
     if (Number.isInteger(x.readCount) && x.readCount >= 0) st.readCount = x.readCount;
@@ -2726,7 +2797,7 @@ export async function mountStage(el, o) {
   }
   function connect(arg) {
     const steps = Array.isArray(arg) ? arg : arg && Array.isArray(arg.steps) ? arg.steps : [];
-    st.view = 'connect'; st.streaming = false; resetAnswer(); resetNav();
+    st.view = 'connect'; st.streaming = false; resetAnswer(); resetNav(); focus.released = false;
     st.steps = steps.filter((s) => s && s.domain && s.path).map((s) => ({ domain: String(s.domain), path: String(s.path), title: String(s.title || s.path), kind: s.kind || 'other' }));
     st.bridgeAt = arg && Array.isArray(arg.bridgeAt) ? arg.bridgeAt.slice() : [];
     if (st.steps.length) st.domain = st.steps[0].domain;
@@ -2827,7 +2898,7 @@ export async function mountStage(el, o) {
     lightNow = lt;
     D.domains.forEach((d, k) => { d.hex = hexOf(d.slot, k); });
     if (!G) { paint(); return; }
-    const fade = G.U.uFade.value; const flare = G.flare.slice();
+    const fade = G.U.uFade.value; const foc = G.U.uFocus.value; const flare = G.flare.slice();
     timing.themeCam = timing.flight ? null : { p: G.camera.position.clone(), q: G.camera.quaternion.clone(), t: G.controls.target.clone(), time: G.U.uTime.value };
     themeRebuilds++;
     // the SAME camera and controls carry over (never a copy: a copy goes through
@@ -2835,7 +2906,7 @@ export async function mountStage(el, o) {
     const kept = disposeScene(true);
     ensureScene(kept).then(() => {
       if (G) {
-        G.U.uFade.value = fade;
+        G.U.uFade.value = fade; G.U.uFocus.value = foc;
         // a page's flare carries over (its fading light: the same frame, not a new one)
         if (flare.length === G.flare.length) { G.flare.set(flare); G.flareAttr.needsUpdate = true; }
         applyLit(-1); recomputeShape(); applyLit(-1); applyNavLit(); buildSelLines();
@@ -2914,6 +2985,14 @@ export async function mountStage(el, o) {
   function keyTargets() {
     const pages = nav.placed.map((pl) => ({ id: 'p' + pl.id, g: pl.id, x: pl.x, y: pl.y }));
     if (pages.length) return pages;
+    // THE ANSWER FOCUS draws no other page's title: the arrow keys walk the answer's own pages
+    if (focus.to === 1 && G && proj.depth) {
+      const { w, h } = stageRect();
+      const own = [...new Set([...(st.view === 'connect' ? st.steps.map(giOf).filter((g) => g != null) : quotedGis()), ...(shape.via || [])])]
+        .filter((g) => proj.depth[g] > 0 && proj.sx[g] >= 0 && proj.sx[g] <= w && proj.sy[g] >= 0 && proj.sy[g] <= h)
+        .map((g) => ({ id: 'p' + g, g, x: proj.sx[g], y: proj.sy[g] }));
+      if (own.length) return own;
+    }
     return (nav.names || []).filter((n) => !n.hidden).map((n) => ({ id: 'd' + n.k, k: n.k, x: n.x, y: n.y }));
   }
   function keyFrom() {
@@ -3060,7 +3139,7 @@ export async function mountStage(el, o) {
      *  awake or not, the last placement's geometry, the camera, the probe. */
     debug() {
       return {
-        frames: driver.frames, awake: driver.isAwake, reduced: driver.reduced, tier, lighter, renderer: env.renderer,
+        frames: driver.frames, focus: { on: focus.to === 1, released: focus.released, level: G ? G.U.uFocus.value : focus.to, fade: G ? G.U.uFade.value : null, floor: FAINT_ALPHA }, awake: driver.isAwake, reduced: driver.reduced, tier, lighter, renderer: env.renderer,
         probe: lastProbe, probing: !!timing.probe, probeState, flight: !!timing.flight, view: st.view, streaming: st.streaming, moves, lastFit,
         lightStage: G ? !!G.lightStage : lightNow, themeRebuilds, target: G ? G.controls.target.toArray().map((v) => Math.round(v * 10) / 10) : null,
         domainHex: D.domains.map((d) => d.hex), domainSlot: D.domains.map((d) => d.slot),
@@ -3083,6 +3162,8 @@ export async function mountStage(el, o) {
           // drawn lit: the lit attribute, or a read / earlier / quoted / title-only bit the mask draws
           lit: G ? (() => { const m = (G.U.uMask.value | 0) & (bit('read') | bit('earlier') | bit('quoted') | bit('titleOnly')); return [...G.lit.keys()].filter((g) => G.lit[g] > 0 || ((G.flags[g] | 0) & m) !== 0); })() : [],
           target: G ? G.controls.target.toArray() : null,
+          /** a page's index on the map ({domain, path}; null when it is not on it) */
+          gi: (ref) => giOf(ref),
           /** a page's dot on screen now (a test's measuring stick) */
           /** the camera's distance to a page ({domain, path}) or to a point [x, y, z] */
           dist: (r) => { if (!G) return null; if (Array.isArray(r)) return G.camera.position.distanceTo(new THREE.Vector3().fromArray(r)); const g = giOf(r); return g == null ? null : G.camera.position.distanceTo(new THREE.Vector3().fromArray(posOf(g))); },
@@ -3093,6 +3174,9 @@ export async function mountStage(el, o) {
       };
     },
   };
+  // the measuring stick for a HOST's browser suite (e2e-constellation-focus drives the
+  // real Ask page): the stage's own API on its root, not enumerable, nothing reads it
+  Object.defineProperty(root, '__cstStage', { value: stage, configurable: true });
   paint();
   loadData().then(async () => {
     if (destroyed) return;
