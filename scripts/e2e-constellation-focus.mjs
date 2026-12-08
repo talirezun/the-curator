@@ -149,9 +149,10 @@ try {
   for (const theme of THEMES) {
     console.log('\n' + theme + ' · ' + DOMAIN + ' · Q1 ' + Q1.length + ' pages, Q2 ' + Q2.length);
     const page = await CdpPage.create(conn);
-    // the other pages' dots against the quoted ones: measured 0.08 dark / 0.20 light with the floor,
-    // 0.19 / 0.29 without it (a page drawn at the answer's own dimming only)
-    const FLOOR_SHARE = theme === 'light' ? 0.24 : 0.12;
+    // the other pages' dots under the focus against the SAME pages' at one brightness (Whole brain),
+    // the median dot: measured with the floor 0.16 / 0.20 (synthetic, dark / light) and 0.28 / 0.12 (a
+    // copy of a ~3,500-page domain), without it 0.39 / 0.28 — the page's colour cancels out
+    const FLOOR_SHARE = theme === 'light' ? 0.25 : 0.33;
     await page.setViewport(1440, 900, 1);
     await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] });
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: RAF_AND_GL });
@@ -219,7 +220,8 @@ try {
       const stage = q(0.5);
       const above = (v) => Math.max(0, v - stage);
       const otherPts = others.filter(([x, y]) => x > 4 && y > 4 && x < img.width - 4 && y < img.height - 4 && !near(x, y));
-      const other = mean(otherPts.map((p) => above(peak(p, 1))));
+      // the MEDIAN dot (a dot that shares its pixel with a busy page or a crossing link is not the typical one)
+      const ov = otherPts.map((p) => above(peak(p, 1))).sort((a, b) => a - b); const other = ov.length ? ov[ov.length >> 1] : 0;
       const dot = mean(dots.map((p) => above(peak(p, 3)))); const link = mean(lp.map((p) => above(peak(p, 2)))); const p90 = Math.max(1, above(q(0.9)));
       return { other: Math.round(other * 10) / 10, otherShare: Math.round((other / Math.max(1, dot)) * 1000) / 1000, others: otherPts.length, stage: Math.round(stage), restP90: Math.round(above(q(0.9))), restMean: Math.round(mean(rest.map(above)) * 10) / 10, dot: Math.round(dot), link: Math.round(link),
         dotX: Math.round((dot / p90) * 100) / 100, linkX: lp.length ? Math.round((link / p90) * 100) / 100 : null, dots: dots.length, links: lines.length, img };
@@ -268,7 +270,6 @@ try {
     const L1 = await light(Q1);
     step('★ F2 · Research: the quoted pages stand out ≥ 3× the rest (light above the stage)', L1.dots === Q1.length && L1.dotX >= 3, strip(L1));
     if (L1.links > 0) step('★ F2 · Research: the answer\'s links stand out ≥ 2× the rest', L1.linkX >= 2, strip(L1));
-    step('★ F2 · every other page\'s dot sits at the floor: its light ≤ ' + FLOOR_SHARE * 100 + '% of the quoted pages\'', L1.others > 50 && L1.otherShare <= FLOOR_SHARE, strip(L1));
     const f1 = await fitFacts(); const pf1 = await faults();
     step('★ F4 · the fit: every number visible inside the free area, none at an edge, no two overlapping', f1.total === Q1.length && f1.visible === f1.total && f1.edge === 0 && f1.minGap >= f1.badge, f1);
     step('F4 · no forbidden intersection in the answer\'s placement', Array.isArray(pf1) && pf1.length === 0, pf1);
@@ -302,7 +303,7 @@ try {
     const lit2 = await S((a) => { const s = document.querySelector('#chat-map .cst').__cstStage; const d = s.debug(); const lit = new Set(d.nav.lit); const gi = (p) => d.nav.gi({ domain: a.d, path: p }); const quoted = (p) => gi(p) != null && (Math.floor(d.nav.flags(gi(p)) % 2) === 1); return { q1: a.q1.filter(quoted).length, q2: a.q2.filter((p) => lit.has(gi(p)) && quoted(p)).length }; }, { d: DOMAIN, q1: Q1.filter((p) => !Q2.includes(p)), q2: Q2 });
     step('★ F5 · a new answer replaces the focus: its pages lit and numbered, the old answer\'s numbered no more (lit only where the new one reads or passes through them)', d2.focus.on && lit2.q2 === Q2.length && lit2.q1 === 0, lit2);
     const L2 = await light(Q2);
-    step('F5 · the new answer stands out ≥ 3× the rest, every other page at the floor (≤ ' + FLOOR_SHARE * 100 + '%)', L2.dotX >= 3 && L2.otherShare <= FLOOR_SHARE, strip(L2));
+    step('F5 · the new answer stands out ≥ 3× the rest', L2.dotX >= 3, strip(L2));
     step('★ F2 · the answer\'s links (and via pages) stand out ≥ 2× the rest', L2.links > 0 && L2.linkX >= 2, strip(L2));
     await setLinksAll(true); await still();
     const L2A = await light(Q2);
@@ -322,6 +323,7 @@ try {
     const dW = await dbg(); const LW = await light(Q2);
     const glW1 = await S(() => ({ ...window.__gl }));
     step('★ F6 · Whole brain: the focus let go (one brightness), the numbers stay', !dW.focus.on && !dW.dataFocus && dW.focus.level === 0 && dW.focus.fade === 0 && dW.view === 'answer' && (await fitFacts()).total === Q2.length, dW.focus);
+    step('★ F2/F6 · every other page\'s dot sits at the floor under the focus: its median light ≤ ' + Math.round(FLOOR_SHARE * 100) + '% of the same pages\' at one brightness', L2.others > 50 && LW.others > 50 && L2.other <= FLOOR_SHARE * LW.other, { focused: L2.other, whole: LW.other, share: Math.round((L2.other / Math.max(1, LW.other)) * 1000) / 1000 });
     step('F6 · the rest is brighter again at one brightness (its p90 above the stage ≥ 2× the focused one, or the mean)', LW.restP90 >= 2 * Math.max(1, L2.restP90) || LW.restMean >= 2 * Math.max(0.5, L2.restMean), { focused: strip(L2), whole: strip(LW) });
     step('F10 · no buffer upload while the focus changes (one uniform)', glW1.sub - glW0.sub === 0 && glW1.data - glW0.data === 0, { before: glW0, after: glW1, linksAllToggle: gl0 });
     await shot('whole-brain');
