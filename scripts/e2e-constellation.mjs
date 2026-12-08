@@ -47,7 +47,7 @@
  *   Amendment 7 (package K): the Layers panel, the map head and the pressed faces — scripts/test-helpers/e2e-layers-k.mjs, run in section 8b.
  */
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -419,41 +419,6 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await delay(1200);
   }
-  // ── 2b. A recent ask answered with markdown links (2026-12-08) ──────────
-  // The owner's report: "15 pages read, 0 quoted", nothing numbered or lit.
-  // A link to a page READ for the answer is a citation: Sources number the
-  // three, the map draws the same three numbers, fitted, and the band, the
-  // read row and the drawer count the same pages.
-  {
-    await press('#chat-new-btn');
-    await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
-    await ask(RECENT_Q);
-    await until('the map with numbers', (B) => document.querySelectorAll(B).length > 0, BADGE, 20000);
-    let last = -1;
-    for (let i = 0; i < 40; i++) { const m = await page.evaluate(() => Number(document.querySelector('#chat-map .cst').getAttribute('data-moves') || 0)); if (m === last && i > 3) break; last = m; await delay(300); }
-    const pr = await pairs(false);
-    const want = RECENT_LINKS.map((l) => l.title);
-    step('★ recent ask with markdown links: Sources number the three linked articles in order', pr.rows.length === 3 && pr.rows.every((r, i) => r.n === i + 1 && r.title === want[i]), JSON.stringify({ rows: pr.rows, want }));
-    step('★ the map draws the SAME three numbers with the same titles, none held at an edge (fitted)', pr.badges.length === 3 && badgesMatchRows(pr) && pr.badges.every((b) => !b.hidden && !b.edge), JSON.stringify(pr.badges));
-    const inline = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); return { n: m.querySelectorAll('.chat-msg-text button.chat-cite-n, button.chat-cite-n').length, raw: /\]\(summaries\//.test(m.innerText) }; });
-    step('the three links became numbered markers in the text (no raw "](summaries/" left)', inline.n >= 3 && !inline.raw, JSON.stringify(inline));
-    const rb = await band();
-    const rm = /(\d+) pages? read, (\d+) quoted/.exec(rb);
-    const head = await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); return s2 ? s2.innerText.replace(/\s+/g, ' ') : ''; });
-    const rowM = /(\d+) of the (\d+) pages read, not quoted/.exec(head);
-    step('★ one count: the band "N pages read, 3 quoted", Sources "3 quoted", the read row "N−3 of the N pages read, not quoted"',
-      !!rm && rm[2] === '3' && /Sources · 3 quoted/.test(head) && !!rowM && rowM[2] === rm[1] && Number(rowM[1]) === Number(rm[1]) - 3, JSON.stringify({ band: rb, head: head.slice(0, 200) }));
-    // the drawer, opened with a REAL press on the read row: it keeps the list and counts the same
-    await press('.chat-msg-assistant:last-of-type [data-ans-read], .answer-sources:last-of-type .answer-read-row button, [data-read-row]', 0, true).catch(() => {});
-    await delay(600);
-    const dr = await page.evaluate(() => { const r = document.getElementById('reader-root') || document.body; return r.innerText.replace(/\s+/g, ' '); });
-    const dm = /OF THE (\d+) PAGES READ: (\d+) QUOTED[^·]*· (\d+) NOT QUOTED/i.exec(dr);
-    step('★ the drawer: "Of the N pages read: 3 quoted · N−3 not quoted", and it lists them (never "did not keep the list")',
-      !!dm && !!rm && dm[1] === rm[1] && dm[2] === '3' && Number(dm[3]) === Number(rm[1]) - 3 && !/did not keep the list/.test(dr), JSON.stringify({ dm: dm && dm.slice(1), band: rm && rm.slice(1) }));
-    await key('Escape').catch(() => {});
-    await delay(300);
-  }
-
   // ── 3. T14: a REAL press on a badge opens the reader; Esc gives focus back ─
   {
     const label = await page.evaluate((B) => document.querySelectorAll(B)[1].getAttribute('aria-label'), BADGE);
@@ -1078,6 +1043,50 @@ try {
   {
     const FB = await import('./test-helpers/e2e-fixb.mjs');
     await FB.runEnd({ page, press, until, delay, key, step, shot, ask, KOJI, decodePng });
+  }
+
+  // ── 8d. A recent ask answered with markdown links (2026-12-08) ──────────
+  // The owner's report: "15 pages read, 0 quoted", nothing numbered or lit.
+  // A link to a page READ for the answer is a citation: Sources number the
+  // three, the map draws the same three numbers, fitted, and the band, the
+  // read row and the drawer count the same pages.
+  {
+    // a new chat: the list folds away while the map is open, so close it, start one, open it again
+    await page.setViewport(1440, 900, 1);
+    await delay(400);
+    if (await page.evaluate(() => !!document.getElementById('chat-map'))) {
+      await press('#chat-map-close');
+      await until('closed', () => !document.getElementById('chat-map'), null, 5000);
+    }
+    await press('#chat-new-btn');
+    await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
+    await press('#chat-map-btn');
+    await until('the map\'s pages', () => !!document.querySelector('#chat-map .cst') && !document.querySelector('#chat-map .cst-canvas[hidden]') && !!document.querySelector('#chat-map .cst-names span'), null, 20000);
+    await ask(RECENT_Q);
+    await until('the map with numbers', (B) => document.querySelectorAll(B).length > 0, BADGE, 20000);
+    let last = -1;
+    for (let i = 0; i < 40; i++) { const m = await page.evaluate(() => Number(document.querySelector('#chat-map .cst').getAttribute('data-moves') || 0)); if (m === last && i > 3) break; last = m; await delay(300); }
+    const pr = await pairs(false);
+    const want = RECENT_LINKS.map((l) => l.title);
+    step('★ recent ask with markdown links: Sources number the three linked articles in order', pr.rows.length === 3 && pr.rows.every((r, i) => r.n === i + 1 && r.title === want[i]), JSON.stringify({ rows: pr.rows, want }));
+    step('★ the map draws the SAME three numbers with the same titles, none held at an edge (fitted)', pr.badges.length === 3 && badgesMatchRows(pr) && pr.badges.every((b) => !b.hidden && !b.edge), JSON.stringify(pr.badges));
+    const inline = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); return { n: m.querySelectorAll('.chat-msg-text button.chat-cite-n, button.chat-cite-n').length, raw: /\]\(summaries\//.test(m.innerText) }; });
+    step('the three links became numbered markers in the text (no raw "](summaries/" left)', inline.n >= 3 && !inline.raw, JSON.stringify(inline));
+    const rb = await band();
+    const rm = /(\d+) pages? read, (\d+) quoted/.exec(rb);
+    const head = await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); return s2 ? s2.innerText.replace(/\s+/g, ' ') : ''; });
+    const rowM = /(\d+) of the (\d+) pages read, not quoted/.exec(head);
+    step('★ one count: the band "N pages read, 3 quoted", Sources "3 quoted", the read row "N−3 of the N pages read, not quoted"',
+      !!rm && rm[2] === '3' && /Sources · 3 quoted/.test(head) && !!rowM && rowM[2] === rm[1] && Number(rowM[1]) === Number(rm[1]) - 3, JSON.stringify({ band: rb, head: head.slice(0, 200) }));
+    // the drawer, opened with a REAL press on the read row: it keeps the list and counts the same
+    await press('[data-ans-read] [id^="ans-read-"]:not([id^="ans-read-p-"])', 'last');
+    await delay(600);
+    const dr = await page.evaluate(() => { const r = document.getElementById('reader-root') || document.body; return r.innerText.replace(/\s+/g, ' '); });
+    const dm = /OF THE (\d+) PAGES READ: (\d+) QUOTED[^·]*· (\d+) NOT QUOTED/i.exec(dr);
+    step('★ the drawer: "Of the N pages read: 3 quoted · N−3 not quoted", and it lists them (never "did not keep the list")',
+      !!dm && !!rm && dm[1] === rm[1] && dm[2] === '3' && Number(dm[3]) === Number(rm[1]) - 3 && !/did not keep the list/.test(dr), JSON.stringify({ dm: dm && dm.slice(1), band: rm && rm.slice(1) }));
+    await key('Escape', 'Escape', 27);
+    await delay(400);
   }
 
   // ── 9. Settings › General (c7): "Map beside Ask"; Off ──────────────────
