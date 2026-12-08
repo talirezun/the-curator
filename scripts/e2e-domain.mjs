@@ -85,6 +85,14 @@ writeFileSync(path.join(ws.domains, 'early-computing', 'raw', 'Block Labs\u00e2\
 // below must send its domain or the server calls the basis stale.
 mkdirSync(path.join(ws.domains, 'night-sky', 'raw'), { recursive: true });
 writeFileSync(path.join(ws.domains, 'night-sky', 'raw', 'Star\u00e2\u0080\u0099s chart.md'), '# A star chart\n');
+// F4 B (2026-12-08): one summary whose own text states when its source was
+// published, so Wiki health draws the quiet "Add publication dates" row.
+{
+  const sumPath = path.join(ws.domains, 'early-computing', 'wiki', 'summaries', 'on-computable-numbers.md');
+  const t = readFileSync(sumPath, 'utf8');
+  if (!t.includes('## Key Points\n')) throw new Error('fixture: the demo summary changed shape');
+  writeFileSync(sumPath, t.replace('## Key Points\n', '## Key Points\n- Published: 12 November 1936, in the Proceedings of the London Mathematical Society.\n'));
+}
 const tiny = path.join(base, 'tiny-note.md');
 writeFileSync(tiny, '# A tiny note\n\nCharles Babbage designed the Analytical Engine.\n');
 const stubLog = path.join(base, 'stub.log');
@@ -421,6 +429,67 @@ try {
       await delay(300);
       await until('the quiet row goes', () => !document.getElementById('yh-open-garbled'), null, 15000).catch(() => null);
       step('…after the fix the quiet row is gone (the Health list re-read)', !(await page.evaluate(() => !!document.getElementById('yh-open-garbled'))));
+    }
+  }
+
+  // ── 4c. F4 B (2026-12-08): the quiet "Add publication dates" row — real
+  //    pointer presses: open the drawer (the preview), Add, the outcome on the
+  //    drawer and on the row, the one line on disk, then Undo through Recent
+  //    changes puts the summary back byte for byte. ──
+  {
+    const pressReal = async (sel) => {
+      const h = await page.evaluate((s2) => {
+        const el = document.querySelector(s2); if (!el) return { ok: false };
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect(); const x = r.x + r.width / 2; const y = r.y + r.height / 2;
+        const top = document.elementFromPoint(x, y);
+        return { ok: !!top && (top === el || el.contains(top)), x, y };
+      }, sel);
+      if (!h.ok) return false;
+      await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: h.x, y: h.y });
+      await page.click(h.x, h.y);
+      return true;
+    };
+    const drawerText = () => page.evaluate(() => ((document.querySelector('#reader-root') || {}).textContent || '').replace(/\s+/g, ' '));
+    const sumPath = path.join(ws.domains, 'early-computing', 'wiki', 'summaries', 'on-computable-numbers.md');
+    const before = readFileSync(sumPath, 'utf8');
+    await until('the publication-dates row', () => !!document.querySelector('#yh-open-published[data-yh-published]'), null, 20000).catch(() => null);
+    const rowText = await page.evaluate(() => { const b = document.getElementById('yh-open-published'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
+    if (step('Health: ONE quiet row "1 summary states when it was published · Add… · free"', !!rowText && /1 summary states when it was published/.test(rowText) && /Add… · free/.test(rowText)
+      && (await page.evaluate(() => document.querySelectorAll('[data-row-key="quiet:published"]').length)) === 1, rowText)) {
+      step('…the row is hit by a real pointer at its centre', await pressReal('#yh-open-published'));
+      await until('the preview', () => !!document.getElementById('yh-pd-fix'), null, 10000).catch(() => null);
+      const pv = await drawerText();
+      step('…the drawer shows the preview: the page, the date and the exact line, and ONE primary "Add 1 date"',
+        /Add publication dates/.test(pv) && /summaries\/on-computable-numbers\.md/.test(pv) && /1936-11-12 · “Published: 12 November 1936, in the Proceedings/.test(pv) && /Add 1 date/.test(pv)
+        && (await page.evaluate(() => document.querySelectorAll('#reader-root .btn-primary, #reader-root [data-kind="primary"]').length)) === 1, pv.slice(0, 400));
+      step('…nothing is written by opening it', readFileSync(sumPath, 'utf8') === before);
+      step('…Add is hit by a real pointer at its centre', await pressReal('#yh-pd-fix'));
+      await until('the outcome', () => /Added 1 publication date|could not|Something changed/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 15000).catch(() => null);
+      const out = await drawerText();
+      step('…the outcome says "Added 1 publication date." and where to undo it', /Added 1 publication date\./.test(out) && /Wiki health › Recent changes/.test(out), out.slice(0, 300));
+      const after = readFileSync(sumPath, 'utf8');
+      step('…on disk: ONE line, published: 1936-11-12, and nothing else changed',
+        /\npublished: 1936-11-12\n/.test(after) && after.replace('published: 1936-11-12\n', '') === before, after.slice(0, 260));
+      await key('Escape', 'Escape', 27);
+      await until('the outcome row', () => /Added 1 publication date/.test((document.getElementById('yh-open-published') || {}).textContent || ''), null, 15000).catch(() => null);
+      const oRow = await page.evaluate(() => { const b = document.getElementById('yh-open-published'); return b ? { t: b.textContent.replace(/\s+/g, ' ').trim(), never: !!b.closest('[data-never-pro]') } : null; });
+      step('…the row keeps the outcome ("Added 1 publication date · undo in Recent changes"), never Pro-only', !!oRow && /Added 1 publication date/.test(oRow.t) && /undo in Recent changes/.test(oRow.t) && oRow.never, JSON.stringify(oRow));
+      step('…Esc returned focus to the row', (await page.evaluate(() => (document.activeElement || {}).id)) === 'yh-open-published', JSON.stringify(await active()));
+      // Undo: the outcome row opens Recent changes; Undo asks, then puts the page back.
+      step('…the outcome row is hit by a real pointer and opens Recent changes', await pressReal('#yh-open-published'));
+      await until('the change with Undo', () => !!document.querySelector('#reader-root .dm-change-undo-btn') && /Added 1 publication date/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 15000).catch(() => null);
+      step('…Recent changes lists "Added 1 publication date" with Undo', /Added 1 publication date/.test(await drawerText()) && (await page.evaluate(() => !!document.querySelector('#reader-root .dm-change-undo-btn'))), (await drawerText()).slice(0, 300));
+      step('…Undo is hit by a real pointer', await pressReal('#reader-root .dm-change-undo-btn'));
+      await until('the undo question', () => !!document.querySelector('#reader-root #dm-confirm-yes'), null, 10000).catch(() => null);
+      await delay(500);
+      step('…Yes ("Undo" on the question) is hit by a real pointer', await pressReal('#reader-root #dm-confirm-yes'));
+      await until('undone', () => /Undone/.test(((document.querySelector('#reader-root') || {}).textContent || '') + ((document.querySelector('.dm-health') || {}).textContent || '')), null, 15000).catch(() => null);
+      step('…after Undo the summary is byte-identical to before', readFileSync(sumPath, 'utf8') === before,
+        (await drawerText()).slice(0, 500) + ' | ' + ((await page.evaluate(() => ((document.querySelector('.dm-health') || {}).textContent || '').replace(/\s+/g, ' '))).match(/.{0,200}(Undone|Nothing was undone|undo).{0,200}/i) || [''])[0]);
+      await key('Escape', 'Escape', 27);
+      await until('the count row again', () => !!document.querySelector('#yh-open-published[data-yh-published="1"]'), null, 15000).catch(() => null);
+      step('…and the row offers the date again (the count is back)', await page.evaluate(() => !!document.querySelector('#yh-open-published[data-yh-published="1"]')));
     }
   }
 

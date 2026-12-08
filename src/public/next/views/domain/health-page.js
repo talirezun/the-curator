@@ -171,7 +171,7 @@ export function quietRows(o) {
     '</li>';
   return '<ul class="yh-quiet" aria-label="Record">' +
     (o.changes === null ? '' : row('changes', 'undo', 'Recent changes', o.changes, 'undo for 30 days')) +
-    row('left', 'clock', 'Left as is', o.left, '') + garbledRow(o.garbled) + '</ul>';
+    row('left', 'clock', 'Left as is', o.left, '') + garbledRow(o.garbled) + publishedRow(o.published, o.publishedOutcome) + '</ul>';
 }
 
 /**
@@ -192,6 +192,39 @@ export function garbledRow(n) {
     '<button type="button" class="yh-quiet-btn" id="yh-open-garbled" data-yh-garbled="' + n + '">' + icon('source', { size: 15 }) +
       '<span class="yh-quiet-label">' + escapeHtml(n + (n === 1 ? ' original file name is garbled' : ' original file names are garbled')) + '</span>' +
       '<span class="yh-quiet-note">Fix… · free</span>' + CHEV + '</button>' +
+    '<div class="yh-after"></div>' +
+  '</li>';
+}
+
+/**
+ * F4 B (2026-12-08): ONE quiet row under the list when summaries state when
+ * their source was published and `published:` does not record it yet —
+ * "12 summaries state when they were published · Add… · free". The shape of
+ * garbledRow exactly (C-12 / OQ-5): not a page, never in the ring, the
+ * choices or the free count; a press opens the drawer
+ * (views/domain/published-dates.js openPublishedDrawer: the preview, one
+ * primary "Add N dates"). `n` is GET /api/health/:domain
+ * `statedPublicationDates`; null, 0 or absent draws nothing — unless
+ * `outcome` ({ added }) says a fill just ran here: then the row keeps the
+ * OUTCOME ("Added 12 publication dates · undo in Recent changes",
+ * data-never-pro), and its press opens Recent changes, where the undo is.
+ * A read-only domain passes null for both (views/domains.js).
+ */
+export function publishedRow(n, outcome) {
+  if (Number.isInteger(n) && n > 0) {
+    return '<li class="yh-quiet-row" data-row-key="quiet:published">' +
+      '<button type="button" class="yh-quiet-btn" id="yh-open-published" data-yh-published="' + n + '">' + icon('clock', { size: 15 }) +
+        '<span class="yh-quiet-label">' + escapeHtml(n + (n === 1 ? ' summary states when it was published' : ' summaries state when they were published')) + '</span>' +
+        '<span class="yh-quiet-note">Add… · free</span>' + CHEV + '</button>' +
+      '<div class="yh-after"></div>' +
+    '</li>';
+  }
+  const added = outcome && Number.isInteger(outcome.added) ? outcome.added : 0;
+  if (added <= 0) return '';
+  return '<li class="yh-quiet-row" data-row-key="quiet:published" data-never-pro>' +
+    '<button type="button" class="yh-quiet-btn" id="yh-open-published" data-health-open="changes">' + icon('clock', { size: 15 }) +
+      '<span class="yh-quiet-label" role="status">' + escapeHtml('Added ' + added + (added === 1 ? ' publication date' : ' publication dates')) + '</span>' +
+      '<span class="yh-quiet-note">undo in Recent changes</span>' + CHEV + '</button>' +
     '<div class="yh-after"></div>' +
   '</li>';
 }

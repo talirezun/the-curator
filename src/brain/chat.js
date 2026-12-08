@@ -46,7 +46,7 @@ import { getProjectContext as storeGetProjectContext } from './working-state.js'
 // between the two surfaces.
 import { briefAuthorityNote, composeContentIsData } from './context-framing.js';
 import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER } from './chat-pinned.js';
-import { isRecentAsk, recentCount, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER } from './chat-recency.js';
+import { isRecentAsk, recentCount, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER, buildSkim, SKIM_RESERVE_CHARS } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
 // The ONE rule for which page a cited string names — the browser's Sources
 // list imports the same file (shared/answer.js), so the two never disagree.
@@ -1804,8 +1804,20 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const recentN = recentRows ? recentCount(extractAsk(userMessage)) : 0;
   const recentPaths = recentRows ? newestArticles(recentRows, recentN).map((r) => r.path) : null;
 
+  // THE SKIM (2026-12-08): the recent intent also carries the OPENING of each
+  // of the newest SKIM_K articles not loaded in full (chat-recency.js
+  // buildSkim), inside the SAME page budget: the openings' size (at most
+  // SKIM_RESERVE_CHARS) is kept back from the whole-page loop first, then the
+  // openings take what the loop left. One retrieval, no second call.
+  const titleOrNull = (pg) => (pageTitleIsSlug(pg) ? null : pageTitle(pg));
+  const skimReserve = recentRows
+    ? buildSkim(recentRows, { exclude: new Set(recentPaths), budget: SKIM_RESERVE_CHARS, titleOf: titleOrNull }).chars
+    : 0;
   const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason, leftOutPaths } =
-    pin ? pin.fit : selectRelevantPages(pages, queryContext, recentPaths ? { recentPaths } : {});
+    pin ? pin.fit : selectRelevantPages(pages, queryContext, recentPaths ? { recentPaths, contentBudget: CONTENT_BUDGET_CHARS - skimReserve } : {});
+  const skim = recentRows
+    ? buildSkim(recentRows, { exclude: new Set(selected.map((s) => s.page.path)), budget: CONTENT_BUDGET_CHARS - contentBytes, titleOf: titleOrNull })
+    : null;
   if (pin && pinned.out && typeof pinned.out === 'object') {
     const part = selected.filter((s) => s.digest).length;
     Object.assign(pinned.out, {
@@ -1825,6 +1837,9 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   // the order they enter the prompt — copied out, never a second retrieval, and
   // nothing here changes the prompt.
   if (Array.isArray(readPathsOut)) for (const s of selected) readPathsOut.push(s.page.path);
+  // …then the skimmed openings, in the order they enter the prompt (after the
+  // pages loaded in full): every page whose text is sent.
+  if (Array.isArray(readPathsOut) && skim) for (const p of skim.paths) readPathsOut.push(p);
 
   const wikiContext = selected
     .map(({ page, priority }) =>
@@ -1832,7 +1847,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     .join('\n\n');
 
   const catalogue = pin ? pin.catalogue
-    : recentRows ? buildRecentCatalogue(recentRows, CATALOGUE_BUDGET_CHARS, (pg) => (pageTitleIsSlug(pg) ? null : pageTitle(pg)))
+    : recentRows ? buildRecentCatalogue(recentRows, CATALOGUE_BUDGET_CHARS, titleOrNull)
     : buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
 
   // ── WHAT WAS READ (v4.5.0, chat on the kit) ─────────────────────────────
@@ -1845,8 +1860,8 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     const catMore = catLines.length > 0 && /^\(… \d+ more pages not shown in catalogue …\)$/.test(catLines[catLines.length - 1]);
     Object.assign(readOut, buildReadRecord({
       intent,
-      pages: selected.length,
-      pageChars: contentBytes,
+      pages: selected.length + (skim ? skim.paths.length : 0),
+      pageChars: contentBytes + (skim ? skim.chars : 0),
       digests: selected.filter(s => s.digest).length,
       budgetLimited: budgetLimited === true,
       budgetNotable: budgetNotable === true,
@@ -1858,6 +1873,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       // an ordinary answer only (a selection ask has titleOnly / notSent).
       ...(pin ? {} : { leftOut: (budgetNotable === true && Array.isArray(leftOutPaths) ? leftOutPaths : []).map((path) => ({ path })) }),
       historyMax: HISTORY_MAX_MESSAGES,
+      ...(skim ? { skimmed: skim.paths.length } : {}),
     }));
   }
 
@@ -1929,8 +1945,9 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const recentInstructions = `Instructions (RECENCY query — the user asks about their NEWEST sources):
 - Today's date: ${localDateStamp()}.
 - The catalogue above lists this domain's summaries NEWEST FIRST. Each line says which date it shows: "published" is the publication date the page records; "added" is the day the page was added to this wiki, which is NOT a publication date.
-- Take the items from the top of that list, in its order. The ${recentPaths ? recentPaths.length : 0} newest articles are loaded first below (whole, or in part where marked); the pages after them matched the question's words.
-- Say which kind of date you give. Never present an "added" date as a publication date: if the user asks when something was written or published and the page records no publication date, say it is not recorded (the page text may state one — quote it only if it does).
+- Many pages were added to this wiki long after they were written, so the list's order is only a first guess. The ${recentPaths ? recentPaths.length : 0} newest are loaded first below (whole, or in part where marked) and the pages after them matched the question's words; after those come the OPENINGS of the next ${skim ? skim.paths.length : 0} newest articles.
+- RANK by the date each text itself states when it states one (a "Published: …" line, "Research article, October 2026", "(August 2025)", "current as of July 2026"), and by the list's date only when the text states none. For each item, say which date you used and where it comes from; when a page's only date is the day it was "added", say so plainly.
+- Never present an "added" date as a publication date: if the user asks when something was written or published and neither the list nor the page text states it, say it is not recorded.
 - A line marked "supplement" adds facts to the article above it and a line marked "saved chat" is a saved conversation: neither is a separate article, so do not count them as articles.
 - Cite each item with [source: path/to/page.md] beside its title.
 - NEVER paste the catalogue verbatim or output bare file paths — cite with [source: …] beside prose.`;
@@ -1973,7 +1990,7 @@ ${catalogue}
 ${pin ? '[Selected pages loaded in full]' : '[Relevant pages loaded in full]'}
 ${selectionNote}
 
-${wikiContext}
+${wikiContext}${skim && skim.text ? '\n\n---\n' + skim.text : ''}
 
 ---
 ${historyText}[New message from user]
@@ -2645,6 +2662,14 @@ export function normalizeReadRecord(r) {
   if (Object.prototype.hasOwnProperty.call(r, 'historyMax')) {
     const hm = n(r.historyMax);
     if (hm) out.historyMax = hm;
+  }
+  // The recent intent's skim (2026-12-08), appended LAST and only when
+  // recorded: how many of `pages` are OPENINGS of the newest articles (the
+  // first part of each page), not whole pages. Their characters are in
+  // `pageChars`, inside the same page budget.
+  if (Object.prototype.hasOwnProperty.call(r, 'skimmed')) {
+    const sk = n(r.skimmed);
+    if (sk !== null && out.pages !== null && sk <= out.pages) out.skimmed = sk;
   }
   if (out.intent === null || out.pages === null || out.pageChars === null || !out.pageBudget
     || out.cataloguePages === null || out.catalogueChars === null || !out.catalogueBudget) return null;

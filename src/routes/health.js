@@ -52,6 +52,7 @@ import { addDismissal, removeDismissal, listDismissed } from '../brain/health-di
 import { domainPath } from '../brain/files.js';
 import { scanAndRecord } from '../brain/health-summary.js';
 import { countGarbledNames } from '../brain/raw-names.js';
+import { countUndatedStated } from '../brain/published-fill.js';
 import { listHealthChanges, checkHealthUndo, undoHealthChange, UNDO_KEEP_DAYS } from '../brain/health-undo.js';
 import {
   registerWrite,
@@ -207,7 +208,12 @@ router.get('/:domain', async (req, res) => {
     // only). Never a page: not in the ring, `choices` or `free`.
     let garbledSourceNames = null;
     try { garbledSourceNames = await countGarbledNames(domain); } catch { garbledSourceNames = null; }
-    const extra = { checkedAt, garbledSourceNames, ...(recentChanges === null ? {} : { recentChanges }) };
+    // F4 B, additive: summaries whose own text states a publication date that
+    // `published:` does not record yet ("Add publication dates", previewed,
+    // free). Never a page issue: not in the ring, `choices` or `free`.
+    let statedPublicationDates = null;
+    try { statedPublicationDates = await countUndatedStated(domain); } catch { statedPublicationDates = null; }
+    const extra = { checkedAt, garbledSourceNames, statedPublicationDates, ...(recentChanges === null ? {} : { recentChanges }) };
     res.json(dismissedRecords === null ? { ...report, ...extra } : { ...report, dismissedRecords, ...extra });
   } catch (err) {
     console.error('[health scan]', err);

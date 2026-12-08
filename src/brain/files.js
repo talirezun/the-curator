@@ -9,6 +9,7 @@ import { acquireFileLock } from './write-registry.js';
 import { moveToTrash, countFiles } from './trash.js';
 import { composeMergedPage, composeReusedPage, findLostLines } from './page-merge.js';
 import { isWindowsReservedName } from './reserved-names.js';
+import { PUBLISHED_VALUE_RE } from './published-date.js';
 
 // v3.0.1-beta.8: every wiki write goes through writeFileAtomic so a
 // process-kill mid-write (e.g. /api/restart killing the old process while
@@ -1283,7 +1284,7 @@ export function mergeWikiPage(existingContent, incomingContent) {
   return merged;
 }
 
-function injectFrontmatter(content, relativePath, today) {
+function injectFrontmatter(content, relativePath, today, published = null) {
   const normed = normalizePath(relativePath);
   const type = normed.startsWith('summaries/') ? 'summary'
              : normed.startsWith('concepts/')  ? 'concept'
@@ -1356,6 +1357,7 @@ function injectFrontmatter(content, relativePath, today) {
     yamlLines.push(`source: ${src}`);
   }
   if (type === 'summary' && dateMatch) yamlLines.push(`date: ${dateMatch[1].trim().replace(/\*+$/, '').trim()}`);
+  if (type === 'summary' && published) yamlLines.push(`published: ${published}`);
   yamlLines.push(`tags: [${tags.join(', ')}]`, `created: ${today}`, '---', '');
 
   // Strip the now-redundant inline fields from the body
@@ -1845,7 +1847,14 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   }
 
   // opts.splitHeadings: the caller vouches this is fresh model output (see splitSwallowedHeadings).
-  const framed = injectFrontmatter(content, canonPath, today);
+  // opts.published (F4): the source's own publication date, read by ingest from
+  // the source text. Recorded ONLY on a summary this write creates: an existing
+  // page keeps its frontmatter byte-for-byte (Health's "Add publication dates"
+  // is the one way to add it there, previewed and undoable).
+  const publishedForNew = typeof opts.published === 'string' && PUBLISHED_VALUE_RE.test(opts.published)
+    && canonPath.startsWith('summaries/') && !existsSync(path.join(wikiPath(domain), canonPath))
+    ? opts.published : null;
+  const framed = injectFrontmatter(content, canonPath, today, publishedForNew);
   const processed = opts.splitHeadings === true ? splitSwallowedHeadings(framed) : framed;
   const fullPath = path.join(wikiPath(domain), canonPath);
   const dir = path.dirname(fullPath);

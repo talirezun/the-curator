@@ -29,6 +29,12 @@
  *   §7 F3 TITLES: a page with no `# H1` is listed by its path, never by its
  *      first `##` heading ("Key Takeaways"); H1 and frontmatter `title` are the
  *      title; scoring is unchanged; the ordinary prompt is pinned by sha.
+ *   §9 THE SKIM (2026-12-08): the openings of the newest SKIM_K articles not
+ *      read in full, labelled path · title · date kind, after the whole pages,
+ *      inside the same 60,000 budget; the instruction to rank by the date each
+ *      text states; plan == send (the read frame is every page whose text is
+ *      sent); one provider call; the recent prompt pinned by sha (today's date
+ *      normalised). §3 also pins the widened supplement wording + its negatives.
  *   §8 CITED PATHS: `summaries/summaries/x.md`, a missing `.md`, a bare unique
  *      name resolve to the real page on the server AND in the browser's Sources
  *      list (one shared rule); words and ambiguous names stay mentions.
@@ -184,6 +190,36 @@ ok(row('s-saved-chat-2026-12-04-aa11').role === 'saved-chat', 'a page first writ
 ok(same(R.newestArticles(rows, 5).map((r) => r.path), NEWEST5),
   '★ the newest 5 ARTICLES: no supplement, no saved chat; a z-named page sorts by date, not name', JSON.stringify(R.newestArticles(rows, 5).map((r) => r.path)));
 ok(order[order.length - 1] === 'summaries/v-undated.md', 'an undated page sorts last');
+
+// Widened 2026-12-08: other ways the MCP named a supplement — and the near-misses that are not one.
+{
+  const S = new Set(['summaries/z-newest.md', 'summaries/a-oldest.md', 'summaries/b-mid.md']);
+  const head = (line) => fm({ type: 'summary' }) + '## Key Takeaways\n- ' + line + '\n';
+  const SUP_POSITIVE = [
+    ['Fact supplement covering four method articles by [[someone]]: [[summaries/z-newest]], [[summaries/a-oldest]] and [[ghost]].', ['summaries/z-newest.md', 'summaries/a-oldest.md']],
+    ['Key facts supplement for [[summaries/b-mid]]: the figures.', ['summaries/b-mid.md']],
+    ['Key-facts supplement of [[z-newest]].', ['summaries/z-newest.md']],
+    ['Facts supplement on [[summaries/a-oldest]].', ['summaries/a-oldest.md']],
+    ['Second fact supplement to [[summaries/b-mid]], continuing the first.', ['summaries/b-mid.md']],
+    ['Fact supplement to [[summaries/z-newest]]: as before.', ['summaries/z-newest.md']],
+  ];
+  const SUP_NEGATIVE = [
+    'A dietary supplement for [[summaries/z-newest]] participants was tested.',
+    'The supplement market grew; see [[summaries/a-oldest]].',
+    'Supplementary notes for [[summaries/b-mid]].',
+    'Supplemental facts for [[summaries/b-mid]].',
+    'Key facts of [[summaries/z-newest]] are listed below.',
+    'Fact supplement covering [[someone]]\'s talks (no summary named).',
+    'This article covers vitamins, a supplement on [[summaries/z-newest]] markets.',
+  ];
+  for (const [line, want] of SUP_POSITIVE) ok(same(R.supplementParents(head(line), S), want), `★ supplement: "${line.slice(0, 50)}"`, JSON.stringify(R.supplementParents(head(line), S)));
+  for (const line of SUP_NEGATIVE) ok(same(R.supplementParents(head(line), S), []), `★ NOT a supplement: "${line.slice(0, 50)}"`, JSON.stringify(R.supplementParents(head(line), S)));
+  // and in the date rule: a "covering" supplement inherits its parent's date and is never an article
+  const cov = [...pages, { path: 'summaries/cov-2026-12-07-ee01.md', content: fm({ type: 'summary', created: '2026-12-07' }) + '## Key Takeaways\n- Fact supplement covering two articles: [[summaries/a-oldest]] and [[summaries/c-pub]].\n' }];
+  const cr = R.datedSummaries(cov).find((r) => r.path === 'summaries/cov-2026-12-07-ee01.md');
+  ok(cr.role === 'supplement' && cr.parent === 'summaries/c-pub.md' && cr.date === '2026-11-30' && !R.newestArticles(R.datedSummaries(cov), 10).some((r) => r.path === cr.path),
+    '★ a "covering" supplement takes its newest parent\'s date and is never counted as an article', JSON.stringify(cr && { role: cr.role, parent: cr.parent, date: cr.date }));
+}
 
 // ── §4 ───────────────────────────────────────────────────────────────────
 section('§4 the recent prompt');
@@ -354,6 +390,76 @@ section('§8 cited paths: one rule on the server and in the Sources list');
     if (srv === cli) agree++;
   }
   ok(agree === table.length, 'server and browser give the same page for every row', `${agree} of ${table.length}`);
+}
+
+// ── §9 ───────────────────────────────────────────────────────────────────
+section('§9 the skim: the openings of the newest articles, inside the same budget, one call');
+{
+  const Q9 = 'give me a list of last 5 articles that are written, and just also add how they are connected, so which are the main connecting topics between them.';
+  const read9 = {};
+  const rp9 = [];
+  const P9 = T.buildPrompt(D, pages, [], Q9, 'balanced', null, read9, rp9, null);
+  const blocks = [...P9.matchAll(/^--- (FILE|OPENING): (\S+?\.md)(?: ·[^\n]*)? ---(?:  \[pivot\])?$/gm)].map((m) => [m[1], m[2]]);
+  const openings = blocks.filter((b) => b[0] === 'OPENING').map((b) => b[1]);
+  const SKIMMED = ['summaries/m-prose.md', 'summaries/b-mid.md', 'summaries/a-oldest.md', 'summaries/v-undated.md'];
+  ok(same(openings, SKIMMED), '★ the openings: the next newest ARTICLES after the five read in full, in date order (no supplement, no saved chat)', JSON.stringify(openings));
+  const lastFile = Math.max(...blocks.map((b, i) => (b[0] === 'FILE' ? i : -1)));
+  const firstOpen = blocks.findIndex((b) => b[0] === 'OPENING');
+  ok(firstOpen > lastFile && P9.indexOf('--- OPENING:') < P9.indexOf('[New message from user]'), 'the openings come after every page read in full, before the question');
+  ok(same(rp9, blocks.map((b) => b[1])), '★ plan == send: the read frame lists every page whose text is sent, in prompt order (whole pages, then openings)', JSON.stringify({ rp9, blocks }));
+  const mBlock = P9.slice(P9.indexOf('--- OPENING: summaries/m-prose.md'), P9.indexOf('--- OPENING: summaries/b-mid.md'));
+  ok(mBlock.startsWith('--- OPENING: summaries/m-prose.md · Mould Making · 2026-04-01 added · whole page ---\n# Mould Making'),
+    '★ each opening is labelled with its path, title and date with its kind', mBlock.slice(0, 160));
+  ok(mBlock.includes('Published: 2026-12-05'), '★ the date the text itself states is IN the evidence (the one the catalogue line cannot show)');
+  ok(!/^type: summary/m.test(mBlock), 'the opening starts after the frontmatter');
+  const bBlock = P9.slice(P9.indexOf('--- OPENING: summaries/b-mid.md'), P9.indexOf('--- OPENING: summaries/a-oldest.md'));
+  ok(bBlock.includes('(Key Facts supplement summaries/q-multi-key-facts-2026-12-06-cd34.md:)\n## Key Takeaways\n- Fact supplement to'),
+    'an article\'s first supplement opening rides with it (a supplement often states the article\'s date)', bBlock.slice(-300));
+  ok(P9.includes('--- OPENING: summaries/v-undated.md · Vitrification · date not recorded · whole page ---'), 'an undated article says "date not recorded"');
+  ok(read9.skimmed === 4 && read9.pages === parsePrompt(P9).files.length + 4, '★ the record: skimmed 4, counted in pages', JSON.stringify(read9));
+  const skimText = P9.slice(P9.indexOf(R.SKIM_HEADER(4)), P9.indexOf('\n\n---\n', P9.indexOf(R.SKIM_HEADER(4))));
+  const fileChars = read9.pageChars - skimText.length;
+  ok(skimText.length > 0 && read9.pageChars <= 60000 && fileChars > 0, '★ pageChars = the whole pages + the openings, within 60,000', JSON.stringify({ pc: read9.pageChars, skim: skimText.length }));
+  ok(/RANK by the date each text itself states when it states one/.test(P9) && /say which date you used/.test(P9) && /only date is the day it was "added", say so plainly/.test(P9),
+    '★ the instruction: rank by the date each text states, say which date was used, say when it is only "added"');
+  const plain9 = T.buildPrompt(D, pages, [], 'What is a zinc glaze?', 'balanced');
+  ok(!plain9.includes('--- OPENING:') && !plain9.includes('[Openings of') && !/RANK by the date/.test(plain9), '★ an ordinary ask carries no openings and no ranking line');
+  // The recent prompt itself, pinned (today's date normalised): computed on this change.
+  const RECENT_PIN = '32963359dfe7ea1aa66a7a1d347935891d69d41e917e83b275342f73cd135642';
+  const h9 = sha(P9.split(localDateStamp()).join('YYYY-MM-DD'));
+  ok(h9 === RECENT_PIN, '★ the recent prompt over the fixture is byte-identical to its pin', h9);
+  if (process.env.RECENCY_PRINT_PIN) console.log('  recent pin:', h9);
+
+  // Over the real send: one provider call, the openings in what was sent, the read frame the same.
+  H.calls.length = 0;
+  H.answer = 'Mould Making states 2026-12-05 [source: summaries/m-prose.md].';
+  const s9 = await H.sse(D, { message: Q9 });
+  ok(s9.status === 200 && H.calls.length === 1, '★ ONE provider call for a recent send with openings', H.calls.length);
+  const sent = H.calls[0] ? H.calls[0].prompt : '';
+  const sentBlocks = [...sent.matchAll(/^--- (?:FILE|OPENING): (\S+?\.md)(?: ·[^\n]*)? ---(?:  \[pivot\])?$/gm)].map((m) => m[1]);
+  const rf = s9.frames.find((f) => f.type === 'read') || {};
+  ok(sentBlocks.includes('summaries/m-prose.md') && same(rf.pages, sentBlocks), '★ the read frame == the pages whose text was sent', JSON.stringify({ rf: rf.pages, sentBlocks }));
+
+  // Under pressure: 40 long articles. The whole pages give way to the openings' reserve.
+  const big = [{ path: 'log.md', content: '# Log\n' + Array.from({ length: 40 }, (_, i) => entry(`2026-${String(1 + Math.floor(i / 4)).padStart(2, '0')}-${String(1 + (i % 4) * 7).padStart(2, '0')}`, 'ingest', 'B' + i, [`summaries/b-${String(i).padStart(2, '0')}.md`])).join('') }];
+  for (let i = 0; i < 40; i++) big.push({ path: `summaries/b-${String(i).padStart(2, '0')}.md`, content: fm({ type: 'summary', source: `b${i}.pdf` }) + `# Big Article ${i}\n\n` + body(`kiln glass number ${i}`, 9000) });
+  const br = {};
+  const brp = [];
+  const BP = T.buildPrompt(D, big, [], 'my 5 latest articles', 'balanced', null, br, brp, null);
+  const bOpen = [...BP.matchAll(/^--- OPENING: (\S+?\.md)/gm)].map((m) => m[1]);
+  const bFile = parsePrompt(BP).files;
+  const newest = R.newestArticles(R.datedSummaries(big), R.SKIM_K).map((r) => r.path);
+  ok(br.pageChars <= 60000, '★ whole pages + openings stay within the 60,000 page budget', br.pageChars);
+  ok(bOpen.length >= 15 && same(bOpen, newest.filter((p) => !bFile.includes(p)).slice(0, bOpen.length)),
+    '★ the openings are the newest SKIM_K articles not read in full, newest first (any cut is the oldest)', JSON.stringify({ n: bOpen.length, files: bFile.length }));
+  ok(bFile.length >= 1 && bFile.every((p) => newest.slice(0, 5).includes(p)), 'room is still left for the newest read in full', JSON.stringify(bFile));
+  const each = BP.split(/^--- OPENING: /m).slice(1).map((x) => x.split('\n\n---\n')[0]);
+  ok(each.every((x) => x.length <= R.SKIM_EXCERPT_CHARS + 200), 'each opening is at most SKIM_EXCERPT_CHARS (plus its label)', Math.max(...each.map((x) => x.length)));
+  ok(same(brp, [...bFile, ...bOpen]), 'plan == send under pressure too');
+  // buildSkim alone: excluded paths skipped, the budget held, nothing when nothing fits
+  const sk = R.buildSkim(R.datedSummaries(big), { exclude: new Set([newest[0]]), budget: 5000 });
+  ok(sk.chars <= 5000 && !sk.paths.includes(newest[0]) && sk.paths[0] === newest[1], 'buildSkim: the excluded page skipped, the budget held, newest first', JSON.stringify(sk.paths));
+  ok(R.buildSkim(R.datedSummaries(big), { budget: 50 }).text === '', 'buildSkim: nothing fits → no block at all');
 }
 
 await H.close();
