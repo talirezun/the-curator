@@ -81,8 +81,9 @@ function bruteFaults(res, lines) {
   const out = [];
   const shown = res.items.filter((i) => !i.hidden).map((i) => ({ id: i.id, x0: i.tx + 0.6, y0: i.ty + 0.6, x1: i.tx + i.w - 0.6, y1: i.ty + i.h - 0.6 }));
   const inside = (r, x, y) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
+  const over = new Set(res.items.filter((i) => i.overLine).map((i) => i.id)); // round V: the last resort, said by the result
   for (const r of shown) {
-    for (const l of lines) for (let t = 0; t <= 1.0001; t += 1 / 400) if (inside(r, l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t)) { out.push(['line', r.id]); break; }
+    if (!over.has(r.id)) for (const l of lines) for (let t = 0; t <= 1.0001; t += 1 / 400) if (inside(r, l[0] + (l[2] - l[0]) * t, l[1] + (l[3] - l[1]) * t)) { out.push(['line', r.id]); break; }
     for (const s of shown) if (s !== r) for (const [x, y] of [[s.x0, s.y0], [s.x1, s.y0], [s.x0, s.y1], [s.x1, s.y1], [(s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2]]) if (inside(r, x, y)) { out.push(['label', r.id, s.id]); break; }
     for (const b of res.items) if (b.badge) for (const [x, y] of [[b.bx, b.by], [b.bx - 9, b.by - 9], [b.bx + 9, b.by + 9], [b.bx - 9, b.by + 9], [b.bx + 9, b.by - 9]]) if (inside(r, x, y)) { out.push(['badge', r.id, b.id]); break; }
     for (const m of res.landmarks) if (!m.hidden) for (const [x, y] of [[m.x0, m.y0], [m.x1, m.y1], [(m.x0 + m.x1) / 2, (m.y0 + m.y1) / 2], [m.x0, m.y1], [m.x1, m.y0]]) if (inside(r, x, y)) { out.push(['landmark', r.id, m.id]); break; }
@@ -138,8 +139,39 @@ console.log('§4 badges and domain names');
   ok(lm.landmarks.find((l) => l.id === 'over').hidden === true, 'a domain name over a quoted page is hidden (CN-18)');
   ok(lm.landmarks.find((l) => l.id === 'clear').hidden === false, 'a domain name clear of the answer stays');
   const crowd = placeLabels({ items: [{ id: 'a', x: 300, y: 300, w: 2000, h: 20, badge: true }], width: W, height: H });
-  ok(crowd.items[0].hidden === true, 'a title with no free place is hidden — never drawn over something; the badge stays', crowd.items[0]);
+  ok(crowd.items[0].hidden === false && crowd.items[0].short === true && crowd.items[0].w < 2000 && crowd.items[0].w <= W - 8, 'round V: a quoted title wider than the window is SHORTENED to the room (ellipsis), never left out', crowd.items[0]);
+  const none = placeLabels({ items: [{ id: 'a', x: 300, y: 300, w: 2000, h: 20, badge: true }], obstacles: [{ x0: 0, y0: 0, x1: W, y1: H }], width: W, height: H });
+  ok(none.items[0].hidden === true, 'a title with no free place at all is hidden — never drawn over a panel; the badge stays', none.items[0]);
   ok(BADGE_PX === 20, 'badge size 20 px');
+}
+
+console.log('§4b round V (item 1): every quoted page carries its title when there is room');
+{
+  // a dense answer: 12 quoted pages in a tight cluster with long titles, a web of link lines between them
+  const R = rng(4242);
+  let missing = 0; let total = 0; let overLineOnly = 0;
+  for (let s = 0; s < 60; s++) {
+    const items = []; const lines = [];
+    for (let i = 0; i < 12; i++) items.push({ id: 'q' + (i + 1), x: 380 + R() * 150, y: 330 + R() * 150, w: 70 + Math.floor(R() * 150), h: 20, badge: true });
+    for (let i = 0; i < 12; i++) for (let j = i + 1; j < 12; j++) if (R() < 0.35) lines.push([items[i].x, items[i].y, items[j].x, items[j].y]);
+    const res = placeLabels({ items, lines, obstacles: PANELS, width: W, height: H });
+    for (const it of res.items) { total++; if (it.hidden) missing++; if (it.overLine) overLineOnly++; }
+    const f = placementFaults(res, lines, PANELS);
+    ok(f.length === 0, 'dense answer ' + s + ': no forbidden overlap (label, badge, panel, far)', f.slice(0, 2));
+    for (const it of res.items) if (!it.hidden) ok(it.w >= 56 - 1e-9 && it.w <= items.find((x) => x.id === it.id).w, 'dense ' + s + ' ' + it.id + ': a shown title is between MIN_TITLE_PX and its own width');
+  }
+  ok(missing === 0, 'dense worlds: ' + total + ' quoted titles, ' + missing + ' left out (' + overLineOnly + ' placed over a faint link as the last resort)', { missing, total });
+}
+
+console.log('§4c round V: with a link line through every free place, the title is drawn over a faint line (the last resort) — never left out');
+{
+  const lines = []; for (let y = 70; y < H - 80; y += 12) lines.push([0, y, W, y]);
+  const res = placeLabels({ items: [{ id: 'q1', x: 450, y: 450, w: 120, h: 20, badge: true }], lines, obstacles: PANELS, width: W, height: H });
+  ok(res.items[0].hidden === false && res.items[0].overLine === true, '★ a quoted title with no line-free place is drawn over a link (flagged overLine)', res.items[0]);
+  const strict = placeLabels({ items: [{ id: 'q1', x: 450, y: 450, w: 120, h: 20, badge: true }], lines: [[0, 1000, 5, 1000]], obstacles: PANELS, width: W, height: H });
+  ok(strict.items[0].overLine !== true && !strict.items[0].hidden, 'CONTROL: with room clear of the lines it is NOT drawn over one');
+  const via = placeLabels({ items: [{ id: 'v1', x: 450, y: 450, w: 120, h: 20, badge: false }], lines, obstacles: PANELS, width: W, height: H });
+  ok(via.items[0].hidden === true, 'a via page\'s words keep the strict rule (never over a line): only a QUOTED page is promised its title');
 }
 
 console.log('§5 stability');

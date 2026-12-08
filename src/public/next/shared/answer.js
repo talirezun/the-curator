@@ -49,7 +49,7 @@
 // chip, shared with the reader). Both linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
 import { table } from './table.js';
-import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel } from './cited-path.js';
+import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel, cleanPageTitle, slugTitle, keyFactsParent } from './cited-path.js';
 
 // Page type from the path's first segment — the same rule views/chat.js's
 // folderOfPath and the reader's type chip use. Anything else is 'other'.
@@ -70,10 +70,10 @@ function sourceTitle(path, titles) {
   const p = String(path || '');
   if (titles && typeof titles === 'object' && Object.hasOwn(titles, p)) {
     const t = titles[p];
-    if (typeof t === 'string' && t.trim()) return t.trim();
+    if (typeof t === 'string' && t.trim()) return cleanPageTitle(t);
   }
-  const slug = p.split('/').pop().replace(/\.md$/i, '');
-  return slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : p;
+  // no title of its own: the file name as words, without its date-and-hash tail (round V, item 5)
+  return slugTitle(p);
 }
 
 // ── WHICH CITATIONS ARE PAGES (v3.76.0, truth audit F9) ──────────────────
@@ -125,6 +125,7 @@ export function renderAnswer(raw, opts) {
   const viaOf = (k) => (via && Object.hasOwn(via, k) && typeof via[k] === 'string' && via[k] ? via[k] : null);
   const isPageOrVia = (k) => isPage(k) || viaOf(k) !== null;
   const knownList = Array.isArray(o.pages) ? o.pages.concat(via ? Object.keys(via) : []) : null;
+  const readSetOf = Array.isArray(o.read) ? new Set(o.read.filter((x) => typeof x === 'string')) : null;
   const order = [];
   const index = new Map(); // a Map, not an object: paths are untrusted keys
   const companions = new Map();
@@ -142,13 +143,20 @@ export function renderAnswer(raw, opts) {
     // `summaries/summaries/x.md` (the folder twice) is `summaries/x.md`:
     // shared/cited-path.js, the SAME rule the server's citedPages used.
     if (!isPageOrVia(key)) { const real = resolveCitedPath(key, isPageOrVia, knownList); if (real) key = real; }
-    const parent = viaOf(key);
+    let parent = viaOf(key);
+    // round V, item 4: a Key Facts page the server did not fold (part 2 of an
+    // article whose part 1 was) is that article's companion all the same, by
+    // its file name — when the article is a known page or a source already
+    if (parent === null) {
+      const kp = keyFactsParent(key, (x) => isPage(x) || index.has(x) || (readSetOf !== null && readSetOf.has(x)));
+      if (kp !== null) parent = kp;
+    }
     if (parent !== null) {
       if (!companions.has(parent)) companions.set(parent, []);
       if (!companions.get(parent).includes(key)) companions.get(parent).push(key);
       key = parent;
     }
-    if (!isPage(key)) { mention(key); return 0; }
+    if (!isPage(key) && !(readSetOf !== null && readSetOf.has(key) && parent !== null)) { mention(key); return 0; }
     return number(key);
   };
   // A markdown link `[label](target)` (shared/cited-path.js, the server's

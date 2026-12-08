@@ -246,6 +246,17 @@ try {
       out.badge = cs.length ? cs[0][2] : 0;
       return out;
     });
+    /** round V (item 1): the quoted numbers that carry a drawn title (a title element that is next to its number: the
+     *  number's own words, at worst shortened with an ellipsis). The 12-title budget is the app's own rule: beyond it a title is
+     *  not promised. */
+    const titleFacts = () => S(() => {
+      const root = document.querySelector('#chat-map .cst'); const g = root.__cstStage.debug().geometry;
+      const items = (g ? g.items : []).filter((i) => i.badge);
+      const titled = items.filter((i) => i.text);
+      const drawn = [...root.querySelectorAll('.cst-title:not(.is-via)')].length;
+      const noTitle = titled.filter((i) => i.hidden).map((i) => i.n + ':' + i.text.slice(0, 18));
+      return { numbers: items.length, wanted: titled.length, hiddenTitles: noTitle, drawn, short: titled.filter((i) => i.short && !i.hidden).length, far: titled.filter((i) => i.reach && !i.hidden).length, vias: (g ? g.items : []).filter((i) => !i.badge).length };
+    });
     const faults = () => S(async () => { const L = await import('/next/shared/constellation/labels.js'); const g = document.querySelector('#chat-map .cst').__cstStage.debug().geometry; return g ? L.placementFaults({ items: g.items, landmarks: g.landmarks }, g.lines, []) : ['no geometry']; });
     const otherTitles = () => S(() => [...document.querySelectorAll('#chat-map .cst-navlabel')].filter((e) => !e.hidden).length);
     const setLinksAll = (on) => S((v) => { document.querySelector('#chat-map .cst').__cstStage.setLayers({ on: v ? { titles: true, links: 'all', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } : {} }); }, on);
@@ -273,6 +284,8 @@ try {
     const f1 = await fitFacts(); const pf1 = await faults();
     step('★ F4 · the fit: every number visible inside the free area, none at an edge, no two overlapping', f1.total === Q1.length && f1.visible === f1.total && f1.edge === 0 && f1.minGap >= f1.badge, f1);
     step('F4 · no forbidden intersection in the answer\'s placement', Array.isArray(pf1) && pf1.length === 0, pf1);
+    const tf1 = await titleFacts();
+    step('★ round V (1) · every quoted number that is to carry a title carries it (' + tf1.drawn + ' drawn for ' + tf1.numbers + ' numbers; ' + tf1.short + ' shortened, ' + tf1.far + ' on a long leader)', tf1.wanted > 0 && tf1.hiddenTitles.length === 0 && tf1.drawn === tf1.wanted, tf1);
     await shot('q1-research');
     // Links · All with Titles on (the measured white-out): one uniform, the focus holds
     const gl0 = await S(() => ({ ...window.__gl }));
