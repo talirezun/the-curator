@@ -2262,11 +2262,9 @@ async function sendCurrentMessage() {
     // on the Error so the failed turn can show the detail under the sentence.
     // A body with no message says 'The request failed.' with the status as the
     // detail (it used to throw on a null body).
-    if (!res.ok) {
-      const bad = errorFromResponse(res, data, 'The request failed.');
-      if (data && data.spent && typeof data.spent === 'object') bad.spent = data.spent;
-      throw bad;
-    }
+    // plan, then read: a JSON error body can carry `spent` (step 1 was billed)
+    if (!res.ok && data && data.spent && typeof data.spent === 'object') streamRec.spent = data.spent;
+    if (!res.ok) throw errorFromResponse(res, data, 'The request failed.');
 
     // Must flip BEFORE the relevance check below, regardless of outcome —
     // state.sending is this function's own send-lock and must never be
@@ -2497,7 +2495,7 @@ async function sendCurrentMessage() {
     state.thread.push({
       role: 'assistant', content: '', error: failure.error,
       ...(failure.detail ? { errorDetail: failure.detail } : {}),
-      ...(err && err.spent && err.spent.plan ? { errorSpentPlan: err.spent.plan } : {}),
+      ...((err && err.spent && err.spent.plan) || (streamRec.spent && streamRec.spent.plan) ? { errorSpentPlan: (err && err.spent && err.spent.plan) || streamRec.spent.plan } : {}),
       requestedModel: requestedModelAtSend || null,
     });
     renderThreadOnly(here());

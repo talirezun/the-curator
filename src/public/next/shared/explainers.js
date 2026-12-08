@@ -335,7 +335,7 @@ const E = {
   'ask.read': {
     label: 'About what this answer read',
     title: 'What this answer read',
-    lead: 'What the AI was given: the pages it read, the titles it saw and the conversation so far. On a large wiki an Ask first chooses the pages, then answers; both calls are in the cost, and a chosen page is left out when space for pages runs out.',
+    lead: 'What the AI was given: the pages it read, the titles it saw and the conversation so far. A matching page is left out when space for pages runs out.',
     guide: { key: 'chat.page', heading: 'Chat with your brain' },
   },
 
