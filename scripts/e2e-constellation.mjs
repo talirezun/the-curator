@@ -56,6 +56,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { launchBrowser, findBrowser } from './visual/browser.js';
 import { CdpConnection, CdpPage } from './visual/cdp.js';
 import { writeConstellationDomains } from './fixtures/constellation/write-world.mjs';
+import { datedSummaries, newestArticles } from '../src/brain/chat-recency.js';
 import { decodePng } from './visual/png.js';
 
 const REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -91,8 +92,20 @@ writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ a
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
 // the stub's answers: the fixed ones, plus one that quotes 46 pages of the world (CN-20)
 const BIG = world.world.answerMany(46, 300);
+// 2026-12-08 (owner report: a recent ask, "N pages read, 0 quoted"): the stub
+// answers "my latest five articles" with MARKDOWN LINKS to the three newest
+// articles of Fermentation by the app's own date rule (chat-recency.js), the
+// form a model used — the third without its `.md`.
+const RECENT_Q = 'Can you check my latest five articles? List them from newest to oldest with a short note on each.';
+const RECENT_LINKS = (() => {
+  const dir = path.join(ws.domains, 'fermentation', 'wiki');
+  const pages = readdirSync(path.join(dir, 'summaries')).filter((f) => f.endsWith('.md')).map((f) => ({ path: 'summaries/' + f, content: readFileSync(path.join(dir, 'summaries', f), 'utf8') }));
+  pages.push({ path: 'log.md', content: readFileSync(path.join(dir, 'log.md'), 'utf8') });
+  return newestArticles(datedSummaries(pages), 3).map((r) => ({ path: r.path, title: (/^# (.+)$/m.exec(r.page.content) || [null, r.path])[1] }));
+})();
 const answersFile = path.join(base, 'answers.json');
 writeFileSync(answersFile, JSON.stringify([   // the first match wins: the big one before 'koji'
+  { match: 'my latest five articles', answer: 'Here are your newest articles, newest first:\n\n' + RECENT_LINKS.map((l, i) => (i + 1) + '. [' + l.title + '](' + (i === 2 ? l.path.replace(/\.md$/, '') : l.path) + ') — a short note.').join('\n') },
   { match: 'everything my notes say', answer: 'Your notes cover it widely. ' + BIG.cited.map((c) => c.title + ' [source: ' + c.ref.path + ']').join('; ') + '.' },
   ...JSON.parse(readFileSync(path.join(REPO, 'scripts', 'fixtures', 'constellation', 'answers.json'), 'utf8')),
 ]));
@@ -406,6 +419,41 @@ try {
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await delay(1200);
   }
+  // ── 2b. A recent ask answered with markdown links (2026-12-08) ──────────
+  // The owner's report: "15 pages read, 0 quoted", nothing numbered or lit.
+  // A link to a page READ for the answer is a citation: Sources number the
+  // three, the map draws the same three numbers, fitted, and the band, the
+  // read row and the drawer count the same pages.
+  {
+    await press('#chat-new-btn');
+    await until('the empty state', () => !!document.getElementById('chat-empty-lede'));
+    await ask(RECENT_Q);
+    await until('the map with numbers', (B) => document.querySelectorAll(B).length > 0, BADGE, 20000);
+    let last = -1;
+    for (let i = 0; i < 40; i++) { const m = await page.evaluate(() => Number(document.querySelector('#chat-map .cst').getAttribute('data-moves') || 0)); if (m === last && i > 3) break; last = m; await delay(300); }
+    const pr = await pairs(false);
+    const want = RECENT_LINKS.map((l) => l.title);
+    step('★ recent ask with markdown links: Sources number the three linked articles in order', pr.rows.length === 3 && pr.rows.every((r, i) => r.n === i + 1 && r.title === want[i]), JSON.stringify({ rows: pr.rows, want }));
+    step('★ the map draws the SAME three numbers with the same titles, none held at an edge (fitted)', pr.badges.length === 3 && badgesMatchRows(pr) && pr.badges.every((b) => !b.hidden && !b.edge), JSON.stringify(pr.badges));
+    const inline = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); return { n: m.querySelectorAll('.chat-msg-text button.chat-cite-n, button.chat-cite-n').length, raw: /\]\(summaries\//.test(m.innerText) }; });
+    step('the three links became numbered markers in the text (no raw "](summaries/" left)', inline.n >= 3 && !inline.raw, JSON.stringify(inline));
+    const rb = await band();
+    const rm = /(\d+) pages? read, (\d+) quoted/.exec(rb);
+    const head = await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); return s2 ? s2.innerText.replace(/\s+/g, ' ') : ''; });
+    const rowM = /(\d+) of the (\d+) pages read, not quoted/.exec(head);
+    step('★ one count: the band "N pages read, 3 quoted", Sources "3 quoted", the read row "N−3 of the N pages read, not quoted"',
+      !!rm && rm[2] === '3' && /Sources · 3 quoted/.test(head) && !!rowM && rowM[2] === rm[1] && Number(rowM[1]) === Number(rm[1]) - 3, JSON.stringify({ band: rb, head: head.slice(0, 200) }));
+    // the drawer, opened with a REAL press on the read row: it keeps the list and counts the same
+    await press('.chat-msg-assistant:last-of-type [data-ans-read], .answer-sources:last-of-type .answer-read-row button, [data-read-row]', 0, true).catch(() => {});
+    await delay(600);
+    const dr = await page.evaluate(() => { const r = document.getElementById('reader-root') || document.body; return r.innerText.replace(/\s+/g, ' '); });
+    const dm = /OF THE (\d+) PAGES READ: (\d+) QUOTED[^·]*· (\d+) NOT QUOTED/i.exec(dr);
+    step('★ the drawer: "Of the N pages read: 3 quoted · N−3 not quoted", and it lists them (never "did not keep the list")',
+      !!dm && !!rm && dm[1] === rm[1] && dm[2] === '3' && Number(dm[3]) === Number(rm[1]) - 3 && !/did not keep the list/.test(dr), JSON.stringify({ dm: dm && dm.slice(1), band: rm && rm.slice(1) }));
+    await key('Escape').catch(() => {});
+    await delay(300);
+  }
+
   // ── 3. T14: a REAL press on a badge opens the reader; Esc gives focus back ─
   {
     const label = await page.evaluate((B) => document.querySelectorAll(B)[1].getAttribute('aria-label'), BADGE);

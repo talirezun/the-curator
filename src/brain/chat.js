@@ -46,7 +46,7 @@ import { getProjectContext as storeGetProjectContext } from './working-state.js'
 // between the two surfaces.
 import { briefAuthorityNote, composeContentIsData } from './context-framing.js';
 import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER } from './chat-pinned.js';
-import { isRecentAsk, recentCount, supplementParents, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER, buildSkim, SKIM_RESERVE_CHARS } from './chat-recency.js';
+import { isRecentAsk, recentCount, recentTopic, supplementParents, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER, buildSkim, SKIM_RESERVE_CHARS } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
 // The ONE rule for which page a cited string names — the browser's Sources
 // list imports the same file (shared/answer.js), so the two never disagree.
@@ -310,6 +310,22 @@ const POINTS_BACK_RE = /\b(?:them|these|those|they)\b/i;
  * ran. Pasted content stays out: the sentence before must itself be a question
  * or a command, and the last ask must point back at it.
  */
+/**
+ * The dated rows a recent ask with a TOPIC reads from (2026-12-08, audit N1):
+ * the articles whose page matches the topic's words (scorePage > 0), each
+ * with its supplements, and the saved chats that match. When no article
+ * matches, or there is no topic, every row (the ask is about the newest
+ * items, whatever they cover).
+ */
+function topicRows(rows, topic) {
+  if (!topic || !Array.isArray(rows)) return rows;
+  const tokens = new Set(tokenize(topic));
+  if (!tokens.size) return rows;
+  const hit = new Set(rows.filter((r) => r.role !== 'supplement' && scorePage(r.page, tokens) > 0).map((r) => r.path));
+  if (!rows.some((r) => r.role === 'article' && hit.has(r.path))) return rows;
+  return rows.filter((r) => hit.has(r.path) || (r.role === 'supplement' && r.parent && hit.has(r.parent)));
+}
+
 export function recentAskOf(queryText) {
   const t = String(queryText == null ? '' : queryText).trim();
   if (!t) return null;
@@ -832,6 +848,7 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
     maxDigests = DIGEST_MAX_PAGES,
     foldNames = FOLD_PIVOT_NAMES,
     recentPaths = null,
+    recentTopic = false,
   } = opts;
 
   const queryTokens = new Set(tokenize(queryText));
@@ -896,6 +913,7 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
   return fitCandidates(candidates, queryText, {
     contentBudget, maxPages, digestThreshold, digestCap, maxDigests,
     pivotPaths: new Set(pivots.map(p => p.page.path)),
+    ...(recentTopic ? { recentTopic: true } : {}),
     counts: { scoredCount: scored.length, pivotCount: pivots.length, pivotSlugs: pivots.map(p => p.slug),
       ...(Array.isArray(recentPaths) ? { recentCount: recentCandidates.length } : {}) },
   });
@@ -923,6 +941,7 @@ export function fitCandidates(candidates, queryText, opts = {}) {
     maxDigests = DIGEST_MAX_PAGES,
     pivotPaths = new Set(),
     counts = null,
+    recentTopic = false,
   } = opts;
   const selected = [];
   const taken = [];          // candidate index of each selected page
@@ -957,8 +976,8 @@ export function fitCandidates(candidates, queryText, opts = {}) {
   // byte for byte. (A shortcut: withDigests also returns `result` itself whenever
   // no new page gets in, which is what guarantees the identity.)
   const rankedPrefix = firstSkip === -1 ? candidates.length : firstSkip;
-  if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return withBudgetNotable(result, candidates, rankedPrefix);
-  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths }), candidates, rankedPrefix);
+  if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return withBudgetNotable(result, candidates, rankedPrefix, recentTopic);
+  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths }), candidates, rankedPrefix, recentTopic);
 }
 
 /**
@@ -997,7 +1016,7 @@ export function fitCandidates(candidates, queryText, opts = {}) {
  * A RECENT ask (one of the newest N articles was turned away) is notable too,
  * reason 'recent': the question was about exactly those pages.
  */
-function withBudgetNotable(result, candidates, rankedPrefix) {
+function withBudgetNotable(result, candidates, rankedPrefix, recentTopic = false) {
   const loaded = new Set(result.selected.map((e) => e.page.path));
   let lowest = Infinity;
   for (let i = 0; i < rankedPrefix && i < candidates.length; i++) {
@@ -1005,7 +1024,14 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
     if (c.priority === true || c.recent === true || !loaded.has(c.page.path)) continue;
     if (c.score < lowest) lowest = c.score;
   }
-  let notable = rankedPrefix === 0 && candidates.some((c) => !loaded.has(c.page.path));
+  // the BEST match: in a recent ask WITH a topic ("the latest articles about
+  // zinc") the first candidate that is not one of the newest articles (audit
+  // N1: candidates[0] is a recent page there, so a displaced best match of the
+  // topic never raised the card); in every other ask candidates[0], exactly as
+  // before (a recent ask without a topic matched only "latest articles")
+  const bestIndex = recentTopic ? candidates.findIndex((c) => c.recent !== true) : (candidates.length ? 0 : -1);
+  let notable = (rankedPrefix === 0 && candidates.some((c) => !loaded.has(c.page.path)))
+    || (bestIndex > 0 && !loaded.has(candidates[bestIndex].page.path));
   let pivot = false;
   let recent = false;
   let outranked = false;
@@ -1025,7 +1051,7 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
   result.budgetNotableReason = !notable ? null
     : pivot ? 'pivot'
     : recent ? 'recent'
-    : candidates.length > 0 && !loaded.has(candidates[0].page.path) ? 'best'
+    : bestIndex >= 0 && !loaded.has(candidates[bestIndex].page.path) ? 'best'
     : outranked ? 'outranked' : 'other';
   // WHICH pages made it notable (Ask answer redesign, Amendment 6 §2.1), in
   // rank order: the left-out pivots, the left-out pages that STRICTLY outrank
@@ -1038,7 +1064,7 @@ function withBudgetNotable(result, candidates, rankedPrefix) {
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i];
       if (loaded.has(c.page.path)) continue;
-      if (c.priority === true || c.recent === true || c.score > lowest || i === 0) leftOut.push(c.page.path);
+      if (c.priority === true || c.recent === true || c.score > lowest || i === 0 || i === bestIndex) leftOut.push(c.page.path);
     }
   }
   result.leftOutPaths = leftOut;
@@ -1835,8 +1861,15 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   // Every summary dated by chat-recency.js's one rule; the newest N articles
   // (N from the ask) go first into the SAME budget loop; the catalogue is the
   // summaries newest first. Any other intent: none of this runs.
-  const recentRows = intent === 'recent' ? datedSummaries(pages) : null;
-  const recentN = recentRows ? recentCount(recentAskOf(userMessage) || extractAsk(userMessage)) : 0;
+  const recentAsk = intent === 'recent' ? (recentAskOf(userMessage) || extractAsk(userMessage)) : '';
+  const recentAll = intent === 'recent' ? datedSummaries(pages) : null;
+  // A recent ask WITH a topic ("the latest articles about zinc", audit N1):
+  // the newest N and the openings are taken among the articles that match it
+  // (when any does), so the topic's pages are never displaced by unrelated
+  // newer ones. The catalogue still lists every summary, newest first.
+  const topic = recentAll ? recentTopic(recentAsk) : null;
+  const recentRows = recentAll ? topicRows(recentAll, topic) : null;
+  const recentN = recentRows ? recentCount(recentAsk) : 0;
   const recentPaths = recentRows ? newestArticles(recentRows, recentN).map((r) => r.path) : null;
 
   // THE SKIM (2026-12-08): the recent intent also carries the OPENING of each
@@ -1849,7 +1882,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     ? buildSkim(recentRows, { exclude: new Set(recentPaths), budget: SKIM_RESERVE_CHARS, titleOf: titleOrNull }).chars
     : 0;
   const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason, leftOutPaths } =
-    pin ? pin.fit : selectRelevantPages(pages, queryContext, recentPaths ? { recentPaths, contentBudget: CONTENT_BUDGET_CHARS - skimReserve } : {});
+    pin ? pin.fit : selectRelevantPages(pages, queryContext, recentPaths ? { recentPaths, contentBudget: CONTENT_BUDGET_CHARS - skimReserve, ...(topic ? { recentTopic: true } : {}) } : {});
   const skim = recentRows
     ? buildSkim(recentRows, { exclude: new Set(selected.map((s) => s.page.path)), budget: CONTENT_BUDGET_CHARS - contentBytes, titleOf: titleOrNull })
     : null;
@@ -1882,7 +1915,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     .join('\n\n');
 
   const catalogue = pin ? pin.catalogue
-    : recentRows ? buildRecentCatalogue(recentRows, CATALOGUE_BUDGET_CHARS, titleOrNull)
+    : recentAll ? buildRecentCatalogue(recentAll, CATALOGUE_BUDGET_CHARS, titleOrNull)
     : buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
 
   // ── WHAT WAS READ (v4.5.0, chat on the kit) ─────────────────────────────
@@ -1895,7 +1928,9 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     const catMore = catLines.length > 0 && /^\(… \d+ more pages not shown in catalogue …\)$/.test(catLines[catLines.length - 1]);
     Object.assign(readOut, buildReadRecord({
       intent,
-      pages: selected.length + (skim ? skim.paths.length : 0),
+      // whole pages (and pages in part) only, never above maxPages; the
+      // openings are `skimmed`, counted apart (audit N4: "68 pages" of 50)
+      pages: selected.length,
       pageChars: contentBytes + (skim ? skim.chars : 0),
       digests: selected.filter(s => s.digest).length,
       budgetLimited: budgetLimited === true,
@@ -1985,7 +2020,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const recentInstructions = `Instructions (RECENCY query — the user asks about their NEWEST sources):
 - Today's date: ${localDateStamp()}.
 - The catalogue above lists this domain's summaries NEWEST FIRST. Each line says which date it shows: "published" is the publication date the page records; "added" is the day the page was added to this wiki, which is NOT a publication date.
-- Many pages were added to this wiki long after they were written, so the list's order is only a first guess. The ${recentPaths ? recentPaths.length : 0} newest are loaded first below (whole, or in part where marked) and the pages after them matched the question's words; after those come the OPENINGS of the next ${skim ? skim.paths.length : 0} newest articles.
+- Many pages were added to this wiki long after they were written, so the list's order is only a first guess. The ${recentPaths ? recentPaths.length : 0} newest are loaded first below (whole, or in part where marked) and the pages after them matched the question's words${skim && skim.paths.length ? `; after those come the OPENINGS of the next ${skim.paths.length} newest articles` : ''}.
 - RANK by the date each text itself states when it states one (a "Published: …" line, "Research article, October 2026", "(August 2025)", "current as of July 2026"), and by the list's date only when the text states none. For each item, say which date you used and where it comes from; when a page's only date is the day it was "added", say so plainly.
 - Never present an "added" date as a publication date: if the user asks when something was written or published and neither the list nor the page text states it, say it is not recorded.
 - A line marked "supplement" adds facts to the article above it and a line marked "saved chat" is a saved conversation: neither is a separate article, so do not count them as articles.
@@ -2803,12 +2838,13 @@ export function normalizeReadRecord(r) {
     if (hm) out.historyMax = hm;
   }
   // The recent intent's skim (2026-12-08), appended LAST and only when
-  // recorded: how many of `pages` are OPENINGS of the newest articles (the
-  // first part of each page), not whole pages. Their characters are in
+  // recorded: how many OPENINGS of the newest articles (the first part of
+  // each page) were sent BESIDE the `pages` read whole (2026-12-08: counted
+  // apart, so `pages` never exceeds maxPages). Their characters are in
   // `pageChars`, inside the same page budget.
   if (Object.prototype.hasOwnProperty.call(r, 'skimmed')) {
     const sk = n(r.skimmed);
-    if (sk !== null && out.pages !== null && sk <= out.pages) out.skimmed = sk;
+    if (sk !== null) out.skimmed = sk;
   }
   if (out.intent === null || out.pages === null || out.pageChars === null || !out.pageBudget
     || out.cataloguePages === null || out.catalogueChars === null || !out.catalogueBudget) return null;

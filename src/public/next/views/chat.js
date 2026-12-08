@@ -646,7 +646,7 @@ function measureAskParts() {
     const host = threadScrollHost();
     if (!threadFollowing) return;
     const threadOnly = Array.isArray(entries) && entries.length > 0 && entries.every((en) => en && en.target === thread);
-    if (threadOnly && readerGrewThread && !state.sending) {
+    if (threadOnly && readerGrewThread && !state.sending && readerPressFresh()) {
       threadFollowing = isThreadAtBottom(host);
       return;
     }
@@ -676,8 +676,15 @@ let endBtnShown = false;
 // Enter/Space on a button is a click — or a fold's toggle) until the reader
 // scrolls, a turn starts, or the window resizes: the thread's growth in that
 // span is the reader's own and is never answered by a re-stick.
+// 2026-12-08 (audit N9): and only for READER_PRESS_MS after the press. A press
+// that grew nothing (Copy, a number that opens the reader) left the flag up,
+// so a later growth that was not the reader's — a Save run's progress card —
+// was never followed. The reader's own growth lands within a frame or two.
 let readerGrewThread = false;
-function markReaderPressInThread() { if (!state.sending) readerGrewThread = true; }
+let readerPressAt = 0;
+const READER_PRESS_MS = 1500;
+function readerPressFresh() { return Date.now() - readerPressAt <= READER_PRESS_MS; }
+function markReaderPressInThread() { if (!state.sending) { readerGrewThread = true; readerPressAt = Date.now(); } }
 function forgetReaderPress() { readerGrewThread = false; }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('resize', forgetReaderPress);
 

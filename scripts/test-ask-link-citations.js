@@ -239,6 +239,14 @@ __setAnthropicClientFactory(() => ({
   ok(P.includes(chat.LIST_CITE_LINE.replace(/"/g, '\\"')) && !P.includes('beside its title'), '★ the recent block carries the enumerate citation line');
   ok(res.read && res.read.intent === 'recent', 'the read record says recent', J(res.read && res.read.intent));
   ok(Array.isArray(res.readPaths) && res.readPaths.length > 0, '★ the live result carries the pages read (the drawer lists them live)', J(res.readPaths));
+  // audit N4: whole pages and openings counted apart, and together they are the pages read
+  ok(res.read.pages <= res.read.maxPages && res.read.pages + (res.read.skimmed || 0) === res.readPaths.length,
+    '★ N4: the record\'s pages (whole) + its openings = the pages read; pages never above the cap', J({ pages: res.read.pages, skimmed: res.read.skimmed, read: res.readPaths.length }));
+  if (res.read.skimmed) {
+    const bars = AM.readDrawerModel({ message: { role: 'assistant', content: res.answer, read: res.read, readPaths: res.readPaths }, sources: [] }).bars;
+    const pb = bars.find((b) => b.id === 'pages');
+    ok(pb && new RegExp('and ' + res.read.skimmed + ' opening').test(pb.figure), 'the drawer\'s "Pages read" says the openings beside the pages', pb && pb.figure);
+  }
   const read = res.readPaths;
   const want = ['summaries/essay-7.md', 'summaries/essay-6.md', 'summaries/essay-5.md', 'summaries/essay-4.md', 'summaries/essay-3.md'];
   ok(!read.includes('summaries/essay-7-key-facts.md') && read.includes('summaries/essay-7.md') && !read.includes('concepts/tide-pools.md'),

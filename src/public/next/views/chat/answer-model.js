@@ -175,6 +175,8 @@ function barsOf(read) {
     } else {
       figure = max !== null ? fmtCount(read.pages) + ' of ' + plural(max, 'page', 'pages') : plural(read.pages, 'page', 'pages');
     }
+    // the recent intent's openings, counted apart from the pages read whole (2026-12-08, audit N4)
+    if (isCount(read.skimmed) && read.skimmed > 0) figure += ' · and ' + plural(read.skimmed, 'opening', 'openings');
     bars.push({ id: 'pages', label: 'Pages read', figure, value, total: total !== null ? Math.max(total, value) : null, unit: textHit ? 'count' : 'pages', full: capHit || textHit, note });
   }
   if (isCount(read.cataloguePages)) {

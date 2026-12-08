@@ -48,32 +48,72 @@ export const RECENT_DEFAULT_N = 5;
 export const RECENT_MAX_N = 10;
 
 // ── Detection ────────────────────────────────────────────────────────────
-// A time word next to a SOURCE noun. "recent advances in X" has no source
-// noun and stays where it was; "the last chapter of X" has no source noun;
-// "the last page of my notes" is a position inside something ("… of"), not
-// recency. Bare "new" and bare "last" without a source noun never match.
+// THE PERSON'S OWN ITEMS, NEVER A TOPICAL "LATEST" (tightened 2026-12-08,
+// audit N1). The first rule (a time word next to any "source noun") fired on
+// 19 of 27 ordinary questions — "What did Tesla report last year?", "show the
+// last file system design", "what does the latest report say about brine" —
+// because report / file / paper / page / notes double as verbs or ordinary
+// nouns, and then read the five newest UNRELATED summaries instead of the
+// matching pages. An ask is recent only when it asks for the person's OWN
+// newest items, in one of six forms:
+//   OWN      "my / our [N] latest|newest|most recent|last [N] <noun>"
+//   I-VERB   "the last <noun> I wrote / we added" (the noun, then I/we + a verb)
+//   COUNT    a count with the time word: "last 5 articles", "the 3 most recent
+//            notes", "ten newest papers" ("few" / "couple" only with a strong noun)
+//   COMMAND  the ask opens with list / show / give / get / fetch / find /
+//            which are / what are and names "<time> <strong noun>": "list the
+//            most recent articles", "give me the latest articles about zinc"
+//   WHEN     "<noun> I/we <verb> <when>": "articles I ingested recently"
+//   DID-I    "what did / have I <verb> [about X] <when>": "what did I add this
+//            week", "what have I written about stoicism recently"
+// A STRONG noun names an item of a wiki and nothing else (articles, sources,
+// summaries, essays, posts, ingests, uploads); a WEAK one is also a verb or a
+// common noun (notes, pages, papers, documents, reports, files) and counts only
+// in the OWN, I-VERB, COUNT and WHEN forms. "… of" after the noun is a
+// position inside something, never recency. The near-misses that must not match
+// are RECENT_NEGATIVES in scripts/test-chat-recency.js (the audit's list included).
 const TIME = '(?:latest|newest|most\\s+recent(?:ly\\s+(?:added|ingested|written))?|recent(?:ly\\s+(?:added|ingested|written|published))?|last|newly\\s+added)';
+const STRONG = '(?:articles?|sources?|summar(?:y|ies)|essays?|posts?|ingests?|uploads?)';
 const NOUN = '(?:articles?|sources?|summar(?:y|ies)|notes?|pages?|posts?|papers?|documents?|docs|essays?|reports?|ingests?|uploads?|files?)';
 const NUM = '(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|few|couple(?:\\s+of)?)';
-// time word, then up to two filler words (a number, "of my", "ingested"), then the noun — not followed by "of".
-const RE_TIME_NOUN = new RegExp(`\\b${TIME}\\s+(?:(?:${NUM}|of|my|the|our|your|i|we|added|ingested|written|published|uploaded)\\s+){0,3}${NOUN}\\b(?!\\s+of\\b)`);
-// a number, then the time word, then the noun ("5 most recent articles", "ten newest notes")
-const RE_NUM_TIME_NOUN = new RegExp(`\\b${NUM}\\s+${TIME}\\s+(?:(?:my|the|our)\\s+)?${NOUN}\\b(?!\\s+of\\b)`);
-// the noun, then "I/we added|wrote|ingested …" + a time phrase ("articles I added this week")
-const WHEN = `(?:recently|lately|this\\s+(?:week|month|year)|last\\s+(?:week|month|year)|(?:in\\s+)?the\\s+(?:last|past)\\s+(?:${NUM}\\s+)?(?:days?|weeks?|months?)|today|yesterday)`;
+const COUNT = '(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)';
+const NOT_OF = '\\b(?!\\s+of\\b)';
 const VERB = '(?:add|added|ingest|ingested|write|written|wrote|upload|uploaded|save|saved|publish|published|got)';
-// "articles I added this week", "sources that we ingested recently", "articles did I add this week"
-const RE_NOUN_WHEN = new RegExp(`\\b${NOUN}\\s+(?:(?:that|did|have|had)\\s+)?(?:(?:i|we)\\s+(?:have\\s+|'ve\\s+)?)?(?:${VERB}\\s+)?${WHEN}\\b`);
-// "what did I add/write/ingest recently", "what have I added this week"
-const RE_DID_I = new RegExp(`\\bwhat\\s+(?:did|have)\\s+(?:i|we)\\s+${VERB}\\b(?:\\s+\\w+){0,3}?\\s+${WHEN}\\b`);
-// "the latest" / "newest" asked of the wiki as a whole: "what is the newest article I wrote"
-// is covered by RE_TIME_NOUN; "what's new in my wiki" is deliberately NOT (too broad).
+const WHEN = `(?:recently|lately|this\\s+(?:week|month|year)|last\\s+(?:week|month|year)|(?:in\\s+)?the\\s+(?:last|past)\\s+(?:${NUM}\\s+)?(?:days?|weeks?|months?)|today|yesterday)`;
+// OWN: "my latest articles", "my 3 most recent notes", "my latest five articles"
+const RE_OWN = new RegExp(`\\b(?:my|our)\\s+(?:${COUNT}\\s+)?${TIME}\\s+(?:${COUNT}\\s+)?${NOUN}${NOT_OF}`);
+// I-VERB: "the last article I wrote", "the newest notes we added"
+const RE_I_VERB = new RegExp(`\\b${TIME}\\s+(?:${COUNT}\\s+)?${NOUN}\\s+(?:(?:that|which)\\s+)?(?:i|we)\\s+(?:have\\s+|'ve\\s+|had\\s+)?${VERB}\\b`);
+// COUNT: "last 5 articles", "5 most recent articles", "the last few articles"
+const RE_COUNT = new RegExp(`\\b${COUNT}\\s+${TIME}\\s+(?:(?:my|the|our)\\s+)?${NOUN}${NOT_OF}` + `|\\b${TIME}\\s+${COUNT}\\s+${NOUN}${NOT_OF}`
+  + `|\\b${TIME}\\s+(?:few|couple(?:\\s+of)?)\\s+${STRONG}${NOT_OF}` + `|\\b(?:few|couple(?:\\s+of)?)\\s+${TIME}\\s+${STRONG}${NOT_OF}`);
+// COMMAND: the ask opens with a list verb and names "<time> <strong noun>"
+const RE_COMMAND = new RegExp(`^(?:(?:can|could|would|will)\\s+you\\s+)?(?:please\\s+)?(?:list|show|give|get|fetch|find|which\\s+are|what\\s+are)\\b(?:\\s+[\\w']+){0,5}?\\s+${TIME}\\s+${STRONG}${NOT_OF}`);
+// WHEN: "articles I added this week", "articles did I add this week" — I/we and a verb required
+const RE_NOUN_WHEN = new RegExp(`\\b${NOUN}\\s+(?:(?:that|which|did|have|had)\\s+)?(?:i|we)\\s+(?:have\\s+|'ve\\s+|had\\s+)?${VERB}\\s+${WHEN}\\b`);
+// DID-I: "what did I add recently?", "what have I written about stoicism recently"
+const RE_DID_I = new RegExp(`\\bwhat\\s+(?:did|have|had)\\s+(?:i|we)\\s+${VERB}(?:\\s+(?:about|on)(?:\\s+[\\w'-]+){1,4}?|\\s+(?:to|in|into)\\s+(?:my|our|the)\\s+(?:wiki|brain|second\\s+brain|notes|knowledge\\s+base|domain))?\\s+${WHEN}\\b`);
 
 /** True when the ask (already extractAsk'd and lower-cased, or raw) is about the user's newest sources. */
 export function isRecentAsk(ask) {
   const lc = String(ask || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
   if (!lc) return false;
-  return RE_TIME_NOUN.test(lc) || RE_NUM_TIME_NOUN.test(lc) || RE_NOUN_WHEN.test(lc) || RE_DID_I.test(lc);
+  return RE_OWN.test(lc) || RE_I_VERB.test(lc) || RE_COUNT.test(lc) || RE_COMMAND.test(lc) || RE_NOUN_WHEN.test(lc) || RE_DID_I.test(lc);
+}
+
+// THE TOPIC of a recent ask (2026-12-08, audit N1): the words after "about",
+// "on", "regarding", "covering", "concerning" or "related to" — "the latest
+// articles about zinc kilns" → "zinc kilns". Null when the ask names none.
+// chat.js keeps the topic's pages: the newest N and the openings are taken
+// among the articles that match it (when any does).
+const TOPIC_RE = /\b(?:about|on|regarding|covering|concerning|related\s+to)\s+(.+)$/;
+const TOPIC_DROP = new RegExp(`\\b(?:${TIME}|recently|lately|this|week|month|year|today|yesterday|please|my|our|the|a|an|wiki|brain)\\b`, 'g');
+export function recentTopic(ask) {
+  const lc = String(ask || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim().replace(/[?.!]+$/, '');
+  const m = lc.match(TOPIC_RE);
+  if (!m) return null;
+  const t = m[1].replace(TOPIC_DROP, ' ').replace(/\s+/g, ' ').trim();
+  return t.length >= 2 ? t : null;
 }
 
 const WORD_N = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, few: 3, couple: 2, 'couple of': 2 };
