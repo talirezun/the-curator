@@ -2985,6 +2985,14 @@ export async function mountStage(el, o) {
   function keyTargets() {
     const pages = nav.placed.map((pl) => ({ id: 'p' + pl.id, g: pl.id, x: pl.x, y: pl.y }));
     if (pages.length) return pages;
+    // THE ANSWER FOCUS draws no other page's title: the arrow keys walk the answer's own pages
+    if (focus.to === 1 && G && proj.depth) {
+      const { w, h } = stageRect();
+      const own = [...new Set([...(st.view === 'connect' ? st.steps.map(giOf).filter((g) => g != null) : quotedGis()), ...(shape.via || [])])]
+        .filter((g) => proj.depth[g] > 0 && proj.sx[g] >= 0 && proj.sx[g] <= w && proj.sy[g] >= 0 && proj.sy[g] <= h)
+        .map((g) => ({ id: 'p' + g, g, x: proj.sx[g], y: proj.sy[g] }));
+      if (own.length) return own;
+    }
     return (nav.names || []).filter((n) => !n.hidden).map((n) => ({ id: 'd' + n.k, k: n.k, x: n.x, y: n.y }));
   }
   function keyFrom() {
