@@ -2732,6 +2732,22 @@ function planningRowHtml(k, pro) {
   const err = state.planningPickError ? '<div class="settings-inline-error" role="alert">' + escapeHtml(state.planningPickError) + '</div>' : '';
   return '<div class="stg-card" data-stg-planning>' + kitRow({ title: 'Pages chosen by ' + f.label, meta }) + control + err + '</div>';
 }
+/**
+ * The LIGHT-TIER note (owner decision 2026-12-08): while the model answers run
+ * on is in the light tier (GET api-keys `lightModels`, llm.js
+ * LIGHT_ANSWER_MODELS), one INFO note beside it in Settings › Chat — the same
+ * words the answer carries. Simple and Pro; '' for a stronger model.
+ */
+const LIGHT_NOTE_WORDS = 'Answers are more accurate with a stronger model \u2014 choose one in Settings';
+function lightModelNoteHtml(k) {
+  const c = chatStartFacts(k);
+  if (!c || !c.model) return '';
+  const pick = rememberedChatPick(k, readStoredChatPick());
+  const model = pick ? pick.model : c.model;
+  const light = k && Array.isArray(k.lightModels) ? k.lightModels : [];
+  if (!light.includes(model)) return '';
+  return '<div data-stg-light-note data-never-pro>' + kitNotice({ tone: 'info', title: LIGHT_NOTE_WORDS }) + '</div>';
+}
 async function onPickPlanningModel(provider, model) {
   const token = myMountToken;
   if (!model) return;
@@ -2816,7 +2832,7 @@ function renderAiTab(pro) {
     + (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '')
     + renderFallbackBanner(k.fallback);
   const chatBlock = chat
-    ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat) + (typeof planningRowHtml === 'function' ? planningRowHtml(k, false) : ''), null)
+    ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat) + (typeof lightModelNoteHtml === 'function' ? lightModelNoteHtml(k) : '') + (typeof planningRowHtml === 'function' ? planningRowHtml(k, false) : ''), null)
     : renderChatBlock(k);
   // `stg-keys` and `stg-model` are the doors' anchors ("keys", "model"), in
   // BOTH modes (views/settings/model.js SECTION_ALIASES).
@@ -6900,7 +6916,7 @@ function renderChatBlock(k) {
   // connected" survives inside it rather than as a sentence of its own.
   const lede = 'Pick <strong>any</strong> model you have connected — per message, in the composer.';
 
-  return settingsBlock(3, 'chat', 'Chat', lede, body + (c.count === 0 || typeof planningRowHtml !== 'function' ? '' : planningRowHtml(k, true)), 'settings.chat');
+  return settingsBlock(3, 'chat', 'Chat', lede, body + (c.count === 0 || typeof lightModelNoteHtml !== 'function' ? '' : lightModelNoteHtml(k)) + (c.count === 0 || typeof planningRowHtml !== 'function' ? '' : planningRowHtml(k, true)), 'settings.chat');
 }
 
 /**

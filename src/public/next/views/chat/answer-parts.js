@@ -92,16 +92,17 @@ export function planNoticeHtml(message) {
  * GRACEFUL DEGRADATION (fix round R3, owner input 2026-12-08): under an answer
  * the LIGHT tier wrote (the SERVED model, `message.model`, is one of
  * `lightModels` — the server's llm.js LIGHT_ANSWER_MODELS), one quiet line in
- * BOTH modes: "For more detail, choose a stronger model in Settings". Never
+ * BOTH modes, an info note: "Answers are more accurate with a stronger model — choose one in Settings". Never
  * under a stronger model, a failed answer, or an answer with no model. ''.
  */
-export const LIGHT_LINE = 'For more detail, choose a stronger model in Settings';
+export const LIGHT_LINE = 'Answers are more accurate with a stronger model — choose one in Settings';
 export function lightLineHtml(message, lightModels) {
   const m = message || null;
   const id = m && typeof m.model === 'string' ? m.model : '';
   if (!id || !Array.isArray(lightModels) || !lightModels.includes(id)) return '';
   if (m.failed === true || m.error) return '';
-  return '<p class="answer-light-line" data-light-line data-never-pro>' + LIGHT_LINE + '</p>';
+  // owner decision 2026-12-08: an INFO note (kit notice, tone info — never amber), the same in Simple and Pro
+  return '<div class="answer-light-line" data-light-line data-never-pro>' + notice({ tone: 'info', title: LIGHT_LINE }) + '</div>';
 }
 
 /** The map's icon once the set has one (G may add it); none until then. */

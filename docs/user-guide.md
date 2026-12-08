@@ -4159,9 +4159,10 @@ one call, as before.
   the older word-matching — or, for a question about your newest writing or a month, reads the
   sources the app chose by date — never to an answer from no pages. A first call that was billed
   is still in the cost. **Ask again** runs both steps again and prices both.
-- **A lighter answer model** (Flash Lite) is told to keep to what its pages support and stay
-  short: it answers accurately, with less detail. Such an answer carries one quiet line, *For more
-  detail, choose a stronger model in Settings*.
+- **A lighter answer model** (Flash Lite, the default) is told to keep to what its pages support
+  and stay short: it answers accurately, with less detail. Such an answer carries one small info
+  note, *Answers are more accurate with a stronger model — choose one in Settings*, and Settings ›
+  AI model & keys › Chat shows the same note beside the model while a light model answers.
 
 ### What was read for this answer *(Pro)*
 

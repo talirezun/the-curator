@@ -145,7 +145,7 @@ export const PLAN_WORDS = Object.freeze({
   priceNote: 'The price includes choosing the pages to read (one AI call) and then the answer (a second).',
   planCost: 'choosing pages',
   /** the quiet line under an answer on a LIGHT model (fix round R3; Simple and Pro) */
-  lightLine: 'For more detail, choose a stronger model in Settings',
+  lightLine: 'Answers are more accurate with a stronger model — choose one in Settings',
   answerCost: 'answer',
 });
 

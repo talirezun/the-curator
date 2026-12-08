@@ -293,4 +293,4 @@ blockquote.chat-md-quote > p.chat-md-attrib {
 
 
 /* fix round R3: the quiet line under an answer on a LIGHT model (both modes) */
-.answer-light-line { max-width: min(var(--prose-max), 100%); margin: var(--space-3) 0 0; color: var(--text-2); font-size: var(--text-sm); }
+.answer-light-line { max-width: min(var(--prose-max), 100%); margin: var(--space-3) 0 0; }

@@ -207,6 +207,9 @@ try {
     // fix round R3: Simple says which model chooses Ask's pages (no control: Pro changes it)
     if (t === 'providers') step('Simple · AI model & keys › Chat: "Pages chosen by Flash 3.7", no listbox', /Pages chosen by Flash 3\.7/.test(await text())
       && await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-planning-pick]')));
+    // owner decision 2026-12-08: a light answer model (the Lite default) shows ONE info note beside it — never amber
+    if (t === 'providers') step('Simple · Chat: the light model carries the info note "Answers are more accurate with a stronger model — choose one in Settings"',
+      await page.evaluate(() => { const n = document.querySelector('[data-stg-light-note]'); return !!n && /Answers are more accurate with a stronger model — choose one in Settings/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }));
     step('Simple · ' + t + ': the quiet line names what Pro adds, with Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet [data-stg-act="pro-on"]')));
     await shot('simple-' + t + '-1440-dark');
   }
@@ -261,10 +264,24 @@ try {
     // fix round R3: Pro names the model that chooses Ask's pages and offers the planning listbox
     if (t === 'providers') step('Pro · AI model & keys › Chat: "Pages chosen by Flash 3.7" with its listbox', /Pages chosen by Flash 3\.7/.test(await text())
       && await page.evaluate(() => !!document.querySelector('[data-stg-planning] [data-stg-planning-pick]')));
+    if (t === 'providers') step('Pro · Chat: the same info note beside the light model', await page.evaluate(() => !!document.querySelector('[data-stg-light-note]')));
     if (t === 'mcp') step('Pro · Agents: the tile strip and Test all tools', on.mcpOv && await page.evaluate(() => !!document.getElementById('btn-mcp-exercise')));
     await shot('pro-' + t + '-1440-dark');
     await pressPro();
     step('Pro off · ' + t + ': back to Simple on the same tab, focus not on <body>', await selected() === t && !(await isPro()) && await notBody(), await activeId());
+  }
+
+  // owner decision 2026-12-08: a STRONGER answer model carries no light note (the composer's remembered pick)
+  {
+    await page.evaluate(() => localStorage.setItem('curator-next-chat-model', 'gemini-3.7-flash'));
+    await press('[data-view="home"]').catch(() => {});
+    await delay(300);
+    await press('[data-view="settings"]');
+    await until('Settings again', () => !!document.getElementById('stt-tab-general'), null, 30000);
+    await pressTab('providers');
+    await until('the Chat block', () => !!document.querySelector('[data-stg-planning]'), null, 15000).catch(() => {});
+    step('Chat on a stronger model (Flash 3.7, the remembered pick): NO light note', await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-light-note]')));
+    await page.evaluate(() => localStorage.removeItem('curator-next-chat-model'));
   }
 
   // ── 4. A key: add, cancel, replace, disconnect (Simple) ─────────────────

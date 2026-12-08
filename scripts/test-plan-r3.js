@@ -347,10 +347,12 @@ section('§9 the browser');
   ok(CM.twoStepAnswerRange({ ...entry, free: true }, price, { planned: true, planEntry: { free: true }, planPrice }) === 'free', 'both free: free');
   // the light line by tier
   const light = ['gemini-3.5-flash-lite'];
-  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light).includes(AP.LIGHT_LINE) && AP.LIGHT_LINE === 'For more detail, choose a stronger model in Settings', '★ the light line under a light model\'s answer');
+  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light).includes(AP.LIGHT_LINE) && AP.LIGHT_LINE === 'Answers are more accurate with a stronger model — choose one in Settings', '★ the light line under a light model\'s answer');
   ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.7-flash', content: 'x' }, light) === '', '★ never under a stronger model');
   ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', failed: true }, light) === '' && AP.lightLineHtml({ role: 'assistant' }, light) === '', 'never under a failed answer or one with no model');
   ok(/data-never-pro/.test(AP.lightLineHtml({ model: 'gemini-3.5-flash-lite' }, light)), 'the same in Simple and Pro');
+  ok(/kit-notice-info/.test(AP.lightLineHtml({ model: 'gemini-3.5-flash-lite' }, light)) && !/kit-notice-(?:attention|error)/.test(AP.lightLineHtml({ model: 'gemini-3.5-flash-lite' }, light)), '★ an INFO note (kit notice, tone info), never amber');
+  ok(llm.isLightAnswerModel(llm.getDefaultModel('gemini')) && !Object.hasOwn(llm.PLANNING_DEFAULTS, 'x'), 'the Gemini default answer model is in the light tier (the note shows for it)');
   // an answer's [[wikilink]] reads as its title
   const r = A.renderAnswer('See [[the-kiln]], [[glaze-line|the line]] and [[cooling-state]] [source: entities/the-kiln.md].', { titles: { 'entities/the-kiln.md': 'The Kiln' } });
   ok(r.html.includes('See The Kiln, the line and cooling state') && !r.html.includes('[[') && !r.html.includes('chat-wikilink'), '★ an answer\'s wikilinks read as titles (else their words), never as [[…]]', r.html);
