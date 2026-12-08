@@ -191,6 +191,13 @@ const WORLD = [
   const html = A.sourcesHtml(r.sources, r.mentions, {});
   ok(html.includes(A.COMPANION_WORDS) && (html.match(/answer-src-companion/g) || []).length === 1, '★ the article\'s row says it was quoted from its Key Facts (both modes: data-never-pro)', html.slice(0, 300));
   ok(/data-never-pro[^>]*>[\s\S]*answer-src-companion/.test(html), 'the companion note sits in the never-Pro notes');
+  // a supplement that was READ and quoted is never "read, not quoted" — row and drawer alike
+  const msgS = { role: 'assistant', content: 'x', readPaths: ['summaries/alpha-key-facts.md', 'summaries/beta.md', 'entities/koji.md'],
+    read: { intent: 'recent', pages: 3, pageChars: 10, pageBudget: 60000, maxPages: 50, cataloguePages: 1, catalogueChars: 1, catalogueBudget: 12000 } };
+  const rowS = AM.readRowModel(msgS, msgS.readPaths, A.quotedPathsOf(r.sources));
+  const drS = AM.readDrawerModel({ message: msgS, sources: r.sources });
+  ok(rowS.notQuoted === 1 && drS.notQuoted.length === 1 && drS.notQuoted[0].path === 'entities/koji.md' && drS.titleOnlyQuoted === 0,
+    '★ the quoted supplement counts as quoted: 1 of 3 read, not quoted (koji), in the row AND the drawer; its article is not "title only"', J({ row: rowS.notQuoted, drawer: drS.notQuoted.map((x) => x.path), tq: drS.titleOnlyQuoted }));
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -240,14 +247,14 @@ __setAnthropicClientFactory(() => ({
   ok(res.read && res.read.intent === 'recent', 'the read record says recent', J(res.read && res.read.intent));
   ok(Array.isArray(res.readPaths) && res.readPaths.length > 0, '★ the live result carries the pages read (the drawer lists them live)', J(res.readPaths));
   // audit N4: whole pages and openings counted apart, and together they are the pages read
-  ok(res.read.pages <= res.read.maxPages && res.read.pages + (res.read.skimmed || 0) === res.readPaths.length,
-    '★ N4: the record\'s pages (whole) + its openings = the pages read; pages never above the cap', J({ pages: res.read.pages, skimmed: res.read.skimmed, read: res.readPaths.length }));
+  ok(res.read.pages <= res.read.maxPages && res.read.pages + (res.read.skimmed || 0) === (res.readPaths || []).length,
+    '★ N4: the record\'s pages (whole) + its openings = the pages read; pages never above the cap', J({ pages: res.read.pages, skimmed: res.read.skimmed, read: (res.readPaths || []).length }));
   if (res.read.skimmed) {
     const bars = AM.readDrawerModel({ message: { role: 'assistant', content: res.answer, read: res.read, readPaths: res.readPaths }, sources: [] }).bars;
     const pb = bars.find((b) => b.id === 'pages');
     ok(pb && new RegExp('and ' + res.read.skimmed + ' opening').test(pb.figure), 'the drawer\'s "Pages read" says the openings beside the pages', pb && pb.figure);
   }
-  const read = res.readPaths;
+  const read = res.readPaths || [];
   const want = ['summaries/essay-7.md', 'summaries/essay-6.md', 'summaries/essay-5.md', 'summaries/essay-4.md', 'summaries/essay-3.md'];
   ok(!read.includes('summaries/essay-7-key-facts.md') && read.includes('summaries/essay-7.md') && !read.includes('concepts/tide-pools.md'),
     'PRECONDITION: essay 7 was read, its supplement and the tide-pools page were not', J(read));
@@ -271,11 +278,11 @@ __setAnthropicClientFactory(() => ({
     ok(settle.length === r.sources.length && settle.every((x, i) => x.ref.path === r.sources[i].path), `${label}: the map lights exactly the Sources (settleList)`);
     const row = AM.readRowModel(msg, msg.readPaths, A.quotedPathsOf(r.sources));
     const drawer = AM.readDrawerModel({ message: msg, sources: r.sources });
-    ok(drawer.listKept === true && drawer.readCount === msg.readPaths.length, `★ ${label}: the drawer keeps the list of the pages read`, J({ kept: drawer.listKept, n: drawer.readCount }));
+    ok(drawer.listKept === true && drawer.readCount === (msg.readPaths || []).length, `★ ${label}: the drawer keeps the list of the pages read`, J({ kept: drawer.listKept, n: drawer.readCount }));
     ok(row.notQuoted === drawer.notQuoted.length, `★ ${label}: row and drawer agree on "not quoted"`, J({ row: row.notQuoted, drawer: drawer.notQuoted.length }));
     ok(drawer.quotedCount === r.sources.length && r.sources.length === msg.citedPages.length && r.sources.length > 0, `★ ${label}: drawer quoted = Sources = map = citedPages (${r.sources.length})`);
-    const quotedRead = msg.readPaths.filter((p) => A.quotedPathsOf(r.sources).includes(p)).length;
-    ok(quotedRead + row.notQuoted === msg.readPaths.length, `${label}: quoted-and-read + not quoted = pages read`);
+    const quotedRead = (msg.readPaths || []).filter((p) => A.quotedPathsOf(r.sources).includes(p)).length;
+    ok(quotedRead + row.notQuoted === (msg.readPaths || []).length, `${label}: quoted-and-read + not quoted = pages read`);
   }
   // the reloaded thread renders numbered markers where the links were
   const rr = A.renderAnswer(m.content, { pages: m.citedPages, read: m.readPaths, via: m.citedVia, citations: m.citations });
@@ -286,7 +293,7 @@ __setAnthropicClientFactory(() => ({
 {
   answerText = 'Glaze is glassy [Glaze](entities/glaze.md) [source: entities/glaze.md].';
   const res = await chat.sendMessage(DOMAIN, null, 'What is a glaze?', { responseStyle: 'balanced' });
-  ok(res.readPaths.includes('entities/glaze.md') ? J(res.citedPages) === J(['entities/glaze.md']) : true, 'an ordinary answer: a read link and a [source:] of one page are ONE source', J(res.citedPages));
+  ok((res.readPaths || []).includes('entities/glaze.md') ? J(res.citedPages) === J(['entities/glaze.md']) : true, 'an ordinary answer: a read link and a [source:] of one page are ONE source', J(res.citedPages));
   answerText = 'Glaze is glassy [source: entities/glaze.md].';
   const res2 = await chat.sendMessage(DOMAIN, null, 'What is a glaze?', { responseStyle: 'balanced' });
   ok(J(res2.citations) === J(['entities/glaze.md']) && res2.citedVia === undefined, 'no link, no supplement: citations as before, no citedVia key');
