@@ -1,17 +1,22 @@
 #!/usr/bin/env node
 /**
- * test-ask-link-citations.js — a recent ask's answer is numbered, listed and
- * lit (2026-12-08, owner report on a recent ask: "15 pages read, 0 quoted",
+ * test-ask-link-citations.js — a "latest articles" answer is numbered, listed
+ * and lit (2026-12-08, owner report on a recent ask: "15 pages read, 0 quoted",
  * no Sources block, the drawer "did not keep the list of the pages it read").
  *
+ * PLAN, THEN READ (2026-12-08) retired the recent intent: §1's recentAskOf pins
+ * ("★ the owner's shape is RECENT", "★ the sentence that makes it recent is
+ * the question before", "recent: …", "not recent — …", "an ordinary ask,
+ * empty, null: null") and §5's "★ the recent block was sent (not the
+ * enumeration one)", "★ the recent block carries the enumerate citation
+ * line", "the read record says recent", "★ N4: …" and "the drawer's "Pages
+ * read" says the openings …" are retired by name. §5 now runs a PLANNED ask
+ * (the planner's reply scripted), whose date-order block carries the same lines.
+ *
  * ROOT CAUSES, each pinned here:
- *   §1 "Can you check my latest five articles? List them …" was classified as
- *      an ENUMERATION: extractAsk picks the last command ("List them …") and
- *      the time word + noun are in the question before it. The recent
- *      catalogue, the newest articles and the skim never ran.
- *      recentAskOf: a last ask that points back ("them/these/those/they") at
- *      the question or command directly before it is recent when that one is.
- *   §2 The recent block's citation lines are the enumerate block's own
+ *   §1 The owner's shape is classified as before the recent intent (an
+ *      enumeration); the planner, not a regex, decides it is about dates.
+ *   §2 The date-order block's citation lines are the enumerate block's own
  *      (LIST_CITE_LINE / LIST_NO_PATHS_LINE); the enumerate prompt keeps its
  *      words byte for byte.
  *   §3 The model answered with markdown links [Title](summaries/x.md), which
@@ -26,7 +31,7 @@
  *      supplement is the source's companion, said on its row; a supplement
  *      naming several articles stays itself.
  *   §5 END TO END over the real sendMessage (provider SDK faked, no network):
- *      the recent intent runs; the result and the stored message carry
+ *      the planner chooses five essays by date (scripted); the result and the stored message carry
  *      citedPages, citedVia and readPaths; the browser's Sources (the map's
  *      settleList is built from them) equal the server's citedPages; the read
  *      row, the drawer, the Sources and the map head agree on one count; the
@@ -65,29 +70,12 @@ const section = (s) => console.log(`\n${s}`);
 const J = (x) => JSON.stringify(x);
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§1 the recent intent: a follow-on command that points back at a recent question');
+section('§1 the owner\'s shape is classified as before the recent intent');
 {
   const OWNER_SHAPE = 'Can you check my latest five articles? List them based on the newest and the oldest and add a really short description of each article so I know what it is about';
   ok(chat.extractAsk(OWNER_SHAPE).startsWith('List them'), 'PRECONDITION: extractAsk picks the last command ("List them …")');
-  ok(chat.detectQueryIntentWithoutRecency(OWNER_SHAPE) === 'enumerate', 'PRECONDITION: without recency this ask is an enumeration (what the owner got)');
-  ok(chat.detectQueryIntent(OWNER_SHAPE) === 'recent', '★ the owner\'s shape is RECENT', chat.detectQueryIntent(OWNER_SHAPE));
-  ok(chat.recentAskOf(OWNER_SHAPE) === 'Can you check my latest five articles?', '★ the sentence that makes it recent is the question before', chat.recentAskOf(OWNER_SHAPE));
-  const yes = [
-    'What are my newest notes? Summarise them in a table.',
-    'Show me the 3 most recent articles. Rank them by date.',
-    'Can you find my latest articles? Describe each of them briefly.',
-  ];
-  for (const q of yes) ok(chat.detectQueryIntent(q) === 'recent', `recent: "${q}"`, chat.detectQueryIntent(q));
-  const no = [
-    ['Here is a pasted list: the latest articles are X and Y. List them.', 'a pasted statement (not a question or command) before the pointer'],
-    ['Here is a pasted list: the latest articles are X and Y. How does trust work?', 'no pointer in the last ask'],
-    ['Tell me about AI agents. List them.', 'the sentence before is not recent'],
-    ['I read the latest five articles yesterday. Compare them with the old ones.', 'the sentence before is not a question or command'],
-    ['What are my latest articles? Also, how does trust work?', 'the last ask does not point back'],
-    ['What are my latest articles? Fine. List them.', 'the recent question is not DIRECTLY before the pointer'],
-  ];
-  for (const [q, why] of no) ok(chat.detectQueryIntent(q) !== 'recent', `not recent — ${why}`, chat.detectQueryIntent(q));
-  ok(chat.recentAskOf('What is a zinc glaze?') === null && chat.recentAskOf('') === null && chat.recentAskOf(null) === null, 'an ordinary ask, empty, null: null');
+  ok(chat.detectQueryIntent(OWNER_SHAPE) === 'enumerate' && chat.detectQueryIntentWithoutRecency(OWNER_SHAPE) === 'enumerate', '★ an enumeration (the planner reads the dates, not a regex)', chat.detectQueryIntent(OWNER_SHAPE));
+  ok(!('recentAskOf' in chat), 'recentAskOf is retired');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -219,6 +207,18 @@ log += `\n## [${day(8)}] mcp:compile_to_wiki | facts\n- summaries/essay-7-key-fa
 writeFileSync(path.join(W, 'log.md'), log);
 writeFileSync(path.join(W, 'concepts', 'tide-pools.md'), '---\ntype: concept\n---\n# Tide pools\n\nRock pools by the sea.\n');
 writeFileSync(path.join(W, 'entities', 'glaze.md'), '---\ntype: entity\n---\n# Glaze\n\nA glassy coating.\n');
+// Past the answer's budget, so an unpinned ask plans first (plan, then read).
+writeFileSync(path.join(W, 'concepts', 'padding.md'), '---\ntype: concept\n---\n# Padding\n\n' + 'Unrelated filler words about tides. '.repeat(2200) + '\n');
+const { PLANNER_SYSTEM } = await import('../src/brain/chat-plan.js');
+const systemOf = (b) => (typeof b.system === 'string' ? b.system : Array.isArray(b.system) ? b.system.map((x) => (x && x.text) || '').join('') : '');
+const promptOf = (b) => (b.messages || []).map((m) => (typeof m.content === 'string' ? m.content : (m.content || []).map((x) => x.text || '').join(''))).join('\n');
+// The scripted planner: a "latest five" question → essays 7..3 by date; otherwise the glaze page.
+function plannerReply(body) {
+  const p = promptOf(body);
+  const idOf = (re) => { const m = re.exec(p); return m ? Number(m[1]) : null; };
+  if (/latest five/.test(p)) return JSON.stringify({ open: [7, 6, 5, 4, 3].map((n) => ({ id: idOf(new RegExp(`^\\[(\\d+)\\] S · Essay number ${n} `, 'm')), why: 'newest by date' })), by: 'date' });
+  return JSON.stringify({ open: [{ id: idOf(/^\[(\d+)\] E · Glaze/m), why: 'the glaze page' }], by: 'relevance' });
+}
 
 let answerText = '';
 let prompts = [];
@@ -226,8 +226,10 @@ __setAnthropicClientFactory(() => ({
   messages: {
     create: async (body) => { prompts.push(JSON.stringify(body)); return { stop_reason: 'end_turn', content: [{ type: 'text', text: answerText }], usage: { input_tokens: 10, output_tokens: 5 } }; },
     stream: (body) => {
-      prompts.push(JSON.stringify(body));
-      return { on() { return this; }, finalMessage: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: answerText }], usage: { input_tokens: 10, output_tokens: 5 } }) };
+      const plan = systemOf(body) === PLANNER_SYSTEM;
+      if (!plan) prompts.push(JSON.stringify(body));
+      const text = plan ? plannerReply(body) : answerText;
+      return { on() { return this; }, finalMessage: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }], usage: { input_tokens: 10, output_tokens: 5 } }) };
     },
   },
 }));
@@ -242,23 +244,16 @@ __setAnthropicClientFactory(() => ({
   const Q = 'Can you check my latest five articles? List them from newest to oldest with a short note on each.';
   const res = await chat.sendMessage(DOMAIN, null, Q, { responseStyle: 'balanced' });
   const P = prompts[prompts.length - 1] || '';
-  ok(P.includes('Instructions (RECENCY query'), '★ the recent block was sent (not the enumeration one)');
-  ok(P.includes(chat.LIST_CITE_LINE.replace(/"/g, '\\"')) && !P.includes('beside its title'), '★ the recent block carries the enumerate citation line');
-  ok(res.read && res.read.intent === 'recent', 'the read record says recent', J(res.read && res.read.intent));
+  ok(res.read && res.read.plan && res.read.plan.how === 'planner' && res.read.plan.by === 'date', '★ the planner chose the pages, by date', J(res.read && res.read.plan));
+  ok(P.includes(chat.LIST_CITE_LINE.replace(/"/g, '\\"')) && P.includes("Today's date"), '★ the date-order block carries the enumerate citation line');
   ok(Array.isArray(res.readPaths) && res.readPaths.length > 0, '★ the live result carries the pages read (the drawer lists them live)', J(res.readPaths));
-  // audit N4: whole pages and openings counted apart, and together they are the pages read
-  ok(res.read.pages <= res.read.maxPages && res.read.pages + (res.read.skimmed || 0) === (res.readPaths || []).length,
-    '★ N4: the record\'s pages (whole) + its openings = the pages read; pages never above the cap', J({ pages: res.read.pages, skimmed: res.read.skimmed, read: (res.readPaths || []).length }));
-  if (res.read.skimmed) {
-    const bars = AM.readDrawerModel({ message: { role: 'assistant', content: res.answer, read: res.read, readPaths: res.readPaths }, sources: [] }).bars;
-    const pb = bars.find((b) => b.id === 'pages');
-    ok(pb && new RegExp('and ' + res.read.skimmed + ' opening').test(pb.figure), 'the drawer\'s "Pages read" says the openings beside the pages', pb && pb.figure);
-  }
+  ok(res.read.pages <= res.read.maxPages && res.read.pages === (res.readPaths || []).length,
+    '★ the record\'s pages = the pages read; never above the cap', J({ pages: res.read.pages, read: (res.readPaths || []).length }));
   const read = res.readPaths || [];
   const want = ['summaries/essay-7.md', 'summaries/essay-6.md', 'summaries/essay-5.md', 'summaries/essay-4.md', 'summaries/essay-3.md'];
-  ok(!read.includes('summaries/essay-7-key-facts.md') && read.includes('summaries/essay-7.md') && !read.includes('concepts/tide-pools.md'),
-    'PRECONDITION: essay 7 was read, its supplement and the tide-pools page were not', J(read));
-  ok(J(res.citedPages) === J(want), '★ citedPages: the five linked articles in order (the unread supplement of a read article numbered as essay 7)', J({ cited: res.citedPages, read }));
+  ok(read.includes('summaries/essay-7.md') && read.indexOf('summaries/essay-7-key-facts.md') === read.indexOf('summaries/essay-7.md') + 1 && !read.includes('concepts/tide-pools.md'),
+    'PRECONDITION: essay 7 was read with its supplement right after it; the tide-pools page was not', J(read));
+  ok(J(res.citedPages) === J(want), '★ citedPages: the five linked articles in order (its Key Facts supplement numbered as essay 7)', J({ cited: res.citedPages, read }));
   ok(!res.citedPages.includes('concepts/tide-pools.md'), '★ a link to a page not read is not cited');
   ok(J(res.citedVia) === J({ 'summaries/essay-7-key-facts.md': 'summaries/essay-7.md' }), 'citedVia names the supplement', J(res.citedVia));
   ok(res.citationTitles && res.citationTitles['summaries/essay-7.md'] === 'Essay number 7', 'the article numbered for its supplement has its title', J(res.citationTitles));

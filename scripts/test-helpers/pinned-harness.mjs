@@ -89,6 +89,7 @@ export async function startHarness({ mirror = false } = {}) {
   app.use('/api/config', configRouter);
   const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
   const base = `http://127.0.0.1:${server.address().port}/api`;
+  H.base = base;
   const call = async (method, p, body, headers = {}) => {
     const r = await fetch(base + p, { method, headers: { 'Content-Type': 'application/json', ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
     const text = await r.text();
