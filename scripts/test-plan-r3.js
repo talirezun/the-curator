@@ -329,6 +329,13 @@ section('§8 the answer');
   const none = P.withDateSelection({ ok: true, by: 'date', chosen: [{ path: 'summaries/k-sept.md', why: '' }], dropped: 0, capped: 0 }, cr, DS.selectByDate(cr, ask), ask);
   const pr = T.buildPlannedPrompt('d', pg, [], 'What did I write in July?', 'balanced', null, {}, [], { ...plan, ...none, cards: cr.cards });
   ok(pr.includes("The app found no source of the person's own dated July 2026: say so plainly"), '★ an empty month: the answer is told to say so', pr.slice(pr.indexOf('- The app')));
+  // pre-release (2026-12-08, found by e2e-constellation 8d): a "latest N" ask whose brain has no source with a date
+  // of its own or an ingest day said "dated undefined" — the line had a period only for a month or a year
+  const latest = DS.dateAskOf('Can you check my latest five articles?', TODAY);
+  const noneL = P.withDateSelection({ ok: true, by: 'date', chosen: [{ path: 'summaries/k-sept.md', why: '' }], dropped: 0, capped: 0 }, cr, { paths: [], total: 0, capped: 0 }, latest);
+  const prL = T.buildPlannedPrompt('d', pg, [], 'Can you check my latest five articles?', 'balanced', null, {}, [], { ...plan, ...noneL, cards: cr.cards });
+  ok(latest && latest.kind === 'latest' && prL.includes("The app found no source of the person's own with a date (its own, or the day it was ingested): say so plainly") && !/undefined/.test(prL),
+    '★ an empty "latest N" selection: the answer is told to say so in words (never "dated undefined")', prL.slice(prL.indexOf('- The app'), prL.indexOf('- The app') + 160));
 }
 
 // ── §9 ───────────────────────────────────────────────────────────────────
@@ -347,7 +354,7 @@ section('§9 the browser');
   ok(CM.twoStepAnswerRange({ ...entry, free: true }, price, { planned: true, planEntry: { free: true }, planPrice }) === 'free', 'both free: free');
   // the light line by tier
   const light = ['gemini-3.5-flash-lite'];
-  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light).includes(AP.LIGHT_LINE) && AP.LIGHT_LINE === 'Answers are more accurate with a stronger model — choose one in Settings', '★ the light line under a light model\'s answer');
+  ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', content: 'x' }, light).includes(AP.LIGHT_LINE) && AP.LIGHT_LINE === 'A stronger model answers more accurately — choose one for Ask', '★ the light line under a light model\'s answer');
   ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.7-flash', content: 'x' }, light) === '', '★ never under a stronger model');
   ok(AP.lightLineHtml({ role: 'assistant', model: 'gemini-3.5-flash-lite', failed: true }, light) === '' && AP.lightLineHtml({ role: 'assistant' }, light) === '', 'never under a failed answer or one with no model');
   ok(/data-never-pro/.test(AP.lightLineHtml({ model: 'gemini-3.5-flash-lite' }, light)), 'the same in Simple and Pro');
