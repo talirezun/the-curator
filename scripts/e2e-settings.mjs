@@ -204,6 +204,9 @@ try {
   for (const t of TABS) {
     await pressTab(t);
     step('Simple · ' + t + ': pressed with the mouse, shown, focus on its tab', await selected() === t && await page.evaluate((x) => document.activeElement && document.activeElement.id === 'stt-tab-' + x, t), await activeId());
+    // fix round R3: Simple says which model chooses Ask's pages (no control: Pro changes it)
+    if (t === 'providers') step('Simple · AI model & keys › Chat: "Pages chosen by Flash 3.7", no listbox', /Pages chosen by Flash 3\.7/.test(await text())
+      && await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-planning-pick]')));
     step('Simple · ' + t + ': the quiet line names what Pro adds, with Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet [data-stg-act="pro-on"]')));
     await shot('simple-' + t + '-1440-dark');
   }
@@ -255,6 +258,9 @@ try {
       strip: !!document.getElementById('stg-ai-ov'), mcpOv: !!document.getElementById('mcp-overview'), quiet: !!document.querySelector('.stg-quiet') }), t);
     step('Pro on · ' + t + ': the same tab, no quiet line, focus not on <body>', on.tab === t && !on.quiet && await notBody(), JSON.stringify(on) + ' ' + await activeId());
     if (t === 'providers') step('Pro · AI model & keys: the figure strip and the catalogue', on.strip && /All models/.test(await text()));
+    // fix round R3: Pro names the model that chooses Ask's pages and offers the planning listbox
+    if (t === 'providers') step('Pro · AI model & keys › Chat: "Pages chosen by Flash 3.7" with its listbox', /Pages chosen by Flash 3\.7/.test(await text())
+      && await page.evaluate(() => !!document.querySelector('[data-stg-planning] [data-stg-planning-pick]')));
     if (t === 'mcp') step('Pro · Agents: the tile strip and Test all tools', on.mcpOv && await page.evaluate(() => !!document.getElementById('btn-mcp-exercise')));
     await shot('pro-' + t + '-1440-dark');
     await pressPro();

@@ -837,7 +837,7 @@ try {
     const cost1 = await page.evaluate(() => { const c = document.querySelector('.chat-msg-assistant:not(.chat-msg-thinking) .answer-cost'); return c ? c.textContent.replace(/\s+/g, ' ').trim() : ''; });
     const m1 = /Cost (\$[\d.]+) \(choosing pages (\$[\d.]+) · answer (\$[\d.]+)\)/.exec(cost1);
     const num = (x) => Number(String(x).slice(1));
-    step('★ PLAN (Simple): the answer\'s cost line is the total and its two parts — "' + cost1 + '"', !!m1 && Math.abs(num(m1[1]) - (num(m1[2]) + num(m1[3]))) < 0.00006, cost1);
+    step('★ PLAN (Simple): the answer\'s cost line is the total and its two parts — "' + cost1 + '"', !!m1 && Math.abs(num(m1[1]) - (num(m1[2]) + num(m1[3]))) < 0.00016, cost1);  // fix round R3: the parts are now on two models (planning, answer), each and the total rounded to 4 places: up to 1.5 units apart
     step('PLAN: the bill sits inside the price said before the press (both calls priced per call)', !!m1 && num(m1[2]) > 0 && num(m1[3]) > 0 && num(m1[1]) <= hi(big.cost) * 1.0001, JSON.stringify({ cost1, high: hi(big.cost) }));
     // the drawer, opened by a REAL press on the read row
     const ROW = '.chat-msg-assistant:not(.chat-msg-thinking) [data-ans-read] .kit-tr-opens, .chat-msg-assistant:not(.chat-msg-thinking) [data-ans-read] button';
@@ -897,7 +897,11 @@ try {
     const fb2 = await lastFace();
     step('PLAN: a planner call that failed outright says so ("the AI call failed") and bills no first part', fb2.includes('(the AI call failed)') && !/choosing pages \$/.test(fb2), fb2.slice(-300));
     const planAfter = planKinds();
-    step('PLAN: Ask again and both fallback asks each made exactly one page-choosing call (never re-asked)', planAfter - planBefore === 2, 'plan calls since Ask again: ' + (planAfter - planBefore));
+    // fix round R3: a failed planning model (Flash 3.7) is followed by ONE more try on the answer's model, never a third
+    // (retired pin: "Ask again and both fallback asks each made exactly one page-choosing call (never re-asked)")
+    const planModels = readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.kind === 'plan').slice(planBefore).map((x) => x.model);
+    step('PLAN: both fallback asks each made exactly two page-choosing calls — the planning model, then the answer\'s model — never a third', planAfter - planBefore === 4
+      && JSON.stringify(planModels) === JSON.stringify(['gemini-3.7-flash', 'gemini-3.5-flash-lite', 'gemini-3.7-flash', 'gemini-3.5-flash-lite']), 'plan calls since Ask again: ' + JSON.stringify(planModels));
 
     // a failure after step 1 was billed says what step 1 cost
     await press('#chat-input');
