@@ -51,6 +51,7 @@ import { localDateStamp } from './local-date.js';
 // PLAN, THEN READ (2026-12-08): the cards (step 1's input) and the planner call.
 import { loadCards, cardBlocks, PLAN_CARDS_BUDGET_CHARS, SLUG_DATE_HASH_RE } from './chat-cards.js';
 import { PLANNER_SYSTEM, PLAN_MAX_PICKS, PLAN_MAX_TOKENS, PLAN_FAILURES, PLAN_HOWS, PLAN_REPLY_MAX_CHARS, buildPlannerPrompt, parsePlan, completePlan, fitPlanned, needsPlanning } from './chat-plan.js';
+import { findDiffering, differsBlock, DIFFERS_RULE } from './chat-differs.js';
 // The ONE rule for which page a cited string names — the browser's Sources
 // list imports the same file (shared/answer.js), so the two never disagree.
 import { resolveCitedPath, mdLinkRe, isSourceLabel, resolveLinkedReadPage } from '../public/next/shared/cited-path.js';
@@ -1816,6 +1817,8 @@ export const PLANNED_ANSWER_RULES = [
   '- When the question speaks of the person\'s own writing ("my articles", "I wrote", "my notes"), the author the pages name is the person asking: say "you" and "your", never their name in the third person.',
   '- A page whose title or card says DRAFT or NOT POSTED is not a published piece: say so when you use it. A "chat" page is an earlier saved answer, not a source.',
   '- Never print [[wikilinks]], markdown links to pages, or file paths outside a [source: …] citation, and never talk about frontmatter, file dates, or when or how a page was added to the wiki. Cite every page you use with [source: path/to/page.md].',
+  // fix round R2: measured — an invented placeholder title for a series number that has no page, in a list of a numbered series
+  '- If a number in a series, or an item the question asks for, is not in these pages, say it is not in your notes — never invent a placeholder title, date or description for it.',
 ].join('\n');
 /** The planned answer's no-paths line: there is no catalogue in a planned prompt, only the chosen pages' cards. */
 export const PLANNED_NO_PATHS_LINE = 'NEVER paste the cards above verbatim or output bare file paths on their own — every path must sit inside a [source: …] citation beside prose.';
@@ -1840,10 +1843,63 @@ export const PLANNED_CARDS_HEADER =
 /** When the plan is by date: the only planned prompt that carries today's date. The CODE ordered the pages (completePlan). */
 export const DATE_ORDER_INSTRUCTION = (today) => `- Today's date: ${today}.
 - The pages above are ordered NEWEST FIRST by each source's own date: the date on its card (stated, or dated from its own text). Keep that order (reverse it if the person asked for oldest first) unless a page's text clearly gives a different date of its own.
-- Give each item's date as the source gives it (a month when only the month is known). A card with "no date of its own" has none recorded: say "date not recorded" — never present the day a page entered this wiki as its date.
+- Give each item's date as its [Date: …] line gives it (a month when only the month is known). When a source has no date of its own but was added to the person's notes on a day, give that day as "added <day>" — that is when it reached the notes, not a publication date. Say "date not recorded" only when its [Date: …] line gives no day at all.
 - A key-facts page belongs to the article before it, and a "chat" page is a saved conversation, not a source: count neither as an article of its own.
 - ${LIST_CITE_LINE}
 - ${PLANNED_NO_PATHS_LINE}`;
+
+// ── EACH PAGE'S DATE, AS THE ANSWER READS IT (fix round R2) ──────────────
+// MEASURED (run 2): "<an article> (Date not recorded)" three times
+// out of three — its card had a day (added to the notes on 30 Oct, sorted
+// correctly by the code) and the answer never saw it; the 5th of "my latest
+// five" was then a coin flip with an October paper dated by month only. Every
+// SOURCE page sent now carries one [Date: …] line under its file header, from
+// its card: the source's own date and how it is known, else the day it was
+// added to the notes (an ingest), else that it has none. A key-facts page
+// carries its article's date. By date, the planned prompt also lists the
+// app's order, so a month-only date is placed by the code, not the model.
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** "2026-10-30" → "30 October 2026"; "2026-10" → "October 2026 (month only)"; anything else as it is. */
+export function humanDate(d) {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(String(d || ''));
+  if (!m || Number(m[2]) < 1 || Number(m[2]) > 12) return String(d || '');
+  return m[3] ? `${Number(m[3])} ${MONTH_NAMES[Number(m[2]) - 1]} ${m[1]}` : `${MONTH_NAMES[Number(m[2]) - 1]} ${m[1]} (month only)`;
+}
+/** A source card's best date for the answer → { text, kind: 'stated'|'text'|'added'|'chat'|'none' } | null (not a source card). */
+export function plannedDateOf(card) {
+  if (!card || (card.kind !== 'S' && card.kind !== 'chat')) return null;
+  if (card.kind === 'chat') return card.added ? { text: `a saved chat answer from ${humanDate(card.added)} — not a source`, kind: 'chat' } : { text: 'a saved chat answer — not a source', kind: 'chat' };
+  if (card.stated && card.stated.date) return { text: `${humanDate(card.stated.date)} — stated by the source`, kind: 'stated' };
+  if (card.own && card.own.date) return { text: `${humanDate(card.own.date)} — from the source's own text`, kind: 'text' };
+  if (card.added && card.addedHow === 'ingest') return { text: `no date of its own; added to the person's notes ${humanDate(card.added)}`, kind: 'added' };
+  return { text: 'no date of its own (none recorded)', kind: 'none' };
+}
+/** The line under a page's file header: its date, or its article's date for a key-facts page; '' for an entity or concept page. */
+function plannedDateLine(path, cards, supOf) {
+  const own = cards.get(path);
+  if (own) { const d = plannedDateOf(own); return d ? `[Date: ${d.text}]\n` : ''; }
+  const root = supOf.get(path);
+  const rc = root ? cards.get(root) : null;
+  const d = plannedDateOf(rc);
+  return d ? `[Key facts of the source "${rc.title}" — that source's date: ${d.text}]\n` : '';
+}
+/** By date: the app's order of the chosen sources, numbered, each with its date. */
+export const DATE_ORDER_LIST_HEADER = "- The app's order by date (newest first; a month-only date is placed after the days of its month unless the page was added that month):";
+function dateOrderList(chosen, cards) {
+  const rows = [];
+  for (const c of chosen) {
+    const card = cards.get(c.path);
+    const d = plannedDateOf(card);
+    if (!d || card.kind !== 'S') continue;
+    // a month-only date: say where the app placed it (the day it was added that month, else after the month's days)
+    const own = card.stated && card.stated.date ? card.stated.date : card.own && card.own.date ? card.own.date : null;
+    const placed = own && own.length === 7 && typeof card.sortKey === 'string'
+      ? (/-00$/.test(card.sortKey) ? `; placed after every source with a day in ${humanDate(own).replace(' (month only)', '')}` : `; placed by the day it was added, ${humanDate(card.sortKey)}`)
+      : '';
+    rows.push(`  ${rows.length + 1}. "${card.title}" — ${d.text}${placed} [source: ${c.path}]`);
+  }
+  return rows.length ? `${DATE_ORDER_LIST_HEADER}\n${rows.join('\n')}` : '';
+}
 
 /** A chosen page's card as the answer sees it: no planner id, its path at the end; its key facts named. */
 function plannedCardLine(card, path) {
@@ -1906,10 +1962,17 @@ function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, 
   const planNote = `Plan: ${plan.chosen.length} page${plan.chosen.length === 1 ? '' : 's'} chosen from the cards of ${total} page${total === 1 ? '' : 's'} (${plan.by === 'date' ? 'by date' : 'by relevance'}). `
     + `Loaded ${whole} in full${digestCount ? `, ${digestCount} in part (gaps marked …)` : ''} (${(contentBytes / 1024).toFixed(1)} KB).`
     + (fit.notSentPaths.length ? ` ${fit.notSentPaths.length} chosen page${fit.notSentPaths.length === 1 ? ' was' : 's were'} not sent (no room).` : '');
-  const wikiContext = selected.map(({ page }) => `--- FILE: ${page.path} ---\n${page.content}`).join('\n\n');
+  const supOf = new Map();
+  for (const c of cards.values()) for (const sp of (Array.isArray(c.supplements) ? c.supplements : [])) supOf.set(sp, c.path);
+  const wikiContext = selected.map(({ page }) => `--- FILE: ${page.path} ---\n${plannedDateLine(page.path, cards, supOf)}${page.content}`).join('\n\n');
+  // VALUES THAT DIFFER (fix round R2): found by the code in the text sent, handed to the answer with their pages.
+  const titleOf = (p) => (cards.get(p) ? cards.get(p).title : supOf.get(p) && cards.get(supOf.get(p)) ? `${cards.get(supOf.get(p)).title} (key facts)` : null);
+  const differs = differsBlock(findDiffering(selected.map((x) => x.page), userMessage, { titleOf }));
   const base = `${plannedIntentInstructionsOf(intent)}\n${WIKI_ONLY_CLAUSE}`;
   const withProject = projectBlock ? `${base}\n${PROJECT_CONFLICT_CLAUSE}` : base;
-  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}\n${PLANNED_ANSWER_RULES}` + (plan.by === 'date' ? `\n${DATE_ORDER_INSTRUCTION(typeof plan.today === 'string' ? plan.today : localDateStamp())}` : '');
+  const orderList = plan.by === 'date' ? dateOrderList(plan.chosen, cards) : '';
+  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}\n${PLANNED_ANSWER_RULES}` + (differs ? `\n${DIFFERS_RULE}` : '')
+    + (plan.by === 'date' ? `\n${DATE_ORDER_INSTRUCTION(typeof plan.today === 'string' ? plan.today : localDateStamp())}` + (orderList ? `\n${orderList}` : '') : '');
   const styleDirective = RESPONSE_STYLES[normalizeResponseStyle(responseStyle)].directive;
   const instructions = styleDirective ? `${withPlan}\n\n${styleDirective}` : withPlan;
   const projectSection = projectBlock ? `${projectBlock}\n\n---\n` : '';
@@ -1923,7 +1986,7 @@ ${cardsText}
 ${planNote}
 
 ${wikiContext}
-
+${differs ? `\n${differs}\n` : ''}
 ---
 ${historyText}[New message from user]
 ${userMessage}
@@ -3265,6 +3328,7 @@ async function runPlanner(t, opts) {
     budget: PLAN_CARDS_BUDGET_CHARS,
     readLastTime: readLastTimeOf(t.history),
     score: (page) => scorePage(page, tokens),
+    question: extractAsk(t.userMessage),
   });
   const { prompt, cachePrefixChars } = buildPlannerPrompt(blocks, t.history, t.userMessage, today);
   if (typeof opts.onPlanning === 'function') { try { opts.onPlanning(); } catch { /* a preview */ } }
@@ -3300,7 +3364,7 @@ async function runPlanner(t, opts) {
     // sources a chats-only plan rests on, and the order of a by-date plan.
     else {
       const byPath = new Map(cardsResult.pages.map((p) => [p.path, p]));
-      parsed = completePlan(parsed, cardsResult, { score: (path) => { const pg = byPath.get(path); return pg ? scorePage(pg, tokens) : 0; } });
+      parsed = completePlan(parsed, cardsResult, { score: (path) => { const pg = byPath.get(path); return pg ? scorePage(pg, tokens) : 0; }, question: extractAsk(t.userMessage) });
     }
   }
   const record = {

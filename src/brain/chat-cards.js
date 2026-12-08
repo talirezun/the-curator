@@ -20,9 +20,13 @@
  *   cardBlocks(cardsResult, queryContext, { budget, readLastTime, score })
  *       → { stable, dynamic, shownIds: Map<id, path>, shown: { sources, other }, total }
  *   domainNeedsPlanning(domain)    → the Ask button's `planned` (GET /api/domains/stats).
+ *   textMatches(cardsResult, question) / gapLines(cardsResult) — fix round R2: the pages whose
+ *       TEXT names the question's rare words, and each source's forward-looking line; shown by
+ *       cardBlocks (with `question`) after the cache boundary.
  *
  * Card = { id, path, kind: 'S'|'chat'|'E'|'C', title, stated: { date, how }|null,
  *          own: { date, from, line }|null, dateKind: 'stated'|'text'|'added'|null,
+ *          addedHow: 'ingest'|'other'|null,
  *          sortKey: string, dateLine: string|null, added: string|null,
  *          series: string|null, authors: string[]|null, supplements: string[],
  *          aliases: string[], linkedFrom: string[], first: string,
@@ -442,6 +446,8 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
       const short = `${head} · ${dateShort} · added ${addedAll || '?'}${series ? ` · series: ${series}` : ''}`;
       cards.set(p.path, { id, path: p.path, kind, title: f.title, stated: stated || null, own: own ? { date: own.date, from: own.from, line: own.line } : null,
         dateLine: dateLine || null, dateKind: stated ? 'stated' : own ? 'text' : addedAll ? 'added' : null,
+        // fix round R2: how the page entered the wiki — an INGEST day is near when its source was written; an agent's or a saved chat's day is not
+        addedHow: addedAll ? (ingested ? 'ingest' : 'other') : null,
         sortKey: cardSortKey(ownDate, ownDate || ingested ? addedAll : null), added: addedAll, series, authors,
         supplements: supplements.slice(), aliases: [], first: f.first, sources: 0, linkedFrom: [], full, short });
     } else {
@@ -457,7 +463,7 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
         }
       }
       const short = `[${id}] ${kind} · ${f.title}${n ? ` · ${n}` : ''}`;
-      cards.set(p.path, { id, path: p.path, kind, title: f.title, stated: null, own: null, dateLine: null, dateKind: null, sortKey: '',
+      cards.set(p.path, { id, path: p.path, kind, title: f.title, stated: null, own: null, dateLine: null, dateKind: null, addedHow: null, sortKey: '',
         added, series: null, authors: null, supplements: [], aliases: aliases.slice(), first: '', sources: n,
         linkedFrom: [...from].sort(byCodeUnits), full: short, short });
     }
@@ -552,6 +558,162 @@ export async function domainNeedsPlanning(domain) {
   }
 }
 
+// ── Findability: the question's own words in the pages' TEXT (fix round R2) ──
+// MEASURED (live evaluation, run 2): "what are the latest Claude models I
+// mention?" opened 19 pages and never the two whose Key Facts name the 5.5
+// generation and Fable 5.2 — no card carries a model name from deep in a page.
+// And "what did I say was coming next?" opened 4 pages for a question whose
+// answers sit in the "what's next" lines of half a dozen articles. Two small,
+// deterministic blocks after the cache boundary give the planner what a card
+// cannot: the pages whose TEXT names the question's rare words (with the
+// highest versions of a named family for a "latest / newest" question), and,
+// for a gap question, each source's forward-looking line.
+export const TEXT_MATCH_MAX = 8;
+export const GAP_LINES_MAX = 12;
+export const TEXT_MATCH_HEADER = "[Pages whose text names the question's rare words — the card may not show them]";
+export const GAP_HEADER = '[Pages that say what is planned, coming next, not yet done or not yet written — one line each]';
+const MATCH_NOTE_MAX = 90;
+const RARE_DF_SHARE = 0.03;
+const RARE_DF_MIN = 12;
+const LATEST_RE = /\b(?:latest|newest|most recent|recent|current|last)\b/i;
+const GAP_ASK_RE = /\b(?:haven'?t|have not|never|not yet|yet to|undeveloped|develop|coming next|come next|what'?s next|next|planned|plans?|promised?|future|gaps?|missing|point to|unexplored|undiscovered|hasn'?t happened)\b/i;
+/** A question about what is missing, planned, coming or not yet written. */
+export function isGapAsk(text) { return GAP_ASK_RE.test(String(text || '')); }
+// a line that speaks about what comes next (not a date, not a done fact)
+const GAP_CUE_RE = /\b(?:planned|plans? to|next steps?|roadmap|coming|upcoming|future (?:work|research|step|steps|version|release)|as future|not yet|yet to be|will (?:be|add|ship|come|follow|launch|move|support)|open questions?|research stage|after an? (?:external )?audit|to be (?:built|done|released|tested)|in the works|later step|no date promised|undiscovered|unexplored|research (?:angles?|directions?)|not (?:been )?(?:built|shipped|tested)|possible later)\b/i;
+
+const foldText = (t) => String(t || '').normalize('NFKD').replace(/[̀-ͯ]/g, '');
+const LOWER = new Map();   // path → { content, lower }
+function lowerOf(p) {
+  const hit = LOWER.get(p.path);
+  if (hit && hit.content === p.content) return hit.lower;
+  const lower = foldText(p.content).toLowerCase();
+  if (LOWER.size >= FACTS_MAX) LOWER.clear();
+  LOWER.set(p.path, { content: p.content, lower });
+  return lower;
+}
+const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const QUESTION_STOP = new Set(('i me my mine you your we our the a an and or of in on at to for from by with about what which who whom '
+  + 'when where why how is are was were be been do does did have has had can could would should will may might '
+  + 'that this these those it its as than then so not no yes all any some every each latest newest recent current last first '
+  + 'article articles note notes page pages wiki writing written write wrote mention mentioned say said tell list').split(' '));
+
+/** The question's rare-word candidates: tokens with a digit, proper names (not the first word), ALLCAPS, quoted phrases. */
+export function rareTermsOf(question) {
+  const q = foldText(question);
+  const out = [];
+  for (const m of q.matchAll(/["“']([^"”']{3,60})["”']/g)) out.push({ term: m[1].toLowerCase().trim(), phrase: true });
+  const words = q.split(/[^A-Za-z0-9.+-]+/).filter(Boolean);
+  words.forEach((w, i) => {
+    const t = w.replace(/^[.+-]+|[.+-]+$/g, '');
+    const low = t.toLowerCase();
+    if (!t || low.length < 2 || QUESTION_STOP.has(low)) return;
+    if (/\d/.test(t) || /^[A-Z0-9]{2,}$/.test(t) || (i > 0 && /^[A-Z]/.test(t))) out.push({ term: low, phrase: false });
+  });
+  // a proper name followed by a version in the question ("Claude 5.5") is also a phrase
+  for (let i = 0; i + 1 < words.length; i++) if (/^[A-Z][a-z]+$/.test(words[i]) && /^\d+(?:\.\d+)*$/.test(words[i + 1])) out.push({ term: `${words[i].toLowerCase()} ${words[i + 1]}`, phrase: true });
+  const seen = new Set();
+  return out.filter((x) => (seen.has(x.term) ? false : (seen.add(x.term), true)));
+}
+
+const cmpVersion = (a, b) => {
+  const x = a.split('.').map(Number); const y = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; }
+  return 0;
+};
+
+/**
+ * The cards whose page TEXT names the question's rare words (see above):
+ * [{ card, note }] best first, at most `max`. Rare = in at most 3% of the
+ * domain's pages (≥ 12). For a "latest / newest" question that names a family
+ * ("Claude"), the pages naming that family's HIGHEST versions ("Claude Opus
+ * 5.5", and "Fable 5.2" when the wiki writes "Claude Fable …" elsewhere) rank
+ * first. A folded key-facts page or a namesake shows its card. Pure;
+ * deterministic; each page's folded lower-case text is memoised by content.
+ */
+export function textMatches(cardsResult, question, { max = TEXT_MATCH_MAX } = {}) {
+  const cards = cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map();
+  const folded = cardsResult && cardsResult.foldedInto instanceof Map ? cardsResult.foldedInto : new Map();
+  const pages = (cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).filter((p) => CARD_PATH_RE.test(p.path));
+  const terms = rareTermsOf(question);
+  if (!terms.length || !pages.length) return [];
+  const cardOf = (path) => cards.get(path) || cards.get(folded.get(path));
+  const score = new Map();   // card path → { s, notes: [] }
+  const add = (path, s, note) => {
+    const c = cardOf(path);
+    if (!c) return;
+    const e = score.get(c.path) || { s: 0, notes: [], card: c };
+    e.s += s;
+    if (note && !e.notes.includes(note)) e.notes.push(note);
+    score.set(c.path, e);
+  };
+  const lowers = pages.map((p) => ({ path: p.path, lower: lowerOf(p) }));
+  const rareMax = Math.max(RARE_DF_MIN, Math.floor(pages.length * RARE_DF_SHARE));
+  for (const { term, phrase } of terms) {
+    const re = new RegExp(`(?<![a-z0-9])${escRe(term)}(?![a-z0-9])`, 'i');
+    const hits = lowers.filter((x) => re.test(x.lower));
+    if (!hits.length || (!phrase && hits.length > rareMax)) continue;
+    const w = Math.log(1 + pages.length / hits.length) * (phrase ? 2 : 1);
+    for (const h of hits) add(h.path, w, `"${term}"`);
+  }
+  // "latest / newest <Family>": the family's highest versions first
+  if (LATEST_RE.test(question)) {
+    const names = foldText(question).split(/[^A-Za-z0-9]+/).filter((w, i) => i > 0 && /^[A-Z][a-z]{2,}$/.test(w)).map((w) => w.toLowerCase());
+    for (const fam of names) {
+      if (QUESTION_STOP.has(fam)) continue;
+      // the family's members: "claude opus 4.6" → opus (written after the family name somewhere in the wiki)
+      const members = new Set([fam]);
+      const memberRe = new RegExp(`(?<![a-z0-9])${escRe(fam)}\\s+([a-z]{3,})\\s+\\d+(?:\\.\\d+)?(?![a-z0-9])`, 'g');
+      for (const x of lowers) for (const m of x.lower.matchAll(memberRe)) members.add(m[1]);
+      if (members.size < 2) continue;
+      const verRe = new RegExp(`(?<![a-z0-9-])(${[...members].map(escRe).join('|')})\\s+(\\d+(?:\\.\\d+)?)(?![0-9])(?!\\.\\d)`, 'g');
+      const best = [];
+      for (const x of lowers) {
+        let top = null;
+        for (const m of x.lower.matchAll(verRe)) { if (!top || cmpVersion(m[2], top.v) > 0) top = { v: m[2], name: m[1] }; }
+        if (top) best.push({ path: x.path, ...top });
+      }
+      if (!best.length) continue;
+      const versions = [...new Set(best.map((b) => b.v))].sort((a, b) => cmpVersion(b, a));
+      const topTwo = new Set(versions.slice(0, 2));
+      for (const b of best) if (topTwo.has(b.v)) add(b.path, 100 + (b.v === versions[0] ? 10 : 0), `"${b.name} ${b.v}"`);
+    }
+  }
+  return [...score.values()].filter((e) => e.card.kind === 'S' || e.card.kind === 'chat' || e.card.kind === 'E' || e.card.kind === 'C')
+    .sort((a, b) => b.s - a.s || newestFirst(a.card, b.card))
+    .slice(0, Math.max(0, max))
+    .map((e) => ({ card: e.card, note: clip(`names ${e.notes.slice(0, 3).join(', ')}`, MATCH_NOTE_MAX) }));
+}
+
+/**
+ * For a gap question: each source (or saved chat) with a line that speaks about
+ * what is planned, coming next or not yet done — [{ card, line }], the pages
+ * with the most such lines first, then newest. A key-facts page's line counts
+ * for its article. Pure; deterministic.
+ */
+export function gapLines(cardsResult, { max = GAP_LINES_MAX } = {}) {
+  const cards = cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map();
+  const folded = cardsResult && cardsResult.foldedInto instanceof Map ? cardsResult.foldedInto : new Map();
+  const pages = (cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).filter((p) => p.path.startsWith('summaries/'));
+  const per = new Map();
+  for (const p of pages) {
+    const c = cards.get(p.path) || cards.get(folded.get(p.path));
+    if (!c || (c.kind !== 'S' && c.kind !== 'chat')) continue;
+    const { body } = parseFrontmatter(p.content);
+    for (const l of body.split('\n')) {
+      if (/^\s*#/.test(l) || !GAP_CUE_RE.test(l)) continue;
+      const t = clean(l.replace(/^\s*(?:[-*+]|\d{1,3}[.)])\s+/, ''));
+      if (t.length < 20) continue;
+      const e = per.get(c.path) || { card: c, n: 0, line: null };
+      e.n++;
+      if (!e.line) { const i = t.search(GAP_CUE_RE); const a = Math.max(0, i - 50); e.line = (a > 0 ? '…' : '') + t.slice(a, a + FIRST_MAX) + (t.length > a + FIRST_MAX ? '…' : ''); }
+      per.set(c.path, e);
+    }
+  }
+  return [...per.values()].sort((a, b) => b.n - a.n || newestFirst(a.card, b.card)).slice(0, Math.max(0, max))
+    .map((e) => ({ card: e.card, line: e.line }));
+}
+
 // ── What the planner is shown ────────────────────────────────────────────
 /**
  * Newest first by each card's OWN date (cardSortKey: stated, else a date its
@@ -583,7 +745,7 @@ export const READ_LAST_TIME_LINE = (ids) => `Read last time (the pages the previ
  * `score(page)` is chat.js's keyword scorer over the query context (0 when absent).
  * Every id in either block is in `shownIds`; no other id is valid in a reply.
  */
-export function cardBlocks(cardsResult, queryContext, { budget = PLAN_CARDS_BUDGET_CHARS, readLastTime = new Set(), score = null } = {}) {
+export function cardBlocks(cardsResult, queryContext, { budget = PLAN_CARDS_BUDGET_CHARS, readLastTime = new Set(), score = null, question = null } = {}) {
   const cards = cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map();
   const pageOf = new Map((cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).map((p) => [p.path, p]));
   const scoreOf = typeof score === 'function' ? (c) => { const p = pageOf.get(c.path); return p ? (score(p) || 0) : 0; } : () => 0;
@@ -647,6 +809,21 @@ export function cardBlocks(cardsResult, queryContext, { budget = PLAN_CARDS_BUDG
   const others = [...cards.values()].filter((c) => !isSource(c));
   const tailRoom = cost(MORE_OTHERS_LINE(others.length));
   room -= tailRoom;   // the closing line always fits
+  // fix round R2: the question's rare words in the pages' TEXT; a gap question's forward-looking lines
+  const annotated = (header, rows) => {
+    if (!rows.length || cost(header) > room) return;
+    dyn.push(header); room -= cost(header);
+    for (const r of rows) {
+      const line = `[${r.card.id}] ${r.card.kind} · ${r.card.title} · ${r.note}`;
+      if (cost(line) > room) break;
+      dyn.push(line); room -= cost(line);
+      if (!shownIds.has(r.card.id)) { shownIds.set(r.card.id, r.card.path); if (isSource(r.card)) shown.sources++; else shown.other++; }
+    }
+  };
+  if (typeof question === 'string' && question.trim()) {
+    annotated(TEXT_MATCH_HEADER, textMatches(cardsResult, question));
+    if (isGapAsk(question)) annotated(GAP_HEADER, gapLines(cardsResult).map((g) => ({ card: g.card, note: `"${g.line.replace(/"/g, "'")}"` })));
+  }
   for (const c of sources.filter((x) => !inStable.has(x.path)).map((c) => ({ c, s: scoreOf(c) })).filter((x) => x.s > 0)
     .sort((a, b) => b.s - a.s || byCodeUnits(a.c.path, b.c.path))) take(c.c);
   const scored = others.map((c) => ({ c, s: scoreOf(c) })).filter((x) => x.s > 0)
