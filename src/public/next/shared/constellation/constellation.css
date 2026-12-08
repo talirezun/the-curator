@@ -146,6 +146,10 @@
 }
 /* quieter while an answer is shown, still readable */
 .cst-name.is-quiet { opacity: 0.92; }
+/* THE ANSWER FOCUS (stage.js FOCUS_MS): while an answer is on the map, another
+   domain's name sits at the ONE lowest brightness the canvas uses (FAINT_ALPHA,
+   set on the root as --cst-floor); a keyboard focus on it still shows it whole */
+.cst-name.is-floor { opacity: var(--cst-floor, 0.15); }
 .cst-ring {
   position: absolute; left: 0; top: 0; width: 14px; height: 14px;
   border-radius: var(--radius-full); border: 1px solid var(--cst-ink-3); opacity: 0.45;
