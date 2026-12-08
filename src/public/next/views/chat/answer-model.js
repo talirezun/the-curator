@@ -254,9 +254,11 @@ export function planOf(message) {
     model: typeof p.model === 'string' && p.model ? p.model : null,
     planner: p.planner === 'planning' || p.planner === 'answer' ? p.planner : null,
     firstTry: p.firstTry && typeof p.firstTry === 'object' && !Array.isArray(p.firstTry)
-      ? { asked: typeof p.firstTry.asked === 'string' ? p.firstTry.asked : null, failed: Object.hasOwn(PLAN_FAILED_WORDS, p.firstTry.failed) ? p.firstTry.failed : null } : null,
+      ? { asked: typeof p.firstTry.asked === 'string' ? p.firstTry.asked : null, failed: Object.hasOwn(PLAN_FAILED_WORDS, p.firstTry.failed) ? p.firstTry.failed : null,
+        usage: p.firstTry.usage && typeof p.firstTry.usage === 'object' ? p.firstTry.usage : null } : null,
     dateSelected: p.dateSelected && typeof p.dateSelected === 'object' && Array.isArray(p.dateSelected.paths)
-      ? { kind: p.dateSelected.kind, n: p.dateSelected.n, month: p.dateSelected.month, year: p.dateSelected.year, paths: p.dateSelected.paths.filter((x) => typeof x === 'string') } : null,
+      ? { kind: p.dateSelected.kind, n: p.dateSelected.n, month: p.dateSelected.month, year: p.dateSelected.year, paths: p.dateSelected.paths.filter((x) => typeof x === 'string'),
+        ...(typeof p.dateSelected.topic === 'string' && p.dateSelected.topic ? { topic: p.dateSelected.topic } : {}) } : null,
   };
 }
 
@@ -283,6 +285,12 @@ export function dateSelectedSentence(plan) {
   const d = plan && plan.dateSelected;
   if (!d) return '';
   const n = d.paths.length;
+  // final audit A3: a topic in a period — the sources of that period that name it
+  if (d.topic && (d.kind === 'month' || d.kind === 'year')) {
+    const when = d.kind === 'month' ? monthWords(d.month) : d.year;
+    return n ? 'The app chose the ' + (n === 1 ? 'source' : n + ' sources') + ' dated ' + when + ' whose text names \u201c' + d.topic + '\u201d; any other page was read for context.'
+      : 'The app found no source dated ' + when + ' whose text names \u201c' + d.topic + '\u201d.';
+  }
   const what = d.kind === 'month' && typeof d.month === 'string' ? 'every source dated ' + monthWords(d.month)
     : d.kind === 'year' && typeof d.year === 'string' ? (n === 1 ? 'the source' : 'the ' + n + ' sources') + ' dated ' + d.year
     : (n === 1 ? 'the newest source' : 'the ' + n + ' newest sources');
@@ -462,7 +470,9 @@ export function costWords(o) {
     if (a && b) parts = PLAN_PART_LABEL + ' ' + a + ' · ' + ANSWER_PART_LABEL + ' ' + b;
   }
   if (x.pro && pp && plan.usage) {
-    const u = plan.usage;
+    // final audit B2: the tokens of BOTH tries when the planning model's first try was billed (the cost beside it is their sum)
+    const f = plan.firstTry && plan.firstTry.usage && isCount(plan.firstTry.usage.inputTokens) && isCount(plan.firstTry.usage.outputTokens) ? plan.firstTry.usage : null;
+    const u = f ? { inputTokens: plan.usage.inputTokens + f.inputTokens, outputTokens: plan.usage.outputTokens + f.outputTokens } : plan.usage;
     if (isCount(u.inputTokens) && isCount(u.outputTokens) && (u.inputTokens || u.outputTokens)) {
       planTokens = PLAN_PART_LABEL + ': ' + fmtCount(u.inputTokens) + ' tokens in · ' + fmtCount(u.outputTokens) + ' out';
       if (tokens) answerTokens = ANSWER_PART_LABEL + ': ' + tokens;

@@ -1851,7 +1851,7 @@ export const PLANNING_DEFAULTS = Object.freeze({
   openrouter: 'moonshotai/kimi-k2-0905',
 });
 /** → { provider, model, source: 'picked'|'moved'|'default' } | null (no offerable planning model: the answer model plans). */
-export function planningModelFor(provider, pick = undefined) {
+export function planningModelFor(provider, pick = undefined, defaults = PLANNING_DEFAULTS) {
   if (!isKnownProvider(provider)) return null;
   const p = pick === undefined ? getPlanningModelPick(provider) : pick;
   if (typeof p === 'string' && p) {
@@ -1859,7 +1859,8 @@ export function planningModelFor(provider, pick = undefined) {
     const moved = retiredModelSuccessor(provider, p);
     if (moved) return { provider, model: moved, source: 'moved' };
   }
-  const d = Object.hasOwn(PLANNING_DEFAULTS, provider) ? PLANNING_DEFAULTS[provider] : null;
+  // `defaults`: the table (a suite passes another to prove a default that is not offerable here is never returned)
+  const d = defaults && Object.hasOwn(defaults, provider) ? defaults[provider] : null;
   return d && isOfferableModel(provider, d) ? { provider, model: d, source: 'default' } : null;
 }
 
@@ -1926,6 +1927,8 @@ export function thinkingParamsFor(provider, model, thinking) {
   if (thinking !== 'limited') return null;
   const entry = findOfferableModel(provider, model);
   if (!entry || entry.thinks !== true) return null;
+  // final audit A2: a model whose API refuses turning thinking off gets no parameter (its request is unchanged)
+  if (entry.thinkingOff === false) return null;
   // A table, not `if (provider === …)` chains: a suite locates callProvider's Gemini branch by that literal.
   const LIMITS = { gemini: () => ({ thinkingConfig: { thinkingLevel: 'low' } }), anthropic: () => ({ thinking: { type: 'disabled' } }) };
   return Object.hasOwn(LIMITS, provider) ? LIMITS[provider]() : null;
@@ -2376,6 +2379,14 @@ function defineOfferableModel(provider, spec, opts = {}) {
      */
     jsonRaw: typeof spec.jsonRaw === 'boolean' ? spec.jsonRaw : null,
     /**
+     * Can a request turn this model's thinking OFF (the planner's "limited
+     * thinking", thinkingParamsFor)? `false` = the provider's API lists it as
+     * unsupported (Anthropic `thinking: {type:'disabled'}` on Sonnet 5.5 and
+     * Opus 5.5: docs/model-lifecycle.md) — never sent; `true` / null = sent
+     * where the provider has a parameter (final audit A2, 2026-12-08).
+     */
+    thinkingOff: typeof spec.thinkingOff === 'boolean' ? spec.thinkingOff : null,
+    /**
      * Measured INPUT-side token multiplier against this provider's older
      * tokenizer, on real Curator prose. 1.0 = no premium. It is deliberately NOT
      * applied to `output` anywhere: the 1.329x figure was measured on prompt
@@ -2746,6 +2757,8 @@ export const OFFERABLE_MODELS = Object.freeze({
       // Adaptive thinking (the API lists `disabled` as unsupported): measured on
       // 7 of 15 multi-phase calls, 0 of 4 single-pass ingests, 0 of 3 chat answers.
       thinks: true,
+      // …so the planner's limited thinking sends no `thinking` field to it (final audit A2)
+      thinkingOff: false,
       // 19/19 ingest responses parsed as bare JSON (4 single-pass, 15 multi-phase).
       jsonRaw: true,
       // Same newer tokenizer as Sonnet 5 (the page: "Claude 4.7 and later").
@@ -2786,6 +2799,8 @@ export const OFFERABLE_MODELS = Object.freeze({
       // Adaptive thinking (`disabled` unsupported): 2 of 2 single-pass ingests,
       // 0 of 8 multi-phase calls.
       thinks: true,
+      // …so the planner's limited thinking sends no `thinking` field to it (final audit A2)
+      thinkingOff: false,
       // 10/10 bare JSON.
       jsonRaw: true,
       tokenizerFactor: 1.329,
