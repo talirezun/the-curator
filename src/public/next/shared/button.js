@@ -173,7 +173,12 @@ export function button(o) {
   const cls = face + (size === 'sm' ? ' btn-xs' : '') + ' kit-btn' + (paid ? ' kit-btn-paid' : '');
   return '<button type="button" class="btn ' + cls + '"' + id + ' data-kit-btn="' + kind + '" data-kit-size="' + size + '"' +
     (paid ? ' data-kit-cost="' + escapeHtml(cost) + '"' : '') +
-    (opts.disabled === true ? ' disabled aria-disabled="true"' : '') + attrsHtml(opts.attrs) + '>' +
+    (opts.disabled === true ? ' disabled aria-disabled="true"' : '') +
+    // 2026-12-08: a hover/focus description for a paid button that prices more
+    // than one call (Ask: "includes choosing the pages"). The same words go in
+    // `aria-description` so a keyboard or screen-reader user has them too.
+    (str(opts.title) ? ' title="' + escapeHtml(str(opts.title)) + '" aria-description="' + escapeHtml(str(opts.title)) + '"' : '') +
+    attrsHtml(opts.attrs) + '>' +
     (paid
       ? '<span class="kit-btn-label">' + lead + '<span>' + escapeHtml(label) + '</span></span><span class="kit-btn-cost">' + escapeHtml(cost) + '</span>'
       : lead + '<span>' + escapeHtml(label) + '</span>') +

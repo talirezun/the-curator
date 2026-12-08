@@ -57,7 +57,12 @@ export const TYPICAL_ANSWER_RANGE = Object.freeze({
  *          own prompt falls in). No rate is read off the entry here: a tiered
  *          model priced at a flat rate is the defect CLAUDE.md names.
  */
-export function typicalAnswerRange(entry, price) {
+export function typicalAnswerRange(entry, price, plan) {
+  // plan, then read: `plan` = { planned, provider } prices choosing the pages too
+  if (plan && plan.planned === true) return twoStepAnswerRange(entry, price, plan);
+  return oneStepAnswerRange(entry, price);
+}
+function oneStepAnswerRange(entry, price) {
   if (!entry || typeof entry !== 'object') return null;
   if (entry.free === true) return 'free';
   if (typeof price !== 'function') return null;
@@ -70,6 +75,59 @@ export function typicalAnswerRange(entry, price) {
   if (low === null || high === null) return null;
   return { low: Math.min(low, high), high: Math.max(low, high) };
 }
+
+/**
+ * STEP 1 OF "PLAN, THEN READ" (2026-12-08, DESIGN §4): on a wiki too big to
+ * read whole, an Ask first makes ONE AI call that chooses the pages to read
+ * from a short card for each page, then a second call reads them and answers.
+ * The button's price is both calls: each END of each step priced SEPARATELY
+ * by the app's per-call tier-aware pricer (never added as tokens first — a
+ * tiered model is priced per call), then the two ends summed.
+ *
+ *   low   a small card list, a short question           1,500 in · 150 out
+ *   high  40,000 characters of cards + 6,000 of history 17,000 in · 2,000 out
+ *         (on Anthropic the stable card block is WRITTEN to the cache at
+ *         the 1.25x rate: 10,200 in + 6,800 cache write — `highCached`)
+ * These are stated assumptions, not a measurement of the user's wiki.
+ */
+export const TYPICAL_PLAN_RANGE = Object.freeze({
+  low: Object.freeze({ inputTokens: 1500, outputTokens: 150, cachedReadTokens: 0, cacheWriteTokens: 0 }),
+  high: Object.freeze({ inputTokens: 17000, outputTokens: 2000, cachedReadTokens: 0, cacheWriteTokens: 0 }),
+  highCached: Object.freeze({ inputTokens: 10200, outputTokens: 2000, cachedReadTokens: 0, cacheWriteTokens: 6800 }),
+});
+
+/**
+ * What the NEXT Ask costs as a range. `planned` (the domain's `planned` flag
+ * from /api/domains/stats: true = an unpinned ask makes two priced calls) →
+ * choosing the pages + the answer; otherwise the one-call range, unchanged.
+ * `provider` is the model's provider ('anthropic' prices the stable card
+ * block at the cache-write rate).  { low, high } | 'free' | null.
+ */
+export function twoStepAnswerRange(entry, price, o) {
+  const answer = oneStepAnswerRange(entry, price);
+  if (!o || o.planned !== true) return answer;
+  if (answer === null || answer === 'free') return answer;
+  const one = (u) => {
+    const v = price({ inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedReadTokens: u.cachedReadTokens, cacheWriteTokens: u.cacheWriteTokens });
+    return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
+  };
+  const planLow = one(TYPICAL_PLAN_RANGE.low);
+  const planHigh = one(o.provider === 'anthropic' ? TYPICAL_PLAN_RANGE.highCached : TYPICAL_PLAN_RANGE.high);
+  if (planLow === null || planHigh === null) return null;
+  const low = answer.low + Math.min(planLow, planHigh);
+  const high = answer.high + Math.max(planLow, planHigh);
+  // `note` rides on the range so the button can say it prices two calls
+  return { low: Math.min(low, high), high: Math.max(low, high), note: PLAN_WORDS.priceNote };
+}
+
+/** The words of "plan, then read" (one place, so the button, the thread and the drawer agree). */
+export const PLAN_WORDS = Object.freeze({
+  choosing: 'Choosing pages…',
+  /** the Ask button's tooltip and accessible description when it prices two calls */
+  priceNote: 'The price includes choosing the pages to read (one AI call) and then the answer (a second).',
+  planCost: 'choosing pages',
+  answerCost: 'answer',
+});
 
 /** "about $0.0005–$0.002 an answer" (one figure when both ends read alike). */
 export function typicalRangeText(range) {

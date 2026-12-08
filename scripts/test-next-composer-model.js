@@ -204,6 +204,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 import { progressRingHtml } from '../src/public/next/shared/progress-ring.js';
 // v4.5.0 (CONTRACT-chat-v4): the answer's foot line, drawn by the kit page.
 import * as CHATPAGE from '../src/public/next/views/chat/page.js';
+import { loadAnswerModules } from './test-helpers/answer-modules.js';
+const { AM: ANSWER_MODEL } = await loadAnswerModules();
 
 const ROOT = path.join(__dirname, '..');
 const CHAT_PATH = path.join(ROOT, 'src/public/next/views/chat.js');
@@ -352,7 +354,9 @@ const FN_NAMES = [
 const INJECTED = ['escapeHtml', 'formatUsdHonest', 'formatModelSummary', 'icon', 'formatDurationMs',
   'openBrowseDialog', 'selectChatModel', 'modelRowBodyHtml', 'modelMenuFootHtml', 'providerWord',
   // v4.5.0: the REAL kit foot line (views/chat/page.js), which answerMetaHtml draws.
-  'answerFootHtml'];
+  'answerFootHtml',
+  // plan, then read: answerMetaHtml says an answer's two costs (answer-model.js costWords)
+  'costWords'];
 
 /**
  * The shell's `icon()`, reproduced as an inert stub.
@@ -434,7 +438,7 @@ const sandbox = new Function(
   '__setThread(t) { state.thread = t; }, ' +
   '__setChatState(o) { Object.assign(state, o); }, ' + FN_NAMES.join(', ') + ' };'
 )(escapeHtmlStub, formatUsdHonest, formatModelSummary, iconStub, formatDurationMs,
-  () => {}, () => {}, modelRowBodyHtml, modelMenuFootHtml, providerWord, CHATPAGE.answerFootHtml);
+  () => {}, () => {}, modelRowBodyHtml, modelMenuFootHtml, providerWord, CHATPAGE.answerFootHtml, ANSWER_MODEL.costWords);
 
 const {
   WORKING_SET_COLLAPSE_ABOVE, MAX_RECENTS, MAX_STARRED,

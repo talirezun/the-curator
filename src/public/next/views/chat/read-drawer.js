@@ -98,9 +98,10 @@ export function openAnswerReadDrawer(o) {
     const body = root.querySelector('[data-kit-drawer]') || root;
     body.querySelectorAll('[data-kit-row-open]').forEach((btn) => {
       const key = btn.getAttribute('data-kit-row-open') || '';
-      const mm = /^rd-(lo|nq)-(\d+)$/.exec(key);
+      const mm = /^rd-(lo|nq|pl)-(\d+)$/.exec(key);
       if (!mm) return;
-      const list = mm[1] === 'lo' ? (model.leftOut ? model.leftOut.rows : []) : model.notQuoted;
+      const list = mm[1] === 'lo' ? (model.leftOut ? model.leftOut.rows : [])
+        : (mm[1] === 'pl' ? (model.howChosen ? model.howChosen.rows : []) : model.notQuoted);
       const r = list[Number(mm[2])];
       if (!r) return;
       btn.addEventListener('click', (e) => {
