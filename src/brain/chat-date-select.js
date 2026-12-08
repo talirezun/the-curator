@@ -1,0 +1,163 @@
+/**
+ * src/brain/chat-date-select.js — THE CODE PICKS THE DATES (fix round R3,
+ * owner decision 2026-12-08: "code picks dates + smart planner").
+ * PURE — no file, no network, no model; never writes stdout.
+ *
+ * WHY. Live run 3 (31 questions on the owner's 3,500-page domain): the card
+ * order of "my latest five articles" was RIGHT — the five newest by their own
+ * dates were the first five source cards, unchanged from run 2 — and the
+ * Lite planner still left the fifth out on 3 of 3 runs and took an October
+ * paper instead (its card "dated 2026-10" read as firmer than the fifth's
+ * "no date of its own · added 30 Oct"). The order was the code's; the CHOICE
+ * was the model's. Now, for a question about the person's own newest writing
+ * or their writing in a month or a year, the code also CHOOSES: the top N
+ * source cards by their own best date (cardSortKey: stated → dated from its
+ * own text → the day it was ingested), their Key Facts companions with them.
+ * Those pages are always sent; the planner may add context pages, never
+ * remove one; the answer is told the code's order and dates.
+ *
+ *   dateAskOf(question) → null | { kind: 'latest', n, order, chats, drafts }
+ *                              | { kind: 'month', month: 'YYYY-MM', order, chats, drafts }
+ *                              | { kind: 'year', year: 'YYYY', order, chats, drafts }
+ *       `today` (YYYY-MM-DD) places "in October" in the latest October on or
+ *       before it. CAREFUL DETECTION: the question must ask for the person's
+ *       OWN writing ("my articles", "I wrote", "did I publish") — the near
+ *       misses of the retired recent intent (DATE_ASK_NEGATIVES in
+ *       scripts/test-plan-r3.js, the audit's list included) never match.
+ *   looseDateAskOf(question, today) → the same shape, for a question the
+ *       PLANNER marked "by":"date" that the careful rules did not read: a time
+ *       word (latest / newest / most recent / last N / a month / this year)
+ *       is enough there, because the planner already judged it a date
+ *       question. Null without one.
+ *   selectByDate(cardsResult, ask) → { paths: [card paths, the code's order],
+ *       total: how many sources matched, capped: matched − kept }
+ *       Saved chats are left out unless the question names a chat or a
+ *       conversation; a DRAFT / NOT POSTED source unless it names a draft.
+ *       A card with no date at all (an agent wrote it and it states none)
+ *       never enters a date selection.
+ */
+import { newestFirst } from './chat-cards.js';
+
+export const DATE_SELECT_DEFAULT_N = 5;
+export const DATE_SELECT_MAX = 20;
+
+const NUM_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20, few: 3, couple: 2 };
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const MONTH_RE_SRC = '(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)';
+
+const TIME = '(?:latest|newest|most\\s+recent(?:ly\\s+(?:added|ingested|written|published))?|recent(?:ly\\s+(?:added|ingested|written|published))?|last|newly\\s+added)';
+// The person's writing. A STRONG noun names a piece of writing and nothing else;
+// a WEAK one (notes, papers, pages) doubles as an ordinary noun and counts only after "my / our".
+const STRONG = '(?:articles?|essays?|posts?|pieces?(?:\\s+of\\s+writing)?|writing|writings|blog\\s+posts?|newsletters?|columns?|papers?\\s+i\\s+wrote)';
+const NOUN = '(?:articles?|essays?|posts?|pieces?(?:\\s+of\\s+writing)?|writing|writings|blog\\s+posts?|newsletters?|columns?|notes?|papers?|summar(?:y|ies)|sources?|ingests?|uploads?)';
+const COUNT = '(?:\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty)';
+const NOT_OF = '\\b(?!\\s+of\\b)';
+const VERB = '(?:write|wrote|written|publish|published|post|posted|add|added|ingest|ingested|upload|uploaded|put\\s+out|release|released)';
+
+// "my latest five articles", "my 3 most recent notes", "our newest posts"
+const RE_OWN = new RegExp(`\\b(?:my|our)\\s+(?:${COUNT}\\s+)?${TIME}\\s+(?:${COUNT}\\s+)?${NOUN}${NOT_OF}`);
+// "the last article I wrote", "the newest posts we published"
+const RE_I_VERB = new RegExp(`\\b${TIME}\\s+(?:${COUNT}\\s+)?${NOUN}\\s+(?:(?:that|which)\\s+)?(?:i|we)\\s+(?:have\\s+|'ve\\s+|had\\s+)?${VERB}\\b`);
+// "last 5 articles", "the 3 most recent essays" — a count with a STRONG noun
+const RE_COUNT = new RegExp(`\\b${COUNT}\\s+${TIME}\\s+(?:(?:my|our)\\s+)?${STRONG}${NOT_OF}|\\b${TIME}\\s+${COUNT}\\s+${STRONG}${NOT_OF}`);
+// "list / show / give me the latest articles" (a STRONG noun; the ask opens with the command)
+const RE_COMMAND = new RegExp(`^(?:(?:can|could|would|will)\\s+you\\s+)?(?:please\\s+)?(?:list|show|give|get|fetch|find|check|which\\s+are|what\\s+are)\\b(?:\\s+[\\w']+){0,5}?\\s+${TIME}\\s+(?:${COUNT}\\s+)?${STRONG}${NOT_OF}`);
+// "what did I write in October", "what have I published this year", "what did I post in November 2026"
+const RE_DID_I_WHEN = new RegExp(`\\bwhat\\s+(?:did|have|had)\\s+(?:i|we)\\s+(?:been\\s+)?${VERB}\\b`);
+// "my articles from October", "my writing in November", "articles I wrote in October", "October's articles"
+// (a STRONG noun only: "what did my notes say in October" is a question about a topic, not a list)
+const RE_OWN_NOUN = new RegExp(`\\b(?:my|our)\\s+(?:${COUNT}\\s+)?${STRONG}\\b|\\b${NOUN}\\s+(?:(?:that|which)\\s+)?(?:i|we)\\s+(?:have\\s+|'ve\\s+)?${VERB}\\b`);
+
+const norm = (q) => String(q || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' ').trim();
+
+/** N from the ask: the count beside the time word or the noun; a singular noun without one → 1; else 5. */
+export function dateCountOf(q) {
+  const lc = norm(q);
+  const m = lc.match(new RegExp(`\\b${TIME}\\s+(${COUNT}|few|couple)\\b`))
+    || lc.match(new RegExp(`\\b(${COUNT}|few|couple)\\s+(?:${TIME}\\s+)?(?:(?:my|the|our)\\s+)?${NOUN}\\b`));
+  if (m) {
+    const raw = m[1];
+    const n = /^\d+$/.test(raw) ? Number(raw) : NUM_WORDS[raw];
+    if (n >= 1) return Math.min(n, DATE_SELECT_MAX);
+  }
+  const noun = lc.match(new RegExp(`\\b${TIME}\\s+(${NOUN})\\b`));
+  if (noun && !/s$|writings$|writing$/.test(noun[1]) && !/^(?:notes|papers)$/.test(noun[1])) return 1;
+  return DATE_SELECT_DEFAULT_N;
+}
+
+/** 'YYYY-MM' for a month named in the ask (with a year, else the latest such month on or before today), or null. */
+function monthOf(lc, today) {
+  const re = new RegExp(`\\b(?:in|from|during|of|for|since)\\s+(?:the\\s+month\\s+of\\s+)?${MONTH_RE_SRC}\\b(?:\\s+(\\d{4}))?|\\b${MONTH_RE_SRC}(?:\\s+(\\d{4}))?'s\\b`);
+  const m = lc.match(re);
+  if (!m) return null;
+  const name = m[1] || m[3];
+  const yearText = m[2] || m[4];
+  const idx = MONTHS.findIndex((x) => x.startsWith(name.slice(0, 3)));
+  if (idx < 0) return null;
+  const t = /^(\d{4})-(\d{2})/.exec(String(today || ''));
+  let year = yearText ? Number(yearText) : (t ? Number(t[1]) : null);
+  if (!year) return null;
+  if (!yearText && t && idx + 1 > Number(t[2])) year -= 1;   // "in October" asked in March → last year's
+  return `${year}-${String(idx + 1).padStart(2, '0')}`;
+}
+function yearOf(lc, today) {
+  const t = /^(\d{4})/.exec(String(today || ''));
+  if (/\bthis\s+year\b/.test(lc)) return t ? t[1] : null;
+  if (/\blast\s+year\b/.test(lc)) return t ? String(Number(t[1]) - 1) : null;
+  const m = lc.match(/\b(?:in|during|from|for|of)\s+(20\d{2}|19\d{2})\b/);
+  return m ? m[1] : null;
+}
+const orderOf = (lc) => (/\b(?:oldest|earliest)\s+(?:first|to\s+(?:the\s+)?newest)\b|\bin\s+(?:the\s+)?order\s+(?:i|we)\s+(?:wrote|published)\b|\bchronological(?:ly)?\b/.test(lc) ? 'oldest' : 'newest');
+const flagsOf = (lc) => ({ chats: /\b(?:chats?|conversations?|saved\s+answers?)\b/.test(lc), drafts: /\bdrafts?\b|\bunpublished\b|\bnot\s+posted\b/.test(lc) });
+
+/** The careful reading (see the header). */
+export function dateAskOf(question, today) {
+  const lc = norm(question);
+  if (!lc) return null;
+  const own = RE_OWN.test(lc) || RE_I_VERB.test(lc) || RE_COUNT.test(lc) || RE_COMMAND.test(lc);
+  const ownWriting = RE_DID_I_WHEN.test(lc) || RE_OWN_NOUN.test(lc);
+  const month = monthOf(lc, today);
+  if (month && ownWriting) return { kind: 'month', month, order: orderOf(lc), ...flagsOf(lc) };
+  const year = yearOf(lc, today);
+  if (year && ownWriting && !own) return { kind: 'year', year, order: orderOf(lc), ...flagsOf(lc) };
+  if (own) return { kind: 'latest', n: dateCountOf(lc), order: orderOf(lc), ...flagsOf(lc) };
+  return null;
+}
+
+/** The loose reading, for a plan the PLANNER marked by date (see the header). */
+export function looseDateAskOf(question, today) {
+  const strict = dateAskOf(question, today);
+  if (strict) return strict;
+  const lc = norm(question);
+  const month = monthOf(lc, today);
+  if (month) return { kind: 'month', month, order: orderOf(lc), ...flagsOf(lc) };
+  const year = yearOf(lc, today);
+  if (year) return { kind: 'year', year, order: orderOf(lc), ...flagsOf(lc) };
+  if (new RegExp(`\\b${TIME}\\b`).test(lc)) return { kind: 'latest', n: dateCountOf(lc), order: orderOf(lc), ...flagsOf(lc) };
+  return null;
+}
+
+const DRAFT_RE = /\bdraft\b|\bnot\s+posted\b|\bunpublished\b/i;
+/** The date a card is SELECTED by: its own date (stated, else from its text), else the day it was ingested. */
+export function selectDateOf(card) {
+  if (!card) return null;
+  const own = card.stated && card.stated.date ? card.stated.date : card.own && card.own.date ? card.own.date : null;
+  if (own) return own;
+  return card.added && card.addedHow === 'ingest' ? card.added : null;
+}
+
+/** The code's selection (see the header). Pure; deterministic (ties by path, code units). */
+export function selectByDate(cardsResult, ask) {
+  const cards = cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map();
+  if (!ask) return { paths: [], total: 0, capped: 0 };
+  const pool = [...cards.values()].filter((c) => (c.kind === 'S' || (ask.chats && c.kind === 'chat'))
+    && (ask.drafts || !DRAFT_RE.test(c.title || ''))
+    && typeof c.sortKey === 'string' && c.sortKey && selectDateOf(c));
+  pool.sort(newestFirst);
+  let hits;
+  if (ask.kind === 'month') hits = pool.filter((c) => selectDateOf(c).slice(0, 7) === ask.month);
+  else if (ask.kind === 'year') hits = pool.filter((c) => selectDateOf(c).slice(0, 4) === ask.year);
+  else hits = pool.slice(0, Math.max(1, Math.min(ask.n || DATE_SELECT_DEFAULT_N, DATE_SELECT_MAX)));
+  const kept = hits.slice(0, DATE_SELECT_MAX);
+  return { paths: kept.map((c) => c.path), total: hits.length, capped: hits.length - kept.length };
+}

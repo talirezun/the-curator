@@ -1349,7 +1349,11 @@ console.log('\n=== 6b. INVARIANT: every mutating route in these four files is gu
     // below on /ui-state's and /background-mode's axis: no write path reads it.
     // 24 -> 25: POST /constellation (2026-12-05) — the map beside Ask's
     // setting. Exempted below on /ui-detail's axis.
-    expectedMutatingCount: 25,
+    // 25 -> 26: POST /api-keys/planning-model (fix round R3, 2026-12-08) — Pro's
+    // pick of the model that chooses Ask's pages on a provider. It carries
+    // guardConcurrent('change the planning model') and needs no exemption; the
+    // bump IS the human look.
+    expectedMutatingCount: 26,
     guardClasses: [{
       name: 'concurrency',
       // /update guards itself with a direct hasActiveWrites() check (it also

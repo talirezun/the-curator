@@ -85,15 +85,23 @@ function oneStepAnswerRange(entry, price) {
  * tiered model is priced per call), then the two ends summed.
  *
  *   low   a small card list, a short question           1,500 in · 150 out
- *   high  40,000 characters of cards + 6,000 of history 17,000 in · 2,000 out
+ *   high  40,000 characters of cards + 6,000 of history 17,000 in · 2,500 out
  *         (on Anthropic the stable card block is WRITTEN to the cache at
  *         the 1.25x rate: 10,200 in + 6,800 cache write — `highCached`)
+ * Fix round R3: step 1 runs on the PLANNING model (gemini-3.7-flash on Gemini,
+ * claude-haiku-5-5 on Anthropic …, Settings › AI model), with its thinking
+ * LIMITED (thinkingLevel low / no extended thinking). Output, high end: R2
+ * measured an UNLIMITED thinking planner at ~4,500 output tokens; limited, the
+ * reply (≤ 20 ids with a short why, ≈ 500 tokens) plus the Flash family's
+ * measured 915–1,066 hidden reasoning tokens on a large JSON prompt is about
+ * 1,600 — 2,500 is that with a margin. A stated assumption until the live run
+ * measures the limited planner, then replaced by its figure.
  * These are stated assumptions, not a measurement of the user's wiki.
  */
 export const TYPICAL_PLAN_RANGE = Object.freeze({
   low: Object.freeze({ inputTokens: 1500, outputTokens: 150, cachedReadTokens: 0, cacheWriteTokens: 0 }),
-  high: Object.freeze({ inputTokens: 17000, outputTokens: 2000, cachedReadTokens: 0, cacheWriteTokens: 0 }),
-  highCached: Object.freeze({ inputTokens: 10200, outputTokens: 2000, cachedReadTokens: 0, cacheWriteTokens: 6800 }),
+  high: Object.freeze({ inputTokens: 17000, outputTokens: 2500, cachedReadTokens: 0, cacheWriteTokens: 0 }),
+  highCached: Object.freeze({ inputTokens: 10200, outputTokens: 2500, cachedReadTokens: 0, cacheWriteTokens: 6800 }),
 });
 
 /**
@@ -102,20 +110,30 @@ export const TYPICAL_PLAN_RANGE = Object.freeze({
  * choosing the pages + the answer; otherwise the one-call range, unchanged.
  * `provider` is the model's provider ('anthropic' prices the stable card
  * block at the cache-write rate).  { low, high } | 'free' | null.
+ * Fix round R3: `planPrice` (with `planEntry`) prices step 1 on the PLANNING
+ * model — the app's own tier-aware pricer for THAT model; absent (a server
+ * without `planning`, or no planning model) step 1 is priced on the answer's
+ * model, as before. A free planning model adds nothing.
  */
 export function twoStepAnswerRange(entry, price, o) {
   const answer = oneStepAnswerRange(entry, price);
   if (!o || o.planned !== true) return answer;
-  if (answer === null || answer === 'free') return answer;
+  if (answer === null) return answer;
+  const planPrice = typeof o.planPrice === 'function' ? o.planPrice : price;
+  const planFree = typeof o.planPrice === 'function' ? !!(o.planEntry && o.planEntry.free === true) : answer === 'free';
+  if (answer === 'free' && planFree) return 'free';
   const one = (u) => {
-    const v = price({ inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedReadTokens: u.cachedReadTokens, cacheWriteTokens: u.cacheWriteTokens });
+    if (planFree) return 0;
+    const v = planPrice({ inputTokens: u.inputTokens, outputTokens: u.outputTokens, cachedReadTokens: u.cachedReadTokens, cacheWriteTokens: u.cacheWriteTokens });
     return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null;
   };
   const planLow = one(TYPICAL_PLAN_RANGE.low);
   const planHigh = one(o.provider === 'anthropic' ? TYPICAL_PLAN_RANGE.highCached : TYPICAL_PLAN_RANGE.high);
   if (planLow === null || planHigh === null) return null;
-  const low = answer.low + Math.min(planLow, planHigh);
-  const high = answer.high + Math.max(planLow, planHigh);
+  const aLow = answer === 'free' ? 0 : answer.low;
+  const aHigh = answer === 'free' ? 0 : answer.high;
+  const low = aLow + Math.min(planLow, planHigh);
+  const high = aHigh + Math.max(planLow, planHigh);
   // `note` rides on the range so the button can say it prices two calls
   return { low: Math.min(low, high), high: Math.max(low, high), note: PLAN_WORDS.priceNote };
 }
@@ -126,6 +144,8 @@ export const PLAN_WORDS = Object.freeze({
   /** the Ask button's tooltip and accessible description when it prices two calls */
   priceNote: 'The price includes choosing the pages to read (one AI call) and then the answer (a second).',
   planCost: 'choosing pages',
+  /** the quiet line under an answer on a LIGHT model (fix round R3; Simple and Pro) */
+  lightLine: 'Answers are more accurate with a stronger model — choose one in Settings',
   answerCost: 'answer',
 });
 

@@ -60,6 +60,7 @@ export function readDrawerContent(o, st) {
   const model = readDrawerModel({
     message: x.message, readList: x.readList, sources, titleOf: x.titleOf, pro: !!x.pro,
     costText: x.costText, modelLabel: x.modelLabel, elapsedMs: x.elapsedMs,
+    modelLabelOf: x.modelLabelOf,
   });
   // The ⓘ says what the AI was given and why a page can be left out (G
   // writes the 'ask.read' explainer; until it exists the drawer has no ⓘ).

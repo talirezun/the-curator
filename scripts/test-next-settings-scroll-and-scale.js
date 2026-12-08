@@ -704,8 +704,9 @@ ok(!/appearance:/.test(lbCss),
 // control gets added beside the shared one with nothing noticing. The
 // render->mount pairing below is what makes the number mean something.
 const rendered = settingsSrc.match(/renderListboxHtml\(/g) || [];
-ok(rendered.length === 5,
-  'five pickers (default domain, per-provider sort, build model, browse provider, ' +
+// fix round R3: 5 → 6 (the planning model, Settings › Chat in Pro)
+ok(rendered.length === 6,
+  'six pickers (default domain, per-provider sort, build model, planning model, browse provider, ' +
   'browse sort) render the shared component (' + rendered.length + ' found)');
 ok(/import \{[^}]*renderListboxHtml[^}]*\} from '\.\.\/shared\/listbox\.js'/.test(settingsSrc),
   'from next/shared/listbox.js — not a local copy of it');
@@ -722,8 +723,8 @@ const wireSrc = extractFunction(settingsSrc, 'wireGlobalListeners', 'views/setti
 ok(/for \(const cfg of pendingListboxes\) mountListbox\(cfg\)/.test(wireSrc),
   'and wireGlobalListeners hydrates from the same objects');
 const pushes = (settingsSrc.match(/pendingListboxes\.push\(/g) || []).length;
-ok(pushes === 5,
-  `exactly five pushes — one per control, so none is rendered without being mounted (${pushes} found)`);
+ok(pushes === 6,
+  `exactly six pushes — one per control, so none is rendered without being mounted (${pushes} found)`);
 // THE PAIRING IS THE POINT, not either number on its own: a control rendered
 // without a push is dead markup, and a push without markup mounts onto nothing.
 ok(pushes === rendered.length,

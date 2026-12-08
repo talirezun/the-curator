@@ -232,7 +232,9 @@ section('§6 end to end: the done frame, the disk; the planner\'s unreadable rep
     const before = H.calls.length;
     const s = await H.sse('zzbig', { message: notableQ.q });
     const done = s.frames.find((f) => f.type === 'done');
-    ok(H.calls.length === before + 2, '★ two provider calls: the planner (its reply unreadable), then the answer', H.calls.length - before);
+    // fix round R3: the planning model's reply is unreadable, the answer's model plans once more (unreadable too), then the answer
+    // (retired pin: "two provider calls: the planner (its reply unreadable), then the answer")
+    ok(H.calls.length === before + 3, '★ three provider calls: the planning model and the answer\'s model (both replies unreadable), then the answer', H.calls.length - before);
     ok(done && done.read && done.read.plan && done.read.plan.how === 'fallback' && done.read.plan.failed === 'bad-reply', 'the record says the keyword retrieval answered, and why', done && JSON.stringify(done.read && done.read.plan));
     ok(done && done.read && done.read.leftOut.length > 0 && done.read.leftOutCount >= done.read.leftOut.length, '★ done carries read.leftOut / leftOutCount', done && JSON.stringify(done.read));
     const readFrame = s.frames.find((f) => f.type === 'read');

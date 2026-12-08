@@ -6,7 +6,7 @@ import { promisify } from 'util';
 import path from 'path';
 import { getConfigFileStatus, setAsideDamagedConfig } from '../brain/config.js';
 import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from '../brain/sharedbrain-config.js';
-import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getGithubReadTokenStatus, setGithubReadToken, clearGithubReadToken, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getConstellationSettings, setConstellationSettings, validateConstellationPatch } from '../brain/config.js';
+import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getGithubReadTokenStatus, setGithubReadToken, clearGithubReadToken, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getConstellationSettings, setConstellationSettings, validateConstellationPatch, getPlanningModelPick, setPlanningModelPick } from '../brain/config.js';
 import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 // v3.65.2 — the GitHub read-only token's TEST route. The read client is the
 // one implementation of GET-only GitHub plumbing (v3.63.0); this route reuses
@@ -1977,6 +1977,20 @@ router.get('/api-keys', (_req, res) => {
     // forward before it resolves it. Not key-gated: it names no offer, only a
     // mapping between ids the app no longer offers and ones it does.
     retiredModels: retiredModelMap(),
+    // Fix round R3 (2026-12-08), ADDITIVE: the PLANNING model per keyed
+    // provider — the model Ask's step 1 ("choosing pages") runs on when the
+    // answer is on that provider (llm.js planningModelFor): { model, source:
+    // 'picked'|'moved'|'default', picked: the stored Pro pick or null } | null.
+    // Key-gated like `selectedModels`. The browser prices the Ask button's
+    // first step on THIS model and Settings says which model chooses pages.
+    planning: {
+      gemini:     keys.geminiApiKey     ? planningFacts('gemini')     : null,
+      anthropic:  keys.anthropicApiKey  ? planningFacts('anthropic')  : null,
+      openrouter: keys.openrouterApiKey ? planningFacts('openrouter') : null,
+    },
+    // Fix round R3, ADDITIVE: the LIGHT answer tier (llm.js LIGHT_ANSWER_MODELS),
+    // so an answer on one of them carries "For more detail, choose a stronger model".
+    lightModels: Array.isArray(llmModule.LIGHT_ANSWER_MODELS) ? llmModule.LIGHT_ANSWER_MODELS.slice() : [],
     offerable: {
       gemini:     keys.geminiApiKey     ? withMeasurement('gemini')     : [],
       anthropic:  keys.anthropicApiKey  ? withMeasurement('anthropic')  : [],
@@ -2787,6 +2801,40 @@ router.post('/api-keys/model', guardConcurrent('change the AI model'), (req, res
  * route can change the provider AND the model mid-ingest, so unguarded it could
  * plan an outline on one provider and write Phase-2 batches on another.
  */
+/** The planning model of one provider, for the GET payload (fix round R3). */
+function planningFacts(provider) {
+  try {
+    const r = typeof llmModule.planningModelFor === 'function' ? llmModule.planningModelFor(provider) : null;
+    return r ? { model: r.model, source: r.source, picked: getPlanningModelPick(provider) } : null;
+  } catch { return null; }
+}
+
+/**
+ * POST /api/config/api-keys/planning-model { provider, model } — Pro's pick of
+ * the model that chooses Ask's pages on that provider (fix round R3). Absent /
+ * empty / null clears it (back to the provider's planning default). Same gates
+ * as the chat lane: a key saved in Settings, an offerable id (any lane: planning
+ * builds nothing). Never echoes the caller's string.
+ */
+router.post('/api-keys/planning-model', guardConcurrent('change the planning model'), (req, res) => {
+  const { provider, model } = req.body || {};
+  if (!knownProvider(provider)) return badProvider(res);
+  const clearing = model === undefined || model === null || model === '';
+  if (!clearing && typeof model !== 'string') return res.status(400).json({ error: 'model must be a string' });
+  try {
+    const keys = getApiKeys();
+    const field = { gemini: 'geminiApiKey', anthropic: 'anthropicApiKey', openrouter: 'openrouterApiKey' }[provider];
+    if (!keys[field]) return res.status(400).json({ error: `No ${provider} key is saved in Settings — connect one before choosing a model for it.` });
+    if (!clearing && !llmModule.isOfferableModel(provider, model)) {
+      return res.status(400).json({ error: `That model is not available for ${provider}. Pick one from the list in Settings.` });
+    }
+    setPlanningModelPick(provider, clearing ? null : model);
+    return res.json({ ok: true, provider, planning: planningFacts(provider) });
+  } catch (err) {
+    return res.status(err && err.code === 'config_unreadable' ? 409 : 500).json({ error: err && err.message ? String(err.message).slice(0, 300) : 'Could not save the planning model.' });
+  }
+});
+
 router.post('/api-keys/build-model', guardConcurrent('change the AI model'), (req, res) => {
   const { provider, model } = req.body || {};
   if (!knownProvider(provider)) return badProvider(res);

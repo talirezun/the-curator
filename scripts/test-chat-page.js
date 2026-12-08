@@ -636,7 +636,7 @@ section('§13 "plan, then read" — the Ask price is BOTH calls, the cost line s
   ok(Math.abs(two.low - lo) < 1e-12 && Math.abs(two.high - hi) < 1e-12 && two.high > one.high && two.low > one.low,
     '★ the two-step range = price(choosing, low) + price(answer, low) … high + high', JSON.stringify({ one, two }));
   ok(JSON.stringify(M.TYPICAL_PLAN_RANGE.low) === JSON.stringify({ inputTokens: 1500, outputTokens: 150, cachedReadTokens: 0, cacheWriteTokens: 0 }) &&
-    M.TYPICAL_PLAN_RANGE.high.inputTokens === 17000 && M.TYPICAL_PLAN_RANGE.high.outputTokens === 2000, 'the constants are DESIGN §4\'s, as literals');
+    M.TYPICAL_PLAN_RANGE.high.inputTokens === 17000 && M.TYPICAL_PLAN_RANGE.high.outputTokens === 2500, 'the constants are DESIGN §4\'s, as literals (fix round R3: output 2,000 → 2,500, the limited-thinking planner)');
   ok(JSON.stringify(M.typicalAnswerRange(LITE, p1, { planned: false })) === JSON.stringify(one) && JSON.stringify(M.twoStepAnswerRange(LITE, p1, { planned: false })) === JSON.stringify(one) &&
     JSON.stringify(M.twoStepAnswerRange(LITE, p1)) === JSON.stringify(one), 'a small brain (not planned): the one-call range, byte-identical to before');
   ok(JSON.stringify(M.typicalAnswerRange(LITE, p1, { planned: true, provider: 'gemini' })) === JSON.stringify(two), 'typicalAnswerRange(…, { planned }) is the two-step range (the one call site chat.js reads)');

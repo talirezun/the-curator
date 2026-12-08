@@ -712,6 +712,9 @@ const RENDER_INJECTED_VALUES = {
   // v3.67.0 — the REAL registry, so block 2's "Used by · N jobs" and its lede
   // are the shipped derivation, not a stub's.
   buildLaneJobs,
+  // fix round R3: the planning model's row in the Chat block (its own suite: test-plan-r3.js / e2e-settings)
+  planningRowHtml: () => '',
+  lightModelNoteHtml: () => '',
   icon: (name, size) => '<svg data-icon="' + name + '" width="' + size + '"></svg>',
   state: stubState,
   crossWriteBusy: () => false,                 // no write in flight

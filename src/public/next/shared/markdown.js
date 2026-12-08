@@ -227,6 +227,19 @@ function formatSegment(t, cite) {
   // to do here). `{1,512}` on both capture groups: see the bound note above.
   t = t.replace(/\[\[([^\]|]{1,512})(?:\|([^\]]{1,512}))?\]\]/g, (_, target, alias) => {
     const label = (alias != null ? alias : String(target).split('/').pop().replace(/\.md$/, '')).trim();
+    // AN ANSWER'S [[wikilink]] (fix round R3): with the answer's hook
+    // (`cite.wikiTitle`, shared/answer.js) it reads as plain words — the
+    // alias, else the page's own title, else the slug's words — never as a
+    // link token (run 3: "[[the-curator]]" printed in 6 of 31 answers). The
+    // title is escaped and carries no bracket, so no later pass can start a
+    // match inside it. Without the hook (the wiki reader) nothing changes.
+    if (cite && typeof cite.wikiTitle === 'function') {
+      if (alias != null) return label;
+      let w = '';
+      try { w = cite.wikiTitle(unescHtml(String(target).trim())); } catch { w = ''; }
+      const words = typeof w === 'string' && w.trim() ? w.trim() : unescHtml(label).replace(/-/g, ' ');
+      return escHtml(words.replace(/[\[\]]/g, '').slice(0, 200));
+    }
     return '<span class="chat-wikilink">' + label + '</span>';
   });
   // A markdown link to a page READ for the answer (2026-12-08): only with the

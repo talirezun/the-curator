@@ -222,7 +222,7 @@ function barsOf(read) {
 // each); the words below are the same in Simple and Pro and never behind a
 // control: a fallback's reason and a chosen page that was not sent are
 // outcomes (data-never-pro).
-const PLAN_HOWS = ['planner', 'fallback', 'small-wiki'];
+const PLAN_HOWS = ['planner', 'fallback', 'small-wiki', 'date'];
 const PLAN_FAILED_WORDS = Object.freeze({
   provider: 'the AI call failed',
   'max-tokens': 'the reply was cut off',
@@ -250,7 +250,49 @@ export function planOf(message) {
     failed: Object.hasOwn(PLAN_FAILED_WORDS, p.failed) ? p.failed : null,
     priced: p.priced && typeof p.priced === 'object' ? p.priced : null,
     usage: p.usage && typeof p.usage === 'object' ? p.usage : null,
+    // fix round R3: which model chose, its failed first try, the code's date selection
+    model: typeof p.model === 'string' && p.model ? p.model : null,
+    planner: p.planner === 'planning' || p.planner === 'answer' ? p.planner : null,
+    firstTry: p.firstTry && typeof p.firstTry === 'object' && !Array.isArray(p.firstTry)
+      ? { asked: typeof p.firstTry.asked === 'string' ? p.firstTry.asked : null, failed: Object.hasOwn(PLAN_FAILED_WORDS, p.firstTry.failed) ? p.firstTry.failed : null } : null,
+    dateSelected: p.dateSelected && typeof p.dateSelected === 'object' && Array.isArray(p.dateSelected.paths)
+      ? { kind: p.dateSelected.kind, n: p.dateSelected.n, month: p.dateSelected.month, year: p.dateSelected.year, paths: p.dateSelected.paths.filter((x) => typeof x === 'string') } : null,
   };
+}
+
+/**
+ * Which model chose the pages, in words (fix round R3): "Pages chosen by
+ * Flash 3.7." — and, when the planning model failed and the answer's model
+ * chose instead, that too (an outcome: never behind a control). `labelOf`
+ * names a model id (the view's catalogue label); the id itself otherwise.
+ */
+export function chooserSentence(plan, labelOf) {
+  if (!plan) return '';
+  const name = (id) => (typeof labelOf === 'function' && id ? (labelOf(id) || id) : id);
+  const parts = [];
+  if (plan.model) parts.push('Pages chosen by ' + name(plan.model) + (plan.planner === 'answer' ? ', the answer\u2019s model' : '') + '.');
+  if (plan.firstTry && plan.firstTry.asked) {
+    const why = plan.firstTry.failed && Object.hasOwn(PLAN_FAILED_WORDS, plan.firstTry.failed) ? PLAN_FAILED_WORDS[plan.firstTry.failed] : 'it failed';
+    parts.push(name(plan.firstTry.asked) + ', the planning model, was asked first (' + why + ').');
+  }
+  return parts.join(' ');
+}
+
+/** The code's date selection, in words (fix round R3). */
+export function dateSelectedSentence(plan) {
+  const d = plan && plan.dateSelected;
+  if (!d) return '';
+  const n = d.paths.length;
+  const what = d.kind === 'month' && typeof d.month === 'string' ? 'every source dated ' + monthWords(d.month)
+    : d.kind === 'year' && typeof d.year === 'string' ? (n === 1 ? 'the source' : 'the ' + n + ' sources') + ' dated ' + d.year
+    : (n === 1 ? 'the newest source' : 'the ' + n + ' newest sources');
+  if (!n) return 'The app found no source dated ' + (d.kind === 'month' ? monthWords(d.month) : d.year) + '.';
+  return 'The app chose ' + what + ' by their own dates' + (n > 0 && d.kind === 'month' ? ' (' + n + ')' : '') + '; any other page was read for context.';
+}
+const MONTH_WORDS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function monthWords(m) {
+  const x = /^(\d{4})-(\d{2})$/.exec(String(m || ''));
+  return x && Number(x[2]) >= 1 && Number(x[2]) <= 12 ? MONTH_WORDS[Number(x[2]) - 1] + ' ' + x[1] : String(m || '');
 }
 
 /**
@@ -294,6 +336,8 @@ export function howChosenModel(o) {
       sentence: fallbackSentence(plan.failed), rows: [], cards: '',
     };
   }
+  const chooser = chooserSentence(plan, x.modelLabelOf);
+  const dated = dateSelectedSentence(plan);
   const n = plan.chosen.length;
   const cards = plan.cardsTotal !== null
     ? 'from the cards of ' + fmtCount(plan.cardsTotal) + (plan.cardsShown ? ' (' + fmtCount(plan.cardsShown.sources) + ' sources, ' + fmtCount(plan.cardsShown.other) + ' others shown)' : '')
@@ -301,9 +345,18 @@ export function howChosenModel(o) {
   const notSent = plan.chosen.filter((c) => notSentPaths.has(c.path)).length;
   const headline = ['Chose ' + plural(n, 'page', 'pages') + (cards ? ' ' + cards : ''), readLine, notSent ? plural(notSent, 'chosen page was', 'chosen pages were') + ' not sent, no room' : '']
     .filter(Boolean).join(' · ');
+  if (plan.how === 'date') {
+    // the planner failed; the code's date selection was read alone (an outcome, said in both modes)
+    return {
+      how: 'date', title: 'Chosen by date',
+      headline, sentence: [dated, fallbackSentence(plan.failed).replace('Pages were chosen by matching words — ', 'Adding context pages failed: ')].filter(Boolean).join(' '),
+      rows: plan.chosen.map((c) => ({ path: c.path, title: titleFor(c.path, m, x.titleOf), why: c.why, notSent: notSentPaths.has(c.path) })),
+      cards,
+    };
+  }
   return {
     how: 'planner', title: plan.by === 'date' ? 'Chosen by date' : (plan.by === 'relevance' ? 'Chosen by relevance' : 'Chosen by the AI'),
-    headline, sentence: '',
+    headline, sentence: [dated, chooser].filter(Boolean).join(' '),
     rows: plan.chosen.map((c) => ({ path: c.path, title: titleFor(c.path, m, x.titleOf), why: c.why, notSent: notSentPaths.has(c.path) })),
     cards,
   };

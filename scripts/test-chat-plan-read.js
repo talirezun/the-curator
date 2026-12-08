@@ -127,8 +127,11 @@ let planned = null;
   const files = parsePrompt(H.calls[1].prompt).files;
   ok(J(files) === J(want), '★ step 2 reads the chosen pages, each Key Facts supplement right after its article, in the planner\'s order', J(files));
   const planF = s.frames.find((f) => f.type === 'plan');
-  ok(planF && planF.how === 'planner' && planF.by === 'date' && J(planF.chosen.map((c) => c.path)) === J(TRUE) && planF.chosen[0].why.startsWith('newest by date'),
-    '★ the plan frame: the chosen pages and why, by date', J(planF));
+  // fix round R3: a "latest five" ask is SELECTED by the code (the five newest by their own dates, the app's why);
+  // the planner's sixth page is context (retired pin: "the plan frame: the chosen pages and why, by date" — every why the planner's)
+  ok(planF && planF.how === 'planner' && planF.by === 'date' && J(planF.chosen.map((c) => c.path)) === J(TRUE)
+    && planF.chosen.slice(0, 5).every((c) => c.why.startsWith('chosen by the app')) && planF.chosen[5].why.startsWith('newest by date'),
+    '★ the plan frame: the code\'s five by date first (the app\'s why), the planner\'s page as context', J(planF));
   const readF = s.frames.find((f) => f.type === 'read');
   const done = s.frames.find((f) => f.type === 'done');
   ok(J(readF.pages) === J(files) && J(done.readPaths) === J(files), '★ the read frame and readPaths are exactly what step 2 sent');
@@ -238,7 +241,11 @@ section('§3 the planner\'s reply, read strictly');
 section('§4 failure → today\'s keyword retrieval, said honestly');
 {
   planScript = (prompt) => JSON.stringify({ open: TITLES.slice(0, 2).map((t) => ({ id: idByTitle(prompt, t) })), by: 'date' });
-  const keywordPrompt = sha(T.buildPrompt(D, pages, [], Q, 'balanced'));
+  // fix round R3: §4 asks a question that is NOT about dates — a date question is answered by the code's
+  // selection when the planner fails (§4b) — and the planning model fails first, then the answer's model
+  // plans once more (retired pin: "the planner asked ONCE, then one answer").
+  const Q4 = 'Which tools do I keep on the bench?';
+  const keywordPrompt = sha(T.buildPrompt(D, pages, [], Q4, 'balanced'));
   const cases = [
     ['provider', () => { H.fail = (c) => (isPlan(c) ? Object.assign(new Error('zz-planner-down'), { status: 400 }) : null); }, false],
     ['max-tokens', () => { H.fail = null; planScript = () => ({ stop_reason: 'max_tokens', text: '{"open":[{"id":1' }); }, true],
@@ -248,10 +255,16 @@ section('§4 failure → today\'s keyword retrieval, said honestly');
   for (const [why, arrange, billed] of cases) {
     arrange();
     H.calls.length = 0;
-    const s = await H.sse(D, { message: Q });
+    const s = await H.sse(D, { message: Q4 });
     const done = s.frames.find((f) => f.type === 'done') || {};
     const plans = H.calls.filter(isPlan).length;
-    ok(s.status === 200 && plans === 1 && answerCalls().length === 1, `★ ${why}: the planner asked ONCE, then one answer`, J({ plans, answers: answerCalls().length, types: s.frames.map((f) => f.type) }));
+    const wantPlans = why === 'empty' ? 1 : 2;
+    ok(s.status === 200 && plans === wantPlans && answerCalls().length === 1,
+      `★ ${why}: ${wantPlans === 2 ? 'the planning model, then the answer\'s model, plan' : 'the planner is asked ONCE (no page is an answer)'}, then one answer`, J({ plans, answers: answerCalls().length, types: s.frames.map((f) => f.type) }));
+    const planCalls = H.calls.filter(isPlan);
+    ok(planCalls[0].body.model === 'claude-haiku-5-5' && J(planCalls[0].body.thinking) === J({ type: 'disabled' })
+      && (wantPlans === 1 || (planCalls[1].body.model === answerCalls()[0].body.model && !('thinking' in planCalls[1].body))),
+      `${why}: the planning model first (limited thinking), the answer's model second (unchanged request)`, J(planCalls.map((c) => [c.body.model, c.body.thinking])));
     const ans = answerCalls()[0];
     ok(ans && sha(ans.prompt) === keywordPrompt, `★ ${why}: the answer's prompt is byte-equal to the keyword retrieval prompt`, ans && sha(ans.prompt));
     const pl = done.read && done.read.plan;
@@ -265,7 +278,7 @@ section('§4 failure → today\'s keyword retrieval, said honestly');
   // the kept reply is cut to PLAN_REPLY_MAX_CHARS and control characters go (line breaks stay)
   planScript = () => 'No JSON here.\u0007\n' + 'x'.repeat(5000);
   H.calls.length = 0;
-  const big = await H.sse(D, { message: Q });
+  const big = await H.sse(D, { message: Q4 });
   const bpl = (big.frames.find((f) => f.type === 'done') || {}).read.plan;
   ok(bpl.failed === 'bad-reply' && bpl.reply.length === P.PLAN_REPLY_MAX_CHARS && bpl.reply.startsWith('No JSON here. \n') && !/\u0007/.test(bpl.reply),
     '★ the kept reply: ≤ 2,048 chars, control characters replaced, line breaks kept', J({ n: bpl.reply.length, head: bpl.reply.slice(0, 20) }));
