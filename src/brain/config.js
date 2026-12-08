@@ -1074,6 +1074,35 @@ export function setSelectedModel(provider, modelId) {
   return next[provider] || null;
 }
 
+// ── The PLANNING model (fix round R3, 2026-12-08) ───────────────────────────
+//
+// Ask's step 1 ("plan, then read") chooses the pages an answer reads. It runs
+// on a PLANNING model per provider — a stronger, limited-thinking model than a
+// Lite answer model (llm.js PLANNING_DEFAULTS, planningModelFor) — while the
+// answer stays on the person's chosen model. `planningModels` holds a Pro pick
+// per provider; absent = the provider's planning default. Same storage rules
+// as `selectedModels`: lenient read, sanitised write, the key deleted when
+// nothing is picked (a user who never picks keeps a byte-identical file), and
+// NOT validated against the catalogue here (llm.js applies the allow-list and
+// the retired-model rule on read).
+export function getPlanningModelPick(provider) {
+  if (!MODEL_PROVIDERS.includes(provider)) return null;
+  return sanitizeSelectedModels(readRaw().planningModels)[provider] || null;
+}
+export function setPlanningModelPick(provider, modelId) {
+  if (!MODEL_PROVIDERS.includes(provider)) return null;
+  const cfg = readRaw();
+  const clean = sanitizeSelectedModels(cfg.planningModels);
+  const next = {};
+  for (const p of MODEL_PROVIDERS) if (clean[p]) next[p] = clean[p];
+  if (typeof modelId === 'string' && modelId) next[provider] = modelId;
+  else delete next[provider];
+  if (Object.keys(next).length) cfg.planningModels = next;
+  else delete cfg.planningModels;
+  writeRaw(cfg);
+  return next[provider] || null;
+}
+
 // ── Retired-model migration notes (2026-10-08) ──────────────────────────────
 //
 // When a stored build pick names a model the catalogue has retired, llm.js's

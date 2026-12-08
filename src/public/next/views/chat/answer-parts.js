@@ -78,9 +78,30 @@ export function readRowHtml(model, o) {
  */
 export function planNoticeHtml(message) {
   const plan = planOf(message);
+  // fix round R3: the planner failed on a date question and the app's date selection was read alone — said too
+  if (plan && plan.how === 'date') {
+    return '<div class="answer-plan-notice" data-plan-notice data-never-pro>' +
+      notice({ tone: 'info', title: 'Pages were chosen by date', line: 'The app chose the sources by their own dates; choosing more pages with the AI failed' + (plan.failed ? ' (' + fallbackSentence(plan.failed).replace(/^.*\((.*)\)\.$/, '$1') + ')' : '') + '.' }) + '</div>';
+  }
   if (!plan || plan.how !== 'fallback') return '';
   return '<div class="answer-plan-notice" data-plan-notice data-never-pro>' +
     notice({ tone: 'info', title: 'Pages were chosen by matching words', line: fallbackSentence(plan.failed) }) + '</div>';
+}
+
+/**
+ * GRACEFUL DEGRADATION (fix round R3, owner input 2026-12-08): under an answer
+ * the LIGHT tier wrote (the SERVED model, `message.model`, is one of
+ * `lightModels` — the server's llm.js LIGHT_ANSWER_MODELS), one quiet line in
+ * BOTH modes: "For more detail, choose a stronger model in Settings". Never
+ * under a stronger model, a failed answer, or an answer with no model. ''.
+ */
+export const LIGHT_LINE = 'For more detail, choose a stronger model in Settings';
+export function lightLineHtml(message, lightModels) {
+  const m = message || null;
+  const id = m && typeof m.model === 'string' ? m.model : '';
+  if (!id || !Array.isArray(lightModels) || !lightModels.includes(id)) return '';
+  if (m.failed === true || m.error) return '';
+  return '<p class="answer-light-line" data-light-line data-never-pro>' + LIGHT_LINE + '</p>';
 }
 
 /** The map's icon once the set has one (G may add it); none until then. */

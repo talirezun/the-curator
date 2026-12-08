@@ -12,7 +12,7 @@
 
 import Anthropic from '@anthropic-ai/sdk';
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { getEffectiveKey, getActiveProvider, getApiKeys, getSelectedModel, setSelectedModel, addModelMigrationNotes, getDefaultChangeAcks, setDefaultChangeAck } from './config.js';
+import { getEffectiveKey, getActiveProvider, getApiKeys, getSelectedModel, setSelectedModel, addModelMigrationNotes, getDefaultChangeAcks, setDefaultChangeAck, getPlanningModelPick } from './config.js';
 // RETRY_CLASSIFIER_TOKENS / MODEL_NOT_FOUND_CLAUSES are the census of message
 // substrings the recovery classifiers below key on. They are DECLARED in the
 // adapter, beside the neutralisers that must strip them, and imported here so
@@ -1810,6 +1810,95 @@ export function retiredModelSuccessor(provider, modelId) {
   const r = RETIRED_MODELS[modelId];
   if (r.provider !== provider) return null;
   return isOfferableModel(provider, r.successor) ? r.successor : null;
+}
+
+/**
+ * ── THE PLANNING MODEL (fix round R3, owner decision 2026-12-08) ──────────────
+ * THE DEFAULTS ARE ONE TABLE (PLANNING_DEFAULTS) and a measured choice still to
+ * be made: the live run compares gemini-3.5-flash, gemini-3.7-flash and
+ * z-ai/glm-5.3-flash (OpenRouter) as planners. Every offerable model of the
+ * provider may be picked in Pro (config `planningModels`), and every call is
+ * priced from the registry per call (priceServedAnswer → priceUsageUsd).
+ * Ask's step 1 chooses the pages an answer reads. Measured live (run 3, the
+ * owner's 3,500-page domain): on the Lite default the choice was UNSTABLE
+ * (must-have pages planned 64 → 55 of 110; "my latest five" never chose the
+ * fifth in 3 runs), while gemini-3.7-flash as the planner chose the right
+ * pages from the same cards. So the planner runs on a PLANNING model per
+ * provider, with its thinking limited (thinkingParamsFor), and the ANSWER stays
+ * on the person's chosen model. The provider is the answer's own (no question
+ * is ever sent to a second vendor), so the key is the answer's key.
+ *   gemini     gemini-3.7-flash   — measured: chose all five of "my latest five"
+ *                                   and the October set; the least hidden
+ *                                   reasoning of the Flash family.
+ *   anthropic  claude-haiku-5-5   — the current Haiku-class model and the
+ *                                   cheapest Anthropic model ($0.10/$0.50 under
+ *                                   100,000 prompt tokens; a planner prompt is
+ *                                   ≈ 12,000). TIERED: priced per call by
+ *                                   priceUsageUsd, never a flat rate.
+ *   openrouter moonshotai/kimi-k2-0905 — a mid-tier model measured with NO
+ *                                   hidden reasoning in 9 of 9 runs (OpenRouter
+ *                                   gets no thinking parameter: the app sends
+ *                                   `require_parameters: true`, so an unsupported
+ *                                   one would turn the route into a 404).
+ * A Pro pick (config `planningModels`) wins while it is offerable; a RETIRED
+ * pick moves FORWARD to its successor (RETIRED_MODELS); anything else is the
+ * default; a default that is not offerable on this install (an OpenRouter
+ * catalogue without it) → null: the answer model plans.
+ */
+export const PLANNING_DEFAULTS = Object.freeze({
+  gemini: 'gemini-3.7-flash',
+  anthropic: 'claude-haiku-5-5',
+  openrouter: 'moonshotai/kimi-k2-0905',
+});
+/** → { provider, model, source: 'picked'|'moved'|'default' } | null (no offerable planning model: the answer model plans). */
+export function planningModelFor(provider, pick = undefined) {
+  if (!isKnownProvider(provider)) return null;
+  const p = pick === undefined ? getPlanningModelPick(provider) : pick;
+  if (typeof p === 'string' && p) {
+    if (isOfferableModel(provider, p)) return { provider, model: p, source: 'picked' };
+    const moved = retiredModelSuccessor(provider, p);
+    if (moved) return { provider, model: moved, source: 'moved' };
+  }
+  const d = Object.hasOwn(PLANNING_DEFAULTS, provider) ? PLANNING_DEFAULTS[provider] : null;
+  return d && isOfferableModel(provider, d) ? { provider, model: d, source: 'default' } : null;
+}
+
+/**
+ * ── THE LIGHT ANSWER TIER (fix round R3, owner input 2026-12-08) ──────────────
+ * GRACEFUL DEGRADATION: a light answer model must still answer ACCURATELY, only
+ * less fully. For an answer on one of these models the planned answer is told
+ * to state only what its pages support and keep it concise, and the answer
+ * shows one quiet line, "For more detail, choose a stronger model in Settings"
+ * (Simple and Pro; never under a stronger model). ONE LIST, here beside the
+ * registry: measured light — run 3 (31 questions, the Lite default): answers
+ * one figure short on 11 questions where gemini-3.7-flash answered in full.
+ * Adding a model is one line; the Settings payload and the answer read only this.
+ */
+export const LIGHT_ANSWER_MODELS = Object.freeze(['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite']);
+export function isLightAnswerModel(modelId) {
+  return typeof modelId === 'string' && LIGHT_ANSWER_MODELS.includes(modelId);
+}
+
+/**
+ * ── LIMITED THINKING, for one caller only (fix round R3) ──────────────────────
+ * `generateText(…, { thinking: 'limited' })` limits a THINKING model's hidden
+ * reasoning where the provider allows it; every other caller passes nothing and
+ * its request is byte-identical (pinned in test-plan-r3.js). Applied per
+ * dispatched model, so a fallback rung gets its own decision. Only a model the
+ * catalogue MEASURED as thinking (`thinks: true`) gets a parameter — a
+ * non-thinking model is sent exactly what it was always sent.
+ *   gemini     generationConfig.thinkingConfig = { thinkingLevel: 'low' }
+ *   anthropic  thinking = { type: 'disabled' } (no extended thinking)
+ *   openrouter none (see PLANNING_DEFAULTS: require_parameters would 404 the route)
+ * Returns the request fields to add, or null.
+ */
+export function thinkingParamsFor(provider, model, thinking) {
+  if (thinking !== 'limited') return null;
+  const entry = findOfferableModel(provider, model);
+  if (!entry || entry.thinks !== true) return null;
+  // A table, not `if (provider === …)` chains: a suite locates callProvider's Gemini branch by that literal.
+  const LIMITS = { gemini: () => ({ thinkingConfig: { thinkingLevel: 'low' } }), anthropic: () => ({ thinking: { type: 'disabled' } }) };
+  return Object.hasOwn(LIMITS, provider) ? LIMITS[provider]() : null;
 }
 
 /** Display label of an offerable model, or the id. */
@@ -5305,6 +5394,9 @@ export async function generateText(systemPrompt, userPrompt, maxTokens = 8192, r
     // Read by callLLM when it resolves the provider; ignored by callProvider,
     // which is handed the already-resolved model id as a positional argument.
     model: modelOverride,
+    // Fix round R3: 'limited' or null (thinkingParamsFor). Null for every
+    // caller that does not ask, and then no request changes by a byte.
+    thinking: opts?.thinking === 'limited' ? 'limited' : null,
   };
   const signal = callOpts.signal;
 
@@ -5939,6 +6031,9 @@ async function callProvider(provider, model, systemPrompt, userPrompt, maxTokens
       // unescaped markdown characters (backticks, quotes) from breaking parsing.
       generationConfig.responseMimeType = 'application/json';
     }
+    // Fix round R3: only a caller that asked (opts.thinking), only a model measured as thinking.
+    const geminiThinking = thinkingParamsFor('gemini', model, opts.thinking);
+    if (geminiThinking) generationConfig.thinkingConfig = geminiThinking.thinkingConfig;
     // The two-branch call (rather than passing `{signal: undefined}`) keeps the
     // no-signal path byte-identical to the pre-cancellation code: the SDK sees
     // exactly the same one-argument invocation it always did.
@@ -6221,6 +6316,9 @@ async function callAnthropic(model, systemPrompt, userPrompt, maxTokens, respons
     // with a cache breakpoint on the stable prefix — see buildAnthropicUserContent.
     messages: [{ role: 'user', content: buildAnthropicUserContent(userPrompt, opts.cachePrefixChars) }],
   };
+  // Fix round R3: no extended thinking for a caller that asked to limit it (the planner).
+  const anthropicThinking = thinkingParamsFor('anthropic', model, opts.thinking);
+  if (anthropicThinking) anthropicBody.thinking = anthropicThinking.thinking;
   // Same two-branch shape as the Gemini call above, and for the same reason:
   // with no signal the SDK is invoked exactly as before. `RequestOptions.signal`
   // is honoured by messages.stream() (SDK 0.39) and aborts the HTTP request.

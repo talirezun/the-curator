@@ -147,6 +147,7 @@ import {
   navigate,
 } from '../app.js';
 import { notice as kitNotice } from '../shared/notice.js';
+import { row as kitRow } from '../shared/row.js';
 // ── SETTINGS › TRASH (v3.76.0) ────────────────────────────────────────────
 // The words, the one typed-confirmation predicate and the outcome sentences,
 // in a DOM-free module so scripts/test-trash-restore.js imports the real
@@ -2685,6 +2686,76 @@ function chatFacts(k) {
   };
 }
 
+/**
+ * ── THE PLANNING MODEL (fix round R3) ──────────────────────────────────────
+ * On a wiki too big to read whole, Ask first chooses the pages to read (one AI
+ * call) on the PLANNING model of the answer's provider (server: llm.js
+ * planningModelFor; GET /api/config/api-keys `planning`). One row, Simple and
+ * Pro: "Pages chosen by ‹model›" — Simple says it; Pro may change it through
+ * the same listbox the build model uses (POST …/api-keys/planning-model). The
+ * cost of that step is said under every answer ("choosing pages $x · answer $y").
+ */
+function planningFacts(k) {
+  const c = chatStartFacts(k);
+  if (!c || !c.provider) return null;
+  const pl = k && k.planning && typeof k.planning === 'object' ? k.planning[c.provider] : null;
+  if (!pl || typeof pl.model !== 'string' || !pl.model) return null;
+  const list = (k.offerable && Array.isArray(k.offerable[c.provider])) ? k.offerable[c.provider] : [];
+  return { provider: c.provider, model: pl.model, picked: typeof pl.picked === 'string' && pl.picked ? pl.picked : null,
+    source: pl.source, label: buildModelDisplayName(k, { provider: c.provider, model: pl.model }) || pl.model, list };
+}
+function planningRowHtml(k, pro) {
+  const f = planningFacts(k);
+  if (!f) return '';
+  const meta = (f.source === 'picked' ? 'your pick' : f.source === 'moved' ? 'your pick moved to its successor' : 'the app\u2019s choice for ' + (providerLabel(f.provider) || f.provider))
+    + ' · on a large wiki each answer first chooses the pages it reads; that step is priced with the answer';
+  let control = '';
+  if (pro && f.list.length > 1) {
+    const cfg = {
+      id: 'planning-model-lb',
+      ariaLabel: 'The model that chooses the pages an answer reads',
+      value: f.model,
+      disabled: !!state.planningPickBusy,
+      triggerClass: 'build-model-popup',
+      minWidth: 320,
+      options: f.list.map((m) => ({
+        value: m.id, label: m.label || m.id, typeahead: (m.label || '') + ' ' + m.id,
+        html: '<span class="lb-opt-label">' + escapeHtml(m.label || m.id) + '</span>' +
+          '<span class="lb-opt-detail build-lb-id">' + escapeHtml(m.id) + '</span>' +
+          '<span class="mono build-lb-price">' + escapeHtml(formatModelPrice(m.input, m.output) || 'price not published') + '</span>',
+      })),
+      onChange: (value) => { onPickPlanningModel(f.provider, String(value || '')); },
+    };
+    pendingListboxes.push(cfg);
+    control = '<div data-stg-planning-pick>' + renderListboxHtml(cfg) + '</div>';
+  }
+  const err = state.planningPickError ? '<div class="settings-inline-error" role="alert">' + escapeHtml(state.planningPickError) + '</div>' : '';
+  return '<div class="stg-card" data-stg-planning>' + kitRow({ title: 'Pages chosen by ' + f.label, meta }) + control + err + '</div>';
+}
+async function onPickPlanningModel(provider, model) {
+  const token = myMountToken;
+  if (!model) return;
+  state.planningPickBusy = true;
+  state.planningPickError = '';
+  render(token);
+  try {
+    const res = await fetch('/api/config/api-keys/planning-model', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, model }),
+    });
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    if (!isCurrentMount(token)) return;
+    state.planningPickBusy = false;
+    if (!res.ok) { state.planningPickError = data && typeof data.error === 'string' ? data.error : 'Could not save the planning model.'; render(token); return; }
+    await loadKeys(token);
+  } catch (err) {
+    if (!isCurrentMount(token)) return;
+    state.planningPickBusy = false;
+    state.planningPickError = 'Could not save the planning model: ' + String((err && err.message) || 'network error');
+    render(token);
+  }
+}
+
 /** Simple's Spending limits: the values in words, the refusal sentence, and
  *  the way to the inputs (Pro). The anchor `stg-limits` exists in both modes,
  *  so Health's "Settings › Spending limits" door always lands. */
@@ -2745,7 +2816,7 @@ function renderAiTab(pro) {
     + (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '')
     + renderFallbackBanner(k.fallback);
   const chatBlock = chat
-    ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat), null)
+    ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat) + (typeof planningRowHtml === 'function' ? planningRowHtml(k, false) : ''), null)
     : renderChatBlock(k);
   // `stg-keys` and `stg-model` are the doors' anchors ("keys", "model"), in
   // BOTH modes (views/settings/model.js SECTION_ALIASES).
@@ -6829,7 +6900,7 @@ function renderChatBlock(k) {
   // connected" survives inside it rather than as a sentence of its own.
   const lede = 'Pick <strong>any</strong> model you have connected — per message, in the composer.';
 
-  return settingsBlock(3, 'chat', 'Chat', lede, body, 'settings.chat');
+  return settingsBlock(3, 'chat', 'Chat', lede, body + (c.count === 0 || typeof planningRowHtml !== 'function' ? '' : planningRowHtml(k, true)), 'settings.chat');
 }
 
 /**

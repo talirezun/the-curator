@@ -484,7 +484,8 @@ ok(selectOffenders.length === 0,
 //     read-page.js (1) and read-wire.js (3), pinned below. memory.js keeps
 //     "+ Add a tool" (`setupToolPickerCfg`) and the header's "···" (`prjMoreCfg`).
 // Retired v4.13.0 (What they read → read-wire.js): fndStartCfg, budgetPickerCfg, windowPickerCfg, harnessPickerCfg, renderKnowledgePicker — their memory.js adoptions.
-const expectAdoptions = { 'ingest.js': 2, 'settings.js': 5, 'chat.js': 4, 'memory.js': 2 };
+const // fix round R3: settings.js 5 → 6 (the planning model's listbox, Settings › Chat in Pro)
+expectAdoptions = { 'ingest.js': 2, 'settings.js': 6, 'chat.js': 4, 'memory.js': 2 };
 let total = 0;
 for (const f of ADOPTERS) {
   const src = readFileSync(path.join(VIEWS, f), 'utf8');
@@ -501,7 +502,7 @@ for (const f of ADOPTERS) {
   ok((code.match(/closeAllListboxes\(\)/g) || []).length >= 1,
     `${f} closes any open menu on teardown/repaint (in CODE, not in a comment)`);
 }
-ok(total === 13, `THIRTEEN adoptions across four views (found ${total})`);
+ok(total === 14, `FOURTEEN adoptions across four views (found ${total})`);
 // v4.13.0: What they read's pickers are the SAME shared component (never a local copy).
 {
   const rp = readFileSync(path.join(VIEWS, 'projects', 'read-page.js'), 'utf8');

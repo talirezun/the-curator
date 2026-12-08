@@ -50,7 +50,8 @@ import { supplementParents } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
 // PLAN, THEN READ (2026-12-08): the cards (step 1's input) and the planner call.
 import { loadCards, cardBlocks, PLAN_CARDS_BUDGET_CHARS, SLUG_DATE_HASH_RE } from './chat-cards.js';
-import { PLANNER_SYSTEM, PLAN_MAX_PICKS, PLAN_MAX_TOKENS, PLAN_FAILURES, PLAN_HOWS, PLAN_REPLY_MAX_CHARS, buildPlannerPrompt, parsePlan, completePlan, fitPlanned, needsPlanning } from './chat-plan.js';
+import { PLANNER_SYSTEM, PLAN_MAX_PICKS, PLAN_MAX_TOKENS, PLAN_FAILURES, PLAN_HOWS, PLAN_REPLY_MAX_CHARS, buildPlannerPrompt, parsePlan, completePlan, floorPlan, withDateSelection, fitPlanned, needsPlanning } from './chat-plan.js';
+import { dateAskOf, looseDateAskOf, selectByDate } from './chat-date-select.js';
 import { findDiffering, differsBlock, DIFFERS_RULE } from './chat-differs.js';
 // The ONE rule for which page a cited string names — the browser's Sources
 // list imports the same file (shared/answer.js), so the two never disagree.
@@ -1819,7 +1820,16 @@ export const PLANNED_ANSWER_RULES = [
   '- Never print [[wikilinks]], markdown links to pages, or file paths outside a [source: …] citation, and never talk about frontmatter, file dates, or when or how a page was added to the wiki. Cite every page you use with [source: path/to/page.md].',
   // fix round R2: measured — an invented placeholder title for a series number that has no page, in a list of a numbered series
   '- If a number in a series, or an item the question asks for, is not in these pages, say it is not in your notes — never invent a placeholder title, date or description for it.',
+  // fix round R3: measured — answers one figure short on 11 of 31 questions (run 3, a Lite answer model)
+  '- Include every figure, date and name from these pages that answers the question; say plainly when a requested item is missing (for example "Article 9 is not in your notes").',
 ].join('\n');
+/**
+ * GRACEFUL DEGRADATION (fix round R3, owner input 2026-12-08): on a LIGHT answer
+ * model (llm.js LIGHT_ANSWER_MODELS) the planned answer is accurate first and
+ * shorter — never padded with what its pages do not support. Added only for a
+ * light model; every other planned prompt is unchanged by it.
+ */
+export const LIGHT_ANSWER_RULE = '- Accuracy before detail: state only what these pages support, keep the answer concise, and leave out anything you cannot tie to a page — a shorter true answer is better than a fuller one with a mistake.';
 /** The planned answer's no-paths line: there is no catalogue in a planned prompt, only the chosen pages' cards. */
 export const PLANNED_NO_PATHS_LINE = 'NEVER paste the cards above verbatim or output bare file paths on their own — every path must sit inside a [source: …] citation beside prose.';
 /**
@@ -1869,8 +1879,10 @@ export function humanDate(d) {
 export function plannedDateOf(card) {
   if (!card || (card.kind !== 'S' && card.kind !== 'chat')) return null;
   if (card.kind === 'chat') return card.added ? { text: `a saved chat answer from ${humanDate(card.added)} — not a source`, kind: 'chat' } : { text: 'a saved chat answer — not a source', kind: 'chat' };
-  if (card.stated && card.stated.date) return { text: `${humanDate(card.stated.date)} — stated by the source`, kind: 'stated' };
-  if (card.own && card.own.date) return { text: `${humanDate(card.own.date)} — from the source's own text`, kind: 'text' };
+  // fix round R3: a month-only date says the day is unknown (run 3: "12 November", the day it was added, given for an 8 November article)
+  const monthOnly = (d) => (String(d).length === 7 ? '; give the month only — the day is not recorded' : '');
+  if (card.stated && card.stated.date) return { text: `${humanDate(card.stated.date)} — stated by the source${monthOnly(card.stated.date)}`, kind: 'stated' };
+  if (card.own && card.own.date) return { text: `${humanDate(card.own.date)} — from the source's own text${monthOnly(card.own.date)}`, kind: 'text' };
   if (card.added && card.addedHow === 'ingest') return { text: `no date of its own; added to the person's notes ${humanDate(card.added)}`, kind: 'added' };
   return { text: 'no date of its own (none recorded)', kind: 'none' };
 }
@@ -1899,6 +1911,44 @@ function dateOrderList(chosen, cards) {
     rows.push(`  ${rows.length + 1}. "${card.title}" — ${d.text}${placed} [source: ${c.path}]`);
   }
   return rows.length ? `${DATE_ORDER_LIST_HEADER}\n${rows.join('\n')}` : '';
+}
+
+// ── THE CODE'S DATE SELECTION, AS THE ANSWER READS IT (fix round R3) ────
+export const DATE_SELECTED_HEADER = (sel) => (sel.kind === 'month' ? `- The app chose EVERY source dated ${humanDate(sel.month).replace(' (month only)', '')} by its own date — the list the person asked for, newest first`
+  : sel.kind === 'year' ? `- The app chose the sources dated ${sel.year} by their own dates — the list the person asked for, newest first`
+  : `- The app chose the ${sel.n === 1 ? 'newest source' : `${sel.n} newest sources`} by their own dates — the list the person asked for, newest first`)
+  + ' (reverse it for oldest first). List exactly these, in this order; never add, drop or re-date one. A month-only date is given as its month; its place within the month is the day it was added, said as such:';
+export const DATE_CONTEXT_HEADER = '- Other pages opened for context only — never part of that list, never counted as one of its items:';
+export const DATE_NONE_LINE = (sel) => `- The app found no source of the person's own dated ${sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year}: say so plainly; never present another page as one.`;
+function dateSelectedList(sel, chosen, cards) {
+  const inSel = new Set(sel.paths);
+  const rows = [];
+  for (const p of sel.paths) {
+    const card = cards.get(p);
+    const d = plannedDateOf(card);
+    if (!card || !d) continue;
+    const own = card.stated && card.stated.date ? card.stated.date : card.own && card.own.date ? card.own.date : null;
+    const placed = own && own.length === 7 && typeof card.sortKey === 'string'
+      ? (/-00$/.test(card.sortKey) ? '; the day is not recorded — placed after every source with a day in that month' : `; the day is not recorded — placed by the day it was added, ${humanDate(card.sortKey)}`)
+      : '';
+    rows.push(`  ${rows.length + 1}. "${card.title}" — ${d.text}${placed} [source: ${p}]`);
+  }
+  const head = rows.length ? `${DATE_SELECTED_HEADER(sel)}\n${rows.join('\n')}` : DATE_NONE_LINE(sel);
+  const more = sel.capped > 0 ? `\n- ${sel.capped} more source${sel.capped === 1 ? '' : 's'} of that period ${sel.capped === 1 ? 'was' : 'were'} not read (at most ${rows.length}); say how many there are in all (${sel.total}).` : '';
+  const ctx = chosen.filter((c) => !inSel.has(c.path)).map((c) => (cards.get(c.path) ? `"${cards.get(c.path).title}"` : c.path));
+  return head + more + (ctx.length ? `\n${DATE_CONTEXT_HEADER} ${ctx.join('; ')}` : '');
+}
+/**
+ * A planned page as the answer reads it: its frontmatter's `date:`, `created:`
+ * and `updated:` lines left out — they are the day the page entered or changed
+ * in the wiki, and an answer read "12 November" off one as a publication date
+ * (run 3: an article of 8 November). Each source's own date is its [Date: …] line.
+ */
+export function withoutWikiDates(content) {
+  const m = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(String(content || ''));
+  if (!m) return content;
+  const kept = m[1].split(/\r?\n/).filter((l) => !/^(?:date|created|updated|modified)\s*:/i.test(l));
+  return `---\n${kept.join('\n')}\n---\n` + content.slice(m[0].length);
 }
 
 /** A chosen page's card as the answer sees it: no planner id, its path at the end; its key facts named. */
@@ -1964,14 +2014,14 @@ function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, 
     + (fit.notSentPaths.length ? ` ${fit.notSentPaths.length} chosen page${fit.notSentPaths.length === 1 ? ' was' : 's were'} not sent (no room).` : '');
   const supOf = new Map();
   for (const c of cards.values()) for (const sp of (Array.isArray(c.supplements) ? c.supplements : [])) supOf.set(sp, c.path);
-  const wikiContext = selected.map(({ page }) => `--- FILE: ${page.path} ---\n${plannedDateLine(page.path, cards, supOf)}${page.content}`).join('\n\n');
+  const wikiContext = selected.map(({ page }) => `--- FILE: ${page.path} ---\n${plannedDateLine(page.path, cards, supOf)}${withoutWikiDates(page.content)}`).join('\n\n');
   // VALUES THAT DIFFER (fix round R2): found by the code in the text sent, handed to the answer with their pages.
   const titleOf = (p) => (cards.get(p) ? cards.get(p).title : supOf.get(p) && cards.get(supOf.get(p)) ? `${cards.get(supOf.get(p)).title} (key facts)` : null);
   const differs = differsBlock(findDiffering(selected.map((x) => x.page), userMessage, { titleOf }));
   const base = `${plannedIntentInstructionsOf(intent)}\n${WIKI_ONLY_CLAUSE}`;
   const withProject = projectBlock ? `${base}\n${PROJECT_CONFLICT_CLAUSE}` : base;
-  const orderList = plan.by === 'date' ? dateOrderList(plan.chosen, cards) : '';
-  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}\n${PLANNED_ANSWER_RULES}` + (differs ? `\n${DIFFERS_RULE}` : '')
+  const orderList = plan.by === 'date' ? (plan.dateSelected ? dateSelectedList(plan.dateSelected, plan.chosen, cards) : dateOrderList(plan.chosen, cards)) : '';
+  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}\n${PLANNED_ANSWER_RULES}` + (plan.lightAnswer === true ? `\n${LIGHT_ANSWER_RULE}` : '') + (differs ? `\n${DIFFERS_RULE}` : '')
     + (plan.by === 'date' ? `\n${DATE_ORDER_INSTRUCTION(typeof plan.today === 'string' ? plan.today : localDateStamp())}` + (orderList ? `\n${orderList}` : '') : '');
   const styleDirective = RESPONSE_STYLES[normalizeResponseStyle(responseStyle)].directive;
   const instructions = styleDirective ? `${withPlan}\n\n${styleDirective}` : withPlan;
@@ -2895,7 +2945,8 @@ export function normalizePlanRecord(p) {
     chosen,
     cardsShown: cs,
     cardsTotal: Number.isInteger(p.cardsTotal) && p.cardsTotal >= 0 ? p.cardsTotal : null,
-    failed: p.how === 'fallback' && PLAN_FAILURES.includes(p.failed) ? p.failed : null,
+    // R3: 'date' also says why the planner failed (its pages are the code's selection alone)
+    failed: (p.how === 'fallback' || p.how === 'date') && PLAN_FAILURES.includes(p.failed) ? p.failed : null,
     dropped: n(p.dropped),
     capped: n(p.capped),
     model: typeof p.model === 'string' && p.model && p.model.length <= 200 ? p.model : null,
@@ -2907,6 +2958,33 @@ export function normalizePlanRecord(p) {
     ...(p.how === 'fallback' && (p.failed === 'bad-reply' || p.failed === 'empty') && typeof p.reply === 'string' && p.reply
       // eslint-disable-next-line no-control-regex
       ? { reply: p.reply.slice(0, PLAN_REPLY_MAX_CHARS).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ') } : {}),
+    // Fix round R3, appended LAST and only when present: which model planned
+    // ('planning' = the planning model, 'answer' = the answer's model), whether
+    // its thinking was limited, the planning model's failed try when the
+    // answer's model planned instead, the code's date selection, the floor.
+    ...(p.planner === 'planning' || p.planner === 'answer' ? { planner: p.planner } : {}),
+    ...(p.thinking === 'limited' ? { thinking: 'limited' } : {}),
+    ...(p.firstTry && typeof p.firstTry === 'object' && !Array.isArray(p.firstTry) ? { firstTry: {
+      asked: typeof p.firstTry.asked === 'string' && p.firstTry.asked.length <= 200 ? p.firstTry.asked : null,
+      model: typeof p.firstTry.model === 'string' && p.firstTry.model.length <= 200 ? p.firstTry.model : null,
+      failed: PLAN_FAILURES.includes(p.firstTry.failed) ? p.firstTry.failed : null,
+      usage: normalizeReportedUsage(p.firstTry.usage),
+      priced: normalizePriced(p.firstTry.priced),
+    } } : {}),
+    ...(normalizeDateSelected(p.dateSelected) ? { dateSelected: normalizeDateSelected(p.dateSelected) } : {}),
+    ...(Number.isInteger(p.floor) && p.floor > 0 && p.floor <= PLAN_MAX_PICKS ? { floor: p.floor } : {}),
+  };
+}
+/** The code's date selection in a read record (fix round R3): an allow-listed literal, or null. */
+function normalizeDateSelected(d) {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
+  if (!['latest', 'month', 'year'].includes(d.kind)) return null;
+  const n = (v) => (Number.isInteger(v) && v >= 0 ? v : 0);
+  const paths = (Array.isArray(d.paths) ? d.paths : []).filter((x) => typeof x === 'string' && PAGE_PATH_RE.test(x)).slice(0, PLAN_MAX_PICKS);
+  return {
+    kind: d.kind, order: d.order === 'oldest' ? 'oldest' : 'newest',
+    ...(d.kind === 'latest' ? { n: n(d.n) } : d.kind === 'month' ? { month: typeof d.month === 'string' && /^\d{4}-\d{2}$/.test(d.month) ? d.month : null } : { year: typeof d.year === 'string' && /^\d{4}$/.test(d.year) ? d.year : null }),
+    paths, total: n(d.total), capped: n(d.capped),
   };
 }
 export function normalizeReadRecord(r) {
@@ -3324,70 +3402,127 @@ async function runPlanner(t, opts) {
   const cardsResult = await loadCards(t.domain, { pages: t.pages, today });
   const queryContext = composeQueryContext(t.history, t.userMessage);
   const tokens = new Set(tokenize(queryContext));
+  const ask = extractAsk(t.userMessage);
   const blocks = cardBlocks(cardsResult, queryContext, {
     budget: PLAN_CARDS_BUDGET_CHARS,
     readLastTime: readLastTimeOf(t.history),
     score: (page) => scorePage(page, tokens),
-    question: extractAsk(t.userMessage),
+    question: ask,
   });
   const { prompt, cachePrefixChars } = buildPlannerPrompt(blocks, t.history, t.userMessage, today);
   if (typeof opts.onPlanning === 'function') { try { opts.onPlanning(); } catch { /* a preview */ } }
-  let raw = null;
-  let failed = null;
-  let model = null;
-  let usage = null;
-  try {
-    raw = await generateText(PLANNER_SYSTEM, prompt, PLAN_MAX_TOKENS, 'json', null, {
-      provider: t.chatProvider,
-      model: t.chatModel,
-      signal: opts.signal,
-      ...(cachePrefixChars > 0 ? { cachePrefixChars } : {}),
-      // Step 1's OWN usage, never summed with the answer's: a tiered model is
-      // priced per call (priceUsageUsd with calls: 1 for each).
-      onUsage: (u) => {
-        if (!u) return;
-        if (typeof u.model === 'string' && u.model) model = u.model;
-        const n = normalizeReportedUsage(u);
-        if (n) usage = n;
-      },
-    });
-  } catch (err) {
-    if ((typeof llmModule.isAbortError === 'function' && llmModule.isAbortError(err)) || (opts.signal && opts.signal.aborted)) throw err;
-    failed = isOutputTokenLimitError(err) ? 'max-tokens' : 'provider';
-  }
-  const priced = usage ? await priceServedAnswer(model, usage) : null;
-  let parsed = null;
-  if (!failed) {
-    parsed = parsePlan(raw, blocks.shownIds, cardsResult.cards);
-    if (!parsed.ok) failed = parsed.failed;
-    // The app's part (fix round R): sources that link an opened E/C page, the
-    // sources a chats-only plan rests on, and the order of a by-date plan.
-    else {
-      const byPath = new Map(cardsResult.pages.map((p) => [p.path, p]));
-      parsed = completePlan(parsed, cardsResult, { score: (path) => { const pg = byPath.get(path); return pg ? scorePage(pg, tokens) : 0; }, question: extractAsk(t.userMessage) });
+  // WHICH MODEL PLANS (fix round R3, owner decision 2026-12-08): the PLANNING
+  // model of the answer's own provider (llm.js planningModelFor), its thinking
+  // limited; when it fails (the call, a cut-off reply or an unreadable one),
+  // the ANSWER's model plans once more as it did before R3 (said in the record:
+  // `planner: 'answer'`, `firstTry`); when that fails too, keyword retrieval
+  // answers. A plan that chose nothing ('empty') is an answer, not a failure:
+  // it is never asked again. The answer itself stays on the person's model.
+  let answerInfo = null;
+  try { answerInfo = llmModule.getProviderInfo(t.chatProvider, t.chatModel); } catch { answerInfo = null; }
+  const planning = answerInfo && typeof llmModule.planningModelFor === 'function' ? llmModule.planningModelFor(answerInfo.provider) : null;
+  const tries = [];
+  if (planning) tries.push({ role: 'planning', provider: answerInfo.provider, model: planning.model, thinking: 'limited' });
+  if (!planning || planning.model !== answerInfo.model) tries.push({ role: 'answer', provider: t.chatProvider, model: t.chatModel, thinking: null });
+  const attempt = async (tr) => {
+    let raw = null; let failed = null; let model = null; let usage = null;
+    try {
+      raw = await generateText(PLANNER_SYSTEM, prompt, PLAN_MAX_TOKENS, 'json', null, {
+        provider: tr.provider,
+        model: tr.model,
+        signal: opts.signal,
+        ...(cachePrefixChars > 0 ? { cachePrefixChars } : {}),
+        ...(tr.thinking ? { thinking: tr.thinking } : {}),
+        // Step 1's OWN usage, never summed with the answer's: a tiered model is
+        // priced per call (priceUsageUsd with calls: 1 for each).
+        onUsage: (u) => {
+          if (!u) return;
+          if (typeof u.model === 'string' && u.model) model = u.model;
+          const n = normalizeReportedUsage(u);
+          if (n) usage = n;
+        },
+      });
+    } catch (err) {
+      if ((typeof llmModule.isAbortError === 'function' && llmModule.isAbortError(err)) || (opts.signal && opts.signal.aborted)) throw err;
+      failed = isOutputTokenLimitError(err) ? 'max-tokens' : 'provider';
     }
+    const priced = usage ? await priceServedAnswer(model, usage) : null;
+    let parsed = null;
+    if (!failed) {
+      parsed = parsePlan(raw, blocks.shownIds, cardsResult.cards);
+      if (!parsed.ok) failed = parsed.failed;
+    }
+    return { ...tr, asked: tr.model, raw, failed, model, usage, priced, parsed };
+  };
+  let res = null;
+  let first = null;
+  for (const tr of tries) {
+    const r = await attempt(tr);
+    if (!r.failed || r.failed === 'empty' || tr === tries[tries.length - 1]) { res = r; break; }
+    first = r;
   }
+  let failed = res.failed;
+  let parsed = res.parsed;
+  const byPath = new Map(cardsResult.pages.map((p) => [p.path, p]));
+  const scoreOfPath = (path) => { const pg = byPath.get(path); return pg ? scorePage(pg, tokens) : 0; };
+  // The app's part (fix round R): sources that link an opened E/C page, the
+  // sources a chats-only plan rests on, the order of a by-date plan; R3: the
+  // floor of a synthesis, theme or gap plan.
+  if (!failed) {
+    parsed = completePlan(parsed, cardsResult, { score: scoreOfPath, question: ask });
+    parsed = floorPlan(parsed, cardsResult, { score: scoreOfPath, question: ask });
+  }
+  // THE CODE PICKS THE DATES (R3): a question about the person's own newest
+  // writing, or their writing in a month or a year — read carefully from the
+  // question, or loosely when the planner itself said "by":"date" — sends the
+  // code's selection, always, first; the planner's pages are context.
+  const dateAsk = dateAskOf(ask, today) || (!failed && parsed.by === 'date' ? looseDateAskOf(ask, today) : null);
+  const sel = dateAsk ? selectByDate(cardsResult, dateAsk) : null;
+  let how = failed ? 'fallback' : 'planner';
+  if (sel && (sel.paths.length || !failed)) {
+    parsed = withDateSelection(failed ? null : parsed, cardsResult, sel, dateAsk);
+    if (failed && parsed && parsed.ok) how = 'date';
+  }
+  const priced = sumPriced(first ? first.priced : null, res.priced);
   const record = {
-    how: failed ? 'fallback' : 'planner',
-    by: failed ? null : parsed.by,
-    chosen: failed ? [] : parsed.chosen,
+    how,
+    by: how === 'fallback' ? null : parsed.by,
+    chosen: how === 'fallback' ? [] : parsed.chosen,
     cardsShown: blocks.shown,
     cardsTotal: blocks.total,
-    failed,
-    dropped: parsed ? parsed.dropped : 0,
-    capped: parsed ? parsed.capped : 0,
-    model, usage, priced,
+    failed: how === 'planner' ? null : failed,
+    dropped: res.parsed ? res.parsed.dropped : 0,
+    capped: res.parsed ? res.parsed.capped : 0,
+    model: res.model, usage: res.usage, priced,
     // An unusable reply is KEPT (cut to PLAN_REPLY_MAX_CHARS) so its shape can
     // be diagnosed — 3 of 31 measured asks fell back with nothing to read.
-    ...((failed === 'bad-reply' || failed === 'empty') && typeof raw === 'string' ? { reply: raw.slice(0, PLAN_REPLY_MAX_CHARS) } : {}),
+    ...((failed === 'bad-reply' || failed === 'empty') && typeof res.raw === 'string' ? { reply: res.raw.slice(0, PLAN_REPLY_MAX_CHARS) } : {}),
+    // R3: which model planned, and the planning model's failed try when the answer's model planned instead.
+    planner: res.role,
+    thinking: res.thinking === 'limited' ? 'limited' : null,
+    ...(first ? { firstTry: { asked: typeof first.asked === 'string' ? first.asked : null, model: first.model, failed: first.failed, usage: first.usage, priced: first.priced } } : {}),
+    ...(parsed && parsed.ok && parsed.dateSelected ? { dateSelected: parsed.dateSelected } : {}),
+    ...(parsed && parsed.ok && parsed.floor ? { floor: parsed.floor } : {}),
   };
   if (typeof opts.onPlan === 'function') { try { opts.onPlan(record); } catch { /* a preview */ } }
+  const usable = how !== 'fallback';
   return {
     record,
-    plan: failed ? null : { origin: 'planner', paths: parsed.paths, chosen: parsed.chosen, by: parsed.by,
+    plan: !usable ? null : { origin: 'planner', paths: parsed.paths, chosen: parsed.chosen, by: parsed.by,
       extraPaths: Array.isArray(parsed.extraPaths) ? parsed.extraPaths : [],
+      dateSelected: parsed.dateSelected || null,
+      lightAnswer: !!(answerInfo && typeof llmModule.isLightAnswerModel === 'function' && llmModule.isLightAnswerModel(answerInfo.model)),
       cards: cardsResult.cards, cardsTotal: blocks.total, today },
   };
+}
+
+/** Two priced calls as one figure (each priced per call by priceServedAnswer; the rates are the last call's). */
+function sumPriced(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  if (a.free === true && b.free === true) return b;
+  const usd = (a.costUsd || 0) + (b.costUsd || 0);
+  return b.free === true ? { free: false, inPerM: a.inPerM, outPerM: a.outPerM, costUsd: usd, at: b.at } : { ...b, costUsd: usd };
 }
 
 /**

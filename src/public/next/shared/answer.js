@@ -187,6 +187,15 @@ export function renderAnswer(raw, opts) {
     if (PAGE_LINK_RE.test(t.replace(/^\.?\/+/, '').replace(/^wiki\//, ''))) mention(t);
     return 0;
   };
+  // fix round R3: an answer's [[wikilink]] reads as the page's title (markdown.js)
+  cite.wikiTitle = (target) => {
+    const titles = o.titles && typeof o.titles === 'object' ? o.titles : null;
+    if (!titles) return '';
+    const bare = String(target || '').replace(/\.md$/, '').replace(/^\/+/, '');
+    const keys = bare.includes('/') ? [bare + '.md'] : ['entities/' + bare + '.md', 'concepts/' + bare + '.md', 'summaries/' + bare + '.md'];
+    for (const k of keys) if (Object.hasOwn(titles, k) && typeof titles[k] === 'string' && titles[k]) return titles[k];
+    return '';
+  };
   const html = renderMarkdown(raw, { cite });
   // The server's list, after the inline ones. Numbers are assigned here but
   // never shown inline — these pages were cited without a marker. Split by

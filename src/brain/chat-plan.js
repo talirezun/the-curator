@@ -48,7 +48,7 @@
  */
 import { jsonrepair } from 'jsonrepair';
 import { ANTHROPIC_CACHE_MIN_PREFIX_CHARS } from './llm.js';
-import { SMALL_WIKI_CONTENT_CHARS, SMALL_WIKI_MAX_PAGES } from './chat-cards.js';
+import { SMALL_WIKI_CONTENT_CHARS, SMALL_WIKI_MAX_PAGES, newestFirst, gapLines, isGapAsk } from './chat-cards.js';
 import { tokenize } from './sharedbrain-delta.js';
 
 export const PLAN_MAX_PICKS = 20;
@@ -76,7 +76,8 @@ export const PLAN_HUB_SHARE = 0.4;
 /** A source that names the opened page's subject in its card or head ranks as if the question's words matched it this much more. */
 export const PLAN_NAMES_BONUS = 5;
 export const PLAN_FAILURES = Object.freeze(['provider', 'max-tokens', 'bad-reply', 'empty']);
-export const PLAN_HOWS = Object.freeze(['planner', 'fallback', 'small-wiki']);
+// 'date' (fix round R3): the planner failed, and the code's date selection was read alone.
+export const PLAN_HOWS = Object.freeze(['planner', 'fallback', 'small-wiki', 'date']);
 
 export const PLANNER_SYSTEM = `You choose which pages of a person's wiki to open so that another step can answer their question.
 You do not answer the question.
@@ -356,6 +357,86 @@ export function completePlan(parsed, cardsResult, { score = null, question = nul
   const extraPaths = pathsOf(chosen.slice(base.length), cardMap).filter((p) => addedSet.has(p) || !pathsOf(base, cardMap).includes(p));
   return { ...parsed, chosen: ordered, paths: pathsOf(ordered, cardMap), added, extraPaths,
     ...(base.length < parsed.chosen.length ? { capped: (parsed.capped || 0) + parsed.chosen.length - base.length } : {}) };
+}
+
+// ── THE FLOOR (fix round R3, owner decision 2026-12-08) ──────────────────
+// MEASURED (run 3): "across my articles" questions planned ONE page — the saved
+// chat that once analysed the writing — and answered in two sentences (S2,
+// G2); a theme question planned 5 pages for 7 must-haves (S1). A plan for a
+// synthesis, theme or gap question is never one page or saved chats only: the
+// code adds the strongest sources by the cards' ranking (a gap question's
+// forward-looking sources first, then the question's keyword score, then the
+// newest own date) up to PLAN_FLOOR_SOURCES sources. Added as the plan's own
+// pages (they are its substance), each with its why.
+export const PLAN_FLOOR_SOURCES = 6;
+const FLOOR_WIDE_RE = /\b(?:across|themes?|threads?|timeline|history|over the (?:year|years)|agree\w*|disagree\w*|differ\w*|consisten\w*|contradict\w*|conflict\w*|compare\w*|versus)\b/i;
+export const FLOOR_WHY = 'added: one of the strongest sources for this question';
+const FLOOR_ASK_RE = /\b(?:thinking|position|positions|views?|ideas?|chang\w*|evolv\w*|shift\w*|themes?|threads?|patterns?|overall|summar\w*|across|over\s+time|over\s+the\s+year|what\s+do\s+i\s+(?:think|believe|argue))\b/i;
+/** A synthesis, theme or gap question (never a fact or a bridge question). */
+export function isFloorAsk(question) {
+  const q = typeof question === 'string' ? question : '';
+  if (!q || focusOf(q) !== null) return false;
+  // not FOCUS_WIDE_RE whole: "latest", "every", "list" ask for a set the planner or the code's date selection
+  // chooses (measured: "the latest <family> models I mention" is a fact question answered by one page)
+  return FLOOR_WIDE_RE.test(q) || isGapAsk(q) || FLOOR_ASK_RE.test(q);
+}
+/** completePlan's result with the floor applied (see above); `floor` = how many sources it added. */
+export function floorPlan(parsed, cardsResult, { score = null, question = null } = {}) {
+  if (!parsed || !parsed.ok || !isFloorAsk(question)) return parsed;
+  const cardMap = cardsResult instanceof Map ? cardsResult : (cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map());
+  const picked = parsed.chosen.map((c) => cardMap.get(c.path)).filter(Boolean);
+  const sources = picked.filter((c) => c.kind === 'S').length;
+  if (parsed.chosen.length > 1 && sources > 0) return parsed;
+  const scoreOf = typeof score === 'function' ? (p) => { try { return Number(score(p)) || 0; } catch { return 0; } } : () => 0;
+  const have = new Set(parsed.chosen.map((c) => c.path));
+  const gapFirst = isGapAsk(question) ? gapLines(cardsResult).map((g) => g.card).filter((c) => c.kind === 'S') : [];
+  const ranked = [...cardMap.values()].filter((c) => c.kind === 'S' && !/\bdraft\b|\bnot\s+posted\b/i.test(c.title || ''))
+    .map((c) => ({ c, s: scoreOf(c.path) })).sort((a, b) => b.s - a.s || newestFirst(a.c, b.c)).map((x) => x.c);
+  const chosen = parsed.chosen.slice();
+  let n = sources;
+  let added = 0;
+  for (const c of [...gapFirst, ...ranked]) {
+    if (n >= PLAN_FLOOR_SOURCES || chosen.length >= PLAN_MAX_PICKS) break;
+    if (have.has(c.path)) continue;
+    chosen.push({ path: c.path, why: FLOOR_WHY }); have.add(c.path); n++; added++;
+  }
+  if (!added) return parsed;
+  return { ...parsed, chosen, paths: pathsOf(chosen, cardMap), floor: added };
+}
+
+// ── THE CODE'S DATE SELECTION IN THE PLAN (fix round R3) ─────────────────
+/** The why of a source the code selected by date. */
+export const DATE_WHY = (ask) => (ask && ask.kind === 'month' ? `chosen by the app: dated ${ask.month}`
+  : ask && ask.kind === 'year' ? `chosen by the app: dated ${ask.year}` : 'chosen by the app: among the newest by its own date').slice(0, PLAN_WHY_MAX_CHARS);
+/**
+ * The plan with the code's date selection (chat-date-select.js selectByDate)
+ * FIRST and in the code's order — always sent, never removable — then the
+ * planner's pages (completed) as context, at most PLAN_MAX_PICKS in all. With
+ * no usable planner reply (`parsed` null), the selection alone. `by` is 'date';
+ * `dateSelected` records what the code chose. The app's additions stay extras
+ * unless the code selected them.
+ */
+export function withDateSelection(parsed, cardsResult, sel, ask) {
+  const cardMap = cardsResult instanceof Map ? cardsResult : (cardsResult && cardsResult.cards instanceof Map ? cardsResult.cards : new Map());
+  const paths = sel && Array.isArray(sel.paths) ? sel.paths.filter((p) => cardMap.has(p)) : [];
+  const base = parsed && parsed.ok ? parsed : null;
+  if (!paths.length && !base) return parsed;
+  const sset = new Set(paths);
+  const selected = paths.map((p) => ({ path: p, why: DATE_WHY(ask) }));
+  const context = (base ? base.chosen : []).filter((c) => !sset.has(c.path)).slice(0, Math.max(0, PLAN_MAX_PICKS - selected.length));
+  const chosen = [...selected, ...context];
+  const selPaths = new Set(pathsOf(selected, cardMap));
+  const dateSelected = {
+    kind: ask.kind, order: ask.order === 'oldest' ? 'oldest' : 'newest',
+    ...(ask.kind === 'latest' ? { n: ask.n } : ask.kind === 'month' ? { month: ask.month } : { year: ask.year }),
+    paths: paths.slice(), total: sel.total, capped: sel.capped,
+  };
+  return {
+    ...(base || { dropped: 0, capped: 0, added: 0 }),
+    ok: true, chosen, paths: pathsOf(chosen, cardMap), by: 'date',
+    extraPaths: (base && Array.isArray(base.extraPaths) ? base.extraPaths : []).filter((p) => !selPaths.has(p)),
+    dateSelected,
+  };
 }
 
 /** At most this many pages for a fact question, and for how two things connect — fix round R2 (measured on run 2's real picks: 8 cut a bridge's one example page, 10 kept it). */

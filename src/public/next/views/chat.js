@@ -148,7 +148,7 @@ import { mountSplit } from './chat/split.js';
 // Amendment 6: the answer body is package H's (views/chat/answer-*.js,
 // read-drawer.js, shared/answer.js) — this view draws it and wires it.
 import { readRowModel, costWords } from './chat/answer-model.js';
-import { readRowHtml, answerActionsHtml, planNoticeHtml } from './chat/answer-parts.js';
+import { readRowHtml, answerActionsHtml, planNoticeHtml, lightLineHtml } from './chat/answer-parts.js';
 import { wireAnswerBody } from './chat/answer-actions.js';
 import { infoTip, button, costText } from '../shared/button.js';
 import { drawerContent } from '../shared/drawer.js';
@@ -1562,6 +1562,9 @@ function applyApiKeys(data) {
   // Re-scoped client-side against the SAME `providers` list built above from
   // hasGeminiKey/hasAnthropicKey — config-only, never .env (v3.0.13).
   state.offerable = normalizeOfferable(data.offerable, providers);
+  // Fix round R3: the planning model per provider (Ask's step 1) and the light answer tier.
+  state.planning = data && data.planning && typeof data.planning === 'object' ? data.planning : null;
+  state.lightModels = data && Array.isArray(data.lightModels) ? data.lightModels.filter((x) => typeof x === 'string') : [];
   {
     const orc = data && data.openrouterCatalogue && typeof data.openrouterCatalogue === 'object'
       ? data.openrouterCatalogue : null;
@@ -7569,7 +7572,7 @@ function renderModelOptionHtml(provider, entry, selectedId, opts) {
 function reaskRowPriceText(provider, entry) {
   const range = typicalAnswerRange(entry, (usage) => messageCostUsd({ model: entry.id, usage },
     { offerable: state.offerable, availableProviders: state.availableProviders }),
-  { planned: (state.domains || []).some((x) => x && x.slug === state.activeDomain && x.planned === true), provider });
+  { planned: (state.domains || []).some((x) => x && x.slug === state.activeDomain && x.planned === true), provider, ...(typeof planPricingFor === 'function' ? planPricingFor(provider) : {}) });
   if (range === 'free') return 'free';
   if (!range || typeof range !== 'object') return 'price not published';
   try { return costText({ low: range.low, high: range.high, exact: true }) + ' an answer'; } catch { return 'price not published'; }
@@ -8019,6 +8022,20 @@ function composerQuietText() {
  *, priced by the app's own tier-aware formula for one answer
  * (messageCostUsd), never a flat rate read off the entry.
  */
+/**
+ * Step 1's pricing on the PLANNING model of `provider` (fix round R3): the
+ * server's `planning[provider].model`, resolved in the same key-scoped catalogue
+ * and priced by the same tier-aware pricer (messageCostUsd). {} when the server
+ * names none (step 1 is then priced on the answer's model, as before).
+ */
+function planPricingFor(provider) {
+  const pl = state.planning && provider && state.planning[provider] && typeof state.planning[provider].model === 'string' ? state.planning[provider].model : null;
+  if (!pl) return {};
+  const row = resolveChatModel(pl, state.offerable, state.availableProviders, provider);
+  if (!row || !row.entry) return {};
+  return { planEntry: row.entry, planPrice: (usage) => messageCostUsd({ model: row.entry.id, usage }, { offerable: state.offerable, availableProviders: state.availableProviders }) };
+}
+
 function nextAnswerPriceRange(rowIn) {
   let row = rowIn;
   if (row === undefined) {
@@ -8031,7 +8048,7 @@ function nextAnswerPriceRange(rowIn) {
     ? typicalAnswerRange(row.entry, (usage) => messageCostUsd({ model: row.entry.id, usage },
       { offerable: state.offerable, availableProviders: state.availableProviders }),
     // `planned` is the domain's flag on /api/domains/stats (a server without it: one call)
-    { planned: (state.domains || []).some((x) => x && x.slug === state.activeDomain && x.planned === true), provider: row.provider })
+    { planned: (state.domains || []).some((x) => x && x.slug === state.activeDomain && x.planned === true), provider: row.provider, ...(typeof planPricingFor === 'function' ? planPricingFor(row.provider) : {}) })
     : null;
 }
 
@@ -9116,6 +9133,7 @@ function renderThreadOnly(token, opts) {
         meta.notice +
         planNoticeHtml(m) +
         sourcesBlock +
+        (typeof lightLineHtml === 'function' ? lightLineHtml(m, state.lightModels) : '') +
         actions +
       '</div>'
     );
@@ -9207,7 +9225,9 @@ function answerBodyDeps() {
       const m = state.thread[i];
       const ctx = { offerable: state.offerable, availableProviders: state.availableProviders, modelProvider: state.modelProvider, activeProvider: state.activeProvider, quietModelId: state.quietModelId || null };
       const meta = m ? answerMetaHtml(m, ctx, i, isPro(), {}) : null;
-      return { costText: meta ? meta.costText : '', modelLabel: meta ? meta.modelLabel : '', sources: answerSources.get(i) || undefined };
+      // fix round R3: the drawer names the model that chose the pages by its label
+      const modelLabelOf = (id) => { const r = resolveChatModel(id, state.offerable, state.availableProviders); return r && r.entry && r.entry.label ? r.entry.label : id; };
+      return { costText: meta ? meta.costText : '', modelLabel: meta ? meta.modelLabel : '', sources: answerSources.get(i) || undefined, modelLabelOf };
     },
   };
 }

@@ -119,8 +119,9 @@ section('§2 each page\'s date, as the answer reads it');
   const verbs = cr.cards.get('summaries/four-verbs.md');
   ok(verbs.addedHow === 'ingest' && verbs.dateKind === 'added', 'PRECONDITION: the four-verbs card has no own date, an ingest day', J(verbs));
   ok(J(chat.plannedDateOf(verbs)) === J({ text: "no date of its own; added to the person's notes 30 October 2026", kind: 'added' }), '★ a page with only an ingest day: that day, said as the day it was added');
-  ok(chat.plannedDateOf(cr.cards.get('summaries/annealing-paper-2026-12-04-ee05.md')).text === "October 2026 (month only) — from the source's own text", 'a month-only own date says so');
-  ok(chat.plannedDateOf(cr.cards.get('summaries/kiln-details.md')).text === 'November 2026 (month only) — stated by the source', 'a stated date says so');
+  // fix round R3: a month-only date says the day is not recorded (retired form: "… (month only) — stated by the source" alone)
+  ok(chat.plannedDateOf(cr.cards.get('summaries/annealing-paper-2026-12-04-ee05.md')).text === "October 2026 (month only) — from the source's own text; give the month only — the day is not recorded", 'a month-only own date says so');
+  ok(chat.plannedDateOf(cr.cards.get('summaries/kiln-details.md')).text === 'November 2026 (month only) — stated by the source; give the month only — the day is not recorded', 'a stated date says so');
   ok(chat.humanDate('2026-10-30') === '30 October 2026' && chat.humanDate('2026-10') === 'October 2026 (month only)' && chat.humanDate('soon') === 'soon', 'dates in words');
   const chosen = ['summaries/kiln-details.md', 'summaries/four-verbs.md', 'summaries/annealing-paper-2026-12-04-ee05.md'];
   const plan = { origin: 'planner', paths: P.pathsOf(chosen.map((p) => ({ path: p })), cr.cards), chosen: chosen.map((p) => ({ path: p, why: '' })), by: 'date', cards: cr.cards, cardsTotal: cr.total, today: '2026-12-08' };
@@ -128,9 +129,9 @@ section('§2 each page\'s date, as the answer reads it');
   ok(pr.includes("--- FILE: summaries/four-verbs.md ---\n[Date: no date of its own; added to the person's notes 30 October 2026]\n"), '★ the four-verbs page carries its day under its file header (it read "date not recorded" before)', pr.slice(pr.indexOf('--- FILE: summaries/four-verbs.md'), pr.indexOf('--- FILE: summaries/four-verbs.md') + 200));
   ok(pr.includes('--- FILE: summaries/four-verbs-key-facts-2026-12-04-dd04.md ---\n[Key facts of the source "Melt, Blow, Cut, Polish" — that source\'s date: '), '★ a key-facts page carries its article\'s title and date');
   const list = pr.slice(pr.indexOf(chat.DATE_ORDER_LIST_HEADER));
-  ok(pr.includes(chat.DATE_ORDER_LIST_HEADER) && /1\. "Kiln Details" — November 2026 \(month only\) — stated by the source; placed by the day it was added, 16 November 2026/.test(list)
+  ok(pr.includes(chat.DATE_ORDER_LIST_HEADER) && /1\. "Kiln Details" — November 2026 \(month only\) — stated by the source; give the month only — the day is not recorded; placed by the day it was added, 16 November 2026/.test(list)
     && /2\. "Melt, Blow, Cut, Polish" — no date of its own; added to the person's notes 30 October 2026/.test(list)
-    && /3\. "Annealing Paper" — October 2026 \(month only\) — from the source's own text; placed after every source with a day in October 2026/.test(list),
+    && /3\. "Annealing Paper" — October 2026 \(month only\) — from the source's own text; give the month only — the day is not recorded; placed after every source with a day in October 2026/.test(list),
     '★ a by-date plan lists the app\'s order; a month-only date says where the code placed it', list.slice(0, 800));
   ok(!/say "date not recorded" — never present the day/.test(pr) && /give that day as "added <day>"/.test(pr), 'the date rule gives an added day instead of "date not recorded"');
   ok(chat.PLANNED_ANSWER_RULES.includes('never invent a placeholder') && pr.includes(chat.PLANNED_ANSWER_RULES), '★ the rule against an invented series item (an invented title for a missing number)');
