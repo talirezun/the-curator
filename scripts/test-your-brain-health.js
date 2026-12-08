@@ -773,8 +773,8 @@ section('§K F4 B (2026-12-08): the quiet "Add publication dates" row and its dr
   await flow.act('preview');
   await flow.act('fix');
   ok(calls.length === 2 && calls[0].url === '/api/published-dates/preview?domain=early-computing' && !calls[0].init, 'K10: opening reads the preview of this domain');
-  ok(calls[1].url === '/api/published-dates/fix' && calls[1].init.method === 'POST' && calls[1].init.body === JSON.stringify({ domain: 'early-computing', basis: reply.basis }),
-    '★ K10: the press posts the domain and the PREVIEW\'s basis, nothing else', calls[1] && calls[1].init && calls[1].init.body);
+  ok(calls[1].url === '/api/published-dates/fix' && calls[1].init.method === 'POST' && calls[1].init.body === JSON.stringify({ domain: 'early-computing', basis: reply.basis, skip: [] }),
+    '★ K10: the press posts the domain, the PREVIEW\'s basis and the pages left out (none), nothing else', calls[1] && calls[1].init && calls[1].init.body);
   ok(flow.state.phase === 'done' && flow.state.outcome.added === 2, 'K10: the outcome lands');
 }
 
