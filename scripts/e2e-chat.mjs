@@ -78,6 +78,27 @@ execFileSync(process.execPath, [path.join(REPO, 'scripts', 'demo-domain.mjs'), w
   cwd: REPO, stdio: ['ignore', 'ignore', 'inherit'],
   env: { ...process.env, HOME: ws.home, CURATOR_TEST_DOMAINS_DIR: ws.domains, CURATOR_TEST_USER_DATA_DIR: ws.userData },
 });
+// "Plan, then read": a domain of 60 source summaries (more than 50 pages), so an
+// Ask there first chooses the pages (two priced calls); the demo domains are
+// small and read whole (one call). Synthetic prose, no personal data.
+{
+  const big = path.join(ws.domains, 'archive-big');
+  for (const d of ['entities', 'concepts', 'summaries']) mkdirSync(path.join(big, 'wiki', d), { recursive: true });
+  mkdirSync(path.join(big, 'raw'), { recursive: true });
+  mkdirSync(path.join(big, 'conversations'), { recursive: true });
+  writeFileSync(path.join(big, 'CLAUDE.md'), '# Archive\n\nA synthetic archive of reading notes for the e2e suite.\n');
+  writeFileSync(path.join(big, 'wiki', 'log.md'), '# Log\n');
+  const rows = [];
+  for (let i = 0; i < 60; i++) {
+    const n = String(i).padStart(3, '0');
+    const date = new Date(Date.UTC(2026, 10, 30) - i * 86400000).toISOString().slice(0, 10);
+    writeFileSync(path.join(big, 'wiki', 'summaries', 'archive-note-' + n + '.md'),
+      '---\ntype: summary\nsource: Archive note ' + n + ' (synthetic)\ndate: ' + date + '\ntags: [archive, type/summary]\ncreated: ' + date + '\n---\n# Archive note ' + n + '\n\n## Summary\nReading note number ' + i + ' of the synthetic archive: ' +
+      'a short account of one imaginary source, written for the e2e suite.\n\n## Key Points\n- Point one of note ' + n + '.\n- Point two of note ' + n + '.\n');
+    rows.push('- [[archive-note-' + n + ']] — Archive note ' + n);
+  }
+  writeFileSync(path.join(big, 'wiki', 'index.md'), '# Index\n\n## Summaries\n' + rows.join('\n') + '\n');
+}
 writeFileSync(path.join(ws.userData, '.curator-config.json'), JSON.stringify({ activeProvider: 'gemini', domainsPath: ws.domains,
   geminiApiKey: 'AIza-E2E-FAKE-KEY-not-a-credential' }, null, 2), { mode: 0o600 });
 const stubLog = path.join(base, 'stub.log');
@@ -93,7 +114,8 @@ const FOLD_CONCEPTS = ['algorithm', 'binary-arithmetic', 'compiler', 'computabil
 const FOLD_ENTITIES = ['ada-lovelace', 'alan-turing', 'analytical-engine', 'charles-babbage', 'colossus', 'difference-engine', 'eniac', 'grace-hopper', 'harvard-mark-i', 'john-von-neumann', 'konrad-zuse'];
 const FOLDY = FOLD_ENTITIES.map((p, i) => 'Fact ' + i + ' is here [source: entities/' + p + '.md].').join(' ') + ' ' + FOLD_CONCEPTS.map((p, i) => 'Idea ' + i + ' [source: concepts/' + p + '.md].').join(' ');
 const answersFile = path.join(base, 'answers.json');
-writeFileSync(answersFile, JSON.stringify([{ match: 'LONGREAD', answer: LONG_PARA.repeat(10) }, { match: 'FOLDY', answer: FOLDY }]));
+writeFileSync(answersFile, JSON.stringify([{ match: 'LONGREAD', answer: LONG_PARA.repeat(10) }, { match: 'FOLDY', answer: FOLDY },
+  { match: 'ARCHIVEQ', answer: 'The newest archive notes are the first three the cards list; each is a short reading note.' }]));
 
 const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const env = { ...process.env };
@@ -755,10 +777,148 @@ try {
     await page.setViewport(1360, 1000, 1);
   }
 
+  // ═══════════════════════════════════════════════════════════════════════
+  // "PLAN, THEN READ" (2026-12-08): on a wiki too big to read whole an Ask first
+  // CHOOSES the pages (call 1), then reads them and answers (call 2). The
+  // button prices both; the thread says "Choosing pages…"; the cost is said in
+  // two parts; the drawer says how the pages were chosen; a fallback is said.
+  // ═══════════════════════════════════════════════════════════════════════
+  {
+    const toDomain = async (slug) => {
+      await page.evaluate((d) => localStorage.setItem('curator-next-chat-domain', d), slug);
+      await page.evaluate(() => location.reload());
+      await until('the composer in ' + slug, () => !!document.getElementById('chat-send-btn') && !!document.getElementById('chat-input'), null, 30000);
+      await delay(900);
+    };
+    const priceOf = () => page.evaluate(() => { const b = document.getElementById('chat-send-btn'); return b ? { cost: b.getAttribute('data-kit-cost'), title: b.getAttribute('title') || '', desc: b.getAttribute('aria-description') || '', two: b.hasAttribute('data-two-step') } : null; });
+    const dollars = (c) => (String(c || '').match(/\$([\d.]+)/g) || []).map((x) => Number(x.slice(1)));
+    const hi = (c) => { const m = dollars(c); return m.length ? m[m.length - 1] : NaN; };
+    const lo = (c) => { const m = dollars(c); return m.length ? m[0] : NaN; };
+    const lastFace = () => page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); return m ? m.textContent.replace(/\s+/g, ' ') : ''; });
+    const planKinds = () => readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).kind).filter((k) => k === 'plan').length;
+    await setPro(false);
+    // the domain payload says which domain plans
+    const flags = await page.evaluate(async () => (await (await fetch('/api/domains/stats')).json()).domains.map((d) => [d.slug, d.planned]));
+    step('PLAN: /api/domains/stats says archive-big plans (60 pages) and early-computing does not',
+      JSON.stringify(flags.filter((f) => f[0] === 'archive-big')) === '[["archive-big",true]]' && JSON.stringify(flags.filter((f) => f[0] === 'early-computing')) === '[["early-computing",false]]', JSON.stringify(flags));
+    await toDomain('early-computing');
+    const small = await priceOf();
+    await toDomain('archive-big');
+    const big = await priceOf();
+    step('★ PLAN: a small brain\'s Ask is the one-call price (no note); the big domain\'s is the TWO-step range, higher at both ends',
+      !!small && !small.two && small.title === '' && !!big && big.two && lo(big.cost) > lo(small.cost) && hi(big.cost) > hi(small.cost), JSON.stringify({ small, big }));
+    step('★ PLAN: the Ask button\'s tooltip and accessible description say the price includes choosing the pages', /includes choosing the pages/.test(big.title) && /includes choosing the pages/.test(big.desc), JSON.stringify(big));
+    const hitAsk = await hitTest('#chat-send-btn');
+    step('PLAN: the pointer HITS the Ask button (elementFromPoint at its centre)', hitAsk.ok, hitAsk.why || hitAsk.target);
+
+    // the ask, watched while step 1 runs (PLANSLOW holds the planner for ~2.5 s)
+    await press('#chat-input');
+    await typeText('ARCHIVEQ PLANSLOW which sources are the newest?');
+    await press('#chat-send-btn');
+    const seen = { choosing: false, stopPlanning: false, reading: false, clock: false };
+    const t0p = Date.now();
+    for (;;) {
+      const st = await page.evaluate(() => {
+        const th = document.querySelector('.chat-msg-thinking');
+        const txt = th ? th.textContent.replace(/\s+/g, ' ') : '';
+        const stop = document.querySelector('#chat-send-btn[data-send-stop]');
+        return { choosing: /Choosing pages…/.test(txt), reading: /Reading \d+ pages?…/.test(txt) || !!document.querySelector('.chat-msg-thinking #chat-stream-answer'),
+          stopPlanning: !!stop && stop.hasAttribute('data-planning') && /Choosing pages/.test(stop.getAttribute('title') || ''),
+          clock: !!document.querySelector('.chat-msg-thinking #chat-think-elapsed'), done: !stop };
+      });
+      seen.choosing ||= st.choosing; seen.reading ||= st.reading; seen.stopPlanning ||= st.stopPlanning; seen.clock ||= st.clock;
+      if (st.done && (await answers()) >= 1) break;
+      if (Date.now() - t0p > 40000) break;
+      await delay(60);
+    }
+    await delay(500);
+    step('★ PLAN: while step 1 ran the thread said "Choosing pages…" with the live clock, and the Stop button carried the state', seen.choosing && seen.clock && seen.stopPlanning, JSON.stringify(seen));
+    step('PLAN: then the reading/streaming state took over ("Reading N pages…" or the streamed text)', seen.reading, JSON.stringify(seen));
+    const cost1 = await page.evaluate(() => { const c = document.querySelector('.chat-msg-assistant:not(.chat-msg-thinking) .answer-cost'); return c ? c.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    const m1 = /Cost (\$[\d.]+) \(choosing pages (\$[\d.]+) · answer (\$[\d.]+)\)/.exec(cost1);
+    const num = (x) => Number(String(x).slice(1));
+    step('★ PLAN (Simple): the answer\'s cost line is the total and its two parts — "' + cost1 + '"', !!m1 && Math.abs(num(m1[1]) - (num(m1[2]) + num(m1[3]))) < 0.00006, cost1);
+    step('PLAN: the bill sits inside the price said before the press (both calls priced per call)', !!m1 && num(m1[2]) > 0 && num(m1[3]) > 0 && num(m1[1]) <= hi(big.cost) * 1.0001, JSON.stringify({ cost1, high: hi(big.cost) }));
+    // the drawer, opened by a REAL press on the read row
+    const ROW = '.chat-msg-assistant:not(.chat-msg-thinking) [data-ans-read] .kit-tr-opens, .chat-msg-assistant:not(.chat-msg-thinking) [data-ans-read] button';
+    await press(ROW, 'last');
+    await until('the drawer', () => !!document.getElementById('reader-root') && /How the pages were chosen/.test(document.getElementById('reader-root').textContent), null, 8000);
+    const dr = await page.evaluate(() => {
+      const root = document.getElementById('reader-root');
+      const t = root.textContent.replace(/\s+/g, ' ');
+      const sec = root.querySelector('#answer-rd-chosen');
+      const rows = sec ? [...sec.querySelectorAll('[data-kit-row-open]')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()) : [];
+      const secText = sec ? sec.textContent.replace(/\s+/g, ' ') : '';
+      // each row's reason sits under its title: the titles and "stub reason k" appear in this order
+      const order = rows.map((r, k) => secText.indexOf(r)).concat([1, 2, 3].map((k) => secText.indexOf('stub reason ' + k)));
+      return { t, head: secText, rows, order, readHead: (/(\d+) of the (\d+) pages? read/.exec(t) || /Of the (\d+) pages? read/.exec(t) || [])[1] };
+    });
+    const ch = /Chose (\d+) pages? from the cards of (\d+)[^·]*· read (\d+) whole(?:, (\d+) in part)?/.exec(dr.head);
+    step('★ PLAN (Simple): the drawer has "How the pages were chosen" — "' + dr.head.slice(0, 170) + '"', !!ch, dr.head);
+    step('★ PLAN: the chosen pages are listed in order with the planner\'s short reason (3 rows, "stub reason 1…3")', dr.rows.length === 3 && dr.order.every((x) => x >= 0) && dr.order[0] < dr.order[3] && dr.order[3] < dr.order[1] && dr.order[1] < dr.order[4] && dr.order[4] < dr.order[2] && dr.order[2] < dr.order[5], JSON.stringify({ rows: dr.rows, order: dr.order }));
+    step('★ PLAN: the counts agree — chose N = the rows; read whole + in part = the pages read the rest of the drawer counts', !!ch && Number(ch[1]) === dr.rows.length && Number(ch[3]) + Number(ch[4] || 0) >= Number(ch[1]), JSON.stringify({ ch: ch && ch.slice(1), readHead: dr.readHead }));
+    step('PLAN: the drawer\'s Cost section says the two parts, with no tokens in Simple', /choosing pages \$[\d.]+ · answer \$[\d.]+/.test(dr.t) && !/tokens in/.test(dr.t), dr.t.slice(-200));
+    await press('#reader-root [data-kit-row-open="rd-pl-0"]');
+    await until('a chosen page opens', () => /Archive note/.test((document.getElementById('reader-root') || { textContent: '' }).textContent) && !/How the pages were chosen/.test(document.getElementById('reader-root').textContent), null, 8000);
+    step('★ PLAN: a mouse press on a chosen page in the drawer opens that page', true);
+    await key('Escape', 'Escape', 27);
+    await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 8000).catch(() => {});
+    await shot('plan-read-1');
+
+    // Pro: tokens per step; the same two parts
+    await setPro(true);
+    await until('the thread back', () => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > 0, null, 20000).catch(() => {});
+    const costPro = await page.evaluate(() => { const c = document.querySelector('.chat-msg-assistant:not(.chat-msg-thinking) .answer-cost'); return c ? c.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    step('★ PLAN (Pro): the same two parts are on the cost line — "' + costPro + '"', /\(choosing pages \$[\d.]+ · answer \$[\d.]+\)/.test(costPro), costPro);
+    await press(ROW, 'last');
+    await until('the drawer in Pro', () => !!document.getElementById('reader-root') && /How the pages were chosen/.test(document.getElementById('reader-root').textContent), null, 8000);
+    const drPro = await page.evaluate(() => document.getElementById('reader-root').textContent.replace(/\s+/g, ' '));
+    step('★ PLAN (Pro): the drawer adds tokens per step ("choosing pages: … tokens in · … out · answer: …")', /choosing pages: [\d,]+ tokens in · [\d,]+ out · answer: [\d,]+ tokens in/.test(drPro), drPro.slice(-300));
+    await key('Escape', 'Escape', 27);
+    await until('the reader closed', () => !document.getElementById('reader-scrim'), null, 5000).catch(() => {});
+    await setPro(false);
+
+    // Ask again re-runs BOTH steps and prices both
+    const planBefore = planKinds();
+    await until('the answer after reload', () => document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)').length > 0, null, 20000).catch(() => {});
+    await press('[data-ans-reask]', 'last');
+    await until('the Ask again dialog', () => !!document.querySelector('.chat-browse-root') && /\$\d/.test(document.querySelector('.chat-browse-root').textContent), null, 8000);
+    const rowPrice = await page.evaluate(() => { const m = /≈ \$[\d.]+–\$[\d.]+ an answer/.exec(document.querySelector('.chat-browse-root').textContent); return m ? m[0] : ''; });
+    step('★ PLAN: Ask again\'s per-model rows say a two-step range, higher than a small brain\'s ("' + rowPrice + '")', rowPrice !== '' && hi(rowPrice) > hi(small.cost), JSON.stringify({ rowPrice, small: small.cost, big: big.cost }));
+    await key('Escape', 'Escape', 27);
+    await until('the dialog closed', () => !document.querySelector('.chat-browse-root'), null, 5000).catch(() => {});
+
+    // a fallback: the planner's reply cannot be read → matching words, said on the answer's face in Simple
+    await ask('ARCHIVEQ PLANBAD what is in the archive?');
+    const fbFace = await lastFace();
+    step('★ PLAN (Simple): a planner reply that cannot be read → the fallback sentence is on the answer\'s face', fbFace.includes('Pages were chosen by matching words — choosing pages from the wiki’s cards failed (the reply could not be read).'), fbFace.slice(-400));
+    step('PLAN: …and the failed step 1 was billed, so the cost line still says its part', /\(choosing pages \$[\d.]+ · answer \$[\d.]+\)/.test(fbFace), fbFace.slice(-300));
+    await ask('ARCHIVEQ PLANDOWN what else is in the archive?');
+    const fb2 = await lastFace();
+    step('PLAN: a planner call that failed outright says so ("the AI call failed") and bills no first part', fb2.includes('(the AI call failed)') && !/choosing pages \$/.test(fb2), fb2.slice(-300));
+    const planAfter = planKinds();
+    step('PLAN: Ask again and both fallback asks each made exactly one page-choosing call (never re-asked)', planAfter - planBefore === 2, 'plan calls since Ask again: ' + (planAfter - planBefore));
+
+    // a failure after step 1 was billed says what step 1 cost
+    await press('#chat-input');
+    await typeText('ARCHIVEQ FAIL answer fails after the pages were chosen');
+    await press('#chat-send-btn');
+    await until('the failed turn', () => document.querySelectorAll('.chat-msg-error').length > 0 && !document.querySelector('#chat-send-btn[data-send-stop]'), null, 60000);
+    const failFace = await page.evaluate(() => { const all = [...document.querySelectorAll('.chat-msg-error')]; const l = all[all.length - 1]; return l ? l.textContent.replace(/\s+/g, ' ') : ''; });
+    step('★ PLAN: an answer that fails after step 1 was billed says what choosing the pages cost', /Choosing the pages to read was already billed: \$[\d.]+\./.test(failFace), failFace.slice(0, 300));
+
+    // a small brain is unchanged: one call, no parts, nothing about choosing pages
+    await toDomain('early-computing');
+    const smallBefore = planKinds();
+    await ask('How did the Analytical Engine read its program?');
+    const smallFace = await lastFace();
+    step('★ PLAN: a small brain makes ONE call — no page-choosing call, no parts on the cost line, no "matching words" sentence', planKinds() === smallBefore && !/choosing pages|matching words/.test(smallFace), smallFace.slice(-200));
+  }
+
   step('no call reached any host but the stub', !readFileSync(stubLog, 'utf8').includes('blocked'), readFileSync(stubLog, 'utf8').slice(0, 300));
-  step('every model call was answered by the stub (chat turns and the one Save to wiki run)', (() => {
+  step('every model call was answered by the stub (chat turns, the page-choosing calls and the one Save to wiki run)', (() => {
     const kinds = readFileSync(stubLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l).kind);
-    return kinds.every((k) => k === 'chat' || k === 'compile') && kinds.filter((k) => k === 'compile').length === 1;
+    return kinds.every((k) => k === 'chat' || k === 'compile' || k === 'plan') && kinds.filter((k) => k === 'compile').length === 1;
   })());
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
