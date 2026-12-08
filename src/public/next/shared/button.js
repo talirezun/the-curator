@@ -35,6 +35,11 @@
  *              A paid button with no readable price THROWS: a cost is never
  *              behind a chevron and never missing (never-hide). Cost has no
  *              colour of its own.
+ *   title      (2026-12-08, ADDITIVE) one plain sentence for hover and focus,
+ *              written as the `title` AND the `aria-description`: what the
+ *              price on a paid button includes (Ask: "The price includes
+ *              choosing the pages to read (one AI call) and then the answer").
+ *              Never a place for a cost or a warning on its own.
  *   asks       true: the button asks before it acts — its label ends in "…".
  *   attrs      data-* / aria-* attributes only (others are dropped).
  *   disabled   true: the REAL `disabled` attribute (a press cannot fire, the
