@@ -46,7 +46,7 @@ import { getProjectContext as storeGetProjectContext } from './working-state.js'
 // between the two surfaces.
 import { briefAuthorityNote, composeContentIsData } from './context-framing.js';
 import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER } from './chat-pinned.js';
-import { isRecentAsk, recentCount, recentTopic, supplementParents, datedSummaries, newestArticles, buildRecentCatalogue, RECENT_CATALOGUE_HEADER, buildSkim, SKIM_RESERVE_CHARS } from './chat-recency.js';
+import { supplementParents } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
 // PLAN, THEN READ (2026-12-08): the cards (step 1's input) and the planner call.
 import { loadCards, cardBlocks, PLAN_CARDS_BUDGET_CHARS } from './chat-cards.js';
@@ -287,60 +287,14 @@ export function extractAsk(text) {
 
 // Exported for tests.
 //
-// 'recent' (2026-12-07): a time word WITH a source noun — "the last 5
-// articles", "my newest notes", "what did I add this week" (chat-recency.js
-// isRecentAsk; the near-misses that must not match are a list in
-// scripts/test-chat-recency.js). Checked FIRST and only on that match, so
-// every other ask keeps the class it had: detectQueryIntentWithoutRecency is
-// the pre-recency classifier, unchanged, and a selection ask (CN-24) uses it.
+// PLAN, THEN READ (2026-12-08): the hand-written RECENT intent (2026-12-07,
+// chat-recency.js isRecentAsk / recentAskOf, its catalogue and its skim) is
+// retired — the planner call reads every source's dates on its card and
+// chooses. detectQueryIntent is the classifier it always was before the recent
+// intent; detectQueryIntentWithoutRecency stays as its name for existing
+// callers. Answers recorded with intent 'recent' still read (READ_INTENTS).
 export function detectQueryIntent(queryText) {
-  if (typeof queryText !== 'string') return 'synthesis';
-  if (recentAskOf(queryText) !== null) return 'recent';
   return detectQueryIntentWithoutRecency(queryText);
-}
-
-// A follow-on command that points back at the sentence before it: "Can you
-// check my latest five articles? List them …" — the ask extractAsk picks is
-// "List them …", and the time word and the noun are in the question before it.
-const POINTS_BACK_RE = /\b(?:them|these|those|they)\b/i;
-/**
- * The sentence that makes an ask RECENT, or null (2026-12-08). The extracted
- * ask itself when it is recent (as before); else, when that ask points back
- * ("them", "these", "those", "they") at the qualifying question or command
- * directly before it, that sentence when IT is recent. The owner's "Can you
- * check my latest five articles? List them based on the newest …" was read as
- * an enumeration: the recent catalogue, the newest articles and the skim never
- * ran. Pasted content stays out: the sentence before must itself be a question
- * or a command, and the last ask must point back at it.
- */
-/**
- * The dated rows a recent ask with a TOPIC reads from (2026-12-08, audit N1):
- * the articles whose page matches the topic's words (scorePage > 0), each
- * with its supplements, and the saved chats that match. When no article
- * matches, or there is no topic, every row (the ask is about the newest
- * items, whatever they cover).
- */
-function topicRows(rows, topic) {
-  if (!topic || !Array.isArray(rows)) return rows;
-  const tokens = new Set(tokenize(topic));
-  if (!tokens.size) return rows;
-  const hit = new Set(rows.filter((r) => r.role !== 'supplement' && scorePage(r.page, tokens) > 0).map((r) => r.path));
-  if (!rows.some((r) => r.role === 'article' && hit.has(r.path))) return rows;
-  return rows.filter((r) => hit.has(r.path) || (r.role === 'supplement' && r.parent && hit.has(r.parent)));
-}
-
-export function recentAskOf(queryText) {
-  const t = String(queryText == null ? '' : queryText).trim();
-  if (!t) return null;
-  const ask = extractAsk(t);
-  if (isRecentAsk(ask)) return ask;
-  if (!POINTS_BACK_RE.test(ask)) return null;
-  const units = askUnits(t);
-  const i = units.lastIndexOf(ask);
-  if (i < 1) return null;
-  const prev = units[i - 1];
-  const qualifies = /\?\s*$/.test(prev) || ASK_OPENER.test(prev);
-  return qualifies && isRecentAsk(prev) ? prev : null;
 }
 
 export function detectQueryIntentWithoutRecency(queryText) {
@@ -624,8 +578,6 @@ function keyFactsScore(content, queryTokens) {
 // +4 / -3 on the same sets, so it stays off; folding is used for the never-shorten
 // name match only.
 export const DIGEST_THRESHOLD_CHARS = 12_000;
-/** The score of a newest-N page of a RECENT ask (as a pivot's 1000: above every keyword score). */
-const RECENT_SCORE = 1000;
 export const DIGEST_CAP_CHARS = 12_000;
 export const DIGEST_MAX_PAGES = 3;
 const FOLD_PIVOT_NAMES = false;
@@ -850,28 +802,10 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
     digestCap = DIGEST_CAP_CHARS,
     maxDigests = DIGEST_MAX_PAGES,
     foldNames = FOLD_PIVOT_NAMES,
-    recentPaths = null,
-    recentTopic = false,
   } = opts;
 
   const queryTokens = new Set(tokenize(queryText));
   const contentPages = pages.filter(p => p.path !== 'index.md' && p.path !== 'log.md');
-
-  // ── Stage 0 (the RECENT intent only, 2026-12-07): the newest N articles ──
-  // `recentPaths` (newest first, chat-recency.js) enter the prompt FIRST, in
-  // date order, before pivots and keyword matches, which then fill the rest of
-  // the same budget. Score RECENT_SCORE so the digest pass never shortens one
-  // to admit a keyword page (it shortens only pages scoring no higher than
-  // the page it admits), `recent: true` so the notice can say one was lost.
-  // Absent (every other ask) — the stages below are byte-for-byte as before.
-  const recentSet = new Set();
-  const recentCandidates = [];
-  if (Array.isArray(recentPaths)) {
-    for (const path of recentPaths) {
-      const page = contentPages.find(p => p.path === path);
-      if (page && !recentSet.has(path)) { recentSet.add(path); recentCandidates.push({ page, score: RECENT_SCORE, recent: true }); }
-    }
-  }
 
   // ── Stage 1: entity-pivot retrieval ────────────────────────────────────
   const pivots = detectEntityPivots(foldNames ? foldName(queryText) : queryText, contentPages);
@@ -887,38 +821,33 @@ export function selectRelevantPages(pages, queryText, opts = {}) {
   // Build the lookup so we can identify priority pages in the page list.
   const priorityCandidates = [];
   for (const path of priorityPaths) {
-    if (recentSet.has(path)) continue;
     const page = contentPages.find(p => p.path === path);
     if (page) priorityCandidates.push({ page, score: 1000, priority: true });
   }
 
   // ── Stage 2: keyword-scored remaining pages ────────────────────────────
   const scored = contentPages
-    .filter(p => !priorityPaths.has(p.path) && !recentSet.has(p.path))
+    .filter(p => !priorityPaths.has(p.path))
     .map(page => ({ page, score: scorePage(page, queryTokens) }))
     .filter(s => s.score > 0)
     .sort((a, b) => b.score - a.score || a.page.path.localeCompare(b.page.path));
 
   // ── Stage 3: assemble candidates ───────────────────────────────────────
   let candidates;
-  if (recentCandidates.length > 0 && priorityCandidates.length === 0 && scored.length === 0) {
-    candidates = recentCandidates;
-  } else if (priorityCandidates.length === 0 && scored.length === 0) {
+  if (priorityCandidates.length === 0 && scored.length === 0) {
     // Fallback: most-linked pages (hub heuristic).
     candidates = contentPages
       .map(page => ({ page, score: (page.content.match(/\[\[/g) || []).length }))
       .sort((a, b) => b.score - a.score)
       .slice(0, 10);
   } else {
-    candidates = [...recentCandidates, ...priorityCandidates, ...scored];
+    candidates = [...priorityCandidates, ...scored];
   }
 
   return fitCandidates(candidates, queryText, {
     contentBudget, maxPages, digestThreshold, digestCap, maxDigests,
     pivotPaths: new Set(pivots.map(p => p.page.path)),
-    ...(recentTopic ? { recentTopic: true } : {}),
-    counts: { scoredCount: scored.length, pivotCount: pivots.length, pivotSlugs: pivots.map(p => p.slug),
-      ...(Array.isArray(recentPaths) ? { recentCount: recentCandidates.length } : {}) },
+    counts: { scoredCount: scored.length, pivotCount: pivots.length, pivotSlugs: pivots.map(p => p.slug) },
   });
 }
 
@@ -944,7 +873,6 @@ export function fitCandidates(candidates, queryText, opts = {}) {
     maxDigests = DIGEST_MAX_PAGES,
     pivotPaths = new Set(),
     counts = null,
-    recentTopic = false,
   } = opts;
   const selected = [];
   const taken = [];          // candidate index of each selected page
@@ -960,7 +888,7 @@ export function fitCandidates(candidates, queryText, opts = {}) {
       if (firstSkip === -1) firstSkip = i;
       continue;
     }
-    selected.push(candidates[i].recent === true ? { page, score, priority: priority === true, recent: true } : { page, score, priority: priority === true });
+    selected.push({ page, score, priority: priority === true });
     taken.push(i);
     used += cost;
   }
@@ -979,8 +907,8 @@ export function fitCandidates(candidates, queryText, opts = {}) {
   // byte for byte. (A shortcut: withDigests also returns `result` itself whenever
   // no new page gets in, which is what guarantees the identity.)
   const rankedPrefix = firstSkip === -1 ? candidates.length : firstSkip;
-  if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return withBudgetNotable(result, candidates, rankedPrefix, recentTopic);
-  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths }), candidates, rankedPrefix, recentTopic);
+  if (!skipped || selected.length >= maxPages || !(digestThreshold < Infinity)) return withBudgetNotable(result, candidates, rankedPrefix);
+  return withBudgetNotable(withDigests(result, candidates, taken, queryText, { contentBudget, maxPages, digestThreshold, digestCap, maxDigests, pivotPaths }), candidates, rankedPrefix);
 }
 
 /**
@@ -1015,36 +943,27 @@ export function fitCandidates(candidates, queryText, opts = {}) {
  * order BEFORE the first page the budget turned away (`rankedPrefix`), so
  * 'outranked' means what it says: a page left out ranked above a page that
  * was read in its place. The pivot and best-match cases are unchanged.
- *
- * A RECENT ask (one of the newest N articles was turned away) is notable too,
- * reason 'recent': the question was about exactly those pages.
  */
-function withBudgetNotable(result, candidates, rankedPrefix, recentTopic = false) {
+function withBudgetNotable(result, candidates, rankedPrefix) {
   const loaded = new Set(result.selected.map((e) => e.page.path));
   let lowest = Infinity;
   for (let i = 0; i < rankedPrefix && i < candidates.length; i++) {
     const c = candidates[i];
-    if (c.priority === true || c.recent === true || !loaded.has(c.page.path)) continue;
+    if (c.priority === true || !loaded.has(c.page.path)) continue;
     if (c.score < lowest) lowest = c.score;
   }
-  // the BEST match: in a recent ask WITH a topic ("the latest articles about
-  // zinc") the first candidate that is not one of the newest articles (audit
-  // N1: candidates[0] is a recent page there, so a displaced best match of the
-  // topic never raised the card); in every other ask candidates[0], exactly as
-  // before (a recent ask without a topic matched only "latest articles")
-  const bestIndex = recentTopic ? candidates.findIndex((c) => c.recent !== true) : (candidates.length ? 0 : -1);
+  // the BEST match: candidates[0]
+  const bestIndex = candidates.length ? 0 : -1;
   let notable = (rankedPrefix === 0 && candidates.some((c) => !loaded.has(c.page.path)))
     || (bestIndex > 0 && !loaded.has(candidates[bestIndex].page.path));
   let pivot = false;
-  let recent = false;
   let outranked = false;
   for (const c of candidates) {
     if (loaded.has(c.page.path)) continue;
     if (c.priority === true) pivot = true;
-    else if (c.recent === true) recent = true;
     else if (c.score > lowest) outranked = true;
   }
-  if (pivot || recent || outranked) notable = true;
+  if (pivot || outranked) notable = true;
   result.budgetNotable = notable;
   // WHY it is notable (v4.5.0 final round), so the notice says what is true:
   // 'pivot' (a page about the entity the question names, or a summary it
@@ -1053,7 +972,6 @@ function withBudgetNotable(result, candidates, rankedPrefix, recentTopic = false
   // or 'other' (the best match got in only in part and a page was left out).
   result.budgetNotableReason = !notable ? null
     : pivot ? 'pivot'
-    : recent ? 'recent'
     : bestIndex >= 0 && !loaded.has(candidates[bestIndex].page.path) ? 'best'
     : outranked ? 'outranked' : 'other';
   // WHICH pages made it notable (Ask answer redesign, Amendment 6 §2.1), in
@@ -1067,7 +985,7 @@ function withBudgetNotable(result, candidates, rankedPrefix, recentTopic = false
     for (let i = 0; i < candidates.length; i++) {
       const c = candidates[i];
       if (loaded.has(c.page.path)) continue;
-      if (c.priority === true || c.recent === true || c.score > lowest || i === 0 || i === bestIndex) leftOut.push(c.page.path);
+      if (c.priority === true || c.score > lowest || i === 0 || i === bestIndex) leftOut.push(c.page.path);
     }
   }
   result.leftOutPaths = leftOut;
@@ -1111,7 +1029,6 @@ function withDigests(result, candidates, taken, queryText, o) {
   const entryOf = (i, d) => {
     const { page, score, priority } = candidates[i];
     const e = { page, score, priority: priority === true };
-    if (candidates[i].recent === true) e.recent = true;
     if (d) {
       e.page = { ...page, content: d.content };
       e.digest = { fullChars: page.content.length, omittedSections: d.omittedSections };
@@ -1843,7 +1760,149 @@ function planPinnedReading(pages, paths, queryContext, userMessage) {
 export const LIST_CITE_LINE = 'Cite each with [source: path/to/page.md] next to a short readable title.';
 export const LIST_NO_PATHS_LINE = 'NEVER paste the domain catalogue verbatim or output bare file paths on their own — every path must sit inside a [source: …] citation beside prose.';
 
+// Intent-aware instructions blocks (v3.0.1-beta.13+; v3.0.7 Tier 1 reshaped
+// enumerate, added decision, and hardened all three against catalogue dumps).
+// Module constants since plan-then-read (2026-12-08) so the planned answer
+// uses the SAME text; byte-identical to the literals buildPrompt carried.
+// THE CITATION LINES OF A LIST ANSWER (2026-12-08): the enumerate block's own
+// two lines, shared with the planned answer's date-order block.
+const ENUMERATE_INSTRUCTIONS = `Instructions (ENUMERATION query — the user wants a focused list):
+- Lead with ONE sentence summarising what the list covers and how many items there are.
+- List the RELEVANT items, grouped by topic where useful. ${LIST_CITE_LINE}
+- DEDUPLICATE: if two pages share the same or nearly the same title, list it once.
+- Cap the list at roughly the 40 most relevant items. If more exist, end with "…and N more — ask me to narrow by topic" instead of dumping everything.
+- Give a 1-line topic note for items you have full content for.
+- ${LIST_NO_PATHS_LINE}
+- If the user asked "how many", give an actual number.`;
+
+const DECISION_INSTRUCTIONS = `Instructions (DECISION / RECOMMENDATION query — give a clear answer, not a list):
+- Lead with a direct recommendation in your FIRST sentence: state which option you would choose (or the single best answer) up front.
+- Then give brief supporting reasoning — at most a few sentences per option, grounded in what the wiki actually contains.
+- Cite only the MOST relevant 3–7 sources with [source: path/to/page.md]. Do NOT list every related page.
+- NEVER paste the domain catalogue or dump long lists of sources or bare file paths.
+- If the wiki genuinely can't support a recommendation, say what's missing instead of padding the answer with everything tangentially related.
+- Be decisive and concise. The user wants a conclusion, not an inventory.`;
+
+const SYNTHESIS_INSTRUCTIONS = `Instructions:
+- Lead with the direct answer, then support it. Keep it focused.
+- Answer using the full content of the loaded pages above, plus the catalogue for what else exists in the domain.
+- If the answer is in a catalogue page that wasn't loaded in full, say "I see we have a page on X but I'd need to look at it directly" and cite the path.
+- If the answer is not in the wiki at all, say so honestly.
+- Cite pages inline using [source: path/to/page.md] format.
+- Synthesize across pages; do not quote large blocks verbatim.
+- NEVER paste the domain catalogue verbatim or output bare file paths — cite with [source: …] beside prose.
+- Be conversational — this is a multi-turn chat, not a one-shot Q&A. Keep answers focused and concise.`;
+
+const intentInstructionsOf = (intent) => (intent === 'enumerate' ? ENUMERATE_INSTRUCTIONS
+  : intent === 'decision' ? DECISION_INSTRUCTIONS
+  : SYNTHESIS_INSTRUCTIONS);
+
+// ── THE PLANNED ANSWER (plan, then read, 2026-12-08) ─────────────────────
+/** The one line a planned answer adds to the instructions. */
+export const PLANNED_INSTRUCTION =
+  '- These pages were chosen for this question from cards of every page in the wiki. Answer from them; ' +
+  'if they do not cover the question, say what is missing rather than guess.';
+/** The planned answer's card header (it takes the domain catalogue's place, decision D6). */
+export const PLANNED_CARDS_HEADER =
+  '[Pages chosen for this question — their cards: what the wiki records about each page. FOR YOUR REFERENCE ONLY: ' +
+  'do NOT copy this list; cite what you use with [source: path].]';
+/** When the planner ordered the pages by date: the only planned prompt that carries today's date. */
+export const DATE_ORDER_INSTRUCTION = (today) => `- Today's date: ${today}.
+- The pages above were chosen and ordered by date. RANK by the date each text itself states when it states one (a "Published: …" line, "Research article, October 2026", "(August 2025)", "current as of July 2026"), else by the date on its card. For each item, say which date you used and where it comes from.
+- An "added" date is the day a page entered this wiki, never a publication date: if neither the card nor the page states when something was written, say it is not recorded.
+- A key-facts page belongs to the article before it, and a "chat" page is a saved conversation, not a source: count neither as an article of its own.
+- ${LIST_CITE_LINE}
+- ${LIST_NO_PATHS_LINE}`;
+
+/** A chosen page's card as the answer sees it: no planner id, its path at the end; its key facts named. */
+function plannedCardLine(card, path) {
+  if (!card) return `${path}`;
+  const text = card.full.replace(/^\[\d+\] /, '');
+  const sups = (card.supplements || []).map((s) => `\n  ↳ key facts: ${s}`).join('');
+  return `${text} · ${path}${sups}`;
+}
+
+/**
+ * THE PLANNED ANSWER'S PROMPT (DESIGN §3.2). `plan` = { paths (chosen pages +
+ * their supplements, the planner's order), chosen: [{path, why}], by, cards:
+ * Map<path, Card>, cardsTotal }. The pages are fitted by fitPlanned (the
+ * planner's order, a fair share each); the chosen pages' cards take the domain
+ * catalogue's place; no keyword retrieval runs. Same record-keeping as
+ * buildPrompt (readOut, readPathsOut).
+ */
+function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, readOut, readPathsOut, plan) {
+  const queryContext = composeQueryContext(history, userMessage);
+  const intent = detectQueryIntentWithoutRecency(userMessage);
+  const fit = fitPlanned(pages, plan.paths, queryContext, { contentBudget: CONTENT_BUDGET_CHARS, maxPages: MAX_PAGES_LOADED });
+  const { selected, contentBytes } = fit;
+  if (Array.isArray(readPathsOut)) for (const s of selected) readPathsOut.push(s.page.path);
+  const cards = plan.cards instanceof Map ? plan.cards : new Map();
+  const cardsText = plan.chosen.map((c) => plannedCardLine(cards.get(c.path), c.path)).join('\n');
+  const digestCount = selected.filter((s) => s.digest).length;
+  if (readOut && typeof readOut === 'object') {
+    Object.assign(readOut, buildReadRecord({
+      intent,
+      pages: selected.length,
+      pageChars: contentBytes,
+      digests: digestCount,
+      budgetLimited: fit.budgetLimited === true,
+      budgetNotable: fit.budgetNotable === true,
+      budgetNotableReason: fit.budgetNotableReason,
+      cataloguePages: plan.chosen.length,
+      catalogueChars: cardsText.length,
+      catalogueCut: false,
+      leftOut: (fit.budgetNotable === true ? fit.leftOutPaths : []).map((path) => ({ path })),
+      historyMax: HISTORY_MAX_MESSAGES,
+    }));
+  }
+  const historyText = history.length > 0
+    ? '[Conversation so far]\n' +
+      history.map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`).join('\n\n') +
+      '\n\n'
+    : '';
+  if (readOut && typeof readOut === 'object' && readOut.intent) {
+    Object.assign(readOut, normalizeReadRecord({
+      ...readOut,
+      historyMessages: history.length,
+      historyChars: historyText.length,
+      projectChars: typeof projectBlock === 'string' ? projectBlock.length : 0,
+    }) || {});
+  }
+  const whole = selected.length - digestCount;
+  const total = Number.isInteger(plan.cardsTotal) ? plan.cardsTotal : cards.size;
+  const planNote = `Plan: ${plan.chosen.length} page${plan.chosen.length === 1 ? '' : 's'} chosen from the cards of ${total} page${total === 1 ? '' : 's'} (${plan.by === 'date' ? 'by date' : 'by relevance'}). `
+    + `Loaded ${whole} in full${digestCount ? `, ${digestCount} in part (gaps marked …)` : ''} (${(contentBytes / 1024).toFixed(1)} KB).`
+    + (fit.notSentPaths.length ? ` ${fit.notSentPaths.length} chosen page${fit.notSentPaths.length === 1 ? ' was' : 's were'} not sent (no room).` : '');
+  const wikiContext = selected.map(({ page }) => `--- FILE: ${page.path} ---\n${page.content}`).join('\n\n');
+  const base = `${intentInstructionsOf(intent)}\n${WIKI_ONLY_CLAUSE}`;
+  const withProject = projectBlock ? `${base}\n${PROJECT_CONFLICT_CLAUSE}` : base;
+  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}` + (plan.by === 'date' ? `\n${DATE_ORDER_INSTRUCTION(typeof plan.today === 'string' ? plan.today : localDateStamp())}` : '');
+  const styleDirective = RESPONSE_STYLES[normalizeResponseStyle(responseStyle)].directive;
+  const instructions = styleDirective ? `${withPlan}\n\n${styleDirective}` : withPlan;
+  const projectSection = projectBlock ? `${projectBlock}\n\n---\n` : '';
+  return `The user is having a conversation about the "${domain}" domain wiki.
+
+${projectSection}${PLANNED_CARDS_HEADER}
+${cardsText}
+
+---
+[Chosen pages loaded]
+${planNote}
+
+${wikiContext}
+
+---
+${historyText}[New message from user]
+${userMessage}
+
+${instructions}`;
+}
+
 function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balanced', projectBlock = null, readOut = null, readPathsOut = null, pinned = null) {
+  // PLAN, THEN READ (2026-12-08): the planner chose the pages — its own prompt.
+  if (pinned && pinned.origin === 'planner') {
+    return buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, readOut, readPathsOut, pinned);
+  }
   // Pull recent history into the query context so a multi-turn
   // conversation about "vector databases" still finds the right pages
   // when the user types just "tell me more about HNSW".
@@ -1855,40 +1914,11 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   const pin = pinned && Array.isArray(pinned.paths) ? planPinnedReading(pages, pinned.paths, queryContext, userMessage) : null;
   const summaryToEntities = pin ? null : buildSummaryToEntitiesIndex(pages);
 
-  // base on current message, not history. A selection ask reads exactly the
-  // selection, so the RECENT intent (which chooses pages by date) never
-  // applies to it: it is classified as before the recent intent existed.
-  const intent = pin ? detectQueryIntentWithoutRecency(userMessage) : detectQueryIntent(userMessage);
+  // base on current message, not history.
+  const intent = detectQueryIntentWithoutRecency(userMessage);
 
-  // ── THE RECENT INTENT (2026-12-07): pages and catalogue by DATE ──────────
-  // Every summary dated by chat-recency.js's one rule; the newest N articles
-  // (N from the ask) go first into the SAME budget loop; the catalogue is the
-  // summaries newest first. Any other intent: none of this runs.
-  const recentAsk = intent === 'recent' ? (recentAskOf(userMessage) || extractAsk(userMessage)) : '';
-  const recentAll = intent === 'recent' ? datedSummaries(pages) : null;
-  // A recent ask WITH a topic ("the latest articles about zinc", audit N1):
-  // the newest N and the openings are taken among the articles that match it
-  // (when any does), so the topic's pages are never displaced by unrelated
-  // newer ones. The catalogue still lists every summary, newest first.
-  const topic = recentAll ? recentTopic(recentAsk) : null;
-  const recentRows = recentAll ? topicRows(recentAll, topic) : null;
-  const recentN = recentRows ? recentCount(recentAsk) : 0;
-  const recentPaths = recentRows ? newestArticles(recentRows, recentN).map((r) => r.path) : null;
-
-  // THE SKIM (2026-12-08): the recent intent also carries the OPENING of each
-  // of the newest SKIM_K articles not loaded in full (chat-recency.js
-  // buildSkim), inside the SAME page budget: the openings' size (at most
-  // SKIM_RESERVE_CHARS) is kept back from the whole-page loop first, then the
-  // openings take what the loop left. One retrieval, no second call.
-  const titleOrNull = (pg) => (pageTitleIsSlug(pg) ? null : pageTitle(pg));
-  const skimReserve = recentRows
-    ? buildSkim(recentRows, { exclude: new Set(recentPaths), budget: SKIM_RESERVE_CHARS, titleOf: titleOrNull }).chars
-    : 0;
   const { selected, contentBytes, scoredCount, pivotCount, pivotSlugs, budgetLimited, budgetNotable, budgetNotableReason, leftOutPaths } =
-    pin ? pin.fit : selectRelevantPages(pages, queryContext, recentPaths ? { recentPaths, contentBudget: CONTENT_BUDGET_CHARS - skimReserve, ...(topic ? { recentTopic: true } : {}) } : {});
-  const skim = recentRows
-    ? buildSkim(recentRows, { exclude: new Set(selected.map((s) => s.page.path)), budget: CONTENT_BUDGET_CHARS - contentBytes, titleOf: titleOrNull })
-    : null;
+    pin ? pin.fit : selectRelevantPages(pages, queryContext, {});
   if (pin && pinned.out && typeof pinned.out === 'object') {
     const part = selected.filter((s) => s.digest).length;
     Object.assign(pinned.out, {
@@ -1908,9 +1938,6 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   // the order they enter the prompt — copied out, never a second retrieval, and
   // nothing here changes the prompt.
   if (Array.isArray(readPathsOut)) for (const s of selected) readPathsOut.push(s.page.path);
-  // …then the skimmed openings, in the order they enter the prompt (after the
-  // pages loaded in full): every page whose text is sent.
-  if (Array.isArray(readPathsOut) && skim) for (const p of skim.paths) readPathsOut.push(p);
 
   const wikiContext = selected
     .map(({ page, priority }) =>
@@ -1918,7 +1945,6 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     .join('\n\n');
 
   const catalogue = pin ? pin.catalogue
-    : recentAll ? buildRecentCatalogue(recentAll, CATALOGUE_BUDGET_CHARS, titleOrNull)
     : buildSlugCatalogue(pages, summaryToEntities, new Set(pivotSlugs));
 
   // ── WHAT WAS READ (v4.5.0, chat on the kit) ─────────────────────────────
@@ -1931,10 +1957,8 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
     const catMore = catLines.length > 0 && /^\(… \d+ more pages not shown in catalogue …\)$/.test(catLines[catLines.length - 1]);
     Object.assign(readOut, buildReadRecord({
       intent,
-      // whole pages (and pages in part) only, never above maxPages; the
-      // openings are `skimmed`, counted apart (audit N4: "68 pages" of 50)
       pages: selected.length,
-      pageChars: contentBytes + (skim ? skim.chars : 0),
+      pageChars: contentBytes,
       digests: selected.filter(s => s.digest).length,
       budgetLimited: budgetLimited === true,
       budgetNotable: budgetNotable === true,
@@ -1946,7 +1970,6 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       // an ordinary answer only (a selection ask has titleOnly / notSent).
       ...(pin ? {} : { leftOut: (budgetNotable === true && Array.isArray(leftOutPaths) ? leftOutPaths : []).map((path) => ({ path })) }),
       historyMax: HISTORY_MAX_MESSAGES,
-      ...(skim ? { skimmed: skim.paths.length } : {}),
     }));
   }
 
@@ -1968,7 +1991,6 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
   }
 
   const selectionParts = [];
-  if (recentPaths) selectionParts.push(`the ${recentPaths.length} newest article${recentPaths.length === 1 ? '' : 's'} by date (first in the pages below)`);
   if (pivotCount > 0) selectionParts.push(`${pivotCount} entity pivot${pivotCount === 1 ? '' : 's'} (${pivotSlugs.slice(0, 3).join(', ')}${pivotSlugs.length > 3 ? '…' : ''})`);
   if (scoredCount > 0) selectionParts.push(`${scoredCount} keyword-scored pages`);
   if (selectionParts.length === 0) selectionParts.push('no direct match — fell back to most-linked hubs');
@@ -1984,57 +2006,7 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
       + (pin.notSentPaths.length ? ` ${pin.notSentPaths.length} selected page${pin.notSentPaths.length === 1 ? ' was' : 's were'} not sent (no room).` : '')
     : `Retrieval: ${selectionParts.join(' + ')}. ${loadedNote} (${(contentBytes/1024).toFixed(1)} KB).`;
 
-  // Intent-aware instructions block (v3.0.1-beta.13+; v3.0.7 Tier 1 reshaped
-  // enumerate, added decision, and hardened all three against catalogue dumps).
-  // THE CITATION LINES OF A LIST ANSWER (2026-12-08): the enumerate block's
-  // own two lines, word for word, shared with the recent block. The recent
-  // block once had its own wording ("beside its title"), and a model answered
-  // a recent ask with markdown links [title](path) — nothing was numbered or lit.
-  // One wording for both list asks; the enumerate prompt is byte-identical.
-  const enumerateInstructions = `Instructions (ENUMERATION query — the user wants a focused list):
-- Lead with ONE sentence summarising what the list covers and how many items there are.
-- List the RELEVANT items, grouped by topic where useful. ${LIST_CITE_LINE}
-- DEDUPLICATE: if two pages share the same or nearly the same title, list it once.
-- Cap the list at roughly the 40 most relevant items. If more exist, end with "…and N more — ask me to narrow by topic" instead of dumping everything.
-- Give a 1-line topic note for items you have full content for.
-- ${LIST_NO_PATHS_LINE}
-- If the user asked "how many", give an actual number.`;
-
-  const decisionInstructions = `Instructions (DECISION / RECOMMENDATION query — give a clear answer, not a list):
-- Lead with a direct recommendation in your FIRST sentence: state which option you would choose (or the single best answer) up front.
-- Then give brief supporting reasoning — at most a few sentences per option, grounded in what the wiki actually contains.
-- Cite only the MOST relevant 3–7 sources with [source: path/to/page.md]. Do NOT list every related page.
-- NEVER paste the domain catalogue or dump long lists of sources or bare file paths.
-- If the wiki genuinely can't support a recommendation, say what's missing instead of padding the answer with everything tangentially related.
-- Be decisive and concise. The user wants a conclusion, not an inventory.`;
-
-  const synthesisInstructions = `Instructions:
-- Lead with the direct answer, then support it. Keep it focused.
-- Answer using the full content of the loaded pages above, plus the catalogue for what else exists in the domain.
-- If the answer is in a catalogue page that wasn't loaded in full, say "I see we have a page on X but I'd need to look at it directly" and cite the path.
-- If the answer is not in the wiki at all, say so honestly.
-- Cite pages inline using [source: path/to/page.md] format.
-- Synthesize across pages; do not quote large blocks verbatim.
-- NEVER paste the domain catalogue verbatim or output bare file paths — cite with [source: …] beside prose.
-- Be conversational — this is a multi-turn chat, not a one-shot Q&A. Keep answers focused and concise.`;
-
-  // The RECENT intent's block, and the only prompt that carries today's date
-  // (the model needs it to say "this week"; no other intent changes a byte).
-  const recentInstructions = `Instructions (RECENCY query — the user asks about their NEWEST sources):
-- Today's date: ${localDateStamp()}.
-- The catalogue above lists this domain's summaries NEWEST FIRST. Each line says which date it shows: "published" is the publication date the page records; "added" is the day the page was added to this wiki, which is NOT a publication date.
-- Many pages were added to this wiki long after they were written, so the list's order is only a first guess. The ${recentPaths ? recentPaths.length : 0} newest are loaded first below (whole, or in part where marked) and the pages after them matched the question's words${skim && skim.paths.length ? `; after those come the OPENINGS of the next ${skim.paths.length} newest articles` : ''}.
-- RANK by the date each text itself states when it states one (a "Published: …" line, "Research article, October 2026", "(August 2025)", "current as of July 2026"), and by the list's date only when the text states none. For each item, say which date you used and where it comes from; when a page's only date is the day it was "added", say so plainly.
-- Never present an "added" date as a publication date: if the user asks when something was written or published and neither the list nor the page text states it, say it is not recorded.
-- A line marked "supplement" adds facts to the article above it and a line marked "saved chat" is a saved conversation: neither is a separate article, so do not count them as articles.
-- ${LIST_CITE_LINE}
-- ${LIST_NO_PATHS_LINE}`;
-
-  const baseIntentInstructions =
-    (intent === 'recent' ? recentInstructions
-    : intent === 'enumerate' ? enumerateInstructions
-    : intent === 'decision' ? decisionInstructions
-    : synthesisInstructions) + `\n${WIKI_ONLY_CLAUSE}`;
+  const baseIntentInstructions = intentInstructionsOf(intent) + `\n${WIKI_ONLY_CLAUSE}`;
   // One clause, appended ONLY when a project is pinned — see
   // PROJECT_CONFLICT_CLAUSE for why it is not written into the three literals
   // above. With no project, `intentInstructions` is the untouched literal.
@@ -2061,14 +2033,14 @@ function buildPrompt(domain, pages, history, userMessage, responseStyle = 'balan
 
   return `The user is having a conversation about the "${domain}" domain wiki.
 
-${projectSection}${pin ? PINNED_CATALOGUE_HEADER : recentRows ? RECENT_CATALOGUE_HEADER : '[Domain catalogue — FOR YOUR REFERENCE ONLY: this is the index of pages available. Do NOT copy it into your answer or reproduce bare file paths; cite what you use with [source: path].]'}
+${projectSection}${pin ? PINNED_CATALOGUE_HEADER : '[Domain catalogue — FOR YOUR REFERENCE ONLY: this is the index of pages available. Do NOT copy it into your answer or reproduce bare file paths; cite what you use with [source: path].]'}
 ${catalogue}
 
 ---
 ${pin ? '[Selected pages loaded in full]' : '[Relevant pages loaded in full]'}
 ${selectionNote}
 
-${wikiContext}${skim && skim.text ? '\n\n---\n' + skim.text : ''}
+${wikiContext}
 
 ---
 ${historyText}[New message from user]
@@ -2879,7 +2851,8 @@ export function normalizeReadRecord(r) {
     const hm = n(r.historyMax);
     if (hm) out.historyMax = hm;
   }
-  // The recent intent's skim (2026-12-08), appended LAST and only when
+  // The retired recent intent's skim (2026-12-08; plan-then-read retired the
+  // skim the same day — kept so an answer recorded with it still reads), appended LAST and only when
   // recorded: how many OPENINGS of the newest articles (the first part of
   // each page) were sent BESIDE the `pages` read whole (2026-12-08: counted
   // apart, so `pages` never exceeds maxPages). Their characters are in
@@ -3097,7 +3070,7 @@ export async function saveConversationViews(domain, id, views) {
  * (Select and ask, CN-24.5: "the plan is the send"). Reads only; no model call,
  * no write. Returns null for an empty wiki (the send answers that itself).
  */
-async function prepareTurn(domain, conversationId, userMessage, opts = {}) {
+async function loadTurn(domain, conversationId, userMessage, opts = {}) {
   const responseStyle = normalizeResponseStyle(opts.responseStyle);
   // ORDER IS LOAD-BEARING: the MODEL is resolved first and handed to the
   // provider gate, so a provider whose model was accepted is accepted with it.
@@ -3176,14 +3149,121 @@ async function prepareTurn(domain, conversationId, userMessage, opts = {}) {
     projectSummary = loaded.summary;
   }
 
+  const pinnedPaths = opts.pinned && Array.isArray(opts.pinned.pages) ? opts.pinned.pages : null;
+  return { domain, userMessage, responseStyle, chatModel, chatProvider, schema, pages, conversation, isNew, persist, history,
+    projectBlock, projectSummary, pinnedPaths };
+}
+
+/**
+ * The prompt of a loaded turn: a selection's (CN-24), the planner's pages
+ * (`plan`, plan-then-read) or the keyword retrieval's (no plan: a small wiki
+ * or a planner that failed — byte-identical to the prompt before 2026-12-08's
+ * plan-then-read, the recent intent aside).
+ */
+function composeTurn(t, plan = null) {
   const read = {};
   const readPaths = [];
-  const pinnedPaths = opts.pinned && Array.isArray(opts.pinned.pages) ? opts.pinned.pages : null;
-  const pinOut = pinnedPaths ? {} : null;
-  const prompt = buildPrompt(domain, pages, history, userMessage, responseStyle, projectBlock, read, readPaths,
-    pinnedPaths ? { paths: pinnedPaths, out: pinOut } : null);
-  return { responseStyle, chatModel, chatProvider, schema, pages, conversation, isNew, persist, history,
-    projectBlock, projectSummary, read, readPaths, prompt, pinnedPaths, pinOut };
+  const pinOut = t.pinnedPaths ? {} : null;
+  const prompt = buildPrompt(t.domain, t.pages, t.history, t.userMessage, t.responseStyle, t.projectBlock, read, readPaths,
+    t.pinnedPaths ? { paths: t.pinnedPaths, out: pinOut } : plan);
+  return { ...t, read, readPaths, prompt, pinOut };
+}
+
+/**
+ * Everything a turn sends, built ONCE, for the send and for its free plan
+ * (Select and ask, CN-24.5: "the plan is the send"). Reads only; no model call,
+ * no write. Returns null for an empty wiki (the send answers that itself).
+ */
+async function prepareTurn(domain, conversationId, userMessage, opts = {}) {
+  const t = await loadTurn(domain, conversationId, userMessage, opts);
+  return t ? composeTurn(t, null) : null;
+}
+
+// ── STEP 1: CHOOSE THE PAGES (plan, then read, 2026-12-08) ─────────────────
+const isOutputTokenLimitError = (err) => /output token limit/i.test(String((err && err.message) || ''));
+
+/** The pages the previous answer of this conversation read (a follow-up's "read last time"). */
+function readLastTimeOf(history) {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const m = history[i];
+    if (m && m.role === 'assistant') return new Set(Array.isArray(m.readPaths) ? m.readPaths.filter((x) => typeof x === 'string') : []);
+  }
+  return new Set();
+}
+
+/**
+ * Step 1 of an unpinned send (DESIGN §2): build the cards, ask the planner
+ * (the answer's own provider and model, JSON, PLAN_MAX_TOKENS, never streamed,
+ * never asked twice), read its reply strictly. Returns
+ *   { record, plan }  record = the read record's `plan` part (normalizePlanRecord's
+ *                     input: how, by, chosen, cardsShown, cardsTotal, failed,
+ *                     dropped, capped, model, usage, priced);
+ *                     plan = buildPrompt's planner input, or null → the keyword
+ *                     retrieval answers (small wiki or a failure, said honestly).
+ * A cancel THROWS (nothing persisted, as today). Every other failure of the
+ * call is a fallback; a completed call is priced and recorded either way.
+ */
+async function runPlanner(t, opts) {
+  if (!needsPlanning(t.pages)) {
+    return { record: { how: 'small-wiki', by: null, chosen: [], cardsShown: null, cardsTotal: null, failed: null, dropped: 0, capped: 0, model: null, usage: null, priced: null }, plan: null };
+  }
+  const today = localDateStamp();
+  const cardsResult = await loadCards(t.domain, { pages: t.pages, today });
+  const queryContext = composeQueryContext(t.history, t.userMessage);
+  const tokens = new Set(tokenize(queryContext));
+  const blocks = cardBlocks(cardsResult, queryContext, {
+    budget: PLAN_CARDS_BUDGET_CHARS,
+    readLastTime: readLastTimeOf(t.history),
+    score: (page) => scorePage(page, tokens),
+  });
+  const { prompt, cachePrefixChars } = buildPlannerPrompt(blocks, t.history, t.userMessage, today);
+  if (typeof opts.onPlanning === 'function') { try { opts.onPlanning(); } catch { /* a preview */ } }
+  let raw = null;
+  let failed = null;
+  let model = null;
+  let usage = null;
+  try {
+    raw = await generateText(PLANNER_SYSTEM, prompt, PLAN_MAX_TOKENS, 'json', null, {
+      provider: t.chatProvider,
+      model: t.chatModel,
+      signal: opts.signal,
+      ...(cachePrefixChars > 0 ? { cachePrefixChars } : {}),
+      // Step 1's OWN usage, never summed with the answer's: a tiered model is
+      // priced per call (priceUsageUsd with calls: 1 for each).
+      onUsage: (u) => {
+        if (!u) return;
+        if (typeof u.model === 'string' && u.model) model = u.model;
+        const n = normalizeReportedUsage(u);
+        if (n) usage = n;
+      },
+    });
+  } catch (err) {
+    if ((typeof llmModule.isAbortError === 'function' && llmModule.isAbortError(err)) || (opts.signal && opts.signal.aborted)) throw err;
+    failed = isOutputTokenLimitError(err) ? 'max-tokens' : 'provider';
+  }
+  const priced = usage ? await priceServedAnswer(model, usage) : null;
+  let parsed = null;
+  if (!failed) {
+    parsed = parsePlan(raw, blocks.shownIds, cardsResult.cards);
+    if (!parsed.ok) failed = parsed.failed;
+  }
+  const record = {
+    how: failed ? 'fallback' : 'planner',
+    by: failed ? null : parsed.by,
+    chosen: failed ? [] : parsed.chosen,
+    cardsShown: blocks.shown,
+    cardsTotal: blocks.total,
+    failed,
+    dropped: parsed ? parsed.dropped : 0,
+    capped: parsed ? parsed.capped : 0,
+    model, usage, priced,
+  };
+  if (typeof opts.onPlan === 'function') { try { opts.onPlan(record); } catch { /* a preview */ } }
+  return {
+    record,
+    plan: failed ? null : { origin: 'planner', paths: parsed.paths, chosen: parsed.chosen, by: parsed.by,
+      cards: cardsResult.cards, cardsTotal: blocks.total, today },
+  };
 }
 
 /**
@@ -3222,7 +3302,13 @@ function normalizePinnedRecord(r) {
 }
 
 export async function sendMessage(domain, conversationId, userMessage, opts = {}) {
-  const t = await prepareTurn(domain, conversationId, userMessage, opts);
+  const loaded = await loadTurn(domain, conversationId, userMessage, opts);
+  // PLAN, THEN READ (2026-12-08): an unpinned send on a wiki larger than the
+  // answer's budget makes TWO priced calls — choose the pages from cards, then
+  // read them and answer. A selection ask (CN-24) and a small wiki make one.
+  const step1 = loaded && !loaded.pinnedPaths ? await runPlanner(loaded, opts) : null;
+  const t = loaded ? composeTurn(loaded, step1 ? step1.plan : null) : null;
+  if (t && step1) t.read.plan = step1.record;
   if (!t) {
     return {
       conversationId: null,
@@ -3294,6 +3380,9 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   let usedProvider = null;
   let usedUsage = null;
   const callStartedAt = Date.now();
+  // A step 2 that throws after a completed step 1: the error carries what step 1
+  // cost (`spent.plan`), so the notice can say it; nothing is persisted.
+  const stepOneSpent = step1 && step1.record.priced ? step1.record.priced : null;
   const rawAnswer = await generateText(schema, prompt, maxTokens, 'text', null, {
     provider: chatProvider,
     model: chatModel,
@@ -3355,6 +3444,9 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
       const usage = normalizeReportedUsage(u);
       if (usage) usedUsage = usage;
     },
+  }).catch((err) => {
+    if (stepOneSpent && err && typeof err === 'object') { try { err.spent = { plan: stepOneSpent }; } catch { /* frozen */ } }
+    throw err;
   });
   // v3.0.7 Tier 1: strip any catalogue-echo blob before it reaches the user or
   // the saved history. Citations are extracted from the CLEANED answer so a
@@ -3586,4 +3678,4 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
 }
 
 // Exported for tests (v3.0.1-beta.11+)
-export const __testing = { retrievals: () => retrievalCount, planPinnedReading, normalizePinnedRecord, buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, buildReadTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };
+export const __testing = { retrievals: () => retrievalCount, planPinnedReading, buildPlannedPrompt, composeTurn, readLastTimeOf, normalizePinnedRecord, buildReadRecord, normalizeReadRecord, isNormalizedReadRecord, buildSlugCatalogue, scorePage, keyFactsScore, buildPrompt, stripCatalogueEcho, extractAsk, RESPONSE_STYLES, normalizeResponseStyle, normalizeChatProvider, normalizeChatModel, buildAssistantMessage, normalizeReportedUsage, normalizePriced, priceServedAnswer, buildCitationTitles, buildReadTitles, selectExtraFoundationSlugs, selectJournalEntries, projectOmissionNotes, keywordHits, PROJECT_CONFLICT_CLAUSE, WIKI_ONLY_CLAUSE, PROJECT_JOURNAL_LIMIT, PROJECT_JOURNAL_MAX, PROJECT_JOURNAL_FLOOR, PROJECT_EXTRA_FOUNDATIONS_MAX };
