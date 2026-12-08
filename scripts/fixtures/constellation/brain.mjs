@@ -2,7 +2,7 @@
  * A SYNTHETIC brain for the Constellation suites (2026-12-05): invented
  * syllable names, no person, no machine, no path. Deterministic for a seed.
  *
- *   syntheticGraph(n, { seed, hubs })  → { nodes:[{path,title,kind}], edges:[[i,j]] }
+ *   syntheticGraph(n, { seed, hubs, perPage })  → { nodes:[{path,title,kind}], edges:[[i,j]] }
  *       clusters, preferential links to a few hubs and a long tail — the shape of
  *       the spike's 5k / 10k brains (median degree ~5, a few hubs far above)
  *   writeSyntheticDomain(domainsDir, name, n, { seed, shared }) → writes a domain
@@ -26,7 +26,7 @@ export function rand(seed) {
 const SYL = ['ka', 'lo', 'mi', 'ne', 'ru', 'ta', 'vo', 'zi', 'pe', 'sa', 'do', 'fu', 'gi', 'ho', 'ju', 'be'];
 export function word(r, k = 3) { let s = ''; for (let i = 0; i < k; i++) s += SYL[Math.floor(r() * SYL.length)]; return s; }
 
-export function syntheticGraph(n, { seed = 7, hubs = 6 } = {}) {
+export function syntheticGraph(n, { seed = 7, hubs = 6, perPage = [1, 3] } = {}) {
   const r = rand(seed);
   const kinds = ['entity', 'concept', 'summary'];
   const folders = { entity: 'entities', concept: 'concepts', summary: 'summaries' };
@@ -51,7 +51,7 @@ export function syntheticGraph(n, { seed = 7, hubs = 6 } = {}) {
   const clusters = Math.max(1, Math.round(n / 60));
   for (let i = 1; i < n; i++) {
     const c = i % clusters;
-    const m = 1 + Math.floor(r() * 3);
+    const m = perPage[0] + Math.floor(r() * (perPage[1] - perPage[0] + 1));
     for (let k = 0; k < m; k++) {
       let j;
       if (r() < 0.7) { j = c + clusters * Math.floor(r() * Math.floor(i / clusters + 1)); if (j >= i) j = Math.floor(r() * i); }
@@ -64,8 +64,8 @@ export function syntheticGraph(n, { seed = 7, hubs = 6 } = {}) {
   return { nodes, edges };
 }
 
-export function writeSyntheticDomain(domainsDir, name, n, { seed = 11, shared = [] } = {}) {
-  const g = syntheticGraph(n, { seed });
+export function writeSyntheticDomain(domainsDir, name, n, { seed = 11, shared = [], perPage } = {}) {
+  const g = syntheticGraph(n, { seed, ...(perPage ? { perPage } : {}) });
   const w = path.join(domainsDir, name, 'wiki');
   for (const f of ['entities', 'concepts', 'summaries']) mkdirSync(path.join(w, f), { recursive: true });
   writeFileSync(path.join(domainsDir, name, 'CLAUDE.md'), `# Domain: ${name}\n`);
