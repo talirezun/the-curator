@@ -2746,7 +2746,7 @@ function lightModelNoteHtml(k) {
   const model = pick ? pick.model : c.model;
   const light = k && Array.isArray(k.lightModels) ? k.lightModels : [];
   if (!light.includes(model)) return '';
-  return '<div data-stg-light-note data-never-pro>' + kitNotice({ tone: 'info', title: LIGHT_NOTE_WORDS }) + '</div>';
+  return '<div data-stg-light-tier data-never-pro>' + kitNotice({ tone: 'info', title: LIGHT_NOTE_WORDS }) + '</div>';
 }
 async function onPickPlanningModel(provider, model) {
   const token = myMountToken;
