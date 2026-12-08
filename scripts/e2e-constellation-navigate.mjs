@@ -693,12 +693,12 @@ async function askChrome(conn) {
     // the answer's titles as the browser drew them, against the canvas
     const titles = async () => sp.evaluate(() => {
       const c = document.querySelector('.cst-space').getBoundingClientRect();
-      const ts = [...document.querySelectorAll('.cst-title')].map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, x0: r.left - c.left, x1: r.right - c.left, y0: r.top - c.top, y1: r.bottom - c.top, sw: e.scrollWidth, cw: e.clientWidth }; });
+      const ts = [...document.querySelectorAll('.cst-title')].map((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return { t: e.textContent, x0: r.left - c.left, x1: r.right - c.left, y0: r.top - c.top, y1: r.bottom - c.top, sw: e.scrollWidth, cw: e.clientWidth, short: e.classList.contains('is-short'), ellipsis: cs.textOverflow === 'ellipsis' && cs.overflow === 'hidden' }; });
       const bs = [...document.querySelectorAll('.cst-badge:not([hidden])')].map((e) => { const r = e.getBoundingClientRect(); return { n: e.dataset.n, x0: r.left - c.left + 1, x1: r.right - c.left - 1, y0: r.top - c.top + 1, y1: r.bottom - c.top - 1 }; });
       const hit = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
       const geo = (window.__stage.debug().geometry || { items: [] }).items.filter((it) => !it.hidden && it.text);
       const wide = ts.map((r) => { const g = geo.find((it) => it.text === r.t); return g && (r.x1 - r.x0) > g.w + 1 ? { t: r.t, drawn: Math.round(r.x1 - r.x0), placed: g.w } : null; }).filter(Boolean);
-      return { w: c.width, h: c.height, ts, out: ts.filter((r) => r.x0 < 0 || r.y0 < 0 || r.x1 > c.width || r.y1 > c.height), clipped: ts.filter((r) => r.sw > r.cw + 1),
+      return { w: c.width, h: c.height, ts, out: ts.filter((r) => r.x0 < 0 || r.y0 < 0 || r.x1 > c.width || r.y1 > c.height), clipped: ts.filter((r) => !r.short && r.sw > r.cw + 1), shortNoEllipsis: ts.filter((r) => r.short && !r.ellipsis),
         underBadge: ts.flatMap((r) => bs.filter((b) => hit(r, b)).map((b) => ({ t: r.t, n: b.n }))), wide, font: window.__stage.debug().titleFont, drawnFont: (() => { const e = document.querySelector('.cst-title'); if (!e) return null; const cs = getComputedStyle(e); return [cs.fontStyle, cs.fontWeight, cs.fontSize, cs.fontFamily].join(' '); })() };
     });
     // pan the answer toward the right edge, so titles sit by it (a real drag, Move)
@@ -713,7 +713,11 @@ async function askChrome(conn) {
     const out = dragged.flatMap((d) => d.out);
     const nearRight = all.filter((r) => r.x1 > before.w * 0.8).length;
     step('★ ' + tag + ': every answer title as drawn is inside the canvas (' + all.length + ' drawn, ' + nearRight + ' by the right edge)', all.length >= 3 && out.length === 0, { out: out.slice(0, 3), w: before.w });
-    step(tag + ': no title is cut inside its own box (the measured width holds the drawn words)', dragged.every((d) => d.clipped.length === 0), dragged.flatMap((d) => d.clipped).slice(0, 3));
+    // Retired pin (named, fix-r5): "no title is cut inside its own box" over EVERY title — round V (18f0cf6b)
+    // shortens a quoted title on purpose to fit the free room (labels.js: 3/4, 1/2, … of its width, `is-short`),
+    // drawn with an ellipsis; the pin now holds for every title drawn whole, and a shortened one must show its ellipsis.
+    step(tag + ': no title drawn whole is cut inside its own box (the measured width holds the drawn words)', dragged.every((d) => d.clipped.length === 0), dragged.flatMap((d) => d.clipped).slice(0, 3));
+    step(tag + ': a title shortened to fit (round V) ends in an ellipsis, never a hard cut (' + dragged.reduce((n, d) => n + d.ts.filter((r) => r.short).length, 0) + ' shortened)', dragged.every((d) => d.shortNoEllipsis.length === 0), dragged.flatMap((d) => d.shortNoEllipsis).slice(0, 3));
     step('★ ' + tag + ': every title is drawn no wider than it was placed (measured in the font it is drawn in)', dragged.every((d) => d.wide.length === 0), { wide: dragged.flatMap((d) => d.wide).slice(0, 4), font: dragged[0].font, drawnFont: dragged[0].drawnFont });
     step('★ ' + tag + ': no title is drawn under a number', dragged.every((d) => d.underBadge.length === 0), dragged.flatMap((d) => d.underBadge).slice(0, 4));
     if (width === 500) {
