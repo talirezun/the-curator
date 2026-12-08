@@ -129,7 +129,9 @@ section('§2 each page\'s date, as the answer reads it');
   ok(pr.includes("--- FILE: summaries/four-verbs.md ---\n[Date: no date of its own; added to the person's notes 30 October 2026]\n"), '★ the four-verbs page carries its day under its file header (it read "date not recorded" before)', pr.slice(pr.indexOf('--- FILE: summaries/four-verbs.md'), pr.indexOf('--- FILE: summaries/four-verbs.md') + 200));
   ok(pr.includes('--- FILE: summaries/four-verbs-key-facts-2026-12-04-dd04.md ---\n[Key facts of the source "Melt, Blow, Cut, Polish" — that source\'s date: '), '★ a key-facts page carries its article\'s title and date');
   const list = pr.slice(pr.indexOf(chat.DATE_ORDER_LIST_HEADER));
-  ok(pr.includes(chat.DATE_ORDER_LIST_HEADER) && /1\. "Kiln Details" — November 2026 \(month only\) — stated by the source; give the month only — the day is not recorded; placed by the day it was added, 16 November 2026/.test(list)
+  // fix round R4 retired the form "…; placed by the day it was added, 16 November 2026" (run 4's answers echoed the
+  // added DAY as the date: "December 2026 (month only) — added 1 December 2026"); the place is said, never the day
+  ok(pr.includes(chat.DATE_ORDER_LIST_HEADER) && list.includes('1. "Kiln Details" — November 2026 (month only) — stated by the source; give the month only — the day is not recorded' + chat.PLACED_BY_ADDED) && !/16 November 2026/.test(list)
     && /2\. "Melt, Blow, Cut, Polish" — no date of its own; added to the person's notes 30 October 2026/.test(list)
     && /3\. "Annealing Paper" — October 2026 \(month only\) — from the source's own text; give the month only — the day is not recorded; placed after every source with a day in October 2026/.test(list),
     '★ a by-date plan lists the app\'s order; a month-only date says where the code placed it', list.slice(0, 800));

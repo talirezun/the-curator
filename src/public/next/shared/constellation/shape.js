@@ -28,7 +28,43 @@ export function degreePercentile(lengths, p = 0.9) {
   if (!v.length) return Infinity;
   return v[Math.min(v.length - 1, Math.floor(v.length * p))];
 }
-export function answerShape({ quoted, neighbours, isHub, isPath = false, maxVia = MAX_VIA, viaMaxDegree = Infinity }) {
+/** A via's relevance floor: at least this many of its links land among the two pages' other neighbours (fix round R4). */
+export const VIA_MIN_OVERLAP = 3;
+/** At most this many shared hubs stand as "via" in one answer, one per pair, only for a page that would stand alone (R4). */
+export const MAX_HUB_VIA = 2;
+/** A hub stands as via only when at least this share of its links land in the two pages' worlds (R4; the author's own page measured 0.037). */
+export const HUB_VIA_MIN_SHARE = 0.05;
+/** The brain's CENTRE (fix round R4): a page linked by more than this share of its domain's source pages. */
+export const CENTRE_SHARE = 0.5;
+/**
+ * The pages linked by more than CENTRE_SHARE of their domain's SOURCE
+ * (summary) pages — measured on a 3,500-page brain: the author's own page
+ * (88 % of the sources) and a maker of the models (52 %), never a product the
+ * person writes about (34 %). Such a page would join ANY two quoted pages, so
+ * it is never a via. A domain with fewer than 4 sources has no centre. A page
+ * with the same title as a centre page in its domain (a second page for the
+ * author, measured) is the centre too.
+ * count = pages; kindOf(i) → 'summary' | …; neighbours(i) → [j]; domOf(i) → a domain key; titleOf(i) → its title.
+ */
+export function centrePages({ count, kindOf, neighbours, domOf = () => 0, titleOf = null, share = CENTRE_SHARE }) {
+  const sources = new Map();
+  const isSource = (i) => kindOf(i) === 'summary';
+  for (let i = 0; i < count; i++) if (isSource(i)) sources.set(domOf(i), (sources.get(domOf(i)) || 0) + 1);
+  const out = new Set();
+  for (let i = 0; i < count; i++) {
+    const total = sources.get(domOf(i)) || 0;
+    if (total < 4) continue;
+    let n = 0; for (const j of new Set(neighbours(i) || [])) if (isSource(j)) n++;
+    if (n > total * share) out.add(i);
+  }
+  if (typeof titleOf === 'function' && out.size) {
+    const key = (i) => domOf(i) + '\u0000' + String(titleOf(i) || '').trim().toLowerCase();
+    const names = new Set([...out].map(key).filter((k) => !k.endsWith('\u0000')));
+    for (let i = 0; i < count; i++) if (!out.has(i) && names.has(key(i))) out.add(i);
+  }
+  return out;
+}
+export function answerShape({ quoted, neighbours, isHub, isPath = false, maxVia = MAX_VIA, viaMaxDegree = Infinity, maxHubVia = MAX_HUB_VIA, isCentre = () => false }) {
   const q = (quoted || []).filter((i) => Number.isInteger(i) && i >= 0);
   const set = new Set(q);
   const edges = []; const seen = new Set(); const via = [];
@@ -36,41 +72,83 @@ export function answerShape({ quoted, neighbours, isHub, isPath = false, maxVia 
   const add = (a, b, w, order) => { const k = a < b ? a + ',' + b : b + ',' + a; if (seen.has(k)) return; seen.add(k); edges.push([a, b, w, order]); };
   if (isPath) {
     for (let k = 0; k + 1 < q.length; k++) add(q[k], q[k + 1], 1, k);
-    return { edges, via: [], unlinked: [] };
+    return { edges, via: [], unlinked: [], hubVia: [] };
   }
   const touched = new Set();
   q.forEach((a, ka) => {
     for (const b of nb.get(a)) if (set.has(b) && b !== a) { add(a, b, 1, Math.max(ka, q.indexOf(b))); touched.add(a); touched.add(b); }
   });
-  // Round V (item 2): per unlinked pair the MOST SPECIFIC common neighbour (the
-  // fewest links of its own), never a hub nor a page above the degree cap; then
-  // the most specific few overall (MAX_VIA), so a hub never stands as "via"
-  // while a specific link exists.
+  // WHICH PAGE STANDS AS "VIA" (round V item 2, fix round R4). Measured on a
+  // 3,500-page brain (run 4): with every page above the p90 degree cap barred,
+  // five articles that share AgentLink / The Curator were drawn as isolated
+  // dots, and the vias that remained were often incidental ("via Touch Id",
+  // "via Speed": a page linked by the two quoted pages and by little else of
+  // their worlds). A via is now ranked by its RELEVANCE TO BOTH pages: `ov` =
+  // how many of its own links land among the two pages' other neighbours.
+  //   1. SPECIFIC and relevant (not a hub, degree ≤ the cap, ov ≥ VIA_MIN_OVERLAP),
+  //      best ov / log2(2 + degree) — at most MAX_VIA in all;
+  //   2. a quoted page still ALONE: its pair's most relevant SHARED HUB (a hub or
+  //      a page above the cap) — share = ov / degree ≥ HUB_VIA_MIN_SHARE, and,
+  //      with three or more quoted pages, never one that links every quoted
+  //      page — at most
+  //      MAX_HUB_VIA, one per pair;
+  //   never the brain's CENTRE (centrePages: the author's own page) at any step;
+  //   3. a page still alone: an incidental specific page (ov below the floor),
+  //      the most relevant, then the fewest links (the round-V rule), within MAX_VIA.
   const degs = new Map();
   const degOf = (j) => { if (!degs.has(j)) degs.set(j, (neighbours(j) || []).length); return degs.get(j); };
-  const picks = [];
+  const nbOf = new Map();
+  const setOf = (j) => { if (!nbOf.has(j)) nbOf.set(j, new Set(neighbours(j) || [])); return nbOf.get(j); };
+  const pairs = [];
   for (let x = 0; x < q.length; x++) {
     for (let y = x + 1; y < q.length; y++) {
       const a = q[x]; const b = q[y];
       if (nb.get(a).has(b) || nb.get(b).has(a)) continue;
-      let v = null;
-      for (const j of nb.get(b)) {
-        if (!nb.get(a).has(j) || set.has(j) || isHub(j) || degOf(j) > viaMaxDegree) continue;
-        if (v === null || degOf(j) < degOf(v) || (degOf(j) === degOf(v) && j < v)) v = j;
-      }
-      if (v !== null) picks.push({ a, b, v, y });
+      const common = [...nb.get(b)].filter((j) => nb.get(a).has(j) && !set.has(j) && j !== a && j !== b && !isCentre(j));
+      if (!common.length) continue;
+      const world = new Set([...nb.get(a), ...nb.get(b)]);
+      const cands = common.map((j) => {
+        let ov = 0; for (const k of setOf(j)) if (k !== a && k !== b && world.has(k)) ov++;
+        const d = Math.max(1, degOf(j));
+        const specific = !isHub(j) && degOf(j) <= viaMaxDegree;
+        const coversAll = q.length >= 3 && q.every((i) => setOf(j).has(i) || nb.get(i).has(j));
+        return { j, ov, d, specific, coversAll, r: ov / Math.log2(2 + d), share: ov / d };
+      });
+      pairs.push({ a, b, y, cands });
     }
   }
-  const uses = new Map(); for (const p of picks) uses.set(p.v, (uses.get(p.v) || 0) + 1);
-  const keep = [...uses.keys()].sort((m, n) => degOf(m) - degOf(n) || uses.get(n) - uses.get(m) || m - n).slice(0, Math.max(0, maxVia));
-  for (const v of keep) via.push(v);
-  const ok = new Set(keep);
-  for (const p of picks) {
-    if (!ok.has(p.v)) continue;
-    add(p.a, p.v, 0.6, p.y); add(p.v, p.b, 0.6, p.y); touched.add(p.a); touched.add(p.b);
+  const byR = (m, n) => n.r - m.r || m.d - n.d || m.j - n.j;
+  const viaSet = new Set();
+  const connect = (p, v) => { add(p.a, v, 0.6, p.y); add(v, p.b, 0.6, p.y); touched.add(p.a); touched.add(p.b); };
+  // keep the best `room` connectors among the pairs' picks (rank by the best relevance, then how many pairs use it)
+  const keepBest = (picks, room) => {
+    const best = new Map(); const uses = new Map();
+    for (const p of picks) { uses.set(p.c.j, (uses.get(p.c.j) || 0) + 1); const e = best.get(p.c.j); if (!e || byR(p.c, e) < 0) best.set(p.c.j, p.c); }
+    return [...best.values()].sort((m, n) => byR(m, n) || uses.get(n.j) - uses.get(m.j)).slice(0, Math.max(0, room)).map((c) => c.j);
+  };
+  // 1. specific and relevant
+  const p1 = pairs.map((p) => ({ p, c: p.cands.filter((c) => c.specific && c.ov >= VIA_MIN_OVERLAP).sort(byR)[0] })).filter((x) => x.c);
+  for (const v of keepBest(p1, maxVia)) { via.push(v); viaSet.add(v); }
+  for (const x of p1) if (viaSet.has(x.c.j)) connect(x.p, x.c.j);
+  // 2. a page still alone: the pair's most relevant shared hub
+  const alone = (p) => !touched.has(p.a) || !touched.has(p.b);
+  const byShare = (m, n) => n.share - m.share || m.d - n.d || m.j - n.j;
+  const p2 = pairs.filter(alone).map((p) => ({ p, c: p.cands.filter((c) => !c.specific && !c.coversAll && c.ov > 0 && c.share >= HUB_VIA_MIN_SHARE).sort(byShare)[0] })).filter((x) => x.c);
+  const hubBest = new Map(); const hubUses = new Map();
+  for (const x of p2) { hubUses.set(x.c.j, (hubUses.get(x.c.j) || 0) + 1); const e = hubBest.get(x.c.j); if (!e || byShare(x.c, e) < 0) hubBest.set(x.c.j, x.c); }
+  const hubs = [...hubBest.values()].sort((m, n) => hubUses.get(n.j) - hubUses.get(m.j) || byShare(m, n)).slice(0, Math.max(0, maxHubVia)).map((c) => c.j);
+  const hubVia = [];
+  for (const h of hubs) {
+    let used = false;
+    for (const x of p2) if (x.c.j === h && alone(x.p)) { connect(x.p, h); used = true; }
+    if (used) { hubVia.push(h); via.push(h); viaSet.add(h); }
   }
+  // 3. a page still alone: an incidental specific page (the round-V rule: the fewest links), within MAX_VIA
+  const p3 = pairs.filter(alone).map((p) => ({ p, c: p.cands.filter((c) => c.specific && !viaSet.has(c.j)).sort(byR)[0] })).filter((x) => x.c);
+  const room3 = maxVia - via.filter((v) => !hubVia.includes(v)).length;
+  for (const v of keepBest(p3, room3)) { via.push(v); viaSet.add(v); for (const x of p3) if (x.c.j === v && alone(x.p)) connect(x.p, v); }
   const unlinked = q.length > 1 ? q.filter((i) => !touched.has(i)) : [];
-  return { edges, via, unlinked };
+  return { edges, via, unlinked, hubVia };
 }
 
 /** Brightness per page and the faint rings. Returns { lit: Map<i, level>, rings: [i] }. */

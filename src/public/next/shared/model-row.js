@@ -194,12 +194,16 @@ function groupDigits(n) {
  *   context  — the catalogue's own `contextLength`.
  * `detailed` (the browse dialog) spells the last two out in full.
  */
+/** The tag on the model recommended for Ask (llm.js RECOMMENDED_ASK_MODELS). */
+export const RECOMMENDED_FOR_ASK = 'Recommended for Ask';
 export function metaParts(provider, entry, o) {
   const opts = o || {};
   const parts = [];
   const pw = providerWord(provider);
   if (pw) parts.push(pw);
   if (opts.isDefault === true) parts.push('default');
+  // fix round R4 (owner decision 2026-12-08): a quiet tag, never a default
+  if (opts.isRecommended === true) parts.push(RECOMMENDED_FOR_ASK);
   if (entry && entry.thinks === true) {
     parts.push(opts.detailed ? 'thinks — reasoning billed as output' : 'thinks');
   }
@@ -233,6 +237,7 @@ export function ingestNoteText(summary) {
  * @param {object} [o]
  *   o.surface  'menu' (default) or 'browse'
  *   o.isDefault  true when this row is the model a question uses with no pick
+ *   o.isRecommended  true when this row is the provider's model recommended for Ask (R4)
  *   o.summary  browse only: model-summary.js's compact line for this entry
  */
 export function modelRowBodyHtml(provider, entry, o) {
@@ -247,7 +252,7 @@ export function modelRowBodyHtml(provider, entry, o) {
         esc(price.text) +
         (price.kind === 'paid' ? '<span class="visually-hidden"> per 1M tokens, input / output</span>' : '') +
       '</span>';
-  const meta = metaParts(provider, e, { isDefault: opts.isDefault === true, detailed: browse });
+  const meta = metaParts(provider, e, { isDefault: opts.isDefault === true, isRecommended: opts.isRecommended === true, detailed: browse });
   const metaHtml = meta.length
     ? '<span class="mr-meta">' +
         meta.map(esc).join('<span class="mr-sep" aria-hidden="true"> · </span>') +

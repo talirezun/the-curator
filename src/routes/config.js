@@ -1991,6 +1991,13 @@ router.get('/api-keys', (_req, res) => {
     // Fix round R3, ADDITIVE: the LIGHT answer tier (llm.js LIGHT_ANSWER_MODELS),
     // so an answer on one of them carries "For more detail, choose a stronger model".
     lightModels: Array.isArray(llmModule.LIGHT_ANSWER_MODELS) ? llmModule.LIGHT_ANSWER_MODELS.slice() : [],
+    // Fix round R4 (owner decision 2026-12-08), ADDITIVE: the answer model RECOMMENDED for Ask per keyed
+    // provider (llm.js recommendedAskModelFor: offerable only) — a tag and a note, never a default.
+    recommendedAsk: {
+      gemini:     keys.geminiApiKey     ? llmModule.recommendedAskModelFor('gemini')     : null,
+      anthropic:  keys.anthropicApiKey  ? llmModule.recommendedAskModelFor('anthropic')  : null,
+      openrouter: keys.openrouterApiKey ? llmModule.recommendedAskModelFor('openrouter') : null,
+    },
     offerable: {
       gemini:     keys.geminiApiKey     ? withMeasurement('gemini')     : [],
       anthropic:  keys.anthropicApiKey  ? withMeasurement('anthropic')  : [],

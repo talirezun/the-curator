@@ -441,6 +441,15 @@ export function createMapController(deps) {
     postSetting({ layers });
     lastHeadHtml = ''; paintHead();
   }
+  /** Fix round R4: "Show Research" in the head line — the map shows Research and this computer keeps it
+   *  (the person's own choice, as a switch press is); focus goes to the stage's Layers button, never to body. */
+  function backToResearch() {
+    const on = Object.assign({}, LAYER_DEFAULTS);
+    call('setLayers', { on });
+    onLayersChange({ on });
+    const b = el && el.querySelector('[data-cst-act="layers"]');
+    if (b) b.focus({ preventScroll: true });
+  }
   // Amendment 7 (MAP-14): the state in words — "" at Research, else "Everything" · "Concepts only" · "Custom" —
   // from the ONE source the Layers button, the tab line and the legend read (layers.js stateWords)
   const stateNow = () => (layers && layers.on ? L.stateWords(layers.on, { hasOthers: !!(stage && stage.hasOtherPages) }).head : '');
@@ -1390,6 +1399,7 @@ export function createMapController(deps) {
     if (t.closest('#chat-map-close')) { close({ focus: true }); return; }
     if (t.closest('#chat-map-full')) { setFull(!full); return; }
     if (t.closest('#chat-map-clear')) { clearMap(); return; }
+    if (t.closest('#chat-map-research')) { backToResearch(); return; }
     if (t.closest('#chat-map-connect')) { enterConnect(); return; }
     if (t.closest('#chat-map-latest')) { const all = answerIndexes(); if (all.length) goTo(all[all.length - 1]); return; }
     if (t.closest('#chat-map-list-hide')) { listHidden = true; paintPanel(); const b = document.getElementById('chat-map-list-show'); if (b) b.focus({ preventScroll: true }); return; }

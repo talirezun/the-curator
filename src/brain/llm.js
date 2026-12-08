@@ -1880,6 +1880,35 @@ export function isLightAnswerModel(modelId) {
 }
 
 /**
+ * ── THE MODEL RECOMMENDED FOR ASK (fix round R4, owner decision 2026-12-08:
+ * "release with a stronger model recommended for Ask") ────────────────────────
+ * ONE TABLE, here beside the registry: per provider the answer model the app
+ * RECOMMENDS for Ask — shown as a quiet "Recommended for Ask" tag in the
+ * composer's model picker and in Settings › Chat, and named in the light-tier
+ * note. It is a recommendation, never a default: nobody's stored pick and no
+ * stored default change (the cost would change without consent). Measured /
+ * offerable only — a model this install cannot offer is not recommended
+ * (recommendedAskModelFor → null) — and priced from the registry.
+ *   gemini     gemini-3.7-flash  — live run 3: the most complete answers of
+ *                                  every configuration ($1.50/$7.50 per 1M).
+ *   anthropic  claude-sonnet-5-5 — the current Sonnet-class model, the newest
+ *                                  at its price ($2/$10 per 1M).
+ *   openrouter moonshotai/kimi-k2-0905 — a mid-tier model measured with no
+ *                                  hidden reasoning in 9 of 9 runs ($0.60/$2.50).
+ */
+export const RECOMMENDED_ASK_MODELS = Object.freeze({
+  gemini: 'gemini-3.7-flash',
+  anthropic: 'claude-sonnet-5-5',
+  openrouter: 'moonshotai/kimi-k2-0905',
+});
+/** The recommended Ask model of a provider when this install can offer it, else null. */
+export function recommendedAskModelFor(provider) {
+  if (!isKnownProvider(provider) || !Object.hasOwn(RECOMMENDED_ASK_MODELS, provider)) return null;
+  const m = RECOMMENDED_ASK_MODELS[provider];
+  return isOfferableModel(provider, m) ? m : null;
+}
+
+/**
  * ── LIMITED THINKING, for one caller only (fix round R3) ──────────────────────
  * `generateText(…, { thinking: 'limited' })` limits a THINKING model's hidden
  * reasoning where the provider allows it; every other caller passes nothing and

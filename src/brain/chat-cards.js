@@ -216,6 +216,36 @@ export function ownDateOf(body, today, { supplement = false } = {}) {
   return null;
 }
 
+// ── THE DAY A MONTH-ONLY SOURCE'S OWN TEXT GIVES (fix round R4) ─────────
+// MEASURED (run 4, T1): "December 2026 (month only) — added 1 December 2026"
+// — correct and unreadable; the page's own text says "Draft v1 written 1
+// December 2026". When a source's own date is a month, its text is searched
+// (the first DATE_LINE_SCAN characters) for a writing verb and a day of THAT
+// month: { date: 'YYYY-MM-DD', phrase: 'draft written' } | null.
+const MONTH_WORDS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const DAY_VERB = '((?:(?:first\\s+)?draft(?:\\s+v\\d+(?:\\.\\d+)*)?\\s+)?(?:written|drafted|published|posted|dated|released|finished|sent))';
+const DAY_MONTH = '(january|february|march|april|may|june|july|august|september|october|november|december)';
+const DAY_RES = [
+  [new RegExp(`\\b${DAY_VERB}\\s+(?:on\\s+)?(\\d{1,2})(?:st|nd|rd|th)?\\s+${DAY_MONTH},?\\s+(\\d{4})\\b`, 'i'), (m) => ({ verb: m[1], d: m[2], mo: m[3], y: m[4] })],
+  [new RegExp(`\\b${DAY_VERB}\\s+(?:on\\s+)?${DAY_MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b`, 'i'), (m) => ({ verb: m[1], mo: m[2], d: m[3], y: m[4] })],
+];
+export function dayInTextOf(body, month) {
+  if (typeof month !== 'string' || !/^\d{4}-\d{2}$/.test(month)) return null;
+  const text = String(body || '').slice(0, DATE_LINE_SCAN).replace(/\[\[([^\]|#\n]+?)(?:\|([^\]]*))?\]\]/g, (m0, a, b) => b || a);
+  for (const [re, pick] of DAY_RES) {
+    const m = re.exec(text);
+    if (!m) continue;
+    const x = pick(m);
+    const mo = MONTH_WORDS.indexOf(x.mo.toLowerCase()) + 1;
+    const d = Number(x.d);
+    const date = `${x.y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    if (mo < 1 || d < 1 || d > 31 || date.slice(0, 7) !== month) continue;
+    const phrase = x.verb.toLowerCase().replace(/\s+v\d+(?:\.\d+)*/, '').replace(/\s+/g, ' ').trim();
+    return { date, phrase };
+  }
+  return null;
+}
+
 /**
  * Where a card sorts, newest first: its own date (stated, else from its text),
  * else the day it was added; '' (last) when neither. A MONTH-only own date sorts
@@ -280,6 +310,7 @@ function factsOf(p, today) {
     authors: isSummary ? authorsOf(body) : null,
     first: isSummary ? firstLineOf(body) : '',
     links: linksOf(p.content),
+    body: isSummary ? body.slice(0, DATE_LINE_SCAN) : '',
   };
   if (FACTS.size >= FACTS_MAX) FACTS.clear();
   FACTS.set(p.path, { content: p.content, today, facts });
@@ -449,7 +480,9 @@ export function buildCards(pages, { today = localDateStamp() } = {}) {
         // fix round R2: how the page entered the wiki — an INGEST day is near when its source was written; an agent's or a saved chat's day is not
         addedHow: addedAll ? (ingested ? 'ingest' : 'other') : null,
         sortKey: cardSortKey(ownDate, ownDate || ingested ? addedAll : null), added: addedAll, series, authors,
-        supplements: supplements.slice(), aliases: [], first: f.first, sources: 0, linkedFrom: [], full, short });
+        supplements: supplements.slice(), aliases: [], first: f.first, sources: 0, linkedFrom: [], full, short,
+        // R4: a month-only own date, and the day the source's own text gives in that month (never on the planner's card)
+        ...(ownDate && ownDate.length === 7 ? { dayInText: dayInTextOf(f.body, ownDate) || supFacts.map((sf) => dayInTextOf(sf.body, ownDate)).find(Boolean) || null } : {}) });
     } else {
       const kind = folder === 'entities' ? 'E' : 'C';
       const aliases = aliasesOf.get(p.path) || [];
@@ -683,6 +716,70 @@ export function textMatches(cardsResult, question, { max = TEXT_MATCH_MAX } = {}
     .sort((a, b) => b.s - a.s || newestFirst(a.card, b.card))
     .slice(0, Math.max(0, max))
     .map((e) => ({ card: e.card, note: clip(`names ${e.notes.slice(0, 3).join(', ')}`, MATCH_NOTE_MAX) }));
+}
+
+// ── "THE LATEST <FAMILY>" FOR THE ANSWER (fix round R4) ─────────────────
+// MEASURED (run 4, N2): "what are the latest Claude models I mention?" read
+// BOTH pages that name the 5.5 generation and Fable 5.2 among 30 pages, and a
+// light answer model named Sonnet 5 / Opus 4.8 as the latest — two lines in
+// ~57 KB. The planner's rare-word block already ranks the family's highest
+// versions; the ANSWER now gets the same finding, built by the code: each
+// member's highest version named anywhere in the notes, the line that names
+// it and the pages (familyVersions). Pure; deterministic; reads the memoised
+// folded text.
+export const FAMILY_ROWS_MAX = 6;
+export const FAMILY_PATHS_MAX = 2;
+export const FAMILY_LINE_MAX = 200;
+/**
+ * For a "latest / newest <Family>" question (LATEST_RE and a name with a capital letter
+ * after the first word, with at least two members written "<Family> <member>
+ * <version>" somewhere): [{ family, rows: [{ name, v, paths, line }] }] — per
+ * member its HIGHEST version, highest first (ties by name), at most
+ * FAMILY_ROWS_MAX rows; `paths` the pages naming that member and version
+ * (sources and their key facts first, then entity/concept pages; ≤
+ * FAMILY_PATHS_MAX), `line` the first line of the first of them that names it
+ * (≤ FAMILY_LINE_MAX). [] otherwise.
+ */
+export function familyVersions(cardsResult, question) {
+  const q = String(question || '');
+  if (!LATEST_RE.test(q)) return [];
+  const pages = (cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).filter((p) => CARD_PATH_RE.test(p.path))
+    .slice().sort((a, b) => (a.path.startsWith('summaries/') === b.path.startsWith('summaries/') ? (a.path < b.path ? -1 : a.path > b.path ? 1 : 0) : a.path.startsWith('summaries/') ? -1 : 1));
+  if (!pages.length) return [];
+  const lowers = pages.map((p) => ({ path: p.path, content: p.content, lower: lowerOf(p) }));
+  const names = foldText(q).split(/[^A-Za-z0-9]+/).filter((w, i) => i > 0 && /^[A-Z][a-z]{2,}$/.test(w)).map((w) => w.toLowerCase());
+  const out = [];
+  for (const fam of [...new Set(names)]) {
+    if (QUESTION_STOP.has(fam)) continue;
+    const members = new Set();
+    const memberRe = new RegExp(`(?<![a-z0-9])${escRe(fam)}\\s+([a-z]{3,})\\s+\\d+(?:\\.\\d+)?(?![a-z0-9])`, 'g');
+    for (const x of lowers) for (const m of x.lower.matchAll(memberRe)) members.add(m[1]);
+    if (members.size < 2) continue;
+    const verRe = new RegExp(`(?<![a-z0-9-])(${[...members].map(escRe).join('|')})\\s+(\\d+(?:\\.\\d+)?)(?![0-9])(?!\\.\\d)`, 'g');
+    const top = new Map();   // member → { v, paths: [] }
+    for (const x of lowers) {
+      for (const m of x.lower.matchAll(verRe)) {
+        const t = top.get(m[1]);
+        const d = t ? cmpVersion(m[2], t.v) : 1;
+        if (d > 0) top.set(m[1], { v: m[2], paths: [x.path] });
+        else if (d === 0 && !t.paths.includes(x.path)) t.paths.push(x.path);
+      }
+    }
+    const rows = [...top.entries()].map(([name, t]) => {
+      const lineRe = new RegExp(`(?<![a-z0-9-])${escRe(name)}\\s+${escRe(t.v)}(?![0-9])(?!\\.\\d)`, 'i');
+      // the line that names it: one with a date first (when it was added or named), else the first
+      const lines = [];
+      for (const p of t.paths) { const x = lowers.find((y) => y.path === p); if (x) for (const l of foldText(x.content).split('\n')) if (!/^\s*#/.test(l) && lineRe.test(l)) lines.push(l); }
+      const raw = lines.find((l) => DATEISH.test(l) && !WIKI_NOTE_RE.test(l)) || lines[0] || '';
+      const text = clean(raw.replace(/^\s*(?:[-*+]|\d{1,3}[.)])\s+/, '').replace(/\[\[([^\]|#\n]+?)(?:\|([^\]]*))?\]\]/g, (m0, a, b) => b || a));
+      const at = Math.max(0, text.search(lineRe) - 80);
+      const line = (at > 0 ? '…' : '') + clip(text.slice(at), FAMILY_LINE_MAX);
+      const label = name.charAt(0).toUpperCase() + name.slice(1);
+      return { name: label, v: t.v, paths: t.paths.slice(0, FAMILY_PATHS_MAX), line };
+    }).sort((a, b) => cmpVersion(b.v, a.v) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)).slice(0, FAMILY_ROWS_MAX);
+    if (rows.length) out.push({ family: fam.charAt(0).toUpperCase() + fam.slice(1), rows });
+  }
+  return out;
 }
 
 /**

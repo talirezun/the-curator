@@ -274,7 +274,11 @@ export function mapHeadHtml(o) {
   // the same words are not said twice on one band (integration, s3)
   const saidSel = typeof x.selectedSaid === 'string' && x.selectedSaid && !(line === x.selHeadline && x.selHeadline.indexOf(x.selectedSaid) === 0) ? x.selectedSaid : '';
   const saidWords = [saidSel, x.stateSaid].filter((t) => typeof t === 'string' && t);
-  const saidHtml = saidWords.map((t) => '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(t) + '</span>').join('') +
+  // fix round R4: a non-Research Layers state is said AND one press from Research (the head line's quiet button)
+  const toResearch = x.stateSaid && !connect
+    ? button({ kind: 'quiet', size: 'sm', label: W.LAYER_STATE.toResearch, id: 'chat-map-research', attrs: { 'aria-description': W.LAYER_STATE.toResearchTip, 'data-never-pro': '' } }).replace(/^<(\w+) /, '<$1 title="' + escapeHtml(W.LAYER_STATE.toResearchTip) + '" ')
+    : '';
+  const saidHtml = saidWords.map((t) => '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(t) + '</span>' + (t === x.stateSaid && toResearch ? ' ' + toResearch : '')).join('') +
     (Number.isInteger(x.notOnMap) && x.notOnMap > 0 ? '<span class="chp-map-said" data-never-pro><span aria-hidden="true">·</span> ' + escapeHtml(W.notOnMapYet(x.notOnMap)) + '</span>' : '');
   const arranging = x.arranging ? '<p class="chp-map-tier" data-never-pro>' + markerShape('unknown', 14) + '<span>' + escapeHtml(W.ARRANGING_LINE) + '</span></p>' : '';
   const ex = W.tierExplain({ tier: x.tier, reason: x.tierReason });

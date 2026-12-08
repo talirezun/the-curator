@@ -80,7 +80,7 @@ import { createDriver, ease, span, lerp, MOTION } from '../viz-live.js';
 import { chooseTier, p90, PROBE_MS, PROBE_FRAMES, WATCH_FRAMES, REASONS, targetTier } from './tiers.js';
 import { placeLabels, edgePlace, boxClearOf, labelBudget, LABEL_BUDGET, placeNavLabels } from './labels.js';
 import { NAV, labelAllowance, zoomAbout, wheelAmount, dampStep, clampZoom, pxPerUnit, titleBudget, rankWithin, semanticCandidates, neighbourhood, nextInDirection, whereAmI, breadcrumb, placeCard, firstLine, shortTitle } from './navigate.js';
-import { answerShape, degreePercentile, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
+import { answerShape, degreePercentile, centrePages, litLevels, cameraSet, frameOf, traceTiming } from './shape.js';
 import * as W from './model.js';
 import { lassoHits, lassoPolygon, drawnAboveDust, countByDomain, applyChange, sameSet, lassoMode, clickAction, emptyClickAction, escStep, createUndo, neighboursOf, simplifyPath, pathLength, LASSO_MIN_PX } from './select.js';
 import { RESEARCH, EVERYTHING, normalizeLayers, layersState, viewOf, stateWords, onlyType, typesOn, typesOff, KIND_OF_TYPE, maskOf, bit, hasBit, kindCode, isFaint, PINNED, FAINT_ALPHA, scopeCounts, scopePages, LEGEND_LINE2, mostLinkedSet, recentOf, todayOf, legendEntries, zoomLevelOf, titleBudgetFor, countsShown } from './layers.js';
@@ -1381,10 +1381,13 @@ export async function mountStage(el, o) {
   let viaCapFor = null; let viaCap = Infinity;
   /** the p90 of the graph's link counts: a page above it is never a "via" (round V) */
   function viaDegreeCap() { if (viaCapFor !== D.adj) { viaCapFor = D.adj; viaCap = degreePercentile((D.adj || []).map((l) => (l ? l.length : 0))); } return viaCap; }
+  /** fix round R4: the brain's centre (a page linked by most of its domain's sources: the author's own page) is never a via */
+  let centreFor = null; let centre = new Set();
+  function centreSet() { if (centreFor !== D.adj) { centreFor = D.adj; centre = centrePages({ count: D.N || 0, kindOf: (g) => D.kind[g], neighbours: (g) => D.adj[g] || [], domOf: (g) => D.dom[g], titleOf: (g) => D.title[g] }); } return centre; }
   function recomputeShape() {
     const q = quotedGis();
     if (st.view === 'connect') shape = answerShape({ quoted: st.steps.map((s) => giOf(s)).filter((g) => g != null), neighbours: (g) => D.adj[g], isHub, isPath: true });
-    else shape = q.length ? answerShape({ quoted: q, neighbours: (g) => D.adj[g], isHub, viaMaxDegree: viaDegreeCap() }) : { edges: [], via: [], unlinked: [] };
+    else if (q.length) { const ctr = centreSet(); shape = answerShape({ quoted: q, neighbours: (g) => D.adj[g], isHub, viaMaxDegree: viaDegreeCap(), isCentre: (g) => ctr.has(g) }); } else shape = { edges: [], via: [], unlinked: [] };
     // unlinked: the caller's word wins (settle linked:false); else the graph's —
     // but never against the drawing (fix round B, B4): a quoted page a line of
     // the answer's shape reaches (a direct link, or a via page) does not

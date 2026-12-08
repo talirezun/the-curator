@@ -49,9 +49,9 @@ import { orderPinned, pinnedLinksIn, PINNED_INSTRUCTION, PINNED_CATALOGUE_HEADER
 import { supplementParents } from './chat-recency.js';
 import { localDateStamp } from './local-date.js';
 // PLAN, THEN READ (2026-12-08): the cards (step 1's input) and the planner call.
-import { loadCards, cardBlocks, PLAN_CARDS_BUDGET_CHARS, SLUG_DATE_HASH_RE } from './chat-cards.js';
-import { PLANNER_SYSTEM, PLAN_MAX_PICKS, PLAN_MAX_TOKENS, PLAN_FAILURES, PLAN_HOWS, PLAN_REPLY_MAX_CHARS, buildPlannerPrompt, parsePlan, completePlan, floorPlan, withDateSelection, fitPlanned, needsPlanning } from './chat-plan.js';
-import { dateAskOf, looseDateAskOf, selectByDate } from './chat-date-select.js';
+import { loadCards, cardBlocks, familyVersions, PLAN_CARDS_BUDGET_CHARS, SLUG_DATE_HASH_RE } from './chat-cards.js';
+import { PLANNER_SYSTEM, PLAN_MAX_PICKS, PLAN_MAX_TOKENS, PLAN_FAILURES, PLAN_HOWS, PLAN_REPLY_MAX_CHARS, buildPlannerPrompt, parsePlan, completePlan, floorPlan, withDateSelection, withFamilyPages, fitPlanned, needsPlanning } from './chat-plan.js';
+import { dateAskOf, looseDateAskOf, selectByDate, isTopicLatestAsk } from './chat-date-select.js';
 import { findDiffering, differsBlock, DIFFERS_RULE } from './chat-differs.js';
 // The ONE rule for which page a cited string names — the browser's Sources
 // list imports the same file (shared/answer.js), so the two never disagree.
@@ -1881,8 +1881,12 @@ export function plannedDateOf(card) {
   if (card.kind === 'chat') return card.added ? { text: `a saved chat answer from ${humanDate(card.added)} — not a source`, kind: 'chat' } : { text: 'a saved chat answer — not a source', kind: 'chat' };
   // fix round R3: a month-only date says the day is unknown (run 3: "12 November", the day it was added, given for an 8 November article)
   const monthOnly = (d) => (String(d).length === 7 ? '; give the month only — the day is not recorded' : '');
-  if (card.stated && card.stated.date) return { text: `${humanDate(card.stated.date)} — stated by the source${monthOnly(card.stated.date)}`, kind: 'stated' };
-  if (card.own && card.own.date) return { text: `${humanDate(card.own.date)} — from the source's own text${monthOnly(card.own.date)}`, kind: 'text' };
+  // fix round R4: a month-only date whose own text gives the day ("Draft v1 written 1 December 2026") says it as
+  // "December 2026 (draft written 1 December)" — run 4 read "December 2026 (month only) — added 1 December 2026"
+  const dayIn = (d) => (String(d).length === 7 && card.dayInText && typeof card.dayInText.date === 'string' && card.dayInText.date.slice(0, 7) === d ? card.dayInText : null);
+  const withDay = (d, how) => { const x = dayIn(d); return x ? `${humanDate(d).replace(' (month only)', '')} (${x.phrase} ${humanDate(x.date).replace(/ \d{4}$/, '')}) — ${how}` : `${humanDate(d)} — ${how}${monthOnly(d)}`; };
+  if (card.stated && card.stated.date) return { text: withDay(card.stated.date, 'stated by the source'), kind: 'stated' };
+  if (card.own && card.own.date) return { text: withDay(card.own.date, "from the source's own text"), kind: 'text' };
   if (card.added && card.addedHow === 'ingest') return { text: `no date of its own; added to the person's notes ${humanDate(card.added)}`, kind: 'added' };
   return { text: 'no date of its own (none recorded)', kind: 'none' };
 }
@@ -1895,6 +1899,9 @@ function plannedDateLine(path, cards, supOf) {
   const d = plannedDateOf(rc);
   return d ? `[Key facts of the source "${rc.title}" — that source's date: ${d.text}]\n` : '';
 }
+/** Fix round R4: where the code placed a month-only source inside its month — never the added DAY (run 4's
+ *  answers wrote "December 2026 (month only) — added 1 December 2026" from "placed by the day it was added, 1 December 2026"). */
+export const PLACED_BY_ADDED = '; placed within its month by when it reached the notes — that is not its date, never give it';
 /** By date: the app's order of the chosen sources, numbered, each with its date. */
 export const DATE_ORDER_LIST_HEADER = "- The app's order by date (newest first; a month-only date is placed after the days of its month unless the page was added that month):";
 function dateOrderList(chosen, cards) {
@@ -1906,7 +1913,7 @@ function dateOrderList(chosen, cards) {
     // a month-only date: say where the app placed it (the day it was added that month, else after the month's days)
     const own = card.stated && card.stated.date ? card.stated.date : card.own && card.own.date ? card.own.date : null;
     const placed = own && own.length === 7 && typeof card.sortKey === 'string'
-      ? (/-00$/.test(card.sortKey) ? `; placed after every source with a day in ${humanDate(own).replace(' (month only)', '')}` : `; placed by the day it was added, ${humanDate(card.sortKey)}`)
+      ? (/-00$/.test(card.sortKey) ? `; placed after every source with a day in ${humanDate(own).replace(' (month only)', '')}` : PLACED_BY_ADDED)
       : '';
     rows.push(`  ${rows.length + 1}. "${card.title}" — ${d.text}${placed} [source: ${c.path}]`);
   }
@@ -1917,7 +1924,7 @@ function dateOrderList(chosen, cards) {
 export const DATE_SELECTED_HEADER = (sel) => (sel.kind === 'month' ? `- The app chose EVERY source dated ${humanDate(sel.month).replace(' (month only)', '')} by its own date — the list the person asked for, newest first`
   : sel.kind === 'year' ? `- The app chose the sources dated ${sel.year} by their own dates — the list the person asked for, newest first`
   : `- The app chose the ${sel.n === 1 ? 'newest source' : `${sel.n} newest sources`} by their own dates — the list the person asked for, newest first`)
-  + ' (reverse it for oldest first). List exactly these, in this order; never add, drop or re-date one. A month-only date is given as its month; its place within the month is the day it was added, said as such:';
+  + ' (reverse it for oldest first). List exactly these, in this order; never add, drop or re-date one. Give each date as written below: a month-only date as its month (with the day its own text gives, when shown in brackets):';
 export const DATE_CONTEXT_HEADER = '- Other pages opened for context only — never part of that list, never counted as one of its items:';
 export const DATE_NONE_LINE = (sel) => `- The app found no source of the person's own dated ${sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year}: say so plainly; never present another page as one.`;
 function dateSelectedList(sel, chosen, cards) {
@@ -1929,7 +1936,7 @@ function dateSelectedList(sel, chosen, cards) {
     if (!card || !d) continue;
     const own = card.stated && card.stated.date ? card.stated.date : card.own && card.own.date ? card.own.date : null;
     const placed = own && own.length === 7 && typeof card.sortKey === 'string'
-      ? (/-00$/.test(card.sortKey) ? '; the day is not recorded — placed after every source with a day in that month' : `; the day is not recorded — placed by the day it was added, ${humanDate(card.sortKey)}`)
+      ? (/-00$/.test(card.sortKey) ? '; placed after every source with a day in that month' : PLACED_BY_ADDED)
       : '';
     rows.push(`  ${rows.length + 1}. "${card.title}" — ${d.text}${placed} [source: ${p}]`);
   }
@@ -1938,6 +1945,17 @@ function dateSelectedList(sel, chosen, cards) {
   const ctx = chosen.filter((c) => !inSel.has(c.path)).map((c) => (cards.get(c.path) ? `"${cards.get(c.path).title}"` : c.path));
   return head + more + (ctx.length ? `\n${DATE_CONTEXT_HEADER} ${ctx.join('; ')}` : '');
 }
+// ── "THE LATEST <FAMILY>", AS THE ANSWER READS IT (fix round R4) ─────────
+// MEASURED (run 4, N2): both pages naming the 5.5 generation were read and a
+// light answer still called Sonnet 5 / Opus 4.8 the latest. The code's finding
+// (chat-cards.js familyVersions: each member's highest version named anywhere
+// in the notes, with the line and the page) is handed to the answer.
+export const FAMILY_VERSIONS_HEADER = (family) => `- The app searched the text of EVERY page for the ${family} versions the notes name: each one's highest version, highest first. These are the latest ${family} versions in the notes — name them as the latest, each with its source, and never call a lower version the latest:`;
+export function familyVersionsBlock(families) {
+  if (!Array.isArray(families) || !families.length) return '';
+  return families.map((f) => `${FAMILY_VERSIONS_HEADER(f.family)}\n${f.rows.map((r) => `  - ${r.name} ${r.v}${r.line ? ` — "${r.line}"` : ''} ${r.paths.map((p) => `[source: ${p}]`).join(' ')}`).join('\n')}`).join('\n');
+}
+
 /**
  * A planned page as the answer reads it: its frontmatter's `date:`, `created:`
  * and `updated:` lines left out — they are the day the page entered or changed
@@ -2021,7 +2039,8 @@ function buildPlannedPrompt(domain, pages, history, userMessage, responseStyle, 
   const base = `${plannedIntentInstructionsOf(intent)}\n${WIKI_ONLY_CLAUSE}`;
   const withProject = projectBlock ? `${base}\n${PROJECT_CONFLICT_CLAUSE}` : base;
   const orderList = plan.by === 'date' ? (plan.dateSelected ? dateSelectedList(plan.dateSelected, plan.chosen, cards) : dateOrderList(plan.chosen, cards)) : '';
-  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}\n${PLANNED_ANSWER_RULES}` + (plan.lightAnswer === true ? `\n${LIGHT_ANSWER_RULE}` : '') + (differs ? `\n${DIFFERS_RULE}` : '')
+  const family = familyVersionsBlock(plan.familyVersions);
+  const withPlan = `${withProject}\n${PLANNED_INSTRUCTION}\n${PLANNED_ANSWER_RULES}` + (plan.lightAnswer === true ? `\n${LIGHT_ANSWER_RULE}` : '') + (differs ? `\n${DIFFERS_RULE}` : '') + (family ? `\n${family}` : '')
     + (plan.by === 'date' ? `\n${DATE_ORDER_INSTRUCTION(typeof plan.today === 'string' ? plan.today : localDateStamp())}` + (orderList ? `\n${orderList}` : '') : '');
   const styleDirective = RESPONSE_STYLES[normalizeResponseStyle(responseStyle)].directive;
   const instructions = styleDirective ? `${withPlan}\n\n${styleDirective}` : withPlan;
@@ -2595,8 +2614,10 @@ function slugForTitle(slug) {
   return s || String(slug);
 }
 
-export function buildCitationTitles(citations, pages) {
-  if (!Array.isArray(citations) || citations.length === 0) return null;
+export function buildCitationTitles(citations, pages, answerText = null) {
+  const wikiTargets = typeof answerText === 'string' ? [...answerText.matchAll(/\[\[([^\]|#\n]{1,512})(?:[|#][^\]]{0,512})?\]\]/g)].map((m) => m[1].trim()).filter(Boolean) : [];
+  if ((!Array.isArray(citations) || citations.length === 0) && !wikiTargets.length) return null;
+  if (!Array.isArray(citations)) citations = [];
   if (!Array.isArray(pages) || pages.length === 0) return null;
   const byPath = new Map();
   for (const p of pages) {
@@ -2617,6 +2638,18 @@ export function buildCitationTitles(citations, pages) {
     if (!slug) continue;
     const { frontmatter, body } = parseFrontmatter(content);
     const title = deriveTitle(frontmatter, body, slugForTitle(slug));
+    if (typeof title === 'string' && title.trim()) out[c] = title.trim();
+  }
+  // Fix round R4: an answer's [[wikilink]] to a real page carries that page's title too, so the thread
+  // reads it as the title (shared/answer.js cite.wikiTitle) — run 4 stored "[[the-curator]]" in 4 answers,
+  // drawn as "the curator". Bare targets resolve as the reader does (entities, concepts, then summaries).
+  for (const t of wikiTargets.slice(0, 200)) {
+    const bare = t.replace(/\.md$/i, '').replace(/^\/+/, '');
+    const keys = bare.includes('/') ? [bare + '.md'] : ['entities/' + bare + '.md', 'concepts/' + bare + '.md', 'summaries/' + bare + '.md'];
+    const c = keys.find((k) => byPath.has(k));
+    if (!c || Object.hasOwn(out, c)) continue;
+    const { frontmatter, body } = parseFrontmatter(byPath.get(c));
+    const title = deriveTitle(frontmatter, body, slugForTitle(c.split('/').pop().replace(/\.md$/i, '')));
     if (typeof title === 'string' && title.trim()) out[c] = title.trim();
   }
   return Object.keys(out).length ? out : null;
@@ -3468,6 +3501,10 @@ async function runPlanner(t, opts) {
   // The app's part (fix round R): sources that link an opened E/C page, the
   // sources a chats-only plan rests on, the order of a by-date plan; R3: the
   // floor of a synthesis, theme or gap plan.
+  // R4: "the latest <thing>" (models, a version, research) is a topic, never the newest articles —
+  // a planner's "by":"date" for it is read as by relevance (measured: run 4, N2).
+  const topicLatest = isTopicLatestAsk(ask) && isTopicLatestAsk(t.userMessage);
+  if (!failed && parsed.by === 'date' && topicLatest) parsed = { ...parsed, by: 'relevance' };
   if (!failed) {
     parsed = completePlan(parsed, cardsResult, { score: scoreOfPath, question: ask });
     parsed = floorPlan(parsed, cardsResult, { score: scoreOfPath, question: ask });
@@ -3476,13 +3513,17 @@ async function runPlanner(t, opts) {
   // writing, or their writing in a month or a year — read carefully from the
   // question, or loosely when the planner itself said "by":"date" — sends the
   // code's selection, always, first; the planner's pages are context.
-  const dateAsk = dateAskOf(ask, today) || (!failed && parsed.by === 'date' ? looseDateAskOf(ask, today) : null);
+  const dateAsk = dateAskOf(ask, today) || (!failed && parsed.by === 'date' && !topicLatest ? looseDateAskOf(ask, today) : null);
   const sel = dateAsk ? selectByDate(cardsResult, dateAsk) : null;
   let how = failed ? 'fallback' : 'planner';
   if (sel && (sel.paths.length || !failed)) {
     parsed = withDateSelection(failed ? null : parsed, cardsResult, sel, dateAsk);
     if (failed && parsed && parsed.ok) how = 'date';
   }
+  // R4: "the latest <family>": the pages naming each member's highest version lead the plan, and the
+  // answer is told those versions (familyVersions; not for a date selection, never on the fallback).
+  const families = !failed && !(parsed && parsed.dateSelected) ? familyVersions(cardsResult, ask) : [];
+  if (families.length) parsed = withFamilyPages(parsed, cardsResult, families);
   const priced = sumPriced(first ? first.priced : null, res.priced);
   const record = {
     how,
@@ -3511,6 +3552,7 @@ async function runPlanner(t, opts) {
     plan: !usable ? null : { origin: 'planner', paths: parsed.paths, chosen: parsed.chosen, by: parsed.by,
       extraPaths: Array.isArray(parsed.extraPaths) ? parsed.extraPaths : [],
       dateSelected: parsed.dateSelected || null,
+      ...(families.length ? { familyVersions: families } : {}),
       lightAnswer: !!(answerInfo && typeof llmModule.isLightAnswerModel === 'function' && llmModule.isLightAnswerModel(answerInfo.model)),
       cards: cardsResult.cards, cardsTotal: blocks.total, today },
   };
@@ -3727,7 +3769,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
   // function, not the scored subset that went into the prompt — so a citation
   // the model produced from the catalogue alone still gets its real title
   // (an article numbered for its supplement too).
-  const citationTitles = buildCitationTitles(citedVia ? [...new Set([...uniqueCitations, ...citedPages])] : uniqueCitations, pages);
+  const citationTitles = buildCitationTitles(citedVia ? [...new Set([...uniqueCitations, ...citedPages])] : uniqueCitations, pages, answer);
 
   // ── THE PERSISTENCE RULE, STATED SO NOBODY "IMPROVES" IT ────────────────
   //

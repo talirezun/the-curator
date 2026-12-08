@@ -810,6 +810,12 @@ function onAskViewClick(e) {
   if (t.closest('#chat-page-info-btn')) {
     setTimeout(() => { if (document.getElementById('chat-page-info-btn')?.getAttribute('aria-expanded') === 'true') clearAskTipOfSources(); }, 0);
   }
+  // fix round R4: the light-tier note's one press opens the model picker (the person chooses; nothing changes by itself)
+  if (t.closest('[data-light-pick]')) {
+    const trig = document.querySelector('[data-lb-trigger="chat-model-lb"]');
+    if (trig) { trig.focus({ preventScroll: true }); trig.click(); }
+    return;
+  }
   if (t.closest('[data-ask-more]')) {
     const tipBtn = document.getElementById('chat-page-info-btn');
     if (tipBtn && tipBtn.getAttribute('aria-expanded') === 'true') tipBtn.click();
@@ -1565,6 +1571,8 @@ function applyApiKeys(data) {
   // Fix round R3: the planning model per provider (Ask's step 1) and the light answer tier.
   state.planning = data && data.planning && typeof data.planning === 'object' ? data.planning : null;
   state.lightModels = data && Array.isArray(data.lightModels) ? data.lightModels.filter((x) => typeof x === 'string') : [];
+  // Fix round R4 (owner decision 2026-12-08): the model RECOMMENDED for Ask per keyed provider — a tag and a note, never a default
+  state.recommendedAsk = data && data.recommendedAsk && typeof data.recommendedAsk === 'object' ? data.recommendedAsk : null;
   {
     const orc = data && data.openrouterCatalogue && typeof data.openrouterCatalogue === 'object'
       ? data.openrouterCatalogue : null;
@@ -7529,12 +7537,32 @@ function isChatDefaultRow(provider, entry) {
   return bp ? provider === bp : true;
 }
 
-/** The menu row's body — model-row.js, told which row is the default. */
+/** Fix round R4: is this row the provider's model recommended for Ask (GET api-keys `recommendedAsk`)? */
+function isRecommendedAskRow(provider, entry) {
+  const r = state.recommendedAsk;
+  return !!(entry && r && typeof r === 'object' && typeof r[provider] === 'string' && r[provider] === entry.id);
+}
+/** The label of the model recommended for Ask on `provider` (the answer's own provider), from the offer list; '' when none. */
+function recommendedAskLabel(provider, model) {
+  const r = state.recommendedAsk;
+  // the answer's own provider; an answer that does not record it: the provider whose offer holds its model
+  const holds = (q) => state.offerable && Array.isArray(state.offerable[q]) && state.offerable[q].some((x) => x && x.id === model);
+  const p = typeof provider === 'string' && provider ? provider
+    : (['gemini', 'anthropic', 'openrouter'].find((q) => typeof model === 'string' && holds(q)) || null);
+  const id = r && p && typeof r[p] === 'string' ? r[p] : '';
+  if (!id) return '';
+  const list = state.offerable && Array.isArray(state.offerable[p]) ? state.offerable[p] : [];
+  const e = list.find((x) => x && x.id === id);
+  return e ? (e.label || e.id) : '';
+}
+
+/** The menu row's body — model-row.js, told which row is the default and which is recommended for Ask. */
 function renderModelRowBodyHtml(provider, entry, opts) {
   const o = opts || {};
   return modelRowBodyHtml(provider, entry, {
     surface: o.surface === 'browse' ? 'browse' : 'menu',
     isDefault: isChatDefaultRow(provider, entry),
+    isRecommended: isRecommendedAskRow(provider, entry),
     summary: o.surface === 'browse' ? formatModelSummary(entry, { compact: true }) : '',
   });
 }
@@ -9133,7 +9161,7 @@ function renderThreadOnly(token, opts) {
         meta.notice +
         planNoticeHtml(m) +
         sourcesBlock +
-        (typeof lightLineHtml === 'function' ? lightLineHtml(m, state.lightModels) : '') +
+        (typeof lightLineHtml === 'function' ? lightLineHtml(m, state.lightModels, recommendedAskLabel(m.provider, m.model)) : '') +
         actions +
       '</div>'
     );
