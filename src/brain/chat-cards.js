@@ -216,14 +216,15 @@ const OWN_LABEL_RE = new RegExp(`^\\s*[*_]{0,2}(?:${ciAlt(['date', 'published', 
 // after the date: the sentence ends, or "by …" / "for …" to its end — never a comma and a new clause
 const OWN_AFTER_OK_RE = new RegExp(`^\\s*[)\\]]?\\s*(?:$|[.;!?…:]|,?\\s*(?:${ciAlt(['by', 'for'])})\\s+[^,;:.!?()]{1,60}\\s*(?:$|[.;!?…:]))`);
 // a date inside the kind's own parenthesis ("Research paper by Jane Doe (May 2025, example.com), on kilns"): the parenthesis closes, what follows describes the text
-const OWN_PAREN_CLOSE_RE = /^\s*(?:,\s*[^()]{1,40})?\)/;
-/** Is the sentence before a date (`before`, from its true start) about THIS text? `after` = the words after the date. `labelOnly`: a line outside the page's opening. */
-export function aboutThisText(before, after = '', { labelOnly = false } = {}) {
+const OWN_PAREN_CLOSE_RE = /^\s*(?:,\s*[^()]{1,40})?\)\s*(?:$|[.;:,!?…]|(?:on|about|by|for)\b)/i;
+// …but "(PDF dated October 2025)" names its dating verb: what follows the parenthesis may be anything
+const OWN_PAREN_LOOSE_RE = /^\s*(?:,\s*[^()]{1,40})?\)/;
+/** Is the sentence before a date (`before`, from its true start) about THIS text? `after` = the words after the date. */
+export function aboutThisText(before, after = '') {
   const b = String(before || '');
   const a = String(after || '');
-  if (!OWN_AFTER_OK_RE.test(a) && !((b.split('(').length > b.split(')').length) && OWN_PAREN_CLOSE_RE.test(a))) return false;
+  if (!OWN_AFTER_OK_RE.test(a) && !((b.split('(').length > b.split(')').length) && (OWN_KIND_DATED_RE.test(b) ? OWN_PAREN_LOOSE_RE : OWN_PAREN_CLOSE_RE).test(a))) return false;
   if (OWN_LABEL_RE.test(b)) return true;
-  if (labelOnly) return false;
   return OWN_THIS_RE.test(b) || OWN_LEAD_RE.test(b) || OWN_LEAD_BY_RE.test(b) || OWN_KIND_DATED_RE.test(b) || OWN_VERB_LEAD_RE.test(b);
 }
 // where a sentence starts: after ". ", "! ", "? ", "; " — but not after an abbreviation ("et al.", "U.S.", "e.g.", "Dr.", a single capital letter)
@@ -276,7 +277,7 @@ export function ownDateOf(body, today, { supplement = false } = {}) {
     if (first && !/^\s*#/.test(first)) lines.push({ l: first, opening: true });
   }
   for (const { l, opening } of lines) {
-    if (WIKI_NOTE_RE.test(l)) continue;
+    if (!opening || WIKI_NOTE_RE.test(l)) continue;
     const s = clean(l.replace(/^\s*(?:[-*+]|\d{1,3}[.)])\s+/, ''));
     DATEISH_G.lastIndex = 0;
     let m;
@@ -284,7 +285,7 @@ export function ownDateOf(body, today, { supplement = false } = {}) {
       // the words before the date, back to the TRUE start of its sentence
       const before = s.slice(sentenceStart(s, m.index), m.index);
       const afterText = s.slice(m.index + m[0].length);
-      if (supplement ? (!OWN_DATE_CUE_RE.test(before.slice(-OWN_DATE_WINDOW)) && !OWN_DATE_AFTER_RE.test(afterText)) : !aboutThisText(before, afterText, { labelOnly: !opening })) continue;
+      if (supplement ? (!OWN_DATE_CUE_RE.test(before.slice(-OWN_DATE_WINDOW)) && !OWN_DATE_AFTER_RE.test(afterText)) : !aboutThisText(before, afterText)) continue;
       // the matched words alone ("14 and 15 November 2026" → "15 November 2026")
       const r = readDateAt(m[0]);
       if (!r || r.ambiguous || !validStatedDate(r.date, today)) continue;

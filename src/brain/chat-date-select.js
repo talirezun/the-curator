@@ -211,7 +211,8 @@ export function selectByDate(cardsResult, ask) {
       if (/^[A-Z]{2}$/.test(w)) return new RegExp(`(?<![A-Za-z0-9])${e}s?(?![A-Za-z0-9])`);
       const stem = w.replace(/s$/, '');
       const es = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      return stem.length <= 3 ? new RegExp(`(?<![a-z0-9])${es}s?(?![a-z0-9])`, 'i') : new RegExp(`(?<![a-z0-9])${es}`, 'i');
+      // a short stem: that whole word; when the person wrote a plural ("news", "arts") the plural itself, never the bare stem ("New")
+      return stem.length <= 3 ? new RegExp(`(?<![a-z0-9])${es}${stem === w ? 's?' : 's'}(?![a-z0-9])`, 'i') : new RegExp(`(?<![a-z0-9])${es}`, 'i');
     });
     const textOf = new Map((cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).map((p) => [p.path, String(p.content || '')]));
     const names = (c) => { const t = [c.path, ...(c.supplements || [])].map((x) => textOf.get(x) || '').join('\n') + '\n' + (c.title || ''); return words.every((re) => re.test(t)); };

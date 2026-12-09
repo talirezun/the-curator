@@ -201,6 +201,8 @@ section('§4 a date about something else is never the page\'s own');
     'The paper by Vaswani et al. published in June 2017.',
     'GPT-4 was built in the U.S. Released 14 March 2023.',
     'Essay by critics arguing March 2020.',
+    'Transformer paper (June 2017) introduced attention.',
+    'Research article (June 2017) introduced attention.',
     'Essay on 9 November 1989.',
     'Article on May 1968.',
     'Orwell\'s essay, published in June 1949.',
@@ -235,8 +237,9 @@ section('§4 a date about something else is never the page\'s own');
   const filler = Array.from({ length: 3 }, (_, i) => `- Plain line ${i}.`).join('\n');
   const deepProse = Cd.ownDateOf(`## Key Takeaways\n${filler}\n- Research article, October 2026; part of a series.\n`, TODAY);
   const deepLabel = Cd.ownDateOf(`## Key Takeaways\n${filler}\n- Published: 4 May 2026\n`, TODAY);
+  const openLabel = Cd.ownDateOf(`## Key Takeaways\n- Published: 4 May 2026\n${filler}\n`, TODAY);
   const openProse = Cd.ownDateOf(`## Key Takeaways\n- Research article, October 2026; part of a series.\n${filler}\n`, TODAY);
-  ok(deepProse === null && openProse && openProse.date === '2026-10' && deepLabel && deepLabel.date === '2026-05-04', '★ a prose sentence outside the opening gives no own date; the same sentence in the opening does; a labelled line dates the page anywhere', J([deepProse, openProse && openProse.date, deepLabel && deepLabel.date]));
+  ok(deepProse === null && deepLabel === null && openProse && openProse.date === '2026-10' && openLabel && openLabel.date === '2026-05-04', '★ a prose sentence or a labelled line outside the opening gives no own date; in the opening both do', J([deepProse, deepLabel, openProse && openProse.date, openLabel && openLabel.date]));
   // end to end on cards: nine notes added 10–18 November, seven with such a sentence → "my latest five" are the five newest
   const pg = OTHER.slice(0, 8).map((l, i) => ({ path: `summaries/note-${i}.md`, content: `---\ntype: summary\n---\n# Note ${i}\n\n## Key Takeaways\n- ${l}\n` }));
   pg.push({ path: 'summaries/note-x.md', content: '---\ntype: summary\n---\n# Note X\n\n## Key Takeaways\n- Nothing dated.\n' });

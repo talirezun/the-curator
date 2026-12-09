@@ -186,6 +186,10 @@ section('§3 A3 a topic in a period');
   ok(J(selArts.paths) === J(['summaries/q2.md']) && !selArts.topicMissed, '★ S2: "arts" matches the word "arts", not "article" or "artificial"', J(selArts));
   const selPr = DS.selectByDate(crS, { kind: 'month', month: '2026-10', order: 'newest', topic: 'kilns' });
   ok(J(selPr.paths) === J(['summaries/q1.md']) && !selPr.topicMissed, 'CONTROL: a longer plural keeps the prefix ("kilns" → "kiln…")', J(selPr));
+  const pgs3 = [mk('n1', 'New prices', 'New prices were announced.'), mk('n2', 'Daily', 'The news today.')];
+  const crN = Cd.buildCards(pgs3, { today: TODAY }); crN.pages = pgs3;
+  const selNews = DS.selectByDate(crN, { kind: 'month', month: '2026-10', order: 'newest', topic: 'news' });
+  ok(J(selNews.paths) === J(['summaries/n2.md']) && !selNews.topicMissed, '★ T6: "news" matches the word "news", never "New"', J(selNews));
   const selMail = DS.selectByDate(crT, { kind: 'month', month: '2026-10', order: 'newest', topic: 'AI' });
   ok(!selMail.paths.includes('summaries/p4.md') && !selMail.paths.includes('summaries/p5.md'), '"AI" never matches inside "mail" or "said", nor a lower-case "ai" (case-sensitive)', J(selMail));
 }
