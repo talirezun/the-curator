@@ -11,8 +11,9 @@
  * The offline half, scripts/test-next-health-morph.js, holds the matching logic.
  * This holds what only a browser can say: node identity through real paints,
  * focus through a real focus fixup, real clicks on a disabled button, the real
- * `toggle` event, and exactly one request per press through
- * every action in the section.
+ * drawer layer (a row's ›, Review…, the drawer's own buttons), and exactly one
+ * request per press through every action in the section. It walks the ONE-list
+ * Health tab (v4.13.0: rows, one button each, details in a drawer; no lanes, no folds).
  */
 
 import { execFileSync, spawn } from 'node:child_process';
@@ -67,7 +68,7 @@ function buildDomain(name, { readonly = false } = {}) {
   }
   // Spelling variants, for the batch.
   for (const [a, b] of [['hand-off', 'handoff'], ['e-mail', 'email'], ['open-ai', 'openai']]) { concept(a); concept(b); linked.push(a, b); }
-  // One name in two folders, for the Fix all that deletes a page and so still asks.
+  // One name in two folders, for the Merge that deletes a page and so still asks.
   concept('shared-name'); linked.push('shared-name');
   writeFileSync(path.join(w, 'entities', 'shared-name.md'), '---\ntype: entity\n---\n\n# Shared name\n\nA company.\n\n## Related\n\n- [[wiki-hub]]\n');
   // Pages nothing links to, for Dismiss and Rescue.
@@ -144,9 +145,10 @@ try {
   };
   const place = (sel, y = 320) => page.evaluate((s, yy) => { const e = document.querySelector(s); const m = document.getElementById('main'); m.scrollTop += e.getBoundingClientRect().top - yy; }, sel, y);
   // A real press at the element's own coordinates.
-  const press = async (sel, { y, settle = true, at } = {}) => {
+  const press = async (sel, { y, settle = true, at, noPlace = false } = {}) => {
     if (!(await page.evaluate((s) => !!document.querySelector(s), sel))) throw new Error('no target: ' + sel);
-    await place(sel, y); await delay(60);
+    // A control in the drawer stands in the fixed reader layer: nothing to scroll to.
+    if (!noPlace) { await place(sel, y); await delay(60); }
     const r = await page.evaluate((s, a) => { const n = a ? document.querySelector(s).querySelector(a) : document.querySelector(s); const b = n.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; }, sel, at || null);
     await page.evaluate(() => { window.__reqs.length = 0; });
     await page.click(r.x, r.y, { settleMs: 30 });
@@ -209,46 +211,60 @@ try {
   ok(fuzz.identity === 1, 'a row leaving keeps the rows after it as the same nodes');
 
   section('§2 Nodes and focus across real paints');
-  await page.evaluate(() => { const d = document.querySelector('.dm-health [data-group-key="orphans"]'); d.open = true; });
-  await delay(150);
+  // One list now (no folds, no lanes): the orphans row is a row node like any other.
+  const orphansRow = await page.evaluate(() => !!document.querySelector('.dm-health .yh-row[data-group-key="orphans"]'));
+  ok(orphansRow, 'the pages-nothing-links-to choice is a row of the one list');
   await mark();
   await press('#dm-rescan-btn');
   let k = await kept();
   ok(k.section, 'Rescan: the section is the same node');
   ok(k.nodes >= k.total * 0.9, 'and nearly everything in it', k.nodes + ' of ' + k.total);
   ok((await focus()) === 'dm-rescan-btn', 'and focus is back on Rescan after it was disabled while it ran', await focus());
-  ok(await page.evaluate(() => document.querySelector('.dm-health [data-group-key="orphans"]').open), 'an open fold stays open through a rescan');
+  ok(await page.evaluate(() => { const r = document.querySelector('.dm-health .yh-row[data-group-key="orphans"]'); return !!r && r.__mark === 1; }), 'a row is the same node through a rescan');
   ok((await reqs(/\/api\/health\/alpha(\?|$)/, 'GET')).length === 1, 'one press, one scan');
 
   await mark();
-  // A Fix all that deletes pages still asks; a free one runs on the press (the press
-  // rule, owner's decision 2026-11-05). So the question is asked here of the former.
-  const askFA = '[data-group-key="crossFolderDupes"] .dm-group-fixall-btn';
-  const canAsk = await page.evaluate((s) => !!document.querySelector(s), askFA);
-  ok(canAsk, 'this wiki has a Fix all that deletes pages, to ask about');
-  const foldOpenBefore = await page.evaluate((s) => document.querySelector(s).closest('details').open, askFA);
-  await press(askFA, { y: 500 });
-  await delay(300);
+  // A merge that deletes a page still asks; a free repair runs on the press (the press
+  // rule, owner's decision 2026-11-05). On the one list the deleting row's button opens
+  // its drawer, the drawer's Merge closes it and the question opens ON THE ROW.
+  const reviewBtn = '.dm-health [data-group-key="crossFolderDupes"] .yh-review-btn';
+  const mergeBtn = '#reader-root .kit-drawer [data-health-do="merge-type"][data-type="crossFolderDupes"]';
+  const drawerOpen = () => page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer'));
+  const askMerge = async () => {
+    await press(reviewBtn, { y: 500, settle: false });
+    for (let i = 0; i < 40 && !(await page.evaluate((s) => !!document.querySelector(s), mergeBtn)); i++) await delay(50);
+    ok(await drawerOpen() && await page.evaluate((s) => !!document.querySelector(s), mergeBtn), 'a deleting row\'s button opens its drawer, with a Merge that names what it deletes');
+    await press(mergeBtn, { noPlace: true, settle: false });
+    await delay(400);
+  };
+  ok(await page.evaluate((s) => !!document.querySelector(s), reviewBtn), 'this wiki has a deleting choice (the same name in two folders), to ask about');
+  await askMerge();
   k = await kept();
-  ok(k.section && !!(await text('.dm-confirm-card')), 'a deleting Fix all: the question opens, nothing was replaced');
+  ok(k.section && !!(await text('.dm-confirm-card')), 'a deleting Merge: the question opens on the row, nothing was replaced');
+  ok(!(await drawerOpen()), 'and the drawer closed on the press');
   ok((await focus()) === 'dm-confirm-no', 'focus moves into it, onto Cancel, so a held Enter cannot answer it', await focus());
-  ok(await page.evaluate((s, o) => document.querySelector(s).closest('details').open === o, askFA, foldOpenBefore), 'the press did not toggle the fold it sits in');
+  ok((await reqs(/\/api\/health\/alpha\/fix$/, 'POST')).length === 0, 'and nothing was sent yet');
   await press('#dm-confirm-no');
   await delay(400);
   ok(!(await text('.dm-confirm-card')), 'Cancel closes it');
-  ok(await page.evaluate((s) => document.querySelector(s) === document.activeElement, askFA), 'and focus returns to the Fix all that asked');
+  ok(await page.evaluate(() => document.activeElement && document.activeElement.id === 'yh-open-crossFolderDupes'), 'and focus returns to the row\'s button that asked', await focus());
+  ok((await kept()).section, 'and the section is still the same node');
 
   section('§3 One press is one request, after many paints');
-  await press(askFA, { y: 500 });
-  await delay(300);
+  await askMerge();
   await press('#dm-confirm-yes');
   await delay(1600);
-  ok((await reqs(/\/api\/health\/alpha\/fix$/, 'POST')).length === 1, 'a deleting Fix all, answered, after many paints of the same section: exactly one POST', JSON.stringify(await reqs(/\/fix$/)));
-  const FA = '[data-group-key="missingBacklinks"] .dm-group-fixall-btn';
-  if (await page.evaluate((s) => !!document.querySelector(s), FA)) {
-    await press(FA, { y: 500 });
+  ok((await reqs(/\/api\/health\/alpha\/fix$/, 'POST')).length === 1, 'a deleting Merge, answered, after many paints of the same section: exactly one POST', JSON.stringify(await reqs(/\/fix$/)));
+  const FREE = 'missingBacklinks';
+  const openFree = '.dm-health [data-group-key="' + FREE + '"] #yh-open-' + FREE;
+  const repairBtn = '#reader-root .kit-drawer [data-health-do="repair-type"][data-type="' + FREE + '"]';
+  if (await page.evaluate((s) => !!document.querySelector(s), openFree)) {
+    await press(openFree, { y: 500, settle: false });
+    for (let i = 0; i < 40 && !(await page.evaluate((s) => !!document.querySelector(s), repairBtn)); i++) await delay(50);
+    await press(repairBtn, { noPlace: true, settle: false });
+    ok(!(await page.evaluate(() => !!document.getElementById('dm-confirm-yes'))), 'a free repair asks nothing');
     await delay(1600);
-    ok((await reqs(/\/api\/health\/alpha\/fix$/, 'POST')).length === 1, 'a free Fix all: one press, one POST, no question');
+    ok((await reqs(/\/api\/health\/alpha\/fix$/, 'POST')).length === 1, 'a free repair from its drawer: one press, one POST, no question');
   }
   if (await page.evaluate(() => !!document.getElementById('dm-repair-all-btn'))) {
     await press('#dm-repair-all-btn');
@@ -361,9 +377,14 @@ try {
   ok((await reqs(/\/dismiss$/, 'POST')).length === 1, 'Keep both: one POST');
   await armed();
   await press('#hr-done');
-  ok(await page.evaluate(() => !document.querySelector('.hr-desk') && document.querySelectorAll('.dm-lane').length > 0), 'Done: back to the lanes');
+  ok(await page.evaluate(() => !document.querySelector('.hr-desk') && document.querySelectorAll('.dm-health .yh-row').length > 0), 'Done: back to the list');
   await delay(600);
-  await press('#dm-semantic-merge-btn');
+  // The spelling batch: the row's Review… opens its drawer; the drawer's Merge asks on the row.
+  await press('.dm-health [data-group-key="spelling"] .yh-review-btn', { y: 500, settle: false });
+  await delay(400);
+  await press('#reader-root .kit-drawer [data-health-do="merge-spelling"]', { noPlace: true, settle: false });
+  await delay(400);
+  ok(!!(await text('.dm-confirm-card')), 'Merge N spelling variants asks on its row first');
   await press('#dm-confirm-yes');
   ok((await reqs(/merge-batch/, 'POST')).length === 1, 'Merge N spelling variants: one POST');
   await delay(600);
@@ -376,10 +397,12 @@ try {
   // Surviving nodes hand the browser's scroll anchoring something to hold. This
   // press sits under the list and the confirm opens above it, so with anchoring
   // on, the browser moves scrollTop and carries the confirm further off screen.
-  await page.evaluate(() => { document.querySelector('[data-group-key="compare"]').open = true; }); await delay(150);
-  await place('#dm-semantic-reset-btn'); await delay(60);
+  await place('[data-group-key="compare"]', 500); await delay(60);
+  await press('.dm-health #yh-open-compare', { y: 500, settle: false });
+  await delay(400);
   const scrollBefore = await page.evaluate(() => document.getElementById('main').scrollTop);
-  await press('#dm-semantic-reset-btn');
+  await press('#reader-root .kit-drawer [data-health-do="forget"]', { noPlace: true, settle: false });
+  await delay(400);
   const scrollAfter = await page.evaluate(() => document.getElementById('main').scrollTop);
   ok(Math.abs(scrollAfter - scrollBefore) <= 1, 'a confirm opening above the press leaves scrollTop alone', scrollAfter + ' from ' + scrollBefore);
   ok(!!(await text('.dm-confirm-card')), 'Forget all comparisons opens its confirm');
@@ -388,19 +411,30 @@ try {
 
   section('§6 Rows and plans');
   await pick('beta');
-  await page.evaluate(() => { document.querySelector('.dm-health [data-group-key="orphans"]').open = true; });
-  await delay(150);
-  const rowsBefore = await page.evaluate(() => document.querySelectorAll('[data-group-key="orphans"] .dm-issue-row').length);
-  await mark();
-  await press('[data-group-key="orphans"] .dm-issue-row:nth-child(2) .dm-dismiss-btn', { y: 450 });
-  ok((await reqs(/\/dismiss$/, 'POST')).length === 1, 'Leave as is: one POST');
+  // Leave as is, in the orphans drawer: the drawer is patched in place, so the rows
+  // the person did not press are the very nodes they were.
+  await press('.dm-health #yh-open-orphans', { y: 450, settle: false });
+  await delay(500);
+  const drawerRows = '#reader-root .kit-drawer .dm-dismiss-btn';
+  const rowsBefore = await page.evaluate((q) => document.querySelectorAll(q).length, drawerRows);
+  ok(rowsBefore >= 3, 'the orphans drawer lists the pages, each with Leave as is', rowsBefore);
+  await page.evaluate(() => { document.querySelectorAll('#reader-root .kit-drawer *').forEach((n) => { n.__mark = 1; }); });
+  await press('#reader-root .kit-drawer .dm-dismiss-btn', { noPlace: true, settle: false });
   await delay(1600);
-  ok(await page.evaluate((n) => document.querySelectorAll('[data-group-key="orphans"] .dm-issue-row').length === n && !!document.querySelector('.dm-left-undo-btn'), rowsBefore), 'the row stays in place, with Undo');
-  ok(await page.evaluate(() => { const rows = [...document.querySelectorAll('[data-group-key="orphans"] .dm-issue-row')]; return rows.length > 0 && rows.every((r) => r.__mark === 1); }), 'and the other rows are the same nodes');
-  await press('[data-group-key="dismissed"] > summary');
-  ok(!!(await page.evaluate(() => document.querySelector('.dm-restore-btn'))), 'opening Left as is, with a real press, loads its list');
-  await press('.dm-restore-btn', { y: 500 });
+  ok((await reqs(/\/dismiss$/, 'POST')).length === 1, 'Leave as is: one POST');
+  ok(await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer .dm-left-undo-btn')), 'the row stays in place, with Undo');
+  ok(await page.evaluate((q) => { const b = [...document.querySelectorAll(q)]; return b.length > 0 && b.every((x) => x.__mark === 1); }, drawerRows), 'and the other rows are the same nodes');
+  await press('#reader-root [data-drawer-close]', { noPlace: true, settle: false });
+  await delay(500);
+  ok(!(await drawerOpen()), 'the drawer closes');
+  await press('.dm-health #yh-open-left', { y: 500, settle: false });
+  for (let i = 0; i < 60 && !(await page.evaluate(() => !!document.querySelector('#reader-root .dm-restore-btn'))); i++) await delay(50);
+  ok(!!(await page.evaluate(() => document.querySelector('#reader-root .dm-restore-btn'))), 'opening Left as is, with a real press, loads its list');
+  await press('#reader-root .dm-restore-btn', { noPlace: true, settle: false });
+  await delay(1200);
   ok((await reqs(/\/undismiss$/, 'POST')).length === 1, 'Bring back: one POST');
+  await press('#reader-root [data-drawer-close]', { noPlace: true, settle: false });
+  await delay(500);
   await press('.dm-quick-btn[data-action="orphans"]');
   await press('#dm-confirm-yes');
   ok((await reqs(/orphans\/plan/, 'POST')).length === 1, 'Rescue: one plan');
@@ -415,33 +449,31 @@ try {
   await press('#dm-plan-apply-btn');
   ok((await reqs(/index\/apply/, 'POST')).length === 1, 'and one apply');
 
-  section('§7 Folds, with real presses');
-  const foldSel = 'details[data-group-key="brokenLinksOpen"], details[data-group-key="orphans"]';
-  const was = await page.evaluate((s) => document.querySelector(s).open, foldSel);
-  await press(foldSel + ' > summary');
-  ok(await page.evaluate((s, w) => document.querySelector(s).open === !w, foldSel, was), 'a press on a summary toggles it');
-  await press('#dm-rescan-btn');
-  ok(await page.evaluate((s, w) => document.querySelector(s).open === !w, foldSel, was), 'and a rescan does not undo it');
-  await press(foldSel + ' > summary');
-  await press('#dm-rescan-btn');
-  ok(await page.evaluate((s, w) => document.querySelector(s).open === w, foldSel, was), 'closing holds too');
-  // The race itself. A paint from the same task as the press composes the fold
-  // from state; if state were only written by `toggle`, this would undo the press.
-  const race = await page.evaluate((s) => new Promise((res) => {
-    const fold = document.querySelector(s);
-    const want = !fold.open;
-    fold.querySelector('summary').click();
-    const rescan = document.getElementById('dm-rescan-btn');
-    // A synchronous paint, the way a landing load paints: any render reads state.
-    rescan.click();
-    setTimeout(() => res({ want, open: document.querySelector(s).open }), 1500);
-  }), foldSel);
+  section('§7 The drawer, with real presses');
+  const rowOpen = '.dm-health [data-group-key="missingBacklinks"] #yh-open-missingBacklinks, .dm-health [data-group-key="orphans"] #yh-open-orphans';
+  const which = await page.evaluate((s) => document.querySelector(s)?.id || '', rowOpen);
+  ok(!!which, 'a row has a › to press', which);
+  await press('.dm-health #' + which, { y: 450, settle: false });
+  await delay(500);
+  ok(await drawerOpen(), 'a press on a row\'s › opens its drawer');
+  await page.evaluate(() => { document.querySelector('#reader-root .kit-drawer').__mark = 1; });
+  // The race itself. A paint from the same task as the press composes the section
+  // from state; the drawer is another layer and must neither close nor be replaced.
+  const race = await page.evaluate(() => new Promise((res) => {
+    document.getElementById('dm-rescan-btn').click();
+    setTimeout(() => { const d = document.querySelector('#reader-root .kit-drawer'); res({ open: !!d, same: !!d && d.__mark === 1 }); }, 1500);
+  }));
   await quiet();
-  ok(race.open === race.want, 'a paint landing right after the press does not undo it', JSON.stringify(race));
+  ok(race.open && race.same, 'a paint landing while it is open neither closes it nor replaces it', JSON.stringify(race));
+  await press('#reader-root [data-drawer-close]', { noPlace: true, settle: false });
+  await delay(500);
+  ok(!(await drawerOpen()), 'and it closes on its own close');
+  ok(await page.evaluate((id) => document.activeElement && document.activeElement.id === id, which), 'focus goes back to the › that opened it', await focus());
 
   section('§8 A read-only mirror');
   await pick('mirror');
-  ok(await page.evaluate(() => document.querySelectorAll('.dm-health .dm-quick-btn, .dm-health .dm-group-fixall-btn, .dm-health .dm-dismiss-btn').length === 0), 'no action on a mirror');
+  ok(await page.evaluate(() => document.querySelectorAll('.dm-health .yh-row').length > 0), 'a mirror still lists its rows');
+  ok(await page.evaluate(() => document.querySelectorAll('.dm-health .dm-quick-btn, .dm-health .yh-review-btn, .dm-health #dm-repair-all-btn, .dm-health .dm-review-btn, .dm-health [data-health-do]').length === 0), 'no action on a mirror');
   await press('#dm-rescan-btn');
   ok((await reqs(/\/api\/health\/mirror(\?|$)/, 'GET')).length === 1, 'Rescan still works there, once');
 
@@ -458,9 +490,9 @@ try {
   await press('.dm-quick-btn[data-action="semanticDupes"]');
   await page.evaluate(() => { document.getElementById('dm-confirm-yes').click(); });
   await delay(60);
-  await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="chat"]').click());
+  await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="home"]').click());
   await delay(1200);
-  ok(!(await page.evaluate(() => !!document.querySelector('.dm-health'))), 'the Chat view holds no Health section, and no paint from the abandoned mount put one back');
+  ok(!(await page.evaluate(() => !!document.querySelector('.dm-health'))), 'the Home view holds no Health section, and no paint from the abandoned mount put one back');
   await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="domains"]').click());
   await delay(600);
   await pick('gamma');
