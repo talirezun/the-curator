@@ -86,6 +86,10 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md) for detailed guidelines.
   By Dr. Tali Režun  
   *How The Curator grew from a tool that understands ideas into one that also keeps the exact details — prices, dates, versions, thresholds and the reasons behind decisions — with the new use cases for company, product and open-source brains, and an open account of how six releases were tested and what that cost.*
 
+- **[Constellation: An Answer You Can See](./articles/constellation-an-answer-you-can-see.md)**  
+  By Dr. Tali Režun  
+  *How The Curator became a research instrument: a three-dimensional map beside Ask that lights the pages each answer read and quoted, numbers them like the Sources list, and lets you select, question and keep research — with the design of the map, what it does and does not do yet, and where its limits are.*
+
 ### Case Studies
 
 *(Coming soon)*
@@ -194,6 +198,14 @@ If you're referencing articles from this research series, please cite them as fo
   year = {2026},
   month = {November},
   url = {https://github.com/talirezun/the-curator/blob/main/research/articles/my-second-brain-learned-to-remember-the-numbers.md}
+}
+
+@article{rezun2026constellation,
+  author = {Režun, Tali},
+  title = {Constellation: An Answer You Can See},
+  year = {2026},
+  month = {December},
+  url = {https://github.com/talirezun/the-curator/blob/main/research/articles/constellation-an-answer-you-can-see.md}
 }
 ```
 
