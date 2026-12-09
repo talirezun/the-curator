@@ -576,6 +576,16 @@ The map (working name Constellation; "Map" on every screen) draws every domain's
 
 ---
 
+## Ask plans, then reads, and publication dates (v4.14.0)
+
+**Plan, then read** (`src/brain/chat-plan.js`, `chat-cards.js`, `chat.js runPlanner`). On a wiki larger than the answer's budget an unpinned send makes two priced calls. Step 1 gives the planning model (`PLANNING_DEFAULTS`, or Pro's pick) a compact card for every page (`chat-cards.js`: id, kind, title, date) and asks for the pages to read; step 2 reads them in that order with a fair share of the budget (`fitPlanned`) and the chosen model answers. If step 1 fails, retrieval falls back to keyword search and the answer says so. Each call is priced on its own (`read.plan` beside the answer's usage). Wire: `planning`, `plan`, `read` frames (see [chat-streaming.md](chat-streaming.md) §3.3).
+
+**Dates in code, not in the model.** "Latest" and "in month M" questions are ordered by `chat-date-select.js` (the code picks the pages; the planner may add context). `chat-differs.js` finds values that differ between pages. A page's date (`chat-recency.js`) is its `published:` frontmatter, else the day it was added.
+
+**Publication dates** (`src/brain/published-date.js`, `published-fill.js`, `src/routes/published-dates.js`). Ingest records `published:` only when the source states the date (a labelled line, Markdown frontmatter or a byline); the statement is read deterministically, and the model's output is never used. Existing summaries are filled by Wiki health's "Add publication dates": a preview (`GET /api/published-dates/preview`), then one user-pressed `POST /api/published-dates/fix` against the previewed `basis`, written as one undoable Health record. Shared Brain mirrors are refused. The row and drawer are `views/domain/published-dates.js`.
+
+---
+
 ## Errors in plain words (v3.99.2)
 
 **The incident.** A user's Sync page showed, as the whole message, `Command failed: git --git-dir="<home folder>/…/.knowledge-git" … fatal: could not read Password for 'https://***@github.com': Device not configured`. GitHub had refused his expired token; nothing told him that, or what to do. The same class of text (an fs errno with a full home path, a provider's JSON, a V8 `Cannot read properties of undefined`) reached people from ingest, chat, Health, Settings and the Context page.

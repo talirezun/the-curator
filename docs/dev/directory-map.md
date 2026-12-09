@@ -53,6 +53,14 @@ src/
     compile.js    — conversation compilation (v2.5.0): turns a chat thread into wiki pages via the same writePage pipeline
     llm.js        — LLM abstraction (Gemini or Claude, auto-detected via config.js)
     chat.js       — multi-turn chat against the wiki
+    chat-plan.js  — Ask's step 1 (v4.14.0, plan-then-read): planner prompt, the cards it reads, the fair-share fit (fitPlanned)
+    chat-cards.js — the compact card of every page the planner sees (id by path order, kind, title, date)
+    chat-date-select.js — "latest N" and "in month M" questions: the code picks the dated pages (dateAskOf, looseDateAskOf)
+    chat-differs.js — values that differ between the pages a planned answer reads (flagged for the answer, not decided by it)
+    chat-recency.js — pageDate (the one date rule: published:, else the day added) and the dated summaries
+    chat-pinned.js — the selection ask's pinned pages (CN-24), through the same budget loop as retrieval
+    published-date.js — a source's OWN publication date, read deterministically at ingest (statedDateInSource); never the model's
+    published-fill.js — Wiki health's Add publication dates: the per-domain plan (preview basis) and the one-undo write
     ingest-recent.js — "Added recently" for the Add tab (2026-12-02): log.md's ingest entries, newest first, enriched by the single-file activity record and batch items; read-only
     recent-new-pages.js — which pages recent ingests created (per domain, in the user-data dir, outside domains/); only orders the duplicate scan
     sync.js       — GitHub sync (git --git-dir / --work-tree). v4.1.2: argv-only git() (a string is refused);
@@ -136,6 +144,9 @@ src/
     compile.js    — POST /api/compile/conversation (SSE streaming, v2.5.0)
     domains.js    — domain CRUD
     chat.js       — chat endpoints
+                    POST /api/chat/:domain/plan (free "what fits" for a selection ask), PUT /api/chat/:domain/:id/views (Keep your research)
+    published-dates.js — /api/published-dates/preview and /fix (Wiki health's "Add publication dates")
+    constellation.js — /api/constellation/* (read-only map routes; see the map section below)
     wiki.js       — GET /api/wiki/:domain
     health.js     — GET /api/health/:domain, POST /api/health/:domain/fix[-all]; POST …/index/plan + …/index/apply (the index.md rebuild, v3.83.0)
     sync.js       — sync endpoints
@@ -518,3 +529,8 @@ src/public/next/views/chat/selection-model.js — pure: Select and ask's words, 
 src/public/next/views/chat/keep-model.js — pure: Keep ▾'s words, the research page's outcome,
                                     saved views' list, Copy as Markdown
 ```
+src/public/next/views/domain/published-dates.js — the "Add publication dates" drawer: the preview, one primary
+                                    "Add N dates", the outcome with its undo pointer
+src/public/next/shared/page-kind.js — ONE part for a page's type (pageKindTag over the kit's tag; the Map's dots
+                                    by type come next release)
+

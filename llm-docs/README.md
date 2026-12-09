@@ -16,11 +16,11 @@ folder was renamed from `public-knowledge/` to `llm-docs/` in v3.65.2 to name
 what it is rather than one particular use of it; the on-disk shape, the
 budgets and the upload procedure are unchanged.
 
-Budget note (v4.12.0): `curator-user-guide.md` stands at about 99% of its
-45,000-token budget and `curator-agent-memory.md` at about 97% of its 30,000.
-The next addition to either must first compress an older passage (the
-v4.12.0 pass replaced the retired Sync page answer with the shorter Backup
-page one rather than growing the file).
+Budget note (v4.14.0): `curator-user-guide.md` stands at 44,980 of its
+45,000-token budget (100%) and `curator-agent-memory.md` at about 98% of its
+30,000. The v4.14.0 pass rewrote the Map, Chat and Wiki health answers shorter
+to make room for Ask's two-step page choice and publication dates. The next
+addition to either must first compress an older passage.
 
 ## The constraints that shape every file here
 

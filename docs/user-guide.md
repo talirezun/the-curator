@@ -4051,13 +4051,17 @@ over the same conversation. The [rules of §7c](#7c-simple-and-pro) hold: a warn
 refusal, a confirmation or an outcome is never Pro-only, every task finishes in Simple, and a Pro
 setting you changed (the model, the length, a project) is said in Simple, in the quiet line.
 
+**Ask's layout.** The sidebar is titled **Ask**, and its button for a new conversation is **New
+question**. The composer stays pinned at the bottom while an answer arrives. If you have scrolled up,
+**↓ End of answer** brings you back to the end of the answer, so a long answer never hides under the box.
+
 ### Simple and Pro, part by part
 
 **The conversation list** (beside the rail)
 
 | Simple | Pro adds |
 |---|---|
-| **New chat**, a **Search chats** box (it reads the messages, not only the titles), one row per conversation with its title, its domain's dot and name, and its age, grouped by Today, Yesterday, Previous 7 days and Earlier. A trash icon on each row deletes it after a confirmation. | A **From** filter (one domain, or all), **Select** to delete several at once (also through a confirmation), and each row's message count. |
+| **New question**, a **Search chats** box (it reads the messages, not only the titles), one row per conversation with its title, its domain's dot and name, and its age, grouped by Today, Yesterday, Previous 7 days and Earlier. A trash icon on each row deletes it after a confirmation. | A **From** filter (one domain, or all), **Select** to delete several at once (also through a confirmation), and each row's message count. |
 
 **The head** (above the thread)
 
@@ -4133,6 +4137,15 @@ added) and returns the pages that answer your question, each with a short reason
 reads those pages and answers. A small wiki, and an Ask about pages you selected on the map, make
 one call, as before.
 
+```
+  cards of EVERY page             STEP 1 · planning model            STEP 2 · your answer model
+  title · date · how added ─────► picks the pages to read ─────────► reads them in that order ──► answer
+                                  with a short reason for each       Key Facts first, a fair      + numbered
+                                  (thinking kept low)                share of the reading budget   Sources
+  Ask button: both steps priced as ONE range, shown before you send
+  step 1 fails ──────────────────► matching words (keyword search), and the answer says so
+```
+
 - **Which model chooses.** The first call runs on a **planning model** — a stronger model than a
   Lite one, with its hidden thinking kept low so it stays quick: Flash 3.7 when your answers run on
   Gemini, Haiku 5.5 on Claude, Kimi K2 on OpenRouter. Your **answer** stays on the model you chose.
@@ -4166,6 +4179,46 @@ one call, as before.
   **Choose a model** press that opens Ask's model menu under the message box — that menu is
   where the Ask model is chosen. Settings › AI model & keys › Chat shows the same note beside
   the model while a light model answers.
+
+### Which model answers Ask
+
+The planning step runs on the planning model for your provider (above; Pro can pick another). The **answer** step is yours to choose.
+The picker tags the models that suit Ask with **Recommended for Ask**; the default stays
+*Gemini 3.5 Flash Lite*, and the app never switches your model without asking.
+
+| Model | Recommended for Ask | What you trade |
+|---|---|---|
+| **Gemini 3.7 Flash** (`gemini-3.7-flash`) | Yes, on Gemini | The measured choice: **23 of 31** test questions fully correct, **8** partly, **0** wrong. About **$0.028** and **24 s** a question. |
+| **Claude Sonnet 5.5** (`claude-sonnet-5-5`) | Yes, on Anthropic | Level with the Flash result on the same 31-question test, run through the MCP. Its price is on its model row; the Ask button shows the range before you send. |
+| **Kimi K2** (`moonshotai/kimi-k2-0905`, OpenRouter) | Yes, on OpenRouter | Not measured in this guide yet. |
+| **Gemini 3.5 Flash Lite** (default) | No | Cheaper and faster, but less complete: roughly **14 of 31** on the same test. Such an answer carries the light-model note. |
+
+*The 31-question figures are one measurement on one test set. They show how the models compared on
+that test, not a guarantee for every wiki.*
+
+**The light-model note.** An answer from a light model carries one small line under it:
+*For the most accurate answers, choose ‹model› for Ask* (or, with no recommendation, *A stronger model
+answers more accurately — choose one for Ask*), with a **Choose a model** button under the message
+box. Settings › AI model & keys › Chat shows the same note beside the model.
+
+### Latest questions and publication dates
+
+Ask can answer *"my latest five articles"* or *"what did I write in October"* by date, not by
+word-matching. It needs a date for each page, and it uses the first of these that exists:
+
+| Date | Where it comes from | Ask shows it as |
+|---|---|---|
+| **Published** (`published:`) | Recorded **at ingest, only when the source states its date**: a labelled line (*Published: 23 April 2026*), the `.md` frontmatter, or a byline. A month alone is stored as `YYYY-MM`. If two dates disagree, nothing is recorded. | *published* |
+| **Added** (`created:`) | The day the page entered the wiki, always present | *added* |
+
+Dates are **never guessed**. Ask sorts the sources newest first by these dates, says which kind of date
+it used, and tells the model today's date. A month-only date is answered as a month, not as a day.
+
+**Older pages have no publication date.** They carry only the day they were added, so "the last 5
+articles" can pick an article added last week. Wiki health › **Add publication dates** fixes this
+for a summary whose own text states the date. It is free, never runs by itself, shows a preview first,
+and can be undone for 30 days in Recent changes; a read-only shared brain is refused. See
+[Wiki Health § 17](#17-wiki-health).
 
 ### What was read for this answer *(Pro)*
 
@@ -4299,14 +4352,14 @@ The controls sit along the message box's bottom edge, to the left of the **Send*
   > **Where does my question go? (v3.81.2)** The **Domain** pill — or **Ask this domain** on a
   > domain's page — is what chooses the domain a question is asked in. The **From** filter above
   > the conversation list (*"All domains"*, or one domain; Pro) **filters the list**; it never moves a
-  > conversation that is already open. Two things connect them: **New chat follows the list's
-  > dropdown** — set it to NewsRadar, press **New chat**, and the new chat is in NewsRadar — and,
+  > conversation that is already open. Two things connect them: **New question follows the list's
+  > dropdown** — set it to NewsRadar, press **New question**, and the new chat is in NewsRadar — and,
   > with no conversation open, changing the dropdown moves the empty new chat with it. When a
   > conversation from one domain is open while the list shows another, one line above the list
   > says so — *"Open chat is in ● Curation · New chat in ● NewsRadar"* — and pressing its second
   > half starts a new chat in the list's domain. Picking a domain in the pill (or arriving from
   > **Ask this domain**) moves a list that was set to a different domain along with it, so the
-  > next **New chat** does not undo your pick; *"All domains"* is left as it is.
+  > next **New question** does not undo your pick; *"All domains"* is left as it is.
 - **Project** *(Pro)* (described above, [Pin a project](#pin-a-project-and-the-answer-reads-its-context-too))
   — the hollow grey mark, never a coloured dot, and its name in words. Picked **per question**: you
   can pin, change or clear it between messages in the same conversation.
@@ -4428,7 +4481,7 @@ The panel beside the rail is no longer one domain's history — it is **every co
 - **Every row carries its domain's own coloured dot** (the same one The Curator uses for that domain everywhere else — the sidebar, the Ingest destination, the Context breadcrumb) so you can tell at a glance which knowledge base a conversation belongs to without opening it.
 - **A conversation that was last answered with a project pinned also carries a small hollow grey square, followed by the project's name in words** — a deliberately different mark from the domain dot (round, coloured) so it can never read as a second domain. It appears only when the **last turn** recorded a project; an older conversation, or one where no project was pinned, shows nothing.
 - **A From filter** *(Pro)* above the list narrows it to one domain, if you want that. It filters the
-  list; **New chat** starts in the domain it shows (since v3.81.2), and with no conversation open,
+  list; **New question** starts in the domain it shows (since v3.81.2), and with no conversation open,
   changing it moves the empty new chat too. It never moves an open conversation — see
   [Where does my question go?](#the-composer--length-and-model-selectors).
 - **Rows are grouped by when they were last used** — **Today**, **Yesterday**, **Previous 7 days**, **Earlier** — with a live, ticking age (*"12 min ago"*) rather than a static timestamp. A conversation from before v3.72.0 has no recorded last-use time, so it reads *"started 3 weeks ago"* from when it was created — worded that way deliberately, so it is never mistaken for something you just used.
@@ -4451,7 +4504,7 @@ pill for you if you were looking at a different one.
 Above the thread sits the page head, the same anatomy Projects and the Domain page use (v4.5.0): the
 domain's dot and name, the conversation's title (or *"New chat"*), an ⓘ that explains the view
 without ever pushing the thread down when you open it, and — once a conversation has a question in
-it — **Save to wiki**. With Pro on, one sentence runs underneath, every part of it live: *"2
+it — **Save ▾** (its menu is under [Keep your research](#keep-your-research)). With Pro on, one sentence runs underneath, every part of it live: *"2
 questions and 2 answers, started 12 min ago; the last answer read 19 pages for project my-app.
 About 1.2k tokens of conversation go with the next question (id 3f2a…)."* Until v4.5.0 the head
 carried an eyebrow and a facts line of fragments (domain · pages · questions · answers · project ·
@@ -4490,8 +4543,8 @@ read and quoted. It answers one question: *which of my pages is this answer buil
 they connect?* On every screen it is called **Map**; *Constellation* is only the project's working
 name.
 
-**Opening it.** Press **Map** in Ask's header (it carries a small `new` until you first open it, or
-for 30 days), or **Show on the map** in any answer's Sources. The thread narrows to one column on the
+**Opening it.** Press **Show the map** in Ask's head (it carries a small `new` until you first open it, or
+for 30 days), or **Show this answer on the map** under any answer. The thread narrows to one column on the
 left, the map fills the rest, and the conversation list folds away until you close the map (it comes
 back when you do). **Full screen** fills the window inside the app; **Leave full screen · Esc** (or
 Esc) returns. ✕ closes the map. Nothing about the answer changes either way.
@@ -4526,6 +4579,25 @@ title only)"* (for an older answer, *"at least …"*), and the read row under So
 too: *"1 quoted page is not on the map yet"*. Right after you install, or in a new domain, the map
 has no picture yet: its head says *"Arranging your map of this domain…"* and the picture appears by
 itself a few seconds later; your answers and their Sources are not affected.
+
+#### Answer focus
+
+When an answer is on the map, the map says which pages it used, at a glance:
+
+| On the map | What it means |
+|---|---|
+| **lit, numbered** | a page the answer **quoted**; its number is its Sources number |
+| **lit, no number** | a page the answer **read** but did not quote (glints in its domain colour) |
+| **faint** | every other page. A page type you switched off in Layers is faint too: faint, never removed |
+| **half-lit** | a page quoted by an **earlier** answer in this chat |
+
+Every quoted page is titled in Sources. The map labels up to **12** of them, and its legend says so:
+*12 of 46 labelled · all in Sources*.
+
+The camera **fits the answer once**, when the answer settles. It fits again when you enter or leave
+Full screen, and after the stage is resized by more than 6 %, unless you have moved the map. The
+**This answer is on the map ✓** button fits it again at any time, even after you moved the map, and
+it leaves your selection as it is.
 
 **While an answer is written the map holds still**, so the numbers stay where they appear. Once the
 answer is finished the map makes **one short move** that fits every quoted page and its links into
@@ -4566,7 +4638,7 @@ map's head, legend, breadcrumb, the whole-brain picture or a card, and none on a
 number that would is drawn just beside it, joined to its dot by a short line.
 
 **Going back to an earlier answer.** Every answer in the chat can be shown on the map again: press
-**Show on the map** under an earlier answer, or pick it from **Answers in this chat** in the map's
+**Show this answer on the map** under an earlier answer, or pick it from **Answers in this chat** in the map's
 head. The map makes one move to that answer — its pages, its numbers and its view, exactly as when it
 finished (an instant cut with *reduce motion* on) — the thread scrolls to it and its Sources are
 marked. **Back to latest** returns to the newest answer. This works after a reload too: each answer
@@ -4683,6 +4755,8 @@ real size of what will be sent. It is the only thing in Select and ask that cost
 **only** the selected pages (no other page of the domain is searched), so an answer may say the
 selection does not cover something — that is the point.
 
+A selection is never date-ranked: the question reads the pages you selected, not the newest ones.
+
 **The answer.** The question wears its chip in the thread. Sources say *"8 quoted · 18 selected, all
 18 read in full"*, the map's head *"18 selected · all 18 read in full · 8 quoted"*, and the
 selection keeps its rings (a page sent by its title only is drawn hollow). The chat so far is still
@@ -4690,7 +4764,7 @@ part of the question, so an answer may refer to a page from an **earlier** answe
 *"from the earlier answer, not in your selection"* (any other source outside the selection says
 *"not in your selection"*) — in Simple and Pro alike. The chip stays for follow-up questions about
 the same pages until you press ✕, press Esc on the map or **Clear the map** (the breadcrumb's *Whole
-brain* and the key **0** only move the camera and keep it). **Show on the map** under such an answer
+brain* and the key **0** only move the camera and keep it). **Show this answer on the map** under such an answer
 brings its selection back. The card's **Ask about this page ›** makes the selection that one page.
 
 #### Layers
@@ -4709,7 +4783,7 @@ is said in the map's head line in both modes (*"Custom layers"*).
 | Earlier in this chat | earlier answers' pages, half-lit | the earlier answers in this chat |
 | Domains | names, and page counts at the wide view | your domains |
 | Page types | ● entity ▲ concept ■ summary, by shape | the folder each page is in |
-| Most linked | a ring on the most linked pages | how many pages link to each page |
+| Most linked | a dashed ring on the most linked pages | how many pages link to each page |
 | Nothing links here | pages no other page links to | Health's rule, before dismissals — Wiki health may list fewer |
 | Added recently | this week · this month | each page's `created:` date — never a file's time; pages with no date are counted |
 
@@ -4717,6 +4791,10 @@ is said in the map's head line in both modes (*"Custom layers"*).
 the legend line of everything drawn, the tier line, every price and every outcome. Layers only add
 marks. On the map **faint** means one thing only: a page type you switched off (earlier answers'
 pages are **half-lit**). A layer you turn on costs the computer nothing more to draw.
+
+**Show Research** brings the layers back to the Research view. When your layers are not Research, the
+head line says so (*· Custom · Show Research*). Pressing it shows the answer, its links and titles,
+as Research always does.
 
 #### Keep your research
 
@@ -4729,6 +4807,10 @@ pages are **half-lit**). A layer you turn on costs the computer nothing more to 
 | **Save this view** | the selection, the layers, the answer it belongs to and the camera, kept **with the chat** (it travels with the conversation through Sync); restored from the same menu | free |
 | **Copy as Markdown** | questions, answers and sources as `[[links]]`, the selection as a list, to the clipboard | free |
 
+**Ask's head has its own Save ▾ menu**, for the whole conversation: *Save one research page*, *Save the
+whole conversation*, *Save this view* and *Copy as Markdown*. The map's **Keep ▾** menu offers the
+same research shapes, so you can keep an answer from where you are reading it.
+
 **Save to your wiki is the same Save to wiki** as the chat's header — the same writer, the same
 index, the same cost estimate — with one shape chosen for you from the map. The transcript it writes
 from says what each question was asked about (*"asked about 18 pages selected on the map:
@@ -4740,6 +4822,13 @@ A quoted page it could not link is named, with why. **Open** reads it; **Show on
 Pro adds the file's path. A saved view restores the camera exactly only on the same computer's map;
 elsewhere it fits the view. Views cannot be saved in a read-only (Shared Brain mirror) chat — the menu
 says so — and a chat keeps at most 20.
+
+#### The light map
+
+The map follows the app's **light or dark theme**, and switching is live. The dark theme draws on a
+dark stage; the light theme draws on a pale stage (#EFF1F7) with the same dots and links. Each domain
+keeps its own colour in both themes. Do not confuse this with the **Light** *level* below, which is a
+cheaper drawing for a slow computer.
 
 #### How much the map draws on this computer
 
@@ -4776,8 +4865,8 @@ draws 3D in software, it is read again each time the map opens.
 
 1. Click **Chat** in the rail
 2. Pick a domain from the composer's **Domain** pill (or set the list's dropdown to that domain —
-   **New chat** starts where the dropdown points)
-3. Click **New chat** (or just start typing — a new conversation is created automatically)
+   **New question** starts where the dropdown points)
+3. Click **New question** (or just start typing — a new conversation is created automatically)
 4. Type your question in the box at the bottom
 5. Press **Send** or use `Cmd + Enter` (Mac) / `Ctrl + Enter` (Windows)
 6. Watch the answer arrive — it is written out in front of you rather than appearing all at once
@@ -4873,7 +4962,7 @@ The figure on an answer's foot line — *"Cost $0.10 · Copy · Ask again"* (wit
 Two things in that sentence are worth knowing:
 
 - **"out" includes reasoning you never saw.** On models that reason by default — `claude-sonnet-5` is one — the model thinks before it answers, and the provider bills that thinking at the output rate inside the same "out" number. It is why the same question can cost far more on one model than the price table alone suggests. **Where the provider reports how much of the output was reasoning — OpenRouter and Gemini both do — the breakdown gives the figure; on Anthropic, which reports no separate count, it says so in words instead of inventing one.** Whether a model reasons by default is a per-model *measurement*, not a family rule: `claude-opus-5` is newer than `claude-sonnet-5` and does not, so a model with no measurement gets no claim either way.
-- **Later answers in a long thread cost more than earlier ones.** Every previous turn is sent again as input so the model can follow the conversation, so the "in" figure climbs as the thread grows. Starting a **New chat** for a new subject is the cheapest habit in the app.
+- **Later answers in a long thread cost more than earlier ones.** Every previous turn is sent again as input so the model can follow the conversation, so the "in" figure climbs as the thread grows. Starting a **New question** for a new subject is the cheapest habit in the app.
 
 Three details worth knowing:
 
@@ -4950,7 +5039,7 @@ If what you want is context that genuinely survives across sessions and machines
 - **Revisit** — click any conversation in the panel beside the rail to reopen it in full, in its own domain.
 - **Find one** — type in the **Search chats** box beside the rail (it was labelled *Filter conversations* until v4.5.0). **The filter reads the messages, not just the titles.** A conversation's title is only its opening question, trimmed — so searching used to find a thread by how it *started* and never by what it turned into. The server searches every message in every conversation across every domain the list covers (narrow it first with the **From** filter, in Pro, if you only want one), and a conversation found by its contents rather than its title says so on the row. Filtering is debounced as you type and repaints only the list, so the thread you are reading and your place in the composer are undisturbed. Press **Escape** to clear the filter and get the whole list back; the conversation you have open stays open.
 
-> **If you type a question in there by mistake, the app hands it back (v3.49.0).** This box used to be labelled *"Search conversations…"* and sat directly under **New chat**, looking for all the world like the place you type. One experienced user asked it three questions — once during a live demo — and waited for an answer. It is now labelled as the filter it is, in a recessed field with the magnifier inside it, so it reads less like somewhere to write. And for the times a question still lands in it: when what you typed matches no conversation **and** looks like something asked rather than something looked up — four words or more, or ending in a question mark — the empty result offers **Ask this in a new chat**. Click it, or press **Enter**, and your text moves out of the filter and into the composer of a fresh chat, focused with the caret at the end, exactly where you meant to type it. It is not sent for you; you press Send when you are ready.
+> **If you type a question in there by mistake, the app hands it back (v3.49.0).** This box used to be labelled *"Search conversations…"* and sat directly under **New question**, looking for all the world like the place you type. One experienced user asked it three questions — once during a live demo — and waited for an answer. It is now labelled as the filter it is, in a recessed field with the magnifier inside it, so it reads less like somewhere to write. And for the times a question still lands in it: when what you typed matches no conversation **and** looks like something asked rather than something looked up — four words or more, or ending in a question mark — the empty result offers **Ask this in a new chat**. Click it, or press **Enter**, and your text moves out of the filter and into the composer of a fresh chat, focused with the caret at the end, exactly where you meant to type it. It is not sent for you; you press Send when you are ready.
 - **Delete one** — every row shows a neutral trash icon, always visible, never hidden behind a hover (v3.72.0, [the one row-action rule](#the-one-row-action-rule)). Click it and confirm.
 - **Delete several** *(Pro)* — press **Select** in the list head to turn on Select mode: a checkbox appears on each row (the per-row trash icons hide while you're in this mode) and a bar reads **Select all · N selected · Delete N · Done**. Deletions are confirmed first and run one at a time; if any fail, you are told which, and those stay ticked so you can retry them. Your ticks survive the list refreshing. Press **Done** to leave Select mode.
 

@@ -122,6 +122,9 @@ data: {"type":"error","message":"…"}
 | `content` | `{ text }` | A **preview** of the answer. Non-empty by construction. |
 | `done` | The **entire** `sendMessage` result, spread alongside `type` | The same object `res.json` sends on the other path. |
 | `error` | `{ message }` | Path-scrubbed. See §3.5. |
+| `planning` | `{}` | Plan-then-read (2026-12-08): step 1, the planning model choosing pages, has started. SSE only; a small wiki and a selection ask send none. |
+| `plan` | `{ how, by, chosen, failed, cardsShown, cardsTotal, priced }` | Step 1's result (`planFrame` in `src/routes/chat.js`): `how` is `planner` or `fallback`, `failed` says why a fallback happened, `priced` is step 1's own cost. Sent before `read`. |
+| `read` | `{ domain, pages }` (plus `pinned`, `titleOnly` for a selection ask) | The pages the answer reads, after step 1. Additive, as above. |
 
 `reasoning` and `content` are constructed in the route as
 `{ type: d.type, text: d.text }` rather than forwarded wholesale, so a future
