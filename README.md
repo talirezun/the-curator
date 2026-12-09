@@ -307,6 +307,11 @@ account — only an API key from Google Gemini, Anthropic or OpenRouter.
 at 18–20 outline pages per source and the catalogue spans 5 to 27 on the same document; Settings
 › AI model & keys prints the figure for whichever model you pick (with Pro on), beside its price.
 
+**Ask plans, then reads.** On a wiki too big to read whole, a planning model first picks the pages from a card
+for each one; then your model reads them and answers. For the best answers, choose a model tagged *Recommended for Ask*: on
+a 31-question test, Gemini 3.7 Flash was fully correct on 23 questions, partly on 8 and wrong on none. Latest-article questions
+use publication dates, recorded only when a source states them. [Plan, then read](docs/user-guide.md#how-ask-chooses-the-pages-on-a-large-wiki) · [Which model](docs/user-guide.md#which-model-answers-ask) · [The Map](docs/user-guide.md#the-map-beside-ask-constellation) · [Publication dates](docs/user-guide.md#latest-questions-and-publication-dates)
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/curator-domains-dark.png">

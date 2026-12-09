@@ -1486,6 +1486,49 @@ The full conversation, including every message.
 
 **Errors** — `400` invalid id shape · `404` unknown domain.
 
+### POST /api/chat/:domain/plan
+
+**Free, read-only.** The composer's "what fits" line for a selection ask (CN-24). Runs the send's own body normaliser and the same prompt builder as a send, with no model call and no write. The body is the send body and **must carry `pinned`** (`{ pages, origin }`), else `400 invalid-pinned`. A selected page no longer in the wiki is listed in `missing`, not refused.
+
+**Response** `200` — `{ full, part, titleOnly, notSent, readPaths, titleOnlyPaths, notSentPaths, missing, promptChars, inputTokens }`. `inputTokens` is `promptChars ÷ 4`. `server.js` exempts this exact route from the mutating-request lull counter, so a plan fetched while the user types does not hold back background work.
+
+**Errors** — `400` invalid body · `404` unknown domain.
+
+### PUT /api/chat/:domain/:id/views
+
+Saved views of Keep your research (CN-26). The body is the WHOLE list, `{ views: [ … ] }`, at most 20 views, each with at most 200 selected pages; written under the conversation's lock, so a send in flight cannot overwrite it.
+
+**Response** `200` — `{ views }` · **Errors** — `400 invalid-views` / `views-too-many` · `404` conversation not found · `409 read-only` (a Shared Brain mirror's chats are never written).
+
+---
+
+## The map (`/api/constellation`)
+
+The map beside Ask (Constellation). Every route is **read-only** and answers from the layout cache that the idle background job writes; no route awaits a layout. Full contract in the header of `src/routes/constellation.js`.
+
+| Route | Answers |
+|---|---|
+| `GET /api/constellation/:domain/layout` | `200 { domain, ready: true, key, version, count, state, nodes, edges, bridges }` with the ETag = the key (`304` when unchanged). `202 { ready: false, state: 'arranging' \| 'queued' \| 'off' }` while no layout exists. A stale layout is served at once while a new one is requested. `404 unknown-domain`. |
+| `GET /api/constellation/landmarks` | Every domain, Shared Brain mirrors included, on one ring. |
+| `GET /api/constellation/path?from=&to=` | Connect: the shortest link path between two pages (free, local). |
+| `GET /api/constellation/status` | Per domain: `ready`, `arranging`, `queued`, `stale` or `off`. |
+
+Settings for the map are on this computer only (`.curator-config.json`, never synced):
+
+| Route | Answers |
+|---|---|
+| `GET /api/config/constellation` | `{ mode, mapOpen, tier, layers }`. |
+| `POST /api/config/constellation` | Any of `mode` (`auto`, `full`, `light`, `off`), `mapOpen`, `tier` (`full`, `light`, `still` or `null`), `layers`. `mode: "off"` stops a running layout worker at once. `400 invalid-constellation-setting`; `409 config_unreadable` when the settings file is damaged. |
+
+---
+
+## Publication dates (`/api/published-dates`)
+
+"Add publication dates" (Wiki health). Deterministic and free: no model is asked. Full rules in [decisions-knowledge.md](dev/decisions-knowledge.md).
+
+- **`GET /api/published-dates/preview?domain=<slug>`** → `200 { domain, items: [{ path, date, text, from }], skipped: [{ path, reason }], count, fixable, basis }`. `date` is `YYYY-MM-DD` or `YYYY-MM`. Nothing is written.
+- **`POST /api/published-dates/fix`** `{ domain, basis, skip? }` → `200 { ok, added, undo }`. `basis` must be the preview's own `basis` (`pd-` plus 40 hex), else `409 basis-stale`; `skip` lists pages the person un-ticked (at most 5,000). The write is one Health undo record, undoable from Recent changes for 30 days. Refusals: `404 unknown-domain`, `409 read-only` (a mirror), `409 domain-busy`, `409 sync-busy`, `507 undo-copy-failed` (nothing written).
+
 ---
 
 ## POST /api/query
@@ -6589,6 +6632,14 @@ stored **build** pick forward at start, and stay until dismissed.
 Clears the notes so the one-time banner is never shown again. No body. Returns
 `{ "ok": true, "notes": [] }`. Not behind the write-concurrency guard (nothing on a write path reads
 the notes); the cross-origin guard applies.
+
+---
+
+## POST /api/config/api-keys/planning-model
+
+Pro's pick of the model that chooses Ask's pages (plan-then-read) on one provider. Body `{ provider, model }`; an absent, empty or `null` `model` clears the pick back to the provider's default (`PLANNING_DEFAULTS` in `src/brain/llm.js`). The provider needs a saved key, and the model must be offerable. Response `200 { ok, provider, planning: { model, source, picked } | null }`; `400` for an unknown provider, a non-string model, a provider with no key or a model not offered. `guardConcurrent` applies.
+
+`GET /api/config` also carries, additively: `planning` (per keyed provider, the model that chooses pages), `lightModels` (the light answer tier) and `recommendedAsk` (the model recommended for Ask per keyed provider; a tag and a note, never a default).
 
 ---
 
