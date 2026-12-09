@@ -122,7 +122,10 @@ const TOPIC_STOP = new Set(['the', 'a', 'an', 'my', 'our', 'it', 'them', 'this',
 export function topicOf(question) {
   const m = TOPIC_RE.exec(norm(question));
   if (!m) return null;
-  const words = m[1].split(/[^a-z0-9.+#-]+/).map((w) => w.replace(/^[.-]+|[.-]+$/g, '')).filter((w) => w.length >= 3 && !TOPIC_STOP.has(w) && !/^\d{4}$/.test(w));
+  // R3: a two-letter word the person wrote in capitals (AI, EU, UX) is a topic word — kept upper-case, matched case-sensitively as a whole word
+  const caps = new Set((String(question || '').match(/(?<![A-Za-z0-9])[A-Z]{2}(?![A-Za-z0-9])/g) || []).map((w) => w.toLowerCase()));
+  const words = m[1].split(/[^a-z0-9.+#-]+/).map((w) => w.replace(/^[.-]+|[.-]+$/g, '')).filter((w) => (w.length >= 3 || (w.length === 2 && caps.has(w))) && !TOPIC_STOP.has(w) && !/^\d{4}$/.test(w))
+    .map((w) => (w.length === 2 ? w.toUpperCase() : w));
   return words.length ? words.slice(0, 4).join(' ') : null;
 }
 
@@ -199,16 +202,28 @@ export function selectByDate(cardsResult, ask) {
     && typeof c.sortKey === 'string' && c.sortKey && selectDateOf(c));
   pool.sort(newestFirst);
   let hits;
+  let topicMissed = false;
   // A3: a topic in a period — only the sources whose text (the page or its key facts) names every topic word
   if (ask.topic && ask.kind !== 'latest') {
-    const words = String(ask.topic).split(' ').filter(Boolean).map((w) => new RegExp(`(?<![a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/s$/, '')}`, 'i'));
+    const words = String(ask.topic).split(' ').filter(Boolean).map((w) => {
+      const e = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      // an upper-case acronym: that exact case, a whole word; a word of up to 3 letters (after a final "s" is stripped): a whole word ("s" allowed); longer: a word start ("pricing" stays "pricing", "prices" → "price")
+      if (/^[A-Z]{2}$/.test(w)) return new RegExp(`(?<![A-Za-z0-9])${e}s?(?![A-Za-z0-9])`);
+      const stem = w.replace(/s$/, '');
+      const es = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      // a short stem: that whole word; when the person wrote a plural ("news", "arts") the plural itself, never the bare stem ("New")
+      return stem.length <= 3 ? new RegExp(`(?<![a-z0-9])${es}${stem === w ? 's?' : 's'}(?![a-z0-9])`, 'i') : new RegExp(`(?<![a-z0-9])${es}`, 'i');
+    });
     const textOf = new Map((cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).map((p) => [p.path, String(p.content || '')]));
     const names = (c) => { const t = [c.path, ...(c.supplements || [])].map((x) => textOf.get(x) || '').join('\n') + '\n' + (c.title || ''); return words.every((re) => re.test(t)); };
-    pool = pool.filter(names);
+    const named = pool.filter(names);
+    // R2: a topic that names nothing of a period that HAS sources is not "no source": the period's sources are the answer's material (said so)
+    const inPeriod = (c) => (ask.kind === 'month' ? selectDateOf(c).slice(0, 7) === ask.month : selectDateOf(c).slice(0, 4) === ask.year);
+    if (!named.some(inPeriod) && pool.some(inPeriod)) topicMissed = true; else pool = named;
   }
   if (ask.kind === 'month') hits = pool.filter((c) => selectDateOf(c).slice(0, 7) === ask.month);
   else if (ask.kind === 'year') hits = pool.filter((c) => selectDateOf(c).slice(0, 4) === ask.year);
   else hits = pool.slice(0, Math.max(1, Math.min(ask.n || DATE_SELECT_DEFAULT_N, DATE_SELECT_MAX)));
   const kept = hits.slice(0, DATE_SELECT_MAX);
-  return { paths: kept.map((c) => c.path), total: hits.length, capped: hits.length - kept.length };
+  return { paths: kept.map((c) => c.path), total: hits.length, capped: hits.length - kept.length, ...(topicMissed ? { topicMissed: true } : {}) };
 }

@@ -153,6 +153,63 @@ section('§3 A3 a topic in a period');
   ok(ap.includes('- The app chose the sources dated October 2026 whose text names "koji"') && ap.includes("Answer the person's question from them") && !ap.includes('never add, drop or re-date one') && !ap.includes('the list the person asked for'),
     '★ the answer is told to answer from them — never "the list … never drop one"', ap.slice(ap.indexOf('- The app'), ap.indexOf('- The app') + 300));
   ok(AM.dateSelectedSentence({ dateSelected: { kind: 'month', month: '2026-10', topic: 'koji', paths: ['a', 'b', 'c'] } }) === 'The app chose the 3 sources dated October 2026 whose text names “koji”; any other page was read for context.', 'the drawer says it in words');
+
+  // AUDIT4 R2: a topic that names nothing of a period that HAS sources is not "no source" — the period's sources are given
+  const qm = 'What have I written about pricing in October?';
+  const askM = DS.dateAskOf(qm, TODAY);
+  const selM = DS.selectByDate(cr, askM);
+  ok(askM.topic === 'pricing' && selM.total === 8 && selM.topicMissed === true, '★ R2: a topic found in none of October\'s eight sources falls back to the eight, said so (topicMissed)', J(selM));
+  ok(!('topicMissed' in sel), 'CONTROL: a topic that matches carries no topicMissed', J(sel));
+  H.answer = (call) => (isPlan(call) ? goodPlan(call) : 'Answer [source: summaries/oct-0.md].');
+  H.calls.length = 0;
+  await H.sse(D, { message: qm });
+  const apM = H.calls.find((c) => !isPlan(c)).prompt;
+  ok(!apM.includes('found no source') && !apM.includes('never present another page as one') && apM.includes('- The app chose the sources dated October 2026, by their own dates') && apM.includes('say the words did not match') && apM.includes("answer the person's question from them"),
+    '★ R2: the answer is told to answer from the period\'s sources — never "found no source … never present another page"', apM.slice(apM.indexOf('- The app'), apM.indexOf('- The app') + 400));
+  ok(chat.DATE_TOPIC_MISSED_HEADER({ kind: 'month', month: '2026-10', topic: 'x' }).includes('October 2026'), 'the missed-topic header names the period');
+  // AUDIT4 R3: an upper-case two-letter topic word is kept; a short word matches as a whole word, not a prefix
+  ok(DS.dateAskOf('What have I written about AI in October?', TODAY).topic === 'AI' && DS.dateAskOf('Which of my essays mention the EU AI Act in 2024?', TODAY).topic === 'EU AI act'
+    && DS.dateAskOf('What did I write about UX in October?', TODAY).topic === 'UX', '★ R3: AI / EU / UX are topic words', J([DS.dateAskOf('What have I written about AI in October?', TODAY), DS.dateAskOf('Which of my essays mention the EU AI Act in 2024?', TODAY)]));
+  ok(!('topic' in (DS.dateAskOf('What have I written about it in October?', TODAY) || {})) && !('topic' in (DS.dateAskOf('What did I write about me in October?', TODAY) || {})), 'CONTROL: a lower-case two-letter word is still no topic');
+  const mk = (id, title, body) => ({ path: `summaries/${id}.md`, content: `---\ntype: summary\npublished: 2026-10-1${id.length % 9}\n---\n# ${title}\n\n${body}\n` });
+  const pgs = [mk('p1', 'Action plan', 'Take action today and react quickly.'), mk('p2', 'The Act', 'The Act passed.'), mk('p3', 'Ai notes', 'AI systems are growing.'), mk('p4', 'Said', 'The mail was sent.'), mk('p5', 'Lower', 'the ai of it, in lower case only.')];
+  const crT = Cd.buildCards(pgs, { today: TODAY });
+  crT.pages = pgs;
+  const selAct = DS.selectByDate(crT, { kind: 'month', month: '2026-10', order: 'newest', topic: 'act' });
+  ok(J(selAct.paths) === J(['summaries/p2.md']) && !selAct.topicMissed, '★ R3: "act" matches the whole word "Act", not "action"', J(selAct));
+  const selAI = DS.selectByDate(crT, { kind: 'month', month: '2026-10', order: 'newest', topic: 'AI' });
+  ok(J(selAI.paths) === J(['summaries/p3.md']), '★ R3: "AI" matches the capitals, as a whole word', J(selAI));
+  // AUDIT5 S2: a four-letter plural is a WHOLE word after its "s" is stripped ("arts" ≠ "article"), a longer word keeps the prefix
+  const pgs2 = [mk('q1', 'Article about glass', 'An artificial article on kilns.'), mk('q2', 'Art of glaze', 'The arts of the studio.'), mk('q3', 'Pricing', 'Pricing of cullet.')];
+  const crS = Cd.buildCards(pgs2, { today: TODAY }); crS.pages = pgs2;
+  const selArts = DS.selectByDate(crS, { kind: 'month', month: '2026-10', order: 'newest', topic: 'arts' });
+  ok(J(selArts.paths) === J(['summaries/q2.md']) && !selArts.topicMissed, '★ S2: "arts" matches the word "arts", not "article" or "artificial"', J(selArts));
+  const selPr = DS.selectByDate(crS, { kind: 'month', month: '2026-10', order: 'newest', topic: 'kilns' });
+  ok(J(selPr.paths) === J(['summaries/q1.md']) && !selPr.topicMissed, 'CONTROL: a longer plural keeps the prefix ("kilns" → "kiln…")', J(selPr));
+  const pgs3 = [mk('n1', 'New prices', 'New prices were announced.'), mk('n2', 'Daily', 'The news today.')];
+  const crN = Cd.buildCards(pgs3, { today: TODAY }); crN.pages = pgs3;
+  const selNews = DS.selectByDate(crN, { kind: 'month', month: '2026-10', order: 'newest', topic: 'news' });
+  ok(J(selNews.paths) === J(['summaries/n2.md']) && !selNews.topicMissed, '★ T6: "news" matches the word "news", never "New"', J(selNews));
+  const selMail = DS.selectByDate(crT, { kind: 'month', month: '2026-10', order: 'newest', topic: 'AI' });
+  ok(!selMail.paths.includes('summaries/p4.md') && !selMail.paths.includes('summaries/p5.md'), '"AI" never matches inside "mail" or "said", nor a lower-case "ai" (case-sensitive)', J(selMail));
+}
+
+// ── §4 ───────────────────────────────────────────────────────────────────
+section('§4 B4 a cancel during the retry still carries what the first try spent');
+{
+  // the planning model (Haiku 5.5) replies with no plan (a billed, failed first try) and the answer's model is asked next; that call is cancelled
+  H.fail = null;
+  H.answer = (call) => (isPlan(call) && call.body.model === 'claude-haiku-5-5' ? 'no plan here, sorry' : 'Answer [source: summaries/oct-1.md].');
+  const ac = new AbortController();
+  // the retry (the answer model's plan, the second planner call) is cancelled: the person pressed Stop while it ran
+  H.fail = (call) => (isPlan(call) && call.body.model !== 'claude-haiku-5-5' ? (ac.abort(), llm.makeAbortError()) : null);
+  H.calls.length = 0;
+  const err = await chat.sendMessage(D, null, 'What do my kiln notes say about wash?', { responseStyle: 'balanced', signal: ac.signal }).then(() => null, (e) => e);
+  H.fail = null;
+  ok(H.calls.filter(isPlan).length === 2 && !H.calls.some((c) => !isPlan(c)), 'PRECONDITION: the first try was billed, the retry was cancelled, no answer call', J(H.calls.map((c) => [isPlan(c) ? 'plan' : 'answer', c.body.model])));
+  ok(err && llm.isAbortError(err), 'PRECONDITION: the send was cancelled', err && err.message);
+  ok(err && err.spent && err.spent.plan && err.spent.plan.costUsd > 0, '★ B4: the cancelled error carries `spent.plan` (the billed first try)', err && J({ m: err.message, s: err.spent }));
+  H.answer = (call) => (isPlan(call) ? goodPlan(call) : 'Answer [source: summaries/oct-1.md].');
 }
 
 H.close && await H.close();

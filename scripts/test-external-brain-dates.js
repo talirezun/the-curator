@@ -151,22 +151,97 @@ section('§4 a date about something else is never the page\'s own');
     'In the episode, recorded 3 May 2019, the guest says X.',
     'A second edition dated 1 March 1999 exists.',
     'Research article citing the original paper (June 2017) on attention.',
+    // AUDIT4 R1: the date must sit next to the kind or the dating verb; a long sentence is judged from its true start
+    'Published in July 2024, the EU AI Act takes effect in stages.',
+    'Released in March 2023, GPT-4 scored in the 90th percentile.',
+    'Written in June 1949, Orwell\'s novel still frames the debate.',
+    'This paper argues the crash of October 1987 was a liquidity event.',
+    'This article revisits the launch of the iPhone in June 2007.',
+    'Substack article by Jane Doe on how OpenAI launched ChatGPT in November 2022.',
+    'Research report by Goldman Sachs: rates were cut on 12 March 2020.',
+    'Study finds 40% of workers used AI in March 2024.',
+    'Post-pandemic demand peaked in June 2022.',
+    'Talk of a recession grew in October 2022.',
+    'Paper losses reached $2bn in March 2020.',
+    'Memo: the merger closed on 3 January 2022.',
+    'Prices were accurate as of March 2021 in the cited survey.',
+    'The committee\'s long-delayed quarterly report on monetary conditions across the euro area showed that rates were cut on 12 March 2020.',
+    // a window cut mid-sentence would start right before "Research article," (a long run of letters puts the 90-character window's start there)
+    `The committee of the long-delayed review of monetary conditions across the euro area ${'y'.repeat(56)} released Research article, June 2017.`,
+    'Talk October 2022 was cancelled for want of a hall.',
+    'Report June 2022 figures are in.',
+    'The original paper dated June 2017 introduced attention.',
+    'A second report dated 1 March 1999 exists.',
+    // AUDIT5 S1 (a) a possessive or a long determiner phrase before the kind
+    'The original Transformer paper was published in June 2017.',
+    'The first GPT-4 technical report was released in March 2023.',
+    'The landmark Nature article published in February 1998 was later retracted.',
+    'A widely read Substack essay published in March 2023 made the same case.',
+    'OpenAI blog post published in November 2022 announced ChatGPT.',
+    'Vaswani\'s paper was published in June 2017.',
+    'The author criticises Orwell\'s essay published in June 1946.',
+    // (b) the date followed by a comma and a new subject
+    'Released in March 2023 by OpenAI, GPT-4 scored in the 90th percentile.',
+    'Published in July 2024 by the European Union, the AI Act takes effect in stages.',
+    'Published in July 2024 in the Official Journal, the EU AI Act takes effect in stages.',
+    'Written in June 1949 for a post-war audience, Orwell\'s novel still frames the debate.',
+    // (c) the author slot swallowing a participle
+    'Substack article by Jane Doe arguing March 2020 was the turning point.',
+    'Article by Jane Doe revisiting 9 November 1989.',
+    'Research article by Jane Doe covering the March 2020 crash.',
+    // (d) a verb and someone else\'s work before the kind; a bare "on" between kind and date
+    'Critics dismissed Orwell\'s essay, published in June 1949.',
+    'Many cite Vaswani\'s paper (June 2017) as the turning point.',
+    'Responds to Krugman\'s column (12 March 2020).',
+    'Cites Shannon thesis, written in August 1937.',
+    'Explains why Lancet paper, published in February 1998, was retracted.',
+    'Essay on 9 November 1989 and the fall of the Berlin Wall.',
+    'Article on May 1968 and the student movement.',
+    // S3 an abbreviation is not a sentence end
+    'The paper by Vaswani et al. published in June 2017.',
+    'GPT-4 was built in the U.S. Released 14 March 2023.',
+    'Essay by critics arguing March 2020.',
+    'Transformer paper (June 2017) introduced attention.',
+    'Research article (June 2017) introduced attention.',
+    'Essay on 9 November 1989.',
+    'Article on May 1968.',
+    'Orwell\'s essay, published in June 1949.',
+    'Vaswani\'s article, published in June 2017.',
+    'The authors of the original attention paper, working across two labs and several product teams, published it in June 2017.',
   ];
   const got = OTHER.map((l) => Cd.ownDateOf(`## Key Takeaways\n- ${l}\n- Another line.\n`, TODAY));
-  ok(got.every((x) => x === null), '★ eight sentences about another work or event: none dates the page', J(OTHER.filter((l, i) => got[i])));
+  ok(got.every((x) => x === null), '★ sentences about another work or event (AUDIT3 A1 and AUDIT4 R1): none dates the page', J(OTHER.filter((l, i) => got[i])));
   const OWN = [
     ['Research article, October 2026; part of an invented series.', '2026-10'],
-    ['Field essay by an invented glassblower (August 2025): on coatings.', '2025-08'],
+    ['Field essay by Jane Doe (August 2025): on coatings.', '2025-08'],
     ['An article by the studio, December 2026.', '2026-12'],
-    ['Newsletter by an invented writer, current as of July 2026: a follow-up.', '2026-07'],
+    ['Newsletter by Jane Doe, current as of July 2026: a follow-up.', '2026-07'],
     ['Written 4 May 2026 for the kiln club.', '2026-05-04'],
     ['This essay was published in September 2025.', '2025-09'],
     ['Research report from the kiln folder (PDF dated October 2025).', '2025-10'],
+    ['Research paper by Jane Doe (May 2025, example.com), on kilns.', '2025-05'],
+    ['Research report from the kiln folder (PDF dated October 2025) on agents.', '2025-10'],
+    ['From Glass to Light article by Jane Doe (August 2025): a guide.', '2025-08'],
+    ['Blog article by an invented author, current as of July 2026: a follow-up.', '2026-07'],
+    ['Published: 4 May 2025, by Jane Doe; part of a series.', '2025-05-04'],
+    ['Research paper by invented author (June 2025): kilns.', '2025-06'],
+    ['Published on 12 March 2024', '2024-03-12'],
+    ['Written in October 2025 by Jane Doe', '2025-10'],
+    ['Date: 2024-03-12', '2024-03-12'],
+    ['**Published:** 3 May 2025', '2025-05-03'],
+    ['Memo: dated 3 January 2022 for the board.', '2022-01-03'],
   ];
   const own = OWN.map(([l]) => Cd.ownDateOf(`## Key Takeaways\n- ${l}\n`, TODAY));
   ok(own.every((x, i) => x && x.date === OWN[i][1]), '★ CONTROL: a sentence about THIS text still gives its own date', J(own.map((x, i) => [OWN[i][1], x && x.date])));
+  // AUDIT5 position: a prose sentence dates the page only in its OPENING (first two body lines / first 400 characters); a labelled line anywhere
+  const filler = Array.from({ length: 3 }, (_, i) => `- Plain line ${i}.`).join('\n');
+  const deepProse = Cd.ownDateOf(`## Key Takeaways\n${filler}\n- Research article, October 2026; part of a series.\n`, TODAY);
+  const deepLabel = Cd.ownDateOf(`## Key Takeaways\n${filler}\n- Published: 4 May 2026\n`, TODAY);
+  const openLabel = Cd.ownDateOf(`## Key Takeaways\n- Published: 4 May 2026\n${filler}\n`, TODAY);
+  const openProse = Cd.ownDateOf(`## Key Takeaways\n- Research article, October 2026; part of a series.\n${filler}\n`, TODAY);
+  ok(deepProse === null && deepLabel === null && openProse && openProse.date === '2026-10' && openLabel && openLabel.date === '2026-05-04', '★ a prose sentence or a labelled line outside the opening gives no own date; in the opening both do', J([deepProse, deepLabel, openProse && openProse.date, openLabel && openLabel.date]));
   // end to end on cards: nine notes added 10–18 November, seven with such a sentence → "my latest five" are the five newest
-  const pg = OTHER.map((l, i) => ({ path: `summaries/note-${i}.md`, content: `---\ntype: summary\n---\n# Note ${i}\n\n## Key Takeaways\n- ${l}\n` }));
+  const pg = OTHER.slice(0, 8).map((l, i) => ({ path: `summaries/note-${i}.md`, content: `---\ntype: summary\n---\n# Note ${i}\n\n## Key Takeaways\n- ${l}\n` }));
   pg.push({ path: 'summaries/note-x.md', content: '---\ntype: summary\n---\n# Note X\n\n## Key Takeaways\n- Nothing dated.\n' });
   for (let i = 0; i < 6; i++) pg.push({ path: `summaries/old-${i}.md`, content: `---\ntype: summary\n---\n# Old ${i}\n\n- Plain.\n` });
   let log = '# Log\n';

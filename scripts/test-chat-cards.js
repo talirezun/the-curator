@@ -64,7 +64,7 @@ function world() {
     { path: 'summaries/a-pub.md', content: fm({ type: 'summary', created: '2026-01-02', published: '2026-11-30' }) + '# Annealing Kilns\n\n## Key Takeaways\n- Annealing removes stress from [[kiln-works]] glass.\n' },
     { path: 'summaries/b-label.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Batch Recipes\n\n- Published: April 23, 2026, by an invented author.\n\nSilica and soda.\n' },
     { path: 'summaries/c-byline.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Cullet Notes\n\nMay 14, 2026 · 5 min read\n\nCullet is broken glass.\n' },
-    { path: 'summaries/d-dateline.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Dichroic Coatings\n\n- Compiled into this wiki before 4 December 2026.\n- Field essay by an invented glassblower, October 2025, on coatings.\n' },
+    { path: 'summaries/d-dateline.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Dichroic Coatings\n\n- Compiled into this wiki before 4 December 2026.\n- Field essay by an invented glassblower, October 2025. On coatings.\n' },
     { path: 'summaries/h-content-date.md', content: fm({ type: 'summary', created: '2026-01-02' }) + '# Harbour Glass\n\n- The first harbour kiln opened in November 1998; the trade arrived in May 2001.\n' },
     { path: 'summaries/e-added.md', content: fm({ type: 'summary', created: '2026-03-03' }) + '# Enamel Basics\n\nEnamel is fused glass powder on [[kiln-works]].\n' },
     { path: 'summaries/f-nodate.md', content: '# Fusing\n\nFusing joins glass.\n' },
@@ -263,7 +263,7 @@ section('§5 fix round R: own dates, newest first, one card per article, the app
     ['old-a-2026-12-04-1111', '- Research paper by an invented author (May 2025, invented.example), on kilns.', '2025-05'],
     ['old-b-2026-12-04-2222', '- The paper behind the Kiln Diaries.\n\n## Key Facts\n- Research article, October 2026; Glass Notes Series, Kiln Diaries: Article 12.', '2026-10'],
     ['old-c-2026-12-04-3333', '- Blog article by an invented author, current as of July 2026: a follow-up.', '2026-07'],
-    ['old-d-2026-12-04-4444', '- Glass Notes article by an invented author (August 2025): a guide.', '2025-08'],
+    ['old-d-2026-12-04-4444', '- Glass article by an invented author (August 2025): a guide.', '2025-08'],
     ['old-e-2026-12-04-5555', '- Research report from an invented folder (PDF dated October 2025) on agents.', '2025-10'],
   ].map(([slug, line, d]) => ({ p: add(`summaries/${slug}.md`, fm({ type: 'summary', created: '2026-12-04' }) + `## Key Takeaways\n${line}\n`, '2026-12-04', 'mcp:compile_to_wiki'), d }));
   const DEEP = add('summaries/old-f-2026-12-04-6666.md', fm({ type: 'summary', created: '2026-12-04' }) + '## Key Takeaways\n- On kiln policy.\n- Two.\n- Three.\n- Four.\n- Five.\n- Six.\n- A national kiln strategy was published in July 2025.\n', '2026-12-04', 'mcp:compile_to_wiki');
