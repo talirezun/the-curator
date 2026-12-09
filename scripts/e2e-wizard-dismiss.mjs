@@ -352,15 +352,16 @@ try {
   await openWizard('join');
   s = await st();
   step('join: the wizard opens at the token step with the drawer\'s invite (V-2 a), focus in the token field',
-    /Step 3 of 5/.test(s.step) && s.invite === INVITE && s.active === 'sbw-pat-input', JSON.stringify({ step: s.step, invite: s.invite === INVITE, active: s.active }));
+    /Step 2 of 4/.test(s.step) && s.invite === INVITE && s.active === 'sbw-pat-input', JSON.stringify({ step: s.step, invite: s.invite === INVITE, active: s.active }));
   await strayGestures('join · token step, invite carried', { invite: INVITE });
   await escapeTwice('join · token step, invite carried', { invite: INVITE });
   const canGo = await page.evaluate(() => { const b = document.getElementById('sbw-step1-next'); return !!b && !b.disabled; });
   step('join: the server read the synthetic invite again and kept it (step 1\'s Continue enabled)', canGo);
   await press('#sbw-panel-step-3 [data-sbw-action="back"]');
-  await until('join step 2', () => /Step 2 of 5/.test((document.getElementById('sbw-stepcount') || {}).textContent || ''), null, 10000).catch(() => null);
+  await until('join step 1', () => /Step 1 of 4/.test((document.getElementById('sbw-stepcount') || {}).textContent || ''), null, 10000).catch(() => null);
   s = await st();
-  step('join: Back reaches step 2 (GitHub access)', /Step 2 of 5/.test(s.step), s.step);
+  // The drawer's join hides the Access panel (stepSequence), so the row reads 1 to 4: token is 2 of 4, Back is 1 of 4.
+  step('join: Back reaches step 1 of 4 (the invite)', /Step 1 of 4/.test(s.step), s.step);
   await strayGestures('join · step 2', { invite: INVITE });
   await escapeTwice('join · step 2', { invite: INVITE });
   await press('#sbw-close');

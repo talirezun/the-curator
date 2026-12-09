@@ -273,7 +273,7 @@ async function walk(app) {
   await chipReady(app);
   const chip = await buttonText(page, CHIP);
   step(`[${pn}] Compare all wears its count and cost`, /^Compare all [\d,]+ ?≈ ?\$/.test(chip), chip);
-  step(`[${pn}] beside Compare the next`, /^Compare the next 40/.test(await buttonText(page, NEXT) || ''), await buttonText(page, NEXT));
+  step(`[${pn}] beside Compare all: Compare 40 pairs`, /^Compare 40 pairs/.test(await buttonText(page, NEXT) || ''), await buttonText(page, NEXT));
   const rowTop0 = await page.evaluate((s) => document.querySelector(s).getBoundingClientRect().top, ROW);
   await shot(app, '1-idle');
   const callsBeforeConfirm = app.calls();
@@ -281,14 +281,19 @@ async function walk(app) {
   const answered = await page.evaluate(async (s) => { const e = document.querySelector(s); return e && (e.getAttribute('aria-busy') === 'true' || !!document.querySelector('.dm-confirm-card')); }, CHIP);
   step(`[${pn}] the press answers on the control`, answered);
   await waitFor(page, () => !!document.querySelector('.dm-confirm-card'), 'the confirm');
-  const conf = await page.evaluate(() => {
+  const conf = await page.evaluate((chipSel, nextSel) => {
+    // Since the Health one-list rebuild the question sits INSIDE the compare row, below its controls
+    // (it is no longer a sibling after the row): "under" is below both Compare buttons, within the row.
     const card = document.querySelector('.dm-confirm-card'); const row = document.querySelector('[data-group-key="compare"]');
-    return { text: card.innerText, under: card.getBoundingClientRect().top >= row.getBoundingClientRect().bottom - 1, focus: document.activeElement && document.activeElement.id };
-  });
-  step(`[${pn}] the confirm opens under the row, focus on Cancel`, conf.under && conf.focus === 'dm-confirm-no', JSON.stringify(conf).slice(0, 100));
+    const lowest = Math.max(...[chipSel, nextSel].map((s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().bottom : 0; }));
+    return { text: card.innerText, under: row.contains(card) && card.getBoundingClientRect().top >= lowest - 1, focus: document.activeElement && document.activeElement.id };
+  }, CHIP, NEXT);
+  step(`[${pn}] the confirm opens under the Compare buttons, in the row, focus on Cancel`, conf.under && conf.focus === 'dm-confirm-no', JSON.stringify({ under: conf.under, focus: conf.focus }));
   step(`[${pn}] it gives the full count, tokens, dollars and time`, /Compare all [\d,]+ remaining pairs\?/.test(conf.text) && /About [\d,]+ tokens and \$/.test(conf.text), conf.text);
   step(`[${pn}] it says where it stops`, /It stops if it reaches \$/.test(conf.text), conf.text);
-  step(`[${pn}] Flash Lite's time is measured, so it is given`, /, about (under a minute|\d+ (minute|hour))/.test(conf.text), conf.text);
+  // Only gemini-2.5-flash-lite's time is measured (health-ai.js timeBasis); the default Flash Lite 3.5's is
+  // not, so the confirm says so rather than give a figure it has not measured (never a false precision).
+  step(`[${pn}] an unmeasured model's time is not invented: the confirm says it is not known`, /How long this takes is not known on /.test(conf.text) && !/, (about )?(under a minute|\d+ (minute|hour))/.test(conf.text), conf.text);
   step(`[${pn}] the fallback is stated with the figure`, /Priced on this model/.test(conf.text), conf.text);
   if (!profile.big) step(`[${pn}] above the limit for one run: says so, and the words are true`, /above your limit of 40,000 tokens for one run/.test(conf.text) && !/smaller runs/.test(conf.text), conf.text);
   step(`[${pn}] showing a price calls nothing`, app.calls() === callsBeforeConfirm);
@@ -533,7 +538,7 @@ async function walkBig(app) {
   await page.evaluate((s) => { const e = [...document.querySelectorAll('.dm-row[data-domain-slug]')].find((n) => n.dataset.domainSlug === s); if (e) e.click(); }, 'huge');
   // From a click, the report of 3,500 pages comes first, and how long that takes is this machine's
   // load. What is proved: pressable while the count is still out, which only the last figures can do.
-  const ready = await waitFor(page, (s) => { const b = document.querySelector(s); return b && !b.disabled && /Compare the next 40/.test(b.innerText) && /\$/.test(b.innerText); }, 'Compare the next at first open', 2400, NEXT);
+  const ready = await waitFor(page, (s) => { const b = document.querySelector(s); return b && !b.disabled && /^Compare 40 pairs/.test(b.innerText) && /\$/.test(b.innerText); }, 'Compare 40 pairs at first open', 2400, NEXT);
   const firstMs = Date.now() - at0;
   const words = await reading(page);
   const chipNow = await page.evaluate((s) => { const b = document.querySelector(s); return b ? { text: b.innerText, disabled: b.disabled, busy: b.getAttribute('aria-busy') } : null; }, NEXT);
