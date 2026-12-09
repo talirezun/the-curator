@@ -207,9 +207,11 @@ export function selectByDate(cardsResult, ask) {
   if (ask.topic && ask.kind !== 'latest') {
     const words = String(ask.topic).split(' ').filter(Boolean).map((w) => {
       const e = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      // an upper-case acronym: that exact case, a whole word; a word of up to 3 letters: a whole word (an "s" allowed); longer: a word start ("pricing" → "pric")
+      // an upper-case acronym: that exact case, a whole word; a word of up to 3 letters (after a final "s" is stripped): a whole word ("s" allowed); longer: a word start ("pricing" stays "pricing", "prices" → "price")
       if (/^[A-Z]{2}$/.test(w)) return new RegExp(`(?<![A-Za-z0-9])${e}s?(?![A-Za-z0-9])`);
-      return w.length <= 3 ? new RegExp(`(?<![a-z0-9])${e}s?(?![a-z0-9])`, 'i') : new RegExp(`(?<![a-z0-9])${e.replace(/s$/, '')}`, 'i');
+      const stem = w.replace(/s$/, '');
+      const es = stem.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return stem.length <= 3 ? new RegExp(`(?<![a-z0-9])${es}s?(?![a-z0-9])`, 'i') : new RegExp(`(?<![a-z0-9])${es}`, 'i');
     });
     const textOf = new Map((cardsResult && Array.isArray(cardsResult.pages) ? cardsResult.pages : []).map((p) => [p.path, String(p.content || '')]));
     const names = (c) => { const t = [c.path, ...(c.supplements || [])].map((x) => textOf.get(x) || '').join('\n') + '\n' + (c.title || ''); return words.every((re) => re.test(t)); };

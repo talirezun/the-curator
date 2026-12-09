@@ -179,6 +179,13 @@ section('§3 A3 a topic in a period');
   ok(J(selAct.paths) === J(['summaries/p2.md']) && !selAct.topicMissed, '★ R3: "act" matches the whole word "Act", not "action"', J(selAct));
   const selAI = DS.selectByDate(crT, { kind: 'month', month: '2026-10', order: 'newest', topic: 'AI' });
   ok(J(selAI.paths) === J(['summaries/p3.md']), '★ R3: "AI" matches the capitals, as a whole word', J(selAI));
+  // AUDIT5 S2: a four-letter plural is a WHOLE word after its "s" is stripped ("arts" ≠ "article"), a longer word keeps the prefix
+  const pgs2 = [mk('q1', 'Article about glass', 'An artificial article on kilns.'), mk('q2', 'Art of glaze', 'The arts of the studio.'), mk('q3', 'Pricing', 'Pricing of cullet.')];
+  const crS = Cd.buildCards(pgs2, { today: TODAY }); crS.pages = pgs2;
+  const selArts = DS.selectByDate(crS, { kind: 'month', month: '2026-10', order: 'newest', topic: 'arts' });
+  ok(J(selArts.paths) === J(['summaries/q2.md']) && !selArts.topicMissed, '★ S2: "arts" matches the word "arts", not "article" or "artificial"', J(selArts));
+  const selPr = DS.selectByDate(crS, { kind: 'month', month: '2026-10', order: 'newest', topic: 'kilns' });
+  ok(J(selPr.paths) === J(['summaries/q1.md']) && !selPr.topicMissed, 'CONTROL: a longer plural keeps the prefix ("kilns" → "kiln…")', J(selPr));
   const selMail = DS.selectByDate(crT, { kind: 'month', month: '2026-10', order: 'newest', topic: 'AI' });
   ok(!selMail.paths.includes('summaries/p4.md') && !selMail.paths.includes('summaries/p5.md'), '"AI" never matches inside "mail" or "said", nor a lower-case "ai" (case-sensitive)', J(selMail));
 }
