@@ -151,9 +151,31 @@ section('§4 a date about something else is never the page\'s own');
     'In the episode, recorded 3 May 2019, the guest says X.',
     'A second edition dated 1 March 1999 exists.',
     'Research article citing the original paper (June 2017) on attention.',
+    // AUDIT4 R1: the date must sit next to the kind or the dating verb; a long sentence is judged from its true start
+    'Published in July 2024, the EU AI Act takes effect in stages.',
+    'Released in March 2023, GPT-4 scored in the 90th percentile.',
+    'Written in June 1949, Orwell\'s novel still frames the debate.',
+    'This paper argues the crash of October 1987 was a liquidity event.',
+    'This article revisits the launch of the iPhone in June 2007.',
+    'Substack article by Jane Doe on how OpenAI launched ChatGPT in November 2022.',
+    'Research report by Goldman Sachs: rates were cut on 12 March 2020.',
+    'Study finds 40% of workers used AI in March 2024.',
+    'Post-pandemic demand peaked in June 2022.',
+    'Talk of a recession grew in October 2022.',
+    'Paper losses reached $2bn in March 2020.',
+    'Memo: the merger closed on 3 January 2022.',
+    'Prices were accurate as of March 2021 in the cited survey.',
+    'The committee\'s long-delayed quarterly report on monetary conditions across the euro area showed that rates were cut on 12 March 2020.',
+    // a window cut mid-sentence would start right before "Research article," (a long run of letters puts the 90-character window's start there)
+    `The committee of the long-delayed review of monetary conditions across the euro area ${'y'.repeat(56)} released Research article, June 2017.`,
+    'Talk October 2022 was cancelled for want of a hall.',
+    'Report June 2022 figures are in.',
+    'The original paper dated June 2017 introduced attention.',
+    'A second report dated 1 March 1999 exists.',
+    'The authors of the original attention paper, working across two labs and several product teams, published it in June 2017.',
   ];
   const got = OTHER.map((l) => Cd.ownDateOf(`## Key Takeaways\n- ${l}\n- Another line.\n`, TODAY));
-  ok(got.every((x) => x === null), '★ eight sentences about another work or event: none dates the page', J(OTHER.filter((l, i) => got[i])));
+  ok(got.every((x) => x === null), '★ sentences about another work or event (AUDIT3 A1 and AUDIT4 R1): none dates the page', J(OTHER.filter((l, i) => got[i])));
   const OWN = [
     ['Research article, October 2026; part of an invented series.', '2026-10'],
     ['Field essay by an invented glassblower (August 2025): on coatings.', '2025-08'],
@@ -162,11 +184,16 @@ section('§4 a date about something else is never the page\'s own');
     ['Written 4 May 2026 for the kiln club.', '2026-05-04'],
     ['This essay was published in September 2025.', '2025-09'],
     ['Research report from the kiln folder (PDF dated October 2025).', '2025-10'],
+    ['Published on 12 March 2024', '2024-03-12'],
+    ['Written in October 2025 by Jane Doe', '2025-10'],
+    ['Date: 2024-03-12', '2024-03-12'],
+    ['**Published:** 3 May 2025', '2025-05-03'],
+    ['Memo: dated 3 January 2022 for the board.', '2022-01-03'],
   ];
   const own = OWN.map(([l]) => Cd.ownDateOf(`## Key Takeaways\n- ${l}\n`, TODAY));
   ok(own.every((x, i) => x && x.date === OWN[i][1]), '★ CONTROL: a sentence about THIS text still gives its own date', J(own.map((x, i) => [OWN[i][1], x && x.date])));
   // end to end on cards: nine notes added 10–18 November, seven with such a sentence → "my latest five" are the five newest
-  const pg = OTHER.map((l, i) => ({ path: `summaries/note-${i}.md`, content: `---\ntype: summary\n---\n# Note ${i}\n\n## Key Takeaways\n- ${l}\n` }));
+  const pg = OTHER.slice(0, 8).map((l, i) => ({ path: `summaries/note-${i}.md`, content: `---\ntype: summary\n---\n# Note ${i}\n\n## Key Takeaways\n- ${l}\n` }));
   pg.push({ path: 'summaries/note-x.md', content: '---\ntype: summary\n---\n# Note X\n\n## Key Takeaways\n- Nothing dated.\n' });
   for (let i = 0; i < 6; i++) pg.push({ path: `summaries/old-${i}.md`, content: `---\ntype: summary\n---\n# Old ${i}\n\n- Plain.\n` });
   let log = '# Log\n';

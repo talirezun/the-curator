@@ -173,29 +173,45 @@ const OWN_DATE_AFTER_RE = /^\s*(?:article|paper|essay|piece|post|report|issue|ed
 // sentence is about THIS text (aboutThisText); when unsure, none — the card
 // falls back to the added day, said as such. A Key Facts supplement's one line
 // about its article (supplement mode) keeps the cue rule: that line is always about the page.
-const OWN_KIND = '(?:article|paper|report|essay|post|piece|newsletter|dissertation|thesis|whitepaper|white\\s+paper|talk|keynote|lecture|study|pdf|document|memo|note|notes|column|blog\\s+post)';
-// the sentence OPENS with what the text is ("Research article, …", "Substack article by …",
-// "Glass Notes article by …", "Field essay by …"): up to four words before the kind, none a
-// determiner or a preposition that points at another work ("The original paper", "A second
-// edition", "In the episode")
-const OWN_LEAD_RE = new RegExp(`^\\s*(?:(?!(?:the|a|an|that|those|these|its|his|her|their|our|whose|in|on|of|from\\s+the|about|after|before|since)\\b)[\\w'’-]+\\s+){0,4}?${OWN_KIND}\\b`, 'i');
+// FIX R6 (R1): the date must sit NEXT TO what the text is or the verb that dates it —
+// "Research article, October 2026", "Written in October 2025 by Jane Doe",
+// "This essay was published in September 2025". Anything that comes between the
+// kind and the date (a finite clause: "This paper argues the crash of October
+// 1987", "Substack article by Jane on how X launched in November 2022") makes
+// the date one about something else. Everyday words (post, talk, study, paper,
+// report, note(s), memo, document, piece) open ordinary sentences, so they count
+// only when directly followed by "," ":" "(" or "by". When unsure: no own date
+// (the card falls back to the day it was added, said as such).
+const OWN_STRONG = 'article|essay|newsletter|dissertation|thesis|whitepaper|white\\s+paper|keynote|lecture|pdf|column|blog\\s+post';
+const OWN_WEAK = 'paper|report|post|piece|talk|study|document|memo|notes?';
+const OWN_KIND = `(?:${OWN_STRONG}|${OWN_WEAK})`;
+const OWN_DET = '(?:the|a|an|that|those|these|its|his|her|their|our|whose|in|on|of|from\\s+the|about|after|before|since)';
+const OWN_VERBS = '(?:dated|written|published|posted|released|updated|(?:current|accurate|up\\s+to\\s+date|correct)\\s+as\\s+of)';
+const OWN_BY = `(?:\\s+by\\s+(?:(?!(?:on|in|about|how|that|of|after|before|when|who|which|for|at|from|with)\\s)[\\w.'’-]+\\s?){1,4})?`;
+const OWN_TAIL = `[\\s,:(–—-]*(?:(?:was|is)\\s+)?(?:${OWN_VERBS}\\s*)?(?:(?:in|on)\\s+)?$`;
+// "Research article, …", "Substack article by Jane Doe (…", "Memo: …" — up to four words before the kind, none a determiner or a preposition
+const OWN_LEAD_RE = new RegExp(`^\\s*(?:(?!${OWN_DET}\\b)[\\w'’-]+\\s+){0,4}?(?:(?:${OWN_STRONG})(?![\\w-])|(?:${OWN_WEAK})(?=\\s*[,:(]|\\s+by\\s))${OWN_BY}${OWN_TAIL}`, 'i');
 // "An article by the studio, December 2026": a/an only with its author after the kind
-const OWN_LEAD_BY_RE = new RegExp(`^\\s*an?\\s+(?:[\\w'’-]+\\s+){0,2}?${OWN_KIND}\\s+by\\b`, 'i');
-// …and nothing after that names ANOTHER work before the date ("Research article citing the original paper (June 2017)")
-const OTHER_WORK_RE = new RegExp(`\\b(?:the|a|an|that|its|his|her|their)\\s+(?:[\\w'’-]+\\s+){0,2}(?:${OWN_KIND}|book|edition|issue|episode|report|act|law|release|version)\\b`, 'i');
-// "this article (was written) …", "this paper, …"
-const OWN_THIS_RE = new RegExp(`\\bthis\\s+(?:[\\w-]+\\s+)?${OWN_KIND}\\b`, 'i');
+const OWN_LEAD_BY_RE = new RegExp(`^\\s*an?\\s+(?:[\\w'’-]+\\s+){0,2}?${OWN_KIND}(?=\\s+by\\s)${OWN_BY}${OWN_TAIL}`, 'i');
+// "this essay was published in …", "This article (dated …"
+const OWN_THIS_RE = new RegExp(`^\\s*(?:in\\s+)?this\\s+(?:[\\w-]+\\s+)?${OWN_KIND}(?![\\w-])${OWN_TAIL}`, 'i');
+// "(PDF dated October 2025)", "Research report dated …" — the kind directly followed by its dating verb
+const OWN_KIND_DATED_RE = new RegExp(`(?:^|[\\s(])((?:[\\w'’-]+\\s+){0,2})${OWN_KIND}\\s+(?:(?:was|is)\\s+)?(?:dated|written|published|posted|released)\\s*(?:in|on)?\\s*$`, 'i');
+const OWN_DET_WORD_RE = /^(?:the|a|an|that|those|these|its|his|her|their|our|whose|of|from|in|on|about)$/i;
 // a sentence that opens with the writing itself: "Written 1 December 2026", "Draft v1 written …", "Published October 2026"
-const OWN_VERB_LEAD_RE = /^\s*(?:(?:first\s+)?draft(?:\s+v\d+(?:\.\d+)*)?\s+)?(?:written|published|posted|dated|released)\b/i;
-// "current as of July 2026", "accurate as of …", "up to date as of …"
-const OWN_CURRENT_RE = /\b(?:current|accurate|up\s+to\s+date|correct)\s+as\s+of\s*$/i;
-/** Is the sentence before a date (`before`, from its start) about THIS text? */
-export function aboutThisText(before) {
+const OWN_VERB_LEAD_RE = new RegExp(`^\\s*(?:(?:first\\s+)?draft(?:\\s+v\\d+(?:\\.\\d+)*)?\\s+)?(?:written|published|posted|dated|released|(?:current|accurate|up\\s+to\\s+date|correct)\\s+as\\s+of)${OWN_BY}${OWN_TAIL}`, 'i');
+// a labelled line: "Date: 2024-03-12", "**Published:** …"
+const OWN_LABEL_RE = /^\s*[*_]{0,2}(?:date|published|written|posted)[*_]{0,2}\s*:\s*[*_]{0,2}\s*$/i;
+// what may follow the date of a bare dating verb: the sentence ends, or the venue/author follows ("Published in July 2024, the EU AI Act …" is another work)
+const OWN_AFTER_OK_RE = /^\s*(?:[)\]]\s*)?(?:$|[.;!?:…]|,?\s*(?:by|for|on|at|via|from|in|with)\b)/i;
+/** Is the sentence before a date (`before`, from its true start) about THIS text? `after` = the words after the date. */
+export function aboutThisText(before, after = '') {
   const b = String(before || '');
-  if (OWN_THIS_RE.test(b) || OWN_VERB_LEAD_RE.test(b) || OWN_CURRENT_RE.test(b.replace(/[\s(,:]+$/, ''))) return true;
-  const lead = OWN_LEAD_RE.exec(b) || OWN_LEAD_BY_RE.exec(b);
-  if (!lead) return false;
-  return !OTHER_WORK_RE.test(b.slice(lead[0].length));
+  if (OWN_THIS_RE.test(b) || OWN_LEAD_RE.test(b) || OWN_LEAD_BY_RE.test(b)) return true;
+  const kd = OWN_KIND_DATED_RE.exec(b);
+  if (kd && !kd[1].split(/\s+/).some((w) => OWN_DET_WORD_RE.test(w))) return true;
+  if ((OWN_VERB_LEAD_RE.test(b) || OWN_LABEL_RE.test(b)) && OWN_AFTER_OK_RE.test(String(after || ''))) return true;
+  return false;
 }
 /** How many of a page's first body lines may state its own date (its "top lines"). */
 export const OWN_DATE_TOP_LINES = 6;
@@ -233,11 +249,12 @@ export function ownDateOf(body, today, { supplement = false } = {}) {
     DATEISH_G.lastIndex = 0;
     let m;
     while ((m = DATEISH_G.exec(s)) !== null) {
-      // the words before the date, back to the start of its sentence
-      let before = s.slice(Math.max(0, m.index - OWN_DATE_WINDOW), m.index);
+      // the words before the date, back to the TRUE start of its sentence (never a window cut mid-sentence)
+      let before = s.slice(0, m.index);
       const cut = Math.max(before.lastIndexOf('. '), before.lastIndexOf('; '), before.lastIndexOf('! '), before.lastIndexOf('? '));
       if (cut >= 0) before = before.slice(cut + 2);
-      if (supplement ? (!OWN_DATE_CUE_RE.test(before) && !OWN_DATE_AFTER_RE.test(s.slice(m.index + m[0].length))) : !aboutThisText(before)) continue;
+      const afterText = s.slice(m.index + m[0].length);
+      if (supplement ? (!OWN_DATE_CUE_RE.test(before.slice(-OWN_DATE_WINDOW)) && !OWN_DATE_AFTER_RE.test(afterText)) : !aboutThisText(before, afterText)) continue;
       // the matched words alone ("14 and 15 November 2026" → "15 November 2026")
       const r = readDateAt(m[0]);
       if (!r || r.ambiguous || !validStatedDate(r.date, today)) continue;

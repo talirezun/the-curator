@@ -1926,7 +1926,9 @@ function dateOrderList(chosen, cards) {
 // A3: a topic in a period — the sources of that period that name it; the answer answers the question from them
 const periodWords = (sel) => (sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year);
 export const DATE_TOPIC_HEADER = (sel) => `- The app chose the sources dated ${periodWords(sel)} whose text names "${sel.topic}", by their own dates, newest first (reverse it for oldest first). Answer the person's question from them (other pages may add context); give each date as written below:`;
-export const DATE_SELECTED_HEADER = (sel) => (sel.topic && sel.kind !== 'latest') ? DATE_TOPIC_HEADER(sel) : (sel.kind === 'month' ? `- The app chose EVERY source dated ${humanDate(sel.month).replace(' (month only)', '')} by its own date — the list the person asked for, newest first`
+// R2: the topic's words are in none of the period's sources — they are still the period's sources, the answer is made from them and says the words did not match
+export const DATE_TOPIC_MISSED_HEADER = (sel) => `- The app chose the sources dated ${periodWords(sel)}, by their own dates, newest first (reverse it for oldest first). None of their text names "${sel.topic}" in those words, so all of the period's sources are given: answer the person's question from them and say the words did not match; give each date as written below:`;
+export const DATE_SELECTED_HEADER = (sel) => (sel.topic && sel.kind !== 'latest') ? (sel.topicMissed ? DATE_TOPIC_MISSED_HEADER(sel) : DATE_TOPIC_HEADER(sel)) : (sel.kind === 'month' ? `- The app chose EVERY source dated ${humanDate(sel.month).replace(' (month only)', '')} by its own date — the list the person asked for, newest first`
   : sel.kind === 'year' ? `- The app chose the sources dated ${sel.year} by their own dates — the list the person asked for, newest first`
   : `- The app chose the ${sel.n === 1 ? 'newest source' : `${sel.n} newest sources`} by their own dates — the list the person asked for, newest first`)
   + ' (reverse it for oldest first). List exactly these, in this order; never add, drop or re-date one. Give each date as written below: a month-only date as its month (with the day its own text gives, when shown in brackets):';
@@ -3028,6 +3030,7 @@ function normalizeDateSelected(d) {
     ...(d.kind === 'latest' ? { n: n(d.n) } : d.kind === 'month' ? { month: typeof d.month === 'string' && /^\d{4}-\d{2}$/.test(d.month) ? d.month : null } : { year: typeof d.year === 'string' && /^\d{4}$/.test(d.year) ? d.year : null }),
     paths, total: n(d.total), capped: n(d.capped),
     ...(typeof d.topic === 'string' && d.topic && d.topic.length <= 120 ? { topic: d.topic } : {}),
+    ...(d.topicMissed === true ? { topicMissed: true } : {}),
   };
 }
 export function normalizeReadRecord(r) {

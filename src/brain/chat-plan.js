@@ -431,6 +431,7 @@ export function withDateSelection(parsed, cardsResult, sel, ask) {
     ...(ask.kind === 'latest' ? { n: ask.n } : ask.kind === 'month' ? { month: ask.month } : { year: ask.year }),
     paths: paths.slice(), total: sel.total, capped: sel.capped,
     ...(typeof ask.topic === 'string' && ask.topic ? { topic: ask.topic } : {}),
+    ...(sel && sel.topicMissed ? { topicMissed: true } : {}),
   };
   return {
     ...(base || { dropped: 0, capped: 0, added: 0 }),
