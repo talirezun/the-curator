@@ -182,7 +182,7 @@ file, and changes nothing but its own `my-curator` entry.
 > setup text to paste, with **Copy the setup text**; and the two skills) → **3 · Point it at this
 > project** (the agent instructions for the file it reads, its first save) → **Done**. The agent
 > joins the project's list only when you go ahead. Every agent's state afterwards is on that project's **Agents** tab
-> ([user guide §13e](user-guide.md#13e-the-system-check-in-the-app)). The steps below are the same
+> ([user guide §13e](user-guide.md#13e-connecting-an-agent-harness-in-the-app)). The steps below are the same
 > install, from **Settings › Agents** (called *MCP server* until v4.6.0) with **Pro** on: that tab
 > keeps the machine-wide view and opens with a notice — *"Connect agents from a project."* — whose
 > **Connect an agent** button opens that flow. With Pro off, Settings › Agents shows one row per agent

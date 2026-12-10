@@ -1948,7 +1948,7 @@ Domains shows after you create a project, and the notice at the top of Settings 
 *"Connect agents from a project."* Settings › Agents keeps its machine-wide detail; with Pro on, the
 same install is **Install for me** there.
 
-#### Connect a conversation app (Your brain)
+#### Connect a chat app (Your brain)
 
 *New in this release.* A **chat app** — today, the Claude app's **Ask** — can search your domains
 (or a Shared Brain) and save to them. It needs **two things and a question to try**, and never a
@@ -2292,7 +2292,7 @@ budget can carry, a notice says so rather than quietly dropping the tail.
 brief, under **"Read before you…"**: one line per kind of work, naming the document to open.
 → [§13b](#one-brief-many-scopes--how-the-brief-and-your-workstreams-relate).
 
-#### Memory — the brief, Handoffs and the Journal
+#### Project context — the brief, Handoffs and Save history
 
 **Memory is where the last session stopped, plus your standing instructions — the brief, the
 Handoffs and the Journal.** On the Projects page they live in two tabs: the **Handoffs** tab holds the
@@ -6264,7 +6264,7 @@ installed does with that:
 **Copy marker line**, in Domains → Projects, gives you the exact line to paste into a repository's
 `.curator-project` file, which is what turns step 1 into *the agent already knew*.
 
-### Documents — the files that travel with a project
+### Foundations — the files that travel with a project
 
 Working state (above) and the wiki (§9) are two kinds of context, and until v3.59.0 they were the
 only two The Curator carried for you. A third kind was missing: the documents a project is
@@ -7008,7 +7008,7 @@ truth. See [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-g
 
 ---
 
-## 13d. Working with several agent tools and several computers — the setup checklist
+## 13d. Working with several agent harnesses and several computers — the setup checklist
 
 *New in v3.76.2. For anyone running more than one agent harness (Claude Code and Antigravity, say) on
 one project, or working on one project from more than one computer — or both.*
@@ -7293,7 +7293,7 @@ a source install (`npm link` puts it on your `PATH`); the Mac app does not ship 
 
 ---
 
-## 13e. The System check in the app
+## 13e. Connecting an agent harness in the app
 
 *New in v3.77.0 as step 5 "Setup"; one row per agent harness in v4.2.0; the **Agents** tab of the
 Projects page from v4.3.0; since 6.1 the **Agent harnesses** tab, with each harness's checklist in
@@ -8259,7 +8259,7 @@ facts."*
 *This picture predates v4.6.0: it still shows the sidebar and the section heading where the page
 header and tabs now are. The rows themselves are the same.*
 
-#### Appearance and the setup guide
+#### Appearance and Setup
 
 The **Appearance** card holds four rows, separated by hairlines, because they belong to each other:
 they change how the app presents itself **on this computer**, and none of them spends money or
@@ -9667,7 +9667,7 @@ These are measurements, not endorsements. Your documents are not the documents t
 
 ---
 
-## 17. Health
+## 17. Wiki health
 
 **Health lives inside a domain, not in a tab of its own.** Open **Domains** in the rail, click a domain, and the **Health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
 

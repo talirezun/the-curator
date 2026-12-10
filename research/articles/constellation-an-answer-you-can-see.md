@@ -37,7 +37,7 @@ Serial Entrepreneur · AI Researcher · Builder of Second Brains
 
 For a long time I have looked at my own knowledge as a picture. Open a large second brain in Obsidian's graph view and you get something breathtaking: thousands of points of light, threads running between them, clusters that look like galaxies. Then, a few seconds later, you get lost. You lose direction. It is a beautiful visualisation, and that is all it is, because there is no question behind it.
 
-In [The Curator](../../README.md) I had the opposite experience. In its [Ask](../../docs/user-guide.md#9-chat-with-your-brain) section I could put a question to my brain and get a precise answer with numbered sources. But the answer was words. The Sources list told me which pages it had used, but I could not see where those pages sat in the network, what surrounded them, which of them belonged together and which one was standing alone at the edge.
+In [The Curator](../../README.md) I had the opposite experience. In its [Ask](../../docs/user-guide.md#9-ask-your-brain) section I could put a question to my brain and get a precise answer with numbered sources. But the answer was words. The Sources list told me which pages it had used, but I could not see where those pages sat in the network, what surrounded them, which of them belonged together and which one was standing alone at the edge.
 
 Version 4.14.0, released today (i.e. 09.12.2026), joins the two. It puts a three-dimensional map of your brain right beside the conversation. I named the feature **Constellation**; on screen it is simply called the **Map**. Ask a question and the map lights up the exact pages the answer read and quoted, numbers them exactly like the Sources list, and brings the camera to them. Everything else fades into the background. You get the answer in words, and you get the same answer as a picture of your own knowledge.
 
@@ -272,11 +272,11 @@ Try it, build your first brain, ask it a question, and watch the answer light up
 
 ## Sources and further reading
 
-- [User guide: The Map beside Ask (Constellation)](../../docs/user-guide.md#the-map-beside-ask-constellation)
+- [User guide: The Map beside Ask (Constellation)](../../docs/user-guide.md#the-map-beside-ask-map)
 - [User guide: How Ask chooses the pages on a large wiki](../../docs/user-guide.md#how-ask-chooses-the-pages-on-a-large-wiki)
 - [User guide: Which model answers Ask](../../docs/user-guide.md#which-model-answers-ask)
 - [User guide: Latest questions and publication dates](../../docs/user-guide.md#latest-questions-and-publication-dates)
-- [User guide: Chat with your brain](../../docs/user-guide.md#9-chat-with-your-brain)
+- [User guide: Chat with your brain](../../docs/user-guide.md#9-ask-your-brain)
 - [My Curator MCP guide](../../docs/mcp-user-guide.md)
 - [Shared Brain user guide](../../docs/shared-brain-user-guide.md)
 - [Working state and foundations: technical reference](../../docs/working-state.md)

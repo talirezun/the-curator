@@ -57,7 +57,7 @@ Each document becomes three kinds of pages:
 - **Entity pages** for the concrete things it mentions: people, companies, products, tools.
 - **Concept pages** for the ideas: methods, principles, patterns.
 
-The pages link to each other. When a new document mentions a company that already has a page, The Curator updates that page instead of creating a duplicate. Over months this becomes something like a neural network of your own knowledge. You can explore it visually in Obsidian, ask it questions in the [built-in chat](../../docs/user-guide.md#9-chat-with-your-brain), or let AI agents search and read it through the [My Curator MCP](../../docs/mcp-user-guide.md).
+The pages link to each other. When a new document mentions a company that already has a page, The Curator updates that page instead of creating a duplicate. Over months this becomes something like a neural network of your own knowledge. You can explore it visually in Obsidian, ask it questions in the [built-in chat](../../docs/user-guide.md#9-ask-your-brain), or let AI agents search and read it through the [My Curator MCP](../../docs/mcp-user-guide.md).
 
 > **In plain words.** Think of it as a personal Wikipedia that writes itself from everything you feed it. Everything is stored as ordinary text files (markdown) on your own computer. No server, no account, no lock-in. If The Curator disappeared tomorrow, your knowledge would still be there, readable in any text editor.
 
@@ -69,12 +69,12 @@ The Curator started from an idea Andrej Karpathy described as the LLM wiki: inst
 
 | Stage | What it added |
 |---|---|
-| 1. Second brain | [Ingest](../../docs/user-guide.md#8-ingest-a-source) documents, produce summaries, entities and concepts as linked markdown. Browse in Obsidian. Ask questions in chat. |
+| 1. Second brain | [Ingest](../../docs/user-guide.md#8-add-a-source) documents, produce summaries, entities and concepts as linked markdown. Browse in Obsidian. Ask questions in chat. |
 | 2. Agents can read it | The [My Curator MCP](../../docs/mcp-user-guide.md) bridge lets AI tools like Claude, Claude Code, Cursor or opencode search and read your wiki. It now offers 24 tools: 17 that read and 7 that write. |
 | 3. Shared Brain | Introduced in v3.0.0-beta and developed with Dražen Kapusta and our COTRUGLI CoLab. A cohort or team contributes opted-in domains and everyone gets a read-only collective wiki ([Shared Brain user guide](../../docs/shared-brain-user-guide.md)). |
-| 4. Your machines, in sync | [Personal Sync](../../docs/user-guide.md#15-sync-across-computers) through your own private GitHub repository, so the same brain lives on several computers. |
+| 4. Your machines, in sync | [Personal Sync](../../docs/user-guide.md#15-backup-across-computers) through your own private GitHub repository, so the same brain lives on several computers. |
 | 5. Wiki Health | [Scans](../../docs/user-guide.md#17-wiki-health) for broken links, orphan pages, duplicates and missing backlinks, and fixes them safely with Undo. |
-| 6. Context engine for agents | [Foundations](../../docs/working-state.md#the-foundations-tier--canonical-documents-that-travel) (canonical documents, v3.59.0), [working state](../../docs/user-guide.md#13b-working-state--carrying-context-between-sessions) (handoffs, a standing brief, a journal), the `my-curator` command and harness hooks (September 2026). Agents can now continue work across sessions, tools and machines. |
+| 6. Context engine for agents | [Foundations](../../docs/working-state.md#the-foundations-tier--foundations-that-travel) (canonical documents, v3.59.0), [working state](../../docs/user-guide.md#13b-working-state--carrying-context-between-sessions) (handoffs, a standing brief, a journal), the `my-curator` command and harness hooks (September 2026). Agents can now continue work across sessions, tools and machines. |
 | 7. A real app | A native [Mac app](../../docs/mac-app.md) with in-app updates and a menu bar widget; a one-line [Windows installer](../../docs/install-windows.md); newer models as they arrive (Claude Haiku, Sonnet and Opus 5.5 on 8 October 2026). |
 | 8. The details (this article) | Ingest keeps exact facts and figures, follow-up documents update existing pages, and chat and agent search find the details. v3.98.0 to v3.99.1, 14 and 15 November 2026. |
 
@@ -98,7 +98,7 @@ Before the new part, one more piece of background, because it explains why detai
 
 The Curator splits that context into three layers, and the app now shows and manages each of them:
 
-- **Foundations.** The documents you write when you start a big project: architecture, blueprint, conventions, firm decisions. They are kept word for word and handed to the agent at the start of every session ([how foundations work](../../docs/working-state.md#the-foundations-tier--canonical-documents-that-travel)).
+- **Foundations.** The documents you write when you start a big project: architecture, blueprint, conventions, firm decisions. They are kept word for word and handed to the agent at the start of every session ([how foundations work](../../docs/working-state.md#the-foundations-tier--foundations-that-travel)).
 - **State.** Where the work stands right now: the latest handoff, the standing brief with your instructions, the decisions made along the way. State **supersedes**: the newest save wins, so an agent never works from yesterday's plan ([working state](../../docs/user-guide.md#13b-working-state--carrying-context-between-sessions)).
 - **Knowledge.** The big picture: your second brain or your organisation's shared brain. The agent can search this whole graph to understand the domain it is working in. Knowledge **accumulates**: nothing is thrown away.
 
@@ -146,7 +146,7 @@ The user guide describes this with examples in [*Brains that hold numbers and te
 
 When a document is measurably full of numbers, technical names or tables, its summary now gets a **Key Facts** section. Every important figure is written exactly as it appears in the source, with its unit, its condition and its period or version. Technical names (services, settings, endpoints) are kept in code style. And the page for each company, product or concept keeps the figures that belong to it.
 
-Ordinary articles are not touched. They get exactly the same instructions as before, so the readable, connected style people like stays the same. If you ingested a data-heavy document before this update, you can have it [read once more](../../docs/user-guide.md#re-ingesting-a-source-and-why-its-safe) to pick up its figures, and the app shows the cost before anything is spent. The full rules, with example pages, are in [*What ingest keeps from a document full of numbers or technical detail*](../../docs/user-guide.md#what-ingest-keeps-from-a-document-full-of-numbers-or-technical-detail).
+Ordinary articles are not touched. They get exactly the same instructions as before, so the readable, connected style people like stays the same. If you ingested a data-heavy document before this update, you can have it [read once more](../../docs/user-guide.md#re-adding-a-source-and-why-its-safe) to pick up its figures, and the app shows the cost before anything is spent. The full rules, with example pages, are in [*What ingest keeps from a document full of numbers or technical detail*](../../docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail).
 
 When I ingested the pricing document again, the new Key Facts section held every important number. I asked the same question. The chat worked out the 14-participant income correctly from the stored price and revenue share, and mentioned the cancellation fee without being asked.
 
@@ -158,7 +158,7 @@ In one test, three yearly company reports were ingested in order, and the compan
 
 ### 3. Chat finds the details
 
-This was the hardest part, and it needs a short explanation. The [chat inside the app](../../docs/user-guide.md#9-chat-with-your-brain) cannot read your whole wiki for every question; that would be slow and expensive. It reads a limited amount, about 60 KB per question. Imagine a reading desk with room for only so many pages. One very large page could take up the whole desk, so the small page that actually held the answer was never opened.
+This was the hardest part, and it needs a short explanation. The [chat inside the app](../../docs/user-guide.md#9-ask-your-brain) cannot read your whole wiki for every question; that would be slow and expensive. It reads a limited amount, about 60 KB per question. Imagine a reading desk with room for only so many pages. One very large page could take up the whole desk, so the small page that actually held the answer was never opened.
 
 Now the chat reads Key Facts first, and when the desk gets full it reads big pages **in part**: the title, the key facts, and the sections that match your question. That leaves room for the small pages too.
 
@@ -170,7 +170,7 @@ When an agent searched the wiki through the [MCP](../../docs/mcp-user-guide.md),
 
 Testing at this depth also uncovered problems that had nothing to do with numbers, and they were fixed along the way:
 
-- **[Sync across two computers](../../docs/user-guide.md#15-sync-across-computers)** could make the app forget that a file had already been read, so you might pay to read it again. Records from both computers are now always kept.
+- **[Sync across two computers](../../docs/user-guide.md#15-backup-across-computers)** could make the app forget that a file had already been read, so you might pay to read it again. Records from both computers are now always kept.
 - **Paid work is never thrown away.** A wiki built elsewhere could fail after the AI had been paid. Everything is now checked before any money is spent.
 - **Old file encodings** silently lost letters like č, ž and é. You now get a clear warning that names the file, so you can fix it.
 - **[Wiki Health](../../docs/user-guide.md#17-wiki-health)** now [repoints every form of link](../../docs/user-guide.md#which-links-a-merge-repoints) when merging duplicates, Undo restores everything, and a 22,000-page wiki scans in about 4 seconds instead of freezing for 8.
@@ -350,11 +350,11 @@ And if The Curator is useful to you, a star on the [GitHub repository](https://g
 
 ## Sources and further reading
 
-- [User guide: What ingest keeps from a document full of numbers or technical detail](../../docs/user-guide.md#what-ingest-keeps-from-a-document-full-of-numbers-or-technical-detail)
+- [User guide: What ingest keeps from a document full of numbers or technical detail](../../docs/user-guide.md#what-add-keeps-from-a-document-full-of-numbers-or-technical-detail)
 - [User guide: Brains that hold numbers and technical knowledge](../../docs/user-guide.md#brains-that-hold-numbers-and-technical-knowledge-v3980)
-- [User guide: Chat with your brain](../../docs/user-guide.md#9-chat-with-your-brain)
+- [User guide: Chat with your brain](../../docs/user-guide.md#9-ask-your-brain)
 - [User guide: Wiki Health](../../docs/user-guide.md#17-wiki-health) and [which links a merge repoints](../../docs/user-guide.md#which-links-a-merge-repoints)
-- [User guide: Sync across computers](../../docs/user-guide.md#15-sync-across-computers)
+- [User guide: Sync across computers](../../docs/user-guide.md#15-backup-across-computers)
 - [My Curator MCP guide](../../docs/mcp-user-guide.md)
 - [Working state and foundations: technical reference](../../docs/working-state.md)
 - [Use cases](../../docs/use-cases.md)

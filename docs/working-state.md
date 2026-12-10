@@ -2787,7 +2787,7 @@ present on any event but `session-start`; `cleanRepoPath()` drops anything that 
 plain, reasonably short string before it is even considered, and `scripts/test-hook-log.js` asserts
 the *only* path in the whole log, across every event, is this one marker folder on a start line.
 Recording it was approved by the maintainer on 2026-09-28, specifically so the System check's
-repository-candidate detection (`hook-log` in [§13e](user-guide.md#13e-the-system-check-in-the-app))
+repository-candidate detection (`hook-log` in [§13e](user-guide.md#13e-connecting-an-agent-harness-in-the-app))
 has a third source beyond Claude Code's own project list and this project's foundation folders: a
 folder a Curator hook has actually started a session in for this project, on this computer. Like the
 rest of the file it stays machine-local, outside `domains/`, and is never backed up.
@@ -2953,7 +2953,7 @@ false claim: it double-grants, including across processes.
 ## 8. Related reading
 
 - [user-guide.md § 13b](user-guide.md#13b-working-state--carrying-context-between-sessions) — the same ground for someone using the app, including [when to make a new project](user-guide.md#one-domain-one-project-or-one-more-work-stream)
-- [user-guide.md § Documents](user-guide.md#documents--the-files-that-travel-with-a-project) — the same ground for foundations, with the diagram and the teaching path
+- [user-guide.md § Documents](user-guide.md#foundations--the-files-that-travel-with-a-project) — the same ground for foundations, with the diagram and the teaching path
 - [mcp-user-guide.md](mcp-user-guide.md) — installing the MCP server and the full tool list
 - [domains.md](domains.md) — what a domain is and why state lives inside one
 - [sync.md](sync.md) — how `state/` reaches your other computers
