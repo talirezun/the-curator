@@ -705,7 +705,7 @@ function classifySyncError(err) {
   // advice is the useful part, so the sentence is the one this branch always had.
   if (authStatus(msg) === 403 || msg.includes('permission to ') && msg.includes(' denied to ')) {
     return {
-      error: 'GitHub rejected the token. For a fine-grained token, make sure it has ' +
+      error: 'GitHub did not accept the GitHub token. For a fine-grained token, make sure it has ' +
              '"Contents: Read and write" on the repo; for a classic token, make sure ' +
              'it has the "repo" scope. Also check the token hasn\'t expired.',
       code: 'sync-token-no-access',
