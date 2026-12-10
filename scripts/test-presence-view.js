@@ -169,7 +169,7 @@ console.log('\n§5b G13 — no harness id under a title');
   const { EXPLAINERS } = await import('../src/public/next/shared/explainers.js');
   const xp = EXPLAINERS['context.overview'];
   const xpText = xp.lead + ' ' + xp.points.map((q) => q.text).join(' ');
-  ok(/A save writes the latest handoff/.test(xpText) && /handoff/.test(xpText), 'the timeline\'s ⓘ defines a save and a handoff', xpText);
+  ok(/A save writes a computer.s latest handoff/.test(xpText) && /handoff/.test(xpText), 'the timeline\'s ⓘ defines a save and a handoff', xpText);
   const mdl = M.handoffsTimeline(resp, {});
   for (const pro of [false, true]) {
     const h = textOf(parseHtml(P.timelineHtml({ model: mdl, days: 7 }, pro)));
