@@ -711,7 +711,7 @@ The app uses an AI provider to read your documents and power Ask. You need an AP
 |---|---|---|
 | **Google Gemini** | Yes, with strict daily quotas | Recommended. The lowest pay-as-you-go cost, and the app's default. |
 | **Anthropic Claude** | No — paid only | Roughly 10× the Gemini bill for the same workload. |
-| **OpenRouter** | Some models are free, with a daily request cap | One key onto many vendors. **It can build your wiki**, on three hand-measured models, and its default is the cheapest route to that job of the three providers. Saving its key **no longer** moves your build lane on its own (changed in v3.45.0 — it does so only if nothing is building yet); to actually build on it, pick one of its models under *What builds your wiki*. Read [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) first — its two lanes are the one place this gets subtle. |
+| **OpenRouter** | Some models are free, with a daily request cap | One key onto many vendors. **It can build your knowledge**, on three hand-measured models, and its default is the cheapest route to that job of the three providers. Saving its key **no longer** moves your build lane on its own (changed in v3.45.0 — it does so only if nothing is building yet); to actually build on it, pick one of its models under *What builds your knowledge*. Read [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) first — its two lanes are the one place this gets subtle. |
 
 
 > ⚠️ **About "free" — read this before you commit to free-tier-only usage.**
@@ -744,18 +744,18 @@ If you'd rather pay Anthropic than Google (e.g. for privacy preference, or becau
 3. Anthropic has **no free tier** — you must add billing before any call works
 4. The Curator defaults to **Claude Haiku 4.5**. If you want more capability — or a lower bill — you can pick a different Anthropic model in **Settings › AI model & keys › Your AI model** — six are offered (the current generation, 5.5, and the one before it), with the price and the measured trade-off shown next to each. **Claude Haiku 5.5** is the cheapest of them, but its price rises fivefold on very large prompts, and The Curator charges and estimates those calls at the higher rate. See [§16b Choosing your AI model](#16b-choosing-your-ai-model).
 
-**Saving a second key does NOT change which AI builds your wiki.** Connecting a provider connects it, and nothing else. The **first** key you connect becomes the one that builds — there is nothing else it could be — but after that, the model that runs **add, Health and Compile** only changes when **you change it**, under *What builds your wiki*. So you can paste an OpenRouter key to try a model in Ask and your next add is still built by exactly what built the last one.
+**Saving a second key does NOT change which AI builds your knowledge.** Connecting a provider connects it, and nothing else. The **first** key you connect becomes the one that builds — there is nothing else it could be — but after that, the model that runs **add, Health and Compile** only changes when **you change it**, under *What builds your knowledge*. So you can paste an OpenRouter key to try a model in Ask and your next add is still built by exactly what built the last one.
 
 > **Changed in v3.45.0.** Until then The Curator used *last-saved-wins*: every key you saved silently took over the build lane, so pasting a key to try one thing moved your adds — and your bill — onto a different vendor's model without asking. That was the single most surprising behaviour in the whole provider screen. Connecting a key now saves the key; choosing a build model is what moves the lane.
 
 Two things make this easy to stay on top of:
 
-- **The model shown under *What builds your wiki* is always the truth** about what runs your next add, including which provider it belongs to.
+- **The model shown under *What builds your knowledge* is always the truth** about what runs your next add, including which provider it belongs to.
 - **To change it**, pick a different model there. You never need to re-paste or delete a key to switch provider.
 
 **If you disconnect the provider that was building**, the lane has to go somewhere, so it moves to the **cheapest model you have connected that we have actually measured** — and the app tells you where it went. Nothing silently stops working, and nothing silently gets more expensive than it needs to be.
 
-**Ask is a separate lane and is unaffected.** Ask sends its own per-message model, so switching your active provider does not change what answers your messages — and picking an OpenRouter model in the Ask composer does not change what builds your wiki. See [§16 → Connect a provider](#1--connect-a-provider) and [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh).
+**Ask is a separate lane and is unaffected.** Ask sends its own per-message model, so switching your active provider does not change what answers your messages — and picking an OpenRouter model in the Ask composer does not change what builds your knowledge. See [§16 → Connect a provider](#1--connect-a-provider) and [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh).
 
 ---
 
@@ -1922,7 +1922,7 @@ setup: …"*): it cannot reach The Curator on your computer. Which places share 
 by harness, is in [§13d](#where-each-agent-harness-runs--one-setup-several-places).
 
 **The two-setup cases.** Searching *Claude app* finds two rows, because there are two products
-with two setups (owner, 2026-12-03): the **Claude app**, whose Ask AND Code tab read the Claude
+with two setups (owner, 2026-12-03): the **Claude app**, whose chat AND Code tab read the Claude
 app's own settings file, and **Claude Code**, the command-line agent harness the Terminal, VS Code
 and JetBrains run, which reads `~/.claude.json`. The ⓘ on each row says so. One is never counted as
 set up because of the other: Claude Code named only in the Claude app's file reads **Connected in
@@ -2715,7 +2715,7 @@ kept previous handoff — not just the row you pressed. Nothing else is touched:
 your other handoffs, the foundations, the wiki and the agent's connection to The Curator stay as
 they are.
 
-1. Press it. A card opens **in the drawer** and scrolls into view: *"Delete the handoffs saved as "main"?"*, then who saved them — *"Saved by
+1. Press it. A card opens **in the drawer** and scrolls into view: *"Delete the handoffs of “main”?"*, then who saved them — *"Saved by
    Claude Code (this Mac) and Antigravity (studio-mac)."* — and one line, *"Its latest handoff and its
    journal go to The Curator's trash, from every computer that saved them. Its connection to The
    Curator is not touched."*
@@ -2729,8 +2729,8 @@ they are.
    matches exactly; **Keep it** closes the card, and the keyboard goes back to the button you
    pressed.
 
-When it is done, the card is replaced by a line saying what went — *"Deleted the handoffs saved as
-"main" — 2 saved copies (…). They are in The Curator's trash: to restore them, open Settings ›
+When it is done, the card is replaced by a line saying what went — *"Deleted the handoffs of
+“main” — 2 saved copies (…). They are in The Curator's trash: to restore them, open Settings ›
 Trash and press Restore."* — and the page, the project list and the setup check are read again, so
 every count (sidebar, header, Agent harnesses, the Handoffs tab) agrees. **Whether the agent stays on the
 Agent harnesses tab:** an agent The Curator knew only from its saves leaves the list with them; one that is
@@ -3338,17 +3338,17 @@ the header and on the Send row.
    *Nobody has sent yet · you appear here after your first send* (v4.11.2). An admin removes someone from **their** drawer.
 5. **This connection**: one block, the same in Simple and Pro. Its row says your GitHub token's
    state, **checked when the page opens** in the same read as Who wrote it and kept with it for ten
-   minutes: *✓ Token works · checked just now* (the token read the repository, and GitHub's
+   minutes: *✓ GitHub token works · checked just now* (the token read the repository, and GitHub's
    repository permissions say it may send — v4.11.2: the same page open asks GitHub once, kept with
    the reading). Those permissions are GitHub's answer for the repository; a fine-grained token
    limited to reading its contents can still show ✓, and then a **Send** that GitHub refuses says so.
    *✕ Can't send · read only* (GitHub's permissions say it may read but not send, so Send would
    fail; the page says how to fix it — a **read-only member** never sends, so for them this reads
    ✓ with no notice), *○ Can't check now* (offline, or GitHub is limiting requests — a rate limit is
-   never read as a rejected token), *✕ Token rejected* (the page also says what to do — also when
+   never read as a rejected token), *✕ GitHub token rejected* (the page also says what to do — also when
    GitHub answers "not found", which is what a token that lost access to a private repository sees).
    Since the repository's permissions answer even before anyone has sent, *○ Can’t tell yet* is no
-   longer drawn on the row for a GitHub brain (v4.11.2). A failed read is never followed by an older *✓ Token works*: the
+   longer drawn on the row for a GitHub brain (v4.11.2). A failed read is never followed by an older *✓ GitHub token works*: the
    newest verdict stays until a newer read replaces it (v4.11.2). Pro adds the facts under the row, in the same block: **Repository**
    (*owner/name · branch*; a Shared Brain in a local folder says **Where it lives** · *a folder on
    this computer · plain markdown the group shares*), **Your copy** by name (*Lab Notes · read-only, on this computer*), **Last
@@ -3445,7 +3445,7 @@ page](#10-manage-your-domains) (v4.4.0), [Ask](#9-ask-your-brain) (v4.5.0) and
 |---|---|---|
 | **Header** | One status sentence, **Show setup guide**, five tabs | + a figure strip on AI model & keys |
 | **General** | Software update, Appearance, Pro, System check (its summary and every check that needs you) | + every check in a table; this install's facts |
-| **AI model & keys** | One row per provider; Your AI model with *about $0.04–$0.07 for a typical article*; Ask's range; the spending limits in a sentence | + full key rows, per-million rates, Used by, All models, Test on my wiki, the Spending limits fields |
+| **AI model & keys** | One row per provider; Your AI model with *about $0.04–$0.07 for a typical article*; Ask's range; the spending limits in a sentence | + full key rows, per-million rates, Used by, All models, Test on my knowledge, the Spending limits fields |
 | **Knowledge folder** | The folder, *"4 domains · 5,202 pages"*, the GitHub read-only token | + each domain's pages in a table; the token's last four characters |
 | **Agents** | One row per agent with **Fix** or **Connect**, Test connection, Default domain for writes | + Agent harnesses (Install for me, Remove, Restore), Skills, Test all 24 tools, Tool activity |
 | **Trash** | Everything | + each item's folder and the trash folder |
@@ -4616,7 +4616,7 @@ it leaves your selection as it is.
 answer is finished the map makes **one short move** that fits every quoted page and its links into
 the open part of the map — clear of its head, its legend and the small whole-brain picture — and then
 holds still again until your next question or **Clear the map** (with *reduce motion* set on your
-computer it cuts there at once; any press or drag stops the move). **Connect two notes** fits its
+computer it cuts there at once; any press or drag stops the move). **Connect two pages** fits its
 path the same way. If a quoted page is too far away to fit at a readable size, its number waits at
 the map's edge with a short dashed line pointing toward it.
 
@@ -4629,8 +4629,8 @@ beside the map with the same numbers.
 wrote — no extra AI call. Map on or off is remembered **on this computer**: with it on, every new
 answer opens with the map.
 
-**Connect two notes.** The map's head offers **Connect two notes** on every answer. It switches the
-map to *The answer's pages · Connect two notes* with two page pickers (the path starts at the
+**Connect two pages.** The map's head offers **Connect two pages** on every answer. It switches the
+map to *The answer's pages · Connect two pages* with two page pickers (the path starts at the
 answer's first page; pick the second). The map then numbers each step of the path and a list beside
 it says *"5 steps · 6 pages · 2 domains"*, one row per page with its domain and type. The path may
 step into another domain only where both domains have a page with the same name, and the list says
@@ -4815,8 +4815,8 @@ as Research always does.
 
 | In the menu | What it does | Cost |
 |---|---|---|
-| **Save to your wiki** — **One research page** (default) | one summary page of the questions and answers, linked to the quoted pages | priced on the button, e.g. **Save to Fermentation · ≈ $0.004** |
-| **Save to your wiki** — **Research page + new topic pages** | today's full Save to wiki: may also add entity and concept pages | priced on the button |
+| **Save to wiki** — **One research page** (default) | one summary page of the questions and answers, linked to the quoted pages | priced on the button, e.g. **Save to Fermentation · ≈ $0.004** |
+| **Save to wiki** — **Research page + new topic pages** | today's full Save to wiki: may also add entity and concept pages | priced on the button |
 | **Save this view** | the selection, the layers, the answer it belongs to and the camera, kept **with the Ask** (it travels with the conversation through Backup); restored from the same menu | free |
 | **Copy as Markdown** | questions, answers and sources as `[[links]]`, the selection as a list, to the clipboard | free |
 
@@ -4824,7 +4824,7 @@ as Research always does.
 whole conversation*, *Save this view* and *Copy as Markdown*. The map's **Save to wiki ▾** menu offers the
 same research shapes, so you can keep an answer from where you are reading it.
 
-**Save to your wiki is the same Save to wiki** as the Ask's header — the same writer, the same
+**This is the same Save to wiki** as the Ask's header — the same writer, the same
 index, the same cost estimate — with one shape chosen for you from the map. The transcript it writes
 from says what each question was asked about (*"asked about 18 pages selected on the map:
 [[wild-miso]], …"*) and which pages each answer quoted, so the research page links only to real
@@ -5119,7 +5119,7 @@ The range is deliberately generous on the high side. Across eleven real measured
 | What the dialog says | What it means |
 |---|---|
 | *"Estimated cost $X – $Y on [provider] "[model]"."* | Normal case. A published price is on file and the range applies. |
-| *"…is free to use, so saving to your wiki will not cost anything."* | You're on a genuinely free model. This is not the same as "$0.00". |
+| *"…is free to use, so saving to the wiki will not cost anything."* | You're on a genuinely free model. This is not the same as "$0.00". |
 | *"No published price is on file for … so the cost cannot be shown in dollars."* | The Curator doesn't know this model's price. **Your provider will still bill you.** |
 | *"No AI provider is configured…"* | No API key. There's nothing to save with — add a key in **Settings › AI model & keys** first. |
 
@@ -5147,7 +5147,7 @@ The same merge pipeline that handles add runs here too: typo-variant slugs are n
 
 The Curator refuses re-compiles when nothing has changed:
 
-> *Already compiled to summaries/X.md. Send another message in this conversation to extend it, or delete that file in your wiki to start over.*
+> *Already saved to summaries/X.md. Send another message in this conversation to extend it, or delete that file in the domain's wiki to start over.*
 
 That message is a **normal outcome, not an error** — on a short conversation it's the most common thing you'll see the first time you try Compile, and nothing went wrong.
 
@@ -5155,7 +5155,7 @@ This is intentional — a second LLM run on identical input produces slightly di
 
 **Saving a very large conversation (v3.0.1-beta.27)**
 
-Most saves finish in one pass. A conversation too long for the model to read at all is refused before anything is spent: *"This conversation is too long to save to your wiki with this model."* If a conversation is unusually long or dense, the AI can run out of room to write all the pages at once. The Curator now handles this automatically instead of failing:
+Most saves finish in one pass. A conversation too long for the model to read at all is refused before anything is spent: *"This conversation is too long to save to the wiki with this model."* If a conversation is unusually long or dense, the AI can run out of room to write all the pages at once. The Curator now handles this automatically instead of failing:
 
 1. It retries with a **more concise extraction** (fewer, broader pages). If that works, you'll see a small note at the top of the result card: *"compiled with a more concise extraction."*
 2. If it's still too large, it falls back to saving **just the summary page** — the conversation is still captured, but the individual entity/concept pages aren't created this time. The note will say so.
@@ -7821,7 +7821,7 @@ Here is the recommended way to use The Curator day-to-day:
 
 ```
  Backup and your computers ⓘ                                   [Back up now]
- Your wiki is backed up. 97 original files (412 MB) are only on this computer.
+ Your knowledge is backed up. 97 original files (412 MB) are only on this computer.
  This computer: Mac mini · Rename · 2 computers
 
    Mac mini ── ↑ 0 to send ──▶  GitHub  ◀── ↓ 3 to bring in ── MacBook Pro
@@ -7829,13 +7829,13 @@ Here is the recommended way to use The Curator day-to-day:
 
  ┌ 14 changes here · in 3 domains                                      › ┐   (only when there are changes)
  │ 97 original files are only on this computer · 412 MB  ○ Not in the backup · See which files › │
- │ Connected to you/my-brain · main · ✓ Token works                     › │
+ │ Connected to you/my-brain · main · ✓ GitHub token works                     › │
  └─────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **The headline never says "Everything is backed up" while original files are only here.** Your
   original files (the PDFs and text files in each domain's `raw/`) are never sent to GitHub — so the
-  page says *"Your wiki is backed up. 97 original files (412 MB) are only on this computer."*
+  page says *"Your knowledge is backed up. 97 original files (412 MB) are only on this computer."*
 - **The picture**: this computer ⇄ GitHub ⇄ each other computer, with what waits to send (↑) and to
   bring in (↓, as of the last check), and when each computer last backed up. Another computer's time
   comes from **the backup's own record** — each backup notes which copy of The Curator made it — so
@@ -8073,7 +8073,7 @@ GitHub tokens expire, and a fine-grained one always does. When Backup's token st
 |---|---|---|
 | 1 | Create a new token on GitHub ([Step 2](#step-2--create-a-personal-access-token) above) | |
 | 2 | Paste it into **New personal access token** and press **Check and save** | Checks the token with GitHub first, against the repository Backup already uses. If GitHub refuses it, nothing is changed and Backup keeps the old one |
-| 3 | | Saves it and says *"Token replaced. Backup uses the new token from now on."* Your back up history, repository and files stay as they are |
+| 3 | | Saves it and says *"GitHub token replaced. Backup uses the new GitHub token from now on."* Your back up history, repository and files stay as they are |
 
 You do **not** need to disconnect to change a token. One thing the check cannot see: a token with **Contents: Read-only** passes it (the check only reads), and the next push then asks again for a token with **Read and write**. [docs/sync.md → Replacing the token](sync.md#replacing-the-token) lists every refusal and what it means.
 
@@ -8194,11 +8194,11 @@ The few tasks that are Pro's (named below) are each named on Simple's tab with *
 page is the same in both layouts:
 
 - the kicker **Settings** and the title;
-- **one status sentence**, from what the page has read: *"Up to date — v4.6.0. Your wiki builds on
+- **one status sentence**, from what the page has read: *"Up to date — v4.6.0. Your knowledge builds on
   Flash Lite 3.5 (Gemini). 2 agents connected on this computer. 3 things in the trash."* A clause the
   page cannot know yet is left out, never guessed. Other forms: *"Update available — v4.6.1 (you have
   v4.6.0)."*, *"Restart The Curator to finish the update to v4.6.1."*, *"Add an API key to build your
-  wiki."*, *"Your wiki builds on ‹fallback› for now — ‹your model› is not answering."*, *"…, 1 needs
+  wiki."*, *"Your knowledge builds on ‹fallback› for now — ‹your model› is not answering."*, *"…, 1 needs
   you."*;
 - **Show setup guide**, which re-opens the first-run checklist ([§5](#5-first-run--the-setup-panel));
 - the tabs. **Trash** carries a count when something is in it; **Agents** carries a count when an
@@ -8209,7 +8209,7 @@ Each tab opens with one sentence and a **How this works** link that opens its ex
 | Tab | Its sentence | Was (before v4.6.0) |
 |---|---|---|
 | **General** | *How The Curator runs on this computer.* | General |
-| **AI model & keys** | *The AI your wiki is built with, and what it costs.* | Providers & keys, and Health & scan limits (now **Spending limits** on this tab) |
+| **AI model & keys** | *The AI your knowledge is built with, and what it costs.* | Providers & keys, and Health & scan limits (now **Spending limits** on this tab) |
 | **Knowledge folder** | *Where every domain lives on this computer.* | Brain |
 | **Agents** | *Whether your agents can reach your knowledge from this computer.* | MCP server |
 | **Trash** | *What you deleted, until you restore it or delete it forever.* | Trash |
@@ -8490,7 +8490,7 @@ version](mac-app.md#going-back-to-an-earlier-version).
 
 ### AI model & keys — your keys, your model, what it costs
 
-*The AI your wiki is built with, and what it costs.* Every banner comes first, in both layouts: a
+*The AI your knowledge is built with, and what it costs.* Every banner comes first, in both layouts: a
 **fallback** model answering in place of yours, a model **no longer offered**, a **key error**, and
 a note while adding a source, compile or agent write is running (keys and the model cannot change
 mid-call). Then:
@@ -8498,7 +8498,7 @@ mid-call). Then:
 | | Simple | Pro |
 |---|---|---|
 | **Providers** | One row per provider: its name and a short line (*"Google’s Gemini models · one key"*), a chip **Ready** or **Not connected**, the key's last four characters (*"Key ····a91F · saved on this computer"*) and **one** button, **Add key** or **Replace key**. The lock line: keys stay in a file only you can read on this computer, and go only to the provider you call | Each provider as a full row with its key field, **Connected** / **Not connected**, **Disconnect** and, on OpenRouter, **Test this key**; the local-model footnote; a figure strip above the page (Providers · Your model · Rate · Models · Lists checked · Scan ceiling) |
-| **Your AI model** | The picker, with the provider and **what a typical article costs** on its line (*"Gemini · about $0.04–$0.07 for a typical article"*), the sentence that says where the choice came from, **Follow the app default**, **Cheapest measured** or **Recommended for add** with **Use it**, and a refused pick | + the model's id, its price per million tokens in and out, when that price was checked, a live price that differs, what the measurement found, **Change…** (every model that can build your wiki) and **Used by** (the jobs that run on it), open |
+| **Your AI model** | The picker, with the provider and **what a typical article costs** on its line (*"Gemini · about $0.04–$0.07 for a typical article"*), the sentence that says where the choice came from, **Follow the app default**, **Cheapest measured** or **Recommended for add** with **Use it**, and a refused pick | + the model's id, its price per million tokens in and out, when that price was checked, a live price that differs, what the measurement found, **Change…** (every model that can build your knowledge) and **Used by** (the jobs that run on it), open |
 | **Ask** | One row: *"Answers on Haiku 4.5"* · *"about $0.003–$0.026 an answer"* · whether the composer remembers a pick | The Ask block: which model a new conversation starts on, how many models Ask can reach, the remembered pick, and the same range |
 | **Test on your pages** | Only while a test is running: its cost confirm, progress, **Stop**, result and error | Started from **All models** |
 | **All models** | — | The whole catalogue: **Every model, all providers**, with search, filters, Model lists and Worth testing |
@@ -8508,7 +8508,7 @@ The quiet line in Simple: *"More in Pro: every model from every provider with pr
 pages, which jobs use your model, model lists, and the spending limits for duplicate scans."* — and,
 when a limit is not the default, *"Duplicate scans stop at 150,000 tokens — your setting."*
 
-![Settings → Providers & keys on an install with no key yet, as it looked before v4.6.0: a sidebar of six sections; step 1, Connect a provider, with three rows — Gemini (Google), Anthropic and OpenRouter — each reading No key and Not connected with a filled Add key button, and a padlocked line about where keys live; step 2, Your AI model, reading 'Nothing builds your wiki yet. Connect a provider above…'; step 3, Ask, reading 'No models are available to Ask yet.'](images/curator-providers-keys.png)
+![Settings → Providers & keys on an install with no key yet, as it looked before v4.6.0: a sidebar of six sections; step 1, Connect a provider, with three rows — Gemini (Google), Anthropic and OpenRouter — each reading No key and Not connected with a filled Add key button, and a padlocked line about where keys live; step 2, Your AI model, reading 'Nothing builds your knowledge yet. Connect a provider above…'; step 3, Ask, reading 'No models are available to Ask yet.'](images/curator-providers-keys.png)
 
 *This picture predates v4.6.0: it shows the sidebar and the numbered steps the tab replaced. What it
 says is still what an install with no key says.*
@@ -8527,7 +8527,7 @@ In Simple the row opens in place into the full key row while you work on it, wit
 **Cancel**, **Disconnect** and every outcome; **Cancel**, **Save** and **Disconnect** close it back
 to its one-line row. So every key task finishes in Simple.
 
-Saving a key **connects** that provider. It becomes the one that builds your wiki only if nothing else already does — i.e. on your first key. After that the key is saved and your model stays where it is; change it under **Your AI model**. (If a provider has no model able to build a wiki at all, it cannot take that place in any case, and the reason is shown.)
+Saving a key **connects** that provider. It becomes the one that builds your knowledge only if nothing else already does — i.e. on your first key. After that the key is saved and your model stays where it is; change it under **Your AI model**. (If a provider has no model able to build a wiki at all, it cannot take that place in any case, and the reason is shown.)
 
 | Button | On which row | What it does |
 |---|---|---|
@@ -8538,7 +8538,7 @@ Saving a key **connects** that provider. It becomes the one that builds your wik
 
 **What `Test this key` does and does not prove.** It confirms the *key*, not any particular model: The Curator asks for an exact model and never lets OpenRouter substitute one, so an individual model can still be unavailable on a key that passes.
 
-> **Saving a second key does not move your model.** The first key you connect becomes the one that builds your wiki, because on a fresh install there is nothing to displace. After that, your model moves under **Your AI model** and nowhere else.
+> **Saving a second key does not move your model.** The first key you connect becomes the one that builds your knowledge, because on a fresh install there is nothing to displace. After that, your model moves under **Your AI model** and nowhere else.
 
 **A local model** — Ollama, LM Studio, llama.cpp — appears in Pro as one sentence at the foot of the providers rather than as a permanently disabled row. It will connect there once there is a base-URL setting to point it at. It does not exist yet, which is why Simple does not mention it.
 
@@ -8546,7 +8546,7 @@ Saving a key **connects** that provider. It becomes the one that builds your wik
 >
 > **That file lives in a different place in each install** — in the Mac app it is under `~/Library/Application Support/The Curator/`, in the browser install it is in your install folder. So the two do **not** share keys: if you move from one to the other, you paste your key again once. That is deliberate, and the reasoning is in [§3b](#moving-an-existing-wiki-into-the-app).
 
-The providers The Curator can call today are **Gemini**, **Anthropic** and **OpenRouter** — all three can build your wiki, and [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) explains what makes OpenRouter different from the other two. There is no **OpenAI** row: it was removed rather than shipped as a disabled row promising a feature that does not exist.
+The providers The Curator can call today are **Gemini**, **Anthropic** and **OpenRouter** — all three can build your knowledge, and [§16b](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) explains what makes OpenRouter different from the other two. There is no **OpenAI** row: it was removed rather than shipped as a disabled row promising a feature that does not exist.
 
 <a id="2--your-ai-model"></a>
 
@@ -8568,7 +8568,7 @@ Add, Health and Compile **all run on this one model**. There is nothing separate
 - **Cheapest measured** — for the keys you have connected, which measured model costs least, and a **Use it** button when that is not the one you are on. It says *cheapest measured*, never *best*: the first is a fact and the second would be a guess. Where The Curator has measured a model as the one to use for add, a **Recommended for add** line says why, with its own **Use it**.
 - **A pick that is refused** says why, directly under the model, in both layouts.
 
-In Pro, **Change…** opens the full list — every model that can build your wiki, cheapest-first within each provider, each carrying its price and what the measurement found — and **Used by** lists the jobs that run on this model.
+In Pro, **Change…** opens the full list — every model that can build your knowledge, cheapest-first within each provider, each carrying its price and what the measurement found — and **Used by** lists the jobs that run on this model.
 
 > **Choosing a model from another provider switches to that provider**, so the bill moves with it. That is the one consequence worth knowing before you pick across providers.
 
@@ -8597,8 +8597,8 @@ a new conversation **starts on**, how many models Ask can reach, and the remembe
 - **Search**, by name or id.
 - **A count line** that also states how many ids are hidden and why — OpenRouter publishes `:batch` variants that answer 404 on every call The Curator makes, so they are excluded and the number is named rather than the list quietly being shorter than the vendor's.
 - **Any row's evidence, one click in.** Each row in the table has a small arrow beside the model name. Open it and the measured note — the full one, unshortened — appears in a strip under that row, along with any result from a test you ran yourself. Closed, the row still shows everything a spending decision needs: name, id, price in and out, context, and whether it can build.
-- **Test on my wiki, on the row that says you can't.** A row reading *not measured yet* now carries the button that changes that, right where the refusal is. It was previously only reachable in the per-provider list that has been removed, so the one path from "nobody has measured this" into the build lane had no home. The nine-run measurement is unchanged: it runs The Curator's real add prompt against your own pages, writes nothing, and you can stop it at any point — the confirm panel still states the run count, the prompt size, the time range and the cost before anything is spent. It is offered only where it can succeed: a model The Curator has already measured and found unfit stays a dead end, because a button whose only outcome is a refusal is worse than no button.
-- **Worth testing for this job** — a collapsed shortlist of at most five models to *measure*, with the count on its heading so you can see there is something there without opening it. Inside is a small table: the model, what it costs in and out, its context window, one short line saying **why it is on the list**, and a **Test on my wiki** button. Everything the five rows used to repeat — that nobody has measured them, that their context clears what add needs — is stated once above the table. It is a filter with a sentence attached, never a ranking; the rows are in the catalogue's own order, and when nothing qualifies it says so.
+- **Test on my knowledge, on the row that says you can't.** A row reading *not measured yet* now carries the button that changes that, right where the refusal is. It was previously only reachable in the per-provider list that has been removed, so the one path from "nobody has measured this" into the build lane had no home. The nine-run measurement is unchanged: it runs The Curator's real add prompt against your own pages, writes nothing, and you can stop it at any point — the confirm panel still states the run count, the prompt size, the time range and the cost before anything is spent. It is offered only where it can succeed: a model The Curator has already measured and found unfit stays a dead end, because a button whose only outcome is a refusal is worse than no button.
+- **Worth testing for this job** — a collapsed shortlist of at most five models to *measure*, with the count on its heading so you can see there is something there without opening it. Inside is a small table: the model, what it costs in and out, its context window, one short line saying **why it is on the list**, and a **Test on my knowledge** button. Everything the five rows used to repeat — that nobody has measured them, that their context clears what add needs — is stated once above the table. It is a filter with a sentence attached, never a ranking; the rows are in the catalogue's own order, and when nothing qualifies it says so.
 - **Model lists** — one row per provider you have connected, saying how many models it contributes and, where the list is fetched rather than hand-measured, when it was last refreshed and how many loaded. Each row carries **one** control, named after its provider: **Refresh OpenRouter model list**, or **Check Gemini model availability** for the providers whose list is hand-measured and has nothing to refresh.
 
 > **Nothing here is hidden from Ask.** A model only leaves the build lane by failing a measurement, never by price.
@@ -8629,7 +8629,7 @@ Full detail: [model-lifecycle.md](model-lifecycle.md).
 
 #### When the build model is no longer offered at all
 
-A fallback is what happens *after* a call fails. Separately, The Curator can now find out **in advance** that the model building your wiki is no longer on its provider's list — either because you pressed **Check &lt;provider&gt; model availability** in *Model lists*, or because a catalogue refresh came back without it.
+A fallback is what happens *after* a call fails. Separately, The Curator can now find out **in advance** that the model building your knowledge is no longer on its provider's list — either because you pressed **Check &lt;provider&gt; model availability** in *Model lists*, or because a catalogue refresh came back without it.
 
 When that is established, three places say so, and they all point at the same single control:
 
@@ -8662,7 +8662,7 @@ When a scan is refused because its estimate is over the ceiling, its confirm on 
 so and offers **Open scan limits**, which lands here.
 
 
-![Settings → Health & scan limits. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Health & scan limits. One block, Semantic-duplicate scan limits — 'Caps what one AI duplicate scan may cost.' — holds a card with two rows: Cost ceiling per scan ('Estimated input and output tokens together. Default 200,000 — ≈ $0.04 on Flash Lite 2.5, the model that builds your wiki.') with a field reading 200000 tokens, and Maximum candidate pairs per scan ('After local pre-filtering, only the top N pairs by similarity are sent to the model. Default 500.') reading 500. Below it: 'A scan estimates its cost first, and does not start when the estimate is over the ceiling.' and a Save scan limits button.](images/curator-health-limits.png)
+![Settings → Health & scan limits. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over Health & scan limits. One block, Semantic-duplicate scan limits — 'Caps what one AI duplicate scan may cost.' — holds a card with two rows: Cost ceiling per scan ('Estimated input and output tokens together. Default 200,000 — ≈ $0.04 on Flash Lite 2.5, the model that builds your knowledge.') with a field reading 200000 tokens, and Maximum candidate pairs per scan ('After local pre-filtering, only the top N pairs by similarity are sent to the model. Default 500.') reading 500. Below it: 'A scan estimates its cost first, and does not start when the estimate is over the ceiling.' and a Save scan limits button.](images/curator-health-limits.png)
 
 *This picture predates v4.6.0, when the two fields were a Settings section of their own; they are
 now Pro's **Spending limits** on AI model & keys.*
@@ -9169,18 +9169,18 @@ along with the folder.
 
 > **Where this is on screen (v4.6.0).** Everything below lives on **Settings › AI model & keys**.
 > The picker, its typical-article price and **Use it** are there in Simple; the per-million rates,
-> the model rows, **All models**, **Model lists** and **Test on my wiki** are its Pro layout
+> the model rows, **All models**, **Model lists** and **Test on my knowledge** are its Pro layout
 > ([§16 → AI model & keys](#ai-model--keys--your-keys-your-model-what-it-costs)).
 
 For most of its life The Curator ran exactly **two** models — one per provider, both the cheapest tier. That kept adding a large library affordable, and it is still what you get if you never touch anything. But it also meant that if you wanted more capability out of a big wiki, and were willing to pay for it on your own key, there was no way to ask.
 
-Now there is. A list of **hand-measured models** is on offer across all three providers, and it grows as more are measured — the live list is the one in Settings, so this guide doesn't print a running total. Every model on it was measured by hand against The Curator's real add prompt before being offered, and **every one of them can build your wiki**. On top of that hand-measured list, an OpenRouter key can fetch a much larger **chat-only** list from OpenRouter's own catalogue; the third provider plays by slightly different rules — see [OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) below.
+Now there is. A list of **hand-measured models** is on offer across all three providers, and it grows as more are measured — the live list is the one in Settings, so this guide doesn't print a running total. Every model on it was measured by hand against The Curator's real add prompt before being offered, and **every one of them can build your knowledge**. On top of that hand-measured list, an OpenRouter key can fetch a much larger **chat-only** list from OpenRouter's own catalogue; the third provider plays by slightly different rules — see [OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh) below.
 
 > **The defaults are `gemini-3.5-flash-lite` and `claude-haiku-4-5`.** The default moves only when it is retired. On 7 Nov 2026 Google stopped serving `gemini-2.5-flash-lite` and `gemini-2.5-flash` to new API keys (both answer "no longer available to new users"), so on a new key the old 2.5 default was silently answered by Flash Lite 3.1, at 3.1's price, while the app still named 2.5. The Gemini default is now Flash Lite 3.5. **What existing users see:** if you had picked a 2.5 model, your pick moves to Flash Lite 3.5 and a one-time note says so and gives both prices (Flash Lite 2.5 → 3.5: $0.10 / $0.40 → $0.30 / $2.50; Flash 2.5 → Flash Lite 3.5: the same $0.30 / $2.50). If you never picked a model and have a Gemini key, you see one note saying the default changed, with both prices. Nothing moves silently. (On Anthropic the default is not the cheapest model that can build: `claude-haiku-5-5` is.)
 >
 > **With an Anthropic key, the model card recommends Haiku 5.5 for add**, with its reason in one line and a Use it button. It is a recommendation from one measurement (below), not a hidden choice: every model stays in the list.
 >
-> **The one exception: a retired Anthropic model.** On 8 October 2026 The Curator started offering only the current Anthropic generation and the one before it — Haiku 5.5 and 4.5, Sonnet 5.5 and 5, Opus 5.5 and 5. If the model building your wiki, or the one your Ask remembered, was an older one (Sonnet 4.6 or 4.5, Opus 4.8 or 4.5), it was moved **forward** to the same family's newest model — Sonnet 5.5 or Opus 5.5 — never down to the default, and a note at the top of the app says what changed until you dismiss it.
+> **The one exception: a retired Anthropic model.** On 8 October 2026 The Curator started offering only the current Anthropic generation and the one before it — Haiku 5.5 and 4.5, Sonnet 5.5 and 5, Opus 5.5 and 5. If the model building your knowledge, or the one your Ask remembered, was an older one (Sonnet 4.6 or 4.5, Opus 4.8 or 4.5), it was moved **forward** to the same family's newest model — Sonnet 5.5 or Opus 5.5 — never down to the default, and a note at the top of the app says what changed until you dismiss it.
 
 ### AI jobs and the one model *(v3.67.0)*
 
@@ -9236,13 +9236,13 @@ That asymmetry is the whole design. A bad answer is prose you can see and re-ask
 | **How long it lasts** | Durable — saved on this computer, survives restarts | Sticky in this browser until you change it |
 | **If it goes wrong** | Pages written wrong, permanently | One answer, re-askable |
 
-**The build job is one setting, not three — deliberately.** You cannot give add one model and Health another. Health scans read the same wiki add wrote, in the same shapes, and ask the same kind of judgement of it. Splitting them would double the decisions and the prices you have to reason about, and let your wiki be built and maintained by two models that disagree about it. It is also not a convention that could quietly drift: the parts of the app that build your wiki are written so a per-feature model override is not merely unused — it cannot be expressed, because there is no argument to carry it.
+**The build job is one setting, not three — deliberately.** You cannot give add one model and Health another. Health scans read the same wiki add wrote, in the same shapes, and ask the same kind of judgement of it. Splitting them would double the decisions and the prices you have to reason about, and let your wiki be built and maintained by two models that disagree about it. It is also not a convention that could quietly drift: the parts of the app that build your knowledge are written so a per-feature model override is not merely unused — it cannot be expressed, because there is no argument to carry it.
 
 **And the two jobs cannot leak into each other.** Picking an expensive model for one hard question must not quietly change what your next add costs, and it doesn't: the composer choice is attached to a single Ask request and stored in your browser. It never touches the server-side build choice.
 
 **The build lane is one setting, not three — and that is deliberate.** You cannot give add one model and Health another, because there is nothing sensible to gain from it and a great deal to lose. Health scans read the same wiki that add wrote, in the same shapes, and ask the same kind of judgement of it — the work of noticing that two pages describe one thing is the same work as deciding they were two things in the first place. Splitting them would double the number of decisions you have to make, double the number of prices you have to reason about, and let your wiki be built and maintained by two models that disagree about it. So there is one choice, it is the one you already made when you picked a provider's model, and it covers the whole build lane.
 
-It is also not a convention that could quietly drift. The parts of the app that build your wiki are written so that a per-model override there is not merely unused — it cannot be expressed at all, because there is no argument to pass it through. Health cannot end up on a different model from add unless someone first adds parameters that do not exist there today.
+It is also not a convention that could quietly drift. The parts of the app that build your knowledge are written so that a per-model override there is not merely unused — it cannot be expressed at all, because there is no argument to pass it through. Health cannot end up on a different model from add unless someone first adds parameters that do not exist there today.
 
 The split between the two lanes is about money and reversibility. Add is by far the biggest consumer of tokens — a batch of PDFs on Opus is a genuinely different bill from the same batch on Flash Lite. Ask is cheap and reversible: one question, one answer, and you can ask it again on another model to compare. So trying an expensive model on a single Ask must not quietly change what your next add costs, and it doesn't — the composer choice never touches the Settings choice.
 
@@ -9281,7 +9281,7 @@ Beside the model name on each answer, you'll often see a small cost figure too �
 
 ### Picking, pinning, and following the default
 
-Settings opens with a plain statement of **which model is building your wiki right now** — its provider, its model, who measured it, and, crucially, **why it is the one running**. That last part is the question the old per-provider arrangement could never answer. There are four possible reasons, and they are genuinely different situations:
+Settings opens with a plain statement of **which model is building your knowledge right now** — its provider, its model, who measured it, and, crucially, **why it is the one running**. That last part is the question the old per-provider arrangement could never answer. There are four possible reasons, and they are genuinely different situations:
 
 | Why this model is running | What it means | What to do |
 |---|---|---|
@@ -9356,7 +9356,7 @@ The labelling was overhauled to stop a long list reading as a wall of warnings. 
 | Chip state | What it claims | What it does **not** claim |
 |---|---|---|
 | **Measured by The Curator** | We ran this model against the real add prompt ourselves. | — |
-| **Measured on your wiki** | *You* ran it, on your own pages, and it came back clean. Deliberately kept as a separate claim from ours. | That we endorse it. Your evidence and our evidence are different things and stay apart. |
+| **Measured on your knowledge** | *You* ran it, on your own pages, and it came back clean. Deliberately kept as a separate claim from ours. | That we endorse it. Your evidence and our evidence are different things and stay apart. |
 | **Not measured** | Nobody has run it here. | **That it is bad.** Unmeasured is unmeasured. Most of the catalogue sits here simply because nobody has tested two hundred models. |
 
 **Other things a row can carry:**
@@ -9364,13 +9364,13 @@ The labelling was overhauled to stop a long list reading as a wall of warnings. 
 | Marker | Meaning |
 |---|---|
 | **provider chip** | Which provider the row belongs to — needed now that the build list is one cross-provider list. |
-| **builds** | This model **can** build your wiki. In the *All models* table it is a chip under the name and a coloured rule down the left edge of the row, so you can see the lane without reading across to the last column — which, in a narrow window, scrolls out of view. It says nothing about price: a free model and a $25 one in the same lane look identical. |
-| **building now** | The one model that **is** building your wiki. Same colour, stronger: a thicker rule, a tinted row, and the word changes. There is exactly one of these. |
+| **builds** | This model **can** build your knowledge. In the *All models* table it is a chip under the name and a coloured rule down the left edge of the row, so you can see the lane without reading across to the last column — which, in a narrow window, scrolls out of view. It says nothing about price: a free model and a $25 one in the same lane look identical. |
+| **building now** | The one model that **is** building your knowledge. Same colour, stronger: a thicker rule, a tinted row, and the word changes. There is exactly one of these. |
 | **in use** | This is what is actually running right now. |
 | **your choice** | You picked this one, so an update won't move you off it. |
 | **cheapest** | The least expensive model available. A reference point for the rows near it. |
 | **out-performed** | Another model at **exactly the same price** measured better on every axis tested. Pick the sibling named instead — you pay the same either way. |
-| **failed on your wiki** | You tested it yourself and it did not come back clean. Kept on purpose, so you don't spend the same time re-testing it next month. |
+| **failed on your knowledge** | You tested it yourself and it did not come back clean. Kept on purpose, so you don't spend the same time re-testing it next month. |
 | **price** | Per million tokens in and out, as billed today — or **free**, where a model genuinely costs nothing. A promotional price that is due to rise says so. |
 
 Below the markers, each row carries **one plain line** rather than a paragraph — at most three clauses, in a fixed order: **the reason for any warning first**, then roughly how many wiki pages the model plans from one source, then how fast it answered when measured. A clause whose measurement is missing is simply left out; it is never printed as a zero. The full measured note is still there in its entirety, one click away on the row — **except the warning reason, which never hides behind that click**, because a warning behind a click is not a warning.
@@ -9381,7 +9381,7 @@ Below the markers, each row carries **one plain line** rather than a paragraph �
 
 **Settings and the Ask composer deliberately show different amounts.** Settings is a screen you open to manage models and can afford a fuller row; the composer is a menu you open mid-conversation, so it keeps the warning and the speed and drops the rest. Both use the same words for the same facts, computed once in one place so the two cannot drift apart. That is intentional, not a discrepancy to fix.
 
-![The build-lane model list in Settings › AI model & keys (Pro), opened from 'Change… every model that can build your wiki', on an install with a Gemini and an Anthropic key ('13 measured for the build lane'). Each row has an expand arrow, a display name, the model id in monospace, a provider chip and a 'measured by The Curator' chip, a line with any warning and the pages it plans per source, the price per 1M tokens with the dates the price was checked and the model measured, and a Use this button. The first row, Flash Lite 2.5 (gemini-2.5-flash-lite), is tinted green, marked 'in use' and 'Building your wiki', $0.10 in · $0.40 out, 18-20 pages. Below it Flash Lite 3.1, Flash 2.5, Flash 3.7 and Flash 3.6 (the last two noting the promotional price rises on 1 Jan 2027), Flash 3.5, then Anthropic's Haiku 4.5, Sonnet 5, Sonnet 4.6, Sonnet 4.5, Opus 5, Opus 4.8 and Opus 4.5 (with an 'out-performed' badge); rows with a caveat lead with a small warning triangle.](images/curator-model-picker.png)
+![The build-lane model list in Settings › AI model & keys (Pro), opened from 'Change… every model that can build your knowledge', on an install with a Gemini and an Anthropic key ('13 measured for the build lane'). Each row has an expand arrow, a display name, the model id in monospace, a provider chip and a 'measured by The Curator' chip, a line with any warning and the pages it plans per source, the price per 1M tokens with the dates the price was checked and the model measured, and a Use this button. The first row, Flash Lite 2.5 (gemini-2.5-flash-lite), is tinted green, marked 'in use' and 'Building your wiki', $0.10 in · $0.40 out, 18-20 pages. Below it Flash Lite 3.1, Flash 2.5, Flash 3.7 and Flash 3.6 (the last two noting the promotional price rises on 1 Jan 2027), Flash 3.5, then Anthropic's Haiku 4.5, Sonnet 5, Sonnet 4.6, Sonnet 4.5, Opus 5, Opus 4.8 and Opus 4.5 (with an 'out-performed' badge); rows with a caveat lead with a small warning triangle.](images/curator-model-picker.png)
 
 *Part of the build list, on an install with a Gemini and an Anthropic key. Each row's warning leads the plain line rather than hiding behind the expand arrow, and the price is always stated with the date it was checked. The Ask section below the list is the other half of the two-lane split described above. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
 
@@ -9407,14 +9407,14 @@ The measurement is nine runs, and on the slowest models a single run has taken o
 - **A run that fails says what the provider said.** A wrong key, a rate limit, a model the router has withdrawn — these used to be one word, *FAILED*. The panel now carries the provider's own message, and a button to pick a model that has already been measured, because a model failing its probe is usually the moment to stop.
 - **A run the server gives up on says so, and says what was recorded.** The probe stops itself when a model burns its whole output budget on hidden reasoning several times over, or when the provider rate-limits it. Those are different findings and they are not described the same way: a rate limit is a fact about the queue and **nothing is recorded against the model**, while a budget burn is an observation about the model on your wiki and is kept.
 - **Stop still stops it**, unchanged. A cancelled run is never stored — it measured nothing, and writing a stub over a real earlier result would lose evidence you paid for.
-- **It says when it has finished.** The panel used to simply vanish when the ninth run landed: nothing announced the end, and the only evidence was a lane cell changing somewhere in a two-hundred-row table. It now ends on a plain sentence — *"Done — no defect found in 9 runs. This model can now build your wiki."*, with the **Use for building** button right there, or *"Done — N of 9 runs failed; it stays chat-only."* with the reason under it — and stays on screen until you close it. The measured detail (counts, planned pages, speed, cost) is unchanged and sits directly above it. A rate-limited run says *"Done — nothing was measured"*, because that is a fact about the queue and not about the model.
+- **It says when it has finished.** The panel used to simply vanish when the ninth run landed: nothing announced the end, and the only evidence was a lane cell changing somewhere in a two-hundred-row table. It now ends on a plain sentence — *"Done — no defect found in 9 runs. This model can now build your knowledge."*, with the **Use for building** button right there, or *"Done — N of 9 runs failed; it stays chat-only."* with the reason under it — and stays on screen until you close it. The measured detail (counts, planned pages, speed, cost) is unchanged and sits directly above it. A rate-limited run says *"Done — nothing was measured"*, because that is a fact about the queue and not about the model.
 - **Nothing you have open closes itself while it runs.** Each progress update repaints the screen, which used to shut every ⓘ explanation and every expanded row you had opened. Whatever you open stays open.
 
 ### Why some models are flagged
 
 Two examples, because the principle matters more than the specifics:
 
-**`gemini-3.5-flash-lite` builds your wiki again, and is the Gemini default (7 Nov 2026).** In Aug 2026, 2 of 9 live runs against the real add prompt returned structured data that nothing could repair, so it was offered for Ask only. On 7 Nov 2026 it completed 12 of 12 real adds with no such failure. That narrows the finding but does not disprove it, so a rare failed add is possible. The model it was compared against then, `gemini-2.5-flash`, is no longer served to new keys.
+**`gemini-3.5-flash-lite` builds your knowledge again, and is the Gemini default (7 Nov 2026).** In Aug 2026, 2 of 9 live runs against the real add prompt returned structured data that nothing could repair, so it was offered for Ask only. On 7 Nov 2026 it completed 12 of 12 real adds with no such failure. That narrows the finding but does not disprove it, so a rare failed add is possible. The model it was compared against then, `gemini-2.5-flash`, is no longer served to new keys.
 
 **`claude-haiku-5-5` carries its price rule on the row.** It is the cheapest Anthropic model, but its rates are five times higher on any call whose prompt is over 100,000 tokens — and the first call of adding a source into a large wiki is exactly that. The row says so unfolded, beside the price, and the app charges and estimates such calls at the higher rate.
 
@@ -9424,20 +9424,20 @@ Two examples, because the principle matters more than the specifics:
 
 **OpenRouter is an aggregator**, not a vendor: one key, one account, and models from many different companies behind it. That is genuinely useful — it is the cheapest route into this app, and one of the models it reaches is free — and it is why it plays by slightly different rules from the other two.
 
-**How many models that actually means here depends on the lane, and the gap is enormous.** A set of OpenRouter routes has been measured against The Curator's real add prompt, and only a measured model may **build your wiki** — either measured by us, or [measured by you against your own wiki](#test-a-model-on-your-own-wiki). For **Ask**, the app fetches OpenRouter's own live catalogue on demand and offers everything that survives a set of structural checks. On one measured refresh (28 August 2026) that turned 387 models listed by OpenRouter into **189 added here**, taking the picker from 3 models to 192.
+**How many models that actually means here depends on the lane, and the gap is enormous.** A set of OpenRouter routes has been measured against The Curator's real add prompt, and only a measured model may **build your knowledge** — either measured by us, or [measured by you against your own wiki](#test-a-model-on-your-own-wiki). For **Ask**, the app fetches OpenRouter's own live catalogue on demand and offers everything that survives a set of structural checks. On one measured refresh (28 August 2026) that turned 387 models listed by OpenRouter into **189 added here**, taking the picker from 3 models to 192.
 
 Those figures are a measurement, not a promise, and this guide will not print a standing number: OpenRouter's catalogue moved by **seven records inside five hours** on the day this was written. What is stable is the *method* — see [Refreshing the model list](#refreshing-the-model-list) below — and the split it produces: **OpenRouter tells us what a model costs; only we can measure whether it does our job.**
 
-**Read this first: OpenRouter can now build your wiki — but saving its key does not switch you over to it.**
+**Read this first: OpenRouter can now build your knowledge — but saving its key does not switch you over to it.**
 
 Add, Health scans and Compile all run on models measured against The Curator's real add prompt, and **several OpenRouter routes have been measured that way** (see [The measured models](#the-measured-models-and-which-to-pick) below). Since v3.16.0 you can also [measure one yourself, against your own wiki](#test-a-model-on-your-own-wiki). So:
 
 - OpenRouter is available for **Ask**, as before.
 - It is now **also** available for add, Health and Compile.
-- **Saving an OpenRouter key does not change what builds your wiki** — the same rule as Gemini and Anthropic since v3.45.0. Connecting a provider connects it; choosing a build model is what moves the lane.
-- To build with it, pick one of its models under *What builds your wiki*.
+- **Saving an OpenRouter key does not change what builds your knowledge** — the same rule as Gemini and Anthropic since v3.45.0. Connecting a provider connects it; choosing a build model is what moves the lane.
+- To build with it, pick one of its models under *What builds your knowledge*.
 
-**The practical consequence, stated plainly:** if you have a Gemini or Anthropic key that has been building your wiki, and you save an OpenRouter key to try a model in Ask, **your next add is still built by exactly what built the last one**. Before v3.45.0 it was not — it silently moved to `upstage/solar-pro4`, a different model from a different vendor at a different price. If you *want* OpenRouter to build, choose one of its models deliberately; the model named under *What builds your wiki* is always the truth.
+**The practical consequence, stated plainly:** if you have a Gemini or Anthropic key that has been building your knowledge, and you save an OpenRouter key to try a model in Ask, **your next add is still built by exactly what built the last one**. Before v3.45.0 it was not — it silently moved to `upstage/solar-pro4`, a different model from a different vendor at a different price. If you *want* OpenRouter to build, choose one of its models deliberately; the model named under *What builds your knowledge* is always the truth.
 
 If OpenRouter is your **only** key, you can now run the whole app on it, which was not true before.
 
@@ -9500,7 +9500,7 @@ So the build lane admits only what has been measured, and the Ask lane admits wh
 The obvious idea — probe the model, and let it in if the probe passes — was rejected in the previous release, and one of the four reasons turned out to be about a **brand-new install** rather than about testing as such. The other three still hold, and they are why testing works the way it does.
 
 - **A model's published capabilities say it *accepts* structured output. They cannot say the output *parses*.** *Still true, and it is why a test has to exist at all.* The Curator's own list is the proof: one Gemini model advertises structured output, honours the request, and in 2 of 9 real runs returned data that neither the parser nor the repair pass could fix. Worse, one OpenRouter model measured during this work clears **every** structural check, is genuinely fast, and returned unusable data in **9 of 9** runs.
-- **A test on a fresh install would be a toy test — but that is about the *prompt*, not about testing.** A real add prompt is about **341,000 characters**, and only about **3,500** of that is The Curator's own scaffolding. The rest is *your* material: your wiki index, your page list, and your own source document. A brand-new install has none of it. **But if you want to build your wiki with a different model, you already have a wiki** — so your own index *is* the realistic prompt. That is exactly what a test uses, and if a domain is too thin to produce one, the app **refuses to test** rather than measuring something meaningless.
+- **A test on a fresh install would be a toy test — but that is about the *prompt*, not about testing.** A real add prompt is about **341,000 characters**, and only about **3,500** of that is The Curator's own scaffolding. The rest is *your* material: your wiki index, your page list, and your own source document. A brand-new install has none of it. **But if you want to build your knowledge with a different model, you already have a wiki** — so your own index *is* the realistic prompt. That is exactly what a test uses, and if a domain is too thin to produce one, the app **refuses to test** rather than measuring something meaningless.
 - **One run cannot see a 2-in-9 problem.** *Still true.* At that rate a single test passes a broken model about **78%** of the time. That is why **nine runs is the minimum** to promote one. Fewer runs are measured and reported honestly, with the run count — they simply do not promote anything.
 - **And some of what's recorded is comparative.** *Still true, and it is the strictest rule the test obeys.* "A model at the same price measured better on every axis" is a statement about a *relationship*, which no single model's test can produce. So the test reports **facts and never a verdict**: *"9 of 9 clean, median 25 pages, 41 s average, $0.005 spent."* It does not rank models, does not recommend one, and does not write the little description you see on a row.
 
@@ -10391,7 +10391,7 @@ You are on Gemini's free tier and have hit a daily/per-minute quota — see [§1
 
 The Curator is **free software**. The only thing that costs money is the AI provider you call for the features that actually invoke an LLM. There are three providers you can plug in — Gemini, Claude, or OpenRouter — and a clear split between which features use tokens and which don't.
 
-The cost figures throughout this section are for **Gemini and Claude**, the two providers these numbers were originally measured across, and add is where nearly all the money goes. **OpenRouter can now build your wiki too**, and its pinned default is cheaper than either column here — roughly a third of the cheapest Gemini option on input. All three of its models sit below the cheap end of this section's range, and one of them is free, so treating these figures as an upper bound for OpenRouter is safe. Its own caveats — a daily request cap and shared-pool availability on free models, and what happens when an account goes into arrears — are in [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh).
+The cost figures throughout this section are for **Gemini and Claude**, the two providers these numbers were originally measured across, and add is where nearly all the money goes. **OpenRouter can now build your knowledge too**, and its pinned default is cheaper than either column here — roughly a third of the cheapest Gemini option on input. All three of its models sit below the cheap end of this section's range, and one of them is free, so treating these figures as an upper bound for OpenRouter is safe. Its own caveats — a daily request cap and shared-pool availability on free models, and what happens when an account goes into arrears — are in [§16b → OpenRouter](#openrouter--one-key-two-lanes-and-a-model-list-you-refresh).
 
 ### Which features use tokens
 

@@ -1079,7 +1079,7 @@ section('\u00a710  MODEL_GONE IN INGEST — headed and actionable, not the red w
 // ══════════════════════════════════════════════════════════════════════════
 section('§11  THE PROBE PANEL — "Run 0 of 9" was the screenshot');
 // ══════════════════════════════════════════════════════════════════════════
-// The maintainer pressed Test on my wiki and watched a panel reading **Run 0 of
+// The maintainer pressed Test on my knowledge and watched a panel reading **Run 0 of
 // 9** for minutes. The `start` frame has carried `{modelId, domain, runs,
 // promptChars}` since the feature shipped and the client discarded it, so the
 // headline counted runs that had FINISHED — which is zero until the first one

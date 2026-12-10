@@ -438,7 +438,7 @@ const stubState = {
   modelPickerOpen: {},
   // Which "Chat only" LANE FOLDS are expanded, by provider id. It was missing,
   // and its absence was a live defect rather than a test gap: the fold is where
-  // every "Test on my wiki" button lives, so a press re-rendered the section,
+  // every "Test on my knowledge" button lives, so a press re-rendered the section,
   // the fold snapped shut, and the confirm panel the press exists to produce
   // landed inside a collapsed disclosure. See §45.
   modelLaneOpen: {},
@@ -4929,7 +4929,7 @@ section('§39  A LOCALLY-QUALIFIED model states ONE lane — and it is the build
     okContains(qBlock, MEASUREMENT_CHIPS.user.label,
       '…and is badged in the build list as the USER\'s measurement, never as ours');
   }
-  okOmits(li, 'data-qualify-model=', 'it is not offered a "Test on my wiki" button it has already passed');
+  okOmits(li, 'data-qualify-model=', 'it is not offered a "Test on my knowledge" button it has already passed');
   okOmits(li2, 'data-qualify-model=', '…nor is the unpinned one');
 
   // ── THE TWO PROVENANCES STAY DISTINCT ─────────────────────────────────
@@ -6980,7 +6980,7 @@ section('§45  THE LANE FOLD SURVIVES A REPAINT — a confirm inside a collapsed
 // ═════════════════════════════════════════════════════════════════════════
 // MEASURED IN A BROWSER on an isolated instance at 1280x900 with a synced
 // OpenRouter catalogue (193 chat-only models, so the fold renders). Every
-// "Test on my wiki" button lives inside that fold. Pressing one re-rendered
+// "Test on my knowledge" button lives inside that fold. Pressing one re-rendered
 // the section; the fold carried no `open` attribute and therefore snapped shut
 // around the row it had just been pressed in. Result: `#main.scrollHeight`
 // collapsed 15,471 -> 3,734, `scrollTop` was clamped 4,691 -> 2,880, and the
@@ -7218,7 +7218,7 @@ section('§48  Three claims the picker was making that were not true');
 
     const withBtn = renderModelPicker(rowFor('openrouter'), KEYS(), true, false);
     ok(withBtn.includes('model-qualify-btn'),
-      'an unmeasured OpenRouter row offers the "test it on my wiki" button');
+      'an unmeasured OpenRouter row offers the "test it on my knowledge" button');
 
     // THE PROOF THAT IT IS A LOOKUP: flip the table entry and the button goes.
     // A hardcoded `c.provider === 'openrouter'` would be unmoved by this.

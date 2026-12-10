@@ -676,7 +676,7 @@ The same write pipeline used by The Curator app's in-app **Save to wiki** button
 
 - **Dry-run mode**: pass `dry_run: true` to preview what *would* be written without touching disk. Claude knows to use this for cautious confirmations before committing.
 - **Hard caps**: 50 KB per page, max 10 pages per call. A confused or malicious model can't trash the wiki in one tool call.
-- **Idempotency**: same conversation + same title + same date → same slug → second call is refused with a clear message ("Already compiled to X").
+- **Idempotency**: same conversation + same title + same date → same slug → second call is refused with a clear message ("Already saved to X").
 - **Default domain**: in The Curator's **Settings › Agents › Default domain for writes**, you can set a default domain for MCP writes. When you say "my wiki" without specifying which one, Claude uses that. Without a default, Claude must call `list_domains` first and confirm with you.
 - **Audit log**: every MCP write is recorded to `domains/<d>/.mcp-write-log.jsonl` (local-only, never backed up to GitHub) — your private record of what happened, when, and by which tool.
 - **Link grounding (v2.5.5+)**: see below.

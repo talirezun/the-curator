@@ -714,7 +714,7 @@ section('§5b. POST /api-keys/model — a chat-only model cannot be pinned as th
       ok(/your own wiki|on my wiki|measure it/i.test(bad.body.error),
         'an OpenRouter refusal names the WAY OUT (measure it on your own wiki), so it is not a dead end');
     }
-    ok(/still choose this one per-conversation in chat|in chat/i.test(bad.body.error || ''),
+    ok(/for a conversation in Ask|in Ask/i.test(bad.body.error || ''),
       'the refusal also says the model is still usable in CHAT — the lane is a restriction on one job, not a ban');
     ok((bad.body.error || '').includes(chatOnly.id),
       'the refusal NAMES the refused model — safe to echo here because this branch is reached only AFTER isOfferableModel confirmed the string is one of OUR catalogue ids, so it is our own literal, not the caller\'s');

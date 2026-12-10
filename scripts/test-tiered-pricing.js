@@ -291,7 +291,7 @@ section('§6 migration — forward to the same family\'s newest model, told once
   mem.set(LS_CHAT_MODEL, 'claude-sonnet-4-6');
   const moved = migrateStoredChatModel('claude-sonnet-4-6', retired, storage);
   ok(moved === 'claude-sonnet-5-5' && mem.get(LS_CHAT_MODEL) === 'claude-sonnet-5-5', '★ BROWSER: a remembered Sonnet 4.6 chat pick moves to Sonnet 5.5 in localStorage');
-  ok(pendingRetirementNotes(storage).length === 1 && /Your chat model moved from Sonnet 4\.6 to Sonnet 5\.5/.test(pendingRetirementNotes(storage)[0].text), 'one chat note, in words');
+  ok(pendingRetirementNotes(storage).length === 1 && /Your Ask model moved from Sonnet 4\.6 to Sonnet 5\.5/.test(pendingRetirementNotes(storage)[0].text), 'one chat note, in words');
   migrateStoredChatModel('claude-sonnet-5-5', retired, storage);
   ok(pendingRetirementNotes(storage).length === 1, 'a pick that is not retired adds nothing (shown once)');
   ok(migrateChatModelId('gemini-3.5-flash-lite', retired).note === null, 'a current (not retired) pick is left alone');

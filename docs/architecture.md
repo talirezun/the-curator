@@ -2593,7 +2593,7 @@ naming the shared file. A surface never changes readiness: the setup check still
 for a real separate setup the app cannot check (`gemini-jetbrains`: Gemini Code Assist in JetBrains
 keeps its own `mcp.json`). The two other "two-setup" cases the research named turned out not to be
 (Cursor's `grok` terminal reads `~/.cursor/mcp.json`; the Windsurf plugin's Cascade reads the Devin
-file), so they are surfaces. The labels are the owner's D7 names (Codex · Claude app (Ask) · Devin
+file), so they are surfaces. The labels are the owner's D7 names (Codex · Claude app (chat) · Devin
 Desktop (Windsurf) · GitHub Copilot); the ids, and so every saved name, are unchanged, and
 `harness-names.js` (and the tray's copy) keep every old label as a lookup key. `appNameFor(id)` is
 the app a quit sentence names ("the Claude app"). `harness-detect.js detectSurfaces()` reads those

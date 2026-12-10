@@ -113,55 +113,55 @@
     "provider": "anthropic",
     "successor": "claude-sonnet-5-5",
     "retiredOn": "2026-10-08",
-    "chatNote": "Your chat model moved from Sonnet 4.6 to Sonnet 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Sonnet 4.6 was retired and you were moved to the same family's newest model."
+    "chatNote": "Your Ask model moved from Sonnet 4.6 to Sonnet 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Sonnet 4.6 was retired and you were moved to the same family's newest model."
    },
    "claude-sonnet-4-5": {
     "provider": "anthropic",
     "successor": "claude-sonnet-5-5",
     "retiredOn": "2026-10-08",
-    "chatNote": "Your chat model moved from Sonnet 4.5 to Sonnet 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Sonnet 4.5 was retired and you were moved to the same family's newest model."
+    "chatNote": "Your Ask model moved from Sonnet 4.5 to Sonnet 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Sonnet 4.5 was retired and you were moved to the same family's newest model."
    },
    "claude-opus-4-8": {
     "provider": "anthropic",
     "successor": "claude-opus-5-5",
     "retiredOn": "2026-10-08",
-    "chatNote": "Your chat model moved from Opus 4.8 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.8 was retired and you were moved to the same family's newest model."
+    "chatNote": "Your Ask model moved from Opus 4.8 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.8 was retired and you were moved to the same family's newest model."
    },
    "claude-opus-4-7": {
     "provider": "anthropic",
     "successor": "claude-opus-5-5",
     "retiredOn": "2026-10-08",
-    "chatNote": "Your chat model moved from Opus 4.7 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.7 was retired and you were moved to the same family's newest model."
+    "chatNote": "Your Ask model moved from Opus 4.7 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.7 was retired and you were moved to the same family's newest model."
    },
    "claude-opus-4-6": {
     "provider": "anthropic",
     "successor": "claude-opus-5-5",
     "retiredOn": "2026-10-08",
-    "chatNote": "Your chat model moved from Opus 4.6 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.6 was retired and you were moved to the same family's newest model."
+    "chatNote": "Your Ask model moved from Opus 4.6 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.6 was retired and you were moved to the same family's newest model."
    },
    "claude-opus-4-5": {
     "provider": "anthropic",
     "successor": "claude-opus-5-5",
     "retiredOn": "2026-10-08",
-    "chatNote": "Your chat model moved from Opus 4.5 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.5 was retired and you were moved to the same family's newest model."
+    "chatNote": "Your Ask model moved from Opus 4.5 to Opus 5.5: The Curator now offers only the current Anthropic generation and the one before it, so Opus 4.5 was retired and you were moved to the same family's newest model."
    },
    "gemini-2.5-flash-lite": {
     "provider": "gemini",
     "successor": "gemini-3.5-flash-lite",
     "retiredOn": "2026-11-07",
-    "chatNote": "Your chat model moved from Flash Lite 2.5 to Flash Lite 3.5. Google no longer serves Flash Lite 2.5 to new API keys. Flash Lite 3.5, the Gemini default, costs more: $0.30 in and $2.50 out per million tokens, against $0.10 and $0.40."
+    "chatNote": "Your Ask model moved from Flash Lite 2.5 to Flash Lite 3.5. Google no longer serves Flash Lite 2.5 to new API keys. Flash Lite 3.5, the Gemini default, costs more: $0.30 in and $2.50 out per million tokens, against $0.10 and $0.40."
    },
    "gemini-2.5-flash": {
     "provider": "gemini",
     "successor": "gemini-3.5-flash-lite",
     "retiredOn": "2026-11-07",
-    "chatNote": "Your chat model moved from Flash 2.5 to Flash Lite 3.5. Google no longer serves Flash 2.5 to new API keys. Flash Lite 3.5, the Gemini default, costs the same, $0.30 in and $2.50 out per million tokens. Flash 3.7 is the newer full Flash model, at $0.75 and $3.75 until 2026-12-31, then $1.50 and $7.50."
+    "chatNote": "Your Ask model moved from Flash 2.5 to Flash Lite 3.5. Google no longer serves Flash 2.5 to new API keys. Flash Lite 3.5, the Gemini default, costs the same, $0.30 in and $2.50 out per million tokens. Flash 3.7 is the newer full Flash model, at $0.75 and $3.75 until 2026-12-31, then $1.50 and $7.50."
    },
    "ibm-granite/granite-4.0-h-micro": {
     "provider": "openrouter",
     "successor": "upstage/solar-pro4",
     "retiredOn": "2026-11-07",
-    "chatNote": "Your chat model moved from Granite 4.0 H Micro to Solar Pro 4. OpenRouter no longer serves Granite 4.0 H Micro. Solar Pro 4 is the OpenRouter default, and it costs more: Granite was $0.017 in and $0.112 out per million tokens."
+    "chatNote": "Your Ask model moved from Granite 4.0 H Micro to Solar Pro 4. OpenRouter no longer serves Granite 4.0 H Micro. Solar Pro 4 is the OpenRouter default, and it costs more: Granite was $0.017 in and $0.112 out per million tokens."
    }
   },
   "offerable": {

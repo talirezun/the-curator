@@ -71,6 +71,9 @@ export const RETIRED = [
   ['Chat (Ask)', /\bChat\b(?! apps?\b)|\b[Cc]hats\b|\bthis chat\b/, 'Pick another project in Chat, or create it in Context.'],
   ['Compile (Save to wiki)', /\bCompile\b(?! to wiki)|\bcompiled? (into|to) (the|your) (wiki|domain)\b/, 'Compile into your personal domain.'],
   ['Constellation', /\bConstellation\b/, 'the Constellation map'],
+  ['your wiki', /\byour wiki\b/i, 'Your wiki is up to date.'],
+  ['chat (Ask)', /\bchat model\b|\bin chat\b/, 'Pick it in chat.'],
+  ['Already compiled', /\bAlready compiled\b/i, 'Already compiled to a page.'],
   ['knowledge graph', /\bknowledge graph\b|\bgraph view\b/i, 'your knowledge graph'],
   ['raw source files', /\braw source files?\b/i, 'Raw source files stay here.'],
   ['Memory / working state (as a name)', /\bagent memory\b|\bThe Curator['’]s memory\b/i, 'agent memory'],
@@ -232,11 +235,11 @@ if (isMain) {
   const files = serverFiles();
   ok(files.length > 100 && files.includes('src/routes/sync.js') && files.includes('mcp/tools/working-state.js') && files.includes('desktop/main.js'), `scans ${files.length} server files`);
   const bad = scanServer();
-  ok(bad.length === 0, `no retired word in a server sentence (${bad.length} found)`, bad.slice(0, 6).map(b => `${b.file}:${b.line} [${b.word}] ${b.text}`).join(' || '));
+  ok(bad.length === 0, `no retired word in a server sentence (${bad.length} found)`, bad.slice(0, 40).map(b => `${b.file}:${b.line} [${b.word}] ${b.text}`).join(' || '));
   const sk = skillFiles();
   ok(sk.length >= 7, `scans ${sk.length} skill files`, sk);
   const sbad = scanSkills();
-  ok(sbad.length === 0, `no retired word in the skills (${sbad.length} found)`, sbad.slice(0, 6).map(b => `${b.file}:${b.line} [${b.word}] ${b.text}`).join(' || '));
+  ok(sbad.length === 0, `no retired word in the skills (${sbad.length} found)`, sbad.slice(0, 40).map(b => `${b.file}:${b.line} [${b.word}] ${b.text}`).join(' || '));
   // v4.15.0 audit 1: an allow entry that excuses nothing is stale (the list can only shrink or be justified)
   const stale = [...ALLOW, ...SKILL_ALLOW].filter(a => !USED.has(a));
   ok(stale.length === 0, `every allow entry still excuses a real sentence (${stale.length} stale)`, stale.map(a => String(a.text) + ' — ' + a.why.slice(0, 50)));

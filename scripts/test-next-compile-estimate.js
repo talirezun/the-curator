@@ -773,7 +773,7 @@ section('7. The gate — cancel spends nothing, and a refusal never opens a dial
   {
     const REFUSED = {
       ok: true, compilable: false,
-      refusal: 'Already compiled to summaries/x.md. Send another message in this conversation to extend it, or delete that file in the wiki to start over.',
+      refusal: 'Already saved to summaries/x.md. Send another message in this conversation to extend it, or delete that file in the domain\'s wiki to start over.',
       provider: null, model: null, conversation: null, domainContext: null, estimate: null, warnings: [],
     };
     const g = buildGateSandbox({ estimateBody: REFUSED, confirms: true });
@@ -787,7 +787,7 @@ section('7. The gate — cancel spends nothing, and a refusal never opens a dial
     const refusedHtml = (g.state.thread[0] && g.state.thread[0].html) || '';
     ok(refusedHtml.includes('chat-compile-refused'),
       'through the SAME .chat-compile-refused surface the SSE path uses — refused is not an error');
-    ok(refusedHtml.includes('Already compiled to summaries/x.md'), 'and it carries the real refusal text');
+    ok(refusedHtml.includes('Already saved to summaries/x.md'), 'and it carries the real refusal text');
   }
 
   // ── AN ESTIMATE FAILURE STILL ASKS ───────────────────────────────────────

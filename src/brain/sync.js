@@ -515,7 +515,7 @@ const TOKEN_REJECTED_ELSEWHERE_MESSAGE =
   'then open Backup and use Replace GitHub token.';
 
 const DISCONNECT_FAILED_MESSAGE =
-  'The Curator couldn\u2019t disconnect this repository. Your wiki files are untouched. Try again; ' +
+  'The Curator couldn\u2019t disconnect this repository. Your knowledge files are untouched. Try again; ' +
   'if it keeps happening, copy the technical detail below and send it to support.';
 
 /**

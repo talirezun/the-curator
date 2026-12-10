@@ -610,7 +610,7 @@ try {
     await delay(400);
     const dr = await words('#reader-root');
     step('A3: Codex’s drawer says “Connected · entry not found” and why, never “Not connected to The Curator”, never “Connect”',
-      /Connected · entry not found/.test(dr) && /its settings file was not found/.test(dr) && !/Not connected to The Curator|don’t name The Curator/.test(dr) && !(await page.evaluate(() => [...document.querySelectorAll('#reader-root button')].some((b) => b.textContent.trim() === 'Connect'))), dr.slice(0, 500));
+      /Connected · entry not found/.test(dr) && /its settings file was not found/.test(dr) && !/Not connected to The Curator|don’t name The Curator/.test(dr) && !(await page.evaluate(() => [...document.querySelectorAll('#reader-root button')].some((b) => b.textContent.trim() === 'Connect'))) && !(await page.evaluate(() => !!document.querySelector('#reader-root [data-prj-act="connect-tool"], #reader-root [data-prj-connect="plan"]'))), dr.slice(0, 500));
     await esc();
     await pressAt('#prj-connect');
     await until('the pick list', () => !!document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'), null, 15000).catch(() => null);
@@ -622,7 +622,7 @@ try {
     await delay(400);
     const cd = await words('#reader-root');
     step('F2: after picking Codex, the Connect drawer says “its settings file was not found” and never offers “Connect”',
-      /its settings file was not found/.test(cd) && !(await page.evaluate(() => [...document.querySelectorAll('#reader-root button')].some((b) => b.textContent.trim() === 'Connect'))) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
+      /its settings file was not found/.test(cd) && !(await page.evaluate(() => [...document.querySelectorAll('#reader-root button')].some((b) => b.textContent.trim() === 'Connect'))) && !(await page.evaluate(() => !!document.querySelector('#reader-root [data-prj-act="connect-tool"], #reader-root [data-prj-connect="plan"]'))) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
     await esc(); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {

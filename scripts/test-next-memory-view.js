@@ -13666,7 +13666,7 @@ try { blockStart();
   ok('★ F10: "claude-code" and "Claude Code" read the SAME in the column',
     whoOf(rowA).startsWith('Claude Code') && whoOf(rowB).startsWith('Claude Code') && !/>claude-code</.test(rowA), whoOf(rowA));
   ok('...the raw spelling is kept, as screen-reader text (no new title= — the tooltip budget)',
-    /visually-hidden"> \(handoffs of “claude-code”\)/.test(whoOf(rowA)) && !/title=/.test(whoOf(rowA)) && !/saved as/.test(whoOf(rowB)));
+    /visually-hidden"> \(written as “claude-code”\)/.test(whoOf(rowA)) && !/title=/.test(whoOf(rowA)) && !/saved as/.test(whoOf(rowB)));
   ok('CONTROL: an older server with no label shows the raw name', /<td class="mem-ws-cell-who">claude-code · opus</.test(
     R31.wsRowHtml({ scope: 'c', machine: 'm', writtenAt: at2, harness: 'claude-code', model: 'opus' }, null, null, null, null)));
 
@@ -13682,13 +13682,13 @@ try { blockStart();
   ok('★ a journal line shows the normalised tool ("Claude Code"), not the raw "claude-code"',
     metas.length === 2 && metas[0].startsWith('Claude Code') && !/^claude-code/.test(metas[0]), JSON.stringify(metas));
   ok('...with the raw spelling as screen-reader text, the Handoffs table\'s pattern',
-    /<span class="visually-hidden"> \(handoffs of “claude-code”\)<\/span> · opus/.test(metas[0]), metas[0]);
+    /<span class="visually-hidden"> \(written as “claude-code”\)<\/span> · opus/.test(metas[0]), metas[0]);
   ok('CONTROL: an entry with no label (an older server) shows its raw name, escaped',
     metas[1] === '&lt;b&gt;raw&lt;/b&gt;', metas[1]);
   const byline = (RJ.handoffReaderContent() || {}).bodyHtml || '';
   ok('★ the handoff byline names the normalised tool, raw kept for screen readers',
     /tx-readout-prov">[^<]*Claude Code · opus/.test(byline) && !/tx-readout-prov">[^<]*claude-code/.test(byline)
-      && /<span class="visually-hidden"> \(handoffs of “claude-code”\)<\/span>/.test(byline), byline.slice(0, 900));
+      && /<span class="visually-hidden"> \(written as “claude-code”\)<\/span>/.test(byline), byline.slice(0, 900));
 } catch (e) { blockCrashed(e); }
 
 // ── PHASE 2: THE RETIRED LIST CANNOT GROW IN SILENCE ─────────────────────

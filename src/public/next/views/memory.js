@@ -6127,7 +6127,7 @@ function handoffReaderContent() {
   const j0Label = j0 && typeof j0.harnessLabel === 'string' && j0.harnessLabel ? j0.harnessLabel : null;
   const j0Raw = j0 && typeof j0.harness === 'string' && j0.harness ? j0.harness : null;
   const who = j0 ? [j0Label || j0Raw, j0.model].filter(Boolean).join(' · ') : '';
-  const whoSr = j0Label && j0Raw && j0Raw.trim() !== j0Label ? '(handoffs of “' + j0Raw + '”)' : '';
+  const whoSr = j0Label && j0Raw && j0Raw.trim() !== j0Label ? '(written as “' + j0Raw + '”)' : '';
   const clock = savedWhen.source === 'filesystem' ? 'file time' : null;
   const live = savedAge && state.ageTickerArmed ? '· updates live' : '';
   const prov = [who, clock, live].filter(Boolean).join(' ');

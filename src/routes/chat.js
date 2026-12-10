@@ -790,7 +790,7 @@ router.put('/:domain/:id/views', async (req, res) => {
     await assertKnownDomain(domain);
     if (!CONVERSATION_ID_RE.test(id)) return res.status(400).json({ error: 'Invalid conversationId' });
     if (await isDomainReadonly(domain)) {
-      return res.status(409).json({ code: 'read-only', error: 'This brain is read-only here, so its conversations are not saved and cannot be saved to the wiki.' });
+      return res.status(409).json({ code: 'read-only', error: 'This brain is read-only here, so its conversations are not saved and views cannot be saved here.' });
     }
     const v = validateViews(req.body);
     if (v.code) return res.status(400).json(v);

@@ -171,7 +171,7 @@ export function decideQuit(status) {
   return {
     action: 'ask',
     reason: 'active-writes',
-    detail: 'A write to your wiki is in progress. Quitting now can lose work you have paid for.',
+    detail: 'A write to your knowledge is in progress. Quitting now can lose work you have paid for.',
     operations,
     // The TRUE total rides alongside the capped list — v3.17.0's rule that a
     // cap must never be reported as a measurement.

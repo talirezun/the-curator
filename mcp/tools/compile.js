@@ -60,7 +60,7 @@ export const compileToWikiDefinition = {
     "HARD DATA: when the content carries prices, budgets, dates, thresholds, results, measurements or technical specifics (endpoints, ports, config defaults, versions, decisions with reasons), put it in a `## Key Facts` section on the summary right after Key Takeaways: one bullet per fact (max 40, no nesting), each figure exactly as stated with unit or currency, what it is, its condition and its period or version, identifiers in backticks; keep page-specific figures on the entity/concept page; never invent or round a figure. " +
     "So when updating an existing page, either omit the prose headings you are not deliberately rewriting, or call get_node first and carry the existing prose forward. Shipping a thin page with the same headings will silently discard the richer existing prose. " +
     "Returns the list of created and updated pages with byte counts so you can show the user what changed. " +
-    "Refuses with a clear message if the EXACT same title + content was already compiled today (the slug is a hash of title+content+date — same inputs map to the same file). Two compiles with the same title but different content on the same day produce different files; an unchanged re-compile is refused. " +
+    "Refuses with a clear message if the EXACT same title + content was already saved to the wiki today (the slug is a hash of title+content+date — same inputs map to the same file). Two compiles with the same title but different content on the same day produce different files; an unchanged re-compile is refused. " +
     "If the user did not specify a domain, call list_domains first OR check the configured default domain. " +
     "Pass dry_run: true on the first call to preview what will be written, present the plan to the user, then call again with dry_run: false to commit. " +
     "" +
@@ -456,7 +456,7 @@ export async function compileToWikiHandler(args, storage) {
   if (existsSync(summaryFullPath) && !dry_run) {
     return {
       ok: false,
-      error: `Already compiled to ${summaryPath}. Same content + title + date detected. Either change the title, extend the conversation with new findings, or delete that file in the wiki to start over.`,
+      error: `Already saved to ${summaryPath}. Same content + title + date detected. Either change the title, extend the conversation with new findings, or delete that file in the wiki to start over.`,
     };
   }
 

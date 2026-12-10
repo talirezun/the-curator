@@ -136,7 +136,7 @@ export async function precheckCompile(domain, conversationId, today = new Date()
   const summaryPath = `summaries/${summarySlug}.md`;
   if (existsSync(path.join(wikiPath(domain), summaryPath))) {
     return {
-      refusal: `Already compiled to ${summaryPath}. Send another message in this conversation to extend it, or delete that file in your wiki to start over.`,
+      refusal: `Already saved to ${summaryPath}. Send another message in this conversation to extend it, or delete that file in the domain's wiki to start over.`,
     };
   }
 

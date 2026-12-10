@@ -3042,7 +3042,7 @@ export function patchSidebar(html, token) {
  *
  * For a view that paints once on entry this is invisible — the user was at
  * the top anyway. For a view that re-renders on ACTION it is the whole
- * defect. Reported against Settings' "Test on my wiki": that panel renders
+ * defect. Reported against Settings' "Test on my knowledge": that panel renders
  * inside an expanded model row a long way down the Providers section and
  * both of its handlers re-render, so pressing the button appeared to eject
  * the user, and pressing Start appeared to eject them again. Note what was
