@@ -8,7 +8,7 @@ export const listDomainsDefinition = {
 
 export async function listDomainsHandler(_args, storage) {
   if (!(await storage.baseExists())) {
-    return `Curator domains folder not found at ${storage.getBase()}. ` +
+    return `The Curator knowledge folder not found at ${storage.getBase()}. ` +
       `The Curator must be installed and have at least one domain created.`;
   }
   const domains = await storage.listDomains();

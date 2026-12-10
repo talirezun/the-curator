@@ -441,7 +441,7 @@ export function thirdPartyNotices({
     `1. MinGit ${pin.version} (Git for Windows, release ${pin.tag})`,
     '',
     '   Where it is:  resources\\git (in the folder The Curator is installed in)',
-    '   What it does: Personal Sync uses it to save your knowledge base to GitHub.',
+    '   What it does: Backup uses it to save your knowledge folder to GitHub.',
     '   Licence:      git itself: GNU General Public License, version 2 (GPL-2.0).',
     '                 Its other components: each one\'s licence is in section 2, the',
     '                 full texts in section 6 (and git\'s in resources\\git\\LICENSE.txt).',

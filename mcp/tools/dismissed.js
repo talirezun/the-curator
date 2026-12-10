@@ -60,7 +60,7 @@ export const getHealthDismissedDefinition = {
   description:
     "List the wiki Health issues the user has previously dismissed (skipped, marked as 'leave alone'). " +
     "Use this when the user asks 'what have I dismissed?', 'show me what I'm ignoring', or to proactively offer un-dismissing an old skip. " +
-    "Records are stored in domains/<d>/wiki/.health-dismissed.jsonl and sync across machines via the existing GitHub sync.",
+    "Records are stored in domains/<d>/wiki/.health-dismissed.jsonl and travel between computers with Backup.",
   inputSchema: {
     type: 'object',
     properties: {

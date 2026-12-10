@@ -331,10 +331,10 @@ async function gitReadWorktreeDiff(args) {
 // GitHub issues. A trailing slash and a pasted GitHub page address
 // (`…/owner/repo/tree/main`) are reduced to the repository.
 const CONNECT_URL_MESSAGE =
-  'That repository address is not one Sync can use. Paste the address of the repository itself, ' +
+  'That repository address is not one Backup can use. Paste the address of the repository itself, ' +
   'such as https://github.com/your-name/your-wiki, with no spaces.';
 const CONNECT_TOKEN_MESSAGE =
-  'That token is not in a shape GitHub issues. Copy the whole token again (it starts with ghp_ or ' +
+  'That GitHub token is not in a shape GitHub issues. Copy the whole token again (it starts with ghp_ or ' +
   'github_pat_), with no spaces, and paste it here.';
 
 /** `{repoUrl, token}` cleaned, or a refusal naming the field. Writes nothing. */
@@ -422,7 +422,7 @@ const NOT_AN_ERROR = Symbol('not-an-error');
 // says only what is known. A branch that can prove nothing changed says so in
 // its own sentence (sync-busy-retry, sync-held-back-collision).
 const SYNC_FAILED_MESSAGE =
-  'Sync couldn\u2019t finish. ' +
+  'Backup couldn\u2019t finish. ' +
   'Try again in a minute; if it keeps happening, copy the technical detail below and send it to support.';
 
 // GIT IS MISSING, in the words of the platform (2026-11-20). The macOS
@@ -432,16 +432,16 @@ const SYNC_FAILED_MESSAGE =
 // damaged and the fix is to reinstall the app; a browser install or a checkout
 // needs Git for Windows (the browser installer provides it).
 const GIT_MISSING_MESSAGE_MAC =
-  'Git is not available to The Curator, so syncing cannot run. ' +
+  'Git is not available to The Curator, so Backup cannot run. ' +
   'On macOS, open Terminal and run `xcode-select --install`, then try again. ' +
   'If git is installed somewhere unusual, launching The Curator from a terminal ' +
   '(`npm start`) will pick up your shell PATH.';
 const GIT_MISSING_MESSAGE_WIN_APP =
-  'The copy of git that comes with The Curator is missing or damaged, so syncing cannot run. ' +
+  'The copy of git that comes with The Curator is missing or damaged, so Backup cannot run. ' +
   'Download the latest Windows installer from https://github.com/talirezun/the-curator/releases ' +
-  'and run it to repair the app, then try again. Reinstalling keeps your notes and settings.';
+  'and run it to repair the app, then try again. Reinstalling keeps your handoffs and settings.';
 const GIT_MISSING_MESSAGE_WIN =
-  'Git is not available to The Curator, so syncing cannot run. ' +
+  'Git is not available to The Curator, so Backup cannot run. ' +
   'Install Git for Windows from https://git-scm.com/downloads/win (or run The Curator’s ' +
   'one-line installer again, which includes git), then restart The Curator and try again.';
 
@@ -510,9 +510,9 @@ const CONNECT_TOKEN_REJECTED_MESSAGE =
 // app.js holds this sentence for its toast; test-sync-token-and-errors.js
 // proves the two are the same text.
 const TOKEN_REJECTED_ELSEWHERE_MESSAGE =
-  'GitHub rejected the token saved for Sync. It has most likely expired or been deleted. ' +
+  'GitHub rejected the token saved for Backup. It has most likely expired or been deleted. ' +
   'Nothing was lost: your changes are still on this computer. Create a new token on GitHub, ' +
-  'then open Sync and use Replace token.';
+  'then open Backup and use Replace token.';
 
 const DISCONNECT_FAILED_MESSAGE =
   'The Curator couldn\u2019t disconnect this repository. Your wiki files are untouched. Try again; ' +
@@ -589,9 +589,9 @@ function classifySyncError(err) {
   // second app window) may genuinely be holding it. Long and specific, and
   // above everything so a SHA or a path in the text cannot route it elsewhere.
   if (msg.includes('index.lock') && (msg.includes('file exists') || msg.includes('unable to create'))) {
-    return { error: 'Sync could not start because git left a lock file behind in this computer’s ' +
-           'sync history (a sync stopped part-way). Nothing was changed. If no other sync is running, delete ' +
-           'the file index.lock inside the .knowledge-git folder, then sync again.', code: 'sync-index-locked' };
+    return { error: 'Backup could not start because git left a lock file behind in this computer’s ' +
+           'backup history (a backup stopped part-way). Nothing was changed. If no other backup is running, delete ' +
+           'the file index.lock inside the .knowledge-git folder, then back up again.', code: 'sync-index-locked' };
   }
   // These two only reach the user if recoverHygieneMergeConflict() (in
   // pull()) declined to auto-resolve — meaning at least one conflicting
@@ -607,13 +607,13 @@ function classifySyncError(err) {
   // unresolved. Both phrases below are long and specific, so they cannot
   // shadow anything in the other direction.
   if (msg.includes('untracked working tree files would be overwritten')) {
-    return { error: 'Pull found local files that would be overwritten by incoming changes, and at least one ' +
-           'doesn\'t look like a routine sync file. Back up your domains folder, then ask for help ' +
-           'before syncing again — this needs a manual look.', code: 'sync-merge-conflict' };
+    return { error: 'Backing up found local files that would be overwritten by incoming changes, and at least one ' +
+           'doesn\'t look like a routine backup file. Back up your knowledge folder, then ask for help ' +
+           'before backing up again — this needs a manual look.', code: 'sync-merge-conflict' };
   }
   if (msg.includes('automatic merge failed') || msg.includes('fix conflicts and then commit')) {
-    return { error: 'Pull hit a real content conflict that couldn\'t be resolved automatically. Back up your ' +
-           'domains folder, then ask for help before syncing again — this needs a manual look.', code: 'sync-merge-conflict' };
+    return { error: 'Backing up hit a real content conflict that couldn\'t be resolved automatically. Back up your ' +
+           'knowledge folder, then ask for help before backing up again — this needs a manual look.', code: 'sync-merge-conflict' };
   }
   // A losing ref compare-and-swap between two concurrent fetches. gitFetch()
   // serialises this process's own fetches and pull() no longer dies on it,
@@ -626,23 +626,23 @@ function classifySyncError(err) {
   // at random. The phrase below is long and specific and cannot shadow in
   // the other direction.
   if (msg.includes('cannot lock ref') || msg.includes('unable to update local ref')) {
-    return { error: 'Another sync check was running at the same time, so this one stopped early. ' +
+    return { error: 'Another backup check was running at the same time, so this one stopped early. ' +
            'Nothing was changed — wait a moment and try again.', code: 'sync-busy-retry' };
   }
   // A credential-shaped file is held back on this computer (stageAll) and an
   // older install pushed a change to the same file. Long and specific, so it
   // cannot shadow anything, and above the auth branch for the same SHA reason.
   if (msg.includes('local changes to the following files would be overwritten')) {
-    return { error: 'Pull stopped because a file you changed here was also changed on GitHub, and that file ' +
-           'is not one Sync sends. Nothing was replaced. Open the Sync page to see which files are ' +
-           'held back, and move the file out of your knowledge folder before syncing again.', code: 'sync-held-back-collision' };
+    return { error: 'Backing up stopped because a file you changed here was also changed on GitHub, and that file ' +
+           'is not one Backup sends. Nothing was replaced. Open the Backup page to see which files are ' +
+           'held back, and move the file out of your knowledge folder before backing up again.', code: 'sync-held-back-collision' };
   }
   // refreshSyncSafety() excludes a nested repository before `git add`, so these
   // only appear if one arrived between that walk and the add.
   if (msg.includes('does not have a commit checked out') ||
       msg.includes('modified content') || msg.includes('untracked content')) {
-    return { error: 'A folder inside your knowledge folder has its own git history, so Sync cannot back it up. ' +
-           'Sync again: The Curator will leave that folder out and name it on the Sync page.', code: 'sync-nested-repo' };
+    return { error: 'A folder inside your knowledge folder has its own git history, so Backup cannot back it up. ' +
+           'Back up again: The Curator will leave that folder out and name it on the Backup page.', code: 'sync-nested-repo' };
   }
   // GIT ITSELF IS MISSING. This MUST stay above the repository-not-found
   // branch below, which tests the bare substring `not found` — so
@@ -695,7 +695,7 @@ function classifySyncError(err) {
       msg.includes('terminal prompts disabled') || msg.includes('authentication failed') ||
       msg.includes('invalid username or token') || authStatus(msg) === 401) {
     return {
-      error: 'GitHub rejected the token saved for Sync. It has most likely expired or been deleted. ' +
+      error: 'GitHub rejected the token saved for Backup. It has most likely expired or been deleted. ' +
              'Nothing was lost: your changes are still on this computer. Create a new token on GitHub ' +
              'and use Replace token on this page.',
       code: 'sync-token-rejected',
@@ -732,7 +732,7 @@ function classifySyncError(err) {
     // connect-specific refusal ('remote-not-empty') before this branch can
     // be reached from that screen; this wording is for the configured
     // screen, where "pull first" is genuinely the next step.
-    return { error: 'GitHub has changes you don\'t have locally. Pull first, then sync again.', code: 'sync-remote-ahead' };
+    return { error: 'GitHub has changes you don\'t have locally. Press Back up now to bring them in, then try again.', code: 'sync-remote-ahead' };
   }
   if (msg.includes('nothing to commit')) {
     return NOT_AN_ERROR;
@@ -1455,7 +1455,7 @@ export async function setAsideForeignSyncRepo({ expectFolder, now = new Date() }
   } catch (err) {
     if (err instanceof SyncBusyError) {
       throw refusal('sync_running',
-        'A sync is running in this app, or the other connection is being set aside already. ' +
+        'A backup is running in this app, or the other connection is being set aside already. ' +
         'Wait for it to finish, then try again. Nothing was moved.', { running: err.running });
     }
     throw err;
@@ -1465,8 +1465,8 @@ export async function setAsideForeignSyncRepo({ expectFolder, now = new Date() }
 async function setAsideForeignSyncRepoNow({ expectFolder, now }) {
   if (isConfigured()) {
     throw refusal('set-aside-connected',
-      'Sync is connected on this computer, so the other connection is not set aside here. ' +
-      'To end two sync histories over one folder, choose Disconnect, then connect again.');
+      'Backup is connected on this computer, so the other connection is not set aside here. ' +
+      'To end two backup histories over one folder, choose Disconnect, then connect again.');
   }
   const candidate = foreignSyncGitDirCandidate();
   if (!candidate) throw refusal('set-aside-nothing', 'There is no other connection beside this knowledge folder.');
@@ -1502,14 +1502,14 @@ async function setAsideForeignSyncRepoNow({ expectFolder, now }) {
     throw refusal('set-aside-not-a-folder', `${shown} is not a plain folder, so The Curator did not move it.`, { folder: shown });
   }
   if (!looksLikeGitDir(candidate)) {
-    throw refusal('set-aside-not-a-connection', `${shown} is not a sync connection, so The Curator did not move it.`, { folder: shown });
+    throw refusal('set-aside-not-a-connection', `${shown} is not a Backup connection, so The Curator did not move it.`, { folder: shown });
   }
   // _setAsideHooks.lockWalkMax: a test seam only (a small cap, so a suite reaches the cut-short refusal).
   const { locks: held, complete, unreadable } = await findGitLocks(candidate, _setAsideHooks.lockWalkMax ? { max: _setAsideHooks.lockWalkMax } : {});
   if (held.length) {
     throw refusal('set-aside-busy',
       `The other connection is in use: git is writing in ${shown} right now (${held[0]}). ` +
-      'If the other copy of The Curator is open, wait for its sync to finish or quit it, then try again. ' +
+      'If the other copy of The Curator is open, wait for its backup to finish or quit it, then try again. ' +
       `If no other copy is running, git left that lock behind: delete ${held[0]} inside ${shown}, then try again.`,
       { folder: shown, locks: held });
   }
@@ -1577,7 +1577,7 @@ async function setAsideForeignSyncRepoNow({ expectFolder, now }) {
   return {
     ok: true, already: false, from: shown, to: tildeShown(target), toName,
     originUrl: originUrl ? sanitize(originUrl) : null,
-    undo: `To undo, rename ${toName} back to ${baseName} (in ${tildeShown(parent)}), with this computer's Sync disconnected.`,
+    undo: `To undo, rename ${toName} back to ${baseName} (in ${tildeShown(parent)}), with this computer's Backup disconnected.`,
   };
 }
 
@@ -2397,19 +2397,19 @@ const WORK_TREE_REAL_KEY = 'curator.workTreeReal';
 // record (the legacy check) there is no folder to go back to, so the only way
 // out named is Disconnect.
 const folderChangedMessage = (recorded) =>
-  'Your knowledge folder is not the one Sync backs up on this computer, so Sync stopped before ' +
-  'sending or receiving anything. Syncing now would remove the other folder\u2019s pages from ' +
-  `GitHub. Nothing was changed. To keep syncing the folder you had, set the knowledge folder back ` +
-  `to it in Settings: ${recorded}. To sync this folder instead, open Sync, choose Disconnect, then ` +
+  'Your knowledge folder is not the one Backup uses on this computer, so Backup stopped before ' +
+  'sending or receiving anything. Backing up now would remove the other folder\u2019s pages from ' +
+  `GitHub. Nothing was changed. To keep backing up the folder you had, set the knowledge folder back ` +
+  `to it in Settings: ${recorded}. To back up this folder instead, open Backup, choose Disconnect, then ` +
   'connect again: connecting shows what it would change before it changes anything.';
 // The setting still names the same path, but it now leads to another folder
 // on disk (a link pointed elsewhere, another drive under the same name).
 const folderMovedMessage = (recordedReal) =>
-  'Your knowledge folder now leads to a different folder on disk than the one Sync backs up on this ' +
-  'computer, so Sync stopped before sending or receiving anything. Syncing now would remove the other ' +
-  'folder\u2019s pages from GitHub. Nothing was changed. To keep syncing the folder you had, point the ' +
-  `knowledge folder back to it, or set it to that folder in Settings: ${recordedReal}. To sync this folder ` +
-  'instead, open Sync, choose Disconnect, then connect again: connecting shows what it would change before ' +
+  'Your knowledge folder now leads to a different folder on disk than the one Backup uses on this ' +
+  'computer, so Backup stopped before sending or receiving anything. Backing up now would remove the other ' +
+  'folder\u2019s pages from GitHub. Nothing was changed. To keep backing up the folder you had, point the ' +
+  `knowledge folder back to it, or set it to that folder in Settings: ${recordedReal}. To back up this folder ` +
+  'instead, open Backup, choose Disconnect, then connect again: connecting shows what it would change before ' +
   'it changes anything.';
 // The recorded real path is no longer a folder of its own: it is gone, or a
 // link stands at it (a cloud provider that moved its folder, a home moved to
@@ -2417,17 +2417,17 @@ const folderMovedMessage = (recordedReal) =>
 // then (the path leads to the current folder), and the current folder may be
 // the same knowledge, so the sentence says neither.
 const folderGoneMessage = (recordedReal) =>
-  'Your knowledge folder now leads to a different folder on disk than the one Sync backs up on this ' +
+  'Your knowledge folder now leads to a different folder on disk than the one Backup uses on this ' +
   `computer (${recordedReal}), and that folder is no longer there: it was moved or removed, or a link now ` +
-  'stands in its place. So Sync stopped before sending or receiving anything. Nothing was changed. If the ' +
-  'folder is on a drive or in a cloud folder that is not available right now, make it available and sync ' +
-  'again. If you moved it yourself, open Sync, choose Disconnect, then connect again: connecting shows what ' +
+  'stands in its place. So Backup stopped before sending or receiving anything. Nothing was changed. If the ' +
+  'folder is on a drive or in a cloud folder that is not available right now, make it available and back up ' +
+  'again. If you moved it yourself, open Backup, choose Disconnect, then connect again: connecting shows what ' +
   'it would change before it changes anything.';
 const FOLDER_CHANGED_LEGACY_MESSAGE =
-  'Your knowledge folder holds none of the domains Sync backs up on this computer, so Sync stopped ' +
-  'before sending or receiving anything. Syncing now would remove those domains from GitHub. ' +
+  'Your knowledge folder holds none of the domains Backup covers on this computer, so Backup stopped ' +
+  'before sending or receiving anything. Backing up now would remove those domains from GitHub. ' +
   'Nothing was changed. To go back to the folder you had, set the knowledge folder back to it in ' +
-  'Settings (it must still hold every file Sync backs up). To sync this folder instead, open Sync, ' +
+  'Settings (it must still hold every file Backup covers). To back up this folder instead, open Backup, ' +
   'choose Disconnect, then connect again: connecting shows what it would change before it changes anything.';
 
 /**
@@ -3263,7 +3263,7 @@ async function refuseIfOnlyNestedRepos(safety, gitDir, preexisting, adoptedDir) 
   throw refusal(
     'only-nested-repos',
     `Nothing here could be backed up: ${nameJoin(safety.nestedRepos)} ` +
-    `${safety.nestedRepos.length === 1 ? 'has its' : 'have their'} own git history, and Sync cannot copy ` +
+    `${safety.nestedRepos.length === 1 ? 'has its' : 'have their'} own git history, and Backup cannot copy ` +
     'a folder like that. Choose that folder itself as your knowledge folder, and connect again.',
     { nestedRepos: safety.nestedRepos },
   );
@@ -3331,9 +3331,9 @@ async function connect(repoUrl, token, mode, opts, remoteUrl, gitignore) {
   if (foreign && !foreign.matchesRequestedRepo) {
     throw refusal(
       'foreign-sync-repo',
-      'Another copy of The Curator already syncs this knowledge folder' +
+      'Another copy of The Curator already backs up this knowledge folder' +
       (foreign.folder ? `, through the folder ${foreign.folder},` : '') + ' and it is connected to a ' +
-      'different repository. Connecting a second one would put two independent sync histories ' +
+      'different repository. Connecting a second one would put two independent backup histories ' +
       'over the same files. Use that repository instead, or set that connection aside ' +
       '(Set aside renames that folder; nothing is deleted).',
       { otherOriginUrl: foreign.originUrl, otherRepoUrl: foreign.repoUrl, otherFolder: foreign.folder },
@@ -3590,9 +3590,9 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
       if (/non-fast-forward|\brejected\b|fetch first/i.test(err.message)) {
         throw refusal(
           'remote-not-empty',
-          'That repository already has a wiki in it, so pushing this folder on top of it was ' +
-          'refused. To combine the two, connect using the merge option on the app\u2019s main Sync ' +
-          'view. To start from the repository instead, connect with the pull option \u2014 it will ' +
+          'That repository already has a wiki in it, so sending this folder on top of it was ' +
+          'refused. To combine the two, connect using the merge option on the Backup page. ' +
+          'To start from the repository instead, choose Start from GitHub\u2019s copy \u2014 it will ' +
           'tell you first if that would replace anything here.',
           {},
         );
@@ -3613,7 +3613,7 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
     // wrong radio button against an empty repo.
     throw refusal(
       'remote-empty',
-      'That repository is empty, so there is nothing to pull or merge. Choose “Push my wiki” to ' +
+      'That repository is empty, so there is nothing to get or merge. Choose “Send this computer\u2019s folder” to ' +
       'send this folder up as the first version.',
     );
   }
@@ -3702,10 +3702,10 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
       if (!preexisting && !adoptedDir) await rm(gitDir, { recursive: true, force: true }).catch(() => {});
     throw refusal(
       'pull-would-overwrite',
-      `Pulling would replace ${assessment.overwriteCount} file` +
-      `${assessment.overwriteCount === 1 ? '' : 's'} in your domains folder with the version in ` +
+      `Starting from GitHub\u2019s copy would replace ${assessment.overwriteCount} file` +
+      `${assessment.overwriteCount === 1 ? '' : 's'} in your knowledge folder with the version in ` +
       'the repository. Those local versions are not recoverable afterwards. To combine the two ' +
-      'instead, connect using the merge option on the app\u2019s main Sync view.',
+      'instead, connect using the merge option on the Backup page.',
       {
         // WHICH LAYER REFUSED. There are two, and a mutation proved they are
         // redundant on the ordinary fixture: deleting this one entirely left
@@ -3761,8 +3761,8 @@ async function connectOwnRepo({ repoUrl, token, mode, opts, remoteUrl, gitDir, a
       if (!preexisting && !adoptedDir) await rm(gitDir, { recursive: true, force: true }).catch(() => {});
       throw refusal(
         'pull-would-overwrite',
-        'Pulling would overwrite files in your domains folder that are not in the repository. ' +
-        'To combine the two instead, connect using the merge option on the app\u2019s main Sync view.',
+        'Starting from GitHub\u2019s copy would overwrite files in your knowledge folder that are not in the repository. ' +
+        'To combine the two instead, connect using the merge option on the Backup page.',
         {
           source: 'checkout-refused',
           overwriteCount: assessment.overwriteCount,
@@ -4221,7 +4221,7 @@ async function pushCore(opts = {}) {
       ...done,
       message: done.partial
         ? 'Everything else is already up to date.'
-        : 'Everything is already up to date — nothing new to sync.',
+        : 'Everything is already up to date — nothing new to back up.',
     };
   }
 
@@ -4989,27 +4989,27 @@ function scrubToken(text, token) {
 // published error catalogue (docs/errors.md, llm-docs/curator-errors.md), so
 // the page can never drift from what a person sees. Pure data; no behaviour.
 export const REPLACE_TOKEN_MESSAGES = Object.freeze({
-  'sync-token-missing': 'Paste the new token from GitHub first. Nothing was changed.',
+  'sync-token-missing': 'Paste the new GitHub token first. Nothing was changed.',
   'sync-not-configured':
-    'Sync is not connected on this computer, so there is no token to replace. Connect a repository first.',
+    'Backup is not connected on this computer, so there is no GitHub token to replace. Connect a repository first.',
   'sync-token-invalid':
     'That doesn’t look like a GitHub token. Copy the whole token from GitHub (it starts with ' +
     'ghp_ or github_pat_) and paste it again. Nothing was changed.',
   'sync-config-unreadable':
-    'The Curator couldn’t read which repository Sync uses, so the token was not changed. ' +
-    'Choose Disconnect in “···” on the Sync page, then connect again with the new token.',
+    'The Curator couldn’t read which repository Backup uses, so the GitHub token was not changed. ' +
+    'Choose Disconnect in “···” on the Backup page, then connect again with the new GitHub token.',
   'sync-new-token-rejected':
     'GitHub didn’t accept the new token. Check that you copied all of it and that it has not ' +
-    'expired, then try again. Nothing was changed: Sync still has the token it had.',
+    'expired, then try again. Nothing was changed: Backup still has the GitHub token it had.',
   'sync-new-token-no-access': (repoLabel) =>
-    'GitHub accepted the token, but it cannot open the repository Sync uses' +
+    'GitHub accepted the token, but it cannot open the repository Backup uses' +
     (repoLabel ? ' (' + repoLabel + ')' : '') + '. For a fine-grained token, give it that repository ' +
     'with Contents: Read and write; for a classic token, tick the repo scope. Nothing was changed.',
   // GitHub's 403 on GET /repos/:owner/:repo: the token is valid, and an
   // organisation's rule (single sign-on, fine-grained token approval, an IP
   // allow list) keeps it out. Scope advice would be wrong here.
   'sync-new-token-org-blocked': (repoLabel) =>
-    'GitHub accepted the token, but the organisation that owns the repository Sync uses' +
+    'GitHub accepted the token, but the organisation that owns the repository Backup uses' +
     (repoLabel ? ' (' + repoLabel + ')' : '') + ' doesn’t let it in yet. If your organisation ' +
     'uses single sign-on, authorise the token for it on GitHub (Configure SSO, next to the token in ' +
     'your GitHub token settings). If it is a fine-grained token, an owner of the organisation may ' +
@@ -5018,7 +5018,7 @@ export const REPLACE_TOKEN_MESSAGES = Object.freeze({
   // address than GitHub's own API, or one redirect after another.
   'sync-token-check-redirected':
     'GitHub didn’t answer the check of the new token itself: it pointed The Curator to another ' +
-    'address, which The Curator doesn’t follow. Nothing was changed. Check that the repository Sync uses ' +
+    'address, which The Curator doesn’t follow. Nothing was changed. Check that the repository Backup uses ' +
     'still exists on GitHub, then try again; if it keeps happening, copy the technical detail ' +
     'below and send it to support.',
   'sync-token-check-offline':
@@ -5028,7 +5028,7 @@ export const REPLACE_TOKEN_MESSAGES = Object.freeze({
     'The new token couldn’t be checked, so nothing was changed. Try again in a minute; if it ' +
     'keeps happening, copy the technical detail below and send it to support.',
   'sync-new-token-read-only':
-    'GitHub accepted this token, but it can only read this repository, so Sync couldn’t send ' +
+    'GitHub accepted this token, but it can only read this repository, so Backup couldn’t send ' +
     'changes with it. Nothing was changed. Create a token with Contents: Read and write on this ' +
     'repository (or, for a classic token, the repo scope), then try again.',
   'sync-token-check-rate-limited':
@@ -5041,8 +5041,8 @@ export const REPLACE_TOKEN_MESSAGES = Object.freeze({
   // sync history folder was rewritten, the settings file could not be, and
   // putting the old address back failed too.
   'sync-token-save-partial':
-    'The new token works, but The Curator could save it in only one of the two places Sync keeps ' +
-    'it, and couldn’t undo that. Sync may now fail until both match. Use Replace token again with ' +
+    'The new token works, but The Curator could save it in only one of the two places Backup keeps ' +
+    'it, and couldn’t undo that. Backup may now fail until both match. Use Replace token again with ' +
     'the same new token; if that fails too, copy the technical detail below and send it to support.',
 });
 const RTM = REPLACE_TOKEN_MESSAGES;

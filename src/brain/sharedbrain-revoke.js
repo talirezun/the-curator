@@ -379,9 +379,9 @@ export async function revokeContributor(connection, opts = {}) {
     // guessing. The recovery is the same in both cases.
     return abortResult(
       `Erasure NOT STARTED: could not write the revocation-in-progress marker — ${scrub(err)}. ` +
-      `Nothing was deleted. The marker guards the collective against being synthesised ` +
+      `Nothing was deleted. The marker guards the shared wiki against being combined ` +
       `mid-erasure, so the revocation refuses to run without it. It is UNKNOWN whether a ` +
-      `partial marker landed in shared storage; if cohort synthesis is now refusing, that is ` +
+      `partial marker landed in shared storage; if combining is now refusing, that is ` +
       `why. Resolve the storage failure, then re-run this revocation — every step is ` +
       `idempotent, and a successful run clears the marker.`,
       MARKER_WRITE_FAILED);
@@ -418,11 +418,11 @@ export async function revokeContributor(connection, opts = {}) {
   } catch (err) {
     const detail = scrub(err);
     const errMsg =
-      `Erasure ABORTED before anything was deleted: could not list this contributor's ` +
+      `Erasure ABORTED before anything was deleted: could not list this member's ` +
       `submissions — ${detail}. NOTHING has been erased, so their data is still in shared ` +
       `storage and this revocation must NOT be reported as complete. ` +
-      `The revocation-in-progress marker IS set, which means ordinary synthesis is now ` +
-      `refused for EVERY contributor in this brain until a revocation run finishes. ` +
+      `The revocation-in-progress marker IS set, which means ordinary combining is now ` +
+      `refused for EVERY member in this brain until a revocation run finishes. ` +
       `Resolve the listing failure, then re-run this revocation — every step is idempotent, ` +
       `and a successful run both completes the erasure and clears the marker.`;
     console.error(`[sharedbrain-revoke] listFellowSubmissions failed: ${detail}`);
@@ -465,12 +465,12 @@ export async function revokeContributor(connection, opts = {}) {
     const detail = scrub(err);
     console.error(`[sharedbrain-revoke] failed to delete digest: ${detail}`);
     failures.digest = { error: detail };
-    onProgress('warn', `Could NOT delete the contributor's digest cache — ${detail}`);
+    onProgress('warn', `Could NOT delete the member's digest cache — ${detail}`);
   }
 
   // ── Step 3: delete pages where revoked fellow appears in Provenance ──────
 
-  onProgress('info', 'Scanning collective pages for revoked-contributor provenance…');
+  onProgress('info', 'Scanning shared wiki pages for revoked-member provenance…');
   let pagesDeleted = 0;
 
   // SCOPE failure → ABORT (v3.6.2).
@@ -493,12 +493,12 @@ export async function revokeContributor(connection, opts = {}) {
   } catch (err) {
     const detail = scrub(err);
     const errMsg =
-      `Erasure ABORTED before the collective-page scan: could not list the pages of ` +
+      `Erasure ABORTED before the shared wiki page scan: could not list the pages of ` +
       `"${connection.shared_domain}" — ${detail}. ` +
       `${contributionsDeleted} contribution${contributionsDeleted !== 1 ? 's' : ''} and ` +
       `${digestDeleted ? 'the digest were' : 'no digest was'} already deleted, but NO page was ` +
-      `checked for this contributor's provenance, so the erasure is INCOMPLETE. ` +
-      `The revocation-in-progress marker is still set (synthesis stays blocked). ` +
+      `checked for this member's provenance, so the erasure is INCOMPLETE. ` +
+      `The revocation-in-progress marker is still set (combining stays blocked). ` +
       `Resolve the listing failure, then re-run this revocation — every step is idempotent.`;
     console.error(`[sharedbrain-revoke] listPages failed: ${detail}`);
     onProgress('error', errMsg);
@@ -567,7 +567,7 @@ export async function revokeContributor(connection, opts = {}) {
 
   // ── Step 4: reset synthesis state, then run synthesis from scratch ───────
 
-  onProgress('info', 'Resetting last-synthesis state and rebuilding from remaining contributions…');
+  onProgress('info', 'Resetting last-combine state and rebuilding from remaining contributions…');
   // v3.0.6: the reset carries the FULL v3.0.3 state shape — `watermark: null`
   // ("nothing processed — list everything") and empty `processed_ids`. The
   // old `{at: epoch}` shape relied on the legacy fallback and left readers
@@ -749,17 +749,17 @@ export async function revokeContributor(connection, opts = {}) {
       `(e.g. ${failures.contributions[0].submission_id.slice(0, 8)}…: ${failures.contributions[0].error})`);
   }
   if (failures.digest !== null) {
-    problems.push(`the contributor's digest cache could NOT be deleted (${failures.digest.error})`);
+    problems.push(`the member's digest cache could NOT be deleted (${failures.digest.error})`);
   }
   if (failures.pages.length > 0) {
     problems.push(
-      `${failures.pages.length} collective page${failures.pages.length !== 1 ? 's' : ''} could NOT be checked or deleted ` +
+      `${failures.pages.length} shared wiki page${failures.pages.length !== 1 ? 's' : ''} could NOT be checked or deleted ` +
       `(e.g. ${failures.pages[0].path}: ${failures.pages[0].error})`);
   }
   if (!rebuildOk) {
     problems.push(
-      `the rebuild synthesis FAILED (${synthesisError || 'unknown error'}) — ` +
-      `the collective is missing the deleted pages until it runs`);
+      `the rebuild FAILED (${synthesisError || 'unknown error'}) — ` +
+      `the shared wiki is missing the deleted pages until it runs`);
   } else if (pagesRebuildFailed > 0) {
     problems.push(`the rebuild completed but ${pagesRebuildFailed} page${pagesRebuildFailed !== 1 ? 's' : ''} failed to write`);
   }
@@ -767,10 +767,10 @@ export async function revokeContributor(connection, opts = {}) {
     problems.push(`the erasure was NOT written to the audit log (${failures.audit.error}) — you have no record of this revocation`);
   }
   if (failures.markerClear !== null) {
-    problems.push(`the revocation-in-progress marker could not be cleared (${failures.markerClear.error}) — synthesis will stay blocked`);
+    problems.push(`the revocation-in-progress marker could not be cleared (${failures.markerClear.error}) — combining will stay blocked`);
   }
   if (failures.stateReset !== null) {
-    problems.push(`the synthesis watermark could not be reset (${failures.stateReset.error})`);
+    problems.push(`the combine watermark could not be reset (${failures.stateReset.error})`);
   }
 
   const tally =
@@ -800,13 +800,13 @@ export async function revokeContributor(connection, opts = {}) {
   if (problems.length > 0) {
     const headline = erasureComplete
       ? `Erasure completed (${tally}), but the revocation did NOT finish cleanly.`
-      : `⚠ ERASURE INCOMPLETE — this contributor's data has NOT been fully removed (${tally}).`;
+      : `⚠ ERASURE INCOMPLETE — this member's data has NOT been fully removed (${tally}).`;
     const errMsg =
       `${headline} ${problems.length === 1 ? 'Problem' : `${problems.length} problems`}: ` +
       problems.map((p, i) => `(${i + 1}) ${p}`).join('; ') + '. ' +
       (markerCleared
         ? ''
-        : `The revocation-in-progress marker is still set, so ordinary synthesis stays blocked. `) +
+        : `The revocation-in-progress marker is still set, so ordinary combining stays blocked. `) +
       (erasureComplete
         ? `The erasure itself completed, but do NOT certify this revocation until the problems above are resolved. `
         : `Do NOT report this erasure as complete. `) +
@@ -823,8 +823,8 @@ export async function revokeContributor(connection, opts = {}) {
 
   const doneMsg =
     `Revocation complete: ${tally}. ` +
-    `Next: tell every contributor to press Get updates (their mirrors drop the erased content), ` +
-    `and remove the person as a GitHub collaborator so they cannot push again.`;
+    `Next: tell every member to press Get updates (their read-only copies drop the erased content), ` +
+    `and remove the person as a GitHub collaborator so they cannot send again.`;
   onProgress('done', doneMsg);
 
   return {

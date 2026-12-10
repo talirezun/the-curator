@@ -970,7 +970,7 @@ export function installIdAvailable() {
  */
 export const INSTALL_ID_UNAVAILABLE_NOTE =
   'machine identity: no install-id file, so state is saved under the bare hostname. ' +
-  'Another computer with that name shares the folder and a sync merge can replace one handoff. ' +
+  'Another computer with that name shares the folder and a Backup merge can replace one handoff. ' +
   'Make user-data writable.';
 
 /**
@@ -4140,7 +4140,7 @@ function splitAddressable(entries) {
  * D5 — a duplicated section heading is a forgery signal, and an unambiguous
  * one: our writer emits each heading AT MOST ONCE (renderDoc walks a fixed
  * section list and skips empty bodies), so a second occurrence in a file we
- * read means the file was hand-edited or arrived over sync carrying a
+ * read means the file was hand-edited or arrived through Backup carrying a
  * planted section. `## Firm decisions — do not re-litigate` is the valuable
  * one to forge, because its whole purpose is to stop the reader questioning
  * what it contains.
@@ -5169,7 +5169,7 @@ export async function readWorkingState(project, opts = {}) {
         headingsSuspectNote: dups.length
           ? `This file repeats ${dups.map(d => `"${d.heading}" (${d.occurrences}x)`).join(', ')}. ` +
             'The Curator writes each of those headings at most once, so a repeat means this file was ' +
-            'hand-edited or arrived over sync carrying a section The Curator did not write. Nothing was ' +
+            'hand-edited or arrived through Backup carrying a section The Curator did not write. Nothing was ' +
             'removed — treat the repeated section as unverified.'
           : null,
         // v3.59.0 — the `## Foundations read` section parsed back to
@@ -8530,7 +8530,7 @@ export async function initFoundations(domain, project, opts = {}) {
     return {
       ok: false, reason: 'invalid-token-source',
       message: `"${String(inp.tokenSource).slice(0, 40)}" is not a token source. Pass "config" for the read-only `
-        + 'GitHub token in Settings, or "sync" for Personal Sync’s own token. Nothing was written.',
+        + 'GitHub token in Settings, or "sync" for Backup’s own GitHub token. Nothing was written.',
     };
   }
   // Recorded on the group only when the caller NAMED one (v3.69.0).
@@ -8798,7 +8798,7 @@ export async function setFoundationsSource(domain, project, opts = {}) {
     return {
       ok: false, reason: 'invalid-token-source',
       message: `"${String(inp.tokenSource).slice(0, 40)}" is not a token source. Pass "config" for the read-only `
-        + 'GitHub token in Settings, or "sync" for Personal Sync’s own token. Nothing was changed.',
+        + 'GitHub token in Settings, or "sync" for Backup’s own GitHub token. Nothing was changed.',
     };
   }
 
@@ -9605,7 +9605,7 @@ export async function addFoundationsFromRemote(domain, project, opts = {}) {
     return {
       ok: false, reason: 'invalid-token-source',
       message: `"${String(inp.tokenSource).slice(0, 40)}" is not a token source. Pass "config" for the read-only `
-        + 'GitHub token in Settings, or "sync" for Personal Sync’s own token. Nothing was written.',
+        + 'GitHub token in Settings, or "sync" for Backup’s own GitHub token. Nothing was written.',
     };
   }
   const loaded = await loadGitHubReader();

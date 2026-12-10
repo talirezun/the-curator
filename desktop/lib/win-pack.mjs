@@ -80,7 +80,7 @@ export const FUSE_RUN_AS_NODE = 0;
 export const MARKER_TEXT =
   'This file marks a packaged copy of The Curator (the Windows app).\r\n' +
   'Written by desktop/lib/win-pack.mjs at build time. Because it is here, the app\r\n' +
-  'keeps your knowledge base in %LOCALAPPDATA%\\TheCurator\\App, outside this program\r\n' +
+  'keeps your knowledge folder in %LOCALAPPDATA%\\TheCurator\\App, outside this program\r\n' +
   'folder, so updating or uninstalling the app never touches it. Never copy this\r\n' +
   'file into a checkout of the source code.\r\n';
 

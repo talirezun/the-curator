@@ -150,7 +150,7 @@ function checkCredentialPerms() {
   const present = getCredentialFiles().filter(f => existsSync(f.abs));
   if (present.length === 0) {
     return check('credentials', 'Credential file permissions', 'info',
-      'No credential files yet (nothing to secure until you add a key or set up sync).');
+      'No credential files yet (nothing to secure until you add a key or set up Backup).');
   }
   const loose = [];
   for (const f of present) {
@@ -171,18 +171,18 @@ function checkCredentialPerms() {
 async function checkSync() {
   try {
     if (!syncConfigured()) {
-      return check('sync', 'GitHub sync', 'info', 'Not configured (optional — set it up in the Sync tab to back up your wiki).');
+      return check('sync', 'Backup', 'info', 'Not configured (optional — set it up on the Backup page to back up your knowledge folder).');
     }
     const status = await syncGetStatus();
     if (status && status.repoUrl) {
       const pending = typeof status.changesCount === 'number' && status.changesCount > 0
-        ? ` · ${status.changesCount} local change(s) not yet pushed`
+        ? ` · ${status.changesCount} local change(s) not yet backed up`
         : '';
-      return check('sync', 'GitHub sync', 'ok', `Configured: ${status.repoUrl}${pending}`);
+      return check('sync', 'Backup', 'ok', `Configured: ${status.repoUrl}${pending}`);
     }
-    return check('sync', 'GitHub sync', 'ok', 'Configured.');
+    return check('sync', 'Backup', 'ok', 'Configured.');
   } catch (err) {
-    return check('sync', 'GitHub sync', 'warn', `Configured, but status check failed: ${err.message}`);
+    return check('sync', 'Backup', 'warn', `Configured, but status check failed: ${err.message}`);
   }
 }
 
@@ -258,7 +258,7 @@ export async function checkGit(caps = capabilitiesOrNull(), deps = {}) {
     const missing = /enoent|not found|not recognized/i.test(err && err.message ? err.message : '');
     return check('git', 'Git', missing ? 'fail' : 'warn',
       missing
-        ? 'Not found. Personal Sync and app updates both need it — on macOS, open Terminal and run `xcode-select --install`.'
+        ? 'Not found. Backup and app updates both need it — on macOS, open Terminal and run `xcode-select --install`.'
         : `Could not run \`git --version\`: ${err.message}`);
   }
 }
@@ -284,7 +284,7 @@ async function checkGitWindows(caps, deps) {
     if (isBundle && !plan.bundledPresent) {
       return check('git', 'Git', 'warn',
         `${version}, found on this PC's PATH. The copy of git that comes with The Curator is missing, ` +
-        'so Sync uses this one. Running the latest Windows installer again puts it back; your notes and settings are kept.');
+        'so Backup uses this one. Running the latest Windows installer again puts it back; your handoffs and settings are kept.');
     }
     return check('git', 'Git', 'ok', version);
   } catch (err) {

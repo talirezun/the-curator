@@ -286,7 +286,7 @@ router.get('/pending', async (req, res) => {
   try {
     if (!isConfigured()) {
       return res.status(409).json({
-        error: 'Sync is not connected on this computer, so nothing is pending. Connect a repository first.',
+        error: 'Backup is not connected on this computer, so nothing is pending. Connect a repository first.',
         code: 'sync-not-configured',
       });
     }
@@ -383,7 +383,7 @@ router.get('/remote-status', async (req, res) => {
  * better than a wrong count on the screen that decides whether files are
  * overwritten.
  */
-router.post('/preflight', guardConcurrent('check sync'), async (req, res) => {
+router.post('/preflight', guardConcurrent('check Backup'), async (req, res) => {
   try {
     const { repoUrl, token } = req.body;
     if (!repoUrl) return res.status(400).json({ error: 'repoUrl is required' });
@@ -439,7 +439,7 @@ router.post('/set-aside-foreign', guardConcurrent('set the other connection asid
 // one side of the commit, half on the other", exactly as guardConcurrent's
 // docblock above describes. It was the only mutating route in this file
 // without the middleware.
-router.post('/setup', guardConcurrent('set up sync'), async (req, res) => {
+router.post('/setup', guardConcurrent('set up Backup'), async (req, res) => {
   try {
     const { repoUrl, token, mode, confirmOverwrite, leaveOut } = req.body;
     if (!repoUrl) return res.status(400).json({ error: 'repoUrl is required' });
@@ -452,8 +452,8 @@ router.post('/setup', guardConcurrent('set up sync'), async (req, res) => {
     // repository, through the connect screen's own checks.
     if (isConfigured()) {
       return res.status(409).json({
-        error: 'Sync is already connected on this computer. To use a different repository, choose ' +
-               'Disconnect first, then connect again. To change only the token, use Replace token.',
+        error: 'Backup is already connected on this computer. To use a different repository, choose ' +
+               'Disconnect first, then connect again. To change only the GitHub token, use Replace token.',
         code: 'already-connected', details: {},
       });
     }
@@ -490,9 +490,9 @@ router.post('/setup', guardConcurrent('set up sync'), async (req, res) => {
   }
 });
 
-router.post('/push', guardConcurrent('push to sync'), async (req, res) => {
+router.post('/push', guardConcurrent('send this computer\'s folder'), async (req, res) => {
   try {
-    if (!isConfigured()) return res.status(400).json({ error: 'Sync is not configured' });
+    if (!isConfigured()) return res.status(400).json({ error: 'Backup is not connected' });
     const opts = runOpts(req);
     res.json(await runSyncJob('push', () => push(opts), JOB_OPTS));
   } catch (err) {
@@ -501,9 +501,9 @@ router.post('/push', guardConcurrent('push to sync'), async (req, res) => {
   }
 });
 
-router.post('/pull', guardConcurrent('pull from sync'), async (req, res) => {
+router.post('/pull', guardConcurrent('start from GitHub\'s copy'), async (req, res) => {
   try {
-    if (!isConfigured()) return res.status(400).json({ error: 'Sync is not configured' });
+    if (!isConfigured()) return res.status(400).json({ error: 'Backup is not connected' });
     const opts = runOpts(req);
     const pulled = await runSyncJob('pull', async () => {
       const r = await pull(opts);
@@ -517,9 +517,9 @@ router.post('/pull', guardConcurrent('pull from sync'), async (req, res) => {
   }
 });
 
-router.post('/sync', guardConcurrent('sync'), async (req, res) => {
+router.post('/sync', guardConcurrent('back up'), async (req, res) => {
   try {
-    if (!isConfigured()) return res.status(400).json({ error: 'Sync is not configured' });
+    if (!isConfigured()) return res.status(400).json({ error: 'Backup is not connected' });
     const opts = runOpts(req);
     const synced = await runSyncJob('sync', async () => {
       const r = await sync(opts);
@@ -533,7 +533,7 @@ router.post('/sync', guardConcurrent('sync'), async (req, res) => {
   }
 });
 
-router.delete('/disconnect', guardConcurrent('disconnect sync'), async (req, res) => {
+router.delete('/disconnect', guardConcurrent('disconnect Backup'), async (req, res) => {
   try {
     await runSyncJob('disconnect', () => disconnect(), DISCONNECT_JOB_OPTS);
     res.json({ success: true });
@@ -557,7 +557,7 @@ router.delete('/disconnect', guardConcurrent('disconnect sync'), async (req, res
  * The token is never echoed: not in a success, not in an error (replaceToken
  * scrubs it from every text), and this handler logs nothing.
  */
-router.post('/token', guardConcurrent('replace the sync token'), async (req, res) => {
+router.post('/token', guardConcurrent('replace the GitHub token for Backup'), async (req, res) => {
   try {
     const token = req.body && typeof req.body.token === 'string' ? req.body.token : '';
     if (!token.trim()) {

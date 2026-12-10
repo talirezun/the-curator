@@ -879,22 +879,22 @@ router.put('/context-window', (req, res) => {
 // first) and never 409 (the Domains view titles a 409 "Something is still
 // writing").
 const SYNC_CONNECTED_FOLDER_MESSAGE =
-  'Sync is connected to your current knowledge folder, so the folder can\u2019t be changed while it is: ' +
-  'the next Sync would remove that folder\u2019s pages from GitHub. Nothing was changed. To use another ' +
-  'folder, open Sync and choose Disconnect, change the folder, then connect Sync again.';
+  'Backup is connected to your current knowledge folder, so the folder can\u2019t be changed while it is: ' +
+  'the next backup would remove that folder\u2019s pages from GitHub. Nothing was changed. To use another ' +
+  'folder, open Backup and choose Disconnect, change the folder, then connect Backup again.';
 // When the current folder is already not the one Sync backs up, the sentence
 // above would be untrue: say what IS allowed.
 const SYNC_ELSEWHERE_FOLDER_MESSAGE =
-  'Sync is connected to the knowledge folder you had before, so while it is connected the folder can ' +
-  'only be set back to that one. Nothing was changed. To use another folder, open Sync and choose ' +
-  'Disconnect, change the folder, then connect Sync again.';
+  'Backup is connected to the knowledge folder you had before, so while it is connected the folder can ' +
+  'only be set back to that one. Nothing was changed. To use another folder, open Backup and choose ' +
+  'Disconnect, change the folder, then connect Backup again.';
 // No record yet (an install that has not synced since v4.1.2; v4.2.1 audit
 // M2): which folder Sync backs up is not known, so neither sentence above is.
 const SYNC_UNRECORDED_FOLDER_MESSAGE =
-  'Sync is connected, and it has not yet recorded which knowledge folder it backs up on this computer, ' +
-  'so while it is connected the folder can only be set to one that holds every file Sync backs up. ' +
-  'Nothing was changed. To use another folder, open Sync and choose Disconnect, change the folder, ' +
-  'then connect Sync again.';
+  'Backup is connected, and it has not yet recorded which knowledge folder it backs up on this computer, ' +
+  'so while it is connected the folder can only be set to one that holds every file Backup backs up. ' +
+  'Nothing was changed. To use another folder, open Backup and choose Disconnect, change the folder, ' +
+  'then connect Backup again.';
 const syncConnectedMessage = () => (syncFolderUnrecorded() ? SYNC_UNRECORDED_FOLDER_MESSAGE
   : syncFolderIsElsewhere() ? SYNC_ELSEWHERE_FOLDER_MESSAGE : SYNC_CONNECTED_FOLDER_MESSAGE);
 
@@ -3201,12 +3201,12 @@ router.post('/models/check', guardConcurrent('check a provider\'s model list'), 
   }
 });
 
-router.post('/openrouter/sync', guardConcurrent('sync the OpenRouter model catalogue'), async (_req, res) => {
+router.post('/openrouter/sync', guardConcurrent('refresh the OpenRouter model catalogue'), async (_req, res) => {
   try {
     const keys = getApiKeys();
     if (!keys.openrouterApiKey) {
       return res.status(400).json({
-        error: 'No OpenRouter key is saved in Settings — connect one before syncing the model list.',
+        error: 'No OpenRouter key is saved in Settings — connect one before refreshing the model list.',
       });
     }
   } catch (err) {
@@ -3217,7 +3217,7 @@ router.post('/openrouter/sync', guardConcurrent('sync the OpenRouter model catal
     // Same degradation posture as the namespace import at the top of this file:
     // a missing export must produce a real message, never a bare 500.
     return res.status(500).json({
-      error: 'The OpenRouter model sync is unavailable in this build. Restart The Curator, then try again.',
+      error: 'Refreshing the OpenRouter model list is unavailable in this build. Restart The Curator, then try again.',
     });
   }
 
@@ -3305,7 +3305,7 @@ async function preflightQualify(body) {
   // back: this repo has a recorded log-forgery finding from doing exactly that.
   if (!llmModule.isOfferableModel(provider, modelId)) {
     return {
-      error: `That model is not in your current OpenRouter model list. Sync the list in Settings, then try again.`,
+      error: `That model is not in your current OpenRouter model list. Refresh the list in Settings, then try again.`,
       status: 400,
     };
   }

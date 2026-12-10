@@ -285,9 +285,9 @@ export function ensureMcpLauncherShim(opts = {}) {
   try { domainsDir = opts.domainsDir || getDomainsDir(); } catch { domainsDir = null; }
   if (domainsDir && isInside(target, domainsDir)) {
     const message =
-      `The Claude app launcher would be written inside your knowledge base folder ` +
-      `(${domainsDir}), which Personal Sync commits and pushes. Refusing: that file names a ` +
-      `path that only exists on this Mac. Point your knowledge base somewhere else, or move it.`;
+      `The Claude app launcher would be written inside your knowledge folder ` +
+      `(${domainsDir}), which Backup commits and sends to GitHub. Refusing: that file names a ` +
+      `path that only exists on this Mac. Point your knowledge folder somewhere else, or move it.`;
     console.error(`[The Curator] MCP launcher not written: ${message}`);
     return { ok: false, written: false, path: target, reason: 'inside-domains', message, style };
   }

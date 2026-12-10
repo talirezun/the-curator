@@ -649,7 +649,7 @@ function conflictMessage(conflicts) {
   const others = conflicts.length > 1 ? ` (and ${conflicts.length - 1} more)` : '';
   const why = c.laterChange
     ? `by a later change, "${c.laterChange.title}". Undo that one first.`
-    : 'after this change: an edit, a later ingest, or a sync from another computer.';
+    : 'after this change: an edit, a later added source, or a backup from another computer.';
   return `Nothing was undone. ${c.page}${others} ${what} ${why} Undo puts back every page or none, and never overwrites a newer change.`;
 }
 

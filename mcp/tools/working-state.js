@@ -457,7 +457,7 @@ function saveMeaning(kind, identityOnly) {
       return 'Nothing you sent was dropped — but this save REPLACED a larger saved handoff because replace: true was set, and that text is not recoverable.';
     case 'noted':
       return identityOnly
-        ? 'Nothing you sent was dropped and the save is complete — but read `notes`: this installation has no persisted machine id, so state is stored under the bare hostname and another computer with the same hostname can replace it through sync.'
+        ? 'Nothing you sent was dropped and the save is complete — but read `notes`: this installation has no persisted machine id, so state is stored under the bare hostname and another computer with the same hostname can replace it through Backup.'
         : 'These notes record how your input was NORMALISED (for example a missing timestamp filled in). Nothing was dropped; the save is complete.';
     default:
       return 'No notes — every field was stored exactly as supplied.';

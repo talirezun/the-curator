@@ -151,7 +151,7 @@ export const UPDATE_FAILURES = Object.freeze({
   // ── installing ──
   'not-prepared': 'No update has been downloaded yet, so there is nothing to install.',
   'stale-token': 'That update is no longer the one that was prepared. Check for updates again.',
-  'writes-in-progress': 'The Curator is writing to your knowledge base right now. Wait for it to finish, then install the update.',
+  'writes-in-progress': 'The Curator is writing to your knowledge folder right now. Wait for it to finish, then install the update.',
   'helper-write-failed': 'The Curator could not prepare the final step of the update, so nothing was changed.',
   'helper-spawn-failed': 'The Curator could not start the final step of the update, so nothing was changed.',
   'relaunch-unavailable': 'The Curator could not arrange to quit itself, so the update was not applied. Quit and reopen the app, then try again.',

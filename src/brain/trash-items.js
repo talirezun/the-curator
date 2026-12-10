@@ -345,7 +345,7 @@ async function checkParent(kind, o, liveDomains) {
     try {
       if ((await lstat(dir)).isDirectory()) return { ok: true };
     } catch { /* fall through */ }
-    return { ok: false, reason: 'no-parent', message: `The domains folder is not there (${dir}). Is its drive connected?` };
+    return { ok: false, reason: 'no-parent', message: `The knowledge folder is not there (${dir}). Is its drive connected?` };
   }
   if (!liveDomains.includes(o.domain)) {
     return {
