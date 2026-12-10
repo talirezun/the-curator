@@ -4350,7 +4350,9 @@ router.get('/:domain/:project/saves', async (req, res) => {
       const full = !!p && ((Number.isFinite(p.currentAt) && p.currentAt === s.at) || (Number.isFinite(p.previousAt) && p.previousAt === s.at));
       return {
         at: new Date(s.at).toISOString(), stream: s.scope, machine: s.machine, computerKey: c.keyOf(s.machine),
-        harnessId, rowId, label: c.labelOf(rowId || harnessId, s.harness),
+        // v4.15.0 (audit 1): the label is the harness that WROTE the save ("Claude Code"); rowId is the
+        // PLACE it was credited to (the Claude app's Code tab) and never renames it.
+        harnessId, rowId, label: c.labelOf(harnessId, s.harness),
         headline: s.headline, bytes: s.bytes, kept: full ? 'full' : 'headline',
       };
     });
@@ -4414,7 +4416,7 @@ router.get('/:domain/:project/handoff', async (req, res) => {
     const harnessId = c.hid(r.harness);
     const out = {
       ok: true, stream: r.scope, machine: r.machine, computerKey: c.keyOf(r.machine),
-      harnessId, label: c.labelOf(c.rowOf({ at: Date.parse(r.at), machine: r.machine }, harnessId) || harnessId, r.harness),
+      harnessId, label: c.labelOf(harnessId, r.harness),
       at: r.at, headline: r.headline, bytes: r.bytes, kept: r.kept,
     };
     if (r.kept === 'full') { out.text = r.text; if (r.truncated) out.truncated = true; }
