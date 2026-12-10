@@ -34,17 +34,17 @@
 
 ### Revision note — SECOND PASS, against v3.33.0
 
-The first pass designed for **one developer, one machine, one agent**. The brief
+The first pass designed for **one developer, one computer, one agent**. The brief
 then widened to two scenarios the maintainer actually runs: **several harnesses
-on one machine** (opencode and Claude Code against the same Curator), and
-**several machines** syncing through one private repo. Re-deriving the design
+on one computer** (opencode and Claude Code against the same Curator), and
+**several computers** backing up through one private repo. Re-deriving the design
 against those two scenarios changed six things and left the rest standing.
 
 | | Changed, and why |
 |---|---|
-| **§1.2a is new** | Two facts about the store were measured this pass and both break a first-pass conclusion. **The state path has no harness segment**, so two harnesses on one machine write the *same* file and silently overwrite each other. And **`ageSeconds` is derived from filesystem mtime**, which git resets on checkout — so on a second machine, every handoff that arrives over sync reads as *"just now"* (MEASURED, §2.9). The first pass's *"Live = an agent is working right now"* glyph would have been wrong on every pull. |
+| **§1.2a is new** | Two facts about the store were measured this pass and both break a first-pass conclusion. **The state path has no harness segment**, so two harnesses on one computer write the *same* file and silently overwrite each other. And **`ageSeconds` is derived from filesystem mtime**, which git resets on checkout — so on a second computer, every handoff that arrives over back up reads as *"just now"* (MEASURED, §2.9). The first pass's *"Live = an agent is working right now"* glyph would have been wrong on every pull. |
 | **§1.3 replaced** | The use cases are now **ranked** rather than enumerated, and the layout is **flat by recency**, not grouped by project. This reverses the first pass's grouping decision; the reasoning is in §1.3. **Superseded in v3.48.0** — see the note at the head of §1.3. |
-| **§1.5 re-derived** | The budget bar and the recency pips survive. The recency pips now read the **true save time**, not the mtime. Two new refusals are added — a sync *progress* bar, and any encoding that makes save FREQUENCY look like productivity. The event strip is demoted to per-scope and per-source. |
+| **§1.5 re-derived** | The budget bar and the recency pips survive. The recency pips now read the **true save time**, not the mtime. Two new refusals are added — a backup *progress* bar, and any encoding that makes save FREQUENCY look like productivity. The event strip is demoted to per-scope and per-source. |
 | **§1.7 reversed, in part** | The first pass refused a reader in the widget. This pass **ships a popup**, because the maintainer asked for one and because there is a version of it that is safe: the widget renders **the journal** (a structured, sanitised, bounded array), and never renders `current.md`. The tier-to-surface mapping is in §1.7. |
 | **§1.10 refined** | The `backgroundMode` field and the `window` default both survive with a stronger argument. What is added is *where the user finds out it exists* — and a note that the **dismissal of that offer** is exactly the consent shape `ui.*` was built for, even though the mode itself is not. |
 | **§2.9 is new** | A measured cost model for the **multi-machine** signal, which the first pass did not price at all because it is the one signal that is not local. Conclusion: it is fetched **on panel open only**, never on a timer, so it costs zero when nobody is looking. |
@@ -75,7 +75,7 @@ says so in the section itself.
 
 The Curator's memory layer is written by **agents, over MCP, while the user is
 doing something else entirely** — and increasingly by **more than one agent, in
-more than one harness, on more than one machine**. Today the only way to see any
+more than one harness, on more than one computer**. Today the only way to see any
 of that happening is to open the app and navigate to the Project context view. A menubar presence turns an
 invisible background process into an observable one, and — because the MCP server
 and the memory layer are useful with the window closed — it also makes "closing
@@ -111,7 +111,7 @@ the app is read-only over working state by design, and it must stay that way.
 | Phase 0 — the agent's own clock beside the file's, and harness-collision detection | `src/brain/working-state.js` | **Shipped separately in v3.34.0**, on its own merits, exactly as §6 asked. **The collision check compared raw strings until v3.74.0**, which could both raise a FALSE collision (one tool, two spellings) and undercount real tools in the pulse — see the harness-names.js row below |
 | **One tool, one name** — `normaliseHarness(raw) → {id, label, variant, raw}` folds spelling drift (`Claude Code`, `claude-code`, `Claude Code (desktop)`, …) to one id for comparison, while keeping `claude-desktop` a genuinely separate product, never merged | `src/brain/harness-names.js` (v3.74.0) | **Built.** Not in any section below — new this release. Consumed by the collision check, the pulse's tool count, and the "Saves by tool" submenu |
 | **Layout A** — pulse strip on top with a "Saves by tool" submenu; one row per **(project × harness)** saved in the last 24 h, tool + age on line 1, model + headline on line 2; the app's own `freshnessTier` dot per row; nested "Other work-streams"; Idle folded to one row, Knowledge folded to one row; one collision notice per work-stream, moved directly under the Active rows | `desktop/lib/tray-menu.js`, `desktop/lib/tray-model.js` | **Built** (v3.74.0). Restructures the "order of the menu" table below; see deviation 12 for the per-tool submenu specifically, and for what was removed rather than regrouped |
-| `scope: "latest"` and every "newest project" listing order by the agent's own **`writtenAt`**, file `mtime` only as a fallback | `src/brain/working-state.js` (`listWorkingScopes`, `listScopeMachines`, `summariseProject`) | **Built** (v3.74.0). Fixes a real bug: a Personal Sync pull could leave a stale handoff with a newer file `mtime` than the true latest save, so `scope: "latest"` opened the wrong one. Not itself a menu-widget item, but it feeds the same index the tray reads |
+| `scope: "latest"` and every "newest project" listing order by the agent's own **`writtenAt`**, file `mtime` only as a fallback | `src/brain/working-state.js` (`listWorkingScopes`, `listScopeMachines`, `summariseProject`) | **Built** (v3.74.0). Fixes a real bug: a Backup pull could leave a stale handoff with a newer file `mtime` than the true latest save, so `scope: "latest"` opened the wrong one. Not itself a menu-widget item, but it feeds the same index the tray reads |
 
 ### What deviated from the plan, and why
 
@@ -135,7 +135,7 @@ below, and the section below is left as it was written.
    second fetch site is the recorded v3.9.1 incident where the user's own pull
    aborted in 11 runs out of 12 over a ref lock. So `noteRemoteStatus()` records
    whatever a completed check last reported — fed from
-   `GET /api/sync/remote-status`, which the sync badge already polls — and the
+   `GET /api/sync/remote-status`, which the Backup badge already polls — and the
    line is simply absent when there is none. **This has a consequence §2.9 did
    not anticipate and it is stated in full below.**
 
@@ -183,7 +183,7 @@ below, and the section below is left as it was written.
    | §1.5's design | What shipped |
    |---|---|
    | In the **scope popup** | In the **top-level menu**, one item under the headline pair |
-   | **One lane per source** (harness, or machine) | **One lane, aggregated over the whole store** — no lanes at all |
+   | **One lane per source** (harness, or computer) | **One lane, aggregated over the whole store** — no lanes at all |
    | **12 cells × 5 minutes** = the last hour | **28 cells × 6 hours** = the last 7 days |
    | Per **scope** | Across every `(scope, machine)` pair read |
    | Phase 3, "the first thing to cut" | Shipped ahead of Phase 2 |
@@ -224,7 +224,7 @@ below, and the section below is left as it was written.
    capture cadence and never a better day's work.
 
 7. **One laptop was appearing as two computers, and the fix is not in any
-   section below.** `mac-9f3c1a` and `alices-macbook-pro-9f3c1a` are one machine
+   section below.** `mac-9f3c1a` and `alices-macbook-pro-9f3c1a` are one computer
    whose hostname flapped under DHCP — working-state.js's own D10 finding, and
    half the maintainer's own history. Rows now match on the **trailing
    installation id alone**, never the hostname half. When two rows for one scope
@@ -232,7 +232,7 @@ below, and the section below is left as it was written.
    falling back to folder names, because the first attempt at that fix
    reasserted the phantom second computer the identity work had just removed —
    on the only two lines in the menu still over the width target. Genuinely
-   different machines keep their labels.
+   different computers keep their labels.
 
 8. **The menu is materially narrower than anything below specifies, because
    nothing below specified it.** Widest rendered line **87 → 54 characters**,
@@ -273,7 +273,7 @@ below, and the section below is left as it was written.
    *silent*. `isThisMachine` was the wrong question for a **width** decision —
    on the maintainer's setup the installed app and his checkout are two
    installations on one computer, so it is false on every row he owns and a
-   machine name was printed on every line; the rule now asks whether the token
+   computer name was printed on every line; the rule now asks whether the token
    **varies across the visible rows**, and same-computer is decided by
    `machineIdentityKey`, which compares the trailing installation id and never
    the raw folder string. And the menu's light/dark choice is read from
@@ -348,7 +348,7 @@ serialises against `pull()` — both real work, neither in this change.
     brief's age to a menu row.
 
     **And the sketch this was built from was WRONG in one place, which is worth
-    recording.** It proposed keying machine identity on `isThisHost` *above* the
+    recording.** It proposed keying computer identity on `isThisHost` *above* the
     installation id, arguing the DHCP hostname flap was "still caught by the id
     arm underneath". It is not: only one of the two folders matches today's host
     slug, so the pair lands in two buckets — the phantom second computer
@@ -434,7 +434,7 @@ serialises against `pull()` — both real work, neither in this change.
     Active row now states both facts once, per `(project, harness)`, beside the
     age); `Session start`; `Documents`; and the "N of M saved" capture bars —
     the last three retired as **inaccurate** rather than relocated, because they
-    counted MCP bridge process ids, not real sessions (data-layer commit
+    counted MCP server process ids, not real sessions (data-layer commit
     `fa773ae`, item D5). The app's Context sidebar, Memory step ② and Settings ›
     Across projects carry the same facts the removed rows carried.
 
@@ -470,7 +470,7 @@ time series, and the label says *saves per 12 hours*, never *activity* and never
 
 Two items §6 raised that are **not** part of the widget and are still open:
 gating the two shell `setInterval`s on `document.hidden` (§2.7 rec 1) — **now
-done for the sync badges**, which is what deviation 2 above turns on — and
+done for the Backup badges**, which is what deviation 2 above turns on — and
 measuring the GPU process (§2.7 rec 2), **still not measured**.
 
 ### What has never been rendered, and this is the honest limit
@@ -555,17 +555,17 @@ work — it belongs in the full app's Project context view, not in the menubar.
 
 **The two concrete shapes it has to serve**, which the first pass did not:
 
-**Scenario A — one machine, several harnesses.** opencode and Claude Code
+**Scenario A — one computer, several harnesses.** opencode and Claude Code
 running side by side on the same computer, both talking to the same Curator over
 MCP. The question is *which of them is working, and on what*. §1.2a shows this is
 not merely a labelling problem: **the store cannot tell two harnesses on one
-machine apart at all**, so they can silently overwrite each other, and the widget
+computer apart at all**, so they can silently overwrite each other, and the widget
 is the only surface positioned to notice.
 
-**Scenario B — several machines.** Two or three computers, each with its own
-harness, each writing into its own local Curator, all syncing through one private
+**Scenario B — several computers.** Two or three computers, each with its own
+harness, each writing into its own local Curator, all backing up through one private
 GitHub repo. Working state is per-machine by design, so the widget is how you
-notice that **another machine has been working** — and, before you start, that
+notice that **another computer has been working** — and, before you start, that
 there is work on the remote you have not pulled yet.
 
 Three things follow from taking the audience seriously:
@@ -576,8 +576,8 @@ Three things follow from taking the audience seriously:
   during almost the entire life of the process. That is a design constraint and
   a cost constraint, and §2.6 and §2.9 treat it as one.
 - **Scenario B's headline signal is not local**, and that is the one genuinely
-  new cost in this design. Everything else the widget wants is on this machine's
-  disk and free to watch. "Has another machine pushed?" is a network question,
+  new cost in this design. Everything else the widget wants is on this computer's
+  disk and free to watch. "Has another computer pushed?" is a network question,
   and §2.9 prices it and then makes it cost nothing when the panel is shut.
 
 ### 1.2 The binding constraint: this is an OBSERVER
@@ -587,7 +587,7 @@ docblock explains why at length (`memory.js:26-33`). Those two tiers have exactl
 one kind of writer — an agent, through `saveWorkingState`, reached either by the
 MCP's `save_working_state` or, since v3.63.0, by `my-curator save`. The rule is
 one writer per FILE with provenance that matches, and that property is what makes
-the per-machine path layout safe: two machines never touch the same file, so Personal Sync's
+the per-machine path layout safe: two computers never touch the same file, so Backup's
 `git pull --no-rebase -X theirs` has no conflicting hunk to silently resolve
 away.
 
@@ -641,7 +641,7 @@ Three consequences, in order of importance:
    tail per pair to recover the headline, then keeps `last.headline` and throws
    the rest of the line away. **`harness` is in that same parsed object.** Two
    consecutive entries with different `harness` values, close together in time,
-   in one (scope, machine) folder, is the collision — and it costs **zero
+   in one (scope, computer) folder, is the collision — and it costs **zero
    additional I/O** to see.
 
 **Two things sharpen this rather than soften it.**
@@ -652,7 +652,7 @@ to open a new one only for *"genuinely parallel work"*. That is the right rule f
 continuity across sessions, and it was exactly the rule that put two
 simultaneously-running harnesses into one folder. **The skill has since been
 corrected:** `skills/curator-continuity/SKILL.md` §8 now names a second harness
-running on one machine as a reason to open a new scope, and states the overwrite
+running on one computer as a reason to open a new scope, and states the overwrite
 outright — `[machine]` is per *installation*, not per process.
 
 *The one existing guard does not cover this case.* `would-replace-larger-state`
@@ -666,7 +666,7 @@ refused, and the second simply wins.**
 > a harness could in principle separate itself by writing `machine: "opencode"`.
 > That is a workaround, not a design: it makes the segment mean two different
 > things (which computer / which program) and would break cross-machine reads,
-> which pick the newest *machine*. Recorded so nobody proposes it as the fix.
+> which pick the newest *computer*. Recorded so nobody proposes it as the fix.
 
 #### (b) `ageSeconds` is filesystem mtime, and git resets it — MEASURED
 
@@ -676,20 +676,20 @@ mtime to the moment it wrote the file locally**, not to the moment the content
 was authored.
 
 Measured against real git in an isolated scratch repo (§2.9): a `current.md`
-whose content was authored years earlier arrives on a second machine, through
+whose content was authored years earlier arrives on a second computer, through
 both a clone and an incremental `pull -X theirs`, with **mtime equal to the
 moment of the pull**. The journal line's own `at` field still carries the true
 authoring time.
 
 | Fact | Where it lives | What it means |
 |---|---|---|
-| `lastWriteAt` / `ageSeconds` | `st.mtime` | When this file last **changed on this disk** — which for synced state means *when it arrived* |
+| `lastWriteAt` / `ageSeconds` | `st.mtime` | When this file last **changed on this disk** — which for backed up state means *when it arrived* |
 | `at` | the journal line | When an agent actually **saved** it |
 
 **This breaks the first pass's headline encoding.** §1.5 proposed *"Live (< 2 min)
 = an agent is working in this scope right now"*, keyed on `ageSeconds`. In
 Scenario B, a single `git pull` would make **every incoming scope** read as Live,
-and the tray glyph would announce an agent at work on a machine that has been
+and the tray glyph would announce an agent at work on a computer that has been
 asleep for a day. The strongest signal in the design would be wrong precisely in
 the scenario it was extended to serve.
 
@@ -701,7 +701,7 @@ wrong, they answer a different question, and two live consumers plus a pinned
 MCP contract depend on them. Then the two facts stay separable:
 
 - **written** *3 hr ago* — the agent's clock
-- **arrived** *just now* — this machine's clock
+- **arrived** *just now* — this computer's clock
 
 `writtenAt` must be **nullable**, because the journal append is best-effort and a
 hand-edited line may have no usable `at`. When it is missing the consumer falls
@@ -749,13 +749,13 @@ action every time it is true earns more.
 | # | The question | Asked | Changes an action | Tier |
 |---|---|---|---|---|
 | 1 | **Is an agent writing right now — and what did it just record?** | Every glance, ~20×/hr | Sometimes (~1 in 10 — "it has gone quiet, go look") | **A** |
-| 2 | **Which harness / which machine wrote that?** | Every glance, in Scenario A and B | Rarely on its own — but it is what makes 1, 4 and 5 legible | **A** |
+| 2 | **Which harness / which computer wrote that?** | Every glance, in Scenario A and B | Rarely on its own — but it is what makes 1, 4 and 5 legible | **A** |
 | 3 | **Is there work on the remote I have not pulled?** | Once per session start, Scenario B | **Almost always when true** — you pull before you start | **A** |
 | 4 | **Is the scope I am about to resume actually stale?** | Once per resume | **Almost always when true** — you re-derive rather than trust it | **B** |
 | 5 | **Are two harnesses writing the same scope?** | Rarely true | **Always when true** — silent overwrite, §1.2a | **B** |
 | 6 | **Is a save failing, degraded, or about to be trimmed?** | Rarely true | **Always when true** — everything downstream is then wrong | **B** |
 | 7 | Is there local work I have not pushed? | Once per session end | Sometimes | **C** |
-| 8 | How old is the standing brief? | Weeks | Rarely | **C** |
+| 8 | How old is the brief? | Weeks | Rarely | **C** |
 | 9 | Has the app logged errors? | Rarely | Sometimes | **C** |
 
 **Tier A gets the body of the panel. Tier B gets a line each, and only when it
@@ -778,15 +778,15 @@ than administrative, and it is already fully available.
 **#2 — provenance, in ONE slot with two meanings.** This is the layout decision
 that answers the brief's question about multi-machine directly:
 
-> **On a row written by this machine, show the HARNESS. On a row written by
-> another machine, show the MACHINE.**
+> **On a row written by this computer, show the HARNESS. On a row written by
+> another computer, show the MACHINE.**
 
 One slot, and in each context it holds the interesting fact. On a local row the
-machine is constant and therefore noise; the moment a row is remote, the machine
+computer is constant and therefore noise; the moment a row is remote, the computer
 is the single most interesting thing on it — it means *the other computer did
 this* — and the harness over there is somebody else's business.
 
-Machine folder names are `<hostname-slug>-<install-id>` and are far too long for
+Computer folder names are `<hostname-slug>-<install-id>` and are far too long for
 a 300 px panel, so the widget shows the **host part only**, and appends a short
 disambiguator **only when two visible rows share a host part** (which is exactly
 the hostname-split condition `docs/working-state.md` describes). Never the raw
@@ -822,7 +822,7 @@ a careful read of the app view:
 Only the first is reachable today at index level. The other two are named here so
 they are not mistaken for shipped facts.
 
-#### The standing brief — one line, and the honest reason (unchanged)
+#### The brief — one line, and the honest reason (unchanged)
 
 `state/project.md` is tier 1: hand-authored, returned on every read, and
 deliberately unwritable by any tool. **A menubar dropdown is the wrong surface
@@ -846,7 +846,7 @@ makes a resumed session go wrong. Clicking it opens the app.
 rotation. **Do not tail it in the panel.** The decisive fact is not the width —
 it is the volume: `src/brain/logger.js` records startup facts, provider and
 model, update outcomes and caught errors, and **per-request logging was
-deliberately excluded** (v3.29.0). So on a healthy machine this log emits a
+deliberately excluded** (v3.29.0). So on a healthy computer this log emits a
 handful of lines a day, most of them at launch. A tail would show the same three
 startup lines for hours and then, on the one day something breaks, a truncated
 stack trace at 300 px wide.
@@ -1004,14 +1004,14 @@ rather than a single call — and §3's research moved one input (the HIG says
 - **Nothing animates and nothing polls while it is closed.** The data it renders
   is pushed to it (§1.6), so a closed panel has nothing to do.
 
-### 1.5 Visual encodings — re-derived for two harnesses and three machines
+### 1.5 Visual encodings — re-derived for two harnesses and three computers
 
 > **PARTLY BUILT.** The recency buckets are computed and keyed on the true save
 > time as this section requires, and the *"changed 4 min ago"* wording is what
 > shipped. **Neither the budget bar nor the pip is drawn** — a menu item cannot
 > draw either. Deviation 5 in [§0a](#0a-status--what-shipped-what-deviated-what-is-still-a-plan).
 
-The brief asks whether, with several harnesses and several machines in play,
+The brief asks whether, with several harnesses and several computers in play,
 there is now **a genuinely continuous quantity worth drawing**. Re-derived from
 scratch rather than inherited, the answer is **no — but the shape of the discrete
 data changed, and that matters more.**
@@ -1020,7 +1020,7 @@ Our data is not a system monitor's data, and this is the central design problem.
 A CPU meter has a continuous, bounded numeric series; that is what makes a
 sparkline and a percentage bar truthful. A scope save is a **discrete event with
 a timestamp, a byte count, a harness, a model and a headline**. Adding a second
-harness and a third machine does not make it continuous. It makes it a **marked
+harness and a third computer does not make it continuous. It makes it a **marked
 point process with a source label** — several interleaved streams of instants,
 which is a different thing from a signal sampled over time, and it is drawn
 differently.
@@ -1069,7 +1069,7 @@ plus the exact relative time in text:
 
 **The correction from §1.2a(b): the age driving this must be `writtenAt`, not
 `ageSeconds`.** Keyed on mtime, a single `git pull` turns every incoming scope
-Live, and the widget announces an agent at work on a machine that has been asleep
+Live, and the widget announces an agent at work on a computer that has been asleep
 since yesterday. That is the design's strongest signal being wrong exactly in the
 scenario it was extended to serve. When `writtenAt` is missing the pip falls back
 to mtime **and the row says so** — *"changed 4 min ago"* rather than *"written 4
@@ -1139,8 +1139,8 @@ plain strip is already useful.
 | **A percentage-complete bar for a save** | There is no completion. A save is atomic (`writeFileAtomic` = tmp + rename). A bar would render a fiction. |
 | **A filled sparkline of save events** | Implies interpolation between discrete events. |
 | **A save-rate or saves-per-hour figure drawn as a magnitude** — NEW | Save frequency is a property of **the skill's capture cadence**, not of work done. An agent instructed to save early and often produces more ticks than one that saves twice; drawing that bigger says *more progress* when it means *different instructions*. Any encoding where "more saves" reads as "better" is refused. The strip above escapes this only because it encodes **presence and interleaving**, not amount. |
-| **A sync progress bar** — NEW | "How far from being in sync" has no honest denominator: being one commit behind can be one file or four hundred. `behindFiles` and `behindCommits` are two counts, and they should be shown as counts. See §1.9a for where a sync *control* would live. |
-| **A live CPU/memory/throughput meter of The Curator itself** | It borrows the reference app's *subject*, not just its chrome. Nobody installed a second brain to watch its RSS, and it would be the one part of the panel that must poll continuously — the most expensive thing we could add, bought for the least value. |
+| **A back up progress bar** — NEW | "How far from being in step" has no honest denominator: being one commit behind can be one file or four hundred. `behindFiles` and `behindCommits` are two counts, and they should be shown as counts. See §1.9a for where a backup *control* would live. |
+| **A live CPU/memory/throughput meter of The Curator itself** | It borrows the reference app's *subject*, not just its chrome. Nobody installed a brain to watch its RSS, and it would be the one part of the panel that must poll continuously — the most expensive thing we could add, bought for the least value. |
 | **A "context window used" gauge** | The Curator does not know the agent's context window. Inferring it from handoff size would be a fabricated number on a surface whose whole job is telling the truth about state. |
 | **A tail of `curator.log`** | Volume is a few lines a day (§1.3). Replaced by an error *count*. |
 | **A count-up "time since last save" ticking every SECOND** | Forces a timer while the panel is open for a number nobody reads to the second. **Amended by §3.9:** a **60-second** re-render *while the panel is open only* is accepted — syncthingStatus ships exactly that, it is the documented remedy for the Codex stale-snapshot bug, and it costs nothing when closed. Per-second remains refused. |
@@ -1164,11 +1164,11 @@ The icon is the presence signal — *"The Curator is running"* — and it should
 **at most one bit** beyond that.
 
 **The glyph is a LOCAL instrument, and that is now an explicit rule.** §2.9 puts
-the remote check on panel-open only, so the glyph cannot carry "another machine
+the remote check on panel-open only, so the glyph cannot carry "another computer
 has pushed". Trying to would require a background network timer for one bit of
 tray state — the single worst cost-to-value trade in this document.
 
-The candidate bit is **live**: an agent has written on *this machine* in the last
+The candidate bit is **live**: an agent has written on *this computer* in the last
 two minutes. §3.3 offers a better candidate — `gitnews-menubar` distinguishes
 *unread* from **"unseen — probably just arrived"**, novelty relative to when you
 last looked. For our audience that may be stronger: "live" goes false two minutes
@@ -1266,7 +1266,7 @@ of this section:
 |---|---|---|---|---|
 | **3 — `journal.jsonl`** | One line per save: `{at, harness, model, headline, rejections}` | A **structured, sanitised, bounded array** | **The widget** | Already parsed by the store; no rendering decisions to make; naturally glanceable |
 | **2 — `current.md`** | The handoff, up to 48 KB of headed markdown | A **document** | The app's Project context view | Needs section parsing, markdown rendering, fold state, truncation and duplicate-heading disclosure — every one of which is a place two surfaces can disagree |
-| **1 — `project.md`** | The standing brief, up to 32 KB, changes weekly | A **document**, hand-authored | The user's editor / Obsidian | It is meant to be read in full at session start, and it is the tier no tool writes UNBIDDEN — the app writes it as the human, and `save_project_brief` only on the owner's instruction |
+| **1 — `project.md`** | The brief, up to 32 KB, changes weekly | A **document**, hand-authored | The user's editor / Obsidian | It is meant to be read in full at session start, and it is the tier no tool writes UNBIDDEN — the app writes it as the human, and `save_project_brief` only on the owner's instruction |
 
 **Why the journal is safe and `current.md` is not.** `readWorkingState` returns
 the journal as an array of already-sanitised, already-capped fields —
@@ -1310,7 +1310,7 @@ new parameter. That refutes the first pass's open question 2 for this case: the
 
 **The hard constraint, written so it survives a future feature request:**
 
-> The popup may render **journal entries, counts, ages, machine names and the
+> The popup may render **journal entries, counts, ages, computer names and the
 > budget bar**. It may **not** render `current.md`, in whole or in part. The first
 > time it needs a heading, a bullet list or a code block, it has become a second
 > reader and must stop and hand off to the app instead.
@@ -1370,7 +1370,7 @@ Dock icon has:
 - no ⌘Tab entry,
 - no entry in Force Quit's list, which matters because ⌘Q is also gone.
 
-For a product whose primary surface *is* a window — ingest, chat, health,
+For a product whose primary surface *is* a window — add, Ask, health,
 settings — that is a large amount of standard behaviour to delete. And v3.30.0
 has already been through one round of this exact class of mistake: `hiddenInset`
 removed the title bar and the app never took over the job the title bar was
@@ -1449,24 +1449,24 @@ write is in flight.** The guard becomes *more* load-bearing, not less. And
 `desktop/README.md` records that the `ask` branches "have only ever been
 exercised as pure functions" — this feature is the reason to fix that.
 
-### 1.9a Where a sync control would live — a note for the automatic-sync work
+### 1.9a Where a backup control would live — a note for the automatic-sync work
 
-**Not designed here.** Automatic sync is being researched in parallel and this
+**Not designed here.** Automatic back up is being researched in parallel and this
 section exists only so that work has a place to land and three hazards it must
 not walk into.
 
 **Where it goes.** The panel footer, as **one item beside the "N waiting on
-GitHub" line** — not in the row list, and never as a per-row control. Sync is a
-whole-repo operation; a Sync button on a scope row would imply a per-scope
+GitHub" line** — not in the row list, and never as a per-row control. Backup is a
+whole-repo operation; a Backup button on a scope row would imply a per-scope
 transfer that does not exist.
 
 **Three constraints the widget imposes on whatever that control turns out to be:**
 
-1. **Never a bar or a percentage.** §1.5 refuses a sync progress bar: being one
+1. **Never a bar or a percentage.** §1.5 refuses a backup progress bar: being one
    commit behind can be one file or four hundred, so there is no honest
    denominator. `behindFiles` and `behindCommits` are two counts and belong on
    screen as counts.
-2. **It must respect `hasActiveWrites()`.** Every mutating sync route is already
+2. **It must respect `hasActiveWrites()`.** Every mutating back up route is already
    wrapped in `guardConcurrent`; a tray control that bypasses that is a second
    entry point to a guarded operation. It should be **disabled with a reason
    shown**, not hidden — a control that vanishes reads as a bug.
@@ -1625,7 +1625,7 @@ see recommendation 2.
 **Window open versus hidden — NOT MEASURED, and here is why.** Determining
 whether the window was visible required either an Accessibility-permission
 AppleScript query or activating the app — both of which risk a consent dialog on
-a machine where the maintainer is working and where crash dialogs have already
+a computer where the maintainer is working and where crash dialogs have already
 fired repeatedly today. I chose not to. What can be said: the GPU process
 consumed 0.02 s over 300 s, which is consistent with a window that is not
 animating anything, in either state.
@@ -1651,10 +1651,10 @@ should be protected — see §2.7's recommendation 4.
 | `refreshSyncRemoteBadgeIfVisible` | `next/app.js:3345` | **10 min** | **YES** (since v3.35.0) | Always — **and it is a network call** (`git fetch`, with a 5-min server-side TTL cache) |
 | Active batch-job watcher | `next/app.js:2137` | 4 s | n/a | Only while a batch job is `running`; cleared on exit |
 | Project context poll | `next/views/memory.js` | 20 s adaptive → 300 s cap | **YES** | Only while the Memory view is mounted |
-| Ingest activity poll | `next/views/ingest.js` | 2 s active / 15 s idle | **YES** | Only while the Ingest view is mounted |
+| Add activity poll | `next/views/ingest.js` | 2 s active / 15 s idle | **YES** | Only while the Add view is mounted |
 | Onboarding re-check | `next/views/onboarding.js` | 5 s adaptive → 300 s cap | **YES** | Only until all three setup steps are done, then hard-stops |
-| Chat send clock | `next/views/chat.js` | 1 s | n/a | Only during an in-flight turn |
-| Ingest elapsed clock | `next/views/ingest.js` | 1 s | n/a | Only during an ingest |
+| Ask send clock | `next/views/chat.js` | 1 s | n/a | Only during an in-flight turn |
+| Add elapsed clock | `next/views/ingest.js` | 1 s | n/a | Only during an add |
 | Restart poll | `next/views/settings.js` | 1.2 s | n/a | Only during an update; self-limits at 30 s |
 
 **MEASURED (by reading and by endpoint timing).** The view-scoped pollers are
@@ -1686,7 +1686,7 @@ here.** Neither `refreshSyncBadge` nor `refreshSyncRemoteBadge` checked
 
 ### 2.4 `fs.watch` versus polling — measured
 
-Run against synthetic trees built to mirror the real layout (`domains/<p>/state/
+Run against synthetic trees built to read-only copy the real layout (`domains/<p>/state/
 <scope>/<machine>/{current.md,journal.jsonl}`, plus wiki files as noise), using
 the real `listWorkingScopes` from `src/brain/working-state.js`.
 
@@ -1694,11 +1694,11 @@ the real `listWorkingScopes` from `src/brain/working-state.js`.
 
 | Tree | Median |
 |---|---:|
-| 3 projects × 2 scopes × 1 machine = 6 pairs, 600 wiki files | **1.4 ms** |
-| 10 projects × 4 scopes × 2 machines = 80 pairs, 3,000 wiki files | **16.3 ms** |
-| 25 projects × 6 scopes × 2 machines = 300 pairs, 10,000 wiki files | **61.2 ms** |
+| 3 projects × 2 scopes × 1 computer = 6 pairs, 600 wiki files | **1.4 ms** |
+| 10 projects × 4 scopes × 2 computers = 80 pairs, 3,000 wiki files | **16.3 ms** |
+| 25 projects × 6 scopes × 2 computers = 300 pairs, 10,000 wiki files | **61.2 ms** |
 
-Roughly linear in (scope × machine) pairs, as `memory.js`'s own comment predicts
+Roughly linear in (scope × computer) pairs, as `memory.js`'s own comment predicts
 — it stats every pair and reads a 16 KB journal tail per pair.
 
 **Cost of holding one recursive watch over the same 10,000-file tree —
@@ -1858,7 +1858,7 @@ property for free, because the main process already holds the current snapshot.
 
 | Not measured | Why |
 |---|---|
-| Idle CPU with the window **hidden** versus **visible** | Determining window visibility needed either an Accessibility-gated AppleScript query or activating the app. Both risk a consent or crash dialog on the maintainer's live machine. Declined. |
+| Idle CPU with the window **hidden** versus **visible** | Determining window visibility needed either an Accessibility-gated AppleScript query or activating the app. Both risk a consent or crash dialog on the maintainer's live computer. Declined. |
 | The saving from recommendation 1 or 2 | Both need an A/B with a relaunch. No `.app` was launched, per the brief. |
 | Anything at real wiki scale in the *app* | The installed build has **zero domains configured**. §2.1's memory figures are a floor. §2.4 substitutes synthetic trees at the right shape and scale, run against the real `listWorkingScopes`. |
 | `powermetrics` / real energy impact | Needs `sudo`. |
@@ -1882,13 +1882,13 @@ Scenario B's headline question is not local.
 
 Run in an isolated scratch repo, outside the maintainer's tree, with global and
 system git config neutralised. A `current.md` whose content was authored years
-earlier, backdated on the authoring machine, then pushed:
+earlier, backdated on the authoring computer, then pushed:
 
 | Step | `current.md` mtime |
 |---|---|
-| On the authoring machine | `2020-01-01T00:00:00` |
-| On a second machine, after `git clone` | **the moment of the clone** |
-| On the second machine, after an incremental `git pull --no-rebase -X theirs` | **the moment of the pull** |
+| On the authoring computer | `2020-01-01T00:00:00` |
+| On a second computer, after `git clone` | **the moment of the clone** |
+| On the second computer, after an incremental `git pull --no-rebase -X theirs` | **the moment of the pull** |
 | The journal line's own `at` field, throughout | `2020-01-01T00:00:00.000Z` |
 
 **MEASURED.** This is ordinary, documented git behaviour — git writes files, and
@@ -1896,9 +1896,9 @@ the filesystem stamps them when written — but it is load-bearing here and was
 asserted rather than measured in no document before this one. It is the basis of
 §1.2a(b) and of §1.5's correction to the recency pips.
 
-A useful side effect: because a pull writes files under the domains folder, **the
+A useful side effect: because a pull writes files under the knowledge folder, **the
 recursive `fs.watch` fires on a pull exactly as it fires on a local save.** So the
-widget notices another machine's work *arriving* for free, with no polling and no
+widget notices another computer's work *arriving* for free, with no polling and no
 network — which is half of Scenario B answered at zero cost. What it cannot see
 without the network is work that is on the remote and **not yet pulled**.
 
@@ -1913,7 +1913,7 @@ that is not a local disk read.
 and nowhere else.**
 
 The argument is not cost alone — it is that **the question is only actionable at
-the moment the panel is open.** "Has another machine pushed?" changes what you do
+the moment the panel is open.** "Has another computer pushed?" changes what you do
 at the start of a session, which is exactly when you look. A background fetch
 every ten minutes buys a badge that is correct slightly sooner, in exchange for a
 network call forever, behind a closed panel, on battery and possibly on a metered
@@ -1933,7 +1933,7 @@ proposed fix was *"fetch on every open"* — so refresh-on-open is doing two job
 **Two consequences, stated rather than discovered later:**
 
 1. **The tray glyph cannot carry the remote bit** (§1.5). It is a local
-   instrument. Anyone who later wants "another machine has pushed" reflected in
+   instrument. Anyone who later wants "another computer has pushed" reflected in
    the bar is asking for a background network timer, and should be sent back to
    this section.
 2. **The first panel open of a session may be slightly slow** — up to the fetch's
@@ -2035,7 +2035,7 @@ history). Among the *text-row* discrete-event apps, the vocabulary does converge
 | **Gitify** (Electron, GitHub notifications) | Five icon states: idle / idleAlternate / active / error / offline | `tray.setTitle()` carries the **count** beside the icon | VERIFIED — `src/main/handlers/tray.ts` |
 | **gitnews-menubar** | Three states, including *"unseen … probably just arrived"* — a **novelty** encoding distinct from "unread" | — | VERIFIED — README |
 | **Docker Desktop** | Glyph **animates while starting**, static when running | Text label: "Docker Desktop is running" | PARTIALLY VERIFIED — issue threads, not official docs |
-| **Dropbox / Syncthing** | Three-state sync glyph (community requests) | **Timestamp format could not be verified for either.** Honest gap | WEAK |
+| **Dropbox / Syncthing** | Three-state back up glyph (community requests) | **Timestamp format could not be verified for either.** Honest gap | WEAK |
 
 **The single most useful finding for us** — VERIFIED, `github.com/openai/codex`
 issue 36859. OpenAI's Codex macOS menubar app has an open bug filed *precisely*
@@ -2202,7 +2202,7 @@ account headers with a count badge; **no per-account "last checked" line anywher
 Also: it imports `Menubar` from **`electron-menubar`**, so §3.2's unresolved fork
 question has an answer in the form of one real production consumer.
 
-### 3.9 Peer presence in sync clients — thin precedent, and one useful shape
+### 3.9 Peer presence in step clients — thin precedent, and one useful shape
 
 This was searched specifically for Scenario B. **The result is thinner than
 expected and it points somewhere useful.**
@@ -2216,22 +2216,22 @@ expected and it points somewhere useful.**
   against, unfixed in a shipping product.
 - **Syncthing core — VERIFIED.** `"Last seen"` is a real per-device string in the
   web GUI. It is a full-app concept, not a menubar one.
-- **Resilio Sync — VERIFIED (help docs).** The **tray menu itself** shows a
-  **"Date synced"** value on a synced folder, and summarises peers as *"X of Y
+- **Resilio Backup — VERIFIED (help docs).** The **tray menu itself** shows a
+  **"Date backed up"** value on a backed up folder, and summarises peers as *"X of Y
   peers"*. A History panel (30 days / 20 K events) lives in the full app. This is
   the closest real precedent for last-activity *in the menu*.
 - **syncthingStatus** (`Xpycode/syncthingStatus`, Swift/SwiftUI, `NSPopover`) —
   **VERIFIED, source read**, and it is the closest structural match to §1.3's
   layout that exists. Device rows are **present-tense state only, no last-seen**.
-  Recency lives instead in a **separate "Recent Sync Activity" feed**:
+  Recency lives instead in a **separate "Recent Backup Activity" feed**:
   `[icon] folderName ………… 3m ago` with a secondary description line beneath,
   `events.prefix(5)` then a **`"Show All (23)"`** toggle, and an explicit
   `"No sync activity yet"` empty state.
 
-**The conclusion for Scenario B, and it is a real finding.** Every sync client
+**The conclusion for Scenario B, and it is a real finding.** Every back up client
 surfaces peers as a **device list in present tense**, and the ones that surface
 recency at all do it as a **separate activity feed**. So the instinct to build a
-"machines" section into the panel is the shape the field tried and mostly
+"computers" section into the panel is the shape the field tried and mostly
 abandoned; **the flat, newest-first activity feed §1.3 proposes is the shape that
 actually works**, and syncthingStatus is a working implementation of it, down to
 the `prefix(5)` + overflow item and the named empty state.
@@ -2574,7 +2574,7 @@ precise while telling you nothing true.**
   wrong thing.
 - **A CPU or memory meter for The Curator itself.** It is the only part that
   would have to run constantly, it would cost the most, and nobody installed a
-  second brain to watch it breathe.
+  brain to watch it breathe.
 
 ### The setting, and the default
 

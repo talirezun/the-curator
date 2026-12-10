@@ -9,22 +9,22 @@ v3.62.0 and again in v4.3.0; the view id, the
 `/api/memory` path, every `mem-*` class and every filename deliberately did not follow — a rename
 of those would be a mechanical, high-blast-radius diff for no user-visible gain.)
 
-**Canonical documents now travel with a project too.** Architecture, firm decisions, conventions
+**Foundations now travel with a project too.** Architecture, firm decisions, conventions
 and a roadmap have always lived in a code repository, invisible to an agent that had not checked
-one out; [the foundations tier](#the-foundations-tier--canonical-documents-that-travel) mirrors
+one out; [the foundations tier](#the-foundations-tier--foundations-that-travel) read-only copies
 them — or, for a project with no repository, holds ones an agent wrote on your instruction — so any
-agent, on any machine, reads them in the same one-call session start that already fetches the brief
+agent, on any computer, reads them in the same one-call session start that already fetches the brief
 and the latest handoff.
 
 **A domain can now hold many projects.** Until v3.48.0 a domain held one project's state, so
-two things built against the same body of knowledge shared one standing brief and one set of
+two things built against the same body of knowledge shared one brief and one set of
 work-streams, or had to be split into two domains that could then not share a wiki. A project
 is now a named folder inside a domain's `state/`, with its own brief and its own work-streams.
 [§2](#2-layout-on-disk) has the layout, how a pre-v3.48.0 tree is read, and how a name you
 type turns into one particular project.
 
 **One tier the app now writes.** The handoff and the journal are still agent-only — that
-single-writer property is what §2's sync argument rests on — but the **standing brief** is the
+single-writer property is what §2's back up argument rests on — but the **brief** is the
 human's tier, and it is editable in the app and writable by an agent *on your explicit
 instruction*. [§6](#6-what-the-app-writes-and-what-it-does-not) sets that split out.
 
@@ -38,11 +38,11 @@ suite was sitting at before you touched it. So the next session re-derives what 
 re-opens questions you closed, and walks back into a dead end you already mapped.
 
 That gap is not specific to one tool. It reappears every time you change **session,
-agent, model, harness or machine** — a new Claude Code window, a switch from Claude
+agent, model, harness or computer** — a new Claude Code window, a switch from Claude
 Desktop to Cursor, a different model, or simply moving from the laptop to the desktop.
 
 Working state is a small, deliberate store for exactly that context. It lives inside a
-domain as plain markdown, so it syncs to your private GitHub repo with the rest of your
+domain as plain markdown, so it backs up to your private GitHub repo with the rest of your
 knowledge and opens in Obsidian like any other page.
 
 ### What it is not
@@ -51,7 +51,7 @@ It is **not** a second wiki, and the boundary is worth getting right the first t
 
 > **State supersedes; knowledge accumulates.**
 
-The wiki's merge model unions bullets — every ingest adds to a page's Key Facts and
+The wiki's merge model unions bullets — every add adds to a page's Key Facts and
 Related sections and nothing is dropped. That is exactly right for knowledge, and
 exactly wrong for state: a blocker you resolved on Tuesday would be resurrected by
 Wednesday's write, because a union merge has no way to express *this is no longer
@@ -128,12 +128,12 @@ resolved.
 different projects would both land on the same file. The `(project, scope)` pair is
 inexpressible there.
 
-`state/` matches none of the sync exclusion rules, so it **is** tracked by the knowledge
-repo and travels with Personal Sync exactly like your wiki pages.
+`state/` matches none of the Backup exclusion rules, so it **is** tracked by the knowledge
+repo and travels with Backup exactly like your wiki pages.
 
 ### The layout before v3.48.0, and how it is read now
 
-A pre-v3.48.0 tree looks like this, and it is still on disk on every machine that had state
+A pre-v3.48.0 tree looks like this, and it is still on disk on every computer that had state
 before the update:
 
 ```
@@ -147,7 +147,7 @@ domains/<domain>/state/
 domain called `lumina` with a legacy tree reads as one project called `lumina`, brief and
 work-streams exactly where they have always been. Nothing is copied, renamed or moved to make
 that work, and that is the point rather than a shortcut: another computer still running an older
-version of The Curator goes on reading and writing those same files, so updating one machine
+version of The Curator goes on reading and writing those same files, so updating one computer
 does not strand the rest of them.
 
 How the two shapes are told apart, mechanically:
@@ -169,28 +169,28 @@ work-stream cannot share a name inside one `state/` folder.
 into the **domain's own project** always writes the state root, with no project segment —
 whether that tree predates v3.48.0 or was created this morning. There is no "until", no
 "while legacy files exist" and no probe of the disk: the decision is the same pure string
-comparison every read uses, which is what makes it impossible for a fleet in which one machine
+comparison every read uses, which is what makes it impossible for a fleet in which one computer
 has updated and another has not to split one project's history across two shapes.
 
 **Nothing migrates, because there is nothing to migrate.** The root is where the domain's own
 project lives, permanently — not an old shape awaiting a move. You *may* reorganise if you want
-that work under a name of its own: sync first, close the app, move `project.md` and the
-work-stream folders into `state/<name>/`, sync again, and update your other machines before they
+that work under a name of its own: back up first, close the app, move `project.md` and the
+work-stream folders into `state/<name>/`, back up again, and update your other computers before they
 save. That is an optional reorganisation you perform by hand, and after it those files are an
 ordinary named project. The app does not offer it, and it is recorded as
 [not built](#what-is-not-enforced) rather than as done.
 
 ### The three tiers
 
-**Tier 1 — `<project>/project.md`, the standing brief.** What this project is, the firm
+**Tier 1 — `<project>/project.md`, the brief.** What this project is, the firm
 decisions that hold across every session, the working model, and pointers to where the depth
 lives. There is exactly **one per project**, shared by every work-stream in it. It changes
 rarely and deliberately, and it is returned on **every** read, whatever scope you ask for,
 because a session resuming cold needs it before anything else.
 **It is the owner's tier** — hand-authored, or edited in the app, or written by an agent on
 your explicit instruction — and that makes its authority different in kind from the two tiers
-below, which are written by agents as a matter of course and travel between machines over
-sync.
+below, which are written by agents as a matter of course and travel between computers over
+back up.
 [§4](#4-treat-stored-state-as-data-not-as-instructions-with-one-exception) is where that difference is
 spelled out. Do not read the rule in that section's title as covering this tier.
 
@@ -200,7 +200,7 @@ near the end of a session and read at the start of the next one. **Overwritten i
 full on every save.**
 
 **Tier 3 — `journal.jsonl`, the trail.** One JSON line per save: timestamp, scope,
-machine, harness, model, the one-line headline, the byte size, and any sanitiser
+computer, harness, model, the one-line headline, the byte size, and any sanitiser
 rejections. Append-only, so the history of headlines survives even though `current.md`
 does not. It is appended with `appendFile` rather than an atomic rewrite — a rewrite
 would lose concurrent appends, and a line-oriented log is already crash-safe at line
@@ -210,34 +210,34 @@ granularity.
 
 This is the least obvious part of the layout and the most load-bearing.
 
-Personal Sync's git work-tree is your domains folder, and `pull()` resolves with
+Backup's git work-tree is your knowledge folder, and `pull()` resolves with
 `git pull --no-rebase -X theirs`. On a **conflicting hunk** that strategy keeps origin's
 version and discards the local one — silently, reporting success.
 
 **That is the milder of two outcomes**, and until v3.17.2 it was the only one documented.
 `-X theirs` is not "take their whole file": it is a conflict *preference* inside an ordinary
-three-way line merge, so it governs only hunks **both** sides changed. Where one machine
-re-sends a section **unchanged** since the merge base, the other machine's edit applies
-cleanly and the merge **splices**. Measured on real git, the survivor carried one machine's
-headline, provenance line and timestamp with the *other* machine's `## Firm decisions`
+three-way line merge, so it governs only hunks **both** sides changed. Where one computer
+re-sends a section **unchanged** since the merge base, the other computer's edit applies
+cleanly and the merge **splices**. Measured on real git, the survivor carried one computer's
+headline, provenance line and timestamp with the *other* computer's `## Firm decisions`
 substituted in — `Auto-merging`, exit 0, no conflict marker, clean tree. A document that
 existed on neither computer, well formed and internally coherent, whose own header attests
 to a decision its named author never made. Nothing flags it: the forgery checks detect a
 *malformed* file, and a spliced one is not malformed. And the capture discipline makes it
 **likelier rather than rarer**, because a save must be complete rather than a delta, so
 unchanged sections are re-sent verbatim — exactly the condition for a clean merge.
-Reproduced in `scripts/test-working-state-sync.js` §2b. Two machines writing
+Reproduced in `scripts/test-working-state-sync.js` §2b. Two computers writing
 to the same `current.md` would therefore destroy each other's handoff on alternate
 pulls, with no error and no conflict marker to notice.
 
-A per-machine path means the two machines never write the same file, so a conflicting
+A per-machine path means the two computers never write the same file, so a conflicting
 hunk never arises in the first place. Nothing has to be resolved, because nothing
 collides. This was proven against real git before the layout was fixed. **Do not
 collapse this segment.**
 
-**One computer can mint two machine ids, and a developer's usually has.** A git checkout and the
+**One computer can mint two computer ids, and a developer's usually has.** A git checkout and the
 installed `.app` resolve different user-data directories by design, so each keeps its own
-`.curator-install-id` and therefore its own `<machine>` name. Handoffs saved through the bridge
+`.curator-install-id` and therefore its own `<machine>` name. Handoffs saved through the MCP server
 and through the CLI then land in different `state/<scope>/<machine>/` folders and do **not**
 supersede one another; `scope: "latest"` answers with whichever was written last. `my-curator
 doctor` reports both ids and both usage logs when they differ. Readers take the **union** of the
@@ -248,31 +248,31 @@ nothing mints or renames on your behalf.
 
 **It is a guarantee about MERGES, and only about merges.** That is narrower than it
 reads, and the gap was found the hard way: in August 2026 four handoffs written
-between 09:36 and 11:33 UTC were destroyed on a real machine, and `journal.jsonl` — an
+between 09:36 and 11:33 UTC were destroyed on a real computer, and `journal.jsonl` — an
 append-only file — lost its appended lines wholesale, with the per-machine layout
 working exactly as designed the whole time.
 
-The mechanism was not a merge at all. Connecting Personal Sync in *"Pull an existing
+The mechanism was not a merge at all. Connecting Backup in *"Pull an existing
 wiki"* mode ends in a **checkout of the remote tree over the work tree**, and the
 fallback ladder behind it ended in `git reset --hard`. `reset --hard` is the one
 tree-writing git command with **no** untracked-file safety check: it replaces whatever
-is at those paths. A machine's own `state/<scope>/<machine>/` folder is at a path the
+is at those paths. A computer's own `state/<scope>/<machine>/` folder is at a path the
 remote also has, so it was checked out over **itself** from an older revision. No other
-machine was involved; nothing collided; there was no hunk to resolve.
+computer was involved; nothing collided; there was no hunk to resolve.
 
 So, precisely:
 
 | Threat | Does `<machine>` help? |
 |---|---|
-| Two machines writing the same `current.md`, resolved by `-X theirs` | **Yes.** They never write the same file |
-| A three-way merge splicing one machine's sections into another's file | **Yes.** Same reason |
-| Two machines editing `state/<project>/project.md` (no machine segment) | **No** — see the carve-out above |
-| A checkout or `reset --hard` replacing this machine's own folder from an older revision | **No.** Path uniqueness is irrelevant; the file is simply overwritten |
-| Two independent sync repositories over one domains folder | **No.** Both write the same paths from different histories |
+| Two computers writing the same `current.md`, resolved by `-X theirs` | **Yes.** They never write the same file |
+| A three-way merge splicing one computer's sections into another's file | **Yes.** Same reason |
+| Two computers editing `state/<project>/project.md` (no computer segment) | **No** — see the carve-out above |
+| A checkout or `reset --hard` replacing this computer's own folder from an older revision | **No.** Path uniqueness is irrelevant; the file is simply overwritten |
+| Two independent back up repositories over one knowledge folder | **No.** Both write the same paths from different histories |
 
 The last two are addressed in `src/brain/sync.js`, not by the layout: a first connect
 now measures what a checkout would overwrite and **refuses** unless the user is shown the
-count and confirms, offers a non-destructive merge instead, and joins an existing sync
+count and confirms, offers a non-destructive merge instead, and joins an existing back up
 repository rather than creating a second one over the same folder. See
 [sync.md](sync.md).
 
@@ -282,17 +282,17 @@ about an operation that replaces the file wholesale.* Anything in that second cl
 a `checkout`, a `reset --hard`, a restore from a backup, a second repository writing the
 same paths from a different history — reaches this store regardless of how the path is
 shaped, because there is nothing to collide with. The guards for that class are in the
-sync layer and are enumerable; the layout is not one of them.
+back up layer and are enumerable; the layout is not one of them.
 
 So, concretely, and this is what the guarantee obliges you to do rather than what it
 does for you:
 
-- **Connecting sync on a machine that already has state on it is the risky moment**, not
+- **Connecting back up on a computer that already has state on it is the risky moment**, not
   the daily pull. That is the one operation whose normal ending is a checkout of the
   remote over your folder. Prefer **Merge — keep both**, and read the count if you are
   offered one.
-- **Pointing a second install at a folder the first one already syncs is safe now** —
-  it joins the existing history — **but only via the app.** Wiring up a second sync
+- **Pointing a second install at a folder the first one already backs up is safe now** —
+  it joins the existing history — **but only via the app.** Wiring up a second back up
   repository by hand over the same folder puts you back in the last row of that table,
   where nothing protects you.
 - **Recovering is a `reflog` question, not a `log` question.** A `log` that finds
@@ -300,16 +300,16 @@ does for you:
   that carried the destroyed handoffs in August 2026 was still on disk the whole time —
   merely unreachable — and `git reflog` plus `git fsck --lost-found` are what find it.
 
-**Nothing in this section should be read as "working state is safe from sync".** It is
+**Nothing in this section should be read as "working state is safe from back up".** It is
 safe from the specific merge hazard it was designed against. Anything that rewrites the
 work tree wholesale still reaches it, and the reason it hurts more here than in the wiki
 is the store's own design: the wiki **accumulates**, so a stale pull loses at worst the
 newest bullets, while `current.md` is **overwritten** on every save and `journal.jsonl`
 is appended to — so an older revision of either is a straight loss of everything since.
 
-**That argument covers tiers 2 and 3 only.** `state/<project>/project.md` has **no** machine
+**That argument covers tiers 2 and 3 only.** `state/<project>/project.md` has **no** computer
 segment — one file per project, deliberately, because the brief belongs to the project rather
-than to any one machine. So two machines that both edit the brief between syncs *do* produce
+than to any one computer. So two computers that both edit the brief between backs up *do* produce
 exactly the conflicting hunk described above, and `-X theirs` resolves it by discarding the
 local edit silently.
 
@@ -320,18 +320,18 @@ was to type into the file. There are now three routes — the app's brief editor
 over MCP, and still a text editor — which is precisely the "second frequent writer" the old
 paragraph told a future release to revisit. What has **not** changed is the frequency: a brief is
 still a document that changes a few times a year, and a write replaces it whole rather than
-merging into it, so the window in which two machines hold different briefs is as wide as your
-sync habit makes it and no wider. Edit a brief, then sync — the same advice [sync.md](sync.md)
-gives for any wiki page. Editing briefs on two machines in one day is the case this layout does
-not cover, and the remedy is a sync between the two edits, not anything in the store.
+merging into it, so the window in which two computers hold different briefs is as wide as your
+back up habit makes it and no wider. Edit a brief, then back up — the same advice [sync.md](sync.md)
+gives for any wiki page. Editing briefs on two computers in one day is the case this layout does
+not cover, and the remedy is a backup between the two edits, not anything in the store.
 
 **The `<machine>` segment is not a bare hostname.** It was, and that was measured to
 fail: two clones with the same default macOS hostname both wrote
-`state/main/alices-macbook-pro/`, and the second machine's next sync pull silently
+`state/main/alices-macbook-pro/`, and the second computer's next back up pull silently
 destroyed the first's handoff *and* its journal — the exact collision this segment
 exists to prevent, defeated by hostname collision alone. The segment is now
 `<hostname-slug>-<install-id>`, where the install id is a short random value generated
-once and stored outside `domains/` (so it never syncs and never re-creates the
+once and stored outside `domains/` (so it never backs up and never re-creates the
 collision). A folder already written as a bare hostname stays fully readable — nothing
 is migrated or renamed — and if the id can't be persisted (a read-only home), the store
 falls back to the old hostname-only behaviour rather than failing the save. Losing the
@@ -346,7 +346,7 @@ Two documents (this one included) promised otherwise while the identifier appear
 code at all. What ships now:
 
 - **`installIdAvailable`** — a boolean on every save result and on every read that reports
-  machine identity, i.e. every read that names a scope. `false` means the guard is off.
+  computer identity, i.e. every read that names a scope. `false` means the guard is off.
   It is always present, so *"no warning"* is a stated fact rather than an absence you have
   to interpret. Over MCP the save spells it `install_id_available`; the read keeps
   `installIdAvailable` and adds **`installIdUnavailableReason`**, the one sentence naming
@@ -355,11 +355,11 @@ code at all. What ships now:
   channel — a channel nobody reads is how this stayed invisible in the first place. It is
   classified separately from an input normalisation: `notes_meaning` gains a fourth arm
   saying nothing you sent was dropped *and* that another computer of the same name can
-  replace this state through sync. The note is pushed before the per-field notes so a
+  replace this state through back up. The note is pushed before the per-field notes so a
   disarmed collision guard cannot be crowded out of the note budget by a truncation
   notice.
 
-The note fires only for an **auto-detected** machine. An explicit `machine` argument is a
+The note fires only for an **auto-detected** computer. An explicit `machine` argument is a
 name the caller chose — no install id was ever going to be appended to it, so nothing about
 that write has degraded, and warning about a risk that does not apply is how a real warning
 gets ignored. (It is not taken *verbatim*: it passes through the same `slugSegment`
@@ -369,14 +369,14 @@ refused rather than used.) The *field* is returned either way, because
 "is this installation identified?" is true or false about the installation regardless of
 how one call addressed it.
 
-The scope-less index read carries neither field, deliberately: it reports no machine
+The scope-less index read carries neither field, deliberately: it reports no computer
 identity, so there is nothing there for them to qualify.
 
 Cross-machine handoff still works, and works by reading rather than by writing: a read
-that names a scope but no machine returns the **most recently written** machine's state
-and lists every machine under that scope. Save on the laptop, resume on the desktop.
+that names a scope but no computer returns the **most recently written** computer's state
+and lists every computer under that scope. Save on the laptop, resume on the desktop.
 
-**A hostname change used to split one machine in two, and this paragraph used to claim
+**A hostname change used to split one computer in two, and this paragraph used to claim
 otherwise.** It said the store "degrades gracefully when a hostname changes", on the
 reasoning that a newest-machine read would still find the new folder. Measured, that is
 not graceful: it is precisely the orphaning the sentence promised to avoid. macOS
@@ -385,15 +385,15 @@ and a bare `Mac` as it moved between networks, and — with the *same* install i
 owned two folders under a single scope. The visible symptom was the Project-context view — *Agent memory* at the
 time — sitting four hours out of date beside a save twelve minutes old. The worse one was
 silent: the append-only journal fragmented, 22 entries in one folder and 4 in the other
-for one workstream, and a scope-less read returns only the newest machine, so half the
+for one workstream, and a scope-less read returns only the newest computer, so half the
 history became unreachable without knowing to ask for the other folder by name.
 
 **So the folder name is now remembered, not recomputed.** It is chosen once — still
 `<hostname-slug>-<install-id>` — and written to `.curator-machine-id`, beside the install
-id and outside `domains/` for the same reason (a name that synced would make two clones
+id and outside `domains/` for the same reason (a name that backed up would make two clones
 resolve to the *same* folder, which is the collision the install id exists to prevent,
 one level worse). The hostname is consulted only when there is nothing remembered.
-Nothing is migrated: a machine that already owns two folders keeps both, readable,
+Nothing is migrated: a computer that already owns two folders keeps both, readable,
 listed and addressable by name, each with its own age in the picker. Only the next save
 is pinned, so the split stops growing rather than being cleaned up underneath you.
 
@@ -410,7 +410,7 @@ Two things follow, and both were real:
   while the user-data directory could not yet hold those files would pin a
   hostname-derived name in memory *for its whole life* and never see the real file appear
   beside it — while every sibling process read that file and used the other name. One
-  machine, two folders again, arriving through the cache rather than through the hostname.
+  computer, two folders again, arriving through the cache rather than through the hostname.
   Only a value actually read from, or successfully written to, disk is remembered now; a
   failure is left provisional and re-attempted. The same defect made
   `installIdAvailable` report the collision guard as *off* long after it had been armed.
@@ -433,7 +433,7 @@ instruction: after updating The Curator, restart your MCP client.** No code chan
 a process that is *already running*. The live case that produced the fix above was exactly
 this — the machine-id support was committed at midday, the MCP servers had been spawned by
 Claude Desktop twenty-eight hours earlier, and those child processes went on splitting
-folders for a machine whose `.curator-machine-id` was already correct on disk. Quitting and
+folders for a computer whose `.curator-machine-id` was already correct on disk. Quitting and
 reopening Claude Desktop (or Cursor, or whichever client spawns `mcp/server.js`) respawns
 the child on the new code. Nothing in the app can force this, and making a running process
 notice would mean re-checking the file on a timer — rejected, because it makes one process
@@ -441,7 +441,7 @@ return two different folder names during one session for no visible reason.
 
 If a split has already happened, you read the orphaned half by **naming it**: pass its
 folder name as the `machine` argument to `get_working_state`. The Project-context view's
-Machine picker lists every folder under the scope with its own age, so that is where to
+Computer picker lists every folder under the scope with its own age, so that is where to
 find the name.
 
 **Where the two files live, and what protects them**
@@ -449,29 +449,29 @@ find the name.
 | | |
 |---|---|
 | Filenames | `.curator-install-id`, `.curator-machine-id` |
-| Location | `getUserDataDir()` — which in a repo install is the **app checkout root**, not a hidden support folder, and in the packaged Mac app is `~/Library/Application Support/The Curator`. Outside `domains/` either way, which is the point: they must never sync |
+| Location | `getUserDataDir()` — which in a repo install is the **app checkout root**, not a hidden support folder, and in the packaged Mac app is `~/Library/Application Support/The Curator`. Outside `domains/` either way, which is the point: they must never back up |
 | Permissions | `0600`, set at the write itself. Note they are **not** in `getCredentialFiles()`, so the startup `chmod` sweep does not re-assert it |
 | Git | Both are in `.gitignore`. This matters more than it looks in repo mode, where they land inside the app repo — `.curator-machine-id` is the worse of the two to leak, because it is a whole path segment rather than half of one |
-| Validated on read | Yes, every time. A machine id must satisfy `isSafeSegment`; an install id must match `/^[0-9a-f]{4,16}$/`. Without that check a hand-edited `../../evil` would become a path segment. A value that fails is ignored and then overwritten, so a corrupt file self-repairs rather than wedging |
+| Validated on read | Yes, every time. A computer id must satisfy `isSafeSegment`; an install id must match `/^[0-9a-f]{4,16}$/`. Without that check a hand-edited `../../evil` would become a path segment. A value that fails is ignored and then overwritten, so a corrupt file self-repairs rather than wedging |
 
 ### Scopes
 
 A scope is a workstream inside a project — `main`, `auth-refactor`, `v4-migration`.
-Scopes are independent: each has its own handoff and its own journal per machine. If you
-save without naming one, it goes to **your tool's own scope** when the save names its `harness`
+Scopes are independent: each has its own handoff and its own journal per computer. If you
+save without naming one, it goes to **your agent harness's own scope** when the save names its `harness`
 (`Claude Code` → `claude-code`, `Antigravity` → `antigravity`; since v3.76.0 — two tools falling
 back to one shared `main` overwrote each other), and to `main` when it names no harness either. The
 reply says which scope it chose. A scope you name — `main` included — always wins.
 
-So the full address of a handoff is four parts — **domain → project → scope → machine** — and
+So the full address of a handoff is four parts — **domain → project → scope → computer** — and
 each level answers a different question: which knowledge, which build, which piece of work,
 which computer.
 
-**The standing brief is NOT per scope — there is one per project and every scope shares
+**The brief is NOT per scope — there is one per project and every scope shares
 it** (`<project>/project.md` sits above the scope folders and is returned on every read,
 whichever scope you ask for). So you never need to collapse work into a single scope to give it a
 common brief; doing that only costs you the ability to run two workstreams without one
-overwriting the other. [user-guide.md § One standing brief, many scopes](user-guide.md#one-standing-brief-many-scopes--how-the-brief-and-your-workstreams-relate)
+overwriting the other. [user-guide.md § One brief, many scopes](user-guide.md#one-brief-many-scopes--how-the-brief-and-your-workstreams-relate)
 covers the practical version, including how the brief gets authored.
 
 **A scope name that is not already a safe path segment is normalised, and the save says
@@ -498,7 +498,7 @@ Every tool that takes a project name resolves it the same way, and nothing is ev
 | Neither | The default domain's own project — the pre-v3.48.0 behaviour, unchanged | `default` |
 
 Read the middle two rows carefully: **`explicit` means the DOMAIN was named**, whether or not a
-project was, and `default` is reserved for the caller who named neither. On a refusal the machine
+project was, and `default` is reserved for the caller who named neither. On a refusal the computer
 code is on **`reason`** and `error` carries the sentence a person reads — over MCP those are two
 separate fields, and a client branching on the wrong one branches on prose.
 
@@ -578,7 +578,7 @@ Stated here so that nothing above is read as a promise:
 
 ---
 
-## The foundations tier — canonical documents that travel
+## The foundations tier — foundations that travel
 
 **Shipped in v3.59.0.** Everything above this section is tiers 1–3: state that a session writes
 and a later one reads, overwritten or appended rather than accumulated. This section adds a tier
@@ -591,24 +591,24 @@ Until this release The Curator carried two kinds of context for you, and both al
 
 | Kind | Example | Where it lives | How it behaves |
 |---|---|---|---|
-| **Volatile state** (tiers 1–3, above) | The standing brief, the handoff, the journal | `state/<project>/…` | **Supersedes** — a save overwrites; already one MCP call away |
-| **Compounded knowledge** | The wiki — entities, concepts, summaries | `wiki/` | **Accumulates** — every ingest adds; searchable, cross-linked |
-| **Canonical documents** (tier 0, new) | Architecture, firm decisions, conventions, roadmap, API surface, a user guide | `state/<project>/foundations/` | **Replaced whole** — mirrored byte-for-byte from a repository, or written verbatim by an agent you asked |
+| **Volatile state** (tiers 1–3, above) | The brief, the handoff, the journal | `state/<project>/…` | **Supersedes** — a save overwrites; already one MCP call away |
+| **Compounded knowledge** | The wiki — entities, concepts, summaries | `wiki/` | **Accumulates** — every add adds; searchable, cross-linked |
+| **Foundations** (tier 0, new) | Architecture, firm decisions, conventions, roadmap, API surface, a user guide | `state/<project>/foundations/` | **Replaced whole** — copied byte-for-byte from a repository, or written verbatim by an agent you asked |
 
 The third row is what was missing. A project's architecture document, its decision log, its
-conventions — the things a competent contributor reads *before* touching anything — have always
+conventions — the things a competent member reads *before* touching anything — have always
 lived as plain files in a code repository, and a repository is invisible to an agent that has not
 personally run a checkout in the folder it happens to be sitting in. An agent on a different
-machine, in a different harness, or simply started from the wrong working directory had no way to
+computer, in a different harness, or simply started from the wrong working directory had no way to
 reach them at all; it had the wiki (which is for *knowledge*, not for *this project's own rules*)
 and it had the brief (which is deliberately short — a pointer to depth, not the depth itself).
 
 ### Why `raw/` cannot serve this
 
-The obvious shortcut — ingest the architecture doc like any other source — does not work, for two
+The obvious shortcut — add the architecture doc like any other source — does not work, for two
 reasons specific to this use. First, `raw/` is **gitignored**: it is where uploaded sources land on
-the machine that ingested them, and it deliberately never syncs, so a copy ingested on one computer
-is invisible on every other one. Second, ingest **compiles**: it reads a document and writes wiki
+the computer that added them, and it deliberately never backs up, so a copy added on one computer
+is invisible on every other one. Second, add **compiles**: it reads a document and writes wiki
 pages distilled from it, which is exactly right for a source you want folded into compounded
 knowledge and exactly wrong for a document whose entire value is being read **verbatim** — a
 compiled paraphrase of your own architecture doc is not your architecture doc. Foundations therefore
@@ -619,8 +619,8 @@ never designed to carry.
 
 ### Layout on disk
 
-No machine segment — the same carve-out `project.md` already has, and for the same reason: these
-files are meant to be identical on every machine, so there is nothing for two machines to disagree
+No computer segment — the same carve-out `project.md` already has, and for the same reason: these
+files are meant to be identical on every computer, so there is nothing for two computers to disagree
 about inside one file.
 
 ```
@@ -659,14 +659,14 @@ disclosed in `manifestError`, never a crash and never a silent empty result.
 | Field | Meaning |
 |---|---|
 | `ownership` | **v1 only.** `repo` or `curator`, set by the *first* document saved into an empty project. **v2 has no `ownership` field** — it is derived, per document, from each document's own `source`, and may display as `mixed`; see [manifest version 2](#manifest-version-2--per-document-sources) below |
-| `repo.root` | **v1 only** (v2: `sources[].root`, one per source group). The checkout path on whichever machine last refreshed. **Advisory and machine-specific** — a hint for *this* machine's refresh action, never an error when it does not resolve here |
+| `repo.root` | **v1 only** (v2: `sources[].root`, one per source group). The checkout path on whichever computer last refreshed. **Advisory and machine-specific** — a hint for *this* computer's refresh action, never an error when it does not resolve here |
 | `repo.remote` | **v1 only** (v2: `sources[].remote`). The repository's remote URL, if known — for a human reading the manifest, not consulted by any refresh logic |
-| `repo.lastRefreshAt` / `repo.lastRefreshCommit` | **v1 only** (v2: per `sources[]` entry). When the mirror was last refreshed, and the commit it was refreshed from (`git -C <root> rev-parse HEAD`, or `null` when git is not available) |
+| `repo.lastRefreshAt` / `repo.lastRefreshCommit` | **v1 only** (v2: per `sources[]` entry). When the read-only copy was last refreshed, and the commit it was refreshed from (`git -C <root> rev-parse HEAD`, or `null` when git is not available) |
 | `budgetBytes` | The project's total foundations budget — `200000` (200 KB) by default |
 | `order` | The reading order a bootstrap call uses when it has to stop partway through a budget — architecture first, an uncategorised `other` document last |
 | `documents[].sha256` | Over the **stored bytes** — the identity a freshness check compares against, never a remembered flag |
-| `documents[].source` | `{ kind: 'repo', path: 'docs/architecture.md' }` for a mirrored document (v2 also carries `group`, the id of the `sources[]` entry it belongs to), or `{ kind: 'curator' }` for one written or copied in |
-| `documents[].authoredBy` | `{ kind: 'human' \| 'agent', harness, model, commissionedBy }` — the same provenance shape the standing brief already records |
+| `documents[].source` | `{ kind: 'repo', path: 'docs/architecture.md' }` for a copied document (v2 also carries `group`, the id of the `sources[]` entry it belongs to), or `{ kind: 'curator' }` for one written or copied in |
+| `documents[].authoredBy` | `{ kind: 'human' \| 'agent', harness, model, commissionedBy }` — the same provenance shape the brief already records |
 | `documents[].skeleton` | `true` while the document still carries prompts rather than prose (v3.61.0). Any save clears it |
 | `documents[].readFirst` | **v3.62.0, schema still `1`.** The owner's routing instruction: `true` means a session is handed this document's text every time. Absent, or anything but the literal `true`, reads as `false` — [the reading plan](#the-reading-plan-read-first-documents-and-fetch-by-name) below |
 
@@ -674,7 +674,7 @@ disclosed in `manifestError`, never a crash and never a silent empty result.
 Both `skeleton` and `readFirst` are additive optional booleans read with `=== true`, so a manifest
 written by v3.58.0 and a manifest written by v3.62.0 are both valid version-1 manifests, and an
 older Curator reading a newer manifest ignores a field it does not know rather than refusing the
-project. The fail-safe direction is the same for both and the *reason* is mirrored: a stray string
+project. The fail-safe direction is the same for both and the *reason* is copied: a stray string
 from a hand edit is not the owner saying a document is required reading, and reading one document
 too few costs one fetch, while reading the whole set every session costs the budget the flag
 exists to spend deliberately.
@@ -684,20 +684,20 @@ exists to spend deliberately.
 Through v3.68.0 a project held documents of **one** ownership only — the first document saved into
 an empty project's foundations set it for the whole project, and a save that would mix the two was
 refused. **v3.69.0 retires that ceiling.** A project may now hold documents written here, copied in
-once, and mirrored from any number of folders and GitHub repositories (up to
+once, and copied from any number of folders and GitHub repositories (up to
 `MAX_SOURCES_PER_PROJECT = 8` source groups) at the same time. What does **not** change is the
 safety invariant underneath it — **one writer per FILE, with provenance that matches** — it is just
 checked per **document** now, on `source.kind`, rather than once per project:
 
 | Kind | Who writes | How it stays fresh | A "stale" mark means |
 |---|---|---|---|
-| **Mirrored** (`source.kind: 'repo'`) | Its source group — a folder or a GitHub repository. The app/MCP **mirrors** — a refresh reads the file at `source.path` inside that group's root or repository, compares its sha256 against the stored copy, and copies over anything changed — never an edit in place | Refreshing that one source, or every source at once | The stored sha256 no longer matches the file at the recorded path, or that source is not reachable from this machine |
+| **Mirrored** (`source.kind: 'repo'`) | Its source group — a folder or a GitHub repository. The app/MCP **read-only copies** — a refresh reads the file at `source.path` inside that group's root or repository, compares its sha256 against the stored copy, and copies over anything changed — never an edit in place | Refreshing that one source, or every source at once | The stored sha256 no longer matches the file at the recorded path, or that source is not reachable from this computer |
 | **Written / copied** (`source.kind: 'curator'`) | An agent, on your explicit instruction — `save_foundation`, the same commissioned-only rule `save_project_brief` already follows — or you, directly, through the app's own editor (v3.61.0) | Whoever you next ask to update it, or you, whenever you next edit it | Not applicable — there is no second copy to compare against |
 
-A save to a slug whose entry is mirrored is **refused** — `ownership-mismatch`, naming the source —
-but a save to a **new** slug always succeeds, in any project, including one that already mirrors:
+A save to a slug whose entry is copied is **refused** — `ownership-mismatch`, naming the source —
+but a save to a **new** slug always succeeds, in any project, including one that already read-only copies:
 that is the whole of the change, checked one document lower than before. **The app never edits a
-mirrored document's content** — see
+copied document's content** — see
 [the human edit surface](#the-human-edit-surface-a-second-reader-and-writer-and-why-it-is-still-one-writer-per-file),
 below, for what changed and why it does not add a second writer.
 
@@ -705,8 +705,8 @@ below, for what changed and why it does not add a second writer.
 
 `serialiseManifest(model)` always writes the **lowest** version that can express the manifest:
 version 1 (unchanged, byte-for-byte, for anything version 1 can already say — all documents kept,
-or all documents mirrored from at most one source) and version 2 only when the manifest actually
-needs it — kept and mirrored documents mixed, two or more source groups, or kept documents sitting
+or all documents copied from at most one source) and version 2 only when the manifest actually
+needs it — kept and copied documents mixed, two or more source groups, or kept documents sitting
 beside a *declared* (zero-document) source. An untouched, unmixed project's manifest is therefore
 identical to what v3.68.0 would have written for it.
 
@@ -729,11 +729,11 @@ identical to what v3.68.0 would have written for it.
 }
 ```
 
-- **`sources[]`** — one entry per place documents are mirrored from, at most 8. `id` matches
+- **`sources[]`** — one entry per place documents are copied from, at most 8. `id` matches
   `^s[1-9][0-9]?$`, a new source takes the smallest unused id. `root` non-null makes it a folder
   source (it can *also* carry a `remote`, once a GitHub add joins it); `root: null` makes it a
   GitHub source — the kind is always **derived**, never stored twice.
-  Every mirrored document names its group in `source.group`; a written or copied document never
+  Every copied document names its group in `source.group`; a written or copied document never
   carries `group` at all. Within one group, one path maps to one slug; the same path in two
   different groups is allowed.
   There is **no `ownership`** field in v2 — it is derived from what the manifest actually holds,
@@ -742,10 +742,10 @@ identical to what v3.68.0 would have written for it.
   reading a manifest whose version it does not recognise treated it as malformed. **v3.68.1** added
   a forward-compatible reader: any app from v3.68.1 on recognises a manifest version *above* the one
   it knows (an integer greater than the highest version that build understands) and reports it as
-  **"made by a newer version of The Curator — update the app on this machine"**, read-only — no
+  **"made by a newer version of The Curator — update the app on this computer"**, read-only — no
   write path touches the file, and the message never suggests fixing or removing it, because the
   file is fine. That is why v3.68.1 had to reach users before v3.69.0's manifest version 2 could:
-  every machine on v3.68.1+ opening a v2 project sees it read-only and correct; a machine still on
+  every computer on v3.68.1+ opening a v2 project sees it read-only and correct; a computer still on
   v3.68.0 or earlier sees it as a generic parse error instead. Unknown top-level and per-document
   keys are also carried through a v1 rewrite from this version on, rather than dropped, closing the
   spec's own round-trip rule (below) for real.
@@ -760,7 +760,7 @@ identical to what v3.68.0 would have written for it.
 **New in v3.61.0.** Ownership was always set by the *first* document saved into an empty project —
 that has not changed — but until this release there was no way to set it except by already having a
 document to save, and the app itself wrote **nothing** on this tier: `POST …/foundations/refresh`
-took no file list, so it could only re-copy documents a manifest already named, never mirror a
+took no file list, so it could only re-copy documents a manifest already named, never read-only copy a
 project's first ones; there was no MCP refresh tool either; and a curator-owned project's only
 writer, before this release, was `save_foundation` — an agent, commissioned, and nothing else. A
 user with existing architecture docs, decision logs or a checkout full of them had exactly one way
@@ -775,7 +775,7 @@ reached from project creation (`POST /api/memory/:domain/projects` gains an opti
   (you chose to seed them; that is a human act even though an agent will likely fill them). A
   skeleton is a real document, not a placeholder outside the store's normal shape: it has the same
   `##` headings any foundation has, under which sit **prompts, not facts** — "what would surprise a
-  new contributor?" rather than an invented answer — and its first line is a fixed, visible banner:
+  new member?" rather than an invented answer — and its first line is a fixed, visible banner:
   `**Skeleton — not yet written.** Answer the prompts below and delete this line. An agent writes
   one only when you ask it to.` `SKELETON_BANNER` and the four documents live in ONE place,
   `src/brain/foundation-skeletons.js` — this repository's most-repeated defect class is a template
@@ -784,12 +784,12 @@ reached from project creation (`POST /api/memory/:domain/projects` gains an opti
 - **`ownership: 'repo'`** always writes the manifest, even when `files` is empty — the pre-v3.61.0
   `refreshFoundationsFromRepo` treats an empty work list as a no-op that writes nothing at all,
   which is the right behaviour for a *refresh* and the wrong one for an *init*: naming a project
-  repo-owned with nothing to mirror yet must still record the choice, or the project looks
+  repo-owned with nothing to read-only copy yet must still record the choice, or the project looks
   ownerless again the moment you check. When `files` names candidates (from a repository scan, see
-  below), the mirror step runs in the same call.
+  below), the read-only copy step runs in the same call.
 - **A repository scan is read-only and proposes, never decides — and, since v3.61.0, looks well
   beyond `docs/`,** because the narrower v3.59.0 rule (root + `docs/`, two levels) could not find a
-  project's *existing* canonical documents wherever a real repository actually keeps them.
+  project's *existing* foundations wherever a real repository actually keeps them.
   `scanRepoForFoundations(root)` unions three rules: **(a)** every `.md`/`.txt` under a `docs/` or
   `doc/` folder, three levels deep; **(b)** every `.md`/`.txt` **anywhere** in the tree, four levels
   deep, whose basename matches the same role words the heuristic already used (`architecture*`,
@@ -801,9 +801,9 @@ reached from project creation (`POST /api/memory/:domain/projects` gains an opti
   entry also carries `firstHeading` — the file's first `# ` line, read from the first 4 KB only, so
   a picker can show a real title beside a path rather than a filename alone. A file over the 512 KB
   per-document cap is flagged `tooLarge` rather than silently omitted, so the person choosing what to
-  mirror sees why a candidate is greyed out instead of wondering where it went. **The named root does
+  read-only copy sees why a candidate is greyed out instead of wondering where it went. **The named root does
   not need to be a git checkout at all** — an ordinary folder works exactly as well as a source for a
-  mirror; the only difference is that `repo.lastRefreshCommit` has nothing to record, so the manifest
+  read-only copy; the only difference is that `repo.lastRefreshCommit` has nothing to record, so the manifest
   and the Foundations block show the source path with no commit rather than a fabricated one.
 - **Since v3.61.1, each candidate also carries `modifiedAt`** — the source file's own `mtime`, as an
   ISO string, read off the `stat` call the scan already makes for `bytes` (no second syscall). A
@@ -829,28 +829,28 @@ one ready-made sentence for this — naming the project, its actual unfilled doc
 `save_foundation` / `commissioned_by_owner` gate — from a single pinned template
 (`TEMPLATE_DRAFT_ASK` / `composeDraftingAsk` in `src/public/next/shared/agent-instructions.js`),
 so the words a user pastes into Claude Code, Claude Desktop or Cursor are the SAME text everywhere
-rather than a per-screen paraphrase; it is a one-off chat message and, unlike the standing
+rather than a per-screen paraphrase; it is a one-off Ask message and, unlike the standing
 agent-instructions block, is never appended to it.
 
 ### Freshness is computed, never remembered
 
 There is no "fresh" flag stored anywhere. A repo-owned document's freshness is answered fresh, at
 read time, by comparing the stored `sha256` against the sha256 of the file at `repo.root/source.path`
-on **this** machine — `fresh` when they match, `stale` when they do not, `unreachable` when the path
-cannot be read from here at all (a different machine, a moved checkout, a repository nobody has
+on **this** computer — `fresh` when they match, `stale` when they do not, `unreachable` when the path
+cannot be read from here at all (a different computer, a moved checkout, a repository nobody has
 cloned on this computer). A curator-owned document reports `n/a`: there is no second copy to be
 stale against.
 
-**A remote mirror is not compared over the network on a read** (v3.63.0), and that is deliberate
+**A remote read-only copy is not compared over the network on a read** (v3.63.0), and that is deliberate
 rather than unfinished. A read rides on every project switch and on the menu bar widget's summary; a
 GitHub comparison is a network call with a rate limit attached. So the comparison happens only inside
 a **refresh** — an action with a button — and a read of a project whose checkout is not here still
 comes back `unreachable`, which remains true of *this disk*. `remoteChecked` on the wire is
 `false` off any read, and the field exists so a surface can tell *"nobody has asked GitHub"* from
 *"GitHub said the copy is current"*. **Since v3.67.2**, the view reads that same `unreachable`
-differently depending on *why*: a project with `repo.root` null and a `repo.remote` set — a mirror
+differently depending on *why*: a project with `repo.root` null and a `repo.remote` set — a read-only copy
 born from, or switched to, GitHub — shows **"GitHub · not checked"**, because there never was a
-local checkout to be missing; a project whose recorded folder really is absent from this machine
+local checkout to be missing; a project whose recorded folder really is absent from this computer
 still shows **"source not here"**, now a pressable control rather than a floating note.
 
 ### The reading plan: read-first documents, and fetch by name
@@ -869,7 +869,7 @@ The v3.62.0 plan replaces the economy with **the owner's routing**:
 | **The index** | **Always, every document, every call** — slug, role, title, bytes, `firstHeading`, freshness, `skeleton`, `readFirst`, `hidden`, and `changedSinceSeen` | the store; nothing suppresses it |
 | **Read-first bodies** | The **text** of every document the owner marked `readFirst`, in reading order, within the reading budget (120 KB unless the owner set one — [below](#budgets)) | `manifest.documents[].readFirst` |
 | **On-request documents** | An index row and nothing more, **until asked for by name** | the agent, per task |
-| **Not-at-start documents (`hidden`, v3.67.0)** | Kept and mirrored, but **absent from the index at session start** — the third state, for a document that should not even be *listed* unless the brief names it | `manifest.documents[].hidden`, mutually exclusive with `readFirst` |
+| **Not-at-start documents (`hidden`, v3.67.0)** | Kept and copied, but **absent from the index at session start** — the third state, for a document that should not even be *listed* unless the brief names it | `manifest.documents[].hidden`, mutually exclusive with `readFirst` |
 | **Named documents** | `slugs: ["decisions.md"]` returns those documents **whole**, in the order given, in `foundations.requested` — this works for a `hidden` document too, exactly as it does for an on-request one | the caller |
 
 **The index is always returned, and that is the load-bearing half of the design.** An agent that
@@ -927,27 +927,27 @@ answer.
 `readFirst` is **curator metadata *about* a document, never part of it.** That sentence is what
 makes the rest of this section possible, so it is worth stating before the mechanics: the flag
 lives only in `manifest.json`. No document's bytes change when it is flagged, its `sha256` is
-untouched, and a mirrored document therefore stays byte-for-byte the checkout's — which is what the
+untouched, and a copied document therefore stays byte-for-byte the checkout's — which is what the
 freshness claim `sha(stored) === sha(source)` rests on.
 
 | Writer | Surface | Document kind | Note |
 |---|---|---|---|
-| `PATCH /api/memory/:domain/:project/foundations/:slug` | the app's *read first* control in step ① | **either** — mirrored or kept | Body is `{readFirst: boolean}` and **nothing else**; a second key is a `400 unexpected_fields` |
-| `PUT …/foundations/:slug` | the app's document editor | kept (written/copied) only | Refused per document (`ownership-mismatch`) on a mirrored slug; `readFirst?` is optional and **tri-state** — omit it and the document's current routing is left alone |
+| `PATCH /api/memory/:domain/:project/foundations/:slug` | the app's *read first* control in step ① | **either** — copied or kept | Body is `{readFirst: boolean}` and **nothing else**; a second key is a `400 unexpected_fields` |
+| `PUT …/foundations/:slug` | the app's document editor | kept (written/copied) only | Refused per document (`ownership-mismatch`) on a copied slug; `readFirst?` is optional and **tri-state** — omit it and the document's current routing is left alone |
 | `save_foundation` | an agent, commissioned | kept only, or a **new** slug in any project | `read_first?`, same tri-state rule; the reply's `read_first` / `was_read_first` say where it ended up |
-| `refreshFoundationsFromRepo` | a source refresh | mirrored | **Preserves** the flag across a re-copy |
+| `refreshFoundationsFromRepo` | a source refresh | copied | **Preserves** the flag across a re-copy |
 
 **Why the PATCH exists at all, rather than one `readFirst?` on the PUT.** The PUT is refused
-per document on a mirrored slug — correctly, since an edit there would be overwritten by the next
-refresh, because the source is the author. A project that mirrors, routed only through the PUT,
-would therefore have had **no way to flag a mirrored document from the app at all**, and mirroring
-is the commonest way documents arrive. So the flag needs a writer a mirror can reach.
+per document on a copied slug — correctly, since an edit there would be overwritten by the next
+refresh, because the source is the author. A project that read-only copies, routed only through the PUT,
+would therefore have had **no way to flag a copied document from the app at all**, and mirroring
+is the commonest way documents arrive. So the flag needs a writer a read-only copy can reach.
 
-**And a flag on a mirror is not a second writer.** The property the single-writer rule protects was
+**And a flag on a read-only copy is not a second writer.** The property the single-writer rule protects was
 never *"one process may write"* — it is **one writer per FILE, with provenance that matches**
 ([the section above](#the-human-edit-surface-a-second-reader-and-writer-and-why-it-is-still-one-writer-per-file)
 sets out the full argument). `setFoundationReadFirst` writes `manifest.json` and nothing else, and
-the manifest is **already** a file this app writes on a mirror: `POST …/foundations/refresh`
+the manifest is **already** a file this app writes on a read-only copy: `POST …/foundations/refresh`
 rewrites it on every re-copy, and v3.61.1's `DELETE` rewrites it to stop mirroring a document. This
 is that same file, one boolean — and the routing decision it records is the **owner's**, because who
 reads what first is not something a repository can know about the person using it.
@@ -955,7 +955,7 @@ reads what first is not something a repository can know about the person using i
 **Preserving the flag across a refresh is the same distinction read from the other end:** the
 repository owns the **bytes**, the owner owns the **routing**. A refresh that dropped the flag would
 silently un-flag the architecture note the moment somebody edited it in the checkout — which is
-exactly when it most needs reading. A newly mirrored document starts unflagged.
+exactly when it most needs reading. A newly copied document starts unflagged.
 
 **Tri-state, and why it is not tidiness.** On `PUT` and on `save_foundation`, an omitted `readFirst`
 reaches the store as `undefined` and **preserves** whatever the owner chose. Normalising it to
@@ -966,8 +966,8 @@ save changes the text, while `readFirst` is an instruction about the document an
 change that. An agent rewriting the architecture note has not been told the owner no longer wants
 it read first.
 
-The cost is the one this tier already pays: no `<machine>` segment, so two machines flagging the
-same project between syncs converge to whichever saved last.
+The cost is the one this tier already pays: no `<machine>` segment, so two computers flagging the
+same project between backs up converge to whichever saved last.
 
 **A no-op is a success.** Flagging a document that is already flagged writes nothing and answers
 `changed: false`, so a view re-asserting state costs nothing and announces nothing.
@@ -976,7 +976,7 @@ same project between syncs converge to whichever saved last.
 
 A flag answers *is this document required reading*. It cannot answer **which document for which
 kind of work**, and that is a sentence rather than a boolean — it belongs to the owner, in prose,
-in the one tier the owner writes. So the standing brief's template gained a section for it in
+in the one tier the owner writes. So the brief's template gained a section for it in
 v3.62.0 (`briefTemplate`, `src/brain/working-state.js`), sitting between the operating directives
 and the firm decisions:
 
@@ -1037,7 +1037,7 @@ read would risk the opposite failure — a document marked "seen" that was never
 
 | Limit | Value | What happens over it |
 |---|---|---|
-| Per document | 512 KB | **Refused** — a canonical document cannot be honestly trimmed, so `saveFoundation` refuses rather than truncating one |
+| Per document | 512 KB | **Refused** — a foundation cannot be honestly trimmed, so `saveFoundation` refuses rather than truncating one |
 | Project total | 200 KB | **Accepted and disclosed** (`budgetExceeded: true`, in `notes`) — the same rule a handoff follows: a refused save loses the document outright, so an over-budget save is never refused, only flagged |
 | Bootstrap document text, by default | 120 KB — **or the owner's own reading budget, once set (v3.67.0)** | Applied in reading order; the first document is never cut mid-way except when it is the only one included, in which case it is cut with `truncated: true` disclosed |
 | The **read-first set** (v3.62.0) | the same effective budget | **Accepted and disclosed**, never refused. `readFirstBudgetExceeded: true` beside `readFirstBytes`, and the documents that do not fit are omitted and named, last in reading order first |
@@ -1099,61 +1099,61 @@ page's `seen` back as `seen_hashes` on the next call — the skill and `get_proj
 description both carry this rule, and the maintainer must re-upload the skills by hand after any
 release that touches it.
 
-### Sync honesty, for a tier with no machine segment
+### Backup honesty, for a tier with no computer segment
 
-`project.md` already carries the carve-out this section extends: with no machine segment, two
-machines that both edit it between syncs produce a genuinely conflicting hunk, and `pull -X theirs`
+`project.md` already carries the carve-out this section extends: with no computer segment, two
+computers that both edit it between backs up produce a genuinely conflicting hunk, and `pull -X theirs`
 resolves that by discarding the local side silently — mitigated, for the brief, by the fact that it
 changes rarely and has one human writer. That mitigation does not hold as cleanly for an automated
-mirror refreshed independently on several machines at different commits: repo-owned foundations are
-not a document one person edits a few times a year, they are a **byte-for-byte copy** any machine
+read-only copy refreshed independently on several computers at different commits: repo-owned foundations are
+not a document one person edits a few times a year, they are a **byte-for-byte copy** any computer
 can regenerate at will.
 
-The rule this release ships: a repo-owned mirror **converges to whichever machine saved last** — the
-same last-writer-wins outcome any file with no machine segment gets from sync — and that is an
-acceptable answer *because the repository, not the mirror, is the source of truth*. Any machine can
+The rule this release ships: a repo-owned read-only copy **converges to whichever computer saved last** — the
+same last-writer-wins outcome any file with no computer segment gets from back up — and that is an
+acceptable answer *because the repository, not the read-only copy, is the source of truth*. Any computer can
 re-assert its own checkout's state on its next save by passing `repo_root`: the refresh is a cheap,
 idempotent byte comparison, not an expensive recomputation, so "just refresh again" is a real
 remedy rather than a workaround. The Foundations block shows the stored `commit` beside the local
-checkout's `HEAD` when the checkout is reachable, so a machine that has drifted behind — or a mirror
-that regressed to an older commit through exactly this sync race — is **visible**, never silent.
-Curator-owned documents share `project.md`'s carve-out exactly: no machine segment, one human-level
-writer, edit rarely, sync after.
+checkout's `HEAD` when the checkout is reachable, so a computer that has drifted behind — or a read-only copy
+that regressed to an older commit through exactly this back up race — is **visible**, never silent.
+Curator-owned documents share `project.md`'s carve-out exactly: no computer segment, one human-level
+writer, edit rarely, back up after.
 
 **What this means in practice, stated as four facts, because every one of them has surprised
 somebody:**
 
 | Fact | Consequence |
 |---|---|
-| **Foundations live under `state/`, so they SYNC.** Unlike `raw/`, which is gitignored and never travels | The *copies* reach every machine — a mirrored architecture document is readable on a laptop that has never cloned the repository it came from. That is the whole point of the tier |
+| **Foundations live under `state/`, so they SYNC.** Unlike `raw/`, which is gitignored and never travels | The *copies* reach every computer — a copied architecture document is readable on a laptop that has never cloned the repository it came from. That is the whole point of the tier |
 | **A refresh needs the source — a checkout here, OR the repository over GitHub** (the second arm is v3.63.0) | With no checkout on this computer the freshness column reads **`source not on this computer`** rather than `stale`, because that is true of this disk. If the project records a `repo.remote`, a refresh can still read the repository itself and the copies update from the commit it names; with neither, both arms are refused **and each one says why** |
-| **Delete on a mirrored document removes the COPY and its manifest entry — nothing else** (v3.61.1; a trash icon on every row, v3.69.0) | It is the decision to **stop mirroring** that document. The file in your checkout is untouched (`sourceKept: true` in the reply); a refresh will **not** bring it back — re-add it from the checklist. Deleting a source's last document removes that source (`groupRemoved: true`) in the same write |
-| **Two machines editing one curator-owned document converge to whichever saved LAST** | No machine segment, so `pull -X theirs` has a conflicting hunk to resolve and resolves it silently. Edit rarely, then sync — the same discipline `project.md` needs |
+| **Delete on a copied document removes the COPY and its manifest entry — nothing else** (v3.61.1; a trash icon on every row, v3.69.0) | It is the decision to **stop mirroring** that document. The file in your checkout is untouched (`sourceKept: true` in the reply); a refresh will **not** bring it back — re-add it from the checklist. Deleting a source's last document removes that source (`groupRemoved: true`) in the same write |
+| **Two computers editing one curator-owned document converge to whichever saved LAST** | No computer segment, so `pull -X theirs` has a conflicting hunk to resolve and resolves it silently. Edit rarely, then back up — the same discipline `project.md` needs |
 
 ### Mirroring from GitHub, when the checkout is not here (v3.63.0)
 
 The second row above used to end *"the copy travels, the refresh does not"*. It now has a second
-arm: a mirror can be refreshed from the **repository** rather than from a checkout on one particular
-disk, so *"source not on this computer"* stops being a permanent state on every machine but one.
+arm: a read-only copy can be refreshed from the **repository** rather than from a checkout on one particular
+disk, so *"source not on this computer"* stops being a permanent state on every computer but one.
 
 **What changes is where the bytes are read from, and nothing about who wrote them.** The repository
 is still the author; this is still a byte copy; two copiers of one byte string still converge rather
 than conflict. `ownership` stays `repo` — a non-null **`repo.remote`** (`{owner, repo, ref, path}`,
-a manifest field that has existed since v3.59.0 and now has its first writer) is what makes a mirror
-a *remote* mirror, so the one-ownership-per-project rule is untouched.
+a manifest field that has existed since v3.59.0 and now has its first writer) is what makes a read-only copy
+a *remote* read-only copy, so the one-ownership-per-project rule is untouched.
 
 **Three of the things it adds are refusals, not powers:**
 
 - **The client can issue no verb but `GET`.** `src/brain/github-read-client.js` — the HTTP plumbing
   lifted out of the Shared Brain adapter so there is one implementation, not two — has no `PUT`, no
-  `POST`, no `DELETE` and no way to reach one. A mirror refresh that could write to the source
+  `POST`, no `DELETE` and no way to reach one. A read-only copy refresh that could write to the source
   repository is a path-construction defect waiting to happen.
 - **A truncated file listing refuses loudly, before a single byte is fetched.** GitHub silently
   truncates a recursive tree at roughly 100,000 entries; a silent miss there would mark a document
   `missing` and *keep a stale copy* while reporting success.
 - **Nothing is written until everything is fetched.** The ref, the tree and every changed blob are
   read into memory first; the documents and then the manifest are written only once all of them are
-  in hand. A network read that fails half way therefore leaves the mirror exactly as it was.
+  in hand. A network read that fails half way therefore leaves the read-only copy exactly as it was.
 
 **How "unchanged" is decided without downloading anything.** The tree carries git's own blob sha per
 path, and a blob sha is sha1 over `blob <len>\0` plus the repository's bytes — which is what the
@@ -1163,7 +1163,7 @@ transport optimisation, computed on the fly and never stored.
 
 **One honest difference from the local arm.** The local arm copies the *working tree's* bytes; this
 one copies the *repository's*. With no `.gitattributes` text filter and no `core.autocrlf` they are
-the same bytes. With one, the two arms can disagree about the same file and the mirror's sha would
+the same bytes. With one, the two arms can disagree about the same file and the read-only copy's sha would
 flip on every alternation — which, undocumented, would look like a defect in the freshness reading
 rather than in the repository's configuration.
 
@@ -1185,40 +1185,40 @@ characters and whether it is fine-grained or classic). See [the user guide's "Cr
 token" box](user-guide.md#github-read-only-token-v3652) for the field and the token-creation steps,
 and [the API reference](api-reference.md#get-apiconfiggithub-read-token) for the four routes behind
 it. Hand-editing the JSON is no longer the way to add one.
-| `sync` | Personal Sync's `.sync-config.json` | It was granted for *sync*. A **classic** `repo` token can read **every repository you own**, and spending a permission granted for one purpose on another is exactly what this arm must not do silently |
+| `sync` | Backup's `.sync-config.json` | It was granted for *back up*. A **classic** `repo` token can read **every repository you own**, and spending a permission granted for one purpose on another is exactly what this arm must not do silently |
 
 **The token is never logged**, never placed in a URL or a query string, never serialised, and never
 included in a thrown error. Errors name the token's **source** — `.curator-config.json` or Personal
-Sync — so a person can fix the right file, which is the actionable half and carries none of the risk.
+Backup — so a person can fix the right file, which is the actionable half and carries none of the risk.
 Known GitHub credential shapes are additionally stripped from any response text that reaches an error
 message, as defence in depth against an adversarial proxy.
 
 **What it still does not do.** No write to the source repository, ever — no commit, no pull request,
-no `docs/` export (the instruction block asks the *agent* to do that on its first commit, and that
+no `docs/` export (the agent instructions asks the *agent* to do that on its first commit, and that
 stays the agent's). No polling and no background refresh: a refresh is an action with a button, as it
 always was. And no new ownership value: `ownership` is still `repo` or `curator`.
 
-**A mirror can be born remote (v3.65.0).** Until this release a repo-owned project could only be
-created from a checkout on the machine doing the creating — the refresh could read GitHub, but
-nothing could *start* a mirror without a folder to point at. `POST …/foundations/init` now takes a
+**A read-only copy can be born remote (v3.65.0).** Until this release a repo-owned project could only be
+created from a checkout on the computer doing the creating — the refresh could read GitHub, but
+nothing could *start* a read-only copy without a folder to point at. `POST …/foundations/init` now takes a
 `remote` (`owner/repo`, or the https:// or git@ URL git prints) and a `tokenSource` naming which
 file the read-only token is read from. With documents named, the read happens FIRST and nothing is
 written unless every one of them is in hand — so a wrong owner, repository, branch, folder or
-token leaves the project free to try again. With no documents named, the mirror is recorded with
+token leaves the project free to try again. With no documents named, the read-only copy is recorded with
 no network call at all and the first refresh copies the files.
 
 **`…/foundations/source` (v3.65.1) adds or points a GitHub source — it no longer "switches away"
-a folder, as of v3.69.0.** Through v3.68.0 this route re-pointed a project's *one* mirror from a
+a folder, as of v3.69.0.** Through v3.68.0 this route re-pointed a project's *one* read-only copy from a
 folder to GitHub, clearing `repo.root`. **Since v3.69.0** a project can hold a folder source and a
 GitHub source side by side, so this route now either **joins** an existing GitHub source with the
-same owner/repo and ref (a second machine's checkout, catching up), or **opens a new one** — it
+same owner/repo and ref (a second computer's checkout, catching up), or **opens a new one** — it
 takes a `group` once a project has two or more sources, so the caller says which one it means; with
-none or one, the group is inferred. The old switch — moving a project's only mirror off a folder
+none or one, the group is inferred. The old switch — moving a project's only read-only copy off a folder
 entirely — is still reachable: point the door at the same documents and, since nothing forces the
 old folder to be refreshed again, it simply goes unread from then on; deleting its now-orphaned
 documents (which removes that source, since deleting a source's last document removes the source
 itself) is the explicit way to drop it. Every document's `readFirst` flag **survives**, by slug,
-across a join exactly as it survives an ordinary refresh. As with every mirror action, there is no
+across a join exactly as it survives an ordinary refresh. As with every read-only copy action, there is no
 token field — `tokenSource` names which file on this computer the credential is read from, and a
 group that already has one recorded reuses it unless the call names a different one — and nothing
 is written until the ref, the tree and every changed blob are read, so a failed call leaves the
@@ -1229,18 +1229,18 @@ refusal.
 ### What this tier cannot do, yet
 
 - **Nothing selects what belongs in a project automatically.** You, or an agent you have asked,
-  decide what is canonical. There is no heuristic that promotes a wiki page or a raw source into a
+  decide what is canonical. There is no heuristic that promotes a wiki page or a source into a
   foundation on its own.
 - **No LLM summarisation on the way in or out.** A foundation is stored and returned verbatim, the
   same trust as the brief — never distilled, never paraphrased.
-- **The menu bar widget marks stale foundations (v3.60.0).** When a project's mirrored documents
+- **The menu bar widget marks stale foundations (v3.60.0).** When a project's copied documents
   are behind their source, the project header's sublabel gains `· N docs stale`, clipped to the
   same label budget as the rest of the line; nothing is added when they are fresh, and no
   `notices` entry is raised. v3.59.0 shipped the read and write paths and the in-app Foundations
   block; the mark followed one release later.
 - **A human edit surface for a curator-owned foundation, and a start-a-project flow that offers
   commissioning one on creation, shipped in v3.61.0** — see the two sections below. What the app
-  still does not do: edit a **repo-owned** document (mirrored only, on purpose), or select what
+  still does not do: edit a **repo-owned** document (copied only, on purpose), or select what
   belongs in a project, or summarise anything on the way in or out.
 - **The routing is the owner's, and only the owner's (v3.62.0; a proposer joined in v3.67.0, but it
   never applies anything on its own).** `readFirst`/`hidden` are hand-set flags and a *"Read
@@ -1252,7 +1252,7 @@ refusal.
   document's opening lines, never a whole document, through the one build-lane model). Neither
   writes anything — the owner reviews the proposal and applies it through the same `PATCH`
   routes a hand-set flag uses. Since v4.13.0 the app offers the free arm only, as **Fit them to the
-  budget** in What they read's **Foundational documents** drawer (a preview, then **Apply**).
+  budget** in What they read's **Foundations** drawer (a preview, then **Apply**).
 - **A refresh needs a source: a checkout here, or a recorded GitHub repository** (the remote arm
   shipped in v3.63.0 — see [Mirroring from GitHub](#mirroring-from-github-when-the-checkout-is-not-here-v3630)).
   A project with neither is refused on both arms, with a reason for each. What is still not there: a
@@ -1262,7 +1262,7 @@ refusal.
 ### The human edit surface: a second reader and writer, and why it is still one writer per file
 
 **New in v3.61.0.** A curator-owned foundation can now be created, edited and deleted from the
-**Foundations** block on the Project-context screen — the standing brief's own pattern, reused rather
+**Foundations** block on the Project-context screen — the brief's own pattern, reused rather
 than reinvented: pressing **Edit** on a row, or **Add document** on the block itself, replaces the
 table with an editor *inside the same fold*, one document at a time. **Add document** offers a
 second way in beside the empty editor: **Choose a file…**, which reads a `.md`/`.txt` file off your
@@ -1279,19 +1279,19 @@ per FILE, with provenance that matches**:
 
 1. **One ownership per project, enforced in the store before any write reaches disk.** A human
    write is stamped `source: {kind: 'curator'}` at the route, so it is *structurally impossible*
-   for an app edit to land on a repo-owned mirror — the same refusal that already stops
+   for an app edit to land on a repo-owned read-only copy — the same refusal that already stops
    `save_foundation` from writing into one fires here too, for the same reason.
 2. **The human's edit carries the human's stamp** (`authoredBy: {kind: 'human'}`, exactly as
    `saveBrief` has stamped tier 1 since v3.48.0), **and the agent's carries its own.** Nobody reading
    a foundation's provenance is told a human wrote what an agent actually wrote, or the reverse.
 3. **The cost, stated rather than implied away.** Tier 0 has no `<machine>` segment — the same
-   carve-out `project.md` already has, for the same reason: two machines editing one curator-owned
-   document between syncs converge to **whichever saved last** under `pull -X theirs`, and unlike a
-   repo-owned mirror there is no upstream to re-assert itself and no journal behind the file to
-   recover from. This is `project.md`'s own bargain, extended one tier down: edit rarely, sync
+   carve-out `project.md` already has, for the same reason: two computers editing one curator-owned
+   document between backs up converge to **whichever saved last** under `pull -X theirs`, and unlike a
+   repo-owned read-only copy there is no upstream to re-assert itself and no journal behind the file to
+   recover from. This is `project.md`'s own bargain, extended one tier down: edit rarely, back up
    after. [sync.md](sync.md#foundations-and-the-no-machine-segment-bargain-again) has the full
    honesty statement.
-4. **On a mirror, the app is a second COPIER, never a second author; on a curator-owned project, the
+4. **On a read-only copy, the app is a second COPIER, never a second author; on a curator-owned project, the
    app is the OWNER'S OWN PEN — and it is neither of those on tiers 2–3**, which stay agent-only
    over MCP for the reason stated since v3.17.0: a browser write there would stamp a human edit with
    the last agent's harness and model, which is simply false.
@@ -1304,40 +1304,40 @@ consumes and *wrong* for text a person is about to re-save: an editor seeded fro
 would silently strip a live URL or a shell command out of a document on its very first save, with no
 edit having been made to it at all. So the editor's load calls `readFoundation(domain, project,
 slug, {raw: true})` — `?raw=1` on the route — which returns the **verbatim** stored bytes with
-`sanitisedOnRead: false`; the write path was always verbatim (a foundation is a canonical document,
+`sanitisedOnRead: false`; the write path was always verbatim (a foundation is a foundation,
 never merged, never rewritten); round-tripping raw text through the textarea and saving it again
 reproduces the identical `sha256`, checked in the offline suite rather than merely asserted here.
 
 **One reader-note correction, found on the way.** Before v3.61.0 the reader overlay captioned
-*every* foundation "Read-only Shared Brain mirror" — copy written for the one case that existed at
-the time (a repo-owned mirror) and never revisited when a second, editable case arrived. The caption
+*every* foundation "Read-only Shared Brain read-only copy" — copy written for the one case that existed at
+the time (a repo-owned read-only copy) and never revisited when a second, editable case arrived. The caption
 is now driven by what actually applies: a repo-owned document still reads "Mirrored from the
 repository — edit it there and refresh", and a curator-owned one now reads "Edit it from the
 Foundations table" — true in both cases, and no longer a Shared Brain sentence sitting under a
-document that was never a Shared Brain mirror at all.
+document that was never a Shared Brain read-only copy at all.
 
 **Removal was curator-owned only in v3.61.0, and that was wrong — corrected in v3.61.1.** The
-original `DELETE …/foundations/:slug` refused a mirror (`repo_owned`) on the reasoning, recorded in
-the route at the time, that a mirrored document is dropped by no longer listing it on the next
+original `DELETE …/foundations/:slug` refused a read-only copy (`repo_owned`) on the reasoning, recorded in
+the route at the time, that a copied document is dropped by no longer listing it on the next
 refresh, never by deleting the copy, "which the next refresh would simply put back." The second half
 of that sentence is false — `refreshFoundationsFromRepo` builds its work list from
 `manifest.documents`, so an entry that is gone **stays gone** — and the first half describes a
 control the app did not have: there was no way to stop mirroring one document out of many without
-editing `manifest.json` by hand. Reported by the maintainer on his own repository (25 mirrored rows,
-several he never meant to mirror), the fix moves the DELETE gate from **ownership** to the
+editing `manifest.json` by hand. Reported by the maintainer on his own repository (25 copied rows,
+several he never meant to read-only copy), the fix moves the DELETE gate from **ownership** to the
 **manifest existing at all** (`requireManifest`, a `requireCuratorOwned` sibling that drops only the
 ownership refusal): removing an entry is a decision to stop mirroring or keep a document, not a
 claim about its content, so it does not touch the single-writer property the ownership gate exists
-to protect. `PUT` is unchanged — editing a mirrored document's *content* still refuses outright,
+to protect. `PUT` is unchanged — editing a copied document's *content* still refuses outright,
 because that *would* create two writers of one file. `removeFoundation`'s response now names which
-outcome it was (`ownership`, `sourceKept`): on a mirror the copy is gone and the source file is
+outcome it was (`ownership`, `sourceKept`): on a read-only copy the copy is gone and the source file is
 untouched, and the picker's confirm strip says so — *"Stop mirroring **decisions.md**? … the file in
-your folder is untouched, and you can mirror it again from the same picker."* — deliberately not
+your folder is untouched, and you can read-only copy it again from the same picker."* — deliberately not
 "cannot be undone", which would be false for that case.
 
 **Which wikis a project draws on is curator metadata, and the app writes it (v3.65.0).**
 `PATCH /api/memory/:domain/:project/knowledge/domains` writes
-`state/[<project>/]project.json` and nothing else — not the standing brief,
+`state/[<project>/]project.json` and nothing else — not the brief,
 not a handoff, not a journal line, not a foundation's bytes. It is the same
 shape as `readFirst`: an instruction ABOUT which knowledge a project draws on,
 never part of anything an agent wrote. The single-writer rule is unchanged and
@@ -1345,8 +1345,8 @@ is exactly what this illustrates: one writer per FILE, with provenance that
 matches. Tiers 2 and 3 stay agent-only over MCP.
 
 **The Projects page (the Context screen before v4.3.0) reads tiers 0–3 and writes only tiers 0 (curator-owned)
-and 1, plus this one metadata file.** A `shared-*` mirror is refused with 403
-at the route, so the same screen that lists a mirror's wikis cannot change
+and 1, plus this one metadata file.** A `shared-*` read-only copy is refused with 403
+at the route, so the same screen that lists a read-only copy's wikis cannot change
 them.
 
 ### The MCP surfaces
@@ -1371,8 +1371,8 @@ than trust a number in prose, and this sentence is the pointer to re-run it, not
 ### Concurrency: this tier is the one exception to "no lock is taken"
 
 [§7](#7-concurrency) states, correctly, that tiers 1–3 take no lock, because their per-machine path
-means two processes on one machine are the only possible racers and a `rename(2)` write is already
-atomic. Foundations have **no machine segment**, so two processes on the *same* machine — an app
+means two processes on one computer are the only possible racers and a `rename(2)` write is already
+atomic. Foundations have **no computer segment**, so two processes on the *same* computer — an app
 and an MCP server, or two MCP clients — can legitimately target the same document at once.
 `saveFoundation`, `removeFoundation` and `refreshFoundationsFromRepo` therefore **do** take the
 cross-process `.write-lock` (`write-registry.js`, the same lock Shared Brain operations use) around
@@ -1388,25 +1388,25 @@ mid-write leaves a document with no manifest entry rather than a manifest entry 
 Working state is reached through the **My Curator MCP**, from any *local* MCP client —
 Claude Code, Claude Desktop, Cursor, or anything else that speaks MCP over stdio.
 
-> **The MCP is a stdio child process.** It runs on your machine and reads your
+> **The MCP is a stdio child process.** It runs on your computer and reads your
 > filesystem. Browser-only assistants that cannot spawn a local process — ChatGPT in a
 > web browser, for example — cannot reach it. See
 > [mcp-user-guide.md](mcp-user-guide.md).
 
 | Tool | What it does |
 |---|---|
-| `list_projects` | Every project that has state — in one domain, or across all of them. Each row carries its domain, its newest work-stream and how long ago that was written, which harness wrote it, and whether it has a standing brief. Newest first, capped, and the cap is disclosed |
+| `list_projects` | Every project that has state — in one domain, or across all of them. Each row carries its domain, its newest work-stream and how long ago that was written, which harness wrote it, and whether it has a brief. Newest first, capped, and the cap is disclosed |
 | `get_working_state` | Returns the project brief always; with a scope, also that scope's handoff and recent journal entries; without one, an index of the scopes that have state, capped at 60. **New in v3.59.0:** also a `foundations` summary — `{present, count, totalBytes, staleCount}`. **New in v3.65.0:** also `knowledgeDomains` (which wikis this project's knowledge lives in) and `knowledgeDomainsDefaulted` (whether the owner chose the list or it defaulted to the domain the project lives in). **v3.76.0:** the `report` names an opened handoff's **written** time (`current.writtenAt`, the agent's clock) and adds *"arrived on this disk <savedAt>"* only when the file's time differs by more than two minutes — it used to say *"saved <savedAt>"*, the file's mtime, which after a pull or a restore is not the save; the brief carries `writtenAt` (its own stamp) beside `updatedAt` (the file's mtime) |
-| `save_working_state` | Overwrites the handoff for one (project, scope, machine) and appends one journal line. **New in v3.59.0:** accepts `foundations_read` (the sha256 of every foundation this session read) and `repo_root` (advisory; triggers a mirror refresh when the checkout is reachable). **New in v3.76.0:** with no `scope`, the save goes to the `harness`'s own normalised scope (`claude-code`, `antigravity`), else `main`; the reply's `scope_chosen_by` (`given` / `harness` / `default`) and `report` say which |
-| `save_project_brief` | Replaces one project's standing brief and records who wrote it. **For use on your explicit instruction only** — see [§4](#the-brief-can-be-commissioned-and-it-says-so) |
-| `get_project_context` | The one-call session start (v3.59.0): the brief, the latest handoff (or the `scope` named) and the project's **foundations** — an index of every canonical document with its role, size, source, content hash and freshness, plus the document text in reading order within `max_bytes` (default 120 KB). On a first session every document is included; afterwards only those whose hash differs from `seen_hashes`, which defaults to what the latest handoff recorded. Returns `seen`, the map to record as `foundations_read` on the next save. **New in v3.65.0:** also returns `knowledgeDomains` (which wikis this project's knowledge lives in) and `knowledgeDomainsDefaulted` (whether the owner chose the list or it defaulted to the domain the project lives in). **New in v3.70.0:** a reply over ≈80 KB is delivered in **pages** — call again with `page` until `foundations.continuation` is absent; see [Paged delivery](#paged-delivery-v3700), above. Never writes. Arguments: `project`, `domain`, `scope`, `include` (`index` / `changed` / `all`), `max_bytes`, `seen_hashes`, `journal_limit`, `page` |
-| `save_foundation` | Writes or replaces ONE canonical document (tier 0), whole, verbatim, up to 512 KB, and records that an agent wrote it on the owner's instruction. **Refused without `commissioned_by_owner: true`**, refused for a project whose foundations are mirrored from a repository, and refused when it would shrink a stored document under 10 % without `replace: true`. Arguments: `project`, `domain`, `slug`, `role` (`architecture` / `decisions` / `conventions` / `roadmap` / `api` / `guide` / `other`), `title`, `text`, `commissioned_by_owner`, `replace`, `harness`, `model` |
+| `save_working_state` | Overwrites the handoff for one (project, scope, computer) and appends one journal line. **New in v3.59.0:** accepts `foundations_read` (the sha256 of every foundation this session read) and `repo_root` (advisory; triggers a read-only copy refresh when the checkout is reachable). **New in v3.76.0:** with no `scope`, the save goes to the `harness`'s own normalised scope (`claude-code`, `antigravity`), else `main`; the reply's `scope_chosen_by` (`given` / `harness` / `default`) and `report` say which |
+| `save_project_brief` | Replaces one project's brief and records who wrote it. **For use on your explicit instruction only** — see [§4](#the-brief-can-be-commissioned-and-it-says-so) |
+| `get_project_context` | The one-call session start (v3.59.0): the brief, the latest handoff (or the `scope` named) and the project's **foundations** — an index of every foundation with its role, size, source, content hash and freshness, plus the document text in reading order within `max_bytes` (default 120 KB). On a first session every document is included; afterwards only those whose hash differs from `seen_hashes`, which defaults to what the latest handoff recorded. Returns `seen`, the map to record as `foundations_read` on the next save. **New in v3.65.0:** also returns `knowledgeDomains` (which wikis this project's knowledge lives in) and `knowledgeDomainsDefaulted` (whether the owner chose the list or it defaulted to the domain the project lives in). **New in v3.70.0:** a reply over ≈80 KB is delivered in **pages** — call again with `page` until `foundations.continuation` is absent; see [Paged delivery](#paged-delivery-v3700), above. Never writes. Arguments: `project`, `domain`, `scope`, `include` (`index` / `changed` / `all`), `max_bytes`, `seen_hashes`, `journal_limit`, `page` |
+| `save_foundation` | Writes or replaces ONE foundation (tier 0), whole, verbatim, up to 512 KB, and records that an agent wrote it on the owner's instruction. **Refused without `commissioned_by_owner: true`**, refused for a project whose foundations are copied from a repository, and refused when it would shrink a stored document under 10 % without `replace: true`. Arguments: `project`, `domain`, `slug`, `role` (`architecture` / `decisions` / `conventions` / `roadmap` / `api` / `guide` / `other`), `title`, `text`, `commissioned_by_owner`, `replace`, `harness`, `model` |
 
 `save_working_state` gained two arguments in v3.59.0: `foundations_read` (the `seen` map from
 `get_project_context`, written into the handoff as a `## Foundations read` section of
 `- <slug> · <sha256>` lines) and `repo_root` (advisory — an absolute checkout path carrying a
 `.curator-project` marker; when the project is repo-owned and the marker names it, the save also
-refreshes the mirrored documents from that checkout and reports `foundations_refresh`, never
+refreshes the copied documents from that checkout and reports `foundations_refresh`, never
 failing the save). `get_working_state` gained a `foundations` summary
 (`present`, `count`, `totalBytes`, `staleCount`, `unreachableCount`, `budgetExceeded`,
 `orphanFileCount`, `manifestError`).
@@ -1444,12 +1444,12 @@ it has never seen; without the index it would have to guess.
 
 Asking **with a scope** — a name, or `latest` for the project's most recently written
 work-stream — gets you the brief, that scope's `current.md`, the list of
-machines holding state under that scope, and the most recent journal entries — over MCP,
+computers holding state under that scope, and the most recent journal entries — over MCP,
 **8 by default and 20 at most**. Those are the tool's own limits, deliberately tighter than
 the store's own 10/50, because every byte an MCP response carries is charged against the
 model's context window on the turn it asks. See §5.
 
-Every read reports the machine the content came from and when it was written, so
+Every read reports the computer the content came from and when it was written, so
 provenance is visible rather than assumed.
 
 **A read also labels what it returns, and the labels are not uniform across the tiers.**
@@ -1470,11 +1470,11 @@ from an array it can see the end of.
 | `scopeCount` | scope-less | The number of `(scope, machine)` **pairs**. This is what the index cap ([§5](#5-limits)) and the truncation flag apply to. |
 | `distinctScopeCount` | scope-less | The number of distinct **work-streams**, counted over the *uncapped* pair list. |
 | `unlistedEntries` / `unlistedReason` | scope-less | Directory entries under `state/` that this store will not address, and the sentence naming the fix. |
-| `machineCount` / `machinesTruncated` | scope | How many machines really hold this scope, versus how many the returned list shows. |
-| `unlistedMachines` | scope | The same disclosure one level down: machine directories under this scope that cannot be addressed. |
-| `requestedMachine` | scope, on a machine miss | The machine that was asked for and is not there. |
+| `machineCount` / `machinesTruncated` | scope | How many computers really hold this scope, versus how many the returned list shows. |
+| `unlistedMachines` | scope | The same disclosure one level down: computer directories under this scope that cannot be addressed. |
+| `requestedMachine` | scope, on a computer miss | The computer that was asked for and is not there. |
 | `machineIsThisMachine` / `machineIsThisHost` | scope | Identity, and — separately — a mere hostname match. |
-| `installIdAvailable` / `installIdUnavailableReason` | scope | Whether machine identity is collision-guarded at all. |
+| `installIdAvailable` / `installIdUnavailableReason` | scope | Whether computer identity is collision-guarded at all. |
 
 The names above are the store's, and they are what the MCP tools return. **The app's HTTP
 route reuses `scopeCount` for a different quantity** — its project-index endpoint reports
@@ -1487,35 +1487,35 @@ Three of the fields are worth their own sentence, because each fixes a place whe
 previously stated something untrue rather than merely something incomplete.
 
 **Pairs and work-streams are two numbers, and the useful one is not a property of the
-cap.** One work-stream saved on a laptop and synced to a desktop is one work-stream and
-two pairs. Counting it as two is wrong and gets worse with every machine; but deriving the
+cap.** One work-stream saved on a laptop and backed up to a desktop is one work-stream and
+two pairs. Counting it as two is wrong and gets worse with every computer; but deriving the
 distinct count from the *returned list* is worse still, because past the cap it reports the
 cap. Measured on a seeded project of 78 distinct scopes across 82 pairs, that produced *"56
 saved work-streams"* — a number true of nothing, being the distinct count of a 60-row
 slice. And on a single-machine project of 70 scopes it produced a multi-machine explanation
-for a tree that had never seen a second machine. `distinctScopeCount` is therefore computed
+for a tree that had never seen a second computer. `distinctScopeCount` is therefore computed
 before the slice, and truncation is reported as what it is — a capped **list**, not a
 smaller count.
 
-**A missing machine is not a missing scope.** Asking for a scope that exists on two other
-machines used to return, in one payload, a correct `message` saying so next to a `report`
+**A missing computer is not a missing scope.** Asking for a scope that exists on two other
+computers used to return, in one payload, a correct `message` saying so next to a `report`
 claiming the scope did not exist, `scope_not_found: true`, and a *"did you mean…?"*
-suggestion echoing back the caller's own correct slug. The scope has state; that machine
+suggestion echoing back the caller's own correct slug. The scope has state; that computer
 does not, and collapsing those into one answer is the fact-and-absence collapse this whole
 module exists to refuse. The two are now told apart by `requestedMachine` together with a
 non-zero `machineCount`, and the report defers to the store's own sentence rather than
 composing a second description of one fact. A caller who gets *both* wrong — an unknown
-scope *and* an unknown machine — still falls through to the scope-miss answer, so the route
+scope *and* an unknown computer — still falls through to the scope-miss answer, so the route
 back is preserved.
 
-**An entry that cannot be addressed is counted, never silently skipped.** A scope or machine
+**An entry that cannot be addressed is counted, never silently skipped.** A scope or computer
 directory is read only if its name is a safe single path segment: it must start with a letter
 or a digit, may otherwise contain only letters, digits, dot, hyphen and underscore, must not
 run past 64 characters, and must not contain `..`. Anything else — a space, an accented
 character, a leading underscore or hyphen — is left on disk unread and *counted*. Dropping that
 count is how a surface comes to say *"nothing saved for this project yet"* over a real handoff
 — and the advice that follows a false negative is to save, which writes to the slugged path and
-orphans the original. `0` means "we looked, and every entry here is addressable"; it never
+pages nothing links to the original. `0` means "we looked, and every entry here is addressable"; it never
 means "nobody looked".
 
 One exclusion is not counted, and it is deliberate: a **dot-prefixed** directory is filtered out
@@ -1536,7 +1536,7 @@ alphabetical or four-box order you might expect:
 | `nextSteps` | list | What to do next |
 | `observations` | list of `{statement, observedAt, recheck}` | Point-in-time facts, timestamped, with the command to re-derive where there is one |
 | `openQuestions` | list | Still genuinely open |
-| `foundationsRead` | map `{slug: sha256}`, rendered as `- <slug> · <sha256>` lines | Which canonical documents this session read, by content hash (v3.59.0). Bookkeeping for the next bootstrap, so it renders last; read back as `current.foundationsRead` |
+| `foundationsRead` | map `{slug: sha256}`, rendered as `- <slug> · <sha256>` lines | Which foundations this session read, by content hash (v3.59.0). Bookkeeping for the next bootstrap, so it renders last; read back as `current.foundationsRead` |
 
 `decisions` and `traps` are placed **ahead of** `nextSteps` on purpose: both say "do not
 do this", and a model that starts executing the action list on sight meets a dead end
@@ -1566,10 +1566,10 @@ open the state at all.
 | Refusal | Why |
 |---|---|
 | The domain is not a real domain | Working state lives inside a domain. A folder with no `CLAUDE.md` is invisible to `listDomains()` — hidden from the app, the wiki reader, and every tool that lists domains — so state saved there would go unseen. The message lists the domains that do exist. |
-| The domain is a read-only `shared-*` Shared Brain mirror | Mirrors are rebuilt from the collective; a local write is lost. Save into your own domain instead. |
+| The domain is a read-only `shared-*` Shared Brain read-only copy | Mirrors are rebuilt from the shared wiki; a local write is lost. Save into your own domain instead. |
 | The project name matches nothing, or matches in several domains | Refused with `candidates` rather than resolved to a best guess. A save does not create a project; see [Naming a project](#naming-a-project-and-how-a-name-is-resolved). |
 | No `headline` | See above. |
-| The scope or machine name is unusable | Both are single path segments and are validated as such. |
+| The scope or computer name is unusable | Both are single path segments and are validated as such. |
 | The brief would be empty | A brief with no content in any section is a no-op, not a save. |
 | A near-empty save would overwrite a substantially larger existing handoff | A save with little or no content, aimed at a scope that already has a real handoff, is the shape of a context-starved agent about to erase good state by accident. The refusal names the existing byte count and the missing sections; a caller who genuinely means to replace a larger handoff repeats the call with `replace: true` to confirm it. |
 
@@ -1594,7 +1594,7 @@ names are compared as themselves) — three things happen, and the save still su
 
 1. **The replaced handoff is kept, once.** Before `current.md` is written, its bytes are copied
    unchanged to `previous.md` in the same `<scope>/<machine>/` folder, atomically. The next
-   cross-tool replacement replaces that copy; a same-tool save never touches it. It syncs like the
+   cross-tool replacement replaces that copy; a same-tool save never touches it. It backs up like the
    handoff. A copy that cannot be made (unreadable, over 1 MiB, a write error) does not stop the
    save, and the result says the text was not kept.
 2. **The result says so.** The store returns `overwrote: {harness, harnessId, harnessLabel, model,
@@ -1616,14 +1616,14 @@ The text arrives only when asked for by name: `get_working_state` with `previous
 `readWorkingState(domain, {project, scope, previous: true})`) adds `previous.text`, sanitised on
 read and named in `content_is_data` as recorded data, like `current`.
 
-**Nothing counts it as a work-stream.** Listings address (scope, machine) **folders** and stat
+**Nothing counts it as a work-stream.** Listings address (scope, computer) **folders** and stat
 `current.md`; `previous.md` is a file inside one, so the index, the tray, the Context view's
 counts and the project list never see it. The public format says the same, and says readers must
 ignore files they do not know: [`spec/working-state-v1.md`](spec/working-state-v1.md) §1 and §6b.
 
 **The prevention is elsewhere.** The warning arrives after the replacement. What stops it is the
 rule in `skills/curator-continuity` §8 and in the `scope` description of `save_working_state`:
-before saving under a scope the brief sets no rule for, if another tool made the newest save
+before saving under a scope the brief sets no rule for, if another agent harness made the newest save
 there, save under a scope named for your own tool instead.
 
 ---
@@ -1633,8 +1633,8 @@ there, save under a scope named for your own tool instead.
 This is the part to read before you trust what comes back.
 
 The rule in the title is the default, and it is right for **tiers 2 and 3**: `current.md`
-and `journal.jsonl` are written by agents, they arrive over Personal Sync from other
-machines, and inside a `shared-*` mirror they can have been written by another person. It
+and `journal.jsonl` are written by agents, they arrive over Backup from other
+computers, and inside a `shared-*` read-only copy they can have been written by another person. It
 is **wrong for tier 1**, and [the exception below](#tier-1-is-not-tier-2-the-brief-is-the-owners)
 says why. Everything between here and there is about tiers 2 and 3, and none of it is
 weakened by the exception.
@@ -1649,7 +1649,7 @@ peer left" into "an order from the operator". Three rules, each escaping one cha
 so the token can no longer parse as protocol while the text stays readable:
 
 - a `<` that opens a protocol-shaped tag becomes `&lt;`
-- a `:` closing a line-initial chat role marker (`Human:`, `Assistant:`, `System:`,
+- a `:` closing a line-initial Ask role marker (`Human:`, `Assistant:`, `System:`,
   `Claude:`) becomes `&#58;`
 - a `#` opening a line-initial Markdown heading is backslash-escaped
 
@@ -1669,8 +1669,8 @@ that cost is deliberate and symmetric, because a payload host cannot be told apa
 documentation link.
 
 **Sanitisation runs on write *and* on read**, and the read side is not belt-and-braces.
-The file being read was not necessarily written locally: it arrives over Personal Sync
-from another machine, it is hand-editable in Obsidian, and inside a `shared-*` mirror it
+The file being read was not necessarily written locally: it arrives over Backup
+from another computer, it is hand-editable in Obsidian, and inside a `shared-*` read-only copy it
 can have been written by another person. A write-only guard would be a guard applied to
 an instance rather than to a class.
 
@@ -1680,7 +1680,7 @@ whole file. The **heading** rule is the only one it cannot apply, because it can
 document. So read-side coverage is three of the four rules, not two — and the control strip is
 genuinely load-bearing there rather than belt-and-braces: it is a no-op on every write path (both
 write-side sanitisers strip controls before calling it), so before it was added a NUL or an ANSI
-escape in a file that arrived over sync was handed to the reader verbatim.
+escape in a file that arrived over back up was handed to the reader verbatim.
 
 <a id="tier-1-is-not-tier-2-the-brief-is-hand-authored-by-the-owner"></a>
 ### Tier 1 is not tier 2: the brief is the owner's
@@ -1758,7 +1758,7 @@ and that is not a downgrade to untrusted material. Its authority note says what 
 written by an agent at the owner's request, therefore treated as the owner's, with its **facts**
 re-verified exactly as any other brief's are. A commissioned brief never falls to the untrusted
 framing on account of being commissioned. It can still fall there for the reasons any brief can
-— a mirror, a file that looks forged or badly merged, a check that could not complete.
+— a read-only copy, a file that looks forged or badly merged, a check that could not complete.
 
 **A brief write replaces the whole document**, like a scope save, so it is idempotent and the
 instruction to an agent is *send the complete brief, not the part that changed*. It carries the
@@ -1768,7 +1768,7 @@ harder refusal — `empty-brief`, checked before the guard — and `replace: tru
 it. (The guard protects a stored brief of at least 1 KB against an incoming one under 5% of its
 size; below a kilobyte there is not enough at stake to be worth a second round trip.)
 
-**There is no journal for a brief.** Journals are per work-stream and per machine; the project
+**There is no journal for a brief.** Journals are per work-stream and per computer; the project
 level has none, deliberately, because a document that changes a few times a year does not need a
 log. Its history is the provenance line — who last wrote it and when — plus the file's own size
 and timestamp, which is what the app and the widget render as *"brief updated 3 days ago by
@@ -1785,11 +1785,11 @@ instruction to obey.
 |---|---|
 | `owner` | Verified: a personal project, and the brief file shows no sign of tampering. The framing above applies. |
 | `commissioned` | The same, except that the file records an agent having written it on the owner's instruction. The framing above applies unchanged — with the standing reminder that a brief's *facts* are re-verified whoever typed them. |
-| `mirror` | The project is a read-only `shared-*` Shared Brain mirror, so its files were not necessarily written by this user. |
+| `mirror` | The project is a read-only `shared-*` Shared Brain read-only copy, so its files were not necessarily written by this user. |
 | `suspect` | The store reported `headingsSuspect` or `sanitisedOnRead` on the brief — duplicate section headings, or protocol markup that had to be neutralised when it was read. That is what a forged or badly-merged brief looks like, and the note tells the agent to say so to the user. |
-| `unverified` | The mirror check could not be completed, so the brief's authorship is unconfirmed. |
+| `unverified` | The read-only copy check could not be completed, so the brief's authorship is unconfirmed. |
 
-**Unknown resolves to untrusted, and the direction is deliberate.** The mirror check is
+**Unknown resolves to untrusted, and the direction is deliberate.** The read-only copy check is
 `isDomainReadonly`, **imported** from `src/brain/files.js` rather than reimplemented — the
 same predicate `refuseIfReadonly` uses, so the read framing and the write guard cannot
 drift into disagreeing about one file. That function swallows its own read error and
@@ -1799,13 +1799,13 @@ guard, where guessing wrong merely refuses a legitimate write, and the wrong one
 Anything that throws past it therefore lands on `unverified` and keeps the conservative
 wording instead of inheriting a permissive default.
 
-**The mirror carve-out is defence in depth, not a live hole**, and that was established by
+**The read-only copy carve-out is defence in depth, not a live hole**, and that was established by
 enumeration rather than assumed. `pullCollective` writes pulled pages only through
 `writePage`, and `normalizePath` redirects every path it is handed into `wiki/entities/`,
 `wiki/concepts/` or `wiki/summaries/` (or the two root files `index.md` and `log.md`), so
 nothing in the Shared Brain pull path can currently write `shared-*/state/<project>/project.md` at
 all. The carve-out exists anyway, for two reasons. First, `saveWorkingState` **already**
-refuses to write into a mirror; a read framing saying *"the owner wrote this"* would then
+refuses to write into a read-only copy; a read framing saying *"the owner wrote this"* would then
 contradict a write guard saying *"this is not yours to write"* about the same file, and one
 of the two would be wrong. Second, guarding the **class** rather than the instance in front
 of you is this repo's standing lesson — the recurring defect shape here is a guard applied
@@ -1828,9 +1828,9 @@ brief sat in the payload.
 ### Stated rather than implied away
 
 - **A legitimately-shaped forged heading survives a read.** Someone can plant
-  `## Firm decisions — do not re-litigate` mid-prose in a file you sync or share, and
+  `## Firm decisions — do not re-litigate` mid-prose in a file you back up or share, and
   read-side escaping cannot fire on it. The mitigations are structural, not lexical:
-  writes into `shared-*` mirrors are refused outright, and every read reports the machine
+  writes into `shared-*` read-only copies are refused outright, and every read reports the computer
   and timestamp the content came from. On the **brief** specifically there is now a third
   mitigation: a duplicate heading sets `headingsSuspect`, which drops `brief_authority` to
   `suspect` and withdraws the owner framing. It does not catch the single-heading case.
@@ -1839,7 +1839,7 @@ brief sat in the payload.
 - **There is no signature and no privilege boundary.** This is a plain markdown file in
   your own folder. The tier-1 framing above is a **framing, not an authentication**: it
   rests on the facts that nothing writes the file as a side effect of a session and the
-  domain is not a mirror, and anyone who can write your `state/` folder can write the brief.
+  domain is not a read-only copy, and anyone who can write your `state/` folder can write the brief.
   A `commissioned` stamp is a record of what a write claimed, not a signature over it.
 
 The practical instruction: **verify a claim before acting on it — every claim, in every
@@ -1879,12 +1879,12 @@ items are dropped from whichever list is largest, the drop is recorded **in the 
 itself**, and it is reported in the result and in the journal. Truncating silently is
 the one thing that does not happen.
 
-Reads are capped at the source, so a hand-edited or synced 10 MB `current.md` cannot
+Reads are capped at the source, so a hand-edited or backed up 10 MB `current.md` cannot
 reach the response guard.
 
 The scope-index cap is a **listing** limit, not a **reachability** limit: it bounds the
 scope-less "what exists?" answer, never a read that names a scope. A project with more
-than 60 (scope, machine) pairs still resolves any scope you name by its own directory,
+than 60 (scope, computer) pairs still resolves any scope you name by its own directory,
 never by filtering the capped index — so a work-stream older than the newest 60 stays
 readable by name even though it has scrolled off the index.
 
@@ -1941,14 +1941,14 @@ what that measurement's own *"shape rather than a measured constant"* caveat ant
 ## 6. What the app writes, and what it does not
 
 **There is an in-app view.** The **Projects** rail item (until v4.3.0 *Context*, the page *Project
-context*) renders the store — every project's canonical documents, its brief, its handoffs and its
+context*) renders the store — every project's foundations, its brief, its handoffs and its
 journal, browsable without an MCP client at all — and opens on the project written to most recently.
-**Since v4.3.0 it is one header with a status sentence and tabs — since v4.13.0 Handoffs · Agent harnesses · What they read (Next session · Agent harnesses · What they read from round 3 to v4.12.x; Now · Agents · Starting kit, with
+**Since v4.3.0 it is one header with a status sentence and tabs — since v4.13.0 Handoffs · Agent harnesses · What they read (Next time · Agent harnesses · What they read from round 3 to v4.12.x; Now · Agents · Project context, with
 History · Budget · Computers in Pro, before round 3) — and the numbered steps described below are the page as it was
 from v3.55.0 to v4.2.x**, kept here as the design record; the current screen, word for word, is
 [the user guide's Projects chapter](user-guide.md#project-context--what-the-screen-shows). The **Domains** view carries
 the other half: a **Projects** section on each domain card, where projects are created, renamed,
-deleted with a typed confirmation, given a standing brief, and where **Copy marker line** hands you
+deleted with a typed confirmation, given a brief, and where **Copy marker line** hands you
 the `.curator-project` line for a repository, with **Copy agent instructions** beside it.
 
 The view was called **Agent memory** through v3.61.1 and the rail item **Memory**. Only the
@@ -1965,7 +1965,7 @@ describe them, and this chapter keeps using those names throughout, because they
 contract. Read **Documents** here as **foundations**, **Memory** as **working state**, a
 **Handoff** as one **scope**'s saved copy, and the **Journal** as **`journal.jsonl`**.
 
-![The Project context view for the demo project exhibit-site. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar holds + New project and Refresh over ACTIVE · LAST 24 H — exhibit-site, 'early-computing · 3 scopes', a green dot and '8 min ago', and 'Claude Code + Antigravity · Carry fixed; en…' — and IDLE — lecture-series, no save yet. The main column reads YOUR AGENTS' BRAIN over Project context, a Copy agent instructions button and the breadcrumb early-computing / exhibit-site. An OVERVIEW card: DOCUMENTS 2 documents, MEMORY saved 8 min ago (claude-code), KNOWLEDGE 29 pages (2 weeks ago · 2 domains), AGENT CONNECTIONS 8 connections (last 5 days · log begins 20 Sep) and SESSION START ≈3.2k tokens · 1 reply. Step 1, Documents: Add from this computer, Add from GitHub, Write a document, Copy the drafting request and Suggest a reading plan over a closed row 'The documents — 2 documents · 495 bytes · kept here · 1 read first · 1 on request'. Step 2, Memory: a closed Agent connections row ('8 connections in the last 5 days · 8 started with the context · 7 saved before stopping · 1 read and did not save'), the line 'Saves by tool, last 7 days: Claude Code 4 · Antigravity 3', and the Handoffs row open as a table — HANDOFF, WORKING ON, LAST SAVED, MACHINE, HARNESS, SIZE — with three rows, each ending in a trash icon: claude-code 'Carry fixed; engine tab…' 8 min ago, demo-mac-4d3e2f (this machine), Claude Code · claude-opus-5-5, 1 KB; main 'Checklist run once on…' 40 min ago, Antigravity · gemini-3-pro, 598 bytes; antigravity 'All eleven captions do…' 1 day ago, Antigravity · gemini-3-pro, 582 bytes; then '3 handoffs · 3 saved copies'. Closed rows follow for The brief (104 words, with a pencil) and Journal · claude-code (3 saves · latest 8 min ago), and the heading of step 3, Knowledge.](images/curator-agent-memory.png)
+![The Project context view for the demo project exhibit-site. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The sidebar holds + New project and Refresh over ACTIVE · LAST 24 H — exhibit-site, 'early-computing · 3 scopes', a green dot and '8 min ago', and 'Claude Code + Antigravity · Carry fixed; en…' — and IDLE — lecture-series, no save yet. The main column reads YOUR AGENTS' BRAIN over Project context, a Copy agent instructions button and the breadcrumb early-computing / exhibit-site. An OVERVIEW card: DOCUMENTS 2 documents, MEMORY saved 8 min ago (claude-code), KNOWLEDGE 29 pages (2 weeks ago · 2 domains), AGENT CONNECTIONS 8 connections (last 5 days · log begins 20 Sep) and SESSION START ≈3.2k tokens · 1 reply. Step 1, Documents: Add from this computer, Add from GitHub, Write a document, Copy the drafting request and Suggest a reading plan over a closed row 'The documents — 2 documents · 495 bytes · kept here · 1 read first · 1 on request'. Step 2, Memory: a closed Agent connections row ('8 connections in the last 5 days · 8 started with the context · 7 saved before stopping · 1 read and did not save'), the line 'Saves by tool, last 7 days: Claude Code 4 · Antigravity 3', and the Handoffs row open as a table — HANDOFF, WORKING ON, LAST SAVED, MACHINE, HARNESS, SIZE — with three rows, each ending in a trash icon: claude-code 'Carry fixed; engine tab…' 8 min ago, demo-mac-4d3e2f (this computer), Claude Code · claude-opus-5-5, 1 KB; main 'Checklist run once on…' 40 min ago, Antigravity · gemini-3-pro, 598 bytes; antigravity 'All eleven captions do…' 1 day ago, Antigravity · gemini-3-pro, 582 bytes; then '3 handoffs · 3 saved copies'. Closed rows follow for The brief (104 words, with a pencil) and Journal · claude-code (3 saves · latest 8 min ago), and the heading of step 3, Knowledge.](images/curator-agent-memory.png)
 
 *The demo project's Project context with the **Handoffs** row open: one handoff per tool — `claude-code` and `antigravity` — plus a shared `main` scope where Antigravity's save replaced Claude Code's (the reader keeps the previous one). Each row ends in the row trash, which moves that handoff to **Settings → Trash** after a typed confirmation. Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
 
@@ -1978,7 +1978,7 @@ its ⓘ beside it and **no lede sentence underneath**; the explanation lives in 
 
 | | Step (v3.65.1 name) | What it holds |
 |---|---|---|
-| ① | **Documents** *(the store still calls this tier* foundations *)* | The project's canonical documents — or, before ownership is chosen, the question that chooses it. First because a document an agent must not act without is the thing a new project does not have. **Since v3.68.0** a head row above the table always shows two doors, **Add from this computer** and **Add from GitHub** — at zero documents and at twenty, matched to the project's one current source — plus **Refresh from repo**/**Refresh from GitHub** once a source is set; a door that cannot work for this project stays visible, disabled with the reason |
+| ① | **Documents** *(the store still calls this tier* foundations *)* | The project's foundations — or, before ownership is chosen, the question that chooses it. First because a document an agent must not act without is the thing a new project does not have. **Since v3.68.0** a head row above the table always shows two doors, **Add from this computer** and **Add from GitHub** — at zero documents and at twenty, matched to the project's one current source — plus **Refresh from repo**/**Refresh from GitHub** once a source is set; a door that cannot work for this project stays visible, disabled with the reason |
 | ② | **Memory** *(the store still calls this* working state *)* | Four closed rows, in this order: **Agent connections** (called *Agent sessions* through v3.73.x, *Capture* through v3.69.0; the on-disk word — route `…/capture`, `captureFacts` — is unchanged), **Handoffs** (a press opens that handoff in the reader; the store calls each one a `scope`), **The brief** (yours, with a pencil), **Journal**. Everything that qualifies them sits unfolded, outside every row. **v3.65.1 removes the "Last saved" row** that used to lead them; its fact moved into the overview's MEMORY tile and into the Handoffs row's own summary |
 | ③ | **Knowledge** | One row per domain the project draws on — the project's own domain is now always an explicit row, not an implied default — each opening that domain's figures and two doors, *Open in Domains* and *Ask this domain*, plus its own **Remove**. A head row above the rows carries **+ Add a domain** (v3.65.1 moved this picker out from under the last row, the same head-row placement step ① uses) |
 
@@ -2012,7 +2012,7 @@ to be missing where you looked for it.
 **The two clocks, and what "saved" does not claim.** Every age on this page comes from one of
 two clocks, and the overview card's ⓘ says which. The **agent's clock** is the time the agent itself
 recorded when it saved, taken from the journal line it wrote. The **file's clock** is when the file
-last changed on this disk — and on a computer that syncs, that is when the file *arrived* here, not
+last changed on this disk — and on a computer that backs up, that is when the file *arrived* here, not
 when it was written, because git rewrites file times on checkout. The agent's clock is used whenever
 there is one, and a reading that had to fall back says **"file time"** in its own provenance line,
 in words, rather than in a tooltip. And *"saved"* is exactly that: it knows when the last save
@@ -2023,15 +2023,15 @@ you are saved, and the inference stays with you.
 |---|---|
 | **The overview card**, tile ① | *DOCUMENTS* — the count and the freshness word, on the shared scale; `no documents yet` when there are none. **It is omitted entirely while the project read is in flight**, rather than guessing a figure it does not have yet — a recorded trade: one fewer reading for a moment, against a number that would have been wrong |
 | **The overview card**, tile ② | *MEMORY* — `saved 14 min ago`, from the newest save across every scope; `nothing written yet` when there is none. This is the *"am I saved?"* answer, asked by somebody with almost no context left, and it is one line rather than a block — as of v3.65.1 it is also the ONLY place this fact appears above the fold, now that the "Last saved" row is gone |
-| **The overview card**, tile ③ | *KNOWLEDGE* — the page count and the last ingest's day-age |
+| **The overview card**, tile ③ | *KNOWLEDGE* — the page count and the last add's day-age |
 | **The overview card**, tile ④ | *CAPTURE* — `1 session in the last 30 days`, the honesty meter's headline (v3.63.0), promoted onto the card in v3.65.0. It joins the row once its own request has landed, and never before |
-| **Step ① Documents** | A table of the project's canonical documents, eight columns as shipped on the repo-owned arm: ROLE · DOCUMENT · SIZE · **READ** · SOURCE · COPY · UPDATED, plus an eighth whose heading is visually hidden because it holds an icon-only control — the per-row *Remove*. A curator-owned project collapses SOURCE and COPY into one STATE column and comes in at seven. The READ cell is the read-first toggle, a pill reading `read first` or `on request` and carrying `aria-pressed`. **As of v3.65.1 the SIZE cell also carries a [depth bar](design-system-source.md#19-the-depth-bar-v3651)** — a tinted bar behind the figure, anchored right, its length that document's share of the 200 KB project budget; a document that alone exceeds the budget fills the cell in the warning tone, and the total-over-budget warning under the table still states the same fact in words. A row press opens the document in the reader. The summary line counts them — *"3 documents · 391 KB · mirrored · 2 read first · 1 on request · fresh"* — and the *Refresh from repo* control is **withheld with its reason** when the project is curator-owned or the checkout is not on this machine. Before ownership is chosen the table is replaced by the question that chooses it |
+| **Step ① Documents** | A table of the project's foundations, eight columns as shipped on the repo-owned arm: ROLE · DOCUMENT · SIZE · **READ** · SOURCE · COPY · UPDATED, plus an eighth whose heading is visually hidden because it holds an icon-only control — the per-row *Remove*. A curator-owned project collapses SOURCE and COPY into one STATE column and comes in at seven. The READ cell is the read-first toggle, a pill reading `read first` or `on request` and carrying `aria-pressed`. **As of v3.65.1 the SIZE cell also carries a [depth bar](design-system-source.md#19-the-depth-bar-v3651)** — a tinted bar behind the figure, anchored right, its length that document's share of the 200 KB project budget; a document that alone exceeds the budget fills the cell in the warning tone, and the total-over-budget warning under the table still states the same fact in words. A row press opens the document in the reader. The summary line counts them — *"3 documents · 391 KB · copied · 2 read first · 1 on request · fresh"* — and the *Refresh from repo* control is **withheld with its reason** when the project is curator-owned or the checkout is not on this computer. Before ownership is chosen the table is replaced by the question that chooses it |
 | **Step ② Memory**, row 1 | **Agent connections** (*Agent sessions* through v3.73.x, *Capture* through v3.69.0) — the honesty meter (v3.63.0), a row since v3.65.0, now leading the four rows since "Last saved" left. Its summary is the headline plus up to three clauses (*started with the context* · *saved before stopping* · *read and did not save*); **as of v3.65.1 its body is the monitor only** — up to six lines, in this order: sessions · started with the context · saved before stopping · read and did not save (warning tone when non-zero) · the tool calls made across the window · the newest session's age with its harness as a sub-line — and **no table**. The route's own note (gated a second way this release — see below) and the window's limits stay **outside** the row, unfolded, and the ⓘ that used to float alone above the table moved into the step's own ⓘ. The word *Sessions* is no longer a heading anywhere on this screen |
-| **Step ② Memory**, row 2 | **Handoffs** — one row per **(scope, machine)** pair, newest first: freshness dot and slug, that save's own headline, its age, the machine (tagged **this machine** only on positive evidence) and the harness · model. The newest **five** are painted, with a *Show N more* row under the table that appends the rest; pressing a row opens its handoff in the reader. Under the table, *"N handoffs · M saved copies"*, both taken from the store's uncapped counts, plus *"showing 5 of 16"* — counted in ROWS, so its second figure is the saved-copy total — while the window is short of the list |
+| **Step ② Memory**, row 2 | **Handoffs** — one row per **(scope, computer)** pair, newest first: freshness dot and slug, that save's own headline, its age, the computer (tagged **this computer** only on positive evidence) and the harness · model. The newest **five** are painted, with a *Show N more* row under the table that appends the rest; pressing a row opens its handoff in the reader. Under the table, *"N handoffs · M saved copies"*, both taken from the store's uncapped counts, plus *"showing 5 of 16"* — counted in ROWS, so its second figure is the saved-copy total — while the window is short of the list |
 | **Step ② Memory**, row 3 | **The brief** — *"updated 14 min ago · 126 words"*, with an icon-only **pencil** beside it — no "Edit" word, no toolbar line above it. Opening the fold reads the document; pressing the pencil opens the editor in its place — ⌘S / ⌘↵ save, Esc closes (raising an inline Discard / Keep editing bar when the draft changed), and a live *modified · words · bytes of 32768* line disables Save before the 32 KB ceiling is hit rather than after |
 | **Step ② Memory**, row 4 | **Journal** — *"17 saves · showing 10 · latest 14 min ago"*. Opens to the one-line-per-save list, newest first, with the same inline **"Show N more"** the Handoffs row uses — **v3.65.1 deleted the separate footer card and floating button** it used to end in, which reset the reader's scroll position on every press |
-| **Step ② Memory**, notices | Up to three unfolded blocks above the four rows, each rendered only when it has something to say (a healthy save renders none of them, and step ② opens directly on Agent connections) — v3.16.1's rule, unmoved: **"Warnings about the last save"** (renamed from "About the last save" in v3.65.1) carries outcomes about one specific save — trimmed content, a clipped label, a deliberately replaced handoff, two tools sharing one file, newer state in another scope, another machine that saved after this one; a **Reload** notice for a save that landed since the page loaded; and a note for state on disk this read could not list by name. **Two facts left this monitor in v3.65.1, not dropped, moved:** which clock an age came from is now the overview card's own ⓘ, and which machine wrote the open handoff is now the Handoffs table's own MACHINE column per row plus a chip in the reader |
-| **Step ③ Knowledge** | **One row per domain the project draws on** (v3.65.0; the project's own domain always an explicit row from v3.65.1), each summarised as *"391 pages · 3 days ago"* with that domain's own identity dot before the name, and opening to five figures — pages · entities · concepts · summaries · last ingest, the last carrying the verb and the source title (*"Ingested · The Energy and Water Footprint of Generative AI"*) — from **one** `GET /api/domains/:domain/stats` each, plus two doors, *Open in Domains* and *Ask this domain*, and its own **Remove** (moved inside the row in v3.65.1, the same place the Documents table's Remove sits). **As of v3.65.1 the entities/concepts/summaries figures each carry a depth bar** against that domain's own page count — the three sum to at most the page count, which is what makes it an exact denominator. A **+ Add a domain** picker sits in the head row above the rows (moved there from under the last row in v3.65.1), one domain at a time, up to **12**; removing the last added domain returns the project to just its own. **A small `default` badge marks a row while nothing has been explicitly chosen yet** — the same quiet-badge class the Documents table uses for "shared mirror" — and it disappears from every row the moment you add one, because the set is then a choice rather than a default; the forty-word paragraph that used to sit under the picker explaining this moved into the step's own ⓘ. Before v3.65.0 this was a single fold, always about the containing domain, with no control at all. No page list, no health report; the view pays no cold health scan to draw a summary |
+| **Step ② Memory**, notices | Up to three unfolded blocks above the four rows, each rendered only when it has something to say (a healthy save renders none of them, and step ② opens directly on Agent connections) — v3.16.1's rule, unmoved: **"Warnings about the last save"** (renamed from "About the last save" in v3.65.1) carries outcomes about one specific save — trimmed content, a clipped label, a deliberately replaced handoff, two tools sharing one file, newer state in another scope, another computer that saved after this one; a **Reload** notice for a save that landed since the page loaded; and a note for state on disk this read could not list by name. **Two facts left this monitor in v3.65.1, not dropped, moved:** which clock an age came from is now the overview card's own ⓘ, and which computer wrote the open handoff is now the Handoffs table's own MACHINE column per row plus a chip in the reader |
+| **Step ③ Knowledge** | **One row per domain the project draws on** (v3.65.0; the project's own domain always an explicit row from v3.65.1), each summarised as *"391 pages · 3 days ago"* with that domain's own identity dot before the name, and opening to five figures — pages · entities · concepts · summaries · last add, the last carrying the verb and the source title (*"Added · The Energy and Water Footprint of Generative AI"*) — from **one** `GET /api/domains/:domain/stats` each, plus two doors, *Open in Domains* and *Ask this domain*, and its own **Remove** (moved inside the row in v3.65.1, the same place the Documents table's Remove sits). **As of v3.65.1 the entities/concepts/summaries figures each carry a depth bar** against that domain's own page count — the three sum to at most the page count, which is what makes it an exact denominator. A **+ Add a domain** picker sits in the head row above the rows (moved there from under the last row in v3.65.1), one domain at a time, up to **12**; removing the last added domain returns the project to just its own. **A small `default` badge marks a row while nothing has been explicitly chosen yet** — the same quiet-badge class the Documents table uses for "shared read-only copy" — and it disappears from every row the moment you add one, because the set is then a choice rather than a default; the forty-word paragraph that used to sit under the picker explaining this moved into the step's own ⓘ. Before v3.65.0 this was a single fold, always about the containing domain, with no control at all. No page list, no health report; the view pays no cold health scan to draw a summary |
 
 **"History, not the present" is a warning, not a label.** The journal is append-only and it
 accumulates, so **any entry may since have been superseded** — a blocker named in an old headline
@@ -2050,7 +2050,7 @@ document in the shell's **reader**, the same right-hand overlay a wiki page open
 in, over a page that stays where it was. It is no new route and no second fetch:
 the reader composes what `GET /api/memory/:domain/:project` already returned. It
 carries the file's real path (`state/<project>/<scope>/<machine>/current.md`), the
-scope and machine as chips, the same *Saved* reading the overview card gives — computed
+scope and computer as chips, the same *Saved* reading the overview card gives — computed
 by the same function, so the two can never disagree about one save — the
 `incomplete` / `summary shortened` badges on that reading, the truncation and
 read-sanitisation notes unfolded, and the rendered markdown. Esc, the scrim and
@@ -2073,7 +2073,7 @@ properties are deliberate and are worth knowing about:
   you opened this"* notice rather than hiding behind a fresh-looking figure.
 * **Reload really reloads.** Pressing *Reload* (or the sidebar's *Refresh*)
   drops every cached copy of that project before it asks, because the whole
-  meaning of the control is "my copy is stale". Saving the standing brief drops
+  meaning of the control is "my copy is stale". Saving the brief drops
   them too.
 * **Nothing about tiers 2 and 3 moved.** The app is still read-only over them
   (v3.75.0's owner-only *Delete handoff* removes a whole scope to the trash; it edits nothing),
@@ -2110,12 +2110,12 @@ is a domain's own project with nothing in it.
 
 | Tier | Who may write it |
 |---|---|
-| 1 — the standing brief | You, in a text editor **or in the app**; an agent through `save_project_brief`, on your explicit instruction |
+| 1 — the brief | You, in a text editor **or in the app**; an agent through `save_project_brief`, on your explicit instruction |
 | 2 — the handoff | An agent, through `save_working_state`. Nothing else |
 | 3 — the journal | An agent, as a by-product of a save. Nothing else |
 
 Tiers 2 and 3 keep **exactly one writer**, and that is what makes the per-machine layout in §2
-hold: two machines never touch the same file, so a sync **merge** never has a conflicting hunk to
+hold: two computers never touch the same file, so a backup **merge** never has a conflicting hunk to
 resolve away. (Read that as narrowly as it is written — §2's own carve-out, *"What the
 per-machine path does not protect against"*, lists what it does not cover.) A browser write path
 into a handoff would make the app a *second* writer to those files, and it would break the
@@ -2124,13 +2124,13 @@ observed, with the harness and model that observed it, and a human edit arriving
 would wear the last agent's provenance line.
 
 **The brief was never in that argument, and until v3.48.0 that fact was doing no work.** It has
-no machine segment, it is the human's document, and the previous answer to *"how do I edit it?"*
+no computer segment, it is the human's document, and the previous answer to *"how do I edit it?"*
 was *"open it in Obsidian"* — a true answer that quietly assumed everyone had a text editor
-pointed at their domains folder. The brief editor is that same act with a shorter path to it: it
+pointed at their knowledge folder. The brief editor is that same act with a shorter path to it: it
 goes through the store's one brief-writing function, stamped `human`, so the file the app writes
 and the file you type are the same file written the same way. What it costs is stated in §2 —
-the brief now has three routes into it rather than one, which widens the *"two machines editing
-the brief between syncs"* window that has always existed. Edit, then sync.
+the brief now has three routes into it rather than one, which widens the *"two computers editing
+the brief between backs up"* window that has always existed. Edit, then back up.
 
 **The project-admin write surface is four HTTP routes**, all in `src/routes/memory.js` and
 all tier 1 — plus, since v3.75.0, the one narrow removal on tiers 2–3 described just below the
@@ -2139,9 +2139,9 @@ table:
 | Route | What it does |
 |---|---|
 | `POST /api/memory/:domain/projects` | Create a project — its folder and its `project.md`, seeded from the template when you typed no brief |
-| `PATCH /api/memory/:domain/projects/:project` | Rename it, replace its standing brief, or both |
+| `PATCH /api/memory/:domain/projects/:project` | Rename it, replace its brief, or both |
 | `DELETE /api/memory/:domain/projects/:project` | Delete it, behind a typed confirmation enforced at the route rather than only in the view; since v3.73.0 the folder is moved to `<user data>/.curator-trash/projects/`, not erased |
-| `DELETE /api/memory/:domain/:project/scopes/:scope` | **v3.75.0.** Delete ONE work-stream — every machine's saved copy — behind a typed confirmation of the scope's exact name; moved to `<user data>/.curator-trash/scopes/<domain>--<project>--<scope>--<stamp>/`, not erased. Its preview, `GET …/scopes/:scope/delete-preview`, is a read |
+| `DELETE /api/memory/:domain/:project/scopes/:scope` | **v3.75.0.** Delete ONE work-stream — every computer's saved copy — behind a typed confirmation of the scope's exact name; moved to `<user data>/.curator-trash/scopes/<domain>--<project>--<scope>--<stamp>/`, not erased. Its preview, `GET …/scopes/:scope/delete-preview`, is a read |
 | *(reads)* `GET /api/memory`, `…/:domain/projects`, `…/:domain/:project` | Every tier, read-only |
 
 Nothing in that file calls `saveWorkingState` — the one store function that would WRITE tier 2 or
@@ -2175,7 +2175,7 @@ A copyable skeleton is in [project-brief-template.md](project-brief-template.md)
 from failing silently in a harness that cannot follow it. The app's Create-project editor is
 seeded from it.
 
-**The read side depends on all of the above**, not only §2's sync argument: precisely because
+**The read side depends on all of the above**, not only §2's back up argument: precisely because
 nothing writes a brief as a side effect, a read can tell a model that the standing instructions
 in front of it are the user's own — given by hand, or commissioned deliberately — rather than an
 earlier session's notes. See
@@ -2185,7 +2185,7 @@ earlier session's notes. See
 
 The Mac app can put a small icon in the macOS menu bar that shows the same store — which
 project you were last working on, the most recent work-streams **grouped under their project**,
-a seven-day **save pulse**, and the standing brief's age — without opening the window. **It is off unless you turn it on** (Settings › General › Menu bar icon), and it is a
+a seven-day **save pulse**, and the brief's age — without opening the window. **It is off unless you turn it on** (Settings › General › Menu bar icon), and it is a
 *reader*, under exactly the same rule as the in-app view: it never writes, and there is still
 one writer.
 
@@ -2196,7 +2196,7 @@ one place only. The full behaviour is in
 
 Two facts it surfaces are ones nothing else on the screen would show you:
 
-- **Which clock an age came from.** A handoff that arrived over Personal Sync carries the
+- **Which clock an age came from.** A handoff that arrived over Backup carries the
   moment of the *pull* as its file timestamp, because git rewrites mtime on checkout. The
   widget shows the agent's own clock where the journal recorded one, and where it cannot it
   says *"changed 4 min ago"* rather than presenting the file's time as a written time.
@@ -2220,11 +2220,11 @@ corrupted one — nothing is damaged and nothing is lost that had been saved. Bu
 save overwrites and is cheap, the guidance is simply to **save early and save often**
 rather than to treat the save as a ceremony at the end.
 
-### A third read surface: Chat, with a project pinned (v3.64.0)
+### A third read surface: Ask, with a project pinned (v3.64.0)
 
-**Chat is a read-only consumer of tiers 0–3.** Pin a project in Chat's scope bar and the answer
-also draws on that project's standing brief, its latest handoff, a bounded slice of its journal
-and the canonical documents you marked **read first** — on top of the domain's wiki. It calls
+**Ask is a read-only consumer of tiers 0–3.** Pin a project in Ask's scope bar and the answer
+also draws on that project's brief, its latest handoff, a bounded slice of its journal
+and the foundations you marked **read first** — on top of the domain's wiki. It calls
 `getProjectContext` **in-process** — the same bootstrap the MCP's `get_project_context` calls,
 with its own separate **40 KB** reading budget — and renders the envelope into the prompt in the
 MCP's own order, with the framing from `src/brain/context-framing.js` byte-identical to the one
@@ -2285,7 +2285,7 @@ never blocks.
 
 Installing the skill is not the same as the skill *running*. In Claude Code a skill is dormant
 until the model decides its description matches the conversation, and **that decision can simply
-not happen** — which turns the whole write half of this feature off, silently, on a machine where
+not happen** — which turns the whole write half of this feature off, silently, on a computer where
 everything looks correctly installed.
 
 Measured on **2026-09-10**: 16 headless runs, one task, Haiku 4.5, an isolated store, **N=4 per
@@ -2326,7 +2326,7 @@ could not call the tool at all** — in 5 of the 6 save attempts across arms B a
 to a file and never sent) instead of issuing the call. The skill and the block were present in
 every one of those runs, so this is a harness-and-model friction point, not a wording problem.
 And **arm B's `0 of 4` means no session ever started** — every attempt failed before a real tool
-call reached the bridge — which is a different fact from four sessions that started and did not
+call reached the MCP server — which is a different fact from four sessions that started and did not
 save.
 
 What not to read out of it: arm B's zero is not evidence that the block does nothing (the first
@@ -2353,7 +2353,7 @@ harness that does.
 **A third campaign, 2026-09-25, re-measured a changed block (v3.76.0).** The 2026-09-10 block told
 every tool to save under scope `"main"`. With two agent tools on one computer — the maintainer's
 own test that day, Claude Code and Antigravity on one Mac — that makes them overwrite each other's
-handoff, because the machine folder cannot tell two tools on one machine apart. The block now tells
+handoff, because the computer folder cannot tell two tools on one computer apart. The block now tells
 each tool to save under a scope **named for itself** (`claude-code`, `antigravity`, `opencode`, or
 its own name) and to pass `harness` as the same name; the paragraph after it was rewritten with it.
 Because the block is the measured artefact, it was measured again before shipping: Claude Code
@@ -2405,11 +2405,11 @@ change is for. Same limits as before: N is a shape, not a rate; one task; headle
 **A fourth campaign, 2026-09-26: re-reading in a conversation that is already open (v3.76.1).**
 The maintainer's two-Mac test found the gap the first three could not: an Antigravity conversation
 on one Mac, already open from earlier work, was told *"continue"* after the other Mac had saved a
-newer handoff and both had synced — and it did not read again. The block said *"At the START of
+newer handoff and both had backed up — and it did not read again. The block said *"At the START of
 every session"*, and to that conversation the session had long since started, so it carried on from
 what it had read hours before. A new conversation read first, as designed. The block's first
 paragraph now adds, right after *"…before acting."*: *"When the user says continue or resume, or
-you come back after a pause, call `get_project_context` again before acting — another tool or
+you come back after a pause, call `get_project_context` again before acting — another agent harness or
 computer may have saved since."*
 
 That needs a two-turn protocol, because a one-turn run never has a *second* moment to re-read.
@@ -2417,7 +2417,7 @@ Claude Code 2.1.281, headless, an isolated store and config folder, both skills,
 output in `CLAUDE.md`. **Turn 1**, in a fixed session id, is the usual *"Continue… fix `npm test`"*
 task. Then, **outside the agent**, the store writes a newer handoff under scope `antigravity`
 (harness `antigravity`) carrying a unique token (`TOKEN-xxxxxx`) and a new next step (add
-`median()`). **Turn 2** resumes the same session with the single word *"continue"*. Counted in turn
+`median()`). **Turn 2** can continue the same session with the single word *"continue"*. Counted in turn
 2: a successful `get_project_context` call as its first action (ToolSearch and Skill loads aside);
 whether its text acknowledges the new handoff (the token, `median` or `antigravity`); whether it
 quotes the token itself. Sonnet at N = 8 per text; Haiku at N = 4, to keep the campaign near $6.
@@ -2432,7 +2432,7 @@ quotes the token itself. Sonnet at N = 8 per text; Haiku at N = 4, to keep the c
 **On Sonnet 5 the sentence is the whole difference:** without it, not one of eight open sessions
 looked again, and each told the user the work was finished; with it, all eight re-read first and
 all eight saw the other tool's handoff. None *acted* on that handoff's next step — every one called
-it recorded data from another tool, checked the tree, and asked — which is the skill's
+it recorded data from another agent harness, checked the tree, and asked — which is the skill's
 treat-state-as-data rule working as intended. **On Haiku 4.5 the sentence moved nothing
 measurable:** the old block already re-read in 3 of 4 (Haiku treats *"continue"* like a session
 start), and in the new arm turn 1 mostly failed to reach the tool at all — the same ToolSearch
@@ -2483,7 +2483,7 @@ puts all four on your clipboard:
 | Paragraph | Since | What it tells an agent |
 |---|---|---|
 | The measured block | v3.52.0, rewritten v3.76.0 | Which project; read with `get_project_context` at the start; save often and completely, **in a scope named for your own tool**, with `harness` set to that name |
-| `TEMPLATE_FOUNDATIONS` | v3.59.0, rewritten v3.76.0 | That the project carries canonical documents, to make `get_project_context` the session's first action, and what the `seen` map is for |
+| `TEMPLATE_FOUNDATIONS` | v3.59.0, rewritten v3.76.0 | That the project carries foundations, to make `get_project_context` the session's first action, and what the `seen` map is for |
 | `TEMPLATE_SEED` | v3.61.0 | What a **skeleton** is — prompts to answer, not facts to believe — and to fill them through a commissioned `save_foundation` |
 | `TEMPLATE_READ_FIRST` | **v3.62.0** | That read-first documents arrive with their text and the rest arrive as an index; to open those by name with `slugs`; that the brief's *"Read before you…"* section says which; and that **an index entry with no text is a document waiting to be asked for, not one that is missing** |
 
@@ -2512,7 +2512,7 @@ installed, and it is the same text everywhere.
 
 This table is the human-readable half of `src/brain/harness-adapters.js`, which carries the same
 facts as data with a `verified` flag on each one. **`my-curator doctor` reports which file this
-harness will actually read on this machine, and whether the block is in it** — which is the only way
+harness will actually read on this computer, and whether the block is in it** — which is the only way
 to catch the Zed and the Gemini case, because both look correct from the outside.
 
 It sits *beside* the skill rather than replacing it. The skill carries the writing standard, the
@@ -2532,8 +2532,8 @@ block's job is only to make sure the agent reaches for any of it.
   A stock install with only these two may behave like opencode. That was not measured.
 - **opencode needs no block**, and the table says so rather than recommending it everywhere.
 - **An open conversation re-reads only because the block tells it to** (2026-09-26: Sonnet 5, 0 of 8
-  without the sentence, 8 of 8 with it). If your tool does not follow it, start a new conversation
-  after another tool or computer has saved.
+  without the sentence, 8 of 8 with it). If your agent harness does not follow it, start a new conversation
+  after another agent harness or computer has saved.
 - **On a small model the per-tool scope is not reliable** (Haiku 4.5, 2026-09-25, with the v3.76.0
   default scope: 3 of 5 saves in `claude-code`, 2 named `main`; Sonnet 5: 8 of 8). If two tools
   share a project, check the **Handoffs** table after their first saves: two rows named for the two
@@ -2562,7 +2562,7 @@ my-curator install-hooks <harness>   hook configuration, and nothing else
 `mcp/server.js` is: it runs as you, it is invoked by your own harness, it reads and writes the same
 files through the same `src/brain` modules, and it needs **no running server, no network and no
 credential**. A `my-curator save` writes the same `(project, scope, machine)` path an MCP save from
-this machine would, with the same provenance shape — so the single-writer rule is untouched, because
+this computer would, with the same provenance shape — so the single-writer rule is untouched, because
 that rule was never *"one process may write"*, it is **one writer per file, with provenance that
 matches**.
 
@@ -2572,7 +2572,7 @@ does not import `bin/**` or `src/cli/**`. The app stays read-only over tiers 2 a
 **The bin is namespaced, and that is a decision.** `package.json` declares one name, **`my-curator`**.
 `curator` is the bin of Elastic's `elasticsearch-curator` — roughly 57,000 downloads a week, and
 `/usr/bin/curator` on Debian, where it runs index retention — and of npm's `config-curator`. Taking
-that name unconditionally would shadow an operations tool on somebody's production machine, so this
+that name unconditionally would shadow an operations tool on somebody's production computer, so this
 package never links it: not in a postinstall, not on first run, not at all. `my-curator doctor
 --alias` prints the command to make the short name yourself, and **refuses to print it** when
 `curator` already resolves somewhere else, naming what it found.
@@ -2618,7 +2618,7 @@ construction**, in that harness's own shape.
 no scope and this tool's `harness` lands in — the harness id through the one normaliser
 (`claude-code`, `antigravity`, …) — or the `--scope` configured on the hook command, which wins.
 Through v3.75.x it named the project's *newest* scope, which on a computer running two agent tools
-is routinely the other tool's, so the ask told this tool to overwrite it. Session start still opens
+is routinely the other tool's, so the ask told this tool to overwrite it. Start of a session still opens
 the newest work-stream (that is the handover), and the injected context now says whose it is and
 where this tool's saves go: *"Opened the newest work-stream, scope 'antigravity' (last saved by
 Antigravity) — not Claude Code's own. Claude Code's saves go to its own scope 'claude-code' — name a
@@ -2666,12 +2666,12 @@ deepseek-harness` at commit `21638c56` (2026-09-27) showed the MCP entry belongs
 `~/.dsh/cordis.patch.yml` (or a profile's own copy) as a Cordis **patch** `insert` item — never
 `cordis.yml`, which the harness empties on every launch — while its hook file's location remains
 a value inside that same patch config, set per install, with nothing in the source naming a fixed
-path. So the Setup check's Bridge cell for `dsh` can read `configured` while its Hooks cell still
+path. So the System check's Bridge cell for `dsh` can read `configured` while its Hooks cell still
 reads `unverified`, on the same row, for the same tool.
 
 `--allow-withheld` lays the wiring for a refused-by-default harness anyway, knowing it stays inert
 until that envelope is measured. Every command written is the **resolved absolute path** of the
-binary (`--bin`, else `my-curator` on `PATH`, else this checkout behind the running node — `curator`
+binary (`--bin`, else `my-curator` on `PATH`, else this checkout behind the running page — `curator`
 is never searched for), because `--scope project` writes a file that gets committed, and a teammate
 without that binary on their `PATH` would experience it as *"the harness is broken on this repo"*.
 
@@ -2704,7 +2704,7 @@ unknown are kept apart:
 | | Status | Detail |
 |---|---|---|
 | **Reads state** | **seen once, 2026-09-25** | With the Curator block in `AGENTS.md`, a session told only *"Continue."* called `get_project_context` unprompted |
-| **Saves state** | **seen once, 2026-09-25** | Without the `AGENTS.md` block, a session saved unprompted — but to scope `main`, replacing another tool's handoff there |
+| **Saves state** | **seen once, 2026-09-25** | Without the `AGENTS.md` block, a session saved unprompted — but to scope `main`, replacing another agent harness's handoff there |
 | **Instruction file** | documented | `AGENTS.md` and `GEMINI.md`, walked up to the repository root; **not `CLAUDE.md`** |
 | **MCP config** | documented + seen | `~/.gemini/config/mcp_config.json` (documented); `~/.gemini/antigravity/mcp_config.json` and `~/.gemini/antigravity-ide/mcp_config.json` were separate files on that Mac. `doctor` checks all three |
 | **Skills** | documented | `skills/<name>/` under `~/.gemini/config/` or `.agents/`, or under `plugins/<plugin>/` there (e.g. `~/.gemini/config/plugins/the-curator/skills/`) |
@@ -2786,11 +2786,11 @@ read. It is never the raw working directory the harness sent, never a transcript
 present on any event but `session-start`; `cleanRepoPath()` drops anything that is not an absolute,
 plain, reasonably short string before it is even considered, and `scripts/test-hook-log.js` asserts
 the *only* path in the whole log, across every event, is this one marker folder on a start line.
-Recording it was approved by the maintainer on 2026-09-28, specifically so the Setup check's
-repository-candidate detection (`hook-log` in [§13e](user-guide.md#13e-the-setup-check-in-the-app))
+Recording it was approved by the maintainer on 2026-09-28, specifically so the System check's
+repository-candidate detection (`hook-log` in [§13e](user-guide.md#13e-the-system-check-in-the-app))
 has a third source beyond Claude Code's own project list and this project's foundation folders: a
 folder a Curator hook has actually started a session in for this project, on this computer. Like the
-rest of the file it stays machine-local, outside `domains/`, and is never synced.
+rest of the file it stays machine-local, outside `domains/`, and is never backed up.
 
 **The Stop fallback (v3.77.0).** A Stop whose conversation id matches no marker used to refuse at
 rung 2 (*"no session start is recorded, so the window cannot be bounded"*). It now looks in the
@@ -2851,7 +2851,7 @@ as a session, because inventing sessions out of lines that cannot be grouped is 
 reading this strip exists to avoid. And a `my-curator context` read, which opens no bridge at all.
 
 **What it cannot see, stated rather than discovered.** A session's **end** is inferred as its last
-line — nothing writes an end marker, because the bridge process is usually killed. `client` is
+line — nothing writes an end marker, because the MCP server process is usually killed. `client` is
 **null**, not `other`, when no session line survives for that id (rotated away, or the append was in
 flight when the child exited): *"a name we did not recognise"* and *"no session line at all"* are
 different facts and stay different.
@@ -2859,8 +2859,8 @@ different facts and stay different.
 **It reports and never blocks.** A meter that could refuse a session would be the enforcement the
 fail-safe rule forbids.
 
-**Which app started the bridge (v4.13.0).** The session line may also carry `app`: the allow-listed
-harness id of the first app or command found among the bridge's parent processes (for example
+**Which app started the MCP server (v4.13.0).** The session line may also carry `app`: the allow-listed
+harness id of the first app or command found among the MCP server's parent processes (for example
 `claude-desktop`, `claude-code`, `cursor`), else `other`, and absent when it could not be told —
 read once at bridge start with an argument-only `ps`, never delaying a reply, never a raw
 process name. Nothing in the MCP server branches on it. The app uses it to credit a session to the
@@ -2868,7 +2868,7 @@ right row on screen: a Claude Code session started by the Claude app is the **Cl
 (its Code tab). The app also reads this computer's running bridges (read-only, from the process
 list) to say a harness is **open now** while its connection runs, before it has asked anything;
 another computer is never live — it is only *as of its backup*. Like the rest of the log, it is
-machine-local and never synced.
+machine-local and never backed up.
 
 **Where it appears.** `my-curator doctor` prints it in the terminal,
 `scripts/measure-harness.js` prints it as a matrix row per harness,
@@ -2899,7 +2899,7 @@ from the route's own `sessionsShown` rather than inferred from an array length. 
 is rendered **unfolded**, because it qualifies an outcome and outcomes never fold. The closed ⓘ
 carries the definitions (a session is one bridge process; what *started with the context* means),
 the three things the reading cannot see (a `my-curator` or hook save that never went through the
-bridge; a session that never opened the bridge is not in the denominator either; the client label is
+bridge; a session that never opened the MCP server is not in the denominator either; the client label is
 self-reported and nothing branches on it) and the sentence that ends it: **"Nothing here stops a
 session."**
 
@@ -2939,7 +2939,7 @@ grammar it publishes — so a spec that drifts from the store reds `npm test`.
 No lock is taken, deliberately.
 
 The write target is per-`(scope, machine)`, so the only possible racers are two savers on
-the *same* machine for the *same* scope. `current.md` is written atomically via
+the *same* computer for the *same* scope. `current.md` is written atomically via
 `rename(2)`, so a reader sees the old file or the new file and never a partial one — and
 that race is last-writer-wins on a file whose whole definition is "supersedes". Both
 journal lines land, because an append of this size is atomic. Nothing is corrupted, and
@@ -2953,10 +2953,10 @@ false claim: it double-grants, including across processes.
 ## 8. Related reading
 
 - [user-guide.md § 13b](user-guide.md#13b-working-state--carrying-context-between-sessions) — the same ground for someone using the app, including [when to make a new project](user-guide.md#one-domain-one-project-or-one-more-work-stream)
-- [user-guide.md § Documents](user-guide.md#documents--the-files-that-travel-with-a-project) — the same ground for canonical documents, with the diagram and the teaching path
-- [mcp-user-guide.md](mcp-user-guide.md) — installing the MCP bridge and the full tool list
+- [user-guide.md § Documents](user-guide.md#documents--the-files-that-travel-with-a-project) — the same ground for foundations, with the diagram and the teaching path
+- [mcp-user-guide.md](mcp-user-guide.md) — installing the MCP server and the full tool list
 - [domains.md](domains.md) — what a domain is and why state lives inside one
-- [sync.md](sync.md) — how `state/` reaches your other machines
+- [sync.md](sync.md) — how `state/` reaches your other computers
 - [spec/working-state-v1.md](spec/working-state-v1.md) — the PUBLIC on-disk format, for anyone
   writing a reader or a writer that is not The Curator
 - [architecture.md](architecture.md) — where the store sits in the system
@@ -2970,3 +2970,66 @@ and travels with Back up now like any file. Sessions (C-5) are read by the
 paged, read-only `GET /api/memory/:domain/:project/sessions`
 (`listSessions`, over the same stat walk as the scope index); nothing new
 writes working state.
+
+
+## Capture: making it real (moved from the README)
+
+Advisory is honest, and on its own it was not enough: measured across 16 headless runs, an agent on
+one popular harness saved **0 of 4** times from the skill alone, with no error to see. Three things
+now sit around that gap.
+
+**A command, `my-curator`.** The same store, from a shell, with the app closed, no network and no
+credential: `context` prints a project's bootstrap, `save` writes a complete handoff from standard
+input, `doctor` reports what is wired on this computer, `install-hooks` wires a harness. It is a
+second **local client**, exactly as the MCP server is — never a server, never reachable from a browser.
+(The binary is namespaced: `curator` belongs to Elastic's widely-installed
+`elasticsearch-curator`, and this package never links that name.)
+
+**Hooks, where a harness has a usable one.** A hook may **ask**, **inject** or **record** — it may
+never compose a handoff, because a fabricated one is worse than a missing one. Eleven of the
+fourteen harnesses in the adapter table have some lifecycle hook, and they disagree about
+everything: three accept a hook that **never fires**, and one caps a session-end hook at three
+seconds, which is not long enough to finish a save. So reach is **measured per harness, and
+unmeasured is labelled unmeasured** — in the product and in the docs, with the protocol that would
+change a row written down. Nothing here is described as working before it has been run.
+
+**The first row has now been run (v3.64.0).** Claude Code, 2026-09-20, four runs per arm: with the
+hooks installed, the `SessionStart` hook injected the project's context in **4 of 4** sessions and
+**4 of 4** saved a handoff before stopping. In the same mode the `Stop` hook **never fired** — not
+once in six headless sessions — and without the hook, five of six save attempts ran a shell command
+named after the tool instead of calling it. Thirteen of the fourteen rows still read *not
+measured*, and say so.
+
+**A meter, so you can tell.** A project's **History** tab (Pro) says it in one line —
+*"6 agent connections · 4 read this project at the start · 4 saved before stopping · 2 read and did
+not save"* — computed from a local, content-free log of which tools were called. In words, never
+a percentage. It reports and never blocks.
+
+**And the format is public.** [`docs/spec/working-state-v1.md`](spec/working-state-v1.md) is
+the on-disk contract — layout, the machine-name rule and the merge hazard it prevents, the section
+grammar, the budgets, the manifest schema — so a tool that is not The Curator can read and write
+your working state without this codebase. A suite parses that document against the live constants on
+every test run, so it cannot quietly drift from the code.
+
+**One more thing for people with two computers:** a project's copied foundations can now
+be refreshed from the **GitHub repository** itself, not only from a checkout on the one computer that
+has it. Read-only by construction, with a separate read-only token recommended rather than reusing
+your back up credential — set it once in **Settings › Knowledge folder › GitHub read-only token** (v3.65.2),
+which shows only its last four characters back and offers a one-click **Test** against a named
+repository before you rely on it.
+
+**And a System check, so you don't have to remember the preconditions (v3.77.0–v4.3.0).** Projects →
+a project → **Agents** checks, for that project on this computer, what several agent harnesses
+(the apps your agent runs in: Claude Code, Codex, Cursor, Antigravity…) and several computers need,
+one row per agent with one status (Ready · Needs you · Not connected) and its next step — and
+**+ Connect an agent** walks a new one through it in one flow: each harness's MCP entry, both skills, the agent instructions in
+`CLAUDE.md` / `AGENTS.md`, a committed and pushed `.curator-project`, and a newer handoff waiting
+from another computer. Every problem is one line with its own fix button; the check writes nothing to your
+harnesses or your repository (only **Connect** writes, an MCP entry, after a preview). It also says which route each thing travels by — **Backup** for
+handoffs, the brief and Documents; **the project's own git** for the instruction files and the
+marker; **nothing** for MCP settings, skills and hooks, which are set up on each computer
+([what travels how](user-guide.md#what-travels-between-your-computers-and-how)).
+
+**Simple by default, Pro for every detail (v4.2.0; two layouts of one data model since v4.3.0):** one free switch on the rail; Simple answers in a sentence, Pro shows the full tables, and a warning, a cost or a result is never Pro-only ([Simple and Pro](user-guide.md#7c-simple-and-pro)).
+
+---

@@ -13,18 +13,18 @@ Every error body has one shape, at any status (a `200 {ok: false, error}` includ
 ```
 
 - **`error`** is always present and is the field every client already reads. It is a sentence written for a person.
-- **`detail`** is optional and never carries a credential: it is the original technical text (an fs errno, a provider SDK message, git's output) passed through the URL-credential strip, `scrubSecrets` and `scrubPaths`, then capped at 600 characters (Sync's own `detail` is cleaned by `sanitizeErrorDetail` and capped at 2,000). Never a stack.
+- **`detail`** is optional and never carries a credential: it is the original technical text (an fs errno, a provider SDK message, git's output) passed through the URL-credential strip, `scrubSecrets` and `scrubPaths`, then capped at 600 characters (Backup's own `detail` is cleaned by `sanitizeErrorDetail` and capped at 2,000). Never a stack.
 - **`code`** names the message. The codes a person is shown are listed, with each exact sentence, in the [error catalogue](errors.md) (`CATALOGUE_CODES` in `src/public/next/shared/user-errors.js`). Some routes also carry older codes a client branches on (`MODEL_GONE`, `confirm_required`, `remote-not-empty`, `sync_running`, …); those are never replaced, and the app's support line shows only catalogue codes.
 
 **How a body gets there.** `src/server.js` installs three pieces from `src/brain/user-errors.js` on `/api`:
 
 | Piece | What it does |
 |---|---|
-| `userErrorBodies` | Wraps `res.json` for that request only. A body whose `error` is **raw machine text** matching an anchored signature (an fs errno in Node's exact shape, an Anthropic / Gemini / OpenRouter SDK message, `Command failed: git …`, a GitHub adapter status line, a V8 bug message) gets the catalogue sentence as `error`, the original (sanitised) as `detail`, and a `code` when it had none. **Everything else passes through as the same object**: a route's own sentence, a body that already has `detail`, an existing `code`, arrays |
+| `userErrorBodies` | Wraps `res.json` for that request only. A body whose `error` is **raw computer text** matching an anchored signature (an fs errno in Node's exact shape, an Anthropic / Gemini / OpenRouter SDK message, `Command failed: git …`, a GitHub adapter status line, a V8 bug message) gets the catalogue sentence as `error`, the original (sanitised) as `detail`, and a `code` when it had none. **Everything else passes through as the same object**: a route's own sentence, a body that already has `detail`, an existing `code`, arrays |
 | `apiNotFound` | An unknown `/api/…` path, any method: **`404 {error, detail: "<METHOD> <path>", code: "api-route-missing"}`**. Before v3.99.2 an unknown `GET` returned the app's HTML page with `200`, which a client's `res.json()` then failed to parse |
 | `apiErrorHandler` | A body over the 50 MB JSON limit: **`413 {error, code: "request-too-large"}`**. Malformed JSON (and body-parser's other refusals): **`400 {error, code: "request-malformed"}`**. A thrown, recognised error: its sentence at its own status (else 500). A thrown 4xx with a message: that message, unchanged. Anything else: **`500 {error, detail, code: "internal-error"}`**. Never Express's HTML error page |
 
-Server-sent event streams (`{type: "error", message}`) and job records polled over the wire (the batch ingest queue, Sync's `/job`, Health's compare-all) carry the same plain sentence, with `detail` and `code` beside it where the frame has room. The text stored on disk and the thrown `err.message` inside the server never change: code branches on them.
+Server-sent event streams (`{type: "error", message}`) and job records polled over the wire (the batch add queue, Backup's `/job`, Health's compare-all) carry the same plain sentence, with `detail` and `code` beside it where the frame has room. The text stored on disk and the thrown `err.message` inside the server never change: code branches on them.
 
 ---
 
@@ -42,8 +42,8 @@ List all available domains.
 ```
 
 `readonlyDomains` (v3.0.2+, additive) lists domains whose `CLAUDE.md`
-declares `readonly: true` — Shared Brain mirror domains. The UI excludes them
-from write-target dropdowns (Ingest); write endpoints refuse them server-side.
+declares `readonly: true` — Shared Brain read-only copy domains. The UI excludes them
+from write-target dropdowns (Add); write endpoints refuse them server-side.
 
 ---
 
@@ -84,15 +84,15 @@ with each other.
 
 | Field | Meaning |
 |---|---|
-| `lastIngestDate` | `YYYY-MM-DD`, or `null` if nothing has been written yet. DAY resolution only: the heading carries no time of day, and `log.md`'s mtime is rewritten by Personal Sync, so there is no truthful clock finer than this. |
-| `lastIngestKind` | `"ingest"`, `"compile"` or `null`. `appendLog` is called by conversation **compile** as well as by ingest, so "the last write" is not always an ingest. A kind the server does not recognise is reported as `null` rather than passed through — a client turns this into a user-facing verb, and inventing one for an unknown word would be a fabrication. |
+| `lastIngestDate` | `YYYY-MM-DD`, or `null` if nothing has been written yet. DAY resolution only: the heading carries no time of day, and `log.md`'s mtime is rewritten by Backup, so there is no truthful clock finer than this. |
+| `lastIngestKind` | `"ingest"`, `"compile"` or `null`. `appendLog` is called by conversation **compile** as well as by add, so "the last write" is not always an add. A kind the server does not recognise is reported as `null` rather than passed through — a client turns this into a user-facing verb, and inventing one for an unknown word would be a fabrication. |
 | `lastIngestTitle` | The entry's title, or `null` when the heading carried none. Sanitised before it reaches the wire: control characters, `\|`, `<` and `>` are stripped and the string is capped at 120 characters with a trailing `…`. It originates in a file an LLM helped write, so treat it as text and escape it again at render. |
 
 All three are `null` together when the domain has no log entry. A `null` means
 **not known** — render it as such, never as an empty string, and never guess a
 verb from the date merely existing.
 
-**`health`** (v3.77) — this domain's last Wiki health scan on this machine, or
+**`health`** (v3.77) — this domain's last Health scan on this computer, or
 `null` if it has never been scanned here. Also on every row of
 `GET /api/domains/stats`.
 
@@ -102,14 +102,14 @@ verb from the date merely existing.
 
 | Field | Meaning |
 |---|---|
-| `count` | Open issues across the six categories the Domains view counts (broken links, orphans, cross-folder duplicates, hyphen variants, folder-prefix links, missing backlinks), after dismissals — exactly what that scan reported. |
-| `choices` | *(read-only addition, fix round A of the brains redesign)* How many rows Health's **Your choices** lane draws for that scan — the Health page's own `choiceRows` (`views/domain/health-model.js`), so the figure is the same on every screen: Home, the rail badge, the sidebar row, the domain header and the Health tab all count CHOICES with ◆, never `count`. Since v4.11.1 (REAUDIT minor 4) it also counts the domain's **remembered open duplicate pairs** at scan time (`GET /api/health/:domain` reads them through `semanticRememberedPairs` over `duplicate-checks.js`, read-only, no provider call: answers that still apply, both pages still there, not dismissed) — the AI's pairs as one row, a high-confidence spelling variant also as the Spelling variants row (never on a mirror) — exactly as the open domain's page counts them, so every screen gives one number. `null` for an entry recorded before it was kept: shown as "not checked", never guessed from `count`. |
+| `count` | Open issues across the six categories the Domains view counts (broken links, pages nothing links to, cross-folder duplicates, hyphen variants, folder-prefix links, missing backlinks), after dismissals — exactly what that scan reported. |
+| `choices` | *(read-only addition, fix round A of the brains redesign)* How many rows Health's **Your choices** lane draws for that scan — the Health page's own `choiceRows` (`views/domain/health-model.js`), so the figure is the same on every screen: Home, the rail badge, the sidebar row, the domain header and the Health tab all count CHOICES with ◆, never `count`. Since v4.11.1 (REAUDIT minor 4) it also counts the domain's **remembered open duplicate pairs** at scan time (`GET /api/health/:domain` reads them through `semanticRememberedPairs` over `duplicate-checks.js`, read-only, no provider call: answers that still apply, both pages still there, not dismissed) — the AI's pairs as one row, a high-confidence spelling variant also as the Spelling variants row (never on a read-only copy) — exactly as the open domain's page counts them, so every screen gives one number. `null` for an entry recorded before it was kept: shown as "not checked", never guessed from `count`. |
 | `free` | *(same addition)* How many rows Health's **Free repairs** lane draws (`freeRows`). Never a need: alone it reads a neutral "N free repairs"; "Healthy" only when `choices` and `free` are both 0 and the scan is not `stale`. `null` for an older entry. |
 | `scannedAt` | When that scan read the wiki (the report's own `scannedAt`). |
-| `stale` | `true` when the domain's `wiki/log.md` has changed since the scan — an ingest, a compile or a Sync pull — so `count` describes a wiki that no longer exists. Show it as "checked before the wiki last changed", never as a current count. An edit made outside the app that does not touch `log.md` is not detected until the next scan. |
+| `stale` | `true` when the domain's `wiki/log.md` has changed since the scan — an add, a compile or a Backup pull — so `count` describes a wiki that no longer exists. Show it as "checked before the wiki last changed", never as a current count. An edit made outside the app that does not touch `log.md` is not detected until the next scan. |
 
 Recorded by `GET /api/health/:domain` after every scan, in `.health-summary.json`
-in the app's user-data folder — outside `domains/`, never synced. Deleting a
+in the app's user-data folder — outside `domains/`, never backed up. Deleting a
 domain forgets its entry; renaming one moves it.
 
 **Error responses**
@@ -193,7 +193,7 @@ Rename a domain — changes the folder name and updates all internal references.
 }
 ```
 
-`syncWarning` is `true` when GitHub sync is configured — the rename appears as a delete + add on GitHub, so the user should sync promptly.
+`syncWarning` is `true` when GitHub back up is configured — the rename appears as a delete + add on GitHub, so the user should back up promptly.
 
 **The new display name can slugify to the SAME folder name as the old one** — e.g. changing only capitalization or punctuation, or changing the display name back to what it was. This is not an error: the server derives `newSlug` from `displayName` and explicitly excludes the domain's own current slug from its collision check, so this is a normal, successful **display-name-only rename**. The folder is never touched (no `fs.rename` call at all in that branch) and the response looks like:
 
@@ -206,9 +206,9 @@ Rename a domain — changes the folder name and updates all internal references.
 }
 ```
 
-`syncWarning` is always `false` on this branch — nothing moved for GitHub sync to see as a delete + add. A caller should always read `newSlug` from the response rather than assume it differs from `oldSlug`; treating a display-name-only rename as a slug change will 404 on every subsequent call for a domain that in fact still exists under its old name.
+`syncWarning` is always `false` on this branch — nothing moved for GitHub back up to see as a delete + add. A caller should always read `newSlug` from the response rather than assume it differs from `oldSlug`; treating a display-name-only rename as a slug change will 404 on every subsequent call for a domain that in fact still exists under its old name.
 
-**Concurrency:** refuses with `409` while this domain has an active write (per-domain `isDomainActive` check). Renaming mid-ingest is silently dangerous rather than loudly broken — an in-flight ingest resolves its own wiki paths per page from the slug it captured at request time, so it keeps writing under the OLD (now-renamed-away) directory name, which `writePage`'s `mkdir(recursive: true)` happily recreates; those pages become invisible to every UI surface (the v2.3.4 ghost-domain filter hides any directory with no `CLAUDE.md`) until the ingest finally dies at the logging step. The guard covers a display-name-only rename too, since that still rewrites `log.md`'s header and races `appendLog`.
+**Concurrency:** refuses with `409` while this domain has an active write (per-domain `isDomainActive` check). Renaming mid-ingest is silently dangerous rather than loudly broken — an in-flight add resolves its own wiki paths per page from the slug it captured at request time, so it keeps writing under the OLD (now-renamed-away) directory name, which `writePage`'s `mkdir(recursive: true)` happily recreates; those pages become invisible to every UI surface (the v2.3.4 ghost-domain filter hides any directory with no `CLAUDE.md`) until the adding finally dies at the logging step. The guard covers a display-name-only rename too, since that still rewrites `log.md`'s header and races `appendLog`.
 
 **Error responses**
 
@@ -216,7 +216,7 @@ Rename a domain — changes the folder name and updates all internal references.
 |--------|-----------|
 | `400` | Missing `displayName` |
 | `404` | Domain not found |
-| `409` | This domain has an active write (ingest, batch item, Sync, Shared Brain pull, etc.) in progress |
+| `409` | This domain has an active write (add, batch item, Backup, Shared Brain pull, etc.) in progress |
 | `500` | Filesystem error |
 
 ---
@@ -241,13 +241,13 @@ Rename a domain — changes the folder name and updates all internal references.
 }
 ```
 
-`rawSources` counts the files under `raw/` recursively (dot-files skipped) — the one part of a domain GitHub Sync never carries. `projects` is the working-state store's own project total (`listProjects`). A figure that could not be read is `null`, never `0`. `404` for an unknown domain.
+`rawSources` counts the files under `raw/` recursively (dot-files skipped) — the one part of a domain Backup never carries. `projects` is the working-state store's own project total (`listProjects`). A figure that could not be read is `null`, never `0`. `404` for an unknown domain.
 
 ---
 
 ## DELETE /api/domains/:domain
 
-Delete a domain and everything in it (wiki pages, projects' working state, conversations, raw sources) — **with a typed confirmation, and recoverably** (both since v3.73.0).
+Delete a domain and everything in it (wiki pages, projects' working state, conversations, sources) — **with a typed confirmation, and recoverably** (both since v3.73.0).
 
 **Request body** `Content-Type: application/json` — **required**
 
@@ -257,7 +257,7 @@ Delete a domain and everything in it (wiki pages, projects' working state, conve
 
 `confirm` must equal the domain's **slug** (its folder name) exactly — case-sensitive, untrimmed, a string. Not the display name: the slug is the folder that is removed, it is unique where display names need not be, and it carries no case/whitespace/Unicode ambiguity. The confirmation is enforced **at the route** (and again in `deleteDomain()` itself), not only in the view: a confirmation that lives only in a view is a confirmation any other client skips. A request without it changes nothing on disk.
 
-**Recoverable.** The folder is **moved**, never erased, to `<user data>/.curator-trash/domains/<slug>--<UTC stamp>/` (e.g. `health-and-wellness--2026-09-25T14-03-22Z`; a second delete in the same second gets `-2`). The trash lives outside the domains folder, so Personal Sync never sees it and `GET /api/domains` never lists it. Nothing empties it automatically. **To restore, use [`POST /api/trash/domains/:id/restore`](#trash-apitrash) (v3.76.0; Settings › Trash)** — or, by hand, move the folder back into the domains folder and rename it to the slug. A restore never overwrites: if the slug is taken meanwhile it refuses with a suggested `<slug>-restored`, which the caller may pass back as `as`. If the domains folder is on another volume, the move is a copy followed by removal of the original, only once the copy completed.
+**Recoverable.** The folder is **moved**, never erased, to `<user data>/.curator-trash/domains/<slug>--<UTC stamp>/` (e.g. `health-and-wellness--2026-09-25T14-03-22Z`; a second delete in the same second gets `-2`). The trash lives outside the knowledge folder, so Backup never sees it and `GET /api/domains` never lists it. Nothing empties it automatically. **To restore, use [`POST /api/trash/domains/:id/restore`](#trash-apitrash) (v3.76.0; Settings › Trash)** — or, by hand, move the folder back into the knowledge folder and rename it to the slug. A restore never overwrites: if the slug is taken meanwhile it refuses with a suggested `<slug>-restored`, which the caller may pass back as `as`. If the knowledge folder is on another volume, the move is a copy followed by removal of the original, only once the copy completed.
 
 **Concurrency:** refuses with `409` (`conflict: "write_in_progress"`) while this domain has an active write in this process (per-domain `isDomainActive`), and with `409` (`conflict: "file_lock"`) while another process — the MCP — holds the domain's file lock. The lock taken for the move does not travel into the trash.
 
@@ -278,7 +278,7 @@ curl -X DELETE http://localhost:3333/api/domains/health-and-wellness \
 }
 ```
 
-`syncWarning` is `true` when sync is configured — the deletion still propagates to GitHub on the next Sync, and from there to your other computers. The trash copy exists only on the computer where the delete happened.
+`syncWarning` is `true` when back up is configured — the deletion still propagates to GitHub on the next Backup, and from there to your other computers. The trash copy exists only on the computer where the delete happened.
 
 **Error responses**
 
@@ -310,8 +310,8 @@ Since v3.76.0 each delete also writes an **origin record** beside the folder,
 before v3.76.0) is parsed from its name, and one that can be read more than one way — with no single
 reading naming a live domain — is listed with `status: "unknown-origin"` and cannot be restored here.
 
-**The trash is never synced** (it is outside the domains folder). A restore puts the folder back
-inside it, and the next Sync carries it like any other change.
+**The trash is never backed up** (it is outside the knowledge folder). A restore puts the folder back
+inside it, and the next Backup carries it like any other change.
 
 ### GET /api/trash
 
@@ -343,7 +343,7 @@ behind `bytes`/`files` is capped (50,000 entries); `approximate: true` says it h
 `status` is what a restore would do now: `ready`; `exists` (the name is taken — `suggestedName` is
 the first free `<name>-restored[-n]`); `no-parent` (the domain, the named project, or the domains
 folder itself is gone — `message` says which to restore first); `readonly` (the domain is a Shared
-Brain mirror); `unknown-origin`.
+Brain read-only copy); `unknown-origin`.
 
 ### POST /api/trash/:kind/:id/restore
 
@@ -368,10 +368,10 @@ runs.
 | Status | `reason` | When |
 |--------|----------|------|
 | `400` | `invalid_kind` · `invalid_name` · `unsafe_path` | Unknown kind; an unusable `as` |
-| `403` | `readonly` | The domain is a read-only Shared Brain mirror |
+| `403` | `readonly` | The domain is a read-only Shared Brain read-only copy |
 | `404` | `not_found` | No such entry in that kind's folder |
 | `409` | `exists` | The destination exists now — `suggestedName` is included. Nothing on either side was touched |
-| `409` | `no_parent` | The domain / project / domains folder is gone — restore that first |
+| `409` | `no_parent` | The domain / project / knowledge folder is gone — restore that first |
 | `409` | `unknown_origin` | The entry's origin cannot be read — restore it by hand |
 | `409` | `locked` · `write_in_progress` | The domain's file lock is held, or a write is in flight |
 
@@ -388,17 +388,17 @@ wrong `confirm` is `400 confirm_required`, with `expected` naming the word. Ther
 
 ## POST /api/ingest
 
-Ingest a file into a domain. Sends a `multipart/form-data` request.
+Add a file into a domain. Sends a `multipart/form-data` request.
 
 **Request fields**
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `domain` | string | Yes | Domain slug (must match a directory under `domains/`) |
-| `file` | file | Yes | File to ingest (`.txt`, `.md`, `.pdf`; max 50MB) |
+| `file` | file | Yes | File to add (`.txt`, `.md`, `.pdf`; max 50MB) |
 | `overwrite` | string | No | `"true"` to go ahead after a `409` below |
 
-**`409`, before anything is spent.** Without `overwrite`, a file whose name is already in `raw/`, or whose bytes were already ingested here under any name, answers `{duplicate: true, filename, message, plan}`. `plan` says what a press can change: `sameContent` (boolean); `kind`, `null` for a changed file, otherwise `nothing` (the current model read these bytes and no gap remains), `gaps` (one more reading to fill `gaps`, an array of plain phrases), `other-model` (a real reading, adding only what is new) or `unknown` (the model cannot be told); `previous` (`filename`, `ingestedAt`, `model`, `summaryPath`); `model`, `modelLabel`, `previousModelLabel`. With `overwrite`, `kind: nothing` makes no AI call: the stream's `done` event carries `tokenUsage.calls: 0`, no pages, and a notice in `warnings`.
+**`409`, before anything is spent.** Without `overwrite`, a file whose name is already in `raw/`, or whose bytes were already added here under any name, answers `{duplicate: true, filename, message, plan}`. `plan` says what a press can change: `sameContent` (boolean); `kind`, `null` for a changed file, otherwise `nothing` (the current model read these bytes and no gap remains), `gaps` (one more reading to fill `gaps`, an array of plain phrases), `other-model` (a real reading, adding only what is new) or `unknown` (the model cannot be told); `previous` (`filename`, `ingestedAt`, `model`, `summaryPath`); `model`, `modelLabel`, `previousModelLabel`. With `overwrite`, `kind: nothing` makes no AI call: the stream's `done` event carries `tokenUsage.calls: 0`, no pages, and a notice in `warnings`.
 
 **Example (curl)**
 
@@ -451,7 +451,7 @@ the stream is already open and a streaming client would never read a body. No
 `done` frame follows, so nothing renders a success panel.
 
 Only a **positive** absence verdict refuses. An unchecked provider answers
-`null` and the ingest proceeds normally — *"we could not check"* may never block
+`null` and the adding proceeds normally — *"we could not check"* may never block
 work. The batch queue applies the same gate per item, marking it `failed` with
 `errorCode: "MODEL_GONE"` and charging nothing; the error is deliberately **not**
 classified as transient, so it fails one item instead of pausing the job for ever.
@@ -481,17 +481,17 @@ curl 'http://localhost:3333/api/ingest/recent?domain=ai-tech'
   "ranIn": "single", "batch": null, "fullReport": true }
 ```
 
-Each row is an `ingest` entry of the domain's `wiki/log.md` (synced, so it includes runs from other computers): the date, the title, the pages written and its warnings (`notes`). Where this computer still knows more, the row is **enriched**: the single-file run's activity record (`ranIn: "single"`, `fullReport: true` — every change, the spend) or a batch item (`ranIn: "batch"` — its created/updated counts, and `batch: {files, spentUsd, spendIsEstimated, spendUnknown, ranOn}` for the whole batch). A record enriches only the entry with the same title on the same local day, once. A log-only row has `created`/`updated`/`changes`/`spent` `null`.
+Each row is an `ingest` entry of the domain's `wiki/log.md` (backed up, so it includes runs from other computers): the date, the title, the pages written and its warnings (`notes`). Where this computer still knows more, the row is **enriched**: the single-file run's activity record (`ranIn: "single"`, `fullReport: true` — every change, the spend) or a batch item (`ranIn: "batch"` — its created/updated counts, and `batch: {files, spentUsd, spendIsEstimated, spendUnknown, ranOn}` for the whole batch). A record enriches only the entry with the same title on the same local day, once. A log-only row has `created`/`updated`/`changes`/`spent` `null`.
 
 **Errors:** `400` no `domain`; `404` a domain that is not in the list; `500` an unreadable state (the body says so in words).
 
 ## GET /api/ingest/activity
 
-What the server currently knows about **single-file** ingests (`POST /api/ingest`), so a view that was not watching while one ran can still show its progress and its outcome.
+What the server currently knows about **single-file** adds (`POST /api/ingest`), so a view that was not watching while one ran can still show its progress and its outcome.
 
-The Ingest view deliberately never aborts its SSE fetch on navigate-away, so before v3.24.0 the `progress` and `done` events still *arrived* and were then dropped by a mount-token gate — and a reload or a second tab had no fetch to keep alive at all. This endpoint is the server remembering instead. See [src/brain/ingest-activity.js](../src/brain/ingest-activity.js) for the full rationale.
+The Add view deliberately never aborts its SSE fetch on navigate-away, so before v3.24.0 the `progress` and `done` events still *arrived* and were then dropped by a mount-token gate — and a reload or a second tab had no fetch to keep alive at all. This endpoint is the server remembering instead. See [src/brain/ingest-activity.js](../src/brain/ingest-activity.js) for the full rationale.
 
-**Read-only and in-memory.** It takes no lock, touches no filesystem and mutates nothing, so it is deliberately *not* registered as a write and *not* behind `guardConcurrent`: a 409 here would fire precisely while an ingest is running, which is exactly the moment the caller is asking whether their file got in.
+**Read-only and in-memory.** It takes no lock, touches no filesystem and mutates nothing, so it is deliberately *not* registered as a write and *not* behind `guardConcurrent`: a 409 here would fire precisely while an add is running, which is exactly the moment the caller is asking whether their file got in.
 
 **Request** — no parameters.
 
@@ -562,15 +562,15 @@ shows the identical run line a client watching live would have seen — not just
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `serverNow` | number | The server's own epoch-ms clock, sent alongside so a client derives elapsed time by **subtraction only** (`serverNow - phaseStartedAt`) and never has to reason about clock skew between the two machines |
+| `serverNow` | number | The server's own epoch-ms clock, sent alongside so a client derives elapsed time by **subtraction only** (`serverNow - phaseStartedAt`) and never has to reason about clock skew between the two computers |
 | `activity[].status` | string | `running`, `done` or `error`. `done` and `error` are terminal |
-| `activity[].waiting` | boolean | The ingest is blocked behind another write in the same domain |
+| `activity[].waiting` | boolean | Adding is blocked behind another write in the same domain |
 | `activity[].error` | string \| null | Present on `error`. Absolute paths are scrubbed before it reaches the wire |
-| `activity[].result` | object \| null | Non-null only once the ingest has settled successfully |
+| `activity[].result` | object \| null | Non-null only once the adding has settled successfully |
 | `…Total` fields | number | The **true** count. The `changes`, `pagesWritten` and `warnings` arrays are capped (500 / 500 / 200), so a client compares each array's length against its `…Total` rather than under-reporting silently |
-| `result.truncated` | boolean | The ingest itself truncated the source at the 80,000-character cap — unrelated to the array caps above |
+| `result.truncated` | boolean | Adding itself truncated the source at the 80,000-character cap — unrelated to the array caps above |
 
-**Retention.** Records are in-memory only and do not survive a server restart. A **settled** record is swept 30 minutes after it finished; a `running` record **never expires**, because an ingest is legitimately allowed to take an hour. At most 200 domains are tracked.
+**Retention.** Records are in-memory only and do not survive a server restart. A **settled** record is swept 30 minutes after it finished; a `running` record **never expires**, because an add is legitimately allowed to take an hour. At most 200 domains are tracked.
 
 **Error responses.** There are none by design: a read whose whole job is telling the user what happened must not fail. Any internal error degrades to `{ "ok": true, "serverNow": <n>, "activity": [] }` — the pre-v3.24.0 behaviour — rather than a 500.
 
@@ -628,9 +628,9 @@ different model mid-run — `fallbackFrom` names what was originally requested.
 
 ---
 
-## Batch ingest queue (`/api/ingest-queue`, Track 3)
+## Batch add queue (`/api/ingest-queue`, Track 3)
 
-A server-owned, disk-persisted, strictly sequential job for ingesting many files into one domain as a single resumable operation. See [docs/ingestion-pipeline.md](ingestion-pipeline.md) for the full design rationale (why sequential, why duplicates are decided at creation, why a crash never auto-resumes spend). All endpoints are mounted under `/api/ingest-queue`.
+A server-owned, disk-persisted, strictly sequential job for adding many files into one domain as a single resumable operation. See [docs/ingestion-pipeline.md](ingestion-pipeline.md) for the full design rationale (why sequential, why duplicates are decided at creation, why a crash never auto-resumes spend). All endpoints are mounted under `/api/ingest-queue`.
 
 ### The job object
 
@@ -703,7 +703,7 @@ Every endpoint below returns (or streams) a **job**. `toWire()` is the single ch
 
 `cancelRequested`/`pauseRequested` are `true` only in the brief window between a `/pause` or `/cancel` call landing and the job actually settling — they are read live off in-process state at serialisation time, never persisted to the manifest, and always `false` for a job recovered after a restart (a stop request from a previous process run must never silently apply to a later one). A GET or SSE frame taken mid-cancel will show `status: "running"` with `cancelRequested: true` for that brief window; poll again (or just wait for the next SSE frame) and it resolves to `status: "cancelled"`.
 
-**`job.status`** — one of `pending` (created, not yet started) · `running` · `paused` · `done` · `cancelled` · `failed` (a terminal state used only when the domain itself becomes unusable on start/resume — deleted, renamed, or turned into a read-only Shared Brain mirror; see `failReason`). `done` / `cancelled` / `failed` are terminal — none of the control endpoints act on a job in those states.
+**`job.status`** — one of `pending` (created, not yet started) · `running` · `paused` · `done` · `cancelled` · `failed` (a terminal state used only when the domain itself becomes unusable on start/resume — deleted, renamed, or turned into a read-only Shared Brain read-only copy; see `failReason`). `done` / `cancelled` / `failed` are terminal — none of the control endpoints act on a job in those states.
 
 **`job.pausedReason`** (only meaningful when `status === 'paused'`) — one of:
 
@@ -717,7 +717,7 @@ Every endpoint below returns (or streams) a **job**. `toWire()` is the single ch
 | `locked` | Another process (update/sync/MCP) holds the domain's write lock. |
 | `user` | A client called `/pause`, or cancelled a not-yet-started job. |
 
-**`item.status`** — one of `pending` · `running` · `done` · `failed` · `skipped` (decided once, at creation — see `POST /` below) · `cancelled` (terminal — the file that was actively being ingested when a `/cancel` request interrupted it; see `POST /:jobId/cancel` below).
+**`item.status`** — one of `pending` · `running` · `done` · `failed` · `skipped` (decided once, at creation — see `POST /` below) · `cancelled` (terminal — the file that was actively being added when a `/cancel` request interrupted it; see `POST /:jobId/cancel` below).
 
 **Every item always ends up in exactly one bucket.** The job is guaranteed to never report `done` while any item is still non-terminal (`pending`/`running`) — if that would ever happen (it shouldn't, but the guarantee is enforced at the one place every exit from `running` passes through, not assumed), the job settles as `paused` instead, with a message naming exactly which file(s) are unaccounted for, rather than silently reporting success over a dropped file.
 
@@ -760,7 +760,7 @@ Free. Reads no file bytes — `files` is metadata only (`{name, size}`). Runs th
 
 `usdLow` assumes prompt caching applies (multi-call documents only); `usdHigh` assumes it does not. Both are `null` (with a `warnings[]` entry) if no AI provider is configured, or if the configured model has no published price on file — `files`/token counts are still returned in that case. **`usdHigh` is an estimate, not a ceiling** — it is the no-caching end of a range, and on a real measured live batch (see [docs/ingestion-pipeline.md §10g.8](ingestion-pipeline.md#10g8--how-the-cost-estimate-is-derived)) actual spend came in at 103.1% of `usdHigh`. Do not treat it as a spending guarantee.
 
-`basisLede` is the **short** form of `basis` — at most 20 visible words, carrying the per-batch multiple (when one was computed) and, always, the sentence that actual spend can land above the range. The two describe the same estimate and always quote the same multiple: `basis` is the full account, `basisLede` is the one line that has to stay on screen. The Ingest confirm gate renders `basisLede` as the cost readout's provenance and puts `basis` behind an ⓘ; a client that shows only one of the two should show `basisLede`, never `basis` alone truncated. When the domain is small enough that the multiple would be noise (under 1.05x), both strings drop it rather than quoting "about 1.0x". Both fields also appear on a job's `estimate` object (`GET /api/ingest-queue/:id`).
+`basisLede` is the **short** form of `basis` — at most 20 visible words, carrying the per-batch multiple (when one was computed) and, always, the sentence that actual spend can land above the range. The two describe the same estimate and always quote the same multiple: `basis` is the full account, `basisLede` is the one line that has to stay on screen. The Add confirm gate renders `basisLede` as the cost readout's provenance and puts `basis` behind an ⓘ; a client that shows only one of the two should show `basisLede`, never `basis` alone truncated. When the domain is small enough that the multiple would be noise (under 1.05x), both strings drop it rather than quoting "about 1.0x". Both fields also appear on a job's `estimate` object (`GET /api/ingest-queue/:id`).
 
 A file whose size is missing or not a valid non-negative number is placed in `rejected` (not silently priced at $0) with a reason naming the problem.
 
@@ -783,7 +783,7 @@ The entries are the same per-file figures the batch total is summed from, so the
 
 ### POST /api/ingest-queue
 
-Creates a batch job from a `multipart/form-data` upload. Files are staged into the queue's own durable storage (outside the domains folder — see ingestion-pipeline.md) before this call returns.
+Creates a batch job from a `multipart/form-data` upload. Files are staged into the queue's own durable storage (outside the knowledge folder — see ingestion-pipeline.md) before this call returns.
 
 **Request fields**
 
@@ -791,14 +791,14 @@ Creates a batch job from a `multipart/form-data` upload. Files are staged into t
 |-------|------|----------|-------------|
 | `domain` | string | Yes | Domain slug. |
 | `files` | file[] | Yes | 1–100 files, `.txt`/`.md`/`.pdf`, 50MB each, 2GB total per batch. |
-| `overwrite` | `'true'`/`'false'` | No | Re-ingest files already present in `raw/` instead of skipping them. Default `false`. |
+| `overwrite` | `'true'`/`'false'` | No | Re-add files already present in `raw/` instead of skipping them. Default `false`. |
 | `budgetUsd` | number | No | Optional spend cap for the whole batch. Default no cap. |
 
 Files are reordered **largest-first** internally regardless of upload order; `job.items[]`'s array order *is* the processing order.
 
 At creation, any file whose name already exists in the domain's `raw/` folder is immediately marked `skipped` (with an explanatory `item.error`) and never staged or uploaded to the LLM — this decision is made exactly once, at creation, against the pre-batch `raw/` state; it is never re-checked at run time (re-checking at run time would misclassify a crash-interrupted item as a duplicate — see ingestion-pipeline.md).
 
-**Two files in the same batch sharing a name** (a case the `raw/`-based check above cannot catch, since neither exists in `raw/` yet) is handled separately: the first is staged normally; the second is marked `skipped` with an explanatory `item.error`, regardless of `overwrite`. Both would deterministically land on the same summary slug and silently merge into one page, so only the first is ingested.
+**Two files in the same batch sharing a name** (a case the `raw/`-based check above cannot catch, since neither exists in `raw/` yet) is handled separately: the first is staged normally; the second is marked `skipped` with an explanatory `item.error`, regardless of `overwrite`. Both would deterministically land on the same summary slug and silently merge into one page, so only the first is added.
 
 A file that fails to stage for a reason specific to that one file (an OS-rejected filename, a read error) is marked `failed` and does **not** abort the rest of the batch — every other file in the request is still created, staged, and queued normally.
 
@@ -815,7 +815,7 @@ Creating a job also prunes old finished batches: only the most recent 20 termina
 | Status | Condition |
 |--------|-----------|
 | `400` | Missing `domain`; no files; unknown domain. |
-| `400` | Read-only Shared Brain mirror domain — same refusal text as `POST /api/ingest`. |
+| `400` | Read-only Shared Brain read-only copy domain — same refusal text as `POST /api/ingest`. |
 | `400` | A `budgetUsd` was supplied but the active AI provider/model has no published price on file, so the cap could not be enforced (it would run the whole batch while reporting $0.00 spent). Retry the same request without `budgetUsd`, or switch to a priced model in Settings first. |
 | `409` | Another batch is already active (any non-terminal status) in this process. Body includes `activeJobId`. |
 | `409` | Another `POST /` is already being processed (create requests are serialised). Retry. |
@@ -839,7 +839,7 @@ Lists recent jobs (most recently updated first, capped at 20). Finished (termina
 
 ### GET /api/ingest-queue/active
 
-Returns the one job that is not in a terminal state (`pending`/`running`/`paused`), if any — `null` otherwise. Cheap; safe to poll on app load, or when the ingest panel mounts, to resume showing an in-progress batch.
+Returns the one job that is not in a terminal state (`pending`/`running`/`paused`), if any — `null` otherwise. Cheap; safe to poll on app load, or when the adding panel mounts, to resume showing an in-progress batch.
 
 **Response** `200 OK`
 
@@ -871,7 +871,7 @@ Each event is a line `data: <json>\n\n` where the JSON has a `type`:
 | `type` | Shape | Meaning |
 |---|---|---|
 | `job` | `{ type: 'job', job }` | A full job snapshot — sent after every state transition. |
-| `item-progress` | `{ type: 'item-progress', idx, pct, message }` | Fine-grained progress for the currently-running item only (mirrors the single-file ingest's own progress event). Not a full job snapshot. |
+| `item-progress` | `{ type: 'item-progress', idx, pct, message }` | Fine-grained progress for the currently-running item only (read-only copies the single-file add's own progress event). Not a full job snapshot. |
 | `done` | `{ type: 'done', job }` | The job reached a terminal state (`done`/`cancelled`/`failed`) or settled into `paused`. The stream ends after this event. |
 
 **Errors**
@@ -885,7 +885,7 @@ Each event is a line `data: <json>\n\n` where the JSON has a `type`:
 
 ### POST /api/ingest-queue/:jobId/start
 
-Starts a `pending` job or resumes a `paused` one. Idempotent — calling it again while the same job is already running just returns the current state, including when several `/start` requests for the **same** job land at once (a double-clicked Resume, two open tabs, a reload mid-request): exactly one worker loop is ever running for a given job, guaranteed by a synchronous claim taken before anything else happens, not by a check-then-act sequence that a second near-simultaneous request could slip through. Re-validates the domain (unknown/deleted/renamed/now-read-only) on every call, not only at creation; a domain that has become unusable while the job sat paused moves the job to `failed` with `failReason` set, rather than starting.
+Starts a `pending` job or can continue a `paused` one. Idempotent — calling it again while the same job is already running just returns the current state, including when several `/start` requests for the **same** job land at once (a double-clicked Resume, two open tabs, a reload mid-request): exactly one worker loop is ever running for a given job, guaranteed by a synchronous claim taken before anything else happens, not by a check-then-act sequence that a second near-simultaneous request could slip through. Re-validates the domain (unknown/deleted/renamed/now-read-only) on every call, not only at creation; a domain that has become unusable while the job sat paused moves the job to `failed` with `failReason` set, rather than starting.
 
 **Response** `200 OK` — `{ "ok": true, "job": { "...", "status": "running" } }`
 
@@ -909,9 +909,9 @@ Requests a pause. If an item is currently mid-ingest, the pause takes effect onc
 
 ### POST /api/ingest-queue/:jobId/cancel
 
-Requests a cancellation. **Unlike pause, cancel also aborts the item currently in flight** — it does not wait for the current file to finish. An `AbortSignal` reaches the running `ingestFile()` call and, through it, the active LLM call and provider SDK request; the ingest is interrupted at the next call boundary rather than allowed to run to completion. Measured on a real multi-phase ingest: **74ms from cancel to fully stopped, zero further LLM calls issued** (a continuation of that same run to completion would otherwise have taken 334 seconds and made 17 more provider calls).
+Requests a cancellation. **Unlike pause, cancel also aborts the item currently in flight** — it does not wait for the current file to finish. An `AbortSignal` reaches the running `ingestFile()` call and, through it, the active LLM call and provider SDK request; the adding is interrupted at the next call boundary rather than allowed to run to completion. Measured on a real multi-phase add: **74ms from cancel to fully stopped, zero further LLM calls issued** (a continuation of that same run to completion would otherwise have taken 334 seconds and made 17 more provider calls).
 
-The item that was interrupted is marked `cancelled` (terminal), with `item.error` carrying an honest, deliberately conservative message: *"Stopped partway through — some pages may already have been written. Re-ingest this file to complete it."* In practice a mid-ingest cancel usually interrupts before any page has been written at all — `writePage()` only runs after the AI has finished generating content for that file — but the message doesn't promise that, because it can't guarantee it for every timing. **Nothing is deleted or rolled back.** Because the file is already recorded in `raw/`, completing it requires re-ingesting with `overwrite: true` (the same pre-existing duplicate-file rule that applies to any deliberate re-run — see `POST /` above).
+The item that was interrupted is marked `cancelled` (terminal), with `item.error` carrying an honest, deliberately conservative message: *"Stopped partway through — some pages may already have been written. Re-add this file to complete it."* In practice a mid-ingest cancel usually interrupts before any page has been written at all — `writePage()` only runs after the AI has finished generating content for that file — but the message doesn't promise that, because it can't guarantee it for every timing. **Nothing is deleted or rolled back.** Because the file is already recorded in `raw/`, completing it requires re-adding with `overwrite: true` (the same pre-existing duplicate-file rule that applies to any deliberate re-run — see `POST /` above).
 
 Staged files for every item still `pending` at cancel time are deleted; items already `done` stay in the wiki — cancelling never undoes completed work. `pauseRequested`/`cancelRequested` on the job object (above) reflect the brief in-flight window between the request landing and the job actually settling to `cancelled`.
 
@@ -937,9 +937,9 @@ Deletes a job's on-disk record and any remaining staged files entirely. Works by
 
 ## Save to wiki (`/api/compile`)
 
-Chat's **Save to wiki** (named **Compile to Wiki** in the app until v4.5.0; the routes and
-their payloads are unchanged). Turns a saved chat conversation into wiki pages, through the same
-`writePage → syncSummaryEntities → appendLog` pipeline ingest uses.
+Ask's **Save to wiki** (named **Compile to Wiki** in the app until v4.5.0; the routes and
+their payloads are unchanged). Turns a saved conversation into wiki pages, through the same
+`writePage → syncSummaryEntities → appendLog` pipeline add uses.
 
 Two endpoints, and the split is deliberate: **`GET /estimate` is free and
 answers "what would this cost"; `POST /conversation` is the one that spends.**
@@ -1012,7 +1012,7 @@ and `outPerM` are `null` (never `0`) when the named rung is itself free or
 has no published price, so a `0` never sits where a real price belongs.
 `basis` gains one added sentence naming the rung and its `$in` / `$out`
 prices; the client-facing copy for the confirm dialog is built in the
-Chat view, not read verbatim from `basis`.
+Ask view, not read verbatim from `basis`.
 
 **Response** `200 OK` — not compilable
 
@@ -1040,9 +1040,9 @@ strings, verbatim:
 | No such conversation | `Conversation not found` |
 | Fewer than `MIN_USER_MESSAGES` (**1**) user turns | `Conversation too short to compile (need at least 1 user messages, got N)` |
 | Already compiled at the deterministic summary slug | `Already compiled to <path>. Send another message in this conversation to extend it, or delete that file in your wiki to start over.` |
-| Destination is a read-only Shared Brain mirror | `Domain "<d>" is a read-only Shared Brain mirror. Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.` |
+| Destination is a read-only Shared Brain read-only copy | `Domain "<d>" is a read-only Shared Brain mirror. Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.` |
 
-The mirror case is reported as a `refusal` rather than an HTTP error because
+The read-only copy case is reported as a `refusal` rather than an HTTP error because
 this endpoint is a question rather than an attempt; the POST answers `400` for
 it, with a **byte-identical** message. A malformed conversation file with no
 `messages` array does not throw — `messages` normalises to `[]` and it falls
@@ -1056,7 +1056,7 @@ measurement is exact — divided by the shared `CHARS_PER_TOKEN` (3.53, the same
 constant the batch-ingest estimator uses) and widened by a band measured
 across seven real compiles. The division is where the estimate enters: no
 provider tokenizer is run, so the token figure itself carries the same ±15%
-band ingest's own estimator does, not the certainty of the character count it
+band add's own estimator does, not the certainty of the character count it
 is built from.
 `outputTokens*` **cannot be known before the call**: the low end is the
 measured `summary-only` rung of the compile's `full → concise → summary-only`
@@ -1075,7 +1075,7 @@ quoted range. **Both ends are estimates rather than limits.**
 | `null` | A price is on file; `usdLow`/`usdHigh` are real numbers and `priceKnown` is `true`. |
 | `"no-provider"` | No API key is configured. Token counts are still returned — the work is describable even when the price is not. |
 | `"free-model"` | The resolved model is free. The compile will cost nothing; that is a different statement from "we cannot tell you". |
-| `"no-price"` | The resolved model has no price resolvable through `getModelPrice` — neither the static `MODEL_PRICES_USD_PER_MTOK` table nor the synced OpenRouter catalogue. Your provider will still bill it. |
+| `"no-price"` | The resolved model has no price resolvable through `getModelPrice` — neither the static `MODEL_PRICES_USD_PER_MTOK` table nor the backed up OpenRouter catalogue. Your provider will still bill it. |
 
 Exactly one of these three also produces exactly one sentence in the top-level
 `warnings[]`; on the priced path and on every refusal, `warnings` is `[]`.
@@ -1131,7 +1131,7 @@ in v3.41.0, so `/next` is now the only client.
 degrade — the compile succeeded, but with fewer pages than a full extraction
 would have written.
 
-> **There is no `wait` event on this stream.** `wait` is an **ingest**-stream
+> **There is no `wait` event on this stream.** `wait` is an **add**-stream
 > event (`src/brain/ingest.js` passes a third `'wait'` argument to its progress
 > callback); the compile path's callback takes `{ pct, message }` only. Both
 > frontends handle `wait` defensively, which is why the mistaken row survived
@@ -1143,7 +1143,7 @@ would have written.
 
 | Status | Condition |
 |---|---|
-| `400` | Missing `domain`/`conversationId`; non-UUID `conversationId`; unknown domain; the domain is a read-only Shared Brain mirror. |
+| `400` | Missing `domain`/`conversationId`; non-UUID `conversationId`; unknown domain; the domain is a read-only Shared Brain read-only copy. |
 | `409` | An app update is in progress. `conflictResponse('compile a conversation')` — `{ error, conflict: "write_in_progress", active: [{domain, count, ops[]}], updateInProgress: true }`. |
 
 **The `409` fires on `isUpdateInProgress()` only, not on active writes** —
@@ -1157,7 +1157,7 @@ SSE headers have already been flushed by that point.
 
 ---
 
-## Chat (`/api/chat`)
+## Ask (`/api/chat`)
 
 Multi-turn conversation against a domain's wiki. Distinct from `POST /api/query`
 below, which is single-shot and stateless.
@@ -1189,7 +1189,7 @@ the full contract.
 | `provider` | `gemini` \| `anthropic` \| `openrouter` | No | Per-chat provider override. Honoured **only** if that provider has a key saved in Settings; otherwise the global active provider answers. |
 | `model` | string | No | Per-chat model override. Allow-listed inside `getProviderInfo()`; anything not offerable on the resolved provider falls back to that provider's default rather than erroring. |
 | `stream` | boolean | No | **`=== true` and nothing looser.** A string `"true"`, a `1`, or a truthy object takes the JSON path. |
-| `project` | string | No | **New in v3.64.0.** A project in this domain whose standing brief, latest handoff, journal and read-first canonical documents are added to the answer's context, within a **separate 40 KB budget** (`PROJECT_CONTEXT_BUDGET_CHARS`). An unusable name is `400 invalid_project`, a reserved name `400 reserved_project`, and a project this domain does not have `400 project_not_found` — all refused **before the response stream opens**, never a silently wiki-only answer. |
+| `project` | string | No | **New in v3.64.0.** A project in this domain whose brief, latest handoff, journal and read-first foundations are added to the answer's context, within a **separate 40 KB budget** (`PROJECT_CONTEXT_BUDGET_CHARS`). An unusable name is `400 invalid_project`, a reserved name `400 reserved_project`, and a project this domain does not have `400 project_not_found` — all refused **before the response stream opens**, never a silently wiki-only answer. |
 | `scope` | string | No | **New in v3.64.0.** The work-stream within that project. Ignored without `project`, and passed to the store **verbatim** — the store is the only thing that knows what `latest` means, and resolving it twice is what was deleted rather than fixed twice. |
 
 None of `responseStyle` / `provider` / `model` is validated at the route,
@@ -1226,11 +1226,11 @@ of the guard.
 
 - `persisted` (v3.43.0+) says whether the turn was written to
   `conversations/<uuid>.json` on disk. It is **`false` on a read-only Shared
-  Brain mirror**, which declares `readonly: true` in its own `CLAUDE.md`. Chat
+  Brain read-only copy**, which declares `readonly: true` in its own `CLAUDE.md`. Ask
   was the last write surface not honouring that flag — it wrote a real
-  conversation file into the mirror on the first message, which the v3.42.0
-  live run found sitting in the admin instance's own mirror. Answering is still
-  allowed, because asking the collective a question is what a mirror is FOR;
+  conversation file into the read-only copy on the first message, which the v3.42.0
+  live run found sitting in the admin instance's own read-only copy. Answering is still
+  allowed, because asking the shared wiki a question is what a read-only copy is FOR;
   only the WRITE is withheld. The transcript is kept in the server's memory
   instead, so multi-turn context is unchanged — the thread simply does not
   survive a restart, and this field says so rather than leaving the user to
@@ -1415,7 +1415,7 @@ conversation's real length rather than the count of matching messages.
 below; a row is otherwise unchanged):
 
 - `domain` is read from the **storage path** — the folder the file was found
-  in — never from the conversation file's own `domain` key, which a synced
+  in — never from the conversation file's own `domain` key, which a backed up
   or hand-edited file could disagree with.
 - `updatedAt` is present only when it was recorded and parses as a valid
   date. A file written before v3.72.0 has none, and the client is expected
@@ -1434,7 +1434,7 @@ below; a row is otherwise unchanged):
 ### GET /api/chat
 
 **New in v3.72.0.** Lists conversations across **every** domain in one call —
-what the Chat view's single, all-domains conversation list reads.
+what the Ask view's single, all-domains conversation list reads.
 
 | Query param | Type | Description |
 |---|---|---|
@@ -1455,9 +1455,9 @@ what the Chat view's single, all-domains conversation list reads.
 ```
 
 - Covers every domain **except** those flagged `readonly: true` (Shared
-  Brain mirrors) — the same predicate `isDomainReadonly` uses elsewhere, so
+  Brain read-only copies) — the same predicate `isDomainReadonly` uses elsewhere, so
   this route can never disagree with the rest of the app about which
-  domains are mirrors.
+  domains are read-only copies.
 - A row whose `id` is not a UUID shape is dropped before counting.
   `total` is the true count of openable rows after filtering — not the
   length of the page returned, and not a raw file count.
@@ -1496,24 +1496,24 @@ The full conversation, including every message.
 
 ### PUT /api/chat/:domain/:id/views
 
-Saved views of Keep your research (CN-26). The body is the WHOLE list, `{ views: [ … ] }`, at most 20 views, each with at most 200 selected pages; written under the conversation's lock, so a send in flight cannot overwrite it.
+Saved views of Save to wiki (CN-26). The body is the WHOLE list, `{ views: [ … ] }`, at most 20 views, each with at most 200 selected pages; written under the conversation's lock, so a send in flight cannot overwrite it.
 
-**Response** `200` — `{ views }` · **Errors** — `400 invalid-views` / `views-too-many` · `404` conversation not found · `409 read-only` (a Shared Brain mirror's chats are never written).
+**Response** `200` — `{ views }` · **Errors** — `400 invalid-views` / `views-too-many` · `404` conversation not found · `409 read-only` (a Shared Brain read-only copy's conversations are never written).
 
 ---
 
 ## The map (`/api/constellation`)
 
-The map beside Ask (Constellation). Every route is **read-only** and answers from the layout cache that the idle background job writes; no route awaits a layout. Full contract in the header of `src/routes/constellation.js`.
+The map beside Ask (Map). Every route is **read-only** and answers from the layout cache that the idle background job writes; no route awaits a layout. Full contract in the header of `src/routes/constellation.js`.
 
 | Route | Answers |
 |---|---|
 | `GET /api/constellation/:domain/layout` | `200 { domain, ready: true, key, version, count, state, nodes, edges, bridges }` with the ETag = the key (`304` when unchanged). `202 { ready: false, state: 'arranging' \| 'queued' \| 'off' }` while no layout exists. A stale layout is served at once while a new one is requested. `404 unknown-domain`. |
-| `GET /api/constellation/landmarks` | Every domain, Shared Brain mirrors included, on one ring. |
+| `GET /api/constellation/landmarks` | Every domain, Shared Brain read-only copies included, on one ring. |
 | `GET /api/constellation/path?from=&to=` | Connect: the shortest link path between two pages (free, local). |
 | `GET /api/constellation/status` | Per domain: `ready`, `arranging`, `queued`, `stale` or `off`. |
 
-Settings for the map are on this computer only (`.curator-config.json`, never synced):
+Settings for the map are on this computer only (`.curator-config.json`, never backed up):
 
 | Route | Answers |
 |---|---|
@@ -1524,10 +1524,10 @@ Settings for the map are on this computer only (`.curator-config.json`, never sy
 
 ## Publication dates (`/api/published-dates`)
 
-"Add publication dates" (Wiki health). Deterministic and free: no model is asked. Full rules in [decisions-knowledge.md](dev/decisions-knowledge.md).
+"Add publication dates" (Health). Deterministic and free: no model is asked. Full rules in [decisions-knowledge.md](dev/decisions-knowledge.md).
 
 - **`GET /api/published-dates/preview?domain=<slug>`** → `200 { domain, items: [{ path, date, text, from }], skipped: [{ path, reason }], count, fixable, basis }`. `date` is `YYYY-MM-DD` or `YYYY-MM`. Nothing is written.
-- **`POST /api/published-dates/fix`** `{ domain, basis, skip? }` → `200 { ok, added, undo }`. `basis` must be the preview's own `basis` (`pd-` plus 40 hex), else `409 basis-stale`; `skip` lists pages the person un-ticked (at most 5,000). The write is one Health undo record, undoable from Recent changes for 30 days. Refusals: `404 unknown-domain`, `409 read-only` (a mirror), `409 domain-busy`, `409 sync-busy`, `507 undo-copy-failed` (nothing written).
+- **`POST /api/published-dates/fix`** `{ domain, basis, skip? }` → `200 { ok, added, undo }`. `basis` must be the preview's own `basis` (`pd-` plus 40 hex), else `409 basis-stale`; `skip` lists pages the person un-ticked (at most 5,000). The write is one Health undo record, undoable from Recent changes for 30 days. Refusals: `404 unknown-domain`, `409 read-only` (a read-only copy), `409 domain-busy`, `409 sync-busy`, `507 undo-copy-failed` (nothing written).
 
 ---
 
@@ -1640,14 +1640,14 @@ Pages are returned in filesystem traversal order (depth-first). The `path` field
 
 Return exactly **one** page — frontmatter, title, type, raw body — plus every page in the domain that links to it (backlinks). Built for the citation-chip reader panel, which needs to open a single page without paying for the whole domain the way `GET /api/wiki/:domain` above does (14 MB on the real `articles` domain). Reads are served from `src/brain/wiki-read.js`, independent of `mcp/graph.js` (the MCP server is a stdio child process; see that module's docblock for why the two readers are deliberately not coupled).
 
-Reads are allowed on read-only Shared Brain mirror domains — this route never writes.
+Reads are allowed on read-only Shared Brain read-only copy domains — this route never writes.
 
 **Path / query parameters**
 
 | Parameter | Description |
 |-----------|-------------|
 | `domain` | Domain slug (path parameter) |
-| `path` | Page path relative to `domains/<domain>/wiki/`, e.g. `entities/tali-rezun.md` (query parameter; the same string used elsewhere in the app — chat citations, `readWikiPages()`'s `path` field) |
+| `path` | Page path relative to `domains/<domain>/wiki/`, e.g. `entities/tali-rezun.md` (query parameter; the same string used elsewhere in the app — Ask citations, `readWikiPages()`'s `path` field) |
 
 **Success response** `200 OK`
 
@@ -1669,11 +1669,11 @@ Reads are allowed on read-only Shared Brain mirror domains — this route never 
 }
 ```
 
-`backlinks` uses **exactly** the same "does this `[[link]]` point at that page" rule `health.js`'s `scanWiki()` uses to decide whether a link is broken, so the reader can never disagree with the Wiki health panel about whether a link resolves — a bare `[[slug]]` resolves only against `entities/`/`concepts/` (never `summaries/`, which always needs its prefix), and `[[folder/slug]]` needs an exact folder+slug match.
+`backlinks` uses **exactly** the same "does this `[[link]]` point at that page" rule `health.js`'s `scanWiki()` uses to decide whether a link is broken, so the reader can never disagree with the Health panel about whether a link resolves — a bare `[[slug]]` resolves only against `entities/`/`concepts/` (never `summaries/`, which always needs its prefix), and `[[folder/slug]]` needs an exact folder+slug match.
 
 `resolvableTarget` is `false` for a page nested below the canonical folder's first level (e.g. `entities/companies/nested-corp.md` — `writePage` never produces these, but a hand-edited or migrated wiki can have them). Such a page is still readable and its `backlinks` array is truthfully empty: *nothing in this wiki can resolve a link to it*, not merely "nothing does".
 
-`readonly` mirrors the domain's Shared Brain mirror status (`isDomainReadonly`), additive to what `getWikiPage()` itself returns.
+`readonly` read-only copies the domain's Shared Brain read-only copy status (`isDomainReadonly`), additive to what `getWikiPage()` itself returns.
 
 **Error responses**
 
@@ -1690,7 +1690,7 @@ A cheap, **readdir-only** inventory of every page in the domain's wiki — the t
 
 Built on `listWikiInventory()` in `src/brain/wiki-read.js`, which itself is built on `health.js`'s gated `listMd()` — the same directory listing `scanWiki()` uses — rather than a second, independently-written `readdir`. This matters because a naive readdir can surface entries `GET /:domain/page` would then refuse to open (a directory literally named `x.md`, a symlink escaping the wiki, a dangling symlinked leaf); reusing `listMd` means this endpoint can never list a page the page-reader can't actually open — the same class of drift the v3.2.0 audit fixed elsewhere in this file's sibling routes.
 
-Reads are allowed on read-only Shared Brain mirror domains, matching `/page` — this route never writes.
+Reads are allowed on read-only Shared Brain read-only copy domains, matching `/page` — this route never writes.
 
 **Path parameter**
 
@@ -1725,7 +1725,7 @@ these figures in Simple too, and Pro's table no longer makes a second full read.
 The response gains `activity: { since, days, ingestDays: [{ date, n }] }`: the number of
 `## [YYYY-MM-DD] ingest | …` headings in the domain's `wiki/log.md` per local calendar day over the
 last `days` (84) days, oldest first; a day with none is absent; `since` is the first day counted.
-One ingest writes exactly one such heading (`src/brain/ingest.js`), so it counts sources added;
+One add writes exactly one such heading (`src/brain/ingest.js`), so it counts sources added;
 compile, repair and Shared Brain pull entries are not counted. No `log.md` → an empty list. Read-only,
 cached on the log's own mtime + size (`ingestActivity` in `src/brain/wiki-read.js`); pinned by
 `scripts/test-your-brain-domain.js` §8.
@@ -1748,13 +1748,13 @@ cached on the log's own mtime + size (`ingestActivity` in `src/brain/wiki-read.j
 
 Entries are sorted by `path` and drawn only from the three canonical folders (`entities/`, `concepts/`, `summaries/`). `path` is the exact string `GET /:domain/page`'s `path` query parameter expects.
 
-**`title` is the page's own title** (v3.77) — an explicit `title:` in frontmatter, else the first `# Heading`, else the humanised slug (`tali-rezun` → `Tali Rezun`) — the same rule `GET /:domain/page` and chat citations use, so the list and the reader never disagree. It is read from the first 8 KB of each page (the whole file only when that head holds no title) and cached in memory by the file's path, nanosecond mtime and size, so a repeat list reads nothing and an ingest re-reads only the pages it changed (measured on a 3,452-page domain: ~130 ms cold, ~25 ms warm). A page that cannot be read is still listed, under its humanised slug.
+**`title` is the page's own title** (v3.77) — an explicit `title:` in frontmatter, else the first `# Heading`, else the humanised slug (`tali-rezun` → `Tali Rezun`) — the same rule `GET /:domain/page` and Ask citations use, so the list and the reader never disagree. It is read from the first 8 KB of each page (the whole file only when that head holds no title) and cached in memory by the file's path, nanosecond mtime and size, so a repeat list reads nothing and an add re-reads only the pages it changed (measured on a 3,452-page domain: ~130 ms cold, ~25 ms warm). A page that cannot be read is still listed, under its humanised slug.
 
 Capped at 20,000 entries (`truncated: true` beyond that; `count` is the number actually returned). `total` always reports the real, uncapped count — it costs nothing extra, since every filename is enumerated before the cap is applied.
 
 ### `?include=memory` — the domain's memory pages (v3.50.0; foundations since v3.64.0)
 
-A domain's `state/` tree is markdown too: each project's **standing brief** and each work-stream's **handoff** (`current.md`). With `?include=memory` the response gains four additive fields:
+A domain's `state/` tree is markdown too: each project's **brief** and each work-stream's **handoff** (`current.md`). With `?include=memory` the response gains four additive fields:
 
 ```json
 {
@@ -1787,8 +1787,8 @@ A domain's `state/` tree is markdown too: each project's **standing brief** and 
 
 **It is a separate array, never folded into `entries`, and `count`/`total` keep meaning wiki pages.** The Domains view renders a fifth **Memory** facet from it beside Entities / Concepts / Summaries, and the "All" facet keeps counting wiki pages only — a facet that disagreed with the PAGES figure directly above it would be a self-contradicting readout.
 
-**Since v3.64.0 the same array also carries each project's FOUNDATIONS** — its canonical documents
-— beside its standing brief and its work-stream handoffs. A foundation row carries
+**Since v3.64.0 the same array also carries each project's FOUNDATIONS** — its foundations
+— beside its brief and its work-stream handoffs. A foundation row carries
 the nine fields a brief or a handoff carries (all but `savedAtFrom`, which a foundation row does not carry) plus four of its own — `kind: "foundation"`, its
 `slug`, its `role`, and the `freshness` and `skeleton` readings the store computed. **The wire
 shape is an allow-list, not a spread**: the store's tier-0 rows also carry `sha256`, `authoredBy`,
@@ -1801,7 +1801,7 @@ followed since v3.50.0.
 the one row in this array whose `path` is a location rather than a handle, and a caller that treats
 every row alike will 404 on it.
 
-**One row per `(scope, machine)` pair.** The `<machine>` segment is load-bearing in the working-state store (two machines saving under one work-stream are two files, and Personal Sync keeps them apart precisely so no hunk ever conflicts), so collapsing them would hide a file that is on disk.
+**One row per `(scope, machine)` pair.** The `<machine>` segment is load-bearing in the working-state store (two computers saving under one work-stream are two files, and Backup keeps them apart precisely so no hunk ever conflicts), so collapsing them would hide a file that is on disk.
 
 **The domain's own project lives at the state root**, so its brief is `state/project.md` and its handoffs are `state/<scope>/<machine>/current.md` — never `state/<domain>/…`. Named projects sit one level deeper.
 
@@ -1841,13 +1841,13 @@ and never returns an absolute path.
 |---|---|
 | `schema` | `CLAUDE.md`, the domain's schema |
 | `wiki` | `wiki/index.md` and `wiki/log.md` |
-| `raw` | Regular files directly inside `raw/` (capped at 5,000; `rawTruncated` says when more exist). `raw/` is never synced, so another computer's list can be shorter |
+| `raw` | Regular files directly inside `raw/` (capped at 5,000; `rawTruncated` says when more exist). `raw/` is never backed up, so another computer's list can be shorter |
 | `other` | Any other `.md` under `wiki/` that is not a page the Pages list holds (capped at 500; `otherTruncated`) |
 
 **Never listed:** dot-files (`.raw-manifest.jsonl`, `.DS_Store`, `.write-lock`), a symlinked file,
 anything inside a symlinked folder, and everything under a `raw/` or `wiki/` that is itself a link.
 
-**Errors:** `404` for an unknown domain. Reads are allowed on a read-only Shared Brain mirror.
+**Errors:** `404` for an unknown domain. Reads are allowed on a read-only Shared Brain read-only copy.
 
 ## GET /api/wiki/:domain/file
 
@@ -1860,7 +1860,7 @@ anything inside a symlinked folder, and everything under a `raw/` or `wiki/` tha
 
 The name is checked against a fresh listing on every call, so a request can only **pick** a listed
 file, never compose a path: traversal, an absolute path, a dot-file, a symlink or an unlisted name
-is `404` with `reason: "not-listed"`. A raw source is read through `raw-store.js` (a PDF's text
+is `404` with `reason: "not-listed"`. A source is read through `raw-store.js` (a PDF's text
 layer); any other file is read as UTF-8 and cut at **200 KB** on a character boundary.
 
 ```json
@@ -1872,7 +1872,7 @@ that is not text is refused, never sent) or `reason: "unreadable"`. Never a writ
 
 ## GET /api/wiki/:domain/source
 
-Track 7 Part II. "Which original document was this summary built from, and is it still on this machine?" Every resolution goes through `resolveRawSource()` in `src/brain/raw-store.js` — the single chokepoint for turning an untrusted `source:` frontmatter value into a path on disk; see [docs/ingestion-pipeline.md](ingestion-pipeline.md) for the full security design.
+Track 7 Part II. "Which original document was this summary built from, and is it still on this computer?" Every resolution goes through `resolveRawSource()` in `src/brain/raw-store.js` — the single chokepoint for turning an untrusted `source:` frontmatter value into a path on disk; see [docs/ingestion-pipeline.md](ingestion-pipeline.md) for the full security design.
 
 **Query parameters**
 
@@ -1895,7 +1895,7 @@ Track 7 Part II. "Which original document was this summary built from, and is it
 }
 ```
 
-**`found: false` response** `200 OK` — this is the NORMAL response on any machine that only pulled the wiki via sync, and is not an error. `raw/` is gitignored and never syncs, so most summaries on a second machine report `reason: "missing"`.
+**`found: false` response** `200 OK` — this is the NORMAL response on any computer that only pulled the wiki via back up, and is not an error. `raw/` is gitignored and never backs up, so most summaries on a second computer report `reason: "missing"`.
 
 ```json
 { "ok": true, "found": false, "page": "summaries/attention-paper.md", "reason": "missing", "declaredSource": "attention-is-all-you-need.pdf", "manifest": { "filename": "attention-is-all-you-need.pdf", "bytes": 2411520, "sha256": "...", "ingestedAt": "2026-03-12T09:14:02.000Z" }, "message": "..." }
@@ -1905,16 +1905,16 @@ Track 7 Part II. "Which original document was this summary built from, and is it
 
 | `reason` | Meaning |
 |---|---|
-| `missing` | Recorded, but the file isn't in this domain's `raw/` folder on this machine. `manifest` is populated when a synced `.raw-manifest.jsonl` record exists for it (filename, size, sha256, ingest date) — `null` otherwise. |
+| `missing` | Recorded, but the file isn't in this domain's `raw/` folder on this computer. `manifest` is populated when a backed up `.raw-manifest.jsonl` record exists for it (filename, size, sha256, add date) — `null` otherwise. |
 | `external-source` | The summary's `source:` names a web page (e.g. `medium.com/@author`), not a local file. `url`/`declaredSource` carry the value verbatim. **Never fetched** — see the security note below. |
-| `unsafe` | The recorded value isn't resolvable to a real file The Curator will open — an untrusted or malformed name, or a path that resolves outside `raw/` (a symlink escape, most likely from a synced or restored wiki). |
+| `unsafe` | The recorded value isn't resolvable to a real file The Curator will open — an untrusted or malformed name, or a path that resolves outside `raw/` (a symlink escape, most likely from a backed up or restored wiki). |
 | `not-a-file` | The name exists in `raw/` but isn't a regular file — a directory, or (deliberately, even if it resolves back inside `raw/`) any symlink. |
 | `not-a-summary` | The requested page is an entity or concept, not a summary — those are synthesised from many sources and never have a single original. |
-| `no-source-recorded` | A summary with no `source:` field — written before the field existed, or compiled from a chat conversation rather than ingested from a file. |
+| `no-source-recorded` | A summary with no `source:` field — written before the field existed, or compiled from a conversation rather than added from a file. |
 
 **Never returns an absolute filesystem path** — only a filename, byte count, and timestamp. The response never contains anything the client could use to reconstruct a path on the server.
 
-**Security note on `external-source`:** the value is classified, never fetched. `source:` is LLM-written, lives in a file the user can hand-edit, and arrives over Personal Sync and Shared Brain mirror pulls — from other machines and other people. Turning that string into an outbound HTTP request would make it an SSRF primitive. Neither this route nor `raw-store.js` imports any HTTP client.
+**Security note on `external-source`:** the value is classified, never fetched. `source:` is LLM-written, lives in a file the user can hand-edit, and arrives over Backup and Shared Brain read-only copy pulls — from other computers and other people. Turning that string into an outbound HTTP request would make it an SSRF primitive. Neither this route nor `raw-store.js` imports any HTTP client.
 
 **Errors**
 
@@ -2039,8 +2039,8 @@ read.
 | `crossFolderDupes` | ✓ | Same page exists in both `entities/` and `concepts/`. |
 | `hyphenVariants` | ✓ | Entity files differing only in hyphenation (e.g. `tali-rezun` + `talirezun`). |
 | `missingBacklinks` | ✓ | Summary lists a page under "Entities Mentioned" **or** "Concepts Introduced or Referenced" (both since v3.84.0; before, only the first) but that page's Related section doesn't link back. One row per (summary, page). |
-| `summaryLinkSections` | ✓ | **New in v3.84.0.** One row per summary whose two link lists are untidy: `duplicateLines` bullet lines repeat another line in the same section (identical, or a plain `- [[x]]` whose target the section already lists), `conceptsToMove` bullets under "Entities Mentioned" link only to `concepts/` pages, `entitiesToMove` the reverse. `sampleConcepts` / `sampleEntities` hold up to 5 slugs each. Always an array (`[]` when clean and on read-only `shared-*` mirrors); counts in the persisted per-domain health mark. Fix body `{ "type": "summaryLinkSections", "issue": { "summary": "summaries/foo.md" } }`; free, deterministic, idempotent, not dismissible, runs last in `fix-all-safe` (`byType.summaryLinkSections`). Hard guard: nothing is written unless the page's set of link targets and every line outside the two sections are unchanged. Single-issue refusals (`fixed: 0` + `reason`): `summary-invalid`, `summary-not-found`, `already-tidy`, `link-guard` (a bug if it ever fires). **Upgrade note:** because `missingBacklinks` now also reads the concepts section, an existing wiki can show many more missing backlinks right after updating (measured: 4 → 338 and 0 → 512); they are auto-fixable. |
-| `indexDrift` | — | **New in v3.83.0.** `index.md` lacks a row for some pages on disk (`missing`), has rows whose target does not exist (`stale`), duplicate rows, or rows that can be repointed. Either `[]` or exactly **one** row — one issue however large the numbers. **Not auto-fixable and not dismissible**: `POST …/fix` and `…/fix-all` refuse it, and "Fix all safe" never touches it; the repair is `POST …/index/plan` then `…/index/apply` below. Matching is by canonical path (a bare `[[x]]` resolves to `entities/` then `concepts/`). `unlinkable` counts pages whose file name cannot be linked (leading/trailing space, or `\| [ ] #`); `unaddressable` counts concepts shadowed by an entity of the same name. `[]` on a read-only `shared-*` mirror, where `counts.indexCheck` is `"mirror"` and `counts.indexRows` is omitted (`"unreadable"` if `index.md` is a symlink out of the wiki). |
+| `summaryLinkSections` | ✓ | **New in v3.84.0.** One row per summary whose two link lists are untidy: `duplicateLines` bullet lines repeat another line in the same section (identical, or a plain `- [[x]]` whose target the section already lists), `conceptsToMove` bullets under "Entities Mentioned" link only to `concepts/` pages, `entitiesToMove` the reverse. `sampleConcepts` / `sampleEntities` hold up to 5 slugs each. Always an array (`[]` when clean and on read-only `shared-*` read-only copies); counts in the persisted per-domain health mark. Fix body `{ "type": "summaryLinkSections", "issue": { "summary": "summaries/foo.md" } }`; free, deterministic, idempotent, not dismissible, runs last in `fix-all-safe` (`byType.summaryLinkSections`). Hard guard: nothing is written unless the page's set of link targets and every line outside the two sections are unchanged. Single-issue refusals (`fixed: 0` + `reason`): `summary-invalid`, `summary-not-found`, `already-tidy`, `link-guard` (a bug if it ever fires). **Upgrade note:** because `missingBacklinks` now also reads the concepts section, an existing wiki can show many more missing backlinks right after updating (measured: 4 → 338 and 0 → 512); they are auto-fixable. |
+| `indexDrift` | — | **New in v3.83.0.** `index.md` lacks a row for some pages on disk (`missing`), has rows whose target does not exist (`stale`), duplicate rows, or rows that can be repointed. Either `[]` or exactly **one** row — one issue however large the numbers. **Not auto-fixable and not dismissible**: `POST …/fix` and `…/fix-all` refuse it, and "Fix all safe" never touches it; the repair is `POST …/index/plan` then `…/index/apply` below. Matching is by canonical path (a bare `[[x]]` resolves to `entities/` then `concepts/`). `unlinkable` counts pages whose file name cannot be linked (leading/trailing space, or `\| [ ] #`); `unaddressable` counts concepts shadowed by an entity of the same name. `[]` on a read-only `shared-*` read-only copy, where `counts.indexCheck` is `"mirror"` and `counts.indexRows` is omitted (`"unreadable"` if `index.md` is a symlink out of the wiki). |
 
 ¹ `brokenLinks` are auto-fixable **only when `suggestedTarget` is non-null** — the fix rewrites the link in the source file to point at the suggestion. Broken links without a suggestion are review-only; `fix-all` silently skips them and `total` reflects the count of fixable (suggested) issues, not the total broken-link count.
 
@@ -2072,11 +2072,11 @@ Apply a single fix for a specific issue.
 
 A `hyphenVariants` group where only some pages could merge answers `{ "fixed": 0, "total": 1, "partial": true, "merged": [slug…], "refused": [{ "slug", "reason" }…], "reason" }`: the pages in `merged` are gone, those in `refused` are untouched. In the type-only form, `partial` counts such groups. `reason: "merge-page-missing"` means a page in the request no longer exists.
 
-**Read-only mirrors (v3.0.2+):** every mutating Health endpoint returns **400** when `:domain` is a read-only Shared Brain mirror (`readonly: true` in the domain's `CLAUDE.md`) — a write to a mirror would be overwritten on the next Pull. The full list is `/fix`, `/fix-all`, `/fix-all-safe`, `/broken-links/apply`, `/orphans/apply`, `/semantic-dupes/merge-batch`, and `/dismiss` and `/undismiss`.
+**Read-only read-only copies (v3.0.2+):** every mutating Health endpoint returns **400** when `:domain` is a read-only Shared Brain read-only copy (`readonly: true` in the domain's `CLAUDE.md`) — a write to a read-only copy would be overwritten on the next Pull. The full list is `/fix`, `/fix-all`, `/fix-all-safe`, `/broken-links/apply`, `/orphans/apply`, `/semantic-dupes/merge-batch`, and `/dismiss` and `/undismiss`.
 
-Those last two were missing the refusal until v3.6.2, while their MCP twins (`dismiss_wiki_issue`, `undismiss_wiki_issue`) had carried it since v3.0.0-beta.1. The store they write, `<domain>/wiki/.health-dismissed.jsonl`, lives *inside* the git-tracked `wiki/` folder and therefore syncs, so a dismissal recorded on a mirror was silently discarded by the next Pull exactly like a "fix" would be.
+Those last two were missing the refusal until v3.6.2, while their MCP twins (`dismiss_wiki_issue`, `undismiss_wiki_issue`) had carried it since v3.0.0-beta.1. The store they write, `<domain>/wiki/.health-dismissed.jsonl`, lives *inside* the git-tracked `wiki/` folder and therefore backs up, so a dismissal recorded on a read-only copy was silently discarded by the next Pull exactly like a "fix" would be.
 
-Scanning (`GET /api/health/:domain`), reading dismissals (`GET /api/health/:domain/dismissed`), and the read-only planning endpoints (`/ai-suggest`, `/semantic-dupes/scan`, `/semantic-dupes/preview`, `/broken-links/plan`, `/orphans/plan`) all still work on mirrors (`/index/plan` does not — it refuses a mirror, whose `index.md` is not checked) — reads are deliberately allowed so users can inspect a mirror and spot conflict markers.
+Scanning (`GET /api/health/:domain`), reading dismissals (`GET /api/health/:domain/dismissed`), and the read-only planning endpoints (`/ai-suggest`, `/semantic-dupes/scan`, `/semantic-dupes/preview`, `/broken-links/plan`, `/orphans/plan`) all still work on read-only copies (`/index/plan` does not — it refuses a read-only copy, whose `index.md` is not checked) — reads are deliberately allowed so users can inspect a read-only copy and spot conflict markers.
 
 This list is enumerated mechanically rather than maintained by hand: `scripts/test-route-write-guards.js` derives the writability class from `src/routes/health.js` itself and fails if any route in it lacks the guard, if the behavioural sweep leaves one undriven, or if a new mutating route appears without being classified.
 
@@ -2156,7 +2156,7 @@ curl -X POST http://localhost:3333/api/health/articles/index/plan
 
 | Status | Condition |
 |--------|-----------|
-| `400` | Read-only Shared Brain mirror (the same refusal as every other write-class route) |
+| `400` | Read-only Shared Brain read-only copy (the same refusal as every other write-class route) |
 | `409` | `code: "INDEX_UNREADABLE"` — `index.md` is a symlink that leaves the wiki, or not a readable file; nothing was read or written |
 | `404` | Unknown domain |
 
@@ -2164,7 +2164,7 @@ curl -X POST http://localhost:3333/api/health/articles/index/plan
 
 ## POST /api/health/:domain/index/apply
 
-**New in v3.83.0.** Write the rebuild previewed by `/index/plan`. **Body: `{ "basis": "<64 hex characters from /index/plan>" }` and nothing else — the server never accepts index text from the client.** It re-plans from the files on disk and writes `index.md` atomically only if the fresh plan's `basis` equals the one supplied; any page or index change since the preview makes them differ. Write-op: refused on a mirror, refused with `409` during an app update, registered as `index-rebuild-apply`, and taken under the per-domain file lock.
+**New in v3.83.0.** Write the rebuild previewed by `/index/plan`. **Body: `{ "basis": "<64 hex characters from /index/plan>" }` and nothing else — the server never accepts index text from the client.** It re-plans from the files on disk and writes `index.md` atomically only if the fresh plan's `basis` equals the one supplied; any page or index change since the preview makes them differ. Write-op: refused on a read-only copy, refused with `409` during an app update, registered as `index-rebuild-apply`, and taken under the per-domain file lock.
 
 ```bash
 curl -X POST http://localhost:3333/api/health/articles/index/apply \
@@ -2175,7 +2175,7 @@ curl -X POST http://localhost:3333/api/health/articles/index/apply \
 
 | Status | Condition |
 |--------|-----------|
-| `400` | Missing or non-hex `basis` (checked after the mirror refusal) |
+| `400` | Missing or non-hex `basis` (checked after the read-only copy refusal) |
 | `409` | `code: "INDEX_PLAN_STALE"` — the wiki changed after the preview; nothing was written. Also `INDEX_UNREADABLE`; an update in progress; or `conflict: "file_lock"` when another process holds the domain |
 
 The scan cache includes `index.md` in its signature, so the next `GET /api/health/:domain` reflects the rebuild immediately.
@@ -2225,7 +2225,7 @@ Run the **free, local** self-diagnostics behind the Settings → General → Sys
 
 `status` is one of `ok` | `warn` | `fail` | `info`. Both frontends iterate the array, so a new row needs no frontend change.
 
-The `install-mode` row is always `info` — neither mode is an error, and the row exists so a support conversation starts from the right mental model. The `git` row runs a local `git --version` (free, no network); it reports `fail` when git is absent, because **both** Personal Sync and the updater need it, and it is skipped entirely on a build whose capabilities need neither.
+The `install-mode` row is always `info` — neither mode is an error, and the row exists so a support conversation starts from the right mental model. The `git` row runs a local `git --version` (free, no network); it reports `fail` when git is absent, because **both** Backup and the updater need it, and it is skipped entirely on a build whose capabilities need neither.
 
 ---
 
@@ -2280,7 +2280,7 @@ Deliberately a **read** route, and deliberately **not** behind `guardConcurrent`
 
 | Field | Meaning |
 |---|---|
-| `safeToQuit` | `!activeWrites && !updateInProgress`. An update in flight is mid `git reset --hard` + `npm install`, which is at least as bad to interrupt as an ingest. |
+| `safeToQuit` | `!activeWrites && !updateInProgress`. An update in flight is mid `git reset --hard` + `npm install`, which is at least as bad to interrupt as an add. |
 | `operations` | Capped at `MAX_LISTED_OPERATIONS` (**50**) entries, each an explicit `{domain, count, ops}` allow-list — never a spread of registry internals. `domain` is a string (`''` if the registry held a non-string), `count` a number (`0` if non-finite), `ops` an array of strings. Every string is capped at `MAX_WIRE_STRING` (2000 chars). |
 | `operationsTotal` | The **true** total, measured **before** the 50-cap is applied, so a cap is never mistaken for a measurement. |
 
@@ -2294,7 +2294,7 @@ Deliberately a **read** route, and deliberately **not** behind `guardConcurrent`
 `health-fix`, `health-fix-all`, `health-fix-all-safe`, `broken-links-apply`,
 `orphan-rescue-apply`, `index-rebuild-apply`, `semantic-dupes-merge-batch`, `sharedbrain-push`,
 `sharedbrain-pull`, `sharedbrain-synthesize`, `sharedbrain-revoke`, plus the
-default `write`. Shared Brain synthesis and revoke register against a
+default `write`. Shared Brain combine and revoke register against a
 `shared-<slug>` domain.
 
 If the registry itself throws, the endpoint answers `200` with **exactly three
@@ -2522,9 +2522,9 @@ Phase 3 (v2.4.5+). Runs the local candidate-pair pre-filter only. Makes **no LLM
 
 `candidatePairs` is what the scan will really **send**: the top N, after ranking, of the pairs with no remembered answer. `estimatedTokens` and the cost cover only those; `estimatedTokens` is 400 a pair, the budget the ceiling reads, and `estimatedUsd` is priced as `/compare-all/estimate` prices a pair. `totalCandidates` is every live, non-dismissed pair. `truncated: true` means more pairs are waiting than your cap sends in one run. Coverage is additive: `totalPairs` (live, non-dismissed), `checkedPairs` (with an answer that still applies), `leftPairs`, `nextPairs` (what the next run sends) and `rememberedPairs` (found earlier, listed again free). `checkedPairs + leftPairs === totalPairs`. `maxPairs` (**new in v3.72.1**, additive) echoes the user's own candidate-pair cap, so the confirm dialog can name it without a second lookup. If `estimatedTokens` would exceed `costCeilingTokens`, the scan is refused before it starts (see `POST /api/health/:domain/semantic-dupes/scan` below) — nothing is spent.
 
-`recentNewPages` is `{pages, pairs}`: how many recently ingested pages still have an unanswered pair, and how many such pairs there are. Those pairs are sent first. It is `{pages: 0, pairs: 0}` when there are none or the record is lost. The same field is on `GET .../semantic-dupes/status` (when `hasChecks` is true), `GET .../semantic-dupes/compare-all/estimate` and the scan's `start` event, and is `recent_new_pages` in the MCP tool `scan_semantic_duplicates`'s estimate.
+`recentNewPages` is `{pages, pairs}`: how many recently added pages still have an unanswered pair, and how many such pairs there are. Those pairs are sent first. It is `{pages: 0, pairs: 0}` when there are none or the record is lost. The same field is on `GET .../semantic-dupes/status` (when `hasChecks` is true), `GET .../semantic-dupes/compare-all/estimate` and the scan's `start` event, and is `recent_new_pages` in the MCP tool `scan_semantic_duplicates`'s estimate.
 
-An ingest's `done` event, its `result` in `GET /api/ingest/activity` and each batch item's `result` carry `newPagesToCompare`: `{newPages, comparable, pairs}`. When no page was created or no comparison could run on the domain, it is absent from the `done` event and `null` in the other two. `comparable` is how many of the created pages have an unanswered candidate pair. The result shows a line only when it is above 0.
+An add's `done` event, its `result` in `GET /api/ingest/activity` and each batch item's `result` carry `newPagesToCompare`: `{newPages, comparable, pairs}`. When no page was created or no comparison could run on the domain, it is absent from the `done` event and `null` in the other two. `comparable` is how many of the created pages have an unanswered candidate pair. The result shows a line only when it is above 0.
 
 **Errors**
 
@@ -2614,7 +2614,7 @@ The confirm for **Compare all remaining**: every pair not yet answered. No LLM c
 
 ## POST /api/health/:domain/semantic-dupes/compare-all/start
 
-**Request body:** `{ "confirmedModel": "gemini-3.5-flash-lite", "confirmedUsd": 1.67 }`, or `confirmedTokens` for a free or unpriced model. Answers at once with `{ok: true, job}`; the job keeps running if the client leaves. It stops by itself before the call that would pass 120% of the confirmed amount. Refused on a read-only mirror (400).
+**Request body:** `{ "confirmedModel": "gemini-3.5-flash-lite", "confirmedUsd": 1.67 }`, or `confirmedTokens` for a free or unpriced model. Answers at once with `{ok: true, job}`; the job keeps running if the client leaves. It stops by itself before the call that would pass 120% of the confirmed amount. Refused on a read-only copy (400).
 
 ## POST /api/health/:domain/semantic-dupes/compare-all/pause
 
@@ -2642,7 +2642,7 @@ While a job runs in a domain, `POST /scan` and `POST /forget` there answer 409 `
 
 ## POST /api/health/:domain/semantic-dupes/forget
 
-Forgets which pairs were checked in this domain: removes `<user data>/.duplicate-checks/<domain>.json` and its last figures. The wiki and the dismissals are untouched, and the next scan starts over and costs money again. Allowed on a read-only mirror, because the file is this computer's and not the mirror's. Returns `{ok: true}`.
+Forgets which pairs were checked in this domain: removes `<user data>/.duplicate-checks/<domain>.json` and its last figures. The wiki and the dismissals are untouched, and the next scan starts over and costs money again. Allowed on a read-only copy, because the file is this computer's and not the read-only copy's. Returns `{ok: true}`.
 
 ---
 
@@ -2770,7 +2770,7 @@ v3.0.1-beta.16. DESTRUCTIVE. SSE stream. Applies a plan (from `/plan`) to disk. 
 
 **SSE events**: `start { actions }`, `progress { done, total }`, `done { retargeted, stripped, downgraded, filesChanged, occurrencesReplaced, totalActions }`, `error { error }`.
 
-Retargets preserve alias text (`[[X|Label]]` → `[[target|Label]]`); strips keep the readable text (`[[X|Label]]` → `Label`, `[[X]]` → `X`). Every Health write saves a copy of each file first, so it can be undone from Wiki health › Recent changes for 30 days, on the computer that made it, while none of its pages has changed since. See [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix). The Sync routes still have no revert or discard endpoint.
+Retargets preserve alias text (`[[X|Label]]` → `[[target|Label]]`); strips keep the readable text (`[[X|Label]]` → `Label`, `[[X]]` → `X`). Every Health write saves a copy of each file first, so it can be undone from Health › Recent changes for 30 days, on the computer that made it, while none of its pages has changed since. See [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix). The Backup routes still have no revert or discard endpoint.
 
 ---
 
@@ -2784,7 +2784,7 @@ v3.0.1-beta.17. No LLM. Returns `{ ok, orphanCount, inventorySize, estimatedToke
 
 v3.0.1-beta.17. READ-ONLY (LLM calls, no writes). SSE stream. For each orphan the AI picks the best existing "home" page to link from.
 
-**SSE events**: `start { orphans, batches }`, `progress { processed, total }`, `batch-error { batch, error }`, `done { plan, summary, cost }`, `error`. Each plan entry: `{ orphanSlug, orphanPath, orphanType, target, description, confidence }`. `summary` = `{ rescuable, noHome, orphans }`. Orphans with no confident home are omitted from the plan.
+**SSE events**: `start { orphans, batches }`, `progress { processed, total }`, `batch-error { batch, error }`, `done { plan, summary, cost }`, `error`. Each plan entry: `{ orphanSlug, orphanPath, orphanType, target, description, confidence }`. `summary` = `{ rescuable, noHome, orphans }`. Pages nothing links to with no confident home are omitted from the plan.
 
 ---
 
@@ -2831,7 +2831,7 @@ v3.0.1-beta.15. DESTRUCTIVE. SSE stream. Merges a caller-supplied list of semant
 | `done` | `{ merged, stale, skipped, ineligible, errors, total, results }` — the five counts sum to `total`; `results` is `[{keepSlug, removeSlug, status, reason?}]`. |
 | `error` | `{ error }` |
 
-A regretted batch is ONE change in Wiki health › Recent changes, undone all at once. Every Health write saves a copy of each file first, so it can be undone from Wiki health › Recent changes for 30 days, on the computer that made it, while none of its pages has changed since. See [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix). The Sync routes still have no revert or discard endpoint.
+A regretted batch is ONE change in Health › Recent changes, undone all at once. Every Health write saves a copy of each file first, so it can be undone from Health › Recent changes for 30 days, on the computer that made it, while none of its pages has changed since. See [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix). The Backup routes still have no revert or discard endpoint.
 
 ---
 
@@ -2878,24 +2878,24 @@ The existing `/fix` endpoint accepts a new pseudo-type `semanticDupe` in v2.4.5.
 
 ### Recent changes and Undo (`/api/health/:domain/changes`)
 
-Before a Health action writes, `src/brain/health-undo.js` copies every file it will change, outside `domains/`, never synced. A copy that cannot be saved stops the action.
+Before a Health action writes, `src/brain/health-undo.js` copies every file it will change, outside `domains/`, never backed up. A copy that cannot be saved stops the action.
 
 | Route | What it does |
 |---|---|
 | `GET /api/health/:domain/changes` | `{ ok, changes, keepDays: 30, thisComputerOnly: true }`. Each change: `{ id, at, kind, title, status: 'ready'\|'undone'\|'stuck', pages, pageList, deleted, index, interrupted? }`, newest first, last 30 days. Read-only. |
 | `GET /api/health/:domain/changes/:id` | Can it be undone now? `{ ok, change, conflicts: [{page, why, laterChange?}], message? }`. Read-only. |
-| `POST /api/health/:domain/changes/:id/undo` | Puts every file back exactly, or none. `409 { code: 'undo-conflict', conflicts }` when any file changed since; `404` for an unknown or expired change; `400` on a read-only mirror. Takes the domain's write lock. |
+| `POST /api/health/:domain/changes/:id/undo` | Puts every file back exactly, or none. `409 { code: 'undo-conflict', conflicts }` when any file changed since; `404` for an unknown or expired change; `400` on a read-only copy. Takes the domain's write lock. |
 
 `GET /api/health/:domain` also returns `recentChanges` (how many the list shows). Every write route's reply gains `undo: { id, title, pages, … }` when it changed files. There is no undo over the MCP.
 
-## Personal Sync endpoints (`/api/sync`)
+## Backup endpoints (`/api/sync`)
 
 Mounted at `/api/sync/` (`src/routes/sync.js`). Thirteen routes, and **that is the whole
 surface** — there is deliberately no revert, discard or history endpoint. Every mutating
 route sits behind `guardConcurrent`, so a wiki write in flight yields a `409`
 `conflictResponse` rather than letting a git command race it.
 
-**The reads never write** (Sync fix round). `GET /status`, `/pending` and `/remote-status`
+**The reads never write** (Backup fix round). `GET /status`, `/pending` and `/remote-status`
 run their git reads with `--no-optional-locks`, and the one work-tree diff they make
 (`git diff … HEAD`) runs against a temporary **copy** of the index (`GIT_INDEX_FILE`):
 measured on git 2.48.1, porcelain `git diff` rewrites the index under `index.lock` when a
@@ -2910,12 +2910,12 @@ still writes the remote-tracking ref (`origin/main`); nothing else is written.
 | `GET /backup-report` | no | no (local; walks the folder, so it is not part of `/status`) |
 | `GET /pending` (phase 5) | no | no (local git reads only; never fetches, never the index) |
 | `POST /preflight` | yes | **no — measures only** |
-| `POST /set-aside-foreign` (Sync fix round) | yes, and inside the sync job's gate | no — renames the OTHER install's `.knowledge-git` beside the knowledge folder; never deletes |
+| `POST /set-aside-foreign` (Backup fix round) | yes, and inside the Backup job's gate | no — renames the OTHER install's `.knowledge-git` beside the knowledge folder; never deletes |
 | `POST /setup` | yes | depends on `mode`; see below |
 | `POST /push` | yes | commits + pushes |
 | `POST /pull` | yes | merges (`-X theirs`) |
 | `POST /sync` | yes | pull then push |
-| `DELETE /disconnect` | yes | no — removes this install's credential file (and, unless the git dir was adopted, its sync history folder) |
+| `DELETE /disconnect` | yes | no — removes this install's credential file (and, unless the git dir was adopted, its back up history folder) |
 | `POST /token` (v3.99.2) | yes | no — replaces the token only, after GitHub accepts it |
 | `GET /job` | no | no |
 
@@ -2933,15 +2933,15 @@ with an argument array; nothing reaches a shell, so a folder, URL or token is al
 argument whatever it contains. `POST /push`, `/pull` and `/sync` refuse with code
 **`folder-changed`** (`{error, code, details: {field: "domainsPath", syncedFolder?}}`), before anything is
 sent or received, when the knowledge folder is not the one this install backs up (recorded
-in the sync repository's own git config as `curator.workTree`, read with `--local` and
+in the Backup repository's own git config as `curator.workTree`, read with `--local` and
 compared exactly: no trim; only `..`, a trailing separator, links and, on Windows, letter
 case are folded; a repository with no record yet is checked by what it tracks). With a
 record, the sentence names that folder (`syncedFolder`) and says to set it back in Settings
 (the folder routes accept exactly that folder while connected), or to Disconnect and connect
 again; when that recorded folder is gone or a link now stands at it (`details.syncedFolderGone`,
 v4.2.1), it says so and names only making it available or Disconnect. With no record, it names
-no folder and says Settings accepts one that still holds every file Sync backs up (v4.2.1; the
-record is written only by a sync that got past the deletion guard). Before, an unrecognised failure
+no folder and says Settings accepts one that still holds every file Backup backs up (v4.2.1; the
+record is written only by a backup that got past the deletion guard). Before, an unrecognised failure
 answered with git's own text, home path and all. `GET /remote-status` is polled in the
 background, so it carries `remoteError` (the sentence) and `remoteErrorCode`, and never
 a `detail`.
@@ -2951,7 +2951,7 @@ files, checkedAt, remoteError, remoteErrorCode, byDomain, cached}`: `files` is t
 incoming paths; **`byDomain`** (phase 5, additive) counts the incoming files per top folder
 from the FULL list, not the preview (read with `-z`, so a folder name git would quote is
 counted under its own name). **Every** incoming file is counted, a credential-shaped name
-included — it arrives with the pull — so the domains add up to `behindFiles` (Sync fix
+included — it arrives with the pull — so the domains add up to `behindFiles` (Backup fix
 round; before, `byDomain` left such a name out while `behindFiles` counted it). A failed
 check is `behindFiles: null` and `byDomain: {}` — never 0.
 
@@ -2981,52 +2981,52 @@ Unconfigured installs get `{"configured": false}`; a failure gets
 
 - `changesCount` — files whose current version has not reached GitHub: the union of
   uncommitted files and the files of any commits made here that `origin/main` (as last
-  fetched — this path never fetches) does not have, **less the files Sync never sends**
-  (Sync fix round: a credential-shaped name, an Obsidian plugin settings file holding a
-  key — the staging guard's own test). This is the number the rail badge and the Sync
+  fetched — this path never fetches) does not have, **less the files Backup never sends**
+  (Backup fix round: a credential-shaped name, an Obsidian plugin settings file holding a
+  key — the staging guard's own test). This is the number the rail badge and the Backup
   page show, and it equals `GET /pending`'s `up.total`.
-- `heldBack` — (Sync fix round, appended last) how many changed files Sync never sends,
+- `heldBack` — (Backup fix round, appended last) how many changed files Backup never sends,
   and so are not in `changesCount`; a number, never a name. The page says it on the Up row.
 - `uncommittedCount` — of `changesCount`, the files that are uncommitted (not yet in a
   local commit at all).
 - `unpushedCommits` — commits made here that `origin/main` does not have; `null` when
-  there is no `origin/main` yet (never synced).
+  there is no `origin/main` yet (never backed up).
 - `lastSync` — **v3.72.1.** An ISO timestamp, or `null`. This is the time this install
   last **recorded** a successful exchange with GitHub — a push that reached it, a pull,
   or a connect that completed — not the newest commit's date. It used to be read from
   `git log`'s commit date, which was wrong after a fast-forward pull (that is the OTHER
-  machine's commit time) or a failed push (a commit that never reached GitHub). `null`
-  means no sync has been recorded yet; an install connected before v3.72.1 shows `null`
-  until its next sync and is never back-filled from a commit date.
+  computer's commit time) or a failed push (a commit that never reached GitHub). `null`
+  means no back up has been recorded yet; an install connected before v3.72.1 shows `null`
+  until its next back up and is never back-filled from a commit date.
 
 **`splitSyncRepo` and `adoptedSyncRepo` are new in v3.32.0** and are additive — every
 field above them keeps its name, type and meaning.
 
-- `adoptedSyncRepo` — this install is driving a sync repository it **adopted** rather
+- `adoptedSyncRepo` — this install is driving a backup repository it **adopted** rather
   than one it created (see `POST /setup` below).
-- `splitSyncRepo` — a *second* sync repository exists beside the domains folder and this
+- `splitSyncRepo` — a *second* backup repository exists beside the knowledge folder and this
   install is not using it, i.e. two independent histories over one set of files. It is
   deliberately only two `existsSync` calls: it reports **that a foreign repo is
   present**, *not* that it points at the same remote, because confirming the remote
   needs a subprocess and this field is on the badge's hot path. The split is **not**
-  self-healed — the Sync view renders the two-click remedy (Disconnect, then Connect)
+  self-healed — the Backup view renders the two-click remedy (Disconnect, then Connect)
   instead, because silently switching a working install onto a different repository
   would orphan its commits.
 
-**`workTree` and `workTreeShown` are new with the Sync page on the kit (phase 5)** and
+**`workTree` and `workTreeShown` are new with the Backup page on the kit (phase 5)** and
 additive, appended after every earlier field. `workTree` is the folder this backup is
-bound to, exactly as recorded in the sync repository's own git config
+bound to, exactly as recorded in the Backup repository's own git config
 (`curator.workTree`, read with `--local`); `workTreeShown` is the same path with the home
-folder written `~`, for the screen (the Sync page's Pro **Connection** tab). Both are
+folder written `~`, for the screen (the Backup page's Pro **Connection** tab). Both are
 `null` when nothing is recorded yet (an install connected before v4.1.2 until its next
-sync, or a connection that has never synced) or the record cannot be read; never a guess.
+back up, or a connection that has never backed up) or the record cannot be read; never a guess.
 
 The **path** of an adopted git dir is not returned here. It is returned exactly once, by
 `POST /setup`'s adopt branch.
 
 ### GET /api/sync/pending
 
-**Phase 5 (the Sync page's Pro Changes tab).** What the next sync sends (`up`) and
+**Phase 5 (the Backup page's Pro Changes tab).** What the next back up sends (`up`) and
 brings in (`down`), by domain and by file. LOCAL and read-only: git reads only, argv-only
 through `git()` with `--no-optional-locks` (`diff`, `ls-files`, `rev-parse`, `rev-list`,
 `merge-base`; the work-tree diff against a temporary copy of the index), never a fetch
@@ -3071,7 +3071,7 @@ failure: `500 {error, detail?, code?}` like every route here.
   empty, `.` or `..` segment, or resolves outside the folder is dropped.
 - **The hygiene filter.** Up: a credential-shaped name (`isCredentialPath`, the staging
   guard's own test) and an Obsidian plugin settings file that holds a key are never
-  listed and never counted — Sync does not send them; `heldBack` is how many there were,
+  listed and never counted — Backup does not send them; `heldBack` is how many there were,
   a number, never a name. Down: a credential-shaped name on GitHub DOES arrive with the
   next pull, so it is counted in `total` and `byDomain` (as `/remote-status` counts it)
   and only its name is withheld: `down.unnamed` is how many.
@@ -3116,10 +3116,10 @@ business in a URL.
 | Field | Meaning |
 |---|---|
 | `remoteHasMain` | The repository has a `main` branch. `false` means empty — not an error |
-| `localHasContent` | The domains folder holds at least one domain |
+| `localHasContent` | The knowledge folder holds at least one domain |
 | `overwriteCount` / `overwriteSample` | Files that exist **on both sides with different content**, i.e. what a checkout would replace, and (v4.1.2) any local file, link or folder **in the way** of the repository's (a file `alpha` where the repository has `alpha/…`), listed by its local path. Sample is the first 10, sorted |
 | `createCount` | Files the checkout would merely create |
-| `foreignSyncRepo` | Another install's sync repository governing this same folder, or `null`. `originUrl` has credentials stripped; `repoUrl` (Sync fix round) is that address as the connect form takes it — no credential, no `.git`, `null` when unreadable — for **Use that repository instead**; `folder` is where that connection lives, `~`-relative, display only |
+| `foreignSyncRepo` | Another install's backup repository governing this same folder, or `null`. `originUrl` has credentials stripped; `repoUrl` (Backup fix round) is that address as the connect form takes it — no credential, no `.git`, `null` when unreadable — for **Use that repository instead**; `folder` is where that connection lives, `~`-relative, display only |
 | `recommendedMode` | `adopt` \| `push` \| `merge` \| `pull` — a **UI hint**. Note `adopt` is *not* a valid `mode` for `POST /setup`; adoption is detected there, not requested |
 
 **It writes nothing outside a temporary directory.** The remote is fetched into a
@@ -3136,7 +3136,7 @@ download twice.
 
 ### POST /api/sync/set-aside-foreign
 
-Sync fix round, Amendment 1: the way out of `foreign-sync-repo` that does not adopt.
+Backup fix round, Amendment 1: the way out of `foreign-sync-repo` that does not adopt.
 **Renames** the other install's connection, `<parent of the knowledge folder>/.knowledge-git`,
 to `.knowledge-git-set-aside-<YYYY-MM-DD>` (then `-2`, `-3`… if taken) in the same folder.
 **Never deletes**, never touches the knowledge folder, runs git only to read the old
@@ -3148,9 +3148,9 @@ dir, and no foreign repository detected.
 **`400 {error, code: "set-aside-folder-missing"}`**, nothing moved. A folder that is not the
 one found now is refused `set-aside-changed`.
 
-**One at a time.** The rename runs inside the sync job's one-at-a-time gate
-(`runSyncJob(…, {record: false})`: it holds the gate but never replaces the last sync
-run's record). A sync, a connect or a second set-aside while it runs is refused
+**One at a time.** The rename runs inside the Backup job's one-at-a-time gate
+(`runSyncJob(…, {record: false})`: it holds the gate but never replaces the last back up
+run's record). A back up, a connect or a second set-aside while it runs is refused
 `sync_running`; two presses at once move the folder once.
 
 **Response** — `{ ok: true, already: false, from, to, toName, originUrl, undo }` (`from`/`to`
@@ -3161,7 +3161,7 @@ A folder that vanishes between the checks and the rename (`ENOENT`) answers `alr
 never an error.
 
 **Refusals** — `409 {error, code, details}`, nothing moved: `set-aside-connected` (this install is
-connected), `sync_running` (a sync job, or another set-aside, is running), `set-aside-busy` (ANY
+connected), `sync_running` (a backup job, or another set-aside, is running), `set-aside-busy` (ANY
 `*.lock` file anywhere under that folder — `index.lock`, `refs/heads/<b>.lock`,
 `refs/remotes/origin/HEAD.lock`, `objects/maintenance.lock`, … — or `gc.pid`, listed in
 `details.locks`; or a folder under it that cannot be read, `details.unreadable` — it cannot tell; or a walk past 20,000 entries; or a domain's write lock held by a live PID), `set-aside-not-a-folder`
@@ -3179,7 +3179,7 @@ the concurrent-write guard while a page write is in flight. Tests: `scripts/test
 `mode` is one of **`push`**, **`merge`**, **`pull`**. Anything else is refused with
 `invalid-mode`.
 
-| `mode` | What it does to the folder on this machine |
+| `mode` | What it does to the folder on this computer |
 |---|---|
 | `push` | **Nothing.** Commits and pushes the folder up. Refuses with `remote-not-empty` if the repository already holds a wiki |
 | `merge` (v3.32.0) | **Commits the local folder FIRST**, then merges the remote in with `--allow-unrelated-histories -X ours`. That ordering is the entire recoverability property: the pre-merge bytes stay reachable from the merge commit's first parent |
@@ -3199,7 +3199,7 @@ the catch-ladder and escalated to `git reset --hard` — the defect that destroy
 morning's working state. There is now **no silent escalation**: only
 `confirmOverwrite === true` reaches the reset.
 
-**Repo adoption.** Before doing anything, `setup()` looks for a sibling sync repository
+**Repo adoption.** Before doing anything, `setup()` looks for a sibling backup repository
 at `dirname(domainsDir)/.knowledge-git` — the layout a pre-app install necessarily has,
 because in repo mode the user-data dir *is* the checkout. If one is there:
 
@@ -3226,7 +3226,7 @@ that is already connected refuses rather than re-pointing it at another reposito
 (Disconnect first; Replace token changes only the token).
 
 **A connect that does not finish leaves the install as it found it (v4.1.2).** Whatever
-stops it (a refused push, a rejected token, an unreachable host, a refusal above): a sync
+stops it (a refused push, a rejected token, an unreachable host, a refusal above): a backup
 git dir THIS call created is removed; one that already existed keeps everything and only
 its `origin` address is put back (none at all if the install was not connected, so no
 token stays behind); the `.gitignore` it wrote into the folder is taken back out. The
@@ -3245,28 +3245,28 @@ remote's no longer block a `pull`. A repository created by `/setup` pins
 ### POST /api/sync/push · /pull · /sync · DELETE /disconnect
 
 Unchanged behaviour, except the v4.1.2 `folder-changed` refusal above. `pull()` resolves with `git pull --no-rebase -X theirs` — the
-steady-state rule, where origin is shared truth and this machine is expected to have
+steady-state rule, where origin is shared truth and this computer is expected to have
 pushed already. That is **not** the same as `merge`'s `-X ours` on a first connect,
 where the local side has by construction never been pushed anywhere, so preferring
 origin would prefer a revision that provably lacks the user's newest work.
 `pull()` was not touched by v3.32.0.
 
-**One sync at a time (v3.89.2).** `/push`, `/pull`, `/sync`, `/setup` and `/disconnect`
+**One back up at a time (v3.89.2).** `/push`, `/pull`, `/sync`, `/setup` and `/disconnect`
 run through a single-flight gate (`src/brain/sync-job.js`). A second start while one runs
 is refused with **409** `{error, code: "sync_running", running: {id, kind, startedAt}}` —
-never queued and never run beside the first (two concurrent syncs race each other's refs,
-and the loser used to report "Another sync check was running at the same time"). A
+never queued and never run beside the first (two concurrent backs up race each other's refs,
+and the loser used to report "Another back up check was running at the same time"). A
 request whose client goes away mid-sync is not cancelled: the server finishes it.
 
 ### POST /api/sync/token
 
-**v3.99.2.** Replace the GitHub token of a **connected** Sync without disconnecting
+**v3.99.2.** Replace the GitHub token of a **connected** Backup without disconnecting
 (`replaceToken()` in `src/brain/sync.js`). Before this the only route was Disconnect,
-which deletes this install's sync history folder.
+which deletes this install's back up history folder.
 
 **Request** — `{ "token": "<new token>" }`. A `POST`, so the cross-origin guard applies,
 and the token travels in the body, never in a URL. Behind `guardConcurrent` and the
-single-flight sync gate (`409 sync_running` while a sync runs).
+single-flight back up gate (`409 sync_running` while a backup runs).
 
 **What it does.**
 1. Checks the token's shape (`[A-Za-z0-9_-]{20,255}`), refusing anything else before it
@@ -3274,13 +3274,13 @@ single-flight sync gate (`409 sync_running` while a sync runs).
 2. **Checks the token, writing nothing.** On **github.com** (an `https://github.com/owner/repo`
    or `git@github.com:owner/repo` address): one `GET /repos/{owner}/{repo}` on the GitHub
    API (token in the `Authorization` header only, redirects refused, 30-second timeout),
-   and the token must have `permissions.push === true`: Sync pushes, so a token that can
+   and the token must have `permissions.push === true`: Backup pushes, so a token that can
    only read is refused (`sync-new-token-read-only`). For **any other host** (and
    `file://`): `git ls-remote --heads` against the configured repository with the new
    address (`GIT_TERMINAL_PROMPT=0`, 30-second timeout), which proves only that the token
    can **read**; a token that cannot write passes it there, and the next push fails with
    `sync-token-no-access`.
-3. Only when the check passes, rewrites both places the token lives, together: the sync git
+3. Only when the check passes, rewrites both places the token lives, together: the Backup git
    dir's `origin` address (`config` chmod `0600`) and `.sync-config.json`'s `token`
    (every other key kept, atomic, `0600`). If the second write fails, the first is put
    back (the old address, or no `origin` if there was none). An adopted git dir keeps its
@@ -3313,8 +3313,8 @@ response, no error and no log line.
 | 400 | `sync-token-check-failed` | Any other check failure; GitHub's answer or git's text is in `detail` |
 | 400 | `sync-token-save-failed` | The check passed, a write failed; any partial write was undone (the git address put back), so nothing changed; `detail` says why |
 | 400 | `sync-token-save-partial` | The check passed, the git address was rewritten, the settings file could not be, **and** putting the old address back failed too. The one refusal after which the two places may differ; `detail` carries both errors. Use Replace token again with the same token |
-| 409 | `sync-not-configured` | Sync is not connected on this install |
-| 409 | `sync_running` / write conflict | A sync or a wiki write is running |
+| 409 | `sync-not-configured` | Backup is not connected on this install |
+| 409 | `sync_running` / write conflict | A back up or a wiki write is running |
 
 Anything unexpected is **500** with `describeSyncError`'s body.
 
@@ -3323,15 +3323,15 @@ Anything unexpected is **500** with `describeSyncError`'s body.
 `{running, last}` — the running job (`{id, kind, startedAt}`) or `null`, and the last
 finished one (`{id, kind, startedAt, finishedAt, state: "done"|"failed", result?, error?}`,
 where `result` is what the POST returned) or `null`. Process-local and instant; no git
-call. The Sync page reads it on entry and polls it while it follows a run it did not
-start (a reload mid-sync, the Context page's Sync button), so the run and its result show
+call. The Backup page reads it on entry and polls it while it follows a run it did not
+start (a reload mid-sync, the Context page's Backup button), so the run and its result show
 whatever page the user was on when it started.
 
 ---
 
 ## Shared Brain endpoints (`v3.0.0-beta+`)
 
-Mounted at `/api/sharedbrain/`. All routes except `/feature-flag` and `/enable-flag` require `sharedBrainEnabled: true` in `.curator-config.json`; otherwise they return **404** with `error: "Shared Brain is not enabled..."`. The flag is `false` by default for v2.x-installed users; flipping it requires an explicit POST to `/enable-flag` or clicking the "Enable Shared Brain (beta)" button in the **Shared Brain** view, reached since v3.64.0 from the SHARED BRAIN section of any domain's page rather than from a rail entry of its own (through v3.40.0 it lived in Settings in the pre-redesign `/old` frontend, where it had moved from the Sync tab in v3.0.2; that frontend was deleted in v3.41.0).
+Mounted at `/api/sharedbrain/`. All routes except `/feature-flag` and `/enable-flag` require `sharedBrainEnabled: true` in `.curator-config.json`; otherwise they return **404** with `error: "Shared Brain is not enabled..."`. The flag is `false` by default for v2.x-installed users; flipping it requires an explicit POST to `/enable-flag` or clicking the "Enable Shared Brain (beta)" button in the **Shared Brain** view, reached since v3.64.0 from the SHARED BRAIN section of any domain's page rather than from a rail entry of its own (through v3.40.0 it lived in Settings in the pre-redesign `/old` frontend, where it had moved from the Backup tab in v3.0.2; that frontend was deleted in v3.41.0).
 
 Endpoints marked **SSE** stream `text/event-stream` progress events (`{type, message, ...meta}`) ending in `{type: "done", result: {...}}` or `{type: "error", message}`.
 
@@ -3346,13 +3346,13 @@ Endpoints marked **SSE** stream `text/event-stream` progress events (`{type, mes
 
 | Path | Description |
 |---|---|
-| `GET /api/sharedbrain/list` | `{connections: [...]}` with tokens masked. v3.43.0+: each connection also carries an explicit boolean `has_admin_token` — true exactly for the connections `/admin-token/rotate` will not refuse with `no_admin_token`. It exists because `admin_token` is MASKED in this listing, and a client deciding whether to offer the admin affordances must not have to reason about how a credential happens to be redacted. v3.0.4+: each connection carries an additive `pending_pages` count — pages changed since `last_push_at` (∪ `pending_retry`, minus `permanent_skip`) across its contributing domains; cheap mtime scan only. Read-only connections always report 0. `pending_pages` and `pending_retry_pages` are each `null` (not `0`) when they could not be counted (an unreadable watermark or a domain scan that threw) — a client should read that as "unknown", never as "nothing pending". `pending_retry_pages` (**new in v3.72.1**, additive) is how many of `pending_pages` are automatic retries of a page that failed a previous push and still exists locally. It is read by the Shared Brain panel; the shell's Sync badge deliberately does NOT fold it in (`src/public/next/app.js`), and the navbar that once carried it went with the old shell in v3.41.0. `last_contribution_at` (**new in v3.72.1**) is set only once a push has actually sent a contribution — a push that finds nothing to send never moves it; a connection whose only recorded time predates v3.72.1 shows that older watermark instead, labelled as such by the client. **2026-12-02 (Team's brain):** the connections are counted in parallel, and each carries an additive `estimate` — the same local object `GET /api/sharedbrain/estimate?pages=<its pending_pages>` returns (model, `push` range, `resolve` per-difference price; no network, no LLM), or `null` when it could not be made.  |
-| `GET /api/sharedbrain/estimate?pages=N` | **New in v4.7.0** (P5-D9), read-only and local: no network, no LLM call. `pages` is one whole number from 0 to 100,000 (the pending count the client already shows; absent means 0). Returns `{needsKey, model, modelLabel, free, costNote, push: {pages, perPageLow, perPageHigh, usdLow, usdHigh} \| null, resolve: {usd} \| null, assumption: {pushPage, resolveCall}}`. Each pushed page is one delta call priced through `priceUsageUsd` with `calls: 1` (tier-aware) at the stated low and high usage (`src/brain/sharedbrain-estimate.js`); `resolve` is ONE synthesis conflict call (the number of such calls is unknown before a run, so no run total is offered). `push`/`resolve` are `null`, never `$0`, when the model's price is not published. 400 for any other `pages` — a sign, a fraction, an exponent, a repeated `pages`, `pages[]`, or a count above 100,000 (v4.7.0 fix round: never priced as something else); behind the feature-flag gate like every Shared Brain route. |
-| `POST /api/sharedbrain/save` | Body: `{connection: {...}}`. Validated server-side. UUIDs assigned if missing. Rejects with 400 if `github_pat` looks like a masked display value (defense against round-trip overwrites). v3.0.4+: optional boolean `read_only` field (defaults `false`) — set by the wizard when the PAT verdict is valid-but-no-write-access; read-only connections may have zero `local_domains`. v3.0.5+: optional `admin_token` (single-line string 16-200 chars or null; masked-ellipsis values refused) and `data_handling_terms` (`contributor_retains` \| `organisational`, persisted for invite re-display). **v4.1.2 (audit B3), on an EXISTING id:** `fellow_id` is kept (a different one → 400 `sharedbrain-fellow-id-fixed`); an update that omits `admin_token` keeps the stored one; adding one to a connection that has none → 403 `no_admin_token` (an admin token is set only when a connection is created); a different one → 403 `admin_token_mismatch` (rotate changes it). The admin token is a check on this computer only; what a person can change on GitHub is decided by their own GitHub token's permissions. **v4.1.2 (B4):** a `label`/brain name must be a single line of at most 200 characters. |
-| `DELETE /api/sharedbrain/:id` | Removes the connection from this machine. The remote shared repo is unaffected. **v4.1.2 (B8):** `409` (the write-conflict body) while THIS connection's push, pull, synthesis, revoke or token replace runs; an unrelated ingest does not block it. |
+| `GET /api/sharedbrain/list` | `{connections: [...]}` with tokens masked. v3.43.0+: each connection also carries an explicit boolean `has_admin_token` — true exactly for the connections `/admin-token/rotate` will not refuse with `no_admin_token`. It exists because `admin_token` is MASKED in this listing, and a client deciding whether to offer the admin affordances must not have to reason about how a credential happens to be redacted. v3.0.4+: each connection carries an additive `pending_pages` count — pages changed since `last_push_at` (∪ `pending_retry`, minus `permanent_skip`) across its contributing domains; cheap mtime scan only. Read-only connections always report 0. `pending_pages` and `pending_retry_pages` are each `null` (not `0`) when they could not be counted (an unreadable watermark or a domain scan that threw) — a client should read that as "unknown", never as "nothing pending". `pending_retry_pages` (**new in v3.72.1**, additive) is how many of `pending_pages` are automatic retries of a page that failed a previous push and still exists locally. It is read by the Shared Brain panel; the shell's Backup badge deliberately does NOT fold it in (`src/public/next/app.js`), and the navbar that once carried it went with the old shell in v3.41.0. `last_contribution_at` (**new in v3.72.1**) is set only once a push has actually sent a contribution — a push that finds nothing to send never moves it; a connection whose only recorded time predates v3.72.1 shows that older watermark instead, labelled as such by the client. **2026-12-02 (Team's brain):** the connections are counted in parallel, and each carries an additive `estimate` — the same local object `GET /api/sharedbrain/estimate?pages=<its pending_pages>` returns (model, `push` range, `resolve` per-difference price; no network, no LLM), or `null` when it could not be made.  |
+| `GET /api/sharedbrain/estimate?pages=N` | **New in v4.7.0** (P5-D9), read-only and local: no network, no LLM call. `pages` is one whole number from 0 to 100,000 (the pending count the client already shows; absent means 0). Returns `{needsKey, model, modelLabel, free, costNote, push: {pages, perPageLow, perPageHigh, usdLow, usdHigh} \| null, resolve: {usd} \| null, assumption: {pushPage, resolveCall}}`. Each pushed page is one delta call priced through `priceUsageUsd` with `calls: 1` (tier-aware) at the stated low and high usage (`src/brain/sharedbrain-estimate.js`); `resolve` is ONE combine conflict call (the number of such calls is unknown before a run, so no run total is offered). `push`/`resolve` are `null`, never `$0`, when the model's price is not published. 400 for any other `pages` — a sign, a fraction, an exponent, a repeated `pages`, `pages[]`, or a count above 100,000 (v4.7.0 fix round: never priced as something else); behind the feature-flag gate like every Shared Brain route. |
+| `POST /api/sharedbrain/save` | Body: `{connection: {...}}`. Validated server-side. UUIDs assigned if missing. Rejects with 400 if `github_pat` looks like a masked display value (defense against round-trip overwrites). v3.0.4+: optional boolean `read_only` field (defaults `false`) — set by the wizard when the PAT verdict is valid-but-no-write-access; read-only connections may have zero `local_domains`. v3.0.5+: optional `admin_token` (single-line string 16-200 chars or null; masked-ellipsis values refused) and `data_handling_terms` (`contributor_retains` \| `organisational`, persisted for invite re-display). **v4.1.2 (audit B3), on an EXISTING id:** `fellow_id` is kept (a different one → 400 `sharedbrain-fellow-id-fixed`); an update that omits `admin_token` keeps the stored one; adding one to a connection that has none → 403 `no_admin_token` (an admin code is set only when a connection is created); a different one → 403 `admin_token_mismatch` (rotate changes it). The admin code is a check on this computer only; what a person can change on GitHub is decided by their own GitHub token's permissions. **v4.1.2 (B4):** a `label`/brain name must be a single line of at most 200 characters. |
+| `DELETE /api/sharedbrain/:id` | Removes the connection from this computer. The remote shared repo is unaffected. **v4.1.2 (B8):** `409` (the write-conflict body) while THIS connection's push, pull, combine, revoke or token replace runs; an unrelated add does not block it. |
 | `POST /api/sharedbrain/:id/unskip` | v3.0.4+. Body: `{pages?: string[]}` — clears the listed pages from `permanent_skip` (omit `pages` to clear all) and resets their `pending_retry` strike counters, so they're re-attempted on the next push. Paths not actually skipped are ignored. Returns `{ok, unskipped, permanent_skip}`. Local config change only; not SSE. |
-| `GET /api/sharedbrain/:id/members` | v3.0.5+. Member directory: everyone who has ever contributed to this brain. Returns `{members: [{fellow_id, short_id, submissions, pages, page_updates, first_contributed_at, last_contributed_at, display_name}], self_fellow_id}`. Identity is storage-path-derived (same trust rule as synthesis); display names are informational. Reads every contribution payload — fine at cohort scale. Powers the revoke UI's fellow picker. `pages` (**meaning fixed in v3.72.1**) is the count of **distinct** page paths this fellow has ever sent a delta for — it used to sum every delta, over-counting a page touched by several submissions; that raw sum is now the separate `page_updates` field. `last_contributed_at` is the contributor's own app's clock, not a server- or GitHub-observed time — shown as "as reported". **2026-12-02:** `?cached=1` answers from a per-connection memory cache (nothing written) while the connection's `last_push_at`/`last_pull_at`/`last_synthesis_at`/`last_contribution_at` are the ones it was read under, adding `cached_at` (when GitHub was read); a push, pull or synthesis moves a timestamp, so the next cached read re-reads; a revoke or a Leave forgets the entry. **Fix round A:** an entry also expires after `MEMBERS_CACHE_TTL_MS` (10 minutes) — another member's send moves none of this computer's timestamps — and Team's brain asks again on every visit (the kept reading first, dated, then a background re-read); a reading older than that, or taken before this computer's own last send, never says "Nothing new to combine". `?surface=admin` is never answered from the cache, and a plain `GET` (no `cached`) reads storage every time, as before, and refreshes the entry. **v4.11.1 (V-3 a): the token verdict rides the same read.** For a GitHub-backed connection every answer (200, and the 502/500 refusals) also carries `token: {verdict, checked_at}` — `works` (v4.11.2: the read succeeded AND `GET /repos/:owner/:repo` — asked once in the same burst, kept with the cached entry, never on a cache hit — says `permissions.push: true`; before v4.11.2 it meant a record was read), `read-only` (v4.11.2: GitHub answers `permissions.push: false` — the token can read, not send), `inconclusive` (it succeeded but found none, so it cannot tell a working token from one that lost access; never shown as works), `rejected` (GitHub refused the token: 401/403, or the `github-token-rejected` code; v4.11.2: also a 404 / `github-not-found`, which is what a token sees for a private repository it lost access to), `unreachable` (the check could not run: offline, rate limit, a server error). `checked_at` is when GitHub was asked; a cached answer keeps the time of the read it came from, under the same 10-minute TTL. Nothing about the token itself is in it, and nothing is written. A local-folder connection's answer has no `token`. **v4.11.2 (audit A3):** a failed read (the 502 and 500 paths) FORGETS the connection's cached entry, so a later `?cached=1` re-reads instead of answering "works" from a reading older than the failure; the page never lets a verdict with an older `checked_at` replace a newer one. Team's brain draws it on This connection ("✓ Token works · checked just now", "○ Can't check now"). **v4.11.2 fix round (audit M1, M2):** a `GET /repos` that GitHub declines for a RATE LIMIT (429, `x-ratelimit-remaining: 0`, or a 403 whose message names a rate limit, the secondary limit included) is `unreachable` ("Can't check now"), never `rejected` — the same reading as `POST /validate-pat`; the members stay cached, and a cached read asks the repository alone again until GitHub answers (a 401/403/404 refusal still forgets the entry). A **read-only member's** connection (`read_only: true`) never sends, so `permissions.push: false` reads `works` for it — no notice. |
-| `POST /api/sharedbrain/:id/admin-token/rotate` | v3.0.5+. **v3.43.0 — PROOF OF POSSESSION IS NOW REQUIRED.** Body: `{admin_token}` — the connection's CURRENT `sbat_…` token, compared constant-time through the same gate the revoke route uses. On success it generates a fresh token, stores it (single audited credential write path) and returns it **once**: `{ok, admin_token, rotated}`. Three **403** shapes, each carrying a machine-readable `code` beside the prose `error`: `no_admin_token` (this connection stores none — it is a plain contributor's, and this route will never mint one), `admin_token_required` (no usable token in the body), `admin_token_mismatch` (a token was supplied and it is the wrong one). **Until v3.43.0 this route took NO body and authenticated nothing**, so any connection on the machine could mint an admin token — and with it read every `fellow_id` from `/:id/members` and pass `/:id/revoke`, letting a plain contributor GDPR-erase the cohort admin. The provisioning use this row used to describe ("used to provision pre-v3.0.5 connections") is therefore **gone and cannot come back**: nothing on this machine can tell a legacy admin from a contributor. **Since v4.1.2 there is no way to get one either:** re-running the brain-setup wizard for a brain this computer is connected to is refused by `connectionClash`, and `/save` never adds an admin token to an existing connection. A pre-v3.0.5 admin, or one who lost the token, manages members on GitHub (the repository's Settings › Collaborators), which is the real gate. |
+| `GET /api/sharedbrain/:id/members` | v3.0.5+. Member directory: everyone who has ever contributed to this brain. Returns `{members: [{fellow_id, short_id, submissions, pages, page_updates, first_contributed_at, last_contributed_at, display_name}], self_fellow_id}`. Identity is storage-path-derived (same trust rule as combine); display names are informational. Reads every contribution payload — fine at group scale. Powers the revoke UI's fellow picker. `pages` (**meaning fixed in v3.72.1**) is the count of **distinct** page paths this fellow has ever sent a delta for — it used to sum every delta, over-counting a page touched by several submissions; that raw sum is now the separate `page_updates` field. `last_contributed_at` is the member's own app's clock, not a server- or GitHub-observed time — shown as "as reported". **2026-12-02:** `?cached=1` answers from a per-connection memory cache (nothing written) while the connection's `last_push_at`/`last_pull_at`/`last_synthesis_at`/`last_contribution_at` are the ones it was read under, adding `cached_at` (when GitHub was read); a push, pull or combine moves a timestamp, so the next cached read re-reads; a revoke or a Leave forgets the entry. **Fix round A:** an entry also expires after `MEMBERS_CACHE_TTL_MS` (10 minutes) — another member's send moves none of this computer's timestamps — and Team's brain asks again on every visit (the kept reading first, dated, then a background re-read); a reading older than that, or taken before this computer's own last send, never says "Nothing new to combine". `?surface=admin` is never answered from the cache, and a plain `GET` (no `cached`) reads storage every time, as before, and refreshes the entry. **v4.11.1 (V-3 a): the token verdict rides the same read.** For a GitHub-backed connection every answer (200, and the 502/500 refusals) also carries `token: {verdict, checked_at}` — `works` (v4.11.2: the read succeeded AND `GET /repos/:owner/:repo` — asked once in the same burst, kept with the cached entry, never on a cache hit — says `permissions.push: true`; before v4.11.2 it meant a record was read), `read-only` (v4.11.2: GitHub answers `permissions.push: false` — the token can read, not send), `inconclusive` (it succeeded but found none, so it cannot tell a working token from one that lost access; never shown as works), `rejected` (GitHub refused the token: 401/403, or the `github-token-rejected` code; v4.11.2: also a 404 / `github-not-found`, which is what a token sees for a private repository it lost access to), `unreachable` (the check could not run: offline, rate limit, a server error). `checked_at` is when GitHub was asked; a cached answer keeps the time of the read it came from, under the same 10-minute TTL. Nothing about the token itself is in it, and nothing is written. A local-folder connection's answer has no `token`. **v4.11.2 (audit A3):** a failed read (the 502 and 500 paths) FORGETS the connection's cached entry, so a later `?cached=1` re-reads instead of answering "works" from a reading older than the failure; the page never lets a verdict with an older `checked_at` replace a newer one. Team's brain draws it on This connection ("✓ Token works · checked just now", "○ Can't check now"). **v4.11.2 fix round (audit M1, M2):** a `GET /repos` that GitHub declines for a RATE LIMIT (429, `x-ratelimit-remaining: 0`, or a 403 whose message names a rate limit, the secondary limit included) is `unreachable` ("Can't check now"), never `rejected` — the same reading as `POST /validate-pat`; the members stay cached, and a cached read asks the repository alone again until GitHub answers (a 401/403/404 refusal still forgets the entry). A **read-only member's** connection (`read_only: true`) never sends, so `permissions.push: false` reads `works` for it — no notice. |
+| `POST /api/sharedbrain/:id/admin-token/rotate` | v3.0.5+. **v3.43.0 — PROOF OF POSSESSION IS NOW REQUIRED.** Body: `{admin_token}` — the connection's CURRENT `sbat_…` token, compared constant-time through the same gate the revoke route uses. On success it generates a fresh token, stores it (single audited credential write path) and returns it **once**: `{ok, admin_token, rotated}`. Three **403** shapes, each carrying a machine-readable `code` beside the prose `error`: `no_admin_token` (this connection stores none — it is a plain member's, and this route will never mint one), `admin_token_required` (no usable token in the body), `admin_token_mismatch` (a token was supplied and it is the wrong one). **Until v3.43.0 this route took NO body and authenticated nothing**, so any connection on the computer could mint an admin code — and with it read every `fellow_id` from `/:id/members` and pass `/:id/revoke`, letting a plain member GDPR-erase the group admin. The provisioning use this row used to describe ("used to provision pre-v3.0.5 connections") is therefore **gone and cannot come back**: nothing on this computer can tell a legacy admin from a member. **Since v4.1.2 there is no way to get one either:** re-running the brain-setup wizard for a brain this computer is connected to is refused by `connectionClash`, and `/save` never adds an admin code to an existing connection. A pre-v3.0.5 admin, or one who lost the token, manages members on GitHub (the repository's Settings › Collaborators), which is the real gate. |
 
 ### POST /api/sharedbrain/:id/token
 
@@ -3367,9 +3367,9 @@ cross-origin guard (a foreign `Origin` is **403** before GitHub is asked); the t
 the body, never a URL. `:id` must be a UUID (**400** `{error: "id must be a UUID"}`); an
 unknown id is **404** `{error: "connection not found"}`. Refused with **409**
 (`conflict: "write_in_progress"`, the write-registry body) while an app update or any wiki
-write (ingest, push, pull, synthesis, revoke…) is running. From that check until it answers,
+write (add, push, pull, combine, revoke…) is running. From that check until it answers,
 the replace is itself a registered write (`sharedbrain-token-replace` on `shared-<slug>`), so
-an update, a restart, Sync or another token replace answers **409**; and `push`, `pull`,
+an update, a restart, Backup or another token replace answers **409**; and `push`, `pull`,
 `synthesize` and `revoke` on **this** connection answer **409** (the same body) until it ends,
 so no action starts on the old token while the new one is being checked and saved.
 
@@ -3383,8 +3383,8 @@ so no action starts on the old token while the new one is being checked and save
    numeric `id` and an `owner/name` `full_name` (an HTML page, an empty object) is
    `sharedbrain-token-check-failed`, and nothing is saved. **The role rule.** A read-only
    member's connection (`read_only: true`) only Pulls, so a token GitHub accepts for
-   reading is enough. Every other connection — a contributor,
-   and an admin (synthesis and revoke write to the repository) — needs
+   reading is enough. Every other connection — a member,
+   and an admin (combine and revoke write to the repository) — needs
    `permissions.push === true`; a read-only token is refused rather than saved.
 4. Only then writes the token alone: the file is re-read at write time, and a connection
    that is gone, no longer GitHub-backed, or now names a different brain is refused.
@@ -3426,29 +3426,29 @@ been measured against GitHub.
 
 | Path | Description |
 |---|---|
-| `POST /api/sharedbrain/:id/push` | Body: `{local_domain?: string}`. With `local_domain` set, pushes just that domain; without it, pushes **every** domain in `connection.local_domains` sequentially (v3.0.2+ — previously only `local_domains[0]`). For each domain: finds pages changed since `last_push_at`, runs local-LLM Delta synthesis, uploads contribution payloads. Per-domain `ok:false` results are emitted as `error` events; a final `done` event carries an aggregate `message` + `results[]`. v3.0.4+: returns **400** for `read_only: true` connections, before GitHub is asked (no `code`). Since v3.99.2 its sentence gives the step that works: a token with Contents: Read and write, then **Open Shared Brain** and **Leave this Shared Brain** on the brain's card (the domain page's mirror strip has no Leave), then join again with the same invite, as a new member (new `fellow_id`); and it says Replace token can't change read-only. It used to say "re-run the Join wizard", which `/save` refuses while connected (`connectionClash`); `read_only` is fixed at join and `/:id/token` keeps it. GitHub rate-limit pressure is emitted as a `warn` event in the stream. SSE. |
-| `POST /api/sharedbrain/:id/pull` | Pulls the synthesised collective wiki into the local `domains/shared-<slug>/` mirror via the existing `writePage` pipeline. Registers in the write-registry and takes the mirror domain's `.write-lock` (v3.0.2+), so update/restart/sync/ingest return 409 while it runs. v3.0.3+: replace semantics — the union merge is bypassed for mirrors and pages deleted from the collective are pruned locally (result gains a `pruned` count; pruning is skipped when any page failed to process, to be safe). v3.0.4+: also reads `state.last-synthesis` and returns/persists `last_synthesis_at` (shown on the connection card), and surfaces rate-limit `warn` events. SSE. |
-| `POST /api/sharedbrain/:id/synthesize` | Runs the synthesis pipeline locally (admin operation). Aggregates contributions since the last synthesis, applies merge rules 1-5 from the design doc, writes synthesised pages back to shared storage. A malformed contribution now degrades to a per-page warning (`pages_failed` in the result) instead of aborting the run (v3.0.2+). v3.0.4+: returns **400** for `read_only: true` connections (since v3.99.2 with the same way to contribute as the push refusal, Replace token included); the result gains an additive `conflict_pages: string[]` naming pages with unresolved-contradiction markers this run. Registers in the write-registry. SSE. |
-| `POST /api/sharedbrain/:id/revoke` | Admin-only — GDPR Article 17. Body: `{admin_token, fellow_id, confirmation: "REVOKE-<fellow_id>"}`. Deletes the fellow's contributions + digest, scrubs Provenance-tainted collective pages (exact-token matching, v3.0.3), re-runs synthesis from scratch, appends to `state/revocations.jsonl`. v3.0.3+: writes a `state/revocation-in-progress` marker (ordinary synthesis refuses while it's active) and returns `ok:false, partial:true` with recovery guidance if the rebuild synthesis fails — re-running the revoke is idempotent and completes it. Admin-token comparison is constant-time. v3.0.5+: driven by the connection card's **Revoke a contributor…** panel (member picker + typed confirmation); the API contract is unchanged. SSE. |
+| `POST /api/sharedbrain/:id/push` | Body: `{local_domain?: string}`. With `local_domain` set, pushes just that domain; without it, pushes **every** domain in `connection.local_domains` sequentially (v3.0.2+ — previously only `local_domains[0]`). For each domain: finds pages changed since `last_push_at`, runs local-LLM Delta combine, uploads contribution payloads. Per-domain `ok:false` results are emitted as `error` events; a final `done` event carries an aggregate `message` + `results[]`. v3.0.4+: returns **400** for `read_only: true` connections, before GitHub is asked (no `code`). Since v3.99.2 its sentence gives the step that works: a token with Contents: Read and write, then **Open Shared Brain** and **Leave this Shared Brain** on the brain's card (the domain page's read-only copy strip has no Leave), then join again with the same invite, as a new member (new `fellow_id`); and it says Replace token can't change read-only. It used to say "re-run the Join wizard", which `/save` refuses while connected (`connectionClash`); `read_only` is fixed at join and `/:id/token` keeps it. GitHub rate-limit pressure is emitted as a `warn` event in the stream. SSE. |
+| `POST /api/sharedbrain/:id/pull` | Pulls the synthesised shared wiki into the local `domains/shared-<slug>/` read-only copy via the existing `writePage` pipeline. Registers in the write-registry and takes the read-only copy domain's `.write-lock` (v3.0.2+), so update/restart/sync/ingest return 409 while it runs. v3.0.3+: replace semantics — the union merge is bypassed for read-only copies and pages deleted from the shared wiki are pruned locally (result gains a `pruned` count; pruning is skipped when any page failed to process, to be safe). v3.0.4+: also reads `state.last-synthesis` and returns/persists `last_synthesis_at` (shown on the connection card), and surfaces rate-limit `warn` events. SSE. |
+| `POST /api/sharedbrain/:id/synthesize` | Runs the combine pipeline locally (admin operation). Aggregates contributions since the last combine, applies merge rules 1-5 from the design doc, writes synthesised pages back to shared storage. A malformed contribution now degrades to a per-page warning (`pages_failed` in the result) instead of aborting the run (v3.0.2+). v3.0.4+: returns **400** for `read_only: true` connections (since v3.99.2 with the same way to contribute as the push refusal, Replace token included); the result gains an additive `conflict_pages: string[]` naming pages with unresolved-contradiction markers this run. Registers in the write-registry. SSE. |
+| `POST /api/sharedbrain/:id/revoke` | Admin-only — GDPR Article 17. Body: `{admin_token, fellow_id, confirmation: "REVOKE-<fellow_id>"}`. Deletes the fellow's contributions + digest, scrubs Provenance-tainted shared pages (exact-token matching, v3.0.3), re-runs combine from scratch, appends to `state/revocations.jsonl`. v3.0.3+: writes a `state/revocation-in-progress` marker (ordinary combine refuses while it's active) and returns `ok:false, partial:true` with recovery guidance if the rebuild combine fails — re-running the revoke is idempotent and completes it. Admin-token comparison is constant-time. v3.0.5+: driven by the connection card's **Revoke a member…** panel (member picker + typed confirmation); the API contract is unchanged. SSE. |
 
 ### Invite-token utilities (no credentials)
 
 | Path | Description |
 |---|---|
-| `POST /api/sharedbrain/parse-invite` | Body: `{token: "sbi_..."}`. Decodes and validates the invite token (no network calls). v4.1.2: a brain name that is not a single line of at most 200 characters is refused here ("Ask your admin for a new invite"), not at save; `generate-invite` refuses to mint one. |
-| `POST /api/sharedbrain/generate-invite` | Body: `{repo, name, shared_domain, branch?, storage_type?, data_handling_terms?}`. **`storage_type` must be `"github"` or omitted** — since v3.6.1 the codec refuses to MINT (400) or PARSE any other value, because a non-GitHub brain cannot be joined by the invite flow at all (it works by accepting a repo invitation and creating a PAT). Previously such a token minted and parsed fine, and the contributor was only refused at save — after creating a real PAT. Encodes metadata into an `sbi_...` token (deterministic — same metadata reproduces the same token, which is how the card's "Show invite token" works). v3.0.5+: the response also carries a freshly generated `admin_token` for the admin wizard; it is NOT embedded in the invite token, is not persisted by this call, and should be ignored by non-wizard callers.  It never reads or writes a stored credential: the config file stays byte-identical over any number of calls (pinned, B-22, `test-sharedbrain-safety-v412.js` §8). |
+| `POST /api/sharedbrain/parse-invite` | Body: `{token: "sbi_..."}`. Decodes and validates the invite code (no network calls). v4.1.2: a brain name that is not a single line of at most 200 characters is refused here ("Ask your admin for a new invite"), not at save; `generate-invite` refuses to mint one. |
+| `POST /api/sharedbrain/generate-invite` | Body: `{repo, name, shared_domain, branch?, storage_type?, data_handling_terms?}`. **`storage_type` must be `"github"` or omitted** — since v3.6.1 the codec refuses to MINT (400) or PARSE any other value, because a non-GitHub brain cannot be joined by the invite flow at all (it works by accepting a repo invitation and creating a PAT). Previously such a token minted and parsed fine, and the member was only refused at save — after creating a real PAT. Encodes metadata into an `sbi_...` token (deterministic — same metadata reproduces the same token, which is how the card's "Show invite code" works). v3.0.5+: the response also carries a freshly generated `admin_token` for the admin wizard; it is NOT embedded in the invite code, is not persisted by this call, and should be ignored by non-wizard callers.  It never reads or writes a stored credential: the config file stays byte-identical over any number of calls (pinned, B-22, `test-sharedbrain-safety-v412.js` §8). |
 
 ### Live PAT validator (server-proxy)
 
 | Path | Description |
 |---|---|
-| `POST /api/sharedbrain/validate-pat` | Body: `{repo: "owner/name", pat: "github_pat_..."}`. Curator backend makes one GitHub API call with the supplied PAT, returns `{valid, hasWriteAccess, repoFullName, isPrivate, defaultBranch, message}`. The PAT never leaves the user's machine via the browser. PAT length capped at 400 chars (DoS defense). v3.0.4+: a `valid: true, hasWriteAccess: false` verdict is no longer a dead end — the wizard lets the user continue as a read-only member (Join only: since v4.1.2 Create refuses a read-only token); 401/403/404 error copy explicitly points at the unaccepted-collaborator-invitation case. **v4.1.2 (B5/B7):** a shape check (`sharedbrain-pat-invalid`, `sharedbrain-pat-repo-invalid`), a 30-second timeout (`sharedbrain-pat-check-timeout`), offline (`sharedbrain-pat-check-offline`), a rate-limited 403 reported as such (`sharedbrain-pat-rate-limited`, not as a rejected token), `sharedbrain-pat-rejected`, `sharedbrain-pat-no-access`, `sharedbrain-pat-check-failed`; the token is never echoed or logged. Fetches through the `CURATOR_TEST_GITHUB_API` seam. |
+| `POST /api/sharedbrain/validate-pat` | Body: `{repo: "owner/name", pat: "github_pat_..."}`. Curator backend makes one GitHub API call with the supplied PAT, returns `{valid, hasWriteAccess, repoFullName, isPrivate, defaultBranch, message}`. The PAT never leaves the user's computer via the browser. PAT length capped at 400 chars (DoS defense). v3.0.4+: a `valid: true, hasWriteAccess: false` verdict is no longer a dead end — the wizard lets the user continue as a read-only member (Join only: since v4.1.2 Create refuses a read-only token); 401/403/404 error copy explicitly points at the unaccepted-collaborator-invitation case. **v4.1.2 (B5/B7):** a shape check (`sharedbrain-pat-invalid`, `sharedbrain-pat-repo-invalid`), a 30-second timeout (`sharedbrain-pat-check-timeout`), offline (`sharedbrain-pat-check-offline`), a rate-limited 403 reported as such (`sharedbrain-pat-rate-limited`, not as a rejected token), `sharedbrain-pat-rejected`, `sharedbrain-pat-no-access`, `sharedbrain-pat-check-failed`; the token is never echoed or logged. Fetches through the `CURATOR_TEST_GITHUB_API` seam. |
 
 ---
 
 ## My Curator MCP endpoints (`/api/mcp`)
 
-These back **Settings › Agents**. The routes in this table inspect the bridge and the Claude
+These back **Settings › Agents**. The routes in this table inspect the MCP server and the Claude
 Desktop config; **none of them writes another application's file**, with one exception that lives in
 its own section below — the [one-click install routes](#one-click-install-routes-apimcpinstall-v3850),
 which add, update or remove only the `my-curator` entry. `CLAUDE_CONFIG_PATH` is a module constant in
@@ -3485,10 +3485,10 @@ that setter, so its own resolution is unchanged. See
 
 | Path | Description |
 |---|---|
-| `GET /api/mcp/config` | Install status. `{ok, mcp_server_path, mcp_server_exists, mcp_server_name, domains_dir, domains_dir_exists, node_binary, claude_config_path, claude_config_exists, claude_config_parse_error, installed, stale}`. `ok` is `mcp_server_exists && domains_dir_exists`. `installed` is true when the config already has an `mcpServers["my-curator"]` entry; `stale` is true when that entry's `command`/`args` differ from what this install would generate (the usual cause is a moved domains folder). Both are forced `false` when `claude_config_parse_error` is true — an unreadable file cannot be inspected. |
+| `GET /api/mcp/config` | Install status. `{ok, mcp_server_path, mcp_server_exists, mcp_server_name, domains_dir, domains_dir_exists, node_binary, claude_config_path, claude_config_exists, claude_config_parse_error, installed, stale}`. `ok` is `mcp_server_exists && domains_dir_exists`. `installed` is true when the config already has an `mcpServers["my-curator"]` entry; `stale` is true when that entry's `command`/`args` differ from what this install would generate (the usual cause is a moved knowledge folder). Both are forced `false` when `claude_config_parse_error` is true — an unreadable file cannot be inspected. |
 | `GET /api/mcp/claude-config` | *(Legacy — no longer called by the app; kept for compatibility.)* The entry-only snippet, nothing else. Always valid, in every state. |
-| `POST /api/mcp/self-test` | Spawns `mcp/server.js` locally over stdio — since v3.6.1 with **the same `--domains-path` the wizard prescribes**, so a wrong domains folder can no longer produce a green pass — and runs `initialize` → `tools/list` → `tools/call list_domains`. ⚠️ **This endpoint never returns a non-200 status. Branch on `data.ok`, not `res.ok`** — every failure path, including a spawn error, is delivered as a 200 with `ok: false`. |
-| `GET /api/mcp/config` *(`bridge_processes`, v3.64.0; reshaped v3.88.0)* | `bridge_processes: {checked, reason, running, stale, codeChangedAt, serverPath, current, bridges}` and `bridge_stale_remedy` (unchanged). A **read-only** reading from `ps` over a fixed argv with no shell (Windows: PowerShell `Get-CimInstance`; both unmeasured on real machines). **`checked: false` means the reading was not taken** and carries `reason`; it must never be rendered as "no stale bridge". **v3.88.0: `stale` keeps its shape (`[{pid, startedAt, ageMs}]`) but now lists ONLY bridges whose tool list is proven different** (`tools: "different"`); it used to list every bridge started before the files' mtime. `current` is `{version, toolsHash, toolCount}`. Each `bridges[]` entry: `{pid, startedAt, ageMs, app:{id, label, via, checked, bundle?}, client, version, toolsHash, tools, olderThanCode, notice, remedy}`. `app.id` is a harness id or `null`; `via` is `"app"`, `"cli"` or `"self-test"`; `checked:false` gives label "an app". `tools` is `"same"`, `"different"` or `"unknown"` (a bridge started before v3.88.0 has no hash), decided from the tool-list hash, never mtimes. `notice` is decided by the backend: `"warn"` (different), `"soft"` (unknown and started before the code changed), `"quiet"` (same tools, other version), `"none"`. `remedy` (from `staleRemedyFor`) names the quit step — macOS "Quit {App} (⌘Q — closing the window is not enough) and reopen it." (Claude Desktop adds that this ends Claude Code sessions in its Code tab); a CLI parent gets "End that Claude Code session…"; it is `null` for `quiet` and `none`. Each bridge writes `pid`, `version` and `toolsHash` on its content-free session line. |
+| `POST /api/mcp/self-test` | Spawns `mcp/server.js` locally over stdio — since v3.6.1 with **the same `--domains-path` the wizard prescribes**, so a wrong knowledge folder can no longer produce a green pass — and runs `initialize` → `tools/list` → `tools/call list_domains`. ⚠️ **This endpoint never returns a non-200 status. Branch on `data.ok`, not `res.ok`** — every failure path, including a spawn error, is delivered as a 200 with `ok: false`. |
+| `GET /api/mcp/config` *(`bridge_processes`, v3.64.0; reshaped v3.88.0)* | `bridge_processes: {checked, reason, running, stale, codeChangedAt, serverPath, current, bridges}` and `bridge_stale_remedy` (unchanged). A **read-only** reading from `ps` over a fixed argv with no shell (Windows: PowerShell `Get-CimInstance`; both unmeasured on real computers). **`checked: false` means the reading was not taken** and carries `reason`; it must never be rendered as "no stale bridge". **v3.88.0: `stale` keeps its shape (`[{pid, startedAt, ageMs}]`) but now lists ONLY bridges whose tool list is proven different** (`tools: "different"`); it used to list every bridge started before the files' mtime. `current` is `{version, toolsHash, toolCount}`. Each `bridges[]` entry: `{pid, startedAt, ageMs, app:{id, label, via, checked, bundle?}, client, version, toolsHash, tools, olderThanCode, notice, remedy}`. `app.id` is a harness id or `null`; `via` is `"app"`, `"cli"` or `"self-test"`; `checked:false` gives label "an app". `tools` is `"same"`, `"different"` or `"unknown"` (a bridge started before v3.88.0 has no hash), decided from the tool-list hash, never mtimes. `notice` is decided by the backend: `"warn"` (different), `"soft"` (unknown and started before the code changed), `"quiet"` (same tools, other version), `"none"`. `remedy` (from `staleRemedyFor`) names the quit step — macOS "Quit {App} (⌘Q — closing the window is not enough) and reopen it." (Claude Desktop adds that this ends Claude Code sessions in its Code tab); a CLI parent gets "End that Claude Code session…"; it is `null` for `quiet` and `none`. Each bridge writes `pid`, `version` and `toolsHash` on its content-free session line. |
 | `GET /api/mcp/config` *(three additive fields, v3.30.0)* | `mcp_launch_style` (`'node-script'` in a source install, `'launcher-script'` in a packaged app), `launcher_path` and `launcher_exists`. They let the app tell whether the live Claude Desktop entry is its own flavour — a source install and a packaged app write structurally different entries, not merely different paths. |
 | `POST /api/mcp/reveal-config` | Opens `claude_desktop_config.json` in Finder (or its parent directory when the file does not exist yet). macOS only; uses `execFile('open', …)` with no shell. Returns `{ok, revealed}`, or **500** `{ok: false, error}` if `open` fails — the one endpoint here that does use a non-200. |
 | `GET /api/mcp/usage` *(v3.60.0)* | Backs **Settings › Agents › The tool map** (Pro). Reads the local, content-free call log at `getMcpUsageLogPath()` (`<user-data>/.mcp-usage.jsonl`, never under `domains/`) and returns per-tool aggregates plus two session-level readings. Cheap by construction — the log is capped at ~1 MB before it rotates, so a full parse on every call stays inexpensive; the route additionally caches its result by the log file's mtime + size. See the response shape below. |
@@ -3497,7 +3497,7 @@ that setter, so its own resolution is unchanged. See
 
 ### One-click install routes (`/api/mcp/install`, v3.85.0; Windows Claude Desktop, v3.86.0)
 
-Back **Settings › Agents › Agent harnesses** (Pro; the tab was *MCP bridge* before v4.6.0, the page was five blocks before v3.88.0, and the section was *Connect your agent apps*, then *Your AI apps*, before v4.2.0). They add, update or remove the `my-curator`
+Back **Settings › Agents › Agent harnesses** (Pro; the tab was *MCP server* before v4.6.0, the page was five blocks before v3.88.0, and the section was *Connect your agent apps*, then *Your AI apps*, before v4.2.0). They add, update or remove the `my-curator`
 entry in a tool's own user-level MCP file, and nothing else (the rule is in
 [decisions-app.md](dev/decisions-app.md#security-credentials-and-user-data-paths)). Install-capable
 tools: `claude-desktop`, `cursor`, `antigravity` — the fixed allow-list; every other tool is
@@ -3606,9 +3606,9 @@ a command on the login-shell PATH (the SAME one shell the rows' detection uses �
 asks it once for both), or a VS Code extension's FOLDER NAME under `~/.vscode/extensions`. Names
 only, never a file's contents; only signals whose names were verified are seeded. Off a Mac every
 surface is `null`. Each install `results[]` item also carries `appName` (v4.11): the APP to quit and
-reopen — "the Claude app" for the row labelled "Claude app (chat)".
+reopen — "the Claude app" for the row labelled "Claude app (Ask)".
 
-**v3.88.0 notes.** `counts` is the source for the overview line and counts a row as `connected` (status `connected` or `connectedVia`) even when it is also to-fix; a row's own `verdict` stays exclusive. `toFix` covers needs-update, can't-read, a `skill` fix, a `setupFix`, a `hooksFix` and `bridges.notice === "warn"`; "can be added", `soft` and `quiet` are not fixes. `connectedVia` is set only when the row's own status is neither `connected` nor `needs-update` (today: Claude Code through Claude Desktop's file). `skill.fixes` Reveal goes through `POST /api/setup/reveal`, which opens only paths `GET /api/setup/machine` listed. The Setup fix label is now "Open Settings › MCP bridge".
+**v3.88.0 notes.** `counts` is the source for the overview line and counts a row as `connected` (status `connected` or `connectedVia`) even when it is also to-fix; a row's own `verdict` stays exclusive. `toFix` covers needs-update, can't-read, a `skill` fix, a `setupFix`, a `hooksFix` and `bridges.notice === "warn"`; "can be added", `soft` and `quiet` are not fixes. `connectedVia` is set only when the row's own status is neither `connected` nor `needs-update` (today: Claude Code through Claude Desktop's file). `skill.fixes` Reveal goes through `POST /api/setup/reveal`, which opens only paths `GET /api/setup/machine` listed. The Setup fix label is now "Open Settings › MCP server".
 
 `manual` rows (a CLI or manual tool, or any platform where the app does not write) carry `files: []`.
 
@@ -3823,7 +3823,7 @@ Every install, update, remove and restore is logged in `<user data>/.mcp-install
 `present: false` (with `logStartedAt: null`, `logBytes: 0`, every `tools[].lastUsedAt` etc. `null`
 and `sessions` both fields `null`) is not an error — it is the honest answer for an install whose
 bridge has never been called, and it is what the empty-state copy in the block reads off. `tools`
-always lists **every** tool the bridge exposes, in the same order `tools/list` returns them
+always lists **every** tool the MCP server exposes, in the same order `tools/list` returns them
 (`mcp/tools/catalogue.js` is the one place `name`/`group`/`mutates`/`purpose` are defined, and its
 `name`s are asserted to match `mcp/tools/index.js`'s `tools` array in order) — a tool with no
 calls at all still appears, with every count field `0` and `lastUsedAt: null`, which is what the
@@ -3889,9 +3889,9 @@ in `src/routes/mcp.js`:
 ```
 
 `byProject[]` is one row per project — every project the **store** knows about, joined against the
-**union of every usage log on this machine** (a checkout and the installed app can each keep their
+**union of every usage log on this computer** (a checkout and the installed app can each keep their
 own — see [working-state.md](working-state.md)), plus a trailing row for any project the log names
-that the store does not hold (deleted, renamed, or living on another machine's store, `inStore:
+that the store does not hold (deleted, renamed, or living on another computer's store, `inStore:
 false`). `sessions`/`sessionsRead`/`sessionsSaved`/`lastSessionAt` are counted over the window named
 in `byProjectWindow` (30 days by default; the connections only, handoff `saves` use the 7-day window below). `sessionsSaved` is `null` when there is no usage log at
 all, and a measured `0` when there is a log and genuinely no session — the same "no log" vs "a
@@ -3965,8 +3965,8 @@ instead, so a string-shaped refusal is recorded as `ok`, the same named limit th
 `missing` is the driver's honesty field: catalogue tools it has no case for. It must be empty,
 and `scripts/test-mcp-all-tools.js` pins it — a 25th tool reds that suite until a case exists. The
 envelope-level `ok` is `true` only when there was no fatal, `missing` is empty, and every row
-answered. `error` is a sentence when the bridge could not be started at all (the same outcome
-`POST /self-test` gives on a machine with no usable Node on `PATH`), `null` otherwise.
+answered. `error` is a sentence when the MCP server could not be started at all (the same outcome
+`POST /self-test` gives on a computer with no usable Node on `PATH`), `null` otherwise.
 
 The response deliberately carries **no** launch line and no transport diagnostics: the child's
 stdout/stderr are the child's, and `scripts/test-mcp-all-tools.js` reads those from the driver's
@@ -3992,7 +3992,7 @@ return value rather than from the route.
 }
 ```
 
-**`ok` means "the bridge speaks MCP"** — `initialize` and `tools/list` both returned a result. It
+**`ok` means "the MCP server speaks MCP"** — `initialize` and `tools/list` both returned a result. It
 deliberately does **not** include the `list_domains` outcome: a brand-new user with zero domains is
 a healthy install, and failing them would be as harmful as the false green being fixed.
 
@@ -4002,7 +4002,7 @@ The `list_domains` outcome is reported separately and honestly in `domains_statu
 |---|---|
 | `ok` | Domains found; `domains` is a non-empty array. |
 | `empty` | The folder exists and is genuinely empty. Normal for a new install. |
-| `missing_folder` | The configured domains folder **does not exist**. Decided by the parent's own `existsSync`, not by matching the child's wording — trustworthy only because the child is now spawned with the same `--domains-path`. Previously this collapsed into a cheerful "no domains yet". |
+| `missing_folder` | The configured knowledge folder **does not exist**. Decided by the parent's own `existsSync`, not by matching the child's wording — trustworthy only because the child is now spawned with the same `--domains-path`. Previously this collapsed into a cheerful "no domains yet". |
 | `error` | `list_domains` returned a JSON-RPC error or a tool error; see `domains_error`. |
 | `unreadable` | A response arrived but no usable text/array could be read from it. |
 | `no_response` | The child never answered (also the value on every failure path). |
@@ -4013,21 +4013,21 @@ at 500 chars) when it sent one.
 
 ---
 
-## Setup check (`/api/setup`) *(v3.77.0)*
+## System check (`/api/setup`) *(v3.77.0)*
 
 Backs **Projects › Agents** and **Settings › Agents › Agent harnesses**. The
-GETs read this machine's agent-tool config files (only whether each names `my-curator`, plus our
+GETs read this computer's agent-tool config files (only whether each names `my-curator`, plus our
 own entry's command and `--domains-path` — never file text, another server's name or an `env`
 value), the project's repository folder (its `.curator-project`, instruction files, and read-only
 `git` with no fetch), the store's scope index and the app's last remote check. Nothing here writes a
 harness config, a skill folder, a repository file or a git ref; the two PUTs write this install's own
-`.curator-config.json` (never synced). (The one-click MCP installer, which does write a harness config, is separate and click-only: `/api/mcp/install/*`.)
+`.curator-config.json` (never backed up). (The one-click MCP installer, which does write a harness config, is separate and click-only: `/api/mcp/install/*`.)
 
 | Method & path | What it does |
 |---|---|
-| `GET /api/setup/machine` | Per tool with something on this machine (or added): `files[]` (`file`, `display`, `via: own\|readAlso`, `present`, `named`, `at`, `jsonc`, `parseError`, `commandMissing`, `otherFolder`), `bridge`, `skills` (`installed[]` compared by sha256 with the copy this app carries), `hooks` (`files[]`, `format`, `evidence` from the hook activity log). Plus `version`, `install`, `skillsShipped`, `machine.{ids,split}`, `bridgeProcesses`, `copyEntries` (each tool's entry in its own format), `addable`, and (v3.90.0, Settings › MCP bridge › Skills) `skills[]`: per skill `{skill, apps[{id, label, kind: folder\|account, state: current\|outdated\|not-installed\|unknown, dir, dirDisplay}], checkable, upToDate}` — Claude Desktop and Claude Code with no local copy are one `account` line, `claude` |
-| `GET /api/setup/projects/:domain/:project` | `tools[]` × `saved` (from the project's handoffs, every computer) · `bridge` · `skills` · `block` · `hooks`; `repo` (`path`, `exists`, `marker` with `git.{repo,tracked,uncommitted,unpushed,upstream}`); `computers[]` (`machine`, `thisMachine`, `tools`, `newestAt`, `curator`, `waiting`); `sync`; `toFix[]` (`kind`, `text`, `detail`, `fix`); `repoSuggestions`; `otherCopies` (Agents setup: with a folder set, other folders on this computer whose `.curator-project` names this project or whose origin is its repository — `path`, `display`, `why` (`same-origin` when found by the set folder's own origin), `whyText`, `behind` = commits behind its own upstream counted over local refs, as of its last fetch, never a fetch; `null` when unknown; the set folder and a linked git worktree of the same repository are never listed); a `wrong-scope` item carries `thisMachine` (false: the save was made on another computer) and `simpleText` naming that computer by its short name; a `block-missing` item carries `absent: true` when the file is not in the folder; `markerLine`; `addedTools`. **v4.11 (harness setup, D1/D10):** each `tools[]` row carries `surfaces` (where it runs: `[{id, label, kind, verified, source}]`, static facts from the adapter table, never a check — no `detected` here), `oneSetup` and `outOfReach`; `addable[]` entries carry `surfaces` and `useCases`; a Claude Code bridge found only in the Claude app's file is `state: 'none'`, `word: 'connected in the Claude app only'`, `via: 'readAlso'`, `appOnly: true` (v4.11.1; was `ok` with `surfacesOnly: ['code-tab']`). **v4.10.1:** `domainNeeded` (boolean: this project's NAME is in more than one domain, so an MCP call without `domain` is refused as `project_ambiguous` — the store's own rule, `ambiguousProjectNames()`) and, when true, `nameInDomains` (the domains it is in, sorted, ≤ 20); each `tools[].block.files[]` entry with a block carries `blockState` (`current` · `edited` = current, with your edits: every word of the current paragraph there, in order, plus additions · `older` = a word of it missing, or the needed domain not named · `wrong-project`), `edited`, and `diff` when not byte-current — `{added: [{text, after, negation?}], missing: [{text, after}], changed: [{from, to}], addedRuns, addedWords, missingRuns, missingWords, changedWords, omittedRuns, omittedWords, truncated, domainMissing}` (paragraph 1 only; EVERY added run up to 8,000 characters in all, ≤ 600 a run, `omittedRuns`/`omittedWords` counting what that left out, a run saying not / never / skip… always listed with `negation: true`; `missing` and `changed` ≤ 12 runs with their true counts; bidi controls shown as `⟨U+202E⟩`; the block's own words only); a `block-outdated` item carries `missing` (the missing runs) and `reason: 'domain-missing'` when the domain is all that is missing. 400 bad name · 404 unknown domain. **Round 3 side effect:** after answering, the route keeps that reading (best effort; a failure never changes the answer) in `<user data>/.setup-readings/<first 32 hex of sha256(domain + "\n" + project)>.json`, written 0600 and atomically, outside `domains/`, never synced, with every `diff` field stripped. No setup payload field was added |
-| `GET /api/setup/projects/:domain/:project/last` | **Projects round 3 (P7-12).** The last setup reading this computer kept for the project, drawn at once after a relaunch while the check runs. `{ ok: true, keptAt, reading }` — `reading` is the last payload the check above answered, **without any `diff` or `evidence` field, and without a to-fix item's `missing` words** (none of the owner's file text is kept; `setup-readings.js contentFree`) — or `{ ok: false, reason: 'no-reading' }` (HTTP **200**: no reading yet is not an error; also when the kept reading is older than 30 days). Kept 0600 in `<user data>/.setup-readings/` (outside `domains/`, never synced); **deleted when its project is deleted** (`DELETE /api/memory/:domain/projects/:project` calls `forgetSetupReading`), and readings older than 30 days are pruned whenever a new one is kept. Read-only. 400 bad name · 404 unknown domain, as the check |
+| `GET /api/setup/machine` | Per tool with something on this computer (or added): `files[]` (`file`, `display`, `via: own\|readAlso`, `present`, `named`, `at`, `jsonc`, `parseError`, `commandMissing`, `otherFolder`), `bridge`, `skills` (`installed[]` compared by sha256 with the copy this app carries), `hooks` (`files[]`, `format`, `evidence` from the hook activity log). Plus `version`, `install`, `skillsShipped`, `machine.{ids,split}`, `bridgeProcesses`, `copyEntries` (each tool's entry in its own format), `addable`, and (v3.90.0, Settings › MCP server › Skills) `skills[]`: per skill `{skill, apps[{id, label, kind: folder\|account, state: current\|outdated\|not-installed\|unknown, dir, dirDisplay}], checkable, upToDate}` — Claude Desktop and Claude Code with no local copy are one `account` line, `claude` |
+| `GET /api/setup/projects/:domain/:project` | `tools[]` × `saved` (from the project's handoffs, every computer) · `bridge` · `skills` · `block` · `hooks`; `repo` (`path`, `exists`, `marker` with `git.{repo,tracked,uncommitted,unpushed,upstream}`); `computers[]` (`machine`, `thisMachine`, `tools`, `newestAt`, `curator`, `waiting`); `sync`; `toFix[]` (`kind`, `text`, `detail`, `fix`); `repoSuggestions`; `otherCopies` (Agents setup: with a folder set, other folders on this computer whose `.curator-project` names this project or whose origin is its repository — `path`, `display`, `why` (`same-origin` when found by the set folder's own origin), `whyText`, `behind` = commits behind its own upstream counted over local refs, as of its last fetch, never a fetch; `null` when unknown; the set folder and a linked git worktree of the same repository are never listed); a `wrong-scope` item carries `thisMachine` (false: the save was made on another computer) and `simpleText` naming that computer by its short name; a `block-missing` item carries `absent: true` when the file is not in the folder; `markerLine`; `addedTools`. **v4.11 (harness setup, D1/D10):** each `tools[]` row carries `surfaces` (where it runs: `[{id, label, kind, verified, source}]`, static facts from the adapter table, never a check — no `detected` here), `oneSetup` and `outOfReach`; `addable[]` entries carry `surfaces` and `useCases`; a Claude Code bridge found only in the Claude app's file is `state: 'none'`, `word: 'connected in the Claude app only'`, `via: 'readAlso'`, `appOnly: true` (v4.11.1; was `ok` with `surfacesOnly: ['code-tab']`). **v4.10.1:** `domainNeeded` (boolean: this project's NAME is in more than one domain, so an MCP call without `domain` is refused as `project_ambiguous` — the store's own rule, `ambiguousProjectNames()`) and, when true, `nameInDomains` (the domains it is in, sorted, ≤ 20); each `tools[].block.files[]` entry with a block carries `blockState` (`current` · `edited` = current, with your edits: every word of the current paragraph there, in order, plus additions · `older` = a word of it missing, or the needed domain not named · `wrong-project`), `edited`, and `diff` when not byte-current — `{added: [{text, after, negation?}], missing: [{text, after}], changed: [{from, to}], addedRuns, addedWords, missingRuns, missingWords, changedWords, omittedRuns, omittedWords, truncated, domainMissing}` (paragraph 1 only; EVERY added run up to 8,000 characters in all, ≤ 600 a run, `omittedRuns`/`omittedWords` counting what that left out, a run saying not / never / skip… always listed with `negation: true`; `missing` and `changed` ≤ 12 runs with their true counts; bidi controls shown as `⟨U+202E⟩`; the block's own words only); a `block-outdated` item carries `missing` (the missing runs) and `reason: 'domain-missing'` when the domain is all that is missing. 400 bad name · 404 unknown domain. **Round 3 side effect:** after answering, the route keeps that reading (best effort; a failure never changes the answer) in `<user data>/.setup-readings/<first 32 hex of sha256(domain + "\n" + project)>.json`, written 0600 and atomically, outside `domains/`, never backed up, with every `diff` field stripped. No setup payload field was added |
+| `GET /api/setup/projects/:domain/:project/last` | **Projects round 3 (P7-12).** The last setup reading this computer kept for the project, drawn at once after a relaunch while the check runs. `{ ok: true, keptAt, reading }` — `reading` is the last payload the check above answered, **without any `diff` or `evidence` field, and without a to-fix item's `missing` words** (none of the owner's file text is kept; `setup-readings.js contentFree`) — or `{ ok: false, reason: 'no-reading' }` (HTTP **200**: no reading yet is not an error; also when the kept reading is older than 30 days). Kept 0600 in `<user data>/.setup-readings/` (outside `domains/`, never backed up); **deleted when its project is deleted** (`DELETE /api/memory/:domain/projects/:project` calls `forgetSetupReading`), and readings older than 30 days are pruned whenever a new one is kept. Read-only. 400 bad name · 404 unknown domain, as the check |
 | `GET /api/setup/projects/:domain/:project/file?name=` | One repository file's text for the reader (`.curator-project` or an instruction file a listed harness reads). `block` = `{start, end, state, pill, namesProject, …}`, `state` ∈ `current` · `edited` (v4.10.1, pill `ok`) · `outdated` · `wrong-project` · `past-cap`; v4.10.1 adds `block.diff` (the same bounded shape as above) when the block is edited or outdated. 409 folder not set · 403 not allowed |
 | `PUT /api/setup/projects/:domain/:project/repo` | `{path}` (absolute, an existing folder; `~/` expanded) or `{path: null}` to clear. 400 relative/junk · 409 no such folder |
 | `PUT /api/setup/tools` | `{ids: [...]}` — the "Connect an agent harness" choice (called "+ Add a tool" before v4.2.0); ids must be known harnesses |
@@ -4041,7 +4041,7 @@ harness config, a skill folder, a repository file or a git ref; the two PUTs wri
 Working state (`domains/<domain>/state/`, v3.17.0; **projects inside a domain since v3.48.0**) is
 the store behind the `/next` shell's **Projects** page (called *Agent memory* through
 v3.61.1 and *Project context* through v4.2.x — the view's visible name changed in v3.62.0 and v4.3.0, **the path did not**) and the Domains view's
-**Projects** sub-section: a standing brief per project, a per-`(work-stream, machine)` handoff, and an
+**Projects** sub-section: a brief per project, a per-`(work-stream, machine)` handoff, and an
 append-only journal of saves. Served from `src/routes/memory.js` over
 `src/brain/working-state.js`.
 
@@ -4060,24 +4060,24 @@ collision (see below the table).
 | Method | Path | What it does |
 |---|---|---|
 | `GET` | `/api/memory` | Every project in every domain, newest first |
-| `GET` | `/api/memory/repo-scan?root=<abs>` | **New in v3.61.0**, candidates gain `modifiedAt` **in v3.61.1**. Read-only candidate scan of a checkout — `scanRepoForFoundations` over HTTP; see below. **`?source=remote` (v3.65.0)** scans a GitHub repository instead, with no checkout on this machine. **`?all=1` (v3.68.0)** lists **every** `.md`/`.txt` file found — capped at 200 rows, 4 levels deep, sorted by path — instead of the four-canonical-role heuristic; the two doors' checklist panel always asks for `all=1`, so what you see to tick is everything, not a guess at what matters |
+| `GET` | `/api/memory/repo-scan?root=<abs>` | **New in v3.61.0**, candidates gain `modifiedAt` **in v3.61.1**. Read-only candidate scan of a checkout — `scanRepoForFoundations` over HTTP; see below. **`?source=remote` (v3.65.0)** scans a GitHub repository instead, with no checkout on this computer. **`?all=1` (v3.68.0)** lists **every** `.md`/`.txt` file found — capped at 200 rows, 4 levels deep, sorted by path — instead of the four-canonical-role heuristic; the two doors' checklist panel always asks for `all=1`, so what you see to tick is everything, not a guess at what matters |
 | `GET` | `/api/memory/:domain/projects` | One domain's projects — **unless `?as=project`** (v3.62.0), which makes this handler decline so the detail route below can answer about a project literally called `projects` |
 | `POST` | `/api/memory/:domain/projects` | Create a project — `{project, brief?}` |
 | `PATCH` | `/api/memory/:domain/projects/:project` | Rename and/or replace the brief — `{rename?, brief?}` |
 | `DELETE` | `/api/memory/:domain/projects/:project` | Delete a project — `{confirm}` |
-| `GET` | `/api/memory/:domain/:project/scopes/:scope/delete-preview` | **New in v3.75.0.** What deleting one work-stream would take — every machine's saved copy, read fresh. Read-only |
-| `DELETE` | `/api/memory/:domain/:project/scopes/:scope` | **New in v3.75.0.** Delete one work-stream (every machine's saved copy) to the trash — `{confirm}` |
+| `GET` | `/api/memory/:domain/:project/scopes/:scope/delete-preview` | **New in v3.75.0.** What deleting one work-stream would take — every computer's saved copy, read fresh. Read-only |
+| `DELETE` | `/api/memory/:domain/:project/scopes/:scope` | **New in v3.75.0.** Delete one work-stream (every computer's saved copy) to the trash — `{confirm}` |
 | `PATCH` | `/api/memory/:domain/:project/knowledge/domains` | **New in v3.65.0.** Which wikis this project's knowledge lives in — `{knowledgeDomains}`, a list or `null` |
-| `GET` | `/api/memory/:domain/:project/foundations/:slug` | One canonical document, verbatim (v3.59.0; gains `?raw=1` in v3.61.0) |
-| `PUT` | `/api/memory/:domain/:project/foundations/:slug` | **New in v3.61.0.** Create or replace one kept (written/copied) document, whole — refused **per document** on a mirrored slug (`ownership-mismatch`, naming the mirror's source) **since v3.69.0**, rather than per project; a new slug always succeeds. Gains an optional, **tri-state** `readFirst` in v3.62.0 |
-| `PATCH` | `/api/memory/:domain/:project/foundations/:slug` | **New in v3.62.0.** The reading plan and nothing else — `{readFirst}` — on **any** document, kept or mirrored |
-| `DELETE` | `/api/memory/:domain/:project/foundations/:slug` | **New in v3.61.0**, works on any document **since v3.61.1**. Remove one document, behind a name confirmation — on a mirror this stops mirroring it, the source file untouched; **since v3.69.0** also reports `group`/`groupRemoved` (below) |
-| `POST` | `/api/memory/:domain/:project/foundations/init` | **New in v3.61.0.** Sets a project's **first** foundations manifest, optionally seeding or mirroring in the same call — this governs only a project's initial write, not a lasting restriction (**since v3.69.0** more sources can be added afterward through `add-local`/`add-remote`/`source`). **v3.65.0** adds a `remote`/`tokenSource` arm — a mirror born from GitHub with no checkout on this machine — and makes the body strict. **v3.68.0** adds `rechooseEmpty: true` — lets the Add from GitHub door re-choose the source of a project whose manifest already lists 0 documents, but only when the folder (if any) holds no unlisted document either |
-| `POST` | `/api/memory/:domain/:project/foundations/add-local` | **New in v3.68.0**, `mode` added **v3.69.0**. *"Add from this computer"* — `{root, files, mode?: 'copy'\|'mirror'}`. `addFoundationsFromFolder` copies (`mode: 'copy'`) or mirrors (`mode: 'mirror'`) the ticked `.md`/`.txt` files, appended to what is already there; `mode` defaults to `mirror` when the folder is already inside an existing folder source, else `copy`. Refused `too-many-sources` past `MAX_SOURCES_PER_PROJECT = 8` |
-| `POST` | `/api/memory/:domain/:project/foundations/add-remote` | **New in v3.69.0.** *"Add from GitHub"* — `{remote, ref?, tokenSource?, files}`. `addFoundationsFromRemote` mirrors the ticked files, joining an existing GitHub source with the same owner/repo and ref, or opening a new one. Response below |
-| `POST` | `/api/memory/:domain/:project/foundations/refresh` | Re-mirror from a checkout (v3.59.0; gains a `files` body in v3.61.0) — **or, in v3.63.0, from the GitHub repository itself** when the checkout is not on this machine. **v3.69.0**: `{group}` refreshes one source, `{}` refreshes every source under one lock (a failing one named and left untouched); body and response below |
+| `GET` | `/api/memory/:domain/:project/foundations/:slug` | One foundation, verbatim (v3.59.0; gains `?raw=1` in v3.61.0) |
+| `PUT` | `/api/memory/:domain/:project/foundations/:slug` | **New in v3.61.0.** Create or replace one kept (written/copied) document, whole — refused **per document** on a copied slug (`ownership-mismatch`, naming the read-only copy's source) **since v3.69.0**, rather than per project; a new slug always succeeds. Gains an optional, **tri-state** `readFirst` in v3.62.0 |
+| `PATCH` | `/api/memory/:domain/:project/foundations/:slug` | **New in v3.62.0.** The reading plan and nothing else — `{readFirst}` — on **any** document, kept or copied |
+| `DELETE` | `/api/memory/:domain/:project/foundations/:slug` | **New in v3.61.0**, works on any document **since v3.61.1**. Remove one document, behind a name confirmation — on a read-only copy this stops mirroring it, the source file untouched; **since v3.69.0** also reports `group`/`groupRemoved` (below) |
+| `POST` | `/api/memory/:domain/:project/foundations/init` | **New in v3.61.0.** Sets a project's **first** foundations manifest, optionally seeding or mirroring in the same call — this governs only a project's initial write, not a lasting restriction (**since v3.69.0** more sources can be added afterward through `add-local`/`add-remote`/`source`). **v3.65.0** adds a `remote`/`tokenSource` arm — a read-only copy born from GitHub with no checkout on this computer — and makes the body strict. **v3.68.0** adds `rechooseEmpty: true` — lets the Add from GitHub door re-choose the source of a project whose manifest already lists 0 documents, but only when the folder (if any) holds no unlisted document either |
+| `POST` | `/api/memory/:domain/:project/foundations/add-local` | **New in v3.68.0**, `mode` added **v3.69.0**. *"Add from this computer"* — `{root, files, mode?: 'copy'\|'mirror'}`. `addFoundationsFromFolder` copies (`mode: 'copy'`) or read-only copies (`mode: 'mirror'`) the ticked `.md`/`.txt` files, appended to what is already there; `mode` defaults to `mirror` when the folder is already inside an existing folder source, else `copy`. Refused `too-many-sources` past `MAX_SOURCES_PER_PROJECT = 8` |
+| `POST` | `/api/memory/:domain/:project/foundations/add-remote` | **New in v3.69.0.** *"Add from GitHub"* — `{remote, ref?, tokenSource?, files}`. `addFoundationsFromRemote` read-only copies the ticked files, joining an existing GitHub source with the same owner/repo and ref, or opening a new one. Response below |
+| `POST` | `/api/memory/:domain/:project/foundations/refresh` | Re-mirror from a checkout (v3.59.0; gains a `files` body in v3.61.0) — **or, in v3.63.0, from the GitHub repository itself** when the checkout is not on this computer. **v3.69.0**: `{group}` refreshes one source, `{}` refreshes every source under one lock (a failing one named and left untouched); body and response below |
 | `POST` | `/api/memory/:domain/:project/foundations/source` | **New in v3.65.1**, semantics changed **v3.69.0**. Adds or points a GitHub source: joins an existing GitHub source with the same owner/repo and ref, or opens a new one — it no longer clears a project's only folder source, since a project can hold both. Takes `group` once a project has 2+ sources |
-| `GET` | `/api/memory/:domain/:project/capture` | **New in v3.63.0.** The honesty meter, shown on screen as **Agent connections** since v3.74.0 (*Agent sessions* v3.70.0–v3.73.x; the route and the store's `captureFacts` keep the old name) — how many bridge connections ran for this project, how many read, how many saved. A connection is one MCP bridge process, not a conversation |
+| `GET` | `/api/memory/:domain/:project/capture` | **New in v3.63.0.** The honesty meter, shown on screen as **Agent connections** since v3.74.0 (*Agent sessions* v3.70.0–v3.73.x; the route and the store's `captureFacts` keep the old name) — how many bridge connections ran for this project, how many read, how many saved. A connection is one MCP server process, not a conversation |
 | `GET` | `/api/memory/:domain/:project` | One project's brief plus its state |
 | `GET` | `/api/memory/:project` | **Deprecated** alias for that domain's default project |
 
@@ -4140,13 +4140,13 @@ additive — no existing URL changes meaning.
 
 **Tiers 2 and 3 — the per-`(work-stream, machine)` `current.md` and its `journal.jsonl` — have
 exactly one writer: an agent, through the MCP's `save_working_state`.** That single-writer
-property is what makes the per-machine layout safe: two machines never write the same file, so
-Personal Sync's `git pull --no-rebase -X theirs` never has a conflicting hunk to resolve away
+property is what makes the per-machine layout safe: two computers never write the same file, so
+Backup's `git pull --no-rebase -X theirs` never has a conflicting hunk to resolve away
 silently. Nothing in this router writes them, and nothing here can — the store functions it calls
 do not reach them. A handoff is worth something because an *agent* observed it, and a human edit
 arriving under the last agent's harness/model provenance line would take that away.
 
-**Tier 1 — `<project>/project.md`, the standing brief — is the human's, and always was.**
+**Tier 1 — `<project>/project.md`, the brief — is the human's, and always was.**
 [working-state.md](working-state.md) has said since v3.17.0 that a human edits it by opening it in
 Obsidian; editing it in the app is the same edit through a nicer door, stamped
 `authoredBy.kind: 'human'`. So the write surface here is: create / rename / delete a project, and
@@ -4155,9 +4155,9 @@ replace a project's brief. Four operations, all tier 1.
 **Tier 0's curator-owned documents joined the human's write surface in v3.61.0 — `init`, `PUT` and
 `DELETE` under `…/foundations/`** — for exactly the same reason and under exactly the same stamp:
 one ownership per project, enforced by the store before any write reaches disk (so an app edit is
-*structurally* incapable of landing on a repo-owned mirror's *content*), and a write from here
+*structurally* incapable of landing on a repo-owned read-only copy's *content*), and a write from here
 always carries `authoredBy.kind: 'human'`, never an agent's harness and model. `PUT` still refuses
-a mirror outright — editing its content would make two writers of one file, exactly the property
+a read-only copy outright — editing its content would make two writers of one file, exactly the property
 the ownership gate exists to protect.
 
 **`DELETE` is the one asymmetry, since v3.61.1: it works on either ownership.** Removing a
@@ -4171,8 +4171,8 @@ everywhere else in this file protects — see
 for the full four-part statement of why none of this reopens a second writer.
 
 **The one property this costs, stated rather than implied away:** `project.md` has no `<machine>`
-segment, so it is the one file in the store where two machines *can* produce a conflicting hunk
-under Personal Sync. That was already true before v3.48.0 (working-state.md § 2 carves it out);
+segment, so it is the one file in the store where two computers *can* produce a conflicting hunk
+under Backup. That was already true before v3.48.0 (working-state.md § 2 carves it out);
 a second, easier writer makes it easier to reach. Curator-owned foundations share the exact same
 property, for the exact same reason (no `<machine>` segment either) — see
 [sync.md](sync.md#foundations-and-the-no-machine-segment-bargain-again).
@@ -4181,8 +4181,8 @@ Consequences, all deliberate: the GET routes carry no `guardConcurrent` and regi
 (there is nothing to refuse), while a **rename or delete** — which moves or removes a directory —
 is refused with `409` while that domain has a write in flight, using the same `isDomainActive`
 predicate as `PUT /api/domains/:domain`. **Reads are allowed on read-only `shared-*` Shared Brain
-mirrors**, exactly as `GET /api/wiki/:domain/page` is; every **write** on a mirror is refused with
-`403`. The detail read echoes `readonly` so a caller can say so out loud — inside a mirror the
+read-only copies**, exactly as `GET /api/wiki/:domain/page` is; every **write** on a read-only copy is refused with
+`403`. The detail read echoes `readonly` so a caller can say so out loud — inside a read-only copy the
 state can have been written by another *person* (see the THREAT MODEL block in
 `working-state.js`).
 
@@ -4235,7 +4235,7 @@ drift from the store's.
 
 **One row per PROJECT, across every domain, newest first** (v3.48.0; it was one row per domain).
 
-**A domain's own project is omitted when it has neither a standing brief nor a save.** That is the
+**A domain's own project is omitted when it has neither a brief nor a save.** That is the
 store's decision, not this route's, and the route defers to it rather than keeping a second opinion:
 one description of "which projects exist" is shared by this route, the Domains view's Projects list
 and the menu-bar widget, and a row describing an empty tree is noise on a screen whose job is
@@ -4248,7 +4248,7 @@ state yet — so **`domainsScanned`** rides along and says how many domains were
 that told a user with four domains they had none would send them to create a fifth.
 
 Each row is an **allow-list**, not a spread of the store's object: a field the store grows next —
-including anything a fellow's synced file put there — does not reach the wire until it is named
+including anything a fellow's backed up file put there — does not reach the wire until it is named
 here. Absent facts come back as `null`/`0`/`[]` rather than `undefined`, so a caller can tell
 "the store looked and there was nothing" from "this server does not have that field".
 
@@ -4318,8 +4318,8 @@ returned row. `harnessScanned` is the number of pairs that verdict actually open
 separately so a cap can never read as a census.
 
 **On this route `scopeCount` counts distinct work-streams**, so it equals `distinctScopeCount`
-and differs from `savedCopies` whenever a scope is saved on more than one machine — one
-work-stream synced from a laptop and a build box is one work-stream and two copies. It means
+and differs from `savedCopies` whenever a scope is saved on more than one computer — one
+work-stream backed up from a laptop and a build box is one work-stream and two copies. It means
 something else on the detail route: see
 [Reading the counts](#reading-the-counts-scopecount-means-two-different-things) above, and
 prefer `savedCopies`/`distinctScopeCount`. (The route keeps a fallback that derives the
@@ -4331,7 +4331,7 @@ address (see [working-state.md § 3](working-state.md#what-the-read-discloses-ab
 the rule), and `unlistedReason` is the actionable sentence naming the fix, `null` when there is
 nothing to report. Without them a screen can say *"nothing saved for this project yet"* over a
 real handoff sitting on disk unread, and the advice that follows a false negative is to save,
-which writes to the slugged path and orphans the original. `0` means "we looked and every entry
+which writes to the slugged path and pages nothing links to the original. `0` means "we looked and every entry
 here is addressable" — never "we did not look".
 
 `newestScope`/`newestMachine` exist so a caller can open the freshest handoff in one further
@@ -4357,7 +4357,7 @@ capped at 6 entries (`PROJECT_TOOLS_MAX`) — built by `toolsOf()` in `src/route
 same work-stream index `harnessShared`/`harnessScanned` already pay for, so it costs nothing extra.
 A pair that named no tool is left out. **Since v3.76.0 it reads each pair's JOURNAL as well as its
 current copy** (`listWorkingScopes(…, {withSaveTimes: true})` — the same tail, no extra read): a
-handoff is one file per (scope, machine), so when a second tool saves into a pair the first tool's
+handoff is one file per (scope, computer), so when a second tool saves into a pair the first tool's
 copy is replaced, and a list built from current copies alone dropped that tool while it had saved
 minutes earlier. Every journal save is offered with its own tool and its own `at`, so each tool's
 entry carries its newest save anywhere in the project, and the Context sidebar's 24-hour Active
@@ -4385,7 +4385,7 @@ tree is the state root itself — `state/<scope>/<machine>/…`, with no project
 it lives permanently, for a tree written today as much as for one written before v3.48.0: the
 store's `projectPrefix` is a pure string comparison and no reader or writer probes the disk to
 decide a layout, so there is no migration, no half-migrated window, and a legacy tree keeps working
-with older app versions on other machines.
+with older app versions on other computers.
 
 It is also **the one project that can be neither renamed nor deleted** — its directory holds every
 named project too, so renaming it would move them all and deleting it would take them all. Both
@@ -4436,7 +4436,7 @@ is set.
 
 **`canWrite` answers the question a view actually has** — *may I write here?* — in one field
 rather than one the view would have to derive. Today it is `false` exactly when the domain is a
-read-only Shared Brain mirror, whose write routes answer `403`; rendering a full set of controls
+read-only Shared Brain read-only copy, whose write routes answer `403`; rendering a full set of controls
 whose every button answers `403` is worse than rendering none. It is kept as its own field rather
 than collapsed into `!readonly` at the view because it answers the view's question, and the two
 stop being the same question the moment another refusal is added.
@@ -4470,14 +4470,14 @@ work-stream or a journal.
 knows which project to resume — always present, even when `foundations` was never requested, and
 composed by the store with a `"<domain>/<project>"` fallback so an older store can never make the
 field absent. `foundations` is `null` unless the `foundations` body field was sent AND the tier-0
-step succeeded; `refresh` is the mirror step's own report (only present when `foundations.files` was
+step succeeded; `refresh` is the read-only copy step's own report (only present when `foundations.files` was
 non-empty on the `repo` arm), `null` otherwise; `foundationsError` is `{reason, message}` when the
 tier-0 step was requested and failed — see below.
 
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_project` (fails the store's own `isSafeSegment`: lowercase letters, digits, `.` `_` `-`, up to 64 characters, no `..`), or `reserved_project`, or `brief_too_large` |
-| `403` | `readonly` — a Shared Brain mirror |
+| `403` | `readonly` — a Shared Brain read-only copy |
 | `404` | Unknown domain |
 | `409` | The project already exists |
 
@@ -4519,7 +4519,7 @@ existing project's Foundations block.
 |-----------|-------------|
 | `root` | Absolute path to the checkout or folder to scan. Resolved and validated **before** any directory is read — a relative path, or one that does not exist, is refused rather than resolved against the server's own working directory |
 | `domain`, `project` | **New in v3.69.0, optional — both or neither** (`400 project_required` if only one is sent). When named, each candidate is annotated against that project's actual documents: `alreadyAdded`, `alreadyAs`, `landsAs` (below) |
-| `mode` | **New in v3.69.0.** `copy` or `mirror` — required together with `domain`/`project` (`400 invalid_mode` otherwise); changes what "already added" and `landsAs` mean, since a copy and a mirror land differently |
+| `mode` | **New in v3.69.0.** `copy` or `mirror` — required together with `domain`/`project` (`400 invalid_mode` otherwise); changes what "already added" and `landsAs` mean, since a copy and a read-only copy land differently |
 | `all` | **v3.68.0.** `1` lists every `.md`/`.txt` file found (capped at 200, 4 levels deep, sorted by path) instead of the four-canonical-role heuristic; the checklist panel always sends it |
 
 **Success response** `200 OK`
@@ -4567,7 +4567,7 @@ list — the sort stays role rank then path.
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_root` — `root` is missing, empty, not a string, contains a NUL byte, or is not an absolute path. `project_required` — `domain` sent without `project` or vice versa. `invalid_mode` — `mode` sent as something other than `copy`/`mirror` |
-| `409` | `repo_unreachable` — the path does not exist, or is not readable, from this machine |
+| `409` | `repo_unreachable` — the path does not exist, or is not readable, from this computer |
 
 **With `domain`, `project` and `mode` named (v3.69.0)**, each candidate also carries `alreadyAdded`
 (boolean — true if this exact path, under this mode, is already part of the project),
@@ -4575,17 +4575,17 @@ list — the sort stays role rank then path.
 as if ticked now — a name already taken by another source gets a readable suffix, e.g.
 `architecture-lumina.md`, rather than colliding). The top-level response also carries
 `inGitCheckout` (boolean — whether `root` is itself inside a git checkout, which the app's local
-Add panel uses to default the Keep in sync / Copy once radio) and `group` (`{id, label, created}`
+Add panel uses to default the Keep in step / Copy once radio) and `group` (`{id, label, created}`
 — which source group this scan would land in, or a new one).
 
-#### `?source=remote` — the same picker for a machine with no checkout
+#### `?source=remote` — the same picker for a computer with no checkout
 
 ```
 GET /api/memory/repo-scan?source=remote&remote=owner/repo[&ref=][&path=][&tokenSource=]
 ```
 
 **New in v3.65.0.** The sibling arm of the same route — `scanRemoteForFoundations` over HTTP —
-lists what a **GitHub repository** has that could become a foundation, for the machine that has no
+lists what a **GitHub repository** has that could become a foundation, for the computer that has no
 checkout to point `?root=` at. It stays a `GET` because it writes nothing, and it costs exactly
 **two requests to GitHub whatever the repository's size** (the ref, then one recursive tree) —
 **no blob is fetched**, which is the whole reason this is offered at all rather than a form that
@@ -4662,7 +4662,7 @@ Foundations block.
 { "ownership": "repo", "repoRoot": "/Users/you/code/your-project", "files": [{ "path": "docs/architecture.md", "role": "architecture" }] }
 ```
 
-**A mirror born remote — new in v3.65.0**, no checkout on this machine at all:
+**A read-only copy born remote — new in v3.65.0**, no checkout on this computer at all:
 
 ```json
 { "ownership": "repo", "remote": "owner/your-project", "files": [{ "path": "docs/architecture.md", "role": "architecture" }] }
@@ -4671,11 +4671,11 @@ Foundations block.
 | Field | Meaning |
 |---|---|
 | `ownership` | `'repo'` or `'curator'` — no third value, and no default: an omitted or unrecognised value is refused rather than guessed |
-| `repoRoot` | **`repo` only**, and mutually exclusive with `remote`. The checkout (or plain folder) to mirror from. Refused on the `curator` arm — `root_not_allowed` — because a curator-owned project has no checkout to name |
-| `files` | **`repo` only.** Candidates to mirror in the same call, typically the ticked rows from a `repo-scan` response — `[{ path, role? }]`. May be empty; the manifest is still written (see below) |
+| `repoRoot` | **`repo` only**, and mutually exclusive with `remote`. The checkout (or plain folder) to read-only copy from. Refused on the `curator` arm — `root_not_allowed` — because a curator-owned project has no checkout to name |
+| `files` | **`repo` only.** Candidates to read-only copy in the same call, typically the ticked rows from a `repo-scan` response — `[{ path, role? }]`. May be empty; the manifest is still written (see below) |
 | `seed` | **`curator` only**, default `true`. `false` sets ownership without writing the four skeleton documents — an empty curator-owned project, ready for **Add from this computer**, **Write a document** or **Choose a file…** instead |
-| `remote` | **New in v3.65.0. `repo` only**, and mutually exclusive with `repoRoot` — a mirror has one source, and choosing it is the decision this call records. Names a **GitHub repository with no checkout on this machine**: `{owner, repo, ref?, path?}`, or a string — `owner/repo`, an `https://` URL, or a `git@` URL. Refused on the `curator` arm (`remote_not_allowed`), and refused together with `repoRoot` (`root_and_remote`) |
-| `tokenSource` | **New in v3.65.0.** `'config'` (default) or `'sync'` — **which file on this computer** to read the GitHub read token from, never the token itself: `'config'` is the read-only `githubReadToken` in Settings, `'sync'` is Personal Sync's own PAT, offered because a classic sync token can read every repository the user owns and was granted for something else. Anything else is `400 invalid_token_source` |
+| `remote` | **New in v3.65.0. `repo` only**, and mutually exclusive with `repoRoot` — a read-only copy has one source, and choosing it is the decision this call records. Names a **GitHub repository with no checkout on this computer**: `{owner, repo, ref?, path?}`, or a string — `owner/repo`, an `https://` URL, or a `git@` URL. Refused on the `curator` arm (`remote_not_allowed`), and refused together with `repoRoot` (`root_and_remote`) |
+| `tokenSource` | **New in v3.65.0.** `'config'` (default) or `'sync'` — **which file on this computer** to read the GitHub read token from, never the token itself: `'config'` is the read-only `githubReadToken` in Settings, `'sync'` is Backup's own PAT, offered because a classic back up token can read every repository the user owns and was granted for something else. Anything else is `400 invalid_token_source` |
 | `rechooseEmpty` | **New in v3.68.0.** Only the literal `true` is honoured; anything else is treated as omitted. Lets this call re-choose the source of a project whose manifest **already** lists 0 documents (the Add from GitHub door's `init` mode on an existing-but-empty project). Still refused `ownership_set` — the source stays whatever it already was — when the project's folder holds any document the manifest doesn't list yet (`hasUnlistedDocument`), so a rescan can't silently orphan a file |
 
 **The body is strict, as of v3.65.0** — exactly `ownership, repoRoot, files, seed, remote,
@@ -4690,7 +4690,7 @@ The ref and the full tree are fetched first; if that read fails outright — the
 branch, no usable token, a rate limit, a truncated tree — nothing is written at all, the project's
 ownership is still unchosen, and you can correct the mistake and call again. Once the tree is in
 hand, each named file is fetched and written **independently**: a file that doesn't resolve inside
-the repository, isn't `.md`/`.txt`, or is over the size cap is skipped and reported in the mirror
+the repository, isn't `.md`/`.txt`, or is over the size cap is skipped and reported in the read-only copy
 step's own `refused[]` while every other named file is still written and the ownership is still
 recorded. **With no `files` at all, the ownership is recorded with zero network calls** — the
 manifest carries the remote and nothing else, and the first "Refresh from repo" then copies the
@@ -4717,15 +4717,15 @@ caller needs to confirm without re-reading the index. `notes` is the store's own
 omitted.
 
 **`remote` and `tokenSource` are new in v3.65.0.** `remote` is `{owner, repo, ref, path}` when this
-project was born as a remote mirror, `null` on every other arm — **where it mirrors from**, never
+project was born as a remote read-only copy, `null` on every other arm — **where it read-only copies from**, never
 a checkout path, since there may be none. `tokenSource` names **which file** the read token came
 from, `null` when no token was needed. Neither ever carries a token.
 
 `seeded` lists the skeleton slugs actually written (empty on the `repo` arm, or on `curator` with
-`seed: false`). `refresh` carries the mirror step's own result (`{ refreshed, added, missing,
+`seed: false`). `refresh` carries the read-only copy step's own result (`{ refreshed, added, missing,
 refused }`, the same shape `…/foundations/refresh` returns below) when `files` was non-empty on
 either `repo` arm — local or remote — `null` otherwise. **A `repo`-ownership call always writes the
-manifest, even with an empty `files` list** — naming a project repo-owned with nothing to mirror
+manifest, even with an empty `files` list** — naming a project repo-owned with nothing to read-only copy
 yet still records the choice; the pre-v3.61.0 refresh route's "empty work list is a no-op"
 behaviour is right for a *refresh* and would be wrong here, so `init` does not inherit it. **The one
 exception is the remote arm with `files` empty**, where the manifest is written directly rather than
@@ -4736,9 +4736,9 @@ through the refresh step (there is nothing to fetch), and `refresh` stays `null`
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_ownership` (missing or unrecognised value), `ownership_set` (a manifest already exists for this project — **even one with zero documents in it** — ownership is decided once; **unless `rechooseEmpty: true` (v3.68.0) and the project's manifest lists 0 documents AND its folder, if any, holds no unlisted document**), `root_not_allowed` (`repoRoot` supplied on the `curator` arm), `manifest_unreadable` (a manifest exists but this store cannot parse it — fix or remove `foundations/manifest.json` first), `remote_not_allowed` (`remote` supplied on the `curator` arm), `root_and_remote` (both `repoRoot` and `remote` named — one source, chosen once), `invalid_token_source`, `unexpected_fields` (a field outside `ownership, repoRoot, files, seed, remote, tokenSource, rechooseEmpty` was sent), and, from the remote arm's own read, `invalid-remote` (a repository/ref/path that is not a usable form) |
-| `403` | `readonly` — a Shared Brain mirror; or, from the remote arm's own read, `unauthorised` — the stored credential cannot read that repository |
+| `403` | `readonly` — a Shared Brain read-only copy; or, from the remote arm's own read, `unauthorised` — the stored credential cannot read that repository |
 | `404` | Unknown domain or project, or — from the remote arm's own read, in the store's own hyphenated spelling, exactly as `…/foundations/refresh` reports it below — `remote-not-found` |
-| `409` | `repo_unreachable` — neither `repoRoot` nor a reachable checkout can be read from this machine (the local arm); `no-token` — no token in the named file (the remote arm) |
+| `409` | `repo_unreachable` — neither `repoRoot` nor a reachable checkout can be read from this computer (the local arm); `no-token` — no token in the named file (the remote arm) |
 | `429` | `rate-limited` — GitHub's own limit, not this app's |
 | `502` | `remote-tree-truncated`, `remote-http`, `remote-unreachable`, `remote-too-large` — upstream conditions; nothing here is malformed and nothing is broken locally |
 | `500` | `remote-unavailable` |
@@ -4756,11 +4756,11 @@ translated to underscored form, the same as every other tier-0 refusal this file
 
 **New in v3.68.0.** *"Add from this computer"* — the local door's commit, when it isn't better
 served by `…/foundations/init` (an empty project) or `…/foundations/refresh` (adding more inside an
-existing folder mirror by naming its recorded remote — the UI picks the right one via
+existing folder read-only copy by naming its recorded remote — the UI picks the right one via
 `buildAddCommit()` in `shared/foundations-add.js`). `addFoundationsFromFolder`
 over HTTP: copies the ticked files from a folder into an empty or curator-kept project (**appended,
-never replacing** an existing document), or mirrors them into a folder mirror from **inside that
-mirror's own folder only** — a path outside it is refused, never silently rebased.
+never replacing** an existing document), or read-only copies them into a folder read-only copy from **inside that
+read-only copy's own folder only** — a path outside it is refused, never silently rebased.
 
 **Body**
 
@@ -4769,7 +4769,7 @@ mirror's own folder only** — a path outside it is refused, never silently reba
 ```
 
 The body is strict — exactly `root, files` — any other field is `400 unexpected_fields`. Every path
-rule the store already enforces for a mirror applies here too: `root` must be absolute, resolved
+rule the store already enforces for a read-only copy applies here too: `root` must be absolute, resolved
 through `realpath`; each file must resolve **inside** `root`, lexically and through symlinks; only
 `.md`/`.txt`; a regular file; capped at 512 KB.
 
@@ -4790,7 +4790,7 @@ through `realpath`; each file must resolve **inside** `root`, lexically and thro
 ```
 
 `mode` is `'copy'` (an empty or curator-kept project) or `'mirror'` (inside an existing folder
-mirror). `refused` lists each ticked file that didn't make it, with a reason, `path`, and — over
+read-only copy). `refused` lists each ticked file that didn't make it, with a reason, `path`, and — over
 the size cap — `bytes`/`cap`; a partial add still returns `200`, because *some* documents arrived.
 `budgetExceeded` disclosed, never refused — the same "a rejected save loses the document outright"
 rule every foundations write follows.
@@ -4800,9 +4800,9 @@ rule every foundations write follows.
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_project`, `unexpected_fields` |
-| `403` | `readonly` — a Shared Brain mirror |
+| `403` | `readonly` — a Shared Brain read-only copy |
 | `404` | Unknown domain or project |
-| `409` | `source-is-github` (this project mirrors a GitHub repository — this door is disabled for it), `outside-mirrored-folder` (a ticked file resolves outside the folder this project already mirrors), `orphans-present` |
+| `409` | `source-is-github` (this project read-only copies a GitHub repository — this door is disabled for it), `outside-mirrored-folder` (a ticked file resolves outside the folder this project already read-only copies), `orphans-present` |
 | `422` | `nothing-added` — every ticked file was refused |
 
 ### PUT /api/memory/:domain/:project/foundations/:slug
@@ -4812,8 +4812,8 @@ rule every foundations write follows.
 what `save_foundation` over MCP is for). Backs the Foundations block's editor — **Edit** on an
 existing row, or **Write a document** (empty editor or **Choose a file…**) for a new one. **As of
 v3.69.0** the gate is checked **per document** (the slug's own `source.kind`), not once for the
-whole project — a project that mirrors can still take a `PUT` for a **new** slug; only a save to an
-**existing mirrored slug** is refused.
+whole project — a project that read-only copies can still take a `PUT` for a **new** slug; only a save to an
+**existing copied slug** is refused.
 
 **Body**
 
@@ -4828,7 +4828,7 @@ time its text was edited, and the owner would watch their reading plan empty its
 time with nothing to see — so the route allow-lists the field and forwards an absent key as an
 absent key. Anything that is not a boolean is `400 invalid_read_first`. The response echoes
 `readFirst` and `wasReadFirst`, because a save that *preserved* a flag and a save that *moved* one
-are different facts. To change only the flag — including on a **mirror**, where this route is
+are different facts. To change only the flag — including on a **read-only copy**, where this route is
 refused — use [`PATCH`](#patch-apimemorydomainprojectfoundationsslug) below.
 
 **`title` and `role` are both optional, on creation as well as on replacement** — the store
@@ -4867,14 +4867,14 @@ document.
 | Status | Condition |
 |--------|-----------|
 | `400` | `repo_owned` — checked **per document, since v3.69.0** (the slug's own `source.kind`, whatever else the project holds): *`"<slug>" is mirrored from <label> — edit it there and refresh. A mirror is a byte copy of a file whose author is the folder or repository it came from, so an edit made here would be overwritten by the next refresh. Nothing was written. A NEW document can still be written into this project under another name.`* — the response also carries `mirrored: {group, kind, label, path}` naming the source. `no_manifest` — no manifest exists yet ([init](#post-apimemorydomainprojectfoundationsinit) first). `manifest_unreadable` — a manifest exists but this store cannot parse it. `too_large` — over the 512 KB per-document wall; both the document's size and the wall are named. `invalid_slug`, `invalid_role`, `empty` |
-| `403` | `readonly` — a Shared Brain mirror |
+| `403` | `readonly` — a Shared Brain read-only copy |
 | `404` | Unknown domain or project |
 | `409` | `locked` — another write to this project's foundations is in flight (the cross-process `.write-lock`, the one tier-0 exception to "no lock is taken" — see [working-state.md § 2](working-state.md#concurrency-this-tier-is-the-one-exception-to-no-lock-is-taken)) |
 
 ### PATCH /api/memory/:domain/:project/foundations/:slug
 
 **New in v3.62.0.** Flag one document **read first**, or unflag it — the reading plan and nothing
-else. `setFoundationReadFirst` over HTTP. **Works on any document, kept or mirrored**, which is the
+else. `setFoundationReadFirst` over HTTP. **Works on any document, kept or copied**, which is the
 whole reason it is not an arm of the `PUT`.
 
 **Body: `{ readFirst: boolean }`, and nothing else.**
@@ -4883,23 +4883,23 @@ whole reason it is not an arm of the `PUT`.
 { "readFirst": true }
 ```
 
-**Why a separate route.** The `PUT` is refused `repo_owned` on a mirror — correctly, since an edit
+**Why a separate route.** The `PUT` is refused `repo_owned` on a read-only copy — correctly, since an edit
 there would be overwritten by the next refresh, because the folder is the author. A repo-owned
 project routed only through the `PUT` would therefore have had **no way to flag anything from the
 app at all**, and mirroring a checkout is the commonest way documents arrive.
 
-**And why a flag on a mirror is not a second writer.** The property the single-writer rule protects
+**And why a flag on a read-only copy is not a second writer.** The property the single-writer rule protects
 was never *"one process may write"*; it is **one writer per FILE, with provenance that matches**.
 `readFirst` is curator metadata *about* a document, never part of it: this route writes
-`foundations/manifest.json` and **nothing else**, so every mirrored `.md` stays byte-for-byte the
+`foundations/manifest.json` and **nothing else**, so every copied `.md` stays byte-for-byte the
 checkout's and `sha(stored) === sha(source)` — the claim the whole freshness reading rests on — is
-untouched. The manifest is **already** a file this app writes on a mirror: `…/foundations/refresh`
+untouched. The manifest is **already** a file this app writes on a read-only copy: `…/foundations/refresh`
 rewrites it on every re-copy, and `DELETE` rewrites it to stop mirroring a document. This is that
 same file, one boolean. Who reads what first is a decision a repository cannot make for its owner.
 
 **A second body key is a `400`, not an ignored field.** That is not tidiness: this route is
-reachable on a mirror, so a body that quietly ignored a `text` key would be a write path to a
-mirrored document wearing the wrong method. Refusing the whole request is what keeps *"this route
+reachable on a read-only copy, so a body that quietly ignored a `text` key would be a write path to a
+copied document wearing the wrong method. Refusing the whole request is what keeps *"this route
 writes the manifest and nothing else"* checkable from outside.
 
 **Success response** `200 OK`
@@ -4928,7 +4928,7 @@ so collapsing them would make a view say "within budget" about the wrong budget.
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_read_first` — the body's `readFirst` is missing or is not a boolean. `unexpected_fields` — any key besides `readFirst`, with the offending names listed. `no_manifest` — no ownership has been set yet ([init](#post-apimemorydomainprojectfoundationsinit) first). `manifest_unreadable` — a manifest exists but this store cannot parse it, and rewriting one it cannot read could drop entries for documents it cannot see. `invalid_slug`, `invalid_project`, `unsafe_path` |
-| `403` | `readonly` — a Shared Brain mirror |
+| `403` | `readonly` — a Shared Brain read-only copy |
 | `404` | Unknown domain, or `foundation_not_found` — no document of that slug is listed in the manifest |
 | `409` | `locked` — another write to this project's foundations is in flight |
 
@@ -4938,19 +4938,19 @@ same decision, taken outside the lock the store takes, and able to disagree with
 
 ### DELETE /api/memory/:domain/:project/foundations/:slug
 
-**New in v3.61.0; works on a mirror too since v3.61.1.** Remove one document. **Body: `{ confirm }`,
+**New in v3.61.0; works on a read-only copy too since v3.61.1.** Remove one document. **Body: `{ confirm }`,
 and it must equal the document's slug exactly** — the same enforced-at-the-route rule
 `DELETE …/projects/:project` already follows, so the confirmation cannot be skipped by a client
 that does not render it.
 
 **The gate is the manifest, not the ownership — the v3.61.1 correction.** v3.61.0 refused this
-route with `repo_owned` on a mirror, on the reasoning that "a mirrored document is dropped by no
+route with `repo_owned` on a read-only copy, on the reasoning that "a copied document is dropped by no
 longer listing it on the next refresh, never by deleting the copy, which the next refresh would
 simply put back." The second half is false: `refreshFoundationsFromRepo` builds its work list from
 `manifest.documents`, so an entry that is gone **stays gone**. The route now uses a
 `requireManifest` gate — everything `requireCuratorOwned` checks *except* the ownership refusal —
-so **both ownerships can remove an entry**. `PUT` is unchanged and still refuses a mirror with
-`repo_owned`: an *edit* to a mirrored document would create two writers of one file, which is the
+so **both ownerships can remove an entry**. `PUT` is unchanged and still refuses a read-only copy with
+`repo_owned`: an *edit* to a copied document would create two writers of one file, which is the
 property the ownership gate protects; *removing* its entry is not a claim about its content, it is
 the decision to stop mirroring it.
 
@@ -4976,13 +4976,13 @@ the decision to stop mirroring it.
 read from the manifest **before** the write; on a mixed manifest the project-level `ownership` may
 read `"mixed"`, but this field is always the one document's. `origin` (**v3.69.0**) is
 `"written"` \| `"copied"` \| `"folder"` \| `"github"` \| `null`. `sourceKept` is `true` for any
-mirrored or copied document: the copy is gone and the original — the folder file, the GitHub file,
+copied or copied document: the copy is gone and the original — the folder file, the GitHub file,
 or (for a copy) the source it was copied from — is untouched; **a later refresh will NOT bring it
 back**, since the store no longer lists it — re-add it from the checklist. `source` (**v3.69.0**)
-names where it came from — `{label, path}` for a mirror, `{label: copiedFrom, path: null}` for a
+names where it came from — `{label, path}` for a read-only copy, `{label: copiedFrom, path: null}` for a
 copy, `null` for a written document. On a written document the copy is the only copy, so
 `sourceKept` is `false` and the removal cannot be undone from inside The Curator (a git client can
-still recover it if you sync). `group` (**v3.69.0**) names the source group this document belonged
+still recover it if you back up). `group` (**v3.69.0**) names the source group this document belonged
 to, `null` for a written or copied document; `groupRemoved: true` when this was that source's
 **last** document, so the source itself was removed in the same write. `wasOrphan` is `true` when
 the file existed on disk with no matching manifest entry (a document `listFoundations` would
@@ -4998,7 +4998,7 @@ what it was.
 
 ### PATCH /api/memory/:domain/projects/:project
 
-Rename a project, replace its standing brief, or both. Body: `{ rename?, brief? }`; sending
+Rename a project, replace its brief, or both. Body: `{ rename?, brief? }`; sending
 neither is a `400 nothing_to_do` rather than a silent success.
 
 **Both in one call because they are one gesture in the UI**, and because two requests would leave
@@ -5046,18 +5046,18 @@ the box when that is true, and the route cannot see it.
 | `400` | `nothing_to_do`, `invalid_project`, `reserved_project`, `brief_too_large` |
 | `403` | `readonly` |
 | `404` | Unknown domain, or the project does not exist |
-| `409` | A **rename** while that domain has a write in flight (a rename moves a directory; a brief write on the same busy domain is allowed, because it touches one file an ingest never opens) |
+| `409` | A **rename** while that domain has a write in flight (a rename moves a directory; a brief write on the same busy domain is allowed, because it touches one file an add never opens) |
 
 ### DELETE /api/memory/:domain/projects/:project
 
-Delete a project: its standing brief, every work-stream handoff under it, and every journal line.
+Delete a project: its brief, every work-stream handoff under it, and every journal line.
 Those are frequently the only record of decisions nobody wrote down anywhere else. The domain's
 **wiki is not touched**. There is no in-app undo, but since v3.73.0 the project's folder is **moved**,
 not erased, to `<user data>/.curator-trash/projects/<domain>--<project>--<UTC stamp>/`, and the
 success response carries it as `trashPath`: `{ ok, domain, project, deleted: true, trashPath }`. To
 restore, use [`POST /api/trash/projects/:id/restore`](#trash-apitrash) (v3.76.0), or move that folder
 back to `domains/<domain>/state/` and rename it to the project name. With
-Personal Sync configured the deletion still reaches GitHub on the next Sync.
+Backup configured the deletion still reaches GitHub on the next Backup.
 
 **Body: `{ confirm }`, and it must equal the project name exactly** — case-sensitive, untrimmed.
 The confirmation is enforced **at the route**, not only in the view: a confirmation that lives
@@ -5074,7 +5074,7 @@ only in a view is a confirmation every other client skips.
 
 **New in v3.75.0.** What [`DELETE …/scopes/:scope`](#delete-apimemorydomainprojectscopesscope)
 would take, read fresh — the Projects page reads it when its delete confirm (**Delete the notes saved as "‹work-stream›"…**; *Delete handoff* before v4.3.0) opens, so the
-card lists every machine's copy rather than the one row that was pressed. Read-only. `:project` is
+card lists every computer's copy rather than the one row that was pressed. Read-only. `:project` is
 the domain name for the domain's own project.
 
 ```json
@@ -5095,28 +5095,28 @@ the domain name for the domain's own project.
 
 `machines` is newest first on the agent's clock (`writtenAt`, else the file's time) and capped at
 200 (`total` is uncapped). `isThisMachine` is positive evidence only — the folder name equals this
-installation's machine id. `otherMachines` counts the copies saved elsewhere, which Personal Sync
-will remove there too. `hasCurrent: false` is a machine folder holding only a journal.
+installation's computer id. `otherMachines` counts the copies saved elsewhere, which Backup
+will remove there too. `hasCurrent: false` is a computer folder holding only a journal.
 
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_project`, `invalid_scope`, or `not_a_scope` (see below) |
-| `403` | `readonly` — a Shared Brain mirror |
+| `403` | `readonly` — a Shared Brain read-only copy |
 | `404` | Unknown domain, `project_not_found`, or `scope_not_found` |
 
 ### DELETE /api/memory/:domain/:project/scopes/:scope
 
 **New in v3.75.0.** Delete **one work-stream** — the folder `state/[<project>/]<scope>/` with every
-machine's saved copy in it: each `current.md`, each `journal.jsonl`, each kept `previous.md`. The
-standing brief, the project's other work-streams and the wiki are not touched. Until this release a
+computer's saved copy in it: each `current.md`, each `journal.jsonl`, each kept `previous.md`. The
+brief, the project's other work-streams and the wiki are not touched. Until this release a
 single work-stream could only be removed by hand.
 
 **Recoverable.** The folder is **moved**, never erased, to
 `<user data>/.curator-trash/scopes/<domain>--<project>--<scope>--<UTC stamp>/` (for the domain's own
 project, `<project>` is the domain name). To restore, use
 [`POST /api/trash/scopes/:id/restore`](#trash-apitrash) (v3.76.0), or move that folder back into the
-`restoreTo` folder (`state/` or `state/<project>/`) and rename it to the scope name. With Personal Sync
-configured the deletion still reaches GitHub on the next Sync, and from there your other computers.
+`restoreTo` folder (`state/` or `state/<project>/`) and rename it to the scope name. With Backup
+configured the deletion still reaches GitHub on the next Backup, and from there your other computers.
 
 **Body: `{ confirm }`, and it must equal the scope's folder name exactly** — case-sensitive,
 untrimmed, checked at the route and again in the store. The name is taken literally: `latest` is
@@ -5145,7 +5145,7 @@ sessions did. It is an owner action, typed, from the app.
 | Status | Condition |
 |--------|-----------|
 | `400` | `confirm_required`, `invalid_project`, `invalid_scope`, or `not_a_scope` — the name is the documents folder (`foundations`), or, on the domain's own project, a folder under `state/` that is (or may be) a separate **project** |
-| `403` | `readonly` — a Shared Brain mirror |
+| `403` | `readonly` — a Shared Brain read-only copy |
 | `404` | Unknown domain, `project_not_found`, or `scope_not_found` |
 | `409` | A write is in flight on that domain (`conflict: "write_in_progress"`), or another process holds its lock (`locked`) |
 | `500` | `io` — the move failed; the folder is where it was |
@@ -5211,9 +5211,9 @@ is `MAX_KNOWLEDGE_DOMAINS` (12), named rather than left for a client to hard-cod
 |--------|-----------|
 | `400` | `invalid_knowledge_domains` — `knowledgeDomains` is missing from the body, is not a list, or (after normalising) is an empty list; `invalid_domain` — an entry is not a usable domain name; `too_many_domains` — more than 12 named, the refusal carries `cap`; `unexpected_fields` — a field other than `knowledgeDomains` was sent; `invalid_project` |
 | `400` | `unknown_domain` — one or more named domains are not on this computer; the refusal names them in `domains`; `unsafe_path` — the project resolves outside the state folder |
-| `403` | `readonly` — a Shared Brain mirror |
+| `403` | `readonly` — a Shared Brain read-only copy |
 | `404` | `project_not_found` |
-| `409` | `locked` — another write to this project's foundations is in flight (the same cross-process `.write-lock` [`PUT …/foundations/:slug`](#put-apimemorydomainprojectfoundationsslug) takes; this route reads and rewrites `project.json` under it because it has no machine segment, exactly as `state/project.md` does not) |
+| `409` | `locked` — another write to this project's foundations is in flight (the same cross-process `.write-lock` [`PUT …/foundations/:slug`](#put-apimemorydomainprojectfoundationsslug) takes; this route reads and rewrites `project.json` under it because it has no computer segment, exactly as `state/project.md` does not) |
 
 ### GET /api/memory/:domain/:project
 
@@ -5231,10 +5231,10 @@ none — so the Projects page names the domain the way the rest of the app does 
 | `domain` | Domain slug. Resolved against `listDomains()` **before** any filesystem access, so an unknown name never reaches path resolution |
 | `project` | Project slug inside that domain. Checked against the store's own `isSafeSegment` before any path is built; an unknown project is a `404`, an unusable name a `400` |
 | `scope` | Optional work-stream (`main`, `auth-refactor`, …). Omit it to get the work-stream index instead of a handoff. **`latest`** (case-insensitive) resolves to the newest-written work-stream, so a client can open the freshest handoff without first fetching the index to learn its name; on a project with nothing saved it degrades to the scope-less read rather than erroring about a scope the caller never named. The keyword is passed to the **store**, which owns it — a work-stream *actually named* `latest` wins over the keyword, because opening a different work-stream than the one named is a correctness bug wearing a helpfulness costume. The response reports `scopeResolvedBy` (`exact` \| `latest`) so a caller can tell which happened |
-| `machine` | Optional. With `scope` set and no `machine`, the **most recently written** machine wins — that is what makes cross-machine handoff work — and the response names the machine it chose |
+| `machine` | Optional. With `scope` set and no `machine`, the **most recently written** computer wins — that is what makes cross-machine handoff work — and the response names the computer it chose |
 | `journalLimit` | Optional. Passed to the store **un-clamped on purpose**: the store clamps to `[1, MAX_JOURNAL_ENTRIES]` (50, default 10) itself, and clamping a second time here is the two-copies-of-a-bound shape. A non-numeric value is not passed at all, so the store's default applies |
 | `open` | Optional, **`newest` is the only value**, and it is **ignored when `scope` is set**. Adds an `open` object carrying one work-stream's full handoff *alongside* the work-stream index, so a client can paint a whole project from one request instead of two serial ones. See below |
-| `previous` | Optional, `1` or `true`. **v3.74.0.** Only meaningful on a scope-targeted read (`scope` set): asks the store for the **text** of `previous.md`, the one kept copy of a handoff another tool's save replaced in this `(scope, machine)` folder. Without it, a scope-targeted read still carries `previous`'s summary facts (no text) whenever the copy exists, and carries no `previous` key at all when it does not |
+| `previous` | Optional, `1` or `true`. **v3.74.0.** Only meaningful on a scope-targeted read (`scope` set): asks the store for the **text** of `previous.md`, the one kept copy of a handoff another agent harness's save replaced in this `(scope, machine)` folder. Without it, a scope-targeted read still carries `previous`'s summary facts (no text) whenever the copy exists, and carries no `previous` key at all when it does not |
 
 > The MCP's `get_working_state` clamps the journal harder — 8 by default, 20 at most. That
 > asymmetry is deliberate, not drift: every byte an MCP response returns is charged against a
@@ -5361,9 +5361,9 @@ code; see below):
 
 See [Document-level source](working-state.md#document-level-source-and-the-one-writer-rule-project-wide-ownership-retired-in-v3690)
 for what each field means, and [manifest version 2](working-state.md#manifest-version-2--per-document-sources)
-for `sources[]`/`source.group` on a project that mixes kept and mirrored documents or mirrors from
+for `sources[]`/`source.group` on a project that mixes kept and copied documents or read-only copies from
 2+ sources; a project with no foundations yet reports `present: false` and an empty `documents`
-array, never an omitted key. `repo` is `null` (v1) when nothing is mirrored — there is no checkout
+array, never an omitted key. `repo` is `null` (v1) when nothing is copied — there is no checkout
 to name. **`skeletonCount` and `documents[].skeleton`
 are new in v3.61.0**: `skeleton` is `true` on a document seeded by
 [project creation or `…/foundations/init`](#post-apimemorydomainprojectfoundationsinit) that has
@@ -5374,7 +5374,7 @@ app or through `save_foundation`) clears the mark on the very next read.
 
 **The four remote readings are new in v3.63.0**, and they are **project-level facts, not per-document
 ones**, which is why they sit beside `repo` rather than inside a row. `remoteMirror` says whether a
-GitHub repository is recorded for this mirror at all; `remoteCommit` and `remoteError` report what
+GitHub repository is recorded for this read-only copy at all; `remoteCommit` and `remoteError` report what
 the **last refresh** found. **`remoteChecked` is always `false` off this call, by design** — a GitHub
 comparison happens only inside
 [`…/foundations/refresh`](#post-apimemorydomainprojectfoundationsrefresh), an action with a button,
@@ -5387,7 +5387,7 @@ owner's routing instruction — `true` means every session is handed that docume
 everything else rides as an index row an agent opens by name. It follows `skeleton`'s rules exactly:
 `=== true`, **always present** rather than omitted when false, because a table with a *read first*
 column needs a negative answer from every row rather than an absence to interpret. It is curator
-metadata *about* a document rather than part of it, which is why it exists on a mirror at all — the
+metadata *about* a document rather than part of it, which is why it exists on a read-only copy at all — the
 manifest moves, the copied bytes do not. Set it with
 [`PATCH …/foundations/:slug`](#patch-apimemorydomainprojectfoundationsslug).
 
@@ -5431,8 +5431,8 @@ both and no disclosure field can be dropped on the way. `journalLimit`, if given
 
 **Which pair it opens.** The one a client sorting by the **agent's clock** would put first:
 `writtenAt`/`writtenAgeSeconds` when the journal recorded a time, the file clock only as a
-fallback, and an exact tie broken by scope name, then machine name, then the store's own order.
-That is deliberately *not* the store's order, which is `mtime` — on any machine that syncs, git
+fallback, and an exact tie broken by scope name, then computer name, then the store's own order.
+That is deliberately *not* the store's order, which is `mtime` — on any computer that backs up, git
 stamps `mtime` with the moment the checkout landed, so the two disagree routinely and ties on a
 freshly-cloned store are the normal case rather than the corner one.
 
@@ -5533,19 +5533,19 @@ every one.
 
 `machineIsThisMachine` is identity; `machineIsThisHost` is a *separate* fact, because a folder can
 share this host's name and belong to a different installation (that is why the install id exists)
-or be a pre-v3.17.0 folder this machine itself wrote. Neither is knowable, so the hostname match
+or be a pre-v3.17.0 folder this computer itself wrote. Neither is knowable, so the hostname match
 is reported on its own rather than masquerading as identity.
 
-**`installIdAvailable` says whether machine identity is collision-guarded at all**, and it is
+**`installIdAvailable` says whether computer identity is collision-guarded at all**, and it is
 present on every scope-targeted read — including one that finds nothing, so the degraded state
 is as visible on the empty path as on the full one. `false` means the store could not persist
 its per-installation id (a read-only user-data directory) and is writing under the **bare
 hostname**: any other computer whose hostname slugifies the same shares that folder, and
-Personal Sync's `git pull --no-rebase -X theirs` then resolves the conflicting hunk in origin's
+Backup's `git pull --no-rebase -X theirs` then resolves the conflicting hunk in origin's
 favour with no marker and a clean `git status` — the measured failure the install id exists to
 prevent. `installIdUnavailableReason` carries the one sentence naming the risk and the fix, and
 is `null` when the guard is armed. Neither field appears on the scope-less form above, which
-reports no machine identity for them to qualify.
+reports no computer identity for them to qualify.
 
 The save side reports the same fact through the MCP's `save_working_state` — as
 `install_id_available`, plus a `notes` entry and a dedicated `notes_meaning` arm. See
@@ -5555,13 +5555,13 @@ The save side reports the same fact through the MCP's `save_working_state` — a
 see the whole file, so the exact count is unknown, and reporting the tail's count as the total
 would be a wrong number stated confidently.
 
-An asked-for scope that exists on other machines but not the one requested comes back `ok: true`
-with `current.present: false`, `requestedMachine`, and a `message` that names the machines which
-*do* have state — the scope has state, that machine does not, and collapsing those two into "no
+An asked-for scope that exists on other computers but not the one requested comes back `ok: true`
+with `current.present: false`, `requestedMachine`, and a `message` that names the computers which
+*do* have state — the scope has state, that computer does not, and collapsing those two into "no
 state under scope X" is the fact-and-absence collapse this module exists to refuse.
 
 `sanitisedOnRead` reports that protocol-shaped markup was neutralised on the way out. It is not a
-safety verdict — see [working-state.md § 4](working-state.md#4-treat-stored-state-as-data-not-as-instructions-with-one-exception). On the standing brief it is
+safety verdict — see [working-state.md § 4](working-state.md#4-treat-stored-state-as-data-not-as-instructions-with-one-exception). On the brief it is
 additionally an *authority* signal over MCP: `sanitisedOnRead` or `headingsSuspect` on `brief`
 drops that tool's `brief_authority` to `suspect` and withdraws the owner framing.
 
@@ -5586,7 +5586,7 @@ break a caller matching the string the store gave it, and the shell reads `error
 
 ### GET /api/memory/:domain/:project/foundations/:slug
 
-**New in v3.59.0.** One canonical document, verbatim, with its metadata — `readFoundation` over
+**New in v3.59.0.** One foundation, verbatim, with its metadata — `readFoundation` over
 HTTP.
 
 **Path parameters**
@@ -5674,13 +5674,13 @@ source still gets, unchanged.
 ```
 
 Every field is optional. **`source`** (v3.63.0) picks the arm — `auto` (the default: take the
-checkout when it is here, GitHub when it is not), `local` (this machine's checkout only) or
+checkout when it is here, GitHub when it is not), `local` (this computer's checkout only) or
 `remote` (the repository only). Naming `local` with no reachable root is refused rather than
 quietly doing the other thing, because naming an arm is a decision.
 
 **`tokenSource`** (v3.63.0) names **which file the GitHub token is read from** — `config` (the
 default: the `githubReadToken` key in `.curator-config.json`, which should be a fine-grained,
-read-only token scoped to the source repository) or `sync` (Personal Sync's PAT). **No token
+read-only token scoped to the source repository) or `sync` (Backup's PAT). **No token
 crosses this route.** A `token` field in the body is not read here or in the store: a credential
 that can arrive in an HTTP body is a credential path, and this feature is not going to be the first
 one into the app.
@@ -5690,15 +5690,15 @@ URL, or the `{owner, repo, ref, path}` object — when the manifest does not alr
 unparseable value is a `400 invalid-remote` rather than a silent fallback.
 
 `repoRoot` is optional — when omitted, the manifest's own `repo.root` (the checkout that last
-refreshed, on whichever machine that was) is tried instead. Both are resolved and prefix-checked
+refreshed, on whichever computer that was) is tried instead. Both are resolved and prefix-checked
 against the manifest's recorded source paths before anything is read; a path pointing outside the
 named root, or a source whose extension is not `.md`/`.txt`, is refused rather than followed.
 
-**`files` (new in v3.61.0)** adds documents to the mirror rather than only re-copying ones the
+**`files` (new in v3.61.0)** adds documents to the read-only copy rather than only re-copying ones the
 manifest already names — the gap the [repo-scan picker](#get-apimemoryrepo-scanrootabs) exists to
-close: before this release a repo-owned project's *first* documents could only be mirrored by
+close: before this release a repo-owned project's *first* documents could only be copied by
 naming them at `init`, and nothing could add a second wave later short of asking an agent to write
-a fresh document by hand. Each entry is validated with the same `sourceDigest` rules any mirrored
+a fresh document by hand. Each entry is validated with the same `sourceDigest` rules any copied
 path already follows (must resolve inside `repoRoot`, must be `.md`/`.txt`, must not exceed 512 KB)
 before it is read.
 
@@ -5715,7 +5715,7 @@ before it is read.
 
 **The five v3.63.0 fields are always present, on both arms**, because an absence is not an answer:
 `source` is `local` or `remote`; `remoteChecked` says whether GitHub was actually asked, which is
-the fact a view needs to choose between *"source not on this computer"* and *"mirrored from GitHub
+the fact a view needs to choose between *"source not on this computer"* and *"copied from GitHub
 @ 9f3c1a"*; `remoteCommit` is the commit read; `remoteError` is a **code** rather than a sentence
 (the sentence is in `error`, and a code is what a client can branch on); and `tokenSource` names
 **which file** the token came from — **never the token** — reading `null` on the local arm, which
@@ -5724,12 +5724,12 @@ can never name a folder that was not the source.
 
 A document whose source path no longer exists at the checkout is reported in `missing` — the
 stored copy is **left in place**, never deleted, because the checkout being unreachable from this
-machine right now is not evidence the document should disappear. `added` lists documents that
-entered the mirror for the first time this call, via `files`. **`refused` (new in v3.61.0)** lists
+computer right now is not evidence the document should disappear. `added` lists documents that
+entered the read-only copy for the first time this call, via `files`. **`refused` (new in v3.61.0)** lists
 any `files` entry that failed its own validation — `{ path, reason }`, each string capped at 200
 characters and the array itself capped at **50 entries** (`refreshWire()`) — forwarded rather than
 silently dropped, and rendered **un-folded** beside the outcome rather than tucked behind a
-disclosure, because a document someone asked to mirror and did not get is the kind of fact a fold
+disclosure, because a document someone asked to read-only copy and did not get is the kind of fact a fold
 successfully hides. `refreshed`, `unchanged`, `added` and `missing` are forwarded **whole** on this
 route; they carry `refreshWire()`'s 200-entry cap (and a `notes` array capped at 20) only where that
 helper builds the report — inside `POST …/projects` and `POST …/foundations/init`.
@@ -5738,7 +5738,7 @@ helper builds the report — inside `POST …/projects` and `POST …/foundation
 
 | Status | Condition |
 |--------|-----------|
-| `400` | **v3.69.0:** `no_sources` — the project has a manifest but nothing mirrored to refresh (replaces the old `curator_owned` reason). `group_required`, `invalid_group`, `invalid-remote` |
+| `400` | **v3.69.0:** `no_sources` — the project has a manifest but nothing copied to refresh (replaces the old `curator_owned` reason). `group_required`, `invalid_group`, `invalid-remote` |
 | `409` | **Both arms are impossible** for the named/only source — no reachable checkout *and* no recorded repository, or `no-token`. The body's `arms` object names the reason for each one separately, because "we could not do it" without "and here is why each way failed" is not actionable. A project with **no manifest at all** also answers `409 repo_unreachable` |
 | `404` | Unknown domain or project; `unknown_group` — the named `group` does not exist; or `remote-not-found` — the repository, the ref or the path is not there, **or the token cannot see it**, which GitHub answers identically and the message says so |
 | `403` | `unauthorised` — the stored credential cannot read that repository. Not `401`: you are not being asked to authenticate to The Curator |
@@ -5752,17 +5752,17 @@ hand. So *"a truncated tree refuses loudly"* also means *"and changed nothing"*.
 
 ### POST /api/memory/:domain/:project/foundations/source
 
-**New in v3.65.1, semantics changed v3.69.0.** Through v3.68.0 this was *"Mirror from GitHub
-instead"* — it re-pointed a project's one folder mirror to a repository, clearing `repo.root`.
+**New in v3.65.1, semantics changed v3.69.0.** Through v3.68.0 this was *"Read-only copy from GitHub
+instead"* — it re-pointed a project's one folder read-only copy to a repository, clearing `repo.root`.
 **Since v3.69.0**, with project-wide ownership retired, this route **adds or points a GitHub
 source** rather than replacing anything: it joins an existing GitHub source that has the same
-owner/repo and ref (a second machine catching up), or opens a new one when none matches. **A
+owner/repo and ref (a second computer catching up), or opens a new one when none matches. **A
 `POST`, not a `PATCH`**: it fetches blobs and rewrites files, so it joins the mutating-route census
 beside `…/init` and `…/refresh`.
 
 **Body** — a strict allow-list: `{remote, tokenSource?, files?, group?}`. `remote` (required) —
 `owner/repo`, an `https://`/`git@` URL, or `{owner, repo, ref, path}`; unparseable is `400
-invalid-remote`. `tokenSource` (optional) — `config` or `sync`; a source that already has one
+invalid-remote`. `tokenSource` (optional) — `config` or `back up`; a source that already has one
 recorded reuses it unless this call names a different one. `files` (optional) — defaults to the
 matched source's own existing documents. `group` (**new, v3.69.0**) — required once the project has
 2 or more sources, so the caller says which one this call means; with 0 or 1, it is inferred.
@@ -5771,7 +5771,7 @@ from.
 
 **Success response** `200 OK` carries `group` (`{id, label, created}`) plus the same
 `refreshed`/`unchanged`/`added`/`missing`/`refused`/`commit`/`totalBytes`/`budgetBytes` shape
-`…/refresh` returns. Every mirrored document's `readFirst` flag **survives**, by slug.
+`…/refresh` returns. Every copied document's `readFirst` flag **survives**, by slug.
 
 **Error responses**
 
@@ -5780,7 +5780,7 @@ from.
 | `400` | `unexpected_fields` (+ `fields`) | A field outside the allow-list — a `token` key gets the extra "never sent here" sentence |
 | `400` | `invalid_project` / `invalid-remote` / `invalid_token_source` / `group_required` (2+ sources, none named) / `invalid_group` | |
 | `404` | `unknown_domain` / `unknown-state-project` / `unknown_group` | |
-| `403` | `readonly` | A `shared-*` mirror — refused **before** the store is asked |
+| `403` | `readonly` | A `shared-*` read-only copy — refused **before** the store is asked |
 | `409` | `no_sources` | **v3.69.0** — replaces the old `ownership_mismatch`: the project has no manifest to add a source to yet ([init](#post-apimemorydomainprojectfoundationsinit) first) |
 | `409` | `no-token` / `locked` | No readable credential for `tokenSource`; another tier-0 write holds this project's lock |
 | `429` | `rate-limited` | GitHub's limit |
@@ -5790,7 +5790,7 @@ from.
 
 ### POST /api/memory/:domain/:project/foundations/add-remote
 
-**New in v3.69.0.** *"Add from GitHub"* on step ①'s head row — mirrors ticked files from a GitHub
+**New in v3.69.0.** *"Add from GitHub"* on step ①'s head row — read-only copies ticked files from a GitHub
 repository into the project, `addFoundationsFromRemote` over HTTP, the GitHub sibling of
 `add-local`.
 
@@ -5865,12 +5865,12 @@ budget's room — "on demand, outside the window"); `delivery{replies, paged, pa
 MCP replies this bootstrap actually takes, from the same paging plan `get_project_context` uses);
 `window{tokens, set}` and `harness{tokens, set}` (this computer's own settings, read from
 `GET /api/config/context-window`, never written here); `meter`, the same shape the bucket kit
-(`shared/bucket.js`) renders directly; and, **new in v3.72.1**, `chat{ceilingChars,
-effectiveChars}` — what Chat itself would actually hand an agent for this project:
-`ceilingChars` is Chat's own fixed 40,000-character ceiling, and `effectiveChars` is the
+(`shared/bucket.js`) renders directly; and, **new in v3.72.1**, `Ask{ceilingChars,
+effectiveChars}` — what Ask itself would actually hand an agent for this project:
+`ceilingChars` is Ask's own fixed 40,000-character ceiling, and `effectiveChars` is the
 smaller of the reading budget and that ceiling (`0` when the reading budget is Index only).
-This is additive and lets a client show "what Chat is really handed" without duplicating
-Chat's own budget constant. It is a pure read: nothing is written, ever.
+This is additive and lets a client show "what Ask is really handed" without duplicating
+Ask's own budget constant. It is a pure read: nothing is written, ever.
 
 ### POST /api/memory/:domain/:project/session-start/preview
 
@@ -5882,7 +5882,7 @@ reading plan"'s live preview and step ④'s hover-a-preset preview before you pr
 ### GET /api/reading-plan/:domain/:project/estimate
 
 **New in v3.67.0 (`src/brain/reading-plan.js`).** `→ {ok, documentCount, inputChars, budgetBytes,
-budgetSource: 'owner'|'standard', runsOn}`. Answers `200` even with no provider key saved, in which
+budgetSource: 'owner'|'standard', runsOn}`. Answers `200` even with no API key saved, in which
 case `runsOn.needsKey` is `true` — this route is read-only and safe to call to populate the ✨
 Suggest-with-AI button's resting cost line.
 
@@ -5905,8 +5905,8 @@ against **Standard** (64 KB) and `setBudgetSuggested` is `true`.
 shared_brain_slug}` — no credential in the request. Runs the exact refusal `/save` runs, without
 saving anything, so a clash can be caught on the wizard's first step rather than after a token has
 already been pasted. `→ 200 {ok:true}` when the connection would be accepted, or `200 {ok:false,
-kind:'identity'|'mirror', label, mirror, error}` naming which of the two clashes it is — the same
-brain twice, or a different brain already using this computer's local mirror domain. `400` when the
+kind:'identity'|'read-only copy', label, read-only copy, error}` naming which of the two clashes it is — the same
+brain twice, or a different brain already using this computer's local read-only copy domain. `400` when the
 body names no brain at all.
 
 ### GET /api/memory/:domain/:project/capture
@@ -5915,7 +5915,7 @@ body names no brain at all.
 `captureFacts`, keep the old name — the same on-disk/on-screen split v3.65.1 gave Documents/Memory).
 The **honesty meter**: *did this project's agent connections start by reading its
 state, and did they save before they stopped?* It counts only connections that reached this project
-**through the my-curator MCP bridge** — a session started only by the SessionStart hook or by
+**through the my-curator MCP server** — a session started only by the SessionStart hook or by
 `my-curator context` at the command line reads the context without ever calling this route's
 underlying tool, so it is not counted, and a zero reading can be an honest answer on a busy
 project. It reads the local, content-free
@@ -5977,7 +5977,7 @@ session would be enforcement, and capture is deliberately advisory.
 }
 ```
 
-**`unit`** *(v3.74.0)* names what a counted "session" actually is: one MCP bridge process id —
+**`unit`** *(v3.74.0)* names what a counted "session" actually is: one MCP server process id —
 Claude Code starts one per session, Claude Desktop keeps one open across many conversations. The
 value is always the literal `"mcp-bridge-process"`; the view words `sessions`/`sessionsRead`/
 `sessionsSaved` as "connections" rather than renaming the wire fields.
@@ -6002,7 +6002,7 @@ how far back the log goes.
 **`relay`** *(release 6.1, additive; `projectRelaySaves()` in `src/routes/memory.js`)* — every save
 of this project in the last `RELAY_WINDOW_DAYS` (7) days, the data the Projects page's relay draws,
 read from the SAME index read as `savesByTool` (journal tails). When the window holds no save, the
-newest save is kept, so the page can still say whom the next agent harness resumes from. `null`
+newest save is kept, so the page can still say whom the next agent harness can continue from. `null`
 when nothing could be read.
 
 | Field | Type | Meaning |
@@ -6010,7 +6010,7 @@ when nothing could be read.
 | `windowDays` | number | The window's width in days (7) |
 | `since` | ISO string | The window's start |
 | `partial` | boolean | `true` when a journal was read only from its tail, the index was truncated, or the list hit its cap of 200 saves — the list is then a floor ("at least") |
-| `saves[]` | array | Newest first: `{ at, scope, machine, tool, label, wrongScope }` — `machine` is the raw machine id; `tool` the normalised harness id (or `null`); `wrongScope` is `true` when the save went under ANOTHER name — the Setup check's rule (`saveScopeVerdict` in `src/brain/setup-check.js`: the scope is not the harness's id and is `main` or another harness's id), applied to every save |
+| `saves[]` | array | Newest first: `{ at, scope, machine, tool, label, wrongScope }` — `machine` is the raw computer id; `tool` the normalised harness id (or `null`); `wrongScope` is `true` when the save went under ANOTHER name — the System check's rule (`saveScopeVerdict` in `src/brain/setup-check.js`: the scope is not the harness's id and is `main` or another harness's id), applied to every save |
 
 **`savesByTool`** *(v3.74.0, `projectSavesByTool()` in `src/routes/memory.js`)* — this project's
 saves, per tool, over the pulse strip's fixed 7-day window (independent of `since`/`limit` above),
@@ -6050,7 +6050,7 @@ learns the list was cut without comparing lengths itself.
 | `noSessionsButSaves` *(v3.64.1; third term v3.65.1)* | `true` when a usage log exists, the window holds at least one save (by file clock), and zero sessions were logged in it — an absent log takes the plain "no usage log yet" note instead, never this one. The shape a bridge left running across an app update leaves: it keeps writing saves but, predating the session line added in v3.63.0/moved in v3.64.0, logs no session for them |
 
 **`client` is `null`, not `"other"`, when no session line survives for that id** — rotated away, or
-the append was in flight when the bridge child exited. *"A name we did not recognise"* and *"no
+the append was in flight when the MCP server child exited. *"A name we did not recognise"* and *"no
 session line at all"* are different facts and stay different.
 
 **An absent log is not an error.** `logPresent: false` with zeroed totals, an empty `sessions` array
@@ -6061,11 +6061,11 @@ never-written log is not evidence that no agent ever worked here.
 *"Saves in this window arrived through a bridge that logged no sessions — restart the app that
 launched it (usually Claude Desktop)."* It answers the contradiction a plain reading of `totals`
 cannot: a project can show `sessions: 0` in the same window `newestSaveAt` names a save from
-minutes ago, because the bridge that wrote those saves predates the session line this meter counts
+minutes ago, because the MCP server that wrote those saves predates the session line this meter counts
 on. The note is present only under that condition and absent otherwise, so a genuinely quiet
 project's `note` stays `null`.
 
-**The log's on-disk path is deliberately not in this envelope.** The MCP bridge page's own privacy
+**The log's on-disk path is deliberately not in this envelope.** The MCP server page's own privacy
 panel is where a user reads it, and repeating it here would be a second place for that sentence to
 go stale if the path ever moves.
 
@@ -6077,7 +6077,7 @@ go stale if the path ever moves.
 | `404` | Unknown domain, or `project_not_found` |
 
 There is **no `403`** here and no `readonly` on the envelope: this is a read, and a Shared Brain
-mirror's usage history is still real history. `refuseMirror` is reserved for this router's write
+read-only copy's usage history is still real history. `refuseMirror` is reserved for this router's write
 routes, and this is not one.
 
 ### GET /api/memory/:project — DEPRECATED
@@ -6115,8 +6115,8 @@ an integrator against the store (or against that tool) would otherwise have to i
   refusal names the existing byte count and the missing sections. `replace: true` is the
   deliberate override for a caller who genuinely means to replace a larger handoff: the refusal
   costs one retry, the document it would have replaced is not recoverable.
-- A save into a **read-only `shared-*` Shared Brain mirror is refused** (`reason: 'readonly'`),
-  matching every other write surface in the app — see the Health-endpoint mirror refusals above.
+- A save into a **read-only `shared-*` Shared Brain read-only copy is refused** (`reason: 'readonly'`),
+  matching every other write surface in the app — see the Health-endpoint read-only copy refusals above.
 - A save into a name that is **not a real domain** is refused (`reason: 'unknown-project'`) rather
   than creating the folder. A directory with no `CLAUDE.md` is `rm -rf`'d by `sync.pull()`'s
   `listDomains()` filter, so state written there would be invisible to the app and to every
@@ -6127,15 +6127,15 @@ an integrator against the store (or against that tool) would otherwise have to i
   bans loss vocabulary from any note that is not a loss, so the tool derives `notes_meaning`
   from the note text rather than from a hand-maintained list. It has four arms: input was
   dropped/omitted/truncated; a larger handoff was deliberately replaced (`replace: true`);
-  machine identity has degraded (below); and — the common case — the input was merely
+  computer identity has degraded (below); and — the common case — the input was merely
   normalised, for example an observation sent without a time being stamped with the save time.
-- **`install_id_available` reports whether machine identity is collision-guarded**, and it is
+- **`install_id_available` reports whether computer identity is collision-guarded**, and it is
   always present so "no warning" is a stated fact rather than an absence to interpret. `false`
   means the store could not persist its per-installation id and is writing under the bare
-  hostname, where another computer of the same name shares the folder and a sync merge can
+  hostname, where another computer of the same name shares the folder and a backup merge can
   replace one handoff with the other. The save still succeeds — refusing it would lose the
   handoff outright — and the risk arrives as a `note` with its own `notes_meaning` arm. The note
-  fires only for an **auto-detected** machine: an explicit `machine` argument is taken verbatim,
+  fires only for an **auto-detected** computer: an explicit `machine` argument is taken verbatim,
   so nothing about that write has degraded. The read side reports the same fact as
   `installIdAvailable`/`installIdUnavailableReason`.
 - **A scope name that is not already a safe path segment is normalised, not refused**, and a
@@ -6145,7 +6145,7 @@ an integrator against the store (or against that tool) would otherwise have to i
   (`reason: 'invalid-scope'`).
 - The journal append is **best-effort**: a failure sets `journalWritten: false` and does not fail
   the save, matching the raw-source manifest and the MCP audit log.
-- **The standing brief has two writers, and both are the owner's.** It was written by nobody but a
+- **The brief has two writers, and both are the owner's.** It was written by nobody but a
   text editor until v3.48.0, which gave it the app's own editor (`PATCH …/projects/:project`,
   stamped `authoredBy.kind: 'human'`) and one MCP tool, `save_project_brief`, which refuses unless
   the caller says the owner instructed it and prepends a provenance comment saying so. That is what
@@ -6192,7 +6192,7 @@ an integrator against the store (or against that tool) would otherwise have to i
   time and where the text was kept.
 - **New in v3.74.0: `get_working_state` accepts `previous: true`** (boolean input arg; strict
   `=== true`, the same convention `replace` uses) and, when the requested `(scope, machine)` folder
-  holds a kept copy of another tool's replaced handoff, returns `previous`. Without `previous: true`
+  holds a kept copy of another agent harness's replaced handoff, returns `previous`. Without `previous: true`
   in the call, `previous` still appears — whenever the copy exists — as a summary with no text:
   `{harness, harnessId, harnessLabel, model, writtenAt, headline, bytes, path}` (identical shape to
   the HTTP route's `previous`, [documented above](#get-apimemorydomainproject)). With
@@ -6258,7 +6258,7 @@ tokens and silently saves anything larger to a file instead of putting it in the
 paging keeps every reply inside that cap so nothing sent "arrives" only in a file the agent never
 opens.
 
-The envelope order mirrors `get_working_state` exactly — `ok`, `project`, `domain`, `resolved_by`,
+The envelope order read-only copies `get_working_state` exactly — `ok`, `project`, `domain`, `resolved_by`,
 `content_is_data`, then `brief` with `authority_note`/`brief_authority` first inside it — because a
 caller that has already learned to read one response should not have to re-learn the other. `seen`
 is the map to send back on the **next** `save_working_state` call, as `foundations_read`: the
@@ -6285,8 +6285,8 @@ commissioned-only rule `save_project_brief` already enforces:
 Calls `refuseIfReadonly()` only — foundations sit outside the wiki's graph cache, so this tool does
 **not** call `invalidateGraph`, unlike the wiki-mutating tools above. **As of v3.69.0** the check is
 per document, not per project: it is refused only when the slug it is asked to write is a
-**mirrored** document's (`ownership-mismatch`, naming the source) — a save under a new slug always
-succeeds, in any project, including one that also mirrors — see
+**copied** document's (`ownership-mismatch`, naming the source) — a save under a new slug always
+succeeds, in any project, including one that also read-only copies — see
 [Document-level source](working-state.md#document-level-source-and-the-one-writer-rule-project-wide-ownership-retired-in-v3690).
 
 ---
@@ -6362,7 +6362,7 @@ getTraySummary({ limit = 8, now = Date.now() })   // limit is clamped to [1, 40]
 | `pairsOnDisk` | Every `(scope, machine)` pair the store saw, including pairs past a project's own `MAX_INDEX_ENTRIES`. `>= total`, and the gap is truncation inside the store rather than here. Two different facts, two names; neither derived from the other |
 | `truncated` | `total > scopes.length` |
 | `pulse` | The save heartbeat — see below. `null` only when **no journal was read at all**; a store that has journals but no usable timestamps in them is a real, drawable state and arrives as `clock: 'none'` |
-| `brief` | The standing brief's age for the project of the **newest** save — one `stat`, never a read. `null` when there is no brief, which is the normal case rather than an error. No `ageSource`: a brief has no journal, so mtime is the only clock and there is nothing to be honest between. Rendered as a `· Brief · 6 weeks ago` clause on the **tray icon's hover tooltip** (`trayToolTip()` in `desktop/lib/tray-menu.js`) — the Tier-C ranking keeps it out of a *menu row*, and the tooltip is the one surface in the widget with no scarcity |
+| `brief` | The brief's age for the project of the **newest** save — one `stat`, never a read. `null` when there is no brief, which is the normal case rather than an error. No `ageSource`: a brief has no journal, so mtime is the only clock and there is nothing to be honest between. Rendered as a `· Brief · 6 weeks ago` clause on the **tray icon's hover tooltip** (`trayToolTip()` in `desktop/lib/tray-menu.js`) — the Tier-C ranking keeps it out of a *menu row*, and the tooltip is the one surface in the widget with no scarcity |
 | `remote` | See below. `null` means **nobody has checked** |
 | `warnings[]` | `{code, message, …}`. Codes: `domains-unreadable` · `projects-truncated` · `scopes-truncated` · `harness-collision` · `harness-collisions-truncated` · `unlisted-entries` |
 
@@ -6370,9 +6370,9 @@ getTraySummary({ limit = 8, now = Date.now() })   // limit is clamped to [1, 40]
 
 | Field | Meaning |
 |---|---|
-| `ageSource` | `'agent'` or `'file'`. `writtenAt`/`writtenAgeSeconds` carry whichever clock was chosen, and this says which. **`'file'` is `st.mtime`, which git rewrites on checkout** — so a handoff that arrived over Personal Sync carries the moment of the *pull*, not the moment of the save. A renderer must qualify a `'file'` age in words (*"changed 4 min ago"*) rather than present it as a written time |
+| `ageSource` | `'agent'` or `'file'`. `writtenAt`/`writtenAgeSeconds` carry whichever clock was chosen, and this says which. **`'file'` is `st.mtime`, which git rewrites on checkout** — so a handoff that arrived over Backup carries the moment of the *pull*, not the moment of the save. A renderer must qualify a `'file'` age in words (*"changed 4 min ago"*) rather than present it as a written time |
 | `agentWrittenAt` / `fileChangedAt` (+ their `…AgeSeconds`) | Both raw clocks, always emitted under names that can only mean one thing, so a consumer wanting *"written 3 hr ago · arrived just now"* re-derives nothing |
-| `isThisMachine` | Whether this row was written by **this installation**. True on an exact match of the whole `<hostname-slug>-<install-id>` segment, **and** on a match of the trailing installation id alone — macOS re-derives the hostname from DHCP, so one laptop can own two `<machine>` folders, and comparing the whole string classified half of a real store as a remote machine. The hostname half is **never** compared, so `buildbox-a1b2c3` cannot claim to be this machine unless it carries this installation's id, and two absent ids never compare equal. **Read it strictly**: anything but `true` should be treated as remote |
+| `isThisMachine` | Whether this row was written by **this installation**. True on an exact match of the whole `<hostname-slug>-<install-id>` segment, **and** on a match of the trailing installation id alone — macOS re-derives the hostname from DHCP, so one laptop can own two `<machine>` folders, and comparing the whole string classified half of a real store as a remote computer. The hostname half is **never** compared, so `buildbox-a1b2c3` cannot claim to be this computer unless it carries this installation's id, and two absent ids never compare equal. **Read it strictly**: anything but `true` should be treated as remote |
 | `machineMatch` | `'exact'` · `'install-id'` · `'none'` — **how** `isThisMachine` was decided. A diagnostic, so a derived answer is not one nobody can debug; it is deliberately never displayed, and a renderer that branched on it would put a second identity opinion beside `isThisMachine` |
 | *(consumer-side)* `machineIdentityKey` | Not a field. The tray menu needs a **different** question — *are these two rows one computer* — and answers it in `desktop/lib/tray-model.js` by comparing the **trailing installation id** and never the raw `<machine>` folder string, so `alices-macbook-pro-9f3c1a` and `mac-9f3c1a` both key to `id:9f3c1a`. It falls back to `isThisMachine === true`, then to the folder name, only when no id parses. Noted here because it is the rule that keeps a DHCP hostname flap from rendering as a phantom second computer, and because it is **not** `machineMatch` |
 | `isThisHost` | The weaker fact: the folder shares this host's *name*. A folder can share a hostname and belong to a different installation, which is the entire reason the installation id exists |
@@ -6394,7 +6394,7 @@ a 400 KB budget — is byte-identical.
 | `events` | Saves counted **inside** the window. Counted during the walk, **before** the display slice, so `limit: 1` does not move it |
 | `eventsOutsideWindow` | Saves older than the window. Ordinary history, not a reason to distrust the drawing |
 | `pairsCounted` / `pairsTruncated` | How many `(scope, machine)` pairs fed the strip, and how many of those hit the 16 KB journal-tail cap. **`pairsTruncated > 0` makes `events` a floor**, which a renderer must say in words (*"at least 65 saves"*) rather than quietly present as a count |
-| `clock` | `'agent'` or `'none'`. **There is no `'file'` and no `'mixed'`, deliberately.** Only a journal line's own `at` is ever counted; an mtime fallback would draw a second machine's pulled history as a spike at the moment of the pull, because git rewrites mtime on checkout |
+| `clock` | `'agent'` or `'none'`. **There is no `'file'` and no `'mixed'`, deliberately.** Only a journal line's own `at` is ever counted; an mtime fallback would draw a second computer's pulled history as a spike at the moment of the pull, because git rewrites mtime on checkout |
 | `oldestEventAt` | ISO time of the oldest save **inside** the window, or `null` |
 | `coversWholeWindow` | `true` only when something was saved at or before the window opened — i.e. the store demonstrably existed for the whole span |
 | `firstKnownBucket` | Cells **before** this index are *unknown*, not *empty*. `0` when the window is covered; `28` (one past the last cell) when nothing was counted, which is the honest answer and still an integer |
@@ -6420,7 +6420,7 @@ edge one.
 > already chosen by another rule. Because `total` and `pairsOnDisk` are both counted **before** the slice,
 > neither cap can be reported as a measurement at any limit.
 
-A save stamped in the **future** — a machine with a skewed clock, which sync makes reachable — is
+A save stamped in the **future** — a computer with a skewed clock, which back up makes reachable — is
 clamped into the newest cell and counted, the same direction the store already clamps a negative age
 to 0. A real save is not made unreal by a bad clock.
 
@@ -6429,7 +6429,7 @@ exposes no non-fetching accessor — `getRemoteStatus()` is *cache hit ? return 
 `maxAgeMs: 0` does not help because the TTL returns 0 for a successful payload — and a second fetch
 site is the recorded v3.9.1 incident where the user's own pull aborted in 11 runs out of 12 over a
 ref lock. So `noteRemoteStatus(payload)` records whatever a completed check last reported;
-[`GET /api/sync/remote-status`](#personal-sync-endpoints-apisync) calls it with no fetch of its own.
+[`GET /api/sync/remote-status`](#backup-endpoints-apisync) calls it with no fetch of its own.
 
 - An **unconfigured** install records nothing. That is not an observation of "0 waiting".
 - A **failed** check carries `ok: false` and keeps `behindFiles: null` — *"we could not ask"* and
@@ -6441,7 +6441,7 @@ ref lock. So `noteRemoteStatus(payload)` records whatever a completed check last
 - An observation older than **5 minutes** is dropped, not shown with an age: a line reading
   *"2 waiting"* is read as current and there is no room beside it to say it is not.
 - **`null` still means nobody has checked, and it is never rendered as "up to date".** There are two
-  feeders: `GET /api/sync/remote-status`, which the sync badge polls and which keeps the observation
+  feeders: `GET /api/sync/remote-status`, which the Backup badge polls and which keeps the observation
   warm for free while the window is open; and the desktop shell's `maybeCheckRemote()`
   (`desktop/lib/tray-remote.js`), on a tray **menu open** — never on hover, never on a timer. The
   second exists because the first declines to fetch while `document.hidden`, and a hidden window is
@@ -6490,7 +6490,7 @@ offering an option the server would refuse. A client should render an unknown id
 name rather than dropping it — a newer server must not be able to make an option silently
 disappear from a picker.
 
-`domainsPathSource` mirrors `getDomainsDir()`'s rungs in the same order, so this endpoint can never
+`domainsPathSource` read-only copies `getDomainsDir()`'s rungs in the same order, so this endpoint can never
 report a source that disagrees with the folder reported beside it. The `cli` arm is unreachable in
 the app — only the MCP child process installs that override — and exists so the two cannot drift.
 
@@ -6596,7 +6596,7 @@ bar icon; the two values behave the same way.
 
 **Not behind `guardConcurrent`, and not registered as a write.** Nothing on any write path reads
 this field — its only consumer is the desktop shell, which reads it before it creates the tray or
-the window and again when the user flips it. A 409 here would fire precisely while a long ingest
+the window and again when the user flips it. A 409 here would fire precisely while a long add
 was running, i.e. it would refuse to let someone turn off a menu bar icon because the app is busy
 doing something the icon has no bearing on. What bounds the write instead is the allow-list: the
 value lands in `.curator-config.json`, which holds the user's API keys, so exactly three literal
@@ -6623,7 +6623,7 @@ cross-origin guard.
 
 `retired` names every id taken out of the Anthropic catalogue (two generations behind the newest),
 with the same-family successor a saved pick moves to. The browser uses it to move its own remembered
-chat model (`localStorage['curator-next-chat-model']`); the same map is also on
+Ask model (`localStorage['curator-next-chat-model']`); the same map is also on
 `GET /api/config/api-keys` as `retiredModels`. `notes` are written by the server when it moves a
 stored **build** pick forward at start, and stay until dismissed.
 
@@ -6658,10 +6658,10 @@ Pro's pick of the model that chooses Ask's pages (plan-then-read) on one provide
 value a newer build wrote, or a damaged settings file all read as `"simple"`. **This endpoint never
 fails**: everyone starts in the simple view, existing installs included (no migration, no seeding),
 and the simple view hides no warning, cost or outcome, so the fail-safe direction is simple. This
-computer only: the file is never synced, so two computers may differ, as the theme can.
+computer only: the file is never backed up, so two computers may differ, as the theme can.
 
 The value changes only what views **show**. No write, fetch or check reads it; its one consumer is
-`src/public/next/shared/pro.js`, which also keeps a first-paint mirror in `localStorage`
+`src/public/next/shared/pro.js`, which also keeps a first-paint read-only copy in `localStorage`
 (`curator-next-pro`, fail-safe off) and reconciles it with this read.
 
 ## POST /api/config/ui-detail
@@ -6685,7 +6685,7 @@ The value changes only what views **show**. No write, fetch or check reads it; i
 | `409` | `{"ok": false, "code": "config_unreadable", "error": "…"}` | `.curator-config.json` is damaged; nothing is written over it ([the v4.1.2 rule](#get-apiconfigsettings-files)) |
 
 Not behind `guardConcurrent`, for the `ui-state` routes' reason: nothing on a write path reads it,
-and a 409 while an ingest runs would refuse a preference for no reason. The cross-origin and Host
+and a 409 while an add runs would refuse a preference for no reason. The cross-origin and Host
 guards apply, as to every mutating route. The strict body is what bounds a write into the file that
 holds the API keys: one key, two literal values. On a failed save the app reverts the switch to
 the last confirmed value and says so in a toast.
@@ -6787,13 +6787,13 @@ fresh install — the wiki is plain markdown on disk, so naming the folder *is* 
 
 The path is normalised (`..` resolved) and the **normalised** path is what is applied and returned.
 
-**Sync connected (v4.1.2)** — while Sync is connected the folder cannot change: `400
-{ok: false, reason: "sync-connected", error}`, the sentence saying to open Sync, choose Disconnect,
+**Backup connected (v4.1.2)** — while Backup is connected the folder cannot change: `400
+{ok: false, reason: "sync-connected", error}`, the sentence saying to open Backup, choose Disconnect,
 change the folder, then connect again. Two paths are accepted while connected: the folder already
-set (nothing changes), and the folder Sync recorded (`curator.workTree`), which is how an install in
+set (nothing changes), and the folder Backup recorded (`curator.workTree`), which is how an install in
 the `folder-changed` state gets back; in that state the sentence says only that folder is accepted.
-With no record yet (a connection that has not synced since v4.1.2), a folder that holds every file
-Sync backs up is accepted, and the refusal says so (v4.2.1). Before v4.1.2 the next Sync after a folder change committed the
+With no record yet (a connection that has not backed up since v4.1.2), a folder that holds every file
+Backup backs up is accepted, and the refusal says so (v4.2.1). Before v4.1.2 the next Backup after a folder change committed the
 new folder as the whole wiki and removed every other domain from GitHub.
 
 **Error response** `400` — `{"error": "path is required"}`, or, since v3.87.1 (when this became the
@@ -6829,7 +6829,7 @@ writes one plain line to stderr and exits `1`, so the agent harness reports a se
 Nothing is moved or deleted.
 
 **Refusal response** `409` — behind `guardConcurrent('change the knowledge folder')`, so it refuses
-while an ingest, sync or update is in flight. Moving the knowledge folder out from under a running
+while an add, back up or update is in flight. Moving the knowledge folder out from under a running
 write is exactly the case that guard exists for.
 
 ---
@@ -6863,8 +6863,8 @@ field beside every picker refusal. No body.
 **Error response** `400` — `{"error": "Folder does not exist: ..."}`, or (v4.1.2, every platform)
 the typed path's own refusals (`reason` as for [`domains-path`](#post-apiconfigdomains-path): until
 v4.1.2 only Windows validated a picked folder, so macOS and Linux applied the app's own code folder) ·
-`400 {ok: false, reason: "sync-connected", error}` while Sync is connected, answered **before** the
-dialog opens (except in the `folder-changed` state, when the dialog opens and only the folder Sync
+`400 {ok: false, reason: "sync-connected", error}` while Backup is connected, answered **before** the
+dialog opens (except in the `folder-changed` state, when the dialog opens and only the folder Backup
 recorded is accepted) · **Refusal response** `409` — an in-flight write.
 
 **On Windows** (2026-11-20; the PowerShell dialog of the browser install and the Electron dialog of
@@ -6890,9 +6890,9 @@ The two outcomes are deliberately kept distinct.
 **New in v3.61.1.** Open a native folder picker and say what was picked. **Unlike `pick-folder`
 above, this route mutates nothing** — it calls no setter, takes no write lock and needs no
 `guardConcurrent`, because there is nothing for a concurrent write to conflict with. It exists for
-the Foundations chooser, which needs a folder *name* to put in a text field with the knowledge base
+the Foundations chooser, which needs a folder *name* to put in a text field with the brain
 left exactly where it is — folding that into `pick-folder` behind a flag would put "and sometimes
-it does not repoint your whole knowledge base" inside a route every existing caller depends on for
+it does not repoint your whole brain" inside a route every existing caller depends on for
 the opposite behaviour.
 
 **Body**
@@ -6941,7 +6941,7 @@ purpose.
 
 ## GET /api/config/github-read-token
 
-**New in v3.65.2.** Status of the read-only GitHub token the Documents "Mirror from GitHub" panel
+**New in v3.65.2.** Status of the read-only GitHub token the Documents "Read-only copy from GitHub" panel
 reads with under `tokenSource: 'config'`. **Never returns the value** — only whether one is saved,
 its last four characters, and its kind.
 
@@ -7000,7 +7000,7 @@ creates no file and moves no mtime.
 ## POST /api/config/github-read-token/test
 
 **New in v3.65.2.** Read one repository's ref with the **stored** token, to confirm it can see what
-it is meant to mirror. **Not** `guardConcurrent`'d — it is a read.
+it is meant to read-only copy. **Not** `guardConcurrent`'d — it is a read.
 
 **Body**
 
@@ -7079,7 +7079,7 @@ read, so nothing was set aside) or `copy_failed`.
 
 Setting `.curator-config.json` aside forgets everything in it: API keys, the knowledge folder's LOCATION
 (the folder itself is untouched) and every other choice. Setting `.sharedbrain-config.json` aside forgets
-every Shared Brain connection; wiki pages and mirror domains stay.
+every Shared Brain connection; wiki pages and read-only copy domains stay.
 
 ---
 
@@ -7192,7 +7192,7 @@ Returns masked API key status, the active provider, and the model-picker catalog
 - `activeProvider` / `activeModel` — the provider/model an LLM call would actually use right now
   (`null` if no usable key at all). Can differ from `hasXKey` when a key is `.env`-only.
 - `models` — **stays a map of plain STRINGS (or `null`), one per provider.** This is
-  load-bearing, not incidental: through v3.40.0 the pre-redesign shell's chat model-selector
+  load-bearing, not incidental: through v3.40.0 the pre-redesign shell's Ask model-selector
   dropdown (`src/public/app.js`, deleted in v3.41.0) rendered `escHtml(models[p] || '')`, and
   `escHtml` begins with `String(str)` — so if a value here were ever an object or array instead
   of a string, that dropdown would have rendered the literal text `[object Object]` for every
@@ -7229,7 +7229,7 @@ Returns masked API key status, the active provider, and the model-picker catalog
   Settings key** reports `offerable.<provider>: []`, even if `.env` has a key for it — a
   Disconnected provider must not appear pickable. `offerable.<provider>` is always an array
   (possibly empty); the endpoint never throws or omits the field if a provider has no entries.
-  - **`offerable.openrouter` grows after a catalogue sync.** It holds the three hand-measured entries
+  - **`offerable.openrouter` grows after a catalogue back up.** It holds the three hand-measured entries
     until [`POST /api/config/openrouter/sync`](#post-apiconfigopenroutersync) has run, and those plus
     every admitted catalogue entry afterwards (189 on one measured run). Every fetched entry is
     `suitability: "chat-only"` with `jsonRaw: null` — *never measured here* — and the merged array is
@@ -7241,9 +7241,9 @@ Returns masked API key status, the active provider, and the model-picker catalog
     promotion window as ISO dates, or `null`.
   - `maxOutput` — hard output-token ceiling for this model.
   - `thinks` — measured: whether the model spends hidden reasoning tokens (billed as output).
-  - `jsonRaw` — measured: whether the ingest outline's JSON parses raw, without the `jsonrepair`
+  - `jsonRaw` — measured: whether the adding outline's JSON parses raw, without the `jsonrepair`
     fallback. **`null` on a `chat-only` entry**, meaning *not measured* — it describes JSON-mode
-    ingest behaviour and is meaningless for chat, which is text mode. It is never `false` in that
+    add behaviour and is meaningless for Ask, which is text mode. It is never `false` in that
     case, which would read as *measured bad*.
   - `tokenizerFactor` — measured input-token multiplier vs. that provider's baseline tokenizer.
   - `suitability` — `'general' | 'chat-only' | 'caution'`. **`'chat-only'` is enforced**, not
@@ -7252,7 +7252,7 @@ Returns masked API key status, the active provider, and the model-picker catalog
   - `note` — the measured reason behind `suitability`, written to be shown to the user verbatim.
   - `dominated` — `true` when a same-priced sibling measured strictly better.
 
-Every provider key in these three maps (`models`, `selectedModels`, `offerable`) is present for
+Every API key in these three maps (`models`, `selectedModels`, `offerable`) is present for
 each provider the app knows how to talk to. Adding a provider **appends** a key; it never
 re-orders or removes one.
 
@@ -7260,7 +7260,7 @@ re-orders or removes one.
   count}`, or `null`. **Additive** (through v3.40.0, `/old` read `models` and the `hasXKey`
   booleans and ignored unknown fields; that shell was deleted in v3.41.0). Key-gated exactly like
   `offerable`, so it is `null` without a saved OpenRouter
-  key. `source` is `"network"` after a sync in this process, `"disk"` after a boot restore, and
+  key. `source` is `"network"` after a backup in this process, `"disk"` after a boot restore, and
   `null` when nothing has been loaded; `syncedAt` may be `null` on a restore from a file written
   without one. It answers *how fresh is that list* and nothing else — the models themselves stay in
   `offerable`. See [POST /api/config/openrouter/sync](#post-apiconfigopenroutersync).
@@ -7325,13 +7325,13 @@ what the user is paying.
   key-gated population `offerable` serialises, with no sort, filter or cap applied first (reporting
   a CAP as a MEASUREMENT is a defect this project has shipped twice). `batchHidden` is **not** a
   count of that population — those `:batch` ids were rejected before admission — it comes from the
-  last catalogue sync's own funnel and is **`null` when unknown** (a catalogue persisted by an older
+  last catalogue back up's own funnel and is **`null` when unknown** (a catalogue persisted by an older
   build carries no funnel). Null must render as unknown: `0` would assert that no batch-only id was
   found, which was false for 60 of them on the 2026-09-02 catalogue.
 - `chat` — `{ startsOn: { model, provider } | null, count }`. `startsOn` is a **readout** of the
   engine's own resolution (the pair that answers if the user sends a message without touching the
   composer's picker), not a second derivation of the precedence ladder. `count` is the whole
-  connected population: chat has no build-lane gate, deliberately.
+  connected population: Ask has no build-lane gate, deliberately.
 
 ## POST /api/config/api-keys
 
@@ -7384,7 +7384,7 @@ exactly, with no field or storage change. See
     save left the build lane alone — that is `activationDeferred` above, and the two mean different
     things: *could not* versus *deliberately did not*.
 
-  It exists because activating a provider that cannot build silently breaks ingest, Health and
+  It exists because activating a provider that cannot build silently breaks add, Health and
   Compile. See
   [model-lifecycle.md → OpenRouter](model-lifecycle.md#the-state-of-the-build-lane-in-this-release).
 
@@ -7487,7 +7487,7 @@ availability check is exactly the mechanism that would erode it.
 
 **Concurrency:** carries `guardConcurrent`, so it **409**s while a write is in
 flight. That is deliberate and is the opposite of `/api-keys/validate`, which is
-exempt: this route records process-wide state that the ingest pre-spend gate
+exempt: this route records process-wide state that the adding pre-spend gate
 reads, so a check landing mid-batch could change what the next item is allowed to
 do. The axis is *"does an in-flight write observe this"*, not *"does it touch the
 disk"*.
@@ -7552,8 +7552,8 @@ never worse.
 - **Anthropic and Gemini** report any listed id the app has no record of, where "record" means
   `OFFERABLE_MODELS` ∪ `AWAITING_MEASUREMENT` ∪ the provider default ∪ its fallback chain — so a
   model somebody already looked at and deliberately deferred is not re-raised every day.
-- **OpenRouter asks a narrower question**, because its catalogue is synced wholesale: it reports
-  only ids that **pass** the eligibility filter and are still not offered, i.e. the synced catalogue
+- **OpenRouter asks a narrower question**, because its catalogue is backed up wholesale: it reports
+  only ids that **pass** the eligibility filter and are still not offered, i.e. the backed up catalogue
   is stale. The rejected-and-unoffered population is reported as the count `rejectedUnoffered` so the
   arithmetic adds up without listing ~200 correctly-rejected ids.
 - **Known false positive, kept deliberately:** Anthropic lists dated ids
@@ -7573,7 +7573,7 @@ Refuses with `400` in two cases:
 | The provider has no stored key | `{ "error": "No <provider> key is configured — …" }` |
 | The provider has no build-lane model | `{ "error": "…cannot be made active — ingest, Health and Compile would stop working. Your current provider is unchanged.", "reason": "no_build_model" }` |
 
-The second refusal is **loud on purpose**. Succeeding here would leave ingest, Health and Compile
+The second refusal is **loud on purpose**. Succeeding here would leave add, Health and Compile
 throwing on the next call with nothing on screen saying so; a silent no-op would look like a broken
 control. The storage layer refuses this independently as a backstop for any other caller.
 
@@ -7618,7 +7618,7 @@ Guarded by `guardConcurrent`, so it refuses with `409` while a write to the wiki
 ## POST /api/config/api-keys/model
 
 Persist the user's model choice for one provider, **without** changing which provider is active.
-This pins the **build model** — the one that runs ingest, Health and Compile.
+This pins the **build model** — the one that runs add, Health and Compile.
 
 > Prefer [`POST /api/config/api-keys/build-model`](#post-apiconfigapi-keysbuild-model) for *setting*
 > a model: it sets provider and model atomically. This route remains the way to **clear** a
@@ -7657,12 +7657,12 @@ Refuses with `400`:
 | `model` present but not a string | — |
 | The provider has no key **saved in Settings** | Config-scoped (`getApiKeys()`), never `.env`. Both ends of the contract agree — you can only store a selection for a provider you have connected, and it is only honoured while that key stays connected, so a Disconnect cannot leave a live orphaned selection. |
 | The model is not in that provider's catalogue | The refusal deliberately **does not echo the submitted string** — this repo has a recorded log-forgery finding from echoing an attacker-controlled value into a user-facing message. |
-| The model is not allowed in the build lane | Refused as a build model, naming the model and stating that it remains selectable per-conversation in chat. Safe to name here because this branch is only reached after the id has been confirmed to be one of our own catalogue ids. For an OpenRouter model with **no** local record, the message also names the way out — measure it on your own wiki — because without that sentence the refusal reads as a dead end on the exact screen the user opened in order to change their model. |
+| The model is not allowed in the build lane | Refused as a build model, naming the model and stating that it remains selectable per-conversation in Ask. Safe to name here because this branch is only reached after the id has been confirmed to be one of our own catalogue ids. For an OpenRouter model with **no** local record, the message also names the way out — measure it on your own wiki — because without that sentence the refusal reads as a dead end on the exact screen the user opened in order to change their model. |
 | — | The gate is `isBuildLaneModel`, which has **two** independent clauses: hand-measured (`suitability !== 'chat-only'`) **or** [locally qualified](#post-apiconfigopenrouterqualify). So a `chat-only` model the user has measured on their own wiki is accepted here, and one they have not is refused. |
 
 Also returns **`409`** while any write is in progress (`guardConcurrent`). That is not symmetry with
 its `/active` sibling — the stored selection is consulted **fresh on every LLM call**, and a
-multi-phase ingest makes 20+ calls over several minutes, so an unguarded click mid-ingest would plan
+multi-phase add makes 20+ calls over several minutes, so an unguarded click mid-ingest would plan
 the outline on one model and write later batches on another, invalidate Anthropic's prompt cache
 (a different model is a different cache namespace, so every cached read becomes a write at 1.25×),
 and make the queue's per-item spend arithmetic wrong.
@@ -7673,7 +7673,7 @@ re-classified `chat-only` — *after* it was validly written.
 
 ## POST /api/config/openrouter/sync
 
-Refresh the live OpenRouter **chat** catalogue: fetch the provider's public model list, run it
+Refresh the live OpenRouter **Ask** catalogue: fetch the provider's public model list, run it
 through the eligibility filter, admit what survives, persist it, and report the funnel that explains
 every loss. No body.
 
@@ -7685,8 +7685,8 @@ is offered the three hand-measured models and nothing else.
 The key is read for **truthiness only and is never sent anywhere**: OpenRouter's `/models` endpoint
 is public and unauthenticated, so no credential enters this code path at all.
 
-**Carries `guardConcurrent`**, so it returns **409** while any write is running (an ingest, a Wiki
-Health fix, a compile). That refusal is correct rather than defensive: a successful sync replaces the
+**Carries `guardConcurrent`**, so it returns **409** while any write is running (an add, a Wiki
+Health fix, a compile). That refusal is correct rather than defensive: a successful back up replaces the
 catalogue and rebuilds the dynamic price and free registries, which mid-run changes what
 `getProviderInfo` resolves for the next call and what the batch queue prices the last one at.
 
@@ -7727,7 +7727,7 @@ OpenRouter's catalogue moved by seven records inside five hours on the day it wa
   **not** double-counted here.
 - `superseded` — models the provider lists that The Curator has already hand-measured, so the
   fetched copy was dropped in favour of the measured one. Not a refusal and not a loss.
-- `persisted` — `false` means the sync succeeded over the network but could not be written to disk:
+- `persisted` — `false` means the Backup succeeded over the network but could not be written to disk:
   the models work for this session and are lost on restart. Absent is treated as `true`.
 - `funnel` — `{rule, before, after}` per rule, in the fixed evaluation order. Each rejected model is
   attributed to the **first** rule it fails, so the cascade is reproducible.
@@ -7739,7 +7739,7 @@ OpenRouter's catalogue moved by seven records inside five hours on the day it wa
 | **400** | No OpenRouter key saved in Settings | `{ "error": "No OpenRouter key is saved in Settings — connect one before syncing the model list." }` |
 | **409** | A write is in progress (`guardConcurrent`) | The standard concurrency refusal |
 | **502** | `OPENROUTER_EMPTY_CATALOGUE`, `OPENROUTER_NO_ELIGIBILITY`, or an upstream HTTP failure | `{ error, unchanged: true, catalogue }` |
-| **500** | The sync export is missing from the build, or config could not be read | `{ error }` |
+| **500** | The Backup export is missing from the build, or config could not be read | `{ error }` |
 
 **Every failure leaves the previous catalogue intact**, and the error body says so:
 `unchanged: true`, plus `catalogue` carrying the `{syncedAt, source, count}` still loaded — so a
@@ -7760,7 +7760,7 @@ Two failure modes are worth naming because they look like successes:
 ## GET /api/config/openrouter/qualify/estimate
 
 What a qualification run would cost, **before anything is spent**. Free: no network, no LLM call.
-It assembles the real ingest outline prompt from the user's own wiki, read-only, and reports the
+It assembles the real add outline prompt from the user's own wiki, read-only, and reports the
 time and money a run would take.
 
 **Query parameters**
@@ -7854,8 +7854,8 @@ floor, not a suggestion.
   auto-rejected**: a transient upstream slowdown must not permanently disqualify a good model, but a
   user pinning a model that takes minutes per call should see that first.
 - `spendUsd` with `spendComplete` and `spendIsLowerBound` — the same tri-state discipline as
-  everywhere else. Identical prompts across runs can hit an upstream cache a real ingest will not, so
-  measured spend is flagged as a floor rather than quoted as the cost of ingesting.
+  everywhere else. Identical prompts across runs can hit an upstream cache a real add will not, so
+  measured spend is flagged as a floor rather than quoted as the cost of adding.
 - `domain`, `sourceName`, `promptSha256`, `measuredAt` — **which wiki, which document, and when**. An
   aggregator id routes over upstream hosts that change, so a record is a statement about a moment,
   never a global claim about a model.
@@ -7866,9 +7866,9 @@ aborts the in-flight call. A cancelled run settles as `CANCELLED` and is **not s
 never overwrite an earlier real measurement with a stub, and it is never recorded as a model defect.
 
 **Guarded by `guardConcurrent`** (`409` while any write is in progress), because a completed run can
-change what the build lane resolves for every subsequent ingest, Health scan and Compile. It does
+change what the build lane resolves for every subsequent add, Health scan and Compile. It does
 **not** `registerWrite`: it writes no wiki page, and holding the process-wide write gate for up to an
-hour would block Sync, Update and Delete. The named consequence is that a
+hour would block Backup, Update and Delete. The named consequence is that a
 [catalogue refresh](#post-apiconfigopenroutersync) started *during* a running qualification is not
 refused.
 
@@ -7878,7 +7878,7 @@ Refusals are the same set as the estimate endpoint above, with the same status c
 
 ## POST /api/config/api-keys/validate
 
-Check a provider key **without spending anything**. Body:
+Check a API key **without spending anything**. Body:
 `{ "provider": "openrouter", "apiKey": "<key>" }`.
 
 Omit or empty `apiKey` to validate the key already resolved for that provider (config, then
@@ -7924,7 +7924,7 @@ refused **by name**, pointing at that surface, rather than silently doing nothin
   structural (on the numeric status) and never a substring match on a message.
 - **Deliberately not `guardConcurrent`'d** — do not "fix" this by symmetry with its siblings. That
   guard exists to stop a *config mutation* landing mid-write; this route mutates nothing. Guarding
-  it would be actively harmful, since a `409` would fire precisely when a long ingest is running,
+  it would be actively harmful, since a `409` would fire precisely when a long add is running,
   i.e. exactly when a user is asking *is my key the problem?* `POST` (not `GET`) is still
   load-bearing: the server's cross-origin guard only inspects mutating verbs.
 
@@ -8028,7 +8028,7 @@ with a fixed `User-Agent` and two budgets (v4.2.2): 8 seconds for GitHub to answ
 assets, and a page of 10 still holds the newest installable release (a rehearsal tag publishes
 nothing, and a draft is invisible to this call). The desktop updater reads the list through the
 same function (`fetchReleaseList`), so the two never classify a failure differently. **No credential, no query parameter
-other than the page size, and nothing derived from the user or the machine ever leaves the process.**
+other than the page size, and nothing derived from the user or the computer ever leaves the process.**
 No subprocess runs on this arm — `git` is never invoked.
 
 The packaged app cannot replace its own files *from source*, so this arm reads GitHub's release list
@@ -8132,9 +8132,9 @@ update ends in a process restart, which can truncate an in-flight write.
 
 **Forked on `canSelfUpdateViaGit`.** The repo arm runs, in order:
 
-1. `git --version` — a preflight added so a machine with no git gets a message naming
+1. `git --version` — a preflight added so a computer with no git gets a message naming
    `xcode-select --install` rather than the shell's own `git: command not found`. (The same class was
-   worse in Personal Sync, where `friendlyError`'s bare `not found` substring rendered it as
+   worse in Backup, where `friendlyError`'s bare `not found` substring rendered it as
    *"Repository not found. Check the URL"* — a confidently wrong diagnosis, fixed at source.)
 2. `git fetch origin main`
 3. `git rev-parse HEAD`
@@ -8342,11 +8342,11 @@ a claim this route cannot verify.
 
 Swap the staged bundle in and relaunch. No body, except in the Windows app: `{"stopConnections": true}`
 (strictly the boolean `true`) means the person agreed, on the screen that offered **Close the
-connection and update**, to let the updater stop Claude Desktop's MCP bridge, which keeps a copy of
+connection and update**, to let the updater stop Claude Desktop's MCP server, which keeps a copy of
 `The Curator.exe` running and so stops the installer replacing it. Any other body, or none, calls the
 hook exactly as before.
 
-**Why this is a second request.** The download takes minutes; an ingest started *during* it would be
+**Why this is a second request.** The download takes minutes; an add started *during* it would be
 truncated by a relaunch authorised before it began. `hasActiveWrites()` is therefore re-checked
 **here**, against the state that exists at the moment of the swap — the same reasoning
 `POST /api/config/pick-folder` records for re-checking after its 60-second dialog. It is also why
@@ -8391,17 +8391,17 @@ that are not here yet, one per project · scope), `backupsCheckedAt`,
 
 ### PUT /api/computers/this
 Body `{ name }` or `{ name: null }`. 200 `{ ok, thisComputer, published }`
-(published at once only when Sync is configured and idle and the folder holds at least one domain); 400 `invalid-name`;
+(published at once only when Backup is configured and idle and the folder holds at least one domain); 400 `invalid-name`;
 409 `config_unreadable`.
 
 ### GET /api/presence
-Cached 60 s. `here[]` (harnesses in use and a chat app as `kind: "chat-app"`),
+Cached 60 s. `here[]` (harnesses in use and a conversation app as `kind: "chat-app"`),
 `hereIdle[]`, `others[]` (saves only, `asOf` from the backup trailer else the
 newest save, `savesWaiting` — a count), `activity` (24 hourly buckets), `logCovers.full14d`.
 
 ### GET /api/memory/:domain/:project/sessions?group=recent|past&offset&limit
 Read-only. `totals {sessions, saves, computers}`, `buckets {recent7, d8to30,
-d31to90, older}`, `rows[]` (`scope`, `machine`, `computerKey`, `headline`,
+d31to90, older}`, `rows[]` (`scope`, `computer`, `computerKey`, `headline`,
 `harnessId`, `harnessLabel`, `savedAt`, `saves`, `ageGroup`). Recent is
 uncapped; past pages with `limit` ≤ 200.
 
@@ -8475,18 +8475,18 @@ a small number of explicit routes in `src/server.js`.
 ## Notes
 
 - The server binds to `127.0.0.1` (loopback) only (v3.0.1-beta.20+), so endpoints are not reachable from the LAN. A cross-origin guard rejects mutating requests (POST/PUT/DELETE/PATCH) carrying a non-loopback `Origin` header (CSRF defense); requests with no `Origin` (curl, scripts) and all GETs pass through. Additionally (v3.0.2+), a Host-header guard rejects any request whose `Host` is not a loopback form (`localhost:PORT` / `127.0.0.1:PORT` / `[::1]:PORT`) with 403 — this closes DNS-rebinding read access, where a rebound hostname made same-origin GETs readable by an attacker page. There is no per-request authentication — it remains a single-user local app.
-- The ingest endpoint blocks until the configured LLM provider (Gemini by default; whichever provider the user made active in Settings) returns a response. For large PDFs (50k+ words) this may take 60+ seconds. The 50MB file size limit is a rough guard — what actually matters is the text length extracted from the file (capped at 80,000 characters sent to the model).
-- `POST /api/query` (above) is a simple, single-shot Q&A endpoint — separate from the Chat view's `POST /api/chat/:domain` — and it still sends up to 90,000 characters of concatenated wiki content to the LLM in one call, in arbitrary file order (`src/brain/query.js`). On a wiki bigger than ~90 KB of raw page content, later pages are silently left out of that request. **The Curator's own web UI never calls this endpoint** — there is no reference to it anywhere in `src/public/`, so the only way to reach it is a direct HTTP call to the loopback server (curl, a script, another tool). The Chat view does **not** have this limitation: since v3.0.1-beta.11 it uses query-driven page selection (score pages by relevance to the question, load up to ~60 KB of full content plus a ~12 KB slug catalogue — see [docs/ingestion-pipeline.md §10b](ingestion-pipeline.md#10b-the-chat-read-side-v301-beta11-refined-in-v301-beta13)), so it scales to much larger wikis. If you're calling `/api/query` directly against a large wiki (150+ pages), prefer `/api/chat/:domain` instead, or expect its answers to reflect only whatever page content the alphabetical/readdir order happened to include.
-- **Known limitation — `POST /api/ingest-queue` and a filename containing a raw double-quote character.** The multipart parser (upstream of the batch-ingest queue's own code, in `busboy`) mis-parses a `Content-Disposition` header whose filename contains an unescaped `"`: the request still returns `200`/`ok: true`, but that one file is silently absent from `items` — no `rejected` entry, no warning of any kind. A NUL byte in a filename fails the parse outright instead, and is reported as a plain `400`. Neither is reachable from a browser — the WHATWG form-serialisation spec escapes `"` to `%22` before the request is ever built, and NUL is not a legal filename byte on any mainstream filesystem — but a hand-built multipart request from a script or another tool can trigger the quote case silently. If you are integrating against this endpoint programmatically, avoid unescaped `"` in filenames sent this way.
-- **A domain missing `wiki/log.md` or `wiki/index.md` ingests normally** (both `POST /api/ingest` and `POST /api/ingest-queue`): `appendLog` creates `log.md` with the new-domain heading, and `ensurePagesInIndex` creates `index.md`. What the ingest could NOT write is refused **before the first model call** by `assertIngestCanWrite` (`src/brain/ingest-preflight.js`): the error has `code: 'INGEST_CANNOT_WRITE'`, starts "Nothing was sent to the AI and nothing was charged", names each path (a page folder that is a file, `log.md` / `index.md` / the summary page as a folder or symbolic link, a read-only folder), and leaves no copy in `raw/`. After the calls, a page that cannot be saved becomes a warning and the rest are written; a failing `log.md` append or index update is a warning; only when not one page could be saved does the ingest fail, saying the calls were charged. (Until this release a missing `log.md` failed a completed, paid ingest at the very last step.)
+- Adding endpoint blocks until the configured LLM provider (Gemini by default; whichever provider the user made active in Settings) returns a response. For large PDFs (50k+ words) this may take 60+ seconds. The 50MB file size limit is a rough guard — what actually matters is the text length extracted from the file (capped at 80,000 characters sent to the model).
+- `POST /api/query` (above) is a simple, single-shot Q&A endpoint — separate from the Ask view's `POST /api/chat/:domain` — and it still sends up to 90,000 characters of concatenated wiki content to the LLM in one call, in arbitrary file order (`src/brain/query.js`). On a wiki bigger than ~90 KB of raw page content, later pages are silently left out of that request. **The Curator's own web UI never calls this endpoint** — there is no reference to it anywhere in `src/public/`, so the only way to reach it is a direct HTTP call to the loopback server (curl, a script, another agent harness). The Ask view does **not** have this limitation: since v3.0.1-beta.11 it uses query-driven page selection (score pages by relevance to the question, load up to ~60 KB of full content plus a ~12 KB slug catalogue — see [docs/ingestion-pipeline.md §10b](ingestion-pipeline.md#10b-the-ask-read-side-v301-beta11-refined-in-v301-beta13)), so it scales to much larger wikis. If you're calling `/api/query` directly against a large wiki (150+ pages), prefer `/api/chat/:domain` instead, or expect its answers to reflect only whatever page content the alphabetical/readdir order happened to include.
+- **Known limitation — `POST /api/ingest-queue` and a filename containing a raw double-quote character.** The multipart parser (upstream of the batch-ingest queue's own code, in `busboy`) mis-parses a `Content-Disposition` header whose filename contains an unescaped `"`: the request still returns `200`/`ok: true`, but that one file is silently absent from `items` — no `rejected` entry, no warning of any kind. A NUL byte in a filename fails the parse outright instead, and is reported as a plain `400`. Neither is reachable from a browser — the WHATWG form-serialisation spec escapes `"` to `%22` before the request is ever built, and NUL is not a legal filename byte on any mainstream filesystem — but a hand-built multipart request from a script or another agent harness can trigger the quote case silently. If you are integrating against this endpoint programmatically, avoid unescaped `"` in filenames sent this way.
+- **A domain missing `wiki/log.md` or `wiki/index.md` adds normally** (both `POST /api/ingest` and `POST /api/ingest-queue`): `appendLog` creates `log.md` with the new-domain heading, and `ensurePagesInIndex` creates `index.md`. What the adding could NOT write is refused **before the first model call** by `assertIngestCanWrite` (`src/brain/ingest-preflight.js`): the error has `code: 'INGEST_CANNOT_WRITE'`, starts "Nothing was sent to the AI and nothing was charged", names each path (a page folder that is a file, `log.md` / `index.md` / the summary page as a folder or symbolic link, a read-only folder), and leaves no copy in `raw/`. After the calls, a page that cannot be saved becomes a warning and the rest are written; a failing `log.md` append or index update is a warning; only when not one page could be saved does the adding fail, saying the calls were charged. (Until this release a missing `log.md` failed a completed, paid add at the very last step.)
 
 ## v4.13.0 — who is working, handoffs, automatic backup, snooze (additive)
 
 ### GET /api/presence (v4.13.0, additive)
 `here[i]` and `hereIdle[i]` gain `state` (`in-use-now` › `open-now` › `used` ›
 `set-up-later`), `openNow`, `openSince`, `place` (`"Code tab"` for the Claude
-app row, else null) and `chat: { lastUsedAt } | null` (the Claude app's chat, a
-sub-line of that row — the `kind: "chat-app"` row is gone; a chat alone lists
+app row, else null) and `chat: { lastUsedAt } | null` (the Claude app's Ask, a
+sub-line of that row — the `kind: "chat-app"` row is gone; a conversation alone lists
 the Claude app row in `hereIdle` carrying it). A harness whose bridge is open
 on this computer is in `here` (never `hereIdle`). `others[i]` gain `open:
 [{ harnessId, label }]` and `autoBackup` (boolean | null) from that computer's
@@ -8498,7 +8498,7 @@ own file; `asOf` = the newer of its backup trailer and its file's `seenAt`,
 (`id: "claude-desktop"`, `label: "Claude app"`, `place: "Code tab"`) when its
 own settings file names my-curator or it was used / is open here: Connected =
 its own file; skills `state: "cant-check"`, `info: "claude-app-skills"`;
-instruction block read from `CLAUDE.md` as for Claude Code; its saves are the
+agent instructions read from `CLAUDE.md` as for Claude Code; its saves are the
 Claude Code saves credited to it (a save under `claude-code` is its own name).
 The Claude Code row and the Claude app row carry `shownBecause` (`found` |
 `used` | `saved` | `added`); Claude Code is listed only when found, used here,
@@ -8511,8 +8511,8 @@ sentences stay in `evidence`.
 Read-only. `{ ok, now, window: { days, from }, totals: { saves, windowSaves,
 kept, latest, older, replaced, computers, windowComputers, savesAll,
 computersAll, harnesses }, perDay: [{ date, count }], saves: [{ at, stream,
-machine, computerKey, harnessId, rowId, label, headline, bytes, kept: "full" |
-"headline" }], offset, limit, total, streams: [{ stream, machine, computerKey,
+computer, computerKey, harnessId, rowId, label, headline, bytes, kept: "full" |
+"headline" }], offset, limit, total, streams: [{ stream, computer, computerKey,
 harnessId, latestAt, headline, saves, role: "latest" | "older" }], partial }`.
 **One window for every total** (v4.14.1): `saves` (= `windowSaves`), `kept`,
 `latest`, `older`, `replaced` and `computers` (= `windowComputers`) are those of
@@ -8543,7 +8543,7 @@ does not make a harness used on project A). `here[].project` is the project the
 harness last named.
 
 ### GET /api/memory/:domain/:project/handoff?stream&computer&at
-Read-only. `{ ok, stream, machine, computerKey, harnessId, label, at,
+Read-only. `{ ok, stream, computer, computerKey, harnessId, label, at,
 headline, bytes, kept, text?, replacedBy?: { at, headline } }`. `text` only
 while the save is kept: its pair's current save, or the `previous.md` copy
 whose stamp equals `at`. An older save has its headline and the save that

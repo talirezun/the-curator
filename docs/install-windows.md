@@ -36,7 +36,7 @@ irm https://raw.githubusercontent.com/talirezun/the-curator/main/install.ps1 | i
 ## 3. Wait 2 to 5 minutes
 
 Do not close the window. When it says **"Done. The Curator is installed."**, your browser opens
-The Curator. Follow the **Getting started** panel there. You will need an API key (a password for
+The Curator. Follow the **Setup** panel there. You will need an API key (a password for
 the AI service): see [how to get one](user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter).
 
 ## Every day after that
@@ -63,9 +63,9 @@ shortcut is never overwritten.
 
 Once it runs, the browser install on Windows behaves like the Windows app in these ways (v4.1.2):
 saves wait and try again for up to about 3 seconds when OneDrive or an antivirus holds a file; the
-project Setup check finds Claude Desktop's settings under `%APPDATA%` and `%LOCALAPPDATA%`; there is no
+project System check finds Claude Desktop's settings under `%APPDATA%` and `%LOCALAPPDATA%`; there is no
 **Reveal** button (it is Mac-only); the skill `.zip` files download; and the knowledge folder can't change
-while Sync is connected (disconnect Sync first). Details: [windows-app.md](windows-app.md).
+while Backup is connected (disconnect Backup first). Details: [windows-app.md](windows-app.md).
 
 More help: [the full troubleshooting table](user-guide.md#windows-one-line-installer).
 

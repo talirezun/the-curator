@@ -10,7 +10,7 @@
 3. **Click Next, wait a moment, then click Finish.** The Curator opens in its own window.
 
 That is the whole install: no administrator rights, no folder to choose, nothing else to download.
-The app's [Getting started panel](user-guide.md#5-first-run--the-getting-started-panel) then helps
+The app's [Setup panel](user-guide.md#5-first-run--the-setup-panel) then helps
 you add a key from an AI company. From then on **the app updates itself** ([§ Updating](#updating)).
 
 *The download link always gives you the newest version. It works from version 4.1.0 on; every
@@ -21,7 +21,7 @@ file of every version is also on the [Releases page](https://github.com/talirezu
 ## What it is
 
 The Curator for Windows is a normal Windows program in its own window. It carries everything it
-needs, including its own copy of git for Sync, so there is nothing else to install and no terminal
+needs, including its own copy of git for Backup, so there is nothing else to install and no terminal
 to open.
 
 | | |
@@ -59,7 +59,7 @@ or [let your coding agent do it](user-guide.md#20-install-with-a-coding-agent).
 | **Installing** | Wait. There is no folder to choose and no administrator prompt. |
 | **Finish** | Leave **Run The Curator** ticked and click **Finish**. The app opens. |
 
-The app's own [Getting started panel](user-guide.md#5-first-run--the-getting-started-panel) takes over from there.
+The app's own [Setup panel](user-guide.md#5-first-run--the-setup-panel) takes over from there.
 
 You get a **The Curator** shortcut on the Desktop and in the Start menu, and the app is listed in
 **Settings → Apps → Installed apps** (Windows 10: **Apps & features**) as **The Curator**.
@@ -86,7 +86,7 @@ it and download it again.
 | What | Where | Removed by an update or an uninstall? |
 |---|---|---|
 | The program | `%LOCALAPPDATA%\Programs\The Curator` | Replaced by every update, removed by uninstall |
-| Your knowledge (domains), API keys, settings, Sync's history | `%LOCALAPPDATA%\TheCurator\App` (the knowledge itself in `…\App\domains`, unless you chose another folder) | **No, never** |
+| Your knowledge (domains), API keys, settings, Backup's history | `%LOCALAPPDATA%\TheCurator\App` (the knowledge itself in `…\App\domains`, unless you chose another folder) | **No, never** |
 | Logs (`curator.log`, `update-install.log`) | `%LOCALAPPDATA%\TheCurator\logs` | No |
 | Downloaded updates | `%LOCALAPPDATA%\TheCurator\updates` | Tidied by the app itself |
 | Window size and position | `%APPDATA%\The Curator` | No |
@@ -117,7 +117,7 @@ installer again and run it, and the new copy finds your notes and settings.
 
 **How your keys are protected.** Your API keys and GitHub token are in files inside
 `%LOCALAPPDATA%`, which Windows lets only your own account (and administrators) read. That is the
-same protection the browser install has. One known gap, on every platform: while Sync connects,
+same protection the browser install has. One known gap, on every platform: while Backup connects,
 or saves a replaced token, the token is on git's command line for a moment, where another program
 running under your own account could read it.
 
@@ -150,7 +150,7 @@ The app updates itself. There are two ways in, and they run the same update:
 Your notes, keys and settings are not in the program folder, so an update never touches them.
 
 **If Claude Desktop is connected to The Curator.** Claude Desktop keeps a copy of The Curator
-running as its connection to your knowledge (the MCP bridge), and Windows cannot replace a program
+running as its connection to your knowledge (the MCP server), and Windows cannot replace a program
 that is running. The update then stops before changing anything and offers:
 
 | Choice | What it does |
@@ -176,7 +176,7 @@ it runs a downloaded installer again, the app checks its SHA-256 again.
 
 | Situation | What can happen | What to do |
 |---|---|---|
-| You sign out of Windows, or run the installer by hand, while The Curator is saving (an ingest, a compile, a Sync) | Windows closes the app without waiting, so that one save can be cut short. Your other pages are not affected. | Let the save finish first. If one was cut short, run the ingest again. |
+| You sign out of Windows, or run the installer by hand, while The Curator is saving (an add, a compile, a Backup) | Windows closes the app without waiting, so that one save can be cut short. Your other pages are not affected. | Let the save finish first. If one was cut short, run the adding again. |
 | **Close the connection and update** while your agent harness is saving to your wiki | Ending the connection stops that save part-way | Wait until the agent harness has finished saving, then update |
 | Your Windows user folder has an apostrophe in its name (`C:\Users\O'Brien`) and you run the installer **by hand** | The installer may not notice that The Curator is still open | Quit The Curator (tray icon → Quit, or **File → Exit**) before running the installer. Updates from inside the app are not affected: the app closes itself first. |
 
@@ -208,7 +208,7 @@ whose first item is **Open Projects…**; a project row with more work-streams t
 | If the popover cannot open | That click opens the classic menu instead (a click always opens one or the other), and one line is written to `curator.log`. If that happens twice in a row, the left click opens the classic menu for the rest of the session; a popover that opened in between starts the count again. |
 | Can't see it? | Windows often puts a new icon with the hidden ones. Click the **^** arrow beside the clock, and drag the icon onto the taskbar to keep it in view. |
 | Close the window (X) **with the tray icon on** | The window hides; the app keeps running in the tray. Quit from the popover or the tray menu (**Quit The Curator**), or **File → Exit**. Quitting from the popover asks first if a write is running, as every quit does. |
-| Close the window (X) **with the tray icon off** | The app quits. If an ingest or another write is running, it asks first (**Quit now?**), with the window still open; **Keep working** keeps it open. |
+| Close the window (X) **with the tray icon off** | The app quits. If an add or another write is running, it asks first (**Quit now?**), with the window still open; **Keep working** keeps it open. |
 
 The taskbar button always stays. The Mac app has an extra choice to hide its Dock icon; Windows
 has no such setting, because Windows often hides a new tray icon and an app with neither would be
@@ -223,7 +223,7 @@ The app can write its own entry into Claude Desktop's settings for you:
 
 1. **Quit Claude Desktop fully**: right-click its icon by the clock → **Quit** (closing its window is not enough).
 2. In The Curator: **Projects** → open a project → **+ Connect an agent** → **Claude Desktop**, and
-   on **Connect it on this computer** click **Set it up for me**, then **Apply**. *(With **Pro** on, the
+   on **Connect it on this computer** click **Connect**, then **Apply**. *(With **Pro** on, the
    same install is also in **Settings › Agents**, section **Agent harnesses** — tick Claude Desktop,
    **Install for me**, **Apply**.)*
 3. Open Claude Desktop again, then click **Check again** in The Curator; its row should read
@@ -237,7 +237,7 @@ there is no **Reveal** button (it opens Finder, a Mac-only window); open the pat
 Explorer instead. The **my-curator.zip** and **curator-continuity.zip** skill downloads work on
 Windows too.
 
-The entry starts The Curator's own program (`The Curator.exe`) as the bridge, with the setting
+The entry starts The Curator's own program (`The Curator.exe`) as the MCP server, with the setting
 `ELECTRON_RUN_AS_NODE=1` that makes it run as a background helper instead of opening a second
 window. You never need to type it. Install for me refuses, with the reason, when the app runs from
 Downloads or a temporary folder (a path that would later disappear): install it with the installer
@@ -254,9 +254,9 @@ copied text already includes the `ELECTRON_RUN_AS_NODE` setting.
 
 ---
 
-## Sync works out of the box
+## Backup works out of the box
 
-Personal Sync (backing your knowledge up to a private GitHub repository, [User Guide § 15](user-guide.md#15-sync-across-computers))
+Backup (backing your knowledge up to a private GitHub repository, [User Guide § 15](user-guide.md#15-backup-across-computers))
 needs git, and the Windows app brings its own: **MinGit 2.56.1** from the
 [Git for Windows](https://gitforwindows.org/) project, inside the program folder at
 `resources\git`. You do not need to install Git for Windows. If you have it anyway, the app still
@@ -267,14 +267,14 @@ setup check, the agents' working state and the `my-curator` command line).
   is a plain message with **Replace token**, not a Windows sign-in window.
 - It trusts the certificates Windows trusts, so a company network's own certificates work.
 - It handles file paths longer than Windows' old 260-character limit.
-- If the copy is damaged or removed, Sync and **Run system check** say so; running the latest
+- If the copy is damaged or removed, Backup and **Run system check** say so; running the latest
   installer again puts it back and keeps your notes and settings.
-- No console window flashes while Sync runs git (v4.1.2).
-- Line endings are never converted: a repository Sync creates from v4.1.2 on is set so that a page
+- No console window flashes while Backup runs git (v4.1.2).
+- Line endings are never converted: a repository Backup creates from v4.1.2 on is set so that a page
   pushed from a Mac arrives with the same bytes. A repository connected before v4.1.2 is left as it
   was, because changing it would make every page look changed.
-- Folder names with `%`, `$`, quotes or a network share root no longer break Sync (v4.1.2).
-- **The knowledge folder can't change while Sync is connected** (v4.1.2): disconnect Sync, change the
+- Folder names with `%`, `$`, quotes or a network share root no longer break Backup (v4.1.2).
+- **The knowledge folder can't change while Backup is connected** (v4.1.2): disconnect Backup, change the
   folder, then connect again. See [User Guide § 16 → Knowledge folder](user-guide.md#knowledge-folder--where-your-domains-live).
 
 ---
@@ -287,7 +287,7 @@ is wrong. Every message is in [the error catalogue → Choosing a folder on Wind
 
 | Situation | What the app does | What to do |
 |---|---|---|
-| A folder in **OneDrive** | Works. When OneDrive, an antivirus scan or the search indexer holds a file for a moment, the save waits and tries again for up to about 3 seconds (v4.1.2). While OneDrive is syncing, or not running, a save can still be refused with a OneDrive message. | Wait until OneDrive shows the folder up to date, or keep it **Always on this device** |
+| A folder in **OneDrive** | Works. When OneDrive, an antivirus scan or the search indexer holds a file for a moment, the save waits and tries again for up to about 3 seconds (v4.1.2). While OneDrive is backing up, or not running, a save can still be refused with a OneDrive message. | Wait until OneDrive shows the folder up to date, or keep it **Always on this device** |
 | **Controlled folder access** (Windows Security) is on, and the folder is in Documents, Desktop, Pictures, Music or Videos | Windows blocks the save; the app says so | Choose a folder outside those, or allow The Curator in **Windows Security → Virus & threat protection → Manage ransomware protection → Allow an app through Controlled folder access** |
 | A **long path** | Over 120 characters: accepted with a warning. Over 247: refused. | Choose a folder near the top of the drive, for example `C:\Users\<you>\Curator` |
 | A **reserved name** (CON, PRN, AUX, NUL, COM1–COM9, LPT1–LPT9) or a name ending in a dot or a space | Refused | Rename the folder, or choose another |
@@ -332,11 +332,11 @@ from each other.
 2. Open the app. In **Settings › Knowledge folder → Choose folder**, pick `%USERPROFILE%\the-curator\domains`.
    Nothing is copied or moved: the app now works on the same files.
 3. Paste your API key again in **Settings › AI model & keys** (keys are never copied between installs).
-4. If you used Personal Sync: connect Sync in the app to the **same** repository, with a GitHub
-   token. The app finds the browser install's sync history next to that folder and carries on with
+4. If you used Backup: connect Backup in the app to the **same** repository, with a GitHub
+   token. The app finds the browser install's back up history next to that folder and carries on with
    it, instead of starting a second history over the same files. If you later replace the token in
    one install, replace it in the other too.
-5. Press **Set it up for me** (**Projects → Connect an agent → Claude Desktop**; it reads **Update
+5. Press **Connect** (**Projects → Connect an agent → Claude Desktop**; it reads **Update
    it for me** when an older entry is there), or, with Pro on, **Install for me** in **Settings › Agents**, so Claude Desktop starts the app's bridge
    instead of the browser install's (Claude Desktop holds one My Curator entry).
 
@@ -381,9 +381,9 @@ and [build-extra](https://github.com/git-for-windows/build-extra).
 | The app is running but no window shows | The tray icon is on: click it and choose **Open The Curator**, or look under the **^** by the clock |
 | *The Curator is already running* | Only one copy may run. Switch to the open window (or the tray icon). |
 | An update stops because an agent harness is using The Curator | **Close the connection and update**, or quit Claude Desktop first ([§ Updating](#updating)) |
-| Sync says its git is missing or damaged | [Download the installer](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) again and run it; your data is kept |
+| Backup says its git is missing or damaged | [Download the installer](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe) again and run it; your data is kept |
 | A folder is refused | The message says why; see [§ Choosing a folder](#choosing-a-folder) |
-| *Disconnect Sync before you change the folder* | Sync is connected, and it backs up the folder you have now. Open **Sync → Disconnect**, change the folder, then connect again |
+| *Disconnect Backup before you change the folder* | Backup is connected, and it backs up the folder you have now. Open **Backup → Disconnect**, change the folder, then connect again |
 | A red banner: *The Curator can't read its settings file* | The file in `%LOCALAPPDATA%\TheCurator\App` is damaged and nothing is saved over it. Fix it by hand, or press **Start fresh** ([User Guide § 18](user-guide.md#everything-else)) |
 | Anything else | **Settings › General → Run system check**, and the log at `%LOCALAPPDATA%\TheCurator\logs\curator.log` |
 

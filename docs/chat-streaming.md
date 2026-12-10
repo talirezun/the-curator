@@ -1,10 +1,10 @@
-# Chat streaming (SSE)
+# Ask streaming (SSE)
 
-A chat turn now streams. The answer — and, on one provider, the model's
+A conversation turn now streams. The answer — and, on one provider, the model's
 reasoning — arrives incrementally instead of appearing all at once when the
 whole turn finishes.
 
-This is a **transport and presentation** change. Nothing about what a chat turn
+This is a **transport and presentation** change. Nothing about what a conversation turn
 retrieves, how it is prompted, what it costs, or what it persists moved. The
 same `sendMessage` runs, returns the same object, and writes the same
 conversation JSON.
@@ -14,7 +14,7 @@ neither is enforced by code: the [authoritative-return rule](#5-the-authoritativ
 and [commit-at-first-delta](#6-commit-at-first-delta). Getting either wrong
 produces a *silently wrong answer*, not a crash.
 
-Related: [architecture.md → Data flow: Chat](architecture.md#data-flow-chat) ·
+Related: [architecture.md → Data flow: Ask](architecture.md#data-flow-ask) ·
 [api-reference.md → POST /api/chat/:domain](api-reference.md#post-apichatdomain) ·
 [model-lifecycle.md → Reasoning models spend the output budget before the answer starts](model-lifecycle.md#reasoning-models-spend-the-output-budget-before-the-answer-starts)
 
@@ -22,7 +22,7 @@ Related: [architecture.md → Data flow: Chat](architecture.md#data-flow-chat) �
 
 ## 1. Why
 
-Before this, a chat turn was one non-streaming POST, so **time-to-first-byte
+Before this, a conversation turn was one non-streaming POST, so **time-to-first-byte
 equalled total time**: the user watched an indicator for the entire turn with
 nothing to read. On slower models that is minutes.
 
@@ -65,7 +65,7 @@ shape this codebase already uses for `signal`. With no `onDelta`:
   `{ finalMessage }` with no `.on` stays valid;
 - `streamCommit` is `null`, so both of its readers are inert.
 
-Ingest, compile, Health-AI, query, diagnostics and Shared Brain pass no
+Add, compile, Health-AI, query, diagnostics and Shared Brain pass no
 `onDelta` and are therefore on unchanged code paths.
 
 ---
@@ -140,7 +140,7 @@ the frame's own discriminator, which the suite pins against.
 **A client must ignore an unknown `type`** rather than treat it as an error —
 otherwise an additive server change becomes an outage. `consumeChatStream` does.
 
-### 3.4 This codebase has TWO SSE dialects. Chat follows the bare one.
+### 3.4 This codebase has TWO SSE dialects. Ask follows the bare one.
 
 Do not assume one convention from having read one route.
 
@@ -149,7 +149,7 @@ Do not assume one convention from having read one route.
 | **Bare `data:`**, `type` key inside the payload | `chat`, `compile`, `ingest`, `ingest-queue`, `sharedbrain` | `data: {"type":"done",…}\n\n` |
 | **`event:` line then `data:`** | `health`, `config` | `event: done\n` then `data: {"type":"done",…}\n\n` |
 
-Chat's closest sibling in shape is compile — one long LLM call, progress frames,
+Ask's closest sibling in shape is compile — one long LLM call, progress frames,
 then a terminal frame — so it follows compile.
 
 Mixing the two is not cosmetic. A browser `EventSource` with only an `onmessage`
@@ -163,8 +163,8 @@ does) never needs the `event:` line.
 
 ### 3.5 Errors on the streaming path are scrubbed
 
-This is the one place chat **deliberately diverges** from the ingest/compile
-idiom it otherwise copies: both of those emit a raw `err.message`. A chat turn
+This is the one place Ask **deliberately diverges** from the ingest/compile
+idiom it otherwise copies: both of those emit a raw `err.message`. A conversation turn
 reaches the same conversation-file filesystem layer whose absolute paths the
 JSON branch has always scrubbed, so the `error` frame goes through the same
 `errorText` (`scrubPaths`) the JSON branch uses. One scrubber, two surfaces,
@@ -435,7 +435,7 @@ structural rather than merely intended:
   matches on `type === 'text'` and therefore cannot admit a thinking block.
 - **Gemini** — there is nothing to splice; see below.
 
-Splicing would write a model's private deliberation into a chat answer, into the
+Splicing would write a model's private deliberation into a conversation answer, into the
 persisted conversation JSON, and — via Save to wiki (Compile to Wiki until v4.5.0) — into a wiki page. No
 test of the transport would notice.
 
@@ -473,7 +473,7 @@ re-implemented.
 
 Two hand-maintained copies of a provider contract is this repo's named cause of
 the v3.2.0 CRITICAL — and a second copy of *this* one would be worse: the
-divergence would show up as a chat answer disagreeing with an ingest.
+divergence would show up as a conversation answer disagreeing with an add.
 
 ### What is actually on the OpenRouter wire
 
@@ -562,7 +562,7 @@ A non-reasoning model stops on its own and leaves the ceiling unused:
 `moonshotai/kimi-k2-0905` used 913 of 4,096 on the same shape of prompt.
 
 **The shipping budgets are the `maxTokens` values in `RESPONSE_STYLES`
-(`src/brain/chat.js`) — read them there, not here.** Chat's per-turn budget is
+(`src/brain/chat.js`) — read them there, not here.** Ask's per-turn budget is
 chosen by the user's Length selector, and these figures are a *measurement of
 the mechanism*, not a record of the current configuration.
 
@@ -606,7 +606,7 @@ reasoningView }`, and paints from it.
   below a wall of the model's own notes. It becomes a summary line with a
   button, not a deletion.
 - **The progress ring's role narrowed; its honesty rule did not.** It used to be
-  the whole waiting state, on the premise that a chat turn is one non-streaming
+  the whole waiting state, on the premise that a conversation turn is one non-streaming
   POST so time-to-first-byte equals total. That premise is now false. The ring is
   a **pre-roll** covering the gap before the first delta of any kind, after which
   the streamed text carries the liveness. It is still activity-only: no `stages`,
@@ -665,4 +665,4 @@ Stated plainly rather than implied away.
 | SSE parsing and what is on the OpenRouter wire | `src/brain/openrouter-adapter.js` — `createChatCompletion`, `_consumeStream`, `_buildBody` |
 | Frame reading in the browser | `src/public/next/shared/sse.js` |
 | The streaming UI and the replace-not-append site | `src/public/next/views/chat.js` — `consumeChatStream` and the `state.thread.push` that follows it |
-| Retrieval, prompting, budgets | [architecture.md → Data flow: Chat](architecture.md#data-flow-chat), [ingestion-pipeline.md §10b](ingestion-pipeline.md#10b-the-chat-read-side-v301-beta11-refined-in-v301-beta13) |
+| Retrieval, prompting, budgets | [architecture.md → Data flow: Ask](architecture.md#data-flow-ask), [ingestion-pipeline.md §10b](ingestion-pipeline.md#10b-the-ask-read-side-v301-beta11-refined-in-v301-beta13) |

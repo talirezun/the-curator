@@ -9,7 +9,7 @@
 
 ## 1 — Why this is a real opportunity
 
-The Curator's Shared Brain feature has a property that makes it uniquely suitable for paid knowledge products: **the brain compounds with every contribution**. A Notion template is bought once and frozen. A Shared Brain a buyer subscribes to keeps getting richer every week as you (and any other contributors) add reading, synthesis, and insights.
+The Curator's Shared Brain feature has a property that makes it uniquely suitable for paid knowledge products: **the brain compounds with every contribution**. A Notion template is bought once and frozen. A Shared Brain a buyer subscribes to keeps getting richer every week as you (and any other members) add reading, combine, and insights.
 
 This means people will pay **subscription** prices for access — not just one-time fees — because the value keeps growing. Pricing comparables from adjacent markets:
 
@@ -18,9 +18,9 @@ This means people will pay **subscription** prices for access — not just one-t
 | Notion templates | €10-50 one-time | Static template |
 | Substack newsletters | €5-15/month | Ongoing content stream |
 | Patreon tiers | €3-50/month | Ongoing access + community |
-| Subscription-based newsletters and learning communities | €10-30/month | Curated synthesis from someone trusted |
+| Subscription-based newsletters and learning communities | €10-30/month | Curated combine from someone trusted |
 | Premium research subscriptions (Stratechery, Ben Thompson) | €15/month | Single expert's recurring insight |
-| **A Shared Brain** | **€5-30/month** | **Compounding knowledge graph + recurring synthesis + searchable via Claude** |
+| **A Shared Brain** | **€5-30/month** | **Compounding knowledge graph + recurring combine + searchable via Claude** |
 
 Who's positioned well to monetize:
 
@@ -68,13 +68,13 @@ This is **the** gate. Whether someone has paid or not, they cannot push or pull 
 
 When the buyer creates their fine-grained Personal Access Token, you can instruct them to create it with either:
 
-- **Contents: Read** — they Pull the collective wiki and do not Push
+- **Contents: Read** — they Pull the shared wiki and do not Push
 - **Contents: Read AND write** — they Pull and Push
 
 The Curator wizard calls GitHub once at PAT-paste time, reads `permissions.push` off the repo response, and stores the verdict as `read_only` on the buyer's connection. Push and Synthesize then refuse when that flag is `true`, with a clear message instead of a confusing mid-stream GitHub 403.
 
 > ⚠️ **`read_only` is a CLIENT-SIDE flag, self-declared by the buyer's own copy of The Curator, and
-> it is not a paywall.** It lives in a JSON file on their machine that they can edit, and the
+> it is not a paywall.** It lives in a JSON file on their computer that they can edit, and the
 > refusals it drives are enforced by their app, not by your repo. A buyer on the "read-only tier"
 > who pastes a read-and-write PAT — or edits the flag — pushes successfully, because **you added
 > them as a collaborator with write access and GitHub is doing exactly what you told it to.**
@@ -84,17 +84,17 @@ The Curator wizard calls GitHub once at PAT-paste time, reads `permissions.push`
 >
 > **A REAL two-tier product needs a real permission split**, which GitHub can do and this app does
 > not wire up: put the repo in an ORGANISATION and add read-only buyers to a team with **Read**
-> access and contributors to a team with **Write** access. Then a read-only buyer's push is refused
+> access and members to a team with **Write** access. Then a read-only buyer's push is refused
 > by GitHub itself, whatever their client believes. That is an org-plan setup you configure on
 > github.com — no Curator change is needed for it to work, and none of it is automated here.
 
-### Gate 3 — Invite token (UX, not security)
+### Gate 3 — Invite code (UX, not security)
 
-The `sbi_…` invite token contains repo metadata (name, branch, folder slug). **It carries no credentials and grants no access by itself.** Its only job is to save the buyer from typing the repo URL into the wizard. You email it to buyers; you can also publish it publicly without security risk — Gate 1 still controls actual access.
+The `sbi_…` invite code contains repo metadata (name, branch, folder slug). **It carries no credentials and grants no access by itself.** Its only job is to save the buyer from typing the repo URL into the wizard. You email it to buyers; you can also publish it publicly without security risk — Gate 1 still controls actual access.
 
 ### Gate 4 — Curator app installed
 
-The buyer needs The Curator running on their own machine. Free, open-source, installs in ~5 minutes. Not a gate you control — it's a gate the buyer has to walk through themselves.
+The buyer needs The Curator running on their own computer. Free, open-source, installs in ~5 minutes. Not a gate you control — it's a gate the buyer has to walk through themselves.
 
 ---
 
@@ -112,10 +112,10 @@ How it works:
 
 1. You sell monthly access via a payment platform (Gumroad, Lemon Squeezy, Stripe).
 2. On payment, you receive an email/webhook with the buyer's email + a GitHub username they provided at checkout.
-3. You add them as a collaborator on your private repo and send them the invite token.
+3. You add them as a collaborator on your private repo and send them the invite code.
 4. They join the brain in their own Curator app.
-5. Each week you ingest new reading into your personal opted-in domain, then Send and Combine. Buyers press Get updates at their leisure.
-6. Cancellation: payment platform notifies you → you remove them as collaborator. Their already-pulled local content stays on their machine (like canceling Spotify doesn't reclaim songs you downloaded for offline).
+5. Each week you add new reading into your personal opted-in domain, then Send and Combine. Buyers press Get updates at their leisure.
+6. Cancellation: payment platform notifies you → you remove them as collaborator. Their already-pulled local content stays on their computer (like canceling Spotify doesn't reclaim songs you downloaded for offline).
 
 ### Pattern B — One-time knowledge product (a "book that updates")
 
@@ -140,7 +140,7 @@ This is closest to selling a Notion template, but with the bonus that buyers can
 
 How it works:
 
-1. You make the invite token public (e.g. on Twitter/X, your website)
+1. You make the invite code public (e.g. on Twitter/X, your website)
 2. Anyone can request to join — you add as collaborator for everyone willing to wait
 3. Donate buttons let supporters give back. GitHub Sponsors is the simplest path for technical audiences.
 
@@ -159,10 +159,10 @@ flowchart TB
 
 | Tier | What they can do | What they pay | Enforced by |
 |---|---|---|---|
-| **Read-only** | Pull the collective wiki, read everything, query via Claude (MCP) | Free or small one-time fee | Their own Curator client (see Gate 2's warning) — or by GitHub, if you use an org repo with a Read team |
-| **Contributor (read+write)** | Pull + Push their own reading and synthesis into the collective | Recurring monthly fee | GitHub collaborator access (Gate 1) |
+| **Read-only** | Pull the shared wiki, read everything, query via Claude (MCP) | Free or small one-time fee | Their own Curator client (see Gate 2's warning) — or by GitHub, if you use an org repo with a Read team |
+| **Member (read+write)** | Pull + Push their own reading and combine into the shared wiki | Recurring monthly fee | GitHub collaborator access (Gate 1) |
 
-**Why this is powerful**: you let people sample the brain free (read-only) before they upgrade. Contributors get their facts into the collective and are attributed on every page they enriched — as a **pseudonymous 8-character short-id**, not by name. **Do not sell "your name on the page": collective wiki pages have never carried names and still do not.** Provenance sections and conflict markers show the shortened UUID only. There *is* a name-attribution setting, but it governs something narrower and less saleable: a contributor who opts in has their display name written into their raw contribution records in the repo, readable by every collaborator — not rendered on any wiki page (see [`shared-brain.md` § Decision 6a](shared-brain.md#6a-attribution--uuids-on-collective-pages-always-the-real-name-only-if-you-opt-in)). It is off by default, chosen once at join time, and not retroactively removable, so treat it as a privacy control rather than a perk to advertise.
+**Why this is powerful**: you let people sample the brain free (read-only) before they upgrade. Members get their facts into the shared wiki and are attributed on every page they enriched — as a **pseudonymous 8-character short-id**, not by name. **Do not sell "your name on the page": shared wiki pages have never carried names and still do not.** Provenance sections and conflict markers show the shortened UUID only. There *is* a name-attribution setting, but it governs something narrower and less saleable: a member who opts in has their display name written into their raw contribution records in the repo, readable by every collaborator — not rendered on any wiki page (see [`shared-brain.md` § Decision 6a](shared-brain.md#6a-attribution--uuids-on-shared-pages-always-the-real-name-only-if-you-opt-in)). It is off by default, chosen once at join time, and not retroactively removable, so treat it as a privacy control rather than a perk to advertise.
 
 > ✅ **Read-only membership is first-class as of v3.0.4.** A read-only PAT
 > shows a yellow notice in the join wizard but the member can continue,
@@ -173,7 +173,7 @@ flowchart TB
 How to implement (no code, just admin instructions):
 
 1. When someone joins the read-only tier, you instruct them: *"When creating your PAT, set Contents permission to Read-only (NOT Read and write)."* The Curator wizard shows the yellow notice *"Token works but is read-only. You can continue as a read-only member"* — for the read-only tier, that's the desired outcome. They continue through the wizard (contributing-domain selection is optional for them), save, and can Pull but not Push.
-2. When someone upgrades to contributor, instruct them: *"Create a new PAT with Contents: Read AND write, then on your connection's card use Leave this Shared Brain and join again with the same invite token."* (Re-running the Join wizard without leaving is refused: one brain, one membership per computer; Replace token keeps the read-only setting.) The green ✓ appears and the new connection can Push. They join as a new member with a new contributor id; nothing is lost, because a read-only connection never pushed anything. See [`shared-brain-admin.md`](shared-brain-admin.md#a-members-card-says-read-only-member-and-they-cant-push).
+2. When someone upgrades to member, instruct them: *"Create a new PAT with Contents: Read AND write, then on your connection's card use Leave this Shared Brain and join again with the same invite code."* (Re-running the Join wizard without leaving is refused: one brain, one membership per computer; Replace token keeps the read-only setting.) The green ✓ appears and the new connection can Push. They join as a new member with a new member id; nothing is lost, because a read-only connection never pushed anything. See [`shared-brain-admin.md`](shared-brain-admin.md#a-members-card-says-read-only-member-and-they-cant-push).
 
 ---
 
@@ -183,9 +183,9 @@ This is the most common case. Steps are entirely no-code unless you want to opti
 
 ### Step 1 — Build the brain (2-4 weeks before launching)
 
-- Install The Curator on your machine ([install guide](../README.md#quick-start))
+- Install The Curator on your computer ([install guide](install.md))
 - Create a personal domain in the topic you want to monetize (e.g. `ai-safety-reading`)
-- Ingest 100+ sources to make sure the brain has real content from day 1
+- Add 100+ sources to make sure the brain has real content from day 1
 - Test the MCP integration so you can demo "ask Claude about my brain" to prospective buyers
 
 ### Step 2 — Create the shared brain (5 minutes)
@@ -194,7 +194,7 @@ Follow the [admin setup walkthrough](shared-brain-user-guide.md#3--admin-setup-s
 1. Create a **private** GitHub repo (e.g. `your-username/ai-safety-brain`)
 2. Open **Domains**, pick the domain, press **··· › Start a new Shared Brain…** (v4.7.0; with Pro on, the domain's **Shared Brain** tab → **Start a new Shared Brain…**), and run the **Set up →** wizard
 3. Pick **organisational** data handling terms if you're selling to businesses (IP transfer to you), or **contributor_retains** if buyers' contributions should remain their own
-4. Generate the invite token — save it somewhere accessible
+4. Generate the invite code — save it somewhere accessible
 
 ### Step 3 — Choose your payment platform
 
@@ -212,9 +212,9 @@ For most independent creators, **Lemon Squeezy** or **Gumroad** is the right sta
 
 Outside The Curator's scope, but the essentials:
 
-- **What the brain contains** — exact topic, scope, scale (e.g. "200 papers on mechanistic interpretability, weekly synthesis")
+- **What the brain contains** — exact topic, scope, scale (e.g. "200 papers on mechanistic interpretability, weekly combine")
 - **Who it's for** — your target buyer profile
-- **What buyers receive** — invite token + access for X months
+- **What buyers receive** — invite code + access for X months
 - **How they use it** — they install The Curator (free, open source) and connect using the wizard. Link to [the Curator's repo](https://github.com/talirezun/the-curator) and the [User Guide](shared-brain-user-guide.md).
 - **Pricing & terms** — recurring? renewable? refund policy?
 - **Demo** — a screenshot of the Curator showing a sample query against your brain via Claude is gold
@@ -223,7 +223,7 @@ Outside The Curator's scope, but the essentials:
 
 At checkout, collect:
 
-1. **Email** (for sending the invite token and onboarding instructions)
+1. **Email** (for sending the invite code and onboarding instructions)
 2. **GitHub username** (custom field — you need this to add them as a collaborator)
 3. (Optional) Display name they want to use. Be accurate about where it goes: it is **not** shown in Provenance (that is UUID-only). It is stored in their contribution payloads in the private repo, readable by every collaborator, and it is what your member directory shows. Tell buyers that, and that a pseudonym is fine.
 
@@ -273,9 +273,9 @@ Total time per buyer: ~3 minutes. If you sell 50 buyers/month, that's 2.5 hours/
 ### Step 7 — Ongoing operations
 
 Weekly cadence (typically 2-4 hours total):
-- Ingest new sources into your personal `ai-safety-reading` domain
+- Add new sources into your personal `ai-safety-reading` domain
 - Send contributions to the shared brain
-- Combine on the admin's machine
+- Combine on the admin's computer
 - Announce new content to your buyers (email/Twitter/Discord — optional but builds engagement)
 
 Monthly cadence:
@@ -289,10 +289,10 @@ Monthly cadence:
 | Model | Example | When to choose |
 |---|---|---|
 | **One-time purchase** | €25 for lifetime access | Finished knowledge product, low ongoing curation |
-| **Monthly subscription** | €10/month | Active weekly synthesis, growing brain |
+| **Monthly subscription** | €10/month | Active weekly combine, growing brain |
 | **Annual subscription** | €100/year (€8.33/month equivalent) | Reward annual commitment, smooth your revenue |
-| **Tier ladder** | Free (read-only) → €15/month (contributor) → €200/month (small team, ≤5 contributors) | Cohort/community plays |
-| **Cohort-based** | €500 for 6-month closed cohort | Educational-style, limited seats |
+| **Tier ladder** | Free (read-only) → €15/month (member) → €200/month (small team, ≤5 members) | Cohort/community plays |
+| **Cohort-based** | €500 for 6-month closed group | Educational-style, limited seats |
 | **Sponsorship/donation** | Free, accept GitHub Sponsors | Maximum reach, voluntary support |
 
 **Suggestion for first launch**: monthly subscription at the lower end of the comparable range (e.g. €10/month). Easier to validate demand than starting at €30/month. You can raise prices later for new sign-ups.
@@ -377,7 +377,7 @@ Sales tax / VAT obligations depend on:
 
 You need a basic ToS that covers:
 - What buyers get (access for X duration)
-- What buyers cannot do (resell access, redistribute the wiki content commercially — though buyers' local mirrors are theirs to keep)
+- What buyers cannot do (resell access, redistribute the wiki content commercially — though buyers' local read-only copies are theirs to keep)
 - Cancellation and refund policy
 - Liability disclaimer
 
@@ -388,8 +388,8 @@ Free templates: [TermsFeed](https://www.termsfeed.com), [Termly](https://termly.
 If a buyer requests a refund:
 1. Issue the refund via your payment platform
 2. Remove them as a GitHub collaborator (revokes future access)
-3. Their local Pulled content remains on their machine — same as canceling Netflix doesn't reclaim what you've watched
-4. If they're in the EU and explicitly request data erasure under Article 17, follow the [admin revocation procedure](shared-brain-admin.md#3--revoking-a-contributor-article-17)
+3. Their local Pulled content remains on their computer — same as canceling Netflix doesn't reclaim what you've watched
+4. If they're in the EU and explicitly request data erasure under Article 17, follow the [admin revocation procedure](shared-brain-admin.md#3--revoking-a-member-article-17)
 
 ---
 
@@ -397,7 +397,7 @@ If a buyer requests a refund:
 
 **Can I prevent buyers from sharing the wiki content they've pulled?**
 
-Technically: no. Once they Pull, the markdown is on their machine — they could copy it elsewhere. This is the same as any subscription content (Netflix, Substack, etc.). Your protection is the **ongoing value** (new content added weekly) plus your terms of service.
+Technically: no. Once they Pull, the markdown is on their computer — they could copy it elsewhere. This is the same as any subscription content (Netflix, Substack, etc.). Your protection is the **ongoing value** (new content added weekly) plus your terms of service.
 
 **What about read-only access without GitHub at all?**
 
@@ -409,7 +409,7 @@ Yes — give them a time-limited GitHub collaborator status. After 14 days you r
 
 **How do I prevent one person sharing access with multiple people?**
 
-Each contributor needs their own GitHub account and their own PAT. To use the same Curator install, they'd have to share a computer. Single-user-per-payment is the natural model.
+Each member needs their own GitHub account and their own PAT. To use the same Curator install, they'd have to share a computer. Single-user-per-payment is the natural model.
 
 **What if I want to brand the experience more?**
 
@@ -434,15 +434,15 @@ If you have a white-label case that seems reasonable, ask — [open an issue](ht
 | 3. Run admin wizard | The Curator → Domains → a domain → ··· › Start a new Shared Brain… → Set up | 5 min |
 | 4. Sales page | Gumroad / Lemon Squeezy / Stripe | 1-2 hr |
 | 5. Onboard each buyer | Manual GitHub collaborator + email | 3 min/buyer |
-| 6. Weekly synthesis | The Curator → Push + Synthesize | 30 min/week |
+| 6. Weekly combine | The Curator → Push + Synthesize | 30 min/week |
 
 ---
 
 ## 11 — Related documentation
 
-- [Shared Brain User Guide](shared-brain-user-guide.md) — full step-by-step setup for contributors and admins
+- [Shared Brain User Guide](shared-brain-user-guide.md) — full step-by-step setup for members and admins
 - [Shared Brain Architecture](shared-brain.md) — the concept, decisions, and security model
-- [Admin Operations](shared-brain-admin.md) — synthesis cadence, revocation, contributor management
+- [Admin Operations](shared-brain-admin.md) — combine cadence, revocation, member management
 - [Compliance Reference](shared-brain-compliance.md) — GDPR, IP, EU residency
-- [Use Cases](use-cases.md) — cohort and team patterns this builds on
+- [Use Cases](use-cases.md) — group and team patterns this builds on
 - [Curator Enterprise License](../LICENSES/LICENSE-ENTERPRISE.txt) and [the file list it covers](../LICENSES/ENTERPRISE-FILES.txt) — what you may and may not do with the code itself

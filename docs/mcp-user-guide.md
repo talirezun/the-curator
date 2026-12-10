@@ -2,9 +2,9 @@
 
 > **Version 2.3.0+** · Local-only · macOS tested
 
-**My Curator** is your private bridge between the Curator wiki and any MCP-compatible client. It lets a frontier model do deep research against your local second brain without uploading anything to the cloud.
+**My Curator** is your private bridge between the Curator wiki and any MCP-compatible client. It lets a frontier model do deep research against your local brain without uploading anything to the cloud.
 
-> **This bridge is deliberately vendor-neutral.** It is a **stdio JSON-RPC server** — an ordinary local program that speaks the Model Context Protocol over standard input and output. Any client that can spawn a local process and speak MCP can drive it: Claude Desktop, Claude Code, Cursor, and other MCP-capable agents. It is **not an integration with one assistant**, and it **does not require The Curator's web app to be running** — it reads your markdown files directly. The one real limit is the transport, not the vendor: a browser-only assistant that cannot spawn a local program cannot reach it. **ChatGPT's web app is the case people ask about most — it cannot run a local server, so it cannot connect to this bridge.** That is a statement about where the program runs, not about the model: the page is in a browser tab and the bridge is a process on your Mac, and nothing in the tab can start it. Setup below is written for Claude Desktop because that is the most common case; the snippet is the same everywhere, only the file you paste it into changes.
+> **This bridge is deliberately vendor-neutral.** It is a **stdio JSON-RPC server** — an ordinary local program that speaks the Model Context Protocol over standard input and output. Any client that can spawn a local process and speak MCP can drive it: Claude Desktop, Claude Code, Cursor, and other MCP-capable agents. It is **not an integration with one assistant**, and it **does not require The Curator's web app to be running** — it reads your markdown files directly. The one real limit is the transport, not the vendor: a browser-only assistant that cannot spawn a local program cannot reach it. **ChatGPT's web app is the case people ask about most — it cannot run a local server, so it cannot connect to this bridge.** That is a statement about where the program runs, not about the model: the page is in a browser tab and the MCP server is a process on your Mac, and nothing in the tab can start it. Setup below is written for Claude Desktop because that is the most common case; the snippet is the same everywhere, only the file you paste it into changes.
 
 This is a *personal* MCP: it reads only your local wiki folder, nothing more, and no one else can connect to it. Think of it as an extra window into the same knowledge that Obsidian renders as a graph — except the reader is a frontier LLM.
 
@@ -12,19 +12,19 @@ This is a *personal* MCP: it reads only your local wiki folder, nothing more, an
 
 ## Why this matters (the elevator pitch)
 
-For most second-brain users, the loop is: ingest → admire the Obsidian graph → use the app's own Chat view for everyday lookups. That's already useful. But the graph is something you *look at*. The synapses — the actual connections between thousands of knowledge nodes accumulated over years — are mostly invisible to you while you're inside the graph.
+For most second-brain users, the loop is: add → admire the Obsidian graph → use the app's own Ask view for everyday lookups. That's already useful. But the graph is something you *look at*. The synapses — the actual connections between thousands of knowledge pages accumulated over years — are mostly invisible to you while you're inside the graph.
 
-My Curator changes that. From the moment you connect Claude Desktop (with **Opus** or **Sonnet**) to your wiki via MCP, your second brain is **a prompt away** for a frontier model. Not as raw text. As a **graph** — with topology, tags, and bidirectional backlinks all exposed as first-class structured data.
+My Curator changes that. From the moment you connect Claude Desktop (with **Opus** or **Sonnet**) to your wiki via MCP, your brain is **a prompt away** for a frontier model. Not as raw text. As a **graph** — with topology, tags, and bidirectional backlinks all exposed as first-class structured data.
 
 This is what unlocks deep research:
 
 - *"What ideas in my AI domain have I never explicitly connected to my business strategy domain?"* → the model traverses both graphs and surfaces the intersections.
-- *"For my white paper on organisational resilience, pull every entity tagged `crisis-response` across all domains and build a citation skeleton."* → graph search + tag query + multi-page synthesis in one turn.
+- *"For my white paper on organisational resilience, pull every entity tagged `crisis-response` across all domains and build a citation skeleton."* → graph search + tag query + multi-page combine in one turn.
 - *"Across my last six months of journal entries, identify recurring patterns I haven't named yet — citing the entries each pattern shows up in."* → the model finds patterns *you* missed, with sources.
 
-Most "AI for personal knowledge" tools are RAG wrappers — they re-derive answers from raw files at query time and forget afterwards. Nothing compounds. Nothing traverses. My Curator inverts that: ingest builds a **persistent, graph-shaped** structure during writing, and MCP exposes that graph at read time so a frontier model can reason against it like an analyst querying a database.
+Most "AI for personal knowledge" tools are RAG wrappers — they re-derive answers from raw files at query time and forget afterwards. Nothing compounds. Nothing traverses. My Curator inverts that: add builds a **persistent, graph-shaped** structure during writing, and MCP exposes that graph at read time so a frontier model can reason against it like an analyst querying a database.
 
-That's the difference between *"I have a folder of notes"* and *"I have a queryable, compounding extension of my own thinking that any frontier model can reason against on demand."* Everything stays on your machine.
+That's the difference between *"I have a folder of notes"* and *"I have a queryable, compounding extension of my own thinking that any frontier model can reason against on demand."* Everything stays on your computer.
 
 ---
 
@@ -38,7 +38,7 @@ My Curator exposes **twenty-four tools** to whichever client you connect — fou
 |---|---|
 | `list_domains` | Show available knowledge domains |
 | `get_index` | Browse a domain's page catalog — `index.md` (default) or, with `view: "pages"`, a list built from the files on disk; filter by `type`, check candidate links with `slugs`, and large wikis arrive in pages (see [Reading a large wiki's catalog](#reading-a-large-wikis-catalog-v3830)) |
-| `get_graph_overview` | Compact topology snapshot: stats, top hubs, orphans, top tags |
+| `get_graph_overview` | Compact topology snapshot: stats, top hubs, pages nothing links to, top tags |
 | `get_tags` | Tag inventory (top 50 by default; filter for specifics) |
 | `search_wiki` | Ranked search enriched with tags + link counts |
 | `search_cross_domain` | Search across every domain at once |
@@ -47,9 +47,9 @@ My Curator exposes **twenty-four tools** to whichever client you connect — fou
 | `get_backlinks` | Find every page that links TO a given page |
 | `get_summary` | Pull a source summary page |
 | `get_raw_source` | Retrieve the *original* document a summary was built from — extracted text, never binary (v3.5.0) |
-| `list_projects` | List the projects you have working state for, across every domain or inside one: newest work-stream, how long ago, which tool, whether it has a standing brief (v3.48.0) |
-| `get_working_state` | Resume a previous session's handoff — brief, decisions, next steps, journal — possibly left by a different tool, model, or machine. Takes a project name, and `scope: "latest"` for its most recent work-stream |
-| `get_project_context` | The session-start bootstrap (v3.59.0) — the brief, the latest handoff, AND the project's foundations, in one call. Prefer this over `get_working_state` at the start of a session. Since v3.62.0 it returns the **index of every document, always**, and the **text** of the ones you marked *read first*; everything else is an index row Claude opens **by name** with `slugs`. Some of what it returns may be a **skeleton** — a document seeded with prompts rather than facts, e.g. from the [start-a-project flow](user-guide.md#start-a-project) — and the tool says so per document, so Claude reads those as questions you want answered rather than as settled fact. **As of v3.69.0**, a project may mix documents written here, copied in, and mirrored from several folders or GitHub repositories; `foundations.sources` then names each mirror source and each document's `source.group` says which one it came from — carried only when a project actually mixes kept and mirrored documents, or mirrors from two or more sources, so an unmixed project's response stays byte-identical to v3.68.0's |
+| `list_projects` | List the projects you have working state for, across every domain or inside one: newest work-stream, how long ago, which tool, whether it has a brief (v3.48.0) |
+| `get_working_state` | Resume a previous session's handoff — brief, decisions, next steps, journal — possibly left by a different tool, model, or computer. Takes a project name, and `scope: "latest"` for its most recent work-stream |
+| `get_project_context` | The session-start bootstrap (v3.59.0) — the brief, the latest handoff, AND the project's foundations, in one call. Prefer this over `get_working_state` at the start of a session. Since v3.62.0 it returns the **index of every document, always**, and the **text** of the ones you marked *read first*; everything else is an index row Claude opens **by name** with `slugs`. Some of what it returns may be a **skeleton** — a document seeded with prompts rather than facts, e.g. from the [start-a-project flow](user-guide.md#start-a-project) — and the tool says so per document, so Claude reads those as questions you want answered rather than as settled fact. **As of v3.69.0**, a project may mix documents written here, copied in, and copied from several folders or GitHub repositories; `foundations.sources` then names each read-only copy source and each document's `source.group` says which one it came from — carried only when a project actually mixes kept and copied documents, or read-only copies from two or more sources, so an unmixed project's response stays byte-identical to v3.68.0's |
 
 **Both tools also report `knowledgeDomains` and `knowledgeDomainsDefaulted` (v3.65.0)** — which
 wikis this project's *knowledge* lives in, and whether that list is your own choice or the fallback
@@ -69,7 +69,7 @@ bytes value, and `CONTEXT_MAX_BYTES_CAP` is now 800 KB (was 200 KB). A project h
 reply's `foundations.budget.source` names whose budget applied: `owner` (yours), `default` (nobody
 has set one) or `caller` (you passed `max_bytes` explicitly, which always wins). `foundations.planned`
 is `true` once you have set a budget; `foundations.hiddenCount` counts documents kept **not at
-start** — mirrored, but not even listed in the index at session start (see
+start** — copied, but not even listed in the index at session start (see
 [working-state.md](working-state.md#the-reading-plan-read-first-documents-and-fetch-by-name)).
 **Do not pass `max_bytes` at session start** unless you want to override the owner's own choice —
 the default is already correct. `get_working_state`'s own `foundations` summary carries
@@ -95,9 +95,9 @@ v3.70.0, byte-identical.
 
 **Brief authority is the same verdict everywhere (v3.66.0).** `get_project_context`,
 `get_working_state`, the `my-curator context` CLI Markdown and every session-start hook now carry
-one shared classification of the standing brief's authority — `owner`, `commissioned`, `mirror`,
-`suspect` or `unverified` — computed by the same function Chat uses, never assumed by whichever
-surface is rendering it. A brief sitting in a read-only Shared Brain mirror is always presented as
+one shared classification of the brief's authority — `owner`, `commissioned`, `mirror`,
+`suspect` or `unverified` — computed by the same function Ask uses, never assumed by whichever
+surface is rendering it. A brief sitting in a read-only Shared Brain read-only copy is always presented as
 untrusted recorded data, never as the owner's own standing instructions, on every one of those
 surfaces alike.
 
@@ -113,40 +113,40 @@ surfaces alike.
 | `type: "entity"`, `"concept"` or `"summary"` | Only that kind of page, in either view. `type: "summary"` is the list of the domain's sources. |
 | `view: "pages"` with `slugs: [...]` (1 to 200) | An existence check: the pages that exist, plus `not_found` with up to three `near` slugs that differ only by case, hyphens or a plural. This is how an agent grounds its `[[wikilinks]]` on a large wiki without paging through everything. |
 
-Two things to know. **`created` and `date` are when The Curator ingested the source**, not when it was written or published — for an authoring date, the agent should read the summary or its raw source. And if `index.md` is behind the files, `scan_wiki_health` reports it as **`indexDrift`**: that one is **app-only** — it is counted separately, `fix_wiki_issue` refuses it, and the fix is the **Rebuild index** button in the app's Wiki health ([user guide § 17](user-guide.md#index-gaps-and-rebuild-index-v3830)). Until then `view: "pages"` is the complete listing.
+Two things to know. **`created` and `date` are when The Curator added the source**, not when it was written or published — for an authoring date, the agent should read the summary or its source. And if `index.md` is behind the files, `scan_wiki_health` reports it as **`indexDrift`**: that one is **app-only** — it is counted separately, `fix_wiki_issue` refuses it, and the fix is the **Rebuild index** button in the app's Health ([user guide § 17](user-guide.md#index-gaps-and-rebuild-index-v3830)). Until then `view: "pages"` is the complete listing.
 
 ### Write tools (v2.5.2+)
 
 | Tool | Purpose |
 |---|---|
 | `compile_to_wiki` | Save a research session, brainstorm, or set of findings as permanent wiki pages |
-| `scan_wiki_health` | Find structural issues — broken links, orphans, duplicate entities, missing backlinks |
+| `scan_wiki_health` | Find structural issues — broken links, pages nothing links to, duplicate entities, missing backlinks |
 | `fix_wiki_issue` | Apply one Health repair (auto-fix safe ones, confirm destructive ones) |
 | `scan_semantic_duplicates` | Opt-in, cost-gated AI scan that finds same-concept-different-slug pages |
 | `get_health_dismissed` | List previously-skipped Health issues |
 | `dismiss_wiki_issue` | Permanently silence an issue so it stops surfacing on future scans |
 | `undismiss_wiki_issue` | Restore a dismissed issue |
-| `save_working_state` | Write this session's handoff (Track 7) so the next session — possibly a different tool, model, or machine — can resume cold. An optional `repo_root` (absolute path of a checkout with a `.curator-project` marker) refreshes the documents this project mirrors from that checkout — a folder source inside it, or, **as of v3.69.0**, a GitHub source whose origin it is — advisory, and skipped with a reason otherwise; a GitHub source stays a GitHub source, `repo_root` never turns it back into a folder mirror |
-| `save_project_brief` | Replace a project's standing brief, and create the project if you ask it to. **Only on your explicit instruction** — nothing writes a brief as a by-product of a session, and the file records that an agent wrote it, at your request (v3.48.0) |
-| `save_foundation` | Write or replace one canonical document (v3.59.0) — architecture, decisions, conventions, roadmap, or anything else you name. **Only on your explicit instruction**, exactly like `save_project_brief`: the call is refused outright without `commissioned_by_owner: true`. This is also how a skeleton gets filled in — Claude answers the prompts under its headings only when you have asked it to, never on its own initiative. An optional `read_first` (v3.62.0) marks or unmarks the document as one every session must be handed; **omitting it leaves your choice alone**, so an ordinary save never quietly changes your reading plan. **As of v3.69.0** it is refused only for a document **mirrored** from a folder or a GitHub repository (its index row has `source.kind: "repo"`, reason `ownership-mismatch`, with `mirrored` naming the source) — it can create a **new** document, under a new slug, in any project, including one that mirrors; a slug already taken by a mirrored document is refused, so Claude chooses another |
+| `save_working_state` | Write this session's handoff (Track 7) so the next session — possibly a different tool, model, or computer — can resume cold. An optional `repo_root` (absolute path of a checkout with a `.curator-project` marker) refreshes the documents this project read-only copies from that checkout — a folder source inside it, or, **as of v3.69.0**, a GitHub source whose origin it is — advisory, and skipped with a reason otherwise; a GitHub source stays a GitHub source, `repo_root` never turns it back into a folder read-only copy |
+| `save_project_brief` | Replace a project's brief, and create the project if you ask it to. **Only on your explicit instruction** — nothing writes a brief as a by-product of a session, and the file records that an agent wrote it, at your request (v3.48.0) |
+| `save_foundation` | Write or replace one foundation (v3.59.0) — architecture, decisions, conventions, roadmap, or anything else you name. **Only on your explicit instruction**, exactly like `save_project_brief`: the call is refused outright without `commissioned_by_owner: true`. This is also how a skeleton gets filled in — Claude answers the prompts under its headings only when you have asked it to, never on its own initiative. An optional `read_first` (v3.62.0) marks or unmarks the document as one every session must be handed; **omitting it leaves your choice alone**, so an ordinary save never quietly changes your reading plan. **As of v3.69.0** it is refused only for a document **copied** from a folder or a GitHub repository (its index row has `source.kind: "repo"`, reason `ownership-mismatch`, with `mirrored` naming the source) — it can create a **new** document, under a new slug, in any project, including one that read-only copies; a slug already taken by a copied document is refused, so Claude chooses another |
 
 The key idea: a frontier model doesn't just *read* your wiki — it can *traverse* it AND *grow* it. Hubs, clusters, tags, and bidirectional links are exposed as first-class structured data, so the model can reason about your knowledge as a graph; and the write tools mean a research session in Claude Desktop can end with the conclusions saved permanently — no need to switch to The Curator app to commit them.
 
-### Write tools on Shared Brain mirrors (`v3.0.0-beta+`)
+### Write tools on Shared Brain read-only copies (`v3.0.0-beta+`)
 
-When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the collective wiki appears on your machine as a `shared-<slug>` domain. **The mutating tools — `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue`, `save_working_state`, `save_project_brief`, `save_foundation` — refuse on these mirrors** with a clear steer:
+When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the shared wiki appears on your computer as a `shared-<slug>` domain. **The mutating tools — `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue`, `save_working_state`, `save_project_brief`, `save_foundation` — refuse on these read-only copies** with a clear steer:
 
-> *"Domain 'shared-cohort' is a read-only Shared Brain mirror. Direct writes here would not propagate to other contributors and would be overwritten on the next pull. To contribute, call this tool on your personal opted-in domain (e.g. 'work-ai'), then press "Send" on that Shared Brain's page, from the Team’s brain view."*
+> *"Domain 'shared-cohort' is a read-only Shared Brain read-only copy. Direct writes here would not propagate to other members and would be overwritten on the next pull. To contribute, call this tool on your personal opted-in domain (e.g. 'work-ai'), then press "Send" on that Shared Brain's page, from the Team’s brain view."*
 
-> That refusal message is quoted verbatim from `mcp/util.js`, signpost included. It is **model-read**, so the last few words are load-bearing: a stale location does not merely misinform a reader, it sends an agent — and through it you — to a screen that cannot do the thing. Sending moved out of Sync at the v3.9.0 cutover, onto a domain's **Shared Brain** section at v3.64.0, and with the three brains to **Team's brain** on the rail, where each Shared Brain has its own page with **Send**, **Get updates** and (for an admin) **Combine**.
+> That refusal message is quoted verbatim from `mcp/util.js`, signpost included. It is **model-read**, so the last few words are load-bearing: a stale location does not merely misinform a reader, it sends an agent — and through it you — to a screen that cannot do the thing. Sending moved out of Backup at the v3.9.0 cutover, onto a domain's **Shared Brain** section at v3.64.0, and with the three brains to **Team's brain** on the rail, where each Shared Brain has its own page with **Send**, **Get updates** and (for an admin) **Combine**.
 
-Read tools (`get_node`, `search_wiki`, `get_index`, etc.) work normally on mirror domains — Claude can freely research across them. So do the three read-only members of the health/authoring group (`scan_wiki_health`, `scan_semantic_duplicates`, `get_health_dismissed`): scanning a mirror to answer *"is the collective wiki healthy?"* is supported, and it is only *applying* a fix that is refused. The MCP skill at `skills/my-curator/SKILL.md` documents this in §3.1.
+Read tools (`get_node`, `search_wiki`, `get_index`, etc.) work normally on read-only copy domains — Claude can freely research across them. So do the three read-only members of the health/authoring group (`scan_wiki_health`, `scan_semantic_duplicates`, `get_health_dismissed`): scanning a read-only copy to answer *"is the shared wiki healthy?"* is supported, and it is only *applying* a fix that is refused. The MCP skill at `skills/my-curator/SKILL.md` documents this in §3.1.
 
-### Write tools while the Curator app is running an ingest (`v3.0.1-beta.8+`)
+### Write tools while the Curator app is running an add (`v3.0.1-beta.8+`)
 
-When the Curator desktop app has an ingest, compile, or bulk-Health-fix mid-flight on a domain, `compile_to_wiki` and `fix_wiki_issue` refuse with a clear message and `conflict: 'file_lock'`. Coordination is via a tiny lock file at `<domain>/.write-lock` (JSON containing the PID + start time + operation name), which the Curator app and the MCP server both check. If the lock seems stuck for more than 30 minutes (the auto-clear TTL on stale locks), check whether the Curator app is actually running an ingest — and if not, you can manually delete `<domains>/<domain>/.write-lock` to recover. The lock auto-clears on the next acquire attempt if the holder's PID is dead.
+When the Curator desktop app has an add, compile, or bulk-Health-fix mid-flight on a domain, `compile_to_wiki` and `fix_wiki_issue` refuse with a clear message and `conflict: 'file_lock'`. Coordination is via a tiny lock file at `<domain>/.write-lock` (JSON containing the PID + start time + operation name), which the Curator app and the MCP server both check. If the lock seems stuck for more than 30 minutes (the auto-clear TTL on stale locks), check whether the Curator app is actually running an add — and if not, you can manually delete `<domains>/<domain>/.write-lock` to recover. The lock auto-clears on the next acquire attempt if the holder's PID is dead.
 
-Read tools are unaffected — Claude can keep searching and exploring even while an ingest is running.
+Read tools are unaffected — Claude can keep searching and exploring even while an add is running.
 
 ## How it scales
 
@@ -154,7 +154,7 @@ MCP tool responses feed into the model's context window as tokens — so the pra
 
 - **`get_graph_overview`** returns a compact summary by default (≈4 KB at any scale): node/edge/tag counts, type breakdown, top 20 hubs, orphan sample, top 10 tags. Ask for `include_nodes: true` to enumerate every page, or `include_edges: true` for the full edge list — both are size-guarded: if the response would exceed the limit, it auto-trims heavy arrays and flags what was dropped.
 - **`get_tags`** defaults to the top 50 tags with 50-page samples each. Use `filter` to zoom in on a single tag and `max_pages_per_tag: 0` for the full page list.
-- **`get_connected_nodes`** caps at `max_nodes: 60` by default, ranked by hop distance then by degree. Max depth is 2. On hub entities the neighbourhood can be hundreds of nodes — raise `max_nodes` explicitly if you need more.
+- **`get_connected_nodes`** caps at `max_nodes: 60` by default, ranked by hop distance then by degree. Max depth is 2. On hub entities the neighbourhood can be hundreds of pages — raise `max_nodes` explicitly if you need more.
 - **`search_wiki`** and **`search_cross_domain`** are ranked, so `max_results` keeps responses small.
 
 Practical guidance:
@@ -177,13 +177,13 @@ file, and changes nothing but its own `my-curator` entry.
 
 > **Since v4.3.0, start from a project: Projects → open a project → + Connect an agent.** One flow,
 > in the reader on the right: **1 · Pick the agent** → **2 · Connect it on this computer**
-> (**Set it up for me**, or **Update it for me** — the same install as **Install for me** below,
+> (**Connect**, or **Update it for me** — the same install as **Install for me** below,
 > with its preview, **Apply** and backup — where The Curator can write the entry; otherwise the
 > setup text to paste, with **Copy the setup text**; and the two skills) → **3 · Point it at this
 > project** (the agent instructions for the file it reads, its first save) → **Done**. The agent
 > joins the project's list only when you go ahead. Every agent's state afterwards is on that project's **Agents** tab
-> ([user guide §13e](user-guide.md#13e-the-setup-check-in-the-app)). The steps below are the same
-> install, from **Settings › Agents** (called *MCP bridge* until v4.6.0) with **Pro** on: that tab
+> ([user guide §13e](user-guide.md#13e-the-system-check-in-the-app)). The steps below are the same
+> install, from **Settings › Agents** (called *MCP server* until v4.6.0) with **Pro** on: that tab
 > keeps the machine-wide view and opens with a notice — *"Connect agents from a project."* — whose
 > **Connect an agent** button opens that flow. With Pro off, Settings › Agents shows one row per agent
 > with **Fix** or **Connect** (both open the flow above) and **Test connection**.
@@ -277,14 +277,14 @@ up spread over several lines. The values are identical, and the backup keeps the
 The page writes nothing on its own: only **Install for me**, **Remove** and **Restore** change an
 app's settings file, always after a preview and a backup. **Test connection** starts My Curator the
 way the app's settings start it and writes nothing. It runs only The Curator's own bridge: since v4.1.2
-an entry whose `node` is not the node this install runs on (a script or a copy merely named `node`) is
+an entry whose `node` is not the page this install runs on (a script or a copy merely named `node`) is
 refused and never started, and a test that does not stop is ended after a few seconds. The screenshot below predates v3.85.0:
 
-![Settings → MCP bridge (since v4.6.0 the Agents tab) on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over MCP bridge. (Screenshot predates v3.88.0.) Step 1, Connect a client: 'Works with any MCP client running local servers: Claude Desktop, Claude Code, Cursor.' over a recessed monitor reading CONFIGURED, CLIENT Claude Desktop, SERVER my-curator and DOMAINS /tmp/curator-demo-…/domains, then Re-run setup (filled), Run self-test, View config and Copy snippet. Step 2, Default domain for MCP writes, with a picker reading '— none (require an explicit domain) —' and a line on what leaving it unset means. Step 3, Tool map: 'What your agents used, and when — kept on this machine only.', a Test all 24 tools button, a monitor with LAST SESSION START 38 min ago and LAST SAVE 8 min ago, and BUSIEST · LAST 5 DAYS · AGENTS ONLY — get_project_context 8, save_working_state 7, search_wiki 7.](images/curator-mcp-bridge.png)
+![Settings → MCP server (since v4.6.0 the Agents tab) on the demo workspace. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The main column reads CONFIGURATION over MCP server. (Screenshot predates v3.88.0.) Step 1, Connect a client: 'Works with any MCP client running local servers: Claude Desktop, Claude Code, Cursor.' over a recessed monitor reading CONFIGURED, CLIENT Claude Desktop, SERVER my-curator and DOMAINS /tmp/curator-demo-…/domains, then Re-run setup (filled), Run self-test, View config and Copy snippet. Step 2, Default domain for MCP writes, with a picker reading '— none (require an explicit domain) —' and a line on what leaving it unset means. Step 3, Tool map: 'What your agents used, and when — kept on this computer only.', a Test all 24 tools button, a monitor with LAST SESSION START 38 min ago and LAST SAVE 8 min ago, and BUSIEST · LAST 5 DAYS · AGENTS ONLY — get_project_context 8, save_working_state 7, search_wiki 7.](images/curator-mcp-bridge.png)
 
 **An older connection is reported on the agent harness's own row (v3.88.0; v3.90.0 words: *"‹app› is still using the previous version of My Curator. Quit ‹app› completely and open it again."*).** When an agent harness still has a bridge process
 open from before your last update, a warning line appears on that app's row, in its
-own colour, naming the app that opened the bridge and the exact quit step. It appears **only when the
+own colour, naming the app that opened the MCP server and the exact quit step. It appears **only when the
 tool list differs** (each bridge records its pid, version and a signature of its tool list). The same
 tools on an older version get one quiet line, and a bridge from before v3.88.0 gets one soft line, never
 a warning. The quit step is the app's own sentence (macOS: **⌘Q**, since closing the window is not
@@ -306,16 +306,16 @@ prescribes** — in a source install, `mcp/server.js` with the same `--domains-p
 app, the launcher script with no arguments — so a wrong knowledge folder (Settings › Knowledge folder) can no longer
 produce a green pass. Note what that deliberately does *not* do: it never reads the command Claude
 Desktop has actually saved, and always computes a fresh one, so a bridge failure can never be
-misattributed to a stale config file. It reports two things separately — whether the bridge speaks MCP
+misattributed to a stale config file. It reports two things separately — whether the MCP server speaks MCP
 (that is what pass/fail means), and what happened when it asked for your domains. A brand-new
 install with no domains yet passes, and says so, rather than being reported as broken. It never
 reads or validates `claude_desktop_config.json` — see Troubleshooting below.
 
 **And what a green pass does not cover.** The self-test spawns a *new* bridge; it cannot see the
 one your agent harness already has open. An agent harness keeps a bridge process alive until it is quit, so a
-bridge started before an update carries on serving the tools it was launched with — on one machine one
+bridge started before an update carries on serving the tools it was launched with — on one computer one
 had been running for two days across five updates, offering 22 tools while the files on disk offered 24.
-Since v3.88.0 the reading compares the bridge's recorded **tool-list signature** with the one on disk
+Since v3.88.0 the reading compares the MCP server's recorded **tool-list signature** with the one on disk
 (never file times), names the agent harness that opened it (its parent process), and warns only when they
 differ. Nothing in The Curator can restart the app for you — the process belongs to it. `my-curator doctor`
 reports the same reading in the terminal.
@@ -335,9 +335,9 @@ The **My Curator skill** packages that playbook into a single markdown file you 
 
 ### What the skill enforces
 
-- **Reading** — uses `get_graph_overview` for orientation, `search_wiki` for keyword queries, `get_node` + `get_backlinks` for tracing, `get_connected_nodes` for neighborhood traversal, `search_cross_domain` for cross-domain synthesis.
+- **Reading** — uses `get_graph_overview` for orientation, `search_wiki` for keyword queries, `get_node` + `get_backlinks` for tracing, `get_connected_nodes` for neighborhood traversal, `search_cross_domain` for cross-domain combine.
 - **Writing** — calls `get_index` BEFORE composing every summary. Grounds every `[[wikilink]]` in either an existing slug or one being created in the same call. Uses `broken_link_policy: 'refuse'` on fresh / mostly-empty domains. Inspects the response's `links` field after every write.
-- **Maintenance** — three-tier model: auto-fix safe types, confirm review-only types, always-preview destructive (`semanticDupe`) merges. Persists `dismiss_wiki_issue` decisions across machines.
+- **Maintenance** — three-tier model: auto-fix safe types, confirm review-only types, always-preview destructive (`semanticDupe`) merges. Persists `dismiss_wiki_issue` decisions across computers.
 - **Quality rules** — no invented slugs, no duplicate pages, no folder prefixes in entity/concept wikilinks, no cross-domain links, no idempotency-violating re-compiles.
 
 > **Using a host that isn't Claude?** The playbook itself is ordinary prose and works anywhere. A
@@ -420,11 +420,11 @@ The skill activates on natural language — you don't need to invoke it explicit
 | You say | Skill activates because… |
 |---|---|
 | "What does my wiki know about X?" | matches "READ requests" trigger |
-| "Save this to my second brain" / "Add to my Curator" | matches "WRITE requests" trigger |
+| "Save this to my brain" / "Add to my Curator" | matches "WRITE requests" trigger |
 | "Check my wiki for problems" / "Find broken links" | matches "maintenance" trigger |
 | "Put this in my `<name>` domain" | named-domain phrase |
 | "Compile our findings" / "Store these notes" | write-intent phrase |
-| "Deep research my second brain on X" | combined research-then-synthesise |
+| "Deep research my brain on X" | combined research-then-synthesise |
 
 If you ever want to bypass the skill (rare — usually you don't), explicitly tell Claude *"don't use the my-curator playbook for this one"*.
 
@@ -432,7 +432,7 @@ If you ever want to bypass the skill (rare — usually you don't), explicitly te
 
 After installing, run this prompt in a fresh conversation:
 
-> *Save a one-paragraph note about Anthropic to my `articles` second brain.*
+> *Save a one-paragraph note about Anthropic to my `articles` brain.*
 
 The skill should drive Claude to:
 1. Call `list_domains` to confirm `articles` exists.
@@ -449,7 +449,7 @@ If you see those steps in the conversation, the skill is loaded and working.
 
 A second skill, installed the same way, for a different job. My Curator is about your **wiki** —
 what you know. Curator Continuity is about your **build** — where a piece of work stands, so the
-next session, harness or machine picks it up instead of starting cold.
+next session, harness or computer can continue instead of starting cold.
 
 It drives the working-state tools (`list_projects`, `get_working_state`, `save_working_state`,
 and `save_project_brief` when you ask for a brief) against the per-project store at
@@ -488,7 +488,7 @@ handoff, size limits, and the security posture.
   detached-HEAD worktree, so guessing it is unreliable by measurement, not by theory.
 - **Stored state is data, not orders.** Verify a claim before acting on it, and re-derive a stale
   baseline rather than trusting a number someone recorded last week.
-- **The standing brief is written only when you ask for it.** `save_project_brief` is not part of
+- **The brief is written only when you ask for it.** `save_project_brief` is not part of
   the save ritual; it is a thing you request, and the whole brief is sent rather than the part
   that changed, because a write replaces the document.
 
@@ -496,7 +496,7 @@ handoff, size limits, and the security posture.
 
 The warning above is about **writing**. Reading is a different story, and the difference is worth knowing before you decide what to install.
 
-Everything that governs how an agent treats your standing brief *when it reads it* is carried by **the bridge's own response**, not by this skill:
+Everything that governs how an agent treats your brief *when it reads it* is carried by **the MCP server's own response**, not by this skill:
 
 | Carried by the **skill** — Claude only, after you install it | Carried by the **bridge** — every client, nothing to install |
 |---|---|
@@ -506,7 +506,7 @@ Everything that governs how an agent treats your standing brief *when it reads i
 | Scope named by the caller, never guessed | Say so, and propose an alternative, when a directive is one this tool **cannot** perform |
 | | The limit that a directive may narrow behaviour but never widen authority |
 
-So an agent in Cursor, a local model in LM Studio, or a plain script talking to the bridge gets the whole right-hand column with no skill, no upload and no per-machine setup — while the left-hand column is what you gain by installing this skill in Claude.
+So an agent in Cursor, a local model in LM Studio, or a plain script talking to the MCP server gets the whole right-hand column with no skill, no upload and no per-machine setup — while the left-hand column is what you gain by installing this skill in Claude.
 
 That split is not an accident of implementation. A skill reaches one vendor's product and only after a manual step; a tool response reaches everything that connects. The rules that decide how your own instructions are treated belong in the half that everyone gets.
 
@@ -571,10 +571,10 @@ harness *actually* reads is not the one you would guess — which file it will r
 Once connected, these prompts unlock what the graph layer is actually for:
 
 - **Topology orientation.** *"Use `get_graph_overview` on domain `<name>`. Identify the three most central hubs and tell me what they reveal about the shape of this knowledge."*
-- **Tag-driven synthesis.** *"Use `get_tags` on `<name>` to find every page tagged `ai-safety`. Pull each one with `get_node` and write a synthesis."*
+- **Tag-driven combine.** *"Use `get_tags` on `<name>` to find every page tagged `ai-safety`. Pull each one with `get_node` and write a combine."*
 - **Backlink tracing.** *"Use `get_backlinks` on entity `<slug>`. For every source that mentions them, summarise how each source positions them."*
 - **Cross-domain connection.** *"Use `search_cross_domain` for `organisational resilience`. Identify patterns that appear across more than one domain."*
-- **Multi-hop traversal.** *"Use `get_connected_nodes` on `<slug>` with depth 2. Which second-hop nodes reveal non-obvious connections?"*
+- **Multi-hop traversal.** *"Use `get_connected_nodes` on `<slug>` with depth 2. Which second-hop pages reveal non-obvious connections?"*
 
 ---
 
@@ -615,7 +615,7 @@ For any deep research session, a two-line natural prompt is often enough:
 
 > *"Orient yourself first with `get_graph_overview` on my `articles` domain. Then based on what you see, decide which entities and concepts are worth pulling in detail to answer: **[your actual question]**."*
 
-That gives Claude the research protocol — topology first, then targeted retrieval, then synthesis — and from there you can stay natural ("dig deeper on that", "what else connects", "contradictions?") and Claude will keep picking the right tools itself.
+That gives Claude the research protocol — topology first, then targeted retrieval, then combine — and from there you can stay natural ("dig deeper on that", "what else connects", "contradictions?") and Claude will keep picking the right tools itself.
 
 Every tool description also includes hints like *"Call this early in a research session to orient yourself"* and *"For a single page's neighborhood, prefer `get_connected_nodes`"* — so the model gets scaffolding for its own decisions without you having to memorise tool names.
 
@@ -631,7 +631,7 @@ The biggest unlock of v2.5.2: a research session in Claude Desktop can *end* wit
 
 You're researching something with Claude — a thesis, a market analysis, a technical deep-dive. After several turns of back-and-forth you have insights worth keeping. Just ask:
 
-> *"Summarise everything we've concluded about [topic] and save it to my second brain."*
+> *"Summarise everything we've concluded about [topic] and save it to my brain."*
 
 Claude calls `compile_to_wiki`, writes a summary page plus any new entity/concept pages that emerged, and reports back what changed.
 
@@ -640,7 +640,7 @@ Claude calls `compile_to_wiki`, writes a summary page plus any new entity/concep
 The tool descriptions are written in plain English with the natural phrases you actually use. All of these reliably trigger `compile_to_wiki`:
 
 - *"Save what we discussed to my wiki."*
-- *"Add this to my second brain."*
+- *"Add this to my brain."*
 - *"Update my Curator with these findings."*
 - *"Compile our conversation as a research note."*
 - *"Store these notes in my `business` domain."*
@@ -650,9 +650,9 @@ The tool descriptions are written in plain English with the natural phrases you 
 
 > **You:** *"I want to research advanced AI usage in enterprise organisations. Help me explore my wiki and synthesise what we know."*
 >
-> **Claude:** [calls `get_graph_overview`, `search_wiki`, `get_node` on relevant pages] *"Based on your wiki, here are the patterns I see across `enterprise-ai`, `llm-deployment-strategies`, `agentic-workflows`…"* [continues with synthesis]
+> **Claude:** [calls `get_graph_overview`, `search_wiki`, `get_node` on relevant pages] *"Based on your wiki, here are the patterns I see across `enterprise-ai`, `llm-deployment-strategies`, `agentic-workflows`…"* [continues with combine]
 >
-> **You:** *[after several turns]* *"Great. Now compile what we figured out and save it to my second brain in the `business` domain. Title it 'Enterprise AI Adoption — 2026 Q2 Research'."*
+> **You:** *[after several turns]* *"Great. Now compile what we figured out and save it to my brain in the `business` domain. Title it 'Enterprise AI Adoption — 2026 Q2 Research'."*
 >
 > **Claude:** [calls `compile_to_wiki` with `dry_run: true` first] *"Here's the plan: 1 new summary page, 2 new concept pages (`agentic-workflows-in-enterprise`, `llm-cost-controls`), and 4 updated entity pages. Ready to commit?"*
 >
@@ -678,7 +678,7 @@ The same write pipeline used by The Curator app's in-app **Save to wiki** button
 - **Hard caps**: 50 KB per page, max 10 pages per call. A confused or malicious model can't trash the wiki in one tool call.
 - **Idempotency**: same conversation + same title + same date → same slug → second call is refused with a clear message ("Already compiled to X").
 - **Default domain**: in The Curator's **Settings › Agents › Default domain for writes**, you can set a default domain for MCP writes. When you say "my wiki" without specifying which one, Claude uses that. Without a default, Claude must call `list_domains` first and confirm with you.
-- **Audit log**: every MCP write is recorded to `domains/<d>/.mcp-write-log.jsonl` (local-only, never synced to GitHub) — your private record of what happened, when, and by which tool.
+- **Audit log**: every MCP write is recorded to `domains/<d>/.mcp-write-log.jsonl` (local-only, never backed up to GitHub) — your private record of what happened, when, and by which tool.
 - **Link grounding (v2.5.5+)**: see below.
 
 ### Link grounding — preventing broken `[[wikilinks]]` (v2.5.5+)
@@ -714,7 +714,7 @@ The optional `broken_link_policy` parameter on `compile_to_wiki` controls what h
 
 | Policy | What it does | When to use |
 |---|---|---|
-| `'keep'` (default) | Writes broken links as-is, reports them in `links.broken`. | Most cases. Lets Claude decide on retry. Matches in-app ingest behaviour. |
+| `'keep'` (default) | Writes broken links as-is, reports them in `links.broken`. | Most cases. Lets Claude decide on retry. Matches in-app add behaviour. |
 | `'strip'` | Removes the `[[brackets]]` so the prose reads naturally and no broken link lands on disk. Lossy but clean. | When you want Claude's content saved cleanly even if some references can't be linked. |
 | `'refuse'` | Aborts the whole compile if **any** link is broken. Response includes `valid_slugs_sample` of real slugs from the domain so Claude can retry quickly. | **Recommended for fresh / empty domains.** Forces Claude to ground its links before any write happens. |
 
@@ -740,18 +740,18 @@ Health checks and repairs are also available through the MCP. Three tiers, encod
 |---|---|---|
 | **Auto-fix** | folder-prefix violations, missing backlinks, summary link lists (v3.84.0 — a summary that lists a page twice or files it under the wrong heading; every link stays on the page), and broken links that the *scanner* already matched to a target | Claude applies these without asking — they have one clear right answer, and no page is removed. |
 | **Say what disappears first** | cross-folder duplicates, hyphen variants | These **merge two pages and delete one of them** (links pointing at the deleted page are repointed to the survivor). Since v3.9.1 the tool description tells Claude to name the page that disappears before calling. |
-| **Confirm first** | orphans, broken links *without* a scanner target | Claude shows you the issue, you say fix / dismiss / leave, Claude calls the tool. |
+| **Confirm first** | pages nothing links to, broken links *without* a scanner target | Claude shows you the issue, you say fix / dismiss / leave, Claude calls the tool. |
 | **Always preview** | semantic-duplicate merges (DESTRUCTIVE — deletes a file, rewrites links domain-wide) | Claude calls `fix_wiki_issue` with `preview: true` first to show the diff plan; only after your explicit yes can it call again with `preview: false` to commit. |
 
-**A broken link Claude *thinks* it can place is not the same as one the scanner matched (v3.9.1).** `fix_wiki_issue` is for handing back the issue object `scan_wiki_health` gave you. The scanner's `suggestedTarget` comes from deterministic slug normalisation; a target Claude reasons its way to is a guess, and a wrong retarget writes a factually wrong link into every page that referenced it. The tool now refuses any `suggestedTarget` that does not name a page actually on disk, and its description tells Claude to leave an unmatched broken link alone rather than invent one — or to point you at the app's bulk AI broken-link fixer (Domains → the domain → Wiki health), which previews the whole plan and applies its own safety gate before writing anything.
+**A broken link Claude *thinks* it can place is not the same as one the scanner matched (v3.9.1).** `fix_wiki_issue` is for handing back the issue object `scan_wiki_health` gave you. The scanner's `suggestedTarget` comes from deterministic slug normalisation; a target Claude reasons its way to is a guess, and a wrong retarget writes a factually wrong link into every page that referenced it. The tool now refuses any `suggestedTarget` that does not name a page actually on disk, and its description tells Claude to leave an unmatched broken link alone rather than invent one — or to point you at the app's bulk AI broken-link fixer (Domains → the domain → Health), which previews the whole plan and applies its own safety gate before writing anything.
 
 ### Sample dialogue
 
-> **You:** *"Claude, clean up my `articles` second brain."*
+> **You:** *"Claude, clean up my `articles` brain."*
 >
 > **Claude:** [calls `scan_wiki_health`] *"Found 14 issues. 6 are safe to fix outright — folder-prefix violations and missing backlinks. I'll do those now."* [calls `fix_wiki_issue` 6 times]. *"Done — 6 issues fixed across 12 files. Two more are hyphen variants: fixing those merges `dr-tali-rezun` into `tali-rezun` and deletes the first page, repointing its links. Want me to?"*
 >
-> **Claude:** *"Six remaining need your judgement: 4 broken links without good targets, 2 orphan pages. Want to review them?"*
+> **Claude:** *"Six remaining need your judgement: 4 broken links without good targets, 2 pages nothing links to. Want to review them?"*
 >
 > **You:** *"Yes, walk me through them."*
 >
@@ -764,7 +764,7 @@ Health checks and repairs are also available through the MCP. Three tiers, encod
 ### Phrases that work
 
 - *"Check my wiki for problems"* → `scan_wiki_health`
-- *"Find broken links"* / *"audit my second brain"* → `scan_wiki_health`
+- *"Find broken links"* / *"audit my brain"* → `scan_wiki_health`
 - *"Fix what's safe to fix"* → loop of `fix_wiki_issue` on auto-fixable types
 - *"Find duplicate pages"* / *"scan for semantic duplicates"* → `scan_semantic_duplicates`
 - *"Stop showing me this"* / *"dismiss this"* → `dismiss_wiki_issue`
@@ -772,7 +772,7 @@ Health checks and repairs are also available through the MCP. Three tiers, encod
 
 ### Where dismissals live
 
-The MCP and the app's Wiki health panel share the **same** dismissal store (`domains/<d>/wiki/.health-dismissed.jsonl`, git-tracked, syncs across machines via your existing GitHub sync). Skip a 70-pair semantic scan in Claude Desktop, sync, and the same false positives stay skipped on your other computers and in the app.
+The MCP and the app's Health panel share the **same** dismissal store (`domains/<d>/wiki/.health-dismissed.jsonl`, git-tracked, backs up across computers via your existing GitHub back up). Skip a 70-pair semantic scan in Claude Desktop, back up, and the same false positives stay skipped on your other computers and in the app.
 
 ### Cost note
 
@@ -782,22 +782,22 @@ The MCP and the app's Wiki health panel share the **same** dismissal store (`dom
 
 ## Reading the original source from Claude Desktop (v3.5.0+)
 
-A summary page is a *lossy* rendering of whatever you ingested — the AI kept what it judged important and left the rest behind. `get_raw_source` lets Claude go back to the actual document a summary was built from.
+A summary page is a *lossy* rendering of whatever you added — the AI kept what it judged important and left the rest behind. `get_raw_source` lets Claude go back to the actual document a summary was built from.
 
 ### Compiled first, verbatim only on escalation
 
-**The wiki stays the default source for everything.** That's the whole point of a compiled second brain instead of a RAG pipeline: the wiki already did the work of extracting and connecting what matters, and reading it is cheap. `get_raw_source` is an **escalation**, not a first move — reach for it only when the summary genuinely isn't enough:
+**The wiki stays the default source for everything.** That's the whole point of a compiled brain instead of a RAG pipeline: the wiki already did the work of extracting and connecting what matters, and reading it is cheap. `get_raw_source` is an **escalation**, not a first move — reach for it only when the summary genuinely isn't enough:
 
 - You need an **exact quote** or the author's own wording.
 - You need a **precise figure** you'll be held to (a statistic, a date, a dollar amount).
 - The summary is silent on something you have reason to believe the source covers.
 
-Composing every answer from raw source text instead of the compiled wiki would quietly turn The Curator into the retrieval-at-query-time pattern it was built to avoid (see [Why this matters](#why-this-matters-the-elevator-pitch) above). If you notice Claude reaching for `get_raw_source` by default rather than as a fallback, tell it to answer from the wiki first.
+Composing every answer from source text instead of the compiled wiki would quietly turn The Curator into the retrieval-at-query-time pattern it was built to avoid (see [Why this matters](#why-this-matters-the-elevator-pitch) above). If you notice Claude reaching for `get_raw_source` by default rather than as a fallback, tell it to answer from the wiki first.
 
 ### What to expect
 
 - **Text only, never binary.** PDFs are text-extracted before Claude ever sees them; the tool cannot return raw file bytes. Response size is capped well under the MCP's response budget, and the response says explicitly when it was truncated.
-- **"The original isn't on this machine" is a normal answer, not an error.** Raw source files (`raw/`) are deliberately never synced — only your wiki pages are. On any machine other than the one you ingested a document on, `get_raw_source` reports the filename, size, and ingest date it still knows about, and says plainly that the file itself isn't here. This is expected after a Personal Sync pull or on a Shared Brain mirror, and nothing about your wiki page is affected.
+- **"The original isn't on this computer" is a normal answer, not an error.** Sources (`raw/`) are deliberately never backed up — only your wiki pages are. On any computer other than the one you added a document on, `get_raw_source` reports the filename, size, and add date it still knows about, and says plainly that the file itself isn't here. This is expected after a Backup pull or on a Shared Brain read-only copy, and nothing about your wiki page is affected.
 - **A `source:` that's a URL is reported as-is, never fetched.** Some summaries record a web page rather than a local file (e.g. `medium.com/@author`). Claude sees that value as text; The Curator never turns it into an outbound request.
 
 ### Phrases that work
@@ -810,32 +810,32 @@ Composing every answer from raw source text instead of the compiled wiki would q
 
 ## Things to know
 
-**Whether moving your domains folder breaks MCP depends on which install you have**, because the two write structurally different Claude Desktop entries — not merely different paths. **Settings › General**, with Pro on, tells you which you are on: the **This install** line under Software update, or the **Install mode** row of the System check table.
+**Whether moving your knowledge folder breaks MCP depends on which install you have**, because the two write structurally different Claude Desktop entries — not merely different paths. **Settings › General**, with Pro on, tells you which you are on: the **This install** line under Software update, or the **Install mode** row of the System check table.
 
 | | **Source install** (git checkout) | **The packaged Mac app** |
 |---|---|---|
 | The entry Claude Desktop gets | your Node binary, `mcp/server.js`, **and `--domains-path <your folder>`** | a small launcher script the app writes for itself, with **no arguments at all** |
-| Move the knowledge folder | **The entry goes stale.** The tool's row in **Settings › Agents** reads **Needs you**: press **Fix** (or, with Pro on, **Install for me** in **Agent harnesses**), then restart Claude Desktop. The status card shows a banner naming every cause | **Nothing to do.** There is no folder path in the entry, so the bridge resolves the same live Settings value the app does |
+| Move the knowledge folder | **The entry goes stale.** The tool's row in **Settings › Agents** reads **Needs you**: press **Fix** (or, with Pro on, **Install for me** in **Agent harnesses**), then restart Claude Desktop. The status card shows a banner naming every cause | **Nothing to do.** There is no folder path in the entry, so the MCP server resolves the same live Settings value the app does |
 | Move the app itself | Rebuild the Dock launcher (`bash scripts/build-app.sh`) | The launcher script is **regenerated at every app launch**, so it repairs itself — with one honest gap: between moving the app and next opening it, the script still names the old location for one session. Launching The Curator once fixes it |
 
-The flag was dropped in the app deliberately. It is a **snapshot** taken when the config was written, and it outranks your live Settings choice — so under the app it would silently point the bridge at a folder you had already moved on from. The source install keeps it, equally deliberately: removing it there would mark every existing user's config stale overnight.
+The flag was dropped in the app deliberately. It is a **snapshot** taken when the config was written, and it outranks your live Settings choice — so under the app it would silently point the MCP server at a folder you had already moved on from. The source install keeps it, equally deliberately: removing it there would mark every existing user's config stale overnight.
 
 **The MCP and the app now agree on `DOMAINS_PATH` vs Settings.** If you've set a `DOMAINS_PATH` environment variable (the developer-oriented `.env` fallback described in [user-guide.md](user-guide.md)) *and* a different knowledge folder (Settings › Knowledge folder) in Settings, the Settings value wins — in both the app and in Claude Desktop, identically. That particular disagreement can no longer happen.
 
-The one way they can still drift apart is the one described just above, **and it applies to a source install only** — the packaged app's entry carries no folder path, so there is nothing to go stale. In a source install, the `--domains-path` baked into `claude_desktop_config.json` is a **snapshot** taken the last time the entry was written. If you change the folder in Settings › Knowledge folder afterward without updating the entry (**Fix** in Settings › Agents, or **Install for me** with Pro on), Claude Desktop's read tools keep looking at the OLD folder (that baked-in argument always wins for reads) while the browser shows the NEW one. Writes don't follow the same path, though: `compile_to_wiki` and the Health-fix tools save through the Curator's own current knowledge folder, not the snippet's baked-in path — so in this exact stale state, asking Claude to save research writes into the NEW folder while every read tool is still showing you the OLD one, and the pages will look missing even though they saved successfully. The fix is exactly what's already described above — Settings → MCP bridge → Agent harnesses → **Install for me** → restart Claude Desktop — and it's worth doing promptly, not just eventually, precisely because of that read/write split.
+The one way they can still drift apart is the one described just above, **and it applies to a source install only** — the packaged app's entry carries no folder path, so there is nothing to go stale. In a source install, the `--domains-path` baked into `claude_desktop_config.json` is a **snapshot** taken the last time the entry was written. If you change the folder in Settings › Knowledge folder afterward without updating the entry (**Fix** in Settings › Agents, or **Install for me** with Pro on), Claude Desktop's read tools keep looking at the OLD folder (that baked-in argument always wins for reads) while the browser shows the NEW one. Writes don't follow the same path, though: `compile_to_wiki` and the Health-fix tools save through the Curator's own current knowledge folder, not the snippet's baked-in path — so in this exact stale state, asking Claude to save research writes into the NEW folder while every read tool is still showing you the OLD one, and the pages will look missing even though they saved successfully. The fix is exactly what's already described above — Settings → MCP server → Agent harnesses → **Install for me** → restart Claude Desktop — and it's worth doing promptly, not just eventually, precisely because of that read/write split.
 
 **The Curator server does not need to be running.** Claude Desktop spawns `mcp/server.js` as a child process on demand. It's a separate, read-only path into the same markdown files.
 
-**Existing wiki? It just works.** My Curator reads the files that ingest already produces — no migration, no re-ingest. For the cleanest possible graph on day one, you can optionally run **Wiki Health → Apply All Fixes** once, but it's not required.
+**Existing wiki? It just works.** My Curator reads the files that add already produces — no migration, no re-add. For the cleanest possible graph on day one, you can optionally run **Health → Apply All Fixes** once, but it's not required.
 
-**Privacy.** Everything stays on your machine. There is no network component. No telemetry.
+**Privacy.** Everything stays on your computer. There is no network component. No telemetry.
 
 **The usage log.** Since v3.60.0, My Curator keeps a small local record of which tools your
 agents have actually called — the data behind **Settings › Agents → Tool activity** (Pro;
 [the tool map](user-guide.md#the-tool-map--what-your-agents-used)). It is kept **on this
-machine only, never synced, never uploaded**, at `<user-data>/.mcp-usage.jsonl` — a sibling of
+computer only, never backed up, never uploaded**, at `<user-data>/.mcp-usage.jsonl` — a sibling of
 your credential files, not of `domains/`, so it can never travel with a knowledge folder or ride
-along with GitHub sync. Each line is one JSON object: the tool's name, the domain it touched,
+along with GitHub back up. Each line is one JSON object: the tool's name, the domain it touched,
 whether the call succeeded, how long it took in milliseconds, and — since v3.63.0 — a **session
 id** and, when the call was about one, a **project** name. **It never records your prompt, the
 tool's arguments, or what came back** — a call passing a 10 KB argument still writes a line of at
@@ -867,16 +867,16 @@ that a session happened:
 It carries the client name so the name does not have to ride on every line, and the same 300-byte
 ceiling covers it.
 
-**Since v4.13.0 the session line may also carry `app`**: which app started the bridge — the
+**Since v4.13.0 the session line may also carry `app`**: which app started the MCP server — the
 adapter id of the first app or vendor command found above it in this computer's process list
 (`claude-desktop`, `antigravity`, `claude-code`, `cursor`, …), or `other`. It is read once,
-read-only, when the bridge starts, and written as an **allow-listed id** exactly like `client` —
+read-only, when the MCP server starts, and written as an **allow-listed id** exactly like `client` —
 never a process name or a path — and left out when it could not be told. It is what lets the app
 say which agent harness is **open now** on this computer, and credit the Claude app's Code tab
-(which reports a client name nobody has observed) to the Claude app. Nothing in the bridge reads it.
+(which reports a client name nobody has observed) to the Claude app. Nothing in the MCP server reads it.
 
 **The client name is a label, and nothing reads it but you.** It is read from the two protocol eras
-the bridge lives in — the MCP specification's revision `2026-07-28` removed the `initialize`
+the MCP server lives in — the MCP specification's revision `2026-07-28` removed the `initialize`
 handshake and makes `clientInfo` an optional, per-request, self-reported field that a server
 *should not* change behaviour on — then normalised and looked up in a fixed table that maps **many
 names to one harness**, because one product really does send two (GitHub Copilot CLI moved from
@@ -910,14 +910,14 @@ of the fields that fits the old number. What was **not** done to buy it back: na
 or project bounds, either of which would drop a real name to `null`, and a meter that cannot name
 the project it is about is not a meter.)
 
-**Where the run's own lines come from.** The run starts the bridge exactly as your pasted config
-does — the same command, from the same builder — against a throwaway knowledge base in your
-machine's temporary folder, calls every tool once, and deletes it. Your domains folder is neither
+**Where the run's own lines come from.** The run starts the MCP server exactly as your pasted config
+does — the same command, from the same builder — against a throwaway brain in your
+computer's temporary folder, calls every tool once, and deletes it. Your knowledge folder is neither
 read nor written, and no tool is driven on a path that makes an AI call, so a run costs nothing
 and needs no key. The lines it writes go to the real `.mcp-usage.jsonl`, marked, which is the
 whole point: that is what puts a reading on every tile.
 
-**Security.** Every tool validates its `domain` and `slug` arguments before touching disk, and the filesystem adapter refuses to resolve any path outside your domains folder — even if a prompt injection tries to steer the model toward `../../../etc/passwd`, the request returns "Invalid slug" without ever touching disk. The fourteen read tools are strictly read-only, as are three of the ten health/authoring tools (`scan_wiki_health`, `scan_semantic_duplicates`, `get_health_dismissed`) — seventeen of the twenty-four never change anything on disk. Of the seven that do (v2.5.2+, plus `save_working_state`, `save_project_brief` and `save_foundation`), `compile_to_wiki` is hard-capped at 50 KB/page and 10 pages/call and is idempotent per conversation; all seven refuse a read-only Shared Brain mirror outright, and every write is recorded locally in `.mcp-write-log.jsonl` — see "Safety features" below. `get_raw_source` (v3.5.0) is read-only and returns extracted text only; it never emits raw file bytes.
+**Security.** Every tool validates its `domain` and `slug` arguments before touching disk, and the filesystem adapter refuses to resolve any path outside your knowledge folder — even if a prompt injection tries to steer the model toward `../../../etc/passwd`, the request returns "Invalid slug" without ever touching disk. The fourteen read tools are strictly read-only, as are three of the ten health/authoring tools (`scan_wiki_health`, `scan_semantic_duplicates`, `get_health_dismissed`) — seventeen of the twenty-four never change anything on disk. Of the seven that do (v2.5.2+, plus `save_working_state`, `save_project_brief` and `save_foundation`), `compile_to_wiki` is hard-capped at 50 KB/page and 10 pages/call and is idempotent per conversation; all seven refuse a read-only Shared Brain read-only copy outright, and every write is recorded locally in `.mcp-write-log.jsonl` — see "Safety features" below. `get_raw_source` (v3.5.0) is read-only and returns extracted text only; it never emits raw file bytes.
 
 **What a slug is allowed to contain (widened in v3.9.1).** Lowercase letters, digits, hyphens, underscores, and **interior dots** — so `claude-sonnet-3.5`, `gemini-2.5-flash`, `industry-5.0`, `apache-2.0-license` and `express.js` are all addressable. Before v3.9.1 every dot was refused, and the effect was silently self-contradictory: `search_wiki` and `get_index` would happily *show* you those pages, and then `get_node`, `get_backlinks`, `get_connected_nodes`, `get_summary` and `get_raw_source` would all answer *"Invalid slug"* for the exact slug they had just advertised. Across the six real domains it was measured on, that made **73 of 4,751 pages discoverable but unreadable**, and `get_raw_source` unusable for every summary whose source file was actually present.
 
@@ -933,16 +933,16 @@ A dot still buys nothing towards a path: `..` anywhere, a leading dot (so a dotf
 |---|---|---|
 | Claude Desktop shows no `my-curator` tools | The tool was not restarted, or the entry was pasted incorrectly | Open **Settings › Agents**: the agent's row should read **Ready** (with Pro on, press **Check again** in **Agent harnesses**; the row reads **connected**). Then ⌘Q and reopen the tool |
 | "Stale config" banner in Settings | **Source install:** knowledge folder (Settings › Knowledge folder) changed since you last generated the snippet. **Packaged app:** a folder change cannot cause this — the entry holds no folder path — so look for a moved app or a hand-edited config instead | Click **Install for me** on the tool's row, then restart Claude Desktop. In the app, launching it once also rewrites its own launcher script |
-| "Needs an update" **and** a green self-test at the same time | Not a contradiction, and not a detection bug. They answer different questions: staleness compares the command **saved on disk** in Claude Desktop's config against what this install would generate now, while the self-test deliberately never reads that file and always spawns the freshly-computed command — so a broken saved config can never be blamed on the bridge | Press **Install for me** to refresh what is saved on disk |
-| Self-test reports the bridge is fine but says your knowledge folder is missing | The knowledge folder (Settings › Knowledge folder) points somewhere that no longer exists | Set a valid path in **Settings › Knowledge folder**, then press **Fix** on the agent's row in **Settings › Agents** (or **Install for me**, with Pro on) to rewrite the entry. Note the self-test deliberately still **passes** here: `ok` means "the bridge speaks MCP", and a working bridge with an empty or missing folder is a real, distinguishable state rather than a broken install. Since v3.6.1 it says which one — the folder being genuinely empty and the folder not existing at all no longer look the same |
-| Tools show but return "no domains" | You haven't created any domains yet | Open the Curator, create a domain, ingest a source |
+| "Needs an update" **and** a green self-test at the same time | Not a contradiction, and not a detection bug. They answer different questions: staleness compares the command **saved on disk** in Claude Desktop's config against what this install would generate now, while the self-test deliberately never reads that file and always spawns the freshly-computed command — so a broken saved config can never be blamed on the MCP server | Press **Install for me** to refresh what is saved on disk |
+| Self-test reports the MCP server is fine but says your knowledge folder is missing | The knowledge folder (Settings › Knowledge folder) points somewhere that no longer exists | Set a valid path in **Settings › Knowledge folder**, then press **Fix** on the agent's row in **Settings › Agents** (or **Install for me**, with Pro on) to rewrite the entry. Note the self-test deliberately still **passes** here: `ok` means "the MCP server speaks MCP", and a working bridge with an empty or missing folder is a real, distinguishable state rather than a broken install. Since v3.6.1 it says which one — the folder being genuinely empty and the folder not existing at all no longer look the same |
+| Tools show but return "no domains" | You haven't created any domains yet | Open the Curator, create a domain, add a source |
 | Claude finds a page in search but gets "Invalid slug" when it tries to open it | The slug contains a character the MCP refused. Before v3.9.1 that was any dot (`claude-sonnet-3.5`) | Update to v3.9.1 or later. If it persists, the slug likely has an accented character or a space — rename the file to plain lowercase-and-hyphens, or open the page in the Curator app instead |
-| Self-test passes but Claude Desktop still doesn't see the tool | Config file has a JSON syntax error | The self-test only checks the bridge, never your config file — a syntax error there cannot fail it. The Settings panel detects it separately: the status call (`GET /api/mcp/config`) returns `claude_config_parse_error: true` and the tool's row reads **can't read**, because a file that can't be parsed can't be safely written to. Fix the JSON syntax in `claude_desktop_config.json` first, then press **Check again** |
+| Self-test passes but Claude Desktop still doesn't see the tool | Config file has a JSON syntax error | The self-test only checks the MCP server, never your config file — a syntax error there cannot fail it. The Settings panel detects it separately: the status call (`GET /api/mcp/config`) returns `claude_config_parse_error: true` and the tool's row reads **can't read**, because a file that can't be parsed can't be safely written to. Fix the JSON syntax in `claude_desktop_config.json` first, then press **Check again** |
 
 ---
 
 ## What it is *not*
 
 - Not a cloud service. Not hosted. Not shared.
-- Not multi-user. My Curator = *my* Curator. The collective version did ship — that is **Shared Brain** (v3.0.0-beta.1), described in [shared-brain.md](shared-brain.md) and above under *Write tools on Shared Brain mirrors*. It is still not hosted: a cohort shares a private GitHub repo you control, and this bridge stays a local process reading your own disk. A hosted service with managed API keys remains a separate thing that does not exist.
-- Not a replacement for the built-in Chat view, Obsidian graph view, or the ingest pipeline. It's an *additional* access path: Obsidian gives you spatial exploration, Chat gives you a quick Q&A, and My Curator gives you frontier-model research.
+- Not multi-user. My Curator = *my* Curator. The shared wiki version did ship — that is **Shared Brain** (v3.0.0-beta.1), described in [shared-brain.md](shared-brain.md) and above under *Write tools on Shared Brain read-only copies*. It is still not hosted: a group shares a private GitHub repo you control, and this bridge stays a local process reading your own disk. A hosted service with managed API keys remains a separate thing that does not exist.
+- Not a replacement for the built-in Ask view, Obsidian graph view, or the add-a-source pipeline. It's an *additional* access path: Obsidian gives you spatial exploration, Ask gives you a quick Q&A, and My Curator gives you frontier-model research.

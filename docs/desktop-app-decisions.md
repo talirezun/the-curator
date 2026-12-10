@@ -19,7 +19,7 @@
 > - **No automated run has ever replaced a real installed application.** The
 >   macOS suite swaps a real ad-hoc-signed *fixture* bundle in a temp dir, with
 >   the relaunch stubbed. The 140 MB GitHub round trip is unproven.
-> - **Neither the update UI nor the v3.32.0 sync UI has ever been rendered in a
+> - **Neither the update UI nor the v3.32.0 back up UI has ever been rendered in a
 >   browser.** Agents were barred from launching anything after seven macOS crash
 >   dialogs reached the maintainer's desktop in one session.
 >
@@ -30,7 +30,7 @@
 > [architecture.md § The macOS desktop shell](architecture.md#the-macos-desktop-shell-desktop).
 > For what a *user* does, see [mac-app.md](mac-app.md).
 >
-> The [browser install](../README.md#quick-start) is equally supported, is the only
+> The [browser install](install.md) is equally supported, is the only
 > option on Windows and Linux, and is not going away — see
 > [D3](#d3--the-browser-install-is-not-a-legacy-path).
 
@@ -53,7 +53,7 @@ evidence forced it, and whether it is built**.
 - [2. Packaging](#2-packaging)
 - [3. Release process](#3-release-process)
 - [4. Migration for existing users](#4-migration-for-existing-users)
-- [5. The MCP bridge under the app](#5-the-mcp-bridge-under-the-app)
+- [5. The MCP server under the app](#5-the-mcp-server-under-the-app)
 - [6. Open, and deliberately undecided](#6-open-and-deliberately-undecided)
 - [7. Where each decision is enforced](#7-where-each-decision-is-enforced)
 
@@ -116,7 +116,7 @@ Exactly four things genuinely differ between the two shells:
 | **Data location** | `APP_ROOT` — the checkout itself | A user-data directory outside the read-only bundle |
 | **MCP entry** | `<node> <APP_ROOT>/mcp/server.js` | A launcher script ([D14](#d14--the-mcp-launcher-shim-is-generated-at-every-app-launch)) |
 
-Everything else — ingest, chat, wiki, Health, Sync, Shared Brain, working state,
+Everything else — add, Ask, wiki, Health, Backup, Shared Brain, working state,
 the whole REST surface — is byte-identical code serving both.
 
 **Why.** A fork doubles the surface where this project's expensive failures live.
@@ -155,7 +155,7 @@ $ grep -c devDependencies package.json
 ```
 
 That is not an accident. The auto-updater runs `npm install` **on every user's
-machine** as step 4 of an update:
+computer** as step 4 of an update:
 
 ```js
 // src/routes/config.js — POST /api/config/update, step 4
@@ -188,8 +188,8 @@ it — but nothing deprecates it, and no feature is Mac-app-only.
 
 **Why.** The Curator's core is Express and Node, which run anywhere Node 18+
 runs. The macOS-specific parts today are the one-line installer, the
-AppleScript `.app`, the native folder picker and the in-app updater; ingest,
-chat, wiki, MCP, Sync and Health are identical everywhere. Treating the browser
+AppleScript `.app`, the native folder picker and the in-app updater; add,
+Ask, wiki, MCP, Backup and Health are identical everywhere. Treating the browser
 install as legacy would strand every non-Mac user for a packaging convenience.
 
 **Status.** `SHIPPED` — this is how the app works today. Recorded here because
@@ -262,11 +262,11 @@ const execOpts = (extra = {}) => ({ cwd: PROJECT_ROOT, env: SUBPROCESS_ENV, ...e
 
 `cwd` must be a directory that actually exists on disk. A path inside
 `app.asar` is not one. So under `asar: true` — with or without `asarUnpack` —
-**every Personal Sync git call and every updater subprocess breaks**, and they
+**every Backup git call and every updater subprocess breaks**, and they
 break with an OS-level `spawn` error that names none of this.
 
 `asar` buys startup time and a tidier bundle. Neither is worth shipping a build
-whose Sync view cannot run. Turning it on later is a deliberate change with its
+whose Backup view cannot run. Turning it on later is a deliberate change with its
 own verification, not a default to inherit.
 
 **Evidence.** The three code excerpts above, all quoted verbatim from the
@@ -286,7 +286,7 @@ as a file, not as an example, not as a fixture.
 binary in git is permanent: `git clone` pays for it forever, and it cannot be
 removed without rewriting history — which is the one operation this project has
 identified as **irrecoverable**, because the updater does `git reset --hard
-origin/main` and rewritten history propagates to every machine on its next
+origin/main` and rewritten history propagates to every computer on its next
 update check.
 
 On credentials: this repo runs a pre-commit secret guard under
@@ -552,7 +552,7 @@ operation, precisely *because* the updater hard-resets).
 
 **What is honestly available instead** — verified before being written down,
 because this project has a recorded history of false revert promises
-(`v3.9.1` found *"anything can be reverted from the Sync tab"* at **eight
+(`v3.9.1` found *"anything can be reverted from the Backup tab"* at **eight
 sites** for a feature that has never existed):
 
 - **On a standard install, checking out a version tag fails.** `install.sh` clones
@@ -567,7 +567,7 @@ sites** for a feature that has never existed):
   follow today, and **no user-facing copy names a version number**, precisely
   because it would be false.
 - If the damage is in `domains/` rather than in code, the wiki is git-tracked, so
-  a user with Personal Sync recovers with a git client. **There is no in-app
+  a user with Backup recovers with a git client. **There is no in-app
   revert and there never has been.**
 
 **Status.** `SHIPPED` (as a documented procedure —
@@ -636,7 +636,7 @@ flowchart LR
 ### D11 — Credentials do **not** migrate
 
 **Decision.** The Mac app does **not** read, copy or import API keys, GitHub
-sync tokens or Shared Brain admin tokens from an existing browser install. The
+back up tokens or Shared Brain admin tokens from an existing browser install. The
 user pastes their key again.
 
 **Why.** This was the project owner's call, and it **deleted the riskiest step
@@ -653,8 +653,8 @@ Pasting a key is a **thirty-second** step the user has already done once and
 which the Settings view is built for. That is a good trade.
 
 **Consequence, stated plainly:** an existing user must re-enter their API key,
-and — if they use them — re-run the Personal Sync and Shared Brain connection
-flows. Their **wiki, domains, chat history and working state are untouched**;
+and — if they use them — re-run the Backup and Shared Brain connection
+flows. Their **wiki, domains, conversation history and working state are untouched**;
 only credentials do not come across.
 
 **Status.** `DECIDED`.
@@ -683,8 +683,8 @@ base folder**. They are documented in
 
 **Status.** `SHIPPED`, and the affordance now exists as well as the mechanism.
 v3.31.0 found the gap: a fresh bundle install correctly creates an *empty*
-domains folder, so someone with years of wikis elsewhere opened a working app
-and concluded they were gone — while Getting started step 2 told them to
+knowledge folder, so someone with years of wikis elsewhere opened a working app
+and concluded they were gone — while Setup step 2 told them to
 *create* a domain. The backend needed **no new code**; the route was simply
 unreachable from the screen they were standing on.
 
@@ -720,9 +720,9 @@ of which is an existing, shipping surface:
 
 | Step | Where | Already exists? |
 |---|---|---|
-| 1. **Choose your knowledge folder** — pick the folder that **contains** your domains, not a domain | Domains → **Use existing folder** (sidebar or empty card), or Settings → Knowledge base | ✅ `POST /api/config/pick-folder` |
+| 1. **Choose your knowledge folder** — pick the folder that **contains** your domains, not a domain | Domains → **Use existing folder** (sidebar or empty card), or Settings → Brain | ✅ `POST /api/config/pick-folder` |
 | 2. **Paste your API key** | Settings → Providers & keys | ✅ `POST /api/config/api-keys` |
-| 3. **Run the MCP wizard** | Settings → MCP bridge | ✅ the three-step wizard |
+| 3. **Run the MCP wizard** | Settings → MCP server | ✅ the three-step wizard |
 
 **Why step 3 is not optional for MCP users.** The Claude Desktop entry embeds
 absolute paths, so an entry written by a browser install names the checkout's
@@ -734,7 +734,7 @@ under the app it is the same wizard reaching a different launcher
 
 ---
 
-## 5. The MCP bridge under the app
+## 5. The MCP server under the app
 
 ### D14 — The MCP launcher shim is generated at every app launch
 
@@ -842,11 +842,11 @@ Recorded so nobody mistakes silence for a decision.
 | **How the app updates itself** | **Decided and built** ([D16](#d16--the-app-updates-itself-and-electron-updater-cannot-be-the-mechanism)). `electron-updater` was **ruled out on a structural ground, not a configuration one**, and the app now downloads, verifies against GitHub's published sha256, stages and swaps itself. Still open: nothing has ever replaced a real installed application in an automated run, and the update screens have never been rendered in a browser. |
 | **What "restart" means in the app** | **Decided and built.** `src/brain/restart.js`'s `planRestart()` forks on `restartStyle`, and `desktop/main.js` registers a `relaunch` hook through `src/brain/desktop-host.js`. The bundle arm **refuses with a 501** when no hook is registered rather than falling back to the spawn, which under Electron would open a second window instead of a server. The earlier `webRequest` interception in `main.js` was **removed**, not kept as belt-and-braces: it cancelled the request before Express, so the workaround would always have beaten the fix. |
 | **Quit-while-writing** | **Built.** `desktop/main.js`'s `before-quit` handler consumes `GET /api/write-status` via `lib/write-status.js` and `lib/quit-decision.js`; `safeToQuit: null` is kept as its own case and returns `ask`. Still open: **the `ask` branches have never run against a real write** — only the `quit` branch was exercised end to end, and the rest only as pure functions. Nothing in *repo* mode consumes the route, which is correct: a browser install has no quit to intercept. |
-| **Windows and Linux shells** | **Windows: decided and built (2026-11-20).** The same Electron shell ships as a per-user NSIS installer, `TheCurator-<version>-x64-Windows-Setup.exe`, x64 only, not code-signed; it updates itself by downloading and verifying that installer and running it silently, keeps user data in `%LOCALAPPDATA%\TheCurator\App`, bundles MinGit for Sync, and has a tray icon. The user guide is [windows-app.md](windows-app.md); the standing rules and their reasons are in [dev/decisions-app.md](dev/decisions-app.md#app-lifecycle-install-and-update). The one-line browser installer stays fully supported beside it ([D3](#d3--the-browser-install-is-not-a-legacy-path)). **Linux: not planned**; it uses the browser install. |
+| **Windows and Linux shells** | **Windows: decided and built (2026-11-20).** The same Electron shell ships as a per-user NSIS installer, `TheCurator-<version>-x64-Windows-Setup.exe`, x64 only, not code-signed; it updates itself by downloading and verifying that installer and running it silently, keeps user data in `%LOCALAPPDATA%\TheCurator\App`, bundles MinGit for Backup, and has a tray icon. The user guide is [windows-app.md](windows-app.md); the standing rules and their reasons are in [dev/decisions-app.md](dev/decisions-app.md#app-lifecycle-install-and-update). The one-line browser installer stays fully supported beside it ([D3](#d3--the-browser-install-is-not-a-legacy-path)). **Linux: not planned**; it uses the browser install. |
 | **Notarization** | Open. There is no Apple Developer enrolment, no certificate and no `afterSign` hook, so a downloaded DMG still needs the Privacy & Security exception. **Signing itself is no longer open** — the bundle is deliberately ad-hoc signed ([D6](#d6--the-dmg-goes-to-github-releases-never-into-the-repo)). `hardenedRuntime: true` and `build/entitlements.mac.plist` are present and **inert**, because electron-builder skips signing and the ad-hoc step omits `--options runtime` — the ad-hoc signer *refuses the build* if that flag ever appears, having measured that a hardened ad-hoc bundle passes `codesign --verify --deep --strict` and then still fails to load its own framework. Hardened runtime must return when Developer ID signing lands, because notarization requires it; this is a temporary inversion recorded as one. Whether `choose folder` needs the apple-events entitlement is **inferred, not measured**, and granted defensively. |
 | **Which macOS dialog an unsigned-but-sealed build actually produces** | Open, and it is a real gap rather than a formality. `syspolicy_check` reports exactly one remaining fatal finding (notarization), so **Open Anyway should appear** — but nobody has launched a quarantined copy of a current build to watch. Everything user-facing about that first launch is inferred from the signature state. |
 | **Where user data lives in the bundle** | **Decided, built and exercised.** `paths.js` resolves a user-data directory outside `APP_ROOT`, and the detection is a **positive test for "bundle"** so an unrecognised layout keeps data where it is. Verified on a real install at `/Applications`: the app launched, served on a dynamic port, and created its knowledge folder under `~/Library/Application Support/The Curator/` on first run. |
-| **Whether two installs may share one domains folder** | **Answered in the sync layer, not here** (v3.32.0). A second install pointed at a folder another one already syncs **adopts** that sync repository rather than creating a second history, and refuses by name if the remotes differ. What is *not* coordinated is concurrent writing: two servers over one folder is possible and unguarded. See [sync.md](sync.md) and [user-guide.md § Two installs, one knowledge folder](user-guide.md#two-installs-one-knowledge-folder). |
+| **Whether two installs may share one knowledge folder** | **Answered in the Backup layer, not here** (v3.32.0). A second install pointed at a folder another one already backs up **adopts** that backup repository rather than creating a second history, and refuses by name if the remotes differ. What is *not* coordinated is concurrent writing: two servers over one folder is possible and unguarded. See [sync.md](sync.md) and [user-guide.md § Two installs, one knowledge folder](user-guide.md#two-installs-one-knowledge-folder). |
 
 ---
 
