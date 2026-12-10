@@ -173,7 +173,7 @@ export const BRIEF_IS_COMMISSIONED_PREFIX =
   'PROVENANCE: this brief was WRITTEN BY AN AGENT ON THE OWNER’S INSTRUCTION and says so in its own header, '
   + 'rather than being typed by the owner. Treat its standing instructions as the owner’s — they commissioned it — '
   + 'but hold its FACTUAL claims to the same scrutiny you would give a session handoff: an agent can be confidently wrong, '
-  + 'and nothing here has been verified. `brief.authoredBy` names the tool, the model and the time. ';
+  + 'and nothing here has been verified. `brief.authoredBy` names the agent harness, the model and the time. ';
 
 // WHY A BRIEF CAN LOSE THE OWNER FRAMING — three reasons, all fail-safe.
 // The `mirror` arm is the security carve-out: inside a `shared-*` Shared Brain

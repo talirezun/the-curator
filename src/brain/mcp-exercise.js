@@ -212,7 +212,7 @@ export const EXERCISE_PLAN = [
       domain: c.domain,
       title: 'Curator tool self-test',
       summary_content:
-        '## Key Takeaways\n- The bridge answered every tool once.\n\n'
+        '## Key Takeaways\n- The MCP server answered every tool once.\n\n'
         + '## Entities Mentioned\n- [[alpha]]\n\n'
         + '## Notes\nWritten by the app\'s own tool self-test into a throwaway copy.\n',
       additional_pages: [{
@@ -430,8 +430,8 @@ export async function exerciseAllTools(opts = {}) {
       // THE SAME OUTCOME /self-test GIVES on a machine with no usable node:
       // the launch failed, and that is the answer rather than 24 timeouts.
       fatal = spawnError
-        ? `The bridge could not be started: ${spawnError.message}`
-        : 'The bridge did not answer the MCP handshake.';
+        ? `The MCP server could not be started: ${spawnError.message}`
+        : 'The MCP server did not answer the MCP handshake.';
     } else {
       child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })}\n`);
       const ctx = { domain: EXERCISE_DOMAIN, domainsDir: domainsRoot };
@@ -451,7 +451,7 @@ export async function exerciseAllTools(opts = {}) {
           continue;
         }
         if (frame?.__writeError) {
-          results.push({ tool: step.tool, ok: false, refused: false, ms, note: `the bridge closed its input (${frame.__writeError})` });
+          results.push({ tool: step.tool, ok: false, refused: false, ms, note: `the MCP server closed its input (${frame.__writeError})` });
           continue;
         }
         if (frame?.error) {

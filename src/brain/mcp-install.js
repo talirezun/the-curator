@@ -891,7 +891,7 @@ export function planTool(id, action, ctx) {
     return [{ id, label, file: null, display: null, action: 'none', refused: { reason: 'platform_unsupported', message: `One-click install for ${label} is not available on Windows in this version. Copy the entry in by hand.` } }];
   }
   if (!home) {
-    return [{ id, label, file: null, display: null, action: 'none', refused: { reason: 'no_home', message: 'The Curator could not find your home folder, so it will not write any tool\'s settings.' } }];
+    return [{ id, label, file: null, display: null, action: 'none', refused: { reason: 'no_home', message: 'The Curator could not find your home folder, so it will not write any agent harness\'s settings.' } }];
   }
   let roots;
   let win;
@@ -934,7 +934,7 @@ export function planTool(id, action, ctx) {
     if (action === 'install') {
       if (!insp.mcp.ok) { items.push(refusedItem(base, insp.mcp.reason || 'no_entry', insp.mcp.message || 'No entry could be built.')); continue; }
       if (launcherState && launcherState.required && !launcherState.present) {
-        items.push(refusedItem(base, 'launcher_missing', `${launcherState.message || 'The launcher this tool would start is missing.'} Nothing was written.`));
+        items.push(refusedItem(base, 'launcher_missing', `${launcherState.message || 'The launcher this agent harness would start is missing.'} Nothing was written.`));
         continue;
       }
       const planned = insp.mcp.entry;

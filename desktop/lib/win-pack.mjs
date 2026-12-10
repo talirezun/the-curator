@@ -347,7 +347,7 @@ export function winAfterPack({
   }
   const fuses = config.electronFuses;
   if (fuses && fuses.runAsNode === false) {
-    problems.push('`electronFuses.runAsNode` is false: Claude Desktop starts the MCP bridge as ' +
+    problems.push('`electronFuses.runAsNode` is false: Claude Desktop starts the MCP server as ' +
       `${EXE_NAME} with ELECTRON_RUN_AS_NODE=1, which this fuse would silently disable`);
   }
 
@@ -427,14 +427,14 @@ export function winAfterSign({ appOutDir, repoRoot = repoRootFrom(DESKTOP_DIR), 
   if (wire && !runAsNodeEnabled(wire)) {
     problems.push(`the RunAsNode fuse is not enabled (wire v${wire.version}, state ` +
       `${JSON.stringify(String.fromCharCode(wire.states[FUSE_RUN_AS_NODE] ?? 63))}): ` +
-      'Claude Desktop could not start the MCP bridge');
+      'Claude Desktop could not start the MCP server');
   }
   if (!existsSync(path.join(appOutDir, 'resources', 'app', BUNDLE_MARKER_FILE))) {
     problems.push('the bundle marker is gone (afterPack wrote it)');
   }
   if (problems.length) throw refuse(`${EXE_NAME} does not say what it should`, problems);
   log(`  • exe version       ${info.strings.ProductVersion} (${EXE_NAME} matches the root package.json)`);
-  log('  • fuses             RunAsNode enabled (the MCP bridge can start)');
+  log('  • fuses             RunAsNode enabled (the MCP server can start)');
   return { version: expected, info, wire };
 }
 

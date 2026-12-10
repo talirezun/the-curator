@@ -100,7 +100,7 @@ function checkProvider() {
     const { provider, model } = getProviderInfo();
     const fb = getFallbackStatus?.();
     const fbNote = fb ? ` (currently using fallback model ${fb.usingModel})` : '';
-    return check('provider', 'AI provider key', 'ok',
+    return check('provider', 'API key', 'ok',
       `Configured: ${provider} · ${model}${fbNote}`);
   } catch (err) {
     if (hasAnyKeyConfigured()) {
@@ -109,9 +109,9 @@ function checkProvider() {
       // model and nothing selected in Settings). Surface its own message
       // verbatim rather than guessing at a cause we can't verify, and never
       // claim no key exists when one does.
-      return check('provider', 'AI provider key', 'warn', err.message);
+      return check('provider', 'API key', 'warn', err.message);
     }
-    return check('provider', 'AI provider key', 'warn',
+    return check('provider', 'API key', 'warn',
       'No API key configured. Add one in Settings to enable adding sources, Ask and AI Health.');
   }
 }

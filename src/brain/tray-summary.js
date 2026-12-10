@@ -622,8 +622,8 @@ export function computePulse(pairs, now = Date.now()) {
     byHarnessFloor: pairsTruncated > 0,
     byHarnessNote: pairsTruncated > 0
       ? `At least these counts: ${pairsTruncated} journal${pairsTruncated === 1 ? ' was' : 's were'} read only from `
-        + `the newest ${tailKb()} KB, so older saves — and a tool that only saved there — may be missing. `
-        + 'Dates are when a tool was last seen in what was read.'
+        + `the newest ${tailKb()} KB, so older saves — and an agent harness that only saved there — may be missing. `
+        + 'Dates are when an agent harness was last seen in what was read.'
       : null,
     events,
     eventsOutsideWindow,
@@ -1548,7 +1548,7 @@ export async function getTraySummary(opts = {}) {
       // v3.76.0 (F5): the unit is a saved COPY — a (work-stream, computer)
       // pair — which is what `rows` holds. "work-streams" over-counted: the
       // maintainer's 52 copies are 49 work-streams.
-      message: `Showing the ${shown.length} most recent of ${rowTotal} saved copies (a work-stream saved on two computers is two).`,
+      message: `Showing the ${shown.length} most recent of ${rowTotal} saved copies (a scope saved on two computers is two).`,
       shown: shown.length,
       total: rowTotal,
       // `pairTotal` counts every (scope, machine) pair the store SAW, including
@@ -1571,7 +1571,7 @@ export async function getTraySummary(opts = {}) {
       // proposing it in six words.
       // Named by the SAME label the group header uses, so a user reading the
       // notice and the header is reading one identity twice, not two.
-      message: `Two agent tools are writing ${c.projectLabel} · ${c.scope}.`,
+      message: `Two agent harnesses are writing ${c.projectLabel} · ${c.scope}.`,
       domain: c.domain, project: c.project, projectLabel: c.projectLabel,
       scope: c.scope, machine: c.machine, harnesses: c.harnesses,
     });
@@ -1579,7 +1579,7 @@ export async function getTraySummary(opts = {}) {
   if (collisions.length > MAX_LISTED_COLLISIONS) {
     warnings.push({
       code: 'harness-collisions-truncated',
-      message: `${collisions.length} work-streams have two agent tools writing them; ` +
+      message: `${collisions.length} scopes have two agent harnesses writing them; ` +
                `${MAX_LISTED_COLLISIONS} are listed.`,
       listed: MAX_LISTED_COLLISIONS, total: collisions.length,
     });

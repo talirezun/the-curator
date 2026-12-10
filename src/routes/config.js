@@ -1227,7 +1227,7 @@ router.post('/pick-folder', guardConcurrent('change the knowledge folder'), refu
  * the answer in that state.
  */
 const PICK_PATH_PROMPTS = Object.freeze({
-  foundations: 'Choose the folder that holds this project’s documents:',
+  foundations: 'Choose the folder that holds this project’s foundations:',
   generic: 'Choose a folder:',
 });
 

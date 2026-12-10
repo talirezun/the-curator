@@ -1466,7 +1466,7 @@ function projectOmissionNotes(ctx, journalEntries) {
     notes.push(`${f.staleCount} foundation(s) are STALE against the repository they are mirrored from — verify before relying on them.`);
   }
   if (Number.isInteger(f.unreachableCount) && f.unreachableCount > 0) {
-    notes.push(`${f.unreachableCount} canonical document(s) could not be checked against their repository from this machine.`);
+    notes.push(`${f.unreachableCount} canonical document(s) could not be checked against their repository from this computer.`);
   }
   const jTotal = ctx.journal && Number.isInteger(ctx.journal.total) ? ctx.journal.total : null;
   const jReturned = ctx.journal && Number.isInteger(ctx.journal.returned) ? ctx.journal.returned : 0;
@@ -1519,7 +1519,7 @@ export function renderProjectContextBlock(input) {
   if (ctx.current?.present === true) {
     const scope = ctx.scope || 'latest';
     const when = ctx.current.writtenAt || ctx.current.savedAt || 'time unknown';
-    parts.push('', `[Latest handoff — work-stream "${scope}", saved ${when}]`, ctx.current.text || '');
+    parts.push('', `[Latest handoff — scope "${scope}", saved ${when}]`, ctx.current.text || '');
   }
 
   if (journalEntries.length) {

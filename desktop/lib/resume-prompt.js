@@ -267,7 +267,7 @@ export function composeHandoffMarkdown(doc) {
     // empty rather than one that was never written.
     out.push('## Session handoff');
     out.push('');
-    out.push('No session handoff has been saved for this work-stream yet.');
+    out.push('No handoff has been saved here yet.');
     out.push('');
   }
 

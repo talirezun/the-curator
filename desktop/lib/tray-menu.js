@@ -226,7 +226,7 @@ export const MENU_HEADER_TYPE = 'header';
  *  that costs a line of a surface with no vertical space. The Active header's
  *  words live on the model (`HEADER_ACTIVE`), beside the rule that fills it. */
 export const HEADER_ROWS = 'Project context';
-export const HEADER_STREAMS = 'Other work-streams';
+export const HEADER_STREAMS = 'Other handoffs';
 
 /**
  * One image spec through the injected seam, or null.

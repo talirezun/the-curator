@@ -1120,7 +1120,7 @@ export async function inspectGitFile(repo, name, { git = gitRead, present = true
 export const REPO_CANDIDATE_MAX = 5;
 const REPO_WHY_TEXT = Object.freeze({
   'claude-code': 'Claude Code has opened this folder, and its .curator-project names this project.',
-  foundations: 'This project’s foundation documents were read from this folder, and its .curator-project names this project.',
+  foundations: 'This project’s foundations were read from this folder, and its .curator-project names this project.',
   'hook-log': 'A Curator hook started a session for this project in this folder.',
   'git-remote': 'Its git remote is the GitHub repository this project’s foundations mirror (it has no .curator-project for this project yet).',
   'same-origin': 'Its git remote is the same as this project’s folder’s (it has no .curator-project for this project yet).',
@@ -1691,7 +1691,7 @@ export function collectProjectSetup(o) {
       if (m?.bridge?.observation) lines.push(m.bridge.observation);
       if (m?.bridge?.badFile) reveal = m.bridge.badFile.file;
       if (a?.mcpConfig?.note) lines.push(a.mcpConfig.note);
-      evidence.push({ heading: 'MCP bridge', lines, ...(reveal ? { reveal } : {}) });
+      evidence.push({ heading: 'MCP server', lines, ...(reveal ? { reveal } : {}) });
     }
 
     // Skills

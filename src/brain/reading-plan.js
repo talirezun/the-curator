@@ -567,7 +567,7 @@ export async function suggestReadingPlan(domain, project, opts = {}) {
   const outRange = outputTokenRange(prompt.documentCount);
   const runsOn = describeRun({ job: READING_PLAN_JOB, inputChars, outputTokensLow: outRange.low, outputTokensHigh: outRange.high });
   if (runsOn.needsKey) {
-    return { ok: false, reason: 'needs-key', runsOn, message: 'Suggest with AI needs an AI provider key. Add one in Settings › AI model & keys; Suggest (free) works without one.' };
+    return { ok: false, reason: 'needs-key', runsOn, message: 'Suggest with AI needs an API key. Add one in Settings › AI model & keys; Suggest (free) works without one.' };
   }
   if (!prompt.documentCount) {
     // Nothing to plan: no call, no spend.

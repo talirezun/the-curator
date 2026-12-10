@@ -216,7 +216,7 @@ function launchNow() {
       required: true,
       present,
       message: present ? null
-        : 'The launcher The Curator writes for other tools is missing. If The Curator is running from your Downloads '
+        : 'The launcher The Curator writes for other agent harnesses is missing. If The Curator is running from your Downloads '
           + 'folder or from a temporary copy, move it to /Applications and reopen it.',
     };
   }

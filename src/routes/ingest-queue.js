@@ -375,7 +375,7 @@ router.use((err, req, res, next) => {
 
   if (isMulterError && err.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({
-      error: `One of those files is too large (max ${MAX_FILE_MB} MB each). Split it into smaller documents and try again.`,
+      error: `One of those files is too large (max ${MAX_FILE_MB} MB each). Split it into smaller files and try again.`,
     });
   }
   if (isMulterError && err.code === 'LIMIT_FILE_COUNT') {

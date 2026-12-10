@@ -305,7 +305,7 @@ export async function sourceForSummary(domain, summaryPath) {
       url: declared,
       message:
         `"${page.path}" was built from a web page (${declared}), not from a file on this ` +
-        `machine, so there is no original document in the raw folder to open.`,
+        `computer, so there is no original document in the raw folder to open.`,
     };
   }
 
@@ -327,7 +327,7 @@ export async function sourceForSummary(domain, summaryPath) {
       message: resolved.reason === 'missing'
         ? (record
             ? `"${declared}" was added on ${record.ingestedAt} (${record.bytes} bytes) but is ` +
-              `not on this machine. Raw source files are deliberately not synced — they stay on ` +
+              `not on this computer. Raw source files are deliberately not synced — they stay on ` +
               `the computer that added them.`
             : `"${declared}" is not in this domain's raw folder. It may have been deleted, or ` +
               `added on another computer (original files are not backed up).`)

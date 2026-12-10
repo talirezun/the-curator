@@ -55,7 +55,7 @@ import { EXIT_OK, EXIT_USAGE, out, note, flagStr, flagBool, resolveProjectForCli
 export const HOOK_USAGE =
   'my-curator hook <session-start|stop|pre-compact|session-end> --harness <id>\n'
   + '            [--project <domain/project>] [--scope <name>] [--budget <bytes>]\n'
-  + '            --scope default: session-start opens the newest work-stream; the save ask names\n'
+  + '            --scope default: session-start opens the newest handoff; the save ask names\n'
   + '            the harness\'s own scope (claude-code, antigravity, …)\n'
   + '            the harness payload arrives as JSON on stdin; the envelope leaves on stdout';
 
@@ -139,7 +139,7 @@ export const HARNESS_HOOKS = Object.freeze({
   dsh: {
     id: 'dsh',
     label: 'DeepSeek Harness',
-    sessionStart: { emit: null, withheld: 'no session-start hook is carried by the Claude-Code hooks bridge' },
+    sessionStart: { emit: null, withheld: 'no session-start hook is carried by the Claude Code hooks' },
     preCompact: { emit: null, withheld: 'this harness carries no pre-compaction hook' },
     // Inherited from the Claude-Code hooks bridge it implements, not measured.
     stop: { block: true, inferred: true },
@@ -456,7 +456,7 @@ export function stopDecision({ payload, entry, marker, facts }) {
   if (!facts) return { act: 'exit', rung: 2, why: 'no project resolved' };
   if (!Number.isFinite(facts.since)) return { act: 'exit', rung: 2, why: 'no session start is recorded, so the window cannot be bounded' };
   if (facts.saves > 0) return { act: 'exit', rung: 3, why: 'a save_working_state landed in this session' };
-  if (facts.bootstraps === 0) return { act: 'exit', rung: 4, why: 'no bridge session for this project in this window' };
+  if (facts.bootstraps === 0) return { act: 'exit', rung: 4, why: 'no MCP server session for this project in this window' };
   return { act: 'ask', rung: 5, why: 'the session read state and did not save it' };
 }
 

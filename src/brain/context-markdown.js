@@ -279,11 +279,11 @@ export function saveTargetLine(ctx, newest, target) {
     return `_Scope '${target.scope}' was configured for this hook: ${tool}'s saves go to scope '${target.scope}'._`;
   }
   const own = `${tool}'s saves go to its own scope '${target.scope}' — name a scope only to write somewhere else.`;
-  if (!ctx?.scope) return `_No work-stream has been opened. ${own}_`;
+  if (!ctx?.scope) return `_No scope has been opened. ${own}_`;
   const writer = newest && typeof newest.harness === 'string' ? normaliseHarness(newest.harness) : null;
   const by = writer ? `last saved by ${writer.label}` : 'with no tool recorded on its newest save';
   if (ctx.scope === target.scope) return `_Opened scope '${ctx.scope}', ${tool}'s own (${by}). ${own}_`;
-  return `_Opened the newest work-stream, scope '${ctx.scope}' (${by}) — not ${tool}'s own. ${own}_`;
+  return `_Opened the newest scope, scope '${ctx.scope}' (${by}) — not ${tool}'s own. ${own}_`;
 }
 
 /** `Reading budget: 64 KB — the owner's` / `120 KB — the default` /

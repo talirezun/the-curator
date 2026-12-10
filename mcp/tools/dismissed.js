@@ -95,7 +95,7 @@ export const dismissWikiIssueDefinition = {
     "Mark a wiki Health issue as 'not-a-problem' so it stops surfacing on future scans. " +
     "Use when the user says they don't want to fix an issue and want it permanently silenced — e.g. an orphan they're keeping intentionally, " +
     "a broken link in a draft, two pages flagged as semantic duplicates that the user wants to keep separate. " +
-    "Persists to domains/<d>/wiki/.health-dismissed.jsonl and syncs across the user's machines automatically. " +
+    "Persists to domains/<d>/wiki/.health-dismissed.jsonl and syncs across the user's computers automatically. " +
     "Reversible — see undismiss_wiki_issue.",
   inputSchema: {
     type: 'object',
