@@ -3382,7 +3382,7 @@ now › used › set up later. Another computer is never "open now": its file sa
 what was open at its last backup.
 
 **The Claude app row (N-6).** The Claude app's Code tab is a harness row
-(`claude-desktop`, "Claude app", place "Code tab"); its Ask stays a conversation app
+(`claude-desktop`, "Claude app", place "Code tab"); its chat stays a conversation app
 (Your brain's "Connect a conversation app"), shown on Home as a sub-line of that row.
 A Claude Code save (the Code tab and the CLI both write `claude-code`) is
 credited to ONE row by `rowOfSave` (§6-2). The adapter keeps `useCases:

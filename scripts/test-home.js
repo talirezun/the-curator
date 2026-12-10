@@ -502,17 +502,17 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   // Fix round 1 (cold gate 8): a Claude app whose chat was used lately is never "Set up later" —
   // ONE quiet row "its chat only" with its chat line (never in use, never a need).
   const ca8 = idleChat.chips.find((c) => c.id === 'claude-desktop');
-  ok(!/Claude app/.test(idleChat.idleLine || '') && ca8 && ca8.state === 'chat' && ca8.line === 'its Ask only' && /^its Ask: last searched your brain /.test(ca8.sub) && !ca8.live && !ca8.open,
-    'gate 8: a chat-only Claude app is ONE quiet row, "its Ask only" + its chat line — never under Set up later', JSON.stringify({ idle: idleChat.idleLine, ca8 }));
+  ok(!/Claude app/.test(idleChat.idleLine || '') && ca8 && ca8.state === 'chat' && ca8.line === 'its chat only' && /^its chat: last searched your brain /.test(ca8.sub) && !ca8.live && !ca8.open,
+    'gate 8: a chat-only Claude app is ONE quiet row, "its chat only" + its chat line — never under Set up later', JSON.stringify({ idle: idleChat.idleLine, ca8 }));
   const ca = m.chips[0];
-  ok(ca.line === 'Code tab · exhibit-site' && /^its Ask: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
+  ok(ca.line === 'Code tab · exhibit-site' && /^its chat: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
   ok(m.chips[1].line === 'exhibit-site · no save here yet' && m.chips[3].used === 'used 4 days ago' && /last save/.test(m.chips[3].line), 'what saves prove: "no save here yet" / "last save …"; "used ‹age›" on the right');
   // A v4.12-shaped chat-app entry beside the same app's harness row: still ONE row.
   const P2 = JSON.parse(JSON.stringify(P));
   delete P2.here[0].chat;
   P2.here.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', inUseNow: false, lastUsedAt: ago(1) });
   const m2 = HM.presenceModel(P2, { now: NOW });
-  ok(m2.chips.filter((c) => c.id === 'claude-desktop').length === 1 && /^its Ask: last searched your brain \d+ (hr|hour)s? ago$/.test(m2.chips[0].sub), 'the Claude app is shown once even when the chat comes as its own entry', m2.chips.map((c) => c.id));
+  ok(m2.chips.filter((c) => c.id === 'claude-desktop').length === 1 && /^its chat: last searched your brain \d+ (hr|hour)s? ago$/.test(m2.chips[0].sub), 'the Claude app is shown once even when the chat comes as its own entry', m2.chips.map((c) => c.id));
   // Another computer: as of its backup, never live; open at that backup; automatic backup there.
   const o = m.others[0];
   ok(o.asOf === 'as of its backup 14 minutes ago' || o.asOf === 'as of its backup 14 min ago', 'N-5: "as of its backup ‹age›"', o.asOf);
@@ -522,7 +522,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   const { presenceHtml } = await import('../src/public/next/views/home/page.js');
   const h = presenceHtml(m, { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 20, lastSync: ago(2) }, NOW) });
   const t = words(h);
-  ok(/Claude app Code tab · exhibit-site its Ask: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
+  ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
   ok(/Antigravity exhibit-site · no save here yet open now/.test(t) && /OpenCode exhibit-site · last save .* used 4 days ago/.test(t), 'open now / used ‹age› on the rows', t);
   ok(/Your backup GitHub · you\/my-brain 20 changes from this computer waiting/.test(t), 'the backup node: where, and what waits from this computer', t);
   ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used ‹age› last asked/.test(t), 'the legend', t);

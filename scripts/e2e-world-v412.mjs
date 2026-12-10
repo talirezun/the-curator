@@ -188,7 +188,7 @@ try {
   // v4.13.0 (N-6) retires E3's "CA chat chip": the Claude app is ONE row (its Code tab; its chat a
   // sub-line, never its own chip). In this world its only use is chat, so it is named once, set up later.
   step('h1 N-6 (was E3): the Claude app is named ONCE on Home — never a chat chip of its own', (h.here.match(/Claude app/g) || []).length === 1, h.here);
-  step('h1 gate 8: the Claude app whose chat was used lately is "its Ask only", never under Set up later', /Claude app\s*its chat only/.test(h.here) && !/Set up later here:[^]*Claude app/.test(h.here), h.here);
+  step('h1 gate 8: the Claude app whose chat was used lately is "its chat only", never under Set up later', /Claude app\s*its chat only/.test(h.here) && !/Set up later here:[^]*Claude app/.test(h.here), h.here);
   step('h1 E2: no "log covers less than 14 days" footnote', !/covers less than 14 days/.test(h.body));
   step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
@@ -426,7 +426,7 @@ try {
   await until('the connection drawer', () => /Connected to/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 10000);
   await delay(600);
   const b5 = await words('#reader-root');
-  step('b5 G4: Token works; "can’t undo a backup"; no branch, no git client prose in Simple', /Token works/.test(b5) && /can’t undo a backup/.test(b5) && !/\bbranch\b|git client/i.test(b5), b5.slice(0, 400));
+  step('b5 G4: GitHub token works; "can’t undo a backup"; no branch, no git client prose in Simple', /GitHub token works/.test(b5) && /can’t undo a backup/.test(b5) && !/\bbranch\b|git client/i.test(b5), b5.slice(0, 400));
   step('b5 H4: no path and no "not recorded yet" in Simple; Show in Finder opens the folder', !/\/var\/folders|\/Users\/|not recorded yet/.test(b5) && /your knowledge folder/.test(b5) && /Show in Finder/.test(b5), b5.slice(0, 400));
   await shot('b5-connection-drawer', { keepScroll: true });
   await esc();
@@ -610,7 +610,7 @@ try {
     await delay(400);
     const dr = await words('#reader-root');
     step('A3: Codex’s drawer says “Connected · entry not found” and why, never “Not connected to The Curator”, never “Connect”',
-      /Connected · entry not found/.test(dr) && /its settings file was not found/.test(dr) && !/Not connected to The Curator|Connect|don’t name The Curator/.test(dr), dr.slice(0, 500));
+      /Connected · entry not found/.test(dr) && /its settings file was not found/.test(dr) && !/Not connected to The Curator|don’t name The Curator/.test(dr) && !(await page.evaluate(() => [...document.querySelectorAll('#reader-root button')].some((b) => b.textContent.trim() === 'Connect'))), dr.slice(0, 500));
     await esc();
     await pressAt('#prj-connect');
     await until('the pick list', () => !!document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'), null, 15000).catch(() => null);
@@ -622,7 +622,7 @@ try {
     await delay(400);
     const cd = await words('#reader-root');
     step('F2: after picking Codex, the Connect drawer says “its settings file was not found” and never offers “Connect”',
-      /its settings file was not found/.test(cd) && !/Connect/.test(cd) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
+      /its settings file was not found/.test(cd) && !(await page.evaluate(() => [...document.querySelectorAll('#reader-root button')].some((b) => b.textContent.trim() === 'Connect'))) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
     await esc(); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {

@@ -377,7 +377,7 @@ try {
   // GitHub token, so This connection draws no token mark (V-3 is pinned on the
   // GitHub brain, Star Club, in §2).
   step('V-3: a local-folder brain draws no token mark (it has no GitHub token), never "not checked"',
-    /Where it lives a folder on this computer/.test(t) ? !/Token works|Can’t check now|Can’t tell yet|Token rejected|not checked/i.test(t) : /Token works · checked|Can’t check now|Can’t tell yet|Token rejected/.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
+    /Where it lives a folder on this computer/.test(t) ? !/GitHub token works|Can’t check now|Can’t tell yet|GitHub token rejected|not checked/i.test(t) : /GitHub token works · checked|Can’t check now|Can’t tell yet|GitHub token rejected/.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
   step('Pro: the last outcome (the pull) is still said after the switch', /Got the group’s updates\./.test(t));
   await shot('pro-admin-1440');
   await shot('t6-admin-pro');
@@ -487,10 +487,10 @@ try {
       r3.focused && r3.ring === false && r3.forcedVisible === true && r3.forcedRing === false, JSON.stringify(r3));
   }
   t = await mainWords();
-  await until('the token verdict', (s) => /Token rejected|Token works|Can’t check now|Can’t tell yet/.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000).catch(() => null);
+  await until('the token verdict', (s) => /GitHub token rejected|GitHub token works|Can’t check now|Can’t tell yet/.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000).catch(() => null);
   t = await mainWords();
-  step('V-3 (a): the GitHub token is checked when the page opens, in the people read — the stub rejects it: "Token rejected" on This connection, no Check now pressed, and never "not checked"',
-    /This connection[^]*Token rejected/.test(t) && !/not checked/i.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
+  step('V-3 (a): the GitHub token is checked when the page opens, in the people read — the stub rejects it: "GitHub token rejected" on This connection, no Check now pressed, and never "not checked"',
+    /This connection[^]*GitHub token rejected/.test(t) && !/not checked/i.test(t), (t.match(/This connection.{0,160}/) || [''])[0]);
   step('member: the role says member; no Combine, no Invite', /\bmember\b/.test(t) && !(await page.evaluate((s) => !!document.querySelector(s + ' [data-sb-action="synthesize-open"]'), STAR_PAGE)) && !(await page.evaluate(() => !!document.getElementById('tb-invite'))));
   step('skipped pages: the row (needs you) with Retry on next send, its file named',
     /1 page failed to send/.test(t) && /light-pollution/.test(t) && /Retry on next send/.test(t)
@@ -498,11 +498,11 @@ try {
   await press('#tb-conn-open');
   await until('This connection’s drawer', () => !!document.querySelector('#reader-root [data-tb-act="token-check"]'), null, 5000);
   await press('#reader-root [data-tb-act="token-check"]');
-  await until('the verdict', (s) => /GitHub rejected the stored token\./.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000);
+  await until('the verdict', (s) => /GitHub rejected the stored GitHub token\./.test((document.querySelector(s) || {}).innerText || ''), STAR_PAGE, 20000);
   await delay(500);
   t = await mainWords();
-  step('Check now → the rejection is a notice ON THE PAGE with its support line, in Simple', /GitHub rejected the stored token\./.test(t) && /Technical detail \(for support\)/.test(t));
-  step('…the drawer says Token rejected', /Token rejected/.test(await drawerWords()));
+  step('Check now → the rejection is a notice ON THE PAGE with its support line, in Simple', /GitHub rejected the stored GitHub token\./.test(t) && /Technical detail \(for support\)/.test(t));
+  step('…the drawer says GitHub token rejected', /GitHub token rejected/.test(await drawerWords()));
   step('…Replace token is open in the page, under This connection (never in the drawer)',
     await page.evaluate((id) => { const f = document.getElementById('sb-token-input-' + id); return !!f && !f.closest('#reader-root') && !!f.closest('.tb-panels'); }, SB_IDS.star));
   await press('#reader-root [data-tb-act="token-replace"]');
