@@ -14,7 +14,7 @@ export function renderHookLog(lines, files) {
   L.push(`my-curator hook-log — ${lines.length} line${lines.length === 1 ? '' : 's'} shown`);
   L.push(`  from: ${files.join(', ') || '(no log file)'}`);
   if (!lines.length) {
-    L.push('  No hook has run on this machine since the log began (v3.77.0), or its log is elsewhere.');
+    L.push('  No hook has run on this computer since the log began (v3.77.0), or its log is elsewhere.');
     return L.join('\n');
   }
   for (const l of lines) {

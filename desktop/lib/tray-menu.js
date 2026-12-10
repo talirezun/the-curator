@@ -130,7 +130,7 @@ export const ID_ROW_REVEAL = 'reveal';
  *  that agree today. */
 export const ROW_ACTIONS = [
   [ID_ROW_OPEN, 'Open in The Curator'],
-  [ID_ROW_RESUME, 'Copy resume prompt'],
+  [ID_ROW_RESUME, 'Copy continue prompt'],
   [ID_ROW_HANDOFF, 'Copy handoff as Markdown'],
   [ID_ROW_REVEAL, 'Reveal current.md in Finder'],
 ];
@@ -226,7 +226,7 @@ export const MENU_HEADER_TYPE = 'header';
  *  that costs a line of a surface with no vertical space. The Active header's
  *  words live on the model (`HEADER_ACTIVE`), beside the rule that fills it. */
 export const HEADER_ROWS = 'Project context';
-export const HEADER_STREAMS = 'Other work-streams';
+export const HEADER_STREAMS = 'Other handoffs';
 
 /**
  * One image spec through the injected seam, or null.

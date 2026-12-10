@@ -127,7 +127,7 @@ await ensureSharedDomainExists('shared-cohort', fakeConnection, domainsDir);
   assert(r !== null, 'refuseIfReadonly returns object for shared-cohort');
   assert(r.ok === false, 'refusal has ok: false');
   assert(typeof r.error === 'string' && r.error.length > 0, 'refusal has non-empty error string');
-  assert(/Shared Brain mirror/i.test(r.error), 'error mentions Shared Brain mirror');
+  assert(/read-only copy of a Shared Brain/i.test(r.error), 'error mentions Shared Brain mirror');
   assert(/personal opted-in domain/i.test(r.error), 'error mentions personal opted-in domain (Claude steer)');
   assert(/press "Send" on that Shared Brain/i.test(r.error), 'error names the Send button in Team’s brain (was Push contributions, 2026-12-02)');
 }
@@ -147,7 +147,7 @@ const storage = makeMockStorage();
     dry_run: true,
   }, storage);
   assert(result.ok === false, 'compile_to_wiki returns ok: false for shared-cohort');
-  assert(/Shared Brain mirror/i.test(result.error || ''), 'refusal message mentions Shared Brain mirror');
+  assert(/read-only copy of a Shared Brain/i.test(result.error || ''), 'refusal message mentions Shared Brain mirror');
 }
 
 // Note: a full compile_to_wiki on personal would require API key + real
@@ -164,7 +164,7 @@ const storage = makeMockStorage();
   assert(result.ok === false, 'compile_to_wiki on personal still returns ok: false');
   assert(/summary_content is required/i.test(result.error || ''),
     'personal-domain refusal is for input validation, NOT the readonly guard (proves guard let it through)');
-  assert(!/Shared Brain mirror/i.test(result.error || ''),
+  assert(!/read-only copy of a Shared Brain/i.test(result.error || ''),
     'personal-domain refusal does NOT mention Shared Brain mirror');
 }
 
@@ -179,7 +179,7 @@ section('fix_wiki_issue — refuses readonly, allows personal');
     issue: { sourceFile: 'x', link: 'y' },
   }, storage);
   assert(result.ok === false, 'fix_wiki_issue refuses readonly');
-  assert(/Shared Brain mirror/i.test(result.error || ''), 'refusal mentions mirror');
+  assert(/read-only copy of a Shared Brain/i.test(result.error || ''), 'refusal mentions mirror');
 }
 
 {
@@ -190,7 +190,7 @@ section('fix_wiki_issue — refuses readonly, allows personal');
     issue: {},
   }, storage);
   assert(result.ok === false, 'fix_wiki_issue on personal returns ok: false');
-  assert(!/Shared Brain mirror/i.test(result.error || ''),
+  assert(!/read-only copy of a Shared Brain/i.test(result.error || ''),
     'personal-domain refusal is NOT the readonly guard');
 }
 
@@ -205,7 +205,7 @@ section('dismiss / undismiss — refuse readonly, allow personal');
     issue: { sourceFile: 'x', link: 'y' },
   }, storage);
   assert(result.ok === false, 'dismiss_wiki_issue refuses readonly');
-  assert(/Shared Brain mirror/i.test(result.error || ''), 'dismiss refusal mentions mirror');
+  assert(/read-only copy of a Shared Brain/i.test(result.error || ''), 'dismiss refusal mentions mirror');
 }
 
 {
@@ -215,7 +215,7 @@ section('dismiss / undismiss — refuse readonly, allow personal');
     issue: { sourceFile: 'x', link: 'y' },
   }, storage);
   assert(result.ok === false, 'undismiss_wiki_issue refuses readonly');
-  assert(/Shared Brain mirror/i.test(result.error || ''), 'undismiss refusal mentions mirror');
+  assert(/read-only copy of a Shared Brain/i.test(result.error || ''), 'undismiss refusal mentions mirror');
 }
 
 // Personal: missing-issue path (input validation, not guard)
@@ -226,7 +226,7 @@ section('dismiss / undismiss — refuse readonly, allow personal');
     // missing issue
   }, storage);
   assert(result.ok === false, 'dismiss_wiki_issue on personal returns ok: false');
-  assert(!/Shared Brain mirror/i.test(result.error || ''),
+  assert(!/read-only copy of a Shared Brain/i.test(result.error || ''),
     'personal-domain dismiss refusal is NOT the readonly guard');
 }
 
@@ -241,7 +241,7 @@ section('Read-only tools (scan, list dismissed) — work on mirror domains');
   // The handler may return ok: true or ok: false depending on what it
   // finds; either way, the refusal text must NOT mention readonly.
   assert(
-    !result.error || !/Shared Brain mirror/i.test(result.error),
+    !result.error || !/read-only copy of a Shared Brain/i.test(result.error),
     'scan_wiki_health on mirror does NOT trigger the readonly guard (read is allowed)'
   );
 }
@@ -251,7 +251,7 @@ section('Read-only tools (scan, list dismissed) — work on mirror domains');
     domain: 'shared-cohort',
   }, storage);
   assert(
-    !result.error || !/Shared Brain mirror/i.test(result.error),
+    !result.error || !/read-only copy of a Shared Brain/i.test(result.error),
     'get_health_dismissed on mirror does NOT trigger the readonly guard (read is allowed)'
   );
 }
@@ -272,7 +272,7 @@ section('Guard does NOT bypass domain resolution');
   assert(result.ok === false, 'compile_to_wiki refuses unknown domain');
   assert(/Unknown domain|Invalid domain/i.test(result.error || ''),
     'refusal is the domain-resolution error, not the readonly one');
-  assert(!/Shared Brain mirror/i.test(result.error || ''),
+  assert(!/read-only copy of a Shared Brain/i.test(result.error || ''),
     'unknown-domain refusal does NOT mention Shared Brain mirror');
 }
 

@@ -621,7 +621,7 @@ export function computePulse(pairs, now = Date.now()) {
     // no lane at all. `lastSeenAt` is "last seen", never "last save".
     byHarnessFloor: pairsTruncated > 0,
     byHarnessNote: pairsTruncated > 0
-      ? `At least these counts: ${pairsTruncated} journal${pairsTruncated === 1 ? ' was' : 's were'} read only from `
+      ? `At least these counts: ${pairsTruncated} save history file${pairsTruncated === 1 ? ' was' : 's were'} read only from `
         + `the newest ${tailKb()} KB, so older saves — and a tool that only saved there — may be missing. `
         + 'Dates are when a tool was last seen in what was read.'
       : null,
@@ -1548,7 +1548,7 @@ export async function getTraySummary(opts = {}) {
       // v3.76.0 (F5): the unit is a saved COPY — a (work-stream, computer)
       // pair — which is what `rows` holds. "work-streams" over-counted: the
       // maintainer's 52 copies are 49 work-streams.
-      message: `Showing the ${shown.length} most recent of ${rowTotal} saved copies (a work-stream saved on two computers is two).`,
+      message: `Showing the ${shown.length} most recent of ${rowTotal} saved copies (a scope saved on two computers is two).`,
       shown: shown.length,
       total: rowTotal,
       // `pairTotal` counts every (scope, machine) pair the store SAW, including
@@ -1579,7 +1579,7 @@ export async function getTraySummary(opts = {}) {
   if (collisions.length > MAX_LISTED_COLLISIONS) {
     warnings.push({
       code: 'harness-collisions-truncated',
-      message: `${collisions.length} work-streams have two agent tools writing them; ` +
+      message: `${collisions.length} scopes have two agent tools writing them; ` +
                `${MAX_LISTED_COLLISIONS} are listed.`,
       listed: MAX_LISTED_COLLISIONS, total: collisions.length,
     });

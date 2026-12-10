@@ -329,11 +329,11 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
       }],
       ['1.329x more input tokens', () => tf('claude-haiku-5-5') === 1.329],
       // Two measured BILLS on a 3,300-page wiki (2026-10-08), not rates.
-      ['$0.09-0.10 an ingest against $0.22 on Haiku 4.5', NOT_A_RATE],
+      ['$0.09-0.10 a source against $0.22 on Haiku 4.5', NOT_A_RATE],
       // A measured BILL ratio (2026-10-08: $0.0029 vs $0.0143 per short ingest,
       // $0.014 vs $0.085 per long one), not a rate — and consistent with the
       // rates: 0.1x the price, ~2x the output tokens, 1.33x the input tokens.
-      ['each ingest cost a fifth to a sixth of what Haiku 4.5 billed on the same sources', () =>
+      ['each source cost a fifth to a sixth of what Haiku 4.5 billed on the same sources', () =>
         near(std('claude-haiku-5-5').input / std('claude-haiku-4-5').input, 0.1)
         && near(std('claude-haiku-5-5').output / std('claude-haiku-4-5').output, 0.1)],
     ],
@@ -342,7 +342,7 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
       // Cache-read multiplier: the provider's page, typed in llm.js's per-model table.
       ['cached reads at a twentieth of the input price (0.05x, against 0.1x on older models)', () =>
         T.CACHE_READ_MULTIPLIER_BY_MODEL['claude-sonnet-5-5'] === 0.05 && byId['claude-sonnet-5-5'].cacheReadMultiplier === 0.05],
-      ['for about $0.29-0.32 an ingest', NOT_A_RATE], // two measured bills (2026-10-08), not a rate
+      ['for about $0.29-0.32 a source', NOT_A_RATE], // two measured bills (2026-10-08), not a rate
       ['1.329x more input tokens', () => tf('claude-sonnet-5-5') === 1.329],
     ],
     'claude-sonnet-5': [
@@ -356,7 +356,7 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
     'claude-opus-5-5': [
       ['CHEAPER than Opus 5: $4/$20 against $5/$25', () => $pair('claude-opus-5-5') === '$4/$20' && $pair('claude-opus-5') === '$5/$25'],
       ['cached reads at 0.05x the input price', () => T.CACHE_READ_MULTIPLIER_BY_MODEL['claude-opus-5-5'] === 0.05],
-      ['for about $0.56 an ingest, against $0.80 on Opus 5', NOT_A_RATE], // two measured bills (2026-10-08)
+      ['for about $0.56 a source, against $0.80 on Opus 5', NOT_A_RATE], // two measured bills (2026-10-08)
       ['1.329x more input tokens', () => tf('claude-opus-5-5') === 1.329],
     ],
     'claude-opus-5': [

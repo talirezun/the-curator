@@ -4,7 +4,7 @@ The Curator ships two agent skills:
 
 - **[`my-curator/`](my-curator/)** — how to read from and write to the wiki.
 - **[`curator-continuity/`](curator-continuity/)** — how to carry build state between
-  sessions, machines, models and harnesses.
+  sessions, computers, models and harnesses.
 
 Each is a `SKILL.md` playbook plus **on-demand companion files** in the same folder. In Claude
 Code and Claude Desktop they install as Claude Skills — see
@@ -19,11 +19,11 @@ resolves them.
 | Skill | Files | Loaded on activation |
 |---|---|---|
 | `my-curator/` | `SKILL.md` | always |
-| | `shared-brain.md` | when a `shared-*` mirror or a cohort is in play |
+| | `shared-brain.md` | when a `shared-*` read-only copy or a team is in play |
 | | `maintenance.md` | when actually making Wiki Health calls |
 | | `examples.md` | worked dialogues |
 | `curator-continuity/` | `SKILL.md` | always |
-| | `brief-authority.md` | when a standing brief is present and being judged |
+| | `brief-authority.md` | when a brief is present and being judged |
 | | `examples.md` | per-field BAD/GOOD standards + worked dialogues |
 
 **Install the whole folder, not just `SKILL.md`.** A `SKILL.md` whose companions are absent
@@ -134,7 +134,7 @@ reported.
 
 ## Where each host loads it from
 
-Verified against primary sources (official docs, or the tool's own source where the docs are
+Verified against primary sources (official docs, or the harness's own source where the docs are
 silent). Where a fact could not be verified it says so rather than guessing — several of these
 files are read by a model, so a wrong instruction changes an agent's behaviour rather than
 merely misinforming a reader.
@@ -154,7 +154,7 @@ are two live sessions on 2026-09-26, not a measurement.
 
 **Claude Code and Claude Desktop** read skills uploaded to your Claude account; nothing on the Mac
 holds a copy, so The Curator cannot compare them (the Setup check says *can't check here*). Since
-v3.77.0 the Mac app carries this folder, and **Settings → MCP bridge → Tools on this Mac** offers
+v3.77.0 the Mac app carries this folder, and **Settings → MCP server → Tools on this Mac** offers
 `my-curator.zip` and `curator-continuity.zip` of the current version for that upload.
 
 Sources: [Codex `AGENTS.md`](https://learn.chatgpt.com/docs/agent-configuration/agents-md.md) ·
@@ -262,8 +262,8 @@ are reference material for a case that may never arise in a given session.
 
 **Session start is one call now, not two (v3.59.0).** `curator-continuity` used to read a
 project's state in two steps — an index read, then a second call naming a scope. It is now a
-single `get_project_context` call: the standing brief, the latest handoff, **and** the
-project's canonical documents (its architecture, firm decisions, conventions — "foundations",
+single `get_project_context` call: the brief, the latest handoff, **and** the
+project's foundations (its architecture, firm decisions, conventions — "foundations",
 a new tier 0 alongside the three tiers of state this directory already documented) that have
 not already been read, in one response. A returning session gets only what changed since its
 last save; a first session gets everything. The size tables above already reflect the bigger
@@ -301,13 +301,13 @@ applies.
 
 | Feature | Needs |
 |---|---|
-| The core MCP tool set (17 tools at v3.0.0, 18 from v3.5.0), Shared Brain mirror domains (`shared-*`), Health scan-but-not-fix on mirrors | v3.0.0+ |
+| The core MCP tool set (17 tools at v3.0.0, 18 from v3.5.0), read-only copies of Shared Brains (`shared-*`), Health scan-but-not-fix on read-only copies | v3.0.0+ |
 | `get_raw_source` and the compiled-first / verbatim-on-escalation rule | v3.5.0+ |
 | `get_working_state` / `save_working_state` — the whole `curator-continuity` skill | v3.17.0+ (below it there is no working-state store at all, and the tool count is 18) |
 | The `clipped` save verdict (metadata shortened, body stored in full) | v3.39.0+ (below it a clipped headline was reported as content loss) |
-| `get_project_context`, `save_foundation` — the foundations tier (tier 0: canonical documents) | v3.59.0+ (below it the tool count is 22 and `get_project_context` calls simply fail; fall back to `get_working_state`) |
+| `get_project_context`, `save_foundation` — the foundations tier (tier 0: foundations) | v3.59.0+ (below it the tool count is 22 and `get_project_context` calls simply fail; fall back to `get_working_state`) |
 
-Earlier Curator versions did not have Shared Brain at all. The mirror-domain logic still
+Earlier Curator versions did not have Shared Brain at all. The read-only copy-domain logic still
 works — there simply will not be any `shared-*` domains to dispatch on.
 
 **Updating an installed skill**: re-run the install commands in

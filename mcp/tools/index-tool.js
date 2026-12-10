@@ -53,7 +53,7 @@ const TYPE_ENUM = ['entity', 'concept', 'summary'];
 const FOLDER_OF_TYPE = new Map(INDEX_SECTIONS.map((s) => [s.type, s.folder]));
 
 const PAGES_NOTE =
-  'created and date are the dates The Curator ingested the source, not when it was written; ' +
+  'created and date are the dates The Curator added the source, not when it was written; ' +
   'source is the original file name. Link entities and concepts as [[slug]] and summaries as [[summaries/slug]].';
 
 export const getIndexDefinition = {
@@ -62,7 +62,7 @@ export const getIndexDefinition = {
     'Get a domain\'s page catalogue. view: "index" (the default) returns the wiki\'s index.md — one row per page ' +
     'with a one-line description; use it to see what pages are ABOUT. view: "pages" returns a compact list built ' +
     'from the files on disk — slug, type, title and, where the page records them, created, date and source. ' +
-    'created and date are when The Curator INGESTED the source, not when it was written or published, and source ' +
+    'created and date are when The Curator ADDED the source, not when it was written or published, and source ' +
     'is the original file name; for an authoring date, read the summary or its raw source (get_raw_source). ' +
     'Use view: "pages" to ground [[wikilinks]] before any write, and whenever you need EVERY page ' +
     '("list my sources", a timeline): it is complete even when index.md has fallen behind, which ' +

@@ -337,7 +337,7 @@ section('§6  save_project_brief — provenance, wholeness, and the mirror refus
   const mirror = asJson(await callTool('save_project_brief', {
     domain: MIRROR, project: MIRROR, text: '## Standing brief\n\nnope',
   }));
-  ok(mirror?.ok === false && /read-only Shared Brain mirror/i.test(mirror.error || ''),
+  ok(mirror?.ok === false && /read-only copy of a Shared Brain/i.test(mirror.error || ''),
     'a write into a mirror is refused', JSON.stringify(mirror).slice(0, 180));
   // …BY THE MCP'S OWN GATE, not by the store behind it. Found by mutation:
   // deleting refuseIfReadonly here left the section green, because
@@ -348,7 +348,7 @@ section('§6  save_project_brief — provenance, wholeness, and the mirror refus
   // scripts/test-next-mcp-wizard.js counts to tell the user how many of these
   // tools write. So the assertion keys on wording only refuseIfReadonly emits.
   ok(/press "Send" on that Shared Brain/i.test(mirror.error || '')
-    && /would not propagate to other contributors/i.test(mirror.error || ''),
+    && /would not propagate to other members/i.test(mirror.error || ''),
     '…and it is the MCP\'s OWN refuseIfReadonly that answered, which is what makes the guard load-bearing rather than decorative',
     String(mirror.error).slice(0, 180));
   ok(!existsSync(path.join(DOMAINS_DIR, MIRROR, 'state')),

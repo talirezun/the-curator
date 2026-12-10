@@ -139,7 +139,7 @@ function richSummary() {
   return {
     ok: true, total: scopes.length, scopes,
     warnings: [
-      { code: 'harness-collision', message: 'Two agent tools are writing alpha · main.', domain: 'work', project: 'alpha',
+      { code: 'harness-collision', message: 'Two agent harnesses are writing alpha · main.', domain: 'work', project: 'alpha',
         scope: 'main', machine: 'laptop-a1b2c3', harnesses: ['claude-code', 'antigravity'] },
       'A very long warning sentence about something the data layer noticed that is far wider than any menu can show',
       'Second warning.', 'Third warning.', 'Fourth warning.', 'Fifth warning.',
@@ -282,12 +282,12 @@ section('§4 THE MAC IS BYTE-IDENTICAL');
   // means the Mac menu changed. If that was deliberate, recompute; if it
   // came from a popover or Windows option, the option leaked.
   const GOLDEN = {
-    'rich/dark': '77676d48ca7d88a57b60',
+    'rich/dark': '0c00749151df1a81cd67',
     // 2026-12-07 (one colour per domain): the light identity rungs of slots 1, 2 and 4 are the map's tuned
     // #005ADB / #7D7800 / #018076, so the light menu's domain bars change colour — the ONLY change to this golden
     // (was '4026d2ca1e8843ce2544'); the rich/dark golden and every word are unchanged.
-    'rich/light': 'e053db9897d0ee052ac8',
-    'plainPulse/dark': 'e407a826ab8c24d4a82b',
+    'rich/light': '81e181bbe70b7b606d39',
+    'plainPulse/dark': '050c66736438ac1da98a',
     'empty/dark': '8174f4ed06268fc055fe',
     'unreadable/dark': '9b6598f5fbca0f77c429',
     'garbage/dark': '8174f4ed06268fc055fe',
@@ -423,10 +423,10 @@ census('unreadable', STORES.unreadable);
     && pulsePage.details.some((g) => g.label && /saves/.test(g.label)),
     'the pulse page: the pulse\'s own facts (label null) and each tool\'s, under that tool\'s label');
   const project = rich.payload.pages[root.rows.find((r) => r.kind === 'drill' && /^alpha · /.test(r.label)).drill];
-  ok(project.details.length === 1 && project.details[0].label === null && project.details[0].lines.includes('machine: laptop-a1b2c3'),
+  ok(project.details.length === 1 && project.details[0].label === null && project.details[0].lines.includes('computer: laptop-a1b2c3'),
     'a project page: the row\'s own facts as its Details');
   ok(project.rows.some((r) => r.kind === 'drill') && JSON.stringify(project.rows.filter((r) => r.kind === 'action' && !/streams-more$/.test(r.id)).map((r) => r.id.split(':')[1])) === '["open","resume","handoff","reveal"]',
-    '…its four actions, and Other work-streams as drills one level deeper');
+    '…its four actions, and Other scopes as drills one level deeper');
 
   // The pulse with no lanes is a LEAF with facts: a small page whose action
   // is worded as the native Windows menu words it.
@@ -690,7 +690,7 @@ section('§11 page identity `sid` (the v4.1.0 audit\'s M1): a refresh never swap
   const rich = pop.buildTrayPopover(winModel(richSummary()), { theme: 'dark', ...NOOPS }).payload;
   const streams = Object.values(rich.pages).filter((pg) => pg.details[0] && /^[^ ]+ \/ .+ · .+/.test(pg.details[0].lines[0]));
   ok(streams.length >= 3 && streams.every((pg) => JSON.parse(pg.sid).at(-1)[0] === pg.details[0].lines[0]
-    && JSON.parse(pg.sid).at(-1)[1] === pg.details[0].lines[1]), `each of ${streams.length} work-stream pages is identified by its first two Details lines`);
+    && JSON.parse(pg.sid).at(-1)[1] === pg.details[0].lines[1]), `each of ${streams.length} scope pages is identified by its first two Details lines`);
   // A ROOT leaf's facts page (d:N, a clipped notice) is identified by its facts too, not its position.
   const longA = 'Notice A: ' + 'the first long warning that is clipped on the menu row '.repeat(3);
   const longB = 'Notice B: ' + 'the second long warning that is clipped on the menu row '.repeat(3);

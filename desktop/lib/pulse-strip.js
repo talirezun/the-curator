@@ -1051,7 +1051,7 @@ export function pulseToolTip(pulse) {
   }
   if (Number.isFinite(pulse.pairsTruncated) && pulse.pairsTruncated > 0) {
     lines.push('Counted ' + (Number.isFinite(pulse.pairsCounted) ? pulse.pairsCounted : '?') +
-      ' work-streams; ' + pulse.pairsTruncated +
+      ' handoffs; ' + pulse.pairsTruncated +
       ' more were not read, so the count is a floor.');
   }
   if (Number.isFinite(pulse.eventsOutsideWindow) && pulse.eventsOutsideWindow > 0) {

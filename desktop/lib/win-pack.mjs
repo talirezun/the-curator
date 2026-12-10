@@ -80,7 +80,7 @@ export const FUSE_RUN_AS_NODE = 0;
 export const MARKER_TEXT =
   'This file marks a packaged copy of The Curator (the Windows app).\r\n' +
   'Written by desktop/lib/win-pack.mjs at build time. Because it is here, the app\r\n' +
-  'keeps your knowledge base in %LOCALAPPDATA%\\TheCurator\\App, outside this program\r\n' +
+  'keeps your knowledge folder in %LOCALAPPDATA%\\TheCurator\\App, outside this program\r\n' +
   'folder, so updating or uninstalling the app never touches it. Never copy this\r\n' +
   'file into a checkout of the source code.\r\n';
 
@@ -347,7 +347,7 @@ export function winAfterPack({
   }
   const fuses = config.electronFuses;
   if (fuses && fuses.runAsNode === false) {
-    problems.push('`electronFuses.runAsNode` is false: Claude Desktop starts the MCP bridge as ' +
+    problems.push('`electronFuses.runAsNode` is false: Claude Desktop starts the MCP server as ' +
       `${EXE_NAME} with ELECTRON_RUN_AS_NODE=1, which this fuse would silently disable`);
   }
 
@@ -427,14 +427,14 @@ export function winAfterSign({ appOutDir, repoRoot = repoRootFrom(DESKTOP_DIR), 
   if (wire && !runAsNodeEnabled(wire)) {
     problems.push(`the RunAsNode fuse is not enabled (wire v${wire.version}, state ` +
       `${JSON.stringify(String.fromCharCode(wire.states[FUSE_RUN_AS_NODE] ?? 63))}): ` +
-      'Claude Desktop could not start the MCP bridge');
+      'Claude Desktop could not start the MCP server');
   }
   if (!existsSync(path.join(appOutDir, 'resources', 'app', BUNDLE_MARKER_FILE))) {
     problems.push('the bundle marker is gone (afterPack wrote it)');
   }
   if (problems.length) throw refuse(`${EXE_NAME} does not say what it should`, problems);
   log(`  • exe version       ${info.strings.ProductVersion} (${EXE_NAME} matches the root package.json)`);
-  log('  • fuses             RunAsNode enabled (the MCP bridge can start)');
+  log('  • fuses             RunAsNode enabled (the MCP server can start)');
   return { version: expected, info, wire };
 }
 

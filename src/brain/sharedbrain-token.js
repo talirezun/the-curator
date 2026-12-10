@@ -49,7 +49,7 @@ const TOKEN_CHECK_TIMEOUT_MS = 30000;
 // every one of them is returned before the write (save-failed: the write
 // itself failed atomically, so the old file is still the file).
 export const SHAREDBRAIN_TOKEN_MESSAGES = Object.freeze({
-  'sharedbrain-token-missing': 'Paste the new token from GitHub first. Nothing was changed.',
+  'sharedbrain-token-missing': 'Paste the new GitHub token first. Nothing was changed.',
   'sharedbrain-token-invalid':
     'That doesn’t look like a GitHub token. Copy the whole token from GitHub (it starts with ' +
     'ghp_ or github_pat_) and paste it again. Nothing was changed.',
@@ -65,7 +65,7 @@ export const SHAREDBRAIN_TOKEN_MESSAGES = Object.freeze({
     'you accepted the invitation on GitHub. Nothing was changed.',
   'sharedbrain-new-token-read-only': (repo) =>
     'GitHub accepted the token, but it can only read this Shared Brain’s repository' +
-    (repo ? ' (' + repo + ')' : '') + ', and this connection pushes contributions. Give the token ' +
+    (repo ? ' (' + repo + ')' : '') + ', and this connection sends pages. Give the token ' +
     'Contents: Read and write on that repository, then try again. Nothing was changed.',
   'sharedbrain-token-check-rate-limited':
     'GitHub is limiting requests from this token right now, so the new token couldn’t be checked. ' +

@@ -261,7 +261,7 @@ export function parseGitHubRemote(input) {
 export function readGitHubReadToken(source = 'config') {
   const want = GITHUB_TOKEN_SOURCES.includes(source) ? source : 'config';
   const file = want === 'sync' ? getSyncConfigFile() : getCuratorConfigFile();
-  const label = want === 'sync' ? 'Personal Sync (.sync-config.json)' : `.curator-config.json (${GITHUB_READ_TOKEN_KEY})`;
+  const label = want === 'sync' ? 'Backup (.sync-config.json)' : `.curator-config.json (${GITHUB_READ_TOKEN_KEY})`;
   if (!existsSync(file)) {
     return { ok: false, source: want, reason: 'no-token', message: `No GitHub read token in ${label} — that file is not on this computer.` };
   }
@@ -274,7 +274,7 @@ export function readGitHubReadToken(source = 'config') {
     return {
       ok: false, source: want, reason: 'no-token',
       message: want === 'sync'
-        ? 'Personal Sync is not connected, so it holds no GitHub token to read with.'
+        ? 'Backup is not connected, so it holds no GitHub token to read with.'
         : `No GitHub read token is saved. Add a fine-grained, read-only (Contents: Read) token for the source `
           + `repository as "${GITHUB_READ_TOKEN_KEY}" in .curator-config.json.`,
     };
@@ -380,7 +380,7 @@ export function createGitHubReadClient(cfg = {}) {
       const detail = await detailOf(response);
       if (response.status === 401 || response.status === 403) {
         throw new GitHubReadError(READ_ERROR_CODES.UNAUTHORISED,
-          `GitHub refused the token from ${tokenSource === 'sync' ? 'Personal Sync' : '.curator-config.json'} `
+          `GitHub refused the token from ${tokenSource === 'sync' ? 'Backup' : '.curator-config.json'} `
           + `with ${response.status} while reading ${what}. A fine-grained token can only read the repository it was `
           + `scoped to; a classic token needs the "repo" scope.${detail ? ` GitHub said: ${detail}` : ''}`,
           response.status);
@@ -388,7 +388,7 @@ export function createGitHubReadClient(cfg = {}) {
       if (response.status === 404) {
         throw new GitHubReadError(READ_ERROR_CODES.NOT_FOUND,
           `GitHub answered 404 for ${what}. Either it is not there, or the token from `
-          + `${tokenSource === 'sync' ? 'Personal Sync' : '.curator-config.json'} cannot see this repository — a `
+          + `${tokenSource === 'sync' ? 'Backup' : '.curator-config.json'} cannot see this repository — a `
           + `fine-grained token scoped to another repository answers 404 rather than 403.`,
           404);
       }

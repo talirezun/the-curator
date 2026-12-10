@@ -94,7 +94,7 @@ const USER_DATA_DIR = path.join(ROOT, 'userdata');
 mkdirSync(USER_DATA_DIR, { recursive: true });
 
 const D = 'zz-mcp-e2e';          // the ordinary fixture domain
-const MIRROR = 'shared-zz-e2e';  // a read-only Shared Brain mirror (§8)
+const MIRROR = 'shared-zz-e2e';  // a read-only copy of a Shared Brain (§8)
 const BIG = 'zz-mcp-big';        // oversized-response fixture (§7)
 const FIX = 'zz-mcp-fix';        // WRITEABLE fixture for §9 — kept separate from
                                  // D so the §4 topology assertions cannot be
@@ -507,14 +507,14 @@ const MUTATORS = [
 // REFUSES, not WHICH layer refused. Removing mcp/tools/working-state.js's
 // refuseIfReadonly entirely (0 call sites) leaves every assertion below GREEN,
 // because src/brain/working-state.js refuses mirrors too and its message also
-// matches /read-only Shared Brain mirror/ — only the wording differs
+// matches /read-only copy of a Shared Brain/ — only the wording differs
 // ("Domain 'x' is..." from the MCP layer vs '"x" is...' from the store).
 // The MCP-layer guard is pinned by WHICH guard answered in
 // scripts/test-mcp-working-state.js; do not read this section as covering it.
 for (const [name, args] of MUTATORS) {
   const f = await callTool(name, args);
   const text = rawText(f);
-  ok(/read-only Shared Brain mirror/i.test(text),
+  ok(/read-only copy of a Shared Brain/i.test(text),
     `${name} refuses the mirror with the steer message (got ${JSON.stringify(text).slice(0, 110)})`);
 }
 // The refusal must be a refusal, not a silent no-op that also wrote something.
@@ -571,7 +571,7 @@ ok(util.isValidSlug('claude-sonnet-3.5') === true && util.isValidSlug('a..b') ==
 const mirrorRefusal = rawText(await callTool('compile_to_wiki', {
   domain: MIRROR, title: 'E2E mirror probe', summary_content: '# probe\n\nbody\n',
 }));
-ok(/read-only Shared Brain mirror/i.test(mirrorRefusal),
+ok(/read-only copy of a Shared Brain/i.test(mirrorRefusal),
   'the mirror refusal still fires (precondition — otherwise the wording checks below are vacuous)');
 ok(!/Sync tab/i.test(mirrorRefusal),
   'the mirror refusal no longer sends the caller to the Sync tab, which has not owned Push since v3.9.0');
@@ -603,7 +603,7 @@ const invented = await callTool('fix_wiki_issue', {
 const inventedJson = asJson(invented);
 ok(inventedJson?.fixed === 0, 'an invented suggestedTarget still writes nothing (the v3.9.1 existence check holds)');
 ok(inventedJson?.reason === 'target-not-found',
-  `…and now SAYS why, machine-readably (reason: ${JSON.stringify(inventedJson?.reason)})`);
+  `…and now SAYS why, computer-readably (reason: ${JSON.stringify(inventedJson?.reason)})`);
 ok(!/may already have been resolved/.test(inventedJson?.report || ''),
   'the refusal is NOT reported as "the issue may already have been resolved" — a model reads that as "the wiki is fine" and moves on with the link still broken');
 ok(/get_index|search_wiki/.test(inventedJson?.report || '') && /still there/i.test(inventedJson?.report || ''),

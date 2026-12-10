@@ -282,7 +282,7 @@ section('§3 PUSH — thresholds, "nothing changed", the token');
   ok(Array.isArray(d.sample) && d.sample.length === 6 && d.sample.length <= 20, 'the sample names them (at most 20)', d.sample);
   ok(/^sdo-[0-9a-f]{40}$/.test(d.confirmToken), 'a confirm token', d.confirmToken);
   eq(d.stale, false, 'not stale: nothing was confirmed before');
-  ok(/This sync would delete 6 pages from your GitHub backup \(articles 6\)/.test(refusalOf(r2).message) && /Nothing was changed/.test(refusalOf(r2).message),
+  ok(/This backup would delete 6 pages from your GitHub backup \(articles 6\)/.test(refusalOf(r2).message) && /Nothing was changed/.test(refusalOf(r2).message),
     'the sentence counts and names them, and says nothing changed', refusalOf(r2).message);
   eq(snapshot(c, remote), snap, 'NOTHING CHANGED: HEAD, the index (nothing staged), the work tree and the remote');
 
@@ -358,7 +358,7 @@ section('§4 PULL — deletions arriving, and local ones before the auto-save');
   for (let i = 0; i < 9; i++) rmSync(path.join(dirA, `articles/wiki/concepts/p${i}.md`));
   const ra = await attempt(() => sync.sync());
   eq(codeOf(ra), 'sync-deletions-need-confirm', 'A: deleting 9 pages asks first');
-  ok(!(await attempt(() => sync.sync({ confirmDeletions: refusalOf(ra).details.confirmToken }))).err, 'A: confirmed, pushed');
+  ok(!(await attempt(() => sync.sync({ confirmDeletions: refusalOf(ra).details.confirmToken }))).err, 'A: confirmed, sent');
   // B: the pull would delete nine of B's pages.
   use(b);
   writeFileSync(path.join(dirB, 'research/wiki/concepts/local-edit.md'), 'B wrote this\n');
@@ -412,7 +412,7 @@ section('§4 PULL — deletions arriving, and local ones before the auto-save');
   ok(!r.err, 'the pull merges what it assessed', r.err && r.err.message);
   ok(existsSync(path.join(dirB, 'notes/wiki/concepts/p0.md')), 'and the eight pages are NOT deleted here unasked');
   const r2 = await attempt(() => sync.pull());
-  eq(codeOf(r2), 'sync-pull-deletions-need-confirm', 'the next pull counts them and asks');
+  eq(codeOf(r2), 'sync-pull-deletions-need-confirm', 'the next update counts them and asks');
   rmSync(hook);
   void dirA; void remote;
 }
@@ -462,7 +462,7 @@ section('§6 the words');
   for (let i = 0; i < 3; i++) entries.push([`research/wiki/entities/r${i}.md`, String(i)]);
   const before = new Map(entries);
   const s = D.summarizeDeletions('out', entries, before, new Set());
-  eq(D.deletionHeadline(s), 'This sync would delete 41 pages from your GitHub backup (articles 38 · research 3).', 'the owner’s sentence, word for word');
+  eq(D.deletionHeadline(s), 'This backup would delete 41 pages from your GitHub backup (articles 38 · research 3).', 'the owner’s sentence, word for word');
   eq(D.deletionWhat({ count: 5, pages: 2 }), '5 files (2 of them pages)', 'mixed files and pages');
   eq(D.deletionWhat({ count: 1, pages: 1 }), '1 page', 'one page');
   ok(D.isWikiPagePath('a/wiki/concepts/x.md') && !D.isWikiPagePath('a/wiki/index.md') && !D.isWikiPagePath('a/wiki/log.md') && !D.isWikiPagePath('a/CLAUDE.md'),

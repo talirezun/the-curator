@@ -113,7 +113,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
   }
 
   if (ctx.brief?.present) {
-    L.push('## Standing brief');
+    L.push('## Brief');
     L.push('');
     // THE VERDICT FIRST, then the MCP's own note for it byte for byte
     // (`brief.authority_note` on the wire), then the text — so nothing in the
@@ -145,7 +145,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
     L.push(briefIsTrusted(authority) ? body : body.split('\n').map((l) => (l ? `> ${l}` : '>')).join('\n'));
     L.push('');
   } else {
-    L.push('## Standing brief');
+    L.push('## Brief');
     L.push('');
     L.push('_None yet._');
     L.push('');
@@ -180,7 +180,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
 
   const j = ctx.journal;
   if (j?.entries?.length) {
-    L.push(`## Journal — ${j.returned ?? j.entries.length} of ${j.total ?? '?'} past saves`);
+    L.push(`## Save history — ${j.returned ?? j.entries.length} of ${j.total ?? '?'} past saves`);
     L.push('');
     for (const e of j.entries) {
       L.push(`- ${e.at || '(no time)'} · ${e.headline || '(no headline)'}`);
@@ -204,7 +204,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
     const rb = readingBudgetLine(f.budget);
     if (rb) { L.push(rb); L.push(''); }
     if (f.hiddenCount > 0) {
-      L.push(`_${f.hiddenCount} more document${f.hiddenCount === 1 ? ' is' : 's are'} kept but not listed at session start; the owner can name them._`);
+      L.push(`_${f.hiddenCount} more foundation${f.hiddenCount === 1 ? ' is' : 's are'} kept but not listed at the start; the owner can name them._`);
       L.push('');
     }
     if (f.manifestError) {
@@ -279,11 +279,11 @@ export function saveTargetLine(ctx, newest, target) {
     return `_Scope '${target.scope}' was configured for this hook: ${tool}'s saves go to scope '${target.scope}'._`;
   }
   const own = `${tool}'s saves go to its own scope '${target.scope}' — name a scope only to write somewhere else.`;
-  if (!ctx?.scope) return `_No work-stream has been opened. ${own}_`;
+  if (!ctx?.scope) return `_No scope has been opened. ${own}_`;
   const writer = newest && typeof newest.harness === 'string' ? normaliseHarness(newest.harness) : null;
   const by = writer ? `last saved by ${writer.label}` : 'with no tool recorded on its newest save';
   if (ctx.scope === target.scope) return `_Opened scope '${ctx.scope}', ${tool}'s own (${by}). ${own}_`;
-  return `_Opened the newest work-stream, scope '${ctx.scope}' (${by}) — not ${tool}'s own. ${own}_`;
+  return `_Opened the newest scope: '${ctx.scope}' (${by}) — not ${tool}'s own. ${own}_`;
 }
 
 /** `Reading budget: 64 KB — the owner's` / `120 KB — the default` /

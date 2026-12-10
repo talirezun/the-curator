@@ -158,11 +158,11 @@ section('§3b refusing to start on incomplete Windows program files (audit M1)')
     const b = box();
     ok(!!b && b.title === 'The Curator could not start' && b.body === paths.WIN32_APP_FILES_INCOMPLETE_MESSAGE,
       'the packaged app (Electron) in …\\resources\\app WITHOUT the marker → the refusal box, in paths.js\'s own words');
-    ok(/your notes and settings are safe/.test(b ? b.body : '') && /run its installer/.test(b ? b.body : '') && !/\bstack\b|Error:/.test(b ? b.body : ''),
+    ok(/your knowledge folder and settings are safe/.test(b ? b.body : '') && /run its installer/.test(b ? b.body : '') && !/\bstack\b|Error:/.test(b ? b.body : ''),
       '…which says the notes are safe and what to do, in plain words');
     let thrown = null;
     try { paths.isBundleInstall(); } catch (e) { thrown = e; }
-    eq(thrown && thrown.code, 'app-files-incomplete', 'paths.js itself THROWS in that shape (covers the MCP bridge: the exe run as Node)');
+    eq(thrown && thrown.code, 'app-files-incomplete', 'paths.js itself THROWS in that shape (covers the MCP server: the exe run as Node)');
     let thrownUD = null;
     try { paths.getUserDataDir(); } catch (e) { thrownUD = e; }
     ok(!!thrownUD, '…so no user-data path is ever resolved (the program folder is never chosen)');
@@ -641,7 +641,7 @@ section('§12 the tray model\'s words');
   const winNotice = win.notices.find((n) => n.kind === 'newer-elsewhere');
   ok(!!macNotice && /saved after this Mac$/.test(macNotice.text), `CONTROL — the Mac notice: "${macNotice && macNotice.text}"`);
   ok(!!winNotice && /saved after this PC$/.test(winNotice.text), `win32: "${winNotice && winNotice.text}"`);
-  eq(trayModel.staleDocsFull('p', 0, 2), 'p: 2 could not be checked from this Mac (its source was not reachable, e.g. a GitHub document with no read token)',
+  eq(trayModel.staleDocsFull('p', 0, 2), 'p: 2 could not be checked from this Mac (its source was not reachable, e.g. a GitHub foundation with no read token)',
     'staleDocsFull with no host: the Mac text, byte-identical');
   ok(/from this PC/.test(trayModel.staleDocsFull('p', 0, 2, 'this PC')), 'and with the PC noun on Windows');
   const strip = (m) => JSON.stringify(m, (k, v) => (typeof v === 'function' ? 'fn' : v));

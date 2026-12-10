@@ -1676,7 +1676,7 @@ function collisionNotice(domain, project, name, scope, harnesses) {
     .map((h) => (normaliseHarness(typeof h === 'string' ? h : null) || {}).label).filter(Boolean))];
   const full = COLLISION_PREFIX + (domain ? domain + ' / ' : '') + (project || name) + ' / ' + scope
     + (labels.length > 1 ? ' — ' + labels.join(' and ') : '')
-    + '. Each save overwrites the other\'s handoff in this work-stream.';
+    + '. Each save overwrites the other\'s handoff.';
   return {
     kind: 'collision',
     domain: domain || null,
@@ -1862,7 +1862,7 @@ const SILENT_WARNING_CODES = new Set([WARNING_SESSION_START]);
  * TWO DIFFERENT FACTS, NEVER ONE WORD (v3.76.0, truth audit F6). "Stale" is a
  * measurement: the source was read and it differs from the stored copy.
  * "Not checked" is its absence: the source could not be reached from this Mac
- * (a GitHub document with no read token — the app says "GitHub · not
+ * (a GitHub foundation with no read token — the app says "GitHub · not
  * checked"). Summing the two under "stale" told the maintainer a document had
  * changed when nothing had been compared at all.
  */
@@ -1881,8 +1881,8 @@ export function staleDocsFull(name, stale, unchecked = 0, host = 'this Mac') {
   const s = Number.isInteger(stale) && stale > 0 ? stale : 0;
   const u = Number.isInteger(unchecked) && unchecked > 0 ? unchecked : 0;
   const parts = [];
-  if (s) parts.push(s + ' curator-owned document' + (s === 1 ? ' differs from its source' : 's differ from their sources'));
-  if (u) parts.push(u + ' could not be checked from ' + host + ' (its source was not reachable, e.g. a GitHub document with no read token)');
+  if (s) parts.push(s + ' curator-owned foundation' + (s === 1 ? ' differs from its source' : 's differ from their sources'));
+  if (u) parts.push(u + ' could not be checked from ' + host + ' (its source was not reachable, e.g. a GitHub foundation with no read token)');
   return parts.length ? name + ': ' + parts.join('; ') : null;
 }
 
@@ -2220,7 +2220,7 @@ export function buildTrayModel(summary, opts = {}) {
 
   const toolTipOf = (r) => [
     (r.projectFull || r.project) + ' · ' + r.scope,
-    r.machine ? 'machine: ' + r.machine : null,
+    r.machine ? 'computer: ' + r.machine : null,
     r.isThisHost && !r.isThisMachine && r.machine ? 'other install on ' + host + ': ' + r.machine : null,
     r.harness ? 'harness: ' + r.harness
       + (r.harnessRaw && r.harnessRaw !== r.harness ? ' (recorded as “' + r.harnessRaw + '”)' : '')
@@ -2233,7 +2233,7 @@ export function buildTrayModel(summary, opts = {}) {
     r.ageSource === 'file'
       ? 'this age is the file timestamp on this disk, which git rewrites on checkout, not the agent’s clock'
       : null,
-    r.ageSeconds === null ? 'no save time is recorded for this work-stream' : null,
+    r.ageSeconds === null ? 'no save time is recorded for this handoff' : null,
   ].filter(Boolean).join('\n');
 
   /** The fields every drawn row carries, whatever section it is in. */

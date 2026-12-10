@@ -42,7 +42,7 @@ import {
 
 export const SAVE_USAGE =
   'my-curator save [--project <domain/project|project>] [--domain <d>] [--scope <name>]\n'
-  + '                --scope default: your tool\'s scope when --harness is given, else main\n'
+  + '                --scope default: your agent harness\'s scope when --harness is given, else main\n'
   + '                [-f <file> | --file <file> | - ]        JSON body on stdin by default\n'
   + '                [--headline "…"] [--now-state "…"] [--now-state-file <f>]\n'
   + '                [--next-steps "…" …] [--decisions "…" …] [--traps "…" …]\n'
@@ -235,7 +235,7 @@ export async function runSave(parsed, deps = {}) {
 
   if (flagBool(flags, 'json')) out(JSON.stringify(result));
   else {
-    out(`Saved ${result.domain}/${result.project} · scope '${result.scope}' · machine ${result.machine}`
+    out(`Saved ${result.domain}/${result.project} · scope '${result.scope}' · computer ${result.machine}`
       + `\n${result.path} (${result.bytes} bytes)`
       + (scopeChoiceSentence(result) ? `\n${scopeChoiceSentence(result).trim()}` : '')
       + `\nThis OVERWROTE the previous save for that scope.`

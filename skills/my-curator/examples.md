@@ -6,7 +6,7 @@ Worked end-to-end examples showing how the playbook in [SKILL.md](SKILL.md) play
 
 ## Example 1 — Deep research (read-only)
 
-The user wants a synthesis that touches multiple domains. No writes.
+The user wants an answer that touches multiple domains. No writes.
 
 > **User:** *"Across my `articles` and `business` domains, find every page that touches AI agents in enterprise software, group them by source, and identify the three biggest open questions."*
 
@@ -24,7 +24,7 @@ Returns ranked matches per domain. You see clusters in both `articles` (research
 get_graph_overview(domain="articles")
 ```
 
-Confirms `[[ai-agent-orchestration]]` and `[[agentic-workflows]]` are central hubs in `articles`. You decide those plus the top business cluster are worth pulling.
+Confirms `[[ai-agent-orchestration]]` and `[[agentic-workflows]]` are central hubs in `articles`. You decide those plus the top business cluster are worth fetching.
 
 **Step 3 — Targeted retrieval.**
 
@@ -35,15 +35,15 @@ get_backlinks(domain="articles", slug="ai-agent-orchestration")
 get_node(domain="business", slug="enterprise-llm-pilots")
 ```
 
-**Step 4 — Synthesise in the conversation.** Cite specific pages by slug. Identify the open questions from gaps you noticed during traversal (e.g. "no page yet on cost-control patterns at scale").
+**Step 4 — Put the answer together in the conversation.** Cite specific pages by slug. Identify the open questions from gaps you noticed during traversal (e.g. "no page yet on cost-control patterns at scale").
 
-**Step 5 — Offer next steps.** *"If you'd like, I can compile this synthesis as a permanent summary. Which domain — `articles` or a new `research-notes` domain?"*
+**Step 5 — Offer next steps.** *"If you'd like, I can save this answer as a permanent summary. Which domain — `articles` or a new `research-notes` domain?"*
 
 **Key moves**
 - `search_cross_domain` for the initial sweep — read-only, no persistent cross-domain links created.
 - `get_graph_overview` to orient before drilling.
 - Targeted `get_node` and `get_backlinks` rather than enumerating everything.
-- Synthesis cites slugs the user can cross-check.
+- The answer cites slugs the user can cross-check.
 
 ---
 
@@ -239,7 +239,7 @@ Forwarding the scan object unchanged here returns `fixed: 0` with `reason: "orph
 
 **Step 4 — Process user decisions.** For each:
 - *"fix it"* → `fix_wiki_issue` — pass the scan object through for every type **except** an orphan, which needs the composed `orphanLink` shape above
-- *"dismiss it"* → `dismiss_wiki_issue` (syncs across machines + the app's Wiki health panel) — here `type="orphans"` **is** correct, with the scan object unchanged
+- *"dismiss it"* → `dismiss_wiki_issue` (travels between computers with Backup + the app's Wiki health panel) — here `type="orphans"` **is** correct, with the scan object unchanged
 - *"leave for later"* → no action, will resurface on next scan
 
 **Step 5 — Optional: semantic duplicates.**
@@ -253,14 +253,14 @@ For each pair the scan returns: call `fix_wiki_issue` with `type='semanticDupe'`
 **Key moves**
 - Auto-fix the unambiguous categories without asking.
 - Confirm with the user before destructive or judgement-call fixes.
-- Use `dismiss_wiki_issue` for "leave alone" — it persists across scans + machines.
+- Use `dismiss_wiki_issue` for "leave alone" — it persists across scans + computers.
 - `semantic-duplicate` is opt-in, paid, and **always** preview-then-confirm.
 
 ---
 
 ## Example 5 — Contributing to a Shared Brain (Curator v3.0.0-beta.1+)
 
-The user is a contributor in a cohort and wants you to save research findings to the cohort's shared wiki.
+The user is a member in a Shared Brain and wants you to save research findings to the shared wiki.
 
 > **User:** *"This is great. Save what we just discussed about context engineering — and put it in our shared brain, not my personal notes."*
 
@@ -272,11 +272,11 @@ You have been discussing context engineering with the user. There's a clear set 
 list_domains()
 ```
 
-Returns: `['personal', 'work-ai', 'journal', 'shared-cohort']`.
+Returns: `['personal', 'work-ai', 'journal', 'shared-team']`.
 
-The `shared-cohort` is a mirror (read-only). The others are personal. You cannot know which personal domain is opted in — that mapping lives in the user's `.sharedbrain-config.json`, which is not exposed via MCP. So ask:
+The `shared-team` is a read-only copy (read-only). The others are personal. You cannot know which personal domain is opted in — that mapping lives in the user's `.sharedbrain-config.json`, which is not exposed via MCP. So ask:
 
-> **You:** *"You have three personal domains (`personal`, `work-ai`, `journal`) and one shared mirror (`shared-cohort`). Which personal domain is the one you opted into the cohort brain? Usually it's the one you were asked to contribute when you joined the cohort — for ML cohorts it's typically `work-ai`."*
+> **You:** *"You have three personal domains (`personal`, `work-ai`, `journal`) and one read-only copy (`shared-team`). Which personal domain is the one you opted into the Shared Brain? Usually it's the one you were asked to contribute when you joined the Shared Brain — for ML groups it's typically `work-ai`."*
 >
 > **User:** *"Yeah, `work-ai`."*
 
@@ -292,7 +292,7 @@ Read the existing slugs. You see `entities/anthropic.md` exists, `concepts/agent
 - Use `[[agentic-workflows]]` (existing slug)
 - Create `[[context-engineering]]` as a new **concept** page via `additional_pages`
 
-**Step 3 — Compile to the PERSONAL domain (NOT the mirror).**
+**Step 3 — Compile to the PERSONAL domain (NOT the read-only copy).**
 
 ```
 compile_to_wiki(
@@ -308,23 +308,23 @@ compile_to_wiki(
 
 The response's `links` field shows `broken_count: 0` — all links grounded. ✓
 
-**Step 4 — Tell the user precisely how the contribution reaches the cohort.**
+**Step 4 — Tell the user precisely how the contribution reaches the Shared Brain.**
 
-> **You:** *"Saved to your `work-ai` domain: one summary + one new concept page (`concepts/context-engineering.md`). To make this appear in the cohort's shared brain:*
+> **You:** *"Saved to your `work-ai` domain: one summary + one new concept page (`concepts/context-engineering.md`). To make this appear in the Shared Brain:*
 >
-> *1. Open the Curator app → **Team's brain** on the rail → your cohort's Shared Brain*
+> *1. Open the Curator app → **Team's brain** on the rail → your Shared Brain*
 > *2. Press **Send** (it shows its price and asks first)*
-> *3. The admin will press **Combine** (usually weekly) — your contribution will then show up in everyone's `shared-cohort` mirror when they next press **Get updates***
+> *3. The admin will press **Combine** (usually weekly) — your contribution will then show up in everyone's `shared-team` read-only copy when they next press **Get updates***
 >
-> *I can't trigger the Push myself — there are no push/pull/synthesize MCP tools, and that is intentional rather than a gap. Anything else you want me to add to your `work-ai` domain before you push?"*
+> *I can't trigger Send myself — there are no Send / Get updates / Combine MCP tools, and that is intentional rather than a gap. Anything else you want me to add to your `work-ai` domain before you send?"*
 
-The user clicks Push themselves. A week later when the admin synthesises, the contribution lands in every cohort member's `shared-cohort` mirror as a synthesised collective page, attributed in the Provenance section (under the user's UUID or display name, per the cohort's attribution settings).
+The user presses Send themselves. A week later when the admin combines, the contribution lands in every member's `shared-team` read-only copy as a combined shared wiki page, attributed in the Provenance section (under the user's UUID or display name, per the Shared Brain's attribution settings).
 
 **Key moves**
-- Never compile to a `shared-*` mirror — those writes are refused at the tool level AND would be overwritten on next Pull.
-- `list_domains` distinguishes personal (no `shared-` prefix) from mirror (`shared-` prefix). Ask the user which personal domain feeds the shared brain when ambiguous.
+- Never compile to a `shared-*` read-only copy — those writes are refused at the tool level AND would be overwritten on next Get updates.
+- `list_domains` distinguishes personal (no `shared-` prefix) from read-only copy (`shared-` prefix). Ask the user which personal domain feeds the shared brain when ambiguous.
 - After compiling, be PRECISE in the wrap-up: *"saved to your personal domain"* — not *"saved to the shared brain"*. Mention the manual **Send** step on that Shared Brain's page in **Team's brain**. Don't promise something MCP can't do.
-- For "what does our cohort brain say about X?" requests (the read direction), all read tools work directly on the `shared-cohort` mirror — no detour through personal domain needed.
+- For "what does our Shared Brain say about X?" requests (the read direction), all read tools work directly on the `shared-team` read-only copy — no detour through personal domain needed.
 
 ---
 
@@ -352,7 +352,7 @@ get_raw_source(domain="articles", slug="the-energy-and-water-footprint-of-genera
 Two possible outcomes:
 
 - **Found.** The response returns extracted text (never binary). Locate the exact sentence with the figure and quote it precisely, citing that it's from the original paper rather than the wiki's summary.
-- **Not found on this machine.** Perfectly normal — raw sources never sync. The response still tells you the original filename and when it was ingested. Say so plainly: *"The wiki's summary gives [the figure], sourced from `[filename]` (ingested [date]) — but the original file isn't on this machine (raw sources don't sync across computers), so I can't quote it verbatim. The summary's number is the most precise figure I have access to right now."*
+- **Not found on this computer.** Perfectly normal — raw sources are never backed up. The response still tells you the original filename and when it was added. Say so plainly: *"The wiki's summary gives [the figure], sourced from `[filename]` (added [date]) — but the original file isn't on this computer (raw sources are not backed up to other computers), so I can't quote it verbatim. The summary's number is the most precise figure I have access to right now."*
 
 **Key moves**
 - Don't call `get_raw_source` on the first pass of an ordinary question — only because the user specifically needs verbatim accuracy.

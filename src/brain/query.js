@@ -7,7 +7,7 @@ export async function queryDomain(domain, question) {
 
   if (pages.length === 0) {
     return {
-      answer: "This domain's wiki is empty. Ingest some sources first.",
+      answer: "This domain's wiki is empty. Add some sources first.",
       citations: [],
     };
   }

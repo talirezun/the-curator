@@ -226,7 +226,7 @@ export function hookStatusBits(h) {
   const last = h.hookRuns?.lastRunAt ? Date.parse(h.hookRuns.lastRunAt) : NaN;
   if (Number.isFinite(last) && Number.isFinite(installedAt) && last >= installedAt) {
     bits.push(`hooks installed · the hook command ran for it ${h.hookRuns.lastRunAt.slice(0, 16).replace('T', ' ')} UTC (marker)`);
-  } else bits.push('hooks installed · not yet seen running on this machine');
+  } else bits.push('hooks installed · not yet seen running on this computer');
   return bits;
 }
 
@@ -490,11 +490,11 @@ function renderDoctor(r) {
   }
   L.push('');
   L.push('STORE');
-  L.push(`  domains folder: ${r.domains.path || `(unresolved: ${r.domains.error})`}`);
+  L.push(`  knowledge folder: ${r.domains.path || `(unresolved: ${r.domains.error})`}`);
   if (r.domains.path) L.push(`    exists: ${yn(r.domains.exists)} · writable: ${yn(r.domains.writable)}${r.domains.source ? ` · from ${r.domains.source}` : ''}`);
   L.push(`  usage log: ${r.usageLog.path || `(unresolved: ${r.usageLog.error})`}${r.usageLog.path ? ` · present: ${yn(r.usageLog.present)}` : ''}`);
   for (const c of (r.usageLog.candidates || []).slice(1)) {
-    L.push(`  also on this machine: ${c.path} · present: ${yn(c.present)}`);
+    L.push(`  also on this computer: ${c.path} · present: ${yn(c.present)}`);
   }
   if (r.usageLog.split) {
     L.push('    ^ TWO installs of The Curator write two logs on this computer. Every reader here '
@@ -502,18 +502,18 @@ function renderDoctor(r) {
   }
   const ids = r.identity?.dirs || [];
   if (ids.length > 1) {
-    L.push('  machine id:');
+    L.push('  computer id:');
     for (const i of ids) L.push(`    ${i.machineId || '(none in this folder)'}  \u2190 ${i.dir}`);
   } else if (ids.length === 1) {
-    L.push(`  machine id: ${ids[0].machineId || '(not minted yet — it is written on the first save)'}`);
+    L.push(`  computer id: ${ids[0].machineId || '(not minted yet — it is written on the first save)'}`);
   }
   if (r.identity?.split) {
-    L.push('    ^ ONE computer, TWO machine ids, because the two installs keep separate identity '
+    L.push('    ^ ONE computer, TWO computer ids, because the two installs keep separate identity '
       + 'files. Handoffs saved through each land in DIFFERENT state/<scope>/<machine>/ folders and '
       + 'do not supersede one another. Nothing here changes that — it is reported, not repaired.');
   }
   L.push('');
-  L.push('BRIDGE PROCESSES');
+  L.push('MCP SERVER PROCESSES');
   const bp = r.bridgeProcesses;
   if (!bp || bp.checked !== true) {
     L.push(`  not checked — ${bp?.reason || 'no reading was taken'}`);
@@ -522,7 +522,7 @@ function renderDoctor(r) {
   } else {
     L.push(`  ${bp.running} running from this install · ${bp.stale.length} started BEFORE the code on disk`);
     for (const p of bp.stale) L.push(`    pid ${p.pid} · started ${p.startedAt} · code changed ${bp.codeChangedAt}`);
-    L.push(`    ^ ${STALE_REMEDY} A bridge keeps running the version it was launched with, `
+    L.push(`    ^ ${STALE_REMEDY} An MCP server keeps running the version it was launched with, `
       + 'so an update does not reach it — only its own client can.');
   }
   L.push('');
@@ -558,9 +558,9 @@ function renderDoctor(r) {
     const mcpNamed = h.mcp.filter((m) => m.named);
     const mcpPresent = h.mcp.filter((m) => m.present);
     const alsoNamed = (h.mcpAlso || []).filter((m) => m.named);
-    if (mcpNamed.length) bits.push(`bridge configured (${mcpNamed.length} file)`);
-    else if (alsoNamed.length) bits.push('bridge configured only in another client\'s file (see below)');
-    else if (mcpPresent.length) bits.push('config present, bridge NOT configured');
+    if (mcpNamed.length) bits.push(`MCP server configured (${mcpNamed.length} file)`);
+    else if (alsoNamed.length) bits.push('MCP server configured only in another client\'s file (see below)');
+    else if (mcpPresent.length) bits.push('config present, MCP server NOT configured');
     else if (h.mcp.length) bits.push('not configured');
     const hooked = h.hooks.filter((x) => x.ours);
     if (hooked.length) bits.push(`${hooked.length} Curator hook file`);
@@ -608,7 +608,7 @@ function renderDoctor(r) {
     for (const m of h.mcp) {
       if (m.parseError) L.push(`    ! ${m.file} — could not be parsed (${m.parseError}); nothing was read from it`);
       else if (m.named && m.domainsPath && r.domains.path && m.domainsPath !== r.domains.path) {
-        L.push(`    ! ${m.file} — launches with --domains-path ${m.domainsPath}, but this machine resolves ${r.domains.path}`);
+        L.push(`    ! ${m.file} — launches with --domains-path ${m.domainsPath}, but this computer resolves ${r.domains.path}`);
       }
     }
     for (const m of h.mcpAlso || []) {
@@ -651,7 +651,7 @@ function renderAlias(r) {
   if (r.binaries.curator.length && !r.binaries.curatorIsOurs) {
     return 'REFUSED — `curator` already resolves to '
       + `${r.binaries.curator[0]}, which is not this package.\n`
-      + 'That name belongs to Elastic\'s elasticsearch-curator on many machines (it runs index retention), '
+      + 'That name belongs to Elastic\'s elasticsearch-curator on many computers (it runs index retention), '
       + 'and shadowing it is a real operational harm rather than a naming quibble.\n'
       + 'Nothing was written. Use `my-curator`.';
   }

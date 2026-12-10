@@ -275,7 +275,7 @@ export async function sourceForSummary(domain, summaryPath) {
       page: page.path,
       message:
         `"${page.path}" is a ${page.type} page. Only summary pages record the single ` +
-        `original document they were built from; entities and concepts are synthesised ` +
+        `original document they were built from; entities and concepts are built ` +
         `from many sources.`,
     };
   }
@@ -288,7 +288,7 @@ export async function sourceForSummary(domain, summaryPath) {
       page: page.path,
       message:
         `"${page.path}" does not record a source filename. Summaries written before ` +
-        `the source field existed, or compiled from a conversation rather than ingested ` +
+        `the source field existed, or saved from a conversation rather than added ` +
         `from a file, have no original document.`,
     };
   }
@@ -305,7 +305,7 @@ export async function sourceForSummary(domain, summaryPath) {
       url: declared,
       message:
         `"${page.path}" was built from a web page (${declared}), not from a file on this ` +
-        `machine, so there is no original document in the raw folder to open.`,
+        `computer, so there is no original document in the raw folder to open.`,
     };
   }
 
@@ -326,11 +326,11 @@ export async function sourceForSummary(domain, summaryPath) {
       manifest: record,
       message: resolved.reason === 'missing'
         ? (record
-            ? `"${declared}" was ingested on ${record.ingestedAt} (${record.bytes} bytes) but is ` +
-              `not on this machine. Raw source files are deliberately not synced — they stay on ` +
-              `the machine that ingested them.`
+            ? `"${declared}" was added on ${record.ingestedAt} (${record.bytes} bytes) but is ` +
+              `not on this computer. Original files are deliberately not backed up — they stay on ` +
+              `the computer that added them.`
             : `"${declared}" is not in this domain's raw folder. It may have been deleted, or ` +
-              `ingested on another machine (raw source files are not synced).`)
+              `added on another computer (original files are not backed up).`)
         : resolved.reason === 'not-a-file'
           ? `"${declared}" exists in the raw folder but is not a regular file (it may be a ` +
             `folder or a shortcut/symlink), so The Curator will not open it.`

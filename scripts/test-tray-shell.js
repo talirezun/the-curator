@@ -2820,7 +2820,7 @@ section('§25 projects[].latest — the data package\'s shape, its fallbacks, an
   eq(lines[0], '── Active · last 24 h ──', 'the text render opens on the Active header (no pulse in this fixture)');
   eq(lines[1], '●   ott · Claude Code · 8 min ago  ›   [recent]', 'a row: the dot and its tier, the label, the submenu mark');
   eq(lines[2], '    opus-5.5 — main work', '…and its sublabel on the next line');
-  ok(lines.includes('      ── projects / ott · main ──') && lines.includes('          Copy resume prompt'),
+  ok(lines.includes('      ── projects / ott · main ──') && lines.includes('          Copy continue prompt'),
     'submenus are indented under their parent, headers marked');
   ok(lines.includes('○   Idle · 1 project  ›   [dormant]') && lines.includes('    field-notes 1 wk'),
     'the Idle fold renders with its hollow dormant dot and its compact second line');

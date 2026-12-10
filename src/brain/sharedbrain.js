@@ -560,7 +560,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
   if (domainSlug.startsWith('shared-')) {
     return {
       ok: false,
-      error: `pushDomain: "${domainSlug}" is a read-only Shared Brain mirror — it cannot be a contributing domain. ` +
+      error: `pushDomain: "${domainSlug}" is a read-only copy of a Shared Brain — it cannot be a contributing domain. ` +
              `Contribute from a personal domain instead.`,
     };
   }
@@ -635,7 +635,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
   changedPages = changedPages.filter(p => !permanentSkip.has(p));
 
   if (changedPages.length === 0) {
-    onProgress('info', 'No pages changed since last push.');
+    onProgress('info', 'No pages changed since the last send.');
     // Still update last_push_at so subsequent pushes don't re-scan everything.
     // Also persist the pruned permanent_skip / pending_retry (stale entries
     // for deleted pages are dropped above / here) — v3.0.2.
@@ -688,7 +688,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
       // console.error is not a user surface. A push that silently loses a page
       // while reporting success is exactly what CLAUDE.md forbids.
       onProgress('warn',
-        `${pagePath}: could not be read (${err.code || err.message}) — skipped, will retry next push. ` +
+        `${pagePath}: could not be read (${err.code || err.message}) — skipped, will retry next send. ` +
         `If this page lives on iCloud Drive, Dropbox or a network mount, make sure it is ` +
         `downloaded locally rather than stored online-only.`
       );
@@ -766,7 +766,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
       // window can never permanently exclude a page from the shared brain.
       newPendingRetry[pagePath] = pendingRetry[pagePath] || 0;
       onProgress('warn',
-        `${pagePath}: AI provider temporarily unavailable — will retry next push (does not count against the retry limit).`
+        `${pagePath}: AI provider temporarily unavailable — will retry next send (does not count against the retry limit).`
       );
       skippedCount++;
     } else {
@@ -777,13 +777,13 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
         newPermanentSkip.add(pagePath);
         onProgress('warn',
           `${pagePath}: failed ${newCount} times — marked permanent_skip. ` +
-          `Edit the page (any change updates its timestamp) and it will retry on the next push.`
+          `Edit the page (any change updates its timestamp) and it will retry on the next send.`
         );
       } else {
         newPendingRetry[pagePath] = newCount;
         onProgress('warn',
           `${pagePath}: LLM pre-processing failed (attempt ${newCount}/${MAX_RETRY_ATTEMPTS}). ` +
-          `Will retry next push.`
+          `Will retry next send.`
         );
       }
       skippedCount++;
@@ -828,7 +828,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
       deltas,
     };
 
-    onProgress('info', `Pushing ${deltas.length} delta summaries to collective storage...`);
+    onProgress('info', `Sending ${deltas.length} page summaries to shared storage...`);
     try {
       await adapter.storeContribution(connection.fellow_id, submissionId, payload);
       pushedSubmissionId = submissionId;
@@ -845,7 +845,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
       };
     }
   } else {
-    onProgress('info', 'All changed pages failed pre-processing — nothing to push this cycle.');
+    onProgress('info', 'All changed pages failed pre-processing — nothing to send this cycle.');
   }
 
   // ── 6. Update connection state ──────────────────────────────────────────
@@ -861,8 +861,8 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
   });
 
   const summary = deltas.length === 0
-    ? `Push complete: 0 pushed, ${skippedCount} skipped.`
-    : `Pushed ${deltas.length} page${deltas.length !== 1 ? 's' : ''}.` +
+    ? `Push complete: 0 sent, ${skippedCount} skipped.`
+    : `Sent ${deltas.length} page${deltas.length !== 1 ? 's' : ''}.` +
       (skippedCount > 0 ? ` ${skippedCount} will retry next time.` : '');
 
   onProgress('done', summary, { pushed: deltas.length, skipped: skippedCount });
@@ -1058,9 +1058,9 @@ export async function ensureSharedDomainExists(localDomain, connection, domainsD
     try { head = await readFile(claudeMdPath, 'utf8'); } catch { head = ''; }
     if (!isSharedBrainMirrorClaudeMd(head)) {
       throw new Error(
-        `Refusing to pull into "${localDomain}": that domain already exists on this machine and is ` +
-        `NOT a Shared Brain mirror (its CLAUDE.md carries no "source: shared-brain" + "readonly: true" ` +
-        `marker). Pulling would delete every page in it that the collective does not have. If this really ` +
+        `Refusing to get updates into "${localDomain}": that domain already exists on this computer and is ` +
+        `NOT a read-only copy of a Shared Brain (its CLAUDE.md carries no "source: shared-brain" + "readonly: true" ` +
+        `marker). Getting updates would delete every page in it that the shared wiki does not have. If this really ` +
         `is your own domain, rename it — or ask the brain's admin for an invite whose name does not ` +
         `collide with it.`
       );
@@ -1079,9 +1079,9 @@ export async function ensureSharedDomainExists(localDomain, connection, domainsD
     const mismatch = mirrorOwnerMismatch(head, connection);
     if (mismatch) {
       throw new Error(
-        `Refusing to pull into "${localDomain}": that domain is the mirror of a DIFFERENT Shared Brain ` +
-        `(its CLAUDE.md names ${mismatch}). Pulling would replace that brain's pages with this one's. ` +
-        `Leave the other brain and delete its mirror domain first, or ask this brain's admin for an ` +
+        `Refusing to get updates into "${localDomain}": that domain is the read-only copy of a DIFFERENT Shared Brain ` +
+        `(its CLAUDE.md names ${mismatch}). Getting updates would replace that brain's pages with this one's. ` +
+        `Leave the other brain and delete its read-only copy first, or ask this brain's admin for an ` +
         `invite with a different name.`
       );
     }
@@ -1108,9 +1108,9 @@ export async function ensureSharedDomainExists(localDomain, connection, domainsD
     const found = await firstFileInside(base);
     if (found) {
       throw new Error(
-        `Refusing to pull into "${localDomain}": a folder with that name already exists on this machine ` +
-        `and holds files (for example ${found}), but it is not a Shared Brain mirror (it has no CLAUDE.md). ` +
-        `Pulling would delete or overwrite them. Nothing was changed. If these are your own pages, rename ` +
+        `Refusing to get updates into "${localDomain}": a folder with that name already exists on this computer ` +
+        `and holds files (for example ${found}), but it is not a read-only copy of a Shared Brain (it has no CLAUDE.md). ` +
+        `Getting updates would delete or overwrite them. Nothing was changed. If these are your own pages, rename ` +
         `or move that folder, or ask the brain's admin for an invite whose name does not collide with it.`
       );
     }
@@ -1143,8 +1143,8 @@ export async function ensureSharedDomainExists(localDomain, connection, domainsD
     '',
     `# Shared Brain Mirror: ${labelText}`,
     '',
-    'This domain is the local read-only mirror of a Shared Brain. It is updated by',
-    '**Get updates** on this Shared Brain\'s page in the app\'s Team\'s brain — never by manual ingestion.',
+    'This domain is the local read-only copy of a Shared Brain. It is updated by',
+    '**Get updates** on this Shared Brain\'s page in the app\'s Team\'s brain — never by adding sources by hand.',
     '',
     '## How to contribute',
     '',
@@ -1153,15 +1153,15 @@ export async function ensureSharedDomainExists(localDomain, connection, domainsD
     '**Send** on this Shared Brain\'s page in Team\'s brain. After the next Combine, your',
     'contributions will appear here on the next Get updates.',
     '',
-    'Direct edits to pages in this domain will be **overwritten** on the next pull.',
+    'Direct edits to pages in this domain will be **overwritten** on the next update.',
     '',
     '## What lives here',
     '',
-    '- `entities/` — named things shared across the collective.',
-    '- `concepts/` — ideas and frameworks accumulated from all contributors.',
-    '- `summaries/` — per-source summaries with cross-contributor provenance.',
+    '- `entities/` — named things shared by everyone in this Shared Brain.',
+    '- `concepts/` — ideas and frameworks accumulated from all members.',
+    '- `summaries/` — per-source summaries with cross-member provenance.',
     '- `index.md`  — catalog of all pages.',
-    '- `log.md`    — chronological pull history.',
+    '- `log.md`    — chronological update history.',
     '',
     `_Created: ${today}._`,
     '',
@@ -1270,7 +1270,7 @@ export async function pullCollective(connection, opts = {}) {
       return { ok: false, error: `pullCollective: storage adapter init failed: ${err.message}` };
     }
 
-    onProgress('info', 'Fetching collective wiki page list...');
+    onProgress('info', 'Fetching the shared wiki’s page list...');
     let pagePaths;
     try {
       pagePaths = await adapter.listPages(connection.shared_domain);
@@ -1292,14 +1292,14 @@ export async function pullCollective(connection, opts = {}) {
     const synthPatch = lastSynthesisAt !== undefined ? { last_synthesis_at: lastSynthesisAt } : {};
 
     if (!Array.isArray(pagePaths) || pagePaths.length === 0) {
-      onProgress('info', 'Collective brain is empty — nothing to pull. ' +
-        (lastSynthesisAt ? '' : 'No synthesis has run yet — ask your admin to run one after contributors push.'));
+      onProgress('info', 'The shared wiki is empty — nothing to get. ' +
+        (lastSynthesisAt ? '' : 'Nothing has been combined yet — ask your admin to combine after members send.'));
       const pulledAt = nowFn().toISOString();
       patchFn(connection.id, { last_pull_at: pulledAt, ...synthPatch });
       return { ok: true, created: 0, updated: 0, skipped: 0, local_domain: localDomain, last_synthesis_at: lastSynthesisAt || null };
     }
 
-    onProgress('info', `Pulling ${pagePaths.length} page${pagePaths.length !== 1 ? 's' : ''}...`);
+    onProgress('info', `Getting ${pagePaths.length} page${pagePaths.length !== 1 ? 's' : ''}...`);
 
     // ── 6. Write each page locally ──────────────────────────────────────
     const wikiBase = path.join(domainsDir, localDomain, 'wiki');
@@ -1440,14 +1440,14 @@ export async function pullCollective(connection, opts = {}) {
           try {
             await unlink(path.join(folderAbs, entry.name));
             pruned++;
-            onProgress('info', `Removed ${rel} — no longer in the collective.`);
+            onProgress('info', `Removed ${rel} — no longer in the shared wiki.`);
           } catch (err) {
             console.error(`[pullCollective] prune failed for "${rel}": ${err.message}`);
           }
         }
       }
     } else {
-      onProgress('warn', `${skipped} page(s) could not be processed this pull — skipping stale-page cleanup to be safe.`);
+      onProgress('warn', `${skipped} page(s) could not be processed this update — skipping stale-page cleanup to be safe.`);
     }
 
     // ── 8. appendLog ─────────────────────────────────────────────────────

@@ -112,7 +112,7 @@ export function summaryShapeWarning(summaryPath, content, originalName) {
   const list = missing.length === 1 ? missing[0]
     : missing.slice(0, -1).join(', ') + ' and ' + missing[missing.length - 1];
   return `The summary "${summaryPath}" is missing ${list} — the AI did not follow the summary layout. ` +
-    `Open it in the Wiki tab. Re-ingesting "${originalName}" adds what is missing if the model writes it; ` +
+    `Open it in the Wiki tab. Adding "${originalName}" again adds what is missing if the model writes it; ` +
     `nothing already on the page changes.`;
 }
 
@@ -537,7 +537,7 @@ export function capExistingFilesForPrompt(existingFiles, sourceText, budgetChars
         `This domain has grown large enough that the AI request had to be trimmed: ${r.omitted} of ` +
         `${r.kept + r.omitted} ${noun} pages were left out, keeping the ${r.kept} most relevant to this ` +
         `source. Without trimming, the request would exceed what the AI can read at once. Watch for ` +
-        `near-duplicate pages after this ingest and merge them from the Health tab.`
+        `near-duplicate pages after adding this source and merge them from the Health tab.`
       );
     }
   }
@@ -719,13 +719,13 @@ function extractionFailureAdvice(kind) {
 function emptySourceAdvice(kind) {
   if (kind === 'pdf') {
     return 'This usually means the PDF is image-only (scanned, no embedded text layer) ' +
-      'and needs OCR before ingest. Try: macOS Preview → Tools → Adjust Text → OCR, ' +
-      'or run ocrmypdf, or paste the article text into a .md file and ingest that instead.';
+      'and needs OCR before it is added. Try: macOS Preview → Tools → Adjust Text → OCR, ' +
+      'or run ocrmypdf, or paste the article text into a .md file and add that instead.';
   }
   const label = kind === 'md' ? 'Markdown' : 'text';
   return `This usually means the ${label} file is empty or nearly empty. Try: opening it ` +
     'and confirming the text you expect is actually saved there, then re-uploading. ' +
-    'If you meant to ingest a PDF, upload the .pdf itself so The Curator can extract its text.';
+    'If you meant to add a PDF, upload the .pdf itself so The Curator can extract its text.';
 }
 
 export function parseJSON(raw) {
@@ -1734,7 +1734,7 @@ export function redirectSemanticDuplicates(outline, existingFiles) {
         newPaths.push(p);
       } else {
         warnings.push(
-          `Page "${p.path}" is a spelling variant of "${to}", planned in the same ingest — ` +
+          `Page "${p.path}" is a spelling variant of "${to}", planned in the same run — ` +
           `redirected to canonical "${to}", so it is written once.`
         );
       }
@@ -1911,7 +1911,7 @@ export function reconcileGeneratedPages(pages, { summaryPath, plannedPaths = [] 
     warnings.push(
       `The AI invented ${redirected.length} extra summary page${redirected.length > 1 ? 's' : ''} ` +
       `(${redirected.join(', ')}) — merged into the canonical summary "${summaryPath}" instead of ` +
-      `creating duplicates, so re-ingesting this source still updates the same page.`
+      `creating duplicates, so adding this source again still updates the same page.`
     );
   }
   if (unplanned.length) {
@@ -2197,14 +2197,14 @@ const AGGREGATABLE_WARNINGS = [
     match: /^Stub page created for "(.+?)"/,
     render: (n, ex) =>
       `${n} stub pages were created because the AI could not generate content for them ` +
-      `(${renderExamples(ex)}). These are placeholders, not real pages — re-ingesting this source fills them in.`,
+      `(${renderExamples(ex)}). These are placeholders, not real pages — adding this source again fills them in.`,
   },
   {
     id: 'batch-overflow',
     match: /^Batch \d+ of \d+ was too large for the AI's output limit/,
     render: (n) =>
       `${n} content batches were too large for the AI's output limit — those pages were written one at a ` +
-      `time instead. Nothing was lost; the ingest just took longer than usual.`,
+      `time instead. Nothing was lost; adding the source just took longer than usual.`,
   },
   {
     id: 'variant-redirect',
@@ -2237,7 +2237,7 @@ const AGGREGATABLE_WARNINGS = [
     match: /^The AI returned a page with no path/,
     render: (n) =>
       `${n} pages came back from the AI with no file path, so they could not be written. That content ` +
-      `did not make it into the wiki — re-ingest this source, and check the result for gaps.`,
+      `did not make it into the wiki — add this source again, and check the result for gaps.`,
   },
 ];
 
@@ -2730,7 +2730,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
   // Phase 1: outline
   // Diagnostics use console.error so this module is safe to import from the
   // MCP child process (which reserves stdout for JSON-RPC) — see v2.5.2.
-  console.error('[ingest] Large document — using multi-phase ingest. Phase 1: outline...');
+  console.error('[ingest] Large document — using multi-phase mode. Phase 1: outline...');
   progress(12, 'Phase 1: planning wiki structure…');
 
   // v3.0.1-beta.7 + beta.15: retry once with a stricter, more concise prompt if
@@ -2854,8 +2854,8 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
       outline = degenerateOutline;
       warnings.push(
         'The AI never returned a usable page plan for this source, even after a retry. ' +
-        'The Curator salvaged what it could, so this ingest is almost certainly incomplete — ' +
-        're-ingest this source, and consider splitting it into smaller parts first.'
+        'The Curator salvaged what it could, so this run is almost certainly incomplete — ' +
+        'add this source again, and consider splitting it into smaller parts first.'
       );
     }
     if (retrySucceeded) {
@@ -2897,7 +2897,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
         (firstFailedOnTokenLimit
           ? 'While planning the page list, the AI ran past its response length limit — it generated far more than a plan needs. '
           : 'The AI\'s first page plan came back as malformed JSON. ')
-        + 'The Curator asked again for a shorter plan and that succeeded, so the ingest completed. '
+        + 'The Curator asked again for a shorter plan and that succeeded, so adding the source completed. '
         + 'Note that the retry explicitly asks for FEWER, broader pages, so the page list below is coarser than a '
         + 'first-attempt plan would have been — some detail is grouped under a parent page instead of getting its own. '
         + `Planning took ${planningCalls} AI calls instead of 1, and your source document was sent to the AI twice.`
@@ -2936,8 +2936,8 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
         `limit on a dense source — a limit of the model, not a problem with The Curator or ` +
         `your file. (A malformed response from a momentary provider hiccup is the less likely ` +
         `alternative; a genuine outage or rate limit would have been reported in its own words.) ` +
-        `What to do: (1) split the source into smaller parts (e.g. by chapter) and ingest each ` +
-        `separately, or convert the PDF to a .md file first with cleaner text; (2) try Ingest ` +
+        `What to do: (1) split the source into smaller parts (e.g. by chapter) and add each ` +
+        `separately, or convert the PDF to a .md file first with cleaner text; (2) try adding the source ` +
         `again — LLM output is non-deterministic, so a second attempt sometimes succeeds on the ` +
         `same file; (3) temporarily switch to a different AI provider in Settings ` +
         `(Anthropic Claude often handles edge cases differently from Gemini).`;
@@ -2950,8 +2950,8 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
       const who = describeOthers(narrate && narrate.otherInstances);
       if (who) {
         msg += ` Note: another Curator (${who}) was running over this same knowledge folder ` +
-               `during this ingest. Two copies share one API key and one rate-limit quota, and ` +
-               `two ingests writing at once can interfere — quit one and try again.`;
+               `while adding this source. Two copies share one API key and one rate-limit quota, and ` +
+               `two sources being added at once can interfere — quit one and try again.`;
       }
       throw new Error(msg);
     }
@@ -3198,7 +3198,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
             warnings.push(
               `The AI's first attempt at "${singlePage.path}" came back unusable, so The Curator asked ` +
               `for a shorter version and saved that instead. This is real content, but it is ` +
-              `briefer than the rest — open it in the Wiki tab; if it reads too thin, re-ingest with another model.`
+              `briefer than the rest — open it in the Wiki tab; if it reads too thin, add the source again with another model.`
             );
           }
         }
@@ -3282,7 +3282,7 @@ async function ingestMultiPhase(schema, today, index, existingFiles, originalNam
       }
     }
     for (const p of stubEntries) {
-      warnings.push(`Stub page created for "${p.path}" — LLM could not generate content. Re-ingest to fix.`);
+      warnings.push(`Stub page created for "${p.path}" — LLM could not generate content. Add the source again to fix.`);
     }
     const present = new Set(writtenPages
       .filter(p => p && typeof p.path === 'string')
@@ -3737,8 +3737,8 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       `This source is ${fullText.length.toLocaleString()} characters — ${atOrOver} the ` +
       `${TEXT_CAP.toLocaleString()}-character limit The Curator sends to the AI. Sources this ` +
       `size are where the page-planning step is most likely to run past the model's ` +
-      `response-length limit. If this ingest fails while planning, split the source into ` +
-      `smaller parts (e.g. by chapter) and ingest each separately.`;
+      `response-length limit. If adding this source fails while planning, split the source into ` +
+      `smaller parts (e.g. by chapter) and add each separately.`;
     console.warn(`[ingest] ⚠ ${preflight}`);
     warnings.push(preflight);
     progress(9, preflight);
@@ -3943,7 +3943,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   if (singlePassFailed) {
     usedMultiPhase = true;
     if (!result) {
-      progress(10, 'Large document — switching to multi-phase ingest…');
+      progress(10, 'Large source — switching to multi-phase mode…');
     }
     throwIfCancelled(signal);
     result = await ingestMultiPhase(
@@ -4052,8 +4052,8 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       if (page && (!page.content || !page.content.trim())) {
         if (page.path === summaryPath) {
           console.warn('[ingest] Summary page had no content — generating stub.');
-          warnings.push(`Summary page "${summaryPath}" had no content from the AI — wrote a stub. Re-ingest to fix.`);
-          page.content = `# ${summarySlug}\n\n> ⚠ **Stub summary — AI did not produce content for this page.**\n> Re-ingest "${originalName}" to fix.\n\nSource: ${originalName}\nDate Ingested: ${today}\nTags: stub, type/summary\n`;
+          warnings.push(`Summary page "${summaryPath}" had no content from the AI — wrote a stub. Add the source again to fix.`);
+          page.content = `# ${summarySlug}\n\n> ⚠ **Stub summary — AI did not produce content for this page.**\n> Add "${originalName}" again to fix.\n\nSource: ${originalName}\nDate Ingested: ${today}\nTags: stub, type/summary\n`;
         } else if (page.path.startsWith('entities/') || page.path.startsWith('concepts/')) {
           let exists = false;
           try { await readFile(path.join(wikiDir, withMdExtension(page.path)), 'utf8'); exists = true; } catch { /* absent */ }
@@ -4067,7 +4067,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
               ? `by the originator check (an author or speaker named in the source)`
               : 'to the plan by The Curator';
           console.warn(`[ingest] Plan-only page had no content — generating stub: ${page.path}`);
-          warnings.push(`Page "${page.path}" was added ${by} but the AI wrote no content for it — wrote a stub page. Re-ingest to populate.`);
+          warnings.push(`Page "${page.path}" was added ${by} but the AI wrote no content for it — wrote a stub page. Add the source again to populate.`);
           page.content = stubPageContent(page.path, page.summary, originalName);
         }
       }
@@ -4162,7 +4162,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   if (writeFailures.length > 0 && canonicalPaths.length === 0) {
     throw new Error(
       `The AI's reply was received (and charged), but not one of its ${writeFailures.length} page(s) could be saved: ` +
-      `${writeFailures[0].message}. Check that the domain's wiki folder is writable, then ingest the source again.`
+      `${writeFailures[0].message}. Check that the domain's wiki folder is writable, then add the source again.`
     );
   }
 
@@ -4194,10 +4194,10 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
     warnings.push(wroteKeyFacts
       ? `This source's content has not changed, and this model read it before the wiki kept a source's figures. ` +
         `This one extra reading added its Key Facts, new pages and what was mostly new to a page; no existing text changed. ` +
-        `The next re-ingest with this model makes no AI call.`
+        `Adding the source again with this model makes no AI call.`
       : `This source's content has not changed, and this model read it before the wiki kept a source's figures. ` +
         `This one extra reading found no figures to add to a Key Facts section; it added only what was mostly new to a page, and no existing text changed. ` +
-        `The next re-ingest with this model makes no AI call.`);
+        `Adding the source again with this model makes no AI call.`);
   }
   if (repeatPlan.kind === 'other-model') {
     warnings.push(
@@ -4207,7 +4207,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   }
   if (repeatSource) {
     warnings.push(
-      `This source was already ingested into this domain (same content), so existing pages kept their text and took ` +
+      `This source was already added to this domain (same content), so existing pages kept their text and took ` +
       `no new wording (${repeatLeftOut} passage${repeatLeftOut === 1 ? '' : 's'} left out), including any page reported ` +
       `as merged above. New pages were still created. To change a page, edit it or change the source.`
     );
@@ -4279,7 +4279,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
       warnings.push(
         `Hub linkification: added ${linkifyReport.linksAdded} wikilinks across ` +
         `${linkifyReport.hubsModified} hub-shaped concept page(s) to connect them to ` +
-        `siblings created in this same ingest.`
+        `siblings created in this same run.`
       );
     }
   } catch (linkifyErr) {
@@ -4330,7 +4330,7 @@ export async function ingestFile(domain, filePath, originalName, isOverwrite = f
   // Greenwich read "dated ahead". `today` itself is left alone: it is inside
   // the batch prompt's byte-stable prefix.
   const logEntry = `## [${localDateStamp()}] ingest | ${result.title}\nPages created or updated:\n${pageList}${warningSection}\n`;
-  await afterWrite('Adding this ingest to log.md', () => appendLog(domain, logEntry), reportWarnings);
+  await afterWrite('Adding this source to log.md', () => appendLog(domain, logEntry), reportWarnings);
   // The pages are on disk: only now does this source count as ingested.
   await appendManifestRecord(domain, {
     ...manifestRecord,

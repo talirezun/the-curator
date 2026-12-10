@@ -1620,7 +1620,7 @@ export const STATIC_RULES_APPLIED = Object.freeze([
 ]);
 
 export const STATIC_RULES_NOT_APPLIED = Object.freeze([
-  Object.freeze({ rule: 'json_mode', reason: 'A hand-typed entry carries `jsonRaw`, a direct measurement against the real ingest prompt, in place of OpenRouter\'s `supported_parameters` metadata. The measurement is stronger; synthesising the metadata from it would be fabrication.' }),
+  Object.freeze({ rule: 'json_mode', reason: 'A hand-typed entry carries `jsonRaw`, a direct measurement against the real prompt for adding a source, in place of OpenRouter\'s `supported_parameters` metadata. The measurement is stronger; building the metadata from it would be fabrication.' }),
   Object.freeze({ rule: 'knowable_price', reason: 'Parses OpenRouter\'s per-token price strings. `defineOfferableModel` already refuses an entry with no price posture; a membership equivalent is asserted here.' }),
   Object.freeze({ rule: 'not_expiring', reason: 'Needs a published `expiration_date`, which no hand-typed provider publishes. Absence would make the rule unfailable.' }),
   Object.freeze({ rule: 'text_output', reason: 'Needs `architecture.output_modalities`; off by default even for fetched models.' }),

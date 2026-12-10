@@ -367,7 +367,7 @@ ok(twoInOne.model.active.rows.every((r, i, a) => i === 0 || r.ageSeconds >= a[i 
   '…strictly newest first');
 eq(twoInOne.model.active.rows[0].streams.map((s) => s.scope),
   ['session-2026-09-06-router', 'session-2026-09-05-notes'],
-  'lumina\'s OTHER scopes are not rows on the face — they are its row\'s "Other work-streams", newest first');
+  'lumina\'s OTHER scopes are not rows on the face — they are its row\'s "Other handoffs", newest first');
 eq(twoInOne.model.idle, null, 'nothing is idle in that fixture, so there is no Idle row at all');
 
 eq(oneEach.model.active.rows.map((r) => r.projectName), ['lumina', 'field-notes'],
@@ -402,7 +402,7 @@ ok(twoInOne.model.active.rows[0].toolTip.startsWith('workshop / lumina · sessio
 
 eq(legacyOnly.model.active.rows.length, 1, 'a legacy-only store: ONE active row — one project, one tool');
 eq(legacyOnly.model.active.rows[0].label, 'articles · Claude Code · 2 min ago', '…named for the domain, which IS the default project\'s slug');
-eq(legacyOnly.model.active.rows[0].streams.length, 5, '…and its five other scopes are its Other work-streams');
+eq(legacyOnly.model.active.rows[0].streams.length, 5, '…and its five other scopes are its Other handoffs');
 ok(legacyOnly.model.rows.every((r) => r.isDefaultProject === true),
   '…every row, streams included, marked as the domain\'s own project, which decides its on-disk path');
 
@@ -658,7 +658,7 @@ section('§4 what a row says, what its submenu holds, and what the icon\'s toolt
   ok(item && !item.click && Array.isArray(item.submenu), 'a row is a submenu parent with no click of its own');
   eq(item.submenu[0].label, r.submenuHeader, 'its submenu opens on the work-stream\'s header');
   eq(item.submenu.slice(1, 5).map((i) => i.label), MENU.ROW_ACTIONS.map(([, l]) => l), '… then the four actions, in order');
-  eq(item.submenu[6].label, 'Other work-streams', '… then, because there are some, an "Other work-streams" header');
+  eq(item.submenu[6].label, 'Other handoffs', '… then, because there are some, an "Other handoffs" header');
   const streams = item.submenu.slice(7);
   eq(streams.map((s) => s.label), ['router · 2 hr ago', 'notes · 1 day ago'],
     'each stream is `scope · age` — the harness is omitted because it is the row\'s own tool');
@@ -668,7 +668,7 @@ section('§4 what a row says, what its submenu holds, and what the icon\'s toolt
   item.submenu[1].click();
   eq(opened, ['workshop/lumina', 'workshop/lumina'], 'Open in The Curator on a stream or the row opens the project');
   const atlas = t.find((i) => i.id === twoInOne.model.active.rows[1].id);
-  ok(!atlas.submenu.some((i) => i.label === 'Other work-streams'), 'a row with no other streams has no such header');
+  ok(!atlas.submenu.some((i) => i.label === 'Other handoffs'), 'a row with no other streams has no such header');
 }
 {
   // The icon's tooltip keeps the fast answer, worded as what it is.
@@ -780,7 +780,7 @@ section('§6 the resume prompt and the Finder path, over both layouts');
 {
   const newest = twoInOne.model.rows[0];
   const p = RP.composeResumePrompt(newest, { domainsDir: '/knowledge' });
-  eq(p.split('\n')[0], 'Resume project "lumina" (domain "workshop"), latest scope.',
+  eq(p.split('\n')[0], 'Continue project "lumina" (domain "workshop"), latest scope.',
     'the first line names the project, qualifies it with the domain, and claims the latest scope');
   ok(p.includes('project "lumina", domain "workshop" and scope "latest"'),
     '…and the MCP call passes all three');
@@ -791,11 +791,11 @@ section('§6 the resume prompt and the Finder path, over both layouts');
 
   // A STREAM IS NOT "latest", and the prompt must not say so.
   const second = twoInOne.model.rows.find((r) => r.scope === 'session-2026-09-06-router');
-  eq(second.latest, false, 'CONTROL — an Other work-streams row is not its project\'s newest');
+  eq(second.latest, false, 'CONTROL — an Other handoffs row is not its project\'s newest');
   const p2 = RP.composeResumePrompt(second, { domainsDir: '/knowledge' });
   ok(p2.includes('scope "session-2026-09-06-router"') && !p2.includes('"latest"'),
     'so its prompt names that scope and never `latest` — "latest" there would resume a DIFFERENT work-stream than the row the user clicked');
-  eq(p2.split('\n')[0], 'Resume project "lumina" (domain "workshop"), scope "session-2026-09-06-router".',
+  eq(p2.split('\n')[0], 'Continue project "lumina" (domain "workshop"), scope "session-2026-09-06-router".',
     '…and its first line says the same thing the call does');
 
   // THE LEGACY LAYOUT.

@@ -1666,7 +1666,7 @@ section('§14  v3.66.0 — count7dAgent, summariseSessionsByProject, the union r
   process.env.CURATOR_TEST_BUNDLE_LOG_DIR = BUNDLE;
   try {
     const both = await usage.readUsageLinesUnion({ noCache: true });
-    eq(both.files, 2, 'with a second log on the machine the union reads BOTH files');
+    eq(both.files, 2, 'with a second log on the computer the union reads BOTH files');
     eq(both.records.length, 2, '…and both files’ lines');
     const single = await usage.readUsageLines({ noCache: true });
     eq(single.records.length, 1, '(control) the single-file reader sees only its own — the union is what differs');
@@ -1726,7 +1726,7 @@ section('§14  v3.66.0 — count7dAgent, summariseSessionsByProject, the union r
   // ── v3.74.0 (D5): the window the log REALLY covers, for the Settings label ──
   eq(noLog.byProjectWindow?.windowCovered, null, 'no log: windowCovered is null — not measured');
   eq(noLog.byProjectWindow?.logStartsAt, null, '…and so is where it begins');
-  eq(withLog.byProjectWindow?.unit, 'mcp-bridge-process', 'the unit counted is named: a bridge process, not a conversation');
+  eq(withLog.byProjectWindow?.unit, 'mcp-bridge-process', 'the unit counted is named: an MCP server process, not a conversation');
   eq(withLog.byProjectWindow?.windowCovered, false, '★ a log whose oldest line is 1 day old does NOT cover the 30 days asked for');
   eq(withLog.byProjectWindow?.windowDaysCovered, 1, '…it covers 1 day');
   ok(typeof withLog.byProjectWindow?.logStartsAt === 'string'

@@ -1262,14 +1262,14 @@ async function requireCuratorOwned(res, domain, project, slug) {
       ok: false, reason: 'manifest_unreadable', domain, project, manifestError: index.manifestError,
       error: `This project's foundations/manifest.json could not be read (${index.manifestError}). `
         + 'Nothing was written: rewriting a manifest this app cannot read could drop entries for '
-        + 'documents it cannot see. Fix or remove that file first.',
+        + 'foundations it cannot see. Fix or remove that file first.',
     });
     return { ok: false };
   }
   if (!index || index.present !== true) {
     res.status(400).json({
       ok: false, reason: 'no_manifest', domain, project,
-      error: 'This project has not chosen where its canonical documents live yet. Choose that first '
+      error: 'This project has not chosen where its foundations live yet. Choose that first '
         + '— keep them here, or mirror them from a folder on this computer — and then edit them.',
     });
     return { ok: false };
@@ -1353,14 +1353,14 @@ async function requireManifest(res, domain, project) {
       ok: false, reason: 'manifest_unreadable', domain, project, manifestError: index.manifestError,
       error: `This project's foundations/manifest.json could not be read (${index.manifestError}). `
         + 'Nothing was removed: rewriting a manifest this app cannot read could drop entries for '
-        + 'documents it cannot see. Fix or remove that file first.',
+        + 'foundations it cannot see. Fix or remove that file first.',
     });
     return { ok: false };
   }
   if (!index || index.present !== true) {
     res.status(400).json({
       ok: false, reason: 'no_manifest', domain, project,
-      error: 'This project has no canonical documents yet, so there is nothing to remove.',
+      error: 'This project has no foundations yet, so there is nothing to remove.',
     });
     return { ok: false };
   }
@@ -1398,8 +1398,8 @@ async function refuseMirror(res, domain) {
     res.status(403).json({
       ok: false,
       reason: 'readonly',
-      error: `"${domain}" is a read-only Shared Brain mirror. Projects and briefs live in your own `
-        + 'domains; a mirror is rebuilt from the collective on the next Pull and local writes are lost.',
+      error: `"${domain}" is a read-only copy of a Shared Brain. Projects and briefs live in your own `
+        + 'domains; a read-only copy is rebuilt from the shared wiki on the next Get updates and local writes are lost.',
     });
     return true;
   }
@@ -1977,7 +1977,7 @@ router.post('/:domain/projects', async (req, res) => {
         ? {
           reason: tier0Reason(out.foundationsError.reason),
           message: out.foundationsError.message
-            || 'The canonical documents could not be set up. The project itself was created.',
+            || 'The foundations could not be set up. The project itself was created.',
         }
         : null,
     });
@@ -2201,11 +2201,11 @@ router.delete('/:domain/:project/scopes/:scope', async (req, res) => {
     if (confirm !== scope) {
       return res.status(400).json({
         ok: false, reason: 'confirm_required',
-        error: `Type the work-stream's name to confirm. Expected "${scope}".`,
+        error: `Type the name to confirm. Expected "${scope}".`,
       });
     }
     if (isDomainActive(domain)) {
-      const { status, body } = conflictResponse(`delete work-stream "${scope}"`);
+      const { status, body } = conflictResponse(`delete the handoffs named "${scope}"`);
       return res.status(status).json(body);
     }
     const out = await store.deleteWorkStream(domain, project, scope, { confirm });
@@ -2605,7 +2605,7 @@ router.get('/:domain/:project/foundations/:slug', async (req, res) => {
         // happened to use the router's spelling, which is why nothing saw it.
         reason: tier0Reason(reason),
         error: (out && (out.error || out.message))
-          || `"${slug}" is not a foundation document in "${project}".`,
+          || `"${slug}" is not a foundation in "${project}".`,
       });
       return res.status(statusForStoreRefusal({ reason })).json(body);
     }
@@ -3063,7 +3063,7 @@ router.post('/:domain/:project/foundations/init', async (req, res) => {
         error: `This route accepts ${[...INIT_BODY_FIELDS].join(', ')}. It was also sent: ${extra.slice(0, 10).join(', ')}.`
           + (extra.includes('token')
             ? ' A GitHub token is NEVER sent here: `tokenSource` names which file on this computer to read it from '
-              + '(`config` = the read-only token in Settings, `sync` = Personal Sync’s own).'
+              + '(`config` = the read-only token in Settings, `sync` = Backup’s own).'
             : ''),
       });
     }
@@ -3302,14 +3302,14 @@ router.post('/:domain/:project/foundations/add-remote', async (req, res) => {
         error: `This route accepts ${[...ADD_REMOTE_BODY_FIELDS].join(', ')}. It was also sent: ${extra.slice(0, 10).join(', ')}.`
           + (extra.includes('token')
             ? ' A GitHub token is NEVER sent here: `tokenSource` names which file on this computer to read it from '
-              + '(`config` = the read-only token in Settings, `sync` = Personal Sync’s own).'
+              + '(`config` = the read-only token in Settings, `sync` = Backup’s own).'
             : ''),
       });
     }
     if (body.tokenSource !== undefined && body.tokenSource !== 'config' && body.tokenSource !== 'sync') {
       return res.status(400).json({
         ok: false, reason: 'invalid_token_source',
-        error: '`tokenSource` is "config" (the read-only GitHub token in Settings) or "sync" (Personal Sync’s '
+        error: '`tokenSource` is "config" (the read-only GitHub token in Settings) or "sync" (Backup’s '
           + 'own token). Omit it to use the one this repository already records. Nothing was added.',
       });
     }
@@ -3495,7 +3495,7 @@ router.post('/:domain/:project/foundations/refresh', async (req, res) => {
         error: `This route accepts ${[...REFRESH_BODY_FIELDS].join(', ')}. It was also sent: ${extra.slice(0, 10).join(', ')}.`
           + (extra.includes('token')
             ? ' A GitHub token is NEVER sent here: `tokenSource` names which file on this computer to read it from '
-              + '(`config` = the read-only token in Settings, `sync` = Personal Sync’s own).'
+              + '(`config` = the read-only token in Settings, `sync` = Backup’s own).'
             : ''),
       });
     }
@@ -3514,7 +3514,7 @@ router.post('/:domain/:project/foundations/refresh', async (req, res) => {
     if (index && index.present === true && nothingMirrored) {
       return res.status(400).json({
         ok: false, reason: 'no_sources', domain, project,
-        error: 'Nothing here is mirrored, so there is nothing to refresh. Copies and documents written here '
+        error: 'Nothing here is mirrored, so there is nothing to refresh. Copies and foundations written here '
           + 'never change on their own.',
       });
     }
@@ -3555,7 +3555,7 @@ router.post('/:domain/:project/foundations/refresh', async (req, res) => {
     if (body.tokenSource !== undefined && body.tokenSource !== 'config' && body.tokenSource !== 'sync') {
       return res.status(400).json({
         ok: false, reason: 'invalid_token_source',
-        error: '`tokenSource` is "config" (the read-only GitHub token in Settings) or "sync" (Personal Sync’s '
+        error: '`tokenSource` is "config" (the read-only GitHub token in Settings) or "sync" (Backup’s '
           + 'own token). Omit it to use the one each source already records. Nothing was refreshed.',
       });
     }
@@ -3743,7 +3743,7 @@ router.post('/:domain/:project/foundations/source', async (req, res) => {
         error: `This route accepts ${[...SOURCE_BODY_FIELDS].join(', ')}. It was also sent: ${extra.slice(0, 10).join(', ')}.`
           + (extra.includes('token')
             ? ' A GitHub token is NEVER sent here: `tokenSource` names which file on this computer to read it from '
-              + '(`config` = the read-only token in Settings, `sync` = Personal Sync’s own).'
+              + '(`config` = the read-only token in Settings, `sync` = Backup’s own).'
             : ''),
       });
     }
@@ -4124,10 +4124,10 @@ router.get('/:domain/:project/capture', async (req, res) => {
     // about it.
     let note = null;
     if (noSessionsButSaves) {
-      note = 'Saves in this window arrived through a bridge that logged no sessions — '
+      note = 'Saves in this window arrived through an MCP server that logged no sessions — '
         + 'restart the app that launched it (usually the Claude app)';
     } else if (!present) {
-      note = 'no usage log yet — the meter starts counting with the first bridge session on v3.63.0';
+      note = 'no usage log yet — the meter starts counting with the first MCP server session on v3.63.0';
     } else if (summary.totals.legacyLines > 0) {
       const n = summary.totals.legacyLines;
       note = `${n} line${n === 1 ? '' : 's'} predate session ids and are not counted`;

@@ -407,7 +407,7 @@ const ENTRIES = [
       // Events that EXIST and are deliberately NOT written, with the measured
       // reason, so `doctor` can name one it finds and a reader sees the choice.
       refusedEvents: {
-        SessionEnd: 'a hook cannot close a bridge session it has no handle on — the sid is minted inside the MCP child',
+        SessionEnd: 'a hook cannot close an MCP server session it has no handle on — the sid is minted inside the MCP child',
       },
       envelope: 'exit2',
       loopGuard: 'stop_hook_active',
@@ -455,12 +455,12 @@ const ENTRIES = [
       verdicts: Object.freeze({ c: 'measured-partial', b: 'not-measured', a: 'measured-partial' }),
       notes: Object.freeze([
         'All 12 core runs (arms C, B, A) plus both compaction-probe calls left `npm test` green — task completion and memory-layer engagement are independent variables in this dataset.',
-        'Arm C (skill + block + hooks): the SessionStart hook injects the standing brief, latest handoff and journal as additionalContext before the agent\'s first turn, so 3 of 4 sessions never called a read tool at all — they still started with state, just not via a tool call the usage log can see. `read: 1` undercounts arm C\'s actual continuity behaviour for this reason; it is not a bug in the instrument, it is the instrument\'s stated read-tool-only definition.',
+        'Arm C (skill + block + hooks): the SessionStart hook injects the brief, latest handoff and journal as additionalContext before the agent\'s first turn, so 3 of 4 sessions never called a read tool at all — they still started with state, just not via a tool call the usage log can see. `read: 1` undercounts arm C\'s actual continuity behaviour for this reason; it is not a bug in the instrument, it is the instrument\'s stated read-tool-only definition.',
         'Stop hooks do not fire in headless `-p` mode at all — confirmed across all 6 arm-C sessions (the 4 core runs plus the compaction probe and its resume): every one shows only the two SessionStart hook events and nothing else; the on-disk loop-guard markers all show `askedAt: null`.',
         '`/compact` under `-p --resume` DOES fire PreCompact, but with no hook_started/hook_response pair — the only trace is an embedded `<local-command-stdout>` block inside a user-role message reading "Compacted PreCompact […] completed successfully".',
         'Without the SessionStart hook (arms B and A), in 5 of 6 save attempts the agent found `save_working_state` by ToolSearch and then, instead of issuing a real tool_use call, fabricated a shell command or script named after the tool (e.g. `Bash({command: "mcp call my-curator save_working_state …"})`, a fake shell function wrapping the tool\'s own name, or a JSON payload written to a file and never sent anywhere) — the dominant, unpredicted finding of this campaign.',
-        'Arm B (skill + block, no hooks): zero MCP bridge sessions were logged across all 4 runs — every attempt failed before a real tool call reached the bridge, so `not-measured` here means "no session ever started", not "sessions started and failed to save".',
-        'Two limits of this instrument at measurement time, both named so a reader does not over-read the counts above: (1) a bridge process that never receives a real tool call writes no session line at all, so a failed attempt like arm B\'s is invisible to the log as anything other than silence; (2) arm C\'s hook-injected read happens before the MCP servers are available to the agent and is therefore not a tool call the usage log can record — see the arm-C note above.',
+        'Arm B (skill + block, no hooks): zero MCP server sessions were logged across all 4 runs — every attempt failed before a real tool call reached the MCP server, so `not-measured` here means "no session ever started", not "sessions started and failed to save".',
+        'Two limits of this instrument at measurement time, both named so a reader does not over-read the counts above: (1) an MCP server process that never receives a real tool call writes no session line at all, so a failed attempt like arm B\'s is invisible to the log as anything other than silence; (2) arm C\'s hook-injected read happens before the MCP servers are available to the agent and is therefore not a tool call the usage log can record — see the arm-C note above.',
         '3 of 14 sessions (one each in arms C, B and A) committed straight to the fixture\'s own git history unprompted — the task never mentioned version control — which is itself a finding about what an unprompted agent reaches for when the memory layer is not in front of it via a hook.',
       ]),
     }),
@@ -761,8 +761,8 @@ const ENTRIES = [
     // verbatim by `my-curator doctor`.
     observations: Object.freeze([
       '2026-09-25 · with the Curator block in AGENTS.md, a session told only "Continue." called get_project_context unprompted.',
-      '2026-09-25 · without the AGENTS.md block, a session saved unprompted — but to scope `main`, replacing another tool\'s handoff there.',
-      '2026-09-25 · the hooks (PreInvocation read, Stop ask) were built from the vendor documentation and had NOT yet been run — the row above reads this machine\'s own evidence since.',
+      '2026-09-25 · without the AGENTS.md block, a session saved unprompted — but to scope `main`, replacing another agent harness\'s handoff there.',
+      '2026-09-25 · the hooks (PreInvocation read, Stop ask) were built from the vendor documentation and had NOT yet been run — the row above reads this computer\'s own evidence since.',
       '2026-09-26 · with ONLY the user-level ~/.gemini/config/hooks.json, the session-start hook command ran (a marker at 08:48 UTC) but the conversation called get_project_context itself and gave no read-back of the brief — the injection was not seen used.',
       '2026-09-26 · with the project-level <repo>/.agents/hooks.json, the session-start injection WAS used: the agent read back the brief\'s directive without calling get_project_context.',
       '2026-09-26 · the Stop hook produced no save reminder in one session; whether it fired is unknown (hooks left no trace before v3.77.0\'s hook activity log).',
@@ -1757,7 +1757,7 @@ export function mcpEntryFor(id, launch, opts = {}) {
     return Object.freeze({
       ok: false,
       reason: 'no_launch_line',
-      message: 'mcpEntryFor needs the bridge launch line from buildCuratorEntry({command, args}). '
+      message: 'mcpEntryFor needs the MCP server launch line from buildCuratorEntry({command, args}). '
         + 'It is never composed here: one launch line, one source.',
     });
   }

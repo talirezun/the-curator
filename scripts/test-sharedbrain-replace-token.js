@@ -438,7 +438,7 @@ try {
     ok(/Open Shared Brain/.test(said) && /Leave this Shared Brain on this brain’s card/.test(said) && !/on this card/.test(said),
       'the refusal says where Leave is: Open Shared Brain, then the brain’s card', said);
     ok(/Replace token can’t change that/.test(said), 'the refusal says Replace token is not the way', said);
-    ok(/new member/.test(said) && /never pushed anything/.test(said), 'the refusal says what it costs: a new member identity, nothing left behind', said);
+    ok(/new member/.test(said) && /never sent anything/.test(said), 'the refusal says what it costs: a new member identity, nothing left behind', said);
     ok(!/re-run|Join wizard/i.test(said), 'the refusal no longer advises re-running the Join wizard', said);
 
     // Replace token with a write token (done in §4) did not promote the
@@ -475,7 +475,7 @@ try {
     const joined = await post('/api/sharedbrain/save', { connection: { ...fresh } });
     const NEW_ID = joined.json && joined.json.connection && joined.json.connection.id;
     const nc = stored().find((c) => c.id === NEW_ID);
-    ok(joined.status === 200 && nc && nc.read_only === false, 'joining again with a write token saves a contributor connection', joined.json);
+    ok(joined.status === 200 && nc && nc.read_only === false, 'joining again with a write token saves a member connection', joined.json);
     ok(nc && nc.fellow_id && nc.fellow_id !== OLD_FELLOW, 'it is a NEW member identity (a new fellow_id), as the refusal says', { old: OLD_FELLOW, now: nc && nc.fellow_id });
 
     const pu = await request('POST', `/api/sharedbrain/${NEW_ID}/push`, { local_domain: 'research' });
@@ -536,7 +536,7 @@ section('§6  The view');
   ok(/id="sb-token-replace-c1"/.test(html) && /id="sb-token-input-c1"/.test(html) && /data-sb-action="token-replace-save"/.test(html), 'the open panel: the field and Check and save');
   ok(!/<input[^>]*value=/.test(html), 'the token input has NO value attribute');
   ok(/Contents: Read and write/.test(html) && /acme\/cohort-brain/.test(html), 'a pushing connection is told what the token needs, for which repository');
-  ok(/admin token stays/.test(box.renderReplaceToken({ ...gh, has_admin_token: true }, card, false)), 'an admin is told the admin token stays');
+  ok(/admin token stays/.test(box.renderReplaceToken({ ...gh, has_admin_token: true }, card, false)), 'an admin is told the admin code stays');
   ok(/read-only membership/.test(box.renderReplaceToken({ ...gh, read_only: true }, card, false)), 'a read-only member is told reading is enough');
 
   // Cancel dismisses THIS rejection only.

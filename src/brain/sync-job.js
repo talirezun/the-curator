@@ -38,7 +38,7 @@ let _seq = 0;
 
 export class SyncBusyError extends Error {
   constructor(running) {
-    super('A sync is already running (' + running.kind + ', started ' + running.startedAt + '). ' +
+    super('A backup is already running (' + running.kind + ', started ' + running.startedAt + '). ' +
           'It keeps going on its own — wait for it to finish; this one was not started.');
     this.code = 'sync_running';
     this.running = { ...running };

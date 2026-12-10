@@ -69,7 +69,7 @@ process.env.CURATOR_TEST_USER_DATA_DIR = USER_DATA_DIR;
 const store = await import('../src/brain/working-state.js');
 {
   const r = await store.createProject(D, 'lumina', {
-    brief: '# Project brief — lumina\n\n## Standing brief\n\nBuild lumina carefully.\n',
+    brief: '# Brief — lumina\n\n## Brief\n\nBuild lumina carefully.\n',
   });
   if (!r.ok) throw new Error(`fixture: createProject — ${r.reason}`);
   const s = await store.saveWorkingState(D, {
@@ -208,7 +208,7 @@ section('§2  session-start (PreInvocation): once per conversation, in its own e
   ok(typeof parse(ctx)?.injectSteps?.[0]?.ephemeralMessage === 'string',
     '`my-curator context --for-hook --harness antigravity` emits the same envelope');
   // v3.76.0: the injection says whose work-stream it opened and where saves go.
-  ok(/Opened the newest work-stream, scope 'main' \(.*\) — not Antigravity's own\. Antigravity's saves go to its own scope 'antigravity'/.test(text || ''),
+  ok(/Opened the newest scope: 'main' \(.*\) — not Antigravity's own\. Antigravity's saves go to its own scope 'antigravity'/.test(text || ''),
     "the bootstrap says it opened `main`, not Antigravity's own, and that Antigravity's saves go to `antigravity`",
     (text || '').split('\n').find((l) => /saves go/.test(l)));
   ok(/Antigravity's saves go to its own scope 'antigravity'/.test(parse(ctx)?.injectSteps?.[0]?.ephemeralMessage || ''),
@@ -379,7 +379,7 @@ section('§5  doctor — MCP files, hook file, skills by hash, the AGENTS.md blo
   // The Antigravity row runs until the next harness row (Cursor follows it in table order).
   const block = txt.slice(txt.indexOf('  Antigravity —'), txt.indexOf('  Cursor —'));
   ok(block.length > 0 && block.startsWith('  Antigravity —'), 'the text report carries an Antigravity row');
-  ok(/Antigravity — bridge configured \(1 file\) · 2 Curator hook file · hook format documented · hooks installed · not yet seen running on this machine/.test(block), 'the text row reads configured, hooked (user + project hooks.json), format documented, NOT seen running', block.split('\n')[0]);
+  ok(/Antigravity — MCP server configured \(1 file\) · 2 Curator hook file · hook format documented · hooks installed · not yet seen running on this computer/.test(block), 'the text row reads configured, hooked (user + project hooks.json), format documented, NOT seen running', block.split('\n')[0]);
   // v3.77.0: the row once read `hooks: verified` two lines above "have NOT been
   // run yet". No bare state word may appear in the row's head again.
   ok(!/hooks: (verified|unverified)/.test(block.split('\n')[0]), '…and never the bare state word that read as a claim the hooks ran', block.split('\n')[0]);

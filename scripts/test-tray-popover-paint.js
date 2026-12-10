@@ -164,7 +164,7 @@ function payload(gen = 7, theme = 'dark', o = {}) {
         { kind: 'separator', key: 'k1' },
         { kind: 'header', key: 'k2', label: 'Active · last 24 h' },
         { kind: 'drill', key: 'k3', drill: 'p:1', label: label1, sublabel: 'opus-5.5 — v1.3.0 shipped', img: img('dot', 13, 13, 'recent') },
-        { kind: 'statement', key: 'k3s', label: 'Two agent tools are writing ott · main.', sublabel: null, img: null },
+        { kind: 'statement', key: 'k3s', label: 'Two agent harnesses are writing ott · main.', sublabel: null, img: null },
         { kind: 'separator', key: 'k9' },
         { kind: 'drill', key: 'k9k', drill: 'p:2', label: 'Knowledge · 2 domains', sublabel: null, img: null },
         { kind: 'action', key: 'k10', id: 'tray-open-memory', label: 'Open Projects…', sublabel: null, img: null },
@@ -182,7 +182,7 @@ function payload(gen = 7, theme = 'dark', o = {}) {
         { kind: 'header', key: 'k4', label: 'projects / ott · main' },
         { kind: 'action', key: 'k5', id: 'tray-row-0:open', label: 'Open in The Curator', sublabel: null, img: null },
         { kind: 'action', key: 'k8', id: 'tray-row-0:reveal', label: 'Show current.md in File Explorer', sublabel: null, img: null },
-        { kind: 'drill', key: 'k8o', drill: 'p:3', label: 'Other work-streams', sublabel: null, img: null },
+        { kind: 'drill', key: 'k8o', drill: 'p:3', label: 'Other scopes', sublabel: null, img: null },
       ], details: [{ label: null, lines: ['ott · main', 'machine: pc-1a2b3c', 'written: 21 Nov 2026, 13:37'] },
         { label: 'Open in The Curator', lines: ['Opens the project page.'] }] },
       'p:2': { id: 'p:2', parent: 'root', title: 'Knowledge · 2 domains', subtitle: null, rows: [
@@ -190,7 +190,7 @@ function payload(gen = 7, theme = 'dark', o = {}) {
         { kind: 'statement', key: 'k31', label: 'notes · 687 pages', sublabel: null, img: img('bar', 22, 4) },
         { kind: 'statement', key: 'k32', label: 'research · 212 pages', sublabel: null, img: img('bar', 22, 4) },
       ], details: [] },
-      'p:3': { id: 'p:3', parent: 'p:1', title: 'Other work-streams', subtitle: null, rows: [
+      'p:3': { id: 'p:3', parent: 'p:1', title: 'Other scopes', subtitle: null, rows: [
         { kind: 'action', key: 'k40', id: 'tray-row-1:open', label: 'ott · tests', sublabel: null, img: null },
       ], details: [] },
     },
@@ -210,12 +210,12 @@ function twoProjects(gen, betaFirst) {
     pages.root.rows.push({ kind: 'drill', key: 'k' + (k++), drill: main, label: `${pr.name} · Claude Code · ${pr.age}`, sublabel: null, img: null });
     pages[main] = { id: main, parent: 'root', title: `${pr.name} · Claude Code · ${pr.age}`, subtitle: null,
       details: [{ label: null, lines: [`work / ${pr.name} · main`, 'machine: pc-1'] }], rows: [
-        { kind: 'action', key: 'k' + (k++), id: `tray-row-${i}:resume`, label: 'Copy resume prompt', sublabel: null, img: null },
+        { kind: 'action', key: 'k' + (k++), id: `tray-row-${i}:resume`, label: 'Copy continue prompt', sublabel: null, img: null },
         { kind: 'drill', key: 'k' + (k++), drill: research, label: 'research · 2 hr ago', sublabel: null, img: null }] };
     pages[research] = { id: research, parent: main, title: 'research · 2 hr ago', subtitle: null,
       details: [{ label: null, lines: [`work / ${pr.name} · research`, 'machine: pc-1'] }], rows: [
         { kind: 'action', key: 'k' + (k++), id: `tray-row-${i + 2}:open`, label: 'Open in The Curator', sublabel: null, img: null },
-        { kind: 'action', key: 'k' + (k++), id: `tray-row-${i + 2}:resume`, label: 'Copy resume prompt', sublabel: null, img: null }] };
+        { kind: 'action', key: 'k' + (k++), id: `tray-row-${i + 2}:resume`, label: 'Copy continue prompt', sublabel: null, img: null }] };
   });
   pages.root.rows.push({ kind: 'action', key: 'k' + (k++), id: 'tray-quit', label: 'Quit The Curator', sublabel: null, img: null });
   return withSids({ v: 1, gen, theme: 'dark', root: 'root', pages });
@@ -285,7 +285,7 @@ section('§3 payload → nodes + ARIA');
   ok(proj && proj.hasClass('pop-row--two') && proj.all(e => e.hasClass('pop-sub'))[0]?.textContent === 'opus-5.5 — v1.3.0 shipped',
     'a row with a sublabel is a two-line row with the second line in .pop-sub');
   ok(proj && proj.all(e => e.hasClass('pop-chev')).length === 1, 'a drill row carries a chevron');
-  for (const label of ['Two agent tools are writing ott · main.', 'Active · last 24 h', 'Updated 13:37']) {
+  for (const label of ['Two agent harnesses are writing ott · main.', 'Active · last 24 h', 'Updated 13:37']) {
     const e = byLabel(t.doc, label);
     ok(e && e.getAttribute('aria-disabled') === 'true', `"${label}" is aria-disabled (statement/header/stamp)`);
   }
@@ -369,7 +369,7 @@ section('§5 every action id is clickable and calls act(currentGen, id)');
   ok(reached.size === allIds.length, `every action id on every page is clickable and calls act(7, id) (${reached.size}/${allIds.length})`);
   // drills, statements, headers, stamps never call act
   const t3 = load(); t3.send(p);
-  for (const label of ['Active · last 24 h', 'Two agent tools are writing ott · main.', 'Updated 13:37']) byLabel(t3.doc, label).click();
+  for (const label of ['Active · last 24 h', 'Two agent harnesses are writing ott · main.', 'Updated 13:37']) byLabel(t3.doc, label).click();
   byLabel(t3.doc, 'Knowledge · 2 domains').click();
   ok(t3.api.acts.length === 0, 'headers, statements, stamps and drills never call act (a drill stays local)');
   ok(t3.paint.instance.state().pageId === 'p:2', 'the drill opened its page locally');
@@ -409,11 +409,11 @@ section('§6 drill-in and back');
     'a labelled DetailGroup shows its label; the page\'s own group (label null) shows none');
   ok(!menuOf(t.doc).all(e => e === det).length, 'Details sit OUTSIDE the role=menu element (a menu holds only items)');
   ok(t.doc.activeElement === byLabel(t.doc, 'Open in The Curator'), 'focus lands on the first pressable row of the page');
-  byLabel(t.doc, 'Other work-streams').click();
+  byLabel(t.doc, 'Other scopes').click();
   ok(pop.state().pageId === 'p:3', 'a page can drill one level more');
   items(t.doc)[0].click();
   ok(pop.state().pageId === 'p:1', 'back returns to the PARENT page (p:1), not root');
-  ok(t.doc.activeElement === byLabel(t.doc, 'Other work-streams'), 'and focus returns to the row that opened the page');
+  ok(t.doc.activeElement === byLabel(t.doc, 'Other scopes'), 'and focus returns to the row that opened the page');
   pop.back();
   ok(pop.state().pageId === 'root' && t.doc.activeElement === byLabel(t.doc, 'ott · Claude Code · 8 min ago'),
     'back to root lands on the project row');
@@ -534,7 +534,7 @@ section('§9 a new payload while a page is open; stale nodes never act');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§9b the audit\'s M1: a refresh never swaps the open page for another project\'s work-stream');
+section('§9b the audit\'s M1: a refresh never swaps the open page for another project\'s scope');
 {
   const t = load(); t.send(twoProjects(1, false));
   byLabel(t.doc, 'alpha · Claude Code · 10 min ago').click();
@@ -550,7 +550,7 @@ section('§9b the audit\'s M1: a refresh never swaps the open page for another p
   eq2(detailsFirstLine(t.doc), 'work / alpha · research', 'after beta saves and moves up, the open page is STILL alpha·research (found by its sid, at its new id)');
   ok(t.paint.instance.state().pageId === 'p:3', `…now page ${t.paint.instance.state().pageId}`);
   ok(items(t.doc).find((e) => e === t.doc.activeElement)?.getAttribute('aria-label') === focusedLabel, `focus stays on the same row by what it says ("${focusedLabel}")`);
-  byLabel(t.doc, 'Copy resume prompt').click();
+  byLabel(t.doc, 'Copy continue prompt').click();
   eq2(t.api.acts.at(-1), [2, 'tray-row-3:resume'], 'the press carries the id of ALPHA·research in the new build (tray-row-3), never beta\'s (tray-row-2)');
   // without a sid on the old page (or a sid that no longer exists): back to root, never a guess
   const u = load(); u.send(twoProjects(1, false));
@@ -586,7 +586,7 @@ section('§9b the audit\'s M1: a refresh never swaps the open page for another p
   ok(detailsFirstLine(t.doc) === 'work / alpha · research', 'REAL MODEL — CONTROL: on alpha·research');
   t.send(build(5));                                    // beta saves, moves to the top
   ok(detailsFirstLine(t.doc) === 'work / alpha · research', 'REAL MODEL — after the refresh the open page is still alpha·research');
-  byLabel(t.doc, 'Copy resume prompt').click();
+  byLabel(t.doc, 'Copy continue prompt').click();
   const [g, id] = t.api.acts.at(-1);
   eq2([gate.act(g, id, {}), ran], [true, ['resume work/alpha / research']], 'REAL MODEL — "Copy resume prompt" runs for work/alpha research, never beta');
 }
@@ -692,7 +692,7 @@ function check(name, src, probe) {
   check('statement not aria-disabled',
     mutant("if (kind === 'header' || kind === 'statement' || kind === 'stamp') {\n        e.setAttribute('aria-disabled', 'true');",
       "if (kind === 'header' || kind === 'stamp') {\n        e.setAttribute('aria-disabled', 'true');"),
-    (src) => { const t = load(src); t.send(payload()); return byLabel(t.doc, 'Two agent tools are writing ott · main.').getAttribute('aria-disabled') === 'true'; });
+    (src) => { const t = load(src); t.send(payload()); return byLabel(t.doc, 'Two agent harnesses are writing ott · main.').getAttribute('aria-disabled') === 'true'; });
   // 14. size not rounded up
   check('size rounded down',
     mutant("var rh = Math.ceil(Number(host.getBoundingClientRect().height) || 0);", "var rh = Math.floor(Number(host.getBoundingClientRect().height) || 0);"),

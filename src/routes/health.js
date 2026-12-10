@@ -160,8 +160,8 @@ async function assertWritableDomain(domain) {
   await assertDomain(domain);
   if (await isDomainReadonly(domain)) {
     const err = new Error(
-      `Domain "${domain}" is a read-only Shared Brain mirror — fixes here would be ` +
-      `overwritten on the next Pull. Fix the issue in your personal contributing domain, ` +
+      `Domain "${domain}" is a read-only copy of a Shared Brain — fixes here would be ` +
+      `overwritten on the next Get updates. Fix the issue in your personal contributing domain, ` +
       `then press Send on that Shared Brain's page in Team's brain.`
     );
     err.status = 400;
@@ -799,7 +799,7 @@ router.post('/:domain/orphans/apply', async (req, res) => {
   if (plan.length > MAX_ORPHAN_PLAN) return res.status(400).json({ error: `Plan too large (${plan.length}); cap is ${MAX_ORPHAN_PLAN}.` });
 
   if (isUpdateInProgress()) {
-    const { status, body } = conflictResponse(`rescue orphans in "${domain}"`);
+    const { status, body } = conflictResponse(`link the pages nothing links to in "${domain}"`);
     return res.status(status).json(body);
   }
   const releaseRegistry = registerWrite(domain, 'orphan-rescue-apply');
@@ -1163,7 +1163,7 @@ router.post('/:domain/dismiss', async (req, res) => {
     const { type, issue } = req.body || {};
     if (!type) return res.status(400).json({ error: 'Missing type' });
     if (!DISMISSIBLE_TYPES.has(type)) {
-      return res.status(400).json({ error: `Type "${type}" cannot be dismissed.` });
+      return res.status(400).json({ error: `Type "${type}" cannot be left as is.` });
     }
     if (!issue || typeof issue !== 'object') {
       return res.status(400).json({ error: 'Missing issue' });
@@ -1192,7 +1192,7 @@ router.post('/:domain/undismiss', async (req, res) => {
     const { type, issue } = req.body || {};
     if (!type) return res.status(400).json({ error: 'Missing type' });
     if (!DISMISSIBLE_TYPES.has(type)) {
-      return res.status(400).json({ error: `Type "${type}" cannot be un-dismissed.` });
+      return res.status(400).json({ error: `Type "${type}" cannot be brought back.` });
     }
     if (!issue || typeof issue !== 'object') {
       return res.status(400).json({ error: 'Missing issue' });

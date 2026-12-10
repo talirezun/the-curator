@@ -557,7 +557,7 @@ export async function compileToWikiHandler(args, storage) {
   if (!releaseFileLock) {
     return {
       ok: false,
-      error: `Another process is writing to "${domain}" right now (likely the Curator app running an ingest or compile). Wait a moment and retry. If you believe this is stale, delete <domains>/${domain}/.write-lock manually.`,
+      error: `Another process is writing to "${domain}" right now (likely the Curator app adding a source or saving to the wiki). Wait a moment and retry. If you believe this is stale, delete <domains>/${domain}/.write-lock manually.`,
       conflict: 'file_lock',
     };
   }

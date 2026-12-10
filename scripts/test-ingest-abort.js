@@ -519,7 +519,7 @@ await section('6. The queue — a cancel stops the FILE, not just the batch', as
 
     assertEq(settled.status, 'cancelled', 'the job settles as cancelled');
     assertEq(settled.items[0].status, 'cancelled', 'the in-flight item is marked cancelled (not failed, not stuck running)');
-    assert(/Re-ingest this file/i.test(settled.items[0].error || ''),
+    assert(/Add this file again/i.test(settled.items[0].error || ''),
       'the item carries an honest partial-state message telling the user how to recover',
       settled.items[0].error);
     assert(/some pages may already have been written/i.test(settled.items[0].error || ''),

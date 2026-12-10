@@ -351,7 +351,7 @@ section('8. Shared Brain: the deterministic steps keep figures and identifiers')
   const FACT = 'As of v1.4, `risk-svc` listens on port 7103; `ORDERS_RISK_TIMEOUT_MS` defaults to `120` (2028)';
   eq(synth.sanitizeFellowText(FACT), FACT, 'sanitizeFellowText leaves a one-line fact byte for byte');
   const page = synth.composeCollectivePage({ title: 'Risk', type: 'entity', keyFacts: [FACT], relatedLinks: [], provenanceSection: '## Provenance\n- x\n', lastSynthesizedIso: '2028-06-02' });
-  ok(page.includes(`## Key Facts\n\n- ${FACT}`), 'the collective page renders it under Key Facts unchanged');
+  ok(page.includes(`## Key Facts\n\n- ${FACT}`), 'the shared wiki page renders it under Key Facts unchanged');
   const d = makeDomain();
   await quiet(() => writePage(d.name, 'entities/risk.md', page, { replace: true }));
   ok(d.read('entities/risk.md').includes(`- ${FACT}`), 'and a mirror pull (writePage replace) writes it unchanged');
@@ -456,7 +456,7 @@ section('10. one Key Facts reading for a data source read before Key Facts exist
   const r1 = await quiet(() => ingestFile(L1.d.name, sourceFile('plan.md', DATA_SRC), 'plan.md', true, null, { llm: reply('plan'), buildModel: 'fake-1' }));
   eq(calls10.n, 1, 'ingest: the key-facts reading makes its one call');
   ok(L1.d.read('summaries/plan.md').includes('## Key Facts') && L1.d.read('summaries/plan.md').includes('- one'), 'the summary gains Key Facts and keeps its text');
-  ok(r1.warnings.some((w) => /next re-ingest with this model makes no AI call/.test(w)), 'and the report says it happens once');
+  ok(r1.warnings.some((w) => /Adding the source again with this model makes no AI call/.test(w)), 'and the report says it happens once');
   const last = (await readManifest(L1.d.name)).filter((r) => r.completed).pop();
   eq(last.keyFacts, ingest.KEY_FACTS_VERSION, 'the completed record carries the Key Facts marker');
   eq((await ingest.planRepeatIngest(L1.d.name, L1.sha256, 'fake-1')).kind, 'nothing', 'plan: marker present → no call');
@@ -583,7 +583,7 @@ section('11. second audit: no $0 quote before a spend, exact estimates, one try 
   calls.summaryOnly = true; calls.n = 0;
   const e1 = await quiet(() => ingestFile(E1.d.name, sourceFile('plan5.md', DATA_SRC), 'plan5.md', true, null, { llm: reply('plan5'), buildModel: M }));
   eq(calls.n, 1, 'E: the one reading ran');
-  ok(e1.warnings.some((w) => /found no figures to add to a Key Facts section/.test(w) && /next re-ingest with this model makes no AI call/.test(w)), 'E: it wrote none, and the notice says so');
+  ok(e1.warnings.some((w) => /found no figures to add to a Key Facts section/.test(w) && /Adding the source again with this model makes no AI call/.test(w)), 'E: it wrote none, and the notice says so');
   eq((await ingest.planRepeatIngest(E1.d.name, E1.sha256, M)).kind, 'nothing', 'E: it is marked whatever it wrote: no second offer');
   calls.n = 0;
   const e2 = await quiet(() => ingestFile(E1.d.name, sourceFile('plan5.md', DATA_SRC), 'plan5.md', true, null, { llm: reply('plan5'), buildModel: M }));

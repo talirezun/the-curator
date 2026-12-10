@@ -173,26 +173,26 @@ section('1. F-01 CRITICAL — rotate requires proof of possession');
 {
   const before = getSharedBrainWithToken(MEMBER_ID).admin_token;
   ok(before === undefined || before === null,
-    'fixture precondition: the member connection stores NO admin token');
+    'fixture precondition: the member connection stores NO admin code');
 
   // (a) A plain contributor asking for one — the live-proven escalation.
   const r1 = await req('POST', `/api/sharedbrain/${MEMBER_ID}/admin-token/rotate`, {});
-  eq(r1.status, 403, 'a connection with no admin token is REFUSED, not issued one');
+  eq(r1.status, 403, 'a connection with no admin code is REFUSED, not issued one');
   eq(r1.body && r1.body.code, 'no_admin_token', 'the refusal carries code=no_admin_token');
   ok(!(r1.body && r1.body.admin_token), 'no token is returned on the refusal');
   // v4.1.2 (integration): the sentence names no path the app refuses (the
   // wizard for a brain already connected is refused by connectionClash).
   ok(r1.body && !/re-run the brain-setup wizard/.test(r1.body.error) && /can't add one to an existing connection/.test(r1.body.error)
-    && /Settings › Collaborators/.test(r1.body.error), 'the refusal says no admin token can be added, and points at GitHub\'s collaborator settings', r1.body && r1.body.error);
+    && /Settings › Collaborators/.test(r1.body.error), 'the refusal says no admin code can be added, and points at GitHub\'s collaborator settings', r1.body && r1.body.error);
   const afterRefusal = getSharedBrainWithToken(MEMBER_ID).admin_token;
   ok(afterRefusal === undefined || afterRefusal === null,
-    'AND NOTHING WAS WRITTEN — the member connection still stores no admin token');
+    'AND NOTHING WAS WRITTEN — the member connection still stores no admin code');
 
   // (b) Even supplying a plausible-looking token does not help a connection
   //     that has none: there is nothing to compare against.
   const r1b = await req('POST', `/api/sharedbrain/${MEMBER_ID}/admin-token/rotate`,
     { admin_token: ADMIN_TOKEN });
-  eq(r1b.status, 403, 'another connection\'s admin token does not unlock this one');
+  eq(r1b.status, 403, 'another connection\'s admin code does not unlock this one');
   eq(r1b.body && r1b.body.code, 'no_admin_token', 'still no_admin_token — the gate reads THIS connection');
 
   // (c) The real admin, with no token in the body.
@@ -200,14 +200,14 @@ section('1. F-01 CRITICAL — rotate requires proof of possession');
   eq(r2.status, 403, 'the admin must still supply the current token');
   eq(r2.body && r2.body.code, 'admin_token_required', 'code=admin_token_required when the body carries none');
   eq(getSharedBrainWithToken(ADMIN_ID).admin_token, ADMIN_TOKEN,
-    'the stored admin token is untouched by a refused rotation');
+    'the stored admin code is untouched by a refused rotation');
 
   // (d) Wrong token. Same LENGTH as the real one, so this cannot pass by
   //     accident through any length-based short-circuit.
   const wrong = 'sbat_' + 'b'.repeat(40);
   eq(wrong.length, ADMIN_TOKEN.length, 'control: the wrong token is the same length as the right one');
   const r3 = await req('POST', `/api/sharedbrain/${ADMIN_ID}/admin-token/rotate`, { admin_token: wrong });
-  eq(r3.status, 403, 'a wrong admin token is refused');
+  eq(r3.status, 403, 'a wrong admin code is refused');
   eq(r3.body && r3.body.code, 'admin_token_mismatch', 'code=admin_token_mismatch');
   ok(r3.body && !/re-run the brain-setup wizard/.test(r3.body.error) && /can't be reissued/.test(r3.body.error),
     'the mismatch sentence says a lost token can\'t be reissued, never "re-run the wizard"', r3.body && r3.body.error);
@@ -240,10 +240,10 @@ section('1. F-01 CRITICAL — rotate requires proof of possession');
   const rv = await req('POST', `/api/sharedbrain/${MEMBER_ID}/revoke`, {
     admin_token: ADMIN_TOKEN, fellow_id: randomUUID(),
   });
-  eq(rv.status, 403, 'revoke on a connection with no admin token is still 403');
+  eq(rv.status, 403, 'revoke on a connection with no admin code is still 403');
   eq(rv.body.error, 'admin_token is required and must match the connection',
     'the revoke sentence is BYTE-IDENTICAL to the one the view has always rendered');
-  eq(rv.body.code, 'no_admin_token', 'and it now also carries the machine-readable code');
+  eq(rv.body.code, 'no_admin_token', 'and it now also carries the computer-readable code');
 
   // (h) The UI needs to know whether to draw the affordance at all.
   const list = await req('GET', '/api/sharedbrain/list');
@@ -251,7 +251,7 @@ section('1. F-01 CRITICAL — rotate requires proof of possession');
   const adminRow = rows.find(c => c.id === ADMIN_ID);
   const memberRow = rows.find(c => c.id === MEMBER_ID);
   eq(adminRow.has_admin_token, true, 'GET /list reports has_admin_token:true for the admin');
-  eq(memberRow.has_admin_token, false, 'GET /list reports has_admin_token:false for a plain contributor');
+  eq(memberRow.has_admin_token, false, 'GET /list reports has_admin_token:false for a plain member');
   ok(typeof adminRow.admin_token === 'string' && adminRow.admin_token.endsWith('…'),
     'and the token itself is still MASKED in the listing');
 }
@@ -327,7 +327,7 @@ section('2b. v3.65.3 — a different brain with the same mirror name is refused,
   eq(rSecond.status, 400, 'a different brain with the same mirror name is refused at /save');
   ok(/already\s+uses the local domain shared-reading-group/i.test(rSecond.body.error || ''),
     'the refusal names the mirror domain both would share');
-  ok(/can't share one\s+mirror/i.test(rSecond.body.error || ''), 'and says why');
+  ok(/can't share one\s+read-only copy/i.test(rSecond.body.error || ''), 'and says why');
   ok(!getSharedBrains().some(c => c.id === second.id), 'the clashing connection was not written');
   const rCase = await req('POST', '/api/sharedbrain/save',
     { connection: { ...second, id: randomUUID(), fellow_id: randomUUID(), shared_brain_slug: 'Reading-Group' } });

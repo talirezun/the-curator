@@ -270,7 +270,7 @@ function validateConnection(conn) {
   // (v3.0.2).
   const mirror = conn.local_domains.find(d => d.toLowerCase().startsWith('shared-'));
   if (mirror) {
-    throw new Error(`SharedBrain connection: "${mirror}" is a read-only Shared Brain mirror and cannot be a contributing domain`);
+    throw new Error(`SharedBrain connection: "${mirror}" is a read-only copy of a Shared Brain and cannot be a contributing domain`);
   }
 }
 
@@ -363,8 +363,8 @@ export function connectionClash(candidate, existing, opts) {
         kind: 'identity',
         clash,
         message:
-          `SharedBrain connection: this machine is already connected to that shared brain ` +
-          `(“${clash.label}”). Joining it twice would give you two contributor identities, ` +
+          `SharedBrain connection: this computer is already connected to that shared brain ` +
+          `(“${clash.label}”). Joining it twice would give you two member identities, ` +
           `so half your contributions would survive an erasure request. Use the existing ` +
           `connection, or remove it first if you need to re-join with new credentials.`,
       };
@@ -386,7 +386,7 @@ export function connectionClash(candidate, existing, opts) {
           message:
             `SharedBrain connection: another Shared Brain on this computer, “${clash.label}”, already ` +
             `uses the local domain shared-${clash.shared_brain_slug}. Two brains can't share one ` +
-            `mirror — ask this brain's admin to rename it, or leave “${clash.label}” first.`,
+            `read-only copy — ask this brain's admin to rename it, or leave “${clash.label}” first.`,
         };
       }
     }

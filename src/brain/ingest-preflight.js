@@ -45,11 +45,11 @@ async function checkFolder(abs, rel, problems) {
     try { isDir = (await stat(abs)).isDirectory(); } catch { isDir = false; }
   }
   if (!isDir) {
-    problems.push(`"${rel}" is a file, not a folder. The Curator writes pages into a folder of that name — rename or move that file, then ingest again.`);
+    problems.push(`"${rel}" is a file, not a folder. The Curator writes pages into a folder of that name — rename or move that file, then add the source again.`);
     return true;
   }
   if (!(await writable(abs))) {
-    problems.push(`The folder "${rel}" is read-only, so no page could be written there. Make it writable, then ingest again.`);
+    problems.push(`The folder "${rel}" is read-only, so no page could be written there. Make it writable, then add the source again.`);
   }
   return true;
 }
@@ -59,11 +59,11 @@ async function checkFile(abs, rel, problems) {
   const l = await lstatOrNull(abs);
   if (!l) return;
   if (l.isSymbolicLink()) {
-    problems.push(`"${rel}" is a symbolic link. The Curator never writes through a link, so it could not update this file — replace the link with the file itself, then ingest again.`);
+    problems.push(`"${rel}" is a symbolic link. The Curator never writes through a link, so it could not update this file — replace the link with the file itself, then add the source again.`);
   } else if (l.isDirectory()) {
-    problems.push(`"${rel}" is a folder, not a file. The Curator keeps a file of that name — rename or move the folder, then ingest again.`);
+    problems.push(`"${rel}" is a folder, not a file. The Curator keeps a file of that name — rename or move the folder, then add the source again.`);
   } else if (!l.isFile()) {
-    problems.push(`"${rel}" is not an ordinary file, so The Curator could not update it. Remove it, then ingest again.`);
+    problems.push(`"${rel}" is not an ordinary file, so The Curator could not update it. Remove it, then add the source again.`);
   }
 }
 
@@ -78,7 +78,7 @@ export async function ingestWriteProblems(domain, summaryPath) {
   const hasWiki = await checkFolder(wiki, 'wiki', problems);
   if (problems.length) return problems;   // nothing below can be judged
   if (!hasWiki && !(await writable(domainPath(domain)))) {
-    problems.push(`The domain folder "${domain}" is read-only, so its wiki folder could not be created. Make it writable, then ingest again.`);
+    problems.push(`The domain folder "${domain}" is read-only, so its wiki folder could not be created. Make it writable, then add the source again.`);
     return problems;
   }
   await checkFolder(rawPath(domain), 'raw', problems);
@@ -87,7 +87,7 @@ export async function ingestWriteProblems(domain, summaryPath) {
     // it into place, so wiki/ itself must be writable: for log.md and index.md,
     // and to create a page folder that is missing.
     if (!(await writable(wiki))) {
-      problems.push(`The folder "wiki" is read-only, so log.md, index.md and any missing page folder could not be written. Make it writable, then ingest again.`);
+      problems.push(`The folder "wiki" is read-only, so log.md, index.md and any missing page folder could not be written. Make it writable, then add the source again.`);
     }
     for (const folder of ['entities', 'concepts', 'summaries']) {
       await checkFolder(path.join(wiki, folder), `wiki/${folder}`, problems);
@@ -106,7 +106,7 @@ export async function assertIngestCanWrite(domain, summaryPath) {
   const problems = await ingestWriteProblems(domain, summaryPath);
   if (problems.length === 0) return;
   const err = new Error(
-    `Nothing was sent to the AI and nothing was charged: this ingest could not save its pages. ` +
+    `Nothing was sent to the AI and nothing was charged: adding this source could not save its pages. ` +
     problems.join(' ')
   );
   err.code = 'INGEST_CANNOT_WRITE';

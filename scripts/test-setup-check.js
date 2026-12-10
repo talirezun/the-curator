@@ -836,7 +836,7 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const r = run({ pairs, machine: { ids: ['mac-a-111111'] }, machineRows: [], repo: { path: curRepo, source: 'set' }, marker: { present: true, namesThis: true, line: 'projects/ott', git: { repo: false } },
       sync: { configured: true, incoming: ['projects/state/ott/main/mac-b-222222/current.md'] } });
     const si = r.toFix.find((f) => f.kind === 'sync-incoming');
-    ok(si && si.text === 'Another computer saved a newer note; it’s waiting in your backup on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
+    ok(si && si.text === 'Another computer saved a newer handoff; it’s waiting in your backup on GitHub.' && si.detail === 'Back up now before you start the agent.' && si.machine === 'mac-b-222222' && si.fix.kind === 'sync' && si.fix.label === 'Back up now',
       'sync-incoming names the computer by its NAME, never its folder id or a raw hostname (G3: "Another computer" until its file names it), one line per computer', si);
     const t = r.tools.find((x) => x.id === 'claude-code');
     ok(t.parts.mcp.travels === 'this-computer' && t.parts.skills.travels === 'this-computer' && t.parts.hooks.travels === 'this-computer' && t.parts.block.travels === 'project-git', 'tool parts: mcp/skills/hooks travel nowhere (this computer), the block by the project\'s git', t.parts);
@@ -1090,7 +1090,7 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   ok(here && here.name === 'Desk Mac' && here.installs[0].computerName === 'Desk Mac' && one.physical[0] === here,
     'C-1: this computer is first and named by its own setting (thisComputerName)', here);
   const inc = one.toFix.filter((f) => f.kind === 'sync-incoming');
-  ok(inc.length === 1 && inc[0].waiting === 2 && inc[0].text === 'Studio laptop saved a newer note; it’s waiting in your backup on GitHub.'
+  ok(inc.length === 1 && inc[0].waiting === 2 && inc[0].text === 'Studio laptop saved a newer handoff; it’s waiting in your backup on GitHub.'
     && inc[0].simpleText === 'Studio laptop saved newer handoffs; they’re waiting in your backup on GitHub.'
     && inc[0].computerName === 'Studio laptop' && inc[0].machine === 'sams-macbook-pro-aa11bb',
     'C-1/C-2: ONE "newer handoff" line for the computer (both installs\' waiting added), by its name; machine keeps the raw id', inc);
@@ -1110,7 +1110,7 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   const noneOther = none.physical.filter((g) => !g.thisComputer);
   ok(noneOther.length === 2 && none.counts.computers === 3, 'control: with no computer file, two remote installs stay two computers (the host part is never proof)', none.counts);
   const noneInc = none.toFix.filter((f) => f.kind === 'sync-incoming');
-  ok(noneInc.length === 2 && noneInc.every((f) => /^MacBook Pro( · 2)? saved a newer note;/.test(f.text)) && noneInc.some((f) => /^MacBook Pro · 2 /.test(f.text)),
+  ok(noneInc.length === 2 && noneInc.every((f) => /^MacBook Pro( · 2)? saved a newer handoff;/.test(f.text)) && noneInc.some((f) => /^MacBook Pro · 2 /.test(f.text)),
     'C-1: with no file, the host part is tidied ("sams-macbook-pro" → "MacBook Pro") and the second computer of one name is " · 2"', noneInc.map((f) => f.text));
 
   // (d) the wrong-name save sentence names the computer by its name (Simple).

@@ -274,7 +274,7 @@ export function observeActivity(id, event) {
       rec.status = 'error';
       rec.waiting = false;
       rec.finishedAt = at;
-      rec.error = typeof event.message === 'string' ? event.message : 'Ingest failed.';
+      rec.error = typeof event.message === 'string' ? event.message : 'Adding the source failed.';
     }
   } catch {
     /* bookkeeping must never break an ingest */
@@ -303,8 +303,8 @@ export function settleAbandoned(id) {
     rec.status = 'error';
     rec.waiting = false;
     rec.finishedAt = now();
-    rec.error = 'The ingest stopped without reporting a result. Nothing further will be written; ' +
-                're-ingest the file to try again.';
+    rec.error = 'Adding the source stopped without reporting a result. Nothing further will be written; ' +
+                'add the file again to try again.';
   } catch {
     /* see above */
   }

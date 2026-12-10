@@ -1120,7 +1120,7 @@ export async function inspectGitFile(repo, name, { git = gitRead, present = true
 export const REPO_CANDIDATE_MAX = 5;
 const REPO_WHY_TEXT = Object.freeze({
   'claude-code': 'Claude Code has opened this folder, and its .curator-project names this project.',
-  foundations: 'This project’s foundation documents were read from this folder, and its .curator-project names this project.',
+  foundations: 'This project’s foundations were read from this folder, and its .curator-project names this project.',
   'hook-log': 'A Curator hook started a session for this project in this folder.',
   'git-remote': 'Its git remote is the GitHub repository this project’s foundations mirror (it has no .curator-project for this project yet).',
   'same-origin': 'Its git remote is the same as this project’s folder’s (it has no .curator-project for this project yet).',
@@ -1765,8 +1765,8 @@ export function collectProjectSetup(o) {
             : `${f} in ${repoDisplay} has no Curator instructions, so ${label} doesn’t know this project and may overwrite another agent harness’s handoff.`,
           detail: `${names.includes('CLAUDE.md') ? '' : `${label} reads ${names.join(' and ')}, not CLAUDE.md. `}Paste them at the very top (create the file if it isn’t there), then commit and push.`,
           simpleText: absent
-            ? `There is no instruction file ${f} in ${repoDisplay} yet, so ${label} doesn’t know this project and may overwrite another agent’s notes.`
-            : `The instruction file ${f} in ${repoDisplay} doesn’t mention this project, so ${label} doesn’t know it and may overwrite another agent’s notes.`,
+            ? `There is no instruction file ${f} in ${repoDisplay} yet, so ${label} doesn’t know this project and may overwrite another agent’s handoffs.`
+            : `The instruction file ${f} in ${repoDisplay} doesn’t mention this project, so ${label} doesn’t know it and may overwrite another agent’s handoffs.`,
           simpleDetail: `${names.includes('CLAUDE.md') ? '' : `${label} reads ${names.join(' and ')}, not CLAUDE.md. `}Paste the agent instructions at the very top (create the file if it isn’t there), then commit and push.`,
         }, blockFixes(f, 'Add The Curator instructions'));
       } else if (best.wrongProject) {
@@ -2046,7 +2046,7 @@ export function collectProjectSetup(o) {
       kind: 'sync-incoming', machine: c.primary, thisMachine: false, waiting,
       ...(newest ? { at: newest } : {}),
       computer: g.key, computerName: name,
-      text: `${name} saved a newer note; it’s waiting in your backup on GitHub.`,
+      text: `${name} saved a newer handoff; it’s waiting in your backup on GitHub.`,
       simpleText: `${name} saved newer handoffs; they’re waiting in your backup on GitHub.`,
       detail: 'Back up now before you start the agent.',
     }, [FIX.sync()]));

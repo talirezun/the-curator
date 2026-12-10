@@ -127,7 +127,7 @@ const upload = multer({
     const allowed = ['.txt', '.md', '.pdf'];
     const ext = path.extname(file.originalname).toLowerCase();
     if (allowed.includes(ext)) return cb(null, true);
-    const err = new Error(`Unsupported file type: ${ext} — The Curator can ingest .txt, .md and .pdf files.`);
+    const err = new Error(`Unsupported file type: ${ext} — The Curator can add .txt, .md and .pdf files.`);
     err.curatorUserFacing = true;
     cb(err);
   },
@@ -375,7 +375,7 @@ router.use((err, req, res, next) => {
 
   if (isMulterError && err.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({
-      error: `One of those files is too large (max ${MAX_FILE_MB} MB each). Split it into smaller documents and try again.`,
+      error: `One of those files is too large (max ${MAX_FILE_MB} MB each). Split it into smaller files and try again.`,
     });
   }
   if (isMulterError && err.code === 'LIMIT_FILE_COUNT') {

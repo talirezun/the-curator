@@ -731,7 +731,7 @@ try {
     const afterPush = trackedFiles(gitDir, domainsDir);
     assertTrue(!afterPush.some(f => f.includes('.write-lock') || f.includes('.DS_Store')),
       'no stale file remains tracked after push()');
-    assertTrue(afterPush.includes('articles/CLAUDE.md'), 'real content was pushed');
+    assertTrue(afterPush.includes('articles/CLAUDE.md'), 'real content was sent');
     assertTrue(!existsSync(path.join(domainsDir, 'articles', '.write-lock')),
       'the stale (dead-pid) lock file itself was also removed from disk by push()');
     assertTrue(existsSync(path.join(domainsDir, '.DS_Store')),
@@ -743,7 +743,7 @@ try {
   }
 
   // ── 9. pull() symmetry (item 3) — a pull-only machine self-heals ──────────
-  console.log('\n9. pull() symmetry — a machine that only ever pulls still self-heals\n');
+  console.log('\n9. pull() symmetry — a computer that only ever pulls still self-heals\n');
   {
     const remoteDir = await mktempTracked('sh-remote-9-');
     execSync(`git init -q --bare "${remoteDir}"`);
@@ -1398,7 +1398,7 @@ try {
 
   // ── 15h. pull() merge-safety ordering for the NEW junk classes — real
   //    two-machine reproduction, mirroring section 12's .DS_Store proof ────
-  console.log('\n15h. pull() merge-safety ordering — real two-machine reproduction for .obsidian/workspace.json\n');
+  console.log('\n15h. pull() merge-safety ordering — real two-computer reproduction for .obsidian/workspace.json\n');
   {
     const remoteDir = await makeBareRemote();
 
@@ -1656,7 +1656,7 @@ try {
     assertTrue(typeof pushedN === 'number' && pushedN > 0,
       `pushResult.filesChanged is a real count (got ${pushedN})`);
     assertTrue(Array.isArray(result.pullResult.pruned) && result.pullResult.pruned.includes('ghost'),
-      'pullResult.pruned names the domain deleted on the other machine');
+      'pullResult.pruned names the domain deleted on the other computer');
 
     // (b) The renderer prints them. These are the assertions that would have
     //     caught the regression: the old code returned a constant string, so
@@ -1671,7 +1671,7 @@ try {
     // v3.33.0 reworded: the prune no longer proves the folder was a domain
     // (it only ever proved "no CLAUDE.md"), so the sentence says what is
     // actually true — this folder's synced content was deleted elsewhere.
-    assertTrue(msg.includes('removed 1 folder deleted on another machine (ghost)'),
+    assertTrue(msg.includes('removed 1 folder deleted on another computer (ghost)'),
       `the message names the pruned folder — got: ${msg}`);
     assertTrue(!/deleted domain/.test(msg),
       `the message never calls a pruned folder a "deleted domain" — got: ${msg}`);
@@ -1704,7 +1704,7 @@ try {
     // (f) Pull-only ALSO surfaces pruned domains (the shipping app did; /next
     //     dropped it in the same function).
     const pullMsg = view.describeResult('pull', { pulled: true, filesChanged: 4, pruned: ['old-domain'] });
-    assertTrue(pullMsg.includes('Brought in 4 changes') && pullMsg.includes('removed 1 folder deleted on another machine (old-domain)'),
+    assertTrue(pullMsg.includes('Brought in 4 changes') && pullMsg.includes('removed 1 folder deleted on another computer (old-domain)'),
       'pull-only names pruned folders as well as the file count');
     assertEq(view.describeResult('pull', { pulled: true, filesChanged: 0, pruned: [] }),
       'Already up to date — nothing new on GitHub.',
@@ -1714,7 +1714,7 @@ try {
     assertTrue(view.describeResult('pull', { filesChanged: 1, pruned: [] }).includes('1 change from'),
       'one change is singular (H6: the Backup page counts changes)');
     const many = view.describePruned(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
-    assertTrue(many.includes('removed 7 folders deleted on another machine') && many.includes('and 2 more'),
+    assertTrue(many.includes('removed 7 folders deleted on another computer') && many.includes('and 2 more'),
       'the pruned name list is capped and says how many more');
   }
 
@@ -2157,7 +2157,7 @@ try {
       "error: cannot lock ref 'refs/remotes/origin/main': is at 67137e158298 but expected 8ad8978e2b63\n" +
       ' ! 8ad8978..67137e1  main -> origin/main  (unable to update local ref)';
     const mappedRace = String(friendlyError(new Error(refRace)) || '');
-    assertTrue(mappedRace.includes('Another sync check was running'),
+    assertTrue(mappedRace.includes('Another backup check was running'),
       'a losing ref compare-and-swap maps to a written sentence');
     assertTrue(!/\/Users\//.test(mappedRace) && !/--git-dir/.test(mappedRace),
       'and that sentence leaks no absolute path and no git command line');
@@ -2274,7 +2274,7 @@ try {
     assertEq(badge.syncBadgeLabel(0, 0), '', 'nothing pending anywhere -> no badge');
     assertEq(badge.syncBadgeLabel(0, undefined), '', 'no local work and no remote info -> no badge');
     assertEq(badge.syncBadgeLabel(3, undefined), '3', 'local only -> the local number alone');
-    assertEq(badge.syncBadgeLabel(0, 5), '↓5', 'incoming only -> the down-arrow form (the two-machine case)');
+    assertEq(badge.syncBadgeLabel(0, 5), '↓5', 'incoming only -> the down-arrow form (the two-computer case)');
     assertEq(badge.syncBadgeLabel(3, 5), '3↓5', 'both -> both numbers, separately readable');
     assertTrue(badge.syncBadgeLabel(3, 5) !== '8', 'the two counts are NEVER summed into one number');
     assertEq(badge.syncBadgeLabel(3, null), '3', 'a failed remote check adds nothing to the badge text');

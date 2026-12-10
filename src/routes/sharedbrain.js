@@ -146,11 +146,11 @@ function isSlug(s) { return typeof s === 'string' && SLUG_RE.test(s); }
 // on a contributing domain's Shared Brain section; Open Shared Brain is on
 // every domain page's Shared Brain section, mirror included.
 const READ_ONLY_WAY_TO_CONTRIBUTE =
-  'Replace token can’t change that: read-only is fixed when you join. To contribute, create a GitHub token ' +
+  'Replace token can’t change that: read-only is fixed when you join. To send pages, create a GitHub token ' +
   'with Contents: Read and write (if GitHub won’t give it write access, ask the admin for write access to ' +
   'the repository). Then press Open Shared Brain (Domains › any domain › Shared Brain), use Leave this ' +
   'Shared Brain on this brain’s card, and join again with the same invite. You join as a new member; this ' +
-  'read-only connection never pushed anything, so nothing is left behind.';
+  'read-only connection never sent anything, so nothing is left behind.';
 
 // Connections whose GitHub token POST /:id/token is replacing right now
 // (v3.99.2, second audit). The replace is ALSO registered as a write for its
@@ -283,8 +283,8 @@ export function encodeInviteToken(metadata) {
   // never hand out a token that every contributor's wizard will reject.
   if (payload.storage_type !== INVITE_STORAGE_TYPE) {
     throw new Error(
-      `encodeInviteToken: invite tokens can only describe a GitHub-backed Shared Brain ` +
-      `(got storage_type "${payload.storage_type}"). Contributors join by accepting a ` +
+      `encodeInviteToken: invite codes can only describe a GitHub-backed Shared Brain ` +
+      `(got storage_type "${payload.storage_type}"). Members join by accepting a ` +
       `repo invitation and creating a Personal Access Token, so a "${payload.storage_type}" ` +
       `brain cannot be joined this way — omit storage_type, or use "github".`
     );
@@ -302,42 +302,42 @@ const INVITE_TOKEN_MAX_CHARS = 8192;
 
 export function decodeInviteToken(token) {
   if (typeof token !== 'string' || !token.startsWith(INVITE_PREFIX)) {
-    throw new Error('Invite token must start with "sbi_"');
+    throw new Error('Invite code must start with "sbi_"');
   }
   if (token.length > INVITE_TOKEN_MAX_CHARS) {
-    throw new Error('Invite token is too long to be valid');
+    throw new Error('Invite code is too long to be valid');
   }
   const body = token.slice(INVITE_PREFIX.length);
   if (!/^[A-Za-z0-9_-]+$/.test(body)) {
-    throw new Error('Invite token contains invalid characters');
+    throw new Error('Invite code contains invalid characters');
   }
   let parsed;
   try {
     parsed = JSON.parse(base64UrlDecode(body));
   } catch {
-    throw new Error('Invite token is malformed (could not decode payload)');
+    throw new Error('Invite code is malformed (could not decode payload)');
   }
-  if (!parsed || typeof parsed !== 'object') throw new Error('Invite token payload is not an object');
-  if (typeof parsed.v !== 'number' || parsed.v < 1) throw new Error('Invite token version is missing or invalid');
+  if (!parsed || typeof parsed !== 'object') throw new Error('Invite code payload is not an object');
+  if (typeof parsed.v !== 'number' || parsed.v < 1) throw new Error('Invite code version is missing or invalid');
   if (parsed.v > INVITE_VERSION) {
-    throw new Error(`Invite token uses version ${parsed.v}; this Curator install supports up to v${INVITE_VERSION}. Update The Curator.`);
+    throw new Error(`Invite code uses version ${parsed.v}; this Curator install supports up to v${INVITE_VERSION}. Update The Curator.`);
   }
-  if (!isValidRepo(parsed.repo || '')) throw new Error('Invite token: repo must be "owner/name"');
-  if (typeof parsed.name !== 'string' || !parsed.name.trim()) throw new Error('Invite token: name is required');
+  if (!isValidRepo(parsed.repo || '')) throw new Error('Invite code: repo must be "owner/name"');
+  if (typeof parsed.name !== 'string' || !parsed.name.trim()) throw new Error('Invite code: name is required');
   // v4.1.2 (audit B4): refused HERE, at step 1, not at step 5 after the person
   // has made a GitHub token (/save refuses a multi-line label), and capped so a
   // crafted invite cannot fill step 1 with ~6,000 characters of chosen prose.
   if (!isInviteNameShaped(parsed.name)) {
-    throw new Error(`Invite token: the brain name must be a single line of at most ${INVITE_NAME_MAX_CHARS} characters. Ask your admin for a new invite.`);
+    throw new Error(`Invite code: the brain name must be a single line of at most ${INVITE_NAME_MAX_CHARS} characters. Ask your admin for a new invite.`);
   }
-  if (!isSlug(parsed.shared_domain)) throw new Error('Invite token: shared_domain must be slug-shaped');
+  if (!isSlug(parsed.shared_domain)) throw new Error('Invite code: shared_domain must be slug-shaped');
   if (parsed.branch) {
     // Valid git ref name: alphanumeric start, no consecutive dots, no leading
     // dot per path component. Belt-and-braces — the GitHub adapter would also
     // reject malformed refs, but tighter validation upstream protects callers.
     // v4.11.2 (audit A10): a non-string branch is refused, never a TypeError.
     const okBranch = typeof parsed.branch === 'string' && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(parsed.branch) && !parsed.branch.includes('..');
-    if (!okBranch) throw new Error('Invite token: branch is invalid (must be a valid git ref, no .. segments)');
+    if (!okBranch) throw new Error('Invite code: branch is invalid (must be a valid git ref, no .. segments)');
   }
   // See INVITE_STORAGE_TYPE above. An ABSENT storage_type is still tolerated
   // for backward compatibility with v2.8.0 tokens, which predate the field —
@@ -357,9 +357,9 @@ export function decodeInviteToken(token) {
     const described = safeToEcho ? `a "${parsed.storage_type}"` : 'an unsupported';
     throw new Error(
       `This invite is for ${described} Shared Brain, which cannot be joined ` +
-      `with an invite token. Joining a Shared Brain works by accepting an invitation to a ` +
+      `with an invite code. Joining a Shared Brain works by accepting an invitation to a ` +
       `GitHub repository and creating a Personal Access Token, so only GitHub-backed brains ` +
-      `can issue invites. Ask your cohort admin for a GitHub-backed invite token. ` +
+      `can issue invites. Ask the Shared Brain’s admin for a GitHub-backed invite code. ` +
       `(Nothing is wrong with your Curator — do not create an access token for this invite.)`
     );
   }
@@ -369,7 +369,7 @@ export function decodeInviteToken(token) {
     parsed.data_handling_terms = 'contributor_retains';
   }
   if (!VALID_DATA_HANDLING_TERMS.includes(parsed.data_handling_terms)) {
-    throw new Error(`Invite token: unsupported data_handling_terms "${parsed.data_handling_terms}"`);
+    throw new Error(`Invite code: unsupported data_handling_terms "${parsed.data_handling_terms}"`);
   }
   return parsed;
 }
@@ -453,7 +453,7 @@ router.get('/estimate', gate, (req, res) => {
     res.json(estimateSharedBrain({ pages: Number(raw) }));
   } catch (err) {
     console.error('[sharedbrain] estimate error:', err && err.message);
-    res.status(500).json({ error: 'Could not price a push.' });
+    res.status(500).json({ error: 'Could not price a send.' });
   }
 });
 
@@ -499,13 +499,13 @@ router.post('/save', gate, (req, res) => {
         if (stored) conn.admin_token = stored;
       } else if (!stored) {
         return res.status(403).json({
-          error: 'An admin token can only be added when a Shared Brain is created. This connection has none, ' +
+          error: 'An admin code can only be added when a Shared Brain is created. This connection has none, ' +
             'so it cannot be given one. Nothing was saved.',
           code: 'no_admin_token',
         });
       } else if (!adminTokenGate(existing, sent).ok) {
         return res.status(403).json({
-          error: 'That is not this connection\'s admin token. To change it, use Rotate admin token, which ' +
+          error: 'That is not this connection\'s admin code. To change it, use Rotate admin code, which ' +
             'needs the current one. Nothing was saved.',
           code: 'admin_token_mismatch',
         });
@@ -660,10 +660,10 @@ router.post('/:id/push', gate, async (req, res) => {
   }
 
   if (isUpdateInProgress()) {
-    const { status, body } = conflictResponse('push Shared Brain contributions');
+    const { status, body } = conflictResponse('send to a Shared Brain');
     return res.status(status).json(body);
   }
-  if (refuseWhileTokenReplacing(conn, res, 'push Shared Brain contributions')) return;
+  if (refuseWhileTokenReplacing(conn, res, 'send to a Shared Brain')) return;
 
   const emit = openSseStream(res);
   const releases = domainsToPush.map(d => registerWrite(d, 'sharedbrain-push'));
@@ -706,7 +706,7 @@ router.post('/:id/push', gate, async (req, res) => {
       });
       results.push(result);
       if (result && result.ok === false) {
-        emit({ type: 'error', message: `${d}: ${result.error || 'push failed'}` });
+        emit({ type: 'error', message: `${d}: ${result.error || 'send failed'}` });
       }
     }
 
@@ -716,7 +716,7 @@ router.post('/:id/push', gate, async (req, res) => {
       const totPushed  = okResults.reduce((n, r) => n + (r.pushed  || 0), 0);
       const totSkipped = okResults.reduce((n, r) => n + (r.skipped || 0), 0);
       const message =
-        `Push complete: ${totPushed} page${totPushed !== 1 ? 's' : ''} pushed` +
+        `Push complete: ${totPushed} page${totPushed !== 1 ? 's' : ''} sent` +
         (domainsToPush.length > 1 ? ` across ${okResults.length} domain${okResults.length !== 1 ? 's' : ''}` : '') +
         (totSkipped > 0 ? `, ${totSkipped} will retry next time` : '') +
         (failedCount > 0 ? `, ${failedCount} domain${failedCount !== 1 ? 's' : ''} failed` : '') + '.';
@@ -738,10 +738,10 @@ router.post('/:id/pull', gate, async (req, res) => {
   if (!conn) return;
 
   if (isUpdateInProgress()) {
-    const { status, body } = conflictResponse('pull Shared Brain updates');
+    const { status, body } = conflictResponse('get Shared Brain updates');
     return res.status(status).json(body);
   }
-  if (refuseWhileTokenReplacing(conn, res, 'pull Shared Brain updates')) return;
+  if (refuseWhileTokenReplacing(conn, res, 'get Shared Brain updates')) return;
 
   // Guard before any mkdir/lock — a malformed connection must not create a
   // ghost "shared-undefined" domain directory.
@@ -796,16 +796,16 @@ router.post('/:id/synthesize', gate, async (req, res) => {
   // read-only token cannot do that.
   if (conn.read_only === true) {
     return res.status(400).json({
-      error: 'This Shared Brain connection is read-only: synthesis writes to the shared repository, so it ' +
+      error: 'This Shared Brain connection is read-only: combining writes to the shared repository, so it ' +
              'can’t run here, and nothing was sent. ' + READ_ONLY_WAY_TO_CONTRIBUTE,
     });
   }
 
   if (isUpdateInProgress()) {
-    const { status, body } = conflictResponse('run Shared Brain synthesis');
+    const { status, body } = conflictResponse('combine a Shared Brain');
     return res.status(status).json(body);
   }
-  if (refuseWhileTokenReplacing(conn, res, 'run Shared Brain synthesis')) return;
+  if (refuseWhileTokenReplacing(conn, res, 'combine a Shared Brain')) return;
 
   const emit = openSseStream(res);
   // Synthesis writes only to REMOTE collective storage (+ a config patch),
@@ -817,7 +817,7 @@ router.post('/:id/synthesize', gate, async (req, res) => {
       onProgress: (stage, message, meta) => emit({ type: stage, message, ...meta }),
     });
     if (result && result.ok === false) {
-      emit({ type: 'error', message: result.error || 'Synthesis failed' });
+      emit({ type: 'error', message: result.error || 'Combine failed' });
     } else {
       emit({ type: 'done', result });
     }
@@ -936,10 +936,10 @@ router.post('/:id/revoke', gate, async (req, res) => {
   // rebuild synthesis never ran. Refuse to start during an update, and
   // register so update/restart 409 for the duration.
   if (isUpdateInProgress()) {
-    const { status, body } = conflictResponse('revoke a Shared Brain contributor');
+    const { status, body } = conflictResponse('revoke a Shared Brain member');
     return res.status(status).json(body);
   }
-  if (refuseWhileTokenReplacing(conn, res, 'revoke a Shared Brain contributor')) return;
+  if (refuseWhileTokenReplacing(conn, res, 'revoke a Shared Brain member')) return;
 
   // Phase 4F (v3.0.0-beta+) — full Article 17 revocation orchestration.
   // SSE-streamed because pages-rebuild on a moderate brain can take 30s+.
@@ -1287,15 +1287,15 @@ router.post('/:id/admin-token/rotate', gate, (req, res) => {
     // created, nothing can add one later, and GitHub's own permissions decide
     // who can change the repository either way (audit B3).
     const error = proof.code === 'no_admin_token'
-      ? 'This connection has no admin token, so there is nothing to rotate. Only the cohort admin\'s ' +
+      ? 'This connection has no admin code, so there is nothing to rotate. Only this Shared Brain’s admin\'s ' +
         'connection stores one, made when the Shared Brain was created; The Curator can\'t add one to an ' +
         'existing connection, including one made before v3.0.5. Who can change the repository is still ' +
         'decided on GitHub, in the repository\'s Settings › Collaborators.'
       : proof.code === 'admin_token_required'
-        ? 'The current admin_token is required to rotate it. Paste the sbat_… token you were shown when ' +
+        ? 'The current admin code is required to rotate it. Paste the sbat_… code you were shown when ' +
           'this brain was set up (or at the last rotation).'
-        : 'That is not this connection\'s admin token. Rotation needs the CURRENT token, and a lost admin ' +
-          'token can\'t be reissued for this connection. Who can change the repository is still decided on ' +
+        : 'That is not this connection\'s admin code. Rotation needs the CURRENT code, and a lost admin ' +
+          'code can\'t be reissued for this connection. Who can change the repository is still decided on ' +
           'GitHub, in the repository\'s Settings › Collaborators.';
     return res.status(403).json({ error, code: proof.code });
   }
@@ -1508,8 +1508,8 @@ router.post('/validate-pat', gate, async (req, res) => {
       // returns valid:true + hasWriteAccess:false so the wizard can
       // show the "go fix your token scopes" hint.
       message: hasWriteAccess
-        ? 'Token is valid and has write access.'
-        : 'Token works but is read-only. You can connect as a read-only member (Pull only) — ' +
+        ? 'GitHub token is valid and has write access.'
+        : 'GitHub token works but is read-only. You can connect as a read-only member (Get updates only) — ' +
           'to contribute, re-create the token with Contents: Read and write.',
     });
   } catch (err) {

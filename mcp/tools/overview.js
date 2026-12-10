@@ -4,8 +4,8 @@ import { isValidDomain } from '../util.js';
 export const getGraphOverviewDefinition = {
   name: 'get_graph_overview',
   description:
-    'Orientation snapshot of a domain\'s knowledge graph. By default returns a compact ' +
-    'summary (stats, top hubs, orphan count, top tags) that scales to wikis with thousands ' +
+    'Orientation snapshot of a domain\'s pages and links. By default returns a compact ' +
+    'summary (stats, top hubs, how many pages nothing links to, top tags) that scales to wikis with thousands ' +
     'of pages. Use include_nodes to enumerate pages (size-guarded), include_edges for the ' +
     'full edge list, and min_connections to focus on well-connected nodes. For a single ' +
     'page\'s neighborhood, prefer get_connected_nodes.',
@@ -18,7 +18,7 @@ export const getGraphOverviewDefinition = {
       include_body:    { type: 'boolean', description: 'Include each page\'s body in enumerated nodes (only when include_nodes is also true). Default false.' },
       min_connections: { type: 'number', description: 'Only include nodes with at least N total edges (default 0 = all). Set to 2 or 3 to skip noise.' },
       hubs_limit:      { type: 'number', description: 'Max number of hub slugs to return (default 20).' },
-      orphan_limit:    { type: 'number', description: 'Max number of orphan slugs to return (default 20).' },
+      orphan_limit:    { type: 'number', description: 'Max number of slugs of pages nothing links to (default 20).' },
       top_tags_limit:  { type: 'number', description: 'Max number of top tags (by page count) to preview (default 10).' },
     },
     required: ['domain'],

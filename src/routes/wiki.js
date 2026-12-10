@@ -218,7 +218,7 @@ async function memoryInventory(domain) {
         scope: null,
         machine: null,
         path: briefPathFor(isDefault, project),
-        title: `${project} · Standing brief`,
+        title: `${project} · Brief`,
         // v3.76.0 — the brief's OWN written stamp (`briefWrittenAt`, its
         // provenance stamp or `Updated:` line), not the file's mtime, which a
         // hand edit, a pull or a restore all move. The mtime is the fallback

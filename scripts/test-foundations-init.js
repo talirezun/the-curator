@@ -248,7 +248,7 @@ section('2. initFoundations — every refusal, before anything is written');
   const un = await initFoundations(GHOST, GHOST, { ownership: 'curator' });
   assert(!un.ok && un.reason === 'unknown-project', 'a folder with no CLAUDE.md is refused as a domain', un.reason);
   const mi = await initFoundations(MIRROR, MIRROR, { ownership: 'curator' });
-  assert(!mi.ok && mi.reason === 'readonly', 'a read-only Shared Brain mirror is refused', mi.reason);
+  assert(!mi.ok && mi.reason === 'readonly', 'a read-only copy of a Shared Brain is refused', mi.reason);
   assert(!existsSync(statePath(MIRROR)), '…and nothing was created in the mirror');
   const np = await initFoundations(D, 'no-such-project', { ownership: 'curator' });
   assert(!np.ok && np.reason === 'unknown-state-project', 'an unknown NAMED project is refused — nothing is created implicitly', np.reason);
@@ -506,7 +506,7 @@ section('8. The skeleton flag: cleared by ANY save, carried by EVERY consumer');
 
   const filled = await saveFoundation(D, proj, {
     slug: 'architecture', role: 'architecture',
-    text: `# Architecture\n\n${'It is a store, a route layer and an MCP bridge. '.repeat(20)}\n`,
+    text: `# Architecture\n\n${'It is a store, a route layer and an MCP server. '.repeat(20)}\n`,
     replace: true,
     authoredBy: { kind: 'agent', harness: 'claude-code', model: 'opus-5', instructedBy: 'user' },
   });
@@ -550,7 +550,7 @@ section('8. The skeleton flag: cleared by ANY save, carried by EVERY consumer');
   const p2 = await getProjectContextHandler({ project: none, domain: D, include: 'all' }, storage);
   assert(p2.ok && p2.foundations.skeletonCount === 0 && !/SKELETON/.test(p2.content_is_data) && !/SKELETON/.test(p2.report),
     'with no skeletons the sentence is ABSENT from content_is_data and from the report');
-  assert(/CANONICAL DOCUMENTS/.test(p2.content_is_data),
+  assert(/FOUNDATIONS/.test(p2.content_is_data),
     'CONTROL: the tier-0 framing sentence is still there, so the check above is not passing over an empty field');
 
   // save_foundation over MCP forwards it.

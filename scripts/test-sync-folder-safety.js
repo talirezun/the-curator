@@ -768,7 +768,7 @@ section('§9 N2/N3 — the folder-changed refusal names only a way out that work
   const lr = await attempt(sync.push);
   eq(codeOf(lr), 'folder-changed', 'no record, a folder with none of the tracked domains: refused');
   const lmsg = sync.describeSyncError(lr.err).error;
-  ok(/Disconnect/.test(lmsg) && !/back to it in Settings:/.test(lmsg) && /holds? every file Sync backs up/.test(lmsg),
+  ok(/Disconnect/.test(lmsg) && !/back to it in Settings:/.test(lmsg) && /holds? every file Backup covers/.test(lmsg),
     'and the sentence names no folder and says which one Settings accepts', lmsg);
   ok(!sync.isRecordedSyncFolder(synced), 'with no record, no folder is "the recorded one"');
   const t2b = fakeRes();

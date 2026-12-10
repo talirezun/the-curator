@@ -16,7 +16,7 @@ the four safety rules that govern *whether* to call anything are in [SKILL.md](S
      missingBacklinks / summaryLinkSections: pass the scan object through unchanged
    — an ORPHAN: type="orphanLink" with a composed
      {orphanSlug, targetSlug, description}, target agreed with the user
-5. For each user dismissal → dismiss_wiki_issue (persists across scans + machines)
+5. For each user dismissal → dismiss_wiki_issue (persists across scans + computers)
    — this IS where type="orphans" is the correct value
 ```
 
@@ -54,7 +54,7 @@ fix_wiki_issue(domain, type="summaryLinkSections", issue={ summary: "summaries/f
 
 The fix refuses to write unless every link target on the page, and every line outside the
 two lists, is exactly the same afterwards (`reason: "link-guard"` — report it; it should
-never happen). It cannot be dismissed, and on a `shared-*` mirror the scan never reports it.
+never happen). It cannot be dismissed, and on a `shared-*` read-only copy the scan never reports it.
 
 ## `orphanLink` is the one issue you compose rather than pass through
 
@@ -112,17 +112,17 @@ user rebuilds, `get_index(domain, view="pages")` lists every page from the files
 
 ## Dismissals
 
-`dismiss_wiki_issue` writes to a file synced across the user's machines. Items dismissed in
+`dismiss_wiki_issue` writes to a file Backup keeps on the user's computers. Items dismissed in
 an MCP conversation also disappear from the app's Wiki health panel; same store. Use
 `get_health_dismissed` to list previously skipped issues if the user asks, and
 `undismiss_wiki_issue` when they change their mind.
 
-## Health on Shared Brain mirror domains
+## Health on read-only copies of Shared Brains
 
-`scan_wiki_health` works fine on `shared-*` mirrors — you can show the user the report. But
-`fix_wiki_issue` is **refused** on mirrors: fixes would not propagate to other contributors
-and would be overwritten on the next Pull. To resolve a Health issue in the shared brain,
-the contributor who introduced it must fix it in their personal opted-in domain, then Send
+`scan_wiki_health` works fine on `shared-*` read-only copies — you can show the user the report. But
+`fix_wiki_issue` is **refused** on read-only copies: fixes would not propagate to other members
+and would be overwritten on the next Get updates. To resolve a Health issue in the shared brain,
+the member who introduced it must fix it in their personal opted-in domain, then Send
 (and an admin Combine, in Team's brain). Tell the user this explicitly when their scan request targets a `shared-*`
 domain. See [shared-brain.md](shared-brain.md).
 

@@ -166,7 +166,7 @@ async function pick(handler, platform, lin, extra = {}, body = {}) {
   eq([fl.res.statusCode, fl.res.body.reason, fl.res.body.error], [500, 'failed', 'boom'], 'pick-folder linux: failure → 500');
 
   const pp = await pick(configRoute.pickPathHandler, 'linux', { kind: 'picked', path: P }, {}, { prompt: 'foundations' });
-  eq([pp.res.body, pp.log.set.length, pp.log.lin[0].prompt], [{ ok: true, path: P }, 0, 'Choose the folder that holds this project’s documents:'], 'pick-path linux: only the path, nothing applied, prompt is a server literal');
+  eq([pp.res.body, pp.log.set.length, pp.log.lin[0].prompt], [{ ok: true, path: P }, 0, 'Choose the folder that holds this project’s foundations:'], 'pick-path linux: only the path, nothing applied, prompt is a server literal');
   const ev = await pick(configRoute.pickPathHandler, 'linux', { kind: 'cancelled' }, {}, { prompt: '--x"; rm -rf /' });
   eq([ev.res.body, ev.log.lin[0].prompt], [{ ok: false, reason: 'cancelled' }, 'Choose a folder:'], 'pick-path linux: client text never reaches the dialog; cancel');
   const pu = await pick(configRoute.pickPathHandler, 'linux', { kind: 'unavailable' });

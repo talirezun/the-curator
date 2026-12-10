@@ -127,7 +127,7 @@ section('§2  F2 — the brief\'s own stamp, beside the file\'s mtime');
   eq(mrow.briefWrittenAt, stamp, '★ list_projects carries briefWrittenAt on the wire');
 
   // The structured door writes `_Updated: <ISO>_` and no provenance comment.
-  eq(WS.briefStampOf('# Project brief — x\n\n_Updated: 2026-09-10T08:00:00.000Z_\n\n## Goal\n\ny\n'),
+  eq(WS.briefStampOf('# Brief — x\n\n_Updated: 2026-09-10T08:00:00.000Z_\n\n## Goal\n\ny\n'),
     '2026-09-10T08:00:00.000Z', 'the structured door\'s `_Updated:_` line is the stamp when there is no comment');
   eq(WS.briefStampOf('# Typed by hand\n\nNo stamp anywhere.\n'), null, 'a hand-typed brief has NO stamp — never the mtime');
 
@@ -152,7 +152,7 @@ section('§3  F14 — save_foundation\'s size is derived, not typed');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§4  F15 — machine folders sharing an install id are named in the delete preview');
+section('§4  F15 — computer folders sharing an install id are named in the delete preview');
 {
   const WSD = await import('../src/public/next/views/ws-delete.js');
   const groups = WSD.sharedInstallIds([{ machine: 'laptop-9a8b7c' }, { machine: 'mac-9a8b7c' },
@@ -190,19 +190,19 @@ section('§5  The default scope — no scope + a harness → that tool\'s own sc
   // THE MCP REPLY SAYS WHICH SCOPE AND WHY.
   const r = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'conduit', headline: 'via mcp', now_state: 'i', harness: 'Antigravity' }, STORAGE);
   ok(r.ok && r.scope === 'antigravity' && r.scope_chosen_by === 'harness', '★ save_working_state: scope + scope_chosen_by');
-  ok(/No scope was given, so it was saved under your tool's own scope `antigravity`/.test(r.report), '...and the report says it in words', r.report);
+  ok(/No scope was given, so it was saved under your agent harness's own scope `antigravity`/.test(r.report), '...and the report says it in words', r.report);
   const r2 = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'conduit', headline: 'mcp no harness', now_state: 'j' }, STORAGE);
   ok(r2.scope === 'main' && r2.scope_chosen_by === 'default' && /No scope and no harness were given/.test(r2.report), '...and for main by default');
   const r3 = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'conduit', scope: 'main', headline: 'mcp explicit', now_state: 'k', harness: 'Antigravity' }, STORAGE);
   ok(r3.scope === 'main' && r3.scope_chosen_by === 'given' && !/No scope/.test(r3.report), '...and says nothing extra for an explicit scope');
   const desc = tools.saveWorkingStateDefinition.inputSchema.properties.scope.description;
-  ok(/your tool's own scope/.test(desc) && !/Default 'main'/.test(desc), 'the scope argument\'s description states the new default');
+  ok(/your agent harness's scope/.test(desc) && !/Default 'main'/.test(desc), 'the scope argument\'s description states the new default');
   ok(Buffer.byteLength(JSON.stringify(tools.saveWorkingStateDefinition), 'utf8') <= 3200,
     'save_working_state stays under the 3,200-byte tool ceiling');
 
   // READS ARE UNCHANGED: no scope → the newest work-stream.
   const c = await tools.getProjectContextHandler({ domain: 'acme', project: 'conduit' }, STORAGE);
-  eq(c.scope, 'main', 'a read that names no scope still opens the NEWEST work-stream (here main, saved last)');
+  eq(c.scope, 'main', 'a read that names no scope still opens the NEWEST scope (here main, saved last)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

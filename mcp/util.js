@@ -177,9 +177,9 @@ export async function refuseIfReadonly(domain) {
     return {
       ok: false,
       error:
-        `Domain '${domain}' is a read-only Shared Brain mirror. ` +
-        `Direct writes here would not propagate to other contributors ` +
-        `and would be overwritten on the next pull. To contribute, ` +
+        `Domain '${domain}' is a read-only copy of a Shared Brain. ` +
+        `Direct writes here would not propagate to other members ` +
+        `and would be overwritten on the next Get updates. To contribute, ` +
         `call this tool on your personal opted-in domain (e.g. 'work-ai'), ` +
         // LOCATION, verified against the shipping frontend rather than from
         // memory: the rail item is VIEW_META.shared.label === 'Team’s brain'

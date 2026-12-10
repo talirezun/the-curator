@@ -189,7 +189,7 @@ section('1. F-02/F-08 — a multi-domain push no longer erases the other domain'
   await pushDomain({ ...stored }, 'alpha', { domainsDir: root, llmFn: recordingLlm, patchFn });
   await pushDomain({ ...stored }, 'beta',  { domainsDir: root, llmFn: recordingLlm, patchFn });
   eq(seen.sort(), ['alpha', 'beta'],
-    'BOTH queued pages were re-attempted in FULL on the next push — neither was silently diffed away');
+    'BOTH queued pages were re-attempted in FULL on the next send — neither was silently diffed away');
   eq(stored.pending_retry, {}, 'and both queue entries cleared once they succeeded');
 }
 
@@ -283,19 +283,19 @@ section('3. F-03 — pull refuses a domain that is not a mirror, and prunes noth
   };
   const r = await pullCollective(conn, { domainsDir: root, patchFn: () => {} });
   eq(r.ok, false, 'the pull is REFUSED rather than adopting the domain');
-  ok(/not a shared brain mirror/i.test(r.error || ''), 'and says why in plain words',
+  ok(/not a read-only copy of a shared brain/i.test(r.error || ''), 'and says why in plain words',
      JSON.stringify(r.error));
   ok(existsSync(precious), 'THE VICTIM\'S PAGE IS STILL THERE — nothing was pruned');
   eq(readFileSync(precious, 'utf8'), '# Precious\n\nYears of notes.\n', 'byte-identical');
   ok(!existsSync(path.join(root, VICTIM, 'wiki', 'entities', 'collective.md')),
-    'and no collective page was written into it');
+    'and no shared wiki page was written into it');
 
   // THE ACCEPTANCE HALF, twice: a FRESH domain, and a GENUINE existing mirror.
   const conn2 = { ...conn, shared_brain_slug: 'cohort' };
   const r2 = await pullCollective(conn2, { domainsDir: root, patchFn: () => {} });
   eq(r2.ok, true, 'a pull that CREATES its mirror still works');
   ok(existsSync(path.join(root, 'shared-cohort', 'wiki', 'entities', 'collective.md')),
-    'and the collective page landed');
+    'and the shared wiki page landed');
   ok(isSharedBrainMirrorClaudeMd(readFileSync(path.join(root, 'shared-cohort', 'CLAUDE.md'), 'utf8')),
     'the mirror it wrote carries the marker this guard looks for — so the two halves agree');
 

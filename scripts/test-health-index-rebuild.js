@@ -342,8 +342,8 @@ try {
     const mPlan = await post('/api/health/shared-mirror/index/plan');
     const mApply = await post('/api/health/shared-mirror/index/apply', { basis: 'a'.repeat(64) });
     loud();
-    ok(mPlan.status === 400 && /read-only Shared Brain mirror/.test(mPlan.body.error), 'mirror → /index/plan 400 with the steer');
-    ok(mApply.status === 400 && /read-only Shared Brain mirror/.test(mApply.body.error), 'mirror → /index/apply 400 with the steer');
+    ok(mPlan.status === 400 && /read-only copy of a Shared Brain/.test(mPlan.body.error), 'mirror → /index/plan 400 with the steer');
+    ok(mApply.status === 400 && /read-only copy of a Shared Brain/.test(mApply.body.error), 'mirror → /index/apply 400 with the steer');
     ok(M.read('index.md') === '# Wiki Index — Mirror (Shared Brain Mirror)\n', 'the mirror index is byte-identical');
 
     const G = mkDomain('guards');

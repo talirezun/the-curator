@@ -58,9 +58,9 @@ export const DISMISSIBLE_TYPE_VALUES = Object.freeze([...DISMISSIBLE_TYPES]);
 export const getHealthDismissedDefinition = {
   name: 'get_health_dismissed',
   description:
-    "List the wiki Health issues the user has previously dismissed (skipped, marked as 'leave alone'). " +
+    "List the wiki Health issues the user has previously dismissed (shown in the app as Left as is: skipped, marked 'leave alone'). " +
     "Use this when the user asks 'what have I dismissed?', 'show me what I'm ignoring', or to proactively offer un-dismissing an old skip. " +
-    "Records are stored in domains/<d>/wiki/.health-dismissed.jsonl and sync across machines via the existing GitHub sync.",
+    "Records are stored in domains/<d>/wiki/.health-dismissed.jsonl and travel between computers with Backup.",
   inputSchema: {
     type: 'object',
     properties: {
@@ -93,9 +93,9 @@ export const dismissWikiIssueDefinition = {
   name: 'dismiss_wiki_issue',
   description:
     "Mark a wiki Health issue as 'not-a-problem' so it stops surfacing on future scans. " +
-    "Use when the user says they don't want to fix an issue and want it permanently silenced — e.g. an orphan they're keeping intentionally, " +
+    "Use when the user says they don't want to fix an issue and want it permanently silenced — e.g. a page nothing links to that they're keeping intentionally, " +
     "a broken link in a draft, two pages flagged as semantic duplicates that the user wants to keep separate. " +
-    "Persists to domains/<d>/wiki/.health-dismissed.jsonl and syncs across the user's machines automatically. " +
+    "Persists to domains/<d>/wiki/.health-dismissed.jsonl and travels between the user's computers with Backup. " +
     "Reversible — see undismiss_wiki_issue.",
   inputSchema: {
     type: 'object',

@@ -211,7 +211,7 @@ console.log('\n§4  settleAbandoned closes a record whose request ended without 
   const rec = listActivity().activity[0];
   eq(rec.status, 'error', 'a still-running record is closed as an error');
   ok(typeof rec.error === 'string' && rec.error.length > 0, 'and says something actionable rather than nothing');
-  ok(/re-ingest/i.test(rec.error), 'the message tells the user what to do next');
+  ok(/add the file again/i.test(rec.error), 'the message tells the user what to do next');
 
   // The common case: already settled, so this is a no-op that must not
   // overwrite a real result with a failure.

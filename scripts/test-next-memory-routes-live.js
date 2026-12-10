@@ -91,10 +91,10 @@ makeDomain('shared-mirror', '---\nreadonly: true\n---\n\n');
 // A brief in each, so the detail read has something to be about.
 mkdirSync(join(DOMAINS, 'projects', 'state'), { recursive: true });
 writeFileSync(join(DOMAINS, 'projects', 'state', 'project.md'),
-  '# projects\n\n## Standing brief\n\nTHE DOMAIN OWN PROJECT, in a domain called projects.\n');
+  '# projects\n\n## Brief\n\nTHE DOMAIN OWN PROJECT, in a domain called projects.\n');
 mkdirSync(join(DOMAINS, 'alpha', 'state'), { recursive: true });
 writeFileSync(join(DOMAINS, 'alpha', 'state', 'project.md'),
-  '# alpha\n\n## Standing brief\n\nThe alpha domain own project.\n');
+  '# alpha\n\n## Brief\n\nThe alpha domain own project.\n');
 
 // ── A REAL SERVER, on an ephemeral port ──────────────────────────────────
 const app = express();
@@ -310,7 +310,7 @@ try {
       { readFirst: true });
     eq(mirrorDomain.status, 403,
       'a read-only Shared Brain domain is refused, as on every write route');
-    ok(/read-only Shared Brain mirror/.test(mirrorDomain.body.error || ''),
+    ok(/read-only copy of a Shared Brain/.test(mirrorDomain.body.error || ''),
       '…and told so in those words');
     // AND IT IS THE *ROUTE'S* GUARD, not the store's. Both refuse a mirror
     // and both open with the same sentence, so neither the status nor the

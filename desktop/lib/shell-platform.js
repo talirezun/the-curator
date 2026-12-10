@@ -137,7 +137,7 @@ export function appFilesIncompleteBox(pathsModule) {
   if (!incomplete) return null;
   const body = typeof pathsModule.WIN32_APP_FILES_INCOMPLETE_MESSAGE === 'string'
     ? pathsModule.WIN32_APP_FILES_INCOMPLETE_MESSAGE
-    : 'The Curator did not start because its program files are incomplete. Run its installer again; your notes are safe.';
+    : 'The Curator did not start because its program files are incomplete. Run its installer again; your knowledge folder is safe.';
   return { title: 'The Curator could not start', body };
 }
 

@@ -907,7 +907,7 @@ section('12. readFirst — the owner\'s routing flag, and fetch by name (v3.62.0
   const rf4 = await setFoundationReadFirst('frf-bad', 'frf-bad', 'architecture', true);
   assert(!rf4.ok && rf4.reason === 'manifest-unreadable', 'a manifest this store cannot read is refused, not rewritten');
   const rf5 = await setFoundationReadFirst(MIRROR, MIRROR, 'architecture', true);
-  assert(!rf5.ok && rf5.reason === 'readonly', 'a read-only Shared Brain mirror is refused', JSON.stringify(rf5));
+  assert(!rf5.ok && rf5.reason === 'readonly', 'a read-only copy of a Shared Brain is refused', JSON.stringify(rf5));
   for (const junk of [null, undefined, 42, [], {}, 'x'.repeat(5000)]) {
     let threw = null;
     try { await setFoundationReadFirst(junk, junk, junk, junk); } catch (e) { threw = e; }

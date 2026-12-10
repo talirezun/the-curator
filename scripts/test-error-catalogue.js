@@ -168,7 +168,7 @@ const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'build-error-c
 ok(r.status === 0, 'node scripts/build-error-catalogue.mjs --check exits 0', (r.stdout || '') + (r.stderr || ''));
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§6 platform wordings (Windows app): every one on the page, and the page the same on any machine');
+section('§6 platform wordings (Windows app): every one on the page, and the page the same on any computer');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   // sync-git-missing has a macOS, a Windows-app and a Windows-browser sentence,
@@ -245,7 +245,7 @@ section('§7 the Windows app (wave 2): folder codes, files-not-allowed on Window
   ok(onWin && onWin.code === 'files-not-allowed' && /Controlled folder access/.test(onWin.error) && !/System Settings/.test(onWin.error),
     'toUserError on Windows: the Windows sentence, same code', onWin);
   ok(UEB.toUserError(eacces).error === (process.platform === 'win32' ? onWin.error : onMac.error),
-    'toUserError with no platform uses the platform it runs on (the server runs on the person\'s machine)');
+    'toUserError with no platform uses the platform it runs on (the server runs on the person\'s computer)');
 
   // The Windows update messages: their own table, no code.
   const allUpd = { ...W32.WIN32_UPDATE_FAILURES, ...W32.WIN32_INSTALL_OUTCOMES };
@@ -270,7 +270,7 @@ section('§7 the Windows app (wave 2): folder codes, files-not-allowed on Window
   // renamed (8 cells said Providers & keys / Knowledge base).
   const md = readFileSync(path.join(ROOT, 'docs', 'errors.md'), 'utf8');
   const stale = md.match(/Settings › (?:Providers & keys|Knowledge base|MCP bridge|Health & scan limits)/g) || [];
-  ok(stale.length === 0, 'docs/errors.md names no retired Settings place (Providers & keys, Knowledge base, MCP bridge, Health & scan limits)', stale);
+  ok(stale.length === 0, 'docs/errors.md names no retired Settings place (Providers & keys, Knowledge base, MCP server, Health & scan limits)', stale);
 }
 
 console.log(`\n${'─'.repeat(60)}\nPassed: ${passed}   Failed: ${failed}`);

@@ -1533,7 +1533,7 @@ async function runRowAction(row, action) {
       // pasting the previous contents of their clipboard into a model.
       if (!text) {
         dialog.showErrorBox('Nothing to copy',
-          'No handoff has been saved for this work-stream yet, or it could not be read.');
+          'No handoff has been saved yet, or it could not be read.');
         return;
       }
       clipboard.writeText(text);

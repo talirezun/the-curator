@@ -85,7 +85,7 @@ export const KIND_NOUN = Object.freeze({ domains: 'domain', projects: 'project',
 // "main""), never "a handoff". Domains and projects keep their own nouns.
 /** `A domain named "x"` · `A project named "x"` · `Notes saved as "x"`. */
 export function takenPhrase(kind, name) {
-  return kind === 'scopes' ? `Notes saved as "${name}"` : `A ${KIND_NOUN[kind]} named "${name}"`;
+  return kind === 'scopes' ? `Handoffs saved as "${name}"` : `A ${KIND_NOUN[kind]} named "${name}"`;
 }
 /** "this domain" · "this project" · "these notes". */
 function thisThing(kind) {
@@ -296,7 +296,7 @@ function destinationFor(kind, o, name) {
   if (!isSafeSegment(name)) {
     return {
       ok: false, reason: 'invalid-name',
-      message: `"${name}" is not a usable ${kind === 'scopes' ? 'name for notes' : KIND_NOUN[kind] + ' name'}. Use letters, digits, dot, hyphen or underscore, up to 64 characters.`,
+      message: `"${name}" is not a usable ${kind === 'scopes' ? 'name for handoffs' : KIND_NOUN[kind] + ' name'}. Use letters, digits, dot, hyphen or underscore, up to 64 characters.`,
     };
   }
   if (kind === 'projects') {
@@ -312,7 +312,7 @@ function destinationFor(kind, o, name) {
     return abs ? { ok: true, abs } : { ok: false, reason: 'unsafe-path', message: 'Refusing to restore outside the state folder.' };
   }
   if (name.toLowerCase() === FOUNDATIONS_DIRNAME) {
-    return { ok: false, reason: 'invalid-name', message: `"${name}" is a project's documents folder, not a name for notes. Choose another name.` };
+    return { ok: false, reason: 'invalid-name', message: `"${name}" is a project's documents folder, not a name for handoffs. Choose another name.` };
   }
   const prefix = projectPrefix(o.domain, o.project);
   if (prefix === null) return { ok: false, reason: 'invalid-name', message: `"${o.project}" is not a usable project name.` };
@@ -345,7 +345,7 @@ async function checkParent(kind, o, liveDomains) {
     try {
       if ((await lstat(dir)).isDirectory()) return { ok: true };
     } catch { /* fall through */ }
-    return { ok: false, reason: 'no-parent', message: `The domains folder is not there (${dir}). Is its drive connected?` };
+    return { ok: false, reason: 'no-parent', message: `The knowledge folder is not there (${dir}). Is its drive connected?` };
   }
   if (!liveDomains.includes(o.domain)) {
     return {
@@ -354,7 +354,7 @@ async function checkParent(kind, o, liveDomains) {
     };
   }
   if (await isDomainReadonly(o.domain)) {
-    return { ok: false, reason: 'readonly', message: `"${o.domain}" is a read-only Shared Brain mirror. Nothing can be restored into it.` };
+    return { ok: false, reason: 'readonly', message: `"${o.domain}" is a read-only copy of a Shared Brain. Nothing can be restored into it.` };
   }
   if (kind === 'scopes' && o.project !== o.domain) {
     const pAbs = resolveInsideState(o.domain, o.project);
@@ -363,7 +363,7 @@ async function checkParent(kind, o, liveDomains) {
     if (!isDir) {
       return {
         ok: false, reason: 'no-parent',
-        message: `The project "${o.project}" in "${o.domain}" no longer exists. Restore the project first, then these notes.`,
+        message: `The project "${o.project}" in "${o.domain}" no longer exists. Restore the project first, then these handoffs.`,
       };
     }
   }

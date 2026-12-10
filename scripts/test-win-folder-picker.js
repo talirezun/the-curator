@@ -202,7 +202,7 @@ async function pick(handler, platform, win, extra = {}, body = {}) {
 
   const pp = await pick(configRoute.pickPathHandler, 'win32', { kind: 'picked', path: P }, {}, { prompt: 'foundations' });
   eq([pp.res.statusCode, pp.res.body, pp.log.set.length], [200, { ok: true, path: P }, 0], 'pick-path win32: reports the folder, applies nothing');
-  eq(pp.log.win[0].prompt, 'Choose the folder that holds this project’s documents:', 'pick-path win32: the prompt is the server\'s literal for the key');
+  eq(pp.log.win[0].prompt, 'Choose the folder that holds this project’s foundations:', 'pick-path win32: the prompt is the server\'s literal for the key');
   const ppEvil = await pick(configRoute.pickPathHandler, 'win32', { kind: 'cancelled' }, {}, { prompt: '"; Remove-Item C:\\ -Recurse #' });
   eq([ppEvil.res.body, ppEvil.log.win[0].prompt], [{ ok: false, reason: 'cancelled' }, 'Choose a folder:'],
     'pick-path win32: client text never reaches the dialog (an unknown key takes the default); cancel → reason cancelled');

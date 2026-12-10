@@ -151,7 +151,7 @@ export function planEvents(adapter, { allowWithheld = false } = {}) {
       // `session-end` is never installed: a hook cannot close a bridge session
       // it has no handle on — the sid is minted inside the MCP child — so the
       // marker it could write would be unjoinable.
-      skipped.push({ event, reason: 'no session-end hook is installed: it cannot close a bridge session it has no handle on' });
+      skipped.push({ event, reason: 'no session-end hook is installed: it cannot close an MCP server session it has no handle on' });
       continue;
     }
     const arm = hooksEntry?.[armKey] || null;
@@ -403,7 +403,7 @@ export async function runInstallHooks(parsed) {
         message: `No \`.curator-project\` marker was found in ${cwd} or any parent, so there is no project root to write `
           + 'a committed hook file into, and nothing was written. Put the marker file at the repository root '
           + '(the app\'s "Copy marker line" gives you the line), or use --scope user to wire this harness for '
-          + 'yourself on this machine only.',
+          + 'yourself on this computer only.',
       }), EXIT_REFUSED);
     }
     projectRoot = path.dirname(marker.file);
@@ -534,11 +534,11 @@ export async function runInstallHooks(parsed) {
   if (!uninstall && scope !== 'user' && adapter.id === 'antigravity') {
     const rel = path.relative(projectRoot, target);
     const ex = flagBool(flags, 'gitExclude') ? addToGitExclude(projectRoot, rel) : null;
-    if (ex && ex.ok) note(`  ${rel} ${ex.already ? 'was already' : 'is now'} listed in ${ex.file} — git will not offer to commit it (this machine only).`);
+    if (ex && ex.ok) note(`  ${rel} ${ex.already ? 'was already' : 'is now'} listed in ${ex.file} — git will not offer to commit it (this computer only).`);
     else if (ex) note(`  could not add ${rel} to .git/info/exclude: ${ex.reason}`);
     else {
       note(`  NOTE: ${rel} contains an absolute path to this computer's \`my-curator\`. Do not commit it — `
-        + `re-run with --git-exclude to add it to .git/info/exclude (local to this machine, never pushed).`);
+        + `re-run with --git-exclude to add it to .git/info/exclude (local to this computer, never pushed).`);
     }
   }
   if (!uninstall && adapter.hooks.shapeVerified !== true) {
@@ -568,7 +568,7 @@ export function addToGitExclude(projectRoot, rel) {
     try { text = readFileSync(file, 'utf8'); } catch { text = ''; }
     if (text.split('\n').some((l) => l.trim() === line)) return { ok: true, already: true, file };
     mkdirSync(path.dirname(file), { recursive: true });
-    appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}# The Curator: a hook file with this machine's absolute path\n${line}\n`);
+    appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}# The Curator: a hook file with this computer's absolute path\n${line}\n`);
     return { ok: true, already: false, file };
   } catch (err) { return { ok: false, reason: err.message }; }
 }

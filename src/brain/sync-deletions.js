@@ -161,12 +161,12 @@ export function deletionDomains(s) {
 /** The card's headline sentence. */
 export function deletionHeadline(s) {
   return s.direction === 'in'
-    ? `This sync would delete ${deletionWhat(s)} on this computer that are no longer in your GitHub backup (${deletionDomains(s)}).`
-    : `This sync would delete ${deletionWhat(s)} from your GitHub backup (${deletionDomains(s)}).`;
+    ? `This backup would delete ${deletionWhat(s)} on this computer that are no longer in your GitHub backup (${deletionDomains(s)}).`
+    : `This backup would delete ${deletionWhat(s)} from your GitHub backup (${deletionDomains(s)}).`;
 }
 
 /** The refusal's sentence: shown wherever the card is not (the API, a notice on another page). */
 export function deletionGuardMessage(s) {
-  return `${deletionHeadline(s)} Sync stopped to ask first. Nothing was changed. ` +
-    `If you didn’t delete ${s.count === 1 ? 'it' : 'these'} on purpose, do not confirm. Open Sync to see the list and decide.`;
+  return `${deletionHeadline(s)} Backup stopped to ask first. Nothing was changed. ` +
+    `If you didn’t delete ${s.count === 1 ? 'it' : 'these'} on purpose, do not confirm. Open Backup to see the list and decide.`;
 }

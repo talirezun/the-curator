@@ -3634,7 +3634,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
       conversationId: null,
       isNew: false,
       title: null,
-      answer: "This domain's wiki is empty. Ingest some sources first.",
+      answer: "This domain's wiki is empty. Add some sources first.",
       citations: [],
     };
   }

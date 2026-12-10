@@ -250,7 +250,7 @@ const MEASURED = {
 for (const [label, text] of Object.entries(MEASURED)) {
   const d = describeSyncError(new Error(text));
   ok(d.code === 'sync-token-rejected', `${label}: code sync-token-rejected`, d);
-  ok(/rejected the token saved for Sync/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace token/.test(d.error),
+  ok(/rejected the token saved for Backup/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace token/.test(d.error),
     `${label}: the sentence says what happened, that nothing was lost, and names Replace token`, d.error);
   ok(friendlyError(new Error(text)) === d.error, `${label}: friendlyError() returns the same sentence`);
 }
@@ -282,7 +282,7 @@ for (const [label, text] of Object.entries(MEASURED)) {
   ok(d.code === 'sync-failed', 'an unrecognised failure: code sync-failed', d.code);
   // v3.99.2 audit: the generic sentence no longer says "Nothing was lost": it
   // is the answer after a pull had already applied changes, too.
-  ok(/^Sync couldn’t finish\./.test(d.error) && /technical detail below/.test(d.error) && !/Nothing was lost|nothing was/i.test(d.error),
+  ok(/^Backup couldn’t finish\./.test(d.error) && /technical detail below/.test(d.error) && !/Nothing was lost|nothing was/i.test(d.error),
     'an unrecognised failure: a plain sentence and what to do, with no claim about what was lost', d.error);
   ok(!/git --git-dir|Command failed|--work-tree/.test(d.error) && leaks(d.error).length === 0,
     'the fallback message carries no git command, token or home folder', d.error);
@@ -299,7 +299,7 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
 // ═══════════════════════════════════════════════════════════════════════════
 {
   // The macOS sentence, TRANSCRIBED from v3.99.3 (never read out of sync.js).
-  const MAC = 'Git is not available to The Curator, so syncing cannot run. ' +
+  const MAC = 'Git is not available to The Curator, so Backup cannot run. ' +
     'On macOS, open Terminal and run `xcode-select --install`, then try again. ' +
     'If git is installed somewhere unusual, launching The Curator from a terminal ' +
     '(`npm start`) will pick up your shell PATH.';
@@ -313,7 +313,7 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
   const run = (ctx, text) => { sync.__setGitMissingContextForTest(ctx); try { return describeSyncError(new Error(text)); } finally { sync.__setGitMissingContextForTest(null); } };
   for (const [label, text] of Object.entries(MISSING)) {
     const live = describeSyncError(new Error(text));
-    ok(live.code === 'sync-git-missing' && live.error === MAC, `${label}: on this ${process.platform} machine, the macOS sentence byte for byte`, live);
+    ok(live.code === 'sync-git-missing' && live.error === MAC, `${label}: on this ${process.platform} computer, the macOS sentence byte for byte`, live);
     for (const isBundle of [false, true]) {
       const d = run({ platform: 'darwin', isBundle }, text);
       ok(d.error === MAC, `${label}: darwin (${isBundle ? 'app' : 'repo'}) keeps the macOS sentence`, d.error);
@@ -322,11 +322,11 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
       const w = run({ platform: 'win32', isBundle }, text);
       ok(w.code === 'sync-git-missing', `${label}: win32 ${isBundle ? 'app' : 'browser/repo'} still code sync-git-missing`, w.code);
       ok(!/xcode-select|macOS|Terminal|npm start/.test(w.error), `${label}: win32 ${isBundle ? 'app' : 'browser/repo'} never says xcode-select, macOS, Terminal or npm start`, w.error);
-      ok(friendlyError(new Error(text)) === MAC, `${label}: friendlyError() with no seam is the live (this machine) sentence`);
+      ok(friendlyError(new Error(text)) === MAC, `${label}: friendlyError() with no seam is the live (this computer) sentence`);
     }
     const app = run({ platform: 'win32', isBundle: true }, text);
     ok(/copy of git that comes with The Curator is missing or damaged/.test(app.error) &&
-       app.error.includes('https://github.com/talirezun/the-curator/releases') && /keeps your notes and settings/.test(app.error) &&
+       app.error.includes('https://github.com/talirezun/the-curator/releases') && /keeps your handoffs and settings/.test(app.error) &&
        !/Git for Windows/.test(app.error),
       `${label}: the Windows APP says its own git is missing or damaged, names the installer download, and does not send the user to Git for Windows`, app.error);
     const web = run({ platform: 'win32', isBundle: false }, text);
@@ -405,7 +405,7 @@ section('§1b  A status number counts only where git prints one; the detail scru
 
   // Off the Sync page the token sentence names where Replace token is.
   const el = describeSyncError(new Error(INCIDENT), { context: 'elsewhere' });
-  ok(el.code === 'sync-token-rejected' && /open Sync and use Replace token/.test(el.error) && !/on this page/.test(el.error),
+  ok(el.code === 'sync-token-rejected' && /open Backup and use Replace token/.test(el.error) && !/on this page/.test(el.error),
     'context elsewhere: "open Sync and use Replace token", never "on this page"', el.error);
 }
 
@@ -939,7 +939,7 @@ section('§9  The view and the runner');
 {
   const { createSyncRunner } = await import('../src/public/next/shared/sync-run.js');
   const runner = createSyncRunner({
-    fetch: async () => ({ ok: false, status: 500, json: async () => ({ error: 'GitHub rejected the token saved for Sync.', detail: 'fatal: x', code: 'sync-token-rejected' }) }),
+    fetch: async () => ({ ok: false, status: 500, json: async () => ({ error: 'GitHub rejected the GitHub token saved for Backup.', detail: 'fatal: x', code: 'sync-token-rejected' }) }),
     setTimeout: () => 0, clearTimeout: () => {},
   });
   const o = await runner.startSyncRun('push');

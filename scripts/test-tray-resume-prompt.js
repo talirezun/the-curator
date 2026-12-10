@@ -120,7 +120,7 @@ section('§1 the resume prompt — both arms, and what it never invents');
   // A domain holds many projects, and two domains may each hold a `main`. The
   // agent's own resolver refuses to guess between them, so the prompt names
   // both rather than handing it a question it will answer with a refusal.
-  ok(/^Resume project "demo" \(domain "workshop"\), latest scope\.$/m.test(p.split('\n')[0]),
+  ok(/^Continue project "demo" \(domain "workshop"\), latest scope\.$/m.test(p.split('\n')[0]),
     'the first line names the project, qualifies it with the domain, and says which scope');
 
   // THE MCP ARM.
@@ -172,7 +172,7 @@ section('§1 the resume prompt — both arms, and what it never invents');
   // claim is made only for the row the model marked as its group's newest, and
   // both halves of the prompt agree either way.
   const second = rp.composeResumePrompt({ ...row, scope: 'older-stream', latest: false });
-  ok(/^Resume project "demo" \(domain "workshop"\), scope "older-stream"\.$/m.test(second.split('\n')[0]),
+  ok(/^Continue project "demo" \(domain "workshop"\), scope "older-stream"\.$/m.test(second.split('\n')[0]),
     'a row that is NOT its project\'s newest names its own scope on line one');
   ok(second.includes('scope "older-stream"') && !second.includes('"latest"'),
     '…and passes that scope to the tool, never "latest", which would resume a different work-stream');
@@ -247,15 +247,15 @@ section('§2 the handoff document — two tiers, kept separate');
   ok(rp.composeHandoffMarkdown({ ...doc, domain: null }).startsWith('# Working state — demo · main'),
     '…and falls back to the project alone when no domain came with it, rather than printing an empty qualifier');
   ok(md.includes(rp.TRUST_FRAMING), 'and carries the SAME trust framing as the resume prompt, from the same constant');
-  ok(md.indexOf(rp.TRUST_FRAMING) < md.indexOf('## Standing brief'),
+  ok(md.indexOf(rp.TRUST_FRAMING) < md.indexOf('## Brief'),
     '…before either tier, because a model reads the top of a paste as the instruction');
 
   // THE TWO TIERS ARE SEPARATE HEADINGS. Concatenating them would make the
   // distinction unrecoverable to the model reading it, and the distinction is
   // the entire tier model.
-  ok(md.includes('## Standing brief') && md.includes('## Session handoff'),
+  ok(md.includes('## Brief') && md.includes('## Session handoff'),
     'the owner\'s brief and the session handoff are DISTINCT sections');
-  ok(md.indexOf('## Standing brief') < md.indexOf('## Session handoff'),
+  ok(md.indexOf('## Brief') < md.indexOf('## Session handoff'),
     'and the brief comes first — it is the tier that is followed rather than verified');
   ok(md.includes('Delegate; do not build.') && md.includes('The strip renders'),
     'both bodies are carried in full');
@@ -267,10 +267,10 @@ section('§2 the handoff document — two tiers, kept separate');
 
   // AN ABSENT HANDOFF IS SAID OUT LOUD.
   const briefOnly = rp.composeHandoffMarkdown({ ...doc, current: null });
-  ok(/No session handoff has been saved/.test(briefOnly),
+  ok(/No handoff has been saved/.test(briefOnly),
     'a brief with no handoff SAYS so, rather than simply stopping after the brief');
   const handoffOnly = rp.composeHandoffMarkdown({ ...doc, brief: null });
-  ok(!handoffOnly.includes('## Standing brief'),
+  ok(!handoffOnly.includes('## Brief'),
     'and a project with no brief carries no empty brief section');
 
   // NOTHING TO COPY IS NULL, never a preamble over an absence.
@@ -448,7 +448,7 @@ section('§5 `latest` under Layout A — only the project\'s NEWEST save across 
       `${name}: the SECOND tool's row names its own scope and never latest`);
     const stream = m.rows.find((r) => r.scope === 'older');
     ok(stream && stream.latest === false && rp.composeResumePrompt(stream, { domainsDir: '/k' }).includes('scope "older"'),
-      `${name}: and an Other work-streams row names its own scope too`);
+      `${name}: and an Other handoffs row names its own scope too`);
   }
 }
 

@@ -362,8 +362,8 @@ export const WIN32_APP_FILES_INCOMPLETE_CODE = 'app-files-incomplete';
 /** The plain sentence for win32AppFilesIncomplete(). */
 export const WIN32_APP_FILES_INCOMPLETE_MESSAGE =
   'The Curator did not start because its program files are incomplete: a file its installer always writes is ' +
-  'missing. Starting anyway could put your notes inside the program folder, which an update or an uninstall ' +
-  'deletes, so nothing was read or changed. Download The Curator again and run its installer; your notes and ' +
+  'missing. Starting anyway could put your knowledge folder inside the program folder, which an update or an uninstall ' +
+  'deletes, so nothing was read or changed. Download The Curator again and run its installer; your knowledge folder and ' +
   'settings are safe, and the new copy finds them.';
 
 function win32AppFilesIncompleteError() {

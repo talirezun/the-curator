@@ -910,7 +910,7 @@ const MODEL_PRICES_USD_PER_MTOK = {
   // ⚠ Neither carries `pricing.overrides`, i.e. neither is tiered — verified on
   // the live payload the same day. That is a precondition of build-lane
   // admission, not a nicety: a tiered rate would under-state the bill on
-  // exactly the large ingests this lane produces.
+  // exactly the large runs this lane produces.
   //
   // minimax/minimax-m3:free is DELIBERATELY ABSENT. It is free, it lives in
   // FREE_MODELS, and `getModelPrice()` must keep returning null for it — an
@@ -1331,7 +1331,7 @@ function registerDynamicPrice(modelId, price) {
  * WHY THIS IS WORSE THAN THE PROMOTIONAL-PRICE TRAP IT RESEMBLES. A promotion
  * expires on a DATE, which is knowable in advance and resolvable by clock (see
  * PROMOTIONAL_PRICES). A tier fires on the SIZE OF THE REQUEST — and the
- * requests that cross it are exactly this app's large ingests, the ones where a
+ * requests that cross it are exactly this app's large runs, the ones where a
  * user is spending most. A flat entry would quote half the real rate on the
  * calls that cost the most, on a spend surface, and no ordering assertion would
  * notice: the array order survives a doubling, this project's named "green over
@@ -2241,7 +2241,7 @@ function defineOfferableModel(provider, spec, opts = {}) {
   // the hand-typed static table, where TIERED_PRICE_MODELS is the producer —
   // the same kind of hand-curated list as DOMINATED_MODELS.
   need(!opts.dynamic || spec.suitability === 'chat-only',
-    'was admitted at RUNTIME from a provider catalogue and declared a BUILD-lane suitability. Only a HAND-MEASURED entry in the static table may serve ingest, Wiki Health or Compile; a fetched entry may only be `suitability: "chat-only"`');
+    'was admitted at RUNTIME from a provider catalogue and declared a BUILD-lane suitability. Only a HAND-MEASURED entry in the static table may serve adding sources, Wiki health or Save to wiki; a fetched entry may only be `suitability: "chat-only"`');
 
   // ── LANE-SCOPED REQUIREMENTS ──────────────────────────────────────────────
   // `jsonRaw` records whether a raw JSON.parse of the INGEST OUTLINE succeeds
@@ -2257,7 +2257,7 @@ function defineOfferableModel(provider, spec, opts = {}) {
   const buildLane = spec.suitability !== 'chat-only';
   if (buildLane) {
     need(typeof spec.jsonRaw === 'boolean',
-      'missing measured `jsonRaw` — whether a raw JSON.parse of the ingest outline succeeds without the jsonrepair fallback. Required for any model offered for ingest/Health/Compile');
+      'missing measured `jsonRaw` — whether a raw JSON.parse of the outline succeeds without the jsonrepair fallback. Required for any model offered for adding sources, Health or Save to wiki');
   } else {
     need(spec.jsonRaw === undefined || spec.jsonRaw === null || typeof spec.jsonRaw === 'boolean',
       '`jsonRaw` must be a boolean or omitted');
@@ -2290,7 +2290,7 @@ function defineOfferableModel(provider, spec, opts = {}) {
       && schedule.above && Number.isFinite(schedule.above.input) && Number.isFinite(schedule.above.output)
       && schedule.above.input >= base.input && schedule.above.output >= base.output;
     need(!buildLane || fullSchedule,
-      'has tiered (long-context) pricing but no FULL tier schedule in TIERED_PRICES (threshold + upper-tier rates, hand-typed). Without one the tier-aware money path cannot price it per call, so a flat price would UNDER-STATE the bill on exactly the large ingests the build lane produces. Such a model may only be admitted as `suitability: "chat-only"`');
+      'has tiered (long-context) pricing but no FULL tier schedule in TIERED_PRICES (threshold + upper-tier rates, hand-typed). Without one the tier-aware money path cannot price it per call, so a flat price would UNDER-STATE the bill on exactly the large runs the build lane produces. Such a model may only be admitted as `suitability: "chat-only"`');
     need(!Number.isFinite(spec.priceTierThresholdTokens) || !schedule
       || spec.priceTierThresholdTokens === schedule.thresholdTokens,
       '`priceTierThresholdTokens` disagrees with its TIERED_PRICES schedule — derive it from the table, never re-type it');
@@ -2645,8 +2645,8 @@ export const OFFERABLE_MODELS = Object.freeze({
         'The Gemini default since 2026-11-07. On six real sources into a 3,400-page wiki (12 runs) it put ' +
         '39% of the sources\' facts into the wiki (24% on a stricter judge), at about $0.033 a source; ' +
         'Flash Lite 3.1 put 28% (16%) at $0.026, and Haiku 5.5 88% (78%) at $0.020. 12 of 12 of those ' +
-        'ingests completed with no JSON failure, but on 2026-08-26 2 of 9 outline runs returned JSON ' +
-        'that nothing could repair, so a rare failed ingest is possible. It planned 12-16 outline pages on ' +
+        'sources completed with no JSON failure, but on 2026-08-26 2 of 9 outline runs returned JSON ' +
+        'that nothing could repair, so a rare failed run is possible. It planned 12-16 outline pages on ' +
         'the 2026-08-26 reference source. No hidden reasoning tokens.',
     }),
     defineOfferableModel('gemini', {
@@ -2718,19 +2718,19 @@ export const OFFERABLE_MODELS = Object.freeze({
       outlinePagesLow: 21, outlinePagesHigh: 25,
       // Not a flag — a COST fact that must render unfolded beside the price.
       cautionReason:
-        'Price rises 5x on prompts over 100,000 tokens, which large-wiki ingests cross.',
+        'Price rises 5x on prompts over 100,000 tokens, which large-wiki runs cross.',
       note:
         'The cheapest Anthropic model: $0.10/$0.50 per 1M tokens on prompts up to 100,000 tokens and ' +
-        '$0.50/$2.50 on prompts over that — the ingest outline of a large wiki crosses the line, and ' +
+        '$0.50/$2.50 on prompts over that — the outline step of a large wiki crosses the line, and ' +
         'those calls are billed (and estimated) at the higher rate; even then it is half the price of ' +
-        'Haiku 4.5. Measured on the real ingest pipeline: an article announcing a product got its own ' +
+        'Haiku 4.5. Measured on the real add-a-source pipeline: an article announcing a product got its own ' +
         'entity page 4/4 (Haiku 4.5: 4/4), a 34,000-character source 2/2 with 21-25 pages written ' +
         '(Haiku 4.5: 20-21), and into a 3,300-page wiki, where its first call (120,820 prompt tokens) ' +
-        'crossed the threshold, 2/2 ingests completed with 32-39 pages and that one call charged at the ' +
-        'higher tier: $0.09-0.10 an ingest against $0.22 on Haiku 4.5 (22 pages). Bare JSON 4/4 ' +
+        'crossed the threshold, 2/2 sources completed with 32-39 pages and that one call charged at the ' +
+        'higher tier: $0.09-0.10 a source against $0.22 on Haiku 4.5 (22 pages). Bare JSON 4/4 ' +
         'single-pass, 24 of 35 multi-phase responses (the rest fenced, all repaired). It runs adaptive thinking on almost every call, ' +
         'billed as output — about twice Haiku 4.5\'s output tokens — and its newer tokenizer produced ' +
-        '1.329x more input tokens than Haiku 4.5 on the same prose; even so, each ingest cost a fifth ' +
+        '1.329x more input tokens than Haiku 4.5 on the same prose; even so, each source cost a fifth ' +
         'to a sixth of what Haiku 4.5 billed on the same sources.',
     }),
     defineOfferableModel('anthropic', {
@@ -2743,7 +2743,7 @@ export const OFFERABLE_MODELS = Object.freeze({
       note:
         'The Anthropic default, though no longer the cheapest: Haiku 5.5 costs a tenth as much on ' +
         'prompts up to 100,000 tokens. It runs no hidden reasoning, but it wraps its ' +
-        'ingest-outline JSON in ```json fences 3/3, so every ingest on it depends on the jsonrepair ' +
+        'outline JSON in ```json fences 3/3, so every run on it depends on the jsonrepair ' +
         'fence-stripping fallback (benign — that is what the fallback is for). Its outline coverage ' +
         'is the MOST VARIABLE measured, 5 to 13 pages on the same source, so a long document may be ' +
         'planned much more thinly on one run than the next. That variability is the single best ' +
@@ -2768,10 +2768,10 @@ export const OFFERABLE_MODELS = Object.freeze({
       outlinePagesLow: 22, outlinePagesHigh: 25,
       note:
         'The newest Sonnet, at the same $2/$10 as Sonnet 5, with cached reads at a twentieth of the ' +
-        'input price (0.05x, against 0.1x on older models). Measured on the real ingest pipeline ' +
+        'input price (0.05x, against 0.1x on older models). Measured on the real add-a-source pipeline ' +
         '(2026-10-08): an article announcing a product got its own entity page 4/4, 19 of 19 responses ' +
         'were bare JSON, and a 34,000-character source was planned at 22-25 pages (Haiku 4.5: 20-21) ' +
-        'for about $0.29-0.32 an ingest. It thinks when it judges a call needs it — 7 of 15 multi-phase ' +
+        'for about $0.29-0.32 a source. It thinks when it judges a call needs it — 7 of 15 multi-phase ' +
         'calls, none of the short ones — billed as output, and its newer tokenizer produced 1.329x more ' +
         'input tokens than Haiku 4.5 on the same prose.',
     }),
@@ -2809,10 +2809,10 @@ export const OFFERABLE_MODELS = Object.freeze({
       outlinePagesLow: 27, outlinePagesHigh: 27,
       note:
         'The newest and richest Opus, and CHEAPER than Opus 5: $4/$20 against $5/$25, with cached reads ' +
-        'at 0.05x the input price. Measured on the real ingest pipeline (2026-10-08, few runs): the ' +
+        'at 0.05x the input price. Measured on the real add-a-source pipeline (2026-10-08, few runs): the ' +
         'product entity page 2/2, 10 of 10 responses bare JSON, and ' +
         '27 pages planned from the 34,000-character source (Opus 5: 30; Sonnet 5.5: 22-25; Haiku ' +
-        '4.5: 20-21) for about $0.56 an ingest, against $0.80 on Opus 5. It thought on both short ingests and on none of the ' +
+        '4.5: 20-21) for about $0.56 a source, against $0.80 on Opus 5. It thought on both short sources and on none of the ' +
         'long one\'s calls; thinking is billed as output. Its newer tokenizer produced 1.329x more input ' +
         'tokens than Haiku 4.5 on the same prose.',
     }),
@@ -3042,7 +3042,7 @@ export const OFFERABLE_MODELS = Object.freeze({
         'than the pinned default. Two measured costs to weigh first. (1) SPEED: those 8 runs took ' +
         '120-231 seconds each (median 188s) against 23-88s (median 48s) for upstage/solar-pro4 on the ' +
         'byte-identical prompt, and the 9th never came back at all — the adapter\'s 600-second body ' +
-        'ceiling elapsed. Ingest makes one such call to plan a document and one per content batch ' +
+        'ceiling elapsed. Adding a source makes one such call to plan a document and one per content batch ' +
         'after it, so a document that takes a minute on the default can take five here, and roughly ' +
         '1 call in 9 will time out and be retried. (2) HIDDEN REASONING: every run spent 4,976-9,781 ' +
         'tokens on reasoning the user never sees — 79-86% of its entire output — billed as output ' +
@@ -3085,7 +3085,7 @@ export const OFFERABLE_MODELS = Object.freeze({
         'ordinary repair. It ran away: it consumed the ENTIRE 24,576-token output budget ' +
         '(finishReason "length"), took 467 seconds instead of ~30, planned 903 pages instead of ~30, ' +
         'and cost $0.107 against ~$0.048 for a normal run. jsonrepair salvaged the truncated JSON so ' +
-        'nothing was lost, but a 903-page plan is a generation defect and ingest would try to write ' +
+        'nothing was lost, but a 903-page plan is a generation defect and adding the source would try to write ' +
         'it. Budget for that happening about once in nine documents. Also the dearest OpenRouter ' +
         'model offered for building a wiki. Its price at least cannot surprise you: it has ' +
         'exactly one endpoint.',
@@ -4890,7 +4890,7 @@ function applyModelOverride(provider, defaultModel, preferModel, requireBuildLan
     if (!requireBuildLane || isBuildLaneModel(provider, preferModel)) return preferModel;
     console.error(
       `[llm] Refusing model "${shown}" as the ${provider} BUILD model — it is measured unfit for ` +
-      `ingest/Health/Compile (suitability "chat-only"). Using "${defaultModel}" instead. ` +
+      `adding sources, Health or Save to wiki (suitability "chat-only"). Using "${defaultModel}" instead. ` +
       `It remains selectable for chat.`
     );
     return defaultModel;
