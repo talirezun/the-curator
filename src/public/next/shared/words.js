@@ -1,14 +1,16 @@
 /**
- * shared/words.js — v4.13.0 "Who is working, handoffs, and what they read".
+ * shared/words.js — the app-wide source of SHOWN WORDS (v4.15.0 word pass).
  *
- * ONE place for the words the four v4.13.0 packages share (CONTRACT §2,
- * written verbatim by P1 as its first commit; P2–P4 branch after it). A word
- * here changes only by a dated contract amendment (§A).
+ * It began (v4.13.0 "Who is working, handoffs, and what they read") as the
+ * words the Agents' brain screens share (CONTRACT §2). In v4.15.0 it became
+ * the ONE place every screen reads a glossary term from: the glossary
+ * (docs/glossary.md — "Use this term" wins) is mirrored here as constants,
+ * grouped by area, and `RETIRED_WORDS` below is its "Never say" column.
+ * `scripts/test-glossary-ui.js` scans every shown string in src/public/next
+ * for the retired words, so a half-renamed screen fails the build.
  *
- * Retired on Agents' brain screens (a stale-word scan pins them, like V-4's):
- * "note", "session", "Next session", "Recent sessions", "Past sessions",
- * "stream", "run", "Knowledge", "Copy the drafting request",
- * "Suggest a reading plan".
+ * A word here changes only by a dated contract amendment (§A) AND a change to
+ * docs/glossary.md in the same release.
  */
 
 /** One saved working state, the thing the next agent picks up. */
@@ -49,10 +51,104 @@ export const FIT_TO_BUDGET = 'Fit them to the budget';
 export const ADD_A_DOCUMENT = 'Add a document…';
 export const ADD_A_BRAIN = 'Add a brain…';
 export const BRAINS_ROW = 'Your brain and Team’s brain';
-export const FOUNDATIONAL = 'Foundational documents';
+export const FOUNDATIONAL = 'Foundations';
 
-/** Words that leave Agents' brain screens in v4.13.0 (the stale-word scan). */
+/**
+ * The glossary terms views draw (docs/glossary.md "Use this term"). Names only
+ * the screens say; internal and on-disk names (`raw/`, `sync.js`, `ingest`,
+ * `synthesis`, config keys, route paths, MCP tool names) never change.
+ */
+// The brains and knowledge
+export const ADD_A_SOURCE = 'Add a source';
+export const ASK = 'Ask';
+export const NEW_CONVERSATION = 'New conversation';
+export const SAVE_TO_WIKI = 'Save to wiki';
+export const SAVED_TO_WIKI = 'Saved to wiki';
+export const ORIGINAL_FILE = 'Original file';
+export const CITED_PAGES = 'Cited pages';
+export const KNOWLEDGE_FOLDER = 'Knowledge folder';
+export const ENTITIES = 'Entities';
+export const CONCEPTS = 'Concepts';
+export const SUMMARIES = 'Summaries';
+export const PAGES_NOTHING_LINKS_TO = 'Pages nothing links to';
+export const LEFT_AS_IS = 'Left as is';
+// Backup and Shared Brain
+export const BACKUP = 'Backup';
+export const BACK_UP_NOW = 'Back up now';
+export const SEND_THIS_COMPUTERS_FOLDER = 'Send this computer’s folder';
+export const START_FROM_GITHUBS_COPY = 'Start from GitHub’s copy';
+export const SEND = 'Send';
+export const GET_UPDATES = 'Get updates';
+export const COMBINE = 'Combine';
+export const SHARED_WIKI = 'shared wiki';
+export const YOUR_READ_ONLY_COPY = 'your read-only copy';
+export const MEMBER = 'member';
+export const GROUP = 'group';
+export const ADMIN_CODE = 'Admin code';
+export const INVITE_CODE = 'Invite code';
+export const GITHUB_TOKEN = 'GitHub token';
+// Agents' brain
+export const FOUNDATIONS = 'Foundations';
+export const FOUNDATIONS_GLOSS = 'the project’s reference documents';
+export const BRIEF = 'Brief';
+export const PROJECT_CONTEXT = 'Project context';
+export const SAVE_HISTORY = 'Save history';
+export const CAN_CONTINUE = 'Can continue';
+export const AGENT_HARNESS = 'Agent harness';
+export const MCP_SERVER = 'MCP server';
+export const SETUP = 'Setup';
+export const COMPUTER = 'computer';
+export const API_KEY = 'API key';
+export const ALWAYS_READ = 'Always read';
+export const WHEN_NEEDED = 'When needed';
+export const HIDDEN = 'Hidden';
+
+/**
+ * The glossary's "Never say" column, as whole words / phrases, matched
+ * CASE-SENSITIVELY by scripts/test-glossary-ui.js over every shown string in
+ * src/public/next. A word that is wrong in ONE sense only is listed as the
+ * phrase of that sense. Allowed senses live in the test's allow-list, each with
+ * its reason (e.g. "Sources" for files a user adds; "token" as the model's
+ * unit; "Mirror" for a foundation mirrored from a folder; git's own "push").
+ *
+ * "session" is NOT here: it is allowed for an agent's run. The phrases that
+ * used it as a name for a handoff or a list are.
+ */
+export const RETIRED_WORDS = Object.freeze([
+  // The brains and knowledge
+  'knowledge base', 'Knowledge base', 'domains folder', 'Domains folder', 'raw source files', 'raw source file',
+  'Raw sources', 'raw sources', 'Raw source', 'raw source', 'People & things',
+  'Foundational documents', 'foundational documents', 'canonical documents', 'canonical document', 'Project files',
+  'Documents', 'Ingest', 'ingest', 'Ingested', 'ingested', 'Ingesting', 'ingesting', 'ingests', 'Ingests',
+  'Compile to wiki', 'Compiled to wiki', 'Compiled', 'Keep your research', 'Show Research', 'Keep ▾', 'New question',
+  'Wiki Health', 'orphans', 'Orphans', 'dismissed', 'Dismissed', 'Second brain', 'Build your brain',
+  // Backup and Shared Brain
+  'Sync', 'sync', 'Synced', 'synced', 'syncs', 'syncing', 'Syncing', 'Personal Sync', 'GitHub Sync',
+  'Push', 'Pull', 'Pushed', 'Pulled', 'Pushing', 'Pulling', 'Pushes', 'Pulls',
+  'pulled', 'pushes', 'pulls', 'pushing', 'pulling', 'last push', 'next push', 'last pull', 'next pull',
+  'Synthesis', 'synthesis', 'Synthesize', 'synthesize', 'synthesised', 'synthesized', 'collective', 'Collective',
+  'cohort', 'cohorts', 'Cohort', 'Cohorts', 'contributor', 'contributors', 'Contributor', 'Contributors',
+  'mirror', 'mirrors', 'Mirror', 'Mirrors', 'admin token', 'Admin token', 'invite token', 'Invite token',
+  'access token', 'Access token', 'Personal access token', 'token', 'Token',
+  // Agents' brain
+  'Latest note', 'latest note', 'saved note', 'Pick a note', 'your notes', 'two notes', 'Notes, the brief and Documents',
+  'journal', 'Journal', 'another tool', 'Another tool', 'your tool', 'Resumes', 'resumes', 'Ready to resume',
+  'picks it up', 'Who picks it up', 'MCP bridge', 'the bridge', 'The bridge', 'a bridge',
+  'machine', 'machines', 'Machine', 'AI key', 'AI keys', 'provider key', 'provider keys',
+  'Getting started', 'Setup guide', 'setup guide', 'Setup check', 'seat', 'seats', 'Seat',
+  'work-stream', 'work-streams', 'workstream', 'Work-stream', 'standing brief', 'Standing brief', 'project brief',
+  'Memory', 'agent memory', 'Starting kit', 'read first', 'on request', 'not at start', 'index only', 'Index only',
+  'Session start', 'SESSION START', 'Next session', 'Recent sessions', 'Past sessions', 'add-ons', 'Curator part',
+  'Instruction block', 'Connect messaging', 'checkpoint',
+]);
+
+/**
+ * Words that left Agents' brain screens in v4.13.0 (the stale-word scan of
+ * test-what-they-read.js, which matches them case-insensitively on its own
+ * pages). Kept as an alias of that older, narrower list; v4.15.0 dropped bare
+ * "session" from it ("session" is allowed for an agent's run, glossary D9).
+ */
 export const RETIRED_AGENTS_WORDS = Object.freeze([
-  'note', 'session', 'Next session', 'Recent sessions', 'Past sessions',
+  'note', 'Next session', 'Recent sessions', 'Past sessions',
   'stream', 'run', 'Knowledge', 'Copy the drafting request', 'Suggest a reading plan',
 ]);

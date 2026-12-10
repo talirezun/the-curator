@@ -822,12 +822,12 @@ function ackActivityId(id) {
 async function fetchActivity() {
   try {
     const res = await fetch('/api/ingest/activity');
-    if (!res.ok) return { error: 'Could not read ingest activity (' + res.status + ')' };
+    if (!res.ok) return { error: 'Could not read what was added (' + res.status + ')' };
     const data = await res.json();
-    if (!data || !Array.isArray(data.activity)) return { error: 'Ingest activity response was malformed' };
+    if (!data || !Array.isArray(data.activity)) return { error: 'The reply about what was added was malformed' };
     return { activity: data.activity, serverNow: Number(data.serverNow) };
   } catch (err) {
-    return { error: err && err.message ? err.message : 'Could not read ingest activity' };
+    return { error: err && err.message ? err.message : 'Could not read what was added' };
   }
 }
 
@@ -1706,8 +1706,8 @@ function destinationAgeText(d, now) {
 // honest rendering of that is the neutral "Last write" — not a guess.
 function formatDestinationEvent(d) {
   if (!d.lastIngestDate) return null;
-  const verb = d.lastIngestKind === 'compile' ? 'Compiled'
-    : d.lastIngestKind === 'ingest' ? 'Ingested'
+  const verb = d.lastIngestKind === 'compile' ? 'Saved to wiki'
+    : d.lastIngestKind === 'ingest' ? 'Added'
     : 'Last write';
   return d.lastIngestTitle ? (verb + ' · ' + d.lastIngestTitle) : verb;
 }
@@ -1724,7 +1724,7 @@ function renderSidebar(token) {
     ? ''
     : remoteRunning
       ? '<div class="ing-sidebar-busy">' + icon('alertTriangle', 13) +
-        '<span>Ingesting ' +
+        '<span>Adding ' +
         (state.remote.filename ? '<span class="ing-name">' + escapeHtml(state.remote.filename) + '</span>' : 'a file') +
         ' into <span class="ing-name">' + escapeHtml(state.domain) + '</span> — ' +
         escapeHtml(state.remote.message || 'working…') + '</span></div>'
@@ -1868,10 +1868,10 @@ function renderSidebar(token) {
           '</span>' +
           (event ? '<span class="ing-dest-event">' + escapeHtml(event) + '</span>' : '') +
         '</span>' +
-        (isRunning ? '<span class="ing-dest-live">Ingesting</span>' : '') +
+        (isRunning ? '<span class="ing-dest-live">Adding</span>' : '') +
         (settledRec
           ? '<span class="ing-dest-settled' + (settledRec.status === 'error' ? ' failed' : '') + '">' +
-              (settledRec.status === 'error' ? 'Failed' : 'Ingested') +
+              (settledRec.status === 'error' ? 'Failed' : 'Added') +
             '</span>'
           : '') +
         (isActive ? '<span class="ing-dest-mark" aria-hidden="true">' + icon('check', 13) + '</span>' : '') +
@@ -1888,7 +1888,7 @@ function renderSidebar(token) {
   // hint variants (failure isolation; a paused batch resumes) merged into the
   // MAIN header's `ingest.page` explainer, which the domain page's ① shares.
   setSidebar(
-    renderViewHeader({ variant: 'sidebar', title: 'Ingest' }) +
+    renderViewHeader({ variant: 'sidebar', title: 'Add a source' }) +
     pickBtn +
     listBlock +
     busyNote,
@@ -1930,7 +1930,7 @@ function renderMain(token) {
       { title: 'Could not load domains' });
   } else if (!state.domains.length) {
     body = emptyCard({
-      title: 'No domains to ingest into yet',
+      title: 'No domains to add into yet',
       body: 'Create a domain from the Domains view first, then come back here to add a source to it.',
     });
   } else if (typeof isAddTab === 'function' && isAddTab()) {
@@ -1972,7 +1972,7 @@ function renderMain(token) {
   // host, and it self-suppresses when there is nothing to say.
   hostSetMain(
     (hostCtx ? '' : renderViewHeader({
-      eyebrow: 'the way material gets in', title: 'Ingest',
+      eyebrow: 'the way material gets in', title: 'Add a source',
       info: explainerHtml('ingest.page'), infoHtml: true,
     })) +
     renderSettledElsewhere() +
@@ -2134,7 +2134,7 @@ function renderIngestForm() {
     // so they replace the plain one rather than doubling it.
     '<button type="button" class="btn btn-ai" id="ing-submit-btn"' +
       ((state.file && !state.submitting && state.singleKeyAttrs) ? state.singleKeyAttrs : (btnDisabled ? ' disabled' : '')) + '>' +
-      icon('sparkles', 14) + ' ' + (state.submitting ? 'Ingesting…' : 'Ingest') +
+      icon('sparkles', 14) + ' ' + (state.submitting ? 'Adding…' : 'Add a source') +
     '</button>' +
     // ONE LINE DIRECTLY UNDER THE ACTION IT PRICES (Wiki health's anatomy, the
     // picture's region B): the model, ≈tokens and ≈cost of THIS file into THIS
@@ -2188,7 +2188,7 @@ function renderIngestFailure(message, code, detail) {
         '<p class="ing-model-gone-body">' + escapeHtml(message) + '</p>' +
         renderErrorDetail(detail) +
         '<p class="ing-model-gone-body">Nothing was written, and retrying will fail the same way ' +
-          'until a different model is chosen. Ingest, Wiki Health and Compile all run on that one ' +
+          'until a different model is chosen. Adding sources, Wiki health and Save to wiki all run on that one ' +
           'model, so this is the same fix for all three.</p>' +
         '<div class="ing-model-gone-actions">' +
           '<button type="button" class="btn btn-secondary btn-xs" id="ing-model-gone-settings">' +
@@ -2199,7 +2199,7 @@ function renderIngestFailure(message, code, detail) {
   }
   return (
     '<div class="ing-status-block">' +
-      renderUserError({ error: message, detail: detail || '' }, { title: 'Ingest failed' }) +
+      renderUserError({ error: message, detail: detail || '' }, { title: 'Adding the source failed' }) +
     '</div>'
   );
 }
@@ -2370,7 +2370,7 @@ function renderDropZoneHtml({ disabled, multiHint }) {
       // control ADDS to a batch that already exists, and announcing it as
       // "choose a file to ingest" there described a different control.
       ' aria-label="' + (multiHint
-        ? 'Choose a file to ingest, or drop one here'
+        ? 'Choose a file to add, or drop one here'
         : 'Choose more files to add to this batch, or drop them here') + '">' +
       '<span class="ing-drop-icon">' + icon('upload', 26) + '</span>' +
       '<div class="ing-drop-headline">' +
@@ -2570,14 +2570,14 @@ function renderRemoteProgress() {
     '<div class="ing-status-block">' +
       renderStatus({
         state: 'attention',
-        title: 'An ingest is already running in this domain',
+        title: 'A source is already being added in this domain',
         detail: 'Started here or in another tab. It keeps running whether or not this view is open — ' +
                 'the result will appear below when it finishes.',
       }) +
     '</div>' +
     '<div class="ing-progress ing-progress-remote">' +
       (r.filename
-        ? '<div class="ing-remote-file">Ingesting <strong class="ing-name">' + escapeHtml(r.filename) + '</strong> into <span class="ing-name">' + escapeHtml(r.domain) + '</span></div>'
+        ? '<div class="ing-remote-file">Adding <strong class="ing-name">' + escapeHtml(r.filename) + '</strong> into <span class="ing-name">' + escapeHtml(r.domain) + '</span></div>'
         : '') +
       progressRingHtml({
         stages: INGEST_STAGES,
@@ -2659,7 +2659,7 @@ function renderSettledElsewhere() {
   return (
     '<div class="ing-settled-elsewhere' + (failed ? ' failed' : '') + '" role="status">' +
       '<span class="ing-settled-elsewhere-text">' +
-        (failed ? 'An ingest failed in ' : 'An ingest finished in ') +
+        (failed ? 'Adding a source failed in ' : 'A source was added in ') +
         '<strong>' + escapeHtml(shown) + '</strong>' +
         (top.filename ? ' · <span class="ing-name">' + escapeHtml(top.filename) + '</span>' : '') +
         (others > 0
@@ -2707,7 +2707,7 @@ function renderRemoteOutcome() {
         '<div class="ing-status-block">' +
           // v3.99.2: the activity record carries the raw text; it becomes the
           // plain sentence, with the raw text below it for support.
-          renderUserError(r.error || 'The ingest did not complete.', { title: 'Ingest failed' }) +
+          renderUserError(r.error || 'Adding the source did not complete.', { title: 'Adding the source failed' }) +
         '</div>' +
       '</div>'
     );
@@ -2722,7 +2722,7 @@ function renderRemoteOutcome() {
 }
 
 function duplicateText(dup) {
-  return '<strong>' + escapeHtml(dup.filename) + '</strong> has already been ingested into this domain. ' +
+  return '<strong>' + escapeHtml(dup.filename) + '</strong> has already been added to this domain. ' +
     escapeHtml(duplicateCopy(dup.plan).sentence);
 }
 
@@ -2972,7 +2972,7 @@ function renderWarningsHtml(warnings) {
 
   return (
     '<div class="ing-warnings ' + bucketClass + '">' +
-      '<strong>Ingest finished — <span class="ing-num">' + warnings.length + '</span> note' + (warnings.length === 1 ? '' : 's') + '</strong>' +
+      '<strong>Source added — <span class="ing-num">' + warnings.length + '</span> note' + (warnings.length === 1 ? '' : 's') + '</strong>' +
       (summaryLine ? '<div class="ing-warnings-summary">' + summaryLine + '</div>' : '') +
       '<ul class="ing-warnings-list">' + items + '</ul>' +
     '</div>'
@@ -3724,7 +3724,7 @@ async function runIngest(token, overwrite) {
         }
         return;
       }
-      throw errorFromResponse(res, data, 'The ingest could not start.');
+      throw errorFromResponse(res, data, 'Adding the source could not start.');
     }
 
     const reader = res.body.getReader();
@@ -3754,7 +3754,7 @@ async function runIngest(token, overwrite) {
             // the same "Ingest failed" heading and no action. The code is
             // carried on the Error and read in the catch, because that is the
             // one place both are still in scope.
-            const e = new Error(ev.message || 'The ingest did not complete.');
+            const e = new Error(ev.message || 'Adding the source did not complete.');
             if (typeof ev.code === 'string' && ev.code) e.curatorCode = ev.code;
             // v3.99.2: the frame's technical detail travels the same way.
             if (typeof ev.detail === 'string' && ev.detail) e.detail = ev.detail;
@@ -3766,7 +3766,7 @@ async function runIngest(token, overwrite) {
       reader.cancel().catch(() => {});
     }
 
-    if (!finalData) throw new Error('Ingest did not complete successfully');
+    if (!finalData) throw new Error('Adding the source did not complete successfully');
 
     if (isCurrentMount(token)) {
       // "Results are specific" — never the bare word "Done!" (design
@@ -4134,7 +4134,7 @@ function applyQueueBusyForStatus(nextStatus, domain) {
   const decision = queueBusyTransition(_queueLastStatus, nextStatus);
   if (decision === 'enter') {
     if (_queueBusyRelease) { _queueBusyRelease(); _queueBusyRelease = null; } // defensive — should never already be held
-    _queueBusyRelease = beginDomainWrite(domain, 'batch ingest');
+    _queueBusyRelease = beginDomainWrite(domain, 'batch add');
   } else if (decision === 'exit') {
     const release = _queueBusyRelease;
     _queueBusyRelease = null;
@@ -4631,7 +4631,7 @@ function renderQueueEstimate(est, opts) {
 
   const fileListHtml =
     '<div class="ing-queue-section">' +
-      '<div class="ing-queue-section-label">Will be ingested (largest first)</div>' +
+      '<div class="ing-queue-section-label">Will be added (largest first)</div>' +
       '<ul class="ing-queue-file-list" id="ing-queue-file-list">' +
         fileList.map((f) => renderQueueFileListItem(f, { removable: true, noCall: noCallByName.get(f && f.name) || null, keyFacts: keyFactsNames.has(f && f.name) })).join('') +
       '</ul>' +
@@ -4684,7 +4684,7 @@ function renderQueueEstimate(est, opts) {
 
   return (
     '<div class="ing-queue-confirm-head">' +
-      '<h3 class="ing-queue-confirm-title">Batch ingest — <span class="ing-num">' + count + '</span> file' + (count === 1 ? '' : 's') + '</h3>' +
+      '<h3 class="ing-queue-confirm-title">Batch add — <span class="ing-num">' + count + '</span> file' + (count === 1 ? '' : 's') + '</h3>' +
       '<div class="ing-queue-confirm-sub">' + formatQueueBytes(totalBytes) + ' total · ' + provider + ' · ' + model + '</div>' +
     '</div>' +
     renderConfirmGrid(
@@ -4729,7 +4729,7 @@ function renderQueueEstimate(est, opts) {
         '<label class="ing-label" for="ing-queue-budget">Budget cap (optional)</label>' +
         '<input type="number" class="ing-select ing-queue-budget-input" id="ing-queue-budget" min="0" step="0.01" placeholder="No cap" value="' + escapeHtml(state.queueBudgetInput) + '">' +
       '</div>' +
-      '<label class="ing-queue-overwrite-row"><input type="checkbox" class="cur-check" id="ing-queue-overwrite"' + (state.queueOverwriteInput ? ' checked' : '') + '> <span>Overwrite existing pages for files already ingested</span></label>' +
+      '<label class="ing-queue-overwrite-row"><input type="checkbox" class="cur-check" id="ing-queue-overwrite"' + (state.queueOverwriteInput ? ' checked' : '') + '> <span>Overwrite existing pages for files already added</span></label>' +
       '<div class="ing-queue-confirm-actions">' +
         // sparkles marks a token-spending action (design rule), paired here
         // with the real "Estimated cost" row already rendered above — the
@@ -5335,7 +5335,7 @@ function renderQueuePanel(job) {
         className: 'ing-queue-panel-ring',
       }) +
       '<div class="ing-queue-panel-headtext">' +
-        '<div class="ing-queue-panel-title">Batch ingest — <span class="ing-name">' + escapeHtml(job.domain || '') + '</span></div>' +
+        '<div class="ing-queue-panel-title">Batch add — <span class="ing-name">' + escapeHtml(job.domain || '') + '</span></div>' +
         '<div class="ing-queue-panel-sub">' +
           itemProgressText +
           ' · ' + (budgetFacts
@@ -5372,7 +5372,7 @@ function renderQueuePanel(job) {
 
   const cancelConfirmHtml = (!isTerminal && state.queueCancelConfirmOpen)
     ? '<div class="ing-queue-panel-controls ing-queue-cancel-confirm">' +
-        '<span>Cancel this batch? Items already ingested stay in the wiki; anything not started yet is skipped.</span>' +
+        '<span>Cancel this batch? Items already added stay in the wiki; anything not started yet is skipped.</span>' +
         '<button type="button" class="btn btn-secondary" id="ing-queue-cancel-yes-btn"' + (state.queueActionBusy === 'cancel' ? ' disabled' : '') + '>' +
           (state.queueActionBusy === 'cancel' ? 'Cancelling…' : 'Yes, cancel') +
         '</button>' +

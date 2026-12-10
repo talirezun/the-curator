@@ -818,12 +818,12 @@ function classifyFallback(fallback) {
   let costLevel = 'none';
   if (costTier === 'costlier') {
     costLevel = 'danger';
-    costNote = 'This model costs more than your usual one — every ingest, compile and chat is ' +
+    costNote = 'This model costs more than your usual one — every source you add, every Save to wiki and every question is ' +
       'billed at the higher rate until the default is restored.';
   } else if (costTier === 'unknown') {
     costLevel = 'attention';
     costNote = 'Pricing for this model is not known here and may differ from your usual one — ' +
-      "check your provider's pricing page before a large ingest.";
+      "check your provider's pricing page before adding a large source.";
   }
 
   return {
@@ -3943,7 +3943,7 @@ function renderUpdateStatus() {
   // card, for everyone. Same rule as renderCrossWriteBanner directly above.
   const updBusy = crossWriteBusy();
   return box('upd-attention', 'Update available', label,
-    updBusy ? 'Wait for the running ingest or backup to finish before installing.' : null,
+    updBusy ? 'Wait for the source being added, or the backup, to finish before installing.' : null,
     'Installing replaces the app’s program files and restarts it. Your knowledge base, keys and Backup settings are untouched.',
     '<button type="button" class="btn btn-primary btn-xs" id="btn-apply-update"' + (updBusy ? ' disabled' : '') + '>Install update</button>');
 }
@@ -4189,7 +4189,7 @@ function renderInstallerUpdateStatus(v, ui) {
   // directly above.
   return box('upd-attention', 'Update available', versions,
     busyNow
-      ? 'Wait for the running ingest or backup to finish before installing.'
+      ? 'Wait for the source being added, or the backup, to finish before installing.'
       : pre,
     'The Curator downloads this itself, checks it, and restarts into the new version. ' +
       'Your knowledge base, API keys and Backup settings are untouched.',
@@ -4422,7 +4422,7 @@ const MEASUREMENT_CHIPS = Object.freeze({
     key: 'curator',
     label: 'measured by The Curator',
     cls: 'model-measured-curator',
-    title: 'The Curator ran this model against its real ingest planning prompt, on real prose, ' +
+    title: 'The Curator ran this model against its real add-a-source planning prompt, on real prose, ' +
       'across documents. The price and the limits on this row are things we observed.',
   }),
   user: Object.freeze({
@@ -4436,7 +4436,7 @@ const MEASUREMENT_CHIPS = Object.freeze({
     key: 'none',
     label: 'not measured',
     cls: 'model-measured-none',
-    title: 'Nobody has run this model against The Curator’s ingest prompt. That says nothing ' +
+    title: 'Nobody has run this model against The Curator’s add-a-source prompt. That says nothing ' +
       'about whether it is good — only that we cannot tell you how it would build a wiki.',
   }),
 });
@@ -5216,7 +5216,7 @@ function renderWorthTesting(rowsAll, b, pickDisabled) {
       '<div class="browse-worth-body">' +
         // ONE RULE LINE, replacing the clause that was on all five rows.
         '<p class="browse-worth-rule">Every model here is on your list, has never been measured ' +
-        'against the ingest prompt, and publishes a context window that clears what ingest needs. ' +
+        'against the add-a-source prompt, and publishes a context window that clears what adding a source needs. ' +
         'In the catalogue’s own order — this is a filter with a sentence attached, never a ranking.</p>' +
         '<div class="browse-table-wrap"><table class="browse-table browse-worth-table">' +
           '<thead><tr>' +
@@ -6108,7 +6108,7 @@ function renderCatalogueSyncDetail(p, k, last) {
 
   const body =
     '<span class="catalogue-sync-note">Fetched models arrive <strong>chat only</strong> — they have ' +
-    'never been measured against The Curator’s ingest prompt.' + laneInfo.btn + '</span>' +
+    'never been measured against The Curator’s add-a-source prompt.' + laneInfo.btn + '</span>' +
     laneInfo.panel +
     countsHtml + sessionOnly + funnelHtml + errHtml;
 
@@ -6178,9 +6178,9 @@ function renderModelGoneBanner(k) {
         // So the clause claims only what holds on every path: there is no gate,
         // and the pin does not move. `docs/model-lifecycle.md` § "Why there is
         // no automatic re-pin" is the source for the second half.
-        '<span class="provider-gone-sub">Ingest and the batch queue refuse to start with ' +
+        '<span class="provider-gone-sub">Adding a source and the batch queue refuse to start with ' +
           '<code class="mono">' + escapeHtml(g.model) + '</code> before spending anything. ' +
-          'Chat, Compile and Health scans carry no such gate — they go on asking for it on every ' +
+          'Ask, Save to wiki and Health scans carry no such gate — they go on asking for it on every ' +
           'run. Nothing is re-pinned for you either way: this stays your build model until you ' +
           'change it here.</span>' +
         '<span class="provider-gone-action">' +
@@ -6491,7 +6491,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
       return '<div class="build-current build-current-none build-current-warn" role="status">' +
         '<span class="build-current-head">Your key works, and nothing behind it has been ' +
         'measured for building a wiki.</span>' +
-        '<span class="build-current-why">Ingest, Health scans and Compile have no model to run ' +
+        '<span class="build-current-why">Adding sources, Health scans and Save to wiki have no model to run ' +
         'on. Open <strong>All models</strong> and measure one on your own pages, or connect ' +
         'another provider.</span>' +
         '</div>';
@@ -6517,7 +6517,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   const chipBase = measurementChip({ measuredBy: b.measuredBy }, null);
   const chip = chipBase.key === 'curator'
     ? { key: 'curator', label: 'measured for the build lane', cls: chipBase.cls,
-        title: 'Measured on the ingest prompt, 9 runs; the other jobs are the same kind of ' +
+        title: 'Measured on the add-a-source prompt, 9 runs; the other jobs are the same kind of ' +
           'structured-output task.' }
     : chipBase;
   const modelName = buildModelDisplayName(k, b);
@@ -6575,7 +6575,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   } else if (b.degraded) {
     // The oldest payload: a real model, resolved by the real chain, with no
     // provenance attached. Claim exactly that and nothing more.
-    why = 'This is what ingest, Health scans and Compile run on.';
+    why = 'This is what adding sources, Health scans and Save to wiki run on.';
   } else {
     // An unrecognised `source`. Say nothing rather than pick one of the four —
     // a fabricated provenance on a spending surface is worse than a gap.
@@ -6701,7 +6701,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   let recommended = '';
   if (b.recommended) {
     const r = b.recommended;
-    recommended = '<div class="build-cheapest"><span class="build-cheapest-tag">Recommended for ingest</span>' +
+    recommended = '<div class="build-cheapest"><span class="build-cheapest-tag">Recommended for adding sources</span>' +
       '<span><strong>' + escapeHtml(r.label) + '</strong>' + (r.same ? ', the one you are using' : '') + '. ' +
       escapeHtml(r.why) +
       (r.same ? '' : ' <button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
@@ -6981,7 +6981,7 @@ function renderActivationNotice(verdict) {
       const why = ACTIVATION_SKIP_REASONS[e.reason];
       return '<span>' + who + ' did not become the active provider' +
         (why ? ', because ' + escapeHtml(why) : '') + '. ' +
-        'Ingest, Health scans and Compile keep running on the provider marked Active.</span>';
+        'Adding sources, Health scans and Save to wiki keep running on the provider marked Active.</span>';
     }).join('');
     body = '<span><strong>Your key was saved</strong> — nothing was lost.</span>' + lines;
   }
@@ -7990,7 +7990,7 @@ function renderCatalogueSync(p, k, crossBusy) {
       // point of the control and it must not be discoverable only by
       // expanding something.
       '<span class="catalogue-sync-note">Fetched models arrive <strong>chat only</strong>. ' +
-      'They have never been measured against The Curator’s ingest prompt, so they cannot build ' +
+      'They have never been measured against The Curator’s add-a-source prompt, so they cannot build ' +
       'your wiki — ' + escapeHtml(p.name) + ' tells us what a model costs; only a real run can ' +
       'measure whether it does our job. <strong>Want one of them to build your wiki?</strong> Open its ' +
       'row below and check it on your own material first — that is the only way in, and it is ' +
@@ -8830,10 +8830,10 @@ function renderModelLanes(list, defaultId, ctx) {
   // heading's claim ("can build your wiki", true of both) stays, and the note
   // stops claiming WE measured them all the moment one of them is the user's.
   const buildNote = localBuild.length === 0
-    ? 'Measured by The Curator against its real ingest prompt. Any of these can run ingest, ' +
-      'Health scans and Compile — the price and the limits beside each one are things we observed.'
-    : 'Any of these can run ingest, Health scans and Compile. Most were measured by The Curator ' +
-      'against its real ingest prompt; ' +
+    ? 'Measured by The Curator against its real add-a-source prompt. Any of these can run adding sources, ' +
+      'Health scans and Save to wiki — the price and the limits beside each one are things we observed.'
+    : 'Any of these can run adding sources, Health scans and Save to wiki. Most were measured by The Curator ' +
+      'against its real add-a-source prompt; ' +
       (localBuild.length === 1 ? 'one is' : escapeHtml(String(localBuild.length)) + ' are') +
       ' here because <strong>you</strong> measured ' +
       (localBuild.length === 1 ? 'it' : 'them') + ' on your own wiki — badged ' +
@@ -8849,7 +8849,7 @@ function renderModelLanes(list, defaultId, ctx) {
   // The lane heading states it once for the group; the per-row chip says only
   // WHO measured the model, which is the fact that differs between rows.
   const chatNote =
-    'These cannot run ingest, Health scans or Compile. Some we measured and found unfit for that ' +
+    'These cannot run adding sources, Health scans or Save to wiki. Some we measured and found unfit for that ' +
     'job; the rest nobody has measured against it at all, and are marked ' +
     '<span class="model-badge model-measured model-measured-none">not measured</span> — the provider ' +
     'tells us what they cost, not whether they can do the job. All of them stay fully usable in chat, ' +
@@ -8932,18 +8932,18 @@ function renderEmptyModelPicker(p, defaultId) {
   const name = escapeHtml(p.name || p.id || 'This provider');
 
   const body = defaultId
-    ? 'No model list is available for ' + name + ' right now. Ingest, Health scans and Compile ' +
+    ? 'No model list is available for ' + name + ' right now. Adding sources, Health scans and Save to wiki ' +
       'still run on <code class="mono">' + escapeHtml(defaultId) + '</code>, the model already in force — ' +
       'nothing has changed about what you are billed. Reload Settings to try again.'
     : 'Your key is saved, and there are no models to choose yet. The Curator only offers a model ' +
-      'once it has been measured against a real ingest, so that the price and the limits beside it ' +
+      'once it has been measured against a real add-a-source prompt, so that the price and the limits beside it ' +
       'are things we have observed rather than copied from a spec sheet. ' +
       name + ' models arrive here as that measurement lands. ' +
       // Stated plainly rather than left to be discovered. Until this provider
       // has a model, it cannot build the wiki — which is why its row offers
       // no "Set active" button (see renderProviderRow's canBuild).
-      '<strong>Until then ' + name + ' cannot build your wiki</strong> — ingest, Health scans and ' +
-      'Compile need a measured model, so they keep running on the provider that has one.';
+      '<strong>Until then ' + name + ' cannot build your wiki</strong> — adding sources, Health scans and ' +
+      'Save to wiki need a measured model, so they keep running on the provider that has one.';
 
   return (
     '<div class="model-picker model-picker-empty" data-model-picker-empty="' + escapeHtml(String(p.id || '')) + '">' +
@@ -9188,7 +9188,7 @@ function renderQualifyPanel(q, minRuns, buildNow) {
         // — that a clean result is a screen and not a certificate.
         '<p class="model-qual-head">Want this model to build your wiki? Let’s check it on your own ' +
           'material first.</p>' +
-        '<p class="model-qual-facts">It will run The Curator’s real ingest planning prompt ' +
+        '<p class="model-qual-facts">It will run The Curator’s real add-a-source planning prompt ' +
           escapeHtml(String(e.runs || minRuns)) + ' times against your <code class="mono">' +
           escapeHtml(String(e.domain || '')) + '</code> wiki (' +
           // THOUSANDS-SEPARATED, through the same helper that renders
@@ -9980,12 +9980,12 @@ function renderModelOption(m, index, defaultId, ctx) {
       ? '<button type="button" class="btn btn-secondary btn-xs model-qualify-btn"' +
           ' data-qualify-model="' + idAttr + '"' +
           (measuring || c.pickDisabled ? ' disabled' : '') +
-          ' title="' + escapeHtml('Run The Curator’s real ingest planning prompt against your own pages ' +
+          ' title="' + escapeHtml('Run The Curator’s real add-a-source planning prompt against your own pages ' +
             'and report exactly what came back. It writes nothing and you can stop it at any point.') + '"' +
           '>' + escapeHtml(qual ? 'Test again on my wiki' : 'Test on my wiki') + '</button>'
       : '';
     control = '<span class="model-pick-state model-pick-state-chat"' +
-      ' title="' + escapeHtml('Nobody has measured this model against The Curator’s ingest prompt, so it ' +
+      ' title="' + escapeHtml('Nobody has measured this model against The Curator’s add-a-source prompt, so it ' +
         'cannot be the model that builds your wiki. It is fully usable in chat, which you pick per ' +
         'message in the composer.') +
       '">chat only</span>' + measureBtn;
@@ -11349,7 +11349,7 @@ function renderGithubReadToken() {
       fieldHtml =
         '<div class="provider-replace-row">' +
           '<input type="password" class="provider-replace-input mono" id="gh-token-input"' +
-            ' placeholder="Paste a github_pat_\u2026 token" autocomplete="off" spellcheck="false"' +
+            ' placeholder="Paste a GitHub token (github_pat_\u2026)" autocomplete="off" spellcheck="false"' +
             ' aria-label="GitHub read-only token">' +
           '<button type="button" class="btn btn-primary btn-xs" id="gh-token-save"' + (busy ? ' disabled' : '') + '>' +
             (busy === 'save' ? 'Saving\u2026' : 'Save') + '</button>' +
@@ -12623,7 +12623,7 @@ function onRestartOnly(token) {
   return confirmThen({
     title: 'Restart The Curator?',
     message: 'The app will stop and start again to pick up the newer files already on disk.',
-    detail: 'Anything mid-flight — an ingest, a backup — is interrupted. Nothing is downloaded or overwritten.',
+    detail: 'Anything mid-flight — adding a source, a backup — is interrupted. Nothing is downloaded or overwritten.',
     confirmLabel: 'Restart now',
     cancelLabel: 'Not now',
     tone: 'danger',

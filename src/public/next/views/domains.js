@@ -355,7 +355,7 @@ function domainLastEventText(d) {
   if (!d || !d.lastIngestDate) return null;
   const kind = (d.lastIngestKind === 'ingest' || d.lastIngestKind === 'compile')
     ? d.lastIngestKind : null;
-  const verb = kind === 'compile' ? 'Compiled' : kind === 'ingest' ? 'Ingested' : 'Last write';
+  const verb = kind === 'compile' ? 'Saved to wiki' : kind === 'ingest' ? 'Added' : 'Last write';
   const title = (typeof d.lastIngestTitle === 'string' && d.lastIngestTitle) ? d.lastIngestTitle : null;
   return title ? (verb + ' · ' + title) : verb;
 }
@@ -380,18 +380,18 @@ function lastWriteReading(d, now) {
   const date = d && d.lastIngestDate;
   const age = date ? formatDayAge(date, now) : null;
   if (!age) {
-    return { meta: 'nothing ingested yet', tile: 'nothing yet',
-      tileName: 'Sources \u2014 nothing ingested yet \u2014 open the Ingest section' };
+    return { meta: 'nothing added yet', tile: 'nothing yet',
+      tileName: 'Sources \u2014 nothing added yet \u2014 open the Add tab' };
   }
   const kind = d.lastIngestKind === 'ingest' || d.lastIngestKind === 'compile' ? d.lastIngestKind : null;
   if (kind === 'ingest') {
-    return { meta: 'last ingest ' + age, tile: age,
-      tileName: 'Sources, last ingest ' + age + ' \u2014 open the Ingest section' };
+    return { meta: 'last added ' + age, tile: age,
+      tileName: 'Sources, last added ' + age + ' \u2014 open the Add tab' };
   }
   const what = kind === 'compile' ? 'compile' : 'write';
   return { meta: 'last ' + what + ' ' + age, tile: '\u2014',
     tileName: 'Sources \u2014 the newest entry in the log is a ' + what + ' (' + age +
-      '), so the last ingest date is not shown \u2014 open the Ingest section' };
+      '), so the last added date is not shown \u2014 open the Add tab' };
 }
 
 // ── Health category definitions ───────────────────────────────────────────
@@ -5212,7 +5212,7 @@ function renderMain(token) {
             'another machine, or a backed-up folder — point it at that folder and every domain, page and ' +
             'link comes back exactly as it was. Nothing is copied, moved or converted.</div>' +
             '<div>Starting fresh? Create a domain: name it, pick a starting schema, and it is ready to ' +
-            'ingest into. Nothing is written until you confirm.</div>' +
+            'add them into. Nothing is written until you confirm.</div>' +
           '</div>' + renderLookedInLine(),
         actionHtml:
           '<div class="dm-empty-actions">' +
@@ -6321,7 +6321,7 @@ function renderLifecycleCard() {
     '<div class="dm-lc-card">' +
       '<div class="dm-lc-title">New domain</div>' +
       '<div class="dm-lc-body">A domain is one compounding wiki. The template picks the starting schema that tells the ' +
-        'AI how to categorise what you ingest — you can edit it later.</div>' +
+        'AI how to categorise what you add — you can edit it later.</div>' +
       '<label class="dm-lc-label" for="dm-lc-name">Name</label>' +
       '<input class="dm-lc-input" id="dm-lc-name" type="text" placeholder="e.g. Articles" value="' + escapeHtml(f.displayName) + '"' + (busy ? ' disabled' : '') + ' />' +
       '<label class="dm-lc-label" for="dm-lc-desc">Description <span class="dm-lc-optional">(optional)</span></label>' +

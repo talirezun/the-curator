@@ -1778,7 +1778,7 @@ export async function readPickedFile(file, readerImpl) {
   if (kind === 'pdf') {
     return {
       ...base, title: titleFromText('', name), text: '', error: 'is a PDF — not read',
-      refusal: 'Documents are kept word for word; a PDF needs converting. Ingest it into the '
+      refusal: 'Documents are kept word for word; a PDF needs converting. Add it to the '
         + 'wiki, or export it as Markdown first.',
     };
   }
@@ -1787,7 +1787,7 @@ export async function readPickedFile(file, readerImpl) {
       ...base, title: titleFromText('', name), text: '',
       error: 'is not Markdown or text — not read',
       refusal: 'Documents are kept word for word, so they have to be Markdown or text. '
-        + shortFileName(name) + ' is neither. Ingest it into the wiki instead, or export it '
+        + shortFileName(name) + ' is neither. Add it to a wiki as a source instead, or export it '
         + 'as Markdown first.',
     };
   }

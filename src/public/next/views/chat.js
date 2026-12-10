@@ -2724,7 +2724,7 @@ function buildCompileOutcomeHtml(title, changes, warnings, spentHtml) {
   return (
     warningsHtml +
     '<div class="chat-compile-change-summary">' +
-      '<h3 class="chat-compile-change-title">Compiled to wiki: ' + escapeHtml(title || '') + '</h3>' +
+      '<h3 class="chat-compile-change-title">Saved to wiki: ' + escapeHtml(title || '') + '</h3>' +
       (typeof spentHtml === 'string' ? spentHtml : '') +
       createdBlock + updatedBlock + emptyBlock + unchangedNote +
     '</div>'
@@ -4069,7 +4069,7 @@ function renderSidebar(token) {
   // views/ingest.js already ships.
   setSidebar(
     renderViewHeader({ variant: 'sidebar', title: 'Ask' }) +
-    '<button class="btn btn-primary chat-new-btn" id="chat-new-btn">' + icon('plus', 14) + ' New question</button>' +
+    '<button class="btn btn-primary chat-new-btn" id="chat-new-btn">' + icon('plus', 14) + ' New conversation</button>' +
     (state.domains.length > 0
       // ── THIS FIELD IS A FILTER, AND IT HAD TO STOP LOOKING LIKE A COMPOSER ─
       // REPORTED: a power user typed a question into this box three times —
@@ -5876,7 +5876,7 @@ function slowTurnNoticeText(hint) {
   let timing = '';
   if (hint.kind === 'measured') {
     timing = hint.label + ' measured at about ' + formatDurationMs(hint.ms) +
-      ' per call in our testing, on a full ingest outline — a much larger prompt than a chat turn.';
+      ' per call in our testing, on a full add-a-source outline — a much larger prompt than a chat turn.';
   } else if (hint.kind === 'unmeasured') {
     timing = 'We have no timing measurement for ' + hint.label + '. ' +
       'Across the models we have measured, one call took anywhere from ' +

@@ -438,7 +438,7 @@ const VIEW_META = {
   // B-26 the place is Agents' brain. The view id, URLs, API and on-disk names
   // are unchanged.
   memory:   { label: 'Agents’ brain',    caption: 'Agents’ brain', icon: 'agents',       title: 'Agents’ brain', brain: 'agents' },
-  ingest:   { label: 'Ingest',           caption: 'Ingest',   icon: 'upload',        title: 'Ingest' },
+  ingest:   { label: 'Add a source',           caption: 'Add a source',   icon: 'upload',        title: 'Add a source' },
   // B-25: "Sync" reads Backup on screen; routes and API unchanged.
   sync:     { label: 'Backup',           caption: 'Backup',   icon: 'refresh',       title: 'Backup' },
   settings: { label: 'Settings',         caption: 'Settings', icon: 'settings',      title: 'Settings' },
@@ -3916,7 +3916,7 @@ async function _checkActiveJobOnce() {
   const decision = queueBusyTransition(_activeJobLastStatus, nextStatus);
   if (decision === 'enter') {
     _activeJobId = job.jobId;
-    _activeJobRelease = beginDomainWrite(job.domain, 'batch ingest');
+    _activeJobRelease = beginDomainWrite(job.domain, 'batch add');
   } else if (decision === 'exit') {
     if (_activeJobRelease) { _activeJobRelease(); _activeJobRelease = null; }
     _activeJobId = null;
@@ -4108,7 +4108,7 @@ export function renderInstanceBanner(others) {
         '<div style="color:var(--attention-text);font-weight:600">' +
           'Another Curator is running over this same knowledge folder (' + escapeHtml(who) + ').' +
         '</div>' +
-        'Two apps writing at once can corrupt an ingest — quit one before ingesting. ' +
+        'Two apps writing at once can corrupt a source being added — quit one before adding a source. ' +
         '<a href="' + INSTANCE_DOCS_URL + '" target="_blank" rel="noopener" ' +
           'style="color:var(--accent-text)">Two installs, one knowledge folder</a>' +
       '</div>' +

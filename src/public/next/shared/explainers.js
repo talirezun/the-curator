@@ -270,7 +270,7 @@ const E = {
     points: [
       { icon: 'file', text: 'Start with one door; the other works whenever you want it.' },
       { icon: 'folder', text: 'Everything is plain files in one folder on this computer.' },
-      { icon: 'agent', text: 'Agents need no AI key here — ingest and Chat do.' },
+      { icon: 'agent', text: 'Agents need no API key here — adding a source and Ask do.' },
     ],
     guide: { key: 'app.what-is-this', heading: 'What is this app?' },
   },
@@ -285,7 +285,7 @@ const E = {
       { icon: 'agent', text: '**Projects** inside a domain give your agents memory.' },
       { icon: 'folder', text: 'Pages are plain files — Obsidian opens the same folder.' },
     ],
-    try: 'Press **New domain**, then drop a PDF into **Ingest**.',
+    try: 'Press **New domain**, then drop a PDF into **Add**.',
     guide: { key: 'domains.page', heading: 'Manage your domains' },
   },
 
@@ -320,7 +320,7 @@ const E = {
       { icon: 'pencil', text: 'A pinned project adds its brief and **Documents**, read but never changed.' },
       { icon: 'window', text: '**Length** sets how long answers are; **Model** picks who answers.' },
     ],
-    try: 'Ask “What do I know about …?” about something you ingested.',
+    try: 'Ask “What do I know about …?” about something you added.',
     guide: { key: 'chat.page', heading: 'Chat with your brain' },
   },
 
@@ -480,7 +480,7 @@ const E = {
   'settings.general': {
     label: 'About Settings',
     title: 'Settings',
-    lead: 'Set up The Curator here. Start with **AI model & keys** — ingest and Chat need one AI key.',
+    lead: 'Set up The Curator here. Start with **AI model & keys** — adding a source and Ask need one API key.',
     visual: { type: 'flow', caption: 'Set up in this order', steps: ['AI model & keys', 'Knowledge folder', 'Agents'] },
     points: [
       { icon: 'folder', text: '**Knowledge folder** is the folder your wiki lives in.' },
@@ -520,7 +520,7 @@ const E = {
       caption: 'Three kinds of context, one folder',
       head: ['', 'What it is', 'How it changes'],
       rows: [
-        ['Knowledge', 'the wiki pages ingest writes', 'grows with each source'],
+        ['Knowledge', 'the wiki pages adding a source writes', 'grows with each source'],
         ['Memory', 'a project’s brief and Handoffs', 'each save replaces the last'],
         ['Documents', 'a project’s decisions and plans', 'read word for word'],
       ],
@@ -537,16 +537,16 @@ const E = {
   // `tx-vh-info-ingest-sidebar` (both hint variants), which broke the
   // "no ⓘ on a sidebar title" rule.
   'ingest.page': {
-    label: 'About Ingest',
-    title: 'Ingest',
-    lead: '**Ingest** reads a PDF, Markdown or text file and turns it into pages of your wiki.',
+    label: 'About adding a source',
+    title: 'Add a source',
+    lead: '**Add a source** reads a PDF, Markdown or text file and turns it into pages of your wiki.',
     points: [
       { icon: 'file', text: 'Each source becomes entity, concept and summary pages.' },
       { icon: 'grow', text: 'New sources deepen the pages already there, not copy them.' },
       { icon: 'refresh', text: 'Files run one at a time; a paused batch picks up again.' },
     ],
     try: 'Drop a PDF on the drop zone, or press browse your files.',
-    guide: { key: 'ingest.page', heading: 'Ingest a source' },
+    guide: { key: 'ingest.page', heading: 'Add a source' },
   },
 
   // D5 · ③ Projects in this domain — `dm-proj-info` (PROJECTS_INFO_HTML).
@@ -657,7 +657,7 @@ const E = {
     visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Chat', 'Spending limits'] },
     points: [
       { icon: 'lock', text: 'Paste a key from Gemini, Anthropic or OpenRouter.' },
-      { icon: 'agent', text: '**Your AI model** runs ingest, compile and **Wiki health**.' },
+      { icon: 'agent', text: '**Your AI model** runs adding a source, Save to wiki and **Wiki health**.' },
     ],
     guide: { key: 'settings.api-key', heading: 'Get your API key (Gemini, Claude or OpenRouter)' },
   },
@@ -679,7 +679,7 @@ const E = {
   'settings.build': {
     label: 'About Your AI model',
     title: 'Your AI model',
-    lead: '**Your AI model** is the one model every AI job uses: ingest, compile, Wiki health and more.',
+    lead: '**Your AI model** is the one model every AI job uses: adding a source, Save to wiki, Wiki health and more.',
     points: [
       { icon: 'check', text: 'Nothing to set per job: one choice covers them all.' },
       { icon: 'refresh', text: 'A model from another provider makes that provider the active one.' },

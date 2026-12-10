@@ -277,7 +277,7 @@ const DOORS = [
     id: 'knowledge',
     view: 'domains',
     title: 'Build your brain',
-    body: 'Read sources, get a wiki. Ingest and chat need an AI key.',
+    body: 'Read sources, get a wiki. Adding a source and Ask need an API key.',
   },
   {
     id: 'agent',
@@ -298,7 +298,7 @@ const STEP_COPY = {
   // that need it instead of with the exemption.
   'api-key': {
     title: 'Add an AI key',
-    todo: 'Needed for ingest and chat. Projects and the bridge work without one.',
+    todo: 'Needed for adding a source and Ask. Projects and the MCP server work without one.',
     done: 'A key is saved, so The Curator can read and write.',
     action: 'Open Settings',
   },
@@ -334,7 +334,7 @@ const STEP_COPY = {
   // body are unchanged because the JOB is unchanged; only where it lives
   // moved, and the button says where it now goes.
   ingest: {
-    title: 'Ingest your first source',
+    title: 'Add your first source',
     todo: 'Drop in a PDF, Markdown or text file. The Curator reads it and writes the wiki pages.',
     done: 'Your wiki has pages in it — the loop is running.',
     action: 'Open Domains',
@@ -376,7 +376,7 @@ const STEP_COPY = {
 // mark carried by 100% of a list carries nothing).
 const AGENT_STEP_COPY = {
   'api-key': {
-    todo: 'Needed for ingest and chat.',
+    todo: 'Needed for adding a source and Ask.',
     optional: true,
   },
 };

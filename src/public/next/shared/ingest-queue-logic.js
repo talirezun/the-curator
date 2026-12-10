@@ -353,7 +353,7 @@ export {
  * @param {boolean} keyFacts    listed in the server's `files.keyFactsReread`
  */
 export function queueRowNote(noCall, keyFacts) {
-  if (noCall === 'already-ingested') return 'already ingested, will be skipped · no AI call · $0';
+  if (noCall === 'already-ingested') return 'already added, will be skipped · no AI call · $0';
   if (noCall === 'same-name-in-batch') return 'same name as another file, will be skipped · no AI call · $0';
   if (noCall === 'unchanged') return 'already read by this model · no AI call · $0';
   if (keyFacts) return 'read before figures were kept · one more reading if it holds figures, priced above (at most)';
