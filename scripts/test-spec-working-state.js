@@ -578,12 +578,14 @@ try {
   rmSync(path.join(stateDir, ws.PROJECT_META_FILENAME), { force: true });
   await ws.setFoundationStartState(DOMAIN, DOMAIN, 'guide.md', 'on-request');
   const plain = await ws.getProjectContext(DOMAIN, DOMAIN, {});
+  const heldSeen = (await ws.getProjectContext(DOMAIN, DOMAIN, { include: 'index' })).seen;
   // §9 above recorded a `Foundations read` map in the handoff, so the default
   // is `changed` — the unplanned column of §11's table — and both documents
   // differ from that map, so every changed body arrives.
   ok(plain.foundations.planned === false && plain.foundations.bodySelection === 'changed'
     && plain.foundations.documents.length > 0
-    && plain.foundations.documents.length === plain.foundations.index.filter((r) => r.changedSinceSeen).length,
+    // Selection is by what the handoff did NOT record as read (audit F1): `seen` of an index-only read is exactly the held, unchanged entries.
+    && plain.foundations.documents.length === plain.foundations.index.filter((r) => !heldSeen[r.slug]).length,
   `EXECUTED: with no budget and nothing flagged, the unplanned column applies again (${plain.foundations.bodySelection}, ${plain.foundations.documents.length} bodies)`);
 } catch (err) {
   ok(false, `the v3.67.0 section threw: ${err && err.stack}`);

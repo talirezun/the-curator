@@ -725,7 +725,8 @@ section('S5b -- WHERE THE PROJECT\'S CANONICAL DOCUMENTS COME FROM (v3.61.0)');
     ok('...and its panel IS the domains.new-project explainer',
       isExplainerAt(create, 'dm-proj-new-info', 'domains.new-project'), head.slice(0, 900));
     ok('...which carries the naming mechanics',
-      /lowercase name/.test(explainerHtml('domains.new-project'))
+      // RETIRED BY NAME (fix round 2, F2/F7): 'lowercase name' — the slug rule is now said as it is: any name, saved lowercase with dashes.
+      /saved lowercase with dashes/.test(explainerHtml('domains.new-project'))
       && /nothing in the wiki moves/i.test(explainerHtml('domains.new-project')));
     ok('the create form labels its textarea "The brief", not "Standing brief"',
       /for="dm-proj-brief">The brief </.test(create) && !/for="dm-proj-brief">Standing/.test(create),

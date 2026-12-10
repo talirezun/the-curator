@@ -605,7 +605,7 @@ const E = {
     title: 'New project',
     lead: '**New project** starts one piece of work in this domain, with memory your agents keep.',
     points: [
-      { icon: 'folder', text: 'Any name works; it is saved lowercase with dashes.' },
+      { icon: 'folder', text: 'Any name works; saved lowercase with dashes. Nothing in the wiki moves.' },
       { icon: 'pencil', text: '**The brief** is optional; write it later in **What they read**.' },
       { icon: 'file', text: 'Add **Documents** later, from this computer or from GitHub.' },
     ],
