@@ -317,7 +317,7 @@ folder (**any** `*.lock` file anywhere inside it, such as `index.lock`,
 `refs/heads/main.lock` or `objects/maintenance.lock`, or `gc.pid` — the other
 copy may be backing up, or git left a lock behind), while a page write holds a
 domain's write lock, or when the new name is already taken by a link (even a
-broken one). Each refusal says what to do; [Error messages](errors.md#connecting-sync-another-install-already-syncs-this-folder)
+broken one). Each refusal says what to do; [Error messages](errors.md#connecting-backup-another-copy-of-the-curator-already-backs-up-this-folder)
 lists them. Pressing it again after the folder has gone — or the folder going
 away just before the rename — answers that it was already set aside. It is
 `POST /api/sync/set-aside-foreign` with the folder the confirm named; a request
@@ -557,7 +557,7 @@ Since v3.99.2 you can give Backup a new GitHub token **without disconnecting**. 
 
 **When it refuses**
 
-Every refusal says what to do, and all but one (*"…could save it in only one of the two places…"*) change nothing. The codes are in the [error catalogue](errors.md#sync-replacing-the-token).
+Every refusal says what to do, and all but one (*"…could save it in only one of the two places…"*) change nothing. The codes are in the [error catalogue](errors.md#backup-replacing-the-github-token).
 
 | What you see starts with | What it means |
 |---|---|
@@ -613,7 +613,7 @@ This behaviour is deliberate — an unattended local app cannot leave a half-mer
 
 ## Troubleshooting
 
-Every Backup message is a plain sentence, and under it a smaller **Technical detail (for support)** line keeps git's own text for support. The full list of messages, with what each means and what to do, is the [error catalogue](errors.md#sync). The sections below are the common ones in more depth.
+Every Backup message is a plain sentence, and under it a smaller **Technical detail (for support)** line keeps git's own text for support. The full list of messages, with what each means and what to do, is the [error catalogue](errors.md#backup). The sections below are the common ones in more depth.
 
 ### "GitHub rejected the token saved for Backup" (or, on older versions, "403 Forbidden" / "authentication failed")
 
@@ -725,7 +725,7 @@ Git for Windows ships with **Git Credential Manager**, which can intercept the p
 | *"Backup could not start because git left a lock file behind…"* | A git command was stopped part-way, so `index.lock` stayed | Quit every Curator window, delete `index.lock` inside `.knowledge-git`, back up again. The app never deletes it itself: another program may be using it |
 
 Before v4.1.2 a malformed address or token read *"Cannot reach GitHub"* or *"Repository not found"*,
-and a stale lock file read like a temporary error. The lock-file message is in [errors.md → Backup](errors.md#sync) as `sync-index-locked`, with every older Backup message; the other four are complete sentences with no catalogue code.
+and a stale lock file read like a temporary error. The lock-file message is in [errors.md → Backup](errors.md#backup) as `sync-index-locked`, with every older Backup message; the other four are complete sentences with no catalogue code.
 
 ### "Push rejected" or "non-fast-forward update"
 

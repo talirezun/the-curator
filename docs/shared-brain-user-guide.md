@@ -230,7 +230,7 @@ If the consent doesn't match your understanding of the group, **stop and check w
 
 Tick the consent checkbox → **Save & Connect** activates → click it.
 
-The wizard closes. Opened from a domain page, you land on that Shared Brain's page in **Team's brain**: the brain's name, your role, how many pages wait to be sent, the repository, one sentence about where things stand, the [Before your first send](#step-e--the-next-steps-checklist-v470) steps, and one row per task. The page is described in [§4](#one-shared-brains-page-in-teams-brain).
+The wizard closes. Opened from a domain page, you land on that Shared Brain's page in **Team's brain**: the brain's name, your role, how many pages wait to be sent, the repository, one sentence about where things stand, the [Before your first send](#step-e--the-next-steps-checklist-v470-retired-in-v4111) steps, and one row per task. The page is described in [§4](#one-shared-brains-page-in-teams-brain).
 
 You're done. Skip to [§4 Daily workflow](#4--daily-workflow).
 
@@ -484,7 +484,7 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
   Shared Brain uses the new token from now on; nothing else changed."* You stay the same member:
   the same member identity, the same contributing domains, and an admin keeps their admin
   token. Each refusal (for example *"GitHub didn't accept the new token…"*) says nothing was
-  changed and has its own code in the [error catalogue](errors.md#shared-brain-replacing-the-token).
+  changed and has its own code in the [error catalogue](errors.md#shared-brain-replacing-the-github-token).
 - Do **not** leave and re-join to change a token: joining the same brain again is refused while you
   are connected, and leaving first would make you a second, new member identity.
 - Next time, pick a longer expiry and put the date in your calendar.
