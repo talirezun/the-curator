@@ -1264,7 +1264,11 @@ function sbName(slug) { return sectionDomainFacts(slug).name || slug; }
 function groupWords(text) {
   return String(text == null ? '' : text)
     .replace(/\bcohorts\b/g, 'groups').replace(/\bCohorts\b/g, 'Groups')
-    .replace(/\bcohort\b/g, 'group').replace(/\bCohort\b/g, 'Group');
+    .replace(/\bcohort\b/g, 'group').replace(/\bCohort\b/g, 'Group')
+    // The server's wire sentences keep their old openings (this view parses
+    // them); the person only ever reads the glossary words.
+    .replace(/\bPull complete:/g, 'Updates received:').replace(/\bPush complete:\s*/g, '')
+    .replace(/\bSynthesis complete:/g, 'Combined:');
 }
 
 // ── Focus: a press never leaves focus on <body> ─────────────────────────
