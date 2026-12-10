@@ -1738,7 +1738,7 @@ The reason words are a **closed list**. They say the effect; the cause is the de
 | **No save yet** | Everything is set up and only its first save is left |
 | **Folder not set** | This project's folder is not set on this computer and a harness is waiting on it |
 | **Not connected here** | Not installed or not set up on this computer; a quiet **Connect…** is offered, never amber |
-| **Connected · entry not found** | Not a need (grey, with an ⓘ): the harness reaches The Curator from this computer — it was used here lately or its connection is open now — but not through a config file The Curator checks, so its other steps can't be checked here. It still counts as in use |
+| **Connected · entry not found** | Not a need (grey, with an ⓘ): the harness reaches The Curator from this computer — it was used here lately or its connection is open now — but its settings file was not found, so The Curator can't confirm how it connects. It still counts as in use |
 
 On **Home** (not here), a project's optional need — *Skills old*, *Instructions old*, a set-up
 prompt — can be put aside with **Not now · back in 3 days** ([§7d](#home--what-needs-me-anywhere)).

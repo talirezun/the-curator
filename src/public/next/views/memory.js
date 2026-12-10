@@ -427,6 +427,8 @@ import { drawerContent } from '../shared/drawer.js';
 import { table as kitTable } from '../shared/table.js';
 import { infoTip as kitInfoTip } from '../shared/button.js';
 import { thisComputerLine, wireThisComputerLine } from '../shared/computer-name.js';
+import { openNewProjectDrawer } from '../shared/new-project.js';
+import { folderDrawerContent, PATH_INPUT_ID } from '../shared/folder-drawer.js';
 import { activeTab, wireTabs, wireSegmented } from '../shared/tabs.js';
 import { wireRows, row as kitRowHtml } from '../shared/row.js';
 import { wireTable, nextSort } from '../shared/table.js';
@@ -2594,9 +2596,11 @@ export function thisComputerLineHtml(computers, idPrefix, showCount) {
   if (!computers || computers.ok !== true || !computers.thisComputer) return '';
   return thisComputerLine({ computers, idPrefix, showCount });
 }
-export function wireThisComputerLineIn(root, onSaved) {
+export function wireThisComputerLineIn(root, onSaved, token) {
   if (!root) return;
-  wireThisComputerLine(root, { onSaved });
+  // The mount token is what lets the shell open the drawer (guardMountToken);
+  // without it Rename was a dead button (audit M1).
+  wireThisComputerLine(root, { onSaved, token });
 }
 
 /**
@@ -3941,7 +3945,7 @@ function renderSidebar(token) {
   if (!state.projects.length) {
     setSidebar(head +
       renderDescription(state.domainsScanned === 0
-        ? 'No domains yet. A project lives inside a domain — + New project starts with one.'
+        ? 'No domains yet. A project lives inside a domain; create one in Your brain first.'
         : 'No projects yet. + New project adds one to a domain.'),
       token);
     return;
@@ -4462,7 +4466,7 @@ function prjNowModel(read) {
   }));
   prjIndexSaves(resp, tm, older);
   m.older = older ? { total: older.total, line: olderLine(older) } : null;
-  const sum = resp ? everySaveSum(resp.totals) : '';
+  const sum = resp ? everySaveSum(resp.totals, { pro, days }) : '';
   m.every = { line: sum || (resp && savesOf(resp) ? fmtCount(resp.saves.length) + ' save' + (resp.saves.length === 1 ? '' : 's') + ' in this range' + (resp.partial ? ' · at least' : '') : 'Reading the saves…') };
   return m;
 }
@@ -4904,7 +4908,7 @@ function historyDrawer() {
     kicker: 'Agents’ brain · ' + (state.activeProject || ''), brain: 'agents', title: EVERY_SAVE,
     infoHtml: kitInfoTip({ id: 'prj-dr-history-info', key: 'context.overview' }),
     line: (days === 'all' ? 'All saves' : 'The last ' + days + ' days') + ' · newest first',
-    body: everySaveDrawerBody({ pro, sum: resp ? everySaveSum(resp.totals) : '', rows,
+    body: everySaveDrawerBody({ pro, sum: resp ? everySaveSum(resp.totals, { pro, days }) : '', rows,
       words: !r ? 'Reading the saves…' : r.partial ? 'At least: only the newest saves were read — there may be more.' : '' }),
     returnFocusTo: 'prj-history-open',
   });
@@ -9261,17 +9265,65 @@ function setupRepoSet() {
   return !!(r && typeof r.path === 'string' && r.path && r.exists !== false);
 }
 
-/** The set-the-folder prompt, open, in view, with the caret in its field. */
+/**
+ * "Set the folder…", from any tab (audit m5): a drawer (shared/folder-drawer.js)
+ * — what the folder is for, the folders found here, Choose… or type one, Use.
+ * It never moves the page to another tab.
+ */
 function openRepoPrompt(token) {
-  state.setupRepoForceOpen = true;
-  // S3: "Set the folder…" is a needs-you fix on every tab; its field lives on
-  // Agent harnesses, so the press goes there (the field in view, the caret in it).
-  if (typeof currentTab === 'function' && currentTab() !== 'agents') { state.tab = 'agents'; rememberTab('agents'); }
-  patchSetup(token, true);
-  const fold = document.querySelector('[data-mem-fold="setup-repo"]') || document.getElementById('mem-setup-repo-input');
-  if (fold && typeof fold.scrollIntoView === 'function') fold.scrollIntoView({ block: 'nearest' });
-  const input = document.getElementById('mem-setup-repo-input');
-  if (input && typeof input.focus === 'function') { try { input.focus({ preventScroll: true }); } catch { input.focus(); } }
+  const s0 = setupFor();
+  const data = s0 && s0.data ? s0.data : null;
+  const ui = { project: state.activeProject, word: thisMachine(), checked: data ? repoCheckedFiles(data) : '',
+    candidates: data ? repoCandidatesOf(data) : [], draft: undefined, error: null, busy: false, pickUnavailable: null,
+    current: data && data.repo && data.repo.path ? data.repo.path : '', returnFocusTo: undefined };
+  const active = typeof document !== 'undefined' ? document.activeElement : null;
+  if (active && active.id) ui.returnFocusTo = active.id;
+  let epoch = null;
+  const paint = () => {
+    if (epoch !== null && !isCurrentReader(epoch)) return;
+    epoch = openReader(folderDrawerContent(ui), token);
+    if (epoch === -1) return;
+    const input = document.getElementById(PATH_INPUT_ID);
+    if (input) {
+      input.addEventListener('input', () => { ui.draft = input.value; });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save(input.value.trim()); } });
+    }
+    const root = document.getElementById('reader-root');
+    if (root) root.querySelectorAll('[data-fd-act]').forEach((b) => b.addEventListener('click', () => onPress(b)));
+    if (input) input.focus();
+  };
+  async function save(p) {
+    if (ui.busy) return;
+    const domain = state.activeDomain;
+    const project = state.activeProject;
+    ui.draft = p; ui.busy = true; ui.error = null; paint();
+    try {
+      const res = await fetch('/api/setup/projects/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project) + '/repo', {
+        method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: p || null }),
+      });
+      const j = await res.json().catch(() => ({}));
+      ui.busy = false;
+      if (!res.ok) { ui.error = failText(j, res.status, 'The folder was not saved.'); paint(); return; }
+    } catch (err) { ui.busy = false; ui.error = 'The folder was not saved. Nothing was changed.'; paint(); return; }
+    closeReader();
+    state.setupRepoError = null; state.setupEditRepo = false; state.setupRepoDraft = null; state.setupRepoForceOpen = false;
+    if (isCurrentMount(token)) maybeLoadSetup(token, true, true);
+  }
+  async function onPress(b) {
+    const act = b.getAttribute('data-fd-act');
+    if (act === 'use') { const i = document.getElementById(PATH_INPUT_ID); await save(i ? i.value.trim() : ''); return; }
+    if (act === 'use-found') { await save(b.getAttribute('data-path') || ''); return; }
+    if (act === 'pick') {
+      b.disabled = true;
+      const got = await pickFolder();
+      if (!isCurrentMount(token)) return;
+      if (got.ok) { await save(got.path); return; }
+      if (got.reason === 'no-dialog') { ui.pickable = false; ui.pickUnavailable = got.message || 'There is no folder picker here. Type the folder’s full path instead.'; }
+      else if (got.reason !== 'cancelled') ui.error = 'The folder picker failed: ' + (got.message || 'no answer');
+      paint();
+    }
+  }
+  paint();
 }
 
 /** Every control step 5 draws (on the page, or in the reader), bound once per node. */
@@ -10255,7 +10307,7 @@ function wireProjects(token) {
   // v4.13.0: What they read, mounted in its slot (or unmounted when it went).
   prjMountWhatTheyRead(token);
   // C-1: "This computer: ‹name› · Rename" — after a rename, every name re-reads.
-  wireThisComputerLineIn(document.querySelector('.prj-page'), () => { computersRead = null; maybeLoadComputers(token, true); });
+  wireThisComputerLineIn(document.querySelector('.prj-page'), () => { computersRead = null; maybeLoadComputers(token, true); }, token);
   // v4.12.0 (C-14): an arrival from Home's "Fix it in Next session ›" opens
   // Next session and puts its needs home in view, focused — once the needs
   // are drawn (after the paint that drew them, so focus is not restored away).
@@ -10917,26 +10969,20 @@ function wire(token) {
   // that suite supplies — and one new name is one stub rather than three.
   bindKnowledgeRows(document, token);
 
+  // Audit M7: "+ New project" is a drawer INSIDE Agents' brain (shared/new-project.js):
+  // a name slugged as typed and checked while typing, the domain, and a landing on
+  // the new project's page. It no longer jumps to Your brain's Pages tab.
   document.getElementById('mem-new-project')?.addEventListener('click', () => {
-    // e2e M2 (v4.3.0 fix round): ALWAYS a domain to open the form on — the
-    // open project's, else the first one this install can write to — and
-    // Domains then scrolls the form into view with focus in its name field.
-    // With no domain at all, the user is told so and lands on the New domain
-    // form instead of an empty page.
-    // `openCreate: true` rather than a bare request: the pointer's whole job
-    // is to land on the CREATE FORM of this domain, and B's shell normalises
-    // the flag to that.
     const ro = Array.isArray(state.domainListReadonly) ? state.domainListReadonly : [];
     const writable = (Array.isArray(state.domainList) ? state.domainList : []).filter((d) => !ro.includes(d) && !/^shared-/.test(d));
-    const domain = state.activeDomain && !ro.includes(state.activeDomain) && !/^shared-/.test(state.activeDomain)
-      ? state.activeDomain : (writable[0] || null);
-    if (domain) { requestDomain(domain, { openCreate: true }); navigate('domains'); return; }
-    if (state.domainsScanned === 0 || (Array.isArray(state.domainList) && state.domainList.length === 0)) {
-      showToast({ key: 'prj-new-project', tone: 'info', title: 'Create a domain first',
-        lines: ['A project lives inside a domain. Name your first domain, then add the project to it.'] });
-      requestDomain('*', { reason: 'new-domain' });
-    }
-    navigate('domains');
+    const domain = state.activeDomain && writable.includes(state.activeDomain) ? state.activeDomain : (writable[0] || null);
+    openNewProjectDrawer({
+      domains: writable, domain, projects: state.projects, token, returnFocusTo: 'mem-new-project',
+      onCreated: (d, p) => {
+        requestProject(d, p);
+        loadIndex(token).catch((err) => reportAsyncMountFailure(token, err));
+      },
+    }).catch((err) => reportAsyncMountFailure(token, err));
   });
 
   document.getElementById('mem-copy-agent')?.addEventListener('click', () => {

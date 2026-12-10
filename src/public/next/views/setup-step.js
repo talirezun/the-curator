@@ -1535,7 +1535,7 @@ function appOnlyHere(t) {
 }
 /** T1: the ONE sentence for a proven connection with no entry found (no final stop). */
 export function entryNotFoundReason(word) {
-  return 'It reaches The Curator from this ' + (isStr(word) ? word : 'computer') + ', but not through a config file The Curator checks, so its other steps can’t be checked here';
+  return 'It reaches The Curator from this ' + (isStr(word) ? word : 'computer') + ', but its settings file was not found, so The Curator can’t confirm how it connects';
 }
 
 export function guideStepReason(step, t, o = {}) {

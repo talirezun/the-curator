@@ -15,3 +15,6 @@
 .cn-input[aria-invalid="true"] { border-color: var(--st-fail); }
 .cn-hint { margin: 0; font-size: var(--text-sm); line-height: 1.5; color: var(--text-2); }
 .cn-error { margin: 0; font-size: var(--text-sm); color: var(--st-fail); }
+/* New project drawer (shared/new-project.js): domain choice. */
+.np-domains { border: 0; padding: 0; min-width: 0; }
+.np-radio { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: var(--text-md); color: var(--text); cursor: pointer; }

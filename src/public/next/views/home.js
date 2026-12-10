@@ -267,7 +267,7 @@ function refresh(token) {
 function bind(token) {
   const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
   if (!root) return;
-  wireThisComputerLineIn(root, () => { loadComputers(true).then(() => refresh(token)).catch(() => {}); });
+  wireThisComputerLineIn(root, () => { loadComputers(true).then(() => refresh(token)).catch(() => {}); }, token);
   root.querySelectorAll('[data-hm-act]').forEach((el) => {
     if (el.__hmBound) return;
     el.__hmBound = true;

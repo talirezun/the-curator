@@ -1099,7 +1099,7 @@ export function agentChecklist(t, data, o = {}) {
     const x = by.mcp;
     const f = itemOf('mcp');
     const target = t.mcpTarget && isStr(t.mcpTarget.display) ? t.mcpTarget : null;
-    let reason; let action = null;
+    let reason; let action = null; let provenUnknown = false;
     if (x.state === 'done') {
       reason = label + ' can reach your handoffs from this ' + word + '.';
       if (target && isStr(target.file)) action = { label: 'Show the entry', attrs: { 'data-setup-act': 'reveal', 'data-path': target.file } };
@@ -1111,13 +1111,17 @@ export function agentChecklist(t, data, o = {}) {
     } else if (connectionProvenHere(t) && !isAppOnly(t)) {
       // Audit A3 (T1): proven connected here — say so, offer no set-up as if it were not.
       reason = entryNotFoundReason(word) + '.';
+      provenUnknown = true;
     } else {
       reason = label + '’s settings on this ' + word + ' don’t name The Curator yet. Set it up for me shows the change first — or the text to paste.';
       action = { label: 'Set it up for me', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id }, primary: next === x };
     }
     items.push({ key: 'connect', title: itemTitle('mcp', simple, word),
       where: simple ? label + '’s settings on this ' + word : (target ? target.display : label + '’s MCP settings'),
-      route: route('this-computer'), state: x.state, reason, action });
+      route: route('this-computer'), state: provenUnknown ? 'cant' : x.state, ...(provenUnknown ? { provenUnknown: true } : {}),
+      // Audit M4: a settings file that is not there is never named as the one that starts The Curator.
+      ...(x.state === 'done' && target && (target.exists === false || (t.bridge && t.bridge.info === 'bridge-proven-by-save')) ? { provenBySave: true } : {}),
+      reason, action });
   }
   // 2 · Knows how to use The Curator
   {
@@ -1197,7 +1201,7 @@ export function agentChecklist(t, data, o = {}) {
     const x = by.save;
     const f = itemOf('save');
     const sv = t.saved && isStr(t.saved.at) ? t.saved : null;
-    const connected = by.mcp.state === 'done';
+    const connected = by.mcp.state === 'done' || items.some((i) => i.key === 'connect' && i.provenUnknown);
     let reason;
     let action = { label: 'Copy the first message', attrs: { 'data-setup-act': 'copy-first-task', 'data-tool': t.id, 'data-prompt': firstTaskPrompt(data) }, primary: next === x };
     if (x.state === 'done') {
@@ -2302,7 +2306,11 @@ export function harnessDrawerModel(t, data, o = {}) {
   const target = t.mcpTarget && isStr(t.mcpTarget.display) ? t.mcpTarget.display : by.connect.where;
   const fileState = rec ? (rec.current ? (rec.edited ? 'current + your edits' : 'current') : rec.present ? (rec.hasBlock ? 'old instructions' : 'no instructions') : 'missing') : 'not checked';
   const groups = [
-    { label: 'Connection', route: 'this computer only', rows: [lineFor(by.connect, 'Its settings file', [target, by.connect.state === 'done' ? 'starts this copy of The Curator' : by.connect.reason].filter(Boolean).join(' · '))] },
+    { label: 'Connection', route: 'this computer only', rows: [by.connect.provenBySave
+      ? lineFor(by.connect, 'Connected, proven by its save', 'Its settings file was not found here; a save from this ' + word + ' shows it reaches The Curator')
+      : by.connect.provenUnknown
+        ? lineFor(by.connect, 'Its settings file', 'not found here, so The Curator can’t confirm how it connects')
+        : lineFor(by.connect, 'Its settings file', [target, by.connect.state === 'done' ? 'starts this copy of The Curator' : by.connect.reason].filter(Boolean).join(' · '))] },
     { label: 'Skills', route: 'this computer only', rows: [lineFor(by.skills, 'Its skills folder', [by.skills.where, by.skills.state === 'done' ? 'up to date' : by.skills.reason].filter(Boolean).join(' · '))] },
     { label: 'Instructions', route: 'the project’s git', rows: [lineFor(by.instructions, file + ' · ' + fileState,
       by.instructions.state === 'done' && rec && rec.edited ? 'The Curator’s part is current; your edits are kept' : by.instructions.reason,
@@ -2775,7 +2783,7 @@ export function handoffsTimeline(resp, o = {}) {
     const who = saveWho(top);
     byKey.set(key, { key, lane: laneOf(top), laneName: compName(top), day: dayLabel(top.ms), saves: group });
     saves.push({ lane: laneOf(top), at: top.ms, harness: monogram(top.rowId === 'claude-desktop' ? 'claude-desktop' : top.harnessId, who), harnessName: who,
-      key, caption: group.length > 1 ? fmtCount(group.length) + ' saves' : '', title: isStr(top.headline) ? top.headline : '' });
+      key, saveCount: group.length, caption: group.length > 1 ? fmtCount(group.length) + ' saves' : '', title: isStr(top.headline) ? top.headline : '' });
   }
   saves.sort((a, b) => a.at - b.at);
   // Day marks: "Sun 29" each day for a week; one a week for a month; one a month beyond.
@@ -2873,15 +2881,26 @@ export function olderLine(m) {
   return ['the latest handoff of earlier work · kept in full'].concat(m.groups.map((g) => g.who + ' ' + fmtCount(g.rows.length))).join(' · ');
 }
 
-/** "817 saves = 48 handoffs kept in full (3 latest + 45 older) + 769 replaced (headline only) · 2 computers" */
-export function everySaveSum(totals) {
+/**
+ * "Every save" total, for ONE window (audit m1). Pro keeps the arithmetic:
+ * "9 saves in the last 7 days = 6 handoffs kept in full (…) + 3 replaced (headline only) · 2 computers".
+ * Simple says the same counts as a sentence, no equation:
+ * "9 saves in the last 7 days · 6 can be opened in full · 2 computers".
+ *   o = { pro, days }   (days: 7 | 30 | 'all' — the window the timeline shows)
+ */
+export function everySaveSum(totals, o = {}) {
   const t = totals || {};
   if (!Number.isInteger(t.saves)) return '';
-  const bits = [plural(t.saves, 'save')];
+  const when = o.days === 'all' ? ' in all' : o.days === 30 ? ' in the last 30 days' : o.days === 7 || o.days === undefined ? ' in the last 7 days' : ' in the last ' + o.days + ' days';
+  const comp = Number.isInteger(t.computers) ? ' · ' + plural(t.computers, 'computer') : '';
+  if (o.pro === false) {
+    return plural(t.saves, 'save') + when + (Number.isInteger(t.kept) ? ' · ' + fmtCount(t.kept) + ' can be opened in full' : '') + comp;
+  }
+  const bits = [plural(t.saves, 'save') + when];
   if (Number.isInteger(t.kept)) {
     bits.push('= ' + plural(t.kept, 'handoff') + ' kept in full'
       + (Number.isInteger(t.latest) && Number.isInteger(t.older) ? ' (' + fmtCount(t.latest) + ' latest + ' + fmtCount(t.older) + ' older)' : ''));
     if (Number.isInteger(t.replaced)) bits.push('+ ' + fmtCount(t.replaced) + ' replaced (headline only)');
   }
-  return bits.join(' ') + (Number.isInteger(t.computers) ? ' · ' + plural(t.computers, 'computer') : '');
+  return bits.join(' ') + comp;
 }

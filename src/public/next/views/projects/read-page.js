@@ -207,11 +207,13 @@ export function brainsBody(o) {
 export function addBrainBody(o) {
   const grp = (label, list, team, empty) => drawerSection({ label, body: list.length
     ? '<div class="rd-brains">' + list.map((b) => '<div class="rd-item">' + row({ id: 'add:' + b.slug, icon: team ? 'team' : 'you', title: b.name,
-      meta: (b.pages === null ? '' : fmtCount(b.pages) + (b.pages === 1 ? ' page' : ' pages') + ' · ') + 'searched when needed, not read at the start',
-      action: { label: o.busy === b.slug ? 'Adding…' : 'Add', attrs: { 'data-rd-brain-add': b.slug, 'aria-label': 'Add ' + b.name } } }) + '</div>').join('') + '</div>'
+      meta: (b.added ? 'Added · ' : '') + (b.pages === null ? '' : fmtCount(b.pages) + (b.pages === 1 ? ' page' : ' pages') + ' · ') + 'searched when needed, not read at the start',
+      action: b.added
+        ? (b.last || o.readonly ? undefined : { label: o.busy === b.slug ? 'Removing…' : 'Remove', attrs: { 'data-rd-brain-remove': b.slug, 'data-rd-from': 'add', 'aria-label': 'Remove ' + b.name } })
+        : { label: o.busy === b.slug ? 'Adding…' : 'Add', attrs: { 'data-rd-brain-add': b.slug, 'aria-label': 'Add ' + b.name } } }) + '</div>').join('') + '</div>'
     : drawerNote(empty) });
   return (o.error ? notice({ tone: 'error', title: 'The brain was not added.', line: String(o.error) }) : '')
-    + grp('Your brain', o.mine, false, 'Every one of your brains is already searched.')
+    + grp('Your brain', o.mine, false, 'You have no brain of your own yet.')
     + grp('Team’s brain', o.team, true, 'No Shared Brain to add. Join one in Team’s brain and its copy appears here.');
 }
 

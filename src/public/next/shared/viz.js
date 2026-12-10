@@ -579,8 +579,13 @@ export function relay(o) {
   const facts = [];
   if (latest) facts.push('Latest save: ' + latest.harnessName + ' on ' + laneName(latest) + ', ' + when(latest) + ' — the handoff the next agent continues from.');
   else facts.push('No save in the chain yet — the next agent starts fresh.');
-  facts.push((opts.partial === true ? 'At least ' : '') + plural(chain.length, 'save', 'saves') + ' in the chain, oldest first:');
-  for (const s of chain) facts.push(s.harnessName + ' on ' + laneName(s) + ', ' + when(s) + '.');
+  // Audit m2: a dot may stand for several saves (`saveCount`, the page's bundle:
+  // one lane × day × harness). The words count SAVES; the dots are named as points.
+  const nSaves = (s) => (Number.isInteger(s.saveCount) && s.saveCount > 1 ? s.saveCount : 1);
+  const total = (arr) => arr.reduce((a, s) => a + nSaves(s), 0);
+  const points = chain.length === total(chain) ? '' : ' (' + plural(chain.length, 'point', 'points') + ' on the line)';
+  facts.push((opts.partial === true ? 'At least ' : '') + plural(total(chain), 'save', 'saves') + ' in the chain' + points + ', oldest first:');
+  for (const s of chain) facts.push((nSaves(s) > 1 ? plural(nSaves(s), 'save', 'saves') + ' by ' : '') + s.harnessName + ' on ' + laneName(s) + ', ' + when(s) + '.');
   for (const n of nodes.filter((q) => q.count)) {
     const k = n.saves.length;
     const by = new Map();
@@ -594,7 +599,7 @@ export function relay(o) {
   }
   if (nextWords) facts.push('Next: ' + nextWords + '.');
   lanes.forEach((ln, i) => {
-    const k = list.filter((s) => s.li === i).length;
+    const k = total(list.filter((s) => s.li === i));
     facts.push('Lane ' + str(ln.name) + (str(ln.sub) ? ' (' + str(ln.sub) + ')' : '') + ': ' + (k ? plural(k, 'save', 'saves') : 'no save') + '.');
   });
   if (tickWords.length) facts.push('Time marks: ' + tickWords.join(', ') + '.');

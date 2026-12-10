@@ -700,10 +700,10 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
     ok(sr.end.word === WORD && sr.cells.connected.kind === 'unknown' && sr.cells.connected.text === 'entry not found' && sr.cells.connected.tip && sr.cells.connected.tip.key === 'projects.entry-not-found',
       '★ ' + name + ': the steps table\'s Connected cell says "entry not found" with its ⓘ', JSON.stringify(sr.cells.connected));
     const dm = M.harnessDrawerModel(t, d, { machineWord: 'Mac' });
-    ok(dm.kind === 'unknown' && dm.word === WORD && /not through a config file The Curator checks/.test(dm.line), '★ ' + name + ': the drawer says the word and why', dm.line);
+    ok(dm.kind === 'unknown' && dm.word === WORD && /its settings file was not found/.test(dm.line), '★ ' + name + ': the drawer says the word and why', dm.line);
     // Audit A3: every other place says the same — never "Not connected", never a set-up offered as if it were not.
     const conn = dm.groups[0].rows[0];
-    ok(/not through a config file The Curator checks/.test(String(dm.reason)) && !/Not connected/i.test(String(dm.reason)) && !conn.action && !/don’t name The Curator/.test(conn.sub || ''),
+    ok(/its settings file was not found/.test(String(dm.reason)) && !/Not connected/i.test(String(dm.reason)) && !conn.action && !/don’t name The Curator/.test(conn.sub || ''),
       '★ ' + name + ': the drawer\'s reason and its Connection line say the proof, with no "Set it up for me"', JSON.stringify({ reason: dm.reason, conn }));
     const lr = M.harnessListRows(d, { machineWord: 'Mac' })[0];
     ok(lr.kind === 'unknown' && lr.word === WORD && !lr.action && !/Not connected/i.test(lr.meta),
@@ -711,12 +711,12 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
     for (const pro of [false, true]) {
       const card = M.agentChecklist(t, d, { machineWord: 'Mac', simple: !pro });
       const ci = card.items.find((x) => x.key === 'connect');
-      ok(!ci.action && /not through a config file The Curator checks/.test(ci.reason) && !/Not connected/i.test(card.reason),
+      ok(!ci.action && /its settings file was not found/.test(ci.reason) && !/Not connected/i.test(card.reason),
         '★ ' + name + (pro ? ' (Pro)' : ' (Simple)') + ': the checklist\'s connect line offers no set-up and says the proof', JSON.stringify({ reason: card.reason, ci: { reason: ci.reason, action: ci.action } }));
     }
     // Re-audit F2: the guide's Connect step (the Connect drawer after a pick, and the reader) — no set-up door.
     const g1 = S.toolGuideSteps(t, d).steps.find((x) => x.key === 'mcp');
-    ok(g1 && /not through a config file The Curator checks/.test(g1.html) && !/connect-tool|Set it up for me/.test(g1.doors + g1.html),
+    ok(g1 && /its settings file was not found/.test(g1.html) && !/connect-tool|Set it up for me/.test(g1.doors + g1.html),
       '★ ' + name + ': the guide\'s Connect step says the proof and offers no "Set it up for me"', JSON.stringify(g1 && { html: g1.html, doors: g1.doors }));
     for (const pro of [false, true]) {
       const rc = S.toolReaderContent(d, t.id, { pro, word: 'Mac' });
