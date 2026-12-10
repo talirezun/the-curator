@@ -2558,7 +2558,7 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
   }
   const tS = timelineOf(false); const tP = timelineOf(true);
   ok(tS.lanes.length === 2 && tS.lanes[0].name === 'MacBook Pro' && tS.lanes[0].sub === 'this computer' && tS.lanes[1].name === 'Studio', 'Simple: one lane per computer, this computer first (by its friendly name)', JSON.stringify(tS.lanes));
-  ok(tP.lanes.length === 4 && tP.lanes.every((l) => l.sub) && tP.lanes.some((l) => l.sub === 'Claude Code · Claude app · Code tab') && tP.lanes.some((l) => l.sub === 'Claude Code'), 'Pro: one lane per agent harness × computer, named by computer, the harness under it', JSON.stringify(tP.lanes));
+  ok(tP.lanes.length === 4 && tP.lanes.every((l) => l.sub) && tP.lanes.some((l) => l.sub === 'Claude Code · Code tab') && tP.lanes.some((l) => l.sub === 'Claude Code'), 'Pro: one lane per agent harness × computer, named by computer, the harness under it', JSON.stringify(tP.lanes));
   const two = [...tS.byKey.values()].find((b) => b.saves.length === 2);
   ok(two && tS.saves.find((s) => s.key === two.key).caption === '2 saves', 'saves of ONE harness on ONE lane on ONE day are one dot, captioned "2 saves"');
   ok(/^Sun|^Mon|^Tue|^Wed|^Thu|^Fri|^Sat/.test(tS.aside) && /5 saves · 4 agent harnesses · 2 computers$/.test(tS.aside) && /5 saves · 4 agent harnesses · 2 computers/.test(tP.aside), 'the asides (gate 9: the same counts): Simple "‹from› – ‹to› · N saves · H agent harnesses · C computers", Pro "N saves · H agent harnesses · C computers"', tS.aside + ' | ' + tP.aside);

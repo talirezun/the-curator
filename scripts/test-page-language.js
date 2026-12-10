@@ -1254,8 +1254,10 @@ section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words,
   for (const [k, v] of Object.entries(want)) ok(W[k] === v, `words.js ${k} = "${v}"`, W[k]);
   ok(W.SNOOZED(2, 'Tue 8 Dec') === '2 snoozed · back Tue 8 Dec', 'SNOOZED(n, day)', W.SNOOZED(2, 'Tue 8 Dec'));
   ok(W.AS_OF_BACKUP('12 min ago') === 'as of its backup 12 min ago', 'AS_OF_BACKUP(age)', W.AS_OF_BACKUP('12 min ago'));
-  ok(Array.isArray(W.RETIRED_AGENTS_WORDS) && ['note', 'session', 'Next session', 'Recent sessions', 'Past sessions', 'stream', 'run', 'Knowledge',
-    'Copy the drafting request', 'Suggest a reading plan'].every((w) => W.RETIRED_AGENTS_WORDS.includes(w)), 'the retired words are listed for the stale-word scans');
+  ok(Array.isArray(W.RETIRED_AGENTS_WORDS) && ['note', 'Next session', 'Recent sessions', 'Past sessions', 'stream', 'run', 'Knowledge',
+    'Copy the drafting request', 'Suggest a reading plan'].every((w) => W.RETIRED_AGENTS_WORDS.includes(w)) && !W.RETIRED_AGENTS_WORDS.includes('session')
+    && Array.isArray(W.RETIRED_WORDS) && ['Sync', 'Ingest', 'Documents', 'Session start', 'Next session'].every((w) => W.RETIRED_WORDS.includes(w)) && !W.RETIRED_WORDS.includes('session'),
+    'the retired words are listed for the stale-word scans (v4.15.0: RETIRED_WORDS app-wide; bare "session" is allowed — an agent\'s run)');
   // The words themselves are page words: no retired word inside any of them.
   const all = Object.values(want).join(' | ');
   ok(!/\bnote\b|\bsession\b|\bstream\b/i.test(all), 'no retired word hides inside the new words', all);

@@ -372,7 +372,7 @@ section('1. Phase 1 — the four properties the first deleted block guarded');
   // asserted as the panel that renders, then on what it says.
   ok(off.includes(explainerMark('sb-enable-info', 'shared.enable').panel),
     '…and the ⓘ that holds the rest IS the shared.enable explainer, rendered in the card');
-  for (const kept of ['By itself it connects you to nothing', 'Nothing leaves this computer until you push']) {
+  for (const kept of ['By itself it connects you to nothing', 'Nothing leaves this computer until you send']) {
     ok(off.includes(kept), `…and the reassurance "${kept}…" is still rendered, not cut`);
   }
   ok(/class="tx-vh-panel"[^>]*hidden/.test(off),

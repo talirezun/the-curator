@@ -689,10 +689,10 @@ section('§15 fix round B — gate #3: What changed is a LINE summary in Simple;
   const { drawerContent } = await import('../src/public/next/shared/drawer.js');
   const sl = M.connectStateLine({ tools: [] }, {});
   const ready = { kind: 'ready', word: 'Can continue', solo: true };
-  const head = drawerContent({ kicker: 'agent harness', title: 'Connect', marker: ready, line: '2 resume', body: '<p>x</p>' }).drawer.headHtml;
+  const head = drawerContent({ kicker: 'agent harness', title: 'Connect', marker: ready, line: '2 can continue', body: '<p>x</p>' }).drawer.headHtml;
   const shown = parse(head).querySelector('.kit-mk-word');
-  ok(!shown && /visually-hidden">Resumes</.test(head) && /2 resume/.test(head) && sl && sl.marker,
-    'F5: a drawer state line with only ready harnesses reads "✓ 2 resume" — "Can continue" is for a screen reader only', head.slice(0, 400));
+  ok(!shown && /visually-hidden">Can continue</.test(head) && /2 can continue/.test(head) && sl && sl.marker,
+    'F5: a drawer state line with only ready harnesses reads "✓ 2 can continue" — "Can continue" is for a screen reader only', head.slice(0, 400));
   const t = { id: 'antigravity', label: 'Antigravity' };
   const act = M.wrongPlaceAction({ kind: 'wrong-scope', file: 'AGENTS.md', scope: 'main' }, t);
   ok(act && act.label === M.COPY_FIX_MESSAGE, 'F5: the wrong-place fix is still “Copy the fix message”');

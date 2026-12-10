@@ -524,12 +524,12 @@ section('§6  The view');
   const gh = { id: 'c1', storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'cohort-brain' };
   const card = box.ensureCard('c1');
   ok(box.sbTokenPanelOpen(gh, card) === false, 'a quiet card: the panel is closed');
-  ok(/data-sb-action="token-replace-open">Replace token</.test(box.renderReplaceToken(gh, card, true)), '…with one Replace token button where an opener belongs');
+  ok(/data-sb-action="token-replace-open">Replace GitHub token</.test(box.renderReplaceToken(gh, card, true)), '…with one Replace token button where an opener belongs');
   ok(box.renderReplaceToken(gh, card, false) === '', '…and nothing where only an open panel belongs');
   ok(box.renderReplaceToken({ ...gh, storage_type: 'local' }, card, true) === '', 'a folder-backed brain: no control at all');
 
   card.tokenCheck = box.classifyTokenCheck({ ok: false, error: 'x', detail: 'GitHub GET tree:main → 401: Bad credentials', code: 'github-token-rejected', repoLabel: 'acme/cohort-brain' });
-  ok(card.tokenCheck.kind === 'rejected' && /Replace token below/.test(card.tokenCheck.message) && !/re-join|Leave this/.test(card.tokenCheck.message),
+  ok(card.tokenCheck.kind === 'rejected' && /Replace GitHub token below/.test(card.tokenCheck.message) && !/re-join|Leave this/.test(card.tokenCheck.message),
     'the rejected verdict names Replace token, not Leave and re-join', card.tokenCheck.message);
   ok(box.sbTokenPanelOpen(gh, card) === true, 'a rejected verdict OPENS the panel');
   const html = box.renderReplaceToken(gh, card, false);
@@ -575,13 +575,13 @@ section('§6  The view');
   card.tokenCheck = { kind: 'rejected', message: 'old' };
   await box.onReplaceSharedBrainToken(1, 'c1');
   ok(card.tokenForm.open === false && !card.tokenForm.error && card.tokenCheck === null && card.error === false
-    && /Token replaced/.test(card.message), 'success: the panel closes, the stale verdict goes, the card says so', { form: card.tokenForm, msg: card.message });
+    && /GitHub token replaced/.test(card.message), 'success: the panel closes, the stale verdict goes, the card says so', { form: card.tokenForm, msg: card.message });
   ok(box.sbTokenPanelOpen(gh, card) === false, '…and the panel stays closed');
 
   env.input.value = '';
   env.fetchCalls.length = 0;
   await box.onReplaceSharedBrainToken(1, 'c1');
-  ok(env.fetchCalls.length === 0 && /Paste the new token/.test(card.tokenForm.error || ''), 'an empty field asks first and sends nothing');
+  ok(env.fetchCalls.length === 0 && /Paste the new GitHub token/.test(card.tokenForm.error || ''), 'an empty field asks first and sends nothing');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

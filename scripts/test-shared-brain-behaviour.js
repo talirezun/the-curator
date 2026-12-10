@@ -237,7 +237,7 @@ ok(Object.values(S).every((x) => x.simple !== x.pro || x === S.loading), '(contr
 section('§B the never-hide list, in Simple');
 {
   const s = S.admin.sw;
-  ok(/Push summarises each page with Flash Lite 3\.5, which spends API credits: about \$0\.020–\$0\.12 for 33 pages\./.test(s),
+  ok(/Send summarises each page with Flash Lite 3\.5, which spends API credits: about \$0\.020–\$0\.12 for 33 pages\./.test(s),
     'the pages waiting and their price (D9), in Simple', s);
   const confirm = both('the push confirm', { connections: [base], cards: { c1: { pushConfirmOpen: true } } });
   ok(/Send 33 pages from Articles and Work\? Each is summarised with Flash Lite 3\.5 before it is sent — this spends API credits, about \$0\.020–\$0\.12 for 33 pages\. Nothing has been sent yet\./.test(confirm.sw),
@@ -271,7 +271,7 @@ section('§B the never-hide list, in Simple');
   const once = both('the shown-once admin code', { connections: [base], cards: { c1: { shownAdminToken: 'sbat_SHOWN_ONCE_value_123' } } });
   ok(/sbat_SHOWN_ONCE_value_123/.test(once.sw) && /shown once/.test(once.sw), 'the shown-once admin code, LOUD in Simple');
   const rot = both('the rotate confirm (opened in Pro)', { connections: [base], cards: { c1: { rotateConfirmOpen: true } } });
-  ok(/Rotate the admin token\?/.test(rot.sw) && /id="sb-rotate-token-c1"/.test(rot.simple), 'the rotate confirm stays on screen in Simple (pinned)');
+  ok(/Rotate the admin code\?/.test(rot.sw) && /id="sb-rotate-token-c1"/.test(rot.simple), 'the rotate confirm stays on screen in Simple (pinned)');
   const sb = sandbox();
   const acc = sb.box.absorbRevokeFrame(sb.box.freshRevokeAcc(), { type: 'done', result: { ok: true, summary: 'Revocation complete: river’s data was erased.', erasure_complete: true, marker_active: false, marker_cleared: true, audit_record: { at: 'x' } } });
   const outcome = sb.box.classifyRevokeOutcome(acc);
@@ -356,9 +356,9 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
     && (synSimple.html.match(/sbp-confirm/g) || []).length === 1,
     'Simple: the synthesis confirm opens under the Combine row, once');
   const synOutS = render({ connections: [base], cards: { c1: { message: 'Combined: 4 pages written.', error: false, lastAction: 'synthesize' } }, pro: false });
-  ok(/data-sb-item="synth">[\s\S]*?Synthesis finished\./.test(synOutS.html), 'Simple: a synthesis outcome sits under its row');
+  ok(/data-sb-item="synth">[\s\S]*?Combined\./.test(synOutS.html), 'Simple: a synthesis outcome sits under its row');
   const synErrS = render({ connections: [base], cards: { c1: { message: 'Combine failed: the provider refused.', error: true, lastAction: 'synthesize' } }, pro: false });
-  ok(/data-sb-item="synth">[\s\S]*?Synthesis did not finish\./.test(synErrS.html), 'Simple: a synthesis error sits under its row');
+  ok(/data-sb-item="synth">[\s\S]*?Combine did not finish\./.test(synErrS.html), 'Simple: a synthesis error sits under its row');
   // REVIEW-screen-v470 item 2: both Send buttons open the SAME confirm in the
   // same place (under the Send row); the checklist's is the primary one.
   const stepSend = (S.admin.simple.match(/<li[^>]*data-sb-step="send"[\s\S]*?<\/li>/) || [''])[0];
@@ -532,7 +532,7 @@ section('§G the guards, proven');
   const planted = S.admin.pro.replace('<div class="sbp" data-sb-mode="pro">', '<div class="sbp" data-sb-mode="pro">' + notice({ tone: 'attention', title: 'A planted Pro-only warning.' }));
   ok(pageParityFaults({ simpleTabs: { shared: S.admin.simple }, proTabs: { shared: planted } }).length === 1,
     'CONTROL: a warning drawn only in Pro IS a parity fault (the guard can fail)');
-  const hiddenCost = S.admin.simple.replace(/<p class="sbp-line sbp-rowline" data-never-pro>Push summarises[^<]*<\/p>/, '');
+  const hiddenCost = S.admin.simple.replace(/<p class="sbp-line sbp-rowline" data-never-pro>Send summarises[^<]*<\/p>/, '');
   ok(hiddenCost !== S.admin.simple && pageParityFaults({ simpleTabs: { shared: hiddenCost }, proTabs: { shared: S.admin.pro } }).length > 0,
     'CONTROL: Simple without the Send cost line IS a fault (the cost is never-hide)');
 }
@@ -615,7 +615,7 @@ section('§H the fix round (AUDIT-v4.7.0-candidate M1–M5, minors)');
     && /<li[^>]*data-sb-step="send"[\s\S]*?data-sb-action="push-open"[^>]*aria-disabled="true"/.test(busyRow.html),
     'while the connection is busy, BOTH Send… buttons (the row\'s and the checklist\'s) are aria-disabled');
   const helperErr = both('an invite error with the helper open', { connections: [base], cards: { c1: { inviteHelperOpen: true, inviteOpen: true, inviteError: 'The invite code could not be re-generated.' } } });
-  ok(/data-sb-item="invite">[\s\S]*?class="sbp-frame sbp-invite"[\s\S]*?The invite token could not be made\./.test(helperErr.simple)
+  ok(/data-sb-item="invite">[\s\S]*?class="sbp-frame sbp-invite"[\s\S]*?The invite code could not be made\./.test(helperErr.simple)
     && /The invite code could not be re-generated\./.test(helperErr.sw), 'the invite error is said INSIDE the open helper, in Simple too');
 
   // ── minor 1: nothing waiting — Send cannot run ──────────────────────────

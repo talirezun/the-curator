@@ -97,7 +97,7 @@ section('§1 B-24 — a copy that is behind is a state, never a need; never "In 
   ok([...kinds].every((k) => k === 'ready' || k === 'off'), 'pullState over 1,372 ages is ready or off only (never needs-you)', [...kinds].join(','));
   eq(TM.pullState({ last_pull_at: ago(DAY) }, NOW).kind, 'ready', 'a pull 1 day ago reads ✓');
   eq(TM.pullState({ last_pull_at: ago(6 * DAY) }, NOW).kind, 'off', 'a pull 6 days ago reads ○ (neutral)');
-  ok(/^Pulled 6 days ago$/.test(TM.pullState({ last_pull_at: ago(6 * DAY) }, NOW).text), '…and says "Updated 6 days ago"', TM.pullState({ last_pull_at: ago(6 * DAY) }, NOW).text);
+  ok(/^Updated 6 days ago$/.test(TM.pullState({ last_pull_at: ago(6 * DAY) }, NOW).text), '…and says "Updated 6 days ago"', TM.pullState({ last_pull_at: ago(6 * DAY) }, NOW).text);
   eq(TM.pullState({}, NOW).text, 'No updates yet', 'never updated: "No updates yet" (○)');
   const rows = TM.listRows([STAR], { now: NOW });
   ok(rows[0].action && rows[0].action.kind === 'pull' && rows[0].action.primary === false, 'an old pull offers Get updates, SECONDARY (never the primary)');
@@ -323,7 +323,7 @@ section('§4 the REAL page: every state, both modes; one primary by state');
     cards: { 'c-lab': { tokenCheck: { kind: 'rejected', message: 'GitHub said the token is not valid.' } } },
   });
   ok(/2 pages failed to send/.test(SK.sw) && /Retry on next send/.test(SK.sw), 'skipped pages: a warning row with its one button (Simple)');
-  ok(/GitHub rejected the stored token/.test(SK.sw), 'a rejected token is said on the page (Simple)');
+  ok(/GitHub rejected the stored GitHub token/.test(SK.sw), 'a rejected token is said on the page (Simple)');
 
   const C2 = both('Send confirm + Combine confirm requested together', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { synthesizeConfirmOpen: true } } });
   eq(primaryCount(C2.simple), 1, 'Combine’s confirm open: ONE primary (the confirm’s); Send steps down');
@@ -335,7 +335,7 @@ section('§4 the REAL page: every state, both modes; one primary by state');
   ok(!sb.ensureCard('c-a').synthesizeConfirmOpen && !sb.ensureCard('c-b').pushConfirmOpen, 'opening a confirm closes every other simple confirm (one at a time)');
 
   const out = both('an outcome', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { message: 'Combined: 38 pages written.', lastAction: 'synthesize', error: false } } });
-  ok(/Combined\./.test(out.sw) && !/Combine/.test(out.sw), 'an outcome says "Combined", never "Combine" (B-16)');
+  ok(/Combined\./.test(out.sw) && !/Synthesis/.test(out.sw), 'an outcome says "Combined", never "Synthesis" (B-16)');
   // Fix round A (gate #12, t6): a pull's outcome is said in BOTH modes, in plain words.
   const pullOut = both('a pull outcome', { connections: [LAB], open: 'c-lab', people: PEOPLE_LAB, cards: { 'c-lab': { message: 'Updates received: 23 new, 1 updated, 0 unchanged. Local domain: shared-lab-notes', lastAction: 'pull', error: false } } });
   for (const [mode, t] of [['Simple', pullOut.sw], ['Pro', pullOut.pw]]) {
@@ -419,7 +419,7 @@ section('§4c fix round A (audit M5) — model-read and user-read text names Tea
   }
   ok(files.length > 30 && hits.length === 0, 'no skill page, server message, MCP tool or error sentence sends anyone to a retired place (' + files.length + ' files)', hits.join('\n      '));
   // CONTROL: the scan sees a planted stale phrase in a string, and ignores one in a comment.
-  ok(STALE.test(code("x = 'then run Send contributions';")) && !STALE.test(code('// Send contributions moved')), 'CONTROL — the scan catches a string and skips a comment');
+  ok(STALE.test(code("x = 'then run Push contributions';")) && !STALE.test(code('// Push contributions moved')), 'CONTROL — the scan catches a string and skips a comment');
   // Reaudit N2: the scan reaches the user docs, llm-docs and the README. A
   // HISTORY note (a line saying what a thing was called, when it changed, or
   // that it is retired) and an image's alt text are allowed; the historical
@@ -465,7 +465,7 @@ section('§5 the drawers');
   const cd = TP.connectionDrawer({ name: 'Lab Notes', github: true, facts: TM.connectionFacts(LAB), admin: true, leavesLine: 'An AI summary of each page.' });
   const cw = words(cd.drawer.headHtml + cd.bodyHtml + cd.drawer.footHtml);
   ok(/Leave Lab Notes…/.test(cw), 'This connection: Leave ‹name›… is in the drawer (F11)');
-  ok(/Check now/.test(cw) && /Replace token…/.test(cw) && /Rotate…/.test(cw), 'This connection: token check, Replace token…, Rotate… (admin)');
+  ok(/Check now/.test(cw) && /Replace GitHub token…/.test(cw) && /Rotate…/.test(cw), 'This connection: token check, Replace GitHub token…, Rotate… (admin)');
   const ask = TP.connectionDrawer({ name: 'Lab Notes', github: true, facts: TM.connectionFacts(LAB), leaveAsk: true, leaveWords: 'Your wiki files stay.', leaveExtra: 'You are this Shared Brain’s admin.' });
   const aw = words(ask.bodyHtml + ask.drawer.footHtml);
   ok(/Leave Lab Notes\?/.test(aw) && /Your wiki files stay/.test(aw) && /admin/.test(aw), 'Leave asks first and says what it removes');
@@ -562,7 +562,7 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
   const W = T({ verdict: 'works', checked_at: ago(0.01) });
   for (const [mode, h, w] of [['Simple', W.simple, W.sw], ['Pro', W.pro, W.pw]]) {
     eq((w.match(/This connection/g) || []).length, 1, mode + ': "This connection" is said ONCE (one block, never a heading and a row)');
-    ok(/Token works · checked just now/.test(w), mode + ': the token was checked in the members read: "✓ Token works · checked just now"', w.slice(w.indexOf('This connection') - 10, w.indexOf('This connection') + 160));
+    ok(/GitHub token works · checked just now/.test(w), mode + ': the token was checked in the members read: "✓ GitHub token works · checked just now"', w.slice(w.indexOf('This connection') - 10, w.indexOf('This connection') + 160));
     ok(/data-age-at="[^"]+" data-age-text>just now</.test(h), mode + ': …its age ticks (shared/age-ticker.js)');
     ok(!/not checked/i.test(w), mode + ': never "not checked"');
   }
@@ -578,15 +578,15 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
   ok(/Pages that failed to send 0/.test(W.pw) && /Admin code kept on this computer/.test(W.pw), 'Pro: failed pages and the admin code, in the same block');
   ok(/tb-conn-card[^"]*"[^>]*>[\s\S]*This connection[\s\S]*tb-facts-inrow/.test(W.pro) && !/<h2 class="tb-sec-head">This connection/.test(W.pro), 'Pro: the facts sit inside the SAME card, under the row');
   const off = T({ verdict: 'unreachable', checked_at: ago(0.01) });
-  ok(/Can’t check now/.test(off.sw) && /Can’t check now/.test(off.pw) && !/Token works/.test(off.sw), 'offline: "○ Can’t check now" (both modes)');
+  ok(/Can’t check now/.test(off.sw) && /Can’t check now/.test(off.pw) && !/GitHub token works/.test(off.sw), 'offline: "○ Can’t check now" (both modes)');
   const rej = T({ verdict: 'rejected', checked_at: ago(0.01) });
-  ok(/Token rejected/.test(rej.sw) && /Token rejected/.test(rej.pw), 'a rejected token: "✕ Token rejected" (both modes)');
+  ok(/GitHub token rejected/.test(rej.sw) && /GitHub token rejected/.test(rej.pw), 'a rejected token: "✕ GitHub token rejected" (both modes)');
   const inc = T({ verdict: 'inconclusive', checked_at: ago(0.01) });
-  ok(/Can’t tell yet/.test(inc.sw) && !/Token works/.test(inc.sw), 'no record to read: "Can’t tell yet", never ✓ (honest)');
+  ok(/Can’t tell yet/.test(inc.sw) && !/GitHub token works/.test(inc.sw), 'no record to read: "Can’t tell yet", never ✓ (honest)');
   const reading = both('t6 reading', { connections: [LAB], open: 'c-lab' });
   ok(/Checking…/.test(reading.sw), 'while the read runs: "Checking…"');
   const local = both('t6 local folder', { connections: [{ ...LAB, storage_type: 'local', local_storage_path: '/x' }], open: 'c-lab', people: PEOPLE_LAB });
-  ok(!/Token works|Can’t check now|Checking…/.test(local.sw), 'a local-folder Shared Brain has no token, so no token mark');
+  ok(!/GitHub token works|Can’t check now|Checking…/.test(local.sw), 'a local-folder Shared Brain has no token, so no token mark');
   // Who wrote it: shares by LARGEST REMAINDER, summing to exactly 100.
   const three = [{ fellow_id: 'a', pages: 1 }, { fellow_id: 'b', pages: 1 }, { fellow_id: 'c', pages: 1 }];
   const sh = TM.peopleRows(three, 'a').map((r) => r.share);
@@ -616,7 +616,7 @@ section('§5c v4.11.1 t6 (V-3 a) — ONE connection block; the token checked in 
     const got = box.tb.people['c-lab'];
     ok(got && got.token && got.token.verdict === 'works', 'the page’s read keeps the members reply’s token verdict (V-3: one read answers both)', JSON.stringify(got && got.token));
     const page = both('t6 from the real read', { connections: [LAB], open: 'c-lab', people: { 'c-lab': got } });
-    ok(/Token works · checked just now/.test(page.sw), '…and This connection draws it: "Token works · checked just now"');
+    ok(/GitHub token works · checked just now/.test(page.sw), '…and This connection draws it: "GitHub token works · checked just now"');
     const box2 = mk({ error: 'GitHub could not be reached.', token: { verdict: 'unreachable', checked_at: ago(0) } }, false);
     box2.run('c-lab');
     await new Promise((r) => setTimeout(r, 20));
@@ -668,7 +668,7 @@ section('§5c2 v4.11.2 A3 — an OLDER token verdict never overrides a newer one
     io.replies.push({ status: 200, body: { members: [{ fellow_id: 'f' }], cached_at: T1, token: { verdict: 'works', checked_at: T1 } } });
     await box.load(false, true);
     ok(afterFail.verdict === 'rejected' && box.tb.people.c1.token.verdict === 'rejected' && box.tb.people.c1.token.checked_at === T2,
-      'A3: ok → fail → an OLDER "works" reply keeps the newer "rejected" (never "✓ Token works" from a stale reading)', box.tb.people.c1.token);
+      'A3: ok → fail → an OLDER "works" reply keeps the newer "rejected" (never "✓ GitHub token works" from a stale reading)', box.tb.people.c1.token);
     ok(box.card().tokenCheck && box.card().tokenCheck.kind === 'rejected',
       'S6: …and the "rejected the stored token" notice stays (an OLDER works never clears it)', box.card().tokenCheck);
     const T3 = '2026-12-03T10:09:00.000Z';
@@ -693,8 +693,8 @@ section('§5c2 v4.11.2 A3 — an OLDER token verdict never overrides a newer one
     io.replies.push({ status: 200, body: { members: [{ fellow_id: 'f' }], token: { verdict: 'read-only', checked_at: T1 } } });
     await box.load(true, false);
     const mk3 = TM.tokenMark(box.tb.people.c1.token, { now: Date.parse(T1) });
-    ok(box.tb.people.c1.token.verdict === 'works' && mk3 && mk3.text === 'Token works' && !box.card().tokenCheck,
-      'M2: a read-only member’s token that cannot send reads "Token works" and draws NO notice', JSON.stringify([mk3, box.card().tokenCheck]));
+    ok(box.tb.people.c1.token.verdict === 'works' && mk3 && mk3.text === 'GitHub token works' && !box.card().tokenCheck,
+      'M2: a read-only member’s token that cannot send reads "GitHub token works" and draws NO notice', JSON.stringify([mk3, box.card().tokenCheck]));
   }
   ok(TM.newerToken({ verdict: 'rejected', checked_at: T2 }, { verdict: 'works', checked_at: T1 }).verdict === 'rejected'
     && TM.newerToken({ verdict: 'works', checked_at: T1 }, { verdict: 'rejected', checked_at: T2 }).verdict === 'rejected'
@@ -980,12 +980,12 @@ section('§6 v4.11.1 — the AI-paid button is ONE shape: the price inside after
   const stale = [];
   for (const f of files) {
     readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
-      if (!/Back up now/.test(line)) return;
+      if (!/Sync now/.test(line)) return;
       if (/was \u201cSync now\u201d|was "Sync now"|renamed|formerly/i.test(line)) return;
       stale.push(f.slice(ROOT.length + 1) + ':' + (i + 1));
     });
   }
-  ok(stale.length === 0, 'V-4: "Back up now" appears nowhere in views, shared, setup-check, docs or llm-docs (the verb is "Back up now")', stale.slice(0, 5).join(', '));
+  ok(stale.length === 0, 'V-4: "Sync now" appears nowhere in views, shared, setup-check, docs or llm-docs (the verb is "Back up now")', stale.slice(0, 5).join(', '));
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
