@@ -26,9 +26,9 @@ v1 covers four kinds of file under a domain's `state/` directory:
 
 | Tier | File | Who writes it | Semantics |
 |---|---|---|---|
-| 0 | `foundations/manifest.json` + `<slug>.md` | the owner, or a read-only copy of a repository | **replaced whole**, verbatim |
+| 0 | `foundations/manifest.json` + `<slug>.md` | the owner, or a mirror of a repository | **replaced whole**, verbatim |
 | 1 | `project.md` | the human owner (or an agent they commissioned) | **edited**, long-lived |
-| 2 | `<scope>/<machine>/current.md` | one agent, on one computer | **overwritten** every save |
+| 2 | `<scope>/<machine>/current.md` | one agent, on one machine | **overwritten** every save |
 | 3 | `<scope>/<machine>/journal.jsonl` | the same writer | **appended**, never rewritten |
 
 Beside them, since v3.74.0, a tier-2 folder may hold **`previous.md`**: one kept copy of a handoff
@@ -44,8 +44,8 @@ resurrected by Wednesday's write, and a union merge cannot express *no longer tr
 1. **A reader ignores fields it does not know.** Unknown keys in `manifest.json`, in a journal line,
    or in a handoff are not errors. **The same holds for files:** a file in a `<scope>/<machine>/`
    folder that is not `current.md` or `journal.jsonl` — `previous.md` (§6b), or anything a later
-   version adds — is not a scope, a computer or a handoff, and a reader that lists or counts
-   work-streams must ignore it. A (scope, computer) pair exists exactly when its `current.md` does.
+   version adds — is not a scope, a machine or a handoff, and a reader that lists or counts
+   work-streams must ignore it. A (scope, machine) pair exists exactly when its `current.md` does.
 2. **A writer that round-trips a document preserves fields it does not understand.** The manifest
    gained `skeleton` in v3.61.0 and `readFirst` in v3.62.0 without the version moving; a writer that
    re-serialises only the fields it knows silently deletes the owner's routing decisions. (The
@@ -54,7 +54,7 @@ resurrected by Wednesday's write, and a union merge cannot express *no longer tr
    every drop is named.)
 3. **`manifest.json`'s `"version"` is `1` or `2`.** Additive fields do not bump it. Version 2
    (v3.69.0) exists for manifests an older reader must not rewrite — a project mixing kept and
-   copied documents, or mirroring from more than one source. **A writer writes the lowest version
+   mirrored documents, or mirroring from more than one source. **A writer writes the lowest version
    that expresses the manifest.** A version a reader does not recognise is refused, not guessed at,
    and never removed.
 4. **Booleans added this way are read with `=== true`.** Absent means `false`. A string, a `1` or a
@@ -93,7 +93,7 @@ project's files live at the **state root** — never at `state/<domain>/`. Other
 `state/<project>/`.
 
 **This is permanent, and the reason belongs in the spec rather than in a footnote.** `state/` is
-synchronised between computers. If a newer version moved the domain's own project into a
+synchronised between machines. If a newer version moved the domain's own project into a
 subdirectory, an older version reading the same synchronised tree would find the state root empty
 and report a fresh, blank project — not an error, which is what makes it dangerous. A mixed fleet is
 the normal case, so the root layout is frozen.
@@ -112,11 +112,11 @@ incomplete, it has simply chosen nothing (§7b).
 <scope>/<hostname-slug>-<install-id>/current.md
 ```
 
-The segment is **one path segment** carrying a slug of the computer's hostname, a hyphen, and a
+The segment is **one path segment** carrying a slug of the machine's hostname, a hyphen, and a
 per-installation random id (the reference implementation mints `crypto.randomBytes(3)` — 6 hex
 characters; a reader accepts 4–16). Example: `mac-862f5b`.
 
-It is **remembered, not recomputed**: the first save on a computer writes the chosen name to a local
+It is **remembered, not recomputed**: the first save on a machine writes the chosen name to a local
 identity file and every later save reuses it, because a hostname is a fact about the network rather
 than about the computer, and re-deriving it gave one laptop two state folders on a rename.
 
@@ -124,26 +124,26 @@ than about the computer, and re-deriving it gave one laptop two state folders on
 
 The reference implementation's synchronisation resolves with
 `git pull --no-rebase -X theirs`. On a conflicting hunk that strategy **discards the local side
-silently and reports success**. Worse than losing a side, it **splices**: two computers editing one
+silently and reports success**. Worse than losing a side, it **splices**: two machines editing one
 `current.md` produce a well-formed handoff that existed on neither of them, whose provenance line
 attests that a named author made a decision they never made.
 
-Per-machine paths mean **no hunk ever conflicts**. Two computers write two files; a reader sees both
+Per-machine paths mean **no hunk ever conflicts**. Two machines write two files; a reader sees both
 and can say which is newer and where each came from. A writer that drops the segment — or reuses one
-computer's segment from another computer — reintroduces the splice, and nothing will tell either user.
+machine's segment from another machine — reintroduces the splice, and nothing will tell either user.
 
 **The carve-out, stated honestly.** Tier 1 (`project.md`) and tier 0 (`foundations/`) have **no**
-computer segment, deliberately: a brief and a foundation are one thing per project,
+machine segment, deliberately: a standing brief and a canonical document are one thing per project,
 not one per computer. So those two tiers **do** take the splice risk, and the bargain is stated
 rather than hidden — they are edited rarely, by one person or from one repository, and the
-repository (for a read-only copy) or the owner (for a brief) re-asserts the true content on the next write.
+repository (for a mirror) or the owner (for a brief) re-asserts the true content on the next write.
 A writer that wants the guarantee gets it on tiers 2 and 3 only.
 
 ---
 
 ## 4. Names
 
-Every path segment a caller supplies — a domain, a project, a scope, a computer — must satisfy:
+Every path segment a caller supplies — a domain, a project, a scope, a machine — must satisfy:
 
 | Rule | Value |
 |---|---|
@@ -180,7 +180,7 @@ tool id (the same normalisation §6b compares tools with), made a safe path segm
 `claude-code` and `Claude Code (desktop)` all resolve to `claude-code`, `Antigravity` to
 `antigravity`, and an unknown tool to its own name, slugified. With no harness (or one that yields
 no usable or only a reserved segment) the scope is `main`. The reason is this section's own rule:
-two tools on one computer that fall back to one shared default overwrite each other. A writer's reply
+two tools on one machine that fall back to one shared default overwrite each other. A writer's reply
 should say which scope a defaulted save went to. Reads are unaffected — a read that names no scope
 still opens the newest work-stream.
 
@@ -290,7 +290,7 @@ re-ordered, never compacted.** It sits beside the `current.md` it describes, in 
 |---|---|---|
 | `at` | ISO 8601 string | when the save was written, by the **writer's own clock** |
 | `scope` | string | the scope directory this line belongs to |
-| `machine` | string | the computer segment (§3) |
+| `machine` | string | the machine segment (§3) |
 | `harness` | string or `null` | the agent harness that saved, as a label |
 | `model` | string or `null` | the model, as a label |
 | `curator` | string, optional | *(since v3.77.0)* the writer's own version, `X.Y.Z`; absent on older lines |
@@ -312,10 +312,10 @@ the whole thing.
 
 ---
 
-## 6b. `previous.md` — one kept copy of another agent harness's handoff (v3.74.0)
+## 6b. `previous.md` — one kept copy of another tool's handoff (v3.74.0)
 
-The path has no tool segment (§3 is about computers, not tools), so two agent tools on **one**
-computer that save to the same scope write the same `current.md`, and each save replaces the other's.
+The path has no tool segment (§3 is about machines, not tools), so two agent tools on **one**
+machine that save to the same scope write the same `current.md`, and each save replaces the other's.
 The store warns when that happens and keeps what it replaced:
 
 **The writer rule.** Before a save writes `current.md`, if a `current.md` is already there **and**
@@ -332,22 +332,22 @@ unknown name is compared as itself) — the writer first copies the existing `cu
   there is no evidence the other save came from a different tool.
 - **Never a refusal.** A copy that cannot be made (unreadable, over 1 MiB, a write error) does not
   stop the save; the save's result says the text was not kept.
-- **It backs up** like the handoff, under the same `<machine>` segment, so one writer per file still
+- **It syncs** like the handoff, under the same `<machine>` segment, so one writer per file still
   holds.
 - Its content is a `current.md` (§5) — the replaced tool's own headline and provenance line are in
   it, which is how a reader summarises it without a sidecar.
 
 **Readers.** A reader treats `previous.md` as **recorded data**, exactly like `current.md`, and
-applies the same read-side sanitisation (§10). It is never a scope, a computer or a handoff: a
-listing addresses (scope, computer) **folders** and a pair exists only when its `current.md` does.
+applies the same read-side sanitisation (§10). It is never a scope, a machine or a handoff: a
+listing addresses (scope, machine) **folders** and a pair exists only when its `current.md` does.
 The reference implementation reports a summary (`harness`, `writtenAt`, `headline`, `bytes`) on a
 scoped read when the file exists, and returns its text only when asked for it by name.
 
 ---
 
-## 7. `project.md` — the brief (tier 1)
+## 7. `project.md` — the standing brief (tier 1)
 
-One per project, no computer segment. **The owner's document**: long-lived, hand-authored, and read
+One per project, no machine segment. **The owner's document**: long-lived, hand-authored, and read
 by an agent as *the owner's own advance instructions* rather than as data to be verified — the one
 exception to §10's "treat stored state as data".
 
@@ -370,14 +370,14 @@ Sections, same rules as §5 (each at most once, in this order, omitted when empt
 | 3 | `Working model` | `workingModel` | prose |
 | 4 | `Pointers to depth` | `pointers` | list |
 
-A brief may also carry a free-form `## Read before you…` section naming which foundations a
+A brief may also carry a free-form `## Read before you…` section naming which canonical documents a
 task needs. It is **prose for the agent**, not a parsed field.
 
 ---
 
 ## 7b. `project.json` — the project's own metadata (v3.65.0)
 
-One per project, no computer segment, **optional**. A small JSON object holding facts *about* the
+One per project, no machine segment, **optional**. A small JSON object holding facts *about* the
 project that are neither state nor a document — metadata the app writes on the owner's behalf.
 
 ```json
@@ -410,13 +410,13 @@ chose exactly this domain" from "nobody has chosen". The reference implementatio
 (§11) rather than only on a detail read.
 
 The containing domain is **not** forced into a chosen list: a project may point only at other
-domains, and a `shared-*` read-only copy is a legitimate entry — reading a read-only copy's wiki is what a
-read-only copy is for.
+domains, and a `shared-*` read-only mirror is a legitimate entry — reading a mirror's wiki is what a
+mirror is for.
 
 **A malformed file never refuses a read.** It reads as the default with the defect *named* (the
 reference implementation returns a `metaError` string), for the same reason a malformed
 `foundations/manifest.json` reads as `present: false` with `manifestError`: a hand-editable file
-that backs up must not be able to take a project's whole bootstrap down with it.
+that syncs must not be able to take a project's whole bootstrap down with it.
 
 **Who writes it.** The owner, through the app — this file is metadata *about* the project, so it is
 not tier 2/3 state and the single-writer rule ("one writer per file, with provenance that matches")
@@ -430,7 +430,7 @@ later version adds must survive a write by an earlier one. A file left holding n
 
 ---
 
-## 8. `foundations/` — foundations (tier 0)
+## 8. `foundations/` — canonical documents (tier 0)
 
 Documents that must be read **word for word**: an architecture note, an ADR set, conventions, a
 roadmap. Unlike the wiki, which digests and accumulates, this tier stores the document itself and
@@ -445,7 +445,7 @@ foundations/
 
 - **Slug grammar:** `^[a-z0-9][a-z0-9-]{0,63}\.md$`.
 - **Documents are stored verbatim.** No heading escaping, no frontmatter injection, no rewriting —
-  because `sha256(stored)` must equal `sha256(source)`, and because a copied architecture document
+  because `sha256(stored)` must equal `sha256(source)`, and because a mirrored architecture document
   *is* headings.
 - **The manifest is written LAST**, whole and atomically. A crash therefore leaves a document with
   no manifest entry (reported as an *orphan file*) and never an entry pointing at a document that
@@ -500,9 +500,9 @@ foundations/
 | Field | Type | Rules |
 |---|---|---|
 | `version` | integer | `1` here; `2` for the shape in *manifest.json, version 2* below. Anything else: refuse the manifest, do not guess, and never remove it |
-| `ownership` | `"repo"` \| `"curator"` \| `null` | **v1 only. Derived in v2.** In v1: `repo` when every document is copied from the one source in `repo`, `curator` when every document is kept here |
-| `repo.root` | string or `null` | an **advisory** absolute path on the computer that last refreshed. On any other computer it is a hint, never a fact. `null` is ordinary: a read-only copy created from a GitHub repository (v3.65.0) has never been copied from a folder on any computer |
-| `repo.remote` | object or `null` | `{owner, repo, ref, path}` — GitHub coordinates (v3.63.0). `ref` and `path` may be `null`. An unparseable value reads as `null`, which is what `null` has always meant: no read-only copy recorded |
+| `ownership` | `"repo"` \| `"curator"` \| `null` | **v1 only. Derived in v2.** In v1: `repo` when every document is mirrored from the one source in `repo`, `curator` when every document is kept here |
+| `repo.root` | string or `null` | an **advisory** absolute path on the machine that last refreshed. On any other machine it is a hint, never a fact. `null` is ordinary: a mirror created from a GitHub repository (v3.65.0) has never been copied from a folder on any machine |
+| `repo.remote` | object or `null` | `{owner, repo, ref, path}` — GitHub coordinates (v3.63.0). `ref` and `path` may be `null`. An unparseable value reads as `null`, which is what `null` has always meant: no mirror recorded |
 | `repo.lastRefreshAt` | ISO string or `null` | |
 | `repo.lastRefreshCommit` | 40 hex or `null` | the commit the last refresh read |
 | `budgetBytes` | positive integer | defaults to the project budget in §9 |
@@ -524,7 +524,7 @@ Per document:
 | `authoredBy` | object | `{kind: "human"}` / `{kind: "agent", …}` — the provenance a human write must carry |
 | `skeleton` | boolean (v3.61.0) | `true` = this document is a **prompt to be filled in**, not a fact. Absent = `false`; any save clears it |
 | `readFirst` | boolean (v3.62.0) | `true` = an agent must not start work here without it. Absent = `false` |
-| `hidden` | boolean (v3.67.0) | `true` = **not at start**: kept and copied, but absent from the session-start index. Absent = `false`. Never `true` together with `readFirst` |
+| `hidden` | boolean (v3.67.0) | `true` = **not at start**: kept and mirrored, but absent from the session-start index. Absent = `false`. Never `true` together with `readFirst` |
 
 **`readFirst` is tri-state on write**: omitted leaves an existing value alone, and `absent = false`
 on a new document.
@@ -534,36 +534,36 @@ at start* (`hidden: true`), or *on request* (neither). The two flags are **mutua
 writer sets them in **one** manifest write; a file carrying both reads as read first — the
 direction that hands an agent more, never less — and the contradiction is disclosed. A writer
 should write `hidden` only when it is `true`. Like `readFirst`, `hidden` is the owner's routing, so a
-save of the document's text preserves it, an explicit `readFirst: true` clears it, and a read-only copy
+save of the document's text preserves it, an explicit `readFirst: true` clears it, and a mirror
 refresh preserves it **by slug**. A reader that predates `hidden` drops it on its next rewrite and
 the document reappears at session start: the fail-safe direction.
 
 **Sources are per document (v3.69.0).** Each document records its own source: it is **kept**
 (`{kind: "curator"}` — written here, or copied in once, with `copiedFrom` naming the folder's
-basename) or **copied** (`{kind: "repo", path}`) from a **source group**: one folder, or one GitHub
+basename) or **mirrored** (`{kind: "repo", path}`) from a **source group**: one folder, or one GitHub
 repository, that documents are copied FROM. One project may hold kept documents and documents from
 up to **8** groups (`MAX_SOURCES_PER_PROJECT`) at once. The invariant that protects data is **one
-writer per FILE**, not one source per project: a copied document's file is written only by a
+writer per FILE**, not one source per project: a mirrored document's file is written only by a
 refresh or an add from its group (the source is the author), a kept document's only by a save, and a
-save to a slug whose entry is a read-only copy is refused. A v1 manifest expresses at most one group (its
+save to a slug whose entry is a mirror is refused. A v1 manifest expresses at most one group (its
 `repo`) and one kind of document (its `ownership`); anything more is written as version 2, below.
 
-A group records `root` (a folder on one computer), `remote` (a GitHub repository), or **both** — and
+A group records `root` (a folder on one machine), `remote` (a GitHub repository), or **both** — and
 at least one of them, or there is nothing to copy from. A group **born remote**, or one **switched to
 remote**, carries `root: null`, which is ordinary and **not** an error. A group can be RE-CHOSEN
 (v3.65.1): switching it re-copies its documents' bytes, sets its `remote` and clears its `root`
 **in the same write** — a second write would be a second failure point, able to leave a group naming a
 stale folder and a fresh repository at once. A switch changes no document's kind:
-`ownership` never moves in v1, and a copied document stays copied in v2. `readFirst` is preserved **by slug** across the
+`ownership` never moves in v1, and a mirrored document stays mirrored in v2. `readFirst` is preserved **by slug** across the
 re-copy, for the reason §8 gives: the source owns the bytes, the owner owns the routing. A reader
 holding both a `root` and a `remote` for a group prefers the folder when it is reachable on this
-computer, and the network otherwise. A group whose last document is removed is removed in the same
-write; a removed copied document is **not** brought back by a refresh, because a refresh's work
+machine, and the network otherwise. A group whose last document is removed is removed in the same
+write; a removed mirrored document is **not** brought back by a refresh, because a refresh's work
 list is the manifest's documents plus files a caller names.
 
 ### `manifest.json`, version 2
 
-Written only when v1 cannot express the manifest: kept and copied documents together, or ≥ 2
+Written only when v1 cannot express the manifest: kept and mirrored documents together, or ≥ 2
 source groups. There is **no `ownership` and no `repo`** — both are derived on read.
 
 ```json
@@ -634,7 +634,7 @@ current hash when the source is reachable, and reports one of:
 | `stale` | the source has changed since the copy was made |
 | `unreachable` | the source could not be read from here — **not** a claim that it changed |
 
-A remote read-only copy's freshness is **not** compared over the network on a read. A GitHub comparison
+A remote mirror's freshness is **not** compared over the network on a read. A GitHub comparison
 happens only inside an explicit refresh, which is an action with a button, never a read that rides
 on every page load.
 
@@ -645,13 +645,13 @@ on every page load.
 | Limit | Value (bytes or count) | Constant | Behaviour at the limit |
 |---|---|---|---|
 | One handoff (`current.md`) | 49,152 (48 KB) | `MAX_STATE_BYTES` | **Trimmed and disclosed in the file** — never refused |
-| One brief | 32,768 (32 KB) | `MAX_BRIEF_BYTES` | Truncated, and the truncation is noted |
+| One standing brief | 32,768 (32 KB) | `MAX_BRIEF_BYTES` | Truncated, and the truncation is noted |
 | Items in one list | 40 | `MAX_ITEMS_PER_LIST` | Trailing items dropped, the count recorded |
 | One list item | 600 | `MAX_ITEM_CHARS` | Truncated **by code point** (§10) |
 | The headline | 200 | `MAX_HEADLINE_CHARS` | as above |
 | One prose field | 8,000 | `MAX_PROSE_CHARS` | as above |
 | A harness or model label | 80 | `MAX_META_CHARS` | as above |
-| One foundation | 524,288 (512 KB) | `MAX_FOUNDATION_BYTES` | **Refused** — a verbatim document cannot be honestly trimmed |
+| One canonical document | 524,288 (512 KB) | `MAX_FOUNDATION_BYTES` | **Refused** — a verbatim document cannot be honestly trimmed |
 | Foundations per project | 204,800 (200 KB) | `FOUNDATIONS_BUDGET_BYTES` | **Accepted and disclosed** — over budget is a reading the owner acts on |
 | Documents per project | 200 | `MAX_FOUNDATIONS_PER_PROJECT` | Refused |
 | A bootstrap read, when the owner has set no reading budget | 122,880 (120 KB) | `CONTEXT_MAX_BYTES_DEFAULT` | Bodies dropped in reverse reading order, omissions disclosed |
@@ -668,8 +668,8 @@ being able to tell a short handoff from a cut one.
 ## 10. Sanitisation — what a writer applies, and what a reader re-applies
 
 The file a reader opens was **not necessarily written by that reader**: it arrives over
-synchronisation, it is editable in any text editor, and on a shared computer it may have been written
-by another agent harness. So the rules run on **write, per field** and again on **read, over the whole file**.
+synchronisation, it is editable in any text editor, and on a shared machine it may have been written
+by another tool. So the rules run on **write, per field** and again on **read, over the whole file**.
 
 | Rule | On write | On read | What it does |
 |---|---|---|---|
@@ -688,7 +688,7 @@ are idempotent by construction, which matters because they run on every read.
 **It is not a safety verdict.** Defanged text is still hostile text if it was hostile; it has been
 made non-actionable to a copy-paste, not made true. A command with no URL and no pipe is untouched.
 
-**Heading escaping is off for tier 0** because a foundation *is* headings, and because
+**Heading escaping is off for tier 0** because a canonical document *is* headings, and because
 `sha256(stored)` must equal `sha256(source)` for freshness to mean anything. The trade is stated
 rather than hidden: a tier-0 document can carry a heading that a naive reader might mistake for a
 section of its own container. It is never rendered inside one.
@@ -704,7 +704,7 @@ users do.
 
 "Start a session" is one read. It assembles, in this order:
 
-1. **The brief** (`project.md`), with its authority note **first** — it is the owner's
+1. **The standing brief** (`project.md`), with its authority note **first** — it is the owner's
    instruction and outranks everything after it.
 2. **The latest handoff** — `current.md` for the scope asked for, or the most recently written scope
    when the caller asks for the latest.
@@ -772,16 +772,16 @@ apply to a reading budget of `0`, which is a plan rather than a shortfall.
 ## 12. What this format deliberately does not do
 
 - **No locking on tiers 2 and 3.** Per-`(scope, machine)` paths mean the only possible racer is two
-  savers on one computer in the same scope, and the last complete write wins. Tier 0 is the exception
-  and does take a lock, because it has no computer segment.
-- **No merge of two computers' handoffs.** They are two files. A reader may show both; nothing
+  savers on one machine in the same scope, and the last complete write wins. Tier 0 is the exception
+  and does take a lock, because it has no machine segment.
+- **No merge of two machines' handoffs.** They are two files. A reader may show both; nothing
   combines them.
 - **No identity for a project beyond its folder name.** There is no id, no UUID and no registry.
 - **No migration.** A legacy tree is read where it lies and written where it lies.
 - **No markdown → fields parser** for the handoff (§5). Only `Foundations read` is parsed back.
-- **No schema for the wiki.** The brain beside `state/` is plain markdown with
+- **No schema for the wiki.** The knowledge base beside `state/` is plain markdown with
   `[[wikilinks]]` and is not part of this specification.
-- **No transport.** How the files reach another computer — git, rsync, a shared drive — is the
+- **No transport.** How the files reach another machine — git, rsync, a shared drive — is the
   implementer's choice. The `<machine>` segment (§3) exists so that a three-way merge never has to
   make a decision about them.
 
@@ -792,7 +792,7 @@ apply to a reading budget of `0`, which is a plan rather than a shortfall.
 A writer conforms to `working-state/1` when, for every file it writes:
 
 1. Names satisfy §4 and the layout satisfies §2.
-2. Tier 2 and tier 3 paths carry a `<machine>` segment that is unique to the writing computer (§3).
+2. Tier 2 and tier 3 paths carry a `<machine>` segment that is unique to the writing machine (§3).
 3. `current.md` renders the grammar of §5 — title, headline, provenance, sections at most once, in
    order, empty ones omitted.
 4. Every bounded value is within §9.
@@ -818,7 +818,7 @@ promise made to people who cannot see the code.
 ## Appendix A — the local usage log (not part of the state format)
 
 A conforming implementation does **not** need this. It is documented here because it sits in the
-same family and because a reader may encounter the file: The Curator's MCP server appends one
+same family and because a reader may encounter the file: The Curator's MCP bridge appends one
 **content-free** line per tool call to a local log outside `state/`, and never synchronises it.
 
 ```json
@@ -838,13 +838,13 @@ same family and because a reader may encounter the file: The Curator's MCP serve
   is an **allow-listed label** for reporting only. The MCP specification's
   revision `2026-07-28` makes `clientInfo` optional, per-request and self-reported, and says a
   server **SHOULD NOT** change behaviour on it. Nothing does.
-- Since v3.88.0 the session line also carries the MCP server's own identity, each field optional and
+- Since v3.88.0 the session line also carries the bridge's own identity, each field optional and
   bounded: `pid` (the process id, at most 8 digits), `v` (the package version, `^\d{1,3}\.\d{1,3}\.\d{1,3}$`)
   and `tsig` (an 8-hex signature of the tool list it serves: the tool names and their input schemas).
   All three describe the process and the shipped code, never anything a user wrote. They let the app
   tell which open bridge serves an older tool list, by comparing `tsig`, never by file times.
 - Since v4.13.0 the session line may also carry `app`: the adapter id of the first app or vendor CLI
-  found above the MCP server in this computer's process list (one read-only `ps` read at start), or the
+  found above the bridge in this computer's process list (one read-only `ps` read at start), or the
   literal `other`; **absent** when it could not be determined. It is allow-listed exactly like
   `client` — an adapter id or `other`, at most 24 characters, never a process name or a path — and
   is used for display only (which agent harness is open, and which one a session belongs to).
@@ -863,4 +863,4 @@ rule.
 | [`docs/working-state.md`](../working-state.md) | the design record: why each rule exists, what is not enforced, the limits |
 | [`docs/mcp-user-guide.md`](../mcp-user-guide.md) | the tools an agent calls, and the usage log |
 | [`docs/api-reference.md`](../api-reference.md) | the HTTP routes the app serves over the same store |
-| [`docs/sync.md`](../sync.md) | how `state/` travels between computers, and what it cannot promise |
+| [`docs/sync.md`](../sync.md) | how `state/` travels between machines, and what it cannot promise |
