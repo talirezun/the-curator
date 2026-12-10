@@ -271,8 +271,8 @@ try {
   await until('the connection drawer', () => /Connected to/.test((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent || ''), null, 10000);
   await delay(400);
   const cd = await words('#reader-root');
-  step('D: Token works · Replace token… · the no-undo note · Disconnect… bottom left',
-    /Token works/.test(cd) && /Replace token…/.test(cd) && /can’t undo a backup/.test(cd) && await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-foot-start [data-syn-dr="disconnect"]')), cd.slice(0, 300));
+  step('D: GitHub token works · Replace GitHub token… · the no-undo note · Disconnect… bottom left',
+    /GitHub token works/.test(cd) && /Replace GitHub token…/.test(cd) && /can’t undo a backup/.test(cd) && await page.evaluate(() => !!document.querySelector('#reader-root .kit-drawer-foot-start [data-syn-dr="disconnect"]')), cd.slice(0, 300));
   await shot('b5-connection-drawer');
   // v4.13.0 (N-5, §6-4): the ONE automatic-backup switch — off by default, a real press turns it on.
   await until('the automatic-backup switch', () => !!document.getElementById('syn-auto-switch'), null, 10000);

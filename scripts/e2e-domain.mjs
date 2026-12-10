@@ -313,7 +313,7 @@ try {
     const rows = [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row[data-kit-row^="page:"]')];
     return rows.length === 23 && rows.every((r) => !!r.querySelector('.kit-tag'));
   }));
-  step('Pages: the chips say All · People & things · Ideas · Sources, with counts', await page.evaluate(() =>
+  step('Pages: the chips say All · Entities · Concepts · Summaries, with counts', await page.evaluate(() =>
     [...document.querySelectorAll('[data-dm-panel="pages"] [data-kit-filter]')].map((b) => b.getAttribute('data-kit-filter')).join() === 'all,entities,concepts,summaries'));
   step('a Source row shows its original file (B-2)', await page.evaluate(() =>
     [...document.querySelectorAll('[data-dm-panel="pages"] .kit-row[data-kit-row^="page:summaries/"]')].some((r) => !!r.querySelector('.kit-tag-mono'))));
@@ -398,7 +398,7 @@ try {
     };
     await until('the garbled-names row', () => !!document.getElementById('yh-open-garbled'), null, 20000).catch(() => null);
     const rowText = await page.evaluate(() => { const b = document.getElementById('yh-open-garbled'); return b ? b.textContent.replace(/\s+/g, ' ').trim() : null; });
-    if (step('Health: ONE quiet row "1 original file name is garbled · Fix… · free"', !!rowText && /1 original file name is garbled/.test(rowText) && /Fix… · free/.test(rowText), rowText)) {
+    if (step('Health: ONE quiet row "1 original file name is garbled · Repair… · free"', !!rowText && /1 original file name is garbled/.test(rowText) && /Repair… · free/.test(rowText), rowText)) {
       step('…the row is hit by a real pointer at its centre', await pressReal('#yh-open-garbled'));
       await until('the garbled-names drawer', () => /Garbled file names/.test((document.querySelector('#reader-root') || {}).textContent || ''), null, 10000).catch(() => null);
       const dr = await page.evaluate(() => ((document.querySelector('#reader-root') || {}).textContent || '').replace(/\s+/g, ' '));
@@ -629,12 +629,12 @@ try {
   step('…a second pick shows it again', await page.evaluate(() => !!document.querySelector('[data-kit-table="dm-pages"] [data-kit-sort="path"]')));
   await key('Escape', 'Escape', 27);
   await delay(300);
-  step('the lens says Wiki · Project files · All', await page.evaluate(() =>
-    [...document.querySelectorAll('[data-kit-segmented="dm-lens"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Wiki · Project files · All'));
+  step('the lens says Wiki · Foundations · All', await page.evaluate(() =>
+    [...document.querySelectorAll('[data-kit-segmented="dm-lens"] [data-kit-seg]')].map((b) => b.textContent).join(' · ') === 'Wiki · Foundations · All'));
   await shot('pro-pages-dark');
   await click('[data-kit-segmented="dm-lens"] [data-kit-seg="context"]');
   await delay(400);
-  step('Project files lists the briefs and notes in the same table', await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Type"]')].some((t) => /brief|handoff/.test(t.textContent))));
+  step('Foundations lists the briefs and notes in the same table', await page.evaluate(() => [...document.querySelectorAll('[data-kit-table="dm-pages"] td[data-label="Type"]')].some((t) => /brief|handoff/.test(t.textContent))));
   await click('[data-kit-segmented="dm-lens"] [data-kit-seg="wiki"]');
   await click('[data-dm-panel="pages"] [data-kit-filter="files"]');
   await until('the files', () => !!document.querySelector('[data-kit-table="dm-files"]'), null, 15000);

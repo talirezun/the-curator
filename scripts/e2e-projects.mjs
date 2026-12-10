@@ -370,7 +370,7 @@ try {
   step(p1.home ? 'something needs you: the primary is the first fix in "Before your next session" (P7-3)' : 'nothing needs you: the primary is Copy “continue” prompt',
     p1.home ? p1.inHome : p1.ids[0] === 'prj-copy-continue', JSON.stringify(p1));
   step('the latest note is a compact card that opens its drawer (P7-1)', await exists('.kit-ho-note[data-kit-row-open="note:latest"]'));
-  step('who picks it up on this Mac: one pick per agent harness, each with its state word', await page.evaluate(() =>
+  step('who can continue from it on this Mac: one pick per agent harness, each with its state word', await page.evaluate(() =>
     document.querySelectorAll('.kit-ho-pick').length >= 1 && [...document.querySelectorAll('.kit-ho-pick')].every((p) => (p.querySelector('.kit-mk-word') || {}).textContent)));
   step('an Every save row (no Record band) opens the Every save drawer (v4.13.0; was History, P7-6)', await exists('[data-kit-row-open="history"]'));
   step('the sidebar rows are TWO lines (no headline line) with a mark (P7-11)', await page.evaluate(() => {
@@ -564,8 +564,8 @@ try {
   // drawers. Re-pinned here: the tab is the mounted one, three rows, the picture to scale.
   await tab('kit');
   await until('What they read, mounted', () => document.querySelectorAll('[data-prj-panel="kit"] #rd-slot > #rd-host .rd-row').length === 3, null, 20000).catch(() => null);
-  step('What they read: the mounted tab — the picture and three rows (Brief · Foundational documents · Your brain and Team’s brain)', await page.evaluate(() =>
-    !!document.querySelector('#rd-host .rd-picture') && [...document.querySelectorAll('#rd-host .rd-row .kit-row-title')].map((t) => t.textContent.trim()).join('|') === 'Brief|Foundational documents|Your brain and Team’s brain'));
+  step('What they read: the mounted tab — the picture and three rows (Brief · Foundations · Your brain and Team’s brain)', await page.evaluate(() =>
+    !!document.querySelector('#rd-host .rd-picture') && [...document.querySelectorAll('#rd-host .rd-row .kit-row-title')].map((t) => t.textContent.trim()).join('|') === 'Brief|Foundations|Your brain and Team’s brain'));
   await shot('r3-what-they-read-1440');
 
   // ── R7. the Every save drawer (v4.13.0; RETIRED BY NAME 'the History drawer:

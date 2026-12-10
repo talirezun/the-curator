@@ -529,8 +529,8 @@ step('the REAL agent-app configs and .curator-config.json files are byte-identic
 
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
-if (failed) { console.log('MCP bridge e2e FAILED'); process.exit(1); }
-console.log('MCP bridge e2e passed');
+if (failed) { console.log('MCP server e2e FAILED'); process.exit(1); }
+console.log('MCP server e2e passed');
 
 // ── screenshots ────────────────────────────────────────────────────────────
 async function fullHeight(page) {

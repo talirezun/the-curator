@@ -1279,7 +1279,7 @@ try {
       return { titles, compact, badges, faults: faults.length, legend: (document.querySelector('.cst-legend') || {}).innerText || '', tier: window.__stage.tier };
     });
     step('★ CN-20 (' + g.tier + ', 46 quoted / 300 read): every number is a button; at most the budget carries titles (' + g.titles + '), the rest are compact', g.badges === 46 && g.titles >= 1 && g.titles <= 12 && g.compact === 46 - 12, g);
-    step('★ CN-20 (' + g.tier + '): the legend says how many carry a title on screen, and that all are in Sources', new RegExp('\\b' + g.titles + ' of 46 labelled · all in Sources').test(g.legend), g.legend);
+    step('★ CN-20 (' + g.tier + '): the legend says how many carry a title on screen, and that all are in Sources', new RegExp('\\b' + g.titles + ' of 46 labelled · all in Cited pages').test(g.legend), g.legend);
     if (g.tier !== 'still') {
       step('★ CN-20 (' + g.tier + '): no title over a title, a number, a line or a domain name', g.faults === 0, g);
       step('★ CN-20 (' + g.tier + '): the fit still holds — no number held at an edge, all in the free area', ...(await freeAreaCheck(mp)));

@@ -196,7 +196,7 @@ try {
     step('one object page: the title, five tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
     step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your wiki builds on .+\(Gemini\)\./.test(h.sentence), h.sentence);
     step('no sidebar (the tabs are the navigation)', h.sidebar === 'none', h.sidebar);
-    step('Show setup guide is the header\'s action', h.guide);
+    step('Show Setup is the header\'s action', h.guide);
   }
   await shot('simple-general-1440-dark');
 
@@ -205,12 +205,12 @@ try {
     await pressTab(t);
     step('Simple · ' + t + ': pressed with the mouse, shown, focus on its tab', await selected() === t && await page.evaluate((x) => document.activeElement && document.activeElement.id === 'stt-tab-' + x, t), await activeId());
     // fix round R3: Simple says which model chooses Ask's pages (no control: Pro changes it)
-    if (t === 'providers') step('Simple · AI model & keys › Chat: "Pages chosen by Flash 3.7", no listbox', /Pages chosen by Flash 3\.7/.test(await text())
+    if (t === 'providers') step('Simple · AI model & keys › Ask: "Pages chosen by Flash 3.7", no listbox', /Pages chosen by Flash 3\.7/.test(await text())
       && await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-planning-pick]')));
     // owner decision 2026-12-08: a light answer model (the Lite default) shows ONE info note beside it — never amber
     // R4: with a recommended model offerable the note names it ("For the most accurate answers, choose ‹model› for Ask");
     // pre-release 2026-12-08: either way it names Ask, never "in Settings" (the Ask model is chosen in Ask's composer)
-    if (t === 'providers') step('Simple · Chat: the light model carries the info note "… for Ask" (the recommended model, else "A stronger model answers more accurately — choose one for Ask"), never "in Settings"',
+    if (t === 'providers') step('Simple · Ask: the light model carries the info note "… for Ask" (the recommended model, else "A stronger model answers more accurately — choose one for Ask"), never "in Settings"',
       await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return !!n && /(For the most accurate answers, choose .+ for Ask|A stronger model answers more accurately — choose one for Ask)/.test(n.textContent) && !/in Settings/.test(n.textContent) && !!n.querySelector('.kit-notice-info') && !n.querySelector('.kit-notice-attention, .kit-notice-error'); }),
       await page.evaluate(() => { const n = document.querySelector('[data-stg-light-tier]'); return n ? n.textContent : 'no note'; }));
     step('Simple · ' + t + ': the quiet line names what Pro adds, with Turn on Pro ›', await page.evaluate(() => !!document.querySelector('.stg-quiet [data-stg-act="pro-on"]')));
@@ -265,9 +265,9 @@ try {
     step('Pro on · ' + t + ': the same tab, no quiet line, focus not on <body>', on.tab === t && !on.quiet && await notBody(), JSON.stringify(on) + ' ' + await activeId());
     if (t === 'providers') step('Pro · AI model & keys: the figure strip and the catalogue', on.strip && /All models/.test(await text()));
     // fix round R3: Pro names the model that chooses Ask's pages and offers the planning listbox
-    if (t === 'providers') step('Pro · AI model & keys › Chat: "Pages chosen by Flash 3.7" with its listbox', /Pages chosen by Flash 3\.7/.test(await text())
+    if (t === 'providers') step('Pro · AI model & keys › Ask: "Pages chosen by Flash 3.7" with its listbox', /Pages chosen by Flash 3\.7/.test(await text())
       && await page.evaluate(() => !!document.querySelector('[data-stg-planning] [data-stg-planning-pick]')));
-    if (t === 'providers') step('Pro · Chat: the same info note beside the light model', await page.evaluate(() => !!document.querySelector('[data-stg-light-tier]')));
+    if (t === 'providers') step('Pro · Ask: the same info note beside the light model', await page.evaluate(() => !!document.querySelector('[data-stg-light-tier]')));
     if (t === 'mcp') step('Pro · Agents: the tile strip and Test all tools', on.mcpOv && await page.evaluate(() => !!document.getElementById('btn-mcp-exercise')));
     await shot('pro-' + t + '-1440-dark');
     await pressPro();
@@ -282,8 +282,8 @@ try {
     await press('[data-view="settings"]');
     await until('Settings again', () => !!document.getElementById('stt-tab-general'), null, 30000);
     await pressTab('providers');
-    await until('the Chat block', () => !!document.querySelector('[data-stg-planning]'), null, 15000).catch(() => {});
-    step('Chat on a stronger model (Flash 3.7, the remembered pick): NO light note', await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-light-tier]')));
+    await until('the Ask block', () => !!document.querySelector('[data-stg-planning]'), null, 15000).catch(() => {});
+    step('Ask on a stronger model (Flash 3.7, the remembered pick): NO light note', await page.evaluate(() => !!document.querySelector('[data-stg-planning]') && !document.querySelector('[data-stg-light-tier]')));
     await page.evaluate(() => localStorage.removeItem('curator-next-chat-model'));
   }
 
@@ -366,13 +366,13 @@ try {
       const real = window.fetch;
       window.__realFetch = real;
       window.fetch = (u, o) => (String(u).includes('/api/config/pick-folder')
-        ? Promise.resolve(new Response(JSON.stringify({ ok: false, reason: 'sync-connected', error: 'The knowledge folder can’t change while Sync is connected. Disconnect Sync first, then choose the folder.' }), { status: 400, headers: { 'content-type': 'application/json' } }))
+        ? Promise.resolve(new Response(JSON.stringify({ ok: false, reason: 'sync-connected', error: 'The knowledge folder can’t change while Backup is connected. Disconnect Sync first, then choose the folder.' }), { status: 400, headers: { 'content-type': 'application/json' } }))
         : real(u, o));
     });
     await press('#btn-choose-folder');
-    await until('the refusal', () => /while Sync is connected/.test(document.getElementById('view-root').innerText), null, 10000);
+    await until('the refusal', () => /while Backup is connected/.test(document.getElementById('view-root').innerText), null, 10000);
     await delay(300);
-    step('Choose folder refused while Sync is connected: the refusal and Open Sync, in Simple', await page.evaluate(() => !!document.querySelector('[data-stg-act="open-sync"]')));
+    step('Choose folder refused while Backup is connected: the refusal and Open Backup, in Simple', await page.evaluate(() => !!document.querySelector('[data-stg-act="open-sync"]')));
     step('…focus not on <body>', await notBody(), await activeId());
     await shot('simple-storage-sync-refusal');
     await page.evaluate(() => { window.fetch = window.__realFetch; });

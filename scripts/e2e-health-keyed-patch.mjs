@@ -470,10 +470,10 @@ try {
   ok(!(await drawerOpen()), 'and it closes on its own close');
   ok(await page.evaluate((id) => document.activeElement && document.activeElement.id === id, which), 'focus goes back to the › that opened it', await focus());
 
-  section('§8 A read-only mirror');
+  section('§8 A read-only read-only copy');
   await pick('mirror');
-  ok(await page.evaluate(() => document.querySelectorAll('.dm-health .yh-row').length > 0), 'a mirror still lists its rows');
-  ok(await page.evaluate(() => document.querySelectorAll('.dm-health .dm-quick-btn, .dm-health .yh-review-btn, .dm-health #dm-repair-all-btn, .dm-health .dm-review-btn, .dm-health [data-health-do]').length === 0), 'no action on a mirror');
+  ok(await page.evaluate(() => document.querySelectorAll('.dm-health .yh-row').length > 0), 'a read-only copy still lists its rows');
+  ok(await page.evaluate(() => document.querySelectorAll('.dm-health .dm-quick-btn, .dm-health .yh-review-btn, .dm-health #dm-repair-all-btn, .dm-health .dm-review-btn, .dm-health [data-health-do]').length === 0), 'no action on a read-only copy');
   await press('#dm-rescan-btn');
   ok((await reqs(/\/api\/health\/mirror(\?|$)/, 'GET')).length === 1, 'Rescan still works there, once');
 

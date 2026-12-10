@@ -454,7 +454,7 @@ try {
   });
   const after = await gaps();
   step('★ ASK-15: the ⓘ opens a bubble INSIDE the column', tip.open && tip.l >= tip.vl - 1 && tip.r <= tip.vr + 1, JSON.stringify(tip));
-  step('…with its two sentences, "More about Ask ›" and a visible ✕', tip.close && tip.more && /Ask your notes a question/.test(tip.words) && /same numbers mark those pages on the Map/.test(tip.words), tip.words);
+  step('…with its two sentences, "More about Ask ›" and a visible ✕', tip.close && tip.more && /Ask your pages a question/.test(tip.words) && /same numbers mark those pages on the Map/.test(tip.words), tip.words);
   // D5 (fix round 1) retires "…and no thread node moved (it overlays, it never
   // pushes)": the thread may now SCROLL back so no Sources row is under the
   // bubble — the layout still never changes
@@ -581,7 +581,7 @@ try {
   step('★ D1 (m5): the full-screen panel\'s Sources numbers are in the domain\'s colour too', pn.length >= 8 && pn.every(Boolean), JSON.stringify(pn));
   await shot('m5');
   await press('#chat-map-list-hide', 0, true);
-  step('Hide list leaves a tab "Sources · N"', await page.evaluate(() => /^Sources · \d+$/.test((document.getElementById('chat-map-list-show') || {}).textContent || '')));
+  step('Hide list leaves a tab "Cited pages · N"', await page.evaluate(() => /^Cited pages · \d+$/.test((document.getElementById('chat-map-list-show') || {}).textContent || '')));
   await press('#chat-map-list-show', 0, true);
   // leave full screen by its own button (Esc first steps back on the map)
   await press('#chat-map-full', 0, true);

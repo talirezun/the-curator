@@ -314,7 +314,7 @@ try {
   await delay(800);
   t = await mainWords();
   a = await active();
-  step('a REAL Get updates: "Got … new pages", "Pulled …" on the row, no log words or slug, focus never on body', /Got \d+ new pages?/.test(t) && !/Pull complete|Local domain/.test(t) && /Pulled /.test(t) && a && !a.body, JSON.stringify(a));
+  step('a REAL Get updates: "Got … new pages", "Updated …" on the row, no log words or slug, focus never on body', /Got \d+ new pages?/.test(t) && !/Pull complete|Local domain/.test(t) && /Updated /.test(t) && a && !a.body, JSON.stringify(a));
   step('…never "In sync"', !IN_SYNC.test(t));
   await shot('simple-after-synthesis-pull-1440');
 
@@ -370,7 +370,7 @@ try {
   step('Pro: it names you as "You" and River, never by id; the You avatar reads "You"', /\bYou\b/.test(t) && /River/.test(t) && !/aa11bb22|dd44ee55/.test(t)
     && await page.evaluate((s) => { const a = document.querySelector(s + ' .tb-people-table .tb-avatar.is-you'); return !!a && a.textContent === 'You'; }, LAB_PAGE));
   step('Pro: the shares add up to 100% (largest remainder)', await page.evaluate((s) => [...document.querySelectorAll(s + ' .tb-people-table .tb-share-pct')].map((x) => parseInt(x.textContent, 10)).reduce((a, b) => a + b, 0) === 100, LAB_PAGE));
-  step('Pro: This connection is ONE block — its row, then Repository owner/name · branch · Your copy by name · Last combine · Pages that failed to send · Admin token kept on this computer',
+  step('Pro: This connection is ONE block — its row, then Repository owner/name · branch · Your copy by name · Last combine · Pages that failed to send · Admin code kept on this computer',
     (t.match(/This connection/g) || []).length === 1 && (/Repository [\w.-]+\/[\w.-]+ · \S+/.test(t) || /Where it lives a folder on this computer/.test(t)) && /Your copy [^·]+ · read-only, on this computer/.test(t) && !/Your copy shared-/.test(t) && /Last combine/.test(t)
     && /Pages that failed to send/.test(t) && /kept on this computer/.test(t) && !/not checked/i.test(t), (t.match(/This connection.{0,300}/) || [''])[0]);
   // Lab Notes in this world is kept in a folder on this computer: it has no
@@ -387,8 +387,8 @@ try {
   // ── Rotate the admin token, by real pointer (audit M3 / M5; minors 2, 7) ──
   await proSwitch(true);
   await press('#tb-conn-open');
-  await until('This connection’s drawer', () => /admin token/i.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
-  step('This connection’s drawer: the admin token is kept on this computer, Rotate', /Kept on this computer/.test(await drawerWords()) && !!(await page.evaluate(() => document.querySelector('#reader-root [data-tb-act="rotate"]'))));
+  await until('This connection’s drawer', () => /admin code/i.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
+  step('This connection’s drawer: the admin code is kept on this computer, Rotate', /Kept on this computer/.test(await drawerWords()) && !!(await page.evaluate(() => document.querySelector('#reader-root [data-tb-act="rotate"]'))));
   await press('#reader-root [data-tb-act="rotate"]');
   await until('the rotate confirm', (id) => !!document.getElementById('sb-rotate-token-' + id), SB_IDS.lab, 5000);
   await delay(300);
@@ -409,11 +409,11 @@ try {
   await delay(400);
   const rotated = await page.evaluate(() => document.querySelector('.sbp-once code').textContent);
   a = await active();
-  step('a REAL rotate by real pointer: a new admin token, shown once, in the page (never a drawer)',
+  step('a REAL rotate by real pointer: a new admin code, shown once, in the page (never a drawer)',
     /^sbat_/.test(rotated) && rotated !== SB_ADMIN_TOKEN && await page.evaluate(() => !document.querySelector('.sbp-once').closest('#reader-root')), rotated.slice(0, 8) + '…');
   step('minor 2: …focus never on body', a && !a.body, JSON.stringify(a));
   t = await mainWords();
-  step('minor 7: "Admin token rotated." is said once', (t.match(/Admin token rotated\./g) || []).length === 1, (t.match(/Admin token rotated[^]{0,80}/) || [''])[0]);
+  step('minor 7: "Admin code rotated." is said once', (t.match(/Admin code rotated\./g) || []).length === 1, (t.match(/Admin token rotated[^]{0,80}/) || [''])[0]);
   step('the old token is nowhere on the page', !(await page.evaluate((x) => document.documentElement.outerHTML.includes(x), SB_ADMIN_TOKEN)));
   await shot('pro-rotated-shown-once-1440');
   await press(LAB_PAGE + ' .sbp-once [data-sb-action="token-hide"]');
@@ -425,7 +425,7 @@ try {
   // ── Remove a member, by real pointer (audit M3, M4, M5; minor 3) ─────────
   await press(LAB_PAGE + ' [data-tb-act="person"][aria-label="Open River"]');
   await until('River’s drawer', () => /Remove River/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
-  step('River’s drawer: pages, sends, and Remove River (it needs your admin token)', /Sends/.test(await drawerWords()) && /needs your admin token/.test(await drawerWords()));
+  step('River’s drawer: pages, sends, and Remove River (it needs your admin code)', /Sends/.test(await drawerWords()) && /needs your admin code/.test(await drawerWords()));
   await press('#reader-root [data-tb-act="remove"]');
   await until('the revoke panel', (s) => !!document.querySelector(s + ' .tb-revoke'), LAB_PAGE, 5000);
   await until('the revoke fields', (id) => !!document.getElementById('sb-revoke-token-' + id), SB_IDS.lab, 20000);
@@ -442,7 +442,7 @@ try {
   await shot('pro-revoke-typed-1440');
   await proSwitch(false);
   const confirmVal = () => page.evaluate((id) => { const e = document.getElementById('sb-revoke-confirm-' + id); return e ? e.value : null; }, SB_IDS.lab);
-  step('M3: Pro off with the revoke panel open — it stays, the typed admin token and the code are still in their fields',
+  step('M3: Pro off with the revoke panel open — it stays, the typed admin code and the code are still in their fields',
     (await fieldLen('sb-revoke-token-')) === rotated.length && (await confirmVal()) === code, JSON.stringify([await fieldLen('sb-revoke-token-'), await confirmVal()]));
   const whoS = await page.evaluate(() => [...document.querySelectorAll('.tb-revoke .sb-member-who')].map((x) => x.textContent.trim()));
   step('minor 3: Simple names the members — no short id, never "fellow"', whoS.length >= 2 && whoS.every((x) => !/[0-9a-f]{8}…|\bfellow\b/i.test(x)) && whoS.some((x) => /River/.test(x)), whoS.join(' | '));
@@ -532,15 +532,15 @@ try {
   let ivw = await drawerWords();
   step('Invite: three steps, the Collaborators row with Open GitHub, the invite code', /Invite someone to Reading Group/.test(ivw) && /Add them on GitHub/.test(ivw) && /Settings › Collaborators/.test(ivw) && /Open GitHub/.test(ivw) && /Copy the invite code/.test(ivw), ivw.slice(0, 300));
   step('the Collaborators link points at the repo\'s settings', await page.evaluate(() => [...document.querySelectorAll('#reader-root a')].some((x) => x.href === 'https://github.com/example-reader/reading-group/settings/access')));
-  step('…the invite code is said not to be the admin token; no admin token in the drawer or on the page',
-    /not your admin token/.test(ivw) && !/sbat_/.test(ivw) && !(await page.evaluate(() => /sbat_/.test(document.getElementById('view-root').innerHTML + document.getElementById('reader-root').innerHTML))));
+  step('…the invite code is said not to be the admin code; no admin code in the drawer or on the page',
+    /not your admin code/.test(ivw) && !/sbat_/.test(ivw) && !(await page.evaluate(() => /sbat_/.test(document.getElementById('view-root').innerHTML + document.getElementById('reader-root').innerHTML))));
   a = await active();
   step('…focus is in the drawer, never on body', a && !a.body, JSON.stringify(a));
   await shot('t4-invite');
   await press('#reader-root [data-tb-act="invite-copy"]');
   await until('Copied', () => /Copied ✓/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000).catch(() => null);
   const clip = await page.evaluate(async () => { try { return await navigator.clipboard.readText(); } catch (e) { return 'ERR ' + e.message; } });
-  step('Copy the invite code: the clipboard holds an invite token (sbi_…), never the admin token', /^sbi_/.test(clip) && !/sbat_/.test(clip), clip.slice(0, 12));
+  step('Copy the invite code: the clipboard holds an invite code (sbi_…), never the admin code', /^sbi_/.test(clip) && !/sbat_/.test(clip), clip.slice(0, 12));
   ivw = await drawerWords();
   step('…the button says Copied ✓ and the first two steps are done', /Copied ✓/.test(ivw)
     && await page.evaluate(() => document.querySelectorAll('#reader-root [data-step-state="done"]').length === 2), ivw.slice(0, 200));
@@ -717,7 +717,7 @@ try {
   await delay(800);
   tw = await mainWords();
   step('one Shared Brain page: the flow, Send and receive, Who wrote it, This connection', !!(await page.evaluate(() => document.querySelector('.tb-glance [data-viz="flow"]'))) && /Send and receive/i.test(tw) && /Who wrote it/i.test(tw) && /This connection/.test(tw), tw.slice(0, 400));
-  step('Get updates says when it last pulled, never "In sync"', /Pulled|Not pulled yet/.test(tw) && !IN_SYNC.test(tw));
+  step('Get updates says when it last updated, never "In sync"', /Updated|No updates yet/.test(tw) && !IN_SYNC.test(tw));
   step('the page has at most ONE primary', (await primaries()) <= 1, String(await primaries()));
   step('Leave is not on the page (it is in This connection’s drawer)', !/\bLeave\b/.test(tw));
   await press('#tb-conn-open');
@@ -739,7 +739,7 @@ try {
   await press('#tb-invite');
   await until('the invite drawer', () => /Copy the invite code|Copied/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 10000);
   const iw = await page.evaluate(() => document.getElementById('reader-root').innerText.replace(/\s+/g, ' '));
-  step('Invite: three steps, Open GitHub, Copy the invite code, no admin token', /Add them on GitHub/.test(iw) && /Open GitHub/.test(iw) && /Copy the invite code/.test(iw) && !/sbat_/.test(iw), iw.slice(0, 300));
+  step('Invite: three steps, Open GitHub, Copy the invite code, no admin code', /Add them on GitHub/.test(iw) && /Open GitHub/.test(iw) && /Copy the invite code/.test(iw) && !/sbat_/.test(iw), iw.slice(0, 300));
   await key('Escape', 'Escape', 27);
   await delay(400);
   // Fix round A (audit M1, its own repro): every return to Team's brain asks
@@ -893,7 +893,7 @@ try {
   await press('#reader-root [data-tb-act="door-start"]');
   await until('the Start door', () => /Continue to start/.test((document.getElementById('reader-root') || {}).innerText || ''), null, 5000);
   sj5 = await drawerWords();
-  step('Start a new one: its steps (make the repository first, the admin token shown once)', /Make the repository on GitHub/.test(sj5) && /Your admin token/.test(sj5), sj5.slice(0, 200));
+  step('Start a new one: its steps (make the repository first, the admin code shown once)', /Make the repository on GitHub/.test(sj5) && /Your admin code/.test(sj5), sj5.slice(0, 200));
   await press('#reader-root [data-tb-act="continue"]');
   await until('the create wizard', () => !!document.querySelector('[role="dialog"]') && /Set up a new Shared Brain/.test(document.querySelector('[role="dialog"]').innerText), null, 15000);
   step('Continue to start: the create wizard opens (the owner\'s case, B-SB1)',

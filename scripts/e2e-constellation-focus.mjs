@@ -139,7 +139,7 @@ try {
     }
     if (!Q2) Q2 = fps(nodes[(nodes.length >> 1) + 3], 4, Q1);
   }
-  const answer = (paths) => 'From your notes:\n\n' + paths.map((p, i) => (i + 1) + '. A page on it [source: ' + p + '] — a short note.').join('\n');
+  const answer = (paths) => 'From your pages:\n\n' + paths.map((p, i) => (i + 1) + '. A page on it [source: ' + p + '] — a short note.').join('\n');
   writeFileSync(answersFile, JSON.stringify([{ match: 'FOCUS ONE', answer: answer(Q1) }, { match: 'FOCUS TWO', answer: answer(Q2) }]));
   const Q1_TEXT = 'FOCUS ONE: what do my scattered notes say?';
   const Q2_TEXT = 'FOCUS TWO: and the other thread?';
@@ -266,7 +266,7 @@ try {
     // a chat of its own (the server keeps the previous theme's chat as the latest one)
     if (await S(() => !!document.querySelector('.chat-msg-assistant'))) {
       if (await S(() => document.getElementById('chat-map-btn').getAttribute('aria-pressed') === 'true')) { await press('#chat-map-btn'); await delay(600); }
-      await press('#chat-new-btn', 0); await until('a new chat', () => !document.querySelector('.chat-msg-assistant'), null, 10000); }
+      await press('#chat-new-btn', 0); await until('a new conversation', () => !document.querySelector('.chat-msg-assistant'), null, 10000); }
     if (await S(() => document.getElementById('chat-map-btn').getAttribute('aria-pressed') !== 'true')) await press('#chat-map-btn');
     await until('the stage', () => { const r = document.querySelector('#chat-map .cst'); return !!(r && r.__cstStage && r.__cstStage.debug().view); }, null, 60000);
     await delay(1200);

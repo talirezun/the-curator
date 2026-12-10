@@ -188,7 +188,7 @@ try {
   // v4.13.0 (N-6) retires E3's "CA chat chip": the Claude app is ONE row (its Code tab; its chat a
   // sub-line, never its own chip). In this world its only use is chat, so it is named once, set up later.
   step('h1 N-6 (was E3): the Claude app is named ONCE on Home — never a chat chip of its own', (h.here.match(/Claude app/g) || []).length === 1, h.here);
-  step('h1 gate 8: the Claude app whose chat was used lately is "its chat only", never under Set up later', /Claude app\s*its chat only/.test(h.here) && !/Set up later here:[^]*Claude app/.test(h.here), h.here);
+  step('h1 gate 8: the Claude app whose chat was used lately is "its Ask only", never under Set up later', /Claude app\s*its chat only/.test(h.here) && !/Set up later here:[^]*Claude app/.test(h.here), h.here);
   step('h1 E2: no "log covers less than 14 days" footnote', !/covers less than 14 days/.test(h.body));
   step('h1: Codex is in use now on the Mac mini', /Mac mini/.test(h.here) && /Codex[^·]*·?[^]*in use now/.test(h.here), h.here);
   step('h1 G1/G4/G5: no "dated ahead", no git words, no slug on Home (Simple)', !NOT_SIMPLE.test(h.body), (h.body.match(NOT_SIMPLE) || [])[0]);
@@ -463,7 +463,7 @@ try {
   await pressAt('#dmt-tab-health');
   await until('the garbled-names row', () => !!document.getElementById('yh-open-garbled'), null, 30000).catch(() => null);
   const gbRow = await words('#yh-open-garbled');
-  step('H9: Health holds the quiet row "1 original file name is garbled · Fix… · free"', /1 original file name is garbled/.test(gbRow), gbRow);
+  step('H9: Health holds the quiet row "1 original file name is garbled · Repair… · free"', /1 original file name is garbled/.test(gbRow), gbRow);
   if (gbRow) {
     await pressAt('#yh-open-garbled');
     await until('the preview door', () => !!document.getElementById('syn-gb-open'), null, 10000);
@@ -765,7 +765,7 @@ try {
   await delay(600);
   const m6 = await page.evaluate(() => ({ rows: [...document.querySelectorAll('#rd-host .rd-row .kit-row-title')].map((t) => t.textContent.trim()), text: document.getElementById('rd-host').textContent.replace(/\s+/g, ' ') }));
   SCREEN_TEXT.whatTheyRead = await words('.prj-page'); // the whole column: header, tab and the quiet line under it
-  step('m6: What they read is the mounted tab — three rows: Brief · Foundational documents · Your brain and Team’s brain', JSON.stringify(m6.rows) === JSON.stringify(['Brief', 'Foundational documents', 'Your brain and Team’s brain']), JSON.stringify(m6.rows));
+  step('m6: What they read is the mounted tab — three rows: Brief · Foundations · Your brain and Team’s brain', JSON.stringify(m6.rows) === JSON.stringify(['Brief', 'Foundations', 'Your brain and Team’s brain']), JSON.stringify(m6.rows));
   await shot('m6-what-they-read');
   await pressAt('#rd-row-brief');
   await until('the brief reader', () => !!document.querySelector('#reader-root [data-rd-dr="brief-edit"]'), null, 10000);
