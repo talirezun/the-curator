@@ -325,6 +325,9 @@ try {
   await until('the brain picker', () => !!document.querySelector('#reader-root [data-rd-brain-add]'), null, 15000);
   const groups = await page.evaluate(() => [...document.querySelectorAll('#reader-root .kit-drawer-sec')].map((s) => ({ h: (s.querySelector('h3') || {}).textContent, rows: [...s.querySelectorAll('.kit-row-title')].map((t) => t.textContent.trim()) })));
   step('Add a brain… lists Your brain and Team’s brain (the Shared Brain you are in)', groups.length === 2 && groups[1].h === 'Team’s brain' && groups[1].rows.includes('Lab Notes'), JSON.stringify(groups));
+  // F4 (owner 2026-12-10): EVERY brain is listed; the ones already added say "Added" with Remove, the rest have Add.
+  const f4 = await page.evaluate(() => [...document.querySelectorAll('#reader-root .rd-item')].map((r) => ({ t: (r.querySelector('.kit-row-title') || {}).textContent, meta: (r.querySelector('.kit-row-meta') || {}).textContent || '', rm: !!r.querySelector('[data-rd-brain-remove]'), add: !!r.querySelector('[data-rd-brain-add]') })));
+  step('F4: the already-added brain is listed as "Added" with Remove (not hidden), the others have Add', f4.some((r) => /^Added/.test(r.meta) && r.rm && !r.add) && f4.some((r) => r.add && !/^Added/.test(r.meta)) && f4.length >= 3, JSON.stringify(f4));
   step('the brains row stays selected', JSON.stringify(await selected()) === '["brains"]');
   await shot('r4-add-a-brain');
   await pressAt('#reader-root [data-rd-brain-add="shared-lab-notes"]');

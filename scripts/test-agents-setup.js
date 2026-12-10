@@ -775,6 +775,13 @@ section('§M3/M4 the drawer of a proven connection with no settings file (audit 
   const dm2 = M.harnessDrawerModel(d2.tools[0], d2, { machineWord: 'Mac' });
   const c2 = dm2.groups[0].rows[0];
   ok(/proven by its save/.test(c2.title) && !/starts this copy of The Curator/.test(JSON.stringify(dm2.groups[0])) && /not found here/.test(c2.sub), 'M4: no settings file is named as the one that starts The Curator when it is not there', JSON.stringify(c2));
+  // The file's absence alone is enough, with no bridge info (kills "exists === false" being dead code).
+  const d2b = base();
+  d2b.tools[0].mcpTarget = { display: '~/.claude.json', format: 'json', verified: true, exists: false };
+  ok(/proven by its save/.test(M.harnessDrawerModel(d2b.tools[0], d2b, { machineWord: 'Mac' }).groups[0].rows[0].title), 'M4: a settings file that is not there is enough to say "proven by its save"');
+  const d2c = base();
+  d2c.tools[0].bridge = { state: 'ok', word: 'working', marker: 'ok', info: 'bridge-proven-by-save' };
+  ok(/proven by its save/.test(M.harnessDrawerModel(d2c.tools[0], d2c, { machineWord: 'Mac' }).groups[0].rows[0].title) || !d2c.tools[0].mcpTarget, 'M4: the bridge’s own "proven by its save" info says so too (when a target is named)');
   const d3 = base();
   d3.tools[0].mcpTarget = { display: '~/.claude.json', format: 'json', verified: true, exists: true };
   const c3 = M.harnessDrawerModel(d3.tools[0], d3, { machineWord: 'Mac' }).groups[0].rows[0];

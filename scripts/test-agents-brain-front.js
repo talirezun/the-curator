@@ -15,6 +15,7 @@
 import { register } from 'node:module';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
+const { textOf, parseHtml } = await import('./test-helpers/pro-guard.js');
 import { fileURLToPath } from 'node:url';
 
 const STUB = 'export function icon(){return "<svg></svg>";} export function escapeHtml(s){return String(s==null?"":s);}';
@@ -168,6 +169,14 @@ section('§8 polish — said once');
   const item = { reason: 'A need', fix: '<button type="button">Fix</button>' };
   ok('the needs home can drop its second count', !/kit-count|◆ 1|data-count/.test(B.needsHome({ label: 'Needs you', items: [item], noCount: true }).replace(/<h2[^>]*>Needs you<\/h2>/, '')) && B.needsHome({ label: 'Needs you', items: [item], noCount: true }).includes('>Needs you</h2>'));
   ok('CONTROL: by default it keeps its count (Home’s)', B.needsHome({ label: 'Needs you', items: [item] }) !== B.needsHome({ label: 'Needs you', items: [item], noCount: true }));
+  const PG = await import(path.join(NEXT, 'views/projects/page.js'));
+  const gridModel = { computers: [{ id: 'here', name: 'Mac mini', sub: 'this computer' }], rows: [{ id: 'codex', name: 'Codex', mono: 'CX', cells: { here: { kind: 'ready', text: 'Resumes' } } }] };
+  const files = (words) => ['.cursor/rules', 'AGENTS.md', 'CLAUDE.md'].map((n, i) => ({ name: n, kind: 'off', word: words[i] }));
+  const panelOf = (m) => textOf(parseHtml(PG.agentsPanel({ pro: false, state: 'ok', machineWord: 'Mac', table: { columns: [], rows: [] }, grid: gridModel, filesNeed: false, notices: [], ...m })));
+  const none = panelOf({ files: files(['folder not set', 'folder not set', 'folder not set']) });
+  ok('Simple, no folder: "folder not set" is said once, not once per file', (none.match(/folder not set/g) || []).length === 0 && /Project folder/.test(none) && !/\.cursor\/rules/.test(none), none);
+  const some = panelOf({ files: files(['current', 'folder not set', 'current']) });
+  ok('CONTROL: with a folder the files are named', /AGENTS\.md/.test(some) && /CLAUDE\.md/.test(some));
   const pageSrc = readFileSync(path.join(NEXT, 'views/projects/page.js'), 'utf8');
   ok('the project page’s needs home carries no count (its header says it)', /needsHome\(\{ label: NEEDS_HOME_LABEL, noCount: true/.test(pageSrc));
   ok('Simple says "folder not set" once: with no folder the file chips are one "Project folder · not set"', /Project folder', kind: 'off', word: 'not set'/.test(pageSrc));

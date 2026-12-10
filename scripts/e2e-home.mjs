@@ -176,6 +176,11 @@ try {
     /MacBook Pro/.test(h1.other) && /as of its backup 20 min ago/.test(h1.other) && /last save exhibit-site 6 days ago/.test(h1.other) && /we only know what they saved — not their setup/.test(h1.other)
     && !/\b(used|in use|Resumes|connected)\b/.test(h1.other), h1.other);
   step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(h1.subline), h1.subline);
+  // Audit M1 (2026-12-10): Rename on Home was a dead button (no mount token). A REAL pointer press opens the drawer.
+  await pressAt('#hm-cn-rename');
+  step('M1: a real press on Rename (Home) opens the name drawer with the computer\'s name in the field', await until('the name drawer', () => { const i = document.getElementById('cn-name-input'); return i ? i.value : null; }, null, 8000).then((v) => /Mac mini/.test(v)).catch(() => false));
+  await pressAt('#reader-root [data-drawer-close]');
+  await until('the drawer to close', () => !document.querySelector('#reader-root .reader-panel'), null, 6000).catch(() => null);
   // C-7: checking… while the background scan reads a domain.
   const bg = await page.evaluate(async () => (await fetch('/api/health/background')).json());
   const cardWord = (slug) => page.evaluate((s) => {
