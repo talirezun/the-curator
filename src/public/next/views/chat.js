@@ -3028,7 +3028,7 @@ function providerDisplayLabel(provider) {
  *                                   pre-v3.67.0 copy byte for byte.
  */
 function buildCompileConfirmCopy(est, domain, convTitle, estimateError, opts) {
-  const title = 'Save this conversation to your wiki?';
+  const title = 'Save this conversation to the wiki?';
   const message = convTitle || 'Untitled conversation';
   const where = `Pages are written into the "${domain}" wiki, merging into pages that already exist.`;
 
@@ -3043,7 +3043,7 @@ function buildCompileConfirmCopy(est, domain, convTitle, estimateError, opts) {
         message,
         confirmLabel: 'Save to wiki',
         detail:
-          `The cost could not be estimated, so saving to your wiki will spend an unknown amount at your ` +
+          `The cost could not be estimated, so saving to the wiki will spend an unknown amount at your ` +
           `provider's rate. ${where} ${reason}`,
       };
     }
@@ -3052,7 +3052,7 @@ function buildCompileConfirmCopy(est, domain, convTitle, estimateError, opts) {
       message,
       confirmLabel: 'Save to wiki',
       detail:
-        `The cost could not be estimated (${reason}), so saving to your wiki will ` +
+        `The cost could not be estimated (${reason}), so saving to the wiki will ` +
         `spend an unknown amount at your provider's rate. ${where}`,
     };
   }
@@ -3070,9 +3070,9 @@ function buildCompileConfirmCopy(est, domain, convTitle, estimateError, opts) {
       ? `Estimated cost ${lo} – ${hi} on ${model}.`
       : `Estimated cost about ${lo} on ${model}.`;
   } else if (e.costUnknown === 'free-model') {
-    cost = `${model} is free to use, so saving to your wiki will not cost anything.`;
+    cost = `${model} is free to use, so saving to the wiki will not cost anything.`;
   } else if (e.costUnknown === 'no-provider') {
-    cost = 'No AI provider is configured, so there is no cost to estimate — and nothing to save to your wiki with. Add a Gemini, Anthropic or OpenRouter key in Settings › AI model & keys first.';
+    cost = 'No AI provider is configured, so there is no cost to estimate — and nothing to save to the wiki with. Add a Gemini, Anthropic or OpenRouter key in Settings › AI model & keys first.';
   } else {
     cost = `No published price is on file for ${model}, so the cost cannot be shown in dollars. Your provider will still bill this save at their rate.`;
   }
@@ -3317,7 +3317,7 @@ async function startCompile(shape) {
   if (est && est.compilable === false) {
     const shown = pushCompileCard(
       '<div class="chat-compile-refused">' + icon('alertCircle', 14) + ' ' +
-      escapeHtml(est.refusal || 'This conversation cannot be saved to your wiki.') + '</div>',
+      escapeHtml(est.refusal || 'This conversation cannot be saved to the wiki.') + '</div>',
       convId, domain);
     if (!shown) console.warn('[next/chat] compile refusal arrived after the user navigated away — card not shown');
     focusOffBody('#chat-compile-btn', '#chat-input');
@@ -4857,7 +4857,7 @@ function renderMain(token) {
   // the same density, so a derived id could collide (§8's guard).
   if (!state.booted && !state.loadError && state.domains.length === 0) {
     setMain(
-      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-boot' }) +
+      renderViewHeader({ eyebrow: 'ask your brain', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-boot' }) +
       gatedLoader(bootGate, 'Loading…'),
       token
     );
@@ -4871,7 +4871,7 @@ function renderMain(token) {
   // domain-creation surface of its own and the copy says where it is.
   if (state.domains.length === 0) {
     setMain(
-      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-empty' }) +
+      renderViewHeader({ eyebrow: 'ask your brain', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-empty' }) +
       emptyCard({
         title: 'Nothing to ask yet',
         body: 'Ask needs at least one domain to question. Create one in Domains.',

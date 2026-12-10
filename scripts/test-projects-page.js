@@ -1957,7 +1957,7 @@ section('§R3 relayModel — lanes per computer, the newest save on the line, pa
   const w = M.relayModel(mk([sv(1, 'mac-a', 'antigravity', 'Antigravity', 'main', true), sv(5, 'mac-a', 'claude-code', 'Claude Code', 'antigravity', true), sv(9, 'mac-a', 'claude-code', 'Claude Code')]), o);
   const byAt = w.saves.slice().sort((a, b) => b.at - a.at);
   ok(!byAt[0].outside, 'the NEWEST save is on the line even under another name (the next harness resumes from it)', JSON.stringify(byAt[0]));
-  ok(byAt[1].outside === true && /saved as “antigravity”/.test(byAt[1].note || ''), 'an older save under another name is drawn OFF the line, with what it was saved as', JSON.stringify(byAt[1]));
+  ok(byAt[1].outside === true && /handoffs of “antigravity”/.test(byAt[1].note || ''), 'an older save under another name is drawn OFF the line, with what it was saved as', JSON.stringify(byAt[1]));
   ok(!byAt[2].outside && w.outside === 1, 'an own-name save stays on the line; one save is outside', w.outside);
   ok(w.newest.wrongScope === true && w.newest.scope === 'main', '…and the newest\'s wrong name is still recorded (its needs-you row says so)');
   // 6.1 final (amber is needs-you ONLY, P6-V6): a save under another name that

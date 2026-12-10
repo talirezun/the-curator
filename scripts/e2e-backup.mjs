@@ -231,7 +231,7 @@ try {
   const cls = await page.evaluate(() => window.__cls);
   step('B: no layout shift from the press (CLS < 0.1)', cls < 0.1, cls.toFixed(3));
   const head = await words('.syn-v412 .kit-op-status');
-  step('B: "Your wiki is backed up. 97 original files (412 MB) are only on this computer."', /^Your wiki is backed up\. 97 original files \(412 MB\) are only on this computer\./.test(head), head);
+  step('B: "Your knowledge is backed up. 97 original files (412 MB) are only on this computer."', /^Your knowledge is backed up\. 97 original files \(412 MB\) are only on this computer\./.test(head), head);
   step('B: never "Everything is backed up" while originals are only here', !/Everything is backed up/.test(await words('.syn-v412')));
   step('B: Back up now is secondary with nothing to send', await page.evaluate(() => { const b = document.getElementById('btn-sync-now'); return !!b && b.classList.contains('btn-secondary') && !document.querySelector('.syn-v412 .btn-primary'); }));
   step('B: no Changes row at 0; the originals row says ○ Not in the backup', await page.evaluate(() => !document.querySelector('[data-kit-row="changes"]') && /Not in the backup/.test((document.querySelector('[data-kit-row="originals"]') || {}).textContent || '')));

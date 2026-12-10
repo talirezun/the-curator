@@ -505,7 +505,7 @@ section('\u00a73  BLOCK 2 — the four provenance variants, each stating one fac
 
   // The two empty states are DIFFERENT states with different actions.
   const noKeys = renderWith(stateA());
-  okContains(noKeys, 'Nothing builds your wiki yet.', 'no key: says nothing builds it yet');
+  okContains(noKeys, 'Nothing builds your knowledge yet.', 'no key: says nothing builds it yet');
   okContains(noKeys, 'Connect a provider above', '\u2026and names connecting as the action');
   const keyedNothing = renderWith(Object.assign(stateB(), {
     build: null, buildModel: null, activeProvider: null, activeModel: null,
@@ -634,7 +634,7 @@ section('\u00a75  BLOCK 4 — facet counts, the hidden ids, and the honest shelf
   okContains(block, '<th class="browse-num">In /1M</th>', 'the table carries an input-price column');
   okContains(block, '<th class="browse-num">Context</th>', '\u2026and a context column');
   okContains(block, 'Solar Pro 4', 'a build-lane model is listed');
-  okContains(block, 'Building your wiki', '\u2026and the one in force says so rather than offering a button');
+  okContains(block, 'Building your knowledge', '\u2026and the one in force says so rather than offering a button');
   okContains(block, 'not measured yet', 'an unmeasured model says UNMEASURED');
   // SCOPED TO THE TABLE, deliberately. `renderCatalogueSync`'s own note, in the
   // Model Lab section further down, does say a fetched model "cannot build your
@@ -732,7 +732,7 @@ section('\u00a76  THE DEGRADED PAYLOAD — an older backend still renders a page
     '\u2026and the copy claims exactly what that payload supports, and no provenance');
   ok(!/You chose this one|follows the app default|LLM_MODEL/.test(h2),
     '\u2026making none of the provenance claims it was never told');
-  ok(!/Nothing builds your wiki/.test(h2),
+  ok(!/Nothing builds your knowledge/.test(h2),
     '\u2026and never telling a working install that nothing builds its wiki');
 }
 
@@ -917,7 +917,7 @@ section('§10  THE RUN ENDS AND THE PANEL SAYS SO');
     modelId: 'ibm-granite/granite-4.0-h-micro', phase: 'done', runs: [], total: 9,
     qualifies: true, record: rec(),
   }, 9, 'upstage/solar-pro4');
-  okContains(clean, 'Done — no defect found in 9 runs. This model can now build your wiki.',
+  okContains(clean, 'Done — no defect found in 9 runs. This model can now build your knowledge.',
     'a clean run says so, in the panel the user has been watching');
   okContains(clean, 'data-build-model="ibm-granite/granite-4.0-h-micro"',
     '…and carries the lane control right there');
@@ -932,7 +932,7 @@ section('§10  THE RUN ENDS AND THE PANEL SAYS SO');
     modelId: 'ibm-granite/granite-4.0-h-micro', phase: 'done', runs: [], total: 9,
     qualifies: true, record: rec({ provider: null }),
   }, 9, '');
-  okContains(noProv, 'This model can now build your wiki.',
+  okContains(noProv, 'This model can now build your knowledge.',
     'a record with no provider still reports the outcome');
   ok(!/data-build-model=/.test(noProv),
     '…and withholds the control rather than guessing which key would be billed');
@@ -945,7 +945,7 @@ section('§10  THE RUN ENDS AND THE PANEL SAYS SO');
   }, 9, 'ibm-granite/granite-4.0-h-micro');
   ok(!/data-build-model=/.test(already),
     'the model already building the wiki is not offered the button again');
-  okContains(already, 'Building your wiki', '…it reports that state instead');
+  okContains(already, 'Building your knowledge', '…it reports that state instead');
 
   // THE FAILING ARM, with the reason.
   const bad = R.renderQualifyPanel({
@@ -954,7 +954,7 @@ section('§10  THE RUN ENDS AND THE PANEL SAYS SO');
     record: rec({ outcome: 'DEFECT_OBSERVED',
       counts: { raw: 2, repaired: 0, unrepairable: 7, unusable: 0, notMeasured: 0, failed: 0 } }),
   }, 9, '');
-  okContains(bad, 'Done — 7 of 9 runs failed; it stays chat-only.',
+  okContains(bad, 'Done — 7 of 9 runs failed; it stays for Ask only.',
     'a failing run names how many failed and what it means');
   okContains(bad, '7 returned JSON that could not be repaired.',
     '…with the reason, not just the count');
@@ -969,7 +969,7 @@ section('§10  THE RUN ENDS AND THE PANEL SAYS SO');
     record: rec({ outcome: 'NOT_MEASURED', runsCompleted: 0,
       counts: { raw: 0, repaired: 0, unrepairable: 0, unusable: 0, notMeasured: 9, failed: 0 } }),
   }, 9, '');
-  okContains(rl, 'Done — nothing was measured; it stays chat-only.',
+  okContains(rl, 'Done — nothing was measured; it stays for Ask only.',
     'a rate-limited run is reported as not measured');
   okContains(rl, 'says nothing about the model',
     '…and is explicitly NOT counted against it');
@@ -984,7 +984,7 @@ section('§10  THE RUN ENDS AND THE PANEL SAYS SO');
     record: rec({ runsCompleted: 3,
       counts: { raw: 3, repaired: 0, unrepairable: 0, unusable: 0, notMeasured: 0, failed: 0 } }),
   }, 9, '');
-  okContains(short, 'Done — no defect found, but it stays chat-only.',
+  okContains(short, 'Done — no defect found, but it stays for Ask only.',
     'clean-but-short says both halves');
   okContains(short, 'Only 3 of the 9 runs needed', '…and names the bar it fell short of');
 
@@ -1287,8 +1287,8 @@ section('§12  BLOCK 2 IS "YOUR AI MODEL" — every AI job, derived from AI_JOBS
     const k = stateB();
     k.build.facts.measured = 'user'; k.buildModel.measuredBy = 'user';
     const u = blockOf(renderWith(k));
-    okContains(u, '<span class="build-fact build-fact-measured">measured on your wiki</span>',
-      'CONTROL: "measured on your wiki" is untouched on the card');
+    okContains(u, '<span class="build-fact build-fact-measured">measured on your knowledge</span>',
+      'CONTROL: "measured on your knowledge" is untouched on the card');
     // Scoped to the card's own fact span: the static explainer's table names
     // all three badges (v3.71.1), so the bare phrase is legitimately present.
     ok(!u.includes('<span class="build-fact build-fact-measured">measured for the build lane</span>'),

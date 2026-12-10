@@ -50,7 +50,7 @@ section('§2 k2 THE OUTCOME — where, how many, the cost, every link or its rea
   ok(KM.outcomeWords({ research, domainName: 'F', quoted: 8, onMap: true }).links.endsWith('on the map now'), '★ … then "on the map now"');
   const partial = Object.assign({}, research, { linksTo: research.linksTo.slice(0, 6), notLinked: [{ path: 'entities/p6.md', reason: 'not-on-disk' }, { path: 'entities/p7.md', reason: 'not-linked' }] });
   const o2 = KM.outcomeWords({ research: partial, domainName: 'F', quoted: 8, titleOf: (p) => ({ 'entities/p6.md': 'Wild Cider', 'entities/p7.md': 'Cold Miso' }[p]) });
-  ok(/^Links 6 pages/.test(o2.links) && o2.notLinked.length === 2 && /Wild Cider is not linked — it is no longer in your wiki/.test(o2.notLinked[0]) && /Cold Miso is not linked/.test(o2.notLinked[1]),
+  ok(/^Links 6 pages/.test(o2.links) && o2.notLinked.length === 2 && /Wild Cider is not linked — it is no longer in the wiki/.test(o2.notLinked[0]) && /Cold Miso is not linked/.test(o2.notLinked[1]),
     '★ §4: every quoted page is linked, or named with why it is not (never a silent gap)', JSON.stringify(o2));
   ok(o.path === research.path, 'the file path is returned for Pro (the card draws it only in Pro)');
   ok(KM.outcomeWords({ research: null, changes: [{ status: 'created' }, { status: 'updated' }, { status: 'unchanged' }], domainName: 'F' }).headline === 'Saved to F · 2 pages', 'no research record: what was written, counted, and nothing invented');

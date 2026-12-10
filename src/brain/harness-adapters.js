@@ -2079,7 +2079,7 @@ export const refusals = Object.freeze({
       reason: 'config_shape_mismatch',
       file: file || null,
       message: `${file} parses, but its \`${key}\` is ${found} where this harness's format needs an object, `
-        + 'so nothing was written. Either that file belongs to a different tool, or it was hand-edited into '
+        + 'so nothing was written. Either that file belongs to a different agent harness, or it was hand-edited into '
         + 'a shape this writer does not recognise. Nothing was changed; --dry-run prints what would have gone in.',
     });
   },

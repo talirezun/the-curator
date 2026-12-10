@@ -1715,7 +1715,7 @@ section('14. THE TWO DOORS (v3.61.0) — derived, not stored, and still not a mo
   eq(DOORS.length, 2, 'exactly two doors');
   ok(JSON.stringify(DOORS.map((d) => d.id)) === JSON.stringify(['knowledge', 'agent']),
     'knowledge first, then agent');
-  ok(/your wiki/i.test(DOORS[0].title) && /agents/i.test(DOORS[1].title),
+  ok(/your knowledge/i.test(DOORS[0].title) && /agents/i.test(DOORS[1].title),
     'their titles name the two things a person comes here to build');
   for (const d of DOORS) {
     ok(wordCount(d.body) <= 13,

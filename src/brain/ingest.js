@@ -2682,9 +2682,9 @@ function stubPageContent(pagePath, summary, originalName) {
   const sourceLine = isSummary ? `Source: ${originalName}\n` : '';
   return `# ${slug}
 
-> ⚠ **Stub page — AI failed to write this on ingest.**
-> The planned page summary is below. Re-ingest "${originalName}" to fix this,
-> or delete this file and re-ingest if you want the slug recomputed.
+> ⚠ **Stub page — AI failed to write this on add.**
+> The planned page summary is below. Add "${originalName}" again to fix this,
+> or delete this file and add the source again if you want the slug recomputed.
 
 ${summary || '(no summary captured)'}
 

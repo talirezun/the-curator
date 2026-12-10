@@ -1350,7 +1350,7 @@ function renderMountErrorCard(name, err) {
       '<div class="main-inner">' +
         '<div class="mount-error-card" role="alert">' +
           '<div class="mount-error-title">' + escapeHtml(title) + ' hit an error and could not open</div>' +
-          '<div class="mount-error-body">Your wiki files on disk are untouched — this is a display problem only. ' +
+          '<div class="mount-error-body">Your knowledge files on disk are untouched — this is a display problem only. ' +
           'Pick another item in the rail, or reload the page.</div>' +
           '<pre class="mount-error-detail">' + escapeHtml(detail) + '</pre>' +
         '</div>' +

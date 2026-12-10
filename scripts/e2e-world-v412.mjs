@@ -441,7 +441,7 @@ try {
   // Back up now: sends this computer's 15, brings MacBook Pro's 2 in.
   await pressAt('#btn-sync-now');
   await until('the run to settle', () => { const b = document.getElementById('btn-sync-now'); return b && !b.disabled && !/Backing up/.test(b.textContent); }, null, 90000);
-  await until('the page to re-read', () => /Your wiki is backed up/.test((document.querySelector('.syn-v412 .kit-op-status') || {}).textContent || ''), null, 30000).catch(() => null);
+  await until('the page to re-read', () => /Your knowledge is backed up/.test((document.querySelector('.syn-v412 .kit-op-status') || {}).textContent || ''), null, 30000).catch(() => null);
   await delay(1200);
   const b1 = await page.evaluate(() => ({
     status: document.querySelector('.syn-v412 .kit-op-status').textContent.replace(/\s+/g, ' ').trim(),
@@ -453,7 +453,7 @@ try {
   step('b1 D2/V-4/H6: the outcome is "Backed up — sent N changes to GitHub, brought in 2 changes from GitHub." (one unit with "15 changes")', /Backed up — sent \d+ changes to GitHub, brought in 2 changes from GitHub\./.test(b1.body) && !/Sync complete|pushed/.test(b1.body), (b1.body.match(/Backed up[^.]*\./) || [b1.body.slice(0, 200)])[0]);
   step('b1 H2 (fix round 3): after the send, the GitHub → MacBook Pro link says what was sent since its last backup; its mark is neutral', /\d+ sent since MacBook Pro’s last backup/.test(b1.glance) && !/nothing waiting|waiting for MacBook Pro/.test(b1.glance) && b1.otherState !== 'ready', JSON.stringify({ g: b1.glance.slice(0, 500), st: b1.otherState }));
   step('b1 H4: no raw path in Simple', !/\/var\/folders|\/Users\//.test(b1.body), (b1.body.match(/\/var\/folders\S*/) || [''])[0]);
-  step('b1: "Your wiki is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your wiki is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
+  step('b1: "Your knowledge is backed up. 97 original files (… KB) are only on this computer."; the rail ◆ is gone', /^Your knowledge is backed up\. 97 original files \([^)]+\) are only on this computer\./.test(b1.status) && !b1.rail, b1.status);
   await shot('b1-backup-safe');
   await shotRail('rail-c-zero');
   const zeroRail = await railBadge();
@@ -604,13 +604,13 @@ try {
     step('k1 T1 layout: every “Who can continue” row (Connected · entry not found and ⓘ included) stays in its card with its › visible and nothing outside it — 1440/1280/1024/768/481/480/375, Simple and Pro',
       geo.length >= 4 * 14 && !bad.length, JSON.stringify(bad.slice(0, 6))); }
   // Audit A3 (T1 truth): Codex's drawer and the Connect drawer's pick list say the same word — never
-  // "Not connected to The Curator", never "Set it up for me" for a connection proven here.
+  // "Not connected to The Curator", never "Connect" for a connection proven here.
   { await pressAt('#prj-pick-codex');
     await until('Codex’s drawer', () => /Codex/.test(((document.querySelector('#reader-root .kit-drawer-title') || {}).textContent) || ''), null, 10000).catch(() => null);
     await delay(400);
     const dr = await words('#reader-root');
-    step('A3: Codex’s drawer says “Connected · entry not found” and why, never “Not connected to The Curator”, never “Set it up for me”',
-      /Connected · entry not found/.test(dr) && /its settings file was not found/.test(dr) && !/Not connected to The Curator|Set it up for me|don’t name The Curator/.test(dr), dr.slice(0, 500));
+    step('A3: Codex’s drawer says “Connected · entry not found” and why, never “Not connected to The Curator”, never “Connect”',
+      /Connected · entry not found/.test(dr) && /its settings file was not found/.test(dr) && !/Not connected to The Curator|Connect|don’t name The Curator/.test(dr), dr.slice(0, 500));
     await esc();
     await pressAt('#prj-connect');
     await until('the pick list', () => !!document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'), null, 15000).catch(() => null);
@@ -621,8 +621,8 @@ try {
     await until('Codex’s steps', () => /Connect it to The Curator|its settings file was not found/.test(((document.querySelector('#reader-root') || {}).textContent) || ''), null, 10000).catch(() => null);
     await delay(400);
     const cd = await words('#reader-root');
-    step('F2: after picking Codex, the Connect drawer says “its settings file was not found” and never offers “Set it up for me”',
-      /its settings file was not found/.test(cd) && !/Set it up for me/.test(cd) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
+    step('F2: after picking Codex, the Connect drawer says “its settings file was not found” and never offers “Connect”',
+      /its settings file was not found/.test(cd) && !/Connect/.test(cd) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
     await esc(); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {

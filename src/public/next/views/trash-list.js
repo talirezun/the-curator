@@ -51,8 +51,8 @@ function plural(n, one, many) {
 
 /** What the rows call each kind. The store's `scopes` are NOTES on screen —
  *  the word the Projects page and the Trash tab use (v4.6.0 fix round, audit
- *  minor 9: the rows said "handoff" under a tab that says "notes"). */
-export const TRASH_NOUN = Object.freeze({ domains: 'domain', projects: 'project', scopes: 'notes' });
+ *  minor 9: the rows said "handoff" under a tab that says "handoffs"). */
+export const TRASH_NOUN = Object.freeze({ domains: 'domain', projects: 'project', scopes: 'handoffs' });
 
 /** 1234567 → "1.2 MB". Exact below 1 KB. */
 export function formatBytes(n) {
@@ -78,7 +78,7 @@ export function trashContainsText(e) {
     if (c.handoffs) parts.push(plural(c.handoffs, 'saved handoff', 'saved handoffs'));
   } else if (e.kind === 'projects') {
     if (c.hasBrief) parts.push('brief');
-    if (Number.isInteger(c.scopes)) parts.push('notes from ' + plural(c.scopes, 'agent', 'agents'));
+    if (Number.isInteger(c.scopes)) parts.push('handoffs from ' + plural(c.scopes, 'agent', 'agents'));
   } else if (e.kind === 'scopes') {
     if (Number.isInteger(c.machines)) parts.push(plural(c.machines, 'saved copy', 'saved copies'));
   }
@@ -260,7 +260,7 @@ export function trashRestoreOutcomeText(r) {
   const where = { domains: 'Domains', projects: 'Projects', scopes: 'Projects' }[x.kind] || 'the app';
   // Where it went back to is said by the place it is back in (below), not
   // by its folder path (audit minor 9: `state/…` in Simple).
-  let text = 'Restored ' + (x.kind === 'scopes' ? 'the notes' : noun) + ' “' + (x.name || '') + '”.';
+  let text = 'Restored ' + (x.kind === 'scopes' ? 'the handoffs' : noun) + ' “' + (x.name || '') + '”.';
   if (x.renamed) text += ' Its old name was taken, so it came back under this new one.';
   text += ' It is back in ' + where + '.';
   if (x.syncConfigured) text += ' Your next backup carries it to GitHub.';

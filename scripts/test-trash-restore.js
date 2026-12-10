@@ -524,7 +524,7 @@ try {
     eq('one row per entry', (html.match(/class="trash-row"/g) || []).length, 4);
     ok('a ready row: kind, name, owner, age + UTC, where, what it held', html.includes('<span class="trash-kind">project</span>')
       && html.includes('deleted 2 hr ago (2026-09-25 16:00 UTC)') && !html.includes('from domains/alpha/state/proj/')
-      && html.includes('brief · notes from 2 agents · 2 KB in 3 files'), html.slice(0, 900));
+      && html.includes('brief · handoffs from 2 agents · 2 KB in 3 files'), html.slice(0, 900));
     // v4.6.0 fix round (audit minor 9): the folder an item goes back to, and
     // the trash folder, are Pro's precise text; Simple says neither.
     const proHtml = V.trashSectionHtml({ data }, { nowMs: now, pro: true });
@@ -562,7 +562,7 @@ try {
     ok('a refused restore shows the reason on its row', V.trashRowHtml(ready, { nowMs: now, action: { kind: ready.kind, id: ready.id, mode: 'restore', error: 'nope' } }).includes('Not restored.</strong> nope'));
 
     eq('restore outcome, from the server’s answer', V.trashRestoreOutcomeText({ kind: 'scopes', name: 'main-restored', restoredTo: 'domains/alpha/state/main-restored/', renamed: true, syncConfigured: true }),
-      'Restored the notes “main-restored”. Its old name was taken, so it came back under this new one. It is back in Projects. Your next backup carries it to GitHub.');
+      'Restored the handoffs “main-restored”. Its old name was taken, so it came back under this new one. It is back in Projects. Your next backup carries it to GitHub.');
     eq('delete-forever outcome', V.trashDeleteOutcomeText({ name: 'proj', files: 3, bytes: 2048 }), 'Deleted “proj” forever — 3 files, 2 KB.');
     ok('an outcome sits above the list with a dismiss', V.trashSectionHtml({ data, outcome: { text: 'Restored X.' } }, { nowMs: now }).startsWith('<div class="trash-outcome" role="status">Restored X.'));
   }

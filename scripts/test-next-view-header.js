@@ -683,10 +683,10 @@ ok('ingest.js: BOTH blocks the report named — centre (with the ingest.page ⓘ
 // since v3.49.0 moved HOME_VIEW to 'domains' (app.js) — a stale fact on a
 // view header, which §3 of docs/design-system-source.md forbids outright
 // (an eyebrow names the block; it does not carry a claim, least of all an
-// expired one). `ask your wiki` is what the view does, in the same voice as
+// expired one). `ask your brain` is what the view does, in the same voice as
 // 'the way material gets in' and 'your brain'.
 ok('chat.js: both centre branches build the header from the SAME explainer, with DISTINCT panel ids',
-  (VIEWS['chat.js'].match(/renderViewHeader\(\{ eyebrow: 'ask your wiki', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-(?:boot|empty)' \}\)/g) || []).length === 2);
+  (VIEWS['chat.js'].match(/renderViewHeader\(\{ eyebrow: 'ask your brain', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-(?:boot|empty)' \}\)/g) || []).length === 2);
 ok('chat.js: the sidebar uses the sidebar DENSITY, so the screen keeps one <h1>',
   /renderViewHeader\(\{ variant: 'sidebar', title: 'Ask' \}\)/.test(VIEWS['chat.js']));
 // v3.71.0 (G2): Chat had NO ⓘ at all — the gap INVENTORY.md found. Both

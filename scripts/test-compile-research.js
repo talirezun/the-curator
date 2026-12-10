@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * test-compile-research.js — Keep your research (CN-26.1, 2026-12-06): Save to
- * your wiki with `shape: 'research-page' | 'full'`.
+ * the wiki with `shape: 'research-page' | 'full'`.
  *
  *   §1 FULL IS BYTE-IDENTICAL: the compile prompt of a conversation with no
  *      selection, in all three ladder modes, has the sha it had on 1ccaea77; the

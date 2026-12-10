@@ -230,7 +230,7 @@ const baseKeys = (overrides) => Object.assign({
 // ── UPDATED DELIBERATELY (v3.45.0) ─────────────────────────────────
 // The row's status was one of THREE monospace words — `active` / `configured` /
 // `not set` — and the icon marked the first. Only one of the three was ever
-// about the credential: `active` meant "this provider builds your wiki", which
+// about the credential: `active` meant "this provider builds your knowledge", which
 // is now stated once, in block 2, with the price and the provenance beside it.
 // A credential row answers one question and now says so in two plain words:
 // Connected / Not connected, in the text face.

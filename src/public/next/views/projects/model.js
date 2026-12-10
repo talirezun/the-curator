@@ -1119,8 +1119,8 @@ export function agentChecklist(t, data, o = {}) {
       reason = entryNotFoundReason(word) + '.';
       provenUnknown = true;
     } else {
-      reason = label + '’s settings on this ' + word + ' don’t name The Curator yet. Set it up for me shows the change first — or the text to paste.';
-      action = { label: 'Set it up for me', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id }, primary: next === x };
+      reason = label + '’s settings on this ' + word + ' don’t name The Curator yet. Connect shows the change first — or the text to paste.';
+      action = { label: 'Connect', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id }, primary: next === x };
     }
     items.push({ key: 'connect', title: itemTitle('mcp', simple, word),
       where: simple ? label + '’s settings on this ' + word : (target ? target.display : label + '’s MCP settings'),
@@ -1473,7 +1473,7 @@ export function relayModel(relay, o = {}) {
       at: s.ms,
       harness: monogram(s.tool, name),
       harnessName: name,
-      ...(outside ? { outside: true, note: 'saved as “' + s.scope + '”' } : {}),
+      ...(outside ? { outside: true, note: 'handoffs of “' + s.scope + '”' } : {}),
     };
   });
   const since = Date.parse(r.since);
@@ -1666,7 +1666,7 @@ export function harnessListRows(data, o = {}) {
       kind: st.kind === 'unknown' ? 'unknown' : h.kind,
       word: st.kind === 'unknown' ? st.word : kindWord(h.kind, h.connected),
       reason,
-      action: connectable ? { label: 'Set it up for me…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
+      action: connectable ? { label: 'Connect…', attrs: { 'data-prj-act': 'connect-tool', 'data-tool': t.id } } : null,
       targetId: 'mem-setup-tool-' + t.id,
       removable: h.removable,
     };

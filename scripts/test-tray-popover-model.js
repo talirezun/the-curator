@@ -139,7 +139,7 @@ function richSummary() {
   return {
     ok: true, total: scopes.length, scopes,
     warnings: [
-      { code: 'harness-collision', message: 'Two agent harnesses are writing alpha · main.', domain: 'work', project: 'alpha',
+      { code: 'harness-collision', message: 'Two agent tools are writing alpha · main.', domain: 'work', project: 'alpha',
         scope: 'main', machine: 'laptop-a1b2c3', harnesses: ['claude-code', 'antigravity'] },
       'A very long warning sentence about something the data layer noticed that is far wider than any menu can show',
       'Second warning.', 'Third warning.', 'Fourth warning.', 'Fifth warning.',

@@ -144,6 +144,9 @@ export const RETIRED_WORDS = Object.freeze([
   // phrases and single words added once the first scan was green
   'push', 'pull', 'memory', 'Window', 'Another Curator install', 'Two installs', 'two installs', 'agent tools', 'AI tools',
   'Fix… · free',
+  // v4.15.0 audit 1: the lower-case / singular / compound forms and the phrases the exact list let through
+  'chat-only', 'Deleted domains, projects, notes', 'projects and notes', 'set of notes', 'working notes', 'read-only domain', 'read-only domains', 'Set it up for me', 'saved as “', 'About ready to resume',
+  'Resuming', 'Build your wiki', 'your wiki', 'Your wiki',
 ]);
 
 /**

@@ -1600,7 +1600,7 @@ function buildLeadSandbox(dlg, chatState) {
   sb.wires = wires;
   return sb;
 }
-const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile this conversation to your wiki?'
+const TITLE = 'Save this conversation to the wiki?'; // v4.5.0: was 'Compile this conversation to the wiki?'
 {
   const dlg = fakeDialog(TITLE);
   const sb = buildLeadSandbox(dlg, { chatModel: 'claude-sonnet-5', modelProvider: 'anthropic', models: {}, offerable: {}, availableProviders: [] });

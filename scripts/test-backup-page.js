@@ -72,13 +72,13 @@ section('§1 the headline rule (C-11)');
 {
   const s = render(SAFE());
   const h = SM.backupHeadline(s.f);
-  ok(h.lead === 'Your wiki is backed up.' && h.rest === '97 original files (412 MB) are only on this computer.',
-    'b1: "Your wiki is backed up. 97 original files (412 MB) are only on this computer."', JSON.stringify(h));
+  ok(h.lead === 'Your knowledge is backed up.' && h.rest === '97 original files (412 MB) are only on this computer.',
+    'b1: "Your knowledge is backed up. 97 original files (412 MB) are only on this computer."', JSON.stringify(h));
   const zero = SAFE(); zero.overview.headline.originals = { count: 0, bytes: 0 };
   ok(SM.backupHeadline(render(zero).f).lead === 'Everything is backed up.', 'a MEASURED zero of originals may say everything');
   const unknown = SAFE(); delete unknown.overview.headline.originals; unknown.originals = null;
   const hu = SM.backupHeadline(render(unknown).f);
-  ok(hu.lead === 'Your wiki is backed up.' && hu.rest === '', 'originals not counted: the wiki only, never "everything"', JSON.stringify(hu));
+  ok(hu.lead === 'Your knowledge is backed up.' && hu.rest === '', 'originals not counted: the wiki only, never "everything"', JSON.stringify(hu));
   const one = SAFE(); one.overview.headline.originals = { count: 1, bytes: 2048 };
   ok(SM.backupHeadline(render(one).f).rest === '1 original file (2 KB) is only on this computer.', 'one original: singular words');
   const n = render(NEEDY());

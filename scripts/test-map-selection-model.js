@@ -38,7 +38,7 @@ section('§1 T2 THE TRUTH LINE — the plan\'s own counts, in words');
   ok(SM.truthLine({ full: 1, part: 0, titleOnly: 0, notSent: 0 }) === 'Read in full', 'one page: "Read in full"');
   const big = { full: 31, part: 2, titleOnly: 87, notSent: 12 };
   ok(SM.truthLine(big) === '31 read in full · 2 in part · 87 by title only · +12 not sent', '★ 120 selected, not all fit: every part said, none folded away', SM.truthLine(big));
-  ok(SM.truthLine({ full: 3, part: 0, titleOnly: 0, notSent: 0, missing: ['entities/gone.md'] }) === '3 read in full · 1 no longer in your wiki', 'a page that left the wiki is said (missing, as an array)');
+  ok(SM.truthLine({ full: 3, part: 0, titleOnly: 0, notSent: 0, missing: ['entities/gone.md'] }) === '3 read in full · 1 no longer in the wiki', 'a page that left the wiki is said (missing, as an array)');
   ok(SM.truthLine(fits, { project: true }) === 'All 18 read in full · + your project’s pages', '★ §6 Q2: a pinned project is said ("+ your project\'s notes"), never dropped silently');
   ok(SM.truthLine(fits, { outside: [{ label: 'Ocean Science', count: 4 }] }) === 'All 18 read in full · 4 in Ocean Science are not read', '★ CN-24.6: pages selected in another domain are said as not read');
   ok(SM.truthLine(null) === '' && SM.truthLine(undefined, { project: true }) === '', 'no plan: no line (the caller says "Checking what fits…")');

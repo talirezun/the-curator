@@ -1708,7 +1708,7 @@ function renderSharedTab() {
   const m = { pro, blocks: [] };
   if (state.leftOutcome) {
     m.outcomeHtml = notice({ tone: 'info', title: 'You left ' + state.leftOutcome.label + '.',
-      line: 'Your wiki files stayed as they were; only the connection was removed from this computer.' });
+      line: 'Your knowledge files stayed as they were; only the connection was removed from this computer.' });
   }
   const words = SBM.emptyWords({ enabled: state.enabled });
   m.words = SBM.emptyWords({ enabled: true });
@@ -2264,7 +2264,7 @@ function renderCard(conn) {
       (card.message ? '<div class="sb-card-status' + (card.error ? ' error' : '') + '" aria-live="polite">' + escapeHtml(card.message) + '</div>' + (card.error ? errorDetailHtml(card.message) : '') : '') +
 
       // D11: there has been no "Domains tab" since v3.64.0.
-      (mirrorDomain ? '<p class="sb-card-note">Pages you get land in the read-only domain <span class="sb-name">' + escapeHtml(mirrorDomain) + '</span>.</p>' : '') +
+      (mirrorDomain ? '<p class="sb-card-note">Pages you get land in the read-only copy <span class="sb-name">' + escapeHtml(mirrorDomain) + '</span>.</p>' : '') +
 
       '<div class="sb-card-footer">' +
         '<span class="sb-fellow-pill mono">fellow ' + escapeHtml(fellowShort) + '…</span>' +
@@ -4748,7 +4748,7 @@ function teamListModel() {
   const m = { pro, rows: [] };
   if (state.leftOutcome) {
     m.outcomeHtml = notice({ tone: 'info', title: 'You left ' + state.leftOutcome.label + '.',
-      line: 'Your wiki files stayed as they were; only the connection was removed from this computer.' });
+      line: 'Your knowledge files stayed as they were; only the connection was removed from this computer.' });
   }
   const flowErr = tb.flowError || state.flowError;
   m.flowErrorHtml = flowErr ? notice({ tone: 'error', title: 'Shared Brain could not be turned on.', line: flowErr }) + errorDetailHtml(flowErr) : '';
@@ -5068,7 +5068,7 @@ function teamDrawerContent(d) {
     }
     if (d.rowKey === 'pull') {
       return TP.rowDrawer({ name, title: 'Get the group’s updates', back: 'tb-row-pull', paras: [
-        'Get updates brings the shared wiki onto this computer as ' + (mirrorDomainFor(conn) || 'a read-only domain') + ', read-only. It costs nothing.',
+        'Get updates brings the shared wiki onto this computer as ' + (mirrorDomainFor(conn) || 'a copy') + ', read-only. It costs nothing.',
         'The Curator cannot know what the group has written since your last Get updates without asking GitHub, so it says when you last updated — never “in step”.',
       ] });
     }

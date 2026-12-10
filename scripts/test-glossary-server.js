@@ -28,6 +28,7 @@
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { shownStrings } from './test-helpers/shown-strings.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let passed = 0, failed = 0;
@@ -60,13 +61,15 @@ export const RETIRED = [
   ['MCP bridge', /\b[Bb]ridge\b/, 'the MCP bridge'],
   ['machine', /(?<![`<\/_-])\bmachines?\b(?![`>\/_-])/i, 'this machine'],
   ['canonical documents', /\bcanonical (documents?|reference)\b|\bFoundational documents?\b|\bProject files\b/i, 'its canonical documents'],
-  ['another tool / your tool', /\b(another|other|your|their|agent) tools?\b|\btools?['’]s (scope|handoff|name|save|own)\b|\bagent tools\b/i, 'another tool saved it'],
+  ['another tool / your tool', /\b(another|other|different|your|their|agent) tools?\b|\btools?['’]s (scope|handoff|name|save|own)\b|\bagent tools\b/i, 'another tool saved it'],
   ['Resume (a handoff)', /\bReady to resume\b|\bResumes\b|\bresume prompt\b|\bpicks? (it|that|this|the work) up\b|\bpick the work up\b/i, 'Ready to resume'],
   ['Latest note / journal', /\bLatest note\b|(?<!`)\b[Jj]ournal\b(?!`)/, 'the journal keeps only its headline'],
   ['standing brief', /\bstanding brief\b|\bproject brief\b|\bStarting kit\b/i, 'the standing brief'],
   ['Recent sessions', /\bRecent sessions\b|\bPast sessions\b|\bNext session\b|\bSession start\b/, 'Recent sessions'],
   ['orphans', /\borphans?\b(?!(Link|Slug|s\b| file))/i, 'an orphan page'],
   ['Compile to wiki', /\bCompile to wiki\b|\bKeep your research\b|\bShow Research\b/, 'Compile to wiki'],
+  ['Chat (Ask)', /\bChat\b(?! apps?\b)|\b[Cc]hats\b|\bthis chat\b/, 'Pick another project in Chat, or create it in Context.'],
+  ['Compile (Save to wiki)', /\bCompile\b(?! to wiki)|\bcompiled? (into|to) (the|your) (wiki|domain)\b/, 'Compile into your personal domain.'],
   ['Constellation', /\bConstellation\b/, 'the Constellation map'],
   ['knowledge graph', /\bknowledge graph\b|\bgraph view\b/i, 'your knowledge graph'],
   ['raw source files', /\braw source files?\b/i, 'Raw source files stay here.'],
@@ -80,71 +83,50 @@ export const ALLOW = [
   { file: /^src\/brain\/working-state\.js$/, text: /^(## )?Standing brief$/, why: 'the project.md section heading is the on-disk format (BRIEF_SECTIONS, docs/spec/working-state-v1.md); the spec keeps its format' },
   { file: /^src\/brain\/setup-check\.js$/, text: /^MCP bridge$/, why: 'the evidence heading is a KEY the front end maps to its own words (views/setup-step.js EVIDENCE_HEADINGS); it is never shown as is' },
   { file: /^(desktop\/lib\/(pulse-strip|tray-model)\.js|src\/brain\/tray-summary\.js)$/, text: /\bagent tools?\b|\ba tool\b/, why: 'the menu-bar strip and the collision notice are held to character budgets (test-tray-paint, test-tray-shell: 48 and 71 characters); "agent harnesses" does not fit, so the tray keeps its short word until the budgets are re-measured' },
-  { file: /^src\/routes\/config\.js$/, text: /Select your Knowledge Base folder/, why: 'the folder-picker prompt is a command line pinned byte-for-byte against the shipped one by test-install-mode (§5b); it changes with that pin, in its own release' },
   { file: /^src\/brain\/chat\.js$/, text: /canonical document|Canonical documents|standing brief|Standing brief|Work journal|^Journal: |work-stream|how any ingest ran|that ingest's warnings|the day it was ingested|this machine/, why: 'the Ask prompt: sent to the model, and pinned byte-for-byte by test-chat-pinned and test-chat-recency until the Ask words move' },
-  { file: /^desktop\/lib\/update-verdict\.js$/, text: /Your knowledge base, API keys and sync/, why: 'byte-identical to the sentence Settings shows before the same operation (test-desktop-menu); the Settings side is the front-end package, and the two change together' },
   { file: /./, text: /^\s*\[[A-Za-z][A-Za-z0-9 _.:-]*\]/, why: 'a developer log line (a [tag] prefix goes to stderr), not a sentence a person reads' },
   { file: /^(src\/brain\/(working-state|context-[a-z]+)\.js|mcp\/tools\/working-state\.js)$/, text: /^Machine: |^\$\{state\.machine \?/, why: 'Machine: is a header line the handoff file format writes and reads back; the rest is a template expression' },
   { file: /^desktop\/lib\/adhoc-sign\.mjs$/, text: /machine/, why: 'build-time developer output, about the build computer' },
-  { file: /^src\/brain\/ingest\.js$/, text: /^## \[\$\{localDateStamp\(\)\}\] ingest \|/, why: 'the log.md entry format that the log readers parse' },
+  { file: /^src\/brain\/ingest\.js$/, text: /^## \[\$\{\}\] ingest \|/, why: 'the log.md entry format that the log readers parse' },
   { file: /^src\/brain\/(chat|setup-check|github-read-client)\.js$/, text: /\bmirror(ed|s)?\b/i, why: 'a foundation mirrored from a repository (mode value), not a Shared Brain read-only copy' },
   { file: /^src\/brain\/sharedbrain-synthesis\.js$/, text: /^- Contributors: /, why: 'a header line written into a combined page' },
   { file: /^src\/brain\/setup-check\.js$/, text: /\b(commit and push|committed and pushed|commits and pushes|committed but not pushed|git (pull|push)|pushed here|push it|push ${|pulled there|pull there|pushed\b|run git pull|pull the latest|Push the commit)/i,
     why: 'git commands: the instructions file is committed and pushed with git, which is git\'s own word' },
-  { file: /^src\/brain\/setup-check\.js$/, text: /\b(Pull the latest changes first|and push\b|and push it)/i, why: 'git commands in the copy-to-agent message' },
-  { file: /^src\/brain\/setup-check\.js$/, text: /\bgit commit .*git push\b/, why: 'a git command line' },
   { file: /^src\/brain\/(ingest|ingest-queue|compile|chat|query|health-ai|reading-plan|sharedbrain-delta|sharedbrain-synthesis|existing-facts|llm|openrouter-[a-z]+|raw-store|files|duplicate-[a-z]+)\.js$/,
     text: /^(NOTE: This document has been ingested before|\(empty — this is the first ingest\))|Date Ingested:|Ingest Log|\bingest(ion)? (prompt|outline|pipeline)\b/,
     why: 'text sent to a model, or the written page format (Date Ingested, Ingest Log), never a sentence a person reads' },
   { file: /^src\/brain\/(sharedbrain-delta|sharedbrain-synthesis|sharedbrain)\.js$/, text: /Contributor [AB]:|Two contributors report|auto-generated by Shared Brain synthesis|Last synthesized|source: shared-brain-synthesis|Shared Brain Mirror|Collective Brain|Pull Log|Shared Brain pull from|synthesi[sz]/i,
     why: 'a prompt to the model, or a header written into pages and logs that files.js and old logs already parse' },
-  { file: /^src\/brain\/sharedbrain/, text: /\bcontributor_retains\b|\bcontributors? (is|are) required\b|\brevokeContributor\b|\bpullCollective\b|\bpushDomain\b|\blast_push_at\b|\bfellow/i, why: 'an identifier or error prefix that names a function or a stored field' },
   { file: /^src\/brain\/working-state\.js$|^mcp\/tools\/working-state\.js$|^src\/routes\/memory\.js$|^src\/brain\/context-[a-z]+\.js$|^src\/brain\/tray-summary\.js$/, text: /\bmirror(s|ed|ing)?\b/i,
     why: 'a foundation can be mirrored from a folder or a GitHub repository: `mirror` is that mode\'s argument value (copy | mirror), not a Shared Brain read-only copy' },
   { file: /^mcp\/tools\/(working-state|catalogue)\.js$|^src\/brain\/working-state\.js$/, text: /\b(journal\.jsonl|`journal`|journal:)/, why: 'the field name `journal` and the file journal.jsonl stay' },
-  { file: /^mcp\/tools\/working-state\.js$|^src\/brain\/working-state\.js$|^src\/routes\/memory\.js$|^src\/brain\/context-framing\.js$/, text: /\b(session start|Session start)\b/, why: 'a session is an agent\'s run: "at session start" has no plainer words (D9)' },
-  { file: /^mcp\//, text: /'(resume|continue)'|"resume"|resume with full context|says? .*resume/i, why: 'quotes of what a user says to an agent (trigger phrases)' },
   { file: /^mcp\/tools\/health\.js$|^mcp\/tools\/dismissed\.js$|^mcp\/tools\/catalogue\.js$|^mcp\/tools\/overview\.js$/, text: /\borphan(Link|Slug|s)\b|\borphanFiles\b/, why: 'type keys and argument names of the Health tools' },
-  { file: /^src\/routes\/health\.js$/, text: /\borphans?\b/i, why: 'a log tag and a route name, not a sentence' },
   { file: /^src\/brain\/health[a-z-]*\.js$|^src\/brain\/duplicate-[a-z]+\.js$/, text: /\borphan(s|ed)?\b/i, why: 'Health issue type keys and log tags' },
-  { file: /^desktop\/(lib\/)?[a-z-]+\.(js|mjs)$/, text: /\bdocument\.(querySelector|createElement|head)\b|\bmachine learning\b/, why: 'JavaScript in an injected script, not a sentence' },
   { file: /^src\/brain\/files\.js$/, text: /\bmachine learning\b/, why: 'an example domain description' },
   { file: /^src\/brain\/diagnostics\.js$|^src\/brain\/sync[a-z-]*\.js$/, text: /^(The Curator sync|Initial The Curator sync|Auto-save before sync|Sync hygiene cleanup|Local wiki, before connecting sync|Merge branch 'main' of GitHub \(The Curator sync\)|Sync: kept both computers' records|# >>> The Curator: left out of sync)|\[sync\]/,
     why: 'git commit subjects and a file marker already written into users\' repositories; Backup reads them back (readBackupTrailers, isBackupCommit), so they keep their words' },
-  { file: /^src\/brain\/sync\.js$/, text: /\bPull only\b/, why: 'the previous wording quoted in an explanation of an incident' },
-  { file: /^src\/brain\/(sync|sync-[a-z]+)\.js$|^src\/routes\/sync\.js$/, text: /\bgit (pull|push)\b|\bnon-fast-forward\b/, why: 'git\'s own words' },
-  { file: /^src\/brain\/github-read-client\.js$/, text: /\bBackup \(\.sync-config\.json\)/, why: 'a file name' },
-  { file: /^desktop\//, text: /\bRelease Notes\b|\bconsole\b/, why: 'a macOS menu label and a log line' },
-  { file: /^src\/brain\/mcp-exercise\.js$/, text: /## Notes\\n|Self-test note/, why: 'a throwaway page the MCP self-test writes into a scratch copy' },
-  { file: /^src\/brain\/trash-items\.js$/, text: /\bmachine\b/i, why: 'unused' },
   { file: /^src\/brain\/(harness-adapters)\.js$/, text: /\b(arm|Arm) [ABC]\b|\bPreInvocation\b|vendor documentation|\bAGENTS\.md block\b/, why: 'a measurement log kept verbatim' },
+  { file: /^src\/brain\/(harness-adapters|setup-check)\.js$/, text: /Claude app’s Chat|covers its Chat and its Code tab/, why: 'the Claude app\'s own product feature (its Chat tab), named as that product names it' },
+  { file: /^src\/brain\/(chat-plan|chat|compile|ingest|query|files)\.js$/, text: /^(You choose which pages|Instructions:\n|Today's date: |# Domain: \$\{\}|\s*Write the full markdown|The user has a question about)/, why: 'a prompt (or the CLAUDE.md schema a model reads) sent to a model: not a sentence a person reads; a prompt prefix stays byte-identical for caching' },
+  { file: /^(src\/brain\/context-markdown|desktop\/lib\/resume-prompt)\.js$/, text: /^## (Standing brief|Journal — )/, why: 'AGENT-READ headings: the frozen agent-instructions block still tells agents to read the "standing brief" and the "Journal"; they change with the block, in the Setup release' },
+  { file: /^src\/brain\/harness-adapters\.js$/, text: /^Without the SessionStart hook \(arms/, why: 'a measurement log kept verbatim' },
   { file: /^src\/brain\/session-start\.js$/, text: /standing brief|^journal$|document list|documents sent at start|read first/, why: 'the meter\'s layer labels are matched by the front end (views/memory.js, shared/bucket.js) and by test-session-start; they move with the front end' },
 ];
 
 // ── Scanning ─────────────────────────────────────────────────────────────────
 const LIT = /'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g;
 
-/** The sentence-like string literals of a JS source: [{line, text}]. Comments are skipped. */
+/**
+ * The sentence-like string literals of a JS source: [{line, text}]. Comments are skipped.
+ * v4.15.0 audit 1: the WHOLE source is read in one pass (the old reader went line by line, so a
+ * template literal that runs over several lines was never read whole). Comments, strings and
+ * templates are matched left to right, so a quote inside a comment, or `//` inside a string
+ * ('https://…'), cannot confuse it.
+ */
 export function sentencesOf(src) {
-  const out = [];
-  const lines = src.split('\n');
-  let inBlock = false;
-  lines.forEach((raw, i) => {
-    let l = raw;
-    if (inBlock) { const e = l.indexOf('*/'); if (e < 0) return; l = l.slice(e + 2); inBlock = false; }
-    const t = l.trim();
-    if (/^\/\//.test(t) || /^\*/.test(t)) return;
-    if (/^\/\*/.test(t)) { if (!t.includes('*/')) inBlock = true; return; }
-    const ci = l.search(/\s\/\/ /);
-    const code = ci >= 0 ? l.slice(0, ci) : l;
-    LIT.lastIndex = 0;
-    let m;
-    while ((m = LIT.exec(code))) {
-      const s = m[1] ?? m[2] ?? m[3];
-      if (/\s/.test(s)) out.push({ line: i + 1, text: s });
-    }
-  });
-  return out;
+  // shownStrings is the one JS lexer the UI scan uses: it reads comments, regex literals, and multi-line
+  // template literals correctly, and puts U+0000 where a template's `${ }` hole was.
+  return shownStrings(src).filter(s => /\s/.test(s.text)).map(s => ({ line: s.line, text: s.text.replace(/\u0000/g, '${}') }));
 }
 
 /** Retired words found in one sentence: [name, ...]. */
@@ -156,8 +138,12 @@ export function retiredIn(text) {
   return hits;
 }
 
-export function allowed(file, text) {
-  return ALLOW.some(a => a.file.test(file) && a.text.test(text));
+/** Every ALLOW / SKILL_ALLOW entry that excused a real sentence (§2 fails an entry nothing used). */
+export const USED = new Set();
+export function allowed(file, text, record = false) {
+  const hit = ALLOW.find(a => a.file.test(file) && a.text.test(text));
+  if (hit && record) USED.add(hit);
+  return !!hit;
 }
 
 function walk(dir, pred, out = []) {
@@ -193,7 +179,7 @@ export function scanServer(root = ROOT, files = serverFiles(root)) {
     const src = readFileSync(path.join(root, f), 'utf8');
     for (const { line, text } of sentencesOf(src)) {
       const hits = retiredIn(text);
-      if (hits.length && !allowed(f, text)) bad.push({ file: f, line, word: hits.join(', '), text: text.slice(0, 140) });
+      if (hits.length && !allowed(f, text, true)) bad.push({ file: f, line, word: hits.join(', '), text: text.slice(0, 140) });
     }
   }
   return bad;
@@ -205,8 +191,6 @@ const SKILL_ALLOW = [
   { text: /\borphan/i, why: 'the Health scan category is `orphans` and its fixer type is `orphanLink`; the skills say once what they are (pages nothing links to) and then use the type keys' },
   { text: /`mirror`|mirrored (from|document)|mirrors a repo|source\.kind|checkout/i, why: 'a foundation mirrored from a folder or repository (the `mirror` mode and the `mirror` authority value), not a Shared Brain copy' },
   { text: /\bmachine: |`machine`|\bmachine:"/, why: 'the `machine` field and argument of the tools' },
-  { text: /\bshared-cohort\b|`shared-[a-z-]+`/, why: 'a domain slug in an example' },
-  { text: /\bsecond brain\b/i, why: 'a trigger phrase the user says (the glossary allows it in skill triggers)' },
   { text: /\bjournal\b.*\b(domain|slug)\b|`journal`|journal\.jsonl|'journal'/, why: 'the field `journal` / the file journal.jsonl / an example domain called journal' },
 ];
 export function scanSkills(root = ROOT, files = skillFiles(root)) {
@@ -215,7 +199,7 @@ export function scanSkills(root = ROOT, files = skillFiles(root)) {
     const lines = readFileSync(path.join(root, f), 'utf8').split('\n');
     lines.forEach((l, i) => {
       const hits = retiredIn(l);
-      if (hits.length && !SKILL_ALLOW.some(a => a.text.test(l))) bad.push({ file: f, line: i + 1, word: hits.join(', '), text: l.slice(0, 140) });
+      if (hits.length) { const a = SKILL_ALLOW.find(x => x.text.test(l)); if (a) USED.add(a); else bad.push({ file: f, line: i + 1, word: hits.join(', '), text: l.slice(0, 140) }); }
     });
   }
   return bad;
@@ -237,6 +221,10 @@ if (isMain) {
     'Set the GitHub token for Backup', 'an agent harness', 'Your knowledge folder is safe',
   ]) ok(retiredIn(okText).filter(n => !['Push / Pull (Backup, Shared Brain)'].includes(n)).length === 0, `passes: ${okText}`, retiredIn(okText));
   ok(sentencesOf("const a = 'Sync is down'; // Sync note\nconst b = 'x';").length === 1 && sentencesOf("// 'Sync is a comment'\n").length === 0, 'the literal reader skips comments and one-word strings');
+  // v4.15.0 audit 1: a template literal that runs over several lines is read WHOLE (the old reader went line by line)
+  const multi = sentencesOf('const a = `Line one is clean\nand line two says Sync now\nthe end`;\n// `Sync in a comment`\nconst re = /[\'"]/g; const b = "Sync later";');
+  ok(multi.length === 2 && multi[0].line === 1 && retiredIn(multi[0].text).includes('Sync (the feature)') && retiredIn(multi[1].text).length === 1, 'a multi-line template is one sentence; a regex literal with quotes and a comment do not confuse the reader', multi);
+  ok(retiredIn('a different tool or model').includes('another tool / your tool') && retiredIn('Pick another project in Chat').length === 1 && retiredIn('its chats are not saved').length === 1 && retiredIn('Compile into your domain').length === 1 && retiredIn('the Claude chat app').length === 0, '"different tool", "Chat", "chats" and "Compile" are retired; "chat app" is not');
   ok(allowed('src/brain/setup-check.js', 'then commit and push.') && !allowed('src/routes/sync.js', 'Open Sync and choose Disconnect.'), 'the allow-list is narrow: git words in setup-check yes, Sync in a route no');
 
   // ── §2 the server and the skills ───────────────────────────────────────────
@@ -249,6 +237,9 @@ if (isMain) {
   ok(sk.length >= 7, `scans ${sk.length} skill files`, sk);
   const sbad = scanSkills();
   ok(sbad.length === 0, `no retired word in the skills (${sbad.length} found)`, sbad.slice(0, 6).map(b => `${b.file}:${b.line} [${b.word}] ${b.text}`).join(' || '));
+  // v4.15.0 audit 1: an allow entry that excuses nothing is stale (the list can only shrink or be justified)
+  const stale = [...ALLOW, ...SKILL_ALLOW].filter(a => !USED.has(a));
+  ok(stale.length === 0, `every allow entry still excuses a real sentence (${stale.length} stale)`, stale.map(a => String(a.text) + ' — ' + a.why.slice(0, 50)));
   for (const f of sk) {
     const m = readFileSync(path.join(ROOT, f), 'utf8').match(/^description:\s*(.*)$/m);
     if (m) ok(!/<[a-z_ ]+>/i.test(m[1]), `${f}: the description holds no <placeholder>`);

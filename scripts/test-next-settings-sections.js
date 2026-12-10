@@ -698,9 +698,9 @@ function insideHiddenContainer(html, marker) {
   // three near-copies inside the three forked ledes and is one sentence in a
   // fold that does not fork. That is the property, so assert it.
   // v3.71.1: the sentence is now the `settings.update` explainer's first
-  // point ("Your wiki, keys and sync settings are never touched.").
+  // point ("Your knowledge, keys and sync settings are never touched.").
   const MOVED = 'are never touched';
-  ok(html.includes(MOVED) && /Your wiki, keys and Backup settings are never touched/.test(html),
+  ok(html.includes(MOVED) && /Your knowledge, keys and Backup settings are never touched/.test(html),
     'renderGeneral: the "an update does not touch your data" sentence is still rendered somewhere');
   ok(insideHiddenContainer(html, MOVED) === true,
     '…in the Software update ⓘ fold — moved there, not deleted, and not loose beside the lede');

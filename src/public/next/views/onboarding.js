@@ -276,7 +276,7 @@ const DOORS = [
   {
     id: 'knowledge',
     view: 'domains',
-    title: 'Build your wiki',
+    title: 'Build your knowledge',
     body: 'Read sources, get a wiki. Adding sources and Ask need an API key.',
   },
   {
@@ -336,7 +336,7 @@ const STEP_COPY = {
   ingest: {
     title: 'Add your first source',
     todo: 'Drop in a PDF, Markdown or text file. The Curator reads it and writes the wiki pages.',
-    done: 'Your wiki has pages in it — the loop is running.',
+    done: 'Your brain has pages in it — the loop is running.',
     action: 'Open Domains',
   },
   // The agent set's two new steps. Both POINT, like every other step: the

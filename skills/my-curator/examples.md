@@ -292,7 +292,7 @@ Read the existing slugs. You see `entities/anthropic.md` exists, `concepts/agent
 - Use `[[agentic-workflows]]` (existing slug)
 - Create `[[context-engineering]]` as a new **concept** page via `additional_pages`
 
-**Step 3 — Compile to the PERSONAL domain (NOT the read-only copy).**
+**Step 3 — Save to the PERSONAL domain (NOT the read-only copy).**
 
 ```
 compile_to_wiki(

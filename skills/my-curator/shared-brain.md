@@ -95,7 +95,7 @@ When the user says one of these phrases, follow the matching script.
    `research`. If multiple personal domains exist and it is unclear which feeds the shared
    brain, **ask the user**: *"You have personal domains `work-ai` and `research`. Which one
    feeds the shared brain you want me to contribute to?"*
-2. **Compile to that personal domain** using the full SKILL.md §5 writing playbook
+2. **Write to that personal domain** using the full SKILL.md §5 writing playbook
    (`get_index` with `view="pages"` — on a large domain, check candidates with `slugs=[...]` —
    → ground links → `compile_to_wiki`).
 3. **Tell the user how the contribution reaches the Shared Brain**: *"I've saved this to your

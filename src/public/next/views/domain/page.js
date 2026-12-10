@@ -345,7 +345,7 @@ export function projectsPanel(m) {
   if (m.state === 'loading') out.push('<p class="dmp-empty" aria-busy="true">Reading the projects…</p>');
   else if (m.state === 'error') out.push(notice({ tone: 'error', title: 'Could not read this domain’s projects.', line: m.error || '' }));
   else if (!m.rows || !m.rows.length) {
-    out.push('<p class="dmp-empty">No projects yet. A project is a thing you build inside this domain; agents keep their working notes per project.</p>');
+    out.push('<p class="dmp-empty">No projects yet. A project is a thing you build inside this domain; agents keep their handoffs per project.</p>');
   } else {
     out.push('<div class="dmp-card dmp-list">' + m.rows.map((r) => row({
       id: r.id, title: r.title, meta: r.meta, opens: true, targetId: 'dm-prj-open-' + r.index,

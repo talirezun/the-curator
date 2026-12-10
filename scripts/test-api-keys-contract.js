@@ -356,7 +356,7 @@ section('\u00a72. `facts.measured` names WHO measured it \u2014 three values, ne
   // still driven by the same `curator` value off the wire.
   okContains(html, measuredChip('measured for the build lane'),
     'and BLOCK 2 renders that badge from the value the route sent');
-  okMissing(html, measuredChip('measured on your wiki'), '\u2026and not the other one');
+  okMissing(html, measuredChip('measured on your knowledge'), '\u2026and not the other one');
 }
 {
   // ── THE DISCRIMINATION CONTROL ─────────────────────────────────────────
@@ -368,7 +368,7 @@ section('\u00a72. `facts.measured` names WHO measured it \u2014 three values, ne
   k.build.facts.measured = 'user';
   k.buildModel.measuredBy = 'user';
   const html = renderWith(k);
-  okContains(html, measuredChip('measured on your wiki'),
+  okContains(html, measuredChip('measured on your knowledge'),
     'CONTROL: `user` renders the user badge \u2014 so the page reads the value rather than assuming one');
   okMissing(html, measuredChip('measured for the build lane'),
     '\u2026and block 2 drops the Curator claim entirely');

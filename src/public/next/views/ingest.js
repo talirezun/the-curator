@@ -2765,7 +2765,7 @@ function renderResult() {
  * under-state the user's own ingest, which is the dishonest direction.
  */
 function renderResultBodyHtml(r, unchangedExpanded, toggleId) {
-  const titlePrefix = r.wasOverwrite ? 'Re-ingested:' : 'Ingested:';
+  const titlePrefix = r.wasOverwrite ? 'Added again:' : 'Added:';
   const warningsHtml = renderWarningsHtml(r.warnings);
   const changesHtml = renderChangeRecordsHtml(r.changes, titlePrefix + ' ' + (r.title || ''), unchangedExpanded, toggleId);
   const fallbackHtml = (!r.changes || !r.changes.length)

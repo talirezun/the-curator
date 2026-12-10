@@ -739,7 +739,7 @@ async function askChrome(conn) {
       });
       // (Amendment 7: the entries sit in a .cst-lg-row line; "one line" = no entry wraps below another — tops within 3 px)
       step('★ ' + tag + ': the legend is ONE line (' + lg.n + ' entries, ' + lg.h + ' px)', !l_hidden(lg) && Math.max(...lg.tops) - Math.min(...lg.tops) <= 3 && lg.h <= 34, lg);
-      step(tag + ': the legend says "stands alone" and "quoted — always shown" (MAP-5, also on a narrow stage); its entries keep the full words as their titles', /^quoted — always shown, same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted/.test(lg.titles) && /quoted — always shown(, same numbers as Sources)? stands alone(: no links to the other quoted pages)? read, not quoted/.test(lg.text) && !/no link to the others|not linked/.test(lg.text + lg.titles), lg);
+      step(tag + ': the legend says "stands alone" and "quoted — always shown" (MAP-5, also on a narrow stage); its entries keep the full words as their titles', /^quoted — always shown, same numbers as Cited pages · stands alone: no links to the other quoted pages · read, not quoted/.test(lg.titles) && /quoted — always shown(, same numbers as Cited pages)? stands alone(: no links to the other quoted pages)? read, not quoted/.test(lg.text) && !/no link to the others|not linked/.test(lg.text + lg.titles), lg);
       step('★ ' + tag + ': a narrow stage\'s legend shortens no word and sits clear of the inset', (scale !== 1 || lg.cut.length === 0) && !lg.overInset, lg);
       if (scale === 1) {
         await sp.evaluate(CONTRAST);

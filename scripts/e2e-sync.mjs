@@ -375,7 +375,7 @@ try {
   // synced, both directions', 'the Up, Down and Shared Brain rows', 'Simple:
   // the quiet lines (no undo; …)' — the headline rule (C-11), the glance and
   // the three rows replace them; the no-undo note is in the Connection drawer.
-  step('the headline: backed up, never "Everything is backed up" unless no original is only here (C-11)', /^(Everything is backed up\.|Your wiki is backed up\.)/.test(s1.trim()), s1);
+  step('the headline: backed up, never "Everything is backed up" unless no original is only here (C-11)', /^(Everything is backed up\.|Your knowledge is backed up\.)/.test(s1.trim()), s1);
   step('the Connection row, the glance (this computer ⇄ GitHub)', await page.evaluate(() => !!document.querySelector('[data-kit-row="connection"]') && !!document.querySelector('.syn-gl [data-gl-this]')));
   step('Simple: no tab strip, no figure strip, no Send only / Get updates only', await page.evaluate(() =>
     !document.querySelector('.syn-page [role="tablist"], .syn-page .cur-ov, #btn-sync-push, #btn-sync-pull')));
@@ -484,7 +484,7 @@ try {
   await settled('Send only again');
   const pushOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
   step('Send only: sent, outcome on the page (V-4, H6: "Backed up — sent N changes to GitHub.")', !!pushOut && /Backed up — sent \d+ changes? to GitHub/.test(pushOut) && !/Pushed/.test(pushOut), pushOut);
-  await until('the counts back to zero', () => /^(Everything is backed up\.|Your wiki is backed up\.)/.test(document.querySelector('.syn-page .kit-op-status').textContent.trim()), null, 30000);
+  await until('the counts back to zero', () => /^(Everything is backed up\.|Your knowledge is backed up\.)/.test(document.querySelector('.syn-page .kit-op-status').textContent.trim()), null, 30000);
   step('the sentence after both: everything agreed', true);
 
   // ═══ 5. The deletion question, both modes ════════════════════════════════

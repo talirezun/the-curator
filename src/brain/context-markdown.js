@@ -113,7 +113,8 @@ export function renderContextMarkdown(ctx, opts = {}) {
   }
 
   if (ctx.brief?.present) {
-    L.push('## Brief');
+    // v4.15.0 (audit 1): AGENT-READ text. The frozen agent-instructions block still tells agents to read the "standing brief" and the "Journal"; the heading keeps those words until the Setup release rewrites the block in one press.
+    L.push('## Standing brief');
     L.push('');
     // THE VERDICT FIRST, then the MCP's own note for it byte for byte
     // (`brief.authority_note` on the wire), then the text — so nothing in the
@@ -145,7 +146,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
     L.push(briefIsTrusted(authority) ? body : body.split('\n').map((l) => (l ? `> ${l}` : '>')).join('\n'));
     L.push('');
   } else {
-    L.push('## Brief');
+    L.push('## Standing brief');
     L.push('');
     L.push('_None yet._');
     L.push('');
@@ -180,7 +181,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
 
   const j = ctx.journal;
   if (j?.entries?.length) {
-    L.push(`## Save history — ${j.returned ?? j.entries.length} of ${j.total ?? '?'} past saves`);
+    L.push(`## Journal — ${j.returned ?? j.entries.length} of ${j.total ?? '?'} past saves`);
     L.push('');
     for (const e of j.entries) {
       L.push(`- ${e.at || '(no time)'} · ${e.headline || '(no headline)'}`);

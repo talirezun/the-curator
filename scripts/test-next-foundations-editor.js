@@ -2585,7 +2585,7 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
     const refuse = async (code) => FI.scanRemote({ remote: 'o/r', tokenSource: 'config' },
       async () => ({ ok: false, status: 403, json: async () => ({ ok: false, error: code }) }));
     ok('an unauthorised read names WHICH stored token was refused',
-      /GitHub read-only token in Settings was refused|GitHub read-only token in Settings/i.test((await refuse('unauthorised')).error),
+      /^The GitHub read-only token in Settings was refused by GitHub/.test((await refuse('unauthorised')).error),
       (await refuse('unauthorised')).error);
     ok('a missing token says which file is empty, not "auth failed"',
       /no GitHub token to read with/.test((await refuse('no-token')).error));

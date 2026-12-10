@@ -326,7 +326,7 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
     }
     const app = run({ platform: 'win32', isBundle: true }, text);
     ok(/copy of git that comes with The Curator is missing or damaged/.test(app.error) &&
-       app.error.includes('https://github.com/talirezun/the-curator/releases') && /keeps your handoffs and settings/.test(app.error) &&
+       app.error.includes('https://github.com/talirezun/the-curator/releases') && /keeps your knowledge folder and settings/.test(app.error) &&
        !/Git for Windows/.test(app.error),
       `${label}: the Windows APP says its own git is missing or damaged, names the installer download, and does not send the user to Git for Windows`, app.error);
     const web = run({ platform: 'win32', isBundle: false }, text);

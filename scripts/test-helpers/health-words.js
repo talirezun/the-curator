@@ -93,7 +93,7 @@ export const DECK = [
   'Could not compare pages: {msg}', 'Forget all comparisons',
   'Compare the next {n} of {n} pairs?', 'Sends the opening of each page to {name}. About {n} tokens and {x}. Nothing is merged.', 'Sends the opening of each page to {name}. About {n} tokens and {x}. Nothing is merged. This domain has {n} look-alike pairs; the {n} most alike are compared.', 'Compare for', 'Compare for {x}',
   'This run is over your cost limit.', 'It would send {n} pairs: about {n} tokens, over your limit of {n}. Nothing has been sent.', 'Open scan limits', 'Close',
-  'Forget all comparisons?', 'The Curator forgets which pairs it has compared in this domain, so the next run starts over and costs money again. Pairs you kept apart stay that way. Nothing in your wiki changes.',
+  'Forget all comparisons?', 'The Curator forgets which pairs it has compared in this domain, so the next run starts over and costs money again. Pairs you kept apart stay that way. Nothing in your knowledge changes.',
   'Forget', 'Comparisons forgotten.', 'Could not forget: {msg}',
   'Before you use AI help.', 'These actions send the opening of the pages involved, and usually a list of your other page names, to your AI provider ({name}). The next step shows what it sends and what it costs before anything runs. The provider’s own privacy policy applies. To turn this off, remove your API key in Settings.',
   'Continue',

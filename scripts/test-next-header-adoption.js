@@ -233,7 +233,7 @@ section('§1  THE CLASS GUARD — no view hand-rolls a header');
     // this no longer anchors on the exact two-field literal — it anchors on
     // the eyebrow+title PREFIX, which is what "comes from the component"
     // actually claims; test-next-view-header.js §8 pins the exact call shape.
-    /renderViewHeader\(\{ eyebrow: 'ask your wiki', title: 'Ask',/.test(SRC['chat.js'])
+    /renderViewHeader\(\{ eyebrow: 'ask your brain', title: 'Ask',/.test(SRC['chat.js'])
     && /renderViewHeader\(\{ variant: 'sidebar', title: 'Ask' \}\)/.test(SRC['chat.js']));
   // CONTROL: the inverted assertion can still go red — proven on a copy that
   // restores the exact original two lines.

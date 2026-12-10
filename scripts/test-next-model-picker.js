@@ -612,7 +612,7 @@ const RENDER_FN_NAMES = [
   'providerHasSavedKey', 'qualIndex',
   // renderBuildCurrent's DEGRADED path — a backend that predates the derived
   // `buildModel` field still resolves a provider and a model, and telling that
-  // user "nothing can build your wiki" would be false. Extracted rather than
+  // user "nothing can build your knowledge" would be false. Extracted rather than
   // stubbed: a `() => ({show:false})` stub would make the degradation
   // untestable and would let the readout silently disappear.
   'activeModelLine',
@@ -1067,8 +1067,8 @@ const scopeOf = (html) => {
   return m ? m[1] : '';
 };
 // ── THE LANE CLAIM HAS MOVED, AND THESE PREDICATES MOVED WITH IT ─────────
-// It used to be made per provider ("This model builds your wiki" / "…does not
-// build your wiki"), once per section. Settings is organised by JOB now: the
+// It used to be made per provider ("This model builds your knowledge" / "…does not
+// build your knowledge"), once per section. Settings is organised by JOB now: the
 // claim itself is made ONCE, in the build block, and each provider section says
 // only whether it is the ACTIVE provider — the relationship, not the verdict.
 //
@@ -1076,8 +1076,8 @@ const scopeOf = (html) => {
 // they guard is unchanged and is the whole reason §31 exists: exactly one
 // section may claim the build path, and the claim must MOVE when the active
 // provider does. A hardcoded "gemini builds the wiki" still cannot pass.
-const claimsBuild = (s) => /is what builds your wiki/i.test(s);
-const disclaimsBuild = (s) => /nothing here builds your wiki/i.test(s);
+const claimsBuild = (s) => /is what builds your knowledge/i.test(s);
+const disclaimsBuild = (s) => /nothing here builds your knowledge/i.test(s);
 /** The build block's headline — where the single lane claim now lives. */
 const buildCurrentOf = (html) => {
   const m = /<div class="build-current[^"]*"[^>]*>([\s\S]*?)<\/div>\s*(?:<div class="build-list-head"|<p class="settings-job-empty"|$)/.exec(html);
@@ -1657,7 +1657,7 @@ section('§2b  A KEYED provider with an EMPTY catalogue SAYS SO — it does not 
     // THE LANE. A provider with no measured model cannot build the wiki, and
     // must not imply it can — even when the wire claims it is active.
     ok(!claimsBuild(html),
-      `"${prov}": makes no "this model builds your wiki" claim it cannot honour`);
+      `"${prov}": makes no "this model builds your knowledge" claim it cannot honour`);
     const active = renderModelPicker(rowFor(prov), keysFor(prov, { activeProvider: prov }), true, false);
     ok(!claimsBuild(active),
       `"${prov}": …not even when the wire says it is the ACTIVE provider`);
@@ -4126,7 +4126,7 @@ section('§35  The refresh control: who gets it, when it is offered, what it cla
     'the panel states that fetched models are Ask only');
   ok(/never been measured/.test(panel),
     'the panel states that fetched models have never been measured against the add-a-source prompt');
-  ok(/cannot build\s+your wiki/.test(panel.replace(/\s+/g, ' ')),
+  ok(/cannot build\s+your knowledge/.test(panel.replace(/\s+/g, ' ')),
     'the panel states plainly that fetched models cannot build the wiki');
   ok(panel.includes('data-sync-catalogue="openrouter"'),
     'the button carries the provider on itself, so the handler never has to infer it from position');
@@ -4435,7 +4435,7 @@ section('§36  Models admitted through the REAL runtime path are chat-only, mark
   ok(!buildLi.includes('model-pick-state-chat'),
     'control: …and is NOT refused as chat-only, which is what separates it from the rows above');
   // …and it DOES offer the control in the block that owns it. The model in USE
-  // renders "Building your wiki" rather than a button (a control whose only
+  // renders "Building your knowledge" rather than a button (a control whose only
   // outcome is rewriting its own value is not offered), so the assertion is
   // made against a build-lane model that is NOT the one currently running.
   const buildKeys = buildKeysFor('openrouter',
@@ -4446,7 +4446,7 @@ section('§36  Models admitted through the REAL runtime path are chat-only, mark
   ok(!!offerableId, 'control: the fixture has a build-lane model that is not the one in use');
   okContains(buildBlock, 'data-build-model="' + escapeHtml(offerableId) + '"',
     'control: and the build block offers a real pick control for that model');
-  okContains(liFor(buildBlock, inUseId), 'Building your wiki',
+  okContains(liFor(buildBlock, inUseId), 'Building your knowledge',
     'control: while the model in USE states that, rather than a button that would do nothing');
   for (const m of fetched) {
     ok(!buildBlock.includes('data-model-id="' + escapeHtml(m.id) + '"'),
@@ -4754,7 +4754,7 @@ section('§39  A LOCALLY-QUALIFIED model states ONE lane — and it is the build
 // Observed live, surviving a full reload: a model the user had qualified on
 // their own wiki — and which was BUILDING THAT WIKI at that moment — rendered
 //
-//     in use · your choice · you measured this on your wiki
+//     in use · your choice · you measured this on your knowledge
 //     chat only — not for ingest
 //     note: "…never measured against The Curator's ingest prompt, so nothing
 //            here says how it would build a wiki."
@@ -4990,7 +4990,7 @@ section('§39  A LOCALLY-QUALIFIED model states ONE lane — and it is the build
     // see renderModelOption), so the pinned row reads "Selected" in either
     // lane. The refusal for an UNPINNED failed row is covered by the class
     // invariant below, which reads every model in the live catalogue.
-    okContains(badLi, 'failed on your wiki', '…and says so on the row');
+    okContains(badLi, 'failed on your knowledge', '…and says so on the row');
     okContains(badLi, 'never measured against',
       '…and its catalogue note is untouched, because nothing overturned it');
   }
@@ -6043,7 +6043,7 @@ section('§40  ONE VOCABULARY — cost, who measured it, and one plain line');
   // that is supposed to make you come and change it.
   assertLiteral(ok, 'measured by The Curator', MEASUREMENT_CHIPS.curator.label,
     'the CURATOR chip reads exactly that');
-  assertLiteral(ok, 'measured on your wiki', MEASUREMENT_CHIPS.user.label,
+  assertLiteral(ok, 'measured on your knowledge', MEASUREMENT_CHIPS.user.label,
     'the USER chip reads exactly that — a nine-run local probe is not a multi-document measurement');
   assertLiteral(ok, 'not measured', MEASUREMENT_CHIPS.none.label,
     'the NONE chip reads exactly that');
@@ -6062,9 +6062,9 @@ section('§40  ONE VOCABULARY — cost, who measured it, and one plain line');
   // there and the ABSENCE of the two that should not — a swap fails twice.
   {
     const rendered = [
-      ['curator', 'measured by The Curator', ['measured on your wiki', 'not measured']],
-      ['user', 'measured on your wiki', ['measured by The Curator', 'not measured']],
-      [null, 'not measured', ['measured by The Curator', 'measured on your wiki']],
+      ['curator', 'measured by The Curator', ['measured on your knowledge', 'not measured']],
+      ['user', 'measured on your knowledge', ['measured by The Curator', 'not measured']],
+      [null, 'not measured', ['measured by The Curator', 'measured on your knowledge']],
     ];
     for (const [wire, want, wrong] of rendered) {
       // Just the chip's own visible text: the `title` is prose about the same
@@ -6146,7 +6146,7 @@ section('§40  ONE VOCABULARY — cost, who measured it, and one plain line');
   // 111 unfalsifiable -> 7 falsifiable, and the per-row POSITIVE assertion
   // (exactly one measurement chip) is untouched and still runs 37 times.
   const RETIRED = ['Ask only — not for ingest', 'never measured here',
-    'you measured this on your wiki'];
+    'you measured this on your knowledge'];
   {
     for (const word of RETIRED) {
       ok(!settingsCode.includes(word),
@@ -6332,7 +6332,7 @@ section('§41  THE ATOMIC BUILD CHOICE — one act, and never optimistic');
       ok(mid !== null && mid !== '', 'the UI repainted before the request resolved');
       okContains(mid, escapeHtml(before),
         'mid-flight, the headline still names the model that is ACTUALLY building the wiki');
-      ok(!liFor(mid, after.id).includes('Building your wiki'),
+      ok(!liFor(mid, after.id).includes('Building your knowledge'),
         'mid-flight, the clicked model does NOT yet claim to be building the wiki');
       okContains(liFor(mid, after.id), 'Saving…',
         'the clicked row says what is happening instead of lying about the outcome');
@@ -6394,7 +6394,7 @@ section('§41  THE ATOMIC BUILD CHOICE — one act, and never optimistic');
     await onPickBuildModel(prov, WIRE[prov][1].id, null);
     const msg = stubState.modelPickError.build || '';
     ok(msg !== '', 'an inert save is REPORTED — the pin landed and governs nothing');
-    ok(/not building your wiki/i.test(msg), '…and says exactly that');
+    ok(/not building your knowledge/i.test(msg), '…and says exactly that');
     ok(loadKeysCalls === 1, '…while still refetching, because something DID change on disk');
   }
 
@@ -6466,9 +6466,9 @@ section('§42  FOUR NUMBERED BLOCKS, read top to bottom, in order');
   // was correct for the page it was written about. That page asked the user to
   // choose a model BEFORE they owned a key: block 1 is the only block that can
   // do anything at all on a fresh install, and it was third. The order is now
-  //     1 Connect a provider · 2 What builds your wiki · 3 Chat · 4 All models
+  //     1 Connect a provider · 2 What builds your knowledge · 3 Chat · 4 All models
   // and the headings changed with it ("Connections" -> "Connect a provider",
-  // "This model builds your wiki" -> "What builds your wiki", "Every model, by
+  // "This model builds your knowledge" -> "What builds your knowledge", "Every model, by
   // provider" -> "All models").
   //
   // THIS IS THE ONE GUARD THAT WOULD OTHERWISE BE "FIXED" BY REVERTING THE
@@ -6482,7 +6482,7 @@ section('§42  FOUR NUMBERED BLOCKS, read top to bottom, in order');
   // Block 2 is "Your AI model": it now runs a reading-plan helper and a
   // system check, which build nothing. Same id ('build'), same position.
   const iBuild = H('Your AI model');
-  ok(H('What builds your wiki') === -1, 'the old block-2 title is gone, not rendered beside the new one');
+  ok(H('What builds your knowledge') === -1, 'the old block-2 title is gone, not rendered beside the new one');
   const iChat = H('Ask');
   const iShelf = H('All models');
   ok(iConnect !== -1, 'block 1 names the thing to connect');
@@ -6601,7 +6601,7 @@ section('§42  FOUR NUMBERED BLOCKS, read top to bottom, in order');
   // ── A BACKEND WITHOUT `buildModel` DEGRADES, IT DOES NOT LIE ───────────
   // `buildModel` is a NEW derived field. An older backend sends nothing there
   // while resolving a provider and a model perfectly well, and "nothing can
-  // build your wiki" would be a false statement about a working install — the
+  // build your knowledge" would be a false statement about a working install — the
   // exact failure this block exists to remove, arriving through another door.
   {
     const degraded = Object.assign({}, buildKeysFor(prov));
@@ -6610,10 +6610,10 @@ section('§42  FOUR NUMBERED BLOCKS, read top to bottom, in order');
     okContains(html2, escapeHtml(providerLabel(prov)),
       'with no buildModel the block falls back to activeProvider/activeModel and names the provider');
     okContains(html2, escapeHtml(defaultModelFor(prov)), '…and the model');
-    // UPDATED (v3.45.0): the copy is now "Nothing builds your wiki yet." The
+    // UPDATED (v3.45.0): the copy is now "Nothing builds your knowledge yet." The
     // PROPERTY is unchanged and is what this asserts — a working install must
     // never be told it has nothing to build with.
-    ok(!/Nothing builds your wiki/i.test(html2),
+    ok(!/Nothing builds your knowledge/i.test(html2),
       '…and does NOT claim nothing builds the wiki on a working install');
     // …and it claims correspondingly less: no provenance it was not told.
     ok(!/You chose this one|follows the app default|LLM_MODEL/.test(html2),
@@ -6631,14 +6631,14 @@ section('§42  FOUR NUMBERED BLOCKS, read top to bottom, in order');
     const keyedEmpty = renderBuildCurrent(none, false);
     ok(/nothing behind it has been measured/i.test(keyedEmpty),
       'CONTROL: a WORKING key with nothing measured says so — and names measuring as the action');
-    ok(!/Nothing builds your wiki/i.test(keyedEmpty),
+    ok(!/Nothing builds your knowledge/i.test(keyedEmpty),
       '…and does not tell a user who has a key to go and connect one');
 
     const noKey = Object.assign({}, none);
     for (const f of ['hasGeminiKey', 'hasAnthropicKey', 'hasOpenrouterKey']) noKey[f] = false;
     if (noKey.connected) noKey.connected = { gemini: false, anthropic: false, openrouter: false };
     const bare = renderBuildCurrent(noKey, false);
-    ok(/Nothing builds your wiki/i.test(bare),
+    ok(/Nothing builds your knowledge/i.test(bare),
       'CONTROL: with NO key at all, it DOES say nothing builds the wiki');
     ok(/Connect a provider above/i.test(bare),
       '…and names connecting as the action, which is the only one available');
@@ -6724,11 +6724,11 @@ section('§43  THE CATALOGUE MUST NEVER BE SILENTLY PARTIAL');
   // ── AND THE BRIDGE IS NAMED WHERE THE CONSEQUENCE LANDS ────────────────
   {
     const html = renderCatalogueSync(row, base, false);
-    ok(/Want one of them to build your wiki\?/i.test(html),
-      'the panel names the bridge from "fetched" to "builds your wiki"');
+    ok(/Want one of them to build your knowledge\?/i.test(html),
+      'the panel names the bridge from "fetched" to "builds your knowledge"');
     ok(/check it on your own material/i.test(html),
       '…in terms of what the user gets, not of the mechanism');
-    ok(/never been measured/.test(html) && /cannot build\s+your wiki/.test(html),
+    ok(/never been measured/.test(html) && /cannot build\s+your knowledge/.test(html),
       '…while still stating plainly why they cannot build one today');
   }
 
@@ -6740,7 +6740,7 @@ section('§43  THE CATALOGUE MUST NEVER BE SILENTLY PARTIAL');
         time: { fastestSeconds: 480, slowestSeconds: 3420, note: 'measured across candidates' },
         cost: { kind: 'priced', usd: 0.31, note: 'at the published price' } },
     }, 9);
-    ok(/build your wiki/i.test(panel), 'the confirm names the OUTCOME the user is deciding about');
+    ok(/build your knowledge/i.test(panel), 'the confirm names the OUTCOME the user is deciding about');
     ok(/on your own material/i.test(panel), '…and that it is checked on their own pages');
     okContains(panel, '9', 'the real run count survives the reframing');
     // ── THE VALUE SURVIVES; ONLY ITS PRESENTATION CHANGED ────────────────
@@ -6839,7 +6839,7 @@ section('§44  A REFUSAL RENDERS WHERE THE USER CLICKED, AND IS SCROLLED TO');
     // The whole point of rendering the refusal in the row is that the row is
     // where the user is looking — which is also where an optimistic write
     // would be most convincing. It must still say what it said before.
-    ok(!li.includes('Building your wiki'),
+    ok(!li.includes('Building your knowledge'),
       'the refused row does NOT claim to be building the wiki — a model choice is a spending decision and nothing moves until the server says so');
     okContains(li, 'Use this',
       '…and its control is back to "Use this", not stuck on "Saving…"');
@@ -7270,7 +7270,7 @@ section('§48  Three claims the picker was making that were not true');
     // The baseline was a second hand-kept table (MEANS: solar-pro4 53 s,
     // glm-5.3-flash 289 s) while the row summary read llm.js's MEDIANS (48 s,
     // 188 s) — two figures for one model on one screen — and it called
-    // OpenRouter's default "which builds your wiki today" even when Gemini
+    // OpenRouter's default "which builds your knowledge today" even when Gemini
     // built the wiki. Now `qualBaselineFor` reads the offer entry's own
     // `medianLatencyMs` and compares against `build`.
     const shipped = getDefaultModel('openrouter');
@@ -7286,7 +7286,7 @@ section('§48  Three claims the picker was making that were not true');
     ok(blGem && blGem.medianMs === shippedEntry.medianLatencyMs,
       '★ the baseline figure IS the offer entry\'s medianLatencyMs — the one source the row summary reads [F2]');
     eqP(blGem && blGem.buildsNow, false,
-      '★ with GEMINI building the wiki, OpenRouter\'s default is NOT "the model that builds your wiki today" [F1]');
+      '★ with GEMINI building the wiki, OpenRouter\'s default is NOT "the model that builds your knowledge today" [F1]');
     const blOr = qualBaselineFor(kOr({ build: { provider: 'openrouter', model: shipped } }), 'openrouter');
     eqP(blOr && blOr.buildsNow, true, '…and with OpenRouter building on that very model, it is');
     eqP(qualBaselineFor(kOr({ models: { openrouter: 'zz/never-timed' } }), 'openrouter'), null,
@@ -7296,7 +7296,7 @@ section('§48  Three claims the picker was making that were not true');
     eqP(qualBaselineFor(null, 'openrouter'), null, 'no payload, no baseline, no throw');
 
     const gemHtml = renderQualification(QL(), 9, blGem);
-    ok(!/builds your wiki today/.test(gemHtml),
+    ok(!/builds your knowledge today/.test(gemHtml),
       '★ the panel does NOT say the OpenRouter default builds the wiki when Gemini does [F1: the pre-fix sentence reds here]');
     ok(gemHtml.includes(shipped + ', OpenRouter&#39;s default,') || gemHtml.includes(shipped + ", OpenRouter's default,"),
       '…it names it as OpenRouter\'s default instead');
@@ -7307,7 +7307,7 @@ section('§48  Three claims the picker was making that were not true');
       '★ the old second-table figure (53 s, a mean) is nowhere [F2: restoring MEASURED_CALL_SECONDS reds here]');
     ok(/mean [^<]*per call/.test(gemHtml), 'CONTROL: the user\'s own figure is still stated, as a mean');
     const orHtml = renderQualification(QL(), 9, blOr);
-    ok(/which builds your wiki today/.test(orHtml), '…and "builds your wiki today" appears exactly when it is true');
+    ok(/which builds your knowledge today/.test(orHtml), '…and "builds your knowledge today" appears exactly when it is true');
 
     const untimed = renderQualification(QL(), 9, null);
     ok(!/took a median/.test(untimed), 'no baseline drops the clause rather than inventing one');
@@ -7319,8 +7319,8 @@ section('§48  Three claims the picker was making that were not true');
       kOr({ models: Object.assign({}, keysFor('openrouter').models, { openrouter: defaultId }),
         build, qualifications: [QL()], minRunsToQualify: 9 }), true, false);
     const pickGem = withQual(shipped, { provider: 'gemini', model: 'gemini-2.5-flash-lite' });
-    ok(pickGem.includes('took a median') && !/builds your wiki today/.test(pickGem),
-      '★ rendered through the real picker with Gemini building: the median is quoted, the false "builds your wiki today" is not [F1]');
+    ok(pickGem.includes('took a median') && !/builds your knowledge today/.test(pickGem),
+      '★ rendered through the real picker with Gemini building: the median is quoted, the false "builds your knowledge today" is not [F1]');
     const bumped = withQual('zz/next-generation-default', { provider: 'openrouter', model: 'zz/next-generation-default' });
     ok(!/took a median/.test(bumped), 'bumping the default to an untimed model removes the clause');
 

@@ -295,7 +295,7 @@ export function leaveRow() {
 /** Today's Leave consequences, said in the confirm (never behind anything).
  *  `extra` is leaveConsequences(conn) from views/shared.js (escaped text). */
 export function leaveConfirmWords(mirror) {
-  return 'Your wiki files stay exactly as they are, including the read-only '
+  return 'Your knowledge files stay exactly as they are, including the read-only '
     + (mirror ? mirror + ' read-only copy' : 'read-only copy')
     + ' — only the connection is removed from this computer. This does not remove you as a GitHub collaborator on the repository; ask the admin for that. You can rejoin any time with a new invite code.';
 }
