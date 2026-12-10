@@ -409,7 +409,7 @@ const renderStatus = (o) => `<div class="tx-status tx-status-${o.state}"><b>${es
     await D.onTypedKnowledgeFolder('C:\\Users\\a\\Documents', 1);
     ok(/That folder cannot be used/.test(D.renderTypedKnowledgePath()), 'CONTROL: the next refusal, about the folder itself, reads "That folder cannot be used" again (the title does not stick)');
     const ssrc0 = fs.readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-    ok(/Moving this folder loses nothing; the graph is picked up as-is\. While Backup is connected the folder can\\u2019t change: disconnect Backup first\./.test(ssrc0),
+    ok(/Moving this folder loses nothing; the wiki is picked up as-is\. While Backup is connected the folder can\\u2019t change: disconnect Backup first\./.test(ssrc0),
       'Settings: the Vault folder note says to disconnect Sync first (source, weak)');
   }
 

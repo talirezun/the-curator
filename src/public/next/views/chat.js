@@ -152,7 +152,6 @@ import { readRowHtml, answerActionsHtml, planNoticeHtml, lightLineHtml } from '.
 import { wireAnswerBody } from './chat/answer-actions.js';
 import { infoTip, button, costText } from '../shared/button.js';
 import { drawerContent } from '../shared/drawer.js';
-import { NEW_CONVERSATION } from '../shared/words.js';
 
 // ── Markdown rendering ──────────────────────────────────────────────────
 // The renderer now lives in next/shared/markdown.js so the wiki-browse
@@ -4070,7 +4069,7 @@ function renderSidebar(token) {
   // views/ingest.js already ships.
   setSidebar(
     renderViewHeader({ variant: 'sidebar', title: 'Ask' }) +
-    '<button class="btn btn-primary chat-new-btn" id="chat-new-btn">' + icon('plus', 14) + ' ' + NEW_CONVERSATION + '</button>' +
+    '<button class="btn btn-primary chat-new-btn" id="chat-new-btn">' + icon('plus', 14) + ' New conversation</button>' +
     (state.domains.length > 0
       // ── THIS FIELD IS A FILTER, AND IT HAD TO STOP LOOKING LIKE A COMPOSER ─
       // REPORTED: a power user typed a question into this box three times —

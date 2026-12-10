@@ -477,7 +477,7 @@ section('§11 — SOURCE GUARD: the zero-domain state states its case ONCE');
     'CONTROL: ingest.js renders an EMPTY sidebar block in the same zero-domain state, so this is the house shape');
   ok(/newChatBtn\.disabled = true/.test(src),
     'the New conversation button is still disabled with no domains — the cut removed copy, not the guard');
-  ok(/title: 'Ask' \}\)/.test(src) && /NEW_CONVERSATION \+ '<\/button>'/.test(src),
+  ok(/title: 'Ask' \}\)/.test(src) && /' New conversation<\/button>'/.test(src),
     'the sidebar is titled Ask and its button reads New conversation (owner, 2026-12-07)');
 }
 

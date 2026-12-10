@@ -595,7 +595,7 @@ try {
       [/Settings › General/, "'General'"],
       [/Try Back up now again/, 'Back up now'],
       [/Add key/, "'Add key'"],
-      [/New conversation/, ' New conversation</button>'],  // the sidebar's button is New question (2026-12-07); this sentence and docs/errors.md say it too
+      [/New conversation/, ' New conversation</button>'],  // the sidebar's button (words.js NEW_CONVERSATION is the same word; chat.js keeps the literal because the chat suites lift renderSidebar into a sandbox)  // the sidebar's button is New question (2026-12-07); this sentence and docs/errors.md say it too
       [/Save to wiki/, "'Save to wiki'"],
       // v3.99.2: Shared Brain's Replace token, on the connection's card.
       [/Replace GitHub token/, 'data-sb-action="token-replace-open">Replace GitHub token'],
