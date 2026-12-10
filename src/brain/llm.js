@@ -2812,7 +2812,7 @@ export const OFFERABLE_MODELS = Object.freeze({
         'at 0.05x the input price. Measured on the real add-a-source pipeline (2026-10-08, few runs): the ' +
         'product entity page 2/2, 10 of 10 responses bare JSON, and ' +
         '27 pages planned from the 34,000-character source (Opus 5: 30; Sonnet 5.5: 22-25; Haiku ' +
-        '4.5: 20-21) for about $0.56 an ingest, against $0.80 on Opus 5. It thought on both short sources and on none of the ' +
+        '4.5: 20-21) for about $0.56 a source, against $0.80 on Opus 5. It thought on both short sources and on none of the ' +
         'long one\'s calls; thinking is billed as output. Its newer tokenizer produced 1.329x more input ' +
         'tokens than Haiku 4.5 on the same prose.',
     }),
