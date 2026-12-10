@@ -136,13 +136,13 @@ export const USER_MESSAGES = Object.freeze({
   // everyone who has pulled, a read-only member with no domain of their own
   // included, or a contributing domain's section (the Access token row).
   'github-token-rejected': () =>
-    `GitHub didn't accept the access token for this Shared Brain. Create a new token on GitHub, then use ` +
-    `Replace token on this Shared Brain's page in Team's brain (This connection).`,
+    `GitHub didn't accept the GitHub token for this Shared Brain. Create a new GitHub token on GitHub, then use ` +
+    `Replace GitHub token on this Shared Brain's page in Team's brain (This connection).`,
   'github-not-found': () =>
-    `GitHub couldn't find this Shared Brain's repository, or the token can't see it. Ask the person who invited you ` +
+    `GitHub couldn't find this Shared Brain's repository, or the GitHub token can't see it. Ask the person who invited you ` +
     `to check that the repository still exists and that you still have access.`,
   'github-busy': () =>
-    `GitHub is limiting requests from this token right now. Wait a few minutes, then try again.`,
+    `GitHub is limiting requests from this GitHub token right now. Wait a few minutes, then try again.`,
   'github-unavailable': () =>
     `GitHub is having problems right now. Wait a few minutes, then try again.`,
 
@@ -200,12 +200,12 @@ export const SURFACE_MESSAGES = Object.freeze({
     // admin's token must be able to write, which the check enforces.
     admin: Object.freeze({
       'github-token-rejected': () =>
-        `GitHub didn't accept the access token this computer uses for this Shared Brain, so this didn't finish. ` +
-        `Create a new token on GitHub with Contents: Read and write on the repository, then use Replace token on ` +
+        `GitHub didn't accept the GitHub token this computer uses for this Shared Brain, so this didn't finish. ` +
+        `Create a new GitHub token on GitHub with Contents: Read and write on the repository, then use Replace GitHub token on ` +
         `this Shared Brain's page in Team's brain (This connection). Your admin code stays as it is.`,
       'github-not-found': () =>
-        `GitHub couldn't find this Shared Brain's repository, or the access token can't see it. Check on GitHub ` +
-        `that the repository still exists and that your token has access to it, then try again.`,
+        `GitHub couldn't find this Shared Brain's repository, or the GitHub token can't see it. Check on GitHub ` +
+        `that the repository still exists and that your GitHub token has access to it, then try again.`,
     }),
   }),
 });

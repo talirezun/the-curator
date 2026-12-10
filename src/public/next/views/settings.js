@@ -11343,7 +11343,7 @@ function renderGithubReadToken() {
   } else {
     const statusText = present
       ? 'Saved \u00b7 ends in \u2026' + (st.last4 || '????') + (kindWord ? ' \u00b7 ' + kindWord : '')
-      : 'No token saved';
+      : 'No GitHub token saved';
     let fieldHtml;
     if (state.ghTokenEditing) {
       fieldHtml =
@@ -11368,7 +11368,7 @@ function renderGithubReadToken() {
                 (busy === 'disconnect' ? 'Disconnecting\u2026' : 'Disconnect') + '</button>'
             : '') +
           '<button type="button" class="btn btn-' + (present ? 'secondary' : 'primary') + ' btn-xs" id="gh-token-edit"' +
-            (busy ? ' disabled' : '') + '>' + (present ? 'Replace token' : 'Add token') + '</button>' +
+            (busy ? ' disabled' : '') + '>' + (present ? 'Replace GitHub token' : 'Add GitHub token') + '</button>' +
         '</div>';
     }
     // TEST — only when a token is saved: with none there is nothing to test,
@@ -11386,7 +11386,7 @@ function renderGithubReadToken() {
           '<div class="provider-replace-row">' +
             '<input type="text" class="provider-replace-input mono" id="gh-token-repo"' +
               ' placeholder="owner/repo" autocomplete="off" spellcheck="false"' +
-              ' aria-label="Repository to test the token against">' +
+              ' aria-label="Repository to test the GitHub token against">' +
             '<button type="button" class="btn btn-secondary btn-xs" id="gh-token-test"' +
               (state.ghTokenTestBusy ? ' disabled' : '') + '>' +
               (state.ghTokenTestBusy ? 'Testing\u2026' : 'Test') + '</button>' +
@@ -11400,7 +11400,7 @@ function renderGithubReadToken() {
         '<div class="provider-row" data-gh-token-row>' +
           '<span class="provider-name-block">' +
             '<span class="provider-name">GitHub</span>' +
-            '<span class="provider-vendor">Read-only token</span>' +
+            '<span class="provider-vendor">GitHub read-only token</span>' +
           '</span>' +
           fieldHtml +
         '</div>' +
@@ -11414,7 +11414,7 @@ function renderGithubReadToken() {
       ? '<div class="settings-note-row settings-note-row-warn" data-gh-token-caution>' +
           icon('alertTriangle', 15) +
           '<span>This is a classic token. With the <code class="mono">repo</code> scope it can read every ' +
-          'repository this account owns, not only the one you read-only copy. A fine-grained, read-only token ' +
+          'repository this account owns, not only the one you read-only copy. A fine-grained, GitHub read-only token ' +
           'is safer \u2014 the \u24d8 above says how to make one.</span>' +
         '</div>'
       : '';
@@ -11440,7 +11440,7 @@ function renderGithubTokenTest(r) {
   if (r.ok === true) {
     return renderMonitor({
       label: 'GitHub token test',
-      head: { stateWord: 'Token reads this repository', tone: 'ok' },
+      head: { stateWord: 'GitHub token reads this repository', tone: 'ok' },
       lines: [
         { key: 'repository', value: String(r.repo || '') },
         { key: 'ref', value: String(r.ref || '') },
@@ -12085,7 +12085,7 @@ async function onSaveGhToken(token) {
     if (!res.ok || !data || data.ok !== true) {
       throw new Error((data && typeof data.message === 'string' && data.message)
         // A 409 from guardConcurrent carries `error`, not `message`.
-        || (data && typeof data.error === 'string' && data.error) || 'The token could not be saved.');
+        || (data && typeof data.error === 'string' && data.error) || 'The GitHub token could not be saved.');
     }
     state.ghToken = { present: data.present === true, last4: data.last4 || null, kind: data.kind || null };
     state.ghTokenEditing = false;
@@ -12096,7 +12096,7 @@ async function onSaveGhToken(token) {
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.ghTokenBusy = null;
-    state.ghTokenActionError = plainError(err, { fallback: 'The token could not be saved.' });
+    state.ghTokenActionError = plainError(err, { fallback: 'The GitHub token could not be saved.' });
     render(token);
   }
 }
@@ -12113,7 +12113,7 @@ async function onDisconnectGhToken(token) {
     if (!res.ok || !data || data.ok !== true) {
       throw new Error((data && typeof data.message === 'string' && data.message)
         // A 409 from guardConcurrent carries `error`, not `message`.
-        || (data && typeof data.error === 'string' && data.error) || 'The token could not be removed.');
+        || (data && typeof data.error === 'string' && data.error) || 'The GitHub token could not be removed.');
     }
     state.ghToken = { present: false, last4: null, kind: null };
     state.ghTokenTest = null;
@@ -12122,7 +12122,7 @@ async function onDisconnectGhToken(token) {
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.ghTokenBusy = null;
-    state.ghTokenActionError = plainError(err, { fallback: 'The token could not be removed.' });
+    state.ghTokenActionError = plainError(err, { fallback: 'The GitHub token could not be removed.' });
     render(token);
   }
 }
@@ -12133,7 +12133,7 @@ async function onTestGhToken(token) {
   state.ghTokenRepo = remote;
   if (state.ghTokenTestBusy) return;
   if (!remote) {
-    state.ghTokenTest = { ok: false, message: 'Name a repository the token can read, as owner/repo.' };
+    state.ghTokenTest = { ok: false, message: 'Name a repository the GitHub token can read, as owner/repo.' };
     render(token);
     return;
   }

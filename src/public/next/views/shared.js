@@ -1214,7 +1214,7 @@ function sectionRepoCell(conn) {
 
 // v3.71.1: the one sentence the token-check ⓘ used to carry that is a
 // CONSEQUENCE, not an explanation — so it renders on the page, unfolded.
-const TOKEN_EXPIRY_NOTE = 'When the token expires, Send and Get updates stop working, and GitHub sends no warning.';
+const TOKEN_EXPIRY_NOTE = 'When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning.';
 
 // ═══════════════════════════════════════════════════════════════════════
 // THE DOMAIN PAGE'S SHARED BRAIN TAB (v4.7.0, CONTRACT-sharedbrain-v470)
@@ -1439,11 +1439,11 @@ function sbRotateConfirm(conn, card, busy) {
   const id = String(conn.id || '');
   return sbConfirm(id, {
     question: 'Rotate the admin code?',
-    line: 'The current token stops working at once, everywhere you stored it. The new one is shown once — have your password manager open.',
-    extraHtml: '<input type="password" class="sbp-input" id="sb-rotate-token-' + escapeHtml(id) + '" data-sb-secret aria-label="The current admin token" '
-      + 'placeholder="sbat_… (the current token)" autocomplete="off" spellcheck="false">'
+    line: 'The current admin code stops working at once, everywhere you stored it. The new one is shown once — have your password manager open.',
+    extraHtml: '<input type="password" class="sbp-input" id="sb-rotate-token-' + escapeHtml(id) + '" data-sb-secret aria-label="The current admin code" '
+      + 'placeholder="sbat_… (the current admin code)" autocomplete="off" spellcheck="false">'
       + '<p class="sbp-quiet">Read it from your password manager. A lost admin code can’t be reissued for this connection.</p>',
-    go: card.acting === 'rotate' ? 'Rotating…' : 'Rotate token', goAction: 'rotate-confirm', cancelAction: 'rotate-cancel', busy,
+    go: card.acting === 'rotate' ? 'Rotating…' : 'Rotate admin code', goAction: 'rotate-confirm', cancelAction: 'rotate-cancel', busy,
   });
 }
 
@@ -1498,11 +1498,11 @@ function sbBlock(conn, kind, pro) {
   const verdict = card.tokenCheck;
   // v4.11.2 (A6): a token that can read but not send says so, in both modes.
   if (verdict && verdict.kind === 'read-only') {
-    notices.push(notice({ tone: 'error', title: 'The stored token can read but not send.', line: groupWords(verdict.message) }));
+    notices.push(notice({ tone: 'error', title: 'The stored GitHub token can read but not send.', line: groupWords(verdict.message) }));
   }
   if (verdict && (verdict.kind === 'rejected' || verdict.kind === 'unreachable')) {
     notices.push(notice({ tone: verdict.kind === 'rejected' ? 'error' : 'attention',
-      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored token.' : 'The token check could not run.',
+      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored GitHub token.' : 'The GitHub token check could not run.',
       line: groupWords(verdict.message) }) + renderErrorDetail(verdict.detail, verdict.code));
   }
 
@@ -1547,7 +1547,7 @@ function sbBlock(conn, kind, pro) {
       lineHtml: escapeHtml(TOKEN_EXPIRY_NOTE) + verdictLine + ' ' + why.btn,
       neverPro: true,
       underHtml: why.panel + renderReplaceToken(conn, card, false)
-        + (sbTokenPanelOpen(conn, card) ? '' : '<div class="sbp-acts">' + SBP.btn('Replace token', sbAct(id, 'token-replace-open', false)) + '</div>'),
+        + (sbTokenPanelOpen(conn, card) ? '' : '<div class="sbp-acts">' + SBP.btn('Replace GitHub token', sbAct(id, 'token-replace-open', false)) + '</div>'),
     });
     drawn.add('token');
   }
@@ -1991,8 +1991,8 @@ if (typeof onProChange === 'function') {
 /** v4.11.2 (A6): the token reads the repository but GitHub will not let it send. */
 function readOnlyCheck(repoLabel) {
   const where = repoLabel ? String(repoLabel) : 'the repository';
-  return { kind: 'read-only', message: 'GitHub lets the stored token read ' + where + ' but not send to it, so Send will fail. ' +
-    'Give the token write access to its contents on GitHub, or paste a new one into Replace token below.' };
+  return { kind: 'read-only', message: 'GitHub lets the stored GitHub token read ' + where + ' but not send to it, so Send will fail. ' +
+    'Give the GitHub token write access to its contents on GitHub, or paste a new one into Replace GitHub token below.' };
 }
 
 function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel }) {
@@ -2005,14 +2005,14 @@ function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel })
     if (Number.isFinite(n) && n > 0) {
       return {
         kind: 'ok',
-        message: 'The stored token reached ' + where + ' just now and read ' +
+        message: 'The stored GitHub token reached ' + where + ' just now and read ' +
           n + ' member record' + (n === 1 ? '' : 's') + '. It has not expired.',
       };
     }
     return {
       kind: 'unknown',
       message: 'Reached GitHub, but this brain holds no contribution records yet — so this check cannot ' +
-        'tell a working token from one that has lost access to ' + where + '. It becomes conclusive as ' +
+        'tell a working GitHub token from one that has lost access to ' + where + '. It becomes conclusive as ' +
         'soon as anyone in the group has sent.',
     };
   }
@@ -2028,9 +2028,9 @@ function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel })
   if (rejected) {
     return {
       kind: 'rejected',
-      message: 'GitHub rejected the stored token. That is what an EXPIRED fine-grained token looks like; ' +
+      message: 'GitHub rejected the stored GitHub token. That is what an EXPIRED fine-grained token looks like; ' +
         'a revoked one, or one whose access to ' + where + ' was withdrawn, looks the same. Create a new ' +
-        'token on GitHub, then paste it into Replace token below. You stay a member; nothing else changes.',
+        'GitHub token on GitHub, then paste it into Replace GitHub token below. You stay a member; nothing else changes.',
       detail: u.detail || (raw || (text && text !== u.error ? text : '')),
       code: 'github-token-rejected',
     };
@@ -2039,7 +2039,7 @@ function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel })
   return {
     kind: 'unreachable',
     message: 'Could not run the check. ' + (/[.!?]$/.test(said) ? said : said + '.') +
-      ' That is a failure of the CHECK, not a verdict on the token — try again in a moment.',
+      ' That is a failure of the CHECK, not a verdict on the GitHub token — try again in a moment.',
     detail: u.detail,
     code: u.code,
   };
@@ -2059,11 +2059,11 @@ function renderTokenCheck(conn, card) {
     '<div class="sb-admin-block sb-token-check">' +
       '<div class="sb-admin-row">' +
         '<div class="sb-admin-row-text">' +
-          '<div class="sb-admin-row-title">Your access token</div>' +
+          '<div class="sb-admin-row-title">Your GitHub token</div>' +
           '<p class="sb-admin-hint">The GitHub token you pasted when you joined. Fine-grained tokens ' +
             'expire on the date you chose when you created one — when that day comes, Send and Get updates stop ' +
             'working and GitHub sends no warning. This reads the group’s contribution records with ' +
-            'the stored token; it costs no AI credits.</p>' +
+            'the stored GitHub token; it costs no AI credits.</p>' +
         '</div>' +
         '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="token-check"' +
           (card.tokenChecking ? ' disabled' : '') + '>' +
@@ -2132,7 +2132,7 @@ function renderReplaceToken(conn, card, withOpener) {
   const f = (card && card.tokenForm) || freshTokenForm();
   if (!sbTokenPanelOpen(conn, card)) {
     return withOpener
-      ? '<button type="button" class="btn btn-secondary" data-sb-action="token-replace-open">Replace token</button>'
+      ? '<button type="button" class="btn btn-secondary" data-sb-action="token-replace-open">Replace GitHub token</button>'
       : '';
   }
   const id = String(conn.id || '');
@@ -2144,15 +2144,15 @@ function renderReplaceToken(conn, card, withOpener) {
     '<div class="sb-confirm-inline sb-confirm-block" id="sb-token-replace-' + escapeHtml(id) + '">' +
       '<span><strong>Replace the GitHub token</strong> for ' + escapeHtml(repo) + '. ' +
         escapeHtml(readOnly
-          ? 'This is a read-only membership, so a token that can read the repository (Contents: Read) is enough. '
-          : 'The token needs Contents: Read and write on that repository. ') +
+          ? 'This is a read-only membership, so a GitHub token that can read the repository (Contents: Read) is enough. '
+          : 'The GitHub token needs Contents: Read and write on that repository. ') +
         escapeHtml('The Curator checks it with GitHub first and changes nothing unless GitHub accepts it. ' +
           'You stay a member under the same identity' + (isAdmin ? ', and your admin code stays as it is.' : '.')) +
       '</span>' +
       '<input type="password" class="sb-revoke-input" id="sb-token-input-' + escapeHtml(id) + '" ' +
         'data-sb-token-input="' + escapeHtml(id) + '" aria-label="New GitHub token" ' +
         'placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false"' + (busy ? ' disabled' : '') + '>' +
-      '<p class="sb-admin-hint">Create it on GitHub under Settings › Developer settings › Personal access tokens, then paste the whole token here.</p>' +
+      '<p class="sb-admin-hint">Create it on GitHub under Settings › Developer settings › Personal access tokens, then paste the whole GitHub token here.</p>' +
       (f.error
         ? '<p class="sb-token-check-verdict sb-token-check-rejected" role="alert">' + escapeHtml(f.error) + '</p>' +
           renderErrorDetail(f.detail, f.code)
@@ -2453,7 +2453,7 @@ function renderCohortBody(conn, card) {
 
   return (
         networkBody +
-        '<div class="sb-card-cohort-row sb-card-cohort-note">Which domains contribute is read-only here — changing it means re-entering your access token, which only the setup wizard asks for. Use <b>Leave this Shared Brain</b> at the bottom of this card, then re-join with a fresh invite, to change the selection.</div>' +
+        '<div class="sb-card-cohort-row sb-card-cohort-note">Which domains contribute is read-only here — changing it means re-entering your GitHub token, which only the setup wizard asks for. Use <b>Leave this Shared Brain</b> at the bottom of this card, then re-join with a fresh invite, to change the selection.</div>' +
         '<div class="sb-card-cohort-row sb-card-cohort-note">No automatic Combine schedule — it’s triggered manually, usually by the brain admin.</div>' +
         // NOT "coming soon" — this project has shipped enough dated
         // promises to know better, and the honest answer is more useful
@@ -3114,11 +3114,11 @@ function renderAdminToken(card, aff, busy, connId) {
           ' The new one is shown <strong>once</strong> and never again — have your password manager open before you continue.' +
         '</span>' +
         '<input type="password" class="sb-revoke-input" id="sb-rotate-token-' + escapeHtml(connId || '') + '" ' +
-          'placeholder="sbat_… (the current token)" autocomplete="off" spellcheck="false">' +
+          'placeholder="sbat_… (the current admin code)" autocomplete="off" spellcheck="false">' +
         '<p class="sb-admin-hint">Read the current code from your password manager. Rotation needs it, and a lost admin code can’t be reissued for this connection.</p>' +
         '<div class="sb-confirm-actions">' +
           '<button type="button" class="btn btn-primary btn-xs" data-sb-action="rotate-confirm"' + (busy ? ' disabled' : '') + '>' +
-            'Rotate token' +
+            'Rotate admin code' +
           '</button>' +
           '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="rotate-cancel">Cancel</button>' +
         '</div>' +
@@ -3166,8 +3166,8 @@ function renderInvite(conn, card, busy) {
       '<div class="sb-admin-row-text">' +
         '<div class="sb-admin-row-title">Invite code</div>' +
         '<p class="sb-admin-hint">Share this with anyone joining the brain — it carries the repository, branch and ' +
-        'data-handling terms, and no credentials. It never expires and it is the same token everyone else already ' +
-        'has, so re-showing it is safe. They still need a GitHub collaborator invitation and their own access token.</p>' +
+        'data-handling terms, and no credentials. It never expires and it is the same code everyone else already ' +
+        'has, so re-showing it is safe. They still need a GitHub collaborator invitation and their own GitHub token.</p>' +
       '</div>' +
       (card.inviteOpen
         ? '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="invite-hide">Hide</button>'
@@ -3188,9 +3188,9 @@ function renderInvite(conn, card, busy) {
         '<div style="margin-top:10px;display:flex;flex-direction:column;gap:9px">' +
           (aff.cautionTerms
             ? '<div class="sb-token-warn">' + icon('alertTriangle', 13) +
-              '<span>This connection was set up before the data-handling choice was recorded, so the token above ' +
+              '<span>This connection was set up before the data-handling choice was recorded, so the invite code above ' +
               'uses the default <strong>contributor retains copyright</strong> terms. If this brain actually runs on ' +
-              'the organisational (IP transfer) terms, share your originally issued token instead — this one would ' +
+              'the organisational (IP transfer) terms, share your originally issued code instead — this one would ' +
               'show a joining member the wrong consent text.</span></div>'
             : '') +
           '<code class="sb-token-value mono">' + escapeHtml(card.inviteToken) + '</code>' +
@@ -3476,12 +3476,12 @@ function copyShownAdminToken(token, connId) {
       navigator.clipboard.writeText(value).then(
         () => copiedToast(token, card, 'copy-admin-token', 'Admin code copied',
           'It is still shown below until you press Hide.'),
-        () => done('Could not copy automatically — select the token below and copy it by hand.', true)
+        () => done('Could not copy automatically — select the code below and copy it by hand.', true)
       );
       return;
     }
   } catch { /* fall through to the manual message */ }
-  done('Could not copy automatically — select the token below and copy it by hand.', true);
+  done('Could not copy automatically — select the code below and copy it by hand.', true);
 }
 
 // Deliberately does NOT take card.acting: this reads the collective's
@@ -3548,7 +3548,7 @@ async function onReplaceSharedBrainToken(token, connId) {
   if (input) input.value = '';
   if (!pat) {
     card.tokenForm = { ...card.tokenForm, open: true, focusPending: true,
-      error: 'Paste the new token from GitHub first. Nothing was changed.', detail: null, code: null };
+      error: 'Paste the new GitHub token from GitHub first. Nothing was changed.', detail: null, code: null };
     render(token);
     return;
   }
@@ -3572,16 +3572,16 @@ async function onReplaceSharedBrainToken(token, connId) {
   if (res && res.ok && data && data.replaced === true) {
     card.tokenForm = freshTokenForm();
     card.tokenCheck = null;
-    card.message = 'Token replaced. This Shared Brain uses the new token from now on; nothing else changed.';
+    card.message = 'GitHub token replaced. This Shared Brain uses the new GitHub token from now on; nothing else changed.';
     card.error = false;
     if (isCurrentMount(token)) render(token);
     return;
   }
   const u = res
-    ? userMessageFrom(data, { status: res.status, fallback: 'The new token could not be saved. Nothing was changed.' })
+    ? userMessageFrom(data, { status: res.status, fallback: 'The new GitHub token could not be saved. Nothing was changed.' })
     : data;
   card.tokenForm = { ...card.tokenForm, open: true, submitting: false, focusPending: true,
-    error: u.error || 'The new token could not be saved. Nothing was changed.', detail: u.detail || null, code: u.code || null };
+    error: u.error || 'The new GitHub token could not be saved. Nothing was changed.', detail: u.detail || null, code: u.code || null };
   if (isCurrentMount(token)) render(token);
 }
 
@@ -4826,7 +4826,7 @@ function teamBrainModel(conn) {
   const verdict = card.tokenCheck;
   if (verdict && (verdict.kind === 'rejected' || verdict.kind === 'unreachable')) {
     notices.push(notice({ tone: verdict.kind === 'rejected' ? 'error' : 'attention',
-      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored token.' : 'The token check could not run.',
+      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored GitHub token.' : 'The GitHub token check could not run.',
       line: groupWords(verdict.message) }) + renderErrorDetail(verdict.detail, verdict.code));
   }
 

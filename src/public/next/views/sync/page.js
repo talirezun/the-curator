@@ -254,11 +254,11 @@ export function changesPanel(m) {
 export function connectionPanel(m) {
   const off = m.busy ? { 'aria-disabled': 'true' } : {};
   const rows = [
-    row({ id: 'repo', title: 'Repository', meta: m.repo + ' · branch main', action: { label: 'Replace token…', attrs: { 'data-syn-act': 'token-open', ...off } } }),
+    row({ id: 'repo', title: 'Repository', meta: m.repo + ' · branch main', action: { label: 'Replace GitHub token…', attrs: { 'data-syn-act': 'token-open', ...off } } }),
     row({ id: 'folder', title: 'Folder this backup is bound to', meta: m.folder
       ? m.folder + ' · the folder cannot change while connected'
       : 'Not recorded yet — the next backup records it' }),
-    row({ id: 'token', title: 'Token', meta: TOKEN_FACT }),
+    row({ id: 'token', title: 'GitHub token', meta: TOKEN_FACT }),
     row({ id: 'disconnect', title: 'Disconnect this repository…', meta: 'Your files stay exactly as they are; only the Backup connection is removed.', action: { label: 'Disconnect…', attrs: { 'data-syn-act': 'disconnect-open', ...off } } }),
   ].join('');
   return '<section class="syn-panel"' + panelAttrs('connection', m.active) + '>'
@@ -270,7 +270,7 @@ export function connectionPanel(m) {
 /** "···" menu options (shared/listbox.js action rows). */
 export function syncMenuOptions({ busy } = {}) {
   return [
-    { value: 'token', label: 'Replace token…', action: true, disabled: !!busy },
+    { value: 'token', label: 'Replace GitHub token…', action: true, disabled: !!busy },
     { value: 'disconnect', label: 'Disconnect…', action: true, disabled: !!busy },
   ];
 }
@@ -438,9 +438,9 @@ export function connectionDrawerBody(facts, busy, revealWord, auto) {
     }) : '')
     // Cold gate 3: an action, not a state — no ✓ beside it.
     + drawerGroup({
-      label: 'Token',
-      rows: [{ icon: 'key', title: 'Replace the token', sub: 'when GitHub says it expired, or to use a new one',
-        action: { kind: 'secondary', label: 'Replace token…', attrs: { 'data-syn-act': 'token-open', ...(busy ? { 'aria-disabled': 'true' } : {}) } } }],
+      label: 'GitHub token',
+      rows: [{ icon: 'key', title: 'Replace the GitHub token', sub: 'when GitHub says it expired, or to use a new one',
+        action: { kind: 'secondary', label: 'Replace GitHub token…', attrs: { 'data-syn-act': 'token-open', ...(busy ? { 'aria-disabled': 'true' } : {}) } } }],
     })
     // G4: how to roll a backup back is the ⓘ's (backup.page), never prose here.
     + drawerNote('The Curator can’t undo a backup.', infoTip({ id: 'syn-undo-info', key: 'backup.page' }));

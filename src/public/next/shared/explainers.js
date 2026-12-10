@@ -242,12 +242,12 @@ const E = {
   },
 
   'context.read-with': {
-    label: 'How to create a read-only token',
-    title: 'A read-only token',
+    label: 'How to create a GitHub read-only token',
+    title: 'A GitHub read-only token',
     lead: 'A GitHub token that can only read the repositories you pick. You create it once.',
     visual: {
       type: 'steps',
-      caption: 'Create the token on GitHub',
+      caption: 'Create the GitHub token on GitHub',
       steps: [
         'GitHub → Settings → Developer settings → Fine-grained tokens',
         'Repository access: Only select repositories',
@@ -957,7 +957,7 @@ const E = {
     lead: 'A GitHub token that can only read the repositories you pick, so Documents can mirror them.',
     visual: {
       type: 'steps',
-      caption: 'Create the token on GitHub',
+      caption: 'Create the GitHub token on GitHub',
       steps: [
         'GitHub → Settings → Developer settings → Fine-grained tokens',
         'Repository access: Only select repositories',
@@ -1052,9 +1052,9 @@ const E = {
 
   // Each connection's Access token row — `sb-sec-token-info-<id>`.
   'shared.token-check': {
-    label: 'Why check the token',
-    title: 'Access token',
-    lead: 'The **Access token** is the GitHub token you pasted when you joined. **Check now** tests it.',
+    label: 'Why check the GitHub token',
+    title: 'GitHub token',
+    lead: 'The **GitHub token** is the one you pasted when you joined. **Check now** tests it.',
     points: [
       { icon: 'clock', text: 'Fine-grained tokens expire on the date you chose.' },
       { icon: 'search', text: 'The check reads the team’s records; it uses no AI.' },
@@ -1077,7 +1077,7 @@ const E = {
 
   // Wizard step 3 — `sbw-pat-info`.
   'shared.wizard-token': {
-    label: 'What this token is',
+    label: 'What this GitHub token is',
     title: 'Your GitHub token',
     lead: 'A GitHub token is a password-like key that lets The Curator read and write the team’s repository.',
     points: [
@@ -1275,7 +1275,7 @@ export const SCREEN_WORDS = [
   'Software update', 'Appearance', 'Text size', 'Menu bar', 'System check',
   'Connect your agent harnesses', 'Default domain for MCP writes', 'Tool map', 'Across projects',
   'Maximum candidate pairs per scan', 'Vault folder', 'GitHub read-only token', 'Choose folder', 'Test',
-  'Access token', 'Check now', 'Sync', 'Back up now',
+  'GitHub token', 'Check now', 'Sync', 'Back up now',
   // v3.76.0 — Settings › Trash.
   'Restore',
   // v3.77.0 — Context step 5 and MCP bridge block 5.

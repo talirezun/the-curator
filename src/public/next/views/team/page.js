@@ -453,7 +453,7 @@ export function connectionDrawer(m) {
     '<span class="tb-row-text"><span class="tb-row-title">Your GitHub token</span><span class="tb-row-line">' + esc(m.tokenLine || '') + '</span></span>' +
     (m.tokenStateHtml ? '<span class="tb-row-state">' + m.tokenStateHtml + '</span>' : '') +
     (m.github ? '<span class="tb-row-act">' + button({ kind: 'secondary', size: 'sm', label: m.checking ? 'Checking…' : 'Check now', attrs: { 'data-tb-act': 'token-check', ...(m.checking ? { 'aria-disabled': 'true' } : {}) } }) +
-      button({ kind: 'secondary', size: 'sm', label: 'Replace token', asks: true, attrs: { 'data-tb-act': 'token-replace' } }) + '</span>' : '') + '</div>';
+      button({ kind: 'secondary', size: 'sm', label: 'Replace GitHub token', asks: true, attrs: { 'data-tb-act': 'token-replace' } }) + '</span>' : '') + '</div>';
   const leaves = '<p class="tb-quiet">' + esc(m.leavesLine || '') + '</p>';
   const facts = '<dl class="tb-facts tb-facts-1">' +
     '<div class="tb-fact"><dt>Repository</dt><dd class="tb-mono">' + esc(f.repo || '—') + '</dd></div>' +

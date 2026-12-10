@@ -285,7 +285,7 @@ export function tokenRow(verdict, checking) {
         : verdict.kind === 'unknown' ? 'Checked: not conclusive yet'
           : verdict.kind === 'rejected' ? 'Checked: GitHub rejected it'
             : 'The check could not run';
-  return { title: 'Access token', meta: said + ' · ' + TOKEN_EXPIRY_WORDS, action: checking ? 'Checking…' : 'Check now' };
+  return { title: 'GitHub token', meta: said + ' · ' + TOKEN_EXPIRY_WORDS, action: checking ? 'Checking…' : 'Check now' };
 }
 
 export function leaveRow() {

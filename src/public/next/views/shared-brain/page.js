@@ -117,7 +117,7 @@ export function inviteHelperHtml(h, o) {
     ? noticeWithDetail({ tone: 'error', title: 'The invite code could not be made.', line: opts.inviteError }, opts.inviteDetailHtml)
     : '<p class="sbp-line">' + esc(h.inviteLine) + (h.notAdmin ? ' ' + esc(h.notAdmin) : '') + '</p>'
       + (opts.cautionHtml || '')
-      + (opts.inviteToken ? '<code class="sbp-code" aria-label="Invite token">' + esc(opts.inviteToken) + '</code>'
+      + (opts.inviteToken ? '<code class="sbp-code" aria-label="Invite code">' + esc(opts.inviteToken) + '</code>'
         : '<p class="sbp-quiet" aria-busy="true">Getting the invite code…</p>')
       + '<div class="sbp-acts">' + btn(opts.inviteLoading ? 'Getting the invite code…' : 'Copy invite code', { 'data-sb-act': 'invite-copy', 'data-sb-key': opts.keyCopy || '', ...(opts.inviteLoading ? { 'aria-disabled': 'true' } : {}) }, 'primary') + '</div>';
   return '<section class="sbp-frame sbp-invite" aria-label="Invite your group" id="sbp-invite-' + esc(opts.connId || '') + '">'
@@ -157,9 +157,9 @@ export function itemHtml(it) {
 /** The shown-once admin token — LOUD in BOTH modes, never behind Pro. */
 export function shownTokenHtml(t) {
   if (!t || !t.value) return '';
-  return '<section class="sbp-frame sbp-once" role="alert" aria-label="Your new admin token" data-never-pro>'
-    + notice({ tone: 'attention', title: 'Your new admin code — shown once', line: 'Store it in a password manager now. It authorises removing members from ' + (t.brain || 'this brain') + '; the old token stopped working. The Curator cannot show it again, and leaving this page discards it.' })
-    + '<code class="sbp-code" aria-label="Admin token">' + esc(t.value) + '</code>'
+  return '<section class="sbp-frame sbp-once" role="alert" aria-label="Your new admin code" data-never-pro>'
+    + notice({ tone: 'attention', title: 'Your new admin code — shown once', line: 'Store it in a password manager now. It authorises removing members from ' + (t.brain || 'this brain') + '; the old code stopped working. The Curator cannot show it again, and leaving this page discards it.' })
+    + '<code class="sbp-code" aria-label="Admin code">' + esc(t.value) + '</code>'
     + '<div class="sbp-acts">' + btn('Copy', { 'data-sb-action': 'token-copy', ...(t.keyCopy ? { 'data-sb-key': t.keyCopy } : {}) })
       + btn('I’ve stored it — hide', { 'data-sb-action': 'token-hide', ...(t.keyHide ? { 'data-sb-key': t.keyHide } : {}) }, 'primary') + '</div>'
   + '</section>';

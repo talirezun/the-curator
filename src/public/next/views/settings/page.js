@@ -183,7 +183,7 @@ export function ghTokenFailNotice(failed, repo) {
   if (!failed) return '';
   return notice({ tone: 'attention', title: 'Your saved GitHub token did not read that repository.',
     line: (repo ? 'The test of ' + repo + ' failed, so a project mirroring it cannot update. ' : '')
-      + 'Replace the token, or check that it can read the repository.' });
+      + 'Replace the GitHub token, or check that it can read the repository.' });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

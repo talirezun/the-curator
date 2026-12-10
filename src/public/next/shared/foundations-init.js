@@ -836,10 +836,10 @@ export function scanBlockedReason(choice) {
     // carries the same sentence as pressing the read-only token then.
     const sel = selectedTokenSource(c);
     if ((sel === null || sel === 'config') && c.hasReadToken === false) {
-      return 'No read-only token yet — add one in Settings, or read with GitHub token for Backup.';
+      return 'No GitHub read-only token yet — add one in Settings, or read with GitHub token for Backup.';
     }
     if (sel === 'sync' && c.hasSyncToken === false) {
-      return 'Backup is not connected, so there is no token to read with.';
+      return 'Backup is not connected, so there is no GitHub token to read with.';
     }
     return '';
   }
@@ -878,7 +878,7 @@ export function commitBlockedReason(choice) {
   // one that was never attempted.
   if (c.ownership === 'remote') {
     if (!String(c.remote || '').trim()) return 'Name the repository first.';
-    if (selectedTokenSource(c) === null) return 'Choose which token to read with.';
+    if (selectedTokenSource(c) === null) return 'Choose which GitHub token to read with.';
     if (!Array.isArray(c.candidates) || !c.candidates.length) return 'Find the documents first.';
     if (!pickedFiles(c).length) return 'Tick at least one document.';
     return '';
@@ -1189,8 +1189,8 @@ function remoteArm(id, choice, busy, hostOpts) {
     '</div>' +
     (info && typeof info.panel === 'string' ? info.panel : '') +
     '<div class="fnd-init-tokens" role="radiogroup"' +
-      ' aria-label="Which stored token to read the repository with">' +
-      tokenOpt('config', 'Read-only token', '— Settings › Knowledge folder', configState,
+      ' aria-label="Which stored GitHub token to read the repository with">' +
+      tokenOpt('config', 'GitHub read-only token', '— Settings › Knowledge folder', configState,
         '', false, door) +
       tokenOpt('sync', 'GitHub token for Backup', '— the one that backs up your knowledge folder',
         choice.hasSyncToken === false ? 'not connected'
@@ -1206,9 +1206,9 @@ function remoteArm(id, choice, busy, hostOpts) {
     // create form) keeps the sentence, so no host loses it.
     // v3.65.3: "Add a read-only token in Settings." only when NONE is saved —
     // said to somebody whose token is saved, it is a false instruction.
-    (info ? '' : '<p class="fnd-init-note"><span>The token is never typed here — this chooses which '
+    (info ? '' : '<p class="fnd-init-note"><span>The GitHub token is never typed here — this chooses which '
       + 'stored one to read with.' + (choice.hasReadToken === false
-        ? ' Add a read-only token in Settings.' : '') + '</span></p>');
+        ? ' Add a GitHub read-only token in Settings.' : '') + '</span></p>');
 
   const fields =
     '<div class="fnd-init-remote-fields">' +
@@ -1950,15 +1950,15 @@ export async function scanRemote(opts, fetchImpl) {
  */
 export function remoteRefusalText(code, opts) {
   const where = (opts && opts.tokenSource === 'sync')
-    ? 'GitHub token for Backup' : 'the read-only token in Settings';
+    ? 'GitHub token for Backup' : 'the GitHub read-only token in Settings';
   switch (code) {
     case 'no-token':
-      return 'There is no token to read with — ' + where + ' is not set.';
+      return 'There is no GitHub token to read with — ' + where + ' is not set.';
     case 'unauthorised':
       return where.charAt(0).toUpperCase() + where.slice(1)
         + ' was refused by GitHub. It may have expired, or it may not reach this repository.';
     case 'rate-limited':
-      return 'GitHub is rate-limiting this token. Try again in a few minutes.';
+      return 'GitHub is rate-limiting this GitHub token. Try again in a few minutes.';
     case 'remote-not-found':
       return 'GitHub has no such repository, branch or folder — or ' + where
         + ' cannot see it.';
@@ -1971,7 +1971,7 @@ export function remoteRefusalText(code, opts) {
     case 'invalid-remote':
       return 'That is not a repository this can read. Use owner/repo, or the repository’s URL.';
     case 'invalid-token-source':
-      return 'That is not a token this app stores.';
+      return 'That is not a GitHub token this app stores.';
     case 'remote-unreachable':
       return 'GitHub could not be reached from this computer.';
     case 'remote-http':

@@ -1189,14 +1189,14 @@ function renderUnconfigured() {
   return (
     '<div class="sync-setup-card">' +
       '<div class="sync-setup-title">Connect a GitHub repository</div>' +
-      '<p class="settings-hint-text">Paste an empty private repo and a token with Contents: Read and write access. ' +
+      '<p class="settings-hint-text">Paste an empty private repo and a GitHub token with Contents: Read and write access. ' +
       '“Send this computer’s folder” sends it up first; “Start from GitHub’s copy” starts from what’s already in the repo.</p>' +
       '<div class="sync-setup-field">' +
         '<span class="sync-setup-label">Repository URL</span>' +
         '<input type="text" class="mono sync-setup-input" id="setup-repo-url" placeholder="https://github.com/you/your-wiki" value="' + escapeHtml(f.repoUrl) + '">' +
       '</div>' +
       '<div class="sync-setup-field">' +
-        '<span class="sync-setup-label">Personal access token</span>' +
+        '<span class="sync-setup-label">GitHub token</span>' +
         // L2 fix (re-audit finding): no `value="..."` attribute here — a
         // GitHub PAT serialized into markup is readable in DevTools'
         // Elements panel and in any copied outerHTML, which a live
@@ -1780,11 +1780,11 @@ function renderTokenPanel(s, disabled) {
   return (
     '<div class="sync-decision sync-decision-info syn-alert" id="sync-token-panel" data-never-pro>' +
       '<div class="sync-decision-title">Replace the GitHub token</div>' +
-      '<p class="sync-decision-body">Paste a new token for ' + escapeHtml(s.repoUrl || 'this repository') +
+      '<p class="sync-decision-body">Paste a new GitHub token for ' + escapeHtml(s.repoUrl || 'this repository') +
       ' with Contents: Read and write. The Curator checks it with GitHub first and changes nothing unless ' +
       'GitHub accepts it. Your backup history stays as it is.</p>' +
       '<div class="sync-setup-field">' +
-        '<label class="sync-setup-label" for="sync-token-input">New personal access token</label>' +
+        '<label class="sync-setup-label" for="sync-token-input">New GitHub token</label>' +
         '<input type="password" class="sync-setup-input" id="sync-token-input" autocomplete="off" spellcheck="false" placeholder="ghp_… or a fine-grained token"' + (busy ? ' disabled' : '') + '>' +
       '</div>' +
       (f.error ? syncErrorHtml(f.error, f.detail, '', f.code) : '') +
@@ -2181,7 +2181,7 @@ async function onReplaceToken(token) {
   state.tokenForm.token = '';
   if (input) input.value = '';
   if (!pat) {
-    state.tokenForm.error = 'Paste the new token from GitHub first. Nothing was changed.';
+    state.tokenForm.error = 'Paste the new GitHub token from GitHub first. Nothing was changed.';
     state.tokenForm.detail = null;
     state.tokenForm.code = null;
     state.tokenForm.focusPending = true;
@@ -2217,7 +2217,7 @@ async function onReplaceToken(token) {
     state.actionError = null;
     state.actionErrorDetail = null;
     state.actionErrorCode = null;
-    state.actionMessage = 'Token replaced. Backup uses the new GitHub token from now on.';
+    state.actionMessage = 'GitHub token replaced. Backup uses the new GitHub token from now on.';
     await Promise.all([loadStatus(token), loadBackup(token)]);
     if (!isCurrentMount(token)) return;
     render(token);
@@ -2232,8 +2232,8 @@ async function onReplaceToken(token) {
   state.tokenForm.open = true;
   state.tokenForm.focusPending = true;
   state.tokenForm.error = res
-    ? ((data && data.error) || 'The new token could not be saved. Nothing was changed.')
-    : 'The Curator could not be reached, so the token was not changed. Try again.';
+    ? ((data && data.error) || 'The new GitHub token could not be saved. Nothing was changed.')
+    : 'The Curator could not be reached, so the GitHub token was not changed. Try again.';
   state.tokenForm.detail = (data && typeof data.detail === 'string' && data.detail) || null;
   state.tokenForm.code = (data && typeof data.code === 'string' && data.code) || null;
   render(token);
@@ -2350,7 +2350,7 @@ async function onConnect(token) {
   state.setupForm.repoUrl = repoUrl;
   state.setupForm.token = pat;
   if (!repoUrl.trim() || !pat.trim()) {
-    state.setupForm.error = 'Both the repository URL and a token are required.';
+    state.setupForm.error = 'Both the repository URL and a GitHub token are required.';
     state.setupForm.errorDetail = null;  // not an earlier failure's support line
     state.setupForm.errorCode = null;
     render(token);

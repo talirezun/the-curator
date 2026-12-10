@@ -409,7 +409,7 @@ export function backupNeedTitle(n) {
 export const BACKUP_NEED_TITLES = Object.freeze({
   'never-backed-up': 'This computer has never backed up',
   'last-run-failed': 'The last backup failed',
-  'token-refused': 'GitHub refused the backup’s token',
+  'token-refused': 'GitHub refused the saved GitHub token for Backup',
   'merge-stopped': 'A backup stopped part-way',
   'secret-in-repo': 'A secret is in your backup',
   'nested-repo': 'A folder with its own git history isn’t backed up',

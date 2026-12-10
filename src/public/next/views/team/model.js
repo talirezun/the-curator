@@ -503,8 +503,8 @@ export function tokenMark(t, o = {}) {
   const v = t && typeof t === 'object' ? t.verdict : null;
   const at = t && typeof t.checked_at === 'string' && ms(t.checked_at) !== null ? t.checked_at : null;
   const now = num(o.now) !== null ? o.now : Date.now();
-  if (v === 'works') return { kind: 'ready', text: 'Token works', checkedAt: at, checked: at ? fmtAge(at, now) : null };
-  if (v === 'rejected') return { kind: 'error', text: 'Token rejected', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'works') return { kind: 'ready', text: 'GitHub token works', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'rejected') return { kind: 'error', text: 'GitHub token rejected', checkedAt: at, checked: at ? fmtAge(at, now) : null };
   // v4.11.2 (A6, owner option b): GitHub lets the token read but not send.
   if (v === 'read-only') return { kind: 'error', text: 'Can’t send · read only', checkedAt: at, checked: at ? fmtAge(at, now) : null };
   if (v === 'inconclusive') return { kind: 'unknown', text: 'Can’t tell yet', checkedAt: at, checked: at ? fmtAge(at, now) : null };

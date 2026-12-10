@@ -313,8 +313,8 @@ const STEP_PANELS = {
 // invite token and step 3 is the contributor's OWN credential. The two are
 // one word apart in the labels and are told apart by the headings.
 const STEP_LABELS = {
-  join:   ['Token', 'Access', 'Your token', 'Domains', 'Save'],
-  create: ['Setup', 'Your token', 'Invite', 'Domains', 'Save'],
+  join:   ['GitHub token', 'Access', 'Your GitHub token', 'Domains', 'Save'],
+  create: ['Setup', 'Your GitHub token', 'Invite', 'Domains', 'Save'],
 };
 
 const STEP_TOTAL = 5;
@@ -460,8 +460,8 @@ function resourceOwnerSentence(meta, wrap) {
  *  together; the value lives in GitHub's fine-grained token form. */
 /** The "Your token" step's two cases (v4.5.1, Amendment 2) — one source for
  *  the wizard, its suite and the docs' wording. */
-const PAT_KIND_LEAD = 'Which kind of token you need depends on who owns the repository. ' +
-  'Follow the case that fits, then paste the token below.';
+const PAT_KIND_LEAD = 'Which kind of GitHub token you need depends on who owns the repository. ' +
+  'Follow the case that fits, then paste the GitHub token below.';
 const PAT_CASE_FINE_TITLE = 'The repository belongs to an organization you are a member of, or to you: a fine-grained token';
 const PAT_CASE_CLASSIC_TITLE = 'You were added as a collaborator on someone’s personal repository, or as an outside collaborator on an organization’s repository: a classic token';
 const PAT_CLASSIC_BREADTH = 'A classic token cannot be limited to one repository: it can read and write every private repository your account can reach. ' +
@@ -504,13 +504,13 @@ const PAT_REFUSAL = {
   // error, and a red box for it would train people to ignore the red box.
   typing: {
     empty: null,
-    short: ['checking', 'Token looks too short — keep pasting.'],
+    short: ['checking', 'GitHub token looks too short — keep pasting.'],
     'no-meta': ['error', 'Lost the invite details — go back to step 1.'],
   },
   // A deliberate press must always answer, including for an empty field.
   button: {
-    empty: ['error', 'Paste your token into the field first, then press Check token.'],
-    short: ['error', 'That is too short to be a GitHub token — paste the whole thing, then press Check token.'],
+    empty: ['error', 'Paste your GitHub token into the field first, then press Check GitHub token.'],
+    short: ['error', 'That is too short to be a GitHub token — paste the whole thing, then press Check GitHub token.'],
     'no-meta': ['error', 'Lost the invite details — go back to step 1.'],
   },
 };
@@ -521,7 +521,7 @@ const PAT_REFUSAL = {
  *  shape this repo keeps recording. */
 function patVerdict(j, meta, mode) {
   if (!j || typeof j !== 'object') {
-    return { kind: 'error', message: 'GitHub’s answer could not be read. Press Check token to try again.' };
+    return { kind: 'error', message: 'GitHub’s answer could not be read. Press Check GitHub token to try again.' };
   }
   // v4.1.2 (audit B6): in CREATE mode the person at this step IS the admin,
   // so the contributor's words ("ask the admin", "continue as a read-only
@@ -531,16 +531,16 @@ function patVerdict(j, meta, mode) {
   if (forAdmin && j.valid === false && j.code === 'sharedbrain-pat-no-access') {
     return {
       kind: 'error',
-      message: 'Repository not found, or your token cannot open it. Check the repository you typed in the ' +
-        'first step (owner/name, exactly as on GitHub), and that the token’s Resource owner is the account or ' +
-        'organisation that owns it. Then press Check token again.',
+      message: 'Repository not found, or your GitHub token cannot open it. Check the repository you typed in the ' +
+        'first step (owner/name, exactly as on GitHub), and that the GitHub token’s Resource owner is the account or ' +
+        'organisation that owns it. Then press Check GitHub token again.',
     };
   }
   if (forAdmin && j.valid && !j.hasWriteAccess) {
     return {
       kind: 'error',
-      message: 'Token works but is read-only. As the admin you need write access: synthesis and revoke write ' +
-        'to the repository. Re-create the token with Contents: Read AND write, then re-paste.',
+      message: 'GitHub token works but is read-only. As the admin you need write access: synthesis and revoke write ' +
+        'to the repository. Re-create the GitHub token with Contents: Read AND write, then re-paste.',
     };
   }
   if (!j.valid) {
@@ -549,20 +549,20 @@ function patVerdict(j, meta, mode) {
     // translated) keeps it as the support line under the sentence.
     const support = supportLineText(j.detail, j.code);
     return support
-      ? { kind: 'error', message: j.error || 'Token rejected by GitHub.', support }
-      : { kind: 'error', message: j.error || 'Token rejected by GitHub.' };
+      ? { kind: 'error', message: j.error || 'GitHub token rejected by GitHub.', support }
+      : { kind: 'error', message: j.error || 'GitHub token rejected by GitHub.' };
   }
   if (!j.hasWriteAccess) {
     return {
       kind: 'warn',
-      message: 'Token works but is read-only. You can continue as a read-only member — ' +
+      message: 'GitHub token works but is read-only. You can continue as a read-only member — ' +
         'you’ll be able to get updates from the shared wiki, but not send contributions. ' +
-        'To contribute, re-create the token with Contents: Read AND write, then re-paste.',
+        'To contribute, re-create the GitHub token with Contents: Read AND write, then re-paste.',
     };
   }
   return {
     kind: 'ok',
-    message: 'Token verified. Authenticated against ' +
+    message: 'GitHub token verified. Authenticated against ' +
       (j.repoFullName || (meta && meta.repo) || 'the repository') + '.',
   };
 }
@@ -582,7 +582,7 @@ function patVerdictAccepts(verdict) {
  *  step 3 never accuses the user of losing something. */
 const INVITE_EDIT_RESET_NOTICE =
   'You changed the invite code, so the GitHub token below was cleared — it had been checked against the ' +
-  'previous repository, and that answer says nothing about this one. Paste it again and press Check token.';
+  'previous repository, and that answer says nothing about this one. Paste it again and press Check GitHub token.';
 
 function inviteEditResetNotice(hadPat) {
   return hadPat ? INVITE_EDIT_RESET_NOTICE : null;
@@ -603,7 +603,7 @@ function plainInviteError(serverError) {
   if (/supports up to v/i.test(raw)) {
     // v4.1.2 (audit B9): the server's sentence already ends "Update The
     // Curator.", so appending ours said it twice.
-    return raw.replace(/\s*Update The Curator\.?\s*$/i, '') + ' Update The Curator (Settings → Updates), then paste the token again.';
+    return raw.replace(/\s*Update The Curator\.?\s*$/i, '') + ' Update The Curator (Settings → Updates), then paste the GitHub token again.';
   }
   return plainError(raw);
 }
@@ -1468,7 +1468,7 @@ function panelStep3() {
   const tokenWhy = explainerMark('sbw-pat-info', 'shared.wizard-token');
   return (
     '<div id="sbw-panel-step-3" class="sbw-panel sbw-hidden">' +
-      '<h3>Create your GitHub access token</h3>' +
+      '<h3>Create your GitHub token</h3>' +
       '<p class="sbw-hint">' + escapeHtml(PAT_KIND_LEAD) + ' ' + tokenWhy.btn + '</p>' +
       tokenWhy.panel +
       // TWO CASES, BOTH ON SCREEN (v4.5.1, Amendment 2). GitHub documents
@@ -1503,19 +1503,19 @@ function panelStep3() {
       '<a id="sbw-pat-classic-link" href="https://github.com/settings/tokens/new?scopes=repo" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn sbw-link-btn-wide">Open GitHub: classic token →</a>' +
       '<p class="sbw-hint sbw-pat-source">' + escapeHtml(PAT_KIND_SOURCE) + '</p>' +
       '<div class="sbw-field" style="margin-top:16px">' +
-        '<label class="sbw-label" for="sbw-pat-input">Paste your token here</label>' +
+        '<label class="sbw-label" for="sbw-pat-input">Paste your GitHub token here</label>' +
         '<div class="sbw-input-row">' +
           '<input type="password" id="sbw-pat-input" class="sbw-input mono" placeholder="github_pat_… or ghp_…" autocomplete="off" spellcheck="false">' +
           // A WORD, not a bare glyph (D14): "Show"/"Hide" says what a press
           // does, and aria-pressed says which state it is in. The title and
           // accessible name are kept verbatim — the name CONTAINS the visible
           // word (WCAG 2.5.3), and test-next-header-adoption pins the pair.
-          '<button type="button" class="btn btn-ghost sbw-toggle-vis" data-target="sbw-pat-input" title="Show/hide" aria-label="Show or hide the token" aria-pressed="false">Show</button>' +
+          '<button type="button" class="btn btn-ghost sbw-toggle-vis" data-target="sbw-pat-input" title="Show/hide" aria-label="Show or hide the GitHub token" aria-pressed="false">Show</button>' +
           // A CHECK THE USER CAN ASK FOR. The debounced check behind the
           // field is silent about itself: paste something wrong and the
           // only signal is a grey Continue. This button issues the same
           // request and answers in the same place.
-          '<button type="button" class="btn btn-secondary" id="sbw-pat-check">Check token</button>' +
+          '<button type="button" class="btn btn-secondary" id="sbw-pat-check">Check GitHub token</button>' +
         '</div>' +
         '<div id="sbw-pat-validation" class="sbw-status sbw-hidden" aria-live="polite"></div>' +
       '</div>' +
@@ -1589,7 +1589,7 @@ function panelStep5() {
           '<li>Only pages from the domains you selected above will be pushed to the Shared Brain.</li>' +
           '<li></li>' + // populated by refreshConsentTextForMode()
           '<li>You can disconnect anytime — your local wiki is unaffected.</li>' +
-          '<li>Your access token is stored locally on this computer only. We never transmit it except to GitHub on your behalf.</li>' +
+          '<li>Your GitHub token is stored locally on this computer only. We never transmit it except to GitHub on your behalf.</li>' +
         '</ul>' +
         // THE CONSENT GATE. This is the control by which a user agrees to
         // contribute their own knowledge to a Shared Brain, and until this
@@ -1750,7 +1750,7 @@ function bindStep1() {
         nextBtn.disabled = false;
       } catch (err) {
         if (mySeq !== state.step1Seq || !isFresh(myGen)) return;
-        setErrorText(statusEl, 'Could not read that token. ', err);
+        setErrorText(statusEl, 'Could not read that GitHub token. ', err);
         statusEl.className = 'sbw-status sbw-status-error';
         statusEl.classList.remove('sbw-hidden');
       }
@@ -1902,7 +1902,7 @@ function bindStep3() {
       return;
     }
 
-    setValidation('checking', 'Checking your token against GitHub…');
+    setValidation('checking', 'Checking your GitHub token against GitHub…');
     try {
       const r = await fetch(req.url, {
         method: req.method,
@@ -1927,7 +1927,7 @@ function bindStep3() {
       if (mySeq !== state.patSeq || !isFresh(myGen)) return;
       clearVerdict();
       const u = userMessageFrom(err);
-      setValidation('error', 'Could not check your token. ' + u.error, supportLineText(u.detail, u.code));
+      setValidation('error', 'Could not check your GitHub token. ' + u.error, supportLineText(u.detail, u.code));
     }
   }
 
