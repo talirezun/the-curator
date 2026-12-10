@@ -539,8 +539,8 @@ const TITLE_ALLOW = {
   // PHASE 2: the mirror explanation is a kit notice on the Now tab, composed
   // in views/projects/model.js nowNotices — still a rendered note, never a tooltip.
   ok('memory.js: the shared-mirror explanation is a rendered note, not a tooltip',
-    /read-only Shared Brain read-only copy/.test(readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'model.js'), 'utf8'))
-    && !/title="A read-only Shared Brain read-only copy/.test(RAW['memory.js']));
+    /read-only copy of a Shared Brain/.test(readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'model.js'), 'utf8'))
+    && !/title="A read-only copy of a Shared Brain/.test(RAW['memory.js']));
   // v3.71.0: the caution left step ②'s ⓘ for the guide's Memory section (the
   // Memory explainer's card opens it); the page names the machine per row. It
   // is still never a tooltip.

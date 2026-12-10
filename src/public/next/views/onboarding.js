@@ -277,7 +277,7 @@ const DOORS = [
     id: 'knowledge',
     view: 'domains',
     title: 'Build your wiki',
-    body: 'Read sources, get a wiki. Adding a source and Ask need an API key.',
+    body: 'Read sources, get a wiki. Adding sources and Ask need an API key.',
   },
   {
     id: 'agent',
@@ -298,7 +298,7 @@ const STEP_COPY = {
   // that need it instead of with the exemption.
   'api-key': {
     title: 'Add an API key',
-    todo: 'Needed for adding a source and Ask. Projects and the MCP server work without one.',
+    todo: 'Adding sources and Ask need one. Projects and the MCP server work without.',
     done: 'A key is saved, so The Curator can read and write.',
     action: 'Open Settings',
   },

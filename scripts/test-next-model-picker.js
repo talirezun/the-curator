@@ -3018,7 +3018,7 @@ function tagNamesIn(html) {
     'it names the provider that did not become active');
   okContains(skippedHtml, escapeHtml(ACTIVATION_SKIP_REASONS.no_build_model),
     'and gives the MEASURED reason verbatim from the reason table, not a paraphrase');
-  ok(/ingest/i.test(skippedHtml) && /health scan/i.test(skippedHtml) && /compile/i.test(skippedHtml),
+  ok(/adding sources/i.test(skippedHtml) && /health scan/i.test(skippedHtml) && /save to wiki/i.test(skippedHtml),
     'it names all three build-lane features that keep running on the provider marked Active');
 
   // AN UNKNOWN REASON CODE renders the FACT with no invented "because".
@@ -3914,7 +3914,7 @@ section('§30  THE OTHER LANE — the INACTIVE section disclaims it WITHOUT goin
       // its models are usable today.
       ok(/switch to/i.test(scope) && /take over/i.test(scope),
         `${prov} (active=${active}): says choosing one of these takes over the build job`);
-      ok(/available in <strong>chat<\/strong>/i.test(scope),
+      ok(/available in <strong>Ask<\/strong>/i.test(scope),
         `${prov} (active=${active}): says chat can still use it today`);
     }
   }
@@ -4974,8 +4974,8 @@ section('§39  A LOCALLY-QUALIFIED model states ONE lane — and it is the build
   // With no locally-qualified model present the original sentence is restored
   // BYTE-FOR-BYTE, so this change costs nothing on every other catalogue.
   okContains(ctrlHtml.slice(ctrlHtml.indexOf('model-lane-head-build'), ctrlHtml.indexOf('model-lane-head-chat')),
-    'Measured by The Curator against its real add-a-source prompt. Any of these can run ingest, ' +
-    'Health scans and Compile — the price and the limits beside each one are things we observed.',
+    'Measured by The Curator against its real add-a-source prompt. Any of these can run adding sources, ' +
+    'Health scans and Save to wiki — the price and the limits beside each one are things we observed.',
     'CONTROL: with no locally-qualified model the build-lane note is unchanged from before this fix');
 
   // ── A FAILED RECORD MUST NOT PROMOTE ANYTHING ─────────────────────────
@@ -5254,7 +5254,7 @@ section('§21  The collapsed row stands alone — reason and price unfolded, not
     ok(withLat.length >= 3, `corpus: ${withLat.length} shipping models DO carry latency — the omission above discriminates`);
     for (const m of withLat) {
       // v3.72.0 (truth audit Chat F4): the clause names the call it timed.
-      ok(/about \d+(m \d+)?s per ingest call in our testing/.test(summaryOf(renderModelOption(m, 1, ''))),
+      ok(/about \d+(m \d+)?s per call when adding a source, in our testing/.test(summaryOf(renderModelOption(m, 1, ''))),
         `${m.id}: a MEASURED model does show its call time, as an INGEST call`);
     }
   }

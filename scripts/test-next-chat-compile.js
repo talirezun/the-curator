@@ -1284,7 +1284,7 @@ section('9. Source-level guards — src/routes/compile.js contract (unchanged, v
   ok(/if \(!conversationId\) return res\.status\(400\)/.test(compileRoute), '400 for a missing conversationId');
   ok(/CONVERSATION_ID_RE\.test\(conversationId\)/.test(compileRoute), '400 for a non-UUID conversationId');
   ok(/if \(!domains\.includes\(domain\)\)/.test(compileRoute), '400 for an unknown domain');
-  ok(/isDomainReadonly\(domain\)/.test(compileRoute), '400 for a read-only Shared Brain read-only copy');
+  ok(/isDomainReadonly\(domain\)/.test(compileRoute), '400 for a read-only copy of a Shared Brain');
   ok(/isUpdateInProgress\(\)/.test(compileRoute), '409 while an app update is in progress');
 
   // The file-lock failure happens AFTER the SSE headers are already sent

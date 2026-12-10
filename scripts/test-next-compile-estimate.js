@@ -605,7 +605,7 @@ section('6. The route — a READ route, validating exactly what the POST validat
   ok(!/acquireFileLock\(/.test(estimateBlock), 'and does NOT take the domain file lock');
   ok(!/isUpdateInProgress\(/.test(estimateBlock), 'and is NOT refused while an update is in flight');
   ok(/CONVERSATION_ID_RE\.test\(conversationId\)/.test(estimateBlock), 'while it DOES share the POST\'s id regex');
-  ok(/isDomainReadonly\(domain\)/.test(estimateBlock), 'and DOES honour the read-only read-only copy rule');
+  ok(/isDomainReadonly\(domain\)/.test(estimateBlock), 'and DOES honour the read-only copy rule');
   ok(handlerSrc !== null, 'functionSource found a router.get form (keeps the scan honest about what it read)');
 }
 
@@ -1039,7 +1039,7 @@ section('10. v3.67.0 — the run line on the estimate, spent on the outcome (add
     writeFileSync(path.join(DOMAINS, 'shared-est-mirror', 'CLAUDE.md'), '---\nreadonly: true\n---\n# read-only copy\n');
     const mconv = seedConversation('shared-est-mirror', { turns: 1, chars: 200 });
     const m = await call({ domain: 'shared-est-mirror', conversationId: mconv.id });
-    eq(m.body.compilable, false, 'precondition: a read-only read-only copy is refused as a refusal, not an error');
+    eq(m.body.compilable, false, 'precondition: a read-only copy is refused as a refusal, not an error');
     eq(Object.keys(m.body).join(','),
       'ok,compilable,refusal,provider,model,conversation,domainContext,estimate,warnings,runsOn',
       'read-only copy: the pre-v3.67.0 keys in their order, plus runsOn last');

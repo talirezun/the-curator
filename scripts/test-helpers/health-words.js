@@ -19,7 +19,7 @@ export const DECK = [
   // The ⓘ's two points, cut to fit its standing limit (12 words, no "cost"): reported.
   'Check again finds broken links, unlinked pages and page list gaps.',
   'Comparing pages for duplicates uses your AI model.',
-  'Nothing changes until you press a button.', 'One merge can settle several pairs.', 'Try', 'User guide', 'Wiki Health', 'Opens in your browser',
+  'Nothing changes until you press a button.', 'One merge can settle several pairs.', 'Try', 'User guide', 'Wiki health', 'Opens in your browser',
   // Control row
   'Check again', 'Check this wiki', 'Could not check this wiki', 'Scanning…',
   // Clean
@@ -86,7 +86,7 @@ export const DECK = [
   // Lane 3
   'AI help', 'Uses your AI model. Each action shows its cost first.', 'each action shows its cost', 'Change model',
   'Runs on {name} · each action shows its cost · Change model', 'Runs on {name}', 'Last run: {name}', 'Last run: {name} · {x}', '{x}',
-  'Needs an AI provider key', 'Add one in AI model & keys', 'Needs an AI provider key · Add one in AI model & keys',
+  'Needs an API key', 'Add one in AI model & keys', 'Needs an API key · Add one in AI model & keys',
   'Compare pages for duplicates', 'Compare all {n}', 'Compare all {n} {x}', 'Compare all for', 'Compare all for {x}', 'Compare all {n} remaining pairs?', 'Compare all 1 remaining pair?', 'No pairs compared yet', 'Compare the next {n}', 'Compare the next {n} {x}', '{n} of {n} pairs compared',
   'Working out the cost…', 'Working out the cost… {n}%', 'Compare the next…', 'All {n} pairs compared', 'No two page names look alike', 'About {n} of {n} pairs compared',
   'Comparing {n} of {n}…', '{n} pairs could not be compared because the AI call failed. They will be tried again next time.',
@@ -109,7 +109,7 @@ export const DECK = [
   'An earlier fix on this domain is still running. Wait for it to finish before starting another.',
   // Footer and details
   'Scan details', 'open issues', 'entities', 'concepts', 'summaries', 'left as is', 'checked',
-  'This domain is a read-only Shared Brain mirror', 'Fixes here would be overwritten on the next Pull — fix issues in your personal contributing domain, then push from Sync.',
+  'This domain is a read-only copy of a Shared Brain', 'Repairs here would be overwritten on the next Get updates — repair issues in your own domain, then send from Team’s brain.',
   'Could not check this wiki: {msg}',
   // The review desk
   'Pair {n} of {n}', '{n} decided · {n} left', 'Previous', 'Next', 'Done',

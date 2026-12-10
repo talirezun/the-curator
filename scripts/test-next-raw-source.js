@@ -284,7 +284,7 @@ section('2. describeRawSource() — all four display states, from real response 
   const m = describeRawSource(RES_MISSING);
   eq(m && m.state, 'missing', 'STATE 2/4 missing: classified');
   ok(m && /isn’t on this computer/.test(m.text), 'missing copy says the file is not HERE');
-  ok(m && /aren’t synced/.test(m.text), 'missing copy names the REASON (raw/ is gitignored and never syncs) — this is the NORMAL case after a Sync pull, not corruption');
+  ok(m && /aren’t backed up/.test(m.text), 'missing copy names the REASON (raw/ is gitignored and never syncs) — this is the NORMAL case after a Sync pull, not corruption');
   ok(m && !/error|corrupt|damaged|broken|fail/i.test(m.text), 'missing copy contains no damage vocabulary');
   ok(m && m.text.includes('Quarterly Report (final).pdf'), 'missing names the file it is talking about');
 

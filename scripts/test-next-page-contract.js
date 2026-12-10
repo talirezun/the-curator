@@ -246,7 +246,7 @@ function renderDomainHealth(stateOver) {
     fmtInt: (n) => String(n), inFlightWriteSlugs: new Set(),
     fmtSize, fmtCount,   // kit v1: fmtKB/fmtInt write through shared/format.js
     renderBanner: () => '', gatedLoader: () => '', loadGate: null,
-    renderMirrorNote: () => renderStatus({ title: 'This domain is a read-only Shared Brain read-only copy', detail: 'Fixes here would be overwritten on the next Get updates — fix issues in your personal contributing domain, then send from Team’s brain.' }),
+    renderMirrorNote: () => renderStatus({ title: 'This domain is a read-only copy of a Shared Brain', detail: 'Fixes here would be overwritten on the next Get updates — fix issues in your personal contributing domain, then send from Team’s brain.' }),
     activeSemanticScan: () => (stateOver && stateOver.semanticScan) || null,
     compareAll: { reading: () => null, actions: (slug, next) => next, line: () => '', running: () => false, onClick: () => false, afterPaint() {}, sync() {}, noteQuote() {}, acknowledge() {}, forgetQuote() {} },
     renderMonitor, freshnessTier, formatAge, renderStatus, renderDescription, explainerMark, formatUsdHonest, formatUsdTypical, kitButton,
@@ -385,7 +385,7 @@ const PRESS_ARMS = [
   ['a walk left with pages no pair names', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: { ...SCAN, pairs: SCAN.pairs.map((p) => ({ ...p, status: 'merged' })), walkWaiting: 2 } }), ['Two pages may be the same', 'Review…']],
   ['pairs waiting, with the spelling row', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: SCAN }), ['Two pages may be the same', 'Review…', 'Spelling variants', '500 of 2,108 pairs compared', 'could not be compared']],
   ['no key', DOMAIN_HEALTH_CONTRACT, lane({ aiAvailable: false, aiRunsOn: { job: 'wiki-health', needsKey: true } }), ['Needs an API key', 'disabled aria-disabled="true"']],
-  ['a read-only read-only copy', DOMAIN_HEALTH_CONTRACT, lane({ readonlyArm: true }), ['read-only Shared Brain read-only copy']],
+  ['a read-only copy', DOMAIN_HEALTH_CONTRACT, lane({ readonlyArm: true }), ['read-only copy of a Shared Brain']],
   ['a page list with only rows whose page has gone', DOMAIN_HEALTH_CONTRACT, lane({ health: { ...FULL_REPORT, indexDrift: [{ missing: 0, stale: 4 }] } }), ['4 rows with no page']],
   ['a question with no busy word of its own', WITH_YES, lane({ busyKey: 'x', confirm: { ...FORGET, anchor: 'group:compare', busy: true } }), ['Saving…']],
   ['clean', DOMAIN_HEALTH_CONTRACT, { health: CLEAN_REPORT, expandedGroups: new Set(['scan']) }, ['Nothing to look at', '8 checks · no AI', 'pages fine', 'dm-rescan-btn', 'nothing to look at']],

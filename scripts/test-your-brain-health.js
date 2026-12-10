@@ -108,7 +108,7 @@ function world(opts) {
     drawerContent: DRAWER.drawerContent, drawerSection: DRAWER.drawerSection, drawerChecks: DRAWER.drawerChecks, drawerNote: DRAWER.drawerNote,
     escapeHtml: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     icon: () => '', buttonRingHtml: () => '<span class="ring"></span>', formatAge: () => '2 min ago',
-    renderMirrorNote: () => '<div class="tx-status">This domain is a read-only Shared Brain read-only copy</div>',
+    renderMirrorNote: () => '<div class="tx-status">This domain is a read-only copy of a Shared Brain</div>',
     renderErrorDetail: () => '',
     GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
     GIT_UNDO_WARN: 'WARN',
@@ -271,7 +271,7 @@ const RENDER = (o) => {
   ok(/All 40 pairs compared · none left Checked/.test(words(checked)) && !/semanticDupes/.test(checked), 'compared and none found: "✓ Checked", and no Compare button');
   // A mirror: the list, no fix buttons, the mirror note.
   const mirror = RENDER({ report: demoReport(), pairs: [PAIR], readonly: true }).html;
-  ok(/read-only Shared Brain read-only copy/.test(mirror), 'a read-only copy says so');
+  ok(/read-only copy of a Shared Brain/.test(mirror), 'a read-only copy says so');
   ok(!/id="dm-repair-all-btn"|dm-review-btn|yh-review-btn|data-action="(orphans|brokenLinks|indexPlan|semanticDupes)"/.test(mirror), 'a read-only copy draws the list with NO fix buttons');
   ok(!/btn-primary/.test(mirror), 'a read-only copy has no primary');
 }

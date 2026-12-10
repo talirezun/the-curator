@@ -230,7 +230,7 @@ const CTX = contextOverview();
   eq('...and six on a project', withClass(CTX, 'cur-ov-card').length, 6);
   eq('every figure on both carries a `.cur-ov-value`',
     withClass(DOM, 'cur-ov-value').length + '/' + withClass(CTX, 'cur-ov-value').length, '5/6');
-  ok(/class="cur-eyebrow">Not on GitHub</.test(DOM) && /class="cur-eyebrow">Documents</i.test(CTX),
+  ok(/class="cur-eyebrow">Not on GitHub</.test(DOM) && /class="cur-eyebrow">Foundations</i.test(CTX),
     'and every figure is captioned by the SAME `.cur-eyebrow` the kit uses everywhere');
 
   // THE EYEBROW AND ITS ⓘ — one pattern, one word, one component.

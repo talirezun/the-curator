@@ -305,7 +305,7 @@ section('§4  THE CONVERTED SITES — named, on top of the class guard');
     !s.includes('disabled title="Not available in this build"'));
 
   ok('domains: the RO badge’s meaning is in the row button’s accessible name',
-    d.includes('<span class="visually-hidden">Read-only Shared Brain read-only copy</span>') &&
+    d.includes('<span class="visually-hidden">Read-only copy of a Shared Brain</span>') &&
     !d.includes('dm-row-mirror" title='));
   ok('domains: the attention badge — an EMPTY span whose whole content was a tooltip — now names its count',
     /visually-hidden">' \+ count \+ \(count === 1 \? ' choice waits' : ' choices wait'\)/.test(d) &&

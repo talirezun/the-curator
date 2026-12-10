@@ -563,7 +563,7 @@ section('§7 — The composer\'s DOMAIN pill: the conversation\'s container');
   eq(opts.map((o) => o.value).join(), 'articles,projects,mirror', 'every domain is offered, in the install\'s order');
   ok(/^1,406 pages$/.test(opts[0].detail) && /^new conversation · 30 pages$/.test(opts[1].detail),
     '★ the current domain shows its pages; every other reads "new conversation" — it can never look like a filter over the thread');
-  ok(/read-only/.test(opts[2].detail), 'a Shared Brain read-only copy says it is read-only');
+  ok(/read-only/.test(opts[2].detail), 'a read-only copy of a Shared Brain says it is read-only');
   ok([3, 12, 1].every((slot, i) => opts[i].html.includes('cur-sb-dot ' + identitySlotClass(slot) + '"')),
     '★ each option carries its domain\'s identity dot — the RECORDED slot (v3.76.0), not its position');
   ok(/Domain: Articles\. This conversation is in Articles/.test(fixed.ariaLabel), 'the fixed state is in the accessible name too');

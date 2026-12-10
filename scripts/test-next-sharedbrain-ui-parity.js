@@ -1231,8 +1231,8 @@ const eq = (a, b, label) => ok(a === b, `${label} (got ${JSON.stringify(a)})`);
     'Leave says the 50 pages not yet sent stay unpushed');
   ok(/your admin code is removed from this computer with the connection, and rejoining with an invite does not bring it back/.test(L({ pending_pages: 0, has_admin_token: true })),
     '…and, for an admin, that the admin code goes with it and rejoining does not bring it back');
-  ok(/1 page not yet sent stays unpushed/.test(L({ pending_pages: 1 })), 'Leave: one page reads singular');
-  ok(/Pages you have not pushed stay unpushed/.test(L({ pending_pages: null })), 'Leave: an unknown count still says unpushed pages stay unpushed');
+  ok(/1 page not yet sent stays unsent/.test(L({ pending_pages: 1 })), 'Leave: one page reads singular');
+  ok(/Pages you have not sent stay unsent/.test(L({ pending_pages: null })), 'Leave: an unknown count still says unpushed pages stay unpushed');
   eq(L({ pending_pages: 0 }), '', 'CONTROL Leave: a known zero and no admin code adds nothing');
   eq(L({ read_only: true, pending_pages: 9 }), '', 'CONTROL Leave: a read-only member sends nothing, so nothing about pushing is said');
   ok(!/admin code/.test(L({ pending_pages: 2, has_admin_token: false })), 'CONTROL Leave: a member hears nothing about an admin code');

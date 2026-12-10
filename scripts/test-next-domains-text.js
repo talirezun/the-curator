@@ -625,7 +625,7 @@ section('§6  THE OTHER THREE SITES — read-only copy note, sidebar error, brow
     ['renderStatus'], extractFunction(domainsSrc, 'renderMirrorNote'), 'renderMirrorNote'
   )(renderStatus)());
   if (mirror) {
-    ok(mirror.includes('tx-status'), 'a read-only read-only copy renders a status box');
+    ok(mirror.includes('tx-status'), 'a read-only copy renders a status box');
     ok(mirror.includes('tx-status-neutral'),
        'at NEUTRAL tone — a read-only copy being read-only is the ordinary condition of a read-only copy, and ' +
        'text.css\'s own note is that the ordinary case must not be dressed as a problem');

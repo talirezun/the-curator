@@ -2218,7 +2218,7 @@ try {
         title: 'lumina · design · mac-ab12', path: 'state/lumina/design/mac-ab12/current.md' });
     eq('CONTROL -- and a handoff asks it by work-stream and computer', asked[0],
       '/api/memory/acme/lumina?scope=design&machine=mac-ab12');
-    ok('a CURATOR-authored document is NOT captioned as a Shared Brain read-only copy',
+    ok('a CURATOR-authored document is NOT captioned as a read-only copy of a Shared Brain',
       !/Shared Brain/i.test(curatorOwned.readonlyNote || ''), curatorOwned.readonlyNote);
     ok('...it says where it IS changed', /Projects, under What they read › Foundations/.test(curatorOwned.readonlyNote || ''),
       curatorOwned.readonlyNote);

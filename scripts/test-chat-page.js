@@ -221,7 +221,7 @@ const FIXTURE = [
   { role: 'user', content: 'This one fails' },
   { role: 'assistant', content: '', error: 'Gemini is having problems on its side right now. Wait a few minutes, then try again.', errorDetail: '[500] The stub provider is down (synthetic).' },
   { role: 'compile', html: COMPILE_OUT('How did it read its program?', [{ status: 'created', path: 'concepts/retry-storm.md', title: 'Retry Storm' }], ['One page was renamed to match an existing one.'], '<p class="ai-run ai-run-spent">Spent $0.0040</p>') },
-  { role: 'compile', html: '<div class="chat-compile-refusal" role="status">This conversation cannot be compiled: the domain is a read-only read-only copy.</div>' },
+  { role: 'compile', html: '<div class="chat-compile-refusal" role="status">This conversation cannot be compiled: the domain is a read-only copy.</div>' },
 ];
 
 section('§2 NEVER-HIDE over the REAL thread paint, both modes');

@@ -70,7 +70,7 @@ section('§1 aggregation truth');
   ok(!n.some((x) => x.key === 'team:c3'), 'a pending count that could not be taken is not a need (and not "fine")');
   ok(!n.some((x) => x.key === 'team:c4'), 'a read-only membership sends nothing, so needs nothing');
   ok(!n.some((x) => x.key === 'you:fresh'), 'a domain never scanned is not a need (no invented count)');
-  ok(!n.some((x) => /shared-/.test(x.key)), 'a read-only read-only copy is not one of Your brain’s domains');
+  ok(!n.some((x) => /shared-/.test(x.key)), 'a read-only copy is not one of Your brain’s domains');
   ok(n.some((x) => x.key === 'you:reading' && /before the wiki last changed/.test(x.detail)), 'a stale scan says it was checked before the last change');
   ok(!n.some((x) => /never-read|harbor/.test(x.key)), 'a project with no kept reading, or nothing to do, is not a need');
   ok(n[3].title === 'Codex reads old instructions' && n[4].title === 'Antigravity saves to the wrong place' && /^tidepool/.test(n[3].detail) && n[3].fix.label === 'Fix it in Handoffs ›',

@@ -671,7 +671,7 @@ section('\u00a75  BLOCK 4 — facet counts, the hidden ids, and the honest shelf
   const bare = renderWith(stateC({
     offerable: { gemini: GEM, anthropic: [], openrouter: [OR[0]] },
   }));
-  okContains(bare, 'Nothing on your synced list stands out on facts alone for this job',
+  okContains(bare, 'Nothing on your fetched list stands out on facts alone for this job',
     'with no candidate, the shelf says so in words');
   okContains(bare, 'Every model stays reachable in the list above',
     '\u2026and says nothing has been hidden');

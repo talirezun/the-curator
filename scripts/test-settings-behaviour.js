@@ -320,7 +320,7 @@ for (const pro of [false, true]) {
   // SAYS so — never a blank where a cost goes. In both modes.
   const vd = FIX['/api/vault/domains'] || FIX['/api/config/vault-domains'];
   const shapes = [
-    ['only a Shared Brain read-only copy', (v) => v.map((x) => Object.assign({}, x, { slug: 'shared-' + x.slug })), null, /about \$0\.04–\$0\.07 for a typical article/],
+    ['only a read-only copy of a Shared Brain', (v) => v.map((x) => Object.assign({}, x, { slug: 'shared-' + x.slug })), null, /about \$0\.04–\$0\.07 for a typical article/],
     ['no domain at all', () => [], null, /shown once you have a domain/],
     ['a failing estimate', null, () => ({ ok: false, status: 500, json: async () => ({ error: 'boom' }), text: async () => '', headers: { get: () => 'application/json' } }), /could not be worked out just now/],
   ];

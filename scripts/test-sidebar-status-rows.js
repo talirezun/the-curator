@@ -1035,7 +1035,7 @@ function renderSidebar(token) {
         '</span>' +
         (readonly
           ? '<span class="dm-row-mirror">RO</span>' +
-            '<span class="visually-hidden">Read-only Shared Brain read-only copy</span>'
+            '<span class="visually-hidden">Read-only copy of a Shared Brain</span>'
           : '') +
         (attention
           ? '<span class="dm-row-attn"></span>' +

@@ -460,7 +460,7 @@ section('§4  GitHub’s verdict → the one message both entry points show');
 
   const ro = pure.patVerdict({ valid: true, hasWriteAccess: false }, meta);
   eq(ro.kind, 'warn', 'a GitHub read-only token is a WARNING, not an error — read-only membership is supported');
-  ok(/Get updates/.test(ro.message) && /Read AND write/.test(ro.message),
+  ok(/get updates/i.test(ro.message) && /Read AND write/.test(ro.message),
     '…and says both what it can do and how to fix it');
 
   const bad = pure.patVerdict({ valid: false, error: 'GitHub rejected the token (401/403).' }, meta);
@@ -793,7 +793,7 @@ ok(/checked against the previous repository|previous repository/i.test(pure.invi
   eq(box.els.get('sbw-step3-next').disabled, true, 'Continue re-locks');
   ok(/sbw-status-warn/.test(box.els.get('sbw-pat-validation').className),
     'and the green "verified" line becomes a warning');
-  ok(/Check token/.test(box.els.get('sbw-pat-validation').textContent),
+  ok(/Check GitHub token/.test(box.els.get('sbw-pat-validation').textContent),
     '…that tells the user exactly what to do next');
   ok(box.state.patSeq > seqBefore,
     'and any check already in flight for the OLD repo is superseded');
@@ -943,8 +943,8 @@ const markup = new Function('explainerMark',
 {
   const labels = extractConst(wizard, 'STEP_LABELS', 'wizard');
   ok(!/'PAT'/.test(labels), 'no progress pip is labelled "PAT" any more');
-  ok(/'Your token'/.test(labels), '…it is "Your token" — whose it is was the confusing part');
-  ok((labels.match(/'Your token'/g) || []).length === 2, '…in both modes');
+  ok(/'Your GitHub token'/.test(labels), '…it is "Your token" — whose it is was the confusing part');
+  ok((labels.match(/'Your GitHub token'/g) || []).length === 2, '…in both modes');
 }
 {
   const shell = markup.wizardShellHtml('create');
@@ -964,7 +964,7 @@ const markup = new Function('explainerMark',
   ok(/Resource owner/.test(p3), 'step 3 names the Resource owner field');
   ok(/id="sbw-pat-owner"/.test(p3), '…with a slot the invite’s own owner is written into');
   ok(/Expiration/.test(p3) && /30 days/.test(p3), '…names Expiration and GitHub’s 30-day default');
-  ok(/sends stop with no notice/.test(p3), '…and says what expiry does, not merely that it exists');
+  ok(/GitHub token stops working with no notice/.test(p3), '…and says what expiry does, not merely that it exists');
   // v4.5.1 (Amendment 2): BOTH kinds, each for its case. The old pin ("the
   // one GitHub page that works") was false for a collaborator on a personal
   // repository, which GitHub documents a fine-grained token cannot reach.
@@ -981,7 +981,7 @@ const markup = new Function('explainerMark',
   ok(/documented limits on fine-grained tokens; it was not tested live/.test(p3),
     '…and says this follows GitHub’s documented limits and was not tested live');
   ok(/ghp_/.test(p3) && /github_pat_/.test(p3), '…and names both prefixes, so a pasted classic token does not look wrong');
-  ok(/id="sbw-pat-check"/.test(p3) && /Check token/.test(p3), 'and the field has a Check token button beside it');
+  ok(/id="sbw-pat-check"/.test(p3) && /Check GitHub token/.test(p3), 'and the field has a Check token button beside it');
   // v3.71.1: the gloss is the `shared.wizard-token` explainer, in the ⓘ at
   // first use — asserted as THAT panel, then on what it says.
   ok(p3.includes(explainerMark('sbw-pat-info', 'shared.wizard-token').panel),
@@ -1098,7 +1098,7 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   const empty = c({ ok: true, memberCount: 0, repoLabel: 'org/cohort' });
   eq(empty.kind, 'unknown',
     'AN EMPTY LISTING IS NOT A PASS: GitHub answers 404 for a repo a token cannot see, and the adapter reads that as an empty tree');
-  ok(/cannot/.test(empty.message) && /pushed/.test(empty.message),
+  ok(/cannot/.test(empty.message) && /sent/.test(empty.message),
     '…so it says what it cannot tell, and when the answer becomes conclusive');
 
   for (const err of [
@@ -1112,7 +1112,7 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   }
   const rejected = c({ ok: false, error: '… → 401: Bad credentials', repoLabel: 'org/cohort' });
   ok(/EXPIRED/.test(rejected.message), 'the rejection names expiry, which is the likeliest cause and the one nobody is told about');
-  ok(/Replace token below/.test(rejected.message) && !/Leave this Shared Brain|re-join/.test(rejected.message),
+  ok(/Replace GitHub token below/.test(rejected.message) && !/Leave this Shared Brain|re-join/.test(rejected.message),
     '…and names Replace token, which opens under the verdict (v3.99.2), never Leave and re-join (refused for the same brain)');
 
   const off = c({ ok: false, error: 'fetch failed', repoLabel: 'org/cohort' });
@@ -1331,7 +1331,7 @@ section('§13  v3.65.3 — the read-only copy name, the early refusal, the order
   ok(/choose a different brain name/.test(pure.clashMessage(mirror, 'create')) && !/admin/.test(pure.clashMessage(mirror, 'create')),
     'an admin still NAMING the brain is told to name it differently — not to ask themselves');
   const dup = { ok: false, kind: 'identity', label: 'X', error: 'SharedBrain connection: this computer is already connected to that shared brain (“X”).' };
-  ok(/^This machine is already connected/.test(pure.clashMessage(dup, 'join')),
+  ok(/^This computer is already connected/.test(pure.clashMessage(dup, 'join')),
     'the same-brain refusal keeps the server\u2019s sentence, minus its API prefix');
   // Pinned against the route: the check the wizard calls exists and runs the store's function.
   ok(/router\.post\('\/check-clash'/.test(routes) && /connectionClash\(candidate/.test(routes),
@@ -1395,7 +1395,7 @@ section('§13  v3.65.3 — the read-only copy name, the early refusal, the order
     'create is setup → token → invite → domains → save');
   ok(/join:\s*\['step-1', 'step-2', 'step-3', 'step-4', 'step-5'\]/.test(panels), 'join is unchanged');
   const labels = extractConst(wizard, 'STEP_LABELS', 'wizard');
-  ok(/create:\s*\['Setup', 'Your token', 'Invite', 'Domains', 'Save'\]/.test(labels), 'and the pips say so');
+  ok(/create:\s*\['Setup', 'Your GitHub token', 'Invite', 'Domains', 'Save'\]/.test(labels), 'and the pips say so');
   const a1 = stripComments(bodyOf(wizard, 'bindAdminStep1'));
   ok(!/generate-invite/.test(a1), 'admin step 1 no longer mints an invite for an unchecked repository');
   ok(/checkClash\(meta\)/.test(a1) && /setInviteMetadata\(meta\)/.test(a1), '…it records the metadata the token step checks, after the clash check');

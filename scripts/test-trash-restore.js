@@ -315,7 +315,7 @@ try {
     // Turn delta into a read-only mirror.
     writeFileSync(join(DOMAINS, 'delta', 'CLAUDE.md'), '---\nreadonly: true\n---\n# Domain: delta\n');
     const m = await T.restoreFromTrash('scopes', e.id);
-    ok('a read-only read-only copy is refused (readonly)', m.ok === false && m.reason === 'readonly', JSON.stringify(m));
+    ok('a read-only copy is refused (readonly)', m.ok === false && m.reason === 'readonly', JSON.stringify(m));
     writeFileSync(join(DOMAINS, 'delta', 'CLAUDE.md'), '# Domain: delta\n');
     ok('...and with the lock released and the read-only copy flag gone it restores', (await T.restoreFromTrash('scopes', e.id)).ok === true);
   }

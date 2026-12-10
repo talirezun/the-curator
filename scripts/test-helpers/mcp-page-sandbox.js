@@ -110,7 +110,7 @@ export function renderMcpPage(state, opts = {}) {
   const deps = { ...DEPS, ...(opts.deps || {}) };
   const renderMcp = make(state, gate, pending, 1, () => {}, ...NAMES.map((n) => deps[n]));
   const html = renderMcp();
-  const column = renderViewHeader({ eyebrow: 'configuration', title: 'MCP bridge', info: explainerHtml('settings.mcp'), infoHtml: true }) + html;
+  const column = renderViewHeader({ eyebrow: 'configuration', title: 'MCP server', info: explainerHtml('settings.mcp'), infoHtml: true }) + html;
   return { html, column, pending };
 }
 

@@ -561,7 +561,7 @@ section('5. Field → pixels: every structured field reaches the MARKUP');
 }
 {
   const html = outcomeHtmlFor(cleanResult({ ok: false, partial: true, audit_record: { rebuild_ok: false } }));
-  ok(/rebuild synthesis FAILED/.test(html), 'a failed rebuild (audit_record.rebuild_ok === false) is rendered');
+  ok(/The rebuild FAILED/.test(html), 'a failed rebuild (audit_record.rebuild_ok === false) is rendered');
 }
 {
   const html = outcomeHtmlFor(cleanResult({ ok: false, partial: true, marker_cleared: false, marker_active: true }));
@@ -1123,7 +1123,7 @@ function rotateHarness(opts) {
   ok(h.host.lastFieldId === 'sb-rotate-token-c1', 'the value is read from THIS connection\'s own rotate field');
   ok(h.card.shownAdminToken === 'sbat_brandnewbrandnew',
     'the NEW token is held in card state for the shown-once box (unchanged behaviour)');
-  ok(h.card.message === 'Admin code rotated. The previous token no longer works.', 'and the outcome says so');
+  ok(h.card.message === 'Admin code rotated. The previous code no longer works.', 'and the outcome says so');
   ok(h.card.error === false, 'a clean rotation is not an error');
   // F-09. The shown-once box is the one thing on this screen that cannot be
   // shown twice, and it can render inside a collapsed <details> below a card

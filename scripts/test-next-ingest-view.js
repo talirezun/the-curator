@@ -572,7 +572,7 @@ ok(/function domainListboxCfg\(/.test(js),
 const cfgBody = bodies.domainListboxCfg || '';
 ok(/state\.domains\.map/.test(cfgBody),
   'the builder CONSUMES state.domains rather than re-deriving the list — so ' +
-  'the read-only Shared Brain read-only copy exclusion is decided in exactly one ' +
+  'the read-only copy of a Shared Brain exclusion is decided in exactly one ' +
   'place upstream and this control cannot reintroduce a domain the loader dropped');
 ok(!/shared-/.test(cfgBody),
   'and it carries no filtering of its own that could drift from that upstream rule');
@@ -1386,7 +1386,7 @@ console.log('\n§14  A running ingest is reachable whatever domain is selected')
       ok(pick([done('posts', 1000)], 'articles') === null,
         '§14a a SETTLED record is not adopted — the ingest is over, and moving the destination for a finished event is a bigger intrusion than the outcome is worth');
       ok(pick([run('secret-domain', 1000)], 'articles') === null,
-        '§14a a run on a domain NOT in this mount\'s own list is refused — the SAME `state.domains.some(...)` guard applyQueueJobSnapshot has always used, kept rather than reinvented (a read-only read-only copy, or a domain deleted since load, has no row to select)');
+        '§14a a run on a domain NOT in this mount\'s own list is refused — the SAME `state.domains.some(...)` guard applyQueueJobSnapshot has always used, kept rather than reinvented (a read-only copy, or a domain deleted since load, has no row to select)');
 
       // The maintainer genuinely had two concurrent records, so the rule has
       // to be written down rather than left to Map order.

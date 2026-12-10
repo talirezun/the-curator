@@ -456,7 +456,7 @@ section('2b. The AGENT step set — four steps, the key LAST and optional');
   ok(a[3].optional === true, '…and it is the one step marked optional');
   ok(a.filter((x) => x.optional === true).length === 1,
     'exactly ONE of the four carries the flag — a mark on all of them would carry nothing (v3.16.1)');
-  ok(/needed for ingest and chat/i.test(a[3].body),
+  ok(/adding a source and Ask/i.test(a[3].body),
     'its body names WHAT the key is for rather than claiming nothing works without it');
   ok(!/nothing else works|nothing works/i.test(a[3].body),
     'THE FALSE CLAIM, GUARDED: the agent path never says nothing works without a model');
@@ -969,7 +969,7 @@ section('7. It is a REGION, not a dialog (D-E) — no modality, no trap');
   ok(!/Escape/.test(obCode), 'Escape is left to the shell (app.js closes the reader with it)');
 
   // A real <button> with an accessible name for dismissal.
-  ok(/<button type="button" class="obp-dismiss"[\s\S]{0,120}aria-label="Dismiss the setup guide"/.test(obCode),
+  ok(/<button type="button" class="obp-dismiss"[\s\S]{0,120}aria-label="Dismiss Setup"/.test(obCode),
     'dismiss is a real <button> with an accessible name');
   ok(/aria-live="polite"/.test(obCode), 'the updating progress line is aria-live="polite"');
   ok(!/aria-live="assertive"/.test(obCode), 'and never assertive — guidance must not interrupt');
@@ -1715,7 +1715,7 @@ section('14. THE TWO DOORS (v3.61.0) — derived, not stored, and still not a mo
   eq(DOORS.length, 2, 'exactly two doors');
   ok(JSON.stringify(DOORS.map((d) => d.id)) === JSON.stringify(['knowledge', 'agent']),
     'knowledge first, then agent');
-  ok(/your brain/i.test(DOORS[0].title) && /agents/i.test(DOORS[1].title),
+  ok(/your wiki/i.test(DOORS[0].title) && /agents/i.test(DOORS[1].title),
     'their titles name the two things a person comes here to build');
   for (const d of DOORS) {
     ok(wordCount(d.body) <= 13,

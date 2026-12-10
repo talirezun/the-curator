@@ -606,7 +606,7 @@ if (!retire('test-next-domain-projects', 'S4', ['renderProjectsPanel'], 'the pan
 
   __setState(freshState({ projects: { slug: 'alpha', loading: false, error: null, rows: [ROW()], truncated: false, canWrite: false, readonly: true } }));
   const mirror = renderProjectsPanel(true);
-  ok('a READ-ONLY MIRROR says why it offers no controls', /read-only Shared Brain read-only copy/i.test(mirror));
+  ok('a READ-ONLY MIRROR says why it offers no controls', /read-only copy of a Shared Brain/i.test(mirror));
   ok('...and really offers none', !mirror.includes('dm-proj-new-btn'));
 
   __setState(freshState({ projects: { slug: 'alpha', loading: false, error: null, rows: [ROW()], truncated: false, canWrite: false, readonly: false } }));

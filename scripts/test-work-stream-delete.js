@@ -247,7 +247,7 @@ try {
     writeFileSync(join(STATE('shared-cohort'), 'main', 'box', 'current.md'), '# x\n');
     const before = fingerprint(STATE('shared-cohort'));
     const r = await store.deleteWorkStream('shared-cohort', 'shared-cohort', 'main', { confirm: 'main' });
-    eq('a read-only Shared Brain read-only copy is refused', r && r.reason, 'readonly');
+    eq('a read-only copy of a Shared Brain is refused', r && r.reason, 'readonly');
     eq('...and nothing moved', fingerprint(STATE('shared-cohort')), before);
     const pv = await store.previewWorkStreamDelete('shared-cohort', 'shared-cohort', 'main');
     eq('its preview is refused the same way', pv && pv.reason, 'readonly');
@@ -508,7 +508,7 @@ try {
       w.indexOf('data-ws-delete') > w.indexOf('kit-drawer-foot-start') && w.indexOf('data-ws-delete') < w.indexOf('kit-drawer-foot-end'));
     ok('...the kit\'s destructive OUTLINE that asks first, never the solid red face (the confirm\'s only)',
       /class="btn btn-danger kit-btn" data-kit-btn="destructive"[^>]*data-ws-delete=/.test(w) && !/btn-danger-solid/.test(w) && /…<\/span><\/button>/.test(w), w);
-    ok('no handoff to delete (a read-only read-only copy) → NO press at all', !/data-ws-delete/.test(card('main', true)));
+    ok('no handoff to delete (a read-only copy) → NO press at all', !/data-ws-delete/.test(card('main', true)));
     // Gate final #10: the long label wraps in the footer, never cut off.
     { const dcss = readFileSync(join(ROOT, 'src/public/next/shared/drawer.css'), 'utf8');
       ok('...and a long destructive label wraps inside the drawer footer (white-space: normal), never cut off',
@@ -526,7 +526,7 @@ try {
     const hist = P.historyPanel({ rows, harnesses: [], canDelete: true });
     ok('History: one delete press per row, the same data-ws-delete and label',
       (hist.match(/data-ws-delete="a&quot;b"/g) || []).length === 1 && hist.includes('aria-label="Delete the handoffs saved as “a&quot;b”…"') && !/’s notes/.test(hist), hist);
-    ok('History on a read-only read-only copy (canDelete false) carries NO press', !/data-ws-delete/.test(P.historyPanel({ rows, harnesses: [], canDelete: false })));
+    ok('History on a read-only copy (canDelete false) carries NO press', !/data-ws-delete/.test(P.historyPanel({ rows, harnesses: [], canDelete: false })));
   }
 
   function harness(fetchImpl) {

@@ -369,10 +369,10 @@ section('§8  computers are PHYSICAL — two installs on one Mac are one row');
   ok(/>talis-macbook-pro·acb0<\/span><span class="mem-ws-mine">this computer<\/span>/.test(body), 'named by its newest install (its NAME, not the folder id), with the "this computer" chip');
   ok(/<span class="mem-setup-sub">Mac app · source checkout talis-macbook-pro·17d2 \(also saved as mac-17d23c\)<\/span>/.test(body),
     'its installs on a secondary line, with the second computer name', (body.match(/mem-setup-sub">[^<]*/) || [''])[0]);
-  ok(/Computer<\/th><th scope="col">Harnesses that saved<\/th><th scope="col">Newest save<\/th><th scope="col">Curator<\/th><th scope="col">Sync/.test(body), 'columns COMPUTER · HARNESSES THAT SAVED · NEWEST SAVE · CURATOR · SYNC');
+  ok(/Computer<\/th><th scope="col">Harnesses that saved<\/th><th scope="col">Newest save<\/th><th scope="col">Curator<\/th><th scope="col">Backup/.test(body), 'columns COMPUTER · HARNESSES THAT SAVED · NEWEST SAVE · CURATOR · BACKUP');
   ok(/Antigravity, Claude Code/.test(body) && /3\.78\.0/.test(body), 'tools from every install; the newest install\'s Curator version');
   const t = textOf(body);
-  ok(t.includes('Back up now pulls and sends your whole knowledge folder — every domain.') && t.includes('5 files not on GitHub, across all domains.'),
+  ok(t.includes('Back up now sends and brings in your whole knowledge folder — every domain.') && t.includes('5 files not on GitHub, across all domains.'),
     'the sync scope, said honestly', t.slice(-400));
   ok(/data-age-prefix="GitHub checked"/.test(body) && /nothing waiting there/.test(t), 'when GitHub was last checked, and what was waiting');
   const capped = { ...maint(), sync: { ...maint().sync, incoming: new Array(20).fill('x'), incomingCapped: true } };
@@ -489,7 +489,7 @@ section('§13 the explainer');
   // the files again; the agent harnesses need not be running' — the explainer
   // no longer explains the button (its words are on the button, CHECK_AGAIN).
   ok(/code checkout, not your knowledge folder; set per computer/.test(all), 'the repository: a code checkout, separate from the knowledge folder, per computer');
-  ok(/two copies of The Curator on one Mac count once/.test(all), 'Computers: installs on one Mac are grouped');
+  ok(/two copies on one Mac count once/.test(all), 'Computers: installs on one Mac are grouped');
   ok(/Back up now\*\* backs up, brings in others’ changes/.test(all), 'Back up now backs up and brings in the other computers’ changes');
   // Re-pointed (release 6.1): the connect flow's own word for a custom harness.
   ok(/\*\*Another agent…\*\*/.test(all) && /'Another agent…'/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'custom agent harnesses: the ⓘ names the connect flow\'s own "Another agent…"');
@@ -626,7 +626,7 @@ section('§16 how each part travels — a greyscale pill per fold, one line per 
   ok([pill('setup-tools'), pill('setup-repo'), pill('setup-computers')].every((p) => /mem-ws-mine/.test(p) && /<svg /.test(p) && !/style=|cur-sb-dot|identity/.test(p)),
     'each is the .mem-ws-mine pill with a glyph — no colour, no identity dot');
   const count = (key) => textOf(foldNamed(html, key).body);
-  ok(count('setup-tools').includes('MCP settings, skills and hooks are set up on each computer; nothing syncs them.'), 'Tools: nothing syncs them');
+  ok(count('setup-tools').includes('MCP settings, skills and hooks are set up on each computer; Backup does not carry them.'), 'Tools: nothing syncs them');
   ok(count('setup-computers').includes('Handoffs, the brief and documents travel by Back up now — not by the project’s git.'), 'Computers: they travel by Back up now');
   const set = S.renderSetupBody({ data: { ...old(), toFix: [] } }, { openFolds: ALL_OPEN });
   ok(textOf(foldNamed(set, 'setup-repo').body).includes('These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.'),
@@ -738,7 +738,7 @@ section('§18 a computer, in the reader (contract §C)');
   ok(!!saves && (saves[1].match(/<li>/g) || []).length === 1 && /Claude Code<\/span> · /.test(saves[1]) && /saved under “claude-code”/.test(saves[1]) && /Curator 3\.79\.0/.test(saves[1]) && !/3\.78\.0/.test(saves[1]),
     'each tool\'s NEWEST save only — with its date, the name it saved under and its Curator version', saves && saves[1]);
   ok(/Last backed up/.test(here.bodyHtml) && /1 file here not on GitHub yet, across all domains\./.test(here.bodyHtml) && /1 file waiting on GitHub for this Mac\./.test(here.bodyHtml)
-    && /Back up now pulls and sends your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Back up now reaches');
+    && /Back up now sends and brings in your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Back up now reaches');
   const there = S.computerReaderContent(d, 1);
   ok(/saved under “main”/.test(there.bodyHtml) && /cur-setup-st-fix">not its own name “antigravity”/.test(there.bodyHtml), 'another computer\'s tool that saved under another name: flagged, "not its own name"', there.bodyHtml);
   ok(/A newer handoff from it is waiting in your backup on GitHub\. Back up now before you start the agent\./.test(there.bodyHtml) && /data-setup-act="sync">Back up now</.test(there.bodyHtml),

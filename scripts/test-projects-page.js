@@ -276,7 +276,7 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
   });
   const titles = all.map((n) => n.title);
   for (const [want, tone] of [
-    ['This is a read-only Shared Brain read-only copy.', 'info'],
+    ['This is a read-only copy of a Shared Brain.', 'info'],
     ['An agent saved here since you opened this page.', 'attention'],
     ['Part of the last handoff did not survive the save.', 'error'],
     ['Two agents are writing the same handoff.', 'error'],
@@ -893,7 +893,7 @@ section('§10 behaviours carried over from the retired five-step pins');
   // Retired v4.13.0 (What they read → read-wire.js): the brief editor inline on the kit tab (P.kitPanel briefEditorHtml); Edit on Brief opens
   // read-wire's editor drawer (read-page.js editorBody, both modes — test-what-they-read §2/§6, test-md-editor).
   ok(/data-rd-act="brief-edit"[^>]*>Edit</.test(kitPanelOf(false)), 'Simple: the Brief row carries Edit (every task finishes in Simple)');
-  ok(!/data-rd-act="(brief-edit|doc-add|brain-add)"/.test(kitPanelOf(false, { read: { ...KIT_READ, readonly: true } })) && /data-rd-act="doc-add"/.test(kitPanelOf(false)), 'a read-only read-only copy is offered no Edit/Add actions (CONTROL: a writable one is)');
+  ok(!/data-rd-act="(brief-edit|doc-add|brain-add)"/.test(kitPanelOf(false, { read: { ...KIT_READ, readonly: true } })) && /data-rd-act="doc-add"/.test(kitPanelOf(false)), 'a read-only copy is offered no Edit/Add actions (CONTROL: a writable one is)');
 }
 
 section('§11 ESCAPING — hostile project, harness, headline, computer and document names');
