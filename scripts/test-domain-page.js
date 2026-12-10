@@ -49,8 +49,8 @@ section('§1 the tabs');
   ok(JSON.stringify(plain.map((t) => t.id)) === '["add","pages","health"]', 'Add · Pages · Health, in that order (B-1)', plain.map((t) => t.id));
   ok(plain.every((t) => !t.pro), 'no tab is Pro-only: both modes draw the same three');
   const mirror = M.domainTabItems({ readonly: true, counts: { pages: 5 } });
-  ok(JSON.stringify(mirror.map((t) => t.id)) === '["pages","health"]', 'a mirror has no Add tab (ingest refuses a mirror)');
-  ok(plain.find((t) => t.id === 'add').panelId === 'dm-sources-fold', 'Add controls the hosted Ingest panel by its own id');
+  ok(JSON.stringify(mirror.map((t) => t.id)) === '["pages","health"]', 'a read-only copy has no Add tab (ingest refuses a read-only copy)');
+  ok(plain.find((t) => t.id === 'add').panelId === 'dm-sources-fold', 'Add controls the hosted Add a source panel by its own id');
   ok(plain.find((t) => t.id === 'pages').count === 3527, 'Pages carries its page count');
   ok(plain.find((t) => t.id === 'health').need === 21 && plain.find((t) => t.id === 'health').count === undefined, 'Health carries ◆ N (need), never the grey count');
   ok(M.domainTabItems({ counts: { pages: 5, choices: null } }).find((t) => t.id === 'health').need === undefined, 'an unchecked Health has no badge (never a made-up 0)');
@@ -70,7 +70,7 @@ section('§2 the one state line and the health marker');
   ok(M.domainStateLine({ pages: 0 }, NOW) === 'No pages yet · add a source to start', 'an empty domain says what to do');
   ok(M.domainStateLine({ pages: null }, NOW) === 'Reading this domain…', 'an unknown count says it is being read, never 0');
   const mir = M.domainStateLine({ pages: 6, sources: 2, lastAdded: '2026-11-01', mirror: true }, NOW);
-  ok(/a read-only copy of a Shared Brain/.test(mir) && !/last added/.test(mir), 'a mirror says it is a read-only copy and never "last added"', mir);
+  ok(/a read-only copy of a Shared Brain/.test(mir) && !/last added/.test(mir), 'a read-only copy says it is a read-only copy and never "last added"', mir);
   ok(JSON.stringify(M.healthMark({ n: 3 })) === '{"kind":"needs-you","word":"3 choices wait"}', 'choices waiting: ◆ "3 choices wait"');
   ok(M.healthMark({ n: 1 }).word === '1 choice waits', 'singular: "1 choice waits"');
   ok(JSON.stringify(M.healthMark({ n: 0 })) === '{"kind":"ready","word":"Healthy"}', 'none: ✓ "Healthy"');
@@ -114,7 +114,7 @@ const head = (pro, tab, extra) => P.renderDomainHeader({ pro, title: 'Early <Com
     ok(!/<details/.test(html), mode + ': no fold in the header');
     ok(!/[①②③④⑤]/.test(html), mode + ': no numbered section');
   }
-  ok(/data-explainer="domains\.page-mirror"/.test(head(false, 'pages', { readonly: true })), 'a mirror\'s ⓘ explains a mirror');
+  ok(/data-explainer="domains\.page-mirror"/.test(head(false, 'pages', { readonly: true })), 'a read-only copy\'s ⓘ explains a read-only copy');
 }
 
 section('§4 Pages');
@@ -144,17 +144,17 @@ const pagesModel = (pro, extra) => ({
     ok(/data-viz="stack"/.test(h) && /data-viz="bars"/.test(h) && h.indexOf('data-viz="stack"') < h.indexOf('dm-browse-filter'), mode + ': the picture (what it holds, sources added) sits above the list');
     ok(/What it holds/.test(words(h)) && /Sources added · 12 weeks/.test(words(h)), mode + ': both cells name what they show');
   }
-  ok(/People &amp; things <span class="kit-stack-lg-v">141 pages<\/span>/.test(s) && /Ideas <span class="kit-stack-lg-v">118 pages<\/span>/.test(s) && /Sources <span class="kit-stack-lg-v">53 pages<\/span>/.test(s),
+  ok(/Entities <span class="kit-stack-lg-v">141 pages<\/span>/.test(s) && /Concepts <span class="kit-stack-lg-v">118 pages<\/span>/.test(s) && /Summaries <span class="kit-stack-lg-v">53 pages<\/span>/.test(s),
     'what it holds: words and counts WITH their unit (F1)');
   ok(words(s).includes('3 sources in 12 weeks · newest 2 days ago'), 'sources added: "N sources in 12 weeks · newest …" (every figure with its unit)', words(s).slice(0, 400));
   ok(words(p).includes('2.4 MB of pages') && !words(s).includes('2.4 MB'), 'Pro adds the pages\' size to the picture (data, never a notice)');
   // The chips: ONE set of words in both modes; Pro adds Domain files.
   const chipWords = (h) => [...h.matchAll(/data-kit-filter="([^"]+)"/g)].map((m) => m[1]).join(',');
-  ok(chipWords(s) === 'all,entities,concepts,summaries' && chipWords(p) === 'all,entities,concepts,summaries,files', 'chips: All · People & things · Ideas · Sources; Pro adds Domain files', chipWords(s) + ' / ' + chipWords(p));
-  ok(/data-kit-filter="all" aria-pressed="true">All <span class="kit-count">3</.test(s) && /data-kit-filter="summaries" aria-pressed="false">Sources <span class="kit-count">1</.test(s),
+  ok(chipWords(s) === 'all,entities,concepts,summaries' && chipWords(p) === 'all,entities,concepts,summaries,files', 'chips: All · Entities · Concepts · Summaries; Pro adds Domain files', chipWords(s) + ' / ' + chipWords(p));
+  ok(/data-kit-filter="all" aria-pressed="true">All <span class="kit-count">3</.test(s) && /data-kit-filter="summaries" aria-pressed="false">Summaries <span class="kit-count">1</.test(s),
     'each chip carries its count; All is pressed');
-  ok(['People & things', 'Ideas', 'Sources'].every((w) => words(p).includes(w)) && !/\bEntities\b|\bConcepts\b|\bSummaries\b/.test(words(p).replace(/Domain files/, '')),
-    'Pro uses the same words (one name per thing): no Entities · Concepts · Summaries chips');
+  ok(['Entities', 'Concepts', 'Summaries'].every((w) => words(p).includes(w)) && !/People &amp; things|People & things|\bIdeas\b/.test(words(p).replace(/Domain files/, '')),
+    'Pro uses the same words (one name per thing): Entities · Concepts · Summaries, never People & things · Ideas');
   // The rows.
   const srcRow = (/<div class="kit-row[^"]*" data-kit-row="page:summaries\/src\.md">[\s\S]*?<\/div>/.exec(s) || [''])[0];
   ok(/kit-tag">Source</.test(srcRow) && /kit-tag kit-tag-mono">retry-storms\.pdf</.test(srcRow), 'a Source row shows its kind tag and its ORIGINAL file (B-2)', srcRow.slice(0, 600));
@@ -189,8 +189,8 @@ const pagesModel = (pro, extra) => ({
     const h = P.pagesPanel(pagesModel(pro, { otherLine }));
     ok(/<p class="dmp-more" data-never-pro>3 other files in this domain are not in this list/.test(h), (pro ? 'Pro' : 'Simple') + ' draws the "other files" line, marked never-hide');
   }
-  ok(/data-kit-segmented="dm-lens"/.test(p) && ['Wiki', 'Project files'].every((w) => words(p).includes(w)) && !/data-kit-segmented="dm-lens"/.test(s),
-    'the lens is Pro\'s, named plainly: Wiki · Project files · All');
+  ok(/data-kit-segmented="dm-lens"/.test(p) && ['Wiki', 'Foundations'].every((w) => words(p).includes(w)) && !/data-kit-segmented="dm-lens"/.test(s),
+    'the lens is Pro\'s, named plainly: Wiki · Foundations · All');
   ok(['Page', 'Type', 'Path', 'Links in', 'Links out', 'Size', 'Changed'].every((w) => words(p).includes(w)), 'Pro\'s columns: Page · Type · Path · Links in · Links out · Size · Changed');
   ok(M.proPageRow(entries[2], NOW).cells.type === 'Source', 'Pro\'s Type column says the kind in the same words (no hue)');
   ok(/data-kit-sort="linksIn"/.test(p) && /aria-sort="ascending"/.test(p), 'the columns sort (the sorted head says so)');
@@ -202,7 +202,7 @@ const pagesModel = (pro, extra) => ({
   const r = M.proPageRow(entries[0], NOW);
   ok(r.cells.size.text === '745 bytes' && r.cells.size.sort === 745 && r.cells.changed.text === '1 hr ago', 'Pro\'s figures through format.js, sorting by the number', JSON.stringify(r.cells));
   ok(M.proPageRow({ path: 'concepts/x.md', folder: 'concepts' }, NOW).cells.linksIn.text === '—', 'an unread figure is "—", never 0');
-  ok(M.proProjectFileRow(memory[0], NOW).cells.type === 'brief', 'a project file is a row of the same table under the Project files lens');
+  ok(M.proProjectFileRow(memory[0], NOW).cells.type === 'brief', 'a project file is a row of the same table under the Foundations lens');
   ok(Array.isArray(M.filterProjectFiles(undefined, '')) && M.filterProjectFiles(undefined, 'x').length === 0, 'an older server with no project files: an empty list, never a throw');
   ok(M.filterPages(entries, 'ada', 'all').length === 1 && M.filterPages(entries, '', 'concepts').length === 1 && M.filterPages(entries, 'storms.pdf', 'all').length === 1,
     'search (title, slug and a Source\'s file) and the kind filter');
@@ -294,7 +294,7 @@ section('§7 the "···" menu');
   ok(JSON.stringify(plain) === '["rename","projects","project-new","shared","join-shared","start-shared","delete"]',
     'Rename · Projects… · New project… · Shared Brain… · Join · Start a new Shared Brain · Delete (the tasks that left the strip start here, B-3)', plain);
   const mirror = P.domainMenuOptions({ mirror: true }).map((o) => o.value);
-  ok(JSON.stringify(mirror) === '["rename","projects","shared","delete"]', 'a mirror: Rename · Projects… · Shared Brain… · Delete', mirror);
+  ok(JSON.stringify(mirror) === '["rename","projects","shared","delete"]', 'a read-only copy: Rename · Projects… · Shared Brain… · Delete', mirror);
   ok(P.domainMenuOptions({}).every((o) => o.action === true), 'every row is an action row (the menu holds no value)');
 }
 

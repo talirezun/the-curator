@@ -131,8 +131,8 @@ section('§2 Sources: one-line kit rows; Pro columns; stands alone in both modes
   for (const [mode, h] of [['Simple', simple], ['Pro', pro]]) {
     ok((h.match(/data-src-row="\d+"/g) || []).length === 8 && /data-kit-table="answer-sources"/.test(h), mode + ': 8 rows on the kit table');
     ok(!/\.md\b/.test(h), mode + ': no raw path anywhere (face or accessible name)');
-    ok(/Sources · 8 quoted/.test(face(h)), mode + ': the head says "Sources · 8 quoted"', face(h).slice(0, 80));
-    ok(!/pages read for this answer/.test(h), mode + ': RETIRED the "Sources · N quoted · M pages read" head');
+    ok(/Cited pages · 8 quoted/.test(face(h)), mode + ': the head says "Cited pages · 8 quoted"', face(h).slice(0, 80));
+    ok(!/pages read for this answer/.test(h), mode + ': RETIRED the "Cited pages · N quoted · M pages read" head');
     // fix round B (B6): the note sits in the title's cell (answer-src-notes, never-pro), no longer its own column
     ok(/data-src-row="7"[\s\S]*?answer-src-notes" data-never-pro[^>]*><span class="answer-src-alone"><span class="answer-src-alone-mark"><\/span><span class="answer-src-note-t">stands alone/.test(h),
       mode + ': ★ row 7 says "◌ stands alone" on its face (never-hide)');
@@ -164,7 +164,7 @@ section('§2 Sources: one-line kit rows; Pro columns; stands alone in both modes
     'a long list folds after 12 ("and 4 more") and the fold\'s own line says "1 stands alone"');
   ok(/data-ans-read="1"/.test(simple) && /data-ans-read="1"/.test(pro), 'the read row is the block\'s last row in both modes');
   const info = A.sourcesHtml(R.sources, [], { map: { info: '<span class="kit-tip">i</span>' } });
-  ok(/Sources<\/strong> · 8 quoted<\/span><span class="kit-tip">i<\/span>/.test(info), 'the ⓘ (TRUSTED infoTip markup) sits right after the head words');
+  ok(/Cited pages<\/strong> · 8 quoted<\/span><span class="kit-tip">i<\/span>/.test(info), 'the ⓘ (TRUSTED infoTip markup) sits right after the head words');
   const mentions = A.sourcesHtml(R.sources, ['catalogue']);
   ok(/answer-mentions">1 unverified mention — not a wiki page: /.test(mentions), 'unverified mentions: one quiet line');
 }
@@ -232,7 +232,7 @@ section('§5 the "What this answer read" drawer (m4)');
   ok((b.match(/data-viz="stack"/g) || []).length === 3, 'each bar is the kit\'s stackBar');
   ok(/Left out for space · 1 page/.test(t) && /data-kit-row-open="rd-lo-0">Harvard Mark I</.test(b), 'Left out for space · 1 page: Harvard Mark I, a row that opens it');
   ok(/It matched the question, but 50 pages had already been read\./.test(t), '…with why');
-  ok(/Of the 50 pages read: 8 quoted \(the Sources\) · 42 not quoted/.test(t), '"Of the 50 pages read: 8 quoted (the Sources) · 42 not quoted"');
+  ok(/Of the 50 pages read: 8 quoted \(the cited pages\) · 42 not quoted/.test(t), '"Of the 50 pages read: 8 quoted (the cited pages) · 42 not quoted"');
   ok((b.match(/data-kit-row-open="rd-nq-\d+"/g) || []).length === 6 && /data-rd-all[^>]*><span>Show all 42<\/span>/.test(b), 'six rows, then "Show all 42"');
   {
     // D4 (fix round 1): a page quoted from its TITLE only (in the Sources, not
@@ -240,8 +240,8 @@ section('§5 the "What this answer read" drawer (m4)');
     // never "7 quoted" beside Sources' "8 quoted · 1 quoted from its title only"
     const readNoEdvac = READ.filter((p) => p !== 'summaries/first-draft-edvac.md').concat(['entities/page-extra.md']);
     const t1 = face(RD.readDrawerContent(Object.assign({}, opts, { message: msg({ readPaths: readNoEdvac }) })).payload.bodyHtml);
-    ok(/8 quoted \(the Sources; 1 of them from its title only\) · 43 of the 50 pages read, not quoted/.test(t1) && !/\b7 quoted/.test(t1),
-      '★ D4: a page quoted from its title only is QUOTED — "8 quoted (the Sources; 1 of them from its title only) · 43 of the 50 pages read, not quoted"', t1.slice(0, 700));
+    ok(/8 quoted \(the cited pages; 1 of them from its title only\) · 43 of the 50 pages read, not quoted/.test(t1) && !/\b7 quoted/.test(t1),
+      '★ D4: a page quoted from its title only is QUOTED — "8 quoted (the cited pages; 1 of them from its title only) · 43 of the 50 pages read, not quoted"', t1.slice(0, 700));
   }
   // pre-release consistency pass (2026-12-08): the kind is the kit's tag with the app's page-type dot (shared/page-kind.js)
   ok(/rd-nq-0">Read Page 0<\/button><span class="kit-row-meta kit-row-meta-tags"><span class="kit-tag"><span class="kit-tag-dot kit-tag-dot-concept" aria-hidden="true"><\/span>concept</.test(b), 'one row per page: its title (from the answer\'s readTitles) and its kind as the kit\'s type tag, never a name broken across lines');
@@ -325,7 +325,7 @@ section('§B2 (fix round B): the counts ADD UP for a reader, in every place they
   // read the numbers back off the WORDS, as a reader does
   const r = /^(\d+) of the (\d+) pages read, not quoted$/.exec(row);
   const h = /^(\d+) pages read, (\d+) quoted \((\d+) from its title only\)$/.exec(head);
-  const s = /^Sources · (\d+) quoted \((\d+) from its title only\)$/.exec(src);
+  const s = /^Cited pages · (\d+) quoted \((\d+) from its title only\)$/.exec(src);
   ok(!!r && !!h && !!s, 'the words: "' + row + '" · "' + head + '" · "' + src + '"', JSON.stringify({ row, head, src }));
   if (r && h && s) {
     const [nq, total] = [Number(r[1]), Number(r[2])];
@@ -362,8 +362,8 @@ section('§P "plan, then read": how the pages were chosen, the two costs, the fa
 {
   const CHOSEN = [
     { path: 'summaries/from-looms-to-memory.md', why: 'the article that names the stored-program idea' },
-    { path: 'concepts/punched-card.md', why: 'how the first machines took their program' },
-    { path: 'entities/eniac.md', why: 'the machine it is compared with' },
+    { path: 'concepts/punched-card.md', why: 'how the first computers took their program' },
+    { path: 'entities/eniac.md', why: 'the computer it is compared with' },
     { path: 'entities/harvard-mark-i.md', why: 'the electromechanical contrast' },
   ];
   const PLAN = { how: 'planner', by: 'relevance', chosen: CHOSEN, cardsShown: { sources: 82, other: 502 }, cardsTotal: 3457, failed: null, dropped: 0, capped: 0,

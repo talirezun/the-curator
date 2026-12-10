@@ -193,7 +193,7 @@ section('§6 Ask\'s explainer words (§2.3)');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const e = EXPLAINERS['chat.page'];
-  ok(e.label === 'About Ask' && e.lead === 'Ask your notes a question: the answer is written only from your own pages, and numbers the pages it quotes. The same numbers mark those pages on the Map.' && !e.visual,
+  ok(e.label === 'About Ask' && e.lead === 'Ask your pages a question: the answer is written only from your own pages, and numbers the pages it quotes. The same numbers mark those pages on the Map.' && !e.visual,
     '★ chat.page: "About Ask", the contract\'s two sentences, no frame visual');
   for (const k of ['chat.page', 'ask.sources', 'ask.read']) ok(sentenceCount(EXPLAINERS[k].lead) <= 2, k + ': at most two sentences');
   ok(/stands alone/.test(EXPLAINERS['ask.sources'].lead) && /Map/.test(EXPLAINERS['ask.sources'].lead) && /left out/.test(EXPLAINERS['ask.read'].lead),

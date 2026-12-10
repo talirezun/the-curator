@@ -117,19 +117,19 @@ section('§1 SAVE ▾ — the default shape, each price on its face, every outco
 
   // the outcomes, both modes: the menu takes no `pro` — the SAME markup in Simple and Pro
   const states = {
-    refusal: base({ shapes: [{ shape: 'full', est: { compilable: false, refusal: 'This domain is a read-only Shared Brain mirror.' } }, { shape: 'research-page', est: PRICED['research-page'] }] }),
+    refusal: base({ shapes: [{ shape: 'full', est: { compilable: false, refusal: 'This domain is a read-only Shared Brain read-only copy.' } }, { shape: 'research-page', est: PRICED['research-page'] }] }),
     unknown: base({ shapes: [{ shape: 'full', est: { compilable: true, estimate: { priceKnown: false } } }, { shape: 'research-page', est: null }] }),
-    noKey: base({ noKey: true, keyLineHtml: '<p class="ai-run" role="note" id="chat-compile-runline"><span class="ai-run-main">Needs an AI provider key · <button type="button" class="ai-run-door" data-ai-run-door="keys">Add one in AI model &amp; keys</button></span></p>' }),
+    noKey: base({ noKey: true, keyLineHtml: '<p class="ai-run" role="note" id="chat-compile-runline"><span class="ai-run-main">Needs an API key · <button type="button" class="ai-run-door" data-ai-run-door="keys">Add one in AI model &amp; keys</button></span></p>' }),
     runLine: base({ runLineHtml: '<p class="ai-run" role="note"><span class="ai-run-main">Runs on Flash Lite 3.5</span></p>' }),
     loading: base({ shapes: [{ shape: 'full', est: 'loading' }, { shape: 'research-page', est: 'loading' }] }),
   };
   const r = (k) => SM.saveMenuHtml(states[k]);
-  ok(/read-only Shared Brain mirror/.test(words(r('refusal'))) && /<button[^>]*data-save-shape="full"[^>]*disabled|<button[^>]*disabled[^>]*data-save-shape="full"/.test(r('refusal')),
+  ok(/read-only Shared Brain read-only copy/.test(words(r('refusal'))) && /<button[^>]*data-save-shape="full"[^>]*disabled|<button[^>]*disabled[^>]*data-save-shape="full"/.test(r('refusal')),
     '★ a refusal (compilable:false) is said in the menu and its button is disabled');
   ok(/<button[^>]*data-save-unknown[^>]*>/.test(r('unknown')) && /Save to Early Computing…/.test(words(r('unknown'))) && !/data-save-shape="full"[^>]*data-kit-cost/.test(r('unknown')) &&
     /could not be estimated: you are asked before anything is spent/.test(words(r('unknown'))),
     '★ ASK-3: no estimate → "Save to ‹domain›…" with NO price, and the menu says it will ask first');
-  ok(/Needs an AI provider key/.test(words(r('noKey'))) && (r('noKey').match(/data-save-shape="[^"]+"[^>]*disabled|disabled[^>]*data-save-shape/g) || []).length === 2,
+  ok(/Needs an API key/.test(words(r('noKey'))) && (r('noKey').match(/data-save-shape="[^"]+"[^>]*disabled|disabled[^>]*data-save-shape/g) || []).length === 2,
     '★ no key: both priced items disabled, the key line and its door said in the menu');
   ok(/Runs on Flash Lite 3\.5/.test(words(r('runLine'))), '★ the run line is said in the menu');
   ok(/Checking the cost…/.test(words(r('loading'))) && !/data-kit-cost/.test(r('loading')), 'while the estimate is read: "Checking the cost…", never a guessed price');
@@ -324,7 +324,7 @@ section('§5 NO CONTROL OUTSIDE THE KIT — head, composer, Save menu, map band,
   ok(/>Hide the map</.test(P.mapButtonHtml({ open: true })) && /aria-pressed="true"/.test(P.mapButtonHtml({ open: true })) && />Map ⤢</.test(P.mapButtonHtml({ phone: true })),
     '★ pressed: "Hide the map"; a phone: "Map ⤢"');
   ok(/<kbd class="chp-kbd"[^>]*>Esc<\/kbd><\/button>/.test(s.band) && !/chat-map-keep-btn|Keep/.test(s.band), 'the band: "Leave full screen" carries Esc as a key hint; Keep left it');
-  ok(/data-never-pro[^>]*>Cost \$0\.0048/.test(s.panel) && />Hide list</.test(s.panel) && />Sources · 8</.test(s.panel), '★ ASK-13: the panel\'s cost foot (never Pro-only), Hide list and its tab');
+  ok(/data-never-pro[^>]*>Cost \$0\.0048/.test(s.panel) && />Hide list</.test(s.panel) && />Cited pages · 8</.test(s.panel), '★ ASK-13: the panel\'s cost foot (never Pro-only), Hide list and its tab');
   // CONTROL: the rule fires on a retired face back on Save
   const bad = s.head.replace('data-save-trigger=""', 'data-save-trigger="" class="btn-ai"').replace(/<button type="button" class="btn btn-secondary kit-btn" id="chat-compile-btn"/, '<button type="button" class="btn btn-ai btn-xs chat-compile-pill" id="chat-compile-btn"');
   ok(bad !== s.head && kitControlFaults(bad).some((f) => /btn-ai|chat-compile-pill/.test(f)), 'CONTROL: .btn-ai back on Save IS reported');

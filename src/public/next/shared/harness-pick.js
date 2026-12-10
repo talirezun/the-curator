@@ -282,7 +282,7 @@ export function moreLabelHtml(rest) {
 
 /** The chat door's "Others" row (v4.11.2, E4): an app The Curator does not list. */
 export const CHAT_OTHER_ID = 'other-app';
-export const CHAT_OTHER_TITLE = 'Another app that can use (MCP)';
+export const CHAT_OTHER_TITLE = 'Another chat app (MCP)';
 export const CHAT_OTHER_META = 'You paste the setup text into it';
 
 /** A labelled group of rows; its count only when it is more than 1 (v4.11.1, B). */

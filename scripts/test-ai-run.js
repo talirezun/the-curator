@@ -76,13 +76,13 @@ try {
 section('1. AI_JOBS — the binding copy, frozen, one table behind two doors');
 {
   const BINDING = [
-    ['ingest', 'Ingest', 'Domains › ① Ingest', 'build', 'json', 'before (batch) · after', ['src/brain/ingest.js']],
-    ['compile', 'Compile to wiki', 'Chat › Compile', 'build', 'json', 'before · after', ['src/brain/compile.js']],
+    ['ingest', 'Add a source', 'Domains › ① Add', 'build', 'json', 'before (batch) · after', ['src/brain/ingest.js']],
+    ['compile', 'Save to wiki', 'Ask › Save to wiki', 'build', 'json', 'before · after', ['src/brain/compile.js']],
     ['wiki-health', 'Wiki health', 'Domains › ⑤ Wiki health', 'build', 'json', 'before · after', ['src/brain/health-ai.js']],
-    ['shared-brain', 'Shared Brain push & synthesis', 'Domains › ④ Shared Brain', 'build', 'json', 'after (v3.67.1)', ['src/brain/sharedbrain-delta.js', 'src/brain/sharedbrain-synthesis.js']],
-    ['reading-plan', 'Suggest a reading plan', 'Context › ① Documents', 'build', 'json', 'before · after', ['src/brain/reading-plan.js']],
+    ['shared-brain', 'Shared Brain send & Combine', 'Domains › ④ Shared Brain', 'build', 'json', 'after (v3.67.1)', ['src/brain/sharedbrain-delta.js', 'src/brain/sharedbrain-synthesis.js']],
+    ['reading-plan', 'Suggest a reading plan', 'Context › ① Foundations', 'build', 'json', 'before · after', ['src/brain/reading-plan.js']],
     ['system-check', 'System check', 'Settings › General', 'build', 'text', 'before', ['src/brain/diagnostics.js']],
-    ['chat', 'Chat', 'Chat composer', 'chat', 'text', 'after', ['src/brain/chat.js']],
+    ['chat', 'Ask', 'Ask composer', 'chat', 'text', 'after', ['src/brain/chat.js']],
   ];
   eq(AI_JOBS.length, BINDING.length, 'seven jobs, in the contract\'s order');
   BINDING.forEach(([id, label, startedFrom, lane, mode, costShown, modules], i) => {
@@ -99,7 +99,7 @@ section('1. AI_JOBS — the binding copy, frozen, one table behind two doors');
     'AI_UNROUTED names the three dead surfaces');
   const lane = buildLaneJobs();
   eq(lane.length, 6, 'buildLaneJobs() — "Used by · 6 jobs"');
-  ok(lane.every((j) => j.lane === 'build') && !lane.some((j) => j.id === 'chat'), 'the build lane excludes Chat');
+  ok(lane.every((j) => j.lane === 'build') && !lane.some((j) => j.id === 'chat'), 'the build lane excludes Ask');
   eq(aiJob('compile'), AI_JOBS[1], 'aiJob finds a row by id');
   for (const bad of ['__proto__', 'constructor', 'toString', 'hasOwnProperty', '', null, undefined, 42, 'nope']) {
     eq(aiJob(bad), null, `aiJob(${JSON.stringify(bad)}) is null`);
@@ -290,7 +290,7 @@ section('3. describeRun — one estimate shape, absent means omitted');
   eq(up.priceKnown, false, 'unpriced: priceKnown false');
   eq(up.free, false, 'unpriced: not free');
   eq(up.costNote, 'price-not-published', 'unpriced: costNote price-not-published');
-  ok(typeof up.inputTokens === 'number' && up.outputTokensHigh === 900, 'unpriced: token figures are still shown');
+  ok(typeof up.inputTokens === 'number' && up.outputTokensHigh === 900, 'unpriced: GitHub token figures are still shown');
   delete process.env.LLM_MODEL;
 
   // 3f. FREE: zero is the measurement.

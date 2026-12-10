@@ -121,7 +121,7 @@ section('§2 ONE primary, chosen by state (C-11 · P7-10)');
   const tok = NEEDY(); tok.overview.needs = [{ id: 'token-refused', fix: 'replace-token' }, { id: 'stale-changes', days: 4, count: 14, fix: 'back-up-now' }];
   const t = render(tok);
   ok(primaryCount(t.html) === 1 && /btn-primary[^>]*data-syn-act="need-replace-token"/.test(t.needsHtml) && (t.html.match(/id="btn-sync-now"/g) || []).length === 1,
-    'a token need first: Replace token… is the primary; the later Back up now need keeps #btn-sync-now, secondary');
+    'a GitHub token need first: Replace GitHub token… is the primary; the later Back up now need keeps #btn-sync-now, secondary');
   let threw = false;
   try { SP.backupPage({ pro: false, headline: { lead: 'x', rest: '' }, backUpHtml: SP.backUpNowButton('primary'), needsHtml: n.needsHtml, rowsHtml: '' }); } catch { threw = true; }
   ok(threw, 'a header primary beside a need THROWS (the needs-you fix wins the primary)');
@@ -204,7 +204,7 @@ section('§4 the rows (b1 · b2)');
   ok(od && od.verdict === 'Only on Mac mini — a lost disk loses them.', 'H9: the drawer opens on one verdict', od && od.verdict);
   ok(/syn-dr-counts/.test(SP.originalsDrawerBody(od, '')) && !/garbled/i.test(SP.originalsDrawerBody(od, '')), 'H9: the drawer body says the counts and offers no garbled-names fix (it is Health’s)');
   // H4 (fix round 2): Simple names no path — "your knowledge folder"; Pro says it.
-  ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /Token works/.test(text(s.rowsHtml)) && /your knowledge folder/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row (Simple): repo, "your knowledge folder", Token works — no path (H4), no branch (G4)', text(s.rowsHtml));
+  ok(/Connected to you\/my-brain/.test(text(s.rowsHtml)) && /GitHub token works/.test(text(s.rowsHtml)) && /your knowledge folder/.test(text(s.rowsHtml)) && !/~\/Curator|\/domains/.test(text(s.rowsHtml)) && !/branch/.test(text(s.rowsHtml)), 'the Connection row (Simple): repo, "your knowledge folder", GitHub token works — no path (H4), no branch (G4)', text(s.rowsHtml));
   ok(/this folder: ~\/Curator\/domains/.test(text(SP.backupRowsHtml(SM.backupRows(s.f, NOW, { pro: true })))), 'the Connection row (Pro) says the folder’s path (H4)');
   const cf = SM.connectionFacts(s.f, { pro: false }).find((x) => x.k === 'This folder');
   ok(cf && /^your knowledge folder/.test(cf.v) && !/not recorded|~\//.test(cf.v), 'the connection drawer (Simple): "This folder: your knowledge folder", never a path or "not recorded yet" (H4)', cf && cf.v);
@@ -276,10 +276,10 @@ section('§8 the drawers (b4 · b5)');
   ok(/GitHub refuses a file over 100 MB/.test(text(body)), 'why they are left out is said');
   const f = render(SAFE()).f;
   const facts = SM.connectionFacts(f);
-  ok(facts.map((x) => x.k).join(',') === 'Repository,This folder,Token,Your computers' && /Mac mini · MacBook Pro/.test(facts[3].v), 'b5 facts (Simple): Repository · This folder · Token · Your computers — no branch (G4)');
-  ok(SM.connectionFacts(f, { pro: true }).map((x) => x.k).join(',') === 'Repository,Branch,This folder,Token,Your computers', 'b5 facts (Pro) add the Branch');
+  ok(facts.map((x) => x.k).join(',') === 'Repository,This folder,GitHub token,Your computers' && /Mac mini · MacBook Pro/.test(facts[3].v), 'b5 facts (Simple): Repository · This folder · GitHub token · Your computers — no branch (G4)');
+  ok(SM.connectionFacts(f, { pro: true }).map((x) => x.k).join(',') === 'Repository,Branch,This folder,GitHub token,Your computers', 'b5 facts (Pro) add the Branch');
   const cb = SP.connectionDrawerBody(facts, false);
-  ok(/Replace token…/.test(cb) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /data-explainer|kit-info|syn-undo-info/.test(cb), 'b5: Replace token… and the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
+  ok(/Replace GitHub token…/.test(cb) && /can’t undo a backup/.test(text(cb)) && !/git (client|commit)/.test(text(cb)) && /data-explainer|kit-info|syn-undo-info/.test(cb), 'b5: Replace GitHub token… and the no-undo note; the git route is the ⓘ’s (G4)', text(cb));
   // G4: no git words on the Simple page (rows, headline, needs) — the ⓘ
   // panels (<div class="xp" data-explainer>, opened on demand) are left out.
   const noXp = (html) => {
@@ -296,7 +296,7 @@ section('§8 the drawers (b4 · b5)');
   };
   for (const w of [SAFE(), NEEDY()]) {
     const r = render(w);
-    ok(!/\bbranch\b|\bgit\b|\bpush(ed)?\b|\bpull(ed)?\b|Sync complete/i.test(text(noXp(r.html))), 'Simple Backup page: no git words (branch, git, pushed, pulled)', text(noXp(r.html)).match(/.{0,40}(\bbranch\b|\bgit\b|\bpush(ed)?\b|\bpull(ed)?\b).{0,40}/i));
+    ok(!/\bbranch\b|\bgit\b|\bpush(ed)?\b|\bpull(ed)?\b|Sync complete/i.test(text(noXp(r.html))), 'Simple Backup page: no git words (branch, git, pushed, updated)', text(noXp(r.html)).match(/.{0,40}(\bbranch\b|\bgit\b|\bpush(ed)?\b|\bpull(ed)?\b).{0,40}/i));
   }
 }
 
@@ -386,7 +386,7 @@ section('§11 the Health row (OQ-5): one quiet row, never a page');
 {
   const HP = await import('../src/public/next/views/domain/health-page.js');
   const r = HP.garbledRow(9);
-  ok(/9 original file names are garbled/.test(text(r)) && /Fix… · free/.test(text(r)) && /data-yh-garbled="9"/.test(r) && /id="yh-open-garbled"/.test(r), 'garbledRow(9): "9 original file names are garbled · Fix… · free", its press hook and id');
+  ok(/9 original file names are garbled/.test(text(r)) && /Repair… · free/.test(text(r)) && /data-yh-garbled="9"/.test(r) && /id="yh-open-garbled"/.test(r), 'garbledRow(9): "9 original file names are garbled · Repair… · free", its press hook and id');
   ok(HP.garbledRow(0) === '' && HP.garbledRow(null) === '' && HP.garbledRow(undefined) === '', '0, null or absent: no row');
   const base = HP.quietRows({ changes: 2, left: 0, after: {} });
   ok(!/garbled/.test(base) && /garbled/.test(HP.quietRows({ changes: 2, left: 0, after: {}, garbled: 3 })), 'quietRows draws it only when given a count (a caller without it is unchanged)');

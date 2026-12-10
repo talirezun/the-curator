@@ -273,7 +273,7 @@ section('16. No key → the three ✨ AI actions are disabled, never hidden (v3.
     'disabled, never hidden: all three AI actions render with no key');
   ok(btns.every((b) => b.attrs === ' disabled aria-disabled="true" aria-describedby="dm-quick-runs-on"'),
     '…each one DISABLED with the kit\'s attributes, described by the no-key line');
-  ok(/<p class="ai-run" role="note" id="dm-quick-runs-on">/.test(html) && /Needs an AI provider key/.test(html),
+  ok(/<p class="ai-run" role="note" id="dm-quick-runs-on">/.test(html) && /Needs an API key/.test(html),
     'the no-key run line sits under the bar, carrying the id the buttons point at');
   ok(/data-ai-run-door="keys">Add one in AI model &amp; keys</.test(html),
     '…and its door is the shared one to Providers & keys');
