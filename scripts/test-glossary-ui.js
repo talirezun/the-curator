@@ -200,8 +200,10 @@ const used = new Set();
 {
   const bad = [];
   let nStrings = 0, nFiles = 0;
-  for (const file of walk(NEXT)) {
-    const rel = path.relative(NEXT, file);
+  // src/dev/kit (the dev-only kit page) shows words too: scanned with the app (its paths are relative to src/dev/kit, prefixed "dev-kit/")
+  const DEV_KIT = path.join(ROOT, 'src', 'dev', 'kit');
+  const targets = [...walk(NEXT).map((f) => [f, path.relative(NEXT, f)]), ...walk(DEV_KIT).map((f) => [f, path.join('dev-kit', path.relative(DEV_KIT, f))])];
+  for (const [file, rel] of targets) {
     if (rel === path.join('shared', 'agent-instructions.js')) continue; // frozen in v4.15.0 (reported below)
     if (rel === path.join('shared', 'words.js')) continue; // it LISTS the retired words (its constants are checked in §2)
     const src = readFileSync(file, 'utf8');
