@@ -180,7 +180,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
 
   const j = ctx.journal;
   if (j?.entries?.length) {
-    L.push(`## Journal — ${j.returned ?? j.entries.length} of ${j.total ?? '?'} past saves`);
+    L.push(`## Save history — ${j.returned ?? j.entries.length} of ${j.total ?? '?'} past saves`);
     L.push('');
     for (const e of j.entries) {
       L.push(`- ${e.at || '(no time)'} · ${e.headline || '(no headline)'}`);

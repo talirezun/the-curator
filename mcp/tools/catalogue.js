@@ -49,7 +49,7 @@ export const TOOL_CATALOGUE = [
   { name: 'get_raw_source',           group: 'read',  mutates: false, purpose: 'The original document a summary was built from.' },
   { name: 'get_working_state',        group: 'read',  mutates: false, purpose: 'The last handoff: what an earlier session left unfinished.' },
   { name: 'list_projects',            group: 'read',  mutates: false, purpose: 'Which projects have working state, newest first.' },
-  { name: 'get_project_context',      group: 'read',  mutates: false, purpose: 'One-call bootstrap: brief, handoff and canonical documents.' },
+  { name: 'get_project_context',      group: 'read',  mutates: false, purpose: 'One-call bootstrap: brief, handoff and foundations.' },
   // ── Write block in index.js — three of these only inspect ──────────────────
   { name: 'compile_to_wiki',          group: 'write', mutates: true,  purpose: "Write this conversation's findings into the wiki." },
   { name: 'scan_wiki_health',         group: 'read',  mutates: false, purpose: 'Scan for broken links, orphan pages and duplicates.' },
@@ -59,7 +59,7 @@ export const TOOL_CATALOGUE = [
   { name: 'dismiss_wiki_issue',       group: 'write', mutates: true,  purpose: 'Stop a health issue surfacing on future scans.' },
   { name: 'undismiss_wiki_issue',     group: 'write', mutates: true,  purpose: 'Bring a dismissed health issue back into scans.' },
   { name: 'save_working_state',       group: 'write', mutates: true,  purpose: "Save this session's handoff so the next one resumes." },
-  { name: 'save_project_brief',       group: 'write', mutates: true,  purpose: 'Write the standing brief, only when you ask.' },
+  { name: 'save_project_brief',       group: 'write', mutates: true,  purpose: 'Write the brief, only when you ask.' },
   { name: 'save_foundation',          group: 'write', mutates: true,  purpose: 'Write one canonical project document, only when commissioned.' },
 ];
 

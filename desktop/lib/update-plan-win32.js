@@ -128,9 +128,9 @@ export const WIN32_INSTALL_OUTCOMES = Object.freeze({
   'exe-in-use': 'The Curator was not updated, because an agent harness connected to it (such as Claude Desktop) was still using it. Quit that app, then open The Curator and choose Install update again. Nothing was changed.',
   'app-did-not-quit': 'The Curator did not close in time, so the update was not installed. Nothing was changed. Quit The Curator, open it again and choose Install update.',
   'installer-changed': 'The downloaded installer changed after it was checked, so it was not run. Nothing was changed. Check for updates again.',
-  'installer-failed': 'The update could not be completed. Your notes, keys and settings are safe: they are kept outside the program folder. To repair The Curator, run the installer again, or download it from the releases page.',
-  'installer-timeout': 'The update did not finish in time. Your notes, keys and settings are safe: they are kept outside the program folder. If The Curator does not open, run the installer again, or download it from the releases page.',
-  'not-updated': 'The update did not finish, and The Curator is still on the previous version. Your notes, keys and settings are safe. Check for updates again, or download the installer from the releases page.',
+  'installer-failed': 'The update could not be completed. Your knowledge folder, keys and settings are safe: they are kept outside the program folder. To repair The Curator, run the installer again, or download it from the releases page.',
+  'installer-timeout': 'The update did not finish in time. Your knowledge folder, keys and settings are safe: they are kept outside the program folder. If The Curator does not open, run the installer again, or download it from the releases page.',
+  'not-updated': 'The update did not finish, and The Curator is still on the previous version. Your knowledge folder, keys and settings are safe. Check for updates again, or download the installer from the releases page.',
 });
 
 /** The question the helper adds when a kept installer can repair the app. */

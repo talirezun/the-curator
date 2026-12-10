@@ -2794,8 +2794,8 @@ async function writeBriefDoc(domain, project, body, {
     return {
       ok: false, reason: 'would-replace-larger-brief',
       message:
-        `Refusing to replace the standing brief for "${target.project}" with a much smaller one. `
-        + `${verdict.why} project.md is overwritten in place and there is NO journal behind tier 1, so the `
+        `Refusing to replace the brief for "${target.project}" with a much smaller one. `
+        + `${verdict.why} project.md is overwritten in place and there is NO save history behind tier 1, so the `
         + 'stored text would not be recoverable. A brief write replaces the WHOLE document, so send the '
         + 'complete brief rather than the part you are changing. If you really do mean to replace it, '
         + 'repeat the call with replace: true.',
@@ -2886,7 +2886,7 @@ export async function saveProjectBriefText(domain, project, text, opts = {}) {
   if (!clean) {
     return {
       ok: false, reason: 'empty-brief',
-      message: 'The brief would be empty. Send the complete standing brief as markdown — '
+      message: 'The brief would be empty. Send the complete brief as markdown — '
         + 'what this project is, how you want it worked on, and the decisions not to re-litigate.',
     };
   }
@@ -3108,8 +3108,8 @@ export async function deleteProject(domain, project, opts = {}) {
   if (opts.confirm !== slug) {
     return {
       ok: false, reason: 'confirm-required',
-      message: `Deleting "${slug}" removes its standing brief, every handoff and every journal under it `
-        + 'from the project list — the journal is the only history there is, and it goes too. The folder is '
+      message: `Deleting "${slug}" removes its brief, every handoff and every save history under it `
+        + 'from the project list — the save history is the only history there is, and it goes too. The folder is '
         + 'moved to The Curator\'s trash, not erased. Repeat the call with '
         + `confirm: "${slug}" to proceed.`,
     };
@@ -3306,7 +3306,7 @@ export async function deleteWorkStream(domain, project, scope, opts = {}) {
   if (!opts || opts.confirm !== r.scope) {
     return {
       ok: false, reason: 'confirm-required',
-      message: `Deleting the scope "${r.scope}" removes every computer's handoff and journal in it. `
+      message: `Deleting the scope "${r.scope}" removes every computer's handoff and save history in it. `
         + 'The folder is moved to The Curator\'s trash, not erased. Repeat the call with '
         + `confirm: "${r.scope}" to proceed.`,
     };
@@ -3656,7 +3656,7 @@ export async function saveWorkingState(project, input = {}) {
   if (!hl.text) {
     return {
       ok: false, reason: 'missing-headline',
-      message: 'A one-line `headline` is required — it is what the scope index and the journal show, ' +
+      message: 'A one-line `headline` is required — it is what the scope index and the save history show, ' +
                'and it is the only thing a future session sees before deciding to open this state.',
     };
   }
@@ -3942,7 +3942,7 @@ export function scopeChoiceSentence(result) {
  */
 function otherToolNote(ow) {
   const who = String(ow.harnessLabel || ow.harness || 'another tool').slice(0, 40);
-  const kept = ow.previousPath ? '; its text was kept as previous.md.' : '; the Journal keeps only its headline.';
+  const kept = ow.previousPath ? '; its text was kept as previous.md.' : '; the Save history keeps only its headline.';
   const head = `handoff: this save replaced the handoff ${who} wrote here${ow.writtenAt ? ` at ${ow.writtenAt}` : ''}`;
   const hl = ow.headline ? String(ow.headline) : '';
   for (const n of [40, 20]) {
@@ -3968,7 +3968,7 @@ export function otherToolReplaceSentence(ow, scope) {
   const hl = ow.headline ? ` ("${String(ow.headline).slice(0, 200)}")` : '';
   const kept = ow.previousPath
     ? ` Its text was kept as previous.md (${ow.previousPath}) — read it with get_working_state and \`previous: true\` on scope \`${scope}\`; the next time another agent harness's handoff is replaced here, that copy is replaced too.`
-    : ' Its text is not kept — the Journal keeps only its headline.';
+    : ' Its text is not kept — the Save history keeps only its headline.';
   const own = ow.suggestedScope;
   const advice = own && own !== scope
     ? ` From now on save under your own scope (e.g. \`${own}\`), and read ${who}'s work by naming its scope.`
@@ -5041,7 +5041,7 @@ export async function readWorkingState(project, opts = {}) {
     if (!out.scopeCount) {
       out.message = scopeResolution.resolvedBy === 'latest'
         ? `No scope has been saved in "${inner}" yet, so there is no latest one to open.`
-          + (out.brief.present ? ' The standing brief IS present.' : '')
+          + (out.brief.present ? ' The brief IS present.' : '')
         : out.brief.present
           ? 'No session state saved for this project yet — only the project brief.'
           : 'No working state saved for this project yet.';
@@ -7284,7 +7284,7 @@ export async function saveFoundation(domain, project, input = {}) {
       return {
         ok: false, reason: 'would-replace-larger-foundation',
         message: `Refusing to replace "${slug}" (${priorBytes} bytes stored) with ${buf.length} bytes — under `
-          + `${Math.round(FOUNDATION_REPLACE_RATIO * 100)}% of it. A foundation is replaced WHOLE and there is no journal `
+          + `${Math.round(FOUNDATION_REPLACE_RATIO * 100)}% of it. A foundation is replaced WHOLE and there is no save history `
           + 'behind it, so the stored text would not be recoverable. Send the complete document, or repeat the call '
           + 'with replace: true if you really mean to replace it.',
         existing: { bytes: priorBytes, updatedAt: prior ? prior.updatedAt : null },
