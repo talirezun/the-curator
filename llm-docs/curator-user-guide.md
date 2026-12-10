@@ -960,7 +960,7 @@ Two cases need two setups. The **Claude app** and **Claude Code** are two produc
 
 Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#where-each-agent-harness-runs--one-setup-several-places
 
-Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-system-check-in-the-app
+Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-connecting-an-agent-harness-in-the-app
 
 ## What do the Agent harnesses tab's words mean?
 
