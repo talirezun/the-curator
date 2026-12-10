@@ -119,7 +119,7 @@ section('§1 single-file ingest: a bad key (the server translated the frame)');
   ok(state.errorMessage === KEY_SENTENCE, '★ the plain sentence is the message', state.errorMessage);
   ok(state.errorDetail === DETAIL, '★ the frame\'s detail is kept (it used to be thrown away with the frame)', state.errorDetail);
   ok(html.includes(net.renderErrorDetail(DETAIL)), '★ the failure block shows the detail line under the sentence', html);
-  ok(/Ingest failed/.test(html) && text(html).includes(KEY_SENTENCE), 'the heading and the sentence stay', html);
+  ok(/Adding the source failed/.test(html) && text(html).includes(KEY_SENTENCE), 'the heading and the sentence stay', html);
 }
 
 section('§2 single-file ingest: an OLDER server sends the raw provider text');
@@ -144,7 +144,7 @@ section('§4 single-file ingest: JSON refusals before the stream');
   const a = await ingestWith(async () => jsonResponse(400, { error: PREFLIGHT }));
   ok(a.state.errorMessage === PREFLIGHT, '★ a deliberate refusal passes through UNCHANGED', a.state.errorMessage);
   const b = await ingestWith(async () => jsonResponse(500, undefined));
-  ok(b.state.errorMessage === 'The ingest could not start.' && !/HTTP|\(5/.test(b.state.errorMessage), '★ an empty 500 says it in words, never "Ingest failed (500)"', b.state.errorMessage);
+  ok(b.state.errorMessage === 'Adding the source could not start.' && !/HTTP|\(5/.test(b.state.errorMessage), '★ an empty 500 says it in words, never "Adding the source failed (500)"', b.state.errorMessage);
   ok(b.state.errorDetail === 'HTTP 500', 'and the status is the detail', b.state.errorDetail);
   const c = await ingestWith(async () => jsonResponse(500, { error: 'Something went wrong inside The Curator. Try again.', detail: 'TypeError: x is undefined', code: 'internal-error' }));
   ok(c.state.errorDetail === 'TypeError: x is undefined' && c.html.includes(net.renderErrorDetail('TypeError: x is undefined')), 'a body\'s detail reaches the screen');
@@ -313,9 +313,9 @@ section('§12 compile confirm: a whole-sentence reason follows the copy, a short
     ${lift(chatSrc, 'buildCompileConfirmCopy', 'chat.js')}
     return buildCompileConfirmCopy;
   `)((p) => p, (n) => '$' + n);
-  const a = build(null, 'articles', 'Chat', SERVER_DOWN);
+  const a = build(null, 'articles', 'Ask', SERVER_DOWN);
   ok(a.detail.startsWith('The cost could not be estimated, so') && a.detail.endsWith(SERVER_DOWN) && !/\(The Curator/.test(a.detail), '★ a sentence is not squeezed into parentheses', a.detail);
-  const b = build(null, 'articles', 'Chat', 'the request failed');
+  const b = build(null, 'articles', 'Ask', 'the request failed');
   ok(/could not be estimated \(the request failed\)/.test(b.detail), 'a short reason: byte-identical shape');
 }
 

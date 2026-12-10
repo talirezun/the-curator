@@ -106,7 +106,7 @@ function section(t) { console.log(`\n${t}`); }
 function extractFunction(src, name) {
   const marker = new RegExp(`(?:^|\\n)(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`);
   const m = marker.exec(src);
-  if (!m) throw new Error(`extractFunction: "${name}" not found in chat.js`);
+  if (!m) throw new Error(`extractFunction: "${name}" not found in Ask.js`);
   const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
   let p = src.indexOf('(', start);
   let parenDepth = 0;
@@ -397,7 +397,7 @@ section('§2  The orbit is the only thing moving, and CSS owns its period');
   const rafSites = (chatSrc.match(/requestAnimationFrame/g) || []).length;
   const rafInSched = (sched.match(/requestAnimationFrame/g) || []).length;
   ok(rafSites === rafInSched && rafSites > 0,
-    `every requestAnimationFrame in chat.js is inside schedulePaintStream (${rafInSched} of ${rafSites})`);
+    `every requestAnimationFrame in Ask.js is inside schedulePaintStream (${rafInSched} of ${rafSites})`);
 }
 
 // ── §3 The elapsed clock ─────────────────────────────────────────────────
@@ -453,7 +453,7 @@ section('§4  The notice states what we measured, and stays silent when we did n
   ok(/chat-thinking-slow/.test(late), 'past the bound the notice appears');
   ok(/GLM 5\.3 Flash measured at about 3m 6s per call/.test(late),
     'it names the model and the figure we actually recorded');
-  ok(/larger prompt than a chat turn/.test(late),
+  ok(/larger prompt than an Ask turn/.test(late),
     'it names the workload the figure came from rather than passing it off as a prediction');
 
   const un = bodyAt(21_000, unmeasured);
@@ -516,7 +516,7 @@ section('§6  Stop is still the way out of a long wait');
   // §6b CLASS SCAN, labelled as one: aborting from anywhere but the Stop
   // handler would turn "navigate away" into "destroy the paid answer".
   const abortSites = (chatSrc.match(/\.abort\(/g) || []).length;
-  ok(abortSites === 1, `§6b source scan: exactly one \`.abort(\` call site in chat.js (found ${abortSites})`);
+  ok(abortSites === 1, `§6b source scan: exactly one \`.abort(\` call site in Ask.js (found ${abortSites})`);
   ok(/function cancelCurrentSend[\s\S]{0,900}?\.abort\(/.test(chatSrc),
     '§6b source scan: that one call site is inside cancelCurrentSend, the Stop handler');
 }
@@ -547,7 +547,7 @@ section('§7  The stylesheet: inherited motion, tokenised type, no reach-in');
   // Class invariant over the whole file (the v3.20.0 rule).
   const decls = cssSrc.replace(/\/\*[\s\S]*?\*\//g, '');
   const pxFont = decls.match(/font-size:\s*[^;]*?\d+px/g) || [];
-  ok(pxFont.length === 0, `no hardcoded px font-size anywhere in chat.css (found ${pxFont.length})`);
+  ok(pxFont.length === 0, `no hardcoded px font-size anywhere in Ask.css (found ${pxFont.length})`);
 
   // Every custom property this change references must actually exist —
   // an undefined one fails SILENTLY at computed-value time.

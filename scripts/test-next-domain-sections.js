@@ -319,8 +319,8 @@ if (!retire('test-next-domain-sections', 'S1', ['renderStatCards', 'renderBrowse
     // like the other three sections' — so the label is asserted where it now
     // lives, and the summary is required to carry the ACCESSIBLE name that a
     // chevron-and-a-date row would otherwise lack.
-    ok('the Ingest section is labelled Ingest',
-      /dm-section-eyebrow" id="dm-sources-title" tabindex="-1">Ingest</.test(html), html.slice(0, 900));
+    ok('the Add a source section is labelled Add a source',
+      /dm-section-eyebrow" id="dm-sources-title" tabindex="-1">Add a source</.test(html), html.slice(0, 900));
     ok('the Shared Brain section is labelled Shared Brain, by a focusable-on-landing title',
       /dm-section-eyebrow" id="dm-shared-title" tabindex="-1">Shared Brain</.test(html), html.slice(0, 900));
     ok('...and neither section says "ADD SOURCES"', !/ADD SOURCES/.test(html));
@@ -346,9 +346,9 @@ if (!retire('test-next-domain-sections', 'S1', ['renderStatCards', 'renderBrowse
         && html.includes('id="dm-shared-info-btn" data-tx-info="dm-shared-info" aria-expanded="false" '
           + 'aria-controls="dm-shared-info" aria-label="' + EXPLAINERS['domains.shared-brain'].label + '"'),
         (/id="dm-shared-info"[^>]*>[^]{0,120}/.exec(html) || ['(none)'])[0]);
-      ok('...which contrasts Push with Pull',
-        /<th scope="row">Push<\/th>/.test(explainerHtml('domains.shared-brain'))
-        && /<th scope="row">Pull<\/th>/.test(explainerHtml('domains.shared-brain')));
+      ok('...which contrasts Send with Get updates',
+        /<th scope="row">Send<\/th>/.test(explainerHtml('domains.shared-brain'))
+        && /<th scope="row">Get updates<\/th>/.test(explainerHtml('domains.shared-brain')));
     }
     // ── ① IS NOT A FOLD (v3.65.2, I1) ───────────────────────────────────
     // The maintainer: "Ingest is number one but hidden below a drop-down. Get
@@ -399,7 +399,7 @@ if (!retire('test-next-domain-sections', 'S1', ['renderStatCards', 'renderBrowse
       && /PDF, Markdown or text file/.test(explainerHtml('ingest.page')),
       (/<div class="tx-vh-panel" id="dm-ingest-info"[^]{0,160}/.exec(html) || ['(none)'])[0]);
     ok('...and the mark that opens it sits in the head row, beside the title',
-      /<div class="cur-section-head-row dm-section-head-row"><div class="cur-section-hd dm-section-hd"><span class="cur-section-num dm-section-num" aria-hidden="true">1<\/span><div class="cur-group-title cur-section-title dm-section-eyebrow" id="dm-sources-title" tabindex="-1">Ingest<\/div><\/div><button type="button" class="tx-vh-info" id="dm-ingest-info-btn"/.test(html),
+      /<div class="cur-section-head-row dm-section-head-row"><div class="cur-section-hd dm-section-hd"><span class="cur-section-num dm-section-num" aria-hidden="true">1<\/span><div class="cur-group-title cur-section-title dm-section-eyebrow" id="dm-sources-title" tabindex="-1">Add a source<\/div><\/div><button type="button" class="tx-vh-info" id="dm-ingest-info-btn"/.test(html),
       (/<div class="cur-section-head dm-section dm-section-hd-block dm-sources-hd">[^]{0,300}/.exec(html) || ['(none)'])[0]);
     // ── AND THE HEAD BLOCK IS STILL ONE TOP-LEVEL SIBLING ───────────────
     // D-J: `patchMainAroundHosts` finds a hosted fold by `before.id` over the
@@ -476,7 +476,7 @@ if (!retire('test-next-domain-sections', 'S1', ['renderStatCards', 'renderBrowse
     eq('...and every numeral opens a head row',
       (html.match(/<div class="cur-section-hd dm-section-hd"><span class="cur-section-num dm-section-num"/g) || []).length,
       3);
-    for (const [n, word] of [['1', 'Ingest'], ['2', 'Pages'], ['4', 'Shared Brain']]) {
+    for (const [n, word] of [['1', 'Add a source'], ['2', 'Pages'], ['4', 'Shared Brain']]) {
       const at = html.indexOf('>' + n + '</span>');
       const title = html.indexOf(word, at);
       ok('numeral ' + n + ' is the one beside ' + word,
@@ -611,9 +611,9 @@ const hostPresent = (html) =>
   ok('...and on a mature one — the old "closed once ingested" default is gone', hostPresent(mature));
   eq('...where it is NOT a fold that happens to be open: it has no `open` at all',
     foldOpen(mature, 'dm-sources-fold'), false);
-  ok('the fresh domain reads "nothing ingested yet" in ①\'s head row',
-    /<span class="cur-section-meta dm-fold-meta dm-section-meta">nothing ingested yet<\/span>/.test(fresh));
-  ok('...and the mature one "last ingest …"',
+  ok('the fresh domain reads "nothing added yet" in ①\'s head row',
+    /<span class="cur-section-meta dm-fold-meta dm-section-meta">nothing added yet<\/span>/.test(fresh));
+  ok('...and the mature one "last added …"',
     /<span class="cur-section-meta dm-fold-meta dm-section-meta">last ingest [^<]+<\/span>/.test(mature));
   eq('④ is not a fold that happens to be closed: it has no `open` at all',
     foldOpen(mature, 'dm-shared-fold'), false);
@@ -622,7 +622,7 @@ const hostPresent = (html) =>
   ok('its head reading is EMPTY before the panel has reported — never a guess (D6)',
     /<span class="cur-section-meta dm-fold-meta dm-section-meta" id="dm-shared-reading"><\/span>/.test(mature));
   ok('...and is the recorded reading once it has',
-    /id="dm-shared-reading">contributes to Cohort<\/span>/.test(renderCard({ sharedReading: 'contributes to Cohort' })));
+    /id="dm-shared-reading">contributes to Group<\/span>/.test(renderCard({ sharedReading: 'contributes to Group' })));
 }
 {
   // A STORED `sources` FROM v3.64.x–v3.65.1 CANNOT HIDE ①. Driven with the
@@ -840,16 +840,16 @@ const hostPresent = (html) =>
 } // retired: if (!retire('test-next-domain-sections', 'S2', ['sectionFold
 // ═════════════════════════════════════════════════════════════════════════
 section('S3 -- A `shared-*` MIRROR: NO INGEST, NO JUMPS, NO ENABLE CONTROL');
-if (!retire('test-next-domain-sections', 'S3', ['renderStatCards'], 'a mirror has no Add tab: test-domain-page.js §1')) {
+if (!retire('test-next-domain-sections', 'S3', ['renderStatCards'], 'a read-only copy has no Add tab: test-domain-page.js §1')) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const mirror = renderCard({ readonlySet: new Set(['alpha']) });
   const nodes = flatten(parseHtmlToChildren(mirror));
-  ok('a mirror renders NO INGEST section at all -- absent, never disabled',
+  ok('a read-only copy renders NO INGEST section at all -- absent, never disabled',
     !nodes.some((n) => n.attrs.id === 'dm-sources-fold'), mirror.slice(0, 200));
   ok('...and no host element for it either',
     !mirror.includes('dm-sources-host'));
-  ok('...while the SHARED BRAIN section is still there, because a mirror IS one',
+  ok('...while the SHARED BRAIN section is still there, because a read-only copy IS one',
     nodes.some((n) => n.attrs.id === 'dm-shared-fold'));
   ok('...and the OVERVIEW offers NEITHER jump tile, since there is nothing to jump to',
     !nodes.some((n) => n.attrs['data-stat-jump'] === 'sources'
@@ -871,7 +871,7 @@ if (!retire('test-next-domain-sections', 'S3', ['renderStatCards'], 'a mirror ha
   // one — because the section is new and the off-state it hosts is a line
   // and a door rendered by views/shared.js, not a second toggle here.
   for (const [what, html] of [['a contributing domain', renderCard()],
-                              ['a mirror', renderCard({ readonlySet: new Set(['alpha']) })],
+                              ['a read-only copy', renderCard({ readonlySet: new Set(['alpha']) })],
                               ['the fold open', renderCard({ sectionPrefs: { alpha: { shared: true } } })]]) {
     ok('no #btn-sb-enable anywhere on ' + what, !html.includes('btn-sb-enable'));
   }
@@ -884,7 +884,7 @@ if (!retire('test-next-domain-sections', 'S3', ['renderStatCards'], 'a mirror ha
 } // retired: if (!retire('test-next-domain-sections', 'S3', ['renderStatC
 // ═════════════════════════════════════════════════════════════════════════
 section('S4 -- THE LENS: WIKI, CONTEXT, ALL -- one selection, two controls');
-if (!retire('test-next-domain-sections', 'S4', ['selectBrowseFacet', 'browseMatches'], "the lens is Pro's Segmented (Wiki · Project files · All): test-domain-page.js §4, e2e-domain.mjs §9")) {
+if (!retire('test-next-domain-sections', 'S4', ['selectBrowseFacet', 'browseMatches'], "the lens is Pro's Segmented (Wiki · Foundations · All): test-domain-page.js §4, e2e-domain.mjs §9")) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const b = () => mainState().browse;
@@ -1144,7 +1144,7 @@ function ingestSectionBusy() { return busyAnswer; }
 function sharedSectionBusy() { return sharedBusyAnswer; }
 function mountHostedSections() { calls.mounted.push(1); }
 function render() { calls.render++; }
-// THE ECHO QUEUE (v3.64.1). The patch pushes one entry per programmatic
+// THE ECHO QUEUE (v3.64.1). The patch sends one entry per programmatic
 // \`open\` write so the fold's own toggle listener can tell its own echo from a
 // real click. This sandbox does not run that listener, so it only has to exist
 // and be observable.
@@ -1182,7 +1182,7 @@ const COLUMN2 = (overviewLabel, healthLabel) =>
   '<section class="dm-overview"><div class="dm-stats-grid">' + overviewLabel + '</div></section>' +
   // v3.65.2: ① is a head block (an ordinary child carrying the reading) and
   // a `<section>` host — never a `<details>`. ④ is still a fold.
-  '<div class="dm-section dm-section-hd-block dm-sources-hd"><span class="dm-fold-meta dm-section-meta">last ingest 3 days ago</span></div>' +
+  '<div class="dm-section dm-section-hd-block dm-sources-hd"><span class="dm-fold-meta dm-section-meta">last added 3 days ago</span></div>' +
   '<section class="dm-fold dm-sources" id="dm-sources-fold"><div class="dm-fold-body"><div id="dm-sources-host"></div></div></section>' +
   '<section class="dm-pages"><div class="dm-browse-card"></div></section>' +
   '<section class="dm-projects"></section>' +
@@ -1203,7 +1203,7 @@ const COLUMN = (healthLabel) =>
   '<section class="dm-overview"><div class="dm-stats-grid"></div></section>' +
   // v3.65.2: ① is a head block (an ordinary child carrying the reading) and
   // a `<section>` host — never a `<details>`. ④ is still a fold.
-  '<div class="dm-section dm-section-hd-block dm-sources-hd"><span class="dm-fold-meta dm-section-meta">last ingest 3 days ago</span></div>' +
+  '<div class="dm-section dm-section-hd-block dm-sources-hd"><span class="dm-fold-meta dm-section-meta">last added 3 days ago</span></div>' +
   '<section class="dm-fold dm-sources" id="dm-sources-fold"><div class="dm-fold-body"><div id="dm-sources-host"></div></div></section>' +
   '<section class="dm-pages"><div class="dm-browse-card"></div></section>' +
   '<section class="dm-projects"></section>' +
@@ -1297,19 +1297,19 @@ const COLUMN = (healthLabel) =>
   // other section, while the `<section>` host beside it is never replaced,
   // idle or busy, because its body belongs to the panel.
   const withMeta = (meta) => COLUMN('scanning')
-    .replace('last ingest 3 days ago', meta);
-  const { inner } = mountColumn(LIVE(withMeta('last ingest 3 days ago')));
+    .replace('last added 3 days ago', meta);
+  const { inner } = mountColumn(LIVE(withMeta('last added 3 days ago')));
   const hdBefore = inner.children[2];
   const srcBefore = inner.children[3];
   const hostBefore = srcBefore.children[0].children[0];
   patchBox.__reset();
   patchBox.__echoes().length = 0;
   patchBox.__setBusy(false);
-  patchBox.setMain(withMeta('nothing ingested yet'), 1);
+  patchBox.setMain(withMeta('nothing added yet'), 1);
   ok('CONTROL -- the two columns really differ, and only in ①\'s head',
     withMeta('a') !== withMeta('b'));
   ok('the head block is REPLACED, so the reading follows the domain',
-    inner.children[2] !== hdBefore && /nothing ingested yet/.test(inner.children[2].outerHTML),
+    inner.children[2] !== hdBefore && /nothing added yet/.test(inner.children[2].outerHTML),
     inner.children[2].outerHTML);
   ok('the ① section NODE survives even while idle — its body belongs to the panel',
     inner.children[3] === srcBefore, 'the section was replaced');
@@ -1323,8 +1323,8 @@ const COLUMN = (healthLabel) =>
   // grows by one per paint for ever.
   eq('an idle paint over ① queues NO echo', patchBox.__echoes().length, 0);
   eq('...and writes no `open` onto the section', inner.children[3].open, undefined);
-  patchBox.setMain(withMeta('last ingest 1 day ago'), 1);
-  patchBox.setMain(withMeta('last ingest 2 days ago'), 1);
+  patchBox.setMain(withMeta('last added 1 day ago'), 1);
+  patchBox.setMain(withMeta('last added 2 days ago'), 1);
   eq('...however many paints follow', patchBox.__echoes().length, 0);
 }
 {
@@ -1365,7 +1365,7 @@ const COLUMN = (healthLabel) =>
   const REAL = (reading, healthLabel) =>
     '<div class="dm-path-eyebrow">domains/alpha/</div>' +
     '<section class="dm-overview"><div class="dm-stats-grid"></div></section>' +
-    '<div class="dm-section dm-section-hd-block dm-sources-hd"><span class="dm-fold-meta dm-section-meta">last ingest 3 days ago</span></div>' +
+    '<div class="dm-section dm-section-hd-block dm-sources-hd"><span class="dm-fold-meta dm-section-meta">last added 3 days ago</span></div>' +
     '<section class="dm-fold dm-sources" id="dm-sources-fold"><div class="dm-fold-body"><div id="dm-sources-host"></div></div></section>' +
     '<section class="dm-pages"><div class="dm-browse-card"></div></section>' +
     '<section class="dm-projects"></section>' +
@@ -1375,7 +1375,7 @@ const COLUMN = (healthLabel) =>
   const LIVE2 = (html) => LIVE(html).replace('<div class="dm-host" id="dm-shared-host"></div>',
     '<div class="dm-host" id="dm-shared-host"><div class="sb-admin-token-box"><code>sbat_SHOWN_ONCE</code></div></div>');
   for (const busy of [false, true]) {
-    const { inner } = mountColumn(LIVE2(REAL('contributes to Cohort', 'scanning')));
+    const { inner } = mountColumn(LIVE2(REAL('contributes to Group', 'scanning')));
     const shSection = inner.children[7];
     const shHost = shSection.children[0].children[0];
     const shHead = inner.children[6];
@@ -1383,7 +1383,7 @@ const COLUMN = (healthLabel) =>
     patchBox.__echoes().length = 0;
     patchBox.__setBusy(busy);
     patchBox.__setSharedBusy(busy);
-    patchBox.setMain(REAL('contributes to Cohort', '3 issues'), 1);
+    patchBox.setMain(REAL('contributes to Group', '3 issues'), 1);
     const tag = busy ? ' (busy)' : ' (idle)';
     eq('CONTROL -- ④ is a <section> at its own index' + tag, shSection.tagName, 'SECTION');
     ok('④\'s section is the SAME node after a paint' + tag, inner.children[7] === shSection);
@@ -1399,13 +1399,13 @@ const COLUMN = (healthLabel) =>
   {
     // A CHANGED READING (a domain switch) replaces the HEAD — an ordinary
     // child — and never the section.
-    const { inner } = mountColumn(LIVE2(REAL('contributes to Cohort', 'x')));
+    const { inner } = mountColumn(LIVE2(REAL('contributes to Group', 'x')));
     const shSection = inner.children[7];
     const shHead = inner.children[6];
     patchBox.__reset();
-    patchBox.setMain(REAL('mirror of Cohort', 'x'), 1);
+    patchBox.setMain(REAL('read-only copy of Group', 'x'), 1);
     ok('a changed ④ reading replaces its head block', inner.children[6] !== shHead
-      && /mirror of Cohort/.test(inner.children[6].outerHTML));
+      && /read-only copy of Group/.test(inner.children[6].outerHTML));
     ok('...and leaves the section and its host alone', inner.children[7] === shSection);
   }
 }
@@ -1632,7 +1632,7 @@ function stage(sourcesOpen, sharedOpen, ids) {
     mountBox.__calls().mountShared.length, 0);
   eq('...without a teardown, so a push in flight and a shown-once token survive',
     mountBox.__calls().unmountShared, 0);
-  eq('...and remounts Ingest, whose DESTINATION is what changed',
+  eq('...and remounts Add a source, whose DESTINATION is what changed',
     mountBox.__calls().mountIngest.length, 1);
   eq('...at the new domain', mountBox.__calls().mountIngest[0].domain, 'beta');
   ok('CONTROL -- the fold elements were the same objects throughout',
@@ -1690,7 +1690,7 @@ function stage(sourcesOpen, sharedOpen, ids) {
   mountBox.__reset();
   mountBox.mountHostedSections(1);
   eq('a busy Shared Brain panel is not taken down by closing its fold', mountBox.__calls().unmountShared, 0);
-  eq('...and a busy Ingest panel is certainly not', mountBox.__calls().unmountIngest, 0);
+  eq('...and a busy Add a source panel is certainly not', mountBox.__calls().unmountIngest, 0);
   mountBox.__setBusy(false, false);
 }
 {
@@ -1708,7 +1708,7 @@ function stage(sourcesOpen, sharedOpen, ids) {
   mountBox.__setDocument(doc);
   mountBox.__reset();
   mountBox.mountHostedSections(1);
-  eq('arriving on a mirror takes the Ingest panel down', mountBox.__calls().unmountIngest, 1);
+  eq('arriving on a read-only copy takes the Add a source panel down', mountBox.__calls().unmountIngest, 1);
   eq('...and mounts nothing in its place', mountBox.__calls().mountIngest.length, 0);
 }
 {
@@ -1899,7 +1899,7 @@ section('S6 -- THE TEARDOWN TAKES BOTH PANELS DOWN');
   const teardown = callOrFail('onEnter returns a teardown', () => tdBox.onEnter(1));
   if (typeof teardown === 'function') {
     teardown();
-    eq('the teardown unmounts the Ingest panel', tdBox.__calls().unmountIngest, 1);
+    eq('the teardown unmounts the Add a source panel', tdBox.__calls().unmountIngest, 1);
     eq('...and the Shared Brain panel -- which is what closes a PAT-holding wizard',
       tdBox.__calls().unmountShared, 1);
     const f = tdBox.__flags();
@@ -1983,7 +1983,7 @@ if (!retire('test-next-domain-sections', 'S7', ['renderStatCards', 'sharedJumpRe
   // The SOURCES reading is the domain's own last write, or the honest absence.
   // v3.72.1 (F2/F3): day precision off the real lastWriteReading, and only
   // when the newest log entry IS an ingest (the fixture says so).
-  ok('SOURCES reads the last ingest', /dm-stat-value">today</.test(html), html.slice(0, 300));
+  ok('SOURCES reads the last added', /dm-stat-value">today</.test(html), html.slice(0, 300));
   const never = renderCard({ domains: [{ slug: 'alpha', displayName: 'Alpha', pageCount: 0,
     lastIngestDate: null, pageCounts: { entities: 0, concepts: 0, summaries: 0, other: 0 } }] });
   ok('...and says "nothing yet" rather than inventing a date', /dm-stat-value">nothing yet</.test(never));
@@ -1998,15 +1998,15 @@ if (!retire('test-next-domain-sections', 'S7', ['renderStatCards', 'sharedJumpRe
   eq('a disabled install never shows it, whatever the counts say',
     R({ enabled: false, kind: 'contributing', contributingCount: 3, mirrorCount: 0 }).show, false);
   const one = R({ enabled: true, kind: 'contributing', contributingCount: 1, mirrorCount: 0 });
-  ok('one cohort reads as one cohort', one.show === true && one.value === '1 cohort', JSON.stringify(one));
-  eq('...and two read as two', R({ enabled: true, kind: 'contributing', contributingCount: 2, mirrorCount: 0 }).value, '2 cohorts');
+  ok('one group reads as one group', one.show === true && one.value === '1 group', JSON.stringify(one));
+  eq('...and two read as two', R({ enabled: true, kind: 'contributing', contributingCount: 2, mirrorCount: 0 }).value, '2 groups');
   const mir = R({ enabled: true, kind: 'mirror', contributingCount: 0, mirrorCount: 1 });
-  ok('a mirror says what it is rather than counting', mir.show === true && mir.value === 'mirror', JSON.stringify(mir));
+  ok('a read-only copy says what it is rather than counting', mir.show === true && mir.value === 'mirror', JSON.stringify(mir));
   // AND THE MARKUP READS IT, rather than deriving a second answer.
-  const shown = renderCard({ sharedJump: { show: true, value: '2 cohorts' } });
+  const shown = renderCard({ sharedJump: { show: true, value: '2 groups' } });
   const tile = flatten(parseHtmlToChildren(shown)).find((n) => n.attrs['data-stat-jump'] === 'shared');
   ok('a warranted reading reveals the tile', !!tile && !Object.hasOwn(tile.attrs, 'hidden'));
-  ok('...carrying the value the reading produced', /dm-stat-value">2 cohorts</.test(shown));
+  ok('...carrying the value the reading produced', /dm-stat-value">2 groups</.test(shown));
 
   // ── AND THE NO-REPAINT REVEAL ADDRESSES THE SAME TWO NAMES ────────────
   // `onSharedLensChange` runs with the column already painted and writes ONE
@@ -2216,11 +2216,11 @@ try {
     await drive({ ok: true, readonly: false, current: { present: true, text: '# H' } },
       { kind: 'handoff', project: 'lumina', scope: 'design', machine: 'mac-ab12',
         title: 'lumina · design · mac-ab12', path: 'state/lumina/design/mac-ab12/current.md' });
-    eq('CONTROL -- and a handoff asks it by work-stream and machine', asked[0],
+    eq('CONTROL -- and a handoff asks it by work-stream and computer', asked[0],
       '/api/memory/acme/lumina?scope=design&machine=mac-ab12');
-    ok('a CURATOR-authored document is NOT captioned as a Shared Brain mirror',
+    ok('a CURATOR-authored document is NOT captioned as a Shared Brain read-only copy',
       !/Shared Brain/i.test(curatorOwned.readonlyNote || ''), curatorOwned.readonlyNote);
-    ok('...it says where it IS changed', /Projects, under What they read › Documents/.test(curatorOwned.readonlyNote || ''),
+    ok('...it says where it IS changed', /Projects, under What they read › Foundations/.test(curatorOwned.readonlyNote || ''),
       curatorOwned.readonlyNote);
     const mirrored = await drive({ ok: true, slug: 'architecture.md', role: 'architecture',
       text: '# A', source: { kind: 'repo', path: 'docs/architecture.md' } });
@@ -2450,13 +2450,13 @@ section('S5c -- ④\'S HEAD READING AND ITS DOMAIN READER (v3.65.3)');
   const base = { enabled: true, kind: 'none', contributingCount: 0, mirrorCount: 0, label: '', error: false, orphan: false };
   eq('nothing reported yet reads EMPTY — never a guess', R(null), '');
   eq('a flag or list that could not be read reads EMPTY, never "off"', R({ ...base, enabled: false, error: true }), '');
-  eq('flag off', R({ ...base, enabled: false }), 'off on this install');
+  eq('flag off', R({ ...base, enabled: false }), 'off in this copy of The Curator');
   eq('enabled, this domain in none', R(base), 'not part of any');
   eq('contributing to one names it', R({ ...base, kind: 'contributing', contributingCount: 1, label: 'Research_Group 2026' }),
     'contributes to Research_Group 2026');
   eq('contributing to several counts them', R({ ...base, kind: 'contributing', contributingCount: 3, label: 'A' }), 'contributes to 3');
-  eq('a mirror names its brain', R({ ...base, kind: 'mirror', mirrorCount: 1, label: 'Cohort' }), 'mirror of Cohort');
-  eq('an orphaned mirror says so', R({ ...base, orphan: true }), 'no connection');
+  eq('a read-only copy names its brain', R({ ...base, kind: 'mirror', mirrorCount: 1, label: 'Group' }), 'read-only copy of Group');
+  eq('an orphaned read-only copy says so', R({ ...base, orphan: true }), 'no connection');
   ok('the D6 lie cannot come back: no answer ever reads "not connected"',
     ![null, base, { ...base, enabled: false }, { ...base, error: true }].some((x) => R(x) === 'not connected'));
 
@@ -2464,11 +2464,11 @@ section('S5c -- ④\'S HEAD READING AND ITS DOMAIN READER (v3.65.3)');
   // repaints ONLY when it changes whether the domain is in a Shared Brain
   // (that decides Simple's Shared Brain tab). The column patch never replaces
   // the hosted fold, so the repaint cannot remount the panel into a loop.
-  box.onSharedLensChange({ ...base, kind: 'contributing', contributingCount: 1, label: 'Cohort' });
-  eq('the reading is recorded for the page', box.__state().sharedReading, 'contributes to Cohort');
+  box.onSharedLensChange({ ...base, kind: 'contributing', contributingCount: 1, label: 'Group' });
+  eq('the reading is recorded for the page', box.__state().sharedReading, 'contributes to Group');
   eq('...with the domain it is about', box.__state().sharedLensSlug, 'alpha');
   eq('...and a change to "in a Shared Brain" repaints once', box.__renders(), 1);
-  box.onSharedLensChange({ ...base, kind: 'contributing', contributingCount: 2, label: 'Cohort' });
+  box.onSharedLensChange({ ...base, kind: 'contributing', contributingCount: 2, label: 'Group' });
   eq('a report that does not change the answer repaints nothing (no loop)', box.__renders(), 1);
   box.onSharedLensChange({ ...base });
   eq('...and leaving it repaints once more', box.__renders(), 2);

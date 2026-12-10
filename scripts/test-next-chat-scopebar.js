@@ -82,7 +82,7 @@ function section(t) { console.log(`\n${t}`); }
 function extractFunction(src, name) {
   const marker = new RegExp(`(?:^|\\n)(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`);
   const m = marker.exec(src);
-  if (!m) throw new Error(`extractFunction: "${name}" not found in chat.js`);
+  if (!m) throw new Error(`extractFunction: "${name}" not found in Ask.js`);
   const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
   let p = src.indexOf('(', start);
   let parenDepth = 0;
@@ -383,13 +383,13 @@ section('§1 — The head on the kit: the domain, the title, Save to wiki; Pro\'
   ok(!/23 pages|last answer read/.test(findByClass(readMsg.tree, 'kit-op-status').text), 'the head no longer repeats the pages the last answer read (the read row says it)');
 
   const fresh = render({ activeConversationId: null, thread: [] });
-  eq(findByClass(fresh.tree, 'kit-op-title').text, 'New chat', 'a new chat is titled "New chat"');
+  eq(findByClass(fresh.tree, 'kit-op-title').text, 'New conversation', 'a new conversation is titled "New conversation"');
   ok(!findById(fresh.tree, 'chat-compile-btn'), '…with no Save to wiki (nothing to save yet)');
-  ok(!findByClass(render({ activeConversationId: null, thread: [] }, true).tree, 'kit-op-status'), '…and Pro has no sentence for an empty new chat');
+  ok(!findByClass(render({ activeConversationId: null, thread: [] }, true).tree, 'kit-op-status'), '…and Pro has no sentence for an empty new conversation');
 
   const unlisted = render({ conversations: [], thread: [{ role: 'user', content: 'x'.repeat(70) }] });
   eq(findByClass(unlisted.tree, 'kit-op-title').text, 'x'.repeat(57) + '…',
-    'a conversation not in the list (a mirror\'s is never written) is titled by the server\'s own 57-character rule');
+    'a conversation not in the list (a read-only copy\'s is never written) is titled by the server\'s own 57-character rule');
   const hostile = render({ conversations: [{ id: 'conv-1', domain: 'articles', title: '<img src=x onerror=1>' }] });
   ok(!/<img/.test(hostile.html), 'a hostile title is escaped');
 }
@@ -546,7 +546,7 @@ section('§6 — the populated head has its ⓘ, laid OVER the thread (never pus
   // kit-tip anchor (shared/button.css), kept in the column by
   // shared/text.js bindTipToBox (`data-tip-bound` on the head).
   ok(/<span class="kit-tip"><button[^>]*id="chat-page-info-btn"/.test(headHtml) && /class="chp-head"[^>]*data-tip-bound/.test(r.html),
-    '★ …and the panel floats in the kit toggletip, kept inside the column (data-tip-bound), so opening it pushes nothing (M2)');
+    '★ …and the panel floats in the kit toggletip, kept inside the column (data-tip-bound), so opening it sends nothing (M2)');
   const boot = render({ booted: false, domains: [] });
   ok(/id="tx-vh-info-chat-boot"/.test(boot.html), 'CONTROL: the loading header keeps the page ⓘ');
 }
@@ -557,24 +557,24 @@ section('§7 — The composer\'s DOMAIN pill: the conversation\'s container');
 {
   const fixed = picker().api.domainPickerCfg();
   ok(/\bis-fixed\b/.test(fixed.triggerClass), '★ once a conversation exists the pill is drawn FIXED');
-  ok(/This conversation is in <strong>Articles<\/strong>\. Another domain starts a new chat there\./.test(fixed.footHtml),
+  ok(/This conversation is in <strong>Articles<\/strong>\. Another domain starts a new conversation there\./.test(fixed.footHtml),
     '★ …its menu says which domain the conversation is in, and what another choice does');
   const opts = fixed.options;
   eq(opts.map((o) => o.value).join(), 'articles,projects,mirror', 'every domain is offered, in the install\'s order');
   ok(/^1,406 pages$/.test(opts[0].detail) && /^new chat · 30 pages$/.test(opts[1].detail),
-    '★ the current domain shows its pages; every other reads "new chat" — it can never look like a filter over the thread');
-  ok(/read-only/.test(opts[2].detail), 'a Shared Brain mirror says it is read-only');
+    '★ the current domain shows its pages; every other reads "new conversation" — it can never look like a filter over the thread');
+  ok(/read-only/.test(opts[2].detail), 'a Shared Brain read-only copy says it is read-only');
   ok([3, 12, 1].every((slot, i) => opts[i].html.includes('cur-sb-dot ' + identitySlotClass(slot) + '"')),
     '★ each option carries its domain\'s identity dot — the RECORDED slot (v3.76.0), not its position');
   ok(/Domain: Articles\. This conversation is in Articles/.test(fixed.ariaLabel), 'the fixed state is in the accessible name too');
   const open = picker({ activeConversationId: null }).api.domainPickerCfg();
   ok(!/is-fixed/.test(open.triggerClass) && open.footHtml === '', 'a NEW chat\'s pill is a plain choice, with no foot');
-  ok(!/new chat ·/.test(open.options.map((o) => o.detail).join()), '…and no option claims to start a new chat');
+  ok(!/new conversation ·/.test(open.options.map((o) => o.detail).join()), '…and no option claims to start a new conversation');
   const p = picker();
   p.api.domainPickerCfg().onChange('projects');
-  eq(p.calls.switchDomain.join(), 'projects', 'choosing a domain goes through switchDomain (a new chat there)');
+  eq(p.calls.switchDomain.join(), 'projects', 'choosing a domain goes through switchDomain (a new conversation there)');
   const sw = stripJs(extractFunction(chatSrc, 'switchDomain'));
-  ok(/state\.activeConversationId = null/.test(sw) && /state\.thread = \[\]/.test(sw), 'switchDomain lands on an empty new chat');
+  ok(/state\.activeConversationId = null/.test(sw) && /state\.thread = \[\]/.test(sw), 'switchDomain lands on an empty new conversation');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -765,8 +765,8 @@ section('§15 — the pinned project\'s knowledge domains, said in words');
     'a DEFAULTED list says so — "nobody has chosen" is not dressed up as a choice');
   const chosen = foot({ projectKnowledge: KN({ domains: ['research', 'business'], defaulted: false }) });
   ok(/chosen for this project/.test(chosen) && /research · business/.test(chosen), 'a CHOSEN list names its domains');
-  ok(/its knowledge lives in another domain — this chat reads only articles/.test(chosen),
-    '★ …and says what this chat actually reads, because the two can differ');
+  ok(/its knowledge lives in another domain — this conversation reads only articles/.test(chosen),
+    '★ …and says what this conversation actually reads, because the two can differ');
   ok(/gone is not on this computer/.test(foot({ projectKnowledge: KN({ domains: ['research', 'gone'], defaulted: false, missing: ['gone'] }) })),
     'a named domain that is not on this computer is said');
   ok(/could not be read/.test(foot({ projectKnowledge: { project: 'curator', domains: ['research'], defaulted: false, missing: [], error: true } })),
@@ -897,7 +897,7 @@ section('§20 — P4 (v3.66.0): documents read vs the 40,000-character project b
   // from `chars` would read 78.1%; the honest one reads 46%.
   const html = foot({ chars: 31234, documentChars: 18400, budgetChars: 40000, notes: [] });
   const d = docReadout(html);
-  ok(!!d, 'AFTER A TURN with documentChars: the footer carries a "Documents" readout');
+  ok(!!d, 'AFTER A TURN with documentChars: the footer carries a "Foundations" readout');
   eq(width(d), 46, '★ the bar is documentChars ÷ budgetChars (18,400 ÷ 40,000 = 46%), never chars ÷ budgetChars (78.1%)');
   ok(/class="cur-depth-value">18\.4k</.test(d), '…the figure on the bar is 18.4k');
   ok(/of 40k characters/.test(d), '…and the denominator is NAMED in words beside it — "of 40k characters"');
@@ -905,7 +905,7 @@ section('§20 — P4 (v3.66.0): documents read vs the 40,000-character project b
     '…and a screen reader hears the whole sentence, exact figures');
   ok(/whole block 31\.2k characters read last turn/.test(html),
     '★ the WHOLE-block figure stays, separate and labelled as the whole block, in characters');
-  ok(!/whole block/.test(d), 'CONTROL: …and it is not inside the Documents readout (two facts, two readouts)');
+  ok(!/whole block/.test(d), 'CONTROL: …and it is not inside the Foundations readout (two facts, two readouts)');
   ok(!/cur-depth/.test(html.replace(d, '')), '…and the whole-block figure carries NO bar — it has no denominator');
 
   // ── NEVER DANGER ─────────────────────────────────────────────────────
@@ -919,27 +919,27 @@ section('§20 — P4 (v3.66.0): documents read vs the 40,000-character project b
      from "no denominator" — mutation M2' (absent read as a measured 0) stayed
      green against it, which is why this one carries the budget. */
   const old = foot({ chars: 12288, budgetChars: 40000, documents: 2, notes: [] });
-  eq(docReadout(old), null, '★ a reading WITHOUT documentChars (a v3.65.x server, budgetChars present) renders NO Documents readout — never a "0"');
+  eq(docReadout(old), null, '★ a reading WITHOUT documentChars (a v3.65.x server, budgetChars present) renders NO Foundations readout — never a "0"');
   ok(!/cur-depth/.test(old), '…and no bar anywhere');
   eq(docReadout(foot({ chars: 900, documentChars: 5000 })), null,
     '…nor without budgetChars: no denominator, no bar and no half-reading');
   const zero = docReadout(foot({ chars: 900, documentChars: 0, budgetChars: 40000, notes: [] }));
   ok(!!zero && /class="cur-depth-value">0</.test(zero), 'a MEASURED zero (read, held no documents) renders "0"');
   eq(width(zero), 0, '…with a zero-length bar');
-  eq(docReadout(foot(null) || ''), null, 'no turn yet: no Documents readout');
+  eq(docReadout(foot(null) || ''), null, 'no turn yet: no Foundations readout');
 
   // ── WHAT WAS LEFT OUT, IN WORDS ──────────────────────────────────────
   const one = docReadout(foot({ chars: 45000, documentChars: 39000, budgetChars: 40000,
-    notes: ['1 canonical document(s) did not fit the reading budget and were omitted: decisions.'] }));
+    notes: ['1 foundation(s) did not fit the reading budget and were omitted: decisions.'] }));
   ok(/tx-readout-prov">1 document left out</.test(one), '★ one omitted document is said in words: "1 document left out"');
   const two = docReadout(foot({ chars: 45000, documentChars: 39000, budgetChars: 40000,
-    notes: ['2 canonical document(s) did not fit the reading budget and were omitted: a, b.',
-            'A canonical document was cut at the reading budget.'] }));
+    notes: ['2 foundation(s) did not fit the reading budget and were omitted: a, b.',
+            'A foundation was cut at the reading budget.'] }));
   ok(/2 documents left out · 1 document cut short/.test(two), '…plurals, and a cut document, each in words');
   const unrelated = docReadout(foot({ chars: 45000, documentChars: 39000, budgetChars: 40000,
-    notes: ['The handoff was cut at the store\'s size cap.', '3 canonical document(s) are STALE against the repository'] }));
+    notes: ['The handoff was cut at the store\'s size cap.', '3 foundation(s) are STALE against the repository'] }));
   ok(!!unrelated && !/tx-readout-prov/.test(unrelated),
-    'CONTROL: notes about OTHER things (a trimmed handoff, stale mirrors) put nothing on the documents readout');
+    'CONTROL: notes about OTHER things (a trimmed handoff, stale read-only copies) put nothing on the documents readout');
 }
 {
   // THE FORMATTER, EXECUTED: thousands of CHARACTERS, one decimal, no ".0".

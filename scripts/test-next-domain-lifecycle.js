@@ -238,7 +238,7 @@ function freshState(over) {
   }, over || {});
 }
 
-console.log('\n=== 1. Form validation mirrors the two server 400s ===');
+console.log('\n=== 1. Form validation read-only copies the two server 400s ===');
 __setState(freshState());
 ok(validateDomainForm({ displayName: '' }).ok === false, 'empty display name is refused');
 ok(validateDomainForm({ displayName: '   ' }).ok === false, 'whitespace-only display name is refused');
@@ -419,8 +419,8 @@ console.log('\n=== 7c. v3.73.0 — the confirm states everything that goes, from
   ok(card.includes('all 7 pages in it'), 'pages, from the fresh read');
   ok(card.includes('the Memory of 3 projects'), 'projects with Memory, from the preview');
   ok(card.includes('12 saved conversations'), 'conversations, from the preview');
-  ok(card.includes('40 raw source files'), 'raw sources, from the preview');
-  ok(/never sent to GitHub Sync/.test(card), 'and that raw sources are not in any Sync backup — what the incident lost');
+  ok(card.includes('40 original files'), 'original files, from the preview');
+  ok(/never sent to Backup/.test(card), 'and that original files are not in any Sync backup — what the incident lost');
   ok(card.includes('/tmp/ud/.curator-trash/domains/'), 'it names the trash folder the domain goes to');
   ok(/GitHub Sync is on/.test(card), 'Sync configured → it says the delete still propagates');
 
@@ -429,7 +429,7 @@ console.log('\n=== 7c. v3.73.0 — the confirm states everything that goes, from
   openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
   await new Promise((r) => setTimeout(r, 0));
   const zero = renderLifecycleCard();
-  ok(!/\b0 (raw|saved|project)/.test(zero) && !/never sent to GitHub Sync/.test(zero) && !/GitHub Sync is on/.test(zero),
+  ok(!/\b0 (raw|saved|project)/.test(zero) && !/never sent to Backup/.test(zero) && !/GitHub Sync is on/.test(zero),
      'zero counts are not listed, and no Sync sentence without Sync');
 
   // A preview answered for a DIFFERENT domain (a stale response) is ignored.
@@ -603,9 +603,9 @@ for (const [name, body5] of [['create', createSrc], ['rename', renameSrc], ['del
      `${name} reloads AFTER the try — a stale-list failure must not be reported as "your domain was not created"`);
 }
 
-console.log('\n=== 11. Chat handoff goes through the shell, not localStorage ===');
+console.log('\n=== 11. Ask handoff goes through the shell, not localStorage ===');
 ok(!/localStorage\.(set|get)Item\(\s*'curator-next-chat/.test(src + CHAT_SCOPE_SRC),
-   'the two dead chat-handoff localStorage keys are GONE from BOTH files — a key nothing reads still survives a reload and hijacks a later Chat entry');
+   'the two dead chat-handoff localStorage keys are GONE from BOTH files — a key nothing reads still survives a reload and hijacks a later Ask entry');
 ok(!/function requestChatFirstRun/.test(src + CHAT_SCOPE_SRC), 'requestChatFirstRun is deleted, not merely unused');
 ok(/shell\.requestChatScope\(clean\)/.test(CHAT_SCOPE_SRC),
    'the handoff calls app.js’s requestChatScope — on the CLEANED slug, because v3.62.0 guards the no-slug hazard inside the wrapper rather than at each producer');
@@ -623,7 +623,7 @@ ok(__calls().order.join('>') === 'scope>nav',
 // consumeChatScopeRequest() clears on read, so a second call would find
 // nothing pending and silently drop the scope.
 ok(__calls().navigate.length === 1 && __calls().navigate[0] === 'chat',
-   '…and Chat is opened exactly once (recorded first, navigated second)');
+   '…and Ask is opened exactly once (recorded first, navigated second)');
 // Degradation: a missing export must be loud and still usable, never a dead button.
 __setShell({});
 __resetCalls();
@@ -634,7 +634,7 @@ goToChatScoped('alpha');
 console.warn = realWarn;
 ok(warned === 1, 'a missing shell export warns loudly on the console');
 ok(__calls().navigate.length === 1 && __calls().navigate[0] === 'chat',
-   '…and still opens Chat (unscoped) rather than leaving a dead button');
+   '…and still opens Ask (unscoped) rather than leaving a dead button');
 __setShell({ requestChatScope: (s) => { __calls().chatScope.push(s); __calls().order.push('scope'); } });
 
 console.log('\n=== 12. Page-list filtering (wiki browse panel) ===');

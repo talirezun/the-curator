@@ -18,7 +18,7 @@
  *       (and repaints the main column); "All domains" moves nothing.
  *   §3  An OPEN conversation is never re-scoped by the filter — an opened
  *       one, or a new one whose first question is in flight.
- *   §4  The scope line ("Open chat is in ‹A› · New chat in ‹B›"): when it
+ *   §4  The scope line ("Open conversation is in ‹A› · New chat in ‹B›"): when it
  *       appears and disappears, the RECORDED identity slot on each name (never
  *       the list position), and its button — wired through the REAL wirePane —
  *       starts a new chat in the filter's domain.
@@ -60,7 +60,7 @@ function section(t) { console.log(`\n${t}`); }
 function extractFunction(src, name) {
   const marker = new RegExp(`(?:^|\\n)(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`);
   const m = marker.exec(src);
-  if (!m) throw new Error(`extractFunction: "${name}" not found in chat.js`);
+  if (!m) throw new Error(`extractFunction: "${name}" not found in Ask.js`);
   const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
   let p = src.indexOf('(', start);
   let parenDepth = 0;
@@ -253,7 +253,7 @@ section('§0  Harness self-check');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§1  New chat FOLLOWS the list filter — the POST goes to the filter\'s domain');
+section('§1  New conversation FOLLOWS the list filter — the POST goes to the filter\'s domain');
 // ═════════════════════════════════════════════════════════════════════════
 {
   // Robin's path: a Curation conversation is open, the list is set to
@@ -262,8 +262,8 @@ section('§1  New chat FOLLOWS the list filter — the POST goes to the filter\'
   s.api.domainFilterCfg().onChange('newsradar');
   eq(s.state.activeDomain, 'curation', 'setting the filter leaves the OPEN Curation chat where it is');
   s.api.startNewChat();
-  eq(s.state.activeDomain, 'newsradar', 'New chat adopts the filter\'s domain');
-  eq(s.state.activeConversationId, null, '…as an empty new chat');
+  eq(s.state.activeDomain, 'newsradar', 'New conversation adopts the filter\'s domain');
+  eq(s.state.activeConversationId, null, '…as an empty new conversation');
   eq(s.store.get('curator-next-chat-domain'), 'newsradar', '…and remembers it as the chat domain, like any domain change');
   ok(s.calls.projects.includes('newsradar'), '…and reads NewsRadar\'s projects (the project belongs to the domain)');
   eq(ask(s, 'What is new in AI?'), '/api/chat/newsradar', 'the question POSTs to /api/chat/newsradar');
@@ -271,27 +271,27 @@ section('§1  New chat FOLLOWS the list filter — the POST goes to the filter\'
   // Control: "All domains" keeps the active domain.
   const all = makeSandbox({ state: { activeConversationId: 'c1', thread: [{ role: 'user', content: 'q' }] } });
   all.api.startNewChat();
-  eq(all.state.activeDomain, 'curation', 'control: with "All domains", New chat keeps the active domain');
+  eq(all.state.activeDomain, 'curation', 'control: with "All domains", New conversation keeps the active domain');
   eq(ask(all, 'q2'), '/api/chat/curation', 'control: …and the POST goes there');
 
   // A filter value that cannot hold conversations (a read-only mirror, or a
   // domain since deleted) is never adopted.
   const mirror = makeSandbox({ state: { domainFilter: 'shared-team' } });
   mirror.api.startNewChat();
-  eq(mirror.state.activeDomain, 'curation', 'a mirror slug in the filter is never adopted by New chat');
+  eq(mirror.state.activeDomain, 'curation', 'a read-only copy slug in the filter is never adopted by New conversation');
   const gone = makeSandbox({ state: { domainFilter: 'deleted-domain' } });
   gone.api.startNewChat();
   eq(gone.state.activeDomain, 'curation', 'nor is a domain that no longer exists');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§2  Filter change with NO conversation open moves the empty new chat');
+section('§2  Filter change with NO conversation open moves the empty new conversation');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const s = makeSandbox();
   s.api.domainFilterCfg().onChange('newsradar');
   eq(s.state.domainFilter, 'newsradar', 'the filter is set');
-  eq(s.state.activeDomain, 'newsradar', 'the empty new chat moved to the filter\'s domain');
+  eq(s.state.activeDomain, 'newsradar', 'the empty new conversation moved to the filter\'s domain');
   eq(s.calls.renderMain, 1, 'the main column (composer, header) is repainted once');
   eq(s.calls.load.length, 1, 'the list is reloaded once…');
   ok(s.calls.load[0].opts && s.calls.load[0].opts.sidebarOnly === true, '…as a sidebar-only repaint');
@@ -319,15 +319,15 @@ section('§3  An OPEN conversation is never re-scoped by the filter');
   // conversation on screen, and moving it would split one question from its answer.
   const inflight = makeSandbox({ state: { thread: [{ role: 'user', content: 'first' }], sending: true } });
   inflight.api.domainFilterCfg().onChange('newsradar');
-  eq(inflight.state.activeDomain, 'curation', 'a new chat with its first question in flight is not moved');
+  eq(inflight.state.activeDomain, 'curation', 'a new conversation with its first question in flight is not moved');
 
   const sendingOnly = makeSandbox({ state: { sending: true } });
   ok(sendingOnly.api.conversationOpen() === true, 'conversationOpen() counts a turn in flight even before the thread paints');
-  ok(makeSandbox().api.conversationOpen() === false, 'control: an empty new chat is not "open"');
+  ok(makeSandbox().api.conversationOpen() === false, 'control: an empty new conversation is not "open"');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§4  The scope line: "Open chat is in ‹A› · New chat in ‹B›"');
+section('§4  The scope line: "Open conversation is in ‹A› · New conversation in ‹B›"');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const s = makeSandbox({ state: { activeConversationId: 'c1', thread: [{ role: 'user', content: 'q' }], domainFilter: 'newsradar' } });
@@ -335,10 +335,10 @@ section('§4  The scope line: "Open chat is in ‹A› · New chat in ‹B›"')
   const line = (/<div class="sidebar-hint chat-list-scope"[\s\S]*?<\/button><\/div>/.exec(html) || [''])[0];
   ok(!!line, 'the line is in the pane when a Curation chat is open under a NewsRadar filter');
   const text = line.replace(/<[^>]+>/g, '');
-  eq(text, 'Open chat is in Curation · New chat in NewsRadar', 'it reads, in words');
-  ok(/Open chat is in <span class="cur-sb-dot cur-sb-dot-7"/.test(line), 'Curation carries its RECORDED slot (7), not its list position');
-  ok(/New chat in <span class="cur-sb-dot cur-sb-dot-3"/.test(line), 'NewsRadar carries its RECORDED slot (3)');
-  ok(/<button type="button" class="btn btn-ghost btn-xs chat-scope-new" id="chat-scope-new">New chat in /.test(line),
+  eq(text, 'Open conversation is in Curation · New conversation in NewsRadar', 'it reads, in words');
+  ok(/Open conversation is in <span class="cur-sb-dot cur-sb-dot-7"/.test(line), 'Curation carries its RECORDED slot (7), not its list position');
+  ok(/New conversation in <span class="cur-sb-dot cur-sb-dot-3"/.test(line), 'NewsRadar carries its RECORDED slot (3)');
+  ok(/<button type="button" class="btn btn-ghost btn-xs chat-scope-new" id="chat-scope-new">New conversation in /.test(line),
     'the second half is a button — the list head\'s own ghost xs button, no new component');
   ok(/role="status"/.test(line), 'the line is a status (it appears without the user acting on it)');
   ok(html.indexOf('chat-list-scope') > html.indexOf('chat-list-head') && html.indexOf('chat-list-scope') < html.indexOf('chat-conv-list'),
@@ -348,7 +348,7 @@ section('§4  The scope line: "Open chat is in ‹A› · New chat in ‹B›"')
   const none = (st) => !/chat-list-scope/.test(LIST.conversationPaneHtml(makeSandbox({ state: st }).api.listCtx()));
   ok(none({ activeConversationId: 'c1', thread: [{ role: 'user', content: 'q' }], domainFilter: 'curation' }), 'absent when the filter IS the open chat\'s domain');
   ok(none({ activeConversationId: 'c1', thread: [{ role: 'user', content: 'q' }], domainFilter: null }), 'absent under "All domains"');
-  ok(none({ domainFilter: 'newsradar' }), 'absent with no conversation open (New chat goes to the filter anyway)');
+  ok(none({ domainFilter: 'newsradar' }), 'absent with no conversation open (New conversation goes to the filter anyway)');
   // No slot recorded → no dot, never a guessed one.
   const noSlot = makeSandbox({ state: { activeConversationId: 'c1', thread: [{ role: 'user', content: 'q' }], domainFilter: 'newsradar',
     domains: [{ slug: 'curation', displayName: 'Curation' }, { slug: 'newsradar', displayName: 'NewsRadar' }] } });
@@ -378,11 +378,11 @@ section('§5  The composer\'s Domain pill moves a SET filter with it');
   // would undo the pick.
   const s = makeSandbox({ state: { domainFilter: 'curation', activeConversationId: 'c1', thread: [{ role: 'user', content: 'q' }] } });
   s.api.switchDomain('newsradar');
-  eq(s.state.activeDomain, 'newsradar', 'the pill starts a new chat in NewsRadar');
+  eq(s.state.activeDomain, 'newsradar', 'the pill starts a new conversation in NewsRadar');
   eq(s.state.domainFilter, 'newsradar', 'the filter follows the pick');
   eq(s.calls.load.length, 1, 'the list reloads once for the new filter');
   s.api.startNewChat();
-  eq(s.state.activeDomain, 'newsradar', 'and a New chat afterwards stays in NewsRadar');
+  eq(s.state.activeDomain, 'newsradar', 'and a New conversation afterwards stays in NewsRadar');
 
   const all = makeSandbox({ state: { domainFilter: null } });
   all.api.switchDomain('newsradar');
@@ -391,8 +391,8 @@ section('§5  The composer\'s Domain pill moves a SET filter with it');
 
   const mirror = makeSandbox({ state: { domainFilter: 'curation' } });
   mirror.api.switchDomain('shared-team');
-  eq(mirror.state.activeDomain, 'shared-team', 'a mirror can still be asked from the pill');
-  eq(mirror.state.domainFilter, null, '…and the filter clears (a mirror holds no conversations to list)');
+  eq(mirror.state.activeDomain, 'shared-team', 'a read-only copy can still be asked from the pill');
+  eq(mirror.state.domainFilter, null, '…and the filter clears (a read-only copy holds no conversations to list)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -409,7 +409,7 @@ section('§6  Boot: the filter and the domain agree on arrival');
   eq(handoff.state.activeDomain, 'curation', 'a handoff lands in the handed domain');
   eq(handoff.state.domainFilter, 'curation', 'the filter follows the handoff');
   handoff.api.startNewChat();
-  eq(handoff.state.activeDomain, 'curation', '…so New chat does not undo it');
+  eq(handoff.state.activeDomain, 'curation', '…so New conversation does not undo it');
 
   // No handoff: the saved domain is Curation, the list is on NewsRadar.
   const plain = makeSandbox({ fetch: domainsFetch, storage: { 'curator-next-chat-domain': 'curation' },
@@ -431,9 +431,9 @@ section('§7  The model pick is said to be remembered');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const foot = modelMenuFootHtml({});
-  ok(/Your pick is remembered for every new chat on this computer/.test(foot), 'the composer model menu\'s foot line says so');
+  ok(/Your pick is remembered for every new conversation on this computer/.test(foot), 'the composer model menu\'s foot line says so');
   const pts = (EXPLAINERS['settings.chat'].points || []).map((p) => p.text).join(' ');
-  ok(/remembers your pick for every new chat on this computer/.test(pts), 'the Settings › Chat ⓘ says so');
+  ok(/remembers your pick for every new conversation on this computer/.test(pts), 'the Settings › Ask ⓘ says so');
 }
 
 console.log(`\n${'─'.repeat(60)}\nPassed: ${passed}   Failed: ${failed}`);

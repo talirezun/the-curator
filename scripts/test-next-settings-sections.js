@@ -700,7 +700,7 @@ function insideHiddenContainer(html, marker) {
   // v3.71.1: the sentence is now the `settings.update` explainer's first
   // point ("Your wiki, keys and sync settings are never touched.").
   const MOVED = 'are never touched';
-  ok(html.includes(MOVED) && /Your wiki, keys and sync settings are never touched/.test(html),
+  ok(html.includes(MOVED) && /Your wiki, keys and Backup settings are never touched/.test(html),
     'renderGeneral: the "an update does not touch your data" sentence is still rendered somewhere');
   ok(insideHiddenContainer(html, MOVED) === true,
     '…in the Software update ⓘ fold — moved there, not deleted, and not loose beside the lede');
@@ -843,7 +843,7 @@ section('v3.67.0  System check adopts the run line — no price typed into the v
   ok(!/data-ai-run-door/.test(st.liveRunsOnHtml), '…with NO door: we are already in Settings');
   ok(st.liveVerifyAttrs === '', 'a priced model leaves the Verify button enabled');
   lift('setLiveRunsOn', st, kit)({ liveCheck: { runsOn: NOKEY } });
-  ok(/Needs an AI provider key/.test(st.liveRunsOnHtml), 'no key: the line says so');
+  ok(/Needs an API key/.test(st.liveRunsOnHtml), 'no key: the line says so');
   ok(/ disabled aria-disabled="true" aria-describedby="settings-verify-runs-on"/.test(st.liveVerifyAttrs),
     '…and the Verify button is DISABLED (never hidden), described by that line');
   lift('setLiveRunsOn', st, kit)({ checks: [] });
@@ -876,7 +876,7 @@ section('v3.67.0  System check adopts the run line — no price typed into the v
   ok(/id="btn-verify-ai-confirm">/.test(priced), '…and the confirm button is live');
   ok(!/data-ai-run-door/.test(priced), '…and no door inside Settings');
   const nk = confirm(NOKEY);
-  ok(/Needs an AI provider key/.test(nk) &&
+  ok(/Needs an API key/.test(nk) &&
     /id="btn-verify-ai-confirm" disabled aria-disabled="true" aria-describedby="settings-verify-confirm-runs-on">/.test(nk),
     'no key: the confirm button is disabled and described by the no-key line');
   const none = confirm(null);

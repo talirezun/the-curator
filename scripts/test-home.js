@@ -66,11 +66,11 @@ section('§1 aggregation truth');
   eq(n.map((x) => x.brain).join(','), 'team,you,you,agents,agents', 'the order: Team’s sends, Your brain, Agents’ brain');
   ok(/23 pages are ready to send to Lab Notes/.test(n[0].title), 'the send row says how many and where', n[0].title);
   ok(n[0].detail.includes('The group gets an AI summary of each page, never your original files'), 'it carries the reason line');
-  ok(!n.some((x) => x.key === 'team:c2'), 'Star Club (pulled 6 days ago, nothing to send) is NOT a need (B-24)');
+  ok(!n.some((x) => x.key === 'team:c2'), 'Star Club (updated 6 days ago, nothing to send) is NOT a need (B-24)');
   ok(!n.some((x) => x.key === 'team:c3'), 'a pending count that could not be taken is not a need (and not "fine")');
   ok(!n.some((x) => x.key === 'team:c4'), 'a read-only membership sends nothing, so needs nothing');
   ok(!n.some((x) => x.key === 'you:fresh'), 'a domain never scanned is not a need (no invented count)');
-  ok(!n.some((x) => /shared-/.test(x.key)), 'a read-only mirror is not one of Your brain’s domains');
+  ok(!n.some((x) => /shared-/.test(x.key)), 'a read-only read-only copy is not one of Your brain’s domains');
   ok(n.some((x) => x.key === 'you:reading' && /before the wiki last changed/.test(x.detail)), 'a stale scan says it was checked before the last change');
   ok(!n.some((x) => /never-read|harbor/.test(x.key)), 'a project with no kept reading, or nothing to do, is not a need');
   ok(n[3].title === 'Codex reads old instructions' && n[4].title === 'Antigravity saves to the wrong place' && /^tidepool/.test(n[3].detail) && n[3].fix.label === 'Fix it in Handoffs ›',
@@ -111,7 +111,7 @@ section('§3 never-hide and Pro parity over the real render');
   ok(/Activity · last 24 hours/.test(words(p)) && !/Activity · last 24 hours/.test(words(s)), 'h2: the 24-hour strip is Pro density only');
   ok(/24 h ago 12 h ago now/.test(words(p)) && !/used here \(its own log\)/.test(words(p)), 'G11: the strip says its time (24 h ago · 12 h ago · now); the captions say the sources once, no second hint in the head');
   ok(!/\bin[\s-]+sync\b/i.test(words(s) + words(p)), 'Home never says "In sync"');
-  ok(/Pulled 6 days ago/.test(words(s)), 'Star Club reads "Pulled 6 days ago" on its card (a state)');
+  ok(/Updated 6 days ago/.test(words(s)), 'Star Club reads "Updated 6 days ago" on its card (a state)');
   // h1 (v4.12.0): the header leads with the count — "5 things need you · backed up 2 hr ago".
   ok(/backed up 2 hr ago/.test(words(s)) && /Needs you 5/.test(words(s)), 'the header: backed up ‹age›; the band head counts the rows', words(s).slice(0, 300));
   ok(/Team’s brain · from Early Computing/.test(words(s)), 'each row is tagged with its brain');
@@ -126,16 +126,16 @@ section('§4 the cards');
 {
   const c = HM.homeCards(DATA);
   eq(c.you.rows.length, 3, 'Your brain: three rows');
-  eq(c.you.more, 1, '…and "1 more" (the four non-mirror domains)');
-  ok(c.you.rows.every((r) => r.title !== 'Lab Notes'), 'no mirror on Your brain’s card');
+  eq(c.you.more, 1, '…and "1 more" (the four non-read-only copies)');
+  ok(c.you.rows.every((r) => r.title !== 'Lab Notes'), 'no read-only copy on Your brain’s card');
   const fresh = HM.homeCards({ domains: [DOMAINS[3]] }).you.rows[0];
   ok(fresh.kind === 'unknown' && fresh.word === 'Not checked', 'a domain never scanned: "Not checked", never ✓');
   eq(HM.homeCards({ domains: [DOMAINS[1]] }).you.rows[0].kind, 'ready', 'a clean, current scan: ✓ Healthy');
   const t = c.team.rows;
   ok(t[0].kind === 'needs-you' && t[0].word === '23 to send', 'Lab Notes: ◆ 23 to send');
-  ok(t[1].kind === 'off' && t[1].word === 'Pulled 6 days ago', 'Star Club: ○ Pulled 6 days ago');
+  ok(t[1].kind === 'off' && t[1].word === 'Updated 6 days ago', 'Star Club: ○ Updated 6 days ago');
   const a = c.agents.rows;
-  ok(a[0].kind === 'needs-you' && a[1].kind === 'ready' && a[1].word === 'Resumes' && a[2].word === 'Not checked here', 'Agents’ brain: ◆ needs a step · ✓ Resumes · ○ Not checked here');
+  ok(a[0].kind === 'needs-you' && a[1].kind === 'ready' && a[1].word === 'Can continue' && a[2].word === 'Not checked here', 'Agents’ brain: ◆ needs a step · ✓ Can continue · ○ Not checked here');
   const page = homePageHtml({ pro: false, needs: [], cards: c, sentence: 'x' });
   const order = [...page.matchAll(/class="hm-card" data-brain="([a-z]+)"/g)].map((m) => m[1]).join(',');
   eq(order, 'you,team,agents', 'three cards in brain order');
@@ -171,7 +171,7 @@ section('§5 fix round A — one ◆ count per domain (M2), kept readings by age
     { domain: 'p', project: 'no-date', lastWriteAt: ago(1), needs: ['No save yet'], resumes: false }];
   eq(HM.homeNeeds({ projects: oldP, now: NOW }).length, 0, 'an old (or undated) kept reading raises no ◆');
   const rows = HM.homeCards({ projects: oldP, now: NOW }).agents.rows;
-  ok(rows.every((r) => r.kind === 'unknown' && r.word === 'Open to check'), 'old readings read neutral "Open to check" — never ◆, never Resumes', JSON.stringify(rows));
+  ok(rows.every((r) => r.kind === 'unknown' && r.word === 'Open to check'), 'old readings read neutral "Open to check" — never ◆, never Can continue', JSON.stringify(rows));
   ok(/checked 1 day ago|checked 30 hr ago|checked 1 d/.test(rows[0].sub) || /checked /.test(rows[0].sub), 'the row says the reading’s age', rows[0].sub);
   const fresh = HM.homeNeeds({ projects: [{ domain: 'p', project: 'f', keptAt: ago(2), needs: ['No save yet'] }], now: NOW });
   ok(fresh.length === 1 && /checked 2 hr ago/.test(fresh[0].detail), 'a fresh reading is a need, with its age', JSON.stringify(fresh.map((x) => x.detail)));
@@ -502,17 +502,17 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   // Fix round 1 (cold gate 8): a Claude app whose chat was used lately is never "Set up later" —
   // ONE quiet row "its chat only" with its chat line (never in use, never a need).
   const ca8 = idleChat.chips.find((c) => c.id === 'claude-desktop');
-  ok(!/Claude app/.test(idleChat.idleLine || '') && ca8 && ca8.state === 'chat' && ca8.line === 'its chat only' && /^its chat: last searched your brain /.test(ca8.sub) && !ca8.live && !ca8.open,
-    'gate 8: a chat-only Claude app is ONE quiet row, "its chat only" + its chat line — never under Set up later', JSON.stringify({ idle: idleChat.idleLine, ca8 }));
+  ok(!/Claude app/.test(idleChat.idleLine || '') && ca8 && ca8.state === 'chat' && ca8.line === 'its Ask only' && /^its Ask: last searched your brain /.test(ca8.sub) && !ca8.live && !ca8.open,
+    'gate 8: a chat-only Claude app is ONE quiet row, "its Ask only" + its chat line — never under Set up later', JSON.stringify({ idle: idleChat.idleLine, ca8 }));
   const ca = m.chips[0];
-  ok(ca.line === 'Code tab · exhibit-site' && /^its chat: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
+  ok(ca.line === 'Code tab · exhibit-site' && /^its Ask: last searched your brain /.test(ca.sub), 'N-6: the Claude app is one row — "Code tab · exhibit-site", its chat a quiet sub-line', ca);
   ok(m.chips[1].line === 'exhibit-site · no save here yet' && m.chips[3].used === 'used 4 days ago' && /last save/.test(m.chips[3].line), 'what saves prove: "no save here yet" / "last save …"; "used ‹age›" on the right');
   // A v4.12-shaped chat-app entry beside the same app's harness row: still ONE row.
   const P2 = JSON.parse(JSON.stringify(P));
   delete P2.here[0].chat;
   P2.here.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', inUseNow: false, lastUsedAt: ago(1) });
   const m2 = HM.presenceModel(P2, { now: NOW });
-  ok(m2.chips.filter((c) => c.id === 'claude-desktop').length === 1 && /^its chat: last searched your brain \d+ (hr|hour)s? ago$/.test(m2.chips[0].sub), 'the Claude app is shown once even when the chat comes as its own entry', m2.chips.map((c) => c.id));
+  ok(m2.chips.filter((c) => c.id === 'claude-desktop').length === 1 && /^its Ask: last searched your brain \d+ (hr|hour)s? ago$/.test(m2.chips[0].sub), 'the Claude app is shown once even when the chat comes as its own entry', m2.chips.map((c) => c.id));
   // Another computer: as of its backup, never live; open at that backup; automatic backup there.
   const o = m.others[0];
   ok(o.asOf === 'as of its backup 14 minutes ago' || o.asOf === 'as of its backup 14 min ago', 'N-5: "as of its backup ‹age›"', o.asOf);
@@ -522,7 +522,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   const { presenceHtml } = await import('../src/public/next/views/home/page.js');
   const h = presenceHtml(m, { link: HM.backupLinkModel({ configured: true, repoUrl: 'https://github.com/you/my-brain.git', changesCount: 20, lastSync: ago(2) }, NOW) });
   const t = words(h);
-  ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
+  ok(/Claude app Code tab · exhibit-site its Ask: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
   ok(/Antigravity exhibit-site · no save here yet open now/.test(t) && /OpenCode exhibit-site · last save .* used 4 days ago/.test(t), 'open now / used ‹age› on the rows', t);
   ok(/Your backup GitHub · you\/my-brain 20 changes from this computer waiting/.test(t), 'the backup node: where, and what waits from this computer', t);
   ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used ‹age› last asked/.test(t), 'the legend', t);

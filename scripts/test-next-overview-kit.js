@@ -217,7 +217,7 @@ const CTX = contextOverview();
     c.slice(1, 5).join(' > '),
     'DIV.cur-ov-head > DIV.cur-ov-eyebrow > DIV.cur-ov-group > DIV.cur-ov-grid');
 
-  eq('the grid holds five figures on Sync: Not on GitHub · In commits · Not here yet · Last synced · Domains',
+  eq('the grid holds five figures on Sync: Not on GitHub · In commits · Not here yet · Last backed up · Domains',
     withClass(DOM, 'cur-ov-card').length, 5);
   // v3.65.0's Context package: the fixture's `state.knowledge` is a Map
   // keyed by domain, exactly the shape `renderLayerStrip` requires — with it
@@ -428,7 +428,7 @@ section('§3 — A FILTER HIGHLIGHT ONLY WHERE THERE IS A FILTER');
   ok(withClass(adopted, 'cur-ov-card').length === 3,
     '...so the grid holds the same number of tiles either way');
   const shown = renderOverview({ id: 'x', eyebrow: 'O',
-    cards: [{ label: 'SHARED', value: '2 cohorts', jump: 'shared' }] });
+    cards: [{ label: 'SHARED', value: '2 groups', jump: 'shared' }] });
   ok(!/hidden>/.test(shown), 'CONTROL: ...and carries no `hidden` once the answer lands');
   // A PLAIN tile and a HIDDEN plain tile, so the attribute is not a property
   // of the control path only.

@@ -54,7 +54,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const RM = await import('../src/public/next/views/projects/read-model.js');
 const RP = await import('../src/public/next/views/projects/read-page.js');
 const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
-  meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'standing brief', tokens: 1800 }] } };
+  meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'brief', tokens: 1800 }] } };
 const KIT_READ = { ok: true, project: 'tidepool', domain: 'work', readonly: false, brief: { present: true, text: '# tidepool\n', bytes: 120 },
   foundations: { budgetBytes: 204800, totalBytes: 0, documents: [] }, knowledgeDomains: ['work'] };
 const kitTab = (pro) => RP.whatTheyReadHtml({ picture: RM.pictureModel({ ss: KIT_SS, pro }), rows: RM.rowsModel({ read: KIT_READ, ss: KIT_SS, pro }) });
@@ -110,7 +110,7 @@ section('§1 P7-4 — every to-fix kind has its reason word (the effect, from th
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§2 "Resumes" from ONE place: pick = steps table = harnessRow, every payload');
+section('§2 "Can continue" from ONE place: pick = steps table = harnessRow, every payload');
 {
   let cells = 0;
   for (const [name, d] of payloads) {
@@ -122,7 +122,7 @@ section('§2 "Resumes" from ONE place: pick = steps table = harnessRow, every pa
       const rw = table.rows.find((r) => r.tool === t.id);
       cells++;
       ok(pk.kind === h.kind && rw.end.kind === h.kind && pk.word === rw.end.word, name + ' · ' + t.id + ': ' + h.kind + ' / ' + pk.word);
-      if (h.kind === 'ready') ok(pk.word === 'Resumes', name + ' · ' + t.id + ': ready says Resumes');
+      if (h.kind === 'ready') ok(pk.word === 'Can continue', name + ' · ' + t.id + ': ready says Can continue');
       if (h.kind === 'needs-you') ok(NEEDS_REASONS.includes(pk.word), name + ' · ' + t.id + ': needs-you says a reason word, ' + pk.word);
       if (h.kind === 'needs-you') ok(Object.values(rw.cells).some((c) => c.kind === 'needs-you'), name + ' · ' + t.id + ': the amber outcome has an amber cell (the step it is on)');
       if (h.kind !== 'needs-you') ok(!Object.values(rw.cells).some((c) => c.kind === 'needs-you'), name + ' · ' + t.id + ': no amber cell on a harness that does not need you');
@@ -155,7 +155,7 @@ section('§3 P7-7 — the steps table: another computer is a row in Simple and a
   const unseen = marker('unknown', { word: UNSEEN_WORD });
   ok(/kit-mk-unseen/.test(unseen) && !/stroke-dasharray/.test(unseen) && !/kit-mk-spin/.test(unseen), 'the can’t-be-seen glyph is static: no dashed ring, no turning arc');
   ok(/stroke-dasharray/.test(marker('unknown')), 'control: plain Unknown keeps its dashed ring');
-  const h = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: '<b>x</b>', sub: 'Runs in "a"', openId: 'harness:x', cells: { connected: { kind: 'ready' } }, end: { kind: 'ready', word: 'Resumes' } }] });
+  const h = stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: '<b>x</b>', sub: 'Runs in "a"', openId: 'harness:x', cells: { connected: { kind: 'ready' } }, end: { kind: 'ready', word: 'Can continue' } }] });
   ok(/<th scope="col"[^>]*>Connected<small>its settings file<\/small>/.test(h) && /<th scope="row"/.test(h), 'a real table: the columns head the checks, the harness heads its row');
   ok(!/<b>x<\/b>/.test(h) && /&lt;b&gt;x&lt;\/b&gt;/.test(h), 'the name is escaped');
   throws(() => stepsTable({ id: 't', columns: M.STEP_COLUMNS, rows: [{ name: 'x', cells: {}, end: { kind: 'fine' } }] }), 'an unknown state THROWS');
@@ -250,7 +250,7 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
   ok(!/<details[^>]*\bopen\b/.test(sDr) && /<details[^>]*\bopen\b/.test(pDr), '"What changed" / "Your edits" folded in Simple, open in Pro');
   ok(/Your edits/.test(sDr) && /What changed/.test(sDr), 'the folds are named for whose words they hold');
   ok(primaryCount(sDr) === 1 && /Copy the instructions/.test(text(sDr)) && /Copy a message for your agent harness/.test(text(sDr)), 'the to-do: Copy the instructions (the drawer’s one primary) and Copy a message for your agent harness');
-  ok(/data-viz="steps"/.test(sDr) && /Replace the old Curator part/.test(text(sDr)) && /keep your own lines/.test(text(sDr)) && /Save the change to the project/.test(text(sDr)), 'the to-do rail: Copy → Replace the old Curator part (keep your own lines) → Save the change to the project');
+  ok(/data-viz="steps"/.test(sDr) && /Replace the old Curator section/.test(text(sDr)) && /keep your own lines/.test(text(sDr)) && /Save the change to the project/.test(text(sDr)), 'the to-do rail: Copy → Replace the old Curator section (keep your own lines) → Save the change to the project');
   ok(!/Copy the block|commit and push/i.test(text(sDr)), 'one name ("Copy the instructions"), no developer words in the steps');
   // The HARNESS drawer's instructions line carries the same fold (M15 survivor pin).
   {
@@ -265,7 +265,7 @@ section('§6 P7-8 / P7-14 — the colourless difference; Copy the instructions; 
     ok(!/<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b|<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-/.test(sH) && /<details[^>]*\bopen\b[^>]*data-fold-key="prj-diff-|<details[^>]*data-fold-key="prj-diff-[^"]*"[^>]*\bopen\b/.test(pH), '…folded in Simple, open in Pro');
   }
   const msg = M.updateInstructionsMessage('AGENTS.md', 'INSTRUCTIONS-TEXT');
-  ok(/AGENTS\.md/.test(msg) && /Replace ALL of that part/.test(msg) && /scope "main"/.test(msg) && /Keep every line OUTSIDE that part/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /INSTRUCTIONS-TEXT\n$/.test(msg), 'the message asks to replace the old Curator part, keep the owner’s lines, then commit and push; it carries the instructions');
+  ok(/AGENTS\.md/.test(msg) && /Replace ALL of that part/.test(msg) && /scope "main"/.test(msg) && /Keep every line OUTSIDE that part/.test(msg) && /commit/.test(msg) && /push/.test(msg) && /INSTRUCTIONS-TEXT\n$/.test(msg), 'the message asks to replace the old Curator section, keep the owner’s lines, then commit and push; it carries the instructions');
   const lead = readFileSync(path.join(ROOT, 'src/brain/setup-check.js'), 'utf8').match(/const BLOCK_LEAD = "([^"]+)"/);
   ok(lead && lead[1] === M.BLOCK_LEAD_WORDS, 'the message names the block by the SAME lead sentence the check finds it by');
 }
@@ -344,7 +344,7 @@ section('§8 S3 — the last-known reading: content-free, 0600, its own pair, ne
   ok(last && last.reading.tools[0].id === 'codex' && !JSON.stringify(last.reading).includes('MY PRIVATE LINE'), 'it comes back without the owner’s file text (no diff)');
   const file = readdirSync(paths.getSetupReadingsDir()).map((f) => path.join(paths.getSetupReadingsDir(), f))[0];
   ok(file && (statSync(file).mode & 0o777) === 0o600, 'written 0600', file && (statSync(file).mode & 0o777).toString(8));
-  ok(!paths.getSetupReadingsDir().includes(path.sep + 'domains' + path.sep), 'outside domains/ (never synced)');
+  ok(!paths.getSetupReadingsDir().includes(path.sep + 'domains' + path.sep), 'outside domains/ (never backed up)');
   ok(await R.lastSetupReading('work', 'other') === null, 'another project gets nothing');
   ok(await R.lastSetupReading('work', 'tidepool', Date.now() + R.SETUP_READING_MAX_AGE_MS + 1000) === null, 'a reading older than 30 days is not served');
   ok(await R.keepSetupReading('work', 'tidepool', { ok: false }) === false, 'a failed check is never kept');
@@ -364,7 +364,7 @@ section('§9 P7-1 — the latest note as a compact card');
   ok(/· Next: Cap retries\.$/.test(c.line), 'G9: the card says the first next step itself', c.line);
   const g9 = M.noteCardModel('## Where things stand\nThe gallery map is checked. The next step is in the list below.\n\n## Next steps\n- Print the labels.\n');
   ok(!/below/.test(g9.line) && /^The gallery map is checked\. · Next: Print the labels\.$/.test(g9.line), 'G9: a sentence pointing "below" is dropped (no list on the card)', g9.line);
-  const h = handoff({ note: { by: 'Codex · this Mac', mono: 'CX', title: '<script>x</script>', line: c.line, counts: c.counts, openId: 'note:latest' }, picks: [{ id: 'a', mono: 'CC', name: 'Claude Code', kind: 'ready', word: 'Resumes', openId: 'harness:a' }] });
+  const h = handoff({ note: { by: 'Codex · this Mac', mono: 'CX', title: '<script>x</script>', line: c.line, counts: c.counts, openId: 'note:latest' }, picks: [{ id: 'a', mono: 'CC', name: 'Claude Code', kind: 'ready', word: 'Can continue', openId: 'harness:a' }] });
   ok(!/<script>x/.test(h) && /data-kit-row-open="note:latest"/.test(h), 'the card opens the note drawer; its text is escaped');
   ok(/kit-ho-line is-done/.test(h) && !/kit-viz-need/.test(h), 'a harness that resumes: a solid teal line, no amber');
   const n = handoff({ note: { by: 'x', title: 't' }, picks: [{ id: 'a', mono: 'AG', name: 'Antigravity', kind: 'needs-you', word: 'Saves under another name' }] });
@@ -455,7 +455,7 @@ section('§10 the audit’s fix round (p7): survivors A4 · A8, M3, m1, m2, m5, 
   // m5: the two new reason words.
   ok(M.reasonWordOfItem({ kind: 'block-wrong' }) === 'Wrong project' && M.reasonWordOfItem({ kind: 'block-cap' }) === 'Instructions cut off', 'm5: block-wrong → Wrong project, block-cap → Instructions cut off');
   // M5: the short needs line.
-  ok(M.needShortLine({ kind: 'block-outdated', file: 'AGENTS.md' }) === 'in AGENTS.md · replace the old Curator part, keep your own lines', 'M5: the old-instructions row is the picture’s one line');
+  ok(M.needShortLine({ kind: 'block-outdated', file: 'AGENTS.md' }) === 'in AGENTS.md · replace the old Curator section, keep your own lines', 'M5: the old-instructions row is the picture’s one line');
   ok(/^its save .* went under “main” · one message fixes it$/.test(M.needShortLine({ kind: 'wrong-scope', scope: 'main', at: new Date(Date.now() - 7200e3).toISOString() })), 'M5: the wrong-place row is the picture’s one line');
   ok(!/commit and push/.test(M.plainSteps('Paste them at the top, then commit and push.')), 'M5: no "commit and push" in Simple');
   // The header sentence is ONE line (addendum 1).
@@ -543,7 +543,7 @@ section('§12 fix round B — gate #2: a needs-you row is said in user words, it
     simpleText: 'This folder isn’t marked as this project yet. Agents opened in lecture-repo can’t tell which project it is.',
     detail: 'Create it, then commit and push.',
     simpleDetail: 'Your agent harness can add the one-line project file, commit it and push it: copy the message and paste it there.',
-    fixes: [SC.FIX.command("printf '%s\\n' d/p > .curator-project && git push", 'Copy the command that creates, commits and pushes it', repoDisplay, ''),
+    fixes: [SC.FIX.command("printf '%s\\n' d/p > .curator-project && git push", 'Copy the command that creates, commits and sends it', repoDisplay, ''),
       SC.FIX.copyMarker(), SC.FIX.message(SC.markerFixMessage('marker-missing', { line: 'd/p', gitRepo: true }))],
   };
   for (const pro of [false, true]) {
@@ -688,11 +688,11 @@ section('§15 fix round B — gate #3: What changed is a LINE summary in Simple;
 {
   const { drawerContent } = await import('../src/public/next/shared/drawer.js');
   const sl = M.connectStateLine({ tools: [] }, {});
-  const ready = { kind: 'ready', word: 'Resumes', solo: true };
+  const ready = { kind: 'ready', word: 'Can continue', solo: true };
   const head = drawerContent({ kicker: 'agent harness', title: 'Connect', marker: ready, line: '2 resume', body: '<p>x</p>' }).drawer.headHtml;
   const shown = parse(head).querySelector('.kit-mk-word');
   ok(!shown && /visually-hidden">Resumes</.test(head) && /2 resume/.test(head) && sl && sl.marker,
-    'F5: a drawer state line with only ready harnesses reads "✓ 2 resume" — "Resumes" is for a screen reader only', head.slice(0, 400));
+    'F5: a drawer state line with only ready harnesses reads "✓ 2 resume" — "Can continue" is for a screen reader only', head.slice(0, 400));
   const t = { id: 'antigravity', label: 'Antigravity' };
   const act = M.wrongPlaceAction({ kind: 'wrong-scope', file: 'AGENTS.md', scope: 'main' }, t);
   ok(act && act.label === M.COPY_FIX_MESSAGE, 'F5: the wrong-place fix is still “Copy the fix message”');

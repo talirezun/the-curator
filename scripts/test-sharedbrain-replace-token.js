@@ -135,7 +135,7 @@ const ghServer = http.createServer((req, res) => {
   if (token === OLD || token === BAD) return json(401, { message: 'Bad credentials' });
   if (token === HEX) return json(401, { message: 'Bad credentials for ' + HEX });
   if (token === NOACC) return json(404, { message: 'Not Found' });
-  if (token === FORB) return json(403, { message: 'Resource not accessible by personal access token' });
+  if (token === FORB) return json(403, { message: 'Resource not accessible by personal GitHub token' });
   if (token === LIMIT) return json(403, { message: 'API rate limit exceeded' }, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1' });
   if (token === BOOM) return json(500, { message: 'Server Error' });
   const u = new URL(req.url, 'http://x');
@@ -218,7 +218,7 @@ try {
   const ADMIN_TOKEN = 'sbat_' + 'Z'.repeat(40);
   const saveConn = async (c) => (await post('/api/sharedbrain/save', { connection: c })).json;
   const adminSaved = await saveConn({
-    label: 'Cohort', storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'cohort-brain',
+    label: 'Group', storage_type: 'github', github_repo_owner: 'acme', github_repo_name: 'cohort-brain',
     github_pat: OLD, github_branch: 'main', fellow_display_name: 'A', shared_domain: 'work', shared_brain_slug: 'cohort',
     local_domains: ['research'], attribute_by_name: false, read_only: false, admin_token: ADMIN_TOKEN,
     data_handling_terms: 'contributor_retains', enabled: true,
@@ -266,7 +266,7 @@ try {
   const na = await refuse('no access (404)', ADMIN_ID, { token: NOACC }, 400, 'sharedbrain-new-token-no-access');
   ok(na.json && na.json.error.includes('acme/cohort-brain'), 'no access: names the repository', na.json);
   await refuse('no access (403, not a rate limit)', ADMIN_ID, { token: FORB }, 400, 'sharedbrain-new-token-no-access');
-  const roR = await refuse('read-only token for an admin (who pushes)', ADMIN_ID, { token: RO }, 400, 'sharedbrain-new-token-read-only');
+  const roR = await refuse('GitHub read-only token for an admin (who sends)', ADMIN_ID, { token: RO }, 400, 'sharedbrain-new-token-read-only');
   ok(roR.json && /Read and write/.test(roR.json.error), 'read-only: says what the token needs', roR.json);
   await refuse('rate limited', ADMIN_ID, { token: LIMIT }, 503, 'sharedbrain-token-check-rate-limited');
   await refuse('GitHub 5xx', ADMIN_ID, { token: BOOM }, 502, 'sharedbrain-token-check-failed');
@@ -303,8 +303,8 @@ try {
     const BUSY_ID = tmpSaved.connection.id;
     const pullDone = request('POST', `/api/sharedbrain/${BUSY_ID}/pull`, {});
     for (let i = 0; i < 50 && fake.hold.length === 0; i++) await new Promise((r) => setTimeout(r, 50));
-    ok(fake.hold.length > 0, 'control: a Pull is in flight, held at GitHub');
-    await refuse('while a Pull is writing', ADMIN_ID, { token: NEW }, 409, null);
+    ok(fake.hold.length > 0, 'control: a Get updates is in flight, held at GitHub');
+    await refuse('while a Get updates is writing', ADMIN_ID, { token: NEW }, 409, null);
     const held = fake.hold; fake.hold = null; held.forEach((f) => f());
     await pullDone;
     await request('DELETE', `/api/sharedbrain/${BUSY_ID}`);
@@ -336,9 +336,9 @@ try {
     const n0 = fake.log.length;
     const FID = '11111111-1111-4111-8111-111111111111';
     for (const [label, p, body] of [
-      ['Push', 'push', { local_domain: 'research' }],
-      ['Pull', 'pull', {}],
-      ['Synthesis', 'synthesize', {}],
+      ['Send', 'push', { local_domain: 'research' }],
+      ['Get updates', 'pull', {}],
+      ['Combine', 'synthesize', {}],
       ['Revoke', 'revoke', { admin_token: ADMIN_TOKEN, fellow_id: FID, confirmation: `REVOKE-${FID}` }],
     ]) {
       const r = await post(`/api/sharedbrain/${ADMIN_ID}/${p}`, body);
@@ -352,7 +352,7 @@ try {
     responses.push(done.text);
     ok(done.status === 200 && stored().find((c) => c.id === ADMIN_ID).github_pat === SLOW, 'the replace then finishes and saves its token', done.json);
     const after = await post(`/api/sharedbrain/${ADMIN_ID}/pull`, {});
-    ok(after.status === 200 && /"type":"done"/.test(after.text), 'once it has answered, a Pull runs again (on the new token)', after.text.slice(-200));
+    ok(after.status === 200 && /"type":"done"/.test(after.text), 'once it has answered, a Get updates runs again (on the new token)', after.text.slice(-200));
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -390,7 +390,7 @@ try {
     const n1 = fake.log.length;
     const pull = await request('POST', `/api/sharedbrain/${ADMIN_ID}/pull`, {});
     const pulled = fake.log.slice(n1).map((e) => e.token);
-    ok(/"type":"done"/.test(pull.text) && pulled.length > 0 && pulled.every((t) => t === NEW), 'a Pull that follows carries the NEW token, and finishes', { pulled: pulled.map((t) => t.slice(0, 7)), text: pull.text.slice(-300) });
+    ok(/"type":"done"/.test(pull.text) && pulled.length > 0 && pulled.every((t) => t === NEW), 'a Get updates that follows carries the NEW token, and finishes', { pulled: pulled.map((t) => t.slice(0, 7)), text: pull.text.slice(-300) });
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -398,7 +398,7 @@ try {
   // ═══════════════════════════════════════════════════════════════════════
   {
     const r = await post(`/api/sharedbrain/${RO_ID}/token`, { token: RO });
-    ok(r.status === 200 && r.json && r.json.replaced === true, 'a read-only token is accepted for a Pull-only membership', r.json);
+    ok(r.status === 200 && r.json && r.json.replaced === true, 'a GitHub read-only token is accepted for a Pull-only membership', r.json);
     const after = stored().find((c) => c.id === RO_ID);
     ok(after.github_pat === RO && after.read_only === true, 'stored, and read_only is unchanged');
     const r2 = await post(`/api/sharedbrain/${RO_ID}/token`, { token: NEW2 });
@@ -419,14 +419,14 @@ try {
     // A Pull first, so a mirror domain exists to be left behind.
     const p0 = await request('POST', `/api/sharedbrain/${RO_ID}/pull`, {});
     ok(/"type":"done"/.test(p0.text) && fs.existsSync(path.join(TMP_DOMAINS, 'shared-readers', 'CLAUDE.md')),
-      'control: a read-only member can Pull, and the mirror shared-readers exists', p0.text.slice(-300));
+      'control: a read-only member can Get updates, and the read-only copy shared-readers exists', p0.text.slice(-300));
 
     const pushRefused = async (label) => {
       const before = sha(SB_FILE);
       const n0 = fake.log.length;
       const r = await post(`/api/sharedbrain/${RO_ID}/push`, { local_domain: 'research' });
       ok(r.status === 400 && fake.log.length === n0 && sha(SB_FILE) === before,
-        `${label}: Push is refused before GitHub is asked, and the config is unchanged`, { status: r.status, body: r.json });
+        `${label}: Send is refused before GitHub is asked, and the config is unchanged`, { status: r.status, body: r.json });
       return (r.json && r.json.error) || '';
     };
     const said = await pushRefused('read-only (stored token can write)');
@@ -469,19 +469,19 @@ try {
     // Leave, then join again with a write token.
     const left = await request('DELETE', `/api/sharedbrain/${RO_ID}`);
     ok(left.status === 200 && !stored().some((c) => c.id === RO_ID), 'Leave this Shared Brain removes the connection');
-    ok(fs.existsSync(path.join(TMP_DOMAINS, 'shared-readers', 'CLAUDE.md')), 'the mirror domain stays on this computer');
+    ok(fs.existsSync(path.join(TMP_DOMAINS, 'shared-readers', 'CLAUDE.md')), 'the read-only copy stays on this computer');
     const clash2 = await post('/api/sharedbrain/check-clash', brain);
     ok(clash2.json && clash2.json.ok === true, 'after leaving, the wizard’s check lets the person join again', clash2.json);
     const joined = await post('/api/sharedbrain/save', { connection: { ...fresh } });
     const NEW_ID = joined.json && joined.json.connection && joined.json.connection.id;
     const nc = stored().find((c) => c.id === NEW_ID);
-    ok(joined.status === 200 && nc && nc.read_only === false, 'joining again with a write token saves a contributor connection', joined.json);
+    ok(joined.status === 200 && nc && nc.read_only === false, 'joining again with a write token saves a member connection', joined.json);
     ok(nc && nc.fellow_id && nc.fellow_id !== OLD_FELLOW, 'it is a NEW member identity (a new fellow_id), as the refusal says', { old: OLD_FELLOW, now: nc && nc.fellow_id });
 
     const pu = await request('POST', `/api/sharedbrain/${NEW_ID}/push`, { local_domain: 'research' });
-    ok(pu.status === 200 && !/is read-only/.test(pu.text), 'Push is no longer refused as read-only', { status: pu.status, text: pu.text.slice(0, 300) });
+    ok(pu.status === 200 && !/is read-only/.test(pu.text), 'Send is no longer refused as read-only', { status: pu.status, text: pu.text.slice(0, 300) });
     const p1 = await request('POST', `/api/sharedbrain/${NEW_ID}/pull`, {});
-    ok(/"type":"done"/.test(p1.text) && !/Refusing to pull/.test(p1.text), 'a Pull reuses the mirror the old membership left behind', p1.text.slice(-300));
+    ok(/"type":"done"/.test(p1.text) && !/Refusing to pull/.test(p1.text), 'a Get updates reuses the read-only copy the old membership left behind', p1.text.slice(-300));
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -536,7 +536,7 @@ section('§6  The view');
   ok(/id="sb-token-replace-c1"/.test(html) && /id="sb-token-input-c1"/.test(html) && /data-sb-action="token-replace-save"/.test(html), 'the open panel: the field and Check and save');
   ok(!/<input[^>]*value=/.test(html), 'the token input has NO value attribute');
   ok(/Contents: Read and write/.test(html) && /acme\/cohort-brain/.test(html), 'a pushing connection is told what the token needs, for which repository');
-  ok(/admin token stays/.test(box.renderReplaceToken({ ...gh, has_admin_token: true }, card, false)), 'an admin is told the admin token stays');
+  ok(/admin code stays/.test(box.renderReplaceToken({ ...gh, has_admin_token: true }, card, false)), 'an admin is told the admin code stays');
   ok(/read-only membership/.test(box.renderReplaceToken({ ...gh, read_only: true }, card, false)), 'a read-only member is told reading is enough');
 
   // Cancel dismisses THIS rejection only.
@@ -546,7 +546,7 @@ section('§6  The view');
   card.error = true;
   card.message = 'Error: ' + plainError({ type: 'error', message: 'pullCollective: GitHub GET git/trees/main → 401: Bad credentials' });
   rememberErrorDetail(card.message, 'x', 'github-token-rejected');
-  ok(box.sbTokenPanelOpen(gh, card) === true, 'a Pull refused with github-token-rejected (a raw frame, classified in the browser) opens it again');
+  ok(box.sbTokenPanelOpen(gh, card) === true, 'a Get updates refused with github-token-rejected (a raw frame, classified in the browser) opens it again');
   const other = box.ensureCard('c2');
   other.error = true;
   other.message = 'Error: ' + plainError({ type: 'error', message: 'GitHub GET git/trees/main → 503: down' });
@@ -585,7 +585,7 @@ section('§6  The view');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§6b The view: a NEW refused Pull opens Replace token again, even after Cancel');
+section('§6b The view: a NEW refused Get updates opens Replace token again, even after Cancel');
 // ═══════════════════════════════════════════════════════════════════════════
 // Second audit, measured in a real browser: a read-only member's Pull was
 // refused, the panel opened, Cancel closed it, and a second refused Pull left
@@ -615,7 +615,7 @@ section('§6b The view: a NEW refused Pull opens Replace token again, even after
     'return { ' + FNS.join(', ') + ', ensureCard, conn: conns[0] };')(env);
   const rejectedFrame = {
     type: 'error',
-    message: 'GitHub didn\'t accept the access token for this Shared Brain. Create a new token on GitHub, then use Replace token on this Shared Brain\'s card.',
+    message: 'GitHub didn\'t accept the GitHub token for this Shared Brain. Create a new token on GitHub, then use Replace token on this Shared Brain\'s card.',
     detail: 'pullCollective: listPages failed: GitHub GET tree:main → 401: Bad credentials',
     code: 'github-token-rejected',
   };
@@ -624,16 +624,16 @@ section('§6b The view: a NEW refused Pull opens Replace token again, even after
 
   env.frame = rejectedFrame;
   await box.runSseAction(1, 'm1', 'pull');
-  ok(card.error === true && box.sbTokenPanelOpen(box.conn, card) === true, 'the first refused Pull opens the panel', { msg: card.message, form: card.tokenForm });
+  ok(card.error === true && box.sbTokenPanelOpen(box.conn, card) === true, 'the first refused Get updates opens the panel', { msg: card.message, form: card.tokenForm });
   cancel();
   ok(box.sbTokenPanelOpen(box.conn, card) === false, 'Cancel closes it');
   await box.runSseAction(1, 'm1', 'pull');
   ok(box.sbTokenPanelOpen(box.conn, card) === true && card.tokenForm.focusPending === true,
-    'a SECOND refused Pull, word-for-word the same, opens it again and asks for the focus', card.tokenForm);
+    'a SECOND refused Get updates, word-for-word the same, opens it again and asks for the focus', card.tokenForm);
   cancel();
   env.frame = { type: 'error', message: 'GitHub is having problems right now. Wait a few minutes, then try again.', detail: 'GitHub GET tree:main → 503', code: 'github-unavailable' };
   await box.runSseAction(1, 'm1', 'pull');
-  ok(card.error === true && box.sbTokenPanelOpen(box.conn, card) === false, 'CONTROL: a Pull that fails for another reason leaves it closed', card.tokenForm);
+  ok(card.error === true && box.sbTokenPanelOpen(box.conn, card) === false, 'CONTROL: a Get updates that fails for another reason leaves it closed', card.tokenForm);
 }
 
 section('§7  The real credential files were never touched');

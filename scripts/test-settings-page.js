@@ -66,7 +66,7 @@ section('§1 the five tabs, and SETTINGS_SECTIONS agreeing with them');
 {
   ok(M.SETTINGS_TAB_IDS.join(',') === 'general,providers,storage,mcp,trash', 'five tabs, in the old sidebar order, keeping the old ids', M.SETTINGS_TAB_IDS.join(','));
   ok(M.SETTINGS_TABS.map((t) => t.label).join(' · ') === 'General · AI model & keys · Knowledge folder · Agents · Trash',
-    'their labels are P5-D1\'s (MCP bridge → Agents, P5-D3)', M.SETTINGS_TABS.map((t) => t.label).join(' · '));
+    'their labels are P5-D1\'s (MCP server → Agents, P5-D3)', M.SETTINGS_TABS.map((t) => t.label).join(' · '));
   const src = /const SETTINGS_SECTIONS = \[[\s\S]*?\n\];/.exec(SETTINGS);
   ok(!!src, 'SETTINGS_SECTIONS is found in views/settings.js');
   const SS = src ? new Function(src[0] + '\nreturn SETTINGS_SECTIONS;')() : [];
@@ -122,7 +122,7 @@ section('§3 the ONE status sentence');
   ok(M.settingsStatusSentence({}) === '', 'nothing read: nothing said');
   ok(M.updateClause({ version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }) === 'Update available — v4.6.0 (you have v4.5.0).', 'an update available');
   ok(M.updateClause({ version: '4.5.0', verdict: { kind: 'restart-required', onDisk: '4.6.0' } }) === 'Restart The Curator to finish the update to v4.6.0.', 'restart needed');
-  ok(M.modelClause({ noKey: true }) === 'Add an AI key to build your wiki.', 'no key: says what to do');
+  ok(M.modelClause({ noKey: true }) === 'Add an API key to build your wiki.', 'no key: says what to do');
   ok(M.modelClause({ modelLabel: 'Flash Lite 3.5', providerName: 'Gemini', fellBackTo: 'Flash 3.5' }) === 'Your wiki builds on Flash 3.5 for now — Flash Lite 3.5 (Gemini) is not answering.', 'a fallback is said in the sentence');
   ok(M.agentsClause({ connected: 0 }) === 'No agent connected on this computer yet.' && M.agentsClause({ connected: 1, needYou: 1 }) === '1 agent connected on this computer, 1 needs you.', 'agents: none, one, and one needing you');
   ok(M.agentsClause({}) === '' && M.trashClause(0) === '' && M.trashClause(1) === '1 thing in the trash.', 'unknown agents and an empty trash say nothing');
@@ -156,7 +156,7 @@ section('§5 the markup: kit parts only; the header in both modes');
   ok(/kit-op-kicker[\s\S]*Settings/.test(simple) && /<h1 class="kit-op-title">Settings<\/h1>/.test(simple), 'kicker and title');
   ok((simple.match(/role="tab"/g) || []).length === 5 && (pro.match(/role="tab"/g) || []).length === 5, 'five tabs in both modes');
   ok(/aria-selected="true"[^>]*data-kit-tab="providers"/.test(simple), 'the asked tab is selected');
-  ok(/id="stg-guide-btn"/.test(simple) && /id="stg-guide-btn"/.test(pro), 'Show setup guide is the header\'s action in both modes');
+  ok(/id="stg-guide-btn"/.test(simple) && /id="stg-guide-btn"/.test(pro), 'Show Setup is the header\'s action in both modes');
   ok(!simple.includes('id="strip"') && pro.includes('id="strip"'), 'the figure strip is Pro\'s');
   const panel = P.renderTabPanel('mcp', '<p>x</p>');
   ok(/role="tabpanel"[^>]*id="stt-panel-mcp"[^>]*aria-labelledby="stt-tab-mcp"/.test(panel), 'the panel is the tab\'s tabpanel');
@@ -181,7 +181,7 @@ section('§5 the markup: kit parts only; the header in both modes');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§6 P5-D10: the prices are the ones Domain › Add and Chat say');
+section('§6 P5-D10: the prices are the ones Domain › Add and Ask say');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   // The REAL messageCostUsd, cut out of views/chat.js with its helpers.
@@ -218,7 +218,7 @@ section('§6 P5-D10: the prices are the ones Domain › Add and Chat say');
   const tiered = entries.anthropic[0];
   const r = typicalAnswerRange(tiered, (u) => answerCostUsd(tiered, 'anthropic', u));
   const rc = typicalAnswerRange(tiered, (u) => chatPrice({ model: 'tiered', usage: u }, { offerable: entries, availableProviders: providers }));
-  ok(typicalRangeText(r) === typicalRangeText(rc) && /an answer$/.test(typicalRangeText(r)), 'so Chat\'s quiet-line range and Settings\' Chat row say the same words: "' + typicalRangeText(r) + '"');
+  ok(typicalRangeText(r) === typicalRangeText(rc) && /an answer$/.test(typicalRangeText(r)), 'so Ask\'s quiet-line range and Settings\' Ask row say the same words: "' + typicalRangeText(r) + '"');
   ok(r.high > 22000 / 1e6 * 1 + 800 / 1e6 * 5, 'a tiered model\'s high end is priced at its upper tier (never a flat rate)');
   // The typical article: ingest.js's own function and constant, exported.
   ok(/export \{ typicalCostWords, TYPICAL_ARTICLE_BYTES \};/.test(INGEST), 'ingest.js exports the run line\'s words and its 20 KB constant');

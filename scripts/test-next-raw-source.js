@@ -283,7 +283,7 @@ section('2. describeRawSource() — all four display states, from real response 
 
   const m = describeRawSource(RES_MISSING);
   eq(m && m.state, 'missing', 'STATE 2/4 missing: classified');
-  ok(m && /isn’t on this machine/.test(m.text), 'missing copy says the file is not HERE');
+  ok(m && /isn’t on this computer/.test(m.text), 'missing copy says the file is not HERE');
   ok(m && /aren’t synced/.test(m.text), 'missing copy names the REASON (raw/ is gitignored and never syncs) — this is the NORMAL case after a Sync pull, not corruption');
   ok(m && !/error|corrupt|damaged|broken|fail/i.test(m.text), 'missing copy contains no damage vocabulary');
   ok(m && m.text.includes('Quarterly Report (final).pdf'), 'missing names the file it is talking about');
@@ -333,7 +333,7 @@ section('3. renderReaderSourceHtml() — state -> markup, and markup -> absence'
 
   const missing = renderReaderSourceHtml(describeRawSource(RES_MISSING));
   ok(missing.includes('>RAW<'), 'missing is labelled RAW too');
-  ok(!missing.includes('reader-source-reveal'), 'missing offers NO Reveal button — there is nothing on this machine to reveal');
+  ok(!missing.includes('reader-source-reveal'), 'missing offers NO Reveal button — there is nothing on this computer to reveal');
 
   const noSource = renderReaderSourceHtml(describeRawSource(RES_NO_SOURCE));
   eq(noSource, '', 'no-source renders NOTHING (recognised, and deliberately silent)');
@@ -606,7 +606,7 @@ section('9. revealReaderSource() — macOS only, honestly');
     "a 501 shows the route's OWN macOS-only message, verbatim");
   ok(/raw\/ folder manually/.test(doc2.els['reader-source-status'].textContent),
     '…including the alternative it offers (open raw/ yourself)');
-  eq(btn2.isConnected, false, 'the Reveal button is REMOVED on 501 — it can never work on this machine, so leaving a button that only errors is dishonest');
+  eq(btn2.isConnected, false, 'the Reveal button is REMOVED on 501 — it can never work on this computer, so leaving a button that only errors is dishonest');
 
   // Route-level failure (e.g. the resolver refused).
   const doc3 = makeDoc(['reader-source-status']);

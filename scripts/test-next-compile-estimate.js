@@ -605,7 +605,7 @@ section('6. The route — a READ route, validating exactly what the POST validat
   ok(!/acquireFileLock\(/.test(estimateBlock), 'and does NOT take the domain file lock');
   ok(!/isUpdateInProgress\(/.test(estimateBlock), 'and is NOT refused while an update is in flight');
   ok(/CONVERSATION_ID_RE\.test\(conversationId\)/.test(estimateBlock), 'while it DOES share the POST\'s id regex');
-  ok(/isDomainReadonly\(domain\)/.test(estimateBlock), 'and DOES honour the read-only mirror rule');
+  ok(/isDomainReadonly\(domain\)/.test(estimateBlock), 'and DOES honour the read-only read-only copy rule');
   ok(handlerSrc !== null, 'functionSource found a router.get form (keeps the scan honest about what it read)');
 }
 
@@ -997,7 +997,7 @@ section('10. v3.67.0 — the run line on the estimate, spent on the outcome (add
       'priced: the body minus runsOn is BYTE-identical to estimateCompileCost — no existing field changed');
     eq(Object.keys(r.body).filter(k => !(k in direct)).join(','), 'runsOn', 'and runsOn is the ONE added key');
     eq(R.job, 'compile', 'runsOn.job is compile');
-    eq(R.jobLabel, 'Compile to wiki', 'runsOn.jobLabel is the registry\'s binding label');
+    eq(R.jobLabel, 'Save to wiki', 'runsOn.jobLabel is the registry\'s binding label');
     eq(R.needsKey, false, 'runsOn.needsKey false with a key');
     eq(R.model, r.body.model, 'runsOn names the model the estimate priced');
     eq(R.inputTokensLow, E.inputTokensLow, 'runsOn.inputTokensLow is the estimate\'s own');
@@ -1022,7 +1022,7 @@ section('10. v3.67.0 — the run line on the estimate, spent on the outcome (add
   await withEnv(NO_KEYS, async () => {
     const r = await call({ domain: 'est-runs', conversationId: conv.id });
     eq(r.status, 200, 'no key: still 200 — the estimate route never refused on a missing key, and still does not');
-    eq(JSON.stringify(r.body.runsOn), JSON.stringify({ job: 'compile', jobLabel: 'Compile to wiki', needsKey: true }),
+    eq(JSON.stringify(r.body.runsOn), JSON.stringify({ job: 'compile', jobLabel: 'Save to wiki', needsKey: true }),
       'no key: runsOn is exactly {job, jobLabel, needsKey:true}');
     eq(r.body.estimate && r.body.estimate.costUnknown, 'no-provider', 'and the estimate\'s own no-provider code is unchanged');
   });
@@ -1036,14 +1036,14 @@ section('10. v3.67.0 — the run line on the estimate, spent on the outcome (add
       'refused: runsOn names the model and key state, with no token or dollar figures');
 
     seedDomain('shared-est-mirror');
-    writeFileSync(path.join(DOMAINS, 'shared-est-mirror', 'CLAUDE.md'), '---\nreadonly: true\n---\n# mirror\n');
+    writeFileSync(path.join(DOMAINS, 'shared-est-mirror', 'CLAUDE.md'), '---\nreadonly: true\n---\n# read-only copy\n');
     const mconv = seedConversation('shared-est-mirror', { turns: 1, chars: 200 });
     const m = await call({ domain: 'shared-est-mirror', conversationId: mconv.id });
-    eq(m.body.compilable, false, 'precondition: a read-only mirror is refused as a refusal, not an error');
+    eq(m.body.compilable, false, 'precondition: a read-only read-only copy is refused as a refusal, not an error');
     eq(Object.keys(m.body).join(','),
       'ok,compilable,refusal,provider,model,conversation,domainContext,estimate,warnings,runsOn',
-      'mirror: the pre-v3.67.0 keys in their order, plus runsOn last');
-    ok(m.body.runsOn && m.body.runsOn.needsKey === false && !('usdHigh' in m.body.runsOn), 'mirror: runsOn without figures');
+      'read-only copy: the pre-v3.67.0 keys in their order, plus runsOn last');
+    ok(m.body.runsOn && m.body.runsOn.needsKey === false && !('usdHigh' in m.body.runsOn), 'read-only copy: runsOn without figures');
   });
 
   // (e) compileRunsOn is exported and agrees with what the route sends.

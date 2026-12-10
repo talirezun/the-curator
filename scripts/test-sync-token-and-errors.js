@@ -250,7 +250,7 @@ const MEASURED = {
 for (const [label, text] of Object.entries(MEASURED)) {
   const d = describeSyncError(new Error(text));
   ok(d.code === 'sync-token-rejected', `${label}: code sync-token-rejected`, d);
-  ok(/rejected the token saved for Sync/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace token/.test(d.error),
+  ok(/rejected the GitHub token saved for Backup/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace token/.test(d.error),
     `${label}: the sentence says what happened, that nothing was lost, and names Replace token`, d.error);
   ok(friendlyError(new Error(text)) === d.error, `${label}: friendlyError() returns the same sentence`);
 }
@@ -313,7 +313,7 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
   const run = (ctx, text) => { sync.__setGitMissingContextForTest(ctx); try { return describeSyncError(new Error(text)); } finally { sync.__setGitMissingContextForTest(null); } };
   for (const [label, text] of Object.entries(MISSING)) {
     const live = describeSyncError(new Error(text));
-    ok(live.code === 'sync-git-missing' && live.error === MAC, `${label}: on this ${process.platform} machine, the macOS sentence byte for byte`, live);
+    ok(live.code === 'sync-git-missing' && live.error === MAC, `${label}: on this ${process.platform} computer, the macOS sentence byte for byte`, live);
     for (const isBundle of [false, true]) {
       const d = run({ platform: 'darwin', isBundle }, text);
       ok(d.error === MAC, `${label}: darwin (${isBundle ? 'app' : 'repo'}) keeps the macOS sentence`, d.error);
@@ -322,11 +322,11 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
       const w = run({ platform: 'win32', isBundle }, text);
       ok(w.code === 'sync-git-missing', `${label}: win32 ${isBundle ? 'app' : 'browser/repo'} still code sync-git-missing`, w.code);
       ok(!/xcode-select|macOS|Terminal|npm start/.test(w.error), `${label}: win32 ${isBundle ? 'app' : 'browser/repo'} never says xcode-select, macOS, Terminal or npm start`, w.error);
-      ok(friendlyError(new Error(text)) === MAC, `${label}: friendlyError() with no seam is the live (this machine) sentence`);
+      ok(friendlyError(new Error(text)) === MAC, `${label}: friendlyError() with no seam is the live (this computer) sentence`);
     }
     const app = run({ platform: 'win32', isBundle: true }, text);
     ok(/copy of git that comes with The Curator is missing or damaged/.test(app.error) &&
-       app.error.includes('https://github.com/talirezun/the-curator/releases') && /keeps your notes and settings/.test(app.error) &&
+       app.error.includes('https://github.com/talirezun/the-curator/releases') && /keeps your pages and settings/.test(app.error) &&
        !/Git for Windows/.test(app.error),
       `${label}: the Windows APP says its own git is missing or damaged, names the installer download, and does not send the user to Git for Windows`, app.error);
     const web = run({ platform: 'win32', isBundle: false }, text);
@@ -939,7 +939,7 @@ section('§9  The view and the runner');
 {
   const { createSyncRunner } = await import('../src/public/next/shared/sync-run.js');
   const runner = createSyncRunner({
-    fetch: async () => ({ ok: false, status: 500, json: async () => ({ error: 'GitHub rejected the token saved for Sync.', detail: 'fatal: x', code: 'sync-token-rejected' }) }),
+    fetch: async () => ({ ok: false, status: 500, json: async () => ({ error: 'GitHub rejected the GitHub token saved for Backup.', detail: 'fatal: x', code: 'sync-token-rejected' }) }),
     setTimeout: () => 0, clearTimeout: () => {},
   });
   const o = await runner.startSyncRun('push');
@@ -1011,7 +1011,7 @@ section('§9  The view and the runner');
   const onPage = describeSyncError(new Error(INCIDENT)).error;
   ok(toast({ ok: false, code: 'sync-token-rejected', error: onPage }) === elsewhere, 'the toast for a refused token says the elsewhere sentence', toast({ code: 'sync-token-rejected', error: onPage }));
   ok(!/on this page/.test(toast({ code: 'sync-token-rejected', error: onPage })), 'the toast never says "on this page"');
-  ok(toast({ code: 'sync-offline', error: 'Cannot reach GitHub.' }) === 'Cannot reach GitHub.' && toast({}) === 'Open Sync for details.', 'CONTROL: other codes keep the route’s sentence');
+  ok(toast({ code: 'sync-offline', error: 'Cannot reach GitHub.' }) === 'Cannot reach GitHub.' && toast({}) === 'Open Backup for details.', 'CONTROL: other codes keep the route’s sentence');
   // The rail's tooltip reads remote-status's remoteErrorCode.
   const VIEW_META = { sync: { title: 'Sync' } };
   const badgeTitle = new Function('VIEW_META', extractFunction(appSrc, 'syncBadgeTitle', 'app.js') + '\nreturn syncBadgeTitle;')(VIEW_META);

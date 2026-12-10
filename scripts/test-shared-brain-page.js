@@ -67,18 +67,18 @@ ok(M.pendingOf({ pending_pages: null }).pending === null, 'pending null = could 
 ok(M.pendingOf({ pending_pages: 3, pending_retry_pages: 9 }).retry === 3, 'retries are a subset: capped at the pending count');
 {
   const s = M.statusSentence({ conn: adminNew, mirrorPages: null }, NOW);
-  ok(s === 'You have 33 pages ready to send. You have not run a synthesis yet, so the shared wiki is empty until you do.',
+  ok(s === 'You have 33 pages ready to send. You have not combined yet, so the shared wiki is empty until you do.',
     'the owner\'s new brain: "You have 33 pages ready to send. …synthesis…empty"', s);
 }
 ok(M.statusSentence({ conn: { ...adminNew, pending_pages: null } }, NOW).startsWith('The pages waiting to be sent could not be counted.'),
   'pending unknown is said, never "nothing to send"');
-ok(M.statusSentence({ conn: member, mirrorPages: 418 }, NOW) === 'Everything you wrote has been sent. The shared wiki has 418 pages, pulled 3 days ago.',
-  'a member who pushed and pulled', M.statusSentence({ conn: member, mirrorPages: 418 }, NOW));
+ok(M.statusSentence({ conn: member, mirrorPages: 418 }, NOW) === 'Everything you wrote has been sent. The shared wiki has 418 pages, updated 3 days ago.',
+  'a member who pushed and updated', M.statusSentence({ conn: member, mirrorPages: 418 }, NOW));
 ok(M.statusSentence({ conn: { ...member, last_pull_at: null, last_push_at: null, last_contribution_at: null } }, NOW)
-  === 'There is nothing to send yet. You have not pulled the group’s pages yet.', 'a member who has done nothing yet');
+  === 'There is nothing to send yet. You have not got the group’s pages yet.', 'a member who has done nothing yet');
 ok(/^You read this brain; you do not send pages to it\./.test(M.statusSentence({ conn: readOnly }, NOW)), 'a read-only member');
 ok(/^This is the group’s shared wiki, read-only on this computer\. The shared wiki has 12 pages/.test(M.statusSentence({ conn: member, mirrorPages: 12, onMirror: true }, NOW)),
-  'the mirror\'s own page');
+  'the read-only copy\'s own page');
 ok(!/synthesis/.test(M.statusSentence({ conn: { ...adminNew, last_synthesis_at: ago(5) }, mirrorPages: null }, NOW)),
   'CONTROL: once a synthesis ran, the sentence stops saying it has not');
 
@@ -141,7 +141,7 @@ section('§2 the Next steps checklist');
   ok(m.map((x) => x.key).join() === 'send,pull' && m[0].done && !m[1].done, 'member: Send · Get updates');
   ok(M.nextSteps({ conn: readOnly }) === null, 'a read-only member has no checklist (its one task is the Get updates row)');
   ok(M.nextSteps({ conn: { ...adminNew, storage_type: 'local' } }).map((x) => x.key).join() === 'send,synth,pull',
-    'a local-folder brain has no invite step (an invite token is a GitHub repository\'s)');
+    'a local-folder brain has no invite step (an invite code is a GitHub repository\'s)');
   const html = P.checklistHtml(pushed);
   ok(/<span class="sbp-step-num" aria-hidden="true">✓<\/span>/.test(html) && /<span class="sbp-step-num" aria-hidden="true">2<\/span>/.test(html),
     'the markup: ✓ for a done step, the number for the rest');
@@ -154,9 +154,9 @@ section('§2 the Next steps checklist');
   ok(h.tokenCases.length === 2 && /fine-grained/.test(h.tokenCases[0].what) && /classic token with the repo scope/.test(h.tokenCases[1].what)
     && /every private repository/.test(h.tokenCases[1].what), 'the token advice (v4.5.1 Amendment 2): both cases, the classic token\'s breadth said');
   const ih = P.inviteHelperHtml(h, { connId: 'c1', inviteToken: 'sbi_<x>' });
-  ok(/sbi_&lt;x&gt;/.test(ih) && !/sbi_<x>/.test(ih), 'the invite token is escaped');
-  ok(/It is not your admin token/.test(words(ih)) && !/sbat_/.test(ih), 'owner 2026-11-30: the helper says the invite token is not the admin token, and shows no admin token');
-  ok(/data-sb-act="invite-copy"/.test(ih) && /Copy invite token/.test(words(ih)), '…with Copy invite token');
+  ok(/sbi_&lt;x&gt;/.test(ih) && !/sbi_<x>/.test(ih), 'the invite code is escaped');
+  ok(/It is not your admin code/.test(words(ih)) && !/sbat_/.test(ih), 'owner 2026-11-30: the helper says the invite code is not the admin code, and shows no admin code');
+  ok(/data-sb-act="invite-copy"/.test(ih) && /Copy invite code/.test(words(ih)), '…with Copy invite code');
   ok(/aria-busy="true"/.test(P.inviteHelperHtml(h, { connId: 'c1' })), '…and says it is getting the token until it is there');
   const caution = P.inviteHelperHtml(h, { connId: 'c1', inviteToken: 'sbi_x', cautionHtml: '<p class="CAUTION">default terms</p>' });
   ok(/class="CAUTION"/.test(caution), '…and carries the default-terms caution when there is one');
@@ -171,7 +171,7 @@ section('§3 the D9 price');
   ok(M.rangeText(0.002, 0.002) === 'about $0.002', 'one figure when both ends read alike');
   const priced = { model: 'gemini-3.5-flash-lite', modelLabel: 'Flash Lite 3.5', push: { usdLow: 0.02, usdHigh: 0.12, pages: 33 }, resolve: { usd: 0.0005 } };
   for (const [label, est] of [['priced', priced], ['unpriced', { modelLabel: 'X', push: null }], ['loading', 'loading'], ['error', { error: 'boom' }], ['needs-key', { needsKey: true }]]) {
-    ok(/spends API credits/.test(M.pushCostLine(est, 33)), 'the Send row says Push spends API credits (' + label + ')', M.pushCostLine(est, 33));
+    ok(/spends API credits/.test(M.pushCostLine(est, 33)), 'the Send row says Send spends API credits (' + label + ')', M.pushCostLine(est, 33));
     const c = M.pushConfirmWords({ conn: adminNew, estimate: est });
     ok(/spends API credits/.test(c.line) && /Nothing has been sent yet\.$/.test(c.line), 'the confirm says it spends credits and nothing was sent yet (' + label + ')', c.line);
   }
@@ -251,7 +251,7 @@ section('§4 words');
   // Owner decision 2026-11-30: RETIRED by name — "the Simple admin sentence
   // no longer names Run synthesis (it is a Simple row now)" (it named the
   // invite token's details as Pro's).
-  ok(M.ADMIN_SIMPLE_LINE === 'You are this brain’s admin. Rotating the admin token and removing a member are in Pro.',
+  ok(M.ADMIN_SIMPLE_LINE === 'You are this brain’s admin. Rotating the admin code and removing a member are in Pro.',
     'the Simple admin sentence, the owner\'s words (2026-11-30): rotate and remove are Pro\'s; inviting is not named as Pro\'s');
 }
 

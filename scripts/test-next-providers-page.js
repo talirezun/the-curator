@@ -244,11 +244,11 @@ const OR = [
     measuredBy: 'curator', free: false, thinks: false },
   { id: 'ibm-granite/granite-4.0-h-micro', label: 'Granite 4.0 H Micro', input: 0.02, output: 0.11,
     standardInput: 0.02, standardOutput: 0.11, suitability: 'chat-only', jsonRaw: null,
-    maxOutput: 65536, contextLength: 131072, note: 'never measured against the ingest prompt',
+    maxOutput: 65536, contextLength: 131072, note: 'never measured against the add-a-source prompt',
     measuredBy: null, free: false, thinks: false },
   { id: 'qwen/qwen3-max', label: 'Qwen3 Max', input: 1.20, output: 6.00,
     standardInput: 1.20, standardOutput: 6.00, suitability: 'chat-only', jsonRaw: null,
-    maxOutput: 32768, contextLength: 262144, note: 'never measured against the ingest prompt',
+    maxOutput: 32768, contextLength: 262144, note: 'never measured against the add-a-source prompt',
     measuredBy: null, free: false, thinks: true },
   { id: 'minimax/minimax-m3:free', label: 'MiniMax M3 (free)', input: 0, output: 0,
     standardInput: 0, standardOutput: 0, suitability: 'chat-only', jsonRaw: null,
@@ -262,7 +262,7 @@ const OR = [
   // mutation; the fixture was the vacuity, not the assertion.
   { id: 'tiny/short-context', label: 'Short Context Tiny', input: 0.01, output: 0.05,
     standardInput: 0.01, standardOutput: 0.05, suitability: 'chat-only', jsonRaw: null,
-    maxOutput: 8192, contextLength: 32768, note: 'never measured against the ingest prompt',
+    maxOutput: 8192, contextLength: 32768, note: 'never measured against the add-a-source prompt',
     measuredBy: null, free: false, thinks: false },
 ];
 
@@ -347,7 +347,7 @@ for (const [name, keys] of [['state A', stateA()], ['state B', stateB()], ['stat
   const i1 = H('Connect a provider');
   // v3.67.0 (Q2): block 2 is "Your AI model"; same id, same position.
   const i2 = H('Your AI model');
-  const i3 = H('Chat');
+  const i3 = H('Ask');
   const i4 = H('All models');
   ok(i1 !== -1 && i2 !== -1 && i3 !== -1 && i4 !== -1, `${name}: all four blocks are present`);
   ok(i1 < i2 && i2 < i3 && i3 < i4, `${name}: and in order 1..4`);
@@ -396,7 +396,7 @@ section('\u00a72  BLOCK 1 — plain words, never configuration vocabulary');
   okContains(a, 'It is not missing from your install; it does not exist yet.',
     'the local model is a footnote that says whose absence it is');
   ok(!/Local model<\/span>/.test(a), '\u2026and not a permanently disabled row');
-  okContains(a, 'Keys live in <code class="mono">.curator-config.json</code> at 0600 on this machine. Never committed, never sent anywhere except the provider you call.',
+  okContains(a, 'Keys live in <code class="mono">.curator-config.json</code> at 0600 on this computer. Never committed, never sent anywhere except the provider you call.',
     'the 0600 footer is verbatim');
 }
 
@@ -522,7 +522,7 @@ section('\u00a74  BLOCK 3 — a statement and a readout, never a second picker')
 // ══════════════════════════════════════════════════════════════════════════
 {
   const c = renderWith(stateC());
-  const i3 = c.indexOf('<h2 class="settings-job-title">Chat</h2>');
+  const i3 = c.indexOf('<h2 class="settings-job-title">Ask</h2>');
   const i4 = c.indexOf('<h2 class="settings-job-title">All models</h2>');
   const block = c.slice(i3, i4);
   okContains(block, 'Starts on', 'names what a new conversation starts on');
@@ -534,19 +534,19 @@ section('\u00a74  BLOCK 3 — a statement and a readout, never a second picker')
     'and carries NO control at all \u2014 the composer owns this choice');
 
   const a = renderWith(stateA());
-  const j3 = a.indexOf('<h2 class="settings-job-title">Chat</h2>');
+  const j3 = a.indexOf('<h2 class="settings-job-title">Ask</h2>');
   const j4 = a.indexOf('<h2 class="settings-job-title">All models</h2>');
-  okContains(a.slice(j3, j4), 'No models are available to chat yet.',
+  okContains(a.slice(j3, j4), 'No models are available to Ask yet.',
     'with nothing connected it says what it is waiting for');
 
   // ── v3.81.2: "Starts on" is true only until a pick is stored ────────────
   // The composer's model pick is sticky (localStorage `curator-next-chat-model`,
   // same origin as Settings), so the block says how long the start model holds,
   // and states a remembered pick, read-only, when one exists.
-  okContains(block, 'New chats start on Solar Pro 4 until you pick a model in the composer; ' +
+  okContains(block, 'New conversations start on Solar Pro 4 until you pick a model in the composer; ' +
     'the composer remembers your pick on this computer.', 'it says the start model holds only until a pick');
   ok(!/data-chat-pick-now|\(your pick\)/.test(block), 'with no stored pick there is no "Now" line');
-  const sliceChat = (html) => html.slice(html.indexOf('<h2 class="settings-job-title">Chat</h2>'),
+  const sliceChat = (html) => html.slice(html.indexOf('<h2 class="settings-job-title">Ask</h2>'),
     html.indexOf('<h2 class="settings-job-title">All models</h2>'));
   const withStored = (id, st) => {
     const prev = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
@@ -562,7 +562,7 @@ section('\u00a74  BLOCK 3 — a statement and a readout, never a second picker')
   okContains(picked, 'Flash Lite 3.1 (your pick)', 'a stored pick is stated by NAME, as "(your pick)"');
   okContains(picked, 'Gemini · gemini-3.1-flash-lite', '…with its provider and id');
   ok(/<span class="chat-start-k">Now<\/span>/.test(picked), '…under "Now"');
-  okContains(picked, 'New chats start on Solar Pro 4 until', 'the start model is still stated');
+  okContains(picked, 'New conversations start on Solar Pro 4 until', 'the start model is still stated');
   ok(!/data-build-model|data-pick-model|data-listbox|data-set-active/.test(picked), 'the "Now" line is a readout — no control');
   // A pick no connected provider offers would not be restored by the
   // composer either, so it is not claimed.
@@ -728,7 +728,7 @@ section('\u00a76  THE DEGRADED PAYLOAD — an older backend still renders a page
   const h2 = renderWith(oldest);
   okContains(h2, 'upstage/solar-pro4',
     'no `buildModel` either: activeProvider + activeModel still name what runs');
-  okContains(h2, 'This is what ingest, Health scans and Compile run on.',
+  okContains(h2, 'This is what adding sources, Health scans and Save to wiki run on.',
     '\u2026and the copy claims exactly what that payload supports, and no provenance');
   ok(!/You chose this one|follows the app default|LLM_MODEL/.test(h2),
     '\u2026making none of the provenance claims it was never told');
@@ -1244,12 +1244,12 @@ section('§12  BLOCK 2 IS "YOUR AI MODEL" — every AI job, derived from AI_JOBS
   const esc = (t) => escapeHtmlStub(t);
   const blockOf = (html) => {
     const a = html.indexOf('<h2 class="settings-job-title">Your AI model</h2>');
-    const b = html.indexOf('<h2 class="settings-job-title">Chat</h2>');
+    const b = html.indexOf('<h2 class="settings-job-title">Ask</h2>');
     return a === -1 || b === -1 ? '' : html.slice(a, b);
   };
   const JOBS = buildLaneJobs();
   ok(JOBS.length === 6 && AI_JOBS.length === 7,
-    `PRECONDITION: the registry holds six build-lane jobs and Chat (got ${JOBS.length}/${AI_JOBS.length})`);
+    `PRECONDITION: the registry holds six build-lane jobs and Ask (got ${JOBS.length}/${AI_JOBS.length})`);
 
   const b2 = blockOf(renderWith(stateB()));
   ok(b2.length > 0, 'block 2 is found between its own heading and block 3’s');
@@ -1257,7 +1257,7 @@ section('§12  BLOCK 2 IS "YOUR AI MODEL" — every AI job, derived from AI_JOBS
   // THE LEDE — the contract's sentence, verbatim, and derived.
   okContains(b2, 'Every AI job runs on this one model: ingest, compile, wiki health, Shared Brain and reading plans.',
     'the lede names every AI job the model runs, in the contract’s words');
-  ok(!/Ingest, Health scans and Compile all run on this one model/.test(b2),
+  ok(!/Adding sources, Health scans and Save to wiki all run on this one model/.test(b2),
     'and the three-job lede it replaces is gone');
   // THE ⓘ — v3.71.1: no longer P5's prose in settings.js but the
   // `settings.build` explainer (which carries P5's three points). The panel IS
@@ -1320,11 +1320,11 @@ section('§12  BLOCK 2 IS "YOUR AI MODEL" — every AI job, derived from AI_JOBS
     'no future version number anywhere in the Used by row');
   ok(rows.some((r) => r[4] === 'before · after') && rows.some((r) => r[4] === 'before (batch) · after'),
     'CONTROL: every other row keeps its registry copy verbatim');
-  ok(!fold.includes('data-ai-job="chat"'), 'Chat is NOT a row — it is not on this model');
+  ok(!fold.includes('data-ai-job="chat"'), 'Ask is NOT a row — it is not on this model');
   okContains(fold, '<th scope="col">Job</th><th scope="col">Started from</th><th scope="col">Cost shown</th>',
     'the table is headed Job · Started from · Cost shown');
-  okContains(fold, 'Chat is separate: any connected model, per message, in the composer.',
-    'the footer sentence says where Chat’s model is chosen');
+  okContains(fold, 'Ask is separate: any connected model, per message, in the composer.',
+    'the footer sentence says where Ask’s model is chosen');
   ok(!/cur-mon|role="status"/.test(fold.slice(0, fold.indexOf('</details>'))),
     'a static description, not a monitor: no live-state markup inside it');
 

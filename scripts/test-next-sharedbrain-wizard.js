@@ -357,10 +357,10 @@ eq(pure.STEP_TOTAL, 5, 'the total is the constant, not a literal typed into the 
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§2  Resource owner — the sentence that decides whether a cohort works');
+section('§2  Resource owner — the sentence that decides whether a group works');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const meta = { repo: 'acme-labs/cohort-brain', name: 'Cohort' };
+  const meta = { repo: 'acme-labs/cohort-brain', name: 'Group' };
   eq(pure.repoOwnerOf(meta), 'acme-labs', 'the owner is the half before the slash');
   eq(pure.repoOwnerOf({ repo: '' }), '', 'no repo, no owner');
   eq(pure.repoOwnerOf(null), '', '…and no metadata at all is not a crash');
@@ -435,7 +435,7 @@ section('§3  The request that carries a live credential');
   // The 20-char floor is the SERVER's, mirrored so a half-paste never
   // becomes a 400 the user has to interpret.
   ok(/pat\.length < 20|length < 20/.test(stripComments(routes)),
-    'control: the route really does floor the token length at 20, which is what this mirrors');
+    'control: the route really does floor the token length at 20, which is what this read-only copies');
 }
 {
   // The two refusal tables differ, and that difference is the point: the
@@ -459,8 +459,8 @@ section('§4  GitHub’s verdict → the one message both entry points show');
   ok(/org\/cohort/.test(good.message), '…and the message names what it authenticated against');
 
   const ro = pure.patVerdict({ valid: true, hasWriteAccess: false }, meta);
-  eq(ro.kind, 'warn', 'a read-only token is a WARNING, not an error — read-only membership is supported');
-  ok(/Pull/.test(ro.message) && /Read AND write/.test(ro.message),
+  eq(ro.kind, 'warn', 'a GitHub read-only token is a WARNING, not an error — read-only membership is supported');
+  ok(/Get updates/.test(ro.message) && /Read AND write/.test(ro.message),
     '…and says both what it can do and how to fix it');
 
   const bad = pure.patVerdict({ valid: false, error: 'GitHub rejected the token (401/403).' }, meta);
@@ -587,7 +587,7 @@ section('§6  The discard guard — a scrim click can no longer destroy a token'
   ok(pure.isDirty({ ...empty, validatedPat: true }), 'a checked token is dirty');
   ok(pure.isDirty({ ...empty, selectedDomains: 1 }), 'a picked domain is dirty');
   ok(pure.isDirty({ ...empty, generatedInvite: true }),
-    'AND A MINTED INVITE IS DIRTY — by then the admin token has been shown once and is saved only at step 5');
+    'AND A MINTED INVITE IS DIRTY — by then the admin code has been shown once and is saved only at step 5');
   ok(pure.isDirty({ ...empty, consent: true }), 'a ticked consent box is dirty');
 }
 {
@@ -665,9 +665,9 @@ section('§6  The discard guard — a scrim click can no longer destroy a token'
   ok(/^You pressed Escape\. /.test(pure.discardConfirmText(sig, 'escape')), 'the bar says WHY it appeared — Escape');
   ok(/^You pressed Close\. /.test(pure.discardConfirmText(sig, 'close')), '…Close');
   ok(/^You pressed Cancel\. /.test(pure.discardConfirmText(sig, 'cancel')), '…Cancel');
-  ok(!/admin token/i.test(pure.discardConfirmText(sig)),
-    '…and does not mention an admin token that was never minted');
-  ok(/admin token/i.test(pure.discardConfirmText({ ...sig, generatedInvite: true })),
+  ok(!/admin code/i.test(pure.discardConfirmText(sig)),
+    '…and does not mention an admin code that was never minted');
+  ok(/admin code/i.test(pure.discardConfirmText({ ...sig, generatedInvite: true })),
     '…but names it when one HAS been minted, because that is the thing being destroyed');
 }
 {
@@ -838,7 +838,7 @@ ok(/checked against the previous repository|previous repository/i.test(pure.invi
   box.api.bindStep1();
   box.els.get('sbw-invite-token').fire('input');
   eq(box.els.get('sbw-pat-input').value, '',
-    'editing the invite token clears the access-token field through the REAL step-1 handler');
+    'editing the invite code clears the access-token field through the REAL step-1 handler');
   eq(box.state.pat, '', '…and the stored verdict with it (the H1 half)');
 }
 
@@ -889,7 +889,7 @@ section('§8  Enter advances the step — and knows when not to');
 section('§9  The server’s prose, translated where a person meets it');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const decoded = pure.plainInviteError('Invite token is malformed (could not decode payload)');
+  const decoded = pure.plainInviteError('Invite code is malformed (could not decode payload)');
   ok(!/payload/i.test(decoded), '"could not decode payload" does not reach the user');
   ok(/damaged|copying/i.test(decoded), '…and what replaces it says what probably happened');
   eq(pure.plainInviteError('Something new the route started saying'),
@@ -904,7 +904,7 @@ section('§9  The server’s prose, translated where a person meets it');
   // v3.99.2: an older server's RAW machine text is no longer passed through.
   const rawOld = pure.plainInviteError("EACCES: permission denied, open '/Users/a/.curator/sharedbrain.json'");
   ok(!/EACCES|\/Users\//.test(rawOld) && /didn't let The Curator use a file/.test(rawOld),
-    'raw machine text from an older server becomes the plain sentence (v3.99.2)', rawOld);
+    'raw computer text from an older server becomes the plain sentence (v3.99.2)', rawOld);
 }
 {
   // v3.99.2: setErrorText — the lead, the plain sentence, and the detail as a
@@ -964,7 +964,7 @@ const markup = new Function('explainerMark',
   ok(/Resource owner/.test(p3), 'step 3 names the Resource owner field');
   ok(/id="sbw-pat-owner"/.test(p3), '…with a slot the invite’s own owner is written into');
   ok(/Expiration/.test(p3) && /30 days/.test(p3), '…names Expiration and GitHub’s 30-day default');
-  ok(/pushes stop with no notice/.test(p3), '…and says what expiry does, not merely that it exists');
+  ok(/sends stop with no notice/.test(p3), '…and says what expiry does, not merely that it exists');
   // v4.5.1 (Amendment 2): BOTH kinds, each for its case. The old pin ("the
   // one GitHub page that works") was false for a collaborator on a personal
   // repository, which GitHub documents a fine-grained token cannot reach.
@@ -1089,10 +1089,10 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
 {
   const c = cardBox.classifyTokenCheck;
   const good = c({ ok: true, memberCount: 3, repoLabel: 'org/cohort' });
-  eq(good.kind, 'ok', 'a listing with contributors in it proves the token still works');
-  ok(/3 contributor records/.test(good.message) && /org\/cohort/.test(good.message),
+  eq(good.kind, 'ok', 'a listing with members in it proves the token still works');
+  ok(/3 member records/.test(good.message) && /org\/cohort/.test(good.message),
     '…and the message reports what it actually read');
-  eq(c({ ok: true, memberCount: 1, repoLabel: 'org/cohort' }).message.includes('1 contributor record'), true,
+  eq(c({ ok: true, memberCount: 1, repoLabel: 'org/cohort' }).message.includes('1 member record'), true,
     '…singular when there is one');
 
   const empty = c({ ok: true, memberCount: 0, repoLabel: 'org/cohort' });
@@ -1125,7 +1125,7 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   // and the raw text in `detail`. The code decides, not the wording.
   const plainBody = {
     ok: false,
-    error: "GitHub didn't accept the access token for this Shared Brain. Create a new token on GitHub, then use Replace token on this Shared Brain's card (Domains › a domain that takes part in it › Shared Brain).",
+    error: "GitHub didn't accept the GitHub token for this Shared Brain. Create a new token on GitHub, then use Replace token on this Shared Brain's card (Domains › a domain that takes part in it › Shared Brain).",
     detail: 'listMembers: could not list contributions: GitHub GET tree:main → 401: Bad credentials',
     code: 'github-token-rejected',
     repoLabel: 'org/cohort',
@@ -1191,10 +1191,10 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
     'function render() {} function isCurrentMount() { return true; }\n' +
     'function findConnection() { return { id: "c1" }; } function mirrorDomainFor() { return null; }\n' +
     extractFunction(shared, 'loadCohortDetails', 'shared.js') + '\nreturn { loadCohortDetails, cards };'
-  )(async () => new Response(JSON.stringify({ error: 'Plain cohort sentence.', detail: 'GH GET tree:main → 502', code: 'github-unavailable' }), { status: 502 }));
+  )(async () => new Response(JSON.stringify({ error: 'Plain group sentence.', detail: 'GH GET tree:main → 502', code: 'github-unavailable' }), { status: 502 }));
   await box.loadCohortDetails(1, 'c1');
   const ce = box.cards.c1.cohort && box.cards.c1.cohort.error;
-  eq(ce, 'Plain cohort sentence.', 'F7: CONTROL the cohort panel shows the route sentence');
+  eq(ce, 'Plain group sentence.', 'F7: CONTROL the group panel shows the route sentence');
   ok(globalThis.errorDetailHtml(ce).includes('GH GET tree:main → 502 (code: github-unavailable)'),
     'F7: …with its detail and code on the support line');
 }
@@ -1205,7 +1205,7 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
   const box = new Function('fetch',
     'let state = { cards: {}, connections: [], expandedCohort: new Set(), expandedSecRows: new Set(), freshPages: {} };\n' +
     'let hostCtx = { mode: "view" };\n' +
-    'function ensureCard(id) { return state.cards[id] || (state.cards[id] = { acting: null, message: null, error: false, cohort: null }); }\n' +
+    'function ensureCard(id) { return state.cards[id] || (state.cards[id] = { acting: null, message: null, error: false, group: null }); }\n' +
     'function findConnection() { return { id: "c1", local_domains: ["a"], shared_brain_slug: "cohort" }; }\n' +
     'function domainsForAction() { return ["a"]; } function mirrorDomainFor() { return "shared-cohort"; }\n' +
     'function isDomainWriteBusy() { return false; } function getDomainWriteLabel() { return null; }\n' +
@@ -1262,7 +1262,7 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
     'the affordance is re-checked at the ACTION, not only in the render');
   ok(/card\.tokenChecking/.test(handler), 'and re-entry is refused on its own flag');
   ok(!/card\.acting/.test(handler),
-    '…while taking no part in the per-connection action lock: this reads, so it must not block a Push');
+    '…while taking no part in the per-connection action lock: this reads, so it must not block a Send');
   // Pinned against the route.
   ok(/router\.get\('\/:id\/members'/.test(routes), 'control: that route exists and is a GET');
   ok(/The full PAT is NEVER returned/.test(routes),
@@ -1275,14 +1275,14 @@ const cardBox = new Function('userMessageFrom', 'renderErrorDetail',
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§13  v3.65.3 — the mirror name, the early refusal, the order, the notes, the leave guard');
+section('§13  v3.65.3 — the read-only copy name, the early refusal, the order, the notes, the leave guard');
 // ═════════════════════════════════════════════════════════════════════════
 {
   // D1 — ONE rule, byte-identical to the one every existing member used.
   // The reference below is the v3.65.2 inline expression, copied verbatim;
   // if mirrorSlugForName ever drifts from it, a cohort forks its mirror.
   const legacy = (name) => name.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'cohort';
-  const cases = ['Research_Group 2026', 'a  b', 'ÄÖ', 'x'.repeat(30) + ' ' + 'y'.repeat(29), '--Mixed--Case--', 'Spring 2026 ML Cohort'];
+  const cases = ['Research_Group 2026', 'a  b', 'ÄÖ', 'x'.repeat(30) + ' ' + 'y'.repeat(29), '--Mixed--Case--', 'Spring 2026 ML Group'];
   for (const c of cases) eq(pure.mirrorSlugForName(c), legacy(c), `mirrorSlugForName(${JSON.stringify(c.slice(0, 24))}) is the v3.65.2 rule`);
   eq(pure.mirrorSlugForName('Research_Group 2026'), 'research-group-2026', 'the measured case: NOT the folder field\u2019s research_group-2026');
   eq(pure.mirrorSlugForName('ÄÖ'), 'cohort', 'a name with nothing slug-able falls back to "cohort"');
@@ -1304,16 +1304,16 @@ section('§13  v3.65.3 — the mirror name, the early refusal, the order, the no
 {
   // The false promise, gone; the true one, present.
   const a1 = markup.panelAdminStep1();
-  ok(!/Each contributor sees this as <code>shared-&lt;this&gt;<\/code>/.test(a1), 'the folder help no longer promises shared-<folder>');
+  ok(!/Each member sees this as <code>shared-&lt;this&gt;<\/code>/.test(a1), 'the folder help no longer promises shared-<folder>');
   ok(/Where wiki pages live in the repository: <code>collective\/&lt;this&gt;\/wiki\/<\/code>/.test(a1), 'it says what the folder is');
   ok(/id="sbw-admin-mirror"[^>]*>On every member’s computer this brain appears as <code data-field="mirror">/.test(a1),
-    'and a live line names the mirror every member will get');
+    'and a live line names the read-only copy every member will get');
   const p1 = markup.panelStep1();
   ok(/<dt>On this computer<\/dt><dd class="mono" data-field="mirror">/.test(p1), 'the join preview has an "On this computer" row');
   ok(!/Token verified/.test(p1) && /Invite read/.test(p1), 'D9: the preview says "Invite read" — nothing was verified');
   const p5 = markup.panelStep5();
   ok(/data-field="mirror"/.test(p5) && /data-field="folder"/.test(p5) && /data-field="admin-token"/.test(p5),
-    'D18: the review names the mirror, the folder and branch, and the admin token line');
+    'D18: the review names the read-only copy, the folder and branch, and the admin code line');
 }
 {
   // D2/D3 — the refusal happens where it is first knowable.
@@ -1321,16 +1321,16 @@ section('§13  v3.65.3 — the mirror name, the early refusal, the order, the no
   eq(JSON.stringify(Object.keys(req).sort()),
     JSON.stringify(['github_repo_name', 'github_repo_owner', 'shared_brain_slug', 'shared_domain', 'storage_type']),
     'the clash request carries exactly the five public fields — no credential');
-  eq(req.shared_brain_slug, 'research-group-2026', '…asking about the mirror the save would write');
+  eq(req.shared_brain_slug, 'research-group-2026', '…asking about the read-only copy the save would write');
   eq(pure.clashCheckRequest({ repo: 'nope', name: 'x' }), null, 'metadata that names no repo asks nothing');
   eq(pure.clashMessage({ ok: true }, 'join'), null, 'no clash, no sentence');
   const mirror = { ok: false, kind: 'mirror', label: 'Reading Group', mirror: 'shared-reading-group', error: 'SharedBrain connection: …' };
   ok(/already uses the local domain shared-reading-group/.test(pure.clashMessage(mirror, 'join')) &&
      /ask this brain’s admin to rename it, or leave “Reading Group” first/.test(pure.clashMessage(mirror, 'join')),
-    'a member meeting a mirror clash is told the two ways out');
+    'a member meeting a read-only copy clash is told the two ways out');
   ok(/choose a different brain name/.test(pure.clashMessage(mirror, 'create')) && !/admin/.test(pure.clashMessage(mirror, 'create')),
     'an admin still NAMING the brain is told to name it differently — not to ask themselves');
-  const dup = { ok: false, kind: 'identity', label: 'X', error: 'SharedBrain connection: this machine is already connected to that shared brain (“X”).' };
+  const dup = { ok: false, kind: 'identity', label: 'X', error: 'SharedBrain connection: this computer is already connected to that shared brain (“X”).' };
   ok(/^This machine is already connected/.test(pure.clashMessage(dup, 'join')),
     'the same-brain refusal keeps the server\u2019s sentence, minus its API prefix');
   // Pinned against the route: the check the wizard calls exists and runs the store's function.
@@ -1360,11 +1360,11 @@ section('§13  v3.65.3 — the mirror name, the early refusal, the order, the no
   for (let i = 0; i < 6; i++) await settle();
   ok(refused.rec.fetches.some((f) => f.url === '/api/sharedbrain/check-clash'), 'step 1 asks check-clash once the invite is read');
   const sent = JSON.parse((refused.rec.fetches.find((f) => f.url === '/api/sharedbrain/check-clash') || { init: { body: '{}' } }).init.body);
-  eq(sent.shared_brain_slug, 'reading-group', '…about the mirror mirrorSlugForName derives');
+  eq(sent.shared_brain_slug, 'reading-group', '…about the read-only copy mirrorSlugForName derives');
   eq(refused.els.get('sbw-step1-next').disabled, true, 'a clash keeps Continue grey on STEP 1 — not a refusal at step 5');
-  ok(/Two brains can’t share one mirror/.test(refused.els.get('sbw-step1-status').textContent), '…and says why, on the step');
+  ok(/Two brains can’t share one read-only copy/.test(refused.els.get('sbw-step1-status').textContent), '…and says why, on the step');
   eq(refused.els.get('sbw-invite-preview').children.mirror.textContent, 'shared-reading-group',
-    'the preview names the mirror this computer would get');
+    'the preview names the read-only copy this computer would get');
 
   const clear = mk({ ok: true });
   clear.api.bindStep1();
@@ -1417,7 +1417,7 @@ section('§13  v3.65.3 — the mirror name, the early refusal, the order, the no
     },
   });
   await box.api.mintInvite(1, box.els.get('sbw-step3-next'));
-  eq(box.state.generatedAdminToken, 'sbat_FIRST', 'rule 7 survives the move: the FIRST admin token is kept');
+  eq(box.state.generatedAdminToken, 'sbat_FIRST', 'rule 7 survives the move: the FIRST admin code is kept');
   eq(box.els.get('sbw-admin-admin-token').textContent, 'sbat_FIRST', '…and it is the one displayed');
   eq(box.els.get('sbw-admin-invite-token').textContent, 'sbi_NEW', 'the invite (deterministic) is re-shown');
   eq(box.state.step, 3, 'and the wizard lands on the invite, step 3');
@@ -1447,7 +1447,7 @@ section('§13  v3.65.3 — the mirror name, the early refusal, the order, the no
   const ev = () => ({ prevented: 0, returnValue: undefined, preventDefault() { this.prevented++; } });
   const dirtyEv = ev();
   guard(pure.isDirty, () => ({ generatedInvite: true }), {})(dirtyEv);
-  eq(dirtyEv.prevented, 1, 'a wizard holding a minted admin token asks before the page unloads');
+  eq(dirtyEv.prevented, 1, 'a wizard holding a minted admin code asks before the page unloads');
   eq(dirtyEv.returnValue, '', '…with no text of its own (the browser supplies the prompt; no credential rides it)');
   const cleanEv = ev();
   guard(pure.isDirty, () => ({}), {})(cleanEv);
@@ -1522,15 +1522,15 @@ section('§14  v4.5.1 final round — leaving a wizard that holds typing, and Ke
   const pat = makeBox({ elements: base, state: { pat: 'github_pat_checked' } });
   ok(pat.api.sharedBrainWizardHoldsTyping() === true, 'a CHECKED token (held in state, its field cleared) is typing');
   const minted = makeBox({ elements: base, state: { generatedInviteToken: 'sbi_x' } });
-  ok(minted.api.sharedBrainWizardHoldsTyping() === true, 'a MINTED admin token is typing');
+  ok(minted.api.sharedBrainWizardHoldsTyping() === true, 'a MINTED admin code is typing');
   const saving = makeBox({ elements: { ...base, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' } }, state: { saveInProgress: true } });
   ok(saving.api.sharedBrainWizardHoldsTyping() === false, 'during a save nothing is lost (the save completes), so it does not ask');
   const ticked = makeBox({ elements: base, state: { selectedDomains: new Set(['a']), preselectedDomains: [] } });
-  ok(ticked.api.sharedBrainWizardHoldsTyping() === false, 'a ticked domain alone is not typing (the three things a person would lose: text, a checked token, a minted admin token)');
+  ok(ticked.api.sharedBrainWizardHoldsTyping() === false, 'a ticked domain alone is not typing (the three things a person would lose: text, a checked token, a minted admin code)');
   const q = minted.api.sharedBrainWizardLeaveQuestion('Settings');
-  ok(q.title === 'Discard what you typed?' && /Going to Settings closes it\./.test(q.message) && /admin token is not saved either/.test(q.detail),
-    'the question names where it goes and, with a minted admin token, that it cannot be shown again');
-  ok(pure.wizardLeaveQuestion('Sync', false).detail === '', '…and says nothing about an admin token when none was minted');
+  ok(q.title === 'Discard what you typed?' && /Going to Settings closes it\./.test(q.message) && /admin code is not saved either/.test(q.detail),
+    'the question names where it goes and, with a minted admin code, that it cannot be shown again');
+  ok(pure.wizardLeaveQuestion('Sync', false).detail === '', '…and says nothing about an admin code when none was minted');
   minted.api.returnFocusToSharedBrainWizard();
   ok(minted.rec.el('panel-h3') === null || minted.rec.el('panel-h3').focused === 0, '(no shown step in this box: nothing focused by accident)');
   const back = makeBox({ elements: { ...base, 'sbw-admin-repo': { tagName: 'INPUT', value: 'org/cohort' } }, panel: ['sbw-admin-repo'] });

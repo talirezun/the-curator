@@ -227,19 +227,19 @@ section('§1  THE CLASS GUARD — no view hand-rolls a header');
     !/class="view-title"/.test(SRC['chat.js']) && !/class="view-body"/.test(SRC['chat.js']),
     SRC['chat.js'].match(/class="(?:view-title|view-body)"[^']{0,80}/g)?.join(' | '));
   ok('...and its zero-domain sentence lives in the SHARED empty card, not under the title',
-    /emptyCard\(\{[\s\S]{0,300}?Chat needs at least one domain to talk to/.test(SRC['chat.js']));
+    /emptyCard\(\{[\s\S]{0,300}?Ask needs at least one domain to question/.test(SRC['chat.js']));
   ok('...with the header itself coming from the component, in both densities',
     // v3.71.0 (G2) gave the centre header its own ⓘ (`info: CHAT_INFO`), so
     // this no longer anchors on the exact two-field literal — it anchors on
     // the eyebrow+title PREFIX, which is what "comes from the component"
     // actually claims; test-next-view-header.js §8 pins the exact call shape.
-    /renderViewHeader\(\{ eyebrow: 'ask your wiki', title: 'Chat',/.test(SRC['chat.js'])
+    /renderViewHeader\(\{ eyebrow: 'ask your wiki', title: 'Ask',/.test(SRC['chat.js'])
     && /renderViewHeader\(\{ variant: 'sidebar', title: 'Ask' \}\)/.test(SRC['chat.js']));
   // CONTROL: the inverted assertion can still go red — proven on a copy that
   // restores the exact original two lines.
   ok('CONTROL: the inverted assertion FIRES if the old shape is put back',
     /class="view-title"/.test(
-      SRC['chat.js'] + `'<h1 class="view-title">Chat</h1>' + '<div class="view-body">x</div>'`));
+      SRC['chat.js'] + `'<h1 class="view-title">Ask</h1>' + '<div class="view-body">x</div>'`));
 
   // A fresh, NON-GLOBAL copy for the controls: a /g regex carries lastIndex
   // across .test() calls, so reusing the scanner here would make the third
@@ -539,16 +539,16 @@ const TITLE_ALLOW = {
   // PHASE 2: the mirror explanation is a kit notice on the Now tab, composed
   // in views/projects/model.js nowNotices — still a rendered note, never a tooltip.
   ok('memory.js: the shared-mirror explanation is a rendered note, not a tooltip',
-    /read-only Shared Brain mirror/.test(readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'model.js'), 'utf8'))
-    && !/title="A read-only Shared Brain mirror/.test(RAW['memory.js']));
+    /read-only Shared Brain read-only copy/.test(readFileSync(join(HERE, '..', 'src', 'public', 'next', 'views', 'projects', 'model.js'), 'utf8'))
+    && !/title="A read-only Shared Brain read-only copy/.test(RAW['memory.js']));
   // v3.71.0: the caution left step ②'s ⓘ for the guide's Memory section (the
   // Memory explainer's card opens it); the page names the machine per row. It
   // is still never a tooltip.
   ok('memory.js: the other-machine caution is in the guide, not a tooltip',
     /reading against your own\s+checkout before you act/.test(readFileSync(join(HERE, '..', 'docs', 'user-guide.md'), 'utf8'))
-    && !/title="Saved on a different machine/.test(RAW['memory.js']));
+    && !/title="Saved on a different computer/.test(RAW['memory.js']));
   ok('shared-brain-wizard.js: its one title= duplicates an aria-label, so it hides nothing',
-    /title="Show\/hide" aria-label="Show or hide the token"/.test(SRC['shared-brain-wizard.js']));
+    /title="Show\/hide" aria-label="Show or hide the GitHub token"/.test(SRC['shared-brain-wizard.js']));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

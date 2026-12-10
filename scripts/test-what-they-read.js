@@ -47,7 +47,7 @@ const visible = (html) => textOf(parseHtml(html)).replace(/\s+/g, ' ');
 const SS = {
   ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
   meter: { layers: [
-    { key: 'framing', label: 'framing', tokens: 2328 }, { key: 'brief', label: 'standing brief', tokens: 143 },
+    { key: 'framing', label: 'framing', tokens: 2328 }, { key: 'brief', label: 'brief', tokens: 143 },
     { key: 'handoff', label: 'latest handoff', tokens: 102 }, { key: 'journal', label: 'journal', tokens: 123 },
     { key: 'index', label: 'document list', tokens: 227 },
     { key: 'read', label: 'read first', tokens: 80, parts: [{ label: 'architecture', title: 'Architecture', tokens: 80 }] }] },
@@ -63,7 +63,7 @@ const READ = {
 };
 const STATS = { 'early-computing': { slug: 'early-computing', displayName: 'Early Computing', pageCount: 23 },
   'night-sky': { slug: 'night-sky', displayName: 'Night Sky', pageCount: 12 }, 'shared-lab-notes': { slug: 'shared-lab-notes', displayName: 'Lab Notes', pageCount: 1 },
-  'shared-cohort': { slug: 'shared-cohort', displayName: 'Cohort', pageCount: 40 } };
+  'shared-cohort': { slug: 'shared-cohort', displayName: 'Group', pageCount: 40 } };
 const NOW = Date.parse('2026-12-05T12:00:00Z');
 
 console.log('§1 the picture');
@@ -104,7 +104,7 @@ console.log('§2 three rows');
   for (const pro of [false, true]) {
     const rows = M.rowsModel({ read: READ, ss: SS, pro, stats: STATS, selected: 'documents' });
     const html = P.rowsHtml(rows);
-    ok((pro ? 'Pro' : 'Simple') + ': exactly three rows, in order', JSON.stringify(rows.map((r) => r.title)) === JSON.stringify(['Brief', 'Foundational documents', 'Your brain and Team’s brain']));
+    ok((pro ? 'Pro' : 'Simple') + ': exactly three rows, in order', JSON.stringify(rows.map((r) => r.title)) === JSON.stringify(['Brief', 'Foundations', 'Your brain and Team’s brain']));
     ok((pro ? 'Pro' : 'Simple') + ': no Reading budget row', !/Reading budget/.test(visible(html)));
     ok((pro ? 'Pro' : 'Simple') + ': the pressed row is the ONE selected (class + aria-expanded)', (html.match(/class="rd-row is-selected"/g) || []).length === 1 && /data-rd-row="documents" data-selected="1"/.test(html)
       && (html.match(/aria-expanded="true"/g) || []).length === 1 && /data-kit-row-open="rd:documents" aria-haspopup="dialog" aria-expanded="true"/.test(html));
@@ -114,10 +114,10 @@ console.log('§2 three rows');
   const s = M.rowsModel({ read: READ, ss: SS, pro: false, stats: STATS });
   // Cold gate 7: the row says the brief's words exactly as the editor's meter does (one count, never ≈ tokens × 0.75).
   const ED = await import(path.join(NEXT, 'shared/md-editor.js'));
-  ok('gate 7: the window size says its unit (tokens)', /Window size, tokens/.test(P.pictureHtml(M.pictureModel({ ss: SS, pro: false }))), '');
+  ok('gate 7: the window size says its unit (tokens)', /Context window size, tokens/.test(P.pictureHtml(M.pictureModel({ ss: SS, pro: false }))), '');
   const edWords = ED.meterWords(ED.sizeOf(READ.brief.text, M.BRIEF_LIMIT_BYTES), { pro: false }).size.split(' · ')[0];
   ok('Brief meta: what it is, the editor’s word count, always read', s[0].meta === 'your standing instructions for every agent harness · ' + edWords + ' · always read' && /^about \d/.test(edWords), s[0].meta);
-  ok('Documents meta: count · always read (counted above) · when needed (read only if asked)', s[1].meta === '2 documents · 1 always read (≈60 words, counted above) · 1 when needed — read only if an agent asks (≈30 words more)', s[1].meta);
+  ok('Foundations meta: count · always read (counted above) · when needed (read only if asked)', s[1].meta === '2 documents · 1 always read (≈60 words, counted above) · 1 when needed — read only if an agent asks (≈30 words more)', s[1].meta);
   ok('Brains meta names Your brain and Team’s brain by name', s[2].meta === 'Your brain: Early Computing · Team’s brain: Lab Notes · searched when needed, not read at the start', s[2].meta);
   const ro = M.rowsModel({ read: { ...READ, readonly: true }, ss: SS, stats: STATS });
   ok('a read-only project: rows open, no write action', ro.every((r) => r.action === null) && !/data-rd-act=/.test(P.rowsHtml(ro)));
@@ -144,11 +144,11 @@ console.log('§3 every write re-reads; focus re-reads');
 
 console.log('§4 the brains');
 {
-  ok('a mirror is Team’s brain by the domains list’s flag or its shared- name', M.isMirror('lab', ['lab']) && M.isMirror('shared-x', []) && !M.isMirror('early-computing', []));
-  ok('a mirror without stats is never shown as "shared-…"', M.brainName('shared-lab-notes', {}) === 'Lab notes');
+  ok('a read-only copy is Team’s brain by the domains list’s flag or its shared- name', M.isMirror('lab', ['lab']) && M.isMirror('shared-x', []) && !M.isMirror('early-computing', []));
+  ok('a read-only copy without stats is never shown as "shared-…"', M.brainName('shared-lab-notes', {}) === 'Lab notes');
   const add = M.addBrainModel({ read: READ, domains: ['early-computing', 'night-sky', 'shared-lab-notes', 'shared-cohort'], readonlyDomains: ['shared-lab-notes', 'shared-cohort'], stats: STATS });
   ok('F4 Add a brain…: Your brain lists EVERY domain of yours; the one already searched is Added', JSON.stringify(add.mine.map((b) => [b.name, b.added])) === JSON.stringify([['Early Computing', true], ['Night Sky', false]]), add);
-  ok('…Team’s brain lists the Shared Brains you are in, all of them', JSON.stringify(add.team.map((b) => [b.name, b.added])) === JSON.stringify([['Lab Notes', true], ['Cohort', false]]), add);
+  ok('…Team’s brain lists the Shared Brains you are in, all of them', JSON.stringify(add.team.map((b) => [b.name, b.added])) === JSON.stringify([['Lab Notes', true], ['Group', false]]), add);
   const solo = M.addBrainModel({ read: { domain: 'early-computing', knowledgeDomains: ['early-computing'] }, domains: ['early-computing', 'night-sky'], readonlyDomains: [], stats: STATS });
   ok('…the only added brain cannot be removed (last)', solo.mine[0].last === true && add.mine[0].last === false);
   const body = P.addBrainBody({ ...add });

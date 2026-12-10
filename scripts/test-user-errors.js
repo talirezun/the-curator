@@ -238,7 +238,7 @@ try {
     const ua = expectKlass('Anthropic 401 authentication_error', auth, 'ai-key-rejected');
     ok('...names Anthropic and says not charged', ua && ua.error.startsWith('Anthropic didn') && ua.error.includes('not charged'), ua && ua.error);
     eq('...the same by text alone', classifyErrorText(auth.message)?.klass, 'ai-key-rejected');
-    eq('...the same after a caller prefix', classifyErrorText(`Ingest failed: ${auth.message}`)?.klass, 'ai-key-rejected');
+    eq('...the same after a caller prefix', classifyErrorText(`Adding the source failed: ${auth.message}`)?.klass, 'ai-key-rejected');
     expectKlass('Anthropic 403 permission_error', await call('perm'), 'ai-key-rejected');
     const credit = expectKlass('Anthropic 400 credit balance too low', await call('credit'), 'ai-no-credit');
     ok('...says not charged', credit && credit.error.includes('not charged'));
@@ -322,7 +322,7 @@ try {
     eq('...the same by text alone (what a route\'s err.message carries)', classifyErrorText(e401.message)?.klass, 'github-token-rejected');
     eq('...after a caller prefix', classifyErrorText(`pullCollective: listPages failed: ${e401.message}`)?.klass, 'github-token-rejected');
     expectKlass('GitHub 403 rate limit', await caught(() => gh(403, 'API rate limit exceeded for user ID 1.').readPage('d', 'concepts/x.md')), 'github-busy');
-    expectKlass('GitHub 403 forbidden', await caught(() => gh(403, 'Resource not accessible by personal access token').readPage('d', 'concepts/x.md')), 'github-token-rejected');
+    expectKlass('GitHub 403 forbidden', await caught(() => gh(403, 'Resource not accessible by personal GitHub token').readPage('d', 'concepts/x.md')), 'github-token-rejected');
   }
 
   // ═══════════════════════════════════════════════════════════════════════
@@ -508,8 +508,8 @@ try {
       ['AIza', 'url https://x.googleapis.com/v1/m?key=AIzaFAKEKEY0FAKEKEY0FAKEKEY0FAKEKEY0FAK failed', ['AIza', 'FAKEKEY0']],
       ['Bearer', 'Authorization: Bearer abcdefghijklmnop0123 rejected', ['abcdefghijklmnop0123']],
       ['a home path with spaces', "ENOENT: no such file or directory, open '/Users/alice smith/Google Drive/My Drive/wiki/log.md'", ['alice smith', 'Google Drive']],
-      ['this machine\'s home path', `EPERM: operation not permitted, open '${path.join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs', 'wiki', 'index.md')}'`, [home]],
-      ['an unquoted home path', `could not write ${path.join(home, 'Documents', 'wiki', 'x.md')} today`, [home]],
+      ['this computer\'s home path', `EPERM: operation not permitted, open '${path.join(home, 'Library', 'Mobile Foundations', 'com~apple~CloudDocs', 'wiki', 'index.md')}'`, [home]],
+      ['an unquoted home path', `could not write ${path.join(home, 'Foundations', 'wiki', 'x.md')} today`, [home]],
     ];
     for (const [label, text, forbidden] of SECRETS) {
       const d = sanitizeDetail(text);
@@ -762,7 +762,7 @@ try {
     const sp = Object.assign(new Error('spawn osascript ENOENT'), { code: 'ENOENT', syscall: 'spawn osascript', path: 'osascript', errno: -2 });
     const su = toUserError(sp);
     eq('spawn ENOENT is internal-error, not files-missing', su && su.code, 'internal-error');
-    ok('...and never names iCloud or Knowledge base', su && !/iCloud|Knowledge base/.test(su.error));
+    ok('...and never names iCloud or Knowledge folder', su && !/iCloud|Knowledge base/.test(su.error));
     const real = await caught(() => new Promise((res, rej) => { const c = spawn('curator-no-such-program-xyz'); c.on('error', rej); c.on('exit', res); }));
     eq('a REAL spawn failure is internal-error', toUserError(real)?.code, 'internal-error');
   }
@@ -796,7 +796,7 @@ try {
     const long = '400 {"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 250000 tokens > 200000 maximum"}}';
     const by = (surface) => toUserError(long, { area: 'ai', ...(surface ? { surface } : {}) }).error;
     ok('ai-too-long in ingest: split the source', /split the source into smaller files/.test(by('ingest')));
-    ok('ai-too-long in chat: New question, never "split the source"', /New question/.test(by('chat')) && !/split the source/.test(by('chat')));
+    ok('ai-too-long in Ask: New question, never "split the source"', /New question/.test(by('chat')) && !/split the source/.test(by('chat')));
     ok('ai-too-long in compile: Save to wiki (v4.5.0; was Compile to Wiki), never "split the source"', /Save to wiki/.test(by('compile')) && !/split the source/.test(by('compile')));
     ok('ai-too-long with no surface (Health): only the model step', !/split the source|New question|Compile/.test(by()) && /AI model & keys/.test(by()));
     ok('every ai-too-long wording still says not charged', ['ingest', 'chat', 'compile', undefined].every((s) => /not charged/.test(by(s))));

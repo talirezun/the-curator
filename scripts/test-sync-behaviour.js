@@ -188,9 +188,9 @@ const FIXTURES = [
   ['a status read error with its detail', (st) => { st.statusError = 'Sync could not read the repository. Check the folder.'; st.statusErrorDetail = 'fatal: not a git repository'; }, /Sync could not read the repository\..*fatal: not a git repository/],
   ['a token error opens the token panel beside it', (st) => { st.actionError = 'GitHub refused the token. Paste a new one.'; st.actionErrorCode = 'sync-token-rejected'; }, /GitHub refused the token\..*Replace the GitHub token.*Check and save/],
   ['a Replace token form with its own error', (st) => { st.tokenForm = { ...st.tokenForm, open: true, error: 'GitHub did not accept that token. Nothing was changed.', detail: 'HTTP 401', code: null }; }, /GitHub did not accept that token\..*Technical detail \(for support\): HTTP 401/],
-  ['two sync histories over one folder', (st) => { st.status.splitSyncRepo = true; }, /Two sync histories over one folder.*Disconnect in “···”/],
+  ['two backup histories over one folder', (st) => { st.status.splitSyncRepo = true; }, /Two backup histories over one folder.*Disconnect in “···”/],
   ['waiting on another write', (st, v) => { v.setBusy(true); }, /Waiting on another write.*A write \(ingest\) is running for domain "articles"/],
-  ['the run outcome, pruned and kept', (st) => { st.actionMessage = 'Pulled 3 files from GitHub, removed 1 folder deleted on another machine (old), kept 1 folder that still holds local files (notes).'; }, /Pulled 3 files from GitHub, removed 1 folder deleted on another machine \(old\), kept 1 folder/],
+  ['the run outcome, pruned and kept', (st) => { st.actionMessage = 'Updated 3 files from GitHub, removed 1 folder deleted on another computer (old), kept 1 folder that still holds local files (notes).'; }, /Pulled 3 files from GitHub, removed 1 folder deleted on another machine \(old\), kept 1 folder/],
   ['the backup report', (st) => { st.backup = { configured: true, nestedRepos: ['vault'], rawSources: { count: 2, files: ['a/raw/lecture-4.pdf', 'a/raw/lecture-5.pdf'] }, credentialsLeftOut: { count: 1, files: ['a/.env'] }, obsidianFiles: { count: 0, files: [] }, ownRules: { count: 0, files: [] }, nonDomain: [], housekeepingCount: 0, brokenLinks: [], credentialsInRepo: { count: 0, files: [] } }; }, /One folder is not backed up/],
   // v4.12.0: the report's WARNING stays on the page (never-hide); its lists
   // (secrets left out, raw sources) moved into the drawers (C-11).
@@ -282,7 +282,7 @@ for (const [name, decision, re] of DECISIONS) {
   V.lastRead = { status: { configured: false }, statusError: 'x', domains: [] };
   ok(!/data-syn-placeholder/.test(V.renderMain(1)), 'a kept read that failed: no picture');
   V.lastRead = null;
-  ok(!/data-syn-placeholder/.test(V.renderMain(1)) && /Reading the sync status/.test(V.renderMain(1)), 'no kept read: the header that says it is reading');
+  ok(!/data-syn-placeholder/.test(V.renderMain(1)) && /Reading the Backup status/.test(V.renderMain(1)), 'no kept read: the header that says it is reading');
   st.loading = false;
   st.status = { configured: false };
   ok(!/inert/.test(V.renderMain(1)) && /id="setup-repo-url"/.test(V.renderMain(1)), 'once read: the live card, not inert');
@@ -303,14 +303,14 @@ section('§B the two layouts');
   // are the tiles), the backup report's and the no-revert note's words on the
   // page (moved into the drawers and needs, C-11).
   ok(JSON.stringify(panelsOf(simple)) === '[]' && /data-syn-glance/.test(simple) && /data-syn-list/.test(simple), 'Simple: no panels — the glance and the rows in the column', panelsOf(simple));
-  ok(!/role="tablist"/.test(simple) && !/id="btn-sync-push"/.test(simple) && !/id="btn-sync-pull"/.test(simple), 'Simple: no tab strip, no Push only / Pull only (proposal (c)1)');
+  ok(!/role="tablist"/.test(simple) && !/id="btn-sync-push"/.test(simple) && !/id="btn-sync-pull"/.test(simple), 'Simple: no tab strip, no Send only / Get updates only (proposal (c)1)');
   ok(/id="btn-sync-now"/.test(simple) && !/id="sync-more"/.test(simple), 'Simple: Back up now, and no "···" (Replace token… and Disconnect… are in the Connection drawer)');
   ok(/More in Pro/.test(words(simple)) && /data-syn-act="pro-on"/.test(simple), 'Simple: the quiet More in Pro line with Turn on Pro');
   ok(!/DOMAINS BACKED UP/i.test(simple), 'the sidebar list is gone');
   const pro = columnFor(null, true, 'changes');
   ok(JSON.stringify(panelsOf(pro)) === '["now","changes","connection"]', 'Pro: Now · Changes · Connection', panelsOf(pro));
   ok(/<section class="syn-panel"[^>]*data-syn-panel="now"[^>]* hidden>/.test(pro) && !/data-syn-panel="changes"[^>]* hidden>/.test(pro), 'Pro: the remembered tab is shown, the others hidden (never removed)');
-  ok(/id="btn-sync-push"/.test(pro) && /id="btn-sync-pull"/.test(pro), 'Pro: Push only and Pull only on Changes');
+  ok(/id="btn-sync-push"/.test(pro) && /id="btn-sync-pull"/.test(pro), 'Pro: Send only and Get updates only on Changes');
   ok(/data-kit-table="syn-domains"/.test(pro) && /data-kit-table="syn-files"/.test(pro), 'Pro: By domain and Files');
   ok(/~\/Knowledge · the folder cannot change while connected/.test(words(pro)), 'Pro: the bound folder from /status');
   const fallback = columnFor(null, false, 'connection');
@@ -445,13 +445,13 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
     st.loading = false;
     st.statusReadFailed = { error: 'The Curator could not be reached.', detail: 'ECONNREFUSED', code: null };
     const h = V.renderMain(1);
-    ok(!/id="setup-repo-url"/.test(h) && !/Not connected\./.test(words(h)) && /The sync status could not be read\./.test(words(h)) && /data-syn-act="status-retry"/.test(h) && /Try again/.test(words(h)) && /ECONNREFUSED/.test(words(h)),
+    ok(!/id="setup-repo-url"/.test(h) && !/Not connected\./.test(words(h)) && /The Backup status could not be read\./.test(words(h)) && /data-syn-act="status-retry"/.test(h) && /Try again/.test(words(h)) && /ECONNREFUSED/.test(words(h)),
       'M1 ' + (pro ? 'Pro' : 'Simple') + ': a failed read with nothing kept says so, with Try again and its detail — no connect form', words(h).slice(0, 400));
     st.status = { configured: false };
     ok(!/id="setup-repo-url"/.test(V.renderMain(1)), 'M1 ' + (pro ? 'Pro' : 'Simple') + ': ...even over an earlier not-connected read');
     st.status = { ...STATUS };
     const kept = V.renderMain(1);
-    ok(/id="btn-sync-now"/.test(kept) && /The sync status could not be read\./.test(words(kept)) && /Connected to github\.com\/you\/knowledge-backup/.test(words(kept)),
+    ok(/id="btn-sync-now"/.test(kept) && /The Backup status could not be read\./.test(words(kept)) && /Connected to github\.com\/you\/knowledge-backup/.test(words(kept)),
       'M1 ' + (pro ? 'Pro' : 'Simple') + ': over a kept CONNECTED read, the page stays and the failure is said above it');
   }
   // loadStatus: a 500, an unreadable body, a body with no `configured` — a failed read; the kept status untouched.
@@ -504,7 +504,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
 
   // Audit 5 — heldBack is said; the Down chip reads "Nothing new" at a checked zero.
   const held = columnFor((st) => { st.status.heldBack = 2; }, false);
-  ok(/2 files look like keys or passwords, so Sync never sends them/.test(words(held)), 'Simple: the glance says what Sync holds back (heldBack)');
+  ok(/2 files look like keys or passwords, so Backup never sends them/.test(words(held)), 'Simple: the glance says what Sync holds back (heldBack)');
   const zero = columnFor((st) => { st.remote = { ...REMOTE, behindFiles: 0 }; }, false);
   ok(/↓ 0 to bring in/.test(words(zero)), 'a checked zero: "↓ 0 to bring in" (a measured zero, said with what it counts)');
 
@@ -540,7 +540,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
 
   // Survivor f20 — Pro's run buttons say Push only and Pull only.
   const pro = columnFor(null, true, 'changes');
-  ok(/>Push only</.test(pro) && />Pull only</.test(pro), 'Pro Changes: "Push only" and "Pull only", by those words');
+  ok(/>Send only</.test(pro) && />Get updates only</.test(pro), 'Pro Changes: "Push only" and "Get updates only", by those words');
 
   // 375 px / the strip — the figures sit in a wrapper that breaks only at a space.
   ok(!/<div class="syn-strip">/.test(pro) && /data-syn-glance/.test(pro), 'Pro: no figure strip; the glance in Now');

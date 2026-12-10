@@ -608,10 +608,10 @@ section('§5  THE SPEND GATE — the cost promise is never folded, never dyed');
 
   // v3.67.0 (package SD): with no key the AI actions are disabled, never hidden, and the
   // shared no-key run line says why, with its door to Providers & keys.
-  const noKey = callOrFail('AI help, no AI key', () =>
+  const noKey = callOrFail('AI help, no API key', () =>
     render({ busyKey: null, aiAvailable: false, aiRunsOn: { job: 'wiki-health', needsKey: true }, estimates: {} }));
   if (noKey) {
-    ok(noKey.includes('Needs an AI provider key') && noKey.includes('data-ai-run-door="keys"'),
+    ok(noKey.includes('Needs an API key') && noKey.includes('data-ai-run-door="keys"'),
        'the no-key state is the shared run line, with its door to Providers & keys');
     ok(noKey.includes('<AIBTN/>') && !noKey.includes('Open Settings'),
        'the AI actions are still rendered (disabled, never hidden) and the General door is gone');
@@ -619,17 +619,17 @@ section('§5  THE SPEND GATE — the cost promise is never folded, never dyed');
   }
 }
 
-section('§6  THE OTHER THREE SITES — mirror note, sidebar error, browse error');
+section('§6  THE OTHER THREE SITES — read-only copy note, sidebar error, browse error');
 {
-  const mirror = callOrFail('mirror note', () => makeCallable(
+  const mirror = callOrFail('read-only copy note', () => makeCallable(
     ['renderStatus'], extractFunction(domainsSrc, 'renderMirrorNote'), 'renderMirrorNote'
   )(renderStatus)());
   if (mirror) {
-    ok(mirror.includes('tx-status'), 'a read-only mirror renders a status box');
+    ok(mirror.includes('tx-status'), 'a read-only read-only copy renders a status box');
     ok(mirror.includes('tx-status-neutral'),
-       'at NEUTRAL tone — a mirror being read-only is the ordinary condition of a mirror, and ' +
+       'at NEUTRAL tone — a read-only copy being read-only is the ordinary condition of a read-only copy, and ' +
        'text.css\'s own note is that the ordinary case must not be dressed as a problem');
-    ok(mirror.includes('overwritten on the next Pull'),
+    ok(mirror.includes('overwritten on the next Get updates'),
        'and the consequence is still stated — nothing is hidden by making it calmer');
     ok(!mirror.includes('<details'), 'and not folded');
   }
@@ -820,7 +820,7 @@ section('§7b  THE UI VOCABULARY — one noun per thing, across every owned view
     // BLOCK's; decision 1 collapsed the two into one word, so the phrase is
     // retired as well as the block name. MUTATION M22 put it back into Chat's
     // project ⓘ and every prose suite stayed green until this line existed.
-    ['canonical document(s)', /canonical document/i],
+    ['foundation(s)', /foundation/i],
   ];
   const OWNED = ['views/domains.js', 'views/chat.js', 'views/ingest.js'];
   const findings = [];
@@ -850,7 +850,7 @@ section('§7b  THE UI VOCABULARY — one noun per thing, across every owned view
     ok(existsSync(join(NEXT, rel)), `CONTROL: ${rel} is on disk and was really read`);
   }
   ok(findings.length === 0,
-    `no retired UI noun survives in the three owned views — Documents · Memory · Handoffs · `
+    `no retired UI noun survives in the three owned views — Foundations · Memory · Handoffs · `
     + `Journal · Domain are the words on screen (${OWNED.length} files scanned)`,
     findings.join(' | '));
   // ANTI-VACUITY, both directions: the scanner fires on a planted retired
@@ -858,7 +858,7 @@ section('§7b  THE UI VOCABULARY — one noun per thing, across every owned view
   {
     const probe = (src) => RETIRED.some(([, re]) => re.test(src));
     ok(probe("x = 'the Foundations block asks again';")
-       && probe("x = 'the canonical documents marked read-first';"),
+       && probe("x = 'the foundation marked read-first';"),
       'CONTROL: the census FIRES on a planted retired noun (mutations M20 and M22)');
     ok(!probe("const p = domain + '/foundations/' + slug;"),
       "CONTROL: …and NOT on the store's own `foundations/` path segment, which does not move");
@@ -870,7 +870,7 @@ section('§7b  THE UI VOCABULARY — one noun per thing, across every owned view
     // v3.71.1: "Handoffs " lived only in the old PROJECTS_INFO_HTML ⓘ prose,
     // which is an explainer now; the delete card's "every Handoff under it"
     // is the view's own surviving use of the noun.
-    ok(/Projects, under What they read › Documents\./.test(dom) && /every Handoff under it/.test(dom),
+    ok(/Projects, under What they read › Foundations\./.test(dom) && /every Handoff under it/.test(dom),
       'CONTROL: views/domains.js really does carry the new nouns');
   }
 }

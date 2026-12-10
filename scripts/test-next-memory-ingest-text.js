@@ -832,7 +832,7 @@ section('§7  THE TIER BOUNDARY — the memory view writes tier 1 and nothing el
   }
   ok('...and the DELETE sending the slug as its own typed confirmation, which the route re-checks',
     /body: JSON\.stringify\(\{ confirm: slug \}\)/.test(memCode));
-  ok('...and NOT ONE of the five names a scope, a machine or a journal',
+  ok('...and NOT ONE of the five names a scope, a computer or a journal',
     !/foundations\/[^']*scope|projects\/[^']*machine/.test(memCode));
   ok('memory.js never calls the tier 2/3 write tool by name',
     !/saveWorkingState/.test(memCode));

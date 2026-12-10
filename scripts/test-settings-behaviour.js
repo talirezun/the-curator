@@ -102,7 +102,7 @@ const fixtures = [
     over: { '/api/version': Object.assign(clone(FIX['/api/version']), { restartRequired: true, onDiskVersion: '4.6.0' }) },
     mutate: (s) => { s.updateCheck = { current: '4.5.0', latest: '4.6.0', updateAvailable: true }; } },
   { tab: 'general', name: 'a System check that found a failure', words: 'No key was found',
-    mutate: (s) => { s.quick = { checks: [{ label: 'AI key', status: 'fail', detail: 'No key was found.' }, { label: 'Git', status: 'ok', detail: 'git 2.47' }, { label: 'Agent bridge', status: 'warn', detail: 'Codex has no entry.' }], summary: { fail: 1, ok: 1, warn: 1 } }; } },
+    mutate: (s) => { s.quick = { checks: [{ label: 'API key', status: 'fail', detail: 'No key was found.' }, { label: 'Git', status: 'ok', detail: 'git 2.47' }, { label: 'Agent bridge', status: 'warn', detail: 'Codex has no entry.' }], summary: { fail: 1, ok: 1, warn: 1 } }; } },
   { tab: 'general', name: 'Verify AI connection failing', words: 'provider said 401',
     mutate: (s) => { s.live = { ok: false, error: 'The provider said 401.' }; } },
   { tab: 'general', name: 'Verify AI connection\'s confirm, with its cost', words: 'one real API call',
@@ -137,8 +137,8 @@ const fixtures = [
     mutate: (s) => { s.setupMachine = { data: null, error: 'The check timed out.', loading: false }; } },
   { tab: 'providers', name: 'a model list check that failed', words: 'Gemini did not answer',
     mutate: (s) => { s.modelCheckError = { gemini: 'Gemini did not answer.' }; } },
-  { tab: 'storage', name: 'the folder refused while Sync is connected', words: 'while Sync is connected',
-    mutate: (s) => { s.folderPickError = 'The folder can’t change while Sync is connected.'; s.folderPickReason = 'sync-connected'; } },
+  { tab: 'storage', name: 'the folder refused while Backup is connected', words: 'while Backup is connected',
+    mutate: (s) => { s.folderPickError = 'The folder can’t change while Backup is connected.'; s.folderPickReason = 'sync-connected'; } },
   { tab: 'storage', name: 'a typed folder refused', words: 'does not exist',
     mutate: (s) => { s.folderPickError = 'The folder picker did not open.'; s.typedFolderError = 'That folder does not exist.'; } },
   { tab: 'storage', name: 'a warning about the folder', words: 'inside iCloud',
@@ -192,7 +192,7 @@ for (const f of fixtures) {
   const runningPro = await paint('providers', true, (st) => { st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
   ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'Pro: the catalogue hosts the panel; the Simple block is not drawn beside it');
   const simpleF = await paint('storage', false, fixtures.find((x) => /Sync is connected/.test(x.name)).mutate);
-  ok(/data-stg-act="open-sync"[^>]*>Open Sync</.test(simpleF), 'the folder refusal offers Open Sync beside it');
+  ok(/data-stg-act="open-sync"[^>]*>Open Sync</.test(simpleF), 'the folder refusal offers Open Backup beside it');
   const tokenFail = await paint('storage', false, fixtures.find((x) => /GitHub token/.test(x.name)).mutate);
   ok(/kit-notice-attention/.test(tokenFail) && /did not read that repository/.test(words(tokenFail)), 'a failing saved token is a needs-you notice in Simple');
 }
@@ -310,7 +310,7 @@ for (const pro of [false, true]) {
   const body = asked ? JSON.parse(asked.body) : null;
   ok(body && body.files && body.files[0].size === 20 * 1024, (pro ? 'Pro' : 'Simple') + ': the estimate route is asked about Domain › Add\'s 20 KB article', asked && asked.body);
   ok(/about \$0\.04–\$0\.07 for a typical article/.test(words(after)), (pro ? 'Pro' : 'Simple') + ': "about $0.04–$0.07 for a typical article" under Your AI model', words(panelOf(after)).slice(0, 600));
-  ok(/about \$0\.\d+–\$0\.\d+ an answer/.test(words(after)), (pro ? 'Pro' : 'Simple') + ': Chat\'s range, "about $x–$y an answer"');
+  ok(/about \$0\.\d+–\$0\.\d+ an answer/.test(words(after)), (pro ? 'Pro' : 'Simple') + ': Ask\'s range, "about $x–$y an answer"');
   void html;
 }
 
@@ -320,7 +320,7 @@ for (const pro of [false, true]) {
   // SAYS so — never a blank where a cost goes. In both modes.
   const vd = FIX['/api/vault/domains'] || FIX['/api/config/vault-domains'];
   const shapes = [
-    ['only a Shared Brain mirror', (v) => v.map((x) => Object.assign({}, x, { slug: 'shared-' + x.slug })), null, /about \$0\.04–\$0\.07 for a typical article/],
+    ['only a Shared Brain read-only copy', (v) => v.map((x) => Object.assign({}, x, { slug: 'shared-' + x.slug })), null, /about \$0\.04–\$0\.07 for a typical article/],
     ['no domain at all', () => [], null, /shown once you have a domain/],
     ['a failing estimate', null, () => ({ ok: false, status: 500, json: async () => ({ error: 'boom' }), text: async () => '', headers: { get: () => 'application/json' } }), /could not be worked out just now/],
   ];

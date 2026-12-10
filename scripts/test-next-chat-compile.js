@@ -260,7 +260,7 @@ const { resolveBootDomain, compileStillTargetsActive } = buildChatPureSandbox(ch
 const { formatBytesChat, buildCompileOutcomeHtml } = buildCompileHtmlSandbox(chat);
 
 // ═════════════════════════════════════════════════════════════════════════
-section('1. requestChatScope()/consumeChatScopeRequest() — the handoff state machine');
+section('1. requestChatScope()/consumeChatScopeRequest() — the handoff state computer');
 // ═════════════════════════════════════════════════════════════════════════
 {
   // Nothing pending yet (module-fresh sandbox for this section).
@@ -483,7 +483,7 @@ section('3. compileStillTargetsActive() — the mid-compile-switch guard');
   ok(compileStillTargetsActive('conv-1', 'conv-1', 'projects', 'articles') === false,
     'user switched to a DIFFERENT domain mid-compile -> not relevant');
   ok(compileStillTargetsActive(null, 'conv-1', 'articles', 'articles') === false,
-    'user started a New chat mid-compile (activeConversationId -> null) -> not relevant');
+    'user started a New conversation mid-compile (activeConversationId -> null) -> not relevant');
   ok(compileStillTargetsActive('conv-1', 'conv-1', null, 'articles') === false,
     'defensive: a null active domain never matches a real compileDomain');
 
@@ -536,14 +536,14 @@ section('4. buildCompileOutcomeHtml()/formatBytesChat() — the change-list card
   // is wrapped and rendered — against the class that now does that job.
   ok(full.includes('+<span class="chat-num">3</span> bullet'), 'bulletsAdded detail renders for an updated page');
   ok(full.includes('Key Facts, Related'), 'sectionsChanged is rendered');
-  ok(full.includes('Compiled to wiki: My Conversation'), 'the title is rendered');
+  ok(full.includes('Saved to wiki: My Conversation'), 'the title is rendered');
 
   const empty = buildCompileOutcomeHtml('Nothing New', [], []);
   ok(empty.includes('chat-compile-change-empty'), 'no created/updated pages -> the empty-state message renders');
   ok(!empty.includes('chat-compile-change-created') && !empty.includes('chat-compile-change-updated'),
     'and neither section renders when there is nothing in it');
 
-  const withWarnings = buildCompileOutcomeHtml('Big Thread', created, ['Compiled a concise version — the conversation was too large for a full extraction.']);
+  const withWarnings = buildCompileOutcomeHtml('Big Thread', created, ['Saved to wiki a concise version — the conversation was too large for a full extraction.']);
   ok(withWarnings.includes('chat-compile-note'), 'a non-empty warnings[] renders the degradation note');
   ok(withWarnings.includes('too large for a full extraction'), 'and carries the actual warning text');
   const withoutWarnings = buildCompileOutcomeHtml('Small Thread', created, []);
@@ -717,7 +717,7 @@ section('6. Source-level guards — chat.js wiring (onEnter, renderMain ordering
   // file, which this suite is not allowed to touch anyway).
   const renderMainSrc = extractFunction(chatCode, 'renderMain');
   ok(/state\.domains\.length === 0/.test(renderMainSrc), 'renderMain still has its zero-domains branch');
-  ok(/Chat needs at least one domain to talk to\. Create one in Domains/.test(renderMainSrc),
+  ok(/Ask needs at least one domain to question\. Create one in Domains/.test(renderMainSrc),
     'and its copy honestly says domain creation happens in Domains (not here)');
   ok(/id="chat-goto-domains"/.test(renderMainSrc) && /navigate\('domains'\)/.test(chatCode),
     'the empty-state button is wired to navigate(\'domains\')');
@@ -757,8 +757,8 @@ section('5b. The dead first-run panel is actually GONE, not just unreferenced');
   ok(!/state\.firstRun/.test(chatCode), 'chat.js never assigns/reads state.firstRun anywhere');
   ok(!/renderFirstRunPanel/.test(chatCode), 'renderFirstRunPanel no longer exists');
   ok(!/submitFirstRunDomain/.test(chatCode), 'submitFirstRunDomain no longer exists');
-  ok(!/chat-firstrun/.test(chatCode), 'no chat-firstrun-* class is referenced in chat.js');
-  ok(!/chat-firstrun/.test(chatCss), 'no .chat-firstrun-* rule remains in chat.css');
+  ok(!/chat-firstrun/.test(chatCode), 'no chat-firstrun-* class is referenced in Ask.js');
+  ok(!/chat-firstrun/.test(chatCss), 'no .chat-firstrun-* rule remains in Ask.css');
 
   // ── RETIRED: the `emptyCard` ban. Recorded, not quietly deleted. ─────────
   //
@@ -826,7 +826,7 @@ section('5b. The dead first-run panel is actually GONE, not just unreferenced');
   }
   eq(postDomainsSites, 1, `exactly one POST /api/domains call site in src/public/next/ — found: ${JSON.stringify(postDomainsFiles)}`);
   ok(!postDomainsFiles.some((f) => f.startsWith('src/public/next/views/chat.js')),
-    'and it is NOT in chat.js — Domains (openLifecycle(\'create\')) is the only domain-creation surface');
+    'and it is NOT in Ask.js — Domains (openLifecycle(\'create\')) is the only domain-creation surface');
 
   // ── Mutation proof: re-introduce the removed shape in a COPY, confirm RED ──
   // Reproduces the minimal signature of the dead code this section's
@@ -1054,9 +1054,9 @@ section('6d. The outcome card is gated on CONTEXT, not on mount identity');
   ok(/pushCompileCard\(html, compileConvId, compileDomain\)/.test(runCompileSrc),
     'and it DELEGATES to the one hoisted gate rather than carrying its own copy');
   ok(!/state\.thread\.push\(/.test(runCompileSrc),
-    'runCompile itself no longer pushes into state.thread — exactly one function does');
+    'runCompile itself no longer sends into state.thread — exactly one function does');
   const gateEnd = gateSrc.indexOf('state.thread.push(');
-  ok(gateEnd > -1, 'and pushes the card into state.thread');
+  ok(gateEnd > -1, 'and sends the card into state.thread');
   const gateBody = gateSrc.slice(0, gateEnd);
 
   ok(!/isCurrentMount/.test(gateBody),
@@ -1161,7 +1161,7 @@ section('6e. state.compileLabel is gone — no field written by two places and r
 // not a state field kept on the chance someone renders it. These are NEGATIVE
 // assertions, so the mutation below proves they can fire.
 {
-  ok(!/compileLabel/.test(chatCode), 'no compileLabel identifier survives anywhere in chat.js code');
+  ok(!/compileLabel/.test(chatCode), 'no compileLabel identifier survives anywhere in Ask.js code');
 
   const busySrc = extractFunction(chatCode, 'updateCompileButtonBusy');
   ok(/function updateCompileButtonBusy\(owner, busy, pct\)/.test(busySrc),
@@ -1237,7 +1237,7 @@ section('8. Source-level guards — the CSS card invariant (v3.0.14 port)');
   // such block — this is the only place that selector is defined).
   function extractCssBlock(css, selector) {
     const idx = css.indexOf(selector);
-    if (idx === -1) throw new Error(`extractCssBlock: "${selector}" not found in chat.css`);
+    if (idx === -1) throw new Error(`extractCssBlock: "${selector}" not found in Ask.css`);
     const open = css.indexOf('{', idx);
     const close = css.indexOf('}', open);
     if (open === -1 || close === -1) throw new Error(`extractCssBlock: "${selector}" has no body`);
@@ -1284,7 +1284,7 @@ section('9. Source-level guards — src/routes/compile.js contract (unchanged, v
   ok(/if \(!conversationId\) return res\.status\(400\)/.test(compileRoute), '400 for a missing conversationId');
   ok(/CONVERSATION_ID_RE\.test\(conversationId\)/.test(compileRoute), '400 for a non-UUID conversationId');
   ok(/if \(!domains\.includes\(domain\)\)/.test(compileRoute), '400 for an unknown domain');
-  ok(/isDomainReadonly\(domain\)/.test(compileRoute), '400 for a read-only Shared Brain mirror');
+  ok(/isDomainReadonly\(domain\)/.test(compileRoute), '400 for a read-only Shared Brain read-only copy');
   ok(/isUpdateInProgress\(\)/.test(compileRoute), '409 while an app update is in progress');
 
   // The file-lock failure happens AFTER the SSE headers are already sent
@@ -1347,7 +1347,7 @@ section('10. Behavioural mutation proof — runCompile()\'s guard+claim (the unt
       ${extractFunction(chatSrc, 'updateCompileButtonBusy')}
       // v3.27.0: the outcome gate moved out of runCompile into a named
       // module function (see §6d), and runCompile's closure now delegates to
-      // it. Pulled in FOR REAL rather than stubbed, for the same reason the
+      // it. Updated in FOR REAL rather than stubbed, for the same reason the
       // two above are: runCompile calls it for real, and a stub here would
       // let this section pass over a gate that had stopped working.
       ${extractFunction(chatSrc, 'pushCompileCard')}
@@ -1513,16 +1513,16 @@ section('10. Behavioural mutation proof — runCompile()\'s guard+claim (the unt
 const aiRun = await import('../src/public/next/shared/ai-run.js');
 // Visible text of a fragment: tags out, the kit's entities back to characters.
 const textOf = (h) => String(h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
-section('11. v3.67.0 — the run line on Compile, and the footer at Index only');
+section('11. v3.67.0 — the run line on Compile, and the footer at Nothing read at the start');
 
 const PRICED_RUNS_ON = {
-  job: 'compile', jobLabel: 'Compile to wiki', needsKey: false,
+  job: 'compile', jobLabel: 'Save to wiki', needsKey: false,
   provider: 'gemini', providerLabel: 'Gemini', model: 'gemini-2.5-flash-lite', modelLabel: 'Flash Lite 2.5',
   inputTokens: 20000, inputTokensLow: 17000, inputTokensHigh: 23000,
   outputTokensLow: 1000, outputTokensHigh: 3000,
   usdLow: 0.0021, usdHigh: 0.0035, priceKnown: true, free: false, costNote: 'priced',
 };
-const NO_KEY_RUNS_ON = { job: 'compile', jobLabel: 'Compile to wiki', needsKey: true };
+const NO_KEY_RUNS_ON = { job: 'compile', jobLabel: 'Save to wiki', needsKey: true };
 
 // ── a. the clause ─────────────────────────────────────────────────────────
 function buildClauseSandbox() {
@@ -1544,12 +1544,12 @@ function buildClauseSandbox() {
 
   eq(clause(), '', 'nothing picked (a new thread is on your AI model) → NO clause');
   c.state.chatModel = 'claude-sonnet-5'; c.state.modelProvider = 'anthropic';
-  eq(clause(), 'Save to wiki uses your AI model, not the model this chat is on (Claude Sonnet 5).',
+  eq(clause(), 'Save to wiki uses your AI model, not the model this conversation is on (Claude Sonnet 5).',
     'a chat on another model → the clause, word for word, naming the chat model by its HUMAN label');
   c.state.chatModel = 'gemini-2.5-flash-lite'; c.state.modelProvider = 'gemini';
   eq(clause(), '', 'THE NAMED MUTATION\'S GUARD: a chat on the SAME model → NO clause (a notice about nothing)');
   c.state.chatModel = 'zz-not-in-the-catalogue'; c.state.modelProvider = 'openrouter';
-  eq(clause(), 'Save to wiki uses your AI model, not the model this chat is on (zz-not-in-the-catalogue).',
+  eq(clause(), 'Save to wiki uses your AI model, not the model this conversation is on (zz-not-in-the-catalogue).',
     'a model outside the catalogue is named by its id, never left blank');
   // Provider mode: a provider picked with no model named. Which default it
   // answers with is the server's to resolve, so a difference is claimed only
@@ -1557,7 +1557,7 @@ function buildClauseSandbox() {
   c.state.chatModel = null; c.state.modelProvider = 'gemini'; c.state.models = { gemini: 'gemini-2.5-flash-lite', anthropic: 'claude-haiku-4-5' };
   eq(clause(), '', 'provider mode on the SAME provider → NO clause (the view would be inferring the model)');
   c.state.modelProvider = 'anthropic';
-  eq(clause(), 'Save to wiki uses your AI model, not the model this chat is on (Claude Haiku 4.5).',
+  eq(clause(), 'Save to wiki uses your AI model, not the model this conversation is on (Claude Haiku 4.5).',
     'provider mode on ANOTHER provider → the clause, labelled from that provider\'s default');
   eq(c.compileModelClause(NO_KEY_RUNS_ON, { id: 'claude-sonnet-5', provider: 'anthropic', label: 'x' }), '',
     'no key → no clause (there is no model to compare against)');
@@ -1611,7 +1611,7 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
   const text = textOf(dlg.body.html);
   ok(/^Runs on Flash Lite 2\.5 · ≈18k–26k tokens · ≈\$0\.0021–\$0\.0035 · Change model/.test(text),
     'the line reads the shared kit\'s words: Runs on <label> · ≈tokens · ≈$range · Change model — got ' + text.slice(0, 110));
-  ok(text.includes('Save to wiki uses your AI model, not the model this chat is on (Claude Sonnet 5).'),
+  ok(text.includes('Save to wiki uses your AI model, not the model this conversation is on (Claude Sonnet 5).'),
     'and the clause follows it, as the kit\'s second line, when the chat is on another model');
   ok(dlg.body.html.indexOf('ai-run-extra') < dlg.body.html.indexOf('cfd-message'),
     'the clause sits between the run line and the existing body, never after it');
@@ -1650,7 +1650,7 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
   const sb = buildLeadSandbox(dlg);
   sb.compileConfirmLead({ runsOn: NO_KEY_RUNS_ON }, TITLE)();
   const text = textOf(dlg.body.html);
-  ok(text.startsWith('Needs an AI provider key · Add one in AI model & keys'),
+  ok(text.startsWith('Needs an API key · Add one in AI model & keys'),
     'no key at confirm time → the no-key line leads the dialog, with its door');
 }
 
@@ -1707,8 +1707,8 @@ const TITLE = 'Save this conversation to your wiki?'; // v4.5.0: was 'Compile th
   eq(run.seen.lineAtOpen, false, 'precondition: the line is not in the dialog at the synchronous instant confirmThen returns');
   ok(dlg.body.html.startsWith('<p class="ai-run"'),
     'and by the time the dialog settles, the queued lead has made the run line its FIRST line');
-  ok(dlg.body.html.includes('not the model this chat is on (Claude Sonnet 5)'),
-    'with the clause, because this chat is on Claude Sonnet 5 and Compile runs on Flash Lite 2.5');
+  ok(dlg.body.html.includes('not the model this conversation is on (Claude Sonnet 5)'),
+    'with the clause, because this conversation is on Claude Sonnet 5 and Compile runs on Flash Lite 2.5');
   ok(!/\$0\.0021/.test(run.seen.detail || ''),
     'the detail no longer repeats the figure the run line states (one figure, one format) — got ' + (run.seen.detail || '').slice(0, 80));
   ok(/range rather than a price/.test(run.seen.detail || '') && /"articles" wiki/.test(run.seen.detail || ''),
@@ -1784,7 +1784,7 @@ function buildButtonSandbox(stateExtra) {
     'CONTROL: that drop is real — the header renders Save from the group alone and loses it when the line rides along');
   ok(/<p class="ai-run" role="note" id="chat-compile-runline">/.test(sb.state.compileKeyLineHtml),
     'the no-key line exists, with its id');
-  ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an AI provider key · Add one in AI model & keys'),
+  ok(textOf(sb.state.compileKeyLineHtml).includes('Needs an API key · Add one in AI model & keys'),
     'reading the kit\'s no-key words');
   ok(/data-ai-run-door="keys"/.test(sb.state.compileKeyLineHtml), 'and carrying the one door');
   sb.state.compileBusy = true;
@@ -1835,7 +1835,7 @@ async function driveAvailability(fetchImpl) {
   // and "a run ending while no key exists leaves Compile disabled".
   const r = await driveAvailability(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ available: false, reason: 'No LLM API key found.', runsOn: NO_KEY_RUNS_ON }) }));
   eq(r.btn.disabled, false, 'ai-available says runsOn.needsKey → Save ▾ stays pressable (Copy as Markdown is free)');
-  ok(/ disabled aria-disabled/.test(r.sb.state.compileKeyAttrs) && /Needs an AI provider key/.test(r.sb.state.compileKeyLineHtml), 'state carries the no-key fact the menu says');
+  ok(/ disabled aria-disabled/.test(r.sb.state.compileKeyAttrs) && /Needs an API key/.test(r.sb.state.compileKeyLineHtml), 'state carries the no-key fact the menu says');
   eq(r.group.html, '', 'and nothing is inserted under the head');
 
   const legacy = await driveAvailability(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ available: false, reason: 'No LLM API key found.' }) }));
@@ -1919,7 +1919,7 @@ async function driveAvailability(fetchImpl) {
     return { runCompile };
   `)(aiRun.renderSpent, pushed, frames.map((f) => enc.encode(f)));
   await run.runCompile();
-  eq(pushed.length, 1, 'the real runCompile pushes one outcome card');
+  eq(pushed.length, 1, 'the real runCompile sends one outcome card');
   ok(textOf(pushed[0] || '').includes('Ran on Flash Lite 2.5 · 5,812 in / 640 out · $0.0008'),
     'and that card carries the done event\'s `spent` as the after-the-run line');
 
@@ -1962,10 +1962,10 @@ async function driveAvailability(fetchImpl) {
     return projectDocumentsReadout;
   `)((o) => '<span class="depth" data-budget="' + o.budget + '">' + o.value + '</span>');
   const zero = foot({ chars: 3000, documentChars: 0, budgetChars: 0, notes: [] });
-  eq(zero.value, "index only: this project's reading budget",
-    'budgetChars 0 (the owner chose Index only) → the footer says so, in words');
+  eq(zero.value, "nothing Always read: this project’s reading budget",
+    'budgetChars 0 (the owner chose Nothing read at the start) → the footer says so, in words');
   ok(!zero.markHtml, 'and draws NO bar — 0 of 0 is not a reading');
-  eq(zero.label, 'Documents', 'under the same Documents label as the bar it replaces');
+  eq(zero.label, 'Foundations', 'under the same Foundations label as the bar it replaces');
   const owner = foot({ chars: 30000, documentChars: 20000, budgetChars: 32768, notes: [] });
   ok(/data-budget="32768"/.test(owner.markHtml || ''),
     'a smaller owner budget → the bar\'s denominator IS that effective budget, with no view arithmetic');

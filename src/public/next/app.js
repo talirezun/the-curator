@@ -1720,7 +1720,7 @@ function renderReader() {
         ? '<div class="reader-readonly-note">' + icon('alertCircle', 13) + ' ' +
           escapeHtml(typeof p.readonlyNote === 'string' && p.readonlyNote.trim()
             ? p.readonlyNote.trim()
-            : 'Read-only Shared Brain read-only copy') + '</div>'
+            : 'Read-only copy of a Shared Brain') + '</div>'
         : '') +
       '<div class="reader-title">' + escapeHtml(title) + '</div>' +
       tagsHtml +

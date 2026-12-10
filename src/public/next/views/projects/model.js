@@ -513,7 +513,7 @@ export function statusSentence(o) {
       parts.push('No agent harness on this ' + word + ' can continue from it yet.');
     }
   }
-  if (opts.readonly) parts.push('This is a read-only Shared Brain read-only copy.');
+  if (opts.readonly) parts.push('This is a read-only copy of a Shared Brain.');
   return parts.join(' ');
 }
 
@@ -554,7 +554,7 @@ export function nowNotices(f) {
   const o = f || {};
   const out = [];
   if (o.readonly) {
-    out.push({ tone: 'info', title: 'This is a read-only Shared Brain read-only copy.',
+    out.push({ tone: 'info', title: 'This is a read-only copy of a Shared Brain.',
       line: 'What you read here can have been written by someone else on your group.' });
   }
   if (o.staleWrite) {

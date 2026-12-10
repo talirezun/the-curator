@@ -743,7 +743,7 @@ try {
   }
 
   // ── 9. pull() symmetry (item 3) — a pull-only machine self-heals ──────────
-  console.log('\n9. pull() symmetry — a machine that only ever pulls still self-heals\n');
+  console.log('\n9. pull() symmetry — a computer that only ever pulls still self-heals\n');
   {
     const remoteDir = await mktempTracked('sh-remote-9-');
     execSync(`git init -q --bare "${remoteDir}"`);
@@ -1215,9 +1215,9 @@ try {
     assertTrue(DOMAINS_GITIGNORE_RULES.includes('**/.obsidian/workspace.json'), 'rule: **/.obsidian/workspace.json is present, anchored to match at ANY depth');
     assertTrue(!DOMAINS_GITIGNORE_RULES.includes('.obsidian/workspace.json'), 'rule: the un-prefixed, root-anchored-only form is NOT present — the regression this guards against');
     assertTrue(!DOMAINS_GITIGNORE_RULES.includes('.obsidian/'), 'rule: the directory is NOT ignored wholesale — appearance/graph/plugin settings still sync unless the user opts out some other way');
-    assertTrue(DOMAINS_GITIGNORE_RULES.includes('*.base'), 'rule: *.base is present (mirrors the app repo .gitignore)');
-    assertTrue(DOMAINS_GITIGNORE_RULES.includes('Untitled.md'), 'rule: Untitled.md is present (mirrors the app repo .gitignore)');
-    assertTrue(DOMAINS_GITIGNORE_RULES.includes('Untitled 1.md'), 'rule: "Untitled 1.md" is present (mirrors the app repo .gitignore)');
+    assertTrue(DOMAINS_GITIGNORE_RULES.includes('*.base'), 'rule: *.base is present (read-only copies the app repo .gitignore)');
+    assertTrue(DOMAINS_GITIGNORE_RULES.includes('Untitled.md'), 'rule: Untitled.md is present (read-only copies the app repo .gitignore)');
+    assertTrue(DOMAINS_GITIGNORE_RULES.includes('Untitled 1.md'), 'rule: "Untitled 1.md" is present (read-only copies the app repo .gitignore)');
     // Do-not-invent-patterns guard: only the entries the coordinator named
     // as "the relevant entries" from the app repo's own Obsidian-leftover
     // block — not the whole block (no .canvas, no behind-the_curtain.md).
@@ -1656,7 +1656,7 @@ try {
     assertTrue(typeof pushedN === 'number' && pushedN > 0,
       `pushResult.filesChanged is a real count (got ${pushedN})`);
     assertTrue(Array.isArray(result.pullResult.pruned) && result.pullResult.pruned.includes('ghost'),
-      'pullResult.pruned names the domain deleted on the other machine');
+      'pullResult.pruned names the domain deleted on the other computer');
 
     // (b) The renderer prints them. These are the assertions that would have
     //     caught the regression: the old code returned a constant string, so
@@ -1671,7 +1671,7 @@ try {
     // v3.33.0 reworded: the prune no longer proves the folder was a domain
     // (it only ever proved "no CLAUDE.md"), so the sentence says what is
     // actually true — this folder's synced content was deleted elsewhere.
-    assertTrue(msg.includes('removed 1 folder deleted on another machine (ghost)'),
+    assertTrue(msg.includes('removed 1 folder deleted on another computer (ghost)'),
       `the message names the pruned folder — got: ${msg}`);
     assertTrue(!/deleted domain/.test(msg),
       `the message never calls a pruned folder a "deleted domain" — got: ${msg}`);
@@ -1704,17 +1704,17 @@ try {
     // (f) Pull-only ALSO surfaces pruned domains (the shipping app did; /next
     //     dropped it in the same function).
     const pullMsg = view.describeResult('pull', { pulled: true, filesChanged: 4, pruned: ['old-domain'] });
-    assertTrue(pullMsg.includes('Brought in 4 changes') && pullMsg.includes('removed 1 folder deleted on another machine (old-domain)'),
+    assertTrue(pullMsg.includes('Brought in 4 changes') && pullMsg.includes('removed 1 folder deleted on another computer (old-domain)'),
       'pull-only names pruned folders as well as the file count');
     assertEq(view.describeResult('pull', { pulled: true, filesChanged: 0, pruned: [] }),
       'Already up to date — nothing new on GitHub.',
-      'a pull with nothing incoming says "already up to date", not "Pulled 0 files"');
+      'a pull with nothing incoming says "already up to date", not "Updated 0 files"');
 
     // (g) Singular/plural, and the pruned-name cap.
     assertTrue(view.describeResult('pull', { filesChanged: 1, pruned: [] }).includes('1 change from'),
       'one change is singular (H6: the Backup page counts changes)');
     const many = view.describePruned(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
-    assertTrue(many.includes('removed 7 folders deleted on another machine') && many.includes('and 2 more'),
+    assertTrue(many.includes('removed 7 folders deleted on another computer') && many.includes('and 2 more'),
       'the pruned name list is capped and says how many more');
   }
 
@@ -2290,12 +2290,12 @@ try {
       'one-arg plural sentence is unchanged');
     assertEq(badge.syncBadgeTitle(0, undefined), 'Sync', 'explicit undefined behaves like the one-arg call');
 
-    assertEq(badge.syncBadgeTitle(0, 5), 'Sync — 5 files waiting to pull from GitHub',
+    assertEq(badge.syncBadgeTitle(0, 5), 'Sync — 5 files waiting to get changes from GitHub',
       'incoming-only tooltip names the pull direction');
-    assertEq(badge.syncBadgeTitle(0, 1), 'Sync — 1 file waiting to pull from GitHub',
+    assertEq(badge.syncBadgeTitle(0, 1), 'Sync — 1 file waiting to get changes from GitHub',
       'one incoming file is singular');
     assertEq(badge.syncBadgeTitle(2, 5),
-      'Sync — 2 changes not backed up yet; 5 files waiting to pull from GitHub',
+      'Sync — 2 changes not backed up yet; 5 files waiting to get changes from GitHub',
       'both directions are named separately in the tooltip');
     assertEq(badge.syncBadgeTitle(0, 0), 'Sync', 'a measured zero incoming adds no clause');
     assertEq(badge.syncBadgeTitle(0, null), 'Sync — could not check GitHub for incoming changes',

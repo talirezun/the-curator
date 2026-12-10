@@ -483,7 +483,7 @@ let happyFrames = [];
     'the hook is handed a REAL AbortSignal, not undefined, so its own guards see a well-formed object');
   eq(sawSignal.aborted, false,
     'and this route never fires it \u2014 there is no cancel, which is the navigate-away decision, and a signal that fired would be a half-wired one');
-  ok(!writeRegistry.isUpdateInProgress(), 'and CLEARED when it finishes — a stuck flag is a stuck Ingest button');
+  ok(!writeRegistry.isUpdateInProgress(), 'and CLEARED when it finishes — a stuck flag is a stuck Add a source button');
 
   const types = happyFrames.map(f => f.type);
   eq(types.filter(t => t === 'progress').length, 5, 'one progress frame per onProgress call');
@@ -1101,7 +1101,7 @@ const IDLE = { updatePhase: 'idle', updateCheck: AVAILABLE, version: VER };
   }, true)();
   ok(!notOffered.includes('btn-inapp-finish-stop'), '§13 no offer from the server → no second button');
   const macStaged = mkStatus(IDLE, { phase: 'staged', job: null, version: '3.32.0', failure: null, restartHint: false }, true)();
-  ok(!macStaged.includes('btn-inapp-finish-stop') && macStaged.includes('Your knowledge base, API keys and sync settings are untouched.'),
+  ok(!macStaged.includes('btn-inapp-finish-stop') && macStaged.includes('Your knowledge folder, API keys and Backup settings are untouched.'),
     '§13 the Mac\u2019s staged card is unchanged: one button, the same reassurance');
   // The click handler sends the agreement as JSON, and only from that button.
   const fin = extractLocalFn(workSettingsSrc, 'finishInAppUpdate');

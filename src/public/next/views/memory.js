@@ -5688,7 +5688,7 @@ async function saveKnowledgeDomains(next, token) {
             + (Array.isArray(data.domains) ? data.domains.join(', ') : 'unknown') + '.'
           : code === 'invalid_domain' ? 'That is not a usable domain name.'
             : code === 'readonly'
-              ? 'This project is a read-only Shared Brain read-only copy, so its choices cannot be changed here.'
+              ? 'This project is a read-only copy of a Shared Brain, so its choices cannot be changed here.'
               : code === 'project_not_found' ? 'This project no longer exists.'
                 : code === 'locked'
                   ? 'Another write is in progress on this project. Try again in a moment.'

@@ -308,7 +308,7 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: ...and so does the local door",
   "§21 — TIER 0: the foundations block, driven :: the GitHub door reaches a mirror's block, enabled",
   "§21 — TIER 0: the foundations block, driven :: neither the old project-level Refresh nor \"Mirror from GitHub instead\" survives as a head control",
-  "§21 — TIER 0: the foundations block, driven :: a mirror gets the SOURCES STRIP under the head row, one line per group, with its own Refresh",
+  "§21 — TIER 0: the foundations block, driven :: a read-only copy gets the SOURCES STRIP under the head row, one line per group, with its own Refresh",
   "§21 — TIER 0: the foundations block, driven :: ...and a project of KEPT documents has NO strip — copies and written documents never refresh",
   "§21 — TIER 0: the foundations block, driven :: \"Refresh all\" appears only with two or more sources",
   "§21 — TIER 0: the foundations block, driven :: a folder source with a remote recorded offers \"Read from GitHub instead\" on ITS line",
@@ -319,12 +319,12 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: inside a git checkout Keep in sync is the chosen default, and the note says why",
   "§21 — TIER 0: the foundations block, driven :: ...and the primary reads \"Mirror N documents\"",
   "§21 — TIER 0: the foundations block, driven :: ...while Copy once reads \"Copy N documents\"",
-  "§21 — TIER 0: the foundations block, driven :: CONTROL: and a mirror with nothing in it still says so",
+  "§21 — TIER 0: the foundations block, driven :: CONTROL: and a read-only copy with nothing in it still says so",
   "§21 — TIER 0: the foundations block, driven :: the GitHub panel renders the REMOTE fields, not the folder one",
   "§21 — TIER 0: the foundations block, driven :: ...under its own eyebrow",
   "§21 — TIER 0: the foundations block, driven :: ...and says a new repository becomes a NEW source — never that it switches one",
   "§21 — TIER 0: the foundations block, driven :: ...before a list its primary is NOT RENDERED — the reason line says why",
-  "§21 — TIER 0: the foundations block, driven :: ...after one, it counts what it will mirror",
+  "§21 — TIER 0: the foundations block, driven :: ...after one, it counts what it will read-only copy",
   "§21 — TIER 0: the foundations block, driven :: ...the row the SERVER marks alreadyAdded is ticked and disabled, never tickable",
   "§21 — TIER 0: the foundations block, driven :: ...a same-NAMED file the server does NOT mark stays tickable — never keyed by slug",
   "§21 — TIER 0: the foundations block, driven :: ...and it carries its \"lands as\" badge, before the commit",
@@ -339,29 +339,29 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: a document larger than the old 200 KB figure is NOT danger-toned — a size is not an alarm",
   "§21 — TIER 0: the foundations block, driven :: every SIZE cell names its denominator in a sentence a screen reader gets",
   "§21 — TIER 0: the foundations block, driven :: ...and no \"project budget\" is named anywhere in the table or its row",
-  "§21 — TIER 0: the foundations block, driven :: ...nor an unfolded over-budget sentence for the stored total when nothing is read first",
+  "§21 — TIER 0: the foundations block, driven :: ...nor an unfolded over-budget sentence for the stored total when nothing is Always read",
   "§21 — TIER 0: the foundations block, driven :: CONTROL: the knowledge monitor really drew bars",
   "§21 — TIER 0: the foundations block, driven :: the entities count measures against that domain's OWN pageCount",
   "§21 — TIER 0: the foundations block, driven :: the concepts count measures against that domain's OWN pageCount",
   "§21 — TIER 0: the foundations block, driven :: the summaries count measures against that domain's OWN pageCount",
   "§21 — TIER 0: the foundations block, driven :: the three bars sum to at most the full track, because the producer's invariant makes the denominator exact",
   "§21 — TIER 0: the foundations block, driven :: `pages` carries NO bar — it IS the denominator, and a bar at 100% on every row would read as a reading rather than as a definition",
-  "§21 — TIER 0: the foundations block, driven :: `last ingest` carries none either — that is a TIME, and the dot owns time",
+  "§21 — TIER 0: the foundations block, driven :: `last added` carries none either — that is a TIME, and the dot owns time",
   "§21 — TIER 0: the foundations block, driven :: ...and NOTHING in this view tones a knowledge bar — these are categories within one domain, so nothing here is an over-run",
-  "§21 — TIER 0: the foundations block, driven :: a mirror reads count, size, ownership and state, in that order",
+  "§21 — TIER 0: the foundations block, driven :: a read-only copy reads count, size, ownership and state, in that order",
   "§21 — TIER 0: the foundations block, driven :: ...and a curator-owned project says `kept here` in the same slot",
   "§21 — TIER 0: the foundations block, driven :: a skeleton in the state clause does not take the ownership clause with it",
   "§21 — TIER 0: the foundations block, driven :: no manifest at all",
-  "§21 — TIER 0: the foundations block, driven :: a mirror with nothing copied",
+  "§21 — TIER 0: the foundations block, driven :: a read-only copy with nothing copied",
   "§21 — TIER 0: the foundations block, driven :: a project kept here with nothing written",
   "§21 — TIER 0: the foundations block, driven :: ...and the three are genuinely different strings",
   "§21 — TIER 0: the foundations block, driven :: a manifest that will not parse says so and quotes no figure",
   "§21 — TIER 0: the foundations block, driven :: a stored total over the old 200 KB figure reads as a plain size — never \"over budget\"",
   "§21 — TIER 0: the foundations block, driven :: ...and under it, the same",
   "§21 — TIER 0: the foundations block, driven :: an absent mode is null, never a word",
-  "§21 — TIER 0: the foundations block, driven :: a populated, reachable mirror has its source line with a Refresh",
+  "§21 — TIER 0: the foundations block, driven :: a populated, reachable read-only copy has its source line with a Refresh",
   "§21 — TIER 0: the foundations block, driven :: ...AND both doors, at the same time",
-  "§21 — TIER 0: the foundations block, driven :: a mirror with NOTHING copied still shows its declared source",
+  "§21 — TIER 0: the foundations block, driven :: a read-only copy with NOTHING copied still shows its declared source",
   "§21 — TIER 0: the foundations block, driven :: ...and both doors",
   "§21 — TIER 0: the foundations block, driven :: a project of kept documents is offered \"Write a document\"",
   "§21 — TIER 0: the foundations block, driven :: ...and never a Refresh — there is no upstream to refresh from",
@@ -369,9 +369,9 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: a folder source that is not here says so on ITS line",
   "§21 — TIER 0: the foundations block, driven :: ...and keeps its Refresh (the store reads GitHub when the folder is not here)",
   "§21 — TIER 0: the foundations block, driven :: ...and both doors stay enabled",
-  "§21 — TIER 0: the foundations block, driven :: a read-only Shared Brain mirror gets no strip and no Write",
+  "§21 — TIER 0: the foundations block, driven :: a read-only Shared Brain read-only copy gets no strip and no Write",
   "§21 — TIER 0: the foundations block, driven :: ...its doors are aria-disabled with the reason",
-  "§21 — TIER 0: the foundations block, driven :: ...and it carries the mirror reason",
+  "§21 — TIER 0: the foundations block, driven :: ...and it carries the read-only copy reason",
   "§21 — TIER 0: the foundations block, driven :: two sources get \"Refresh all\"",
   "§21 — TIER 0: the foundations block, driven :: a refresh of ONE source says \"Refreshing…\" on THAT line only",
   "§21 — TIER 0: the foundations block, driven :: ...and every refresh control is disabled while one runs",
@@ -417,10 +417,10 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: ...and no ownership chooser at all",
   "§21 — TIER 0: the foundations block, driven :: ...and NO \"decide later\" — this screen IS the later",
   "§21 — TIER 0: the foundations block, driven :: ...and NO pointer away from the one control that answers the question this screen asked",
-  "§21 — TIER 0: the foundations block, driven :: a read-only mirror is offered NO ownership choice",
+  "§21 — TIER 0: the foundations block, driven :: a read-only read-only copy is offered NO ownership choice",
   "§21 — TIER 0: the foundations block, driven :: ...and is told why, unfolded",
   "§21 — TIER 0: the foundations block, driven :: ...and is NOT pointed at the create form either — it cannot create one here",
-  "§21 — TIER 0: the foundations block, driven :: a populated read-only mirror still shows its documents",
+  "§21 — TIER 0: the foundations block, driven :: a populated read-only read-only copy still shows its documents",
   "§21 — TIER 0: the foundations block, driven :: ...and offers neither Refresh nor Add nor the drafting ask",
   "§21 — TIER 0: the foundations block, driven :: ...and no row carries an Edit control",
   "§21 — TIER 0: the foundations block, driven :: ...and NO primary until a door is opened — nothing is decided by a glance",
@@ -475,7 +475,7 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: a read-only row gets NO actions cell on either arm — nothing there may be written",
   "§21 — TIER 0: the foundations block, driven :: the strip names the document and says the original in the folder is not touched",
   "§21 — TIER 0: the foundations block, driven :: ...and that a refresh will NOT bring it back",
-  "§21 — TIER 0: the foundations block, driven :: ...and does NOT say it cannot be undone, which would be false on a mirror",
+  "§21 — TIER 0: the foundations block, driven :: ...and does NOT say it cannot be undone, which would be false on a read-only copy",
   "§21 — TIER 0: the foundations block, driven :: ...its primary is \"Delete copy\"",
   "§21 — TIER 0: the foundations block, driven :: ...with the filled danger face on the confirm and a ghost beside it",
   "§21 — TIER 0: the foundations block, driven :: ...in flow, never a dialog that would cover the row under discussion",
@@ -494,7 +494,7 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: ...its STATE stays on every row, as the persistent indicator",
   "§21 — TIER 0: the foundations block, driven :: ...and each row word is a button that answers \"why?\"",
   "§21 — TIER 0: the foundations block, driven :: v3.69.0: NO control is disabled for it — both doors stay open, and the group keeps its Refresh",
-  "§21 — TIER 0: the foundations block, driven :: a GitHub mirror NEVER says \"not on this computer\" — no folder was its source",
+  "§21 — TIER 0: the foundations block, driven :: a GitHub read-only copy NEVER says \"not on this computer\" — no folder was its source",
   "§21 — TIER 0: the foundations block, driven :: ...its rows say what is true: GitHub, not checked",
   "§21 — TIER 0: the foundations block, driven :: ...its source line is GitHub, named, \"not checked\", with its own Refresh",
   "§21 — TIER 0: the foundations block, driven :: ...and NOT \"Read from GitHub instead\", which would offer the source it already has",
@@ -580,7 +580,7 @@ const RETIRED_V4130 = Object.freeze([
   "§21 — TIER 0: the foundations block, driven :: every attribute value is balanced",
   "§21 — TIER 0: the foundations block, driven :: the row id is reduced to a safe fragment",
   "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ① carries \"Suggest a reading plan\" in its head row, collapsed",
-  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...never on a read-only mirror, where a proposal could not be applied",
+  "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...never on a read-only read-only copy, where a proposal could not be applied",
   "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...nor on a project with no documents to plan",
   "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: the panel opens INSIDE the documents row, which is held open while it is there",
   "§25 — v3.67.0: STEP ④ SESSION START, THE START CELL AND THE HELPER :: ...on Quick maintenance's anatomy, the one this page already uses",
@@ -660,7 +660,7 @@ const RETIRED_V4130 = Object.freeze([
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: a reading still in flight is NOT a row — a chevron over a ghost opens a ghost",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...and a FAILURE is not one either (v3.16.1)",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: ...but both still offer the two doors, because a domain's wiki does not stop existing because a stats read did",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the Documents row body OPENS with a monitor, above the table",
+  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the Foundations row body OPENS with a monitor, above the table",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: \"stored\" reads the total NEUTRALLY — the size and the count, no project budget, no bar",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: \"read first\" reads the flagged set against the per-session READING budget, in words",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the read-first bar is 140 of 120 — full",
@@ -674,7 +674,7 @@ const RETIRED_V4130 = Object.freeze([
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: a small project reads the same way: nothing danger, no bar on the stored line",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the \"of N per session\" figure is the payload's readFirstBudgetBytes (64 KB here), never the 120 KB view constant",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: ...and the bar is drawn against it (48 of 64 = 75%)",
-  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: F1: the read-first line says Index only in words, with no bar and no danger",
+  "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: F1: the read-first line says Nothing read at the start in words, with no bar and no danger",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: no documents, no monitor (nothing to measure is not a zero bar)",
   "§17 — COVERAGE CENSUS — a new function cannot arrive untested in silence :: P1: the summary line stays bar-free — a depth bar never sits in a <summary>",
 ]);
@@ -853,9 +853,9 @@ try { blockStart();
   const mdir = join(DOMAINS, 'shared-cohort', 'state', 'main', 'cohort-machine-aa11');
   mkdirSync(mdir, { recursive: true });
   writeFileSync(join(mdir, 'current.md'),
-    '# Handoff\n\n## Headline\n\nMirror state\n\n## Where things stand\n\nFrom a cohort member.\n');
+    '# Handoff\n\n## Headline\n\nMirror state\n\n## Where things stand\n\nFrom a group member.\n');
   writeFileSync(join(mdir, 'journal.jsonl'), JSON.stringify({
-    saved_at: new Date().toISOString(), headline: 'Mirror state',
+    saved_at: new Date().toISOString(), headline: 'Your copy state',
     harness: 'claude-code', model: 'claude-opus-5', kind: 'complete',
   }) + '\n');
 } catch (e) { blockCrashed(e); }
@@ -1172,11 +1172,11 @@ eq('...while the server says how many domains it scanned, so an EMPTY index is n
 // every machine they synced from.
 eq('alpha reports 2 SCOPES (work-streams), not 3 saved copies',
   (byName.alpha || {}).scopeCount, 2);
-eq('alpha reports 3 SAVED COPIES (scope x machine pairs) as its own field',
+eq('alpha reports 3 SAVED COPIES (scope x computer pairs) as its own field',
   (byName.alpha || {}).savedCopies, 3);
 ok('the fixture really is asymmetric, so the two assertions above cannot collapse',
   (byName.alpha || {}).scopeCount !== (byName.alpha || {}).savedCopies);
-ok('alpha reports a standing brief', byName.alpha && byName.alpha.hasBrief === true);
+ok('alpha reports a brief', byName.alpha && byName.alpha.hasBrief === true);
 ok('alpha carries a lastWriteAt', typeof (byName.alpha || {}).lastWriteAt === 'string');
 ok('alpha carries a headline from the journal', typeof (byName.alpha || {}).headline === 'string');
 ok('alpha names the newest scope so the view can open it in ONE request',
@@ -1192,14 +1192,14 @@ eq('a project with no saves reports ageSeconds NULL, never 0', (byName.briefed |
 eq('a project with no saves reports headline NULL', (byName.briefed || {}).headline, null);
 // "No state saved yet" and "a brief, no sessions yet" are DIFFERENT facts and
 // the row says which: this one HAS a brief.
-eq('...and reports its standing brief, which is why it is a row', (byName.briefed || {}).hasBrief, true);
+eq('...and reports its brief, which is why it is a row', (byName.briefed || {}).hasBrief, true);
 // CONTROL: `alpha` differs on every one of those, so the assertions above are
 // about this row rather than about a shape every row happens to have.
 ok('CONTROL: a project WITH saves differs on each of them',
   byName.alpha.scopeCount > 0 && typeof byName.alpha.lastWriteAt === 'string'
   && typeof byName.alpha.headline === 'string');
 
-ok('the shared mirror appears in the index like any other project', !!byName['shared-cohort']);
+ok('the shared read-only copy appears in the index like any other project', !!byName['shared-cohort']);
 ok('...with the state that arrived over sync really counted, not an empty shell',
   (byName['shared-cohort'] || {}).savedCopies === 1, JSON.stringify(byName['shared-cohort']));
 
@@ -1229,15 +1229,15 @@ eq('scoped read reports the scope it read', scoped.body.scope, 'feature-x');
 ok('scoped read returns current.md', scoped.body.current && scoped.body.current.present === true);
 ok('scoped read still returns the brief (tier 1 is always returned)',
   scoped.body.brief && scoped.body.brief.present === true);
-ok('scoped read picks a machine and says which', typeof scoped.body.machine === 'string');
-eq('a scope with two machines lists BOTH so the user can switch',
+ok('scoped read picks a computer and says which', typeof scoped.body.machine === 'string');
+eq('a scope with two computers lists BOTH so the user can switch',
   (scoped.body.machines || []).length, 2);
-eq('scoped read reports whether that machine is this one', typeof scoped.body.machineIsThisMachine, 'boolean');
+eq('scoped read reports whether that computer is this one', typeof scoped.body.machineIsThisMachine, 'boolean');
 ok('scoped read returns journal entries', scoped.body.journal && scoped.body.journal.returned >= 1);
 
 const mirror = await call('/:project', { params: { project: 'shared-cohort' }, query: { scope: 'main' } });
-eq('a read-only mirror can still be READ (only writes are refused elsewhere)', mirror.status, 200);
-eq('a read-only mirror echoes readonly:true so the view can say so', mirror.body.readonly, true);
+eq('a read-only read-only copy can still be READ (only writes are refused elsewhere)', mirror.status, 200);
+eq('a read-only read-only copy echoes readonly:true so the view can say so', mirror.body.readonly, true);
 
 const unknown = await call('/:project', { params: { project: 'not-a-domain' } });
 eq('an unknown project is a 404', unknown.status, 404);
@@ -1262,7 +1262,7 @@ ok('the 400 carries the store’s own reason', typeof badScope.body.reason === '
 eq('...and names the field that was wrong', badScope.body.reason, 'invalid-scope');
 
 const badMachine = await call('/:project', { params: { project: 'alpha' }, query: { scope: 'feature-x', machine: '.' } });
-eq('an unslugifiable machine is a 400', badMachine.status, 400);
+eq('an unslugifiable computer is a 400', badMachine.status, 400);
 eq('...and names the field that was wrong', badMachine.body.reason, 'invalid-machine');
 
 const noSuchScope = await call('/:project', { params: { project: 'alpha' }, query: { scope: 'nope' } });
@@ -1375,13 +1375,13 @@ try { blockStart();
     // machine on the agent's clock, so a scope-only read opens the same copy
     // the table marks — the machine named above is still asserted, because
     // the table's tie-break (name) is not the store's (mtime).
-    eq('G6: naming the scope ALONE now resolves the agent-newest machine too, not '
+    eq('G6: naming the scope ALONE now resolves the agent-newest computer too, not '
       + 'the one whose file a checkout wrote last',
     scopeOnly.body.machine, 'box-b');
   }
   ok('...and it carries the document, which is the half a scope-less read cannot give',
     opened.body.open.current && opened.body.open.current.present === true);
-  ok('...and its journal', opened.body.open.journal && opened.body.open.journal.returned >= 1);
+  ok('...and its Save history', opened.body.open.journal && opened.body.open.journal.returned >= 1);
 
   // THE TIE-BREAK. Both pairs saved in the same second; the store puts `zz`
   // first on mtime and the table's order falls to the NAME.
@@ -1558,19 +1558,19 @@ const GONE_OK = Object.freeze({
   windowPickerCfg: "v4.13.0 — step ④'s window/budget/share pickers; P4's Change window or budget… drawer (test-what-they-read §8, test-next-listbox)",
   budgetPickerCfg: "v4.13.0 — step ④'s window/budget/share pickers; P4's Change window or budget… drawer (test-what-they-read §8, test-next-listbox)",
   harnessPickerCfg: "v4.13.0 — step ④'s window/budget/share pickers; P4's Change window or budget… drawer (test-what-they-read §8, test-next-listbox)",
-  renderFoundations: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  renderFoundationEditor: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  renderFoundationsEmpty: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  renderFoundationStop: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  fndRowHtml: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsNotices: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsMonitor: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsSummaryMeta: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsOwnershipWord: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsWord: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  foundationsDraftAsk: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  fndStartCfg: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
-  fndSuggestCellHtml: "v4.13.0 — the old foundations editor and table; P4's Foundational documents drawer (test-what-they-read §2, §5, §6)",
+  renderFoundations: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  renderFoundationEditor: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  renderFoundationsEmpty: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  renderFoundationStop: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  fndRowHtml: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  foundationsNotices: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  foundationsMonitor: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  foundationsSummaryMeta: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  foundationsOwnershipWord: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  foundationsWord: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  foundationsDraftAsk: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  fndStartCfg: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
+  fndSuggestCellHtml: "v4.13.0 — the old foundations editor and table; P4's Foundations drawer (test-what-they-read §2, §5, §6)",
   plannerFoldHtml: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
   renderPlanPanel: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
   runPlan: "v4.13.0 — the Documents-at-start planner; P4's Fit them to the budget preview (test-what-they-read §5)",
@@ -2466,7 +2466,7 @@ ok('the deleted instrument no longer prints provenance above the rows — it is 
   + 'the table\'s own MACHINE column now',
 !mineNote.test(R.renderSaveStatus(hostileState.projectRead, hostileDetail)),
 R.renderSaveStatus(hostileState.projectRead, hostileDetail).slice(0, 300));
-ok('...and the table still names the machine, per row, where there is one per '
+ok('...and the table still names the computer, per row, where there is one per '
   + 'handoff to name', /<th scope="col">Machine<\/th>/.test(
     R.renderWorkStreams([{ scope: 'a', machine: 'boxa', writtenAgeSeconds: 60 }], null)),
 R.renderWorkStreams([{ scope: 'a', machine: 'boxa', writtenAgeSeconds: 60 }], null).slice(0, 300));
@@ -2489,7 +2489,7 @@ try { blockStart();
 try { blockStart();
   const rows = [{ scope: 'a', machine: 'boxa', writtenAgeSeconds: 60 },
     { scope: 'b', machine: 'boxb', writtenAgeSeconds: 60 }];
-  ok('the table marks THIS machine only on an explicit machineIsThisMachine:true',
+  ok('the table marks THIS computer only on an explicit machineIsThisMachine:true',
     R.renderWorkStreams(rows, { machine: 'boxa', machineIsThisMachine: true })
       .includes('mem-ws-mine'));
   ok('...and marks nothing when the response did not say',
@@ -2589,7 +2589,7 @@ try { blockStart();
     /id="mem-fold-journal">[\s\S]*?<span>Journal · antigravity<\/span><span class="mem-fold-meta"[^>]*>2 saves/.test(one),
     one.slice(0, 500));
   const two = jr([{ scope: 'antigravity', machine: 'mac-1' }, { scope: 'antigravity', machine: 'mac-2' }]);
-  ok('...and the machine too, when that work-stream is held on more than one',
+  ok('...and the computer too, when that work-stream is held on more than one',
     /<span>Journal · antigravity on mac-1<\/span>/.test(two), two.slice(0, 500));
   const hostile = jr([], { scope: '<img src=x onerror=1>' });
   ok('...escaped, like every other string the agent wrote',
@@ -2762,7 +2762,7 @@ try { blockStart();
   const T = makeRenderers(hostileState);
   const out = T.renderWorkStreams(rows, { scope: 'main', machine: 'boxb' });
   const trs = out.match(/<tr class="mem-ws-row/g) || [];
-  eq('every (scope, machine) pair is a row — a duplicated scope is TWO rows', trs.length, 4);
+  eq('every (scope, computer) pair is a row — a duplicated scope is TWO rows', trs.length, 4);
 
   // ORDER: newest first, and the row with no clock at all is last.
   const order = [...out.matchAll(/data-mem-scope="([^"]*)" data-mem-machine="([^"]*)"/g)]
@@ -2847,9 +2847,9 @@ try { blockStart();
       lastWriteAt: fileAgo(2 * 3600) },
     { scope: 'd-agent-oldest', machine: 'boxa', headline: 'arrived last night',
       writtenAgeSeconds: 10 * day, lastWriteAt: fileAgo(1 * day) },
-    { scope: 'c-agent-third', machine: 'boxa', headline: 'pulled five days ago',
+    { scope: 'c-agent-third', machine: 'boxa', headline: 'updated five days ago',
       writtenAgeSeconds: 3 * day, lastWriteAt: fileAgo(5 * day) },
-    { scope: 'b-agent-second', machine: 'boxa', headline: 'pulled ten days ago',
+    { scope: 'b-agent-second', machine: 'boxa', headline: 'updated ten days ago',
       writtenAgeSeconds: 3600, lastWriteAt: fileAgo(10 * day) },
     { scope: 'a-agent-newest', machine: 'boxa', headline: 'saved a minute ago',
       writtenAgeSeconds: 60, lastWriteAt: fileAgo(14 * day) },
@@ -2929,7 +2929,7 @@ try { blockStart();
     { scope: 'nope', machine: 'boxa' },
     { scope: 'also-nope', machine: 'boxb' },
   ];
-  eq('rows at the SAME age break on scope then machine, so the order is total',
+  eq('rows at the SAME age break on scope then computer, so the order is total',
     T.workStreamOrder(tied).map((r) => r.scope + '/' + r.machine).join(','),
     'alpha/boxa,alpha/boxb,zulu/boxb,also-nope/boxb,nope/boxa');
   ok('...and two calls agree, so a poll cannot shuffle rows under the pointer',
@@ -2985,7 +2985,7 @@ try { blockStart();
   // the action changed in v3.56.0 from "select this scope" to "open this
   // handoff". The machine rides in the label too, because two rows can carry
   // the same slug and a screen reader hears only this button.
-  ok('every row announces the action AND the machine, not just the slug',
+  ok('every row announces the action AND the computer, not just the slug',
     (out7.match(/aria-label="Open the handoff for ws-\d\d on boxa"/g) || []).length === WS_WINDOW_SRC,
     (out7.match(/aria-label="[^"]*"/g) || []).join(' | '));
 
@@ -3059,7 +3059,7 @@ try { blockStart();
     T.wsShownCount(mk(30), { scope: 'ws-02', machine: 'boxa' }, 5), 5);
   eq('an open row outside it stretches the window exactly far enough',
     T.wsShownCount(mk(30), { scope: 'ws-09', machine: 'boxa' }, 5), 10);
-  eq('a machine that is not in the list stretches nothing',
+  eq('a computer that is not in the list stretches nothing',
     T.wsShownCount(mk(30), { scope: 'ws-09', machine: 'elsewhere' }, 5), 5);
   eq('Infinity means every row — the seam §6c uses to test the ORDER',
     T.wsShownCount(mk(30), null, Infinity), 30);
@@ -3688,7 +3688,7 @@ try { blockStart();
         remote: 'o/r', tokenSource: 'sync', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
       ['github switch', Object.assign(FA.freshAddPanel('github', { mode: 'switch', group: 's1',
         remote: { owner: 'o', repo: 'r' } }, facts0), { tokenSource: 'config' }), facts0],
-      ['local mirror', Object.assign(FA.freshAddPanel('local', { mode: 'mirror' }, facts0), {
+      ['local read-only copy', Object.assign(FA.freshAddPanel('local', { mode: 'mirror' }, facts0), {
         root: '/n', listedRoot: '/n', candidates: [{ path: 'a.md', bytes: 1 }], picks: { 'a.md': true } }), facts0],
     ];
     for (const [name, rec, f] of cases) {
@@ -3752,7 +3752,7 @@ try { blockStart();
   const dels = allDels.filter((d) => !scopeDels.includes(d));
   eq('...and there are exactly TWO of them: the editor\'s and the row\'s', dels.length, 2);
   eq('v3.75.0: and exactly ONE handoff delete, at …/scopes/:scope', scopeDels.length, 1);
-  ok('...whose URL ends at ONE scope, escaped — never a machine, a journal or a collection',
+  ok('...whose URL ends at ONE scope, escaped — never a computer, a journal or a collection',
     scopeDels.length === 1
       && /'\/scopes\/' \+ encodeURIComponent\(scope\)$/.test(scopeDels[0].url.trim())
       && !/machine|journal/i.test(scopeDels[0].url),
@@ -3778,7 +3778,7 @@ try { blockStart();
     JSON.stringify(inits.map((x) => x.url.slice(0, 90))));
   // NONE of the five can reach a work-stream handoff or a journal: neither
   // path fragment appears in any of their URLs.
-  ok('and NONE of them names a scope, a machine or a journal — the handoff delete above excepted, by name',
+  ok('and NONE of them names a scope, a computer or a journal — the handoff delete above excepted, by name',
     inits.every((x) => scopeDels.includes(x) || !/scope|machine|journal/i.test(x.url)),
     JSON.stringify(inits.map((x) => x.url.slice(0, 90))));
 } catch (e) { blockCrashed(e); }
@@ -4185,7 +4185,7 @@ ok('self-test: the literal-assertion adapter can actually FAIL', (() => {
 })());
 
 assertLiteral(okc, 20000, POLL_BASE_MS_SRC,
-  'the poll FLOOR is 20 s — anything shorter is a busy poll against a route that stats every (scope, machine) pair across up to 200 domains');
+  'the poll FLOOR is 20 s — anything shorter is a busy poll against a route that stats every (scope, computer) pair across up to 200 domains');
 assertLiteral(okc, 20, POLL_DUTY_SRC,
   'the poll spends at most 1/20th of the wall clock refreshing — a duty of 0 disables the adaptive throttle entirely');
 assertLiteral(okc, 300000, POLL_MAX_MS_SRC,
@@ -4467,7 +4467,7 @@ try { blockStart();
   // corrected in place; the DOCUMENT is offered, never swapped.
   ok('the document was NOT swapped (same object, untouched)', s.detail === detailBefore);
   eq('the user stays on the scope they chose', s.scope, 'memory-view');
-  eq('the machine selection is untouched', s.machine, null);
+  eq('the computer selection is untouched', s.machine, null);
   eq('the journal page size is untouched', s.journalLimit, 10);
   eq('open folds survive', s.openFolds['mem-fold-journal'], true);
   ok('the Reload offer still stands for the document', s.staleWrite === true);
@@ -4735,7 +4735,7 @@ try { blockStart();
   const before = { renders: r.calls.render, doc: s.detail.current.text };
   await r.refreshIndex(1);
 
-  ok('a save into a SECOND machine folder under the SAME scope is NOTICED by the poll',
+  ok('a save into a SECOND computer folder under the SAME scope is NOTICED by the poll',
     s.staleWrite === true, `staleWrite=${s.staleWrite}`);
   ok('...and it changes what the screen says, so the Reload offer is actually painted',
     r.calls.render > before.renders, `renders ${before.renders} -> ${r.calls.render}`);
@@ -5423,7 +5423,7 @@ try { blockStart();
     r.calls.urls.some((u) => /scope=memory-view/.test(u)), JSON.stringify(r.calls.urls));
   ok('...and does not ask for the newest scope at all',
     !r.calls.urls.some((u) => /scope=newest-scope/.test(u)), JSON.stringify(r.calls.urls));
-  ok('Reload KEEPS a machine the user CHOSE — dropping it silently swaps whose handoff you read',
+  ok('Reload KEEPS a computer the user CHOSE — dropping it silently swaps whose handoff you read',
     r.calls.urls.some((u) => /machine=machine-b/.test(u)), JSON.stringify(r.calls.urls));
   eq('the fresh scope list IS adopted (that is what Reload is for)', s.projectRead.scopes.length, 3);
   eq('the document was replaced with the fresh read', s.detail.current.text, 'reloaded');
@@ -5475,7 +5475,7 @@ try { blockStart();
   });
   await r.reloadActive(1);
 
-  ok('Reload does NOT pin to a machine the user never chose — the store re-resolves to the newest',
+  ok('Reload does NOT pin to a computer the user never chose — the store re-resolves to the newest',
     !r.calls.urls.some((u) => /machine=/.test(u)), JSON.stringify(r.calls.urls));
   eq('...so the document actually moves forward instead of re-reading the stale folder',
     s.detail.current.text, 'TWELVE MINUTES OLD');
@@ -5502,10 +5502,10 @@ try { blockStart();
   await r.reloadActive(1);
   eq('a scope removed out of band falls back to the freshest BY THE AGENT\'S '
     + 'CLOCK, not to whatever the store listed first', s.scope, 'newest-scope');
-  ok('...and names that pair\'s machine, so the row the table highlights is the '
+  ok('...and names that pair\'s computer, so the row the table highlights is the '
     + 'row it ranked first', r.calls.urls.some((u) => /machine=m2/.test(u)),
   JSON.stringify(r.calls.urls));
-  ok('...and does NOT carry the old machine across to a different scope',
+  ok('...and does NOT carry the old computer across to a different scope',
     !r.calls.urls.some((u) => /machine=m1/.test(u)), JSON.stringify(r.calls.urls));
   eq('...while recording NO choice, so the next Reload re-resolves to the newest '
     + 'copy rather than pinning one nobody picked (v3.34.0)', s.machine, null);
@@ -5518,7 +5518,7 @@ try { blockStart();
   await r.reloadActive(1);
   eq('a project with no scopes left clears the document', s.detail, null);
   eq('...and the scope', s.scope, null);
-  eq('...and the machine', s.machine, null);
+  eq('...and the computer', s.machine, null);
   eq('...and stops loading', s.detailLoading, false);
 } catch (e) { blockCrashed(e); }
 try { blockStart();
@@ -5549,16 +5549,16 @@ eq('reloadActive is reachable from the UI exactly where it should be — the Rel
 // invisible to it — stated rather than implied away.
 try { blockStart();
   const reloadSrc = extractFunction(viewSrc, 'reloadActive', 'memory.js');
-  ok('RELOAD honours only a DELIBERATE choice: it reads state.machine…',
+  ok('RELOAD honours only a DELIBERATE choice: it reads state.computer…',
     /const\s+wantMachine\s*=\s*state\.machine\s*;/.test(reloadSrc), reloadSrc.slice(0, 200));
-  ok('…and never reads the machine the STORE resolved, which is what made an auto-pick a permanent pin',
+  ok('…and never reads the computer the STORE resolved, which is what made an auto-pick a permanent pin',
     !/wantMachine\s*=\s*state\.detail/.test(reloadSrc));
 
   const wireSrc = extractFunction(viewSrc, 'wire', 'memory.js');
   const moreAt = wireSrc.indexOf('mem-journal-more');
   ok('fixture: the journal "show more" handler is where we think it is', moreAt > 0);
   const moreHandler = wireSrc.slice(moreAt, moreAt + 700);
-  ok('SHOW MORE keeps the machine ON SCREEN — pagination must not re-resolve to a newer one',
+  ok('SHOW MORE keeps the computer ON SCREEN — pagination must not re-resolve to a newer one',
     /state\.detail\s*\?\s*state\.detail\.machine/.test(moreHandler), moreHandler.slice(0, 300));
 } catch (e) { blockCrashed(e); }
 
@@ -5933,8 +5933,8 @@ try { blockStart();
     eq('it asks the CHEAP domain route, not the stats walk', calls.join(','), '/api/domains');
     eq('the list is the server\'s order, with non-strings dropped',
       (st.domainList || []).join(','), 'alpha,beta');
-    eq('...and the read-only mirrors ride beside it, because a `shared-*` '
-      + 'mirror is a legitimate knowledge domain and a refused ingest target',
+    eq('...and the read-only read-only copies ride beside it, because a `shared-*` '
+      + 'read-only copy is a legitimate knowledge domain and a refused ingest target',
       (st.domainListReadonly || []).join(','), 'shared-x');
     ok('...and its arrival repaints, so the rail\'s colours land', st.__renders >= 1);
 
@@ -6454,12 +6454,12 @@ try { blockStart();
 
   const c = makeRenderers(st()).handoffReaderContent();
   ok('a work-stream with a handoff produces a reader payload', !!c, String(c));
-  ok('THE PATH LINE carries the project, the work-stream AND the machine — the '
+  ok('THE PATH LINE carries the project, the work-stream AND the computer — the '
     + 'three facts that address the file, and the reason two rows can share a name',
     c.slug === 'state/lumina/main/boxa/current.md', c.slug);
-  ok('...and the machine and work-stream are chips as well, so they are readable '
+  ok('...and the computer and work-stream are chips as well, so they are readable '
     + 'rather than parsed out of a path',
-    c.tags.includes('handoff: main') && c.tags.includes('machine: boxa'),
+    c.tags.includes('handoff: main') && c.tags.includes('computer: boxa'),
     JSON.stringify(c.tags));
   ok('THE TITLE is the agent\'s own headline, promoted out of the preamble',
     c.title === 'Headline', c.title);
@@ -6826,7 +6826,7 @@ try { blockStart();
     ok('THE DOCUMENT REACHES THE READER, rendered through the shared renderer',
       paid.bodyHtml.includes('chat-md-h') && paid.bodyHtml.includes('Where things stand'),
       paid.bodyHtml.slice(0, 200));
-    ok('THE TITLE LINE carries the work-stream AND the machine',
+    ok('THE TITLE LINE carries the work-stream AND the computer',
       paid.slug === 'state/lumina/ws-00/boxa/current.md', paid.slug);
     ok('THE SAVED READING travels with it',
       /class="tx-readout-value">2 min ago</.test(paid.bodyHtml), paid.bodyHtml.slice(0, 300));
@@ -7199,14 +7199,14 @@ try { blockStart();
 
     await api.selectProject('acme', 'lumina', 1);
     eq('arriving on a project opens exactly one pair', loaded.length, 1);
-    eq('THE PAIR IT OPENS IS THE AGENT-NEWEST ONE — scope AND machine, named',
+    eq('THE PAIR IT OPENS IS THE AGENT-NEWEST ONE — scope AND computer, named',
       loaded[0].scope + '/' + loaded[0].machine,
       AGENT_NEWEST.scope + '/' + AGENT_NEWEST.machine);
     ok('...asked for BY NAME, never handed to the route as `latest` to resolve on '
       + 'the other clock', loaded[0].scope !== 'latest', JSON.stringify(loaded[0]));
     ok('...and NOT the store\'s first pair, which is what it used to take and is a '
       + 'fortnight older', loaded[0].scope !== STORE_FIRST.scope, loaded[0].scope);
-    ok('the machine is REQUESTED without being recorded as a choice — nobody picked '
+    ok('the computer is REQUESTED without being recorded as a choice — nobody picked '
       + 'it, so Reload must still re-resolve to the newest copy (v3.34.0)',
     loaded[0].opts && loaded[0].opts.deliberate === false, JSON.stringify(loaded[0].opts));
   }
@@ -7223,12 +7223,12 @@ try { blockStart();
       scope: AGENT_NEWEST.scope, machine: AGENT_NEWEST.machine,
       current: { present: true, text: 'x' }, machines: [] }) }));
     await r.loadScope(AGENT_NEWEST.scope, AGENT_NEWEST.machine, 1, { deliberate: false });
-    ok('the default open REQUESTS the machine it ranked',
+    ok('the default open REQUESTS the computer it ranked',
       r.calls.urls.some((u) => /machine=box-7/.test(u)), JSON.stringify(r.calls.urls));
-    eq('...and records NO machine choice', st.machine, null);
+    eq('...and records NO computer choice', st.machine, null);
     await r.loadScope(AGENT_NEWEST.scope, AGENT_NEWEST.machine, 1);
     eq('CONTROL: the same call WITHOUT the flag records one, which is what a row '
-      + 'press and the machine picker mean', st.machine, AGENT_NEWEST.machine);
+      + 'press and the computer picker mean', st.machine, AGENT_NEWEST.machine);
   }
 
   // ── 2 · THE PAINT, and the defect measured beside it ────────────────────
@@ -7318,7 +7318,7 @@ try { blockStart();
 
     eq('A PRESS IS A CHOICE: the pressed work-stream becomes the selection',
       st.scope, PRESSED.scope);
-    eq('...and its machine with it, because the pair is what was pressed',
+    eq('...and its computer with it, because the pair is what was pressed',
       st.machine, PRESSED.machine);
     ok('...and the pair was read from the store by name',
       urls.some((u) => /scope=ws-2&machine=box-2/.test(u)), JSON.stringify(urls));
@@ -7342,7 +7342,7 @@ try { blockStart();
     ok('...and adopted it', st.projectRead.scopes.length === 8);
     eq('A POLL DOES NOT SNAP BACK TO THE DEFAULT PAIR — the scope stays where the '
       + 'press put it', st.scope, PRESSED.scope);
-    eq('...and so does the machine', st.machine, PRESSED.machine);
+    eq('...and so does the computer', st.machine, PRESSED.machine);
     ok('...and the document is not swapped under the reader (v3.17.3)',
       st.detail === detailBefore);
   }
@@ -7529,21 +7529,21 @@ try { blockStart();
   const foreignOlder = { scope: 'main', machine: 'theirs', writtenAgeSeconds: 9000, writtenAt: at(9000) };
   const here = { machine: 'mine', machineIsThisMachine: true };
 
-  eq('a foreign machine that saved LATER is named',
+  eq('a foreign computer that saved LATER is named',
     (N([local, foreignNewer], here) || {}).machine, 'theirs');
-  eq('a foreign machine that saved EARLIER is not', N([local, foreignOlder], here), null);
+  eq('a foreign computer that saved EARLIER is not', N([local, foreignOlder], here), null);
   eq('a tie is not news', N([local, { ...local, machine: 'theirs' }], here), null);
-  eq('with no foreign machine at all there is nothing to say', N([local], here), null);
+  eq('with no foreign computer at all there is nothing to say', N([local], here), null);
   eq('with no LOCAL row there is no "after this one" to measure against',
     N([foreignNewer], here), null);
 
   // THE TWO CLAUSES THAT ARE ABOUT TRUTHFULNESS RATHER THAN ARITHMETIC.
-  eq('without positive evidence of WHICH machine is this one, nothing is claimed',
+  eq('without positive evidence of WHICH computer is this one, nothing is claimed',
     N([local, foreignNewer], { machine: 'mine' }), null);
   eq('...and an explicit false is not evidence either', N([local, foreignNewer],
     { machine: 'mine', machineIsThisMachine: false }), null);
   eq('FILESYSTEM ages are excluded — on a synced folder that is the time of the '
-    + 'PULL, so comparing one machine\'s pull against another\'s save would '
+    + 'PULL, so comparing one computer\'s pull against another\'s save would '
     + 'manufacture this notice out of sync traffic',
     N([{ scope: 'main', machine: 'mine', ageSeconds: 600 },
       { scope: 'main', machine: 'theirs', ageSeconds: 60 }], here), null);
@@ -7554,11 +7554,11 @@ try { blockStart();
   const reaches = makeRenderers({ activeDomain: 'a', activeProject: 'b', projects: [] })
     .renderSaveStatus({ scopes: [local, foreignNewer], brief: { present: false } },
       { ...here, scope: 'main', current: { present: true, writtenAgeSeconds: 600, writtenAt: at(600) } });
-  ok('the reading reaches the Status block, naming the machine and the work-stream',
+  ok('the reading reaches the Status block, naming the computer and the work-stream',
     /theirs[\s\S]*?saved after this computer/.test(reaches) && /side|main/.test(reaches),
     reaches.slice(0, 600));
   ok('...and says what to do about it, which is the whole point of naming it',
-    /Pull before you continue/.test(reaches));
+    /Get updates before you continue/.test(reaches));
 } catch (e) { blockCrashed(e); }
 
 // ── 18h · THE HEADER'S PANEL RUNS THE COLUMN ────────────────────────────
@@ -8078,7 +8078,7 @@ try { blockStart();
         totals: { sessions: 0, sessionsRead: 0, sessionsSaved: 0, sessionsReadNotSaved: 0,
           legacyLines: 0, selfTestLines: 0 },
         sessions: [], noSessionsButSaves: true,
-        note: 'Saves in this window arrived through a bridge that logged no sessions — '
+        note: 'Saves in this window arrived through an MCP server that logged no sessions — '
           + 'restart the app that launched it (usually Claude Desktop)', ...over } },
     }).renderCaptureMeter();
     ok('with NO usage log, the bridge alarm is withheld — a remedy for a bridge '
@@ -8112,11 +8112,11 @@ try { blockStart();
     && !/id="mem-fnd-door-github"[^>]*aria-disabled/.test(kept) && !/one source/.test(kept),
     (kept.match(/id="mem-fnd-door-github"[^>]*>/) || [''])[0]);
   ok('...and so does the local door', /id="mem-fnd-door-local" data-fnd-door="local"/.test(kept));
-  ok('the GitHub door reaches a mirror\'s block, enabled',
+  ok('the GitHub door reaches a read-only copy\'s block, enabled',
     /id="mem-fnd-door-github" data-fnd-door="github"/.test(populated), populated.slice(0, 600));
   ok('neither the old project-level Refresh nor "Mirror from GitHub instead" survives as a head control',
     !/id="mem-fnd-refresh"|id="mem-fnd-mirror"|id="mem-fnd-addrepo"|id="mem-fnd-refresh-blocked"/.test(populated));
-  ok('a mirror gets the SOURCES STRIP under the head row, one line per group, with its own Refresh',
+  ok('a read-only copy gets the SOURCES STRIP under the head row, one line per group, with its own Refresh',
     /id="mem-fnd-sources"/.test(populated) && /data-fnd-refresh="s1"/.test(populated)
     && populated.indexOf('id="mem-fnd-sources"') > populated.indexOf('mem-fnd-head-controls')
     && populated.indexOf('id="mem-fnd-sources"') < populated.indexOf('data-mem-fold="foundations"'),
@@ -8156,12 +8156,12 @@ try { blockStart();
     ok('inside a git checkout Keep in sync is the chosen default, and the note says why',
       /value="mirror" data-fadd-mode="mirror" checked/.test(g) && /inside a git checkout/.test(g),
       (g.match(/id="fadd-note">[^<]*/) || [''])[0]);
-    ok('...and the primary reads "Mirror N documents"', /id="fadd-go">Mirror 1 document</.test(g));
+    ok('...and the primary reads "Mirror N documents"', /id="fadd-go">Your copy 1 document</.test(g));
     const c = adding([fndDoc()], { mode: 'copy', root: '/r', listedRoot: '/r',
       candidates: [{ path: 'a.md', bytes: 10 }], picks: { 'a.md': true } });
     ok('...while Copy once reads "Copy N documents"', /id="fadd-go">Copy 1 document</.test(c));
   }
-  ok('CONTROL: and a mirror with nothing in it still says so',
+  ok('CONTROL: and a read-only copy with nothing in it still says so',
     /Nothing mirrored yet/.test(block([], {})), (block([], {}).match(/class="tx-desc">[^<]*/) || [''])[0]);
 
   // ── (4) THE GITHUB PANEL ADDS; "already added" AND "lands as" ARE THE SERVER'S
@@ -8182,7 +8182,7 @@ try { blockStart();
         { path: 'guide/architecture.md', bytes: 20, suggestedSlug: 'architecture.md',
           alreadyAdded: false, alreadyAs: null, landsAs: 'architecture-r.md' }],
       picks: { 'docs/new.md': true } });
-    ok('...after one, it counts what it will mirror', /id="fadd-go">Mirror 1 document</.test(listed),
+    ok('...after one, it counts what it will read-only copy', /id="fadd-go">Your copy 1 document</.test(listed),
       (listed.match(/id="fadd-go"[\s\S]{0,80}/) || [''])[0]);
     ok('...the row the SERVER marks alreadyAdded is ticked and disabled, never tickable',
       /data-fadd-row="docs\/architecture\.md"[^>]*>[\s\S]{0,120}checked disabled/.test(listed)
@@ -8265,7 +8265,7 @@ try { blockStart();
     (tbl.match(/class="visually-hidden">[^<]*/g) || []).join(' | '));
   ok('...and no "project budget" is named anywhere in the table or its row',
     !/project budget/.test(table), table.slice(0, 400));
-  ok('...nor an unfolded over-budget sentence for the stored total when nothing is read first',
+  ok('...nor an unfolded over-budget sentence for the stored total when nothing is Always read',
     /id="mem-fnd-budget" hidden>/.test(table), (/id="mem-fnd-budget"[^>]*>/.exec(table) || ['absent'])[0]);
 
   // ── (2) THE KNOWLEDGE MONITOR, AGAINST THAT DOMAIN'S OWN pageCount ──
@@ -8293,8 +8293,8 @@ try { blockStart();
     + 'every row would read as a reading rather than as a definition',
   !/cur-mon-key">pages<\/span><span class="cur-mon-value"><span class="cur-depth"/.test(kn),
   (kn.match(/cur-mon-key">pages[\s\S]{0,160}/) || [''])[0]);
-  ok('`last ingest` carries none either — that is a TIME, and the dot owns time',
-    !/cur-mon-key">last ingest<\/span><span class="cur-mon-value"><span class="cur-depth"/.test(kn),
+  ok('`last added` carries none either — that is a TIME, and the dot owns time',
+    !/cur-mon-key">last added<\/span><span class="cur-mon-value"><span class="cur-depth"/.test(kn),
     (kn.match(/cur-mon-key">last ingest[\s\S]{0,200}/) || [''])[0]);
   ok('...and NOTHING in this view tones a knowledge bar — these are categories '
     + 'within one domain, so nothing here is an over-run',
@@ -8339,7 +8339,7 @@ try { blockStart();
     F.foundationsSummaryMeta(F.foundationsFacts(fndRead(fndPayload(docs, over))));
 
   // FOUR CLAUSES: count, size, ownership, state.
-  eq('a mirror reads count, size, ownership and state, in that order',
+  eq('a read-only copy reads count, size, ownership and state, in that order',
     meta([fndDoc({ bytes: 4096 }), fndDoc({ slug: 'b.md', bytes: 8192, freshness: 'stale' })]),
     '2 documents · 12 KB · mirrored · 1 stale');
   eq('...and a curator-owned project says `kept here` in the same slot',
@@ -8356,7 +8356,7 @@ try { blockStart();
   // differently.
   eq('no manifest at all', meta([], { present: false, ownership: null }),
     'not set up · choose how documents arrive');
-  eq('a mirror with nothing copied', meta([], { ownership: 'repo' }),
+  eq('a read-only copy with nothing copied', meta([], { ownership: 'repo' }),
     'mirrored · no documents copied yet');
   eq('a project kept here with nothing written', meta([], { ownership: 'curator' }),
     'kept here · no documents yet');
@@ -8396,13 +8396,13 @@ try { blockStart();
   // never un-extendable — and the doors now say it for every project.
   {
     const h = block([fndDoc({ freshness: 'fresh' }), fndDoc({ slug: 'b.md', freshness: 'stale' })]);
-    ok('a populated, reachable mirror has its source line with a Refresh', /data-fnd-refresh="s1"/.test(h));
+    ok('a populated, reachable read-only copy has its source line with a Refresh', /data-fnd-refresh="s1"/.test(h));
     ok('...AND both doors, at the same time',
       /data-fnd-door="local"/.test(h) && /data-fnd-door="github"/.test(h));
   }
   {
     const h = block([], { ownership: 'repo' });
-    ok('a mirror with NOTHING copied still shows its declared source',
+    ok('a read-only copy with NOTHING copied still shows its declared source',
       /id="mem-fnd-sources"/.test(h) && /0 documents/.test(h), h.slice(0, 900));
     ok('...and both doors', /data-fnd-door="local"/.test(h) && /data-fnd-door="github"/.test(h));
   }
@@ -8430,10 +8430,10 @@ try { blockStart();
   {
     const h = makeRenderers({ activeDomain: 'acme', activeProject: 'lumina', openFolds: {},
       detail: { readonly: true } }).renderFoundations(fndRead(fndPayload([fndDoc({ freshness: 'fresh' })])));
-    ok('a read-only Shared Brain mirror gets no strip and no Write',
+    ok('a read-only Shared Brain read-only copy gets no strip and no Write',
       !/id="mem-fnd-sources"/.test(h) && !/id="mem-fnd-add"/.test(h));
     ok('...its doors are aria-disabled with the reason', /mem-fnd-door-github"[^>]*aria-disabled="true"/.test(h));
-    ok('...and it carries the mirror reason', /read-only mirror/.test(h));
+    ok('...and it carries the read-only copy reason', /read-only read-only copy/.test(h));
   }
   // ── A REFRESH IN FLIGHT names its own line ───────────────────────────
   {
@@ -8770,16 +8770,16 @@ try { blockStart();
     const ro = makeRenderers({ activeDomain: 'acme', activeProject: 'lumina',
       openFolds: {}, fnd: null, detail: { readonly: true } })
       .renderFoundations(fndRead(fndPayload([], { present: false, ownership: null })));
-    ok('a read-only mirror is offered NO ownership choice',
+    ok('a read-only read-only copy is offered NO ownership choice',
       !ro.includes('data-fnd-own=') && !ro.includes('id="mem-fnd-init-go"'), ro.slice(0, 500));
-    ok('...and is told why, unfolded', /read-only mirror/.test(ro) && !ro.includes('<details'), ro.slice(0, 400));
+    ok('...and is told why, unfolded', /read-only read-only copy/.test(ro) && !ro.includes('<details'), ro.slice(0, 400));
     ok('...and is NOT pointed at the create form either — it cannot create one here',
       !ro.includes('id="mem-fnd-to-domains"'), ro.slice(0, 500));
     // AND ON A POPULATED read-only mirror: the table, and nothing that writes.
     const roFull = makeRenderers({ activeDomain: 'acme', activeProject: 'lumina',
       openFolds: { foundations: true }, fnd: null, read: { readonly: true } })
       .renderFoundations({ ...fndRead(fndPayload([fndDoc()])), readonly: true });
-    ok('a populated read-only mirror still shows its documents',
+    ok('a populated read-only read-only copy still shows its documents',
       roFull.includes('fnd-table'), roFull.slice(0, 300));
     ok('...and offers neither Refresh nor Add nor the drafting ask',
       !roFull.includes('id="mem-fnd-refresh"') && !roFull.includes('id="mem-fnd-addrepo"')
@@ -9085,7 +9085,7 @@ try { blockStart();
         && /The original, <span class="fnd-src-path">docs\/architecture\.md<\/span> in the folder <b>repo<\/b>, is not touched\./.test(mirrored),
         mirrored.slice(-900));
       ok('...and that a refresh will NOT bring it back', /A refresh will <b>not<\/b> bring it back/.test(mirrored));
-      ok('...and does NOT say it cannot be undone, which would be false on a mirror',
+      ok('...and does NOT say it cannot be undone, which would be false on a read-only copy',
         !/cannot be undone/.test(mirrored.slice(mirrored.indexOf('Delete <b>'))),
         mirrored.slice(-900));
       ok('...its primary is "Delete copy"', /id="mem-fnd-stop-go">Delete copy</.test(mirrored));
@@ -9238,7 +9238,7 @@ try { blockStart();
 
   // ── (2) A GITHUB MIRROR, NO FOLDER RECORDED ────────────────────────────
   const gh = F.renderFoundations(fndRead(fndPayload(unreach, GH)));
-  ok('a GitHub mirror NEVER says "not on this computer" — no folder was its source',
+  ok('a GitHub read-only copy NEVER says "not on this computer" — no folder was its source',
     !/not on this computer/.test(gh) && !/source not here/.test(gh), gh.slice(0, 400));
   ok('...its rows say what is true: GitHub, not checked',
     (gh.match(/>GitHub · not checked</g) || []).length === 2);
@@ -9278,7 +9278,7 @@ try { blockStart();
   const doc = { slug: 'architecture.md', title: 'Architecture', text: 'x', updatedAt: '2026-09-17T09:00:00.000Z',
     source: { kind: 'repo', path: 'docs/architecture.md' }, freshness: 'unreachable' };
   const rGh = F.foundationReaderContent(doc, 'lumina', { label: 'talirezun/the-curator' });
-  ok('the reader of a GitHub mirror says GitHub, never "not on this computer"',
+  ok('the reader of a GitHub read-only copy says GitHub, never "not on this computer"',
     /Mirrored from GitHub \(talirezun\/the-curator\)/.test(rGh.bodyHtml)
     && !/not on this computer/.test(rGh.bodyHtml + rGh.tags.join('|')), rGh.tags.join('|'));
   ok('...and its read-only note points at the repository', /GitHub/.test(rGh.readonlyNote));
@@ -9290,7 +9290,7 @@ try { blockStart();
   const rKept = F.foundationReaderContent({ ...doc, source: { kind: 'curator' }, freshness: 'n/a',
     ownership: 'mixed' }, 'lumina', null);
   ok('a kept document in a MIXED project reads as kept, never mirrored',
-    /Edit this in the Documents table/.test(rKept.readonlyNote) && !/mirrored/.test(rKept.tags.join('|')),
+    /Edit this in the Foundations table/.test(rKept.readonlyNote) && !/mirrored/.test(rKept.tags.join('|')),
     rKept.readonlyNote + ' | ' + rKept.tags.join('|'));
 } catch (e) { blockCrashed(e); }
 
@@ -9702,15 +9702,15 @@ try { blockStart();
     + 'there is no sixth — the third of the three report treatments this '
     + 'screen carried, now the one instrument',
   [...full.matchAll(/<span class="cur-mon-key">([^<]*)<\/span>/g)].map((m) => m[1]).join(','),
-  'pages,entities,concepts,summaries,last ingest', full.slice(0, 900));
+  'pages,entities,concepts,summaries,last added', full.slice(0, 900));
   ok('...with the counts they were given', /3,445/.test(full) && /2,780/.test(full), full.slice(0, 900));
   ok('the verb comes from the log, never from the view\'s name',
-    /Ingested · The Footprint/.test(full), full.slice(0, 1200));
+    /Added · The Footprint/.test(full), full.slice(0, 1200));
   ok('...and a kind the log did not carry renders the NEUTRAL verb rather than a '
     + 'guessed one', /Last write/.test(K({ acme: { error: null, data: { pageCount: 1,
     pageCounts: {}, lastIngestDate: '2026-09-16', lastIngestKind: null } } })));
   ok('...and no date at all says so rather than showing a zero',
-    /nothing ingested yet/.test(K({ acme: { error: null, data: { pageCount: 1, pageCounts: {},
+    /nothing added yet/.test(K({ acme: { error: null, data: { pageCount: 1, pageCounts: {},
       lastIngestDate: null, lastIngestKind: null } } })));
   ok('and neither door is the primary — neither completes a step',
     !/btn-primary/.test(full) && (full.match(/btn-secondary btn-xs/g) || []).length === 2, full.slice(-500));
@@ -9962,7 +9962,7 @@ try { blockStart();
       await refusal(400, { reason: 'unknown_domain', error: P, domains: ['ghost'] })));
   ok('an invalid name says so', /not a usable domain name/.test(
     await refusal(400, { reason: 'invalid_domain', error: P })));
-  ok('a Shared Brain MIRROR says why it cannot be changed here', /read-only Shared Brain mirror/.test(
+  ok('a Shared Brain MIRROR says why it cannot be changed here', /read-only Shared Brain read-only copy/.test(
     await refusal(403, { reason: 'readonly', error: P })));
   ok('a vanished project says so', /no longer exists/.test(
     await refusal(404, { reason: 'project_not_found', error: P })));
@@ -10347,8 +10347,8 @@ try { blockStart();
     projectRead: fndRead(fndPayload([fndDoc()])),
   };
   const page = makeRenderers(st).renderProject();
-  ok('step ① is titled Documents',
-    /<h2 class="settings-job-title">Documents<\/h2>/.test(page), page.slice(0, 400));
+  ok('step ① is titled Foundations',
+    /<h2 class="settings-job-title">Foundations<\/h2>/.test(page), page.slice(0, 400));
   ok('...and the strip\'s cell ① carries the same word, so the reading and the '
     + 'step it summarises cannot be read as two things',
   /cur-eyebrow">DOCUMENTS</.test(page), page.slice(0, 600));
@@ -10359,14 +10359,14 @@ try { blockStart();
   const outside = outsidePanels(page);
   // v3.71.0: the ⓘ DEFINES the noun in plain words (the Documents explainer's
   // lead); "canonical document" and its long definition are the guide's.
-  ok('"Documents" is still DEFINED, behind the mark — in the explainer\'s lead',
-    panels.includes('<b>Documents</b> are the files your agents read word for word'), panels.slice(0, 200));
+  ok('"Foundations" is still DEFINED, behind the mark — in the explainer\'s lead',
+    panels.includes('<b>Foundations</b> are the files your agents read word for word'), panels.slice(0, 200));
   ok('...and appears NOWHERE outside a panel — not as a heading, not as a label, '
-    + 'not in a lede', !/canonical document/i.test(outside),
+    + 'not in a lede', !/foundation/i.test(outside),
   (outside.match(/.{0,60}canonical document.{0,60}/i) || [''])[0]);
   // And the skeleton says it too, or the chrome moves between the two paints.
   ok('the skeleton titles step ① the same way',
-    /<h2 class="settings-job-title">Documents<\/h2>/.test(makeRenderers(st).renderProjectSkeleton()));
+    /<h2 class="settings-job-title">Foundations<\/h2>/.test(makeRenderers(st).renderProjectSkeleton()));
 
   // ══ THE VOCABULARY CENSUS (v3.65.1, D1) ═══════════════════════════════
   //
@@ -10488,7 +10488,7 @@ try { blockStart();
     // prove that every surface it bans a word FROM was actually painted. Each
     // of the five renamed rows is named, positively, by its new word.
     for (const [what, word] of [
-      ['step ①', 'Documents'], ['step ②', 'Memory'], ['step ③', 'Knowledge'],
+      ['step ①', 'Foundations'], ['step ②', 'Memory'], ['step ③', 'Knowledge'],
       ['the handoffs row', 'Handoffs'], ['the journal row', 'Journal'],
       ['the capture row', 'Agent connections'],
       ['the picker', '+ Add a domain'], ['the picker\'s accessible name', 'Add a domain this'],
@@ -10570,7 +10570,7 @@ try { blockStart();
     pageCount: 3445, pageCounts: {}, lastIngestDate: null } } }) })
     .renderLayerStrip({ scopes: [], knowledgeDomains: ['acme'] });
   ok('...and a wiki with pages but nothing ingested says THAT rather than a zero age',
-    /3,445 pages<\/div><div class="cur-ov-sub">nothing ingested yet/.test(known)
+    /3,445 pages<\/div><div class="cur-ov-sub">nothing added yet/.test(known)
     && /fresh-unknown/.test(known), known);
   // ── THE CARD SUMS THE CHOSEN SET ────────────────────────────────────
   const twoWikis = F({ knowledge: kmapOf({
@@ -10952,7 +10952,7 @@ try { blockStart();
   const sigOf = (s) => makeRevalidator(s, () => {}).screenSignature();
   const fresh = sigOf(mk({ freshness: 'fresh' }));
   ok('a document going STALE repaints, although no clock and no byte on this '
-    + 'machine has moved', sigOf(mk({ freshness: 'stale' })) !== fresh);
+    + 'computer has moved', sigOf(mk({ freshness: 'stale' })) !== fresh);
   ok('...and so does a source becoming unreachable',
     sigOf(mk({ freshness: 'unreachable' })) !== fresh);
   ok('...and a re-copy that changes the size', sigOf(mk({ bytes: 999 })) !== fresh);
@@ -11466,7 +11466,7 @@ try { blockStart();
   const ssLayers = (t, mcp) => {
     const rf = (t.readFirst && t.readFirst.bytes) || 0;
     const other = (t.otherText && t.otherText.bytes) || 0;
-    const fixed = [['brief', 'standing brief', t.brief.bytes], ['handoff', 'latest handoff', t.handoff.bytes],
+    const fixed = [['brief', 'brief', t.brief.bytes], ['handoff', 'latest handoff', t.handoff.bytes],
       ['journal', 'journal', t.journal.bytes], ['index', 'document list', t.index.bytes]];
     const framing = mcp - fixed.reduce((a, x) => a + x[2], 0) - rf - other;
     return [{ key: 'framing', label: 'framing', bytes: framing, tokens: Math.round(framing / 4) }]
@@ -11595,9 +11595,9 @@ try { blockStart();
     // THE MONITOR: the meter's text twin, tokens first.
     const keys = [...html.matchAll(/<span class="cur-mon-key">([^<]*)<\/span>/g)].map((m) => m[1]);
     eq('the monitor reads every layer, then the window it lands in, then what stays outside',
-      keys.join('|'), 'standing brief|latest handoff|journal|document list|read first|'
+      keys.join('|'), 'brief|latest handoff|journal|document list|read first|'
         + 'other document text|framing|session start|your harness’s share|free at start|left out, by name|domain pages|'
-        + 'MCP get_project_context|session-start hook|Chat');
+        + 'MCP get_project_context|session-start hook|Ask');
     ok('the brief is TOKENS first, bytes as the hint, its bar against the 32 KB brief budget, NAMED',
       /standing brief<\/span><span class="cur-mon-value">[\s\S]*?cur-depth-value">≈0\.2k<\/span><span class="visually-hidden"> 796 bytes of the 32 KB brief budget/.test(html)
       && /796 bytes · of the ≈8\.2k brief budget/.test(html), html);
@@ -11678,7 +11678,7 @@ try { blockStart();
     // A READ-ONLY MIRROR
     const ro = makeRenderers(withSS(ssData(), { detail: { readonly: true } }))
       .renderSessionStart(st.projectRead);
-    ok('a read-only mirror shows the budget as a reading, with no budget picker and no "Set" action',
+    ok('a read-only read-only copy shows the budget as a reading, with no budget picker and no "Set" action',
       !/id="mem-budget-lb"/.test(ro) && !/mem-ss-set-budget/.test(ro)
       && /mem-ss-budget-fixed">Default</.test(ro));
     const failed = makeRenderers(baseSt({ sessionStart: { domain: 'acme', project: 'lumina', sig: 'x',
@@ -11709,7 +11709,7 @@ try { blockStart();
       && /id="mem-ss-choose">Choose read-first documents<\/button>/.test(same[0]), same ? same[0] : html.slice(0, 1500));
     ok('...unfolded, before the first chevron', html.indexOf('id="mem-ss-same"') < html.indexOf('<details'));
     ok('...and the meter\'s dashed room is EMPTY and says so, against the owner\'s 51.2k budget',
-      /reading budget ≈51\.2k — unused: nothing is read first/.test(html));
+      /reading budget ≈51\.2k — unused: nothing is Always read/.test(html));
     ok('...a stored non-preset budget reads "Custom ≈51.2k, nearest Large" and selects no preset',
       (budgetStub(html) || {}).value === null
       && /^Reading budget: Custom ≈51\.2k, nearest Large$/.test((budgetStub(html) || {}).label || ''),
@@ -11719,7 +11719,7 @@ try { blockStart();
     ok('...and a project with NO documents gets no such line — there is nothing to choose',
       !/mem-ss-same/.test(bare));
     const ro = makeRenderers(withSS(data, { projectRead: read, detail: { readonly: true } })).renderSessionStart(read);
-    ok('...a read-only mirror gets the sentence without the door', /mem-ss-same/.test(ro) && !/mem-ss-choose/.test(ro));
+    ok('...a read-only read-only copy gets the sentence without the door', /mem-ss-same/.test(ro) && !/mem-ss-choose/.test(ro));
   }
   {
     // PLANNED, and INDEX ONLY with documents marked read first (§1.9).
@@ -11733,15 +11733,15 @@ try { blockStart();
         readFirst: { bytes: 0, count: 2, budgetBytes: 0, exceeded: true },
         onRequest: { bytes: 24690, count: 2 } } });
     const html = makeRenderers(withSS(data, { projectRead: read })).renderSessionStart(read);
-    ok('Index only with two read-first documents says so, in the contract\'s words',
-      /2 documents are marked read first, but the reading budget is Index only, so agents are handed none of their text\. They are listed and fetched by name\./.test(html), html.slice(0, 900));
+    ok('Nothing read at the start with two read-first documents says so, in the contract\'s words',
+      /2 documents are marked read first, but the reading budget is Nothing read at the start, so agents are handed none of their text\. They are listed and fetched by name\./.test(html), html.slice(0, 900));
     ok('...and a PLANNED project gets no cost line — the plan is the answer to it',
       !/mem-ss-cost/.test(html));
     ok('...its read-first line names the Index-only budget rather than a bar against zero',
-      /read first<\/span><span class="cur-mon-value">0<\/span><span class="cur-mon-sub">2 documents · 0 KB · the reading budget is Index only/.test(html), html);
+      /read first<\/span><span class="cur-mon-value">0<\/span><span class="cur-mon-sub">2 documents · 0 KB · the reading budget is Nothing read at the start/.test(html), html);
     ok('...and the on-request tier names what stays one request away, outside the window',
       /on request<\/span><span class="cur-mon-value">2 documents · ≈6\.2k<\/span><span class="cur-mon-sub">listed; outside the window until opened/.test(html));
-    eq('...and the picker reads Index only', (budgetStub(html) || {}).value, 'index-only');
+    eq('...and the picker reads Nothing read at the start', (budgetStub(html) || {}).value, 'index-only');
   }
   {
     // PLANNED and OVER the read-first budget.
@@ -11774,13 +11774,13 @@ try { blockStart();
       const lean = makeRenderers(withSS(ssData({ budget: { bytes: 32768, tokens: 8192, source: 'owner',
         defaulted: false, ownerBytes: 32768, preset: 'lean', custom: false, nearest: null, cap: 819200,
         capTokens: 204800, replyCapBytes: 307200 } }))).renderSessionStart(read);
-      ok('F7: on Lean, Chat reads ≤ 32,768 characters — the owner\'s budget, smaller than the ceiling',
+      ok('F7: on Lean, Ask reads ≤ 32,768 characters — the owner\'s budget, smaller than the ceiling',
         /cur-mon-key">Chat<\/span><span class="cur-mon-value">≤ 32,768 characters</.test(lean)
         && /Chat \(≤ 32,768 characters\)/.test(lean) && !/≤ 40,000/.test(lean), lean.slice(0, 300));
       const io = makeRenderers(withSS(ssData({ budget: { bytes: 0, tokens: 0, source: 'owner',
         defaulted: false, ownerBytes: 0, preset: 'index-only', custom: false, nearest: null, cap: 819200,
         capTokens: 204800, replyCapBytes: 307200 } }))).renderSessionStart(read);
-      ok('F7: on Index only, Chat is handed no document text, and says so',
+      ok('F7: on Nothing read at the start, Ask is handed no document text, and says so',
         /cur-mon-key">Chat<\/span><span class="cur-mon-value">no document text \(Index only\)</.test(io), io.slice(0, 300));
       ok('F7: CONTROL — a budget over the ceiling (Standard, 64 KB) reads the ceiling, 40,000',
         /cur-mon-key">Chat<\/span><span class="cur-mon-value">≤ 40,000 characters</.test(html));
@@ -11873,7 +11873,7 @@ try { blockStart();
       /mem-fnd-head-controls">[\s\S]*id="mem-plan-open" aria-expanded="false"[^>]*>Suggest a reading plan<\/button>/.test(plain)
       && !/id="mem-plan-panel"/.test(plain), plain.slice(0, 900));
     const rs = makeRenderers(baseSt({ detail: { readonly: true } })).renderFoundations(baseSt().projectRead);
-    ok('...never on a read-only mirror, where a proposal could not be applied', !/mem-plan-open/.test(rs));
+    ok('...never on a read-only read-only copy, where a proposal could not be applied', !/mem-plan-open/.test(rs));
     const none = makeRenderers(baseSt()).renderFoundations(fndRead(fndPayload([])));
     ok('...nor on a project with no documents to plan', !/mem-plan-open/.test(none));
   }
@@ -11900,7 +11900,7 @@ try { blockStart();
     ok('NO KEY: the AI button is DISABLED — never hidden — and described by the no-key line',
       /id="mem-plan-ai" disabled aria-disabled="true" aria-describedby="mem-plan-runs">✨ Suggest with AI/.test(nk), nk.slice(0, 2500));
     ok('...the line and its door to Providers & keys',
-      /Needs an AI provider key/.test(nk) && /data-ai-run-door="keys">Add one in AI model &amp; keys/.test(nk));
+      /Needs an API key/.test(nk) && /data-ai-run-door="keys">Add one in AI model &amp; keys/.test(nk));
     ok('...and the FREE arm still works', /id="mem-plan-free">Suggest \(free\)/.test(nk));
     const wait = makeRenderers(planSt({})).renderFoundations(planSt({}).projectRead);
     ok('before the estimate lands the AI arm waits — a run is never offered without its cost',
@@ -11996,7 +11996,7 @@ try { blockStart();
     ok('...a differing row carries a TICK, ticked, the proposed state and its one-line reason',
       /data-plan-tick="architecture\.md" checked aria-label="Apply the suggestion for Architecture: read first"><span class="fnd-suggest-word fnd-suggest-change">read first<\/span><\/label><span class="fnd-suggest-why">architecture, fits the budget<\/span>/.test(html), html);
     ok('...a row the plan leaves alone carries no tick and says "as now"',
-      /<span class="fnd-suggest-word">on request · as now<\/span>/.test(html)
+      /<span class="fnd-suggest-word">When needed · as now<\/span>/.test(html)
       && !/data-plan-tick="roadmap\.md"/.test(html));
     ok('the head row swaps the Suggest control for Apply suggestion · Dismiss',
       /id="mem-plan-apply">Apply suggestion<\/button><button type="button" class="btn btn-ghost btn-xs" id="mem-plan-dismiss">Dismiss<\/button>/.test(html)
@@ -12025,7 +12025,7 @@ try { blockStart();
     ok('④ reads the pending proposal as an `if applied` line, measured by the store',
       /if applied<\/span><span class="cur-mon-value">[\s\S]*?≈15\.6k · 7\.8%[\s\S]*?Standard ≈16\.4k reading budget, with the suggestion/.test(ss), ss.slice(-2500));
     ok('...and the METER draws that proposal as a preview, naming it — nothing is applied yet',
-      /class="bk-preview">preview</.test(ss) && /Previewing the suggested reading plan — apply it under Documents\./.test(ss));
+      /class="bk-preview">preview</.test(ss) && /Previewing the suggested reading plan — apply it under Foundations\./.test(ss));
     const stale = { ...withPrev, sessionPreview: { ...withPrev.sessionPreview, key: '{"plan":{}}' } };
     ok('...and never a preview measured for a DIFFERENT set of ticks',
       !/if applied/.test(makeRenderers(stale).renderSessionStart(stale.projectRead)));
@@ -12060,7 +12060,7 @@ try { blockStart();
         ['the untouched project (the cost line)', withSS(ssData())],
         ['a pending suggestion (if applied)', withPrev],
         ['over the reading budget', withSS(overData, { projectRead: overRead })],
-        ['a read-only mirror', withSS(ssData(), { detail: { readonly: true } })],
+        ['a read-only read-only copy', withSS(ssData(), { detail: { readonly: true } })],
         // v4.2.0 fix (audit M3): the arms whose warnings the first guard never
         // rendered — a failed budget save and a failed window save, the
         // monitor's cut-layer note, and a measurement that failed.
@@ -12096,7 +12096,7 @@ try { blockStart();
         ok('v4.2 ④ ' + name + ': the "if applied" figure Pro shows is in the compact monitor too',
           !ifa || simple.includes('if applied: ' + ifa[1]), ifa ? ifa[1] : 'none');
         const keys = [...((/id="mem-ss-monitor-compact"[\s\S]*$/.exec(simple) || [''])[0].matchAll(/<span class="cur-mon-key">([^<]*)<\/span>/g))].map((m) => m[1]);
-        eq('v4.2 ④ ' + name + ': Pro off, the monitor is FOUR lines', keys.join('|'), 'standing brief|latest handoff|read first|session start');
+        eq('v4.2 ④ ' + name + ': Pro off, the monitor is FOUR lines', keys.join('|'), 'brief|latest handoff|read first|session start');
         ok('v4.2 ④ ' + name + ': ...no full monitor and no reach fold on the page (they are in the reader)',
           !/id="mem-ss-monitor"/.test(simple) && !/data-mem-fold="receives"/.test(simple) && !/data-mem-fold="reach"/.test(simple)
           && /id="mem-ss-full">What an agent receives, in full ›<\/button>/.test(simple));
@@ -12339,7 +12339,7 @@ try { blockStart();
     const page = makeRenderers(withSS(ssData())).renderProject();
     const panel = (id) => { const p = panelSpans(page).find((x) => x.id === 'settings-block-info-' + id); return p ? p.body : ''; };
     const lead = (key) => '<p class="xp-lead">' + explainerHtml(key).split('<p class="xp-lead">')[1].split('</p>')[0] + '</p>';
-    ok('① opens on the Documents lead', panel('context-canonical').includes(lead('context.documents'))
+    ok('① opens on the Foundations lead', panel('context-canonical').includes(lead('context.documents'))
       && /word for word/.test(lead('context.documents')));
     ok('② opens on the Memory lead', panel('context-state').includes(lead('context.memory'))
       && /Each save replaces the last/.test(lead('context.memory')));
@@ -12826,7 +12826,7 @@ const NOT_EXECUTED = {
   bindAddDoors: 'addEventListener wiring on a live DOM; every rule it applies (commitBlockedReason, countLine, budgetWarning, alreadyAdded) is EXECUTED in test-foundations-add.js and the browser pass ticked, selected all and committed',
   loadFoundationDraft: 'async orchestration over the `?raw=1` read; EXECUTED in test-next-foundations-editor.js, which asserts the RAW query, the byte-exact draft and that a second Edit press wins the race',
   saveFoundation: 'async orchestration over the PUT plus a re-read; EXECUTED in test-next-foundations-editor.js, which asserts the three fields, the stamp, the late-reply drop and that a failure keeps the draft',
-  stopMirroringFoundation: 'async orchestration over the SAME DELETE deleteFoundation uses, from the row control (v3.61.1); the request shape is asserted over EVERY DELETE call site in the fetch census above (one URL, one body, the slug as its own confirmation), the strip it drives is executed over five states, and the route arm it depends on — removal allowed on a mirror, PUT still refused — is driven end to end in test-next-memory-projects.js',
+  stopMirroringFoundation: 'async orchestration over the SAME DELETE deleteFoundation uses, from the row control (v3.61.1); the request shape is asserted over EVERY DELETE call site in the fetch census above (one URL, one body, the slug as its own confirmation), the strip it drives is executed over five states, and the route arm it depends on — removal allowed on a read-only copy, PUT still refused — is driven end to end in test-next-memory-projects.js',
   deleteFoundation: 'async orchestration over the DELETE; EXECUTED in test-next-foundations-editor.js, which asserts the slug travels as its own confirmation and that a refusal closes the strip rather than the editor',
   // ── v3.61.0's THREE ────────────────────────────────────────────────────
   requestProject: 'the one-shot handoff from the OTHER view (P1-10): a module variable set by views/domains.js and cleared on read here, so driving it needs both halves. EXECUTED in test-next-memory-switch.js, which sets it and then runs the arrival decision',
@@ -13233,7 +13233,7 @@ try { blockStart();
   ], { budgetBytes: 200 * KB, readFirstCount: 2, onRequestCount: 1, readFirstBytes: 140 * KB,
     readFirstBudgetBytes: 120 * KB, readFirstBudgetExceeded: true })));
   const m1 = monOf(flaggedOver);
-  ok('P1: the Documents row body OPENS with a monitor, above the table',
+  ok('P1: the Foundations row body OPENS with a monitor, above the table',
     m1.length > 0 && flaggedOver.indexOf('id="mem-fnd-monitor"') > flaggedOver.indexOf('mem-fold-body')
     && flaggedOver.indexOf('id="mem-fnd-monitor"') < flaggedOver.indexOf('<table class="fnd-table">'),
     flaggedOver.slice(0, 600));
@@ -13330,14 +13330,14 @@ try { blockStart();
     ], { budgetBytes: 200 * KB, readFirstCount: 1, onRequestCount: 1, readFirstBytes: 40 * KB,
       readFirstBudgetBytes: 0, readFirstBudgetExceeded: true });
     const iof = F.foundationsFacts(fndRead(io));
-    ok('F1: a sent budget of 0 is kept as 0 (Index only), never replaced by the 120 KB default',
+    ok('F1: a sent budget of 0 is kept as 0 (Nothing read at the start), never replaced by the 120 KB default',
       iof.readFirstBudgetBytes === 0 && iof.readFirstIndexOnly === true, JSON.stringify(iof));
-    ok('F1: ...and Index only is never "over" — the store\'s any-bytes flag is not an over-run there',
+    ok('F1: ...and Nothing read at the start is never "over" — the store\'s any-bytes flag is not an over-run there',
       iof.readFirstBudgetExceeded === false);
     const ioHtml = F.renderFoundations(fndRead(io));
     const ioRead = lineOf(monOf(ioHtml), 'read first');
-    ok('F1: the read-first line says Index only in words, with no bar and no danger',
-      /cur-mon-sub">Index only — no document text at start</.test(ioRead)
+    ok('F1: the read-first line says Nothing read at the start in words, with no bar and no danger',
+      /cur-mon-sub">Nothing read at the start — no document text at start</.test(ioRead)
       && !/cur-depth|danger/.test(ioRead), ioRead);
     ok('F1: ...and nowhere on step ① quotes the 120 KB default or an over-budget sentence',
       !/120 KB/.test(ioHtml) && !/reading budget\. Agents are handed/.test(ioHtml)

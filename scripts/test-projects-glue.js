@@ -168,7 +168,7 @@ section('§3 the drawer HEAD says what harnessState says (A3)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-disk reading never says a fresh Resumes');
+section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-disk reading never says a fresh Can continue');
 {
   const g = glue(payload('ready'), READ);
   const now = 10_000;
@@ -193,11 +193,11 @@ section('§4 audit M2 / G4 and m6 — cached first, quiet re-check; a kept-from-
   const d = payload('ready');
   const kept = glue(d, READ, { setup: { domain: 'early-computing', project: 'exhibit-site', data: d, loading: true, keptAt: iso(3 * 86400e3), since: Date.now() } });
   const picks = kept.api.prjNowModel(READ).picks;
-  ok(picks.length && !picks.some((p) => p.word === 'Resumes'), 'm6: a reading kept on disk, while the check runs, draws no "Resumes" (its ready picks say Checking…)', JSON.stringify(picks.map((p) => p.word)));
+  ok(picks.length && !picks.some((p) => p.word === 'Can continue'), 'm6: a reading kept on disk, while the check runs, draws no "Can continue" (its ready picks say Checking…)', JSON.stringify(picks.map((p) => p.word)));
   kept.api.renderProjectsPage();
   ok(/^as of /.test(kept.calls.page.asOf), 'm6: …and the header says how old it is ("as of ‹age›")', kept.calls.page.asOf);
   const fresh = glue(d, READ);
-  ok(fresh.api.prjNowModel(READ).picks.some((p) => p.word === 'Resumes'), 'control: a fresh reading says Resumes');
+  ok(fresh.api.prjNowModel(READ).picks.some((p) => p.word === 'Can continue'), 'control: a fresh reading says Can continue');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -286,7 +286,7 @@ section('§7 A6 — GET …/last refuses a bad name, an unknown domain, and answ
   const none = await get('work/fresh/last');
   ok(none.status === 200 && none.body && none.body.ok === false && none.body.reason === 'no-reading', 'a good pair with no reading: 200 {ok:false, reason:"no-reading"}', JSON.stringify(none));
   const R = await import('../src/brain/setup-readings.js');
-  await R.keepSetupReading('work', 'fresh', { ok: true, tools: [{ id: 'x', evidence: [{ heading: 'Instruction block', lines: ['added “MY SECRET LINE”'] }] }] });
+  await R.keepSetupReading('work', 'fresh', { ok: true, tools: [{ id: 'x', evidence: [{ heading: 'Agent instructions', lines: ['added “MY SECRET LINE”'] }] }] });
   const got = await get('work/fresh/last');
   ok(got.body && got.body.ok === true && got.body.reading.tools[0].id === 'x' && !JSON.stringify(got.body).includes('MY SECRET LINE'), 'a kept reading comes back WITHOUT its evidence lines (audit m4: no file text kept)', JSON.stringify(got.body).slice(0, 200));
   ok(await R.forgetSetupReading('work', 'fresh') === true && (await get('work/fresh/last')).body.reason === 'no-reading', 'forgetting a project’s reading (its delete) removes it');
@@ -348,7 +348,7 @@ section('§9 gate final #1 — a project that is not open: the sidebar counts it
       const k = PM.keptReadingNeeds(d, at);
       const home = HM.homeCards({ projects: [{ domain: 'early-computing', project: 'other', needs: k.state === 'none' ? null : k.reasons, resumes: false, keptAt: at }] }).agents.rows[0];
       const homeN = home.kind === 'needs-you' ? Number(/^(\d+)/.exec(home.word)[1]) : 0;
-      if (label === 'old' && (got !== 0 || /Resumes/.test(mark))) bad.push(name + ' old: the sidebar still marks ' + mark.slice(0, 80));
+      if (label === 'old' && (got !== 0 || /Can continue/.test(mark))) bad.push(name + ' old: the sidebar still marks ' + mark.slice(0, 80));
       if (label === 'fresh' && got !== homeN) bad.push(name + ' fresh: sidebar ' + got + ' vs Home ' + homeN);
     }
   }

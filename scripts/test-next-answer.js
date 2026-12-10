@@ -135,7 +135,7 @@ section('4. sourcesHtml — the ONE Sources list (Ask redesign: one-line kit tab
 {
   const { sources } = A.renderAnswer('[source: entities/a.md, concepts/b.md, summaries/c.md, misc/d.md]');
   const h = A.sourcesHtml(sources);
-  ok(h.includes('<strong class="answer-sources-name">Sources</strong> · 4 quoted'), 'the head counts the quoted pages: "Sources · 4 quoted"');
+  ok(h.includes('<strong class="answer-sources-name">Cited pages</strong> · 4 quoted'), 'the head counts the quoted pages: "Cited pages · 4 quoted"');
   ok(A.sourcesHtml([]) === '' && A.sourcesHtml(null) === '', 'no sources → no block at all');
   ok((h.match(/data-kit-row-open="src-\d+"/g) || []).length === 4 && /data-kit-table="answer-sources"/.test(h),
     'one kit table row per source, each opened by its first-cell button');
@@ -240,7 +240,7 @@ section('9. v3.76.0 (truth audit F9) — only a citation that resolves to a page
   ok(JSON.stringify(r.mentions) === JSON.stringify(['handoff state', 'CLAUDE.md rows v3.69.0, v3.68.1', 'catalogue']),
     '★ the rest are unverified mentions, in order — and the version list is ONE mention, not split on its comma: ' + JSON.stringify(r.mentions));
   const html = A.sourcesHtml(r.sources, r.mentions);
-  ok(/Sources<\/strong> · 2 quoted/.test(html), '★ the head counts PAGES only: "Sources · 2 quoted"');
+  ok(/Cited pages<\/strong> · 2 quoted/.test(html), '★ the head counts PAGES only: "Cited pages · 2 quoted"');
   ok(/3 unverified mentions — not a wiki page: /.test(html) && (html.match(/class="answer-mention"/g) || []).length === 3,
     '...and the mentions are listed apart, plain spans, never buttons');
   ok((html.match(/data-src-row=/g) || []).length === 2, '...only the pages are rows');
@@ -253,7 +253,7 @@ section('9. v3.76.0 (truth audit F9) — only a citation that resolves to a page
   const x = A.renderAnswer('[source: <b>x</b> & y]', { pages: [] });
   const xh = A.sourcesHtml(x.sources, x.mentions);
   ok(!/<b>/.test(xh) && !liveAttr(xh), 'a hostile mention is escaped and inert in the list');
-  ok(/Sources · no wiki page/.test(A.sourcesHtml([], ['catalogue']).replace(/<[^>]*>/g, '')), 'mentions but no page: the head says "no wiki page", not "0 pages"');
+  ok(/Cited pages · no wiki page/.test(A.sourcesHtml([], ['catalogue']).replace(/<[^>]*>/g, '')), 'mentions but no page: the head says "no wiki page", not "0 pages"');
   ok(A.sourcesHtml([], []) === '', 'neither: no block');
 
   // THE COMMA RULE, both ways, and the server's copy agrees with the renderer's.

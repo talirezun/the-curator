@@ -537,7 +537,7 @@ section('§6  The freshness dot — one decision, ONE ladder');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§7  The Ingest DESTINATION row, rendered');
+section('§7  The Add a source DESTINATION row, rendered');
 {
   const src = read('src/public/next/views/ingest.js');
   const NEED = ['renderSidebar', 'formatDestinationMeta', 'destinationFigureText',
@@ -550,7 +550,7 @@ section('§7  The Ingest DESTINATION row, rendered');
     ok(!!bodies[n], `CONTROL — extracted ${n}() from the real source`);
   }
   if (fatal) {
-    console.log('\n❌ FATAL: could not lift the Ingest row renderer. Failing loudly rather ' +
+    console.log('\n❌ FATAL: could not lift the Add a source row renderer. Failing loudly rather ' +
       'than reporting a green run over zero comparisons.');
     process.exit(1);
   }
@@ -674,10 +674,10 @@ const document = { getElementById() { return null; }, querySelectorAll() { retur
 
   ok(rowOf('today').includes('3,445 pages'),
     'the key figure is locale-grouped — 3445 reads as an id');
-  ok(rowOf('today').includes('Ingested · The Curator — Product Overview'),
+  ok(rowOf('today').includes('Added · The Curator — Product Overview'),
     'the last EVENT names the verb and the source');
-  ok(rowOf('three').includes('Compiled ·'),
-    'a COMPILE row says Compiled, not Ingested — the whole reason the kind is carried');
+  ok(rowOf('three').includes('Saved to wiki ·'),
+    'a COMPILE row says Saved to wiki, not Added — the whole reason the kind is carried');
   ok(rowOf('three').includes('&lt;b&gt;') && !rowOf('three').includes('<b>bold</b>'),
     'a title carrying markup arrives ESCAPED — the server narrows it too, and this is the second layer');
   ok(rowOf('today').includes('<svg') && rowOf('today').includes('viewBox="0 0 24 24"'),
@@ -697,7 +697,7 @@ const document = { getElementById() { return null; }, querySelectorAll() { retur
     domain: 'today', submitting: false, queueJob: null, queueModeActive: false,
     runningDomains: ['today'], remote: {},
   });
-  ok(liveHtml.includes('Ingesting'),
+  ok(liveHtml.includes('Adding'),
     'the live marker survives the new anatomy — it is a THIRD fact, not a restatement of the age');
 }
 
@@ -803,9 +803,9 @@ function isPro() { return PRO; }
       `…and the relative age "${formatDayAge(date, Date.now())}" in visible text`);
   }
   ok(rowOf('articles').includes('3,421 pages'), 'the key figure is unchanged and still locale-grouped');
-  ok(rowOf('articles').includes('Ingested ·'), 'the event line names the verb');
-  ok(rowOf('business').includes('Compiled · Pricing thread'),
-    'a compile-only domain says Compiled — the fact the old row could not carry at all');
+  ok(rowOf('articles').includes('Added ·'), 'the event line names the verb');
+  ok(rowOf('business').includes('Saved to wiki · Pricing thread'),
+    'a compile-only domain says Saved to wiki — the fact the old row could not carry at all');
   ok(rowOf('articles').includes('&lt;b&gt;') && !rowOf('articles').includes('<b>fresh</b>'),
     'a title carrying markup arrives escaped');
   ok(rowOf('fresh').includes('nothing written yet'),
@@ -895,7 +895,7 @@ function isPro() { return PRO; }
     readonlySet: new Set(['mirror']), healthSummary: { articles: { count: 4, choices: 4, free: 0, scannedAt } },
     domains: [
       { slug: 'articles', displayName: 'Articles', pageCount: 3421, lastIngestDate: today, lastIngestKind: 'ingest', lastIngestTitle: 'Fresh', identitySlot: 9 },
-      { slug: 'mirror', displayName: 'Mirror', pageCount: 6, lastIngestDate: today, identitySlot: 2 },
+      { slug: 'mirror', displayName: 'Your copy', pageCount: 6, lastIngestDate: today, identitySlot: 2 },
     ],
   });
   api.pro(true);
@@ -907,7 +907,7 @@ function isPro() { return PRO; }
   // last-event line and no health mark (Pro adds them)".
   ok(!sRow('articles').includes('cur-sb-event') && /choices wait/.test(sRow('articles')),
     'Simple: no last-event line, and the health mark is drawn (both modes, "Your brain")', sRow('articles'));
-  ok(sRow('mirror').includes('dm-row-mirror'), 'Simple: a mirror still says RO (a fact about writing, not a Pro detail)');
+  ok(sRow('mirror').includes('dm-row-mirror'), 'Simple: a read-only copy still says RO (a fact about writing, not a Pro detail)');
   // Fix round A (one primary per view; pictures y2/y4): New domain is a
   // SECONDARY button — the page beside it owns the one primary.
   {
@@ -1035,7 +1035,7 @@ function renderSidebar(token) {
         '</span>' +
         (readonly
           ? '<span class="dm-row-mirror">RO</span>' +
-            '<span class="visually-hidden">Read-only Shared Brain mirror</span>'
+            '<span class="visually-hidden">Read-only Shared Brain read-only copy</span>'
           : '') +
         (attention
           ? '<span class="dm-row-attn"></span>' +
@@ -1130,7 +1130,7 @@ function isPro() { return PRO; }
           lastIngestKind: 'ingest', lastIngestTitle: 'A <b>fresh</b> source', identitySlot: 1 },
         { slug: 'business', displayName: 'Business', pageCount: 96, lastIngestDate: daysAgo(42),
           lastIngestKind: 'compile', lastIngestTitle: 'Pricing thread', identitySlot: 2 },
-        { slug: 'mirror', displayName: 'Shared Mirror', pageCount: 1, lastIngestDate: daysAgo(3),
+        { slug: 'mirror', displayName: 'Shared Your copy', pageCount: 1, lastIngestDate: daysAgo(3),
           lastIngestKind: null, lastIngestTitle: null, identitySlot: 3 },
         { slug: 'fresh', displayName: 'Brand New', pageCount: 0, lastIngestDate: null,
           lastIngestKind: null, lastIngestTitle: null, identitySlot: 4 },
@@ -1201,7 +1201,7 @@ function isPro() { return PRO; }
        === '<span class="visually-hidden">4 open health issues</span><span class="dm-row-attn"></span>',
       'CONTROL — the v3.76.0 health strip leaves the ISSUES state (the reference\'s own) untouched');
     ok(stripHealth(nowApi.run(st())) !== nowApi.run(st()),
-      'CONTROL — …and it really does remove the new states from this fixture (mirror and fresh are unchecked, business is clean)');
+      'CONTROL — …and it really does remove the new states from this fixture (read-only copy and fresh are unchecked, business is clean)');
     const nowRows = stripRoundA(stripHealth(nowApi.run(st())));
     const refRows = stripRoundA(refApi.run(st()));
     const classesOf = (h) => [...h.matchAll(/class="([^"]*)"/g)].map((m) => m[1]);
@@ -1330,7 +1330,7 @@ section('§8c  THE ROW RULES MOVED — they were not copied');
   ok(missing.length === 0,
     'all twelve identity slots are painted by shared/sidebar.css from one token each '
     + '(tokens/identity.css, both themes), beside the glyph they paint — so the Domains rail, '
-    + 'the Context rail, Chat\'s domain chips and Ingest\'s destination rows take one colour '
+    + 'the Context rail, Ask\'s domain chips and Add a source\'s destination rows take one colour '
     + 'from one place',
     missing.join(' | '));
   ok(dotRules.length >= 12,
