@@ -183,7 +183,7 @@ export function quietLineText(o) {
   const parts = [];
   parts.push('Answers from your ' + (x.domainName || 'domain') + ' pages');
   if (x.noModel) {
-    parts.push('add an AI key in Settings to ask');
+    parts.push('add an API key in Settings to ask');
     return parts.join(' · ');
   }
   if (x.modelLabel) parts.push('runs on ' + x.modelLabel + (x.modelPicked ? ', your pick' : ''));

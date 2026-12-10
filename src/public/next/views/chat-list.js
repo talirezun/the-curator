@@ -364,7 +364,7 @@ export function scopeNoteHtml(ctx) {
   };
   return (
     '<div class="sidebar-hint chat-list-scope" role="status">' +
-      '<span class="chat-dom-opt">Open chat is in ' + dot(open) + escapeHtml(domainName(x.domains, open)) + '</span>' +
+      '<span class="chat-dom-opt">Open conversation is in ' + dot(open) + escapeHtml(domainName(x.domains, open)) + '</span>' +
       '<span aria-hidden="true"> · </span>' +
       '<button type="button" class="btn btn-ghost btn-xs chat-scope-new" id="chat-scope-new">' +
         'New conversation in ' + dot(filter) + escapeHtml(domainName(x.domains, filter)) +

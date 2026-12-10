@@ -524,7 +524,7 @@ const DOMAIN_BLURB = explainerHtml('domains.page');
 // thing with one text. `{btn, panel}`, composed once.
 const MIRROR_PROJECTS_NOTE = 'This read-only copy is read-only. Its projects cannot be created, renamed or deleted here: work in your own contributing domain instead.';
 const READONLY_SERVER_PROJECTS_NOTE = 'This server can list projects but not change them. Update The Curator to create, rename or delete a project from here.';
-const MIRROR_WARNING = 'Fix issues in your personal contributing domain instead; changes made here are overwritten on the next Pull.';
+const MIRROR_WARNING = 'Fix issues in your personal contributing domain instead; changes made here are overwritten on the next Get updates.';
 
 // ── Module state ───────────────────────────────────────────────────────────
 // Kept at module scope (not reset on every onEnter) so switching away to
@@ -3083,7 +3083,7 @@ function deleteDomainOutcome(form, result) {
   return 'Deleted “' + name + '”.' +
     (where
       ? ' It was moved to The Curator’s trash, at ' + where + '. To restore it, open Settings › Trash and press Restore — or move that folder back into ' +
-        'your domains folder and rename it ' + form.slug + '.'
+        'your knowledge folder and rename it ' + form.slug + '.'
       : '') +
     (result && result.syncWarning
       ? ' The deletion propagates to GitHub on your next backup, and from there to your other computers — ' +
@@ -4212,7 +4212,7 @@ const PROJECT_BRIEF_TEMPLATE = [
   '',
   '## Read before you…',
   '',
-  'Which Document to open for which kind of work. Documents marked',
+  'Which Document to open for which kind of work. Foundations marked',
   '"read first" arrive with every session; name the rest here and an agent opens',
   'them by name.',
   '',
@@ -5208,8 +5208,8 @@ function renderMain(token) {
         // stops being the only thing the eye lands on.
         body:
           '<div class="dm-empty-lines">' +
-            '<div>Already have a knowledge base? If you have used The Curator before — on this ' + thisMachine() + ', ' +
-            'another machine, or a backed-up folder — point it at that folder and every domain, page and ' +
+            '<div>Already have a knowledge folder? If you have used The Curator before — on this ' + thisMachine() + ', ' +
+            'another computer, or a backed-up folder — point it at that folder and every domain, page and ' +
             'link comes back exactly as it was. Nothing is copied, moved or converted.</div>' +
             '<div>Starting fresh? Create a domain: name it, pick a starting schema, and it is ready to ' +
             'add them into. Nothing is written until you confirm.</div>' +
@@ -5386,7 +5386,7 @@ function renderProjectLifecycleCard() {
       '<div class="dm-lc-card dm-lc-danger">' +
         '<div class="dm-lc-title">Delete project “' + escapeHtml(f.project) + '”?</div>' +
         '<div class="dm-lc-body">This removes the brief, every Handoff under it, and ' +
-          'every journal line — the notes your agents left for each other. Those are often the only record ' +
+          'every Save history line — the handoffs your agents left for each other. Those are often the only record ' +
           'of decisions nobody wrote down anywhere else. The wiki in this domain is NOT touched. ' +
           'The project’s folder is moved to The Curator’s trash, not erased, and can be restored by ' +
           'moving it back. With Backup on, your next backup still removes it from GitHub.' +
@@ -6137,7 +6137,7 @@ async function openMemoryPageFromBrowse(row) {
         // route does not send (the other half of the same v3.61.0 defect).
         readonlyNote: (data.source && data.source.kind === 'repo')
           ? 'Mirrored from the folder — edit it there, then refresh.'
-          : 'Edit this in Projects, under What they read › Documents.',
+          : 'Edit this in Projects, under What they read › Foundations.',
         bodyHtml: (notes.length ? notes.map((n) => renderDescription(n)).join('') : '')
           + renderMarkdown(body),
         backlinks: [],
@@ -6159,7 +6159,7 @@ async function openMemoryPageFromBrowse(row) {
       // a field the store computed. Each renders as a tag chip.
       tags: [
         row.kind === 'handoff' && row.scope ? 'scope: ' + row.scope : null,
-        row.kind === 'handoff' && row.machine ? 'machine: ' + row.machine : null,
+        row.kind === 'handoff' && row.machine ? 'computer: ' + row.machine : null,
         part && part.truncated ? 'truncated at the read cap' : null,
         part && part.sanitisedOnRead ? 'sanitised on read' : null,
         part && part.headingsSuspect ? 'repeated headings' : null,
@@ -6229,11 +6229,11 @@ function renderLifecycleCard() {
     const convs = num('conversationCount');
     if (convs) rest.push(pluralize(convs, 'saved conversation'));
     const raw = num('rawSources');
-    if (raw) rest.push(pluralize(raw, 'raw source file'));
+    if (raw) rest.push(pluralize(raw, 'original file'));
     const joined = rest.length > 1 ? rest.slice(0, -1).join(', ') + ' and ' + rest[rest.length - 1] : (rest[0] || '');
     const tail = pv
       ? (joined ? ', together with ' + joined : '')
-      : ', together with its projects’ Memory, its saved conversations and its raw sources';
+      : ', together with its projects’ Memory, its saved conversations and its original files';
     const trashDir = pv && typeof pv.trashDir === 'string' && pv.trashDir ? pv.trashDir : null;
     const matches = deleteConfirmMatches(f);
     return (
@@ -6242,7 +6242,7 @@ function renderLifecycleCard() {
         '<div class="dm-lc-body">This removes <span class="mono">domains/' + escapeHtml(f.slug) + '/</span>' +
           (pages === null ? ' and every page in it' : ' and all ' + pluralize(pages, 'page') + ' in it') +
           escapeHtml(tail) + '.' +
-          (raw ? ' Raw sources are never sent to Backup, so the trash holds their only copy.' : '') +
+          (raw ? ' Original files are never sent to Backup, so the trash holds their only copy.' : '') +
         '</div>' +
         '<div class="dm-lc-body">It is moved to The Curator’s trash' +
           (trashDir ? ', <span class="mono">' + escapeHtml(trashDir) + '/domains/</span>' : '') +
@@ -6251,7 +6251,7 @@ function renderLifecycleCard() {
           (pv && pv.syncConfigured
             ? ' Backup is on: your next backup removes it from GitHub and from your other computers.'
             : '') +
-          (readonly ? ' This is a Shared Brain read-only copy — deleting it removes only your local copy, and a future Pull recreates it.' : '') +
+          (readonly ? ' This is a Shared Brain read-only copy — deleting it removes only your local copy, and a future Get updates recreates it.' : '') +
         '</div>' +
         '<label class="dm-lc-label" for="dm-lc-confirm">Type <span class="mono">' + escapeHtml(f.slug) +
           '</span> to confirm</label>' +
@@ -6288,7 +6288,7 @@ function renderLifecycleCard() {
             // only PATCH the server makes to a connection is the one an
             // operation writes for itself. The name comes from the cohort
             // that created the Shared Brain, so that is what this says now.
-            'next Pull create a second copy alongside it. The name comes from the Shared Brain ' +
+            'next Get updates create a second copy alongside it. The name comes from the Shared Brain ' +
             'this read-only copies — it is not yours to change from here.</div>' +
           '<div class="dm-lc-actions"><button class="btn btn-ghost" id="dm-lc-cancel">Close</button></div>' +
         '</div>'
@@ -6542,9 +6542,9 @@ async function runProjectAction() {
       ? body.foundationsError : null;
     const detailParts = [];
     if (fndErr) {
-      detailParts.push('The project was created, but its Documents were not set up: ' +
+      detailParts.push('The project was created, but its Foundations were not set up: ' +
         (fndErr.message || fndErr.reason || 'the server refused it') +
-        '. Choose again from Projects › What they read › Documents.');
+        '. Choose again from Projects › What they read › Foundations.');
     }
     if (failed.length) {
       detailParts.push(failed.length + ' file' + (failed.length === 1 ? '' : 's') +
@@ -8744,7 +8744,7 @@ function renderBanner(banner) {
 function renderMirrorNote() {
   return renderStatus({
     title: 'This domain is a read-only Shared Brain read-only copy',
-    detail: 'Fixes here would be overwritten on the next Pull — fix issues in your personal contributing domain, then push from Sync.',
+    detail: 'Fixes here would be overwritten on the next Get updates — fix issues in your personal contributing domain, then send from Team’s brain.',
   });
 }
 

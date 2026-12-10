@@ -1400,10 +1400,10 @@ export function setupHeadHtml(s) {
  * for a v3.77.0 server they are built from the row's own cells. Pure.
  */
 // The evidence headings the backend writes, in the page's words (v4.2).
-const EVIDENCE_HEADINGS = { 'MCP bridge': 'Connection (MCP)', 'Instruction block': 'Agent instructions' };
+const EVIDENCE_HEADINGS = { 'MCP server': 'Connection (MCP)', 'Agent instructions': 'Agent instructions' };
 // v4.6.0 fix round (audit M4, P5-D12): with Pro off the reader names the
 // connection without its protocol.
-const EVIDENCE_HEADINGS_SIMPLE = { 'MCP bridge': 'Connection to The Curator', 'Instruction block': 'Agent instructions' };
+const EVIDENCE_HEADINGS_SIMPLE = { 'MCP server': 'Connection to The Curator', 'Agent instructions': 'Agent instructions' };
 function evidenceHeading(h) {
   return (setupWordsSimple() ? EVIDENCE_HEADINGS_SIMPLE[h] : EVIDENCE_HEADINGS[h]) || h;
 }
@@ -1449,7 +1449,7 @@ export function toolEvidence(t, data = null) {
       [isStr(sv.machine) ? 'from ' + machineName(sv.machine, data) + (sv.thisMachine ? ' (this computer)' : '') : null,
         isStr(sv.scope) ? 'as ' + sv.scope + (sv.wrongScope ? ' — not its own name' : '') : null].filter(Boolean).join(' · ')].filter(isStr)
     : ['no save from any computer'] });
-  out.push({ heading: evidenceHeading('MCP bridge'), reveal: null, lines: cellLines(t && t.bridge) });
+  out.push({ heading: evidenceHeading('MCP server'), reveal: null, lines: cellLines(t && t.bridge) });
   out.push({ heading: 'Skills', reveal: null, lines: cellLines(t && t.skills) });
   const b = t && t.block;
   out.push({ heading: 'Agent instructions', reveal: null, lines: [...cellLines(b),
@@ -2356,7 +2356,7 @@ export function openInAgentContent(data, toolId, opts = {}) {
       + '<pre class="mem-setup-snippet"><code>' + escapeHtml(CHECK_PROMPT) + '</code></pre>'
       + '<p class="mem-setup-ev-p">' + escapeHtml('It should answer:') + '</p>' + answer
       + '<span class="mem-k-doors mem-setup-gdoors">' + btn2('copy-check-prompt', 'Copy', ' data-prompt="' + escapeHtml(CHECK_PROMPT) + '"') + '</span>')
-    + step(3, 'Let it save', '<p class="mem-setup-ev-p">' + escapeHtml('Give it a task; ask it to save where you are. It reads Resumes after its first save from this ' + word + '.') + '</p>')
+    + step(3, 'Let it save', '<p class="mem-setup-ev-p">' + escapeHtml('Give it a task; ask it to save where you are. It shows Can continue after its first save from this ' + word + '.') + '</p>')
     + '</ol></div>';
   return {
     slug: 'Agents › ' + label + ' › Open this project',

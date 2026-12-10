@@ -116,12 +116,12 @@ export const HIDDEN = 'Hidden';
  */
 export const RETIRED_WORDS = Object.freeze([
   // The brains and knowledge
-  'knowledge base', 'Knowledge base', 'domains folder', 'Domains folder', 'raw source files', 'raw source file',
-  'Raw sources', 'raw sources', 'Raw source', 'raw source', 'People & things',
-  'Foundational documents', 'foundational documents', 'canonical documents', 'canonical document', 'Project files',
-  'Documents', 'Ingest', 'ingest', 'Ingested', 'ingested', 'Ingesting', 'ingesting', 'ingests', 'Ingests',
+  'knowledge folder', 'Knowledge folder', 'knowledge folder', 'Domains folder', 'original files', 'original file',
+  'Original files', 'original files', 'Raw source', 'original file', 'People & things',
+  'Foundations', 'foundations', 'foundation', 'foundation', 'Foundations',
+  'Foundations', 'Ingest', 'ingest', 'Ingested', 'ingested', 'Ingesting', 'ingesting', 'ingests', 'Ingests',
   'Compile to wiki', 'Compiled to wiki', 'Compiled', 'Keep your research', 'Show Research', 'Keep ▾', 'New question',
-  'Wiki Health', 'orphans', 'Orphans', 'dismissed', 'Dismissed', 'Second brain', 'Build your brain',
+  'Wiki health', 'orphans', 'Orphans', 'dismissed', 'Dismissed', 'Second brain', 'Build your brain',
   // Backup and Shared Brain
   'Sync', 'sync', 'Synced', 'synced', 'syncs', 'syncing', 'Syncing', 'Personal Sync', 'GitHub Sync',
   'Push', 'Pull', 'Pushed', 'Pulled', 'Pushing', 'Pulling', 'Pushes', 'Pulls',
@@ -131,15 +131,15 @@ export const RETIRED_WORDS = Object.freeze([
   'mirror', 'mirrors', 'Mirror', 'Mirrors', 'admin token', 'Admin token', 'invite token', 'Invite token',
   'access token', 'Access token', 'Personal access token', 'token', 'Token',
   // Agents' brain
-  'Latest note', 'latest note', 'saved note', 'Pick a note', 'your notes', 'two notes', 'Notes, the brief and Documents',
-  'journal', 'Journal', 'another tool', 'Another tool', 'your tool', 'Resumes', 'resumes', 'Ready to resume',
-  'picks it up', 'Who picks it up', 'MCP bridge', 'the bridge', 'The bridge', 'a bridge',
-  'machine', 'machines', 'Machine', 'AI key', 'AI keys', 'provider key', 'provider keys',
-  'Getting started', 'Setup guide', 'setup guide', 'Setup check', 'seat', 'seats', 'Seat',
+  'Latest note', 'latest note', 'saved handoff', 'Pick a page', 'your pages', 'two notes', 'Notes, the brief and Foundations',
+  'journal', 'Journal', 'another tool', 'Another tool', 'your tool', 'Can continue', 'resumes', 'Can continue',
+  'picks it up', 'Who picks it up', 'MCP server', 'the bridge', 'The MCP server', 'a bridge',
+  'machine', 'machines', 'Machine', 'API key', 'API keys', 'API key', 'API key',
+  'Setup', 'Setup', 'setup guide', 'Setup check', 'seat', 'seats', 'Seat',
   'work-stream', 'work-streams', 'workstream', 'Work-stream', 'standing brief', 'Standing brief', 'project brief',
-  'Memory', 'agent memory', 'Starting kit', 'read first', 'on request', 'not at start', 'index only', 'Index only',
-  'Session start', 'SESSION START', 'Next session', 'Recent sessions', 'Past sessions', 'add-ons', 'Curator part',
-  'Instruction block', 'Connect messaging', 'checkpoint',
+  'Memory', 'agent memory', 'Starting kit', 'read first', 'When needed', 'Hidden', 'index only', 'Nothing read at the start',
+  'Session start', 'SESSION START', 'Chat', 'chat', 'Chat with your brain', 'Next session', 'Recent sessions', 'Past sessions', 'add-ons', 'Curator part',
+  'Agent instructions', 'Connect messaging', 'checkpoint',
 ]);
 
 /**

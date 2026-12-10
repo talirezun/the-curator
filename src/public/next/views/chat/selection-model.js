@@ -44,7 +44,7 @@ export const SEL_WORDS = Object.freeze({
   notSent: 'not sent',
   missing: 'no longer in your wiki',
   suggestLabel: 'Suggested instructions',
-  projectNotes: '+ your project’s notes',
+  projectNotes: '+ your project’s pages',
 });
 
 const countOk = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0;

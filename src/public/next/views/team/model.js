@@ -95,7 +95,7 @@ export function sendPaid(conn) {
 export function sendPriceNote(conn) {
   const est = conn && conn.estimate;
   const s = SBM.priceState(est);
-  if (s === 'needs-key') return 'add an AI key in Settings to send';
+  if (s === 'needs-key') return 'add an API key in Settings to send';
   if (s === 'unpriced') return 'summarised on ' + (str(est.modelLabel) || 'your AI model') + ' · its price is not published, so no estimate';
   if (s === 'unknown') return 'spends API credits · no estimate could be made';
   return '';

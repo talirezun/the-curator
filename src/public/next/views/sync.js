@@ -1238,7 +1238,7 @@ function renderUnconfigured() {
 // what it does in the plainest words available; "Pull an existing wiki" on
 // its own reads like a download.
 const MODE_HINTS = {
-  push:  'Sends this machine\u2019s domains folder up as the first version. Nothing here is changed.',
+  push:  'Sends this computer\u2019s knowledge folder up as the first version. Nothing here is changed.',
   merge: 'Combines what is in this folder with what is in the repository. Nothing here is deleted, and files you deleted locally may come back.',
   pull:  'Replaces the contents of this folder with the repository\u2019s version. Local-only files are kept; files that exist in both are overwritten.',
 };
@@ -1811,8 +1811,8 @@ export function sharedBrainRowLines(sb, nowMs) {
     const name = (c && c.label) || 'Shared Brain';
     let when;
     if (c && c.last_contribution_at) when = 'pushed ' + formatSyncTime(c.last_contribution_at, nowMs);
-    else if (c && c.last_push_at) when = 'last push run ' + formatSyncTime(c.last_push_at, nowMs) + ', nothing recorded as sent';
-    else when = 'no pushes yet';
+    else if (c && c.last_push_at) when = 'last send ran ' + formatSyncTime(c.last_push_at, nowMs) + ', nothing recorded as sent';
+    else when = 'nothing sent yet';
     return name + ' · ' + when;
   });
 }
@@ -1837,7 +1837,7 @@ function renderDisconnect() {
   if (state.disconnectConfirmOpen) {
     return (
       '<div class="sync-disconnect-confirm syn-alert" id="sync-disconnect-confirm" data-never-pro>' +
-        '<span>Disconnect this repository? Your local wiki files stay exactly as they are — only the sync ' +
+        '<span>Disconnect this repository? Your local wiki files stay exactly as they are — only the Backup ' +
         'connection is removed. You can reconnect any time.</span>' +
         '<div class="sync-disconnect-actions">' +
           '<button type="button" class="btn btn-secondary btn-xs" id="btn-disconnect-confirm"' + (disabled ? ' disabled' : '') + '>' +
@@ -2619,7 +2619,7 @@ function nameList(names) {
 function describePruned(pruned) {
   if (!pruned || !pruned.length) return null;
   return 'removed ' + pruned.length + ' folder'
-    + (pruned.length === 1 ? '' : 's') + ' deleted on another machine ('
+    + (pruned.length === 1 ? '' : 's') + ' deleted on another computer ('
     + nameList(pruned) + ')';
 }
 

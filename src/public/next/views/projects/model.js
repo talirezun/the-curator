@@ -802,7 +802,7 @@ export function connectionNotice(capture) {
   return {
     tone: 'attention',
     title: 'An agent saved here, but no connection was logged.',
-    line: 'The save came through a bridge that logs nothing here. Restart the app that launched it (usually the Claude app), then the count starts again.',
+    line: 'The save came through an MCP server that logs nothing here. Restart the app that launched it (usually the Claude app), then the count starts again.',
   };
 }
 
@@ -941,8 +941,8 @@ export function projectTiles(f) {
       sub: ag ? (ag.needYou ? fmtCount(ag.needYou) + (ag.needYou === 1 ? ' needs you' : ' need you') : 'none need you') : undefined },
     { label: 'Saves', value: x.saves7 === 'not-logged' ? 'not logged' : x.saves7 === 'unreadable' ? 'could not be read' : Number.isInteger(x.saves7) ? fmtCount(x.saves7) : '…', sub: 'last 7 days' },
     docs.manifestError
-      ? { label: 'Documents', value: docs.manifestNewer ? 'newer version' : 'manifest unreadable', sub: docs.manifestNewer ? 'update The Curator' : undefined }
-      : { label: 'Documents', value: fmtCount(docs.count || 0), sub: fmtCount(docs.readFirst || 0) + ' always read' },
+      ? { label: 'Foundations', value: docs.manifestNewer ? 'newer version' : 'manifest unreadable', sub: docs.manifestNewer ? 'update The Curator' : undefined }
+      : { label: 'Foundations', value: fmtCount(docs.count || 0), sub: fmtCount(docs.readFirst || 0) + ' always read' },
     { label: 'Knowledge', value: Number.isInteger(kn.pages) ? fmtPages(kn.pages) : '…', sub: nd === 1 ? '1 domain' : fmtCount(nd) + ' domains' },
     { label: 'What they read', value: x.kit && Number.isFinite(x.kit.tokens) ? fmtTokens(x.kit.tokens) + ' tokens' : '…',
       sub: x.kit && isStr(x.kit.share) ? x.kit.share : undefined },
@@ -1000,7 +1000,7 @@ export function wrongPlaceMessage(o = {}) {
     'Your last save for this project went under ' + (isStr(o.scope) ? '“' + o.scope + '”' : 'another name') + ', not under your own name. From now on, call save_working_state with scope "' + id + '" and harness "' + id + '" — never another tool\'s name, and never "main".',
   ];
   if (file && !o.current) {
-    steps.push('Update The Curator instructions in ' + file + ': replace the old Curator part (the paragraphs that begin “' + BLOCK_LEAD_WORDS + '”) with the instructions below, keep every line outside it exactly as it is, keep the block at the very top, then commit ' + file + ' with the message “Update The Curator instructions” and push it.');
+    steps.push('Update The Curator instructions in ' + file + ': replace the old Curator section (the paragraphs that begin “' + BLOCK_LEAD_WORDS + '”) with the instructions below, keep every line outside it exactly as it is, keep the block at the very top, then commit ' + file + ' with the message “Update The Curator instructions” and push it.');
   }
   steps.push('Save once now under "' + id + '", so The Curator can see it worked.');
   return 'Please fix where you save your Curator handoffs for this project (you are ' + label + ').\n\n'
@@ -1520,7 +1520,7 @@ export function relayModel(relay, o = {}) {
 
 /** A harness's kind → the word its marker says on this page. */
 export function kindWord(kind, connected) {
-  if (kind === 'ready') return 'Resumes';
+  if (kind === 'ready') return 'Can continue';
   if (kind === 'needs-you') return 'Needs you';
   if (kind === 'off') return connected ? 'Not set up' : 'Not connected';
   if (kind === 'working') return 'Checking…';
@@ -1615,7 +1615,7 @@ export function gridModel(data, o = {}) {
     });
   }
   return {
-    label: 'Ready to resume · agent harness × computer',
+    label: 'Can continue · agent harness × computer',
     computers,
     harnesses: tools.map((t) => ({ id: t.id, name: labelOf(t) })),
     cells,
@@ -1927,7 +1927,7 @@ export function connectStateLine(data, o = {}) {
   const res = ready ? ready + (ready === 1 ? ' resumes' : ' resume') : '';
   if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs a step' : ' need a step'), res].filter(Boolean).join(' · ') };
   // v4.11.2 (gate F5): the line says it ("2 resume"); the word is for a screen reader.
-  if (ready) return { marker: { kind: 'ready', word: 'Resumes', solo: true }, line: res };
+  if (ready) return { marker: { kind: 'ready', word: 'Can continue', solo: true }, line: res };
   return { marker: { kind: 'off', word: 'Not yet' }, line: 'None set up on this ' + (o.machineWord || 'computer') + ' yet' };
 }
 
@@ -2049,7 +2049,7 @@ const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', b
  */
 export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
-  if (h.kind === 'ready') return { kind: 'ready', word: 'Resumes' };
+  if (h.kind === 'ready') return { kind: 'ready', word: 'Can continue' };
   if (h.kind === 'off') {
     // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
     // the Claude app's connection, never this harness's (setup-check appOnly).
@@ -2177,7 +2177,7 @@ export function stepsRow(t, data, o = {}) {
     // in the cell — the marker says "can’t check here", the ⓘ the sentence.
     curator: by.skills && by.skills.state === 'cant'
       ? cellOf(by.skills, itemOf('skills'), {}, { tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
-        text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It still resumes: it saved from here.' : ''].filter(Boolean).join(' ') } })
+        text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It can still continue: it saved from here.' : ''].filter(Boolean).join(' ') } })
       : cellOf(by.skills, itemOf('skills'), {}, {}, 'curator'),
     project: by.block && by.block.state === 'fix' && rec
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
@@ -2423,7 +2423,7 @@ export const BLOCK_LEAD_WORDS = 'This repository\'s working state lives in The C
 export function updateInstructionsMessage(file, instructions) {
   const f = isStr(file) ? file : 'the instruction file';
   return 'Please update The Curator instructions in ' + f + ' in this project.\n\n'
-    + '1. In ' + f + ', find the old Curator part: the paragraphs that begin “' + BLOCK_LEAD_WORDS + '” and mention get_project_context and save_working_state. Replace ALL of that part with the instructions below, including any old tool names or an old scope such as scope "main" inside it.\n'
+    + '1. In ' + f + ', find the old Curator section: the paragraphs that begin “' + BLOCK_LEAD_WORDS + '” and mention get_project_context and save_working_state. Replace ALL of that part with the instructions below, including any old tool names or an old scope such as scope "main" inside it.\n'
     + '2. Keep every line OUTSIDE that part exactly as it is — those lines are mine.\n'
     + '3. Keep The Curator instructions at the very top of ' + f + '.\n'
     + '4. Save the change to the project: commit ' + f + ' with the message “Update The Curator instructions” and push it.\n\n'
@@ -2497,7 +2497,7 @@ export function needShortLine(f, fallback) {
   const file = f && isStr(f.file) ? f.file : 'the instruction file';
   const age = f && isStr(f.at) ? String(fmtAge(f.at) || '') : '';
   switch (k) {
-    case 'block-outdated': return 'in ' + file + ' · replace the old Curator part, keep your own lines';
+    case 'block-outdated': return 'in ' + file + ' · replace the old Curator section, keep your own lines';
     case 'block-missing': return (f && f.absent ? file + ' is not in the folder yet' : 'in ' + file) + ' · add the instructions at the top';
     case 'block-wrong': return 'in ' + file + ' · it names another project; use this one’s instructions';
     case 'block-cap': return 'in ' + file + ' · move the instructions to the top';

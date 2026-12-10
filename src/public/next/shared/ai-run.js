@@ -123,7 +123,7 @@ export function renderRunsOn(runsOn, opts) {
   const o = opts || {};
   if (!runsOn || typeof runsOn !== 'object') return '';
   if (runsOn.needsKey === true) {
-    return wrap('<span class="ai-run-lead">Needs an AI provider key</span>'
+    return wrap('<span class="ai-run-lead">Needs an API key</span>'
       + (o.inSettings ? '' : SEP + door('Add one in AI model & keys', 'keys')), o.id, o.extraLine);
   }
   if (!runsOn.model && !runsOn.modelLabel) return '';

@@ -539,7 +539,7 @@ function patVerdict(j, meta, mode) {
   if (forAdmin && j.valid && !j.hasWriteAccess) {
     return {
       kind: 'error',
-      message: 'GitHub token works but is read-only. As the admin you need write access: synthesis and revoke write ' +
+      message: 'GitHub token works but is read-only. As the admin you need write access: Combine and revoke write ' +
         'to the repository. Re-create the GitHub token with Contents: Read AND write, then re-paste.',
     };
   }

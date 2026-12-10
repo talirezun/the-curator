@@ -486,7 +486,7 @@ export function homeCards(o = {}) {
       key: p.domain + '/' + p.project, title: str(p.project),
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
       kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes === true ? 'ready' : 'off',
-      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Resumes' : 'No harness resumes',
+      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
       target: { domain: p.domain, project: p.project },
     };
   });
@@ -647,7 +647,7 @@ export const PRESENCE_WORDS = Object.freeze({
   honesty: 'We only know what it saved — not its setup',
   thisComputer: 'this computer',
   live: 'live',
-  chatLine: 'its chat: last searched your brain',
+  chatLine: 'its Ask: last searched your brain',
   setUpLater: SET_UP_LATER + ' here: ',
   autoThere: 'Backs up automatically every 15 min while The Curator is open there',
   openAtBackup: 'open at that backup',

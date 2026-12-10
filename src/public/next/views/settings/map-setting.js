@@ -25,7 +25,7 @@ function esc(s) {
 
 /** The section's title and lede (settingsBlock's). */
 export const MAP_SETTING_TITLE = 'Map beside Ask';
-export const MAP_SETTING_LEDE = 'A map of your notes beside Ask, lighting the pages each answer reads and quotes. This computer only.';
+export const MAP_SETTING_LEDE = 'A map of your pages beside Ask, lighting the pages each answer reads and quotes. This computer only.';
 
 /** The four choices, in order, with one line each (CN-10, c7). */
 export const MAP_CHOICES = Object.freeze([

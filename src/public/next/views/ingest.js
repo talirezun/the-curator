@@ -5595,7 +5595,7 @@ function stagedPriceText(r, runsOn) {
   if (!e) return '';
   if (e.noCall) return '$0 · no AI call';
   if (runsOn && runsOn.free === true) return 'free';
-  if (runsOn && runsOn.needsKey === true) return 'needs an AI key';
+  if (runsOn && runsOn.needsKey === true) return 'needs an API key';
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
   if (isNum(e.usdLow) && isNum(e.usdHigh)) return costText({ low: e.usdLow, high: Math.max(e.usdLow, e.usdHigh) });
   return 'price not published';

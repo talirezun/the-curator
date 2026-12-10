@@ -1890,14 +1890,14 @@ async function loadMcp(token, paint) {
 async function fetchMcpUsage() {
   try {
     const res = await fetch('/api/mcp/usage');
-    if (!res.ok) return { ok: false, error: 'The bridge could not read its own call log.' };
+    if (!res.ok) return { ok: false, error: 'The MCP server could not read its own call log.' };
     const data = await res.json();
     if (!data || typeof data !== 'object' || !Array.isArray(data.tools)) {
-      return { ok: false, error: 'The bridge could not read its own call log.' };
+      return { ok: false, error: 'The MCP server could not read its own call log.' };
     }
     return { ok: true, data };
   } catch (err) {
-    return { ok: false, error: plainError(err, { fallback: 'The bridge could not read its own call log.' }) };
+    return { ok: false, error: plainError(err, { fallback: 'The MCP server could not read its own call log.' }) };
   }
 }
 
@@ -1912,7 +1912,7 @@ function applyUsageVerdict(verdict) {
     state.mcpUsageError = null;
     return true;
   }
-  state.mcpUsageError = (verdict && verdict.error) || 'The bridge could not read its own call log.';
+  state.mcpUsageError = (verdict && verdict.error) || 'The MCP server could not read its own call log.';
   return false;
 }
 
@@ -2111,7 +2111,7 @@ async function loadConfig(token, paint) {
     state.configError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
-    state.configError = plainError(err, { fallback: 'Could not load the knowledge base path.' });
+    state.configError = plainError(err, { fallback: 'Could not load the knowledge folder path.' });
   }
   await tokenLoad;
   await domainsLoad;
@@ -3544,11 +3544,11 @@ function renderGeneral() {
   // The first-run panel is dismissible, so it needs exactly one place it can
   // be found again — and exactly one `openOnboardingPanel()` call site, which
   // scripts/test-next-onboarding.js counts.
-  const guideLede = 'Re-opens the first-run checklist: AI key, first domain, first source.';
+  const guideLede = 'Re-opens the first-run checklist: API key, first domain, first source.';
 
   const guideBody =
     '<div class="settings-btn-row">' +
-      '<button type="button" class="btn btn-secondary" id="btn-show-setup-guide">Show setup guide</button>' +
+      '<button type="button" class="btn btn-secondary" id="btn-show-setup-guide">Show Setup</button>' +
     '</div>';
 
   return (
@@ -3562,7 +3562,7 @@ function renderGeneral() {
     settingsBlock(null, 'system-check', 'System check', checkLede, checkBody, 'settings.system-check') +
     // Setup guide: NO ⓘ (v3.71.1, cut) — its lede already says what the one
     // button does; the rest ("dismissing is never permanent") is in the guide.
-    settingsBlock(null, 'setup-guide', 'Setup guide', guideLede, guideBody, null)
+    settingsBlock(null, 'setup-guide', 'Setup', guideLede, guideBody, null)
   );
 }
 
@@ -3860,7 +3860,7 @@ function renderUpdateStatus() {
   if (inAppUpdate) return renderInAppUpdate();
 
   if (state.updatePhase === 'applying') {
-    return box('', 'Installing…', 'Pulling the published version and installing dependencies. This can take a minute. Don’t quit the app.');
+    return box('', 'Installing…', 'Getting the published version and installing dependencies. This can take a minute. Don’t quit the app.');
   }
   if (state.updatePhase === 'restarting') {
     const r = state.updateResult || {};
@@ -3944,7 +3944,7 @@ function renderUpdateStatus() {
   const updBusy = crossWriteBusy();
   return box('upd-attention', 'Update available', label,
     updBusy ? 'Wait for the source being added, or the backup, to finish before installing.' : null,
-    'Installing replaces the app’s program files and restarts it. Your knowledge base, keys and Backup settings are untouched.',
+    'Installing replaces the app’s program files and restarts it. Your knowledge folder, keys and Backup settings are untouched.',
     '<button type="button" class="btn btn-primary btn-xs" id="btn-apply-update"' + (updBusy ? ' disabled' : '') + '>Install update</button>');
 }
 
@@ -4023,8 +4023,8 @@ function renderInAppUpdate() {
       ? 'Or choose Close the connection and update: The Curator ends ' +
         (f.connections === 1 ? 'the agent harness’s connection to it' : 'the ' + f.connections + ' agent harness connections to it') +
         ', then installs. To use The Curator from that app again afterwards, quit the app and open it again. ' +
-        'Your knowledge base, API keys and Backup settings are untouched.'
-      : 'Your knowledge base, API keys and Backup settings are untouched.';
+        'Your knowledge folder, API keys and Backup settings are untouched.'
+      : 'Your knowledge folder, API keys and Backup settings are untouched.';
     return box('upd-attention',
       'Update ready to install',
       (u.version ? 'v' + escapeHtml(String(u.version)) + ' has been' : 'The update has been') +
@@ -4179,7 +4179,7 @@ function renderInstallerUpdateStatus(v, ui) {
   if (!canInstallHere) {
     return box('upd-attention', 'Update available', versions, pre,
       'The Curator can’t install this for itself. The release page has the download — open it, ' +
-        'run the installer, and it replaces this copy. Your knowledge base, keys and Backup settings are untouched.',
+        'run the installer, and it replaces this copy. Your knowledge folder, keys and Backup settings are untouched.',
       link('Open the download page', 'btn-primary'));
   }
 
@@ -4192,7 +4192,7 @@ function renderInstallerUpdateStatus(v, ui) {
       ? 'Wait for the source being added, or the backup, to finish before installing.'
       : pre,
     'The Curator downloads this itself, checks it, and restarts into the new version. ' +
-      'Your knowledge base, API keys and Backup settings are untouched.',
+      'Your knowledge folder, API keys and Backup settings are untouched.',
     '<button type="button" class="btn btn-primary btn-xs" id="btn-inapp-install"' +
       (busyNow ? ' disabled' : '') + '>Download and install</button>' +
     link('Open the download page', 'btn-secondary'));
@@ -5741,7 +5741,7 @@ function renderConnectBlock(k, crossBusy) {
       // protects nothing, so the Windows app names the place, not the mode.
       ((typeof browserPlatform === 'function' && browserPlatform() === 'win32')
         ? '<span>Keys live in <code class="mono">.curator-config.json</code> in your user folder on this PC. Never committed, '
-        : '<span>Keys live in <code class="mono">.curator-config.json</code> at 0600 on this machine. Never committed, ') +
+        : '<span>Keys live in <code class="mono">.curator-config.json</code> at 0600 on this computer. Never committed, ') +
       'never sent anywhere except the provider you call.</span>' +
     '</div>';
 
@@ -8077,12 +8077,12 @@ function renderModelPickerScope(defaultId, selectedId, provider, pickDisabled, s
   const lane = s.isActive
     ? 'Every model ' + self + ' offers, with what each one costs. ' + self + ' is the ' +
       '<strong>active provider</strong>, so ' + idCode + ' is what builds your wiki — chosen at the ' +
-      'top of this screen, not here. Everything listed below is available in <strong>chat</strong>, ' +
+      'top of this screen, not here. Everything listed below is available in <strong>Ask</strong>, ' +
       'which you pick per message in the composer.'
     : 'Every model ' + self + ' offers, with what each one costs. ' + other + ' is the ' +
       '<strong>active provider</strong> right now, so nothing here builds your wiki today — choosing ' +
       'one of these at the top of this screen would switch to ' + self + ' and make it take over. ' +
-      'Everything listed below is available in <strong>chat</strong>, which you pick per message in ' +
+      'Everything listed below is available in <strong>Ask</strong>, which you pick per message in ' +
       'the composer.';
 
   // ── WHAT MOVED OUT OF THIS PARAGRAPH, AND WHERE IT WENT ────────────────
@@ -8352,7 +8352,7 @@ function renderModelPicker(p, k, isOpen, crossBusy) {
   // build block, where it can also say why.
   const scopeBadge = isActive
     ? '<span class="model-picker-lane model-picker-lane-live">active provider</span>'
-    : '<span class="model-picker-lane model-picker-lane-idle">chat</span>';
+    : '<span class="model-picker-lane model-picker-lane-idle">Ask</span>';
 
   return (
     '<details class="model-picker"' + (isOpen === true ? ' open' : '') +
@@ -10133,7 +10133,7 @@ function lastSelfTest() {
     return {
       ok: r.ok === true, toolCount: Number.isInteger(r.tool_count) ? r.tool_count : null,
       at: typeof state.selfTestAt === 'string' ? state.selfTestAt : null,
-      error: r.ok === true ? null : (r.error || 'The bridge did not respond as expected.'),
+      error: r.ok === true ? null : (r.error || 'The MCP server did not respond as expected.'),
       domainsStatus: typeof r.domains_status === 'string' ? r.domains_status : null,
       domainsDir: typeof r.domains_dir === 'string' ? r.domains_dir : null,
       domains: Array.isArray(r.domains) ? r.domains : null,
@@ -11242,7 +11242,7 @@ function renderStorage(domainsMonitorHtml) {
   const crossBusy = crossWriteBusy();
   const chooseDisabled = state.pickingFolder || crossBusy;
   const chooseTitle = (crossBusy && !state.pickingFolder)
-    ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge base folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
+    ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge folder folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
     : '';
 
   const lede = 'The folder every domain lives in. Point Obsidian at it as a vault.';
@@ -11269,7 +11269,7 @@ function renderStorage(domainsMonitorHtml) {
     (typeof domainsMonitorHtml === 'string' ? domainsMonitorHtml : '');
 
   return settingsBlock(null, 'storage-folder', 'Vault folder', lede, body, 'settings.vault-folder',
-    renderCrossWriteBanner('wait for it to finish before changing the knowledge base folder.'));
+    renderCrossWriteBanner('wait for it to finish before changing the knowledge folder folder.'));
 }
 
 /**
@@ -11335,7 +11335,7 @@ function renderGithubReadToken() {
   const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
   const sentenceHtml = (typeof state !== 'undefined' && state && typeof state.ghTokenSentenceHtml === 'string') ? state.ghTokenSentenceHtml : '';
 
-  const lede = 'Lets a project\u2019s Documents read-only copy from a GitHub repository, read-only.';
+  const lede = 'Lets a project\u2019s Foundations read-only copy from a GitHub repository, read-only.';
 
   let bodyHtml;
   if (state.ghTokenLoadError && !st) {
@@ -12231,7 +12231,7 @@ function onApplyUpdate(token) {
     title: 'Install this update?',
     message: label,
     detail: 'The Curator will replace its own program files with the published version, reinstall dependencies and ' +
-      'restart. Your knowledge base, API keys and Backup settings are untouched. Don’t quit until it finishes.',
+      'restart. Your knowledge folder, API keys and Backup settings are untouched. Don’t quit until it finishes.',
     confirmLabel: 'Install and restart',
     cancelLabel: 'Not now',
     tone: 'danger',
@@ -12417,7 +12417,7 @@ function onInstallInApp() {
     message: 'v' + v.current + ' → v' + v.latest,
     detail: 'The Curator downloads the new version, checks it arrived complete and unaltered, then restarts ' +
       'into it — with no security warning to click through. Nothing is replaced until that check passes, so ' +
-      'a failed download leaves this copy working. Your knowledge base, API keys and Backup settings are untouched.',
+      'a failed download leaves this copy working. Your knowledge folder, API keys and Backup settings are untouched.',
     confirmLabel: 'Download and install',
     cancelLabel: 'Not now',
     tone: 'danger',
@@ -13798,7 +13798,7 @@ async function onMcpExercise(token) {
     if (!res.ok || !data) {
       state.mcpExerciseError = (data && data.error)
         ? plainError(data)
-        : 'The self-test run did not complete. The bridge may not be reachable from here.';
+        : 'The self-test run did not complete. The MCP server may not be reachable from here.';
     } else if (!Array.isArray(data.results)) {
       state.mcpExerciseError = data.error ? plainError(data) : 'The self-test run returned nothing to show.';
     } else {

@@ -4587,7 +4587,7 @@ function projectDocumentsReadout(used) {
   // no denominator to draw a bar against — a bar of 0 ÷ 0 is not a reading —
   // so the fact is said in words, with the reason, and no bar.
   if (used && used.budgetChars === 0) {
-    return { label: 'Documents', value: "index only: this project's reading budget" };
+    return { label: 'Foundations', value: "nothing Always read: this project’s reading budget" };
   }
   if (!used || !Number.isFinite(used.documentChars) || !Number.isFinite(used.budgetChars) || used.budgetChars <= 0) {
     return { value: null };
@@ -4599,7 +4599,7 @@ function projectDocumentsReadout(used) {
   if (omitted > 0) words.push(omitted + (omitted === 1 ? ' document' : ' documents') + ' left out');
   if (cut > 0) words.push(cut === 1 ? '1 document cut short' : cut + ' documents cut short');
   return {
-    label: 'Documents',
+    label: 'Foundations',
     markHtml: renderDepthCell({
       value: formatCharsShort(amount),
       amount,

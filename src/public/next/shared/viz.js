@@ -698,7 +698,7 @@ export function cellState(cell) {
   const v = GRID_CHECKS.map((c) => cell[c.key]);
   if (v.includes('needs-you')) return { kind: 'needs-you', word: 'Needs you' };
   if (cell.saved === 'done') {
-    if (!v.includes('off')) return { kind: 'ready', word: 'Resumes' };
+    if (!v.includes('off')) return { kind: 'ready', word: 'Can continue' };
     return cell.connected === 'off' ? { kind: 'off', word: 'Not connected' } : { kind: 'off', word: 'Not set up' };
   }
   if (v.every((x) => x === 'unknown')) return { kind: 'unknown', word: 'Unknown' };
@@ -799,7 +799,7 @@ export function readinessGrid(o) {
 
 // ═══ 7 · FLOW DIAGRAM ══════════════════════════════════════════════════════
 /** What moves along an edge — the verbs the thesis uses, closed. */
-export const FLOW_VERBS = Object.freeze(['feeds', 'reads', 'is read by', 'sends to', 'pulls from', 'flows into']);
+export const FLOW_VERBS = Object.freeze(['feeds', 'reads', 'is read by', 'sends to', 'gets updates from', 'flows into']);
 /**
  * flowDiagram({ label, nodes: [{ id, col, row, title, sub?, brain?, icon? }],
  *               edges: [{ from, to, verb, label?, waiting?, what? }], showText? })

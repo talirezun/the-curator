@@ -111,9 +111,9 @@ export function statusSentence(o, now = Date.now()) {
   if (mirrorPages !== null && mirrorPages > 0) {
     parts.push('The shared wiki has ' + fmtPages(mirrorPages) + (pulledAge ? ', updated ' + pulledAge + '.' : '.'));
   } else if (role === 'admin' && !o.onMirror && ms(conn.last_synthesis_at) === null) {
-    parts.push('You have not run a synthesis yet, so the shared wiki is empty until you do.');
+    parts.push('You have not combined yet, so the shared wiki is empty until you do.');
   } else if (pulledAge === null) {
-    parts.push('You have not pulled the group’s pages yet.');
+    parts.push('You have not got the group’s pages yet.');
   } else {
     parts.push('Last updated ' + pulledAge + '.');
   }
@@ -151,7 +151,7 @@ export function priceState(est) {
 /** The Send row's cost clause (Simple and Pro alike). */
 export function sendCostWords(est, pending) {
   const s = priceState(est);
-  if (s === 'needs-key') return 'add an AI key in Settings to send';
+  if (s === 'needs-key') return 'add an API key in Settings to send';
   if (s === 'free') return 'free on ' + str(est.modelLabel);
   if (s === 'priced') {
     const t = rangeText(est.push.usdLow, est.push.usdHigh);
@@ -191,7 +191,7 @@ export function pushConfirmWords(o) {
  *  (the number of pairs is unknown until the run reads the contributions). */
 export function synthCostWords(est) {
   const s = priceState(est);
-  if (s === 'needs-key') return 'Add an AI key in Settings to run it.';
+  if (s === 'needs-key') return 'Add an API key in Settings to run it.';
   if (s === 'free') return 'It runs on ' + str(est.modelLabel) + ', which is free.';
   if (est && est.resolve && num(est.resolve.usd) !== null) {
     const one = formatUsdTypical(est.resolve.usd);
@@ -237,7 +237,7 @@ export function sendRow(conn, est, acting) {
 export function pushCostLine(est, pending) {
   const s = priceState(est);
   const each = 'Send summarises each page with your AI model, which spends API credits';
-  if (s === 'needs-key') return each + '. Add an AI key in Settings to send.';
+  if (s === 'needs-key') return each + '. Add an API key in Settings to send.';
   if (s === 'free') return 'Send summarises each page with ' + str(est.modelLabel) + ', which is free.';
   if (s === 'priced') {
     const t = rangeText(est.push.usdLow, est.push.usdHigh);
@@ -444,14 +444,14 @@ export function figureTiles(o, now = Date.now()) {
   const loaded = c && typeof c === 'object' && Array.isArray(c.members);
   const share = loaded ? shareOf(c.members, c.selfFellowId) : null;
   const syn = ms(conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : null;
-  const pulled = ms(conn.last_pull_at) !== null ? 'pulled ' + fmtAge(conn.last_pull_at, now) : 'no updates yet';
+  const pulled = ms(conn.last_pull_at) !== null ? 'updated ' + fmtAge(conn.last_pull_at, now) : 'no updates yet';
   return [
     tile('To send', conn.read_only ? 'none' : (pending === null ? 'unknown' : fmtCount(pending)), conn.read_only ? 'read-only member' : 'pages ready'),
     tile('Skipped', fmtCount(skips), 'after failures'),
     tile('Members', loaded ? fmtCount(c.members.length) : null, loaded ? 'in ' + str(conn.label) : (c === 'loading' ? 'reading…' : (c && c.error ? 'could not be read' : 'not read yet'))),
     tile('Your share', share && share.pct !== null ? share.pct + '%' : (loaded ? 'none yet' : null), share && share.total > 0 ? fmtCount(share.mine) + ' of ' + fmtCount(share.total) + ' pages' : ''),
     tile('Your copy', num(o && o.mirrorPages) !== null ? fmtCount(o.mirrorPages) : null, 'pages · ' + pulled),
-    tile('Synthesis', syn || 'never', syn ? (roleOf(conn) === 'admin' ? 'run by you' : 'run from this computer') : (roleOf(conn) === 'admin' ? 'you run it' : 'run by the admin')),
+    tile('Combine', syn || 'never', syn ? (roleOf(conn) === 'admin' ? 'run by you' : 'run from this computer') : (roleOf(conn) === 'admin' ? 'you run it' : 'run by the admin')),
   ];
 }
 

@@ -83,9 +83,9 @@ function linesSvg(picks) {
 export function handoff(o) {
   const opts = o || {};
   const n = opts.note;
-  if (!n || typeof n !== 'object') throw new Error('handoff: a note is required');
+  if (!n || typeof n !== 'object') throw new Error('handoff: a handoff is required');
   const title = str(n.title);
-  if (!title) throw new Error('handoff: the note needs its headline');
+  if (!title) throw new Error('handoff: the handoff needs its headline');
   const picks = Array.isArray(opts.picks) ? opts.picks : [];
   for (const p of picks) {
     if (!p || !str(p.name)) throw new Error('handoff: every pick needs a name');
@@ -94,7 +94,7 @@ export function handoff(o) {
   const openId = str(n.openId);
   const tid = str(n.targetId) && ID_RE.test(n.targetId) ? ' id="' + n.targetId + '"' : '';
   const counts = (Array.isArray(n.counts) ? n.counts : []).filter(str);
-  const card = '<button type="button" class="kit-ho-note"' + tid + (openId ? ' data-kit-row-open="' + escapeHtml(openId) + '"' : '') + '>' + '<span class="visually-hidden">Open the latest note: </span>'
+  const card = '<button type="button" class="kit-ho-note"' + tid + (openId ? ' data-kit-row-open="' + escapeHtml(openId) + '"' : '') + '>' + '<span class="visually-hidden">Open the latest handoff: </span>'
     + '<span class="kit-ho-by">' + (str(n.mono) ? monoTile(n.mono) : '') + '<span>' + escapeHtml(str(n.by)) + '</span>'
       + (str(n.size) ? '<span class="kit-ho-size"> · ' + escapeHtml(n.size) + '</span>' : '') + '</span>'
     + '<span class="kit-ho-title">' + escapeHtml(title) + '</span>'
@@ -128,7 +128,7 @@ export function handoff(o) {
           + '</li>';
       }).join('') + '</ul></div>'
     : '';
-  return '<section class="kit-ho' + (picks.length ? '' : ' is-alone') + '" data-part="handoff" aria-label="' + escapeHtml(str(opts.label) || 'The latest handoff and who picks it up') + '">'
+  return '<section class="kit-ho' + (picks.length ? '' : ' is-alone') + '" data-part="handoff" aria-label="' + escapeHtml(str(opts.label) || 'The latest handoff and who can continue from it') + '">'
     + '<div class="kit-ho-main">' + card + (picks.length ? linesSvg(picks) + picksHtml : '') + '</div>'
     + (typeof opts.foot === 'string' && opts.foot ? '<div class="kit-ho-foot">' + opts.foot + '</div>' : '')
     + '</section>';

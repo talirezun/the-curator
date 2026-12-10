@@ -60,7 +60,7 @@ function plural(n, one, many) {
 }
 
 /** One line: what deleting a work-stream's notes does (e2e M7). */
-export const WS_DELETE_CONSEQUENCE = 'Its latest handoff and its journal go to The Curator’s trash, from every computer that saved them. Its connection to The Curator is not touched.';
+export const WS_DELETE_CONSEQUENCE = 'Its latest handoff and its Save history go to The Curator’s trash, from every computer that saved them. Its connection to The Curator is not touched.';
 
 /**
  * THE QUESTION NAMES THE NOTES, NEVER ONE AGENT (re-audit 2 item 3, v4.3.0
@@ -78,7 +78,7 @@ export function wsDeleteQuestion(del) {
 /** The latest note's drawer (gate final #10): the press says WHAT it deletes —
  *  the latest note and the journal saved under that name — and asks first. */
 export function wsDeleteDrawerLabel(scope) {
-  return 'Delete the latest handoff and journal saved as “' + String(scope || '') + '”';
+  return 'Delete the latest handoff and Save history saved as “' + String(scope || '') + '”';
 }
 
 /** The press's own words, on the Now card and on a History row. */
@@ -138,11 +138,11 @@ function machineLine(m, nowMs) {
   const tool = m.harnessLabel || m.harness;
   if (tool) facts.push(tool);
   if (m.hasPrevious) facts.push('with a kept previous handoff');
-  if (!m.hasCurrent) facts.push('no handoff, journal only');
+  if (!m.hasCurrent) facts.push('no handoff, Save history only');
   return (
     '<li class="mem-wsdel-machine">' +
       '<span class="mem-wsdel-machine-name">' + escapeHtml(m.machine) + '</span>' +
-      (m.isThisMachine ? ' <span class="mem-wsdel-mine">this machine</span>' : '') +
+      (m.isThisMachine ? ' <span class="mem-wsdel-mine">this computer</span>' : '') +
       (m.headline ? ' — “' + escapeHtml(m.headline) + '”' : '') +
       (facts.length ? '<span class="mem-wsdel-facts"> · ' + escapeHtml(facts.join(' · ')) + '</span>' : '') +
     '</li>'
@@ -187,7 +187,7 @@ export function wsDeleteCardHtml(del, nowMs = Date.now()) {
 
   let what;
   if (del.loading) {
-    what = '<div class="mem-wsdel-body">Reading every machine’s saved copy of this handoff…</div>';
+    what = '<div class="mem-wsdel-body">Reading every computer’s saved copy of this handoff…</div>';
   } else if (del.loadError) {
     what = '<div class="mem-wsdel-body">Could not read what this would delete: ' + escapeHtml(del.loadError) +
       ' Nothing was deleted.' + errorDetailHtml(del.loadError) + '</div>';
@@ -195,9 +195,9 @@ export function wsDeleteCardHtml(del, nowMs = Date.now()) {
     what =
       '<div class="mem-wsdel-body">' + (total === 1
         ? 'This removes the only saved copy of <span class="mem-wsdel-name">' + escapeHtml(scope) +
-          '</span>, with its Journal:'
+          '</span>, with its Save history:'
         : 'This removes ' + escapeHtml(plural(total, 'saved copy', 'saved copies')) +
-          ' of <span class="mem-wsdel-name">' + escapeHtml(scope) + '</span>, one per machine, each with its Journal:') +
+          ' of <span class="mem-wsdel-name">' + escapeHtml(scope) + '</span>, one per computer, each with its Save history:') +
       '</div>' +
       '<ul class="mem-wsdel-list">' + machines.map((m) => machineLine(m, nowMs)).join('') + '</ul>' +
       sharedInstallIds(machines).map((g) => '<div class="mem-wsdel-body">' +

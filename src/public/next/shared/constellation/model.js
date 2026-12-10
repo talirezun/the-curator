@@ -32,7 +32,7 @@ export const UNLINKED_LEGEND = UNLINKED + ': no links to the other quoted pages'
 export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Sources';
 export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 flies back to the whole brain and keeps the answer on it; V moves, S selects, L opens Layers, X on a number adds or removes its page, ⌘Z or Ctrl+Z undoes a change to the selection';
 export const BUTTONS = Object.freeze({
-  connect: 'Connect two notes',
+  connect: 'Connect two pages',
   // owner (b), 2026-12-06: the head's button CLEARS the answer (the breadcrumb's
   // "Whole brain" and the key 0 only move the camera)
   clearMap: 'Clear the map',
@@ -154,17 +154,17 @@ export function announceLevel(level, label) {
 export const CONNECT = Object.freeze({
   switchLabel: 'What the map shows',
   answerPages: 'The answer’s pages',
-  connect: 'Connect two notes',
-  pick: 'Pick a note',
-  fromLabel: 'The note the path starts at',
-  toLabel: 'The note the path ends at',
-  panelKicker: 'How they link in your notes',
+  connect: 'Connect two pages',
+  pick: 'Pick a page',
+  fromLabel: 'The page the path starts at',
+  toLabel: 'The page the path ends at',
+  panelKicker: 'How they link in your pages',
   free: 'Free · worked out from your links on this computer',
   sameName: 'two pages with the same name, one in each domain',
   askLink: 'Ask about this link',
   working: 'Working out the path…',
-  pickBoth: 'Pick two notes to see how your notes link them.',
-  same: 'Pick two different notes.',
+  pickBoth: 'Pick two pages to see how your pages link them.',
+  same: 'Pick two different pages.',
   noPath: 'Your notes do not link these two, not even through a page with the same name in two domains.',
   notReady: 'The map is Off on this computer, so it cannot work out a path.',
   failed: 'The path could not be worked out just now.',
@@ -406,7 +406,7 @@ export const LAYER_TIPS = Object.freeze({
   domains: 'Your domains’ names, with their page counts at the wide view.',
   types: 'Draws each dot by the folder its page is in: ● entity, ▲ concept, ■ summary.',
   mostLinked: 'A dashed ring on the pages the most other pages link to, in each domain.',
-  orphans: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you dismissed.',
+  orphans: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you left as is.',
   recent: 'From each page’s “created” date, never a file’s time.',
   summaries: 'Summary pages: one for each source you added.',
   entities: 'Entity pages: the people, places, things and works your sources name.',
@@ -526,7 +526,7 @@ export function headline(o) {
     const read = Math.round(+x.read || 0);
     let text;
     if (read > 0) text = plural(read, 'page', 'pages') + ' read, ' + (quoted ? n(quoted) + ' quoted' : 'none quoted yet') + (x.streaming && quoted ? ' so far' : '');
-    else text = quoted ? n(quoted) + ' quoted' + (x.streaming ? ' so far' : '') : 'Reading your notes…';
+    else text = quoted ? n(quoted) + ' quoted' + (x.streaming ? ' so far' : '') : 'Reading your pages…';
     return { text, where: x.domain ? { prep: 'in', domain: String(x.domain), slot: x.slot == null ? null : x.slot } : null };
   }
   return { text: plural(x.pages, 'page', 'pages') + ' in ' + plural(x.domains, 'domain', 'domains'), where: null };
@@ -649,7 +649,7 @@ export function insetLabel(o) {
 /** The still drawing's figure label (its text alternative's title). */
 export function stillLabel(o) {
   const x = o || {};
-  if (x.view === 'connect') return 'How the two notes link, step by step';
+  if (x.view === 'connect') return 'How the two pages link, step by step';
   if (x.view === 'answer') return 'The pages behind this answer';
   return 'Your brain, domain by domain';
 }

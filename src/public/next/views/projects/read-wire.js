@@ -339,7 +339,7 @@ export function mountWhatTheyRead(el, ctx) {
     const st = { fit: prev.fit || null, fitBusy: false, fitError: prev.fitError || null, applyBusy: false, applyError: prev.applyError || null, busySlug: null };
     const f = S.read && S.read.foundations;
     show(drawer('documents', {
-      kicker: 'foundational documents', title: FOUNDATIONAL,
+      kicker: 'foundations', title: FOUNDATIONAL,
       infoHtml: infoTip({ id: 'rd-docs-info', key: 'context.documents' }),
       line: rows.length ? rows.length + (rows.length === 1 ? ' document' : ' documents') + ' · Always read ones are counted in the picture; the rest are read only when an agent asks' : 'None yet',
       body: documentsBody({ rows, pro: pro(), readonly: readonly(), ...st, manifestError: f && f.manifestError ? String(f.manifestError.message || f.manifestError) : null }),
@@ -457,7 +457,7 @@ export function mountWhatTheyRead(el, ctx) {
   // Add a document (the one door → the choice) ──────────────────────────────
   function openAddDocument() {
     show(drawer('documents', {
-      kicker: 'foundational documents', title: 'Add a document',
+      kicker: 'foundations', title: 'Add a document',
       line: 'Choose where it comes from.',
       body: addDocumentBody(),
       footer: { end: [{ kind: 'secondary', label: 'Back to the list', attrs: { 'data-rd-dr': 'documents' } }] },
@@ -494,7 +494,7 @@ export function mountWhatTheyRead(el, ctx) {
     const doors = doorsFor(fx, { readonly: readonly() });
     const keepScroll = (doc.getElementById('fadd-cands') || {}).scrollTop || 0;
     show(drawer('documents', {
-      kicker: 'foundational documents', title: rec.door === 'github' ? 'From GitHub' : 'From this computer',
+      kicker: 'foundations', title: rec.door === 'github' ? 'From GitHub' : 'From this computer',
       body: renderAddPanel(rec, fx, doors[rec.door], { readWithInfo: rec.door === 'github' ? explainerMark('fadd-readwith-info', 'context.read-with') : null }).replace(/<button type="button" class="btn btn-ghost btn-xs" id="fadd-cancel"[^>]*>Cancel<\/button>/, ''),
       footer: { end: [{ kind: 'secondary', label: 'Back', attrs: { 'data-rd-dr': 'doc-add' } }] },
     }), 'doc-from', { door: rec.door });
@@ -601,7 +601,7 @@ export function mountWhatTheyRead(el, ctx) {
     const skeletons = docsOf(S.read).filter((d) => d.skeleton === true).map((d) => ({ slug: d.slug, role: d.role, title: d.title }));
     const text = composeDraftingAsk({ domain, project, documents: skeletons });
     show(drawer('documents', {
-      kicker: 'foundational documents', title: ASK_AGENT_DRAFT,
+      kicker: 'foundations', title: ASK_AGENT_DRAFT,
       infoHtml: infoTip({ id: 'rd-draft-info', key: 'context.drafting-request' }),
       body: draftBody({ text }),
       footer: { end: [{ kind: 'secondary', label: 'Back', attrs: { 'data-rd-dr': 'doc-add' } }, { kind: 'primary', label: 'Copy the request', attrs: { 'data-rd-dr': 'draft-copy' } }] },

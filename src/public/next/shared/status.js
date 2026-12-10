@@ -155,7 +155,7 @@ export const MARKER_WORDS = Object.freeze({
   // 'Last backup not known here', 'Changes not counted'. The age and count
   // forms ("Backed up 2 h ago", "14 changes waiting") are composed by
   // views/sync/page.js stateMark in the same markup.
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works']),
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —

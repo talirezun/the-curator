@@ -2268,7 +2268,7 @@ function renderCard(conn) {
           ? '<div class="sb-confirm-inline">' +
               '<span>Leave this Shared Brain? Your local wiki files stay exactly as they are, including the read-only ' +
               (mirrorDomain ? '<span class="sb-name">' + escapeHtml(mirrorDomain) + '</span> read-only copy' : 'read-only copy') +
-              ' — only the Backup connection is removed from this machine. This does not remove you as a GitHub ' +
+              ' — only the Backup connection is removed from this computer. This does not remove you as a GitHub ' +
               'collaborator on the repo; ask the admin for that. You can rejoin any time with a new invite code.' + leaveConsequences(conn) + '</span>' +
               '<div class="sb-confirm-actions">' +
                 '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="leave-confirm"' + (busy ? ' disabled' : '') + '>' +
@@ -3110,7 +3110,7 @@ function renderAdminToken(card, aff, busy, connId) {
       '<div class="sb-confirm-inline sb-confirm-block">' +
         '<span>' +
           'Rotate the admin code? The CURRENT code stops working immediately — anywhere you stored it becomes invalid, ' +
-          'including any other machine you administer this brain from.' +
+          'including any other computer you administer this brain from.' +
           ' The new one is shown <strong>once</strong> and never again — have your password manager open before you continue.' +
         '</span>' +
         '<input type="password" class="sb-revoke-input" id="sb-rotate-token-' + escapeHtml(connId || '') + '" ' +

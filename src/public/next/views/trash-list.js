@@ -73,11 +73,11 @@ export function trashContainsText(e) {
   if (e.kind === 'domains') {
     if (Number.isInteger(c.pages)) parts.push(plural(c.pages, 'page', 'pages'));
     if (c.conversations) parts.push(plural(c.conversations, 'conversation', 'conversations'));
-    if (c.rawSources) parts.push(plural(c.rawSources, 'raw source', 'raw sources'));
+    if (c.rawSources) parts.push(plural(c.rawSources, 'original file', 'original files'));
     if (c.projects) parts.push(plural(c.projects, 'project', 'projects'));
-    if (c.handoffs) parts.push(plural(c.handoffs, 'saved note', 'saved notes'));
+    if (c.handoffs) parts.push(plural(c.handoffs, 'saved handoff', 'saved handoffs'));
   } else if (e.kind === 'projects') {
-    if (c.hasBrief) parts.push('standing brief');
+    if (c.hasBrief) parts.push('brief');
     if (Number.isInteger(c.scopes)) parts.push('notes from ' + plural(c.scopes, 'agent', 'agents'));
   } else if (e.kind === 'scopes') {
     if (Number.isInteger(c.machines)) parts.push(plural(c.machines, 'saved copy', 'saved copies'));

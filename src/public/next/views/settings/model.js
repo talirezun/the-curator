@@ -149,7 +149,7 @@ export function updateClause(o) {
 /** The model clause, from { noKey, modelLabel, providerName, fellBackTo }. */
 export function modelClause(o) {
   const x = o || {};
-  if (x.noKey === true) return 'Add an AI key to build your wiki.';
+  if (x.noKey === true) return 'Add an API key to build your wiki.';
   const label = typeof x.modelLabel === 'string' ? x.modelLabel.trim() : '';
   if (!label) return '';
   const prov = typeof x.providerName === 'string' && x.providerName.trim() ? ' (' + x.providerName.trim() + ')' : '';
@@ -254,8 +254,8 @@ export function folderSentence(domains) {
  */
 export function ghTokenSentence(s) {
   if (!s || typeof s !== 'object') return '';
-  if (s.present === true) return 'A GitHub read-only token is saved. Project Documents use it to read-only copy a repository.';
-  return 'No GitHub read-only token. Project Documents need one to read-only copy a repository.';
+  if (s.present === true) return 'A GitHub read-only token is saved. Project Foundations use it to read-only copy a repository.';
+  return 'No GitHub read-only token. Project Foundations need one to read-only copy a repository.';
 }
 
 // ── GENERAL › SYSTEM CHECK ──────────────────────────────────────────────────

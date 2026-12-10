@@ -1037,7 +1037,7 @@ export function renderFoundationsChooser(cfg) {
         'Read over the network. No checkout needed on this computer.') +
       (choice.allowLater
         ? opt('later', 'Decide later',
-          'Nothing is written now. Documents asks again when you are ready.')
+          'Nothing is written now. Foundations asks again when you are ready.')
         : '') +
     '</div>';
 
@@ -1778,7 +1778,7 @@ export async function readPickedFile(file, readerImpl) {
   if (kind === 'pdf') {
     return {
       ...base, title: titleFromText('', name), text: '', error: 'is a PDF — not read',
-      refusal: 'Documents are kept word for word; a PDF needs converting. Add it to the '
+      refusal: 'Foundations are kept word for word; a PDF needs converting. Add it to the '
         + 'wiki, or export it as Markdown first.',
     };
   }
@@ -1786,7 +1786,7 @@ export async function readPickedFile(file, readerImpl) {
     return {
       ...base, title: titleFromText('', name), text: '',
       error: 'is not Markdown or text — not read',
-      refusal: 'Documents are kept word for word, so they have to be Markdown or text. '
+      refusal: 'Foundations are kept word for word, so they have to be Markdown or text. '
         + shortFileName(name) + ' is neither. Add it to a wiki as a source instead, or export it '
         + 'as Markdown first.',
     };

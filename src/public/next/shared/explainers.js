@@ -145,10 +145,10 @@ const E = {
     points: [
       { icon: 'folder', text: 'Add them from this computer or GitHub, or write one here.' },
       { icon: 'refresh', text: 'A **mirrored** document follows its original; change it there.' },
-      { icon: 'pencil', text: 'Documents you write or copy in are yours to edit here.' },
+      { icon: 'pencil', text: 'Foundations you write or copy in are yours to edit here.' },
     ],
     try: 'Mark one or two documents **Always read** — most projects need no more.',
-    guide: { key: 'context.documents', heading: 'Documents — the files that travel with a project' },
+    guide: { key: 'context.documents', heading: 'Foundations — the files that travel with a project' },
   },
 
   'context.memory': {
@@ -168,10 +168,10 @@ const E = {
     },
     points: [
       { icon: 'computer', text: 'Each computer keeps its own handoffs, so a backup never overwrites them.' },
-      { icon: 'agent', text: 'Each save replaces that handoff; the Journal keeps one line per save.' },
+      { icon: 'agent', text: 'Each save replaces that handoff; Save history keeps one line per save.' },
     ],
     try: 'Copy the “continue” prompt and paste it into your agent.',
-    guide: { key: 'context.memory', heading: 'Memory — the brief, Handoffs and the Journal' },
+    guide: { key: 'context.memory', heading: 'Project context — the brief, Handoffs and Save history' },
   },
 
   'context.knowledge': {
@@ -208,7 +208,7 @@ const E = {
   // to the user guide (the step's marks are words on screen already).
   'context.setup': {
     label: 'About ready to resume',
-    title: 'Ready to resume',
+    title: 'Can continue',
     lead: 'Each agent harness on each computer, by four checks. Another computer shows only what a save there proves.',
     visual: {
       type: 'table',
@@ -265,7 +265,7 @@ const E = {
   'onboarding.frame': {
     label: 'How The Curator fits together',
     title: 'How it fits together',
-    lead: 'Build your brain from what you read, share it with your team, and give it to your agents.',
+    lead: 'Turn what you read into a wiki, share it with your team, and give it to your agents.',
     visual: { type: 'frame' },
     points: [
       { icon: 'file', text: 'Start with one door; the other works whenever you want it.' },
@@ -312,12 +312,12 @@ const E = {
     // words wait for v4.13.0, contract Q2).
     label: 'About Ask',
     title: 'Ask',
-    lead: 'Ask your notes a question: the answer is written only from your own pages, and numbers the pages it quotes. The same numbers mark those pages on the Map.',
+    lead: 'Ask your pages a question: the answer is written only from your own pages, and numbers the pages it quotes. The same numbers mark those pages on the Map.',
     // v3.72.0: C2's multi-select claim ("the domain chips choose which wikis")
     // is gone with the chips, and the retired `chat.project` ⓘ folds in here.
     points: [
       { icon: 'search', text: 'Each conversation reads one domain; another domain starts a new conversation.' },
-      { icon: 'pencil', text: 'A pinned project adds its brief and **Documents**, read but never changed.' },
+      { icon: 'pencil', text: 'A pinned project adds its brief and **Foundations**, read but never changed.' },
       { icon: 'window', text: '**Length** sets how long answers are; **Model** picks who answers.' },
     ],
     try: 'Ask “What do I know about …?” about something you added.',
@@ -405,7 +405,7 @@ const E = {
   'map.layer-orphans': {
     label: 'About the Nothing links here layer',
     title: 'Nothing links here',
-    lead: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you dismissed.',
+    lead: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you left as is.',
     guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
@@ -458,10 +458,10 @@ const E = {
       ],
     },
     points: [
-      { icon: 'layers', text: 'In Pro, **Wiki**, **Project files** and **All** switch what the table shows.' },
+      { icon: 'layers', text: 'In Pro, **Wiki**, **Foundations** and **All** switch what the table shows.' },
       { icon: 'grow', text: 'Links between pages are what Obsidian draws as the graph.' },
     ],
-    guide: { key: 'domains.pages', heading: 'The Pages tab — Wiki · Project files · All' },
+    guide: { key: 'domains.pages', heading: 'The Pages tab — Wiki · Foundations · All' },
   },
 
   'domains.health': {
@@ -474,7 +474,7 @@ const E = {
       { icon: 'check', text: 'Nothing changes until you press a button.' },
     ],
     try: 'One merge can settle several pairs.',
-    guide: { key: 'domains.health', heading: 'Wiki Health' },
+    guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
   'settings.general': {
@@ -486,7 +486,7 @@ const E = {
       { icon: 'folder', text: '**Knowledge folder** is the folder your wiki lives in.' },
       { icon: 'agent', text: '**Agents** says whether Claude Code, Codex or Cursor reach your knowledge.' },
     ],
-    guide: { key: 'app.first-run', heading: 'First run — the Getting started panel' },
+    guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
   },
 
   'shared.page': {
@@ -522,7 +522,7 @@ const E = {
       rows: [
         ['Knowledge', 'the wiki pages adding a source writes', 'grows with each source'],
         ['Memory', 'a project’s brief and Handoffs', 'each save replaces the last'],
-        ['Documents', 'a project’s decisions and plans', 'read word for word'],
+        ['Foundations', 'a project’s decisions and plans', 'read word for word'],
       ],
     },
     points: [
@@ -580,7 +580,7 @@ const E = {
       ],
     },
     points: [
-      { icon: 'agent', text: 'An agent that starts in that folder resumes this project unasked.' },
+      { icon: 'agent', text: 'An agent that starts in that folder continues this project unasked.' },
     ],
     guide: { key: 'domains.marker-line', heading: 'Resuming — the one line to learn' },
   },
@@ -607,7 +607,7 @@ const E = {
     points: [
       { icon: 'folder', text: 'Any name works; saved lowercase with dashes. Nothing in the wiki moves.' },
       { icon: 'pencil', text: '**The brief** is optional; write it later in **What they read**.' },
-      { icon: 'file', text: 'Add **Documents** later, from this computer or from GitHub.' },
+      { icon: 'file', text: 'Add **Foundations** later, from this computer or from GitHub.' },
     ],
     guide: { key: 'memory.foundations-edit', heading: 'Start a project' },
   },
@@ -616,15 +616,15 @@ const E = {
   // (FOUNDATIONS_INFO_HTML). Lives only as long as that chooser does; when the
   // form drops it, this entry goes with it.
   'domains.new-project-documents': {
-    label: 'About a new project’s Documents',
-    title: 'Documents',
-    lead: '**Documents** are the files your agents read word for word: your decisions, conventions and plans.',
+    label: 'About a new project’s Foundations',
+    title: 'Foundations',
+    lead: '**Foundations** are the files your agents read word for word: your decisions, conventions and plans.',
     points: [
       { icon: 'folder', text: 'Choose where they come from, or press **Decide later**.' },
       { icon: 'refresh', text: 'A **mirrored** document follows its original; change it there.' },
-      { icon: 'pencil', text: 'Documents you write or copy in are yours to edit.' },
+      { icon: 'pencil', text: 'Foundations you write or copy in are yours to edit.' },
     ],
-    guide: { key: 'context.documents', heading: 'Documents — the files that travel with a project' },
+    guide: { key: 'context.documents', heading: 'Foundations — the files that travel with a project' },
   },
 
   // D12 · ④ Shared Brain on the domain page — `dm-shared-info`.
@@ -804,7 +804,7 @@ const E = {
       { icon: 'search', text: '**Text size** scales every word; controls and layout keep their size.' },
       { icon: 'computer', text: '**Menu bar** shows what your agents just saved. Mac app only.' },
     ],
-    guide: { key: 'settings.text-size', heading: 'Appearance and the setup guide' },
+    guide: { key: 'settings.text-size', heading: 'Appearance and Setup' },
   },
 
   // General · System check — `settings-block-info-system-check`.
@@ -813,7 +813,7 @@ const E = {
     title: 'System check',
     lead: '**System check** confirms the app is set up. It never opens a wiki page.',
     points: [
-      { icon: 'check', text: 'It checks your AI key, the knowledge folder, key files and Backup.' },
+      { icon: 'check', text: 'It checks your API key, the knowledge folder, key files and Backup.' },
       { icon: 'search', text: 'To fix broken links or duplicates, use a domain’s **Wiki health**.' },
     ],
     guide: { key: 'settings.system-check-guide', heading: 'System check' },
@@ -931,7 +931,7 @@ const E = {
     lead: 'The **Knowledge folder** is the folder on this computer that holds every domain you have.',
     points: [
       { icon: 'folder', text: '**Vault folder** — where your wiki lives. Obsidian opens it too.' },
-      { icon: 'repo', text: '**GitHub read-only token** — lets Documents mirror from GitHub.' },
+      { icon: 'repo', text: '**GitHub read-only token** — lets Foundations mirror from GitHub.' },
     ],
     guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
   },
@@ -954,7 +954,7 @@ const E = {
   'settings.github-token': {
     label: 'About the GitHub read-only token',
     title: 'GitHub read-only token',
-    lead: 'A GitHub token that can only read the repositories you pick, so Documents can mirror them.',
+    lead: 'A GitHub token that can only read the repositories you pick, so Foundations can mirror them.',
     visual: {
       type: 'steps',
       caption: 'Create the GitHub token on GitHub',
@@ -1023,21 +1023,21 @@ const E = {
     label: 'About the AI checks',
     title: 'The AI checks',
     lead: 'Each AI check shows its price on its button before it runs. Nothing is spent until you press it.',
-    guide: { key: 'domains.health', heading: 'Wiki Health' },
+    guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
   'domains.more-pro': {
     label: 'What Pro adds here',
     title: 'More in Pro',
     lead: 'Pro shows every page in a table with its links and size, and this domain’s own files.',
-    guide: { key: 'domains.health', heading: 'Wiki Health' },
+    guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
   'home.page': {
     label: 'About Home',
     title: 'Home',
     lead: 'Everything that needs you, across your three brains, in one list. Each row has one button.',
-    guide: { key: 'app.first-run', heading: 'First run — the Getting started panel' },
+    guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
   },
 
   'shared.enable': {
@@ -1047,7 +1047,7 @@ const E = {
     points: [
       { icon: 'folder', text: 'Nothing leaves this computer until you push a domain.' },
     ],
-    guide: { key: 'shared.getting-started', heading: 'Getting started' },
+    guide: { key: 'shared.getting-started', heading: 'Setup' },
   },
 
   // Each connection's Access token row — `sb-sec-token-info-<id>`.
@@ -1072,7 +1072,7 @@ const E = {
       { icon: 'pencil', text: 'Adding someone as a collaborator lets them write to it.' },
       { icon: 'file', text: 'The brain name is the label every member sees.' },
     ],
-    guide: { key: 'shared.getting-started', heading: 'Getting started' },
+    guide: { key: 'shared.getting-started', heading: 'Setup' },
   },
 
   // Wizard step 3 — `sbw-pat-info`.
@@ -1228,7 +1228,7 @@ const E = {
  * first node works alone.
  */
 export const FRAMING = {
-  sentence: 'Build your brain from what you read, share it with your team, and give it to your agents.',
+  sentence: 'Turn what you read into a wiki, share it with your team, and give it to your agents.',
   caption: 'One knowledge folder on this computer',
   nodes: [
     { id: 'second-brain', name: BRAINS.you.name, places: 'Pages · Ask', line: 'Your reading, turned into a wiki.' },
@@ -1246,9 +1246,9 @@ export const SCREEN_WORDS = [
   // v4.12.0 "computers": the new places' own words.
   'Copy the list', 'in use now', 'I use it',
   // Phase 3 (the Domain page): the Pro Pages lens's middle word.
-  'Project files',
-  'the brief', 'The brief', 'Documents', 'Memory', 'Knowledge', 'Handoffs', 'Journal',
-  'Agent connections', 'Session start', 'read first', 'on request', 'not at start', 'mirrored',
+  'Foundations',
+  'the brief', 'The brief', 'Foundations', 'Memory', 'Knowledge', 'Handoffs', 'Journal',
+  'Agent connections', 'Session start', 'read first', 'When needed', 'Hidden', 'mirrored',
   // Phase 2 (Projects): the page's own words.
   'Always read', 'When needed', 'Hidden', 'Agents', 'Starting kit', 'Now', 'History', 'Budget',
   'Connect an agent', 'Notes',
@@ -1256,9 +1256,9 @@ export const SCREEN_WORDS = [
   'Agent harnesses', 'Connect an agent harness', 'Another agent…',
   // Projects round 3 (P7-2): the tabs follow the questions.
   'Next session', 'What they read',
-  'Window', 'Reading budget', 'Documents at start', 'Copy agent instructions',
+  'Window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',
   'domain', 'Projects', 'New domain', 'Ingest', 'PROJECT', 'Length', 'Model',
-  'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge base', 'MCP bridge',
+  'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge folder', 'MCP server',
   // v4.6.0 — Settings on the kit: its tab names and Spending limits.
   'AI model & keys', 'Knowledge folder', 'Spending limits', 'Providers', 'Trash',
   'Shared Brain', 'Push', 'Pull',

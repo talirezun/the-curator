@@ -65,7 +65,7 @@ export function renderSettingsHeader(m) {
     kicker: 'Settings',
     title: 'Settings',
     statusSentence: x.sentence || '',
-    primaryAction: '<button type="button" class="btn btn-secondary" id="stg-guide-btn">Show setup guide</button>',
+    primaryAction: '<button type="button" class="btn btn-secondary" id="stg-guide-btn">Show Setup</button>',
     strip: x.pro && typeof x.strip === 'string' ? x.strip : '',
     tabs: tabs({ id: SETTINGS_TABS_ID, label: 'Settings', items: x.items || [], active: x.tab, pro: !!x.pro }),
   }) + '</div>';
