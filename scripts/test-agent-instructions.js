@@ -610,7 +610,7 @@ const RM = read('README.md');
       && UG.includes('| Sonnet 5 | with the new sentence | **8 of 8** | 8 of 8 | $2.32 |')
       && UG.includes('| Haiku 4.5 | with the new sentence | **2 of 4** | 2 of 4 | $0.69 |'));
     ok('...and tells the reader the fallback: start a new conversation',
-      UG.includes('**If your tool doesn\'t re-read, start\na new conversation**'));
+      UG.includes('**If your agent harness doesn\'t re-read, start\na new conversation**'));
     // The same rule, the same words, in the other canonical source (the skill).
     ok('the continuity skill carries the SAME re-read rule as the block',
       SK.includes('When the user says continue or resume, or you come back after a pause, call `get_project_context` again before acting — another tool or computer may have saved since.')

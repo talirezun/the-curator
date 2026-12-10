@@ -136,6 +136,9 @@ Read that as the shape of the effect at N=4 per condition, not a constant —
 > able to spawn a local program to reach it; a browser-only assistant is out of scope by
 > construction, not by choice. And capture is **advisory**: nothing forces an agent to save, and a
 > missed save returns the *previous* state — stale, never corrupted.
+> Measured: Claude Code saved in **0 of 4** headless runs with the skill alone; the block
+> **Copy agent instructions** gives you, pasted into the instructions file your agent harness loads
+> every session, took it to 3 of 4 ([the measurement and its limits](docs/working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
 
 ## What it costs
 

@@ -638,7 +638,7 @@ at the top. As you learn the project, fill each one and save it with
 commission). If the project has a repository, export the filled
 foundations into its `docs/` folder on the first commit.
 
-Foundations marked Always read arrive with their text; the rest arrive as an index.
+Foundations marked "read first" arrive with their text; the rest arrive as an index.
 Open any of them by name with `get_project_context` and `slugs` when the work calls
 for it — the brief's "Read before you…" section says which. An index entry with no
 text is a document waiting to be asked for, not one that is missing.
