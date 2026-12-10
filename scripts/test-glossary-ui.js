@@ -103,7 +103,8 @@ export function visibleText(t) {
       return a ? ' ' + a[1] + ' ' : ' ';
     });
   }
-  if (!/\s/.test(t) && !/^[A-Z][a-z]+$/.test(t)) return ''; // an identifier, a class, a route, a key
+  // an identifier, a class, a route, a key: made only of identifier-ish characters (a label with a …, ’ or other punctuation is text)
+  if (!/\s/.test(t) && /^[\w$.\-/:#@\[\]=*>~%?&,(){}+;|\\^<]+$/.test(t) && !/^[A-Z][a-z]+$/.test(t)) return '';
   return t.replace(/\u0000/g, ' ').trim();
 }
 
@@ -165,6 +166,7 @@ section('§1 the scanner finds what it must, and only that');
   ok(visibleText('<div class="sync-decision-title" id="sync-x">Hello there</div>') === 'Hello there', 'class and id attribute values are not shown text');
   ok(/Sync now/.test(visibleText('<button title="Sync now" class="a">Go go</button>')), 'a shown attribute (title) IS scanned');
   ok(visibleText('sync-status') === '' && visibleText('Sync') === 'Sync', 'an identifier is skipped; a capitalised single label is not');
+  ok(visibleText('Push…') === 'Push…' && findRetired(visibleText('Push…'), 'x.js', []).length === 1, 'a one-word label with punctuation (“Push…”) is text, not an identifier');
   const allowed = findRetired('Create a classic token on GitHub', 'x.js');
   ok(allowed.length === 1 && allowed[0].allowedBy, 'an allowed sense passes (GitHub’s own "classic token")');
   const bad = findRetired('Paste the token here', 'x.js');
