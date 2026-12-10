@@ -1740,6 +1740,12 @@ section('§10 — THE BINDER: wire() grows no new identifier');
     // v4.3.0 fix round (e2e M2): "+ New project" with no domain says so in a
     // toast — the companion suite injects its `showToast` spy.
     'showToast',
+    // pa-front (audit M7): "+ New project" is a drawer inside Agents' brain.
+    // All three are REAL names in views/memory.js (openNewProjectDrawer is an
+    // import from ../shared/new-project.js; requestProject is an exported
+    // function; loadIndex is a module function), so wire() reaches them in the
+    // product; they are stubbed in the companion's sandbox like the shell pair.
+    'openNewProjectDrawer', 'requestProject', 'loadIndex',
   ]);
   // COMMENTS STRIPPED FIRST. Proven necessary by running it: the docblocks in
   // `wire()` contain prose like "BOTH, because…" and "(the v3.11.0 shape)",

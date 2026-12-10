@@ -164,8 +164,17 @@ console.log('\n§5b G13 — no harness id under a title');
   const pro = textOf(parseHtml(P.olderDrawerBody(M.olderHandoffsModel(resp, { pro: true }))));
   ok(!/claude-code|antigravity/.test(pro) && /saved under the name “main”/.test(pro) && (pro.match(/saved under the name/g) || []).length === 1,
     'a handoff saved under its harness\'s own name shows no id; another name is glossed (Pro, Older handoffs)', pro);
-  const leg = textOf(parseHtml(P.relayFigure(M.handoffsTimeline({ ...resp, saves: [{ at: new Date(Date.now() - 3600e3).toISOString(), stream: 'main', machine: 'm', harnessId: 'antigravity', label: 'Antigravity', headline: 'L', kept: 'full' }] }, {}), 820)));
-  ok(/a save — it writes the latest handoff of that agent harness on that computer/.test(leg), 'the timeline\'s legend defines a save and a handoff (both modes draw it)');
+  // RETIRED BY NAME (pa-front polish 10, pa-int): 'the timeline\'s legend defines a save and a handoff (both modes draw it)' read the legend
+  // under the figure; the legend now lives in the timeline's ⓘ (explainer context.overview). Re-pointed: both modes draw that ⓘ and it defines both.
+  const { EXPLAINERS } = await import('../src/public/next/shared/explainers.js');
+  const xp = EXPLAINERS['context.overview'];
+  const xpText = xp.lead + ' ' + xp.points.map((q) => q.text).join(' ');
+  ok(/A save writes the latest handoff/.test(xpText) && /handoff/.test(xpText), 'the timeline\'s ⓘ defines a save and a handoff', xpText);
+  const mdl = M.handoffsTimeline(resp, {});
+  for (const pro of [false, true]) {
+    const h = textOf(parseHtml(P.timelineHtml({ model: mdl, days: 7 }, pro)));
+    ok(/About the saves timeline/.test(h) || /prj-relay-info/.test(P.timelineHtml({ model: mdl, days: 7 }, pro)), 'the ⓘ that carries the definition is drawn in ' + (pro ? 'Pro' : 'Simple'));
+  }
 }
 
 // ── §6 names (C-1): the contract's /api/computers ─────────────────────────

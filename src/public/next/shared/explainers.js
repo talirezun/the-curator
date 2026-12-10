@@ -120,10 +120,10 @@ const E = {
   'context.overview': {
     label: 'About the saves timeline',
     title: 'The saves timeline',
-    lead: 'Every save of the last days, one line per computer. The next agent continues from the newest handoff.',
+    lead: 'A save writes the latest handoff of an agent harness on a computer. The next agent continues from it.',
     points: [
       { icon: 'agent', text: 'A circle is one save; “N saves” are close together, one dot.' },
-      { icon: 'clock', text: 'Ringed dot: the latest handoff, in full. Older saves keep a headline.' },
+      { icon: 'clock', text: 'Ringed dot: the latest handoff, in full. The one it replaces keeps a headline.' },
       { icon: 'search', text: 'Press a dot to read it. Amber off the line: another name.' },
     ],
     guide: { key: 'context.overview', heading: 'The picture at a glance' },
