@@ -224,7 +224,7 @@ eq(Object.keys(desc.capabilities).sort().join(','), [...EXPECTED_CAPABILITY_KEYS
 // The refusal body.
 const refusal = installMode.capabilityRefusal('canSelfUpdateViaGit', 'update the app');
 eq(refusal.status, 501, 'capabilityRefusal() is a 501, not a 403 (the server is not withholding permission)');
-ok(refusal.body.refused === 'capability_unavailable', 'refusal body carries a machine-readable `refused` code');
+ok(refusal.body.refused === 'capability_unavailable', 'refusal body carries a computer-readable `refused` code');
 ok(refusal.body.capability === 'canSelfUpdateViaGit', 'refusal body NAMES the capability');
 ok(/update the app/.test(refusal.body.error), 'refusal error names the ACTION the user attempted');
 
@@ -633,7 +633,7 @@ function recordingExec(responses = {}) {
   eq(res.statusCode, 501, 'update BUNDLE arm answers 501');
   eq(res.body.reason, 'no-updater',
     'update bundle arm with no engine attached names the missing UPDATER, not the git capability');
-  eq(res.body.refused, 'updater_unavailable', 'and carries a machine-readable refusal code');
+  eq(res.body.refused, 'updater_unavailable', 'and carries a computer-readable refusal code');
   ok(/release page/.test(String(res.body.hint || '')),
     'and the refusal still points at the download page — the behaviour it replaces, kept as the way out');
   eq(rec.calls.length, 0, 'update bundle arm runs ZERO subprocesses — no git, no npm, no build-app.sh');
@@ -669,7 +669,7 @@ const workConfigSrc = read('src/routes/config.js');
 
 // ── §5b-a TEXT ──────────────────────────────────────────────────────────────
 const OSASCRIPT_COMMAND =
-  `      \`osascript -e 'POSIX path of (choose folder with prompt "Select your Knowledge Base folder:")'\`,`;
+  `      \`osascript -e 'POSIX path of (choose folder with prompt "Select your knowledge folder:")'\`,`;
 ok(headConfigSrc.includes(OSASCRIPT_COMMAND), '§5b-a HEAD contains the transcribed osascript command line');
 ok(workConfigSrc.includes(OSASCRIPT_COMMAND), '§5b-a the working tree contains it too, BYTE-IDENTICALLY');
 // ── WHAT THIS COUNT IS FOR, AND WHY IT IS TWO SINCE v3.61.1 ────────────────
@@ -858,7 +858,7 @@ eq(pickDiffers, PICK_INPUTS.length,
     { name: 'no shell attached', exec: { stdout: '/x\n' }, exists: true, busy: false });
   eq(r.status, 501, '§5b bundle arm with NO hook registered answers 501');
   eq(r.body.capability, 'folderPickerStyle', 'and names the capability');
-  eq(r.body.refused, 'capability_unavailable', 'and carries the machine-readable refusal code');
+  eq(r.body.refused, 'capability_unavailable', 'and carries the computer-readable refusal code');
   eq(r.calls.exec.length, 0, 'and runs ZERO subprocesses — it never falls back to osascript');
   eq(r.calls.setDomainsDir.length, 0, 'and changes nothing');
   ok(/type or paste/i.test(r.body.hint || ''), 'and its hint names the typed-path route that needs no dialog');

@@ -247,7 +247,7 @@ try {
     eq(r.body.sessions.length, 0, '…and an empty sessions array');
     eq(r.body.sessionsShown, 0, '', );
     eq(r.body.sessionsTruncated, false, '', );
-    eq(r.body.note, 'no usage log yet — the meter starts counting with the first bridge session on v3.63.0',
+    eq(r.body.note, 'no usage log yet — the meter starts counting with the first MCP server session on v3.63.0',
       '…with the note naming exactly this');
   }
 
@@ -592,7 +592,7 @@ try {
       clearLog();
       const r = await GET('/alpha/saved/capture');
       eq(r.status, 200, 'answers 200 with saves present and NO log at all');
-      eq(r.body.logPresent, false, 'CONTROL: there really is no log on this machine');
+      eq(r.body.logPresent, false, 'CONTROL: there really is no log on this computer');
       eq(r.body.totals.sessions, 0, 'CONTROL: so of course it reports no session');
       ok(typeof r.body.newestSaveAt === 'string' && Number.isFinite(Date.parse(r.body.newestSaveAt)),
         'CONTROL: and the store still shows the save, same as the block above',
@@ -636,7 +636,7 @@ try {
       // install, so it is discovered rather than guessed.
       const scopeDir = join(DOMAINS, 'alpha', 'state', 'saved', 'session-x');
       const machine = readdirSync(scopeDir)[0];
-      ok(!!machine, 'CONTROL: the save really wrote a machine folder', String(machine));
+      ok(!!machine, 'CONTROL: the save really wrote a computer folder', String(machine));
       const jl = join(scopeDir, machine, 'journal.jsonl');
       const lines = readFileSync(jl, 'utf8').trim().split('\n')
         .map((l) => { const o = JSON.parse(l); o.at = '2020-01-02T03:04:05.000Z'; return JSON.stringify(o); });
@@ -682,7 +682,7 @@ try {
   }
 
   // ═════════════════════════════════════════════════════════════════════
-  section('§12  v3.66.0 — the meter reads the UNION of this machine’s usage logs');
+  section('§12  v3.66.0 — the meter reads the UNION of this computer’s usage logs');
   // ═════════════════════════════════════════════════════════════════════
   //
   // A checkout's server and the installed .app's bridge write two different
@@ -699,7 +699,7 @@ try {
     writeLog([{ ts: T(10), tool: 'save_working_state', domain: 'alpha', project: 'union', ok: true, refused: false, ms: 1, sid: '0a0a0a0a0a0a' }]);
     writeFileSync(BLOG, `${JSON.stringify({ ts: T(20), tool: 'save_working_state', domain: 'alpha', project: 'union', ok: true, refused: false, ms: 1, sid: '0b0b0b0b0b0b' })}\n`);
     const alone = await GET('/alpha/union/capture');
-    eq(alone.body.totals.sessions, 1, 'CONTROL: with no second log on the machine, one session');
+    eq(alone.body.totals.sessions, 1, 'CONTROL: with no second log on the computer, one session');
     process.env.CURATOR_TEST_BUNDLE_LOG_DIR = BUNDLE;
     try {
       usage.__clearUsageCache();
@@ -765,7 +765,7 @@ try {
         ok: true, refused: false, ms: 3, sid: 'aaaaaaaaaaaa', project: 'proj1' },
     ]);
     const young = await GET('/alpha/proj1/capture?since=' + encodeURIComponent(since30));
-    eq(young.body.unit, 'mcp-bridge-process', 'the unit is named: an MCP bridge process, not a conversation');
+    eq(young.body.unit, 'mcp-bridge-process', 'the unit is named: an MCP server process, not a conversation');
     eq(young.body.windowCovered, false, '★ a log that began 5 days ago does NOT cover a 30-day window');
     eq(young.body.windowDaysCovered, 5, '…it covers 5 days');
     ok(typeof young.body.logStartsAt === 'string'

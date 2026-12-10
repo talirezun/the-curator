@@ -793,7 +793,7 @@ section('§9 Saves by tool — one lane per harness, read defensively');
     'a lane renders through the SAME renderer at the SAME width as the pulse row');
   eq(strip.harnessPulseLabel(cc, p), 'Claude Code · 12 saves', 'a counted lane: "Claude Code · 12 saves"');
   eq(strip.harnessPulseLabel(lanes[3], p), 'Antigravity · none · last 20 Aug', 'a silent lane: "none · last 20 Aug"');
-  const floor = { ...p, byHarnessFloor: true, byHarnessNote: 'At least these counts: 2 journals were read only from the newest 16 KB.' };
+  const floor = { ...p, byHarnessFloor: true, byHarnessNote: 'At least these counts: 2 save historys were read only from the newest 16 KB.' };
   eq(strip.harnessPulseLabel(cc, floor), 'Claude Code · at least 12 saves', 'a FLOOR says "at least" …');
   eq(strip.harnessPulseLabel(lanes[3], floor), 'Antigravity · none · last seen 20 Aug',
     '… and "last SEEN": a tail can hide a later save, so the date is when it was seen, not provably its last');

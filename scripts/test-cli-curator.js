@@ -96,7 +96,7 @@ const storage = createStorageAdapter({ domainsPath: DOMAINS_DIR });
 // `lumina` in ONE domain (resolvable bare), `shared` in BOTH (ambiguous).
 for (const [domain, project] of [[D1, 'lumina'], [D1, 'shared'], [D2, 'shared']]) {
   const r = await store.createProject(domain, project, {
-    brief: `# Project brief — ${project}\n\n## Standing brief\n\nBuild ${project} carefully.\n`,
+    brief: `# Brief — ${project}\n\n## Brief\n\nBuild ${project} carefully.\n`,
   });
   if (!r.ok) throw new Error(`fixture: createProject ${domain}/${project} — ${r.reason}`);
 }
@@ -363,7 +363,7 @@ const BODY = {
     { input: JSON.stringify(BODY) });
   const j = parseOut(r);
   ok(r.code === 0 && j?.ok === true, 'a save from stdin exits 0');
-  ok(j?.machine === store.machineId(), 'the machine segment is the STORE’s, never the caller’s');
+  ok(j?.machine === store.machineId(), 'the computer segment is the STORE’s, never the caller’s');
 
   const viaMcp = await mcpTools.saveWorkingStateHandler(
     { domain: D1, project: 'lumina', scope: 'via-mcp', ...BODY }, storage,
@@ -433,7 +433,7 @@ const BODY = {
     const idx = await store.listWorkingScopes(D1, { project: 'lumina' });
     const pairs = idx.scopes.filter((x) => x.scope === 'shared-main');
     ok(pairs.length === 1 && !idx.scopes.some((x) => /previous/.test(x.scope + x.machine)),
-      'the index still lists ONE (scope, machine) pair — previous.md is never a scope, a machine or a handoff');
+      'the index still lists ONE (scope, computer) pair — previous.md is never a scope, a computer or a handoff');
     const rd = await store.readWorkingState(D1, { project: 'lumina', scope: 'shared-main' });
     ok(rd.current && /Antigravity state\./.test(rd.current.text), 'current.md is the NEW handoff');
     ok(rd.previous && rd.previous.harness === 'claude-code' && rd.previous.harnessLabel === 'Claude Code' && rd.previous.headline === 'CC handoff: parser half done'
@@ -673,12 +673,12 @@ function freshSession(harness, sid, cwd = WORK) {
   });
   ok(ag.ok && ag.scope === 'antigravity', 'fixture: a scope-less Antigravity save lands in `antigravity`');
   const newest = await store.readWorkingState(D1, { project: 'lumina', scope: 'latest' });
-  ok(newest.scope === 'antigravity', '…and it is now the project\'s NEWEST work-stream');
+  ok(newest.scope === 'antigravity', '…and it is now the project\'s NEWEST scope');
 
   const start = freshSession('claude-code', 'S-OWN');
   const injected = parseOut(start)?.hookSpecificOutput?.additionalContext || '';
   ok(/Opened the newest work-stream, scope 'antigravity' \(last saved by Antigravity\) — not Claude Code's own\./.test(injected),
-    'session-start opens the newest scope and SAYS it is another tool\'s');
+    'session-start opens the newest scope and SAYS it is another agent harness\'s');
   ok(/Claude Code's saves go to its own scope 'claude-code'/.test(injected),
     '…and says Claude Code\'s saves go to its own scope');
 
@@ -867,7 +867,7 @@ section('§5  `doctor` — reports, never fails, never writes');
   let code;
   try {
     code = await runDoctor({ _: [], flags: {} }, {
-      collect: async () => { throw new Error('the machine is on fire'); },
+      collect: async () => { throw new Error('the computer is on fire'); },
     });
   } finally {
     process.stdout.write = realWrite;
@@ -1070,7 +1070,7 @@ section('§9  The two short flags — and the HANG they were bought with');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§10  Two installs, one machine — the usage log and the machine id');
+section('§10  Two installs, one computer — the usage log and the computer id');
 
 {
   // MEASURED 2026-09-20: a checkout and the installed `.app` resolve DIFFERENT
@@ -1260,9 +1260,9 @@ section('§10  Two installs, one machine — the usage log and the machine id');
       }),
     });
   } finally { process.stdout.write = realWrite; }
-  ok(out.includes('also on this machine:'), 'doctor names the SECOND usage log');
+  ok(out.includes('also on this computer:'), 'doctor names the SECOND usage log');
   ok(out.includes('alices-macbook-pro-9a8b7c') && out.includes('alices-macbook-pro-4d3e2f'),
-    '…and BOTH machine ids');
+    '…and BOTH computer ids');
   ok(/ONE computer, TWO machine ids/.test(out),
     '…saying in one line what that costs — two <machine> folders for one computer');
   ok(/reported, not repaired/.test(out),
@@ -1401,7 +1401,7 @@ section('§11  The packaged app ships no command — doctor says so, once');
   const hookFile = { file: '/h/hooks.json', ours: true, mtimeMs: T0 };
   const bitsFor = (extra) => hookStatusBits({ hookState: 'verified', hooks: [], ...extra }).join(' · ');
   ok(bitsFor({}) === 'hook format documented · hooks not installed', 'documented format, nothing installed', bitsFor({}));
-  ok(bitsFor({ hooks: [hookFile] }) === 'hook format documented · hooks installed · not yet seen running on this machine',
+  ok(bitsFor({ hooks: [hookFile] }) === 'hook format documented · hooks installed · not yet seen running on this computer',
     'installed with no marker: NOT seen running', bitsFor({ hooks: [hookFile] }));
   const stale = bitsFor({ hooks: [hookFile], hookRuns: { lastRunAt: '2026-09-19T10:11:09.000Z' } });
   ok(/not yet seen running/.test(stale), 'a marker OLDER than the hook file (a test or manual run) is not evidence', stale);

@@ -201,7 +201,7 @@ const log = R.readLogFirstDates(pages.find((p) => p.path === 'log.md').content);
 const pg = (slug) => pages.find((p) => p.path === `summaries/${slug}.md`);
 ok(same(R.pageDate(pg('c-pub'), { log }), { date: '2026-11-30', kind: 'published' }), '★ `published:` frontmatter is the publication date');
 ok(same(R.pageDate(pg('a-oldest'), { log }), { date: '2026-01-10', kind: 'added' }), 'else the first ingest entry: added');
-ok(same(R.pageDate(pg('y-second'), { log }), { date: '2026-12-01', kind: 'added' }), '★ the EARLIEST entry wins even when a later re-ingest sits above it in the file');
+ok(same(R.pageDate(pg('y-second'), { log }), { date: '2026-12-01', kind: 'added' }), '★ the EARLIEST entry wins even when a later add again sits above it in the file');
 ok(same(R.pageDate(pg('m-prose'), { log }), { date: '2026-04-01', kind: 'added' }), '★ a "Published:" line in the prose is never read as a publication date');
 ok(same(R.pageDate(pg('w-nolog'), { log }), { date: '2026-11-25', kind: 'added' }), 'not in the log: `created:`, still "added"');
 ok(R.pageDate(pg('v-undated'), { log }) === null, 'no date anywhere: null (a repair entry never dates a page)');

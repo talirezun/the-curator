@@ -351,7 +351,7 @@ section('8. Shared Brain: the deterministic steps keep figures and identifiers')
   const FACT = 'As of v1.4, `risk-svc` listens on port 7103; `ORDERS_RISK_TIMEOUT_MS` defaults to `120` (2028)';
   eq(synth.sanitizeFellowText(FACT), FACT, 'sanitizeFellowText leaves a one-line fact byte for byte');
   const page = synth.composeCollectivePage({ title: 'Risk', type: 'entity', keyFacts: [FACT], relatedLinks: [], provenanceSection: '## Provenance\n- x\n', lastSynthesizedIso: '2028-06-02' });
-  ok(page.includes(`## Key Facts\n\n- ${FACT}`), 'the collective page renders it under Key Facts unchanged');
+  ok(page.includes(`## Key Facts\n\n- ${FACT}`), 'the shared wiki page renders it under Key Facts unchanged');
   const d = makeDomain();
   await quiet(() => writePage(d.name, 'entities/risk.md', page, { replace: true }));
   ok(d.read('entities/risk.md').includes(`- ${FACT}`), 'and a mirror pull (writePage replace) writes it unchanged');

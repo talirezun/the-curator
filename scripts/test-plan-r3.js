@@ -334,7 +334,7 @@ section('§8 the answer');
   const latest = DS.dateAskOf('Can you check my latest five articles?', TODAY);
   const noneL = P.withDateSelection({ ok: true, by: 'date', chosen: [{ path: 'summaries/k-sept.md', why: '' }], dropped: 0, capped: 0 }, cr, { paths: [], total: 0, capped: 0 }, latest);
   const prL = T.buildPlannedPrompt('d', pg, [], 'Can you check my latest five articles?', 'balanced', null, {}, [], { ...plan, ...noneL, cards: cr.cards });
-  ok(latest && latest.kind === 'latest' && prL.includes("The app found no source of the person's own with a date (its own, the day it was ingested, or the day its page was created): say so plainly") && !/undefined/.test(prL),
+  ok(latest && latest.kind === 'latest' && prL.includes("The app found no source of the person's own with a date (its own, the day it was added, or the day its page was created): say so plainly") && !/undefined/.test(prL),
     '★ an empty "latest N" selection: the answer is told to say so in words (never "dated undefined")', prL.slice(prL.indexOf('- The app'), prL.indexOf('- The app') + 160));
 }
 

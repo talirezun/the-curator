@@ -133,7 +133,7 @@ section('1. A pre-v3.48.0 tree is the domain\'s own project, and NOTHING MOVES')
   assert(existsSync(statePath('legacydom', 'main', M, CURRENT_FILENAME)),
     'it wrote state/<scope>/<machine>/current.md — the pre-v3.48.0 path, byte for byte');
   assert(!existsSync(statePath('legacydom', 'legacydom')),
-    'and NOT state/<domain>/… — an older Curator on another machine can still read it');
+    'and NOT state/<domain>/… — an older Curator on another computer can still read it');
   assert(r.path === `state/main/${M}/${CURRENT_FILENAME}`,
     'the reported path has no project segment', r.path);
   assert(r.project === 'legacydom' && r.domain === 'legacydom',
@@ -176,7 +176,7 @@ section('2. `projectPrefix` is PURE — no filesystem probe decides a write path
 // ═════════════════════════════════════════════════════════════════════════
 section('3. A NAMED project round-trips, one level down, without disturbing the default');
 {
-  const created = await createProject('multidom', 'Lumina AI', { brief: '## Standing brief\n\nBuild the thing.' });
+  const created = await createProject('multidom', 'Lumina AI', { brief: '## Brief\n\nBuild the thing.' });
   assert(created.ok === true && created.project === 'lumina-ai',
     'createProject slugifies the name it was given', JSON.stringify(created).slice(0, 160));
   assert(existsSync(statePath('multidom', 'lumina-ai', BRIEF_FILENAME)),
@@ -210,7 +210,7 @@ section('3. A NAMED project round-trips, one level down, without disturbing the 
   // The default project must be untouched by all of that.
   const dflt = await readWorkingState('multidom');
   assert(dflt.scopeCount === 0,
-    'the domain\'s own project still has no work-streams — a named project is not one of its scopes',
+    'the domain\'s own project still has no scopes — a named project is not one of its scopes',
     String(dflt.scopeCount));
   assert(dflt.brief.present === false,
     'and no brief leaked up from the named project');
@@ -225,13 +225,13 @@ section('3. A NAMED project round-trips, one level down, without disturbing the 
   // means nothing. The non-emptiness assertion is what makes the next one a
   // measurement.
   assert(idxNamed.ok === true && idxNamed.scopes.some((s) => s.scope === 'api'),
-    'the named project\'s index finds its OWN work-stream',
+    'the named project\'s index finds its OWN scope',
     JSON.stringify(idxNamed.scopes?.map((s) => s.scope)));
   assert(idxNamed.scopes.every((s) => s.scope !== 'housekeeping'),
     'the named project\'s index does not include the default project\'s scope');
   const idxDflt = await listWorkingScopes('multidom');
   assert(idxDflt.scopes.some((s) => s.scope === 'housekeeping'),
-    'the default project\'s index finds its own work-stream',
+    'the default project\'s index finds its own scope',
     JSON.stringify(idxDflt.scopes?.map((s) => s.scope)));
   assert(idxDflt.scopes.every((s) => s.scope !== 'api'),
     'and does not include the named project\'s');
@@ -316,7 +316,7 @@ section('5. resolveProject NEVER GUESSES');
     'a unique bare project name resolves by searching every domain', JSON.stringify(uniq));
 
   // 5d — AMBIGUOUS. Two domains, one project name.
-  await createProject('otherdom', 'lumina-ai', { brief: '## Standing brief\n\nA different Lumina.' });
+  await createProject('otherdom', 'lumina-ai', { brief: '## Brief\n\nA different Lumina.' });
   const amb = await resolveProject({ project: 'lumina-ai' });
   assert(amb.ok !== true && amb.error === 'project_ambiguous',
     'the same name in two domains is refused as ambiguous', JSON.stringify(amb).slice(0, 200));
@@ -403,7 +403,7 @@ section('7. Tier 1: whole-markdown briefs, provenance, and the shrink guard');
   const hand = [
     '# briefdom',
     '',
-    '## Standing brief',
+    '## Brief',
     '',
     'Ship the adapter.',
     '',
@@ -508,7 +508,7 @@ section('7. Tier 1: whole-markdown briefs, provenance, and the shrink guard');
   // A hand-authored file (no comment) is the `owner` reading.
   makeDomain('handdom');
   mkdirSync(statePath('handdom'), { recursive: true });
-  const handDoc = '# hand\n\n## Standing brief\n\nTyped by a person.\n';
+  const handDoc = '# hand\n\n## Brief\n\nTyped by a person.\n';
   writeFileSync(statePath('handdom', BRIEF_FILENAME), handDoc);
   const hb = await readProjectBrief('handdom', 'handdom');
   assert(hb.present && hb.authoredBy === null,
@@ -566,7 +566,7 @@ section('7. Tier 1: whole-markdown briefs, provenance, and the shrink guard');
     'at or above it, it does not');
 
   makeDomain('shrinkdom');
-  await saveProjectBriefText('shrinkdom', 'shrinkdom', 'the full standing brief. '.repeat(120), {});
+  await saveProjectBriefText('shrinkdom', 'shrinkdom', 'the full brief. '.repeat(120), {});
   const tiny = await saveProjectBriefText('shrinkdom', 'shrinkdom', 'oops', {});
   assert(tiny.ok === false && tiny.reason === 'would-replace-larger-brief',
     'a drastic shrink is REFUSED end to end', JSON.stringify(tiny).slice(0, 160));
@@ -589,7 +589,7 @@ section('7. Tier 1: whole-markdown briefs, provenance, and the shrink guard');
 
   // The size cap trims and DISCLOSES rather than refusing.
   const huge = 'x'.repeat(MAX_BRIEF_BYTES + 5000);
-  const big = await saveProjectBriefText('briefdom', 'briefdom', `## Standing brief\n\n${huge}`, { replace: true });
+  const big = await saveProjectBriefText('briefdom', 'briefdom', `## Brief\n\n${huge}`, { replace: true });
   assert(big.ok === true && big.truncated === true, 'an over-budget brief is trimmed, not refused',
     JSON.stringify({ ok: big.ok, t: big.truncated }));
   assert((big.notes || []).some((n) => /truncated/.test(n)), '…and the trim is disclosed in notes',
@@ -602,14 +602,14 @@ section('7. Tier 1: whole-markdown briefs, provenance, and the shrink guard');
 section('8. The two brief front doors are ONE writer');
 {
   makeDomain('doordom');
-  const viaText = await saveProjectBrief('doordom', 'doordom', '## Standing brief\n\nvia the text door');
+  const viaText = await saveProjectBrief('doordom', 'doordom', '## Brief\n\nvia the text door');
   assert(viaText.ok === true && /via the text door/.test(readFileSync(statePath('doordom', BRIEF_FILENAME), 'utf8')),
     'saveProjectBrief(domain, project, text) dispatches to the whole-markdown writer');
   const viaSections = await saveProjectBrief('doordom', { brief: 'via the structured door', replace: true });
   assert(viaSections.ok === true, 'saveProjectBrief(domain, {sections}) still dispatches to the legacy writer',
     JSON.stringify(viaSections).slice(0, 160));
   const structured = readFileSync(statePath('doordom', BRIEF_FILENAME), 'utf8');
-  assert(structured.startsWith('# Project brief — doordom'),
+  assert(structured.startsWith('# Brief — doordom'),
     'and the legacy document is byte-shaped exactly as before — no provenance header prepended',
     structured.slice(0, 60));
   assert(!/curator-brief:/.test(structured),
@@ -642,12 +642,12 @@ section('9. create / rename / delete, and every refusal they owe');
     'createProject refuses a domain that does not exist');
   const mirror = await createProject('shared-cohort', 'thing');
   assert(mirror.ok === false && mirror.reason === 'readonly',
-    'createProject refuses a read-only Shared Brain mirror', JSON.stringify(mirror).slice(0, 140));
+    'createProject refuses a read-only copy of a Shared Brain', JSON.stringify(mirror).slice(0, 140));
 
   const c = await createProject('admindom', 'alpha');
   assert(c.ok === true && c.briefSeeded === true, 'createProject with no brief seeds a template');
   const seeded = readFileSync(statePath('admindom', 'alpha', BRIEF_FILENAME), 'utf8');
-  assert(seeded.includes('## Standing brief') && seeded.includes('_'),
+  assert(seeded.includes('## Brief') && seeded.includes('_'),
     'the template is headings and prompts, never invented claims about the project',
     seeded.slice(0, 120));
   assert(briefTemplate('zz').includes('## Firm decisions'), 'briefTemplate is the source of that shape');
@@ -725,11 +725,11 @@ section('11. listProjects / listAllProjects');
     JSON.stringify(one.projects.map((p) => p.project)));
   const row = one.projects.find((p) => p.project === 'lumina-ai');
   assert(row && row.domain === 'multidom' && row.hasBrief === true && row.newestScope === 'api',
-    'a row carries the domain, brief presence and the newest work-stream', JSON.stringify(row).slice(0, 220));
+    'a row carries the domain, brief presence and the newest scope', JSON.stringify(row).slice(0, 220));
   assert(row.headline === 'api layer sketched',
-    'and the headline from that work-stream\'s newest save', row.headline);
+    'and the headline from that scope\'s newest save', row.headline);
   assert(row.scopeCount === 1 && row.savedCopies === 1,
-    'scopeCount counts distinct work-streams; savedCopies counts (scope, machine) pairs',
+    'scopeCount counts distinct scopes; savedCopies counts (scope, computer) pairs',
     JSON.stringify({ s: row.scopeCount, c: row.savedCopies }));
   assert(one.projects.some((p) => p.isDefaultProject === true),
     'the domain\'s own project is listed once it has content');
@@ -790,7 +790,7 @@ section('13. The real tree and the real config are untouched');
     assert(typeof h === 'string' && h.length === 64,
       `fingerprinted ${path.basename(cfg)} (sha256 ${h.slice(0, 12)}…, ${statSync(cfg).size} B) — compare it by hand across the run`);
   }
-  if (!anyChecked) ok('no real .curator-config.json on this machine to disturb');
+  if (!anyChecked) ok('no real .curator-config.json on this computer to disturb');
   let stateDirs = 0;
   if (existsSync(realDomains)) {
     for (const d of (await import('fs')).readdirSync(realDomains)) {

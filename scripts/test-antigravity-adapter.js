@@ -69,7 +69,7 @@ process.env.CURATOR_TEST_USER_DATA_DIR = USER_DATA_DIR;
 const store = await import('../src/brain/working-state.js');
 {
   const r = await store.createProject(D, 'lumina', {
-    brief: '# Project brief — lumina\n\n## Standing brief\n\nBuild lumina carefully.\n',
+    brief: '# Brief — lumina\n\n## Brief\n\nBuild lumina carefully.\n',
   });
   if (!r.ok) throw new Error(`fixture: createProject — ${r.reason}`);
   const s = await store.saveWorkingState(D, {

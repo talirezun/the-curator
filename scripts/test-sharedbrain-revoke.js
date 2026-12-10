@@ -188,7 +188,7 @@ assertEq(result.ok, true, 'revoke returned ok: true');
 assert(result.contributions_deleted >= 1,
   `revoke deleted at least 1 contribution (got ${result.contributions_deleted})`);
 assert(result.pages_deleted >= 1,
-  `revoke deleted at least 1 collective page (got ${result.pages_deleted})`);
+  `revoke deleted at least 1 shared wiki page (got ${result.pages_deleted})`);
 assert(typeof result.audit_record === 'object',
   'revoke returned audit_record object');
 
@@ -207,7 +207,7 @@ assertEq(digestAfter, null, 'A digest deleted');
 const finalPaths = (await adapter.listPages('work-ai')).sort();
 console.log(`    Post-revoke pages: ${finalPaths.join(', ')}`);
 assert(!finalPaths.includes('entities/a-only.md'),
-  'a-only.md deleted (no remaining contributors)');
+  'a-only.md deleted (no remaining members)');
 
 // b-only.md retained
 assert(finalPaths.includes('entities/b-only.md'),
@@ -244,7 +244,7 @@ assertEq(auditEntry.fellow_id, fellowA, 'audit entry has correct fellow_id');
 assert(typeof auditEntry.revoked_at === 'string' && auditEntry.revoked_at.startsWith('20'),
   'audit entry has ISO timestamp');
 assert(auditEntry.by_admin_token_hash && auditEntry.by_admin_token_hash.startsWith('sha256:'),
-  'audit entry has sha256-prefixed admin token hash');
+  'audit entry has sha256-prefixed admin code hash');
 assert(typeof auditEntry.contributions_deleted === 'number',
   'audit entry has contributions_deleted count');
 
@@ -255,17 +255,17 @@ assert(lastSynth && lastSynth.at && new Date(lastSynth.at).getTime() > 0,
 
 // ── Step 4: token-leak audit ────────────────────────────────────────────
 
-section('Token-leak audit: admin token NEVER appears in stderr or audit log');
+section('Token-leak audit: admin code NEVER appears in stderr or audit log');
 
 const fullStderr = stderrCaptured.join('\n');
 const fullAudit = readFileSync(auditPath, 'utf-8');
 assert(!fullStderr.includes(connection.admin_token),
-  'admin token does not appear in captured stderr');
+  'admin code does not appear in captured stderr');
 assert(!fullAudit.includes(connection.admin_token),
-  'admin token does not appear in audit log');
+  'admin code does not appear in audit log');
 // Even the first 12 chars should be absent — defense against truncation leaks
 assert(!fullStderr.includes(connection.admin_token.slice(0, 12)),
-  'first 12 chars of admin token never appear in stderr');
+  'first 12 chars of admin code never appear in stderr');
 
 // ── Step 5: idempotency — re-revoke of same fellow should be safe ───────
 
@@ -408,7 +408,7 @@ if (IS_ROOT) {
   // Marker must stay set so synthesis stays blocked and the admin must act.
   assertEq(res7.marker_cleared, false, '§7 the in-progress marker was NOT cleared');
   const marker7 = await b.ad.readMeta('state.revocation-in-progress');
-  assertEq(marker7 && marker7.active, true, '§7 marker is still active on disk (synthesis stays blocked)');
+  assertEq(marker7 && marker7.active, true, '§7 marker is still active on disk (combining stays blocked)');
 
   // Audit trail must record the failure, as counts only.
   const auditLine7 = JSON.parse(
@@ -479,7 +479,7 @@ section('§9 An unreadable page list ABORTS instead of erasing nothing quietly')
   assert(/INCOMPLETE/i.test(res9.summary), '§9 summary says the erasure is INCOMPLETE');
   assert(!/Revocation complete/i.test(res9.summary), '§9 summary does NOT say "Revocation complete"');
   assertEq(res9.pages_deleted, 0, '§9 no page was deleted');
-  assertEq(res9.marker_cleared, false, '§9 marker NOT cleared — synthesis stays blocked');
+  assertEq(res9.marker_cleared, false, '§9 marker NOT cleared — combining stays blocked');
   const marker9 = await b.ad.readMeta('state.revocation-in-progress');
   assertEq(marker9 && marker9.active, true, '§9 marker still active on disk');
   // The abort must happen BEFORE the rebuild — rebuilding over a collective
@@ -529,7 +529,7 @@ section('§10 An erasure with no audit record does not report as complete');
   // failure is still reported loudly (ok:false + audit_failed + a named
   // problem) — it just no longer takes the cohort's synthesis offline.
   assertEq(res10.marker_cleared, true,
-    '§10 marker IS cleared — a failed audit write must not take cohort synthesis offline');
+    '§10 marker IS cleared — a failed audit write must not take combining offline');
   const marker10 = await b.ad.readMeta('state.revocation-in-progress');
   assertEq(marker10 && marker10.active, false, '§10 marker is inactive on disk (synthesis unblocked)');
   // The erasure DID complete, so the summary must not tell the admin the
@@ -558,7 +558,7 @@ section('§11 New failure fields are scrubbed of this connection\'s secrets');
     '§11 the digest failure was recorded');
   const blob = JSON.stringify(res11);
   assert(!blob.includes(b.conn.github_pat), '§11 the GitHub PAT does not appear anywhere in the result');
-  assert(!blob.includes(b.conn.admin_token), '§11 the admin token does not appear anywhere in the result');
+  assert(!blob.includes(b.conn.admin_token), '§11 the admin code does not appear anywhere in the result');
   assert(blob.includes('[redacted]'), '§11 the secrets were redacted (not merely absent by luck)');
   assert(/boom/.test((res11.digest_failed || {}).error || ''),
     '§11 the useful part of the reason survives scrubbing');
@@ -712,7 +712,7 @@ section('§13 A rebuild that loses a page is NOT a clean revocation');
   assertEq(res13.contributions_failed.length, 0, '§13 no contribution failure');
   assertEq(res13.pages_failed.length, 0, '§13 no page-erasure failure');
   assert(!existsSync(path.join(b.store, 'collective', 'work-ai', 'wiki', 'entities', 'c-only.md')),
-    '§13 the revoked contributor’s page really was deleted');
+    '§13 the revoked member’s page really was deleted');
 
   // …and yet the run must NOT report clean.
   assertEq(res13.pages_rebuild_failed, 1, '§13 pages_rebuild_failed counts the lost page');
@@ -729,7 +729,7 @@ section('§13 A rebuild that loses a page is NOT a clean revocation');
   // the in-progress marker exists for, so the marker must stay set.
   assertEq(res13.marker_cleared, false, '§13 the in-progress marker was NOT cleared');
   const marker13 = await b.ad.readMeta('state.revocation-in-progress');
-  assertEq(marker13 && marker13.active, true, '§13 marker still active on disk (synthesis stays blocked)');
+  assertEq(marker13 && marker13.active, true, '§13 marker still active on disk (combining stays blocked)');
 
   // The permanent record must carry it too, as a COUNT.
   assertEq(res13.audit_record.pages_rebuild_failed, 1, '§13 audit record counts the failed rebuild page');
@@ -817,7 +817,7 @@ section('§15 A failed rebuild keeps the marker set and is named in the summary'
   assert(/rebuild synthesis FAILED/i.test(res15.summary),
     `§15 summary names the rebuild failure (got: ${res15.summary})`);
   assertEq(res15.audit_record.rebuild_ok, false, '§15 audit record says rebuild_ok:false');
-  assertEq(res15.marker_cleared, false, '§15 marker NOT cleared — the collective is missing pages');
+  assertEq(res15.marker_cleared, false, '§15 marker NOT cleared — the shared wiki is missing pages');
   const marker15 = await b.ad.readMeta('state.revocation-in-progress');
   assertEq(marker15 && marker15.active, true, '§15 marker still active on disk');
 }
@@ -865,7 +865,7 @@ section('§17 The early-abort error strings are scrubbed as well');
   assertEq(res17.ok, false, '§17 an unreadable contribution list aborts the revoke');
   const blob17 = JSON.stringify(res17);
   assert(!blob17.includes(b.conn.github_pat), '§17 the GitHub PAT is not in the early-abort error');
-  assert(!blob17.includes(b.conn.admin_token), '§17 the admin token is not in the early-abort error');
+  assert(!blob17.includes(b.conn.admin_token), '§17 the admin code is not in the early-abort error');
   assert(blob17.includes('[redacted]'),
     '§17 the secrets were redacted (not merely absent by luck)');
   assert(/upstream-503/.test(res17.error || ''), '§17 the useful part of the reason survives');
@@ -977,7 +977,7 @@ section('§18 An unreadable submission list says what it leaves behind (finding 
     llmFn: mockLLM, patchFn: noopPatch,
   }));
   assertEq(blocked.r.ok, false,
-    '§18 THE HARM: ordinary synthesis is genuinely refused after this abort');
+    '§18 THE HARM: ordinary combining is genuinely refused after this abort');
   assert(/revocation is in progress/i.test(blocked.r.error || ''),
     '§18 …and it is refused for exactly the reason the summary names');
 

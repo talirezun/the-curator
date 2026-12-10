@@ -139,7 +139,7 @@ section('§2  The handoff section grammar, against STATE_SECTIONS');
 section('§3  The brief section grammar, against BRIEF_SECTIONS');
 // ═════════════════════════════════════════════════════════════════════════
 {
-  const body = sectionText('the standing brief (tier 1)');
+  const body = sectionText('the brief (tier 1)');
   ok(body !== null, 'the tier-1 section was found');
   const parsed = (body ? rows(body) : [])
     .filter((r) => /^\d+$/.test(r[0]))
@@ -213,11 +213,11 @@ section('§5  Name grammar, EXECUTED against isSafeSegment');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§6  The machine segment');
+section('§6  The computer segment');
 // ═════════════════════════════════════════════════════════════════════════
 {
   ok(/`<hostname-slug>-<install-id>`|<hostname-slug>-<install-id>/.test(spec),
-    'the spec gives the machine segment\'s shape');
+    'the spec gives the computer segment\'s shape');
   ok(String(ws.INSTALL_ID_RE) === '/^[0-9a-f]{4,16}$/',
     `INSTALL_ID_RE is ${ws.INSTALL_ID_RE} and the spec says 4–16 hex`);
   ok(/4–16|4-16/.test(spec), 'the spec states the 4–16 hex install-id range');
@@ -235,7 +235,7 @@ section('§7  Foundations: slug grammar, roles, caps');
   ok(ws.normaliseFoundationSlug('Architecture.MD') !== null, 'the store normalises case, which the spec does not promise away');
   ok(ws.normaliseFoundationSlug('../etc/passwd.md') === null, 'a traversal slug is refused');
 
-  const rolesLine = /one of ([^|]+)\|/.exec(sectionText('canonical documents (tier 0)') || '');
+  const rolesLine = /one of ([^|]+)\|/.exec(sectionText('foundations (tier 0)') || '');
   const named = ws.FOUNDATION_ROLES.every((r) => spec.includes(`\`${r}\``));
   ok(named, `every role (${ws.FOUNDATION_ROLES.join(', ')}) is named in the spec${rolesLine ? '' : ''}`);
   ok(spec.includes(`"version": ${ws.FOUNDATIONS_MANIFEST_VERSION}`) || spec.includes(`\`${ws.FOUNDATIONS_MANIFEST_VERSION}\``),
@@ -439,9 +439,9 @@ try {
   ok(res.ok === true, `the fixture save succeeded (${res.ok ? res.path : res.reason})`);
   if (res.ok) {
     const machineDirs = readdirSync(path.join(DOMAINS, DOMAIN, 'state', scope));
-    ok(machineDirs.length === 1, 'exactly one machine directory was created');
+    ok(machineDirs.length === 1, 'exactly one computer directory was created');
     const machine = machineDirs[0];
-    ok(machine === ws.machineId(), `the directory name is the machine segment (${machine})`);
+    ok(machine === ws.machineId(), `the directory name is the computer segment (${computer})`);
 
     const dir = path.join(DOMAINS, DOMAIN, 'state', scope, machine);
     const doc = readFileSync(path.join(dir, ws.CURRENT_FILENAME), 'utf8');

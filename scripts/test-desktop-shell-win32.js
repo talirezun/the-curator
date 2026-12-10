@@ -162,7 +162,7 @@ section('§3b refusing to start on incomplete Windows program files (audit M1)')
       '…which says the notes are safe and what to do, in plain words');
     let thrown = null;
     try { paths.isBundleInstall(); } catch (e) { thrown = e; }
-    eq(thrown && thrown.code, 'app-files-incomplete', 'paths.js itself THROWS in that shape (covers the MCP bridge: the exe run as Node)');
+    eq(thrown && thrown.code, 'app-files-incomplete', 'paths.js itself THROWS in that shape (covers the MCP server: the exe run as Node)');
     let thrownUD = null;
     try { paths.getUserDataDir(); } catch (e) { thrownUD = e; }
     ok(!!thrownUD, '…so no user-data path is ever resolved (the program folder is never chosen)');

@@ -137,7 +137,7 @@ try {
   assert(Array.isArray(csv.body.memory), '...and a comma-separated list containing `memory` does');
 
   // ═══════════════════════════════════════════════════════════════════════
-  section('2. WITH the flag: every brief and every (scope, machine) handoff');
+  section('2. WITH the flag: every brief and every (scope, computer) handoff');
   // ═══════════════════════════════════════════════════════════════════════
   const mem = flagged.body.memory;
   eq('the memory pages are exactly the files on disk, by path',
@@ -164,8 +164,8 @@ try {
     '...and nothing is filed under state/<domain>/ (anti-vacuity for the rule above)');
 
   eq('a brief’s title names the project and what it is',
-    byPath['state/lumina/project.md'].title, 'lumina · Standing brief');
-  eq('a handoff’s title names project, work-stream and machine',
+    byPath['state/lumina/project.md'].title, 'lumina · Brief');
+  eq('a handoff’s title names project, scope and computer',
     byPath['state/main/mac-bbbb2222/current.md'].title, 'acme · main · mac-bbbb2222');
   eq('...and the named project’s handoff too',
     byPath['state/lumina/design/mac-aaaa1111/current.md'].title, 'lumina · design · mac-aaaa1111');
@@ -173,8 +173,8 @@ try {
   // ONE ROW PER (scope, machine). Collapsing two machines under one scope
   // would hide a file that is on disk.
   const mainRows = mem.filter((e) => e.kind === 'handoff' && e.scope === 'main');
-  eq('two machines under one work-stream produce TWO rows, not one', mainRows.length, 2);
-  eq('...and they are distinguished by machine',
+  eq('two computers under one scope produce TWO rows, not one', mainRows.length, 2);
+  eq('...and they are distinguished by computer',
     mainRows.map((e) => e.machine).sort(), ['mac-aaaa1111', 'mac-bbbb2222']);
 
   // v3.76.0 — A BRIEF IS DATED BY ITS OWN WRITTEN STAMP, not by the file's

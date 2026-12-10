@@ -299,7 +299,7 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
 // ═══════════════════════════════════════════════════════════════════════════
 {
   // The macOS sentence, TRANSCRIBED from v3.99.3 (never read out of sync.js).
-  const MAC = 'Git is not available to The Curator, so syncing cannot run. ' +
+  const MAC = 'Git is not available to The Curator, so Backup cannot run. ' +
     'On macOS, open Terminal and run `xcode-select --install`, then try again. ' +
     'If git is installed somewhere unusual, launching The Curator from a terminal ' +
     '(`npm start`) will pick up your shell PATH.';
@@ -313,7 +313,7 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
   const run = (ctx, text) => { sync.__setGitMissingContextForTest(ctx); try { return describeSyncError(new Error(text)); } finally { sync.__setGitMissingContextForTest(null); } };
   for (const [label, text] of Object.entries(MISSING)) {
     const live = describeSyncError(new Error(text));
-    ok(live.code === 'sync-git-missing' && live.error === MAC, `${label}: on this ${process.platform} machine, the macOS sentence byte for byte`, live);
+    ok(live.code === 'sync-git-missing' && live.error === MAC, `${label}: on this ${process.platform} computer, the macOS sentence byte for byte`, live);
     for (const isBundle of [false, true]) {
       const d = run({ platform: 'darwin', isBundle }, text);
       ok(d.error === MAC, `${label}: darwin (${isBundle ? 'app' : 'repo'}) keeps the macOS sentence`, d.error);
@@ -322,7 +322,7 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
       const w = run({ platform: 'win32', isBundle }, text);
       ok(w.code === 'sync-git-missing', `${label}: win32 ${isBundle ? 'app' : 'browser/repo'} still code sync-git-missing`, w.code);
       ok(!/xcode-select|macOS|Terminal|npm start/.test(w.error), `${label}: win32 ${isBundle ? 'app' : 'browser/repo'} never says xcode-select, macOS, Terminal or npm start`, w.error);
-      ok(friendlyError(new Error(text)) === MAC, `${label}: friendlyError() with no seam is the live (this machine) sentence`);
+      ok(friendlyError(new Error(text)) === MAC, `${label}: friendlyError() with no seam is the live (this computer) sentence`);
     }
     const app = run({ platform: 'win32', isBundle: true }, text);
     ok(/copy of git that comes with The Curator is missing or damaged/.test(app.error) &&
@@ -939,7 +939,7 @@ section('§9  The view and the runner');
 {
   const { createSyncRunner } = await import('../src/public/next/shared/sync-run.js');
   const runner = createSyncRunner({
-    fetch: async () => ({ ok: false, status: 500, json: async () => ({ error: 'GitHub rejected the token saved for Sync.', detail: 'fatal: x', code: 'sync-token-rejected' }) }),
+    fetch: async () => ({ ok: false, status: 500, json: async () => ({ error: 'GitHub rejected the GitHub token saved for Backup.', detail: 'fatal: x', code: 'sync-token-rejected' }) }),
     setTimeout: () => 0, clearTimeout: () => {},
   });
   const o = await runner.startSyncRun('push');

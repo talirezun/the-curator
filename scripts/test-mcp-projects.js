@@ -58,7 +58,7 @@ mkdirSync(USER_DATA_DIR, { recursive: true });
 const D1 = 'zz-work';            // hosts two named projects
 const D2 = 'zz-side';            // hosts one, sharing a name with D1's
 const D3 = 'zz-default';         // the configured default domain
-const MIRROR = 'shared-zz-proj'; // read-only Shared Brain mirror
+const MIRROR = 'shared-zz-proj'; // read-only copy of a Shared Brain
 
 for (const d of [D1, D2, D3, MIRROR]) {
   mkdirSync(path.join(DOMAINS_DIR, d, 'wiki', 'entities'), { recursive: true });
@@ -78,12 +78,12 @@ const sp = (domain, ...rest) => path.join(DOMAINS_DIR, domain, 'state', ...rest)
 function seedProject(domain, project, { scope = 'main', machine = 'boxa', headline = 'seeded' } = {}) {
   mkdirSync(sp(domain, project, scope, machine), { recursive: true });
   writeFileSync(sp(domain, project, 'project.md'),
-    `# ${project}\n\n## Standing brief\n\nHand-typed by the owner.\n`);
+    `# ${project}\n\n## Brief\n\nHand-typed by the owner.\n`);
   writeFileSync(sp(domain, project, scope, machine, CURRENT),
-    `# Working state — ${scope}\n\n> ${headline}\n\n_Machine: ${machine} · Scope: ${scope}_\n\n`
+    `# Working state — ${scope}\n\n> ${headline}\n\n_Machine: ${computer} · Scope: ${scope}_\n\n`
     + '## Where things stand\n\nSeeded fixture body.\n');
   writeFileSync(sp(domain, project, scope, machine, 'journal.jsonl'),
-    `${JSON.stringify({ at: new Date().toISOString(), scope, machine, harness: 'fixture', headline, bytes: 120, rejections: [] })}\n`);
+    `${JSON.stringify({ at: new Date().toISOString(), scope, computer, harness: 'fixture', headline, bytes: 120, rejections: [] })}\n`);
 }
 
 seedProject(D1, 'lumina', { headline: 'lumina: adapter half done' });
@@ -209,7 +209,7 @@ section('§2  list_projects — the "which project" answer');
   const row = (all.projects || []).find((p) => p.project === 'lumina' && p.domain === 'zz-work');
   ok(row && row.headline === 'lumina: adapter half done' && row.newestScope === 'main'
     && row.hasBrief === true,
-    'a row carries the headline, the newest work-stream and brief presence', JSON.stringify(row));
+    'a row carries the headline, the newest scope and brief presence', JSON.stringify(row));
   ok(row && typeof row.ageSeconds === 'number', 'and an age');
   ok(typeof all.content_is_data === 'string' && /recorded data/i.test(all.content_is_data),
     'the payload frames headlines as recorded data, not instructions');
@@ -309,15 +309,15 @@ section('§4  scope: "latest" over the wire');
   const s2 = asJson(await callTool('save_working_state', {
     domain: D1, project: 'atlas', scope: 'newer', headline: 'newer stream', now_state: 'b',
   }));
-  ok(s2?.ok === true, 'and a second work-stream');
+  ok(s2?.ok === true, 'and a second scope');
 
   const latest = asJson(await callTool('get_working_state', { domain: D1, project: 'atlas', scope: 'latest' }));
   ok(latest?.ok === true && latest.scope === 'newer',
-    '`latest` opens the newest work-stream', JSON.stringify({ s: latest.scope }));
+    '`latest` opens the newest scope', JSON.stringify({ s: latest.scope }));
   ok(latest.scopeResolvedBy === 'latest',
     'and the payload SAYS it chose — the model can tell the user which one it opened',
     latest.scopeResolvedBy);
-  ok(/newer stream/.test(latest.current?.text || ''), 'the content is that work-stream\'s');
+  ok(/newer stream/.test(latest.current?.text || ''), 'the content is that scope\'s');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -335,14 +335,14 @@ section('§5  save_working_state never creates a project');
 section('§6  save_project_brief — provenance, wholeness, and the mirror refusal');
 {
   const mirror = asJson(await callTool('save_project_brief', {
-    domain: MIRROR, project: MIRROR, text: '## Standing brief\n\nnope',
+    domain: MIRROR, project: MIRROR, text: '## Brief\n\nnope',
   }));
-  ok(mirror?.ok === false && /read-only Shared Brain mirror/i.test(mirror.error || ''),
+  ok(mirror?.ok === false && /read-only copy of a Shared Brain/i.test(mirror.error || ''),
     'a write into a mirror is refused', JSON.stringify(mirror).slice(0, 180));
   // …BY THE MCP'S OWN GATE, not by the store behind it. Found by mutation:
   // deleting refuseIfReadonly here left the section green, because
   // checkProjectWritable refuses a mirror too and its sentence also contains
-  // "read-only Shared Brain mirror". The two guards answer different questions
+  // "read-only copy of a Shared Brain". The two guards answer different questions
   // — the store's is a property of one module, refuseIfReadonly is the property
   // the MCP asserts about EVERY tool of its own that mutates, and it is what
   // scripts/test-next-mcp-wizard.js counts to tell the user how many of these
@@ -362,8 +362,8 @@ section('§6  save_project_brief — provenance, wholeness, and the mirror refus
   // magnitude arm is specified to leave small briefs alone, so a short fixture
   // would test nothing and pass.
   const body = [
-    '# lumina', '', '## Standing brief', '',
-    `Ship the adapter by Friday. ${'The full standing brief, at document length. '.repeat(30)}`,
+    '# lumina', '', '## Brief', '',
+    `Ship the adapter by Friday. ${'The full brief, at document length. '.repeat(30)}`,
     '', '## Roadmap', '', '- A section the store knows nothing about.',
   ].join('\n');
   const w = asJson(await callTool('save_project_brief', {
@@ -459,21 +459,21 @@ section('§6  save_project_brief — provenance, wholeness, and the mirror refus
 section('§7  Creating a project is a deliberate act with a document behind it');
 {
   const noDomain = asJson(await callTool('save_project_brief', {
-    project: 'brand-new', text: '## Standing brief\n\nA new thing.', create: true,
+    project: 'brand-new', text: '## Brief\n\nA new thing.', create: true,
   }));
   ok(noDomain?.ok === false && noDomain.reason === 'domain_required',
     'create without a domain is refused — a project cannot be moved between domains later',
     JSON.stringify(noDomain).slice(0, 200));
 
   const noFlag = asJson(await callTool('save_project_brief', {
-    domain: D1, project: 'brand-new', text: '## Standing brief\n\nA new thing.',
+    domain: D1, project: 'brand-new', text: '## Brief\n\nA new thing.',
   }));
   ok(noFlag?.ok === false && noFlag.reason === 'project_not_found',
     'and without the create flag it is simply not found');
   ok(!existsSync(sp(D1, 'brand-new')), 'nothing was created by either refusal');
 
   const made = asJson(await callTool('save_project_brief', {
-    domain: D1, project: 'brand-new', text: '## Standing brief\n\nA new thing.', create: true,
+    domain: D1, project: 'brand-new', text: '## Brief\n\nA new thing.', create: true,
     harness: 'Claude Code',
   }));
   ok(made?.ok === true && made.created === true, 'create: true with a domain makes it',
@@ -485,7 +485,7 @@ section('§7  Creating a project is a deliberate act with a document behind it')
   // means the user has one of them in mind, and minting a third is the worst
   // reading of it.
   const ambCreate = asJson(await callTool('save_project_brief', {
-    project: 'lumina', text: '## Standing brief\n\nA third one.', create: true,
+    project: 'lumina', text: '## Brief\n\nA third one.', create: true,
   }));
   ok(ambCreate?.ok === false && ambCreate.reason === 'project_ambiguous',
     'an AMBIGUOUS name with create: true is refused as ambiguous, not minted a third time',
@@ -501,7 +501,7 @@ section('§8  The domain\'s own project keeps writing the pre-v3.48.0 paths');
   }));
   ok(r?.ok === true, 'a save addressed by domain slug succeeds', JSON.stringify(r).slice(0, 160));
   ok(/^state\/compat\//.test(r.path || ''),
-    'and lands at state/<scope>/<machine>/ with NO project segment — an older Curator on another machine can still read it',
+    'and lands at state/<scope>/<machine>/ with NO project segment — an older Curator on another computer can still read it',
     r.path);
   ok(!existsSync(sp(D3, D3)), 'no state/<domain>/ directory was created');
 }

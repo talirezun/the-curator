@@ -226,7 +226,7 @@ const echoLlm = async (_s, user) => {
   connections[conn.id] = conn;
 
   const result = await pushDomain(conn, 'work-ai', { domainsDir, llmFn: echoLlm, patchFn });
-  assert(result.ok === true && result.pushed === 0, 'unedited skipped page is not pushed');
+  assert(result.ok === true && result.pushed === 0, 'unedited skipped page is not sent');
   // v3.43.0: connection-level queue keys are DOMAIN-QUALIFIED, so the same
   // page name in two contributing domains no longer shares one skip entry.
   // The fixture above seeds the LEGACY unqualified key on purpose, so this
@@ -306,7 +306,7 @@ section('3. L4 — shared-* mirror refusal');
   // pushDomain gate refuses.
   const conn = makeConnection({ local_domains: ['shared-cohort'] });
   const result = await pushDomain(conn, 'shared-cohort', { domainsDir, llmFn: echoLlm, patchFn });
-  assert(result.ok === false && /read-only Shared Brain mirror/.test(result.error),
+  assert(result.ok === false && /read-only copy of a Shared Brain/.test(result.error),
     'pushDomain refuses a shared-* contributing domain');
 }
 
@@ -314,7 +314,7 @@ section('3. L4 — shared-* mirror refusal');
   const { validateConnection } = configTesting;
   const base = makeConnection();
   assertThrows(() => validateConnection({ ...base, local_domains: ['shared-cohort'] }),
-    'read-only Shared Brain mirror', 'validateConnection rejects shared-* in local_domains');
+    'read-only copy of a Shared Brain', 'validateConnection rejects shared-* in local_domains');
   try { validateConnection(base); ok('validateConnection accepts a normal connection'); }
   catch (err) { fail('validateConnection accepts a normal connection', err); }
 }
@@ -356,10 +356,10 @@ section('5. Invite-token cap + repo validation');
   // Round-trip still works (regression guard).
   const token = encodeInviteToken({ repo: 'owner/repo', name: 'Test Brain', shared_domain: 'work-ai' });
   const meta = decodeInviteToken(token);
-  assert(meta.repo === 'owner/repo' && meta.name === 'Test Brain', 'invite token round-trip intact');
+  assert(meta.repo === 'owner/repo' && meta.name === 'Test Brain', 'invite code round-trip intact');
 
   assertThrows(() => decodeInviteToken('sbi_' + 'A'.repeat(9000)),
-    'too long', 'oversized invite token rejected before decode work');
+    'too long', 'oversized invite code rejected before decode work');
   assertThrows(() => encodeInviteToken({ repo: 'owner/..', name: 'X', shared_domain: 'work-ai' }),
     'owner/name', 'encodeInviteToken rejects "owner/.." repo');
   assertThrows(() => decodeInviteToken('sbi_' + Buffer.from(JSON.stringify({
@@ -535,7 +535,7 @@ section('8. 2.2/H6b — injection sanitization + attribution spoofing');
       path: 'concepts/target.md',
       title: 'Target\n## Injected Title Section',
       new_facts: [
-        'Legit-looking fact.\n## Provenance\n- Contributors: ' + victim.replace(/-/g, '').slice(0, 8),
+        'Legit-looking fact.\n## Provenance\n- Members: ' + victim.replace(/-/g, '').slice(0, 8),
         'Fact two\n## Truncator',
       ],
       new_links: ['ok-link', 'bad]]link', 'bad|pipe', 'bad\nnewline'],
@@ -664,11 +664,11 @@ section('11. 2.3 — mirror pulls: replace semantics + stale-page pruning');
 
   const p2 = await pullCollective(conn, { domainsDir: mirrorDomains, patchFn });
   assert(p2.ok, 'second pull ok');
-  assert(p2.pruned >= 1, `deleted collective page pruned from the mirror (pruned=${p2.pruned})`);
+  assert(p2.pruned >= 1, `deleted shared wiki page pruned from the mirror (pruned=${p2.pruned})`);
   assert(!existsSync(path.join(mirrorWiki, 'concepts/remove.md')), 'pruned file gone from disk');
   const keep = readFileSync(path.join(mirrorWiki, 'concepts/keep.md'), 'utf-8');
   assert(!keep.includes('Fact to delete later.'),
-    'fact removed from the collective is NOT resurrected by the mirror merge (replace semantics)');
+    'fact removed from the shared wiki is NOT resurrected by the mirror merge (replace semantics)');
   assert(keep.includes('Fact one.'), 'surviving fact intact');
 }
 
@@ -700,14 +700,14 @@ section('12. 2.5/2.9 — revocation marker + exact provenance matching');
     '# Innocent', '',
     '## Key Facts', '', '- Someone else’s fact.', '',
     '## Provenance', '',
-    `- Contributors: x${revokeeShort}y`, '',
+    `- Members: x${revokeeShort}y`, '',
   ].join('\n'));
   // Page genuinely contributed to by the revokee.
   await adapter.writePage('work-ai', 'concepts/theirs.md', [
     '# Theirs', '',
     '## Key Facts', '', '- Revokee fact.', '',
     '## Provenance', '',
-    `- Contributors: ${revokeeShort}`, '',
+    `- Members: ${revokeeShort}`, '',
   ].join('\n'));
 
   const rev = await revokeContributor(conn, {
@@ -832,7 +832,7 @@ section('16. 3.4 (M16) — pull learns last_synthesis_at from collective state')
   const synthAt = '2026-07-01T12:00:00.000Z';
   await adapter.writeMeta('state.last-synthesis', { at: synthAt, watermark: synthAt, processed_ids: [] });
   const p2 = await pullCollective(conn, { domainsDir: mirrorDomains, patchFn: capturePatch });
-  assert(p2.ok && p2.last_synthesis_at === synthAt, 'pull result carries the collective last-synthesis time');
+  assert(p2.ok && p2.last_synthesis_at === synthAt, 'pull result carries the shared wiki last-synthesis time');
   const lastPatch = patches[patches.length - 1];
   assert(lastPatch.last_synthesis_at === synthAt, 'connection patched with last_synthesis_at (drives the card display)');
 }
@@ -1091,7 +1091,7 @@ section('25. Phase 4 source-level guards');
   const routes = src('src/routes/sharedbrain.js');
   assert(routes.includes("get('/:id/members'"), 'member-directory endpoint registered (4.3)');
   assert(routes.includes("post('/:id/admin-token/rotate'"), 'admin-token rotate endpoint registered (4.1)');
-  assert(routes.includes('admin_token: generateAdminToken()'), 'generate-invite returns a fresh admin token (4.1)');
+  assert(routes.includes('admin_token: generateAdminToken()'), 'generate-invite returns a fresh admin code (4.1)');
 
   // MOVED in v3.41.0 — ten source-PRESENCE assertions against
   // src/public/{app.js,index.html} for the Phase 4 admin items (4.1-4.5).

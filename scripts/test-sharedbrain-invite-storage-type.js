@@ -86,7 +86,7 @@ function mintRawToken(payload) {
 const BASE = { v: 1, repo: 'acme/cohort-brain', name: 'Acme Cohort', shared_domain: 'cohort', branch: 'main', data_handling_terms: 'contributor_retains' };
 
 // ═══════════════════════════════════════════════════════════════════════════
-console.log('Shared Brain — invite tokens are GitHub-only');
+console.log('Shared Brain — invite codes are GitHub-only');
 console.log('='.repeat(70));
 
 // ── 1. The positive direction: github still works, end to end ─────────────
@@ -158,11 +158,11 @@ for (const st of ['local', 'cloudflare-r2']) {
     // The message is the whole point of this fix: a bare validation error
     // sends the contributor hunting for a fault on their own machine.
     assert(/ask your cohort admin/i.test(m),
-      `"${st}" refusal tells the contributor to ask their admin`);
+      `"${st}" refusal tells the member to ask their admin`);
     assert(/github/i.test(m),
       `"${st}" refusal explains that only GitHub-backed brains can issue invites`);
     assert(/token/i.test(m) && /do not create/i.test(m),
-      `"${st}" refusal explicitly tells the contributor NOT to create an access token`);
+      `"${st}" refusal explicitly tells the member NOT to create an access token`);
     assert(!/local_storage_path/.test(m),
       `"${st}" refusal does NOT leak the old internal "local_storage_path" wording`);
   }
@@ -260,7 +260,7 @@ for (const st of ['local', 'cloudflare-r2']) {
     reachedPatStep = true;      // wizard steps 2-3: accept invite, create PAT
   } catch { /* refused before any credential work — the fix */ }
   assert(!reachedPatStep,
-    `a "${st}" invite is refused at step 1, so the contributor never reaches PAT creation`);
+    `a "${st}" invite is refused at step 1, so the member never reaches PAT creation`);
 }
 
 // ── Summary ────────────────────────────────────────────────────────────────

@@ -1041,7 +1041,7 @@ const MODEL_ARG_DESC_SHORT = 'Your exact model id; omit it if unknown — never 
 export const saveWorkingStateDefinition = {
   name: 'save_working_state',
   description:
-    "Write this session's working state so the NEXT session — any agent harness, model or computer — can continue the work cold. " +
+    "Write this session's working state so the NEXT session — any agent harness, model or computer — can continue cold. " +
     "Saving OVERWRITES the previous save for this scope: save EARLY and OFTEN — after a decision, a trap or a completed step, and when the user says 'save our progress' or is wrapping up. " +
     "`headline` is what a future session sees first — make it specific. " +
     "The project must already exist. camelCase names are accepted.",
@@ -1052,7 +1052,7 @@ export const saveWorkingStateDefinition = {
       domain: { type: 'string', description: DOMAIN_ARG_DESC },
       scope: {
         type: 'string',
-        description: "Scope, e.g. 'auth'; reuse to update. Omitted: your agent harness's own scope (from `harness`), else 'main'. If another agent harness made the newest save there, use a scope named for your agent harness.",
+        description: "Scope, e.g. 'auth'; reuse to update. Omitted: your agent harness's scope (from `harness`), else 'main'. If another agent harness saved last there, use a scope named for yours.",
       },
       headline: {
         type: 'string',

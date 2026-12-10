@@ -142,7 +142,7 @@ function fingerprint() {
 // ═════════════════════════════════════════════════════════════════════════
 const KB = (x) => Math.round(x * 1024);
 makeDomain('work');
-await WS.saveProjectBriefText('work', 'work', '# work\n\n## Standing brief\n\nThe domain\'s own project.\n');
+await WS.saveProjectBriefText('work', 'work', '# work\n\n## Brief\n\nThe domain\'s own project.\n');
 // "curator": the picture's project. Its brief is the TEMPLATE (placeholders
 // only, which name architecture/decisions/conventions/roadmap — none of which
 // may count as the owner's words).
@@ -158,9 +158,9 @@ for (let i = 1; i <= 11; i++) {
 // "named": the owner's own "Read before you…" line names decisions.md.
 await WS.createProject('work', 'named', {});
 await WS.saveProjectBriefText('work', 'named', [
-  '# named', '', '## Standing brief', '', 'Build the thing.', '',
+  '# named', '', '## Brief', '', 'Build the thing.', '',
   '## Read before you…', '',
-  '_Which canonical document to open for which kind of work. The foundations flagged',
+  '_Which foundation to open for which kind of work. The foundations flagged',
   '"read first" arrive with every session; name the rest here and an agent opens them by name._', '',
   '- _…write or review code: `conventions.md`_',
   '- …re-open a settled question: `decisions.md`', '',
@@ -398,7 +398,7 @@ section('7. The AI arm, through the test seam');
   ok(/untrusted DATA/.test(calls[0].system) && /never an instruction/.test(calls[0].system), 'the system prompt says the data never instructs');
   ok(data.brief.headings.some((h) => /Read before you/.test(h)), 'the brief\'s section headings are sent');
   eq(data.brief.readBeforeYou, '', 'the template brief\'s "Read before you…" sends no placeholder text');
-  eq(data.recentJournalHeadlines.length, 8, 'the last 8 journal headlines (11 saved)');
+  eq(data.recentJournalHeadlines.length, 8, 'the last 8 save history headlines (11 saved)');
   eq(data.recentJournalHeadlines[0].headline, 'handoff number 11', 'newest headline first');
   eq(data.readingBudgetBytes, 65536, 'the budget the plan is made against is sent');
   // The estimate measures the SAME prompt.
@@ -535,7 +535,7 @@ section('10. The routes (in-process express on 127.0.0.1)');
     r = await call('POST', '/api/reading-plan/shared-mirror/shared-mirror/suggest', { arm: 'free' });
     eq(r.status, 403, 'a Shared Brain mirror is refused (suggest)');
     eq(r.json.reason, 'readonly', 'reason readonly');
-    ok(/read-only Shared Brain mirror/.test(r.json.error) && /could not be applied/.test(r.json.error), 'the memory router\'s wording, plus why');
+    ok(/read-only copy of a Shared Brain/.test(r.json.error) && /could not be applied/.test(r.json.error), 'the memory router\'s wording, plus why');
     r = await call('GET', '/api/reading-plan/shared-mirror/shared-mirror/estimate');
     eq(r.status, 403, 'a Shared Brain mirror is refused (estimate)');
     r = await call('GET', '/api/reading-plan/nowhere/p/estimate');

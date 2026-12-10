@@ -510,7 +510,7 @@ Tags: extra-tag
   }
   {
     // The AI's stub said "re-ingest to fix": that has to keep working.
-    const stub = '---\ntype: concept\ntags: [type/concept]\n---\n# s\n\n> ⚠ **Stub page — AI failed to write this on ingest.**\n> Re-ingest "x.md" to fix this.\n\n## Related\n- [[summaries/x]]\n';
+    const stub = '---\ntype: concept\ntags: [type/concept]\n---\n# s\n\n> ⚠ **Stub page — AI failed to write this on add.**\n> Add "x.md" to fix this.\n\n## Related\n- [[summaries/x]]\n';
     const dom = makeDomain({ 'concepts/s.md': stub });
     await writePage(dom.name, 'concepts/s.md', '# Real Title\n\nReal opening.\n\n## Definition\nReal definition.\n');
     const body = dom.read('concepts/s.md');
@@ -565,7 +565,7 @@ Tags: extra-tag
     await quiet(() => ingestFile(dom.name, sourceFile('note-s.md', SHORT), 'note-s.md', false, null, { llm: v('Barley harvests failed.', 'Yields dropped sharply') }));
     await quiet(() => ingestFile(dom.name, sourceFile('note-s.md', `${SHORT} Revised.`), 'note-s.md', true, null, { llm: v('Copper kettles arrived.', 'Exports expanded abroad') }));
     const body = dom.read('summaries/note-s.md');
-    for (const l of ['Barley harvests failed.', 'Copper kettles arrived.', '- Yields dropped sharply', '- Exports expanded abroad']) ok(hasLine(body, l), `summary re-ingest: "${l}"`);
+    for (const l of ['Barley harvests failed.', 'Copper kettles arrived.', '- Yields dropped sharply', '- Exports expanded abroad']) ok(hasLine(body, l), `summary add again: "${l}"`);
   }
 
   // ── §5b ───────────────────────────────────────────────────────────────────
@@ -672,12 +672,12 @@ Tags: extra-tag
     await quiet(() => ingestFile(dom2.name, sourceFile('v.md', `${SHORT} Two.`), 'v.md', true, null, { llm: singlePass('v.md', [{ path: 'concepts/rivers.md', content: '# R\n\nGlaciers feed tributaries seasonally.\n' }]) }));
     ok(hasLine(dom2.read('concepts/rivers.md'), 'Glaciers feed tributaries seasonally.'), 'a retried changed file adds its text, with an older summary on disk');
     // Stub still heals; a deleted summary means start again.
-    const stub = '---\ntype: concept\ntags: [type/concept]\n---\n# s\n\n> ⚠ **Stub page — AI failed to write this on ingest.**\n> Re-ingest "w.md" to fix this.\n';
+    const stub = '---\ntype: concept\ntags: [type/concept]\n---\n# s\n\n> ⚠ **Stub page — AI failed to write this on add.**\n> Add "w.md" to fix this.\n';
     const dom3 = makeDomain();
     await quiet(() => ingestFile(dom3.name, sourceFile('w.md', SHORT), 'w.md', false, null, { llm: singlePass('w.md', []) }));
     writeFileSync(path.join(dom3.wiki, 'concepts/stubbed.md'), stub);
     await quiet(() => ingestFile(dom3.name, sourceFile('w.md', SHORT), 'w.md', true, null, { llm: singlePass('w.md', [{ path: 'concepts/stubbed.md', content: '# Real\n\nReal words at last.\n' }]) }));
-    ok(hasLine(dom3.read('concepts/stubbed.md'), 'Real words at last.') && !/Stub page/.test(dom3.read('concepts/stubbed.md')), 'the same source still heals a stub: "re-ingest to fix" holds');
+    ok(hasLine(dom3.read('concepts/stubbed.md'), 'Real words at last.') && !/Stub page/.test(dom3.read('concepts/stubbed.md')), 'the same source still heals a stub: "add again to fix" holds');
     rmSync(path.join(dom3.wiki, 'summaries/w.md'));
     const dom3Page = 'concepts/stubbed.md';
     const r4 = await quiet(() => ingestFile(dom3.name, sourceFile('w.md', SHORT), 'w.md', true, null, { llm: singlePass('w.md', [{ path: dom3Page, content: '# Real\n\nPeppercorn tariffs tripled overnight.\n' }]) }));

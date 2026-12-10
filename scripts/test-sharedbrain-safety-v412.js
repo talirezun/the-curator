@@ -171,7 +171,7 @@ try {
     eq(sha(mineB), before[1], 'entities/my-person.md is byte-identical');
     ok(!existsSync(path.join(TMP_DOMAINS, 'shared-foo/CLAUDE.md')), 'no mirror CLAUDE.md was written into it');
     ok(!existsSync(path.join(TMP_DOMAINS, 'shared-foo/wiki/index.md')), 'no index.md was written into it');
-    ok(!existsSync(path.join(TMP_DOMAINS, 'shared-foo/wiki/concepts/collective-page.md')), 'no collective page was merged into it');
+    ok(!existsSync(path.join(TMP_DOMAINS, 'shared-foo/wiki/concepts/collective-page.md')), 'no shared wiki page was merged into it');
     ok(!existsSync(path.join(TMP_DOMAINS, 'shared-foo/.write-lock')), 'the route released its lock');
     await req('DELETE', `/${saved.body.connection.id}`);
 
@@ -192,7 +192,7 @@ try {
     writeFileSync(path.join(TMP_DOMAINS, 'shared-bar/wiki/Thumbs.db'), 'x');
     const r3 = await pullCollective({ ...localConn('bar'), id: randomUUID(), fellow_id: randomUUID() }, { domainsDir: TMP_DOMAINS, patchFn });
     ok(r3.ok !== false, 'control: a folder of empty directories and OS litter is initialised and pulled', r3.error);
-    ok(existsSync(path.join(TMP_DOMAINS, 'shared-bar/wiki/concepts/collective-page.md')), 'and the collective page landed');
+    ok(existsSync(path.join(TMP_DOMAINS, 'shared-bar/wiki/concepts/collective-page.md')), 'and the shared wiki page landed');
     ok(/source: shared-brain/.test(readFileSync(path.join(TMP_DOMAINS, 'shared-bar/CLAUDE.md'), 'utf8')), 'with the mirror marker');
 
     // ACCEPTANCE through the route: no folder at all (the ordinary first Pull).
@@ -207,7 +207,7 @@ try {
     const stale = path.join(TMP_DOMAINS, 'shared-bar/wiki/concepts/gone-from-collective.md');
     writeFileSync(stale, '# Gone\n');
     const r5 = await pullCollective({ ...localConn('bar'), id: randomUUID(), fellow_id: randomUUID() }, { domainsDir: TMP_DOMAINS, patchFn });
-    ok(r5.ok !== false && !existsSync(stale), 'control: a genuine mirror still drops a page the collective no longer has');
+    ok(r5.ok !== false && !existsSync(stale), 'control: a genuine mirror still drops a page the shared wiki no longer has');
 
     // The v3.43.0 refusal (a personal CLAUDE.md) is unchanged.
     await stage('own');
@@ -223,14 +223,14 @@ try {
   section('2. B3 — /save on an existing id cannot plant, erase or swap identity');
   {
     const member = await req('POST', '/save', { connection: localConn('cohort-b3', { shared_domain: 'b3' }) });
-    eq(member.status, 200, 'control: a contributor connection saves');
+    eq(member.status, 200, 'control: a member connection saves');
     const mid = member.body.connection.id;
     const mfellow = member.body.connection.fellow_id;
     const planted = 'sbat_' + 'c'.repeat(40);
 
     let h = sha(CFG);
     const plant = await req('POST', '/save', { connection: { ...localConn('cohort-b3', { shared_domain: 'b3' }), id: mid, fellow_id: mfellow, admin_token: planted } });
-    eq(plant.status, 403, 'planting an admin token on a contributor connection is refused');
+    eq(plant.status, 403, 'planting an admin code on a member connection is refused');
     eq(plant.body && plant.body.code, 'no_admin_token', 'with code no_admin_token');
     eq(sha(CFG), h, 'and .sharedbrain-config.json is sha256-identical');
     const rv = await req('POST', `/${mid}/revoke`, { admin_token: planted, fellow_id: 'not-a-uuid', confirmation: 'x' });
@@ -252,22 +252,22 @@ try {
     // The admin: the token arrives at CREATION, as the Create wizard sends it.
     const adminTok = 'sbat_' + 'a'.repeat(40);
     const admin = await req('POST', '/save', { connection: localConn('cohort-adm', { shared_domain: 'adm', admin_token: adminTok }) });
-    eq(admin.status, 200, 'control: a NEW connection may carry an admin token (the Create wizard)');
+    eq(admin.status, 200, 'control: a NEW connection may carry an admin code (the Create wizard)');
     const aid = admin.body.connection.id;
     const afellow = admin.body.connection.fellow_id;
     const gatePasses = async (tok) => (await req('POST', `/${aid}/revoke`, { admin_token: tok, fellow_id: 'not-a-uuid', confirmation: 'x' })).status === 400;
-    ok(await gatePasses(adminTok), 'control: the revoke gate accepts the real admin token');
+    ok(await gatePasses(adminTok), 'control: the revoke gate accepts the real admin code');
 
-    eq((await req('POST', '/save', { connection: { ...localConn('cohort-adm', { shared_domain: 'adm' }), id: aid } })).status, 200, 'an update that omits the admin token saves');
-    eq(getSharedBrainWithToken(aid).admin_token, adminTok, 'and KEEPS the stored admin token (no silent erase)');
+    eq((await req('POST', '/save', { connection: { ...localConn('cohort-adm', { shared_domain: 'adm' }), id: aid } })).status, 200, 'an update that omits the admin code saves');
+    eq(getSharedBrainWithToken(aid).admin_token, adminTok, 'and KEEPS the stored admin code (no silent erase)');
     eq((await req('POST', '/save', { connection: { ...localConn('cohort-adm', { shared_domain: 'adm' }), id: aid, admin_token: null } })).status, 200, 'an update sending admin_token:null saves');
     eq(getSharedBrainWithToken(aid).admin_token, adminTok, 'and keeps it too');
     h = sha(CFG);
     const other = await req('POST', '/save', { connection: { ...localConn('cohort-adm', { shared_domain: 'adm' }), id: aid, fellow_id: afellow, admin_token: 'sbat_' + 'd'.repeat(40) } });
-    eq(other.status, 403, 'an update with a DIFFERENT admin token is refused (rotate is the way)');
+    eq(other.status, 403, 'an update with a DIFFERENT admin code is refused (rotate is the way)');
     eq(other.body && other.body.code, 'admin_token_mismatch', 'with code admin_token_mismatch');
     eq(sha(CFG), h, 'and the config is sha256-identical');
-    eq((await req('POST', '/save', { connection: { ...localConn('cohort-adm', { shared_domain: 'adm' }), id: aid, admin_token: adminTok } })).status, 200, 'control: resending the same admin token saves');
+    eq((await req('POST', '/save', { connection: { ...localConn('cohort-adm', { shared_domain: 'adm' }), id: aid, admin_token: adminTok } })).status, 200, 'control: resending the same admin code saves');
     const rot = await req('POST', `/${aid}/admin-token/rotate`, { admin_token: adminTok });
     eq(rot.status, 200, 'control: rotate with the real token still works');
     ok(await gatePasses(rot.body.admin_token) && !(await gatePasses(adminTok)), 'and the gate follows the rotated token');
@@ -425,13 +425,13 @@ try {
       invites.add(r.body.token);
     }
     eq(sha(CFG), before, 'twelve calls carrying the id, an admin_token and a nested connection leave the config sha256-identical');
-    eq(getSharedBrainWithToken(iid).admin_token, stored, 'the stored admin token is the creation one');
+    eq(getSharedBrainWithToken(iid).admin_token, stored, 'the stored admin code is the creation one');
     eq(invites.size, 1, 'the invite is deterministic (one value over twelve calls)');
     eq(minted.size, 12, 'each call returns a fresh candidate');
     const payload = decodeInvitePayload([...invites][0]);
     eq(JSON.stringify(Object.keys(payload).sort()), JSON.stringify(['branch', 'data_handling_terms', 'name', 'repo', 'shared_domain', 'storage_type', 'v']),
       'the invite payload holds exactly the seven allow-listed keys');
-    ok(!/sbat_|admin/i.test(JSON.stringify(payload)), 'no admin token and no "admin" in the invite payload');
+    ok(!/sbat_|admin/i.test(JSON.stringify(payload)), 'no admin code and no "admin" in the invite payload');
     const cand = [...minted][0];
     const rot = await req('POST', `/${iid}/admin-token/rotate`, { admin_token: cand });
     eq(rot.status, 403, 'the returned candidate is refused by rotate');
@@ -675,7 +675,7 @@ try {
     eq(patVerdict({ valid: true, hasWriteAccess: true, repoFullName: 'acme/brain' }, meta, 'create').kind, 'ok', 'control: Create with a write token is ok');
 
     const plainInviteError = new Function('plainError', lift('plainInviteError') + '\nreturn plainInviteError;')(globalThis.plainError);
-    const future = plainInviteError('Invite token uses version 9; this Curator install supports up to v1. Update The Curator.');
+    const future = plainInviteError('Invite code uses version 9; this Curator install supports up to v1. Update The Curator.');
     eq((future.match(/Update The Curator/g) || []).length, 1, '"Update The Curator" is said once');
     ok(/Settings → Updates/.test(future), 'and still says where');
 

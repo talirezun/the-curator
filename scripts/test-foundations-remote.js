@@ -429,7 +429,7 @@ section('3b. The default branch is RESOLVED, and bad coordinates are refused');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('4. A machine with NO checkout mirrors from GitHub');
+section('4. A computer with NO checkout mirrors from GitHub');
 {
   await seedRemoteProject(PROJ);
   const gh = makeGitHub(REPO_FILES);
@@ -441,7 +441,7 @@ section('4. A machine with NO checkout mirrors from GitHub');
       { path: 'docs/decisions.md', role: 'decisions' },
     ],
   });
-  assert(out.ok, 'a remote refresh succeeds with no checkout on this machine', out.message || out.reason);
+  assert(out.ok, 'a remote refresh succeeds with no checkout on this computer', out.message || out.reason);
   eq(out.source, 'remote', 'the result names the arm');
   eq(out.remoteChecked, true, 'remoteChecked is true — GitHub WAS asked');
   eq(out.remoteCommit, 'a'.repeat(40), 'remoteCommit is the resolved commit sha');
@@ -464,7 +464,7 @@ section('4. A machine with NO checkout mirrors from GitHub');
   eq(man.repo.remote.repo, 'thing', '...with the repository');
   eq(man.repo.lastRefreshCommit, 'a'.repeat(40), '...and lastRefreshCommit is the remote commit');
   eq(man.ownership, 'repo', 'ownership is UNCHANGED — a remote mirror is still a repo mirror');
-  assert(man.repo.root !== null, 'repo.root is KEPT: the machine that has a checkout still has one');
+  assert(man.repo.root !== null, 'repo.root is KEPT: the computer that has a checkout still has one');
 
   const idx = await listFoundations(D, PROJ);
   eq(idx.remoteMirror, true, 'the index says a GitHub mirror is available');
@@ -844,7 +844,7 @@ section('11. The ROUTE, over a real Express dispatch, against the real store');
     eq(r4.body.reason, 'repo_unreachable', '...under the wire spelling every other tier-0 route uses');
     assert(/pass the path/.test(r4.body.error), '...keeping the sentence a user with a checkout can act on', r4.body.error);
     assert(/nothing to read over the network/.test(r4.body.error), '...and naming the remote arm too', r4.body.error);
-    eq(r4.body.arms.remote.reason, 'no_remote', '...with a machine-readable reason per arm');
+    eq(r4.body.arms.remote.reason, 'no_remote', '...with a computer-readable reason per arm');
 
     // THE LOCAL ARM IS UNCHANGED through the route: a real checkout, 200, and
     // the new fields present and false/null.
@@ -1555,7 +1555,7 @@ section('16. "MIRROR FROM GITHUB INSTEAD" — the source switch (v3.65.1)');
       mkdirSync(path.join(DOMAINS, RO, 'wiki'), { recursive: true });
       writeFileSync(path.join(DOMAINS, RO, 'CLAUDE.md'), '---\nreadonly: true\n---\n# mirror\n');
       const ro = await post(`/api/memory/${RO}/anything/foundations/source`, { remote: 'acme/thing' });
-      eq(ro.status, 403, 'a read-only Shared Brain mirror is a 403');
+      eq(ro.status, 403, 'a read-only copy of a Shared Brain is a 403');
       eq(ro.body.reason, 'readonly', '...as everywhere else in this router');
 
       // ── 16j. THE ANSWER THE VIEW CODES AGAINST, AND WHO REFUSES ──────

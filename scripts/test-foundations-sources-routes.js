@@ -397,7 +397,7 @@ try {
   await call('POST', `/api/memory/${D}/${KEPT}/foundations/add-local`, { root: NOTES, files: [{ path: 'notes.md' }], mode: 'copy' });
   const noSrc2 = await call('POST', `/api/memory/${D}/${KEPT}/foundations/refresh`, {});
   ok(noSrc2.status === 400 && noSrc2.body.reason === 'no_sources'
-    && noSrc2.body.error === 'Nothing here is mirrored, so there is nothing to refresh. Copies and documents written here never change on their own.',
+    && noSrc2.body.error === 'Nothing here is mirrored, so there is nothing to refresh. Copies and foundations written here never change on their own.',
     'a kept-only project: 400 no_sources with the contract\'s prose', JSON.stringify(noSrc2.body));
   const needGroup = await call('POST', `${base}/refresh`, { files: [{ path: 'x.md' }] });
   ok(needGroup.status === 400 && needGroup.body.reason === 'group_required' && typeof needGroup.body.error === 'string',
@@ -483,7 +483,7 @@ try {
   const badModeAdd = await call('POST', `${base}/add-local`, { root: NOTES, files: [{ path: 'notes.md' }], mode: 'sync' });
   eq(badModeAdd.body.reason, 'invalid_mode', 'add-local refuses an unknown mode by name');
   const roAdd = await call('POST', `/api/memory/${RO}/${RO}/foundations/add-remote`, { remote: 'acme/lumina', files: [{ path: 'README.md' }] });
-  eq(roAdd.status, 403, 'add-remote on a read-only Shared Brain mirror is 403');
+  eq(roAdd.status, 403, 'add-remote on a read-only copy of a Shared Brain is 403');
   const noFiles = await call('POST', `${base}/add-remote`, { remote: 'acme/lumina', files: [] });
   ok(noFiles.status >= 400 && typeof noFiles.body.error === 'string' && noFiles.body.error.length > 10,
     'every add-remote refusal carries prose', JSON.stringify(noFiles.body));

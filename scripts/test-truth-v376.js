@@ -127,7 +127,7 @@ section('§2  F2 — the brief\'s own stamp, beside the file\'s mtime');
   eq(mrow.briefWrittenAt, stamp, '★ list_projects carries briefWrittenAt on the wire');
 
   // The structured door writes `_Updated: <ISO>_` and no provenance comment.
-  eq(WS.briefStampOf('# Project brief — x\n\n_Updated: 2026-09-10T08:00:00.000Z_\n\n## Goal\n\ny\n'),
+  eq(WS.briefStampOf('# Brief — x\n\n_Updated: 2026-09-10T08:00:00.000Z_\n\n## Goal\n\ny\n'),
     '2026-09-10T08:00:00.000Z', 'the structured door\'s `_Updated:_` line is the stamp when there is no comment');
   eq(WS.briefStampOf('# Typed by hand\n\nNo stamp anywhere.\n'), null, 'a hand-typed brief has NO stamp — never the mtime');
 
@@ -152,7 +152,7 @@ section('§3  F14 — save_foundation\'s size is derived, not typed');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§4  F15 — machine folders sharing an install id are named in the delete preview');
+section('§4  F15 — computer folders sharing an install id are named in the delete preview');
 {
   const WSD = await import('../src/public/next/views/ws-delete.js');
   const groups = WSD.sharedInstallIds([{ machine: 'laptop-9a8b7c' }, { machine: 'mac-9a8b7c' },
@@ -202,7 +202,7 @@ section('§5  The default scope — no scope + a harness → that tool\'s own sc
 
   // READS ARE UNCHANGED: no scope → the newest work-stream.
   const c = await tools.getProjectContextHandler({ domain: 'acme', project: 'conduit' }, STORAGE);
-  eq(c.scope, 'main', 'a read that names no scope still opens the NEWEST work-stream (here main, saved last)');
+  eq(c.scope, 'main', 'a read that names no scope still opens the NEWEST scope (here main, saved last)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

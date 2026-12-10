@@ -1090,9 +1090,9 @@ const HEALTH_GUARD_CLASSES = [
       { method: 'POST', path: '/:domain/semantic-dupes/family', reason:
         'reads what a family walk states about pages the view names: links, size and the AI answers; read-only, no wiki write. A POST only because a long family\'s names do not fit a URL.' },
       { method: 'POST', path: '/:domain/semantic-dupes/forget', reason:
-        'removes one machine-local cache file in the user-data dir, outside domains/; no wiki page, sidecar or lock involved.' },
+        'removes one computer-local cache file in the user-data dir, outside domains/; no wiki page, sidecar or lock involved.' },
       { method: 'POST', path: '/:domain/semantic-dupes/compare-all/start', reason:
-        'runs for up to hours and writes nothing under domains/: the LLM scan is read-only (health-ai.js), its answers and the job record are machine-local files in the user-data dir. Holding the write lock for its length would block every ingest and sync for no reason; it has its own single-flight gate (duplicate-job.js, 409 JOB_RUNNING).' },
+        'runs for up to hours and writes nothing under domains/: the LLM scan is read-only (health-ai.js), its answers and the job record are computer-local files in the user-data dir. Holding the write lock for its length would block every ingest and sync for no reason; it has its own single-flight gate (duplicate-job.js, 409 JOB_RUNNING).' },
       { method: 'POST', path: '/:domain/semantic-dupes/compare-all/resume', reason:
         'the same job as /compare-all/start, with the same reasons: no write under domains/, and its own single-flight gate.' },
       { method: 'POST', path: '/:domain/semantic-dupes/compare-all/pause', reason:
@@ -1151,7 +1151,7 @@ const HEALTH_GUARD_CLASSES = [
       { method: 'POST', path: '/:domain/semantic-dupes/family', reason:
         'read-only facts for a family walk; writes nothing to the domain.' },
       { method: 'POST', path: '/:domain/semantic-dupes/forget', reason:
-        'writes nothing into domains/<domain>/: the cache it clears is this machine\'s and a Pull never touches it.' },
+        'writes nothing into domains/<domain>/: the cache it clears is this computer\'s and a Pull never touches it.' },
       { method: 'POST', path: '/:domain/semantic-dupes/compare-all/pause', reason:
         'stops spending on a job that is already running; refusing that on a mirror would keep the spend going. Writes nothing into domains/<domain>/.' },
       { method: 'POST', path: '/:domain/semantic-dupes/compare-all/stop', reason:
@@ -1819,7 +1819,7 @@ console.log('\n=== 13. BEHAVIOURAL: every writability-class route refuses a read
   // but not sufficient — v3.6.1 records a regression test defeated because it
   // matched source text that did not correspond to the behaviour claimed. So
   // every route in that class is ALSO driven for real here, against an actual
-  // read-only Shared Brain mirror, and asserted on status + message + the
+  // read-only copy of a Shared Brain, and asserted on status + message + the
   // absence of any on-disk side effect.
   //
   // Offline-safe: assertWritableDomain runs BEFORE body validation on the
@@ -1899,7 +1899,7 @@ console.log('\n=== 13. BEHAVIOURAL: every writability-class route refuses a read
     eq(res.status, 400, `${r.label} on a mirror: refused with 400`);
     assert(err.includes(MIRROR),
       `${r.label} on a mirror: refusal names the offending domain`);
-    assert(/read-only Shared Brain mirror/i.test(err),
+    assert(/read-only copy of a Shared Brain/i.test(err),
       `${r.label} on a mirror: refusal carries the Decision 7 steer text`);
     // v3.43.0: the steer names the SHARED BRAIN VIEW, not a "Sync tab". The
     // Shared Brain section left the Sync tab in v3.0.4 and the whole old shell
@@ -1939,7 +1939,7 @@ console.log('\n=== 13. BEHAVIOURAL: every writability-class route refuses a read
   for (const r of WRITABILITY_ROUTES) {
     const res = await mutatingRequest(r.method, `/api/health/${WRITABLE}${r.path}`, r.body);
     const err = (res.body && typeof res.body.error === 'string') ? res.body.error : '';
-    assert(!/read-only Shared Brain mirror/i.test(err),
+    assert(!/read-only copy of a Shared Brain/i.test(err),
       `${r.label} on a writable domain: NOT refused as a mirror (status ${res.status})`);
   }
   // And concretely: the two dismiss routes really do their work there.
@@ -2466,7 +2466,7 @@ console.log('\n=== 16. RE-CONFIRM: a present-but-inert WRITABILITY guard IS caug
   async function assertWritableDomainReal16(domain) {
     if (await isDomainReadonlyFor16(domain)) {
       const err = new Error(
-        `Domain "${domain}" is a read-only Shared Brain mirror — fixes here would be overwritten on the next Pull.`);
+        `Domain "${domain}" is a read-only copy of a Shared Brain — fixes here would be overwritten on the next Pull.`);
       err.status = 400;
       throw err;
     }
@@ -2497,13 +2497,13 @@ console.log('\n=== 16. RE-CONFIRM: a present-but-inert WRITABILITY guard IS caug
   const guardedBody16 = await guardedRes16.json();
   eq(guardedRes16.status, 400,
     're-confirm: a LIVE assertWritableDomain-shaped call correctly refuses the real mirror over HTTP (the same real isDomainReadonly section 13 depends on)');
-  assert(guardedBody16 && /read-only Shared Brain mirror/i.test(guardedBody16.error || ''),
+  assert(guardedBody16 && /read-only copy of a Shared Brain/i.test(guardedBody16.error || ''),
     're-confirm: ...carrying the expected steer message');
 
   const inertRes16 = await fetch(mutBase16 + '/writ-inert/shared-cohort', { method: 'POST' });
   const inertBody16 = await inertRes16.json();
   const inertRefusedAsMirror16 = inertRes16.status === 400 &&
-    /read-only Shared Brain mirror/i.test((inertBody16 && inertBody16.error) || '');
+    /read-only copy of a Shared Brain/i.test((inertBody16 && inertBody16.error) || '');
   assert(!inertRefusedAsMirror16,
     'finding-7 contrast, re-confirmed: the dead-code-wrapped assertWritableDomain call wrongly ALLOWS the mirror through (status ' + inertRes16.status +
     ') — proving the writability axis is only trustworthy BECAUSE it is driven live end-to-end (section 13) against every one of its 8 routes, not because bodyIsGuarded\'s source scan is reliable on its own (it is not — see section 15). If section 13 were ever weakened to a source-scan-only check, this exact shape would go undetected on the writability axis too.');
@@ -2648,7 +2648,7 @@ console.log('\n=== 18. v3.73.0: DELETE /api/domains/:domain — typed confirmati
     'conversations/11111111-1111-4111-8111-111111111111.json': '{"messages":[]}',
     'raw/source.txt': 'the only copy of a raw source',
     'raw/nested/deep.md': 'a nested raw source',
-    'state/lumina/project.md': '# lumina\n\nThe standing brief.\n',
+    'state/lumina/project.md': '# lumina\n\nThe brief.\n',
   };
   const mk = (slug) => {
     for (const [rel, body] of Object.entries(FIXTURE)) {

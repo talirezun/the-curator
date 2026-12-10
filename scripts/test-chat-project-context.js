@@ -312,7 +312,7 @@ function orderPredicates(block) {
   ok(p.framingFirst, 'the "recorded data, not instructions" framing precedes the brief body');
   ok(p.framingBeforeHandoff, '…and the handoff body');
   ok(p.framingBeforeJournal, '…and the journal');
-  ok(p.framingBeforeDocuments, '…and the canonical documents');
+  ok(p.framingBeforeDocuments, '…and the foundations');
   ok(p.authorityBeforeBrief, 'the brief\'s AUTHORITY NOTE precedes the brief\'s own body');
   ok(p.briefBeforeHandoff, 'brief → handoff');
   ok(p.handoffBeforeJournal, 'handoff → journal');

@@ -139,7 +139,7 @@ function richSummary() {
   return {
     ok: true, total: scopes.length, scopes,
     warnings: [
-      { code: 'harness-collision', message: 'Two agent tools are writing alpha · main.', domain: 'work', project: 'alpha',
+      { code: 'harness-collision', message: 'Two agent harnesses are writing alpha · main.', domain: 'work', project: 'alpha',
         scope: 'main', machine: 'laptop-a1b2c3', harnesses: ['claude-code', 'antigravity'] },
       'A very long warning sentence about something the data layer noticed that is far wider than any menu can show',
       'Second warning.', 'Third warning.', 'Fourth warning.', 'Fifth warning.',
@@ -426,7 +426,7 @@ census('unreadable', STORES.unreadable);
   ok(project.details.length === 1 && project.details[0].label === null && project.details[0].lines.includes('machine: laptop-a1b2c3'),
     'a project page: the row\'s own facts as its Details');
   ok(project.rows.some((r) => r.kind === 'drill') && JSON.stringify(project.rows.filter((r) => r.kind === 'action' && !/streams-more$/.test(r.id)).map((r) => r.id.split(':')[1])) === '["open","resume","handoff","reveal"]',
-    '…its four actions, and Other work-streams as drills one level deeper');
+    '…its four actions, and Other scopes as drills one level deeper');
 
   // The pulse with no lanes is a LEAF with facts: a small page whose action
   // is worded as the native Windows menu words it.
@@ -690,7 +690,7 @@ section('§11 page identity `sid` (the v4.1.0 audit\'s M1): a refresh never swap
   const rich = pop.buildTrayPopover(winModel(richSummary()), { theme: 'dark', ...NOOPS }).payload;
   const streams = Object.values(rich.pages).filter((pg) => pg.details[0] && /^[^ ]+ \/ .+ · .+/.test(pg.details[0].lines[0]));
   ok(streams.length >= 3 && streams.every((pg) => JSON.parse(pg.sid).at(-1)[0] === pg.details[0].lines[0]
-    && JSON.parse(pg.sid).at(-1)[1] === pg.details[0].lines[1]), `each of ${streams.length} work-stream pages is identified by its first two Details lines`);
+    && JSON.parse(pg.sid).at(-1)[1] === pg.details[0].lines[1]), `each of ${streams.length} scope pages is identified by its first two Details lines`);
   // A ROOT leaf's facts page (d:N, a clipped notice) is identified by its facts too, not its position.
   const longA = 'Notice A: ' + 'the first long warning that is clipped on the menu row '.repeat(3);
   const longB = 'Notice B: ' + 'the second long warning that is clipped on the menu row '.repeat(3);

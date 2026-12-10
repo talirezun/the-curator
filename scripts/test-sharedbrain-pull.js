@@ -101,7 +101,7 @@ const adapter = new LocalFolderStorageAdapter({ storage_root: storageRoot });
 
 async function stageCollective() {
   await adapter.writePage('work-ai', 'entities/anthropic.md',
-    '# Anthropic\n\n## Key Facts\n\n- AI safety lab founded 2021.\n\n## Related\n\n- [[claude]]\n\n## Provenance\n\n- Last synthesized: 2026-05-14T02:00:00Z\n- Contributors: fellow-aaa, fellow-bbb\n');
+    '# Anthropic\n\n## Key Facts\n\n- AI safety lab founded 2021.\n\n## Related\n\n- [[claude]]\n\n## Provenance\n\n- Last synthesized: 2026-05-14T02:00:00Z\n- Members: fellow-aaa, fellow-bbb\n');
   await adapter.writePage('work-ai', 'entities/openai.md',
     '# OpenAI\n\n## Key Facts\n\n- Research lab.\n');
   await adapter.writePage('work-ai', 'concepts/rag.md',
@@ -234,7 +234,7 @@ assert(existsSync(path.join(localWiki, 'summaries', 'article-foo.md')), 'summari
 const anthropicLocal = readFileSync(path.join(localWiki, 'entities', 'anthropic.md'), 'utf-8');
 assert(anthropicLocal.includes('AI safety lab'), 'content of pulled page preserved');
 assert(anthropicLocal.includes('## Provenance'), 'Provenance section preserved');
-assert(anthropicLocal.includes('Contributors: fellow-aaa, fellow-bbb'),
+assert(anthropicLocal.includes('Members: fellow-aaa, fellow-bbb'),
   'Provenance attribution preserved across pull');
 
 // last_pull_at updated

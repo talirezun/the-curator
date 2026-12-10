@@ -76,6 +76,9 @@ export const RETIRED = [
 // ── Allowed forms (each says why) ────────────────────────────────────────────
 // { file: RegExp on the repo-relative path, text: RegExp on the sentence, why }
 export const ALLOW = [
+  { file: /^src\/routes\/config\.js$/, text: /Select your Knowledge Base folder/, why: 'the folder-picker prompt is a command line pinned byte-for-byte against the shipped one by test-install-mode (§5b); it changes with that pin, in its own release' },
+  { file: /^src\/brain\/chat\.js$/, text: /canonical document|Canonical documents|standing brief|Standing brief|Work journal|^Journal: |work-stream|how any ingest ran|that ingest's warnings|the day it was ingested|this machine/, why: 'the Ask prompt: sent to the model, and pinned byte-for-byte by test-chat-pinned and test-chat-recency until the Ask words move' },
+  { file: /^desktop\/lib\/update-verdict\.js$/, text: /Your knowledge base, API keys and sync/, why: 'byte-identical to the sentence Settings shows before the same operation (test-desktop-menu); the Settings side is the front-end package, and the two change together' },
   { file: /./, text: /^\s*\[[A-Za-z][A-Za-z0-9 _.:-]*\]/, why: 'a developer log line (a [tag] prefix goes to stderr), not a sentence a person reads' },
   { file: /^(src\/brain\/(working-state|context-[a-z]+)\.js|mcp\/tools\/working-state\.js)$/, text: /^Machine: |^\$\{state\.machine \?/, why: 'Machine: is a header line the handoff file format writes and reads back; the rest is a template expression' },
   { file: /^desktop\/lib\/adhoc-sign\.mjs$/, text: /machine/, why: 'build-time developer output, about the build computer' },

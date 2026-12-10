@@ -280,7 +280,7 @@ makeDomain('shared-mirror', '---\nreadonly: true\n---\n\n');
   assert(!existsSync(metaPath('alpha', 'p1')), '…and a refusal writes nothing');
   eq((await WS.setReadingBudget('alpha', 'nope', 65536)).reason, 'unknown-state-project', 'an unknown project is refused');
   const mir = await WS.setReadingBudget('shared-mirror', 'shared-mirror', 65536);
-  assert(mir.ok === false, 'a read-only Shared Brain mirror is refused', JSON.stringify(mir));
+  assert(mir.ok === false, 'a read-only copy of a Shared Brain is refused', JSON.stringify(mir));
 }
 
 section('5. NO AGENT WRITES IT — every agent-reachable writer, driven with the field planted');

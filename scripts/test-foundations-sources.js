@@ -376,7 +376,7 @@ const COPY_DIR = folder('dev', { 'architecture.md': '# Copied architecture\n', '
   eq(m1.version, 2, 'kept + mirrored: the manifest is now version 2');
   assert(curatorBefore.every((s) => m1.documents.some((d) => JSON.stringify(d) === s)),
     'every kept entry is BYTE-EQUAL to what it was in v1, apart from its position (CONTRACT §2.3)');
-  eq(FROZEN.validateManifest(m1).ok, false, 'the frozen v3.68.0 validator refuses it — an older machine never rewrites it');
+  eq(FROZEN.validateManifest(m1).ok, false, 'the frozen v3.68.0 validator refuses it — an older computer never rewrites it');
   const gr = await WS.addFoundationsFromRemote(D, MX, { remote: 'acme/lumina', tokenSource: 'sync', files: [{ path: 'docs/architecture.md' }, { path: 'docs/guide.md' }], fetchImpl: gh.fetchImpl, sleepImpl: fakeSleep });
   assert(gr.ok && gr.groupId === 's2' && gr.groupCreated === true, 'Add from GitHub starts source s2', JSON.stringify(gr).slice(0, 300));
   assert(Array.isArray(gr.addedFiles) && gr.addedFiles.some((a) => a.path === 'docs/architecture.md' && a.slug === 'architecture-lumina.md'),
@@ -551,7 +551,7 @@ section('8. Delete: a group goes with its last document; back to v1; no tombston
   'removing the LAST GitHub document removes its group in the same write, and says what is kept', JSON.stringify(rm));
   const m = manifestOf(P);
   eq(m.version, 1, 'PROPERTY 4: the project stops mixing and is written at v1 again');
-  eq(FROZEN.validateManifest(m).ok, true, '…which an older machine reads once more');
+  eq(FROZEN.validateManifest(m).ok, true, '…which an older computer reads once more');
   eq(bytesOf(P), WS.serialiseManifest(WS.parseFoundationsManifest(JSON.parse(v1bytes)).manifest),
     '…byte-identical to a v1 rewrite of what it was before the add (v3.68\'s own first-rewrite shape)');
   const wr = await WS.removeFoundation(D, P, 'notes.md');

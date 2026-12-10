@@ -329,11 +329,11 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
       }],
       ['1.329x more input tokens', () => tf('claude-haiku-5-5') === 1.329],
       // Two measured BILLS on a 3,300-page wiki (2026-10-08), not rates.
-      ['$0.09-0.10 an ingest against $0.22 on Haiku 4.5', NOT_A_RATE],
+      ['$0.09-0.10 a source against $0.22 on Haiku 4.5', NOT_A_RATE],
       // A measured BILL ratio (2026-10-08: $0.0029 vs $0.0143 per short ingest,
       // $0.014 vs $0.085 per long one), not a rate — and consistent with the
       // rates: 0.1x the price, ~2x the output tokens, 1.33x the input tokens.
-      ['each ingest cost a fifth to a sixth of what Haiku 4.5 billed on the same sources', () =>
+      ['each source cost a fifth to a sixth of what Haiku 4.5 billed on the same sources', () =>
         near(std('claude-haiku-5-5').input / std('claude-haiku-4-5').input, 0.1)
         && near(std('claude-haiku-5-5').output / std('claude-haiku-4-5').output, 0.1)],
     ],

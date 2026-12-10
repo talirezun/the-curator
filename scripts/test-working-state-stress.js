@@ -470,7 +470,7 @@ for (let i = 0; i < 1000000; i++) {
   const crashIdx = await listScopeMachines(P, 'crash');
   assert(crashIdx.machines.every(m => !m.machine.startsWith('.tmp-')) &&
          crashIdx.unlistedMachines === 0,
-    'and it is never listed as a machine, nor counted as unaddressable (dot-prefixed names are filtered first)',
+    'and it is never listed as a computer, nor counted as unaddressable (dot-prefixed names are filtered first)',
     JSON.stringify({ m: crashIdx.machines.map(x => x.machine), u: crashIdx.unlistedMachines }));
   assert(badJournal === 0,
     'journal.jsonl has no malformed line after a kill (appendFile is atomic at this size)',
@@ -614,15 +614,15 @@ section('3. Corruption and hostile on-disk state');
 
   // 3g. Scope dir with no machine dirs; machine dir with neither file.
   mk('lonelyscope');
-  const ls = await safeRead(P3, { scope: 'lonelyscope' }, 'a scope with no machine dirs');
+  const ls = await safeRead(P3, { scope: 'lonelyscope' }, 'a scope with no computer dirs');
   assert(ls.ok && ls.current.present === false && ls.machineCount === 0,
-    'a scope directory with no machine directories reads as empty, not as an error');
+    'a scope directory with no computer directories reads as empty, not as an error');
   mk('bare/m1');
-  const bare = await safeRead(P3, { scope: 'bare' }, 'a machine dir holding neither file');
+  const bare = await safeRead(P3, { scope: 'bare' }, 'a computer dir holding neither file');
   assert(bare.ok && bare.current.present === false,
-    'a machine directory holding neither file reads as empty');
+    'a computer directory holding neither file reads as empty');
   assert(bare.machineCount === 0,
-    'and does not inflate machineCount — a machine with no current.md is not a machine with state',
+    'and does not inflate machineCount — a computer with no current.md is not a computer with state',
     bare.machineCount);
 
   // 3h. state/ ITSELF is a regular file (a bad sync, or a stray write).
@@ -719,7 +719,7 @@ section('4. Scale — past every cap at once');
     const machine = `host-${String(i).padStart(3, '0')}`;
     await saveWorkingState(PS, {
       scope: 'wide', machine,
-      headline: `machine ${i}`, nowState: `m ${i}`,
+      headline: `computer ${i}`, nowState: `m ${i}`,
     });
     stampWrite('wide', machine);
   }
@@ -738,10 +738,10 @@ section('4. Scale — past every cap at once');
     const maxMs = Math.max(...stamps.map(s => s.ms));
     const atMax = stamps.filter(s => s.ms === maxMs).map(s => s.machine);
     assert(distinct === N_MACHINES,
-      `fixture precondition: all ${N_MACHINES} machines carry DISTINCT mtimes (no clock-granularity ties)`,
+      `fixture precondition: all ${N_MACHINES} computers carry DISTINCT mtimes (no clock-granularity ties)`,
       `${distinct} distinct of ${N_MACHINES}`);
     assert(atMax.length === 1 && atMax[0] === `host-${String(N_MACHINES - 1).padStart(3, '0')}`,
-      'fixture precondition: the last-written machine is the UNIQUE newest on disk',
+      'fixture precondition: the last-written computer is the UNIQUE newest on disk',
       JSON.stringify(atMax));
   }
 
@@ -751,7 +751,7 @@ section('4. Scale — past every cap at once');
 
   const expectedPairs = N_SCOPES + N_MACHINES;
   assert(idx.total === expectedPairs,
-    `total counts (scope, machine) PAIRS over the uncapped set (${expectedPairs})`, idx.total);
+    `total counts (scope, computer) PAIRS over the uncapped set (${expectedPairs})`, idx.total);
   assert(idx.distinctScopeCount === N_SCOPES + 1,
     `distinctScopeCount counts DISTINCT SCOPES over the uncapped set (${N_SCOPES + 1}), not pairs and not the slice`,
     idx.distinctScopeCount);
@@ -773,12 +773,12 @@ section('4. Scale — past every cap at once');
 
   const wide = await readWorkingState(PS, { scope: 'wide' });
   assert(wide.machineCount === N_MACHINES,
-    `machineCount reports all ${N_MACHINES} machines, not the capped list`, wide.machineCount);
+    `machineCount reports all ${N_MACHINES} computers, not the capped list`, wide.machineCount);
   assert(wide.machinesTruncated === true, 'machinesTruncated is REPORTED');
   assert(wide.machines.length === MAX_INDEX_ENTRIES,
-    'while the returned machine array stays bounded', wide.machines.length);
+    'while the returned computer array stays bounded', wide.machines.length);
   assert(wide.machine === `host-${String(N_MACHINES - 1).padStart(3, '0')}`,
-    'and the machine chosen by default is the newest-written one — the cap can never hide it', wide.machine);
+    'and the computer chosen by default is the newest-written one — the cap can never hide it', wide.machine);
 
   // Journal past MAX_JOURNAL_ENTRIES: clamp, never error.
   const N_J = MAX_JOURNAL_ENTRIES + 25;

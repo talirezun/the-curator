@@ -143,7 +143,7 @@ try {
   makeDomain('alpha');
   makeDomain('beta');
   await store.saveProjectBriefText('alpha', 'alpha', '# Brief\n\nalpha.\n');
-  await save('alpha', { scope: 'main', headline: 'Main on this machine' });
+  await save('alpha', { scope: 'main', headline: 'Main on this computer' });
   await save('alpha', { scope: 'main', machine: 'laptop-b', headline: 'Main on laptop' });
   await save('alpha', { scope: 'keep', headline: 'Kept stream' });
   const cp = await store.createProject('alpha', 'proj');
@@ -515,7 +515,7 @@ try {
       bytes: 2048, files: 3, contains: { hasBrief: true, scopes: 2, handoffs: 2 },
     };
     const exists = { ...ready, id: 'x--2026-09-25T15-00-00Z', kind: 'scopes', name: 'main', project: 'alpha', scope: 'main',
-      isDefaultProject: true, status: 'exists', suggestedName: 'main-restored', message: 'Notes saved as "main" are there now.',
+      isDefaultProject: true, status: 'exists', suggestedName: 'main-restored', message: 'Handoffs saved as "main" are there now.',
       contains: { machines: 2, handoffs: 2 } };
     const orphan = { ...ready, id: 'y--2026-09-25T14-00-00Z', status: 'no-parent', message: 'The domain "alpha" no longer exists. Restore the domain first, then this project.' };
     const evil = { ...ready, id: 'z--2026-09-25T13-00-00Z', name: '<img src=x onerror=1>', kind: 'domains', displayName: '<b>x</b>' };
@@ -524,7 +524,7 @@ try {
     eq('one row per entry', (html.match(/class="trash-row"/g) || []).length, 4);
     ok('a ready row: kind, name, owner, age + UTC, where, what it held', html.includes('<span class="trash-kind">project</span>')
       && html.includes('deleted 2 hr ago (2026-09-25 16:00 UTC)') && !html.includes('from domains/alpha/state/proj/')
-      && html.includes('standing brief · notes from 2 agents · 2 KB in 3 files'), html.slice(0, 900));
+      && html.includes('brief · notes from 2 agents · 2 KB in 3 files'), html.slice(0, 900));
     // v4.6.0 fix round (audit minor 9): the folder an item goes back to, and
     // the trash folder, are Pro's precise text; Simple says neither.
     const proHtml = V.trashSectionHtml({ data }, { nowMs: now, pro: true });

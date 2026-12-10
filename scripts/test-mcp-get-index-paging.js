@@ -151,7 +151,7 @@ put('ground', 'summaries/rag.md', pageBody('RAG summary', { type: 'summary', cre
 put('ground', 'concepts/context-engineering.md', pageBody('Context engineering'));
 put('ground', 'index.md', '# Wiki Index — Ground\n\n| Page | Type | Summary |\n|---|---|---|\n');
 
-// a read-only Shared Brain mirror
+// a read-only copy of a Shared Brain
 mkDomain('shared-mirror', { readonly: true });
 put('shared-mirror', 'entities/m.md', pageBody('Mirror page'));
 put('shared-mirror', 'index.md', '# Wiki Index — (Shared Brain Mirror)\n\n| Page | Type | Summary |\n|---|---|---|\n');
@@ -366,7 +366,7 @@ try {
       "fix_wiki_issue {type:'indexDrift'} → reason 'app-only'", JSON.stringify(f));
     ok(fp('coll') === before, 'and the whole domain is byte-identical afterwards (index.md included)');
     const m = await H.fixWikiIssueHandler({ domain: 'shared-mirror', type: 'indexDrift', issue: DRIFT }, storage);
-    ok(m.ok === false && /read-only Shared Brain mirror/.test(m.error), 'on a mirror the read-only refusal still comes first');
+    ok(m.ok === false && /read-only copy of a Shared Brain/.test(m.error), 'on a mirror the read-only refusal still comes first');
     ok(/indexDrift/.test(H.scanWikiHealthDefinition.description) && /never try to fix it/.test(H.scanWikiHealthDefinition.description),
       "scan_wiki_health's description says indexDrift is report-only");
   }
