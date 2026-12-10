@@ -111,7 +111,7 @@ const E = {
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Context window** — how much your model can hold. Set per computer.' },
-      { icon: 'gauge', text: '**Reading budget** — caps the foundations marked **Always read**. The brief and the latest handoff are always read in full.' },
+      { icon: 'gauge', text: '**Reading budget** — caps the **Always read** foundations.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
     guide: { key: 'context.session-start', heading: 'Start of a session and the context window' },
@@ -163,7 +163,7 @@ const E = {
         ['The brief', { icon: 'pencil', text: 'you' }, 'your goal and firm decisions'],
         ['Handoffs', { icon: 'agent', text: 'agents' }, 'where each piece of work stopped'],
         ['Save history', { icon: 'agent', text: 'agents' }, 'one line per save; only grows'],
-        ['Agent connections', { icon: 'search', text: 'a reading' }, 'did agents read the Always read foundations, and save?'],
+        ['Agent connections', { icon: 'search', text: 'a reading' }, 'did agents read, and save?'],
       ],
     },
     points: [
@@ -193,7 +193,7 @@ const E = {
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Context window** — how much your model can hold. Set per computer.' },
-      { icon: 'gauge', text: '**Reading budget** — caps the foundations marked **Always read**. The brief and the latest handoff are always read in full.' },
+      { icon: 'gauge', text: '**Reading budget** — caps the **Always read** foundations.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
     try: '**Change window or budget…** beside the picture opens the three settings.',
@@ -222,7 +222,7 @@ const E = {
     },
     points: [
       { icon: 'folder', text: 'The **repository**: a code checkout, not your knowledge folder; set per computer.' },
-      { icon: 'computer', text: '**Computers** saved this project; two copies of The Curator on one Mac count once.' },
+      { icon: 'computer', text: '**Computers** saved this project; two copies on one Mac count once.' },
       { icon: 'refresh', text: '**Back up now** backs up, brings in others’ changes.' },
     ],
     try: 'Press **Connect an agent harness**. Unlisted? Pick **Another agent…**',
@@ -520,7 +520,7 @@ const E = {
       caption: 'Three kinds of context, one folder',
       head: ['', 'What it is', 'How it changes'],
       rows: [
-        ['Knowledge', 'the wiki pages adding a source writes', 'grows with each source'],
+        ['Knowledge', 'wiki pages from your sources', 'grows with each source'],
         ['Project context', 'a project’s brief and Handoffs', 'each save replaces the last'],
         ['Foundations', 'a project’s decisions and plans', 'read word for word'],
       ],
@@ -593,7 +593,7 @@ const E = {
     lead: '**Copy agent instructions** copies a short paragraph telling your agent to use this project’s context.',
     points: [
       { icon: 'file', text: 'Paste it into the file your agent loads every session.' },
-      { icon: 'agent', text: 'It reads the project context first, then saves under its own harness’s handoff.' },
+      { icon: 'agent', text: 'It reads the project context first, then saves its own handoff.' },
     ],
     try: 'Press **Copy agent instructions**, then paste it into your agent’s instructions file.',
     guide: { key: 'domains.agent-instructions', heading: 'Making sure your agent actually does it' },
@@ -657,7 +657,7 @@ const E = {
     visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Ask', 'Spending limits'] },
     points: [
       { icon: 'lock', text: 'Paste a key from Gemini, Anthropic or OpenRouter.' },
-      { icon: 'agent', text: '**Your AI model** runs adding a source, Save to wiki and **Wiki health**.' },
+      { icon: 'agent', text: '**Your AI model** adds sources and runs **Wiki health**.' },
     ],
     guide: { key: 'settings.api-key', heading: 'Get your API key (Gemini, Claude or OpenRouter)' },
   },
@@ -679,7 +679,7 @@ const E = {
   'settings.build': {
     label: 'About Your AI model',
     title: 'Your AI model',
-    lead: '**Your AI model** is the one model every AI job uses: adding a source, Save to wiki, Wiki health and more.',
+    lead: '**Your AI model** is the one model every AI job uses: adding sources, Save to wiki and Wiki health.',
     points: [
       { icon: 'check', text: 'Nothing to set per job: one choice covers them all.' },
       { icon: 'refresh', text: 'A model from another provider makes that provider the active one.' },

@@ -35,7 +35,7 @@ function decodeEscape(src, i, out) {
   return i + 1;
 }
 
-export function shownStrings(src) {
+export function shownStrings(src, opts = {}) {
   const found = [];
   let line = 1;
   // lineAt(i): precomputed line starts
@@ -84,15 +84,17 @@ export function shownStrings(src) {
       if (c === '/') {
         const isRegex = prev === '' || REGEX_PRECEDERS.has(prev) || REGEX_KEYWORDS.has(prev);
         if (isRegex) {
-          i++; let inClass = false;
+          i++; const reStart = i; let inClass = false;
           while (i < src.length && src[i] !== '\n') {
             if (src[i] === '\\') { i += 2; continue; }
             if (src[i] === '[') inClass = true; else if (src[i] === ']') inClass = false;
             else if (src[i] === '/' && !inClass) break;
             i++;
           }
+          const reEnd = i;
           i++;
           while (/[a-z]/i.test(src[i] || '')) i++;
+          if (opts.withRegex) found.push({ line: lineAt(reStart), text: src.slice(reStart, reEnd), segs: [[reStart, reEnd]], regex: true });
           prev = 're';
           continue;
         }

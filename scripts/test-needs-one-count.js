@@ -164,6 +164,42 @@ console.log('\n§6 inside the project page: ONE rule for every surface');
   ok(folderItems(old2).length === 1, 'no projectUse, a harness in use → a need');
 }
 
+console.log('\n§7 v4.15.0: the lane says the harness (CC, not CA); the Connect line is true; rows and drawer follow the folder rule');
+{
+  // A Claude Code save credited to the Claude app's Code tab: the lane, dot and card are ONE identity.
+  const R = { ok: true, now: iso(0), window: { days: 7, from: iso(7 * 86400e3) }, totals: { windowSaves: 2 }, saves: [
+    { at: iso(3600e3), machine: 'mac-a', harnessId: 'claude-code', rowId: 'claude-desktop', label: 'Claude Code', headline: 'Map filters done' },
+    { at: iso(7200e3), machine: 'mac-a', harnessId: 'claude-code', rowId: null, label: 'Claude Code', headline: 'Lint rules' },
+  ] };
+  for (const pro of [false, true]) {
+    const tl = M.handoffsTimeline(R, { pro, now: NOW, machineName: (x) => x, isHere: () => false });
+    ok(tl.saves.length >= 1 && tl.saves.every((x) => x.harness === 'CC' && x.harnessName === 'Claude Code'), '★ ' + (pro ? 'Pro' : 'Simple') + ': every dot is "CC" · Claude Code, never "CA" (one harness identity, as on the card)', tl.saves.map((x) => [x.harness, x.harnessName]));
+    ok(tl.lanes.every((l) => !/Claude ap/.test(l.sub || '') && !/Claude ap/.test(l.name || '')), '…and no lane is named or sub-lined "Claude ap…"', tl.lanes);
+  }
+  const pro = M.handoffsTimeline(R, { pro: true, now: NOW, machineName: (x) => x, isHere: () => false });
+  ok(pro.lanes.some((l) => l.sub === 'Claude Code · Code tab'), 'Pro: the place is said short after the name ("Claude Code · Code tab"), where the lane has room', pro.lanes);
+  ok(M.CLAUDE_APP_PLACE === 'Claude app · Code tab' && M.savePlace({ rowId: 'claude-desktop' }) === M.CLAUDE_APP_PLACE, 'the drawer still says the full place');
+}
+{
+  // A connected harness whose only step left is the folder, on a project not in use here.
+  const idle = noFolder(false, IDLE); const t = idle.tools[0];
+  const line = M.connectStateLine(idle, O).line;
+  ok(!/None set up/.test(line) && /connected/.test(line) && /folder/.test(line), '★ LOW 1: the Connect line does not say "None set up" for a harness that is connected and waits only for the folder', line);
+  const none = { ok: true, repo: null, tools: [{ id: 'codex', label: 'Codex', use: IDLE, saved: { state: 'none' }, bridge: { state: 'none' }, block: { state: 'wait' }, skills: { state: 'none' }, reads: ['AGENTS.md'] }], toFix: [], counts: {}, repoCandidates: [], otherCopies: [], projectUse: { inUse: false, why: null } };
+  ok(/None set up|not set up/.test(M.connectStateLine(none, O).line), 'a harness that is NOT connected still reads "None set up" (the line is true both ways)', M.connectStateLine(none, O).line);
+  // LOW 2: the row and the drawer ask the same function the pick and the grid ask.
+  const row = M.harnessRow(t, idle, O);
+  ok(row.kind === 'off' && row.idleFolder === true, '★ LOW 2: the harness row is off (not needs-you) when its only step is an idle project’s folder', { kind: row.kind, idleFolder: row.idleFolder });
+  ok(M.harnessState(t, idle, O).kind === 'off' && M.harnessState(t, idle, O).word === 'Folder not set', '…and the pick says the same');
+  const dr = M.harnessDrawerModel(t, idle, O);
+  const kinds = dr.groups.flatMap((g) => g.rows.map((r) => r.kind));
+  ok(dr.kind === 'off' && !kinds.includes('needs-you') && dr.rail.every((x) => x.state !== 'now'), '★ LOW 2: the drawer says no "Needs you" where the pick says off (marker, lines and rail agree)', { kind: dr.kind, kinds, rail: dr.rail.map((x) => x.state) });
+  const used = noFolder(true); const ut = used.tools[0];
+  const urow = M.harnessRow(ut, used, O);
+  const udr = M.harnessDrawerModel(ut, used, O);
+  ok(urow.kind === 'needs-you' && udr.kind === 'needs-you' && udr.groups.flatMap((g) => g.rows.map((r) => r.kind)).includes('needs-you') && udr.rail.some((x) => x.state === 'now'), 'control: in use, the same harness is Needs you in the row AND the drawer (the rule only silences an idle project)');
+}
+
 // Wiring with no seam (home.js needs the DOM): every rail-count call uses needsCount.
 {
   const { readFileSync } = await import('node:fs');
