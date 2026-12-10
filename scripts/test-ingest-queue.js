@@ -1758,7 +1758,7 @@ async function testRunsOnOnTheEstimateRoute() {
   assertEq(Object.keys(r.body).filter(k => !(k in direct)).join(','), 'runsOn', 'estimate route: runsOn is the ONE added key');
   const R = r.body.runsOn || {}, E = direct.estimate;
   assertEq(R.job, 'ingest', 'runsOn.job is ingest');
-  assertEq(R.jobLabel, 'Ingest', 'runsOn.jobLabel is the registry\'s binding label');
+  assertEq(R.jobLabel, 'Add a source', 'runsOn.jobLabel is the registry\'s binding label');
   assertEq(R.needsKey, false, 'runsOn.needsKey false with a key');
   assertEq(R.inputTokensLow, E.inputTokensLow, 'runsOn input tokens are the estimate\'s own sum');
   assertEq(R.outputTokensHigh, E.outputTokensHigh, 'runsOn output tokens are the estimate\'s own sum');
@@ -1797,7 +1797,7 @@ async function testRunsOnOnTheEstimateRoute() {
   const d3 = await makeDomain();
   const nk = await driveEstimateRoute(d3, batch);
   assertEq(nk.status, 200, 'no key: the estimate route still answers 200');
-  assertEq(JSON.stringify(nk.body.runsOn), JSON.stringify({ job: 'ingest', jobLabel: 'Ingest', needsKey: true }),
+  assertEq(JSON.stringify(nk.body.runsOn), JSON.stringify({ job: 'ingest', jobLabel: 'Add a source', needsKey: true }),
     'no key: runsOn is exactly {job, jobLabel, needsKey:true}');
 }
 

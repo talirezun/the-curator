@@ -122,7 +122,7 @@ export const RETIRED_WORDS = Object.freeze([
   'Documents', 'Ingest', 'ingest', 'Ingested', 'ingested', 'Ingesting', 'ingesting', 'ingests', 'Ingests',
   'Compile to wiki', 'Compiled to wiki', 'Compiled', 'Keep your research', 'Show Research', 'Keep ▾', 'New question',
   'Wiki Health', 'orphans', 'Orphans', 'dismissed', 'Dismissed', 'Second brain', 'Build your brain',
-  'Chat', 'chat', 'Chat with your brain',
+  'Chat', 'chat', 'chats', 'Chats', 'thread', 'threads', 'Chat with your brain',
   // Backup and Shared Brain
   'Sync', 'sync', 'Synced', 'synced', 'syncs', 'syncing', 'Syncing', 'Personal Sync', 'GitHub Sync',
   'Push', 'Pull', 'Pushed', 'Pulled', 'Pushing', 'Pulling', 'Pushes', 'Pulls',

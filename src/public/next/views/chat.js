@@ -1960,7 +1960,7 @@ async function deleteConversationRow(id, title, domain, mountToken) {
   await confirmThen({
     title: 'Delete this conversation?',
     message: title || 'this conversation',
-    detail: 'The thread and its messages are removed from ' + domainLabel(dom) + '. This cannot be undone.',
+    detail: 'The conversation and its messages are removed from ' + domainLabel(dom) + '. This cannot be undone.',
     confirmLabel: 'Delete',
     cancelLabel: 'Cancel',
     tone: 'danger',
@@ -2054,7 +2054,7 @@ async function deleteSelectedConversations(mountToken) {
     title: 'Delete ' + n + ' conversation' + (n === 1 ? '' : 's') + '?',
     message: only ? (only.title || 'Untitled')
       : n + ' selected conversations in ' + domainsHit.map(domainLabel).join(', '),
-    detail: 'Their threads and messages are removed. This cannot be undone.',
+    detail: 'Their conversations and messages are removed. This cannot be undone.',
     confirmLabel: 'Delete ' + n,
     cancelLabel: 'Cancel',
     tone: 'danger',
@@ -4099,7 +4099,7 @@ function renderSidebar(token) {
       // is the placeholder, which assistive tech is entitled to ignore.
       ? '<div class="chat-search-wrap">' +
           '<span class="chat-search-icon">' + icon('search', 13) + '</span>' +
-          '<input type="text" class="chat-search-input" id="chat-search-input" placeholder="Search chats" aria-label="Search chats" value="' + escapeHtml(state.searchQuery) + '">' +
+          '<input type="text" class="chat-search-input" id="chat-search-input" placeholder="Search conversations" aria-label="Search conversations" value="' + escapeHtml(state.searchQuery) + '">' +
         '</div>' +
         '<div class="chat-conv-pane">' + conversationPaneBody() + '</div>'
       // ── CUT: "No domains exist yet — nothing to chat with." ──────────────
@@ -8394,10 +8394,10 @@ function openBrowseDialog(opts) {
               // run, because the turns since are in the prompt either way.
               ? (answerIsInPromptWindow(o.messageIndex)
                 ? 'Re-asks your question in this conversation. The new model can see the answer above, so this is a second opinion rather than an independent run.'
-                : 'Re-asks your question in this conversation. The new model is only shown the most recent part of the thread and the answer above may fall outside it — but it does see the turns since, so this is still not an independent run.')
+                : 'Re-asks your question in this conversation. The new model is only shown the most recent part of the conversation and the answer above may fall outside it — but it does see the turns since, so this is still not an independent run.')
               // v3.72.0 (P4, DESIGN.md M-d): the pick is remembered PER
               // BROWSER across chats, not per conversation — say so.
-              : 'Every model you have a key for. Picking one sets the model for your next question, remembered on this computer across chats.') +
+              : 'Every model you have a key for. Picking one sets the model for your next question, remembered on this computer across conversations.') +
           '</div>' +
         '</div>' +
         '<button type="button" class="chat-browse-close" data-browse-close aria-label="Close">' +

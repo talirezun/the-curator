@@ -273,7 +273,7 @@ try {
     const li = text(v.renderQueueFileListItem({ name: 'copy.md', bytes: 700 }, { removable: true, noCall: 'unchanged' }));
     ok(/no AI call/i.test(li) && /\$0/.test(li), '★ the confirm list marks the file that will not call, at $0', li);
     const liSkip = text(v.renderQueueFileListItem({ name: 'seen.md', bytes: 700 }, { removable: true, noCall: 'already-ingested' }));
-    ok(/already ingested/i.test(liSkip) && /\$0/.test(liSkip), '★ …and the file that will be skipped as already ingested', liSkip);
+    ok(/already added/i.test(liSkip) && /\$0/.test(liSkip), '★ …and the file that will be skipped as already ingested', liSkip);
     const liPlain = text(v.renderQueueFileListItem({ name: 'fresh.md', bytes: 700 }, { removable: true }));
     ok(!/no AI call|\$0/i.test(liPlain), 'CONTROL: an ordinary file is listed as before', liPlain);
 

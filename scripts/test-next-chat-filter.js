@@ -323,13 +323,13 @@ section('§1 — The field reads as a FILTER, not as a place to write a message'
   const { html } = mount();
   // v4.5.0 (mockup-chat.png): "Search chats" — still a verb about the LIST
   // (the chats), never "Search your notes", and still no ellipsis.
-  ok(/placeholder="Search chats"/.test(html),
-    'the placeholder is "Search chats" — a verb about the list of chats, not about a corpus');
-  ok(!/Search conversations/.test(html),
-    '…and the old label is gone, not merely joined');
+  ok(/placeholder="Search conversations"/.test(html),
+    'the placeholder is "Search conversations" — a verb about the list of conversations, not about a corpus');
+  ok(!/Search chats/.test(html),
+    '…and the old label (v4.5.0: "Search chats"; retired by the v4.15.0 glossary) is gone, not merely joined');
   ok(!/placeholder="Filter conversations…"/.test(html) && !/placeholder="[^"]*…"/.test(html),
     'no ellipsis: an ellipsis promises the sentence continues, which is what the composer\'s placeholder does say');
-  ok(/aria-label="Search chats"/.test(html),
+  ok(/aria-label="Search conversations"/.test(html),
     'it carries an aria-label — the only visible label is a placeholder, which assistive tech may ignore');
 
   // The magnifier is INSIDE the field's wrap, i.e. it can be positioned over
