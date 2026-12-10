@@ -130,7 +130,7 @@ export const ID_ROW_REVEAL = 'reveal';
  *  that agree today. */
 export const ROW_ACTIONS = [
   [ID_ROW_OPEN, 'Open in The Curator'],
-  [ID_ROW_RESUME, 'Copy resume prompt'],
+  [ID_ROW_RESUME, 'Copy continue prompt'],
   [ID_ROW_HANDOFF, 'Copy handoff as Markdown'],
   [ID_ROW_REVEAL, 'Reveal current.md in Finder'],
 ];

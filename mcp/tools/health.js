@@ -43,7 +43,7 @@ import { resolveDomainArg, refuseIfReadonly } from '../util.js';
 export const scanWikiHealthDefinition = {
   name: 'scan_wiki_health',
   description:
-    "Scan the user's second brain wiki for structural issues — broken links, orphan pages, duplicate entities, hyphenation drift, folder-prefix violations, missing backlinks, untidy summary link lists. " +
+    "Scan the user's second brain wiki for structural issues — broken links, pages nothing links to, duplicate entities, hyphenation drift, folder-prefix violations, missing backlinks, untidy summary link lists. " +
     "Use this when the user asks to 'check my wiki', 'find problems', 'clean up my wiki', 'audit my second brain', 'see what's broken'. " +
     "Returns categorized issue lists. Issues the user has already dismissed (via the in-app Health panel, in the Domains view, or a previous MCP session) are filtered out automatically — counts.dismissed reports how many. " +
     "Pair this with fix_wiki_issue to apply repairs. Auto-fixable types (folderPrefixLinks, missingBacklinks, summaryLinkSections, brokenLinks WITH a suggestedTarget) can be fixed without confirmation; crossFolderDupes and hyphenVariants delete a page, so tell the user which one first. " +
@@ -178,7 +178,7 @@ export const fixWikiIssueDefinition = {
     "brokenLinks WITHOUT a scanner suggestedTarget is not fixable here — say so and leave the link alone, or point the user at the AI broken-link fixer in the app's Health panel (Domains view), which previews the whole plan before writing. A suggestedTarget you invented is rejected unless it names a page that exists, and even then it is your guess, not the scanner's. " +
     "crossFolderDupes and hyphenVariants merge two pages and DELETE one of them (inbound links are repointed in every form: [[x]], [[x#heading]], ![[x]], [text](x.md), canvas cards; the page kept is the one named keep or suggestedSlug, however long the other is, and the deleted page's text moves onto it): tell the user which page disappears before you call them. " +
     "The server checks the claim: a request whose pages are not spellings of one name by the scan's own rule is refused (reason: 'merge-not-related') and nothing is deleted. A hyphenVariants group where only some pages could merge reports fixed: 0 with partial: true, merged and refused. " +
-    "Review-only types require user confirmation in chat first: orphanLink (the AI-orphan-rescue pseudo-type — pass it the orphan slug + target slug + bullet description), semanticDupe (the destructive merge pseudo-type). " +
+    "Review-only types require user confirmation in chat first: orphanLink (the AI-orphan-rescue pseudo-type — pass it the slug of the page nothing links to + target slug + bullet description), semanticDupe (the destructive merge pseudo-type). " +
     "semanticDupe is DESTRUCTIVE: it deletes the duplicate file and rewrites every [[old-slug]] link across the domain. " +
     "REQUIRED: call once with preview: true first to receive the diff plan; show the user what will change; then call again with preview: false to commit. " +
     "Without a preview having been performed in this MCP session, a preview: false call on semanticDupe is refused. " +

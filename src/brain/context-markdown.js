@@ -204,7 +204,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
     const rb = readingBudgetLine(f.budget);
     if (rb) { L.push(rb); L.push(''); }
     if (f.hiddenCount > 0) {
-      L.push(`_${f.hiddenCount} more document${f.hiddenCount === 1 ? ' is' : 's are'} kept but not listed at session start; the owner can name them._`);
+      L.push(`_${f.hiddenCount} more foundation${f.hiddenCount === 1 ? ' is' : 's are'} kept but not listed at the start; the owner can name them._`);
       L.push('');
     }
     if (f.manifestError) {

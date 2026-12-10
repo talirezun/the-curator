@@ -38,7 +38,7 @@ export const TOOL_CATALOGUE = [
   // ── Read ──────────────────────────────────────────────────────────────────
   { name: 'list_domains',             group: 'read',  mutates: false, purpose: 'List every knowledge domain in this wiki.' },
   { name: 'get_index',                group: 'read',  mutates: false, purpose: 'Page catalogue: index rows, or the complete on-disk page list.' },
-  { name: 'get_graph_overview',       group: 'read',  mutates: false, purpose: 'Orientation snapshot: stats, hub pages, orphans, top tags.' },
+  { name: 'get_graph_overview',       group: 'read',  mutates: false, purpose: 'Orientation snapshot: stats, hub pages, pages nothing links to, top tags.' },
   { name: 'get_tags',                 group: 'read',  mutates: false, purpose: 'The tag inventory, ranked by how many pages carry each.' },
   { name: 'search_wiki',              group: 'read',  mutates: false, purpose: "Full-text search across one domain's pages." },
   { name: 'search_cross_domain',      group: 'read',  mutates: false, purpose: 'Search every domain at once, results tagged by domain.' },
@@ -52,13 +52,13 @@ export const TOOL_CATALOGUE = [
   { name: 'get_project_context',      group: 'read',  mutates: false, purpose: 'One-call bootstrap: brief, handoff and foundations.' },
   // ── Write block in index.js — three of these only inspect ──────────────────
   { name: 'compile_to_wiki',          group: 'write', mutates: true,  purpose: "Write this conversation's findings into the wiki." },
-  { name: 'scan_wiki_health',         group: 'read',  mutates: false, purpose: 'Scan for broken links, orphan pages and duplicates.' },
+  { name: 'scan_wiki_health',         group: 'read',  mutates: false, purpose: 'Scan for broken links, pages nothing links to and duplicates.' },
   { name: 'fix_wiki_issue',           group: 'write', mutates: true,  purpose: 'Apply one health fix; some of them delete files.' },
   { name: 'scan_semantic_duplicates', group: 'read',  mutates: false, purpose: 'Find pages describing one thing under different slugs.' },
   { name: 'get_health_dismissed',     group: 'read',  mutates: false, purpose: 'The health issues you chose to leave alone.' },
   { name: 'dismiss_wiki_issue',       group: 'write', mutates: true,  purpose: 'Stop a health issue surfacing on future scans.' },
-  { name: 'undismiss_wiki_issue',     group: 'write', mutates: true,  purpose: 'Bring a dismissed health issue back into scans.' },
-  { name: 'save_working_state',       group: 'write', mutates: true,  purpose: "Save this session's handoff so the next one resumes." },
+  { name: 'undismiss_wiki_issue',     group: 'write', mutates: true,  purpose: 'Bring a dismissed (shown in the app as Left as is) health issue back into scans.' },
+  { name: 'save_working_state',       group: 'write', mutates: true,  purpose: "Save this session's handoff so the next one can continue." },
   { name: 'save_project_brief',       group: 'write', mutates: true,  purpose: 'Write the brief, only when you ask.' },
   { name: 'save_foundation',          group: 'write', mutates: true,  purpose: 'Write one canonical project document, only when commissioned.' },
 ];

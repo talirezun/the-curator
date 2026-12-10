@@ -123,8 +123,8 @@ export function composeResumePrompt(row, opts = {}) {
   // both are stated, and the domain is named as a qualifier rather than as a
   // second subject: the project is the thing being resumed.
   const head = domain
-    ? `Resume project "${project}" (domain "${domain}")`
-    : `Resume project "${project}"`;
+    ? `Continue project "${project}" (domain "${domain}")`
+    : `Continue project "${project}"`;
 
   // The MCP call, spelled out. `domain` is included only when we have it: the
   // tool takes it optionally and searches every domain without it, and naming a
