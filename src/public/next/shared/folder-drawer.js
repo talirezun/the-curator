@@ -38,7 +38,7 @@ export function folderDrawerContent(st) {
     })),
   }) : '';
   const slug = project.replace(/[^A-Za-z0-9._-]+/g, '-');
-  const example = browserPlatform() === 'win32' ? 'C:\\code\\' + slug : '/Users/you/code/' + slug;
+  const example = browserPlatform() === 'win32' ? 'C:\\code\\' + slug : '~/code/' + slug;
   const field = '<div class="cn-field">' +
     '<label class="cn-label" for="' + PATH_INPUT_ID + '">Folder on this ' + escapeHtml(word) + '</label>' +
     '<input type="text" class="cn-input mono" id="' + PATH_INPUT_ID + '" spellcheck="false" autocomplete="off"' +

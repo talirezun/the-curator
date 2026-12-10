@@ -414,6 +414,8 @@ export function foundationStartState(d) {
 export const MAX_FOUNDATION_TITLE_CHARS = 120;
 /** The handoff section that records which foundations a session read. */
 export const FOUNDATIONS_READ_HEADING = 'Foundations read';
+/** A handoff saved at or after this instant records in `Foundations read` only documents delivered whole (v4.14.1, M2). */
+export const SEEN_DELIVERED_ONLY_SINCE_MS = Date.parse('2026-12-10T00:00:00Z');
 
 // ── Budgets ──────────────────────────────────────────────────────────────
 // Every one of these exists so the READ is self-capping. The MCP response
@@ -9929,6 +9931,17 @@ export async function getProjectContext(domain, project, opts = {}) {
   if (callerSeen) { seenHashes = callerSeen; seenSource = 'caller'; }
   else if (state.current?.present && state.current.foundationsRead) {
     seenHashes = state.current.foundationsRead; seenSource = 'handoff';
+    // HEAL (audit F4, M2): before v4.14.1 a handoff's `Foundations read` listed EVERY listed document,
+    // including ones cut or omitted for the budget, so a document never delivered would stay suppressed
+    // until it changed. A handoff written before that release is therefore trusted only for the
+    // read-first documents (always delivered whole); the rest are sent once more, and the next save
+    // records only what was delivered. Handoffs written since carry no such doubt. One-time cost.
+    const rawStamp = state.current.writtenAt || state.current.savedAt;
+    const stamp = typeof rawStamp === 'number' ? rawStamp : Date.parse(rawStamp);
+    if (!(Number.isFinite(stamp) && stamp >= SEEN_DELIVERED_ONLY_SINCE_MS)) {
+      const keep = new Set(routedDocs.filter((d) => d.readFirst === true).map((d) => d.slug));
+      seenHashes = Object.fromEntries(Object.entries(seenHashes).filter(([k]) => keep.has(k)));
+    }
   }
   const rawMax = Number(o.maxBytes);
   const callerMax = Number.isFinite(rawMax) && rawMax > 0;
@@ -9959,9 +9972,16 @@ export async function getProjectContext(domain, project, opts = {}) {
   // from the budgeted set and from `seen` — but a caller that NAMES one still
   // gets it: hiding a document from the start is not denying it.
   const bySlug = new Map(routedDocs.map((d) => [d.slug, d]));
+  const unseenSlugs = new Set();
   const allRows = index.readingOrder.map((slug) => {
     const d = bySlug.get(slug);
-    return { ...d, changedSinceSeen: !seenHashes || seenHashes[slug] !== d.sha256 };
+    // `unseen` is the SELECTION rule (not in the caller's map with this hash: it still has to be sent);
+    // `changedSinceSeen` is the REPORT rule: only a slug the caller DID hold, now with another hash.
+    // A listed-only document is in `seen` no more, so it is unseen, never "changed" (audit F1).
+    const unseen = !seenHashes || seenHashes[slug] !== d.sha256;
+    const changed = !seenHashes || (Object.prototype.hasOwnProperty.call(seenHashes, slug) && seenHashes[slug] !== d.sha256);
+    if (unseen) unseenSlugs.add(slug);
+    return { ...d, changedSinceSeen: changed };
   });
   const indexRows = allRows.filter((d) => d.hidden !== true);
   const hiddenCount = allRows.length - indexRows.length;
@@ -9990,7 +10010,7 @@ export async function getProjectContext(domain, project, opts = {}) {
   // as well — the alternative is paying for the same bytes twice.
   const wanted = includeMode === 'index' ? []
     : indexRows.filter((d) => !requestedSet.has(d.slug)
-      && (includeMode === 'all' || (routeByFlag ? d.readFirst === true : d.changedSinceSeen)));
+      && (includeMode === 'all' || (routeByFlag ? d.readFirst === true : unseenSlugs.has(d.slug))));
 
   const documents = [];
   const requested = [];

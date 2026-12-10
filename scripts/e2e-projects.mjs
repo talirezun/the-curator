@@ -1270,6 +1270,47 @@ try {
     await tab('agents');
     step('p2: 375 px — no sideways scroll on Next session or Agent harnesses', ns && await noSideways());
     await page.setViewport(1440, 1000, 1);
+
+    // ── v4.14.1 audit F3: the three NEW drawers, opened with REAL pointer presses ──
+    // (M1 was a dead Rename button with every offline suite green.)
+    await tab('now');
+    await pressAt('#prj-cn-rename');
+    await until('the Rename drawer', () => !!document.querySelector('#reader-root .reader-panel #cn-name-input'), null, 8000).then(
+      () => step('F3: a real press on Agents’ brain › Rename opens the computer-name drawer', true),
+      () => step('F3: a real press on Agents’ brain › Rename opens the computer-name drawer', false, 'no drawer after the press'));
+    await esc(); await closedReader();
+
+    // New project: type a name that ends in punctuation, press Create, land on the project it made.
+    const npPress = await page.evaluate(() => !!document.getElementById('mem-new-project'));
+    if (npPress) {
+      await pressAt('#mem-new-project');
+      await until('the New project drawer', () => !!document.querySelector('#reader-root .reader-panel #np-name'), null, 8000);
+      await pressAt('#np-name');
+      await page.send('Input.insertText', { text: 'E2E Fresh Project!' });
+      await delay(300);
+      const hint = await page.evaluate(() => (document.getElementById('np-msg') || {}).textContent || '');
+      step('F2: the drawer says the name the store will really create (no trailing dash)', /“e2e-fresh-project”|"e2e-fresh-project"/.test(hint) && !/e2e-fresh-project-/.test(hint), hint);
+      await pressAt('#np-create');
+      await closedReader();
+      const landed = await until('the new project page', () => /e2e-fresh-project/.test(document.querySelector('.prj-page') ? document.querySelector('.prj-page').textContent : ''), null, 15000).then(() => true, () => false);
+      step('F2/F3: a real press on Create makes the project and lands on it', landed, await page.evaluate(() => (document.querySelector('.prj-page') || { textContent: 'no page' }).textContent.slice(0, 120)));
+    } else {
+      step('F3: New project button is on this page', false, 'no #mem-new-project');
+    }
+    // Set the folder: where a harness step offers it (the project just created has no folder set).
+    await tab('agents');
+    await delay(800);
+    const hasFolderDoor = await exists('[data-setup-act="choose-repo"], [data-prj-act="choose-repo"]');
+    if (hasFolderDoor) {
+      await pressAt('[data-setup-act="choose-repo"], [data-prj-act="choose-repo"]');
+      await until('the folder drawer', () => !!document.querySelector('#reader-root .reader-panel #fd-path'), null, 8000).then(
+        () => step('F3: a real press on Set the folder opens the folder drawer', true),
+        () => step('F3: a real press on Set the folder opens the folder drawer', false, 'no drawer after the press'));
+      await esc(); await closedReader();
+    } else {
+      // The harness drawer carries the same door.
+      step('F3: Set the folder is not offered in this world (the folder drawer is pinned offline)', true);
+    }
   }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));

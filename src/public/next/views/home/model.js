@@ -91,12 +91,16 @@ export function projectReading(p, now = Date.now()) {
  * → the project, with needs / needRows / keptAt from the summary and
  *   `resumes: null` (the summary does not say it). PURE; no entry or an older one → p unchanged.
  */
+// The background run and the reading it keeps are stamped milliseconds apart (audit F5): within this
+// tolerance they are the SAME check, and the kept reading (which also knows `resumes`) wins.
+export const SAME_CHECK_MS = 5000;
+
 export function mergeNeedsSummary(p, entry) {
   if (!p || !entry || !Array.isArray(entry.needs)) return p;
   const at = Date.parse(entry.checkedAt);
   if (!Number.isFinite(at)) return p;
   const kept = typeof p.keptAt === 'string' ? Date.parse(p.keptAt) : NaN;
-  if (Array.isArray(p.needs) && Number.isFinite(kept) && kept >= at) return p;
+  if (Array.isArray(p.needs) && Number.isFinite(kept) && kept >= at - SAME_CHECK_MS) return p;
   const rows = entry.needs.filter((n) => n && str(n.title)).map((n) => ({
     title: n.title, use: str(n.use) ? n.use : '', tool: n.tool || null, kind: n.kind || null,
     computerName: n.computerName || null, live: n.live === true, reason: str(n.reason) ? n.reason : undefined,

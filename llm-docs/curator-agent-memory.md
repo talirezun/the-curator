@@ -96,7 +96,7 @@ In the app, documents are the **What they read** tab's Documents row (Pro: a tab
 
 ## How do I start a project, and where do its foundations come from?
 
-Creating a project — Domains → Projects → New project — asks a second question below the brief: where do this project's first documents come from? **As of v3.69.0 this is a convenience for the moment of creation, not a lasting restriction** — both Add doors on the What they read tab's Documents stay open afterward regardless of what you pick, and any number of sources can be added later.
+Creating a project — Agents' brain → New project (a drawer; a name with capitals or spaces is saved lowercase with dashes), or Domains → Projects → New project — asks a second question below the brief: where do this project's first documents come from? **As of v3.69.0 this is a convenience for the moment of creation, not a lasting restriction** — both Add doors on the What they read tab's Documents stay open afterward regardless of what you pick, and any number of sources can be added later.
 
 Three choices. **Curator keeps them** (the default) seeds four skeleton documents immediately — architecture, decisions, conventions and roadmap — each a prompt to answer, not a fact. **Mirror from a repository on this Mac** points at a checkout (a plain folder works too, no git required) and scans it for candidate documents to copy byte-for-byte, becoming the project's first source. **Decide later** writes nothing, and the same choice reappears the first time you open that project's Documents block.
 
@@ -202,7 +202,7 @@ A domain is where knowledge lives: one wiki, one schema, one body of reading. A 
 
 Each project has its own standing brief and its own work-streams, so two builds can share one wiki without sharing one set of handoffs.
 
-Projects are created, renamed and deleted in the app, under Domains, in the **Projects** tab of a domain's page (in Simple, **··· › New project…** while the domain has none); the brief is edited in **Projects**. One project can be neither renamed nor deleted: the domain's own. Its folder is the domain's state root, so renaming it would sweep every other project in that domain into the new name and deleting it would take them all with it. Its row says so rather than offering a control whose only outcome is a refusal.
+Projects are created, renamed and deleted in the app, in Agents' brain (New project, Rename) or under Domains in the **Projects** tab of a domain's page (in Simple, **··· › New project…** while the domain has none); the brief is edited in **Projects**. One project can be neither renamed nor deleted: the domain's own. Its folder is the domain's state root, so renaming it would sweep every other project in that domain into the new name and deleting it would take them all with it. Its row says so rather than offering a control whose only outcome is a refusal.
 
 Since v3.73.0, deleting a project moves its folder to The Curator's trash (`.curator-trash/projects/`), not erased. Since v3.76.0 the owner restores a deleted project or notes from **Settings → Trash** (Restore; never overwrites, offers `<name>-restored` when the name is taken) — moving the folder back by hand still works. Agents cannot restore or empty the trash; there is no tool for it.
 

@@ -61,7 +61,9 @@ section('§2 M7 — New project drawer');
 {
   const NP = await import(path.join(NEXT, 'shared/new-project.js'));
   ok('"My New Project" is slugged as typed', NP.slugOf('My New Project') === 'my-new-project');
-  ok('accents and symbols are folded, a leading dot is dropped', NP.slugOf('  .Café & Bar!! ') === 'cafe-bar-');
+  // RETIRED BY NAME (pa-int fix round 2, audit F2): 'accents and symbols are folded, a leading dot is dropped' pinned the trailing "cafe-bar-" the store never creates.
+  ok('accents and symbols are folded, a leading dot and trailing separators are dropped', NP.slugOf('  .Café & Bar!! ') === 'cafe-bar');
+  ok('★ "My project " and "My Project!" are slugged as the store will create them (no trailing separator)', NP.slugOf('My project ') === 'my-project' && NP.slugOf('My Project!') === 'my-project' && NP.slugOf('a.-') === 'a');
   ok('64 characters at most', NP.slugOf('a'.repeat(100)).length === 64);
   ok('an empty name is refused in words', /name/.test(NP.nameFault('')));
   ok('"project.json" and "foundations" are kept by The Curator', /kept by The Curator/.test(NP.nameFault('project.json')) && /kept by The Curator/.test(NP.nameFault('foundations')));
@@ -83,7 +85,7 @@ section('§2 M7 — New project drawer');
 section('§3 m5 — Set the folder… drawer');
 {
   const FD = await import(path.join(NEXT, 'shared/folder-drawer.js'));
-  const c = FD.folderDrawerContent({ project: 'exhibit-site', word: 'Mac', checked: 'CLAUDE.md', candidates: [{ path: '/Users/x/code/exhibit-site', display: '~/code/exhibit-site', why: 'a git checkout' }] });
+  const c = FD.folderDrawerContent({ project: 'exhibit-site', word: 'Mac', checked: 'CLAUDE.md', candidates: [{ path: '~/code/exhibit-site', display: '~/code/exhibit-site', why: 'a git checkout' }] });
   const j = JSON.stringify(c);
   ok('it has a real label (not only a placeholder) and says what the folder is for', /<label class=\\"cn-label\\" for=\\"fd-path\\">Folder on this Mac/.test(j) && /Where exhibit-site is checked out/.test(j));
   ok('the folders found here are offered, one press each', /data-fd-act=\\"use-found\\"/.test(j) && /Found on this Mac/.test(j));
@@ -133,6 +135,8 @@ section('§6 M5/M6 — Home’s needs from the server’s summary, in use from t
   ok('a kept reading NEWER than the summary wins', HM.mergeNeedsSummary(kept, entry) === kept);
   const old = { ...base, needs: ['x'], needRows: [{ title: 'x' }], keptAt: new Date(now - 30 * 36e5).toISOString() };
   ok('a kept reading OLDER than the summary is replaced (a need no longer silently leaves)', HM.mergeNeedsSummary(old, entry).needs[0] === 'Antigravity · Skills old');
+  const sameCheck = { ...base, needs: [], needRows: [], keptAt: new Date(Date.parse(entry.checkedAt) - 1).toISOString() };
+  ok('★ a kept reading 1 ms OLDER than the summary is the same check: the kept reading (which knows `resumes`) still wins (audit F5)', HM.mergeNeedsSummary(sameCheck, entry) === sameCheck);
   ok('no entry → unchanged', HM.mergeNeedsSummary(base, null) === base);
   const needs = HM.homeNeeds({ projects: [m], now, presence: null, domains: [], team: null, sync: null });
   const row = needs.find((n) => n.brain === 'agents');

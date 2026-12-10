@@ -378,6 +378,21 @@ async function useFactsHere(machineRows = null) {
 }
 
 /**
+ * The harnesses used or open on THIS computer for THIS project (M6): an open connection counts on
+ * every project; a session counts only when it named this project within the window. Pure.
+ */
+export function harnessesUsedHere(facts, project, nowMs) {
+  const used = new Set((facts.open || []).map((b) => b.harnessId).filter(Boolean));
+  for (const s of facts.sessions || []) {
+    if (nowMs - s.lastAt > USED_WINDOW_MS) continue;
+    if (!sessionTouchesProject(s, project)) continue;   // M6: used on THIS project only
+    const h = harnessOfSession(s, []);
+    if (h) used.add(h);
+  }
+  return used;
+}
+
+/**
  * v4.12.0 (C-3): tools[i].use = {inUse, why, inUseNow, lastUsedAt, lastSavedAt};
  * toFix[i].inUse = its tool's (an item with no tool — a project-wide need —
  * stays true: it is never demoted to Set up later). Never throws.
@@ -535,14 +550,7 @@ async function projectPayload(domain, project) {
       { at: Date.parse(p && (p.writtenAt || p.lastWriteAt)), harnessId: CLAUDE_CODE_ROW },
       { sessions: p && hereIds.has(p.machine) ? facts.sessions : [], connected: facts.connected },
     );
-    const nowMs = Date.now();
-    const usedHere = new Set(facts.open.map((b) => b.harnessId).filter(Boolean));
-    for (const s of facts.sessions) {
-      if (nowMs - s.lastAt > USED_WINDOW_MS) continue;
-      if (!sessionTouchesProject(s, project)) continue;   // M6: used on THIS project only
-      const h = harnessOfSession(s, []);
-      if (h) usedHere.add(h);
-    }
+    const usedHere = harnessesUsedHere(facts, project, Date.now());
     const result = collectProjectSetup({
       domain, project, pairs, machine: mf, machineRows, home: home(),
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),

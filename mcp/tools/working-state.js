@@ -1858,8 +1858,8 @@ export async function getProjectContextHandler(args, storage, internal = {}) {
 // JSON, builds every page, and returns the one asked for.
 //
 // THE PAGES. Page 1 carries everything a bootstrap always carried — brief,
-// handoff, journal, the full index, `seen` (which already covers EVERY listed
-// document, so a save after the last page records them all) — plus as many
+// handoff, journal, the full index, `seen` (the documents delivered whole plus the caller's unchanged
+// entries, so a save after the last page records what was read) — plus as many
 // whole documents as fit. Pages 2..N carry only documents, in reading order,
 // then the documents named by `slugs` (they are paged too: a caller that names
 // a 150 KB document gets it whole, on a page of its own). Each page but the

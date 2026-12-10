@@ -72,6 +72,9 @@ const agDir = pair('antigravity', MBP, 'antigravity', agSaves);
 writeFileSync(path.join(agDir, 'previous.md'), doc('antigravity', MBP, agSaves[0].at, 'antigravity', agSaves[0].headline, 'BODY-PREVIOUS-COPY'));
 pair('session-2026-12-03-x', MINI, 'Claude Code', [{ at: iso(6 * D), headline: 'legacy session stream' }]);
 
+// Audit F6: a THIRD computer that saved only 20 days ago, so the 7-day window has 2 computers and the history 3.
+pair('claude-code', 'old-imac-5d4e3f', 'claude-code', [{ at: iso(20 * D), headline: 'imac twenty days ago' }]);
+
 const app = express();
 app.use(express.json());
 app.use('/api/memory', router);
@@ -90,9 +93,9 @@ section('§1 saves');
   ok(b.saves[0].headline === 'ag five minutes ago' && b.saves.every((s, i, a) => i === 0 || Date.parse(a[i - 1].at) >= Date.parse(s.at)), 'newest first');
   // v4.14.1 (audit m1): ONE window for every total — the 7-day window holds 5 saves, 4 of them
 // openable in full (3 current + the matching previous.md), 1 replaced; the whole history is `savesAll`.
-ok(b.totals.saves === 5 && b.totals.kept === 4 && b.totals.replaced === 1 && b.totals.savesAll === 7, '★ totals share the timeline’s window: 5 saves, 4 kept in full, 1 replaced; 7 in all', JSON.stringify(b.totals));
+ok(b.totals.saves === 5 && b.totals.kept === 4 && b.totals.replaced === 1 && b.totals.savesAll === 8, '★ totals share the timeline’s window: 5 saves, 4 kept in full, 1 replaced; 8 in all', JSON.stringify(b.totals));
   // Fix round 1 (gate 1): latest = the newest stream per agent harness ON EACH COMPUTER (cc and ag on MBP, the only Claude Code stream on MINI).
-  ok(b.totals.latest === 3 && b.totals.older === 1 && b.totals.harnesses === 2 && b.totals.computers === 2 && b.totals.computersAll === 2, 'latest = newest stream per harness per computer (3), older = kept − latest (1: the previous.md copy); 2 harnesses, 2 physical computers', JSON.stringify(b.totals));
+  ok(b.totals.latest === 3 && b.totals.older === 1 && b.totals.harnesses === 2 && b.totals.computers === 2 && b.totals.computersAll === 3, 'latest = newest stream per harness per computer (3), older = kept − latest (1: the previous.md copy); 2 harnesses, 2 physical computers in the window, 3 in all (the window’s count, not the history’s)', JSON.stringify(b.totals));
   const kept = b.saves.filter((s) => s.kept === 'full').map((s) => s.headline).sort();
   ok(JSON.stringify(kept) === JSON.stringify(['ag five minutes ago', 'ag three days ago', 'cc an hour ago', 'legacy session stream'].filter((h) => b.saves.some((s) => s.headline === h)).sort()),
     '★ kept "full" only for a pair’s current save or its matching previous.md', JSON.stringify(b.saves.map((s) => [s.headline, s.kept])));
@@ -107,11 +110,11 @@ ok(b.totals.saves === 5 && b.totals.kept === 4 && b.totals.replaced === 1 && b.t
   ok(b.saves.every((s) => s.rowId === null), 'rowId only for a save made on THIS computer (none here)');
   ok(b.saves.every((s) => !('text' in s)), 'the list carries no handoff text');
   const w30 = await get('/saves?days=30');
-  ok(w30.body.saves.length === 6, '30 days: 6');
+  ok(w30.body.saves.length === 7, '30 days: 7');
   const all = await get('/saves?days=all');
-  ok(all.body.saves.length === 7 && all.body.window.from === null, 'all: 7, no from');
+  ok(all.body.saves.length === 8 && all.body.window.from === null, 'all: 8, no from');
   const pg = await get('/saves?days=all&offset=2&limit=2');
-  ok(pg.body.saves.length === 2 && pg.body.saves[0].headline === all.body.saves[2].headline && pg.body.total === 7, 'offset/limit page the window');
+  ok(pg.body.saves.length === 2 && pg.body.saves[0].headline === all.body.saves[2].headline && pg.body.total === 8, 'offset/limit page the window');
   ok((await get('/saves?days=8')).body.reason === 'invalid_days', '400 invalid_days');
   const bad = await fetch(`http://127.0.0.1:${server.address().port}/api/memory/projects/..%2Fx/saves`).then((r) => r.status);
   ok(bad === 400 || bad === 404, 'a bad project name is refused', bad);

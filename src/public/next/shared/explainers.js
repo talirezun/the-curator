@@ -605,8 +605,8 @@ const E = {
     title: 'New project',
     lead: '**New project** starts one piece of work in this domain, with memory your agents keep.',
     points: [
-      { icon: 'folder', text: 'Use a lowercase name; nothing in the wiki moves or changes.' },
-      { icon: 'pencil', text: '**The brief** is optional here; you can write it later in **Context**.' },
+      { icon: 'folder', text: 'Any name works; it is saved lowercase with dashes.' },
+      { icon: 'pencil', text: '**The brief** is optional; write it later in **What they read**.' },
       { icon: 'file', text: 'Add **Documents** later, from this computer or from GitHub.' },
     ],
     guide: { key: 'memory.foundations-edit', heading: 'Start a project' },

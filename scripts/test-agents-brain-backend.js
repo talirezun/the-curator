@@ -59,13 +59,66 @@ ok(Object.keys(s4.seen).length === 0, 'include=index with nothing seen: `seen` i
   ok(d0 && d0.truncated === true && !(d0.slug in cutCtx.seen), '★ a document CUT at the budget was not read whole, so it is not in `seen`', JSON.stringify({ t: d0 && d0.truncated, seen: Object.keys(cutCtx.seen) }));
 }
 
+// ── F1: a read-first project across three sessions ───────────────────────
+section('F1 read-first + when-needed: nothing is "changed" when nothing changed');
+mk('rf');
+for (const n of ['a-arch', 'b-decisions', 'c-runbook']) {
+  const r = await WS.saveFoundation('rf', 'rf', { slug: n + '.md', text: `# ${n}\n\nsmall body ${n}\n` });
+  if (!r.ok) ok(false, 'fixture rf ' + n, JSON.stringify(r));
+}
+ok((await WS.setFoundationReadFirst('rf', 'rf', 'a-arch.md', true)).ok, 'fixture: one document is read first');
+const RFT = await import('../mcp/tools/working-state.js');
+const RFS = await import('../mcp/storage/local.js');
+for (let i = 1; i <= 3; i++) {
+  const c = await WS.getProjectContext('rf', 'rf', {});
+  const f = c.foundations;
+  if (i > 1) {
+    ok(f.changedCount === 0 && f.index.every((r) => r.changedSinceSeen === false), `★ session ${i}: no document is reported changed (nothing changed)`, JSON.stringify({ n: f.changedCount, rows: f.index.filter((r) => r.changedSinceSeen).map((r) => r.slug) }));
+    const out = await RFT.getProjectContextHandler({ project: 'rf', domain: 'rf' }, RFS.default || RFS);
+    ok(/ 0 changed since/.test(out.report), `session ${i}: the report says 0 changed`, String(out.report).match(/\d+ changed since[^.]*/));
+  }
+  await WS.saveWorkingState('rf', { headline: 's' + i, nowState: 'x'.repeat(200), harness: 'claude-code', foundationsRead: c.seen });
+}
+{
+  // CONTROL: a document the caller DID hold, now with another hash, is the one that is changed.
+  const held = await WS.getProjectContext('rf', 'rf', { include: 'all', seenHashes: {} });
+  await WS.saveFoundation('rf', 'rf', { slug: 'b-decisions.md', text: '# b-decisions\n\nNEW wording\n' });
+  const after = await WS.getProjectContext('rf', 'rf', { seenHashes: held.seen });
+  const changedRows = after.foundations.index.filter((r) => r.changedSinceSeen).map((r) => r.slug);
+  ok(after.foundations.changedCount === 1 && changedRows.length === 1 && /b-decisions/.test(changedRows[0]), 'CONTROL: a held document whose text changed IS reported changed', JSON.stringify({ n: after.foundations.changedCount, changedRows }));
+}
+
+// ── F4: heal a handoff written before the fix ────────────────────────────
+section('F4 a pre-upgrade handoff is trusted only for read-first documents');
+mk('old');
+for (const n of ['a-arch', 'b-decisions']) await WS.saveFoundation('old', 'old', { slug: n + '.md', text: `# ${n}\n\nbody ${n}\n` });
+await WS.setFoundationReadFirst('old', 'old', 'a-arch.md', true);
+{
+  const cur = await WS.getProjectContext('old', 'old', { include: 'all', seenHashes: {} });
+  const everyListed = Object.fromEntries(cur.foundations.index.map((r) => [r.slug, r.sha256]));
+  await WS.saveWorkingState('old', { headline: 'new save', nowState: 'x'.repeat(200), harness: 'claude-code', foundationsRead: everyListed });
+  const fresh = await WS.getProjectContext('old', 'old', { include: 'changed' });
+  ok(fresh.foundations.seenSource === 'handoff' && Object.keys(fresh.seen).length === 2, 'a handoff saved NOW is trusted as it is (both entries carried)', JSON.stringify(Object.keys(fresh.seen)));
+  // Age the handoff file to before the release, as a pre-upgrade handoff would be.
+  const { readdirSync, utimesSync, readFileSync } = await import('node:fs');
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  for (const f of walk(path.join(DOM, 'old', 'state')).filter((f) => /current\.md$/.test(f))) {
+    writeFileSync(f, readFileSync(f, 'utf8').replace(/Saved: \S+/, 'Saved: 2026-11-01T10:00:00.000Z'));
+    const t = new Date('2026-11-01T10:00:00Z'); utimesSync(f, t, t);
+    const j = path.join(path.dirname(f), 'journal.jsonl');
+    writeFileSync(j, readFileSync(j, 'utf8').replace(/"at":"[^"]+"/g, '"at":"2026-11-01T10:00:00.000Z"'));
+  }
+  const old = await WS.getProjectContext('old', 'old', { include: 'changed' });
+  ok(old.foundations.seenSource === 'handoff' && JSON.stringify(Object.keys(old.seen)) === JSON.stringify(['a-arch.md']), '★ a pre-upgrade handoff keeps only the read-first entry; the when-needed document is no longer suppressed', JSON.stringify(Object.keys(old.seen)));
+}
+
 // ── m7 ───────────────────────────────────────────────────────────────────
 section('m7 reserved scope names; a cut brief says so');
 for (const sc of ['project.md', 'project.json', 'Project.MD']) {
   const r = await WS.saveWorkingState('work', { headline: 'x', nowState: 'y', harness: 'claude-code', scope: sc });
   ok(r.ok === false && r.reason === 'reserved-scope' && /reserved/.test(r.message) && !/EISDIR|ENOTDIR/.test(r.message), `scope "${sc}" is refused plainly`, JSON.stringify(r));
 }
-ok(!existsSync(path.join(DOM, 'work', 'state', 'project.md')) || true, 'no directory named project.md is created');
+ok(!existsSync(path.join(DOM, 'work', 'state', 'project.md')), 'no directory named project.md is created');
 {
   const big = '# brief\n\n' + 'word '.repeat(20000);
   const r = await WS.saveProjectBriefText('work', 'work', big, { replace: true });
@@ -98,6 +151,17 @@ const sess = IU.sessionsFromUsage([
   { ts: new Date(NOW - 3600e3).toISOString(), tool: 'get_project_context', sid: 'p', project: 'old-project' },
   { ts: new Date(NOW - 60e3).toISOString(), tool: 'get_project_context', sid: 'p', project: 'new-project' }]);
 ok(sess[0].lastProject === 'new-project', 'a session remembers the project it named LAST (presence no longer reads the first)', JSON.stringify(sess[0]));
+
+{
+  // Audit F6: the project check counts a session only on the project it named.
+  const SR = await import('../src/routes/setup.js');
+  const sCodex = { sid: 'c', client: 'codex', app: null, firstAt: NOW - 90e3, lastAt: NOW - 30e3, projects: ['proj-b'], lastProject: 'proj-b', saveAts: [] };
+  const facts = { sessions: [sCodex], open: [{ harnessId: 'cursor' }], connected: [] };
+  const onA = SR.harnessesUsedHere(facts, 'proj-a', NOW);
+  const onB = SR.harnessesUsedHere(facts, 'proj-b', NOW);
+  ok(!onA.has('codex') && onB.has('codex'), '★ a harness used on project B does not join project A’s check (and does join B’s)', JSON.stringify([[...onA], [...onB]]));
+  ok(onA.has('cursor') && onB.has('cursor'), 'an open connection still counts on every project');
+}
 
 // ── M5 ───────────────────────────────────────────────────────────────────
 section('M5 needs-summary: background, kept, ≤ 1 run per 5 min');

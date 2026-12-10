@@ -36,7 +36,8 @@ export function slugOf(text) {
     .replace(/[^a-z0-9._-]+/g, '-')
     .replace(/^[^a-z0-9]+/, '')
     .replace(/-{2,}/g, '-')
-    .slice(0, NAME_MAX);
+    .slice(0, NAME_MAX)
+    .replace(/[^a-z0-9]+$/, '');
 }
 
 /** Why a slugged name cannot be used — the server's rules, said before the press. */
@@ -153,7 +154,7 @@ export async function openNewProjectDrawer(o) {
       return;
     }
     app.closeReader();
-    if (typeof opts.onCreated === 'function') opts.onCreated(domain, slug);
+    if (typeof opts.onCreated === 'function') opts.onCreated(domain, (data && typeof data.project === 'string' && data.project) || slug);
   }
   paint();
 }

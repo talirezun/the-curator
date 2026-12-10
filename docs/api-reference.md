@@ -8508,16 +8508,39 @@ null) instead of a prose `note`; a note that named a file moves to `file`. The
 sentences stay in `evidence`.
 
 ### GET /api/memory/:domain/:project/saves?days=7|30|all&offset&limit
-Read-only. `{ ok, now, window: { days, from }, totals: { saves, kept, latest,
-older, replaced, computers, harnesses }, perDay: [{ date, count }], saves: [{
-at, stream, machine, computerKey, harnessId, rowId, label, headline, bytes,
-kept: "full" | "headline" }], offset, limit, total, streams: [{ stream,
-machine, computerKey, harnessId, latestAt, headline, saves, role: "latest" |
-"older" }], partial }`. `totals` count every save the journals hold; `saves`
-and `perDay` the window. `kept` = one per (stream, computer) pair; `latest` =
-the newest stream of each harness; `older = kept − latest`; `replaced = saves −
-kept`. `rowId` only for a save made on this computer. `limit` ≤ 500. 400
-`invalid_project` | `invalid_days`; 404 `project_not_found`.
+Read-only. `{ ok, now, window: { days, from }, totals: { saves, windowSaves,
+kept, latest, older, replaced, computers, windowComputers, savesAll,
+computersAll, harnesses }, perDay: [{ date, count }], saves: [{ at, stream,
+machine, computerKey, harnessId, rowId, label, headline, bytes, kept: "full" |
+"headline" }], offset, limit, total, streams: [{ stream, machine, computerKey,
+harnessId, latestAt, headline, saves, role: "latest" | "older" }], partial }`.
+**One window for every total** (v4.14.1): `saves` (= `windowSaves`), `kept`,
+`latest`, `older`, `replaced` and `computers` (= `windowComputers`) are those of
+the window the timeline draws; `savesAll` and `computersAll` are the whole
+history. `kept` = the saves in the window that can be opened in full (a pair's
+current save, or its `previous.md` copy); `latest` = the newest stream of each
+harness on each computer; `older = kept − latest`; `replaced = saves − kept`.
+`computers` counts **physical** computers (the `/api/computers` rule: one disk
+is one computer), not install ids. `rowId` only for a save made on this
+computer. `limit` ≤ 500. 400 `invalid_project` | `invalid_days`; 404
+`project_not_found`.
+
+### GET /api/memory/projects/needs-summary (v4.14.1)
+Read-only. `{ ok, computing, projects: [{ slug, domain, needs: [{ key,
+snoozeKey, title, tool, reason, kind, computerName, live, use }], checkedAt }]
+}`. Home's Agents' brain needs without opening each project: the same setup
+check the project page runs, computed in the background for the 12 newest
+projects, at most once per 5 minutes, and never awaited by this request. The
+first call returns `projects: []` with `computing: true`; ask again. A check
+that fails keeps that project's last answer. Each run keeps the setup reading
+under the user-data folder (never `domains/`).
+
+### GET /api/presence, `projects[]` (v4.14.1, additive)
+Top level `projects: [{ domain | null, project, inUseNow, lastUsedAt,
+harnesses: [{ id, lastUsedAt, inUseNow }] }]`, newest first: "in use" **per
+project** from the sessions on this computer that named it (a call on project B
+does not make a harness used on project A). `here[].project` is the project the
+harness last named.
 
 ### GET /api/memory/:domain/:project/handoff?stream&computer&at
 Read-only. `{ ok, stream, machine, computerKey, harnessId, label, at,
