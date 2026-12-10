@@ -1022,6 +1022,7 @@ const EXPECTED_ROUTES = [
   // `/:project` — the one-segment alias at the bottom — or `GET /repo-scan`
   // would be read as "the project called repo-scan". It is registered second,
   // which is where the file puts it and where this table pins it.
+  ['get', '/projects/needs-summary'],   // v4.14.1 (M5): two segments, registered before /:domain/projects
   ['get', '/repo-scan'],
   ['get', '/:domain/projects'],
   ['post', '/:domain/projects'],

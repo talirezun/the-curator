@@ -206,6 +206,7 @@
  * and nothing is written.
  */
 
+import { createNeedsSummary } from '../brain/needs-summary.js';
 import { Router } from 'express';
 import { toUserError, userErrorText } from '../brain/user-errors.js';
 import { listDomains, isDomainReadonly, readSchema, extractDomainDisplayName } from '../brain/files.js';
@@ -1455,6 +1456,32 @@ router.get('/', async (_req, res) => {
     res.json({ ok: true, projects, total, truncated, layoutWarning, domainsScanned });
   } catch (err) {
     console.error('Memory index error:', err);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// ═════════════════════════════════════════════════════════════════════════
+// GET /api/memory/projects/needs-summary — M5. Every listed project's
+// needs-you rows, computed in the background and kept (≤ 1 run per 5 min,
+// never blocks the answer): Home counts Agents' brain needs without a visit
+// to each project page. Registered BEFORE the `/:domain/:project` routes,
+// which `projects/needs-summary` would otherwise match.
+// ═════════════════════════════════════════════════════════════════════════
+let _needsSummary = null;
+function needsSummary() {
+  if (!_needsSummary) {
+    _needsSummary = createNeedsSummary({
+      listProjects: async () => (await allProjects(ws())).projects,
+      compute: async (d, p) => (await import('./setup.js')).projectNeedsFor(d, p),
+    });
+  }
+  return _needsSummary;
+}
+export function __resetNeedsSummary() { _needsSummary = null; }
+router.get('/projects/needs-summary', (_req, res) => {
+  try {
+    res.json(needsSummary().read());
+  } catch (err) {
     res.status(500).json({ ok: false, error: err.message });
   }
 });
@@ -4194,10 +4221,11 @@ router.get('/:domain/:project/sessions', async (req, res) => {
     const { installIdOf } = await import('../brain/tray-summary.js');
     const { normaliseHarness } = await import('../brain/harness-names.js');
     const keyOf = (m) => { const id = installIdOf(m); return id ? `install:${id}` : `host:${m}`; };
-    const computers = new Set((r.totals.machineIds || []).map(keyOf));
+    const { physicalComputerCount } = await import('./computers.js');
+    const computers = await physicalComputerCount(r.totals.machineIds || []);
     res.json({
       ok: true, domain, project,
-      totals: { sessions: r.totals.sessions, saves: r.totals.saves, computers: computers.size },
+      totals: { sessions: r.totals.sessions, saves: r.totals.saves, computers },
       buckets: r.buckets,
       group: r.group, offset: r.offset, limit: r.limit, total: r.total,
       rows: r.rows.map((x) => {
@@ -4326,15 +4354,28 @@ router.get('/:domain/:project/saves', async (req, res) => {
         headline: s.headline, bytes: s.bytes, kept: full ? 'full' : 'headline',
       };
     });
-    const kept = r.pairs.length;
-    const latest = newestPerHarness.size;
+    // m1: ONE window for every number. `saves`, `kept`, `replaced` and `computers`
+    // are those of the window the timeline draws; `*All` are the whole history.
+    // `computers` counts PHYSICAL computers (the /api/computers rule), not install ids.
+    const isFull = (s) => {
+      const p = pairOf.get(pairKey(s.scope, s.machine));
+      return !!p && ((Number.isFinite(p.currentAt) && p.currentAt === s.at) || (Number.isFinite(p.previousAt) && p.previousAt === s.at));
+    };
+    const keptInWindow = inWindow.filter(isFull).length;
+    const latestInWindow = [...newestPerHarness.values()].filter((st) => st.latestAt && (from === null || Date.parse(st.latestAt) >= from)).length;
+    const { physicalComputerCount } = await import('./computers.js');
+    const computersInWindow = await physicalComputerCount(inWindow.map((s) => s.machine));
+    const computersAll = await physicalComputerCount(r.pairs.map((p) => p.machine).concat(r.saves.map((s) => s.machine)));
     res.json({
       ok: true,
       now: new Date(now).toISOString(),
       window: { days: days === 'all' ? 'all' : Number(days), from: from === null ? null : new Date(from).toISOString() },
       totals: {
-        saves: r.saves.length, kept, latest, older: Math.max(0, kept - latest), replaced: Math.max(0, r.saves.length - kept),
-        computers: new Set(r.pairs.map((p) => c.keyOf(p.machine))).size,
+        saves: inWindow.length, windowSaves: inWindow.length,
+        kept: keptInWindow, latest: latestInWindow, older: Math.max(0, keptInWindow - latestInWindow),
+        replaced: Math.max(0, inWindow.length - keptInWindow),
+        computers: computersInWindow, windowComputers: computersInWindow,
+        savesAll: r.saves.length, computersAll,
         harnesses: new Set(streams.map((s) => s.harnessId).filter(Boolean)).size,
       },
       perDay,

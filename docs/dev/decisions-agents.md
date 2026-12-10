@@ -79,3 +79,19 @@ nothing under `mcp/` reads `client` (`test-mcp-usage.js` §11), and an
   `GET …/handoff`) are read-only, every path through `resolveInsideState`; a
   save's full text is served only while kept (its pair's `current.md` stamp, or
   the matching `previous.md`), never another stream's.
+- **Agents' brain backend finish list (v4.14.1, audit AUDIT-AGENTS-BRAIN M2/M5/M6/m1/m7/m8).**
+  `seen` (the `foundations_read` the agent records) holds only documents DELIVERED whole plus the
+  caller's own unchanged entries — a document listed but omitted for the reading budget, or cut at it,
+  is never marked read, so the next session still receives it (spec §8, §11). "In use" is per PROJECT:
+  `inUseOf({project})` counts only sessions that NAMED the project (`sessionTouchesProject`);
+  `/api/presence` carries `projects[]` (`projectUseOf`: `inUseNow`, `lastUsedAt`, `harnesses`) and a
+  session's `lastProject` (the project it named last) names its row. `GET /api/memory/projects/needs-summary`
+  (`needs-summary.js`; the compute is `setup.js projectNeedsFor`, the SAME `keptReadingNeeds` /
+  `harnessState` the pages use) runs in the background, at most once per 5 min, never blocks, keeps the last
+  answer when a check fails. `…/saves` totals are ONE window (`saves`, `kept`, `replaced`, `computers`;
+  `savesAll`, `computersAll` for the whole history), and "computers" counts PHYSICAL computers
+  (`physicalComputerCount`, the /api/computers rule). A scope may not be called `project.md` or
+  `project.json`; a brief cut at the size budget says so in the MCP `report` with both sizes.
+  **Known limit, kept on purpose (m8):** an agent's own name in a save is the save's `harness` string, which
+  an agent declares about itself; nothing proves it, so a save is evidence of a harness only as far as that
+  name is honest. Display only.

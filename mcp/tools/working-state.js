@@ -1545,7 +1545,11 @@ async function briefResult(storage, result, { created, markerLine }) {
       ? 'These notes record what the store changed about the text you sent. Read them — a brief write replaces the whole document.'
       : 'No notes — the brief was stored exactly as supplied.',
     report:
-      `${created ? 'Created project' : 'Updated the standing brief for'} '${result.project}' in domain '${result.domain}'. `
+      (result.truncated === true
+        ? `WARNING: the brief was CUT, not saved whole: you sent ${result.sentBytes ?? 'more'} bytes and the store kept ${result.bytes} `
+          + '(the end of it is lost). Tell the user, and send a shorter brief to keep all of it. '
+        : '')
+      + `${created ? 'Created project' : 'Updated the standing brief for'} '${result.project}' in domain '${result.domain}'. `
       + 'This REPLACED the whole document. The file records that an agent wrote it on the user’s instruction, so later '
       + 'sessions see it as commissioned rather than hand-authored. '
       + `Tell the user it is saved, and that they can edit it directly at ${result.path} in their own folder.`,

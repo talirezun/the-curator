@@ -161,7 +161,11 @@ async function fitDigest() {
 // normalised the same way. Derived 2026-09-24 by running this fixture on the
 // unchanged worktree before any P1 edit (raw digest d320e145…, 959,887 bytes;
 // the only diff against this branch's raw output was the 24 `cap` values).
-const FIT_BASELINE = '11861c5c3a99df1be46560ad1c34a0444a9f31307e081d86b14decd0b4358589';
+// RE-PINNED (v4.14.1, audit M2): the ONLY difference against the v3.69.0 digest
+// is the `seen` map, which now holds only documents DELIVERED whole (plus the
+// caller's unchanged entries) instead of every listed row — verified by
+// stripping `seen` from both dumps (identical). Old digest: 11861c5c3a99….
+const FIT_BASELINE = '1aeb0d6f6ef79901d8edc45f4990e5db0d1acb1e20fea9efd714da0aeedea1ae';
 
 section('0. A REPLY THAT FITS ONE PAGE IS BYTE-IDENTICAL TO v3.69.0');
 {

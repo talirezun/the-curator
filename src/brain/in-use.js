@@ -91,7 +91,7 @@ export function sessionsFromUsage(records) {
     const at = Date.parse(r.ts);
     if (!Number.isFinite(at)) continue;
     let s = by.get(r.sid);
-    if (!s) { s = { sid: r.sid, client: null, app: null, pid: null, firstAt: at, lastAt: at, projects: new Set(), saveAts: [], calls: 0 }; by.set(r.sid, s); }
+    if (!s) { s = { sid: r.sid, client: null, app: null, pid: null, firstAt: at, lastAt: at, projects: new Set(), lastProject: null, saveAts: [], calls: 0 }; by.set(r.sid, s); }
     if (r.ev === 'session') {
       if (typeof r.client === 'string' && r.client) s.client = r.client;
       if (typeof r.app === 'string' && r.app) s.app = r.app;
@@ -102,7 +102,7 @@ export function sessionsFromUsage(records) {
     s.calls++;
     if (at < s.firstAt) s.firstAt = at;
     if (at > s.lastAt) s.lastAt = at;
-    if (typeof r.project === 'string' && r.project) s.projects.add(r.project);
+    if (typeof r.project === 'string' && r.project) { s.projects.add(r.project); s.lastProject = r.project; }
     if (r.tool === SAVE_TOOL) s.saveAts.push(at);
   }
   return [...by.values()].filter((s) => s.calls > 0).map((s) => ({ ...s, projects: [...s.projects] }));
@@ -174,6 +174,52 @@ export function attributeSaves(saves, opts = {}) {
 const iso = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString() : null);
 
 /**
+ * M6: did this session name this project? A session's `projects` are the
+ * project names its calls carried. With no project asked for, every session
+ * counts (the per-computer reading); with one, only a session that named it.
+ */
+export function sessionTouchesProject(session, project) {
+  if (project && typeof project === 'object') project = project.project;
+  if (project === null || project === undefined || project === '') return true;
+  const names = session && Array.isArray(session.projects) ? session.projects : [];
+  return names.some((n) => String(n).toLowerCase() === String(project).toLowerCase());
+}
+
+/**
+ * M6: "in use" PER PROJECT on this computer, derived from the sessions that
+ * NAMED each project — never from the computer as a whole. Pure.
+ *   → Map<projectName(lowercase), { project, lastUsedAt: ISO, inUseNow, harnesses: [{id, lastUsedAt, inUseNow}] }>
+ * `inUseNow` is "a call on THIS project in the last IN_USE_NOW_MS"; the client
+ * derives "now / used ‹age›" from `lastUsedAt` on its own age ticker.
+ */
+export function projectUseOf(sessions, { now, harnessOf = () => null } = {}) {
+  const nowMs = typeof now === 'number' ? now : Date.now();
+  const out = new Map();
+  for (const s of sessions || []) {
+    for (const name of (s && Array.isArray(s.projects) ? s.projects : [])) {
+      const key = String(name).toLowerCase();
+      let e = out.get(key);
+      if (!e) { e = { project: name, lastAtMs: -Infinity, harnesses: new Map() }; out.set(key, e); }
+      if (s.lastAt > e.lastAtMs) e.lastAtMs = s.lastAt;
+      const h = harnessOf(s);
+      if (h) { const prev = e.harnesses.get(h); if (prev === undefined || s.lastAt > prev) e.harnesses.set(h, s.lastAt); }
+    }
+  }
+  const res = new Map();
+  for (const [key, e] of out) {
+    if (!Number.isFinite(e.lastAtMs)) continue;
+    res.set(key, {
+      project: e.project,
+      lastUsedAt: iso(e.lastAtMs),
+      inUseNow: nowMs - e.lastAtMs <= IN_USE_NOW_MS,
+      harnesses: [...e.harnesses].map(([id, at]) => ({ id, lastUsedAt: iso(at), inUseNow: nowMs - at <= IN_USE_NOW_MS }))
+        .sort((a, b) => Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt)),
+    });
+  }
+  return res;
+}
+
+/**
  * @param openBridges  the open-bridges reading's `bridges` ([{harnessId, startedAt}])
  * @returns {{ inUse, why, inUseNow, openNow, openSince, lastUsedAt, lastSavedAt }}
  *
@@ -186,6 +232,7 @@ export function inUseOf({ harnessId, project = null, now, sessions = [], savesHe
   const nowMs = typeof now === 'number' ? now : Date.now();
   let lastUsed = -Infinity;
   for (const s of sessions || []) {
+    if (!sessionTouchesProject(s, project)) continue;
     if (harnessOfSession(s, savesHereAnyProject) !== harnessId) continue;
     if (s.lastAt > lastUsed) lastUsed = s.lastAt;
   }

@@ -161,6 +161,9 @@ because the caller will otherwise read back with a name that matches nothing.
 
 **Reserved names.** A project may not be called `project.md`, `project.json`, `journal.jsonl`,
 `current.md` or `foundations`, and a domain's own project is addressed by the domain's name (§2).
+A **scope** (work-stream) may not be named `foundations`, `project.md` or `project.json` either: a save with such a
+scope is refused with reason `reserved-scope`, because the directory it would create would collide with the
+project's own file.
 
 **Foundation slugs** are narrower — see §8: `^[a-z0-9][a-z0-9-]{0,63}\.md$`.
 
@@ -242,7 +245,7 @@ assumed.
   backtick in it is removed before rendering, so it cannot break out.
 
 **`Foundations read`** is a list of `- <slug> · <sha256>` lines — the tier-0 documents this session
-actually read, and the only section a reader parses back into structure (§11). Lines are matched
+actually read (delivered whole to it, or already read earlier and unchanged), never a document that was only listed or was omitted for the reading budget, and the only section a reader parses back into structure (§11). Lines are matched
 strictly: a hyphen, whitespace, a valid foundation slug, whitespace, `·`, whitespace, 64 lowercase
 hex characters.
 
@@ -754,7 +757,9 @@ index exactly as an unpaged read does; each page but the last names the next in
 no paging field at all. What is selected — and therefore the `seen` map — does not depend on paging.
 
 **Reads never write.** Nothing is marked seen by reading it. The reader returns the map of hashes it
-served, and the **caller records it on its next save** — which is exactly what the
+served — documents whose text was delivered whole (`documents` and `requested`), plus entries of the
+caller's own `seen` that are still unchanged; a document that was listed but omitted for the budget,
+or cut at it, is not in the map, so the next session still receives it — and the **caller records it on its next save** — which is exactly what the
 `Foundations read` section of `current.md` is for.
 
 When the budget is exceeded, bodies are **omitted and named**, never cut — with one exception: when

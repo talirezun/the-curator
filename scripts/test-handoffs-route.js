@@ -88,9 +88,11 @@ section('§1 saves');
   ok(b.window.days === 7 && Date.parse(b.window.from) <= NOW - 7 * D + 5000, 'window: 7 days');
   ok(b.saves.length === 5, '★ the 7-day window holds the 5 saves made in it', b.saves.map((s) => s.headline).join(' | '));
   ok(b.saves[0].headline === 'ag five minutes ago' && b.saves.every((s, i, a) => i === 0 || Date.parse(a[i - 1].at) >= Date.parse(s.at)), 'newest first');
-  ok(b.totals.saves === 7 && b.totals.kept === 3 && b.totals.replaced === 4, '★ totals: 7 saves, 3 kept (one per pair), 4 replaced', JSON.stringify(b.totals));
+  // v4.14.1 (audit m1): ONE window for every total — the 7-day window holds 5 saves, 4 of them
+// openable in full (3 current + the matching previous.md), 1 replaced; the whole history is `savesAll`.
+ok(b.totals.saves === 5 && b.totals.kept === 4 && b.totals.replaced === 1 && b.totals.savesAll === 7, '★ totals share the timeline’s window: 5 saves, 4 kept in full, 1 replaced; 7 in all', JSON.stringify(b.totals));
   // Fix round 1 (gate 1): latest = the newest stream per agent harness ON EACH COMPUTER (cc and ag on MBP, the only Claude Code stream on MINI).
-  ok(b.totals.latest === 3 && b.totals.older === 0 && b.totals.harnesses === 2 && b.totals.computers === 2, 'latest = newest stream per harness per computer (3), older = kept − latest (0); 2 harnesses, 2 computers', JSON.stringify(b.totals));
+  ok(b.totals.latest === 3 && b.totals.older === 1 && b.totals.harnesses === 2 && b.totals.computers === 2 && b.totals.computersAll === 2, 'latest = newest stream per harness per computer (3), older = kept − latest (1: the previous.md copy); 2 harnesses, 2 physical computers', JSON.stringify(b.totals));
   const kept = b.saves.filter((s) => s.kept === 'full').map((s) => s.headline).sort();
   ok(JSON.stringify(kept) === JSON.stringify(['ag five minutes ago', 'ag three days ago', 'cc an hour ago', 'legacy session stream'].filter((h) => b.saves.some((s) => s.headline === h)).sort()),
     '★ kept "full" only for a pair’s current save or its matching previous.md', JSON.stringify(b.saves.map((s) => [s.headline, s.kept])));

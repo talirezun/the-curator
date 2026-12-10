@@ -56,9 +56,11 @@ import { normaliseHarness } from '../brain/harness-names.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
 import { buildCuratorEntry } from './mcp.js';
 import { keepSetupReading, lastSetupReading } from '../brain/setup-readings.js';
+import { keptReadingNeeds, harnessState } from '../public/next/views/projects/model.js';
+import { reasonOfRow, reasonId } from '../public/next/views/home/model.js';
 import { localInstallsHere, machineFacts, __setInstallsHomeOverride } from '../brain/installs.js';
 import {
-  inUseOf, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState,
+  inUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, attributeSaves, rowOfSave, harnessOfSession, presenceState,
   CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
 } from '../brain/in-use.js';
 
@@ -423,6 +425,42 @@ async function computerNamingFacts() {
   return { computerFiles, thisComputerName };
 }
 
+/**
+ * M5 (v4.14.1): ONE project's needs-you rows, computed here with the SAME
+ * functions Home and the Projects page use on a reading (keptReadingNeeds,
+ * withReason via harnessState), so Home needs no visit to the project page.
+ * Also keeps the reading (setup-readings), so the page opens on it. Never
+ * throws: `null` when the check could not run.
+ */
+export async function projectNeedsFor(domain, project) {
+  try {
+    const payload = await projectPayload(domain, project);
+    keepSetupReading(domain, project, payload).catch(() => {});
+    const { thisComputerName } = await computerNamingFacts();
+    const nowMs = Date.now();
+    const k = keptReadingNeeds(payload, new Date(nowMs).toISOString(), nowMs, { hereName: thisComputerName });
+    const rows = k.state === 'none' ? [] : k.rows.map((r) => {
+      let reason = reasonOfRow(r);
+      if (!reason && r && r.tool && !/ · /.test(String(r.title || ''))) {
+        try {
+          const t = (payload.tools || []).find((x) => x && x.id === r.tool);
+          reason = t ? harnessState(t, payload).word || '' : '';
+        } catch { reason = ''; }
+      }
+      return { ...r, reason: reason || undefined };
+    });
+    return rows.map((r, i) => ({
+      key: 'agents:' + domain + '/' + project + ':' + i,
+      snoozeKey: r.tool && r.reason ? 'agents:' + domain + '/' + project + ':' + r.tool + ':' + reasonId(r.reason) : null,
+      title: r.title, tool: r.tool || null, reason: r.reason || null, kind: r.kind || null,
+      computerName: r.computerName || null, live: r.live === true, use: r.use || '',
+    }));
+  } catch (err) {
+    console.error('[needs-summary]', domain, project, err && err.message);
+    return null;
+  }
+}
+
 async function projectPayload(domain, project) {
   {
     const repoPath = getProjectRepo(domain, project);
@@ -501,6 +539,7 @@ async function projectPayload(domain, project) {
     const usedHere = new Set(facts.open.map((b) => b.harnessId).filter(Boolean));
     for (const s of facts.sessions) {
       if (nowMs - s.lastAt > USED_WINDOW_MS) continue;
+      if (!sessionTouchesProject(s, project)) continue;   // M6: used on THIS project only
       const h = harnessOfSession(s, []);
       if (h) usedHere.add(h);
     }

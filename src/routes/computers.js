@@ -21,7 +21,7 @@ import {
 } from '../brain/computers.js';
 import { groupComputers2, computerNames, installIdOfMachine } from '../public/next/shared/machine-name.js';
 import {
-  inUseOf, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
+  inUseOf, projectUseOf, sessionsFromUsage, harnessOfSession, isChatAppClient, attributeSaves, presenceState,
   CLAUDE_APP_ROW, CLAUDE_CODE_ROW, USED_WINDOW_MS,
 } from '../brain/in-use.js';
 
@@ -190,6 +190,25 @@ async function machinesSeenFromSaves() {
 }
 
 /** The GET /api/computers payload, for other routes (the Backup overview). */
+/**
+ * m1: how many PHYSICAL computers a list of machine ids stands for — the rule
+ * the rest of the app groups by (installs of one disk are ONE computer; v4.12.1),
+ * never one per install id. A machine in no group counts as its own. Never throws.
+ */
+export async function physicalComputerCount(machines) {
+  const list = [...new Set((machines || []).filter((m) => typeof m === 'string' && m))];
+  if (!list.length) return 0;
+  try {
+    const comp = await computersPayload({ machinesSeen: list });
+    const keys = new Set();
+    for (const m of list) {
+      const g = comp._groups.find((x) => (x.machineIds || []).includes(m) || (x.installIds || []).includes(installIdOfMachine(m)));
+      keys.add(g ? g.key : 'host:' + m);
+    }
+    return keys.size;
+  } catch { return new Set(list.map((m) => { const i = installIdOfMachine(m); return i ? 'install:' + i : 'host:' + m; })).size; }
+}
+
 export async function readComputers() { return publicComputers(await computersPayload({ machinesSeen: await machinesSeenFromSaves() })); }
 
 router.get('/', async (req, res) => {
@@ -297,9 +316,11 @@ export async function presencePayload(now = Date.now()) {
     // H8 (fix round 2): a harness in use on a project it has not SAVED from
     // here (Codex reading exhibit-site) still names that project — its call
     // says which (the usage log's `project`); the domain is the save's when known.
+    // The project it LAST named (not the first it ever named in that session).
+    const lastNamed = lastSession ? (lastSession.lastProject || lastSession.projects[lastSession.projects.length - 1]) : null;
     const proj = lastSession && lastSession.projects.length
-      ? (mine.find((s) => lastSession.projects.includes(s.project))
-        || (saves.find((s) => s.project === lastSession.projects[0]) ? { domain: saves.find((s) => s.project === lastSession.projects[0]).domain, project: lastSession.projects[0] } : { domain: null, project: lastSession.projects[0] }))
+      ? (mine.find((s) => s.project === lastNamed)
+        || (saves.find((s) => s.project === lastNamed) ? { domain: saves.find((s) => s.project === lastNamed).domain, project: lastNamed } : { domain: null, project: lastNamed }))
       : (mine[0] || null);
     const extra = {
       state: presenceState(u), openNow: u.openNow, openSince: u.openSince,
@@ -369,9 +390,17 @@ export async function presencePayload(now = Date.now()) {
   }
   let oldest = Infinity;
   for (const r of records) { const t = Date.parse(r && r.ts); if (Number.isFinite(t) && t < oldest) oldest = t; }
+  // M6: every project a session here named, with ITS OWN use (never the
+  // computer's): { domain, project, inUseNow, lastUsedAt, harnesses }.
+  const projectUse = projectUseOf(sessions, { now, harnessOf: (s) => harnessOfSession(s, savesHere) });
+  const projects = [...projectUse.values()].map((e) => {
+    const sv = saves.find((x) => String(x.project).toLowerCase() === e.project.toLowerCase());
+    return { domain: sv ? sv.domain : null, project: e.project, inUseNow: e.inUseNow, lastUsedAt: e.lastUsedAt, harnesses: e.harnesses };
+  }).sort((a, b) => Date.parse(b.lastUsedAt) - Date.parse(a.lastUsedAt));
   return {
     ok: true,
     now: new Date(now).toISOString(),
+    projects,
     thisComputer: { key: comp.thisComputer.key, name: comp.thisComputer.name, live: true },
     here: hereRows,
     hereIdle: idle.sort((a, b) => Date.parse(b.lastUsedAt || 0) - Date.parse(a.lastUsedAt || 0)),
