@@ -67,7 +67,7 @@ const E = {
       { icon: 'folder', text: 'Knowing this project is the instruction file, in the project’s git.' },
       { icon: 'check', text: 'The first save from a computer is the proof.' },
     ],
-    guide: { key: 'context.setup', heading: 'The Setup check in the app' },
+    guide: { key: 'context.setup', heading: 'Connecting an agent harness in the app' },
   },
 
   // v4.11 (harness setup, owner D1 · D2, 2026-12-02): the two Connect doors.
@@ -111,10 +111,10 @@ const E = {
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
-      { icon: 'gauge', text: '**Reading budget** — caps the documents read first. The rest is always read.' },
+      { icon: 'gauge', text: '**Reading budget** — caps the foundations marked **Always read**. The brief and the latest handoff are always read in full.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
-    guide: { key: 'context.session-start', heading: 'Session start and the context window' },
+    guide: { key: 'context.session-start', heading: 'What an agent reads at the start, and the context window' },
   },
 
   'context.overview': {
@@ -162,8 +162,8 @@ const E = {
       rows: [
         ['The brief', { icon: 'pencil', text: 'you' }, 'your goal and firm decisions'],
         ['Handoffs', { icon: 'agent', text: 'agents' }, 'where each piece of work stopped'],
-        ['Journal', { icon: 'agent', text: 'agents' }, 'one line per save; only grows'],
-        ['Agent connections', { icon: 'search', text: 'a reading' }, 'did agents read first, and save?'],
+        ['Save history', { icon: 'agent', text: 'agents' }, 'one line per save; only grows'],
+        ['Agent connections', { icon: 'search', text: 'a reading' }, 'did agents read the Always read foundations, and save?'],
       ],
     },
     points: [
@@ -193,11 +193,11 @@ const E = {
     visual: { type: 'meter' },
     points: [
       { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
-      { icon: 'gauge', text: '**Reading budget** — caps the documents read first. The rest is always read.' },
+      { icon: 'gauge', text: '**Reading budget** — caps the foundations marked **Always read**. The brief and the latest handoff are always read in full.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
     try: '**Change window or budget…** beside the picture opens the three settings.',
-    guide: { key: 'context.session-start', heading: 'Session start and the context window' },
+    guide: { key: 'context.session-start', heading: 'What an agent reads at the start, and the context window' },
   },
 
   // v3.77.0 — step 5, Setup. Rewritten v3.78.0 for the rebuilt step: what
@@ -226,7 +226,7 @@ const E = {
       { icon: 'refresh', text: '**Back up now** backs up, brings in others’ changes.' },
     ],
     try: 'Press **Connect an agent harness**. Unlisted? Pick **Another agent…**',
-    guide: { key: 'context.setup', heading: 'The Setup check in the app' },
+    guide: { key: 'context.setup', heading: 'Connecting an agent harness in the app' },
   },
 
   'context.drafting-request': {
@@ -296,10 +296,10 @@ const E = {
   'domains.page-mirror': {
     label: 'About this Shared Brain',
     title: 'Shared Brain',
-    lead: 'A read-only copy of your team’s Shared Brain. **Pull** brings in their latest pages.',
+    lead: 'A read-only copy of your team’s Shared Brain. **Get updates** brings in their latest pages.',
     visual: { type: 'frame', here: 'shared-brain' },
     points: [
-      { icon: 'refresh', text: '**Push** sends your changes; **Pull** brings the team’s wiki back.' },
+      { icon: 'refresh', text: '**Send** sends your changes; **Get updates** brings the team’s wiki back.' },
       { icon: 'lock', text: 'The team’s wiki arrives as a read-only domain.' },
     ],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
@@ -495,7 +495,7 @@ const E = {
     lead: 'A **Shared Brain** is one wiki a team writes together. Each person keeps their own domains.',
     visual: { type: 'frame', here: 'shared-brain' },
     points: [
-      { icon: 'refresh', text: '**Push** sends your changes; **Pull** brings the team’s wiki back.' },
+      { icon: 'refresh', text: '**Send** sends your changes; **Get updates** brings the team’s wiki back.' },
       { icon: 'lock', text: 'The team’s wiki arrives as a read-only domain.' },
       { icon: 'folder', text: 'It is optional; nothing leaves this computer until you push.' },
     ],
@@ -521,7 +521,7 @@ const E = {
       head: ['', 'What it is', 'How it changes'],
       rows: [
         ['Knowledge', 'the wiki pages adding a source writes', 'grows with each source'],
-        ['Memory', 'a project’s brief and Handoffs', 'each save replaces the last'],
+        ['Project context', 'a project’s brief and Handoffs', 'each save replaces the last'],
         ['Foundations', 'a project’s decisions and plans', 'read word for word'],
       ],
     },
@@ -636,12 +636,12 @@ const E = {
       type: 'table',
       caption: 'Two ways a domain takes part',
       rows: [
-        ['Push', 'sends the pages you changed'],
-        ['Pull', 'brings the team’s wiki back, read-only'],
+        ['Send', 'sends the pages you changed'],
+        ['Get updates', 'brings the team’s wiki back, read-only'],
       ],
     },
     points: [
-      { icon: 'agent', text: '**Push** summarises your changed pages with your AI model.' },
+      { icon: 'agent', text: '**Send** summarises your changed pages with your AI model.' },
       { icon: 'lock', text: 'Which domains take part is chosen when you join.' },
       { icon: 'folder', text: 'Nothing leaves this computer until you push.' },
     ],
@@ -1247,24 +1247,24 @@ export const SCREEN_WORDS = [
   'Copy the list', 'in use now', 'I use it',
   // Phase 3 (the Domain page): the Pro Pages lens's middle word.
   'Foundations',
-  'the brief', 'The brief', 'Foundations', 'Memory', 'Knowledge', 'Handoffs', 'Journal',
-  'Agent connections', 'Session start', 'read first', 'When needed', 'Hidden', 'mirrored',
+  'the brief', 'The brief', 'Foundations', 'Project context', 'Knowledge', 'Handoffs', 'Save history',
+  'Agent connections', 'What they read', 'Always read', 'When needed', 'Hidden', 'mirrored',
   // Phase 2 (Projects): the page's own words.
-  'Always read', 'When needed', 'Hidden', 'Agents', 'Starting kit', 'Now', 'History', 'Budget',
+  'Always read', 'When needed', 'Hidden', 'Agents', 'Now', 'History', 'Budget',
   'Connect an agent', 'Notes',
   // Release 6.1 (phase 6, P6-D0): the Projects page's words.
   'Agent harnesses', 'Connect an agent harness', 'Another agent…',
   // Projects round 3 (P7-2): the tabs follow the questions.
-  'Next session', 'What they read',
+  'Next handoff', 'What they read',
   'Window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',
-  'domain', 'Projects', 'New domain', 'Ingest', 'PROJECT', 'Length', 'Model',
+  'domain', 'Projects', 'New domain', 'Add a source', 'Add', 'PROJECT', 'Length', 'Model',
   'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge folder', 'MCP server',
   // v4.6.0 — Settings on the kit: its tab names and Spending limits.
   'AI model & keys', 'Knowledge folder', 'Spending limits', 'Providers', 'Trash',
-  'Shared Brain', 'Push', 'Pull',
+  'Shared Brain', 'Send', 'Get updates',
   // The overview's tile names, printed as the tiles print them, and the
   // Pages list's three kinds — a table's row names are screen words too.
-  'DOCUMENTS', 'MEMORY', 'KNOWLEDGE', 'AGENT CONNECTIONS', 'SESSION START',
+  'FOUNDATIONS', 'PROJECT CONTEXT', 'KNOWLEDGE', 'AGENT CONNECTIONS', 'WHAT THEY READ',
   'Entity', 'Concept', 'Summary',
   // v3.71.1 — the rest of the app's screen words, each as printed: domain
   // page figures and buttons, Settings block titles and fields, the model
@@ -1275,7 +1275,7 @@ export const SCREEN_WORDS = [
   'Software update', 'Appearance', 'Text size', 'Menu bar', 'System check',
   'Connect your agent harnesses', 'Default domain for MCP writes', 'Tool map', 'Across projects',
   'Maximum candidate pairs per scan', 'Vault folder', 'GitHub read-only token', 'Choose folder', 'Test',
-  'GitHub token', 'Check now', 'Sync', 'Back up now',
+  'GitHub token', 'Check now', 'Backup', 'Back up now',
   // v3.76.0 — Settings › Trash.
   'Restore',
   // v3.77.0 — Context step 5 and MCP bridge block 5.

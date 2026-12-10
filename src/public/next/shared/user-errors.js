@@ -105,7 +105,7 @@ export const USER_MESSAGES = Object.freeze({
   // platform — keeps the Mac sentence, byte for byte.
   'files-not-allowed': (c) => (c && c.platform === 'win32'
     ? `Windows didn't let The Curator use a file it needs${named(c)}. Check that the folder isn't read-only. ` +
-      `If it is in Foundations, Desktop, Pictures, Music or Videos, Controlled folder access may be blocking The Curator: choose a ` +
+      `If it is in Documents, Desktop, Pictures, Music or Videos, Controlled folder access may be blocking The Curator: choose a ` +
       `folder outside those, or allow The Curator in ${WIN_ALLOW_CFA}. Then try again.`
     : `This computer didn't let The Curator use a file it needs${named(c)}. Check that the folder isn't read-only and, ` +
       `on a Mac, that The Curator is allowed to use it in System Settings › Privacy & Security › Files and Folders. Then try again.`),

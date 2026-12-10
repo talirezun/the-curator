@@ -51,36 +51,42 @@ export const ALLOW = [
   // — "token" ———————————————————————————————————————————————————————————
   { word: 'token', in: /(GitHub|fine-grained|Fine-grained|classic|Classic|GitHub read-only|read-only) token/, why: 'GitHub’s own credential, always named as GitHub’s (glossary D8)' },
   { word: 'token', in: /Generate token/, why: 'the label of a GitHub button the user is told to press' },
-  { word: 'token', in: /Personal access tokens/, why: 'the name of GitHub’s settings page' },
   { word: 'token', in: /mount token|Every caller must pass the token/, file: /^app\.js$/, why: 'a developer console warning, never drawn' },
   { word: 'token', in: /Unexpected token/, file: /user-errors\.js$/, why: 'the text of a browser JSON error the sentence catalogue recognises' },
   { word: 'token', in: /token breakdown|Token breakdown/, file: /views\/chat\.js$/, why: 'the model’s unit of text (Pro: tokens), the glossary’s "Token (model)"' },
-  { word: 'token', in: /token window|-token/, why: 'the model’s unit of text, e.g. "200K-token window"' },
+  // — "chat": the glossary's own term is "chat app" (an app that only reads the brain over MCP) ——
+  { word: 'chat', in: /chat app/, why: 'glossary: “Chat app” is the term for an app that only reads the brain over MCP' },
+  { word: 'Chat', in: /Chat apps?/, why: 'glossary: “Chat app”' },
+  { word: 'Chat', in: /Claude app’s Chat/, why: 'the Claude app’s own product feature, named as that product names it' },
+  { word: 'chat', in: /email or chat/, why: 'ordinary English: how a person might send a code to someone' },
+  { word: 'Token', in: /Token breakdown/, file: /views\/chat\.js$/, why: 'the model’s unit of text (Pro), the glossary’s “Token (model)”' },
+  // — legal terms —
+  { word: 'Contributor', in: /retains copyright/, why: 'the legal name of the data-handling term a Shared Brain admin chooses' },
+  { word: 'Contributors', in: /copyright/, why: 'the legal text of the data-handling terms (glossary: contributor only in legal text)' },
+  { word: 'contributor', in: /retains copyright/, why: 'the legal name of the data-handling term' },
+  { word: 'contributors', in: /keep copyright/, why: 'the legal name of the data-handling term' },
+  { word: 'collective', in: /collective\/&lt;this&gt;/, why: 'the repository folder name a Shared Brain uses on GitHub' },
+  { word: 'sync', in: /in sync/, why: 'ordinary English for a foundation kept in step with its source folder (not Backup)' },
+  { word: 'Documents', in: /If it is in Documents, Desktop/, file: /user-errors\.js$/, why: 'the name of a macOS folder' },
   // — "Documents" / one item ————————————————————————————————————————————
   { word: 'Documents', in: /\/Users\/you\/Documents/, why: 'a macOS folder name in a path example' },
   // — "mirror" ——————————————————————————————————————————————————————————
   { word: 'mirror', in: /./, file: /(^|\/)(foundations-[a-z]+|foundations)\.js$|explainers\.js$|read-(page|model|wire)\.js$/, why: 'a foundation mirrored from a folder or repository (a different thing from a Shared Brain’s read-only copy)' },
   { word: 'Mirror', in: /./, file: /(^|\/)foundations-[a-z]+\.js$/, why: 'the same: the foundation Mirror button' },
   { word: 'mirrors', in: /./, file: /(^|\/)foundations-[a-z]+\.js$|explainers\.js$/, why: 'the same: what a project’s foundation source mirrors' },
-  // — git's own verbs, about a project's repository ————————————————————
-  { word: 'pulled', in: /committed|git/, why: 'git, about the project’s own repository' },
-  { word: 'Pushed', in: /committed/, why: 'git, about the project’s own repository' },
   // — "Sync" is a name in ONE place we do not control ——————————————————
   // (none)
   // — the agent-facing text a screen shows verbatim ———————————————————
   { word: 'Standing brief', in: /## Standing brief/, why: 'the heading of the agent-facing text the app shows for copying (agents read "standing brief")' },
   { word: 'standing brief', in: /standing brief ## Goal|— standing brief/, why: 'the agent-facing brief file template the app writes (read-wire.js BRIEF_TEMPLATE)' },
-  { word: 'Constellation', in: /FORBIDDEN|Constellation/, file: /shared\/constellation\/model\.js$/, why: 'the guard list that keeps the code name OFF screens' },
-  { word: 'Ingest', in: /activityBars: a unit is required/, file: /shared\/viz\.js$/, why: 'a developer error message (unit examples), never drawn' },
   { word: 'ingests', in: /activityBars: a unit is required/, file: /shared\/viz\.js$/, why: 'a developer error message (unit examples), never drawn' },
   // — Time Machine is a macOS product ————————————————————————————————
-  { word: 'machine', in: /Time Machine/, why: 'Apple’s Time Machine' },
   { word: 'Machine', in: /Time Machine/, why: 'Apple’s Time Machine' },
 ];
 
 /** The shown text of one string: tags removed, their shown attributes kept. */
 export function visibleText(t) {
-  if (/^\[[\w-]+\]/.test(t)) return ''; // "[sync-run] listener failed": a console tag
+  if (/^\[[\w/-]+\]/.test(t)) return ''; // "[sync-run] listener failed": a console tag
   if (t.includes('<') || /\b(class|id|data-[\w-]+|for|name|type|role|href|style)="/.test(t)) {
     t = t.replace(/<[^>]*>?/g, (m) => {
       const a = [...m.matchAll(/\b(?:title|aria-label|placeholder|alt|aria-description)="([^"]*)"/g)].map((x) => x[1]);

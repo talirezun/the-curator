@@ -8543,7 +8543,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
   if (planned || rfCount > 0) {
     const over = rf.exceeded === true;
     lines.push({
-      key: 'read first',
+      key: 'always read',
       value: tok((rf.bytes || 0) / 4),
       sub: (rfCount ? rfCount + ' document' + (rfCount === 1 ? '' : 's') + ' · ' + ssSize(rf.bytes) + ' · '
         : 'nothing is Always read · ')
@@ -8558,7 +8558,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
       } : undefined,
     });
   } else {
-    lines.push({ key: 'read first', value: '0', sub: 'no reading budget set' });
+    lines.push({ key: 'always read', value: '0', sub: 'no reading budget set' });
   }
   const other = tier(t.otherText);
   if (Number.isInteger(other.count) && other.count > 0) {
@@ -8658,7 +8658,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
     const start = by('at the start');
     const free = by('free at start');
     const ifa = by('if applied');
-    const shown = [by('brief'), by('latest handoff'), by('read first')].filter(Boolean)
+    const shown = [by('brief'), by('latest handoff'), by('always read')].filter(Boolean)
       .map((l) => ({ ...l, sub: lean(l.sub) }));
     if (start) {
       shown.push({ ...start, sub: [ifa ? 'if applied: ' + ifa.value + ' (' + ifa.sub + ')' : null,

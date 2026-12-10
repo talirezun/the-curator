@@ -997,7 +997,7 @@ export function wrongPlaceMessage(o = {}) {
   const label = isStr(o.label) ? o.label : 'the agent harness';
   const file = isStr(o.file) ? o.file : '';
   const steps = [
-    'Your last save for this project went under ' + (isStr(o.scope) ? '“' + o.scope + '”' : 'another name') + ', not under your own name. From now on, call save_working_state with scope "' + id + '" and harness "' + id + '" — never another tool\'s name, and never "main".',
+    'Your last save for this project went under ' + (isStr(o.scope) ? '“' + o.scope + '”' : 'another name') + ', not under your own name. From now on, call save_working_state with scope "' + id + '" and harness "' + id + '" — never another agent harness\'s name, and never "main".',
   ];
   if (file && !o.current) {
     steps.push('Update The Curator instructions in ' + file + ': replace the old Curator section (the paragraphs that begin “' + BLOCK_LEAD_WORDS + '”) with the instructions below, keep every line outside it exactly as it is, keep the block at the very top, then commit ' + file + ' with the message “Update The Curator instructions” and push it.');
@@ -1924,7 +1924,7 @@ export function connectStateLine(data, o = {}) {
   const need = st.filter((x) => x.kind === 'needs-you').length;
   const ready = st.filter((x) => x.kind === 'ready').length;
   if (!st.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No agent harness on this project yet' };
-  const res = ready ? ready + (ready === 1 ? ' resumes' : ' resume') : '';
+  const res = ready ? ready + ' can continue' : '';
   if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs a step' : ' need a step'), res].filter(Boolean).join(' · ') };
   // v4.11.2 (gate F5): the line says it ("2 resume"); the word is for a screen reader.
   if (ready) return { marker: { kind: 'ready', word: 'Can continue', solo: true }, line: res };

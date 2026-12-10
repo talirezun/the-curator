@@ -4212,8 +4212,8 @@ const PROJECT_BRIEF_TEMPLATE = [
   '',
   '## Read before you…',
   '',
-  'Which Document to open for which kind of work. Foundations marked',
-  '"read first" arrive with every session; name the rest here and an agent opens',
+  'Which foundation to open for which kind of work. Foundations marked',
+  '"Always read" arrive with every session; name the rest here and an agent opens',
   'them by name.',
   '',
   '- …change how anything is built: architecture.md',
@@ -5660,7 +5660,7 @@ function foundationsField(f, busy) {
   const info = explainerMark('dm-proj-fnd-info', 'domains.new-project-documents');
   return (
     '<div class="dm-lc-label dm-proj-fnd-head">' +
-      '<span>Documents</span>' + info.btn +
+      '<span>Foundations</span>' + info.btn +
     '</div>' +
     info.panel +
     // ── THE FIELD'S OWN STACK, SO THE RHYTHM IS ONE RULE (v3.61.1) ────────
@@ -5672,7 +5672,7 @@ function foundationsField(f, busy) {
     // rather than `.tx-note + .fnd-init`, because shared/text.css owns the
     // `tx-` prefix outright and this stylesheet may not declare a rule on one.
     '<div class="dm-proj-fnd-stack">' +
-    renderDescription('Where this project keeps the documents agents read first.') +
+    renderDescription('Where this project keeps the foundations agents always read.') +
     // v3.71.1: the "Set once — never both" note is GONE. It was false since
     // per-document sources (v3.69.0): a project can hold documents written
     // here, copied, and mirrored from folders and GitHub, in any mix.
@@ -6119,7 +6119,7 @@ async function openMemoryPageFromBrowse(row) {
           data.role ? 'role: ' + data.role : null,
           data.source && data.source.kind === 'repo' && data.source.path
             ? 'source: ' + data.source.path : 'written for this project',
-          data.readFirst ? 'read first' : null,
+          data.readFirst ? 'Always read' : null,
           data.truncated ? 'truncated at the read cap' : null,
           data.sanitisedOnRead ? 'sanitised on read' : null,
         ].filter(Boolean),
@@ -6225,7 +6225,7 @@ function renderLifecycleCard() {
     const num = (k) => (pv && typeof pv[k] === 'number' ? pv[k] : null);
     const rest = [];
     const projects = num('projects');
-    if (projects) rest.push('the Memory of ' + pluralize(projects, 'project') + ' (briefs, Handoffs and Journals)');
+    if (projects) rest.push('the project context of ' + pluralize(projects, 'project') + ' (briefs, Handoffs and Save history)');
     const convs = num('conversationCount');
     if (convs) rest.push(pluralize(convs, 'saved conversation'));
     const raw = num('rawSources');
@@ -6233,7 +6233,7 @@ function renderLifecycleCard() {
     const joined = rest.length > 1 ? rest.slice(0, -1).join(', ') + ' and ' + rest[rest.length - 1] : (rest[0] || '');
     const tail = pv
       ? (joined ? ', together with ' + joined : '')
-      : ', together with its projects’ Memory, its saved conversations and its original files';
+      : ', together with its projects’ context, its saved conversations and its original files';
     const trashDir = pv && typeof pv.trashDir === 'string' && pv.trashDir ? pv.trashDir : null;
     const matches = deleteConfirmMatches(f);
     return (
