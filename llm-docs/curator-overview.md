@@ -177,7 +177,7 @@ Shared Brain is the second layer: a group, team or research group building one w
 
 Each member keeps a private Curator. Only opted-in domains send AI-written summaries to a shared private GitHub repository, and the combined shared wiki comes back as a separate **read-only copy** on every member's computer, never as an editable copy. The security model has two codes: an invite code, which is metadata only, and a GitHub token, which is each member's own identity. GDPR Article 17 erasure is built in, and there are two intellectual-property modes, one aimed at groups and one at enterprises. Access can also be **sold** — experts, educators and consultancies can charge for it today, with no code changes.
 
-It is still an **opt-in beta.** General availability is gated on a structured pilot with a real group, which has not started. Two limits are worth knowing up front: every working shared brain today stores its data in the United States, because the shipped backend can reach only one API host, and deleting a page in your own domain does not remove it from the collective — that is what the erasure operation is for.
+It is still an **opt-in beta.** General availability is gated on a structured pilot with a real group, which has not started. Two limits are worth knowing up front: every working shared brain today stores its data in the United States, because the shipped backend can reach only one API host, and deleting a page in your own domain does not remove it from the shared wiki — that is what the erasure operation is for.
 
 ## Can it remember what my AI agent was working on?
 

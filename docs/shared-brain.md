@@ -7,11 +7,11 @@
 
 ## 1 — What it is
 
-A **Shared Brain** is a **collective Curator wiki** that several people contribute to together — a group of students, a research team, a small company department. Each person keeps their own private Curator with their own private wiki. They additionally **opt one or more of their personal domains into the Shared Brain**. Those opted-in pages get pushed to a shared GitHub repository; the Curator pulls the synthesised shared wiki back to every member's computer as a read-only copy domain.
+A **Shared Brain** is a **shared Curator wiki** that several people contribute to together — a group of students, a research team, a small company department. Each person keeps their own private Curator with their own private wiki. They additionally **opt one or more of their personal domains into the Shared Brain**. Those opted-in pages get pushed to a shared GitHub repository; the Curator pulls the synthesised shared wiki back to every member's computer as a read-only copy domain.
 
 You keep your private brain private. You only share what you choose. The shared wiki compounds with every contribution, and every member sees the same final pages.
 
-**Why an LLM is required, and where it runs.** Mechanical file merge produces a bigger wiki. LLM combine produces a *better* wiki — resolving conflicting formulations, eliminating broken cross-fellow wikilinks, enriching sparse pages, attributing provenance. The LLM runs **locally on each member's computer** (using the Gemini Flash Lite key they already have configured for add), pre-processing their changed pages into compact `DeltaSummary` objects before pushing. The collective brain receives structured knowledge summaries — not raw wiki files.
+**Why an LLM is required, and where it runs.** Mechanical file merge produces a bigger wiki. LLM combine produces a *better* wiki — resolving conflicting formulations, eliminating broken cross-fellow wikilinks, enriching sparse pages, attributing provenance. The LLM runs **locally on each member's computer** (using the Gemini Flash Lite key they already have configured for add), pre-processing their changed pages into compact `DeltaSummary` objects before pushing. The shared wiki brain receives structured knowledge summaries — not raw wiki files.
 
 **Status**: opt-in beta — introduced in v3.0.0-beta.1 and **still beta as of v3.65.0**. The wizard, the invite-token flow and every documented path are GitHub-only; a Cloudflare R2 backend is planned for a future release (see [Roadmap](#7--roadmap)). A `local` filesystem backend also exists and is reachable by hand-writing a connection — see [§3 Architecture](#3--architecture) for the licensing consequence. Since v3.6.1 invite tokens are GitHub-only at both ends: `/generate-invite` refuses to mint a non-GitHub token and `/parse-invite` refuses to accept one, so the `local` backend cannot be reached through an invite. Note: v3.1.0 — once pencilled in for Shared Brain GA — shipped as unrelated infrastructure work, and the releases since have gone to other subsystems, so the Shared Brain milestones below have shifted to later, not-yet-numbered releases (see [Roadmap](#7--roadmap)).
 
@@ -37,7 +37,7 @@ The two features are separate surfaces: **Backup** covers Backup only and sits i
 > read-only copies, and three places already refused to *contribute from* one — but domain CREATION did not
 > refuse the name, so a user could own `shared-articles` outright. A pull computes its read-only copy slug
 > as `shared-<shared_brain_slug>` from an **unsigned** invite code and then prunes every page the
-> collective does not have, so a crafted invite could aim that prune at somebody's own wiki. Both
+> shared does not have, so a crafted invite could aim that prune at somebody's own wiki. Both
 > halves are now closed: creating or renaming a domain into `shared-…` is refused with a clear
 > message, and a pull REFUSES any existing domain whose `CLAUDE.md` does not carry the read-only copy
 > marker it writes itself (`readonly: true` **and** `source: shared-brain`) rather than adopting it.
@@ -194,7 +194,7 @@ These decisions were settled in Phase 1 of the Shared Brain rollout (2026-05-14)
 
 **Why:** Fine-grained PATs as of early 2026 scope to a repository and a permission category — they do NOT scope to a path within a repo. Per-fellow path scoping via PAT is therefore not implementable with PAT mechanics alone; it requires branch protection (paid plan) plus a combine bot, or a GitHub App with installation tokens. Both add infrastructure that's wrong for v1.
 
-Per-fellow fine-grained PATs give the one critical security property — *per-fellow revocation* — without any new infrastructure. Compromise of one PAT lets that attacker corrupt the collective repo, but: (a) the org can revoke that single PAT independently, (b) git history is fully preserved for rollback, (c) this matches the realistic non-adversarial threat model (carelessness, not targeted attack).
+Per-fellow fine-grained PATs give the one critical security property — *per-fellow revocation* — without any new infrastructure. Compromise of one PAT lets that attacker corrupt the shared wiki repo, but: (a) the org can revoke that single PAT independently, (b) git history is fully preserved for rollback, (c) this matches the realistic non-adversarial threat model (carelessness, not targeted attack).
 
 **Branch protection mode + GitHub App mode are explicitly deferred** to future releases — high-security mode first, enterprise mode after.
 
@@ -204,7 +204,7 @@ Per-fellow fine-grained PATs give the one critical security property — *per-fe
 
 **Decision: Strict domain-link filtering at delta-generation time.**
 
-**Why:** Deterministic, requires no coordination, no central state. Cross-domain references survive in prose (as `new_facts` bullet text); only the *graph edge* is dropped. Combine can later re-link if the same entity becomes a collective page.
+**Why:** Deterministic, requires no coordination, no central state. Cross-domain references survive in prose (as `new_facts` bullet text); only the *graph edge* is dropped. Combine can later re-link if the same entity becomes a shared page.
 
 Implemented in `filterToDomainLinks(links, domainPageSlugs)` in `src/brain/sharedbrain-delta.js`. Builds a Set from `getAllPagePaths(wikiDir)` and intersects `new_links` and `removed_links` against it.
 
@@ -253,11 +253,11 @@ Implementation: pure-JS `jaccardSimilarity(textA, textB)` helper, no NLP librari
 
 ### Decision 5 — Domain isolation
 
-**Decision: Strict siloing. No symlinks. Pulled collective brain appears as its own sibling domain `domains/shared-<slug>/`.**
+**Decision: Strict siloing. No symlinks. Pulled shared brain appears as its own sibling domain `domains/shared-<slug>/`.**
 
 **Why:** Symlinks introduce two unknowns: (1) Obsidian's symlink graph traversal behaviour varies, (2) `resolveInsideBase()` in `mcp/storage/local.js` follows symlinks — would need a careful audit to confirm no path-traversal escape. Strict siloing has none of these unknowns.
 
-The user-visible cost is real but bounded: Obsidian shows two disconnected sub-graphs (personal vs. collective). The MCP `search_cross_domain` tool already provides the cross-graph reasoning surface from Claude — this *is* the right answer for cross-domain questions.
+The user-visible cost is real but bounded: Obsidian shows two disconnected sub-graphs (personal vs. shared). The MCP `search_cross_domain` tool already provides the cross-graph reasoning surface from Claude — this *is* the right answer for cross-domain questions.
 
 Cross-domain link syntax (`[[shared:work-ai:openai]]`) is a future roadmap item if user demand emerges.
 
@@ -267,14 +267,14 @@ Cross-domain link syntax (`[[shared:work-ai:openai]]`) is a future roadmap item 
 
 Full detail in [`docs/shared-brain-compliance.md`](shared-brain-compliance.md). Summary:
 
-#### 6a. Attribution — UUIDs on collective pages always; the real name only if you opt in
+#### 6a. Attribution — UUIDs on shared pages always; the real name only if you opt in
 
 There are two different surfaces here and they have always behaved differently. Read both.
 
 **Shared wiki pages: shortened UUID, always, no flag involved.** The `## Provenance` section
 uses the shortened `fellow_id` — the leading hex characters of the UUID
 (`PROVENANCE_UUID_DISPLAY_LEN` in `src/brain/sharedbrain-synthesis.js`). Conflict markers use the
-same shortened id. **No code path has ever put a real name on a collective page**, and none does
+same shortened id. **No code path has ever put a real name on a shared page**, and none does
 now. Nothing in this section changes that.
 
 **Contribution payloads: gated on `attribute_by_name` since v3.6.2.** Every push writes a payload to
@@ -341,7 +341,7 @@ own opt-in is the gate, and it is now real.
 
 #### 6b. Right to erasure (Article 17)
 
-Mandatory v1 mechanism: `POST /api/sharedbrain/:id/revoke` with admin code + literal confirmation string. Operations: delete contributions → delete digest → scan + delete provenance-tainted collective pages → re-synthesize from remaining contributions → append `state/revocations.jsonl` audit entry. **Irreversible.** See [`docs/shared-brain-admin.md` §3](shared-brain-admin.md#3--revoking-a-member-article-17) and [`docs/shared-brain-compliance.md` §2](shared-brain-compliance.md#2--right-to-erasure-gdpr-article-17).
+Mandatory v1 mechanism: `POST /api/sharedbrain/:id/revoke` with admin code + literal confirmation string. Operations: delete contributions → delete digest → scan + delete provenance-tainted shared pages → re-synthesize from remaining contributions → append `state/revocations.jsonl` audit entry. **Irreversible.** See [`docs/shared-brain-admin.md` §3](shared-brain-admin.md#3--revoking-a-member-article-17) and [`docs/shared-brain-compliance.md` §2](shared-brain-compliance.md#2--right-to-erasure-gdpr-article-17).
 
 #### 6c. Enterprise IP modes
 
@@ -378,7 +378,7 @@ The Claude skill (`skills/my-curator/SKILL.md` §3.1) documents this read/write 
 
 | Topic | Resolution |
 |---|---|
-| Deletion propagation | **Resolved for read-only copies in v3.0.3** — Pull is now replace-semantics + prunes pages deleted from the collective, so revocations and conflict resolutions propagate to every member's read-only copy on their next pull. Deletion propagation for *contributions* (a fellow deleting a page in their personal domain removing it from the collective) remains deferred to a future release. |
+| Deletion propagation | **Resolved for read-only copies in v3.0.3** — Pull is now replace-semantics + prunes pages deleted from the shared wiki, so revocations and conflict resolutions propagate to every member's read-only copy on their next pull. Deletion propagation for *contributions* (a fellow deleting a page in their personal domain removing it from the shared wiki) remains deferred to a future release. |
 | Corpus scale ceiling | **Partially addressed in v3.0.3.** GitHub tree-truncation (~100k files) is now REFUSED loudly instead of silently missing files; combine warns when a page exceeds 500 accumulated facts (approaching the 1 MB file cap). Contribution pruning/archival (the long-term fix — contributions accumulate forever because revoke rebuilds from them) is deferred until digests are wired as the per-fellow rebuild source. |
 | Worker vs Node code sharing | **Deferred.** When the Cloudflare R2 adapter ships, combine pipeline will be written in dependency-free JS that bundles cleanly for both targets. |
 | Digests (`digests/<fellow>/latest.json`) | **Deferred, documented (v3.0.3 evaluation):** the digest adapter methods exist but nothing writes or reads digests today — revoke's digest-delete step is a no-op on every real deployment. Wiring them up (per-fellow accumulated state) is the prerequisite for contribution pruning and cheaper revoke rebuilds. |
@@ -418,7 +418,7 @@ to a `PRIOR VERSION` / `CURRENT VERSION` diff, and the model extracts only what
 actually changed. This matters because combine consumes `new_facts` and
 nothing else — `stable_facts` is generated and stored but never read — so
 without a prior version every push re-submits the whole page as new facts, which
-the collective then has to dedup on every combine cycle.
+the shared wiki then has to dedup on every combine cycle.
 
 Four things worth knowing about the behaviour:
 
@@ -429,11 +429,11 @@ Four things worth knowing about the behaviour:
   *Shared Brain* watermark; git only knows *Backup* commit times. If a
   member has not backed up in a week, the prior version is a week old and the
   delta is correspondingly larger. It can never be *newer* than the watermark,
-  so the diff can overlap but never leave a gap, and the collective's
+  so the diff can overlap but never leave a gap, and the shared wiki's
   exact-string dedup absorbs any overlap.
 - **Retried pages are never diffed.** A page in `pending_retry` or
   `permanent_skip` failed its previous push, so none of its body ever reached the
-  collective. Diffing it would contribute only the change since that failed push
+  shared. Diffing it would contribute only the change since that failed push
   and silently drop everything else. Those pages are deliberately treated as new.
 - **It costs more input tokens per push.** The prompt grows by exactly the byte
   length of the prior version — measured at **+69.5%** across a 25-page sample of
@@ -453,7 +453,7 @@ Four things worth knowing about the behaviour:
 
 **Pull is a REPLACE, not a merge (v3.0.3+).** The `{ replace: true }` flag skips the union merge; every other stage of `writePage` is unchanged. This is what makes the read-only copy a true read-only copy: a fact removed upstream by conflict resolution or GDPR revocation actually disappears locally instead of being resurrected on every pull. It also means local hand-edits to a read-only copy page are overwritten — which is the point, and why read-only copies are marked `readonly: true`.
 
-Pull additionally **prunes** local `.md` files in the three canonical folders that the collective no longer has, so deleted pages propagate. That prune is **gated on the pull having processed every remote page** — if any page was skipped (read error, unwritable path), the cleanup is deliberately skipped and the pull warns *"N page(s) could not be processed this pull — skipping stale-page cleanup to be safe."* Erasure propagation therefore depends on a clean pull; a member who sees that warning still holds the deleted pages. `index.md`, `log.md` and dot-files (e.g. `.health-dismissed.jsonl`) are never pruned, and the empty-collective early return means a transient empty listing cannot wipe a read-only copy.
+Pull additionally **prunes** local `.md` files in the three canonical folders that the shared wiki no longer has, so deleted pages propagate. That prune is **gated on the pull having processed every remote page** — if any page was skipped (read error, unwritable path), the cleanup is deliberately skipped and the pull warns *"N page(s) could not be processed this pull — skipping stale-page cleanup to be safe."* Erasure propagation therefore depends on a clean pull; a member who sees that warning still holds the deleted pages. `index.md`, `log.md` and dot-files (e.g. `.health-dismissed.jsonl`) are never pruned, and the empty-shared early return means a transient empty listing cannot wipe a read-only copy.
 
 ### Synthesize (admin)
 
@@ -462,7 +462,7 @@ Triggered weekly or on admin demand. Per Decision 4, applies rules 1-5:
 - **Rule 1** — Union new_facts; exact-string dedup
 - **Rule 2** — Union/subtract links per spec (Decision 2 filter enforces same-domain only)
 - **Rule 3** — Jaccard heuristic flags near-duplicate facts; targeted LLM resolves each
-- **Rule 4** — Provenance section auto-appended with shortened member UUIDs (always, on every collective page, with no flag involved — the `attribute_by_name` opt-in gates the *contribution payload*, never a wiki page; see Decision 6a)
+- **Rule 4** — Provenance section auto-appended with shortened member UUIDs (always, on every shared page, with no flag involved — the `attribute_by_name` opt-in gates the *contribution payload*, never a wiki page; see Decision 6a)
 - **Rule 5** — Collective `index.md` rebuilt
 
 *A Pull does not write a read-only copy's `index.md`* — a `shared-*` read-only copy's own `index.md` stays the creation stub (a Pull writes only the three page folders). Because of that, Health's **Index gaps** check (v3.83.0) is skipped on read-only read-only copies, and `get_index` with `view: "pages"` is the way to list a read-only copy's pages completely.
@@ -478,7 +478,7 @@ Runs locally on admin's computer. Collective storage just receives the written p
 Per Decision 6b:
 1. Delete all `contributions/<fellow_id>/*.json`
 2. Delete `digests/<fellow_id>/latest.json`
-3. Scan all collective pages; delete any whose Provenance section references the revoked fellow
+3. Scan all shared pages; delete any whose Provenance section references the revoked fellow
 4. Reset `meta/state/last-synthesis.json` to the full v3.0.3 zero-state (`watermark: null`, `processed_ids: []`)
 5. Re-run combine from scratch (rebuilds remaining pages, leaves zero-contributor pages deleted). v3.0.6: the rebuild receives the reset state **directly** (`stateOverride`) instead of re-reading the meta it just wrote — the Phase-5 live revoke E2E caught GitHub's read-after-write lag serving the STALE pre-reset state, which made the rebuild dedup every surviving contribution and "successfully" rebuild nothing.
 6. Append entry to `state/revocations.jsonl` (UUID + timestamp + sha256-hashed admin code + counts; NO PII)

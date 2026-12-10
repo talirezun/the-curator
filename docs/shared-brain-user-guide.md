@@ -276,7 +276,7 @@ The panel is headed **"Name your Shared Brain and its repository"**. Fill in the
 
 - **Repository (owner/name)**: paste `<owner>/<name>` from Step A — or simply paste the repository's GitHub link (`https://github.com/<owner>/<name>`, with or without `.git` or a trailing `/`; *v4.5.1*): the wizard keeps the `owner/name` part and shows it in the field.
 - **Brain name**: a friendly label your members will see (e.g. "Spring 2026 ML Group"). NOT a URL or slug — humans-only. One line, at most 200 characters (v4.1.2: a longer or multi-line name is refused here, so no member gets an invite that fails at their last step).
-- **Folder inside the repo**: filled in from the brain name, and you can change it. Where collective pages live in the repo (`collective/<folder>/wiki/`). Each member's computer sees this domain as `shared-<folder>/`. Override only if you want a specific slug.
+- **Folder inside the repo**: filled in from the brain name, and you can change it. Where shared pages live in the repo (`collective/<folder>/wiki/`). Each member's computer sees this domain as `shared-<folder>/`. Override only if you want a specific slug.
 - **Branch**: a branch is one line of history inside the repository. A new repository has one, called `main` — keep that unless your group agreed otherwise.
 - **Data handling terms**: pick `contributor_retains` (educational/cohort default) or `organisational` (enterprise IP transfer). **Cannot be changed after invites go out** — re-issuing would require everyone to re-consent.
 
@@ -574,7 +574,7 @@ brain's push, pull, combine, revoke or token replace is still running. Wait for 
 - Fixed in v3.0.2 — failures (e.g. GitHub write errors) now show as errors with the real message, and successful operations show the real summary ("Pushed 7 pages. 3 will retry next time.").
 
 **Pull pulls 0 pages but the shared wiki has content**
-- The admin hasn't run combine since contributions arrived. Get updates only fetches the synthesised collective pages, not raw contribution payloads. Ask the admin to press Combine. The page says so: an admin's sentence at the top reads *"You have not combined yet…"*; for a member, the **Get the group’s updates** step under **Next steps** reads *"The shared wiki was empty when you pulled. Get updates again after the admin has pressed Combine."*; Pro's **Combine** figure reads *never*.
+- The admin hasn't run combine since contributions arrived. Get updates only fetches the synthesised shared pages, not raw contribution payloads. Ask the admin to press Combine. The page says so: an admin's sentence at the top reads *"You have not combined yet…"*; for a member, the **Get the group’s updates** step under **Next steps** reads *"The shared wiki was empty when you pulled. Get updates again after the admin has pressed Combine."*; Pro's **Combine** figure reads *never*.
 
 **`shared-<slug>` domain appears in my domain list but I can't compile to it from Claude**
 - That's by design — the read-only copy is read-only. Direct writes wouldn't propagate. Use the MCP write tools on your personal opted-in domain instead, then Push.
@@ -631,7 +631,7 @@ These terms appear in the wizard, in the docs, and in audit logs. Confusing two 
 
 | Term | Definition | ⚠️ Don't confuse it with… |
 |------|-----------|---------------------------|
-| **Shared Brain** | A collective Curator wiki shared with a group, team, or research group. Each member's personal Curator stays private; only opted-in domains push to a shared private GitHub repo | Backup, which backs up YOUR full wiki to YOUR own private repo |
+| **Shared Brain** | A shared Curator wiki shared with a group, team, or research group. Each member's personal Curator stays private; only opted-in domains push to a shared private GitHub repo | Backup, which backs up YOUR full wiki to YOUR own private repo |
 | **Member** | Anyone in the group who joins and pushes contributions. There are N members per group | The Admin (just one per group) |
 | **Admin** | The one person who creates the GitHub repo, generates the invite code, invites collaborators, and runs combine | A member — though the admin is also a member with their own data |
 | **Invite code** (`sbi_…`) | **Metadata-only** label that tells the wizard which repo to connect to. Contains NO credentials. Safe to share with the whole group via Slack or email | A PAT — they are completely different things |
@@ -640,10 +640,10 @@ These terms appear in the wizard, in the docs, and in audit logs. Confusing two 
 | **Read-only copy domain** (`shared-<slug>/`) | The local read-only copy of the synthesised shared wiki, pulled to every member's computer | An opted-in domain. The Curator app, MCP write tools, and Health fixes refuse direct writes to read-only copy domains by design |
 | **Delta summary** | The LLM-pre-processed payload that gets pushed to shared storage — `{new_facts, removed_links, …}` for each changed page. Not a raw markdown file | The wiki page itself — a Delta is the structured *change*, not the page |
 | **Combine** | The admin-triggered process that merges all contributions into the shared wiki, applies the merge rules (union facts, resolve contradictions, attribute provenance, rebuild index) | Push (which sends contributions) or Pull (which fetches synthesised pages) |
-| **Provenance** | The auto-appended section on every collective page listing member UUIDs (or names, where the admin enabled that) | Authorship of a personal opted-in page — that stays purely on the member's computer |
+| **Provenance** | The auto-appended section on every shared page listing member UUIDs (or names, where the admin enabled that) | Authorship of a personal opted-in page — that stays purely on the member's computer |
 | **Conflict marker** | The block combine inserts when two members disagree and the LLM can't unify their facts | A Health broken-link issue. Conflict markers are specific to Shared Brain combine |
 | **Data handling terms** | The admin's IP-mode choice at brain setup: `contributor_retains` (default; educational/cohort) or `organisational` (enterprise IP transfer). **Locked once invites go out** | Privacy controls. This is specifically about *copyright in contributed content*, not about who sees what |
-| **Revocation** (GDPR Article 17) | Admin-triggered operation that permanently deletes a member's submissions, removes their facts from collective pages, and appends an audit log entry. Irreversible | Removing a member as a GitHub collaborator (which stops future pushes but doesn't erase past contributions) |
+| **Revocation** (GDPR Article 17) | Admin-triggered operation that permanently deletes a member's submissions, removes their facts from shared pages, and appends an audit log entry. Irreversible | Removing a member as a GitHub collaborator (which stops future pushes but doesn't erase past contributions) |
 
 > The Curator's own core vocabulary — Atomic Decomposition, Entities / Concepts / Summaries,
 > Network Compounding — is in [Domains § 6](domains.md#6-terminology).

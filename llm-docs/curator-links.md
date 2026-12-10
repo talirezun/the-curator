@@ -45,7 +45,7 @@ Each row links straight to that section.
 | 3. Installation | Every install route, including manual | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#3-installation |
 | 3b. The Mac app and the browser install | Choosing between the two shapes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#3b-the-mac-app-and-the-browser-install |
 | 4. Get your API key (Gemini, Claude or OpenRouter) | Obtaining and pasting a key | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter |
-| 5. First run — the Setup panel | What the first launch shows | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5-first-run--the-getting-started-panel |
+| 5. First run — the Setup panel | What the first launch shows | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#5-first-run--the-setup-panel |
 | 6. Starting and quitting | Launching, closing, restarting the app | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6-starting-and-quitting |
 | 6b. The menu bar icon (Mac app) | The optional macOS menu bar readout | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#6b-the-menu-bar-icon-mac-app |
 | 7. Finding your way around | The left rail and screens | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#7-finding-your-way-around |

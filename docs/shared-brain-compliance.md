@@ -56,7 +56,7 @@ The table below covers everything that DOES leave a member's computer and ends u
 > The **synthesised wiki pages** are a different matter and the pseudonymity claim there does
 > hold, for opted-in and opted-out members alike: `## Provenance` sections and conflict
 > markers carry only the first 8 hex characters of the fellow UUID. The display name is never
-> rendered onto a collective page.
+> rendered onto a shared page.
 
 ### 1a — Withdrawing name-attribution consent (Article 7(3)) — current limitation
 
@@ -116,9 +116,9 @@ When `POST /api/sharedbrain/:connection_id/revoke` runs with valid credentials a
 
 1. **Deletes the member's submission payloads** — it lists `contributions/<fellow_id>/` and deletes each file in turn. A per-file failure does **not** stop the run (the remaining payloads are still erased) but since **v3.6.2** it is recorded in `contributions_failed` and forces `erasure_complete: false`.
 2. **Deletes the member's digest** — `digests/<fellow_id>/latest.json` (the per-fellow combine input cache, which would hold their facts) is removed. A failure is recorded in `digest_failed` and is likewise an erasure failure. **On a real deployment today this step is a defensive no-op**: nothing in the shipped code ever *writes* a digest (`storeDigest` has no callers outside the storage adapters), so the file does not exist, the delete reports "nothing to remove", and `digest_failed` stays `null`. The step and its erasure-failure classification are in place for when digests are wired up — see the Deferred table in [`docs/shared-brain.md`](shared-brain.md).
-3. **Scans and rebuilds every affected collective page** — every page that referenced the revoked fellow in its Provenance section is deleted (matched on the 8-character short fellow-ID, which is what Provenance actually writes; a full UUID is matched too), then regenerated from the remaining members' contributions only. Their facts no longer appear in the unified content. Pages with no remaining members stay deleted. Per-page failures are recorded in `pages_failed`. **If the page listing itself cannot be read the run ABORTS** without rebuilding — not knowing *what* to erase is an unattempted erasure, not a partial one.
+3. **Scans and rebuilds every affected shared page** — every page that referenced the revoked fellow in its Provenance section is deleted (matched on the 8-character short fellow-ID, which is what Provenance actually writes; a full UUID is matched too), then regenerated from the remaining members' contributions only. Their facts no longer appear in the unified content. Pages with no remaining members stay deleted. Per-page failures are recorded in `pages_failed`. **If the page listing itself cannot be read the run ABORTS** without rebuilding — not knowing *what* to erase is an unattempted erasure, not a partial one.
 4. **Updates the combine state** — `meta/state/last-synthesis.json` is rebuilt to reflect the post-revocation state.
-5. **Appends an audit entry** — `state/revocations.jsonl` gains one line: `{"revoked_at": "<ISO>", "fellow_id": "<uuid>", "by_admin_token_hash": "sha256:<salt>:<digest>", "contributions_deleted": N, "pages_deleted": M, "pages_rebuilt": R, "rebuild_ok": true|false, "erasure_complete": true|false, "contributions_failed": N, "pages_failed": N, "digest_failed": true|false, "pages_rebuild_failed": N, "state_reset_failed": true|false, "revocation_id": "<uuid>"}`. Failures are recorded as **counts and booleans only** — the audit log still contains no real names and no contribution content, and deliberately no provider error text either. **`by_admin_token_hash` is SALTED per record since v3.43.0** (`sha256:<16-byte salt>:<sha256(salt + ":" + token)>`). This file sits in the shared repo and every member can read it, and until v3.43.0 it held a bare unsalted digest — an offline verification oracle against a token the schema permits to be any 16-character string, i.e. a hand-set `cohort-admin-2026` was recoverable by anyone in the group. An admin holding the token can still verify any record by recomputing the digest with that record's own salt; what is gone is precomputation, and — deliberately — the ability to tell from the log alone that two revocations were performed by the same admin. Admins can review revocation history — including attempts that *recorded* failures — without exposing PII. **Note the limit, because it matters for an audit trail:** this line is written near the end of the run, so it exists only for revocations that got that far. A run that aborts earlier writes **no** audit line at all — that covers an unreadable collective-page listing (step 3), and a failure to initialise storage, to write the in-progress marker, or to list the member's submissions. Those attempts leave `state/revocations.jsonl` looking as if they never happened; record them yourself from the API response.
+5. **Appends an audit entry** — `state/revocations.jsonl` gains one line: `{"revoked_at": "<ISO>", "fellow_id": "<uuid>", "by_admin_token_hash": "sha256:<salt>:<digest>", "contributions_deleted": N, "pages_deleted": M, "pages_rebuilt": R, "rebuild_ok": true|false, "erasure_complete": true|false, "contributions_failed": N, "pages_failed": N, "digest_failed": true|false, "pages_rebuild_failed": N, "state_reset_failed": true|false, "revocation_id": "<uuid>"}`. Failures are recorded as **counts and booleans only** — the audit log still contains no real names and no contribution content, and deliberately no provider error text either. **`by_admin_token_hash` is SALTED per record since v3.43.0** (`sha256:<16-byte salt>:<sha256(salt + ":" + token)>`). This file sits in the shared repo and every member can read it, and until v3.43.0 it held a bare unsalted digest — an offline verification oracle against a token the schema permits to be any 16-character string, i.e. a hand-set `cohort-admin-2026` was recoverable by anyone in the group. An admin holding the token can still verify any record by recomputing the digest with that record's own salt; what is gone is precomputation, and — deliberately — the ability to tell from the log alone that two revocations were performed by the same admin. Admins can review revocation history — including attempts that *recorded* failures — without exposing PII. **Note the limit, because it matters for an audit trail:** this line is written near the end of the run, so it exists only for revocations that got that far. A run that aborts earlier writes **no** audit line at all — that covers an unreadable shared-page listing (step 3), and a failure to initialise storage, to write the in-progress marker, or to list the member's submissions. Those attempts leave `state/revocations.jsonl` looking as if they never happened; record them yourself from the API response.
 
 > ### ⚠️ Read `erasure_complete` before certifying an erasure
 >
@@ -140,16 +140,16 @@ When `POST /api/sharedbrain/:connection_id/revoke` runs with valid credentials a
 >   - **"Erasure completed (…), but the revocation did NOT finish cleanly"** — the erasure itself
 >     succeeded (`erasure_complete: true`) and a *later* step failed: the rebuild, some rebuilt
 >     pages, the audit write, the watermark reset, or clearing the marker. The data subject's
->     request has been honoured; the collective and/or your audit trail still need the re-run.
+>     request has been honoured; the shared wiki and/or your audit trail still need the re-run.
 >
 >   The words *"Revocation complete"* are produced only when nothing at all failed.
 > - **When the erasure itself is incomplete the revocation-in-progress marker is not cleared**, so
 >   ordinary combine refuses for every member in the group until a clean re-run. A partial
 >   erasure cannot be quietly walked away from. The marker is held only by things that leave the
->   collective mid-erasure: a surviving contribution, digest or page; a failed rebuild; pages the
+>   shared mid-erasure: a surviving contribution, digest or page; a failed rebuild; pages the
 >   rebuild could not write; or the case where the clear itself failed to write. A failed
 >   **audit** write and a failed **watermark** reset are reported as problems and set `ok: false`
->   but do **not** hold the marker — neither says anything about whether the collective is
+>   but do **not** hold the marker — neither says anything about whether the shared wiki is
 >   half-erased, and taking a whole group offline for a bookkeeping failure was judged the worse
 >   outcome. **So do not infer the marker from the fact that something failed — read the result.**
 >   `marker_active` answers "is group combine blocked right now?" directly; `marker_cleared`
@@ -169,13 +169,13 @@ When `POST /api/sharedbrain/:connection_id/revoke` runs with valid credentials a
 >    `contributions/<fellow_id>/` and `digests/<fellow_id>/` should both be gone. **Record it** —
 >    a self-report is a strong signal, but the repository state is the evidence.
 > 3. `rebuild_ok: false` (or `pages_rebuild_failed > 0`) means the erasure happened but the
->    collective was not fully rebuilt. The data subject's request is honoured; the collective
+>    shared was not fully rebuilt. The data subject's request is honoured; the shared wiki
 >    still needs the re-run.
 
 ### 2c — What revocation does NOT remove
 
 - **Git history.** GitHub retains commit history. Old commits still contain the revoked member's data. The admin can prune git history via `git filter-repo` if absolute erasure is required — see §2d.
-- **Local copies on other members' computers.** Each member's Curator pulls a local read-only copy of the shared brain. Those local read-only copies are NOT automatically purged on revoke. Members with stale read-only copies will see the revoked content until they next pull. Since v3.0.3, Pull is a true read-only copy operation: pages are written with `{ replace: true }` (no union-merge), so facts removed from a surviving page genuinely disappear locally, and pages deleted from the collective are pruned from the read-only copy. Members must be on v3.0.3+ for erasure to propagate at all. **One caveat that matters for erasure: the prune step only runs when the pull processed *every* remote page.** If any page is skipped (a read error, an unwritable path), the cleanup is deliberately skipped rather than risk deleting live content, and the pull reports *"N page(s) could not be processed this pull — skipping stale-page cleanup to be safe."* A member who sees that warning still holds the deleted pages and should pull again until it is gone.
+- **Local copies on other members' computers.** Each member's Curator pulls a local read-only copy of the shared brain. Those local read-only copies are NOT automatically purged on revoke. Members with stale read-only copies will see the revoked content until they next pull. Since v3.0.3, Pull is a true read-only copy operation: pages are written with `{ replace: true }` (no union-merge), so facts removed from a surviving page genuinely disappear locally, and pages deleted from the shared wiki are pruned from the read-only copy. Members must be on v3.0.3+ for erasure to propagate at all. **One caveat that matters for erasure: the prune step only runs when the pull processed *every* remote page.** If any page is skipped (a read error, an unwritable path), the cleanup is deliberately skipped rather than risk deleting live content, and the pull reports *"N page(s) could not be processed this pull — skipping stale-page cleanup to be safe."* A member who sees that warning still holds the deleted pages and should pull again until it is gone.
 - **Backups.** If your group takes external backups of the shared repo (e.g. a CI read-only copy to another git host), revocation does not propagate to those backups. The admin must manually purge backups if absolute erasure is required.
 
 ### 2d — Absolute erasure procedure (for high-compliance scenarios)
@@ -206,7 +206,7 @@ Shared Brain supports two `data_handling_terms` modes, set by the admin at brain
 
 > By clicking Save & Connect you agree:
 > - Only pages from the domains you selected will be pushed to the Shared Brain.
-> - **You retain copyright in your original content.** The group owns the synthesised collective output.
+> - **You retain copyright in your original content.** The group owns the synthesised shared output.
 > - You can disconnect anytime — your local wiki is unaffected.
 > - Your access token is stored locally on this computer only. We never transmit it except to
 >   GitHub on your behalf.
@@ -214,8 +214,8 @@ Shared Brain supports two `data_handling_terms` modes, set by the admin at brain
 **What this means in practice:**
 
 - Each member keeps copyright in the wiki pages they originally authored. They can use those pages elsewhere, publish them, re-share them.
-- The synthesised collective output (the result of merging multiple members' facts into unified pages) is owned by the cohort/organisation.
-- Revocation removes a member's facts from the collective; they keep their local content unchanged.
+- The synthesised shared output (the result of merging multiple members' facts into unified pages) is owned by the cohort/organisation.
+- Revocation removes a member's facts from the shared wiki; they keep their local content unchanged.
 
 ### 3b — `organisational` (IP transfer)
 

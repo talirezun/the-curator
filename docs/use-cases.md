@@ -226,9 +226,9 @@ A 50-person SaaS company has hundreds of internal Notion pages, Confluence wikis
 
 Engineers opt one `engineering-knowledge` domain into the brain. They add their architectural decision records, post-mortems, internal RFCs, customer support escalations. The synthesised shared wiki becomes the engineering team's reasoning layer — *why* did we choose Postgres, *what* did we learn from the 2025-Q3 outage, *which* customer requests recur in support.
 
-New engineers query Claude: *"Why did we pick PostgreSQL over MongoDB for the auth service?"* Claude reads the collective via MCP, returns the answer with a citation to a 2023 ADR. Onboarding time drops from weeks to days.
+New engineers query Claude: *"Why did we pick PostgreSQL over MongoDB for the auth service?"* Claude reads the shared wiki via MCP, returns the answer with a citation to a 2023 ADR. Onboarding time drops from weeks to days.
 
-**Why Shared Brain wins here**: replaces stale wikis with a compounding, queryable knowledge graph. Per-engineer attribution makes it traceable. The `shared-engineering/` read-only copy is read-only for direct edits — engineers can't accidentally overwrite the collective; changes always originate in their personal opted-in domain and propagate via Push.
+**Why Shared Brain wins here**: replaces stale wikis with a compounding, queryable knowledge graph. Per-engineer attribution makes it traceable. The `shared-engineering/` read-only copy is read-only for direct edits — engineers can't accidentally overwrite the shared wiki; changes always originate in their personal opted-in domain and propagate via Push.
 
 ## M. Cross-functional Product Teams
 
@@ -243,12 +243,12 @@ They set up a Shared Brain. Each role opts in one focused domain (`product-resea
 All group & team cases share these properties:
 
 1. **Multiple knowledge workers** producing knowledge in parallel, each with their own focus
-2. **Common interest** that benefits from a shared collective view (a domain, a project, a research area)
+2. **Common interest** that benefits from a shared shared view (a domain, a project, a research area)
 3. **Asymmetric contribution** — most members only need to push what they're reading; one designated admin runs combine periodically
 4. **Privacy boundary** — members keep their other work private; only the explicitly opted-in domain participates
-5. **LLM-mediated quality** — combine isn't just file merge; it resolves contradictions, unifies formulations, attributes provenance, rebuilds the collective index
+5. **LLM-mediated quality** — combine isn't just file merge; it resolves contradictions, unifies formulations, attributes provenance, rebuilds the shared wiki index
 
-If you're a solo user, Backup handles your single-machine-to-single-machine back up. If you're a group, Shared Brain handles many-to-collective. The two features compose: many users can each run Backup (for their own personal brain backup) AND contribute one opted-in domain to a Shared Brain.
+If you're a solo user, Backup handles your single-machine-to-single-machine back up. If you're a group, Shared Brain handles many-to-shared. The two features compose: many users can each run Backup (for their own personal brain backup) AND contribute one opted-in domain to a Shared Brain.
 
 ---
 

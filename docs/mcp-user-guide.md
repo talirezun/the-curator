@@ -944,5 +944,5 @@ A dot still buys nothing towards a path: `..` anywhere, a leading dot (so a dotf
 ## What it is *not*
 
 - Not a cloud service. Not hosted. Not shared.
-- Not multi-user. My Curator = *my* Curator. The collective version did ship — that is **Shared Brain** (v3.0.0-beta.1), described in [shared-brain.md](shared-brain.md) and above under *Write tools on Shared Brain read-only copies*. It is still not hosted: a group shares a private GitHub repo you control, and this bridge stays a local process reading your own disk. A hosted service with managed API keys remains a separate thing that does not exist.
+- Not multi-user. My Curator = *my* Curator. The shared wiki version did ship — that is **Shared Brain** (v3.0.0-beta.1), described in [shared-brain.md](shared-brain.md) and above under *Write tools on Shared Brain read-only copies*. It is still not hosted: a group shares a private GitHub repo you control, and this bridge stays a local process reading your own disk. A hosted service with managed API keys remains a separate thing that does not exist.
 - Not a replacement for the built-in Ask view, Obsidian graph view, or the add-a-source pipeline. It's an *additional* access path: Obsidian gives you spatial exploration, Ask gives you a quick Q&A, and My Curator gives you frontier-model research.

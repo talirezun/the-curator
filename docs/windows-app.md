@@ -10,7 +10,7 @@
 3. **Click Next, wait a moment, then click Finish.** The Curator opens in its own window.
 
 That is the whole install: no administrator rights, no folder to choose, nothing else to download.
-The app's [Getting started panel](user-guide.md#5-first-run--the-getting-started-panel) then helps
+The app's [Setup panel](user-guide.md#5-first-run--the-setup-panel) then helps
 you add a key from an AI company. From then on **the app updates itself** ([§ Updating](#updating)).
 
 *The download link always gives you the newest version. It works from version 4.1.0 on; every
@@ -59,7 +59,7 @@ or [let your coding agent do it](user-guide.md#20-install-with-a-coding-agent).
 | **Installing** | Wait. There is no folder to choose and no administrator prompt. |
 | **Finish** | Leave **Run The Curator** ticked and click **Finish**. The app opens. |
 
-The app's own [Getting started panel](user-guide.md#5-first-run--the-getting-started-panel) takes over from there.
+The app's own [Setup panel](user-guide.md#5-first-run--the-setup-panel) takes over from there.
 
 You get a **The Curator** shortcut on the Desktop and in the Start menu, and the app is listed in
 **Settings → Apps → Installed apps** (Windows 10: **Apps & features**) as **The Curator**.

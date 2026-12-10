@@ -459,22 +459,22 @@ laptop reaches the desktop this way.
 **What it is.** A group, team or research group builds one wiki together without merging
 personal data. Each member keeps a private Curator and opts **one domain** into the
 shared brain. Contributions are synthesised by a model into a shared wiki in a shared
-private GitHub repository, and that collective comes back to every member as a **separate,
+private GitHub repository, and that shared comes back to every member as a **separate,
 read-only copy domain** on their own computer.
 
 | Property | How it works |
 |---|---|
 | **What leaves your computer** | Only pages from the domains you explicitly ticked — and not as raw files. They leave as **change summaries produced by a model running locally on your own computer**, on the key you already had. |
 | **What never leaves** | Every domain you did not opt in; your conversation history; your access token; and, by default, your name. |
-| **What comes back** | A read-only copy domain, readable from the app, from Ask, from Obsidian and over MCP. Members cannot edit the collective directly — a direct write would neither reach anyone else nor survive the next pull. Changes always originate in your own opted-in domain. |
+| **What comes back** | A read-only copy domain, readable from the app, from Ask, from Obsidian and over MCP. Members cannot edit the shared wiki directly — a direct write would neither reach anyone else nor survive the next pull. Changes always originate in your own opted-in domain. |
 | **Roles** | Exactly one **admin** per brain (who is also a member) and N **members**. The member path is the one almost everyone takes. |
 | **Identity and access** | Two primitives, and confusing them is the commonest setup mistake. An **invite code** carries metadata only — it is a label, safe to send over any channel, and grants nothing. Each member's **own GitHub access token** is their identity and the actual authentication. Access is gated by repository collaborator status, which is also what makes paid access workable with no code. A third credential, shown once, authorises revocation. |
 | **Making that token, which is the step that stops cohorts** | A **fine-grained** GitHub token when the group's repository belongs to an organization you are a member of (or to you), a **classic** token with the `repo` scope when you were added as a collaborator on someone's personal repository, or as an outside collaborator on an organization's repository — the step shows both cases and both GitHub links, and says plainly that a classic token reaches every private repository you can (v4.5.1; this follows GitHub's documented limits on fine-grained tokens and was not tested live). For the fine-grained case the setup step names the two fields people get wrong. The **resource owner** must be the account or organisation that owns the group's repository — the wizard prints that owner's name, taken from the invite, because GitHub defaults the field to your personal account and the repository then simply does not appear in the next picker, with no error, looking exactly like a collaborator invitation that never arrived. And **expiry** is stated in plain words: GitHub's default is 30 days, on that day pushes stop with no notice from GitHub and none inside the app, so pick the longest expiry allowed and put the date in a calendar. A **Check token** button beside the field asks for the verdict on demand, and a connection card carries **Check now** for the same question later — the card never holds the token itself. |
 | **Rotating the revocation credential** | Requires the current one. There is no route that will issue you a fresh admin credential because you lost it: nothing on a member's computer distinguishes an admin from a member, so a route that provisioned one on request would hand any member the power to erase the group. An admin without it cannot get a new one for that connection (v4.1.2): an admin code is made only when a brain is created, and who can change the repository is decided on GitHub, in its collaborator settings, either way. |
 | **Why per-person tokens** | One shared token would make every contribution look like the admin's, would make revoking one person mean revoking everyone, and would put the whole brain behind a single leak. |
-| **Combine** | Not a file merge. A model resolves conflicting formulations between members, drops broken cross-person links, enriches sparse pages, attributes provenance and rebuilds the collective index. The admin runs it periodically. |
+| **Combine** | Not a file merge. A model resolves conflicting formulations between members, drops broken cross-person links, enriches sparse pages, attributes provenance and rebuilds the shared wiki index. The admin runs it periodically. |
 | **Attribution** | Collective pages **always** show a shortened pseudonymous identifier and **never a name**, with no setting involved. Putting your display name on your *contribution records* is a separate checkbox that is **off by default** — and it is forward-looking in both directions, so ticking it later does not retroactively name old pushes and unticking it does not remove names already published. |
-| **Erasure** | GDPR Article 17 revocation is built in and admin-only: it deletes a person's submissions, deletes collective pages whose provenance references them, rebuilds the collective from what remains, and writes an audit entry carrying no personal data. It is irreversible, and it is the only route to removing an already-published name. |
+| **Erasure** | GDPR Article 17 revocation is built in and admin-only: it deletes a person's submissions, deletes shared pages whose provenance references them, rebuilds the shared wiki from what remains, and writes an audit entry carrying no personal data. It is irreversible, and it is the only route to removing an already-published name. |
 | **IP modes** | Two, chosen at setup and encoded into the invite code so each member's consent screen matches: members retain their rights (the default, for cohorts and research groups), or the organisation takes assignment (for employment contexts). Locked once invites go out, because people consented to the mode at join time. |
 
 **Reach for it when** several people are reading in the same area and the reading is currently
@@ -484,11 +484,11 @@ scattered across their laptops.
 isolated installs — an admin and a member, each with its own folder and its own key — ran the
 whole flow against a throwaway private repository: the setup wizard, an invite, joining with a
 personal access token, pushes with cost confirms, a combine that turned **2 contributions into
-16 collective pages in 61 seconds**, read-only read-only copies pulled on both sides carrying a short
+16 shared pages in 61 seconds**, read-only read-only copies pulled on both sides carrying a short
 pseudonymous identifier and no name, and a typed erasure that removed every page and fact the
 member had contributed, visible on the member's next pull. Seventeen steps passed for under five
 cents. The eighteenth was a deliberate escalation attempt and **it succeeded**: the member
-minted a revocation credential and deleted the collective. That is the defect the rotation rule
+minted a revocation credential and deleted the shared wiki. That is the defect the rotation rule
 above closes, and it is recorded here rather than summarised away, because it is the strongest
 evidence there is for the difference between *tested* and *driven by a person*.
 
@@ -497,7 +497,7 @@ remaining gate to general availability — a structured pilot with a real group 
 started. Named limits: **there is no EU-resident deployment** — the shipped storage backend can
 reach only one API host, so every working shared brain stores its data in the United States,
 and the intended answer is a second backend that has not shipped. Deleting a page in your own
-domain does **not** remove it from the collective. Contributions accumulate; pruning is
+domain does **not** remove it from the shared wiki. Contributions accumulate; pruning is
 deferred. And **the "read-only member" tier is a flag the member's own copy of the app declares
 about itself**, not a permission GitHub enforces — it is what makes a free or lower tier easy to
 run, and it is an honour system, so it must never be described as an access control.
@@ -1274,15 +1274,15 @@ group's Shared Brain. Their other domains never leave their computer. Through th
 student adds what they read into that one domain and pushes. The professor, as admin, runs
 combine periodically: a model merges the contributions into a shared wiki, resolving
 contradictions between students' readings, unifying vocabulary and attributing provenance.
-Every student pulls, and the collective arrives on their computer as a **separate read-only
+Every student pulls, and the shared wiki arrives on their computer as a **separate read-only
 read-only copy domain** — which they can browse in Obsidian, Ask with in the app, or query with a
 frontier model over MCP.
 
 By the end of the semester the group has a wiki no single student could have built. A student
-who leaves the course can have their contributions erased and the collective rebuilt without
+who leaves the course can have their contributions erased and the shared wiki rebuilt without
 them.
 
-**What the product gave them:** collective compounding with an explicit, per-domain privacy
+**What the product gave them:** shared compounding with an explicit, per-domain privacy
 boundary — and an erasure path that actually erases.
 
 ### S6 — Someone moving between model providers
@@ -1331,7 +1331,7 @@ durable reference.
 | **A review, and its correctness half** | `v3.40.0` | Seven read-only audits folded into one report, then the defects that could lose or mislead: a cross-process lock that never excluded anything, a bridge cache that could not invalidate, and a save response that raised a false alarm about lost content. |
 | **The old interface retired** | `v3.41.0` | The pre-redesign shell was deleted thirty releases after "two to three", and taking it out found that 29 test guards had been certifying a page nobody was served. |
 | **The widget redesigned from a photograph** | `v3.42.0` | Rows led by the work-stream, a drained-clock recency mark, a timeline pulse, a submenu per row — plus a face for the updater, and the discovery that a quarter of the model picker was ids that answer 404. |
-| **Shared Brain driven end to end** | `v3.43.0` | The first human-shaped run of the collective layer, in which a member erased the admin in two clicks — and the data-loss paths no fixture could see. |
+| **Shared Brain driven end to end** | `v3.43.0` | The first human-shaped run of the shared wiki layer, in which a member erased the admin in two clicks — and the data-loss paths no fixture could see. |
 | **The Mac look** | `v3.44.0` | Phase 1 of the native design pass: gloss, materials, a real switch, and four contrast defects that only rendering the thing could find. |
 | **The provider page as a page** | `v3.45.0` | Four numbered steps a first-time user can read top to bottom, context floors derived from what the app actually needs rather than from parity, and the end of a key save silently moving your bill. |
 | **Projects inside a domain** | `v3.48.0` | The memory layer gained the level it was missing: a domain is knowledge, a project is a thing you build, and one domain holds many. Resolution by name with ambiguity returned rather than guessed, `scope: "latest"`, a repo marker file, and a brief the app can edit and an agent can write when asked. |
@@ -1416,7 +1416,7 @@ only from facts already on the row. And the word *verified* is never used about 
 nine clean runs are still consistent with a meaningful failure rate.
 
 **A conversation inside a read-only Shared Brain read-only copy is not saved.**
-You can ask a collective read-only copy questions — that is much of what a read-only copy is for — but the thread
+You can ask a shared read-only copy questions — that is much of what a read-only copy is for — but the thread
 lives only in memory for as long as the app is running, and the answer says so. Persisting it
 would write into a folder the next pull overwrites, and refusing to answer at all would remove
 the capability the read-only copy exists for.
@@ -1466,7 +1466,7 @@ a file you drop into it.
 **Shared Brain has no EU-resident deployment, and deleting does not propagate upward.**
 Every working shared brain today stores its data in the United States, because the shipped
 backend can reach only one API host; the intended answer is a second backend that has not
-shipped. And deleting a page in your own domain does not remove it from the collective — that
+shipped. And deleting a page in your own domain does not remove it from the shared wiki — that
 is what the erasure operation is for.
 
 **It does not run local models, and it does not support every provider.**
@@ -1502,7 +1502,7 @@ seen working end to end" as different claims wherever the docs distinguish them.
 | Connecting an agent | [mcp-user-guide.md](mcp-user-guide.md) |
 | Domains, the schema and the siloing model | [domains.md](domains.md) |
 | Backup setup and troubleshooting | [sync.md](sync.md) · [sync-via-coding-agent.md](sync-via-coding-agent.md) |
-| The collective layer | [shared-brain-user-guide.md](shared-brain-user-guide.md) · [shared-brain.md](shared-brain.md) · [shared-brain-admin.md](shared-brain-admin.md) · [shared-brain-compliance.md](shared-brain-compliance.md) · [shared-brain-monetization.md](shared-brain-monetization.md) |
+| The shared wiki layer | [shared-brain-user-guide.md](shared-brain-user-guide.md) · [shared-brain.md](shared-brain.md) · [shared-brain-admin.md](shared-brain-admin.md) · [shared-brain-compliance.md](shared-brain-compliance.md) · [shared-brain-monetization.md](shared-brain-monetization.md) |
 | Wiki maintenance | [ai-health.md](ai-health.md) |
 | The Mac app and the menu bar icon | [mac-app.md](mac-app.md) · [user-guide.md § 6b](user-guide.md#6b-the-menu-bar-icon-mac-app) |
 | Provider and model policy | [model-lifecycle.md](model-lifecycle.md) |
@@ -1763,11 +1763,11 @@ for your project, to paste into `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` or your Cu
   <em>Layer 3, on disk: which project, which handoff, which tool on which computer, and how long ago an agent last wrote it down — here two tools, Claude Code and Antigravity, working one project.</em>
 </p>
 
-### Shared Brain — collective wikis (opt-in)
+### Shared Brain — shared wikis (opt-in)
 
 A group, team or research group builds one wiki together without merging personal data. Each
 member keeps a private Curator; only opted-in domains push LLM-synthesised summaries to a
-shared private GitHub repo, and the synthesised collective comes back as a separate read-only
+shared private GitHub repo, and the synthesised shared comes back as a separate read-only
 read-only copy domain on every computer. Two-primitive security model (invite code = metadata only,
 Personal Access Token = per-contributor identity), GDPR Article 17 erasure built in, and two IP
 modes for cohorts vs. enterprises. It can also be **sold** — experts, educators and consultancies

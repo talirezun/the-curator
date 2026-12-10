@@ -168,18 +168,18 @@ per item records what failed instead of only logging it server-side.
 | `erasure_complete` | `true` only when every contribution, the digest, and every provenance-tainted page were actually removed. **This is the field to read before telling a data subject their data is gone.** |
 | `contributions_failed` | `[{submission_id, error}]` — payload files still in shared storage. |
 | `digest_failed` | `{error}` — the fellow's combine cache (which *would* hold their facts) is still there. In practice this stays `null`: nothing in the shipped code writes a digest, so the file does not exist and the delete is a no-op. The step is defensive, for when digests are wired up. |
-| `pages_failed` | `[{path, error}]` — collective pages that could not be read or deleted, so they may still carry this member's content. |
-| `pages_rebuild_failed` | Pages the rebuild could not write. Erasure is fine; the collective is incomplete. |
+| `pages_failed` | `[{path, error}]` — shared pages that could not be read or deleted, so they may still carry this member's content. |
+| `pages_rebuild_failed` | Pages the rebuild could not write. Erasure is fine; the shared wiki is incomplete. |
 | `state_reset_failed` | `{error}` — the combine watermark could not be reset. Reported for completeness; it is **not** an erasure failure and the rebuild does not depend on it (it takes its baseline directly, and a successful combine rewrites the state at the end). |
 | `audit_failed` | The revocation was **not** written to `state/revocations.jsonl` — you have no record of it. |
-| `marker_cleared` | Did this run clear the in-progress marker? `boolean`, or `null` on an abort where no marker was ever written (nothing to clear — see *Aborts* below). It stays `false` for four reasons, all of which leave the collective in a mid-erasure state: a failed erasure step (`erasure_complete: false`), a failed rebuild (`rebuild_ok: false`), `pages_rebuild_failed > 0`, **or** the clear itself failing to write. A failed audit write or a failed watermark reset do **not** hold the marker — see the note below. |
+| `marker_cleared` | Did this run clear the in-progress marker? `boolean`, or `null` on an abort where no marker was ever written (nothing to clear — see *Aborts* below). It stays `false` for four reasons, all of which leave the shared wiki in a mid-erasure state: a failed erasure step (`erasure_complete: false`), a failed rebuild (`rebuild_ok: false`), `pages_rebuild_failed > 0`, **or** the clear itself failing to write. A failed audit write or a failed watermark reset do **not** hold the marker — see the note below. |
 | `marker_active` | **The field to act on: is group combine blocked right now?** `true` means every member's ordinary combine is being refused until a revocation run finishes. `null` means genuinely unknown — the Step-0 marker write threw, so a partial commit cannot be ruled out; if combine is refusing, that is why. On a run that got past Step 0 it is simply the inverse of `marker_cleared`. |
 | `summary` | The one honest sentence to quote. It says *"Revocation complete"* **only** when nothing failed. |
 
 > **Why an audit-write failure does not block combine (v3.6.2).** The
 > in-progress marker exists for one thing: to stop ordinary combine while
-> the collective may be half-erased. A failed `appendAudit` says nothing
-> about that — the erasure finished and the collective is consistent — so
+> the shared wiki may be half-erased. A failed `appendAudit` says nothing
+> about that — the erasure finished and the shared wiki is consistent — so
 > holding the marker for it would take **every member's** combine
 > offline until an admin re-ran the whole revocation, which is itself a full
 > re-listing plus a full LLM combine and fails the same way under a
@@ -196,14 +196,14 @@ safe — every step is idempotent.
 ordinary verdict is reached: an invalid `fellow_id`, a connection with no
 `shared_domain`, storage-adapter init, a short-ID that cannot be derived, the
 Step-0 in-progress-marker write, and the two *scope* failures (listing the
-member's submissions; listing the collective's pages). All seven return the
+member's submissions; listing the shared wiki's pages). All seven return the
 **same full result shape** — so `erasure_complete` is always a real `false`,
 never absent — with the failed enumeration surfaced as a synthetic `'*'` entry
 in `contributions_failed` or `pages_failed` rather than an empty array that
 would read as "nothing went wrong".
 
 The first six abort before any deletion, so their counts are all zero and
-`partial` is `false`. The seventh — the collective-page listing — happens
+`partial` is `false`. The seventh — the shared wiki-page listing — happens
 *after* the contributions and the digest have been deleted, so it reports
 `partial: true` and a real `contributions_deleted`, and its erasure is genuinely
 half-done. Two more things to know:
@@ -238,7 +238,7 @@ half-done. Two more things to know:
 
 1. Deletes every `contributions/<fellow_id>/*.json` from the shared repo. A per-file delete failure no longer stops the run — the remaining files are still erased — but since **v3.6.2** each failure is recorded in `contributions_failed`, counted in the audit record, and forces `erasure_complete: false`. (Before v3.6.2 it was written to the server console only, and the run still reported success.)
 2. Deletes `digests/<fellow_id>/latest.json` (the per-fellow combine cache — it holds *their* facts, so a failure here is an erasure failure). Recorded in `digest_failed`.
-3. Lists every collective page and scans it. Pages that mention the revoked fellow's short ID in their Provenance section are deleted; per-page failures are recorded in `pages_failed`. **If the page list itself cannot be read the revocation ABORTS** (v3.6.2) — an unreadable listing means we do not know *what* to erase, which is an unattempted erasure, not a partial one. It does not proceed to the rebuild and does not clear the in-progress marker.
+3. Lists every shared page and scans it. Pages that mention the revoked fellow's short ID in their Provenance section are deleted; per-page failures are recorded in `pages_failed`. **If the page list itself cannot be read the revocation ABORTS** (v3.6.2) — an unreadable listing means we do not know *what* to erase, which is an unattempted erasure, not a partial one. It does not proceed to the rebuild and does not clear the in-progress marker.
 4. Resets the `state.last-synthesis` meta key — stored at **`meta/state/last-synthesis.json`** in the repo — and re-runs combine from scratch. Since v3.0.6 the reset writes the full zero-state (`watermark: null`, empty `processed_ids`, `run_number: 0`), not just an epoch timestamp, so no stale processed-id list can cause surviving contributions to be skipped. Deleted pages get rebuilt **only if** other members still have submissions for them; otherwise they stay deleted (Article 17 erasure).
 5. Appends one line to `state/revocations.jsonl` with timestamp + UUID + counts + `rebuild_ok` + the salted admin-token hash (§9). Since v3.43.0 the append is recomputed from the file's live content inside the write-retry loop; before that a SHA conflict silently re-sent the stale content and discarded a concurrent admin's entry. Since **v3.6.2** the line also carries `erasure_complete` plus the failure summary: **counts** for `contributions_failed`, `pages_failed` and `pages_rebuild_failed`, and **booleans** for `digest_failed` and `state_reset_failed` (note these last two are `{error}` objects in the API result but plain booleans in the log — the log deliberately drops the error text). An erasure audit trail that recorded only successes was not an audit trail. Counts and booleans only: still no real names, no contribution content, and no provider error text (that detail stays in the API response you are reading, not in the permanent log). **A run that aborts before this step writes no line at all** — see *Aborts* above.
 
@@ -260,7 +260,7 @@ The operation is irreversible. If the revoked member's local wiki is also gone, 
 ### What revoke does NOT do (and what to do if you need it to)
 
 - **Git history retention** — revoke doesn't rewrite git history. Old commits still contain the revoked content. For absolute erasure (e.g. strict GDPR), follow the manual `git filter-repo` procedure in [`docs/shared-brain-compliance.md` §2d](shared-brain-compliance.md#2d--absolute-erasure-procedure-for-high-compliance-scenarios).
-- **Other members' local read-only copies** — revoke doesn't reach their computers. The revoked content stays in their `shared-<slug>/` domain until they next Get updates. Since v3.0.3, Get updates is a true read-only copy operation — pages deleted from the collective are **removed** from the local read-only copy, and facts removed from surviving pages actually disappear (older versions union-merged, which resurrected deleted content indefinitely). Members on pre-v3.0.3 versions must update for erasure to propagate.
+- **Other members' local read-only copies** — revoke doesn't reach their computers. The revoked content stays in their `shared-<slug>/` domain until they next Get updates. Since v3.0.3, Get updates is a true read-only copy operation — pages deleted from the shared wiki are **removed** from the local read-only copy, and facts removed from surviving pages actually disappear (older versions union-merged, which resurrected deleted content indefinitely). Members on pre-v3.0.3 versions must update for erasure to propagate.
 - **External backups** — revoke doesn't touch backups of the shared repo. Purge those manually if absolute erasure is needed.
 
 ---
@@ -304,7 +304,7 @@ A new person joins after the brain is already running.
 
 1. **Add as GitHub collaborator** — Settings → Collaborators → Add people.
 2. **Share the original invite code** — the token doesn't expire. Send them the same `sbi_…` the rest of the group got.
-3. **Optionally re-run combine** so they get the latest collective state on their first Get updates.
+3. **Optionally re-run combine** so they get the latest shared state on their first Get updates.
 
 That's it. No new tokens, no admin action in the Curator.
 
@@ -406,7 +406,7 @@ The repo has grown past GitHub's recursive-listing limit (~100k files). Operatio
 > page listing and reports `erasure_complete: false`.
 
 ### Revoke failed with "the rebuild combine FAILED"
-The erasure part completed (contributions + provenance-tainted pages deleted) but the rebuild didn't run — commonly a rate-limit, since the rebuild re-reads every remaining contribution. The collective is missing the deleted pages until the rebuild completes, and an **in-progress marker** (v3.0.3) blocks ordinary combine so nothing is rebuilt from half-erased state. **Re-run the same revoke command** once the underlying problem clears (it's idempotent and finishes the job); the marker clears automatically on success.
+The erasure part completed (contributions + provenance-tainted pages deleted) but the rebuild didn't run — commonly a rate-limit, since the rebuild re-reads every remaining contribution. The shared wiki is missing the deleted pages until the rebuild completes, and an **in-progress marker** (v3.0.3) blocks ordinary combine so nothing is rebuilt from half-erased state. **Re-run the same revoke command** once the underlying problem clears (it's idempotent and finishes the job); the marker clears automatically on success.
 
 ### Revoke's rebuild left pages unwritten (`pages_rebuild_failed > 0`) and combine is now stuck
 
@@ -419,7 +419,7 @@ while the marker is active there **is no next ordinary run**: combine refuses
 cohort-wide. The condition that normally clears itself cannot.
 
 The supported recovery is to **re-run the same revocation**. Be aware what that
-costs: it re-lists the collective and re-runs a *full* LLM combine at real
+costs: it re-lists the shared wiki and re-runs a *full* LLM combine at real
 spend, and if the cause is persistent — a page over GitHub's 1 MB file cap, a
 repeating SHA conflict, a rate limit that has not cleared — it fails the same
 way. Fix the underlying cause first, then re-run.
@@ -430,11 +430,11 @@ Setting `"active": false` there unblocks combine for the group. Understand
 exactly what you are accepting before you do it:
 
 - **Only ever do this when `erasure_complete: true`.** The marker's entire job
-  is to stop combine while the collective may be half-erased. Clearing it over
+  is to stop combine while the shared wiki may be half-erased. Clearing it over
   an incomplete erasure re-creates pages from data that is still mid-removal —
   the precise failure it exists to prevent.
 - With the erasure complete, the revoked member's data is already gone and
-  unblocking cannot bring it back. What you are accepting is that the collective
+  unblocking cannot bring it back. What you are accepting is that the shared wiki
   is temporarily missing the pages the rebuild could not write — and the next
   ordinary combine will retry exactly those, because their submissions were
   never marked processed.
@@ -448,21 +448,21 @@ Some of the member's data is **still in shared storage**. Read the numbered prob
 |---|---|---|
 | *"N contribution files could NOT be deleted"* | `contributions_failed` | Their raw payloads survive. Usually a permissions or rate-limit error on the storage backend. |
 | *"the member's digest cache could NOT be deleted"* | `digest_failed` | Their combine cache survives — it contains their facts. |
-| *"N collective pages could NOT be checked or deleted"* | `pages_failed` | Those pages may still carry their content in Provenance or in merged facts. |
+| *"N shared pages could NOT be checked or deleted"* | `pages_failed` | Those pages may still carry their content in Provenance or in merged facts. |
 | *"could not list the pages"* (run **ABORTED**) | `pages_failed: [{path: "*"}]` | Nothing was scanned at all. See the truncated-tree entry above. |
 | *"the erasure was NOT written to the audit log"* | `audit_failed` | The erasure may have happened, but you have no record of it. Since v3.6.2 this alone does **not** keep the in-progress marker set — combine stays available cohort-wide while you sort the audit log out. |
 
 Fix the named cause and **re-run the same revocation** — it is idempotent and will finish the remainder. Do not report the erasure as complete until a run comes back with `erasure_complete: true`. Under *this* headline the erasure is incomplete by definition, so the in-progress marker stays set the whole time and ordinary combine keeps refusing cohort-wide. (Under the other headline — *"Erasure completed … but did NOT finish cleanly"* — that is not automatic; read `marker_active`.)
 
 ### Revoke said "Erasure completed … but the revocation did NOT finish cleanly"
-The member's data **is** gone (`erasure_complete: true`), but something after the erasure failed — the rebuild, some of the rebuilt pages, the audit write, clearing the marker, or resetting the combine watermark. The collective and/or your audit trail need the re-run; the data subject's request has been honoured, and the message says so explicitly rather than telling you the erasure is incomplete.
+The member's data **is** gone (`erasure_complete: true`), but something after the erasure failed — the rebuild, some of the rebuilt pages, the audit write, clearing the marker, or resetting the combine watermark. The shared wiki and/or your audit trail need the re-run; the data subject's request has been honoured, and the message says so explicitly rather than telling you the erasure is incomplete.
 
 Check `marker_cleared` to know whether the group is affected while you fix it:
 
-- `marker_cleared: false` — check `marker_active`. On this headline the cause is `rebuild_ok: false`, `pages_rebuild_failed > 0`, **or** the marker clear itself failing to write (`problems` names it: *"the revocation-in-progress marker could not be cleared"*). In the first two the collective is genuinely mid-erasure; in the third the collective is fine but the marker is stuck. All three block every member's combine until you re-run. Treat as urgent.
+- `marker_cleared: false` — check `marker_active`. On this headline the cause is `rebuild_ok: false`, `pages_rebuild_failed > 0`, **or** the marker clear itself failing to write (`problems` names it: *"the revocation-in-progress marker could not be cleared"*). In the first two the shared wiki is genuinely mid-erasure; in the third the shared wiki is fine but the marker is stuck. All three block every member's combine until you re-run. Treat as urgent.
 - `marker_cleared: true` — only bookkeeping failed (`audit_failed` and/or `state_reset_failed`). Nothing is blocked; re-run when convenient, but do not certify the revocation until you have an audit record.
 
-### A member pushed but their pages don't appear in collective
+### A member pushed but their pages don't appear in shared
 Verify:
 1. Their push completed without errors (check their SSE stream events at the time)
 2. You've run combine after their push (combine is when contributions become pages)

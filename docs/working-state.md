@@ -1566,7 +1566,7 @@ open the state at all.
 | Refusal | Why |
 |---|---|
 | The domain is not a real domain | Working state lives inside a domain. A folder with no `CLAUDE.md` is invisible to `listDomains()` — hidden from the app, the wiki reader, and every tool that lists domains — so state saved there would go unseen. The message lists the domains that do exist. |
-| The domain is a read-only `shared-*` Shared Brain read-only copy | Mirrors are rebuilt from the collective; a local write is lost. Save into your own domain instead. |
+| The domain is a read-only `shared-*` Shared Brain read-only copy | Mirrors are rebuilt from the shared wiki; a local write is lost. Save into your own domain instead. |
 | The project name matches nothing, or matches in several domains | Refused with `candidates` rather than resolved to a best guess. A save does not create a project; see [Naming a project](#naming-a-project-and-how-a-name-is-resolved). |
 | No `headline` | See above. |
 | The scope or computer name is unusable | Both are single path segments and are validated as such. |

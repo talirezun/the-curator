@@ -684,7 +684,7 @@ base folder**. They are documented in
 **Status.** `SHIPPED`, and the affordance now exists as well as the mechanism.
 v3.31.0 found the gap: a fresh bundle install correctly creates an *empty*
 knowledge folder, so someone with years of wikis elsewhere opened a working app
-and concluded they were gone — while Getting started step 2 told them to
+and concluded they were gone — while Setup step 2 told them to
 *create* a domain. The backend needed **no new code**; the route was simply
 unreachable from the screen they were standing on.
 

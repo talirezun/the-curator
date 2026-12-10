@@ -382,7 +382,7 @@ When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), th
 - The seven mutating MCP tools (`compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue`, `save_working_state`, `save_project_brief`, `save_foundation`) refuse with a clear steer to use your personal opted-in domain instead.
 - The Curator's app UI renders no **Add** tab at all on a read-only copy's domain page — a control that cannot act is not drawn — and keeps Compile disabled for these domains, and the mutating Health endpoints refuse them. (Two exceptions: **dismissing** and **un-dismissing** a Health issue still work in-app on a read-only copy. That is a local-only note-to-self — it is not wiki content, it does not propagate to other members, and it is not pruned by a Pull.)
 
-**Do not hand-edit a read-only copy.** Since v3.0.3 a Pull *replaces* each page rather than merging into it, and prunes local pages the collective no longer has — which is what makes deletions and GDPR erasure propagate. Any local edit to a `shared-<slug>` page is therefore overwritten on the next Pull.
+**Do not hand-edit a read-only copy.** Since v3.0.3 a Pull *replaces* each page rather than merging into it, and prunes local pages the shared wiki no longer has — which is what makes deletions and GDPR erasure propagate. Any local edit to a `shared-<slug>` page is therefore overwritten on the next Pull.
 
 To contribute to a Shared Brain, write to your **personal opted-in domain** (e.g. `work-ai/`), then press **Send** on that Shared Brain's page in Team's brain. The combined shared wiki comes back to `shared-<slug>/` on the next **Get updates**.
 

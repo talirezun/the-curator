@@ -27,7 +27,7 @@ Nothing has been renumbered; only grouped.
 3. [Installation](#3-installation)
 3b. [The Mac app and the browser install](#3b-the-mac-app-and-the-browser-install)
 4. [Get your API key (Gemini, Claude or OpenRouter)](#4-get-your-api-key-gemini-claude-or-openrouter)
-5. [First run — the Getting started panel](#5-first-run--the-getting-started-panel)
+5. [First run — the Setup panel](#5-first-run--the-setup-panel)
 6. [Starting and quitting](#6-starting-and-quitting)
 6b. [The menu bar icon (Mac app)](#6b-the-menu-bar-icon-mac-app)
 7. [Finding your way around](#7-finding-your-way-around)
@@ -401,7 +401,7 @@ The installer handles everything automatically:
 3. Installs all dependencies
 4. Builds **The Curator.app** for your Dock
 
-When it finishes, the app opens automatically in your browser. A **Getting started** panel appears in the corner on first launch. It asks which of two things you are setting up — a brain, or memory for your agents — and then walks you through the steps that path actually needs. It doesn't block anything — see [§5](#5-first-run--the-getting-started-panel).
+When it finishes, the app opens automatically in your browser. A **Setup** panel appears in the corner on first launch. It asks which of two things you are setting up — a brain, or memory for your agents — and then walks you through the steps that path actually needs. It doesn't block anything — see [§5](#5-first-run--the-setup-panel).
 
 > ⚠️ **Pin The Curator to your Dock manually.** The installer puts **The Curator.app** inside `~/the-curator/` but does **not** add it to your Dock automatically. Open Finder → `~/the-curator/` → drag **The Curator** icon down into your Dock. From now on, one click launches everything.
 
@@ -416,7 +416,7 @@ A normal Windows program in its own window. It carries its own runtime **and its
 | 1. Download | **[Download The Curator for Windows](https://github.com/talirezun/the-curator/releases/latest/download/TheCurator-Windows-Setup.exe)** (64-bit Windows 10 or 11) and open the downloaded file. The link always gives the newest version (from version 4.1.0 on) |
 | 2. Allow it | The blue **"Windows protected your PC"** screen appears because the app is not code-signed yet: click **More info**, then **Run anyway** |
 | 3. Install | **Welcome → Next**, wait, then **Finish** with **Run The Curator** ticked. No administrator prompt, no folder to choose |
-| 4. Use it | The app opens and its [Getting started panel](#5-first-run--the-getting-started-panel) takes over |
+| 4. Use it | The app opens and its [Setup panel](#5-first-run--the-setup-panel) takes over |
 
 | | Where |
 |---|---|
@@ -433,7 +433,7 @@ Already using the one-line installer? Both can be installed at once; [windows-ap
 
 In a hurry, or handing this to students? The one-page handout is [Install The Curator on Windows](install-windows.md).
 
-For people on their own Windows 10 or 11 PC. You copy **one command**, paste it into PowerShell, press Enter, and wait a few minutes. The app opens in your browser and its own [Getting started panel](#5-first-run--the-getting-started-panel) takes over. You do not need to install Node.js or git first, and you do not need administrator rights.
+For people on their own Windows 10 or 11 PC. You copy **one command**, paste it into PowerShell, press Enter, and wait a few minutes. The app opens in your browser and its own [Setup panel](#5-first-run--the-setup-panel) takes over. You do not need to install Node.js or git first, and you do not need administrator rights.
 
 **Step 1 — open PowerShell** (not Command Prompt):
 
@@ -465,7 +465,7 @@ To paste: **right-click** inside the PowerShell window (that pastes whatever you
 | Making the icons | Step 6 of 7: "Added to …" for your Desktop and for the Start menu folder |
 | Starting the app | Step 7 of 7. Your browser opens The Curator at `http://localhost:3333` (or the port you set, see below). A green banner says **"Done. The Curator is installed."**, then: "Next time, double-click 'The Curator' on your desktop. To stop it, double-click 'Stop The Curator'." and where your notes are kept |
 
-When it finishes, the **Getting started** panel appears in the browser. From here, follow [§4 (API key)](#4-get-your-api-key-gemini-claude-or-openrouter) and [§5](#5-first-run--the-getting-started-panel).
+When it finishes, the **Setup** panel appears in the browser. From here, follow [§4 (API key)](#4-get-your-api-key-gemini-claude-or-openrouter) and [§5](#5-first-run--the-setup-panel).
 
 **The two icons** (each appears twice, so four shortcuts: on the Desktop, and in the Start menu folder **The Curator**)
 
@@ -561,7 +561,7 @@ CURATOR_NO_OPEN=1 npm start               # Linux (npm start runs `node src/serv
 # $env:CURATOR_NO_OPEN=1; npm start
 ```
 
-Open **http://localhost:3333** in your browser. The Getting started panel will guide you through the rest. To stop the server, press **Ctrl + C** in that terminal.
+Open **http://localhost:3333** in your browser. The Setup panel will guide you through the rest. To stop the server, press **Ctrl + C** in that terminal.
 
 **Linux specifics**
 
@@ -759,9 +759,9 @@ Two things make this easy to stay on top of:
 
 ---
 
-## 5. First run — the Getting started panel
+## 5. First run — the Setup panel
 
-The first time you open The Curator there is nothing to talk to yet, so a small **Getting started** panel appears in the corner. Since v3.61.0 it opens with a question, because two quite different people install this app and the steps are not the same for them:
+The first time you open The Curator there is nothing to talk to yet, so a small **Setup** panel appears in the corner. Since v3.61.0 it opens with a question, because two quite different people install this app and the steps are not the same for them:
 
 > **What do you want to set up first?**
 >
@@ -781,7 +781,7 @@ Each item has a button that takes you straight to the right place: **Add an API 
 
 > **The "Connect your agent" step works for any MCP client, not just one.** It ticks over when the MCP server has actually answered a call — from Claude Desktop, Claude Code, Cursor or anything else that runs a local MCP server — rather than by checking one product's config file. See [§18 → The tool map](#the-tool-map--what-your-agents-used) for where that reading comes from.
 
-![The Getting started panel, docked in the top-right corner over Settings → General, on an install with a wiki but no API key. It reads 'Getting started' with an info mark and a close cross, and '2 OF 3 DONE'. Step 1, 'Add an API key — Needed for add and Ask. Project context and the MCP server work without one.', is open with an Open Settings button; 'Point at a wiki, or start one — You have somewhere for knowledge to land.' and 'Add your first source — Your wiki has pages in it — the loop is running.' are ticked and read Done. A footer line: 'You can ignore this and just start typing. Settings → General → Show setup guide brings it back.'](images/curator-getting-started.png)
+![The Setup panel, docked in the top-right corner over Settings → General, on an install with a wiki but no API key. It reads 'Setup' with an info mark and a close cross, and '2 OF 3 DONE'. Step 1, 'Add an API key — Needed for add and Ask. Project context and the MCP server work without one.', is open with an Open Settings button; 'Point at a wiki, or start one — You have somewhere for knowledge to land.' and 'Add your first source — Your wiki has pages in it — the loop is running.' are ticked and read Done. A footer line: 'You can ignore this and just start typing. Settings → General → Show setup guide brings it back.'](images/curator-getting-started.png)
 
 *The checklist on an install that already has a wiki but no API key: two of three steps done, the key still to add. A fresh install opens on the two doors first; pick one and each row is unticked, reading "0 OF 3 DONE" — or "0 OF 4 DONE" on the coding-agents list — with an action button in place of the word "Done". Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
 
@@ -799,7 +799,7 @@ a key before the app will open.
 
 The one thing that differs is what an **existing** user sees. The app does not go
 looking for a wiki you already have, so it starts genuinely empty: no domains, and the
-Getting started panel offering to create your first one. That is the expected state.
+Setup panel offering to create your first one. That is the expected state.
 Point it at your existing folder — **Settings › Knowledge folder** — and everything
 appears. [§3b](#moving-an-existing-wiki-into-the-app) has the full three-step path.
 
@@ -1435,11 +1435,11 @@ The layout adapts to the window's width, in three steps:
 | Window width | What changes |
 |---|---|
 | **1100px and wider** | Nothing. Rail, contextual panel (272px) and main column, as described above. |
-| **800–1099px** | The contextual panel narrows to 240px so the main column keeps more room. If the **Getting started** panel is open, it sits **across the top** of the main column instead of down its right side, and the page starts below it — nothing is covered, and it takes at most about half the window's height (it scrolls inside itself past that). |
+| **800–1099px** | The contextual panel narrows to 240px so the main column keeps more room. If the **Setup** panel is open, it sits **across the top** of the main column instead of down its right side, and the page starts below it — nothing is covered, and it takes at most about half the window's height (it scrolls inside itself past that). |
 | **Under 800px** | The contextual panel folds away and the main column takes the full width. A **Sidebar** button appears at the top of the rail, just under the logo: press it to slide the panel out over the main column. It closes again when you pick something in it (a conversation, a domain, a project, *New conversation*), when you click beside it, when you press **Esc**, or when you press **Sidebar** again. Page previews open over the whole main column. |
 | **Under 600px** (a phone) | The rail becomes a **top bar**: a menu button (**☰**), the place you are in (its brain's tile and name) and the **Sidebar** button. **☰** opens every place — Home, Your brain, Team's brain, Agents' brain, Backup, Pro, Settings — as a panel over the page (a small ◆ on it when something needs you); a choice, **Esc** or a press outside closes it. The page takes the whole width: tab names scroll sideways when they do not fit, and every priced button is whole on screen, its price never cut. |
 
-Measured on the same two domains before and after, with the Getting started panel open: at an
+Measured on the same two domains before and after, with the Setup panel open: at an
 800px window the page's usable width went from **197px to 421px**; at 568px, from **74px to
 440px**. No screen scrolls sideways at either width.
 
@@ -1943,7 +1943,7 @@ step 1.
 
 **Every "connect your agent" door leads here**: the header's **Connect an agent harness**, a row's
 **Connect…**, Pro's **Table** view's **Connect…**, the three steps' **Connect**,
-the [Getting started](#5-first-run--the-getting-started-panel) panel's *Connect your agent*, the card
+the [Setup](#5-first-run--the-setup-panel) panel's *Connect your agent*, the card
 Domains shows after you create a project, and the notice at the top of Settings › Agents —
 *"Connect agents from a project."* Settings › Agents keeps its machine-wide detail; with Pro on, the
 same install is **Install for me** there.
@@ -8033,7 +8033,7 @@ It offers two ways out:
 On any additional computer:
 
 1. Install the app (run the one-command installer, or `git clone` + `npm install`)
-2. Open the app and add your API key (see [§5](#5-first-run--the-getting-started-panel))
+2. Open the app and add your API key (see [§5](#5-first-run--the-setup-panel))
 3. Click **Backup** in the rail footer
 4. Enter the **same repository URL** and the **same token** as before
 5. Set **Starting direction** to **Pull an existing wiki**
@@ -8115,7 +8115,7 @@ If Backup stops with a message, the [error catalogue](errors.md#sync) lists ever
 
 ### When you'd want it
 
-- **Educational cohorts** — 20 students each running their own Curator, each contributing a `work-ai` domain. The collective grows with everyone's reading; each student keeps their personal notes private.
+- **Educational cohorts** — 20 students each running their own Curator, each contributing a `work-ai` domain. The shared wiki grows with everyone's reading; each student keeps their personal notes private.
 - **Research teams** — small group with a shared `research` domain that compounds everyone's literature reviews.
 - **Enterprise knowledge management** — employees with private notes plus one opted-in `work` domain feeding the company brain.
 
@@ -8137,7 +8137,7 @@ Two completely different concepts that beginners often confuse. Get this right a
 
 **The admin NEVER shares their PAT** with anyone. **Each member creates their own** PAT and pastes it into their own Curator. The invite code is metadata-only and safe to share via Slack/email.
 
-### Getting started
+### Setup
 
 **Shared Brain lives on the domain page, and has since v3.64.0.** Open **Domains** in the rail, click a domain, and open its **Shared Brain** tab (Simple draws it once the domain is in a brain; Pro always draws it). To join or start one, press **··· › Join a Shared Brain…** or **Start a new Shared Brain…** on the domain's page *(v4.7.0)*: the wizard opens over the page with this domain already ticked, and on a fresh install the same press turns Shared Brain on first. The full Shared Brain page, with its **Enable Shared Brain (beta)** button and the two cards below, is still there — in Pro, the tab's **Open the Shared Brain page**. (Through v3.63.0 Shared Brain was a rail entry of its own, below a dividing line that no longer exists.)
 
@@ -8200,7 +8200,7 @@ page is the same in both layouts:
   v4.6.0)."*, *"Restart The Curator to finish the update to v4.6.1."*, *"Add an API key to build your
   wiki."*, *"Your wiki builds on ‹fallback› for now — ‹your model› is not answering."*, *"…, 1 needs
   you."*;
-- **Show setup guide**, which re-opens the first-run checklist ([§5](#5-first-run--the-getting-started-panel));
+- **Show setup guide**, which re-opens the first-run checklist ([§5](#5-first-run--the-setup-panel));
 - the tabs. **Trash** carries a count when something is in it; **Agents** carries a count when an
   agent on this computer needs you.
 
@@ -8279,7 +8279,7 @@ writes to your wiki.
 > icon is on: it is a failure mode, and failure modes do not go behind a click.
 
 **Setup** — **Show setup guide**, here and in the page header, re-opens the first-run
-checklist from [§5](#5-first-run--the-getting-started-panel). That panel shows on its own until
+checklist from [§5](#5-first-run--the-setup-panel). That panel shows on its own until
 setup is finished, whether or not you have dismissed it before; dismissing it is never permanent,
 and these two buttons are where it can be found again after.
 
@@ -10270,7 +10270,7 @@ Node.js is not installed, or the terminal can't find it. Download it from [nodej
 
 **"No LLM API key found" error when starting the server**
 
-No API key is configured. Open the app in your browser and use **Settings › AI model & keys → Add key → Save** (the Getting started panel links you straight there). If you prefer to use a file, check that `.env` exists in the `the-curator` folder with `GEMINI_API_KEY=your_key_here`.
+No API key is configured. Open the app in your browser and use **Settings › AI model & keys → Add key → Save** (the Setup panel links you straight there). If you prefer to use a file, check that `.env` exists in the `the-curator` folder with `GEMINI_API_KEY=your_key_here`.
 
 **The server starts but `http://localhost:3333` shows "This site can't be reached"**
 
@@ -10361,7 +10361,7 @@ cd ~/the-curator
 bash scripts/build-app.sh
 ```
 
-Then click the Dock icon again. If the log shows a different error (e.g. a missing API key), open `http://localhost:3333` manually and the Getting started panel will point you at the fix.
+Then click the Dock icon again. If the log shows a different error (e.g. a missing API key), open `http://localhost:3333` manually and the Setup panel will point you at the fix.
 
 **"Port 3333 is already in use" error**
 
@@ -10533,7 +10533,7 @@ Do not edit any files outside ~/the-curator. Do not commit anything to my git co
 
 - Most agents will ask before running `npm install` and before launching the server. Approve those — they're the install.
 - If the agent doesn't have permission to install Node.js system-wide, it will tell you. On Linux, `sudo apt install nodejs npm` (or your distro's equivalent) is enough.
-- After the install, the **Getting started** panel in the browser walks you through the rest. It asks which path you are setting up first; the second-brain path is API key, first domain, first add. The agent should not need to touch any of that.
+- After the install, the **Setup** panel in the browser walks you through the rest. It asks which path you are setting up first; the second-brain path is API key, first domain, first add. The agent should not need to touch any of that.
 - The agent doesn't replace this guide — when you want to understand what the app actually does, [§4 (API keys)](#4-get-your-api-key-gemini-claude-or-openrouter), [§13 (three ways to talk to your knowledge)](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp), and [§19 (cost)](#19-api-keys-cost--free-tier) are the most important sections.
 
 ### Updating with a coding agent
