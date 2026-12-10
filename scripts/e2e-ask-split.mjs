@@ -682,7 +682,7 @@ try {
       return { words, rows };
     });
     step('★ D4/ASK-16: the drawer names the page left out for space', /Left out for space · 1 page/.test(dw.words) && dw.rows.some((r) => r.title === LEFT.leftOut.title), dw.words.slice(0, 300));
-    step('★ D4: one count — the drawer says the Sources\' "8 quoted"', /8 quoted \(the Sources\)/.test(dw.words), (dw.words.match(/[^·]*quoted[^·]*/g) || []).join(' | '));
+    step('★ D4: one count — the drawer says the Sources\' "8 quoted"', /8 quoted \(the cited pages\)/.test(dw.words), (dw.words.match(/[^·]*quoted[^·]*/g) || []).join(' | '));
     step('★ D4 (m4): every page row is ONE line — the title, then its kind at the RIGHT', dw.rows.length >= 7 && dw.rows.every((r) => r.dy <= 4 && r.after && r.right <= 48 && r.h <= 56), JSON.stringify(dw.rows.slice(0, 3)));
     await shot('m4-left-out');
     await key('Escape', 'Escape', 27);
