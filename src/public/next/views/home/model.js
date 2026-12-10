@@ -82,6 +82,43 @@ export function projectReading(p, now = Date.now()) {
 }
 
 /**
+ * AUDIT M5: Home's Agents' brain needs no longer depend on having opened the
+ * project page. The server keeps a background setup check per listed project
+ * (GET /api/memory/projects/needs-summary, cached, never blocks). When it is
+ * NEWER than the kept reading (or there is none), the project takes ITS needs:
+ *   p        { domain, project, needs, needRows, resumes, keptAt, … }
+ *   entry    { domain, slug, needs: [{ key, snoozeKey, title, tool, reason, kind, computerName, live, use }], checkedAt }
+ * → the project, with needs / needRows / keptAt from the summary and
+ *   `resumes: null` (the summary does not say it). PURE; no entry or an older one → p unchanged.
+ */
+export function mergeNeedsSummary(p, entry) {
+  if (!p || !entry || !Array.isArray(entry.needs)) return p;
+  const at = Date.parse(entry.checkedAt);
+  if (!Number.isFinite(at)) return p;
+  const kept = typeof p.keptAt === 'string' ? Date.parse(p.keptAt) : NaN;
+  if (Array.isArray(p.needs) && Number.isFinite(kept) && kept >= at) return p;
+  const rows = entry.needs.filter((n) => n && str(n.title)).map((n) => ({
+    title: n.title, use: str(n.use) ? n.use : '', tool: n.tool || null, kind: n.kind || null,
+    computerName: n.computerName || null, live: n.live === true, reason: str(n.reason) ? n.reason : undefined,
+    snoozeKey: typeof n.snoozeKey === 'string' ? n.snoozeKey : null, fromSummary: true,
+  }));
+  return { ...p, needs: rows.map((r) => r.title), needRows: rows, resumes: null, keptAt: entry.checkedAt };
+}
+
+/** "in use on this computer now" / "used 3 h ago on this computer" from THIS project's own use (presence.projects). PURE. */
+export function useOfProject(presence, domain, project, tool, now = Date.now()) {
+  const list = presence && Array.isArray(presence.projects) ? presence.projects : [];
+  const e = list.find((x) => x && x.project === project && (x.domain === domain || x.domain === null || x.domain === undefined));
+  if (!e) return null;
+  const h = tool && Array.isArray(e.harnesses) ? e.harnesses.find((x) => x && x.id === tool) : null;
+  const src = h || (tool ? null : e);
+  if (!src) return null;
+  if (src.inUseNow === true) return { live: true, use: 'in use on this computer now' };
+  const age = typeof src.lastUsedAt === 'string' ? fmtAge(src.lastUsedAt, now) : '';
+  return age ? { live: false, use: withAge('used', age) + ' on this computer' } : { live: false, use: '' };
+}
+
+/**
  * THE NEEDS-YOU LIST. Inputs (all optional; a missing part adds nothing):
  *   o.domains   GET /api/domains/stats rows
  *   o.team      { enabled, connections } (GET /list) or null
@@ -156,17 +193,22 @@ export function homeNeeds(o = {}) {
         return;
       }
       const reason = reasonOfRow(row);
+      // M6: "in use now" / "used …" come from THIS project's own use in the live
+      // presence reading, never from a reading kept for up to a day.
+      const own = row.tool ? useOfProject(o.presence, p.domain, p.project, row.tool, now) : null;
+      const rowLive = own ? own.live : row.live === true;
+      const rowUse = own ? own.use : (row.use || '');
       out.push({
         key: 'agents:' + p.domain + '/' + p.project + ':' + i, brain: 'agents',
         // v4.13.0 (N-8): `agents:<domain>/<project>:<harnessId>:<reasonId>` —
         // only a row that names its harness and its P7-4 reason word has one;
         // the rule (shared/needs-snooze-rule.js) decides if it is snoozable.
-        snoozeKey: row.tool && reason ? 'agents:' + p.domain + '/' + p.project + ':' + row.tool + ':' + reasonId(reason) : null,
+        snoozeKey: row.snoozeKey !== undefined ? row.snoozeKey : (row.tool && reason ? 'agents:' + p.domain + '/' + p.project + ':' + row.tool + ':' + reasonId(reason) : null),
         snoozeWord: reason || undefined,
         short: row.title,
         title: row.title,
-        detail: [str(p.project), row.use || '', r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
-        live: row.live === true,
+        detail: [str(p.project), rowUse, r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
+        live: rowLive,
         fix: { kind: 'fix-next', label: FIX_IN_NEXT, target: { domain: p.domain, project: p.project } },
       });
     });
@@ -411,8 +453,8 @@ export function homeCards(o = {}) {
     return {
       key: p.domain + '/' + p.project, title: str(p.project),
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
-      kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes ? 'ready' : 'off',
-      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes ? 'Resumes' : 'No harness resumes',
+      kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes === true ? 'ready' : 'off',
+      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Resumes' : 'No harness resumes',
       target: { domain: p.domain, project: p.project },
     };
   });

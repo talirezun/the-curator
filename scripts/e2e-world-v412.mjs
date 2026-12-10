@@ -610,7 +610,7 @@ try {
     await delay(400);
     const dr = await words('#reader-root');
     step('A3: Codex’s drawer says “Connected · entry not found” and why, never “Not connected to The Curator”, never “Set it up for me”',
-      /Connected · entry not found/.test(dr) && /not through a config file The Curator checks/.test(dr) && !/Not connected to The Curator|Set it up for me|don’t name The Curator/.test(dr), dr.slice(0, 500));
+      /Connected · entry not found/.test(dr) && /its settings file was not found/.test(dr) && !/Not connected to The Curator|Set it up for me|don’t name The Curator/.test(dr), dr.slice(0, 500));
     await esc();
     await pressAt('#prj-connect');
     await until('the pick list', () => !!document.querySelector('#reader-root [data-kit-row-open="pick:codex"]'), null, 15000).catch(() => null);
@@ -618,11 +618,11 @@ try {
     step('A3: the Connect drawer’s pick list says “Connected · entry not found” for Codex, never “Not connected here”', /Connected · entry not found/.test(pk) && !/Not connected here/.test(pk), pk);
     // Re-audit F2: pick Codex — the drawer's Connect step says the proof and offers no set-up.
     await pressAt('#reader-root [data-kit-row-open="pick:codex"]');
-    await until('Codex’s steps', () => /Connect it to The Curator|not through a config file/.test(((document.querySelector('#reader-root') || {}).textContent) || ''), null, 10000).catch(() => null);
+    await until('Codex’s steps', () => /Connect it to The Curator|its settings file was not found/.test(((document.querySelector('#reader-root') || {}).textContent) || ''), null, 10000).catch(() => null);
     await delay(400);
     const cd = await words('#reader-root');
-    step('F2: after picking Codex, the Connect drawer says “not through a config file The Curator checks” and never offers “Set it up for me”',
-      /not through a config file The Curator checks/.test(cd) && !/Set it up for me/.test(cd) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
+    step('F2: after picking Codex, the Connect drawer says “its settings file was not found” and never offers “Set it up for me”',
+      /its settings file was not found/.test(cd) && !/Set it up for me/.test(cd) && !/Not connected to The Curator/.test(cd), cd.slice(0, 600));
     await esc(); }
   // k3: the OLDER gallery save's dot, pressed with real pointer events at its centre.
   const dot = await page.evaluate(() => {

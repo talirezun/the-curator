@@ -12766,6 +12766,7 @@ const NOT_EXECUTED = {
   reloadSetupThenOpen: 'orchestration over loadSetup and openSetupToolReader (v3.80.0); the guide it opens is toolGuide/toolReaderContent, executed in test-next-setup-step.js \u00a723',
   removeSetupTool: 'orchestration (v3.80.0): putSetupToolIds without the id, or saveCustomTool({removeCustom}); WHICH rows offer it is removableOf, executed in test-next-setup-step.js \u00a722',
   saveCustomTool: 'the custom-tool PUT named in this file\u2019s fetch census (the change it is handed); the name rule is customToolNameError, executed in test-next-setup-step.js',
+  putRepoFolder: 'the one repository-folder PUT (audit m5: the page field and the folder drawer share it); named in the fetch census',
   saveSetupRepo: 'the repository PUT named in this file\u2019s fetch census ({path}); moved out of bindSetup so Choose\u2026 and Use share it',
   // v3.79.0 — a Repository file and a computer in the reader (contract §C).
   // The pages are setup-step.js fileReaderContent / computerReaderContent,

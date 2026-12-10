@@ -638,15 +638,16 @@ export function mountWhatTheyRead(el, ctx) {
     show(drawer('brains', {
       kicker: 'brains', title: 'Add a brain',
       line: 'An agent harness on ' + project + ' may then search it when a task needs it.',
-      body: addBrainBody({ ...m, busy: o.busy, error: o.error }),
+      body: addBrainBody({ ...m, busy: o.busy, error: o.error, readonly: readonly() }),
       footer: { end: [{ kind: 'secondary', label: 'Back', attrs: { 'data-rd-dr': 'brains' } }] },
     }), 'brain-add');
   }
   async function setBrains(list, kind, slug) {
     const r = await write('PATCH', base + '/knowledge/domains', { knowledgeDomains: list });
-    if (!r.ok) return kind === 'add' ? openAddBrain({ error: r.error }) : openBrains({ error: r.error });
+    if (!r.ok) return kind === 'add' || kind === 'remove-add' ? openAddBrain({ error: r.error }) : openBrains({ error: r.error });
     said('ready', kind === 'add' ? 'Added. An agent harness may now search it when a task needs it.' : 'Removed.');
     if (slug && kind === 'add') openBrains();
+    else if (kind === 'remove-add') openAddBrain();
   }
 
   // Change window or budget… ─────────────────────────────────────────────
@@ -742,7 +743,7 @@ export function mountWhatTheyRead(el, ctx) {
       const slug = rm.getAttribute('data-rd-brain-remove');
       rm.disabled = true;
       const left = brainsOf(S.read, S).map((b) => b.slug).filter((s) => s !== slug);
-      if (left.length) return setBrains(left, 'remove', slug);
+      if (left.length) return setBrains(left, rm.getAttribute('data-rd-from') === 'add' ? 'remove-add' : 'remove', slug);
     }
     return undefined;
   };

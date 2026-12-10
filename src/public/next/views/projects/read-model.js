@@ -322,9 +322,12 @@ export function addBrainModel(o) {
     const s = x.stats && x.stats[slug];
     return { slug, name: brainName(slug, x.stats), pages: s && Number.isInteger(s.pageCount) ? s.pageCount : null };
   };
+  // F4: EVERY brain is listed. The ones already added say "Added" (with Remove,
+  // unless it is the last one); hiding them read as "missing".
+  const rowOf = (slug) => ({ ...row(slug), added: chosen.has(slug), last: chosen.has(slug) && chosen.size <= 1 });
   return {
-    mine: all.filter((d) => !chosen.has(d) && !isMirror(d, x.readonlyDomains)).map(row),
-    team: all.filter((d) => !chosen.has(d) && isMirror(d, x.readonlyDomains)).map(row),
+    mine: all.filter((d) => !isMirror(d, x.readonlyDomains)).map(rowOf),
+    team: all.filter((d) => isMirror(d, x.readonlyDomains)).map(rowOf),
   };
 }
 

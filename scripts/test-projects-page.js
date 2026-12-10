@@ -331,7 +331,7 @@ const nowModel = (pro, needs) => {
     // v4.13.0 (N-10): the saves timeline, Older handoffs and Every save, in BOTH modes.
     timeline: { model: timelineOf(pro), days: 7, width: 820 },
     older: { total: olderOf(pro).total, line: M.olderLine(olderOf(pro)) },
-    every: { line: M.everySaveSum(SAVES().totals) },
+    every: { line: M.everySaveSum(SAVES().totals, { pro, days: 7 }) },
   };
 };
 const agentsModel = (pro, view, data0) => {
@@ -451,7 +451,7 @@ const instructionsDrawerOf = (data0, pro = false) => {
 };
 // Retired v4.13.0 (What they read → read-wire.js): P.budgetPanel; the drawer is read-page.js budgetBody (its pickers are read-wire's listboxes).
 const budgetDrawerBody = () => RDP.budgetBody({ notices: [BUDGET_FAIL], windowHtml: '', budgetHtml: '', shareHtml: '', shareLabel: RDM.SHARE_LABEL });
-const historyDrawerBody = (pro) => P.everySaveDrawerBody({ pro, sum: M.everySaveSum(SAVES().totals),
+const historyDrawerBody = (pro) => P.everySaveDrawerBody({ pro, sum: M.everySaveSum(SAVES().totals, { pro, days: 7 }),
   rows: SAVES().saves.map((s, i) => ({ key: 'e' + i, when: M.fullDate(s.at), sort: Date.parse(s.at), who: M.saveWho(s), computer: s.machine, headline: s.headline, kept: s.kept, name: pro ? s.stream : '' })) });
 /** Everything a mode draws: each tab's WHOLE page and every drawer. */
 const pages = (pro) => {
@@ -503,9 +503,9 @@ section('§4 the layouts — Simple and Pro from one model (round 3, P7)');
     // RETIRED BY NAME (round 3): 'the only folds are the Record band, the
     // note's "more parts" and the drawer's "Every step, in full"' — the folds
     // are the drawers' "Your edits" / "What changed" and the harness drawer's
-    // "What Setup read, in full" (re-pointed at that closed list).
+    // "What The Curator read, in full" (re-pointed at that closed list).
     const folds = [...all.matchAll(/<details[^>]*data-fold-key="([^"]+)"/g)].map((x) => x[1]);
-    ok(folds.every((k) => k === 'prj-drawer-steps' || /^prj-diff-/.test(k)), mode + ': the only folds are the drawers’ "Your edits" / "What changed" and "What Setup read, in full"', [...new Set(folds)].join());
+    ok(folds.every((k) => k === 'prj-drawer-steps' || /^prj-diff-/.test(k)), mode + ': the only folds are the drawers’ "Your edits" / "What changed" and "What The Curator read, in full"', [...new Set(folds)].join());
     // RETIRED BY NAME (round 3): '…no numbered steps 1–5' — the to-do rail
     // (P7-15) numbers its steps for a screen reader ("Step 2 of 4"), by design.
     ok(!/settings-block-num|cur-section-num/.test(all), mode + ': no numbered settings sections');
@@ -1212,8 +1212,12 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
     // Fix round: "Set the folder" and "Show the file" with no folder both open
     // the prompt through openRepoPrompt — a press, so its paint is pressed.
     ok(!/patchSetup\(token\)/.test(bs) && (bs.match(/patchSetup\(token, true\)/g) || []).length >= 6
-      && /openRepoPrompt\(token\)/.test(bs) && /patchSetup\(token, true\)/.test(lift(mv, 'openRepoPrompt')) && !/patchSetup\(token\)/.test(lift(mv, 'openRepoPrompt')),
+      && /openRepoPrompt\(token\)/.test(bs),
       'bindSetup: every patchSetup in the press handlers is pressed (none is a background paint)');
+    // RETIRED BY NAME (audit m5): openRepoPrompt painted the field on the Agent harnesses tab with patchSetup(token, true).
+    // It is a drawer now (shared/folder-drawer.js): no tab jump, no page field.
+    const orp = lift(mv, 'openRepoPrompt');
+    ok(/openReader\(folderDrawerContent\(ui\), token\)/.test(orp) && !/patchSetup|rememberTab|state\.tab = /.test(orp), 'm5: Set the folder… opens a drawer from any tab (it no longer moves the page to Agent harnesses)');
     ok(!/maybeLoadSetup\(token, true\)/.test(bs) && /act === 'check'\) \{ maybeLoadSetup\(token, true, true\)/.test(bs), '...and every re-check a press asks for is pressed');
     ok(/maybeLoadSetup\(token, true\);/.test(lift(mv, 'refreshSetupOnWake')), 'the wake re-check stays a background paint');
   }
@@ -1301,7 +1305,8 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   ok(/requestProject\(null, null, \{ connect: true \}\); navigate\('memory'\)/.test(st), 'Settings › MCP bridge\'s notice opens the ONE flow');
   ok(/want && want\.connect === true && pick && isCurrentMount\(token\)\) openConnectFlow\(token\)/.test(lift(mv, 'loadIndex')), 'Projects opens the flow on an arrival that asked for it');
   // ── e2e M2: + New project always has a domain to open the form on ──
-  ok(/requestDomain\(domain, \{ openCreate: true \}\)/.test(mv) && /writable\[0\]/.test(mv) && /reason: 'new-domain'/.test(mv), '+ New project opens the form on the open project\'s domain, else the first writable one; with none, the New domain form');
+  // RETIRED BY NAME (audit M7): "+ New project" no longer jumps to Your brain's create form (requestDomain … openCreate).
+  ok(/openNewProjectDrawer\(\{/.test(mv) && /writable\[0\]/.test(mv) && !/requestDomain\(domain, \{ openCreate: true \}\)/.test(mv), '+ New project opens a drawer inside Agents\' brain on the open project\'s domain, else the first writable one');
   ok(/pendingCreateFocus/.test(dm) && /dm-proj-name/.test(dm.slice(dm.indexOf('if (state.pendingCreateFocus) {'))), 'Domains puts focus in the form\'s name field and keeps it in view while the page settles');
   // ── review items 3, 4, 5, 7, 9, 11 (the CSS) ──
   const tabsCss = readFileSync(join(ROOT, 'src/public/next/shared/tabs.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -1421,7 +1426,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
       setTimeout: (fn, ms) => { timers.push(ms); }, reportAsyncActionFailure: () => {},
       failText: (j) => j.error, fetch: async () => ({ ok: false, status: 400, json: async () => ({ error: 'There is no folder at /no/such on this computer.' }) }) };
     env.maybeLoadSetup = () => painted.push('reload');
-    const api = liftRun(['saveSetupRepo', 'patchSetup', 'render'], env);
+    const api = liftRun(['putRepoFolder', 'saveSetupRepo', 'patchSetup', 'render'], env);
     await api.saveSetupRepo('/no/such', 1);
     ok(painted.includes('main') && timers.length === 0 && /no folder/.test(env.state.setupRepoError || ''),
       'item 1: Use/Enter on a folder that does not exist, caret STILL in the field → the refusal paints AT ONCE (never deferred to the blur)', JSON.stringify({ painted, timers, err: env.state.setupRepoError }));
@@ -1659,7 +1664,7 @@ section('§P1 Now: the latest note\'s card — the facts and Delete in its own f
     // work-stream is / is not in the History drawer' — the relay is the tab's
     // own picture (both modes) and the row opens Every save. Re-pinned:
     const dr = historyDrawerBody(pro);
-    ok(/data-kit-table="prj-every"/.test(dr) && !/data-viz="relay"/.test(dr) && /817 saves = 48 handoffs kept in full \(3 latest \+ 45 older\) \+ 769 replaced \(headline only\) · 2 computers/.test(words(dr)), m + ': Every save lists every save in the range, under its sum (m3)');
+    ok(/data-kit-table="prj-every"/.test(dr) && !/data-viz="relay"/.test(dr) && (pro ? /817 saves in the last 7 days = 48 handoffs kept in full \(3 latest \+ 45 older\) \+ 769 replaced \(headline only\) · 2 computers/ : /817 saves in the last 7 days · 48 can be opened in full · 2 computers/).test(words(dr)), m + ': Every save lists every save in the range, under its sum (m3) — one window, no arithmetic in Simple (m1)');
     ok(/Saved under/.test(words(dr)) === pro, m + ': the name each save was saved under is ' + (pro ? '' : 'NOT ') + 'a column (Pro only, N-10)');
     ok(!/About this note/.test(page), m + ': no "About this note" card');
   }
@@ -1975,7 +1980,7 @@ section('§R3 relayModel — lanes per computer, the newest save on the line, pa
   // v4.13.0: relayFigure draws the TIMELINE (every dot a press), from handoffsTimeline.
   void w;
   const pic = P.relayFigure(timelineOf(false), 660);
-  ok(/data-viz="relay"/.test(pic) && /a save — it writes the latest handoff/.test(words(pic)) && !/kit-relay-line"/.test(pic), 'the timeline is dots on straight lanes with its legend (no curve between computers, gate #5)');
+  ok(/data-viz="relay"/.test(pic) && !/prj-relay-legend|a save — it writes the latest handoff/.test(words(pic)) && !/kit-relay-line"/.test(pic), 'the timeline is dots on straight lanes; its legend is the ⓘ\'s, not four lines under it (gate #5, audit polish 3)');
 }
 
 section('§R4 gridModel — this computer agrees with agentKind; another computer only what a save proves (17 real payloads)');

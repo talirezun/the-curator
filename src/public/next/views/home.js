@@ -142,6 +142,7 @@ function openSnoozedDrawer(token) {
 let homeCache = null;
 let myToken = 0;
 let painted = false;
+let needsPolls = 0;
 
 /** How many projects Home reads a kept reading for (the newest saves). */
 export const HOME_PROJECT_CAP = 8;
@@ -161,7 +162,7 @@ export async function readHome() {
   // v4.12.0: who is working where (GET /api/presence), the computers' names
   // (GET /api/computers) and the background Health scan (C-7) — each local,
   // each optional: a server without them draws Home as before.
-  const [stats, team, memory, sync, config, presence, background, computers] = await Promise.all([
+  const [stats, team, memory, sync, config, presence, background, computers, needsSummary] = await Promise.all([
     getJson('/api/domains/stats').catch(() => { missing.push('you'); return null; }),
     getJson('/api/sharedbrain/list').then((d) => ({ enabled: true, connections: Array.isArray(d.connections) ? d.connections : [] }))
       .catch((e) => (e && e.status === 404 ? { enabled: false, connections: [] } : (missing.push('team'), null))),
@@ -172,12 +173,15 @@ export async function readHome() {
     getJson('/api/presence').catch(() => null),
     getJson('/api/health/background').catch(() => null),
     loadComputers().catch(() => null),
+    // M5: the server's background setup check per project (optional: a server without it → null).
+    getJson('/api/memory/projects/needs-summary').catch(() => null),
     // v4.13.0 (N-8): the snooze reading and its rule — both optional.
     readNeedsSnooze(), loadSnoozeRule(),
   ]);
   const list = memory && Array.isArray(memory.projects) ? memory.projects.slice() : [];
   list.sort((a, b) => String(b.lastWriteAt || '').localeCompare(String(a.lastWriteAt || '')));
   const shown = list.slice(0, HOME_PROJECT_CAP);
+  const summaryList = needsSummary && needsSummary.ok !== false && Array.isArray(needsSummary.projects) ? needsSummary.projects : [];
   const projects = await Promise.all(shown.map(async (p) => {
     let reading = null;
     let keptAt = null;
@@ -198,7 +202,8 @@ export async function readHome() {
       needRows = k.state === 'none' ? null : k.rows.map((r) => withReason(r, reading));
       try { resumes = whoResumes(reading).some((h) => h.kind === 'ready'); } catch { resumes = false; }
     }
-    return { domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt };
+    return HM.mergeNeedsSummary({ domain: p.domain, project: p.project, lastWriteAt: p.lastWriteAt || null, needs, needRows, resumes, keptAt },
+      summaryList.find((e) => e && e.domain === p.domain && (e.slug === p.project || e.project === p.project)));
   }));
   return {
     domains: stats && Array.isArray(stats.domains) ? stats.domains : [],
@@ -207,6 +212,7 @@ export async function readHome() {
     presence: presence && presence.ok === true ? presence : null,
     background: background && background.ok === true ? background : null,
     computers: computers && computers.ok === true ? computers : null,
+    needsComputing: !!(needsSummary && needsSummary.computing === true),
     team, projects, sync, folder: config && typeof config.domainsPathShort === 'string' ? config.domainsPathShort : (config && 'domainsPathShort' in config ? '' : folderWord(config && config.domainsPath)), missing,
   };
 }
@@ -258,7 +264,10 @@ function refresh(token) {
     // Home looks again in 20 s, so "checking…" turns into the result.
     if (bgTimer) { clearTimeout(bgTimer); bgTimer = null; }
     const bg = data.background;
-    if (bg && (bg.running || (Number.isInteger(bg.waiting) && bg.waiting > 0)) && isCurrentMount(token)) {
+    // M5: the server is still checking the projects' setup; look again shortly.
+    if (data.needsComputing === true && (needsPolls += 1) <= 6 && isCurrentMount(token)) {
+      bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 4000);
+    } else if (bg && (bg.running || (Number.isInteger(bg.waiting) && bg.waiting > 0)) && isCurrentMount(token)) {
       bgTimer = setTimeout(() => { bgTimer = null; if (isCurrentMount(token)) refresh(token).catch(() => {}); }, 20000);
     }
   });
@@ -267,7 +276,7 @@ function refresh(token) {
 function bind(token) {
   const root = typeof document !== 'undefined' ? document.getElementById('view-root') : null;
   if (!root) return;
-  wireThisComputerLineIn(root, () => { loadComputers(true).then(() => refresh(token)).catch(() => {}); });
+  wireThisComputerLineIn(root, () => { loadComputers(true).then(() => refresh(token)).catch(() => {}); }, token);
   root.querySelectorAll('[data-hm-act]').forEach((el) => {
     if (el.__hmBound) return;
     el.__hmBound = true;
@@ -314,7 +323,7 @@ registerView('home', {
   noSidebar: true,
   onEnter(token) {
     myToken = token;
-    painted = false;
+    painted = false; needsPolls = 0;
     setSidebar('', token);
     paint(token);
     refresh(token).catch((err) => reportAsyncMountFailure(token, err));

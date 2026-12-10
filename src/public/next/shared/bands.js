@@ -168,7 +168,8 @@ export function quietLine(o) {
  * THE NEEDS-YOU HOME (P7-3, owner 2026-12-02): on a TABBED page the needs-you
  * items live ONCE, at the top of the default tab — "Before your next
  * session" on Projects — never in a page-level band above the tabs.
- *   needsHome({ label, items: [{ icon?, reason, detail?, fix, opens? }] })
+ *   needsHome({ label, items: [{ icon?, reason, detail?, fix, opens? }], noCount? })
+ *     noCount  true → the heading carries no ◆ N (a page whose header already says it, audit polish 1)
  *     reason   the row's title (the effect, in plain words)
  *     detail   the cause and where (one line)
  *     fix      EXACTLY ONE control (a shared/button.js button); none or two THROWS
@@ -199,7 +200,7 @@ export function needsHome(o) {
     '</li>';
   }).join('');
   return '<section class="kit-home-needs" data-state="needs-you" aria-label="' + escapeHtml(label) + '">' +
-    '<h2 class="kit-home-needs-head">' + escapeHtml(label) + ' ' + count(items.length, { need: true }) + '</h2>' +
+    '<h2 class="kit-home-needs-head">' + escapeHtml(label) + (opts.noCount === true ? '' : ' ' + count(items.length, { need: true })) + '</h2>' +
     '<ul class="kit-home-needs-list">' + rows + '</ul></section>';
 }
 
