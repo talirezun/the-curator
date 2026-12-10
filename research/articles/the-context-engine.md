@@ -421,7 +421,7 @@ That is the cost this layer is meant to remove. When I wrote this, I was buildin
 
 | What the test exposed | What changed | Status on 26 September 2026 |
 |---|---|---|
-| Without `AGENTS.md`, Antigravity saved to `main` and replaced Claude Code's handoff | **v3.74.0**: a save that replaces another tool's handoff says whose, when and its headline, and keeps the replaced text once as [`previous.md`](../../docs/spec/working-state-v1.md#6b-previousmd--one-kept-copy-of-another-agent-harnesss-handoff-v3740). **v3.76.0**: a save with no scope goes to a scope named for the tool that saved it | Warned and recoverable; an explicit shared scope can still reach the collision, by design |
+| Without `AGENTS.md`, Antigravity saved to `main` and replaced Claude Code's handoff | **v3.74.0**: a save that replaces another tool's handoff says whose, when and its headline, and keeps the replaced text once as [`previous.md`](../../docs/spec/working-state-v1.md#6b-previousmd--one-kept-copy-of-another-tools-handoff-v3740). **v3.76.0**: a save with no scope goes to a scope named for the tool that saved it | Warned and recoverable; an explicit shared scope can still reach the collision, by design |
 | After a sync, an older handoff could open as "latest" (file dates) | **v3.74.0**: "latest" is ordered by the agent's recorded save time | Held across two Macs on 26 September |
 | One tool, several spellings, counted as several tools | **v3.74.0**: one normaliser for tool names, used by the app and the widget | — |
 | An open conversation did not re-read on "continue" | **v3.76.1**: the instructions say to re-read on continue, resume, or after a pause | Sonnet 5: 0 of 8 → 8 of 8. Haiku 4.5: no measurable change |
