@@ -306,7 +306,7 @@ section('§4  inviteRequestBody — the exact body POSTed to /generate-invite');
 }
 {
   const b = sharedApi.inviteRequestBody(conn({ data_handling_terms: undefined }));
-  eq(b.data_handling_terms, 'contributor_retains', 'absent terms read-only copy the route default — this is what the caution warns about');
+  eq(b.data_handling_terms, 'contributor_retains', 'absent terms mirror the route default — this is what the caution warns about');
 }
 {
   const b = sharedApi.inviteRequestBody(conn({ data_handling_terms: 'organisational' }));

@@ -1321,7 +1321,7 @@ section('§13  v3.65.3 — the read-only copy name, the early refusal, the order
   eq(JSON.stringify(Object.keys(req).sort()),
     JSON.stringify(['github_repo_name', 'github_repo_owner', 'shared_brain_slug', 'shared_domain', 'storage_type']),
     'the clash request carries exactly the five public fields — no credential');
-  eq(req.shared_brain_slug, 'research-group-2026', '…asking about the read-only copy the save would write');
+  eq(req.shared_brain_slug, 'research-group-2026', '…asking about the mirror the save would write');
   eq(pure.clashCheckRequest({ repo: 'nope', name: 'x' }), null, 'metadata that names no repo asks nothing');
   eq(pure.clashMessage({ ok: true }, 'join'), null, 'no clash, no sentence');
   const mirror = { ok: false, kind: 'mirror', label: 'Reading Group', mirror: 'shared-reading-group', error: 'SharedBrain connection: …' };

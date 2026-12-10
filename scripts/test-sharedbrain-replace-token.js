@@ -481,7 +481,7 @@ try {
     const pu = await request('POST', `/api/sharedbrain/${NEW_ID}/push`, { local_domain: 'research' });
     ok(pu.status === 200 && !/is read-only/.test(pu.text), 'Send is no longer refused as read-only', { status: pu.status, text: pu.text.slice(0, 300) });
     const p1 = await request('POST', `/api/sharedbrain/${NEW_ID}/pull`, {});
-    ok(/"type":"done"/.test(p1.text) && !/Refusing to pull/.test(p1.text), 'a Get updates reuses the read-only copy the old membership left behind', p1.text.slice(-300));
+    ok(/"type":"done"/.test(p1.text) && !/Refusing to pull/.test(p1.text), 'a Get updates reuses the mirror the old membership left behind', p1.text.slice(-300));
   }
 
   // ═══════════════════════════════════════════════════════════════════════

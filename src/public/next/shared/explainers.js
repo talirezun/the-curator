@@ -1107,8 +1107,8 @@ const E = {
     lead: '**Back up now** sends this computer’s changes to your private GitHub copy and brings in your other computers’.',
     points: [
       { icon: 'file', text: 'Pages, conversations and project handoffs travel; original files stay here.' },
-      { icon: 'computer', text: 'A backup that sends names its computer; a receive-only one leaves none.' },
-      { icon: 'clock', text: 'It works both ways: a deletion on one computer reaches the others.' },
+      { icon: 'clock', text: 'Each backup is a git commit; a git client can undo one.' },
+      { icon: 'computer', text: 'It works both ways: a deletion on one computer reaches the others.' },
     ],
     guide: { key: 'backup.page', heading: 'Backup across computers' },
   },

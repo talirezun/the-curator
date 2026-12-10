@@ -191,8 +191,8 @@ for (const f of fixtures) {
   ok(/id="qualify-stop"/.test(running) && (running.match(/id="browse-qualify-host"/g) || []).length === 1, 'Simple: a running test keeps its Stop, in ONE panel (unique ids)');
   const runningPro = await paint('providers', true, (st) => { st.qualify = { modelId: 'gemini-3.1-flash-lite', phase: 'running', runs: [], total: 9, startedAt: Date.now() }; });
   ok(/id="qualify-stop"/.test(runningPro) && !/data-stg-qualify/.test(runningPro), 'Pro: the catalogue hosts the panel; the Simple block is not drawn beside it');
-  const simpleF = await paint('storage', false, fixtures.find((x) => /Sync is connected/.test(x.name)).mutate);
-  ok(/data-stg-act="open-sync"[^>]*>Open Sync</.test(simpleF), 'the folder refusal offers Open Backup beside it');
+  const simpleF = await paint('storage', false, fixtures.find((x) => /Backup is connected/.test(x.name)).mutate);
+  ok(/data-stg-act="open-sync"[^>]*>Open Backup</.test(simpleF), 'the folder refusal offers Open Backup beside it');
   const tokenFail = await paint('storage', false, fixtures.find((x) => /GitHub token/.test(x.name)).mutate);
   ok(/kit-notice-attention/.test(tokenFail) && /did not read that repository/.test(words(tokenFail)), 'a failing saved token is a needs-you notice in Simple');
 }
@@ -398,14 +398,14 @@ section('§H the GitHub read token on Knowledge folder: in Simple, as the orches
   const sS = panelOf(await paint('storage', false, null, saved));
   const sP = panelOf(await paint('storage', true, null, saved));
   ok(/A GitHub read-only token is saved\./.test(words(sS)) && /A GitHub read-only token is saved\./.test(words(sP)), 'saved: said in a sentence, in both modes');
-  ok(/id="gh-token-edit"[^>]*>Replace token</.test(sS) && /id="gh-token-test"/.test(sS) && /id="gh-token-disconnect"/.test(sS),
+  ok(/id="gh-token-edit"[^>]*>Replace GitHub token</.test(sS) && /id="gh-token-test"/.test(sS) && /id="gh-token-disconnect"/.test(sS),
     'Simple: Replace token, Test and Disconnect (every token task finishes in Simple)');
   ok(!/ends in/.test(words(sS)) && /ends in …7c2e · fine-grained/.test(words(sP)), 'the token\'s detail line (ends in …, its kind) is Pro\'s', words(sS).slice(0, 300));
   const nS = panelOf(await paint('storage', false, null, none));
-  ok(/No GitHub read-only token\./.test(words(nS)) && /id="gh-token-edit"[^>]*>Add token</.test(nS) && !/id="gh-token-test"/.test(nS),
+  ok(/No GitHub read-only token\./.test(words(nS)) && /id="gh-token-edit"[^>]*>Add GitHub token</.test(nS) && !/id="gh-token-test"/.test(nS),
     'not saved: the sentence and Add token (nothing to test yet)');
   const okTest = panelOf(await paint('storage', false, (st) => { st.ghTokenTest = { ok: true, repo: 'owner/repo', ref: 'main', sha: 'abcdef1234' }; }, saved));
-  ok(/Token reads this repository/.test(words(okTest)) && !/kit-notice-attention/.test(okTest), 'a passing test: its result in Simple, and no needs-you notice');
+  ok(/GitHub token reads this repository/.test(words(okTest)) && !/kit-notice-attention/.test(okTest), 'a passing test: its result in Simple, and no needs-you notice');
   const classic = { '/api/config/github-read-token': { ok: true, present: true, last4: '9f9f', kind: 'classic' } };
   ok(/This is a classic token/.test(words(panelOf(await paint('storage', false, null, classic)))), 'a classic token\'s caution is a warning: said in Simple');
   // The Projects Documents door asks for "storage" today (views/memory.js is

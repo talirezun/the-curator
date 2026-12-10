@@ -23,9 +23,9 @@
 export const SHAPES = Object.freeze(['research-page', 'full']);
 
 export const KEEP_WORDS = Object.freeze({
-  button: 'Keep',
-  kicker: 'Keep this research',
-  save: 'Save to your wiki',
+  button: 'Save to wiki',
+  kicker: 'Save this research',
+  save: 'Save to wiki',
   shapes: Object.freeze({
     'research-page': 'One research page',
     full: 'Research page + new topic pages',

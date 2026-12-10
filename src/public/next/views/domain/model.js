@@ -21,6 +21,7 @@
 //            quiet "‹ Back to ‹tab›" line.
 
 import { fmtCount, fmtPages, fmtAge, fmtSize } from '../../shared/format.js';
+import { ENTITIES, CONCEPTS, SUMMARIES } from '../../shared/words.js';
 
 /** The tab strip's id prefix (DOM ids `dmt-tab-<id>`, `dmt-panel-<id>`). */
 export const DOMAIN_TABS_ID = 'dmt';
@@ -211,9 +212,9 @@ export function sidebarFigure(pageCount) {
  *  Pro adds Domain files (CLAUDE.md, index.md, log.md and the originals). */
 export const KIND_CHOICES = Object.freeze([
   { id: 'all', label: 'All' },
-  { id: 'entities', label: 'Entities' },
-  { id: 'concepts', label: 'Concepts' },
-  { id: 'summaries', label: 'Summaries' },
+  { id: 'entities', label: ENTITIES },
+  { id: 'concepts', label: CONCEPTS },
+  { id: 'summaries', label: SUMMARIES },
 ]);
 export const FILES_CHOICE = Object.freeze({ id: 'files', label: 'Domain files' });
 /** Pro's lens: which kind of document the table lists. */

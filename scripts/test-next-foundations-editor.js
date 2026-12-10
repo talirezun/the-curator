@@ -452,7 +452,7 @@ section('§3 — THE CHOICE, AS A REQUEST BODY');
   m.repoRoot = '   /Users/x/code/p   ';
   eq('a typed root is TRIMMED', FI.chooserBody(m).repoRoot, '/Users/x/code/p');
   ok('...and `files` is omitted while nothing is ticked, because an empty array asks the '
-    + 'server to read-only copy nothing, which reads on the wire as a mistake',
+    + 'server to mirror nothing, which reads on the wire as a mistake',
   !('files' in FI.chooserBody(m)), JSON.stringify(FI.chooserBody(m)));
 
   m.candidates = [

@@ -77,6 +77,7 @@ export const ALLOW = [
   // — "mirror" ——————————————————————————————————————————————————————————
   { word: 'mirror', in: /./, file: /(^|\/)(foundations-[a-z]+|foundations)\.js$|explainers\.js$|read-(page|model|wire)\.js$/, why: 'a foundation mirrored from a folder or repository (a different thing from a Shared Brain’s read-only copy)' },
   { word: 'Mirror', in: /./, file: /(^|\/)foundations-[a-z]+\.js$/, why: 'the same: the foundation Mirror button' },
+  { word: 'mirror', in: /Foundations (use it to|need one to|mirror)|the one you mirror/, file: /views\/settings(\/model)?\.js$/, why: 'the same: the GitHub read-only token lets a project’s Foundations mirror a repository (Settings)' },
   { word: 'mirrors', in: /./, file: /(^|\/)foundations-[a-z]+\.js$|explainers\.js$/, why: 'the same: what a project’s foundation source mirrors' },
   // — "Sync" is a name in ONE place we do not control ——————————————————
   // (none)

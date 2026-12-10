@@ -193,7 +193,7 @@ const sandboxSrc = `
   function seedHealthSummaries() {}
   function rescan() {}
   function setMain(html) { calls.setMain.push(html); }
-  function render(GitHub token, mode) { calls.renders.push(mode || 'press'); renderMain(GitHub token); }
+  function render(token, mode) { calls.renders.push(mode || 'press'); renderMain(token); }
   function domainsHeader() { return ''; }
   const loadGate = null;
   function gatedLoader() { return ''; }
@@ -333,7 +333,7 @@ const PROJECT_ROW = { project: 'exhibit-site', hasBrief: true, writtenAt: null }
 const FIXTURES = {
   'a read-only copy (with a project)': {
     w: { readonly: true, slug: 'shared-cohort', projects: [PROJECT_ROW] },
-    must: ['Edits here are not kept', 'This read-only copy is read-only. Its projects cannot be created, renamed or deleted here'],
+    must: ['Edits here are not kept', 'This read-only copy cannot be changed here. Its projects cannot be created, renamed or deleted'],
   },
   'a page banner (an outcome, Health’s included)': {
     w: { state: { banner: { tone: 'success', text: 'Repaired 3 links in 2 pages.' } } },

@@ -463,7 +463,7 @@ section('§5  WHAT WAS CUT HAS NOT RETURNED, IN EITHER SHAPE');
     !/variant: 'sidebar'/.test(s) && !/class="sidebar-hint"/.test(s));
   // v4.12.0: `sync.page` is retired; `backup.page` says what travels.
   ok('sync.js: ...and what travels is said in the backup.page explainer instead',
-    /Pages, chats and project handoffs travel; original files stay here/.test(
+    /Pages, conversations and project handoffs travel; original files stay here/.test(
       readFileSync(join(SHARED_DIR, 'explainers.js'), 'utf8')));
 
   // A WARNING IS NEVER BEHIND THE MARK. sync.js's cross-write refusal explains

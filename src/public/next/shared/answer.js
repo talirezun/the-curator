@@ -48,6 +48,7 @@
 // inline marker, the Sources block) and shared/page-chip.css (the ONE page
 // chip, shared with the reader). Both linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
+import { CITED_PAGES } from './words.js';
 import { table } from './table.js';
 import { pageKindTag } from './page-kind.js';
 import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel, cleanPageTitle, slugTitle, keyFactsParent } from './cited-path.js';
@@ -403,7 +404,7 @@ export function sourcesHtml(sources, mentions, opts) {
   }
   // THE COUNT IS PAGES, AND ONLY PAGES (v3.76.0, F9).
   const headWords = typeof map.head === 'string' && map.head && list.length ? map.head
-    : list.length ? 'Cited pages · ' + list.length + ' quoted' : 'Cited pages · no wiki page';
+    : list.length ? CITED_PAGES + ' · ' + list.length + ' quoted' : CITED_PAGES + ' · no wiki page';
   const cut = headWords.indexOf(' · ');
   const headHtml = cut > 0
     ? '<strong class="answer-sources-name">' + escHtml(headWords.slice(0, cut)) + '</strong>' + escHtml(headWords.slice(cut))

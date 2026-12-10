@@ -11242,7 +11242,7 @@ function renderStorage(domainsMonitorHtml) {
   const crossBusy = crossWriteBusy();
   const chooseDisabled = state.pickingFolder || crossBusy;
   const chooseTitle = (crossBusy && !state.pickingFolder)
-    ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge folder folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
+    ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
     : '';
 
   const lede = 'The folder every domain lives in. Point Obsidian at it as a vault.';
@@ -11261,7 +11261,7 @@ function renderStorage(domainsMonitorHtml) {
     '</div>' +
     '<div class="settings-note-row">' +
       icon('folder', 15) +
-      '<span>Moving this folder loses nothing; the graph is picked up as-is. While Backup is connected the folder can\u2019t change: disconnect Backup first.</span>' +
+      '<span>Moving this folder loses nothing; the wiki is picked up as-is. While Backup is connected the folder can\u2019t change: disconnect Backup first.</span>' +
     '</div>' +
     (state.folderWarning ? renderStatus({ state: 'attention', title: 'Worth knowing about this folder', detail: state.folderWarning }) : '') +
     renderTypedFolderFallback() +
@@ -11269,7 +11269,7 @@ function renderStorage(domainsMonitorHtml) {
     (typeof domainsMonitorHtml === 'string' ? domainsMonitorHtml : '');
 
   return settingsBlock(null, 'storage-folder', 'Vault folder', lede, body, 'settings.vault-folder',
-    renderCrossWriteBanner('wait for it to finish before changing the knowledge folder folder.'));
+    renderCrossWriteBanner('wait for it to finish before changing the knowledge folder.'));
 }
 
 /**
@@ -11335,7 +11335,7 @@ function renderGithubReadToken() {
   const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
   const sentenceHtml = (typeof state !== 'undefined' && state && typeof state.ghTokenSentenceHtml === 'string') ? state.ghTokenSentenceHtml : '';
 
-  const lede = 'Lets a project\u2019s Foundations read-only copy from a GitHub repository, read-only.';
+  const lede = 'Lets a project\u2019s Foundations mirror a GitHub repository, read-only.';
 
   let bodyHtml;
   if (state.ghTokenLoadError && !st) {
@@ -11414,7 +11414,7 @@ function renderGithubReadToken() {
       ? '<div class="settings-note-row settings-note-row-warn" data-gh-token-caution>' +
           icon('alertTriangle', 15) +
           '<span>This is a classic token. With the <code class="mono">repo</code> scope it can read every ' +
-          'repository this account owns, not only the one you read-only copy. A fine-grained, GitHub read-only token ' +
+          'repository this account owns, not only the one you mirror. A fine-grained, GitHub read-only token ' +
           'is safer \u2014 the \u24d8 above says how to make one.</span>' +
         '</div>'
       : '';
