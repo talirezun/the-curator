@@ -1,6 +1,6 @@
 ---
 name: my-curator
-description: Use when interacting with the user's My Curator second brain via the my-curator MCP. Activates for READ ("what does my wiki say about X", "what do I know about X", "search my notes", "deep research my second brain", "find every source that mentions Y", "what does our cohort wiki say"), WRITE ("save to my wiki", "remember this", "add this to my second brain", "compile our findings", "put this in my projects domain"), Shared Brain contribution ("save to our shared brain", "contribute to the cohort wiki"), and maintenance ("check my wiki", "find broken links", "scan for duplicate pages"). Enforces atomic decomposition (entities, concepts, summaries), grounds every wikilink in an existing slug before writing, refuses speculative links on fresh domains, respects per-domain siloing, and treats Shared Brain mirrors as read-only, routing contributions through the user's own opted-in domain. Always calls list_domains and get_index before composing any write.
+description: Use when interacting with the user's My Curator second brain via the my-curator MCP. Activates for READ ("what does my wiki say about X", "what do I know about X", "search my notes", "deep research my second brain", "find every source that mentions Y", "what does our shared wiki say"), WRITE ("save to my wiki", "remember this", "add this to my second brain", "compile our findings", "put this in my projects domain"), Shared Brain contribution ("save to our shared brain", "contribute to the shared wiki"), and maintenance ("check my wiki", "find broken links", "scan for duplicate pages"). Enforces atomic decomposition (entities, concepts, summaries), grounds every wikilink in an existing slug before writing, refuses speculative links on fresh domains, respects per-domain siloing, and treats read-only copies of Shared Brains as read-only, routing contributions through the user's own opted-in domain. Always calls list_domains and get_index before composing any write.
 allowed-tools: mcp__my-curator__list_domains mcp__my-curator__get_index mcp__my-curator__get_graph_overview mcp__my-curator__get_tags mcp__my-curator__search_wiki mcp__my-curator__search_cross_domain mcp__my-curator__get_node mcp__my-curator__get_connected_nodes mcp__my-curator__get_backlinks mcp__my-curator__get_summary mcp__my-curator__get_raw_source mcp__my-curator__get_working_state mcp__my-curator__get_project_context mcp__my-curator__list_projects mcp__my-curator__compile_to_wiki mcp__my-curator__scan_wiki_health mcp__my-curator__fix_wiki_issue mcp__my-curator__scan_semantic_duplicates mcp__my-curator__get_health_dismissed mcp__my-curator__dismiss_wiki_issue mcp__my-curator__undismiss_wiki_issue mcp__my-curator__save_working_state mcp__my-curator__save_project_brief mcp__my-curator__save_foundation
 ---
 
@@ -14,15 +14,15 @@ This skill is the canonical playbook for working with the user's **My Curator** 
 
 | File | Open it when |
 |---|---|
-| [shared-brain.md](shared-brain.md) | a `shared-*` domain is involved, or the user mentions a cohort / team wiki |
+| [shared-brain.md](shared-brain.md) | a `shared-*` domain is involved, or the user mentions a team wiki or shared wiki |
 | [maintenance.md](maintenance.md) | you are actually making Health calls — the call shapes, the orphan recipe, the clean-up script |
 | [examples.md](examples.md) | you want a worked end-to-end dialogue |
 
 ## §1 — What the second brain is
 
-The user's "second brain" is a Curator-managed wiki: plain markdown files organised into a knowledge graph the user has built up over time. It lives on disk under `domains/<name>/wiki/` and is browsed visually in Obsidian, queried in the Curator app, and accessed by you via the my-curator MCP.
+The user's "second brain" is a Curator-managed wiki: plain markdown files organised into a network of pages and links the user has built up over time. It lives on disk under `domains/<name>/wiki/` and is browsed visually in Obsidian, queried in the Curator app, and accessed by you via the my-curator MCP.
 
-A wiki is divided into independent **domains** (e.g. `articles`, `business`, `projects`). Each domain is its own knowledge graph with its own pages, schema, and conversations. **Domains are siloed** — there are no automatic links between them and there is no shared inventory. A `[[wikilink]]` in `articles` resolves only against pages in `articles`. Cross-domain *reasoning* is possible (via `search_cross_domain`); cross-domain *linking* is not.
+A wiki is divided into independent **domains** (e.g. `articles`, `business`, `projects`). Each domain is its own network of pages and links with its own pages, schema, and conversations. **Domains are siloed** — there are no automatic links between them and there is no shared inventory. A `[[wikilink]]` in `articles` resolves only against pages in `articles`. Cross-domain *reasoning* is possible (via `search_cross_domain`); cross-domain *linking* is not.
 
 Within a domain, every wiki has three folders:
 
@@ -41,7 +41,7 @@ This is the most important rule. When the user asks you to save something to the
 |---|---|---|
 | **entities/** | The nouns. Specific named things — people, companies, tools, datasets, products, organisations, places. Each has a proper name. | `entities/openai.md`, `entities/anthropic.md`, `entities/gpt-4.md`, `entities/andrej-karpathy.md`, `entities/lumina-pro.md` |
 | **concepts/** | The verbs / ideas. Theories, techniques, frameworks, principles, methodologies. Ideas without a single owner. | `concepts/rag.md`, `concepts/agentic-workflows.md`, `concepts/context-engineering.md`, `concepts/llm-deployment-strategies.md` |
-| **summaries/** | The glue. One summary page per ingested source or compiled conversation. The narrative that connects entities to concepts for that source. | `summaries/lumina-pro-research-notes-2026-04-27-...md` |
+| **summaries/** | The glue. One summary page per added source or compiled conversation. The narrative that connects entities to concepts for that source. | `summaries/lumina-pro-research-notes-2026-04-27-...md` |
 
 **Slug rules.** Filenames are lowercase, hyphenated, and become the slug used in `[[wikilinks]]`:
 
@@ -51,7 +51,7 @@ concepts/agentic-workflows.md →  [[agentic-workflows]]
 summaries/<title>-<hash>.md   →  [[summaries/<title>-<hash>]]
 ```
 
-**Dots can be READ but cannot be CREATED, and the asymmetry is real.** Pages with interior dots exist in real wikis — `entities/claude-sonnet-3.5.md` → `[[claude-sonnet-3.5]]`, `entities/express.js.md` → `[[express.js]]` — usually created by ingest. Every read tool accepts them: do not strip or rewrite the dot when calling `get_node`, `get_backlinks`, `get_summary` or `get_raw_source`, and never silently retarget one version to another. But `compile_to_wiki` validates an `additional_pages` slug against `/^[a-z0-9][a-z0-9-]*$/i` — **hyphens and alphanumerics only** — so a dotted path is refused at the tool boundary with *"slug … must be lowercase alphanumeric with hyphens"*. If you need a page for `express.js` and it does not exist, create `express-js` and say what you did, or ask the user. Do not keep retrying the dotted form. (A leading dot, a trailing dot, `..`, spaces and accented characters are refused on **read** as well — if a slug from `search_wiki` comes back as "Invalid slug", that is why, and the answer is to tell the user, not to guess a nearby slug.)
+**Dots can be READ but cannot be CREATED, and the asymmetry is real.** Pages with interior dots exist in real wikis — `entities/claude-sonnet-3.5.md` → `[[claude-sonnet-3.5]]`, `entities/express.js.md` → `[[express.js]]` — usually created when a source is added. Every read tool accepts them: do not strip or rewrite the dot when calling `get_node`, `get_backlinks`, `get_summary` or `get_raw_source`, and never silently retarget one version to another. But `compile_to_wiki` validates an `additional_pages` slug against `/^[a-z0-9][a-z0-9-]*$/i` — **hyphens and alphanumerics only** — so a dotted path is refused at the tool boundary with *"slug … must be lowercase alphanumeric with hyphens"*. If you need a page for `express.js` and it does not exist, create `express-js` and say what you did, or ask the user. Do not keep retrying the dotted form. (A leading dot, a trailing dot, `..`, spaces and accented characters are refused on **read** as well — if a slug from `search_wiki` comes back as "Invalid slug", that is why, and the answer is to tell the user, not to guess a nearby slug.)
 
 `[[wikilinks]]` use **bare slugs** (no folder prefix) for entities and concepts. Summaries are the **one exception** — they keep their `summaries/` prefix because they live in a sibling folder Obsidian needs for routing. So: `[[openai]]` not `[[entities/openai]]`. But: `[[summaries/foo]]` not `[[foo]]` for summaries.
 
@@ -67,15 +67,15 @@ Before you do anything, know which domain you're working in.
    beside `knowledgeDomainsDefaulted`, which says whether the owner chose the list or it
    fell back to the project's own domain. Search there rather than asking again. (v3.65.0;
    an older server omits both fields, and an absent list means "not told", never "none".)
-5. **Domains are siloed.** Don't try to write a link from one domain to a page in another. If the user wants cross-domain synthesis, that's a `search_cross_domain` reading task — not a writing task.
+5. **Domains are siloed.** Don't try to write a link from one domain to a page in another. If the user wants cross-domain answers, that's a `search_cross_domain` reading task — not a writing task.
 
-### §3.1 — Shared Brain mirrors, in one paragraph
+### §3.1 — Read-only copies of Shared Brains, in one paragraph
 
-Some domains in `list_domains` are **Shared Brain mirrors** — named `shared-<slug>` (e.g. `shared-cohort`). They are local **read-only** copies of a collective wiki. **Reading one is unrestricted**: all fourteen read tools work normally (seventeen, counting the three read-only scans that sit in the health block), and answering *"what does our cohort wiki say about X?"* by traversing a mirror is exactly what it is for. **Writing to one is refused**: all seven mutating tools check the domain's `CLAUDE.md` for `readonly: true` and return an error telling you to call the tool on the user's personal opted-in domain instead, then press **Send** on that Shared Brain's page in the app's **Team's brain**. The pure scans — `scan_wiki_health`, `scan_semantic_duplicates`, `get_health_dismissed` — are not guarded, correctly, because they only read. **Whenever a `shared-*` domain is in play, open [shared-brain.md](shared-brain.md)** for the contribution flow, the verbatim refusal text and the dialogue scripts.
+Some domains in `list_domains` are **read-only copies of Shared Brains** — named `shared-<slug>` (e.g. `shared-team`). They are local **read-only** copies of a shared wiki. **Reading one is unrestricted**: all fourteen read tools work normally (seventeen, counting the three read-only scans that sit in the health block), and answering *"what does our shared wiki say about X?"* by traversing a read-only copy is exactly what it is for. **Writing to one is refused**: all seven mutating tools check the domain's `CLAUDE.md` for `readonly: true` and return an error telling you to call the tool on the user's personal opted-in domain instead, then press **Send** on that Shared Brain's page in the app's **Team's brain**. The pure scans — `scan_wiki_health`, `scan_semantic_duplicates`, `get_health_dismissed` — are not guarded, correctly, because they only read. **Whenever a `shared-*` domain is in play, open [shared-brain.md](shared-brain.md)** for the contribution flow, the verbatim refusal text and the dialogue scripts.
 
 ## §4 — Reading workflow (deep research)
 
-When the user asks a question of their wiki, your job is to traverse the graph efficiently and synthesise — not just keyword-search.
+When the user asks a question of their wiki, your job is to traverse the graph efficiently and combine what you find — not just keyword-search.
 
 ### The five reading patterns
 
@@ -83,9 +83,9 @@ When the user asks a question of their wiki, your job is to traverse the graph e
 |---|---|---|
 | **Topology orientation** | `get_graph_overview` | "Show me the shape of my <domain> knowledge". Returns hubs, orphan sample, top tags. Always cheap; safe first move on a new domain. |
 | **Targeted retrieval** | `search_wiki` → `get_node` | "What does my wiki know about X?". Search ranks results; fetch the top 1–3 with get_node for full content. |
-| **Bidirectional tracing** | `get_node` + `get_backlinks` | "Every source that mentions Y". Pull the entity page; then list every page that links to it. |
+| **Bidirectional tracing** | `get_node` + `get_backlinks` | "Every source that mentions Y". Fetch the entity page; then list every page that links to it. |
 | **Multi-hop traversal** | `get_connected_nodes` | "How is X connected to the rest?". Returns the neighborhood up to 2 hops, ranked by hop+degree. |
-| **Tag-driven clusters** | `get_tags` (with `filter`) → `get_node` | "Pages tagged ai-safety, then synthesise". Tag inventory then per-page fetch. |
+| **Tag-driven clusters** | `get_tags` (with `filter`) → `get_node` | "Pages tagged ai-safety, then combine what you find". Tag inventory then per-page fetch. |
 | **Verbatim / exact figure** | `get_summary` (check its `## Key Facts` first) or `get_node`, then `get_raw_source` only on escalation | "What's the exact quote?" / "Check the actual source for that number." See §4.1 — this is the one pattern where reaching for the tool too early is a mistake, not a shortcut. |
 
 ### §4.1 — Compiled first, verbatim only on escalation
@@ -101,19 +101,19 @@ Do NOT reach for `get_raw_source` as your first move on a research question, and
 Three things to know about the tool itself:
 
 - **It never returns binary.** PDFs are text-extracted server-side; you get plain text, capped in size, with the response telling you when it was truncated.
-- **"The original isn't on this machine" is a normal, expected answer — not an error.** Raw source files never sync (only wiki pages do), so on any machine other than the one that ingested a document — including right after the user pulls via Sync, or on a Shared Brain mirror — you'll be told the filename, size, and ingest date instead of the text. Report that plainly; it does not mean anything is broken or lost.
+- **"The original isn't on this computer" is a normal, expected answer — not an error.** Original files are never backed up (only wiki pages are), so on any computer other than the one that added a document — including right after the user gets a copy through Backup, or on a read-only copy of a Shared Brain — you'll be told the filename, size, and the date it was added instead of the text. Report that plainly; it does not mean anything is broken or lost.
 - **A `source:` that is a URL is reported as text, never fetched.** Some summaries record a web page instead of a local file. Don't attempt to retrieve it yourself — just relay what the tool returns.
 
 ### Cross-domain reasoning
 
-`search_cross_domain` queries every domain at once. Use this when the user asks something like *"What patterns appear across both my articles and my projects domains?"*. The tool returns matches scoped per-domain — synthesise them in the conversation. **You cannot create persistent cross-domain links** — that's a fundamental property of the wiki architecture (see §3).
+`search_cross_domain` queries every domain at once. Use this when the user asks something like *"What patterns appear across both my articles and my projects domains?"*. The tool returns matches scoped per-domain — pull them together in the conversation. **You cannot create persistent cross-domain links** — that's a fundamental property of the wiki architecture (see §3).
 
 ### The opening move that usually works
 
 For a deep-research request, this two-step is almost always the right start:
 
 1. `get_graph_overview(domain)` — orient yourself on hubs, clusters, orphan sample.
-2. Based on what you see, decide which entities/concepts are worth `get_node` calls, then synthesise.
+2. Based on what you see, decide which entities/concepts are worth `get_node` calls, then combine what you find.
 
 You don't need to enumerate everything. The wiki is large; reasoning over hubs and surfacing connections is the value.
 
@@ -123,7 +123,7 @@ This is the rule that produces ZERO broken links and ZERO duplicate pages. **Fol
 
 ### The playbook
 
-**Step 0 — Check the target isn't a Shared Brain mirror.** If the domain starts with `shared-`, STOP and read [shared-brain.md](shared-brain.md) — redirect the write to the user's personal opted-in domain. A direct write to a `shared-*` mirror is refused with a clear error, but earlier rejection saves a round trip.
+**Step 0 — Check the target isn't a read-only copy of a Shared Brain.** If the domain starts with `shared-`, STOP and read [shared-brain.md](shared-brain.md) — redirect the write to the user's personal opted-in domain. A direct write to a `shared-*` read-only copy is refused with a clear error, but earlier rejection saves a round trip.
 
 **Step 1 — Confirm the domain.** Per §3.
 
@@ -142,7 +142,7 @@ This lists entity slugs from the files on disk — complete even when index.md h
   ```
   It returns exactly the pages that exist, plus `not_found`, each with up to 3 `near` slugs on disk that differ only by case, hyphens or a plural. **Adopt a `near` slug** instead of inventing a variant; anything still not found is either created in `additional_pages` or written as plain prose.
 
-For what a page is ABOUT, `get_index(domain)` returns index.md with one-line descriptions, paged the same way when it is large. For "list my sources" or a timeline, `get_index(domain, view="pages", type="summary")` lists every summary with its `created`/`date` — those are the dates The Curator INGESTED the source, not when it was written; `source` is the original file name. For specific topics that might already have pages, also call `search_wiki` to find variant slugs.
+For what a page is ABOUT, `get_index(domain)` returns index.md with one-line descriptions, paged the same way when it is large. For "list my sources" or a timeline, `get_index(domain, view="pages", type="summary")` lists every summary with its `created`/`date` — those are the dates The Curator ADDED the source, not when it was written; `source` is the original file name. For specific topics that might already have pages, also call `search_wiki` to find variant slugs.
 
 **Step 3 — Decide: what's new vs what already exists.** For every concept or entity you're about to mention:
 
@@ -222,7 +222,7 @@ Use `dry_run: true` when you are unsure. It shows which pages are creates and wh
 ### The two refusals you will actually meet
 
 - **Idempotency.** `compile_to_wiki` refuses a re-compile when title + content + date hash to the same slug: *"Already compiled to summaries/… Same content + title + date detected."* That is correct behaviour, not a bug. To extend a previous compile, add new content first — a changed corpus hashes to a new slug and proceeds normally.
-- **`conflict: 'file_lock'`.** *"Another process is writing to <domain> right now"* means the Curator app is mid-ingest or mid-compile on that domain and holds the file lock; the MCP server is a separate process and shares the lock through a `.write-lock` file. **Nothing was written and nothing was lost.** Wait a moment and retry the **identical** call — it is safe to repeat, because a call that wrote nothing did not move the idempotency hash. Do not edit the payload to "get past" it, and do not tell the user their save failed; tell them the app is busy. Only if it persists for many minutes is the lock plausibly stale (it expires after 30 minutes), and then the fix is theirs, not yours.
+- **`conflict: 'file_lock'`.** *"Another process is writing to <domain> right now"* means the Curator app is partway through adding a source or saving to the wiki on that domain and holds the file lock; the MCP server is a separate process and shares the lock through a `.write-lock` file. **Nothing was written and nothing was lost.** Wait a moment and retry the **identical** call — it is safe to repeat, because a call that wrote nothing did not move the idempotency hash. Do not edit the payload to "get past" it, and do not tell the user their save failed; tell them the app is busy. Only if it persists for many minutes is the lock plausibly stale (it expires after 30 minutes), and then the fix is theirs, not yours.
 
 ### Don'ts
 
@@ -250,26 +250,26 @@ Four rules that hold whatever you are fixing:
 3. **`orphans` is a scan category and a dismissal type — it is not a `fix_wiki_issue` type.** `fix_wiki_issue` takes exactly eight types — `brokenLinks`, `folderPrefixLinks`, `crossFolderDupes`, `hyphenVariants`, `missingBacklinks`, `summaryLinkSections`, `orphanLink`, `semanticDupe` — and passing `"orphans"` is rejected outright. Every one of those is **pass the scan object through unchanged** except `orphanLink`, which you must **compose**: the scanner emits `{path, type, slug}` and the fixer needs `{orphanSlug, targetSlug, description}`, where `targetSlug` is your judgement and therefore needs the user's agreement first.
 4. **`scan_semantic_duplicates` costs money** (~$0.005–$0.03 per scan, it calls the LLM). Only run it when the user explicitly asks, and use `estimate_only: true` first to show the cost before committing. A large domain takes several runs: each checks only the next `max_pairs` pairs and remembers its answers on that computer, so report `checked_pairs`, `total_pairs` and `left_pairs` rather than implying the domain was covered. `left_pairs: 0` means no call and no spend.
 
-**For the actual call shapes — the pass-through rule, the `orphanLink` recipe, the clean-up dialogue, dismissals, and Health on mirrors — open [maintenance.md](maintenance.md) before you start making Health calls.**
+**For the actual call shapes — the pass-through rule, the `orphanLink` recipe, the clean-up dialogue, dismissals, and Health on read-only copies — open [maintenance.md](maintenance.md) before you start making Health calls.**
 
 ## §7 — Tool reference
 
 | Tool | Purpose | When |
 |---|---|---|
 | `list_domains` | List domains | Always when domain is unclear |
-| `get_index` | Page catalog — index.md with descriptions, or `view="pages"`: every slug, type, title and ingest date from disk; `type` filter; paged; `slugs=[...]` checks candidates and offers `near` variants | Always before any write (`view="pages"`; `slugs=[...]` on a large domain) |
+| `get_index` | Page catalog — index.md with descriptions, or `view="pages"`: every slug, type, title and date added from disk; `type` filter; paged; `slugs=[...]` checks candidates and offers `near` variants | Always before any write (`view="pages"`; `slugs=[...]` on a large domain) |
 | `get_graph_overview` | Topology snapshot | First move on a research task |
 | `get_tags` | Tag inventory | Tag-driven cluster work |
 | `search_wiki` | Ranked search in one domain | Specific topic lookup |
-| `search_cross_domain` | Search across all domains | Cross-domain synthesis only (read) |
-| `get_node` | Full page with frontmatter | Detail pull on a known slug |
+| `search_cross_domain` | Search across all domains | Cross-domain answers only (read) |
+| `get_node` | Full page with frontmatter | Detail fetch on a known slug |
 | `get_connected_nodes` | Neighborhood traversal | "How is X connected" |
 | `get_backlinks` | Incoming-link list | "Every source that mentions X" |
-| `get_summary` | Pull a summary page | When user references a specific source |
-| `get_raw_source` | Pull the original document a summary was built from — verbatim text, never binary | Escalation only — exact quotes/figures. See §4.1 |
-| `get_working_state` | Resume a previous session's handoff (brief, decisions, next steps, journal) | "carry on", "where did we leave off" — call first, before re-reading code |
+| `get_summary` | Fetch a summary page | When user references a specific source |
+| `get_raw_source` | Fetch the original file a summary was built from — verbatim text, never binary | Escalation only — exact quotes/figures. See §4.1 |
+| `get_working_state` | Continue from a previous session's handoff (brief, decisions, next steps, save history) | "carry on", "where did we leave off" — call first, before re-reading code |
 | `get_project_context` | The session-start bootstrap (v3.59.0) — brief + latest handoff + any project foundations not already seen, in one call. A large one arrives in pages of at most 80 KB (v3.70.0): while `foundations.continuation` is present, call again with the same arguments plus `page: N`, and read every page before starting work | Prefer this OVER `get_working_state` at the start of a session; see `curator-continuity` §2 |
-| `list_projects` | What is being built, and where — projects with their newest work-stream, age and headline | You do not know which project the user means. **Ask; never guess** |
+| `list_projects` | What is being built, and where — projects with their newest scope, age and headline | You do not know which project the user means. **Ask; never guess** |
 | `compile_to_wiki` | Save findings as wiki pages | THE write tool — follow §5 |
 | `scan_wiki_health` | Find structural issues | "Check my wiki" |
 | `fix_wiki_issue` | Apply ONE Health fix | After scan, per issue |
@@ -278,17 +278,17 @@ Four rules that hold whatever you are fixing:
 | `dismiss_wiki_issue` | Permanently skip an issue | When user says "leave alone" |
 | `undismiss_wiki_issue` | Restore a dismissal | When user changes their mind |
 | `save_working_state` | Write this session's handoff for the next session to resume | Save early and often — after a decision settles, a trap is found, or a step completes |
-| `save_project_brief` | Rewrite a project's STANDING BRIEF (tier 1 — the user's own document) | **Only when the user explicitly asks.** Never on your own initiative |
-| `save_foundation` | Write or replace ONE canonical document (tier 0, v3.59.0) — architecture, decisions, conventions, roadmap | **Only when the user explicitly asks.** Never on your own initiative — same rule as `save_project_brief` |
+| `save_project_brief` | Rewrite a project's BRIEF (tier 1 — the user's own document) | **Only when the user explicitly asks.** Never on your own initiative |
+| `save_foundation` | Write or replace ONE foundation (tier 0, v3.59.0) — architecture, decisions, conventions, roadmap | **Only when the user explicitly asks.** Never on your own initiative — same rule as `save_project_brief` |
 
-**`save_project_brief` and `save_foundation` are the two tools here you must not reach for helpfully.** Both write documents future sessions are told to treat as authoritative context — the brief as the user's own advance instructions, a foundation as this project's canonical reference — so writing either unasked means editing material other sessions will trust without re-litigating. `save_foundation` additionally **refuses outright** without `commissioned_by_owner: true` on the call — there is no soft failure mode to route around; the tool will not write without it. Both replace their target WHOLE: for the brief, read the current one first and send it back with your changes folded in, or the rest is destroyed, and unlike a handoff there is no journal behind tier 1 to recover it from; for a foundation, the same applies — a partial resend is a partial document. Neither tool records itself as your own initiative: the brief's provenance comment and a foundation's `authoredBy` both name the agent and the harness, and later readers are told an agent wrote it, on the owner's instruction.
+**`save_project_brief` and `save_foundation` are the two tools here you must not reach for helpfully.** Both write documents future sessions are told to treat as authoritative context — the brief as the user's own advance instructions, a foundation as this project's reference — so writing either unasked means editing material other sessions will trust without re-litigating. `save_foundation` additionally **refuses outright** without `commissioned_by_owner: true` on the call — there is no soft failure mode to route around; the tool will not write without it. Both replace their target WHOLE: for the brief, read the current one first and send it back with your changes folded in, or the rest is destroyed, and unlike a handoff there is no save history behind tier 1 to recover it from; for a foundation, the same applies — a partial resend is a partial document. Neither tool records itself as your own initiative: the brief's provenance comment and a foundation's `authoredBy` both name the agent and the harness, and later readers are told an agent wrote it, on the owner's instruction.
 
 **A project's foundations can come from several places, and `save_foundation` writes only the ones kept here.** Each document is written here, copied in from a folder, or mirrored from a folder or a GitHub repository — one project may hold all of them. A save to a **mirrored** document (`source.kind: "repo"`) is refused: the source, not an agent, is the author there, and the fix is a refresh (`repo_root` on a `save_working_state` call, or **Refresh** in the app). A save of a **new** document is fine in any project, including one that also mirrors a repository.
 
 **A document may arrive marked `skeleton: true` (v3.61.0) — a prompt to answer, not a fact.** A
 skeleton is seeded when the user chooses "Curator keeps them" at project creation: real headings,
 under which sit questions ("what are the three or four decisions that would surprise a new
-contributor?"), not invented answers, with a fixed banner at the top saying so. **Fill one in only
+member?"), not invented answers, with a fixed banner at the top saying so. **Fill one in only
 under the owner's commission — never on your own initiative, and never by inventing a fact to
 answer a prompt you have no basis for.** The pasted agent-instructions block a user adds to
 `CLAUDE.md`/`AGENTS.md` (see below) IS that commission for the project it names — its own paragraph
@@ -337,10 +337,10 @@ A compact reminder of what NOT to do:
 10. **Don't fix `semanticDupe` issues without `preview: true` first.** Destructive — deletes files.
 11. **Don't skip `get_index` (`view="pages"`) on writes, and don't page a large domain's full list to ground links** — check your candidates with `slugs=[...]`. Skipping it is the #1 cause of broken links.
 12. **Don't publish unchecked links.** Ground links during composition — against the full list on a small domain, or by checking your candidate slugs with `slugs=[...]` before `compile_to_wiki` on a large one.
-13. **Don't compile to a `shared-*` mirror**, and **don't tell the user you added something to the shared brain** when you compiled to their personal domain. See [shared-brain.md](shared-brain.md).
+13. **Don't compile to a `shared-*` read-only copy**, and **don't tell the user you added something to the shared brain** when you compiled to their personal domain. See [shared-brain.md](shared-brain.md).
 14. **Don't treat `conflict: 'file_lock'` as a failure.** Nothing was written; wait and retry the identical call (§5).
 15. **Don't reach for `get_raw_source` as your default.** The wiki is compiled knowledge — answer from `get_node`/`get_summary` first, and escalate to the raw source only for verbatim quotes, exact figures, or a real gap in the summary (§4.1). Reaching for it by default turns a compiled second brain back into a retrieval-at-query-time system.
-16. **Don't treat "the original isn't on this machine" as an error.** Raw sources never sync — report the filename/date the tool gives you and move on.
+16. **Don't treat "the original isn't on this computer" as an error.** Original files are never backed up — report the filename/date the tool gives you and move on.
 
 ## §9 — Quick reference
 

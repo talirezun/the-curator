@@ -1,10 +1,10 @@
 # Curator Continuity — sample dialogues
 
-Worked end-to-end examples showing how the playbook in [SKILL.md](SKILL.md) plays out. Five scenarios: resuming at session start, saving mid-session, resuming on a different machine, a refusal handled correctly, and a bad-versus-good handoff written side by side.
+Worked end-to-end examples showing how the playbook in [SKILL.md](SKILL.md) plays out. Five scenarios: resuming at session start, saving mid-session, resuming on a different computer, a refusal handled correctly, and a bad-versus-good handoff written side by side.
 
 ---
 
-## Example 1 — Session start: resuming cold
+## Example 1 — At the start of a session: continuing cold
 
 The user opens a new session with no other context.
 
@@ -22,7 +22,7 @@ The user opens a new session with no other context.
 get_working_state({ project: "curator" })
 ```
 
-The response carries the standing brief plus a scope index:
+The response carries the brief plus a scope index:
 
 ```
 brief:  present, updated 2026-08-11
@@ -76,7 +76,7 @@ save_working_state({
   now_state:
     "The two tool definitions are written and the read path is wired end to end — " +
     "a no-scope read returns the brief plus the index, and a scoped read returns " +
-    "current.md plus the journal tail. The write path is defined but NOT wired: the " +
+    "current.md plus the save history tail. The write path is defined but NOT wired: the " +
     "handler is stubbed and returns ok:true without touching disk, so a save appears " +
     "to succeed and writes nothing. That stub is the single most dangerous thing in " +
     "the tree right now — it fails silently in the direction of looking fine.",
@@ -89,7 +89,7 @@ save_working_state({
 
   decisions: [
     "two tools, not three — a separate brief-writing tool was considered and rejected: the brief is returned on every read, so anything that writes it on a session cadence puts churn into the tier whose whole purpose is not churning",
-    "no lock on the write path — the target is per (scope, machine), so the only racers are two savers on the same machine for the same scope, and the write is atomic, making that last-writer-wins on a file defined as superseding; do not re-open this"
+    "no lock on the write path — the target is per (scope, computer), so the only racers are two savers on the same computer for the same scope, and the write is atomic, making that last-writer-wins on a file defined as superseding; do not re-open this"
   ],
 
   observations: [
@@ -102,7 +102,7 @@ save_working_state({
   ],
 
   traps: [
-    "do not route these writes through the wiki write path — it redirects every non-canonical path into the three wiki folders and flattens to the basename, so two different (scope, machine) pairs both land on the same file and the pair becomes inexpressible",
+    "do not route these writes through the wiki write path — it redirects every non-canonical path into the three wiki folders and flattens to the basename, so two different (scope, computer) pairs both land on the same file and the pair becomes inexpressible",
     "do not read through the graph cache — its invalidation is by file count, and an in-place overwrite never changes the count, so a read can serve state up to the cache lifetime out of date. Stale state is worse than no state",
     "adding a lock via the existing file-lock helper does NOT work — it is an existence check followed by a write with no exclusive flag, so it double-grants, including across processes. Presenting it as mutual exclusion would be a false claim in a docblock"
   ],
@@ -114,7 +114,7 @@ save_working_state({
 })
 ```
 
-Note there is no `machine` argument — it is detected automatically, and a save can only ever write to this machine's own folder.
+Note there is no `machine` argument — it is detected automatically, and a save can only ever write to this computer's own folder.
 
 Then **check the result**:
 
@@ -126,7 +126,7 @@ sections_written: [nowState, nextSteps, decisions, observations, traps, openQues
 truncated: false
 journal_written: true
 notes: []
-report: "Saved working state for 'curator' / scope 'track-7' (machine: studio).
+report: "Saved working state for 'curator' / scope 'track-7' (computer: studio).
          This OVERWROTE the previous save for that scope — save again as the work moves."
 ```
 
@@ -134,11 +134,11 @@ report: "Saved working state for 'curator' / scope 'track-7' (machine: studio).
 
 Say one line to the user and carry on: *"Saved a checkpoint under `track-7` — the stubbed save handler is recorded as the top next step."*
 
-**Had you left `scope` out** (v3.76.0), the save would not have gone to `main`: with `harness: "Claude Code"` it goes to your tool's own scope, and the reply says so — `scope: "claude-code"`, `scope_chosen_by: "harness"`, and a report sentence beginning *"No scope was given, so it was saved under your tool's own scope `claude-code`"*. That keeps two tools on one computer out of each other's file. Name the scope when the work already has one (here, `track-7`); an explicit `main` is always honoured.
+**Had you left `scope` out** (v3.76.0), the save would not have gone to `main`: with `harness: "Claude Code"` it goes to your agent harness's own scope, and the reply says so — `scope: "claude-code"`, `scope_chosen_by: "harness"`, and a report sentence beginning *"No scope was given, so it was saved under your agent harness's own scope `claude-code`"*. That keeps two tools on one computer out of each other's file. Name the scope when the work already has one (here, `track-7`); an explicit `main` is always honoured.
 
 ---
 
-## Example 3 — Resuming on a different machine
+## Example 3 — Resuming on a different computer
 
 The user saved on their laptop yesterday and is now on the desktop.
 
@@ -154,21 +154,21 @@ You pass no `machine`, so the most recently written one wins. The response shows
 machine: "laptop"
 machineIsThisMachine: false
 savedAt: 2026-08-27T19:20:00Z
-machines: [ { machine: "laptop", age: 16h }, { machine: "studio", age: 4d } ]
+computers: [ { machine: "laptop", age: 16h }, { machine: "studio", age: 4d } ]
 ```
 
-**This changes what you do next.** Two machines can be at different commits, with different dependencies installed and a different working tree. Re-derive harder than usual, and say where the state came from:
+**This changes what you do next.** Two computers can be at different commits, with different dependencies installed and a different working tree. Re-derive harder than usual, and say where the state came from:
 
-> *"This handoff is from your **laptop**, saved 16 hours ago — this machine's last save under `track-7` was four days ago, so I am reading the laptop's. Let me check this machine matches before I act on it."*
+> *"This handoff is from your **laptop**, saved 16 hours ago — this computer's last save under `track-7` was four days ago, so I am reading the laptop's. Let me check this computer matches before I act on it."*
 
 ```
 git log --oneline -1        →  a91f2d0   (laptop recorded 3b0be7c)
 git status --porcelain      →  clean
 ```
 
-> *"They differ. The laptop's handoff was written at `3b0be7c`; this machine is at `a91f2d0`, four commits ahead and clean — so the laptop's state predates work that has since landed here. Its recorded next step was the stubbed save handler; that stub is gone in `a91f2d0`, so that step is already done. Want me to re-check the rest of its next steps against the current tree before we pick one up?"*
+> *"They differ. The laptop's handoff was written at `3b0be7c`; this computer is at `a91f2d0`, four commits ahead and clean — so the laptop's state predates work that has since landed here. Its recorded next step was the stubbed save handler; that stub is gone in `a91f2d0`, so that step is already done. Want me to re-check the rest of its next steps against the current tree before we pick one up?"*
 
-**When you save at the end of this session, it writes to *this* machine's folder.** You do not need to do anything for that, and you must not pass the laptop's machine name to make the histories "line up" — that is exactly the collision the per-machine path exists to prevent.
+**When you save at the end of this session, it writes to *this* computer's folder.** You do not need to do anything for that, and you must not pass the laptop's computer name to make the histories "line up" — that is exactly the collision the per-machine path exists to prevent.
 
 ---
 
@@ -198,7 +198,7 @@ list_domains()
 
 > *"I could not save — `curator-notes` is not a project here. The closest is `curator`. Should I save this state under `curator`, or do you want to create `curator-notes` as a domain in the app first? I am not going to write it somewhere the app would never show you."*
 
-The same applies to a `readonly` refusal on a shared mirror: save on the user's own project, and tell them why the mirror was refused.
+The same applies to a `readonly` refusal on a read-only copy: save on the user's own project, and tell them why the read-only copy was refused.
 
 ### 4b — The refusal that protects the previous handoff
 
@@ -466,7 +466,7 @@ A decision was settled / something failed / a baseline landed / ~10 tool calls
 Context near 75-80%, or the user says save / we are stopping
   → save_working_state, then tell them the scope it went under
 
-The state came from another machine (machineIsThisMachine is false)
+The state came from another computer (machineIsThisMachine is false)
   → say so, re-derive harder, expect a different commit
 
 A save is refused

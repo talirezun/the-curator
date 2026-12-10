@@ -175,7 +175,8 @@ export function serverFiles(root = ROOT) {
 
 export function skillFiles(root = ROOT) {
   const d = path.join(root, 'skills');
-  return existsSync(d) ? walk(d, p => p.endsWith('.md')).map(f => path.relative(root, f)) : [];
+  // the two skills only; skills/README.md is a maintainer document with release history, not an uploaded skill
+  return existsSync(d) ? walk(d, p => p.endsWith('.md') && path.dirname(p) !== d).map(f => path.relative(root, f)) : [];
 }
 
 /** Violations in the server JS files: [{file, line, word, text}]. */
@@ -193,6 +194,9 @@ export function scanServer(root = ROOT, files = serverFiles(root)) {
 
 // Skills: allowed forms that are not retired in an agent's prose.
 const SKILL_ALLOW = [
+  { text: /\borphan/i, why: 'the Health scan category is `orphans` and its fixer type is `orphanLink`; the skills say once what they are (pages nothing links to) and then use the type keys' },
+  { text: /`mirror`|mirrored (from|document)|mirrors a repo|source\.kind|checkout/i, why: 'a foundation mirrored from a folder or repository (the `mirror` mode and the `mirror` authority value), not a Shared Brain copy' },
+  { text: /\bmachine: |`machine`|\bmachine:"/, why: 'the `machine` field and argument of the tools' },
   { text: /\bshared-cohort\b|`shared-[a-z-]+`/, why: 'a domain slug in an example' },
   { text: /\bsecond brain\b/i, why: 'a trigger phrase the user says (the glossary allows it in skill triggers)' },
   { text: /\bjournal\b.*\b(domain|slug)\b|`journal`|journal\.jsonl|'journal'/, why: 'the field `journal` / the file journal.jsonl / an example domain called journal' },
