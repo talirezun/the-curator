@@ -43,7 +43,7 @@ const WHAT = Object.freeze({
   '.sharedbrain-config.json': {
     name: 'Shared Brain connections file',
     holds: 'your Shared Brain connections and their tokens',
-    fresh: 'Each Shared Brain must then be joined again. Your wiki pages and read-only copies are not touched.',
+    fresh: 'Each Shared Brain must then be joined again. Your pages and read-only copies are not touched.',
   },
 });
 

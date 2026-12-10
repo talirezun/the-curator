@@ -466,9 +466,9 @@ section('§5 the drawers');
   const cw = words(cd.drawer.headHtml + cd.bodyHtml + cd.drawer.footHtml);
   ok(/Leave Lab Notes…/.test(cw), 'This connection: Leave ‹name›… is in the drawer (F11)');
   ok(/Check now/.test(cw) && /Replace GitHub token…/.test(cw) && /Rotate…/.test(cw), 'This connection: token check, Replace GitHub token…, Rotate… (admin)');
-  const ask = TP.connectionDrawer({ name: 'Lab Notes', github: true, facts: TM.connectionFacts(LAB), leaveAsk: true, leaveWords: 'Your wiki files stay.', leaveExtra: 'You are this Shared Brain’s admin.' });
+  const ask = TP.connectionDrawer({ name: 'Lab Notes', github: true, facts: TM.connectionFacts(LAB), leaveAsk: true, leaveWords: 'Your knowledge files stay.', leaveExtra: 'You are this Shared Brain’s admin.' });
   const aw = words(ask.bodyHtml + ask.drawer.footHtml);
-  ok(/Leave Lab Notes\?/.test(aw) && /Your wiki files stay/.test(aw) && /admin/.test(aw), 'Leave asks first and says what it removes');
+  ok(/Leave Lab Notes\?/.test(aw) && /Your knowledge files stay/.test(aw) && /admin/.test(aw), 'Leave asks first and says what it removes');
 
   const rows = TM.peopleRows(MEMBERS, 'f-you');
   const pd = TP.personDrawer({ person: rows[1], canRemove: true });

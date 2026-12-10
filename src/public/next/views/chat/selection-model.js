@@ -42,7 +42,7 @@ export const SEL_WORDS = Object.freeze({
   inPart: 'in part',
   byTitle: 'by title only',
   notSent: 'not sent',
-  missing: 'no longer in your wiki',
+  missing: 'no longer in the wiki',
   suggestLabel: 'Suggested instructions',
   projectNotes: '+ your project’s pages',
 });

@@ -189,7 +189,7 @@ section('§3. The scan-limits hint states the default and its price from the rou
   ok(html.includes('Default ' + grouped),
     `★ the default shown IS config.js's DEFAULT_AI_HEALTH (${grouped}) — no second copy [F7: a typed "50,000" reds here]`);
   ok(!/50,000/.test(html) || DEFAULT_AI_HEALTH.costCeilingTokens === 50000, 'no stale 50,000 survives beside a different constant');
-  ok(html.includes('≈ $0.04 on Flash Lite 2.5, the model that builds your wiki'),
+  ok(html.includes('≈ $0.04 on Flash Lite 2.5, the model that builds your knowledge'),
     '★ the dollar figure is the route\'s price for the model in force, marked ≈ — never "$0.01 on Gemini Flash Lite"');
   ok(!/Gemini Flash Lite/.test(html), 'the one-model literal is gone');
   ok(html.includes('Default ' + DEFAULT_AI_HEALTH.semanticDupeMaxPairs + '.'), 'the pair cap\'s default comes off the same payload');

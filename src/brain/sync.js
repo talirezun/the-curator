@@ -439,7 +439,7 @@ const GIT_MISSING_MESSAGE_MAC =
 const GIT_MISSING_MESSAGE_WIN_APP =
   'The copy of git that comes with The Curator is missing or damaged, so Backup cannot run. ' +
   'Download the latest Windows installer from https://github.com/talirezun/the-curator/releases ' +
-  'and run it to repair the app, then try again. Reinstalling keeps your handoffs and settings.';
+  'and run it to repair the app, then try again. Reinstalling keeps your knowledge folder and settings.';
 const GIT_MISSING_MESSAGE_WIN =
   'Git is not available to The Curator, so Backup cannot run. ' +
   'Install Git for Windows from https://git-scm.com/downloads/win (or run The Curator’s ' +

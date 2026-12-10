@@ -781,7 +781,7 @@ section('§8c  ONE MODEL, ONE STORY — the picker and the table stop contradict
 // seeded as the build model: the banner said the model was no longer offered,
 // block 2's sentence below it said "that is MiniMax M3 (free) — the one you are
 // already using", block 2's picker showed it as "free — this model bills
-// nothing", and block 4's table row read "Building your wiki" with no hint at
+// nothing", and block 4's table row read "Building your knowledge" with no hint at
 // all. Four surfaces, one model, two incompatible stories.
 {
   const GONE_ID = 'upstage/solar-pro4';   // a build-lane, curator-measured OR row
@@ -913,9 +913,9 @@ section('§8c  ONE MODEL, ONE STORY — the picker and the table stop contradict
       source: 'default', selectedHonoured: false, measuredBy: 'curator', liveMissing: true };
     const inUseTr = trRow(sliceBlocks(renderWith(kInUse, openList)).all, 'upstage/solar-pro4');
     const t = inUseTr.replace(/<[^>]+>/g, '');
-    ok(/Building your wiki/.test(t),
-      'the in-use row still says it is building your wiki — because it is, and nothing was re-pinned');
-    ok(/Building your wiki — no longer offered/.test(t),
+    ok(/Building your knowledge/.test(t),
+      'the in-use row still says it is building your knowledge — because it is, and nothing was re-pinned');
+    ok(/Building your knowledge — no longer offered/.test(t),
       '★★ …and says it is gone in the SAME cell [mutation: reverting to the plain label reds this]');
     ok(inUseTr.includes('model-badge-gone'), '…with the chip on its name cell as well');
 
@@ -926,7 +926,7 @@ section('§8c  ONE MODEL, ONE STORY — the picker and the table stop contradict
     kLive.buildModel = Object.assign({}, kInUse.buildModel, { liveMissing: null });
     const liveTr = trRow(sliceBlocks(renderWith(kLive, openList)).all, 'upstage/solar-pro4')
       .replace(/<[^>]+>/g, '');
-    ok(/Building your wiki/.test(liveTr) && !/no longer offered/.test(liveTr),
+    ok(/Building your knowledge/.test(liveTr) && !/no longer offered/.test(liveTr),
       'CONTROL: on a null verdict the cell reads the plain label — the suffix is earned, not always-on');
   }
 

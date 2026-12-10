@@ -250,7 +250,7 @@ const save1 = asJson(await callTool('save_working_state', {
 ok(save1?.ok === true, `first save returned ok (got ${JSON.stringify(save1?.error || save1?.ok)})`);
 ok(save1?.scope === 'auth-refactor', `scope recorded (${save1?.scope})`);
 ok(typeof save1?.machine === 'string' && save1.machine.length > 0,
-  `computer auto-detected without being passed (${save1?.computer})`);
+  `computer auto-detected without being passed (${save1?.machine})`);
 ok(save1?.path === `state/auth-refactor/${save1.machine}/current.md`,
   `path is state/<scope>/<machine>/current.md (got ${save1?.path})`);
 ok(save1?.journal_written === true, 'journal line written');
@@ -466,7 +466,7 @@ ok((both?.machines || []).length === 2,
 // "save on the laptop, resume on the desktop" work without the desktop having
 // to know the laptop's hostname.
 ok(both?.machine === 'zz-other-laptop',
-  `the most recently written computer wins by DEFAULT even when it is not this one (got ${both?.computer})`);
+  `the most recently written computer wins by DEFAULT even when it is not this one (got ${both?.machine})`);
 ok(both?.machineIsThisMachine === false,
   '…and the read says so rather than letting the agent assume it wrote this itself');
 ok(both?.current?.text?.includes('arrived over sync from another laptop'),
@@ -493,7 +493,7 @@ const resave = asJson(await callTool('save_working_state', {
 ok(resave?.ok === true, 'saved again on this computer');
 const backHere = asJson(await callTool('get_working_state', { project: P, scope: 'auth-refactor' }));
 ok(backHere?.machine === resave.machine && backHere.machineIsThisMachine === true,
-  `…and the default moved back to this computer (${backHere?.computer})`);
+  `…and the default moved back to this computer (${backHere?.machine})`);
 ok(backHere?.current?.text?.includes('THIRD SAVE'),
   '…returning the local handoff, not the synced one');
 

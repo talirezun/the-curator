@@ -1430,7 +1430,7 @@ function mountSave(w) {
   await askOnce(wm);
   const smm = mountSave(wm);
   smm.toggle(true); await settle();
-  ok(wm.doc.querySelector('#chat-keep-view').hasAttribute('disabled') && /read-only domain: views cannot be saved here/.test(words(wm.doc.getElementById('chat-save-menu').outerHTML)), '★ a read-only copy chat: Save this view is not offered, and the reason is said');
+  ok(wm.doc.querySelector('#chat-keep-view').hasAttribute('disabled') && /read-only copy: views cannot be saved here/.test(words(wm.doc.getElementById('chat-save-menu').outerHTML)), '★ a read-only copy chat: Save this view is not offered, and the reason is said');
   wm.ctl.destroy();
 }
 

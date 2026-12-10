@@ -85,7 +85,7 @@ for (const tab of M.SETTINGS_TAB_IDS) {
     sentences[tab + pro] = s ? s[1] : '';
   }
 }
-ok(new Set(Object.values(sentences)).size === 1 && /Your wiki builds on Flash Lite 3\.5 \(Gemini\)\./.test(sentences.generalfalse)
+ok(new Set(Object.values(sentences)).size === 1 && /Your knowledge builds on Flash Lite 3\.5 \(Gemini\)\./.test(sentences.generalfalse)
   && /3 things in the trash\./.test(sentences.generalfalse), 'the status sentence is the same on every tab and in both modes, from the readings', sentences.generalfalse);
 {
   const simple = await paint('general', false);
@@ -294,7 +294,7 @@ section('§E Simple\'s rows: tasks finish in Simple');
     ok(/the folder each item goes back to/.test(words(tS)) && !/deleted-on column/.test(words(tS)), 'Trash: the quiet line names what Pro adds', words(tS).slice(-200));
     ok(!/state\//.test(words(panelOf(tS))) && !/Folder:/.test(words(panelOf(tS))) && /from domains\//.test(words(panelOf(tP))) && /Folder:/.test(words(panelOf(tP))),
       'Trash: Pro draws the folders the line promises; Simple says no folder path', words(panelOf(tP)).slice(0, 300));
-    ok(!/\bhandoffs?\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "notes", as the tab does', words(panelOf(tS)).slice(0, 400));
+    ok(/\bhandoffs?\b/.test(words(panelOf(tS))) && !/\bnotes\b/.test(words(panelOf(tS))), 'Trash (Simple): the rows say "handoffs", as the tab does', words(panelOf(tS)).slice(0, 1400));
   }
 }
 

@@ -194,7 +194,7 @@ try {
       guide: !!document.getElementById('stg-guide-btn'),
     }));
     step('one object page: the title, five tabs in order', h.title === 'Settings' && h.tabs.join(',') === TABS.join(','), h.tabs.join(','));
-    step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your wiki builds on .+\(Gemini\)\./.test(h.sentence), h.sentence);
+    step('the ONE status sentence, from real readings', /The Curator v\d|Up to date/.test(h.sentence) && /Your knowledge builds on .+\(Gemini\)\./.test(h.sentence), h.sentence);
     step('no sidebar (the tabs are the navigation)', h.sidebar === 'none', h.sidebar);
     step('Show Setup is the header\'s action', h.guide);
   }

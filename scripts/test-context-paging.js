@@ -166,6 +166,10 @@ async function fitDigest() {
 // is the `seen` map, which now holds only documents DELIVERED whole (plus the
 // caller's unchanged entries) instead of every listed row — verified by
 // stripping `seen` from both dumps (identical). Old digest: 11861c5c3a99….
+// RE-TAKEN (v4.15.0 word pass): the fixtures' shown words changed (handoff, Foundations, computer),
+// so the digest moved from 1aeb0d6f… to the one below; the structure is unchanged. A later audit
+// (v4.15.0 round 1) reverted two agent-read headings (`## Standing brief`, `## Journal —`) and the
+// digest did not move, because no fixture renders them.
 const FIT_BASELINE = '44cbcb73bd94f4c1982f58f4660aff31e487e75b2bc02ecaf4bccb384b116d22';
 
 section('0. A REPLY THAT FITS ONE PAGE IS BYTE-IDENTICAL TO v3.69.0');

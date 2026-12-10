@@ -4882,7 +4882,7 @@ function noteDrawer() {
       deleteHtml: !readonly && onThis(state.wsDelete) ? wsDeleteCardHtml(state.wsDelete) : '',
     }),
     footer: {
-      start: readonly ? [] : [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': newest.scope, 'aria-label': DELETE_HANDOFF + ' (saved as “' + newest.scope + '”)' } }],
+      start: readonly ? [] : [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': newest.scope, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + newest.scope + '”)' } }],
       end: [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }],
     },
     returnFocusTo: 'mem-ws-active',
@@ -4939,7 +4939,7 @@ function saveDrawer(w) {
     infoHtml: kitInfoTip({ id: 'prj-dr-save-info', key: 'context.memory' }),
     body: saveDrawerBody(m),
     footer: {
-      start: m.kept === 'full' && !readonly && s.stream ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (saved as “' + s.stream + '”)' } }] : [],
+      start: m.kept === 'full' && !readonly && s.stream ? [{ kind: 'destructive', label: DELETE_HANDOFF, asks: true, attrs: { 'data-ws-delete': s.stream, 'aria-label': DELETE_HANDOFF + ' (handoffs of “' + s.stream + '”)' } }] : [],
       end: isLatest ? [{ kind: 'primary', label: 'Copy “continue” prompt', attrs: { 'data-prj-act': 'copy-continue' } }]
         : [{ kind: 'secondary', label: 'Open the latest handoff', attrs: { 'data-prj-act': 'save-latest' } }],
     },
@@ -6127,7 +6127,7 @@ function handoffReaderContent() {
   const j0Label = j0 && typeof j0.harnessLabel === 'string' && j0.harnessLabel ? j0.harnessLabel : null;
   const j0Raw = j0 && typeof j0.harness === 'string' && j0.harness ? j0.harness : null;
   const who = j0 ? [j0Label || j0Raw, j0.model].filter(Boolean).join(' · ') : '';
-  const whoSr = j0Label && j0Raw && j0Raw.trim() !== j0Label ? '(saved as “' + j0Raw + '”)' : '';
+  const whoSr = j0Label && j0Raw && j0Raw.trim() !== j0Label ? '(handoffs of “' + j0Raw + '”)' : '';
   const clock = savedWhen.source === 'filesystem' ? 'file time' : null;
   const live = savedAge && state.ageTickerArmed ? '· updates live' : '';
   const prov = [who, clock, live].filter(Boolean).join(' ');
@@ -10585,7 +10585,7 @@ function connectModel() {
       : 'The Curator can add itself to ' + m.chosen.label + '’s settings for you.')
       + ' You see the exact change first, and a copy of the file is kept.</p>'
       + '<div class="prj-actions"><button type="button" class="btn btn-primary btn-xs" data-prj-connect="plan"'
-      + (c.busy ? ' disabled' : '') + '>' + (c.busy === 'plan' ? 'Preparing…' : (upd ? 'Update it for me' : 'Set it up for me')) + '</button></div>';
+      + (c.busy ? ' disabled' : '') + '>' + (c.busy === 'plan' ? 'Preparing…' : (upd ? 'Update it for me' : 'Connect')) + '</button></div>';
   } else if (mine[0] && mine[0].state === 'done') {
     part = notice({ tone: 'info', title: m.chosen.label + ' is connected on this computer.', line: plainOf(mine[0].html) });
   } else if (mine[0]) {

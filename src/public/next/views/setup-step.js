@@ -723,7 +723,7 @@ function noteHtml(iconSvg, line1Html, line2Html, buttonsHtml, cls = '', attrs = 
  * wherever a skill is asked for: the to-fix line and step 2 of the guide.
  */
 export const SKILL_GLOSS = 'Skills are short instruction packs a harness loads when a task calls for them: '
-  + 'my-curator teaches it how to read and write your wiki, curator-continuity when to save a handoff. '
+  + 'my-curator teaches it how to read and write your knowledge, curator-continuity when to save a handoff. '
   + 'A skill never updates itself, so an old copy can miss a rule added since.';
 
 /** A to-fix item's line 2, with the skill gloss in front of a skills item's own words. Pure. */
@@ -1768,7 +1768,7 @@ export function toolGuideSteps(t, data) {
       if (!snip && !doors) doors = btn2('settings', 'Open Settings › Agents');
       // Set it up for me (fix round, audit minor 8): the ONE connect flow,
       // here too, where The Curator can install with a preview.
-      if (!got.length && INSTALL_TOOLS.includes(t.id)) doors = btn2('connect-tool', 'Set it up for me', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
+      if (!got.length && INSTALL_TOOLS.includes(t.id)) doors = btn2('connect-tool', 'Connect', ' data-tool="' + escapeHtml(t.id) + '"') + doors;
       if (target && isStr(target.file) && !doors.includes('data-path="' + escapeHtml(target.file) + '"')) {
         doors += btnG('reveal', 'Reveal ' + baseName(target.file), ' data-path="' + escapeHtml(target.file) + '"');
       }

@@ -578,14 +578,14 @@ const GRID = {
   const relayFull = relay({ now: NOW, lanes: [{ id: 'mac', name: 'This Mac' }, { id: 'mini', name: 'Studio Mini' }], saves: [
     { lane: 'mac', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' },
     { lane: 'mini', at: NOW - 2 * D, harness: 'CX', harnessName: 'Codex' },
-    { lane: 'mini', at: NOW - D, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'saved as “main”' },
+    { lane: 'mini', at: NOW - D, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'handoffs of “main”' },
     { lane: 'mac', at: NOW - 8 * 60e3, harness: 'CC', harnessName: 'Claude Code' }], next: { label: 'next session' } });
   const rt = altText(relayFull);
   // RE-POINTED (6.1 fix round, S2): a note never "resumes" (that is a
   // harness's state on a computer); the latest is the note the next session opens.
   ok(/Latest save: Claude Code on This Mac, 8 min ago — the handoff the next agent continues from\./.test(rt) && !/resumes/.test(rt), 'relay: the latest is DERIVED (newest save in the chain) and said — the handoff the next agent continues from', rt);
   ok(/3 saves in the chain/.test(rt) && /Codex on Studio Mini, 2 days ago/.test(rt) && /Claude Code on This Mac, 3 days ago/.test(rt), 'relay: every save in the chain, with harness, computer and age');
-  ok(/Needs you: Antigravity on Studio Mini saved outside the chain, 1 day ago \(saved as “main”\)/.test(rt), 'relay: the save outside the chain is said as needs-you with why');
+  ok(/Needs you: Antigravity on Studio Mini saved outside the chain, 1 day ago \(handoffs of “main”\)/.test(rt), 'relay: the save outside the chain is said as needs-you with why');
   ok(/At least 1 save/.test(altText(relay({ now: NOW, partial: true, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'm', at: NOW - H, harness: 'CC', harnessName: 'Claude Code' }] }))), 'relay: a partial read says "at least"');
   ok(/starts fresh/.test(altText(relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [] }))), 'relay: no save yet is said');
   throws(() => relay({ now: NOW, lanes: [{ id: 'm', name: 'M' }], saves: [{ lane: 'x', at: NOW, harness: 'CC', harnessName: 'C' }] }), 'relay: a save on an unknown lane THROWS');
@@ -618,7 +618,7 @@ const GRID = {
           ticks: [{ at: NOW - 5 * D, label: 'Wed' }, { at: NOW - 3 * D, label: 'Fri' }, { at: NOW, label: 'now' }], saves: [
             { lane: 'mac', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' },
             { lane: 'mac', at: latestAt - gap - 4 * 3600e3, harness: 'AG', harnessName: 'Antigravity' },
-            { lane: 'mac', at: latestAt - gap, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'saved as “main”' },
+            { lane: 'mac', at: latestAt - gap, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'handoffs of “main”' },
             { lane: 'mac', at: latestAt, harness: 'CC', harnessName: 'Claude Code' }] });
         const g = geom(html);
         const tag = width + ' px, ' + name + ' before the latest: ';
@@ -633,7 +633,7 @@ const GRID = {
           const a = g.caps[i]; const b = g.caps[j];
           if (a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1) faults.push(tag + 'captions "' + a.t + '" and "' + b.t + '" print over each other');
         }
-        if (!g.caps.some((c) => /saved as/.test(c.t))) faults.push(tag + 'the note under the off-chain save is not drawn');
+        if (!g.caps.some((c) => /handoffs of/.test(c.t))) faults.push(tag + 'the note under the off-chain save is not drawn');
       }
     }
     ok(faults.length === 0, 'relay geometry: an off-chain save is OFF the line, no node covers another, no caption prints over another (1 min / 1 hr / 1 day before the latest; 660 and 480 px)', faults.join('\n'));
@@ -642,8 +642,8 @@ const GRID = {
     // text alternative still says both.
     const two = relay({ now: NOW, width: 660, from: NOW - 7 * D, lanes: [{ id: 'mac', name: 'This Mac' }], next: { label: 'next session' }, saves: [
       { lane: 'mac', at: NOW - 3 * D, harness: 'CC', harnessName: 'Claude Code' },
-      { lane: 'mac', at: NOW - 3 * 3600e3, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'saved as “main”' },
-      { lane: 'mac', at: NOW - 2 * 3600e3, harness: 'CX', harnessName: 'Codex', outside: true, note: 'saved as “antigravity”' },
+      { lane: 'mac', at: NOW - 3 * 3600e3, harness: 'AG', harnessName: 'Antigravity', outside: true, note: 'handoffs of “main”' },
+      { lane: 'mac', at: NOW - 2 * 3600e3, harness: 'CX', harnessName: 'Codex', outside: true, note: 'handoffs of “antigravity”' },
       { lane: 'mac', at: NOW - 10 * 60e3, harness: 'CC', harnessName: 'Claude Code' }] });
     const g2 = geom(two);
     const over = [];
@@ -653,7 +653,7 @@ const GRID = {
     }
     const near = g2.nodes.filter((n) => n.out);
     ok(over.length === 0 && near.length === 2 && Math.abs(near[0].x - near[1].x) >= near[0].r + near[1].r
-      && /saved as “main”/.test(altText(two)) && /saved as “antigravity”/.test(altText(two)),
+      && /handoffs of “main”/.test(altText(two)) && /handoffs of “antigravity”/.test(altText(two)),
       'relay: two off-chain saves an hour apart stand apart; no note prints over another; the text says both', over.join(' | ') + ' ' + JSON.stringify(near));
     // R1 (re-audit 2026-12-02): A BURST OF SAVES. Agents save every few
     // minutes; on a 7-day line a node is hours wide. Read off the generated

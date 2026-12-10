@@ -234,7 +234,7 @@ const seed = async (model = 'model-a') => {
 {
   // A gap: the same model may fill it, and may do nothing else.
   const dom = await seed('model-a');
-  dom.write('concepts/stubbed.md', '---\ntype: concept\ntags: [type/concept]\n---\n# s\n\n> ⚠ **Stub page — AI failed to write this on ingest.**\n> Re-ingest "same.md" to fix this.\n');
+  dom.write('concepts/stubbed.md', '---\ntype: concept\ntags: [type/concept]\n---\n# s\n\n> ⚠ **Stub page — AI failed to write this on add.**\n> Add "same.md" again to fix this.\n');
   dom.write('summaries/same.md', `${dom.read('summaries/same.md').trimEnd()}\n\n## Concepts Introduced or Referenced\n- [[stubbed]]\n`);
   const before = dom.read('concepts/orchards.md');
   const llm = reply('same', [...secondPages, { path: 'concepts/stubbed.md', content: '# Real\n\nReal words at last.\n' }], 'model-a');
@@ -290,8 +290,8 @@ const seed = async (model = 'model-a') => {
   const gaps = duplicateCopy({ sameContent: true, kind: 'gaps', previous, gaps: ['2 stub pages'] });
   ok(/only fill gaps \(2 stub pages\)/.test(gaps.sentence) && /stay exactly/.test(gaps.sentence), 'A GAP: named');
   const changed = duplicateCopy({ sameContent: false, kind: null, gaps: [] });
-  eq(changed.action, 'Re-ingest & update wiki', 'CHANGED: the old button is now true');
-  eq(duplicateCopy(null).action, 'Re-ingest & update wiki', 'an older server without a plan keeps working');
+  eq(changed.action, 'Add again & update wiki', 'CHANGED: the old button is now true');
+  eq(duplicateCopy(null).action, 'Add again & update wiki', 'an older server without a plan keeps working');
 }
 {
   // The route answers before any spend: over real HTTP, on a real upload.

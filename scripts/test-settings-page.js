@@ -117,13 +117,13 @@ section('§3 the ONE status sentence');
     agents: { connected: 2, needYou: 0 },
     trashCount: 3,
   });
-  ok(s === 'Up to date — v4.5.0. Your wiki builds on Flash Lite 3.5 (Gemini). 2 agents connected on this computer. 3 things in the trash.', 'the mockup\'s sentence, from real readings', s);
+  ok(s === 'Up to date — v4.5.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 2 agents connected on this computer. 3 things in the trash.', 'the mockup\'s sentence, from real readings', s);
   ok(M.settingsStatusSentence({ update: { version: '4.5.0', verdict: { kind: 'idle' } } }) === 'The Curator v4.5.0.', 'before a check, the running version alone (never "up to date" on a guess)');
   ok(M.settingsStatusSentence({}) === '', 'nothing read: nothing said');
   ok(M.updateClause({ version: '4.5.0', verdict: { kind: 'available', latest: '4.6.0' } }) === 'Update available — v4.6.0 (you have v4.5.0).', 'an update available');
   ok(M.updateClause({ version: '4.5.0', verdict: { kind: 'restart-required', onDisk: '4.6.0' } }) === 'Restart The Curator to finish the update to v4.6.0.', 'restart needed');
-  ok(M.modelClause({ noKey: true }) === 'Add an API key to build your wiki.', 'no key: says what to do');
-  ok(M.modelClause({ modelLabel: 'Flash Lite 3.5', providerName: 'Gemini', fellBackTo: 'Flash 3.5' }) === 'Your wiki builds on Flash 3.5 for now — Flash Lite 3.5 (Gemini) is not answering.', 'a fallback is said in the sentence');
+  ok(M.modelClause({ noKey: true }) === 'Add an API key to build your knowledge.', 'no key: says what to do');
+  ok(M.modelClause({ modelLabel: 'Flash Lite 3.5', providerName: 'Gemini', fellBackTo: 'Flash 3.5' }) === 'Your knowledge builds on Flash 3.5 for now — Flash Lite 3.5 (Gemini) is not answering.', 'a fallback is said in the sentence');
   ok(M.agentsClause({ connected: 0 }) === 'No agent connected on this computer yet.' && M.agentsClause({ connected: 1, needYou: 1 }) === '1 agent connected on this computer, 1 needs you.', 'agents: none, one, and one needing you');
   ok(M.agentsClause({}) === '' && M.trashClause(0) === '' && M.trashClause(1) === '1 thing in the trash.', 'unknown agents and an empty trash say nothing');
 }

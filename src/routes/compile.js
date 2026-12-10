@@ -176,7 +176,7 @@ router.get('/estimate', async (req, res) => {
       compilable: false,
       refusal:
         `Domain "${domain}" is a read-only copy of a Shared Brain. ` +
-        `Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
+        `Save to a wiki in your own opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
       provider: null, model: null, conversation: null, domainContext: null,
       estimate: null, warnings: [],
       runsOn: describeRun({ job: 'compile' }),
@@ -216,7 +216,7 @@ router.post('/conversation', async (req, res) => {
   if (await isDomainReadonly(domain)) {
     return res.status(400).json({
       error: `Domain "${domain}" is a read-only copy of a Shared Brain. ` +
-             `Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
+             `Save to a wiki in your own opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
     });
   }
 
@@ -261,7 +261,7 @@ router.post('/conversation', async (req, res) => {
     // the normal "nothing to compile" outcome. Errors come from LLM failures.
     emit(compileOutcomeEvent(result));
   } catch (err) {
-    console.error('Compile error:', err);
+    console.error('Save to wiki error:', err);
     emit(errorFrame(err, err.message));
   } finally {
     try { await releaseFileLock(); } catch { /* best-effort */ }

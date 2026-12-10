@@ -42,7 +42,7 @@ export const KEEP_WORDS = Object.freeze({
   viewSaved: 'View saved with this conversation',
   viewFailed: 'Could not save the view',
   viewsFull: 'This conversation already keeps 20 saved views, the most one conversation holds',
-  viewMirror: 'This conversation is in a read-only domain: views cannot be saved here',
+  viewMirror: 'This conversation is in a read-only copy: views cannot be saved here',
   noChat: 'Ask a question first: research is kept with its conversation',
   estimating: 'Checking the cost…',
   noEstimate: 'The cost could not be estimated',
@@ -65,7 +65,7 @@ export function saveSub(domainName) {
 
 /** The one priced button: "Save to Fermentation". */
 export function saveButton(domainName) {
-  return 'Save to ' + (domainName || 'your wiki');
+  return 'Save to ' + (domainName || 'the wiki');
 }
 
 /**
@@ -133,7 +133,7 @@ export function outcomeWords(o) {
   const r = x.research && typeof x.research === 'object' ? x.research : null;
   const changes = Array.isArray(x.changes) ? x.changes : [];
   const written = changes.filter((c) => c && (c.status === 'created' || c.status === 'updated')).length || (r ? 1 : 0);
-  const headline = 'Saved to ' + (x.domainName || 'your wiki') + (x.brainName ? ' in ' + x.brainName : '') +
+  const headline = 'Saved to ' + (x.domainName || 'the wiki') + (x.brainName ? ' in ' + x.brainName : '') +
     ' · ' + written + (written === 1 ? ' page' : ' pages') + (x.costText ? ' · cost ' + x.costText : '');
   if (!r) return { headline, title: '', links: '', notLinked: [], path: '' };
   const linked = Array.isArray(r.linksTo) ? r.linksTo.filter((p) => typeof p === 'string') : [];
@@ -146,7 +146,7 @@ export function outcomeWords(o) {
   const parts = [links, 'added to the index', x.onMap ? 'on the map now' : 'joins the map in a moment'];
   const titleOf = typeof x.titleOf === 'function' ? x.titleOf : (p) => slugOf(p);
   const notLinked = nl.map((n) => (titleOf(n.path) || slugOf(n.path)) + ' is not linked — ' +
-    (n.reason === 'not-on-disk' ? 'it is no longer in your wiki' : 'the page did not keep the link'));
+    (n.reason === 'not-on-disk' ? 'it is no longer in the wiki' : 'the page did not keep the link'));
   return { headline, title: String(r.title || slugOf(r.path)), links: parts.join(' · '), notLinked, path: String(r.path || '') };
 }
 

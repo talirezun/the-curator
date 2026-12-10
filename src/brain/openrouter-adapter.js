@@ -958,7 +958,7 @@ export function openRouterRecordToSpec(record) {
         `Listed by OpenRouter's public catalogue. ${free ? 'Free tier — rate-limited, and reachable only if your OpenRouter account\'s data policy permits free models; some free ids are refused account-wide. ' : ''}` +
         `${thinks ? 'Spends hidden reasoning tokens, billed as output. ' : ''}` +
         `${tiered ? 'Its published rate CHANGES above a prompt-size threshold, so it is chat-only: chat prompts are bounded and small enough that the quoted flat rate is the rate billed. ' : ''}` +
-        `Chat only — never measured against The Curator's prompt for adding a source, so nothing here says how it would build a wiki.`,
+        `Ask only — never measured against The Curator's prompt for adding a source, so nothing here says how it would build a wiki.`,
     },
   };
 }

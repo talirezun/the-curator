@@ -110,7 +110,7 @@ function shapeRowHtml(s) {
   else if (s.est === 'loading') btn = button({ kind, size: 'sm', label: SAVE_WORDS.estimating, disabled: true, attrs });
   else if (s.est && s.est.compilable === false) {
     btn = button({ kind, size: 'sm', label: s.label, disabled: true, attrs });
-    note = s.est.refusal || 'This conversation cannot be saved to your wiki.';
+    note = s.est.refusal || 'This conversation cannot be saved to the wiki.';
   } else if (s.price) {
     btn = button({ kind, size: 'sm', label: s.busy ? SAVE_WORDS.saving(s.pct) : s.label, paid: s.price === 'free' ? { usd: 0 } : s.price, disabled: !!(s.busy || s.noKey), attrs });
     // fix round A (F3): the model a fallback walk would bill, and its price,

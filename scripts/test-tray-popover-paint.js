@@ -164,7 +164,7 @@ function payload(gen = 7, theme = 'dark', o = {}) {
         { kind: 'separator', key: 'k1' },
         { kind: 'header', key: 'k2', label: 'Active · last 24 h' },
         { kind: 'drill', key: 'k3', drill: 'p:1', label: label1, sublabel: 'opus-5.5 — v1.3.0 shipped', img: img('dot', 13, 13, 'recent') },
-        { kind: 'statement', key: 'k3s', label: 'Two agent harnesses are writing ott · main.', sublabel: null, img: null },
+        { kind: 'statement', key: 'k3s', label: 'Two agent tools are writing ott · main.', sublabel: null, img: null },
         { kind: 'separator', key: 'k9' },
         { kind: 'drill', key: 'k9k', drill: 'p:2', label: 'Knowledge · 2 domains', sublabel: null, img: null },
         { kind: 'action', key: 'k10', id: 'tray-open-memory', label: 'Open Projects…', sublabel: null, img: null },
@@ -285,7 +285,7 @@ section('§3 payload → nodes + ARIA');
   ok(proj && proj.hasClass('pop-row--two') && proj.all(e => e.hasClass('pop-sub'))[0]?.textContent === 'opus-5.5 — v1.3.0 shipped',
     'a row with a sublabel is a two-line row with the second line in .pop-sub');
   ok(proj && proj.all(e => e.hasClass('pop-chev')).length === 1, 'a drill row carries a chevron');
-  for (const label of ['Two agent harnesses are writing ott · main.', 'Active · last 24 h', 'Updated 13:37']) {
+  for (const label of ['Two agent tools are writing ott · main.', 'Active · last 24 h', 'Updated 13:37']) {
     const e = byLabel(t.doc, label);
     ok(e && e.getAttribute('aria-disabled') === 'true', `"${label}" is aria-disabled (statement/header/stamp)`);
   }
@@ -369,7 +369,7 @@ section('§5 every action id is clickable and calls act(currentGen, id)');
   ok(reached.size === allIds.length, `every action id on every page is clickable and calls act(7, id) (${reached.size}/${allIds.length})`);
   // drills, statements, headers, stamps never call act
   const t3 = load(); t3.send(p);
-  for (const label of ['Active · last 24 h', 'Two agent harnesses are writing ott · main.', 'Updated 13:37']) byLabel(t3.doc, label).click();
+  for (const label of ['Active · last 24 h', 'Two agent tools are writing ott · main.', 'Updated 13:37']) byLabel(t3.doc, label).click();
   byLabel(t3.doc, 'Knowledge · 2 domains').click();
   ok(t3.api.acts.length === 0, 'headers, statements, stamps and drills never call act (a drill stays local)');
   ok(t3.paint.instance.state().pageId === 'p:2', 'the drill opened its page locally');
@@ -692,7 +692,7 @@ function check(name, src, probe) {
   check('statement not aria-disabled',
     mutant("if (kind === 'header' || kind === 'statement' || kind === 'stamp') {\n        e.setAttribute('aria-disabled', 'true');",
       "if (kind === 'header' || kind === 'stamp') {\n        e.setAttribute('aria-disabled', 'true');"),
-    (src) => { const t = load(src); t.send(payload()); return byLabel(t.doc, 'Two agent harnesses are writing ott · main.').getAttribute('aria-disabled') === 'true'; });
+    (src) => { const t = load(src); t.send(payload()); return byLabel(t.doc, 'Two agent tools are writing ott · main.').getAttribute('aria-disabled') === 'true'; });
   // 14. size not rounded up
   check('size rounded down',
     mutant("var rh = Math.ceil(Number(host.getBoundingClientRect().height) || 0);", "var rh = Math.floor(Number(host.getBoundingClientRect().height) || 0);"),

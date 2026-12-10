@@ -354,7 +354,7 @@ async function normalizeSendBody(domain, req) {
       return { refused: { status: 400, body: {
         ok: false, reason: 'project_not_found',
         error: `"${domain}" has no project called "${wantsProject}". `
-          + 'Pick another project in Chat, or create it in Context.',
+          + 'Pick another project in Ask, or create it in Agents’ brain.',
       } } };
     }
   }
@@ -634,7 +634,7 @@ router.post('/:domain', async (req, res) => {
     // unexpected, EXCEPT an abort, which is a user action and must not be
     // stack-traced (logging every Stop is how a log stops being read).
     if (streaming) {
-      if (!isAbortError(err)) console.error('Chat stream error:', err);
+      if (!isAbortError(err)) console.error('Ask stream error:', err);
       const b = errorBody(err);
       return emit({
         type: 'error', message: b.error,
@@ -655,7 +655,7 @@ router.post('/:domain', async (req, res) => {
     // is an ordinary 404, not an incident — stack-tracing it to stderr on every
     // probe is how a log stops being read. Anything without a status is genuinely
     // unexpected and still gets logged.
-    if (!(err && Number.isInteger(err.status))) console.error('Chat error:', err);
+    if (!(err && Number.isInteger(err.status))) console.error('Ask error:', err);
     sendError(res, err);
   } finally {
     // GUARDED, not unconditional. On the JSON path res.json() has already
@@ -727,7 +727,7 @@ router.post('/:domain/plan', async (req, res) => {
       inputTokens: Math.round(plan.promptChars / CHARS_PER_TOKEN),
     });
   } catch (err) {
-    if (!(err && Number.isInteger(err.status))) console.error('Chat plan error:', err);
+    if (!(err && Number.isInteger(err.status))) console.error('Ask plan error:', err);
     sendError(res, err);
   }
 });
@@ -790,7 +790,7 @@ router.put('/:domain/:id/views', async (req, res) => {
     await assertKnownDomain(domain);
     if (!CONVERSATION_ID_RE.test(id)) return res.status(400).json({ error: 'Invalid conversationId' });
     if (await isDomainReadonly(domain)) {
-      return res.status(409).json({ code: 'read-only', error: 'This brain is read-only here, so its chats are not saved and views cannot be kept.' });
+      return res.status(409).json({ code: 'read-only', error: 'This brain is read-only here, so its conversations are not saved and cannot be saved to the wiki.' });
     }
     const v = validateViews(req.body);
     if (v.code) return res.status(400).json(v);

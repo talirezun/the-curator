@@ -85,6 +85,8 @@ export const ALLOW = [
   { word: 'Standing brief', in: /## Standing brief/, why: 'the heading of the agent-facing text the app shows for copying (agents read "standing brief")' },
   { word: 'standing brief', in: /standing brief ## Goal|— standing brief/, why: 'the agent-facing brief file template the app writes (read-wire.js BRIEF_TEMPLATE)' },
   { word: 'ingests', in: /activityBars: a unit is required/, file: /shared\/viz\.js$/, why: 'a developer error message (unit examples), never drawn' },
+  { word: 'Resuming', in: /Resuming…/, file: /views\/health-compare\.js$/, why: 'a paused Compare all JOB resuming (never an agent harness continuing from a handoff)' },
+  { word: 'Resuming', in: /Resuming — the one line to learn/, file: /shared\/explainers\.js$/, why: 'the label of a link to the user guide section of that exact name (test-explainers pins the label to the doc heading; rename both together)' },
   // — Time Machine is a macOS product ————————————————————————————————
   { word: 'Machine', in: /Time Machine/, why: 'Apple’s Time Machine' },
 ];
@@ -104,7 +106,8 @@ export function visibleText(t) {
     });
   }
   // an identifier, a class, a route, a key: made only of identifier-ish characters (a label with a …, ’ or other punctuation is text)
-  if (!/\s/.test(t) && /^[\w$.\-/:#@\[\]=*>~%?&,(){}+;|\\^<]+$/.test(t) && !/^[A-Z][a-z]+$/.test(t)) return '';
+  // (v4.15.0 audit 1: a lone word that ends in a label's punctuation — "Ingested:", "Pull…" — is text, not an identifier)
+  if (!/\s/.test(t) && /^[\w$.\-/:#@\[\]=*>~%?&,(){}+;|\\^<]+$/.test(t) && !/^[A-Z][a-z]+$/.test(t) && !/^[A-Z][A-Za-z]+[:!?,;]$/.test(t)) return '';
   return t.replace(/\u0000/g, ' ').trim();
 }
 
@@ -117,7 +120,9 @@ const SCOPED = [
   { word: 'Sources', files: /^(shared\/answer\.js|shared\/constellation\/|views\/chat\/|views\/chat\.js)/, why: 'the pages an answer quoted are Cited pages' },
 ];
 
-const reOf = (w) => new RegExp('(?<![\\w-])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])', 'g');
+// v4.15.0 audit 1: a prose compound is the retired word too ("Re-ingest", "re-ingesting"): the word may follow a
+// `re-` / `non-` prefix. A kebab-case identifier (a class, an id, "chat-pill") is still never the word.
+const reOf = (w) => new RegExp('(?:(?<![\\w-])|(?<=\\b(?:[Rr]e|[Nn]on)-))' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])', 'g');
 const RES = W.RETIRED_WORDS.map((w) => [w, reOf(w)]);
 const SCOPED_RES = SCOPED.map((x) => [x.word, reOf(x.word), x.files]);
 
@@ -167,6 +172,13 @@ section('§1 the scanner finds what it must, and only that');
   ok(/Sync now/.test(visibleText('<button title="Sync now" class="a">Go go</button>')), 'a shown attribute (title) IS scanned');
   ok(visibleText('sync-status') === '' && visibleText('Sync') === 'Sync', 'an identifier is skipped; a capitalised single label is not');
   ok(visibleText('Push…') === 'Push…' && findRetired(visibleText('Push…'), 'x.js', []).length === 1, 'a one-word label with punctuation (“Push…”) is text, not an identifier');
+  // v4.15.0 audit 1: the holes the first scanner left
+  ok(visibleText('Ingested:') === 'Ingested:' && findRetired(visibleText('Ingested:'), 'x.js', []).length === 1, 'a lone word with a label colon ("Ingested:") is text and is found');
+  ok(findRetired('Re-ingest & update wiki', 'x.js', []).some((h) => h.word === 'ingest') && findRetired('Re-ingesting is safe', 'x.js', []).some((h) => h.word === 'ingesting'), 'a "Re-" compound is the retired word ("Re-ingest", "Re-ingesting")');
+  ok(findRetired('it stays chat-only', 'x.js', []).length >= 1, '"chat-only" is found');
+  ok(findRetired('chat-pill lb-sm', 'x.js', []).length === 0 && findRetired(visibleText('#chat-thread .chat-msg'), 'x.js', []).length === 0, 'a kebab-case class or selector ("chat-pill", "#chat-thread") is never the word');
+  ok(findRetired('Build your wiki', 'x.js', []).length >= 1 && findRetired('Deleted domains, projects, notes', 'x.js', []).length === 1, '"your wiki" and "…, notes" (handoffs) are found');
+  ok(['read-only domain', 'Set it up for me', 'saved as “', 'About ready to resume', 'Resuming'].every((p) => findRetired('x ' + p + ' y', 'x.js', []).length >= 1), 'the phrases of the audit are found');
   const allowed = findRetired('Create a classic token on GitHub', 'x.js');
   ok(allowed.length === 1 && allowed[0].allowedBy, 'an allowed sense passes (GitHub’s own "classic token")');
   const bad = findRetired('Paste the token here', 'x.js');

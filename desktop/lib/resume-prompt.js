@@ -222,7 +222,7 @@ export function stateRelPath(row) {
  *
  * ── THE TWO TIERS STAY SEPARATE SECTIONS ───────────────────────────────────
  *
- * `## Brief` and `## Session handoff` are distinct headings under a
+ * `## Standing brief` and `## Session handoff` are distinct headings under a
  * preamble that says which one carries authority. Concatenating them into one
  * blob would make the distinction unrecoverable to the model reading it, and
  * the distinction is the entire tier model.
@@ -251,7 +251,8 @@ export function composeHandoffMarkdown(doc) {
   out.push(TRUST_FRAMING);
   out.push('');
   if (brief) {
-    out.push('## Brief');
+    // v4.15.0 (audit 1): AGENT-READ text. The frozen agent-instructions block still tells agents to read the "standing brief" and the "Journal"; the heading keeps those words until the Setup release rewrites the block in one press.
+    out.push('## Standing brief');
     out.push('');
     out.push(brief.replace(/\s+$/, ''));
     out.push('');

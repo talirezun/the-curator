@@ -381,7 +381,7 @@ try {
     const html = V.wsDeleteCardHtml(del(), NOW);
     // v4.3.0 fix round (e2e M7): whose notes, in plain words; the consequence
     // in one line; the name to type shown as text.
-    ok('the card asks whose notes go: "Delete the handoffs saved as “main”?" (no agent known)', html.includes('Delete the handoffs saved as “main”?'), html);
+    ok('the card asks whose notes go: "Delete the handoffs of “main”?" (no agent known)', html.includes('Delete the handoffs of “main”?'), html);
     // Re-audit 2 item 3 (v4.3.0 final fix round): the question names the
     // NOTES, never one agent — a work-stream can hold several agents' saves.
     {
@@ -389,13 +389,13 @@ try {
         { machine: 'demo-mac-4d3e2f', isThisMachine: true, hasCurrent: true, headline: 'A', writtenAt: '2026-09-25T11:00:00Z', harnessLabel: 'Claude Code' },
         { machine: 'studio-mac-9a8b7c', isThisMachine: false, hasCurrent: true, headline: 'B', writtenAt: '2026-09-25T10:00:00Z', harnessLabel: 'Antigravity' },
       ], total: 2, otherMachines: 1 } }), NOW);
-      ok('a work-stream two agents saved into: the question names the HANDOFFS ("Delete the handoffs saved as “main”?")',
-        shared.includes('>Delete the handoffs saved as “main”?</div>'), shared);
+      ok('a work-stream two agents saved into: the question names the HANDOFFS ("Delete the handoffs of “main”?")',
+        shared.includes('>Delete the handoffs of “main”?</div>'), shared);
       ok('...then says who saved them, every agent with its computer', shared.includes('Saved by Claude Code (this Mac) and Antigravity (studio-mac).'), shared);
       ok('...and no sentence names ONE agent\'s notes', !/[A-Z][a-z]+(?: [A-Z][a-z]+)?’s notes/.test(shared), (shared.match(/.{30}’s notes.{20}/) || [''])[0]);
       ok('the question is the same with or without a preview (never "Delete <agent>’s notes")',
-        V.wsDeleteQuestion({ scope: 'main', who: 'Antigravity' }) === 'Delete the handoffs saved as “main”?');
-      ok('the press says the same: "Delete the handoffs saved as “main”…"', V.wsDeleteLabel('main') === 'Delete the handoffs saved as “main”…');
+        V.wsDeleteQuestion({ scope: 'main', who: 'Antigravity' }) === 'Delete the handoffs of “main”?');
+      ok('the press says the same: "Delete the handoffs of “main”…"', V.wsDeleteLabel('main') === 'Delete the handoffs of “main”…');
       ok('who saved them: one agent, one computer', V.wsDeleteSavedBy([{ machine: 'x-aaaaaa', isThisMachine: true, harnessLabel: 'Cursor' }], 'this Mac') === 'Saved by Cursor (this Mac).');
       ok('...the same agent on two copies of one computer is said once', V.wsDeleteSavedBy([{ machine: 'a', isThisMachine: true, harness: 'codex' }, { machine: 'a', isThisMachine: true, harness: 'codex' }], 'this Mac') === 'Saved by codex (this Mac).');
       ok('...three are listed with commas and "and"; a copy with no agent named says "an agent"',
@@ -433,7 +433,7 @@ try {
     eq('wsDeleteBody sends the typed text as {confirm} and nothing else', V.wsDeleteBody(del({ confirmText: 'main' })), '{"confirm":"main"}');
     const out = V.wsDeleteOutcomeText({ scope: 'main', trashPath: '/t/alpha--alpha--main--x', machines: ['a', 'b'], restoreTo: 'state/', recreated: false }, 'main');
     eq('the outcome says what went, where, and how to restore it', out,
-      'Deleted the handoffs saved as “main” — 2 saved copies (a, b). They are in The Curator’s trash: to restore them, open Settings › Trash and press Restore.');
+      'Deleted the handoffs of “main” — 2 saved copies (a, b). They are in The Curator’s trash: to restore them, open Settings › Trash and press Restore.');
     ok('...and a save that landed during the move is SAID', /exists again holding only that save/.test(
       V.wsDeleteOutcomeText({ scope: 'main', trashPath: '/t', machines: ['a'], recreated: true }, 'main')));
   }
@@ -500,10 +500,10 @@ try {
     // Gate final #10: the drawer's press says WHAT it deletes — the latest note and the journal.
     // v4.13.0 (P3, N-9): the press is "Delete this handoff and its journal…"; the name it
     // is saved under is in its accessible name (escaped), never one agent's name.
-    ok('...saying what it deletes: this handoff and its Save history, the name in its accessible name', w.includes('<span>' + DELETE_HANDOFF_LIT + '</span></button>') && w.includes('aria-label="' + DELETE_HANDOFF_LIT + ' (saved as “a&quot;b”)"'), w);
+    ok('...saying what it deletes: this handoff and its Save history, the name in its accessible name', w.includes('<span>' + DELETE_HANDOFF_LIT + '</span></button>') && w.includes('aria-label="' + DELETE_HANDOFF_LIT + ' (handoffs of “a&quot;b”)"'), w);
     const w2 = card('main');
     ok('...by the name it is saved under even when an agent is known (re-audit 2 item 3: "main" may hold several agents\' saves)',
-      w2.includes('(saved as “main”)') && !/Claude Code’s (notes|handoffs?)/.test(w2), w2);
+      w2.includes('(handoffs of “main”)') && !/Claude Code’s (notes|handoffs?)/.test(w2), w2);
     ok('...in the drawer footer’s DESTRUCTIVE place (left), apart from Copy “continue” prompt (right)',
       w.indexOf('data-ws-delete') > w.indexOf('kit-drawer-foot-start') && w.indexOf('data-ws-delete') < w.indexOf('kit-drawer-foot-end'));
     ok('...the kit\'s destructive OUTLINE that asks first, never the solid red face (the confirm\'s only)',
@@ -525,7 +525,7 @@ try {
     const rows = [{ id: 'note:a', scope: 'a"b', machine: 'm1', harness: 'Claude Code', model: '', headline: 'h', bytes: 10, seconds: 60, when: '1 min ago', computer: 'this Mac' }];
     const hist = P.historyPanel({ rows, harnesses: [], canDelete: true });
     ok('History: one delete press per row, the same data-ws-delete and label',
-      (hist.match(/data-ws-delete="a&quot;b"/g) || []).length === 1 && hist.includes('aria-label="Delete the handoffs saved as “a&quot;b”…"') && !/’s notes/.test(hist), hist);
+      (hist.match(/data-ws-delete="a&quot;b"/g) || []).length === 1 && hist.includes('aria-label="Delete the handoffs of “a&quot;b”…"') && !/’s notes/.test(hist), hist);
     ok('History on a read-only copy (canDelete false) carries NO press', !/data-ws-delete/.test(P.historyPanel({ rows, harnesses: [], canDelete: false })));
   }
 
@@ -582,7 +582,7 @@ try {
     eq('...with {confirm: "main"} as its body', sent && sent.init.body, '{"confirm":"main"}');
     eq('on success the card closes', h.state.wsDelete, null);
     ok('...its outcome takes the slot, from the server\'s answer', h.state.wsDeleteOutcome
-      && /Deleted the handoffs saved as “main” — 1 saved copy \(a\)\. They are in The Curator’s trash/.test(h.state.wsDeleteOutcome.text) && h.state.wsDeleteOutcome.project === 'alpha',
+      && /Deleted the handoffs of “main” — 1 saved copy \(a\)\. They are in The Curator’s trash/.test(h.state.wsDeleteOutcome.text) && h.state.wsDeleteOutcome.project === 'alpha',
       h.state.wsDeleteOutcome && h.state.wsDeleteOutcome.text);
     ok('...the open handoff, which went with it, is dropped', h.state.scope === null && h.state.detail === null);
     ok('...and the table and the rail are re-read, not patched', h.calls.reload === 1 && h.calls.index === 1);

@@ -360,7 +360,7 @@ const SETTINGS_SECTIONS = [
   ['mcp',       'Agents',           'Whether your agents reach your knowledge'],
   // v3.76.0: last, because it is the least often visited — a place you go
   // to after a delete, not a setting. See views/trash-list.js.
-  ['trash',     'Trash',            'Deleted domains, projects, notes'],
+  ['trash',     'Trash',            'Deleted domains, projects, handoffs'],
 ];
 
 const SECTION_TITLES = Object.fromEntries(SETTINGS_SECTIONS.map(([id, label]) => [id, label]));
@@ -717,7 +717,7 @@ const ACTIVATION_SKIP_REASONS = Object.assign(Object.create(null), {
   // model yet". Rendered in the user's terms — no model id, no date, and no
   // claim about price, rate limits or what the provider can do elsewhere,
   // because none of that is what the field reports.
-  no_build_model: 'it has no model available for building your wiki yet',
+  no_build_model: 'it has no model available for building your knowledge yet',
 });
 
 /**
@@ -2856,7 +2856,7 @@ function renderAiTab(pro) {
   // Every banner first, in both modes: a fallback is a silent change to what
   // the user is billed; the key errors and the cross-write gate say why a
   // control does not answer.
-  const banners = renderCrossWriteBanner('wait for it to finish before changing keys or the model that builds your wiki — it may be mid-call.')
+  const banners = renderCrossWriteBanner('wait for it to finish before changing keys or the model that builds your knowledge — it may be mid-call.')
     + (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '')
     + renderFallbackBanner(k.fallback);
   const chatBlock = chat
@@ -3506,7 +3506,7 @@ function renderGeneral() {
   // WHAT IT COSTS STAYS ON THE BUTTON, never in the fold — the paid action
   // carries its own price in its own label, which is v3.16.1's rule and the
   // reason `.btn-ai` exists.
-  const checkLede = 'Confirms the app is set up. Free, instant, never reads your wiki.';
+  const checkLede = 'Confirms the app is set up. Free, instant, never reads your knowledge.';
 
   const checkBody =
     '<div class="settings-field-block">' +
@@ -4427,7 +4427,7 @@ const MEASUREMENT_CHIPS = Object.freeze({
   }),
   user: Object.freeze({
     key: 'user',
-    label: 'measured on your wiki',
+    label: 'measured on your knowledge',
     cls: 'model-measured-user',
     title: 'You measured this model yourself, on your own pages. What you ran, on which wiki and ' +
       'when is inside the row. That is a screen, not a guarantee.',
@@ -5131,9 +5131,9 @@ function worthTestingRows(rows, b) {
     // all. That is a claim about a test that did not run, on a spending
     // surface. Three arms now, one per state of the comparison.
     const why = (nowIn === null)
-      ? 'no price is published for the model building your wiki, so there was nothing to compare'
+      ? 'no price is published for the model building your knowledge, so there was nothing to compare'
       : (inp < nowIn
-          ? 'cheaper on input than the model building your wiki now'
+          ? 'cheaper on input than the model building your knowledge now'
           : 'the same input price you pay now');
     out.push({ row, why });
   }
@@ -5378,7 +5378,7 @@ function renderModelBrowse(k, counts, f, rowsAll, crossBusy) {
       // state both halves: this is still the pinned build model (nothing is
       // re-pinned for you) AND it no longer exists. Dropping either half is a
       // different false sentence.
-      laneCell = '<span class="browse-inuse">Building your wiki' +
+      laneCell = '<span class="browse-inuse">Building your knowledge' +
         (gone ? ' — no longer offered' : '') + '</span>';
     } else if (canBuild && gone) {
       // A build-lane row the provider has withdrawn: the control is withheld
@@ -5870,7 +5870,7 @@ function renderModelListRow(p, k, crossBusy) {
 
   const isActive = !!(k.activeProvider && k.activeProvider === p.id);
   const pill = isActive
-    ? '<span class="mlist-lane mlist-lane-live">builds your wiki</span>'
+    ? '<span class="mlist-lane mlist-lane-live">builds your knowledge</span>'
     : '<span class="mlist-lane mlist-lane-idle">Ask only</span>';
 
   // A NULL list is "the server told us nothing about this provider" (an older
@@ -6210,7 +6210,7 @@ function renderProviders() {
   const crossBusy = crossWriteBusy();
 
   return (
-    renderCrossWriteBanner('wait for it to finish before changing keys or the model that builds your wiki — it may be mid-call.') +
+    renderCrossWriteBanner('wait for it to finish before changing keys or the model that builds your knowledge — it may be mid-call.') +
     (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '') +
     // Deliberately ABOVE everything and never behind a disclosure: a fallback
     // is a silent change to what the user is billed.
@@ -6322,7 +6322,7 @@ function renderBuildBlock(k, crossBusy) {
   if (b && cands.length > 1) {
     const cfg = {
       id: 'build-model-lb',
-      ariaLabel: 'The model that builds your wiki',
+      ariaLabel: 'The model that builds your knowledge',
       value: b.provider + '::' + b.model,
       disabled: pickDisabled,
       triggerClass: 'build-model-popup',
@@ -6497,7 +6497,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
         '</div>';
     }
     return '<div class="build-current build-current-none" role="status">' +
-      '<span class="build-current-head">Nothing builds your wiki yet.</span>' +
+      '<span class="build-current-head">Nothing builds your knowledge yet.</span>' +
       '<span class="build-current-why">Connect a provider above. The Curator will start on the ' +
       'cheapest model it has measured for that provider, and you can change it here at any time.' +
       '</span>' +
@@ -6594,7 +6594,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   const inert = inertPins(k).map((pin) =>
     '<span class="build-current-inert">You also chose <code class="mono">' + escapeHtml(pin.model) +
     '</code> under <strong>' + escapeHtml(pin.name) + '</strong>. It governs nothing while ' +
-    escapeHtml(name) + ' builds your wiki. Choosing it in the list below would switch to ' +
+    escapeHtml(name) + ' builds your knowledge. Choosing it in the list below would switch to ' +
     escapeHtml(pin.name) + ' and make it take over.</span>').join('');
 
   const warn = ((b.source === 'selected' && !b.honoured) || b.source === 'fallback')
@@ -6858,7 +6858,7 @@ function renderBuildList(cands, k, pickDisabled, crossBusy, busyId, errorAt, err
   return (
     '<details class="build-change" id="settings-build-list"' + open + ' data-build-list="1">' +
       '<summary class="build-change-summary">' +
-        '<span class="build-change-title">Change\u2026 <span class="build-change-sub">every model that can build your wiki</span></span>' +
+        '<span class="build-change-title">Change\u2026 <span class="build-change-sub">every model that can build your knowledge</span></span>' +
         '<span class="mono build-list-count">' + escapeHtml(String(cands.length)) +
           // v3.67.0: "for the build lane", the card chip's words — the list
           // is every model measured on the ingest prompt, which every AI job
@@ -7991,8 +7991,8 @@ function renderCatalogueSync(p, k, crossBusy) {
       // expanding something.
       '<span class="catalogue-sync-note">Fetched models arrive <strong>Ask only</strong>. ' +
       'They have never been measured against The Curator’s add-a-source prompt, so they cannot build ' +
-      'your wiki — ' + escapeHtml(p.name) + ' tells us what a model costs; only a real run can ' +
-      'measure whether it does our job. <strong>Want one of them to build your wiki?</strong> Open its ' +
+      'your knowledge — ' + escapeHtml(p.name) + ' tells us what a model costs; only a real run can ' +
+      'measure whether it does our job. <strong>Want one of them to build your knowledge?</strong> Open its ' +
       'row below and check it on your own material first — that is the only way in, and it is ' +
       'yours to run.</span>' +
       sessionOnly +
@@ -8076,11 +8076,11 @@ function renderModelPickerScope(defaultId, selectedId, provider, pickDisabled, s
   // provider/model live in argument SIX). There is no second knob to look for.
   const lane = s.isActive
     ? 'Every model ' + self + ' offers, with what each one costs. ' + self + ' is the ' +
-      '<strong>active provider</strong>, so ' + idCode + ' is what builds your wiki — chosen at the ' +
+      '<strong>active provider</strong>, so ' + idCode + ' is what builds your knowledge — chosen at the ' +
       'top of this screen, not here. Everything listed below is available in <strong>Ask</strong>, ' +
       'which you pick per message in the composer.'
     : 'Every model ' + self + ' offers, with what each one costs. ' + other + ' is the ' +
-      '<strong>active provider</strong> right now, so nothing here builds your wiki today — choosing ' +
+      '<strong>active provider</strong> right now, so nothing here builds your knowledge today — choosing ' +
       'one of these at the top of this screen would switch to ' + self + ' and make it take over. ' +
       'Everything listed below is available in <strong>Ask</strong>, which you pick per message in ' +
       'the composer.';
@@ -8837,11 +8837,11 @@ function renderModelLanes(list, defaultId, ctx) {
       (localBuild.length === 1 ? 'one is' : escapeHtml(String(localBuild.length)) + ' are') +
       ' here because <strong>you</strong> measured ' +
       (localBuild.length === 1 ? 'it' : 'them') + ' on your own wiki — badged ' +
-      '<span class="model-badge model-measured model-measured-user">measured on your wiki</span>, ' +
+      '<span class="model-badge model-measured model-measured-user">measured on your knowledge</span>, ' +
       'with what you ran, on which wiki and when inside the row.';
 
   const buildHtml =
-    head('model-lane-head-build', 'Can build your wiki', buildNote, build.length) +
+    head('model-lane-head-build', 'Can build your knowledge', buildNote, build.length) +
     ul(build);
 
   // ── ONE SENTENCE FOR THE WHOLE GROUP, INSTEAD OF A BADGE ON EVERY ROW ──
@@ -8942,7 +8942,7 @@ function renderEmptyModelPicker(p, defaultId) {
       // Stated plainly rather than left to be discovered. Until this provider
       // has a model, it cannot build the wiki — which is why its row offers
       // no "Set active" button (see renderProviderRow's canBuild).
-      '<strong>Until then ' + name + ' cannot build your wiki</strong> — adding sources, Health scans and ' +
+      '<strong>Until then ' + name + ' cannot build your knowledge</strong> — adding sources, Health scans and ' +
       'Save to wiki need a measured model, so they keep running on the provider that has one.';
 
   return (
@@ -9054,7 +9054,7 @@ function renderQualification(qual, minRuns, baseline) {
     const bl = (baseline && typeof baseline === 'object' && Number.isFinite(baseline.medianMs)) ? baseline : null;
     lines.push('mean ' + formatDuration(qual.latencyMs.mean) + ' per call' +
       (bl === null ? ''
-        : ' (' + bl.id + (bl.buildsNow ? ', which builds your wiki today,' : ', ' + bl.providerName + '\'s default,') +
+        : ' (' + bl.id + (bl.buildsNow ? ', which builds your knowledge today,' : ', ' + bl.providerName + '\'s default,') +
           ' took a median ' + formatDuration(bl.medianMs) + ' per call when measured' +
           (bl.measuredOn ? ' on ' + formatIsoDay(bl.measuredOn) : '') + ')'));
   }
@@ -9084,7 +9084,7 @@ function renderQualification(qual, minRuns, baseline) {
     // Clean, but short of the bar — say WHICH, rather than letting a clean
     // result look like a refusal for an unstated reason.
     headline = 'No defect found, but only ' + completed + ' of the ' + minRuns +
-      ' runs needed before a model can build your wiki.';
+      ' runs needed before a model can build your knowledge.';
     cls = 'model-qual-short';
   } else if (qual.outcome === 'DEFECT_OBSERVED') {
     headline = 'Failed on your "' + qual.domain + '" wiki: ' +
@@ -9186,7 +9186,7 @@ function renderQualifyPanel(q, minRuns, buildNow) {
         // the real run count, the real prompt size, the measured duration
         // range, the cost, that it writes nothing, and — in renderQualification
         // — that a clean result is a screen and not a certificate.
-        '<p class="model-qual-head">Want this model to build your wiki? Let’s check it on your own ' +
+        '<p class="model-qual-head">Want this model to build your knowledge? Let’s check it on your own ' +
           'material first.</p>' +
         '<p class="model-qual-facts">It will run The Curator’s real add-a-source planning prompt ' +
           escapeHtml(String(e.runs || minRuns)) + ' times against your <code class="mono">' +
@@ -9202,7 +9202,7 @@ function renderQualifyPanel(q, minRuns, buildNow) {
             ' characters per run, built from your own index and ' +
           'page list) and report exactly what came back. <strong>It writes nothing</strong> — no pages, ' +
           'no edits — and you can stop it at any point. If nothing goes wrong it joins the list of ' +
-          'models that can build your wiki; a single clean run is not the same as the multi-document ' +
+          'models that can build your knowledge; a single clean run is not the same as the multi-document ' +
           'measurement behind the models we ship, and it is labelled differently.</p>' +
         '<p class="model-qual-time"><strong>Time: roughly ' +
           escapeHtml(String(Math.round((t.fastestSeconds || 0) / 60))) + ' to ' +
@@ -9421,16 +9421,16 @@ function renderQualifyPanel(q, minRuns, buildNow) {
       let reason = '';
       if (qualifies) {
         headline = 'Done — no defect found in ' + completed +
-          ' runs. This model can now build your wiki.';
+          ' runs. This model can now build your knowledge.';
       } else if (rec.outcome === 'NOT_MEASURED') {
         // NOT a failure of the model, and it must not be counted as one: a rate
         // limit is a fact about a shared upstream queue. The same distinction
         // llm.js and renderQualification both make in as many words.
-        headline = 'Done — nothing was measured; it stays chat-only.';
+        headline = 'Done — nothing was measured; it stays for Ask only.';
         reason = 'The provider rate-limited the run, which says nothing about the model. ' +
           'Try again later.';
       } else if (failed > 0) {
-        headline = 'Done — ' + failed + ' of ' + total + ' runs failed; it stays chat-only.';
+        headline = 'Done — ' + failed + ' of ' + total + ' runs failed; it stays for Ask only.';
         reason = num(counts.unrepairable)
           ? num(counts.unrepairable) + ' returned JSON that could not be repaired.'
           : num(counts.unusable)
@@ -9439,9 +9439,9 @@ function renderQualifyPanel(q, minRuns, buildNow) {
       } else {
         // Clean, and still short of the bar — say WHICH, rather than letting a
         // clean result read as a refusal for an unstated reason.
-        headline = 'Done — no defect found, but it stays chat-only.';
+        headline = 'Done — no defect found, but it stays for Ask only.';
         reason = 'Only ' + completed + ' of the ' + total +
-          ' runs needed before a model can build your wiki were completed.';
+          ' runs needed before a model can build your knowledge were completed.';
       }
       return { qualifies, completed, total, failed, headline, reason, provider, modelId };
     })();
@@ -9465,7 +9465,7 @@ function renderQualifyPanel(q, minRuns, buildNow) {
       ? '<button type="button" class="btn btn-secondary btn-xs"' +
           ' data-build-model="' + escapeHtml(d.modelId) + '"' +
           ' data-build-provider="' + escapeHtml(d.provider) + '">Use for building</button>'
-      : (alreadyBuilding ? '<span class="model-pick-state">Building your wiki</span>' : '');
+      : (alreadyBuilding ? '<span class="model-pick-state">Building your knowledge</span>' : '');
     return (
       '<div class="model-qual ' + (d.qualifies ? 'model-qual-clean' : 'model-qual-short') +
         '" id="qualify-done" role="status">' +
@@ -9514,7 +9514,7 @@ function renderQualifyPanel(q, minRuns, buildNow) {
     const recorded = q.aborted === 'NOT_MEASURED_RATE_LIMITED'
       ? 'Nothing was recorded against the model — a rate limit is a fact about the queue, not about ' +
         'the model.'
-      : 'What ran was recorded, and it is a finding about this model on your wiki.';
+      : 'What ran was recorded, and it is a finding about this model on your knowledge.';
     return (
       '<div class="model-qual model-qual-short">' +
         '<p class="model-qual-head">' + escapeHtml('Stopped after run ' +
@@ -9688,7 +9688,7 @@ function renderModelOption(m, index, defaultId, ctx) {
   // It is NOT the same claim as the measurement chip: the chip says who looked,
   // this says what they found.
   if (qual && !qual.qualifies && qual.outcome === 'DEFECT_OBSERVED') {
-    badges.push('<span class="model-badge model-badge-flag">failed on your wiki</span>');
+    badges.push('<span class="model-badge model-badge-flag">failed on your knowledge</span>');
   }
 
   // ── FREE is a REPORTED fact, checked ahead of the price fields ──────────
@@ -9924,7 +9924,7 @@ function renderModelOption(m, index, defaultId, ctx) {
     // reported once, in the headline above, where the distinction between a
     // pin and a default can actually be explained — so without this arm the
     // in-use row would offer a guaranteed no-op.
-    control = '<span class="model-pick-state">Building your wiki</span>';
+    control = '<span class="model-pick-state">Building your knowledge</span>';
   } else if (!buildsWiki) {
     // ── NO BUILD CONTROL ON A MODEL THE SERVER WILL REFUSE ─────────────────
     // This button pins the model that builds the wiki, and
@@ -9986,7 +9986,7 @@ function renderModelOption(m, index, defaultId, ctx) {
       : '';
     control = '<span class="model-pick-state model-pick-state-chat"' +
       ' title="' + escapeHtml('Nobody has measured this model against The Curator’s add-a-source prompt, so it ' +
-        'cannot be the model that builds your wiki. It is fully usable in Ask, which you pick per ' +
+        'cannot be the model that builds your knowledge. It is fully usable in Ask, which you pick per ' +
         'message in the composer.') +
       '">Ask only</span>' + measureBtn;
   } else if (c.readOnlyList === true) {
@@ -10022,7 +10022,7 @@ function renderModelOption(m, index, defaultId, ctx) {
     // come back. It is the sentence that replaced a control, on a surface that
     // no longer exists, under a route that no longer has to be avoided.
     control = '<span class="model-pick-state model-pick-state-elsewhere"' +
-      ' title="' + escapeHtml('This model can build your wiki. The choice is made once, at the top of ' +
+      ' title="' + escapeHtml('This model can build your knowledge. The choice is made once, at the top of ' +
         'this screen, so that it always applies — a per-provider pin can end up governing nothing.') +
       '">can build — choose above</span>';
   } else {
@@ -10156,7 +10156,7 @@ const MCP_LEDE = 'This page connects your agent harnesses — the apps your agen
 /** v3.90.0 — the page's closing line (the copy deck). */
 const MCP_FOOT = 'The Curator only reads your agent harnesses’ settings files. It changes one only when you press Install for me, Remove or Restore, and it always keeps a backup first.';
 /** v3.90.0 — ② Skills' lede (the copy deck; one bold sentence, so it is HTML). */
-const SKILLS_LEDE_HTML = 'Skills are instruction files that teach your agent how to use My Curator well — how to search your knowledge, save a handoff and write to your wiki. '
+const SKILLS_LEDE_HTML = 'Skills are instruction files that teach your agent how to use My Curator well — how to search your knowledge, save a handoff and write to your knowledge. '
   + '<strong>They don’t update on their own.</strong> When The Curator updates its skills, download them again here.';
 
 /** How many tools My Curator has: the usage catalogue's rows, else the open connections' count. */
@@ -10992,9 +10992,9 @@ function scanCeilingHint(ai) {
   const ro = ai.defaultRunsOn && typeof ai.defaultRunsOn === 'object' ? ai.defaultRunsOn : null;
   let price = '';
   if (ro && ro.needsKey !== true && typeof ro.modelLabel === 'string' && ro.modelLabel) {
-    if (ro.free === true) price = ' — free on ' + ro.modelLabel + ', the model that builds your wiki';
+    if (ro.free === true) price = ' — free on ' + ro.modelLabel + ', the model that builds your knowledge';
     else if (typeof ro.usdHigh === 'number' && Number.isFinite(ro.usdHigh)) {
-      price = ' — ≈ ' + formatUsdHonest(ro.usdHigh) + ' on ' + ro.modelLabel + ', the model that builds your wiki';
+      price = ' — ≈ ' + formatUsdHonest(ro.usdHigh) + ' on ' + ro.modelLabel + ', the model that builds your knowledge';
     } else price = ' — ' + ro.modelLabel + ' publishes no price, so no cost is shown';
   }
   return lead + ' Default ' + formatTokenCount(d) + price + '.';
@@ -11088,7 +11088,7 @@ function renderTrash() {
         try { return getDomainWriteLabel(domain); } catch { return null; }
       },
     });
-  const lede = 'Deleted domains, projects and notes wait here until you restore them or delete them forever. '
+  const lede = 'Deleted domains, projects and handoffs wait here until you restore them or delete them forever. '
     + 'Nothing is emptied automatically.';
   return settingsBlock(null, 'trash', 'In the trash', lede, body, null, '');
 }
@@ -13472,7 +13472,7 @@ async function onPickBuildModel(provider, modelId, token) {
     const inert = !!(body && body.inert === true);
     state.modelPickError = Object.assign({}, state.modelPickError, {
       build: inert
-        ? 'Saved, but it is not building your wiki yet — The Curator could not switch to that ' +
+        ? 'Saved, but it is not building your knowledge yet — The Curator could not switch to that ' +
           'provider. Check that its key is still connected below, then try again.'
         : '',
     });

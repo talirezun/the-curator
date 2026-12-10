@@ -33,7 +33,7 @@ export const SETTINGS_TABS = Object.freeze([
   Object.freeze({ id: 'providers', label: 'AI model & keys', hint: 'Keys, your AI model, what it costs' }),
   Object.freeze({ id: 'storage', label: 'Knowledge folder', hint: 'Where your domains live, GitHub token' }),
   Object.freeze({ id: 'mcp', label: 'Agents', hint: 'Whether your agents reach your knowledge' }),
-  Object.freeze({ id: 'trash', label: 'Trash', hint: 'Deleted domains, projects, notes' }),
+  Object.freeze({ id: 'trash', label: 'Trash', hint: 'Deleted domains, projects, handoffs' }),
 ]);
 export const SETTINGS_TAB_IDS = Object.freeze(SETTINGS_TABS.map((t) => t.id));
 
@@ -104,7 +104,7 @@ export function settingsTabItems(o) {
 /** One sentence per tab, said once at the top of its panel. */
 export const TAB_LEDES = Object.freeze({
   general: 'How The Curator runs on this computer.',
-  providers: 'The AI your wiki is built with, and what it costs.',
+  providers: 'The AI your knowledge is built with, and what it costs.',
   storage: 'Where every domain lives on this computer.',
   mcp: 'Whether your agents can reach your knowledge from this computer.',
   trash: 'What you deleted, until you restore it or delete it forever.',
@@ -149,13 +149,13 @@ export function updateClause(o) {
 /** The model clause, from { noKey, modelLabel, providerName, fellBackTo }. */
 export function modelClause(o) {
   const x = o || {};
-  if (x.noKey === true) return 'Add an API key to build your wiki.';
+  if (x.noKey === true) return 'Add an API key to build your knowledge.';
   const label = typeof x.modelLabel === 'string' ? x.modelLabel.trim() : '';
   if (!label) return '';
   const prov = typeof x.providerName === 'string' && x.providerName.trim() ? ' (' + x.providerName.trim() + ')' : '';
   const fb = typeof x.fellBackTo === 'string' && x.fellBackTo.trim() ? x.fellBackTo.trim() : '';
-  if (fb) return 'Your wiki builds on ' + fb + ' for now — ' + label + prov + ' is not answering.';
-  return 'Your wiki builds on ' + label + prov + '.';
+  if (fb) return 'Your knowledge builds on ' + fb + ' for now — ' + label + prov + ' is not answering.';
+  return 'Your knowledge builds on ' + label + prov + '.';
 }
 
 /** The agents clause, from { connected, needYou } (null = not read yet). */

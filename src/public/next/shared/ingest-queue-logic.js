@@ -122,7 +122,7 @@ function pausedReasonCopy(reason) {
     },
     interrupted: {
       title: 'Paused — the app restarted mid-batch',
-      body: 'The interrupted file will be re-run from the start. Re-ingesting is safe and idempotent — resume when ready.',
+      body: 'The interrupted file will be re-run from the start. Adding it again is safe and idempotent — resume when ready.',
     },
     locked: {
       title: 'Paused — this domain is locked',
@@ -409,6 +409,6 @@ export function duplicateCopy(plan) {
   }
   return {
     sentence: 'The file has changed since then. Reading it adds new pages, and sentences mostly new to a page. ' + kept,
-    action: 'Re-ingest & update wiki',
+    action: 'Add again & update wiki',
   };
 }

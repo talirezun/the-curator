@@ -207,7 +207,7 @@ const E = {
   // channels and the one that is not a channel; what each mark means moved
   // to the user guide (the step's marks are words on screen already).
   'context.setup': {
-    label: 'About ready to resume',
+    label: 'About continuing',
     title: 'Can continue',
     lead: 'Each agent harness on each computer, by four checks. Another computer shows only what a save there proves.',
     visual: {
@@ -300,7 +300,7 @@ const E = {
     visual: { type: 'frame', here: 'shared-brain' },
     points: [
       { icon: 'refresh', text: '**Send** sends your changes; **Get updates** brings the team’s wiki back.' },
-      { icon: 'lock', text: 'The team’s wiki arrives as a read-only domain.' },
+      { icon: 'lock', text: 'The team’s wiki arrives as a read-only copy.' },
     ],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
@@ -483,7 +483,7 @@ const E = {
     lead: 'Set up The Curator here. Start with **AI model & keys** — adding a source and Ask need one API key.',
     visual: { type: 'flow', caption: 'Set up in this order', steps: ['AI model & keys', 'Knowledge folder', 'Agents'] },
     points: [
-      { icon: 'folder', text: '**Knowledge folder** is the folder your wiki lives in.' },
+      { icon: 'folder', text: '**Knowledge folder** is the folder your knowledge lives in.' },
       { icon: 'agent', text: '**Agents** says whether Claude Code, Codex or Cursor reach your knowledge.' },
     ],
     guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
@@ -496,7 +496,7 @@ const E = {
     visual: { type: 'frame', here: 'shared-brain' },
     points: [
       { icon: 'refresh', text: '**Send** sends your changes; **Get updates** brings the team’s wiki back.' },
-      { icon: 'lock', text: 'The team’s wiki arrives as a read-only domain.' },
+      { icon: 'lock', text: 'The team’s wiki arrives as a read-only copy.' },
       { icon: 'folder', text: 'It is optional; nothing leaves this computer until you send.' },
     ],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
@@ -539,7 +539,7 @@ const E = {
   'ingest.page': {
     label: 'About adding a source',
     title: 'Add a source',
-    lead: '**Add a source** reads a PDF, Markdown or text file and turns it into pages of your wiki.',
+    lead: '**Add a source** reads a PDF, Markdown or text file and turns it into pages of your knowledge.',
     points: [
       { icon: 'file', text: 'Each source becomes entity, concept and summary pages.' },
       { icon: 'grow', text: 'New sources deepen the pages already there, not copy them.' },
@@ -653,7 +653,7 @@ const E = {
   'settings.providers': {
     label: 'About AI model & keys',
     title: 'AI model & keys',
-    lead: '**AI model & keys** connects the AI that builds your wiki and says what it costs.',
+    lead: '**AI model & keys** connects the AI that builds your knowledge and says what it costs.',
     visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Ask', 'Spending limits'] },
     points: [
       { icon: 'lock', text: 'Paste a key from Gemini, Anthropic or OpenRouter.' },
@@ -670,7 +670,7 @@ const E = {
     points: [
       { icon: 'lock', text: 'The Curator calls the provider directly; your key stays on this computer.' },
       { icon: 'search', text: 'Any connected provider can answer in **Ask** straight away.' },
-      { icon: 'agent', text: 'Building your wiki needs a measured model: see **Your AI model**.' },
+      { icon: 'agent', text: 'Building your knowledge needs a measured model: see **Your AI model**.' },
     ],
     guide: { key: 'settings.connect', heading: 'Providers — your keys' },
   },
@@ -694,7 +694,7 @@ const E = {
     title: 'Ask',
     lead: 'In **Ask**, any model you have connected can answer. Pick one per message, in the composer.',
     points: [
-      { icon: 'check', text: 'Your Ask choice never changes the model that builds your wiki.' },
+      { icon: 'check', text: 'Your Ask choice never changes the model that builds your knowledge.' },
       { icon: 'refresh', text: 'The composer remembers your pick for every new conversation on this computer.' },
     ],
     guide: { key: 'settings.chat', heading: 'The composer — Length and Model selectors' },
@@ -707,7 +707,7 @@ const E = {
     lead: '**All models** lists every model from the providers you connected, with search and filters.',
     points: [
       { icon: 'search', text: 'Every model here can answer in Ask.' },
-      { icon: 'check', text: 'A badge marks the ones measured to build your wiki.' },
+      { icon: 'check', text: 'A badge marks the ones measured to build your knowledge.' },
       { icon: 'file', text: 'Each column is a published fact or a measurement, not advice.' },
     ],
     guide: { key: 'settings.all-models', heading: 'All models (Pro)' },
@@ -725,7 +725,7 @@ const E = {
       caption: 'The three badges',
       rows: [
         ['measured for the build lane', 'tested by The Curator on prose'],
-        ['measured on your wiki', 'you tested it on your pages'],
+        ['measured on your knowledge', 'you tested it on your pages'],
         ['not measured', 'nobody has tested it here'],
       ],
     },
@@ -744,7 +744,7 @@ const E = {
       { icon: 'search', text: 'The price is published; only a real run shows how it builds.' },
       { icon: 'check', text: 'To build with one, test it on your own pages first.' },
     ],
-    try: 'Open **Worth testing for this job** and test one on your wiki.',
+    try: 'Open **Worth testing for this job** and test one on your knowledge.',
     guide: { key: 'settings.fetched-models', heading: 'Test a model on your own wiki' },
   },
 
@@ -755,7 +755,7 @@ const E = {
     title: 'Software update',
     lead: '**Software update** installs the newest version of The Curator over this copy.',
     points: [
-      { icon: 'lock', text: 'Your wiki, keys and Backup settings are never touched.' },
+      { icon: 'lock', text: 'Your knowledge, keys and Backup settings are never touched.' },
       { icon: 'refresh', text: 'There is one channel: whatever is published right now.' },
     ],
     guide: { key: 'settings.software-update', heading: 'Version and updates' },
@@ -790,7 +790,7 @@ const E = {
     lead: 'This copy came from a downloaded installer. Going back means installing an older build.',
     points: [
       { icon: 'search', text: 'Only releases with a download can be reinstalled; see the releases page.' },
-      { icon: 'lock', text: 'Your wiki, keys and Backup settings live outside the app.' },
+      { icon: 'lock', text: 'Your knowledge, keys and Backup settings live outside the app.' },
     ],
     guide: { key: 'settings.update-recovery-installer', heading: 'Going back to an earlier version' },
   },
@@ -915,7 +915,7 @@ const E = {
   'settings.trash': {
     label: 'About Trash',
     title: 'Trash',
-    lead: 'Where a deleted domain, project or set of notes waits, on this computer only.',
+    lead: 'Where a deleted domain, project or set of handoffs waits, on this computer only.',
     points: [
       { icon: 'refresh', text: '**Restore** puts it back where it was.' },
       { icon: 'check', text: 'A name in use now gets a new one, beside the other.' },
@@ -930,7 +930,7 @@ const E = {
     title: 'Knowledge folder',
     lead: 'The **Knowledge folder** is the folder on this computer that holds every domain you have.',
     points: [
-      { icon: 'folder', text: '**Vault folder** — where your wiki lives. Obsidian opens it too.' },
+      { icon: 'folder', text: '**Vault folder** — where your knowledge lives. Obsidian opens it too.' },
       { icon: 'repo', text: '**GitHub read-only token** — lets Foundations mirror from GitHub.' },
     ],
     guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
@@ -1126,7 +1126,7 @@ const E = {
   'backup.originals': {
     label: 'About the original files',
     title: 'Original files',
-    lead: 'The files you added are kept only on this computer. Your wiki pages are what travel.',
+    lead: 'The files you added are kept only on this computer. Your pages are what travel.',
     points: [
       { icon: 'folder', text: 'Each domain keeps them in its own originals folder.' },
       { icon: 'file', text: '**Copy the list** to keep a record of them elsewhere.' },
@@ -1271,7 +1271,7 @@ export const SCREEN_WORDS = [
   // badges, Shared Brain and Sync controls.
   'PAGES', 'PROJECTS', 'Copy marker line', 'New project', 'Decide later',
   'Connect a provider', 'Your AI model', 'Ask', 'All models', 'Wiki health',
-  'measured for the build lane', 'measured on your wiki', 'not measured', 'Worth testing for this job',
+  'measured for the build lane', 'measured on your knowledge', 'not measured', 'Worth testing for this job',
   'Software update', 'Appearance', 'Text size', 'Menu bar', 'System check',
   'Connect your agent harnesses', 'Default domain for MCP writes', 'Tool map', 'Across projects',
   'Maximum candidate pairs per scan', 'Vault folder', 'GitHub read-only token', 'Choose folder', 'Test',

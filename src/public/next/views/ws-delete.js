@@ -72,18 +72,18 @@ export const WS_DELETE_CONSEQUENCE = 'Its latest handoff and its Save history go
  * saved into it (`wsDeleteSavedBy`, from the delete preview).
  */
 export function wsDeleteQuestion(del) {
-  return 'Delete the handoffs saved as “' + String((del && del.scope) || '') + '”?';
+  return 'Delete the handoffs of “' + String((del && del.scope) || '') + '”?';
 }
 
 /** The latest note's drawer (gate final #10): the press says WHAT it deletes —
  *  the latest note and the journal saved under that name — and asks first. */
 export function wsDeleteDrawerLabel(scope) {
-  return 'Delete the latest handoff and Save history saved as “' + String(scope || '') + '”';
+  return 'Delete the latest handoff and Save history of “' + String(scope || '') + '”';
 }
 
 /** The press's own words, on the Now card and on a History row. */
 export function wsDeleteLabel(scope) {
-  return 'Delete the handoffs saved as “' + String(scope || '') + '”…';
+  return 'Delete the handoffs of “' + String(scope || '') + '”…';
 }
 
 /**
@@ -265,7 +265,7 @@ export function wsDeleteOutcomeText(result, scope) {
   const machines = Array.isArray(r.machines) ? r.machines.filter((m) => typeof m === 'string') : [];
   const unlisted = Number.isInteger(r.unlistedMachines) ? r.unlistedMachines : 0;
   const n = machines.length + unlisted;
-  let text = 'Deleted the handoffs saved as “' + name + '”';
+  let text = 'Deleted the handoffs of “' + name + '”';
   if (n) text += ' — ' + plural(n, 'saved copy', 'saved copies') + (machines.length ? ' (' + machines.join(', ') + ')' : '');
   text += '.';
   if (typeof r.trashPath === 'string' && r.trashPath) {

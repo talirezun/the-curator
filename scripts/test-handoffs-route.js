@@ -170,6 +170,28 @@ section('§3 traversal');
   ok(!JSON.stringify(list.body).includes('outside') && !JSON.stringify(list.body).includes('evil-machine'), '★ …and the list never reads it either');
 }
 
+section('§4 v4.15.0 (audit 1): a Claude Code save credited to the Claude app\'s Code tab is still NAMED "Claude Code"');
+{
+  // A save made on THIS computer by claude-code, with the Claude app connected here → rowId 'claude-desktop' (the place).
+  const HERE = (await import('../src/brain/working-state.js')).machineId();
+  const hereAt = iso(2 * 60e3);
+  pair('claude-code', HERE, 'claude-code', [{ at: hereAt, headline: 'here code-tab save' }]);
+  // The usage log of THIS computer: a session of the Claude app that called save_working_state at that moment.
+  const t = Date.parse(hereAt);
+  writeFileSync(path.join(process.env.CURATOR_TEST_USER_DATA_DIR, '.mcp-usage.jsonl'), [
+    { ev: 'session', ts: new Date(t - 60e3).toISOString(), sid: 'aaaaaaaaaaaa', client: 'other', app: 'claude-desktop' },
+    { ts: new Date(t - 1e3).toISOString(), tool: 'save_working_state', sid: 'aaaaaaaaaaaa', project: 'curator' },
+  ].map((x) => JSON.stringify(x)).join('\n') + '\n');
+  const w = await get('/saves?days=7');
+  const mine = w.body.saves.find((x) => x.headline === 'here code-tab save');
+  ok(mine && mine.rowId === 'claude-desktop', 'the save made here is credited to the Claude app row (the place)', JSON.stringify(mine));
+  ok(mine && mine.label === 'Claude Code' && mine.harnessId === 'claude-code', '★ …but its label is the harness that wrote it: "Claude Code", never "Claude app"', JSON.stringify(mine));
+  const one = await get('/handoff' + q({ stream: 'claude-code', computer: HERE, at: hereAt }));
+  ok(one.status === 200 && one.body.label === 'Claude Code', '★ the one-save read says "Claude Code" too', JSON.stringify(one.body).slice(0, 200));
+  const st = w.body.streams.find((x) => x.computerKey === (mine && mine.computerKey) && x.stream === 'claude-code');
+  ok(st && st.label === 'Claude Code', 'and so does its stream', JSON.stringify(st));
+}
+
 server.close();
 rmSync(TMP, { recursive: true, force: true });
 console.log(`\ntest-handoffs-route: ${pass} passed, ${fail} failed`);

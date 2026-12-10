@@ -434,7 +434,7 @@ section('§m the minors');
   ok(!/this compile will|cannot be compiled|'The compile (could not start|did not finish|finished with no result)\.'|nothing to compile with|bill this compile/.test(plain),
     '★ 2. no "compile" beside Save to wiki in Chat\'s own words', (plain.match(/this compile will|cannot be compiled|The compile [a-z ]+\./g) || []).join(' | '));
   const ue = readFileSync(join(ROOT, 'src/public/next/shared/user-errors.js'), 'utf8');
-  ok(/too long to save to your wiki with this model/.test(ue) && !/too long to compile/.test(ue), '2. the "too long" error speaks of saving to the wiki');
+  ok(/too long to save to the wiki with this model/.test(ue) && !/too long to compile/.test(ue), '2. the "too long" error speaks of saving to the wiki');
 
   // 3. an intent that names an Object.prototype member is not a record.
   const base = { pages: 1, pageChars: 1, pageBudget: 60000, cataloguePages: 1, catalogueChars: 1, catalogueBudget: 12000 };

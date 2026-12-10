@@ -459,7 +459,7 @@ section('§8  The Knowledge folder block — rendered for real');
     const at = ug.indexOf('\n#### GitHub read-only token\n');
     const sec = at >= 0 ? ug.slice(at, ug.indexOf('\n#', at + 5)) : '';
     ok(/\*\*Resource owner\*\*/.test(sec) && /classic token/.test(sec) && /`repo` scope/.test(sec)
-       && /(Personal Sync|Backup)'s own (GitHub )?token/.test(sec),
+       && /Backup's own (GitHub )?token/.test(sec),
       '…and the guide section it links to keeps the resource-owner step and the why-not-classic reasoning');
   }
   ok(/class="tx-vh-panel"[^>]*hidden/.test(h), 'the steps are behind the ⓘ (a hidden panel), not inline');

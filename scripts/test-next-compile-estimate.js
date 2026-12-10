@@ -773,7 +773,7 @@ section('7. The gate — cancel spends nothing, and a refusal never opens a dial
   {
     const REFUSED = {
       ok: true, compilable: false,
-      refusal: 'Already compiled to summaries/x.md. Send another message in this conversation to extend it, or delete that file in your wiki to start over.',
+      refusal: 'Already compiled to summaries/x.md. Send another message in this conversation to extend it, or delete that file in the wiki to start over.',
       provider: null, model: null, conversation: null, domainContext: null, estimate: null, warnings: [],
     };
     const g = buildGateSandbox({ estimateBody: REFUSED, confirms: true });

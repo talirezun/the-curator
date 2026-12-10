@@ -623,7 +623,7 @@ section('§R REAL payloads (the audit\'s worlds: git repos, state files, agent c
   }
 }
 
-section('§M minors on synthetic data: two stale skills, the Then marks, Set it up for me');
+section('§M minors on synthetic data: two stale skills, the Then marks, Connect');
 {
   const d = build('skills stale');
   d.toFix[0].skills = ['my-curator', 'curator-continuity'];
@@ -640,17 +640,17 @@ section('§M minors on synthetic data: two stale skills, the Then marks, Set it 
   const h = S.toolReaderContent(t2, 'antigravity', { pro: false, word: 'Mac' }).bodyHtml;
   const then = (/<section class="mem-setup-ev" aria-label="Then">[\s\S]*?<\/section>/.exec(h) || [''])[0];
   ok(then && !/aria-hidden="true">!<\/span>/.test(then) && /aria-hidden="true">○<\/span>/.test(then), 'minor 7: a step to do under Then carries ○, not "!"', then.slice(0, 300));
-  // minor 8: Set it up for me in the reader's connect step, and in Pro's table.
+  // minor 8: Connect in the reader's connect step, and in Pro's table.
   const box = (/<section class="mem-setup-todo[\s\S]*?<\/section>/.exec(h) || [''])[0];
-  ok(/data-setup-act="connect-tool" data-tool="antigravity"/.test(box), 'minor 8: the reader\'s connect step offers Set it up for me', box.slice(0, 300));
+  ok(/data-setup-act="connect-tool" data-tool="antigravity"/.test(box), 'minor 8: the reader\'s connect step offers Connect', box.slice(0, 300));
   // RETIRED BY NAME (round 3): 'minor 8: Pro\'s table offers Set it up for
   // me…' — Pro\'s table is gone; the pick in Next session carries Connect…
   const pk = M.harnessPicks(t2, { machineWord: 'Mac' })[0];
   ok(pk.kind === 'off' && pk.word === 'Not connected here' && pk.action && pk.action.attrs['data-prj-act'] === 'connect-tool', 'minor 8 (round 3): a harness not connected here: its pick says "Not connected here" and offers Connect…', JSON.stringify(pk));
   ok(!M.harnessPicks(base(), { machineWord: 'Mac' })[0].action, 'CONTROL minor 8: not where it is connected');
-  // Release 6.1: Simple's row offers the same "Set it up for me…" (its one button).
+  // Release 6.1: Simple's row offers the same "Connect…" (its one button).
   const r8 = M.harnessListRows(t2, { machineWord: 'Mac' })[0];
-  ok(r8.kind === 'off' && r8.action && r8.action.label === 'Set it up for me…' && r8.action.attrs['data-prj-act'] === 'connect-tool', 'minor 8 (6.1): a harness not connected here offers "Set it up for me…" on its row — its ONE button', JSON.stringify(r8.action));
+  ok(r8.kind === 'off' && r8.action && r8.action.label === 'Connect…' && r8.action.attrs['data-prj-act'] === 'connect-tool', 'minor 8 (6.1): a harness not connected here offers "Connect…" on its row — its ONE button', JSON.stringify(r8.action));
   ok(M.harnessListRows(base(), { machineWord: 'Mac' })[0].action === null, 'CONTROL: a connected harness\'s row carries no button');
   // M6: the routes are under the column names, not in them (round 3: the steps table's own sub line).
   const st = P.agentsPanel(agentsModel(t2, true));

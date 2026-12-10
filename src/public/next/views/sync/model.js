@@ -406,12 +406,12 @@ export function backupHeadline(f) {
   if (o && o.count === 0) return { lead: 'Everything is backed up.', rest: '' };
   if (o && o.count > 0) {
     return {
-      lead: 'Your wiki is backed up.',
+      lead: 'Your knowledge is backed up.',
       rest: plural(o.count, 'original file', 'original files') + (o.bytes !== null ? ' (' + fmtSize(o.bytes) + ')' : '')
         + (o.count === 1 ? ' is' : ' are') + ' only on this computer.',
     };
   }
-  return { lead: 'Your wiki is backed up.', rest: '' };
+  return { lead: 'Your knowledge is backed up.', rest: '' };
 }
 
 /** The other computer a key names, or null. */

@@ -6289,7 +6289,7 @@ function renderLifecycleCard() {
             // operation writes for itself. The name comes from the cohort
             // that created the Shared Brain, so that is what this says now.
             'next Get updates create a second copy alongside it. The name comes from the Shared Brain ' +
-            'this read-only copies — it is not yours to change from here.</div>' +
+            'this is a copy of — it is not yours to change from here.</div>' +
           '<div class="dm-lc-actions"><button class="btn btn-ghost" id="dm-lc-cancel">Close</button></div>' +
         '</div>'
       );
@@ -10684,7 +10684,7 @@ function confirmSemanticReset(slug) {
   state.confirm = {
     title: 'Forget all comparisons?',
     body: 'The Curator forgets which pairs it has compared in this domain, so the next run starts over and costs money again. ' +
-      'Pairs you kept apart stay that way. Nothing in your wiki changes.',
+      'Pairs you kept apart stay that way. Nothing in your knowledge changes.',
     confirmLabel: 'Forget',
     run: () => runSemanticReset(slug),
   };

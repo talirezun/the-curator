@@ -598,7 +598,7 @@ async function main() {
     ok(r1.status === 500, 'a real provider failure is still a 500, not silently swallowed');
     ok(typeof b1.error === 'string' && b1.error.includes('zz-provider-exploded'),
        'and the message still reaches the client');
-    ok(errLines.some(l => l.includes('Chat error')),
+    ok(errLines.some(l => l.includes('Ask error')),
        'and it IS still logged to stderr — the cancel guard swallows cancels, not failures');
 
     // (b) The domain guard still runs BEFORE anything reaches the provider.
