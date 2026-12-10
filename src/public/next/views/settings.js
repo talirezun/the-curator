@@ -429,7 +429,7 @@ const SECTION_INFO = Object.freeze({
 // marker. `local` keeps `--text-faint` deliberately: it is not an active
 // provider (see `available: false` below), so it is not part of the
 // provider-family palette and has never needed a dedicated hue.
-// ── `canQualify` — WHO HAS A "test it on my wiki" ROUTE ──────────────────
+// ── `canQualify` — WHO HAS A "test it on my knowledge" ROUTE ──────────────────
 // A column rather than an `id === 'openrouter'` test at the call site, which is
 // the rule this file states twice in its own words ("A LOOKUP, NEVER
 // `p.id === 'openrouter'`", "the v3.10.1 rule … it is what lets a second
@@ -954,7 +954,7 @@ function freshState() {
     //
     // Same reason as modelRowOpen one level up, and it was missing — which was
     // measured, not inferred: with 193 chat-only models the fold is where every
-    // "Test on my wiki" button lives, so pressing one re-rendered the section,
+    // "Test on my knowledge" button lives, so pressing one re-rendered the section,
     // the fold snapped shut, and the confirm panel the press exists to produce
     // rendered INSIDE a collapsed disclosure. The row's own `<details>` was
     // already forced open for exactly that reason (see renderModelOption); the
@@ -2207,7 +2207,7 @@ function requestTheme(target) {
  * reach it, from every section.
  *
  * IT PRESERVES READING POSITION, AND THE FIX IS HERE RATHER THAN AT THE TWO
- * HANDLERS THAT WERE REPORTED. The report was "Test on my wiki throws me
+ * HANDLERS THAT WERE REPORTED. The report was "Test on my knowledge throws me
  * back to the top, and so does Start". Those two handlers are not special:
  * setMain() replaces #view-root wholesale, `.main` is the scroll container,
  * so EVERY render() from a scrolled position did this — saving a key,
@@ -2278,7 +2278,7 @@ function renderIdle(token) {
  * ── WHAT IS OPEN RIGHT NOW, READ OFF THE DOM ───────────────────────────────
  *
  * MEASURED IN THE REAL APP, not inferred from the report. The maintainer saw
- * three things close by themselves while a "Test on my wiki" run streamed, and
+ * three things close by themselves while a "Test on my knowledge" run streamed, and
  * they have TWO different causes — one deterministic, one a race — which is why
  * this is a capture/restore pair rather than another `state.somethingOpen`.
  *
@@ -4370,7 +4370,7 @@ function renderLiveResult() {
 //
 // EVERY CONFUSING ARTEFACT ON THE OLD SCREEN FOLLOWED FROM THAT SPLIT BEING
 // INVISIBLE. The `chat only — not for ingest` badge, `never measured here`,
-// "Test on my wiki", the two admission standards — each of them was CORRECT and
+// "Test on my knowledge", the two admission standards — each of them was CORRECT and
 // each of them explained a piece of MACHINERY instead of stating the CHOICE. So
 // the machinery is not deleted; it is put underneath a sentence that says what
 // the user is actually deciding.
@@ -5191,7 +5191,7 @@ function renderWorthTesting(rowsAll, b, pickDisabled) {
       ? '<button type="button" class="btn btn-secondary btn-xs model-qualify-btn"' +
           ' data-qualify-model="' + escapeHtml(String(m.id)) + '"' +
           (measuring || pickDisabled ? ' disabled' : '') + '>' +
-          (row.qual ? 'Test again on my wiki' : 'Test on my wiki') + '</button>'
+          (row.qual ? 'Test again on my knowledge' : 'Test on my knowledge') + '</button>'
       : '<span class="browse-unmeasured">no self-test on ' + escapeHtml(row.p.name) + '</span>';
     // ── A DIFFERENT ATTRIBUTE FROM THE TABLE'S, DELIBERATELY ─────────────
     // Every row here is ALSO a row of the table above: the shortlist is a
@@ -5420,7 +5420,7 @@ function renderModelBrowse(k, counts, f, rowsAll, crossBusy) {
         ? '<button type="button" class="btn btn-secondary btn-xs model-qualify-btn"' +
             ' data-qualify-model="' + escapeHtml(String(m.id)) + '"' +
             (measuring || pickDisabled ? ' disabled' : '') + '>' +
-            escapeHtml(qual ? 'Test again on my wiki' : 'Test on my wiki') + '</button>'
+            escapeHtml(qual ? 'Test again on my knowledge' : 'Test on my knowledge') + '</button>'
         : '';
       laneCell = ((isCuratorMeasured(m) || qual)
         ? '<span class="browse-chatonly">Ask only — measured</span>'
@@ -8864,7 +8864,7 @@ function renderModelLanes(list, defaultId, ctx) {
   //    native `<details open>` is discarded on every repaint — and this section
   //    repaints on a keystroke in the search box, on the sort, and on the
   //    cross-view write gate firing because an ingest started somewhere else.
-  //  · THE ROW BEING MEASURED. Every "Test on my wiki" button lives in here
+  //  · THE ROW BEING MEASURED. Every "Test on my knowledge" button lives in here
   //    (193 of them on a synced OpenRouter catalogue), and pressing one
   //    re-renders — so without this arm the confirm panel that press exists to
   //    produce renders inside a COLLAPSED disclosure and the press appears to
@@ -9982,7 +9982,7 @@ function renderModelOption(m, index, defaultId, ctx) {
           (measuring || c.pickDisabled ? ' disabled' : '') +
           ' title="' + escapeHtml('Run The Curator’s real add-a-source planning prompt against your own pages ' +
             'and report exactly what came back. It writes nothing and you can stop it at any point.') + '"' +
-          '>' + escapeHtml(qual ? 'Test again on my wiki' : 'Test on my wiki') + '</button>'
+          '>' + escapeHtml(qual ? 'Test again on my knowledge' : 'Test on my knowledge') + '</button>'
       : '';
     control = '<span class="model-pick-state model-pick-state-chat"' +
       ' title="' + escapeHtml('Nobody has measured this model against The Curator’s add-a-source prompt, so it ' +
@@ -11610,7 +11610,7 @@ function wireProviderListeners() {
     });
   });
   // The "Chat only" lane fold, same contract again — record, never re-render.
-  // It is the fold every "Test on my wiki" button lives inside, so losing its
+  // It is the fold every "Test on my knowledge" button lives inside, so losing its
   // state made a press render its own confirm panel into a collapsed
   // disclosure. See renderModelLanes.
   document.querySelectorAll('[data-model-lane]').forEach((el) => {

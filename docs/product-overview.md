@@ -301,7 +301,7 @@ are saved, survive restarts, and travel with back up.
 | Control | What it does |
 |---|---|
 | **Answer length** | Concise · Balanced · Detailed. Controls detail, not shape. |
-| **Model** | A per-message provider/model choice, separate from the model that builds your wiki. Every answer names the model that actually produced it, read back from the provider's own billing data — so a fallback is visible. |
+| **Model** | A per-message provider/model choice, separate from the model that builds your knowledge. Every answer names the model that actually produced it, read back from the provider's own billing data — so a fallback is visible. |
 | **Re-ask on another model** | Any answer can be re-asked on a different model; both stay in the thread, each labelled with its model and cost. |
 | **Streaming** | The answer arrives as it is written, with a live wait state rather than a spinner. |
 | **Thinking region** | On a reasoning model you can watch the deliberation before the answer, then fold it away. |
@@ -509,7 +509,7 @@ supply a key for whichever you want. A hand-measured catalogue of models is offe
 showing its price, its output ceiling and its measured behaviour.
 
 **Saving a key no longer moves your bill, and that is a change (`v3.45.0`).** From `v2.4.2` to
-`v3.44.0` the last key you saved became the provider that built your wiki — so
+`v3.44.0` the last key you saved became the provider that built your knowledge — so
 pasting a key to try one model in Ask silently moved every future add onto a different
 vendor at a different price, chosen by nobody. The docs already called it the likeliest surprise
 in the whole screen. Now:
@@ -517,7 +517,7 @@ in the whole screen. Now:
 - **The first key you connect takes the build lane**, because there is nothing to displace.
 - **Every later key save leaves the lane where it is**, and the app says so rather than doing it
   quietly.
-- **Choosing which model builds your wiki is the only thing that moves it afterwards** — one
+- **Choosing which model builds your knowledge is the only thing that moves it afterwards** — one
   gesture, on the screen whose whole subject is that question, and it sets the provider and the
   model together so a choice cannot land somewhere it does not govern.
 - **Disconnecting the provider that was building** hands the lane to the **cheapest measured**
@@ -540,7 +540,7 @@ model, **All models** (the whole catalogue with live filter counts, price bands,
 ranking), the model lists, the nine-run test, and the spending-limit fields. Every warning and cost
 is in both layouts.
 
-![Settings → Providers & keys on an install with no key yet (before v4.6.0; now Settings › AI model & keys). Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The Settings sidebar lists General, Providers & keys (selected), Brain, MCP server, Health & scan limits and Trash, each with a subtitle, and the version at its foot. The main column reads CONFIGURATION over Providers & keys. Step 1, Connect a provider: 'Start here. One key per provider — connect as many as you like.', then three rows — Gemini (Google), Anthropic and OpenRouter ('One key onto many vendors') — each with a field reading No key, a Not connected pill and a filled Add key button; a note that a local model will connect once there is a base-URL setting; and a padlocked line: keys live in .curator-config.json at 0600 on this computer. Step 2, Your AI model: 'Every AI job runs on this one model…' over a dashed card reading 'Nothing builds your wiki yet. Connect a provider above…', and a closed Used by row (6 jobs). Step 3, Ask, reads 'No models are available to Ask yet.'](images/curator-providers-keys.png)
+![Settings → Providers & keys on an install with no key yet (before v4.6.0; now Settings › AI model & keys). Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The Settings sidebar lists General, Providers & keys (selected), Brain, MCP server, Health & scan limits and Trash, each with a subtitle, and the version at its foot. The main column reads CONFIGURATION over Providers & keys. Step 1, Connect a provider: 'Start here. One key per provider — connect as many as you like.', then three rows — Gemini (Google), Anthropic and OpenRouter ('One key onto many vendors') — each with a field reading No key, a Not connected pill and a filled Add key button; a note that a local model will connect once there is a base-URL setting; and a padlocked line: keys live in .curator-config.json at 0600 on this computer. Step 2, Your AI model: 'Every AI job runs on this one model…' over a dashed card reading 'Nothing builds your knowledge yet. Connect a provider above…', and a closed Used by row (6 jobs). Step 3, Ask, reads 'No models are available to Ask yet.'](images/curator-providers-keys.png)
 
 **Two jobs, not one setting.** This is the organising idea.
 
@@ -1292,7 +1292,7 @@ for capability, or because a model was retired underneath them.*
 
 They paste the new provider's key in Settings, and then — this is the second step, and since
 `v3.45.0` it is a step rather than a side effect — they pick that provider's model under *What
-builds your wiki*. Saving the key alone connects it and leaves the build lane, and the bill,
+builds your knowledge*. Saving the key alone connects it and leaves the build lane, and the bill,
 where they were; on a fresh install with no provider yet, the first key takes the lane by itself.
 The wiki does not care which model wrote which page — the pages are markdown, and the next add
 merges into them exactly as before. Ask is a separate lane with its own per-message model

@@ -176,7 +176,7 @@ router.get('/estimate', async (req, res) => {
       compilable: false,
       refusal:
         `Domain "${domain}" is a read-only copy of a Shared Brain. ` +
-        `Save to a wiki in your own opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
+        `Save to your own opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
       provider: null, model: null, conversation: null, domainContext: null,
       estimate: null, warnings: [],
       runsOn: describeRun({ job: 'compile' }),
@@ -216,7 +216,7 @@ router.post('/conversation', async (req, res) => {
   if (await isDomainReadonly(domain)) {
     return res.status(400).json({
       error: `Domain "${domain}" is a read-only copy of a Shared Brain. ` +
-             `Save to a wiki in your own opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
+             `Save to your own opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
     });
   }
 

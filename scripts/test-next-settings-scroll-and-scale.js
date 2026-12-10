@@ -6,7 +6,7 @@
  *   1. READING POSITION SURVIVES A RE-RENDER (§1-§3). setMain() replaces
  *      #view-root wholesale and `.main` is the scroll container, so every
  *      re-render from a scrolled position sent the user back to the top.
- *      Reported as "Test on my wiki throws me back to the top of Settings,
+ *      Reported as "Test on my knowledge throws me back to the top of Settings,
  *      and so does Start", but the two qualify handlers were never special:
  *      ~40 call sites reach settings.js's render(). Fixed at the chokepoint.
  *
@@ -365,7 +365,7 @@ ok(!/getElementById\(\s*['"]main['"]\s*\)/.test(settingsSrc),
 console.log('\n§3b  An expanded model row survives a repaint');
 {
   // WHAT MEASUREMENT CHANGED HERE, recorded because the brief said otherwise.
-  // The reported symptom was "Test on my wiki throws me back to the top".
+  // The reported symptom was "Test on my knowledge throws me back to the top".
   // Driven in a real browser against this app, an innerHTML swap on
   // #view-root does NOT move `.main`'s scrollTop while the offset still fits
   // — measured 300 -> 300 with the scroll fix REMOVED. What did move was
@@ -616,7 +616,7 @@ console.log('\n§3c  The wiring is driven, not grepped');
       '[data-model-picker]': [{ modelPicker: 'gemini' }],
       // The "Chat only" LANE FOLD. It had no writer at all, and that was a live
       // defect rather than a coverage gap: with 193 chat-only models it is the
-      // fold every "Test on my wiki" button sits inside, so pressing one
+      // fold every "Test on my knowledge" button sits inside, so pressing one
       // re-rendered the section, the fold snapped shut, and the confirm panel
       // the press exists to produce landed inside a collapsed disclosure.
       // Browser-measured at 1280x900: `#main.scrollHeight` 15,471 -> 3,734,

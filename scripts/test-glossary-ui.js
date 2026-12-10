@@ -108,7 +108,7 @@ export function visibleText(t) {
   }
   // an identifier, a class, a route, a key: made only of identifier-ish characters (a label with a …, ’ or other punctuation is text)
   // (v4.15.0 audit 1: a lone word that ends in a label's punctuation — "Ingested:", "Pull…" — is text, not an identifier)
-  if (!/\s/.test(t) && /^[\w$.\-/:#@\[\]=*>~%?&,(){}+;|\\^<]+$/.test(t) && !/^[A-Z][a-z]+$/.test(t) && !/^[A-Z][A-Za-z]+[:!?,;]$/.test(t)) return '';
+  if (!/\s/.test(t) && /^[\w$.\-/:#@\[\]=*>~%?&,(){}+;|\\^<]+$/.test(t) && !/^[A-Z][a-z]+$/.test(t) && !/^[A-Z][A-Za-z]+[:!?,;]$/.test(t) && !/^[A-Z][a-z]+(-[a-z]+)+…?$/.test(t)) return '';
   return t.replace(/\u0000/g, ' ').trim();
 }
 
@@ -175,6 +175,7 @@ section('§1 the scanner finds what it must, and only that');
   ok(visibleText('Push…') === 'Push…' && findRetired(visibleText('Push…'), 'x.js', []).length === 1, 'a one-word label with punctuation (“Push…”) is text, not an identifier');
   // v4.15.0 audit 1: the holes the first scanner left
   ok(visibleText('Ingested:') === 'Ingested:' && findRetired(visibleText('Ingested:'), 'x.js', []).length === 1, 'a lone word with a label colon ("Ingested:") is text and is found');
+  ok(visibleText('Re-ingest') === 'Re-ingest' && findRetired(visibleText('Re-ingest'), 'x.js', []).length === 1 && visibleText('chat-pill') === '', 'a lone hyphenated capitalised label ("Re-ingest") is text and is found; a lowercase kebab identifier is still skipped');
   ok(findRetired('Re-ingest & update wiki', 'x.js', []).some((h) => h.word === 'ingest') && findRetired('Re-ingesting is safe', 'x.js', []).some((h) => h.word === 'ingesting'), 'a "Re-" compound is the retired word ("Re-ingest", "Re-ingesting")');
   ok(findRetired('it stays chat-only', 'x.js', []).length >= 1, '"chat-only" is found');
   ok(findRetired('chat-pill lb-sm', 'x.js', []).length === 0 && findRetired(visibleText('#chat-thread .chat-msg'), 'x.js', []).length === 0, 'a kebab-case class or selector ("chat-pill", "#chat-thread") is never the word');

@@ -195,8 +195,8 @@ the same place, in the same words. Three possible outcomes:
 | Result | What it means | What to do |
 |---|---|---|
 | **✓ Token verified** (green) | All good — token valid, write access confirmed | Click **Continue →** |
-| **⚠ Token is read-only** (yellow) | Token works but lacks Contents: Read AND write | **Two valid options (v3.0.4+):** click **Continue →** to join as a **read-only member** (you can Pull the shared wiki but never Push — some brains offer exactly this as a free/lower tier), or re-create the token with Contents: Read AND write and paste again to become a full member |
-| **✗ Token rejected** (red) | GitHub said no | Likely causes: (a) you didn't ACCEPT the collaborator invitation email yet → see Step 2 (this is the most common one), (b) token mis-copied → re-create and re-paste, (c) token scoped to wrong repo → re-create |
+| **⚠ GitHub token works but is read-only** (yellow) | GitHub token works but lacks Contents: Read AND write | **Two valid options (v3.0.4+):** click **Continue →** to join as a **read-only member** (you can Pull the shared wiki but never Push — some brains offer exactly this as a free/lower tier), or re-create the token with Contents: Read AND write and paste again to become a full member |
+| **✗ GitHub token rejected** (red) | GitHub said no | Likely causes: (a) you didn't ACCEPT the collaborator invitation email yet → see Step 2 (this is the most common one), (b) token mis-copied → re-create and re-paste, (c) token scoped to wrong repo → re-create |
 
 #### Step 4 — Domains + display name + attribution
 
@@ -376,7 +376,7 @@ which GitHub token they need. Nothing about inviting needs Pro.
 | **Invite someone** *(admin of a GitHub brain, both modes)* | **Invite…** opens the invite helper under the row: the Collaborators link, the invite code with **Copy invite code**, and what each person needs from GitHub (see [Inviting someone later](#inviting-someone-later-admin-v470)). |
 | **Get the group’s updates** | When you last got updates and the read-only `shared-…` domain it fills. **Get updates** runs at once (it spends nothing). |
 | **Skipped pages** *(only when there are some)* | Pages skipped after repeated failures, with **Retry on next push**. |
-| **This connection** *(GitHub brains)* | ONE block in both modes. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ Token works · checked just now* (it read the repository and GitHub's repository permissions say it may send — a fine-grained token limited to reading can still show ✓; a Send GitHub then refuses says so), *✕ Can't send · read only* (the permissions say read only; a read-only member sees ✓ instead, since they never send), *○ Can't check now* (offline, or GitHub is limiting requests), or *✕ Token rejected* (v4.11.2). Pro adds the facts in the same block: Repository *owner/name · branch*, Your copy by name, Last combine, Pages that failed to send, Admin code *kept on this computer*. The › opens a drawer: that GitHub tokens expire without notice, **Check now** (the same read again) and **Replace token…**. A rejected token is a notice on the page as well. |
+| **This connection** *(GitHub brains)* | ONE block in both modes. Its row says your GitHub token's state, **checked when the page opens** in the same read as *Who wrote it* and kept for ten minutes: *✓ GitHub token works · checked just now* (it read the repository and GitHub's repository permissions say it may send — a fine-grained token limited to reading can still show ✓; a Send GitHub then refuses says so), *✕ Can't send · read only* (the permissions say read only; a read-only member sees ✓ instead, since they never send), *○ Can't check now* (offline, or GitHub is limiting requests), or *✕ GitHub token rejected* (v4.11.2). Pro adds the facts in the same block: Repository *owner/name · branch*, Your copy by name, Last combine, Pages that failed to send, Admin code *kept on this computer*. The › opens a drawer: that GitHub tokens expire without notice, **Check now** (the same read again) and **Replace token…**. A rejected token is a notice on the page as well. |
 | **Leave this Shared Brain…** | **Leave ‹name›…** (in **This connection**) shows today's consequences before anything happens (see [Leaving a Shared Brain](#leaving-a-shared-brain)). |
 
 **The price of a Send** is a typical range for the pages waiting, on the model that will summarise
@@ -480,8 +480,8 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
   Paste the token and press **Check and save**.
 - The Curator checks the new token with GitHub against this brain's own repository and changes
   nothing unless GitHub accepts it and it can do what your connection does (a member's or an
-  admin's token must be able to write). Then it saves it and the card says *"Token replaced. This
-  Shared Brain uses the new token from now on; nothing else changed."* You stay the same member:
+  admin's token must be able to write). Then it saves it and the card says *"GitHub token replaced. This
+  Shared Brain uses the new GitHub token from now on; nothing else changed."* You stay the same member:
   the same member identity, the same contributing domains, and an admin keeps their admin
   token. Each refusal (for example *"GitHub didn't accept the new token…"*) says nothing was
   changed and has its own code in the [error catalogue](errors.md#shared-brain-replacing-the-github-token).
@@ -502,7 +502,7 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
   the same way for a repository your token cannot see as for one that is simply empty. It becomes
   conclusive as soon as anyone in the group has pushed.
 
-**"Token is read-only" warning**
+**"GitHub token works but is read-only" warning**
 - You created the PAT with **Contents: Read-only**. If you intend to contribute, regenerate with **Contents: Read AND write** and paste again. If you're joining a Pull-only (read-only) tier, this is expected — since v3.0.4 you can click **Continue** and save; your card shows a **read-only member** pill and only the Pull button.
 - **Decide before you save.** Read-only is fixed when you join. **Replace token** changes only the token and keeps you read-only, and the Join wizard refuses a brain this computer is already connected to.
 
@@ -536,7 +536,7 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
 - *"GitHub is limiting requests right now…"*: nothing is wrong with the token; wait a few minutes. Before
   v4.1.2 this read as a rejected token.
 
-**Creating a brain: "Token works but is read-only. As the admin you need write access…"** *(v4.1.2)*
+**Creating a brain: "GitHub token works but is read-only. As the admin you need write access…"** *(v4.1.2)*
 - On the admin path a read-only token is refused: combine and revoke write to the repository. Make a
   token with **Contents: Read and write**. (Joining as a read-only member is still allowed.)
 

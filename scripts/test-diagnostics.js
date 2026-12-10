@@ -544,7 +544,7 @@ try {
   const diagSrc1 = readDiagnosticsSource();
   const makeCheckProvider1 = buildCheckProviderHarness(diagSrc1);
   const SYNTHETIC_NO_MODEL_MESSAGE =
-    'No model is configured for OpenRouter. This provider has no default model for building your wiki — pick one in Settings, or switch the active provider.';
+    'No model is configured for OpenRouter. This provider has no default model for building your knowledge — pick one in Settings, or switch the active provider.';
   const checkProviderFn_keyExists = makeCheckProvider1(
     () => ({ openrouterApiKey: 'fake-openrouter-key-not-real' }),
     (id) => (id === 'openrouter' ? 'fake-openrouter-key-not-real' : null),

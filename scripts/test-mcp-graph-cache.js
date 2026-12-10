@@ -362,7 +362,7 @@ console.log('\n§5  The >MAX_PAGES refusal names the recovery path and its trap'
     additional_pages: [{ path: 'concepts/split-part-two.md', content: '# Part Two\n' }],
   }, storage);
   ok('CONTROL: an identical repeat IS refused by the idempotency guard',
-    c.ok === false && /Already compiled/.test(String(c.error)), String(c.error).slice(0, 70));
+    c.ok === false && /Already saved to/.test(String(c.error)), String(c.error).slice(0, 70));
 }
 
 // ── §7 ──────────────────────────────────────────────────────────────────

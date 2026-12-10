@@ -105,7 +105,7 @@ const SAVE_COLS = [
   { id: 'head', label: 'Headline', sort: true },
   { id: 'when', label: 'Saved', sort: true, numeric: true },
   { id: 'harness', label: 'Harness', sort: true },
-  { id: 'stream', label: 'Work-stream', sort: true, pro: true },
+  { id: 'stream', label: 'Scope', sort: true, pro: true },
   { id: 'model', label: 'Model', pro: true },
   { id: 'size', label: 'Size', sort: true, numeric: true, pro: true },
 ];

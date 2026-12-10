@@ -1778,7 +1778,7 @@ export const RETIRED_MODELS = Object.freeze({
 export const DEFAULT_CHANGES = Object.freeze({
   gemini: Object.freeze({
     from: 'gemini-2.5-flash-lite', to: 'gemini-3.5-flash-lite', on: '2026-11-07',
-    text: 'The Gemini model that builds your wiki is now Flash Lite 3.5. Google no longer serves Flash Lite 2.5 to new API keys ' +
+    text: 'The Gemini model that builds your knowledge is now Flash Lite 3.5. Google no longer serves Flash Lite 2.5 to new API keys ' +
       '(on those keys Flash Lite 3.1 was answering instead). Flash Lite 3.5 costs $0.30 in and $2.50 out per million tokens, ' +
       'against $0.10 and $0.40 for 2.5. You can pick another model in Settings.',
   }),
@@ -1948,7 +1948,7 @@ export function retirementNoteText(from, to, lane) {
   const r = Object.hasOwn(RETIRED_MODELS, from) ? RETIRED_MODELS[from] : null;
   const fromLabel = r ? r.label : from;
   const toLabel = r ? labelOfOffer(r.provider, to) : to;
-  const where = lane === 'chat' ? 'Your chat model' : 'The model that builds your wiki';
+  const where = lane === 'chat' ? 'Your Ask model' : 'The model that builds your knowledge';
   if (r && r.why) return `${where} moved from ${fromLabel} to ${toLabel}. ${r.why}`;
   return `${where} moved from ${fromLabel} to ${toLabel}: The Curator now offers only the current Anthropic ` +
     `generation and the one before it, so ${fromLabel} was retired and you were moved to the same family's newest model.`;
@@ -4947,7 +4947,7 @@ export function getProviderInfo(preferProvider = null, preferModel = null) {
   if (typeof model !== 'string' || model.length === 0) {
     throw new Error(
       `No model is configured for ${providerDisplayName(base.provider)}. ` +
-      `This provider has no default model for building your wiki — pick one in Settings, ` +
+      `This provider has no default model for building your knowledge — pick one in Settings, ` +
       `or switch the active provider.`
     );
   }

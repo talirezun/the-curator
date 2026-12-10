@@ -221,7 +221,7 @@ Use `dry_run: true` when you are unsure. It shows which pages are creates and wh
 
 ### The two refusals you will actually meet
 
-- **Idempotency.** `compile_to_wiki` refuses a re-compile when title + content + date hash to the same slug: *"Already compiled to summaries/… Same content + title + date detected."* That is correct behaviour, not a bug. To extend a previous compile, add new content first — a changed corpus hashes to a new slug and proceeds normally.
+- **Idempotency.** `compile_to_wiki` refuses a re-compile when title + content + date hash to the same slug: *"Already saved to summaries/… Same content + title + date detected."* That is correct behaviour, not a bug. To extend a previous compile, add new content first — a changed corpus hashes to a new slug and proceeds normally.
 - **`conflict: 'file_lock'`.** *"Another process is writing to <domain> right now"* means the Curator app is partway through adding a source or saving to the wiki on that domain and holds the file lock; the MCP server is a separate process and shares the lock through a `.write-lock` file. **Nothing was written and nothing was lost.** Wait a moment and retry the **identical** call — it is safe to repeat, because a call that wrote nothing did not move the idempotency hash. Do not edit the payload to "get past" it, and do not tell the user their save failed; tell them the app is busy. Only if it persists for many minutes is the lock plausibly stale (it expires after 30 minutes), and then the fix is theirs, not yours.
 
 ### Don'ts

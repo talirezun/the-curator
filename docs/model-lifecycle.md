@@ -32,7 +32,7 @@ const DEFAULTS = {
 
 All three pinned defaults target the **low-cost tier** of their respective providers so adding of large libraries stays affordable. Users who prefer higher-quality (and costlier) output pick a different model in **Settings › AI model & keys › Your AI model**, or per-chat from the composer — see [Choosing a model](#choosing-a-model-multi-model-support) below and [user-guide.md §16b](user-guide.md#16b-choosing-your-ai-model). (Developers additionally have the unrestricted `LLM_MODEL` escape hatch; it bypasses the allow-list and outranks the stored Settings choice.)
 
-**OpenRouter now has a pinned default, and it was earned by measurement.** Until this release the entry was `null` and the consequence was intended: OpenRouter could not build a wiki at all. That changed when three routes through it were probed against this repo's real add outline prompt — nine runs each — and `upstage/solar-pro4` came back cleanest. It is now a **full build-lane provider**: it can run add, Health and Compile, and it can be made the active provider. **Until v3.44.0 saving an OpenRouter key also made it active on the spot**, exactly as saving a Gemini or Anthropic key did — which was the surprise this note used to warn about. That is no longer true: since v3.45.0 a key save takes the build lane only when nothing holds it, and choosing a build model is the writer thereafter. See [OpenRouter](#openrouter--a-third-provider-whose-catalogue-moves-without-us) below, and [Saving a key does not change which model builds your wiki](#saving-a-key-does-not-change-which-model-builds-your-wiki-v3450) for the current rule.
+**OpenRouter now has a pinned default, and it was earned by measurement.** Until this release the entry was `null` and the consequence was intended: OpenRouter could not build a wiki at all. That changed when three routes through it were probed against this repo's real add outline prompt — nine runs each — and `upstage/solar-pro4` came back cleanest. It is now a **full build-lane provider**: it can run add, Health and Compile, and it can be made the active provider. **Until v3.44.0 saving an OpenRouter key also made it active on the spot**, exactly as saving a Gemini or Anthropic key did — which was the surprise this note used to warn about. That is no longer true: since v3.45.0 a key save takes the build lane only when nothing holds it, and choosing a build model is the writer thereafter. See [OpenRouter](#openrouter--a-third-provider-whose-catalogue-moves-without-us) below, and [Saving a key does not change which model builds your knowledge](#saving-a-key-does-not-change-which-model-builds-your-wiki-v3450) for the current rule.
 
 ⚠ **`upstage/solar-pro4` used to be an affordability win as well, and is not any more.** This line read *"$0.03/$0.12 per 1M tokens, roughly a third of `gemini-2.5-flash-lite`"* from 2026-08-27. Re-measured on **2026-09-16**, both of the id's endpoints publish **$0.09/$0.36** and a cold call billed exactly that — three times the old figure. It is now roughly **nine tenths** of `gemini-2.5-flash-lite` ($0.10/$0.40), not a third. It remains the pinned OpenRouter default on **coverage and JSON cleanliness**, which is what the measurement actually established; the cheapest OpenRouter options are now `ibm-granite/granite-4.0-h-micro` ($0.017/$0.112) and `z-ai/glm-5.3-flash` ($0.075/$0.25).
 
@@ -663,7 +663,7 @@ A build-lane model writes a whole wiki, so none was admitted on catalogue metada
 
 The guard that produced the previous behaviour has **not** been removed, and it is worth being precise about what it does now. The app still refuses to activate a provider that cannot serve the build lane — that rule was always written as a **class**, not as a special case for OpenRouter, which is exactly why it needed no edit when OpenRouter gained models. It simply no longer *fires* for OpenRouter, because the predicate it asks now answers yes. It remains load-bearing for the next provider added the same way.
 
-#### Saving a key does not change which model builds your wiki (v3.45.0)
+#### Saving a key does not change which model builds your knowledge (v3.45.0)
 
 **`activeProvider` now has exactly one writer after the first key: choosing a build model.** On disk nothing changed — `activeProvider` plus `selectedModels[activeProvider]` is still the storage for "whose model builds the wiki", and `getProviderInfo()` resolves it exactly as before. What changed is who may write it:
 
@@ -979,7 +979,7 @@ check runs **before the first paid call**:
   charges nothing, and — because the error is deliberately **not** transient —
   fails one item rather than pausing the job. The existing consecutive-failure
   circuit breaker bounds a whole batch of them.
-- **"Test on my wiki"** refuses in its preflight, before the first of nine runs.
+- **"Test on my knowledge"** refuses in its preflight, before the first of nine runs.
 
 **Only a positive verdict refuses.** `catalogueAbsence()` is three-valued —
 `'missing' | 'present' | null` — and `null` means *nobody has checked*. An

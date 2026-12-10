@@ -2222,7 +2222,7 @@ router.get('/api-keys', (_req, res) => {
       ? llmModule.getOpenRouterCatalogueMeta()
       : null,
     // ── THE USER'S OWN MEASUREMENTS ──────────────────────────────────────────
-    // Records produced by "Test on my wiki", keyed by model id so the picker can
+    // Records produced by "Test on my knowledge", keyed by model id so the picker can
     // join them onto `offerable` without a second request.
     //
     // A SEPARATE FIELD, NOT A MUTATION OF `offerable`. The catalogue entries are
@@ -2614,7 +2614,7 @@ router.post('/api-keys/active', guardConcurrent('switch the AI provider'), (req,
     // so the user gets a reason they can act on.
     if (!providerCanBuild(provider)) {
       return res.status(400).json({
-        error: `${provider} has no model available for building your wiki yet, so it cannot be made active — ` +
+        error: `${provider} has no model available for building your knowledge yet, so it cannot be made active — ` +
                'adding sources, Health and Save to wiki would stop working. Your current provider is unchanged.',
         reason: 'no_build_model',
       });
@@ -2725,9 +2725,9 @@ router.post('/api-keys/model', guardConcurrent('change the AI model'), (req, res
         && !llmModule.getLocalQualification(model);
       return res.status(400).json({
         error: `"${model}" has not been measured for building a wiki, so it cannot be the model that ` +
-               'runs adding sources, Health and Save to wiki. You can still choose it per-conversation in chat.' +
+               'runs adding sources, Health and Save to wiki. You can still choose it for a conversation in Ask.' +
                (canBeMeasured
-                 ? ` To use it here, run "Test on my wiki" on its row first — that measures it against ` +
+                 ? ` To use it here, run "Test on my knowledge" on its row first — that measures it against ` +
                    `your own pages ${QUALIFY_MIN_RUNS} times and reports what it actually did.`
                  : ' Pick a general-purpose model here instead.'),
       });
@@ -2883,9 +2883,9 @@ router.post('/api-keys/build-model', guardConcurrent('change the AI model'), (re
         && !llmModule.getLocalQualification(model);
       return res.status(400).json({
         error: `"${model}" has not been measured for building a wiki, so it cannot be the model that ` +
-               'runs adding sources, Health and Save to wiki. You can still choose it per-conversation in chat.' +
+               'runs adding sources, Health and Save to wiki. You can still choose it for a conversation in Ask.' +
                (canBeMeasured
-                 ? ' To use it here, run "Test on my wiki" on its row first — that measures it against ' +
+                 ? ' To use it here, run "Test on my knowledge" on its row first — that measures it against ' +
                    `your own pages ${QUALIFY_MIN_RUNS} times and reports what it actually did.`
                  : ' Pick a general-purpose model here instead.'),
         reason: 'not_build_lane',
@@ -3338,7 +3338,7 @@ async function preflightQualify(body) {
       && typeof llmModule.isLocallyQualified === 'function'
       && !llmModule.isLocallyQualified(provider, modelId)) {
     return {
-      error: `"${modelId}" is already measured for building your wiki — there is nothing to test.`,
+      error: `"${modelId}" is already measured for building your knowledge — there is nothing to test.`,
       status: 400,
     };
   }
@@ -3570,7 +3570,7 @@ function qualifyErrorFrame(err) {
 }
 export const __qualifyErrorFrameForTest = qualifyErrorFrame;
 
-router.post('/openrouter/qualify', guardConcurrent('test a model on your wiki'), async (req, res) => {
+router.post('/openrouter/qualify', guardConcurrent('test a model on your knowledge'), async (req, res) => {
   const pre = await preflightQualify(req.body || {});
   // `code` is forwarded when the preflight set one (today: MODEL_GONE). It was
   // being dropped, which is this repo's named defect — a consumer silently

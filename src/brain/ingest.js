@@ -2180,7 +2180,7 @@ const AGGREGATABLE_WARNINGS = [
     match: /^Page path "(.+?)" was missing the \.md extension/,
     render: (n, ex) =>
       `${n} page paths came back from the AI without the ".md" extension and were written correctly ` +
-      `(${renderExamples(ex)}). This is an AI formatting slip, not a problem with your wiki — ` +
+      `(${renderExamples(ex)}). This is an AI formatting slip, not a problem with your knowledge — ` +
       `nothing was lost, and every page is listed in the change list above.`,
   },
   {

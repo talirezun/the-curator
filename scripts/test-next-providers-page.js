@@ -1050,7 +1050,7 @@ section('§10  THE RUN ENDS AND THE PANEL SAYS SO');
 section('§11  render() KEEPS OPEN WHAT THE USER OPENED');
 // ══════════════════════════════════════════════════════════════════════════
 // THE REPORT: an ⓘ fold and the model `<details>` rows closed by themselves
-// while a "Test on my wiki" run streamed. Two causes, measured in the browser:
+// while a "Test on my knowledge" run streamed. Two causes, measured in the browser:
 // the folds live ONLY in the DOM (shared/text.js flips `hidden` and
 // `aria-expanded` and records nothing), and the `<details>` are state-backed but
 // lose a race, because the spec QUEUES the `toggle` event so a render landing
