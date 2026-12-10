@@ -735,8 +735,8 @@ async function gitChecks({ appRoot, exe, moduleRoot, label }) {
     const row = await diag.checkGit(null, { platform: 'win32', isBundle: true, plan: gone });
     const want = syncMod.gitMissingMessage({ platform: 'win32', isBundle: true });
     eq([row.status, row.detail], ['fail', want], 'System Check\'s git row is the Windows app\'s repair sentence (real ENOENT, no git on PATH)');
-    ok(/installer/i.test(row.detail) && /keeps your notes/i.test(row.detail) && !/xcode/i.test(row.detail),
-      'CROSS-CHECK: it says to run the installer again, that notes are kept, and never xcode-select');
+    ok(/installer/i.test(row.detail) && /keeps your knowledge folder/i.test(row.detail) && !/xcode/i.test(row.detail),
+      'CROSS-CHECK: it says to run the installer again, that the knowledge folder is kept, and never xcode-select');
   } finally {
     renameSync(hidden, gitDir);
   }
