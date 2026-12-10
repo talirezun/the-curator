@@ -377,7 +377,7 @@ console.log('\n5. Stub page rendering\n');
 const stub = stubPageContent('entities/alice.md', 'The author of the source', 'article.pdf');
 assertContains(stub, '⚠', 'stub: warning glyph present');
 assertContains(stub, 'Stub page', 'stub: identifies itself as stub');
-assertContains(stub, 'Re-ingest "article.pdf"',
+assertContains(stub, 'Add "article.pdf" again',
   'stub: instructs user to re-ingest the source');
 assertContains(stub, 'The author of the source',
   'stub: preserves the planned summary so the page is not blank');
