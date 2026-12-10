@@ -215,7 +215,7 @@ export function wsDeleteCardHtml(del, nowMs = Date.now()) {
   const warn = pv && others > 0
     ? '<div class="mem-wsdel-warn" role="note">Includes ' +
       escapeHtml(plural(others, 'copy saved on another computer', 'copies saved on other computers')) +
-      '. Backup $1 it on your other computers too.</div>'
+      '. Backup will remove it on your other computers too.</div>'
     : '';
 
   const trashDir = pv && typeof pv.trashDir === 'string' && pv.trashDir ? pv.trashDir : null;

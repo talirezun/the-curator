@@ -51,7 +51,7 @@ export function backupWarningsHtml(b) {
     out += renderStatus({
       state: 'attention',
       title: one ? 'One folder is not backed up' : b.nestedRepos.length + ' folders are not backed up',
-      detail: names(b.nestedRepos) + (one ? ' has its' : ' have their') + ' own git history, so Backup $1 ' +
+      detail: names(b.nestedRepos) + (one ? ' has its' : ' have their') + ' own git history, so Backup cannot copy it ' +
         (one ? 'it' : 'them') + ' and nothing in ' + (one ? 'it' : 'them') + ' is on GitHub. Its own repository may back it ' +
         'up already; check that it has somewhere to push to. To back it up here instead, choose that folder ' +
         'itself as your knowledge folder (Domains, Use existing folder), or delete its .git folder if you do ' +
@@ -71,7 +71,7 @@ export function backupWarningsHtml(b) {
       state: 'attention',
       title: 'Secrets are already in your repository',
       detail: names(b.credentialsInRepo.files) + ' went to your repository before The Curator left such files out. ' +
-        'Backup $1 changes to ' + (b.credentialsInRepo.count === 1 ? 'it' : 'them') + '. ' +
+        'Backup no longer sends changes to ' + (b.credentialsInRepo.count === 1 ? 'it' : 'them') + '. ' +
         'First, replace the key or password with a new one, because the old one stays in the repository’s history. ' +
         'Then move the file out of this folder, back up once, and move it back: it then stays on this computer only. ' +
         'Your other computers lose their copy on their next backup, so copy it first. ' +
@@ -87,7 +87,7 @@ export function backupReportHtml(b) {
   const lists =
     group('Look like secrets', 'Left out by name, so they stay on this computer. A key pasted into a note is not detected.', b.credentialsLeftOut) +
     group('Source files in raw/', 'These stay on this computer. Keep your own copy.', b.rawSources) +
-    group('Obsidian Bases and Untitled notes', 'Backup $1 these. Keep your own copy of any you care about.', b.obsidianFiles) +
+    group('Obsidian Bases and Untitled notes', 'Backup skips these. Keep your own copy of any you care about.', b.obsidianFiles) +
     group('Left out by your own .gitignore', 'A rule in a .gitignore file in this folder excludes these.', b.ownRules);
   const also = b.nonDomain && b.nonDomain.length
     ? '<div class="sync-backup-group">' +

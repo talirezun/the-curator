@@ -122,7 +122,7 @@ export function statusSentence({ status, remote, remoteLoading }, now) {
  */
 export function heldBackCount(status) { return n(status && status.heldBack); }
 export function heldBackWords(k) {
-  return k ? fmtCount(k) + (k === 1 ? ' file looks like a key or password, so Backup $1 it' : ' files look like keys or passwords, so Backup $1 them') : '';
+  return k ? fmtCount(k) + (k === 1 ? ' file looks like a key or password, so Backup never sends it' : ' files look like keys or passwords, so Backup never sends them') : '';
 }
 
 /** The Up row. */

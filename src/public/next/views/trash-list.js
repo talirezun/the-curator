@@ -148,7 +148,7 @@ function deleteCardHtml(e, action) {
         '</span> forever?</div>' +
       '<div class="trash-del-body">This erases it from The Curator’s trash' +
         (size ? ' — ' + escapeHtml(plural(e.files || 0, 'file', 'files')) + ', ' + escapeHtml(size) : '') +
-        '. It cannot be undone: it does not go to the Mac’s Trash, and Backup $1 a copy of it.</div>' +
+        '. It cannot be undone: it does not go to the Mac’s Trash, and Backup never had a copy of it.</div>' +
       '<label class="trash-del-label" for="trash-del-input">Type <span class="trash-name">' + escapeHtml(word) +
         '</span> to confirm</label>' +
       '<input class="trash-del-input" id="trash-del-input" type="text" autocomplete="off" spellcheck="false" value="' +

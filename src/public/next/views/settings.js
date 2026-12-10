@@ -11335,7 +11335,7 @@ function renderGithubReadToken() {
   const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
   const sentenceHtml = (typeof state !== 'undefined' && state && typeof state.ghTokenSentenceHtml === 'string') ? state.ghTokenSentenceHtml : '';
 
-  const lede = 'Lets a project\u2019s Documents mirror from a GitHub repository, read-only.';
+  const lede = 'Lets a project\u2019s Documents read-only copy from a GitHub repository, read-only.';
 
   let bodyHtml;
   if (state.ghTokenLoadError && !st) {
@@ -11414,7 +11414,7 @@ function renderGithubReadToken() {
       ? '<div class="settings-note-row settings-note-row-warn" data-gh-token-caution>' +
           icon('alertTriangle', 15) +
           '<span>This is a classic token. With the <code class="mono">repo</code> scope it can read every ' +
-          'repository this account owns, not only the one you mirror. A fine-grained, read-only token ' +
+          'repository this account owns, not only the one you read-only copy. A fine-grained, read-only token ' +
           'is safer \u2014 the \u24d8 above says how to make one.</span>' +
         '</div>'
       : '';

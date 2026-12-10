@@ -254,8 +254,8 @@ export function folderSentence(domains) {
  */
 export function ghTokenSentence(s) {
   if (!s || typeof s !== 'object') return '';
-  if (s.present === true) return 'A GitHub read-only token is saved. Project Documents use it to mirror a repository.';
-  return 'No GitHub read-only token. Project Documents need one to mirror a repository.';
+  if (s.present === true) return 'A GitHub read-only token is saved. Project Documents use it to read-only copy a repository.';
+  return 'No GitHub read-only token. Project Documents need one to read-only copy a repository.';
 }
 
 // ── GENERAL › SYSTEM CHECK ──────────────────────────────────────────────────

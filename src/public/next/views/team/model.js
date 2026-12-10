@@ -58,10 +58,10 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
  */
 export function pullState(conn, now = Date.now()) {
   const t = ms(conn && conn.last_pull_at);
-  if (t === null) return { kind: 'off', text: 'Not pulled yet', recent: false };
+  if (t === null) return { kind: 'off', text: 'No updates yet', recent: false };
   const age = fmtAge(conn.last_pull_at, now) || 'a while ago';
   const recent = now - t <= PULL_RECENT_DAYS * DAY;
-  return { kind: recent ? 'ready' : 'off', text: 'Pulled ' + age, recent };
+  return { kind: recent ? 'ready' : 'off', text: 'Updated ' + age, recent };
 }
 
 /**
@@ -160,7 +160,7 @@ export function peopleCount(conn, people) {
  * returned as it came.
  */
 export function pullOutcomeWords(message) {
-  const m = /^Pull complete:\s*([^.]*)\.?(?:\s*Local domain:\s*\S+)?\s*$/.exec(String(message || '').trim());
+  const m = /^(?:Pull complete|Updates received):\s*([^.]*)\.?(?:\s*Local domain:\s*\S+)?\s*$/.exec(String(message || '').trim());
   if (!m) return String(message || '');
   const parts = m[1].split(/,\s*/).filter(Boolean);
   if (parts.length && /^(\d+) new$/.test(parts[0])) {
@@ -533,6 +533,6 @@ export function connectionFacts(conn, o = {}) {
     failed: skips.length,
     adminToken: role === 'admin' ? 'kept on this computer' : '',
     role,
-    parts: ['your GitHub token', 'what is shared'].concat(role === 'admin' ? ['admin token'] : []),
+    parts: ['your GitHub token', 'what is shared'].concat(role === 'admin' ? ['admin code'] : []),
   };
 }

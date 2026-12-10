@@ -2217,7 +2217,7 @@ async function onReplaceToken(token) {
     state.actionError = null;
     state.actionErrorDetail = null;
     state.actionErrorCode = null;
-    state.actionMessage = 'Token replaced. Backup $1 token from now on.';
+    state.actionMessage = 'Token replaced. Backup uses the new GitHub token from now on.';
     await Promise.all([loadStatus(token), loadBackup(token)]);
     if (!isCurrentMount(token)) return;
     render(token);

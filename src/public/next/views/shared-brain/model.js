@@ -109,13 +109,13 @@ export function statusSentence(o, now = Date.now()) {
   }
   // The second clause: what the shared wiki holds, as far as this computer knows.
   if (mirrorPages !== null && mirrorPages > 0) {
-    parts.push('The shared wiki has ' + fmtPages(mirrorPages) + (pulledAge ? ', pulled ' + pulledAge + '.' : '.'));
+    parts.push('The shared wiki has ' + fmtPages(mirrorPages) + (pulledAge ? ', updated ' + pulledAge + '.' : '.'));
   } else if (role === 'admin' && !o.onMirror && ms(conn.last_synthesis_at) === null) {
     parts.push('You have not run a synthesis yet, so the shared wiki is empty until you do.');
   } else if (pulledAge === null) {
     parts.push('You have not pulled the group’s pages yet.');
   } else {
-    parts.push('Last pulled ' + pulledAge + '.');
+    parts.push('Last updated ' + pulledAge + '.');
   }
   return parts.join(' ');
 }
@@ -169,7 +169,7 @@ export function pushConfirmWords(o) {
   const est = o && o.estimate;
   const { pending } = pendingOf(conn);
   const from = listWords(localsOf(conn).map((d) => (o && typeof o.nameOf === 'function' ? o.nameOf(d) : d)));
-  const pages = pending === null ? 'the pages changed since your last push' : fmtPages(pending);
+  const pages = pending === null ? 'the pages changed since your last send' : fmtPages(pending);
   const q = 'Send ' + pages + (from ? ' from ' + from : '') + '?';
   const s = priceState(est);
   let cost;
@@ -236,12 +236,12 @@ export function sendRow(conn, est, acting) {
  */
 export function pushCostLine(est, pending) {
   const s = priceState(est);
-  const each = 'Push summarises each page with your AI model, which spends API credits';
+  const each = 'Send summarises each page with your AI model, which spends API credits';
   if (s === 'needs-key') return each + '. Add an AI key in Settings to send.';
-  if (s === 'free') return 'Push summarises each page with ' + str(est.modelLabel) + ', which is free.';
+  if (s === 'free') return 'Send summarises each page with ' + str(est.modelLabel) + ', which is free.';
   if (s === 'priced') {
     const t = rangeText(est.push.usdLow, est.push.usdHigh);
-    return 'Push summarises each page with ' + str(est.modelLabel) + ', which spends API credits'
+    return 'Send summarises each page with ' + str(est.modelLabel) + ', which spends API credits'
       + (t ? ': ' + t + (num(pending) !== null && pending > 0 ? ' for ' + fmtPages(pending) : '') + '.' : '.');
   }
   if (s === 'unpriced') return each + '; that model’s price is not published, so there is no estimate.';
@@ -257,7 +257,7 @@ export function lastSynthesisMeta(conn, now = Date.now()) {
 }
 
 export function pullRow(conn, mirror, mirrorPages, acting, now = Date.now()) {
-  const pulled = ms(conn && conn.last_pull_at) !== null ? 'last pulled ' + fmtAge(conn.last_pull_at, now) : 'not pulled yet';
+  const pulled = ms(conn && conn.last_pull_at) !== null ? 'last updated ' + fmtAge(conn.last_pull_at, now) : 'no updates yet';
   const into = mirror ? ' into ' + mirror + (num(mirrorPages) !== null ? ' (' + fmtPages(mirrorPages) + ', read-only)' : ' (read-only)') : '';
   return {
     title: 'Get the group’s updates',
@@ -272,7 +272,7 @@ export function skippedRow(skips) {
   return {
     title: 'Skipped pages',
     meta: plural(list.length, 'page') + ' skipped after repeated failures: ' + list.slice(0, 3).join(', ') + (list.length > 3 ? ' and ' + fmtCount(list.length - 3) + ' more' : ''),
-    action: 'Retry on next push',
+    action: 'Retry on next send',
   };
 }
 
@@ -296,20 +296,20 @@ export function leaveRow() {
  *  `extra` is leaveConsequences(conn) from views/shared.js (escaped text). */
 export function leaveConfirmWords(mirror) {
   return 'Your wiki files stay exactly as they are, including the read-only '
-    + (mirror ? mirror + ' mirror' : 'mirror domain')
-    + ' — only the connection is removed from this computer. This does not remove you as a GitHub collaborator on the repository; ask the admin for that. You can rejoin any time with a new invite token.';
+    + (mirror ? mirror + ' read-only copy' : 'read-only copy')
+    + ' — only the connection is removed from this computer. This does not remove you as a GitHub collaborator on the repository; ask the admin for that. You can rejoin any time with a new invite code.';
 }
 
 /** Admin in Simple (P5-D7 as amended by the owner, 2026-11-29 and
  *  2026-11-30): Run synthesis and Invite someone are rows in BOTH modes;
  *  rotating the admin token and removing a member stay Pro's, named in one
  *  sentence + Turn on Pro (what they do is still said in both modes). */
-export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Rotating the admin token and removing a member are in Pro.';
+export const ADMIN_SIMPLE_LINE = 'You are this brain’s admin. Rotating the admin code and removing a member are in Pro.';
 
 /** The admin's "Invite someone" row (owner, 2026-11-30): permanent, in both
  *  modes, on a GitHub brain; it opens the invite helper. */
 export function inviteRow() {
-  return { title: 'Invite someone', meta: 'Add them on GitHub, then send them the invite token', action: 'Invite…' };
+  return { title: 'Invite someone', meta: 'Add them on GitHub, then send them the invite code', action: 'Invite…' };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -339,7 +339,7 @@ export function nextSteps(o) {
     key: 'send', title: 'Send your pages', done: sent,
     line: !sent && pending === 0
       ? 'There is nothing to send yet: Send turns on when a page in these domains is added or changed.'
-      : 'Push sends an AI summary of each page to the group’s repository.',
+      : 'Send sends an AI summary of each page to the group’s repository.',
     // Nothing waiting: the press cannot run (minor 1). aria-disabled, so
     // focus can still rest on it.
     action: { label: 'Send…', attrs: { 'data-sb-action': 'push-open', ...(pending === 0 ? { 'aria-disabled': 'true' } : {}) } },
@@ -351,7 +351,7 @@ export function nextSteps(o) {
     // Pro always agree (fix round, minor 5).
     steps.push({
       key: 'invite', title: 'Invite your group', done: !!(o && o.invited),
-      line: 'Add each person as a collaborator on GitHub, then send them the invite token.',
+      line: 'Add each person as a collaborator on GitHub, then send them the invite code.',
       action: { label: 'Invite…', attrs: { 'data-sb-act': 'invite-helper' } },
     });
   }
@@ -378,7 +378,7 @@ export function nextSteps(o) {
     key: 'pull', title: 'Get the group’s updates', done: pullDone,
     line: pulledEmpty
       ? 'The shared wiki was empty when you got updates. Get updates again after ' + (role === 'admin' ? 'you combine' : 'the admin combines') + ' the sends.'
-      : 'Pull brings the shared wiki onto this computer, read-only.',
+      : 'Get updates brings the shared wiki onto this computer, read-only.',
     action: { label: 'Get updates', attrs: { 'data-sb-action': 'pull' } },
   });
   if (steps.every((s) => s.done)) return null;
@@ -395,9 +395,9 @@ export function inviteHelp(conn) {
     collaborators: repo.collaboratorsUrl
       ? { label: 'Add collaborators on GitHub', url: repo.collaboratorsUrl, line: 'Each person needs a collaborator invitation to ' + repo.label + ', and must accept it.' }
       : null,
-    inviteLine: 'Then send each of them the invite token. It carries the repository, branch and terms, and no password.',
+    inviteLine: 'Then send each of them the invite code. It carries the repository, branch and terms, and no password.',
     // Never to be confused with the ADMIN token (secret, shown once).
-    notAdmin: 'It is not your admin token: that one stays secret and is never shown here.',
+    notAdmin: 'It is not your admin code: that one stays secret and is never shown here.',
     tokenTitle: 'What each person needs from GitHub',
     tokenCases: [
       { when: 'If the repository belongs to an organization they are a member of:',
@@ -444,13 +444,13 @@ export function figureTiles(o, now = Date.now()) {
   const loaded = c && typeof c === 'object' && Array.isArray(c.members);
   const share = loaded ? shareOf(c.members, c.selfFellowId) : null;
   const syn = ms(conn.last_synthesis_at) !== null ? fmtAge(conn.last_synthesis_at, now) : null;
-  const pulled = ms(conn.last_pull_at) !== null ? 'pulled ' + fmtAge(conn.last_pull_at, now) : 'not pulled yet';
+  const pulled = ms(conn.last_pull_at) !== null ? 'pulled ' + fmtAge(conn.last_pull_at, now) : 'no updates yet';
   return [
     tile('To send', conn.read_only ? 'none' : (pending === null ? 'unknown' : fmtCount(pending)), conn.read_only ? 'read-only member' : 'pages ready'),
     tile('Skipped', fmtCount(skips), 'after failures'),
-    tile('Contributors', loaded ? fmtCount(c.members.length) : null, loaded ? 'in ' + str(conn.label) : (c === 'loading' ? 'reading…' : (c && c.error ? 'could not be read' : 'not read yet'))),
+    tile('Members', loaded ? fmtCount(c.members.length) : null, loaded ? 'in ' + str(conn.label) : (c === 'loading' ? 'reading…' : (c && c.error ? 'could not be read' : 'not read yet'))),
     tile('Your share', share && share.pct !== null ? share.pct + '%' : (loaded ? 'none yet' : null), share && share.total > 0 ? fmtCount(share.mine) + ' of ' + fmtCount(share.total) + ' pages' : ''),
-    tile('Mirror', num(o && o.mirrorPages) !== null ? fmtCount(o.mirrorPages) : null, 'pages · ' + pulled),
+    tile('Your copy', num(o && o.mirrorPages) !== null ? fmtCount(o.mirrorPages) : null, 'pages · ' + pulled),
     tile('Synthesis', syn || 'never', syn ? (roleOf(conn) === 'admin' ? 'run by you' : 'run from this computer') : (roleOf(conn) === 'admin' ? 'you run it' : 'run by the admin')),
   ];
 }
@@ -460,7 +460,7 @@ export const MEMBER_COLUMNS = Object.freeze([
   { id: 'member', label: 'Member', sort: true },
   { id: 'pages', label: 'Pages', sort: true, numeric: true },
   { id: 'share', label: 'Share', sort: true, numeric: true },
-  { id: 'last', label: 'Last push', sort: true, numeric: true },
+  { id: 'last', label: 'Last send', sort: true, numeric: true },
 ]);
 
 /** The members table's rows. `revokeHtml(m)` draws the admin's Revoke…

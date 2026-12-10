@@ -355,7 +355,7 @@ function connectionHtml(c, pro) {
     cell('Your copy', esc(f.copy)) +
     cell('Last combine', esc(f.lastCombine)) +
     cell('Pages that failed to send', esc(String(f.failed))) +
-    (f.adminToken ? cell('Admin token', esc(f.adminToken)) : '') +
+    (f.adminToken ? cell('Admin code', esc(f.adminToken)) : '') +
     '</dl>';
 }
 
@@ -383,7 +383,7 @@ export function inviteDrawer(m) {
       '<span class="tb-row-line">' + esc(m.repoPath || 'the repository') + ' › Settings › Collaborators</span></span><span class="tb-row-act">' + gh + '</span></div>' }) +
     drawerSection({ label: 'The invite code · safe to send', body:
       '<div class="tb-row"><span class="tb-row-ic" aria-hidden="true">' + icon('invite', { size: 16 }) + '</span><span class="tb-row-text"><span class="tb-row-title">The invite code</span>' +
-      '<span class="tb-row-line">where the group lives and its terms · not a password, not your admin token</span></span><span class="tb-row-act">' + codeBtn + '</span></div>' +
+      '<span class="tb-row-line">where the group lives and its terms · not a password, not your admin code</span></span><span class="tb-row-act">' + codeBtn + '</span></div>' +
       (m.errorHtml || '') + (m.cautionHtml || '') }) +
     '<p class="tb-quiet">They join with their own GitHub token. They appear under “Who wrote it” after their first send.</p>';
   return drawerContent({
@@ -419,7 +419,7 @@ export function startJoinDrawer(m) {
   const inv = m.invite || null;
   const steps = chosen === 'join'
     ? [{ label: 'The invite', state: 'now' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Join', state: 'todo' }]
-    : [{ label: 'Make the repository on GitHub', state: 'now', sub: 'the app does not create it' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Your admin token', state: 'todo', sub: 'shown once' }];
+    : [{ label: 'Make the repository on GitHub', state: 'now', sub: 'the app does not create it' }, { label: 'Your GitHub token', state: 'todo' }, { label: 'What you share', state: 'todo' }, { label: 'Your admin code', state: 'todo', sub: 'shown once' }];
   let section;
   if (chosen === 'join') {
     section = drawerSection({ label: 'The invite code', body:
@@ -432,7 +432,7 @@ export function startJoinDrawer(m) {
       '</span></div>' }) +
       '<p class="tb-quiet">Steps 2–4 continue on the page.</p>';
   } else {
-    section = '<p class="tb-quiet">' + esc('Make an empty repository on GitHub first; the app does not create it. Then your GitHub token, which of your domains send pages, and the admin token, shown once.') + '</p>';
+    section = '<p class="tb-quiet">' + esc('Make an empty repository on GitHub first; the app does not create it. Then your GitHub token, which of your domains send pages, and the admin code, shown once.') + '</p>';
   }
   const ready = chosen === 'start' || !!(inv && inv.ok);
   const body = doorsHtml({ chosen }) +
@@ -461,7 +461,7 @@ export function connectionDrawer(m) {
     '<div class="tb-fact"><dt>Last combine run</dt><dd>' + esc(f.lastCombine || '—') + '</dd></div>' +
     '<div class="tb-fact"><dt>Pages that failed to send</dt><dd>' + esc(String(Number.isInteger(f.failed) ? f.failed : 0)) + '</dd></div></dl>';
   const admin = m.admin
-    ? drawerSection({ label: 'Admin token', body: '<div class="tb-row"><span class="tb-row-ic" aria-hidden="true">' + icon('lock', { size: 16 }) + '</span><span class="tb-row-text"><span class="tb-row-title">Kept on this computer</span>' +
+    ? drawerSection({ label: 'Admin code', body: '<div class="tb-row"><span class="tb-row-ic" aria-hidden="true">' + icon('lock', { size: 16 }) + '</span><span class="tb-row-text"><span class="tb-row-title">Kept on this computer</span>' +
       '<span class="tb-row-line">It lets you remove someone. Rotate it if it leaked; the new one is shown once.</span></span><span class="tb-row-act">' +
       button({ kind: 'secondary', size: 'sm', label: 'Rotate', asks: true, attrs: { 'data-tb-act': 'rotate' } }) + '</span></div>' })
     : '';
@@ -493,7 +493,7 @@ export function personDrawer(m) {
     '<div class="tb-fact"><dt>Last sent</dt><dd>' + esc(r.lastText) + '</dd></div>' +
     '<div class="tb-fact"><dt>First sent</dt><dd>' + esc(r.firstText) + '</dd></div></dl>';
   const remove = m.canRemove && !r.self
-    ? drawerSection({ label: 'Remove', body: '<p class="tb-quiet">Removing erases everything they sent and rebuilds the shared wiki from everyone else. It cannot be undone, and it needs your admin token.</p>' })
+    ? drawerSection({ label: 'Remove', body: '<p class="tb-quiet">Removing erases everything they sent and rebuilds the shared wiki from everyone else. It cannot be undone, and it needs your admin code.</p>' })
     : '';
   return drawerContent({
     title: r.display, kicker: 'Team’s brain · who wrote it', brain: 'team', body: facts + remove, returnFocusTo: 'tb-person-' + r.id,

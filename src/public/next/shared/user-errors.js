@@ -202,7 +202,7 @@ export const SURFACE_MESSAGES = Object.freeze({
       'github-token-rejected': () =>
         `GitHub didn't accept the access token this computer uses for this Shared Brain, so this didn't finish. ` +
         `Create a new token on GitHub with Contents: Read and write on the repository, then use Replace token on ` +
-        `this Shared Brain's page in Team's brain (This connection). Your admin token stays as it is.`,
+        `this Shared Brain's page in Team's brain (This connection). Your admin code stays as it is.`,
       'github-not-found': () =>
         `GitHub couldn't find this Shared Brain's repository, or the access token can't see it. Check on GitHub ` +
         `that the repository still exists and that your token has access to it, then try again.`,

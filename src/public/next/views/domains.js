@@ -522,7 +522,7 @@ const DOMAIN_BLURB = explainerHtml('domains.page');
 // v3.71.1: the ⓘ is the `ingest.page` explainer — the SAME entry the
 // standalone Ingest view's header carries, so ① and that view explain the one
 // thing with one text. `{btn, panel}`, composed once.
-const MIRROR_PROJECTS_NOTE = 'This mirror is read-only. Its projects cannot be created, renamed or deleted here: work in your own contributing domain instead.';
+const MIRROR_PROJECTS_NOTE = 'This read-only copy is read-only. Its projects cannot be created, renamed or deleted here: work in your own contributing domain instead.';
 const READONLY_SERVER_PROJECTS_NOTE = 'This server can list projects but not change them. Update The Curator to create, rename or delete a project from here.';
 const MIRROR_WARNING = 'Fix issues in your personal contributing domain instead; changes made here are overwritten on the next Pull.';
 
@@ -1353,7 +1353,7 @@ function sharedHeadReading(summary) {
     return contributing === 1 && label ? 'contributes to ' + label : 'contributes to ' + contributing;
   }
   if (summary.kind === 'mirror' && (summary.mirrorCount || 0) > 0) {
-    return label ? 'mirror of ' + label : 'mirror';
+    return label ? 'read-only copy of ' + label : 'mirror';
   }
   if (summary.orphan) return 'no connection';
   return 'not part of any';
@@ -3953,7 +3953,7 @@ function renderSidebar(token) {
       badgesHtml:
         (readonly
           ? '<span class="dm-row-mirror">RO</span>' +
-            '<span class="visually-hidden">Read-only Shared Brain mirror</span>'
+            '<span class="visually-hidden">Read-only Shared Brain read-only copy</span>'
           : '') +
         // "Your brain" (y1): the health mark ends the row in BOTH modes — ◆ N
         // or ✓ — drawn by Wiki health's own badge (its content is Health's).
@@ -6251,7 +6251,7 @@ function renderLifecycleCard() {
           (pv && pv.syncConfigured
             ? ' Backup is on: your next backup removes it from GitHub and from your other computers.'
             : '') +
-          (readonly ? ' This is a Shared Brain mirror — deleting it removes only your local copy, and a future Pull recreates it.' : '') +
+          (readonly ? ' This is a Shared Brain read-only copy — deleting it removes only your local copy, and a future Pull recreates it.' : '') +
         '</div>' +
         '<label class="dm-lc-label" for="dm-lc-confirm">Type <span class="mono">' + escapeHtml(f.slug) +
           '</span> to confirm</label>' +
@@ -6278,9 +6278,9 @@ function renderLifecycleCard() {
     if (state.readonlySet.has(f.slug)) {
       return (
         '<div class="dm-lc-card">' +
-          '<div class="dm-lc-title">Read-only mirrors cannot be renamed</div>' +
-          '<div class="dm-lc-body">' + escapeHtml(f.displayName || f.slug) + ' is a Shared Brain mirror. Its folder name ' +
-            '(<span class="mono">' + escapeHtml(f.slug) + '</span>) is what marks it as a mirror — renaming it would make the ' +
+          '<div class="dm-lc-title">Read-only read-only copies cannot be renamed</div>' +
+          '<div class="dm-lc-body">' + escapeHtml(f.displayName || f.slug) + ' is a Shared Brain read-only copy. Its folder name ' +
+            '(<span class="mono">' + escapeHtml(f.slug) + '</span>) is what marks it as a read-only copy — renaming it would make the ' +
             // ── THE OLD SENTENCE POINTED AT A CONTROL THAT DOES NOT EXIST
             // (corrected v3.64.0). It read "Rename the brain from the Shared
             // Brain view instead." There is no rename there, and there never
@@ -6289,7 +6289,7 @@ function renderLifecycleCard() {
             // operation writes for itself. The name comes from the cohort
             // that created the Shared Brain, so that is what this says now.
             'next Pull create a second copy alongside it. The name comes from the Shared Brain ' +
-            'this mirrors — it is not yours to change from here.</div>' +
+            'this read-only copies — it is not yours to change from here.</div>' +
           '<div class="dm-lc-actions"><button class="btn btn-ghost" id="dm-lc-cancel">Close</button></div>' +
         '</div>'
       );
@@ -8743,7 +8743,7 @@ function renderBanner(banner) {
 // a `read-only mirror` pill carrying it.
 function renderMirrorNote() {
   return renderStatus({
-    title: 'This domain is a read-only Shared Brain mirror',
+    title: 'This domain is a read-only Shared Brain read-only copy',
     detail: 'Fixes here would be overwritten on the next Pull — fix issues in your personal contributing domain, then push from Sync.',
   });
 }

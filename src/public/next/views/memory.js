@@ -5688,7 +5688,7 @@ async function saveKnowledgeDomains(next, token) {
             + (Array.isArray(data.domains) ? data.domains.join(', ') : 'unknown') + '.'
           : code === 'invalid_domain' ? 'That is not a usable domain name.'
             : code === 'readonly'
-              ? 'This project is a read-only Shared Brain mirror, so its choices cannot be changed here.'
+              ? 'This project is a read-only Shared Brain read-only copy, so its choices cannot be changed here.'
               : code === 'project_not_found' ? 'This project no longer exists.'
                 : code === 'locked'
                   ? 'Another write is in progress on this project. Try again in a moment.'
@@ -6179,7 +6179,7 @@ function handoffReaderContent() {
   }
   if (cur && cur.sanitisedOnRead) {
     notes.push('Protocol-shaped text in this file was neutralised on read (it can arrive through Backup from another ' +
-      'machine, or from another person inside a shared mirror). The words are unchanged; only their markup is.');
+      'machine, or from another person inside a shared read-only copy). The words are unchanged; only their markup is.');
   }
   const noteHtml = notes.map((n) =>
     '<div class="mem-note">' + icon('alertTriangle', 13) + '<span>' + escapeHtml(n) + '</span></div>').join('');
