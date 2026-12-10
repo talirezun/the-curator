@@ -361,7 +361,7 @@ export function fmtBackDay(iso) {
  *   o.items GET /api/needs/snooze `items` (null = not read: nothing snoozed)
  * → { active: [...] (each `snoozable`; the first is the one primary),
  *     snoozed: [...] (each with `until`), back: the earliest `until` | null }
- * The ◆ counts are `active.length` (Home's band, the rail, the sentence).
+ * The ◆ counts are `needsCount(active)` (Home's band, the rail, the sentence): a grouped row counts its N.
  */
 export function applySnooze(needs, o = {}) {
   const list = Array.isArray(needs) ? needs : [];

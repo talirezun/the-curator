@@ -1546,6 +1546,22 @@ const STEP_PIP = { mcp: 'connected', skills: 'skills', block: 'project', save: '
  * the user is on is marked needs-you when the harness needs a step from you
  * (v4.9.0 decision 2: only the first save left still says Needs you).
  */
+/**
+ * v4.14.2: a harness whose ONLY step left is the project's folder, on a project
+ * that is not in use here (data.projectUse.inUse === false), is not a need — the
+ * same rule itemInUse applies to the folder item. harnessState, hereCell and
+ * with them the Connect drawer's line and the grid all ask this ONE function.
+ */
+export function folderOnlyOnIdleProject(t, data) {
+  if (!data || data.repo || !data.projectUse || data.projectUse.inUse !== false) return false;
+  const { steps } = toolGuideSteps(t, data);
+  const nx = nextGuideStep(steps);
+  if (!(nx && nx.key === 'block' && (nx.state === 'wait' || nx.why === 'no-folder'))) return false;
+  const mine = itemsHere(t, data);
+  const f = mine.find((x) => stepKeyOfItem(x) === nx.key) || mine.find((x) => reasonWordOfItem(x)) || null;
+  return !(f && reasonWordOfItem(f));
+}
+
 export function hereCell(t, data) {
   const { steps } = toolGuideSteps(t, data);
   const cell = { connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'off' };
@@ -1553,7 +1569,8 @@ export function hereCell(t, data) {
     const k = STEP_PIP[st && st.key];
     if (k) cell[k] = PIP_OF[st.state] || 'unknown';
   }
-  const kind = agentKindOf(harnessRowModel(t, data).status, !!(steps[0] && steps[0].state === 'done'));
+  let kind = agentKindOf(harnessRowModel(t, data).status, !!(steps[0] && steps[0].state === 'done'));
+  if (kind === 'needs-you' && folderOnlyOnIdleProject(t, data)) kind = 'off';
   if (kind === 'needs-you' && !Object.values(cell).includes('needs-you')) {
     const nx = nextGuideStep(steps);
     const k = nx ? STEP_PIP[nx.key] : null;
@@ -1842,8 +1859,9 @@ export function itemInUse(it, data) {
   // computer (C-3, by this project's own evidence: a call naming it in 14 days,
   // a save of it from here in 30, or added here) — an open connection counts
   // on every project, so it is not evidence here. `projectUse` is the server's
-  // (setup.js attachInUse); absent (an older reading) = in use, as before.
-  if (it && it.id === 'folder') return !(data && data.projectUse && data.projectUse.inUse === false);
+  // (setup.js attachInUse); absent (an older reading) = the per-harness rule below.
+  if (it && it.id === 'folder' && data && data.projectUse && typeof data.projectUse.inUse === 'boolean') return data.projectUse.inUse;
+  // (no projectUse — a reading kept by v4.14.1 or older: the per-harness rule below, as before)
   const ids = Array.isArray(it && it.tools) ? it.tools.filter(isStr) : [];
   if (!ids.length) return true;
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
@@ -2040,6 +2058,7 @@ export function harnessState(t, data, o = {}) {
     return { kind: 'off', word: h.connected ? 'Not set up' : 'Not connected here' };
   }
   if (h.kind !== 'needs-you') return { kind: h.kind, word: undefined };
+  if (folderOnlyOnIdleProject(t, data)) return { kind: 'off', word: 'Folder not set' };
   const { steps } = toolGuideSteps(t, data);
   const nx = nextGuideStep(steps);
   const mine = itemsHere(t, data);

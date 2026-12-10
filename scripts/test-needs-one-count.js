@@ -106,5 +106,71 @@ console.log('\n§4 one name per save');
   ok(M.savePlace(s) === 'Claude app · Code tab' && M.savePlace({ ...s, rowId: 'claude-code' }) === '', 'the Claude app’s Code tab is a PLACE said after the name, only for a save credited to it');
 }
 
+console.log('\n§5 through the real route: added-here proves nothing about a project; a harness used elsewhere keeps its row; the summary path carries needId');
+{
+  const { writeFileSync, appendFileSync } = await import('node:fs');
+  const DOM = path.join(TMP, 'domains');
+  mkdirSync(path.join(DOM, 'projects', 'state'), { recursive: true });
+  writeFileSync(path.join(DOM, 'projects', 'CLAUDE.md'), '# projects\n');
+  const { __setDomainsDirOverride, setSetupTools } = await import('../src/brain/config.js');
+  __setDomainsDirOverride(DOM);
+  setSetupTools(['opencode']);
+  SR.__setSetupHomeOverride(process.env.HOME);
+  const { getMcpUsageLogPath } = await import('../src/brain/paths.js');
+  const at = (ms) => new Date(Date.now() - ms).toISOString();
+  const lines = [
+    { ts: at(5000), ev: 'session', sid: 'cccccccccccc', client: 'codex' },
+    { ts: at(4000), tool: 'get_project_context', sid: 'cccccccccccc', project: 'busy-proj' },
+    { ts: at(3000), ev: 'session', sid: 'dddddddddddd', client: 'cursor' },
+    { ts: at(2000), tool: 'get_project_context', sid: 'dddddddddddd', project: 'elsewhere-proj' },
+  ];
+  mkdirSync(path.dirname(getMcpUsageLogPath()), { recursive: true });
+  appendFileSync(getMcpUsageLogPath(), lines.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  const express = (await import('express')).default;
+  const app = express(); app.use(express.json()); app.use('/api/setup', SR.default);
+  const server = await new Promise((res) => { const sv = app.listen(0, '127.0.0.1', () => res(sv)); });
+  const get = (pr) => fetch('http://127.0.0.1:' + server.address().port + '/api/setup/projects/projects/' + pr).then((r) => r.json());
+  const idle = await get('idle-proj');
+  server.close();
+  ok(idle.projectUse && idle.projectUse.inUse === false, '★ a harness ADDED on this computer (opencode) does not make an idle project in use', JSON.stringify(idle.projectUse));
+  ok((idle.tools || []).find((t) => t.id === 'opencode') && idle.tools.find((t) => t.id === 'opencode').use.inUse === true, '…while the harness itself still reads in use (added)');
+  const cursor = (idle.tools || []).find((t) => t.id === 'cursor');
+  ok(cursor && cursor.use.inUse === false, '★ Cursor, used on ANOTHER project, keeps its row on this one, under Set up later (route wiring of usedElsewhere)', (idle.tools || []).map((t) => t.id));
+  const rows = await SR.projectNeedsFor('projects', 'busy-proj');
+  ok(Array.isArray(rows) && rows.some((r) => r.needId === 'folder'), '★ the needs-summary path carries needId, so grouping fires without a visit', JSON.stringify(rows));
+  const none = await SR.projectNeedsFor('projects', 'idle-proj');
+  ok(Array.isArray(none) && !none.some((r) => r.needId === 'folder'), 'an idle project has no folder row on the summary path', JSON.stringify(none));
+  const merged = HM.mergeNeedsSummary({ domain: 'projects', project: 'x', needs: null, needRows: null }, { domain: 'projects', slug: 'x', checkedAt: iso(0), needs: [{ title: 'This project’s folder is not set on Test Mac.', needId: 'folder' }] });
+  ok(merged.needRows[0].needId === 'folder', 'mergeNeedsSummary keeps needId');
+}
+
+console.log('\n§6 inside the project page: ONE rule for every surface');
+{
+  // A harness open now (in use) on an idle, folderless project: nothing needs you anywhere.
+  const d = noFolder(false, { ...USED, why: 'open', openNow: true });
+  const t = d.tools[0];
+  ok(M.needsItems(d, O).length === 0, 'needsItems: 0');
+  ok(M.harnessState(t, d, O).kind !== 'needs-you', '★ harnessState is not needs-you', M.harnessState(t, d, O));
+  ok(M.harnessPicks(d, O).every((p) => (p.state ? p.state.kind : p.kind) !== 'needs-you'), 'harnessPicks: none needs you');
+  ok(!/need a step|needs a step/.test(M.connectStateLine(d, O).line), 'connectStateLine does not say "needs a step"', M.connectStateLine(d, O));
+  ok(!Object.values(M.hereCell(t, d)).includes('needs-you'), 'hereCell has no needs-you pip', M.hereCell(t, d));
+  // The same project in use: all of them say it.
+  const u = noFolder(true);
+  ok(M.harnessState(u.tools[0], u, O).kind === 'needs-you' && M.needsItems(u, O).length === 1, 'in use: harnessState and needsItems both need you');
+  // No projectUse (a reading kept by v4.14.1): the per-harness rule, as before.
+  const old = noFolder(true, IDLE); delete old.projectUse;
+  ok(folderItems(old).length === 0, '★ no projectUse: the folder follows its harnesses (all idle → Set up later)');
+  const old2 = noFolder(true, USED); delete old2.projectUse;
+  ok(folderItems(old2).length === 1, 'no projectUse, a harness in use → a need');
+}
+
+// Wiring with no seam (home.js needs the DOM): every rail-count call uses needsCount.
+{
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/public/next/views/home.js', import.meta.url), 'utf8');
+  const calls = src.match(/setHomeNeedsCount\(.*\)/g) || [];
+  ok(calls.length >= 3 && calls.every((c) => /needsCount\(/.test(c)), 'the rail’s Home count is always HM.needsCount(...) (a grouped row counts its N)', calls);
+}
+
 console.log(`\n${fail ? '✗' : '✓'} test-needs-one-count: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

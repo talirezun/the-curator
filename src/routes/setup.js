@@ -414,11 +414,11 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
     byTool.set(t.id, t.use.inUse);
   }
   // v4.14.2: is the PROJECT in use here — by its own evidence only (a call that
-  // named it, a save of it from here, added here); an open connection is on
-  // every project and proves nothing about this one.
+  // named it, a save of it from here); an open connection and a harness added
+  // on this computer are on every project and prove nothing about this one.
   let projectWhy = null;
   for (const t of result.tools || []) {
-    const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: [] });
+    const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools: [], openBridges: [] });
     if (u.inUse) { projectWhy = u.why; break; }
   }
   result.projectUse = { inUse: projectWhy !== null, why: projectWhy };
