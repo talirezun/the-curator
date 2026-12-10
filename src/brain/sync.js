@@ -510,9 +510,9 @@ const CONNECT_TOKEN_REJECTED_MESSAGE =
 // app.js holds this sentence for its toast; test-sync-token-and-errors.js
 // proves the two are the same text.
 const TOKEN_REJECTED_ELSEWHERE_MESSAGE =
-  'GitHub rejected the token saved for Backup. It has most likely expired or been deleted. ' +
-  'Nothing was lost: your changes are still on this computer. Create a new token on GitHub, ' +
-  'then open Backup and use Replace token.';
+  'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
+  'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub, ' +
+  'then open Backup and use Replace GitHub token.';
 
 const DISCONNECT_FAILED_MESSAGE =
   'The Curator couldn\u2019t disconnect this repository. Your wiki files are untouched. Try again; ' +
@@ -695,9 +695,9 @@ function classifySyncError(err) {
       msg.includes('terminal prompts disabled') || msg.includes('authentication failed') ||
       msg.includes('invalid username or token') || authStatus(msg) === 401) {
     return {
-      error: 'GitHub rejected the token saved for Backup. It has most likely expired or been deleted. ' +
-             'Nothing was lost: your changes are still on this computer. Create a new token on GitHub ' +
-             'and use Replace token on this page.',
+      error: 'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
+             'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub ' +
+             'and use Replace GitHub token on this page.',
       code: 'sync-token-rejected',
     };
   }

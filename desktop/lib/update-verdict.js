@@ -121,7 +121,7 @@ export const RELEASES_PAGE_FALLBACK = 'https://github.com/talirezun/the-curator/
  *  · "Nothing is replaced until that check passes" — `prepareUpdate` stages
  *    beside the installed app and replaces nothing; the two renames happen in
  *    `installUpdate`, after every check above.
- *  · "your knowledge base, API keys and sync settings are untouched" — they
+ *  · "your knowledge folder, API keys and Backup settings are untouched" — they
  *    live under `getUserDataDir()` and `getDomainsDir()`, outside the bundle.
  *
  * ── AND WHAT IT DELIBERATELY DOES NOT CLAIM ────────────────────────────────
@@ -137,13 +137,13 @@ export const RELEASES_PAGE_FALLBACK = 'https://github.com/talirezun/the-curator/
 export const INSTALL_EXPLAINER =
   'The Curator downloads the new version, checks it arrived complete and unaltered, then restarts ' +
   'into it — with no security warning to click through. Nothing is replaced until that check passes, so ' +
-  'a failed download leaves this copy working. Your knowledge base, API keys and sync settings are untouched.';
+  'a failed download leaves this copy working. Your knowledge folder, API keys and Backup settings are untouched.';
 
 /** The sentence for a build that genuinely cannot install its own update. Kept
  *  verbatim from v3.31.0 because it is still true THERE — see the header. */
 export const MANUAL_INSTALL_EXPLAINER =
   'This build does not install updates by itself. Download opens the release page in your browser; ' +
-  'you then replace The Curator in your Applications folder. Your knowledge base, API keys and sync ' +
+  'you then replace The Curator in your Applications folder. Your knowledge folder, API keys and Backup ' +
   'settings live outside the app and are untouched.';
 
 /**

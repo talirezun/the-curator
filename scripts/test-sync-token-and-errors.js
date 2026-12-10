@@ -250,8 +250,8 @@ const MEASURED = {
 for (const [label, text] of Object.entries(MEASURED)) {
   const d = describeSyncError(new Error(text));
   ok(d.code === 'sync-token-rejected', `${label}: code sync-token-rejected`, d);
-  ok(/rejected the token saved for Backup/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace token/.test(d.error),
-    `${label}: the sentence says what happened, that nothing was lost, and names Replace token`, d.error);
+  ok(/did not accept the GitHub token saved for Backup/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace GitHub token/.test(d.error),
+    `${label}: the sentence says what happened, that nothing was lost, and names Replace GitHub token`, d.error);
   ok(friendlyError(new Error(text)) === d.error, `${label}: friendlyError() returns the same sentence`);
 }
 {
@@ -405,7 +405,7 @@ section('§1b  A status number counts only where git prints one; the detail scru
 
   // Off the Sync page the token sentence names where Replace token is.
   const el = describeSyncError(new Error(INCIDENT), { context: 'elsewhere' });
-  ok(el.code === 'sync-token-rejected' && /open Backup and use Replace token/.test(el.error) && !/on this page/.test(el.error),
+  ok(el.code === 'sync-token-rejected' && /open Backup and use Replace GitHub token/.test(el.error) && !/on this page/.test(el.error),
     'context elsewhere: "open Sync and use Replace token", never "on this page"', el.error);
 }
 
@@ -870,7 +870,7 @@ section('§8  The routes');
   fs.writeFileSync(path.join(TMP_DOMAINS, 'demo', 'wiki', 'entities', 'c.md'), '# C\n');
   const pushed = await post('/push');
   ok(pushed.status === 500 && pushed.json.code === 'sync-token-rejected', 'a push with a revoked token: 500 {code: sync-token-rejected}', pushed.json);
-  ok(/Replace token/.test(pushed.json.error || '') && !/git --git-dir|Command failed/.test(pushed.json.error || ''), 'its error is the plain sentence', pushed.json.error);
+  ok(/Replace GitHub token/.test(pushed.json.error || '') && !/git --git-dir|Command failed/.test(pushed.json.error || ''), 'its error is the plain sentence', pushed.json.error);
   ok(typeof pushed.json.detail === 'string' && /terminal prompts disabled/.test(pushed.json.detail), 'its detail is git’s text', pushed.json.detail);
   ok(leaks(pushed.text).length === 0, 'no token or home folder anywhere in it', leaks(pushed.text));
   const job = await (await fetch(base + '/job')).json();
@@ -1011,7 +1011,7 @@ section('§9  The view and the runner');
   const onPage = describeSyncError(new Error(INCIDENT)).error;
   ok(toast({ ok: false, code: 'sync-token-rejected', error: onPage }) === elsewhere, 'the toast for a refused token says the elsewhere sentence', toast({ code: 'sync-token-rejected', error: onPage }));
   ok(!/on this page/.test(toast({ code: 'sync-token-rejected', error: onPage })), 'the toast never says "on this page"');
-  ok(toast({ code: 'sync-offline', error: 'Cannot reach GitHub.' }) === 'Cannot reach GitHub.' && toast({}) === 'Open Sync for details.', 'CONTROL: other codes keep the route’s sentence');
+  ok(toast({ code: 'sync-offline', error: 'Cannot reach GitHub.' }) === 'Cannot reach GitHub.' && toast({}) === 'Open Backup for details.', 'CONTROL: other codes keep the route’s sentence');
   // The rail's tooltip reads remote-status's remoteErrorCode.
   const VIEW_META = { sync: { title: 'Sync' } };
   const badgeTitle = new Function('VIEW_META', extractFunction(appSrc, 'syncBadgeTitle', 'app.js') + '\nreturn syncBadgeTitle;')(VIEW_META);
