@@ -601,7 +601,7 @@ section('8. A 401 names the token\'s SOURCE — and the token appears nowhere');
   const gh = makeGitHub(REPO_FILES, { forceStatus: 401 });
   const out = await refreshFoundationsFromRepo(D, PROJ, null, { source: 'remote', tokenSource: 'sync', fetchImpl: gh.fetchImpl, sleepImpl: fakeSleep });
   eq(out.tokenSource, 'sync', 'the sync arm reports its own source');
-  assert(/Personal Sync/.test(out.message) && !out.message.includes(SYNC_TOKEN),
+  assert(/Backup/.test(out.message) && !out.message.includes(SYNC_TOKEN),
     '...by name, and without the PAT', out.message);
 
   // THE WHOLE TEMPDIR, grepped. A token that reached a written file would be

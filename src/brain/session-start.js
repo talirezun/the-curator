@@ -74,7 +74,7 @@ export const SESSION_CHAT_CEILING_CHARS = 40000;
 /** The layers IN THE WINDOW, in drawing order. `readFirst` is the document text. */
 export const SESSION_LAYER_KEYS = Object.freeze(['framing', 'brief', 'handoff', 'journal', 'index', 'readFirst']);
 /** The bucket kit's name for each layer key (src/public/next/shared/bucket.js LAYER_KEYS). */
-const KIT_KEY = Object.freeze({ framing: 'framing', brief: 'brief', handoff: 'handoff', journal: 'save history', index: 'index', readFirst: 'read' });
+const KIT_KEY = Object.freeze({ framing: 'framing', brief: 'brief', handoff: 'handoff', journal: 'journal', index: 'index', readFirst: 'read' });
 
 const utf8 = (x) => Buffer.byteLength(typeof x === 'string' ? x : JSON.stringify(x ?? null), 'utf8');
 /** Exactly as mcp/tools/index.js serialises a reply. */
@@ -214,12 +214,12 @@ export async function sessionStartReport(domain, project, whatIf = null, opts = 
   // (up to the 120 KB default); it is the same layer — document text at the
   // start — and its label says which it is, never "read first" for text the
   // owner did not flag.
-  const docLabel = planned || tiers.otherText.count === 0 ? 'Always read' : 'foundations sent at the start';
+  const docLabel = planned || tiers.otherText.count === 0 ? 'read first' : 'documents sent at start';
   const layerBytes = {
     framing: tiers.framing.bytes, brief: tiers.brief.bytes, handoff: tiers.handoff.bytes,
     journal: tiers.journal.bytes, index: tiers.index.bytes, readFirst: sentText,
   };
-  const LABEL = { framing: 'framing', brief: 'brief', handoff: 'latest handoff', journal: 'save history', index: 'foundations list', readFirst: docLabel };
+  const LABEL = { framing: 'framing', brief: 'standing brief', handoff: 'latest handoff', journal: 'journal', index: 'document list', readFirst: docLabel };
 
   // ── v3.70.1: THE DOCUMENT LAYER, ONE ENTRY PER DOCUMENT ────────────────
   // Every document whose text is in the window, in DELIVERY ORDER (page 1's,

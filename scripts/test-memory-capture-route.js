@@ -572,7 +572,7 @@ try {
         'newestSaveAt is the project\'s own save clock, as an ISO stamp',
         JSON.stringify(r.body.newestSaveAt));
       eq(r.body.noSessionsButSaves, true, 'the contradiction is reported as a fact, not as prose only');
-      ok(/bridge that logged no sessions/.test(r.body.note || ''),
+      ok(/MCP server that logged no sessions/.test(r.body.note || ''),
         '...and the note names it, with the remedy', JSON.stringify(r.body.note));
       ok(!/no usage log yet/.test(r.body.note || ''),
         '...outranking the absent-log note, which explains a figure rather than a contradiction',
@@ -601,7 +601,7 @@ try {
         'an absent log is never "a bridge that logged no sessions" — nothing was asked to log anything');
       ok(/no usage log yet/.test(r.body.note || ''),
         '...the ordinary absent-log note applies instead', JSON.stringify(r.body.note));
-      ok(!/bridge that logged no sessions/.test(r.body.note || ''),
+      ok(!/MCP server that logged no sessions/.test(r.body.note || ''),
         '...never the restart-Claude-Desktop remedy, which would blame a bridge that was never asked',
         JSON.stringify(r.body.note));
     }

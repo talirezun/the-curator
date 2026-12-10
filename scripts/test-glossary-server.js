@@ -115,7 +115,7 @@ export const ALLOW = [
   { file: /^src\/brain\/mcp-exercise\.js$/, text: /## Notes\\n|Self-test note/, why: 'a throwaway page the MCP self-test writes into a scratch copy' },
   { file: /^src\/brain\/trash-items\.js$/, text: /\bmachine\b/i, why: 'unused' },
   { file: /^src\/brain\/(harness-adapters)\.js$/, text: /\b(arm|Arm) [ABC]\b|\bPreInvocation\b|vendor documentation|\bAGENTS\.md block\b/, why: 'a measurement log kept verbatim' },
-  { file: /^src\/brain\/user-errors\.js$/, text: /^$/, why: 'none' },
+  { file: /^src\/brain\/session-start\.js$/, text: /standing brief|^journal$|document list|documents sent at start|read first/, why: 'the meter\'s layer labels are matched by the front end (views/memory.js, shared/bucket.js) and by test-session-start; they move with the front end' },
 ];
 
 // ── Scanning ─────────────────────────────────────────────────────────────────

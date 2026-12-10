@@ -375,7 +375,7 @@ console.log('\n§v3.74.0 — model / harness / scope rules agree between the ski
   for (const [label, re, toolText] of pairs) {
     ok(re.test(continuityText) && re.test(toolText || ''), `${label} — in the skill AND in save_working_state`, `${toolText}`);
   }
-  ok(/newest save in that scope was made by a \*\*different tool\*\*/.test(continuityText)
+  ok(/newest save in that scope was made by a \*\*different agent harness\*\*/.test(continuityText)
     && /Reading that scope is always fine/.test(continuityText),
   'the skill carries the save-under-your-own-scope rule, and says reading is always fine');
   ok(/another agent harness made the newest save there.*scope named for your tool/i.test(props.scope?.description || ''),

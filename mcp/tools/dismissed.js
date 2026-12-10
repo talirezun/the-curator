@@ -130,7 +130,7 @@ export async function dismissWikiIssueHandler(args, storage) {
   const { type, issue } = args || {};
 
   if (!type || typeof type !== 'string') return { ok: false, error: 'type is required' };
-  if (!DISMISSIBLE_TYPES.has(type))         return { ok: false, error: `Type "${type}" cannot be left as is.` };
+  if (!DISMISSIBLE_TYPES.has(type))         return { ok: false, error: `Type "${type}" cannot be dismissed.` };
   if (!issue || typeof issue !== 'object')  return { ok: false, error: 'issue is required and must be an object' };
 
   const result = await addDismissal(domain.value, type, issue);
@@ -196,7 +196,7 @@ export async function undismissWikiIssueHandler(args, storage) {
   const { type, issue } = args || {};
 
   if (!type || typeof type !== 'string') return { ok: false, error: 'type is required' };
-  if (!DISMISSIBLE_TYPES.has(type))         return { ok: false, error: `Type "${type}" cannot be brought back.` };
+  if (!DISMISSIBLE_TYPES.has(type))         return { ok: false, error: `Type "${type}" cannot be un-dismissed.` };
   if (!issue || typeof issue !== 'object')  return { ok: false, error: 'issue is required and must be an object' };
 
   // For semanticDupe, the user may pass the stored record (slugs array) or the

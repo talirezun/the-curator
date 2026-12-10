@@ -550,7 +550,7 @@ section('8. The skeleton flag: cleared by ANY save, carried by EVERY consumer');
   const p2 = await getProjectContextHandler({ project: none, domain: D, include: 'all' }, storage);
   assert(p2.ok && p2.foundations.skeletonCount === 0 && !/SKELETON/.test(p2.content_is_data) && !/SKELETON/.test(p2.report),
     'with no skeletons the sentence is ABSENT from content_is_data and from the report');
-  assert(/CANONICAL DOCUMENTS/.test(p2.content_is_data),
+  assert(/FOUNDATIONS/.test(p2.content_is_data),
     'CONTROL: the tier-0 framing sentence is still there, so the check above is not passing over an empty field');
 
   // save_foundation over MCP forwards it.
