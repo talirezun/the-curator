@@ -1950,7 +1950,7 @@ same install is **Install for me** there.
 
 #### Connect a chat app (Your brain)
 
-*New in this release.* A **chat app** — today, the Claude app's **Ask** — can search your domains
+*New in this release.* A **chat app** — today, the Claude app's **chat** — can search your domains
 (or a Shared Brain) and save to them. It needs **two things and a question to try**, and never a
 project, an instruction file or a first save. Open it from **Connect a conversation app** at the foot of
 Your brain's sidebar (owner decision B-10), from **Settings › Agents** (its **Connect a conversation app**
@@ -7129,7 +7129,7 @@ in one plain line: *"Runs in Terminal · ChatGPT app · IDE extension"*.
 | Agent harness | Runs in (one setup) | MCP entry | Skills folder | Instruction file | Checked against |
 |---|---|---|---|---|---|
 | **Claude Code** | Terminal · VS Code · JetBrains | `~/.claude.json` (or `.mcp.json` in a project). Only this file makes it **Ready**; named only in the Claude app's file it reads **Connected in the Claude app only** (v4.11.1, owner 2026-12-03) | `~/.claude/skills` | `CLAUDE.md` | code.claude.com (settings, desktop, plugins), 2026-12-02 |
-| **Claude app (chat)** — Your brain | the Claude app's **Ask** · its **Code** tab | `claude_desktop_config.json` (Mac: `~/Library/Application Support/Claude/`). **One install covers the Ask and the Code tab**, and it is **Ready** when this file names The Curator — also when The Curator will not rewrite the file itself | on your Claude account (Customize → Skills) — can't be checked here | none (no project) | modelcontextprotocol.io; code.claude.com/docs/en/desktop, 2026-12-02 |
+| **Claude app (chat)** — Your brain | the Claude app's **chat** · its **Code** tab | `claude_desktop_config.json` (Mac: `~/Library/Application Support/Claude/`). **One install covers the chat and the Code tab**, and it is **Ready** when this file names The Curator — also when The Curator will not rewrite the file itself | on your Claude account (Customize → Skills) — can't be checked here | none (no project) | modelcontextprotocol.io; code.claude.com/docs/en/desktop, 2026-12-02 |
 | **Codex** | Terminal (`codex`) · ChatGPT app · IDE extension | `~/.codex/config.toml` — *"The ChatGPT desktop app, Codex CLI, and IDE extension share this configuration."* | `~/.agents/skills` | `AGENTS.md` | learn.chatgpt.com (MCP, skills, AGENTS.md), 2026-12-02 |
 | **Antigravity** | IDE · Terminal (`agy`) — *App: not confirmed (Google names the settings file for the IDE and the CLI only)* | `~/.gemini/config/mcp_config.json` (and two more files the app reads, observed) | `~/.gemini/config/skills` (or a plugin under it) | `AGENTS.md`, `GEMINI.md` | antigravity.google/docs |
 | **Gemini CLI** | Terminal (`gemini`) · VS Code (Gemini Code Assist) | `~/.gemini/settings.json` | `~/.gemini/skills` or `~/.agents/skills` | `GEMINI.md` | geminicli.com; docs.cloud.google.com (agent mode), 2026-12-02 |
