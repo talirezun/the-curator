@@ -322,7 +322,7 @@ section('§8 After the calls: log.md failing, and every page failing');
   });
   const { res, err } = await runCatch(dom, 'logbad.md', Buffer.from(SLOVENE.repeat(2), 'utf8'), llm);
   ok(!err && res, 'a log.md that fails after the calls does not fail the ingest', err && err.message);
-  ok((res?.warnings || []).some((w) => /Adding this ingest to log\.md did not finish/.test(w)), 'a warning says log.md was not updated');
+  ok((res?.warnings || []).some((w) => /Adding this source to log\.md did not finish/.test(w)), 'a warning says log.md was not updated');
   ok(dom.has('entities/ljubljana.md') && dom.read('index.md').includes('[[ljubljana]]'), 'the pages and the index row are saved');
 
   const dom2 = makeDomain();

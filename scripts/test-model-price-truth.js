@@ -342,7 +342,7 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
       // Cache-read multiplier: the provider's page, typed in llm.js's per-model table.
       ['cached reads at a twentieth of the input price (0.05x, against 0.1x on older models)', () =>
         T.CACHE_READ_MULTIPLIER_BY_MODEL['claude-sonnet-5-5'] === 0.05 && byId['claude-sonnet-5-5'].cacheReadMultiplier === 0.05],
-      ['for about $0.29-0.32 an ingest', NOT_A_RATE], // two measured bills (2026-10-08), not a rate
+      ['for about $0.29-0.32 a source', NOT_A_RATE], // two measured bills (2026-10-08), not a rate
       ['1.329x more input tokens', () => tf('claude-sonnet-5-5') === 1.329],
     ],
     'claude-sonnet-5': [
@@ -356,7 +356,7 @@ section('§5. Every price claim in a model note is registered and recomputed [F5
     'claude-opus-5-5': [
       ['CHEAPER than Opus 5: $4/$20 against $5/$25', () => $pair('claude-opus-5-5') === '$4/$20' && $pair('claude-opus-5') === '$5/$25'],
       ['cached reads at 0.05x the input price', () => T.CACHE_READ_MULTIPLIER_BY_MODEL['claude-opus-5-5'] === 0.05],
-      ['for about $0.56 an ingest, against $0.80 on Opus 5', NOT_A_RATE], // two measured bills (2026-10-08)
+      ['for about $0.56 a source, against $0.80 on Opus 5', NOT_A_RATE], // two measured bills (2026-10-08)
       ['1.329x more input tokens', () => tf('claude-opus-5-5') === 1.329],
     ],
     'claude-opus-5': [

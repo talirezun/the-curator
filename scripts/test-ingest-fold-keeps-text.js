@@ -647,13 +647,13 @@ Tags: extra-tag
     // Another name, the same bytes.
     const r2 = await quiet(() => ingestFile(dom.name, sourceFile('renamed.md', SHORT), 'renamed.md', false, null, { llm: singlePass('renamed.md', [{ path: 'concepts/orchards.md', content: '# O\n\nSomething altogether unprecedented happening.\n' }]) }));
     ok(!hasLine(dom.read('concepts/orchards.md'), 'Something altogether unprecedented happening.'), 'the same bytes under another file name are the same source');
-    ok(r2.warnings.some((w) => /already ingested/.test(w)), '…and it says so');
+    ok(r2.warnings.some((w) => /already added/.test(w)), '…and it says so');
     ok(dom.has('summaries/renamed.md'), '…with its own summary');
 
     // A changed source is ordinary reuse.
     const r3 = await quiet(() => ingestFile(dom.name, sourceFile('same.md', `${SHORT} A new edition.`), 'same.md', true, null, { llm: singlePass('same.md', [{ path: 'concepts/orchards.md', content: '# O\n\nMarmalade exports doubled unexpectedly.\n' }]) }));
     ok(hasLine(dom.read('concepts/orchards.md'), 'Marmalade exports doubled unexpectedly.'), 'a changed source adds what is mostly new');
-    ok(!r3.warnings.some((w) => /already ingested/.test(w)), '…and no such notice');
+    ok(!r3.warnings.some((w) => /already added/.test(w)), '…and no such notice');
   }
   {
     // A failed ingest leaves a record and no pages: the retry is a first ingest.
@@ -664,7 +664,7 @@ Tags: extra-tag
     ok(threw, 'CONTROL: the first ingest failed');
     const res = await quiet(() => ingestFile(dom.name, sourceFile('fail.md', SHORT), 'fail.md', true, null, { llm: singlePass('fail.md', [{ path: 'concepts/rivers.md', content: '# R\n\nSalmon spawn upstream annually.\n' }]) }));
     ok(hasLine(dom.read('concepts/rivers.md'), 'Salmon spawn upstream annually.'), 'the retry adds its text');
-    ok(!res.warnings.some((w) => /already ingested/.test(w)), '…and is not called a repeat');
+    ok(!res.warnings.some((w) => /already added/.test(w)), '…and is not called a repeat');
     // A changed file failing beside an older good summary does not count either.
     const dom2 = makeDomain();
     await quiet(() => ingestFile(dom2.name, sourceFile('v.md', SHORT), 'v.md', false, null, { llm: singlePass('v.md', [{ path: 'concepts/rivers.md', content: '# R\n\nFirst words about salmon.\n' }]) }));
@@ -681,14 +681,14 @@ Tags: extra-tag
     rmSync(path.join(dom3.wiki, 'summaries/w.md'));
     const dom3Page = 'concepts/stubbed.md';
     const r4 = await quiet(() => ingestFile(dom3.name, sourceFile('w.md', SHORT), 'w.md', true, null, { llm: singlePass('w.md', [{ path: dom3Page, content: '# Real\n\nPeppercorn tariffs tripled overnight.\n' }]) }));
-    ok(hasLine(dom3.read(dom3Page), 'Peppercorn tariffs tripled overnight.') && !r4.warnings.some((w) => /already ingested/.test(w)), 'with its summary deleted, it counts as new again');
+    ok(hasLine(dom3.read(dom3Page), 'Peppercorn tariffs tripled overnight.') && !r4.warnings.some((w) => /already added/.test(w)), 'with its summary deleted, it counts as new again');
     // A record older than the field counts on its summary.
     const dom4 = makeDomain({ 'concepts/rivers.md': KEPT, 'summaries/old.md': '---\ntype: summary\ntags: [type/summary]\n---\n# Old\n\n## Key Takeaways\n- x\n' });
     const src4 = sourceFile('old.md', SHORT);
     const { createHash } = await import('node:crypto');
     writeFileSync(path.join(dom4.wiki, '.raw-manifest.jsonl'), JSON.stringify({ filename: 'old.md', sha256: createHash('sha256').update(SHORT).digest('hex'), bytes: SHORT.length, ingestedAt: '2026-01-01T00:00:00.000Z', summaryPath: 'summaries/old.md' }) + '\n');
     const r5 = await quiet(() => ingestFile(dom4.name, src4, 'old.md', true, null, { llm: singlePass('old.md', [{ path: 'concepts/rivers.md', content: '# R\n\nSturgeon populations recovered recently.\n' }]) }));
-    ok(!hasLine(dom4.read('concepts/rivers.md'), 'Sturgeon populations recovered recently.') && r5.warnings.some((w) => /already ingested/.test(w)), 'a record older than the completed field counts on its summary');
+    ok(!hasLine(dom4.read('concepts/rivers.md'), 'Sturgeon populations recovered recently.') && r5.warnings.some((w) => /already added/.test(w)), 'a record older than the completed field counts on its summary');
     // A fold is held too.
     const dom5 = makeDomain({ 'concepts/agent.md': KEPT });
     const firstFold = singlePass('f.md', [{ path: 'concepts/agents.md', content: '# Agents\n\nFirst wording here completely.\n' }]);

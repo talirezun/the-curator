@@ -450,7 +450,7 @@ const r5 = launcher.ensureMcpLauncherShim({ ...goodOpts, launcherPath: insideDom
 eq(r5.ok, false, 'a launcher path INSIDE the domains dir is refused');
 eq(r5.reason, 'inside-domains', 'refusal reason names it');
 eq(fs.existsSync(path.dirname(insideDomains)), false, 'and nothing was created there');
-ok(/Personal Sync|push/i.test(r5.message || ''), 'the message explains WHY (Personal Sync commits and pushes that tree)');
+ok(/Backup/i.test(r5.message || ''), 'the message explains WHY (Personal Sync commits and pushes that tree)');
 
 // Same directory, one level up — the exact-match case, not just the descendant.
 const atDomainsRoot = path.join(TMP_DOMAINS, 'my-curator-mcp');

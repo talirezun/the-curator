@@ -2550,7 +2550,7 @@ console.log('\n=== 16. RE-CONFIRM: a present-but-inert WRITABILITY guard IS caug
   eq(r1.code, 200, 'pick-path: a chosen folder answers 200');
   assert(r1.body && r1.body.ok === true && r1.body.path === '/Users/someone/code/thing',
     'pick-path: ...and carries the path the dialog returned (' + JSON.stringify(r1.body) + ')');
-  assert(typeof promptSeen === 'string' && /documents/i.test(promptSeen),
+  assert(typeof promptSeen === 'string' && /foundations/i.test(promptSeen),
     'pick-path: the prompt the hook is shown comes from the ROUTE\'s frozen table, keyed by the ' +
     'body\'s `prompt` — never the client\'s own text, because the repo arm interpolates it into a ' +
     'shell command (' + JSON.stringify(promptSeen) + ')');

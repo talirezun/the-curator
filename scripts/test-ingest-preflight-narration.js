@@ -335,7 +335,7 @@ async function failingOutline(narrate) {
     'and that exact claim is gone');
 
   const splitAt = msg.indexOf('split the source');
-  const retryAt = msg.indexOf('try Ingest');
+  const retryAt = msg.indexOf('try adding the source');
   const providerAt = msg.indexOf('different AI provider');
   ok(splitAt > -1 && retryAt > -1 && providerAt > -1, 'all three remedies survive');
   ok(splitAt < retryAt && retryAt < providerAt,

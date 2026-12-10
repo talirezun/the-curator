@@ -157,7 +157,7 @@ for (const st of ['local', 'cloudflare-r2']) {
     const m = String(err.message);
     // The message is the whole point of this fix: a bare validation error
     // sends the contributor hunting for a fault on their own machine.
-    assert(/ask your cohort admin/i.test(m),
+    assert(/ask the Shared Brain’s admin/i.test(m),
       `"${st}" refusal tells the member to ask their admin`);
     assert(/github/i.test(m),
       `"${st}" refusal explains that only GitHub-backed brains can issue invites`);

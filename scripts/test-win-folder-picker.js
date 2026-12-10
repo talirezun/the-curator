@@ -78,7 +78,7 @@ section('§1  The dialog process: absolute powershell.exe, -STA, argv, no shell'
   const savedRoot = process.env.SystemRoot;
   delete process.env.SystemRoot;
   const ex = fakeExecFile({ stdout: 'CANCEL' });
-  await wfd.pickFolderWin32({ prompt: 'Select your knowledge folder:' }, { execFile: ex });
+  await wfd.pickFolderWin32({ prompt: 'Select your Knowledge Base folder:' }, { execFile: ex });
   if (savedRoot !== undefined) process.env.SystemRoot = savedRoot;
   const c = ex.calls[0] || {};
   eq(ex.calls.length, 1, 'one process per dialog');
@@ -92,9 +92,9 @@ section('§1  The dialog process: absolute powershell.exe, -STA, argv, no shell'
   ok(!c.opts || !c.opts.shell, 'no shell: execFile with an argv array');
   eq([c.opts && c.opts.windowsHide, c.opts && c.opts.timeout], [true, 10 * 60 * 1000],
     'hidden console, and a ten-minute timeout');
-  eq(c.opts && c.opts.env && c.opts.env[wfd.WIN_PICK_PROMPT_ENV], 'Select your knowledge folder:',
+  eq(c.opts && c.opts.env && c.opts.env[wfd.WIN_PICK_PROMPT_ENV], 'Select your Knowledge Base folder:',
     'the dialog\'s description travels as an ENVIRONMENT VARIABLE');
-  ok(!decoded.includes('Select your knowledge folder') && !(c.args || []).join(' ').includes('Select your'),
+  ok(!decoded.includes('Select your Knowledge Base folder') && !(c.args || []).join(' ').includes('Select your'),
     '…and never as code: the prompt text is in neither the script nor the argv');
   const S = wfd.WIN_FOLDER_DIALOG_SCRIPT;
   ok(/FolderBrowserDialog/.test(S) && /\$owner\.TopMost = \$true/.test(S) && /ShowDialog\(\$owner\)/.test(S),
@@ -178,7 +178,7 @@ async function pick(handler, platform, win, extra = {}, body = {}) {
   const a = await pick(configRoute.pickFolderHandler, 'win32', { kind: 'picked', path: P + '  ' });
   eq([a.res.statusCode, a.res.body, a.log.set, a.log.exec], [200, { ok: true, path: P }, [P], 0],
     'pick-folder win32: a chosen folder is applied and reported — the same {ok, path} shape as macOS');
-  eq(a.log.win[0] && a.log.win[0].prompt, 'Select your knowledge folder:', 'pick-folder win32: the server\'s own prompt');
+  eq(a.log.win[0] && a.log.win[0].prompt, 'Select your Knowledge Base folder:', 'pick-folder win32: the server\'s own prompt');
   const c = await pick(configRoute.pickFolderHandler, 'win32', { kind: 'cancelled' });
   eq([c.res.statusCode, c.res.body, c.log.set.length], [200, { cancelled: true }, 0], 'pick-folder win32: cancel → {cancelled:true}, nothing applied');
   const t = await pick(configRoute.pickFolderHandler, 'win32', { kind: 'cancelled', timedOut: true });

@@ -196,7 +196,7 @@ section('§5  The default scope — no scope + a harness → that tool\'s own sc
   const r3 = await tools.saveWorkingStateHandler({ domain: 'acme', project: 'conduit', scope: 'main', headline: 'mcp explicit', now_state: 'k', harness: 'Antigravity' }, STORAGE);
   ok(r3.scope === 'main' && r3.scope_chosen_by === 'given' && !/No scope/.test(r3.report), '...and says nothing extra for an explicit scope');
   const desc = tools.saveWorkingStateDefinition.inputSchema.properties.scope.description;
-  ok(/your agent harness's own scope/.test(desc) && !/Default 'main'/.test(desc), 'the scope argument\'s description states the new default');
+  ok(/your agent harness's scope/.test(desc) && !/Default 'main'/.test(desc), 'the scope argument\'s description states the new default');
   ok(Buffer.byteLength(JSON.stringify(tools.saveWorkingStateDefinition), 'utf8') <= 3200,
     'save_working_state stays under the 3,200-byte tool ceiling');
 

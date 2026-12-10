@@ -642,7 +642,7 @@ section('§15 per-tool status, parts and evidence; custom tools (v3.78.0)');
   const cc = r.tools.find((t) => t.id === 'claude-code');
   ok(cc.status === 'ready', 'Claude Code: saved here under its own scope, bridge proven, block current → ready', cc);
   ok(['mcp', 'skills', 'block', 'hooks'].every((k) => cc.parts[k] && typeof cc.parts[k].state === 'string' && typeof cc.parts[k].word === 'string'), 'four parts, each {state, word}', cc.parts);
-  ok(Array.isArray(cc.evidence) && ['Saved', 'MCP server', 'Skills', 'Instruction block', 'Hooks'].every((h) => cc.evidence.some((e) => e.heading === h && e.lines.length)), 'evidence: a heading per part, each with lines', cc.evidence.map((e) => e.heading));
+  ok(Array.isArray(cc.evidence) && ['Saved', 'MCP bridge', 'Skills', 'Instruction block', 'Hooks'].every((h) => cc.evidence.some((e) => e.heading === h && e.lines.length)), 'evidence: a heading per part, each with lines', cc.evidence.map((e) => e.heading));
   ok(cc.evidence.find((e) => e.heading === 'Instruction block').reveal === path.join(REPO, 'CLAUDE.md'), 'the block evidence reveals the instruction file');
   const zed = r.tools.find((t) => t.id === 'zed');
   ok(zed.status !== 'ready', 'a tool whose only save is from another computer is never ready', zed.status);

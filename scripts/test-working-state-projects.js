@@ -647,7 +647,7 @@ section('9. create / rename / delete, and every refusal they owe');
   const c = await createProject('admindom', 'alpha');
   assert(c.ok === true && c.briefSeeded === true, 'createProject with no brief seeds a template');
   const seeded = readFileSync(statePath('admindom', 'alpha', BRIEF_FILENAME), 'utf8');
-  assert(seeded.includes('## Brief') && seeded.includes('_'),
+  assert(seeded.includes('## Standing brief') && seeded.includes('_'),
     'the template is headings and prompts, never invented claims about the project',
     seeded.slice(0, 120));
   assert(briefTemplate('zz').includes('## Firm decisions'), 'briefTemplate is the source of that shape');

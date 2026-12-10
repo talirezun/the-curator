@@ -54,7 +54,7 @@ function fakeExec(answers) {
 const finder = (have) => (n) => (have.includes(n) ? '/usr/bin/' + n : null);
 const run = (answers, have, extra = {}) => {
   const ex = fakeExec(answers);
-  return lfd.pickFolderLinux({ prompt: 'Select your knowledge folder:' },
+  return lfd.pickFolderLinux({ prompt: 'Select your Knowledge Base folder:' },
     { execFile: ex, env: ENV, findOnPath: finder(have), home: '/home/ana', ...extra })
     .then((r) => ({ r, ex }));
 };
@@ -67,7 +67,7 @@ section('§1  zenity, kdialog, yad: argv, order, results');
   eq(a.r, { kind: 'picked', path: ZP }, 'zenity found and picked: the non-ASCII path survives, trailing newline trimmed');
   eq(a.ex.calls.length, 1, 'only zenity ran');
   eq([a.ex.calls[0].file, a.ex.calls[0].args],
-    ['/usr/bin/zenity', ['--file-selection', '--directory', '--title=Select your knowledge folder:']],
+    ['/usr/bin/zenity', ['--file-selection', '--directory', '--title=Select your Knowledge Base folder:']],
     'zenity: absolute path, argv array');
   ok(!a.ex.calls[0].opts.shell, 'no shell');
   eq([a.ex.calls[0].opts.timeout, a.ex.calls[0].opts.killSignal, a.ex.calls[0].opts.encoding],
@@ -79,11 +79,11 @@ section('§1  zenity, kdialog, yad: argv, order, results');
 
   const k = await run({ kdialog: { stdout: '/home/ana/kb\n' } }, ['kdialog', 'yad']);
   eq(k.r, { kind: 'picked', path: '/home/ana/kb' }, 'zenity absent, kdialog picked');
-  eq(k.ex.calls[0].args, ['--getexistingdirectory', '/home/ana', '--title', 'Select your knowledge folder:'],
+  eq(k.ex.calls[0].args, ['--getexistingdirectory', '/home/ana', '--title', 'Select your Knowledge Base folder:'],
     'kdialog argv: --getexistingdirectory <home> --title <prompt>');
 
   const y = await run({ yad: { stdout: '/srv/kb\n' } }, ['yad']);
-  eq([y.r, y.ex.calls[0].args], [{ kind: 'picked', path: '/srv/kb' }, ['--file-selection', '--directory', '--title=Select your knowledge folder:']],
+  eq([y.r, y.ex.calls[0].args], [{ kind: 'picked', path: '/srv/kb' }, ['--file-selection', '--directory', '--title=Select your Knowledge Base folder:']],
     'only yad present: yad picked, its argv');
 
   const sk = await run({ zenity: { err: exit('ENOENT') }, kdialog: { stdout: '/k\n' } }, ['zenity', 'kdialog']);
@@ -153,7 +153,7 @@ async function pick(handler, platform, lin, extra = {}, body = {}) {
   const P = '/home/Ana Žagar/my wiki';
   const a = await pick(configRoute.pickFolderHandler, 'linux', { kind: 'picked', path: P + '\n' });
   eq([a.res.statusCode, a.res.body, a.log.set, a.log.exec], [200, { ok: true, path: P }, [P], 0], 'pick-folder linux: applied through accept(); osascript never runs');
-  eq(a.log.lin[0].prompt, 'Select your knowledge folder:', 'pick-folder linux: the server\'s own prompt');
+  eq(a.log.lin[0].prompt, 'Select your Knowledge Base folder:', 'pick-folder linux: the server\'s own prompt');
   const gone = await pick(configRoute.pickFolderHandler, 'linux', { kind: 'picked', path: P }, { existsSync: () => false });
   eq([gone.res.statusCode, gone.log.set.length], [400, 0], 'pick-folder linux: a missing folder → 400, nothing applied');
   const busy = await pick(configRoute.pickFolderHandler, 'linux', { kind: 'picked', path: P }, { hasActiveWrites: () => true });

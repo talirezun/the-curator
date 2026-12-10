@@ -378,7 +378,7 @@ console.log('\n§v3.74.0 — model / harness / scope rules agree between the ski
   ok(/newest save in that scope was made by a \*\*different agent harness\*\*/.test(continuityText)
     && /Reading that scope is always fine/.test(continuityText),
   'the skill carries the save-under-your-own-scope rule, and says reading is always fine');
-  ok(/another agent harness made the newest save there.*scope named for your tool/i.test(props.scope?.description || ''),
+  ok(/another agent harness saved last there.*scope named for yours/i.test(props.scope?.description || ''),
     'save_working_state\'s `scope` carries the same rule', props.scope?.description);
   ok(!/Do not try to detect this yourself/.test(continuityText),
     'the retired "do not try to detect this yourself" sentence, which the new rule contradicts, is gone');

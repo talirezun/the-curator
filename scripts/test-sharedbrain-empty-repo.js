@@ -76,7 +76,7 @@ console.log('\n1. D2 — Pull on an empty repository is "nothing to pull yet"\n'
   ok(r.ok === true, 'the Pull succeeds', r);
   ok(r.created === 0 && r.updated === 0, 'and pulls nothing');
   ok(!JSON.stringify(r).includes('409') && !JSON.stringify(r).includes('listPages failed'), 'no raw GitHub error reaches the answer', r);
-  ok(progress.some((p) => /nothing to pull/i.test(p)), 'the progress says there is nothing to pull', progress);
+  ok(progress.some((p) => /nothing to get/i.test(p)), 'the progress says there is nothing to pull', progress);
   ok(patches.some((p) => p.id === c.id && typeof p.patch.last_pull_at === 'string'), 'the pull is recorded as done');
   ok(seen.some((s) => s.includes('/repos/acme/empty/git/trees/main')), 'the fake GitHub was asked for the tree (the seam is live)');
   ok(existsSync(path.join(TMP_DOMAINS, `shared-${c.shared_brain_slug}`)), 'the mirror domain exists, empty, ready for the first synthesis');

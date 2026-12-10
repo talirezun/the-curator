@@ -423,7 +423,7 @@ census('unreadable', STORES.unreadable);
     && pulsePage.details.some((g) => g.label && /saves/.test(g.label)),
     'the pulse page: the pulse\'s own facts (label null) and each tool\'s, under that tool\'s label');
   const project = rich.payload.pages[root.rows.find((r) => r.kind === 'drill' && /^alpha · /.test(r.label)).drill];
-  ok(project.details.length === 1 && project.details[0].label === null && project.details[0].lines.includes('machine: laptop-a1b2c3'),
+  ok(project.details.length === 1 && project.details[0].label === null && project.details[0].lines.includes('computer: laptop-a1b2c3'),
     'a project page: the row\'s own facts as its Details');
   ok(project.rows.some((r) => r.kind === 'drill') && JSON.stringify(project.rows.filter((r) => r.kind === 'action' && !/streams-more$/.test(r.id)).map((r) => r.id.split(':')[1])) === '["open","resume","handoff","reveal"]',
     '…its four actions, and Other scopes as drills one level deeper');

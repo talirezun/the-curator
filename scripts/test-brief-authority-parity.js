@@ -231,7 +231,7 @@ for (const c of CASES) {
         // v3.76.0: the hook's rendering adds ONE line — whose work-stream it
         // opened and where THIS tool's saves go (saveTargetLine). Apart from
         // that line it is the `context` output byte for byte.
-        const SAVE_LINE = /^_(?:Opened |No work-stream has been opened\. |Scope ')[^\n]*saves go to[^\n]*_\n\n/m;
+        const SAVE_LINE = /^_(?:Opened |No scope has been opened\. |Scope ')[^\n]*saves go to[^\n]*_\n\n/m;
         ok(text !== null && SAVE_LINE.test(text) && text.match(SAVE_LINE)[0].includes(`${HARNESS_HOOKS[h].label}'s saves go to`),
           `${h} ${how}: carries the one save-scope line, naming ${HARNESS_HOOKS[h].label}`);
         eq(text === null ? null : text.replace(SAVE_LINE, '').replace(/\s+$/, ''), md, `${h} ${how}: envelope text === \`context\` output, apart from that line`);

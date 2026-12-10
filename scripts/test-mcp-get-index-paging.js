@@ -314,7 +314,7 @@ try {
     ok(JSON.stringify(byKey['concept:x']) === JSON.stringify({ slug: 'x', type: 'concept', title: 'Concept x' }), 'a page without frontmatter dates OMITS them', JSON.stringify(byKey['concept:x']));
     ok(byKey['entity:only-on-disk'].title === 'Front Title', 'title: frontmatter title wins');
     ok(byKey['entity:no-heading'].title === 'no-heading', 'title: falls back to the slug with no H1');
-    ok(/INGESTED|ingested/.test(r.note) && /not when it was written/.test(r.note), 'the note says created/date are ingest dates');
+    ok(/ADDED|added/.test(r.note) && /not when it was written/.test(r.note), 'the note says created/date are ingest dates');
     const s = await call({ domain: 'coll', view: 'pages', type: 'summary' });
     ok(s.pages.length === 3 && s.pages.every((p) => p.type === 'summary'), 'type:"summary" lists the three summaries only');
     const big = await call({ domain: 'sect', view: 'pages', type: 'summary' });
@@ -395,7 +395,7 @@ try {
     const n2 = await call({ domain: 'coll', view: 'pages' });
     ok(n2.pages.find((p) => p.slug === 'new-one').title === 'Renamed title', 'an edited title is seen after invalidateGraph');
     ok(getIndexDefinition.inputSchema.required.length === 1 && getIndexDefinition.inputSchema.required[0] === 'domain', 'only domain is required');
-    ok(/INGESTED/.test(getIndexDefinition.description) && /continuation/.test(getIndexDefinition.description) && /view: "pages"/.test(getIndexDefinition.description),
+    ok(/ADDED/.test(getIndexDefinition.description) && /continuation/.test(getIndexDefinition.description) && /view: "pages"/.test(getIndexDefinition.description),
       'the description names ingest dates, continuation and view: "pages"');
     ok(!/<[a-z_-]+>/i.test(getIndexDefinition.description), 'no <placeholder> in the description');
   }
