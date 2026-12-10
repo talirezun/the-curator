@@ -465,6 +465,7 @@ const OFFLINE = [
   // ── v4.12.0 package C (Projects + Home) — appended by builder C ──
   'test-in-use-count.js', // C-3: ONE count — needsItems / setUpLaterItems are exact complements over the 17 real payloads; used · saved · added · an `other` session named by its save all count; Home, the rail, the sidebar and the needs home agree; a not-in-use problem is still said; no verdict counts as before.
   'test-sessions-view.js', // C-5/C-6: Recent sessions uncapped (8 + 'N more this week'), buckets from the route or the index ('at least' when capped), the headline is the title (scope only in Pro / the drawer), Move to trash only in a session's own drawer, Past sessions grouped by age and searchable.
+  'test-agents-brain-backend.js', // v4.14.1 audit M2/M5/M6/m1/m7: seen = delivered only, the background needs summary, in use per project, physical computers in Every save, reserved scope names and the cut-brief report.
   'test-presence-view.js', // C-4/C-13 over the CONTRACT's fixtures (scripts/fixtures/presence-v412): 'in use now' only from inUseNow (Home and the grid; the neutral mark), another computer only what its saves prove + the honesty line, the chat app on Home with its own word and never in the grid, used/saved never swapped, another computer's name escaped everywhere, friendly names from /api/computers.
   // ── end package C ──
   // ── Constellation package A (the map beside Ask: graph, layout, cache, job, routes, read frame) ──

@@ -1729,7 +1729,7 @@ const RESERVED_PROJECT_NAMES = new Set([
 /** A scope of this name would put `<machine>/current.md` INSIDE the
  *  foundations folder. Refused at save; a pre-existing directory of that name
  *  stays readable, because refusing a read would hide state that is on disk. */
-const RESERVED_SCOPE_NAMES = new Set([FOUNDATIONS_DIRNAME]);
+const RESERVED_SCOPE_NAMES = new Set([FOUNDATIONS_DIRNAME, 'project.md', 'project.json']);
 
 /**
  * The path prefix for (domain, project), relative to the domain's state root.
@@ -2765,9 +2765,11 @@ async function writeBriefDoc(domain, project, body, {
   const provenance = renderBriefProvenance(authoredBy, savedAt);
   const budget = MAX_BRIEF_BYTES - (provenance ? Buffer.byteLength(provenance, 'utf8') + 2 : 0) - 8;
   let text = body;
+  let sentBytes = null;
   if (Buffer.byteLength(text, 'utf8') > budget) {
     const before = Buffer.byteLength(text, 'utf8');
     text = sliceToBytes(text, budget - 60) + '\n\n_(truncated at the brief size budget)_\n';
+    sentBytes = before;
     notes.push(`brief: truncated to the ${Math.round(MAX_BRIEF_BYTES / 1024)} KB brief size budget (was ${before} bytes)`);
   }
   const doc = provenance ? `${provenance}\n\n${text.replace(/\s+$/, '')}\n` : text;
@@ -2827,6 +2829,8 @@ async function writeBriefDoc(domain, project, body, {
     path: `${STATE_DIRNAME}/${prefix}${BRIEF_FILENAME}`,
     bytes: Buffer.byteLength(doc, 'utf8'),
     truncated: notes.some((n) => /^brief: truncated/.test(n)),
+    // The size of the text the caller sent, only when it was cut (m7).
+    ...(sentBytes !== null ? { sentBytes } : {}),
     authoredBy: parseBriefProvenance(doc),
     notes: finaliseNotes(notes),
   };
@@ -3591,9 +3595,13 @@ export async function saveWorkingState(project, input = {}) {
     return { ok: false, reason: 'invalid-scope', message: `"${input.scope}" is not a usable scope name.` };
   }
   if (RESERVED_SCOPE_NAMES.has(scope)) {
+    const isFile = scope === BRIEF_FILENAME || scope === PROJECT_META_FILENAME;
     return {
       ok: false, reason: 'reserved-scope',
-      message: `"${scope}" is reserved: it is the name of the folder that holds this project's canonical `
+      message: isFile
+        ? `"${scope}" is reserved: it is the name of a file in this project's folder (its brief or its settings), `
+          + 'so a work-stream of that name cannot be created. Choose another scope name.'
+        : `"${scope}" is reserved: it is the name of the folder that holds this project's canonical `
         + 'documents (tier 0), and a work-stream of that name would write its handoff inside it. '
         + 'Choose another scope name.',
     };
@@ -9990,7 +9998,14 @@ export async function getProjectContext(domain, project, opts = {}) {
   const unreadable = [];
   let usedBytes = 0, requestedBytes = 0, truncated = false;
   const seen = {};
-  for (const row of indexRows) if (!row.fileMissing) seen[row.slug] = row.sha256;
+  // `seen` holds only what was DELIVERED (whole), plus entries the caller
+  // already had and that have not changed. A listed-but-omitted document is
+  // never marked read: the next session must still get its text.
+  if (seenHashes) {
+    for (const row of indexRows) {
+      if (!row.fileMissing && seenHashes[row.slug] === row.sha256) seen[row.slug] = row.sha256;
+    }
+  }
   for (const slug of requestedSlugs) {
     const r = await readStoredDocument(domain, view.paths.dirRel, bySlug.get(slug));
     if (!r.ok) { requestedRefused.push({ slug, reason: r.reason || 'unreadable' }); continue; }
@@ -10008,8 +10023,6 @@ export async function getProjectContext(domain, project, opts = {}) {
     if (row.fileMissing) { unreadable.push(row.slug); continue; }
     const r = await readStoredDocument(domain, view.paths.dirRel, bySlug.get(row.slug));
     if (!r.ok) { unreadable.push(row.slug); continue; }
-    // The hash the caller is handed is the hash of what it was handed.
-    seen[row.slug] = r.sha256;
     let text = r.text;
     let size = Buffer.byteLength(text, 'utf8');
     let cut = r.truncated;
@@ -10023,6 +10036,8 @@ export async function getProjectContext(domain, project, opts = {}) {
       truncated = true;
     }
     usedBytes += size;
+    // A document cut at the budget was not read whole, so it is not marked.
+    if (!cut) seen[row.slug] = r.sha256;
     documents.push({
       slug: r.slug, role: r.role, title: r.title, text, sha256: r.sha256, bytes: r.bytes,
       truncated: cut, shaMismatch: r.shaMismatch, source: r.source, commit: r.commit,

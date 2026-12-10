@@ -613,7 +613,8 @@ section('8. getProjectContext — the bootstrap, the budget, the delta, the size
     && /cut at the reading budget/.test(c3.foundations.documents[0].text) && c3.foundations.budget.truncated === true,
     'when the FIRST document alone exceeds the budget it is CUT and says so', JSON.stringify(c3.foundations.budget));
   assert(Buffer.byteLength(c3.foundations.documents[0].text) <= 1024 + 64, '…to roughly the budget');
-  assert(Object.keys(c3.seen).length === 5, '`seen` still covers every document — omission does not hide the index');
+  // v4.14.1 (audit M2): RETIRED "seen covers every document" — `seen` is what was DELIVERED whole; the one document here was cut, so nothing was read.
+  assert(Object.keys(c3.seen).length === 0, '`seen` holds no document that was only listed, omitted or cut');
   const c4 = await getProjectContext('fctx', 'fctx', { maxBytes: 10 * 1024 * 1024 });
   assert(c4.foundations.budget.maxBytes === CONTEXT_MAX_BYTES_CAP, 'maxBytes is clamped to the cap');
   // 8d. Later session: the handoff's own hashes are the default `seenHashes`.

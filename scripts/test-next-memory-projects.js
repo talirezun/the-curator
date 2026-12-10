@@ -519,6 +519,7 @@ const EXPECTED = [
   // alias matches — so this row's position is CORRECTNESS: registered after
   // the alias it would never be reached, and a repository scan would answer
   // as a 404 about a domain called `repo-scan`.
+  ['get', '/projects/needs-summary'],   // v4.14.1 (M5): two segments, registered before /:domain/projects
   ['get', '/repo-scan'],
   ['get', '/:domain/projects'],
   ['post', '/:domain/projects'],
@@ -2715,7 +2716,7 @@ const REPO = join(TMP, 'repo');
     const twoGet = ROUTES.filter((r) => r.method === 'get'
       && r.path.split('/').filter(Boolean).length === 2).map((r) => r.path);
     eq('...while the colliding literal is a TWO-segment pattern',
-      JSON.stringify(twoGet), JSON.stringify(['/:domain/projects', '/:domain/:project']));
+      JSON.stringify(twoGet), JSON.stringify(['/projects/needs-summary', '/:domain/projects', '/:domain/:project']));
     // ...and PATCH/DELETE on /:domain/projects/:project shadow nothing: they
     // are alone on their (method, segment-count) pair.
     for (const m of ['patch', 'delete']) {
