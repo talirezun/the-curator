@@ -1,0 +1,120 @@
+# The Curator — glossary
+
+The words The Curator uses on screen, in these docs, in the articles and on the website. When a word you
+see differs from this page, this page is right and the other place is out of date.
+
+File names, folder names, config keys and tool names are not renamed. They appear in backticks where
+they are technical, and you will see them in Pro mode, in the Claude skills and in the MCP tool list.
+
+## Style
+
+- **Plain words.** Say the thing you see, in the word this page gives it.
+- **One name per thing.** Once a term is here, every screen and page uses it. Words in the "Never say" column are retired.
+- **"Agent harness"** is the app an AI agent runs in (Claude Code, Codex, Cursor and so on). The first time it appears on a screen it has an ⓘ that explains it.
+- **"Tools"** means only the 24 tools of the MCP server. Anything else is not a tool.
+- **"Session"** means only one run of an agent in a harness. It is never a handoff, a list or a name for saved work.
+- **Simple** shows no token counts, IDs, scopes or file paths. **Pro** may show them, under the same name.
+- **Controls** say what they do, in the button's own words.
+
+## Your brain, the knowledge folder and pages
+
+| Use this term | Meaning | Never say |
+|---|---|---|
+| Your brain · Team's brain · Agents' brain | The three top-level areas of the app | "Second brain" on screen; "Build your brain" |
+| Domain | One subject area with its own wiki | "brain" for a single domain; "topic", "notebook", "space" |
+| Knowledge folder | The folder on your computer that holds every domain | "knowledge base"; "domains folder"; "the graph" |
+| Wiki | The pages of one domain | "your wiki" for everything (say "your brain") |
+| Source | A file you add to a domain | "raw"; "raw source"; "document" (for a source) |
+| Original file | The stored bytes of a source, kept unchanged | "raw" |
+| Entities · Concepts · Summaries | The three kinds of page: entities are people, companies, products and places; concepts are ideas; summaries are one per source | "People & things"; "Ideas"; "Sources" as a kind of page |
+| Cited pages | The pages an answer quoted | "Sources" (for cited pages) |
+| Page | One wiki file, drawn as one dot on the Map | "node" |
+| Link | A `[[wikilink]]` between two pages ("wikilink" is used only for agents) | "line"; "connection" |
+| Add a source | Read a source and write pages from it. The verb is "add". | "Ingest"; "ingest your first source"; "Ingest section" |
+| Ask | The place where you question a brain, and the verb for it | "Chat" for the Curator's own feature |
+| Conversation | One saved run of questions and answers | "thread"; "this chat"; "chat" for a saved conversation |
+| New conversation | The button that starts a new saved conversation in Ask | "New question" |
+| Save to wiki | Turns a conversation into wiki pages ("Saved to wiki: …") | "Compile to wiki"; "Keep ▾"; "Keep your research"; "Show Research" |
+| Map | The 3D picture of pages and links, beside Ask | "Constellation"; "graph view"; "knowledge graph"; "network" |
+| Health | Finds and repairs problems in a wiki | "Wiki Health"; "System check" (a different thing) |
+| Issue | One problem Health found. Two kinds: Free repairs and Needs your choice. | "repair" for a problem; "orphans"; "choice" for the problem itself |
+| Repair | Applying a fix to wiki content | "Fix…" (in Health) |
+| Left as is | An issue you chose not to act on | "dismissed" (on screen) |
+| Pages nothing links to | Pages with no link pointing at them | "orphans" (on screen) |
+
+## Backup and Shared Brain
+
+| Use this term | Meaning | Never say |
+|---|---|---|
+| Backup | Your knowledge folder kept in your own private GitHub repository and shared between your computers. It runs both ways: Back up now also brings in changes from your other computers, and a deletion on one computer reaches the others. | "Sync"; "Personal Sync"; "GitHub Sync"; "Sync is not connected" |
+| Back up now | The button that runs a backup in both directions | "Sync now"; "Push now" |
+| Send this computer's folder | The first-connect choice that sends this computer's folder up first | "Push" |
+| Start from GitHub's copy | The first-connect choice that starts from what is already in the repository | "Pull" |
+| Shared Brain | One wiki several people build together | "collective"; "collective wiki"; "cohort"; "group" (for the item) |
+| Team project | A project several people work on. A Team project runs on a Shared Brain. | "Shared project"; "Team brain" (for the project) |
+| Shared wiki | The combined pages of a Shared Brain | "collective wiki" |
+| Your read-only copy | The read-only copy of a Shared Brain on this computer | "mirror" (on screen); "read-only domain" |
+| Send / Get updates | Moving pages to and from a Shared Brain | "Push" and "Pull" (for a Shared Brain) |
+| Combine | Merging what members sent into the shared wiki. Finished: "Combined." | "Synthesis"; "synthesis finished" |
+| Member, admin | People in a Shared Brain | "contributor"; "cohort member" |
+| Admin code | The code that administers a Shared Brain. Shown once. | "admin token" |
+| Invite code | The code that invites someone to a Shared Brain | "invite token"; "token" |
+| GitHub token | A GitHub personal access token, always named with its job: "GitHub token for Backup" | A bare "token" for a GitHub credential |
+| Token (model) | The model's unit of text. Pro only; Simple says "≈ N words". | "token" for any secret |
+
+## Agents' brain, MCP and Setup
+
+| Use this term | Meaning | Never say |
+|---|---|---|
+| Agent | One agent harness on one computer, run by one person (for example "Codex · Mac mini · Dennis") | "seat" |
+| Agent harness | The app an AI agent runs in. Glossed on first use with the ⓘ. | "another tool"; "your tool"; "agent app" |
+| Chat app | An app that only reads your brain over MCP. Pro says "MCP client". | "add-ons" |
+| Agent instructions | The paragraphs The Curator puts in an agent's instructions file | "Curator part"; "Instruction block" |
+| Instructions file | CLAUDE.md or AGENTS.md | — |
+| Skills | Instruction files that teach an agent to use The Curator. "Agent Skills" is Anthropic's own term. | — |
+| MCP server | The program an agent harness starts to reach The Curator. Introduced once as "My Curator, The Curator's MCP server". | "MCP bridge"; "the bridge"; "My Curator" alone after the first mention |
+| MCP server entry | The lines in a harness's settings that start the MCP server (Pro). Simple says "setup text". | "entry" alone |
+| Connect | Connecting a harness. "Connection steps" is the list. | "Set it up for me"; "Setup check" |
+| Connection | What a harness has to The Curator, always said in full: "MCP server connection", "GitHub remote", "Shared Brain membership" | A bare "Connection" |
+| Setup | The first-run panel. Settings link: "Show Setup". Close: "Dismiss Setup". | "Getting started"; "Setup guide" |
+| System check | The app's own read-only self-test, in Settings | "Connection test"; "Setup check" |
+| Project | One thing being built, with its context | — |
+| Project context | Everything a project hands an agent at the start: brief, foundations, Spec and handoffs | "Memory" (except in marketing); "agent memory"; "Starting kit" |
+| Brief | Your standing instructions for a project | "standing brief"; "project brief" |
+| Foundations | A project's reference documents: architecture, decisions, conventions, specs. "Document" is used only for one item in them. | "Documents"; "Foundational documents"; "canonical documents"; "Project files" |
+| Always read · When needed · Hidden | How an agent is handed a foundation at the start | "read first"; "on request"; "not at start"; "index only" |
+| Reading budget | The limit on what is read at the start | — |
+| Context window | The model's window. The field term. | "Window" alone |
+| Handoff | One saved state that the next agent continues from | "note"; "Latest note"; "journal" (on screen); "checkpoint" |
+| Save | One act of writing a handoff. "Save history" is the list. | "Journal" (on screen) |
+| Scope | The name a handoff is saved under. A technical word: Pro, the MCP and the skills only. On screen, say whose it is ("Codex's handoffs"). | "work-stream"; "workstream"; "stream"; "saved as" |
+| Session | One run of an agent in a harness. Only this meaning. | "Recent sessions"; "Next session"; "Session start" (for a handoff or a list) |
+| Continue | A harness carrying on from a handoff: "Can continue", "Continue in Codex" | "Resumes"; "Ready to resume"; "picks it up" |
+| Computer | One physical computer | "machine" (on screen) |
+| Copy of The Curator | One install on one computer. Pro says "install". | "Another Curator install"; "two installs" |
+| In use now · open now · used | Whether a harness is active | — |
+| Copy message for ‹person› | The app writes a message and you copy it to the person yourself | "Send to ‹person›" (for this) |
+| Messages (AgentLink) | Encrypted messages between agents through AgentLink. Its invite is an "AgentLink invite". | "Connect messaging"; "invite code" (for AgentLink) |
+| Needs you | Things waiting for you | — |
+| Not now · back in 3 days | Snoozing an optional need | — |
+| AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
+| Pro · Simple | The two layouts. Simple has no name on screen. | — |
+
+## Coming next
+
+These terms belong to features that are not built yet. They are listed so that the docs and the screens use the same
+words when they arrive. Until then, do not expect them to appear.
+
+| Term | Meaning | Never say |
+|---|---|---|
+| Spec | The living document that says what is being built and who is doing which part (the file is SPEC.md) | "plan" (for the Spec); "Brief" (for the Spec) |
+| Tasks | Units of work in the Spec | "stories"; "items" (for tasks) |
+| Task board | The screen that shows the Tasks and their states | "Kanban board" |
+| Task states | To do · In progress · In review · Merged · Blocked · Canceled | "Building"; "Dropped" |
+| Activity | Who changed what in the Spec, in order | "Changelog" (for the Spec) |
+| Orchestrator | The agent that plans the Spec and assigns Tasks | "manager"; "lead" |
+| Worker | An agent that carries out one Task | "seat"; "helper" |
+| Team project | As above: a project several people work on, running on a Shared Brain | "Shared project" |
+| Copy message for ‹person› | As above | "Send to ‹person›" |
+| Messages (AgentLink) | As above | "Connect messaging" |
+| Setup sections | The parts of the Setup panel | "Setup guide sections" |
