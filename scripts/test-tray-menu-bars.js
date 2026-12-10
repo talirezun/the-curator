@@ -306,7 +306,7 @@ section('§7 stale documents survive as a NOTICE — only when true');
   const n = withStale.notices.filter((x) => x.kind === 'docs-stale');
   eq(n.map((x) => x.text), ['curator · 2 docs stale · 1 not checked'],
     'an ACTIVE project with stale or unchecked documents gets one notice, the two facts in their own words (v3.76.0 F6)');
-  ok(/2 curator-owned documents differ from their sources/.test(n[0].full) && /1 could not be checked/.test(n[0].full),
+  ok(/2 curator-owned foundations differ from their sources/.test(n[0].full) && /1 could not be checked/.test(n[0].full),
     '… and its tooltip says what each clause means');
   ok(!n.some((x) => x.project === 'alpha'), 'an IDLE project\'s stale documents are not a notice — it is not being worked on');
   const clean = build(summary({ scopes: [scope('projects', 'curator', 10, { foundations: stale(0, 0) })] }));

@@ -754,7 +754,7 @@ section('§8 the tools clause: ONE tool is NAMED, many are counted, none is sile
   eq(strip.pulseLabel({ ...base, harnessCount: 1, byHarness: { x: lane('A tool with a very long name', base.events) } }),
     'Save pulse · 7 days · ' + base.events + ' saves · 1 tool',
     `a name longer than ${strip.PULSE_TOOL_NAME_CHARS} characters falls back to "1 tool" — the clause stays bounded`);
-  ok(/One agent harness wrote inside this window: Claude Code\./.test(strip.pulseToolTip(one)),
+  ok(/One agent tool wrote inside this window: Claude Code\./.test(strip.pulseToolTip(one)),
     'the tooltip says the same thing in a sentence');
   // THE MAINTAINER'S REAL PULSE read `4 tools` for claude-code / Claude Code /
   // Claude Code (desktop) / antigravity — two tools spelled four ways. The
@@ -793,7 +793,7 @@ section('§9 Saves by tool — one lane per harness, read defensively');
     'a lane renders through the SAME renderer at the SAME width as the pulse row');
   eq(strip.harnessPulseLabel(cc, p), 'Claude Code · 12 saves', 'a counted lane: "Claude Code · 12 saves"');
   eq(strip.harnessPulseLabel(lanes[3], p), 'Antigravity · none · last 20 Aug', 'a silent lane: "none · last 20 Aug"');
-  const floor = { ...p, byHarnessFloor: true, byHarnessNote: 'At least these counts: 2 save historys were read only from the newest 16 KB.' };
+  const floor = { ...p, byHarnessFloor: true, byHarnessNote: 'At least these counts: 2 journals were read only from the newest 16 KB.' };
   eq(strip.harnessPulseLabel(cc, floor), 'Claude Code · at least 12 saves', 'a FLOOR says "at least" …');
   eq(strip.harnessPulseLabel(lanes[3], floor), 'Antigravity · none · last seen 20 Aug',
     '… and "last SEEN": a tail can hide a later save, so the date is when it was seen, not provably its last');

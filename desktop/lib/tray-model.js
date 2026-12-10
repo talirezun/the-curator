@@ -1478,7 +1478,7 @@ function noticeKey(r) {
  * project is never clipped; the SCOPE's tail is, so the verb and the project
  * always survive. The whole sentence, with the tools named, is the tooltip.
  */
-export const COLLISION_PREFIX = 'Two agent harnesses are writing ';
+export const COLLISION_PREFIX = 'Two tools are writing ';
 /**
  * The collision line's OWN cap, wider than a plain item's 42 on purpose.
  *

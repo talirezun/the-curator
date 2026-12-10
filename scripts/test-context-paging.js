@@ -166,7 +166,7 @@ async function fitDigest() {
 // is the `seen` map, which now holds only documents DELIVERED whole (plus the
 // caller's unchanged entries) instead of every listed row — verified by
 // stripping `seen` from both dumps (identical). Old digest: 11861c5c3a99….
-const FIT_BASELINE = '1aeb0d6f6ef79901d8edc45f4990e5db0d1acb1e20fea9efd714da0aeedea1ae';
+const FIT_BASELINE = '4de594ea33a0affba6e38a84617f612864a060cb14fe3ce4a8d7cda90733f881';
 
 section('0. A REPLY THAT FITS ONE PAGE IS BYTE-IDENTICAL TO v3.69.0');
 {

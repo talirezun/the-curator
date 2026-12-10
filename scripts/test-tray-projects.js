@@ -367,7 +367,7 @@ ok(twoInOne.model.active.rows.every((r, i, a) => i === 0 || r.ageSeconds >= a[i 
   '…strictly newest first');
 eq(twoInOne.model.active.rows[0].streams.map((s) => s.scope),
   ['session-2026-09-06-router', 'session-2026-09-05-notes'],
-  'lumina\'s OTHER scopes are not rows on the face — they are its row\'s "Other scopes", newest first');
+  'lumina\'s OTHER scopes are not rows on the face — they are its row\'s "Other handoffs", newest first');
 eq(twoInOne.model.idle, null, 'nothing is idle in that fixture, so there is no Idle row at all');
 
 eq(oneEach.model.active.rows.map((r) => r.projectName), ['lumina', 'field-notes'],
@@ -383,7 +383,7 @@ eq(oneEach.model.active.rows.map((r) => r.domain), ['workshop', 'articles'],
 eq(twoInOne.summary.scopes[0].projectLabel, 'workshop / lumina', 'CONTROL — the producer qualifies lumina with its domain');
 eq(twoInOne.model.active.rows[0].projectName, 'lumina', '…and line one does not');
 eq(twoInOne.model.active.rows[0].submenuHeader, 'lumina · session-2026-09-07-widget',
-  '…the submenu header names the scope — here without the domain, because the qualified form is 45 characters and the plain budget is 42');
+  '…the submenu header names the work-stream — here without the domain, because the qualified form is 45 characters and the plain budget is 42');
 eq(oneEach.model.active.rows[0].submenuHeader, 'workshop / lumina · main', '…and WITH it wherever it fits');
 ok(twoInOne.model.active.rows[0].toolTip.startsWith('workshop / lumina · session-2026-09-07-widget'),
   '…and so does the tooltip, first line');
@@ -402,7 +402,7 @@ ok(twoInOne.model.active.rows[0].toolTip.startsWith('workshop / lumina · sessio
 
 eq(legacyOnly.model.active.rows.length, 1, 'a legacy-only store: ONE active row — one project, one tool');
 eq(legacyOnly.model.active.rows[0].label, 'articles · Claude Code · 2 min ago', '…named for the domain, which IS the default project\'s slug');
-eq(legacyOnly.model.active.rows[0].streams.length, 5, '…and its five other scopes are its Other scopes');
+eq(legacyOnly.model.active.rows[0].streams.length, 5, '…and its five other scopes are its Other handoffs');
 ok(legacyOnly.model.rows.every((r) => r.isDefaultProject === true),
   '…every row, streams included, marked as the domain\'s own project, which decides its on-disk path');
 
@@ -433,7 +433,7 @@ eq(M.MAX_ROWS, 5, 'five active rows on the face');
     ['a/Claude Code', 'b/Antigravity', 'b/Claude Code', 'c/Claude Code', 'd/Claude Code'],
     'five rows, spent a whole project at a time: b\'s two tools are adjacent, newest first');
   eq(six.model.overflow.label, '+2 more active projects',
-    'the rest is ONE item that names its unit — projects (D8), never a bare "(46)" of (scope, computer) pairs');
+    'the rest is ONE item that names its unit — projects (D8), never a bare "(46)" of (scope, machine) pairs');
   eq(six.model.overflow.rows.map((r) => r.projectName), ['e', 'f'], '…and holds those rows, same shape');
   const t = MENU.buildTrayMenuTemplate(six.model, NOOPS);
   const ov = t.find((i) => i.id === MENU.ID_OVERFLOW);
@@ -516,7 +516,7 @@ section('§3b the shell asks for 40 and the face shows five — v3.51.0, kept');
   const flat = MENU.flattenTrayMenu(MENU.buildTrayMenuTemplate(big.model, NOOPS));
   const topLevel = flat.filter((i) => !String(i.path || '').includes(' › '));
   ok(topLevel.filter((i) => String(i.id || '').startsWith('tray-row-')).length <= M.MAX_ROWS,
-    `at most ${M.MAX_ROWS} rows on the face of the menu, from 23 scopes`);
+    `at most ${M.MAX_ROWS} rows on the face of the menu, from 23 work-streams`);
   const hiddenStreams = big.model.rows.reduce((a, r) => a + (r.streamsHidden || 0), 0);
   eq(big.model.rows.length + hiddenStreams, 23,
     `… while EVERY one of the 23 is a row somewhere in the menu (${big.model.rows.length}) or COUNTED in a row's "N more in Projects…" (${hiddenStreams}) — nothing a cap removed is unreachable`);
@@ -590,7 +590,7 @@ section('§3c "N more in Projects…" counts against the project\'s TRUE total �
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§3c one stream per scope per COMPUTER; two tools on one project are two rows');
+section('§3c one stream per work-stream per COMPUTER; two tools on one project are two rows');
 // ═══════════════════════════════════════════════════════════════════════════
 {
   // The maintainer's installed app and his repo checkout stamp ONE Mac with two
@@ -639,7 +639,7 @@ section('§3c one stream per scope per COMPUTER; two tools on one project are tw
     'ONLY the project\'s newest save may claim `latest`; the second tool\'s row is NOT latest');
   const p2 = RP.composeResumePrompt(twoTools.model.active.rows[1], { domainsDir: '/k' });
   ok(p2.includes('scope "roadmap"') && !p2.includes('"latest"'),
-    '… so its resume prompt names ITS scope — "latest" would resume the other tool\'s scope');
+    '… so its resume prompt names ITS scope — "latest" would resume the other tool\'s work-stream');
   eq(twoTools.model.active.rows.map((r) => r.modelFamily), ['opus-5.5', 'gemini-3.7-flash'], 'line two carries the model family (D2: the minor version survives)');
 }
 
@@ -656,9 +656,9 @@ section('§4 what a row says, what its submenu holds, and what the icon\'s toolt
   const t = MENU.buildTrayMenuTemplate(twoInOne.model, { ...NOOPS, onOpenScope: (x) => opened.push(x && x.route) });
   const item = t.find((i) => i.id === r.id);
   ok(item && !item.click && Array.isArray(item.submenu), 'a row is a submenu parent with no click of its own');
-  eq(item.submenu[0].label, r.submenuHeader, 'its submenu opens on the scope\'s header');
+  eq(item.submenu[0].label, r.submenuHeader, 'its submenu opens on the work-stream\'s header');
   eq(item.submenu.slice(1, 5).map((i) => i.label), MENU.ROW_ACTIONS.map(([, l]) => l), '… then the four actions, in order');
-  eq(item.submenu[6].label, 'Other scopes', '… then, because there are some, an "Other scopes" header');
+  eq(item.submenu[6].label, 'Other handoffs', '… then, because there are some, an "Other handoffs" header');
   const streams = item.submenu.slice(7);
   eq(streams.map((s) => s.label), ['router · 2 hr ago', 'notes · 1 day ago'],
     'each stream is `scope · age` — the harness is omitted because it is the row\'s own tool');
@@ -668,7 +668,7 @@ section('§4 what a row says, what its submenu holds, and what the icon\'s toolt
   item.submenu[1].click();
   eq(opened, ['workshop/lumina', 'workshop/lumina'], 'Open in The Curator on a stream or the row opens the project');
   const atlas = t.find((i) => i.id === twoInOne.model.active.rows[1].id);
-  ok(!atlas.submenu.some((i) => i.label === 'Other scopes'), 'a row with no other streams has no such header');
+  ok(!atlas.submenu.some((i) => i.label === 'Other handoffs'), 'a row with no other streams has no such header');
 }
 {
   // The icon's tooltip keeps the fast answer, worded as what it is.
@@ -719,7 +719,7 @@ eq(twoInOne.model.rows.map((r) => r.route),
   ['workshop/lumina', 'workshop/atlas', 'workshop/lumina', 'workshop/lumina'],
   '…on every row — the face, then the streams — taken from that row\'s own pair');
 eq(legacyOnly.model.rows[0].route, 'articles/articles',
-  'a legacy default project routes as `<domain>/<domain>`, because its project slug IS the domain — the route is computer-read and does not collapse');
+  'a legacy default project routes as `<domain>/<domain>`, because its project slug IS the domain — the route is machine-read and does not collapse');
 
 // THE MARKER, which is the same pair written for a HUMAN to type.
 //
@@ -791,10 +791,10 @@ section('§6 the resume prompt and the Finder path, over both layouts');
 
   // A STREAM IS NOT "latest", and the prompt must not say so.
   const second = twoInOne.model.rows.find((r) => r.scope === 'session-2026-09-06-router');
-  eq(second.latest, false, 'CONTROL — an Other scopes row is not its project\'s newest');
+  eq(second.latest, false, 'CONTROL — an Other handoffs row is not its project\'s newest');
   const p2 = RP.composeResumePrompt(second, { domainsDir: '/knowledge' });
   ok(p2.includes('scope "session-2026-09-06-router"') && !p2.includes('"latest"'),
-    'so its prompt names that scope and never `latest` — "latest" there would resume a DIFFERENT scope than the row the user clicked');
+    'so its prompt names that scope and never `latest` — "latest" there would resume a DIFFERENT work-stream than the row the user clicked');
   eq(p2.split('\n')[0], 'Continue project "lumina" (domain "workshop"), scope "session-2026-09-06-router".',
     '…and its first line says the same thing the call does');
 
@@ -870,7 +870,7 @@ section('§7 the width budget, over every label the four fixtures emit — at ev
   const top = MENU.buildTrayMenuTemplate(monopoly.model, NOOPS).filter((i) => i.type !== 'separator');
   eq(top.map((i) => i.id), [MENU.ID_PULSE, MENU.ID_HEADER_ACTIVE, ...monopoly.model.active.rows.map((r) => r.id), MENU.ID_IDLE,
     MENU.ID_OPEN_MEMORY, MENU.ID_OPEN_APP, MENU.ID_SETTINGS, MENU.ID_UPDATED_STAMP, MENU.ID_QUIT],
-    'the monopoly store\'s whole top level: the pulse, one header, three active rows, the Idle fold, the commands, the stamp and Quit — fifteen scopes in six reading lines');
+    'the monopoly store\'s whole top level: the pulse, one header, three active rows, the Idle fold, the commands, the stamp and Quit — fifteen work-streams in six reading lines');
 }
 
 
@@ -890,7 +890,7 @@ ok(W('workshop/state/lumina/session-a/mac-a1b2c3/current.md'),
 ok(W('workshop/state/lumina/session-a/mac-a1b2c3/journal.jsonl'),
   '…and so does its journal');
 ok(W('workshop/state/lumina/project.md'),
-  '…and a per-brief, at a depth that did not exist before');
+  '…and a per-project standing brief, at a depth that did not exist before');
 ok(W('articles/state/main/mac-a1b2c3/current.md'),
   'the LEGACY path still matches, because a mixed fleet writes both');
 ok(W('articles/state/project.md'), '…and so does the legacy brief');

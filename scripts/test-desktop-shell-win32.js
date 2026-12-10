@@ -641,7 +641,7 @@ section('§12 the tray model\'s words');
   const winNotice = win.notices.find((n) => n.kind === 'newer-elsewhere');
   ok(!!macNotice && /saved after this Mac$/.test(macNotice.text), `CONTROL — the Mac notice: "${macNotice && macNotice.text}"`);
   ok(!!winNotice && /saved after this PC$/.test(winNotice.text), `win32: "${winNotice && winNotice.text}"`);
-  eq(trayModel.staleDocsFull('p', 0, 2), 'p: 2 could not be checked from this Mac (its source was not reachable, e.g. a GitHub document with no read token)',
+  eq(trayModel.staleDocsFull('p', 0, 2), 'p: 2 could not be checked from this Mac (its source was not reachable, e.g. a GitHub foundation with no read token)',
     'staleDocsFull with no host: the Mac text, byte-identical');
   ok(/from this PC/.test(trayModel.staleDocsFull('p', 0, 2, 'this PC')), 'and with the PC noun on Windows');
   const strip = (m) => JSON.stringify(m, (k, v) => (typeof v === 'function' ? 'fn' : v));

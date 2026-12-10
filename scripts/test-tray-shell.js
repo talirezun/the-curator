@@ -186,7 +186,7 @@ function summary(over = {}) {
 function collisionWarning(project, scope) {
   return {
     code: 'harness-collision',
-    message: `Two agent harnesses are writing ${project} · ${scope}.`,
+    message: `Two agent tools are writing ${project} · ${scope}.`,
     project, scope, machine: 'laptop-a1b2c3', harnesses: ['harness-one', 'harness-two'],
   };
 }
@@ -281,8 +281,8 @@ section('§2 the row model: order, the two-meaning slot, and null is never zero'
   // row's machine rides there, exactly as before.
   ok(m.rows[0].label === 'alpha · harness-one · just now', 'a row names project, harness and age on LINE ONE');
   ok(!m.rows[0].sublabel.includes('harness-one'), '…and does not repeat the harness on line two');
-  ok(!m.rows[0].sublabel.includes('laptop'), 'a LOCAL row does NOT show the computer — it is constant, and therefore noise');
-  ok(m.rows[2].sublabel.includes('studio'), 'a REMOTE row shows the computer');
+  ok(!m.rows[0].sublabel.includes('laptop'), 'a LOCAL row does NOT show the machine — it is constant, and therefore noise');
+  ok(m.rows[2].sublabel.includes('studio'), 'a REMOTE row shows the machine');
   // ── REVERSED, AND THE ARGUMENT IS THE LAYOUT ─────────────────────────
   //
   // WAS: a remote row must NOT name a harness, because the slot held EITHER a
@@ -298,7 +298,7 @@ section('§2 the row model: order, the two-meaning slot, and null is never zero'
   // The rule that survives verbatim: the machine on a foreign row is decided by
   // `isThisHost` and is never dropped while the rows disagree about it.
   ok(m.rows[2].label.startsWith('beta · harness-two · '),
-    'a REMOTE row names its harness on line one too — the computer on line two removes the "that tool runs HERE" ambiguity');
+    'a REMOTE row names its harness on line one too — the machine on line two removes the "that tool runs HERE" ambiguity');
 
   // THE PRECONDITION THE FOUR ASSERTIONS ABOVE NOW CARRY, made explicit so a
   // future fixture edit cannot make them vacuous in silence. Since the width
@@ -468,7 +468,7 @@ section('§2c a collision is announced ONCE, and the match is STRUCTURAL');
   const msgMatch = tsSrc.match(/code: 'harness-collision',[\s\S]{0,400}?message: `([^`]+)`/);
   ok(msgMatch !== null, 'CONTROL — the real message was found in the producer');
   const realMessage = msgMatch ? msgMatch[1] : '';
-  ok(/Two agent harnesses are writing/.test(realMessage),
+  ok(/Two agent tools are writing/.test(realMessage),
     `CONTROL — and it is the sentence expected: "${realMessage}"`);
 
   // THE DEFECT, ASSERTED DIRECTLY: the old mechanism could not have worked.
@@ -491,7 +491,7 @@ section('§2c a collision is announced ONCE, and the match is STRUCTURAL');
     /writing/.test(noticeText(n)) && /alpha/.test(noticeText(n)) && /research/.test(noticeText(n)));
   eq(collisionLines.length, 1, 'the REAL producer warning now suppresses the derived line — exactly ONE notice');
   eq(collisionLines.length ? collisionLines[0].text : '(no collision notice at all)',
-    'Two agent harnesses are writing alpha / research',
+    'Two tools are writing alpha / research',
     '…in the APP\'s words (v3.74.0) — composed from the fields, whichever source said it');
 
   // A collision warning about a DIFFERENT scope must not suppress anything.
@@ -509,7 +509,7 @@ section('§2c a collision is announced ONCE, and the match is STRUCTURAL');
   // THE MILDER INSTANCE OF THE SAME SHAPE — a truncated list said so twice.
   const truncated = model.buildTrayModel(summary({
     total: 40,
-    warnings: [{ code: 'scopes-truncated', message: 'Showing the 8 most recent of 40 saved scopes.', shown: 8, total: 40 }],
+    warnings: [{ code: 'scopes-truncated', message: 'Showing the 8 most recent of 40 saved work-streams.', shown: 8, total: 40 }],
     scopes: Array.from({ length: 20 }, (_, i) => ({
       project: 'p', scope: 's' + i, machine: 'laptop-a1b2c3', harness: 'h',
       writtenAt: atAge(i * 60), writtenAgeSeconds: i * 60, ageSource: 'agent', isThisMachine: true,
@@ -522,7 +522,7 @@ section('§2c a collision is announced ONCE, and the match is STRUCTURAL');
   eq(truncated.notices.filter((n) => n.code === 'scopes-truncated').length, 1,
     'rows read from the truncated scopes[] window → the scopes-truncated warning IS said');
   const withLatest = model.buildTrayModel(summary({
-    warnings: [{ code: 'scopes-truncated', message: 'Showing the 8 most recent of 40 saved scopes.' }],
+    warnings: [{ code: 'scopes-truncated', message: 'Showing the 8 most recent of 40 saved work-streams.' }],
     projects: summary().scopes.map((sc) => ({ domain: null, project: sc.project, latest: [{ ...sc, harnessId: sc.harness, harnessRaw: sc.harness }] })),
   }), { now: NOW });
   eq(withLatest.notices.filter((n) => n.code === 'scopes-truncated').length, 0,
@@ -561,7 +561,7 @@ section('§2c a collision is announced ONCE, and the match is STRUCTURAL');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§2d the brief reaches a surface, and it is the tooltip');
+section('§2d the standing brief reaches a surface, and it is the tooltip');
 //
 // `getTraySummary()` pays a `stat` for the brief on every read and NOTHING
 // rendered it — the unwired-field shape this project has an allergy to. The
@@ -640,15 +640,15 @@ section('§2d the brief reaches a surface, and it is the tooltip');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§3 computer names, shortened and disambiguated only where needed');
+section('§3 machine names, shortened and disambiguated only where needed');
 {
   eq(model.hostPart('laptop-a1b2c3'), 'laptop', 'the install id is stripped');
   eq(model.hostPart('build-box'), 'build-box', 'a non-hex trailing word is NOT stripped — "box" is not an install id');
   eq(model.hostPart('solo'), 'solo', 'a name with no hyphen survives');
-  eq(model.hostPart(''), null, 'an empty computer name is null, not an empty label');
+  eq(model.hostPart(''), null, 'an empty machine name is null, not an empty label');
 
   const one = model.shortMachineNames(['laptop-a1b2c3', 'laptop-a1b2c3', 'studio-9f8e7d']);
-  eq(one.get('laptop-a1b2c3'), 'laptop', 'the same computer on three rows does not disambiguate against itself');
+  eq(one.get('laptop-a1b2c3'), 'laptop', 'the same machine on three rows does not disambiguate against itself');
   eq(one.get('studio-9f8e7d'), 'studio', 'two different hosts need no suffix');
 
   const split = model.shortMachineNames(['laptop-a1b2c3', 'laptop-ddddee']);
@@ -691,7 +691,7 @@ section('§4 caps, notices, and "did not check" versus "nothing waiting"');
 
   // Collisions.
   const coll = model.buildTrayModel(summary(), { now: NOW });
-  ok(coll.notices.some((n) => n.kind === 'collision' && n.text === 'Two agent harnesses are writing alpha / research'),
+  ok(coll.notices.some((n) => n.kind === 'collision' && n.text === 'Two tools are writing alpha / research'),
     'harnessShared produces a collision line naming the scope');
   ok(coll.notices.every((n) => !/rename|split|should/i.test(n.full || n.text)),
     'and it proposes NO remedy — the fix is the user\'s and does not fit in six words');
@@ -830,7 +830,7 @@ section('§6 the menu template: order, the always-present items, and Quit');
   ok(rowItems.every((i) => typeof i.click !== 'function'),
     'and NONE of them carries a click — a submenu parent opens its submenu, so a handler beside that would fire unpredictably');
   ok(rowItems.every((i) => Array.isArray(i.submenu) && i.submenu.length === menu.ROW_ACTIONS.length + 1),
-    'each row carries a submenu of its four actions under a header naming the scope');
+    'each row carries a submenu of its four actions under a header naming the work-stream');
   {
     let got = null;
     const t2 = menu.buildTrayMenuTemplate(m, { ...NOOPS, onOpenScope: (r) => { got = r; } });
@@ -1146,7 +1146,7 @@ section('§11 main.js source scan — WEAK BY CONSTRUCTION, and labelled as such
     const log = [];
     const h = sp.trayClickHandlers('darwin', { popMenu: () => log.push('pop'), refresh: () => log.push('refresh'), checkRemote: () => log.push('remote') });
     h.click(); h['right-click']();
-    eq(log, ['refresh', 'remote', 'refresh', 'remote'], 'EXECUTED (darwin): each click re-reads the index, then asks about the other computers — nothing popped, the menu is SET on the tray');
+    eq(log, ['refresh', 'remote', 'refresh', 'remote'], 'EXECUTED (darwin): each click re-reads the index, then asks about the other machines — nothing popped, the menu is SET on the tray');
     // v4.1.0 (the Windows popover): the Mac's click path is v4.0.1's, exactly. Its plan has no
     // popover, a showPopover handed over is never called, and none is required to build it.
     eq({ ...sp.trayInteraction('darwin') }, {
@@ -1212,7 +1212,7 @@ section('§11 main.js source scan — WEAK BY CONSTRUCTION, and labelled as such
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§12 the multi-computer signal fires — on a menu open, and nowhere else');
+section('§12 the multi-machine signal fires — on a menu open, and nowhere else');
 //
 // THE DEFECT: the `remote` line had exactly one feed, `noteRemoteStatus()`,
 // called from `GET /api/sync/remote-status`, which the frontend drives from
@@ -1291,7 +1291,7 @@ section('§13 main.js wiring for the remote check — SOURCE SCAN, weak like §1
     for (const ev of Object.keys(h)) h[ev]();
     return seen;
   };
-  eq(triggersFor('darwin'), ['click', 'right-click'], 'EXECUTED: a click asks about the other computers, and so does a right-click (darwin)');
+  eq(triggersFor('darwin'), ['click', 'right-click'], 'EXECUTED: a click asks about the other machines, and so does a right-click (darwin)');
   eq(triggersFor('win32'), ['click', 'right-click'], 'EXECUTED: the same two triggers on Windows, where the left click opens the popover and the right click the menu');
   ok(/checkRemote: \(trigger\) => \{ maybeCheckRemote\(trigger\); \}/.test(src),
     'main.js hands the handlers\' own trigger to maybeCheckRemote');
@@ -1546,21 +1546,21 @@ section('§15 the READER\'S view — the configuration the maintainer actually r
   eq(reader.active.rows.length, 1, 'one project × one tool is one face row');
   eq(reader.rows.length, 5, 'CONTROL — five rows were built (the face row and four streams: six pairs, one of them the DHCP duplicate), so the assertions below are not vacuous');
   ok(reader.rows.every((r) => r.isThisMachine === false),
-    'CONTROL — and every one of them is classified as a FOREIGN computer, which is the whole point of this fixture');
+    'CONTROL — and every one of them is classified as a FOREIGN machine, which is the whole point of this fixture');
   ok(reader.rows.every((r) => !/laptop|notebook|a1b2c3/.test(r.label + '\n' + (r.sublabel || ''))),
-    'NO row names a computer on either line — one computer in the whole store, so the name carries nothing');
+    'NO row names a machine on either line — one computer in the whole store, so the name carries nothing');
   ok(reader.rows.every((r) => r.showsMachine !== true), '…and the model says so rather than leaving it to be inferred');
   ok(reader.rows.filter((r) => r.place === 'stream').every((r) => !/Claude Code|claude-code/.test(r.label)),
     'a stream under the row does not repeat the row\'s own tool');
 
   // ── THE DHCP PAIR IS ONE STREAM ──────────────────────────────────────
   const pair = reader.rows.filter((r) => r.scope.includes('design-conformance'));
-  eq(pair.length, 1, 'the DHCP pair is ONE stream — two folders of one laptop are one scope saved twice');
+  eq(pair.length, 1, 'the DHCP pair is ONE stream — two folders of one laptop are one work-stream saved twice');
   eq(pair[0].machine, 'laptop-a1b2c3', '…and it is the NEWER copy that survived');
   eq(new Set(reader.rows.map((r) => r.scope)).size, reader.rows.length,
-    'so every row on this menu is a different scope');
+    'so every row on this menu is a different work-stream');
   ok(reader.rows.some((r) => r.scope.includes('chat-streaming')),
-    'CONTROL — and the oldest scope is still listed');
+    'CONTROL — and the oldest work-stream is still listed');
 
   // ── ONE SCOPE NAME IN TWO PROJECTS IS TWO ROWS, BY PROJECT ─────────────
   // The collision resolver that escalated ages (`1271 min ago`) is gone: two
@@ -1576,7 +1576,7 @@ section('§15 the READER\'S view — the configuration the maintainer actually r
     ],
   }, { now: NOW });
   eq(collide.idle.rows.map((r) => r.label), ['projects · Claude Code · 1 day ago', 'posts · Claude Code · 1 day ago'],
-    'the two read differently by their PROJECT, with the ordinary age — no escalation, no computer');
+    'the two read differently by their PROJECT, with the ordinary age — no escalation, no machine');
 
   // AND THE MOMENT A SECOND COMPUTER APPEARS, THE NAME COMES BACK.
   const twoMachines = model.buildTrayModel(readerStore([
@@ -1586,7 +1586,7 @@ section('§15 the READER\'S view — the configuration the maintainer actually r
   ]), { now: NOW });
   eq(twoMachines.active.rows[0].machine, 'studio-9f8e7d', 'CONTROL — the studio save is the newest, so it is the face row');
   ok(/^studio\b/.test(twoMachines.active.rows[0].sublabel),
-    'a genuinely second computer brings the computer name straight back — on line two, even on a face whose only row is the studio\'s');
+    'a genuinely second computer brings the machine name straight back — on line two, even on a face whose only row is the studio\'s');
   ok(twoMachines.rows.every((r) => !/studio|laptop|notebook/.test(r.label)),
     '…and never onto line one, which is where, who and when');
   ok(twoMachines.rows.every((r) => r.showsMachine === true || r.sublabel.startsWith(r.machineShort)),
@@ -1597,7 +1597,7 @@ section('§15 the READER\'S view — the configuration the maintainer actually r
   let checked = 0;
   for (const r of reader.rows) {
     const src = readerStore().scopes.find((x) => x.scope === r.scope && x.machine === r.machine);
-    ok(r.toolTip.includes(src.machine), `row ${checked}: the full computer folder is in the tooltip`);
+    ok(r.toolTip.includes(src.machine), `row ${checked}: the full machine folder is in the tooltip`);
     ok(r.toolTip.includes(src.scope), `row ${checked}: the FULL scope is in the tooltip, date prefix and all`);
     ok(r.toolTip.includes(src.harness), `row ${checked}: the harness is in the tooltip`);
     ok(r.toolTip.includes(src.project), `row ${checked}: the project is in the tooltip`);
@@ -1662,7 +1662,7 @@ section('§16 every label fits the budget, and nothing it removed is unreachable
   for (const r of m.rows) {
     const src = wide.scopes.find((s) => s.scope === r.scope);
     ok(r.toolTip.includes(src.scope), `row ${checked}: the full scope survives the clip, in the tooltip`);
-    ok(r.toolTip.includes(src.machine), `row ${checked}: and so does the computer`);
+    ok(r.toolTip.includes(src.machine), `row ${checked}: and so does the machine`);
     checked++;
   }
   eq(checked, m.rows.length, `all ${checked} rows checked`);
@@ -1681,19 +1681,19 @@ section('§16 every label fits the budget, and nothing it removed is unreachable
   const longScope = 'session-2026-08-30-a-deliberately-long-work-stream';
   const noticed = model.buildTrayModel({
     ok: true, scopes: [],
-    warnings: [{ code: 'harness-collision', message: 'Two agent harnesses are writing projects / field-notes · ' + longScope + '.',
+    warnings: [{ code: 'harness-collision', message: 'Two agent tools are writing projects / field-notes · ' + longScope + '.',
       domain: 'projects', project: 'field-notes', scope: longScope, harnesses: ['claude-code', 'Antigravity'] }],
   }, { now: NOW });
   let opened = null;
   const nItem = menu.flattenTrayMenu(menu.buildTrayMenuTemplate(noticed, { ...NOOPS, onOpenScope: (r) => { opened = r.route; } }))
-    .find((i) => i.label && i.label.startsWith('Two agent harnesses are writing'));
+    .find((i) => i.label && i.label.startsWith('Two tools are writing'));
   ok(nItem, 'CONTROL — the notice reached the menu (an empty store still says its notices)');
   ok(nItem && nItem.label.length <= model.COLLISION_LABEL_CHARS,
     `the notice label is inside the ${model.COLLISION_LABEL_CHARS}-character collision cap: "${nItem && nItem.label}"`);
-  ok(nItem && nItem.label.startsWith('Two agent harnesses are writing field-notes / a-del') && nItem.label.endsWith('…'),
+  ok(nItem && nItem.label.startsWith('Two tools are writing field-notes / a-del') && nItem.label.endsWith('…'),
     '…and what was clipped is the SCOPE\'s tail: the verb and the project are whole');
   ok(nItem && nItem.toolTip.includes(longScope) && nItem.toolTip.includes('Claude Code and Antigravity'),
-    '…with the WHOLE scope and both tools named on its tooltip');
+    '…with the WHOLE work-stream and both tools named on its tooltip');
   ok(nItem && nItem.enabled === true && typeof nItem.click === 'function', 'a collision line is ENABLED — it names a project, so it can open it');
   if (nItem && nItem.click) nItem.click();
   eq(opened, 'projects/field-notes', '…and a click opens THAT project in Project Context');
@@ -1932,7 +1932,7 @@ section('§17 sections, the two pictures, and the items that are now reachable')
   // is the only honest way to show the clip is live once every real form fits.
   // `69 s…` would be a DIFFERENT FACT, plausibly `69 seconds`, which is worse
   // than less of one, so what goes is a whole clause.
-  const oversized = 'Save pulse · 4 days known · at least 69 saves · 12 tools · 9 computers · 3 projects · and more';
+  const oversized = 'Save pulse · 4 days known · at least 69 saves · 12 tools · 9 machines · 3 projects · and more';
   ok(!fits(oversized),
     `CONTROL: a ${model.stripPulseNoun(oversized).length}-character composition the producer has no branch for does NOT fit, so the clip below is doing work`);
   const clipped = model.clipClauses(model.stripPulseNoun(oversized), stripBudget);
@@ -2182,10 +2182,10 @@ section('§20 line one under Layout A — the budget over three fixtures, includ
   const real = build(REAL);
   eq(real.active.rows.map((r) => r.label), ['projects · harness-one · 10 min ago', 'projects · harness-two · 18 hr ago'],
     'one project, two tools today: two face rows, where · who · when');
-  eq(real.rows.length, 5, 'CONTROL — and all five scopes are rows (two on the face, three as streams)');
+  eq(real.rows.length, 5, 'CONTROL — and all five work-streams are rows (two on the face, three as streams)');
   ok(widest(real.rows) <= model.ROW_LABEL_CHARS,
     `real rows: the widest label is ${widest(real.rows)}, inside the ${model.ROW_LABEL_CHARS}-character budget`);
-  ok(real.rows.every((r) => !/macbook|notebook|demo-4-6/.test(r.label)), 'no computer and no model on line one');
+  ok(real.rows.every((r) => !/macbook|notebook|demo-4-6/.test(r.label)), 'no machine and no model on line one');
   ok(real.active.rows[1].sublabel.startsWith('harness-two ← harness-one'),
     `the handover is on line two, whole — a token that never drops (${real.active.rows[1].sublabel})`);
 
@@ -2213,7 +2213,7 @@ section('§20 line one under Layout A — the budget over three fixtures, includ
     `adversarial face rows: the widest label is ${widest(lineOne(adv))}, inside the budget`);
   ok(adv.rows.every((r) => r.label.endsWith(r.ageText)), 'the AGE is never clipped, on any row');
   ok(adv.rows.filter((r) => r.foreign && r.place !== 'stream').every((r) => r.showsMachine === true),
-    'the two foreign rows name their computers — on line two');
+    'the two foreign rows name their machines — on line two');
 
   // ── THE PATHOLOGICAL LINE, BOUNDED AND MEASURED ────────────────────────
   //
@@ -2262,7 +2262,7 @@ section('§20 line one under Layout A — the budget over three fixtures, includ
   eq(new Set(twoInstalls.rows.slice(0, 2).map((r) => model.installIdPart(r.machine))).size, 2,
     'CONTROL — the first two rows carry two DIFFERENT installation ids');
   ok(twoInstalls.rows.filter((r) => r.isThisHost).every((r) => r.showsMachine !== true),
-    'both are this Mac, so NEITHER names a computer — while a genuinely remote row in the same store does…');
+    'both are this Mac, so NEITHER names a machine — while a genuinely remote row in the same store does…');
   ok(twoInstalls.rows.some((r) => r.machine === 'studio-c40b17' && r.showsMachine === true),
     '…the studio row names itself, so the store really is multi-computer and the rule above is doing work');
 
@@ -2271,7 +2271,7 @@ section('§20 line one under Layout A — the budget over three fixtures, includ
   for (const [raw, m] of [[REAL, real], [ADV, adv], [READER, reader]]) {
     for (const r of m.rows) {
       const src = raw.find((x) => x.scope === r.scope && x.machine === r.machine);
-      ok(r.toolTip.includes(src.machine), `row ${checked}: the full computer folder is in the tooltip`);
+      ok(r.toolTip.includes(src.machine), `row ${checked}: the full machine folder is in the tooltip`);
       ok(r.toolTip.includes(src.scope), `row ${checked}: the FULL scope, date prefix and all`);
       ok(r.toolTip.includes(src.harness), `row ${checked}: the harness`);
       ok(r.toolTip.includes(src.project), `row ${checked}: the project`);
@@ -2284,7 +2284,7 @@ section('§20 line one under Layout A — the budget over three fixtures, includ
 
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§21 line two: `[warnings ·][computer ·]model — headline`, whole-token dropping, and D1/D2');
+section('§21 line two: `[warnings ·][machine ·]model — headline`, whole-token dropping, and D1/D2');
 {
   const at = (sec) => new Date(NOW.getTime() - sec * 1000).toISOString();
   const R = (over) => ({
@@ -2312,9 +2312,9 @@ section('§21 line two: `[warnings ·][computer ·]model — headline`, whole-to
   ]);
   const pressured = crowded.rows.find((r) => r.showsMachine);
   const roomy = crowded.rows.find((r) => !r.showsMachine);
-  ok(pressured && roomy, 'CONTROL — the fixture holds one row carrying a computer and one that does not');
+  ok(pressured && roomy, 'CONTROL — the fixture holds one row carrying a machine and one that does not');
   ok(pressured && pressured.showsModel === true && roomy.showsModel === true,
-    'with room, both keep the model — the computer (8 chars) does not push the headline under its floor');
+    'with room, both keep the model — the machine (8 chars) does not push the headline under its floor');
   const tight = build([
     R({ scope: 'b', harness: 'harness-two', model: 'some-vendor/an-extremely-long-model-name-4-turbo',
       machine: 'a-very-long-build-machine-9f8e7d', isThisMachine: false, isThisHost: false, headline: 'y'.repeat(200) }),
@@ -2423,8 +2423,8 @@ section('§22 the per-row submenu, the headline\'s second line, and the new noti
   eq(ids, menu.ROW_ACTIONS.map(([a]) => menu.rowActionId('tray-row-0', a)),
     'the submenu carries exactly the four action ids, in the declared order');
   eq(rowItem.submenu[0].type, menu.MENU_HEADER_TYPE,
-    'under a HEADER naming the scope, because a submenu opens beside five near-identical rows');
-  eq(rowItem.submenu[0].label, 'projects · other', '…and it names THIS row\'s scope, project and scope');
+    'under a HEADER naming the work-stream, because a submenu opens beside five near-identical rows');
+  eq(rowItem.submenu[0].label, 'projects · other', '…and it names THIS row\'s work-stream, project and scope');
   ok(rowItem.submenu.every((i) => i.type === menu.MENU_HEADER_TYPE || typeof i.click === 'function'),
     'every action carries a click handler');
   ok(typeof rowItem.click !== 'function',
@@ -2485,7 +2485,7 @@ section('§22 the per-row submenu, the headline\'s second line, and the new noti
   ok(notice.text.startsWith('studio') && /saved after this Mac/.test(notice.text),
     `and it names the machine: "${notice ? notice.text : ''}"`);
   ok(notice.full.includes('projects · other'),
-    'with the scope on its tooltip, because "which computer" alone is not yet actionable');
+    'with the work-stream on its tooltip, because "which computer" alone is not yet actionable');
   ok(notice.text.length <= model.PLAIN_LABEL_CHARS, 'and it fits the plain-item budget');
 
   // IT MUST NEVER FIRE OFF A FILE CLOCK. git rewrites mtime on checkout, so a
@@ -2678,7 +2678,7 @@ section('§24 the collision is decided over the WHOLE ROW, and no age reads in t
   const photoScopes = () => [
     P({ project: 'projects', scope: 'session-2026-09-02-audit-and-plan', harness: 'claude-code',
       writtenAt: ago(30), writtenAgeSeconds: 30,
-      headline: 'Shared Brain e2e PASSED end to end on two computers' }),
+      headline: 'Shared Brain e2e PASSED end to end on two machines' }),
     P({ project: 'posts', scope: 'session-2026-09-01-brand-building-social-engine', harness: 'Antigravity',
       writtenAt: ago(TWIN_A), writtenAgeSeconds: TWIN_A,
       headline: 'Brand-building and social engine drafted' }),
@@ -2711,7 +2711,7 @@ section('§24 the collision is decided over the WHOLE ROW, and no age reads in t
   ok(twins.every((r) => / 21 hr ago$/.test(r.label)), '…each with the age a person reads');
   eq(photo.active.rows[0].streams.map((r) => r.label),
     ['menubar-widget-design · 21 hr ago', 'native-prep-and-release-pro… · 1 day ago'],
-    'the Claude Code row\'s other scopes, `scope · age`: the date prefix dropped because the age says it, and a long scope clipped so the AGE never is');
+    'the Claude Code row\'s other work-streams, `scope · age`: the date prefix dropped because the age says it, and a long scope clipped so the AGE never is');
 
   // AND THE NUMBER FROM THE PHOTOGRAPH IS UNREACHABLE, ANYWHERE ON THE MENU.
   const everyLine = photo.rows.map((r) => r.label + ' ' + (r.sublabel || '')).join(' | ');
@@ -2749,7 +2749,7 @@ section('§24 the collision is decided over the WHOLE ROW, and no age reads in t
     ], brief: null, remote: null, warnings: [], pulse: null,
   }, { now: PHOTO_NOW });
   eq(twinsOneProject.rows.map((r) => r.label), ['posts · Antigravity · 21 hr ago', 'projects · Antigravity · 21 hr ago'],
-    'identical sentences on both lines two, and still two readable rows — no escalation, no computer name, no clipped topic');
+    'identical sentences on both lines two, and still two readable rows — no escalation, no machine name, no clipped topic');
   ok(twinsOneProject.rows.every((r) => r.toolTip.includes('brand-building-social-engine') && r.toolTip.includes('Antigravity')),
     'and the full scope and tool are in every tooltip');
 }
@@ -2791,7 +2791,7 @@ section('§25 projects[].latest — the data package\'s shape, its fallbacks, an
       ] },
       { domain: 'projects', project: 'unread', projectLabel: 'projects / unread', latest: null },
     ],
-    warnings: [{ code: 'scopes-truncated', message: 'Showing the 40 most recent of 60 saved scopes.' }],
+    warnings: [{ code: 'scopes-truncated', message: 'Showing the 40 most recent of 60 saved work-streams.' }],
   };
   const m = model.buildTrayModel(summary, { now: T });
   eq(m.active.rows.map((r) => r.label), ['ott · Claude Code · 8 min ago', 'ott · Antigravity · 3 hr ago'],
@@ -2820,7 +2820,7 @@ section('§25 projects[].latest — the data package\'s shape, its fallbacks, an
   eq(lines[0], '── Active · last 24 h ──', 'the text render opens on the Active header (no pulse in this fixture)');
   eq(lines[1], '●   ott · Claude Code · 8 min ago  ›   [recent]', 'a row: the dot and its tier, the label, the submenu mark');
   eq(lines[2], '    opus-5.5 — main work', '…and its sublabel on the next line');
-  ok(lines.includes('      ── projects / ott · main ──') && lines.includes('          Copy resume prompt'),
+  ok(lines.includes('      ── projects / ott · main ──') && lines.includes('          Copy continue prompt'),
     'submenus are indented under their parent, headers marked');
   ok(lines.includes('○   Idle · 1 project  ›   [dormant]') && lines.includes('    field-notes 1 wk'),
     'the Idle fold renders with its hollow dormant dot and its compact second line');
@@ -2830,7 +2830,7 @@ section('§25 projects[].latest — the data package\'s shape, its fallbacks, an
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-section('§26 ONE collision notice per scope — the maintainer\'s real menu, reproduced');
+section('§26 ONE collision notice per work-stream — the maintainer\'s real menu, reproduced');
 //
 // His v3.72 menu, one scope written A-B-A-B by claude-code and antigravity:
 //   "Two harnesses are writing projects / fiel…"   (derived from harnessShared)
@@ -2851,15 +2851,15 @@ section('§26 ONE collision notice per scope — the maintainer\'s real menu, re
     ok: true,
     scopes: [collided,
       { ...collided, project: 'lumina', projectLabel: 'projects / lumina', scope: 'main', harness: 'claude-code', harnessShared: false, writtenAt: at(9 * 86400), harnesses: [] }],
-    warnings: [{ code: 'harness-collision', message: 'Two agent harnesses are writing projects / field-notes · s2-collision.',
+    warnings: [{ code: 'harness-collision', message: 'Two agent tools are writing projects / field-notes · s2-collision.',
       domain: 'projects', project: 'field-notes', projectLabel: 'projects / field-notes', scope: 's2-collision',
       machine: 'mbp-9f3c1a', harnesses: ['claude-code', 'antigravity'] }],
     domains: [{ domain: 'projects', index: 0, pageCount: 767 }],
   };
   const m = model.buildTrayModel(summary, { now: T });
   const coll = m.notices.filter((n) => /writing/.test(n.full || n.text));
-  eq(coll.length, 1, 'ONE notice for the collided scope — the derived line and the producer\'s warning are the same fact');
-  eq(coll[0] && coll[0].text, 'Two agent harnesses are writing field-notes / s2-collision',
+  eq(coll.length, 1, 'ONE notice for the collided work-stream — the derived line and the producer\'s warning are the same fact');
+  eq(coll[0] && coll[0].text, 'Two tools are writing field-notes / s2-collision',
     '…in the app\'s words, WHOLE: the maintainer\'s case is 48 characters and a collision line has its own 48-character cap');
   eq(model.COLLISION_LABEL_CHARS, 48, 'the collision cap: 48 characters, derived from the accepted ~30 pt widening');
   const collisionPts = model.COLLISION_LABEL_CHARS * model.MENU_CHAR_POINTS + model.MENU_CHROME_POINTS;
@@ -2868,14 +2868,14 @@ section('§26 ONE collision notice per scope — the maintainer\'s real menu, re
   ok(60 * model.MENU_CHAR_POINTS + model.MENU_CHROME_POINTS - model.MENU_WIDTH_POINTS > 100,
     'CONTROL — the suggested 60 would widen the menu by over 100 pt, which is why the cap is derived, not typed');
   eq(model.PLAIN_LABEL_CHARS, 42, '…while every other plain item keeps its 42');
-  ok(coll[0] && coll[0].full.includes('projects / field-notes / s2-collision'), '…with the whole scope on its tooltip');
+  ok(coll[0] && coll[0].full.includes('projects / field-notes / s2-collision'), '…with the whole work-stream on its tooltip');
   ok(coll[0] && /Claude Code and Antigravity/.test(coll[0].full), '…and the two tools named, normalised, in its tooltip');
   // Either source alone gives the same single line.
   const derivedOnly = model.buildTrayModel({ ...summary, warnings: [] }, { now: T }).notices.filter((n) => n.kind === 'collision');
   const suppliedOnly = model.buildTrayModel({ ...summary, scopes: summary.scopes.map((x) => ({ ...x, harnessShared: false })) }, { now: T })
     .notices.filter((n) => n.kind === 'collision');
   eq([derivedOnly.map((n) => n.text), suppliedOnly.map((n) => n.text)],
-    [['Two agent harnesses are writing field-notes / s2-collision'], ['Two agent harnesses are writing field-notes / s2-collision']],
+    [['Two tools are writing field-notes / s2-collision'], ['Two tools are writing field-notes / s2-collision']],
     'the row\'s own flag alone, or the producer\'s warning alone, draws the IDENTICAL line — so one source can supersede the other');
   // A DIFFERENT domain's `field-notes · s2-collision` is a different fact.
   const twoDomains = model.buildTrayModel({ ...summary, warnings: [{ ...summary.warnings[0], domain: 'articles' }] }, { now: T });
@@ -2886,18 +2886,18 @@ section('§26 ONE collision notice per scope — the maintainer\'s real menu, re
   // collided work-stream seen from two machines is still ONE line.
   const twoMachines = model.buildTrayModel({ ...summary, warnings: [summary.warnings[0], { ...summary.warnings[0], machine: 'studio-c40b17' }] }, { now: T });
   eq(twoMachines.notices.filter((n) => n.kind === 'collision').length, 1,
-    'two warnings for one scope from two computers are ONE notice');
+    'two warnings for one work-stream from two machines are ONE notice');
   // A LONG project: the line may run past the budget rather than cut the
   // project or the verb — only the scope's tail gives.
   const longName = model.collisionLine('a-rather-long-project-name', 's2-collision');
-  ok(longName.startsWith('Two agent harnesses are writing a-rather-long-project-name / s2') && longName.endsWith('…'),
+  ok(longName.startsWith('Two tools are writing a-rather-long-project-name / s2') && longName.endsWith('…'),
     `a long project stays whole and the scope keeps its head: "${longName}"`);
 
   // PLACEMENT: directly under the Active rows, above Idle and Knowledge; actionable.
   let opened = null;
   const t = menu.buildTrayMenuTemplate(m, { ...NOOPS, onOpenScope: (r) => { opened = r.route; } });
   const ids = t.map((i) => i.id || i.type);
-  const ni = t.findIndex((i) => i.label === 'Two agent harnesses are writing field-notes / s2-collision');
+  const ni = t.findIndex((i) => i.label === 'Two tools are writing field-notes / s2-collision');
   const lastRow = Math.max(...m.active.rows.map((r) => ids.indexOf(r.id)));
   ok(ni > lastRow && ni < ids.indexOf(menu.ID_IDLE) && ni < ids.indexOf(menu.ID_KNOWLEDGE),
     'the notice sits under the Active rows — above the Idle fold and above Knowledge, not at the bottom');

@@ -165,7 +165,7 @@ async function biDigest() {
 // computed with RB_BASELINE_ROOT pointing at that checkout. Re-derived in
 // v3.67.1 under the pinned BI_HOSTNAME (the macOS-only value was 071e3ebc…).
 // RE-PINNED (v4.14.1, audit M2): only the `seen` map differs (delivered documents only; checked by stripping it from both dumps). Old: de81b9875c28….
-const BI_BASELINE = '385dc995ba7107185b5a5f50a194b46f17911a1c8387ec74ed81813611ad087d';
+const BI_BASELINE = '378e0119ef3a1199d5f1828cad3d927865ff4020244a3e2fc74586c4b67394d7';
 if (BASELINE_MODE) {
   const b = await biDigest();
   console.log(`BASELINE ${b.digest} (${b.bytes} normalised bytes) from ${ROOT}`);

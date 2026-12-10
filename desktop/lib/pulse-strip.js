@@ -809,7 +809,7 @@ export function toolCount(pulse) {
 
 function toolsClause(pulse) {
   const n = toolCount(pulse);
-  if (n > 1) return ' · ' + n + ' agent harnesses';
+  if (n > 1) return ' · ' + n + ' tools';
   if (n !== 1) return '';
   const name = soleToolName(pulse);
   if (!name) return '';
@@ -1031,10 +1031,10 @@ export function pulseToolTip(pulse) {
   // the SHAPE of each mark as well as its colour, because a legend that reads
   // "violet means saves" is useless to the viewer who most needs it.
   lines.push('Bar height = how many saves · solid baseline = this store existed · dotted baseline = it did not yet');
-  lines.push('An amber cap means a different agent harness took over inside that period.');
+  lines.push('An amber cap means a different agent tool took over inside that period.');
   const tools = toolCount(pulse);
-  if (tools > 1) lines.push(tools + ' different agent harnesses wrote inside this window.');
-  else if (tools === 1 && soleToolName(pulse)) lines.push('One agent harness wrote inside this window: ' + soleToolName(pulse) + '.');
+  if (tools > 1) lines.push(tools + ' different agent tools wrote inside this window.');
+  else if (tools === 1 && soleToolName(pulse)) lines.push('One agent tool wrote inside this window: ' + soleToolName(pulse) + '.');
   if (Number.isFinite(pulse.bucketSeconds) && pulse.bucketSeconds > 0
       && cellsPerDay(pulse) >= 1) {
     lines.push('The ticks below the baseline are day boundaries; the wide one is today.');

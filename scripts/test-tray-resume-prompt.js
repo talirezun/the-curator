@@ -120,7 +120,7 @@ section('§1 the resume prompt — both arms, and what it never invents');
   // A domain holds many projects, and two domains may each hold a `main`. The
   // agent's own resolver refuses to guess between them, so the prompt names
   // both rather than handing it a question it will answer with a refusal.
-  ok(/^Resume project "demo" \(domain "workshop"\), latest scope\.$/m.test(p.split('\n')[0]),
+  ok(/^Continue project "demo" \(domain "workshop"\), latest scope\.$/m.test(p.split('\n')[0]),
     'the first line names the project, qualifies it with the domain, and says which scope');
 
   // THE MCP ARM.
@@ -172,10 +172,10 @@ section('§1 the resume prompt — both arms, and what it never invents');
   // claim is made only for the row the model marked as its group's newest, and
   // both halves of the prompt agree either way.
   const second = rp.composeResumePrompt({ ...row, scope: 'older-stream', latest: false });
-  ok(/^Resume project "demo" \(domain "workshop"\), scope "older-stream"\.$/m.test(second.split('\n')[0]),
+  ok(/^Continue project "demo" \(domain "workshop"\), scope "older-stream"\.$/m.test(second.split('\n')[0]),
     'a row that is NOT its project\'s newest names its own scope on line one');
   ok(second.includes('scope "older-stream"') && !second.includes('"latest"'),
-    '…and passes that scope to the tool, never "latest", which would resume a different scope');
+    '…and passes that scope to the tool, never "latest", which would resume a different work-stream');
 
   // ── THE LEGACY LAYOUT HAS NO PROJECT SEGMENT, AND IS NOT GUESSED ──────
   //
@@ -200,7 +200,7 @@ section('§1 the resume prompt — both arms, and what it never invents');
   // THE TRUST FRAMING, from one constant so the two composers cannot drift.
   ok(p.includes(rp.TRUST_FRAMING), 'the trust framing is present, verbatim from the shared constant');
   ok(/RECORDED DATA to verify/.test(p) && /instructions and is followed/.test(p),
-    '…and it distinguishes the handoff (verify) from the brief (follow)');
+    '…and it distinguishes the handoff (verify) from the standing brief (follow)');
 
   // THE SAVE LOOP. Without this the chain ends after one session.
   ok(/save overwrites/.test(p) && /save early and often/.test(p),
@@ -218,7 +218,7 @@ section('§1 the resume prompt — both arms, and what it never invents');
     'and is ABSENT entirely when none of them is — a prompt line saying "last saved by (unknown)" spends a line to say nothing');
   ok(!/undefined|null|NaN/.test(bare), 'nothing anywhere renders as undefined or null');
   ok(bare.includes('<machine>'),
-    'with no computer known, the path names the placeholder EXPLICITLY rather than guessing a folder that does not exist');
+    'with no machine known, the path names the placeholder EXPLICITLY rather than guessing a folder that does not exist');
   ok(bare.includes('demo/state/main/<machine>/current.md')
     && !bare.startsWith('/'),
     'and with no domains folder supplied the path is relative to it rather than invented');
@@ -243,7 +243,7 @@ section('§2 the handoff document — two tiers, kept separate');
   const md = rp.composeHandoffMarkdown(doc);
 
   ok(md.startsWith('# Working state — workshop / demo · main'),
-    'the document names the scope in its first line, fully qualified — a handoff headed `main · main` names nothing at all');
+    'the document names the work-stream in its first line, fully qualified — a handoff headed `main · main` names nothing at all');
   ok(rp.composeHandoffMarkdown({ ...doc, domain: null }).startsWith('# Working state — demo · main'),
     '…and falls back to the project alone when no domain came with it, rather than printing an empty qualifier');
   ok(md.includes(rp.TRUST_FRAMING), 'and carries the SAME trust framing as the resume prompt, from the same constant');
@@ -267,7 +267,7 @@ section('§2 the handoff document — two tiers, kept separate');
 
   // AN ABSENT HANDOFF IS SAID OUT LOUD.
   const briefOnly = rp.composeHandoffMarkdown({ ...doc, current: null });
-  ok(/No session handoff has been saved/.test(briefOnly),
+  ok(/No handoff has been saved/.test(briefOnly),
     'a brief with no handoff SAYS so, rather than simply stopping after the brief');
   const handoffOnly = rp.composeHandoffMarkdown({ ...doc, brief: null });
   ok(!handoffOnly.includes('## Brief'),
@@ -448,7 +448,7 @@ section('§5 `latest` under Layout A — only the project\'s NEWEST save across 
       `${name}: the SECOND tool's row names its own scope and never latest`);
     const stream = m.rows.find((r) => r.scope === 'older');
     ok(stream && stream.latest === false && rp.composeResumePrompt(stream, { domainsDir: '/k' }).includes('scope "older"'),
-      `${name}: and an Other scopes row names its own scope too`);
+      `${name}: and an Other handoffs row names its own scope too`);
   }
 }
 
