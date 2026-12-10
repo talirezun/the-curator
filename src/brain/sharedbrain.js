@@ -861,7 +861,7 @@ export async function pushDomain(connection, domainSlug, opts = {}) {
   });
 
   const summary = deltas.length === 0
-    ? `Send complete: 0 sent, ${skippedCount} skipped.`
+    ? `Push complete: 0 sent, ${skippedCount} skipped.`
     : `Sent ${deltas.length} page${deltas.length !== 1 ? 's' : ''}.` +
       (skippedCount > 0 ? ` ${skippedCount} will retry next time.` : '');
 
@@ -1460,7 +1460,7 @@ export async function pullCollective(connection, opts = {}) {
     const pulledAt = nowFn().toISOString();
     patchFn(connection.id, { last_pull_at: pulledAt, ...synthPatch });
 
-    const summary = `Get updates complete: ${created} new, ${updated} updated, ${unchanged} unchanged${pruned > 0 ? `, ${pruned} removed` : ''}${skipped > 0 ? `, ${skipped} skipped` : ''}. Local domain: ${localDomain}`;
+    const summary = `Pull complete: ${created} new, ${updated} updated, ${unchanged} unchanged${pruned > 0 ? `, ${pruned} removed` : ''}${skipped > 0 ? `, ${skipped} skipped` : ''}. Local domain: ${localDomain}`;
     onProgress('done', summary, { created, updated, unchanged, pruned, skipped, local_domain: localDomain });
 
     return {

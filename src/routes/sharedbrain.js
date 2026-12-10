@@ -716,7 +716,7 @@ router.post('/:id/push', gate, async (req, res) => {
       const totPushed  = okResults.reduce((n, r) => n + (r.pushed  || 0), 0);
       const totSkipped = okResults.reduce((n, r) => n + (r.skipped || 0), 0);
       const message =
-        `Send complete: ${totPushed} page${totPushed !== 1 ? 's' : ''} sent` +
+        `Push complete: ${totPushed} page${totPushed !== 1 ? 's' : ''} sent` +
         (domainsToPush.length > 1 ? ` across ${okResults.length} domain${okResults.length !== 1 ? 's' : ''}` : '') +
         (totSkipped > 0 ? `, ${totSkipped} will retry next time` : '') +
         (failedCount > 0 ? `, ${failedCount} domain${failedCount !== 1 ? 's' : ''} failed` : '') + '.';
@@ -774,7 +774,7 @@ router.post('/:id/pull', gate, async (req, res) => {
     // identity colour now. Never throws.
     await recordDomainIdentities();
     if (result && result.ok === false) {
-      emit({ type: 'error', message: result.error || 'Get updates failed' });
+      emit({ type: 'error', message: result.error || 'Pull failed' });
     } else {
       emit({ type: 'done', result });
     }

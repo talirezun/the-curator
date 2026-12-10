@@ -76,6 +76,7 @@ export const RETIRED = [
 // ── Allowed forms (each says why) ────────────────────────────────────────────
 // { file: RegExp on the repo-relative path, text: RegExp on the sentence, why }
 export const ALLOW = [
+  { file: /^src\/(brain|routes)\/sharedbrain\.js$/, text: /^(Push|Pull) (complete|failed)|^Pull failed$/, why: 'progress messages the front end parses and rewrites into its own words (views/team/model.js pullOutcomeWords, views/shared.js composeDoneMessage); the wire text keeps its words until the front end reads fields instead' },
   { file: /^src\/brain\/working-state\.js$/, text: /^(## )?Standing brief$/, why: 'the project.md section heading is the on-disk format (BRIEF_SECTIONS, docs/spec/working-state-v1.md); the spec keeps its format' },
   { file: /^src\/brain\/setup-check\.js$/, text: /^MCP bridge$/, why: 'the evidence heading is a KEY the front end maps to its own words (views/setup-step.js EVIDENCE_HEADINGS); it is never shown as is' },
   { file: /^(desktop\/lib\/(pulse-strip|tray-model)\.js|src\/brain\/tray-summary\.js)$/, text: /\bagent tools?\b|\ba tool\b/, why: 'the menu-bar strip and the collision notice are held to character budgets (test-tray-paint, test-tray-shell: 48 and 71 characters); "agent harnesses" does not fit, so the tray keeps its short word until the budgets are re-measured' },
@@ -230,7 +231,7 @@ if (isMain) {
   }
   for (const okText of [
     'Backup is not connected on this computer.', 'Press Back up now to bring them in, then try again.',
-    'Send complete: 3 pages sent', 'Combined: 4 pages written', 'a read-only copy of a Shared Brain',
+    'Combined: 4 pages written', 'a read-only copy of a Shared Brain',
     'Add a source again to fix.', 'Copy the command that commits and pushes it', 'The scope, e.g. main',
     'Handoffs saved as "main"', 'Pages nothing links to', 'Left as is', 'foundations it cannot see',
     'Set the GitHub token for Backup', 'an agent harness', 'Your knowledge folder is safe',
