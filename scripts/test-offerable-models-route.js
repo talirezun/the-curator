@@ -711,8 +711,8 @@ section('§5b. POST /api-keys/model — a chat-only model cannot be pinned as th
     // The way-out clause is OpenRouter-specific: for a Gemini/Anthropic chat-only
     // model there is no probe to offer, so demanding it everywhere would be wrong.
     if (chatOnly.provider === 'openrouter') {
-      ok(/your own wiki|on my wiki|measure it/i.test(bad.body.error),
-        'an OpenRouter refusal names the WAY OUT (measure it on your own wiki), so it is not a dead end');
+      ok(/Test on my knowledge|measures it against your own pages/i.test(bad.body.error),
+        'an OpenRouter refusal names the WAY OUT (Test on my knowledge), so it is not a dead end');
     }
     ok(/for a conversation in Ask|in Ask/i.test(bad.body.error || ''),
       'the refusal also says the model is still usable in CHAT — the lane is a restriction on one job, not a ban');
