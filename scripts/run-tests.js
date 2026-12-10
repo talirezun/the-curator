@@ -509,6 +509,7 @@ const OFFLINE = [
   'test-auto-backup.js', // §1.7 (N-5, §6-8): the opt-in automatic backup — off by default, push ONLY (never /sync), skips while any job or write runs, never confirms a deletion (pauses: "Automatic backup paused · Back up now to decide"), the route's 400/409 shapes.
   'test-needs-snooze.js', // §1.8 (N-8, §6-3): the snooze rule and route — Backup/Team/failure/unknown keys refused, a changed fingerprint brings a need back, expiry, ≤ 200 items, the file under userData and never under domains/.
   'test-handoffs-route.js', // §1.9/§1.10 (N-10, N-11): the saves window and one save — totals add up, text only for a pair's current save, never another stream's text, traversal and a symlinked pair refused.
+  'test-agents-brain-front.js', // Agents' brain finish list, view half (audit 2026-12-10): Rename token, New project and Set the folder drawers, timeline counts, grid cell names, Home's setup summary, said-once.
   'test-what-they-read.js', // N-14/N-16/N-17 (P4): What they read — three rows into drawers, the pressed row stays selected, the Reading budget row gone, re-read after every write, one Add a document door.
   'test-md-editor.js', // N-15 (P4): shared/md-editor — save/discard, ⌘S, the Esc and ✕ unsaved guard, over-size refused with both numbers, MAX_BRIEF_BYTES unchanged.
   // ── end v4.13.0 ──

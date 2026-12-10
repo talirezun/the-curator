@@ -746,6 +746,45 @@ section('§T1 a connection PROVEN here never reads "Not connected here" (owner T
   }
 }
 
+section('§M3/M4 the drawer of a proven connection with no settings file (audit 2026-12-10)');
+{
+  const now = Date.now();
+  const world = () => {
+    const d = build('skills missing');
+    d.toFix = [];
+    d.tools[0].parts.skills = { state: 'none', word: 'missing' };
+    d.tools[0].saved = { state: 'none', at: null };
+    d.tools[0].parts.mcp = { state: 'none', word: 'not found' };
+    d.tools[0].use = { inUse: true, why: 'used', inUseNow: true, openNow: false, lastUsedAt: new Date(now - 60e3).toISOString(), lastSavedAt: null };
+    return d;
+  };
+  const d = world();
+  const t = d.tools[0];
+  const dm = M.harnessDrawerModel(t, d, { machineWord: 'Mac' });
+  const conn = dm.groups[0].rows[0];
+  ok(conn.kind === 'unknown' && !conn.action, 'M3: the Connection line is UNKNOWN (grey), never a needs-you ◆, with no button', JSON.stringify(conn));
+  ok(!dm.rail.some((r) => r.state === 'now' && /Connected/i.test(r.label)), 'M3: the rail does not make "Connected" the step you are on', JSON.stringify(dm.rail));
+  ok(!/other steps can’t be checked here/.test(JSON.stringify(dm)) && /can’t confirm how it connects/.test(JSON.stringify(dm)), 'M3: the sentence is the true one (the settings file was not found), not "other steps can’t be checked"');
+  const card = M.agentChecklist(t, d, { machineWord: 'Mac', simple: true });
+  const save = card.items.find((x) => x.key === 'save');
+  ok(!/After it is connected/.test(save.reason), 'M3: the proof line no longer says "After it is connected…" for a proven connection', save.reason);
+  // M4: a connected harness whose settings file is not there is proven by its save.
+  const d2 = base();
+  d2.tools[0].mcpTarget = { display: '~/.claude.json', format: 'json', verified: true, exists: false };
+  d2.tools[0].bridge = { state: 'ok', word: 'working', marker: 'ok', info: 'bridge-proven-by-save' };
+  const dm2 = M.harnessDrawerModel(d2.tools[0], d2, { machineWord: 'Mac' });
+  const c2 = dm2.groups[0].rows[0];
+  ok(/proven by its save/.test(c2.title) && !/starts this copy of The Curator/.test(JSON.stringify(dm2.groups[0])) && /not found here/.test(c2.sub), 'M4: no settings file is named as the one that starts The Curator when it is not there', JSON.stringify(c2));
+  const d3 = base();
+  d3.tools[0].mcpTarget = { display: '~/.claude.json', format: 'json', verified: true, exists: true };
+  const c3 = M.harnessDrawerModel(d3.tools[0], d3, { machineWord: 'Mac' }).groups[0].rows[0];
+  ok(c3.title === 'Its settings file' && /starts this copy of The Curator/.test(c3.sub), 'M4 CONTROL: a file that exists is still named', JSON.stringify(c3));
+  // m4: one name per thing — the drawer says the computer's name, not "this Mac".
+  const named = M.harnessDrawerModel(t, d, { machineWord: 'Mac', hereName: 'Mac mini' });
+  ok(!/this Mac\b/.test(JSON.stringify(named)) && /Mac mini/.test(JSON.stringify(named)), 'm4: the drawer names the computer ("Mac mini"), never "this Mac"', JSON.stringify(named).match(/.{30}this Mac.{20}/) && JSON.stringify(named).match(/.{30}this Mac.{20}/)[0]);
+  ok(/this Mac/.test(JSON.stringify(M.harnessDrawerModel(t, d, { machineWord: 'Mac' }))), 'm4 CONTROL: with no name the drawer keeps "this Mac"');
+}
+
 section('§W findOtherCopies: a linked worktree is the same repository; the cap counts after the exclusions');
 {
   const { execFileSync } = await import('node:child_process');

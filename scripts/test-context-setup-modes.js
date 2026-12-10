@@ -17,7 +17,7 @@
  *      no inline style, no primary), and the vocabulary ("agent harness",
  *      never "agent app" or "tool" for a harness).
  *   §6 the harness reader: what a skill is, no maintainer notes, no raw ISO
- *      dates, "What Setup read" open only with Pro.
+ *      dates, "What The Curator read" open only with Pro.
  *   §7 the hand cursor on the rows that open something.
  *
  * Step 4's two modes are asserted where its renderer can be executed:
@@ -147,7 +147,7 @@ for (const [name, mk] of ARMS) {
 }
 {
   const h = simple(empty());
-  ok(/No agent harness on this project yet\. A harness is the app your agent runs in — Claude Code, Codex, Cursor, Antigravity… Add the one you use; Setup walks you through the four steps\./.test(textOf(h)),
+  ok(/No agent harness on this project yet\. A harness is the app your agent runs in — Claude Code, Codex, Cursor, Antigravity… Add the one you use; The Curator walks you through the four steps\./.test(textOf(h)),
     'empty: says what a harness is, glossed with names, and what to do');
   ok(/More in Pro: the repository files, your computers <span aria-hidden="true">›/.test(h), 'empty: the door names only what is behind it (no "every check per harness")');
   ok(/More in Pro: every check per harness, the repository files, your computers <span aria-hidden="true">›/.test(simple(demo())), 'with harnesses: the door names every check per harness too');
@@ -301,7 +301,7 @@ for (const [name, mk] of ARMS) {
   const cfg = S.setupToolPickerCfg(demo());
   ok(cfg.triggerText === 'Connect an agent harness' && cfg.options.some((o) => o.group === 'Known harnesses')
     && cfg.options[cfg.options.length - 1].label === 'Another harness…', 'the picker: "Connect an agent harness", Known harnesses, Another harness…');
-  ok(/Adds it to this list so Setup can guide you through it on this computer\. Claude Code, Antigravity, Codex and OpenCode are already on the list\./.test(cfg.footHtml),
+  ok(/Adds it to this list so The Curator can guide you through it on this computer\. Claude Code, Antigravity, Codex and OpenCode are already on the list\./.test(cfg.footHtml),
     '...its foot says what adding does, and who is already listed (not "you connect it yourself")');
   ok(/An agent harness is the app your agent runs in — Claude Code, Codex, Cursor, Antigravity…/.test(simple(demo())) && /An agent harness is the app your agent runs in/.test(pro(demo())),
     '"agent harness" is glossed with names where the step first says it, in both modes');
@@ -326,7 +326,7 @@ section('§6 the harness reader');
   const cc = S.toolReaderContent(d, 'claude-code', { pro: false }).bodyHtml;
   ok(!/\d{4}-\d{2}-\d{2}T/.test(textOf(cc)) && /Newest save \d+ (?:min|minutes?|s|sec) ago/.test(textOf(cc)), 'a save\'s ISO time reads as its age', textOf(cc).match(/Newest save.{30}/));
   ok(/<details class="mem-fold mem-setup-evfold">/.test(cc) && /<details class="mem-fold mem-setup-evfold" open>/.test(S.toolReaderContent(d, 'claude-code', { pro: true }).bodyHtml),
-    '"What Setup read" is closed with Pro off and open with Pro on — the readers\' one difference');
+    '"What The Curator read" is closed with Pro off and open with Pro on — the readers\' one difference');
   // RETIRED BY NAME (Agents setup, decision 3): "a ready harness opens on the
   // same four steps, each with how often it is done". One layout is kept —
   // every reader is the to-do box (none when Ready), "Done on this ‹Mac›" and

@@ -378,10 +378,16 @@
 .prj-grid-key { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-semibold); }
 .prj-grid-key[data-state="needs-you"] { color: var(--st-need); }
 .prj-grid-honesty { margin-left: auto; }
+.prj-grid-cn { display: none; }
 @media (max-width: 640px) {
   .prj-grid-tr { grid-template-columns: 1fr; }
   .prj-grid-head { display: none; }
   .prj-grid-honesty { margin-left: 0; }
+  /* Audit m6: each cell names its computer and wraps; nothing is clipped. */
+  .prj-grid { padding-left: var(--space-4); padding-right: var(--space-4); overflow-x: visible; }
+  .prj-grid-slot { flex-direction: column; align-items: flex-start; justify-content: flex-start; }
+  .prj-grid-cn { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-2); font: var(--text-2xs)/1.3 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; }
+  .prj-grid-quiet { white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* ── v4.12.0: sessions (n1/n2/n3) ─────────────────────────────────────── */

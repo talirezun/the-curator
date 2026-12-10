@@ -489,7 +489,7 @@ export function toolMenuMeta(a) {
 }
 
 /** The menu's foot, the model menu's `.mr-foot` line. */
-export const TOOL_MENU_FOOT = 'Adds it to this list so Setup can guide you through it on this computer.';
+export const TOOL_MENU_FOOT = 'Adds it to this list so The Curator can guide you through it on this computer.';
 
 /** The gloss "agent harness" carries the first time a screen says it (owner, 2026-11-26). */
 export const HARNESS_GLOSS = 'the app your agent runs in — Claude Code, Codex, Cursor, Antigravity…';
@@ -789,7 +789,7 @@ export const FOLD_TRAVELS = Object.freeze({
 /** The one count line each fold carries about how its contents travel. */
 export const TRAVELS_LINES = Object.freeze({
   'setup-repo': 'These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.',
-  'setup-computers': 'Notes, the brief and Documents travel by Back up now — not by the project’s git.',
+  'setup-computers': 'Handoffs, the brief and documents travel by Back up now — not by the project’s git.',
   'setup-tools': 'MCP settings, skills and hooks are set up on each computer; nothing syncs them.',
 });
 
@@ -855,7 +855,7 @@ export function repoCheckedFiles(data) {
 export function repoNotSetNote(data) {
   const cands = repoCandidatesOf(data);
   const who = isStr(data && data.project) ? data.project : 'this project';
-  const l1 = escapeHtml('Where is ' + who + '’s code on this ' + thisMachine() + '? Set its folder so Setup can check ' + repoCheckedFiles(data) + '.');
+  const l1 = escapeHtml('Where is ' + who + '’s code on this ' + thisMachine() + '? Set its folder so The Curator can check ' + repoCheckedFiles(data) + '.');
   if (cands.length === 1) {
     return noteHtml(ICON_CIRC, l1, 'Found on this ' + thisMachine() + ': <span class="mem-setup-inline-path">' + escapeHtml(cands[0].display) + '</span>',
       btn2('use-repo', 'Use ' + cands[0].display, ' data-path="' + escapeHtml(cands[0].path) + '"')
@@ -1252,7 +1252,7 @@ export function harnessList(data) {
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
   if (!tools.length) {
     return '<p class="mem-setup-empty mem-hr-empty">' + escapeHtml('No agent harness on this project yet. A harness is '
-      + HARNESS_GLOSS + ' Add the one you use; Setup walks you through the four steps.') + '</p>';
+      + HARNESS_GLOSS + ' Add the one you use; The Curator walks you through the four steps.') + '</p>';
   }
   return '<ul class="mem-hr-list" aria-label="Agent harnesses for this project">' + tools.map((t) => harnessRow(t, data)).join('') + '</ul>';
 }
@@ -1271,8 +1271,8 @@ export function routeLineHtml(data) {
   const sync = (data && data.sync) || {};
   const g = (key) => '<span class="mem-setup-route-glyph" data-travels="' + key + '">' + SVG(GLYPH[key], 12) + '</span>';
   const knowledge = sync.configured
-    ? 'Notes, the brief and Documents travel by Back up now'
-    : 'Notes, the brief and Documents travel by your backup on GitHub, which is not set up on this computer';
+    ? 'Handoffs, the brief and documents travel by Back up now'
+    : 'Handoffs, the brief and documents travel by your backup on GitHub, which is not set up on this computer';
   const item = (key, words) => '<span class="mem-setup-route-item">' + g(key) + escapeHtml(words) + '</span>';
   return '<p class="mem-setup-route">'
     + item('personal-sync', knowledge)
@@ -1622,6 +1622,17 @@ export function provenSaveAt(t, data) {
 }
 
 /**
+ * Audit m8 (graded, not a cliff): this computer's own-name save that is OLDER than the proof window — said
+ * as an age beside the "set the folder" sentence, never a silent flip from Resumes at exactly 7 days.
+ * null when the save still proves (provenSaveAt) or there is none. Pure.
+ */
+export function olderSaveAt(t, data) {
+  const at = ownSaveHereAt(t, data);
+  if (!at || provenSaveAt(t, data)) return null;
+  return Number.isFinite(Date.parse(at)) ? at : null;
+}
+
+/**
  * THE HOOKS WORD (Agents setup, owner decision 9): hooks are OPTIONAL and
  * never decide Ready, so the word says what was seen, never "not measured":
  *   "not wired" · "wired · seen ‹age›" (a start or stop hook fired) ·
@@ -1879,7 +1890,9 @@ export function toolGuideSteps(t, data) {
       state = 'wait';
       html = p(label + ' reads ' + fileList(names) + '. Paste the agent instructions at the very top of ' + file
         + ' in your project’s top folder, then commit and push it so your other computers get it too.')
-        + p('Setup checks the file once you set where the project’s code is on this computer.');
+        + p('The Curator checks the file once you set where the project’s code is on this computer.')
+        + (olderSaveAt(t, data) ? '<p class="mem-setup-ev-p">' + escapeHtml('Its last save from this computer was ') + ageSpan(olderSaveAt(t, data), null)
+          + escapeHtml(', too long ago to show it found the project. Set the folder to check ' + file + '.') + '</p>' : '');
       doors = btn2('copy-block', 'Copy agent instructions') + btnG('choose-repo', 'Set the folder');
     } else {
       state = 'todo';
@@ -2148,7 +2161,7 @@ function removeSection(t) {
   const label = t.label || t.id;
   if (r.ok) {
     return '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">On this computer’s list</h3>'
-      + '<p class="mem-setup-ev-p">' + escapeHtml('You added ' + label + ' here. Removing it only stops Setup checking it on this computer — nothing is uninstalled, and “Connect an agent harness” brings it back.') + '</p>'
+      + '<p class="mem-setup-ev-p">' + escapeHtml('You added ' + label + ' here. Removing it only stops The Curator checking it on this computer — nothing is uninstalled, and “Connect an agent harness” brings it back.') + '</p>'
       + '<span class="mem-k-doors">' + btnG('remove-tool', 'Remove from this list', ' data-tool="' + escapeHtml(t.id) + '"') + '</span></section>';
   }
   if (t.userAdded !== true) return '';
@@ -2156,8 +2169,8 @@ function removeSection(t) {
     ? label + ' has saved this project, so it stays on the list — its saves are this project’s record.'
     : r.why === 'configured'
       ? (setupWordsSimple()
-        ? label + '’s settings on this computer name The Curator, so Setup keeps checking it. Take The Curator out of its settings to take it off the list.'
-        : label + '’s MCP settings on this computer name The Curator, so Setup keeps checking it. Take the entry out of its settings to take it off the list.')
+        ? label + '’s settings on this computer name The Curator, so The Curator keeps checking it. Take The Curator out of its settings to take it off the list.'
+        : label + '’s MCP settings on this computer name The Curator, so The Curator keeps checking it. Take the entry out of its settings to take it off the list.')
       : null;
   return why ? '<section class="mem-setup-ev"><h3 class="mem-setup-ev-h">On this computer’s list</h3><p class="mem-setup-ev-p">' + escapeHtml(why) + '</p></section>' : '';
 }
@@ -2242,7 +2255,7 @@ export function toolReaderContent(data, toolId, opts = {}) {
   // warning: every to-fix line is in a step above or in `notes`.
   const evFold = ev
     ? '<details class="mem-fold mem-setup-evfold"' + (opts.pro ? ' open' : '') + '>'
-      + '<summary class="mem-fold-summary">' + ICON_CHEV + '<span>' + escapeHtml(simple ? 'What The Curator read on this ' + word : 'What Setup read') + '</span>'
+      + '<summary class="mem-fold-summary">' + ICON_CHEV + '<span>' + escapeHtml(simple ? 'What The Curator read on this ' + word : 'What The Curator read') + '</span>'
       + '<span class="mem-fold-meta">' + escapeHtml('files on this computer'
         + (isStr(data.checkedAt) ? ', ' + (ageWordsFor(data.checkedAt, Date.now(), 'checked') || '') : '')) + '</span></summary>'
       + '<div class="mem-fold-body mem-setup-evbody">' + ev + '</div></details>'

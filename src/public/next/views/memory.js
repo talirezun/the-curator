@@ -4495,7 +4495,7 @@ function prjAgentsModel() {
       loadCatalogue().then((r) => { if (r && r.ok && isCurrentMount(tk) && isPro()) render(tk); });
     }
   }
-  const tbl = data ? stepsTableModel(data, { machineWord: word, pro, found, names: prjComputerNames() }) : null;
+  const tbl = data ? stepsTableModel(data, { machineWord: word, hereName: prjHereName(), pro, found, names: prjComputerNames() }) : null;
   if (tbl) {
     const crs = computerRows(data);
     tbl.computers = tbl.computers.map((c) => ({ ...c, index: (crs.find((r) => r.name === c.name) || {}).index }));
@@ -4799,7 +4799,7 @@ function harnessDrawer(toolId) {
   const word = thisMachine();
   const pro = isPro();
   // The words and states: model.js harnessDrawerModel (one place, both modes).
-  const dm = harnessDrawerModel(t, data, { machineWord: word, pro });
+  const dm = harnessDrawerModel(t, data, { machineWord: word, pro, hereName: prjHereName() });
   const cap = prjCapture();
   const t7 = cap && cap.savesByTool && Array.isArray(cap.savesByTool.tools) ? cap.savesByTool.tools.find((x) => x && x.id === toolId) : null;
   const old = toolReaderContent(data, toolId, { pro, word });
@@ -4812,7 +4812,7 @@ function harnessDrawer(toolId) {
   const body = harnessDrawerBody({ ...dm, facts, word })
     + (old && old.bodyHtml ? '<details class="cur-fold prj-drawer-steps"' + (pro || state.prjDrawerSteps ? ' open' : '') + ' data-fold-key="prj-drawer-steps"><summary class="cur-fold-summary"><span class="cur-fold-label">What Setup read, in full</span></summary><div class="cur-fold-body">' + old.bodyHtml + '</div></details>' : '');
   const repo = data.repo && (data.repo.display || data.repo.path);
-  const removable = harnessListRows(data, { machineWord: word }).find((r) => r.tool === toolId);
+  const removable = harnessListRows(data, { machineWord: word, hereName: prjHereName() }).find((r) => r.tool === toolId);
   return drawerContent({
     kicker: 'agent harness', brain: 'agents', title: dm.label,
     infoHtml: kitInfoTip({ id: 'prj-dr-harness-info', key: 'projects.harness' }),
@@ -6255,7 +6255,7 @@ function handoffReaderContent() {
 function previousHandoffHtml(prev) {
   if (!prev || typeof prev !== 'object') return '';
   const who = (typeof prev.harnessLabel === 'string' && prev.harnessLabel)
-    || (typeof prev.harness === 'string' && prev.harness) || 'another tool';
+    || (typeof prev.harness === 'string' && prev.harness) || 'another agent harness';
   const age = formatAge(effectiveSave({ writtenAt: prev.writtenAt || null }).seconds);
   return '<div class="mem-reader-previous" id="mem-reader-previous">'
     + '<span>' + escapeHtml('Previous handoff by ' + who + (age ? ' · ' + age : '')) + ' — </span>'
@@ -6274,7 +6274,7 @@ function previousHandoffHtml(prev) {
 function previousReaderContent(prev, scope, machine) {
   if (!prev || typeof prev !== 'object' || typeof prev.text !== 'string') return null;
   const who = (typeof prev.harnessLabel === 'string' && prev.harnessLabel)
-    || (typeof prev.harness === 'string' && prev.harness) || 'another tool';
+    || (typeof prev.harness === 'string' && prev.harness) || 'another agent harness';
   const split = splitHandoffPreamble(prev.text);
   const age = formatAge(effectiveSave({ writtenAt: prev.writtenAt || null }).seconds);
   const notes = [];
@@ -6292,7 +6292,7 @@ function previousReaderContent(prev, scope, machine) {
       prev.model ? 'model: ' + prev.model : null].filter(Boolean),
     bodyHtml: renderDescription('Recorded data: the handoff ' + who + ' left here'
         + (age ? ' ' + age : '') + ', which the current handoff replaced. It is kept once; '
-        + 'the next time another tool replaces this handoff, this copy is replaced too.')
+        + 'the next time another agent harness replaces this handoff, this copy is replaced too.')
       + notes.map((n) => '<div class="mem-note">' + icon('alertTriangle', 13) + '<span>'
         + escapeHtml(n) + '</span></div>').join('')
       + (split.headline ? '<p class="mem-reader-previous-headline">' + escapeHtml(split.headline) + '</p>' : '')
@@ -9201,7 +9201,7 @@ async function removeSetupTool(toolId, token) {
   if (!ok || !isCurrentMount(token)) return;
   if (setupReader && setupReader.kind === 'tool' && setupReader.key === toolId && isCurrentReader(setupReader.epoch)) closeReader();
   showToast({ key: 'setup-tools', tone: 'success', title: 'Removed ' + (t.label || t.id) + ' from this computer’s list',
-    lines: ['Setup no longer checks it here. Nothing was uninstalled; “Connect an agent harness” brings it back.'] });
+    lines: ['The Curator no longer checks it here. Nothing was uninstalled; “Connect an agent harness” brings it back.'] });
   await reloadSetupThenOpen(null, token);
   const add = typeof document !== 'undefined' ? document.getElementById('mem-setup-add') : null;
   if (add && typeof add.focus === 'function') { try { add.focus({ preventScroll: true }); } catch { add.focus(); } }
@@ -9238,16 +9238,22 @@ async function saveCustomTool(change, token, { reload = true } = {}) {
   return true;
 }
 
+/** The ONE write of a project's folder on this computer (the page's field and the drawer share it). */
+async function putRepoFolder(domain, project, p) {
+  const res = await fetch('/api/setup/projects/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project) + '/repo', {
+    method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: p || null }),
+  });
+  const j = await res.json().catch(() => ({}));
+  return { res, j };
+}
+
 /** Set (or clear) this computer's repository folder for the open project. */
 async function saveSetupRepo(p, token) {
   const domain = state.activeDomain;
   const project = state.activeProject;
   state.setupRepoDraft = p;
   try {
-    const res = await fetch('/api/setup/projects/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project) + '/repo', {
-      method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: p || null }),
-    });
-    const j = await res.json().catch(() => ({}));
+    const { res, j } = await putRepoFolder(domain, project, p);
     if (!isCurrentMount(token)) return;
     if (!res.ok) { state.setupRepoError = failText(j, res.status, 'The repository folder was not saved.'); patchSetup(token, true); return; }
     state.setupRepoError = null;
@@ -9298,10 +9304,7 @@ function openRepoPrompt(token) {
     const project = state.activeProject;
     ui.draft = p; ui.busy = true; ui.error = null; paint();
     try {
-      const res = await fetch('/api/setup/projects/' + encodeURIComponent(domain) + '/' + encodeURIComponent(project) + '/repo', {
-        method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ path: p || null }),
-      });
-      const j = await res.json().catch(() => ({}));
+      const { res, j } = await putRepoFolder(domain, project, p);
       ui.busy = false;
       if (!res.ok) { ui.error = failText(j, res.status, 'The folder was not saved.'); paint(); return; }
     } catch (err) { ui.busy = false; ui.error = 'The folder was not saved. Nothing was changed.'; paint(); return; }
@@ -9786,7 +9789,7 @@ function sessionFullReaderContent() {
   const read = state.projectRead;
   if (!data || !read) return null;
   return {
-    slug: 'Session start › in full',
+    slug: 'What an agent reads at the start, in full',
     title: 'What an agent receives',
     typeLabel: 'at the start',
     bodyHtml: '<div class="mem-setup-reader">'
@@ -10744,7 +10747,7 @@ async function connectCopy(id) {
   }
   try {
     await navigator.clipboard.writeText(plan.text);
-    showToast({ key: 'prj-connect-copy', tone: 'success', title: 'Setup text copied', lines: [plan.line.replace(/\.$/, '') + '.'] });
+    showToast({ key: 'prj-connect-copy', tone: 'success', title: 'The set-up text was copied', lines: [plan.line.replace(/\.$/, '') + '.'] });
   } catch {
     showToast({ key: 'prj-connect-copy', tone: 'danger', title: 'Could not copy', lines: ['Select it by hand — ' + plan.line.replace(/\.$/, '') + ':', plan.text] });
   }

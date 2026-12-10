@@ -503,9 +503,9 @@ section('§4 the layouts — Simple and Pro from one model (round 3, P7)');
     // RETIRED BY NAME (round 3): 'the only folds are the Record band, the
     // note's "more parts" and the drawer's "Every step, in full"' — the folds
     // are the drawers' "Your edits" / "What changed" and the harness drawer's
-    // "What Setup read, in full" (re-pointed at that closed list).
+    // "What The Curator read, in full" (re-pointed at that closed list).
     const folds = [...all.matchAll(/<details[^>]*data-fold-key="([^"]+)"/g)].map((x) => x[1]);
-    ok(folds.every((k) => k === 'prj-drawer-steps' || /^prj-diff-/.test(k)), mode + ': the only folds are the drawers’ "Your edits" / "What changed" and "What Setup read, in full"', [...new Set(folds)].join());
+    ok(folds.every((k) => k === 'prj-drawer-steps' || /^prj-diff-/.test(k)), mode + ': the only folds are the drawers’ "Your edits" / "What changed" and "What The Curator read, in full"', [...new Set(folds)].join());
     // RETIRED BY NAME (round 3): '…no numbered steps 1–5' — the to-do rail
     // (P7-15) numbers its steps for a screen reader ("Step 2 of 4"), by design.
     ok(!/settings-block-num|cur-section-num/.test(all), mode + ': no numbered settings sections');
@@ -1426,7 +1426,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
       setTimeout: (fn, ms) => { timers.push(ms); }, reportAsyncActionFailure: () => {},
       failText: (j) => j.error, fetch: async () => ({ ok: false, status: 400, json: async () => ({ error: 'There is no folder at /no/such on this computer.' }) }) };
     env.maybeLoadSetup = () => painted.push('reload');
-    const api = liftRun(['saveSetupRepo', 'patchSetup', 'render'], env);
+    const api = liftRun(['putRepoFolder', 'saveSetupRepo', 'patchSetup', 'render'], env);
     await api.saveSetupRepo('/no/such', 1);
     ok(painted.includes('main') && timers.length === 0 && /no folder/.test(env.state.setupRepoError || ''),
       'item 1: Use/Enter on a folder that does not exist, caret STILL in the field → the refusal paints AT ONCE (never deferred to the blur)', JSON.stringify({ painted, timers, err: env.state.setupRepoError }));
@@ -1980,7 +1980,7 @@ section('§R3 relayModel — lanes per computer, the newest save on the line, pa
   // v4.13.0: relayFigure draws the TIMELINE (every dot a press), from handoffsTimeline.
   void w;
   const pic = P.relayFigure(timelineOf(false), 660);
-  ok(/data-viz="relay"/.test(pic) && /a save — it writes the latest handoff/.test(words(pic)) && !/kit-relay-line"/.test(pic), 'the timeline is dots on straight lanes with its legend (no curve between computers, gate #5)');
+  ok(/data-viz="relay"/.test(pic) && !/prj-relay-legend|a save — it writes the latest handoff/.test(words(pic)) && !/kit-relay-line"/.test(pic), 'the timeline is dots on straight lanes; its legend is the ⓘ\'s, not four lines under it (gate #5, audit polish 3)');
 }
 
 section('§R4 gridModel — this computer agrees with agentKind; another computer only what a save proves (17 real payloads)');

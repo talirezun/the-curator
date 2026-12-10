@@ -128,7 +128,7 @@ export function handoff(o) {
           + '</li>';
       }).join('') + '</ul></div>'
     : '';
-  return '<section class="kit-ho' + (picks.length ? '' : ' is-alone') + '" data-part="handoff" aria-label="' + escapeHtml(str(opts.label) || 'The latest note and who picks it up') + '">'
+  return '<section class="kit-ho' + (picks.length ? '' : ' is-alone') + '" data-part="handoff" aria-label="' + escapeHtml(str(opts.label) || 'The latest handoff and who picks it up') + '">'
     + '<div class="kit-ho-main">' + card + (picks.length ? linesSvg(picks) + picksHtml : '') + '</div>'
     + (typeof opts.foot === 'string' && opts.foot ? '<div class="kit-ho-foot">' + opts.foot + '</div>' : '')
     + '</section>';

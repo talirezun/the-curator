@@ -149,13 +149,13 @@ export const ENTRY_NOT_FOUND_WORD = 'Connected · entry not found';
 export const MARKER_WORDS = Object.freeze({
   // v4.11: 'On this project' / 'Not on this project' — a harness's place in
   // the Connect drawer's pick list (harness-surfaces D2, mockup m1).
-  // v4.12.0 (n1): 'Latest note' — the session whose note "continue" resumes.
+  // v4.12.0 (n1): 'Latest handoff' — the session whose handoff "continue" resumes.
   // v4.12.0 (Backup, b1-b5): 'Token works' / 'Token refused' / 'Token not
   // checked yet', 'Not in the backup' (an original file), 'Not backed up yet',
   // 'Last backup not known here', 'Changes not counted'. The age and count
   // forms ("Backed up 2 h ago", "14 changes waiting") are composed by
   // views/sync/page.js stateMark in the same markup.
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest note', 'Token works']),
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Resumes', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'Token works']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —

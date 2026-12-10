@@ -845,7 +845,7 @@ export function agentMatrix(data, o = {}) {
       id: 'tool:' + t.id + ':here',
       tool: t.id,
       harness: labelOf(t),
-      computer: 'this ' + word,
+      computer: o.hereName || 'this ' + word,
       kind: h.kind,
       reason: h.kind === 'ready' ? '—' : agentReason(t, data, o),
       connected: partWord(parts.mcp),
@@ -908,7 +908,7 @@ export function computerRows(data) {
 
 /** The three travel routes, said once (Computers tab). */
 export const TRAVEL_ROUTES = Object.freeze([
-  { what: 'Notes, the brief, documents and the wiki', how: 'Back up now' },
+  { what: 'Handoffs, the brief, documents and the wiki', how: 'Back up now' },
   { what: 'The instruction file and .curator-project', how: 'your project’s git' },
   { what: 'The agent connection, skills and hooks', how: 'set up on each computer' },
 ]);
@@ -1620,7 +1620,7 @@ export function harnessListRows(data, o = {}) {
     const h = harnessRow(t, data, o);
     const hereAt = ownSaveHereAt(t, data);
     const where = [];
-    if (hereAt) where.push('this ' + word + ' · ' + withAge('saved', fmtAge(hereAt)));
+    if (hereAt) where.push((o.hereName || 'this ' + word) + ' · ' + withAge('saved', fmtAge(hereAt)));
     const reason = h.kind === 'ready' ? '' : agentReason(t, data, o);
     // m3 (audit 2026-12-01): a reason that already says where and when it
     // last saved ("— it last saved 2 months ago on travel-air") is not
@@ -2333,7 +2333,7 @@ export function harnessDrawerModel(t, data, o = {}) {
     line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.')
       // R1 (fix round 2): a drawer says WHY a time reads "just now" or "time not known".
       + (clockAheadNote(c.at) ? ' (' + clockAheadNote(c.at) + ')' : '') }));
-  return {
+  const model = {
     id: t.id, label: card.label, file, pro,
     kind: st.kind, word: st.word,
     // The drawer's ONE line beside its marker: where, and why (the card's reason).
@@ -2348,6 +2348,30 @@ export function harnessDrawerModel(t, data, o = {}) {
     checks, rail, groups, others,
     openIn: { tool: t.id, label: card.label },
   };
+  return nameThisComputer(model, o.hereName);
+}
+
+/**
+ * Audit m4: one name per thing. The page header and the grid say "Mac mini";
+ * a drawer line must not say "this Mac" for the same computer. Replaces
+ * "this Mac|PC|computer" in the model's text fields with the computer's name
+ * ("Has saved from this Mac" → "Has saved from Mac mini"). With no name, unchanged.
+ */
+export function nameThisComputer(model, name) {
+  const n = isStr(name) ? name.trim() : '';
+  if (!n) return model;
+  const fix = (v) => (typeof v === 'string' ? v.replace(/\bthis (?:Mac|PC|computer)\b/g, n) : v);
+  const walk = (v) => {
+    if (typeof v === 'string') return fix(v);
+    if (Array.isArray(v)) return v.map(walk);
+    if (v && typeof v === 'object') {
+      const out = {};
+      for (const k of Object.keys(v)) out[k] = (k === 'attrs' || k === 'id' || k === 'tool' || k === 'diff') ? v[k] : walk(v[k]);
+      return out;
+    }
+    return v;
+  };
+  return walk(model);
 }
 
 /** ≈ words from ≈ tokens (Simple says words: no token arithmetic, P7). */

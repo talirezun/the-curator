@@ -33,7 +33,7 @@ export function folderDrawerContent(st) {
   const list = found.length ? drawerGroup({
     label: 'Found on this ' + word + ' · ' + found.length,
     rows: found.map((c) => ({
-      icon: 'folder', title: str(c.display) || c.path, sub: str(c.why) || undefined,
+      icon: 'source', title: str(c.display) || c.path, sub: str(c.why) || undefined,
       action: { kind: 'secondary', label: 'Use this folder', attrs: { 'data-fd-act': 'use-found', 'data-path': c.path } },
     })),
   }) : '';

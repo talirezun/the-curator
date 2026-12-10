@@ -250,7 +250,7 @@ export function needsFixId(item, i) {
  *  fix (the FIRST is the view's primary) and a › to its drawer. */
 export function needsHtml(items, o = {}) {
   const list = Array.isArray(items) ? items : [];
-  return needsHome({ label: NEEDS_HOME_LABEL, items: list.map((it, i) => ({
+  return needsHome({ label: NEEDS_HOME_LABEL, noCount: true, items: list.map((it, i) => ({
     key: it.id,
     reason: it.reason,
     detail: it.detail,
@@ -279,6 +279,7 @@ export function relayWidthFor(viewport) {
 }
 
 /** The legend under the timeline (m3): what a save, a bundle and the ring are. */
+// Audit polish 3: the legend lives in the timeline's ⓘ (explainer `context.overview`); kept as the source of its words.
 export const RELAY_LEGEND = Object.freeze([
   'a save — it writes the latest handoff of that agent harness on that computer; the one it replaces keeps only its headline',
   '“N saves” = saves close together, one dot',
@@ -291,7 +292,6 @@ export const RELAY_LEGEND = Object.freeze([
 export function relayFigure(t, width) {
   return relay({ label: t.label, width: Number.isFinite(width) ? width : 820, lanes: t.lanes, saves: t.saves, now: t.now, from: t.from,
     ticks: t.ticks, partial: t.partial, chainLine: false, press: true, pressIdPrefix: 'prj-save-', latestWord: 'latest handoff', nowLine: true })
-    + '<ul class="prj-relay-legend">' + RELAY_LEGEND.map((l) => '<li class="prj-sub">' + esc(l) + '</li>').join('') + '</ul>'
     + (t.partial === true ? '<p class="prj-sub prj-relay-floor">At least: only the newest saves were read — there may be more.</p>' : '');
 }
 
@@ -501,9 +501,11 @@ export function recordBody(m) {
 /** One cell: a marker shape + ONE word, then a quiet "open now" / "used …"
  *  or the neutral "in use now"; the ◆ cell carries "Fix it in Handoffs ›"
  *  (the fix lives once, in the Handoffs tab's needs home — P7-3). */
-function gridCell(c, rowId, colId) {
+function gridCell(c, rowId, colId, colName) {
   const k = ['needs-you', 'ready', 'working', 'error', 'unknown', 'waiting'].includes(c.kind) ? c.kind : 'off';
   return '<div class="prj-grid-slot" role="cell" data-state="' + k + '" data-col="' + esc(colId) + '"' + (c.later ? ' data-later="1"' : '') + (c.live ? ' data-live="1"' : '') + (c.waiting ? ' data-waiting="1"' : '') + '>'
+    // Audit m6: at phone width the column headers are gone, so each cell names its computer.
+    + (colName ? '<span class="prj-grid-cn">' + icon('computer', { size: 12 }) + esc(colName) + '</span>' : '')
     + '<span class="prj-grid-main">' + markerShape(k, 14) + '<span class="prj-grid-word">' + esc(c.text) + '</span>'
     + (c.later ? infoTip({ id: 'prj-later-' + String(rowId).replace(/[^A-Za-z0-9_-]/g, '-'), key: 'projects.set-up-later' }) : '')
     // v4.13.0 (owner T1): "Connected · entry not found" carries its ⓘ.
@@ -527,7 +529,7 @@ export function harnessGridHtml(g) {
     + '<span role="rowheader" class="prj-grid-rh"><span class="prj-grid-mono" aria-hidden="true">' + esc(r.mono) + '</span>'
     + '<span class="prj-grid-names"><button type="button" class="prj-grid-name" data-kit-row-open="harness:' + esc(r.id) + '">' + esc(r.name) + '</button>'
     + (r.sub ? '<span class="prj-grid-rsub">' + esc(r.sub) + '</span>' : '') + '</span></span>'
-    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id)).join('') + '</div>').join('');
+    + cols.map((c) => gridCell((r.cells && r.cells[c.id]) || { kind: 'off', text: '—' }, r.id, c.id, c.name)).join('') + '</div>').join('');
   // The legend names the states the grid draws — never an amber key on a
   // grid where nothing needs you (amber is needs-you only).
   const kinds = new Set(g.rows.flatMap((r) => cols.map((c) => (r.cells && r.cells[c.id] && r.cells[c.id].kind) || 'off')));
@@ -596,7 +598,10 @@ export function agentsPanel(m) {
   // drawer (no button: the fix is Next session's, once). Pro keeps the full
   // line with Copy the instructions.
   if (!m.pro && gridHtml && Array.isArray(m.files) && m.files.length) {
-    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions', action: '' }));
+    // Audit polish 2: "folder not set" is said ONCE. With no folder every file would
+    // say it, so Simple shows one chip (the file names are Pro's).
+    const noFolder = m.files.every((f) => f && f.word === 'folder not set');
+    out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files: noFolder ? [{ name: 'Project folder', kind: 'off', word: 'not set' }] : m.files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions', action: '' }));
   }
   if ((m.pro || !gridHtml) && Array.isArray(m.files) && m.files.length) {
     out.push(eyebrow('This project’s instructions', { info: infoTip({ id: 'prj-instr-info', key: 'context.setup' }), aside: '<span class="prj-sub">carried by the project’s git</span>' }));

@@ -210,7 +210,7 @@ section('§3  repository not set: a quiet note naming what was not checked, and 
   const rn = notes(html).find((n) => /mem-setup-repo-note/.test(html) && /code on this Mac/.test(n)) || '';
   // v3.79.0 (contract §A): a question, on two lines — where the code is, and
   // what setting it checks; then what was found here.
-  ok(/<span class="mem-setup-note-l1">Where is curator’s code on this Mac\? Set its folder so Setup can check CLAUDE\.md, AGENTS\.md and \.curator-project\.<\/span>/.test(rn),
+  ok(/<span class="mem-setup-note-l1">Where is curator’s code on this Mac\? Set its folder so The Curator can check CLAUDE\.md, AGENTS\.md and \.curator-project\.<\/span>/.test(rn),
     'the note asks where the code is and names what setting it checks', textOf(rn));
   ok(/<span class="mem-setup-note-l2">Found on this Mac: <span class="mem-setup-inline-path">~\/second-brain<\/span><\/span>/.test(rn), '…line 2: what was found here', rn);
   ok(/data-setup-act="use-repo" data-path="\/Users\/t\/second-brain">Use ~\/second-brain</.test(rn), 'exactly one folder found → "Use ~/second-brain", one click', rn);
@@ -627,7 +627,7 @@ section('§16 how each part travels — a greyscale pill per fold, one line per 
     'each is the .mem-ws-mine pill with a glyph — no colour, no identity dot');
   const count = (key) => textOf(foldNamed(html, key).body);
   ok(count('setup-tools').includes('MCP settings, skills and hooks are set up on each computer; nothing syncs them.'), 'Tools: nothing syncs them');
-  ok(count('setup-computers').includes('Notes, the brief and Documents travel by Back up now — not by the project’s git.'), 'Computers: they travel by Back up now');
+  ok(count('setup-computers').includes('Handoffs, the brief and documents travel by Back up now — not by the project’s git.'), 'Computers: they travel by Back up now');
   const set = S.renderSetupBody({ data: { ...old(), toFix: [] } }, { openFolds: ALL_OPEN });
   ok(textOf(foldNamed(set, 'setup-repo').body).includes('These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.'),
     'Repository (set): only through the project’s git; Back up now does not carry them');
@@ -831,7 +831,7 @@ section('§21 "+ Add a tool" is the composer\'s model menu: two-line rows, a sen
 {
   const cfg = S.setupToolPickerCfg({ ...maint(), addable: addable380() });
   ok(cfg.menuClass === 'lb-rich mr-menu' && cfg.minWidth === 360, 'the model menu\'s surface: `lb-rich mr-menu` (360–420 px), never full-bleed', JSON.stringify([cfg.menuClass, cfg.minWidth]));
-  ok(/^<p class="mr-foot">Adds it to this list so Setup can guide you through it on this computer\. Claude Code and Antigravity are already on the list\.<\/p>$/.test(cfg.footHtml), 'the foot line, the model menu\'s `.mr-foot`: what adding does, and who is already listed (v4.2)', cfg.footHtml);
+  ok(/^<p class="mr-foot">Adds it to this list so The Curator can guide you through it on this computer\. Claude Code and Antigravity are already on the list\.<\/p>$/.test(cfg.footHtml), 'the foot line, the model menu\'s `.mr-foot`: what adding does, and who is already listed (v4.2)', cfg.footHtml);
   const row = (v) => cfg.options.find((o) => o.value === v);
   ok(cfg.options.every((o) => typeof o.html === 'string' && o.html.startsWith('<span class="mr-body">')), 'every row owns its body: the model row\'s `.mr-body`');
   ok(/<span class="mr-title">OpenAI Codex CLI<\/span><span class="mr-meta">reads AGENTS\.md<span class="mr-sep" aria-hidden="true"> · <\/span>MCP config in ~\/\.codex<\/span>/.test(row('codex').html),
@@ -886,7 +886,7 @@ section('§22 Remove — where it would take the row away, and why a saved tool 
   ok(!/remove-tool/.test(sr) && /has saved this project, so it stays on the list — its saves are this project’s record/.test(sr), 'a tool that has SAVED: no Remove, and the reader says why');
   ok(!/remove-tool/.test(foldNamed(S.renderSetupBody({ data: saved }, { openFolds: ALL_OPEN }), 'setup-tools').body), '…and no row trash');
   const conf = { ...d, tools: [{ ...ws, removable: { ok: false, why: 'configured' } }] };
-  ok(/MCP settings on this computer name The Curator, so Setup keeps checking it/.test(S.toolReaderContent(conf, 'windsurf').bodyHtml), 'configured here: says why it stays');
+  ok(/MCP settings on this computer name The Curator, so The Curator keeps checking it/.test(S.toolReaderContent(conf, 'windsurf').bodyHtml), 'configured here: says why it stays');
   ok(!/On this computer’s list/.test(S.toolReaderContent(maint(), 'claude-code').bodyHtml), 'a tool nobody added: no Remove section at all');
   ok(S.removableOf({ custom: true, saved: { at: null } }).ok === true && S.removableOf({ custom: true, userAdded: false }).ok === false
     && S.removableOf({ id: 'codex' }).ok === false, 'a v3.79.0 payload (no `removable`): only a custom tool the owner added');
@@ -962,9 +962,9 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
   ok(verifiedNoSkills.state === 'skip' && /has no skills support — skip this step/.test(verifiedNoSkills.html) && !verifiedNoSkills.doors, 'a tool known to have no skills: skip, no downloads');
   const ready = { ...maint().tools[0], status: 'ready' };
   // v4.2: one layout for every harness — a ready one opens on the same guide,
-  // its steps done, with the evidence behind "What Setup read".
+  // its steps done, with the evidence behind "What The Curator read".
   const rb = S.toolReaderContent({ ...maint(), tools: [ready] }, 'claude-code').bodyHtml;
-  ok(/mem-setup-guide/.test(rb) && /What Setup read/.test(rb), 'a READY harness opens on the same guide, the evidence behind "What Setup read"');
+  ok(/mem-setup-guide/.test(rb) && /What The Curator read/.test(rb), 'a READY harness opens on the same guide, the evidence behind "What The Curator read"');
   const sv = S.toolGuideSteps({ ...ag, saved: { state: 'ok', at: iso(60e3), thisMachine: true, scope: 'antigravity', wrongScope: false } }, agd).steps[3];
   ok(sv.state === 'done' && /data-age-at=/.test(sv.html), 'saved from here under its own name: step 4 done, with the age');
   const elsewhere = S.toolGuideSteps({ ...ag, saved: { state: 'ok', at: iso(60e3), thisMachine: false, machine: 'mac-b', scope: 'antigravity' } }, agd).steps[3];
