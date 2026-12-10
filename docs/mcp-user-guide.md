@@ -97,7 +97,7 @@ v3.70.0, byte-identical.
 `get_working_state`, the `my-curator context` CLI Markdown and every session-start hook now carry
 one shared classification of the brief's authority — `owner`, `commissioned`, `mirror`,
 `suspect` or `unverified` — computed by the same function Ask uses, never assumed by whichever
-surface is rendering it. A brief sitting in a read-only Shared Brain read-only copy is always presented as
+surface is rendering it. A brief sitting in a read-only Shared Brain is always presented as
 untrusted recorded data, never as the owner's own standing instructions, on every one of those
 surfaces alike.
 
@@ -136,7 +136,7 @@ The key idea: a frontier model doesn't just *read* your wiki — it can *travers
 
 When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the shared wiki appears on your computer as a `shared-<slug>` domain. **The mutating tools — `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue`, `save_working_state`, `save_project_brief`, `save_foundation` — refuse on these read-only copies** with a clear steer:
 
-> *"Domain 'shared-cohort' is a read-only Shared Brain read-only copy. Direct writes here would not propagate to other members and would be overwritten on the next pull. To contribute, call this tool on your personal opted-in domain (e.g. 'work-ai'), then press "Send" on that Shared Brain's page, from the Team’s brain view."*
+> *"Domain 'shared-cohort' is a read-only Shared Brain. Direct writes here would not propagate to other members and would be overwritten on the next pull. To contribute, call this tool on your personal opted-in domain (e.g. 'work-ai'), then press "Send" on that Shared Brain's page, from the Team’s brain view."*
 
 > That refusal message is quoted verbatim from `mcp/util.js`, signpost included. It is **model-read**, so the last few words are load-bearing: a stale location does not merely misinform a reader, it sends an agent — and through it you — to a screen that cannot do the thing. Sending moved out of Backup at the v3.9.0 cutover, onto a domain's **Shared Brain** section at v3.64.0, and with the three brains to **Team's brain** on the rail, where each Shared Brain has its own page with **Send**, **Get updates** and (for an admin) **Combine**.
 
@@ -182,7 +182,7 @@ file, and changes nothing but its own `my-curator` entry.
 > setup text to paste, with **Copy the setup text**; and the two skills) → **3 · Point it at this
 > project** (the agent instructions for the file it reads, its first save) → **Done**. The agent
 > joins the project's list only when you go ahead. Every agent's state afterwards is on that project's **Agents** tab
-> ([user guide §13e](user-guide.md#13e-the-system-check-in-the-app)). The steps below are the same
+> ([user guide §13e](user-guide.md#13e-connecting-an-agent-harness-in-the-app)). The steps below are the same
 > install, from **Settings › Agents** (called *MCP server* until v4.6.0) with **Pro** on: that tab
 > keeps the machine-wide view and opens with a notice — *"Connect agents from a project."* — whose
 > **Connect an agent** button opens that flow. With Pro off, Settings › Agents shows one row per agent
@@ -797,7 +797,7 @@ Composing every answer from source text instead of the compiled wiki would quiet
 ### What to expect
 
 - **Text only, never binary.** PDFs are text-extracted before Claude ever sees them; the tool cannot return raw file bytes. Response size is capped well under the MCP's response budget, and the response says explicitly when it was truncated.
-- **"The original isn't on this computer" is a normal answer, not an error.** Sources (`raw/`) are deliberately never backed up — only your wiki pages are. On any computer other than the one you added a document on, `get_raw_source` reports the filename, size, and add date it still knows about, and says plainly that the file itself isn't here. This is expected after a Backup pull or on a Shared Brain read-only copy, and nothing about your wiki page is affected.
+- **"The original isn't on this computer" is a normal answer, not an error.** Sources (`raw/`) are deliberately never backed up — only your wiki pages are. On any computer other than the one you added a document on, `get_raw_source` reports the filename, size, and add date it still knows about, and says plainly that the file itself isn't here. This is expected after a Backup pull or on a Shared Brain, and nothing about your wiki page is affected.
 - **A `source:` that's a URL is reported as-is, never fetched.** Some summaries record a web page rather than a local file (e.g. `medium.com/@author`). Claude sees that value as text; The Curator never turns it into an outbound request.
 
 ### Phrases that work
@@ -917,7 +917,7 @@ read nor written, and no tool is driven on a path that makes an AI call, so a ru
 and needs no key. The lines it writes go to the real `.mcp-usage.jsonl`, marked, which is the
 whole point: that is what puts a reading on every tile.
 
-**Security.** Every tool validates its `domain` and `slug` arguments before touching disk, and the filesystem adapter refuses to resolve any path outside your knowledge folder — even if a prompt injection tries to steer the model toward `../../../etc/passwd`, the request returns "Invalid slug" without ever touching disk. The fourteen read tools are strictly read-only, as are three of the ten health/authoring tools (`scan_wiki_health`, `scan_semantic_duplicates`, `get_health_dismissed`) — seventeen of the twenty-four never change anything on disk. Of the seven that do (v2.5.2+, plus `save_working_state`, `save_project_brief` and `save_foundation`), `compile_to_wiki` is hard-capped at 50 KB/page and 10 pages/call and is idempotent per conversation; all seven refuse a read-only Shared Brain read-only copy outright, and every write is recorded locally in `.mcp-write-log.jsonl` — see "Safety features" below. `get_raw_source` (v3.5.0) is read-only and returns extracted text only; it never emits raw file bytes.
+**Security.** Every tool validates its `domain` and `slug` arguments before touching disk, and the filesystem adapter refuses to resolve any path outside your knowledge folder — even if a prompt injection tries to steer the model toward `../../../etc/passwd`, the request returns "Invalid slug" without ever touching disk. The fourteen read tools are strictly read-only, as are three of the ten health/authoring tools (`scan_wiki_health`, `scan_semantic_duplicates`, `get_health_dismissed`) — seventeen of the twenty-four never change anything on disk. Of the seven that do (v2.5.2+, plus `save_working_state`, `save_project_brief` and `save_foundation`), `compile_to_wiki` is hard-capped at 50 KB/page and 10 pages/call and is idempotent per conversation; all seven refuse a read-only Shared Brain outright, and every write is recorded locally in `.mcp-write-log.jsonl` — see "Safety features" below. `get_raw_source` (v3.5.0) is read-only and returns extracted text only; it never emits raw file bytes.
 
 **What a slug is allowed to contain (widened in v3.9.1).** Lowercase letters, digits, hyphens, underscores, and **interior dots** — so `claude-sonnet-3.5`, `gemini-2.5-flash`, `industry-5.0`, `apache-2.0-license` and `express.js` are all addressable. Before v3.9.1 every dot was refused, and the effect was silently self-contradictory: `search_wiki` and `get_index` would happily *show* you those pages, and then `get_node`, `get_backlinks`, `get_connected_nodes`, `get_summary` and `get_raw_source` would all answer *"Invalid slug"* for the exact slug they had just advertised. Across the six real domains it was measured on, that made **73 of 4,751 pages discoverable but unreadable**, and `get_raw_source` unusable for every summary whose source file was actually present.
 

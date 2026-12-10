@@ -299,7 +299,7 @@ Your knowledge does not have to die with you. Your expertise — the real textur
 
 Installation is a single command — the app installs itself and opens in your browser automatically. A step-by-step onboarding wizard walks you through the setup. The default AI model, [Google Gemini 2.5 Flash](https://ai.google.dev/gemini-api/docs/models#gemini-2.5-flash), has a free tier generous enough that most users will pay nothing at all for the processing.
 
-> **Update, 26 September 2026.** On a Mac there is now also a packaged app, a `.dmg` (still a preview, not yet notarised). The wizard was replaced by a small **Getting started** panel that never blocks you ([user guide §5](../../docs/user-guide.md#5-first-run--the-getting-started-panel)). The default model is Gemini 2.5 **Flash Lite**, and its free tier is rate-limited: fine for trying the app, not for serious use. Expect to enable billing; what that costs in practice is in [§19](../../docs/user-guide.md#what-pay-as-you-go-actually-costs-real-numbers).
+> **Update, 26 September 2026.** On a Mac there is now also a packaged app, a `.dmg` (still a preview, not yet notarised). The wizard was replaced by a small **Getting started** panel that never blocks you ([user guide §5](../../docs/user-guide.md#5-first-run--the-setup-panel)). The default model is Gemini 2.5 **Flash Lite**, and its free tier is rate-limited: fine for trying the app, not for serious use. Expect to enable billing; what that costs in practice is in [§19](../../docs/user-guide.md#what-pay-as-you-go-actually-costs-real-numbers).
 
 You can also see a working example of a real knowledge base built with the app *(update, 26 September 2026: that example repository is no longer public, so the link has been removed)*.
 

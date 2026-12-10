@@ -16,7 +16,7 @@ Health has always scanned your wiki for structural issues — broken links, page
 | 2 | Pages nothing links to | Proposes up to 5 existing pages that should link to the orphan, each with an AI-written bullet description. | **v2.4.4** ✅ |
 | 3 | Semantic near-duplicates | Detects pages like `email.md` + `e-mail.md`, `rag.md` + `retrieval-augmented-generation.md`, `neural-network.md` + `neural-networks.md` that are the same concept under different slugs. | **v2.4.5** ✅ |
 
-Issues that the algorithm solves perfectly (missing backlinks, folder-prefix links, hyphen variants, cross-folder duplicates) are **not** AI-assisted — determinism wins there. For the structural-scan checks and step-by-step fix walk-throughs (especially **Hyphen variants** with honorific-aware grouping in v3.0.1-beta.3+), see [docs/user-guide.md §17 Health](user-guide.md#17-health).
+Issues that the algorithm solves perfectly (missing backlinks, folder-prefix links, hyphen variants, cross-folder duplicates) are **not** AI-assisted — determinism wins there. For the structural-scan checks and step-by-step fix walk-throughs (especially **Hyphen variants** with honorific-aware grouping in v3.0.1-beta.3+), see [docs/user-guide.md §17 Health](user-guide.md#17-wiki-health).
 
 ---
 
@@ -498,7 +498,7 @@ Because the provider is resolved through the same single chokepoint, adding Open
 
 No existing endpoint was modified. The `orphanLink` and `semanticDupe` fix types are pseudo-types — the scanner never emits them; they exist only as routing keys so AI-applied operations go through the same `fixIssue()` chokepoint as every other write.
 
-## Health on Shared Brain read-only copy domains (`v3.0.0-beta+`)
+## Health on Shared Brain domains (`v3.0.0-beta+`)
 
 If you've joined a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the shared wiki appears on your computer as a `shared-<slug>` domain. Health **scanning** works normally on these read-only copies — you can run a scan, see broken links / pages nothing links to / duplicates, and review them.
 

@@ -13,7 +13,7 @@ You keep your private brain private. You only share what you choose. The shared 
 
 **Why an LLM is required, and where it runs.** Mechanical file merge produces a bigger wiki. LLM combine produces a *better* wiki — resolving conflicting formulations, eliminating broken cross-fellow wikilinks, enriching sparse pages, attributing provenance. The LLM runs **locally on each member's computer** (using the Gemini Flash Lite key they already have configured for add), pre-processing their changed pages into compact `DeltaSummary` objects before pushing. The shared wiki brain receives structured knowledge summaries — not raw wiki files.
 
-**Status**: opt-in beta — introduced in v3.0.0-beta.1 and **still beta as of v3.65.0**. The wizard, the invite-token flow and every documented path are GitHub-only; a Cloudflare R2 backend is planned for a future release (see [Roadmap](#7--roadmap)). A `local` filesystem backend also exists and is reachable by hand-writing a connection — see [§3 Architecture](#3--architecture) for the licensing consequence. Since v3.6.1 invite tokens are GitHub-only at both ends: `/generate-invite` refuses to mint a non-GitHub token and `/parse-invite` refuses to accept one, so the `local` backend cannot be reached through an invite. Note: v3.1.0 — once pencilled in for Shared Brain GA — shipped as unrelated infrastructure work, and the releases since have gone to other subsystems, so the Shared Brain milestones below have shifted to later, not-yet-numbered releases (see [Roadmap](#7--roadmap)).
+**Status**: opt-in beta — introduced in v3.0.0-beta.1 and **still beta as of v3.65.0**. The wizard, the invite-token flow and every documented path are GitHub-only; a Cloudflare R2 backend is planned for a future release (see [Roadmap](#7--roadmap)). A `local` filesystem backend also exists and is reachable by hand-writing a connection — see [§3 Architecture](#3--architecture) for the licensing consequence. Since v3.6.1 invite codes are GitHub-only at both ends: `/generate-invite` refuses to mint a non-GitHub token and `/parse-invite` refuses to accept one, so the `local` backend cannot be reached through an invite. Note: v3.1.0 — once pencilled in for Shared Brain GA — shipped as unrelated infrastructure work, and the releases since have gone to other subsystems, so the Shared Brain milestones below have shifted to later, not-yet-numbered releases (see [Roadmap](#7--roadmap)).
 
 ---
 
@@ -463,11 +463,11 @@ Triggered weekly or on admin demand. Per Decision 4, applies rules 1-5:
 - **Rule 2** — Union/subtract links per spec (Decision 2 filter enforces same-domain only)
 - **Rule 3** — Jaccard heuristic flags near-duplicate facts; targeted LLM resolves each
 - **Rule 4** — Provenance section auto-appended with shortened member UUIDs (always, on every shared page, with no flag involved — the `attribute_by_name` opt-in gates the *contribution payload*, never a wiki page; see Decision 6a)
-- **Rule 5** — Collective `index.md` rebuilt
+- **Rule 5** — The shared wiki `index.md` rebuilt
 
 *A Pull does not write a read-only copy's `index.md`* — a `shared-*` read-only copy's own `index.md` stays the creation stub (a Pull writes only the three page folders). Because of that, Health's **Index gaps** check (v3.83.0) is skipped on read-only read-only copies, and `get_index` with `view: "pages"` is the way to list a read-only copy's pages completely.
 
-Runs locally on admin's computer. Collective storage just receives the written pages — no cloud compute.
+Runs locally on admin's computer. Shared storage just receives the written pages — no cloud compute.
 
 **Processed-submission tracking (v3.0.3).** `meta/state/last-synthesis.json` carries a `watermark` (the max `contributed_at` across fully-processed submissions — derived from the contributions' own stamps, never the admin's clock) plus a window-bounded `processed_ids` list. Contributions are listed from `watermark − 24h` and deduplicated by ID, so clock skew between computers and pushes landing mid-synthesis can no longer silently skip anyone. A submission is marked processed **only when every page it touches wrote successfully** — failed pages leave their submissions queued for the next run instead of being consumed.
 
@@ -555,7 +555,7 @@ This requires either a hosted GitHub App or organisation-managed installations. 
 
 - **Branch-per-cohort mode** — single repo serving multiple parallel cohorts (course sections, research subgroups) with branch-protected writes.
 - **Diff history UI** — visualise what changed in the shared wiki between combine runs.
-- **Roll-up dashboards** — admin sees contribution velocity, conflict-marker counts, orphan rates per group.
+- **Roll-up dashboards** — admin sees contribution velocity, conflict-marker counts, rates of pages nothing links to, per group.
 - **Combine automation** — scheduled / triggered automatic combine without manual admin click.
 
 None of these are committed; they're items in the backlog we'd evaluate after v3.x has real group deployments to learn from.

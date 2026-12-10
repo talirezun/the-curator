@@ -1309,12 +1309,12 @@ never merged, never rewritten); round-tripping raw text through the textarea and
 reproduces the identical `sha256`, checked in the offline suite rather than merely asserted here.
 
 **One reader-note correction, found on the way.** Before v3.61.0 the reader overlay captioned
-*every* foundation "Read-only Shared Brain read-only copy" — copy written for the one case that existed at
+*every* foundation "Read-only Shared Brain" — copy written for the one case that existed at
 the time (a repo-owned read-only copy) and never revisited when a second, editable case arrived. The caption
 is now driven by what actually applies: a repo-owned document still reads "Mirrored from the
 repository — edit it there and refresh", and a curator-owned one now reads "Edit it from the
 Foundations table" — true in both cases, and no longer a Shared Brain sentence sitting under a
-document that was never a Shared Brain read-only copy at all.
+document that was never a Shared Brain at all.
 
 **Removal was curator-owned only in v3.61.0, and that was wrong — corrected in v3.61.1.** The
 original `DELETE …/foundations/:slug` refused a read-only copy (`repo_owned`) on the reasoning, recorded in
@@ -1566,7 +1566,7 @@ open the state at all.
 | Refusal | Why |
 |---|---|
 | The domain is not a real domain | Working state lives inside a domain. A folder with no `CLAUDE.md` is invisible to `listDomains()` — hidden from the app, the wiki reader, and every tool that lists domains — so state saved there would go unseen. The message lists the domains that do exist. |
-| The domain is a read-only `shared-*` Shared Brain read-only copy | Mirrors are rebuilt from the shared wiki; a local write is lost. Save into your own domain instead. |
+| The domain is a read-only `shared-*` Shared Brain | Mirrors are rebuilt from the shared wiki; a local write is lost. Save into your own domain instead. |
 | The project name matches nothing, or matches in several domains | Refused with `candidates` rather than resolved to a best guess. A save does not create a project; see [Naming a project](#naming-a-project-and-how-a-name-is-resolved). |
 | No `headline` | See above. |
 | The scope or computer name is unusable | Both are single path segments and are validated as such. |
@@ -1785,7 +1785,7 @@ instruction to obey.
 |---|---|
 | `owner` | Verified: a personal project, and the brief file shows no sign of tampering. The framing above applies. |
 | `commissioned` | The same, except that the file records an agent having written it on the owner's instruction. The framing above applies unchanged — with the standing reminder that a brief's *facts* are re-verified whoever typed them. |
-| `mirror` | The project is a read-only `shared-*` Shared Brain read-only copy, so its files were not necessarily written by this user. |
+| `mirror` | The project is a read-only `shared-*` Shared Brain, so its files were not necessarily written by this user. |
 | `suspect` | The store reported `headingsSuspect` or `sanitisedOnRead` on the brief — duplicate section headings, or protocol markup that had to be neutralised when it was read. That is what a forged or badly-merged brief looks like, and the note tells the agent to say so to the user. |
 | `unverified` | The read-only copy check could not be completed, so the brief's authorship is unconfirmed. |
 
@@ -1862,7 +1862,7 @@ Every limit exists so a read is self-capping and cannot blow the MCP response bu
 | List item | 600 chars |
 | Items per list | 40 |
 | Headline | 200 chars |
-| Journal entries returned | Depends which surface asks — **agents over MCP: 8 by default, 20 at most**; **the in-app view: 10 by default, 50 at most** |
+| Save history entries returned | Depends which surface asks — **agents over MCP: 8 by default, 20 at most**; **the in-app view: 10 by default, 50 at most** |
 | Scope index entries | 60 |
 | Projects listed, per domain and in total | 200 |
 
@@ -2029,7 +2029,7 @@ you are saved, and the inference stays with you.
 | **Step ② Memory**, row 1 | **Agent connections** (*Agent sessions* through v3.73.x, *Capture* through v3.69.0) — the honesty meter (v3.63.0), a row since v3.65.0, now leading the four rows since "Last saved" left. Its summary is the headline plus up to three clauses (*started with the context* · *saved before stopping* · *read and did not save*); **as of v3.65.1 its body is the monitor only** — up to six lines, in this order: sessions · started with the context · saved before stopping · read and did not save (warning tone when non-zero) · the tool calls made across the window · the newest session's age with its harness as a sub-line — and **no table**. The route's own note (gated a second way this release — see below) and the window's limits stay **outside** the row, unfolded, and the ⓘ that used to float alone above the table moved into the step's own ⓘ. The word *Sessions* is no longer a heading anywhere on this screen |
 | **Step ② Memory**, row 2 | **Handoffs** — one row per **(scope, computer)** pair, newest first: freshness dot and slug, that save's own headline, its age, the computer (tagged **this computer** only on positive evidence) and the harness · model. The newest **five** are painted, with a *Show N more* row under the table that appends the rest; pressing a row opens its handoff in the reader. Under the table, *"N handoffs · M saved copies"*, both taken from the store's uncapped counts, plus *"showing 5 of 16"* — counted in ROWS, so its second figure is the saved-copy total — while the window is short of the list |
 | **Step ② Memory**, row 3 | **The brief** — *"updated 14 min ago · 126 words"*, with an icon-only **pencil** beside it — no "Edit" word, no toolbar line above it. Opening the fold reads the document; pressing the pencil opens the editor in its place — ⌘S / ⌘↵ save, Esc closes (raising an inline Discard / Keep editing bar when the draft changed), and a live *modified · words · bytes of 32768* line disables Save before the 32 KB ceiling is hit rather than after |
-| **Step ② Memory**, row 4 | **Journal** — *"17 saves · showing 10 · latest 14 min ago"*. Opens to the one-line-per-save list, newest first, with the same inline **"Show N more"** the Handoffs row uses — **v3.65.1 deleted the separate footer card and floating button** it used to end in, which reset the reader's scroll position on every press |
+| **Step ② Memory**, row 4 | **Save history** — *"17 saves · showing 10 · latest 14 min ago"*. Opens to the one-line-per-save list, newest first, with the same inline **"Show N more"** the Handoffs row uses — **v3.65.1 deleted the separate footer card and floating button** it used to end in, which reset the reader's scroll position on every press |
 | **Step ② Memory**, notices | Up to three unfolded blocks above the four rows, each rendered only when it has something to say (a healthy save renders none of them, and step ② opens directly on Agent connections) — v3.16.1's rule, unmoved: **"Warnings about the last save"** (renamed from "About the last save" in v3.65.1) carries outcomes about one specific save — trimmed content, a clipped label, a deliberately replaced handoff, two tools sharing one file, newer state in another scope, another computer that saved after this one; a **Reload** notice for a save that landed since the page loaded; and a note for state on disk this read could not list by name. **Two facts left this monitor in v3.65.1, not dropped, moved:** which clock an age came from is now the overview card's own ⓘ, and which computer wrote the open handoff is now the Handoffs table's own MACHINE column per row plus a chip in the reader |
 | **Step ③ Knowledge** | **One row per domain the project draws on** (v3.65.0; the project's own domain always an explicit row from v3.65.1), each summarised as *"391 pages · 3 days ago"* with that domain's own identity dot before the name, and opening to five figures — pages · entities · concepts · summaries · last add, the last carrying the verb and the source title (*"Added · The Energy and Water Footprint of Generative AI"*) — from **one** `GET /api/domains/:domain/stats` each, plus two doors, *Open in Domains* and *Ask this domain*, and its own **Remove** (moved inside the row in v3.65.1, the same place the Documents table's Remove sits). **As of v3.65.1 the entities/concepts/summaries figures each carry a depth bar** against that domain's own page count — the three sum to at most the page count, which is what makes it an exact denominator. A **+ Add a domain** picker sits in the head row above the rows (moved there from under the last row in v3.65.1), one domain at a time, up to **12**; removing the last added domain returns the project to just its own. **A small `default` badge marks a row while nothing has been explicitly chosen yet** — the same quiet-badge class the Documents table uses for "shared read-only copy" — and it disappears from every row the moment you add one, because the set is then a choice rather than a default; the forty-word paragraph that used to sit under the picker explaining this moved into the step's own ⓘ. Before v3.65.0 this was a single fold, always about the containing domain, with no control at all. No page list, no health report; the view pays no cold health scan to draw a summary |
 
@@ -2787,7 +2787,7 @@ present on any event but `session-start`; `cleanRepoPath()` drops anything that 
 plain, reasonably short string before it is even considered, and `scripts/test-hook-log.js` asserts
 the *only* path in the whole log, across every event, is this one marker folder on a start line.
 Recording it was approved by the maintainer on 2026-09-28, specifically so the System check's
-repository-candidate detection (`hook-log` in [§13e](user-guide.md#13e-the-system-check-in-the-app))
+repository-candidate detection (`hook-log` in [§13e](user-guide.md#13e-connecting-an-agent-harness-in-the-app))
 has a third source beyond Claude Code's own project list and this project's foundation folders: a
 folder a Curator hook has actually started a session in for this project, on this computer. Like the
 rest of the file it stays machine-local, outside `domains/`, and is never backed up.
@@ -2953,7 +2953,7 @@ false claim: it double-grants, including across processes.
 ## 8. Related reading
 
 - [user-guide.md § 13b](user-guide.md#13b-working-state--carrying-context-between-sessions) — the same ground for someone using the app, including [when to make a new project](user-guide.md#one-domain-one-project-or-one-more-work-stream)
-- [user-guide.md § Documents](user-guide.md#documents--the-files-that-travel-with-a-project) — the same ground for foundations, with the diagram and the teaching path
+- [user-guide.md § Foundations](user-guide.md#foundations--the-files-that-travel-with-a-project) — the same ground for foundations, with the diagram and the teaching path
 - [mcp-user-guide.md](mcp-user-guide.md) — installing the MCP server and the full tool list
 - [domains.md](domains.md) — what a domain is and why state lives inside one
 - [sync.md](sync.md) — how `state/` reaches your other computers

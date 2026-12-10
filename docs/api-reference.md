@@ -42,7 +42,7 @@ List all available domains.
 ```
 
 `readonlyDomains` (v3.0.2+, additive) lists domains whose `CLAUDE.md`
-declares `readonly: true` — Shared Brain read-only copy domains. The UI excludes them
+declares `readonly: true` — Shared Brain domains. The UI excludes them
 from write-target dropdowns (Add); write endpoints refuse them server-side.
 
 ---
@@ -368,7 +368,7 @@ runs.
 | Status | `reason` | When |
 |--------|----------|------|
 | `400` | `invalid_kind` · `invalid_name` · `unsafe_path` | Unknown kind; an unusable `as` |
-| `403` | `readonly` | The domain is a read-only Shared Brain read-only copy |
+| `403` | `readonly` | The domain is a read-only Shared Brain |
 | `404` | `not_found` | No such entry in that kind's folder |
 | `409` | `exists` | The destination exists now — `suggestedName` is included. Nothing on either side was touched |
 | `409` | `no_parent` | The domain / project / knowledge folder is gone — restore that first |
@@ -703,7 +703,7 @@ Every endpoint below returns (or streams) a **job**. `toWire()` is the single ch
 
 `cancelRequested`/`pauseRequested` are `true` only in the brief window between a `/pause` or `/cancel` call landing and the job actually settling — they are read live off in-process state at serialisation time, never persisted to the manifest, and always `false` for a job recovered after a restart (a stop request from a previous process run must never silently apply to a later one). A GET or SSE frame taken mid-cancel will show `status: "running"` with `cancelRequested: true` for that brief window; poll again (or just wait for the next SSE frame) and it resolves to `status: "cancelled"`.
 
-**`job.status`** — one of `pending` (created, not yet started) · `running` · `paused` · `done` · `cancelled` · `failed` (a terminal state used only when the domain itself becomes unusable on start/resume — deleted, renamed, or turned into a read-only Shared Brain read-only copy; see `failReason`). `done` / `cancelled` / `failed` are terminal — none of the control endpoints act on a job in those states.
+**`job.status`** — one of `pending` (created, not yet started) · `running` · `paused` · `done` · `cancelled` · `failed` (a terminal state used only when the domain itself becomes unusable on start/resume — deleted, renamed, or turned into a read-only Shared Brain; see `failReason`). `done` / `cancelled` / `failed` are terminal — none of the control endpoints act on a job in those states.
 
 **`job.pausedReason`** (only meaningful when `status === 'paused'`) — one of:
 
@@ -815,7 +815,7 @@ Creating a job also prunes old finished batches: only the most recent 20 termina
 | Status | Condition |
 |--------|-----------|
 | `400` | Missing `domain`; no files; unknown domain. |
-| `400` | Read-only Shared Brain read-only copy domain — same refusal text as `POST /api/ingest`. |
+| `400` | Read-only Shared Brain domain — same refusal text as `POST /api/ingest`. |
 | `400` | A `budgetUsd` was supplied but the active AI provider/model has no published price on file, so the cap could not be enforced (it would run the whole batch while reporting $0.00 spent). Retry the same request without `budgetUsd`, or switch to a priced model in Settings first. |
 | `409` | Another batch is already active (any non-terminal status) in this process. Body includes `activeJobId`. |
 | `409` | Another `POST /` is already being processed (create requests are serialised). Retry. |
@@ -1040,7 +1040,7 @@ strings, verbatim:
 | No such conversation | `Conversation not found` |
 | Fewer than `MIN_USER_MESSAGES` (**1**) user turns | `Conversation too short to compile (need at least 1 user messages, got N)` |
 | Already compiled at the deterministic summary slug | `Already compiled to <path>. Send another message in this conversation to extend it, or delete that file in your wiki to start over.` |
-| Destination is a read-only Shared Brain read-only copy | `Domain "<d>" is a read-only Shared Brain mirror. Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.` |
+| Destination is a read-only Shared Brain | `Domain "<d>" is a read-only Shared Brain mirror. Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.` |
 
 The read-only copy case is reported as a `refusal` rather than an HTTP error because
 this endpoint is a question rather than an attempt; the POST answers `400` for
@@ -1143,7 +1143,7 @@ would have written.
 
 | Status | Condition |
 |---|---|
-| `400` | Missing `domain`/`conversationId`; non-UUID `conversationId`; unknown domain; the domain is a read-only Shared Brain read-only copy. |
+| `400` | Missing `domain`/`conversationId`; non-UUID `conversationId`; unknown domain; the domain is a read-only Shared Brain. |
 | `409` | An app update is in progress. `conflictResponse('compile a conversation')` — `{ error, conflict: "write_in_progress", active: [{domain, count, ops[]}], updateInProgress: true }`. |
 
 **The `409` fires on `isUpdateInProgress()` only, not on active writes** —
@@ -1498,7 +1498,7 @@ The full conversation, including every message.
 
 Saved views of Save to wiki (CN-26). The body is the WHOLE list, `{ views: [ … ] }`, at most 20 views, each with at most 200 selected pages; written under the conversation's lock, so a send in flight cannot overwrite it.
 
-**Response** `200` — `{ views }` · **Errors** — `400 invalid-views` / `views-too-many` · `404` conversation not found · `409 read-only` (a Shared Brain read-only copy's conversations are never written).
+**Response** `200` — `{ views }` · **Errors** — `400 invalid-views` / `views-too-many` · `404` conversation not found · `409 read-only` (a Shared Brain's conversations are never written).
 
 ---
 
@@ -1640,7 +1640,7 @@ Pages are returned in filesystem traversal order (depth-first). The `path` field
 
 Return exactly **one** page — frontmatter, title, type, raw body — plus every page in the domain that links to it (backlinks). Built for the citation-chip reader panel, which needs to open a single page without paying for the whole domain the way `GET /api/wiki/:domain` above does (14 MB on the real `articles` domain). Reads are served from `src/brain/wiki-read.js`, independent of `mcp/graph.js` (the MCP server is a stdio child process; see that module's docblock for why the two readers are deliberately not coupled).
 
-Reads are allowed on read-only Shared Brain read-only copy domains — this route never writes.
+Reads are allowed on read-only Shared Brain domains — this route never writes.
 
 **Path / query parameters**
 
@@ -1673,7 +1673,7 @@ Reads are allowed on read-only Shared Brain read-only copy domains — this rout
 
 `resolvableTarget` is `false` for a page nested below the canonical folder's first level (e.g. `entities/companies/nested-corp.md` — `writePage` never produces these, but a hand-edited or migrated wiki can have them). Such a page is still readable and its `backlinks` array is truthfully empty: *nothing in this wiki can resolve a link to it*, not merely "nothing does".
 
-`readonly` read-only copies the domain's Shared Brain read-only copy status (`isDomainReadonly`), additive to what `getWikiPage()` itself returns.
+`readonly` read-only copies the domain's Shared Brain status (`isDomainReadonly`), additive to what `getWikiPage()` itself returns.
 
 **Error responses**
 
@@ -1690,7 +1690,7 @@ A cheap, **readdir-only** inventory of every page in the domain's wiki — the t
 
 Built on `listWikiInventory()` in `src/brain/wiki-read.js`, which itself is built on `health.js`'s gated `listMd()` — the same directory listing `scanWiki()` uses — rather than a second, independently-written `readdir`. This matters because a naive readdir can surface entries `GET /:domain/page` would then refuse to open (a directory literally named `x.md`, a symlink escaping the wiki, a dangling symlinked leaf); reusing `listMd` means this endpoint can never list a page the page-reader can't actually open — the same class of drift the v3.2.0 audit fixed elsewhere in this file's sibling routes.
 
-Reads are allowed on read-only Shared Brain read-only copy domains, matching `/page` — this route never writes.
+Reads are allowed on read-only Shared Brain domains, matching `/page` — this route never writes.
 
 **Path parameter**
 
@@ -1847,7 +1847,7 @@ and never returns an absolute path.
 **Never listed:** dot-files (`.raw-manifest.jsonl`, `.DS_Store`, `.write-lock`), a symlinked file,
 anything inside a symlinked folder, and everything under a `raw/` or `wiki/` that is itself a link.
 
-**Errors:** `404` for an unknown domain. Reads are allowed on a read-only Shared Brain read-only copy.
+**Errors:** `404` for an unknown domain. Reads are allowed on a read-only Shared Brain.
 
 ## GET /api/wiki/:domain/file
 
@@ -1914,7 +1914,7 @@ Track 7 Part II. "Which original document was this summary built from, and is it
 
 **Never returns an absolute filesystem path** — only a filename, byte count, and timestamp. The response never contains anything the client could use to reconstruct a path on the server.
 
-**Security note on `external-source`:** the value is classified, never fetched. `source:` is LLM-written, lives in a file the user can hand-edit, and arrives over Backup and Shared Brain read-only copy pulls — from other computers and other people. Turning that string into an outbound HTTP request would make it an SSRF primitive. Neither this route nor `raw-store.js` imports any HTTP client.
+**Security note on `external-source`:** the value is classified, never fetched. `source:` is LLM-written, lives in a file the user can hand-edit, and arrives over Backup and Shared Brain pulls — from other computers and other people. Turning that string into an outbound HTTP request would make it an SSRF primitive. Neither this route nor `raw-store.js` imports any HTTP client.
 
 **Errors**
 
@@ -2072,7 +2072,7 @@ Apply a single fix for a specific issue.
 
 A `hyphenVariants` group where only some pages could merge answers `{ "fixed": 0, "total": 1, "partial": true, "merged": [slug…], "refused": [{ "slug", "reason" }…], "reason" }`: the pages in `merged` are gone, those in `refused` are untouched. In the type-only form, `partial` counts such groups. `reason: "merge-page-missing"` means a page in the request no longer exists.
 
-**Read-only read-only copies (v3.0.2+):** every mutating Health endpoint returns **400** when `:domain` is a read-only Shared Brain read-only copy (`readonly: true` in the domain's `CLAUDE.md`) — a write to a read-only copy would be overwritten on the next Pull. The full list is `/fix`, `/fix-all`, `/fix-all-safe`, `/broken-links/apply`, `/orphans/apply`, `/semantic-dupes/merge-batch`, and `/dismiss` and `/undismiss`.
+**Read-only read-only copies (v3.0.2+):** every mutating Health endpoint returns **400** when `:domain` is a read-only Shared Brain (`readonly: true` in the domain's `CLAUDE.md`) — a write to a read-only copy would be overwritten on the next Pull. The full list is `/fix`, `/fix-all`, `/fix-all-safe`, `/broken-links/apply`, `/orphans/apply`, `/semantic-dupes/merge-batch`, and `/dismiss` and `/undismiss`.
 
 Those last two were missing the refusal until v3.6.2, while their MCP twins (`dismiss_wiki_issue`, `undismiss_wiki_issue`) had carried it since v3.0.0-beta.1. The store they write, `<domain>/wiki/.health-dismissed.jsonl`, lives *inside* the git-tracked `wiki/` folder and therefore backs up, so a dismissal recorded on a read-only copy was silently discarded by the next Pull exactly like a "fix" would be.
 
@@ -2156,7 +2156,7 @@ curl -X POST http://localhost:3333/api/health/articles/index/plan
 
 | Status | Condition |
 |--------|-----------|
-| `400` | Read-only Shared Brain read-only copy (the same refusal as every other write-class route) |
+| `400` | Read-only Shared Brain (the same refusal as every other write-class route) |
 | `409` | `code: "INDEX_UNREADABLE"` — `index.md` is a symlink that leaves the wiki, or not a readable file; nothing was read or written |
 | `404` | Unknown domain |
 
@@ -4436,7 +4436,7 @@ is set.
 
 **`canWrite` answers the question a view actually has** — *may I write here?* — in one field
 rather than one the view would have to derive. Today it is `false` exactly when the domain is a
-read-only Shared Brain read-only copy, whose write routes answer `403`; rendering a full set of controls
+read-only Shared Brain, whose write routes answer `403`; rendering a full set of controls
 whose every button answers `403` is worse than rendering none. It is kept as its own field rather
 than collapsed into `!readonly` at the view because it answers the view's question, and the two
 stop being the same question the moment another refusal is added.
@@ -4477,7 +4477,7 @@ tier-0 step was requested and failed — see below.
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_project` (fails the store's own `isSafeSegment`: lowercase letters, digits, `.` `_` `-`, up to 64 characters, no `..`), or `reserved_project`, or `brief_too_large` |
-| `403` | `readonly` — a Shared Brain read-only copy |
+| `403` | `readonly` — a Shared Brain |
 | `404` | Unknown domain |
 | `409` | The project already exists |
 
@@ -4736,7 +4736,7 @@ through the refresh step (there is nothing to fetch), and `refresh` stays `null`
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_ownership` (missing or unrecognised value), `ownership_set` (a manifest already exists for this project — **even one with zero documents in it** — ownership is decided once; **unless `rechooseEmpty: true` (v3.68.0) and the project's manifest lists 0 documents AND its folder, if any, holds no unlisted document**), `root_not_allowed` (`repoRoot` supplied on the `curator` arm), `manifest_unreadable` (a manifest exists but this store cannot parse it — fix or remove `foundations/manifest.json` first), `remote_not_allowed` (`remote` supplied on the `curator` arm), `root_and_remote` (both `repoRoot` and `remote` named — one source, chosen once), `invalid_token_source`, `unexpected_fields` (a field outside `ownership, repoRoot, files, seed, remote, tokenSource, rechooseEmpty` was sent), and, from the remote arm's own read, `invalid-remote` (a repository/ref/path that is not a usable form) |
-| `403` | `readonly` — a Shared Brain read-only copy; or, from the remote arm's own read, `unauthorised` — the stored credential cannot read that repository |
+| `403` | `readonly` — a Shared Brain; or, from the remote arm's own read, `unauthorised` — the stored credential cannot read that repository |
 | `404` | Unknown domain or project, or — from the remote arm's own read, in the store's own hyphenated spelling, exactly as `…/foundations/refresh` reports it below — `remote-not-found` |
 | `409` | `repo_unreachable` — neither `repoRoot` nor a reachable checkout can be read from this computer (the local arm); `no-token` — no token in the named file (the remote arm) |
 | `429` | `rate-limited` — GitHub's own limit, not this app's |
@@ -4800,7 +4800,7 @@ rule every foundations write follows.
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_project`, `unexpected_fields` |
-| `403` | `readonly` — a Shared Brain read-only copy |
+| `403` | `readonly` — a Shared Brain |
 | `404` | Unknown domain or project |
 | `409` | `source-is-github` (this project read-only copies a GitHub repository — this door is disabled for it), `outside-mirrored-folder` (a ticked file resolves outside the folder this project already read-only copies), `orphans-present` |
 | `422` | `nothing-added` — every ticked file was refused |
@@ -4867,7 +4867,7 @@ document.
 | Status | Condition |
 |--------|-----------|
 | `400` | `repo_owned` — checked **per document, since v3.69.0** (the slug's own `source.kind`, whatever else the project holds): *`"<slug>" is mirrored from <label> — edit it there and refresh. A mirror is a byte copy of a file whose author is the folder or repository it came from, so an edit made here would be overwritten by the next refresh. Nothing was written. A NEW document can still be written into this project under another name.`* — the response also carries `mirrored: {group, kind, label, path}` naming the source. `no_manifest` — no manifest exists yet ([init](#post-apimemorydomainprojectfoundationsinit) first). `manifest_unreadable` — a manifest exists but this store cannot parse it. `too_large` — over the 512 KB per-document wall; both the document's size and the wall are named. `invalid_slug`, `invalid_role`, `empty` |
-| `403` | `readonly` — a Shared Brain read-only copy |
+| `403` | `readonly` — a Shared Brain |
 | `404` | Unknown domain or project |
 | `409` | `locked` — another write to this project's foundations is in flight (the cross-process `.write-lock`, the one tier-0 exception to "no lock is taken" — see [working-state.md § 2](working-state.md#concurrency-this-tier-is-the-one-exception-to-no-lock-is-taken)) |
 
@@ -4928,7 +4928,7 @@ so collapsing them would make a view say "within budget" about the wrong budget.
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_read_first` — the body's `readFirst` is missing or is not a boolean. `unexpected_fields` — any key besides `readFirst`, with the offending names listed. `no_manifest` — no ownership has been set yet ([init](#post-apimemorydomainprojectfoundationsinit) first). `manifest_unreadable` — a manifest exists but this store cannot parse it, and rewriting one it cannot read could drop entries for documents it cannot see. `invalid_slug`, `invalid_project`, `unsafe_path` |
-| `403` | `readonly` — a Shared Brain read-only copy |
+| `403` | `readonly` — a Shared Brain |
 | `404` | Unknown domain, or `foundation_not_found` — no document of that slug is listed in the manifest |
 | `409` | `locked` — another write to this project's foundations is in flight |
 
@@ -5101,7 +5101,7 @@ will remove there too. `hasCurrent: false` is a computer folder holding only a j
 | Status | Condition |
 |--------|-----------|
 | `400` | `invalid_project`, `invalid_scope`, or `not_a_scope` (see below) |
-| `403` | `readonly` — a Shared Brain read-only copy |
+| `403` | `readonly` — a Shared Brain |
 | `404` | Unknown domain, `project_not_found`, or `scope_not_found` |
 
 ### DELETE /api/memory/:domain/:project/scopes/:scope
@@ -5145,7 +5145,7 @@ sessions did. It is an owner action, typed, from the app.
 | Status | Condition |
 |--------|-----------|
 | `400` | `confirm_required`, `invalid_project`, `invalid_scope`, or `not_a_scope` — the name is the documents folder (`foundations`), or, on the domain's own project, a folder under `state/` that is (or may be) a separate **project** |
-| `403` | `readonly` — a Shared Brain read-only copy |
+| `403` | `readonly` — a Shared Brain |
 | `404` | Unknown domain, `project_not_found`, or `scope_not_found` |
 | `409` | A write is in flight on that domain (`conflict: "write_in_progress"`), or another process holds its lock (`locked`) |
 | `500` | `io` — the move failed; the folder is where it was |
@@ -5211,7 +5211,7 @@ is `MAX_KNOWLEDGE_DOMAINS` (12), named rather than left for a client to hard-cod
 |--------|-----------|
 | `400` | `invalid_knowledge_domains` — `knowledgeDomains` is missing from the body, is not a list, or (after normalising) is an empty list; `invalid_domain` — an entry is not a usable domain name; `too_many_domains` — more than 12 named, the refusal carries `cap`; `unexpected_fields` — a field other than `knowledgeDomains` was sent; `invalid_project` |
 | `400` | `unknown_domain` — one or more named domains are not on this computer; the refusal names them in `domains`; `unsafe_path` — the project resolves outside the state folder |
-| `403` | `readonly` — a Shared Brain read-only copy |
+| `403` | `readonly` — a Shared Brain |
 | `404` | `project_not_found` |
 | `409` | `locked` — another write to this project's foundations is in flight (the same cross-process `.write-lock` [`PUT …/foundations/:slug`](#put-apimemorydomainprojectfoundationsslug) takes; this route reads and rewrites `project.json` under it because it has no computer segment, exactly as `state/project.md` does not) |
 
@@ -6115,7 +6115,7 @@ an integrator against the store (or against that tool) would otherwise have to i
   refusal names the existing byte count and the missing sections. `replace: true` is the
   deliberate override for a caller who genuinely means to replace a larger handoff: the refusal
   costs one retry, the document it would have replaced is not recoverable.
-- A save into a **read-only `shared-*` Shared Brain read-only copy is refused** (`reason: 'readonly'`),
+- A save into a **read-only `shared-*` Shared Brain is refused** (`reason: 'readonly'`),
   matching every other write surface in the app — see the Health-endpoint read-only copy refusals above.
 - A save into a name that is **not a real domain** is refused (`reason: 'unknown-project'`) rather
   than creating the folder. A directory with no `CLAUDE.md` is `rm -rf`'d by `sync.pull()`'s

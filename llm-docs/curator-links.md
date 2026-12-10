@@ -59,12 +59,12 @@ Each row links straight to that section.
 | 12. See your knowledge graph in Obsidian | Opening the vault in Obsidian | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#12-see-your-knowledge-graph-in-obsidian |
 | 13. Three ways to talk to your knowledge | Ask, Obsidian and MCP compared | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp |
 | 13b. Working state — carrying context between sessions | Agent handoffs between sessions and computers | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13b-working-state--carrying-context-between-sessions |
-| 13b. Foundations — the files that travel with a project | A project's architecture and decisions, held word for word | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#documents--the-files-that-travel-with-a-project |
+| 13b. Foundations — the files that travel with a project | A project's architecture and decisions, held word for word | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#foundations--the-files-that-travel-with-a-project |
 | 13b. Start a project | Choosing where a new project's foundations live, and editing them | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#start-a-project |
 | 13c. Making capture real | The my-curator command, per-harness hooks, and the capture meter | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13c-making-capture-real--the-command-the-hooks-and-the-meter |
-| 13d. Several agent tools and several computers | The setup checklist, each row with where the app shows it | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist |
+| 13d. Several agent tools and several computers | The setup checklist, each row with where the app shows it | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist |
 | 13d. What travels between your computers | Backup versus the project's git versus per-computer setup, a day on two computers, common mistakes | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#what-travels-between-your-computers-and-how |
-| 13e. The System check in the app | A project's Agent harnesses tab: every warning, its meaning and its fix | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-the-system-check-in-the-app |
+| 13e. The System check in the app | A project's Agent harnesses tab: every warning, its meaning and its fix | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13e-connecting-an-agent-harness-in-the-app |
 | 13e. The Agent harnesses tab | Three things and one save per agent harness: connected, skills, instructions, a save from this computer as proof | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#the-agents-tab--one-row-per-agent |
 | 13e. Adding a harness | The Connect an agent harness menu, removing a harness | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#adding-a-harness |
 | 13e. A harness that isn't listed | Another harness… | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#a-harness-that-isnt-listed |
@@ -75,7 +75,7 @@ Each row links straight to that section.
 | 15b. Shared Brain | Building a wiki with others | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#15b-shared-brain |
 | 16. Settings | Every setting the app has | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#16-settings |
 | 16b. Choosing your AI model | Picking the model that builds | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#16b-choosing-your-ai-model |
-| 17. Health | Finding and fixing wiki problems | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#17-health |
+| 17. Health | Finding and fixing wiki problems | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#17-wiki-health |
 | 18. Troubleshooting | Symptoms, causes and what to try | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#18-troubleshooting |
 | 19. API keys, cost and free tier | What running the app costs | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#19-api-keys-cost--free-tier |
 | 20. Install with a coding agent | One prompt an agent follows | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#20-install-with-a-coding-agent |
@@ -102,7 +102,7 @@ Related pages:
 | Working state, limits | What the store will not do | https://github.com/talirezun/the-curator/blob/main/docs/working-state.md#5-limits |
 | Brief template | A copyable project brief file | https://github.com/talirezun/the-curator/blob/main/docs/project-brief-template.md |
 | User guide, section 13b | The same subject for beginners | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#13b-working-state--carrying-context-between-sessions |
-| User guide, Foundations | Foundations, for beginners | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#documents--the-files-that-travel-with-a-project |
+| User guide, Foundations | Foundations, for beginners | https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#foundations--the-files-that-travel-with-a-project |
 
 ## Where do I set up the MCP server?
 

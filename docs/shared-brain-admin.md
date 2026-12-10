@@ -500,7 +500,7 @@ Under either message the **Technical detail (for support)** line keeps GitHub's 
 ### Invite code says "uses version 2; this Curator install supports up to v1"
 Your member's Curator is older than the one that generated the token. The wizard's error includes the version mismatch. Have them update to a Curator new enough to understand the token version named in the error — any release from v3.0.0-beta.1 onward supports v1 tokens — then retry.
 
-### "Domain 'shared-cohort' is a read-only Shared Brain read-only copy"
+### "Domain 'shared-cohort' is a read-only Shared Brain"
 A member tried to use MCP write tools (`compile_to_wiki`, `fix_wiki_issue`) on the shared-<slug>/ read-only copy directly. That's correctly refused — direct writes to a read-only copy don't propagate. Tell them to use the MCP tools on their personal opted-in domain instead, then Push.
 
 ---

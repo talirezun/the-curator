@@ -51,7 +51,7 @@ flowchart LR
   Visitor -->|"pays"| Pay
   Pay -->|"webhook + email"| Admin["You (Admin)"]
   Admin -->|"adds buyer as<br/>collaborator on repo"| Gate1
-  Admin -->|"sends invite token<br/>+ PAT scope guidance"| Gate3
+  Admin -->|"sends invite code<br/>+ PAT scope guidance"| Gate3
   Gate3 --> Gate2
   Gate1 --> Gate2
   Gate2 --> Gate4
@@ -173,7 +173,7 @@ flowchart TB
 How to implement (no code, just admin instructions):
 
 1. When someone joins the read-only tier, you instruct them: *"When creating your PAT, set Contents permission to Read-only (NOT Read and write)."* The Curator wizard shows the yellow notice *"Token works but is read-only. You can continue as a read-only member"* — for the read-only tier, that's the desired outcome. They continue through the wizard (contributing-domain selection is optional for them), save, and can Pull but not Push.
-2. When someone upgrades to member, instruct them: *"Create a new PAT with Contents: Read AND write, then on your connection's card use Leave this Shared Brain and join again with the same invite code."* (Re-running the Join wizard without leaving is refused: one brain, one membership per computer; Replace token keeps the read-only setting.) The green ✓ appears and the new connection can Push. They join as a new member with a new member id; nothing is lost, because a read-only connection never pushed anything. See [`shared-brain-admin.md`](shared-brain-admin.md#a-members-card-says-read-only-member-and-they-cant-push).
+2. When someone upgrades to member, instruct them: *"Create a new PAT with Contents: Read AND write, then on your connection's card use Leave this Shared Brain and join again with the same invite code."* (Re-running the Join wizard without leaving is refused: one brain, one membership per computer; Replace token keeps the read-only setting.) The green ✓ appears and the new connection can Push. They join as a new member with a new member id; nothing is lost, because a read-only connection never pushed anything. See [`shared-brain-admin.md`](shared-brain-admin.md#a-members-card-says-read-only-member-and-they-cant-send).
 
 ---
 
@@ -248,8 +248,8 @@ Welcome! Three things to get you started:
 
 3. In the Curator, open Domains, pick a domain, and press "Open Shared
    Brain" in its Shared Brain section. Click "Enable Shared Brain (beta)",
-   then, in that same view, click the "I have an invite token → Join" card.
-   Paste this invite token:
+   then, in that same view, click the "I have an invite code → Join" card.
+   Paste this invite code:
 
    sbi_xxxxxxxxxxxxxxxxxx
 

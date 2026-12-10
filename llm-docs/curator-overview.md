@@ -252,7 +252,7 @@ This list is deliberate. Every item is a limit, a refusal or a known gap the pro
 - **Two agent harnesses on one computer will overwrite each other** in a shared work-stream. Give each one its own scope.
 - **A handoff does not bind the next session.** It reliably tells the next session what it does not know; measurably, it does not stop a model deciding it knows better.
 - **Ask is single-domain and bounded.** It talks to one domain at a time, never reads your other conversations, sends only the recent part of the current thread, and loads a bounded slice of the wiki per question (since version 4.14.0 a planning step picks the pages, and a 3D **Map** beside Ask shows which pages an answer read). It cannot add a file you drop into it. Since version 3.64.0 it can also read one pinned project's context beside the wiki, within a separate budget — but only read it: Ask never writes to a project.
-- **A conversation inside a read-only Shared Brain read-only copy is not saved.** You can ask a read-only copy questions, but the thread lives only in memory while the app is running, and the answer says so.
+- **A conversation inside a read-only Shared Brain is not saved.** You can ask a read-only copy questions, but the thread lives only in memory while the app is running, and the answer says so.
 - **Free is not unlimited.** The free provider tier is rate-limited — enough to try the product, not enough to work in it all day.
 - **Cross-domain wikilinks are not supported.** Domains are siloed on disk; cross-domain reasoning happens at read time.
 - **Two Ask modes are designed and not built.** The Ask ships Discover, which asks, and Compile, which writes; Dictate and Curate exist as designs only.

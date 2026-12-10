@@ -53,7 +53,7 @@ A file that looks like a secret stays on your computer, and the Backup page name
 
 1. Replace the key or password with a new one. The old one stays in the repository's history.
 2. Move the file out of your knowledge folder, Backup once, and move it back. It then stays on this computer only. Your other computers lose their copy on their next Backup, so copy it first.
-3. To remove the history as well, make a new empty private repository, Disconnect, connect to the new one with **Push my wiki**, then delete the old repository on GitHub.
+3. To remove the history as well, make a new empty private repository, Disconnect, connect to the new one with **Send this computer’s folder**, then delete the old repository on GitHub.
 
 ### Folders that are not domains
 
@@ -244,21 +244,21 @@ Under **Starting direction**, pick one:
 
 | Option | Use it when | What it does to the folder on this computer |
 |---|---|---|
-| **Push my wiki** | This is the first computer you're setting up, and the repository is empty | **Nothing.** It sends this folder up to GitHub |
+| **Send this computer’s folder** | This is the first computer you're setting up, and the repository is empty | **Nothing.** It sends this folder up to GitHub |
 | **Merge — keep both** | Both sides have content — a second computer that has already been used, or a folder another install has been backing up | **Adds** what's in the repository. Nothing here is deleted |
-| **Pull an existing wiki** | This computer is new or empty and you want to download an existing wiki | **Replaces** files that exist on both sides with the repository's version |
+| **Start from GitHub’s copy** | This computer is new or empty and you want to download an existing wiki | **Replaces** files that exist on both sides with the repository's version |
 
 Click **Connect**.
 
 Before it changes anything, The Curator checks the repository against your folder
-and tells you what it found. If **Pull** would replace files that are here with a
+and tells you what it found. If **Start from GitHub’s copy** would replace files that are here with a
 different version, it stops and says **how many, and which ones**, and offers
 **Merge — keep both** instead. You can still choose to overwrite — it is your
 folder — but you will see the count first, and you have to say so.
 
 > **Why this exists.** Before v3.32.0 there was no third option and no count. A
 > user connected a second install to a folder that already had a morning's work
-> in it, was correctly told that "Push my wiki" could not proceed, and the only
+> in it, was correctly told that "Send this computer’s folder" could not proceed, and the only
 > other control on the screen checked the repository out over his folder. Four
 > working-state handoffs and an append-only journal were destroyed. The count and
 > the Merge option are the fix.
@@ -352,15 +352,15 @@ Once back up is working on your first computer, adding a second one takes about 
 1. Install the The Curator app on the second computer (follow the [User Guide](user-guide.md) steps 1–6)
 2. Open `http://localhost:3333` and go to **Backup**
 3. Fill in the setup card — same repo URL, same PAT (or create a new one if you lost the original)
-4. At Step 5, choose **Pull an existing wiki** to download the knowledge from GitHub — or **Merge — keep both** if this computer's knowledge folder already has anything in it
+4. At Step 5, choose **Start from GitHub’s copy** to download the knowledge from GitHub — or **Merge — keep both** if this computer's knowledge folder already has anything in it
 
 Once it connects, all your wiki pages and conversations will appear on the new computer.
 
-**If you left Step 5 on Push my wiki** (the default), the push is refused because GitHub already holds
-a wiki, and the screen offers **Merge — keep both** or **Pull an existing wiki**. Choose either; both
+**If you left Step 5 on Send this computer’s folder** (the default), the push is refused because GitHub already holds
+a wiki, and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both
 work. Before v4.1.2 they did not: Merge then failed every time ("a branch named 'main' already
-exists") and Pull said it "would overwrite 0 files", so only **Overwrite my local files** got through.
-If an older version left such a half-finished connect behind, the next Merge or Pull keeps that
+exists") and starting from GitHub’s copy said it "would overwrite 0 files", so only **Overwrite my local files** got through.
+If an older version left such a half-finished connect behind, the next Merge or start from GitHub’s copy keeps that
 commit on a branch of its own (`curator-before-connect-…`, never pushed) and goes ahead.
 
 ## Changing the knowledge folder while Backup is connected
@@ -373,7 +373,7 @@ have removed them on its next pull. Now:
 | You do | What happens |
 |---|---|
 | Settings › Knowledge folder › **Choose folder**, a pasted path, or Domains › **Use existing folder** | Refused before anything changes: *"Disconnect Backup before you change the folder"* |
-| The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Back up now**, **Push only** and **Pull only** stop before sending or receiving anything: *"Your knowledge folder is not the one Backup backs up on this computer…"*, naming the folder Backup backs up |
+| The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Back up now**, **Send only** and **Get only** stop before sending or receiving anything: *"Your knowledge folder is not the one Backup backs up on this computer…"*, naming the folder Backup backs up |
 | Then you choose that folder again in Settings (or paste its path) | Accepted while Backup is connected: it is the way back. Any other folder is still refused |
 
 To move to another folder: open **Backup › ··· › Disconnect…**, change the folder, then connect Backup again.
@@ -426,7 +426,7 @@ These are **not** needs, only states: changes waiting to come in from another co
 - **Original files** — *97 original files are only on this computer*, marked ○ **Not in the backup**, with **See which files ›** (see below).
 - **Connection** — *Connected to you/my-brain*, *your knowledge folder*, and the token's state (*Token works*); Pro adds the branch and the folder's path. It opens the connection drawer: the repository, the folder (*your knowledge folder*, with **Show in Finder** — or **Show in Explorer** on Windows — to open it; it can't change while connected; Pro shows its path and the branch), the token (*saved on this computer only; GitHub does not say when it expires*), your computers, **Replace token…**, and **Disconnect…** at the bottom left (it asks first). The drawer also says *The Curator can't undo a backup*: every backup is a git commit, so a git client pointed at your knowledge folder can undo one.
 
-**With Pro on** the same page adds tabs, each only when it holds something: **Now** (the picture, the needs and the rows), **Changes ↑14 ↓3** (only when something moves: **Push only**, **Pull only**, a **By domain** table and a **Files** table with a filter; the list shows the first 50, **Show all** for the rest, and stops at 200 files; the counts are always complete) and **Connection** (the drawer's facts on the page).
+**With Pro on** the same page adds tabs, each only when it holds something: **Now** (the picture, the needs and the rows), **Changes ↑14 ↓3** (only when something moves: **Send only**, **Get only**, a **By domain** table and a **Files** table with a filter; the list shows the first 50, **Show all** for the rest, and stops at 200 files; the counts are always complete) and **Connection** (the drawer's facts on the page).
 
 **Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace token panel after a token error, *Two back up histories over one folder*, *Waiting on another write* and the result of a run appear in both modes, above the content, whichever tab is selected.
 
@@ -460,7 +460,7 @@ A back up keeps running until it finishes when you leave the Backup page (since 
 
 What it does, and every limit of it:
 
-- **It only sends.** Every 15 minutes while the app is open it runs the *send* half of Back up now (the same push as **Push only**). It never brings another computer's changes in, so it never merges anything and never changes a file on this computer. To bring changes in, press **Back up now**.
+- **It only sends.** Every 15 minutes while the app is open it runs the *send* half of Back up now (the same push as **Send only**). It never brings another computer's changes in, so it never merges anything and never changes a file on this computer. To bring changes in, press **Back up now**.
 - **The same guards as Back up now.** It never starts while a backup is already running, while an add, compile, Health fix or other write is in progress, while the app is updating, or while an AI comparison runs; that turn is simply skipped. Only one backup ever runs at a time.
 - **It never answers a question for you.** If the send would delete files from GitHub (see [When Backup asks before deleting](#when-backup-asks-before-deleting)), if GitHub holds changes this computer does not have, or if GitHub refuses the token, it stops and waits: the Backup page and its drawer say *Automatic backup paused · Back up now to decide*. It starts again after you press **Back up now** yourself (or turn the switch off and on). A paused automatic backup is a quiet state, not a "needs you" mark of its own; the usual rules still apply — for example, changes not backed up for 3 days.
 - Its own runs are not "your last run": the Backup page's outcome and its deletion question come only from what you pressed.
@@ -479,18 +479,18 @@ These three are written only when the backup sends something else, so they never
 
 ### Advanced — one-way operations (Pro)
 
-**Push only** and **Pull only** are on the **Changes** tab with Pro on. **Back up now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
+**Send only** and **Get only** are on the **Changes** tab with Pro on. **Back up now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
 
-- **Push only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other computer has new changes. If GitHub has changes this computer does not have, GitHub refuses the push and the page says so in full; press **Pull only** or **Back up now** first.
-- **Pull only** — downloads remote changes to this computer without pushing yours. Use when you're sure this computer has nothing new to share.
+- **Send only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other computer has new changes. If GitHub has changes this computer does not have, GitHub refuses the push and the page says so in full; press **Get only** or **Back up now** first.
+- **Get only** — downloads remote changes to this computer without pushing yours. Use when you're sure this computer has nothing new to share.
 
 For everyday use, prefer **Back up now**.
 
-> **Where these buttons sit has changed three times.** In v2.5.x the Backup tab had three coequal buttons labelled *Backup Up*, *Backup Down* and *Backup*. v2.6.0 renamed them to **Back up now** / **Push only** / **Pull only** and tucked the two one-way buttons into a collapsible **Advanced** section. From the v3.9.0 cutover all three were inline, with **Back up now** as the primary. Since the Backup page was rebuilt on the shared kit, **Back up now** is the page's one button in both modes and the two one-way buttons are on Pro's **Changes** tab. The underlying behaviour has never changed.
+> **Where these buttons sit has changed three times.** In v2.5.x the Backup tab had three coequal buttons labelled *Backup Up*, *Backup Down* and *Backup*. v2.6.0 renamed them to **Back up now** / **Send only** / **Get only** and tucked the two one-way buttons into a collapsible **Advanced** section. From the v3.9.0 cutover all three were inline, with **Back up now** as the primary. Since the Backup page was rebuilt on the shared kit, **Back up now** is the page's one button in both modes and the two one-way buttons are on Pro's **Changes** tab. The underlying behaviour has never changed.
 
 > **There is no revert or discard control.** Every back up is a real git commit, so your history exists on disk — but listing or reverting individual commits from the app is not built, and the Backup page says so under every tab. To undo local changes before pushing, use git directly; [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix) has the exact commands, and they apply to any local change, not just Health fixes.
 
-![The Backup view on the demo workspace. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Backup. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Back up now (filled), Push only and Pull only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a backup.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
+![The Backup view on the demo workspace. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Backup. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Back up now (filled), Send only and Get only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a backup.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
 
 *This picture predates the rebuilt Backup page: it still shows the old sidebar of domain names and the status card. A new screenshot comes with the next set taken from the synthetic demo workspace.*
 
@@ -550,7 +550,7 @@ Since v3.99.2 you can give Backup a new GitHub token **without disconnecting**. 
 **What Check and save does**
 
 - **It checks the new token with GitHub first.** For a repository on github.com, The Curator asks GitHub what the new token may do on the repository Backup already uses, and goes on only if the token can **read and write** it. (Asking git alone would not be enough: GitHub lets anyone read a public repository, so even a mistyped token would pass.) If the repository was renamed or moved to another owner, GitHub points the check to the repository's new address on its own API, and The Curator follows that; it never sends the token to any other address. For a repository on another host, it asks git to list the repository with the new token, which proves the token can read it; a token that cannot write is then caught by the next push. If the check fails for any reason, nothing is changed and Backup keeps the token it had.
-- **It saves the token in both places Backup keeps it**, together: the Backup history's own settings (what Push and Pull use) and `.sync-config.json`. If the second write fails, the first is put back, and the message says nothing was changed. In the rare case that putting it back fails too, the message says so instead (*"…could save it in only one of the two places…"*): use Replace token again with the same new token.
+- **It saves the token in both places Backup keeps it**, together: the Backup history's own settings (what Back up now uses) and `.sync-config.json`. If the second write fails, the first is put back, and the message says nothing was changed. In the rare case that putting it back fails too, the message says so instead (*"…could save it in only one of the two places…"*): use Replace token again with the same new token.
 - **It keeps your back up history.** Nothing is deleted, nothing is pulled or pushed. The next **Back up now** simply uses the new token.
 - It answers *"Token replaced. Backup uses the new token from now on."* The new token is never shown again, never logged, and never sent back to the page.
 - It does not run while a backup or another change to your wiki is running. Wait for that to finish, then press it again.
@@ -688,7 +688,7 @@ Remove-Item -Force .sync-config.json -ErrorAction SilentlyContinue
 
 > This is safe — it only removes back up bookkeeping. Your actual notes live in the `domains/` folder and are untouched.
 
-Then create a **fresh, empty** private repo (no README/.gitignore/license) and connect again with **Push my wiki** as the starting direction.
+Then create a **fresh, empty** private repo (no README/.gitignore/license) and connect again with **Send this computer’s folder** as the starting direction.
 
 ### Windows: a GitHub sign-in window pops up, or back up hangs forever
 
@@ -733,16 +733,16 @@ Someone pushed new changes to GitHub (from another computer) that you haven't pu
 
 - Click **Back up now** — it pulls remote changes first, then pushes yours.
 
-(If you previously used *Push only* and got this error, that's why. **Back up now** handles both directions and avoids the problem entirely.)
+(If you previously used *Send only* and got this error, that's why. **Back up now** handles both directions and avoids the problem entirely.)
 
 ### "That repository already has a wiki in it" — while connecting
 
-You chose **Push my wiki**, but the repository is not empty. That is not an
+You chose **Send this computer’s folder**, but the repository is not empty. That is not an
 error in your setup; it just means the repository already holds a wiki, so
 sending this folder up on top of it would throw that wiki away.
 
 - If both sides have content you want, choose **Merge — keep both**.
-- If this computer is the one you want to start from, choose **Pull an existing
+- If this computer is the one you want to start from, choose **Start from GitHub’s copy**
   wiki** — and read the count it shows you first.
 
 ### "This back up would delete N pages" (or "...on this computer that are no longer in your GitHub backup")
@@ -788,11 +788,11 @@ This is uncommon but can happen. To fix it:
 4. Edit the file to keep the version you want, removing the conflict markers
 5. Run the command shown to complete the merge
 
-If this feels complicated, the easiest recovery is to decide which computer has the "correct" version, and overwrite the other computer by using **Pull only** — inline beside **Back up now** — after discarding local changes.
+If this feels complicated, the easiest recovery is to decide which computer has the "correct" version, and overwrite the other computer by using **Get only** — inline beside **Back up now** — after discarding local changes.
 
 ### Stale `.write-lock` or `.DS_Store` files showing up in your changes
 
-`.write-lock` and `.DS_Store` are machine-local bookkeeping files, not knowledge, and are excluded from back up (see the table above). If either was already committed before those exclusion rules existed, it would otherwise keep re-appearing in every back up forever. Since v3.0.16, both **Push only/Back up now** and **Pull only** automatically clean these up before doing anything else: any already-committed `.write-lock` or `.DS_Store` is untracked from git (removed from what's backed up, left alone on your own disk), and any `.write-lock` file on your own computer that's genuinely dead (older than 30 minutes, or left behind by a process that's no longer running) is deleted outright. This is automatic — you don't need to do anything. If you notice one of these files disappear from your "pending changes" count after an update, that's this cleanup running, not something going wrong.
+`.write-lock` and `.DS_Store` are machine-local bookkeeping files, not knowledge, and are excluded from back up (see the table above). If either was already committed before those exclusion rules existed, it would otherwise keep re-appearing in every back up forever. Since v3.0.16, both **Send only/Back up now** and **Get only** automatically clean these up before doing anything else: any already-committed `.write-lock` or `.DS_Store` is untracked from git (removed from what's backed up, left alone on your own disk), and any `.write-lock` file on your own computer that's genuinely dead (older than 30 minutes, or left behind by a process that's no longer running) is deleted outright. This is automatic — you don't need to do anything. If you notice one of these files disappear from your "pending changes" count after an update, that's this cleanup running, not something going wrong.
 
 ---
 

@@ -186,7 +186,7 @@ on `getTraySummary().projects[]`), not against the rows the fetch returned.
 project's **foundations** (its copied architecture, decisions and conventions — see
 [working-state.md § The foundations tier](working-state.md#the-foundations-tier--foundations-that-travel)
 and
-[user-guide.md § Documents](user-guide.md#documents--the-files-that-travel-with-a-project)) are
+[user-guide.md § Foundations](user-guide.md#foundations--the-files-that-travel-with-a-project)) are
 **repo-owned** and one or more no longer match the checkout they were copied from, the header's
 sublabel gains `· 1 doc stale` (or `· N docs stale` once there is more than one; a document whose
 source could not be checked from this Mac is its own clause, `· 1 doc not checked`, since v3.76.0), clipped by the

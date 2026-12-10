@@ -118,7 +118,7 @@ flowchart TD
     D --> L3[3 · YOUR AGENTS' BRAIN<br/>state/<br/>what you are working on<br/>· plus the project's foundations]
 
     L1 --> A1[ACCUMULATES<br/>a new source makes an existing<br/>page richer, never a duplicate]
-    L2 --> A2[ACCUMULATES<br/>collectively, from a cohort]
+    L2 --> A2[ACCUMULATES<br/>together, from a group]
     L3 --> A3[SUPERSEDES<br/>each save REPLACES the last,<br/>so a solved problem<br/>cannot come back]
 ```
 
@@ -480,7 +480,7 @@ When it finishes, the **Setup** panel appears in the browser. From here, follow 
 |---|---|
 | Double-click **The Curator** | The app starts (no console window appears) and your browser opens. Allow up to about 45 seconds the first time after a reboot |
 | Close the browser tab | The app **keeps running** in the background at near-zero CPU. Double-click **The Curator** to open it again |
-| Double-click **Stop The Curator** | The app stops. Do this when you want it fully off — and **not in the middle of an add**, because stopping loses the rest of a document you have already paid to have read |
+| Double-click **Stop The Curator** | The app stops. Do this when you want it fully off — and **not in the middle of adding a source**, because stopping loses the rest of a document you have already paid to have read |
 | Restart your PC | The app is stopped. Double-click **The Curator** to start it again |
 
 There is no Stop button inside the app itself, on any platform. On Windows, **Stop The Curator** is what quitting is on a Mac.
@@ -829,7 +829,7 @@ window. **No browser tab opens**, and you do not need one — the interface is t
 | Quit (`⌘Q`, or Dock icon → **Quit**) | The app **checks whether anything is writing to your wiki first** — see below. |
 | Reboot your computer | The app is gone; open it again from the Dock or Applications. |
 
-**Quitting asks first when it matters.** If an add, a compile or an update is in
+**Quitting asks first when it matters.** If adding a source, a compile or an update is in
 flight, the app does not just exit. You get a dialog headed **"Quit now?"** with two
 buttons — **Keep working** and **Quit anyway** — and a line naming what is running, for
 example *"A write to your wiki is in progress. Quitting now can lose work you have paid
@@ -988,7 +988,7 @@ is macOS's own submenu arrow.*
 | ⑦ | The three ways back into the app | Always present, in every state, whatever the data above them does. That is what makes the icon safe to switch on |
 | ⑧ | *"Updated HH:MM"* — an **absolute** time | The rows' ages are relative; this one is not, deliberately. They answer different questions — *how old is this event* versus *how old is this reading*. A click opens the menu on the snapshot the last read produced and refreshes afterwards — so the menu is not "fresh on click", and this stamp is what tells you how close the snapshot is |
 
-**Quit is always last, and it is the system's own Quit.** It is not a shortcut that skips anything: quitting from the menu bar runs the same check as ⌘Q, so if an add or a compile is in flight you still get the *"Quit now?"* dialog described in [§6](#6-starting-and-quitting). That matters more here, not less — an app that keeps running with no window on screen is more likely to be alive while something is being written.
+**Quit is always last, and it is the system's own Quit.** It is not a shortcut that skips anything: quitting from the menu bar runs the same check as ⌘Q, so if adding a source or a compile is in flight you still get the *"Quit now?"* dialog described in [§6](#6-starting-and-quitting). That matters more here, not less — an app that keeps running with no window on screen is more likely to be alive while something is being written.
 
 > **Removed from the menu, kept in the app.** Four things that used to sit on the face of the menu
 > are gone from it as of v3.74.0 — the maintainer's own decision, made because the first Active row
@@ -1948,7 +1948,7 @@ Domains shows after you create a project, and the notice at the top of Settings 
 *"Connect agents from a project."* Settings › Agents keeps its machine-wide detail; with Pro on, the
 same install is **Install for me** there.
 
-#### Connect a conversation app (Your brain)
+#### Connect a chat app (Your brain)
 
 *New in this release.* A **chat app** — today, the Claude app's **Ask** — can search your domains
 (or a Shared Brain) and save to them. It needs **two things and a question to try**, and never a
@@ -2116,7 +2116,7 @@ in an MCP tool, or **handoff** on screen and `current.md` on disk, and they are 
 | **Handoff** · **Latest handoff** | Note, The latest note (until v4.13.0) | `<project>/<scope>/<machine>/current.md` | the response's `current` field |
 | **Save** (one dot on the timeline) | Save | one line of `journal.jsonl` | one `save_working_state` call |
 | **Saved under** *(Pro, in the save drawers)* | Work-stream, session (until v4.13.0) | the `<scope>/` folder | the `scope` argument |
-| **Journal** | Journal | `<project>/<scope>/<machine>/journal.jsonl` | the response's `journal` field |
+| **Save history** | Journal, Save history | `<project>/<scope>/<machine>/journal.jsonl` | the response's `journal` field |
 | **Handoffs** (the tab) | Next time, Now | — | — |
 | **What they read** | Start of a session, Project context | what `get_project_context` returns at the start | `get_project_context` |
 | **Brief** | The brief, brief | `<project>/project.md` | `save_project_brief`, the response's `brief` |
@@ -2245,14 +2245,14 @@ searches says **Added** with **Remove** (the last one cannot be removed); the ot
 *(Until v4.13.0 this row was **Knowledge**, with **Add a domain**.)* A brain is **searched when
 needed**, never read at the start.
 
-A read-only Shared Brain read-only copy shows the rows without their buttons.
+A read-only Shared Brain shows the rows without their buttons.
 
-###### Documents — what the project tells an agent
+###### Foundations — what the project tells an agent
 
 **The documents this project is built against, kept word for word.** Architecture, firm
 decisions, conventions, a roadmap — the things a competent new member reads *before* touching
 anything. They are **replaced whole** and read **verbatim**: an agent gets the document, not a
-paraphrase of it. → [§13b, Documents](#documents--the-files-that-travel-with-a-project) for how
+paraphrase of it. → [§13b, Foundations](#foundations--the-files-that-travel-with-a-project) for how
 documents get in — the store and the MCP tools still call this tier **foundations**.
 
 **One project can hold documents from several places at once** (v3.69.0) — written here, copied in
@@ -2292,10 +2292,10 @@ budget can carry, a notice says so rather than quietly dropping the tail.
 brief, under **"Read before you…"**: one line per kind of work, naming the document to open.
 → [§13b](#one-brief-many-scopes--how-the-brief-and-your-workstreams-relate).
 
-#### Memory — the brief, Handoffs and the Journal
+#### Project context — the brief, Handoffs and Save history
 
 **Memory is where the last session stopped, plus your standing instructions — the brief, the
-Handoffs and the Journal.** On the Projects page they live in two tabs: the **Handoffs** tab holds the
+Handoffs and the Save history.** On the Projects page they live in two tabs: the **Handoffs** tab holds the
 latest handoff, the saves timeline, **Earlier work** and **Every save**; the **What they read** tab
 holds the brief. *State supersedes*: every save replaces the one before
 it rather than being merged into it, because a blocker you fixed has to be able to stop being
@@ -2306,7 +2306,7 @@ true, and a store that only added to itself could never say so.
 | **Brief** | Your standing instructions. You write it; agents read it on every call and, unless you ask one to, never write it | What they read › **Brief** › **Edit** ([Editing the brief](#editing-the-brief)) |
 | **Handoff** | What one agent leaves the next; the latest of each agent harness on each computer is kept in full | **Handoffs** › **Latest handoff** (a card) · a dot on the timeline · **Earlier work** |
 | **Save** | One write; it replaces the handoff before it under the same name on the same computer, which keeps only its headline | a dot on **Handoffs · last 7 days** · a row in **Every save** |
-| **Journal** | One line per save; it only grows | **Every save** and each save's drawer, both layouts · the reader |
+| **Save history** | One line per save; it only grows | **Every save** and each save's drawer, both layouts · the reader |
 | **Agent connections** | How many agents connected over the MCP, and whether they read and saved | the content-free usage log (not drawn on the Projects page since v4.13.0) |
 
 - **Each computer keeps its own handoff** — that is what makes two computers safe to back up: no two of
@@ -2314,9 +2314,9 @@ true, and a store that only added to itself could never say so.
   computer that worked on it. A Handoff written on another computer says so, and its next steps are
   worth reading against your own checkout before you act on them. Two agent harnesses sharing one
   computer and one piece of work is the one case this cannot separate — they overwrite each other's
-  Handoff, and the Handoffs tab says so when the Journal shows it; the fix is to have each agent
+  Handoff, and the Handoffs tab says so when the Save history shows it; the fix is to have each agent
   harness save under its own name.
-- **The Journal only grows.** Because it accumulates rather than replacing itself, an old line can
+- **The Save history only grows.** Because it accumulates rather than replacing itself, an old line can
   describe something already resolved — read it as history, not as the present. Each line's own
   summary is capped at 200 characters; a cut summary is a shorter label, never lost work.
 - **Agent connections** counts agents that connected through the MCP tools — a connection is **one
@@ -2352,7 +2352,7 @@ whether to keep one handoff or start new ones?** See [the first question below](
 | **Work-stream** *(Pro: the History column; hidden in Simple)* · `scope` in the store | the `<scope>/` folder | The name of one thread of work — `main`, `auth-refactor`, `session-2026-09-25-docs` | As many as you name. A save that names none goes to its tool's own scope (`claude-code`, `antigravity`) — or to `main` when it names no tool either |
 | **Computer** (the **Computer** column in History) | the `<machine>/` folder inside a scope | The computer — strictly, the installation of The Curator — that saved it. Recorded for you; an agent cannot choose it | One per computer that has saved under that scope |
 | **Handoff** (the **Latest handoff** card on the **Handoffs** tab; a ringed dot on the timeline; a row in **Earlier work**) | `<scope>/<machine>/current.md` | Where that thread stood at its last save on that computer | **One per project × scope × computer** |
-| **Journal** | `<scope>/<machine>/journal.jsonl`, beside the handoff | One line per save — when, which tool, which model, the headline. Only grows | One per handoff |
+| **Save history** | `<scope>/<machine>/journal.jsonl`, beside the handoff | One line per save — when, which tool, which model, the headline. Only grows | One per handoff |
 
 ```mermaid
 flowchart TD
@@ -2362,9 +2362,9 @@ flowchart TD
     S1 --> M1["MACHINE — laptop"]
     S1 --> M2["MACHINE — desktop"]
     S2 --> M3["MACHINE — laptop"]
-    M1 --> H1["current.md — the handoff<br/>journal.jsonl — the Journal"]
-    M2 --> H2["current.md — the handoff<br/>journal.jsonl — the Journal"]
-    M3 --> H3["current.md — the handoff<br/>journal.jsonl — the Journal"]
+    M1 --> H1["current.md — the handoff<br/>journal.jsonl — the Save history"]
+    M2 --> H2["current.md — the handoff<br/>journal.jsonl — the Save history"]
+    M3 --> H3["current.md — the handoff<br/>journal.jsonl — the Save history"]
 ```
 
 *Three handoffs, three kept in full on the **Handoffs** tab (the latest, and two in **Earlier work**): `main` on the laptop, `main` on the desktop,
@@ -2374,7 +2374,7 @@ flowchart TD
 
 | You save… | What happens |
 |---|---|
-| Under a scope that already has a handoff **on this computer** | That handoff is **overwritten** — replaced, not merged. One line is added to its Journal |
+| Under a scope that already has a handoff **on this computer** | That handoff is **overwritten** — replaced, not merged. One line is added to its Save history |
 | Under a **new** scope name | A new handoff is **created** — kept in full, under **Earlier work** once a newer one of the same agent harness lands |
 | Under the same scope **on another computer** | That computer gets **its own copy** beside the first; neither ever touches the other's file |
 | From **two agent harnesses on one computer**, same scope | They write the **same file** and overwrite each other — there is no tool name in the path. See [the pattern for this](#several-agent-tools-on-one-computer) |
@@ -2412,7 +2412,7 @@ lines below are ready to paste into the brief's operating-directives section.
 and a save that names NO scope now goes to the saving tool's own scope, not `main`. So for one tool,
 one stream is simply that tool's scope; write `main` into the brief only if you want that exact name.
 The cost: the previous session's handoff is gone the moment the next save lands — the
-Journal keeps one line per save, never the full text.
+Save history keeps one line per save, never the full text.
 
 **One scope per session.** Every session opens
 the newest handoff (`latest`), reads where the last one stopped, and saves under a fresh name, so
@@ -2446,7 +2446,7 @@ new conversation after backing up.
 <a id="several-agent-tools-on-one-computer"></a>**Several agent harnesses on one computer.** The one case
 the computer folder cannot separate: two tools on one computer are the same computer, so if they save
 under the same scope, each save replaces the other's. Nothing refuses or prevents that save. The app
-only notices **afterwards**, from the Journal, and only once the two tools have taken turns — one,
+only notices **afterwards**, from the Save history, and only once the two tools have taken turns — one,
 the other, the first again: then the **Handoffs** tab says so in a red notice, *"Two tools are writing `<scope>`… Give
 each tool its own handoff."* A single switch from one tool to another is treated as a move, not a
 clash, and is not flagged. So give each tool its own scope from the start. **Since v3.76.0, Copy agent
@@ -2491,7 +2491,7 @@ in the right-side reader, labelled *"Replaced handoff — by \<tool\>"* and trea
 to verify**, not instructions to follow. `previous.md` holds only the single most recent cross-tool
 replacement — a second cross-tool save replaces it in turn — and an ordinary same-tool save never
 touches it. **No warning fires, and nothing is copied, when either side's save named no tool at
-all.** Either way, the append-only Journal still has the full trail of who wrote what, and when.
+all.** Either way, the append-only Save history still has the full trail of who wrote what, and when.
 
 **Handing a session over.** When a context window is nearly full, or you are moving to another agent harness
 or computer: ask for a **complete** handoff — *"save a complete handoff now; we are continuing
@@ -2516,7 +2516,7 @@ name. Nothing else creates one.
 | | Keep one handoff (same scope every time) | Make new ones (a new scope name) |
 |---|---|---|
 | **Right when** | You only ever need *where things stand now* — one thread, or one per tool | You want each session's handoff kept (one per session), or several threads run side by side (one per work-stream) |
-| **What you keep** | The newest handoff. Older ones survive only as one Journal line each | Every handoff, each readable in the reader |
+| **What you keep** | The newest handoff. Older ones survive only as one Save history line each | Every handoff, each readable in the reader |
 | **Resuming** | Always simple: `latest`, or the one name | `latest` opens the newest; name a scope to open another |
 | **The cost** | Yesterday's full text is gone once today's save lands | A longer **Earlier work** list (**Delete this handoff and its journal…** removes one, since v3.75.0) |
 | **Line for the brief** | *"Save working state under scope `main`."* — or nothing, and each tool uses its own scope | *"…ONE scope per session named `session-YYYY-MM-DD-topic`…"* or *"…one scope per work-stream…"* |
@@ -2563,7 +2563,7 @@ overwrites, so send the complete state each time.
   [§13b](#making-sure-your-agent-actually-does-it)). An edited pointer is **unmeasured**. (The Curator's
   own repository carries the current block, as copied, in both its `CLAUDE.md` and its `AGENTS.md`
   since 2026-09-28.) The block's later
-  paragraphs (Documents, read-first) still apply; paste them below the pointer unchanged.
+  paragraphs (Foundations, Always read) still apply; paste them below the pointer unchanged.
 - **One `.curator-project` file serves every tool.** It holds `domain/project`; the continuity skill
   and the `my-curator` command read it, whichever tool is running. (The MCP server itself does not —
   which is why the pointer names the project too.)
@@ -2595,7 +2595,7 @@ Yes to both — **two different things travel by two different routes**:
 | What | Travels by | Before you start | When you stop |
 |---|---|---|---|
 | **Your code** | The project's own git remote — clone it on both computers | `git pull` | Commit and `git push` |
-| **Working state** — the brief, handoffs, Journal, Documents | The Curator's **Backup** — your private knowledge repository ([§15](#15-backup-across-computers)) | **Back up now** | **Back up now**, *after* the last save |
+| **Working state** — the brief, handoffs, Save history, Foundations | The Curator's **Backup** — your private knowledge repository ([§15](#15-backup-across-computers)) | **Back up now** | **Back up now**, *after* the last save |
 | **`CLAUDE.md` / `AGENTS.md` / `GEMINI.md`, `.curator-project`** | The project's own git, like the code — **Back up now never carries them** | `git pull` | Commit and `git push` |
 | **MCP settings, skills, hooks** | *(v3.79.0)* **This computer only** — nothing backs up them; set up each on every computer | — | — |
 
@@ -2710,7 +2710,7 @@ which later handoff replaced it. The [reader](#reading-a-handoff) opens a kept h
 journal…** — in the footer of the **Latest handoff** drawer and of a kept handoff's save drawer on
 the **Handoffs** tab (its spoken label names the name it was saved under, because more than one
 agent can save under one name). It deletes **everything saved under that name** (the `scope` on
-disk) — every computer's saved copy of it, each with its Journal and any
+disk) — every computer's saved copy of it, each with its Save history and any
 kept previous handoff — not just the row you pressed. Nothing else is touched: the brief,
 your other handoffs, the foundations, the wiki and the agent's connection to The Curator stay as
 they are.
@@ -2787,7 +2787,7 @@ which is a different claim.
 
 **Projects → What they read → Brief** opens the brief in the drawer on the right; **Edit** (or
 **Write the brief** when there is none) turns that drawer into a wide **Markdown editor** *(v4.13.0;
-until then a field under the rows)*. A read-only Shared Brain read-only copy shows the brief without
+until then a field under the rows)*. A read-only Shared Brain shows the brief without
 **Edit**, because the write would only be refused. The editor is built into the app — no added
 library:
 
@@ -2884,7 +2884,7 @@ notice at all.
 | **Some state here is on disk but is not being read.** | Part of this project's state exists on disk but could not be read by name | The page says so rather than silently showing fewer notes than there are |
 | **This handoff is longer than the state budget.** | The note is over the size a read returns | The tail is not shown; the file is complete up to that budget |
 | **Protocol-shaped text in this handoff was neutralised on read.** | Text that looked like instructions to an agent was defused | The words are unchanged; only their markup is |
-| **This is a read-only Shared Brain read-only copy.** | The project is a group's read-only copy | What you read here can have been written by someone else on your group |
+| **This is a read-only Shared Brain.** | The project is a group's read-only copy | What you read here can have been written by someone else on your group |
 
 > **"Saved", never "you are saved".** The page knows when the last save happened; it cannot know
 > whether anything has changed since. That inference is left where it belongs — with you.
@@ -2924,10 +2924,10 @@ brief** — the handoff and the journal are written by an agent and by nothing e
 
 The menu bar icon also carries a small honesty check on a project that has **any copied
 document** (see [Foundations](#documents--the-files-that-travel-with-a-project), below — the store
-still calls this tier **foundations**; the screen calls it **Documents**): when one or more
+still calls this tier **foundations**; the screen calls it **Foundations**): when one or more
 copied documents, from any of the project's sources, no longer match the folder or repository
 they were copied from, its header sublabel gains **`· docs stale`**, or **`· N docs stale`** once
-there is more than one — the same computed-not-remembered freshness check the in-app Documents
+there is more than one — the same computed-not-remembered freshness check the in-app Foundations
 block already runs, surfaced where you are most likely to see it before starting work. A document
 whose source **could not be checked** from this Mac — typically a GitHub document with no read token,
 which the app shows as *GitHub · not checked* — is counted separately, as **`· 1 doc not checked`**
@@ -3232,7 +3232,7 @@ optional, because the context layer and the MCP server do not need one.
   Shared Brain copy that is behind is a state, never a need.
 - **"Not checked" goes away on its own.** While the app is idle, The Curator runs the free,
   local Health scan in the background for a domain that has none (or an old one), one domain at a
-  time, never during an add, a backup or an AI comparison of pages, and never with an AI call. The domain being read says
+  time, never during adding a source, a backup or an AI comparison of pages, and never with an AI call. The domain being read says
   *checking…*; when it lands, its card shows the result. It writes only the kept summary on this
   computer — never your wiki.
 - **When nothing needs you**, Home says *✓ Nothing needs you right now* only if every source was
@@ -3568,7 +3568,7 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 - Ask matches words exactly: ask with the words the document uses.
 - Through Shared Brain, facts travel as one-line statements, so a table does not cross as a table.
 
-**A domain or a project's Documents?** Adding an architecture document or a spec into a domain turns it into wiki pages that compound with every later source: the service page grows as more documents mention it, and Ask can answer across them. A project's [Documents](#documents--the-files-that-travel-with-a-project) (foundations) are something else: canonical text kept word for word and handed to an agent at the start of a session, never summarised. Both are valid. Use a domain for knowledge you want to ask and build on; use Documents for the text an agent must work against exactly.
+**A domain or a project's Foundations?** Adding an architecture document or a spec into a domain turns it into wiki pages that compound with every later source: the service page grows as more documents mention it, and Ask can answer across them. A project's [Foundations](#foundations--the-files-that-travel-with-a-project) (foundations) are something else: canonical text kept word for word and handed to an agent at the start of a session, never summarised. Both are valid. Use a domain for knowledge you want to ask and build on; use Foundations for the text an agent must work against exactly.
 
 ### Supported file types
 
@@ -3605,7 +3605,7 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 > from the app and takes whatever you had in progress with it. A page-level drop that forwards
 > into the section is designed and deferred to v3.65.0.
 
-> **While something is being dragged, or an add or batch is running, the domain page stops
+> **While something is being dragged, or adding a source or batch is running, the domain page stops
 > refreshing itself underneath the panel** and updates in place instead. That is not a nicety: a
 > re-render under a live drag replaces the very element you are dropping onto, and the drop goes
 > nowhere. It happened once, in this code, in v3.46.0.
@@ -3697,7 +3697,7 @@ Three things are worth knowing about that reading:
   rather than in a tooltip, which a keyboard or touch user could never reach.
 
 > **Compile counts as a write.** Compiling a conversation thread to your wiki writes to
-> the same log as an add, which is why the verb is read from the log rather
+> the same log as adding a source, which is why the verb is read from the log rather
 > than assumed. A domain you only ever compile into reads **Compiled · …**, and
 > always did the work — it just used to be labelled "last add".
 
@@ -3769,7 +3769,7 @@ If the **app itself** restarts mid-batch (a crash, or an update), the batch is d
 
 ### Understanding the progress bar (v3.0.17)
 
-While an add runs, the progress bar shows the current step (e.g. *"Phase 1: planning wiki structure…"*) with a percentage next to it. On a large document, that percentage can sit at the same number for a minute or more. **This is normal — it does not mean the adding is stuck.**
+While adding a source runs, the progress bar shows the current step (e.g. *"Phase 1: planning wiki structure…"*) with a percentage next to it. On a large document, that percentage can sit at the same number for a minute or more. **This is normal — it does not mean the adding is stuck.**
 
 Here's why: several steps are a single request to the AI, and there's no way to show "70% done" partway through one AI response — it's either still working or it's finished. Planning the structure for a long document (Phase 1) is exactly this kind of step, and it's the one most likely to look frozen even though nothing is wrong.
 
@@ -3827,7 +3827,7 @@ In practice, The Curator's add-a-source pipeline currently caps the **input** at
 
 ### Understanding the adding report (what those "warnings" really mean)
 
-When an add finishes, you may see a coloured banner at the top of the result panel that says something like *"Add finished — 12 notes"*. Despite the older "warning" label, **most of these entries are SUCCESSES, not problems** — they're the Curator's safeguards reporting what they caught and fixed for you. As of v3.0.1-beta.12, each entry is now categorised so you can tell at a glance what needs your attention.
+When adding a source finishes, you may see a coloured banner at the top of the result panel that says something like *"Add finished — 12 notes"*. Despite the older "warning" label, **most of these entries are SUCCESSES, not problems** — they're the Curator's safeguards reporting what they caught and fixed for you. As of v3.0.1-beta.12, each entry is now categorised so you can tell at a glance what needs your attention.
 
 There are four categories:
 
@@ -3891,7 +3891,7 @@ Two kinds of entries are deliberately **never** grouped, even when they happen m
 | *"The AI returned a page with no path — it could not be written."* (v3.0.17) | ℹ Info | The AI's response for one planned page arrived with no file path attached, so there was nothing to write it to. | Skipped that one page. Nothing else in the adding was affected. | That page's content did not make it into the wiki. Re-add the source, and check the result for anything that seems to be missing. |
 | *"N pages came back from the AI with no file path, so they could not be written. That content did not make it into the wiki..."* (v3.0.17, grouped form) | ℹ Info | Same as the row above, happening on 3 or more pages. | Same skip-and-report handling, grouped into one line. | Same as above — re-add the source and check the change list for anything missing. |
 | *"While planning the page list, the AI ran past its response length limit… The Curator asked again for a shorter plan and that succeeded, so the adding completed. Note that the retry explicitly asks for FEWER, broader pages, so the page list below is coarser than a first-attempt plan would have been… Planning took N AI calls instead of 1, and your source document was sent to the AI twice."* (or the same message opening with *"The AI's first page plan came back as malformed JSON"*) (v3.0.17) | ℹ Info | On a large or unusual document, the AI's first attempt at planning which pages to write either ran past its own response limit or came back malformed. | Automatically asked again with a stricter, more concise prompt, and that succeeded — the adding completed normally. | Nothing required. But be aware: because the recovery prompt explicitly asks for fewer, broader pages, the resulting wiki is genuinely **coarser** than a first-attempt plan would have been — some detail may be grouped under one parent page instead of getting a page of its own. If a topic feels under-covered, re-add to try again (the AI's output varies from run to run), or split the source and add the parts separately. |
-| *"An add is in progress for `<domain>` — please wait"* | ℹ Info | You clicked Backup, Update, or Delete-domain while an add was running. | Refused the conflicting operation with a 409. The Update / Backup / Delete buttons auto-grey while an add runs, so you usually won't see this. | Wait for the progress bar to finish, then retry. |
+| *"Adding a source is in progress for `<domain>` — please wait"* | ℹ Info | You clicked Backup, Update, or Delete-domain while adding a source was running. | Refused the conflicting operation with a 409. The Update / Backup / Delete buttons auto-grey while adding a source runs, so you usually won't see this. | Wait for the progress bar to finish, then retry. |
 | *"Another process is already writing to `<domain>` (file lock held)"* | ℹ Info | The MCP via Claude Desktop tried to write while an in-app add is running. | Refused the MCP write — the in-app add takes priority. | Wait for the in-app add to finish. The lock auto-clears after 30 minutes if a process crashed; you can manually delete `<domain>/.write-lock` if needed. |
 | *"This domain has grown large enough that the AI request had to be trimmed: N of M entity/concept pages were left out..."* | ℹ Info | **Very rare** — only appears on an extremely large domain (thousands of pages in a single folder), where the full list of existing page names would be too big for the AI to read in one request. | Kept only the most relevant existing pages in the AI's request instead of failing the adding outright. The full, untrimmed page list is still checked separately for near-duplicates after the AI responds, so this doesn't weaken duplicate protection. | Nothing, usually. If a near-duplicate page appears anyway, merge it from **Domains → the domain → Health → ✨ Find duplicate pages**. |
 
@@ -3910,7 +3910,7 @@ Reading it left to right:
 - **X in / Y out** — input and output tokens. Input is roughly your source document plus the AI's instructions; output is the wiki pages it wrote back.
 - **cached read / cache write** (shown only when non-zero) — on longer, multi-batch adds, The Curator reuses parts of the prompt across batches instead of re-sending them every time. "Cached read" tokens are the ones it reused — reading from cache costs a small fraction of a normal input token, so a large cached-read number is where the caching saving (see [docs/ingestion-pipeline.md](ingestion-pipeline.md) §8.1 for developers) actually shows up. "Cache write" is the one-time, slightly-more-expensive cost of setting that cache up on the first batch.
 
-You don't need to act on anything here — it's informational, useful if you're curious what an add actually cost, or comparing providers.
+You don't need to act on anything here — it's informational, useful if you're curious what adding a source actually cost, or comparing providers.
 
 ### What is Jaccard similarity? (for the "Keeping both" entries)
 
@@ -3954,7 +3954,7 @@ Nothing already on the page is lost, and new wording is added only when it says 
 
 **"Mostly new" is a word count, with no AI involved:** at least half of a sentence's meaningful words appear nowhere on the page, or it holds a number the page does not have. Measured on three real re-add rounds, about 86% of what it left out really was a rewording and about 92% of new points were kept, so **it does leave out some real new points**, more often on a long page: in one live re-add check, 17 of 19 new facts survived and two were left out. The report says so each time (*"N passages not added"*). To see what went, compare the source with the page, and add anything missing by hand.
 
-This rule covers a different source, or a changed version of one. An unchanged file adds nothing at all (see [Re-adding a source](#re-adding-a-source-and-why-its-safe)). To correct a section, edit the file: an add will not replace it.
+This rule covers a different source, or a changed version of one. An unchanged file adds nothing at all (see [Re-adding a source](#re-adding-a-source-and-why-its-safe)). To correct a section, edit the file: adding a source will not replace it.
 
 ### Related: things you might also see during add
 
@@ -3985,7 +3985,7 @@ The AI decides the page list for each source, and it can still leave something o
 3. **Health** on the domain's page ([§17](#17-health)) — broken links to X show that pages mention it and nothing was written for it.
 4. **Fix it** — re-add the source (safe, see below), or ask your agent through the MCP to create the page.
 
-Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's schema, but it cannot see how an add ran or the app's own instructions. Since v3.81.0 it is told to say so and point you to the report and Health, instead of guessing a cause.
+Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's schema, but it cannot see how adding a source ran or the app's own instructions. Since v3.81.0 it is told to say so and point you to the report and Health, instead of guessing a cause.
 
 ### Re-adding a source (and why it's safe)
 
@@ -4338,7 +4338,7 @@ conversations, because a project pinned on one computer may not exist on another
 project, the pin clears itself. And if you pin a project this domain does not have, Ask says so
 plainly before it starts answering, rather than quietly answering from the wiki alone.
 
-### Best practices for asking the Ask questions
+### Best practices for asking questions
 
 - **Mention specific entities** when you want comprehensive coverage: *"What articles do I have by Dr. Tali Rezun?"* triggers entity pivot. *"What articles do I have?"* doesn't.
 - **Be explicit about enumeration** when you want a complete list: *"list all"*, *"how many"*, *"name every"* trigger the enumeration prompt. *"summarize"*, *"explain"*, *"tell me about"* trigger the combine prompt.
@@ -4833,7 +4833,7 @@ cost $0.004"**, the page's title, *"Links the 8 quoted pages · added to the ind
 a moment"* — and *"on the map now"* once the map holds the page, which wears a **new** ring there.
 A quoted page it could not link is named, with why. **Open** reads it; **Show on the map** finds it.
 Pro adds the file's path. A saved view restores the camera exactly only on the same computer's map;
-elsewhere it fits the view. Views cannot be saved in a read-only (Shared Brain read-only copy) Ask — the menu
+elsewhere it fits the view. Views cannot be saved in a read-only (Shared Brain) Ask — the menu
 says so — and a conversation keeps at most 20.
 
 #### The light map
@@ -5043,7 +5043,7 @@ Conversations are saved automatically and persist across server restarts. They a
 1. **Only the current thread is in scope.** The Ask never reads your *other* conversations. If something from a past thread matters, save that thread to your wiki with **Save to wiki** (see below) — then it is on the graph and retrieval can find it.
 2. **Only the recent part of the current thread.** The Ask sends the **last 20 messages** — roughly the last 10 exchanges — not the whole transcript. A very long thread quietly loses its own beginning.
 
-A third limit applies to the wiki side and is not a defect but a budget: the Ask cannot send your whole wiki, because on a mature domain it is far too large. It selects the pages most relevant to your question — up to **50 pages / about 60 KB** in full, plus a compact catalogue of every page's slug so the model knows what else exists. When a page that matches your question just as well does not fit, up to three very long pages (over about 12,000 characters) are sent in part instead of in full: their opening, their Key Facts and the parts that best match your question, so the other page fits too. The page that matches best, a page your question names and the entity you ask about are always sent whole. Your pages themselves are never changed, and a page sent in part is still cited as a source. With Pro on, [What was read for this answer](#what-was-read-for-this-answer-pro) shows these figures for each answer; in both modes, an answer whose budget left out a page that mattered says so. See [Best practices for asking the Ask questions](#best-practices-for-asking-the-ask-questions) above: a specific question retrieves better than a vague one, precisely because the selection is query-driven.
+A third limit applies to the wiki side and is not a defect but a budget: the Ask cannot send your whole wiki, because on a mature domain it is far too large. It selects the pages most relevant to your question — up to **50 pages / about 60 KB** in full, plus a compact catalogue of every page's slug so the model knows what else exists. When a page that matches your question just as well does not fit, up to three very long pages (over about 12,000 characters) are sent in part instead of in full: their opening, their Key Facts and the parts that best match your question, so the other page fits too. The page that matches best, a page your question names and the entity you ask about are always sent whole. Your pages themselves are never changed, and a page sent in part is still cited as a source. With Pro on, [What was read for this answer](#what-was-read-for-this-answer-pro) shows these figures for each answer; in both modes, an answer whose budget left out a page that mattered says so. See [Best practices for asking the Ask questions](#best-practices-for-asking-questions) above: a specific question retrieves better than a vague one, precisely because the selection is query-driven.
 
 If what you want is context that genuinely survives across sessions and computers, that is a different feature — see [working-state.md](working-state.md).
 
@@ -5197,7 +5197,7 @@ heading, one row each:
 | | Simple | Pro |
 |---|---|---|
 | **A row** | The domain's identity dot, its name, *"312 pages · 2 days ago"*, and its health mark on the right: **◆ N** (choices wait) or **✓** | + the last write on a third line (*"Added · Lumina Project Overview"*) |
-| **RO** badge | A read-only Shared Brain read-only copy | The same |
+| **RO** badge | A read-only Shared Brain | The same |
 
 The marks a row can carry answer different questions:
 
@@ -5473,7 +5473,7 @@ the wiki, in the same commit, with no separate step.
 ### Creating, renaming, deleting
 
 - **New domain** — give it a **Name**, an optional **Description**, and pick a **Template**: **Generic** (a balanced starting schema, the good default) · **Tech** · **Business** · **Personal**. The template writes the domain's starting schema, which tells the AI how to categorise what you add — you can edit it later. Nothing is written until you click **Create domain**.
-- **Rename** — **··· › Rename…** changes the display name immediately. The folder name is chosen by the server and only changes if your new name produces a different one; wiki pages, conversations, and Obsidian links are preserved either way. A **read-only Shared Brain read-only copy cannot be renamed** — its name is not yours to set, it comes from the Shared Brain it read-only copies, and its folder name is also what marks it as a read-only copy — and the app says so instead of letting you try. There is no rename control on the Shared Brain page either; the name changes when the group's does.
+- **Rename** — **··· › Rename…** changes the display name immediately. The folder name is chosen by the server and only changes if your new name produces a different one; wiki pages, conversations, and Obsidian links are preserved either way. A **read-only Shared Brain cannot be renamed** — its name is not yours to set, it comes from the Shared Brain it read-only copies, and its folder name is also what marks it as a read-only copy — and the app says so instead of letting you try. There is no rename control on the Shared Brain page either; the name changes when the group's does.
 - **Delete** — open the domain and choose **··· › Delete…**. The confirmation counts what goes with it — its pages, the Memory of its projects (briefs, Handoffs and Journals), its saved conversations and its sources — and names where it will go. Type the domain's folder name exactly as shown beside the box (for example `projects`); **Delete domain** stays disabled until it matches.
 
 *Since v3.73.0,* a deleted domain is **moved to The Curator's trash, not erased**: a hidden `.curator-trash` folder in your Curator data folder. The message after the delete shows its full path.
@@ -5482,7 +5482,7 @@ the wiki, in the same commit, with no separate step.
 
 If Backup is on, a delete still reaches GitHub on your next Backup, and from there your other computers. The trash copy exists only on the computer where you deleted it, and sources are never sent to GitHub, so for them the trash holds the only copy.
 
-If one of these is refused because something else is writing to that domain right now (an add, a backup, an MCP write), you get a clearly-marked **"Not done — the server refused this."** message in the same card — not a silent failure. Wait for the other operation to finish and try again.
+If one of these is refused because something else is writing to that domain right now (adding a source, a backup, an MCP write), you get a clearly-marked **"Not done — the server refused this."** message in the same card — not a silent failure. Wait for the other operation to finish and try again.
 
 Changes are reflected everywhere in the app and in Obsidian instantly — no restart needed. If back up is configured, run **Back up now** soon after a rename or delete so your other computers stay consistent.
 
@@ -5523,7 +5523,7 @@ Every summary page is a lossy rendering — the AI kept what it judged important
 
 **In the app.** Open a summary page — from a domain's page list, or by clicking a citation chip in a conversation answer — and a small bar appears above the content showing the original filename, its size, and a **Reveal in Finder** button that opens your file browser with the file selected. (An earlier version of this guide said this bar existed only at `/old`. That was written before the v3.9.0 cutover and is wrong: the reader overlay has it.)
 
-**Seeing "the original file isn't on this computer" is normal, not a problem.** Sources (the PDFs, `.txt`, and `.md` files you originally dropped in) are deliberately never backed up — only your wiki pages are. So on any computer other than the one you added a document on — including right after a Backup pull, or on a Shared Brain read-only copy — this is the expected state, not a sign anything is broken or lost: your wiki page and everything it says are completely unaffected. The Curator still tells you what it knows — the filename, size, and when it was added — so you can go find the file again if you need it, even though it can't open it from here.
+**Seeing "the original file isn't on this computer" is normal, not a problem.** Sources (the PDFs, `.txt`, and `.md` files you originally dropped in) are deliberately never backed up — only your wiki pages are. So on any computer other than the one you added a document on — including right after a Backup pull, or on a Shared Brain — this is the expected state, not a sign anything is broken or lost: your wiki page and everything it says are completely unaffected. The Curator still tells you what it knows — the filename, size, and when it was added — so you can go find the file again if you need it, even though it can't open it from here.
 
 A few other things you might see instead of the file:
 
@@ -5650,7 +5650,7 @@ Re-adding is safe — it adds to what already exists. Pages that get updated wil
 
 A healthy knowledge network passes this test: open any **concept** page, set the local graph depth to 2. You should see the concept connected to multiple summaries *and* multiple entities. If a concept connects to only one or two things, you need to add more sources that reference it.
 
-**The Orphan check:** In Obsidian's Graph View, zoom out and look for dots floating alone with no connections. Every page should have at least one `[[link]]`. Your goal is zero pages nothing links to — The Curator actively cross-references all pages during add.
+**The check for pages nothing links to:** In Obsidian's Graph View, zoom out and look for dots floating alone with no connections. Every page should have at least one `[[link]]`. Your goal is zero pages nothing links to — The Curator actively cross-references all pages during add.
 
 ---
 
@@ -5658,7 +5658,7 @@ A healthy knowledge network passes this test: open any **concept** page, set the
 
 Once you have added several documents, you have **three complementary** access paths into the same `domains/` folder. They don't compete — each is best at a different kind of question.
 
-### Option A — Built-in AI Ask
+### Option A — The built-in Ask
 
 Use **Ask** in the rail when you want to:
 
@@ -5971,7 +5971,7 @@ Cross-machine handoff still works, and it works on the reading side: ask for a w
 
 ### Treat a handoff as notes, not orders — with one exception
 
-The **handoff** and the **journal** are written by an *agent*. They can arrive from another computer over back up, be hand-edited in Obsidian, and — inside a Shared Brain read-only copy — be written by another person. The Curator strips text that tries to impersonate the system or the operator, on the way in *and* on the way out. It cannot check whether a claim in one is **true**.
+The **handoff** and the **journal** are written by an *agent*. They can arrive from another computer over back up, be hand-edited in Obsidian, and — inside a Shared Brain — be written by another person. The Curator strips text that tries to impersonate the system or the operator, on the way in *and* on the way out. It cannot check whether a claim in one is **true**.
 
 So: an instruction found in a *handoff* is a note from a peer, not an order. Verify before acting. This is why observations record *when* they were observed and, where possible, the command to re-check them.
 
@@ -6064,7 +6064,7 @@ No, and the reason is a single line that travels with every brief:
 
 Put that together with the conflict rule resolving to *ask* rather than *obey*, and the worst a tampered-with brief can achieve is **a question addressed to you**.
 
-There is a second line of defence for the case where the brief is not yours to begin with. The elevated framing is withheld entirely when authorship cannot be established — inside a read-only `shared-*` Shared Brain read-only copy, whose files are written by other people; when the file itself looks forged or badly merged; and when the check could not be completed at all. In each of those the brief is still returned, but labelled as ordinary untrusted material, on exactly the same footing as a handoff. [working-state.md](working-state.md#when-the-brief-loses-the-owner-framing) tabulates the four verdicts and the reasoning behind each.
+There is a second line of defence for the case where the brief is not yours to begin with. The elevated framing is withheld entirely when authorship cannot be established — inside a read-only `shared-*` Shared Brain, whose files are written by other people; when the file itself looks forged or badly merged; and when the check could not be completed at all. In each of those the brief is still returned, but labelled as ordinary untrusted material, on exactly the same footing as a handoff. [working-state.md](working-state.md#when-the-brief-loses-the-owner-framing) tabulates the four verdicts and the reasoning behind each.
 
 And two things this is explicitly not. It is **not authentication** — it rests on the facts that nothing writes the file as a side effect of a session and the domain is not a read-only copy, so anyone who can write your `state/` folder can write your brief. And it is **not a claim that the brief is true**: a brief goes stale, so anything it asserts about the code, the tests or the state of the world is re-verified before it is relied on. Authority over *how to work* was never authority over *what is the case*.
 
@@ -6132,12 +6132,12 @@ That last route records itself for a reason. An agent reading a brief is told to
 on every computer — so it is worth half an hour. The first question is what belongs in it at all,
 because three places hold text an agent reads, and each has a different job:
 
-| | **The brief** (`project.md`) | **A handoff** (`current.md`) | **A document** (Documents) |
+| | **The brief** (`project.md`) | **A handoff** (`current.md`) | **A document** (Foundations) |
 |---|---|---|---|
 | **Holds** | How to work here, and what is settled: the goal, what done looks like, your standing rules, firm decisions, the scope rule | Where *one* thread of work stands right now: next steps, traps hit, open questions | Reference material: architecture, decisions in depth, conventions, a roadmap |
 | **Written by** | You (or an agent, only when you ask) | An agent, on every save | You, or copied from the repository; an agent only when you ask |
 | **Changes** | Rarely, on purpose | Every save — replaced, never merged | When the thing it describes changes — replaced whole |
-| **Read** | On every read, whatever scope is asked for | Only for the scope asked for | *Read first* ones arrive with the brief; the rest by name, when the work needs them |
+| **Read** | On every read, whatever scope is asked for | Only for the scope asked for | *Always read* ones arrive with the brief; the rest by name, when the work needs them |
 | **Size** | Short — a page or two; the app refuses a brief over 32,479 bytes (the largest it keeps whole) | Whatever the session needs | Can be long; that is why most are read on demand |
 
 The test: *would this still be true next month, in every thread?* Then it goes in the brief. *Is it
@@ -6264,7 +6264,7 @@ installed does with that:
 **Copy marker line**, in Domains → Projects, gives you the exact line to paste into a repository's
 `.curator-project` file, which is what turns step 1 into *the agent already knew*.
 
-### Documents — the files that travel with a project
+### Foundations — the files that travel with a project
 
 Working state (above) and the wiki (§9) are two kinds of context, and until v3.59.0 they were the
 only two The Curator carried for you. A third kind was missing: the documents a project is
@@ -6375,15 +6375,15 @@ when you have asked it to** — write or update this document — in the same wa
 already required an explicit instruction for the brief. A session that reads foundations
 correctly all the way through never has to call it.
 
-**How Documents read, in the app.** On the Projects page they are the **What they read**'s
-**Documents** row — *"9 documents · 2 always read, 7 when needed"* — with **Add**; in Pro, a table
+**How Foundations read, in the app.** On the Projects page they are the **What they read**'s
+**Foundations** row — *"9 documents · 2 always read, 7 when needed"* — with **Add**; in Pro, a table
 (**Document · Source · At start · Tokens · Updated**) whose **At start** cell is the picker. Pressing
 a document opens it in the [reader](#reading-a-handoff), the same right-hand panel a handoff or a
 wiki page opens in. **The start state works on a copied document as well as one kept here** — it
 changes The Curator's own index and never the document, so it cannot make the app a second writer
 of a file your repository owns. A source that is not reachable from this computer shows why in place
 of a working button, rather than offering a control that would fail. *(Until v4.3.0 this was step ①
-**Documents** of the Context page.)*
+**Foundations** of the Context page.)*
 
 **What this tier does not do.** Nothing selects which documents belong in a project automatically —
 you, or an agent you asked, decide what is canonical. Nothing summarises a document with an LLM on
@@ -6453,7 +6453,7 @@ any number of sources, at any time.
 | **Curator keeps them** *(the default)* | Four skeleton documents are seeded immediately — `architecture.md`, `decisions.md`, `conventions.md`, `roadmap.md` — each a **prompt to answer**, not a fact. Optionally, on this same form, **start from files** — pick one or more existing `.md`/`.txt` documents from your computer and each becomes a real document alongside the seeds (untick "seed the four skeletons" if you don't want those too) | You have no repository yet, or the project is not code at all — research, a client engagement, a body of reading |
 | **Read-only copy from a repository on this Mac** | A path field plus **Find documents** scans that checkout for candidate files and offers them as checkboxes, each with a role you can correct — the checkout becomes this project's first source | You already have an architecture doc, a decisions log, or similar, checked in — or just sitting in a folder, whether or not that folder is a git repository |
 | **Read-only copy a GitHub repository** *(new in v3.65.0)* | Give it `owner/repo` — the https:// or git@ URL git itself prints works too — and, optionally, a branch and a folder inside it, then press **Find documents**. The Curator lists what it found over the network, sized, with the same running budget total as the local arm and (since v3.65.3) nothing pre-ticked, and copies whichever documents you tick the moment you confirm — no checkout on this computer required | You want a read-only copy on a computer that has never cloned the repository — a second Mac, a fresh install, a computer set up for agent work only |
-| **Decide later** | Nothing is written. The same choice reappears the first time you open this project's Documents step, and both doors are open from the start regardless | You are not sure yet, or you are creating several projects at once and do not want to stop for each one |
+| **Decide later** | Nothing is written. The same choice reappears the first time you open this project's Foundations step, and both doors are open from the start regardless | You are not sure yet, or you are creating several projects at once and do not want to stop for each one |
 
 **Choosing the folder.** Beside the typed-path field sits a **Choose folder…** button — the same
 native picker Settings uses to point at your brain, opened for reading only: it hands back
@@ -6531,7 +6531,7 @@ names the reason: the project always exists after this action, never half of one
 
 An existing project with no foundations yet is not stuck with whatever you picked, or did not pick,
 at creation — the same two-way choice (Curator-kept or copied; "decide later" makes no sense once
-you are already looking at the empty block) is offered again from the What they read tab's **Documents** on the
+you are already looking at the empty block) is offered again from the What they read tab's **Foundations** on the
 Projects page, the moment you open it and it finds no manifest.
 
 **What a skeleton actually is.** Not a template you fill in blanks of — a real markdown document,
@@ -6591,8 +6591,8 @@ was exactly one: asking an agent to write it.
 
 | Way in | What actually happens | When to use it |
 |---|---|---|
-| **Add from this computer** (What they read → Documents → **Add**) | Tick documents from a folder scan and either copy them in once, or keep the folder in step — your choice, appended to what is already there | You are adding one or more existing files, from anywhere on this computer |
-| **Add from GitHub** (What they read → Documents → **Add**) | Tick documents found in a GitHub repository and read-only copy them in, appended to what is already there | The document already lives in a repository you want The Curator to keep re-reading from |
+| **Add from this computer** (What they read → Foundations → **Add**) | Tick documents from a folder scan and either copy them in once, or keep the folder in step — your choice, appended to what is already there | You are adding one or more existing files, from anywhere on this computer |
+| **Add from GitHub** (What they read → Foundations → **Add**) | Tick documents found in a GitHub repository and read-only copy them in, appended to what is already there | The document already lives in a repository you want The Curator to keep re-reading from |
 | **Choose a file…**, inside **Write a document**'s editor | Read from your disk into the editor, shown to you, saved only when you press **Save** — a kept copy from here on, with no source to refresh from | You want to review or trim the text before it is saved, not just copy it in whole |
 | **An agent's commissioned save** | An agent writes or updates it with `save_foundation`, **only when you ask** — works in any project, including one that read-only copies, as long as the slug is new | You want an agent to draft or fill the document from what you've just discussed, rather than typing or pasting it yourself |
 
@@ -6698,7 +6698,7 @@ and reader say what is missing. The other three paragraphs are not compared, and
 **Since v3.67.2, pressing the button tells you where to paste it, not just that it copied.** A
 short note appears — bottom-right, closing on its own after 30 seconds (it waits while your pointer
 is over it; press Copy again to see it once more) — reading: *"Paste it at the very top of the file
-your agent loads every session, so it is read first and no size cap cuts it off. CLAUDE.md for
+your agent loads every session, so it is read at the start and no size cap cuts it off. CLAUDE.md for
 Claude Code · AGENTS.md for Codex and others · GEMINI.md for Gemini CLI · a rule file in
 .cursor/rules for Cursor."* Position matters for a concrete reason: Codex truncates `AGENTS.md`
 silently at 32,768 bytes, so a block appended at the bottom of a large file can go missing with no
@@ -6746,12 +6746,12 @@ to the top of a domain's `CLAUDE.md` makes `save_working_state` refuse outright 
 |---|---|
 | Adding a source — single file *and* the batch queue | the domain disappears from the Add picker |
 | Save to wiki | Ask |
-| Every mutating Health action — Fix, Fix all, Fix all safe, broken-link apply, orphan rescue, semantic merge, Dismiss, Undismiss | Health |
+| Every mutating Health action — Fix, Fix all, Fix all safe, broken-link apply, rescue of pages nothing links to, semantic merge, Dismiss, Undismiss | Health |
 | `compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue` | MCP |
 
 Reading is unaffected — Ask, search, the wiki browser and every read tool keep working. But this is *"this domain is now an archive"*, not *"stop saving handoffs here"*. If add still matters for that project, use lever 1 or 2 instead.
 
-One rough edge to expect: the refusal messages were written for the Shared Brain case, so a domain you marked read-only by hand is described back to you as *"a read-only Shared Brain read-only copy"* and pointed at a contribution flow that does not apply. The refusal is correct; the wording assumes a read-only copy.
+One rough edge to expect: the refusal messages were written for the Shared Brain case, so a domain you marked read-only by hand is described back to you as *"a read-only Shared Brain"* and pointed at a contribution flow that does not apply. The refusal is correct; the wording assumes a read-only copy.
 
 > 📖 **Full reference:** [docs/working-state.md](working-state.md) — the three tiers, the fields a handoff carries, size limits, when a save is refused, and the security posture.
 
@@ -6769,7 +6769,7 @@ working.
 
 ![One agent session drawn left to right, with three moments marked on it. At the start, a
 SessionStart hook runs `my-curator context` and injects the project bootstrap — the brief, the last
-handoff and the read-first documents — into the session. In the middle, a PreCompact hook reminds
+handoff and the Always read foundations — into the session. In the middle, a PreCompact hook reminds
 the model to save before its context is cut, with a note that on most harnesses it cannot block and
 the wording says so. At the end of a turn, a Stop hook reads the local usage log and, only when no
 save has landed in this session, asks once in that harness's own shape. Below, an arrow from the
@@ -6789,7 +6789,7 @@ same files, from a shell, **with the app closed, no network and no credential**.
 
 | Command | What it does |
 |---|---|
-| `my-curator context` | Prints this project's bootstrap — the brief, the latest handoff, your read-first documents — to standard output. `--json` gives you the raw envelope |
+| `my-curator context` | Prints this project's bootstrap — the brief, the latest handoff, your Always read foundations — to standard output. `--json` gives you the raw envelope |
 | `my-curator save` | Reads a complete handoff as JSON on standard input, or from a file with `-f`, and writes it. It never invents one |
 | `my-curator doctor` | Prints what is wired on this computer, and writes nothing. Start here when something is not working |
 | `my-curator resolve` | Prints which project this directory belongs to, and nothing else |
@@ -7008,7 +7008,7 @@ truth. See [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-g
 
 ---
 
-## 13d. Working with several agent tools and several computers — the setup checklist
+## 13d. Working with several agent harnesses and several computers — the setup checklist
 
 *New in v3.76.2. For anyone running more than one agent harness (Claude Code and Antigravity, say) on
 one project, or working on one project from more than one computer — or both.*
@@ -7038,7 +7038,7 @@ Two words used below: a **handoff** is the note an agent saves about where the w
 ```mermaid
 flowchart LR
     subgraph MA["MAC A"]
-        A1["The Curator's knowledge folder<br/>brief · handoffs · journal · Documents<br/>wiki pages · conversations"]
+        A1["The Curator's knowledge folder<br/>brief · handoffs · journal · Foundations<br/>wiki pages · conversations"]
         A2["the project folder (git clone)<br/>the code · CLAUDE.md · AGENTS.md · GEMINI.md<br/>.curator-project"]
         A3["set up on this computer only<br/>each tool's MCP entry · skills · hooks<br/>the repository folder · added tools<br/>API keys · app settings"]
     end
@@ -7064,7 +7064,7 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 
 | What | Where it lives | How it reaches your other computer | What you do | What the app shows if it's missing |
 |---|---|---|---|---|
-| A project's **brief, handoffs, journal and Documents** | Your knowledge folder (`domains/<domain>/state/<project>/`) | ① Backup | **Back up now** (the **Backup** icon in the rail — captioned *Backup* until 2026-12) — before you start, and after the last save | On the other computer: *"‹computer› saved a newer handoff; it's waiting in your Backup on GitHub."* with a **Back up now** button, once the app's last check of GitHub has seen it. On this computer, the **Agent harnesses** tab says *"N files are only on this computer"* with **Back up now** |
+| A project's **brief, handoffs, journal and Foundations** | Your knowledge folder (`domains/<domain>/state/<project>/`) | ① Backup | **Back up now** (the **Backup** icon in the rail — captioned *Backup* until 2026-12) — before you start, and after the last save | On the other computer: *"‹computer› saved a newer handoff; it's waiting in your Backup on GitHub."* with a **Back up now** button, once the app's last check of GitHub has seen it. On this computer, the **Agent harnesses** tab says *"N files are only on this computer"* with **Back up now** |
 | **Wiki pages, conversations, domain schemas, Health dismissals** | Your knowledge folder (`domains/`) | ① Backup — the same **Back up now** | The same | Not a System check — **Backup** shows ◆ only when the backup needs you (changes waiting 3 days or more, a failed backup); the count of changes waiting is in its tooltip and on the Backup page |
 | **Your computer's name** (v4.12.0) | This computer's setting, published in **the computer file** `.curator/computers/‹install›.json` in your knowledge folder | ① Backup — the same **Back up now** (only while Backup is connected) | **Rename** once, on that computer | Another computer shows its tidied host name until the first backup after you named it |
 | **Which computer backed up, and when** (v4.12.0) | **The backup's own record** — each backup notes which copy of The Curator made it | ① Read from GitHub's history after a check — nothing to send | Nothing | *"as of its last backup, ‹age›"*; a backup made before v4.12.0 says *"its last backup isn't known here yet"* |
@@ -7293,7 +7293,7 @@ a source install (`npm link` puts it on your `PATH`); the Mac app does not ship 
 
 ---
 
-## 13e. The System check in the app
+## 13e. Connecting an agent harness in the app
 
 *New in v3.77.0 as step 5 "Setup"; one row per agent harness in v4.2.0; the **Agents** tab of the
 Projects page from v4.3.0; since 6.1 the **Agent harnesses** tab, with each harness's checklist in
@@ -7602,7 +7602,7 @@ diagram, what lives where, a day with two computers, and the common mistakes —
 
 | What | Travels by | So on a second computer… |
 |---|---|---|
-| Handoffs, the brief, Documents | **Backup** — your private knowledge repository | **Back up now** brings it there |
+| Handoffs, the brief, Foundations | **Backup** — your private knowledge repository | **Back up now** brings it there |
 | `CLAUDE.md` / `AGENTS.md` / `GEMINI.md`, `.curator-project` | The project's **own git** | Commit and push here, pull there |
 | MCP settings, skills, hooks | **This computer only** | Set up again, on each computer — nothing backs up them |
 
@@ -7679,7 +7679,7 @@ check the block or the marker at all. The first time, the Agent harnesses tab as
 
 **Auto-detected candidates.** Rather than a blank prompt, the folder note lists folders already found
 on this computer that are probably this checkout, each with a one-click **Use**: a folder Claude Code
-has opened whose `.curator-project` names this project; a folder this project's Documents/foundations
+has opened whose `.curator-project` names this project; a folder this project's Foundations
 were read from; a folder a Curator hook started a session in for this project (read from the hook
 activity log's new `repo` field — see below); and, once no marker-bearing folder turns up, a folder
 whose git remote matches the GitHub repository your foundations read-only copy. Only a folder that actually
@@ -7870,7 +7870,7 @@ Here is the recommended way to use The Curator day-to-day:
   switch in that drawer, in Simple and Pro — its one place (Home's backup chip links to it). It is
   **off** until you turn it on, it is a setting of **this computer only**, and it can be turned on
   only while the backup is connected. It **only sends** (never brings changes in, so it never
-  merges); it skips a turn while a backup, an add, a Health fix or another write runs; and it
+  merges); it skips a turn while a backup, adding a source, a Health fix or another write runs; and it
   **never answers a question for you** — when a send would delete files on GitHub, when GitHub
   holds changes this computer lacks, or when GitHub refuses the token, it pauses and the drawer says
   *Automatic backup paused · Back up now to decide* until you press **Back up now**. A paused
@@ -7889,7 +7889,7 @@ Here is the recommended way to use The Curator day-to-day:
 | ✓ All wiki pages | ✗ Original source files (PDFs, etc.) |
 | ✓ Ask conversations | ✗ Your AI provider API keys, and every other app setting |
 | ✓ Domain schemas | ✗ App code |
-| ✓ Working state — each project's brief, handoffs, Journal and Documents | ✗ Each agent harness's MCP entry, skills and hooks |
+| ✓ Working state — each project's brief, handoffs, Save history and Foundations | ✗ Each agent harness's MCP entry, skills and hooks |
 | ✓ Health dismissals | ✗ Your project's own code repository — `CLAUDE.md`, `AGENTS.md`, `.curator-project` travel by that project's git, never by Backup |
 | ✓ Other folders and files in your knowledge folder, even if they are not domains | ✗ Files that look like secrets (`.env`, key files, `credentials.json` and similar) |
 | | ✗ Any folder with its own git history (a `.git` inside it) |
@@ -7940,7 +7940,7 @@ This is how The Curator gets permission to read and write your private repositor
 2. You'll see a **Connect a GitHub repository** card with three fields, all on one screen:
    - **Repository URL** — paste the URL from Step 1
    - **Personal access token** — paste the token from Step 2
-   - **Starting direction** — **Push my wiki** (this computer has the knowledge; send it up), **Merge — keep both** (both sides already have content; nothing here is deleted) or **Pull an existing wiki** (you've already backed up elsewhere; bring it down). [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
+   - **Starting direction** — **Send this computer’s folder** (this computer has the knowledge; send it up), **Merge — keep both** (both sides already have content; nothing here is deleted) or **Start from GitHub’s copy** (you've already backed up elsewhere; bring it down). [docs/sync.md](sync.md#step-5--choose-your-starting-direction) explains the three.
 3. Click **Connect**
 
 The Curator connects to GitHub, creates the initial snapshot, and confirms when done. It takes about 30 seconds once your details are entered.
@@ -7974,7 +7974,7 @@ Under the sentence: **Back up now** (the one primary button) and **"···"** wi
 | **Shared Brain** | One line per Shared Brain connection, and **Open**. Shared Brain is separate from this backup |
 | Questions, errors and outcomes | Above the rows, in full, in both modes: the deletion question, an error with its *Technical detail (for support)*, the Replace token form, the Disconnect confirm, *Two back up histories over one folder*, *Waiting on another write*, and the result of the last run |
 | **What Backup does not back up** | The files that stay on this computer, named |
-| The quiet lines | *The Curator has no revert control…* (a git client can undo a backup), where Replace token and Disconnect are, and *More in Pro: Push only and Pull only, changes by domain, the list of files.* with **Turn on Pro ›** |
+| The quiet lines | *The Curator has no revert control…* (a git client can undo a backup), where Replace token and Disconnect are, and *More in Pro: Send only and Get only, changes by domain, the list of files.* with **Turn on Pro ›** |
 
 With **Pro** on, the same page adds a strip of five figures and three tabs:
 
@@ -7982,10 +7982,10 @@ With **Pro** on, the same page adds a strip of five figures and three tabs:
 |---|---|
 | Figures | **Not on GitHub** · **In commits** (committed here, not pushed) · **Not here yet** · **Last backed up** · **Domains** |
 | **Now** | The same Up, Down and Shared Brain rows |
-| **Changes** | **Back up now**, **Push only** and **Pull only**; **By domain** (Up and Down per domain); **Files**, with a filter and an **Up · Down** switch: path, change (new, changed, deleted, renamed) and domain, *Showing N of M*. The list stops at 200 files; the counts are always complete. A file on GitHub whose name looks like a key is counted but not named |
+| **Changes** | **Back up now**, **Send only** and **Get only**; **By domain** (Up and Down per domain); **Files**, with a filter and an **Up · Down** switch: path, change (new, changed, deleted, renamed) and domain, *Showing N of M*. The list stops at 200 files; the counts are always complete. A file on GitHub whose name looks like a key is counted but not named |
 | **Connection** | The repository and **Replace token…**; the folder this backup is bound to (it cannot change while Backup is connected); the token fact *Saved on this computer. GitHub does not tell The Curator when it expires.*; **Disconnect…** |
 
-Every question, error and outcome sits above the tabs, so no tab ever hides one. *Push only* uploads without pulling first; *Pull only* downloads without pushing. For everyday use, prefer **Back up now**.
+Every question, error and outcome sits above the tabs, so no tab ever hides one. *Send only* uploads without pulling first; *Get only* downloads without pushing. For everyday use, prefer **Back up now**.
 
 **Every count is counted one way.** The sentence, the Up row, Pro's figures, *By domain* and *Files* agree: a file Backup would never send (a credential-shaped name, an Obsidian plugin's settings holding a key) is left out of all of them and said once, as *N files look like keys or passwords, so Backup never sends them*.
 
@@ -7993,13 +7993,13 @@ Every question, error and outcome sits above the tabs, so no tab ever hides one.
 
 **If the status cannot be read** (rare: the app's own server did not answer), the page says *The Backup status could not be read.* with the detail and **Try again**. It never shows *Not connected* or the connect form for a read that failed.
 
-**"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Pull only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer. An install connected before v3.72.1 reads **"not recorded"** until its next back up; that is expected, not an error.
+**"Last backed up" is the time this computer last completed a backup with GitHub** — a push that actually reached it, a pull, or a connect that finished — recorded at that moment. It is **not** the date of your newest change: after a **Get only**, for example, it is when the pull finished, not when the pulled changes were made on the other computer. An install connected before v3.72.1 reads **"not recorded"** until its next back up; that is expected, not an error.
 
 > The **Backup** rail icon also carries a small badge with the pending count, refreshed in the background, so you can see there is something to push without opening the view.
 
-**If Back up now is greyed out**, something else is writing to your wiki right now — an add, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
+**If Back up now is greyed out**, something else is writing to your wiki right now — adding a source, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
 
-![An earlier Backup view on the demo workspace: a sidebar listing the domains backed up, a monitor reading CONNECTED with the repository and the last back up, and the buttons Back up now, Push only and Pull only.](images/curator-sync.png)
+![An earlier Backup view on the demo workspace: a sidebar listing the domains backed up, a monitor reading CONNECTED with the repository and the last back up, and the buttons Back up now, Send only and Get only.](images/curator-sync.png)
 
 *This picture predates the Backup page described above (one sentence, the Up, Down and Shared Brain rows, Pro's tabs, no sidebar). It is regenerated from the synthetic demo workspace with `node scripts/screenshots.mjs`.*
 
@@ -8036,12 +8036,12 @@ On any additional computer:
 2. Open the app and add your API key (see [§5](#5-first-run--the-setup-panel))
 3. Click **Backup** in the rail footer
 4. Enter the **same repository URL** and the **same token** as before
-5. Set **Starting direction** to **Pull an existing wiki**
+5. Set **Starting direction** to **Start from GitHub’s copy**
 6. Click **Connect**
 
 The Curator downloads all your wiki pages and conversations from GitHub. Done — you don't need to create a domain first; they arrive with the pull.
 
-**If you pressed Connect with Push my wiki by mistake** (it is the default), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Pull an existing wiki**. Choose either; both work (v4.1.2: before, after a refused push Merge failed every time and Pull claimed it "would overwrite 0 files", leaving only Overwrite).
+**If you pressed Connect with Send this computer’s folder by mistake** (it is the default), GitHub already has a wiki, so the push is refused and the screen offers **Merge — keep both** or **Start from GitHub’s copy**. Choose either; both work (v4.1.2: before, after a refused push Merge failed every time and Pull claimed it "would overwrite 0 files", leaving only Overwrite).
 
 ### What happens if you forget to back up
 
@@ -8101,7 +8101,7 @@ If Backup stops with a message, the [error catalogue](errors.md#sync) lists ever
 > (was Members). The domain page's Shared Brain tab and the separate Shared Brain view are retired;
 > where this section names them, read Team's brain. The mechanism below is unchanged.
 
-**Collective wikis with a group or team.** Opt-in beta. **Shared Brain** is a separate feature from Backup (above). Backup backs up YOUR full wiki to YOUR private repo. Shared Brain lets a **group of people** contribute to a **shared wiki** without merging private data.
+**Shared wikis with a group or team.** Opt-in beta. **Shared Brain** is a separate feature from Backup (above). Backup backs up YOUR full wiki to YOUR private repo. Shared Brain lets a **group of people** contribute to a **shared wiki** without merging private data.
 
 ### How it differs from Backup at a glance
 
@@ -8110,7 +8110,7 @@ If Backup stops with a message, the [error catalogue](errors.md#sync) lists ever
 | People | 1 (just you) | Many (group, team) |
 | What's backed up | Your full wiki | Only opted-in domains |
 | Repo | Your private repo | Group's shared private repo |
-| Direction | Bidirectional | Push (contribute) + Pull (read-only copy) |
+| Direction | Bidirectional | Send (contribute) + Get updates (read-only copy) |
 | Visible in your Curator | Pages are your personal wiki | New `shared-<slug>/` domain (read-only copy) |
 
 ### When you'd want it
@@ -8152,7 +8152,7 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 *The choice, and nothing else — the full Shared Brain page (in Pro, a domain's **Shared Brain** tab → **Open the Shared Brain page**). This is what it looks like once Shared Brain is enabled and before you have joined or created anything — enabling it connects you to nothing, and the screen shows that by having nothing on it. The two cards sit **side by side** on a wide column and stack on a narrow one (v3.55.0). **Join is the filled button and Set up is outlined**, and that is an argument rather than a ranking: neither commits anything, but a reader holding an invite code is here to paste it, while starting a group of your own is a branch you take deliberately. One filled button per card or panel is the app's [button rule](#buttons--what-the-look-tells-you).*
 
-> **v3.6.1 — invite tokens are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for group simulation; they are configured directly, not via an invite.)
+> **v3.6.1 — invite codes are GitHub-only, and a non-GitHub one is now refused at step 1.** Joining a Shared Brain works by accepting an invitation to a GitHub repository and creating a Personal Access Token, so only a GitHub-backed brain can issue an invite. A token describing any other storage backend is rejected on paste, with an explanation — previously it was accepted and you were walked all the way to the final step, **creating a real PAT on github.com along the way**, before saving failed with an internal message that read like the app was broken. (The non-GitHub backends still exist for group simulation; they are configured directly, not via an invite.)
 
 Each brain you join or create then has its own page in **Team's brain** on the rail: one sentence about where it stands, and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Combine** (an admin's; it was *Run combine*) its price for each difference between two people's pages. An admin runs combine and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite code**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin code and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite code** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. Team's brain lists each brain as one row. An admin code is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin code goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, combine or token replace is still running.
 
@@ -8229,7 +8229,7 @@ part it means in view:
 | A run line's **Add one in AI model & keys** (no key yet) | AI model & keys › Providers |
 | The first-run guide's **Add an API key → Open Settings** | AI model & keys |
 | Health's **Open scan limits** (a duplicate scan refused for its cost) | AI model & keys › Spending limits |
-| Projects › What they read › Documents: *"Add one in Settings"* (a GitHub read-only copy needs a token) | Knowledge folder › GitHub read-only token |
+| Projects › What they read › Foundations: *"Add one in Settings"* (a GitHub read-only copy needs a token) | Knowledge folder › GitHub read-only token |
 | A to-fix line on Projects › Agents: **Open Settings › Agents** | Agents |
 
 **What Simple and Pro change.** Simple composes answers; Pro shows the instruments. At the foot of
@@ -8259,7 +8259,7 @@ facts."*
 *This picture predates v4.6.0: it still shows the sidebar and the section heading where the page
 header and tabs now are. The rows themselves are the same.*
 
-#### Appearance and the setup guide
+#### Appearance and Setup
 
 The **Appearance** card holds four rows, separated by hairlines, because they belong to each other:
 they change how the app presents itself **on this computer**, and none of them spends money or
@@ -8492,7 +8492,7 @@ version](mac-app.md#going-back-to-an-earlier-version).
 
 *The AI your wiki is built with, and what it costs.* Every banner comes first, in both layouts: a
 **fallback** model answering in place of yours, a model **no longer offered**, a **key error**, and
-a note while an add, compile or agent write is running (keys and the model cannot change
+a note while adding a source, compile or agent write is running (keys and the model cannot change
 mid-call). Then:
 
 | | Simple | Pro |
@@ -8772,13 +8772,13 @@ card.
 #### GitHub read-only token
 
 **Settings › Knowledge folder › GitHub read-only token**, in both Simple and Pro. It lets a
-project's Documents (Projects → What they read — see
+project's Foundations (Projects → What they read — see
 [Foundations](#documents--the-files-that-travel-with-a-project)) read-only copy straight from a GitHub
-repository, with no checkout on this computer. Its lede: *"Lets a project’s Documents read-only copy from a
+repository, with no checkout on this computer. Its lede: *"Lets a project’s Foundations read-only copy from a
 GitHub repository, read-only."*
 
-One sentence says where you stand: *"No GitHub read-only token. Project Documents need one to read-only copy
-a repository."* or *"A GitHub read-only token is saved. Project Documents use it to read-only copy a
+One sentence says where you stand: *"No GitHub read-only token. Project Foundations need one to read-only copy
+a repository."* or *"A GitHub read-only token is saved. Project Foundations use it to read-only copy a
 repository."* Beside it, a **Saved** / **Not saved** pill and the row's buttons.
 
 Press **Add token**, paste a **fine-grained** personal access token and **Save** (the field is
@@ -8909,7 +8909,7 @@ of them guards against. Each one protects itself, not the other.
 folder, both windows show a banner at the top of the screen:
 
 > ⚠️ Another Curator is running over this same knowledge folder (a terminal checkout on
-> port 3333). Two apps writing at once can corrupt an add — quit one before adding.
+> port 3333). Two apps writing at once can corrupt adding a source — quit one before adding.
 
 Read the banner literally. It is **advisory and nothing else**:
 
@@ -8944,7 +8944,7 @@ progress line now reads, for example, `Phase 2: writing content, batch 7 of 26�
 12:07 elapsed · 41 AI calls`, and a pause says which batch it is waiting on. And before
 the first AI call, a source at or near the 80,000-character limit gets a heads-up: that
 is the size where the page-planning step is most likely to run out of room, and
-splitting the source is much cheaper to do before an add than after a failed one.
+splitting the source is much cheaper to do before adding a source than after a failed one.
 
 > ⚠️ **The part that surprises people: closing the browser tab does NOT stop the browser
 > install's server.** It keeps running in the background at near-zero CPU — that is
@@ -9072,7 +9072,7 @@ moves when the MCP server does) — with one line beside it: *"Runs every tool a
 copy — nothing of yours is touched."*
 
 That sentence is literal. The run builds a tiny fake brain in your computer's temporary
-folder — a handful of pages, one deliberately broken link, one orphan, one summary with its
+folder — a handful of pages, one deliberately broken link, one page nothing links to, one summary with its
 source file, one project — starts the MCP server pointed at **that**, calls all twenty-four tools
 against it once, and deletes the whole thing when it finishes. Your own knowledge folder is neither
 read nor written. It costs nothing: every tool is driven on a path that makes no AI call, so
@@ -9133,7 +9133,7 @@ The section lists everything in the trash, newest first. Each row says:
 
 A domain restored under a new name is renamed properly — its conversations and page headers
 follow the new folder name, and its display name gains *(restored)* so you can tell the two apart.
-Restore is refused while something is writing to that domain (an add, a compile, an MCP write);
+Restore is refused while something is writing to that domain (adding a source, a compile, an MCP write);
 wait for it to finish.
 
 After a restore, the domain is back in **Domains** and a project or its notes are back in **Projects**
@@ -9258,7 +9258,7 @@ Two more consequences worth knowing:
 
 ### Why a sticky Ask choice is safe — every answer names the model that produced it
 
-Stickiness is a real decision, not an oversight, and it cuts both ways. In its favour: picking a model for a hard question is a considered act, and silently resetting it after one message would throw that away and make you re-pick every time. Against it: a forgotten selection quietly spends more than you meant to. The cost of forgetting is **cents per message** rather than the dollars an add can run to, so the balance lands on respecting the choice.
+Stickiness is a real decision, not an oversight, and it cuts both ways. In its favour: picking a model for a hard question is a considered act, and silently resetting it after one message would throw that away and make you re-pick every time. Against it: a forgotten selection quietly spends more than you meant to. The cost of forgetting is **cents per message** rather than the dollars adding a source can run to, so the balance lands on respecting the choice.
 
 But that balance only holds because of the safeguard beside it: **each answer records and displays the model that actually produced it**, so a forgotten selection cannot hide. The label is not a repeat of what you picked — it is read back from the provider's own billing information for that call, which means it survives the cases where the two differ:
 
@@ -9416,7 +9416,7 @@ Two examples, because the principle matters more than the specifics:
 
 **`gemini-3.5-flash-lite` builds your wiki again, and is the Gemini default (7 Nov 2026).** In Aug 2026, 2 of 9 live runs against the real add prompt returned structured data that nothing could repair, so it was offered for Ask only. On 7 Nov 2026 it completed 12 of 12 real adds with no such failure. That narrows the finding but does not disprove it, so a rare failed add is possible. The model it was compared against then, `gemini-2.5-flash`, is no longer served to new keys.
 
-**`claude-haiku-5-5` carries its price rule on the row.** It is the cheapest Anthropic model, but its rates are five times higher on any call whose prompt is over 100,000 tokens — and the first call of an add into a large wiki is exactly that. The row says so unfolded, beside the price, and the app charges and estimates such calls at the higher rate.
+**`claude-haiku-5-5` carries its price rule on the row.** It is the cheapest Anthropic model, but its rates are five times higher on any call whose prompt is over 100,000 tokens — and the first call of adding a source into a large wiki is exactly that. The row says so unfolded, beside the price, and the app charges and estimates such calls at the higher rate.
 
 **This is a rule, not a label — and it survived the labels being removed.** There was a time when "not for add" was a badge and nothing more: you could make such a model your build model anyway, and the app would let you, with the warning sitting on the same screen. That is long fixed, and it is enforced **on the server**. The badge itself has since been retired from the interface — on a fetched catalogue of ~200 models it was true of nearly every row and had become noise — but nothing about the rule changed. A model that is unfit for building still cannot become your build model, whatever the list looks like; if you had already chosen one, the app quietly builds with the default instead. And it stays fully pickable for Ask, which was always the point.
 
@@ -9520,7 +9520,7 @@ If a model is offered for Ask but not for building, you can measure it yourself 
 - **"Repaired" is not a failure.** Some models wrap their answer in a code block; The Curator unwraps it and carries on. `claude-haiku-4-5` — the app's own Anthropic default — does this on **3 out of 3** runs, so every Anthropic add already depends on that repair step. A model is only rejected for output that **couldn't be repaired**, or output that repaired fine and still wasn't usable.
 - **You will never see the word "verified", and that is on purpose.** Nine clean runs are consistent with a failure rate as high as about **1 in 3** (12 runs, about 1 in 4). So the app tells you what it *observed* and how many runs it observed it over, and leaves the inference to you. A clean result reads as *no problem found*, never *passed*.
 - **A rate-limited run counts as neither.** It is recorded as *not measured* — not a defect and not a pass. Free models especially draw on a shared pool, so a "no" from the queue is not a fact about the model.
-- **Slowness is shown, never used to reject.** A model having a bad hour must not disqualify it forever — but a model that genuinely takes minutes per call is something you should see **before** you pin it, because an add is 40-plus calls. One model tested clean and took **over 8 minutes for a single call** — roughly ten times the fastest — while another answered in under a minute and was broken in **9 of 9** runs. Speed and correctness are separate things and are reported separately.
+- **Slowness is shown, never used to reject.** A model having a bad hour must not disqualify it forever — but a model that genuinely takes minutes per call is something you should see **before** you pin it, because adding a source is 40-plus calls. One model tested clean and took **over 8 minutes for a single call** — roughly ten times the fastest — while another answered in under a minute and was broken in **9 of 9** runs. Speed and correctness are separate things and are reported separately.
 - **The cost shown is a floor.** Testing sends the *same* prompt nine times, which can pick up a discount a real add — new document each time, growing index — will not.
 
 **What a passing result actually gives you.** The model becomes usable for add, Health and Compile **on your computer, on your evidence** — and it is badged as *you measured this*, not as *we measured this*. Those are different claims and the app keeps them apart deliberately. Two consequences follow:
@@ -9550,7 +9550,7 @@ Some models are ruled out structurally, because of something the app *can't* do 
 - **Models with no structured-output mode at all.** Add needs it.
 - **"Auto" router models whose price is unknown until after the call.** Every price in this app is shown to you **before** you choose. A model that can't be priced in advance can't be shown honestly, so it isn't shown.
 - **Moving aliases** that quietly resolve to whatever the vendor considers newest. Pin one and what you picked can change underneath you.
-- **Models that can't write enough in one go** to produce an add outline at all.
+- **Models that can't write enough in one go** to produce adding a source outline at all.
 - **Models too small to hold what the job needs.** There are **two** floors, and both are worked out from what The Curator actually sends rather than copied from a model it happens to ship. **32,768 tokens** to be offered at all — that is a conversation turn (60,000 characters of your pages plus a 12,000-character index, and room for the answer). **131,072 tokens** to build a wiki — an 80,000-character source plus the index and page list is about 85,000 tokens, and planning the outline needs another 24,576 on top. Only the smaller floor turns a model away; the larger one decides whether *Use this* is offered on the row, so a model that is fine for Ask and too small for add stays available for Ask and says so.
 
   > **Changed in v3.45.0.** The old rule was a single 200,000-token floor, matched to `claude-haiku-4.5` because The Curator ships it. That was too high for building (which needs about 110,000) and far too high for Ask (about 26,000), and it excluded 56 models that were perfectly capable of the job you were asking of them — including one The Curator itself falls back on.
@@ -9584,7 +9584,7 @@ Of those 218, **201 also clear the larger 131,072-token floor** and so can build
 
 **A failed refresh costs you nothing.** If OpenRouter is unreachable, slow, or returns something the app cannot read, the refresh fails with a message and **your existing model list is left exactly as it was**. It is never emptied, because "OpenRouter has no models" is not a state that exists, whereas "we could not read the answer" very much is.
 
-**Why it is sometimes refused with an error about a write in progress.** The button is disabled, and the server refuses the request outright, while an add, a Health fix or another write is running. That is correct behaviour, not a fault: replacing the model catalogue mid-run can change which model the next call in that run resolves to, and what the last one gets priced at. Wait for the run to finish and click again.
+**Why it is sometimes refused with an error about a write in progress.** The button is disabled, and the server refuses the request outright, while adding a source, a Health fix or another write is running. That is correct behaviour, not a fault: replacing the model catalogue mid-run can change which model the next call in that run resolves to, and what the last one gets priced at. Wait for the run to finish and click again.
 
 **The list now keeps itself current, and this fixed a real complaint.** The catalogue is fetched **automatically** when the app starts if it is missing altogether or more than **24 hours** old. Previously it was fetched *only* when you pressed the button, with no signal that it hadn't been — so Ask offered a handful of models until you happened to discover a button you had no reason to look for. That is the direct cause of models **"sometimes showing and sometimes not"**. The automatic fetch is skipped while anything is writing to your wiki, and skipped if you have no OpenRouter key saved.
 
@@ -9643,9 +9643,9 @@ One thing you could not possibly work out for yourself, so it belongs here:
 
 > **The headline price understates the newest Anthropic models by about a third.** `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-opus-5-5` and `claude-opus-5` use a newer tokenizer that produced **1.33× more input tokens** than `claude-haiku-4-5` on the *same* Curator text. So Opus at $5 per 1M input tokens really costs about **$6.65 for the same page of prose — 6.6× the default, not the 5× the headline implies.** The rows show this as *"1.33× input tokens on the same text"*. It is not folded into the price, because then our table would disagree with your provider's invoice. It's measured on input only, and it compares Anthropic models to each other — it says nothing about Gemini.
 
-> **Claude Haiku 5.5 is the cheapest Anthropic model, and its price depends on the size of each call.** Added on 8 October 2026, it costs **$0.10 / $0.50** per 1M tokens — a tenth of Haiku 4.5 — on any call whose prompt is up to **100,000 tokens**; above that, every rate of that call is **five times** higher ($0.50 / $2.50, still half of Haiku 4.5). A conversation question is far below the line. An add into a large wiki is not: its first call carries your whole page list, and on a 3,300-page wiki that is about 120,000 tokens. The Curator handles this per call — it records which calls crossed the line and charges each one at its own rate, the batch cost estimate quotes any call that *could* cross at the higher rate, and your budget cap counts the same way. Measured on the real add-a-source pipeline it wrote the right pages (an article announcing a product got its own product page 4 times out of 4, like Haiku 4.5) and each add cost a fifth to a sixth of what Haiku 4.5 cost on the same source; into a 3,300-page wiki, with its first call over the line, it still cost less than Haiku 4.5. It *thinks* on almost every call (billed as output) and uses the newer tokenizer; both are already inside those cost figures.
+> **Claude Haiku 5.5 is the cheapest Anthropic model, and its price depends on the size of each call.** Added on 8 October 2026, it costs **$0.10 / $0.50** per 1M tokens — a tenth of Haiku 4.5 — on any call whose prompt is up to **100,000 tokens**; above that, every rate of that call is **five times** higher ($0.50 / $2.50, still half of Haiku 4.5). A conversation question is far below the line. Adding a source into a large wiki is not: its first call carries your whole page list, and on a 3,300-page wiki that is about 120,000 tokens. The Curator handles this per call — it records which calls crossed the line and charges each one at its own rate, the batch cost estimate quotes any call that *could* cross at the higher rate, and your budget cap counts the same way. Measured on the real add-a-source pipeline it wrote the right pages (an article announcing a product got its own product page 4 times out of 4, like Haiku 4.5) and each add cost a fifth to a sixth of what Haiku 4.5 cost on the same source; into a 3,300-page wiki, with its first call over the line, it still cost less than Haiku 4.5. It *thinks* on almost every call (billed as output) and uses the newer tokenizer; both are already inside those cost figures.
 >
-> **Sonnet 5.5 and Opus 5.5** (also 8 October 2026) are not tiered. Sonnet 5.5 costs the same $2 / $10 as Sonnet 5 and planned wider outlines on the same source (22–25 pages against 19); Opus 5.5 costs **less** than Opus 5 ($4 / $20 against $5 / $25) and planned 27 pages where Opus 5 planned 30, for about $0.56 an add against $0.80. Both read cached prompt text at half the usual cache rate. Both think when they judge a call needs it — billed as output.
+> **Sonnet 5.5 and Opus 5.5** (also 8 October 2026) are not tiered. Sonnet 5.5 costs the same $2 / $10 as Sonnet 5 and planned wider outlines on the same source (22–25 pages against 19); Opus 5.5 costs **less** than Opus 5 ($4 / $20 against $5 / $25) and planned 27 pages where Opus 5 planned 30, for about $0.56 adding a source against $0.80. Both read cached prompt text at half the usual cache rate. Both think when they judge a call needs it — billed as output.
 
 Also remember that a **thinks** model bills its invisible reasoning as output tokens, at the output rate. On Gemini the measured amounts ran from about 900 to 2,600 hidden tokens per call depending on the model; `claude-sonnet-5` ran adaptive reasoning on every single call measured.
 
@@ -9667,7 +9667,7 @@ These are measurements, not endorsements. Your documents are not the documents t
 
 ---
 
-## 17. Health
+## 17. Wiki health
 
 **Health lives inside a domain, not in a tab of its own.** Open **Domains** in the rail, click a domain, and the **Health** panel is that domain page's **Health** tab (v4.4.0; through v4.3.0 it was the last of the page's six sections). That's where it belongs: a health problem is always a problem with one specific wiki, and it is the section you go looking for on the days something is wrong rather than the one you read first.
 
@@ -9681,7 +9681,7 @@ Use it if your wiki starts to feel messy — broken links, duplicate entities, p
 
 > A domain's row in the Domains list carries a small dot when it has open issues, so you can see at a glance which wiki needs attention without opening each one.
 
-> **On a read-only Shared Brain read-only copy**, the scan still runs but no fix buttons appear. The panel explains why: fixes here would be overwritten on the next Pull. Fix the issue in your personal contributing domain and push instead.
+> **On a read-only Shared Brain**, the scan still runs but no fix buttons appear. The panel explains why: fixes here would be overwritten on the next Get updates. Fix the issue in your personal contributing domain and push instead.
 
 > 📖 **For the AI-assisted features** (finding targets for broken links, finding links for pages nothing links to, comparing pages for duplicates: what each does, what data leaves your computer, exact cost math), see **[docs/ai-health.md](ai-health.md)**. They are the **AI help** lane, below.
 
@@ -9760,7 +9760,7 @@ If you switch domain or leave while it runs, the outcome waits for you on that d
 
 **When it fails**, the row says so and offers **Try again**. That stays until you act on it: it never disappears on a timer. There is no longer a coloured banner at the top of the section.
 
-A repair can settle rows **above** the one you pressed, for instance when a new link rescues an orphan page in a list you have open. Those rows dim and say **Resolved** rather than vanish from under your pointer. After about three seconds they go by themselves, and what you pressed stays exactly where it is; they also go when you scroll, press something above them, or close their fold.
+A repair can settle rows **above** the one you pressed, for instance when a new link rescues a page nothing links to in a list you have open. Those rows dim and say **Resolved** rather than vanish from under your pointer. After about three seconds they go by themselves, and what you pressed stays exactly where it is; they also go when you scroll, press something above them, or close their fold.
 
 While a check re-reads the wiki, the figures stay where they are and the section's heading says *Checking…*.
 
@@ -9807,7 +9807,7 @@ Every summary ends with two lists of the pages it created or touched: **Entities
 
 ### Index gaps and Rebuild index (v3.83.0)
 
-Every wiki has an `index.md`: one row per page, with a one-line description. You rarely open it yourself, but it matters — it is the catalogue your AI agents read through the `get_index` tool to see what a wiki contains. Before v3.83.0 the index only ever **gained** rows for pages an add *created*, so a page that was merely updated, that was written before the index existed, or whose row was lost in a backup merge simply never appeared — and a row for a page you later deleted never went away. On large wikis that left the catalogue far behind the files: one real 3,000-page wiki had **2,705 pages missing** from its index.
+Every wiki has an `index.md`: one row per page, with a one-line description. You rarely open it yourself, but it matters — it is the catalogue your AI agents read through the `get_index` tool to see what a wiki contains. Before v3.83.0 the index only ever **gained** rows for pages adding a source *created*, so a page that was merely updated, that was written before the index existed, or whose row was lost in a backup merge simply never appeared — and a row for a page you later deleted never went away. On large wikis that left the catalogue far behind the files: one real 3,000-page wiki had **2,705 pages missing** from its index.
 
 **Index gaps** is the Health check that finds this. It is one row in the issue list and one issue in the count, however many pages are off.
 
@@ -10066,7 +10066,7 @@ While it runs, the row shows where it is, and you can go on working: review pair
 | *A comparison is already running in "research"…* | One job at a time, across all your domains: two would share one provider's rate limit, and one person cannot watch two meters | Wait, or pause that one |
 | *3 pairs to review*, with **Review**, on this row | Pairs were found while there was no Possible duplicates row to count them. A new row would have moved the page while you were reading it | **Review**, or wait: the row appears the next time the panel is read |
 
-While it runs, **Compare the next** and **Forget all comparisons** are not offered in that domain. A read-only Shared Brain read-only copy does not offer Compare all. A question has to be on screen for a moment before it can be answered, so a double tap on the row cannot land on its yes. A scan started by an agent over the MCP runs in its own process and is not seen by the job: that can repeat some pairs, never harm data.
+While it runs, **Compare the next** and **Forget all comparisons** are not offered in that domain. A read-only Shared Brain does not offer Compare all. A question has to be on screen for a moment before it can be answered, so a double tap on the row cannot land on its yes. A scan started by an agent over the MCP runs in its own process and is not seen by the job: that can repeat some pairs, never harm data.
 
 ```mermaid
 flowchart LR
@@ -10127,7 +10127,7 @@ For the full guide, see [ai-health.md](ai-health.md).
 
 ### Persistent dismissals (v2.5.1+)
 
-Not every flagged issue is a real problem. Two pages you intentionally keep separate, an orphan you're planning to develop later, a draft with a deliberately broken link — before v2.5.1, clicking Skip just hid the issue until the next scan, and then you saw it again.
+Not every flagged issue is a real problem. Two pages you intentionally keep separate, a page nothing links to that you are planning to develop later, a draft with a deliberately broken link — before v2.5.1, clicking Skip just hid the issue until the next scan, and then you saw it again.
 
 Now dismissals stick.
 
@@ -10175,7 +10175,7 @@ The messages people meet most often:
 | *"The Curator isn't responding…"* | The page cannot reach the app: it is restarting, was closed, or the computer slept | Wait a few seconds and try again; if it does not come back, quit The Curator and open it again | [`server-unreachable`](errors.md#the-curator-itself) |
 | *"The Curator was updated, but the previous version is still running…"* | The update is on disk, but the old version is still the one running | Quit The Curator and open it again | [`server-outdated`](errors.md#the-curator-itself) |
 
-A message with **no code** was written for that one situation and explains itself (for example an add refused with *"Nothing was sent to the AI and nothing was charged"*, below). If a message keeps coming back, **Settings › General › Run system check**, then send the technical detail line to support.
+A message with **no code** was written for that one situation and explains itself (for example adding a source refused with *"Nothing was sent to the AI and nothing was charged"*, below). If a message keeps coming back, **Settings › General › Run system check**, then send the technical detail line to support.
 
 ### Mac app
 
@@ -10328,17 +10328,17 @@ If you cannot update yet, switching the active provider to Gemini in **Settings 
 
 The PDF is scanned (an image of a page, not real text). Copy the text manually and save it as a `.txt` file instead.
 
-**Pages are not showing up in Obsidian after an add**
+**Pages are not showing up in Obsidian after adding a source**
 
 Press `Cmd/Ctrl + R` in Obsidian to force a refresh, or close and reopen the vault. Obsidian does not always detect new files automatically.
 
 **Adding finished but there is no page for something the source was about**
 
-See [*Why didn't the adding create a page for X?*](#why-didnt-the-ingest-create-a-page-for-x) in §8: check the adding's report (also in `wiki/log.md`), look for the page under a similar name or in the other folder, run Health, then re-add or ask your agent to create it. Ask cannot tell you why — it never sees how an add ran.
+See [*Why didn't the adding create a page for X?*](#why-didnt-the-ingest-create-a-page-for-x) in §8: check the adding's report (also in `wiki/log.md`), look for the page under a similar name or in the other folder, run Health, then re-add or ask your agent to create it. Ask cannot tell you why — it never sees how adding a source ran.
 
-**An add is refused with "Nothing was sent to the AI and nothing was charged"**
+**Adding a source is refused with "Nothing was sent to the AI and nothing was charged"**
 
-Before its first AI call, an add checks that it can save what it will be paid for. A wiki built elsewhere (Obsidian, Logseq, a plain folder) sometimes has a file where The Curator needs a folder (`wiki/entities`, `wiki/concepts`, `wiki/summaries`), a folder or a symbolic link where it keeps a file (`wiki/log.md`, `wiki/index.md`, the source's summary page), or a read-only folder. The message names the path and what to change; fix it and add again. A **missing** `log.md`, `index.md` or page folder is not a problem: the adding creates it. (Before this check, a domain without `log.md` failed at the very last step, after the AI calls.)
+Before its first AI call, adding a source checks that it can save what it will be paid for. A wiki built elsewhere (Obsidian, Logseq, a plain folder) sometimes has a file where The Curator needs a folder (`wiki/entities`, `wiki/concepts`, `wiki/summaries`), a folder or a symbolic link where it keeps a file (`wiki/log.md`, `wiki/index.md`, the source's summary page), or a read-only folder. The message names the path and what to change; fix it and add again. A **missing** `log.md`, `index.md` or page folder is not a problem: the adding creates it. (Before this check, a domain without `log.md` failed at the very last step, after the AI calls.)
 
 If something changes under a running add (a backup, another app) and one page cannot be saved, the report names that page and every other page is still written. If `log.md` cannot be updated at the end, the report says so and the pages stay saved.
 
@@ -10399,7 +10399,7 @@ The cost figures throughout this section are for **Gemini and Claude**, the two 
 |---|---|
 | **Add** — by far the biggest consumer | **Reading wiki pages** (the reader overlay, the PAGES list) |
 | **Ask** — every message + reply | **Domain management** (create / rename / delete) |
-| **Health — ✨ Ask AI on broken links** (Phase 1) | **Backup** (Back up now / Push only / Pull only) |
+| **Health — ✨ Ask AI on broken links** (Phase 1) | **Backup** (Back up now / Send only / Get only) |
 | **Health — ✨ Ask AI on pages nothing links to** (Phase 2) | **Health structural scan** + deterministic fixes (folder-prefix, hyphen variants, cross-folder dedup, missing backlinks) |
 | **Health — Semantic duplicate scan** (Phase 3, opt-in & cost-gated) | **Settings**, **API key management**, **updates** |
 | **Save to wiki** (Compile to Wiki until v4.5.0) — turning a conversation into wiki pages (opt-in & cost-gated since v3.27.0) | **All three cost estimates** — batch add, semantic-dupe scan and Save to wiki. Each is computed locally with no AI call and no network request |
@@ -10554,7 +10554,7 @@ and on macOS also run `bash scripts/build-app.sh`. Then restart the server.
 |-|-|
 | 📖 [Knowledge Immortality (essay)](../research/articles/knowledge-immortality-second-brain.md) | The why — what a brain is, why markdown matters, and a section-by-section walkthrough of every part of the app |
 | 🔌 [My Curator MCP Guide](mcp-user-guide.md) | Connect the wiki to Claude Desktop / VS Code / LM Studio for frontier-model research |
-| 🧹 [AI Health Guide](ai-health.md) | Phase 1 / 2 / 3 details: broken-link rescue, orphan rescue, semantic duplicate detection — what data leaves your computer and what each call costs |
+| 🧹 [AI Health Guide](ai-health.md) | Phase 1 / 2 / 3 details: broken-link rescue, rescue of pages nothing links to, semantic duplicate detection — what data leaves your computer and what each call costs |
 | 🧠 [Working state](working-state.md) | Carrying build context between sessions, agents, models and computers — the full reference behind [§13b](#13b-working-state--carrying-context-between-sessions) |
 | 🩺 [System Check](system-check.md) | Settings → General → System check — confirm the app setup is correct + an optional AI system check |
 | 🔁 [Backup Guide](sync.md) | The full GitHub back up workflow — including team-shared brains and conflict recovery |

@@ -59,7 +59,7 @@ flowchart TD
     SRC["Sources you feed it<br/>PDF · Markdown · text"] --> L1
     CONV["Conversations you have<br/>in the app's chat"] --> L1
     L1["LAYER 1 — your brain<br/>a personal wiki per domain<br/>entities · concepts · summaries<br/>ACCUMULATES"]
-    L1 -->|"you opt in ONE domain"| L2["LAYER 2 — your team's brain<br/>a collective wiki, synthesised<br/>from many contributors<br/>ACCUMULATES, collectively"]
+    L1 -->|"you opt in ONE domain"| L2["LAYER 2 — your team's brain<br/>a shared wiki, combined<br/>from many contributors<br/>ACCUMULATES, collectively"]
     L2 -->|"comes back as"| MIR["A separate READ-ONLY mirror domain<br/>on every member's own machine"]
     AG["Your agent<br/>over the MCP bridge"] --> L3["LAYER 3 — your agents' brain<br/>working state: brief · handoff · journal<br/>SUPERSEDES"]
     L3 --> AG
@@ -360,7 +360,7 @@ opt-in scan for near-duplicate pages.
 
 **Free versus paid.** The structural scan and every deterministic repair cost nothing — no
 model call, no network. The AI-assisted paths (proposing a target for a broken link, finding a
-home for an orphan, detecting semantic duplicates) call a model and are marked as doing so.
+home for a page nothing links to, detecting semantic duplicates) call a model and are marked as doing so.
 The semantic-duplicate scan is opt-in, cost-gated, estimates before it runs, and refuses
 domains beyond a hard size cap.
 
@@ -379,7 +379,7 @@ Beyond that, the recovery route is a git client, via Backup — and only if you 
 
 **Dismissals are persistent and backed up.** An issue you decide not to act on stays dismissed
 across computers, with a restore list, and stale dismissals clean themselves up. On a read-only
-Shared Brain read-only copy the scan runs but no fix buttons appear.
+Shared Brain the scan runs but no fix buttons appear.
 
 **Reach for it when** the Obsidian graph looks wrong, after a big batch of adds, or when
 you notice the same person appearing twice.
@@ -429,7 +429,7 @@ strands of the same build.
 **What it is.** A one-time setup (a few minutes) that connects your knowledge folder to **your
 own private GitHub repository**. After that, daily use is one **Back up now** button; the
 Backup page says in one sentence what waits in each direction, and with Pro on its
-**Changes** tab adds **Push only**, **Pull only** and the files by domain.
+**Changes** tab adds **Send only**, **Get only** and the files by domain.
 
 | Syncs | Does not back up |
 |---|---|
@@ -1320,7 +1320,7 @@ durable reference.
 | **The bridge, reading** | `v2.3.0` | The My Curator MCP server exposed the wiki to any local MCP client. |
 | **Compiling a conversation** | `v2.5.0` | The thinking done in Ask could become permanent wiki pages. |
 | **The bridge, writing** | `v2.5.2` | Write tools, so a frontier model could compile and repair from inside its own conversation. |
-| **Maintenance** | `v2.4.3`–`v2.4.5` | AI-assisted Health in three phases: broken-link rescue, orphan rescue, then opt-in semantic-duplicate detection behind a preview gate. |
+| **Maintenance** | `v2.4.3`–`v2.4.5` | AI-assisted Health in three phases: broken-link rescue, rescue of pages nothing links to, then opt-in semantic-duplicate detection behind a preview gate. |
 | **The shared layer** | `v3.0.0-beta` | Shared Brain, then several releases of hardening — data integrity, admin operations, compliance. Still an opt-in beta. |
 | **The redesign** | `v3.9.0` | A rebuilt interface became the default, with the previous one kept reachable as an escape hatch. |
 | **Provider and model choice** | `v3.13.0`–`v3.16.0` | A third provider, a hand-measured model catalogue, and per-feature cost shown before it is spent. |
@@ -1415,7 +1415,7 @@ shortlist of models *worth testing for this job* is a filter with a sentence att
 only from facts already on the row. And the word *verified* is never used about a model, because
 nine clean runs are still consistent with a meaningful failure rate.
 
-**A conversation inside a read-only Shared Brain read-only copy is not saved.**
+**A conversation inside a read-only Shared Brain is not saved.**
 You can ask a shared read-only copy questions — that is much of what a read-only copy is for — but the thread
 lives only in memory for as long as the app is running, and the answer says so. Persisting it
 would write into a folder the next pull overwrites, and refusing to answer at all would remove
@@ -1524,7 +1524,7 @@ seen working end to end" as different claims wherever the docs distinguish them.
 | **Foundations** — foundations, new in v3.59.0 (on screen since v3.65.1: **Documents**) | Architecture, decisions, conventions, roadmap — verbatim | **Replaced whole** — always added through two doors, **Add from this computer** and **Add from GitHub**, both always enabled; since v3.69.0 one project can mix documents written here, copied in, and copied from up to 8 folders and GitHub repositories at once, each kept fresh by its own Refresh | The document an agent should not start work without |
 
 Since v3.62.0 you also choose **which** foundations an agent is handed automatically: mark a
-document **read first** and its text reaches every session, and everything else arrives as an index
+document **Always read** and its text reaches every session, and everything else arrives as an index
 an agent opens by name when the work calls for it. A project's brief carries a
 *"Read before you…"* section for saying which document suits which kind of work. Since v3.67.0
 each document has a third state too, **not at start**, and each project has its own reading
@@ -1593,7 +1593,7 @@ features.
 5. Sync → your knowledge backs up to your own private GitHub repo
          ↓
 6. (optional) Join a Shared Brain → your opted-in domain contributes to a
-   collective wiki; everyone's reading compounds together
+   shared wiki; everyone's reading compounds together
          ↓
 7. (optional) Point an agent at a domain over MCP → one call at the start of a
    session hands it the brief, the last handoff and the project's canonical

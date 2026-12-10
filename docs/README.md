@@ -79,7 +79,7 @@ From researcher Andrej Karpathy and educator Nick Spisak: **one general-purpose 
 - **Ask** with your brain in a full multi-turn conversation — ask follow-up questions, connect ideas across sources, and get cited answers from your own wiki. Answers stream in as the model writes them rather than landing all at once, and on OpenRouter you can watch a reasoning model think first. Conversations are saved and survive server restarts
 - **Explore** your knowledge visually as an interactive graph in Obsidian — see how ideas, people, and tools connect across everything you've read
 - **Carry your work forward** — an agent saves the handoff at the end of a session and reads it at the start of the next one, across sessions, agents, models, harnesses and computers, along with the project's foundations. On a Mac you can also put an optional **menu bar icon** there (off by default) that answers *"is my state actually saved, and how long ago?"* without opening the app
-- **Backup** your entire wiki, conversation history and working state across computers using a free private GitHub repository — one 3-minute setup, then a single **Back up now** button (with Push only / Pull only alongside it) for daily use
+- **Backup** your entire wiki, conversation history and working state across computers using a free private GitHub repository — one 3-minute setup, then a single **Back up now** button (with Send only / Get only alongside it) for daily use
 - **Build** a personal library that gets smarter over time — the more you add, the richer the connections
 
 ---
@@ -101,7 +101,7 @@ paste into an assistant that needs to understand The Curator before it helps you
 
 **Want to back up across computers?** Read the [Backup Guide](sync.md) — a 3-minute setup connects your knowledge to a private GitHub repository. Prefer to let an AI agent do it? See [Set up back up with a coding agent](sync-via-coding-agent.md).
 
-**Working with agents and losing context between sessions?** Read [Working state](working-state.md) — layer 3. Point your agent at a domain over MCP and the handoff survives a change of session, agent, model, harness or computer. Since v3.59.0 the same one call also hands it the project's foundations: [the foundations tier](working-state.md#the-foundations-tier--foundations-that-travel), or [the plain-language version](user-guide.md#documents--the-files-that-travel-with-a-project) in the user guide. Start with the [MCP guide](mcp-user-guide.md) to install the MCP server.
+**Working with agents and losing context between sessions?** Read [Working state](working-state.md) — layer 3. Point your agent at a domain over MCP and the handoff survives a change of session, agent, model, harness or computer. Since v3.59.0 the same one call also hands it the project's foundations: [the foundations tier](working-state.md#the-foundations-tier--foundations-that-travel), or [the plain-language version](user-guide.md#foundations--the-files-that-travel-with-a-project) in the user guide. Start with the [MCP guide](mcp-user-guide.md) to install the MCP server.
 
 **Not sure your agent is actually saving anything?** Read
 [Making capture real](user-guide.md#13c-making-capture-real--the-command-the-hooks-and-the-meter) —

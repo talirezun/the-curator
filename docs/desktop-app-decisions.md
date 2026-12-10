@@ -636,7 +636,7 @@ flowchart LR
 ### D11 — Credentials do **not** migrate
 
 **Decision.** The Mac app does **not** read, copy or import API keys, GitHub
-back up tokens or Shared Brain admin tokens from an existing browser install. The
+back up tokens or Shared Brain admin codes from an existing browser install. The
 user pastes their key again.
 
 **Why.** This was the project owner's call, and it **deleted the riskiest step
