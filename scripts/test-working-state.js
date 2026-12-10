@@ -1340,7 +1340,7 @@ section('22. D5 — a duplicated section heading is flagged, never removed');
   assert((rd.current?.duplicateHeadings || []).some(d =>
     d.heading === 'Firm decisions — do not re-litigate' && d.occurrences === 2),
     'and the flag names the heading and the count', JSON.stringify(rd.current.duplicateHeadings));
-  assert(/hand-edited or arrived over sync/.test(rd.current.headingsSuspectNote || ''),
+  assert(/hand-edited or arrived through Backup/.test(rd.current.headingsSuspectNote || ''),
     'and explains why a repeat can only mean a foreign writer', rd.current.headingsSuspectNote);
   // NOT removed: dropping one copy means guessing which is genuine, and
   // guessing wrong destroys content — this release's own headline defect.
@@ -1577,13 +1577,13 @@ section('27. Absence is reported about the RIGHT thing');
   const r = await readWorkingState(P, { scope: 'twobox', machine: 'boxc' });
   assert(r.ok && r.current?.present === false, 'a computer with no state reports no current state');
   assert(r.machineCount === 2, 'corpus non-vacuous: the scope really does have other computers', r.machineCount);
-  assert(/machine "boxc"/.test(r.message || ''), 'the message names the MACHINE that is absent', r.message);
-  assert(/2 other machine/.test(r.message || ''), 'and says the scope itself is not empty', r.message);
+  assert(/computer "boxc"/.test(r.message || ''), 'the message names the MACHINE that is absent', r.message);
+  assert(/2 other computer/.test(r.message || ''), 'and says the scope itself is not empty', r.message);
   assert(/boxa|boxb/.test(r.message || ''), 'and names where the state actually is', r.message);
   assert(r.requestedMachine === 'boxc', 'and reports what was asked for', r.requestedMachine);
   // The genuinely-empty case must still say so plainly.
   const e = await readWorkingState(P, { scope: 'nothing-here', machine: 'boxc' });
-  assert(/no other machine has state/.test(e.message || ''),
+  assert(/no other computer has state/.test(e.message || ''),
     'a truly empty scope still says exactly that', e.message);
 }
 

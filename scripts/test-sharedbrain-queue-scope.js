@@ -283,7 +283,7 @@ section('3. F-03 — pull refuses a domain that is not a mirror, and prunes noth
   };
   const r = await pullCollective(conn, { domainsDir: root, patchFn: () => {} });
   eq(r.ok, false, 'the pull is REFUSED rather than adopting the domain');
-  ok(/not a shared brain mirror/i.test(r.error || ''), 'and says why in plain words',
+  ok(/not a read-only copy of a shared brain/i.test(r.error || ''), 'and says why in plain words',
      JSON.stringify(r.error));
   ok(existsSync(precious), 'THE VICTIM\'S PAGE IS STILL THERE — nothing was pruned');
   eq(readFileSync(precious, 'utf8'), '# Precious\n\nYears of notes.\n', 'byte-identical');

@@ -181,7 +181,7 @@ section('ensureSharedDomainExists — whose mirror is it? (v3.65.3)');
   });
   let diffErr = null;
   try { await ensureSharedDomainExists('shared-reading-group', ghB, dir); } catch (e) { diffErr = e; }
-  assert(diffErr && /mirror of a DIFFERENT Shared Brain/.test(diffErr.message),
+  assert(diffErr && /read-only copy of a DIFFERENT Shared Brain/.test(diffErr.message),
     'a different brain on the same mirror folder is refused');
   assert(diffErr && /repository folder "reading"/.test(diffErr.message), 'naming the field that disagrees');
   assertEq(readFileSync(path.join(dir, 'shared-reading-group', 'CLAUDE.md'), 'utf-8'), cm,

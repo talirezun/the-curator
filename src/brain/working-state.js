@@ -530,7 +530,7 @@ export function finaliseNotes(notes, max = MAX_NOTES) {
   // a fact about WHOSE state is on disk, not about how input was normalised.
   const tierOf = (n) =>
     /\boverwrote\b/i.test(n) ? TIER_REPLACED
-      : /^(machine identity|handoff):/i.test(n) ? TIER_IDENTITY
+      : /^(computer identity|machine identity|handoff):/i.test(n) ? TIER_IDENTITY
         : /item\(s\) omitted over the /.test(n) ? TIER_OMITTED
           : /\b(dropped|omitted|truncated)\b/i.test(n) ? TIER_LOSS
             : TIER_NORMALISED;

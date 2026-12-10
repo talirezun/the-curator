@@ -814,7 +814,7 @@ section('§15 A failed rebuild keeps the marker set and is named in the summary'
   assertEq(res15.erasure_complete, true, '§15 the erasure itself completed');
   assertEq(res15.ok, false, '§15 revoke reports ok:false when the rebuild fails');
   assertEq(res15.pages_rebuilt, 0, '§15 nothing was rebuilt');
-  assert(/rebuild synthesis FAILED/i.test(res15.summary),
+  assert(/rebuild FAILED/i.test(res15.summary),
     `§15 summary names the rebuild failure (got: ${res15.summary})`);
   assertEq(res15.audit_record.rebuild_ok, false, '§15 audit record says rebuild_ok:false');
   assertEq(res15.marker_cleared, false, '§15 marker NOT cleared — the shared wiki is missing pages');
@@ -1168,7 +1168,7 @@ section('§20 A rebuild error that was RETURNED (not thrown) is scrubbed and cap
 
   // Precondition: we really did reach the RETURN path, not the throw path.
   assertEq(res20.ok, false, '§20b the run reports ok:false');
-  assert(/rebuild synthesis FAILED/i.test(res20.summary),
+  assert(/rebuild FAILED/i.test(res20.summary),
     `§20b precondition: the rebuild really did fail (got: ${res20.summary})`);
   assert(/listContributionsSince|ENOTDIR|not a directory/i.test(res20.summary),
     '§20b precondition: it failed at the RETURN-an-error guard, carrying a real fs error');

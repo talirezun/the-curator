@@ -424,7 +424,7 @@ async function classifyBriefAuthority(domain, brief) {
  * wording; the suite pins the prefix against a REAL degraded save, so a reword
  * there goes RED here rather than silently demoting the warning.
  */
-const MACHINE_IDENTITY_NOTE_RE = /^machine identity:/i;
+const MACHINE_IDENTITY_NOTE_RE = /^(computer|machine) identity:/i;
 
 /**
  * One sentence per verdict, and the point of the whole exercise is that they

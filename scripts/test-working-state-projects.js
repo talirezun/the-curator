@@ -566,11 +566,11 @@ section('7. Tier 1: whole-markdown briefs, provenance, and the shrink guard');
     'at or above it, it does not');
 
   makeDomain('shrinkdom');
-  await saveProjectBriefText('shrinkdom', 'shrinkdom', 'the full brief. '.repeat(120), {});
+  await saveProjectBriefText('shrinkdom', 'shrinkdom', 'the full standing brief. '.repeat(120), {});
   const tiny = await saveProjectBriefText('shrinkdom', 'shrinkdom', 'oops', {});
   assert(tiny.ok === false && tiny.reason === 'would-replace-larger-brief',
     'a drastic shrink is REFUSED end to end', JSON.stringify(tiny).slice(0, 160));
-  assert(/no journal behind tier 1/i.test(tiny.message) && /replace: true/.test(tiny.message),
+  assert(/no save history behind tier 1/i.test(tiny.message) && /replace: true/.test(tiny.message),
     'the refusal names why it is unrecoverable AND the way past it',
     String(tiny.message).slice(0, 200));
   const stillThere = readFileSync(statePath('shrinkdom', BRIEF_FILENAME), 'utf8');

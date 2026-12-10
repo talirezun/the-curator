@@ -438,7 +438,7 @@ try {
     ok(/Open Shared Brain/.test(said) && /Leave this Shared Brain on this brain’s card/.test(said) && !/on this card/.test(said),
       'the refusal says where Leave is: Open Shared Brain, then the brain’s card', said);
     ok(/Replace token can’t change that/.test(said), 'the refusal says Replace token is not the way', said);
-    ok(/new member/.test(said) && /never pushed anything/.test(said), 'the refusal says what it costs: a new member identity, nothing left behind', said);
+    ok(/new member/.test(said) && /never sent anything/.test(said), 'the refusal says what it costs: a new member identity, nothing left behind', said);
     ok(!/re-run|Join wizard/i.test(said), 'the refusal no longer advises re-running the Join wizard', said);
 
     // Replace token with a write token (done in §4) did not promote the

@@ -190,7 +190,7 @@ ok(/ghost-box/.test(mm.report || ''),
   'the report names the MACHINE', mm.report);
 ok(!/No saved state under scope/.test(mm.report || ''),
   '…and does not carry the shipped falsehood "No saved state under scope …"', mm.report);
-ok(/boxa|boxb/.test(mm.report || '') && /2 other machine/.test(mm.report || ''),
+ok(/boxa|boxb/.test(mm.report || '') && /2 other computer/.test(mm.report || ''),
   '…and says where the state actually is', mm.report);
 // THE CONTRADICTION ITSELF: two fields in one payload asserting opposite things.
 ok(!(mm.message && mm.report && /other machine/.test(mm.message) && /^No saved state under scope/.test(mm.report)),
@@ -237,16 +237,16 @@ section('2  THE INSTALL-ID FALLBACK IS REPORTED, NOT SILENT');
   ok(sv.install_id_available === false,
     'the save result states the guard is off, as its own field rather than an absence to infer',
     JSON.stringify(sv.install_id_available));
-  ok((sv.notes || []).some((n) => /^machine identity:/.test(n)),
+  ok((sv.notes || []).some((n) => /^computer identity:/.test(n)),
     'and it lands in `notes`, the channel the caller already reads', JSON.stringify(sv.notes));
-  const note = (sv.notes || []).find((n) => /^machine identity:/.test(n)) || '';
+  const note = (sv.notes || []).find((n) => /^computer identity:/.test(n)) || '';
   // THE NOTE MUST SURVIVE THE CHANNEL IT TRAVELS IN. The MCP layer slices
   // every note to REJECTION_CHARS (200). A 470-character first draft arrived
   // cut off at "...instead of <hostname>-<ins": the fact survived, the RISK —
   // the only reason to emit it — did not. These assertions read the note AS
   // THE CALLER RECEIVES IT (post-slice), so a reword that overflows goes RED
   // rather than silently losing its point a second time.
-  ok(/hostname/i.test(note) && /shares the folder|sync merge/i.test(note),
+  ok(/hostname/i.test(note) && /shares the folder|Backup merge/i.test(note),
     'the note says WHAT IS AT RISK: another computer of that name shares the folder',
     `${note.length} chars: ${note}`);
   ok(/writable/i.test(note),
@@ -254,7 +254,7 @@ section('2  THE INSTALL-ID FALLBACK IS REPORTED, NOT SILENT');
   ok(note.length <= 200 && !note.endsWith('…') && /\.$/.test(note.trim()),
     'CLASS: the note fits the response bound whole — it ends in a full stop, not mid-clause',
     `${note.length} chars`);
-  ok(/machine id|install/i.test(sv.notes_meaning || '') && !/every field was stored exactly as supplied/.test(sv.notes_meaning || ''),
+  ok(/computer id|install/i.test(sv.notes_meaning || '') && !/every field was stored exactly as supplied/.test(sv.notes_meaning || ''),
     'notes_meaning ESCALATES it instead of the routine "nothing was dropped" reassurance', sv.notes_meaning);
   ok(!/\b(dropped|omitted|truncated|rejected|discarded|lost)\b/i.test(note),
     'CLASS: the note carries no loss vocabulary — nothing was lost, and a consumer buckets by those words', note);
@@ -267,7 +267,7 @@ section('2  THE INSTALL-ID FALLBACK IS REPORTED, NOT SILENT');
   // Non-vacuity in the other direction: the armed case must NOT warn.
   const clean = await saveWorkingStateHandler(
     { project: P, scope: 'armed', headline: 'guard is on', now_state: 'body' }, storage);
-  ok(clean.install_id_available === true && !(clean.notes || []).some((n) => /^machine identity:/.test(n)),
+  ok(clean.install_id_available === true && !(clean.notes || []).some((n) => /^computer identity:/.test(n)),
     'CONTROL: an armed installation reports true and emits no warning — the note is not unconditional',
     JSON.stringify(clean.notes));
 }

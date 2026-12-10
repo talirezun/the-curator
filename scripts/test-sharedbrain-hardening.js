@@ -700,14 +700,14 @@ section('12. 2.5/2.9 — revocation marker + exact provenance matching');
     '# Innocent', '',
     '## Key Facts', '', '- Someone else’s fact.', '',
     '## Provenance', '',
-    `- Members: x${revokeeShort}y`, '',
+    `- Contributors: x${revokeeShort}y`, '',
   ].join('\n'));
   // Page genuinely contributed to by the revokee.
   await adapter.writePage('work-ai', 'concepts/theirs.md', [
     '# Theirs', '',
     '## Key Facts', '', '- Revokee fact.', '',
     '## Provenance', '',
-    `- Members: ${revokeeShort}`, '',
+    `- Contributors: ${revokeeShort}`, '',
   ].join('\n'));
 
   const rev = await revokeContributor(conn, {

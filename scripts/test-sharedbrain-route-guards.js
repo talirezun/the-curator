@@ -327,7 +327,7 @@ section('2b. v3.65.3 — a different brain with the same mirror name is refused,
   eq(rSecond.status, 400, 'a different brain with the same mirror name is refused at /save');
   ok(/already\s+uses the local domain shared-reading-group/i.test(rSecond.body.error || ''),
     'the refusal names the mirror domain both would share');
-  ok(/can't share one\s+mirror/i.test(rSecond.body.error || ''), 'and says why');
+  ok(/can't share one\s+read-only copy/i.test(rSecond.body.error || ''), 'and says why');
   ok(!getSharedBrains().some(c => c.id === second.id), 'the clashing connection was not written');
   const rCase = await req('POST', '/api/sharedbrain/save',
     { connection: { ...second, id: randomUUID(), fellow_id: randomUUID(), shared_brain_slug: 'Reading-Group' } });
