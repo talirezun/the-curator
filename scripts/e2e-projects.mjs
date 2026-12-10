@@ -752,8 +752,8 @@ try {
   await until('Projects in Pro', () => !!document.querySelector('.prj-page[data-prj-mode="pro"]'), null, 30000);
   const p8 = await r3primaries();
   step('Pro: the same tabbed page, ONE primary, Connect secondary', p8.n === 1 && !p8.connectPrimary && await page.evaluate(() => !document.querySelector('.kit-band-glance, .kit-band-needs')), JSON.stringify(p8));
-  step('Pro: the saves timeline on Handoffs (as in Simple), with its legend and the range chips', await page.evaluate(() =>
-    !!document.querySelector('[data-prj-panel="now"] [data-viz="relay"]') && /a save — it writes the latest handoff/.test(document.querySelector('[data-prj-panel="now"]').textContent)
+  step('Pro: the saves timeline on Handoffs (as in Simple), with its legend in the ⓘ and the range chips', await page.evaluate(() =>
+    !!document.querySelector('[data-prj-panel="now"] [data-viz="relay"]') && !document.querySelector('[data-prj-panel="now"] .prj-relay-legend')
       && !!document.querySelector('[data-prj-panel="now"] [data-kit-filter="range-30"]')));
   await shot('r3-next-session-pro-1440');
   await tab('agents');
@@ -793,7 +793,7 @@ try {
   step('Simple: the other computer is a column of the grid, saying only what its saves prove (never this computer’s checks)', await page.evaluate(() => {
     const g = document.querySelector('[data-prj-panel="agents"] .prj-grid'); if (!g) return false;
     const cells = [...g.querySelectorAll('.prj-grid-slot[data-col="c0"]')];
-    return cells.length > 0 && cells.every((c) => /^(Saved |No save there)/.test(c.textContent.trim())) && !document.querySelector('[data-prj-panel="agents"] table[data-part="steps-table"]'); }));
+    return cells.length > 0 && cells.every((c) => /^(Saved |No save there)/.test(c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').trim())) && !document.querySelector('[data-prj-panel="agents"] table[data-part="steps-table"]'); }));
   await shot('d-running');
   await tab('now');
   // Merge leftover a (2026-12-03): at 375 px a harness's state word was cut
@@ -1186,7 +1186,7 @@ try {
       cols: [...document.querySelectorAll('.prj-grid-col-name')].map((x) => x.textContent),
       steps: !!document.querySelector('[data-prj-panel="agents"] [data-part="steps-table"]'),
       honesty: /For other computers we only know what they saved — not their setup\./.test(document.querySelector('.prj-grid').textContent),
-      other: [...document.querySelectorAll('.prj-grid-slot[data-col="c0"]')].map((c) => c.textContent.replace(/\s+/g, ' ').trim()),
+      other: [...document.querySelectorAll('.prj-grid-slot[data-col="c0"]')].map((c) => c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').replace(/\s+/g, ' ').trim()),
       line: ((document.querySelector('.kit-op-subline') || {}).textContent || '').replace(/\s+/g, ' ').trim(),
       fix: !!document.querySelector('.prj-grid-slot[data-state="needs-you"] [data-prj-act="needs-home"]'),
     }));
@@ -1195,7 +1195,7 @@ try {
     step('C-1: the header says "This computer: Mac mini"', /This computer: Mac mini/.test(a1.line), a1.line);
     step('C-3: an agent harness not in use here reads "Set up later" in its cell, never ◆', await page.evaluate(() => {
       const r = document.querySelector('.prj-grid-tr.is-later'); if (!r) return false;
-      const c = r.querySelector('.prj-grid-slot[data-col="here"]'); return /^Set up later/.test(c.textContent.trim()) && c.getAttribute('data-state') !== 'needs-you'; }));
+      const c = r.querySelector('.prj-grid-slot[data-col="here"]'); return /^Set up later/.test(c.textContent.replace(((c.querySelector('.prj-grid-cn') || {}).textContent || ''), '').trim()) && c.getAttribute('data-state') !== 'needs-you'; }));
     await shot('a1-harnesses-simple');
     if (a1.fix) {
       await pressAt('.prj-grid-slot[data-state="needs-you"] [data-prj-act="needs-home"]');

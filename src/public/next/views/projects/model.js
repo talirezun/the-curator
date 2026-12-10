@@ -2366,7 +2366,7 @@ export function nameThisComputer(model, name) {
     if (Array.isArray(v)) return v.map(walk);
     if (v && typeof v === 'object') {
       const out = {};
-      for (const k of Object.keys(v)) out[k] = (k === 'attrs' || k === 'id' || k === 'tool' || k === 'diff') ? v[k] : walk(v[k]);
+      for (const k of Object.keys(v)) out[k] = (k === 'attrs' || k === 'id' || k === 'tool' || k === 'diff' || k === 'route') ? v[k] : walk(v[k]);
       return out;
     }
     return v;
