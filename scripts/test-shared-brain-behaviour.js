@@ -251,7 +251,7 @@ section('§B the never-hide list, in Simple');
     'a pull error: the notice and its support line (detail + code)', badPull.sw);
   ok(/data-sb-token-input="c1"/.test(badPull.simple), '…and a token rejection opens Replace token in Simple');
   const synthOut = both('a synthesis outcome (both modes draw the synthesis row)', { connections: [base], cards: { c1: { message: 'Combined: 4 pages written.', error: false, lastAction: 'synthesize' } } });
-  ok(/Combine finished\. Combined: 4 pages written\./.test(synthOut.sw), 'an admin outcome is shown in Simple too (pinned)');
+  ok(/Combined\. Combined: 4 pages written\./.test(synthOut.sw), 'an admin outcome is shown in Simple too (pinned)');
   const skipped = both('skipped pages', { connections: [{ ...base, permanent_skip: ['concepts/retry-storm.md'] }] });
   ok(/Skipped pages 1 page skipped after repeated failures: concepts\/retry-storm\.md Needs you/.test(skipped.sw) && /data-sb-action="unskip"/.test(skipped.simple),
     'skipped pages: the row with Retry on next send', skipped.sw);
@@ -261,12 +261,12 @@ section('§B the never-hide list, in Simple');
   ok(/data-sb-token-input="c1"/.test(rejected.simple), '…and Replace token opens under it');
   const passed = both('a passing token check', { connections: [base], cards: { c1: { tokenCheck: { kind: 'ok', message: 'The stored token reached acme/emerald just now.' } } } });
   ok(!/kit-notice-error|kit-notice-attention/.test(passed.simple) && /Checked just now: it works/.test(passed.sw), 'a passing check is no notice: the row says it works');
-  ok(/When the token expires, Send and Get updates stop working, and GitHub sends no warning\./.test(S.admin.sw), 'the token\'s expiry consequence is printed, unfolded');
+  ok(/When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning\./.test(S.admin.sw), 'the token\'s expiry consequence is printed, unfolded');
   const held = both('another write running', { connections: [base], busy: ['shared-emerald'] });
   ok(/Another write is already running\./.test(held.sw) && /aria-disabled="true" data-sb-action="pull"|data-sb-action="pull"[^>]*aria-disabled="true"/.test(held.simple),
     'another write running: said, and Get updates is aria-disabled (focus stays on it)', held.simple.match(/<button[^>]*data-sb-action="pull"[^>]*>/));
   const leave = both('the leave confirm', { connections: [base], cards: { c1: { leaveConfirmOpen: true } } });
-  ok(/Leave Emerald Shield\?/.test(leave.sw) && /33 pages not yet sent stay unpushed/.test(leave.sw) && /your admin code is removed from this computer/.test(leave.sw),
+  ok(/Leave Emerald Shield\?/.test(leave.sw) && /33 pages not yet sent stay unsent/.test(leave.sw) && /your admin code is removed from this computer/.test(leave.sw),
     'Leave\'s consequences are on the confirm, in Simple', leave.sw);
   const once = both('the shown-once admin code', { connections: [base], cards: { c1: { shownAdminToken: 'sbat_SHOWN_ONCE_value_123' } } });
   ok(/sbat_SHOWN_ONCE_value_123/.test(once.sw) && /shown once/.test(once.sw), 'the shown-once admin code, LOUD in Simple');

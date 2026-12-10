@@ -144,7 +144,7 @@ section('§5 the panels');
   ok(fw.includes(M.SYNC_UNDO_NOTE) && words(pFoot).includes(M.SYNC_UNDO_NOTE), 'the no-undo line in BOTH modes, never-pro');
   ok(/data-never-pro>The Curator has no revert control/.test(pFoot), '...marked data-never-pro');
   ok(fw.includes(M.MENU_NOTE), 'where Replace token and Disconnect live');
-  ok(fw.includes('More in Pro: Send only and Get updates only, changes by domain, the list of files. Turn on Pro ›'), 'Simple: the one quiet "More in Pro" line, with Turn on Pro');
+  ok(fw.includes('More in Pro: Send only and Get only, changes by domain, the list of files. Turn on Pro ›'), 'Simple: the one quiet "More in Pro" line, with Turn on Pro');
   ok(!/More in Pro/.test(words(pFoot)), 'Pro: no "More in Pro"');
   ok(/data-syn-act="open-shared"/.test(sNow) && /data-syn-act="pro-on"/.test(sFoot), 'Open (Shared Brain) and Turn on Pro are page actions');
   ok(/ hidden>/.test(P.nowPanel({ pro: true, active: false, rows })), 'a panel that is not the tab is hidden, never removed');
@@ -159,7 +159,7 @@ section('§5 the panels');
   ok(/aria-busy="true"/.test(P.filesRegion(null, '', null, 'loading')), 'reading: said, busy');
   const conn = P.connectionPanel({ active: true, repo: 'github.com/you/k', folder: '~/Knowledge', busy: false });
   const cw = words(conn);
-  ok(/Repository github\.com\/you\/k · branch main/.test(cw) && /Replace token…/.test(cw), 'Connection: the repository and Replace token…');
+  ok(/Repository github\.com\/you\/k · branch main/.test(cw) && /Replace GitHub token…/.test(cw), 'Connection: the repository and Replace token…');
   ok(/Folder this backup is bound to ~\/Knowledge · the folder cannot change while connected/.test(cw), 'the bound folder, ~-relative');
   ok(cw.includes(M.TOKEN_FACT), 'the token fact: saved here; GitHub sends no expiry');
   ok(/Disconnect this repository…/.test(cw) && /data-syn-act="disconnect-open"/.test(conn), 'Disconnect…');
@@ -180,7 +180,7 @@ section('§6 the alerts\' parts and the menu');
   ok(/kit-notice-attention/.test(P.attentionNotice('Waiting on another write', 'An ingest is running.')), 'a warning: the attention tone');
   ok(M.splitFirstSentence('One. Two three.').title === 'One.' && M.splitFirstSentence('No stop').line === '', 'splitFirstSentence');
   ok(M.supportLine('d', 'c') === 'd (code: c)' && M.supportLine('', 'c') === 'code: c' && M.supportLine('', '') === '', 'supportLine');
-  ok(JSON.stringify(P.syncMenuOptions({ busy: false }).map((x) => [x.value, x.label, x.action, x.disabled])) === JSON.stringify([['token', 'Replace token…', true, false], ['disconnect', 'Disconnect…', true, false]]), '"···": Replace token… and Disconnect…');
+  ok(JSON.stringify(P.syncMenuOptions({ busy: false }).map((x) => [x.value, x.label, x.action, x.disabled])) === JSON.stringify([['token', 'Replace GitHub token…', true, false], ['disconnect', 'Disconnect…', true, false]]), '"···": Replace token… and Disconnect…');
   ok(P.syncMenuOptions({ busy: true }).every((x) => x.disabled), '...disabled while a run or a write holds the folder');
   ok(P.alertsChild(['', null, '<b>x</b>']) === '<div class="syn-alerts" data-syn-alerts aria-live="polite"><b>x</b></div>', 'the alerts child keeps only what is drawn');
 }
@@ -211,7 +211,7 @@ section('§7 the kit guard');
   const down = M.fileRows({ pending, dir: 'down', filter: '', all: false });
   ok(/^Showing 2 of 3 · 1 file has a name that looks like a key or password, so it is counted but not named$/.test(M.filesShownLine(down, '')), 'Down: the unnamed file is counted and said', M.filesShownLine(down, ''));
   const up = M.fileRows({ pending, dir: 'up', filter: '', all: false });
-  ok(/^Showing 2 of 2 · not counted: 1 file looks like a key or password, so Sync never sends it$/.test(M.filesShownLine(up, '')), 'Up: the held-back file is said', M.filesShownLine(up, ''));
+  ok(/^Showing 2 of 2 · not counted: 1 file looks like a key or password, so Backup never sends it$/.test(M.filesShownLine(up, '')), 'Up: the held-back file is said', M.filesShownLine(up, ''));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

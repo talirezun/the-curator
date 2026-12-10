@@ -595,10 +595,10 @@ try {
       [/Settings › General/, "'General'"],
       [/Try Back up now again/, 'Back up now'],
       [/Add key/, "'Add key'"],
-      [/New question/, ' New question</button>'],  // the sidebar's button is New question (2026-12-07); this sentence and docs/errors.md say it too
+      [/New conversation/, ' New conversation</button>'],  // the sidebar's button is New question (2026-12-07); this sentence and docs/errors.md say it too
       [/Save to wiki/, "'Save to wiki'"],
       // v3.99.2: Shared Brain's Replace token, on the connection's card.
-      [/Replace token/, 'data-sb-action="token-replace-open">Replace token'],
+      [/Replace GitHub token/, 'data-sb-action="token-replace-open">Replace GitHub token'],
     ];
     for (const [re, needle] of CONTROLS) {
       const users = all.filter(([, s]) => re.test(s)).map(([k]) => k);
@@ -796,7 +796,7 @@ try {
     const long = '400 {"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 250000 tokens > 200000 maximum"}}';
     const by = (surface) => toUserError(long, { area: 'ai', ...(surface ? { surface } : {}) }).error;
     ok('ai-too-long in ingest: split the source', /split the source into smaller files/.test(by('ingest')));
-    ok('ai-too-long in Ask: New question, never "split the source"', /New question/.test(by('chat')) && !/split the source/.test(by('chat')));
+    ok('ai-too-long in Ask: New conversation, never "split the source"', /New conversation/.test(by('chat')) && !/split the source/.test(by('chat')));
     ok('ai-too-long in compile: Save to wiki (v4.5.0; was Compile to Wiki), never "split the source"', /Save to wiki/.test(by('compile')) && !/split the source/.test(by('compile')));
     ok('ai-too-long with no surface (Health): only the model step', !/split the source|New question|Compile/.test(by()) && /AI model & keys/.test(by()));
     ok('every ai-too-long wording still says not charged', ['ingest', 'chat', 'compile', undefined].every((s) => /not charged/.test(by(s))));
@@ -810,7 +810,7 @@ try {
       const res = { json(b) { sent = b; return b; } };
       UE.userErrorBodies({ method: 'POST', originalUrl: '/api/chat/work' }, res, () => {});
       res.json({ error: long });
-      ok('the middleware on /api/chat words ai-too-long for chat', sent && /New question/.test(sent.error), sent && sent.error);
+      ok('the middleware on /api/chat words ai-too-long for chat', sent && /New conversation/.test(sent.error), sent && sent.error);
     }
     // Replace key / Add key: both labels of the one button.
     ok('ai-key-rejected names both labels of the key button', /Replace key \(or Add key\)/.test(USER_MESSAGES['ai-key-rejected']()));

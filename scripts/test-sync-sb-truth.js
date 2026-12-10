@@ -324,8 +324,8 @@ section('§5  Render helpers — the Sync view and the Shared Brain labels');
     { label: 'Group B', last_push_at: null },
   ] }, now);
   eq(lines.length, 2, '5e: F11 — one line PER connection (was connections[0] only)');
-  ok(/^Cohort A · pushed today 10:00/.test(lines[0]), '5f: F9 — "pushed" is the contribution time, not the later no-op watermark', lines[0]);
-  eq(lines[1], 'Group B · no sends yet', '5g: the second Shared Brain is reported too');
+  ok(/^Group A · sent today 10:00/.test(lines[0]), '5f: F9 — "pushed" is the contribution time, not the later no-op watermark', lines[0]);
+  eq(lines[1], 'Group B · nothing sent yet', '5g: the second Shared Brain is reported too');
   ok(/nothing recorded as sent/.test(v.sharedBrainRowLines({ connections: [{ label: 'L', last_push_at: '2026-09-01T00:00:00' }] }, now)[0]),
     '5h: a connection with only the watermark does not borrow it as a push time');
   eq(v.sharedBrainRowLines({ enabled: true, connections: null }, now)[0], 'Shared Brain list could not be read',

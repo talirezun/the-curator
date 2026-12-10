@@ -190,7 +190,7 @@ const FIXTURES = [
   ['a Replace token form with its own error', (st) => { st.tokenForm = { ...st.tokenForm, open: true, error: 'GitHub did not accept that token. Nothing was changed.', detail: 'HTTP 401', code: null }; }, /GitHub did not accept that token\..*Technical detail \(for support\): HTTP 401/],
   ['two backup histories over one folder', (st) => { st.status.splitSyncRepo = true; }, /Two backup histories over one folder.*Disconnect in “···”/],
   ['waiting on another write', (st, v) => { v.setBusy(true); }, /Waiting on another write.*A write \(ingest\) is running for domain "articles"/],
-  ['the run outcome, pruned and kept', (st) => { st.actionMessage = 'Updated 3 files from GitHub, removed 1 folder deleted on another computer (old), kept 1 folder that still holds local files (notes).'; }, /Pulled 3 files from GitHub, removed 1 folder deleted on another machine \(old\), kept 1 folder/],
+  ['the run outcome, pruned and kept', (st) => { st.actionMessage = 'Updated 3 files from GitHub, removed 1 folder deleted on another computer (old), kept 1 folder that still holds local files (notes).'; }, /Updated 3 files from GitHub, removed 1 folder deleted on another computer \(old\), kept 1 folder/],
   ['the backup report', (st) => { st.backup = { configured: true, nestedRepos: ['vault'], rawSources: { count: 2, files: ['a/raw/lecture-4.pdf', 'a/raw/lecture-5.pdf'] }, credentialsLeftOut: { count: 1, files: ['a/.env'] }, obsidianFiles: { count: 0, files: [] }, ownRules: { count: 0, files: [] }, nonDomain: [], housekeepingCount: 0, brokenLinks: [], credentialsInRepo: { count: 0, files: [] } }; }, /One folder is not backed up/],
   // v4.12.0: the report's WARNING stays on the page (never-hide); its lists
   // (secrets left out, raw sources) moved into the drawers (C-11).
@@ -222,10 +222,10 @@ for (const [name, setup, re] of FIXTURES) {
 }
 // Connect decisions: the not-connected page, both modes (it reads no mode at all).
 const DECISIONS = [
-  ['adopt', { kind: 'adopt', originUrl: 'https://github.com/you/k' }, /This folder is already synced/],
+  ['adopt', { kind: 'adopt', originUrl: 'https://github.com/you/k' }, /This folder is already backed up/],
   ['foreign', { kind: 'foreign', originUrl: 'https://***@github.com/other/x.git', repoUrl: 'https://github.com/other/x', folder: '~/Old/.knowledge-git' },
     // The CLEAN address on its own line, never the masked https://***@… form (screen review 2, audit 11).
-    /Another install already syncs this folder.*keeps its sync connection in ~\/Old\/\.knowledge-git ?\..*backs this knowledge folder up to a different repository from the one you typed: https:\/\/github\.com\/other\/x Connecting.*Use that repository instead.*your files stay as they are.*renamed, never deleted.*Use that repository instead Set that connection aside… Cancel$/],
+    /Another copy of The Curator already backs up this folder.*keeps its Backup connection in ~\/Old\/\.knowledge-git ?\..*backs this knowledge folder up to a different repository from the one you typed: https:\/\/github\.com\/other\/x Connecting.*Use that repository instead.*your files stay as they are.*renamed, never deleted.*Use that repository instead Set that connection aside… Cancel$/],
   // Amendment 1: no readable origin — only the set-aside way out, never a button that cannot work.
   ['foreign, no address', { kind: 'foreign', originUrl: null, repoUrl: null, folder: '~/Old/.knowledge-git' },
     /from the one you typed: a repository The Curator could not read.*Set that connection aside… Cancel$/],
@@ -233,7 +233,7 @@ const DECISIONS = [
     /^Connect a GitHub.*Set that connection aside\? The Curator will rename the folder ~\/Old\/\.knowledge-git to \.knowledge-git-set-aside-2026-11-30 ?, in the same place\. Nothing is deleted.*Set it aside Keep it$/],
   ['foreign, a refusal', { kind: 'foreign', originUrl: 'x', folder: '~/Old/.knowledge-git', aside: { confirm: true, error: 'The other connection is in use: git is writing in it.', code: 'set-aside-busy' } },
     /The other connection is in use: git is writing in it\..*Set it aside Keep it$/],
-  ['overwrite N', { kind: 'overwrite', count: 4, sample: ['a/wiki/x.md', 'a/wiki/y.md'], createCount: 0 }, /Pulling would overwrite 4 files.*a\/wiki\/x\.md.*…and 2 more/],
+  ['overwrite N', { kind: 'overwrite', count: 4, sample: ['a/wiki/x.md', 'a/wiki/y.md'], createCount: 0 }, /Starting from GitHub’s copy would overwrite 4 files.*a\/wiki\/x\.md.*…and 2 more/],
   ['review', { kind: 'review', backup: { nestedRepos: [], credentialsLeftOut: { count: 1, files: ['a/.env'] }, nonDomain: [{ name: 'Inbox', isFolder: true, files: 3 }], backedUpFiles: 9 } }, /Inbox \(3 files\)/],
 ];
 for (const [name, decision, re] of DECISIONS) {
@@ -540,7 +540,7 @@ section('§F the fix round (sync-v8): M1, the counts, the marks, the another-ins
 
   // Survivor f20 — Pro's run buttons say Push only and Pull only.
   const pro = columnFor(null, true, 'changes');
-  ok(/>Send only</.test(pro) && />Get updates only</.test(pro), 'Pro Changes: "Push only" and "Get updates only", by those words');
+  ok(/>Send only</.test(pro) && />Get only</.test(pro), 'Pro Changes: "Send only" and "Get only", by those words');
 
   // 375 px / the strip — the figures sit in a wrapper that breaks only at a space.
   ok(!/<div class="syn-strip">/.test(pro) && /data-syn-glance/.test(pro), 'Pro: no figure strip; the glance in Now');

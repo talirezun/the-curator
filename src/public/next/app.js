@@ -2814,7 +2814,7 @@ function syncRunTitle(kind) {
 // `context: 'elsewhere'` sentence, and test-sync-token-and-errors.js proves
 // the two are the same text.
 const SYNC_ERRORS_OFF_PAGE = {
-  'sync-token-rejected': 'GitHub rejected the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
+  'sync-token-rejected': 'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
     'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub, ' +
     'then open Backup and use Replace GitHub token.',
 };

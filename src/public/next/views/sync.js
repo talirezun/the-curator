@@ -1810,7 +1810,7 @@ export function sharedBrainRowLines(sb, nowMs) {
   return list.map((c) => {
     const name = (c && c.label) || 'Shared Brain';
     let when;
-    if (c && c.last_contribution_at) when = 'pushed ' + formatSyncTime(c.last_contribution_at, nowMs);
+    if (c && c.last_contribution_at) when = 'sent ' + formatSyncTime(c.last_contribution_at, nowMs);
     else if (c && c.last_push_at) when = 'last send ran ' + formatSyncTime(c.last_push_at, nowMs) + ', nothing recorded as sent';
     else when = 'nothing sent yet';
     return name + ' · ' + when;
