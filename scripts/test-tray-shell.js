@@ -468,7 +468,7 @@ section('§2c a collision is announced ONCE, and the match is STRUCTURAL');
   const msgMatch = tsSrc.match(/code: 'harness-collision',[\s\S]{0,400}?message: `([^`]+)`/);
   ok(msgMatch !== null, 'CONTROL — the real message was found in the producer');
   const realMessage = msgMatch ? msgMatch[1] : '';
-  ok(/Two agent tools are writing/.test(realMessage),
+  ok(/Two agent harnesses are writing/.test(realMessage),
     `CONTROL — and it is the sentence expected: "${realMessage}"`);
 
   // THE DEFECT, ASSERTED DIRECTLY: the old mechanism could not have worked.

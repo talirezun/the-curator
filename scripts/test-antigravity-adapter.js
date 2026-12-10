@@ -379,7 +379,7 @@ section('§5  doctor — MCP files, hook file, skills by hash, the AGENTS.md blo
   // The Antigravity row runs until the next harness row (Cursor follows it in table order).
   const block = txt.slice(txt.indexOf('  Antigravity —'), txt.indexOf('  Cursor —'));
   ok(block.length > 0 && block.startsWith('  Antigravity —'), 'the text report carries an Antigravity row');
-  ok(/Antigravity — bridge configured \(1 file\) · 2 Curator hook file · hook format documented · hooks installed · not yet seen running on this machine/.test(block), 'the text row reads configured, hooked (user + project hooks.json), format documented, NOT seen running', block.split('\n')[0]);
+  ok(/Antigravity — MCP server configured \(1 file\) · 2 Curator hook file · hook format documented · hooks installed · not yet seen running on this computer/.test(block), 'the text row reads configured, hooked (user + project hooks.json), format documented, NOT seen running', block.split('\n')[0]);
   // v3.77.0: the row once read `hooks: verified` two lines above "have NOT been
   // run yet". No bare state word may appear in the row's head again.
   ok(!/hooks: (verified|unverified)/.test(block.split('\n')[0]), '…and never the bare state word that read as a claim the hooks ran', block.split('\n')[0]);

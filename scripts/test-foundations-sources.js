@@ -462,7 +462,7 @@ section('6. Refresh every source: one GitHub source fails, the others refresh, t
   const kept = await newProject();
   await WS.saveFoundation(D, kept, { slug: 'k.md', text: '# K\n' });
   const ns = await WS.refreshFoundationsFromRepo(D, kept, null, {});
-  assert(ns.ok === false && ns.reason === 'no-sources' && /Copies and documents written here never change on their own/.test(ns.message),
+  assert(ns.ok === false && ns.reason === 'no-sources' && /Copies and foundations written here never change on their own/.test(ns.message),
     'a kept-only project answers no-sources, in the contract\'s words');
   const sw = await WS.setFoundationsSource(D, MX, { remote: 'acme/lumina', fetchImpl: gh.fetchImpl });
   eq(sw.reason, 'group-required', 'a source switch with several sources and no group is refused, not applied to the first');

@@ -158,7 +158,7 @@ section('§3b refusing to start on incomplete Windows program files (audit M1)')
     const b = box();
     ok(!!b && b.title === 'The Curator could not start' && b.body === paths.WIN32_APP_FILES_INCOMPLETE_MESSAGE,
       'the packaged app (Electron) in …\\resources\\app WITHOUT the marker → the refusal box, in paths.js\'s own words');
-    ok(/your notes and settings are safe/.test(b ? b.body : '') && /run its installer/.test(b ? b.body : '') && !/\bstack\b|Error:/.test(b ? b.body : ''),
+    ok(/your knowledge folder and settings are safe/.test(b ? b.body : '') && /run its installer/.test(b ? b.body : '') && !/\bstack\b|Error:/.test(b ? b.body : ''),
       '…which says the notes are safe and what to do, in plain words');
     let thrown = null;
     try { paths.isBundleInstall(); } catch (e) { thrown = e; }

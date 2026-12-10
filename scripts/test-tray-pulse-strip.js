@@ -754,7 +754,7 @@ section('§8 the tools clause: ONE tool is NAMED, many are counted, none is sile
   eq(strip.pulseLabel({ ...base, harnessCount: 1, byHarness: { x: lane('A tool with a very long name', base.events) } }),
     'Save pulse · 7 days · ' + base.events + ' saves · 1 tool',
     `a name longer than ${strip.PULSE_TOOL_NAME_CHARS} characters falls back to "1 tool" — the clause stays bounded`);
-  ok(/One agent tool wrote inside this window: Claude Code\./.test(strip.pulseToolTip(one)),
+  ok(/One agent harness wrote inside this window: Claude Code\./.test(strip.pulseToolTip(one)),
     'the tooltip says the same thing in a sentence');
   // THE MAINTAINER'S REAL PULSE read `4 tools` for claude-code / Claude Code /
   // Claude Code (desktop) / antigravity — two tools spelled four ways. The

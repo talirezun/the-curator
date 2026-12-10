@@ -164,7 +164,7 @@ try {
     eq(saved.status, 200, 'control: the connection saves');
     const pull = await req('POST', `/${saved.body.connection.id}/pull`);
     const frames = sseFrames(pull.text);
-    ok(frames.some((f) => f.type === 'error' && /Refusing to pull into "shared-foo"/.test(f.message || '')),
+    ok(frames.some((f) => f.type === 'error' && /Refusing to get updates into "shared-foo"/.test(f.message || '')),
       'the Pull answers with a refusal naming the folder', frames.map((f) => f.type + ':' + (f.message || '').slice(0, 80)));
     ok(!frames.some((f) => /Removed /.test(f.message || '')), 'and removes nothing');
     eq(sha(mineA), before[0], 'concepts/my-own-note.md is byte-identical');
@@ -216,7 +216,7 @@ try {
     const keep = path.join(TMP_DOMAINS, 'shared-own/wiki/concepts/keep.md');
     writeFileSync(keep, '# keep\n');
     const r6 = await pullCollective({ ...localConn('own'), id: randomUUID(), fellow_id: randomUUID() }, { domainsDir: TMP_DOMAINS, patchFn });
-    ok(r6.ok === false && /NOT a Shared Brain mirror/.test(r6.error || '') && existsSync(keep), 'a folder with a personal CLAUDE.md is still refused');
+    ok(r6.ok === false && /NOT a read-only copy of a Shared Brain/.test(r6.error || '') && existsSync(keep), 'a folder with a personal CLAUDE.md is still refused');
   }
 
   // ═══ §2 — B3: an update keeps who the connection is ══════════════════════

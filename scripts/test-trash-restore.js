@@ -223,14 +223,14 @@ try {
     const liveFp = fingerprint(join(DOMAINS, 'alpha', 'state', 'keep'));
     const e = await find((x) => x.kind === 'scopes' && x.name === 'keep');
     ok('the listing says the name is taken, and suggests keep-restored', e.status === 'exists' && e.suggestedName === 'keep-restored'
-      && /^Notes saved as "keep" are there now\. Nothing is ever restored over them; restore this one as "keep-restored" instead\.$/.test(e.message), JSON.stringify(e));
+      && /^Handoffs saved as "keep" are there now\. Nothing is ever restored over them; restore this one as "keep-restored" instead\.$/.test(e.message), JSON.stringify(e));
     // v4.6.0 final round: a work-stream's handoffs are its NOTES in every
     // sentence a person reads (the Projects page and Settings › Trash say
     // "notes"); the API's `noun` stays "handoff".
     ok('...the sentence says notes, never "handoff" (the API noun is unchanged)', !/handoff/i.test(e.message) && e.noun === 'handoff', JSON.stringify(e));
     const r = await T.restoreFromTrash('scopes', e.id);
     ok('a plain restore onto a taken name is REFUSED (exists) with the suggestion', r.ok === false && r.reason === 'exists' && r.suggestedName === 'keep-restored', JSON.stringify(r));
-    ok('...and the refusal says notes too', /^Notes saved as "keep" already exist at /.test(r.message || '') && !/handoff/i.test(r.message || ''), JSON.stringify(r));
+    ok('...and the refusal says notes too', /^Handoffs saved as "keep" already exist at /.test(r.message || '') && !/handoff/i.test(r.message || ''), JSON.stringify(r));
     eq('...the live handoff is byte-identical (never overwritten, never merged)', fingerprint(join(DOMAINS, 'alpha', 'state', 'keep')), liveFp);
     eq('...the trash entry is byte-identical', fingerprint(join(TR('scopes'), e.id)), deletedFp);
     const r2 = await T.restoreFromTrash('scopes', e.id, { as: 'keep-restored' });

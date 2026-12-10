@@ -269,7 +269,7 @@ section('1. Tier 1 — the brief, exercised WITH content');
   const briefOnly = await readWorkingState(P2);
   assert(briefOnly.ok && briefOnly.brief.present,
     'brief-with-no-handoff is READ BACK — the documented "write the brief, then let agents save" path');
-  assert(briefOnly.scopeCount === 0 && /only the project brief/i.test(briefOnly.message || ''),
+  assert(briefOnly.scopeCount === 0 && /only the brief/i.test(briefOnly.message || ''),
     'and the message distinguishes "brief but no sessions" from "nothing at all"', briefOnly.message);
   for (const s of BRIEF_SECTIONS) {
     if (s.key === 'brief' || s.key === 'decisions' || s.key === 'workingModel' || s.key === 'pointers') {

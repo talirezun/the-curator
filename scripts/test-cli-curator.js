@@ -472,7 +472,7 @@ const BODY = {
   ok(back.save_kind === 'noted', 'nothing the CALLER sent was lost, so save_kind is not "trimmed" or "replaced"', back.save_kind);
   ok(back.notes.some((n) => /^handoff: this save replaced the handoff Antigravity wrote here.*its text was kept as previous\.md\.$/.test(n) && n.length <= 200),
     'a note records it (≤ 200 chars, the wire cap), so the JOURNAL line keeps the fact', JSON.stringify(back.notes));
-  ok(/another tool's handoff/i.test(back.notes_meaning), 'notes_meaning points at `overwrote`');
+  ok(/another agent harness's handoff/i.test(back.notes_meaning), 'notes_meaning points at `overwrote`');
   const j = await store.readWorkingState(D1, { project: 'lumina', scope: 'shared-main', journalLimit: 1 });
   const line = (j.journal && j.journal.entries && j.journal.entries[0]) || {};
   ok((line.rejections || line.notes || []).some((n) => /replaced the handoff Antigravity wrote here/.test(n)),
@@ -497,7 +497,7 @@ const BODY = {
   // The other tool saved into THIS tool's own scope: the advice changes.
   await mcpTools.saveWorkingStateHandler({ ...big('Antigravity', null, 'AG in its own scope'), scope: 'claude-code' }, storage);
   const own = await mcpTools.saveWorkingStateHandler({ ...big('claude-code', null, 'my scope'), scope: 'claude-code' }, storage);
-  ok(own.overwrote && /Antigravity saved into this scope; each tool should save under its own scope/.test(own.report),
+  ok(own.overwrote && /Antigravity saved into this scope; each agent harness should save under its own scope/.test(own.report),
     'when the other tool wrote into YOUR tool-named scope, the advice says so instead of naming the scope you are in', own.report);
 }
 {
@@ -540,7 +540,7 @@ const BODY = {
   const real = run(['save', '--project', `${D1}/lumina`, '--harness', 'Antigravity'],
     { input: JSON.stringify({ headline: 'saved under the tool scope', now_state: 'x' }) });
   ok(real.code === 0 && /scope 'antigravity'/.test(real.stdout)
-    && /No scope was given, so it was saved under your tool's own scope `antigravity`/.test(real.stdout),
+    && /No scope was given, so it was saved under your agent harness's own scope `antigravity`/.test(real.stdout),
   '★ the real save lands in the tool\'s scope and says why', real.stdout + real.stderr);
   const main = run(['save', '--project', `${D1}/lumina`, '--scope', 'main', '--harness', 'Antigravity', '--json'],
     { input: JSON.stringify({ headline: 'explicit main', now_state: 'y' }) });
@@ -550,7 +550,7 @@ const BODY = {
   for (const args of [['save', '--help'], ['--help']]) {
     const h = run(args, { input: '' });
     const text = h.stdout + h.stderr;
-    ok(!/--scope main\]/.test(text) && /--scope default: your tool's scope when --harness is given, else main/.test(text),
+    ok(!/--scope main\]/.test(text) && /--scope default: your agent harness's scope when --harness is given, else main/.test(text),
       `\`my-curator ${args.join(' ')}\` states the default scope: the tool's own with --harness, else main`);
   }
   const hh = run(['hook', '--help'], { input: '' });

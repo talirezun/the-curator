@@ -465,7 +465,7 @@ section('§8  `my-curator doctor` reports it, and still exits 0');
     env: { ...process.env, HOME: path.join(TMP, 'home'), CURATOR_TEST_USER_DATA_DIR: TMP, CURATOR_TEST_DOMAINS_DIR: path.join(TMP, 'domains') },
   });
   eq(text.status, 0, 'and the human rendering exits 0 too');
-  ok(/BRIDGE PROCESSES/.test(text.stdout), '…with a MCP SERVER PROCESSES section');
+  ok(/MCP SERVER PROCESSES/.test(text.stdout), '…with a MCP SERVER PROCESSES section');
   ok(!/undefined|NaN|\[object Object\]/.test(text.stdout), '…and nothing unrendered in it');
   rmSync(TMP, { recursive: true, force: true });
 }

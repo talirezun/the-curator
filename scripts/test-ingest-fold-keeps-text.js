@@ -642,7 +642,7 @@ Tags: extra-tag
     eq(body, before, 'the page is byte-identical, a link to a new target included');
     eq(dom.read('summaries/same.md'), `${beforeSummary.trimEnd()}\n- [[brand-new-page]]\n`, 'the summary only gains the link to the new page');
     ok(hasLine(dom.read('concepts/brand-new-page.md'), 'Its first words.'), 'a new page is still created');
-    ok(res.warnings.some((w) => /already ingested into this domain \(same content\)/.test(w) && /6 passages left out/.test(w)), 'the report says so, with the count', JSON.stringify(res.warnings).slice(0, 400));
+    ok(res.warnings.some((w) => /already added to this domain \(same content\)/.test(w) && /6 passages left out/.test(w)), 'the report says so, with the count', JSON.stringify(res.warnings).slice(0, 400));
 
     // Another name, the same bytes.
     const r2 = await quiet(() => ingestFile(dom.name, sourceFile('renamed.md', SHORT), 'renamed.md', false, null, { llm: singlePass('renamed.md', [{ path: 'concepts/orchards.md', content: '# O\n\nSomething altogether unprecedented happening.\n' }]) }));

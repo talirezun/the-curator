@@ -199,7 +199,7 @@ for (const c of CASES) {
   } else {
     ok(!/_Authority:/.test(md), 'no brief → no authority line');
     ok(md.includes('_None yet._'), 'no brief → "None yet."');
-    ok(!/standing brief included|except the standing instructions/.test(md.split('\n')[2] || ''),
+    ok(!/brief included|except the standing instructions/.test(md.split('\n')[2] || ''),
       'no brief → the opening line says nothing about a brief');
   }
   if (!trusted) {

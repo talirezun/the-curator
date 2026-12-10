@@ -327,7 +327,7 @@ ok(/read-only copy of a Shared Brain/i.test(mirrorSave.error || ''),
 // must be the one that answers, because it is the chokepoint every other
 // mutating tool here shares and the one test-next-mcp-wizard.js counts to tell
 // the user how many of these tools write.
-ok(/press "Send" on that Shared Brain/i.test(mirrorSave.error || '') && /would not propagate to other contributors/i.test(mirrorSave.error || ''),
+ok(/press "Send" on that Shared Brain/i.test(mirrorSave.error || '') && /would not propagate to other members/i.test(mirrorSave.error || ''),
   '…and it is the MCP\'s OWN refuseIfReadonly that answered, not the store\'s fallback behind it (this is what makes the guard load-bearing rather than decorative)');
 ok(!existsSync(path.join(DOMAINS_DIR, MIRROR, 'state')),
   '…and NOTHING was written: the mirror has no state/ directory on disk');

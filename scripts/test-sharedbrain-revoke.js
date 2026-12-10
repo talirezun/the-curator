@@ -949,7 +949,7 @@ section('§18 An unreadable submission list says what it leaves behind (finding 
     '§18 summary does NOT say "Revocation complete"');
   assert(/marker/i.test(res18.summary),
     `§18 summary names the revocation-in-progress marker (got: ${res18.summary})`);
-  assert(/every contributor/i.test(res18.summary),
+  assert(/every member/i.test(res18.summary),
     '§18 summary says the block is COHORT-WIDE, not local to this admin');
   assert(/re-run this revocation/i.test(res18.summary),
     '§18 summary names the recovery (re-run the revocation)');

@@ -210,7 +210,7 @@ section('§2 Ingest of non-UTF-8 sources');
     ok(llm.calls[0].prompt.includes(bytes.toString('utf8')), `${label}: the model saw the old UTF-8 read, not a guess`);
     const n = convNotes(res);
     eq(n.length, 1, `${label}: one note`);
-    ok((n[0] || '').includes(`"${slug}.md"`) && /replaced by \uFFFD/.test(n[0] || '') && /Save it as UTF-8 and ingest it again/.test(n[0] || ''), `${label}: the note names the file, says what was replaced and how to keep it`, n[0]);
+    ok((n[0] || '').includes(`"${slug}.md"`) && /replaced by \uFFFD/.test(n[0] || '') && /Save it as UTF-8 and add it again/.test(n[0] || ''), `${label}: the note names the file, says what was replaced and how to keep it`, n[0]);
     const raw = path.join(dom.dir, 'raw', `${slug}.md`);
     ok(existsSync(raw) && sha(readFileSync(raw)) === sha(bytes), `${label}: raw/ keeps the original bytes unchanged`);
     ok(dom.read('log.md').includes('is not saved as UTF-8'), `${label}: the note is in log.md too`);
