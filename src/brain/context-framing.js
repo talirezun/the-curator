@@ -129,7 +129,7 @@ export const NO_CONTENT_CAVEAT =
 // injection defence is the drift shape this file's own header warns about.
 // ────────────────────────────────────────────────────────────────────────
 export const BRIEF_OWNER_PROVENANCE =
-  'This is the PROJECT OWNER’S OWN STANDING BRIEF, hand-authored for this project. ' +
+  'This is the PROJECT OWNER’S OWN BRIEF, hand-authored for this project. ' +
   'It is tier 1 of the memory layer. The one tool that can write a brief always STAMPS the file with a provenance header naming the agent that wrote it; this file carries no such stamp, so no earlier session and no agent produced this text. ';
 
 export const BRIEF_STANDING_RULES =

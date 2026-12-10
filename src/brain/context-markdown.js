@@ -113,7 +113,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
   }
 
   if (ctx.brief?.present) {
-    L.push('## Standing brief');
+    L.push('## Brief');
     L.push('');
     // THE VERDICT FIRST, then the MCP's own note for it byte for byte
     // (`brief.authority_note` on the wire), then the text — so nothing in the
@@ -145,7 +145,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
     L.push(briefIsTrusted(authority) ? body : body.split('\n').map((l) => (l ? `> ${l}` : '>')).join('\n'));
     L.push('');
   } else {
-    L.push('## Standing brief');
+    L.push('## Brief');
     L.push('');
     L.push('_None yet._');
     L.push('');

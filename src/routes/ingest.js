@@ -381,7 +381,7 @@ router.post('/', upload.single('file'), async (req, res) => {
 
       emit(ingestDoneEvent(result, overwrite));
     } catch (err) {
-      console.error('Ingest error:', err);
+      console.error('Add a source error:', err);
       emit(errorFrame(err, err.message));
     } finally {
       // A record structurally cannot outlive its request. The catch above
@@ -483,7 +483,7 @@ router.get('/recent', async (req, res) => {
 router.use((err, req, res, next) => {
   // Full detail server-side only; the client only ever gets a friendly,
   // whitelisted message below — no stack trace, no absolute paths.
-  console.error('Ingest upload error:', err);
+  console.error('Add a source upload error:', err);
 
   // v3.0.1-beta.8-style guardrail (see the ingest route above): if headers
   // were already flushed for an SSE response, we're mid-stream and MUST NOT

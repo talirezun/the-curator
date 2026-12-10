@@ -222,7 +222,7 @@ export function stateRelPath(row) {
  *
  * ── THE TWO TIERS STAY SEPARATE SECTIONS ───────────────────────────────────
  *
- * `## Standing brief` and `## Session handoff` are distinct headings under a
+ * `## Brief` and `## Session handoff` are distinct headings under a
  * preamble that says which one carries authority. Concatenating them into one
  * blob would make the distinction unrecoverable to the model reading it, and
  * the distinction is the entire tier model.
@@ -251,7 +251,7 @@ export function composeHandoffMarkdown(doc) {
   out.push(TRUST_FRAMING);
   out.push('');
   if (brief) {
-    out.push('## Standing brief');
+    out.push('## Brief');
     out.push('');
     out.push(brief.replace(/\s+$/, ''));
     out.push('');

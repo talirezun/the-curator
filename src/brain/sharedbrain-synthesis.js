@@ -676,7 +676,7 @@ export async function runLocalSynthesis(connection, opts = {}) {
       if (marker && marker.active === true) {
         return {
           ok: false,
-          error: 'A contributor revocation is in progress or was interrupted before completing. ' +
+          error: 'A member revocation is in progress or was interrupted before completing. ' +
                  'Re-run the revocation to finish the erasure, then synthesize.',
         };
       }
@@ -800,7 +800,7 @@ export async function runLocalSynthesis(connection, opts = {}) {
     const existingContent = await adapter.readPage(connection.shared_domain, pagePath);
     // A contribution cannot create a page Windows could not open on a member's computer.
     if (existingContent === null && isWindowsReservedName(pagePath.split('/').pop().replace(/\.md$/, ''))) {
-      onProgress('warn', `${pagePath}: not added to the collective, because Windows keeps that name for a device.`);
+      onProgress('warn', `${pagePath}: not added to the shared wiki, because Windows keeps that name for a device.`);
       continue;
     }
 
@@ -885,7 +885,7 @@ export async function runLocalSynthesis(connection, opts = {}) {
       pagesFailed++;
       failedPages.add(pagePath);
       console.error(`[sharedbrain-synthesis] writePage failed for "${pagePath}": ${err.message}`);
-      onProgress('warn', `${pagePath}: write to collective storage failed — ${err.message}`);
+      onProgress('warn', `${pagePath}: write to shared storage failed — ${err.message}`);
     }
 
     } catch (err) {
@@ -899,7 +899,7 @@ export async function runLocalSynthesis(connection, opts = {}) {
   }
 
   // Rule 5 — rebuild index.md
-  onProgress('info', 'Rebuilding collective index.md...');
+  onProgress('info', 'Rebuilding the shared wiki index.md...');
   try {
     const idx = await rebuildIndex(
       adapter,

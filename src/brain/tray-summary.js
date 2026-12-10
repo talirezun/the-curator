@@ -621,7 +621,7 @@ export function computePulse(pairs, now = Date.now()) {
     // no lane at all. `lastSeenAt` is "last seen", never "last save".
     byHarnessFloor: pairsTruncated > 0,
     byHarnessNote: pairsTruncated > 0
-      ? `At least these counts: ${pairsTruncated} journal${pairsTruncated === 1 ? ' was' : 's were'} read only from `
+      ? `At least these counts: ${pairsTruncated} save history file${pairsTruncated === 1 ? ' was' : 's were'} read only from `
         + `the newest ${tailKb()} KB, so older saves — and an agent harness that only saved there — may be missing. `
         + 'Dates are when an agent harness was last seen in what was read.'
       : null,

@@ -1443,16 +1443,16 @@ function projectOmissionNotes(ctx, journalEntries) {
   const f = ctx.foundations || {};
   const b = f.budget || {};
   if (Array.isArray(b.omitted) && b.omitted.length) {
-    notes.push(`${b.omitted.length} canonical document(s) did not fit the reading budget and were omitted: ${b.omitted.join(', ')}.`);
+    notes.push(`${b.omitted.length} foundation(s) did not fit the reading budget and were omitted: ${b.omitted.join(', ')}.`);
   }
   if (b.truncated === true && (!Array.isArray(b.omitted) || b.omitted.length === 0)) {
-    notes.push('A canonical document was cut at the reading budget.');
+    notes.push('A foundation was cut at the reading budget.');
   }
   for (const r of (f.requestedRefused || [])) {
     notes.push(`The document "${r.slug}" could not be opened (${r.reason}).`);
   }
   if (Array.isArray(f.unreadable) && f.unreadable.length) {
-    notes.push(`Unreadable canonical document(s): ${f.unreadable.join(', ')}.`);
+    notes.push(`Unreadable foundation(s): ${f.unreadable.join(', ')}.`);
   }
   if (f.manifestError) {
     notes.push(f.manifestErrorCode === 'manifest-newer'   // v3.68.1: not broken — never "could not be read"
@@ -1460,21 +1460,21 @@ function projectOmissionNotes(ctx, journalEntries) {
       : `The foundations manifest could not be read: ${f.manifestError}.`);
   }
   if (f.budgetExceeded === true) {
-    notes.push(`This project's canonical documents total ${f.totalBytes} bytes, over its ${f.budgetBytes}-byte budget.`);
+    notes.push(`This project's foundations total ${f.totalBytes} bytes, over its ${f.budgetBytes}-byte budget.`);
   }
   if (Number.isInteger(f.staleCount) && f.staleCount > 0) {
     notes.push(`${f.staleCount} foundation(s) are STALE against the repository they are mirrored from — verify before relying on them.`);
   }
   if (Number.isInteger(f.unreachableCount) && f.unreachableCount > 0) {
-    notes.push(`${f.unreachableCount} canonical document(s) could not be checked against their repository from this computer.`);
+    notes.push(`${f.unreachableCount} foundation(s) could not be checked against their repository from this computer.`);
   }
   const jTotal = ctx.journal && Number.isInteger(ctx.journal.total) ? ctx.journal.total : null;
   const jReturned = ctx.journal && Number.isInteger(ctx.journal.returned) ? ctx.journal.returned : 0;
   if (jReturned > journalEntries.length) {
-    notes.push(`Journal: ${journalEntries.length} of ${jTotal === null ? `${jReturned}+` : jTotal} recorded saves are shown — the rest were not selected for this question.`);
+    notes.push(`Save history: ${journalEntries.length} of ${jTotal === null ? `${jReturned}+` : jTotal} recorded saves are shown — the rest were not selected for this question.`);
   }
   if (ctx.current && ctx.current.truncated === true) notes.push('The handoff was cut at the store\'s size cap.');
-  if (ctx.brief && ctx.brief.truncated === true) notes.push('The standing brief was cut at the store\'s size cap.');
+  if (ctx.brief && ctx.brief.truncated === true) notes.push('The brief was cut at the store\'s size cap.');
   if (typeof ctx.message === 'string' && ctx.message) notes.push(ctx.message);
   return notes;
 }
@@ -1510,7 +1510,7 @@ export function renderProjectContextBlock(input) {
   ];
 
   if (briefPresent) {
-    parts.push('', '[Standing brief — the project owner\'s own document]');
+    parts.push('', '[Brief — the project owner\'s own document]');
     // authority_note BEFORE the body, exactly as the MCP spreads it first.
     if (authority) parts.push(briefAuthorityNote(authority));
     parts.push(ctx.brief.text || '');
@@ -1523,7 +1523,7 @@ export function renderProjectContextBlock(input) {
   }
 
   if (journalEntries.length) {
-    parts.push('', `[Work journal — ${journalEntries.length} recorded save(s), newest first]`);
+    parts.push('', `[Save history — ${journalEntries.length} recorded save(s), newest first]`);
     for (const e of journalEntries) {
       parts.push(`- ${e.at || 'time unknown'} · ${e.headline || '(no headline)'}`
         + (e.harness ? ` · ${e.harness}` : ''));
@@ -1531,7 +1531,7 @@ export function renderProjectContextBlock(input) {
   }
 
   if (docs.length) {
-    parts.push('', '[Canonical documents — the project\'s own architecture, decisions, conventions]');
+    parts.push('', '[Foundations — the project\'s own architecture, decisions, conventions]');
     for (const d of docs) {
       parts.push(`--- DOCUMENT: ${d.slug}${d.role ? ` (${d.role})` : ''}${d.skeleton ? ' [UNFILLED SKELETON — questions, not facts]' : ''} ---`);
       parts.push(d.text || '');

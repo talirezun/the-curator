@@ -3063,7 +3063,7 @@ router.post('/:domain/:project/foundations/init', async (req, res) => {
         error: `This route accepts ${[...INIT_BODY_FIELDS].join(', ')}. It was also sent: ${extra.slice(0, 10).join(', ')}.`
           + (extra.includes('token')
             ? ' A GitHub token is NEVER sent here: `tokenSource` names which file on this computer to read it from '
-              + '(`config` = the read-only token in Settings, `sync` = Personal Sync’s own).'
+              + '(`config` = the read-only token in Settings, `sync` = Backup’s own).'
             : ''),
       });
     }
@@ -3302,14 +3302,14 @@ router.post('/:domain/:project/foundations/add-remote', async (req, res) => {
         error: `This route accepts ${[...ADD_REMOTE_BODY_FIELDS].join(', ')}. It was also sent: ${extra.slice(0, 10).join(', ')}.`
           + (extra.includes('token')
             ? ' A GitHub token is NEVER sent here: `tokenSource` names which file on this computer to read it from '
-              + '(`config` = the read-only token in Settings, `sync` = Personal Sync’s own).'
+              + '(`config` = the read-only token in Settings, `sync` = Backup’s own).'
             : ''),
       });
     }
     if (body.tokenSource !== undefined && body.tokenSource !== 'config' && body.tokenSource !== 'sync') {
       return res.status(400).json({
         ok: false, reason: 'invalid_token_source',
-        error: '`tokenSource` is "config" (the read-only GitHub token in Settings) or "sync" (Personal Sync’s '
+        error: '`tokenSource` is "config" (the read-only GitHub token in Settings) or "sync" (Backup’s '
           + 'own token). Omit it to use the one this repository already records. Nothing was added.',
       });
     }
@@ -3495,7 +3495,7 @@ router.post('/:domain/:project/foundations/refresh', async (req, res) => {
         error: `This route accepts ${[...REFRESH_BODY_FIELDS].join(', ')}. It was also sent: ${extra.slice(0, 10).join(', ')}.`
           + (extra.includes('token')
             ? ' A GitHub token is NEVER sent here: `tokenSource` names which file on this computer to read it from '
-              + '(`config` = the read-only token in Settings, `sync` = Personal Sync’s own).'
+              + '(`config` = the read-only token in Settings, `sync` = Backup’s own).'
             : ''),
       });
     }
@@ -3555,7 +3555,7 @@ router.post('/:domain/:project/foundations/refresh', async (req, res) => {
     if (body.tokenSource !== undefined && body.tokenSource !== 'config' && body.tokenSource !== 'sync') {
       return res.status(400).json({
         ok: false, reason: 'invalid_token_source',
-        error: '`tokenSource` is "config" (the read-only GitHub token in Settings) or "sync" (Personal Sync’s '
+        error: '`tokenSource` is "config" (the read-only GitHub token in Settings) or "sync" (Backup’s '
           + 'own token). Omit it to use the one each source already records. Nothing was refreshed.',
       });
     }
@@ -3743,7 +3743,7 @@ router.post('/:domain/:project/foundations/source', async (req, res) => {
         error: `This route accepts ${[...SOURCE_BODY_FIELDS].join(', ')}. It was also sent: ${extra.slice(0, 10).join(', ')}.`
           + (extra.includes('token')
             ? ' A GitHub token is NEVER sent here: `tokenSource` names which file on this computer to read it from '
-              + '(`config` = the read-only token in Settings, `sync` = Personal Sync’s own).'
+              + '(`config` = the read-only token in Settings, `sync` = Backup’s own).'
             : ''),
       });
     }

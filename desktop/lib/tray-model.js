@@ -2220,7 +2220,7 @@ export function buildTrayModel(summary, opts = {}) {
 
   const toolTipOf = (r) => [
     (r.projectFull || r.project) + ' · ' + r.scope,
-    r.machine ? 'machine: ' + r.machine : null,
+    r.machine ? 'computer: ' + r.machine : null,
     r.isThisHost && !r.isThisMachine && r.machine ? 'other install on ' + host + ': ' + r.machine : null,
     r.harness ? 'harness: ' + r.harness
       + (r.harnessRaw && r.harnessRaw !== r.harness ? ' (recorded as “' + r.harnessRaw + '”)' : '')

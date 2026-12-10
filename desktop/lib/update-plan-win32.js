@@ -754,7 +754,7 @@ export function buildWin32InstallScript(opts = {}) {
     '  try { @(Get-CimInstance -ClassName Win32_Process | Where-Object { $_.ExecutablePath -and [string]::Equals($_.ExecutablePath, $Exe, [StringComparison]::OrdinalIgnoreCase) }) } catch { @() }',
     '}',
     '',
-    '# The app itself: not an Electron helper (--type=) and not an MCP bridge.',
+    '# The app itself: not an Electron helper (--type=) and not an MCP server.',
     'function Test-AppRunning {',
     "  foreach ($p in (Get-ExeProcesses)) { $c = [string]$p.CommandLine; if ($c -notmatch '--type=' -and $c -notmatch 'mcp[\\\\/]server\\.js') { return $true } }",
     '  return $false',

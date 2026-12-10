@@ -490,11 +490,11 @@ function renderDoctor(r) {
   }
   L.push('');
   L.push('STORE');
-  L.push(`  domains folder: ${r.domains.path || `(unresolved: ${r.domains.error})`}`);
+  L.push(`  knowledge folder: ${r.domains.path || `(unresolved: ${r.domains.error})`}`);
   if (r.domains.path) L.push(`    exists: ${yn(r.domains.exists)} · writable: ${yn(r.domains.writable)}${r.domains.source ? ` · from ${r.domains.source}` : ''}`);
   L.push(`  usage log: ${r.usageLog.path || `(unresolved: ${r.usageLog.error})`}${r.usageLog.path ? ` · present: ${yn(r.usageLog.present)}` : ''}`);
   for (const c of (r.usageLog.candidates || []).slice(1)) {
-    L.push(`  also on this machine: ${c.path} · present: ${yn(c.present)}`);
+    L.push(`  also on this computer: ${c.path} · present: ${yn(c.present)}`);
   }
   if (r.usageLog.split) {
     L.push('    ^ TWO installs of The Curator write two logs on this computer. Every reader here '

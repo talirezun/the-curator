@@ -4,7 +4,7 @@ import { isValidDomain } from '../util.js';
 export const getGraphOverviewDefinition = {
   name: 'get_graph_overview',
   description:
-    'Orientation snapshot of a domain\'s knowledge graph. By default returns a compact ' +
+    'Orientation snapshot of a domain\'s pages and links. By default returns a compact ' +
     'summary (stats, top hubs, how many pages nothing links to, top tags) that scales to wikis with thousands ' +
     'of pages. Use include_nodes to enumerate pages (size-guarded), include_edges for the ' +
     'full edge list, and min_connections to focus on well-connected nodes. For a single ' +

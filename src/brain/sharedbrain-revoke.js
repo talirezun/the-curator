@@ -605,7 +605,7 @@ export async function revokeContributor(connection, opts = {}) {
   let synthesisResult = null;
   try {
     synthesisResult = await runLocalSynthesis(connection, {
-      onProgress: (stage, message, meta) => onProgress('progress', `synthesis: ${message}`, meta),
+      onProgress: (stage, message, meta) => onProgress('progress', `combine: ${message}`, meta),
       llmFn: opts.llmFn,
       patchFn: opts.patchFn,
       allowDuringRevocation: true, // our own marker is active — see Step 0

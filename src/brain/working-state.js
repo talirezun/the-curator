@@ -1526,7 +1526,7 @@ export const STATE_SECTIONS = [
 ];
 
 export const BRIEF_SECTIONS = [
-  { key: 'brief',        heading: 'Standing brief',                      kind: 'prose' },
+  { key: 'brief',        heading: 'Brief',                      kind: 'prose' },
   { key: 'decisions',    heading: 'Firm decisions — do not re-litigate', kind: 'list'  },
   { key: 'workingModel', heading: 'Working model',                       kind: 'prose' },
   { key: 'pointers',     heading: 'Pointers to depth',                   kind: 'list'  },
@@ -2923,7 +2923,7 @@ export function briefTemplate(project) {
   return [
     `# ${project}`,
     '',
-    '## Standing brief',
+    '## Brief',
     '',
     '_What is this project, and what does "done" look like? Replace this line._',
     '',
@@ -2933,7 +2933,7 @@ export function briefTemplate(project) {
     '',
     '## Read before you…',
     '',
-    '_Which canonical document to open for which kind of work. The foundations flagged',
+    '_Which foundation to open for which kind of work. The foundations flagged',
     '"read first" arrive with every session; name the rest here and an agent opens them by name._',
     '',
     '- _…change how anything is built: `architecture.md`_',
@@ -3941,7 +3941,7 @@ export function scopeChoiceSentence(result) {
  * nothing the CALLER sent was lost, so `save_kind` must not read "trimmed".
  */
 function otherToolNote(ow) {
-  const who = String(ow.harnessLabel || ow.harness || 'another tool').slice(0, 40);
+  const who = String(ow.harnessLabel || ow.harness || 'another agent harness').slice(0, 40);
   const kept = ow.previousPath ? '; its text was kept as previous.md.' : '; the Save history keeps only its headline.';
   const head = `handoff: this save replaced the handoff ${who} wrote here${ow.writtenAt ? ` at ${ow.writtenAt}` : ''}`;
   const hl = ow.headline ? String(ow.headline) : '';
@@ -3963,7 +3963,7 @@ function otherToolNote(ow) {
  */
 export function otherToolReplaceSentence(ow, scope) {
   if (!ow || typeof ow !== 'object') return '';
-  const who = ow.harnessLabel || ow.harness || 'another tool';
+  const who = ow.harnessLabel || ow.harness || 'another agent harness';
   const when = ow.writtenAt ? ` written ${ow.writtenAt}` : '';
   const hl = ow.headline ? ` ("${String(ow.headline).slice(0, 200)}")` : '';
   const kept = ow.previousPath
@@ -4042,13 +4042,13 @@ export async function saveProjectBriefSections(project, input = {}) {
   if (!any) {
     return {
       ok: false, reason: 'empty-brief',
-      message: 'The project brief would be empty. Supply at least one of: ' +
+      message: 'The brief would be empty. Supply at least one of: ' +
                BRIEF_SECTIONS.map(s => s.key).join(', ') + '.',
     };
   }
 
   const { doc, omitted } = renderWithinBudget(
-    `Project brief — ${check.project}`, null, `Updated: ${savedAt}`, BRIEF_SECTIONS, data, MAX_BRIEF_BYTES,
+    `Brief — ${check.project}`, null, `Updated: ${savedAt}`, BRIEF_SECTIONS, data, MAX_BRIEF_BYTES,
   );
   for (const [k, n] of Object.entries(omitted)) notes.push(`${k}: ${n} item(s) omitted over the brief size budget`);
 
@@ -5043,7 +5043,7 @@ export async function readWorkingState(project, opts = {}) {
         ? `No scope has been saved in "${inner}" yet, so there is no latest one to open.`
           + (out.brief.present ? ' The brief IS present.' : '')
         : out.brief.present
-          ? 'No session state saved for this project yet — only the project brief.'
+          ? 'No session state saved for this project yet — only the brief.'
           : 'No working state saved for this project yet.';
     }
     return out;
@@ -5224,7 +5224,7 @@ export async function readWorkingState(project, opts = {}) {
       total: tail.truncated ? null : entries.length,
       totalUnknown: tail.truncated,
       totalUnknownReason: tail.truncated
-        ? `journal is ${tail.bytes} bytes — only the most recent ${MAX_JOURNAL_TAIL_BYTES} were read`
+        ? `save history is ${tail.bytes} bytes — only the most recent ${MAX_JOURNAL_TAIL_BYTES} were read`
         : null,
     };
   }
@@ -7133,7 +7133,7 @@ export async function readFoundation(domain, project, slug, opts = {}) {
     return {
       ok: false, reason: 'not-found', orphan,
       message: orphan
-        ? `"${s}" is on disk but not in the manifest — an orphan this store will not vouch for. Re-save it to list it.`
+        ? `"${s}" is on disk but not in the manifest — a file this store will not vouch for. Re-save it to list it.`
         : `No foundation document "${s}" in project "${view.inner}".`,
     };
   }
@@ -7195,7 +7195,7 @@ export async function saveFoundation(domain, project, input = {}) {
     return {
       ok: false, reason: 'too-large',
       message: `The document is ${buf.length} bytes, over the ${MAX_FOUNDATION_BYTES}-byte (${Math.round(MAX_FOUNDATION_BYTES / 1024)} KB) per-document cap. `
-        + 'A canonical document is stored verbatim and cannot be trimmed honestly — split it, or store the part that matters.',
+        + 'A foundation is stored verbatim and cannot be trimmed honestly — split it, or store the part that matters.',
       bytes: buf.length, cap: MAX_FOUNDATION_BYTES,
     };
   }

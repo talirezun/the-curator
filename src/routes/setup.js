@@ -302,7 +302,7 @@ router.get('/machine', async (_req, res) => {
       addable: addableFor(shown.map((r) => r.id)),
     }));
   } catch (err) {
-    console.error('Setup machine check error:', err);
+    console.error('Setup computer check error:', err);
     res.status(500).json({ ok: false, error: err.message });
   }
 });

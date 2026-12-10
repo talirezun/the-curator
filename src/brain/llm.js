@@ -910,7 +910,7 @@ const MODEL_PRICES_USD_PER_MTOK = {
   // ⚠ Neither carries `pricing.overrides`, i.e. neither is tiered — verified on
   // the live payload the same day. That is a precondition of build-lane
   // admission, not a nicety: a tiered rate would under-state the bill on
-  // exactly the large ingests this lane produces.
+  // exactly the large runs this lane produces.
   //
   // minimax/minimax-m3:free is DELIBERATELY ABSENT. It is free, it lives in
   // FREE_MODELS, and `getModelPrice()` must keep returning null for it — an
@@ -1331,7 +1331,7 @@ function registerDynamicPrice(modelId, price) {
  * WHY THIS IS WORSE THAN THE PROMOTIONAL-PRICE TRAP IT RESEMBLES. A promotion
  * expires on a DATE, which is knowable in advance and resolvable by clock (see
  * PROMOTIONAL_PRICES). A tier fires on the SIZE OF THE REQUEST — and the
- * requests that cross it are exactly this app's large ingests, the ones where a
+ * requests that cross it are exactly this app's large runs, the ones where a
  * user is spending most. A flat entry would quote half the real rate on the
  * calls that cost the most, on a spend surface, and no ordering assertion would
  * notice: the array order survives a doubling, this project's named "green over
@@ -2241,7 +2241,7 @@ function defineOfferableModel(provider, spec, opts = {}) {
   // the hand-typed static table, where TIERED_PRICE_MODELS is the producer —
   // the same kind of hand-curated list as DOMINATED_MODELS.
   need(!opts.dynamic || spec.suitability === 'chat-only',
-    'was admitted at RUNTIME from a provider catalogue and declared a BUILD-lane suitability. Only a HAND-MEASURED entry in the static table may serve ingest, Wiki health or Save to wiki; a fetched entry may only be `suitability: "chat-only"`');
+    'was admitted at RUNTIME from a provider catalogue and declared a BUILD-lane suitability. Only a HAND-MEASURED entry in the static table may serve adding sources, Wiki health or Save to wiki; a fetched entry may only be `suitability: "chat-only"`');
 
   // ── LANE-SCOPED REQUIREMENTS ──────────────────────────────────────────────
   // `jsonRaw` records whether a raw JSON.parse of the INGEST OUTLINE succeeds
@@ -2290,7 +2290,7 @@ function defineOfferableModel(provider, spec, opts = {}) {
       && schedule.above && Number.isFinite(schedule.above.input) && Number.isFinite(schedule.above.output)
       && schedule.above.input >= base.input && schedule.above.output >= base.output;
     need(!buildLane || fullSchedule,
-      'has tiered (long-context) pricing but no FULL tier schedule in TIERED_PRICES (threshold + upper-tier rates, hand-typed). Without one the tier-aware money path cannot price it per call, so a flat price would UNDER-STATE the bill on exactly the large ingests the build lane produces. Such a model may only be admitted as `suitability: "chat-only"`');
+      'has tiered (long-context) pricing but no FULL tier schedule in TIERED_PRICES (threshold + upper-tier rates, hand-typed). Without one the tier-aware money path cannot price it per call, so a flat price would UNDER-STATE the bill on exactly the large runs the build lane produces. Such a model may only be admitted as `suitability: "chat-only"`');
     need(!Number.isFinite(spec.priceTierThresholdTokens) || !schedule
       || spec.priceTierThresholdTokens === schedule.thresholdTokens,
       '`priceTierThresholdTokens` disagrees with its TIERED_PRICES schedule — derive it from the table, never re-type it');

@@ -275,7 +275,7 @@ export async function sourceForSummary(domain, summaryPath) {
       page: page.path,
       message:
         `"${page.path}" is a ${page.type} page. Only summary pages record the single ` +
-        `original document they were built from; entities and concepts are synthesised ` +
+        `original document they were built from; entities and concepts are built ` +
         `from many sources.`,
     };
   }
@@ -327,7 +327,7 @@ export async function sourceForSummary(domain, summaryPath) {
       message: resolved.reason === 'missing'
         ? (record
             ? `"${declared}" was added on ${record.ingestedAt} (${record.bytes} bytes) but is ` +
-              `not on this computer. Raw source files are deliberately not synced — they stay on ` +
+              `not on this computer. Original files are deliberately not backed up — they stay on ` +
               `the computer that added them.`
             : `"${declared}" is not in this domain's raw folder. It may have been deleted, or ` +
               `added on another computer (original files are not backed up).`)

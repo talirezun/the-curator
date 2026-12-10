@@ -452,7 +452,7 @@ function noOpReport(type, reason, domainName, missing) {
     case 'self-link':
       return `REFUSED — nothing was written. orphanSlug and targetSlug are the same page; a page cannot rescue itself. Pick a different existing page to link FROM.`;
     case 'link-already-present':
-      return `No changes applied — the target page already links to that orphan, so this issue really was already resolved. Re-run scan_wiki_health to confirm it has cleared.`;
+      return `No changes applied — the target page already links to that page, so this issue really was already resolved. Re-run scan_wiki_health to confirm it has cleared.`;
     case 'already-tidy':
       return `No changes applied — that summary's link lists are already tidy, so this issue really was already resolved. Re-run scan_wiki_health to confirm it has cleared.`;
     case 'summary-invalid':

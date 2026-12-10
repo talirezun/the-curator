@@ -278,7 +278,7 @@ export const EXERCISE_PLAN = [
     args: (c) => ({
       domain: c.domain, project: c.domain,
       slug: 'architecture.md', role: 'architecture', title: 'Self-test architecture',
-      text: '# Self-test architecture\n\nOne canonical document, written by the self-test run.\n',
+      text: '# Self-test architecture\n\nOne foundation, written by the self-test run.\n',
       // TRUE, and only in this run: the user pressed "Test all N tools", which
       // IS an explicit instruction to write this document. Every other caller
       // of this tool has to be instructed by a person too.

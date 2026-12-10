@@ -350,7 +350,7 @@ const SYSTEM_PROMPT = [
   'You help the owner of a software or writing project decide which of the project\'s foundations an AI agent should be handed at the START of every work session.',
   '',
   'Each document gets exactly one start state:',
-  '- "read-first": its full text is handed to every session. Only small, foundational documents that almost every task needs (conventions, settled decisions, core architecture). The read-first set must fit the reading budget in bytes.',
+  '- "read-first": its full text is handed to every session. Only small foundations that almost every task needs (conventions, settled decisions, core architecture). The read-first set must fit the reading budget in bytes.',
   '- "on-request": listed at the start; the agent opens it by name when a task needs it. The right state for most documents.',
   '- "not-at-start": kept, but not even listed at the start. For large reference material or stale plans an agent should not stumble into.',
   '',
