@@ -224,7 +224,7 @@ Ask is a separate lane, chosen per message in the composer, and is unaffected by
 
 ## How is Claude Haiku 5.5 priced, and which Anthropic models are offered?
 
-Claude Haiku 5.5, added on 8 October 2026, costs $0.10 in and $0.50 out per million tokens, a tenth of Haiku 4.5, on any call whose prompt is up to 100,000 tokens; a call over that pays five times as much on every token. A conversation question stays far below the line; the first call of an add into a large wiki does not. The Curator records which calls crossed and charges each at its own rate, and cost estimates and the budget cap assume the higher rate for any call that could cross. It can build the wiki: on a 3,300-page wiki it cost under half of Haiku 4.5 per add. The Anthropic default stays Haiku 4.5. The app offers the current Anthropic generation and the one before it: Haiku 5.5 and 4.5, Sonnet 5.5 and 5, Opus 5.5 and 5. Older ones were retired; a saved pick of one moves forward to the same family's newest model, and a note says so once.
+Claude Haiku 5.5, added on 8 October 2026, costs $0.10 in and $0.50 out per million tokens, a tenth of Haiku 4.5, on any call whose prompt is up to 100,000 tokens; a call over that pays five times as much on every token. A conversation question stays far below the line; the first call of adding a source into a large wiki does not. The Curator records which calls crossed and charges each at its own rate, and cost estimates and the budget cap assume the higher rate for any call that could cross. It can build the wiki: on a 3,300-page wiki it cost under half of Haiku 4.5 per add. The Anthropic default stays Haiku 4.5. The app offers the current Anthropic generation and the one before it: Haiku 5.5 and 4.5, Sonnet 5.5 and 5, Opus 5.5 and 5. Older ones were retired; a saved pick of one moves forward to the same family's newest model, and a note says so once.
 
 ## How do I start and quit the app?
 
@@ -235,9 +235,9 @@ Claude Haiku 5.5, added on 8 October 2026, costs $0.10 in and $0.50 out per mill
 | Close the window, red button or Command-W | The window hides. The app keeps running and anything in flight keeps going. |
 | Click the Dock icon again | The same window comes back. Nothing restarts. |
 | Open The Curator a second time | It refuses with "The Curator is already running" and brings the existing window forward. |
-| Quit, Command-Q or Dock icon → **Quit** | If an add, compile or update is in flight, a dialog headed **"Quit now?"** offers **Keep working** and **Quit anyway**, naming what is running. **Keep working** is the default. |
+| Quit, Command-Q or Dock icon → **Quit** | If adding a source, compile or update is in flight, a dialog headed **"Quit now?"** offers **Keep working** and **Quit anyway**, naming what is running. **Keep working** is the default. |
 
-**The Windows app.** Open it from the Start menu or the Desktop; it opens in its own window and only one copy runs at a time. With the tray icon off (the default), closing the window quits the app, and it asks first if an add or another write is running (the window stays open while it asks, and **Keep working** keeps it). With the tray icon on, closing the window hides it to the tray; quit with **Quit The Curator** in the tray popover or menu, or **File → Exit**. Its menus are File, Edit, View, Window and Help; **Help** holds **Check for Updates…** and **About The Curator**.
+**The Windows app.** Open it from the Start menu or the Desktop; it opens in its own window and only one copy runs at a time. With the tray icon off (the default), closing the window quits the app, and it asks first if adding a source or another write is running (the window stays open while it asks, and **Keep working** keeps it). With the tray icon on, closing the window hides it to the tray; quit with **Quit The Curator** in the tray popover or menu, or **File → Exit**. Its menus are File, Edit, View, Window and Help; **Help** holds **Check for Updates…** and **About The Curator**.
 
 **The browser install.** Click **The Curator** in your Dock, or run `node src/server.js`, then open http://localhost:3333.
 
@@ -337,7 +337,7 @@ Click **Your brain** (was Domains) in the rail. The panel beside the rail lists 
 | **Rename** | Changes the display name immediately. Wiki pages, conversations and Obsidian links are preserved. A read-only Shared Brain cannot be renamed — its name comes from the Shared Brain it read-only copies, and there is no rename control on the Shared Brain page either. |
 | **Delete** | The confirmation names the folder and counts what goes with it: pages, the Memory of its projects, saved conversations and sources. You type the domain's folder name to confirm; the **Delete domain** button stays disabled until it matches exactly. Since v3.73.0 the domain is moved to The Curator's trash (`.curator-trash/domains/` in the Curator data folder), not erased: to restore it, open **Settings → Trash** and press **Restore** (v3.76.0) — it never overwrites; if the name is taken it offers `<name>-restored` — or move the folder back by hand. **Delete forever** there erases one item for good after you type its name. The trash never backs up; a restored folder does, on the next Backup. Nothing empties the trash automatically. With back up configured, the deletion still reaches GitHub and your other computers on the next Backup. |
 
-If one of these is refused because something else is writing to that domain — an add, a backup, an MCP write — you get a clearly marked "Not done — the server refused this." message rather than a silent failure. Wait and try again. Changes appear in the app and in Obsidian instantly, with no restart. If back up is configured, run **Back up now** soon after a rename or delete.
+If one of these is refused because something else is writing to that domain — adding a source, a backup, an MCP write — you get a clearly marked "Not done — the server refused this." message rather than a silent failure. Wait and try again. Changes appear in the app and in Obsidian instantly, with no restart. If back up is configured, run **Back up now** soon after a rename or delete.
 
 ## How do I point The Curator at wiki files I already have?
 
@@ -507,7 +507,7 @@ The AI decides the page list, and it can still leave something out or file it in
 3. **Health** on the domain's page: broken links to the missing name mean pages mention it and nothing was written for it.
 4. **Fix it**: re-add the source, which is always safe, or ask your agent through the MCP to create the page.
 
-Asking Ask why does not help. Ask reads the wiki's pages and the domain's schema, but it cannot see how an add ran or the app's own instructions, and since v3.81.0 it is told to say so and point you to the report and Health.
+Asking Ask why does not help. Ask reads the wiki's pages and the domain's schema, but it cannot see how adding a source ran or the app's own instructions, and since v3.81.0 it is told to say so and point you to the report and Health.
 
 ## How do I open and read a wiki page?
 
@@ -632,7 +632,7 @@ To colour the graph, once and for all time:
 
 Every future add colours new pages automatically. In the same gear panel, setting **Node size** to **Linked mentions** makes your most-connected pages visually larger.
 
-If new pages do not appear after an add, press Command-R or Control-R in Obsidian to force a refresh, or close and reopen the vault — Obsidian does not always notice new files.
+If new pages do not appear after adding a source, press Command-R or Control-R in Obsidian to force a refresh, or close and reopen the vault — Obsidian does not always notice new files.
 
 ## What does Health check and fix?
 
@@ -668,7 +668,7 @@ The scan asks how two pages relate; only "the same subject" counts. On 100 real 
 
 It does not catch everything: two pages are compared only if their names share a word, look alike, are spelling variants, or one is the other's initials (`car` and `automobile` never are).
 
-After an add, the result may say "6 of 19 new pages have names close to other pages. Compare them under Health." That means only that the names look alike, and nothing has been read or charged. Add does not fold a new page onto an old one unless the names are spelling variants. The next comparison in that domain starts with the pairs touching those new pages, ahead of older pairs. The order is kept on that computer only.
+After adding a source, the result may say "6 of 19 new pages have names close to other pages. Compare them under Health." That means only that the names look alike, and nothing has been read or charged. Add does not fold a new page onto an old one unless the names are spelling variants. The next comparison in that domain starts with the pairs touching those new pages, ahead of older pairs. The order is kept on that computer only.
 
 What it finds waits under Possible duplicates: press **Review**. The card becomes the review desk: one pair at a time, both pages side by side, with the app's own fact about the names (Spelling variant, Version numbers differ or Different names) and the AI's reason quoted as the AI's. The old confidence badge is gone from the screen. Nothing moves from pair to pair; a long page scrolls inside its pane. The buttons: **Merge into `<page>`**, which names the page that stays and deletes the other, and opens only after half of each page, this way round, has been on screen for half a second (two seconds by touch), with a line saying why while it is shut; **Keep both**, which keeps the pair apart for good, with Undo; **Next** and **Previous**, which record nothing; **Keep this one instead**, which swaps which page stays and so whose title and opening stay at the top; **Read full page**, which opens the reader; **All N pairs**, a summary and then a list; and **Done**, back to the lanes. There is no keyboard shortcut for either choice, on purpose. If a page changes while you read it, the merge is refused, nothing is written, and the desk shows the new text and says so.
 
@@ -702,7 +702,7 @@ Daily, the golden rule is to click **Back up now** at the start and end of each 
 
 Since version 4.2.1 Backup asks before it deletes a lot: if a push or pull would delete more than 5 files, a whole domain, or at least 3 files that are over 10% of what Backup tracks, it stops and nothing changes. The Backup page asks "This back up would delete 41 pages from your GitHub backup" with **Cancel** (changes nothing), **Show the pages** and **Delete them**. One or two deleted pages never ask. If the person did not delete those pages on purpose, tell them to press Cancel and check that the knowledge folder is the right one and fully present (a drive plugged in, a cloud folder finished downloading). If the question is about pages on this computer that another computer removed from GitHub, and they want them kept: Cancel, then **Disconnect…** in the "···" menu beside Back up now, connect to the same repository again with **Merge — keep both**, then press **Back up now**, which puts them back on GitHub. The question stays until it is answered, even if the person leaves the Backup page and comes back.
 
-If Back up now is greyed out, something else is writing to your wiki — an add, a health fix, a Shared Brain push — and the page says *Waiting on another write* and names it. This is deliberate: a backup mid-write would commit a half-written wiki.
+If Back up now is greyed out, something else is writing to your wiki — adding a source, a health fix, a Shared Brain push — and the page says *Waiting on another write* and names it. This is deliberate: a backup mid-write would commit a half-written wiki.
 
 ## What does the Backup page show?
 
@@ -1134,7 +1134,7 @@ Three different causes that look the same. You are running an older Mac app buil
 
 ## Why does an add spin for a long time and then fail?
 
-Check your internet connection, since the app needs to reach the provider's API. Check that your key is still valid in the provider's console. Try a smaller file first to confirm the setup works. A missing `wiki/log.md` or `wiki/index.md` no longer fails an add: it is created. If the adding is refused at once with "Nothing was sent to the AI and nothing was charged", it found something it could not write to before spending anything (a file where a page folder should be, `log.md` or `index.md` as a folder or a symbolic link, a read-only folder); the message names the path. Fix that and add again.
+Check your internet connection, since the app needs to reach the provider's API. Check that your key is still valid in the provider's console. Try a smaller file first to confirm the setup works. A missing `wiki/log.md` or `wiki/index.md` no longer fails adding a source: it is created. If the adding is refused at once with "Nothing was sent to the AI and nothing was charged", it found something it could not write to before spending anything (a file where a page folder should be, `log.md` or `index.md` as a folder or a symbolic link, a read-only folder); the message names the path. Fix that and add again.
 
 ## Why do I get 429 or "Rate limit exceeded" during add?
 

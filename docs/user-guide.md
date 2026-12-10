@@ -480,7 +480,7 @@ When it finishes, the **Setup** panel appears in the browser. From here, follow 
 |---|---|
 | Double-click **The Curator** | The app starts (no console window appears) and your browser opens. Allow up to about 45 seconds the first time after a reboot |
 | Close the browser tab | The app **keeps running** in the background at near-zero CPU. Double-click **The Curator** to open it again |
-| Double-click **Stop The Curator** | The app stops. Do this when you want it fully off — and **not in the middle of an add**, because stopping loses the rest of a document you have already paid to have read |
+| Double-click **Stop The Curator** | The app stops. Do this when you want it fully off — and **not in the middle of adding a source**, because stopping loses the rest of a document you have already paid to have read |
 | Restart your PC | The app is stopped. Double-click **The Curator** to start it again |
 
 There is no Stop button inside the app itself, on any platform. On Windows, **Stop The Curator** is what quitting is on a Mac.
@@ -829,7 +829,7 @@ window. **No browser tab opens**, and you do not need one — the interface is t
 | Quit (`⌘Q`, or Dock icon → **Quit**) | The app **checks whether anything is writing to your wiki first** — see below. |
 | Reboot your computer | The app is gone; open it again from the Dock or Applications. |
 
-**Quitting asks first when it matters.** If an add, a compile or an update is in
+**Quitting asks first when it matters.** If adding a source, a compile or an update is in
 flight, the app does not just exit. You get a dialog headed **"Quit now?"** with two
 buttons — **Keep working** and **Quit anyway** — and a line naming what is running, for
 example *"A write to your wiki is in progress. Quitting now can lose work you have paid
@@ -988,7 +988,7 @@ is macOS's own submenu arrow.*
 | ⑦ | The three ways back into the app | Always present, in every state, whatever the data above them does. That is what makes the icon safe to switch on |
 | ⑧ | *"Updated HH:MM"* — an **absolute** time | The rows' ages are relative; this one is not, deliberately. They answer different questions — *how old is this event* versus *how old is this reading*. A click opens the menu on the snapshot the last read produced and refreshes afterwards — so the menu is not "fresh on click", and this stamp is what tells you how close the snapshot is |
 
-**Quit is always last, and it is the system's own Quit.** It is not a shortcut that skips anything: quitting from the menu bar runs the same check as ⌘Q, so if an add or a compile is in flight you still get the *"Quit now?"* dialog described in [§6](#6-starting-and-quitting). That matters more here, not less — an app that keeps running with no window on screen is more likely to be alive while something is being written.
+**Quit is always last, and it is the system's own Quit.** It is not a shortcut that skips anything: quitting from the menu bar runs the same check as ⌘Q, so if adding a source or a compile is in flight you still get the *"Quit now?"* dialog described in [§6](#6-starting-and-quitting). That matters more here, not less — an app that keeps running with no window on screen is more likely to be alive while something is being written.
 
 > **Removed from the menu, kept in the app.** Four things that used to sit on the face of the menu
 > are gone from it as of v3.74.0 — the maintainer's own decision, made because the first Active row
@@ -3232,7 +3232,7 @@ optional, because the context layer and the MCP server do not need one.
   Shared Brain copy that is behind is a state, never a need.
 - **"Not checked" goes away on its own.** While the app is idle, The Curator runs the free,
   local Health scan in the background for a domain that has none (or an old one), one domain at a
-  time, never during an add, a backup or an AI comparison of pages, and never with an AI call. The domain being read says
+  time, never during adding a source, a backup or an AI comparison of pages, and never with an AI call. The domain being read says
   *checking…*; when it lands, its card shows the result. It writes only the kept summary on this
   computer — never your wiki.
 - **When nothing needs you**, Home says *✓ Nothing needs you right now* only if every source was
@@ -3605,7 +3605,7 @@ If the figures matter, add that source with the stronger model (see [§16b](#16b
 > from the app and takes whatever you had in progress with it. A page-level drop that forwards
 > into the section is designed and deferred to v3.65.0.
 
-> **While something is being dragged, or an add or batch is running, the domain page stops
+> **While something is being dragged, or adding a source or batch is running, the domain page stops
 > refreshing itself underneath the panel** and updates in place instead. That is not a nicety: a
 > re-render under a live drag replaces the very element you are dropping onto, and the drop goes
 > nowhere. It happened once, in this code, in v3.46.0.
@@ -3697,7 +3697,7 @@ Three things are worth knowing about that reading:
   rather than in a tooltip, which a keyboard or touch user could never reach.
 
 > **Compile counts as a write.** Compiling a conversation thread to your wiki writes to
-> the same log as an add, which is why the verb is read from the log rather
+> the same log as adding a source, which is why the verb is read from the log rather
 > than assumed. A domain you only ever compile into reads **Compiled · …**, and
 > always did the work — it just used to be labelled "last add".
 
@@ -3769,7 +3769,7 @@ If the **app itself** restarts mid-batch (a crash, or an update), the batch is d
 
 ### Understanding the progress bar (v3.0.17)
 
-While an add runs, the progress bar shows the current step (e.g. *"Phase 1: planning wiki structure…"*) with a percentage next to it. On a large document, that percentage can sit at the same number for a minute or more. **This is normal — it does not mean the adding is stuck.**
+While adding a source runs, the progress bar shows the current step (e.g. *"Phase 1: planning wiki structure…"*) with a percentage next to it. On a large document, that percentage can sit at the same number for a minute or more. **This is normal — it does not mean the adding is stuck.**
 
 Here's why: several steps are a single request to the AI, and there's no way to show "70% done" partway through one AI response — it's either still working or it's finished. Planning the structure for a long document (Phase 1) is exactly this kind of step, and it's the one most likely to look frozen even though nothing is wrong.
 
@@ -3827,7 +3827,7 @@ In practice, The Curator's add-a-source pipeline currently caps the **input** at
 
 ### Understanding the adding report (what those "warnings" really mean)
 
-When an add finishes, you may see a coloured banner at the top of the result panel that says something like *"Add finished — 12 notes"*. Despite the older "warning" label, **most of these entries are SUCCESSES, not problems** — they're the Curator's safeguards reporting what they caught and fixed for you. As of v3.0.1-beta.12, each entry is now categorised so you can tell at a glance what needs your attention.
+When adding a source finishes, you may see a coloured banner at the top of the result panel that says something like *"Add finished — 12 notes"*. Despite the older "warning" label, **most of these entries are SUCCESSES, not problems** — they're the Curator's safeguards reporting what they caught and fixed for you. As of v3.0.1-beta.12, each entry is now categorised so you can tell at a glance what needs your attention.
 
 There are four categories:
 
@@ -3891,7 +3891,7 @@ Two kinds of entries are deliberately **never** grouped, even when they happen m
 | *"The AI returned a page with no path — it could not be written."* (v3.0.17) | ℹ Info | The AI's response for one planned page arrived with no file path attached, so there was nothing to write it to. | Skipped that one page. Nothing else in the adding was affected. | That page's content did not make it into the wiki. Re-add the source, and check the result for anything that seems to be missing. |
 | *"N pages came back from the AI with no file path, so they could not be written. That content did not make it into the wiki..."* (v3.0.17, grouped form) | ℹ Info | Same as the row above, happening on 3 or more pages. | Same skip-and-report handling, grouped into one line. | Same as above — re-add the source and check the change list for anything missing. |
 | *"While planning the page list, the AI ran past its response length limit… The Curator asked again for a shorter plan and that succeeded, so the adding completed. Note that the retry explicitly asks for FEWER, broader pages, so the page list below is coarser than a first-attempt plan would have been… Planning took N AI calls instead of 1, and your source document was sent to the AI twice."* (or the same message opening with *"The AI's first page plan came back as malformed JSON"*) (v3.0.17) | ℹ Info | On a large or unusual document, the AI's first attempt at planning which pages to write either ran past its own response limit or came back malformed. | Automatically asked again with a stricter, more concise prompt, and that succeeded — the adding completed normally. | Nothing required. But be aware: because the recovery prompt explicitly asks for fewer, broader pages, the resulting wiki is genuinely **coarser** than a first-attempt plan would have been — some detail may be grouped under one parent page instead of getting a page of its own. If a topic feels under-covered, re-add to try again (the AI's output varies from run to run), or split the source and add the parts separately. |
-| *"An add is in progress for `<domain>` — please wait"* | ℹ Info | You clicked Backup, Update, or Delete-domain while an add was running. | Refused the conflicting operation with a 409. The Update / Backup / Delete buttons auto-grey while an add runs, so you usually won't see this. | Wait for the progress bar to finish, then retry. |
+| *"Adding a source is in progress for `<domain>` — please wait"* | ℹ Info | You clicked Backup, Update, or Delete-domain while adding a source was running. | Refused the conflicting operation with a 409. The Update / Backup / Delete buttons auto-grey while adding a source runs, so you usually won't see this. | Wait for the progress bar to finish, then retry. |
 | *"Another process is already writing to `<domain>` (file lock held)"* | ℹ Info | The MCP via Claude Desktop tried to write while an in-app add is running. | Refused the MCP write — the in-app add takes priority. | Wait for the in-app add to finish. The lock auto-clears after 30 minutes if a process crashed; you can manually delete `<domain>/.write-lock` if needed. |
 | *"This domain has grown large enough that the AI request had to be trimmed: N of M entity/concept pages were left out..."* | ℹ Info | **Very rare** — only appears on an extremely large domain (thousands of pages in a single folder), where the full list of existing page names would be too big for the AI to read in one request. | Kept only the most relevant existing pages in the AI's request instead of failing the adding outright. The full, untrimmed page list is still checked separately for near-duplicates after the AI responds, so this doesn't weaken duplicate protection. | Nothing, usually. If a near-duplicate page appears anyway, merge it from **Domains → the domain → Health → ✨ Find duplicate pages**. |
 
@@ -3910,7 +3910,7 @@ Reading it left to right:
 - **X in / Y out** — input and output tokens. Input is roughly your source document plus the AI's instructions; output is the wiki pages it wrote back.
 - **cached read / cache write** (shown only when non-zero) — on longer, multi-batch adds, The Curator reuses parts of the prompt across batches instead of re-sending them every time. "Cached read" tokens are the ones it reused — reading from cache costs a small fraction of a normal input token, so a large cached-read number is where the caching saving (see [docs/ingestion-pipeline.md](ingestion-pipeline.md) §8.1 for developers) actually shows up. "Cache write" is the one-time, slightly-more-expensive cost of setting that cache up on the first batch.
 
-You don't need to act on anything here — it's informational, useful if you're curious what an add actually cost, or comparing providers.
+You don't need to act on anything here — it's informational, useful if you're curious what adding a source actually cost, or comparing providers.
 
 ### What is Jaccard similarity? (for the "Keeping both" entries)
 
@@ -3954,7 +3954,7 @@ Nothing already on the page is lost, and new wording is added only when it says 
 
 **"Mostly new" is a word count, with no AI involved:** at least half of a sentence's meaningful words appear nowhere on the page, or it holds a number the page does not have. Measured on three real re-add rounds, about 86% of what it left out really was a rewording and about 92% of new points were kept, so **it does leave out some real new points**, more often on a long page: in one live re-add check, 17 of 19 new facts survived and two were left out. The report says so each time (*"N passages not added"*). To see what went, compare the source with the page, and add anything missing by hand.
 
-This rule covers a different source, or a changed version of one. An unchanged file adds nothing at all (see [Re-adding a source](#re-adding-a-source-and-why-its-safe)). To correct a section, edit the file: an add will not replace it.
+This rule covers a different source, or a changed version of one. An unchanged file adds nothing at all (see [Re-adding a source](#re-adding-a-source-and-why-its-safe)). To correct a section, edit the file: adding a source will not replace it.
 
 ### Related: things you might also see during add
 
@@ -3985,7 +3985,7 @@ The AI decides the page list for each source, and it can still leave something o
 3. **Health** on the domain's page ([§17](#17-health)) — broken links to X show that pages mention it and nothing was written for it.
 4. **Fix it** — re-add the source (safe, see below), or ask your agent through the MCP to create the page.
 
-Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's schema, but it cannot see how an add ran or the app's own instructions. Since v3.81.0 it is told to say so and point you to the report and Health, instead of guessing a cause.
+Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's schema, but it cannot see how adding a source ran or the app's own instructions. Since v3.81.0 it is told to say so and point you to the report and Health, instead of guessing a cause.
 
 ### Re-adding a source (and why it's safe)
 
@@ -4338,7 +4338,7 @@ conversations, because a project pinned on one computer may not exist on another
 project, the pin clears itself. And if you pin a project this domain does not have, Ask says so
 plainly before it starts answering, rather than quietly answering from the wiki alone.
 
-### Best practices for asking the Ask questions
+### Best practices for asking questions
 
 - **Mention specific entities** when you want comprehensive coverage: *"What articles do I have by Dr. Tali Rezun?"* triggers entity pivot. *"What articles do I have?"* doesn't.
 - **Be explicit about enumeration** when you want a complete list: *"list all"*, *"how many"*, *"name every"* trigger the enumeration prompt. *"summarize"*, *"explain"*, *"tell me about"* trigger the combine prompt.
@@ -5043,7 +5043,7 @@ Conversations are saved automatically and persist across server restarts. They a
 1. **Only the current thread is in scope.** The Ask never reads your *other* conversations. If something from a past thread matters, save that thread to your wiki with **Save to wiki** (see below) — then it is on the graph and retrieval can find it.
 2. **Only the recent part of the current thread.** The Ask sends the **last 20 messages** — roughly the last 10 exchanges — not the whole transcript. A very long thread quietly loses its own beginning.
 
-A third limit applies to the wiki side and is not a defect but a budget: the Ask cannot send your whole wiki, because on a mature domain it is far too large. It selects the pages most relevant to your question — up to **50 pages / about 60 KB** in full, plus a compact catalogue of every page's slug so the model knows what else exists. When a page that matches your question just as well does not fit, up to three very long pages (over about 12,000 characters) are sent in part instead of in full: their opening, their Key Facts and the parts that best match your question, so the other page fits too. The page that matches best, a page your question names and the entity you ask about are always sent whole. Your pages themselves are never changed, and a page sent in part is still cited as a source. With Pro on, [What was read for this answer](#what-was-read-for-this-answer-pro) shows these figures for each answer; in both modes, an answer whose budget left out a page that mattered says so. See [Best practices for asking the Ask questions](#best-practices-for-asking-the-ask-questions) above: a specific question retrieves better than a vague one, precisely because the selection is query-driven.
+A third limit applies to the wiki side and is not a defect but a budget: the Ask cannot send your whole wiki, because on a mature domain it is far too large. It selects the pages most relevant to your question — up to **50 pages / about 60 KB** in full, plus a compact catalogue of every page's slug so the model knows what else exists. When a page that matches your question just as well does not fit, up to three very long pages (over about 12,000 characters) are sent in part instead of in full: their opening, their Key Facts and the parts that best match your question, so the other page fits too. The page that matches best, a page your question names and the entity you ask about are always sent whole. Your pages themselves are never changed, and a page sent in part is still cited as a source. With Pro on, [What was read for this answer](#what-was-read-for-this-answer-pro) shows these figures for each answer; in both modes, an answer whose budget left out a page that mattered says so. See [Best practices for asking the Ask questions](#best-practices-for-asking-questions) above: a specific question retrieves better than a vague one, precisely because the selection is query-driven.
 
 If what you want is context that genuinely survives across sessions and computers, that is a different feature — see [working-state.md](working-state.md).
 
@@ -5482,7 +5482,7 @@ the wiki, in the same commit, with no separate step.
 
 If Backup is on, a delete still reaches GitHub on your next Backup, and from there your other computers. The trash copy exists only on the computer where you deleted it, and sources are never sent to GitHub, so for them the trash holds the only copy.
 
-If one of these is refused because something else is writing to that domain right now (an add, a backup, an MCP write), you get a clearly-marked **"Not done — the server refused this."** message in the same card — not a silent failure. Wait for the other operation to finish and try again.
+If one of these is refused because something else is writing to that domain right now (adding a source, a backup, an MCP write), you get a clearly-marked **"Not done — the server refused this."** message in the same card — not a silent failure. Wait for the other operation to finish and try again.
 
 Changes are reflected everywhere in the app and in Obsidian instantly — no restart needed. If back up is configured, run **Back up now** soon after a rename or delete so your other computers stay consistent.
 
@@ -5658,7 +5658,7 @@ A healthy knowledge network passes this test: open any **concept** page, set the
 
 Once you have added several documents, you have **three complementary** access paths into the same `domains/` folder. They don't compete — each is best at a different kind of question.
 
-### Option A — Built-in AI Ask
+### Option A — The built-in Ask
 
 Use **Ask** in the rail when you want to:
 
@@ -7870,7 +7870,7 @@ Here is the recommended way to use The Curator day-to-day:
   switch in that drawer, in Simple and Pro — its one place (Home's backup chip links to it). It is
   **off** until you turn it on, it is a setting of **this computer only**, and it can be turned on
   only while the backup is connected. It **only sends** (never brings changes in, so it never
-  merges); it skips a turn while a backup, an add, a Health fix or another write runs; and it
+  merges); it skips a turn while a backup, adding a source, a Health fix or another write runs; and it
   **never answers a question for you** — when a send would delete files on GitHub, when GitHub
   holds changes this computer lacks, or when GitHub refuses the token, it pauses and the drawer says
   *Automatic backup paused · Back up now to decide* until you press **Back up now**. A paused
@@ -7997,7 +7997,7 @@ Every question, error and outcome sits above the tabs, so no tab ever hides one.
 
 > The **Backup** rail icon also carries a small badge with the pending count, refreshed in the background, so you can see there is something to push without opening the view.
 
-**If Back up now is greyed out**, something else is writing to your wiki right now — an add, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
+**If Back up now is greyed out**, something else is writing to your wiki right now — adding a source, a Health fix, a Shared Brain push. The page says *Waiting on another write* and names it. Wait for that to finish; the buttons re-enable on their own. This is deliberate: a backup mid-write would commit a half-written wiki.
 
 ![An earlier Backup view on the demo workspace: a sidebar listing the domains backed up, a monitor reading CONNECTED with the repository and the last back up, and the buttons Back up now, Send only and Get only.](images/curator-sync.png)
 
@@ -8492,7 +8492,7 @@ version](mac-app.md#going-back-to-an-earlier-version).
 
 *The AI your wiki is built with, and what it costs.* Every banner comes first, in both layouts: a
 **fallback** model answering in place of yours, a model **no longer offered**, a **key error**, and
-a note while an add, compile or agent write is running (keys and the model cannot change
+a note while adding a source, compile or agent write is running (keys and the model cannot change
 mid-call). Then:
 
 | | Simple | Pro |
@@ -8909,7 +8909,7 @@ of them guards against. Each one protects itself, not the other.
 folder, both windows show a banner at the top of the screen:
 
 > ⚠️ Another Curator is running over this same knowledge folder (a terminal checkout on
-> port 3333). Two apps writing at once can corrupt an add — quit one before adding.
+> port 3333). Two apps writing at once can corrupt adding a source — quit one before adding.
 
 Read the banner literally. It is **advisory and nothing else**:
 
@@ -8944,7 +8944,7 @@ progress line now reads, for example, `Phase 2: writing content, batch 7 of 26�
 12:07 elapsed · 41 AI calls`, and a pause says which batch it is waiting on. And before
 the first AI call, a source at or near the 80,000-character limit gets a heads-up: that
 is the size where the page-planning step is most likely to run out of room, and
-splitting the source is much cheaper to do before an add than after a failed one.
+splitting the source is much cheaper to do before adding a source than after a failed one.
 
 > ⚠️ **The part that surprises people: closing the browser tab does NOT stop the browser
 > install's server.** It keeps running in the background at near-zero CPU — that is
@@ -9133,7 +9133,7 @@ The section lists everything in the trash, newest first. Each row says:
 
 A domain restored under a new name is renamed properly — its conversations and page headers
 follow the new folder name, and its display name gains *(restored)* so you can tell the two apart.
-Restore is refused while something is writing to that domain (an add, a compile, an MCP write);
+Restore is refused while something is writing to that domain (adding a source, a compile, an MCP write);
 wait for it to finish.
 
 After a restore, the domain is back in **Domains** and a project or its notes are back in **Projects**
@@ -9258,7 +9258,7 @@ Two more consequences worth knowing:
 
 ### Why a sticky Ask choice is safe — every answer names the model that produced it
 
-Stickiness is a real decision, not an oversight, and it cuts both ways. In its favour: picking a model for a hard question is a considered act, and silently resetting it after one message would throw that away and make you re-pick every time. Against it: a forgotten selection quietly spends more than you meant to. The cost of forgetting is **cents per message** rather than the dollars an add can run to, so the balance lands on respecting the choice.
+Stickiness is a real decision, not an oversight, and it cuts both ways. In its favour: picking a model for a hard question is a considered act, and silently resetting it after one message would throw that away and make you re-pick every time. Against it: a forgotten selection quietly spends more than you meant to. The cost of forgetting is **cents per message** rather than the dollars adding a source can run to, so the balance lands on respecting the choice.
 
 But that balance only holds because of the safeguard beside it: **each answer records and displays the model that actually produced it**, so a forgotten selection cannot hide. The label is not a repeat of what you picked — it is read back from the provider's own billing information for that call, which means it survives the cases where the two differ:
 
@@ -9416,7 +9416,7 @@ Two examples, because the principle matters more than the specifics:
 
 **`gemini-3.5-flash-lite` builds your wiki again, and is the Gemini default (7 Nov 2026).** In Aug 2026, 2 of 9 live runs against the real add prompt returned structured data that nothing could repair, so it was offered for Ask only. On 7 Nov 2026 it completed 12 of 12 real adds with no such failure. That narrows the finding but does not disprove it, so a rare failed add is possible. The model it was compared against then, `gemini-2.5-flash`, is no longer served to new keys.
 
-**`claude-haiku-5-5` carries its price rule on the row.** It is the cheapest Anthropic model, but its rates are five times higher on any call whose prompt is over 100,000 tokens — and the first call of an add into a large wiki is exactly that. The row says so unfolded, beside the price, and the app charges and estimates such calls at the higher rate.
+**`claude-haiku-5-5` carries its price rule on the row.** It is the cheapest Anthropic model, but its rates are five times higher on any call whose prompt is over 100,000 tokens — and the first call of adding a source into a large wiki is exactly that. The row says so unfolded, beside the price, and the app charges and estimates such calls at the higher rate.
 
 **This is a rule, not a label — and it survived the labels being removed.** There was a time when "not for add" was a badge and nothing more: you could make such a model your build model anyway, and the app would let you, with the warning sitting on the same screen. That is long fixed, and it is enforced **on the server**. The badge itself has since been retired from the interface — on a fetched catalogue of ~200 models it was true of nearly every row and had become noise — but nothing about the rule changed. A model that is unfit for building still cannot become your build model, whatever the list looks like; if you had already chosen one, the app quietly builds with the default instead. And it stays fully pickable for Ask, which was always the point.
 
@@ -9520,7 +9520,7 @@ If a model is offered for Ask but not for building, you can measure it yourself 
 - **"Repaired" is not a failure.** Some models wrap their answer in a code block; The Curator unwraps it and carries on. `claude-haiku-4-5` — the app's own Anthropic default — does this on **3 out of 3** runs, so every Anthropic add already depends on that repair step. A model is only rejected for output that **couldn't be repaired**, or output that repaired fine and still wasn't usable.
 - **You will never see the word "verified", and that is on purpose.** Nine clean runs are consistent with a failure rate as high as about **1 in 3** (12 runs, about 1 in 4). So the app tells you what it *observed* and how many runs it observed it over, and leaves the inference to you. A clean result reads as *no problem found*, never *passed*.
 - **A rate-limited run counts as neither.** It is recorded as *not measured* — not a defect and not a pass. Free models especially draw on a shared pool, so a "no" from the queue is not a fact about the model.
-- **Slowness is shown, never used to reject.** A model having a bad hour must not disqualify it forever — but a model that genuinely takes minutes per call is something you should see **before** you pin it, because an add is 40-plus calls. One model tested clean and took **over 8 minutes for a single call** — roughly ten times the fastest — while another answered in under a minute and was broken in **9 of 9** runs. Speed and correctness are separate things and are reported separately.
+- **Slowness is shown, never used to reject.** A model having a bad hour must not disqualify it forever — but a model that genuinely takes minutes per call is something you should see **before** you pin it, because adding a source is 40-plus calls. One model tested clean and took **over 8 minutes for a single call** — roughly ten times the fastest — while another answered in under a minute and was broken in **9 of 9** runs. Speed and correctness are separate things and are reported separately.
 - **The cost shown is a floor.** Testing sends the *same* prompt nine times, which can pick up a discount a real add — new document each time, growing index — will not.
 
 **What a passing result actually gives you.** The model becomes usable for add, Health and Compile **on your computer, on your evidence** — and it is badged as *you measured this*, not as *we measured this*. Those are different claims and the app keeps them apart deliberately. Two consequences follow:
@@ -9550,7 +9550,7 @@ Some models are ruled out structurally, because of something the app *can't* do 
 - **Models with no structured-output mode at all.** Add needs it.
 - **"Auto" router models whose price is unknown until after the call.** Every price in this app is shown to you **before** you choose. A model that can't be priced in advance can't be shown honestly, so it isn't shown.
 - **Moving aliases** that quietly resolve to whatever the vendor considers newest. Pin one and what you picked can change underneath you.
-- **Models that can't write enough in one go** to produce an add outline at all.
+- **Models that can't write enough in one go** to produce adding a source outline at all.
 - **Models too small to hold what the job needs.** There are **two** floors, and both are worked out from what The Curator actually sends rather than copied from a model it happens to ship. **32,768 tokens** to be offered at all — that is a conversation turn (60,000 characters of your pages plus a 12,000-character index, and room for the answer). **131,072 tokens** to build a wiki — an 80,000-character source plus the index and page list is about 85,000 tokens, and planning the outline needs another 24,576 on top. Only the smaller floor turns a model away; the larger one decides whether *Use this* is offered on the row, so a model that is fine for Ask and too small for add stays available for Ask and says so.
 
   > **Changed in v3.45.0.** The old rule was a single 200,000-token floor, matched to `claude-haiku-4.5` because The Curator ships it. That was too high for building (which needs about 110,000) and far too high for Ask (about 26,000), and it excluded 56 models that were perfectly capable of the job you were asking of them — including one The Curator itself falls back on.
@@ -9584,7 +9584,7 @@ Of those 218, **201 also clear the larger 131,072-token floor** and so can build
 
 **A failed refresh costs you nothing.** If OpenRouter is unreachable, slow, or returns something the app cannot read, the refresh fails with a message and **your existing model list is left exactly as it was**. It is never emptied, because "OpenRouter has no models" is not a state that exists, whereas "we could not read the answer" very much is.
 
-**Why it is sometimes refused with an error about a write in progress.** The button is disabled, and the server refuses the request outright, while an add, a Health fix or another write is running. That is correct behaviour, not a fault: replacing the model catalogue mid-run can change which model the next call in that run resolves to, and what the last one gets priced at. Wait for the run to finish and click again.
+**Why it is sometimes refused with an error about a write in progress.** The button is disabled, and the server refuses the request outright, while adding a source, a Health fix or another write is running. That is correct behaviour, not a fault: replacing the model catalogue mid-run can change which model the next call in that run resolves to, and what the last one gets priced at. Wait for the run to finish and click again.
 
 **The list now keeps itself current, and this fixed a real complaint.** The catalogue is fetched **automatically** when the app starts if it is missing altogether or more than **24 hours** old. Previously it was fetched *only* when you pressed the button, with no signal that it hadn't been — so Ask offered a handful of models until you happened to discover a button you had no reason to look for. That is the direct cause of models **"sometimes showing and sometimes not"**. The automatic fetch is skipped while anything is writing to your wiki, and skipped if you have no OpenRouter key saved.
 
@@ -9643,9 +9643,9 @@ One thing you could not possibly work out for yourself, so it belongs here:
 
 > **The headline price understates the newest Anthropic models by about a third.** `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-sonnet-5`, `claude-opus-5-5` and `claude-opus-5` use a newer tokenizer that produced **1.33× more input tokens** than `claude-haiku-4-5` on the *same* Curator text. So Opus at $5 per 1M input tokens really costs about **$6.65 for the same page of prose — 6.6× the default, not the 5× the headline implies.** The rows show this as *"1.33× input tokens on the same text"*. It is not folded into the price, because then our table would disagree with your provider's invoice. It's measured on input only, and it compares Anthropic models to each other — it says nothing about Gemini.
 
-> **Claude Haiku 5.5 is the cheapest Anthropic model, and its price depends on the size of each call.** Added on 8 October 2026, it costs **$0.10 / $0.50** per 1M tokens — a tenth of Haiku 4.5 — on any call whose prompt is up to **100,000 tokens**; above that, every rate of that call is **five times** higher ($0.50 / $2.50, still half of Haiku 4.5). A conversation question is far below the line. An add into a large wiki is not: its first call carries your whole page list, and on a 3,300-page wiki that is about 120,000 tokens. The Curator handles this per call — it records which calls crossed the line and charges each one at its own rate, the batch cost estimate quotes any call that *could* cross at the higher rate, and your budget cap counts the same way. Measured on the real add-a-source pipeline it wrote the right pages (an article announcing a product got its own product page 4 times out of 4, like Haiku 4.5) and each add cost a fifth to a sixth of what Haiku 4.5 cost on the same source; into a 3,300-page wiki, with its first call over the line, it still cost less than Haiku 4.5. It *thinks* on almost every call (billed as output) and uses the newer tokenizer; both are already inside those cost figures.
+> **Claude Haiku 5.5 is the cheapest Anthropic model, and its price depends on the size of each call.** Added on 8 October 2026, it costs **$0.10 / $0.50** per 1M tokens — a tenth of Haiku 4.5 — on any call whose prompt is up to **100,000 tokens**; above that, every rate of that call is **five times** higher ($0.50 / $2.50, still half of Haiku 4.5). A conversation question is far below the line. Adding a source into a large wiki is not: its first call carries your whole page list, and on a 3,300-page wiki that is about 120,000 tokens. The Curator handles this per call — it records which calls crossed the line and charges each one at its own rate, the batch cost estimate quotes any call that *could* cross at the higher rate, and your budget cap counts the same way. Measured on the real add-a-source pipeline it wrote the right pages (an article announcing a product got its own product page 4 times out of 4, like Haiku 4.5) and each add cost a fifth to a sixth of what Haiku 4.5 cost on the same source; into a 3,300-page wiki, with its first call over the line, it still cost less than Haiku 4.5. It *thinks* on almost every call (billed as output) and uses the newer tokenizer; both are already inside those cost figures.
 >
-> **Sonnet 5.5 and Opus 5.5** (also 8 October 2026) are not tiered. Sonnet 5.5 costs the same $2 / $10 as Sonnet 5 and planned wider outlines on the same source (22–25 pages against 19); Opus 5.5 costs **less** than Opus 5 ($4 / $20 against $5 / $25) and planned 27 pages where Opus 5 planned 30, for about $0.56 an add against $0.80. Both read cached prompt text at half the usual cache rate. Both think when they judge a call needs it — billed as output.
+> **Sonnet 5.5 and Opus 5.5** (also 8 October 2026) are not tiered. Sonnet 5.5 costs the same $2 / $10 as Sonnet 5 and planned wider outlines on the same source (22–25 pages against 19); Opus 5.5 costs **less** than Opus 5 ($4 / $20 against $5 / $25) and planned 27 pages where Opus 5 planned 30, for about $0.56 adding a source against $0.80. Both read cached prompt text at half the usual cache rate. Both think when they judge a call needs it — billed as output.
 
 Also remember that a **thinks** model bills its invisible reasoning as output tokens, at the output rate. On Gemini the measured amounts ran from about 900 to 2,600 hidden tokens per call depending on the model; `claude-sonnet-5` ran adaptive reasoning on every single call measured.
 
@@ -9807,7 +9807,7 @@ Every summary ends with two lists of the pages it created or touched: **Entities
 
 ### Index gaps and Rebuild index (v3.83.0)
 
-Every wiki has an `index.md`: one row per page, with a one-line description. You rarely open it yourself, but it matters — it is the catalogue your AI agents read through the `get_index` tool to see what a wiki contains. Before v3.83.0 the index only ever **gained** rows for pages an add *created*, so a page that was merely updated, that was written before the index existed, or whose row was lost in a backup merge simply never appeared — and a row for a page you later deleted never went away. On large wikis that left the catalogue far behind the files: one real 3,000-page wiki had **2,705 pages missing** from its index.
+Every wiki has an `index.md`: one row per page, with a one-line description. You rarely open it yourself, but it matters — it is the catalogue your AI agents read through the `get_index` tool to see what a wiki contains. Before v3.83.0 the index only ever **gained** rows for pages adding a source *created*, so a page that was merely updated, that was written before the index existed, or whose row was lost in a backup merge simply never appeared — and a row for a page you later deleted never went away. On large wikis that left the catalogue far behind the files: one real 3,000-page wiki had **2,705 pages missing** from its index.
 
 **Index gaps** is the Health check that finds this. It is one row in the issue list and one issue in the count, however many pages are off.
 
@@ -10175,7 +10175,7 @@ The messages people meet most often:
 | *"The Curator isn't responding…"* | The page cannot reach the app: it is restarting, was closed, or the computer slept | Wait a few seconds and try again; if it does not come back, quit The Curator and open it again | [`server-unreachable`](errors.md#the-curator-itself) |
 | *"The Curator was updated, but the previous version is still running…"* | The update is on disk, but the old version is still the one running | Quit The Curator and open it again | [`server-outdated`](errors.md#the-curator-itself) |
 
-A message with **no code** was written for that one situation and explains itself (for example an add refused with *"Nothing was sent to the AI and nothing was charged"*, below). If a message keeps coming back, **Settings › General › Run system check**, then send the technical detail line to support.
+A message with **no code** was written for that one situation and explains itself (for example adding a source refused with *"Nothing was sent to the AI and nothing was charged"*, below). If a message keeps coming back, **Settings › General › Run system check**, then send the technical detail line to support.
 
 ### Mac app
 
@@ -10328,17 +10328,17 @@ If you cannot update yet, switching the active provider to Gemini in **Settings 
 
 The PDF is scanned (an image of a page, not real text). Copy the text manually and save it as a `.txt` file instead.
 
-**Pages are not showing up in Obsidian after an add**
+**Pages are not showing up in Obsidian after adding a source**
 
 Press `Cmd/Ctrl + R` in Obsidian to force a refresh, or close and reopen the vault. Obsidian does not always detect new files automatically.
 
 **Adding finished but there is no page for something the source was about**
 
-See [*Why didn't the adding create a page for X?*](#why-didnt-the-ingest-create-a-page-for-x) in §8: check the adding's report (also in `wiki/log.md`), look for the page under a similar name or in the other folder, run Health, then re-add or ask your agent to create it. Ask cannot tell you why — it never sees how an add ran.
+See [*Why didn't the adding create a page for X?*](#why-didnt-the-ingest-create-a-page-for-x) in §8: check the adding's report (also in `wiki/log.md`), look for the page under a similar name or in the other folder, run Health, then re-add or ask your agent to create it. Ask cannot tell you why — it never sees how adding a source ran.
 
-**An add is refused with "Nothing was sent to the AI and nothing was charged"**
+**Adding a source is refused with "Nothing was sent to the AI and nothing was charged"**
 
-Before its first AI call, an add checks that it can save what it will be paid for. A wiki built elsewhere (Obsidian, Logseq, a plain folder) sometimes has a file where The Curator needs a folder (`wiki/entities`, `wiki/concepts`, `wiki/summaries`), a folder or a symbolic link where it keeps a file (`wiki/log.md`, `wiki/index.md`, the source's summary page), or a read-only folder. The message names the path and what to change; fix it and add again. A **missing** `log.md`, `index.md` or page folder is not a problem: the adding creates it. (Before this check, a domain without `log.md` failed at the very last step, after the AI calls.)
+Before its first AI call, adding a source checks that it can save what it will be paid for. A wiki built elsewhere (Obsidian, Logseq, a plain folder) sometimes has a file where The Curator needs a folder (`wiki/entities`, `wiki/concepts`, `wiki/summaries`), a folder or a symbolic link where it keeps a file (`wiki/log.md`, `wiki/index.md`, the source's summary page), or a read-only folder. The message names the path and what to change; fix it and add again. A **missing** `log.md`, `index.md` or page folder is not a problem: the adding creates it. (Before this check, a domain without `log.md` failed at the very last step, after the AI calls.)
 
 If something changes under a running add (a backup, another app) and one page cannot be saved, the report names that page and every other page is still written. If `log.md` cannot be updated at the end, the report says so and the pages stay saved.
 
