@@ -195,7 +195,7 @@ llm-docs/            — self-contained markdown written for language models (th
 
 ### The MCP → [decisions-agents.md#my-curator-mcp](docs/dev/decisions-agents.md#my-curator-mcp)
 - The MCP is a full read+write client of the SAME brain functions; count tools from `mcp/tools/index.js`, never from prose.
-- Every mutating tool calls `refuseIfReadonly()` and `invalidateGraph()` — derive the mutator list from those call sites.
+- Every mutating tool calls `refuseIfReadonly()`; the tools that write WIKI pages also call `invalidateGraph()`. The working-state writers (`save_working_state`, `save_project_brief`, `save_foundation`) call `refuseIfReadonly()` but deliberately NOT `invalidateGraph()`, because state never goes through the wiki graph. Derive each list from the call sites.
 - Any `src/brain/` module reachable from `mcp/` must never write to stdout (diagnostics go to stderr).
 - `get_index` is paged (≤ 60 KB per reply; views `index` and `pages`, `type`, `slugs`); a small index with no arguments stays byte-identical markdown. `indexDrift` is app-only over MCP.
 - Responses are budgeted in tokens (400 KB cap, progressive trim); path traversal is refused at `resolveInsideBase()` and at the tool arguments.
