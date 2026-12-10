@@ -53,7 +53,7 @@ const TYPE_ENUM = ['entity', 'concept', 'summary'];
 const FOLDER_OF_TYPE = new Map(INDEX_SECTIONS.map((s) => [s.type, s.folder]));
 
 const PAGES_NOTE =
-  'created and date are the dates The Curator ingested the source, not when it was written; ' +
+  'created and date are the dates The Curator added the source, not when it was written; ' +
   'source is the original file name. Link entities and concepts as [[slug]] and summaries as [[summaries/slug]].';
 
 export const getIndexDefinition = {

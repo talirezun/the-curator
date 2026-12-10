@@ -2615,7 +2615,7 @@ router.post('/api-keys/active', guardConcurrent('switch the AI provider'), (req,
     if (!providerCanBuild(provider)) {
       return res.status(400).json({
         error: `${provider} has no model available for building your wiki yet, so it cannot be made active — ` +
-               'ingest, Health and Compile would stop working. Your current provider is unchanged.',
+               'adding sources, Health and Save to wiki would stop working. Your current provider is unchanged.',
         reason: 'no_build_model',
       });
     }
@@ -2725,7 +2725,7 @@ router.post('/api-keys/model', guardConcurrent('change the AI model'), (req, res
         && !llmModule.getLocalQualification(model);
       return res.status(400).json({
         error: `"${model}" has not been measured for building a wiki, so it cannot be the model that ` +
-               'runs ingest, Health and Compile. You can still choose it per-conversation in chat.' +
+               'runs adding sources, Health and Save to wiki. You can still choose it per-conversation in chat.' +
                (canBeMeasured
                  ? ` To use it here, run "Test on my wiki" on its row first — that measures it against ` +
                    `your own pages ${QUALIFY_MIN_RUNS} times and reports what it actually did.`
@@ -2883,7 +2883,7 @@ router.post('/api-keys/build-model', guardConcurrent('change the AI model'), (re
         && !llmModule.getLocalQualification(model);
       return res.status(400).json({
         error: `"${model}" has not been measured for building a wiki, so it cannot be the model that ` +
-               'runs ingest, Health and Compile. You can still choose it per-conversation in chat.' +
+               'runs adding sources, Health and Save to wiki. You can still choose it per-conversation in chat.' +
                (canBeMeasured
                  ? ' To use it here, run "Test on my wiki" on its row first — that measures it against ' +
                    `your own pages ${QUALIFY_MIN_RUNS} times and reports what it actually did.`

@@ -45,8 +45,8 @@ export const getRawSourceDefinition = {
     'left out. Summaries are lossy by design; this is how you check them against the source. ' +
     'Returns extracted plain text (PDFs are text-extracted, never sent as binary), capped in ' +
     'size — the response tells you if it was truncated. Raw source files live only on the ' +
-    'machine that ingested them and are not synced, so a source may be recorded but absent; ' +
-    'in that case you still get its filename, size and ingest date.',
+    'computer that added them and are not backed up, so a source may be recorded but absent; ' +
+    'in that case you still get its filename, size and the date it was added.',
   inputSchema: {
     type: 'object',
     properties: {

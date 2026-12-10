@@ -288,7 +288,7 @@ export async function sourceForSummary(domain, summaryPath) {
       page: page.path,
       message:
         `"${page.path}" does not record a source filename. Summaries written before ` +
-        `the source field existed, or compiled from a conversation rather than ingested ` +
+        `the source field existed, or saved from a conversation rather than added ` +
         `from a file, have no original document.`,
     };
   }
@@ -326,11 +326,11 @@ export async function sourceForSummary(domain, summaryPath) {
       manifest: record,
       message: resolved.reason === 'missing'
         ? (record
-            ? `"${declared}" was ingested on ${record.ingestedAt} (${record.bytes} bytes) but is ` +
+            ? `"${declared}" was added on ${record.ingestedAt} (${record.bytes} bytes) but is ` +
               `not on this machine. Raw source files are deliberately not synced — they stay on ` +
-              `the machine that ingested them.`
+              `the computer that added them.`
             : `"${declared}" is not in this domain's raw folder. It may have been deleted, or ` +
-              `ingested on another machine (raw source files are not synced).`)
+              `added on another computer (original files are not backed up).`)
         : resolved.reason === 'not-a-file'
           ? `"${declared}" exists in the raw folder but is not a regular file (it may be a ` +
             `folder or a shortcut/symlink), so The Curator will not open it.`

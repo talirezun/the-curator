@@ -103,7 +103,7 @@ export function decodeTextBuffer(input) {
 /** The note an ingest adds for a file that is not saved as UTF-8. */
 export function notUtf8Notice(originalName) {
   return `"${originalName}" is not saved as UTF-8, so some characters (such as č, ž, é) were replaced by \u{FFFD}. ` +
-    `Save it as UTF-8 and ingest it again to keep them.`;
+    `Save it as UTF-8 and add it again to keep them.`;
 }
 
 /** The short note for a UTF-8 file with a few bytes that are not valid UTF-8. */

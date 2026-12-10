@@ -2118,8 +2118,8 @@ async function checkProjectWritable(project) {
     return {
       ok: false, reason: 'readonly',
       message:
-        `"${project}" is a read-only Shared Brain mirror. Save working state on your own ` +
-        `project instead; mirrors are rebuilt from the collective and local writes are lost.`,
+        `"${project}" is a read-only copy of a Shared Brain. Save working state on your own ` +
+        `project instead; read-only copies are rebuilt from the shared wiki and local writes are lost.`,
     };
   }
   return { ok: true };

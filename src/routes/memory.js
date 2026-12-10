@@ -1398,8 +1398,8 @@ async function refuseMirror(res, domain) {
     res.status(403).json({
       ok: false,
       reason: 'readonly',
-      error: `"${domain}" is a read-only Shared Brain mirror. Projects and briefs live in your own `
-        + 'domains; a mirror is rebuilt from the collective on the next Pull and local writes are lost.',
+      error: `"${domain}" is a read-only copy of a Shared Brain. Projects and briefs live in your own `
+        + 'domains; a read-only copy is rebuilt from the shared wiki on the next Get updates and local writes are lost.',
     });
     return true;
   }

@@ -45,7 +45,7 @@ export const TOOL_CATALOGUE = [
   { name: 'get_node',                 group: 'read',  mutates: false, purpose: 'One page in full, with its links and tags.' },
   { name: 'get_connected_nodes',      group: 'read',  mutates: false, purpose: 'Walk the link graph outward from one page.' },
   { name: 'get_backlinks',            group: 'read',  mutates: false, purpose: 'Every page that links to this one.' },
-  { name: 'get_summary',              group: 'read',  mutates: false, purpose: 'The summary page written for one ingested source.' },
+  { name: 'get_summary',              group: 'read',  mutates: false, purpose: 'The summary page written for one added source.' },
   { name: 'get_raw_source',           group: 'read',  mutates: false, purpose: 'The original document a summary was built from.' },
   { name: 'get_working_state',        group: 'read',  mutates: false, purpose: 'The last handoff: what an earlier session left unfinished.' },
   { name: 'list_projects',            group: 'read',  mutates: false, purpose: 'Which projects have working state, newest first.' },

@@ -175,7 +175,7 @@ router.get('/estimate', async (req, res) => {
       ok: true,
       compilable: false,
       refusal:
-        `Domain "${domain}" is a read-only Shared Brain mirror. ` +
+        `Domain "${domain}" is a read-only copy of a Shared Brain. ` +
         `Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
       provider: null, model: null, conversation: null, domainContext: null,
       estimate: null, warnings: [],
@@ -215,7 +215,7 @@ router.post('/conversation', async (req, res) => {
   // mirror don't propagate and are overwritten on the next Pull.
   if (await isDomainReadonly(domain)) {
     return res.status(400).json({
-      error: `Domain "${domain}" is a read-only Shared Brain mirror. ` +
+      error: `Domain "${domain}" is a read-only copy of a Shared Brain. ` +
              `Compile into your personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`,
     });
   }

@@ -1075,7 +1075,7 @@ export async function injectSummaryBacklinks(summarySlug, summaryContent, wikiDi
     console.warn(
       `[injectSummaryBacklinks] WARNING: summaries/${summarySlug}.md has no ` +
       `"Entities Mentioned" or "Concepts Introduced or Referenced" links — no backlinks were injected. ` +
-      `Consider re-ingesting the source or adding the section manually.`
+      `Consider adding the source again or adding the section manually.`
     );
     return;
   }
@@ -1703,7 +1703,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   //     unusable — writing it would either crash with EISDIR or, once the
   //     extension is appended below, create a bogus "entities.md" at the root.
   if (canonPath.endsWith('/')) {
-    warn(`Refused page path "${relativePath}" — it names a folder, not a page. Its content was not written; re-ingest to recover it.`);
+    warn(`Refused page path "${relativePath}" — it names a folder, not a page. Its content was not written; add the source again to recover it.`);
     return null;
   }
 
@@ -1773,7 +1773,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
   //     bare ".md" and the "..md" that a path of "." would otherwise produce.
   const basename = path.basename(canonPath);
   if (!basename || basename.startsWith('.')) {
-    warn(`Refused page path "${relativePath}" — it has no usable filename. Its content was not written; re-ingest to recover it.`);
+    warn(`Refused page path "${relativePath}" — it has no usable filename. Its content was not written; add the source again to recover it.`);
     return null;
   }
 
@@ -1933,7 +1933,7 @@ export async function writePage(domain, relativePath, content, opts = {}) {
     }
   }
   const refuseWrite = () => {
-    warn(`Page "${relativePath}" could not be merged into "${canonPath}" without losing text, so it was not written: "${canonPath}" is unchanged and this page's content did not reach the wiki. Re-ingest this source to try again.`);
+    warn(`Page "${relativePath}" could not be merged into "${canonPath}" without losing text, so it was not written: "${canonPath}" is unchanged and this page's content did not reach the wiki. Add this source again to try again.`);
     return null;
   };
   if (final === null) return refuseWrite();
@@ -2549,7 +2549,7 @@ async function generateUniqueSlug(displayName, excludeSlug = null, deps = {}) {
 export function assertNotReservedDomainSlug(slug) {
   if (typeof slug === 'string' && slug.toLowerCase().startsWith('shared-')) {
     throw new Error(
-      'Domain names starting with "shared-" are reserved for Shared Brain mirrors, which the app ' +
+      'Domain names starting with "shared-" are reserved for read-only copies of Shared Brains, which the app ' +
       'creates and overwrites on its own. Choose a different name.'
     );
   }

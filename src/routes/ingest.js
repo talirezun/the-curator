@@ -189,7 +189,7 @@ const upload = multer({
       // Express's default HTML error page). Tagged curatorUserFacing so the
       // middleware relays it verbatim; only errors we ourselves construct
       // and vet get that treatment (see the middleware for why).
-      const err = new Error(`Unsupported file type: ${ext} — The Curator can ingest .txt, .md and .pdf files.`);
+      const err = new Error(`Unsupported file type: ${ext} — The Curator can add .txt, .md and .pdf files.`);
       err.curatorUserFacing = true;
       cb(err);
     }
@@ -227,9 +227,9 @@ router.post('/', upload.single('file'), async (req, res) => {
     // obliterated the pages.
     if (await isDomainReadonly(domain)) {
       return res.status(400).json({
-        error: `Domain "${domain}" is a read-only Shared Brain mirror — it is updated by ` +
+        error: `Domain "${domain}" is a read-only copy of a Shared Brain — it is updated by ` +
                `"Get updates" on that Shared Brain's page in Team's brain, and direct writes would be overwritten ` +
-               `on the next pull. Ingest into your personal opted-in domain instead, ` +
+               `on the next Get updates. Add the source to your personal opted-in domain instead, ` +
                `then press Send on that Shared Brain's page in Team's brain.`,
       });
     }
@@ -246,7 +246,7 @@ router.post('/', upload.single('file'), async (req, res) => {
         return res.status(409).json({
           duplicate: true,
           filename: req.file.originalname,
-          message: `"${req.file.originalname}" has already been ingested into this domain.`,
+          message: `"${req.file.originalname}" has already been added to this domain.`,
           plan: { ...plan, modelLabel: labelForPlan(plan.model), previousModelLabel: labelForPlan(plan.previous?.model) },
         });
       }
@@ -256,7 +256,7 @@ router.post('/', upload.single('file'), async (req, res) => {
     // running. The update flow does `git reset --hard` + `npm install` + a
     // process restart — none of which co-operates well with an in-flight ingest.
     if (isUpdateInProgress()) {
-      const { status, body } = conflictResponse('start a new ingest');
+      const { status, body } = conflictResponse('add a source');
       return res.status(status).json(body);
     }
 
@@ -507,7 +507,7 @@ router.use((err, req, res, next) => {
   // itself was invalid, not a server fault.
   if (isMulterError && err.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({
-      error: `That file is too large (max ${MAX_FILE_MB} MB). Split it into smaller documents and ingest each one.`,
+      error: `That file is too large (max ${MAX_FILE_MB} MB). Split it into smaller files and add each one.`,
     });
   }
 

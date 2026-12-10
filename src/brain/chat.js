@@ -1463,7 +1463,7 @@ function projectOmissionNotes(ctx, journalEntries) {
     notes.push(`This project's canonical documents total ${f.totalBytes} bytes, over its ${f.budgetBytes}-byte budget.`);
   }
   if (Number.isInteger(f.staleCount) && f.staleCount > 0) {
-    notes.push(`${f.staleCount} canonical document(s) are STALE against the repository they are mirrored from — verify before relying on them.`);
+    notes.push(`${f.staleCount} foundation(s) are STALE against the repository they are mirrored from — verify before relying on them.`);
   }
   if (Number.isInteger(f.unreachableCount) && f.unreachableCount > 0) {
     notes.push(`${f.unreachableCount} canonical document(s) could not be checked against their repository from this machine.`);
@@ -1696,9 +1696,9 @@ const PROJECT_CONFLICT_CLAUSE =
 // to all three intent blocks, unconditionally: unlike PROJECT_CONFLICT_CLAUSE
 // it applies whether or not a project is pinned.
 const WIKI_ONLY_CLAUSE =
-  "- You see this domain's wiki pages and its schema, not how any ingest ran nor the app's own ingest instructions. " +
+  "- You see this domain's wiki pages and its schema, not how any source was added nor the app's own instructions for adding it. " +
   "If asked why a page was or wasn't created, say plainly that you can't tell from here — do not guess a cause — " +
-  "and point to that ingest's warnings in the wiki's log.md and to the Wiki health panel on this domain's page.";
+  "and point to that run's warnings in the wiki's log.md and to the Wiki health panel on this domain's page.";
 
 /**
  * A SELECTION ASK's reading (Select and ask, CN-24.3/24.4, 2026-12-06): the
@@ -1936,7 +1936,7 @@ export const DATE_CONTEXT_HEADER = '- Other pages opened for context only — ne
 // Pre-release (2026-12-08): a "latest N" ask with nothing dated said "dated undefined" (only month and year had a period).
 export const DATE_NONE_LINE = (sel) => (sel.topic && sel.kind !== 'latest') ? `- The app found no source of the person's own dated ${periodWords(sel)} whose text names "${sel.topic}": say so plainly; never present another page as one.` : (sel.kind === 'month' || sel.kind === 'year'
   ? `- The app found no source of the person's own dated ${sel.kind === 'month' ? humanDate(sel.month).replace(' (month only)', '') : sel.year}`
-  : "- The app found no source of the person's own with a date (its own, the day it was ingested, or the day its page was created)")
+  : "- The app found no source of the person's own with a date (its own, the day it was added, or the day its page was created)")
   + ': say so plainly; never present another page as one.';
 function dateSelectedList(sel, chosen, cards) {
   const inSel = new Set(sel.paths);
@@ -3634,7 +3634,7 @@ export async function sendMessage(domain, conversationId, userMessage, opts = {}
       conversationId: null,
       isNew: false,
       title: null,
-      answer: "This domain's wiki is empty. Ingest some sources first.",
+      answer: "This domain's wiki is empty. Add some sources first.",
       citations: [],
     };
   }

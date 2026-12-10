@@ -3,7 +3,7 @@ import { isValidDomain, isValidSlug } from '../util.js';
 export const getSummaryDefinition = {
   name: 'get_summary',
   description:
-    'Get the full summary page for a specific ingested source (one source = one summary). ' +
+    'Get the full summary page for a specific added source (one source = one summary). ' +
     'Summaries contain the original document\'s key facts plus links to every entity and ' +
     'concept extracted from it — use them to trace knowledge back to its source.',
   inputSchema: {

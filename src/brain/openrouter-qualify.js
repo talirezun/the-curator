@@ -501,7 +501,7 @@ export async function pickProbeSource(domain, opts = {}) {
   }
   const e = new Error(
     `The "${domain}" domain has no readable source document in its raw/ folder, so a realistic ` +
-    'ingest prompt cannot be built for it. Ingest a text or markdown source into this domain first, ' +
+    'prompt for adding a source cannot be built for it. Add a text or markdown source to this domain first, ' +
     'then try again.' + (tried.length ? ` (Tried: ${tried.slice(0, 3).join('; ')})` : ''),
   );
   e.code = 'QUALIFY_NO_SOURCE';
@@ -551,10 +551,10 @@ export async function assembleProbePrompt(domain, opts = {}) {
 
   if (promptChars < MIN_REALISTIC_PROMPT_CHARS) {
     const e = new Error(
-      `The "${domain}" domain is too small to measure a model against: its real ingest prompt is only ` +
+      `The "${domain}" domain is too small to measure a model against: its real prompt for adding a source is only ` +
       `${promptChars.toLocaleString()} characters. A meaningful result needs a wiki with a real index and ` +
       'page inventory behind it — measuring against a nearly-empty domain would produce a number that ' +
-      'says nothing about how the model behaves on yours. Ingest more sources first.',
+      'says nothing about how the model behaves on yours. Add more sources first.',
     );
     e.code = 'QUALIFY_DOMAIN_TOO_THIN';
     throw e;

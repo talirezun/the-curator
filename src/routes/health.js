@@ -160,8 +160,8 @@ async function assertWritableDomain(domain) {
   await assertDomain(domain);
   if (await isDomainReadonly(domain)) {
     const err = new Error(
-      `Domain "${domain}" is a read-only Shared Brain mirror — fixes here would be ` +
-      `overwritten on the next Pull. Fix the issue in your personal contributing domain, ` +
+      `Domain "${domain}" is a read-only copy of a Shared Brain — fixes here would be ` +
+      `overwritten on the next Get updates. Fix the issue in your personal contributing domain, ` +
       `then press Send on that Shared Brain's page in Team's brain.`
     );
     err.status = 400;

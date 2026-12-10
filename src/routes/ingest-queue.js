@@ -127,7 +127,7 @@ const upload = multer({
     const allowed = ['.txt', '.md', '.pdf'];
     const ext = path.extname(file.originalname).toLowerCase();
     if (allowed.includes(ext)) return cb(null, true);
-    const err = new Error(`Unsupported file type: ${ext} — The Curator can ingest .txt, .md and .pdf files.`);
+    const err = new Error(`Unsupported file type: ${ext} — The Curator can add .txt, .md and .pdf files.`);
     err.curatorUserFacing = true;
     cb(err);
   },

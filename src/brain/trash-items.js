@@ -354,7 +354,7 @@ async function checkParent(kind, o, liveDomains) {
     };
   }
   if (await isDomainReadonly(o.domain)) {
-    return { ok: false, reason: 'readonly', message: `"${o.domain}" is a read-only Shared Brain mirror. Nothing can be restored into it.` };
+    return { ok: false, reason: 'readonly', message: `"${o.domain}" is a read-only copy of a Shared Brain. Nothing can be restored into it.` };
   }
   if (kind === 'scopes' && o.project !== o.domain) {
     const pAbs = resolveInsideState(o.domain, o.project);

@@ -112,7 +112,7 @@ function checkProvider() {
       return check('provider', 'AI provider key', 'warn', err.message);
     }
     return check('provider', 'AI provider key', 'warn',
-      'No API key configured. Add one in Settings to enable ingest, chat, and AI Health.');
+      'No API key configured. Add one in Settings to enable adding sources, Ask and AI Health.');
   }
 }
 

@@ -464,10 +464,10 @@ function enterIngest() {
   if (_ingestInFlight > 1) {
     _ingestInFlight--;
     throw new Error(
-      'Refused to run two ingests at once. Batch ingest is strictly sequential — running two ' +
-      'ingests of the same domain in parallel creates duplicate wiki pages, because each one ' +
+      'Refused to add two sources at once. A batch is strictly sequential — adding two ' +
+      'sources to the same domain in parallel creates duplicate wiki pages, because each one ' +
       'snapshots the existing page list before the other has written to it. This is a bug in ' +
-      'The Curator; nothing was ingested for this file.'
+      'The Curator; nothing was added for this file.'
     );
   }
 }
@@ -792,8 +792,8 @@ export async function assertDomainUsable(domain) {
   }
   if (await isDomainReadonly(domain)) {
     throw statusErr(400,
-      `Domain "${domain}" is a read-only Shared Brain mirror — it is updated by "Get updates" on that Shared Brain's page in ` +
-      `Team's brain, and direct writes would be overwritten on the next pull. Ingest into your ` +
+      `Domain "${domain}" is a read-only copy of a Shared Brain — it is updated by "Get updates" on that Shared Brain's page in ` +
+      `Team's brain, and direct writes would be overwritten on the next Get updates. Add the source to your ` +
       `personal opted-in domain instead, then press Send on that Shared Brain's page in Team's brain.`
     );
   }
@@ -1181,9 +1181,9 @@ function buildBasisString({ domain, provider, model, price, stats, indexBytes, s
   return (
     `Estimated for ${providerLabel} "${modelName || '(no model configured)'}" against the "${domain}" domain, ` +
     `currently ${domainSize}. Cost depends heavily on how large this wiki ALREADY is, not just on the files ` +
-    `being ingested: every AI call re-sends the existing page list so the model can link to (not duplicate) ` +
+    `being added: every AI call re-sends the existing page list so the model can link to (not duplicate) ` +
     `what is already there.${overheadNote} This estimate is not a flat rate — it is derived from this domain's ` +
-    `REAL current page inventory and index, run through the same prompt-assembly code the ingest itself uses. ` +
+    `REAL current page inventory and index, run through the same prompt-assembly code adding a source itself uses. ` +
     `It is size-based, not a real text extraction (no file content is read at estimate time), so document ` +
     `length is a proxy. usdLow assumes prompt-caching applies (multi-call documents only); usdHigh assumes ` +
     `it does not. Both ends are estimates rather than limits — actual spend can land above the range, and ` +
@@ -1319,7 +1319,7 @@ export async function estimateIngestQueueCost(domain, files, opts = {}) {
     const size = rawSize;
     const ext = path.extname(name).toLowerCase();
     if (!ACCEPTED_EXTENSIONS.has(ext)) {
-      rejected.push({ name, reason: `Unsupported file type: ${ext || '(none)'} — The Curator can ingest .txt, .md and .pdf files.` });
+      rejected.push({ name, reason: `Unsupported file type: ${ext || '(none)'} — The Curator can add .txt, .md and .pdf files.` });
       continue;
     }
     if (size > MAX_FILE_BYTES) {
@@ -1527,7 +1527,7 @@ async function createJobInner({ domain, uploadedFiles, overwrite = false, budget
   if (active) {
     throw statusErr(
       409,
-      `A batch ingest is already active (job ${active.jobId}, domain "${active.domain}", status ${active.status}). ` +
+      `A batch is already active (job ${active.jobId}, domain "${active.domain}", status ${active.status}). ` +
       `Wait for it to finish, or pause/cancel it, before starting another.`,
       { activeJobId: active.jobId }
     );
@@ -1572,7 +1572,7 @@ async function createJobInner({ domain, uploadedFiles, overwrite = false, budget
       if (existsSync(existingRawPath) && !overwrite) {
         item.status = 'skipped';
         item.finishedAt = new Date().toISOString();
-        item.error = `"${name}" has already been ingested into this domain (found in raw/). Skipped — re-create the batch with overwrite to re-ingest it.`;
+        item.error = `"${name}" has already been added to this domain (found in raw/). Skipped — re-create the batch with overwrite to add it again.`;
         try { await unlink(f.path); } catch { /* best-effort temp cleanup */ }
         items.push(item);
         continue;
@@ -1591,7 +1591,7 @@ async function createJobInner({ domain, uploadedFiles, overwrite = false, budget
       if (seenInBatch.has(nameKey)) {
         item.status = 'skipped';
         item.finishedAt = new Date().toISOString();
-        item.error = `Another file in this batch is also called "${name}". Only the first was ingested — two files with the same name would be merged into a single wiki page, silently losing one of them. Rename it and ingest it separately.`;
+        item.error = `Another file in this batch is also called "${name}". Only the first was added — two files with the same name would be merged into a single wiki page, silently losing one of them. Rename it and add it separately.`;
         try { await unlink(f.path); } catch { /* best-effort temp cleanup */ }
         items.push(item);
         continue;
@@ -2471,7 +2471,7 @@ async function processItemInner(jobId, itemIdx, ingestFileImpl) {
         // before the abort may have MERGED into pages that already existed,
         // and unpicking that is destructive in a way an abandoned page is not.
         it.error = 'Stopped partway through — some pages may already have been written. ' +
-                   'Re-ingest this file to complete it.';
+                   'Add this file again to complete it.';
         // A cancelled item HAS SPENT MONEY — a mid-document cancel can be nine
         // Phase-2 calls deep. Attribute what was measurably billed, and stamp
         // the partial usage on the item so the manifest and the wire stop
@@ -2881,7 +2881,7 @@ export async function recoverOnBoot() {
             it.finishedAt = new Date().toISOString();
             it.error = it.error ||
               'Interrupted by an app restart and never completed, and this batch had already finished. ' +
-              'Ingest this file again to add it.';
+              'Add this file again to include it.';
             changed = true;
           }
         }
@@ -2894,7 +2894,7 @@ export async function recoverOnBoot() {
         job.pausedReason = 'interrupted';
         job.pausedMessage =
           'The app restarted while this batch was running. The interrupted item will be re-run from the ' +
-          'start on resume (ingest is safe to re-run). Review progress below, then click Resume to continue.';
+          'start when continued (adding a source is safe to repeat). Review progress below, then continue.';
         job.currentIndex = null;
         changed = true;
       }
