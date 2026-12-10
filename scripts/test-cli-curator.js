@@ -677,7 +677,7 @@ function freshSession(harness, sid, cwd = WORK) {
 
   const start = freshSession('claude-code', 'S-OWN');
   const injected = parseOut(start)?.hookSpecificOutput?.additionalContext || '';
-  ok(/Opened the newest work-stream, scope 'antigravity' \(last saved by Antigravity\) — not Claude Code's own\./.test(injected),
+  ok(/Opened the newest scope: 'antigravity' \(last saved by Antigravity\) — not Claude Code's own\./.test(injected),
     'session-start opens the newest scope and SAYS it is another agent harness\'s');
   ok(/Claude Code's saves go to its own scope 'claude-code'/.test(injected),
     '…and says Claude Code\'s saves go to its own scope');
@@ -1263,7 +1263,7 @@ section('§10  Two installs, one computer — the usage log and the computer id'
   ok(out.includes('also on this computer:'), 'doctor names the SECOND usage log');
   ok(out.includes('alices-macbook-pro-9a8b7c') && out.includes('alices-macbook-pro-4d3e2f'),
     '…and BOTH computer ids');
-  ok(/ONE computer, TWO machine ids/.test(out),
+  ok(/ONE computer, TWO computer ids/.test(out),
     '…saying in one line what that costs — two <machine> folders for one computer');
   ok(/reported, not repaired/.test(out),
     '…and that nothing was changed, because minting is not this command\'s to move');

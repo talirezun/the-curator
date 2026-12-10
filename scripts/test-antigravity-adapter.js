@@ -208,7 +208,7 @@ section('§2  session-start (PreInvocation): once per conversation, in its own e
   ok(typeof parse(ctx)?.injectSteps?.[0]?.ephemeralMessage === 'string',
     '`my-curator context --for-hook --harness antigravity` emits the same envelope');
   // v3.76.0: the injection says whose work-stream it opened and where saves go.
-  ok(/Opened the newest work-stream, scope 'main' \(.*\) — not Antigravity's own\. Antigravity's saves go to its own scope 'antigravity'/.test(text || ''),
+  ok(/Opened the newest scope: 'main' \(.*\) — not Antigravity's own\. Antigravity's saves go to its own scope 'antigravity'/.test(text || ''),
     "the bootstrap says it opened `main`, not Antigravity's own, and that Antigravity's saves go to `antigravity`",
     (text || '').split('\n').find((l) => /saves go/.test(l)));
   ok(/Antigravity's saves go to its own scope 'antigravity'/.test(parse(ctx)?.injectSteps?.[0]?.ephemeralMessage || ''),

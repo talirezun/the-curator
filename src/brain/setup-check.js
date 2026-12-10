@@ -1691,7 +1691,7 @@ export function collectProjectSetup(o) {
       if (m?.bridge?.observation) lines.push(m.bridge.observation);
       if (m?.bridge?.badFile) reveal = m.bridge.badFile.file;
       if (a?.mcpConfig?.note) lines.push(a.mcpConfig.note);
-      evidence.push({ heading: 'MCP server', lines, ...(reveal ? { reveal } : {}) });
+      evidence.push({ heading: 'MCP bridge', lines, ...(reveal ? { reveal } : {}) });
     }
 
     // Skills

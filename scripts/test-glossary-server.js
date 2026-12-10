@@ -76,6 +76,7 @@ export const RETIRED = [
 // ── Allowed forms (each says why) ────────────────────────────────────────────
 // { file: RegExp on the repo-relative path, text: RegExp on the sentence, why }
 export const ALLOW = [
+  { file: /^src\/brain\/setup-check\.js$/, text: /^MCP bridge$/, why: 'the evidence heading is a KEY the front end maps to its own words (views/setup-step.js EVIDENCE_HEADINGS); it is never shown as is' },
   { file: /^(desktop\/lib\/(pulse-strip|tray-model)\.js|src\/brain\/tray-summary\.js)$/, text: /\bagent tools?\b|\ba tool\b/, why: 'the menu-bar strip and the collision notice are held to character budgets (test-tray-paint, test-tray-shell: 48 and 71 characters); "agent harnesses" does not fit, so the tray keeps its short word until the budgets are re-measured' },
   { file: /^src\/routes\/config\.js$/, text: /Select your Knowledge Base folder/, why: 'the folder-picker prompt is a command line pinned byte-for-byte against the shipped one by test-install-mode (§5b); it changes with that pin, in its own release' },
   { file: /^src\/brain\/chat\.js$/, text: /canonical document|Canonical documents|standing brief|Standing brief|Work journal|^Journal: |work-stream|how any ingest ran|that ingest's warnings|the day it was ingested|this machine/, why: 'the Ask prompt: sent to the model, and pinned byte-for-byte by test-chat-pinned and test-chat-recency until the Ask words move' },

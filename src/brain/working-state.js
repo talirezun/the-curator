@@ -1526,7 +1526,7 @@ export const STATE_SECTIONS = [
 ];
 
 export const BRIEF_SECTIONS = [
-  { key: 'brief',        heading: 'Brief',                      kind: 'prose' },
+  { key: 'brief',        heading: 'Standing brief',                      kind: 'prose' },
   { key: 'decisions',    heading: 'Firm decisions — do not re-litigate', kind: 'list'  },
   { key: 'workingModel', heading: 'Working model',                       kind: 'prose' },
   { key: 'pointers',     heading: 'Pointers to depth',                   kind: 'list'  },
@@ -2923,7 +2923,7 @@ export function briefTemplate(project) {
   return [
     `# ${project}`,
     '',
-    '## Brief',
+    '## Standing brief',
     '',
     '_What is this project, and what does "done" look like? Replace this line._',
     '',
