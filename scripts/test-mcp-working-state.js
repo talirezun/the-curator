@@ -110,6 +110,7 @@ const env = { ...process.env };
 for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'GITHUB_TEST_REPO', 'GITHUB_TEST_PAT', 'DOMAINS_PATH', 'LLM_MODEL']) {
   delete env[k];
 }
+env.CURATOR_TEST_TRUST_HANDOFF_SEEN = '1'; // this suite pins the delta read over handoffs its own tree wrote (see working-state.js)
 env.CURATOR_TEST_DOMAINS_DIR = DOMAINS_DIR;
 env.CURATOR_TEST_USER_DATA_DIR = USER_DATA_DIR;
 

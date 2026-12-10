@@ -5176,9 +5176,12 @@ export async function readWorkingState(project, opts = {}) {
         // `{slug: sha256}`; null when the handoff carries no such section.
         // `getProjectContext` uses it as the default `seenHashes`.
         foundationsRead: parseFoundationsRead(clean),
-        // The version stamp every save carries (`Curator: X.Y.Z` on its provenance line); null when absent.
-        curatorVersion: ((clean.match(/^_.*?· Curator: (\d+\.\d+\.\d+)_\s*$/m) || [])[1]) || null,
       };
+      // The version stamp every save carries (`Curator: X.Y.Z` on its provenance line); null when absent.
+      // NOT enumerable: it is read by getProjectContext's heal and must not appear in any read envelope.
+      Object.defineProperty(out.current, 'curatorVersion', {
+        value: ((clean.match(/^_.*?· Curator: (\d+\.\d+\.\d+)_\s*$/m) || [])[1]) || null, enumerable: false,
+      });
     }
   }
   if (!out.current) out.current = { present: false };
@@ -9944,7 +9947,9 @@ export async function getProjectContext(domain, project, opts = {}) {
     // until it changed. A handoff not stamped `Curator: 4.14.1` or later is therefore trusted only for the
     // read-first documents (always delivered whole); the rest are sent once more, and the next save
     // records only what was delivered. Handoffs written since carry no such doubt. One-time cost.
-    if (!versionAtLeast(state.current.curatorVersion, SEEN_DELIVERED_ONLY_SINCE_VERSION)) {
+    // TEST-ONLY seam (CURATOR_TEST_* family, unset in production): suites that pin the delta read's bytes over a handoff
+    // written by THIS working tree (still stamped 4.14.0 until the release bump) say the handoff is trusted.
+    if (process.env.CURATOR_TEST_TRUST_HANDOFF_SEEN !== '1' && !versionAtLeast(state.current.curatorVersion, SEEN_DELIVERED_ONLY_SINCE_VERSION)) {
       const keep = new Set(routedDocs.filter((d) => d.readFirst === true).map((d) => d.slug));
       seenHashes = Object.fromEntries(Object.entries(seenHashes).filter(([k]) => keep.has(k)));
     }

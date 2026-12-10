@@ -68,6 +68,7 @@ process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS;
 // v3.77.0: this suite pins the READ pipeline's bytes over handoffs written
 // the pre-v3.77.0 way; the writer's `Curator:` stamp (asserted on its own in
 // test-setup-routes.js §7) would move every `bytes` figure by its length.
+process.env.CURATOR_TEST_TRUST_HANDOFF_SEEN = '1'; // this suite pins the delta read over handoffs its own tree wrote (see working-state.js)
 process.env.CURATOR_TEST_NO_VERSION_STAMP = '1';
 process.on('exit', () => {
   try {

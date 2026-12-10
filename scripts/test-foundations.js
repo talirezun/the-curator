@@ -67,6 +67,7 @@ process.on('exit', () => {
     }
   } catch { /* best effort */ }
 });
+process.env.CURATOR_TEST_TRUST_HANDOFF_SEEN = '1'; // this suite pins the delta read over handoffs its own tree wrote
 
 const WS = await import('../src/brain/working-state.js');
 const {

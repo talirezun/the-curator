@@ -72,6 +72,7 @@ const USER_DATA = path.join(TMP, 'userdata');
 mkdirSync(DOMAINS, { recursive: true });
 mkdirSync(USER_DATA, { recursive: true });
 process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS;
+process.env.CURATOR_TEST_TRUST_HANDOFF_SEEN = '1'; // this suite pins the delta read over handoffs its own tree wrote (see working-state.js)
 process.env.CURATOR_TEST_USER_DATA_DIR = USER_DATA;
 for (const k of ['GEMINI_API_KEY', 'ANTHROPIC_API_KEY', 'DOMAINS_PATH', 'LLM_MODEL']) delete process.env[k];
 
