@@ -914,7 +914,7 @@ Retired in 4.13.0: Next time, "Before your next session", Recent/Past sessions, 
 
 Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#project-context--what-the-screen-shows
 
-## What does the Agent harnesses tab of a project check? (the System check)
+## What does the Agent harnesses tab of a project check?
 
 **Projects → a project → Agent harnesses** (the Agents tab from 4.3.0 until 6.1; step 5 "Setup" of the Context page from 3.77.0) checks whether each agent harness — the app your agent runs in: Claude Code, Claude Desktop, Codex, Cursor, Antigravity, opencode — can reach that project from this computer. The check is read-only: it reads files and runs read-only `git`, and never writes to a skills folder or your repository. Every fix is a button that copies, downloads, reveals a file in Finder (on a Mac only), or runs Back up now, and you paste. The exception is **Connect** in Connect an agent harness (**Install for me** in Settings → MCP server) for Claude Desktop, Cursor or Antigravity (Claude Desktop only on Windows), which writes only the `my-curator` entry, after a preview, keeping the original. On Windows it reads Claude Desktop's settings under `%APPDATA%` and `%LOCALAPPDATA%`.
 
@@ -979,7 +979,7 @@ The words in Pro's table cells (yes, needs a fix, can’t check here, not checke
 
 No. Setup only reads files already on disk; it never asks a harness whether it is open. A closed harness with a correct config file reads the same as an open one.
 
-## When does System check again?
+## When does The Curator check again?
 
 Press **Check again** on the Agent harnesses tab, beside "checked N ago" (it moved there from the sidebar in round 3; it was Re-check before 4.3.0). It also re-checks by itself when you come back to the window and the last reading is more than 10 seconds old, so a fix made in Finder or a terminal shows up without a click. Re-checking changes nothing.
 

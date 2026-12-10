@@ -2922,7 +2922,7 @@ still writes the remote-tracking ref (`origin/main`); nothing else is written.
 **Every failure answers `{error, detail?, code?}`** (v3.99.2, `describeSyncError()` in
 `src/brain/sync.js`): `error` a plain sentence, `detail` git's text with credentials
 stripped and the home folder shown as `~`, `code` one of the `sync-*` codes in the
-[error catalogue](errors.md#sync) (`sync-token-rejected`, `sync-token-no-access`,
+[error catalogue](errors.md#backup) (`sync-token-rejected`, `sync-token-no-access`,
 `sync-repo-not-found`, `sync-offline`, `sync-remote-ahead`, `sync-merge-conflict`,
 `sync-busy-retry`, `sync-held-back-collision`, `sync-nested-repo`, `sync-git-missing`,
 `sync-index-locked` (v4.1.2: git left `.knowledge-git/index.lock` behind; never removed
@@ -3400,7 +3400,7 @@ no response, no error, no detail (an echo of it is replaced with `***`) and no l
 (`GitHub GET repos/owner/name → 401: Bad credentials`), sanitised and capped at 600
 characters. On every one of them `.sharedbrain-config.json` is byte-identical to before.
 The sentences are `SHAREDBRAIN_TOKEN_MESSAGES` (published in the
-[error catalogue](errors.md#shared-brain-replacing-the-token)).
+[error catalogue](errors.md#shared-brain-replacing-the-github-token)).
 
 | Status | `code` | When |
 |---|---|---|
@@ -4013,7 +4013,7 @@ at 500 chars) when it sent one.
 
 ---
 
-## System check (`/api/setup`) *(v3.77.0)*
+## Connection steps (`/api/setup`) *(v3.77.0)*
 
 Backs **Projects › Agents** and **Settings › Agents › Agent harnesses**. The
 GETs read this computer's agent-tool config files (only whether each names `my-curator`, plus our
@@ -6010,7 +6010,7 @@ when nothing could be read.
 | `windowDays` | number | The window's width in days (7) |
 | `since` | ISO string | The window's start |
 | `partial` | boolean | `true` when a journal was read only from its tail, the index was truncated, or the list hit its cap of 200 saves — the list is then a floor ("at least") |
-| `saves[]` | array | Newest first: `{ at, scope, machine, tool, label, wrongScope }` — `machine` is the raw computer id; `tool` the normalised harness id (or `null`); `wrongScope` is `true` when the save went under ANOTHER name — the System check's rule (`saveScopeVerdict` in `src/brain/setup-check.js`: the scope is not the harness's id and is `main` or another harness's id), applied to every save |
+| `saves[]` | array | Newest first: `{ at, scope, machine, tool, label, wrongScope }` — `machine` is the raw computer id; `tool` the normalised harness id (or `null`); `wrongScope` is `true` when the save went under ANOTHER name — the connection steps' rule (`saveScopeVerdict` in `src/brain/setup-check.js`: the scope is not the harness's id and is `main` or another harness's id), applied to every save |
 
 **`savesByTool`** *(v3.74.0, `projectSavesByTool()` in `src/routes/memory.js`)* — this project's
 saves, per tool, over the pulse strip's fixed 7-day window (independent of `since`/`limit` above),

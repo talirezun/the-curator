@@ -63,7 +63,7 @@ shortcut is never overwritten.
 
 Once it runs, the browser install on Windows behaves like the Windows app in these ways (v4.1.2):
 saves wait and try again for up to about 3 seconds when OneDrive or an antivirus holds a file; the
-project System check finds Claude Desktop's settings under `%APPDATA%` and `%LOCALAPPDATA%`; there is no
+project's connection steps find Claude Desktop's settings under `%APPDATA%` and `%LOCALAPPDATA%`; there is no
 **Reveal** button (it is Mac-only); the skill `.zip` files download; and the knowledge folder can't change
 while Backup is connected (disconnect Backup first). Details: [windows-app.md](windows-app.md).
 

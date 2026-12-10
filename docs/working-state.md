@@ -2666,7 +2666,7 @@ deepseek-harness` at commit `21638c56` (2026-09-27) showed the MCP entry belongs
 `~/.dsh/cordis.patch.yml` (or a profile's own copy) as a Cordis **patch** `insert` item — never
 `cordis.yml`, which the harness empties on every launch — while its hook file's location remains
 a value inside that same patch config, set per install, with nothing in the source naming a fixed
-path. So the System check's Bridge cell for `dsh` can read `configured` while its Hooks cell still
+path. So the connection steps' MCP server cell for `dsh` can read `configured` while its Hooks cell still
 reads `unverified`, on the same row, for the same tool.
 
 `--allow-withheld` lays the wiring for a refused-by-default harness anyway, knowing it stays inert
@@ -2786,7 +2786,7 @@ read. It is never the raw working directory the harness sent, never a transcript
 present on any event but `session-start`; `cleanRepoPath()` drops anything that is not an absolute,
 plain, reasonably short string before it is even considered, and `scripts/test-hook-log.js` asserts
 the *only* path in the whole log, across every event, is this one marker folder on a start line.
-Recording it was approved by the maintainer on 2026-09-28, specifically so the System check's
+Recording it was approved by the maintainer on 2026-09-28, specifically so the connection steps'
 repository-candidate detection (`hook-log` in [§13e](user-guide.md#13e-connecting-an-agent-harness-in-the-app))
 has a third source beyond Claude Code's own project list and this project's foundation folders: a
 folder a Curator hook has actually started a session in for this project, on this computer. Like the
@@ -3018,7 +3018,7 @@ your back up credential — set it once in **Settings › Knowledge folder › G
 which shows only its last four characters back and offers a one-click **Test** against a named
 repository before you rely on it.
 
-**And a System check, so you don't have to remember the preconditions (v3.77.0–v4.3.0).** Projects →
+**And connection steps, so you don't have to remember the preconditions (v3.77.0–v4.3.0).** Projects →
 a project → **Agents** checks, for that project on this computer, what several agent harnesses
 (the apps your agent runs in: Claude Code, Codex, Cursor, Antigravity…) and several computers need,
 one row per agent with one status (Ready · Needs you · Not connected) and its next step — and

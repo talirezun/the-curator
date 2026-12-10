@@ -43,7 +43,7 @@ Nothing has been renumbered; only grouped.
 11. [Read a wiki page](#11-read-a-wiki-page)
 12. [See your knowledge graph in Obsidian](#12-see-your-knowledge-graph-in-obsidian)
 13. [Three ways to talk to your knowledge (Ask · Obsidian · MCP)](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp)
-17. [Health](#17-health)
+17. [Health](#17-wiki-health)
 
 **CONTEXT — what a project gives an agent, and how it travels**
 
@@ -52,9 +52,9 @@ Nothing has been renumbered; only grouped.
 
 13b. [Working state — carrying context between sessions](#13b-working-state--carrying-context-between-sessions)
 13c. [Making capture real — the command, the hooks and the meter](#13c-making-capture-real--the-command-the-hooks-and-the-meter)
-13d. [Working with several agent tools and several computers — the setup checklist](#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist)
+13d. [Working with several agent tools and several computers — the setup checklist](#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist)
     — start with **[What travels between your computers, and how](#what-travels-between-your-computers-and-how)**
-13e. [The System check in the app](#13e-the-system-check-in-the-app) — the **Agent harnesses** tab
+13e. [Connecting an agent harness in the app](#13e-connecting-an-agent-harness-in-the-app) — the **Agent harnesses** tab
 15. [Backup across computers (Backup)](#15-backup-across-computers)
 15b. [Shared Brain](#15b-shared-brain)
 
@@ -124,7 +124,7 @@ flowchart TD
 
 **Why the third one is different.** Knowledge is additive: everything you learn about a topic is worth keeping. Working state is not — "blocked on the login bug" stops being true the moment you fix it, and a store that merely *added* the fix would leave the stale blocker sitting there beside it. So each save of your working state replaces the one before it. Knowledge grows; state is current or it is worthless.
 
-Layer 3 also holds the third kind of context, a project's **foundations** — its architecture, its firm decisions, its conventions. Those are not volatile and are not merged either: each one is replaced whole and read verbatim, so an agent gets the document rather than a paraphrase of it. → [§13b, Foundations](#documents--the-files-that-travel-with-a-project).
+Layer 3 also holds the third kind of context, a project's **foundations** — its architecture, its firm decisions, its conventions. Those are not volatile and are not merged either: each one is replaced whole and read verbatim, so an agent gets the document rather than a paraphrase of it. → [§13b, Foundations](#foundations--the-files-that-travel-with-a-project).
 
 The middle layer is off unless you turn it on, and only the domains you explicitly opt in ever leave your computer.
 
@@ -163,7 +163,7 @@ which is the day the second becomes the first's future.
 | To ask your wiki questions and compile answers back into it | [§9 Ask your brain](#9-ask-your-brain) |
 | To build one wiki together with a group or team | [§15b Shared Brain](#15b-shared-brain) |
 | To carry build context between sessions, tools and computers | [§13b Working state](#13b-working-state--carrying-context-between-sessions) |
-| The foundations a project is built against | [§13b → Foundations](#documents--the-files-that-travel-with-a-project) |
+| The foundations a project is built against | [§13b → Foundations](#foundations--the-files-that-travel-with-a-project) |
 | The whole product in one document, including what it deliberately does not do | [Product Overview](product-overview.md) |
 
 > 📖 **For the long-form story** of why a brain matters and how the parts of The Curator fit together philosophically, read **[Knowledge Immortality — Building a Second Brain with The Curator](../research/articles/knowledge-immortality-second-brain.md)**. It's a 15-minute essay covering the Karpathy spark, what markdown gives you, every section of the app in plain language, and the case for *compounding* knowledge. Recommended before you start adding.
@@ -184,7 +184,7 @@ Batch-upload 20+ PDFs on a topic. The Curator extracts all distinct methodologie
 Upload reports, competitor analyses, and meeting transcripts. Build an intelligence layer where the most-referenced pages grow largest, giving you a visual heat map of your knowledge. Query for synthesised strategic answers that bypass recency bias.
 
 **Software Architects & Development Teams**
-Add architecture decision records, API specs, and post-mortems. New team members can ask *"Why did we choose X over Y?"* and get an answer cited directly from a document written years ago. The Curator becomes a conversational Senior Engineer that never leaves. The documents a build is *governed* by — rather than merely informed by — go in a project's [foundations](#documents--the-files-that-travel-with-a-project) instead, where they are kept verbatim and handed to an agent at the start of every session.
+Add architecture decision records, API specs, and post-mortems. New team members can ask *"Why did we choose X over Y?"* and get an answer cited directly from a document written years ago. The Curator becomes a conversational Senior Engineer that never leaves. The documents a build is *governed* by — rather than merely informed by — go in a project's [foundations](#foundations--the-files-that-travel-with-a-project) instead, where they are kept verbatim and handed to an agent at the start of every session.
 
 **Medical & Scientific Researchers**
 Drop in clinical trial PDFs and papers. The graph reveals hidden intersections — a compound used in one domain showing efficacy in another study — by visually bridging entity pages across your entire literature corpus.
@@ -1514,7 +1514,7 @@ including the largest.
 
 **Reading a wiki page** happens in an **overlay** that slides over the main column. You open it by clicking a `[source: …]` citation in a conversation answer, or from a domain's page list. Press **Esc**, click the dimmed area outside it, or click its **✕** to close it. It never survives moving to another rail item. *(v4.5.1)* When the overlay holds text you typed into one of its fields (a folder path, an agent's name), a click outside it does not close it — use **Esc** or **✕** — and a rail press first asks **Discard what you typed?** (**Keep editing** stays; **Discard and go** goes). See [§11](#11-read-a-wiki-page).
 
-**Health** lives **inside a domain**. Open **Domains**, pick a domain, and the **Health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-health).
+**Health** lives **inside a domain**. Open **Domains**, pick a domain, and the **Health** panel is the **Health** tab of that domain's page — because a health problem is always a problem with one specific wiki, not with the app. See [§17](#17-wiki-health).
 
 **Add** lives inside a domain too, as of v3.64.0 — the **Add** tab of the domain page (the **Add** section until v4.4.0),
 where the files land. It is the same panel, not a copy of it. The full-page Add view has no
@@ -1785,7 +1785,7 @@ The sidebar, the header and the tab always show the same count.
 | Tab | Simple shows | Pro adds |
 |---|---|---|
 | **Handoffs** | **Needs you** (above). **Latest handoff** as a compact card — the harness's monogram, computer and age, the headline, one line and counts such as *"3 next steps · 1 open question · 2 more parts"* — which opens the **Latest handoff** drawer. Lines from the card flow into **Who can continue on this computer**: one pick per agent harness with a state word — **✓ Can continue**, **◆** a reason word, or **○ Not connected here** (with a quiet **Connect…**). Then the saves timeline **Handoffs · last 7 days** (the tab's picture; every dot opens that save), with its legend in the ⓘ (not four lines under it). Then two rows: **Earlier work (N)** — the latest handoff of earlier work, kept in full, grouped by agent harness (*"the latest handoff of earlier work · kept in full · Claude app 41 · Antigravity 3"*) — and **Every save**, which says what was kept (*"817 saves in the last 7 days = 48 handoffs kept in full (3 latest + 45 older) + 769 replaced (headline only) · 2 computers"* in Pro; Simple says *"817 saves in the last 7 days · 48 can be opened in full · 2 computers"* — one window, physical computers) and opens a table of every save in the range | **7 days · 30 days · All** on the timeline; one lane per agent harness × computer instead of one per computer; **saves per day** under the axis; the name each save was saved under, in the save drawers |
-| **Agent harnesses** | **One grid: agent harness × computer** — this computer first, then each of your other computers *"as of its last backup, ‹age›"*. A cell is one mark and one word: **✓ Can continue**, a ◆ reason (*Instructions old*) with **Fix it in Handoffs ›** (the fix lives once, in the Handoffs tab's **Needs you**), or **Set up later · ‹reason›** for a harness not in use on this computer (no ◆; **I use it** in its drawer brings the ◆ back); under it **● in use now**, *open now* or *used ‹age›*. **The Claude app** is one row, with *Code tab* under its name: its Code tab is an agent harness that can continue from Claude Code's handoffs; its Ask is never a row here (v4.13.0). A **Claude Code** row (the Terminal, VS Code, JetBrains) is shown only when its own setup is found on this computer or it was used here; otherwise one quiet line says *"Claude Code in the Terminal, VS Code or JetBrains: not set up here"*. Another computer's cell says only what its saves prove — *"Saved 25 min ago · setup not known here"* or *"No save there"*; when that harness has a newer save from there on GitHub that is not here yet, the cell says so, and **Back up now** brings it in — and the line under the grid says: *"For other computers we only know what they saved — not their setup."* A harness's name opens its drawer (its four checks, what other computers' saves prove). **This project's instructions**: file chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer. Notices: files only on this computer (**Back up now**) and what does not travel. Full chapter: [§13e](#13e-the-system-check-in-the-app) | Under the grid, the steps table with *"checked … ago"* and **Check again**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*). *Can't check here* is a marker with an **ⓘ** that says why — for example, the skills can be in your Claude account, which The Curator can't read — and, when the harness can continue anyway, *It still can continue: it saved from here.* No prose in a cell. Since v4.13.0 the table has **no "Another computer" column and no "Next time" column**: the grid above says both, per computer, by name. **Skills on this Mac** (one row per skills folder, which harnesses read it, **Up to date** / **Skills old**) |
+| **Agent harnesses** | **One grid: agent harness × computer** — this computer first, then each of your other computers *"as of its last backup, ‹age›"*. A cell is one mark and one word: **✓ Can continue**, a ◆ reason (*Instructions old*) with **Fix it in Handoffs ›** (the fix lives once, in the Handoffs tab's **Needs you**), or **Set up later · ‹reason›** for a harness not in use on this computer (no ◆; **I use it** in its drawer brings the ◆ back); under it **● in use now**, *open now* or *used ‹age›*. **The Claude app** is one row, with *Code tab* under its name: its Code tab is an agent harness that can continue from Claude Code's handoffs; its Ask is never a row here (v4.13.0). A **Claude Code** row (the Terminal, VS Code, JetBrains) is shown only when its own setup is found on this computer or it was used here; otherwise one quiet line says *"Claude Code in the Terminal, VS Code or JetBrains: not set up here"*. Another computer's cell says only what its saves prove — *"Saved 25 min ago · setup not known here"* or *"No save there"*; when that harness has a newer save from there on GitHub that is not here yet, the cell says so, and **Back up now** brings it in — and the line under the grid says: *"For other computers we only know what they saved — not their setup."* A harness's name opens its drawer (its four checks, what other computers' saves prove). **This project's instructions**: file chips (*"✓ CLAUDE.md · current + your edits"*, *"◆ AGENTS.md · old"*), **Copy the instructions** (the primary when a file is old) and a **›** to the instructions drawer. Notices: files only on this computer (**Back up now**) and what does not travel. Full chapter: [§13e](#13e-connecting-an-agent-harness-in-the-app) | Under the grid, the steps table with *"checked … ago"* and **Check again**: one row per agent harness × **Connected** (its settings file) · **Knows The Curator** (its skills folder) · **Knows this project** (its instruction file, for example *"CLAUDE.md · current + your edits"*) · **Saved from here** (the proof, for example *"1 day"*). *Can't check here* is a marker with an **ⓘ** that says why — for example, the skills can be in your Claude account, which The Curator can't read — and, when the harness can continue anyway, *It still can continue: it saved from here.* No prose in a cell. Since v4.13.0 the table has **no "Another computer" column and no "Next time" column**: the grid above says both, per computer, by name. **Skills on this Mac** (one row per skills folder, which harnesses read it, **Up to date** / **Skills old**) |
 | **What they read** | **What they read at the start** — the picture to scale, *measured just now*, with **Window size** chips and **Change window or budget…**; then three rows, each opening the drawer on the right with the row kept selected: **Brief** · **Foundations** (**Add a document…**) · **Your brain and Team's brain** (**Add a brain…**) | Token figures instead of words; nothing else is Pro-only |
 
 **The picture on What they read** *(v4.13.0)*. The headline is what every agent harness reads at the
@@ -2211,7 +2211,7 @@ instructions**. A row's name opens the agent harness's
 [drawer](#the-drawer--one-reader-on-the-right): its checklist on this computer — Connected · Knows
 how to use The Curator · Knows this project · Has saved from this computer (the proof) — each line
 with one action. The full chapter — the rows, the drawer, the folder sheet and what Pro's table adds
-— is [§13e, The System check in the app](#13e-the-system-check-in-the-app).
+— is [§13e, Connecting an agent harness in the app](#13e-connecting-an-agent-harness-in-the-app).
 
 ##### What they read — what every agent reads first
 
@@ -2264,12 +2264,12 @@ to one place.
 |---|---|---|---|---|
 | **Written** | You, or an agent you asked | Yes, in the app's editor | Nothing — there is no source copy to re-read | Removes it. Cannot be undone from inside the app |
 | **Copied** | A one-time copy from a folder | Yes — editing it makes it "written by you" from then on | Nothing — it does not track the folder | Removes the copy only; the original file is untouched |
-| **Folder read-only copy** | A folder you keep in step | No — edit the file, then refresh | Re-reads the file from the folder and copies over anything changed | Removes this project's copy only; the file in your folder is untouched |
-| **GitHub read-only copy** | A GitHub repository you keep in step | No — edit it on GitHub, then refresh | Re-reads the file from the repository and copies over anything changed | Removes this project's copy only; the file on GitHub is untouched |
+| **Folder mirror** | A folder you keep in step | No — edit the file, then refresh | Re-reads the file from the folder and copies over anything changed | Removes this project's copy only; the file in your folder is untouched |
+| **GitHub mirror** | A GitHub repository you keep in step | No — edit it on GitHub, then refresh | Re-reads the file from the repository and copies over anything changed | Removes this project's copy only; the file on GitHub is untouched |
 
 **Adding doors** — the choices of **Add a document…**: **From this computer**, **From GitHub**, **Write one here** (v4.13.0) — are always enabled,
 at zero documents and at any number; adding always **appends**, never replaces. From this
-computer offers **Keep in step** (a folder read-only copy) or **Copy once**; Add from GitHub always read-only copies.
+computer offers **Keep in step** (a folder mirror) or **Copy once**; Add from GitHub always mirrors.
 Either door lists every candidate (path, size, age) with a live count of ticks and bytes against the
 project's 200 KB budget; a file over 512 KB is shown but never tickable; a name already taken lands
 under a readable suffix (*"lands as ‹name›"*). There is **no token field**: a GitHub read-only copy reads
@@ -2277,7 +2277,7 @@ with the read-only token you saved in [Settings › Knowledge folder](#github-re
 Backup's. A refusal, a partial add or a rate limit stays on the panel until your next action.
 
 **Freshness.** A GitHub-mirrored document reads **"GitHub · not checked"** until you press Refresh
-(it is compared only then, never on an ordinary read); a folder read-only copy set up on another computer
+(it is compared only then, never on an ordinary read); a folder mirror set up on another computer
 reads **"source not here"**, and pressing the word says what to do.
 
 **The start state is the control that changes what your agents get.** **Always read** — the full
@@ -2340,7 +2340,7 @@ it.** No control in the app creates or renames a single scope (since v3.75.0 you
 one](#deleting-a-handoff)), so the one decision worth making on purpose is *how you name them*. This section is that decision: what the words mean, six patterns
 with the exact line to paste into your brief, answers to the two questions people ask most, and
 three worked examples. **Setting up two tools or two computers for the first time?** Start with
-the [setup checklist in §13d](#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist)
+the [setup checklist in §13d](#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist)
 — ten steps, each with how to check it — and come back here to choose your scope names. **Wondering
 whether to keep one handoff or start new ones?** See [the first question below](#do-i-keep-one-handoff-or-make-new-ones).
 
@@ -2568,7 +2568,7 @@ overwrites, so send the complete state each time.
   and the `my-curator` command read it, whichever tool is running. (The MCP server itself does not —
   which is why the pointer names the project too.)
 - **Antigravity has its own row in The Curator's harness table (since v3.76.0).** The app's
-  **Agent harnesses** tab ([§13e](#13e-the-system-check-in-the-app)) shows all of the following for this
+  **Agent harnesses** tab ([§13e](#13e-connecting-an-agent-harness-in-the-app)) shows all of the following for this
   project on this computer; in a terminal, `my-curator doctor` shows whether its MCP config names the MCP server (it checks `~/.gemini/config/`,
   `~/.gemini/antigravity/` and `~/.gemini/antigravity-ide/`), whether `AGENTS.md`/`GEMINI.md` in
   this folder carry the block, and whether your installed skills match this version.
@@ -2923,7 +2923,7 @@ brief** — the handoff and the journal are written by an agent and by nothing e
 > it is a reader too: nothing in it writes.
 
 The menu bar icon also carries a small honesty check on a project that has **any copied
-document** (see [Foundations](#documents--the-files-that-travel-with-a-project), below — the store
+document** (see [Foundations](#foundations--the-files-that-travel-with-a-project), below — the store
 still calls this tier **foundations**; the screen calls it **Foundations**): when one or more
 copied documents, from any of the project's sources, no longer match the folder or repository
 they were copied from, its header sublabel gains **`· docs stale`**, or **`· N docs stale`** once
@@ -3759,7 +3759,7 @@ If the **app itself** restarts mid-batch (a crash, or an update), the batch is d
 
 **A file that needs no AI call costs $0, and says so.** A file that will be skipped, or whose exact content the current model has already read (even under another name), is marked **no AI call · $0** on the confirm screen and left out of the estimate; when such a file runs, its row reads **No AI call was needed, so nothing was spent**, judged from the calls actually made, and the summary counts how many **needed no AI call**.
 
-**8. When the batch finishes: an aggregate report, plus a free Health check.** Once every file has been processed (or skipped, or failed), the panel shows a summary — how many completed, how many failed, how many were skipped, total pages written, total warnings, and total spent. The Curator then automatically runs a **free, local Health scan** (no AI cost) across the whole domain and shows the results — broken links, pages nothing links to, and so on — so you can see the batch's overall effect on your wiki in one place. To act on anything it found, open **Domains**, pick that domain, and use its **Health** panel ([§17](#17-health)).
+**8. When the batch finishes: an aggregate report, plus a free Health check.** Once every file has been processed (or skipped, or failed), the panel shows a summary — how many completed, how many failed, how many were skipped, total pages written, total warnings, and total spent. The Curator then automatically runs a **free, local Health scan** (no AI cost) across the whole domain and shows the results — broken links, pages nothing links to, and so on — so you can see the batch's overall effect on your wiki in one place. To act on anything it found, open **Domains**, pick that domain, and use its **Health** panel ([§17](#17-wiki-health)).
 
 **About the spend figure on a cancelled batch.** If you cancelled the batch, the total is shown as **"at least $X"** rather than a flat number. That's honest, not vague: the AI call that was in flight when you clicked Cancel is never billed back to us in a way we can measure, so every dollar counted was really spent but the last fraction of one is missing.
 
@@ -3982,7 +3982,7 @@ The AI decides the page list for each source, and it can still leave something o
 
 1. **Adding's report** — the result panel, and the same text in the domain's `wiki/log.md` under that add's heading. A *"redirected to canonical"* line means X's content went into a page that already existed, possibly in the other folder (see the table above).
 2. **Search for it** — X may exist under a slightly different name, or in `concepts/` instead of `entities/`.
-3. **Health** on the domain's page ([§17](#17-health)) — broken links to X show that pages mention it and nothing was written for it.
+3. **Health** on the domain's page ([§17](#17-wiki-health)) — broken links to X show that pages mention it and nothing was written for it.
 4. **Fix it** — re-add the source (safe, see below), or ask your agent through the MCP to create the page.
 
 Asking **Ask** why is not useful: Ask reads your wiki's pages and the domain's schema, but it cannot see how adding a source ran or the app's own instructions. Since v3.81.0 it is told to say so and point you to the report and Health, instead of guessing a cause.
@@ -4231,7 +4231,7 @@ it used, and tells the model today's date. A month-only date is answered as a mo
 articles" can pick an article added last week. Health › **Add publication dates** fixes this
 for a summary whose own text states the date. It is free, never runs by itself, shows a preview first,
 and can be undone for 30 days in Recent changes; a read-only shared brain is refused. See
-[Health § 17](#17-health).
+[Health § 17](#17-wiki-health).
 
 ### What was read for this answer *(Pro)*
 
@@ -4279,7 +4279,7 @@ did not fit"* whenever any matching page was left out.
 > 2. **Author-aware catalogue** — every summary in your domain shows up in the catalogue with a "referenced by: X, Y, Z" suffix listing which entities link to it. The Ask can enumerate "everything by X" from this catalogue alone.
 > 3. **Intent detection (v3.0.8)** — the Ask reads what you're actually asking and shapes the answer to match: a **decision** question ("which of these should I write — recommend one") gets a direct recommendation up front; a **list** question ("list all…", "how many…") gets a focused, de-duplicated list; everything else gets a synthesised answer. It classifies your *question* (not text you paste in), so a word like "everything" buried in pasted notes no longer turns a recommendation request into a full-domain dump.
 >
-> 4. **Newest first (2026-12-07)** — a question about your newest sources ("the last 5 articles", "my latest notes", "what did I add this week", "Can you check my latest five articles? List them …") is read by DATE, not by keyword. Only a question about *your own* newest items counts: "What did Tesla report last year?" or "what does the latest report say about salinity" are ordinary questions, read by their words. "The latest articles about zinc" reads the newest articles *about zinc*. Every summary gets one date: the publication date its page records (a `published:` line in its front matter), otherwise the day it was first added to the wiki (its first entry in `log.md`). The newest articles are read in full first; after them come the *openings* (the first part, about 1,500 characters, plus the start of its Key Facts supplement) of up to 24 next-newest articles, inside the same reading budget, because many summaries say near their top when their article was written. The answer is told to rank by the date each text itself states when it states one, to say which date it used, and to say when a page's only date is the day it was *added*. The catalogue lists your summaries newest first with that date and whether it is *published* or *added*, and the answer is told today's date. A Key Facts supplement (*"Fact supplement to …"*, *"Fact supplement covering …"*, *"Key facts supplement for …"*) takes its article's date and is not counted as an article, and a saved answer is not an article either. Since 2026-12-07 a new add records `published:` when the source itself states its date — a `published:` or `date:` in a Markdown file's front matter, a *Published:* / *Date:* / *Written on* line near its top, or a byline such as *May 14, 2026 · 5 min read*; never a guess, never the day you added it, and a month alone stays a month (`2026-11`). For summaries added earlier, Health's **Add publication dates** fills it where the summary's own text says it (below, [§17](#17-health)). A summary with neither is still dated by the day it was *added*, so an older article added last week can still count as new.
+> 4. **Newest first (2026-12-07)** — a question about your newest sources ("the last 5 articles", "my latest notes", "what did I add this week", "Can you check my latest five articles? List them …") is read by DATE, not by keyword. Only a question about *your own* newest items counts: "What did Tesla report last year?" or "what does the latest report say about salinity" are ordinary questions, read by their words. "The latest articles about zinc" reads the newest articles *about zinc*. Every summary gets one date: the publication date its page records (a `published:` line in its front matter), otherwise the day it was first added to the wiki (its first entry in `log.md`). The newest articles are read in full first; after them come the *openings* (the first part, about 1,500 characters, plus the start of its Key Facts supplement) of up to 24 next-newest articles, inside the same reading budget, because many summaries say near their top when their article was written. The answer is told to rank by the date each text itself states when it states one, to say which date it used, and to say when a page's only date is the day it was *added*. The catalogue lists your summaries newest first with that date and whether it is *published* or *added*, and the answer is told today's date. A Key Facts supplement (*"Fact supplement to …"*, *"Fact supplement covering …"*, *"Key facts supplement for …"*) takes its article's date and is not counted as an article, and a saved answer is not an article either. Since 2026-12-07 a new add records `published:` when the source itself states its date — a `published:` or `date:` in a Markdown file's front matter, a *Published:* / *Date:* / *Written on* line near its top, or a byline such as *May 14, 2026 · 5 min read*; never a guess, never the day you added it, and a month alone stays a month (`2026-11`). For summaries added earlier, Health's **Add publication dates** fills it where the summary's own text says it (below, [§17](#17-wiki-health)). A summary with neither is still dated by the day it was *added*, so an older article added last week can still count as new.
 >
 > **Titles (2026-12-07)** — the catalogue names a page by its `# H1` (or a front-matter `title:`), the same title the reader and the MCP show; a page with no H1 is listed by its path. Before, a page without an H1 was listed under its first section heading, so many supplements read "Key Takeaways".
 >
@@ -5205,7 +5205,7 @@ The marks a row can carry answer different questions:
 |---|---|
 | The **coloured dot on the left** | Which domain is this? (identity — each domain keeps its colour) |
 | The **age** | How current is it? (in words; the row has no ring or clock glyph) |
-| The **health mark on the right** | Does anything wait for my decision? — drawn by Health ([§17](#17-health)): **◆ N** when choices wait, **✓** when no choice and no free repair waits, a neutral **○** otherwise (free repairs only, not checked yet on this computer, or checked before the wiki last changed — never shown as healthy) |
+| The **health mark on the right** | Does anything wait for my decision? — drawn by Health ([§17](#17-wiki-health)): **◆ N** when choices wait, **✓** when no choice and no free repair waits, a neutral **○** otherwise (free repairs only, not checked yet on this computer, or checked before the wiki last changed — never shown as healthy) |
 
 The last scan of each domain is kept on this computer (never backed up), so after a restart a domain
 you scanned yesterday still shows its result, and a result from **before the wiki last changed** is
@@ -5402,7 +5402,7 @@ See [the three kinds of context](#the-three-kinds-of-context-it-carries).
 The domain's **Health**: a ring that counts your pages (fine · in a free repair · waiting for
 your choice), then **one list** — **Free repairs**, **Your choices**, **Not checked yet** — and two
 quiet rows, **Recent changes** (undo for 30 days) and **Left as is**. Every row opens the right-side
-drawer; every AI button wears its price. See [§17](#17-health). The tab's badge is the number
+drawer; every AI button wears its price. See [§17](#17-wiki-health). The tab's badge is the number
 of choices that wait (◆). Pro draws the same list as one table. Its outcomes are never Pro-only.
 
 ### Shared Brain
@@ -5896,12 +5896,12 @@ All three read the same `domains/` folder. Nothing to back up between them. The 
 > your agent runs in — Claude Code, Codex, Cursor, Antigravity… The preconditions — the app
 > version, the MCP and skills in every harness, the block in `CLAUDE.md` *and* `AGENTS.md`, the
 > committed `.curator-project`, backing up at both ends — are one checklist in
-> [§13d](#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist), and
+> [§13d](#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist), and
 > the app checks them for you: **Projects → a project → Agent harnesses** shows the steps table
 > and one row per agent harness; its drawer holds the checklist — Connected, Knows how to use The
 > Curator, Knows this project, and its first save from this computer as the proof — with its
 > status, its reason and the one step to do, and **Needs you** on the Handoffs tab holds each fix
-> ([§13e](#13e-the-system-check-in-the-app)); **Connect an agent harness** walks the
+> ([§13e](#13e-connecting-an-agent-harness-in-the-app)); **Connect an agent harness** walks the
 > per-computer part in one flow. What an agent is handed at the start is the **What they read**
 > ([§7](#start-of-a-session-and-the-context-window)).
 > How to write the brief itself is [Writing a brief](#writing-a-standing-brief), below.
@@ -6186,7 +6186,7 @@ its own scope, named for its tool; never save under another agent's scope." · "
 handoff written by another agent harness or on another computer, say so and check its next steps against
 this checkout (`git log`, the tests) before acting." · "When I hand work over, open `latest` and
 tell me which scope and computer you opened." Everything else about the second computer is the
-[setup checklist](#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist),
+[setup checklist](#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist),
 not the brief.
 
 **How you know it landed:** the agent's first reply names, in one line, the rules it is adopting
@@ -6310,11 +6310,11 @@ rule, now checked per document rather than per project:
 | Kind | Who writes it | How it stays fresh | What a "stale" mark means |
 |---|---|---|---|
 | **Written** / **copied** (kept here) | You, or an agent you asked — the same commissioned-only rule the brief follows | Whoever you next ask to update it, again on your instruction. Nothing regenerates it automatically | Not applicable — there is no second copy to compare against, so a kept document is never marked stale |
-| **Mirrored**, from a folder or GitHub | Its source is the source of truth. The app/MCP only *read-only copies* — a byte-for-byte copy, never an edit | Refreshing that source re-reads each copied file, compares its sha256 against the stored copy, and copies over anything that changed | The stored copy's sha256 no longer matches the file at the recorded path — either it changed there, or that source is not reachable from this computer |
+| **Mirrored**, from a folder or GitHub | Its source is the source of truth. The app/MCP only *mirrors* — a byte-for-byte copy, never an edit | Refreshing that source re-reads each copied file, compares its sha256 against the stored copy, and copies over anything that changed | The stored copy's sha256 no longer matches the file at the recorded path — either it changed there, or that source is not reachable from this computer |
 
 A save to a copied document's slug is refused — *"edit it there and refresh"* — but a save under
-a **new** slug always succeeds, in any project, including one that read-only copies: `save_foundation` and
-the app's own **Write a document** create, they never overwrite a read-only copy.
+a **new** slug always succeeds, in any project, including one that mirrors: `save_foundation` and
+the app's own **Write a document** create, they never overwrite a mirrored document.
 
 **What an agent actually gets, and how you choose it** *(v3.62.0)*
 
@@ -6452,7 +6452,7 @@ any number of sources, at any time.
 |---|---|---|
 | **Curator keeps them** *(the default)* | Four skeleton documents are seeded immediately — `architecture.md`, `decisions.md`, `conventions.md`, `roadmap.md` — each a **prompt to answer**, not a fact. Optionally, on this same form, **start from files** — pick one or more existing `.md`/`.txt` documents from your computer and each becomes a real document alongside the seeds (untick "seed the four skeletons" if you don't want those too) | You have no repository yet, or the project is not code at all — research, a client engagement, a body of reading |
 | **Read-only copy from a repository on this Mac** | A path field plus **Find documents** scans that checkout for candidate files and offers them as checkboxes, each with a role you can correct — the checkout becomes this project's first source | You already have an architecture doc, a decisions log, or similar, checked in — or just sitting in a folder, whether or not that folder is a git repository |
-| **Read-only copy a GitHub repository** *(new in v3.65.0)* | Give it `owner/repo` — the https:// or git@ URL git itself prints works too — and, optionally, a branch and a folder inside it, then press **Find documents**. The Curator lists what it found over the network, sized, with the same running budget total as the local arm and (since v3.65.3) nothing pre-ticked, and copies whichever documents you tick the moment you confirm — no checkout on this computer required | You want a read-only copy on a computer that has never cloned the repository — a second Mac, a fresh install, a computer set up for agent work only |
+| **Mirror a GitHub repository** *(new in v3.65.0)* | Give it `owner/repo` — the https:// or git@ URL git itself prints works too — and, optionally, a branch and a folder inside it, then press **Find documents**. The Curator lists what it found over the network, sized, with the same running budget total as the local arm and (since v3.65.3) nothing pre-ticked, and copies whichever documents you tick the moment you confirm — no checkout on this computer required | You want a read-only copy on a computer that has never cloned the repository — a second Mac, a fresh install, a computer set up for agent work only |
 | **Decide later** | Nothing is written. The same choice reappears the first time you open this project's Foundations step, and both doors are open from the start regardless | You are not sure yet, or you are creating several projects at once and do not want to stop for each one |
 
 **Choosing the folder.** Beside the typed-path field sits a **Choose folder…** button — the same
@@ -6474,7 +6474,7 @@ layout a lot of real repositories already use. Nothing it finds is guessed *cont
 list shows you the path, the document's own first heading, its size, and how long ago it was last
 touched, and you tick what belongs. If it misses one, a typed path field beside the list adds it by
 hand. **The folder does not need to be a git repository at all** — a plain folder of documents works
-exactly as well as a read-only copy source; the only difference is that the Foundations table then shows the
+exactly as well as a mirror source; the only difference is that the Foundations table then shows the
 source path with no commit beside it, because there is no commit to show.
 
 **What is ticked by default, and why.** A scan of a real repository routinely turns up twenty or
@@ -6594,7 +6594,7 @@ was exactly one: asking an agent to write it.
 | **Add from this computer** (What they read → Foundations → **Add**) | Tick documents from a folder scan and either copy them in once, or keep the folder in step — your choice, appended to what is already there | You are adding one or more existing files, from anywhere on this computer |
 | **Add from GitHub** (What they read → Foundations → **Add**) | Tick documents found in a GitHub repository and read-only copy them in, appended to what is already there | The document already lives in a repository you want The Curator to keep re-reading from |
 | **Choose a file…**, inside **Write a document**'s editor | Read from your disk into the editor, shown to you, saved only when you press **Save** — a kept copy from here on, with no source to refresh from | You want to review or trim the text before it is saved, not just copy it in whole |
-| **An agent's commissioned save** | An agent writes or updates it with `save_foundation`, **only when you ask** — works in any project, including one that read-only copies, as long as the slug is new | You want an agent to draft or fill the document from what you've just discussed, rather than typing or pasting it yourself |
+| **An agent's commissioned save** | An agent writes or updates it with `save_foundation`, **only when you ask** — works in any project, including one that mirrors, as long as the slug is new | You want an agent to draft or fill the document from what you've just discussed, rather than typing or pasting it yourself |
 
 **Asking, without composing the request yourself.** The Foundations block's **Copy the drafting
 request** puts a ready-made ask on your clipboard — naming this project, its actual unfilled
@@ -6666,7 +6666,7 @@ into whichever of these your agent harness reads:
 | Zed | **`.rules`**, else `AGENTS.md`, else `CLAUDE.md` | **first match wins.** In a repository that has an `AGENTS.md`, a block in `CLAUDE.md` is never read |
 
 Unsure which applies to you? The app's **Agent harnesses** tab (Projects → the project → Agent harnesses,
-[§13e](#13e-the-system-check-in-the-app)) checks each file your harnesses read — whether the block
+[§13e](#13e-connecting-an-agent-harness-in-the-app)) checks each file your harnesses read — whether the block
 is there, current and at the top — and raises a notice for any that is not; press the file to read it.
 In a terminal, **`my-curator doctor`** ([§13c](#13c-making-capture-real--the-command-the-hooks-and-the-meter))
 reports the same for the file your harness will actually read on this computer.
@@ -6817,7 +6817,7 @@ so in one line when it finds itself inside the app with no `my-curator` on your 
 > it found.
 
 **Start with `doctor`** — or, without a terminal, with the app's **Agent harnesses** tab (Projects → a project
-→ Agent harnesses, [§13e](#13e-the-system-check-in-the-app)), which shares `doctor`'s file checks. `doctor` is
+→ Agent harnesses, [§13e](#13e-connecting-an-agent-harness-in-the-app)), which shares `doctor`'s file checks. `doctor` is
 read-only, it always exits successfully, and it answers the questions that otherwise take an
 afternoon:
 
@@ -6841,7 +6841,7 @@ $ my-curator doctor
   (Before v3.77.0 the row printed `hooks: verified`, which meant only "the format is documented"
   and read as a claim the hooks had been run.) Since v3.77.0 it also prints what the **hook
   activity log** recorded — `hook log · start hook observed firing <date> UTC`, and for the stop
-  hook whether it asked for a save or why not ([§13e](#13e-the-system-check-in-the-app));
+  hook whether it asked for a save or why not ([§13e](#13e-connecting-an-agent-harness-in-the-app));
 - **which instruction file this harness will actually read**, and whether your agent-instructions
   block is in it — the only practical way to catch the two traps in the next section;
 - the capture meter, in the terminal;
@@ -6881,7 +6881,7 @@ promise. Four words describe every row:
 | **goose** | unverified | Refused by default — same reason. The one harness with a genuinely usable session-end hook | not measured |
 | **Gemini CLI** | unverified | Nothing. `AfterAgent` is the right moment and its shape is unmeasured | not measured |
 | **Cline** | unverified | Nothing — the config path is unmeasured. **`PreCompact` is refused outright**: Cline accepts one and never fires it | not measured |
-| **DeepSeek Harness** | unverified | Nothing — the hook file's path is a value inside its own Cordis patch config, set per install, with no fixed location (its MCP entry's location, by contrast, *was* verified from source in v3.78.0 — see [§13d, step 2](#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist)) | not measured |
+| **DeepSeek Harness** | unverified | Nothing — the hook file's path is a value inside its own Cordis patch config, set per install, with no fixed location (its MCP entry's location, by contrast, *was* verified from source in v3.78.0 — see [§13d, step 2](#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist)) | not measured |
 | **OpenCode**, **Kilo** | present-useless | Nothing — hooks here are TypeScript plugins, not shell commands | not measured |
 | **Windsurf / Devin Desktop** | present-useless | Nothing — twelve hooks, and not one of them fires at a stop, a session end or a compaction | not measured |
 | **Zed** | none | Nothing — no hook mechanism exists | not measured |
@@ -6977,10 +6977,10 @@ never refuses, delays or blocks anything.
 
 ### Foundations, from the repository instead of a checkout
 
-One more piece of the same release, for anyone using **[foundations](#documents--the-files-that-travel-with-a-project)**
+One more piece of the same release, for anyone using **[foundations](#foundations--the-files-that-travel-with-a-project)**
 on more than one computer. Until v3.63.0, a copied document's freshness could only be checked on
 the computer that had the repository cloned; everywhere else the column read *"source not on this
-computer"* for ever. A read-only copy can now be refreshed **from the GitHub repository itself**.
+computer"* for ever. A mirror can now be refreshed **from the GitHub repository itself**.
 
 **It only ever reads.** The client it uses has no way to write — no `PUT`, no `DELETE`, no path to
 one — so a refresh cannot alter the repository it is mirroring, whatever token it holds. If the file
@@ -6998,7 +6998,7 @@ Whichever you use, the token is never logged, never put in a URL, and never incl
 message; when something fails, the message names **which file** the token came from, which is the
 part you can act on.
 
-**What it does not change:** the copies still travel by back up, a read-only copy refreshed on two computers
+**What it does not change:** the copies still travel by back up, a mirror refreshed on two computers
 between backs up still converges to whichever saved last, and the repository is still the source of
 truth. See [sync.md](sync.md#mirroring-from-github-and-the-token-that-does-not-get-reused-v3630).
 
@@ -7021,7 +7021,7 @@ each row links to the full text.
 
 **You no longer have to check these by hand.** Since v3.77.0 the app checks most of them for one
 project on one computer: **Projects → a project → Agent harnesses** (until v4.3.0, step ⑤ *Setup* of the
-Context page — [§13e](#13e-the-system-check-in-the-app)). The checklist's last column says where the
+Context page — [§13e](#13e-connecting-an-agent-harness-in-the-app)). The checklist's last column says where the
 app shows each row. **Connect an agent harness**, the header's button, walks rows 2–4 and 8 for one
 agent harness in one flow. `my-curator doctor` is the terminal version of the same check (source install only).
 
@@ -7065,7 +7065,7 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 | What | Where it lives | How it reaches your other computer | What you do | What the app shows if it's missing |
 |---|---|---|---|---|
 | A project's **brief, handoffs, journal and Foundations** | Your knowledge folder (`domains/<domain>/state/<project>/`) | ① Backup | **Back up now** (the **Backup** icon in the rail — captioned *Backup* until 2026-12) — before you start, and after the last save | On the other computer: *"‹computer› saved a newer handoff; it's waiting in your Backup on GitHub."* with a **Back up now** button, once the app's last check of GitHub has seen it. On this computer, the **Agent harnesses** tab says *"N files are only on this computer"* with **Back up now** |
-| **Wiki pages, conversations, domain schemas, Health dismissals** | Your knowledge folder (`domains/`) | ① Backup — the same **Back up now** | The same | Not a System check — **Backup** shows ◆ only when the backup needs you (changes waiting 3 days or more, a failed backup); the count of changes waiting is in its tooltip and on the Backup page |
+| **Wiki pages, conversations, domain schemas, Health dismissals** | Your knowledge folder (`domains/`) | ① Backup — the same **Back up now** | The same | Not a connection step — **Backup** shows ◆ only when the backup needs you (changes waiting 3 days or more, a failed backup); the count of changes waiting is in its tooltip and on the Backup page |
 | **Your computer's name** (v4.12.0) | This computer's setting, published in **the computer file** `.curator/computers/‹install›.json` in your knowledge folder | ① Backup — the same **Back up now** (only while Backup is connected) | **Rename** once, on that computer | Another computer shows its tidied host name until the first backup after you named it |
 | **Which computer backed up, and when** (v4.12.0) | **The backup's own record** — each backup notes which copy of The Curator made it | ① Read from GitHub's history after a check — nothing to send | Nothing | *"as of its last backup, ‹age›"*; a backup made before v4.12.0 says *"its last backup isn't known here yet"* |
 | Your **source files** (`raw/`: the PDFs and text files you added) | Your knowledge folder | **Never backed up** — they stay on the computer you added on | Copy them yourself if you need them elsewhere | — |
@@ -7076,7 +7076,7 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 | **Hooks** (optional) | The tool's hook settings | ③ Nothing | `my-curator install-hooks <tool>` on each computer (source install) | The row's hooks mark reads *not wired (optional)* — never a to-fix line |
 | **Agent harnesses you added** to Setup, and ones you named yourself | This computer's app settings | ③ Nothing | **Connect an agent harness** (or **Connect an agent harness**) again on the other computer | The harness is simply not listed there |
 | **Tokens** (the GitHub token Backup uses, a Shared Brain token) | This computer's settings files, never in the knowledge folder | ③ **Never** — no route carries a token | Enter it once per computer | Backup's Connection row: *Token refused* |
-| **API keys, the Backup connection, app settings** (Window, Your harness's share, the Pro switch, the menu bar icon) | This computer's app settings (`.curator-config.json`, `.sync-config.json`) | ③ Nothing | Enter the key and connect Backup once per computer ([§15](#setting-up-a-second-or-third-computer)) | — (not a System check) |
+| **API keys, the Backup connection, app settings** (Window, Your harness's share, the Pro switch, the menu bar icon) | This computer's app settings (`.curator-config.json`, `.sync-config.json`) | ③ Nothing | Enter the key and connect Backup once per computer ([§15](#setting-up-a-second-or-third-computer)) | — (not a connection step) |
 
 #### A day with two computers
 
@@ -7107,7 +7107,7 @@ tool needs on a computer is set up **on that computer**, once per computer.*
 **The three routes, in the app.** The Agent harnesses tab's **Record** band carries them as a table — **What ·
 Travels by** — Handoffs, the brief, documents and the wiki: **Back up now**; the instruction file and
 `.curator-project`: **your project's git**; the agent connection, skills and hooks: **set up on each
-computer** ([§13e](#13e-the-system-check-in-the-app)).
+computer** ([§13e](#13e-connecting-an-agent-harness-in-the-app)).
 
 ### Where each agent harness runs — one setup, several places
 
@@ -7250,13 +7250,13 @@ asks for a save at the end, without relying on the agent to remember
 measured in headless mode on 2026-09-20 (start: yes; the end-of-session ask never fired in that
 mode). Antigravity's are built from its documentation; its session-start hook was seen working
 once, on 2026-09-26, from a project-level `.agents/hooks.json`, and its end-of-session ask has
-**not** been observed ([§13e](#13e-the-system-check-in-the-app)). If your brief uses one scope per
+**not** been observed ([§13e](#13e-connecting-an-agent-harness-in-the-app)). If your brief uses one scope per
 session, add `--scope <name>` to the `my-curator hook …` commands in that tool's hook settings
 (not to `install-hooks`, whose own `--scope` chooses which settings file to write).
 `install-hooks` needs the `my-curator` command, which comes from a source install, not the Mac app.
 
 **10 — Check it.** In the app: **Projects → the project → Agent harnesses**, and **Check again** after a
-change ([§13e](#13e-the-system-check-in-the-app)). It reads, for this project on this computer, every
+change ([§13e](#13e-connecting-an-agent-harness-in-the-app)). It reads, for this project on this computer, every
 row above except 7 and 8, and hands you a fix for each thing that is wrong. In a terminal:
 `my-curator doctor`, read-only and always safe to run. In the project folder it tells you which
 project the folder resolves to and how, which agent-tool config files exist and whether each points
@@ -7287,7 +7287,7 @@ a source install (`npm link` puts it on your `PATH`); the Mac app does not ship 
 >   read again **0 of 8** times without it, **8 of 8** with it. Haiku 4.5 showed no measurable
 >   difference (4 runs each).
 > - **Not measured yet:** Antigravity's Stop hook (its session-start hook was seen working on
->   2026-09-26 — see [§13e](#13e-the-system-check-in-the-app)); a live handover involving opencode, Codex or Cursor
+>   2026-09-26 — see [§13e](#13e-connecting-an-agent-harness-in-the-app)); a live handover involving opencode, Codex or Cursor
 >   (opencode was measured headless on 2026-09-10, for whether it switches the skill on — 4 of 4);
 >   the re-read habit on small models; an edited copy of the block.
 
@@ -7441,7 +7441,7 @@ the same ones Simple shows — Pro adds data, never a warning Simple lacks.
 ### How the check works
 
 The checklist in
-[§13d](#13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist) is visible
+[§13d](#13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist) is visible
 in the app, for one project on one computer, so you do not have to check it by hand. v3.78.0 rebuilt
 the check — then step 5 of the Context page — and answered a
 list of questions the first version left open: what an empty or broken config file means, how many
@@ -7542,7 +7542,7 @@ save · Not sent, and with Pro on App and Curator version (Pro's **Computers** t
 for anything found — is under **Every step, in full** in its drawer. A harness you added can be removed
 (see [Adding a harness](#adding-a-harness)).
 
-> **On Windows (v4.1.2)** the System check reads Claude Desktop's Windows settings file (every place the
+> **On Windows (v4.1.2)** Connect reads Claude Desktop's Windows settings file (every place the
 > one-click installer looks, under `%APPDATA%` and `%LOCALAPPDATA%`) and shows paths in those words, so
 > it agrees with Settings › Agents; before, it looked only for the Mac's `~/Library` file and said
 > "no config file found". It also recognises the Windows app's own install as this computer's, and
@@ -7682,7 +7682,7 @@ on this computer that are probably this checkout, each with a one-click **Use**:
 has opened whose `.curator-project` names this project; a folder this project's Foundations
 were read from; a folder a Curator hook started a session in for this project (read from the hook
 activity log's new `repo` field — see below); and, once no marker-bearing folder turns up, a folder
-whose git remote matches the GitHub repository your foundations read-only copy. Only a folder that actually
+whose git remote matches the GitHub repository your foundations mirror. Only a folder that actually
 exists on this computer, under your home folder, and either names this project or matches its remote
 is ever offered — nothing about any *other* folder Claude Code has opened is shown. The answer is
 kept in this computer's own settings file and never backed up — the same project lives at a different
@@ -7770,7 +7770,7 @@ known yet — see below.
 the conversation id and which field carried it, the payload's field **names** (never a value), and
 what the hook decided and why. **As of v3.78.0, a session-start line also records `repo`** — the
 absolute path of the folder holding the `.curator-project` marker the project was resolved from —
-so the System check can offer that folder as a repository candidate (see "Why a repository folder?"
+so Connect can offer that folder as a repository candidate (see "Why a repository folder?"
 above). It is recorded only when the session actually resolved through a marker (never a raw working
 folder), it stays in this one machine-local file exactly like the rest of the line, and no other
 payload value is ever added beside it. `my-curator hook-log` prints the last 20; `my-curator doctor`
@@ -8026,7 +8026,7 @@ It offers two ways out:
 | **Use that repository instead** | The address field takes that repository and The Curator checks again. You see *This folder is already backed up* with **Connect**: this computer joins that history, and your files stay as they are. The card says the address you typed, and **Cancel** puts it back | The other repository is the backup you want to keep |
 | **Set that connection aside…** | A confirm names the folder and its new name. **Set it aside** renames it to `.knowledge-git-set-aside-<date>`, in the same place. Nothing is deleted and your knowledge folder is not touched. The outcome says where it went and how to undo it, and stays under the form until this computer connects; then press **Connect** for the repository you typed | The other connection is old, or not yours to keep |
 
-**To undo a set-aside**, disconnect Backup on this computer, then rename the folder back to `.knowledge-git` (it sits next to your knowledge folder). Set aside refuses, and moves nothing, while a backup is running, while git is writing in that folder (any `*.lock` file inside it, or `gc.pid`), while a page write is going on, or when a link (even a broken one) already has the new name; each refusal says what to do. The full list is in the [error catalogue](errors.md#connecting-sync-another-install-already-syncs-this-folder).
+**To undo a set-aside**, disconnect Backup on this computer, then rename the folder back to `.knowledge-git` (it sits next to your knowledge folder). Set aside refuses, and moves nothing, while a backup is running, while git is writing in that folder (any `*.lock` file inside it, or `gc.pid`), while a page write is going on, or when a link (even a broken one) already has the new name; each refusal says what to do. The full list is in the [error catalogue](errors.md#connecting-backup-another-copy-of-the-curator-already-backs-up-this-folder).
 
 ### Setting up a second (or third) computer
 
@@ -8063,7 +8063,7 @@ A connect that stops (a wrong token, a typo in the address, no network, a refuse
 | *"Your knowledge folder is not the one Backup backs up on this computer…"* | The knowledge folder changed after Backup was connected | Set the folder back in Settings to the folder the message names (accepted while Backup is connected), or Disconnect and connect again. Nothing was sent or received |
 | *"Backup could not start because git left a lock file behind…"* (`sync-index-locked`) | A git command was stopped part-way (a crash, a laptop that slept) | Quit every Curator window, delete `index.lock` inside the `.knowledge-git` folder, then back up again |
 
-The lock-file message has a code in the [error catalogue](errors.md#sync), with every other Backup message; the four Connect and folder sentences above are complete in themselves and carry no catalogue code.
+The lock-file message has a code in the [error catalogue](errors.md#backup), with every other Backup message; the four Connect and folder sentences above are complete in themselves and carry no catalogue code.
 
 ### Replacing the token *(v3.99.2)*
 
@@ -8087,7 +8087,7 @@ If you want to remove the Backup connection from one computer (without affecting
 
 Your GitHub repository is not changed. You can reconnect at any time. Disconnecting is not how to change the token: use [Replace token](#replacing-the-token-v3992).
 
-If Backup stops with a message, the [error catalogue](errors.md#sync) lists every Backup message with what it means and what to do.
+If Backup stops with a message, the [error catalogue](errors.md#backup) lists every Backup message with what it means and what to do.
 
 > **There is no commit-history or revert screen, and no card promising one.** The view used to carry a **History** area saying both were coming soon; v3.24.0 removed it, because a roadmap note on an operational panel only raises a question it cannot answer. The fact worth keeping moved behind the **ⓘ** beside the Backup title: every back up already *is* a real git commit, so nothing is missing from your data — a git client pointed at your brain folder can browse and revert today. The exact commands are in [docs/sync.md](sync.md).
 
@@ -8121,7 +8121,7 @@ If Backup stops with a message, the [error catalogue](errors.md#sync) lists ever
 
 Solo users don't need this — Backup handles single-user backup. Shared Brain is for **groups**.
 
-**Which domains contribute is decided once, at join.** To add or drop a domain from what you contribute, leave the Shared Brain and join it again — there is no separate control for changing the set mid-membership. Your local `shared-<slug>/` read-only copy is exactly what your last **Pull** wrote: read-only, and current as of that pull rather than live.
+**Which domains contribute is decided once, at join.** To add or drop a domain from what you contribute, leave the Shared Brain and join it again — there is no separate control for changing the set mid-membership. Your local `shared-<slug>/` read-only copy is exactly what your last **Get updates** wrote: read-only, and current as of that update rather than live.
 
 ### The two-primitives security model (read this before you start)
 
@@ -8156,7 +8156,7 @@ Turning it on connects you to nothing. It only unlocks the view; nothing leaves 
 
 Each brain you join or create then has its own page in **Team's brain** on the rail: one sentence about where it stands, and one row per task with its own confirm and outcome — **Send** says what it will cost as a typical range (*"about $0.015–$0.086 for 23 pages"*, a stated assumption of one summary call per page, never a measurement of your wiki), and **Combine** (an admin's; it was *Run combine*) its price for each difference between two people's pages. An admin runs combine and invites people in Simple too — a permanent **Invite someone** row opens the invite helper (the repository's Collaborators link, **Copy invite code**, and which GitHub token each person needs) at any time, not only on a new brain; rotating the admin code and removing a member are in Pro, and everything they say shows in both layouts. The checklist ticks only from what really happened: **Send your pages** when a push actually sent pages (a push that sent nothing says **Nothing was sent.** or **Nothing new to send.**, never **Sent.**; a domain whose push failed is said in the title, **Nothing was sent: 1 domain failed.** or **Sent, but 1 domain failed.**), **Invite your group** when **Copy invite code** has copied the token, **Get the group’s updates** when a pull brought pages. A read-only member (a PAT with Contents: Read only) sees **Get the group’s updates** and no Send. Team's brain lists each brain as one row. An admin code is made only when you create a Shared Brain; The Curator can't add one to an existing connection (v4.1.2). **Leave** says on its confirm what you lose: pages you have not pushed stay unpushed, and if you are the admin, your admin code goes with the connection and joining again with an invite does not bring it back. Leave is refused while that brain's push, pull, combine or token replace is still running.
 
-**When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, open that Shared Brain's page in **Team's brain**, open **This connection**, and press **Replace token** beside **Check now**. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-token).
+**When the GitHub token stops working (v3.99.2).** Fine-grained GitHub tokens expire, and GitHub sends no warning. When GitHub rejects a connection's token, the card says so and opens a **Replace the GitHub token** panel right under the message (a new refusal opens it again, even after **Cancel**). To renew early, open that Shared Brain's page in **Team's brain**, open **This connection**, and press **Replace token** beside **Check now**. Paste a new token (Contents: Read and write on the brain's repository; a read-only member's needs only Read) and press **Check and save**. The Curator checks it with GitHub against that brain's repository and changes nothing unless GitHub accepts it; then only the token changes — you stay the same member with the same contributing domains, and an admin keeps their admin code. Leaving and re-joining is not the way to change a token. Details: [Shared Brain user guide](shared-brain-user-guide.md) and [error catalogue](errors.md#shared-brain-replacing-the-github-token).
 
 > **Shared Brain pushes are managed here, not in Backup.** The Backup view shows a single line naming your Shared Brain and when you last pushed to it, with an **Open** button that brings you back to this view. It reports; it doesn't act. Keep the two straight: **Backup** backs up *your* wiki to *your* repo; **Shared Brain** contributes to a *group's* repo.
 
@@ -8301,7 +8301,7 @@ and these two buttons are where it can be found again after.
 > One gap worth knowing about: in the Mac app the **Git** row reports *"Not required by this build"* and does not warn you if `git` is missing — but **Backup still needs `git`**. If Backup fails in the app on a computer that has never had developer tools installed, that is the first thing to check. See [§18](#18-troubleshooting).
 - **Verify AI connection** makes one tiny request to your provider; its price is on the line under the button. It asks first — *"This makes one real API call to your active provider to confirm it responds. Estimated cost: $0.0001. Nothing else is read or written."* — and you click **Confirm — run it** or **Cancel**. On success it reports the provider, model, and response time; on failure, the exact error, so you can tell a bad key apart from a provider outage (e.g. an HTTP 503) in one click. The confirm and the result are the same in Simple and Pro.
 
-> **System check** verifies the *app and your setup*. It's different from a domain's **Health** panel ([§17](#17-health)), which scans your wiki *content* for broken links and duplicates. Rule of thumb: System check = is the app working? · Health = is my wiki clean? Full details: [system-check.md](system-check.md).
+> **System check** verifies the *app and your setup*. It's different from a domain's **Health** panel ([§17](#17-wiki-health)), which scans your wiki *content* for broken links and duplicates. Rule of thumb: System check = is the app working? · Health = is my wiki clean? Full details: [system-check.md](system-check.md).
 
 #### Version and updates
 
@@ -8647,7 +8647,7 @@ Add, Health and Compile all run on the one model, so there is one fix for all th
 
 Called **Health & scan limits**, a section of its own, until v4.6.0. Two limits cap what a single AI
 duplicate scan may cost, and they are used only by the **Compare pages for duplicates** scan you
-start from a domain's Health tab ([§17](#17-health)). Nothing here affects the free structural
+start from a domain's Health tab ([§17](#17-wiki-health)). Nothing here affects the free structural
 health scan.
 
 **In Simple** the block says both limits in one sentence, and whether each is the default or your
@@ -8679,7 +8679,7 @@ now Pro's **Spending limits** on AI model & keys.*
 > instead) — so nothing is ever half-scanned and no partial bill
 > is run up. That is the whole model.
 
-The defaults size one run, and a large domain takes several, each moving on to pairs not checked yet ([§17](#17-health)). The hard caps that are **not**
+The defaults size one run, and a large domain takes several, each moving on to pairs not checked yet ([§17](#17-wiki-health)). The hard caps that are **not**
 adjustable — including the 20,000-page refusal — are in
 [ai-health.md](ai-health.md#scale-caps-baked-into-the-code).
 
@@ -8773,7 +8773,7 @@ card.
 
 **Settings › Knowledge folder › GitHub read-only token**, in both Simple and Pro. It lets a
 project's Foundations (Projects → What they read — see
-[Foundations](#documents--the-files-that-travel-with-a-project)) read-only copy straight from a GitHub
+[Foundations](#foundations--the-files-that-travel-with-a-project)) read-only copy straight from a GitHub
 repository, with no checkout on this computer. Its lede: *"Lets a project’s Foundations read-only copy from a
 GitHub repository, read-only."*
 
@@ -8821,7 +8821,7 @@ read-only token (shown by its last four characters) and Backup's token
 every repository its account can see, which is why it is never the default).
 When a read-only token is saved it is selected automatically; when none is
 saved, nothing is selected and *"Add one in Settings"* takes you straight to this row, with Pro on
-or off. Nothing ever falls back to Backup's token without you pressing it yourself.
+or off. Nothing ever falls back to the GitHub token for Backup without you pressing it yourself.
 
 The token is written to `githubReadToken` in `.curator-config.json`, mode
 `0600`, through the same atomic writer the API keys use. There is no field
@@ -9824,7 +9824,7 @@ Every wiki has an `index.md`: one row per page, with a one-line description. You
 - **The preview is a promise.** If anything in the wiki changed after you looked — a page, or the index itself — Apply refuses with *"The wiki changed since this was worked out. Press Preview the rebuild again."* The app never writes text it was handed by the browser; it re-plans from the files at the moment you click.
 - **Some pages are left out, and the card says so.** A page whose file name cannot be linked (a leading or trailing space, or any of `| [ ] #`) and a concept that shares its name with an entity page (merge **Same name in two folders** first) are listed in the card rather than silently skipped.
 - **It cannot be left as is, and "Repair all" never touches it.** Rebuilding is a rewrite of a whole file, so it always goes through its own preview.
-- **Read-only Shared Brain read-only copies are not checked.** A read-only copy's `index.md` is a stub the app never maintains; the Index gaps check would be red forever with nothing to do about it.
+- **Read-only copies of a Shared Brain are not checked.** Such a copy's `index.md` is a stub the app never maintains; the Index gaps check would be red forever with nothing to do about it.
 - **Since v3.83.0 it stays complete on its own.** Every add, every Compile and every agent's `compile_to_wiki` adds a row for **every** page it touched that the index lacks. Only a deletion, or a backup that lost a row, can open a gap again — and Health will show it.
 
 > **If you use Obsidian:** a complete `index.md` links to every page, so it appears as one big hub in the graph and the **Pages nothing links to** toggle will stop showing anything as orphaned. Add `-file:index` to the graph's filter to leave it out. Health keeps reporting real pages nothing links to — it skips `index.md`.
@@ -10168,7 +10168,7 @@ The messages people meet most often:
 
 | You see | What it means | What to do | In the catalogue |
 |---|---|---|---|
-| *"GitHub rejected the token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Create a new token on GitHub, then **Replace token** on the Backup page (the panel opens under the message) | [`sync-token-rejected`](errors.md#sync) |
+| *"GitHub rejected the token saved for Backup…"* | Backup's GitHub token expired or was deleted. Nothing was lost | Create a new token on GitHub, then **Replace token** on the Backup page (the panel opens under the message) | [`sync-token-rejected`](errors.md#backup) |
 | *"GitHub didn't accept the access token for this Shared Brain…"* | The GitHub token a Shared Brain connection uses expired or was deleted | Create a new token on GitHub, then **Replace token** on that Shared Brain's page in Team's brain (This connection; the panel opens under the message). You stay the same member | [`github-token-rejected`](errors.md#shared-brain) |
 | *"[Provider] didn't accept the API key saved in The Curator…"* | The AI provider refused your key. That request was not charged | **Settings › AI model & keys › Replace key** | [`ai-key-rejected`](errors.md#ai-providers-and-keys) |
 | *"Your [provider] account has run out of credit…"* | The account has no credit left. That request was not charged | Add credit on the provider's website, or switch provider in **Settings › AI model & keys** | [`ai-no-credit`](errors.md#ai-providers-and-keys) |
