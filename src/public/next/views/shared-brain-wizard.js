@@ -313,8 +313,8 @@ const STEP_PANELS = {
 // invite token and step 3 is the contributor's OWN credential. The two are
 // one word apart in the labels and are told apart by the headings.
 const STEP_LABELS = {
-  join:   ['Token', 'Access', 'Your token', 'Domains', 'Save'],
-  create: ['Setup', 'Your token', 'Invite', 'Domains', 'Save'],
+  join:   ['GitHub token', 'Access', 'Your GitHub token', 'Domains', 'Save'],
+  create: ['Setup', 'Your GitHub token', 'Invite', 'Domains', 'Save'],
 };
 
 const STEP_TOTAL = 5;
@@ -420,9 +420,9 @@ function clashMessage(answer, mode) {
   const text = String(answer.error || '').replace(/^SharedBrain connection:\s*/, '');
   if (answer.kind === 'mirror') {
     const label = String(answer.label || 'another brain');
-    const mirror = String(answer.mirror || 'that mirror');
+    const mirror = String(answer.mirror || 'that read-only copy');
     return 'Another Shared Brain on this computer, “' + label + '”, already uses the local domain ' +
-      mirror + '. Two brains can’t share one mirror — ' +
+      mirror + '. Two brains can’t share one read-only copy — ' +
       (mode === 'create'
         ? 'choose a different brain name.'
         : 'ask this brain’s admin to rename it, or leave “' + label + '” first.');
@@ -447,7 +447,7 @@ function clashMessage(answer, mode) {
 function resourceOwnerSentence(meta, wrap) {
   const w = typeof wrap === 'function' ? wrap : (v) => v;
   const owner = repoOwnerOf(meta);
-  const subject = owner || 'the account or organisation that owns the cohort repository';
+  const subject = owner || 'the account or organisation that owns the group repository';
   return 'Choose ' + w(subject) + ' as the resource owner, or the repository will not appear.';
 }
 
@@ -460,8 +460,8 @@ function resourceOwnerSentence(meta, wrap) {
  *  together; the value lives in GitHub's fine-grained token form. */
 /** The "Your token" step's two cases (v4.5.1, Amendment 2) — one source for
  *  the wizard, its suite and the docs' wording. */
-const PAT_KIND_LEAD = 'Which kind of token you need depends on who owns the repository. ' +
-  'Follow the case that fits, then paste the token below.';
+const PAT_KIND_LEAD = 'Which kind of GitHub token you need depends on who owns the repository. ' +
+  'Follow the case that fits, then paste the GitHub token below.';
 const PAT_CASE_FINE_TITLE = 'The repository belongs to an organization you are a member of, or to you: a fine-grained token';
 const PAT_CASE_CLASSIC_TITLE = 'You were added as a collaborator on someone’s personal repository, or as an outside collaborator on an organization’s repository: a classic token';
 const PAT_CLASSIC_BREADTH = 'A classic token cannot be limited to one repository: it can read and write every private repository your account can reach. ' +
@@ -471,7 +471,7 @@ const PAT_KIND_SOURCE = 'Why two kinds: GitHub documents that a fine-grained tok
 
 const PAT_EXPIRY_WARNING =
   'GitHub sets an expiry by default (30 days when last checked, September 2026); ' +
-  'on that day your pushes stop with no notice — ' +
+  'on that day your GitHub token stops working with no notice — ' +
   'pick the longest your organisation allows, and put the date in your calendar.';
 
 /** The request the "Check token" button (and the debounced check behind the
@@ -504,13 +504,13 @@ const PAT_REFUSAL = {
   // error, and a red box for it would train people to ignore the red box.
   typing: {
     empty: null,
-    short: ['checking', 'Token looks too short — keep pasting.'],
+    short: ['checking', 'GitHub token looks too short — keep pasting.'],
     'no-meta': ['error', 'Lost the invite details — go back to step 1.'],
   },
   // A deliberate press must always answer, including for an empty field.
   button: {
-    empty: ['error', 'Paste your token into the field first, then press Check token.'],
-    short: ['error', 'That is too short to be a GitHub token — paste the whole thing, then press Check token.'],
+    empty: ['error', 'Paste your GitHub token into the field first, then press Check GitHub token.'],
+    short: ['error', 'That is too short to be a GitHub token — paste the whole thing, then press Check GitHub token.'],
     'no-meta': ['error', 'Lost the invite details — go back to step 1.'],
   },
 };
@@ -521,7 +521,7 @@ const PAT_REFUSAL = {
  *  shape this repo keeps recording. */
 function patVerdict(j, meta, mode) {
   if (!j || typeof j !== 'object') {
-    return { kind: 'error', message: 'GitHub’s answer could not be read. Press Check token to try again.' };
+    return { kind: 'error', message: 'GitHub’s answer could not be read. Press Check GitHub token to try again.' };
   }
   // v4.1.2 (audit B6): in CREATE mode the person at this step IS the admin,
   // so the contributor's words ("ask the admin", "continue as a read-only
@@ -531,16 +531,16 @@ function patVerdict(j, meta, mode) {
   if (forAdmin && j.valid === false && j.code === 'sharedbrain-pat-no-access') {
     return {
       kind: 'error',
-      message: 'Repository not found, or your token cannot open it. Check the repository you typed in the ' +
-        'first step (owner/name, exactly as on GitHub), and that the token’s Resource owner is the account or ' +
-        'organisation that owns it. Then press Check token again.',
+      message: 'Repository not found, or your GitHub token cannot open it. Check the repository you typed in the ' +
+        'first step (owner/name, exactly as on GitHub), and that the GitHub token’s Resource owner is the account or ' +
+        'organisation that owns it. Then press Check GitHub token again.',
     };
   }
   if (forAdmin && j.valid && !j.hasWriteAccess) {
     return {
       kind: 'error',
-      message: 'Token works but is read-only. As the admin you need write access: synthesis and revoke write ' +
-        'to the repository. Re-create the token with Contents: Read AND write, then re-paste.',
+      message: 'GitHub token works but is read-only. As the admin you need write access: Combine and revoke write ' +
+        'to the repository. Re-create the GitHub token with Contents: Read AND write, then re-paste.',
     };
   }
   if (!j.valid) {
@@ -549,20 +549,20 @@ function patVerdict(j, meta, mode) {
     // translated) keeps it as the support line under the sentence.
     const support = supportLineText(j.detail, j.code);
     return support
-      ? { kind: 'error', message: j.error || 'Token rejected by GitHub.', support }
-      : { kind: 'error', message: j.error || 'Token rejected by GitHub.' };
+      ? { kind: 'error', message: j.error || 'GitHub token rejected by GitHub.', support }
+      : { kind: 'error', message: j.error || 'GitHub token rejected by GitHub.' };
   }
   if (!j.hasWriteAccess) {
     return {
       kind: 'warn',
-      message: 'Token works but is read-only. You can continue as a read-only member — ' +
-        'you’ll be able to Pull the collective wiki, but not push contributions. ' +
-        'To contribute, re-create the token with Contents: Read AND write, then re-paste.',
+      message: 'GitHub token works but is read-only. You can continue as a read-only member — ' +
+        'you’ll be able to get updates from the shared wiki, but not send contributions. ' +
+        'To contribute, re-create the GitHub token with Contents: Read AND write, then re-paste.',
     };
   }
   return {
     kind: 'ok',
-    message: 'Token verified. Authenticated against ' +
+    message: 'GitHub token verified. Authenticated against ' +
       (j.repoFullName || (meta && meta.repo) || 'the repository') + '.',
   };
 }
@@ -581,8 +581,8 @@ function patVerdictAccepts(verdict) {
  *  that says why — null when there was nothing to clear, so an untouched
  *  step 3 never accuses the user of losing something. */
 const INVITE_EDIT_RESET_NOTICE =
-  'You changed the invite token, so the access token below was cleared — it had been checked against the ' +
-  'previous repository, and that answer says nothing about this one. Paste it again and press Check token.';
+  'You changed the invite code, so the GitHub token below was cleared — it had been checked against the ' +
+  'previous repository, and that answer says nothing about this one. Paste it again and press Check GitHub token.';
 
 function inviteEditResetNotice(hadPat) {
   return hadPat ? INVITE_EDIT_RESET_NOTICE : null;
@@ -595,15 +595,15 @@ function inviteEditResetNotice(hadPat) {
  *  through verbatim rather than flattened into a generic message. */
 function plainInviteError(serverError) {
   const raw = typeof serverError === 'string' ? serverError.trim() : '';
-  if (!raw) return 'That invite token could not be read. Ask your admin to send it again.';
+  if (!raw) return 'That invite code could not be read. Ask your admin to send it again.';
   if (/could not decode payload/i.test(raw)) {
-    return 'That invite token is damaged — it looks like part of it was lost in copying. ' +
+    return 'That invite code is damaged — it looks like part of it was lost in copying. ' +
       'Copy it again from your admin’s message, including the whole line.';
   }
   if (/supports up to v/i.test(raw)) {
     // v4.1.2 (audit B9): the server's sentence already ends "Update The
     // Curator.", so appending ours said it twice.
-    return raw.replace(/\s*Update The Curator\.?\s*$/i, '') + ' Update The Curator (Settings → Updates), then paste the token again.';
+    return raw.replace(/\s*Update The Curator\.?\s*$/i, '') + ' Update The Curator (Settings → Updates), then paste the GitHub token again.';
   }
   return plainError(raw);
 }
@@ -701,7 +701,7 @@ function discardConfirmText(sig, gesture) {
   const why = Object.prototype.hasOwnProperty.call(DISMISS_REASON, gesture || '') ? DISMISS_REASON[gesture] + ' ' : '';
   const base = why + 'Discard what you typed? Nothing here has been saved yet.';
   return (sig && sig.generatedInvite)
-    ? base + ' Your admin token is not saved either — it is stored only when you finish step 5, and it cannot be shown again.'
+    ? base + ' Your admin code is not saved either — it is stored only when you finish step 5, and it cannot be shown again.'
     : base;
 }
 
@@ -924,7 +924,7 @@ export function wizardLeaveQuestion(where, generatedInvite) {
     title: 'Discard what you typed?',
     message: 'The Shared Brain setup holds what you typed, and nothing in it is saved yet. Going to ' + (where || 'another place') + ' closes it.',
     detail: generatedInvite
-      ? 'Your admin token is not saved either — it is stored only when you finish step 5, and it cannot be shown again.'
+      ? 'Your admin code is not saved either — it is stored only when you finish step 5, and it cannot be shown again.'
       : '',
   };
 }
@@ -1247,8 +1247,8 @@ function goToStep(n, myGen) {
 function wizardShellHtml(mode) {
   const title = mode === 'create' ? 'Set up a new Shared Brain' : 'Join a Shared Brain';
   const subtitle = mode === 'create'
-    ? 'Create one for your cohort, team, or research group.'
-    : 'Connect to your cohort’s collective wiki.';
+    ? 'Create one for your group or team.'
+    : 'Connect to your group’s shared wiki.';
 
   return (
     '<div class="sbw-scrim open" id="sbw-scrim">' +
@@ -1302,11 +1302,11 @@ function wizardShellHtml(mode) {
 function panelStep1() {
   return (
     '<div id="sbw-panel-step-1" class="sbw-panel">' +
-      '<h3>Paste your invite token</h3>' +
-      '<p class="sbw-hint">Your cohort admin should have sent you a token starting with <code>sbi_</code>. ' +
-        'It names the GitHub <strong>repository</strong> — the shared folder the cohort’s wiki lives in — and carries no password of any kind.</p>' +
+      '<h3>Paste your invite code</h3>' +
+      '<p class="sbw-hint">Your group admin should have sent you a code starting with <code>sbi_</code>. ' +
+        'It names the GitHub <strong>repository</strong> — the shared folder the group’s wiki lives in — and carries no password of any kind.</p>' +
       '<div class="sbw-field">' +
-        '<label class="sbw-label" for="sbw-invite-token">Invite token</label>' +
+        '<label class="sbw-label" for="sbw-invite-token">Invite code</label>' +
         '<input type="text" id="sbw-invite-token" class="sbw-input mono" placeholder="sbi_..." autocomplete="off" spellcheck="false">' +
       '</div>' +
       '<div id="sbw-invite-preview" class="sbw-preview sbw-hidden">' +
@@ -1341,7 +1341,7 @@ function panelStep2() {
         '<div class="sbw-access-icon">' + icon('alertCircle', 20) + '</div>' +
         '<div class="sbw-access-text">' +
           '<strong>Check your email</strong>' +
-          '<span>Look for an invitation to <strong><span data-field="invite-repo">the cohort repo</span></strong> — the subject typically starts with “[GitHub]”. Click <strong>View invitation</strong> → <strong>Accept invitation</strong>.</span>' +
+          '<span>Look for an invitation to <strong><span data-field="invite-repo">the group repo</span></strong> — the subject typically starts with “[GitHub]”. Click <strong>View invitation</strong> → <strong>Accept invitation</strong>.</span>' +
         '</div>' +
       '</div>' +
       '<a id="sbw-repo-link" href="" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn">' + icon('folder', 14) + ' Open the repo on GitHub</a>' +
@@ -1381,7 +1381,7 @@ function panelAdminStep1() {
       '</div>' +
       '<div class="sbw-field">' +
         '<label class="sbw-label" for="sbw-admin-name">Brain name <span class="sbw-label-note">(a friendly label, not a URL)</span></label>' +
-        '<input type="text" id="sbw-admin-name" class="sbw-input" placeholder="Spring 2026 ML Cohort">' +
+        '<input type="text" id="sbw-admin-name" class="sbw-input" placeholder="Spring 2026 ML Group">' +
         // THE ONE LIVE LINE (D1): what the name becomes on every member's
         // computer, from mirrorSlugForName() — the function the save calls.
         '<span class="sbw-help" id="sbw-admin-mirror">On every member’s computer this brain appears as <code data-field="mirror">shared-cohort</code>.</span>' +
@@ -1398,7 +1398,7 @@ function panelAdminStep1() {
         '<div class="sbw-field">' +
           '<label class="sbw-label" for="sbw-admin-branch">Branch</label>' +
           '<input type="text" id="sbw-admin-branch" class="sbw-input mono" value="main" autocomplete="off" spellcheck="false">' +
-          '<span class="sbw-help">A branch is one line of history inside the repository. A new repository has one, called <code>main</code> — keep that unless your cohort agreed otherwise.</span>' +
+          '<span class="sbw-help">A branch is one line of history inside the repository. A new repository has one, called <code>main</code> — keep that unless your group agreed otherwise.</span>' +
         '</div>' +
       '</div>' +
       '<div class="sbw-field">' +
@@ -1406,7 +1406,7 @@ function panelAdminStep1() {
         '<div class="sbw-dht-options">' +
           '<label class="sbw-dht-card">' +
             '<input type="radio" name="sbw-admin-dht" value="contributor_retains" checked>' +
-            '<div class="sbw-dht-text"><strong>Contributor retains copyright</strong><span>For educational cohorts and research groups. Contributors keep copyright in their original wiki pages; the organisation owns the synthesised collective output.</span></div>' +
+            '<div class="sbw-dht-text"><strong>Contributor retains copyright</strong><span>For classes and research groups. Contributors keep copyright in their original wiki pages; the organisation owns the combined output.</span></div>' +
           '</label>' +
           '<label class="sbw-dht-card">' +
             '<input type="radio" name="sbw-admin-dht" value="organisational">' +
@@ -1426,32 +1426,32 @@ function panelAdminStep1() {
 function panelAdminStep2() {
   return (
     '<div id="sbw-panel-admin-step-2" class="sbw-panel sbw-hidden">' +
-      '<h3>Share this invite with your cohort</h3>' +
-      '<p class="sbw-hint">Send the token below to each contributor by email or chat. They paste it in their own Curator wizard — it’s metadata only and contains no credentials.</p>' +
+      '<h3>Share this invite with your group</h3>' +
+      '<p class="sbw-hint">Send the code below to each member by email or chat. They paste it in their own Curator wizard — it’s metadata only and contains no credentials.</p>' +
       '<div class="sbw-token-box">' +
         '<code id="sbw-admin-invite-token" class="sbw-token-display mono">sbi_…</code>' +
         '<button type="button" id="sbw-admin-copy-invite" class="btn btn-ghost btn-xs sbw-copy-btn">' + icon('copy', 13) + ' <span>Copy</span></button>' +
       '</div>' +
       '<div class="sbw-admin-token-block">' +
-        '<h4>' + icon('lockAlt', 14) + ' Your admin token — keep it secret, store it now</h4>' +
-        '<p class="sbw-hint">This token authorises <strong>contributor revocation</strong> (GDPR erasure). It is shown <strong>only here, only once</strong> — save it in your password manager. Do NOT share it with contributors; it is not the invite token above.</p>' +
+        '<h4>' + icon('lockAlt', 14) + ' Your admin code — keep it secret, store it now</h4>' +
+        '<p class="sbw-hint">This code authorises <strong>member revocation</strong> (GDPR erasure). It is shown <strong>only here, only once</strong> — save it in your password manager. Do NOT share it with members; it is not the invite code above.</p>' +
         '<div class="sbw-token-box">' +
           '<code id="sbw-admin-admin-token" class="sbw-token-display mono">sbat_…</code>' +
           '<button type="button" id="sbw-admin-copy-admin-token" class="btn btn-ghost btn-xs sbw-copy-btn">' + icon('copy', 13) + ' <span>Copy</span></button>' +
         '</div>' +
       '</div>' +
       '<div class="sbw-checklist">' +
-        '<h4>Now invite your contributors as collaborators</h4>' +
+        '<h4>Now invite your members as collaborators</h4>' +
         '<ol>' +
           '<li>Open <a id="sbw-admin-collab-link" href="" target="_blank" rel="noopener">Settings → Collaborators</a> on your new repo.</li>' +
-          '<li>Click <strong>Add people</strong>, type each contributor’s GitHub username or email, send.</li>' +
-          '<li>Send them the invite token above. They run the Shared Brain wizard with the <strong>“I have an invite token”</strong> option.</li>' +
+          '<li>Click <strong>Add people</strong>, type each member’s GitHub username or email, send.</li>' +
+          '<li>Send them the invite code above. They run the Shared Brain wizard with the <strong>“I have an invite code”</strong> option.</li>' +
         '</ol>' +
-        '<p class="sbw-hint sbw-note-block">' + icon('alertTriangle', 12) + '<span class="sbw-note-text">If you go <strong>Back</strong> and change any setting, a <strong>new</strong> invite token is generated — make sure contributors get the latest one.</span></p>' +
+        '<p class="sbw-hint sbw-note-block">' + icon('alertTriangle', 12) + '<span class="sbw-note-text">If you go <strong>Back</strong> and change any setting, a <strong>new</strong> invite code is generated — make sure members get the latest one.</span></p>' +
         // Rewritten for the new order: the token is already checked, so the
         // two steps left are domains and consent — and the one fact that
         // matters about the admin token is WHEN it is stored.
-        '<p class="sbw-hint sbw-note-block">' + icon('lockAlt', 12) + '<span class="sbw-note-text">Next: pick which of <strong>your own</strong> domains contribute, then review and save. Your admin token is stored on this computer when you press <strong>Save &amp; Connect</strong>.</span></p>' +
+        '<p class="sbw-hint sbw-note-block">' + icon('lockAlt', 12) + '<span class="sbw-note-text">Next: pick which of <strong>your own</strong> domains contribute, then review and save. Your admin code is stored on this computer when you press <strong>Save &amp; Connect</strong>.</span></p>' +
       '</div>' +
       '<div class="sbw-actions">' +
         '<button type="button" class="btn btn-secondary" data-sbw-action="back">← Back</button>' +
@@ -1468,7 +1468,7 @@ function panelStep3() {
   const tokenWhy = explainerMark('sbw-pat-info', 'shared.wizard-token');
   return (
     '<div id="sbw-panel-step-3" class="sbw-panel sbw-hidden">' +
-      '<h3>Create your GitHub access token</h3>' +
+      '<h3>Create your GitHub token</h3>' +
       '<p class="sbw-hint">' + escapeHtml(PAT_KIND_LEAD) + ' ' + tokenWhy.btn + '</p>' +
       tokenWhy.panel +
       // TWO CASES, BOTH ON SCREEN (v4.5.1, Amendment 2). GitHub documents
@@ -1486,7 +1486,7 @@ function panelStep3() {
         // panel entry (rule 1) from the invite's own repo.
         '<li><strong>Resource owner</strong> — <span id="sbw-pat-owner" data-field="resource-owner"></span></li>' +
         '<li><strong>Expiration</strong> — ' + escapeHtml(PAT_EXPIRY_WARNING) + '</li>' +
-        '<li><strong>Repository access</strong> — choose <strong>Only select repositories</strong>, then pick the cohort repo.</li>' +
+        '<li><strong>Repository access</strong> — choose <strong>Only select repositories</strong>, then pick the group repo.</li>' +
         '<li><strong>Permissions</strong> — click <strong>+ Add permissions</strong>, add <strong>Contents</strong>, and set it to <strong>Read and write</strong>.</li>' +
         '<li>Scroll down, click <strong>Generate token</strong>, and copy it — it starts with <code>github_pat_</code> and GitHub shows it only once.</li>' +
       '</ol>' +
@@ -1497,25 +1497,25 @@ function panelStep3() {
       '<ol class="sbw-steps">' +
         '<li>Click <strong>Open GitHub: classic token</strong> below. It opens GitHub’s <strong>classic token</strong> page with the name filled in and the <code>repo</code> scope ticked.</li>' +
         '<li><strong>Scope</strong> — <code>repo</code>. ' + escapeHtml(PAT_CLASSIC_BREADTH) + '</li>' +
-        '<li><strong>Expiration</strong> — set one; do not choose “No expiration”. On that day your pushes stop, so put the date in your calendar.</li>' +
+        '<li><strong>Expiration</strong> — set one; do not choose “No expiration”. On that day your GitHub token stops working, so put the date in your calendar.</li>' +
         '<li>Click <strong>Generate token</strong> and copy it — it starts with <code>ghp_</code> and GitHub shows it only once.</li>' +
       '</ol>' +
       '<a id="sbw-pat-classic-link" href="https://github.com/settings/tokens/new?scopes=repo" target="_blank" rel="noopener" class="btn btn-secondary sbw-link-btn sbw-link-btn-wide">Open GitHub: classic token →</a>' +
       '<p class="sbw-hint sbw-pat-source">' + escapeHtml(PAT_KIND_SOURCE) + '</p>' +
       '<div class="sbw-field" style="margin-top:16px">' +
-        '<label class="sbw-label" for="sbw-pat-input">Paste your token here</label>' +
+        '<label class="sbw-label" for="sbw-pat-input">Paste your GitHub token here</label>' +
         '<div class="sbw-input-row">' +
           '<input type="password" id="sbw-pat-input" class="sbw-input mono" placeholder="github_pat_… or ghp_…" autocomplete="off" spellcheck="false">' +
           // A WORD, not a bare glyph (D14): "Show"/"Hide" says what a press
           // does, and aria-pressed says which state it is in. The title and
           // accessible name are kept verbatim — the name CONTAINS the visible
           // word (WCAG 2.5.3), and test-next-header-adoption pins the pair.
-          '<button type="button" class="btn btn-ghost sbw-toggle-vis" data-target="sbw-pat-input" title="Show/hide" aria-label="Show or hide the token" aria-pressed="false">Show</button>' +
+          '<button type="button" class="btn btn-ghost sbw-toggle-vis" data-target="sbw-pat-input" title="Show/hide" aria-label="Show or hide the GitHub token" aria-pressed="false">Show</button>' +
           // A CHECK THE USER CAN ASK FOR. The debounced check behind the
           // field is silent about itself: paste something wrong and the
           // only signal is a grey Continue. This button issues the same
           // request and answers in the same place.
-          '<button type="button" class="btn btn-secondary" id="sbw-pat-check">Check token</button>' +
+          '<button type="button" class="btn btn-secondary" id="sbw-pat-check">Check GitHub token</button>' +
         '</div>' +
         '<div id="sbw-pat-validation" class="sbw-status sbw-hidden" aria-live="polite"></div>' +
       '</div>' +
@@ -1530,7 +1530,7 @@ function panelStep3() {
 
 // What is irreversible about name attribution, said where the choice is made.
 const ATTRIBUTION_FIXED_NOTE = 'Fixed when you join: changing it means leaving and joining again. ' +
-  'It applies only to future pushes and cannot remove a name already published.';
+  'It applies only to future sends and cannot remove a name already published.';
 
 function panelStep4() {
   // v3.71.1: the ⓘ is the `shared.wizard-attribution` explainer. What is
@@ -1540,7 +1540,7 @@ function panelStep4() {
   return (
     '<div id="sbw-panel-step-4" class="sbw-panel sbw-hidden">' +
       '<h3>What to contribute</h3>' +
-      '<p class="sbw-hint">Pick which of your personal domains contribute pages to this Shared Brain. Only their content gets pushed — everything else stays on this computer.</p>' +
+      '<p class="sbw-hint">Pick which of your personal domains contribute pages to this Shared Brain. Only their content gets sent — everything else stays on this computer.</p>' +
       '<div class="sbw-field">' +
         '<label class="sbw-label">Contributing domains</label>' +
         '<div id="sbw-domain-checkboxes" class="sbw-domain-checkboxes"></div>' +
@@ -1580,7 +1580,7 @@ function panelStep5() {
           '<dt>Contributing domains</dt><dd data-field="domains"></dd>' +
           '<dt>Display name</dt><dd data-field="display-name"></dd>' +
           '<dt>Name attribution</dt><dd data-field="attribution"></dd>' +
-          '<dt class="sbw-hidden" data-field="admin-token-dt" hidden>Admin token</dt><dd class="sbw-hidden" data-field="admin-token" hidden></dd>' +
+          '<dt class="sbw-hidden" data-field="admin-token-dt" hidden>Admin code</dt><dd class="sbw-hidden" data-field="admin-token" hidden></dd>' +
         '</dl>' +
       '</div>' +
       '<div class="sbw-consent">' +
@@ -1589,7 +1589,7 @@ function panelStep5() {
           '<li>Only pages from the domains you selected above will be pushed to the Shared Brain.</li>' +
           '<li></li>' + // populated by refreshConsentTextForMode()
           '<li>You can disconnect anytime — your local wiki is unaffected.</li>' +
-          '<li>Your access token is stored locally on this computer only. We never transmit it except to GitHub on your behalf.</li>' +
+          '<li>Your GitHub token is stored locally on this computer only. We never transmit it except to GitHub on your behalf.</li>' +
         '</ul>' +
         // THE CONSENT GATE. This is the control by which a user agrees to
         // contribute their own knowledge to a Shared Brain, and until this
@@ -1750,7 +1750,7 @@ function bindStep1() {
         nextBtn.disabled = false;
       } catch (err) {
         if (mySeq !== state.step1Seq || !isFresh(myGen)) return;
-        setErrorText(statusEl, 'Could not read that token. ', err);
+        setErrorText(statusEl, 'Could not read that GitHub token. ', err);
         statusEl.className = 'sbw-status sbw-status-error';
         statusEl.classList.remove('sbw-hidden');
       }
@@ -1902,7 +1902,7 @@ function bindStep3() {
       return;
     }
 
-    setValidation('checking', 'Checking your token against GitHub…');
+    setValidation('checking', 'Checking your GitHub token against GitHub…');
     try {
       const r = await fetch(req.url, {
         method: req.method,
@@ -1927,7 +1927,7 @@ function bindStep3() {
       if (mySeq !== state.patSeq || !isFresh(myGen)) return;
       clearVerdict();
       const u = userMessageFrom(err);
-      setValidation('error', 'Could not check your token. ' + u.error, supportLineText(u.detail, u.code));
+      setValidation('error', 'Could not check your GitHub token. ' + u.error, supportLineText(u.detail, u.code));
     }
   }
 
@@ -2141,9 +2141,9 @@ function populateReview() {
     adminDd.textContent = holdsAdmin ? 'stored on this computer when you press Save & Connect' : '';
   }
   box.querySelector('[data-field="repo"]').textContent =
-    meta.repo + (isReadOnlyVerdict() ? ' (read-only member — Pull only)' : '');
+    meta.repo + (isReadOnlyVerdict() ? ' (read-only member — Get updates only)' : '');
   box.querySelector('[data-field="domains"]').textContent =
-    [...state.selectedDomains].join(', ') || (isReadOnlyVerdict() ? '(none — read-only members don’t push)' : '(none)');
+    [...state.selectedDomains].join(', ') || (isReadOnlyVerdict() ? '(none — read-only members don’t send)' : '(none)');
   box.querySelector('[data-field="display-name"]').textContent = state.displayName;
   box.querySelector('[data-field="attribution"]').textContent =
     state.attributeByName ? 'show name in contribution records' : 'anonymous UUID (default)';
@@ -2156,7 +2156,7 @@ function refreshConsentTextForMode() {
   if (!ul) return;
   const ipLineText = meta.data_handling_terms === 'organisational'
     ? 'By contributing, you assign copyright in contributed pages to the organisation per your employment agreement.'
-    : 'You retain copyright in your original content. The cohort owns the synthesised collective output.';
+    : 'You retain copyright in your original content. The group owns the combined output.';
   const items = ul.querySelectorAll('li');
   if (items[1]) items[1].textContent = ipLineText;
 }
@@ -2335,7 +2335,7 @@ function bindAdminStep1() {
       return;
     }
     if (!/^[A-Za-z0-9][A-Za-z0-9._/-]{0,127}$/.test(branch) || branch.includes('..')) {
-      fail('Branch name: use letters, digits, dots, hyphens, underscores or slashes — no spaces, and no “..”. Most cohorts want “main”.');
+      fail('Branch name: use letters, digits, dots, hyphens, underscores or slashes — no spaces, and no “..”. Most groups want “main”.');
       return;
     }
 

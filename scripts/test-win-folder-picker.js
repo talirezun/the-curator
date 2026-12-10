@@ -397,19 +397,19 @@ const renderStatus = (o) => `<div class="tx-status tx-status-${o.state}"><b>${es
     D.q({ status: 400, body: { ok: false, reason: 'sync-connected', error: SYNC_MSG } });
     await D.onChooseKnowledgeFolder(1);
     const n = D.getState().kbNotice;
-    ok(n && n.title === 'Disconnect Sync before you change the folder' && n.detail.includes('choose Disconnect'),
-      'Domains: a pick refused while Sync is connected is titled "Disconnect Sync before you change the folder", with the server\'s sentence', n);
+    ok(n && n.title === 'Disconnect Backup before you change the folder' && n.detail.includes('choose Disconnect'),
+      'Domains: a pick refused while Sync is connected is titled "Disconnect Backup before you change the folder", with the server\'s sentence', n);
     D.setState(base());
     D.q({ status: 400, body: { ok: false, reason: 'sync-connected', error: SYNC_MSG } });
     await D.onTypedKnowledgeFolder('C:\\other', 1);
     const typedHtml = D.renderTypedKnowledgePath();
-    ok(/Disconnect Sync before you change the folder/.test(typedHtml) && !/That folder cannot be used/.test(typedHtml) && /choose Disconnect/.test(typedHtml),
+    ok(/Disconnect Backup before you change the folder/.test(typedHtml) && !/That folder cannot be used/.test(typedHtml) && /choose Disconnect/.test(typedHtml),
       'Domains: a typed path refused while Sync is connected carries the same title and sentence', typedHtml.slice(0, 400));
     D.q({ status: 400, body: { ok: false, reason: 'protected-by-windows', error: 'Windows didn\'t let The Curator save there.' } });
     await D.onTypedKnowledgeFolder('C:\\Users\\a\\Documents', 1);
     ok(/That folder cannot be used/.test(D.renderTypedKnowledgePath()), 'CONTROL: the next refusal, about the folder itself, reads "That folder cannot be used" again (the title does not stick)');
     const ssrc0 = fs.readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-    ok(/Moving this folder loses nothing; the graph is picked up as-is\. While Sync is connected the folder can\\u2019t change: disconnect Sync first\./.test(ssrc0),
+    ok(/Moving this folder loses nothing; the wiki is picked up as-is\. While Backup is connected the folder can\\u2019t change: disconnect Backup first\./.test(ssrc0),
       'Settings: the Vault folder note says to disconnect Sync first (source, weak)');
   }
 

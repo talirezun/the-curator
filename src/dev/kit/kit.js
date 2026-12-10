@@ -64,9 +64,9 @@ function chips() {
 function notices(theme) {
   return H('3 · Notice — shared/notice.js', 'Three tones; title ≤ 12 words, one line, ≤ 2 actions, “Why?” opens the explainer.') +
     '<div class="kit-demo-stack">' +
-    notice({ tone: 'info', title: '14 files are only on this computer', line: 'Your other computer sees the newest note after you sync.', actions: [{ label: BACK_UP_NOW, primary: true, attrs: { 'data-kit-demo': 'sync' } }] }) +
+    notice({ tone: 'info', title: '14 files are only on this computer', line: 'Your other computer sees the newest handoff after you back up.', actions: [{ label: BACK_UP_NOW, primary: true, attrs: { 'data-kit-demo': 'sync' } }] }) +
     notice({ tone: 'attention', title: 'Antigravity may skip saving', line: 'Its instructions are out of date.', actions: [{ label: 'Update', primary: true }, { label: OPEN }], why: 'context.setup', id: 'kit-why-setup-' + theme }) +
-    notice({ tone: 'error', title: 'The last sync failed', line: 'GitHub refused the token. Nothing was changed on either side.', actions: [{ label: CHECK_AGAIN }] }) +
+    notice({ tone: 'error', title: 'The last backup failed', line: 'GitHub refused the GitHub token. Nothing was changed on either side.', actions: [{ label: CHECK_AGAIN }] }) +
     '</div>';
 }
 
@@ -83,7 +83,7 @@ function rows(theme) {
 }
 
 const TAB_ITEMS = [
-  { id: 'now', label: 'Now' }, { id: 'agents', label: 'Agents', count: 3 }, { id: 'kit', label: 'Starting kit' },
+  { id: 'now', label: 'Now' }, { id: 'agents', label: 'Agents', count: 3 }, { id: 'kit', label: 'Foundations' },
   { id: 'history', label: 'History', count: 45, pro: true }, { id: 'budget', label: 'Budget', pro: true }, { id: 'computers', label: 'Computers', count: 2, pro: true },
 ];
 
@@ -92,7 +92,7 @@ function pickers(theme) {
     card('<p class="kit-demo-cap">Simple</p>' + tabs({ id: 'kit-t-s-' + theme, label: 'Project', items: TAB_ITEMS, active: 'now', pro: false }) +
       '<p class="kit-demo-cap">Pro</p>' + tabs({ id: 'kit-t-p-' + theme, label: 'Project', items: TAB_ITEMS, active: 'history', pro: true }) +
       '<p class="kit-demo-cap">Segmented (2–4 choices)</p>' +
-      segmented({ id: 'kit-seg-' + theme, label: 'Window', items: [{ id: 'auto', label: 'Automatic' }, { id: '200k', label: '200k' }, { id: '1m', label: '1M' }], active: 'auto' }));
+      segmented({ id: 'kit-seg-' + theme, label: 'Context window', items: [{ id: 'auto', label: 'Automatic' }, { id: '200k', label: '200k' }, { id: '1m', label: '1M' }], active: 'auto' }));
 }
 
 const SAVES = [
@@ -128,7 +128,7 @@ function tables(theme) {
 function fold() {
   return H('7 · Fold — cur-fold (shared/section.js), the one fold', 'For explanation or optional steps only — never a warning, a cost or an outcome; in Pro, never data.') +
     card(renderFoldRows(renderFoldRow({ key: 'kit-fold', label: 'How an agent reaches this project', open: false,
-      bodyHtml: renderFoldItem({ meta: 'It reads the brief and the latest note through The Curator’s tools when it starts.' }) })));
+      bodyHtml: renderFoldItem({ meta: 'It reads the brief and the latest handoff through The Curator’s tools when it starts.' }) })));
 }
 
 function page(theme) {
@@ -140,7 +140,7 @@ function page(theme) {
   const id = 'kit-op-' + theme;
   const body = '<div' + tabPanelAttrs(id, 'agents') + '>' +
     '<div class="kit-demo-card">' + agents + '</div>' +
-    notice({ tone: 'info', title: '14 files are only on this computer', line: 'Your other computer sees the newest note after you sync.', actions: [{ label: BACK_UP_NOW, primary: true }] }) +
+    notice({ tone: 'info', title: '14 files are only on this computer', line: 'Your other computer sees the newest handoff after you back up.', actions: [{ label: BACK_UP_NOW, primary: true }] }) +
     '</div>';
   return H('8 · Page anatomy — shared/object-page.js', 'Header, one status sentence, tab strip, body. Synthetic “my-app” data.') +
     card(objectPage({

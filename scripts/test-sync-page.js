@@ -46,7 +46,7 @@ const remote = { configured: true, remoteChecked: true, behindFiles: 3, behindCo
 section('§1 the ONE status sentence');
 {
   const s = M.statusSentence({ status, remote }, NOW);
-  ok(s === 'Backed up to github.com/you/knowledge-backup. Last synced 2 hr ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.', 'the mockup\'s sentence, from readings', s);
+  ok(s === 'Backed up to github.com/you/knowledge-backup. Last backed up 2 hr ago. 22 changes here are not on GitHub yet; 3 on GitHub are not here yet.', 'the mockup\'s sentence, from readings', s);
   ok(M.statusSentence({ status: { ...status, changesCount: 0 }, remote: { ...remote, behindFiles: 0 } }, NOW).endsWith('Everything here is on GitHub; nothing new on GitHub.'), 'nothing either way');
   ok(M.statusSentence({ status: { ...status, changesCount: 1 }, remote: { ...remote, behindFiles: 1 } }, NOW).endsWith('1 change here is not on GitHub yet; 1 on GitHub is not here yet.'), 'singulars');
   const unknownUp = M.statusSentence({ status: { ...status, changesCount: null }, remote }, NOW);
@@ -56,7 +56,7 @@ section('§1 the ONE status sentence');
   ok(/checking GitHub for changes\.$/.test(M.statusSentence({ status, remote: null, remoteLoading: true }, NOW)), 'a check still running says so');
   ok(/; GitHub not checked yet\.$/.test(M.statusSentence({ status, remote: null, remoteLoading: false }, NOW)), 'no reading yet is "not checked yet", never a failure (e2e: right after connecting)');
   ok(M.downRow(null, false, NOW).meta === 'Not checked yet' && M.downRow(null, false, NOW).status.kind === 'unknown', 'the Down row says the same');
-  ok(/No sync recorded yet on this computer\./.test(M.statusSentence({ status: { ...status, lastSync: null }, remote }, NOW)), 'no recorded sync: "No sync recorded yet", never "never"');
+  ok(/No backup recorded yet on this computer\./.test(M.statusSentence({ status: { ...status, lastSync: null }, remote }, NOW)), 'no recorded sync: "No backup recorded yet", never "never"');
   ok(M.repoShown('git@github.com:you/k.git') === 'github.com/you/k' && M.repoShown('https://github.com/a/b.git') === 'github.com/a/b', 'the repository shown without scheme or .git');
 }
 
@@ -64,7 +64,7 @@ section('§1 the ONE status sentence');
 section('§2 the rows');
 {
   const up = M.upRow(status);
-  ok(up.title === 'Up · this computer → GitHub' && up.meta === '22 files changed here since the last sync (4 in commits not yet pushed)', 'Up: N files, the committed part named', up.meta);
+  ok(up.title === 'Up · this computer → GitHub' && up.meta === '22 files changed here since the last backup (4 in commits not yet pushed)', 'Up: N files, the committed part named', up.meta);
   ok(up.status.kind === 'needs-you' && up.status.count === 22 && up.status.label === 'to send', 'Up chip: "22 to send"');
   ok(M.upRow({ ...status, changesCount: 0 }).status.kind === 'ready' && M.upRow({ ...status, changesCount: null }).status.kind === 'unknown', 'Up chip: Ready at 0, Unknown when not counted');
   const down = M.downRow(remote, false, NOW);
@@ -74,15 +74,15 @@ section('§2 the rows');
   ok(/^Could not be checked: Could not reach GitHub/.test(dn.meta) && dn.status.kind === 'unknown' && !/\b0\b/.test(dn.meta), '"could not be checked" when null — never 0', dn.meta);
   ok(M.downRow(null, true, NOW).meta === 'Checking GitHub…', 'not read yet: "Checking GitHub…"');
   ok(M.downRow({ ...remote, behindFiles: 0 }, false, NOW).meta === 'Nothing new on GitHub · checked 4 min ago', 'Down at 0');
-  const sb = M.sharedBrainRow(['Cohort Notes · pushed 2 days ago']);
-  ok(sb.title === 'Shared Brain' && sb.meta === 'Separate from this backup — Cohort Notes · pushed 2 days ago', 'Shared Brain: separate from this backup', sb.meta);
+  const sb = M.sharedBrainRow(['Group Notes · pushed 2 days ago']);
+  ok(sb.title === 'Shared Brain' && sb.meta === 'Separate from this backup — Group Notes · pushed 2 days ago', 'Shared Brain: separate from this backup', sb.meta);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§3 Pro\'s models');
 {
   const tiles = M.syncTiles({ status, remote, domains: ['articles', 'work', 'lectures', 'business'] }, NOW);
-  ok(tiles.map((t) => t.label).join(' · ') === 'Not on GitHub · In commits · Not here yet · Last synced · Domains', 'five tiles, the mockup\'s order');
+  ok(tiles.map((t) => t.label).join(' · ') === 'Not on GitHub · In commits · Not here yet · Last backed up · Domains', 'five tiles, the mockup\'s order');
   ok(tiles[0].value === '22' && tiles[1].value === '4' && tiles[2].value === '3' && tiles[3].value === '2 hr ago' && tiles[4].value === '4', 'their figures', JSON.stringify(tiles));
   ok(M.syncTiles({ status: { ...status, changesCount: null }, remote: null, domains: [] }, NOW).slice(0, 3).every((t) => t.value === 'unknown'), 'an unknown figure is "unknown", never 0');
   const pending = {
@@ -144,12 +144,12 @@ section('§5 the panels');
   ok(fw.includes(M.SYNC_UNDO_NOTE) && words(pFoot).includes(M.SYNC_UNDO_NOTE), 'the no-undo line in BOTH modes, never-pro');
   ok(/data-never-pro>The Curator has no revert control/.test(pFoot), '...marked data-never-pro');
   ok(fw.includes(M.MENU_NOTE), 'where Replace token and Disconnect live');
-  ok(fw.includes('More in Pro: Push only and Pull only, changes by domain, the list of files. Turn on Pro ›'), 'Simple: the one quiet "More in Pro" line, with Turn on Pro');
+  ok(fw.includes('More in Pro: Send only and Get only, changes by domain, the list of files. Turn on Pro ›'), 'Simple: the one quiet "More in Pro" line, with Turn on Pro');
   ok(!/More in Pro/.test(words(pFoot)), 'Pro: no "More in Pro"');
   ok(/data-syn-act="open-shared"/.test(sNow) && /data-syn-act="pro-on"/.test(sFoot), 'Open (Shared Brain) and Turn on Pro are page actions');
   ok(/ hidden>/.test(P.nowPanel({ pro: true, active: false, rows })), 'a panel that is not the tab is hidden, never removed');
-  const ch = P.changesPanel({ active: true, runButtonsHtml: '<button id="btn-sync-push">Push only</button><button id="btn-sync-pull">Pull only</button>', domainRows: [{ domain: 'articles', up: 2, down: null }], dotOf: () => 'cur-sb-dot-2', filter: 'x"y', dir: 'down', upTotal: 3, downTotal: 2, filesHtml: '<p>F</p>' });
-  ok(/id="btn-sync-push"/.test(ch) && /id="btn-sync-pull"/.test(ch), 'Changes: Push only and Pull only');
+  const ch = P.changesPanel({ active: true, runButtonsHtml: '<button id="btn-sync-push">Send only</button><button id="btn-sync-pull">Get updates only</button>', domainRows: [{ domain: 'articles', up: 2, down: null }], dotOf: () => 'cur-sb-dot-2', filter: 'x"y', dir: 'down', upTotal: 3, downTotal: 2, filesHtml: '<p>F</p>' });
+  ok(/id="btn-sync-push"/.test(ch) && /id="btn-sync-pull"/.test(ch), 'Changes: Send only and Get updates only');
   ok(/data-kit-table="syn-domains"/.test(ch) && /cur-sb-dot-2/.test(ch) && />unknown</.test(ch), 'By domain: the kit table, the identity dot, an unknown Down said as such');
   ok(/value="x&quot;y"/.test(ch), 'the filter value is escaped');
   ok(/aria-checked="true"[^>]*data-kit-seg="down">Down 2</.test(ch) && /data-kit-seg="up">Up 3</.test(ch), 'Up / Down segmented, with the counts, Down selected');
@@ -159,7 +159,7 @@ section('§5 the panels');
   ok(/aria-busy="true"/.test(P.filesRegion(null, '', null, 'loading')), 'reading: said, busy');
   const conn = P.connectionPanel({ active: true, repo: 'github.com/you/k', folder: '~/Knowledge', busy: false });
   const cw = words(conn);
-  ok(/Repository github\.com\/you\/k · branch main/.test(cw) && /Replace token…/.test(cw), 'Connection: the repository and Replace token…');
+  ok(/Repository github\.com\/you\/k · branch main/.test(cw) && /Replace GitHub token…/.test(cw), 'Connection: the repository and Replace token…');
   ok(/Folder this backup is bound to ~\/Knowledge · the folder cannot change while connected/.test(cw), 'the bound folder, ~-relative');
   ok(cw.includes(M.TOKEN_FACT), 'the token fact: saved here; GitHub sends no expiry');
   ok(/Disconnect this repository…/.test(cw) && /data-syn-act="disconnect-open"/.test(conn), 'Disconnect…');
@@ -175,12 +175,12 @@ section('§6 the alerts\' parts and the menu');
   ok(/<p class="kit-notice-title">GitHub refused the token\.<\/p><p class="kit-notice-line">The token for x was rejected\.<\/p>/.test(e), 'the first sentence is the title, nothing dropped');
   ok(/Technical detail \(for support\): <code>remote: Invalid token \(code: sync-token-rejected\)<\/code>/.test(e), 'the support line, in full');
   ok(protectedTexts(e).length > 0, 'the pro-guard sees it as protected');
-  const o = P.outcomeNotice('Sync complete — pulled 3 files from GitHub.');
+  const o = P.outcomeNotice('Sync complete — updated 3 files from GitHub.');
   ok(/role="status"/.test(o) && /data-never-pro/.test(o) && /id="sync-outcome"/.test(o), 'an outcome: role=status, never-pro');
   ok(/kit-notice-attention/.test(P.attentionNotice('Waiting on another write', 'An ingest is running.')), 'a warning: the attention tone');
   ok(M.splitFirstSentence('One. Two three.').title === 'One.' && M.splitFirstSentence('No stop').line === '', 'splitFirstSentence');
   ok(M.supportLine('d', 'c') === 'd (code: c)' && M.supportLine('', 'c') === 'code: c' && M.supportLine('', '') === '', 'supportLine');
-  ok(JSON.stringify(P.syncMenuOptions({ busy: false }).map((x) => [x.value, x.label, x.action, x.disabled])) === JSON.stringify([['token', 'Replace token…', true, false], ['disconnect', 'Disconnect…', true, false]]), '"···": Replace token… and Disconnect…');
+  ok(JSON.stringify(P.syncMenuOptions({ busy: false }).map((x) => [x.value, x.label, x.action, x.disabled])) === JSON.stringify([['token', 'Replace GitHub token…', true, false], ['disconnect', 'Disconnect…', true, false]]), '"···": Replace token… and Disconnect…');
   ok(P.syncMenuOptions({ busy: true }).every((x) => x.disabled), '...disabled while a run or a write holds the folder');
   ok(P.alertsChild(['', null, '<b>x</b>']) === '<div class="syn-alerts" data-syn-alerts aria-live="polite"><b>x</b></div>', 'the alerts child keeps only what is drawn');
 }
@@ -201,7 +201,7 @@ section('§7 the kit guard');
 {
   // Sync fix round (audit 5, screen review 1): one counting rule, said.
   const st = { configured: true, changesCount: 4, uncommittedCount: 4, heldBack: 1 };
-  ok(/4 files changed here since the last sync · 1 file looks like a key or password, so Sync never sends it/.test(M.upRow(st).meta), 'Up row: the held-back file is said, never counted', M.upRow(st).meta);
+  ok(/4 files changed here since the last backup · 1 file looks like a key or password, so Backup never sends it/.test(M.upRow(st).meta), 'Up row: the held-back file is said, never counted', M.upRow(st).meta);
   ok(!/key or password/.test(M.upRow({ ...st, heldBack: 0 }).meta), '…and nothing is said when none is held back');
   const zero = M.downRow({ remoteChecked: true, behindFiles: 0, checkedAt: M4 }, false, NOW);
   ok(zero.status.kind === 'ready' && zero.status.label === 'Nothing new', 'Down chip at a checked zero: "Nothing new"');
@@ -211,7 +211,7 @@ section('§7 the kit guard');
   const down = M.fileRows({ pending, dir: 'down', filter: '', all: false });
   ok(/^Showing 2 of 3 · 1 file has a name that looks like a key or password, so it is counted but not named$/.test(M.filesShownLine(down, '')), 'Down: the unnamed file is counted and said', M.filesShownLine(down, ''));
   const up = M.fileRows({ pending, dir: 'up', filter: '', all: false });
-  ok(/^Showing 2 of 2 · not counted: 1 file looks like a key or password, so Sync never sends it$/.test(M.filesShownLine(up, '')), 'Up: the held-back file is said', M.filesShownLine(up, ''));
+  ok(/^Showing 2 of 2 · not counted: 1 file looks like a key or password, so Backup never sends it$/.test(M.filesShownLine(up, '')), 'Up: the held-back file is said', M.filesShownLine(up, ''));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

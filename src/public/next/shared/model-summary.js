@@ -166,7 +166,7 @@ function speedClause(entry) {
   // in the composer; the figure is the median of an INGEST outline call on a
   // ~300,000-character prompt (llm.js MEASURED_LATENCY_MS). Settings' context
   // is ingest too, so the wording is true on both surfaces.
-  return 'about ' + formatDurationMs(ms) + ' per ingest call in our testing';
+  return 'about ' + formatDurationMs(ms) + ' per call when adding a source, in our testing';
 }
 
 /**

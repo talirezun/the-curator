@@ -108,7 +108,7 @@ function world(opts) {
     drawerContent: DRAWER.drawerContent, drawerSection: DRAWER.drawerSection, drawerChecks: DRAWER.drawerChecks, drawerNote: DRAWER.drawerNote,
     escapeHtml: (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
     icon: () => '', buttonRingHtml: () => '<span class="ring"></span>', formatAge: () => '2 min ago',
-    renderMirrorNote: () => '<div class="tx-status">This domain is a read-only Shared Brain mirror</div>',
+    renderMirrorNote: () => '<div class="tx-status">This domain is a read-only copy of a Shared Brain</div>',
     renderErrorDetail: () => '',
     GIT_UNDO_NOTE: 'Every change here can be undone in Recent changes for 30 days, on this computer, while its pages stay unchanged.',
     GIT_UNDO_WARN: 'WARN',
@@ -271,9 +271,9 @@ const RENDER = (o) => {
   ok(/All 40 pairs compared · none left Checked/.test(words(checked)) && !/semanticDupes/.test(checked), 'compared and none found: "✓ Checked", and no Compare button');
   // A mirror: the list, no fix buttons, the mirror note.
   const mirror = RENDER({ report: demoReport(), pairs: [PAIR], readonly: true }).html;
-  ok(/read-only Shared Brain mirror/.test(mirror), 'a mirror says so');
-  ok(!/id="dm-repair-all-btn"|dm-review-btn|yh-review-btn|data-action="(orphans|brokenLinks|indexPlan|semanticDupes)"/.test(mirror), 'a mirror draws the list with NO fix buttons');
-  ok(!/btn-primary/.test(mirror), 'a mirror has no primary');
+  ok(/read-only copy of a Shared Brain/.test(mirror), 'a read-only copy says so');
+  ok(!/id="dm-repair-all-btn"|dm-review-btn|yh-review-btn|data-action="(orphans|brokenLinks|indexPlan|semanticDupes)"/.test(mirror), 'a read-only copy draws the list with NO fix buttons');
+  ok(!/btn-primary/.test(mirror), 'a read-only copy has no primary');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -314,7 +314,7 @@ const primaries = (html) => [...html.matchAll(/<button[^>]*class="btn btn-primar
   const dh = RENDER({ report: driftOnly }).html;
   ok(primaries(dh).length === 0 && /Preview the rebuild/.test(dh) && !/dm-repair-all-btn/.test(dh), 'only the page list: Preview the rebuild, no Repair button and no primary');
   ok(MODEL.healthPrimary({ choiceRows: [{ key: 'a' }], repairPages: 4 }) === 'choice:a' && MODEL.healthPrimary({ choiceRows: [], repairPages: 4 }) === 'repair' &&
-    MODEL.healthPrimary({ choiceRows: [], repairPages: 0 }) === null && MODEL.healthPrimary({ readonly: true, choiceRows: [{ key: 'a' }] }) === null, 'healthPrimary: choice → repair → none; a mirror none');
+    MODEL.healthPrimary({ choiceRows: [], repairPages: 0 }) === null && MODEL.healthPrimary({ readonly: true, choiceRows: [{ key: 'a' }] }) === null, 'healthPrimary: choice → repair → none; a read-only copy none');
   // Pro: same primary.
   p = primaries(RENDER({ report: demoReport(), pairs: [PAIR], pro: true }).html);
   ok(p.length === 1 && p[0] === 'Review…', 'Pro: the same one primary');
@@ -683,7 +683,7 @@ section('§A Fix round A: the unchecked offer is its own card; no closing prose;
   // A WARNING about the model stays on screen, in both modes.
   for (const pro of [false, true]) {
     const nk = RENDER({ report: demoReport(), pro, mutate: (w) => { w.state.aiAvailable = false; w.state.aiRunsOn = { job: 'wiki-health', needsKey: true }; } }).html;
-    ok(/Needs an AI provider key/.test(words(nk)) && !/id="yh-ai-info/.test(nk), (pro ? 'Pro' : 'Simple') + ': with no key the warning line stays, and no ⓘ replaces it');
+    ok(/Needs an API key/.test(words(nk)) && !/id="yh-ai-info/.test(nk), (pro ? 'Pro' : 'Simple') + ': with no key the warning line stays, and no ⓘ replaces it');
   }
   // The free lane's ✓ reads Ready to a screen reader while repairs wait (audit minor 3).
   const demo = RENDER({ report: demoReport() }).html;
@@ -725,7 +725,7 @@ section('§K F4 B (2026-12-08): the quiet "Add publication dates" row and its dr
   ok(quiet.includes('id="yh-open-published"') && quiet.indexOf('id="yh-open-published"') > quiet.indexOf('id="yh-open-left"'), 'K1: it is a quiet row, after Left as is');
   ok(/1 summary states when it was published/.test(words(row(RENDER({ report: withN(1) }).html))), 'K1: one summary, singular');
   for (const v of [0, null, undefined, -1, '12', 1.5]) ok(row(RENDER({ report: withN(v) }).html) === '', `★ K2: no row for statedPublicationDates = ${JSON.stringify(v)}`);
-  ok(row(RENDER({ report: withN(12), readonly: true }).html) === '', '★ K3: a read-only (mirror) domain shows no row, whatever the count');
+  ok(row(RENDER({ report: withN(12), readonly: true }).html) === '', '★ K3: a read-only (read-only copy) domain shows no row, whatever the count');
   // Never in the ring or the counts: the ring card and every lane are byte-identical with and without it.
   const h0 = RENDER({ report: withN(undefined) }).html;
   const ring = (h) => (/<section class="yh-ring-card"[^]*?<\/section>/.exec(h) || [h.slice(0, 4000)])[0];
@@ -740,7 +740,7 @@ section('§K F4 B (2026-12-08): the quiet "Add publication dates" row and its dr
     '★ K6: after a fill the row keeps the OUTCOME ("Added 12 publication dates · undo in Recent changes"), never Pro-only, and opens Recent changes', o0);
   ok(words(row(RENDER({ report: withN(0), pro: true, ...done }).html)) === words(o0), 'K6: the outcome is the same in Pro');
   ok(row(RENDER({ report: withN(0), state: { publishedDone: { slug: 'night-sky', added: 3 } } }).html) === '', 'K6: another domain\'s outcome is never drawn here');
-  ok(row(RENDER({ report: withN(0), readonly: true, ...done }).html) === '', 'K6: a mirror draws no outcome either');
+  ok(row(RENDER({ report: withN(0), readonly: true, ...done }).html) === '', 'K6: a read-only copy draws no outcome either');
   ok(/data-yh-published="2"/.test(row(RENDER({ report: withN(2), ...done }).html)), 'K6: a count again (after Undo) is the count row');
   ok(PAGE.publishedRow(0, { added: 0 }) === '' && PAGE.publishedRow(null, null) === '', 'K6: nothing added, nothing drawn');
 

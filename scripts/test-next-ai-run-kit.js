@@ -87,7 +87,7 @@ eq(text(renderRunsOn({ ...priced, medianLatencyMs: 382000 })).includes('about 6 
 ok(!/about/.test(text(renderRunsOn({ ...priced, medianLatencyMs: 400 }))), 'a sub-second latency says nothing');
 
 const noKey = { job: 'reading-plan', jobLabel: 'Suggest a reading plan', needsKey: true };
-eq(text(renderRunsOn(noKey)), 'Needs an AI provider key · Add one in AI model & keys', 'no key');
+eq(text(renderRunsOn(noKey)), 'Needs an API key · Add one in AI model & keys', 'no key');
 
 const spent = { provider: 'gemini', providerLabel: 'Gemini', model: 'gemini-2.5-flash-lite', modelLabel: 'Gemini 2.5 Flash Lite',
   inputTokens: 5812, outputTokens: 640, cachedReadTokens: 0, cacheWriteTokens: 0, calls: 1, usd: 0.0008, estimated: false, fallbackFrom: null };
@@ -105,10 +105,10 @@ eq(text(renderSpent({ ...spent, usd: 0 })).endsWith(' · $0.00'), true, 'after, 
 
 eq(text(renderRunsOn({ ...GEMINI, priceKnown: true, free: false, costNote: 'priced' }, { figuresNote: 'each action shows its cost' })),
   'Runs on Gemini 2.5 Flash Lite · each action shows its cost · Change model', 'the group form (Quick maintenance)');
-const compileLine = renderRunsOn(range, { extraLine: 'Compile uses your AI model, not the model this chat is on (Claude Sonnet 5).' });
+const compileLine = renderRunsOn(range, { extraLine: 'Compile uses your AI model, not the model this conversation is on (Claude Sonnet 5).' });
 eq(text(compileLine),
   `Runs on Gemini 2.5 Flash Lite · ≈18k–24k tokens · ≈${$(0.002)}–${$(0.004)} · Change model`
-  + 'Compile uses your AI model, not the model this chat is on (Claude Sonnet 5).', 'extraLine: the run line, then the clause');
+  + 'Compile uses your AI model, not the model this conversation is on (Claude Sonnet 5).', 'extraLine: the run line, then the clause');
 ok(/<span class="ai-run-extra">Compile uses/.test(compileLine), 'extraLine is its own block span (a second line)');
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -127,7 +127,7 @@ section('2. Anatomy');
   ok(!/data-ai-run-door/.test(s) && !/Change model/.test(s), 'inSettings: no door');
   eq(text(s), `Runs on Gemini 2.5 Flash Lite · ≈6k tokens · ≈${$(0.0012)}`, 'inSettings: the line without its door');
   const nk = renderRunsOn(noKey, { inSettings: true });
-  eq(text(nk), 'Needs an AI provider key', 'inSettings, no key: no door');
+  eq(text(nk), 'Needs an API key', 'inSettings, no key: no door');
   ok(!/class="[^"]*(tone|warn|danger|ok)\b/.test(h + renderRunsOn(noKey) + renderSpent(spent)),
     'no tone class anywhere on the line (a price is a fact)');
   // Absent means omitted.
@@ -248,7 +248,7 @@ section('7. The join: real describeRun / spentFromUsage objects render');
   try {
     writeFileSync(path.join(TMP, '.curator-config.json'), JSON.stringify({}));
     eq(text(renderRunsOn(describeRun({ job: 'reading-plan', inputChars: 24000 }))),
-      'Needs an AI provider key · Add one in AI model & keys', 'a real no-key describeRun renders the no-key line');
+      'Needs an API key · Add one in AI model & keys', 'a real no-key describeRun renders the no-key line');
     writeFileSync(path.join(TMP, '.curator-config.json'), JSON.stringify({ geminiApiKey: 'zz-dummy-not-real', activeProvider: 'gemini' }));
     const r = describeRun({ job: 'reading-plan', inputChars: 24000, outputTokensLow: 400, outputTokensHigh: 900 });
     const line = text(renderRunsOn(r));

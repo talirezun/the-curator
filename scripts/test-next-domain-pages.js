@@ -966,7 +966,7 @@ section('S3b -- THE ⓘ TEXTS NAME THE SAME FILES THE BLOCK AND THE DOCS DO');
     /#making-sure-your-agent-actually-does-it"/.test(agent), (agent.match(/href="[^"]*"/) || [''])[0]);
 
   // WHAT HAPPENS THEN — the part a reader cannot guess.
-  ok('the marker ⓘ says what an agent does with it', /resumes/i.test(marker), marker.slice(0, 200));
+  ok('the marker ⓘ says what an agent does with it', /continues/i.test(marker), marker.slice(0, 200));
   ok('the agent-instructions ⓘ says what the agent then does',
     /reads/i.test(agent) && /saves/i.test(agent), agent.slice(0, 200));
 
@@ -1132,7 +1132,7 @@ await (async () => {
 } // retired: if (!retire('test-next-domain-pages', 'S4', ['renderBrowsePa
 // ═════════════════════════════════════════════════════════════════════════
 section('S5 -- MEMORY PAGES ARE BROWSABLE FROM THE WIKI LIST');
-if (!retire('test-next-domain-pages', 'S5', ['renderBrowsePanel', 'memoryRowHtml'], "memory pages are Pro's Project files lens: test-domain-page.js §4, e2e-domain.mjs §9")) {
+if (!retire('test-next-domain-pages', 'S5', ['renderBrowsePanel', 'memoryRowHtml'], "memory pages are Pro's Foundations lens: test-domain-page.js §4, e2e-domain.mjs §9")) {
 // ═════════════════════════════════════════════════════════════════════════
 {
   const memory = [MEM_BRIEF, MEM_HANDOFF];
@@ -1156,7 +1156,7 @@ if (!retire('test-next-domain-pages', 'S5', ['renderBrowsePanel', 'memoryRowHtml
   eq('the Memory facet lists both memory pages', rows.length, 2);
   const titles = rows.map((r) => descendants(r).find((n) => hasClass(n, 'dm-browse-title')).textContent);
   eq('the brief’s title names the project and what it is', titles[0], 'lumina · Standing brief');
-  eq('the handoff’s title names project, work-stream and machine', titles[1], 'lumina · design · mac-ab12');
+  eq('the handoff’s title names project, work-stream and computer', titles[1], 'lumina · design · mac-ab12');
   const paths = rows.map((r) => descendants(r).find((n) => hasClass(n, 'dm-browse-path')).textContent);
   eq('...and the brief’s path is the one on disk', paths[0], 'state/lumina/project.md');
   eq('...and the handoff’s too', paths[1], 'state/lumina/design/mac-ab12/current.md');
@@ -1167,7 +1167,7 @@ if (!retire('test-next-domain-pages', 'S5', ['renderBrowsePanel', 'memoryRowHtml
     /\.dm-browse-dot-memory\s*\{\s*background:\s*var\(--accent\);?\s*\}/.test(CSS));
   // The filter reaches everything the row shows.
   box.__setState(mainState({ browse: browseState({ memory, folder: 'memory', filter: 'mac-ab12' }) }));
-  eq('the filter matches a machine name', box.browseMatches(box.__state().browse).items.length, 1);
+  eq('the filter matches a computer name', box.browseMatches(box.__state().browse).items.length, 1);
   box.__setState(mainState({ browse: browseState({ memory, folder: 'memory', filter: 'STANDING' }) }));
   eq('...case-insensitively', box.browseMatches(box.__state().browse).items.length, 1);
   box.__setState(mainState({ browse: browseState({ memory, folder: 'memory', filter: 'zzz' }) }));
@@ -1200,7 +1200,7 @@ await (async () => {
   byTitle(MEM_HANDOFF.title).click();
   await new Promise((r) => setImmediate(r));
   eq('a handoff row asks exactly one endpoint', asked.length, 1);
-  eq('...the memory route, addressed by project, work-stream and machine', asked[0],
+  eq('...the memory route, addressed by project, work-stream and computer', asked[0],
     '/api/memory/alpha/lumina?scope=design&machine=mac-ab12');
   const opened = box.__calls().reader;
   ok('the reader opens twice: a loader, then the page', opened.length === 2, String(opened.length));
@@ -1211,10 +1211,10 @@ await (async () => {
     page && /^<p class="md">/.test(page.bodyHtml), page && page.bodyHtml);
   // NO `domain`, DELIBERATELY: that field is the one thing that switches on
   // the reader's RAW-source bar, and a memory page has no ingested source.
-  ok('...and no `domain`, so the reader asks nothing about a raw source',
+  ok('...and no `domain`, so the reader asks nothing about a original file',
     page && page.domain === undefined, page && String(page.domain));
-  ok('the work-stream and the machine ride along as chips',
-    page && page.tags.includes('scope: design') && page.tags.includes('machine: mac-ab12'),
+  ok('the work-stream and the computer ride along as chips',
+    page && page.tags.includes('scope: design') && page.tags.includes('computer: mac-ab12'),
     page && JSON.stringify(page.tags));
 
   // THE BRIEF — no scope, no machine, a different half of the response.

@@ -520,7 +520,7 @@ const READ_FIRST_BUDGET_BYTES = 120 * 1024;
 // this table does not know still renders, under its own id, so a future
 // eighth preset appears without a view change.
 const READING_BUDGET_WORDS = {
-  'index-only': { label: 'Index only',
+  'index-only': { label: 'Nothing read at the start',
     hint: 'The list only. Agents open documents by name when a task needs one.' },
   lean: { label: 'Lean', hint: 'One or two short documents: conventions, a decision log.' },
   standard: { label: 'Standard', recommended: true, hint: 'A handful of core documents.' },
@@ -3882,7 +3882,7 @@ function prjSidebarMark(p) {
   if (!(p.scopeCount > 0)) return kitMarker('off', { word: 'Not yet', solo: true });
   if (!data) return open && open.loading ? kitMarker('working', { word: 'Checking…', solo: true }) : '';
   const rows = harnessRows(data, { machineWord: thisMachine() });
-  return rows.some((r) => r.kind === 'ready') ? kitMarker('ready', { word: 'Resumes', solo: true }) : '';
+  return rows.some((r) => r.kind === 'ready') ? kitMarker('ready', { word: 'Can continue', solo: true }) : '';
 }
 
 function renderSidebar(token) {
@@ -4322,7 +4322,7 @@ function prjNowSplit(read) {
     sharedHandoffs: scopes.filter((x) => x && x.harnessShared === true)
       .map((x) => ({ scope: x.scope, who: (x.harnesses || []).slice(0, 4).join(' and ') })),
     elsewhere: els ? { machine: prjMachineName(els.machine), scope: els.scope, age: formatAge(effectiveSave(els).seconds) } : null,
-    unlisted: (n || machines) ? { reason: unlistedReason + (machines ? ' ' + machines + ' machine folder' + (machines === 1 ? ' is' : 's are') + ' also unreadable.' : '') } : null,
+    unlisted: (n || machines) ? { reason: unlistedReason + (machines ? ' ' + machines + ' computer folder' + (machines === 1 ? ' is' : 's are') + ' also unreadable.' : '') } : null,
     truncated: !!(cur && cur.truncated),
     sanitised: !!(cur && cur.sanitisedOnRead),
   }), 'now:');
@@ -4890,7 +4890,7 @@ function noteDrawer() {
 }
 
 /** The press that deletes a handoff and its journal (the v3.75.0 act, typed confirm). */
-const DELETE_HANDOFF = 'Delete this handoff and its journal…';
+const DELETE_HANDOFF = 'Delete this handoff and its Save history…';
 
 /** v4.13.0 — EVERY SAVE: one row per save in the range, each opening it. */
 function historyDrawer() {
@@ -5439,7 +5439,7 @@ async function copyDraftingAsk(token) {
     state.copied = null;
     showToast({ key: 'copy-drafting-request', tone: 'success',
       title: 'Drafting request copied',
-      lines: ['Paste it into any assistant with the my-curator bridge installed.'] });
+      lines: ['Paste it into any assistant with the My Curator MCP server installed.'] });
   } else {
     state.copied = { domain, project, ok, text, kind: 'draft' };
   }
@@ -5688,7 +5688,7 @@ async function saveKnowledgeDomains(next, token) {
             + (Array.isArray(data.domains) ? data.domains.join(', ') : 'unknown') + '.'
           : code === 'invalid_domain' ? 'That is not a usable domain name.'
             : code === 'readonly'
-              ? 'This project is a read-only Shared Brain mirror, so its choices cannot be changed here.'
+              ? 'This project is a read-only copy of a Shared Brain, so its choices cannot be changed here.'
               : code === 'project_not_found' ? 'This project no longer exists.'
                 : code === 'locked'
                   ? 'Another write is in progress on this project. Try again in a moment.'
@@ -6178,8 +6178,8 @@ function handoffReaderContent() {
       'The file on disk is complete up to that budget; nothing below it was ever written.');
   }
   if (cur && cur.sanitisedOnRead) {
-    notes.push('Protocol-shaped text in this file was neutralised on read (it can arrive over sync from another ' +
-      'machine, or from another person inside a shared mirror). The words are unchanged; only their markup is.');
+    notes.push('Protocol-shaped text in this file was neutralised on read (it can arrive through Backup from another ' +
+      'computer, or from another person inside a shared read-only copy). The words are unchanged; only their markup is.');
   }
   const noteHtml = notes.map((n) =>
     '<div class="mem-note">' + icon('alertTriangle', 13) + '<span>' + escapeHtml(n) + '</span></div>').join('');
@@ -6217,9 +6217,9 @@ function handoffReaderContent() {
     // by brace-matching into suites that do not supply the page's helpers.
     tags: (typeof isPro === 'function' && isPro()) ? [
       scope ? 'handoff: ' + scope : null,
-      machine ? 'machine: ' + machine : null,
-      d.machineIsThisMachine === true ? 'this machine' : null,
-      d.machineIsThisMachine === false ? 'synced from another machine' : null,
+      machine ? 'computer: ' + machine : null,
+      d.machineIsThisMachine === true ? 'this computer' : null,
+      d.machineIsThisMachine === false ? 'backed up from another computer' : null,
       cur && cur.truncated ? 'truncated at the read cap' : null,
       cur && cur.sanitisedOnRead ? 'sanitised on read' : null,
     ].filter(Boolean) : [
@@ -6288,7 +6288,7 @@ function previousReaderContent(prev, scope, machine) {
     title: 'Replaced handoff — by ' + who,
     type: 'memory',
     typeLabel: 'replaced handoff',
-    tags: [scope ? 'handoff: ' + scope : null, machine ? 'machine: ' + machine : null,
+    tags: [scope ? 'handoff: ' + scope : null, machine ? 'computer: ' + machine : null,
       prev.model ? 'model: ' + prev.model : null].filter(Boolean),
     bodyHtml: renderDescription('Recorded data: the handoff ' + who + ' left here'
         + (age ? ' ' + age : '') + ', which the current handoff replaced. It is kept once; '
@@ -6750,7 +6750,7 @@ function foundationsBudgetWarning(facts) {
     // warn about; the monitor line says "Index only" in words instead.
     if (facts.readFirstIndexOnly) return '';
     if (!facts.readFirstBudgetExceeded) return '';
-    return 'The ' + facts.readFirstCount + ' documents flagged “read first” come to '
+    return 'The ' + facts.readFirstCount + ' foundations marked “Always read” come to '
       + fndSize(facts.readFirstBytes) + ', over the ' + fndSize(facts.readFirstBudgetBytes)
       + ' reading budget. Agents are handed them in reading order up to '
       + fndSize(facts.readFirstBudgetBytes)
@@ -7083,7 +7083,7 @@ function foundationReaderContent(doc, project, remote) {
     // what `readonly` says — but "not here, and there instead" is the half a
     // person actually needs.
     readonlyNote: curatorOwned
-      ? 'Edit this in the Documents table behind this panel.'
+      ? 'Edit this in the Foundations table behind this panel.'
       : (fromGitHub
         ? 'Mirrored from GitHub — edit it in the repository, then refresh.'
         : 'Mirrored from the folder — edit it there, then refresh.'),
@@ -8519,11 +8519,11 @@ function sessionReceivesMonitor(data, facts, compact = false) {
   const tier = (x) => (x && typeof x === 'object' ? x : {});
   const brief = tier(t.brief);
   lines.push(brief.present === true
-    ? { key: 'standing brief', value: tok(brief.bytes / 4),
+    ? { key: 'brief', value: tok(brief.bytes / 4),
       sub: ssSize(brief.bytes) + ' · of the ' + tok(brief.capBytes / 4) + ' brief budget',
       depth: { amount: brief.bytes, budget: brief.capBytes,
         label: ssSize(brief.bytes) + ' of the ' + ssSize(brief.capBytes) + ' brief budget' } }
-    : { key: 'standing brief', value: 'none yet', sub: 'write it on the What they read tab' });
+    : { key: 'brief', value: 'none yet', sub: 'write it on the What they read tab' });
   const handoff = tier(t.handoff);
   lines.push(handoff.present === true
     ? { key: 'latest handoff', value: tok(handoff.bytes / 4),
@@ -8543,11 +8543,11 @@ function sessionReceivesMonitor(data, facts, compact = false) {
   if (planned || rfCount > 0) {
     const over = rf.exceeded === true;
     lines.push({
-      key: 'read first',
+      key: 'always read',
       value: tok((rf.bytes || 0) / 4),
       sub: (rfCount ? rfCount + ' document' + (rfCount === 1 ? '' : 's') + ' · ' + ssSize(rf.bytes) + ' · '
-        : 'nothing is read first · ')
-        + (b.bytes === 0 ? 'the reading budget is Index only'
+        : 'nothing is Always read · ')
+        + (b.bytes === 0 ? 'the reading budget is Nothing read at the start'
           : 'of the ' + tok(b.bytes / 4) + (planned ? ' reading budget' : ' default')),
       tone: over ? 'danger' : undefined,
       depth: b.bytes > 0 ? {
@@ -8558,7 +8558,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
       } : undefined,
     });
   } else {
-    lines.push({ key: 'read first', value: '0', sub: 'no reading budget set' });
+    lines.push({ key: 'always read', value: '0', sub: 'no reading budget set' });
   }
   const other = tier(t.otherText);
   if (Number.isInteger(other.count) && other.count > 0) {
@@ -8603,11 +8603,11 @@ function sessionReceivesMonitor(data, facts, compact = false) {
   }
   const onRequest = tier(t.onRequest);
   if (Number.isInteger(onRequest.count) && onRequest.count > 0) {
-    lines.push({ key: 'on request', value: ssDocs(onRequest), sub: 'listed; outside the window until opened' });
+    lines.push({ key: 'When needed', value: ssDocs(onRequest), sub: 'listed; outside the window until opened' });
   }
   const hidden = tier(t.hidden);
   if (Number.isInteger(hidden.count) && hidden.count > 0) {
-    lines.push({ key: 'not at start', value: ssDocs(hidden), sub: 'kept, not listed at the start' });
+    lines.push({ key: 'Hidden', value: ssDocs(hidden), sub: 'kept, not listed at the start' });
   }
   const pages = tier(t.domainPages);
   const doms = Array.isArray(pages.domains) ? pages.domains.filter((x) => typeof x === 'string') : [];
@@ -8638,7 +8638,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
       lines.push({
         key: 'if applied',
         value: tok(pt) + ' · ' + ssPct(pt, winTokens),
-        sub: pp.changes + ' change' + (pp.changes === 1 ? '' : 's') + ' from Documents at start · ' + repliesWord(pr),
+        sub: pp.changes + ' change' + (pp.changes === 1 ? '' : 's') + ' from Foundations at start · ' + repliesWord(pr),
         depth: { amount: pt, max: winTokens,
           label: tok(pt) + ' tokens of a ' + WIN + ', if the planned changes are applied' },
       });
@@ -8658,7 +8658,7 @@ function sessionReceivesMonitor(data, facts, compact = false) {
     const start = by('at the start');
     const free = by('free at start');
     const ifa = by('if applied');
-    const shown = [by('standing brief'), by('latest handoff'), by('read first')].filter(Boolean)
+    const shown = [by('brief'), by('latest handoff'), by('always read')].filter(Boolean)
       .map((l) => ({ ...l, sub: lean(l.sub) }));
     if (start) {
       shown.push({ ...start, sub: [ifa ? 'if applied: ' + ifa.value + ' (' + ifa.sub + ')' : null,
@@ -8703,7 +8703,7 @@ function sessionReachMonitor(data) {
   const chatChars = chatCeiling !== null && Number.isInteger(data.chat.effectiveChars) && data.chat.effectiveChars >= 0
     ? data.chat.effectiveChars : null;
   const chatWord = chatChars === null ? ''
-    : chatChars === 0 ? 'no document text (Index only)'
+    : chatChars === 0 ? 'no document text (Nothing read at the start)'
       : '≤ ' + chatChars.toLocaleString('en-US') + ' characters';
   return renderMonitor({
     id: 'mem-ss-reach',
@@ -8722,9 +8722,9 @@ function sessionReachMonitor(data) {
       // …and Chat's figure is the store's min(this budget, Chat's
       // ceiling), so Lean reads 32,768 and Index only reads none.
       chatChars !== null
-        ? { key: 'Chat', value: chatWord,
+        ? { key: 'Ask', value: chatWord,
           sub: 'the smaller of this budget and ' + chatCeiling.toLocaleString('en-US') + ' characters' }
-        : { key: 'Chat', value: 'not measured', sub: 'the smaller of this budget and Chat’s ceiling' },
+        : { key: 'Ask', value: 'not measured', sub: 'the smaller of this budget and Ask’s ceiling' },
     ],
   });
 }
@@ -10084,7 +10084,7 @@ async function runWorkStreamDelete(token) {
     });
     try { data = await res.json(); } catch { /* non-JSON error page */ }
     ok = res.ok && !!(data && data.ok);
-    if (!ok) error = failText(data, res.status, 'The work-stream was not deleted.');
+    if (!ok) error = failText(data, res.status, 'The handoff was not deleted.');
   } catch (err) {
     error = plainError(err);
   }

@@ -250,7 +250,7 @@ export function listBlockedReason(rec) {
   if (r.door === 'github') {
     if (!String(r.remote || '').trim()) return 'Name the repository first — owner/repo, or its URL.';
     if (!parseRepoInput(r.remote)) return 'That is not a repository this can read. Use owner/repo, or the repository’s URL.';
-    if (selectedTokenSource(r) === null) return 'Choose which saved token to read the repository with.';
+    if (selectedTokenSource(r) === null) return 'Choose which saved GitHub token to read the repository with.';
     return null;
   }
   const root = String(r.root || '').trim();
@@ -482,9 +482,9 @@ function tokenRadios(rec, dis, host) {
   return '<div class="fnd-init-readwith"><span class="fnd-init-label cur-eyebrow">Read with</span>'
     + (host && host.readWithInfo ? host.readWithInfo.btn || '' : '') + '</div>'
     + (host && host.readWithInfo ? host.readWithInfo.panel || '' : '')
-    + '<div class="fnd-init-tokens" role="radiogroup" aria-label="Which saved token to read the repository with">'
-    + opt('config', 'Read-only token', '— Settings › Knowledge folder', cfgState, false, door)
-    + opt('sync', 'Personal Sync’s token', '— the one that syncs your knowledge base', syncState,
+    + '<div class="fnd-init-tokens" role="radiogroup" aria-label="Which saved GitHub token to read the repository with">'
+    + opt('config', 'GitHub read-only token', '— Settings › Knowledge folder', cfgState, false, door)
+    + opt('sync', 'GitHub token for Backup', '— the one that backs up your knowledge folder', syncState,
       rec.hasSyncToken === false && src !== 'sync', '')
     + '</div>';
 }

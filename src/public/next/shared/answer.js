@@ -48,6 +48,7 @@
 // inline marker, the Sources block) and shared/page-chip.css (the ONE page
 // chip, shared with the reader). Both linked from index.html.
 import { renderMarkdown, escHtml, splitCitationParts } from './markdown.js';
+import { CITED_PAGES } from './words.js';
 import { table } from './table.js';
 import { pageKindTag } from './page-kind.js';
 import { resolveCitedPath, linkTargetPath, mdLinkRe, isSourceLabel, cleanPageTitle, slugTitle, keyFactsParent } from './cited-path.js';
@@ -403,14 +404,14 @@ export function sourcesHtml(sources, mentions, opts) {
   }
   // THE COUNT IS PAGES, AND ONLY PAGES (v3.76.0, F9).
   const headWords = typeof map.head === 'string' && map.head && list.length ? map.head
-    : list.length ? 'Sources · ' + list.length + ' quoted' : 'Sources · no wiki page';
+    : list.length ? CITED_PAGES + ' · ' + list.length + ' quoted' : CITED_PAGES + ' · no wiki page';
   const cut = headWords.indexOf(' · ');
   const headHtml = cut > 0
     ? '<strong class="answer-sources-name">' + escHtml(headWords.slice(0, cut)) + '</strong>' + escHtml(headWords.slice(cut))
     : '<strong class="answer-sources-name">' + escHtml(headWords) + '</strong>';
   const more = map.more === true ? '<div class="answer-sources-more">' + escHtml(mwText('more')) + '</div>' : '';
   return (
-    '<section class="answer-sources' + (detail ? ' is-pro' : '') + (panel ? ' is-panel' : '') + (map.current === true ? ' is-on-map' : '') + '" aria-label="Sources">' +
+    '<section class="answer-sources' + (detail ? ' is-pro' : '') + (panel ? ' is-panel' : '') + (map.current === true ? ' is-on-map' : '') + '" aria-label="Cited pages">' +
       '<div class="answer-sources-head"><span class="answer-sources-words">' + headHtml + '</span>' +
         (typeof map.info === 'string' ? map.info : '') +
         (typeof map.headEnd === 'string' && map.headEnd ? '<span class="answer-sources-head-end">' + map.headEnd + '</span>' : '') +

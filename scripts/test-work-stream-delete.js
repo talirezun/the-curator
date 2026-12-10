@@ -114,8 +114,8 @@ async function seed(domain) {
   await store.saveProjectBriefText(domain, domain, '# Brief\n\nStanding brief for ' + domain + '.\n');
   // `main` on this machine — saved twice by DIFFERENT tools, so a previous.md
   // is kept beside current.md.
-  await save(domain, { scope: 'main', headline: 'First on this machine', harness: 'Claude Code', model: 'opus' });
-  await save(domain, { scope: 'main', headline: 'Second on this machine', harness: 'Codex', model: 'gpt' });
+  await save(domain, { scope: 'main', headline: 'First on this computer', harness: 'Claude Code', model: 'opus' });
+  await save(domain, { scope: 'main', headline: 'Second on this computer', harness: 'Codex', model: 'gpt' });
   await save(domain, { scope: 'main', machine: 'laptop-b', headline: 'Laptop copy', harness: 'Cursor' });
   await save(domain, { scope: 'main', machine: 'studio-c', headline: 'Studio <b>copy</b>', harness: 'Claude Code' });
   await save(domain, { scope: 'other', machine: 'laptop-b', headline: 'Other stream' });
@@ -140,9 +140,9 @@ try {
   await seed('alpha');
   const mainDir = join(STATE('alpha'), 'main');
   const mainFp = fingerprint(mainDir);
-  ok('SETUP: main holds three machine folders', readdirSync(mainDir).sort().join(',')
+  ok('SETUP: main holds three computer folders', readdirSync(mainDir).sort().join(',')
     === [ME, 'laptop-b', 'studio-c'].sort().join(','), readdirSync(mainDir).join(','));
-  ok('SETUP: this machine kept a previous.md (a different tool replaced its handoff)',
+  ok('SETUP: this computer kept a previous.md (a different tool replaced its handoff)',
     existsSync(join(mainDir, ME, 'previous.md')));
   const stateBefore = fingerprint(STATE('alpha'));
 
@@ -150,19 +150,19 @@ try {
   {
     const pv = await store.previewWorkStreamDelete('alpha', 'alpha', 'main');
     ok('preview answers ok', pv && pv.ok === true, JSON.stringify(pv));
-    eq('preview lists EVERY machine copy', pv.machines.length, 3);
+    eq('preview lists EVERY computer copy', pv.machines.length, 3);
     eq('...and says the total', pv.total, 3);
     const mine = pv.machines.find((m) => m.machine === ME);
-    ok('...this machine is marked isThisMachine', mine && mine.isThisMachine === true);
+    ok('...this computer is marked isThisMachine', mine && mine.isThisMachine === true);
     ok('...and the two others are not', pv.machines.filter((m) => !m.isThisMachine).length === 2);
     eq('...otherMachines counts them', pv.otherMachines, 2);
-    eq('this machine\'s newest headline is the SECOND save', mine && mine.headline, 'Second on this machine');
+    eq('this computer\'s newest headline is the SECOND save', mine && mine.headline, 'Second on this computer');
     ok('...with the agent time it was written', mine && typeof mine.writtenAt === 'string' && !Number.isNaN(Date.parse(mine.writtenAt)));
     // v4.11 (owner D7): the canonical label is "Codex".
     eq('...the harness label, normalised from what the agent typed', mine && mine.harnessLabel, 'Codex');
     ok('...its size in bytes', mine && Number.isInteger(mine.bytes) && mine.bytes > 0);
     eq('...and that a previous.md exists beside it', mine && mine.hasPrevious, true);
-    eq('a machine with a single save has no previous.md', pv.machines.find((m) => m.machine === 'laptop-b').hasPrevious, false);
+    eq('a computer with a single save has no previous.md', pv.machines.find((m) => m.machine === 'laptop-b').hasPrevious, false);
     eq('restoreTo names the folder to move it back into', pv.restoreTo, 'state/');
     eq('the preview wrote nothing', fingerprint(STATE('alpha')), stateBefore);
   }
@@ -213,14 +213,14 @@ try {
     ok('trashPath is under <user data>/.curator-trash/scopes/', r.trashPath && r.trashPath.startsWith(TRASH_SCOPES() + '/'), r.trashPath);
     ok('...named <domain>--<project>--<scope>--<UTC stamp>',
       /\/alpha--alpha--main--\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z(-\d+)?$/.test(r.trashPath), r.trashPath);
-    eq('the trash copy is BYTE-IDENTICAL to the scope, every machine folder, journal and previous.md',
+    eq('the trash copy is BYTE-IDENTICAL to the scope, every computer folder, journal and previous.md',
       fingerprint(r.trashPath), mainFp);
-    ok('...which really did include all three machines, three journals and the previous.md',
+    ok('...which really did include all three computers, three journals and the previous.md',
       fileCount(mainFp) >= 7 && /\/previous\.md /.test(mainFp) && (mainFp.match(/journal\.jsonl/g) || []).length === 3, mainFp);
-    eq('the result lists the machines that went', [...r.machines].sort().join(','), [ME, 'laptop-b', 'studio-c'].sort().join(','));
+    eq('the result lists the computers that went', [...r.machines].sort().join(','), [ME, 'laptop-b', 'studio-c'].sort().join(','));
     eq('the OTHER scope is untouched', fingerprint(join(STATE('alpha'), 'other')), otherBefore);
     eq('the named project is untouched', fingerprint(join(STATE('alpha'), 'proj')), projBefore);
-    eq('the standing brief is untouched', readFileSync(join(STATE('alpha'), 'project.md'), 'utf8'), briefBefore);
+    eq('the brief is untouched', readFileSync(join(STATE('alpha'), 'project.md'), 'utf8'), briefBefore);
     eq('no save landed during it, so nothing was recreated', r.recreated, false);
     const idx = await store.listWorkingScopes('alpha');
     ok('the store\'s own index no longer lists it', !idx.scopes.some((s) => s.scope === 'main'),
@@ -247,7 +247,7 @@ try {
     writeFileSync(join(STATE('shared-cohort'), 'main', 'box', 'current.md'), '# x\n');
     const before = fingerprint(STATE('shared-cohort'));
     const r = await store.deleteWorkStream('shared-cohort', 'shared-cohort', 'main', { confirm: 'main' });
-    eq('a read-only Shared Brain mirror is refused', r && r.reason, 'readonly');
+    eq('a read-only copy of a Shared Brain is refused', r && r.reason, 'readonly');
     eq('...and nothing moved', fingerprint(STATE('shared-cohort')), before);
     const pv = await store.previewWorkStreamDelete('shared-cohort', 'shared-cohort', 'main');
     eq('its preview is refused the same way', pv && pv.reason, 'readonly');
@@ -278,14 +278,14 @@ try {
   {
     const p = await call('get', PV, { domain: 'beta', project: 'beta', scope: 'main' });
     eq('preview → 200', p.status, 200);
-    eq('...listing every machine copy', (p.body.machines || []).length, 3);
+    eq('...listing every computer copy', (p.body.machines || []).length, 3);
     const keys = ['machine', 'isThisMachine', 'harnessLabel', 'writtenAt', 'headline', 'bytes', 'hasPrevious'];
-    ok('...each with machine, isThisMachine, harness label, writtenAt, headline, bytes and hasPrevious',
+    ok('...each with computer, isThisMachine, harness label, writtenAt, headline, bytes and hasPrevious',
       (p.body.machines || []).every((m) => keys.every((k) => k in m)), JSON.stringify(p.body.machines));
     ok('...and where it will go: the trash\'s scopes folder', p.body.trashDir === join(getTrashDir(), 'scopes'), p.body.trashDir);
     eq('an unknown scope → 404', (await call('get', PV, { domain: 'beta', project: 'beta', scope: 'nope' })).status, 404);
     eq('an unknown domain → 404', (await call('get', PV, { domain: 'nodomain', project: 'x', scope: 'main' })).status, 404);
-    eq('a mirror → 403', (await call('get', PV, { domain: 'shared-cohort', project: 'shared-cohort', scope: 'main' })).status, 403);
+    eq('a read-only copy → 403', (await call('get', PV, { domain: 'shared-cohort', project: 'shared-cohort', scope: 'main' })).status, 403);
     eq('an unusable project name → 400', (await call('get', PV, { domain: 'beta', project: '../x', scope: 'main' })).status, 400);
   }
   for (const [label, body] of [['no body', undefined], ['no confirm', {}], ['a wrong confirm', { confirm: 'Main' }], ['a non-string confirm', { confirm: 1 }]]) {
@@ -296,7 +296,7 @@ try {
   }
   {
     const r = await call('delete', DEL, { domain: 'shared-cohort', project: 'shared-cohort', scope: 'main' }, { confirm: 'main' });
-    eq('a mirror → 403', r.status, 403);
+    eq('a read-only copy → 403', r.status, 403);
     eq('...readonly', r.body.reason, 'readonly');
   }
   {
@@ -324,7 +324,7 @@ try {
     eq('the exact name → 200', r.status, 200);
     ok('...deleted, with a trashPath', r.body.deleted === true && typeof r.body.trashPath === 'string', JSON.stringify(r.body));
     eq('...byte-identical in the trash', fingerprint(r.body.trashPath), bMainFp);
-    eq('...the machines that went', (r.body.machines || []).length, 3);
+    eq('...the computers that went', (r.body.machines || []).length, 3);
     ok('...and the scope is gone from state/', !existsSync(bMain));
   }
 
@@ -346,7 +346,7 @@ try {
       eq('ROUTE: a missing or wrong confirm never reaches the store', calls.length, 0);
       await call('delete', DEL, { domain: 'shared-cohort', project: 'shared-cohort', scope: 'main' }, { confirm: 'main' });
       await call('get', PV, { domain: 'shared-cohort', project: 'shared-cohort', scope: 'main' });
-      eq('ROUTE: a mirror never reaches the store (delete or preview)', calls.length, 0);
+      eq('ROUTE: a read-only copy never reaches the store (delete or preview)', calls.length, 0);
       const rel = registerWrite('beta', 'ingest');
       await call('delete', DEL, { domain: 'beta', project: 'beta', scope: 'other' }, { confirm: 'other' });
       rel();
@@ -412,11 +412,11 @@ try {
     ok('...says the consequence in one line', html.includes(V.WS_DELETE_CONSEQUENCE));
     ok('...shows the name to type as visible text', /These handoffs are saved under the name <code class="mem-wsdel-name[^"]*">main<\/code>\. Type it to confirm:/.test(html), html);
     ok('...and the confirm button says what it does', /id="mem-ws-del-go"[^>]*>Delete these handoffs</.test(html));
-    ok('...lists each machine copy with its headline and age', html.includes('laptop-b') && html.includes('Theirs')
+    ok('...lists each computer copy with its headline and age', html.includes('laptop-b') && html.includes('Theirs')
       && html.includes('saved 1 hr ago') && html.includes('saved 2 days ago'), html);
-    ok('...marks this machine', html.includes('this machine'));
+    ok('...marks this computer', html.includes('this computer'));
     ok('...escapes a hostile headline', !html.includes('<img') && html.includes('&lt;img'), html);
-    ok('...warns about the other computer', html.includes('Sync will remove it on your other computers too'));
+    ok('...warns about the other computer', html.includes('Backup will remove it on your other computers too'));
     ok('...says where it goes and how to restore it', html.includes('/u/.curator-trash/scopes/')
       && html.includes('move that folder back into <span class="mem-wsdel-path">state/</span>'));
     ok('...and the button is DISABLED with nothing typed', btnDisabled(html));
@@ -427,7 +427,7 @@ try {
     ok('...nor when the preview failed', btnDisabled(V.wsDeleteCardHtml(del({ confirmText: 'main', loadError: 'x', preview: null }), NOW)));
     ok('...nor while the delete is in flight', btnDisabled(V.wsDeleteCardHtml(del({ confirmText: 'main', busy: true }), NOW)));
     const solo = V.wsDeleteCardHtml(del({ preview: { ...preview, otherMachines: 0, machines: [preview.machines[0]], total: 1 } }), NOW);
-    ok('NO other-computers warning when every copy is this machine\'s', !solo.includes('other computers'), solo);
+    ok('NO other-computers warning when every copy is this computer\'s', !solo.includes('other computers'), solo);
     ok('the red belongs to the confirm button only (btn-danger-solid), never a row-act',
       html.includes('btn-danger-solid') && !html.includes('row-act'));
     eq('wsDeleteBody sends the typed text as {confirm} and nothing else', V.wsDeleteBody(del({ confirmText: 'main' })), '{"confirm":"main"}');
@@ -500,7 +500,7 @@ try {
     // Gate final #10: the drawer's press says WHAT it deletes — the latest note and the journal.
     // v4.13.0 (P3, N-9): the press is "Delete this handoff and its journal…"; the name it
     // is saved under is in its accessible name (escaped), never one agent's name.
-    ok('...saying what it deletes: this handoff and its journal, the name in its accessible name', w.includes('<span>' + DELETE_HANDOFF_LIT + '</span></button>') && w.includes('aria-label="' + DELETE_HANDOFF_LIT + ' (saved as “a&quot;b”)"'), w);
+    ok('...saying what it deletes: this handoff and its Save history, the name in its accessible name', w.includes('<span>' + DELETE_HANDOFF_LIT + '</span></button>') && w.includes('aria-label="' + DELETE_HANDOFF_LIT + ' (saved as “a&quot;b”)"'), w);
     const w2 = card('main');
     ok('...by the name it is saved under even when an agent is known (re-audit 2 item 3: "main" may hold several agents\' saves)',
       w2.includes('(saved as “main”)') && !/Claude Code’s (notes|handoffs?)/.test(w2), w2);
@@ -508,7 +508,7 @@ try {
       w.indexOf('data-ws-delete') > w.indexOf('kit-drawer-foot-start') && w.indexOf('data-ws-delete') < w.indexOf('kit-drawer-foot-end'));
     ok('...the kit\'s destructive OUTLINE that asks first, never the solid red face (the confirm\'s only)',
       /class="btn btn-danger kit-btn" data-kit-btn="destructive"[^>]*data-ws-delete=/.test(w) && !/btn-danger-solid/.test(w) && /…<\/span><\/button>/.test(w), w);
-    ok('no handoff to delete (a read-only mirror) → NO press at all', !/data-ws-delete/.test(card('main', true)));
+    ok('no handoff to delete (a read-only copy) → NO press at all', !/data-ws-delete/.test(card('main', true)));
     // Gate final #10: the long label wraps in the footer, never cut off.
     { const dcss = readFileSync(join(ROOT, 'src/public/next/shared/drawer.css'), 'utf8');
       ok('...and a long destructive label wraps inside the drawer footer (white-space: normal), never cut off',
@@ -526,7 +526,7 @@ try {
     const hist = P.historyPanel({ rows, harnesses: [], canDelete: true });
     ok('History: one delete press per row, the same data-ws-delete and label',
       (hist.match(/data-ws-delete="a&quot;b"/g) || []).length === 1 && hist.includes('aria-label="Delete the handoffs saved as “a&quot;b”…"') && !/’s notes/.test(hist), hist);
-    ok('History on a read-only mirror (canDelete false) carries NO press', !/data-ws-delete/.test(P.historyPanel({ rows, harnesses: [], canDelete: false })));
+    ok('History on a read-only copy (canDelete false) carries NO press', !/data-ws-delete/.test(P.historyPanel({ rows, harnesses: [], canDelete: false })));
   }
 
   function harness(fetchImpl) {

@@ -238,11 +238,11 @@ function renderMeter() {
   return '<div class="xp-well xp-meter">' +
     '<p class="xp-well-cap">' + glyph('window', 13) + 'Your context window — schematic, not to scale</p>' +
     '<div class="xp-m-bar" role="img" aria-label="Schematic, not to scale: your harness’s own share, ' +
-      'then The Curator’s part — the brief, the Handoff and read first documents — then unused reading budget, ' +
+      'then The Curator’s section — the brief, the Handoff and the Always read foundations — then unused reading budget, ' +
       'then free space for the work.">' + bar + '</div>' +
     '<div class="xp-m-labels" aria-hidden="true">' +
       lab('harness', 'harness', 'Your harness’s share', 'estimate') +
-      lab('curator', 'layers', 'The Curator', 'brief · Handoff · read first') +
+      lab('curator', 'layers', 'The Curator', 'brief · Handoff · Always read') +
       lab('room', 'gauge', 'Budget room', 'unused') +
       lab('free', '', 'Free', 'for the work') +
     '</div></div>';

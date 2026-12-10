@@ -276,14 +276,14 @@ const DOORS = [
   {
     id: 'knowledge',
     view: 'domains',
-    title: 'Build your brain',
-    body: 'Read sources, get a wiki. Ingest and chat need an AI key.',
+    title: 'Build your wiki',
+    body: 'Read sources, get a wiki. Adding sources and Ask need an API key.',
   },
   {
     id: 'agent',
     view: 'memory',
-    title: 'Give your agents memory',
-    body: 'Your agents read and write project context. No AI key needed.',
+    title: 'Give your agents project context',
+    body: 'Your agents read and write project context. No API key needed.',
   },
 ];
 
@@ -297,8 +297,8 @@ const STEP_COPY = {
   // and Chat refuse, which is why the sentence leads with the two features
   // that need it instead of with the exemption.
   'api-key': {
-    title: 'Add an AI key',
-    todo: 'Needed for ingest and chat. Projects and the bridge work without one.',
+    title: 'Add an API key',
+    todo: 'Adding sources and Ask need one. Projects and the MCP server work without.',
     done: 'A key is saved, so The Curator can read and write.',
     action: 'Open Settings',
   },
@@ -320,7 +320,7 @@ const STEP_COPY = {
   // design, never mutated anything.
   domain: {
     title: 'Point at a wiki, or start one',
-    todo: 'Already have a knowledge base? Open Domains and choose the folder it lives in. ' +
+    todo: 'Already have a knowledge folder? Open Domains and choose the folder it lives in. ' +
           'Starting fresh? Create a domain — one subject area with its own wiki.',
     done: 'You have somewhere for knowledge to land.',
     action: 'Open Domains',
@@ -334,7 +334,7 @@ const STEP_COPY = {
   // body are unchanged because the JOB is unchanged; only where it lives
   // moved, and the button says where it now goes.
   ingest: {
-    title: 'Ingest your first source',
+    title: 'Add your first source',
     todo: 'Drop in a PDF, Markdown or text file. The Curator reads it and writes the wiki pages.',
     done: 'Your wiki has pages in it — the loop is running.',
     action: 'Open Domains',
@@ -345,7 +345,7 @@ const STEP_COPY = {
   // hand out.
   project: {
     title: 'Start a project',
-    todo: 'Open Domains and add one under Projects. A project is what an agent resumes.',
+    todo: 'Open Domains and add one under Projects. A project is what an agent continues.',
     done: 'A project exists, so an agent has somewhere to save.',
     action: 'Open Domains',
   },
@@ -376,7 +376,7 @@ const STEP_COPY = {
 // mark carried by 100% of a list carries nothing).
 const AGENT_STEP_COPY = {
   'api-key': {
-    todo: 'Needed for ingest and chat.',
+    todo: 'Needed for adding a source and Ask.',
     optional: true,
   },
 };
@@ -1051,10 +1051,10 @@ function render() {
   root.innerHTML =
     '<section class="obp-panel" role="region" aria-labelledby="obp-title">' +
       '<div class="obp-head">' +
-        '<h2 class="obp-title" id="obp-title" tabindex="-1">Getting started</h2>' +
+        '<h2 class="obp-title" id="obp-title" tabindex="-1">Setup</h2>' +
         frameInfo.btn +
         '<button type="button" class="obp-dismiss" id="obp-dismiss" ' +
-          'aria-label="Dismiss the setup guide">' + icon('x', 14) + '</button>' +
+          'aria-label="Dismiss Setup">' + icon('x', 14) + '</button>' +
       '</div>' +
       frameInfo.panel +
       (askingDoor
@@ -1073,7 +1073,7 @@ function render() {
       (allDone
         ? '<p class="obp-foot">Everything here is done — this guide will not come back on its own.</p>'
         : '<p class="obp-foot">You can ignore this and just start typing. ' +
-          'Settings › Show setup guide brings it back.</p>') +
+          'Settings › Show Setup brings it back.</p>') +
     '</section>';
 
   // Recorded HERE, next to the paint it describes, rather than at the call

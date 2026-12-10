@@ -68,7 +68,7 @@ function section(t) { console.log(`\n${t}`); }
 function extractFunction(src, name) {
   const marker = new RegExp(`(?:^|\\n)(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`);
   const m = marker.exec(src);
-  if (!m) throw new Error(`extractFunction: "${name}" not found in chat.js`);
+  if (!m) throw new Error(`extractFunction: "${name}" not found in Ask.js`);
   const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
   let p = src.indexOf('(', start);
   let parenDepth = 0;
@@ -304,7 +304,7 @@ section('§0 — Harness self-check');
     'the REAL renderSidebar produced markup through setSidebar');
   // v4.5.0 (D6): SEARCH is a Simple task; the "From" filter is Pro's.
   const simple = mount({ pro: false, conversations: [{ id: 'c1', domain: 'articles', title: 'T', createdAt: '2026-01-01T00:00:00.000Z' }] });
-  ok(simple.html.includes('id="chat-search-input"') && simple.html.includes('id="chat-new-btn"'), '★ Simple: New chat and search are in the sidebar');
+  ok(simple.html.includes('id="chat-search-input"') && simple.html.includes('id="chat-new-btn"'), '★ Simple: New conversation and search are in the sidebar');
   ok(!simple.html.includes('chat-domain-filter-host') && !simple.html.includes('chat-select-btn'), '★ Simple: no "From" filter and no Select');
   const pro = mount({ pro: true, conversations: [{ id: 'c1', domain: 'articles', title: 'T', createdAt: '2026-01-01T00:00:00.000Z' }] });
   ok(pro.html.includes('chat-domain-filter-host') && pro.html.includes('chat-select-btn'), 'CONTROL: Pro draws both');
@@ -323,13 +323,13 @@ section('§1 — The field reads as a FILTER, not as a place to write a message'
   const { html } = mount();
   // v4.5.0 (mockup-chat.png): "Search chats" — still a verb about the LIST
   // (the chats), never "Search your notes", and still no ellipsis.
-  ok(/placeholder="Search chats"/.test(html),
-    'the placeholder is "Search chats" — a verb about the list of chats, not about a corpus');
-  ok(!/Search conversations/.test(html),
-    '…and the old label is gone, not merely joined');
+  ok(/placeholder="Search conversations"/.test(html),
+    'the placeholder is "Search conversations" — a verb about the list of conversations, not about a corpus');
+  ok(!/Search chats/.test(html),
+    '…and the old label (v4.5.0: "Search chats"; retired by the v4.15.0 glossary) is gone, not merely joined');
   ok(!/placeholder="Filter conversations…"/.test(html) && !/placeholder="[^"]*…"/.test(html),
     'no ellipsis: an ellipsis promises the sentence continues, which is what the composer\'s placeholder does say');
-  ok(/aria-label="Search chats"/.test(html),
+  ok(/aria-label="Search conversations"/.test(html),
     'it carries an aria-label — the only visible label is a placeholder, which assistive tech may ignore');
 
   // The magnifier is INSIDE the field's wrap, i.e. it can be positioned over
@@ -373,7 +373,7 @@ section('§2 — When the offer is made, and when it deliberately is not');
   s.state.conversations = [];
   ok(filterAskOffered(), 'a five-word filter that matched nothing offers the escape hatch');
   ok(filterAskRowHtml().includes('id="chat-filter-ask"'), '…and the row is rendered');
-  ok(filterAskRowHtml().includes('Ask this in a new chat'), '…with the label that says what it does');
+  ok(filterAskRowHtml().includes('Ask this in a new conversation'), '…with the label that says what it does');
 
   s.state.conversations = [{ id: 'a', title: 'A', createdAt: '2020-01-01T00:00:00.000Z', messageCount: 1 }];
   ok(!filterAskOffered(), 'the SAME text with a match does not offer it — the filter worked, there is nothing to rescue');
@@ -397,7 +397,7 @@ section('§2 — When the offer is made, and when it deliberately is not');
   ok(/id="chat-filter-ask"/.test(live.html), 'the row appears in the markup renderSidebar actually emits');
   ok(live.html.indexOf('No conversations match') < live.html.indexOf('chat-filter-ask'),
     '…below the empty-state sentence it is answering');
-  ok(!/Ask this in a new chat/.test(mount({ searchQuery: 'graphql', conversations: [] }).html),
+  ok(!/Ask this in a new conversation/.test(mount({ searchQuery: 'graphql', conversations: [] }).html),
     'and a one-word miss emits no row in the real render either');
 }
 
@@ -432,7 +432,7 @@ section('§3 — Taking the offer moves the text into a focused composer');
   const last = s.calls.load[s.calls.load.length - 1];
   ok(!!last, 'the conversation list was refetched');
   eq(last.opts.q, '', '…with no query, so the sidebar stops claiming this domain is empty');
-  eq(last.opts.sidebarOnly, true, '…and only the sidebar repaints — the new chat stays on screen');
+  eq(last.opts.sidebarOnly, true, '…and only the sidebar repaints — the new conversation stays on screen');
 
   // It does NOT send. The user aimed at the wrong control; spending money on
   // that keystroke would be the second surprise in a row.

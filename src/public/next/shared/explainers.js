@@ -67,7 +67,7 @@ const E = {
       { icon: 'folder', text: 'Knowing this project is the instruction file, in the project’s git.' },
       { icon: 'check', text: 'The first save from a computer is the proof.' },
     ],
-    guide: { key: 'context.setup', heading: 'The Setup check in the app' },
+    guide: { key: 'context.setup', heading: 'Connecting an agent harness in the app' },
   },
 
   // v4.11 (harness setup, owner D1 · D2, 2026-12-02): the two Connect doors.
@@ -110,11 +110,11 @@ const E = {
     lead: 'What every agent harness reads at the start, part by part, against the model’s window on this computer.',
     visual: { type: 'meter' },
     points: [
-      { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
-      { icon: 'gauge', text: '**Reading budget** — caps the documents read first. The rest is always read.' },
+      { icon: 'window', text: '**Context window** — how much your model can hold. Set per computer.' },
+      { icon: 'gauge', text: '**Reading budget** — caps the **Always read** foundations.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
-    guide: { key: 'context.session-start', heading: 'Session start and the context window' },
+    guide: { key: 'context.session-start', heading: 'Start of a session and the context window' },
   },
 
   'context.overview': {
@@ -145,10 +145,10 @@ const E = {
     points: [
       { icon: 'folder', text: 'Add them from this computer or GitHub, or write one here.' },
       { icon: 'refresh', text: 'A **mirrored** document follows its original; change it there.' },
-      { icon: 'pencil', text: 'Documents you write or copy in are yours to edit here.' },
+      { icon: 'pencil', text: 'Foundations you write or copy in are yours to edit here.' },
     ],
     try: 'Mark one or two documents **Always read** — most projects need no more.',
-    guide: { key: 'context.documents', heading: 'Documents — the files that travel with a project' },
+    guide: { key: 'context.documents', heading: 'Foundations — the files that travel with a project' },
   },
 
   'context.memory': {
@@ -162,16 +162,16 @@ const E = {
       rows: [
         ['The brief', { icon: 'pencil', text: 'you' }, 'your goal and firm decisions'],
         ['Handoffs', { icon: 'agent', text: 'agents' }, 'where each piece of work stopped'],
-        ['Journal', { icon: 'agent', text: 'agents' }, 'one line per save; only grows'],
-        ['Agent connections', { icon: 'search', text: 'a reading' }, 'did agents read first, and save?'],
+        ['Save history', { icon: 'agent', text: 'agents' }, 'one line per save; only grows'],
+        ['Agent connections', { icon: 'search', text: 'a reading' }, 'did agents read, and save?'],
       ],
     },
     points: [
-      { icon: 'computer', text: 'Each computer keeps its own handoffs, so syncing never overwrites them.' },
-      { icon: 'agent', text: 'Each save replaces that handoff; the Journal keeps one line per save.' },
+      { icon: 'computer', text: 'Each computer keeps its own handoffs, so a backup never overwrites them.' },
+      { icon: 'agent', text: 'Each save replaces that handoff; Save history keeps one line per save.' },
     ],
     try: 'Copy the “continue” prompt and paste it into your agent.',
-    guide: { key: 'context.memory', heading: 'Memory — the brief, Handoffs and the Journal' },
+    guide: { key: 'context.memory', heading: 'Project context — the brief, Handoffs and Save history' },
   },
 
   'context.knowledge': {
@@ -192,12 +192,12 @@ const E = {
     lead: 'What an agent harness is handed the moment it starts: **the brief**, the latest handoff, and **Always read** documents.',
     visual: { type: 'meter' },
     points: [
-      { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
-      { icon: 'gauge', text: '**Reading budget** — caps the documents read first. The rest is always read.' },
+      { icon: 'window', text: '**Context window** — how much your model can hold. Set per computer.' },
+      { icon: 'gauge', text: '**Reading budget** — caps the **Always read** foundations.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
     try: '**Change window or budget…** beside the picture opens the three settings.',
-    guide: { key: 'context.session-start', heading: 'Session start and the context window' },
+    guide: { key: 'context.session-start', heading: 'Start of a session and the context window' },
   },
 
   // v3.77.0 — step 5, Setup. Rewritten v3.78.0 for the rebuilt step: what
@@ -208,7 +208,7 @@ const E = {
   // to the user guide (the step's marks are words on screen already).
   'context.setup': {
     label: 'About ready to resume',
-    title: 'Ready to resume',
+    title: 'Can continue',
     lead: 'Each agent harness on each computer, by four checks. Another computer shows only what a save there proves.',
     visual: {
       type: 'table',
@@ -222,11 +222,11 @@ const E = {
     },
     points: [
       { icon: 'folder', text: 'The **repository**: a code checkout, not your knowledge folder; set per computer.' },
-      { icon: 'computer', text: '**Computers** saved this project; two installs on one Mac count once.' },
+      { icon: 'computer', text: '**Computers** saved this project; two copies on one Mac count once.' },
       { icon: 'refresh', text: '**Back up now** backs up, brings in others’ changes.' },
     ],
     try: 'Press **Connect an agent harness**. Unlisted? Pick **Another agent…**',
-    guide: { key: 'context.setup', heading: 'The Setup check in the app' },
+    guide: { key: 'context.setup', heading: 'Connecting an agent harness in the app' },
   },
 
   'context.drafting-request': {
@@ -242,12 +242,12 @@ const E = {
   },
 
   'context.read-with': {
-    label: 'How to create a read-only token',
-    title: 'A read-only token',
+    label: 'How to create a GitHub read-only token',
+    title: 'A GitHub read-only token',
     lead: 'A GitHub token that can only read the repositories you pick. You create it once.',
     visual: {
       type: 'steps',
-      caption: 'Create the token on GitHub',
+      caption: 'Create the GitHub token on GitHub',
       steps: [
         'GitHub → Settings → Developer settings → Fine-grained tokens',
         'Repository access: Only select repositories',
@@ -265,12 +265,12 @@ const E = {
   'onboarding.frame': {
     label: 'How The Curator fits together',
     title: 'How it fits together',
-    lead: 'Build your brain from what you read, share it with your team, and give it to your agents.',
+    lead: 'Turn what you read into a wiki, share it with your team, and give it to your agents.',
     visual: { type: 'frame' },
     points: [
       { icon: 'file', text: 'Start with one door; the other works whenever you want it.' },
       { icon: 'folder', text: 'Everything is plain files in one folder on this computer.' },
-      { icon: 'agent', text: 'Agents need no AI key here — ingest and Chat do.' },
+      { icon: 'agent', text: 'Agents need no API key here — adding a source and Ask do.' },
     ],
     guide: { key: 'app.what-is-this', heading: 'What is this app?' },
   },
@@ -282,10 +282,10 @@ const E = {
     visual: { type: 'frame', here: 'second-brain' },
     points: [
       { icon: 'grow', text: 'New sources deepen the pages already there, not copy them.' },
-      { icon: 'agent', text: '**Projects** inside a domain give your agents memory.' },
+      { icon: 'agent', text: '**Projects** inside a domain give your agents project context.' },
       { icon: 'folder', text: 'Pages are plain files — Obsidian opens the same folder.' },
     ],
-    try: 'Press **New domain**, then drop a PDF into **Ingest**.',
+    try: 'Press **New domain**, then drop a PDF into **Add**.',
     guide: { key: 'domains.page', heading: 'Manage your domains' },
   },
 
@@ -296,10 +296,10 @@ const E = {
   'domains.page-mirror': {
     label: 'About this Shared Brain',
     title: 'Shared Brain',
-    lead: 'A read-only copy of your team’s Shared Brain. **Pull** brings in their latest pages.',
+    lead: 'A read-only copy of your team’s Shared Brain. **Get updates** brings in their latest pages.',
     visual: { type: 'frame', here: 'shared-brain' },
     points: [
-      { icon: 'refresh', text: '**Push** sends your changes; **Pull** brings the team’s wiki back.' },
+      { icon: 'refresh', text: '**Send** sends your changes; **Get updates** brings the team’s wiki back.' },
       { icon: 'lock', text: 'The team’s wiki arrives as a read-only domain.' },
     ],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
@@ -312,31 +312,31 @@ const E = {
     // words wait for v4.13.0, contract Q2).
     label: 'About Ask',
     title: 'Ask',
-    lead: 'Ask your notes a question: the answer is written only from your own pages, and numbers the pages it quotes. The same numbers mark those pages on the Map.',
+    lead: 'Ask your pages a question: the answer is written only from your own pages, and numbers the pages it quotes. The same numbers mark those pages on the Map.',
     // v3.72.0: C2's multi-select claim ("the domain chips choose which wikis")
     // is gone with the chips, and the retired `chat.project` ⓘ folds in here.
     points: [
-      { icon: 'search', text: 'Each conversation reads one domain; another domain starts a new chat.' },
-      { icon: 'pencil', text: 'A pinned project adds its brief and **Documents**, read but never changed.' },
+      { icon: 'search', text: 'Each conversation reads one domain; another domain starts a new conversation.' },
+      { icon: 'pencil', text: 'A pinned project adds its brief and **Foundations**, read but never changed.' },
       { icon: 'window', text: '**Length** sets how long answers are; **Model** picks who answers.' },
     ],
-    try: 'Ask “What do I know about …?” about something you ingested.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    try: 'Ask “What do I know about …?” about something you added.',
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   // Amendment 6 (§2.3): the answer's Sources and its read row.
   'ask.sources': {
-    label: 'About Sources',
-    title: 'Sources',
+    label: 'About Cited pages',
+    title: 'Cited pages',
     lead: 'The numbers match the answer and the Map; press a row to open its page. A page that stands alone has no links to the other quoted pages.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'ask.read': {
     label: 'About what this answer read',
     title: 'What this answer read',
     lead: 'What the AI was given: the pages it read, the titles it saw and the conversation so far. A matching page is left out when space for pages runs out.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   // Amendment 7 (MAP-9, K): the Layers panel's ⓘ — each lead IS shared/constellation/model.js LAYER_TIPS[key], verbatim (pinned in test-constellation-layers-panel.js).
@@ -344,104 +344,104 @@ const E = {
     label: 'About the Layers panel',
     title: 'Layers',
     lead: 'Layers add marks to the map. Page types switched off turn faint; quoted pages and your selection always stay.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-titles': {
     label: 'About the Titles layer',
     title: 'Titles',
     lead: 'Each page’s title, more of them as you zoom in.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-links': {
     label: 'About the Links layer',
     title: 'Links',
     lead: 'The links between your pages: the answer’s own, or every link, drawn as thin lines.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-read': {
     label: 'About the read pages layer',
     title: 'Read, not quoted',
     lead: 'The pages this answer read but did not quote, as small lit dots.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-earlier': {
     label: 'About the earlier pages layer',
-    title: 'Earlier in this chat',
-    lead: 'The pages earlier answers in this chat quoted, drawn half-lit.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    title: 'Earlier in this conversation',
+    lead: 'The pages earlier answers in this conversation quoted, drawn half-lit.',
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-domains': {
     label: 'About the Domains layer',
     title: 'Domains',
     lead: 'Your domains’ names, with their page counts at the wide view.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-shapes': {
     label: 'About the Shapes layer',
     title: 'Shapes',
     lead: 'Draws each dot by the folder its page is in: ● entity, ▲ concept, ■ summary.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-most-linked': {
     label: 'About the Most linked layer',
     title: 'Most linked',
     lead: 'A dashed ring on the pages the most other pages link to, in each domain.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.connect-free': {
     label: 'About how the path is found',
     title: 'How paths are found',
     lead: 'Worked out from your page links, with no AI. It crosses domains only where both have a same-named page.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
   'map.layer-orphans': {
     label: 'About the Nothing links here layer',
     title: 'Nothing links here',
-    lead: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you dismissed.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    lead: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you left as is.',
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-recent': {
     label: 'About the Added recently layer',
     title: 'Added recently',
     lead: 'From each page’s “created” date, never a file’s time.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.type-summaries': {
     label: 'About the Summaries type',
     title: 'Summaries',
     lead: 'Summary pages: one for each source you added.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.type-entities': {
     label: 'About the Entities type',
     title: 'Entities',
     lead: 'Entity pages: the people, places, things and works your sources name.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.type-concepts': {
     label: 'About the Concepts type',
     title: 'Concepts',
     lead: 'Concept pages: the ideas your sources explain.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.type-others': {
     label: 'About the Other pages type',
     title: 'Other pages',
     lead: 'Pages outside the summaries, entities and concepts folders.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'domains.pages': {
@@ -458,10 +458,10 @@ const E = {
       ],
     },
     points: [
-      { icon: 'layers', text: 'In Pro, **Wiki**, **Project files** and **All** switch what the table shows.' },
+      { icon: 'layers', text: 'In Pro, **Wiki**, **Foundations** and **All** switch what the table shows.' },
       { icon: 'grow', text: 'Links between pages are what Obsidian draws as the graph.' },
     ],
-    guide: { key: 'domains.pages', heading: 'The Pages tab — Wiki · Project files · All' },
+    guide: { key: 'domains.pages', heading: 'The Pages tab — Wiki · Foundations · All' },
   },
 
   'domains.health': {
@@ -474,19 +474,19 @@ const E = {
       { icon: 'check', text: 'Nothing changes until you press a button.' },
     ],
     try: 'One merge can settle several pairs.',
-    guide: { key: 'domains.health', heading: 'Wiki Health' },
+    guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
   'settings.general': {
     label: 'About Settings',
     title: 'Settings',
-    lead: 'Set up The Curator here. Start with **AI model & keys** — ingest and Chat need one AI key.',
+    lead: 'Set up The Curator here. Start with **AI model & keys** — adding a source and Ask need one API key.',
     visual: { type: 'flow', caption: 'Set up in this order', steps: ['AI model & keys', 'Knowledge folder', 'Agents'] },
     points: [
       { icon: 'folder', text: '**Knowledge folder** is the folder your wiki lives in.' },
       { icon: 'agent', text: '**Agents** says whether Claude Code, Codex or Cursor reach your knowledge.' },
     ],
-    guide: { key: 'app.first-run', heading: 'First run — the Getting started panel' },
+    guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
   },
 
   'shared.page': {
@@ -495,9 +495,9 @@ const E = {
     lead: 'A **Shared Brain** is one wiki a team writes together. Each person keeps their own domains.',
     visual: { type: 'frame', here: 'shared-brain' },
     points: [
-      { icon: 'refresh', text: '**Push** sends your changes; **Pull** brings the team’s wiki back.' },
+      { icon: 'refresh', text: '**Send** sends your changes; **Get updates** brings the team’s wiki back.' },
       { icon: 'lock', text: 'The team’s wiki arrives as a read-only domain.' },
-      { icon: 'folder', text: 'It is optional; nothing leaves this computer until you push.' },
+      { icon: 'folder', text: 'It is optional; nothing leaves this computer until you send.' },
     ],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
@@ -514,15 +514,15 @@ const E = {
   'domains.overview': {
     label: 'About this domain’s figures',
     title: 'Overview',
-    lead: 'This domain in figures: the wiki pages it holds, and the projects that give agents memory.',
+    lead: 'This domain in figures: the wiki pages it holds, and the projects that give agents project context.',
     visual: {
       type: 'table',
       caption: 'Three kinds of context, one folder',
       head: ['', 'What it is', 'How it changes'],
       rows: [
-        ['Knowledge', 'the wiki pages ingest writes', 'grows with each source'],
-        ['Memory', 'a project’s brief and Handoffs', 'each save replaces the last'],
-        ['Documents', 'a project’s decisions and plans', 'read word for word'],
+        ['Knowledge', 'wiki pages from your sources', 'grows with each source'],
+        ['Project context', 'a project’s brief and Handoffs', 'each save replaces the last'],
+        ['Foundations', 'a project’s decisions and plans', 'read word for word'],
       ],
     },
     points: [
@@ -537,16 +537,16 @@ const E = {
   // `tx-vh-info-ingest-sidebar` (both hint variants), which broke the
   // "no ⓘ on a sidebar title" rule.
   'ingest.page': {
-    label: 'About Ingest',
-    title: 'Ingest',
-    lead: '**Ingest** reads a PDF, Markdown or text file and turns it into pages of your wiki.',
+    label: 'About adding a source',
+    title: 'Add a source',
+    lead: '**Add a source** reads a PDF, Markdown or text file and turns it into pages of your wiki.',
     points: [
       { icon: 'file', text: 'Each source becomes entity, concept and summary pages.' },
       { icon: 'grow', text: 'New sources deepen the pages already there, not copy them.' },
       { icon: 'refresh', text: 'Files run one at a time; a paused batch picks up again.' },
     ],
     try: 'Drop a PDF on the drop zone, or press browse your files.',
-    guide: { key: 'ingest.page', heading: 'Ingest a source' },
+    guide: { key: 'ingest.page', heading: 'Add a source' },
   },
 
   // D5 · ③ Projects in this domain — `dm-proj-info` (PROJECTS_INFO_HTML).
@@ -555,7 +555,7 @@ const E = {
   'domains.projects': {
     label: 'About projects',
     title: 'Projects',
-    lead: 'A project is one piece of work inside this domain, with its own memory for your agents.',
+    lead: 'A project is one piece of work inside this domain, with its own context for your agents.',
     points: [
       { icon: 'pencil', text: 'You write **the brief**: the goal and the firm decisions.' },
       { icon: 'agent', text: 'Agents save **Handoffs**, so each session starts where the last stopped.' },
@@ -580,7 +580,7 @@ const E = {
       ],
     },
     points: [
-      { icon: 'agent', text: 'An agent that starts in that folder resumes this project unasked.' },
+      { icon: 'agent', text: 'An agent that starts in that folder continues this project unasked.' },
     ],
     guide: { key: 'domains.marker-line', heading: 'Resuming — the one line to learn' },
   },
@@ -590,10 +590,10 @@ const E = {
   'domains.agent-instructions': {
     label: 'About Copy agent instructions',
     title: 'Copy agent instructions',
-    lead: '**Copy agent instructions** copies a short paragraph telling your agent to use this project’s memory.',
+    lead: '**Copy agent instructions** copies a short paragraph telling your agent to use this project’s context.',
     points: [
       { icon: 'file', text: 'Paste it into the file your agent loads every session.' },
-      { icon: 'agent', text: 'It reads the memory first, then saves under its own harness’s handoff.' },
+      { icon: 'agent', text: 'It reads the project context first, then saves its own handoff.' },
     ],
     try: 'Press **Copy agent instructions**, then paste it into your agent’s instructions file.',
     guide: { key: 'domains.agent-instructions', heading: 'Making sure your agent actually does it' },
@@ -603,11 +603,11 @@ const E = {
   'domains.new-project': {
     label: 'About creating a project',
     title: 'New project',
-    lead: '**New project** starts one piece of work in this domain, with memory your agents keep.',
+    lead: '**New project** starts one piece of work in this domain, with context your agents keep.',
     points: [
       { icon: 'folder', text: 'Any name works; saved lowercase with dashes. Nothing in the wiki moves.' },
       { icon: 'pencil', text: '**The brief** is optional; write it later in **What they read**.' },
-      { icon: 'file', text: 'Add **Documents** later, from this computer or from GitHub.' },
+      { icon: 'file', text: 'Add **Foundations** later, from this computer or from GitHub.' },
     ],
     guide: { key: 'memory.foundations-edit', heading: 'Start a project' },
   },
@@ -616,15 +616,15 @@ const E = {
   // (FOUNDATIONS_INFO_HTML). Lives only as long as that chooser does; when the
   // form drops it, this entry goes with it.
   'domains.new-project-documents': {
-    label: 'About a new project’s Documents',
-    title: 'Documents',
-    lead: '**Documents** are the files your agents read word for word: your decisions, conventions and plans.',
+    label: 'About a new project’s Foundations',
+    title: 'Foundations',
+    lead: '**Foundations** are the files your agents read word for word: your decisions, conventions and plans.',
     points: [
       { icon: 'folder', text: 'Choose where they come from, or press **Decide later**.' },
       { icon: 'refresh', text: 'A **mirrored** document follows its original; change it there.' },
-      { icon: 'pencil', text: 'Documents you write or copy in are yours to edit.' },
+      { icon: 'pencil', text: 'Foundations you write or copy in are yours to edit.' },
     ],
-    guide: { key: 'context.documents', heading: 'Documents — the files that travel with a project' },
+    guide: { key: 'context.documents', heading: 'Foundations — the files that travel with a project' },
   },
 
   // D12 · ④ Shared Brain on the domain page — `dm-shared-info`.
@@ -636,14 +636,14 @@ const E = {
       type: 'table',
       caption: 'Two ways a domain takes part',
       rows: [
-        ['Push', 'sends the pages you changed'],
-        ['Pull', 'brings the team’s wiki back, read-only'],
+        ['Send', 'sends the pages you changed'],
+        ['Get updates', 'brings the team’s wiki back, read-only'],
       ],
     },
     points: [
-      { icon: 'agent', text: '**Push** summarises your changed pages with your AI model.' },
+      { icon: 'agent', text: '**Send** summarises your changed pages with your AI model.' },
       { icon: 'lock', text: 'Which domains take part is chosen when you join.' },
-      { icon: 'folder', text: 'Nothing leaves this computer until you push.' },
+      { icon: 'folder', text: 'Nothing leaves this computer until you send.' },
     ],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
@@ -654,10 +654,10 @@ const E = {
     label: 'About AI model & keys',
     title: 'AI model & keys',
     lead: '**AI model & keys** connects the AI that builds your wiki and says what it costs.',
-    visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Chat', 'Spending limits'] },
+    visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Ask', 'Spending limits'] },
     points: [
       { icon: 'lock', text: 'Paste a key from Gemini, Anthropic or OpenRouter.' },
-      { icon: 'agent', text: '**Your AI model** runs ingest, compile and **Wiki health**.' },
+      { icon: 'agent', text: '**Your AI model** adds sources and runs **Wiki health**.' },
     ],
     guide: { key: 'settings.api-key', heading: 'Get your API key (Gemini, Claude or OpenRouter)' },
   },
@@ -669,7 +669,7 @@ const E = {
     lead: '**Connect a provider** by pasting its key. Connect as many providers as you like.',
     points: [
       { icon: 'lock', text: 'The Curator calls the provider directly; your key stays on this computer.' },
-      { icon: 'search', text: 'Any connected provider can answer in **Chat** straight away.' },
+      { icon: 'search', text: 'Any connected provider can answer in **Ask** straight away.' },
       { icon: 'agent', text: 'Building your wiki needs a measured model: see **Your AI model**.' },
     ],
     guide: { key: 'settings.connect', heading: 'Providers — your keys' },
@@ -679,23 +679,23 @@ const E = {
   'settings.build': {
     label: 'About Your AI model',
     title: 'Your AI model',
-    lead: '**Your AI model** is the one model every AI job uses: ingest, compile, Wiki health and more.',
+    lead: '**Your AI model** is the one model every AI job uses: adding sources, Save to wiki and Wiki health.',
     points: [
       { icon: 'check', text: 'Nothing to set per job: one choice covers them all.' },
       { icon: 'refresh', text: 'A model from another provider makes that provider the active one.' },
-      { icon: 'search', text: '**Chat** is separate: pick any model per message, in the composer.' },
+      { icon: 'search', text: '**Ask** is separate: pick any model per message, in the composer.' },
     ],
     guide: { key: 'settings.build', heading: 'Your AI model' },
   },
 
   // Block 3 · Chat — `settings-block-info-chat`.
   'settings.chat': {
-    label: 'About Chat models',
-    title: 'Chat',
-    lead: 'In **Chat**, any model you have connected can answer. Pick one per message, in the composer.',
+    label: 'About Ask models',
+    title: 'Ask',
+    lead: 'In **Ask**, any model you have connected can answer. Pick one per message, in the composer.',
     points: [
-      { icon: 'check', text: 'Your Chat choice never changes the model that builds your wiki.' },
-      { icon: 'refresh', text: 'The composer remembers your pick for every new chat on this computer.' },
+      { icon: 'check', text: 'Your Ask choice never changes the model that builds your wiki.' },
+      { icon: 'refresh', text: 'The composer remembers your pick for every new conversation on this computer.' },
     ],
     guide: { key: 'settings.chat', heading: 'The composer — Length and Model selectors' },
   },
@@ -706,7 +706,7 @@ const E = {
     title: 'All models',
     lead: '**All models** lists every model from the providers you connected, with search and filters.',
     points: [
-      { icon: 'search', text: 'Every model here can answer in Chat.' },
+      { icon: 'search', text: 'Every model here can answer in Ask.' },
       { icon: 'check', text: 'A badge marks the ones measured to build your wiki.' },
       { icon: 'file', text: 'Each column is a published fact or a measurement, not advice.' },
     ],
@@ -739,7 +739,7 @@ const E = {
   'settings.fetched-models': {
     label: 'About fetched models',
     title: 'Fetched models',
-    lead: 'Fetched models come straight from the provider’s own list, and answer in Chat only.',
+    lead: 'Fetched models come straight from the provider’s own list, and answer in Ask only.',
     points: [
       { icon: 'search', text: 'The price is published; only a real run shows how it builds.' },
       { icon: 'check', text: 'To build with one, test it on your own pages first.' },
@@ -755,7 +755,7 @@ const E = {
     title: 'Software update',
     lead: '**Software update** installs the newest version of The Curator over this copy.',
     points: [
-      { icon: 'lock', text: 'Your wiki, keys and sync settings are never touched.' },
+      { icon: 'lock', text: 'Your wiki, keys and Backup settings are never touched.' },
       { icon: 'refresh', text: 'There is one channel: whatever is published right now.' },
     ],
     guide: { key: 'settings.software-update', heading: 'Version and updates' },
@@ -790,7 +790,7 @@ const E = {
     lead: 'This copy came from a downloaded installer. Going back means installing an older build.',
     points: [
       { icon: 'search', text: 'Only releases with a download can be reinstalled; see the releases page.' },
-      { icon: 'lock', text: 'Your wiki, keys and sync settings live outside the app.' },
+      { icon: 'lock', text: 'Your wiki, keys and Backup settings live outside the app.' },
     ],
     guide: { key: 'settings.update-recovery-installer', heading: 'Going back to an earlier version' },
   },
@@ -804,7 +804,7 @@ const E = {
       { icon: 'search', text: '**Text size** scales every word; controls and layout keep their size.' },
       { icon: 'computer', text: '**Menu bar** shows what your agents just saved. Mac app only.' },
     ],
-    guide: { key: 'settings.text-size', heading: 'Appearance and the setup guide' },
+    guide: { key: 'settings.text-size', heading: 'Appearance and Setup' },
   },
 
   // General · System check — `settings-block-info-system-check`.
@@ -813,7 +813,7 @@ const E = {
     title: 'System check',
     lead: '**System check** confirms the app is set up. It never opens a wiki page.',
     points: [
-      { icon: 'check', text: 'It checks your AI key, the knowledge folder, key files and sync.' },
+      { icon: 'check', text: 'It checks your API key, the knowledge folder, key files and Backup.' },
       { icon: 'search', text: 'To fix broken links or duplicates, use a domain’s **Wiki health**.' },
     ],
     guide: { key: 'settings.system-check-guide', heading: 'System check' },
@@ -829,7 +829,7 @@ const E = {
       { icon: 'agent', text: 'Claude, Cursor, Antigravity and other agents can use My Curator.' },
       { icon: 'lock', text: 'A read-only Shared Brain domain is never written to.' },
     ],
-    guide: { key: 'settings.mcp', heading: 'Three ways to talk to your knowledge (Chat · Obsidian · MCP)' },
+    guide: { key: 'settings.mcp', heading: 'Three ways to talk to your knowledge (Ask · Obsidian · MCP)' },
   },
 
   // MCP section 1 · Your AI apps — `mcp-sec-apps-info` (v3.90.0).
@@ -890,7 +890,7 @@ const E = {
     lead: 'Tool activity shows which tools your agent harnesses used, and when. It stays on this computer.',
     points: [
       { icon: 'lock', text: 'It keeps tool names and times, never what was read or written.' },
-      { icon: 'computer', text: 'It is never synced; deleting it only restarts the count.' },
+      { icon: 'computer', text: 'It is never backed up; deleting it only restarts the count.' },
       { icon: 'check', text: 'A test from this page is never counted.' },
     ],
     guide: { key: 'settings.mcp-tool-map', heading: 'The tool map — what your agents used' },
@@ -919,7 +919,7 @@ const E = {
     points: [
       { icon: 'refresh', text: '**Restore** puts it back where it was.' },
       { icon: 'check', text: 'A name in use now gets a new one, beside the other.' },
-      { icon: 'computer', text: 'The trash itself never syncs. A restored folder does.' },
+      { icon: 'computer', text: 'The trash itself is never backed up. A restored folder does.' },
     ],
     guide: { key: 'settings.trash', heading: 'Trash' },
   },
@@ -931,7 +931,7 @@ const E = {
     lead: 'The **Knowledge folder** is the folder on this computer that holds every domain you have.',
     points: [
       { icon: 'folder', text: '**Vault folder** — where your wiki lives. Obsidian opens it too.' },
-      { icon: 'repo', text: '**GitHub read-only token** — lets Documents mirror from GitHub.' },
+      { icon: 'repo', text: '**GitHub read-only token** — lets Foundations mirror from GitHub.' },
     ],
     guide: { key: 'settings.knowledge-base', heading: 'Knowledge folder — where your domains live' },
   },
@@ -954,10 +954,10 @@ const E = {
   'settings.github-token': {
     label: 'About the GitHub read-only token',
     title: 'GitHub read-only token',
-    lead: 'A GitHub token that can only read the repositories you pick, so Documents can mirror them.',
+    lead: 'A GitHub token that can only read the repositories you pick, so Foundations can mirror them.',
     visual: {
       type: 'steps',
-      caption: 'Create the token on GitHub',
+      caption: 'Create the GitHub token on GitHub',
       steps: [
         'GitHub → Settings → Developer settings → Fine-grained tokens',
         'Repository access: Only select repositories',
@@ -1023,21 +1023,21 @@ const E = {
     label: 'About the AI checks',
     title: 'The AI checks',
     lead: 'Each AI check shows its price on its button before it runs. Nothing is spent until you press it.',
-    guide: { key: 'domains.health', heading: 'Wiki Health' },
+    guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
   'domains.more-pro': {
     label: 'What Pro adds here',
     title: 'More in Pro',
     lead: 'Pro shows every page in a table with its links and size, and this domain’s own files.',
-    guide: { key: 'domains.health', heading: 'Wiki Health' },
+    guide: { key: 'domains.health', heading: 'Wiki health' },
   },
 
   'home.page': {
     label: 'About Home',
     title: 'Home',
     lead: 'Everything that needs you, across your three brains, in one list. Each row has one button.',
-    guide: { key: 'app.first-run', heading: 'First run — the Getting started panel' },
+    guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
   },
 
   'shared.enable': {
@@ -1045,16 +1045,16 @@ const E = {
     title: 'Turning it on',
     lead: 'Turning **Shared Brain** on only unlocks this section. By itself it connects you to nothing.',
     points: [
-      { icon: 'folder', text: 'Nothing leaves this computer until you push a domain.' },
+      { icon: 'folder', text: 'Nothing leaves this computer until you send a domain.' },
     ],
-    guide: { key: 'shared.getting-started', heading: 'Getting started' },
+    guide: { key: 'shared.getting-started', heading: 'Setup' },
   },
 
   // Each connection's Access token row — `sb-sec-token-info-<id>`.
   'shared.token-check': {
-    label: 'Why check the token',
-    title: 'Access token',
-    lead: 'The **Access token** is the GitHub token you pasted when you joined. **Check now** tests it.',
+    label: 'Why check the GitHub token',
+    title: 'GitHub token',
+    lead: 'The **GitHub token** is the one you pasted when you joined. **Check now** tests it.',
     points: [
       { icon: 'clock', text: 'Fine-grained tokens expire on the date you chose.' },
       { icon: 'search', text: 'The check reads the team’s records; it uses no AI.' },
@@ -1072,12 +1072,12 @@ const E = {
       { icon: 'pencil', text: 'Adding someone as a collaborator lets them write to it.' },
       { icon: 'file', text: 'The brain name is the label every member sees.' },
     ],
-    guide: { key: 'shared.getting-started', heading: 'Getting started' },
+    guide: { key: 'shared.getting-started', heading: 'Setup' },
   },
 
   // Wizard step 3 — `sbw-pat-info`.
   'shared.wizard-token': {
-    label: 'What this token is',
+    label: 'What this GitHub token is',
     title: 'Your GitHub token',
     lead: 'A GitHub token is a password-like key that lets The Curator read and write the team’s repository.',
     points: [
@@ -1106,11 +1106,11 @@ const E = {
     title: 'Backup and your computers',
     lead: '**Back up now** sends this computer’s changes to your private GitHub copy and brings in your other computers’.',
     points: [
-      { icon: 'file', text: 'Pages, chats and project handoffs travel; original files stay here.' },
-      { icon: 'computer', text: 'A backup that sends names its computer; a receive-only one leaves none.' },
+      { icon: 'file', text: 'Pages, conversations and project handoffs travel; original files stay here.' },
       { icon: 'clock', text: 'Each backup is a git commit; a git client can undo one.' },
+      { icon: 'computer', text: 'It works both ways: a deletion on one computer reaches the others.' },
     ],
-    guide: { key: 'backup.page', heading: 'Sync across computers' },
+    guide: { key: 'backup.page', heading: 'Backup across computers' },
   },
   'backup.auto': {
     label: 'About automatic backup',
@@ -1121,7 +1121,7 @@ const E = {
       { icon: 'clock', text: 'It never answers a question; it pauses for **Back up now**.' },
       { icon: 'computer', text: 'This computer only, off until you turn it on.' },
     ],
-    guide: { key: 'backup.page', heading: 'Sync across computers' },
+    guide: { key: 'backup.page', heading: 'Backup across computers' },
   },
   'backup.originals': {
     label: 'About the original files',
@@ -1132,7 +1132,7 @@ const E = {
       { icon: 'file', text: '**Copy the list** to keep a record of them elsewhere.' },
       { icon: 'lock', text: 'Large files and private documents never go to GitHub.' },
     ],
-    guide: { key: 'backup.originals', heading: 'Sync across computers' },
+    guide: { key: 'backup.originals', heading: 'Backup across computers' },
   },
   'backup.time-machine': {
     label: 'About Time Machine',
@@ -1142,7 +1142,7 @@ const E = {
       { icon: 'check', text: 'We only read what Time Machine says about this folder.' },
       { icon: 'computer', text: 'Set it up in System Settings, under General.' },
     ],
-    guide: { key: 'backup.time-machine', heading: 'Sync across computers' },
+    guide: { key: 'backup.time-machine', heading: 'Backup across computers' },
   },
   'computers.name': {
     label: 'About this computer’s name',
@@ -1152,7 +1152,7 @@ const E = {
       { icon: 'computer', text: 'It is kept on this computer and travels with **Back up now**.' },
       { icon: 'lock', text: 'No account name or folder path ever goes with it.' },
     ],
-    guide: { key: 'computers.name', heading: 'Sync across computers' },
+    guide: { key: 'computers.name', heading: 'Backup across computers' },
   },
   'home.presence': {
     label: 'About who is working where',
@@ -1165,7 +1165,7 @@ const E = {
       { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
       { icon: 'computer', text: 'Other computers: what they saved and had open, as of their backup.' },
     ],
-    guide: { key: 'home.presence', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.presence', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
   // v4.12.0 integration (screen note C6): another computer's node on Home —
   // the honesty line is this ⓘ, not prose on the node.
@@ -1177,7 +1177,7 @@ const E = {
       { icon: 'computer', text: 'What it saved arrives with its last backup.' },
       { icon: 'agent', text: 'Its agent harnesses’ setup is read only on that computer.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
   // v4.12.1 (N-7, owner 2026-12-05): a check this computer cannot make —
   // Pro's steps-table cell is the marker "can’t check here" and this ⓘ; the
@@ -1190,7 +1190,7 @@ const E = {
       { icon: 'agent', text: 'The agent harness keeps it somewhere The Curator does not read.' },
       { icon: 'computer', text: 'A save from here still proves the harness picks the project up.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
   // v4.13.0 (owner T1): "Connected · entry not found" — a harness that
   // reached The Curator from this computer (a call within the in-use window,
@@ -1203,7 +1203,7 @@ const E = {
       { icon: 'agent', text: 'So its other setup steps can’t be checked here.' },
       { icon: 'computer', text: 'Its calls from here prove the connection; nothing needs you.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
   'projects.set-up-later': {
     label: 'About Set up later',
@@ -1213,7 +1213,7 @@ const E = {
       { icon: 'harness', text: 'Not used for two weeks, not saved here for a month.' },
       { icon: 'check', text: 'Press **I use it** to bring one back to Handoffs.' },
     ],
-    guide: { key: 'projects.set-up-later', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'projects.set-up-later', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
 
   // ── Chat (views/chat.js) ─────────────────────────────────────────────────
@@ -1228,7 +1228,7 @@ const E = {
  * first node works alone.
  */
 export const FRAMING = {
-  sentence: 'Build your brain from what you read, share it with your team, and give it to your agents.',
+  sentence: 'Turn what you read into a wiki, share it with your team, and give it to your agents.',
   caption: 'One knowledge folder on this computer',
   nodes: [
     { id: 'second-brain', name: BRAINS.you.name, places: 'Pages · Ask', line: 'Your reading, turned into a wiki.' },
@@ -1246,36 +1246,36 @@ export const SCREEN_WORDS = [
   // v4.12.0 "computers": the new places' own words.
   'Copy the list', 'in use now', 'I use it',
   // Phase 3 (the Domain page): the Pro Pages lens's middle word.
-  'Project files',
-  'the brief', 'The brief', 'Documents', 'Memory', 'Knowledge', 'Handoffs', 'Journal',
-  'Agent connections', 'Session start', 'read first', 'on request', 'not at start', 'mirrored',
+  'Foundations',
+  'the brief', 'The brief', 'Foundations', 'Project context', 'Knowledge', 'Handoffs', 'Save history',
+  'Agent connections', 'What they read', 'Always read', 'When needed', 'Hidden', 'mirrored',
   // Phase 2 (Projects): the page's own words.
-  'Always read', 'When needed', 'Hidden', 'Agents', 'Starting kit', 'Now', 'History', 'Budget',
+  'Always read', 'When needed', 'Hidden', 'Agents', 'Now', 'History', 'Budget',
   'Connect an agent', 'Notes',
   // Release 6.1 (phase 6, P6-D0): the Projects page's words.
   'Agent harnesses', 'Connect an agent harness', 'Another agent…',
   // Projects round 3 (P7-2): the tabs follow the questions.
-  'Next session', 'What they read',
-  'Window', 'Reading budget', 'Documents at start', 'Copy agent instructions',
-  'domain', 'Projects', 'New domain', 'Ingest', 'PROJECT', 'Length', 'Model',
-  'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge base', 'MCP bridge',
+  'Next handoff', 'What they read',
+  'Context window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',
+  'domain', 'Projects', 'New domain', 'Add a source', 'Add', 'PROJECT', 'Length', 'Model',
+  'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge folder', 'MCP server',
   // v4.6.0 — Settings on the kit: its tab names and Spending limits.
   'AI model & keys', 'Knowledge folder', 'Spending limits', 'Providers', 'Trash',
-  'Shared Brain', 'Push', 'Pull',
+  'Shared Brain', 'Send', 'Get updates',
   // The overview's tile names, printed as the tiles print them, and the
   // Pages list's three kinds — a table's row names are screen words too.
-  'DOCUMENTS', 'MEMORY', 'KNOWLEDGE', 'AGENT CONNECTIONS', 'SESSION START',
+  'FOUNDATIONS', 'PROJECT CONTEXT', 'KNOWLEDGE', 'AGENT CONNECTIONS', 'WHAT THEY READ',
   'Entity', 'Concept', 'Summary',
   // v3.71.1 — the rest of the app's screen words, each as printed: domain
   // page figures and buttons, Settings block titles and fields, the model
   // badges, Shared Brain and Sync controls.
   'PAGES', 'PROJECTS', 'Copy marker line', 'New project', 'Decide later',
-  'Connect a provider', 'Your AI model', 'Chat', 'All models', 'Wiki health',
+  'Connect a provider', 'Your AI model', 'Ask', 'All models', 'Wiki health',
   'measured for the build lane', 'measured on your wiki', 'not measured', 'Worth testing for this job',
   'Software update', 'Appearance', 'Text size', 'Menu bar', 'System check',
   'Connect your agent harnesses', 'Default domain for MCP writes', 'Tool map', 'Across projects',
   'Maximum candidate pairs per scan', 'Vault folder', 'GitHub read-only token', 'Choose folder', 'Test',
-  'Access token', 'Check now', 'Sync', 'Back up now',
+  'GitHub token', 'Check now', 'Backup', 'Back up now',
   // v3.76.0 — Settings › Trash.
   'Restore',
   // v3.77.0 — Context step 5 and MCP bridge block 5.

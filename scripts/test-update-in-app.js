@@ -483,7 +483,7 @@ let happyFrames = [];
     'the hook is handed a REAL AbortSignal, not undefined, so its own guards see a well-formed object');
   eq(sawSignal.aborted, false,
     'and this route never fires it \u2014 there is no cancel, which is the navigate-away decision, and a signal that fired would be a half-wired one');
-  ok(!writeRegistry.isUpdateInProgress(), 'and CLEARED when it finishes — a stuck flag is a stuck Ingest button');
+  ok(!writeRegistry.isUpdateInProgress(), 'and CLEARED when it finishes — a stuck flag is a stuck Add a source button');
 
   const types = happyFrames.map(f => f.type);
   eq(types.filter(t => t === 'progress').length, 5, 'one progress frame per onProgress call');
@@ -864,8 +864,11 @@ const VERDICTS = [
   { kind: 'unknown-version', current: '3.32.0', latest: 'nightly', releasesPageUrl: 'https://github.com/x/y/releases' },
 ];
 let renderedAvailable = null;
+// v4.15.0 (the word pass): the ONE sentence the glossary changed in this markup — "knowledge base, keys and sync
+// settings" became "knowledge folder, keys and Backup settings". Everything else must still match v3.32.0 byte for byte.
+const reword = (html) => html.replace('knowledge base, keys and sync settings', 'knowledge folder, keys and Backup settings');
 for (const v of VERDICTS) {
-  const h = headRender(v);
+  const h = reword(headRender(v));
   const w = workRender(v, { canInstall: false, busy: false });
   eq(w, h, `§10 "${v.kind}" (no engine): the working tree renders HEAD's HTML byte for byte`);
   const wNoArg = workRender(v);
@@ -884,7 +887,7 @@ ok(renderedAvailable.work.includes('Open the download page'),
 {
   const busyHtml = workRender(VERDICTS[0], { canInstall: true, busy: true });
   ok(/id="btn-inapp-install" disabled/.test(busyHtml), '§10 an in-flight write disables the install button');
-  ok(/Wait for the running ingest/.test(busyHtml),
+  ok(/Wait for the source being added/.test(busyHtml),
     '§10 and the reason is rendered as TEXT — a `title=` on a disabled control is out of the tab order and mouse-only');
 }
 
@@ -1101,7 +1104,7 @@ const IDLE = { updatePhase: 'idle', updateCheck: AVAILABLE, version: VER };
   }, true)();
   ok(!notOffered.includes('btn-inapp-finish-stop'), '§13 no offer from the server → no second button');
   const macStaged = mkStatus(IDLE, { phase: 'staged', job: null, version: '3.32.0', failure: null, restartHint: false }, true)();
-  ok(!macStaged.includes('btn-inapp-finish-stop') && macStaged.includes('Your knowledge base, API keys and sync settings are untouched.'),
+  ok(!macStaged.includes('btn-inapp-finish-stop') && macStaged.includes('Your knowledge folder, API keys and Backup settings are untouched.'),
     '§13 the Mac\u2019s staged card is unchanged: one button, the same reassurance');
   // The click handler sends the agreement as JSON, and only from that button.
   const fin = extractLocalFn(workSettingsSrc, 'finishInAppUpdate');

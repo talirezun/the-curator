@@ -51,8 +51,8 @@ export function pictureHtml(m, o = {}) {
       : '<section class="rd-card rd-picture" aria-busy="true"><p class="rd-wait">Measuring what an agent harness reads…</p><div class="rd-skel"></div><div class="rd-skel rd-skel-2"></div></section>');
     return out.join('');
   }
-  const chips = '<span class="rd-chips" role="group" aria-label="Window size">'
-    + '<span class="rd-chips-label">Window size, tokens</span>'
+  const chips = '<span class="rd-chips" role="group" aria-label="Context window size">'
+    + '<span class="rd-chips-label">Context window size, tokens</span>'
     + m.chips.map((c) => filterChip({ id: 'rdwin-' + c.id, label: c.label, on: c.on })).join('') + '</span>';
   const top = '<div class="rd-top"><p class="rd-big"><span class="rd-big-n" data-rd-total>' + esc(m.headline) + '</span>'
     + '<span class="rd-sub"> · ' + esc(m.shareLine) + ' · ' + esc(m.leftLine) + '</span></p>' + chips + '</div>';
@@ -130,10 +130,10 @@ export function documentsBody(o) {
   const out = [notices(o.notices)];
   if (o.manifestError) out.push(notice({ tone: 'error', title: 'The list of documents could not be read.', line: String(o.manifestError) }));
   if (!o.rows.length) {
-    out.push(drawerNote('No foundational documents yet. Add the ones every agent harness should know — how it is built, its conventions, its decisions.'));
+    out.push(drawerNote('No foundations yet. Add the ones every agent harness should know — how it is built, its conventions, its decisions.'));
   } else {
     out.push(table({
-      id: 'rd-docs', caption: 'Foundational documents', opens: true,
+      id: 'rd-docs', caption: 'Foundations', opens: true,
       columns: [{ id: 'doc', label: 'Document', wide: true }, { id: 'start', label: 'At start' },
         { id: 'size', label: o.pro ? 'Tokens' : 'Words', numeric: true }, { id: 'updated', label: 'Updated' }],
       rows: o.rows.map((d) => ({ id: 'doc:' + d.slug, targetId: 'rd-doc-' + d.slug.replace(/[^a-z0-9]+/gi, '-'), cells: {
@@ -181,7 +181,7 @@ export function addDocumentBody() {
 
 /** Ask your agent to draft them: what it does, the request, one Copy. */
 export function draftBody(o) {
-  return '<p class="rd-line">Paste this into your agent harness. It asks the agent to write this project’s missing foundational documents and save them to The Curator. The Curator sends nothing to a model.</p>'
+  return '<p class="rd-line">Paste this into your agent harness. It asks the agent to write this project’s missing foundations and save them to The Curator. The Curator sends nothing to a model.</p>'
     + '<pre class="rd-pre" id="rd-draft-text" tabindex="0">' + esc(o.text) + '</pre>'
     + (o.copied ? '<p class="rd-line" role="status">Copied. Paste it into your agent harness.</p>' : '');
 }
@@ -221,7 +221,7 @@ export function addBrainBody(o) {
 export function budgetBody(o) {
   const ctl = (label, html, sub) => '<div class="rd-pick"><span class="rd-label">' + esc(label) + '</span>' + html + (sub ? '<span class="rd-pick-sub">' + esc(sub) + '</span>' : '') + '</div>';
   return notices(o.notices)
-    + ctl('Window', o.windowHtml, 'The context window of the model your agent harness uses. For this computer.')
-    + ctl('Reading budget', o.budgetHtml, 'Caps only the foundational documents read at the start. For this project.')
+    + ctl('Context window', o.windowHtml, 'The context window of the model your agent harness uses. For this computer.')
+    + ctl('Reading budget', o.budgetHtml, 'Caps only the foundations read at the start. For this project.')
     + ctl(o.shareLabel, o.shareHtml, 'Your estimate of what the agent harness itself puts in the window. Never measured; it changes only the picture.');
 }

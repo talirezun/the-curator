@@ -31,16 +31,16 @@ export const SYNC_TAB_ITEMS = Object.freeze([
 ]);
 
 /** The one quiet line under the panel in Simple (proposal (c)1 and (c)9). */
-export const MORE_IN_PRO_LINE = 'More in Pro: Push only and Pull only, changes by domain, the list of files.';
+export const MORE_IN_PRO_LINE = 'More in Pro: Send only and Get only, changes by domain, the list of files.';
 
 /** Said beside the actions in both modes: the app cannot undo a sync (v3.71.1). */
-export const SYNC_UNDO_NOTE = 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.';
+export const SYNC_UNDO_NOTE = 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a backup.';
 /** Where the two connection actions live, said under the undo note. */
-export const MENU_NOTE = 'Replace token and Disconnect are in “···”.';
+export const MENU_NOTE = 'Replace GitHub token and Disconnect are in “···”.';
 
 /** One sentence per Pro tab. Explanation only. */
 export const TAB_LEDES = Object.freeze({
-  changes: 'What the next sync sends and brings in, by domain and by file.',
+  changes: 'What the next backup sends and brings in, by domain and by file.',
   connection: 'The repository this folder is backed up to, and how.',
 });
 
@@ -95,7 +95,7 @@ export function statusSentence({ status, remote, remoteLoading }, now) {
   const s = status || {};
   const parts = ['Backed up to ' + repoShown(s.repoUrl) + '.'];
   const age = ageOf(s.lastSync, now);
-  parts.push(age ? 'Last synced ' + age + '.' : 'No sync recorded yet on this computer.');
+  parts.push(age ? 'Last backed up ' + age + '.' : 'No backup recorded yet on this computer.');
   const up = upCount(s);
   const down = downCount(remote);
   const upWords = up === null
@@ -122,7 +122,7 @@ export function statusSentence({ status, remote, remoteLoading }, now) {
  */
 export function heldBackCount(status) { return n(status && status.heldBack); }
 export function heldBackWords(k) {
-  return k ? fmtCount(k) + (k === 1 ? ' file looks like a key or password, so Sync never sends it' : ' files look like keys or passwords, so Sync never sends them') : '';
+  return k ? fmtCount(k) + (k === 1 ? ' file looks like a key or password, so Backup never sends it' : ' files look like keys or passwords, so Backup never sends them') : '';
 }
 
 /** The Up row. */
@@ -132,8 +132,8 @@ export function upRow(status) {
   const held = heldBackCount(status);
   let meta;
   if (up === null) meta = 'The files changed here could not be counted';
-  else if (up === 0) meta = 'Nothing changed here since the last sync';
-  else meta = files(up) + ' changed here since the last sync' + (committed ? ' (' + fmtCount(committed) + ' in commits not yet pushed)' : '');
+  else if (up === 0) meta = 'Nothing changed here since the last backup';
+  else meta = files(up) + ' changed here since the last backup' + (committed ? ' (' + fmtCount(committed) + ' in commits not yet pushed)' : '');
   if (up !== null && held) meta += ' · ' + heldBackWords(held);
   return {
     id: 'up', title: 'Up · this computer → GitHub', meta,
@@ -179,7 +179,7 @@ export function syncTiles({ status, remote, domains }, now) {
     { label: 'Not on GitHub', value: up === null ? 'unknown' : fmtCount(up), sub: 'files changed here' },
     { label: 'In commits', value: committed === null ? 'unknown' : fmtCount(committed), sub: 'committed, not pushed' },
     { label: 'Not here yet', value: down === null ? 'unknown' : fmtCount(down), sub: down === null ? 'could not be checked' : 'on GitHub' + (checked ? ' · checked ' + checked : '') },
-    { label: 'Last synced', value: last || 'not recorded', sub: 'from this computer' },
+    { label: 'Last backed up', value: last || 'not recorded', sub: 'from this computer' },
     { label: 'Domains', value: nd === null ? 'unknown' : fmtCount(nd), sub: 'in this backup' },
   ];
 }
@@ -271,7 +271,7 @@ export function supportLine(detail, code) {
 /** The not-connected header sentence. */
 export const NOT_CONNECTED_SENTENCE = 'Not connected. Back up your knowledge folder to a private GitHub repository.';
 /** The header sentence when the status could not be read (audit M1). */
-export const STATUS_UNREAD_SENTENCE = 'The sync status could not be read.';
+export const STATUS_UNREAD_SENTENCE = 'The Backup status could not be read.';
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  v4.12.0 "computers" — THE BACKUP PAGE (C-9 · C-10 · C-11 · C-12)
@@ -297,7 +297,7 @@ export const BACKUP_VERBS = Object.freeze({
   SHOW_IN_FINDER,
   SHOW_IN_EXPLORER,
   COPY_THE_LIST,
-  REPLACE_TOKEN: 'Replace token…',
+  REPLACE_TOKEN: 'Replace GitHub token…',
   DISCONNECT: 'Disconnect…',
 });
 export { FIX_GARBLED_NAMES };
@@ -520,10 +520,10 @@ export function needItems(f) {
       case 'never-backed-up':
         return { id: d.id, icon: 'sync', reason: 'Not backed up yet', detail: 'nothing from this computer is on GitHub yet', fix: { act: 'back-up-now', label: 'Back up now' } };
       case 'token-refused':
-        return { id: d.id, icon: 'key', reason: 'GitHub refused the token', detail: 'nothing can be backed up until it is replaced', fix: { act: 'replace-token', label: BACKUP_VERBS.REPLACE_TOKEN } };
+        return { id: d.id, icon: 'key', reason: 'GitHub refused the saved GitHub token', detail: 'nothing can be backed up until it is replaced', fix: { act: 'replace-token', label: BACKUP_VERBS.REPLACE_TOKEN } };
       case 'last-run-failed': {
         const tokenCode = d.code === 'sync-token-rejected' || d.code === 'sync-token-no-access';
-        return { id: d.id, icon: 'sync', reason: 'The last backup failed', detail: tokenCode ? 'GitHub did not accept the token' : 'nothing from here reached GitHub',
+        return { id: d.id, icon: 'sync', reason: 'The last backup failed', detail: tokenCode ? 'GitHub did not accept the saved GitHub token' : 'nothing from here reached GitHub',
           fix: tokenCode ? { act: 'replace-token', label: BACKUP_VERBS.REPLACE_TOKEN } : { act: 'back-up-now', label: 'Back up now' } };
       }
       case 'merge-stopped':
@@ -551,9 +551,9 @@ export function backUpNowPlace(f, items) {
 /** The token's state, as a mark. */
 export function tokenMark(f, now) {
   const checked = ageOf(f.tokenCheckedAt, now);
-  if (f.token === 'works') return { kind: 'ready', word: 'Token works', when: checked ? 'checked ' + checked : '' };
-  if (f.token === 'refused') return { kind: 'error', word: 'Token refused', when: checked ? 'checked ' + checked : '' };
-  return { kind: 'unknown', word: 'Token not checked yet', when: '' };
+  if (f.token === 'works') return { kind: 'ready', word: 'GitHub token works', when: checked ? 'checked ' + checked : '' };
+  if (f.token === 'refused') return { kind: 'error', word: 'GitHub token refused', when: checked ? 'checked ' + checked : '' };
+  return { kind: 'unknown', word: 'GitHub token not checked yet', when: '' };
 }
 
 /**
@@ -743,7 +743,7 @@ export function connectionFacts(f, { pro = false } = {}) {
     // H4: Simple names no path and no "not recorded yet" — your knowledge
     // folder, which the drawer's Show in Finder opens; Pro says the path.
     { k: 'This folder', v: pro ? (f.folder || 'not recorded yet — the next backup records it') + ' · can’t change while connected' : 'your knowledge folder · can’t change while connected' },
-    { k: 'Token', v: 'saved on this computer only · GitHub does not say when it expires' },
+    { k: 'GitHub token', v: 'saved on this computer only · GitHub does not say when it expires' },
     ...(names.length ? [{ k: 'Your computers', v: names.join(' · ') }] : []),
   ];
 }

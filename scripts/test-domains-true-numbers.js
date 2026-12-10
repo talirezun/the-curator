@@ -192,8 +192,8 @@ section('2. F1 — the write-gate watcher');
   };
   let r = await run('ingest');
   ok(r.length === 1 && r[0].slug === 'a' && r[0].rescan === true, '2.1 an ingest\'s release refreshes that domain AND rescans Health', JSON.stringify(r));
-  r = await run('batch ingest');
-  ok(r.length === 1 && r[0].rescan === true, '2.2 a batch ingest likewise');
+  r = await run('batch add');
+  ok(r.length === 1 && r[0].rescan === true, '2.2 a batch add likewise');
   r = await run('health-fix');
   ok(r.length === 1 && r[0].rescan === false, '2.3 a Health write refreshes the figures without a second scan', JSON.stringify(r));
   r = await run('semantic-dupes-merge-batch');
@@ -240,11 +240,11 @@ section('2b. A Shared Brain pull reloads the page\'s figures (onActionDone)');
   onSharedActionDone({ action: 'pull', connId: 'c1' });
   await tick(); await tick();
   ok(refreshed.join() === 'shared-x:true' && reloaded === 0,
-    '2b.1 a pull refreshes the mirror whose pages changed (and only it)', refreshed.join());
+    '2b.1 a pull refreshes the read-only copy whose pages changed (and only it)', refreshed.join());
   serve = { domains: [...serve.domains, { slug: 'shared-y', pageCount: 3 }] };
   onSharedActionDone({ action: 'pull', connId: 'c2' });
   await tick(); await tick();
-  ok(reloaded === 1, '2b.2 a pull that CREATED a mirror reloads the whole list');
+  ok(reloaded === 1, '2b.2 a pull that CREATED a read-only copy reloads the whole list');
   // 2b.3 RETIRED at the integration (2026-12-02): "the hook is passed to the
   // hosted Shared Brain section" — the domain page no longer hosts it (Team's
   // brain does; a revisit of Domains re-reads the list on mount). The
@@ -295,7 +295,7 @@ section('4. F2/F3 — lastWriteReading');
   const d = new Date(now);
   const todayLocal = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const ing = lastWriteReading({ lastIngestDate: todayLocal, lastIngestKind: 'ingest' }, now);
-  ok(ing.meta === 'last ingest today' && ing.tile === 'today', '4.1 an ingest dated today reads "today" — day precision', JSON.stringify(ing));
+  ok(ing.meta === 'last added today' && ing.tile === 'today', '4.1 an ingest dated today reads "today" — day precision', JSON.stringify(ing));
   ok(!/hour|min/.test(JSON.stringify(ing)), '4.2 no hour/minute precision is claimed from a bare date');
   ok(ing.tile === formatDayAge(todayLocal, now), '4.3 the tile and the sidebar (formatDayAge) cannot disagree');
   const comp = lastWriteReading({ lastIngestDate: todayLocal, lastIngestKind: 'compile' }, now);
@@ -304,7 +304,7 @@ section('4. F2/F3 — lastWriteReading');
   const unk = lastWriteReading({ lastIngestDate: todayLocal, lastIngestKind: null }, now);
   ok(unk.meta === 'last write today', '4.6 an unknown kind is the neutral "last write"');
   const none = lastWriteReading({ lastIngestDate: null }, now);
-  ok(none.meta === 'nothing ingested yet' && none.tile === 'nothing yet', '4.7 a domain never written to');
+  ok(none.meta === 'nothing added yet' && none.tile === 'nothing yet', '4.7 a domain never written to');
   // The render sites use it, not relTime on the date.
   ok(!/relTime\(domain\.lastIngestDate\)|relTime\(jumps\.lastIngest\)/.test(SRC), '4.8 no render site feeds a bare date to relTime any more');
 }

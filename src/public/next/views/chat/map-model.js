@@ -50,7 +50,7 @@ export const MAP_WORDS = Object.freeze({
   close: W.BUTTONS.close,
   connect: W.BUTTONS.connect,
   // Amendment 7 (MAP-13, K): the head's two text buttons carry their tooltip (title + aria-description)
-  connectTip: 'Find the pages that link two notes',
+  connectTip: 'Find the pages that link two pages',
   clearTip: 'Remove this answer from the map',
   tierLine: W.TIER_LINE,
   tierInfo: W.BUTTONS.tierInfo,
@@ -142,7 +142,7 @@ export function mapHeadline(o) {
 export function sourcesHeadWords(o) {
   const x = o || {};
   const quoted = countOk(x.quoted) ? x.quoted : 0;
-  let s = 'Sources · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '') + W.titleOnlyAside(x.titleOnly, x.atLeast);
+  let s = 'Cited pages · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '') + W.titleOnlyAside(x.titleOnly, x.atLeast);
   // Amendment 6 (ASK-5): a settled answer's read count is the read row's
   // ("+ 42 more pages read, not quoted ›"); the head says "Sources · 8 quoted".
   // While it streams there is no read row yet, so the head still says it.

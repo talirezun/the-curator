@@ -309,7 +309,7 @@ try {
     step('★ ' + mode + ': it becomes PRESSED — "This answer is on the map ✓" (aria-pressed="true"), never a separate status text', pressed === 'This answer is on the map ✓', pressed);
   }
 
-  await until('the Chat page', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-quiet-line'), null, 40000);
+  await until('the Ask page', () => !!document.getElementById('chat-input') && !!document.getElementById('chat-quiet-line'), null, 40000);
   await delay(500);
 
   // ── 1. Simple: the empty state, then ask ──────────────────────────────────
@@ -351,7 +351,7 @@ try {
 
   // ── 1b. A background paint never closes an open menu ─────────────────────
   await press('#chat-new-btn');
-  await until('a new chat', () => !!document.getElementById('chat-empty-lede'));
+  await until('a new conversation', () => !!document.getElementById('chat-empty-lede'));
   await press('#chat-input');
   await typeText('What did Babbage design?');
   await press('#chat-send-btn');
@@ -460,7 +460,7 @@ try {
     landed.kept === keptBefore && landed.removed === 0, JSON.stringify({ keptBefore, kept: landed.kept, removed: landed.removed }));
   step('★ …in the progress card\'s place, with the scroll where it was', !!live && Math.abs(landed.top - live.top) <= 2 && Math.abs(landed.scroll - live.scroll) <= 2,
     JSON.stringify({ liveTop: live && live.top, top: landed.top, liveScroll: live && live.scroll, scroll: landed.scroll }));
-  step('the outcome names what was written, and the button is Save again', /^Compiled to wiki: |^Saved/.test(landed.title) && landed.btn === 'Save', landed.title + ' / ' + landed.btn);
+  step('the outcome names what was written, and the button is Save again', /^Saved to wiki: |^Saved/.test(landed.title) && landed.btn === 'Save', landed.title + ' / ' + landed.btn);
   step('focus is not on <body> after the run', await notBody(), await activeId());
   await shot('simple-save-outcome-dark');
 
@@ -642,7 +642,7 @@ try {
       return { x, y, hit: !!top && (top === b || b.contains(top)), kit: b.getAttribute('data-kit-btn'), text: b.textContent.trim() };
     });
     await press('#chat-new-btn');
-    await until('a new chat', () => !!document.getElementById('chat-empty-lede'));
+    await until('a new conversation', () => !!document.getElementById('chat-empty-lede'));
     await ask('LONGREAD: what do my notes say about the engines, from the cards to ENIAC?');
     await delay(1500);
     let g = await endVsComposer();

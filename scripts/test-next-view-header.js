@@ -135,7 +135,7 @@ function headerVisible(html) {
   return html.replace(/<div class="tx-vh-panel"[\s\S]*?<\/div>/g, '');
 }
 
-const TITLE = 'Ingest';
+const TITLE = 'Add a source';
 const PROSE = 'A domain is one compounding wiki — a subject you read about often.';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -275,8 +275,8 @@ section('§4  THE AFFORDANCE IS A REAL CONTROL, NOT A TOOLTIP');
     /<svg[^>]*aria-hidden="true"/.test(html), html);
 
   // Two headers on one screen must not collide on ids.
-  const a = renderViewHeader({ title: 'Ingest', info: PROSE });
-  const b = renderViewHeader({ title: 'Ingest', info: PROSE, infoId: 'tx-vh-info-ingest-sidebar' });
+  const a = renderViewHeader({ title: 'Add a source', info: PROSE });
+  const b = renderViewHeader({ title: 'Add a source', info: PROSE, infoId: 'tx-vh-info-ingest-sidebar' });
   // The PANEL id, not the button's — `id="…-btn"` appears first in the string.
   const panelId = (h) => (h.match(/<div class="tx-vh-panel" id="([^"]+)"/) || [])[1];
   const idA = panelId(a);
@@ -668,8 +668,8 @@ ok('shared.js: the centre header is the component',
 // sidebar title); its hint merged into the centre header's `ingest.page`
 // explainer, which is where the info now is.
 ok('ingest.js: BOTH blocks the report named — centre (with the ingest.page ⓘ) and sidebar (with none)',
-  /renderViewHeader\(\{\s*eyebrow: 'the way material gets in', title: 'Ingest',\s*info: explainerHtml\('ingest\.page'\), infoHtml: true,\s*\}\)/.test(VIEWS['ingest.js'])
-  && /renderViewHeader\(\{ variant: 'sidebar', title: 'Ingest' \}\)/.test(VIEWS['ingest.js']));
+  /renderViewHeader\(\{\s*eyebrow: 'the way material gets in', title: 'Add a source',\s*info: explainerHtml\('ingest\.page'\), infoHtml: true,\s*\}\)/.test(VIEWS['ingest.js'])
+  && /renderViewHeader\(\{ variant: 'sidebar', title: 'Add a source' \}\)/.test(VIEWS['ingest.js']));
 // RETIRED by name (v4.6.0): "settings.js: renderMain builds the header,
 // per-section, from SECTION_INFO" — the header is the kit's object page now;
 // each tab's How this works opens its settings.* explainer (page.js
@@ -686,7 +686,7 @@ ok('ingest.js: BOTH blocks the report named — centre (with the ingest.page ⓘ
 // expired one). `ask your wiki` is what the view does, in the same voice as
 // 'the way material gets in' and 'your brain'.
 ok('chat.js: both centre branches build the header from the SAME explainer, with DISTINCT panel ids',
-  (VIEWS['chat.js'].match(/renderViewHeader\(\{ eyebrow: 'ask your wiki', title: 'Chat', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-(?:boot|empty)' \}\)/g) || []).length === 2);
+  (VIEWS['chat.js'].match(/renderViewHeader\(\{ eyebrow: 'ask your wiki', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-(?:boot|empty)' \}\)/g) || []).length === 2);
 ok('chat.js: the sidebar uses the sidebar DENSITY, so the screen keeps one <h1>',
   /renderViewHeader\(\{ variant: 'sidebar', title: 'Ask' \}\)/.test(VIEWS['chat.js']));
 // v3.71.0 (G2): Chat had NO ⓘ at all — the gap INVENTORY.md found. Both
@@ -758,9 +758,9 @@ ok('settings.js: imports explainerHtml from the ONE shared kit module',
       outside(body) === '', JSON.stringify(outside(body).slice(0, 120)));
   }
   const kb = INFO.storage && EXPLAINERS[INFO.storage] ? explainerHtml(INFO.storage).replace(/<[^>]+>/g, ' ') : '';
-  ok('SECTION_INFO.storage describes BOTH blocks on Knowledge base: the vault folder and the GitHub read-only token',
+  ok('SECTION_INFO.storage describes BOTH blocks on Knowledge folder: the vault folder and the GitHub read-only token',
     /vault folder/i.test(kb) && /Obsidian/.test(kb) && /GitHub read-only\s*token/i.test(kb)
-      && /Documents/.test(kb), kb);
+      && /Foundations/.test(kb), kb);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -790,9 +790,9 @@ ok('chat.js emits no .view-body anywhere (the paragraph under the <h1> is gone)'
 ok('chat.js hand-rolls no title element at all, in either density',
   !/class="view-title"/.test(VIEWS['chat.js']) && !/class="sidebar-title"/.test(VIEWS['chat.js']));
 ok('chat.js: the sentence was RELOCATED into the shared empty card, not deleted and not hidden',
-  /emptyCard\(\{[\s\S]{0,300}?Chat needs at least one domain to talk to/.test(VIEWS['chat.js']));
+  /emptyCard\(\{[\s\S]{0,300}?Ask needs at least one domain to question/.test(VIEWS['chat.js']));
 ok('chat.js: ...and it is NOT behind the info mark — a blocked screen must say why, unfolded',
-  !/info:[^\n]{0,120}Chat needs at least one domain/.test(VIEWS['chat.js']));
+  !/info:[^\n]{0,120}Ask needs at least one domain/.test(VIEWS['chat.js']));
 ok('chat.js: `eyebrow()` is no longer imported — both of its call sites were hand-rolled headers',
   !/\beyebrow\b/.test(VIEWS['chat.js'].slice(0, VIEWS['chat.js'].indexOf("} from '../app.js';"))));
 
@@ -818,7 +818,7 @@ ok('chat.js: `eyebrow()` is no longer imported — both of its call sites were h
 // proved "every ADOPTER behaves" and "these four are ADOPTERS", and said
 // nothing whatsoever about a fifth view. views/chat.js — the app's DEFAULT
 // view — was that fifth view, and it floated
-// `<div class="view-body">Chat needs at least one domain to talk to…</div>`
+// `<div class="view-body">Ask needs at least one domain to question…</div>`
 // directly under `<h1 class="view-title">Chat</h1>` through the whole of the
 // release built to make that inexpressible, with this suite green at 130/0.
 //
@@ -898,26 +898,26 @@ ok('chat.js: `eyebrow()` is no longer imported — both of its call sites were h
   // is ever rewritten and these stop firing, the hole is open again.
   ok('CONTROL: FIRES on a HAND-ROLLED <h1> followed by a paragraph — chat.js’s real, shipped shape',
     PROSE_NEXT_TO_HEADER.test(
-      "      '<h1 class=\"view-title\">Chat</h1>' +\n" +
-      "      '<div class=\"view-body\">Chat needs at least one domain to talk to.</div>' +"));
+      "      '<h1 class=\"view-title\">Ask</h1>' +\n" +
+      "      '<div class=\"view-body\">Ask needs at least one domain to question.</div>' +"));
   ok('CONTROL: ...and on a hand-rolled SIDEBAR title followed by a .sidebar-hint',
     PROSE_NEXT_TO_HEADER.test(
-      "    '<div class=\"sidebar-title\">Chat</div>' +\n" +
+      "    '<div class=\"sidebar-title\">Ask</div>' +\n" +
       "    '<div class=\"sidebar-hint\">No domains exist yet.</div>' +"));
   ok('CONTROL: ...and on a paragraph placed ABOVE a hand-rolled <h1>',
     PROSE_NEXT_TO_HEADER.test(
-      "      '<div class=\"view-body\">prose</div>' +\n      '<h1 class=\"view-title\">Chat</h1>'"));
+      "      '<div class=\"view-body\">prose</div>' +\n      '<h1 class=\"view-title\">Ask</h1>'"));
   ok('CONTROL: ...and does NOT fire on a hand-rolled title followed by a BUTTON',
     !PROSE_NEXT_TO_HEADER.test(
-      "    '<div class=\"sidebar-title\">Chat</div>' +\n    '<button class=\"btn\">New chat</button>' +"));
+      "    '<div class=\"sidebar-title\">Ask</div>' +\n    '<button class=\"btn\">New conversation</button>' +"));
   // AND THE PROOF THAT IT IS THE WIDENING, NOT THE `continue`, THAT CLOSED IT:
   // the OLD pattern — anchored on the component token — is inert on that same
   // shipped shape. Deleting the `continue` alone would have left this suite
   // green over the defect it was written to catch.
   ok('CONTROL: the OLD component-anchored pattern is INERT on that shape — the `continue` was not the bug',
     !/renderViewHeader\(([\s\S]{0,600}?)\)\s*\+\s*(?:renderDescription\(|'<p|'<div class="(?:tx-desc|view-body|sidebar-hint)")/
-      .test("      '<h1 class=\"view-title\">Chat</h1>' +\n" +
-            "      '<div class=\"view-body\">Chat needs at least one domain to talk to.</div>' +"));
+      .test("      '<h1 class=\"view-title\">Ask</h1>' +\n" +
+            "      '<div class=\"view-body\">Ask needs at least one domain to question.</div>' +"));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -942,7 +942,7 @@ section('§9c  EVERY NEW/REWRITTEN ⓘ (v3.71.0) RENDERS ITS OWN EXPLAINER KEY')
   // "Your brain": the header's ⓘ is the kit infoTip (a mirror's is
   // domains.page-mirror), and the Pages explainer is the ⓘ on the picture's
   // "What it holds". Retired by name: the explainerMark / "How this works" forms.
-  ok('D1/D2: a mirror\'s header ⓘ is the infoTip against domains.page-mirror (views/domain/page.js)',
+  ok('D1/D2: a read-only copy\'s header ⓘ is the infoTip against domains.page-mirror (views/domain/page.js)',
     /m\.readonly \? infoTip\(\{ id: 'dm-page-info', key: 'domains\.page-mirror' \}\) : infoTip\(\{ id: 'dm-page-info', key: 'domains\.page' \}\)/.test(read('views/domain/page.js')));
   ok('G3: the Pages picture\'s ⓘ is the domains.pages explainer (views/domain/page.js)',
     /infoTip\(\{ id: 'dm-pages-info', key: 'domains\.pages' \}\)/.test(read('views/domain/page.js')));
@@ -979,10 +979,10 @@ section('§10  A WARNING IS NEVER BEHIND THE MARK');
 // mirror notice names data loss, so it must be in the body, unfolded.
 {
   const d = VIEWS['domains.js'];
-  ok('the mirror notice is SPLIT: an explanation (the header ⓘ) and a warning (a constant)',
+  ok('the read-only copy notice is SPLIT: an explanation (the header ⓘ) and a warning (a constant)',
     /domains\.page-mirror/.test(read('views/domain/page.js')) && /const MIRROR_WARNING = /.test(d));
   ok('the DATA-LOSS half is the warning half',
-    /const MIRROR_WARNING = '[^']*overwritten on the next Pull/.test(d));
+    /const MIRROR_WARNING = '[^']*overwritten on the next Get updates/.test(d));
   ok('...and it renders as a kit notice, in the body, in both modes',
     /notice\(\{ tone: 'attention', title: '[^']+', line: MIRROR_WARNING \}\)/.test(d));
   ok('...and is NOT what the header hides',

@@ -145,7 +145,7 @@ section('§1 the page\'s words (views/chat/model.js)');
   ok(!/answers Balanced|scoped/.test(M.quietLineText(base)), 'the defaults are not stated (nothing to say)');
   ok(M.quietLineText({ ...base, price: 'free' }).includes(' · free'), 'a free model says "free"');
   ok(!/about|\$/.test(M.quietLineText({ ...base, price: null })), 'an unpublished price says no figure — never "$0"');
-  ok(M.quietLineText({ ...base, noModel: true }) === 'Answers from your Articles pages · add an AI key in Settings to ask', 'with no key, the line says what to do');
+  ok(M.quietLineText({ ...base, noModel: true }) === 'Answers from your Articles pages · add an API key in Settings to ask', 'with no key, the line says what to do');
   // The typical-price RANGE is scripts/test-chat-fix-v450.js §M1's subject
   // (the pricer, the tier, the rounding); here only its shape in the line.
   ok(M.quietLineText({ ...base, price: { low: 0.002, high: 0.002 } }).endsWith(' · about $0.002 an answer'), 'both ends alike: one figure');
@@ -206,7 +206,7 @@ const TRUNC_NOTE = '\n\n_[⚠ This answer was cut off because it reached the res
 const USAGE = { inputTokens: 14280, outputTokens: 310, cachedReadTokens: 9900, cacheWriteTokens: 0 };
 const PRICED = { free: false, inPerM: 0.3, outPerM: 2.5, costUsd: 0.0021, at: '2026-11-28T10:00:00.000Z' };
 const READ = { intent: 'synthesis', pages: 19, pageChars: 58628, pageBudget: 60000, maxPages: 50, digests: 0, budgetLimited: true, budgetNotable: true, budgetNotableReason: 'outranked', cataloguePages: 80, catalogueChars: 2539, catalogueBudget: 12000, catalogueCut: false };
-const ANSWER = 'Two machines [source: entities/analytical-engine.md] and [source: concepts/punched-card.md].';
+const ANSWER = 'Two computers [source: entities/analytical-engine.md] and [source: concepts/punched-card.md].';
 const FIXTURE = [
   { role: 'user', content: 'How did it read its program?' },
   { role: 'assistant', content: ANSWER, model: 'gemini-3.5-flash-lite', usage: USAGE, priced: PRICED, read: READ, elapsedMs: 3800,
@@ -221,7 +221,7 @@ const FIXTURE = [
   { role: 'user', content: 'This one fails' },
   { role: 'assistant', content: '', error: 'Gemini is having problems on its side right now. Wait a few minutes, then try again.', errorDetail: '[500] The stub provider is down (synthetic).' },
   { role: 'compile', html: COMPILE_OUT('How did it read its program?', [{ status: 'created', path: 'concepts/retry-storm.md', title: 'Retry Storm' }], ['One page was renamed to match an existing one.'], '<p class="ai-run ai-run-spent">Spent $0.0040</p>') },
-  { role: 'compile', html: '<div class="chat-compile-refusal" role="status">This conversation cannot be compiled: the domain is a read-only mirror.</div>' },
+  { role: 'compile', html: '<div class="chat-compile-refusal" role="status">This conversation cannot be compiled: the domain is a read-only copy.</div>' },
 ];
 
 section('§2 NEVER-HIDE over the REAL thread paint, both modes');
@@ -294,7 +294,7 @@ function paintMain(over = {}, pro = false) {
 }
 {
   const NOKEY = { compileKeyAttrs: ' disabled aria-disabled="true" aria-describedby="chat-compile-runline"',
-    compileKeyLineHtml: '<p class="ai-run" role="note" id="chat-compile-runline">Save to wiki needs an AI key · Add a key</p>' };
+    compileKeyLineHtml: '<p class="ai-run" role="note" id="chat-compile-runline">Save to wiki needs an API key · Add a key</p>' };
   for (const fx of [{}, NOKEY]) {
     const s = paintMain(fx, false);
     const p = paintMain(fx, true);
@@ -311,7 +311,7 @@ function paintMain(over = {}, pro = false) {
   ok(/class="kit-op-title"[^>]*>How do retries usually fail\?</.test(s) && /<span>Articles<\/span>/.test(s), 'Simple: the title and the domain');
   // ASK-14: retired by name — "★ Pro adds its status in SENTENCES (counts,
   // about, token estimate; audit minor 6)". Pro's ONE meta line in plain words.
-  ok(!/kit-op-status/.test(s) && /class="kit-op-status">1 question · [^<]*· about [^<]+ tokens of this chat go with your next question</.test(p) &&
+  ok(!/kit-op-status/.test(s) && /class="kit-op-status">1 question · [^<]*· about [^<]+ tokens of this conversation go with your next question</.test(p) &&
     !/last answer read|\(id /.test((/class="kit-op-status">[^<]*/.exec(p) || [''])[0]),
     '★ Pro adds ONE meta line: questions · started · tokens (no "last answer read", no id)', (/class="kit-op-status">[^<]*/.exec(p) || [''])[0]);
   ok(/data-explainer="chat\.page"/.test(s) && /data-kit-tip-more[^>]*data-ask-more|data-ask-more[^>]*data-kit-tip-more/.test(s) && /data-tip-bound/.test(s),
@@ -355,7 +355,7 @@ function composer(over = {}) {
     '★ length and project scope set in Pro are said in Simple');
   ok(composer({ buildModelId: 'gemini-3.7-flash', buildFellBackFrom: 'gemini-3.5-flash-lite' }).composerQuietText().includes('runs on Flash 3.7 (Flash Lite 3.5 is not available)'),
     '★ a build model serving as the FALLBACK is said, both names');
-  ok(composer({ availableProviders: [] }).composerQuietText().includes('add an AI key in Settings to ask'), 'no key: the line says what to do');
+  ok(composer({ availableProviders: [] }).composerQuietText().includes('add an API key in Settings to ask'), 'no key: the line says what to do');
   const gone = composer({ buildLiveMissing: true }).renderComposerHtml({ slug: 'articles', displayName: 'Articles' });
   ok(/chat-composer-notice/.test(gone) && !/isPro/.test(extract(CHAT, 'renderComposerHtml')), '★ the model-gone notice is drawn by code that never asks the mode');
 
@@ -429,11 +429,11 @@ section('§7 the reasoning stream is Pro detail');
     [extractConst(CHAT, 'STREAM_TAIL_LINES'), extractConst(CHAT, 'STREAM_TAIL_CHARS')].join('\n') + '\n' +
     ['reasoningTailText', 'streamSlotHtml', 'streamShapeKey'].map((n) => extract(CHAT, n)).join('\n') +
     '\nreturn { html: streamSlotHtml(4000), key: streamShapeKey() };')(esc, (ms) => Math.round(ms / 1000) + 's', () => pro, () => '<ring>');
-  const rec = { sse: true, seen: true, reasoning: 'First I look at the retry pages…', content: 'Two machines', reasoningView: 'tail' };
+  const rec = { sse: true, seen: true, reasoning: 'First I look at the retry pages…', content: 'Two computers', reasoningView: 'tail' };
   const s = slot(false, rec);
   const p = slot(true, rec);
   ok(!/First I look/.test(s.html) && !/chat-stream-toggle/.test(s.html), '★ Simple draws no reasoning and no reasoning toggle');
-  ok(/Thought for/.test(s.html) && /chat-think-elapsed/.test(s.html) && /Two machines/.test(s.html), '…but keeps the title, the clock and the streamed answer');
+  ok(/Thought for/.test(s.html) && /chat-think-elapsed/.test(s.html) && /Two computers/.test(s.html), '…but keeps the title, the clock and the streamed answer');
   ok(/First I look/.test(p.html) && /chat-stream-toggle/.test(p.html), '★ Pro draws the reasoning stream where it exists');
   ok(s.key !== p.key, 'the stream\'s shape key follows the mode, so a Pro toggle mid-stream repaints the slot');
 }
@@ -449,7 +449,7 @@ section('§8 every task finishes in Simple; the task code never asks the mode');
   const asks = blind.filter((n) => /\bisPro\(/.test(stripJs(extract(CHAT, n))));
   ok(asks.length === 0, '★ ask, follow up, stop, change domain, read a source, copy, ask again, save to wiki, delete, search: none asks which mode is on', asks.join(', '));
   const sidebar = extract(CHAT, 'renderSidebar');
-  ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New chat and search are drawn by code with no mode branch');
+  ok(/id="chat-new-btn"/.test(sidebar) && /id="chat-search-input"/.test(sidebar), 'New conversation and search are drawn by code with no mode branch');
   ok(/data-src-row=/.test(A.sourcesHtml([{ n: 1, path: 'a.md', type: 'entity', title: 'A' }], [])), 'a Sources row opens its page in both modes (data-src-row)');
   const del = extract(CHAT, 'deleteConversationRow');
   ok(/confirmThen\(/.test(del), 'delete asks its confirm (the same in both modes)');

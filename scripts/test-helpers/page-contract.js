@@ -281,7 +281,7 @@ export const DEPTH_BAR_WIDTH = /^width:\d+(\.\d+)?%$/;
 export const MCP_BANNED_WORDS = Object.freeze([
   ['bridge', /\bbridges?\b/i], ['session line', /session lines?/i], ['journal', /\bjournals?\b/i],
   ['signature', /\bsignatures?\b/i], ['stdio', /\bstdio\b/i], ['launcher', /\blaunchers?\b/i],
-  ['entry', /\bentry\b|\bentries\b/i], ['MCP server', /\bMCP servers?\b/i], ['hooks', /\bhooks?\b/i],
+  ['entry', /\bentry\b|\bentries\b/i], ['MCP bridge', /\bMCP bridges?\b/i], ['hooks', /\bhooks?\b/i],
 ]);
 
 /**

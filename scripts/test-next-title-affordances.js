@@ -299,13 +299,13 @@ section('§4  THE CONVERTED SITES — named, on top of the class guard');
   ok('settings: ...and that reason is no longer a title= on the <span>',
     !/provider-state-muted" title="' \+\s*\n?\s*escapeHtml\(p\.name/.test(s));
   ok('settings: the update button’s "wait for the running ingest" reason is VISIBLE text now',
-    s.includes("updBusy ? 'Wait for the running ingest or sync to finish before installing.'") &&
+    s.includes("updBusy ? 'Wait for the source being added, or the backup, to finish before installing.'") &&
     !s.includes('disabled title="Wait for the running ingest'));
   ok('settings: the unavailable-provider Replace button no longer repeats the <span> beside it',
     !s.includes('disabled title="Not available in this build"'));
 
   ok('domains: the RO badge’s meaning is in the row button’s accessible name',
-    d.includes('<span class="visually-hidden">Read-only Shared Brain mirror</span>') &&
+    d.includes('<span class="visually-hidden">Read-only copy of a Shared Brain</span>') &&
     !d.includes('dm-row-mirror" title='));
   ok('domains: the attention badge — an EMPTY span whose whole content was a tooltip — now names its count',
     /visually-hidden">' \+ count \+ \(count === 1 \? ' choice waits' : ' choices wait'\)/.test(d) &&
@@ -338,7 +338,7 @@ section('§4  THE CONVERTED SITES — named, on top of the class guard');
   ok('shared: renderStatus is actually imported, not just referenced',
     /import \{[^}]*\brenderStatus\b[^}]*\} from '\.\.\/shared\/text\.js';/.test(sh));
 
-  ok('ingest: the Ingest button’s blocked reason is no longer a tooltip',
+  ok('ingest: the Add a source button’s blocked reason is no longer a tooltip',
     !ing.includes('btnTitle'));
   ok('ingest: ...it is a visible status box above the button',
     ing.includes('crossBusyNote') && ing.includes('Waiting on another write in this domain'));

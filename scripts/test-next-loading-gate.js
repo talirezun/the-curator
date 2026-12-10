@@ -454,8 +454,8 @@ const EXEMPT = [
   // same wait, same reason — the exemption going red on the stale needle is
   // the mechanism working, since a stale exemption is a hole nobody can see.
   { file: 'views/shared.js', needle: 'sb-card-cohort-note">Loading…',
-    why: 'cohort details: a network round-trip to the shared GitHub repo (seconds)' },
-  { file: 'views/shared.js', needle: 'Loading the contributor list',
+    why: 'group details: a network round-trip to the shared GitHub repo (seconds)' },
+  { file: 'views/shared.js', needle: 'Loading the member list',
     why: 'member directory: a network round-trip to the shared GitHub repo (seconds)' },
 ];
 const exemptHits = new Array(EXEMPT.length).fill(0);
@@ -498,7 +498,7 @@ for (let i = 0; i < EXEMPT.length; i++) {
 // (The mcp-wizard exemption and its "panel ships hidden" proof were removed with the wizard, v3.85.0.)
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§6  BEHAVIOURAL — Chat never claims "no domains" before boot concluded');
+section('§6  BEHAVIOURAL — Ask never claims "no domains" before boot concluded');
 
 /** Brace-matched extraction of a real function from live source. Throws
  *  loudly on a desync rather than producing a confusing SyntaxError later.
@@ -572,7 +572,7 @@ const domainsSrc = readFileSync(join(NEXT, 'views/domains.js'), 'utf8');
   let html = run({ booted: false, loadError: null, domains: [] }, g1.gate);
   ok(html !== null, 'pre-boot: renderMain still paints (the column is never left untouched)');
   ok(!FALSE_CLAIM.test(html), 'pre-boot: does NOT claim "needs at least one domain" — the defect');
-  ok(html.includes('Chat'), 'pre-boot: the chrome (title) IS painted, so the column does not blank');
+  ok(html.includes('Ask'), 'pre-boot: the chrome (title) IS painted, so the column does not blank');
   ok(html.includes('eyebrow'), 'pre-boot: the eyebrow is painted too');
   ok(!html.includes('role="status"'), 'pre-boot, gate not fired: no loader either — nothing flashes');
 

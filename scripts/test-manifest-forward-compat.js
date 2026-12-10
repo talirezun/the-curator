@@ -419,7 +419,7 @@ section('7. Every other surface: tile, orphan notice, session-start Markdown, ch
   // Retired v4.13.0 (What they read → read-wire.js): foundationsNotices, foundationsWord, foundationsSummaryMeta (memory.js) and documentsMeta (model.js), deleted with the old foundations editor and Starting kit row.
   // KNOWN GAP (reported to the integrator, not pinned here because it is red): read-model.js pictureModel's docMeta and read-page.js documentsBody say "could not be read" for ANY manifestError, including manifestNewer — the forward-compat wording these retired pins held is not carried into P4's tab.
   const PM = await import('../src/public/next/views/projects/model.js');
-  const tileOf = (d) => PM.projectTiles({ documents: d }).find((c) => c.label === 'Documents');
+  const tileOf = (d) => PM.projectTiles({ documents: d }).find((c) => c.label === 'Foundations');
   const nt = tileOf({ count: 0, readFirst: 0, manifestError: 'x', manifestNewer: true });
   const mt = tileOf({ count: 0, readFirst: 0, manifestError: 'x', manifestNewer: false });
   assert(nt.value === 'newer version' && nt.sub === 'update The Curator', 'DOCUMENTS tile (newer): "newer version" / "update The Curator"', JSON.stringify(nt));

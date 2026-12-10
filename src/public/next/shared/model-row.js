@@ -328,9 +328,9 @@ export function listRowBodyHtml(o) {
  */
 export function modelMenuFootHtml(o) {
   const opts = o || {};
-  const parts = ['Prices per 1M tokens, input / output', 'Your pick is remembered for every new chat on this computer'];
+  const parts = ['Prices per 1M tokens, input / output', 'Your pick is remembered for every new conversation on this computer'];
   const day = syncedDay(opts.syncedAt);
-  if (day) parts.push('OpenRouter catalogue synced ' + day);
+  if (day) parts.push('OpenRouter catalogue fetched ' + day);
   return '<p class="mr-foot">' + parts.map(esc).join(' · ') + '</p>';
 }
 

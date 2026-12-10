@@ -175,11 +175,11 @@ section('§1 — the source groups, normalised: v1 and v2 of the same project ag
   eq('a v1 kept-only project has no source', FSRC.sourcesOf(F.v1Kept).length, 0);
   eq('...and so does its v2 twin', FSRC.sourcesOf(F.v2Kept).length, 0);
   const strip = (g) => JSON.stringify({ id: g.id, kind: g.kind, label: g.label, remote: g.remote, documentCount: g.documentCount });
-  eq('a v1 folder mirror reads as the ONE group s1, kind folder, labelled by the folder\'s basename',
+  eq('a v1 folder read-only copy reads as the ONE group s1, kind folder, labelled by the folder\'s basename',
     strip(FSRC.sourcesOf(F.v1Folder)[0]),
     JSON.stringify({ id: 's1', kind: 'folder', label: 'second-brain', remote: null, documentCount: 2 }));
   eq('...exactly what its v2 twin says', strip(FSRC.sourcesOf(F.v2Folder)[0]), strip(FSRC.sourcesOf(F.v1Folder)[0]));
-  eq('a v1 GitHub mirror reads as s1, kind github, labelled owner/repo',
+  eq('a v1 GitHub read-only copy reads as s1, kind github, labelled owner/repo',
     strip(FSRC.sourcesOf(F.v1GitHub)[0]),
     JSON.stringify({ id: 's1', kind: 'github', label: 'acme/lumina',
       remote: { owner: 'acme', repo: 'lumina', ref: null, path: null }, documentCount: 1 }));
@@ -257,7 +257,7 @@ section('§5 — ONE delete sentence per kind (§5.2), escaped, exactly');
   const c = (slug) => FSRC.deleteConfirmCopy(F.mixed.documents.find((d) => d.slug === slug), S);
   eq('written', text(c('notes.md').html), 'Delete notes.md? It was written in this project, so this is the only copy. '
     + 'It is removed from this project and from your agents’ next session, and cannot be undone from inside The '
-    + 'Curator; if you sync, a git client can still recover it.');
+    + 'Curator; if you back up, a git client can still recover it.');
   eq('...primary', c('notes.md').primary, 'Delete permanently');
   eq('written (skeleton)', text(c('conventions.md').html), 'Delete conventions.md? It is an unfilled template. '
     + 'It is removed from this project and from your agents’ next session.');
@@ -276,7 +276,7 @@ section('§5 — ONE delete sentence per kind (§5.2), escaped, exactly');
   ok('the folder sentence bolds the slug, the folder and "not"',
     /<b>roadmap\.md<\/b>/.test(c('roadmap.md').html) && /<b>second-brain<\/b>/.test(c('roadmap.md').html)
     && /will <b>not<\/b> bring/.test(c('roadmap.md').html));
-  ok('no mirror sentence says a refresh brings it back',
+  ok('no read-only copy sentence says a refresh brings it back',
     ['roadmap.md', 'lumina-architecture.md', 'field-notes.md'].every((s) => !/refresh (will )?(bring|restore)s? it back(?! )/i
       .test(text(c(s).html).replace('A refresh will not bring it back', ''))));
   ok('every sentence that has an original says only THIS project\'s copy goes and the original is not touched',
@@ -296,9 +296,9 @@ section('§6 — the summary\'s origin clause, from the documents');
   const o = (env) => FSRC.originWord(facts(env));
   eq('kept-only (v1)', o(F.v1Kept), 'kept here');
   eq('kept-only (v2)', o(F.v2Kept), 'kept here');
-  eq('a folder mirror', o(F.v2Folder), 'mirrored');
-  eq('a GitHub mirror', o(F.v1GitHub), 'mirrored');
-  eq('written + copied + mirrors from 3 sources', o(F.mixed), 'written, copied and mirrored from 3 sources');
+  eq('a folder read-only copy', o(F.v2Folder), 'mirrored');
+  eq('a GitHub read-only copy', o(F.v1GitHub), 'mirrored');
+  eq('written + copied + read-only copies from 3 sources', o(F.mixed), 'written, copied and mirrored from 3 sources');
   const wc = envelope([doc('a.md'), doc('b.md', { copiedFrom: 'x' }),
     doc('c.md', { source: { kind: 'repo', path: 'c.md', group: 's1' }, freshness: 'fresh' })],
   { sources: [group('s1', { documentCount: 1 })] });

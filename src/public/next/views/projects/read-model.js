@@ -69,7 +69,7 @@ export const START_HINTS = Object.freeze({
 
 /** The reading budget's preset names (the route's ladder carries the bytes). */
 export const BUDGET_WORDS = Object.freeze({
-  'index-only': 'Index only', lean: 'Lean', standard: 'Standard', deep: 'Deep', large: 'Large', 'extra-large': 'Extra large', max: 'Max',
+  'index-only': 'Nothing read at the start', lean: 'Lean', standard: 'Standard', deep: 'Deep', large: 'Large', 'extra-large': 'Extra large', max: 'Max',
 });
 /** The agent harness's own share — the owner's estimate, never measured. */
 export const SHARE_PRESETS = Object.freeze([

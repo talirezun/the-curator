@@ -721,8 +721,8 @@ function crossWriteTitle() {
   const info = activeWriteInfo();
   return info
     ? 'A write (' + info.label + ') is running for domain "' + info.domain +
-      '" — wait for it to finish, or it may conflict with this sync.'
-    : 'A write is running in another view — wait for it to finish, or it may conflict with this sync.';
+      '" — wait for it to finish, or it may conflict with this backup.'
+    : 'A write is running in another view — wait for it to finish, or it may conflict with this backup.';
 }
 
 async function loadAll(token) {
@@ -839,7 +839,7 @@ function applyStatusReading(token, r) {
     // a failed read: the page says so with Try again — never the connect form
     // on an install that is connected — and a kept read stays on screen.
     if (!res.ok || !data || typeof data.configured !== 'boolean') {
-      const e = new Error((data && typeof data.error === 'string' && data.error) || 'The Curator could not read the sync status.');
+      const e = new Error((data && typeof data.error === 'string' && data.error) || 'The Curator could not read the Backup status.');
       e.detail = (data && typeof data.detail === 'string' && data.detail) || null;
       e.code = (data && typeof data.code === 'string' && data.code) || null;
       throw e;
@@ -1156,8 +1156,8 @@ function renderMain(token) {
         + '<div class="syn-held" inert aria-hidden="true">' + renderUnconfigured() + '</div></div>', token);
       return;
     }
-    setMain('<div class="syn-page">' + SP.syncHeader({ pro: false, sentence: 'Reading the sync status…', connected: false })
-      + gatedLoader(loadGate, 'Loading sync status…') + '</div>', token);
+    setMain('<div class="syn-page">' + SP.syncHeader({ pro: false, sentence: 'Reading the Backup status…', connected: false })
+      + gatedLoader(loadGate, 'Loading Backup status…') + '</div>', token);
     return;
   }
   if (state.statusReadFailed && !(s && s.configured === true)) {
@@ -1189,14 +1189,14 @@ function renderUnconfigured() {
   return (
     '<div class="sync-setup-card">' +
       '<div class="sync-setup-title">Connect a GitHub repository</div>' +
-      '<p class="settings-hint-text">Paste an empty private repo and a token with Contents: Read and write access. ' +
-      '“Push” sends this machine’s wiki up first; “Pull” starts from what’s already in the repo.</p>' +
+      '<p class="settings-hint-text">Paste an empty private repo and a GitHub token with Contents: Read and write access. ' +
+      '“Send this computer’s folder” sends it up first; “Start from GitHub’s copy” starts from what’s already in the repo.</p>' +
       '<div class="sync-setup-field">' +
         '<span class="sync-setup-label">Repository URL</span>' +
         '<input type="text" class="mono sync-setup-input" id="setup-repo-url" placeholder="https://github.com/you/your-wiki" value="' + escapeHtml(f.repoUrl) + '">' +
       '</div>' +
       '<div class="sync-setup-field">' +
-        '<span class="sync-setup-label">Personal access token</span>' +
+        '<span class="sync-setup-label">GitHub token</span>' +
         // L2 fix (re-audit finding): no `value="..."` attribute here — a
         // GitHub PAT serialized into markup is readable in DevTools'
         // Elements panel and in any copied outerHTML, which a live
@@ -1209,7 +1209,7 @@ function renderUnconfigured() {
       '<div class="sync-setup-field">' +
         '<span class="sync-setup-label">Starting direction</span>' +
         '<div class="theme-segmented">' +
-          '<button type="button" class="theme-seg-btn' + (f.mode === 'push' ? ' active' : '') + '" data-mode="push">Push my wiki</button>' +
+          '<button type="button" class="theme-seg-btn' + (f.mode === 'push' ? ' active' : '') + '" data-mode="push">Send this computer’s folder</button>' +
           // THE THIRD OPTION IS THE POINT OF THIS RELEASE. Before it there
           // were exactly two doors out of a first connect — send this folder
           // up, or check the repository out over this folder — and when the
@@ -1217,7 +1217,7 @@ function renderUnconfigured() {
           // was the only one left, and it destroyed four hours of work. Merge
           // is the door that was missing.
           '<button type="button" class="theme-seg-btn' + (f.mode === 'merge' ? ' active' : '') + '" data-mode="merge">Merge — keep both</button>' +
-          '<button type="button" class="theme-seg-btn' + (f.mode === 'pull' ? ' active' : '') + '" data-mode="pull">Pull an existing wiki</button>' +
+          '<button type="button" class="theme-seg-btn' + (f.mode === 'pull' ? ' active' : '') + '" data-mode="pull">Start from GitHub’s copy</button>' +
         '</div>' +
         '<p class="settings-hint-text sync-mode-hint">' + escapeHtml(MODE_HINTS[f.mode] || '') + '</p>' +
       '</div>' +
@@ -1238,7 +1238,7 @@ function renderUnconfigured() {
 // what it does in the plainest words available; "Pull an existing wiki" on
 // its own reads like a download.
 const MODE_HINTS = {
-  push:  'Sends this machine\u2019s domains folder up as the first version. Nothing here is changed.',
+  push:  'Sends this computer\u2019s knowledge folder up as the first version. Nothing here is changed.',
   merge: 'Combines what is in this folder with what is in the repository. Nothing here is deleted, and files you deleted locally may come back.',
   pull:  'Replaces the contents of this folder with the repository\u2019s version. Local-only files are kept; files that exist in both are overwritten.',
 };
@@ -1263,9 +1263,9 @@ function renderSetupDecision(f) {
   if (d.kind === 'adopt') {
     return (
       '<div class="sync-decision sync-decision-info">' +
-        '<div class="sync-decision-title">This folder is already synced</div>' +
-        '<p class="sync-decision-body">Another Curator install on this ' + thisMachine() + ' already syncs this domains folder ' +
-        'to the same repository. This install will use that same sync history instead of starting a second ' +
+        '<div class="sync-decision-title">This folder is already backed up</div>' +
+        '<p class="sync-decision-body">Another copy of The Curator on this ' + thisMachine() + ' already backs up this knowledge folder ' +
+        'to the same repository. This copy will use that same backup history instead of starting a second ' +
         'one \u2014 nothing in your folder is changed.</p>' +
         // Reached by "Use that repository instead": what was typed is said and
         // Cancel puts it back (never overwritten silently, audit 9).
@@ -1288,9 +1288,9 @@ function renderSetupDecision(f) {
     const n = d.count;
     return (
       '<div class="sync-decision sync-decision-danger">' +
-        '<div class="sync-decision-title">Pulling would overwrite ' + n + ' file' + (n === 1 ? '' : 's') + '</div>' +
-        '<p class="sync-decision-body">These files are in your domains folder with different content from the ' +
-        'repository\u2019s version. Pulling replaces them, and the version currently on this machine is not ' +
+        '<div class="sync-decision-title">Starting from GitHub’s copy would overwrite ' + n + ' file' + (n === 1 ? '' : 's') + '</div>' +
+        '<p class="sync-decision-body">These files are in your knowledge folder with different content from the ' +
+        'repository\u2019s version. Starting from GitHub’s copy replaces them, and the version currently on this computer is not ' +
         'recoverable afterwards.</p>' +
         (d.sample && d.sample.length
           ? '<ul class="sync-decision-files">' +
@@ -1349,7 +1349,7 @@ function foreignDecisionHtml(d) {
       '<div class="sync-decision sync-decision-warn" data-sync-decision="foreign-aside">' +
         '<div class="sync-decision-title" id="sync-aside-title" tabindex="-1">Set that connection aside?</div>' +
         '<p class="sync-decision-body">The Curator will rename the folder ' + folder + ' to ' + toName + ', in the same place. Nothing is deleted, and your knowledge folder is not touched. ' +
-        'The other copy of The Curator stops syncing this folder until that folder is renamed back. ' +
+        'The other copy of The Curator stops backing up this folder until that folder is renamed back. ' +
         'Then this computer can connect to the repository you typed.</p>' +
         err +
         '<div class="sync-decision-actions">' +
@@ -1361,12 +1361,12 @@ function foreignDecisionHtml(d) {
   }
   return (
     '<div class="sync-decision sync-decision-warn" data-sync-decision="foreign">' +
-      '<div class="sync-decision-title" id="sync-foreign-title" tabindex="-1">Another install already syncs this folder</div>' +
+      '<div class="sync-decision-title" id="sync-foreign-title" tabindex="-1">Another copy of The Curator already backs up this folder</div>' +
       '<p class="sync-decision-body">Another copy of The Curator (often an older one, run from the folder above your knowledge folder) ' +
-      'keeps its sync connection in ' + folder + '. It backs this knowledge folder up to a different repository from the one you typed:</p>' +
+      'keeps its Backup connection in ' + folder + '. It backs this knowledge folder up to a different repository from the one you typed:</p>' +
       '<p class="sync-decision-body sync-decision-repo-line">' + repo + '</p>' +
       '<p class="sync-decision-body">Connecting this one too would put two ' +
-      'independent sync histories over the same files, which is how pages get silently replaced.</p>' +
+      'independent backup histories over the same files, which is how pages get silently replaced.</p>' +
       '<p class="sync-decision-body">Use that repository instead: this computer joins its history, and your files stay as they are. ' +
       'Or set that connection aside: its folder is renamed, never deleted, and you can rename it back.</p>' +
       err +
@@ -1393,10 +1393,10 @@ function asideOutcomeHtml(o) {
 }
 
 // The words of the split install (v3.32.0), kept: Disconnect is in "···" now.
-const SPLIT_TITLE = 'Two sync histories over one folder';
+const SPLIT_TITLE = 'Two backup histories over one folder';
 function splitDetail() {
-  return 'Another Curator install on this ' + thisMachine() + ' also syncs this domains folder, through its own ' +
-    'separate sync history. Both push to the same repository, so each one’s changes ' +
+  return 'Another copy of The Curator on this ' + thisMachine() + ' also backs up this knowledge folder, through its own ' +
+    'separate backup history. Both send to the same repository, so each one’s changes ' +
     'arrive at the other as a merge — which can silently replace edited pages. ' +
     'To fix it: choose Disconnect in “···”, then Connect again with the same repository. The ' +
     'reconnect will join the existing history instead of starting a second one, and ' +
@@ -1416,10 +1416,10 @@ function syncNowButtonHtml(acting, disabled) {
 }
 const SM_BACK_UP_NOW = 'Back up now';
 
-/** Push only / Pull only — Pro's (Changes; proposal (c)1: Back up now does both, and the deletion guard still asks). */
+/** Send only / Get only — Pro's (Changes; proposal (c)1: Back up now does both, and the deletion guard still asks). */
 function runButtonsHtml(acting, disabled) {
-  return '<button type="button" class="btn btn-secondary" id="btn-sync-push"' + (disabled ? ' disabled' : '') + '>' + (acting === 'push' ? 'Pushing…' : 'Push only') + '</button>' +
-    '<button type="button" class="btn btn-secondary" id="btn-sync-pull"' + (disabled ? ' disabled' : '') + '>' + (acting === 'pull' ? 'Pulling…' : 'Pull only') + '</button>';
+  return '<button type="button" class="btn btn-secondary" id="btn-sync-push"' + (disabled ? ' disabled' : '') + '>' + (acting === 'push' ? 'Sending…' : 'Send only') + '</button>' +
+    '<button type="button" class="btn btn-secondary" id="btn-sync-pull"' + (disabled ? ' disabled' : '') + '>' + (acting === 'pull' ? 'Getting…' : 'Get only') + '</button>';
 }
 
 /** The "···" menu's config (shared/listbox.js). */
@@ -1428,7 +1428,7 @@ function syncMenuCfg(busy) {
   return {
     id: 'sync-more',
     triggerText: '···',
-    ariaLabel: 'More actions for Sync',
+    ariaLabel: 'More actions for Backup',
     triggerClass: 'btn btn-secondary',
     actionValues: options.map((o) => o.value),
     options,
@@ -1780,11 +1780,11 @@ function renderTokenPanel(s, disabled) {
   return (
     '<div class="sync-decision sync-decision-info syn-alert" id="sync-token-panel" data-never-pro>' +
       '<div class="sync-decision-title">Replace the GitHub token</div>' +
-      '<p class="sync-decision-body">Paste a new token for ' + escapeHtml(s.repoUrl || 'this repository') +
+      '<p class="sync-decision-body">Paste a new GitHub token for ' + escapeHtml(s.repoUrl || 'this repository') +
       ' with Contents: Read and write. The Curator checks it with GitHub first and changes nothing unless ' +
-      'GitHub accepts it. Your sync history stays as it is.</p>' +
+      'GitHub accepts it. Your backup history stays as it is.</p>' +
       '<div class="sync-setup-field">' +
-        '<label class="sync-setup-label" for="sync-token-input">New personal access token</label>' +
+        '<label class="sync-setup-label" for="sync-token-input">New GitHub token</label>' +
         '<input type="password" class="sync-setup-input" id="sync-token-input" autocomplete="off" spellcheck="false" placeholder="ghp_… or a fine-grained token"' + (busy ? ' disabled' : '') + '>' +
       '</div>' +
       (f.error ? syncErrorHtml(f.error, f.detail, '', f.code) : '') +
@@ -1810,9 +1810,9 @@ export function sharedBrainRowLines(sb, nowMs) {
   return list.map((c) => {
     const name = (c && c.label) || 'Shared Brain';
     let when;
-    if (c && c.last_contribution_at) when = 'pushed ' + formatSyncTime(c.last_contribution_at, nowMs);
-    else if (c && c.last_push_at) when = 'last push run ' + formatSyncTime(c.last_push_at, nowMs) + ', nothing recorded as sent';
-    else when = 'no pushes yet';
+    if (c && c.last_contribution_at) when = 'sent ' + formatSyncTime(c.last_contribution_at, nowMs);
+    else if (c && c.last_push_at) when = 'last send ran ' + formatSyncTime(c.last_push_at, nowMs) + ', nothing recorded as sent';
+    else when = 'nothing sent yet';
     return name + ' · ' + when;
   });
 }
@@ -1837,7 +1837,7 @@ function renderDisconnect() {
   if (state.disconnectConfirmOpen) {
     return (
       '<div class="sync-disconnect-confirm syn-alert" id="sync-disconnect-confirm" data-never-pro>' +
-        '<span>Disconnect this repository? Your local wiki files stay exactly as they are — only the sync ' +
+        '<span>Disconnect this repository? Your local wiki files stay exactly as they are — only the Backup ' +
         'connection is removed. You can reconnect any time.</span>' +
         '<div class="sync-disconnect-actions">' +
           '<button type="button" class="btn btn-secondary btn-xs" id="btn-disconnect-confirm"' + (disabled ? ' disabled' : '') + '>' +
@@ -1992,7 +1992,7 @@ function wireListeners() {
     if (!ask) return;
     openReader({
       slug: 'sync/deletions',
-      title: ask.details.direction === 'in' ? 'What this sync would delete on this computer' : 'What this sync would delete from GitHub',
+      title: ask.details.direction === 'in' ? 'What this backup would delete on this computer' : 'What this backup would delete from GitHub',
       bodyHtml: deletionListHtml(ask.details),
       hideBacklinks: true,
       returnFocusTo: 'btn-deletions-show',
@@ -2181,7 +2181,7 @@ async function onReplaceToken(token) {
   state.tokenForm.token = '';
   if (input) input.value = '';
   if (!pat) {
-    state.tokenForm.error = 'Paste the new token from GitHub first. Nothing was changed.';
+    state.tokenForm.error = 'Paste the new GitHub token from GitHub first. Nothing was changed.';
     state.tokenForm.detail = null;
     state.tokenForm.code = null;
     state.tokenForm.focusPending = true;
@@ -2217,7 +2217,7 @@ async function onReplaceToken(token) {
     state.actionError = null;
     state.actionErrorDetail = null;
     state.actionErrorCode = null;
-    state.actionMessage = 'Token replaced. Sync uses the new token from now on.';
+    state.actionMessage = 'GitHub token replaced. Backup uses the new GitHub token from now on.';
     await Promise.all([loadStatus(token), loadBackup(token)]);
     if (!isCurrentMount(token)) return;
     render(token);
@@ -2232,8 +2232,8 @@ async function onReplaceToken(token) {
   state.tokenForm.open = true;
   state.tokenForm.focusPending = true;
   state.tokenForm.error = res
-    ? ((data && data.error) || 'The new token could not be saved. Nothing was changed.')
-    : 'The Curator could not be reached, so the token was not changed. Try again.';
+    ? ((data && data.error) || 'The new GitHub token could not be saved. Nothing was changed.')
+    : 'The Curator could not be reached, so the GitHub token was not changed. Try again.';
   state.tokenForm.detail = (data && typeof data.detail === 'string' && data.detail) || null;
   state.tokenForm.code = (data && typeof data.code === 'string' && data.code) || null;
   render(token);
@@ -2350,7 +2350,7 @@ async function onConnect(token) {
   state.setupForm.repoUrl = repoUrl;
   state.setupForm.token = pat;
   if (!repoUrl.trim() || !pat.trim()) {
-    state.setupForm.error = 'Both the repository URL and a token are required.';
+    state.setupForm.error = 'Both the repository URL and a GitHub token are required.';
     state.setupForm.errorDetail = null;  // not an earlier failure's support line
     state.setupForm.errorCode = null;
     render(token);
@@ -2619,7 +2619,7 @@ function nameList(names) {
 function describePruned(pruned) {
   if (!pruned || !pruned.length) return null;
   return 'removed ' + pruned.length + ' folder'
-    + (pruned.length === 1 ? '' : 's') + ' deleted on another machine ('
+    + (pruned.length === 1 ? '' : 's') + ' deleted on another computer ('
     + nameList(pruned) + ')';
 }
 

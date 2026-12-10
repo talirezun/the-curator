@@ -99,7 +99,7 @@ export function stepsTable(o) {
   // v4.12.1 (N-7): `end: false` drops the outcome column (Pro's Agent
   // harnesses: the grid above already says, per computer, who resumes).
   const noEnd = opts.end === false;
-  const end = (opts.end && str(opts.end.label)) || 'Next session';
+  const end = (opts.end && str(opts.end.label)) || 'Next handoff';
   const head = '<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" class="kit-st-h kit-st-lead">' + escapeHtml(lead) + '</th>'
     + cols.map((c) => '<th scope="col" role="columnheader" class="kit-st-h">' + escapeHtml(c.label) + (str(c.sub) ? '<small>' + escapeHtml(c.sub) + '</small>' : '') + '</th>').join('')
     + (noEnd ? '' : '<th scope="col" role="columnheader" class="kit-st-h kit-st-end">' + escapeHtml(end) + '</th>') + '<th role="columnheader" class="kit-st-h kit-st-chev-h"><span class="visually-hidden">Open</span></th></tr></thead>';

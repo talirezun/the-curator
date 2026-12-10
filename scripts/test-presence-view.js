@@ -94,7 +94,7 @@ console.log('\n§3 a chat app: on Home with its own word, never in the grid');
 {
   const t = text(homeHtml(PRES, false));
   // RETIRED BY NAME (v4.13.0, m1 / N-6): "asked your notes ‹age› · a chat app".
-  ok(/Claude app its chat: last searched your brain 40 min ago/.test(t), 'Home: "Claude app · its chat: last searched your brain 40 min ago"', t);
+  ok(/Claude app its Ask: last searched your brain 40 min ago/.test(t), 'Home: "Claude app · its Ask: last searched your brain 40 min ago"', t);
   const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/ready.json'), 'utf8'));
   data.tools.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', use: { inUse: true, why: 'used', inUseNow: true } });
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW });
@@ -182,7 +182,7 @@ console.log('\n§6 friendly names from GET /api/computers');
 {
   const names = M.computerNameMap(COMPUTERS);
   ok(names.here.name === 'Mac mini' && M.computerOfMachine('sams-macbook-pro-d4e5f6', names).name === 'MacBook Pro'
-    && M.computerOfMachine('mac-d4e5f6', names).name === 'MacBook Pro', 'every machine id of a computer (both installs, the flapped host) → one name');
+    && M.computerOfMachine('mac-d4e5f6', names).name === 'MacBook Pro', 'every computer id of a computer (both installs, the flapped host) → one name');
   ok(M.computerOfMachine('somehost-ffff00', names) === null && M.computerNameMap({ ok: false }) === null, 'unknown → null (the page keeps the host part)');
   ok(M.computerLabel('sams-mac-mini-f8d40a', names, 'x', { hereSuffix: true }) === 'Mac mini · this computer', 'the relay lane: "Mac mini · this computer"');
 }
@@ -251,11 +251,11 @@ console.log('\n§9 H10 Pro explains a check it cannot make');
       cant++;
       // v4.12.1 (N-7): the why is the cell's ⓘ (`tip`), never a prose line.
       if (c.tip && typeof c.tip.text === 'string' && c.tip.text.length > 10 && !c.line) why++;
-      if (M.harnessState(t, data, { machineWord: 'computer' }).kind === 'ready') { resumes++; if (/It still resumes: it saved from here\./.test((c.tip && c.tip.text) || '')) said++; }
+      if (M.harnessState(t, data, { machineWord: 'computer' }).kind === 'ready') { resumes++; if (/It can still continue: it saved from here\./.test((c.tip && c.tip.text) || '')) said++; }
     }
   }
   ok(cant > 0 && why === cant, 'H10 → N-7: every "can’t check here" skills cell in Pro says why, in its ⓘ (' + why + '/' + cant + ')');
-  ok(resumes > 0 && said === resumes, 'H10 → N-7: where the harness Resumes anyway, the ⓘ says "It still resumes: it saved from here." (' + said + '/' + resumes + ')');
+  ok(resumes > 0 && said === resumes, 'H10 → N-7: where the harness Can continue anyway, the ⓘ says "It can still continue: it saved from here." (' + said + '/' + resumes + ')');
 }
 
 // ── §10 fix round 2 (H11): h2's bars say their unit; one window per card ──

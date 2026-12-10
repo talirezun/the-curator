@@ -153,7 +153,7 @@ section('§1  sync F1 — "last synced" is a recorded sync, not a commit date');
   const headDate = inA('log -1 --format=%cI').trim();
   ok(headDate.startsWith('2020-01-02'), '1d: CONTROL — the fast-forward really did move HEAD to B\'s 2020 commit', headDate);
   ok(Date.parse(after.lastSync) >= t1 && after.lastSync !== before,
-    '1e: THE FIX — after the pull, lastSync is NOW (the pull), not 2020 (the other machine\'s commit)', after.lastSync);
+    '1e: THE FIX — after the pull, lastSync is NOW (the pull), not 2020 (the other computer\'s commit)', after.lastSync);
 
   // A push whose `git push` fails AFTER its commit: lastSync must not move.
   fs.writeFileSync(path.join(domainsA, 'research', 'wiki', 'local.md'), '# Local\n');
@@ -185,7 +185,7 @@ section('§1  sync F1 — "last synced" is a recorded sync, not a commit date');
   inA(`remote set-url origin "file://${remote}"`);
   await sync.pull();
   const st3 = await sync.getStatus();
-  eq(st3.uncommittedCount, 0, '2g: CONTROL — after Pull only everything is committed');
+  eq(st3.uncommittedCount, 0, '2g: CONTROL — after Get updates only everything is committed');
   eq(st3.changesCount, 4, '2h: THE FIX — …and all 4 files are still reported as not on GitHub');
 
   const r = await sync.push();
@@ -219,7 +219,7 @@ section('§3  Shared Brain F8 / F9 / F10 / F13 — brain side');
   fs.utimesSync(path.join(wiki, 'concepts', 'x.md'), past, past);
   const conns = {};
   const conn = {
-    id: randomUUID(), label: 'Cohort', storage_type: 'local', local_storage_path: storage,
+    id: randomUUID(), label: 'Group', storage_type: 'local', local_storage_path: storage,
     fellow_id: randomUUID(), fellow_display_name: 'F', attribute_by_name: false,
     shared_domain: 'work', shared_brain_slug: 'cohort', local_domains: ['work'],
     last_push_at: null, pending_retry: {}, permanent_skip: [], enabled: true,
@@ -262,7 +262,7 @@ section('§4  Shared Brain F5 / F6 — a PARTLY failed push still refreshes');
     'fetch', 'calls',
     'let state = { cards: {}, connections: [], expandedCohort: new Set(["c1"]), expandedSecRows: new Set(), freshPages: {} };\n' +
     'let hostCtx = { mode: "view" };\n' +
-    'function ensureCard(id) { return state.cards[id] || (state.cards[id] = { acting: null, message: null, error: false, cohort: { members: [] } }); }\n' +
+    'function ensureCard(id) { return state.cards[id] || (state.cards[id] = { acting: null, message: null, error: false, group: { members: [] } }); }\n' +
     'function findConnection() { return { id: "c1", local_domains: ["a", "b"], shared_brain_slug: "cohort" }; }\n' +
     'function domainsForAction() { return ["a", "b"]; }\n' +
     'function mirrorDomainFor() { return "shared-cohort"; }\n' +
@@ -283,7 +283,7 @@ section('§4  Shared Brain F5 / F6 — a PARTLY failed push still refreshes');
   const frames = [
     { type: 'info', message: 'Pushing a…' },
     { type: 'error', message: 'b: storage write failed' },
-    { type: 'done', message: 'Push complete: 12 pages pushed across 1 domain, 1 domain failed.' },
+    { type: 'done', message: 'Send complete: 12 pages pushed across 1 domain, 1 domain failed.' },
   ];
   const sseFetch = async () => {
     const body = frames.map((f) => 'data: ' + JSON.stringify(f) + '\n\n').join('');
@@ -295,8 +295,8 @@ section('§4  Shared Brain F5 / F6 — a PARTLY failed push still refreshes');
   ok(/12 pages pushed/.test(state.cards.c1.message), '4a: CONTROL — the partial push\'s done message is shown');
   ok(calls.includes('refreshConnections'),
     '4b: F5 THE FIX — the connection list (pending, pushed, sidebar) is re-read after a push with a failed domain', calls.join(','));
-  ok(calls.includes('loadCohort:c1'), '4c: F6 — the open cohort panel is re-loaded (attribution changed)', calls.join(','));
-  eq(state.cards.c1.cohort, null, '4d: …the cached cohort figures were dropped first, never kept from the first open');
+  ok(calls.includes('loadCohort:c1'), '4c: F6 — the open group panel is re-loaded (attribution changed)', calls.join(','));
+  eq(state.cards.c1.cohort, null, '4d: …the cached group figures were dropped first, never kept from the first open');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -315,17 +315,17 @@ section('§5  Render helpers — the Sync view and the Shared Brain labels');
   // Phase 5 (CONTRACT-sync-v480): pendingNoteText() is retired by name; its
   // two rules live on in the page model's Up row, asserted here the same way.
   const SMod = await import('../src/public/next/views/sync/model.js');
-  eq(SMod.upRow({ changesCount: 4, uncommittedCount: 3 }).meta, '4 files changed here since the last sync (1 in commits not yet pushed)',
+  eq(SMod.upRow({ changesCount: 4, uncommittedCount: 3 }).meta, '4 files changed here since the last backup (1 in commits not yet pushed)',
     '5c: F2 — the Up row names the part that is committed but not pushed');
   ok(SMod.upRow({ configured: true, error: 'x' }).meta === 'The files changed here could not be counted' && SMod.upRow({ configured: true, error: 'x' }).status.kind === 'unknown',
     '5d: a status that could not be counted is not "0 local changes"');
   const lines = v.sharedBrainRowLines({ enabled: true, connections: [
-    { label: 'Cohort A', last_contribution_at: '2026-09-25T10:00:00', last_push_at: '2026-09-25T11:00:00' },
-    { label: 'Cohort B', last_push_at: null },
+    { label: 'Group A', last_contribution_at: '2026-09-25T10:00:00', last_push_at: '2026-09-25T11:00:00' },
+    { label: 'Group B', last_push_at: null },
   ] }, now);
   eq(lines.length, 2, '5e: F11 — one line PER connection (was connections[0] only)');
-  ok(/^Cohort A · pushed today 10:00/.test(lines[0]), '5f: F9 — "pushed" is the contribution time, not the later no-op watermark', lines[0]);
-  eq(lines[1], 'Cohort B · no pushes yet', '5g: the second Shared Brain is reported too');
+  ok(/^Group A · sent today 10:00/.test(lines[0]), '5f: F9 — "pushed" is the contribution time, not the later no-op watermark', lines[0]);
+  eq(lines[1], 'Group B · nothing sent yet', '5g: the second Shared Brain is reported too');
   ok(/nothing recorded as sent/.test(v.sharedBrainRowLines({ connections: [{ label: 'L', last_push_at: '2026-09-01T00:00:00' }] }, now)[0]),
     '5h: a connection with only the watermark does not borrow it as a push time');
   eq(v.sharedBrainRowLines({ enabled: true, connections: null }, now)[0], 'Shared Brain list could not be read',
@@ -346,7 +346,7 @@ section('§5  Render helpers — the Sync view and the Shared Brain labels');
     'function refreshSyncBadge() {}\n' +
     'async function refreshSyncRemoteBadge() {}\n' +
     'function describeResult() { return "done"; }\n' +
-    'const fetch = async () => ({ ok: true, json: async () => ({ pulled: true }) });\n' +
+    'const fetch = async () => ({ ok: true, json: async () => ({ updated: true }) });\n' +
     // v3.89.2: the run belongs to the shell (shared/sync-run.js) and the
     // re-read happens when it SETTLES, in onSyncRunChanged(). The stand-in
     // runner below does what the real one does to its subscribers: notify

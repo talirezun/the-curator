@@ -259,11 +259,11 @@ section('§2 the header\'s one status sentence');
     const sent = M.statusSentence({ read: read(), harnessRows: rs, thisNames: new Set(['mac-a']), machineWord: 'Mac' });
     const said = /^([^.]+?) can continue from /.exec(sent);
     const sayers = said ? said[1].split(/, | and /) : [];
-    const ready = who.filter((w) => w.word === 'Resumes').map((w) => w.name);
+    const ready = who.filter((w) => w.word === 'Can continue').map((w) => w.name);
     if (JSON.stringify(sayers.slice().sort()) !== JSON.stringify(ready.slice().sort())) bad.push(name + ': the sentence says ' + JSON.stringify(sayers) + ' resume, Who resumes says ' + JSON.stringify(ready));
     if (!ready.length && !/can continue from it yet/.test(sent)) bad.push(name + ': none ready, and the sentence does not say so: ' + sent);
   }
-  ok(bad.length === 0, 'over every real payload, the sentence says "resume" of exactly the harnesses marked Resumes (one meaning)', bad.join('\n'));
+  ok(bad.length === 0, 'over every real payload, the sentence says "resume" of exactly the harnesses marked Can continue (one meaning)', bad.join('\n'));
 }
 
 section('§3 the Now tab\'s warnings — every one a kit notice');
@@ -276,7 +276,7 @@ section('§3 the Now tab\'s warnings — every one a kit notice');
   });
   const titles = all.map((n) => n.title);
   for (const [want, tone] of [
-    ['This is a read-only Shared Brain mirror.', 'info'],
+    ['This is a read-only copy of a Shared Brain.', 'info'],
     ['An agent saved here since you opened this page.', 'attention'],
     ['Part of the last handoff did not survive the save.', 'error'],
     ['Two agents are writing the same handoff.', 'error'],
@@ -353,7 +353,7 @@ const agentsModel = (pro, view, data0) => {
 const BUDGET_FAIL = { tone: 'error', title: 'The reading budget was not changed.', line: 'The store refused the write.' };
 // What they read, the world-v412 shape (synthetic): the session-start reply and the project read.
 const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
-  meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'standing brief', tokens: 4900 },
+  meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'brief', tokens: 4900 },
     { key: 'read', label: 'read first', tokens: 8400, parts: [{ label: 'architecture', title: 'Architecture', tokens: 8400 }] }] } };
 const KIT_READ = { ok: true, project: 'my-app', domain: 'work', readonly: false, brief: { present: true, text: '# my-app\n\n## Goal\nA site.\n', bytes: 19500 },
   foundations: { budgetBytes: 65536, totalBytes: 33600, readFirstBudgetExceeded: false, documents: [
@@ -697,7 +697,7 @@ section('§8 the Starting kit\'s words, History, the Agents matrix, Computers');
   // Retired v4.13.0 (What they read → read-wire.js): M.briefMeta and M.kitBudgetFigure, deleted; the Brief row and the picture are read-model.js's (test-what-they-read §1, §2).
   ok(RDM.pictureModel({ ss: { meter: { layers: [] } } }) === null, 'no measurement, no picture (nothing invented)');
   const h = M.historyRows(read().scopes);
-  ok(h.length === 3 && h.every((r) => /^note:/.test(r.id)), 'History: one row per saved note, each opening its handoff');
+  ok(h.length === 3 && h.every((r) => /^note:/.test(r.id)), 'History: one row per saved handoff, each opening its handoff');
   ok(M.filterHistory(h, 'payment', '').length === 1 && M.filterHistory(h, '', 'Cursor').length === 1, 'search and the harness filter narrow it');
   const mx = M.agentMatrix(demo(), { machineWord: 'Mac', savesByTool: { tools: [{ id: 'claude-code', events: 78 }] } });
   const cc = mx.filter((r) => r.tool === 'claude-code');
@@ -893,7 +893,7 @@ section('§10 behaviours carried over from the retired five-step pins');
   // Retired v4.13.0 (What they read → read-wire.js): the brief editor inline on the kit tab (P.kitPanel briefEditorHtml); Edit on Brief opens
   // read-wire's editor drawer (read-page.js editorBody, both modes — test-what-they-read §2/§6, test-md-editor).
   ok(/data-rd-act="brief-edit"[^>]*>Edit</.test(kitPanelOf(false)), 'Simple: the Brief row carries Edit (every task finishes in Simple)');
-  ok(!/data-rd-act="(brief-edit|doc-add|brain-add)"/.test(kitPanelOf(false, { read: { ...KIT_READ, readonly: true } })) && /data-rd-act="doc-add"/.test(kitPanelOf(false)), 'a read-only mirror is offered no Edit/Add actions (CONTROL: a writable one is)');
+  ok(!/data-rd-act="(brief-edit|doc-add|brain-add)"/.test(kitPanelOf(false, { read: { ...KIT_READ, readonly: true } })) && /data-rd-act="doc-add"/.test(kitPanelOf(false)), 'a read-only copy is offered no Edit/Add actions (CONTROL: a writable one is)');
 }
 
 section('§11 ESCAPING — hostile project, harness, headline, computer and document names');
@@ -975,7 +975,7 @@ section('§12 audit B1 — the Now card reads the NEWEST pair, whatever is open'
   // Another computer's pair becomes newest (after a sync) — same path.
   const other = { scope: 'claude-code', machine: 'studio-mac', writtenAt: iso(500) };
   const r2 = M.nowCardRead({ newest: other, open: openOlder, kept: r0.keep, key: K });
-  ok(r2.fetch && r2.fetch.machine === 'studio-mac', "another computer's pair becoming newest is fetched by its own machine");
+  ok(r2.fetch && r2.fetch.machine === 'studio-mac', "another computer's pair becoming newest is fetched by its own computer");
   // The fetched read is kept and drawn; a later save to that pair refreshes it while the old stays on screen.
   const got = { scope: 'session-new', machine: 'mac-a', current: { present: true, text: 'NEW' } };
   const kept = { key: K, d: got, sig: r1.fetch.sig };
@@ -1064,7 +1064,7 @@ section('§14 audit M5 — every press on the connect flow\'s plan and result ca
   const i = mv.indexOf('function paintConnect(');
   const body = mv.slice(i, mv.indexOf('\n}\n', i));
   for (const a of acts) ok(new RegExp("a === '" + a + "'").test(body), 'the connect flow handles data-mcpi-act="' + a + '"');
-  ok(/function connectCopy\(/.test(mv) && /copyPlanFor\(id, c\.status/.test(mv), 'its copy is the same setup text Settings › MCP bridge copies (copyPlanFor)');
+  ok(/function connectCopy\(/.test(mv) && /copyPlanFor\(id, c\.status/.test(mv), 'its copy is the same setup text Settings › MCP server copies (copyPlanFor)');
 }
 
 section('§15 owner decision 2026-11-27 — Starting kit\'s controls in Simple');
@@ -1302,7 +1302,7 @@ section('§17 v4.3.0 fix round — must-fix 6–9 and review item 3/4/5/7/9/11, 
   ok(/id="dm-proj-connect">Connect an agent harness<\/button>/.test(dm) && /requestProject\(f\.slug, f\.project, \{ connect: true \}\)/.test(dm) && !/Copy marker line|Copy agent instructions/.test(lift(dm, 'renderProjectCreated')),
     'Domains\' post-create card opens the ONE flow (no pastes of its own)');
   const st = readFileSync(join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
-  ok(/requestProject\(null, null, \{ connect: true \}\); navigate\('memory'\)/.test(st), 'Settings › MCP bridge\'s notice opens the ONE flow');
+  ok(/requestProject\(null, null, \{ connect: true \}\); navigate\('memory'\)/.test(st), 'Settings › MCP server\'s notice opens the ONE flow');
   ok(/want && want\.connect === true && pick && isCurrentMount\(token\)\) openConnectFlow\(token\)/.test(lift(mv, 'loadIndex')), 'Projects opens the flow on an arrival that asked for it');
   // ── e2e M2: + New project always has a domain to open the form on ──
   // RETIRED BY NAME (audit M7): "+ New project" no longer jumps to Your brain's create form (requestDomain … openCreate).
@@ -1528,7 +1528,7 @@ section('§19 re-audit 2 (v4.3.0 final fix round) — items 1, 2, 6 and 7, drive
     ok(pending === 'mem-fnd-save', 'item 2: a paint where the pressed button is DISABLED keeps the focus target (it was consumed, and focus fell to <body>)', String(pending));
     save.isConnected = false; d.els.push(docsRow);
     api.restoreFocus();                 // the editor is gone
-    ok(d.activeElement === docsRow && pending === null, '...and the paint after it lands on the fallback, the Documents row', d.activeElement.id);
+    ok(d.activeElement === docsRow && pending === null, '...and the paint after it lands on the fallback, the Foundations row', d.activeElement.id);
   }
   {
     // Back up now keeps focus on itself while it runs (aria-disabled, not disabled).
@@ -1618,7 +1618,7 @@ section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the
 
   // Item 8: the leftover words.
   const mv = readFileSync(join(ROOT, 'src/public/next/views/memory.js'), 'utf8');
-  ok(!/marked read first|plan them under Documents at start/.test(mv.replace(/^\s*(\/\/|\*).*$/gm, '')), 'item 8: no on-screen "marked read first" / "plan them under Documents at start" (Always read / When needed / Hidden)');
+  ok(!/marked read first|plan them under Documents at start/.test(mv.replace(/^\s*(\/\/|\*).*$/gm, '')), 'item 8: no on-screen "marked read first" / "plan them under Foundations at start" (Always read / When needed / Hidden)');
   ok(!/“\+ Add an agent harness” brings it back/.test(mv) && /“Connect an agent harness” brings it back/.test(mv), 'item 8: the Remove toast names the control both modes draw, "Connect an agent harness" (6.1, P6-D0)');
   ok(!/said\.push\(HARNESS_LABEL/.test(mv), 'item 8: Simple\'s Starting kit says no "harness" in its settings line');
   ok(!/Project context and the bridge/.test(readFileSync(join(ROOT, 'src/public/next/views/onboarding.js'), 'utf8')), 'item 8: first-run says "Projects", not "Project context"');
@@ -2091,7 +2091,7 @@ section('§R5 harness rows, who resumes, and the needs-you items — one model (
   }
   ok(faults.length === 0, 'rows, who-resumes and needs-you items agree with agentKind/agentReason; one fix each; every to-fix line said; Simple says every item; the header steps down', faults.join('\n'));
   // kindWord: the marker's word on this page.
-  ok(M.kindWord('ready') === 'Resumes' && M.kindWord('needs-you') === 'Needs you' && M.kindWord('off', false) === 'Not connected' && M.kindWord('off', true) === 'Not set up', 'the marker words: Resumes · Needs you · Not connected / Not set up');
+  ok(M.kindWord('ready') === 'Can continue' && M.kindWord('needs-you') === 'Needs you' && M.kindWord('off', false) === 'Not connected' && M.kindWord('off', true) === 'Not set up', 'the marker words: Can continue · Needs you · Not connected / Not set up');
   // A harness whose ONLY step left is its first save is a needs-you item (v4.9.0 decision 2).
   const only = PAYLOADS.find((p) => p.name === 'saved-only-elsewhere').data;
   const its = M.needsItems(only, { machineWord: 'Mac' });
@@ -2265,7 +2265,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     const named = new Set(items2.flatMap((x) => x.tools || []));
     const sentence = M.statusSentence({ read: read(), harnessRows: M.harnessRows(d2, MW), thisNames: new Set(['mac-a']), machineWord: 'Mac' });
     ok(agRow.kind === 'ready' && !named.has('antigravity') && named.size === rows2.filter((r) => r.kind === 'needs-you').length,
-      'F6 (b): a harness that Resumes here is named by no needs-you item; the band names exactly the harnesses the tab counts', JSON.stringify({ kind: agRow.kind, named: [...named] }));
+      'F6 (b): a harness that Can continue here is named by no needs-you item; the band names exactly the harnesses the tab counts', JSON.stringify({ kind: agRow.kind, named: [...named] }));
     ok(!/Antigravity won’t/.test(sentence), '…and the sentence does not say it needs a step', sentence);
     // R5 (re-audit): the grid's cell for that other computer is never amber
     // — the band holds no item for it — and says "Saved ‹age› under “main”".
@@ -2326,7 +2326,7 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     ok(/data-part="steps-table"/.test(t) && /data-kit-row-open="instructions"/.test(t) && /data-setup-act="copy-block"/.test(t), 'm4: Pro draws "This project’s instructions" with Copy the instructions under the table');
     const rdy = PAYLOADS.find((x) => x.name === 'ready').data;
     const st2 = P.agentsPanel(agentsModel(true, null, rdy));
-    ok(/Resumes/.test(words(st2)) && !/\bReady\b/.test(words(st2)), 'm5: the steps table says "Resumes" for a harness ready here — never "Ready"', words(st2).slice(0, 300));
+    ok(/Can continue/.test(words(st2)) && !/\bReady\b/.test(words(st2)), 'm5: the steps table says "Can continue" for a harness ready here — never "Ready"', words(st2).slice(0, 300));
   }
   // F4 — another computer's grid cell carries its save's time; the grid says "Saved ‹age›".
   {
@@ -2336,8 +2336,8 @@ section('§R10 the 6.1 fix round — S1–S3, F1–F7, m1–m14 and the four sur
     ok(cells.length > 0 && cells.every((c) => Number.isFinite(Date.parse(c.at))), 'F4: another computer\'s cell carries the time of the save it shows', JSON.stringify(cells));
     const html = VZ.readinessGrid({ label: g.label, computers: g.computers, harnesses: g.harnesses, cells: g.cells });
     const other = [...html.matchAll(/<td class="kit-grid-cell[^"]*"[^>]*>[\s\S]*?<\/td>/g)].map((m) => m[0]).slice(1);
-    ok(other.some((td) => /Saved/.test(words(td)) && /ago/.test(words(td))) && !other.some((td) => /Resumes/.test(words(td))),
-      '…and the grid says "Saved ‹age›" there, never "Resumes" (saved-only-elsewhere)', other.map(words).join(' | '));
+    ok(other.some((td) => /Saved/.test(words(td)) && /ago/.test(words(td))) && !other.some((td) => /Can continue/.test(words(td))),
+      '…and the grid says "Saved ‹age›" there, never "Can continue" (saved-only-elsewhere)', other.map(words).join(' | '));
   }
   // m1 — an idle project's relay marks only the save's own date and "now".
   {
@@ -2507,7 +2507,7 @@ section('§Q3 (v4.12.1) — never a raw host part where a computer is named');
   ok(!/travel-air/.test(html), 'Q3: the Agent harnesses panel (Pro) never prints the host part');
   // Control: a pre-v4.12 payload (no server name) keeps its short machine name.
   const old = JSON.parse(readFileSync(join(FXD, 'saved-both.json'), 'utf8'));
-  ok(S.physicalOf(old).find((g) => !g.thisComputer).name === 'travel-air', 'Q3 control: with no server name (an older server), the short machine name as before');
+  ok(S.physicalOf(old).find((g) => !g.thisComputer).name === 'travel-air', 'Q3 control: with no server name (an older server), the short computer name as before');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -2558,7 +2558,7 @@ section('§P3 v4.13.0 — the Handoffs tab (N-9 · N-10 · N-11) and the Claude 
   }
   const tS = timelineOf(false); const tP = timelineOf(true);
   ok(tS.lanes.length === 2 && tS.lanes[0].name === 'MacBook Pro' && tS.lanes[0].sub === 'this computer' && tS.lanes[1].name === 'Studio', 'Simple: one lane per computer, this computer first (by its friendly name)', JSON.stringify(tS.lanes));
-  ok(tP.lanes.length === 4 && tP.lanes.every((l) => l.sub) && tP.lanes.some((l) => l.sub === 'Claude Code · Claude app · Code tab') && tP.lanes.some((l) => l.sub === 'Claude Code'), 'Pro: one lane per agent harness × computer, named by computer, the harness under it', JSON.stringify(tP.lanes));
+  ok(tP.lanes.length === 4 && tP.lanes.every((l) => l.sub) && tP.lanes.some((l) => l.sub === 'Claude Code · Code tab') && tP.lanes.some((l) => l.sub === 'Claude Code'), 'Pro: one lane per agent harness × computer, named by computer, the harness under it', JSON.stringify(tP.lanes));
   const two = [...tS.byKey.values()].find((b) => b.saves.length === 2);
   ok(two && tS.saves.find((s) => s.key === two.key).caption === '2 saves', 'saves of ONE harness on ONE lane on ONE day are one dot, captioned "2 saves"');
   ok(/^Sun|^Mon|^Tue|^Wed|^Thu|^Fri|^Sat/.test(tS.aside) && /5 saves · 4 agent harnesses · 2 computers$/.test(tS.aside) && /5 saves · 4 agent harnesses · 2 computers/.test(tP.aside), 'the asides (gate 9: the same counts): Simple "‹from› – ‹to› · N saves · H agent harnesses · C computers", Pro "N saves · H agent harnesses · C computers"', tS.aside + ' | ' + tP.aside);

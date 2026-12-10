@@ -83,7 +83,7 @@ function makeDomain(slug, extraCLAUDE) {
   mkdirSync(join(DOMAINS, slug, 'raw'), { recursive: true });
   writeFileSync(join(DOMAINS, slug, 'CLAUDE.md'), (extraCLAUDE || '') + '# Domain: ' + slug + ' Display\n');
   writeFileSync(join(DOMAINS, slug, 'wiki', 'index.md'), '# Wiki Index — ' + slug + ' Display\n');
-  writeFileSync(join(DOMAINS, slug, 'wiki', 'log.md'), '# Ingest Log — ' + slug + ' Display\n');
+  writeFileSync(join(DOMAINS, slug, 'wiki', 'log.md'), '# Add a source Log — ' + slug + ' Display\n');
   writeFileSync(join(DOMAINS, slug, 'wiki', 'entities', 'one.md'), '# One\n');
   writeFileSync(join(DOMAINS, slug, 'wiki', 'entities', 'two.md'), '# Two\n');
   writeFileSync(join(DOMAINS, slug, 'raw', 'source.txt'), 'raw text\n');
@@ -315,9 +315,9 @@ try {
     // Turn delta into a read-only mirror.
     writeFileSync(join(DOMAINS, 'delta', 'CLAUDE.md'), '---\nreadonly: true\n---\n# Domain: delta\n');
     const m = await T.restoreFromTrash('scopes', e.id);
-    ok('a read-only mirror is refused (readonly)', m.ok === false && m.reason === 'readonly', JSON.stringify(m));
+    ok('a read-only copy is refused (readonly)', m.ok === false && m.reason === 'readonly', JSON.stringify(m));
     writeFileSync(join(DOMAINS, 'delta', 'CLAUDE.md'), '# Domain: delta\n');
-    ok('...and with the lock released and the mirror flag gone it restores', (await T.restoreFromTrash('scopes', e.id)).ok === true);
+    ok('...and with the lock released and the read-only copy flag gone it restores', (await T.restoreFromTrash('scopes', e.id)).ok === true);
   }
 
   // ── Traversal ──────────────────────────────────────────────────────────
@@ -503,8 +503,8 @@ try {
     const now = Date.parse('2026-09-25T18:00:00Z');
     const empty = V.trashSectionHtml({ data: { entries: [], trashDir: '/u/.curator-trash', syncConfigured: false } }, { nowMs: now });
     ok('empty: "Nothing in the trash."', empty.includes('Nothing in the trash.'));
-    ok('...and it says the trash is never synced', /never synced/.test(empty));
-    ok('...without claiming a Sync when none is configured', !/next Sync/.test(empty));
+    ok('...and it says the trash is never backed up', /never backed up/.test(empty));
+    ok('...without claiming a Sync when none is configured', !/next backup/.test(empty));
     const loading = V.trashSectionHtml({ data: null }, { loadingHtml: '<i>LOADING</i>' });
     eq('not loaded: the loader, no list', loading, '<i>LOADING</i>');
     ok('a failed read says so', V.trashSectionHtml({ data: null, error: 'boom' }).includes('Could not read the trash: boom'));
@@ -537,11 +537,11 @@ try {
     const orphanRow = html.split('<li').find((s) => s.includes('y--2026'));
     ok('no parent: NO Restore button, the reason in words', !orphanRow.includes('data-trash-restore') && orphanRow.includes('Restore the domain first'));
     ok('every name is escaped', !html.includes('<img src=x') && html.includes('&lt;img src=x onerror=1&gt;') && !html.includes('<b>x</b>'));
-    ok('with Sync configured it says the next Sync carries a restore', /next Sync carries it/.test(html));
+    ok('with Sync configured it says the next backup carries a restore', /next backup carries it/.test(html));
     ok('no red on the row itself (red belongs to the confirm card only)', !/btn-danger/.test(html));
     ok('the busy write gate disables Restore and says why', (() => {
-      const h = V.trashRowHtml(ready, { nowMs: now, writeBusy: (d) => (d === 'alpha' ? 'Ingest' : null) });
-      return /data-trash-restore disabled/.test(h) && h.includes('Ingest is running on alpha');
+      const h = V.trashRowHtml(ready, { nowMs: now, writeBusy: (d) => (d === 'alpha' ? 'Add a source' : null) });
+      return /data-trash-restore disabled/.test(h) && h.includes('Add a source is running on alpha');
     })());
 
     // The delete-forever card and its ONE predicate.
@@ -562,7 +562,7 @@ try {
     ok('a refused restore shows the reason on its row', V.trashRowHtml(ready, { nowMs: now, action: { kind: ready.kind, id: ready.id, mode: 'restore', error: 'nope' } }).includes('Not restored.</strong> nope'));
 
     eq('restore outcome, from the server’s answer', V.trashRestoreOutcomeText({ kind: 'scopes', name: 'main-restored', restoredTo: 'domains/alpha/state/main-restored/', renamed: true, syncConfigured: true }),
-      'Restored the notes “main-restored”. Its old name was taken, so it came back under this new one. It is back in Projects. Your next Sync carries it to GitHub.');
+      'Restored the notes “main-restored”. Its old name was taken, so it came back under this new one. It is back in Projects. Your next backup carries it to GitHub.');
     eq('delete-forever outcome', V.trashDeleteOutcomeText({ name: 'proj', files: 3, bytes: 2048 }), 'Deleted “proj” forever — 3 files, 2 KB.');
     ok('an outcome sits above the list with a dismiss', V.trashSectionHtml({ data, outcome: { text: 'Restored X.' } }, { nowMs: now }).startsWith('<div class="trash-outcome" role="status">Restored X.'));
   }

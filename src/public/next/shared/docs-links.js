@@ -63,8 +63,8 @@ export const DOCS_LINKS = {
   // Text size and the setup guide are two bullets of one section — the
   // section IS "Appearance and the setup guide", and splitting them across
   // two anchors would mean inventing a heading the docs do not have.
-  'settings.text-size': { file: 'user-guide.md', anchor: 'appearance-and-the-setup-guide' },
-  'settings.setup-guide': { file: 'user-guide.md', anchor: 'appearance-and-the-setup-guide' },
+  'settings.text-size': { file: 'user-guide.md', anchor: 'appearance-and-setup' },
+  'settings.setup-guide': { file: 'user-guide.md', anchor: 'appearance-and-setup' },
   // §6b rather than the General section's own bullet: the bullet says what
   // the control does, §6b is where the three ways a new menu bar icon can
   // silently fail to appear are written down, and that is what someone
@@ -135,7 +135,7 @@ export const DOCS_LINKS = {
   // the part only the guide carries — which documents are worth making
   // canonical, and the two ways one arrives (an agent commissioned to write it,
   // or a byte copy refreshed from the project's repository).
-  'memory.foundations': { file: 'user-guide.md', anchor: 'documents--the-files-that-travel-with-a-project' },
+  'memory.foundations': { file: 'user-guide.md', anchor: 'foundations--the-files-that-travel-with-a-project' },
   // v3.61.0: the start-a-project flow and the curator-owned editor. This one
   // is reached from the Foundations block's own ⓘ (WP-V), on the sentence
   // that names how a curator-owned document gets edited — what someone
@@ -154,22 +154,22 @@ export const DOCS_LINKS = {
   // moved `memory.foundations` above to the new Documents heading.
   'context.page': { file: 'user-guide.md', anchor: 'project-context--what-the-screen-shows' },
   'context.overview': { file: 'user-guide.md', anchor: 'the-picture-at-a-glance' },
-  'context.documents': { file: 'user-guide.md', anchor: 'documents--the-files-that-travel-with-a-project' },
-  'context.memory': { file: 'user-guide.md', anchor: 'memory--the-brief-handoffs-and-the-journal' },
+  'context.documents': { file: 'user-guide.md', anchor: 'foundations--the-files-that-travel-with-a-project' },
+  'context.memory': { file: 'user-guide.md', anchor: 'project-context--the-brief-handoffs-and-save-history' },
   'context.knowledge': { file: 'user-guide.md', anchor: 'the-three-layers-and-the-one-rule-that-separates-them' },
-  'context.session-start': { file: 'user-guide.md', anchor: 'session-start-and-the-context-window' },
+  'context.session-start': { file: 'user-guide.md', anchor: 'start-of-a-session-and-the-context-window' },
   // v3.77.0 — Context step 5 "Setup" and MCP bridge "Tools on this Mac".
-  'context.setup': { file: 'user-guide.md', anchor: '13e-the-setup-check-in-the-app' },
+  'context.setup': { file: 'user-guide.md', anchor: '13e-connecting-an-agent-harness-in-the-app' },
   // v4.11 (harness setup, owner D1 · D2): the two Connect doors' ⓘ cards.
   'connect.one-setup': { file: 'user-guide.md', anchor: 'where-each-agent-harness-runs--one-setup-several-places' },
   'connect.chat-app': { file: 'user-guide.md', anchor: 'connect-a-chat-app-your-brain' },
   'settings.github-token': { file: 'user-guide.md', anchor: 'github-read-only-token' },
   'app.what-is-this': { file: 'user-guide.md', anchor: '1-what-is-this-app' },
-  'app.first-run': { file: 'user-guide.md', anchor: '5-first-run--the-getting-started-panel' },
+  'app.first-run': { file: 'user-guide.md', anchor: '5-first-run--the-setup-panel' },
   'domains.page': { file: 'user-guide.md', anchor: '10-manage-your-domains' },
-  'domains.pages': { file: 'user-guide.md', anchor: 'the-pages-tab--wiki--project-files--all' },
+  'domains.pages': { file: 'user-guide.md', anchor: 'the-pages-tab--wiki--foundations--all' },
   'domains.health': { file: 'user-guide.md', anchor: '17-wiki-health' },
-  'chat.page': { file: 'user-guide.md', anchor: '9-chat-with-your-brain' },
+  'chat.page': { file: 'user-guide.md', anchor: '9-ask-your-brain' },
   'shared.page': { file: 'user-guide.md', anchor: '15b-shared-brain' },
 
   // ── v3.71.1: the guide cards of the remaining explainers ───────────────
@@ -180,7 +180,7 @@ export const DOCS_LINKS = {
   // pin's heading carry version numbers — the card lands on the nearest
   // clean one, and the v3.71.1 report names the retitle that would let it
   // point closer.
-  'ingest.page': { file: 'user-guide.md', anchor: '8-ingest-a-source' },
+  'ingest.page': { file: 'user-guide.md', anchor: '8-add-a-source' },
   'domains.projects': { file: 'user-guide.md', anchor: 'projects-inside-a-domain' },
   'domains.marker-line': { file: 'user-guide.md', anchor: 'resuming--the-one-line-to-learn' },
   'domains.agent-instructions': { file: 'user-guide.md', anchor: 'making-sure-your-agent-actually-does-it' },
@@ -202,20 +202,20 @@ export const DOCS_LINKS = {
   // `settings.system-check` above is the whole system-check.md; an explainer
   // card needs a named section, and the user guide has one.
   'settings.system-check-guide': { file: 'user-guide.md', anchor: 'system-check' },
-  'settings.mcp': { file: 'user-guide.md', anchor: '13-three-ways-to-talk-to-your-knowledge-chat--obsidian--mcp' },
+  'settings.mcp': { file: 'user-guide.md', anchor: '13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp' },
   'settings.health': { file: 'user-guide.md', anchor: 'spending-limits-pro' },
-  'shared.getting-started': { file: 'user-guide.md', anchor: 'getting-started' },
+  'shared.getting-started': { file: 'user-guide.md', anchor: 'setup' },
   'shared.security': { file: 'user-guide.md', anchor: 'the-two-primitives-security-model-read-this-before-you-start' },
   'shared.attribution': { file: 'shared-brain-user-guide.md', anchor: 'step-4--domains--display-name--attribution' },
   // v4.12.0 "computers" (package A owns these keys; the anchors may move when
   // package C rewrites §7d/§13d/§15 — test-docs-links keeps them honest).
-  'backup.page': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
-  'backup.originals': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
-  'backup.time-machine': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
-  'computers.name': { file: 'user-guide.md', anchor: '15-sync-across-computers' },
-  'home.presence': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
-  'home.other-computer': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
-  'projects.set-up-later': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-tools-and-several-computers--the-setup-checklist' },
+  'backup.page': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
+  'backup.originals': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
+  'backup.time-machine': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
+  'computers.name': { file: 'user-guide.md', anchor: '15-backup-across-computers' },
+  'home.presence': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist' },
+  'home.other-computer': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist' },
+  'projects.set-up-later': { file: 'user-guide.md', anchor: '13d-working-with-several-agent-harnesses-and-several-computers--the-setup-checklist' },
 };
 for (const v of Object.values(DOCS_LINKS)) Object.freeze(v);
 Object.freeze(DOCS_LINKS);

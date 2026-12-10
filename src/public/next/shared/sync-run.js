@@ -128,7 +128,7 @@ export function createSyncRunner(env) {
   }
 
   function failedFromJob(last) {
-    const o = { kind: last.kind, ok: false, message: null, error: last.error || 'The sync did not complete.',
+    const o = { kind: last.kind, ok: false, message: null, error: last.error || 'The backup did not complete.',
       detail: last.detail || null, code: last.code || null, at: last.finishedAt, seen: false };
     if (isSyncDeletionCode(last.code) && last.details && typeof last.details === 'object') {
       o.details = last.details;

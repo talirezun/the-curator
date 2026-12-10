@@ -438,7 +438,7 @@ const VIEW_META = {
   // B-26 the place is Agents' brain. The view id, URLs, API and on-disk names
   // are unchanged.
   memory:   { label: 'Agents’ brain',    caption: 'Agents’ brain', icon: 'agents',       title: 'Agents’ brain', brain: 'agents' },
-  ingest:   { label: 'Ingest',           caption: 'Ingest',   icon: 'upload',        title: 'Ingest' },
+  ingest:   { label: 'Add a source',           caption: 'Add a source',   icon: 'upload',        title: 'Add a source' },
   // B-25: "Sync" reads Backup on screen; routes and API unchanged.
   sync:     { label: 'Backup',           caption: 'Backup',   icon: 'refresh',       title: 'Backup' },
   settings: { label: 'Settings',         caption: 'Settings', icon: 'settings',      title: 'Settings' },
@@ -1720,7 +1720,7 @@ function renderReader() {
         ? '<div class="reader-readonly-note">' + icon('alertCircle', 13) + ' ' +
           escapeHtml(typeof p.readonlyNote === 'string' && p.readonlyNote.trim()
             ? p.readonlyNote.trim()
-            : 'Read-only Shared Brain mirror') + '</div>'
+            : 'Read-only copy of a Shared Brain') + '</div>'
         : '') +
       '<div class="reader-title">' + escapeHtml(title) + '</div>' +
       tagsHtml +
@@ -1906,8 +1906,8 @@ function describeRawSource(result) {
     return {
       state: 'missing',
       text: name
-        ? '"' + name + '" isn’t on this machine — raw source files aren’t synced.'
-        : 'The original file isn’t on this machine — raw source files aren’t synced.',
+        ? '"' + name + '" isn’t on this computer — original files aren’t backed up.'
+        : 'The original file isn’t on this computer — original files aren’t backed up.',
     };
   }
 
@@ -2703,9 +2703,9 @@ function syncBadgeTitle(count, behind, remoteCode, needs, needsUnknown) {
     parts.push(count + ' change' + (count === 1 ? '' : 's') + ' not backed up yet');
   }
   if (typeof behind === 'number' && behind > 0) {
-    parts.push(behind + ' file' + (behind === 1 ? '' : 's') + ' waiting to pull from GitHub');
+    parts.push(behind + ' file' + (behind === 1 ? '' : 's') + ' waiting to get changes from GitHub');
   } else if (behind === null && (remoteCode === 'sync-token-rejected' || remoteCode === 'sync-token-no-access')) {
-    parts.push('GitHub did not accept the saved token: open Backup and use Replace token');
+    parts.push('GitHub did not accept the saved GitHub token: open Backup and use Replace GitHub token');
   } else if (behind === null) {
     parts.push('could not check GitHub for incoming changes');
   }
@@ -2803,9 +2803,9 @@ function applySyncBadge() {
 // page until it has been seen there (seedFromSyncRun in views/sync.js), so a
 // failure is never ONLY a toast.
 function syncRunTitle(kind) {
-  if (kind === 'push') return 'Sync — pushing to GitHub now';
-  if (kind === 'pull') return 'Sync — pulling from GitHub now';
-  return 'Sync — syncing with GitHub now';
+  if (kind === 'push') return 'Backup — sending this computer’s changes to GitHub now';
+  if (kind === 'pull') return 'Backup — getting changes from GitHub now';
+  return 'Backup — backing up now';
 }
 
 // The toast is shown OFF the Sync page, so a sentence that says "use Replace
@@ -2814,13 +2814,13 @@ function syncRunTitle(kind) {
 // `context: 'elsewhere'` sentence, and test-sync-token-and-errors.js proves
 // the two are the same text.
 const SYNC_ERRORS_OFF_PAGE = {
-  'sync-token-rejected': 'GitHub rejected the token saved for Sync. It has most likely expired or been deleted. ' +
-    'Nothing was lost: your changes are still on this computer. Create a new token on GitHub, ' +
-    'then open Sync and use Replace token.',
+  'sync-token-rejected': 'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
+    'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub, ' +
+    'then open Backup and use Replace GitHub token.',
 };
 function syncToastErrorLine(o) {
   if (o && o.code && Object.prototype.hasOwnProperty.call(SYNC_ERRORS_OFF_PAGE, o.code)) return SYNC_ERRORS_OFF_PAGE[o.code];
-  return (o && o.error) || 'Open Sync for details.';
+  return (o && o.error) || 'Open Backup for details.';
 }
 
 let _syncRunActive = false;
@@ -3916,7 +3916,7 @@ async function _checkActiveJobOnce() {
   const decision = queueBusyTransition(_activeJobLastStatus, nextStatus);
   if (decision === 'enter') {
     _activeJobId = job.jobId;
-    _activeJobRelease = beginDomainWrite(job.domain, 'batch ingest');
+    _activeJobRelease = beginDomainWrite(job.domain, 'batch add');
   } else if (decision === 'exit') {
     if (_activeJobRelease) { _activeJobRelease(); _activeJobRelease = null; }
     _activeJobId = null;
@@ -4108,9 +4108,9 @@ export function renderInstanceBanner(others) {
         '<div style="color:var(--attention-text);font-weight:600">' +
           'Another Curator is running over this same knowledge folder (' + escapeHtml(who) + ').' +
         '</div>' +
-        'Two apps writing at once can corrupt an ingest — quit one before ingesting. ' +
+        'Two apps writing at once can corrupt a source being added — quit one before adding a source. ' +
         '<a href="' + INSTANCE_DOCS_URL + '" target="_blank" rel="noopener" ' +
-          'style="color:var(--accent-text)">Two installs, one knowledge folder</a>' +
+          'style="color:var(--accent-text)">Two copies of The Curator, one knowledge folder</a>' +
       '</div>' +
       '<button type="button" class="btn btn-ghost" id="instance-banner-dismiss">Dismiss</button>' +
     '</div>';

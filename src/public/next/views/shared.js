@@ -639,7 +639,7 @@ function onSharedBeforeUnload(e) {
 }
 
 const SHOWN_TOKEN_LEAVE_QUESTION =
-  'A new admin token is on screen, and it can never be shown again. ' +
+  'A new admin code is on screen, and it can never be shown again. ' +
   'Copy it into your password manager first.';
 
 /** Capture phase on the document, so it runs BEFORE the rail button's own
@@ -657,7 +657,7 @@ function onSharedRailClick(e) {
   // RETURNED, never dropped (the confirm module's own rule): a caller that
   // wants to know the dialog settled can wait on it.
   return confirmThen({
-    title: 'Leave with an admin token on screen?',
+    title: 'Leave with an admin code on screen?',
     message: SHOWN_TOKEN_LEAVE_QUESTION,
     confirmLabel: 'Leave',
     cancelLabel: 'Stay',
@@ -947,7 +947,7 @@ function renderSidebar(token) {
   if (state.loading) {
     body = gatedLoader(loadGate, 'Loading…', 'sidebar-note');
   } else if (!state.enabled) {
-    body = '<div class="sidebar-note">Not enabled on this install.</div>';
+    body = '<div class="sidebar-note">Not enabled in this copy of The Curator.</div>';
   } else if (state.connections.length === 0) {
     body = '<div class="sidebar-note">No Shared Brains connected yet.</div>';
   } else {
@@ -1047,8 +1047,8 @@ function renderDisabled() {
   const why = explainerMark('sb-enable-info', 'shared.enable');
   return (
     '<div class="sb-enable-card">' +
-      '<div class="sb-enable-title">Shared Brain is off on this install</div>' +
-      '<p class="settings-hint-text">Unlocks this view, so you can join a cohort or set one up. ' +
+      '<div class="sb-enable-title">Shared Brain is off in this copy of The Curator</div>' +
+      '<p class="settings-hint-text">Unlocks this view, so you can join a group or set one up. ' +
       why.btn + '</p>' +
       why.panel +
       (state.enableError ? '<div class="settings-inline-error">' + escapeHtml(state.enableError) + '</div>' + errorDetailHtml(state.enableError) : '') +
@@ -1090,15 +1090,15 @@ function renderEnabled() {
       '<div class="sb-cta-row">' +
         '<div class="sb-cta-card">' +
           '<div class="sb-cta-content">' +
-            '<h4 class="sb-cta-title">' + icon('users', 16) + ' I have an invite token</h4>' +
-            renderDescription('From my cohort, team, or research group.') +
+            '<h4 class="sb-cta-title">' + icon('users', 16) + ' I have an invite code</h4>' +
+            renderDescription('From my group, team, or research group.') +
           '</div>' +
           '<button type="button" class="btn btn-primary" id="btn-sb-join">Join →</button>' +
         '</div>' +
         '<div class="sb-cta-card">' +
           '<div class="sb-cta-content">' +
             '<h4 class="sb-cta-title">' + icon('sparkles', 16) + ' I’m starting a new Shared Brain</h4>' +
-            renderDescription('Set one up for my cohort or team.') +
+            renderDescription('Set one up for my group or team.') +
           '</div>' +
           '<button type="button" class="btn btn-secondary" id="btn-sb-create">Set up →</button>' +
         '</div>' +
@@ -1185,12 +1185,12 @@ export function leaveConsequences(conn) {
   const readOnly = !!(conn && conn.read_only === true);
   if (!readOnly) {
     const { pending } = pendingReading(conn);
-    if (pending === null) parts.push('Pages you have not pushed stay unpushed: push them first if they belong in the Shared Brain.');
-    else if (pending > 0) parts.push(pending + (pending === 1 ? ' page' : ' pages') + ' not yet pushed stay' + (pending === 1 ? 's' : '') + ' unpushed: push first if they belong in the Shared Brain.');
+    if (pending === null) parts.push('Pages you have not sent stay unsent: send them first if they belong in the Shared Brain.');
+    else if (pending > 0) parts.push(pending + (pending === 1 ? ' page' : ' pages') + ' not yet sent stay' + (pending === 1 ? 's' : '') + ' unsent: send them first if they belong in the Shared Brain.');
   }
   if (conn && conn.has_admin_token === true) {
-    parts.push('You are this Shared Brain\u2019s admin: your admin token is removed from this computer with the connection, ' +
-      'and rejoining with an invite does not bring it back, so you could no longer revoke members or rotate the admin token from here.');
+    parts.push('You are this Shared Brain\u2019s admin: your admin code is removed from this computer with the connection, ' +
+      'and rejoining with an invite does not bring it back, so you could no longer revoke members or rotate the admin code from here.');
   }
   return parts.length ? ' ' + escapeHtml(parts.join(' ')) : '';
 }
@@ -1214,7 +1214,7 @@ function sectionRepoCell(conn) {
 
 // v3.71.1: the one sentence the token-check ⓘ used to carry that is a
 // CONSEQUENCE, not an explanation — so it renders on the page, unfolded.
-const TOKEN_EXPIRY_NOTE = 'When the token expires, Push and Pull stop working, and GitHub sends no warning.';
+const TOKEN_EXPIRY_NOTE = 'When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning.';
 
 // ═══════════════════════════════════════════════════════════════════════
 // THE DOMAIN PAGE'S SHARED BRAIN TAB (v4.7.0, CONTRACT-sharedbrain-v470)
@@ -1326,7 +1326,7 @@ function sbEstimate(conn) {
     .then((res) => res.json().catch(() => ({})).then((body) => ({ res, body })))
     .then(({ res, body }) => {
       if (st !== state || !st.estimates[conn.id] || st.estimates[conn.id].key !== key) return;
-      st.estimates[conn.id] = { key, value: res.ok ? body : { error: plainError(errorFromResponse(res, body, 'Could not price a push.')) } };
+      st.estimates[conn.id] = { key, value: res.ok ? body : { error: plainError(errorFromResponse(res, body, 'Could not price a send.')) } };
       if (isCurrentMount(token) && inSection()) render(token);
     })
     .catch((err) => {
@@ -1362,12 +1362,12 @@ const SB_OUTCOME_ROW = Object.freeze({
 });
 const SB_OUTCOME_TITLE = Object.freeze({
   push: ['Sent.', 'Send did not finish.'],
-  pull: ['Updates pulled.', 'Pull did not finish.'],
-  synthesize: ['Synthesis finished.', 'Synthesis did not finish.'],
+  pull: ['Updates received.', 'Get updates did not finish.'],
+  synthesize: ['Combined.', 'Combine did not finish.'],
   unskip: ['Skipped pages re-queued.', 'Could not re-queue the skipped pages.'],
   leave: ['Left.', 'Could not leave.'],
-  rotate: ['Admin token rotated.', 'The admin token was not rotated.'],
-  invite: ['Done.', 'Could not copy the invite token.'],
+  rotate: ['Admin code rotated.', 'The admin code was not rotated.'],
+  invite: ['Done.', 'Could not copy the invite code.'],
 });
 
 /**
@@ -1438,12 +1438,12 @@ function sbConfirm(connId, o) {
 function sbRotateConfirm(conn, card, busy) {
   const id = String(conn.id || '');
   return sbConfirm(id, {
-    question: 'Rotate the admin token?',
-    line: 'The current token stops working at once, everywhere you stored it. The new one is shown once — have your password manager open.',
-    extraHtml: '<input type="password" class="sbp-input" id="sb-rotate-token-' + escapeHtml(id) + '" data-sb-secret aria-label="The current admin token" '
-      + 'placeholder="sbat_… (the current token)" autocomplete="off" spellcheck="false">'
-      + '<p class="sbp-quiet">Read it from your password manager. A lost admin token can’t be reissued for this connection.</p>',
-    go: card.acting === 'rotate' ? 'Rotating…' : 'Rotate token', goAction: 'rotate-confirm', cancelAction: 'rotate-cancel', busy,
+    question: 'Rotate the admin code?',
+    line: 'The current admin code stops working at once, everywhere you stored it. The new one is shown once — have your password manager open.',
+    extraHtml: '<input type="password" class="sbp-input" id="sb-rotate-token-' + escapeHtml(id) + '" data-sb-secret aria-label="The current admin code" '
+      + 'placeholder="sbat_… (the current admin code)" autocomplete="off" spellcheck="false">'
+      + '<p class="sbp-quiet">Read it from your password manager. A lost admin code can’t be reissued for this connection.</p>',
+    go: card.acting === 'rotate' ? 'Rotating…' : 'Rotate admin code', goAction: 'rotate-confirm', cancelAction: 'rotate-cancel', busy,
   });
 }
 
@@ -1451,7 +1451,7 @@ function sbRotateConfirm(conn, card, busy) {
  *  with the default terms): a warning, so it is drawn in both modes. */
 function sbInviteCaution(conn, card) {
   return inviteAffordance(conn, card).cautionTerms
-    ? notice({ tone: 'attention', title: 'This invite uses the default terms.', line: 'This connection was set up before the terms were recorded, so the token says contributors keep copyright. If this brain runs on the organisation-owns terms, share your original token instead.' })
+    ? notice({ tone: 'attention', title: 'This invite uses the default terms.', line: 'This connection was set up before the terms were recorded, so the code says contributors keep copyright. If this brain runs on the organisation-owns terms, share your original code instead.' })
     : '';
 }
 
@@ -1493,16 +1493,16 @@ function sbBlock(conn, kind, pro) {
   if (mirrorBusy) blocked.push(mirror);
   if (blocked.length) {
     notices.push(notice({ tone: 'attention', title: 'Another write is already running.',
-      line: 'It is writing ' + SBM.listWords(blocked) + '. Send and Pull come back on their own when it finishes.' }));
+      line: 'It is writing ' + SBM.listWords(blocked) + '. Send and Get updates come back on their own when it finishes.' }));
   }
   const verdict = card.tokenCheck;
   // v4.11.2 (A6): a token that can read but not send says so, in both modes.
   if (verdict && verdict.kind === 'read-only') {
-    notices.push(notice({ tone: 'error', title: 'The stored token can read but not send.', line: groupWords(verdict.message) }));
+    notices.push(notice({ tone: 'error', title: 'The stored GitHub token can read but not send.', line: groupWords(verdict.message) }));
   }
   if (verdict && (verdict.kind === 'rejected' || verdict.kind === 'unreachable')) {
     notices.push(notice({ tone: verdict.kind === 'rejected' ? 'error' : 'attention',
-      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored token.' : 'The token check could not run.',
+      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored GitHub token.' : 'The GitHub token check could not run.',
       line: groupWords(verdict.message) }) + renderErrorDetail(verdict.detail, verdict.code));
   }
 
@@ -1547,7 +1547,7 @@ function sbBlock(conn, kind, pro) {
       lineHtml: escapeHtml(TOKEN_EXPIRY_NOTE) + verdictLine + ' ' + why.btn,
       neverPro: true,
       underHtml: why.panel + renderReplaceToken(conn, card, false)
-        + (sbTokenPanelOpen(conn, card) ? '' : '<div class="sbp-acts">' + SBP.btn('Replace token', sbAct(id, 'token-replace-open', false)) + '</div>'),
+        + (sbTokenPanelOpen(conn, card) ? '' : '<div class="sbp-acts">' + SBP.btn('Replace GitHub token', sbAct(id, 'token-replace-open', false)) + '</div>'),
     });
     drawn.add('token');
   }
@@ -1596,7 +1596,7 @@ function sbBlock(conn, kind, pro) {
     if (invite.show) {
       const ir = SBM.inviteRow();
       const helperErr = card.inviteError && !card.inviteHelperOpen
-        ? notice({ tone: 'error', title: 'The invite token could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError)
+        ? notice({ tone: 'error', title: 'The invite code could not be made.', line: groupWords(card.inviteError) }) + errorDetailHtml(card.inviteError)
         : '';
       adminItems.push({
         key: 'invite', title: ir.title, meta: ir.meta,
@@ -1615,8 +1615,8 @@ function sbBlock(conn, kind, pro) {
     const rotOpen = card.rotateConfirmOpen || card.acting === 'rotate' || (card.message && card.lastAction === 'rotate');
     if (aff.showRotate && (pro || rotOpen)) {
       adminItems.push({
-        key: 'rotate', title: 'Admin token', meta: 'Authorises removing a member. Rotate it if it leaked.',
-        action: { label: 'Rotate admin token…', attrs: sbAct(id, 'rotate-open', busy || !!card.rotateConfirmOpen) },
+        key: 'rotate', title: 'Admin code', meta: 'Authorises removing a member. Rotate it if it leaked.',
+        action: { label: 'Rotate admin code…', attrs: sbAct(id, 'rotate-open', busy || !!card.rotateConfirmOpen) },
         underHtml: (card.rotateConfirmOpen ? sbRotateConfirm(conn, card, busy) : '') + under('rotate'),
       });
       drawn.add('rotate');
@@ -1732,8 +1732,8 @@ function renderSharedTab() {
     if (lens.kind === 'none') {
       if (slug.startsWith('shared-')) {
         m.state = 'orphan';
-        m.orphanHtml = notice({ tone: 'attention', title: 'This mirror has no connection on this install.',
-          line: 'Pull can’t refresh it. Join the brain again to resume, or delete this domain.',
+        m.orphanHtml = notice({ tone: 'attention', title: 'This read-only copy has no connection in this copy of The Curator.',
+          line: 'Get updates can’t refresh it. Join the brain again to resume, or delete this domain.',
           actions: [{ label: 'Join with an invite…', attrs: { 'data-sb-act': 'join', 'data-sb-key': ':join' } }] }) + flowErr;
       } else {
         m.state = 'empty';
@@ -1991,8 +1991,8 @@ if (typeof onProChange === 'function') {
 /** v4.11.2 (A6): the token reads the repository but GitHub will not let it send. */
 function readOnlyCheck(repoLabel) {
   const where = repoLabel ? String(repoLabel) : 'the repository';
-  return { kind: 'read-only', message: 'GitHub lets the stored token read ' + where + ' but not send to it, so Send will fail. ' +
-    'Give the token write access to its contents on GitHub, or paste a new one into Replace token below.' };
+  return { kind: 'read-only', message: 'GitHub lets the stored GitHub token read ' + where + ' but not send to it, so Send will fail. ' +
+    'Give the GitHub token write access to its contents on GitHub, or paste a new one into Replace GitHub token below.' };
 }
 
 function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel }) {
@@ -2005,15 +2005,15 @@ function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel })
     if (Number.isFinite(n) && n > 0) {
       return {
         kind: 'ok',
-        message: 'The stored token reached ' + where + ' just now and read ' +
-          n + ' contributor record' + (n === 1 ? '' : 's') + '. It has not expired.',
+        message: 'The stored GitHub token reached ' + where + ' just now and read ' +
+          n + ' member record' + (n === 1 ? '' : 's') + '. It has not expired.',
       };
     }
     return {
       kind: 'unknown',
       message: 'Reached GitHub, but this brain holds no contribution records yet — so this check cannot ' +
-        'tell a working token from one that has lost access to ' + where + '. It becomes conclusive as ' +
-        'soon as anyone in the cohort has pushed.',
+        'tell a working GitHub token from one that has lost access to ' + where + '. It becomes conclusive as ' +
+        'soon as anyone in the group has sent.',
     };
   }
   // The adapter's own codes first, then the raw statuses they are built from,
@@ -2028,9 +2028,9 @@ function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel })
   if (rejected) {
     return {
       kind: 'rejected',
-      message: 'GitHub rejected the stored token. That is what an EXPIRED fine-grained token looks like; ' +
+      message: 'GitHub rejected the stored GitHub token. That is what an EXPIRED fine-grained token looks like; ' +
         'a revoked one, or one whose access to ' + where + ' was withdrawn, looks the same. Create a new ' +
-        'token on GitHub, then paste it into Replace token below. You stay a member; nothing else changes.',
+        'GitHub token on GitHub, then paste it into Replace GitHub token below. You stay a member; nothing else changes.',
       detail: u.detail || (raw || (text && text !== u.error ? text : '')),
       code: 'github-token-rejected',
     };
@@ -2039,7 +2039,7 @@ function classifyTokenCheck({ ok, error, detail, code, memberCount, repoLabel })
   return {
     kind: 'unreachable',
     message: 'Could not run the check. ' + (/[.!?]$/.test(said) ? said : said + '.') +
-      ' That is a failure of the CHECK, not a verdict on the token — try again in a moment.',
+      ' That is a failure of the CHECK, not a verdict on the GitHub token — try again in a moment.',
     detail: u.detail,
     code: u.code,
   };
@@ -2059,11 +2059,11 @@ function renderTokenCheck(conn, card) {
     '<div class="sb-admin-block sb-token-check">' +
       '<div class="sb-admin-row">' +
         '<div class="sb-admin-row-text">' +
-          '<div class="sb-admin-row-title">Your access token</div>' +
+          '<div class="sb-admin-row-title">Your GitHub token</div>' +
           '<p class="sb-admin-hint">The GitHub token you pasted when you joined. Fine-grained tokens ' +
-            'expire on the date you chose when you created one — when that day comes, Push and Pull stop ' +
-            'working and GitHub sends no warning. This reads the cohort’s contribution records with ' +
-            'the stored token; it costs no AI credits.</p>' +
+            'expire on the date you chose when you created one — when that day comes, Send and Get updates stop ' +
+            'working and GitHub sends no warning. This reads the group’s contribution records with ' +
+            'the stored GitHub token; it costs no AI credits.</p>' +
         '</div>' +
         '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="token-check"' +
           (card.tokenChecking ? ' disabled' : '') + '>' +
@@ -2132,7 +2132,7 @@ function renderReplaceToken(conn, card, withOpener) {
   const f = (card && card.tokenForm) || freshTokenForm();
   if (!sbTokenPanelOpen(conn, card)) {
     return withOpener
-      ? '<button type="button" class="btn btn-secondary" data-sb-action="token-replace-open">Replace token</button>'
+      ? '<button type="button" class="btn btn-secondary" data-sb-action="token-replace-open">Replace GitHub token</button>'
       : '';
   }
   const id = String(conn.id || '');
@@ -2144,15 +2144,15 @@ function renderReplaceToken(conn, card, withOpener) {
     '<div class="sb-confirm-inline sb-confirm-block" id="sb-token-replace-' + escapeHtml(id) + '">' +
       '<span><strong>Replace the GitHub token</strong> for ' + escapeHtml(repo) + '. ' +
         escapeHtml(readOnly
-          ? 'This is a read-only membership, so a token that can read the repository (Contents: Read) is enough. '
-          : 'The token needs Contents: Read and write on that repository. ') +
+          ? 'This is a read-only membership, so a GitHub token that can read the repository (Contents: Read) is enough. '
+          : 'The GitHub token needs Contents: Read and write on that repository. ') +
         escapeHtml('The Curator checks it with GitHub first and changes nothing unless GitHub accepts it. ' +
-          'You stay a member under the same identity' + (isAdmin ? ', and your admin token stays as it is.' : '.')) +
+          'You stay a member under the same identity' + (isAdmin ? ', and your admin code stays as it is.' : '.')) +
       '</span>' +
       '<input type="password" class="sb-revoke-input" id="sb-token-input-' + escapeHtml(id) + '" ' +
         'data-sb-token-input="' + escapeHtml(id) + '" aria-label="New GitHub token" ' +
         'placeholder="ghp_… or github_pat_…" autocomplete="off" spellcheck="false"' + (busy ? ' disabled' : '') + '>' +
-      '<p class="sb-admin-hint">Create it on GitHub under Settings › Developer settings › Personal access tokens, then paste the whole token here.</p>' +
+      '<p class="sb-admin-hint">Create it on GitHub under Settings › Developer settings › Personal access tokens, then paste the whole GitHub token here.</p>' +
       (f.error
         ? '<p class="sb-token-check-verdict sb-token-check-rejected" role="alert">' + escapeHtml(f.error) + '</p>' +
           renderErrorDetail(f.detail, f.code)
@@ -2190,7 +2190,7 @@ function renderCard(conn) {
     : (readOnly ? '(none — read-only member)' : '(none configured)');
 
   const dataHandlingLabel = conn.data_handling_terms === 'organisational'
-    ? 'Organisational — cohort owns the synthesised output'
+    ? 'Organisational — group owns the combined output'
     : 'You retain copyright in your own contributions';
 
   const { pending: pendingOrNull, retry: retryCount } = pendingReading(conn);
@@ -2210,10 +2210,10 @@ function renderCard(conn) {
 
       '<div class="sb-card-stats">' +
         (conn.last_contribution_at || !conn.last_push_at
-          ? '<span><span class="sb-card-stat-label">Last pushed</span><span class="sb-num"' + ageTickAttrs(conn.last_contribution_at) + '>' + escapeHtml(formatRelativeTime(conn.last_contribution_at, 'never')) + '</span></span>'
-          : '<span><span class="sb-card-stat-label">Last pushed</span><span class="sb-num">not recorded (last push run ' + escapeHtml(formatRelativeTime(conn.last_push_at, 'never')) + ')</span></span>') +
-        '<span><span class="sb-card-stat-label">Last pulled</span><span class="sb-num"' + ageTickAttrs(conn.last_pull_at) + '>' + escapeHtml(formatRelativeTime(conn.last_pull_at, 'never')) + '</span></span>' +
-        '<span><span class="sb-card-stat-label">Last synthesis</span><span class="sb-num"' + ageTickAttrs(conn.last_synthesis_at) + '>' + escapeHtml(formatRelativeTime(conn.last_synthesis_at, 'never — ask your admin to run synthesis')) + '</span></span>' +
+          ? '<span><span class="sb-card-stat-label">Last sent</span><span class="sb-num"' + ageTickAttrs(conn.last_contribution_at) + '>' + escapeHtml(formatRelativeTime(conn.last_contribution_at, 'never')) + '</span></span>'
+          : '<span><span class="sb-card-stat-label">Last sent</span><span class="sb-num">not recorded (last send ran ' + escapeHtml(formatRelativeTime(conn.last_push_at, 'never')) + ')</span></span>') +
+        '<span><span class="sb-card-stat-label">Last updated</span><span class="sb-num"' + ageTickAttrs(conn.last_pull_at) + '>' + escapeHtml(formatRelativeTime(conn.last_pull_at, 'never')) + '</span></span>' +
+        '<span><span class="sb-card-stat-label">Last combine</span><span class="sb-num"' + ageTickAttrs(conn.last_synthesis_at) + '>' + escapeHtml(formatRelativeTime(conn.last_synthesis_at, 'never — ask your admin to Combine')) + '</span></span>' +
         '<span><span class="sb-card-stat-label">Domains</span><span class="sb-name">' + escapeHtml(domainsLabel) + '</span></span>' +
         '<span><span class="sb-card-stat-label">Data handling</span><span>' + escapeHtml(dataHandlingLabel) + '</span></span>' +
       '</div>' +
@@ -2230,23 +2230,23 @@ function renderCard(conn) {
       (!readOnly && pendingCount > 0
         ? '<div class="sb-card-pending">' + icon('alertTriangle', 13) +
           '<span>' +
-            '<span class="sb-num">' + pendingCount + '</span> page' + (pendingCount === 1 ? '' : 's') + ' ready to push' +
+            '<span class="sb-num">' + pendingCount + '</span> page' + (pendingCount === 1 ? '' : 's') + ' ready to send' +
             (retryCount > 0 ? ' (<span class="sb-num">' + retryCount + '</span> of them automatic retr' + (retryCount === 1 ? 'y' : 'ies') + ')' : '') +
           '</span>' +
-          '<span class="sb-card-pending-note">(no cost estimate available for Shared Brain pushes yet)</span>' +
+          '<span class="sb-card-pending-note">(no cost estimate available for Shared Brain sends yet)</span>' +
         '</div>'
         : '') +
 
       (pushBusyDomain
         ? '<div class="sb-card-busy-note">' + icon('alertTriangle', 13) +
           '<span>A write (' + escapeHtml(getDomainWriteLabel(pushBusyDomain) || 'write') + ') is already running for <span class="sb-name">' +
-          escapeHtml(pushBusyDomain) + '</span> — Push is disabled until it finishes.</span></div>'
+          escapeHtml(pushBusyDomain) + '</span> — Send is disabled until it finishes.</span></div>'
         : '') +
 
       (mirrorBusy
         ? '<div class="sb-card-busy-note">' + icon('alertTriangle', 13) +
           '<span>A write (' + escapeHtml(getDomainWriteLabel(mirrorDomain) || 'write') + ') is already running for <span class="sb-name">' +
-          escapeHtml(mirrorDomain) + '</span> — Pull and Synthesize are disabled until it finishes.</span></div>'
+          escapeHtml(mirrorDomain) + '</span> — Get updates and Combine are disabled until it finishes.</span></div>'
         : '') +
 
       renderActions(conn, card, busy, readOnly, pushBusyDomain, mirrorBusy) +
@@ -2260,16 +2260,16 @@ function renderCard(conn) {
       (card.message ? '<div class="sb-card-status' + (card.error ? ' error' : '') + '" aria-live="polite">' + escapeHtml(card.message) + '</div>' + (card.error ? errorDetailHtml(card.message) : '') : '') +
 
       // D11: there has been no "Domains tab" since v3.64.0.
-      (mirrorDomain ? '<p class="sb-card-note">Pulled pages land in the read-only domain <span class="sb-name">' + escapeHtml(mirrorDomain) + '</span>.</p>' : '') +
+      (mirrorDomain ? '<p class="sb-card-note">Pages you get land in the read-only domain <span class="sb-name">' + escapeHtml(mirrorDomain) + '</span>.</p>' : '') +
 
       '<div class="sb-card-footer">' +
         '<span class="sb-fellow-pill mono">fellow ' + escapeHtml(fellowShort) + '…</span>' +
         (card.leaveConfirmOpen
           ? '<div class="sb-confirm-inline">' +
               '<span>Leave this Shared Brain? Your local wiki files stay exactly as they are, including the read-only ' +
-              (mirrorDomain ? '<span class="sb-name">' + escapeHtml(mirrorDomain) + '</span> mirror' : 'mirror domain') +
-              ' — only the sync connection is removed from this machine. This does not remove you as a GitHub ' +
-              'collaborator on the repo; ask the admin for that. You can rejoin any time with a new invite token.' + leaveConsequences(conn) + '</span>' +
+              (mirrorDomain ? '<span class="sb-name">' + escapeHtml(mirrorDomain) + '</span> read-only copy' : 'read-only copy') +
+              ' — only the Backup connection is removed from this computer. This does not remove you as a GitHub ' +
+              'collaborator on the repo; ask the admin for that. You can rejoin any time with a new invite code.' + leaveConsequences(conn) + '</span>' +
               '<div class="sb-confirm-actions">' +
                 '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="leave-confirm"' + (busy ? ' disabled' : '') + '>' +
                   (card.acting === 'leave' ? 'Leaving…' : 'Leave') +
@@ -2313,7 +2313,7 @@ function renderActions(conn, card, busy, readOnly, pushBusyDomain, mirrorBusy) {
   // note there is easier to read than a note per button.
   const blocked = [];
   if (pushBusyDomain && !readOnly) blocked.push('a contributing domain');
-  if (mirrorBusy) blocked.push('this Shared Brain’s mirror domain');
+  if (mirrorBusy) blocked.push('this Shared Brain’s read-only copy');
   const busyNote = blocked.length
     ? renderStatus({
         state: 'attention',
@@ -2358,9 +2358,9 @@ function renderPushConfirm(conn, busy) {
   const pendingCount = typeof conn.pending_pages === 'number' ? conn.pending_pages : null;
   return (
     '<div class="sb-confirm-inline sb-confirm-block">' +
-      '<span>Push will scan <span class="sb-name">' + escapeHtml(domains) + '</span> for pages changed since your last push ' +
+      '<span>Send will scan <span class="sb-name">' + escapeHtml(domains) + '</span> for pages changed since your last send ' +
       (pendingCount === null ? '(the pending count could not be taken)' : '(currently <span class="sb-num">' + pendingCount + '</span> pending)') + ', summarise each with your configured AI provider ' +
-      '— this spends API credits, and Shared Brain pushes don’t have a cost estimate yet — then send the summaries to the ' +
+      '— this spends API credits, and Shared Brain sends don’t have a cost estimate yet — then send the summaries to the ' +
       'shared repository. Nothing has been sent yet.</span>' +
       '<div class="sb-confirm-actions">' +
         '<button type="button" class="btn btn-primary btn-xs" data-sb-action="push-confirm"' + (busy ? ' disabled' : '') + '>Send</button>' +
@@ -2373,9 +2373,9 @@ function renderPushConfirm(conn, busy) {
 function renderSynthesizeConfirm(busy) {
   return (
     '<div class="sb-confirm-inline sb-confirm-block">' +
-      '<span>Usually the admin runs this. Synthesis merges every pending contributor submission into the collective wiki, using your AI provider to ' +
-      'resolve any conflicting facts — this spends API credits, and Shared Brain synthesis doesn’t have a cost estimate ' +
-      'yet. It’s usually run by the brain admin, weekly or after a batch of pushes. Nothing has been written yet.</span>' +
+      '<span>Usually the admin runs this. Combine merges everything members have sent into the shared wiki, using your AI provider to ' +
+      'resolve any conflicting facts — this spends API credits, and Combine doesn’t have a cost estimate ' +
+      'yet. It’s usually run by the brain admin, weekly or after a batch of sends. Nothing has been written yet.</span>' +
       '<div class="sb-confirm-actions">' +
         '<button type="button" class="btn btn-primary btn-xs" data-sb-action="synthesize-confirm"' + (busy ? ' disabled' : '') + '>Combine</button>' +
         '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="synthesize-cancel">Cancel</button>' +
@@ -2393,7 +2393,7 @@ function renderSkips(conn, card) {
       '<summary>' + icon('alertTriangle', 13) + ' <span class="sb-num">' + skips.length + '</span> page' + (skips.length === 1 ? '' : 's') + ' skipped after repeated failures</summary>' +
       '<ul class="sb-card-skips-list">' + skips.map((p) => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' +
       '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="unskip"' + (busy ? ' disabled' : '') + '>' +
-        (card.acting === 'unskip' ? 'Re-queuing…' : 'Retry these pages on next push') +
+        (card.acting === 'unskip' ? 'Re-queuing…' : 'Retry these pages on next send') +
       '</button>' +
     '</details>'
   );
@@ -2403,7 +2403,7 @@ function renderCohort(conn, card) {
   const open = state.expandedCohort.has(conn.id);
   return (
     '<details class="sb-card-cohort"' + (open ? ' open' : '') + ' data-sb-cohort="' + escapeHtml(conn.id) + '">' +
-      '<summary>Cohort &amp; sharing details</summary>' +
+      '<summary>Group &amp; sharing details</summary>' +
       '<div class="sb-card-cohort-body">' + renderCohortBody(conn, card) + '</div>' +
     '</details>'
   );
@@ -2436,30 +2436,30 @@ function renderCohortBody(conn, card) {
 
     let mirrorLine;
     if (conn.storage_type && !c.mirrorStats) {
-      mirrorLine = 'not pulled yet';
+      mirrorLine = 'no updates yet';
     } else if (c.mirrorStats === 'not-pulled') {
-      mirrorLine = 'not pulled yet';
+      mirrorLine = 'no updates yet';
     } else if (c.mirrorStats && typeof c.mirrorStats.pageCount === 'number') {
-      mirrorLine = '<span class="sb-num">' + c.mirrorStats.pageCount + '</span> pages (as of your last pull)';
+      mirrorLine = '<span class="sb-num">' + c.mirrorStats.pageCount + '</span> pages (as of your last Get updates)';
     } else {
       mirrorLine = 'not available';
     }
 
     networkBody =
-      '<div class="sb-card-cohort-row"><span class="sb-card-stat-label">Contributors</span><span class="sb-num">' + members.length + '</span></div>' +
+      '<div class="sb-card-cohort-row"><span class="sb-card-stat-label">Members</span><span class="sb-num">' + members.length + '</span></div>' +
       '<div class="sb-card-cohort-row"><span class="sb-card-stat-label">Your attribution</span><span>' + attributionText + '</span></div>' +
       '<div class="sb-card-cohort-row"><span class="sb-card-stat-label">Shared pages</span><span>' + mirrorLine + '</span></div>';
   }
 
   return (
         networkBody +
-        '<div class="sb-card-cohort-row sb-card-cohort-note">Which domains contribute is read-only here — changing it means re-entering your access token, which only the setup wizard asks for. Use <b>Leave this Shared Brain</b> at the bottom of this card, then re-join with a fresh invite, to change the selection.</div>' +
-        '<div class="sb-card-cohort-row sb-card-cohort-note">No automatic synthesis schedule — it’s triggered manually, usually by the brain admin.</div>' +
+        '<div class="sb-card-cohort-row sb-card-cohort-note">Which domains contribute is read-only here — changing it means re-entering your GitHub token, which only the setup wizard asks for. Use <b>Leave this Shared Brain</b> at the bottom of this card, then re-join with a fresh invite, to change the selection.</div>' +
+        '<div class="sb-card-cohort-row sb-card-cohort-note">No automatic Combine schedule — it’s triggered manually, usually by the brain admin.</div>' +
         // NOT "coming soon" — this project has shipped enough dated
         // promises to know better, and the honest answer is more useful
         // than the promise: both halves of the data are already ordinary
         // markdown on this computer.
-        '<div class="sb-card-cohort-row sb-card-cohort-note">There is no export button. There is also nothing locked up: what you contributed is the markdown in your own domains, and the collective wiki is the read-only mirror domain — both are plain files in your knowledge folder.</div>'
+        '<div class="sb-card-cohort-row sb-card-cohort-note">There is no export button. There is also nothing locked up: what you contributed is the markdown in your own domains, and the shared wiki is your read-only copy — both are plain files in your knowledge folder.</div>'
   );
 }
 
@@ -2559,7 +2559,7 @@ function adminAffordances(conn, card) {
     showRotate: hasToken,
     showRevoke: hasToken,
     hasToken,
-    rotateLabel: 'Rotate admin token',
+    rotateLabel: 'Rotate admin code',
   };
 }
 
@@ -2652,8 +2652,8 @@ function revokeConfirmationFor(member) {
 
 function revokeGateState({ member, typed, tokenPresent, busy }) {
   if (busy) return { unlocked: false, reason: 'An operation is already running on this connection.' };
-  if (!member) return { unlocked: false, reason: 'Select the contributor to revoke.' };
-  if (!tokenPresent) return { unlocked: false, reason: 'Paste the admin token from your password manager.' };
+  if (!member) return { unlocked: false, reason: 'Select the member to revoke.' };
+  if (!tokenPresent) return { unlocked: false, reason: 'Paste the admin code from your password manager.' };
   const expected = revokeExpectedTyped(member);
   if (!expected) return { unlocked: false, reason: 'This member has no usable short id — it cannot be revoked from here.' };
   if (String(typed == null ? '' : typed).trim() !== expected) {
@@ -2765,12 +2765,12 @@ function revokeFailureLines(result) {
     });
   }
   if (result.digest_failed) {
-    lines.push({ label: 'The contributor’s digest cache could NOT be deleted', detail: detailOf(result.digest_failed) });
+    lines.push({ label: 'The member’s digest cache could NOT be deleted', detail: detailOf(result.digest_failed) });
   }
   const pf = Array.isArray(result.pages_failed) ? result.pages_failed : [];
   if (pf.length > 0) {
     lines.push({
-      label: pf.length + ' collective page' + (pf.length === 1 ? '' : 's') + ' could NOT be checked or deleted — they may still carry this contributor’s content',
+      label: pf.length + ' shared wiki page' + (pf.length === 1 ? '' : 's') + ' could NOT be checked or deleted — they may still carry this member’s content',
       detail: pf.map((f) => (f && f.path ? String(f.path) + ' — ' : '') + detailOf(f)).join(' · '),
     });
   }
@@ -2782,20 +2782,20 @@ function revokeFailureLines(result) {
   const rec = result.audit_record && typeof result.audit_record === 'object' ? result.audit_record : null;
   if (rec && rec.rebuild_ok === false) {
     lines.push({
-      label: 'The rebuild synthesis FAILED',
-      detail: 'The erasure ran, but the collective is missing the deleted pages until a rebuild succeeds. Re-running this revocation is safe — every step is idempotent.',
+      label: 'The rebuild FAILED',
+      detail: 'The erasure ran, but the shared wiki is missing the deleted pages until a rebuild succeeds. Re-running this revocation is safe — every step is idempotent.',
     });
   }
   const prf = typeof result.pages_rebuild_failed === 'number' ? result.pages_rebuild_failed : 0;
   if (prf > 0) {
     lines.push({
       label: prf + ' page' + (prf === 1 ? '' : 's') + ' failed to write during the rebuild',
-      detail: 'The erasure is unaffected, but the collective is incomplete until a further synthesis succeeds.',
+      detail: 'The erasure is unaffected, but the shared wiki is incomplete until a further Combine succeeds.',
     });
   }
   if (result.state_reset_failed) {
     lines.push({
-      label: 'The synthesis watermark could not be reset',
+      label: 'The Combine watermark could not be reset',
       detail: detailOf(result.state_reset_failed) + ' — reported for completeness; this is not an erasure failure.',
     });
   }
@@ -2818,16 +2818,16 @@ function revokeMarkerNotice(result) {
   if (result.marker_active === true) {
     return {
       tone: 'danger',
-      text: 'Cohort synthesis is BLOCKED right now — the revocation-in-progress marker is still set, so every contributor’s ordinary synthesis is being refused. Re-run this revocation (safe — every step is idempotent) to clear it.',
+      text: 'Combine is BLOCKED right now — the revocation-in-progress marker is still set, so every member’s ordinary Combine is being refused. Re-run this revocation (safe — every step is idempotent) to clear it.',
     };
   }
   if (result.marker_active === null || result.marker_active === undefined) {
     return {
       tone: 'warning',
-      text: 'Whether cohort synthesis is blocked is UNKNOWN — the in-progress marker write itself failed, so a partial commit cannot be ruled out. If contributors report synthesis refusing, that is why.',
+      text: 'Whether Combine is blocked is UNKNOWN — the in-progress marker write itself failed, so a partial commit cannot be ruled out. If members report Combine refusing, that is why.',
     };
   }
-  return { tone: 'ok', text: 'Cohort synthesis is not blocked (the in-progress marker is clear).' };
+  return { tone: 'ok', text: 'Combine is not blocked (the in-progress marker is clear).' };
 }
 
 // An ABORT writes no audit line at all. Saying nothing would let an admin
@@ -2855,7 +2855,7 @@ function classifyRevokeOutcome(acc) {
   if (!result) {
     return {
       tone: 'danger',
-      headline: 'Revocation did not report a result — treat this contributor’s data as NOT erased.',
+      headline: 'Revocation did not report a result — treat this member’s data as NOT erased.',
       // L4 (audit): this is a fallback — transport error text, or whatever
       // progress message happened to be last (which can itself be
       // success-shaped prose, e.g. "Revocation complete" cut off before the
@@ -2880,7 +2880,7 @@ function classifyRevokeOutcome(acc) {
   let tone, headline, erasureLine;
   if (erasureDenied) {
     tone = 'danger';
-    headline = '⚠ ERASURE INCOMPLETE — this contributor’s data has NOT been fully removed.';
+    headline = '⚠ ERASURE INCOMPLETE — this member’s data has NOT been fully removed.';
     erasureLine = 'Do NOT report this erasure as complete to the data subject. Resolve the problems below and re-run the revocation.';
   } else if (!erasureComplete) {
     // erasure_complete absent/null: the server did not assert completeness,
@@ -2891,11 +2891,11 @@ function classifyRevokeOutcome(acc) {
   } else if (!clean) {
     tone = 'warning';
     headline = 'Erasure completed, but the revocation did NOT finish cleanly.';
-    erasureLine = 'The contributor’s data IS gone, but do NOT certify this revocation until the problems below are resolved.';
+    erasureLine = 'The member’s data IS gone, but do NOT certify this revocation until the problems below are resolved.';
   } else {
     tone = 'success';
     headline = 'Revocation complete.';
-    erasureLine = 'The contributor’s data has been erased. Next: tell every contributor to press Get updates so their mirrors drop the erased content, and remove the person as a GitHub collaborator so they cannot push again.';
+    erasureLine = 'The member’s data has been erased. Next: tell every member to press Get updates so their read-only copies drop the erased content, and remove the person as a GitHub collaborator so they cannot send again.';
   }
 
   const hasServerSummary = typeof result.summary === 'string' && !!result.summary;
@@ -3059,7 +3059,7 @@ function renderAdmin(conn, card, busy, mirrorBusy) {
   const open = state.expandedAdmin.has(conn.id);
   return (
     '<details class="sb-card-admin"' + (open ? ' open' : '') + ' data-sb-admin="' + escapeHtml(conn.id) + '">' +
-      '<summary>' + icon('lock', 13) + ' Admin controls — admin token &amp; contributor revocation</summary>' +
+      '<summary>' + icon('lock', 13) + ' Admin controls — admin code &amp; member revocation</summary>' +
       '<div class="sb-admin-body">' + renderAdminBody(conn, card, aff, busy, mirrorBusy) + '</div>' +
     '</details>'
   );
@@ -3075,8 +3075,8 @@ function renderAdminBody(conn, card, aff, busy, mirrorBusy) {
     (aff.showRevoke
       ? renderRevoke(conn, card, busy, mirrorBusy)
       : '<div class="sb-admin-note">' + icon('alertCircle', 13) +
-        '<span>Revoking a contributor needs an admin token, and this connection has none stored. ' +
-        'Only the cohort admin’s own connection stores one, made when the Shared Brain was created; The Curator ' +
+        '<span>Revoking a member needs an admin code, and this connection has none stored. ' +
+        'Only the group admin’s own connection stores one, made when the Shared Brain was created; The Curator ' +
         'can’t add one to an existing connection. Who can change the repository is still decided on GitHub, in the ' +
         'repository’s Settings › Collaborators.</span></div>')
   );
@@ -3087,11 +3087,11 @@ function renderAdminToken(card, aff, busy, connId) {
   html +=
     '<div class="sb-admin-row">' +
       '<div class="sb-admin-row-text">' +
-        '<div class="sb-admin-row-title">Admin token</div>' +
+        '<div class="sb-admin-row-title">Admin code</div>' +
         '<p class="sb-admin-hint">' +
           (aff.hasToken
-            ? 'Authorises contributor revocation on this connection. Rotate it if you think it leaked — the current token stops working immediately.'
-            : 'Authorises contributor revocation (GDPR erasure). None is stored for this connection, so there is nothing to rotate: one is made only when a Shared Brain is created.') +
+            ? 'Authorises member revocation on this connection. Rotate it if you think it leaked — the current code stops working immediately.'
+            : 'Authorises member revocation (GDPR erasure). None is stored for this connection, so there is nothing to rotate: one is made only when a Shared Brain is created.') +
         '</p>' +
       '</div>' +
       (!aff.showRotate || card.rotateConfirmOpen
@@ -3109,16 +3109,16 @@ function renderAdminToken(card, aff, busy, connId) {
     html +=
       '<div class="sb-confirm-inline sb-confirm-block">' +
         '<span>' +
-          'Rotate the admin token? The CURRENT token stops working immediately — anywhere you stored it becomes invalid, ' +
-          'including any other machine you administer this brain from.' +
+          'Rotate the admin code? The CURRENT code stops working immediately — anywhere you stored it becomes invalid, ' +
+          'including any other computer you administer this brain from.' +
           ' The new one is shown <strong>once</strong> and never again — have your password manager open before you continue.' +
         '</span>' +
         '<input type="password" class="sb-revoke-input" id="sb-rotate-token-' + escapeHtml(connId || '') + '" ' +
-          'placeholder="sbat_… (the current token)" autocomplete="off" spellcheck="false">' +
-        '<p class="sb-admin-hint">Read the current token from your password manager. Rotation needs it, and a lost admin token can’t be reissued for this connection.</p>' +
+          'placeholder="sbat_… (the current admin code)" autocomplete="off" spellcheck="false">' +
+        '<p class="sb-admin-hint">Read the current code from your password manager. Rotation needs it, and a lost admin code can’t be reissued for this connection.</p>' +
         '<div class="sb-confirm-actions">' +
           '<button type="button" class="btn btn-primary btn-xs" data-sb-action="rotate-confirm"' + (busy ? ' disabled' : '') + '>' +
-            'Rotate token' +
+            'Rotate admin code' +
           '</button>' +
           '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="rotate-cancel">Cancel</button>' +
         '</div>' +
@@ -3138,7 +3138,7 @@ function renderAdminToken(card, aff, busy, connId) {
           // freshState() on re-entry — a credential must not outlive the
           // mount that minted it). That is the right behaviour and a silent
           // trap if unstated, so the copy states it.
-          '<span>Your admin token — <strong>shown once</strong>. Store it in a password manager now; it authorises contributor ' +
+          '<span>Your admin code — <strong>shown once</strong>. Store it in a password manager now; it authorises member ' +
           'revocation and cannot be displayed again. Leaving this view discards it — you would have to rotate, which invalidates this one.</span>' +
         '</div>' +
         '<code class="sb-token-value mono">' + escapeHtml(card.shownAdminToken) + '</code>' +
@@ -3164,15 +3164,15 @@ function renderInvite(conn, card, busy) {
   html +=
     '<div class="sb-admin-row">' +
       '<div class="sb-admin-row-text">' +
-        '<div class="sb-admin-row-title">Invite token</div>' +
+        '<div class="sb-admin-row-title">Invite code</div>' +
         '<p class="sb-admin-hint">Share this with anyone joining the brain — it carries the repository, branch and ' +
-        'data-handling terms, and no credentials. It never expires and it is the same token everyone else already ' +
-        'has, so re-showing it is safe. They still need a GitHub collaborator invitation and their own access token.</p>' +
+        'data-handling terms, and no credentials. It never expires and it is the same code everyone else already ' +
+        'has, so re-showing it is safe. They still need a GitHub collaborator invitation and their own GitHub token.</p>' +
       '</div>' +
       (card.inviteOpen
         ? '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="invite-hide">Hide</button>'
         : '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="invite-show"' + (busy ? ' disabled' : '') + '>' +
-            (card.inviteLoading ? 'Working…' : 'Show invite token') +
+            (card.inviteLoading ? 'Working…' : 'Show invite code') +
           '</button>') +
     '</div>';
 
@@ -3182,16 +3182,16 @@ function renderInvite(conn, card, busy) {
         '<div class="sb-admin-note sb-admin-note-danger" style="margin-top:10px">' + icon('alertCircle', 13) +
         '<span>' + escapeHtml(card.inviteError) + '</span></div>' + errorDetailHtml(card.inviteError);
     } else if (card.inviteLoading || !card.inviteToken) {
-      html += '<p class="sb-admin-hint" style="margin-top:10px">Re-deriving the invite token…</p>';
+      html += '<p class="sb-admin-hint" style="margin-top:10px">Re-deriving the invite code…</p>';
     } else {
       html +=
         '<div style="margin-top:10px;display:flex;flex-direction:column;gap:9px">' +
           (aff.cautionTerms
             ? '<div class="sb-token-warn">' + icon('alertTriangle', 13) +
-              '<span>This connection was set up before the data-handling choice was recorded, so the token above ' +
+              '<span>This connection was set up before the data-handling choice was recorded, so the invite code above ' +
               'uses the default <strong>contributor retains copyright</strong> terms. If this brain actually runs on ' +
-              'the organisational (IP transfer) terms, share your originally issued token instead — this one would ' +
-              'show a joining contributor the wrong consent text.</span></div>'
+              'the organisational (IP transfer) terms, share your originally issued code instead — this one would ' +
+              'show a joining member the wrong consent text.</span></div>'
             : '') +
           '<code class="sb-token-value mono">' + escapeHtml(card.inviteToken) + '</code>' +
           '<div class="sb-token-actions">' +
@@ -3209,13 +3209,13 @@ function renderRevoke(conn, card, busy, mirrorBusy) {
   html +=
     '<div class="sb-admin-row">' +
       '<div class="sb-admin-row-text">' +
-        '<div class="sb-admin-row-title">Revoke a contributor <span class="sb-irreversible-pill">irreversible</span></div>' +
-        '<p class="sb-admin-hint">GDPR Article 17. Permanently erases this contributor’s submissions and every collective page ' +
-        'carrying their provenance, then rebuilds the collective from the remaining contributors. This cannot be undone.</p>' +
+        '<div class="sb-admin-row-title">Revoke a member <span class="sb-irreversible-pill">irreversible</span></div>' +
+        '<p class="sb-admin-hint">GDPR Article 17. Permanently erases this member’s submissions and every shared wiki page ' +
+        'carrying their provenance, then rebuilds the shared wiki from the remaining members. This cannot be undone.</p>' +
       '</div>' +
       (card.revokeOpen
         ? '<button type="button" class="btn btn-ghost btn-xs" data-sb-action="revoke-close"' + (card.acting === 'revoke' ? ' disabled' : '') + '>Close</button>'
-        : '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="revoke-open"' + (busy || mirrorBusy ? ' disabled' : '') + '>Revoke a contributor…</button>') +
+        : '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="revoke-open"' + (busy || mirrorBusy ? ' disabled' : '') + '>Revoke a member…</button>') +
     '</div>';
 
   if (card.revokeOpen) html += renderRevokePanel(conn, card, busy, mirrorBusy);
@@ -3252,11 +3252,11 @@ function selectRevokeMember(card, fellowId) {
 function renderRevokePanel(conn, card, busy, mirrorBusy, opts) {
   const m = card.revokeMembers;
   if (m === null || m === 'loading') {
-    return '<div class="sb-admin-note">Loading the contributor list from the shared repo…</div>';
+    return '<div class="sb-admin-note">Loading the member list from the shared repo…</div>';
   }
   if (m.error) {
     return '<div class="sb-admin-note sb-admin-note-danger">' + icon('alertTriangle', 13) +
-      '<span>Could not load the contributor list: ' + escapeHtml(m.error) + '</span></div>' + errorDetailHtml(m.error);
+      '<span>Could not load the member list: ' + escapeHtml(m.error) + '</span></div>' + errorDetailHtml(m.error);
   }
   const members = Array.isArray(m.members) ? m.members : [];
   if (members.length === 0) {
@@ -3309,10 +3309,10 @@ function renderRevokePanel(conn, card, busy, mirrorBusy, opts) {
       '<div class="sb-revoke-step">' +
         '<div class="sb-revoke-step-label">1 · Who</div>' +
         '<div class="sb-member-list">' + memberRows + '</div>' +
-        '<p class="sb-admin-hint">Identity comes from the shared repo’s own storage paths, not from anything a contributor’s payload claims about itself.</p>' +
+        '<p class="sb-admin-hint">Identity comes from the shared repo’s own storage paths, not from anything a member’s payload claims about itself.</p>' +
       '</div>' +
       '<div class="sb-revoke-step">' +
-        '<div class="sb-revoke-step-label">2 · Admin token</div>' +
+        '<div class="sb-revoke-step-label">2 · Admin code</div>' +
         '<input type="password" class="sb-revoke-input mono" id="sb-revoke-token-' + escapeHtml(conn.id) + '" data-sb-secret ' +
           'placeholder="sbat_…" autocomplete="off" spellcheck="false" data-sb-input="token">' +
         '<p class="sb-admin-hint">Read from your password manager. It is sent once, in the request body, and is never stored by this screen.</p>' +
@@ -3320,17 +3320,17 @@ function renderRevokePanel(conn, card, busy, mirrorBusy, opts) {
       '<div class="sb-revoke-step">' +
         '<div class="sb-revoke-step-label">3 · Confirm</div>' +
         '<input type="text" class="sb-revoke-input mono" id="sb-revoke-confirm-' + escapeHtml(conn.id) + '" ' +
-          'placeholder="' + escapeHtml(selected ? 'Type ' + expected : 'Select a contributor first') + '" ' +
+          'placeholder="' + escapeHtml(selected ? 'Type ' + expected : 'Select a member first') + '" ' +
           'value="' + escapeHtml(card.revokeTyped || '') + '" autocomplete="off" spellcheck="false" data-sb-input="confirm">' +
         '<p class="sb-admin-hint">' +
           (selected
             ? 'Type <span class="mono">' + escapeHtml(expected) + '</span> exactly. It is deliberately not filled in for you.'
-            : 'Pick a contributor above and the exact phrase to type will appear here.') +
+            : 'Pick a member above and the exact phrase to type will appear here.') +
         '</p>' +
       '</div>' +
       '<div class="sb-revoke-go">' +
         '<button type="button" class="btn btn-danger-solid" data-sb-action="revoke-run"' + (gate.unlocked ? '' : ' disabled') + '>' +
-          icon('trash', 14) + ' Permanently revoke this contributor' +
+          icon('trash', 14) + ' Permanently revoke this member' +
         '</button>' +
         (gate.reason ? '<span class="sb-revoke-gate-reason">' + escapeHtml(gate.reason) + '</span>' : '') +
       '</div>' +
@@ -3367,9 +3367,9 @@ function updateRevokeGateUi(cardEl, connId) {
 // any consumer; the card says the one thing that happened. Keyed on `code`, so
 // neither side's wording can drift the other's out from under it.
 const ROTATE_403_COPY = {
-  no_admin_token: 'This connection has no admin token.',
-  admin_token_required: 'Enter the current admin token to rotate it.',
-  admin_token_mismatch: 'That is not the current admin token.',
+  no_admin_token: 'This connection has no admin code.',
+  admin_token_required: 'Enter the current admin code to rotate it.',
+  admin_token_mismatch: 'That is not the current admin code.',
 };
 
 async function onRotateAdminToken(token, connId) {
@@ -3399,7 +3399,7 @@ async function onRotateAdminToken(token, connId) {
 
   card.rotateConfirmOpen = false;
   card.acting = 'rotate';
-  card.message = 'Rotating the admin token…';
+  card.message = 'Rotating the admin code…';
   card.error = false;
   render(token);
 
@@ -3416,7 +3416,7 @@ async function onRotateAdminToken(token, connId) {
       // route's own consumers, and a card that pattern-matched it would drift
       // the moment either side was reworded.
       const plain = data && ROTATE_403_COPY[data.code];
-      throw plain ? new Error(plain) : errorFromResponse(res, data, 'The admin token could not be rotated.');
+      throw plain ? new Error(plain) : errorFromResponse(res, data, 'The admin code could not be rotated.');
     }
     // Deliberately NOT gated on isCurrentMount: `card` is this mount's own
     // object and `state` is replaced wholesale on re-entry, so writing here
@@ -3424,7 +3424,7 @@ async function onRotateAdminToken(token, connId) {
     // render call below IS gated.
     card.shownAdminToken = data.admin_token;
     card.adminTokenProvisioned = true;
-    card.message = 'Admin token rotated. The previous token no longer works.';
+    card.message = 'Admin code rotated. The previous code no longer works.';
     card.error = false;
   } catch (err) {
     card.message = plainError(err);
@@ -3474,14 +3474,14 @@ function copyShownAdminToken(token, connId) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(value).then(
-        () => copiedToast(token, card, 'copy-admin-token', 'Admin token copied',
+        () => copiedToast(token, card, 'copy-admin-token', 'Admin code copied',
           'It is still shown below until you press Hide.'),
-        () => done('Could not copy automatically — select the token below and copy it by hand.', true)
+        () => done('Could not copy automatically — select the code below and copy it by hand.', true)
       );
       return;
     }
   } catch { /* fall through to the manual message */ }
-  done('Could not copy automatically — select the token below and copy it by hand.', true);
+  done('Could not copy automatically — select the code below and copy it by hand.', true);
 }
 
 // Deliberately does NOT take card.acting: this reads the collective's
@@ -3548,7 +3548,7 @@ async function onReplaceSharedBrainToken(token, connId) {
   if (input) input.value = '';
   if (!pat) {
     card.tokenForm = { ...card.tokenForm, open: true, focusPending: true,
-      error: 'Paste the new token from GitHub first. Nothing was changed.', detail: null, code: null };
+      error: 'Paste the new GitHub token from GitHub first. Nothing was changed.', detail: null, code: null };
     render(token);
     return;
   }
@@ -3572,16 +3572,16 @@ async function onReplaceSharedBrainToken(token, connId) {
   if (res && res.ok && data && data.replaced === true) {
     card.tokenForm = freshTokenForm();
     card.tokenCheck = null;
-    card.message = 'Token replaced. This Shared Brain uses the new token from now on; nothing else changed.';
+    card.message = 'GitHub token replaced. This Shared Brain uses the new GitHub token from now on; nothing else changed.';
     card.error = false;
     if (isCurrentMount(token)) render(token);
     return;
   }
   const u = res
-    ? userMessageFrom(data, { status: res.status, fallback: 'The new token could not be saved. Nothing was changed.' })
+    ? userMessageFrom(data, { status: res.status, fallback: 'The new GitHub token could not be saved. Nothing was changed.' })
     : data;
   card.tokenForm = { ...card.tokenForm, open: true, submitting: false, focusPending: true,
-    error: u.error || 'The new token could not be saved. Nothing was changed.', detail: u.detail || null, code: u.code || null };
+    error: u.error || 'The new GitHub token could not be saved. Nothing was changed.', detail: u.detail || null, code: u.code || null };
   if (isCurrentMount(token)) render(token);
 }
 
@@ -3623,7 +3623,7 @@ async function onShowInvite(token, connId) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || typeof data.token !== 'string' || !data.token) {
-      throw errorFromResponse(res, data, 'The invite token could not be re-generated.');
+      throw errorFromResponse(res, data, 'The invite code could not be re-generated.');
     }
     card.inviteToken = data.token;
     card.inviteError = null;
@@ -3654,15 +3654,15 @@ function copyInviteToken(token, connId) {
         () => {
           // Step 2 ticks only on a copy that succeeded (final round, N5).
           markInvited(connId);
-          copiedToast(token, card, 'copy-invite-token', 'Invite token copied',
+          copiedToast(token, card, 'copy-invite-token', 'Invite code copied',
             'Send it to the person you are inviting.');
         },
-        () => done('Could not copy automatically — select the invite token below and copy it by hand.', true)
+        () => done('Could not copy automatically — select the invite code below and copy it by hand.', true)
       );
       return;
     }
   } catch { /* fall through to the manual message */ }
-  done('Could not copy automatically — select the invite token below and copy it by hand.', true);
+  done('Could not copy automatically — select the invite code below and copy it by hand.', true);
 }
 
 async function loadRevokeMembers(token, connId) {
@@ -3805,7 +3805,7 @@ async function runRevoke(token, connId) {
     }
 
     if (!acc.sawTerminal) {
-      acc.errorMessage = 'The revocation stream ended without a result — treat this contributor’s data as NOT erased and re-run the revocation.';
+      acc.errorMessage = 'The revocation stream ended without a result — treat this member’s data as NOT erased and re-run the revocation.';
     }
   } catch (err) {
     acc.errorMessage = plainError(err);
@@ -4131,13 +4131,13 @@ function composeDoneMessage(action, payload, lastMessage) {
   if (r && typeof r === 'object') {
     if (typeof r.message === 'string' && r.message) return r.message;
     if (action === 'pull' && 'created' in r) {
-      return 'Pull complete: ' + r.created + ' new, ' + r.updated + ' updated' +
+      return 'Updates received: ' + r.created + ' new, ' + r.updated + ' updated' +
         ('unchanged' in r ? ', ' + r.unchanged + ' unchanged' : '') +
         (r.pruned > 0 ? ', ' + r.pruned + ' removed' : '') +
         (r.skipped > 0 ? ', ' + r.skipped + ' skipped' : '') + '.';
     }
     if (action === 'synthesize' && 'pages_written' in r) {
-      let m = 'Synthesis complete: ' + r.pages_written + ' page' + (r.pages_written === 1 ? '' : 's') + ' written' +
+      let m = 'Combined: ' + r.pages_written + ' page' + (r.pages_written === 1 ? '' : 's') + ' written' +
         ('processed_contributions' in r ? ' from ' + r.processed_contributions + ' contribution' + (r.processed_contributions === 1 ? '' : 's') : '');
       if (r.conflicts > 0) {
         m += ', ' + r.conflicts + ' conflict' + (r.conflicts === 1 ? '' : 's') + ' flagged';
@@ -4373,7 +4373,7 @@ async function onUnskip(token, connId) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.ok !== true) throw errorFromResponse(res, data, 'Could not re-queue skipped pages.');
-    card.message = data.unskipped + ' page' + (data.unskipped === 1 ? '' : 's') + ' re-queued — they will be retried on the next push.';
+    card.message = data.unskipped + ' page' + (data.unskipped === 1 ? '' : 's') + ' re-queued — they will be retried on the next send.';
     card.error = false;
   } catch (err) {
     card.message = plainError(err);
@@ -4427,7 +4427,7 @@ async function loadCohortDetails(token, connId) {
       mirrorDomain ? fetch('/api/domains/' + encodeURIComponent(mirrorDomain) + '/stats') : Promise.resolve(null),
     ]);
     const membersData = await membersRes.json().catch(() => ({}));
-    if (!membersRes.ok) throw errorFromResponse(membersRes, membersData, 'Could not load the contributor list.');
+    if (!membersRes.ok) throw errorFromResponse(membersRes, membersData, 'Could not load the member list.');
 
     let mirrorStats = 'not-pulled';
     if (statsRes) {
@@ -4826,7 +4826,7 @@ function teamBrainModel(conn) {
   const verdict = card.tokenCheck;
   if (verdict && (verdict.kind === 'rejected' || verdict.kind === 'unreachable')) {
     notices.push(notice({ tone: verdict.kind === 'rejected' ? 'error' : 'attention',
-      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored token.' : 'The token check could not run.',
+      title: verdict.kind === 'rejected' ? 'GitHub rejected the stored GitHub token.' : 'The GitHub token check could not run.',
       line: groupWords(verdict.message) }) + renderErrorDetail(verdict.detail, verdict.code));
   }
 
@@ -5065,7 +5065,7 @@ function teamDrawerContent(d) {
     if (d.rowKey === 'pull') {
       return TP.rowDrawer({ name, title: 'Get the group’s updates', back: 'tb-row-pull', paras: [
         'Get updates brings the shared wiki onto this computer as ' + (mirrorDomainFor(conn) || 'a read-only domain') + ', read-only. It costs nothing.',
-        'The Curator cannot know what the group has written since your last pull without asking GitHub, so it says when you last pulled — never “in step”.',
+        'The Curator cannot know what the group has written since your last Get updates without asking GitHub, so it says when you last updated — never “in step”.',
       ] });
     }
     if (d.rowKey === 'synth') {

@@ -365,7 +365,7 @@ export function nowPanel(m) {
       picks: m.picks || [],
       picksLabel: m.picksLabel || WHO_CAN_CONTINUE,
       foot: cont + '<span class="prj-sub">paste it into the agent harness you open next — the same prompt works in each</span>',
-    }).replace('Open the latest note: ', 'Open the latest handoff: '));
+    }).replace('Open the latest handoff: ', 'Open the latest handoff: '));
   } else if (m.noteWait) {
     out.push(skeletonBlock(skeletonHandoff({ picks: (m.picks || []).length || 2 }), m.noteWait));
   }
@@ -485,13 +485,13 @@ export function olderDrawerBody(m) {
 /** This work-stream's journal (the History drawer). */
 export function recordBody(m) {
   if (m.journal && Array.isArray(m.journal.rows) && m.journal.rows.length) {
-    return table({ id: 'prj-journal', caption: 'This handoff’s journal', columns: [
+    return table({ id: 'prj-journal', caption: 'This handoff’s Save history', columns: [
       { id: 'when', label: 'When' }, { id: 'harness', label: 'Agent harness' }, { id: 'model', label: 'Model', pro: true },
       { id: 'headline', label: 'Headline' }, { id: 'notes', label: 'Details' }],
     pro: !!m.pro,
     rows: m.journal.rows }) + (m.journal.moreHtml || '');
   }
-  return '<p class="prj-sub">' + esc(m.journalWords || 'No journal line was read for this handoff yet.') + '</p>';
+  return '<p class="prj-sub">' + esc(m.journalWords || 'No save was read for this handoff yet.') + '</p>';
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -583,7 +583,7 @@ export function agentsPanel(m) {
       out.push(stepsTable({ id: 'prj-steps', caption: 'Each agent harness on this ' + word + ', and the four things it needs',
         lead: { label: 'Agent harness' },
         // v4.12.1 (N-7): beside the grid, no Next session column — the grid says who resumes, per computer.
-        end: gridHtml ? false : { label: 'Resumes here' }, columns: m.table.columns, rows }));
+        end: gridHtml ? false : { label: 'Can continue here' }, columns: m.table.columns, rows }));
     }
   }
   // C-3: a harness not in use here reads "Set up later · ‹reason›" in its
@@ -736,7 +736,7 @@ export function instructionsDrawerBody(m) {
     out.push(drawerSection({ label: 'Update ' + m.old.name + ' · 3 steps', id: 'prj-update-steps', body:
       stepsRail({ label: 'Update ' + m.old.name, steps: [
         { label: COPY_INSTRUCTIONS, state: 'now' },
-        { label: 'Replace the old Curator part', state: 'todo', sub: 'keep your own lines' },
+        { label: 'Replace the old Curator section', state: 'todo', sub: 'keep your own lines' },
         { label: 'Save the change to the project', state: 'todo' },
       ] })
       + '<div class="prj-actions">' + button({ kind: 'primary', size: 'sm', label: COPY_INSTRUCTIONS, icon: 'copy', id: 'prj-dr-copy-instructions', attrs: { 'data-setup-act': 'copy-block' } }) + '</div>'
@@ -817,7 +817,7 @@ export function historyPanel(m) {
 // THE CONNECT FLOW — the "Connect an agent harness" drawer's body
 // ═══════════════════════════════════════════════════════════════════════════
 
-const KIND_TEXT = { ready: 'Resumes', 'needs-you': 'Needs you', off: 'Not connected', working: 'Checking…', unknown: 'Unknown', error: 'Failed' };
+const KIND_TEXT = { ready: 'Can continue', 'needs-you': 'Needs you', off: 'Not connected', working: 'Checking…', unknown: 'Unknown', error: 'Failed' };
 
 /**
  * m = { step: 'pick'|'computer'|'project', harnesses: [{id, label, meta, kind}],

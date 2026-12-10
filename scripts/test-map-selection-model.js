@@ -39,7 +39,7 @@ section('§1 T2 THE TRUTH LINE — the plan\'s own counts, in words');
   const big = { full: 31, part: 2, titleOnly: 87, notSent: 12 };
   ok(SM.truthLine(big) === '31 read in full · 2 in part · 87 by title only · +12 not sent', '★ 120 selected, not all fit: every part said, none folded away', SM.truthLine(big));
   ok(SM.truthLine({ full: 3, part: 0, titleOnly: 0, notSent: 0, missing: ['entities/gone.md'] }) === '3 read in full · 1 no longer in your wiki', 'a page that left the wiki is said (missing, as an array)');
-  ok(SM.truthLine(fits, { project: true }) === 'All 18 read in full · + your project’s notes', '★ §6 Q2: a pinned project is said ("+ your project\'s notes"), never dropped silently');
+  ok(SM.truthLine(fits, { project: true }) === 'All 18 read in full · + your project’s pages', '★ §6 Q2: a pinned project is said ("+ your project\'s notes"), never dropped silently');
   ok(SM.truthLine(fits, { outside: [{ label: 'Ocean Science', count: 4 }] }) === 'All 18 read in full · 4 in Ocean Science are not read', '★ CN-24.6: pages selected in another domain are said as not read');
   ok(SM.truthLine(null) === '' && SM.truthLine(undefined, { project: true }) === '', 'no plan: no line (the caller says "Checking what fits…")');
   // the line moves with the plan, exactly: every count from the plan, and only from it
@@ -50,16 +50,16 @@ section('§1 T2 THE TRUTH LINE — the plan\'s own counts, in words');
   // CN-24.10: the answer's head from its own record — the same words the plan said
   const rec = { count: 18, full: 18, part: 0, titleOnly: 0, notSent: 0 };
   ok(SM.selectedHeadline(rec, 8) === '18 selected · all 18 read in full · 8 quoted', '★ the map\'s head after the answer: "18 selected · all 18 read in full · 8 quoted"', SM.selectedHeadline(rec, 8));
-  ok(SM.selectedSourcesHead(rec, 8) === 'Sources · 8 quoted · 18 selected, all 18 read in full', 'Sources\' head: "Sources · 8 quoted · 18 selected, all 18 read in full"');
+  ok(SM.selectedSourcesHead(rec, 8) === 'Cited pages · 8 quoted · 18 selected, all 18 read in full', 'Sources\' head: "Cited pages · 8 quoted · 18 selected, all 18 read in full"');
   {
     // fix round C: the numbers add up — parse them back from the words
     const r2 = { count: 19, full: 19, part: 0, titleOnly: 0, notSent: 0, outside: [{ path: 'a.md', earlier: true }, { path: 'b.md', earlier: true }, { path: 'c.md' }] };
     const head = SM.selectedSourcesHead(r2, 5);
-    ok(head === 'Sources · 5 quoted (2 from the earlier answer, 1 outside your selection) · 19 selected, all 19 read in full', '★ Sources\' head says where the quoted pages outside the selection came from', head);
+    ok(head === 'Cited pages · 5 quoted (2 from the earlier answer, 1 outside your selection) · 19 selected, all 19 read in full', '★ Sources\' head says where the quoted pages outside the selection came from', head);
     const m = /(\d+) quoted \((?:(\d+) from the earlier answer)?(?:, )?(?:(\d+) outside your selection)?\)/.exec(head);
     const extras = m ? (Number(m[2] || 0) + Number(m[3] || 0)) : -1;
     ok(m && extras === r2.outside.length && Number(m[1]) - extras === 2 && Number(m[1]) <= 19 + extras, 'the head adds up: extras parsed back from the words equal the record\'s outside pages');
-    ok(SM.selectedSourcesHead(rec, 8) === 'Sources · 8 quoted · 18 selected, all 18 read in full', 'no outside pages: no parenthesis');
+    ok(SM.selectedSourcesHead(rec, 8) === 'Cited pages · 8 quoted · 18 selected, all 18 read in full', 'no outside pages: no parenthesis');
   }
   ok(SM.selectedHeadline({ count: 120, full: 31, part: 2, titleOnly: 87, notSent: 0 }, 6) === '120 selected · 31 read in full, 2 in part, 87 by title only · 6 quoted', 'a partial read is said in the head too');
   ok(SM.selectedHeadline(null, 3) === '' && SM.selectedSourcesHead({}, 3) === '', 'an answer with no record says nothing invented');
@@ -131,11 +131,11 @@ section('§4 T19 CN-24.11 — a source outside the selection says so, from the a
   const rec = { count: 3, outside: [{ path: 'entities/haloth.md', earlier: true }, { path: 'concepts/air.md', earlier: false }, { path: 7 }] };
   const words = { earlier: W.OUTSIDE_SELECTION_EARLIER, outside: W.OUTSIDE_SELECTION };
   const n = SM.outsideNotes(rec, words);
-  ok(n.get('entities/haloth.md') === 'from the earlier answer, not in your selection', '★ quoted by an earlier answer in this chat: "from the earlier answer, not in your selection"');
+  ok(n.get('entities/haloth.md') === 'from the earlier answer, not in your selection', '★ quoted by an earlier answer in this conversation: "from the earlier answer, not in your selection"');
   ok(n.get('concepts/air.md') === 'not in your selection', '★ otherwise: "not in your selection"');
   ok(n.size === 2, 'a malformed record entry is skipped, never invented');
   ok(SM.outsideNotes(null, words).size === 0 && SM.outsideNotes({ count: 2 }, words).size === 0, 'an unpinned answer: no note');
-  ok(SM.SEL_WORDS.composerLine === 'Reads only the pages you selected · may refer to earlier answers in this chat', '★ the composer\'s line under a selection says the earlier answers may be referred to');
+  ok(SM.SEL_WORDS.composerLine === 'Reads only the pages you selected · may refer to earlier answers in this conversation', '★ the composer\'s line under a selection says the earlier answers may be referred to');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -146,7 +146,7 @@ section('§5 THE INSTRUCTION (CN-24.7) — pre-filled and editable; alternatives
   ok(a.prefill === 'How does this part relate to my question?', '★ a chat with a question: "How does this part relate to my question?"');
   ok(a.alternatives.includes('What connects these?') && a.alternatives.includes('Summarise this part') && a.alternatives.includes('What is in these that the answer missed?'), 'three alternatives with an answer');
   const b = SM.suggestions({});
-  ok(b.prefill === 'What connects these pages?' && !b.alternatives.includes('What is in these that the answer missed?'), 'a new chat: "What connects these pages?"; no "missed" without an answer');
+  ok(b.prefill === 'What connects these pages?' && !b.alternatives.includes('What is in these that the answer missed?'), 'a new conversation: "What connects these pages?"; no "missed" without an answer');
   ok(SM.isSuggested('') && SM.isSuggested(' Summarise this part ') && !SM.isSuggested('my own words'), 'the chip replaces only its own words (or nothing), never what the person wrote');
 }
 

@@ -300,8 +300,8 @@ section('§5 — the ONE row/list/bulk builder (views/chat-list.js), executed');
   ok(nasty.includes('&lt;img'), 'the hostile title is rendered as escaped text');
 
   // THE CLIENT DOES NOT SECOND-GUESS THE SERVER'S FILTER.
-  const html = LIST.conversationListHtml(ctx({ conversations: [{ id: 'x', domain: 'demo', title: 'Ingest pipeline', createdAt: '2020-01-01T00:00:00.000Z', messageCount: 2, matchField: 'message' }], searchQuery: 'graphql' }));
-  ok(html.includes('Ingest pipeline'), 'a row the SERVER matched on a message body is rendered even though its title lacks the query');
+  const html = LIST.conversationListHtml(ctx({ conversations: [{ id: 'x', domain: 'demo', title: 'Add a source pipeline', createdAt: '2020-01-01T00:00:00.000Z', messageCount: 2, matchField: 'message' }], searchQuery: 'graphql' }));
+  ok(html.includes('Add a source pipeline'), 'a row the SERVER matched on a message body is rendered even though its title lacks the query');
   ok(!html.includes('No conversations match'), 'and it is not reported as no match');
   ok(LIST.conversationListHtml(ctx({ searchQuery: 'graphql' })).includes('No conversations match “graphql”'),
     'an empty filtered list says the query matched nothing, quoting it');
@@ -355,7 +355,7 @@ section('§6 — SOURCE GUARD: the row markup and list grouping exist exactly ON
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§7 — SOURCE GUARD: a domain pick starts a new chat there; boot restores');
+section('§7 — SOURCE GUARD: a domain pick starts a new conversation there; boot restores');
 
 {
   // v3.72.0 (M2): the composer's domain pill. A conversation lives in ONE
@@ -363,7 +363,7 @@ section('§7 — SOURCE GUARD: a domain pick starts a new chat there; boot resto
   // NEW chat there. The list spans every domain, so nothing in it resets.
   const switchSrc = extractFunction(chatViewCode, 'switchDomain');
   ok(/state\.activeConversationId = null/.test(switchSrc) && /state\.thread = \[\]/.test(switchSrc),
-    'switchDomain lands on an empty new chat');
+    'switchDomain lands on an empty new conversation');
   ok(/adoptActiveDomain\(slug/.test(switchSrc), 'and makes that domain active through the ONE domain-change path');
   // v3.81.2: the ONE reload left is when a list FILTERED to another domain
   // follows the pick (test-next-chat-scope-follow.js drives it); with "All
@@ -392,7 +392,7 @@ section('§8 — SOURCE GUARD: MESSAGES_PER_TURN agrees with what the server wri
   eq(S.MESSAGES_PER_TURN, pushes,
     'MESSAGES_PER_TURN equals the number the server actually writes (change one, this goes red)');
   ok(brainChatCode.includes('await writeConversation(domain, conversation);'),
-    'and those pushes are followed by the write that persists them');
+    'and those sends are followed by the write that persists them');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -419,7 +419,7 @@ section('§9 — SOURCE GUARD: timer hygiene and the debounced refetch');
   // The URL builder, executed: the list and the filter each reach the right route.
   const urlOf = new Function(extractConst(chatView, 'LIST_LIMIT') + '\n' +
     extractFunction(chatViewCode, 'conversationListUrl') + '\nreturn conversationListUrl;')();
-  eq(urlOf(null, ''), '/api/chat?limit=500', '★ all domains → GET /api/chat (every non-mirror domain, with its true total)');
+  eq(urlOf(null, ''), '/api/chat?limit=500', '★ all domains → GET /api/chat (every non-read-only copy, with its true total)');
   eq(urlOf(null, ' rag eval '), '/api/chat?limit=500&q=rag%20eval', '…with the search, trimmed and encoded');
   eq(urlOf('biz', ''), '/api/chat/biz', '★ one domain → GET /api/chat/:domain, the route that lists one domain in full');
   eq(urlOf('a/b', 'x&y'), '/api/chat/a%2Fb?q=x%26y', 'the slug and the query are encoded');
@@ -462,11 +462,11 @@ section('§11 — SOURCE GUARD: the zero-domain state states its case ONCE');
 
   // The surviving half, asserted as PRESENT. It says the same fact AND what
   // to do about it, next to the button that does it.
-  ok(/Chat needs at least one domain to talk to\. Create one in Domains\./.test(src),
+  ok(/Ask needs at least one domain to question\. Create one in Domains\./.test(src),
     'the centre empty card still states the fact — the half that also acts');
   ok(/id="chat-goto-domains"/.test(src),
     '…and still carries the control that resolves it');
-  ok(/Nothing to chat with yet/.test(src),
+  ok(/Nothing to ask yet/.test(src),
     '…under a title, so the empty state is not a bare button');
 
   // The sidebar is left with a header and a disabled New chat. That is not an
@@ -476,9 +476,9 @@ section('§11 — SOURCE GUARD: the zero-domain state states its case ONCE');
   ok(/const listBlock = state\.domains\.length\s*\?/.test(stripComments(ingest)),
     'CONTROL: ingest.js renders an EMPTY sidebar block in the same zero-domain state, so this is the house shape');
   ok(/newChatBtn\.disabled = true/.test(src),
-    'the New chat button is still disabled with no domains — the cut removed copy, not the guard');
-  ok(/title: 'Ask' \}\)/.test(src) && /' New question<\/button>'/.test(src),
-    'the sidebar is titled Ask and its button reads New question (owner, 2026-12-07)');
+    'the New conversation button is still disabled with no domains — the cut removed copy, not the guard');
+  ok(/title: 'Ask' \}\)/.test(src) && /' New conversation<\/button>'/.test(src),
+    'the sidebar is titled Ask and its button reads New conversation (owner, 2026-12-07)');
 }
 
 // ── Cleanup ─────────────────────────────────────────────────────────────

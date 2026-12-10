@@ -105,8 +105,8 @@ try {
     ok(errorDetailHtml('Error: composed.') === '<div class="tx-error-detail">' + DETAIL_PREFIX + 'raw text</div>', 'rememberErrorDetail drops a non-catalogue code');
     rememberErrorDetail('Only an internal code.', '', 'manifest-newer');
     ok(errorDetailHtml('Only an internal code.') === '', '…and with no detail, nothing is remembered for it');
-    const deliberate = plainError({ error: 'Pull first, then push.', code: 'sync-remote-ahead' });
-    ok(deliberate === 'Pull first, then push.' && errorDetailHtml(deliberate).includes('code: sync-remote-ahead'),
+    const deliberate = plainError({ error: 'Get updates first, then push.', code: 'sync-remote-ahead' });
+    ok(deliberate === 'Get updates first, then push.' && errorDetailHtml(deliberate).includes('code: sync-remote-ahead'),
       'a deliberate sentence passes unchanged and its catalogue code is shown', errorDetailHtml(deliberate));
   }
 
@@ -146,11 +146,11 @@ try {
     const admin = UE.toUserError(e401, { area: 'sharedbrain', surface: 'admin' });
     // v3.99.2 (Replace token): both wordings now name Replace token on the card;
     // re-joining was never possible (connectionClash refuses a second membership).
-    ok(member && /Replace token/.test(member.error) && !/re-join|Set up another/.test(member.error), 'the default (member) wording names Replace token, never re-join', member && member.error);
+    ok(member && /Replace GitHub token/.test(member.error) && !/re-join|Set up another/.test(member.error), 'the default (member) wording names Replace token, never re-join', member && member.error);
     ok(admin && admin.code === 'github-token-rejected' && admin.code === member.code, 'admin: the code is unchanged', admin && admin.code);
-    ok(admin && !/re-join|your invite|Set up another/.test(admin.error) && /Replace token/.test(admin.error) && /new token on GitHub/.test(admin.error)
-      && /admin token stays/.test(admin.error) && admin.error !== member.error,
-      'admin: the admin\'s own words (a new token that can write, Replace token, the admin token untouched), never re-join or the refused setup', admin && admin.error);
+    ok(admin && !/re-join|your invite|Set up another/.test(admin.error) && /Replace GitHub token/.test(admin.error) && /new GitHub token on GitHub/.test(admin.error)
+      && /admin code stays/.test(admin.error) && admin.error !== member.error,
+      'admin: the admin\'s own words (a new token that can write, Replace token, the admin code untouched), never re-join or the refused setup', admin && admin.error);
     ok(admin && admin.detail === member.detail && !admin.detail.includes('github_pat_'), 'admin: the same sanitised detail');
     const byText = UE.toUserError(e401.message, { area: 'sharedbrain', surface: 'admin' });
     ok(byText && byText.error === admin.error, 'admin: the same sentence from the text alone (a route\'s err.message)');
@@ -213,17 +213,17 @@ try {
     const asAdmin = await realFetch(`${BASE}/api/sharedbrain/${id}/members?surface=admin`);
     const a = await asAdmin.json();
     ok(asAdmin.status === 502 || asAdmin.status === 500, 'members (admin): the failure status is unchanged', asAdmin.status);
-    ok(a.code === 'github-token-rejected' && /admin token stays/.test(a.error) && !/re-join/.test(a.error), 'members?surface=admin: the admin\'s words, the same code', a);
+    ok(a.code === 'github-token-rejected' && /admin code stays/.test(a.error) && !/re-join/.test(a.error), 'members?surface=admin: the admin\'s words, the same code', a);
     ok(typeof a.detail === 'string' && !a.detail.includes('github_pat_') && !HOME_RE.test(a.detail), 'members (admin): detail carries no token or path', a.detail);
     const asMember = await (await realFetch(`${BASE}/api/sharedbrain/${id}/members`)).json();
-    ok(asMember.code === 'github-token-rejected' && /Replace token/.test(asMember.error) && !/admin token stays/.test(asMember.error), 'members without ?surface: the default wording (token check, others)', asMember);
+    ok(asMember.code === 'github-token-rejected' && /Replace GitHub token/.test(asMember.error) && !/admin code stays/.test(asMember.error), 'members without ?surface: the default wording (token check, others)', asMember);
     const bogus = await (await realFetch(`${BASE}/api/sharedbrain/${id}/members?surface=__proto__`)).json();
     ok(bogus.error === asMember.error, 'an unknown ?surface value selects nothing (allow-list)', bogus);
 
     const fr = sbRoutes.__testing.errorFrame(e401, 'admin');
-    ok(fr.type === 'error' && fr.code === 'github-token-rejected' && /admin token stays/.test(fr.message), 'the revoke catch frame (surface admin): admin words', fr);
+    ok(fr.type === 'error' && fr.code === 'github-token-rejected' && /admin code stays/.test(fr.message), 'the revoke catch frame (surface admin): admin words', fr);
     const frDefault = sbRoutes.__testing.errorFrame(e401);
-    ok(/Replace token/.test(frDefault.message) && !/admin token stays/.test(frDefault.message), 'push/pull/synthesize frames: the default (member) wording');
+    ok(/Replace GitHub token/.test(frDefault.message) && !/admin code stays/.test(frDefault.message), 'push/pull/synthesize frames: the default (member) wording');
     const revokeSrc = readFileSync(path.join(ROOT, 'src/routes/sharedbrain.js'), 'utf8');
     const revokeBlock = revokeSrc.slice(revokeSrc.indexOf("router.post('/:id/revoke'"), revokeSrc.indexOf('// ── Invite-token utilities'));
     ok(/errorFrame\(err, 'admin'\)/.test(revokeBlock), 'cross-check: the revoke route\'s catch passes the admin surface');
@@ -324,7 +324,7 @@ try {
     new Function('validation', lift(wizard, 'appendSupportLine') + '\n' + setValidationSrc + '\nreturn setValidation;')(val2)(v2.kind, v2.message, v2.support);
     ok(val2.children.length === 0, '…and nothing is appended for it');
     ok(/setValidation\(verdict\.kind, verdict\.message, verdict\.support\)/.test(step3) &&
-      /setValidation\('error', 'Could not check your token\. ' \+ u\.error, supportLineText\(u\.detail, u\.code\)\)/.test(step3),
+      /setValidation\('error', 'Could not check your GitHub token\. ' \+ u\.error, supportLineText\(u\.detail, u\.code\)\)/.test(step3),
       'cross-check: both failure paths in bindStep3 pass the support line');
 
     const settings = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');

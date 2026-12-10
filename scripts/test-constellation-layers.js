@@ -201,7 +201,7 @@ console.log('§11 Amendment 7: the state words (ONE source)');
 console.log('§12 Amendment 7: the legend\'s quoted entry, the domain label');
 {
   const q = W.legend({ view: 'answer', quoted: 1 }).find((e) => e.key === 'quoted');
-  ok(/always shown/.test(q.text) && /always shown/.test(q.short) && /same numbers as Sources/.test(q.text), '★ the quoted entry says "always shown" in full AND in its narrow-stage short form (the short "quoted" must be red)', q);
+  ok(/always shown/.test(q.text) && /always shown/.test(q.short) && /same numbers as Cited pages/.test(q.text), '★ the quoted entry says "always shown" in full AND in its narrow-stage short form (the short "quoted" must be red)', q);
   ok(W.domainCounts({ pages: 240, bright: { count: 61, kind: 'concept' } }) === '61 concepts of 240 pages', 'm4: "61 concepts of 240 pages"');
   ok(W.domainCounts({ pages: 240, bright: { count: 1, kind: 'entity' } }) === '1 entity of 240 pages' && W.domainCounts({ pages: 240, bright: { count: 0 } }) === 'none of 240 pages in full colour' && W.domainCounts({ pages: 240, bright: { count: 179 } }) === '179 of 240 pages in full colour', 'one type, a mix, none bright');
   ok(W.domainCounts({ pages: 240, bright: { count: 61, kind: 'concept' }, recent: 'week', added: 6 }) === '61 concepts of 240 pages · ✓ 6 added this week' && W.domainCounts({ pages: 900, recent: 'week', added: 6 }) === '900 pages · ✓ 6 added this week', 'the filter and Added recently together; no filter: as before');

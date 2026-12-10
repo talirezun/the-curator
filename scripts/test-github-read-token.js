@@ -85,7 +85,7 @@ ok(!REAL_CONFIGS.includes(CONFIG_FILE), 'and it is not the real one');
 // ═══════════════════════════════════════════════════════════════════════════
 section('§2  One key name, typed twice, pinned equal');
 eq(config.__GITHUB_READ_TOKEN_FIELD, ghc.GITHUB_READ_TOKEN_KEY,
-  'config.js writes the key github-read-client.js reads — a drift here would save a token nothing uses');
+  'config.js writes the key github-read-client.js reads — a drift here would save a GitHub token nothing uses');
 
 // ═══════════════════════════════════════════════════════════════════════════
 section('§3  The writer — shape, 0600, status never carries the value');
@@ -102,7 +102,7 @@ section('§3  The writer — shape, 0600, status never carries the value');
   eq(onDisk.githubReadToken, FINE, 'stored TRIMMED under githubReadToken');
   const read = ghc.readGitHubReadToken('config');
   ok(read.ok === true && read.token === FINE && read.source === 'config',
-    'EXECUTED: the real reader (readGitHubReadToken) finds exactly the saved token');
+    'EXECUTED: the real reader (readGitHubReadToken) finds exactly the saved GitHub token');
 
   eq(config.setGithubReadToken(CLASSICTOK), { present: true, last4: 'ef56', kind: 'classic' }, 'a classic token saves too, as kind "classic"');
   eq(config.githubTokenKind(FINE), 'fine-grained', 'githubTokenKind: fine-grained by prefix');
@@ -110,7 +110,7 @@ section('§3  The writer — shape, 0600, status never carries the value');
   const BAD = [
     ['', 'empty'],
     [PAT + 'short', 'too short'],
-    ['gh' + 'o_' + 'A'.repeat(36), 'an OAuth token (gho_)'],
+    ['gh' + 'o_' + 'A'.repeat(36), 'an OAuth GitHub token (gho_)'],
     [PAT + 'abc def' + 'x'.repeat(30), 'a space inside'],
     ['••••••••ab12', 'the masked display value'],
     [PAT + 'x'.repeat(30) + '…', 'an ellipsis'],
@@ -155,7 +155,7 @@ section('§3  The writer — shape, 0600, status never carries the value');
   const m0 = statSync(CONFIG_FILE).mtimeMs;
   config.clearGithubReadToken();
   ok(Buffer.compare(settled, readFileSync(CONFIG_FILE)) === 0 && statSync(CONFIG_FILE).mtimeMs === m0,
-    'clearing when no token is saved does not rewrite the file');
+    'clearing when no GitHub token is saved does not rewrite the file');
   rmSync(CONFIG_FILE, { force: true });
   config.clearGithubReadToken();
   ok(!existsSync(CONFIG_FILE), 'clearing on a fresh install creates no config file');
@@ -221,17 +221,17 @@ try {
 
     for (const [body, label] of [
       [{ token: PAT + 'nope' }, 'too short'],
-      [{ token: 'gh' + 'o_' + 'A'.repeat(36) }, 'an OAuth token'],
+      [{ token: 'gh' + 'o_' + 'A'.repeat(36) }, 'an OAuth GitHub token'],
       [{ token: '••••ab12' }, 'the masked value'],
       [{ token: 42 }, 'a number'],
-      [{}, 'no token field'],
+      [{}, 'no GitHub token field'],
     ]) {
       const b = await call('PUT', '', body);
       ok(b.status === 400 && b.json && b.json.code === 'invalid_token' && b.json.ok === false, `PUT refuses ${label} → 400 invalid_token`);
       if (typeof body.token === 'string') ok(noValue(b.text, body.token), `…and does not echo it (${label})`);
     }
     r = await call('GET');
-    eq(r.json.last4, 'ab12', 'a refused PUT left the saved token in place');
+    eq(r.json.last4, 'ab12', 'a refused PUT left the saved GitHub token in place');
 
     // A write in flight: PUT and DELETE are refused through conflictResponse.
     const release = registerWrite('alpha', 'ingest');
@@ -255,15 +255,15 @@ try {
   }
 
   // ═════════════════════════════════════════════════════════════════════════
-  section('§5  POST …/test — one read with the STORED token, fake GitHub');
+  section('§5  POST …/test — one read with the STORED GitHub token, fake GitHub');
   {
     const SHA = 'a'.repeat(39) + 'b';
     ghCalls.length = 0;
     ghHandler = () => jsonResponse(200, { sha: SHA });
     let r = await call('POST', '/test', { remote: 'octo/docs', ref: 'main' });
-    eq([r.status, r.json && r.json.code], [400, 'no_token'], 'no token stored → 400 no_token');
+    eq([r.status, r.json && r.json.code], [400, 'no_token'], 'no GitHub token stored → 400 no_token');
     eq(ghCalls.length, 0, '…and GitHub is not called');
-    ok(/Settings/.test(r.json.message) && /\.curator-config\.json/.test(r.json.message), '…and the message names where the token belongs');
+    ok(/Settings/.test(r.json.message) && /\.curator-config\.json/.test(r.json.message), '…and the message names where the GitHub token belongs');
 
     await call('PUT', '', { token: FINE });
 
@@ -280,7 +280,7 @@ try {
     eq([r.status, r.json], [200, { ok: true, repo: 'octo/docs', ref: 'main', sha: SHA, requests: 1 }], 'success with a named ref');
     eq(ghCalls.length, 1, 'ONE request to GitHub');
     eq(ghCalls[0].method, 'GET', 'and it is a GET');
-    eq(ghCalls[0].auth, 'Bearer ' + FINE, 'it used the STORED token — a token in the request body is not read');
+    eq(ghCalls[0].auth, 'Bearer ' + FINE, 'it used the STORED GitHub token — a GitHub token in the request body is not read');
     ok(noValue(r.text, FINE), 'the response carries no part of the value');
 
     // Success with no ref: the default branch is resolved, then read.
@@ -298,7 +298,7 @@ try {
     ghHandler = () => jsonResponse(401, { message: 'Bad credentials for ' + FINE });
     r = await call('POST', '/test', { remote: 'octo/docs', ref: 'main' });
     ok(r.status === 200 && r.json.ok === false && r.json.code === 'unauthorised', '401 → ok:false, code unauthorised');
-    ok(/\.curator-config\.json/.test(r.json.message), '…the message names the token’s SOURCE');
+    ok(/\.curator-config\.json/.test(r.json.message), '…the message names the GitHub token’s SOURCE');
     ok(noValue(r.text, FINE), '…and never its value, even when the upstream echoed it');
     eq(ghCalls.length, 1, '…a 4xx is not retried');
 
@@ -368,7 +368,7 @@ section('§7  settings.js onEnter — lands on the requested section, once');
     else if (setSrc[i] === '}') { depth--; if (depth === 0) { i++; break; } }
   }
   const onEnterBody = setSrc.slice(from, i);
-  const SECTIONS = [['general', 'General'], ['providers', 'Providers'], ['storage', 'Knowledge base'], ['mcp', 'MCP'], ['health', 'Health']];
+  const SECTIONS = [['general', 'General'], ['providers', 'Providers'], ['storage', 'Knowledge folder'], ['mcp', 'MCP'], ['health', 'Health']];
   function drive(pending) {
     const rec = { renders: [], loads: [] };
     let slot = pending;
@@ -406,7 +406,7 @@ section('§7  settings.js onEnter — lands on the requested section, once');
     return { rec, state: v.state, left: slot };
   }
   let d = drive('storage');
-  eq(d.rec.renders[0], 'storage', 'EXECUTED: a pending "storage" request → the FIRST paint is Knowledge base');
+  eq(d.rec.renders[0], 'storage', 'EXECUTED: a pending "storage" request → the FIRST paint is Knowledge folder');
   ok(d.rec.loads.includes('storage'), '…and its data is loaded directly, not left to the idle prefetch');
   eq(d.left, null, '…and the request was consumed');
   d = drive(null);
@@ -415,7 +415,7 @@ section('§7  settings.js onEnter — lands on the requested section, once');
   eq(d.rec.renders[0], 'general', 'an id Settings does not know → the default section (fails safe)');
 }
 
-section('§8  The Knowledge base block — rendered for real');
+section('§8  The Knowledge folder block — rendered for real');
 {
   const { renderMonitor } = await import('../src/public/next/shared/monitor.js');
   const escapeHtml = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -438,8 +438,8 @@ section('§8  The Knowledge base block — rendered for real');
 
   let st = base();
   let h = render(st);
-  ok(/No token saved/.test(h), 'without a token: "No token saved"');
-  ok(/id="gh-token-edit"[^>]*>Add token</.test(h), '…the one action is "Add token"');
+  ok(/No GitHub token saved/.test(h), 'without a GitHub token: "No GitHub token saved"');
+  ok(/id="gh-token-edit"[^>]*>Add GitHub token</.test(h), '…the one action is "Add token"');
   ok(!/gh-token-disconnect/.test(h) && !/gh-token-test"/.test(h), '…no Disconnect and no Test (nothing to act on)');
   ok(/settings-block-storage-github-token/.test(h) && /GitHub read-only token/.test(h), 'the block is a settingsBlock titled "GitHub read-only token"');
   // v3.71.1: the ⓘ is the `settings.github-token` explainer — byte-equal,
@@ -453,21 +453,21 @@ section('§8  The Knowledge base block — rendered for real');
   const steps = ((xh.match(/<ol class="xp-steps">([\s\S]*?)<\/ol>/) || [])[1] || '').match(/<li>/g) || [];
   eq(steps.length, 4, 'the ⓘ carries the four creation steps');
   ok(/Fine-grained tokens/.test(h) && /Contents: Read-only/.test(h) && /Only select repositories/.test(h) && /expiry/.test(h),
-    '…each step is there (token type, repository access, the one permission, expiry)');
+    '…each step is there (GitHub token type, repository access, the one permission, expiry)');
   {
     const ug = readFileSync(path.join(ROOT, 'docs/user-guide.md'), 'utf8');
     const at = ug.indexOf('\n#### GitHub read-only token\n');
     const sec = at >= 0 ? ug.slice(at, ug.indexOf('\n#', at + 5)) : '';
     ok(/\*\*Resource owner\*\*/.test(sec) && /classic token/.test(sec) && /`repo` scope/.test(sec)
-       && /Personal Sync's own token/.test(sec),
+       && /(Personal Sync|Backup)'s own (GitHub )?token/.test(sec),
       '…and the guide section it links to keeps the resource-owner step and the why-not-classic reasoning');
   }
   ok(/class="tx-vh-panel"[^>]*hidden/.test(h), 'the steps are behind the ⓘ (a hidden panel), not inline');
 
   st = base(); st.ghToken = { present: true, last4: 'ab12', kind: 'fine-grained' };
   h = render(st);
-  ok(h.includes('Saved · ends in …ab12 · fine-grained'), 'with a token: "Saved · ends in …ab12 · fine-grained"');
-  ok(/id="gh-token-disconnect"/.test(h) && />Replace token</.test(h), '…Disconnect and "Replace token"');
+  ok(h.includes('Saved · ends in …ab12 · fine-grained'), 'with a GitHub token: "Saved · ends in …ab12 · fine-grained"');
+  ok(/id="gh-token-disconnect"/.test(h) && />Replace GitHub token</.test(h), '…Disconnect and "Replace token"');
   ok(/id="gh-token-repo"/.test(h) && /id="gh-token-test"/.test(h), '…and a Test with a repository field');
   // The Test is the CARD'S SECOND ROW, not a bare field under it (the
   // orchestrator's screen review): measured on the rendered markup by taking
@@ -487,7 +487,7 @@ section('§8  The Knowledge base block — rendered for real');
   ok(/class="provider-row gh-token-test-row"/.test(card) && /id="gh-token-repo"/.test(card) && /id="gh-token-test"/.test(card),
     'the Test row sits INSIDE the card, as a provider-row');
   ok(/<span class="provider-name">Test<\/span>/.test(card) && /One read of a repository/.test(card), '…labelled on the first row\u2019s anatomy');
-  ok(/class="btn btn-secondary btn-xs" id="gh-token-test"/.test(card), '…with a real secondary button, the Replace token rung');
+  ok(/class="btn btn-secondary btn-xs" id="gh-token-test"/.test(card), '…with a real secondary button, the Replace GitHub token rung');
   ok(!/id="gh-token-repo"/.test(h.slice(h.indexOf(card) + card.length)), 'nothing of the Test renders below the card');
   ok(!/data-gh-token-caution/.test(h), 'a fine-grained token carries no caution');
 
@@ -506,13 +506,13 @@ section('§8  The Knowledge base block — rendered for real');
   st = base(); st.ghToken = { present: true, last4: 'ab12', kind: 'fine-grained' };
   st.ghTokenTest = { ok: true, repo: 'octo/docs', ref: 'main', sha: 'abcdef1234' + '0'.repeat(30) };
   h = render(st);
-  ok(/cur-mon/.test(h) && /Token reads this repository/.test(h) && /octo\/docs/.test(h) && /abcdef1/.test(h),
+  ok(/cur-mon/.test(h) && /GitHub token reads this repository/.test(h) && /octo\/docs/.test(h) && /abcdef1/.test(h),
     'a passing test renders as a MONITOR: head, repository, ref, short commit');
   card = cardOf(h);
-  ok(/cur-mon/.test(card) && /Token reads this repository/.test(card), '…and the monitor sits INSIDE the card');
-  st.ghTokenTest = { ok: false, code: 'unauthorised', repo: 'octo/docs', message: 'GitHub refused the token from .curator-config.json with 401.' };
+  ok(/cur-mon/.test(card) && /GitHub token reads this repository/.test(card), '…and the monitor sits INSIDE the card');
+  st.ghTokenTest = { ok: false, code: 'unauthorised', repo: 'octo/docs', message: 'GitHub refused the GitHub token from .curator-config.json with 401.' };
   h = render(st);
-  ok(/Test failed/.test(h) && /GitHub refused the token from \.curator-config\.json/.test(h), 'a failing test: the route’s message, verbatim, as the monitor’s loud line');
+  ok(/Test failed/.test(h) && /GitHub refused the GitHub token from \.curator-config\.json/.test(h), 'a failing test: the route’s message, verbatim, as the monitor’s loud line');
 
   st = base(); st.ghToken = null; st.ghTokenLoadError = 'Could not read whether a GitHub token is saved.';
   h = render(st);

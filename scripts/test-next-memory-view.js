@@ -6459,7 +6459,7 @@ try { blockStart();
     c.slug === 'state/lumina/main/boxa/current.md', c.slug);
   ok('...and the machine and work-stream are chips as well, so they are readable '
     + 'rather than parsed out of a path',
-    c.tags.includes('handoff: main') && c.tags.includes('machine: boxa'),
+    c.tags.includes('handoff: main') && c.tags.includes('computer: boxa'),
     JSON.stringify(c.tags));
   ok('THE TITLE is the agent\'s own headline, promoted out of the preamble',
     c.title === 'Headline', c.title);
@@ -9290,7 +9290,7 @@ try { blockStart();
   const rKept = F.foundationReaderContent({ ...doc, source: { kind: 'curator' }, freshness: 'n/a',
     ownership: 'mixed' }, 'lumina', null);
   ok('a kept document in a MIXED project reads as kept, never mirrored',
-    /Edit this in the Documents table/.test(rKept.readonlyNote) && !/mirrored/.test(rKept.tags.join('|')),
+    /Edit this in the Foundations table/.test(rKept.readonlyNote) && !/mirrored/.test(rKept.tags.join('|')),
     rKept.readonlyNote + ' | ' + rKept.tags.join('|'));
 } catch (e) { blockCrashed(e); }
 
@@ -9962,7 +9962,7 @@ try { blockStart();
       await refusal(400, { reason: 'unknown_domain', error: P, domains: ['ghost'] })));
   ok('an invalid name says so', /not a usable domain name/.test(
     await refusal(400, { reason: 'invalid_domain', error: P })));
-  ok('a Shared Brain MIRROR says why it cannot be changed here', /read-only Shared Brain mirror/.test(
+  ok('a Shared Brain MIRROR says why it cannot be changed here', /read-only copy of a Shared Brain/.test(
     await refusal(403, { reason: 'readonly', error: P })));
   ok('a vanished project says so', /no longer exists/.test(
     await refusal(404, { reason: 'project_not_found', error: P })));
@@ -10912,8 +10912,8 @@ try { blockStart();
   const sessionWarn = F.foundationsBudgetWarning(overSession);
   ok('once something IS flagged the warning is about the READ-FIRST set and the '
     + '120 KB an agent receives — the stored total is not the figure anyone can act on',
-  /flagged “read first”/.test(sessionWarn) && /120 KB reading budget/.test(sessionWarn), sessionWarn);
-  ok('...naming how many documents are in that set', /^The 2 documents/.test(sessionWarn), sessionWarn);
+  /marked “Always read”/.test(sessionWarn) && /120 KB reading budget/.test(sessionWarn), sessionWarn);
+  ok('...naming how many documents are in that set', /^The 2 foundations/.test(sessionWarn), sessionWarn);
   ok('...and the true consequence: handed over in reading order up to the budget, the rest listed and fetched by name',
     /Agents are handed them in reading order up to 120 KB when an agent harness starts; the rest stay listed and are fetched by name when needed\.$/
       .test(sessionWarn) && !/dropped/i.test(sessionWarn), sessionWarn);

@@ -427,7 +427,7 @@ section('2. buildSteps() — the ORDER is the design (R7), and it is pinned');
   ok(JSON.stringify(oneArg.map((x) => [x.id, x.action, x.done]))
     === JSON.stringify([['api-key', 'Open Settings', false], ['domain', 'Open Domains', true], ['ingest', 'Open Domains', false]]),
     'and the knowledge set is exactly key/domain/ingest with its own actions and its own done-ness');
-  eq(STEP_COPY.ingest.title, 'Ingest your first source',
+  eq(STEP_COPY.ingest.title, 'Add your first source',
     'the ingest step still SAYS ingest — the job did not change, only where it is done');
   ok(oneArg.every((x) => x.optional === false), 'no knowledge step is marked optional — all three are needed for that path');
   ok(JSON.stringify(buildSteps(null, 'nonsense')) === JSON.stringify(buildSteps(null)),
@@ -456,7 +456,7 @@ section('2b. The AGENT step set — four steps, the key LAST and optional');
   ok(a[3].optional === true, '…and it is the one step marked optional');
   ok(a.filter((x) => x.optional === true).length === 1,
     'exactly ONE of the four carries the flag — a mark on all of them would carry nothing (v3.16.1)');
-  ok(/needed for ingest and chat/i.test(a[3].body),
+  ok(/adding a source and Ask/i.test(a[3].body),
     'its body names WHAT the key is for rather than claiming nothing works without it');
   ok(!/nothing else works|nothing works/i.test(a[3].body),
     'THE FALSE CLAIM, GUARDED: the agent path never says nothing works without a model');
@@ -590,7 +590,7 @@ section('5. Every step POINTS. Nothing here writes anything.');
   // that lies, and the pure-lookup shape exists precisely so this suite can
   // assert the mapping without standing up a shell.
   eq(targetViewFor('ingest'), 'domains',
-    'step 3 points at Domains, which hosts ADD SOURCES — the Ingest VIEW still exists (app.js HOSTED_VIEWS) and is simply not where a checklist sends anyone');
+    'step 3 points at Domains, which hosts ADD SOURCES — the Add a source VIEW still exists (app.js HOSTED_VIEWS) and is simply not where a checklist sends anyone');
   {
     const appSrc = readFileSync(path.join(ROOT, 'src/public/next/app.js'), 'utf8');
     ok(/const HOSTED_VIEWS = \[[^\]]*'ingest'/.test(appSrc),
@@ -801,7 +801,7 @@ section('5. Every step POINTS. Nothing here writes anything.');
     ok(deferred.log.includes('navigate:domains'),
       'step 3 navigates to DOMAINS — ADD SOURCES is a section of the domain page now');
     ok(!deferred.log.includes('navigate:ingest'),
-      '…and NOT to the full-page Ingest view, which is still registered but is no longer where the feature lives');
+      '…and NOT to the full-page Add a source view, which is still registered but is no longer where the feature lives');
     ok(deferred.log.includes('requestDomainFold:add-sources'),
       '…and asks the Domains view to open the ADD SOURCES fold');
     // BOTH INDICES ARE ASSERTED PRESENT before they are compared. Found by
@@ -969,7 +969,7 @@ section('7. It is a REGION, not a dialog (D-E) — no modality, no trap');
   ok(!/Escape/.test(obCode), 'Escape is left to the shell (app.js closes the reader with it)');
 
   // A real <button> with an accessible name for dismissal.
-  ok(/<button type="button" class="obp-dismiss"[\s\S]{0,120}aria-label="Dismiss the setup guide"/.test(obCode),
+  ok(/<button type="button" class="obp-dismiss"[\s\S]{0,120}aria-label="Dismiss Setup"/.test(obCode),
     'dismiss is a real <button> with an accessible name');
   ok(/aria-live="polite"/.test(obCode), 'the updating progress line is aria-live="polite"');
   ok(!/aria-live="assertive"/.test(obCode), 'and never assertive — guidance must not interrupt');
@@ -1029,10 +1029,10 @@ section('8. The Settings re-open seam (D-C) and the ownership asymmetry');
 {
   ok(/import \{ openOnboardingPanel \} from '\.\/onboarding\.js';/.test(settingsCode),
     'settings.js imports openOnboardingPanel');
-  ok(/id="btn-show-setup-guide"/.test(settingsCode), 'the General section renders a Show setup guide button');
+  ok(/id="btn-show-setup-guide"/.test(settingsCode), 'the General section renders a Show Setup button');
   // v4.6.0: General's row and the header's Show setup guide (every tab) are
   // wired in one place, the ONE openOnboardingPanel() call site below.
-  ok(/querySelectorAll\('#btn-show-setup-guide, #stg-guide-btn'\)/.test(settingsCode), 'and wires it (with the header\'s Show setup guide)');
+  ok(/querySelectorAll\('#btn-show-setup-guide, #stg-guide-btn'\)/.test(settingsCode), 'and wires it (with the header\'s Show Setup)');
   ok(/openOnboardingPanel\(\)\)/.test(settingsCode), 'the click calls openOnboardingPanel()');
 
   // Exactly ONE re-open control across the whole /next tree — R7 asks for a
@@ -1715,7 +1715,7 @@ section('14. THE TWO DOORS (v3.61.0) — derived, not stored, and still not a mo
   eq(DOORS.length, 2, 'exactly two doors');
   ok(JSON.stringify(DOORS.map((d) => d.id)) === JSON.stringify(['knowledge', 'agent']),
     'knowledge first, then agent');
-  ok(/your brain/i.test(DOORS[0].title) && /agents/i.test(DOORS[1].title),
+  ok(/your wiki/i.test(DOORS[0].title) && /agents/i.test(DOORS[1].title),
     'their titles name the two things a person comes here to build');
   for (const d of DOORS) {
     ok(wordCount(d.body) <= 13,

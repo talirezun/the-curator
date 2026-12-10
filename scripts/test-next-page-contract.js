@@ -134,7 +134,7 @@ function compliantPage(over) {
       K.renderFoldItem({ main: '~/Library/x.json', meta: 'has The Curator’s line', actionHtml: '<button class="btn btn-danger btn-xs">Remove</button>' }) })) +
     (o.cardTail || ''));
   const card2 = K.renderCard(mon + renderDescription('The card\'s last line.'));
-  return renderViewHeader({ eyebrow: 'configuration', title: 'MCP bridge' }) +
+  return renderViewHeader({ eyebrow: 'configuration', title: 'MCP server' }) +
     renderOverview({ id: 'mcp-ov', eyebrow: 'OVERVIEW', cards: [{ label: 'CONNECTED', value: '3' }] }) +
     head(1, 'Agent apps', 'checked just now') + card1 +
     (o.between || '') +
@@ -182,8 +182,8 @@ function compliantPage(over) {
     'NEGATIVE CONTROL — the exact setup text in a <pre> is data, not a mechanism word');
   ok(checkPageContract(base, MCP_CONTRACT).every((x) => !/ALL-CAPS/.test(x)) && /CONNECTED/.test(base),
     'NEGATIVE CONTROL — the overview\'s own figure labels are uppercase and pass');
-  ok(checkPageContract(base, MCP_CONTRACT).every((x) => !/"bridge"/.test(x)) && /MCP bridge/.test(base),
-    'NEGATIVE CONTROL — "MCP bridge" in the page title passes');
+  ok(checkPageContract(base, MCP_CONTRACT).every((x) => !/"bridge"/.test(x)) && /MCP server/.test(base),
+    'NEGATIVE CONTROL — "MCP server" in the page title passes');
   // NEGATIVE controls: the exemptions are exemptions, not holes.
   ok(checkPageContract(base, MCP_CONTRACT).every((x) => !x.includes('tx-vh-info')),
     'the ⓘ mark in a head is not "a button outside every card"');
@@ -246,7 +246,7 @@ function renderDomainHealth(stateOver) {
     fmtInt: (n) => String(n), inFlightWriteSlugs: new Set(),
     fmtSize, fmtCount,   // kit v1: fmtKB/fmtInt write through shared/format.js
     renderBanner: () => '', gatedLoader: () => '', loadGate: null,
-    renderMirrorNote: () => renderStatus({ title: 'This domain is a read-only Shared Brain mirror', detail: 'Fixes here would be overwritten on the next Pull — fix issues in your personal contributing domain, then push from Sync.' }),
+    renderMirrorNote: () => renderStatus({ title: 'This domain is a read-only copy of a Shared Brain', detail: 'Fixes here would be overwritten on the next Get updates — fix issues in your personal contributing domain, then send from Team’s brain.' }),
     activeSemanticScan: () => (stateOver && stateOver.semanticScan) || null,
     compareAll: { reading: () => null, actions: (slug, next) => next, line: () => '', running: () => false, onClick: () => false, afterPaint() {}, sync() {}, noteQuote() {}, acknowledge() {}, forgetQuote() {} },
     renderMonitor, freshnessTier, formatAge, renderStatus, renderDescription, explainerMark, formatUsdHonest, formatUsdTypical, kitButton,
@@ -384,8 +384,8 @@ const PRESS_ARMS = [
   // Health drawer now (B-8); test-your-brain-health.js §6 renders the drawer's rows.
   ['a walk left with pages no pair names', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: { ...SCAN, pairs: SCAN.pairs.map((p) => ({ ...p, status: 'merged' })), walkWaiting: 2 } }), ['Two pages may be the same', 'Review…']],
   ['pairs waiting, with the spelling row', DOMAIN_HEALTH_CONTRACT, lane({ semanticScan: SCAN }), ['Two pages may be the same', 'Review…', 'Spelling variants', '500 of 2,108 pairs compared', 'could not be compared']],
-  ['no key', DOMAIN_HEALTH_CONTRACT, lane({ aiAvailable: false, aiRunsOn: { job: 'wiki-health', needsKey: true } }), ['Needs an AI provider key', 'disabled aria-disabled="true"']],
-  ['a read-only mirror', DOMAIN_HEALTH_CONTRACT, lane({ readonlyArm: true }), ['read-only Shared Brain mirror']],
+  ['no key', DOMAIN_HEALTH_CONTRACT, lane({ aiAvailable: false, aiRunsOn: { job: 'wiki-health', needsKey: true } }), ['Needs an API key', 'disabled aria-disabled="true"']],
+  ['a read-only copy', DOMAIN_HEALTH_CONTRACT, lane({ readonlyArm: true }), ['read-only copy of a Shared Brain']],
   ['a page list with only rows whose page has gone', DOMAIN_HEALTH_CONTRACT, lane({ health: { ...FULL_REPORT, indexDrift: [{ missing: 0, stale: 4 }] } }), ['4 rows with no page']],
   ['a question with no busy word of its own', WITH_YES, lane({ busyKey: 'x', confirm: { ...FORGET, anchor: 'group:compare', busy: true } }), ['Saving…']],
   ['clean', DOMAIN_HEALTH_CONTRACT, { health: CLEAN_REPORT, expandedGroups: new Set(['scan']) }, ['Nothing to look at', '8 checks · no AI', 'pages fine', 'dm-rescan-btn', 'nothing to look at']],
@@ -559,7 +559,7 @@ for (const p of PAGES) {
   ok(pressRuleViolations(full + '<div>Words nobody agreed</div>').some((v) => /not in the deck/.test(v)), 'CONTROL — a word outside the deck goes red');
   const emptyLanes = renderDomainHealth({ health: CLEAN_REPORT, expandedGroups: new Set() });
   ok(!/Free repairs|Your choices/.test(emptyLanes) && /Nothing to look at/.test(emptyLanes) && /Possible duplicates/.test(emptyLanes), 'an empty lane renders nothing, title included; the compare offer stays (y3)');
-  ok(!/btn-ai|dm-repair-all-btn|dm-review-btn/.test(renderDomainHealth(lane({ readonlyArm: true }))), 'a mirror draws the list, and no fix and no AI action');
+  ok(!/btn-ai|dm-repair-all-btn|dm-review-btn/.test(renderDomainHealth(lane({ readonlyArm: true }))), 'a read-only copy draws the list, and no fix and no AI action');
   // No uppercase anywhere in the section, whatever a shared part does elsewhere.
   ok(/\.dm-section\.dm-health \* \{ text-transform: none; \}/.test(readFileSync(join(ROOT, 'src/public/next/views/domains.css'), 'utf8')), 'nothing in the section can be uppercased by a shared part');
 }

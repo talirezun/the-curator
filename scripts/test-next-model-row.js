@@ -137,9 +137,9 @@ section('§2  The row — name, price, meta, promo; chat facts only');
   }
   ok(ingestNoteText('') === '' && ingestNoteText('  ') === '', 'no summary → no note');
   const foot = modelMenuFootHtml({ syncedAt: '2026-08-30T10:00:00.000Z' });
-  ok(/Prices per 1M tokens, input \/ output/.test(foot) && /Your pick is remembered for every new chat on this computer/.test(foot)
-    && /OpenRouter catalogue synced 30 Aug 2026/.test(foot), 'the foot: unit, where the choice lives, the catalogue\'s own sync day');
-  ok(!/synced/.test(modelMenuFootHtml({})), 'no date when none is known');
+  ok(/Prices per 1M tokens, input \/ output/.test(foot) && /Your pick is remembered for every new conversation on this computer/.test(foot)
+    && /OpenRouter catalogue fetched 30 Aug 2026/.test(foot), 'the foot: unit, where the choice lives, the catalogue\'s own sync day');
+  ok(!/fetched/.test(modelMenuFootHtml({})), 'no date when none is known');
   ok(metaParts('gemini', { thinks: true, contextLength: 1048576 }, { detailed: true }).join(' · ') ===
     'Gemini · thinks — reasoning billed as output · 1,048,576-token context', 'the browse meta spells out thinking and the exact context');
 }
@@ -184,7 +184,7 @@ section('§5  Delegation and the composer row');
   const chat = read('views/chat.js');
   ok(/import \{[^}]*modelRowBodyHtml[^}]*\} from '\.\.\/shared\/model-row\.js'/.test(chat), 'chat.js imports the ONE row builder');
   ok(!/chat-mm-|chat-dd-opt/.test(chat.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '')), 'chat.js emits no old row class');
-  ok(!/function (formatPricePerM|formatLivePrice|formatPromotionRise|formatIsoDay)\b/.test(chat), 'no price/date formatter left in chat.js — one copy, in model-row.js');
+  ok(!/function (formatPricePerM|formatLivePrice|formatPromotionRise|formatIsoDay)\b/.test(chat), 'no price/date formatter left in Ask.js — one copy, in model-row.js');
   ok(!/SUITABILITY_LABELS\s*=/.test(chat), 'the chat-side suitability badge table is gone');
   ok(chat.includes("ariaLabel: 'Model for your next question'"), 'the menu is named for the NEXT question (per browser, not per chat)');
   ok(!/Model for this chat|changes the model for this chat/.test(chat), 'no copy claims a per-conversation model');
@@ -211,11 +211,11 @@ section('§6  F4 — a measured speed names the call it timed');
 // ═════════════════════════════════════════════════════════════════════════
 {
   const s = formatModelSummary({ medianLatencyMs: 48000 }, { compact: true });
-  ok(s === 'about 48s per ingest call in our testing', `speed clause: "${s}"`);
+  ok(s === 'about 48s per call when adding a source, in our testing', `speed clause: "${s}"`);
   ok(formatModelSummary({ medianLatencyMs: 500 }, { compact: true }) === '', 'under a second: no clause (never "0s")');
   const measured = ALL.filter(({ e }) => Number.isFinite(e.medianLatencyMs) && e.medianLatencyMs >= 1000);
   ok(measured.length >= 1, `corpus: ${measured.length} real entries carry a latency`);
-  for (const { e } of measured) ok(/per ingest call in our testing/.test(formatModelSummary(e)), `${e.id}: its speed says INGEST`);
+  for (const { e } of measured) ok(/per call when adding a source, in our testing/.test(formatModelSummary(e)), `${e.id}: its speed says INGEST`);
 }
 
 console.log('\n' + '─'.repeat(60));

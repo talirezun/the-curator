@@ -536,7 +536,7 @@ section('\u00a74  "WORTH TESTING" IS A CLOSED DISCLOSURE WITH A TABLE');
   // THE EMPTY ARM IS RENDERED, NOT OMITTED. Both sentences verbatim.
   const bare = renderWith(keysFor(['anthropic']));
   const bAll = sliceBlocks(bare).all;
-  ok(bAll.includes('Nothing on your synced list stands out on facts alone for this job'),
+  ok(bAll.includes('Nothing on your fetched list stands out on facts alone for this job'),
     'with no candidate the shortlist SAYS SO \u2014 it is not omitted');
   ok(bAll.includes('Every model stays reachable in the list above'),
     '\u2026and says nothing has been hidden');
@@ -621,7 +621,7 @@ section('\u00a76  PRICE IS A DISPLAYED FACT, NEVER A GATE');
     'and "Any price" is the first band, so the default is also the first thing offered');
 
   // The footer rule that says so, VISIBLE and unfolded.
-  ok(all.includes('Nothing here is hidden from chat. A model only leaves the ' +
+  ok(all.includes('Nothing here is hidden from Ask. A model only leaves the ' +
     'build lane by failing a measurement, never by price.'),
     'the footer states the rule verbatim');
   const panels = [...all.matchAll(/<div class="tx-vh-panel"[^>]*>([\s\S]*?)<\/div>/g)].map((m) => m[1]);
@@ -1049,18 +1049,18 @@ section('\u00a710  MODEL_GONE IN INGEST — headed and actionable, not the red w
     '\u2026carrying the server\u2019s own sentence, unchanged');
   ok(/retrying will fail the same way/.test(goneHtml),
     '\u2026and saying why retrying is not the answer');
-  ok(!/Ingest failed/.test(goneHtml),
+  ok(!/Adding the source failed/.test(goneHtml),
     'the GENERIC red wall does not render for this code');
   ok(goneHtml.includes('data-ingest-error-code="MODEL_GONE"'),
     'the block is addressable by the code that produced it');
 
   const generic = I.renderIngestFailure('The provider returned 503.', null);
-  ok(/Ingest failed/.test(generic),
+  ok(/Adding the source failed/.test(generic),
     'CONTROL: an uncoded failure still renders the generic danger block');
   ok(!generic.includes('The build model is gone'),
     '\u2026and never borrows the MODEL_GONE heading');
   const other = I.renderIngestFailure('Something else.', 'SOME_OTHER_CODE');
-  ok(/Ingest failed/.test(other) && !other.includes('The build model is gone'),
+  ok(/Adding the source failed/.test(other) && !other.includes('The build model is gone'),
     'an UNKNOWN code falls through to the generic block \u2014 dispatch is on the code, never on the text');
   ok(I.renderIngestFailure('', 'MODEL_GONE') === '',
     'no message \u2192 no block at all');
@@ -1100,7 +1100,7 @@ section('§11  THE PROBE PANEL — "Run 0 of 9" was the screenshot');
   ok(/waiting for the model/.test(waiting),
     '…and says what it is waiting for, because there is no ETA to project from yet');
   ok(/so far/.test(waiting),
-    '…with an elapsed clock, the same answer v3.16.1 gave to the identical complaint in chat');
+    '…with an elapsed clock, the same answer v3.16.1 gave to the identical complaint in Ask');
 
   // The count comes from the START frame, not from the estimate, when they
   // disagree: what is running is the truth.
@@ -1221,7 +1221,7 @@ section('§12  THE PROBE LIVES IN THE TABLE NOW');
   // refusal is worse than no control.
   const j = all.indexOf('data-model-id="gemini-3.5-flash-lite"');
   const measuredChatOnly = all.slice(j, all.indexOf('</tr>', j) + 5);
-  ok(/chat only — measured/.test(measuredChatOnly),
+  ok(/Ask only — measured/.test(measuredChatOnly),
     'CONTROL: a measured chat-only row is present and says so');
   ok(!/data-qualify-model/.test(measuredChatOnly),
     '…and is NOT offered a self-test, because the server would refuse it');
@@ -1236,7 +1236,7 @@ section('§12  THE PROBE LIVES IN THE TABLE NOW');
   const u = all.indexOf('data-model-id="vendor/measured-unfit"');
   ok(u !== -1, 'CONTROL: a measured-and-unfit OpenRouter row is in the table');
   const unfitRow = all.slice(u, all.indexOf('</tr>', u) + 5);
-  ok(/chat only — measured/.test(unfitRow), '…and says we measured it');
+  ok(/Ask only — measured/.test(unfitRow), '…and says we measured it');
   ok(!/data-qualify-model/.test(unfitRow),
     '…and gets NO Test control, although its provider can self-test — the LANE half of the gate');
 

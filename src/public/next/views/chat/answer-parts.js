@@ -240,9 +240,9 @@ export function readDrawerBodyHtml(model, o) {
   // "7 quoted" beside Sources' "8 quoted · 1 quoted from its title only")
   const tq = Number.isInteger(model.titleOnlyQuoted) ? model.titleOnlyQuoted : 0;
   const readLabel = tq > 0
-    ? fmtCount(model.quotedCount) + ' quoted (the Sources; ' + fmtCount(tq) + ' of them from ' + (tq === 1 ? 'its title' : 'their titles') + ' only) · ' +
+    ? fmtCount(model.quotedCount) + ' quoted (the cited pages; ' + fmtCount(tq) + ' of them from ' + (tq === 1 ? 'its title' : 'their titles') + ' only) · ' +
       fmtCount(nq.length) + ' of the ' + plural(model.readCount, 'page', 'pages') + ' read, not quoted'
-    : 'Of the ' + plural(model.readCount, 'page', 'pages') + ' read: ' + fmtCount(model.quotedCount) + ' quoted (the Sources) · ' + fmtCount(nq.length) + ' not quoted';
+    : 'Of the ' + plural(model.readCount, 'page', 'pages') + ' read: ' + fmtCount(model.quotedCount) + ' quoted (the cited pages) · ' + fmtCount(nq.length) + ' not quoted';
   if (model.readCount > 0) {
     const shown = x.showAll ? nq : nq.slice(0, DRAWER_FIRST);
     html += drawerSection({

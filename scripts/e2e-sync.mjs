@@ -377,7 +377,7 @@ try {
   // the three rows replace them; the no-undo note is in the Connection drawer.
   step('the headline: backed up, never "Everything is backed up" unless no original is only here (C-11)', /^(Everything is backed up\.|Your wiki is backed up\.)/.test(s1.trim()), s1);
   step('the Connection row, the glance (this computer ⇄ GitHub)', await page.evaluate(() => !!document.querySelector('[data-kit-row="connection"]') && !!document.querySelector('.syn-gl [data-gl-this]')));
-  step('Simple: no tab strip, no figure strip, no Push only / Pull only', await page.evaluate(() =>
+  step('Simple: no tab strip, no figure strip, no Send only / Get updates only', await page.evaluate(() =>
     !document.querySelector('.syn-page [role="tablist"], .syn-page .cur-ov, #btn-sync-push, #btn-sync-pull')));
   step('Simple: the quiet line (plain markdown in your own repository; More in Pro)', await page.evaluate(() =>
     /Plain markdown in your own GitHub repository/.test((document.querySelector('.syn-quiet-line') || {}).textContent || '') && /More in Pro/.test(document.querySelector('.syn-quiet-line').textContent)));
@@ -470,20 +470,20 @@ try {
   await press('#synt-tab-changes');
   await delay(200);
   await press('#btn-sync-push');
-  await settled('Push only');
+  await settled('Send only');
   const pushErr = await page.evaluate(() => { const e = document.getElementById('sync-action-error'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Push only while GitHub is ahead: refused, the error in full on the page', !!pushErr && /GitHub has changes/.test(pushErr) && /Technical detail \(for support\)/.test(pushErr), pushErr);
-  step('...focus kept on Push only (never body)', (await active()).id === 'btn-sync-push', JSON.stringify(await active()));
+  step('Send only while GitHub is ahead: refused, the error in full on the page', !!pushErr && /GitHub has changes/.test(pushErr) && /Technical detail \(for support\)/.test(pushErr), pushErr);
+  step('...focus kept on Send only (never body)', (await active()).id === 'btn-sync-push', JSON.stringify(await active()));
   await fullShot('08-pro-push-refused-1440-dark');
   await press('#btn-sync-pull');
-  await settled('Pull only');
+  await settled('Get updates only');
   const pullOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Pull only: the outcome counts the changes (H6)', !!pullOut && /Brought in 3 changes from GitHub/.test(pullOut), pullOut);
+  step('Get updates only: the outcome counts the changes (H6)', !!pullOut && /Brought in 3 changes from GitHub/.test(pullOut), pullOut);
   step('...the other computer\'s files are here', existsSync(path.join(ws.domains, 'work', 'wiki', 'concepts', 'from-studio.md')));
   await press('#btn-sync-push');
-  await settled('Push only again');
+  await settled('Send only again');
   const pushOut = await page.evaluate(() => { const e = document.getElementById('sync-outcome'); return e ? e.textContent.replace(/\s+/g, ' ') : null; });
-  step('Push only: sent, outcome on the page (V-4, H6: "Backed up — sent N changes to GitHub.")', !!pushOut && /Backed up — sent \d+ changes? to GitHub/.test(pushOut) && !/Pushed/.test(pushOut), pushOut);
+  step('Send only: sent, outcome on the page (V-4, H6: "Backed up — sent N changes to GitHub.")', !!pushOut && /Backed up — sent \d+ changes? to GitHub/.test(pushOut) && !/Pushed/.test(pushOut), pushOut);
   await until('the counts back to zero', () => /^(Everything is backed up\.|Your wiki is backed up\.)/.test(document.querySelector('.syn-page .kit-op-status').textContent.trim()), null, 30000);
   step('the sentence after both: everything agreed', true);
 
@@ -533,7 +533,7 @@ try {
     forced.push(url);
     const body = /\/api\/sync\/token$/.test(url)
       ? { success: true, configured: true }
-      : { error: 'GitHub refused the token. The token for this repository was rejected. Paste a new one with Contents: Read and write; your sync history stays as it is.', detail: 'remote: Invalid username or token.', code: 'sync-token-rejected' };
+      : { error: 'GitHub refused the token. The token for this repository was rejected. Paste a new one with Contents: Read and write; your backup history stays as it is.', detail: 'remote: Invalid username or token.', code: 'sync-token-rejected' };
     await fulfil(p, /\/api\/sync\/token$/.test(url) ? 200 : 500, body);
   };
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/sync', requestStage: 'Request' }, { urlPattern: '*/api/sync/token', requestStage: 'Request' }] });
@@ -557,13 +557,13 @@ try {
   step('only the two forced routes were answered by the test', forced.length === 2 && forced.every((u) => /\/api\/sync\/(sync|token)$/.test(u)), JSON.stringify(forced));
 
   // ═══ 6b. A status read that FAILS (audit M1) ═════════════════════════════
-  onPaused = (p) => fulfil(p, 500, { error: 'The Curator could not read the sync status.', detail: 'forced by the test', code: 'sync-failed' });
+  onPaused = (p) => fulfil(p, 500, { error: 'The Curator could not read the Backup status.', detail: 'forced by the test', code: 'sync-failed' });
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/status', requestStage: 'Request' }] });
   await page.evaluate(() => location.reload());
   await until('the failed read', () => !!document.querySelector('[data-syn-act="status-retry"]'), null, 30000);
   await delay(400);
   step('a failed status read: said, with Try again — never "Not connected", never the connect form (both modes: Pro here)', await page.evaluate(() =>
-    /The sync status could not be read\./.test(document.querySelector('.syn-page').textContent) && !/Not connected\./.test(document.querySelector('.syn-page .kit-op-status').textContent)
+    /The Backup status could not be read\./.test(document.querySelector('.syn-page').textContent) && !/Not connected\./.test(document.querySelector('.syn-page .kit-op-status').textContent)
     && !document.getElementById('setup-repo-url') && !document.getElementById('setup-token')),
   await page.evaluate(() => document.querySelector('.syn-page').textContent.replace(/\s+/g, ' ').slice(0, 300)));
   await shot('11b-status-read-failed-1440-dark');
@@ -581,14 +581,14 @@ try {
   await press('#rail [data-view="domains"]:not(.rail-home)');
   await until('the Domains page', () => !document.querySelector('.syn-page'), null, 10000);
   await delay(400);
-  onPaused = (p) => fulfil(p, 500, { error: 'The Curator could not read the sync status.', detail: 'forced by the test (return)', code: 'sync-failed' });
+  onPaused = (p) => fulfil(p, 500, { error: 'The Curator could not read the Backup status.', detail: 'forced by the test (return)', code: 'sync-failed' });
   await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/status', requestStage: 'Request' }] });
   await press('#rail [data-view="sync"]:not(.rail-home)');
   const tRet = Date.now();
   let retOk = true;
   try {
     await until('the failed re-read on the return', () => !!document.querySelector('.syn-page [data-syn-act="status-retry"]')
-      && /The sync status could not be read\./.test(document.querySelector('.syn-page').textContent), null, 1500);
+      && /The Backup status could not be read\./.test(document.querySelector('.syn-page').textContent), null, 1500);
   } catch { retOk = false; }
   const retMs = Date.now() - tRet;
   step('a return whose status re-read FAILS: the notice and Try again paint within 1.5 s (N1)', retOk, retMs + ' ms; ' + await page.evaluate(() => (document.querySelector('.syn-page') || document.body).textContent.replace(/\s+/g, ' ').slice(0, 300)));

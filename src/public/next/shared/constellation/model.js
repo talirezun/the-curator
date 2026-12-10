@@ -29,10 +29,10 @@ export const ARRANGING = 'Arranging your map…';
 // pages" in Sources and "quoted, no link to the others" on the map.
 export const UNLINKED = 'stands alone';
 export const UNLINKED_LEGEND = UNLINKED + ': no links to the other quoted pages';
-export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Sources';
+export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Cited pages';
 export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 flies back to the whole brain and keeps the answer on it; V moves, S selects, L opens Layers, X on a number adds or removes its page, ⌘Z or Ctrl+Z undoes a change to the selection';
 export const BUTTONS = Object.freeze({
-  connect: 'Connect two notes',
+  connect: 'Connect two pages',
   // owner (b), 2026-12-06: the head's button CLEARS the answer (the breadcrumb's
   // "Whole brain" and the key 0 only move the camera)
   clearMap: 'Clear the map',
@@ -51,7 +51,7 @@ export const MORE_SOON = 'more as the answer quotes them';
 export const PANEL_TITLE = 'The answer’s pages';
 export const BRAIN_PROMPT = 'Ask a question to light the pages it reads';
 export const LOAD_FAILED = 'The map could not load on this computer';
-export const LOAD_FAILED_LINE = 'Your answers and their Sources are not affected.';
+export const LOAD_FAILED_LINE = 'Your answers and their cited pages are not affected.';
 // ALSO_READ ('Also read') retired by the Ask redesign (Amendment 6): the pages
 // read and not quoted are the read row and its drawer (views/chat/read-drawer.js).
 /** Beside the map, the Sources' one colour key. */
@@ -60,7 +60,7 @@ export function numbersKey(domainLabel) {
 }
 
 /** Ask's band while the asked domain has no map yet (CN-11). */
-export const ARRANGING_LINE = 'Arranging your map of this domain… the answer and its Sources are not affected.';
+export const ARRANGING_LINE = 'Arranging your map of this domain… the answer and its cited pages are not affected.';
 /** Quoted pages written after the map was arranged. */
 export function notOnMapYet(count) {
   const n2 = Math.max(0, Math.round(+count || 0));
@@ -154,17 +154,17 @@ export function announceLevel(level, label) {
 export const CONNECT = Object.freeze({
   switchLabel: 'What the map shows',
   answerPages: 'The answer’s pages',
-  connect: 'Connect two notes',
-  pick: 'Pick a note',
-  fromLabel: 'The note the path starts at',
-  toLabel: 'The note the path ends at',
-  panelKicker: 'How they link in your notes',
+  connect: 'Connect two pages',
+  pick: 'Pick a page',
+  fromLabel: 'The page the path starts at',
+  toLabel: 'The page the path ends at',
+  panelKicker: 'How they link in your pages',
   free: 'Free · worked out from your links on this computer',
   sameName: 'two pages with the same name, one in each domain',
   askLink: 'Ask about this link',
   working: 'Working out the path…',
-  pickBoth: 'Pick two notes to see how your notes link them.',
-  same: 'Pick two different notes.',
+  pickBoth: 'Pick two pages to see how your pages link them.',
+  same: 'Pick two different pages.',
   noPath: 'Your notes do not link these two, not even through a page with the same name in two domains.',
   notReady: 'The map is Off on this computer, so it cannot work out a path.',
   failed: 'The path could not be worked out just now.',
@@ -188,9 +188,9 @@ export function connectQuestion(steps) {
 export const CHIPS = Object.freeze({
   label: 'What the map draws',
   readPages: 'Read pages',
-  earlier: 'Earlier in this chat',
+  earlier: 'Earlier in this conversation',
   allLinks: 'All links',
-  info: 'Read pages: the pages read for this answer glint (on unless you turn it off). Earlier in this chat: the pages earlier answers in this chat quoted, half-lit. All links: every link between your pages, as thin lines. They change only what the map draws on this computer.',
+  info: 'Read pages: the pages read for this answer glint (on unless you turn it off). Earlier in this conversation: the pages earlier answers in this conversation quoted, half-lit. All links: every link between your pages, as thin lines. They change only what the map draws on this computer.',
 });
 export const CHIP_DEFAULTS = Object.freeze({ readPages: true, earlier: false, allLinks: false });
 
@@ -300,7 +300,7 @@ export function announceSelection(o) {
 export const OUTSIDE_SELECTION = 'not in your selection';
 export const OUTSIDE_SELECTION_EARLIER = 'from the earlier answer, not in your selection';
 /** The composer's line under a selection (CN-24.11). */
-export const SELECTION_LINE = 'Reads only the pages you selected · may refer to earlier answers in this chat';
+export const SELECTION_LINE = 'Reads only the pages you selected · may refer to earlier answers in this conversation';
 /** The card's free "Ask about this page ›": it makes the selection that one page (owner Q1). */
 export const ASK_PAGE = 'Ask about this page ›';
 
@@ -332,7 +332,7 @@ export const LAYER_STATE = Object.freeze({
   /** "Concepts only" */
   only: (kind) => typeWord(kind).name + ' only',
   /** Fix round R4: the head line's one-click way back when the layers are not Research ("· Custom · Show Research") */
-  toResearch: 'Show Research',
+  toResearch: 'Save to wiki',
   toResearchTip: 'Back to the Research layers: the answer, its links and titles. Your layers are kept as Research from now on.',
   /** The tool bar's Layers button: "Layers · Research" · "Layers · Concepts only" (no number) */
   button: (label) => 'Layers · ' + String(label || ''),
@@ -402,11 +402,11 @@ export const LAYER_TIPS = Object.freeze({
   titles: 'Each page’s title, more of them as you zoom in.',
   links: 'The links between your pages: the answer’s own, or every link, drawn as thin lines.',
   read: 'The pages this answer read but did not quote, as small lit dots.',
-  earlier: 'The pages earlier answers in this chat quoted, drawn half-lit.',
+  earlier: 'The pages earlier answers in this conversation quoted, drawn half-lit.',
   domains: 'Your domains’ names, with their page counts at the wide view.',
   types: 'Draws each dot by the folder its page is in: ● entity, ▲ concept, ■ summary.',
   mostLinked: 'A dashed ring on the pages the most other pages link to, in each domain.',
-  orphans: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you dismissed.',
+  orphans: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you left as is.',
   recent: 'From each page’s “created” date, never a file’s time.',
   summaries: 'Summary pages: one for each source you added.',
   entities: 'Entity pages: the people, places, things and works your sources name.',
@@ -419,7 +419,7 @@ export const LAYER_WORDS = Object.freeze({
   // Fix round B (B2): the row counts the pages read and NOT quoted (43 beside the head's
   // "50 pages read"): its name says so, as the legend's "read, not quoted" does
   read: Object.freeze({ name: 'Read, not quoted', phrase: '', source: LAYER_TIPS.read }),
-  earlier: Object.freeze({ name: 'Earlier in this chat', phrase: '', source: LAYER_TIPS.earlier }),
+  earlier: Object.freeze({ name: 'Earlier in this conversation', phrase: '', source: LAYER_TIPS.earlier }),
   domains: Object.freeze({ name: 'Domains', phrase: 'names and counts', source: LAYER_TIPS.domains }),
   /** MAP-3: the on-disk key `types` is the SHAPES row (never switches itself on) */
   types: Object.freeze({ name: 'Shapes', phrase: 'on each dot', source: LAYER_TIPS.types }),
@@ -460,7 +460,7 @@ export const LAYER_LEGEND = Object.freeze({
   newPage: '✓ new = the page you just saved',
   // Fix round B (B3): "faint" is ONLY a page type switched off; an earlier answer's
   // pages are drawn half-lit (the shader's 0.3), and said so
-  earlier: 'half-lit = quoted by an earlier answer in this chat',
+  earlier: 'half-lit = quoted by an earlier answer in this conversation',
   allLinks: 'lines: all links',
   faint: 'faint = page types switched off',
   types: '● ▲ ■ entity · concept · summary',
@@ -526,7 +526,7 @@ export function headline(o) {
     const read = Math.round(+x.read || 0);
     let text;
     if (read > 0) text = plural(read, 'page', 'pages') + ' read, ' + (quoted ? n(quoted) + ' quoted' : 'none quoted yet') + (x.streaming && quoted ? ' so far' : '');
-    else text = quoted ? n(quoted) + ' quoted' + (x.streaming ? ' so far' : '') : 'Reading your notes…';
+    else text = quoted ? n(quoted) + ' quoted' + (x.streaming ? ' so far' : '') : 'Reading your pages…';
     return { text, where: x.domain ? { prep: 'in', domain: String(x.domain), slot: x.slot == null ? null : x.slot } : null };
   }
   return { text: plural(x.pages, 'page', 'pages') + ' in ' + plural(x.domains, 'domain', 'domains'), where: null };
@@ -565,7 +565,7 @@ export function tierExplain(o) {
 }
 
 /** GO BACK (CN-21): the answers of this chat, one choice away. */
-export const HISTORY = Object.freeze({ label: 'Answers in this chat', latest: 'Back to latest' });
+export const HISTORY = Object.freeze({ label: 'Answers in this conversation', latest: 'Back to latest' });
 export function historyItem(k, question) {
   const q = String(question || '').replace(/\s+/g, ' ').trim();
   return 'Q' + k + ' · ' + (q.length > 60 ? q.slice(0, 59) + '…' : q);
@@ -579,12 +579,12 @@ export function andMore(k) {
 
 /** "12 of 46 labelled · all in Sources" (CN-20). */
 export function labelsLimited(shown, total) {
-  return n(shown) + ' of ' + n(total) + ' labelled · all in Sources · point at a number for its title';
+  return n(shown) + ' of ' + n(total) + ' labelled · all in Cited pages · point at a number for its title';
 }
 
 /** The quoted entry (MAP-5, never-hide): "always shown" in EVERY state and
  *  on a narrow stage too — its short form keeps the words. */
-export const QUOTED_LEGEND = 'quoted — always shown, same numbers as Sources';
+export const QUOTED_LEGEND = 'quoted — always shown, same numbers as Cited pages';
 export const QUOTED_LEGEND_SHORT = 'quoted — always shown';
 /** The legend: only the entries present (one line or two). */
 /** Under this stage width the legend says its short words, spans the stage's
@@ -600,7 +600,7 @@ export function legend(o) {
   if (x.view !== 'answer') return [];
   const out = [];
   // CN-20: many quoted pages — only some carry a title on the map, all are in Sources
-  if (x.limited && x.limited.total > x.limited.shown) out.push({ key: 'limited', text: labelsLimited(x.limited.shown, x.limited.total), short: n(x.limited.shown) + ' of ' + n(x.limited.total) + ' labelled · all in Sources' });
+  if (x.limited && x.limited.total > x.limited.shown) out.push({ key: 'limited', text: labelsLimited(x.limited.shown, x.limited.total), short: n(x.limited.shown) + ' of ' + n(x.limited.total) + ' labelled · all in Cited pages' });
   // ONE line (Ask redesign): "① quoted — same numbers as Sources · ◌ stands
   // alone: no links to the other quoted pages · • read, not quoted"
   // `short`: the words on a narrow stage (under NARROW_STAGE_PX), where the
@@ -649,7 +649,7 @@ export function insetLabel(o) {
 /** The still drawing's figure label (its text alternative's title). */
 export function stillLabel(o) {
   const x = o || {};
-  if (x.view === 'connect') return 'How the two notes link, step by step';
+  if (x.view === 'connect') return 'How the two pages link, step by step';
   if (x.view === 'answer') return 'The pages behind this answer';
   return 'Your brain, domain by domain';
 }

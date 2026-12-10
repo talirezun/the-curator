@@ -38,7 +38,7 @@ import { icon } from './icons.js';
 /** The three brains. `places` are what each brain holds, in rail order. */
 export const BRAINS = Object.freeze({
   you: Object.freeze({ id: 'you', name: 'Your brain', rail: 'Your brain', glyph: 'you',
-    places: Object.freeze(['Ask', 'Domains']), holds: 'Ask (chat) and your domains' }),
+    places: Object.freeze(['Ask', 'Domains']), holds: 'Ask and your domains' }),
   team: Object.freeze({ id: 'team', name: 'Team’s brain', rail: 'Team’s brain', glyph: 'team',
     places: Object.freeze(['Shared Brains', 'Start or join']), holds: 'your Shared Brains' }),
   agents: Object.freeze({ id: 'agents', name: 'Agents’ brain', rail: 'Agents’ brain', glyph: 'agents',

@@ -53,7 +53,7 @@
  * ── EMPTY IS A STATE, NOT AN ABSENCE (§1b, §2b) ──────────────────────────
  * A provider's catalogue may legitimately be `[]`: this project does not
  * offer a model for a job it has not been measured doing, so a provider whose
- * routes have not met the real ingest outline prompt ships none. §1 used to
+ * routes have not met the real add-a-source outline prompt ships none. §1 used to
  * demand every catalogue be NON-empty and §7 then indexed `[0]` on it, so a
  * correct, deliberate state produced a CRASH. §1b now partitions the
  * providers into POPULATED and EMPTY, asserts the partition is TOTAL (so a
@@ -929,7 +929,7 @@ const PROVIDERS = Object.keys(WIRE);
 // A provider's catalogue may legitimately be EMPTY. That is not a defect and
 // not a placeholder: this project does not offer a model for a job it has not
 // been measured doing (docs/model-lifecycle.md), so a provider whose routes
-// have not yet met the real ingest outline prompt ships `[]`.
+// have not yet met the real add-a-source outline prompt ships `[]`.
 //
 // STALE CLAIM CORRECTED: this said "OpenRouter is that state for v3.15.0".
 // It no longer is — three OpenRouter models were hand-measured and admitted,
@@ -1627,7 +1627,7 @@ section('§2b  A KEYED provider with an EMPTY catalogue SAYS SO — it does not 
 // when a keyed provider's catalogue is `[]`. That used to `return ''`, which
 // was correct only while every keyed provider always shipped models. It is
 // now reachable in the normal course of use — a provider whose routes have
-// not been measured against the real ingest outline prompt ships none (§1b) —
+// not been measured against the real add-a-source outline prompt ships none (§1b) —
 // and rendering nothing there is the failure this repo keeps re-finding under
 // new names: the user saves a key, the screen does not change, and there is
 // no way to tell "working, nothing to choose yet" from "my key did not save".
@@ -2490,7 +2490,7 @@ section('§12  The list is attached to its own provider row');
     // and Settings printed that while Chat printed $0.075 — one price, two
     // figures. Rows now use shared/model-row.js's formatPricePerM, exact.
     ok(String(formatModelPrice(TINY, TINY)).includes(String(formatPricePerM(TINY))),
-      'and the figure on the row is exactly what shared/model-row.js produces for it — the formatter Chat uses');
+      'and the figure on the row is exactly what shared/model-row.js produces for it — the formatter Ask uses');
     ok(formatModelPrice(0.075, 0.25) === '$0.075 in · $0.25 out' && formatModelPrice(0.017, 0.112) === '$0.017 in · $0.112 out',
       '★ an exact price stays exact: $0.075 is not "$0.08" and $0.017 is not "$0.02" [a formatUsdHonest revert reds here]');
     // THE WHOLE ROW, through the shipping renderer — a formatter can be
@@ -3018,7 +3018,7 @@ function tagNamesIn(html) {
     'it names the provider that did not become active');
   okContains(skippedHtml, escapeHtml(ACTIVATION_SKIP_REASONS.no_build_model),
     'and gives the MEASURED reason verbatim from the reason table, not a paraphrase');
-  ok(/ingest/i.test(skippedHtml) && /health scan/i.test(skippedHtml) && /compile/i.test(skippedHtml),
+  ok(/adding sources/i.test(skippedHtml) && /health scan/i.test(skippedHtml) && /save to wiki/i.test(skippedHtml),
     'it names all three build-lane features that keep running on the provider marked Active');
 
   // AN UNKNOWN REASON CODE renders the FACT with no invented "because".
@@ -3914,7 +3914,7 @@ section('§30  THE OTHER LANE — the INACTIVE section disclaims it WITHOUT goin
       // its models are usable today.
       ok(/switch to/i.test(scope) && /take over/i.test(scope),
         `${prov} (active=${active}): says choosing one of these takes over the build job`);
-      ok(/available in <strong>chat<\/strong>/i.test(scope),
+      ok(/available in <strong>Ask<\/strong>/i.test(scope),
         `${prov} (active=${active}): says chat can still use it today`);
     }
   }
@@ -4122,10 +4122,10 @@ section('§35  The refresh control: who gets it, when it is offered, what it cla
 
   // ── THE CLAIM THE WHOLE CONTROL EXISTS TO MAKE ─────────────────────────
   const panel = renderCatalogueSync(rowFor('openrouter'), orKeys, false);
-  ok(panel.includes('chat only') || panel.includes('chat</strong> only') || panel.includes('<strong>chat only</strong>'),
-    'the panel states that fetched models are chat only');
+  ok(panel.includes('Ask only') || panel.includes('chat</strong> only') || panel.includes('<strong>Ask only</strong>'),
+    'the panel states that fetched models are Ask only');
   ok(/never been measured/.test(panel),
-    'the panel states that fetched models have never been measured against the ingest prompt');
+    'the panel states that fetched models have never been measured against the add-a-source prompt');
   ok(/cannot build\s+your wiki/.test(panel.replace(/\s+/g, ' ')),
     'the panel states plainly that fetched models cannot build the wiki');
   ok(panel.includes('data-sync-catalogue="openrouter"'),
@@ -4414,13 +4414,13 @@ section('§36  Models admitted through the REAL runtime path are chat-only, mark
     // absence from the build list states it structurally.
     okContains(li, MEASUREMENT_CHIPS.none.label,
       `${m.id}: badged as not measured against our ingest prompt`);
-    ok(!li.includes('chat only — not for ingest'),
+    ok(!li.includes('Ask only — not for ingest'),
       `${m.id}: does NOT repeat the lane claim as a per-row badge — it was true of ~97% of rows`);
     // REQUIREMENT: a fetched model must never be offered as the BUILD model.
     // The route 400s on it; the UI must not produce the click.
     ok(!li.includes('data-pick-model='),
       `${m.id}: offers NO "Use this" control — the server refuses this pin, so the UI never invites it`);
-    okContains(li, 'model-pick-state-chat', `${m.id}: says "chat only" where the button would have been`);
+    okContains(li, 'model-pick-state-chat', `${m.id}: says "Ask only" where the button would have been`);
   }
   // …and the hand-measured ones DO offer it, so the assertion above is about
   // the lane and not about the button having disappeared everywhere.
@@ -4892,19 +4892,19 @@ section('§39  A LOCALLY-QUALIFIED model states ONE lane — and it is the build
   okOmits(liFor(ctrlHtml, REC2.id), 'data-pick-model=',
     'CONTROL: …and no "Use this" button');
   okContains(ctrlHtml, 'model-lane-head-chat',
-    'CONTROL: …and it is filed under the Chat only lane');
+    'CONTROL: …and it is filed under the Ask only lane');
 
   // ── THE ROW NOW STATES ONE LANE ────────────────────────────────────────
   okOmits(li, MEASUREMENT_CHIPS.none.label,
     'a locally-qualified row is NOT badged "not measured" — it was measured, by the user');
-  okOmits(li, 'chat only — not for ingest',
-    'a locally-qualified row does NOT carry the retired "chat only — not for ingest" badge (nothing does)');
+  okOmits(li, 'Ask only — not for ingest',
+    'a locally-qualified row does NOT carry the retired "Ask only — not for ingest" badge (nothing does)');
   okOmits(li, 'never measured against',
     'a locally-qualified row does NOT carry the "never measured against our ingest prompt" note');
   okOmits(li, 'nothing here says how it would build',
     'a locally-qualified row does NOT deny that anything is known about how it would build a wiki');
   okOmits(li, 'model-pick-state-chat',
-    'a locally-qualified row does NOT say "chat only" where the pick control goes');
+    'a locally-qualified row does NOT say "Ask only" where the pick control goes');
 
   // …and it still says the true things, including the ones seen live.
   okContains(li, MEASUREMENT_CHIPS.user.label, 'it IS badged as measured BY THE USER');
@@ -4919,7 +4919,7 @@ section('§39  A LOCALLY-QUALIFIED model states ONE lane — and it is the build
   // asserted one line down, in the block that owns it — a locally-qualified
   // model reaching the build LIST is the whole point of the third lane.
   okContains(li2, 'model-pick-state-elsewhere',
-    'an UNPINNED qualified row stops saying "chat only" and points at the build block');
+    'an UNPINNED qualified row stops saying "Ask only" and points at the build block');
   okOmits(li2, 'model-pick-state-chat',
     '…and is no longer refused as a chat-only model');
   {
@@ -4969,13 +4969,13 @@ section('§39  A LOCALLY-QUALIFIED model states ONE lane — and it is the build
     'the build lane names the USER as the source for the locally-qualified one');
   okContains(buildNote, MEASUREMENT_CHIPS.user.label,
     'the build lane names the badge by the SAME words the row carries — one vocabulary, not two');
-  ok(!/Measured by The Curator against its real ingest prompt\. Any of these/.test(buildNote),
+  ok(!/Measured by The Curator against its real add-a-source prompt\. Any of these/.test(buildNote),
     'the build lane no longer asserts The Curator measured every model in it');
   // With no locally-qualified model present the original sentence is restored
   // BYTE-FOR-BYTE, so this change costs nothing on every other catalogue.
   okContains(ctrlHtml.slice(ctrlHtml.indexOf('model-lane-head-build'), ctrlHtml.indexOf('model-lane-head-chat')),
-    'Measured by The Curator against its real ingest prompt. Any of these can run ingest, ' +
-    'Health scans and Compile — the price and the limits beside each one are things we observed.',
+    'Measured by The Curator against its real add-a-source prompt. Any of these can run adding sources, ' +
+    'Health scans and Save to wiki — the price and the limits beside each one are things we observed.',
     'CONTROL: with no locally-qualified model the build-lane note is unchanged from before this fix');
 
   // ── A FAILED RECORD MUST NOT PROMOTE ANYTHING ─────────────────────────
@@ -5031,7 +5031,7 @@ section('§39  A LOCALLY-QUALIFIED model states ONE lane — and it is the build
       // become vacuous by the needle disappearing.
       ok(row.includes(MEASUREMENT_CHIPS.none.label) === (lane === MODEL_LANES.CHAT_UNMEASURED),
         `${m.id} [${lane}]: the measurement CHIP matches the lane`);
-      ok(!row.includes('chat only — not for ingest'),
+      ok(!row.includes('Ask only — not for ingest'),
         `${m.id} [${lane}]: carries no per-row lane badge — the group heading says it once`);
       ok(builds ? !row.includes(MEASUREMENT_CHIPS.none.label) : true,
         `${m.id} [${lane}]: a build-lane row is never badged "not measured"`);
@@ -5254,7 +5254,7 @@ section('§21  The collapsed row stands alone — reason and price unfolded, not
     ok(withLat.length >= 3, `corpus: ${withLat.length} shipping models DO carry latency — the omission above discriminates`);
     for (const m of withLat) {
       // v3.72.0 (truth audit Chat F4): the clause names the call it timed.
-      ok(/about \d+(m \d+)?s per ingest call in our testing/.test(summaryOf(renderModelOption(m, 1, ''))),
+      ok(/about \d+(m \d+)?s per call when adding a source, in our testing/.test(summaryOf(renderModelOption(m, 1, ''))),
         `${m.id}: a MEASURED model does show its call time, as an INGEST call`);
     }
   }
@@ -5378,7 +5378,7 @@ section('§22  The filter — search first, and never a ranking we cannot suppor
       standardInput: free ? null : 0.1 + i, standardOutput: free ? null : 0.4 + i,
       outlinePagesLow: null, outlinePagesHigh: null, outlinePagesMedian: null,
       medianLatencyMs: null, cautionReason: null,
-      note: 'Chat only — never measured against The Curator\'s ingest prompt.',
+      note: 'Ask only — never measured against The Curator\'s ingest prompt.',
       promotionUntilIso: null, standardPriceFromIso: null,
     });
   }
@@ -6145,7 +6145,7 @@ section('§40  ONE VOCABULARY — cost, who measured it, and one plain line');
   // row, so the wire cannot smuggle the wording back in through a note.
   // 111 unfalsifiable -> 7 falsifiable, and the per-row POSITIVE assertion
   // (exactly one measurement chip) is untouched and still runs 37 times.
-  const RETIRED = ['chat only — not for ingest', 'never measured here',
+  const RETIRED = ['Ask only — not for ingest', 'never measured here',
     'you measured this on your wiki'];
   {
     for (const word of RETIRED) {
@@ -6155,11 +6155,11 @@ section('§40  ONE VOCABULARY — cost, who measured it, and one plain line');
     // POSITIVE CONTROL. Proves the scan detects a reintroduction rather than
     // passing because the phrase is simply hard to find.
     const probe = stripComments(
-      "// the `chat only — not for ingest` badge was retired\n" +
-      "const BADGE = 'chat only — not for ingest';\n");
-    ok(probe.includes('chat only — not for ingest'),
+      "// the `Ask only — not for ingest` badge was retired\n" +
+      "const BADGE = 'Ask only — not for ingest';\n");
+    ok(probe.includes('Ask only — not for ingest'),
       'control — a REINTRODUCED badge (a real string literal) IS detected by that scan');
-    ok(!stripComments("// 'chat only — not for ingest'\n").includes('chat only'),
+    ok(!stripComments("// 'Ask only — not for ingest'\n").includes('Ask only'),
       'control — …while the same words in a COMMENT are not, which is why the scan is comment-stripped');
   }
   let rowsChecked = 0;
@@ -6483,7 +6483,7 @@ section('§42  FOUR NUMBERED BLOCKS, read top to bottom, in order');
   // system check, which build nothing. Same id ('build'), same position.
   const iBuild = H('Your AI model');
   ok(H('What builds your wiki') === -1, 'the old block-2 title is gone, not rendered beside the new one');
-  const iChat = H('Chat');
+  const iChat = H('Ask');
   const iShelf = H('All models');
   ok(iConnect !== -1, 'block 1 names the thing to connect');
   ok(iBuild !== -1, 'block 2 names what the money is spent on');
@@ -6996,7 +6996,7 @@ section('§45  THE LANE FOLD SURVIVES A REPAINT — a confirm inside a collapsed
   const chatModels = [];
   for (let i = 0; i < CHAT_LANE_COLLAPSE_AT + 3; i++) {
     chatModels.push({
-      id: 'vendor/chat-' + i, label: 'Chat ' + i, suitability: 'chat-only',
+      id: 'vendor/chat-' + i, label: 'Ask ' + i, suitability: 'chat-only',
       jsonRaw: null, maxOutput: 8192, input: 0.1, output: 0.4,
     });
   }
@@ -7020,7 +7020,7 @@ section('§45  THE LANE FOLD SURVIVES A REPAINT — a confirm inside a collapsed
   stubState.modelLaneOpen = {};
   stubState.qualify = null;
   const closed = renderModelLanes(list, buildModel.id, ctxFor());
-  ok(foldTag(closed) !== '', 'the "Chat only" lane fold renders above the collapse threshold');
+  ok(foldTag(closed) !== '', 'the "Ask only" lane fold renders above the collapse threshold');
   ok(!/ open/.test(foldTag(closed)), 'and is CLOSED by default — nothing has asked for it');
   okContains(foldTag(closed), 'data-model-lane="' + prov + '"',
     'it carries the hook the toggle listener records state through, keyed by provider');

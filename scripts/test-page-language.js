@@ -393,7 +393,7 @@ section('§5  BUTTONS — five kinds, two sizes, the price ON the button');
   const ln = parse(linkButton({ label: 'GitHub', href: 'https://github.com/', external: true })).querySelector('a');
   ok(ln && ln.getAttribute('rel') === 'noopener noreferrer' && /data-icon="ext"/.test(linkButton({ label: 'GitHub', href: 'https://github.com/', external: true })), 'an external link is a real link with ↗');
   throws(() => linkButton({ label: 'x', href: 'javascript:alert(1)' }), 'an unsafe href THROWS');
-  ok(!/btn-primary|btn-secondary/.test(linkButton({ label: 'Open Sync' })), 'a link never wears a button face');
+  ok(!/btn-primary|btn-secondary/.test(linkButton({ label: 'Open Backup' })), 'a link never wears a button face');
   // m6: a "relative" href may not leave the app.
   for (const h of ['//evil.example/x', '/\\evil.example', '/\\/evil.example', 'javascript:alert(1)', 'data:text/html,x', 'vbscript:x', 'evil.example']) {
     throws(() => linkButton({ label: 'x', href: h }), 'an off-site or script href THROWS: ' + JSON.stringify(h));
@@ -434,7 +434,7 @@ section('§6  THE ⓘ TOGGLETIP — the one information affordance');
   ok(Object.keys(EXPLAINERS).every((k) => !!infoTip({ id: 'tip-' + k.replace(/\./g, '-'), key: k })), 'every explainer entry can be a toggletip (its lead is 1–3 sentences)');
   ok(btn && btn.textContent.trim() === '' && /<svg/.test(html), 'it is a glyph, never a word');
   ok(panel && panel.getAttribute('hidden') !== null && panel.getAttribute('role') === 'group', 'the panel starts closed');
-  ok(d.querySelector('.kit-tip') && /\.kit-tip > \[role="group"\]\s*\{[^}]*position:\s*absolute/.test(stripCss(read('shared/button.css'))), 'it floats in a kit-tip anchor (never pushes the page down)');
+  ok(d.querySelector('.kit-tip') && /\.kit-tip > \[role="group"\]\s*\{[^}]*position:\s*absolute/.test(stripCss(read('shared/button.css'))), 'it floats in a kit-tip anchor (never sends the page down)');
   ok(d.querySelector('[data-kit-tip-more]') && /More/.test(d.querySelector('[data-kit-tip-more]').textContent), '"More ›" continues in the drawer');
   // m9: the floating toggletip is kept inside the window (placeKitTip, on open and restore).
   const stand = (left, width, inTip = true) => {
@@ -742,8 +742,8 @@ const GRID = {
     ok(ticks.some((c) => c.t === 'now') && ticks.every((a, i) => ticks.every((b, j) => i === j || !(a.x0 < b.x1 && b.x0 < a.x1))), 'relay: time marks that would touch are left out, "now" kept', ticks.map((c) => c.t).join());
   }
   // 5 · steps
-  const st = text(stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'now' }, { label: 'Synthesis', state: 'todo' }, { label: 'Pull', state: 'working' }] }));
-  ok(/Step 1 of 4, Send: done/.test(st) && /Step 2 of 4, Invite: you are here/.test(st) && /Step 3 of 4, Synthesis: to do/.test(st) && /Pull: working/.test(st), 'steps: each step says its place, label and state in words', st);
+  const st = text(stepsRail({ steps: [{ label: 'Send', state: 'done' }, { label: 'Invite', state: 'now' }, { label: 'Combine', state: 'todo' }, { label: 'Get updates', state: 'working' }] }));
+  ok(/Step 1 of 4, Send: done/.test(st) && /Step 2 of 4, Invite: you are here/.test(st) && /Step 3 of 4, Combine: to do/.test(st) && /Get updates: working/.test(st), 'steps: each step says its place, label and state in words', st);
   throws(() => stepsRail({ steps: Array.from({ length: STEPS_MAX + 1 }, (_, i) => ({ label: 's' + i, state: 'todo' })) }), 'steps: more than ' + STEPS_MAX + ' THROWS');
   throws(() => stepsRail({ steps: [{ label: 'a', state: 'green' }] }), 'steps: an unknown state THROWS');
   // ── V-1 (a), v4.11.1: ONE rail part, three kinds, its own box (picture s1) ──
@@ -798,9 +798,9 @@ const GRID = {
   ok(/Needs you/.test(g) && /Knows The Curator: needs you/.test(g), 'grid: a cell that needs you says which check');
   ok(/No record of Antigravity on Studio Mini/.test(g), 'grid: an empty cell is said, not left blank');
   ok(parse(all.grid).querySelector('table caption') && parse(all.grid).querySelectorAll('th[scope="row"]').length === 2, 'grid: a real table with a caption and row headers');
-  ok(cellState({ connected: 'done', skills: 'done', project: 'done', saved: 'done' }).word === 'Resumes' && cellState({ connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'unknown' }).word === 'Unknown'
+  ok(cellState({ connected: 'done', skills: 'done', project: 'done', saved: 'done' }).word === 'Can continue' && cellState({ connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'unknown' }).word === 'Unknown'
     && cellState({ connected: 'done', skills: 'done', project: 'done', saved: 'off' }).word === 'Not yet' && cellState({ connected: 'needs-you', skills: 'done', project: 'done', saved: 'done' }).kind === 'needs-you',
-    'grid: the cell’s state is DERIVED from its pips (needs you wins; saved = Resumes)');
+    'grid: the cell’s state is DERIVED from its pips (needs you wins; saved = Can continue)');
   const elsewhere = (cell) => () => readinessGrid({ computers: [{ id: 'm', name: 'Mini', here: false }], harnesses: [{ id: 'h', name: 'H' }], cells: { h: { m: cell } } });
   throws(elsewhere({ connected: 'done', skills: 'done', project: 'done', saved: 'done' }), 'grid TRUTH: another computer’s skills cannot be known (B2 deferred) — THROWS');
   throws(elsewhere({ connected: 'done', skills: 'unknown', project: 'unknown', saved: 'off' }), 'grid TRUTH: "connected" elsewhere without a save there THROWS');
@@ -812,9 +812,9 @@ const GRID = {
   {
     const old = elsewhere({ connected: 'done', skills: 'unknown', project: 'done', saved: 'done', at: NOW - 61 * D })();
     const t0 = text(old);
-    ok(!/Resumes/.test(t0) && /Saved\s*2 months ago/.test(t0), 'grid: another computer\'s cell says "Saved ‹age›" (its last save), never "Resumes"', t0);
+    ok(!/Can continue/.test(t0) && /Saved\s*2 months ago/.test(t0), 'grid: another computer\'s cell says "Saved ‹age›" (its last save), never "Can continue"', t0);
     const here = text(readinessGrid({ computers: [{ id: 'h', name: 'This Mac', here: true }], harnesses: [{ id: 'x', name: 'X' }], cells: { x: { h: { connected: 'done', skills: 'done', project: 'done', saved: 'done' } } } }));
-    ok(/Resumes/.test(here), 'CONTROL: this computer\'s cell with all four checks says "Resumes"', here);
+    ok(/Can continue/.test(here), 'CONTROL: this computer\'s cell with all four checks says "Can continue"', here);
   }
   throws(() => readinessGrid({ ...GRID, cells: { cc: { mac: { connected: 'yes', skills: 'done', project: 'done', saved: 'done' } } } }), 'grid: an unknown pip THROWS');
   // 7 · flow
@@ -871,12 +871,12 @@ const GRID = {
   throws(g2([{ id: 'mac', name: 'Mac', here: null }], UNK), 'grid TRUTH: `here: null` THROWS');
   throws(g2([{ id: 'mini', name: 'Mini' }], ALL), 'grid TRUTH: `here` left out is ANOTHER computer — the truth rule applies (skills known there THROWS)');
   ok(!!g2([{ id: 'mac', name: 'Mac', here: true }, { id: 'mini', name: 'Mini' }], { connected: 'unknown', skills: 'unknown', project: 'unknown', saved: 'unknown' })(), 'control: one here, one left out, renders');
-  ok(cellState({ connected: 'off', skills: 'off', project: 'off', saved: 'done' }).kind !== 'ready', 'grid: a save with every check off does NOT read Resumes');
+  ok(cellState({ connected: 'off', skills: 'off', project: 'off', saved: 'done' }).kind !== 'ready', 'grid: a save with every check off does NOT read Can continue');
   ok(cellState({ connected: 'off', skills: 'done', project: 'done', saved: 'done' }).word === 'Not connected', 'grid: an old save after the connection was removed reads "Not connected", never green');
   ok(cellState({ connected: 'done', skills: 'off', project: 'done', saved: 'done' }).word === 'Not set up' && cellState({ connected: 'done', skills: 'done', project: 'off', saved: 'done' }).kind === 'off', 'grid: a save with skills or instructions off reads "Not set up"');
-  ok(cellState({ connected: 'done', skills: 'unknown', project: 'done', saved: 'done' }).word === 'Resumes', 'control: a save elsewhere with the unknowable check unknown still Resumes');
+  ok(cellState({ connected: 'done', skills: 'unknown', project: 'done', saved: 'done' }).word === 'Can continue', 'control: a save elsewhere with the unknowable check unknown still Can continue');
   const offHere = text(readinessGrid({ computers: [{ id: 'mac', name: 'Mac', here: true }], harnesses: [{ id: 'h', name: 'H' }], cells: { h: { mac: { connected: 'off', skills: 'done', project: 'done', saved: 'done' } } } }));
-  ok(/Not connected/.test(offHere) && !/Resumes/.test(offHere), 'grid: the rendered cell says "Not connected", not "Resumes"');
+  ok(/Not connected/.test(offHere) && !/Can continue/.test(offHere), 'grid: the rendered cell says "Not connected", not "Can continue"');
   // 7 · flow (F3): waiting null is NOT KNOWN — drawn and said differently from 0 and from absent.
   const fw = (waiting) => flowDiagram({ nodes: [{ id: 'd', col: 0, row: 0, title: 'Domain', brain: 'you' }, { id: 't', col: 1, row: 0, title: 'Lab', brain: 'team' }], edges: [{ from: 'd', to: 't', verb: 'feeds', what: 'to send', ...(waiting === 'absent' ? {} : { waiting }) }] });
   const fNull = fw(null), fZero = fw(0), fAbsent = fw('absent');
@@ -939,9 +939,9 @@ section('§9  THE FIVE BANDS, AND THE BRAINS AS DATA');
   throws(() => pageBands({ ...base, brain: 'brand' }), 'an unknown brain THROWS');
   // m5: the fix wins over a primary ANYWHERE outside the needs-you band.
   let why2 = '';
-  try { pageBands({ ...base, needs: softNeeds, content: button({ kind: 'primary', label: 'Run synthesis' }) }); } catch (e) { why2 = e.message; }
+  try { pageBands({ ...base, needs: softNeeds, content: button({ kind: 'primary', label: 'Combine' }) }); } catch (e) { why2 = e.message; }
   ok(/needs-you fix wins the primary/.test(why2), 'with a needs-you item, a primary in the CONTENT THROWS too', why2 || 'no throw');
-  ok(!!pageBands({ ...base, content: button({ kind: 'secondary', label: 'Run synthesis' }) }), 'control: the fix as the one primary, the content secondary, renders');
+  ok(!!pageBands({ ...base, content: button({ kind: 'secondary', label: 'Combine' }) }), 'control: the fix as the one primary, the content secondary, renders');
   ok(primaryCount("<button class='btn btn-primary'>x</button>") === 1 && primaryCount('<button class="btn btn-primary">x</button>') === 1 && primaryCount('<button class="btn btn-secondary">x</button>') === 0,
     'a primary is counted whichever quotes its class attribute uses');
   throws(() => pageBands({ ...base, needs: '', actions: "<button type='button' class='btn btn-primary'>A</button>", content: button({ kind: 'primary', label: 'B' }) }), 'two primaries, one single-quoted, THROW');
@@ -1150,7 +1150,7 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
   const RM = await import('../src/public/next/views/projects/read-model.js');
   const RP = await import('../src/public/next/views/projects/read-page.js');
   const KIT_SS = { ok: true, window: { tokens: 200000, set: false, choices: [200000, 400000, 1000000] }, harness: { tokens: null, set: false },
-    meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'standing brief', tokens: 1300 }] } };
+    meter: { layers: [{ key: 'framing', label: 'framing', tokens: 2000 }, { key: 'brief', label: 'brief', tokens: 1300 }] } };
   const KIT_READ = { ok: true, project: 'harbor-api', domain: 'software', readonly: false, brief: { present: true, text: '# harbor-api\n', bytes: 120 },
     foundations: { budgetBytes: 204800, totalBytes: 300, documents: [{ slug: 'architecture.md', title: 'Architecture', bytes: 300, readFirst: true, atStart: 'read-first', source: { kind: 'curator' } }] },
     knowledgeDomains: ['software'] };
@@ -1249,13 +1249,15 @@ section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words,
     AUTO_BACKUP: 'Back up automatically while The Curator is open · every 15 min · sends only',
     WHO_CAN_CONTINUE: 'Who can continue on this computer', ASK_AGENT_DRAFT: 'Ask your agent to draft them',
     FIT_TO_BUDGET: 'Fit them to the budget', ADD_A_DOCUMENT: 'Add a document…', ADD_A_BRAIN: 'Add a brain…',
-    BRAINS_ROW: 'Your brain and Team’s brain', FOUNDATIONAL: 'Foundational documents',
+    BRAINS_ROW: 'Your brain and Team’s brain', FOUNDATIONAL: 'Foundations',
   };
   for (const [k, v] of Object.entries(want)) ok(W[k] === v, `words.js ${k} = "${v}"`, W[k]);
   ok(W.SNOOZED(2, 'Tue 8 Dec') === '2 snoozed · back Tue 8 Dec', 'SNOOZED(n, day)', W.SNOOZED(2, 'Tue 8 Dec'));
   ok(W.AS_OF_BACKUP('12 min ago') === 'as of its backup 12 min ago', 'AS_OF_BACKUP(age)', W.AS_OF_BACKUP('12 min ago'));
-  ok(Array.isArray(W.RETIRED_AGENTS_WORDS) && ['note', 'session', 'Next session', 'Recent sessions', 'Past sessions', 'stream', 'run', 'Knowledge',
-    'Copy the drafting request', 'Suggest a reading plan'].every((w) => W.RETIRED_AGENTS_WORDS.includes(w)), 'the retired words are listed for the stale-word scans');
+  ok(Array.isArray(W.RETIRED_AGENTS_WORDS) && ['note', 'Next session', 'Recent sessions', 'Past sessions', 'stream', 'run', 'Knowledge',
+    'Copy the drafting request', 'Suggest a reading plan'].every((w) => W.RETIRED_AGENTS_WORDS.includes(w)) && !W.RETIRED_AGENTS_WORDS.includes('session')
+    && Array.isArray(W.RETIRED_WORDS) && ['Sync', 'Ingest', 'Documents', 'Session start', 'Next session'].every((w) => W.RETIRED_WORDS.includes(w)) && !W.RETIRED_WORDS.includes('session'),
+    'the retired words are listed for the stale-word scans (v4.15.0: RETIRED_WORDS app-wide; bare "session" is allowed — an agent\'s run)');
   // The words themselves are page words: no retired word inside any of them.
   const all = Object.values(want).join(' | ');
   ok(!/\bnote\b|\bsession\b|\bstream\b/i.test(all), 'no retired word hides inside the new words', all);
@@ -1274,7 +1276,7 @@ section('§12 v4.13.0 WORDS — shared/words.js says the contract’s §2 words,
     'views/projects/read-wire.js', 'views/home/model.js', 'views/home/page.js', 'views/home.js', 'views/setup-step.js', 'views/ws-delete.js'];
   const RETIRED = /\b(notes?|sessions?)\b|Next session|Recent sessions|Past sessions|Domains → Projects/;
   // An old component default that page.js rewrites on its way out (not shown).
-  const REWRITTEN = new Set(['Open the latest note: ']);
+  const REWRITTEN = new Set(['Open the latest handoff: ']);
   const hits = [];
   for (const f of FILES) {
     const src = readFileSync(path.join(NEXT, f), 'utf8');

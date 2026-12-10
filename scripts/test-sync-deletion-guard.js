@@ -380,7 +380,7 @@ section('§4 PULL — deletions arriving, and local ones before the auto-save');
   for (let i = 9; i < 16; i++) rmSync(path.join(dirB, `articles/wiki/concepts/p${i}.md`));
   const head = headOf(b);
   const rl = await attempt(() => sync.pull());
-  eq(codeOf(rl), 'sync-deletions-need-confirm', 'B: Pull only with 7 pages deleted here asks before its auto-save');
+  eq(codeOf(rl), 'sync-deletions-need-confirm', 'B: Get updates only with 7 pages deleted here asks before its auto-save');
   eq(headOf(b), head, 'B: no auto-save commit was made');
   eq(stagedOf(b), '', 'B: and nothing is left staged');
 }

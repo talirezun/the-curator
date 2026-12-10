@@ -783,7 +783,7 @@ const shortHtml = ui.renderQualification(Object.assign(record({ runsCompleted: 3
 ok(/only 3 of the 9 runs/.test(shortHtml), 'a clean-but-short result says WHICH bar it missed, rather than reading as an unexplained refusal');
 
 const staleHtml = ui.renderQualification(Object.assign(record(), { qualifies: false, stillOffered: false, pages: {}, latencyMs: {} }), 9);
-ok(/no longer in your synced model list/.test(staleHtml), 'a voided measurement says why');
+ok(/no longer in your fetched model list/.test(staleHtml), 'a voided measurement says why');
 ok(/kept here rather than deleted/.test(staleHtml), '…and that the evidence was not destroyed');
 
 // MONEY, THE TRI-STATE, IN THE RENDERED CONFIRM.

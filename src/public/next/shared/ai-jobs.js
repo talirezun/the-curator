@@ -27,13 +27,13 @@
 const freezeRow = (r) => Object.freeze({ ...r, modules: Object.freeze([...r.modules]) });
 
 export const AI_JOBS = Object.freeze([
-  { id: 'ingest',       label: 'Ingest',                        startedFrom: 'Domains › ① Ingest',       lane: 'build', mode: 'json', costShown: 'before (batch) · after', modules: ['src/brain/ingest.js'] },
-  { id: 'compile',      label: 'Compile to wiki',               startedFrom: 'Chat › Compile',           lane: 'build', mode: 'json', costShown: 'before · after',         modules: ['src/brain/compile.js'] },
+  { id: 'ingest',       label: 'Add a source',                        startedFrom: 'Domains › ① Add',       lane: 'build', mode: 'json', costShown: 'before (batch) · after', modules: ['src/brain/ingest.js'] },
+  { id: 'compile',      label: 'Save to wiki',               startedFrom: 'Ask › Save to wiki',           lane: 'build', mode: 'json', costShown: 'before · after',         modules: ['src/brain/compile.js'] },
   { id: 'wiki-health',  label: 'Wiki health',                   startedFrom: 'Domains › ⑤ Wiki health',  lane: 'build', mode: 'json', costShown: 'before · after',         modules: ['src/brain/health-ai.js'] },
-  { id: 'shared-brain', label: 'Shared Brain push & synthesis', startedFrom: 'Domains › ④ Shared Brain', lane: 'build', mode: 'json', costShown: 'after (v3.67.1)',        modules: ['src/brain/sharedbrain-delta.js', 'src/brain/sharedbrain-synthesis.js'] },
-  { id: 'reading-plan', label: 'Suggest a reading plan',        startedFrom: 'Context › ① Documents',    lane: 'build', mode: 'json', costShown: 'before · after',         modules: ['src/brain/reading-plan.js'] },
+  { id: 'shared-brain', label: 'Shared Brain send & Combine', startedFrom: 'Domains › ④ Shared Brain', lane: 'build', mode: 'json', costShown: 'after (v3.67.1)',        modules: ['src/brain/sharedbrain-delta.js', 'src/brain/sharedbrain-synthesis.js'] },
+  { id: 'reading-plan', label: 'Suggest a reading plan',        startedFrom: 'Context › ① Foundations',    lane: 'build', mode: 'json', costShown: 'before · after',         modules: ['src/brain/reading-plan.js'] },
   { id: 'system-check', label: 'System check',                  startedFrom: 'Settings › General',       lane: 'build', mode: 'text', costShown: 'before',                 modules: ['src/brain/diagnostics.js'] },
-  { id: 'chat',         label: 'Chat',                          startedFrom: 'Chat composer',            lane: 'chat',  mode: 'text', costShown: 'after',                  modules: ['src/brain/chat.js'] },
+  { id: 'chat',         label: 'Ask',                          startedFrom: 'Ask composer',            lane: 'chat',  mode: 'text', costShown: 'after',                  modules: ['src/brain/chat.js'] },
 ].map(freezeRow));
 
 /**

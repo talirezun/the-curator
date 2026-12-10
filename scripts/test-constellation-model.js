@@ -59,8 +59,8 @@ console.log('§2 the head line, the legend, the names');
   ok(M.legend({ view: 'answer', quoted: true }).length === 1, 'the legend lists only what is on screen (quoted only → one entry)');
   ok(M.legend({ view: 'answer', quoted: 1, read: 1, via: 1, unlinked: 1, faintRing: 1 }).map((e) => e.key).join() === 'quoted,unlinked,read,via,ring', 'all five when all are present, in order (the one line: quoted · stands alone · read first)');
   // Ask redesign (Amendment 6, 2026-12-06): the legend is ONE line in the proposal's words
-  ok(M.legend({ view: 'answer', quoted: 1, read: 1, unlinked: 1 }).map((e) => e.text).join(' · ') === 'quoted — always shown, same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted',
-    '★ the legend line: "quoted — always shown, same numbers as Sources · stands alone: no links to the other quoted pages · read, not quoted" (MAP-5)');
+  ok(M.legend({ view: 'answer', quoted: 1, read: 1, unlinked: 1 }).map((e) => e.text).join(' · ') === 'quoted — always shown, same numbers as Cited pages · stands alone: no links to the other quoted pages · read, not quoted',
+    '★ the legend line: "quoted — always shown, same numbers as Cited pages · stands alone: no links to the other quoted pages · read, not quoted" (MAP-5)');
   // RETIRED (fix round B, B3): 'the faint ring says "linked from many pages"' — "faint" is a page type switched off only
   ok(M.legend({ view: 'answer', faintRing: 1 })[0].text === 'thin ring = linked from many pages', 'the thin ring says "linked from many pages" (CN-16; B3: never "faint")');
   ok(M.legend({ view: 'brain' }).length === 0, 'no legend on the whole brain');

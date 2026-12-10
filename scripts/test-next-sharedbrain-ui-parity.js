@@ -248,7 +248,7 @@ const {
 // ── Fixtures ────────────────────────────────────────────────────────────
 function conn(over) {
   return Object.assign({
-    id: 'c1', label: 'Cohort', shared_brain_slug: 'cohort', repo: 'org/cohort',
+    id: 'c1', label: 'Group', shared_brain_slug: 'cohort', repo: 'org/cohort',
     local_domains: ['research'], read_only: false, pending_pages: 3,
     permanent_skip: {}, last_synthesis_at: null, is_admin: false,
   }, over || {});
@@ -372,7 +372,7 @@ section('1. Phase 1 — the four properties the first deleted block guarded');
   // asserted as the panel that renders, then on what it says.
   ok(off.includes(explainerMark('sb-enable-info', 'shared.enable').panel),
     '…and the ⓘ that holds the rest IS the shared.enable explainer, rendered in the card');
-  for (const kept of ['By itself it connects you to nothing', 'Nothing leaves this computer until you push']) {
+  for (const kept of ['By itself it connects you to nothing', 'Nothing leaves this computer until you send']) {
     ok(off.includes(kept), `…and the reassurance "${kept}…" is still rendered, not cut`);
   }
   ok(/class="tx-vh-panel"[^>]*hidden/.test(off),
@@ -514,15 +514,15 @@ section('2. Phase 3 — the fifteen properties of the second deleted block');
 
   // ── M16: the never-synthesised case has its own words ─────────────────
   // EXECUTED — the exact string the deleted assertion named survives.
-  ok(formatRelativeTime(null, 'never — ask your admin to run synthesis')
-      === 'never — ask your admin to run synthesis',
+  ok(formatRelativeTime(null, 'never — ask your admin to Combine')
+      === 'never — ask your admin to Combine',
     'formatRelativeTime: a null timestamp yields the caller\'s never-label, not a blank or an epoch');
   ok(formatRelativeTime(undefined, 'X') === 'X' && formatRelativeTime('', 'X') === 'X',
     '…for every falsy shape the API can send');
   const nonNever = formatRelativeTime(new Date().toISOString(), 'never — ask your admin');
   ok(!/never/.test(nonNever),
     '(control) a REAL timestamp does not take the never branch');
-  ok(/never — ask your admin to run synthesis/.test(bodyOf(sharedCode, 'renderCard')),
+  ok(/never — ask your admin to Combine/.test(bodyOf(sharedCode, 'renderCard')),
     '…and the card passes exactly that label for last-synthesis');
 
   // ── M15: permanently-skipped pages can be re-queued ───────────────────
@@ -604,9 +604,9 @@ section('3. Phase 4 — the ten admin properties of the third deleted block');
   // which lives inside a fetch handler.
   const fresh = wizBox.freshState();
   ok(Object.prototype.hasOwnProperty.call(fresh, 'generatedAdminToken'),
-    'wizard: freshState() carries a slot for the generated admin token');
+    'wizard: freshState() carries a slot for the generated admin code');
   ok(fresh.generatedAdminToken === null,
-    '…and it starts empty, so closing the wizard cannot leak the previous cohort\'s token');
+    '…and it starts empty, so closing the wizard cannot leak the previous group\'s token');
   // v3.65.3 (D4): the invite — and with it the admin token — is minted by
   // the TOKEN step's Continue (mintInvite), no longer by admin step 1.
   const adminStep1 = bodyOf(wizardCode, 'mintInvite');
@@ -622,8 +622,8 @@ section('3. Phase 4 — the ten admin properties of the third deleted block');
     '…with the element the token is written into');
   ok(/only here, only once/i.test(admin2),
     '…and says in plain words that this is the only time it will be shown');
-  ok(/not the invite token/i.test(admin2),
-    '…and distinguishes it from the invite token, which IS re-displayable');
+  ok(/not the invite code/i.test(admin2),
+    '…and distinguishes it from the invite code, which IS re-displayable');
 
   // ── 4.1: the shown-once display deliberately does NOT refresh the list ─
   // This is a named invariant — "the card's shown-once token display
@@ -731,7 +731,7 @@ section('4. The OFF STATE joins the button taxonomy and the kit');
     `shared off state: EXACTLY ONE btn-primary across both CTA cards (found ${primaries})`);
   ok(/id="btn-sb-join"[^>]*>|class="btn btn-primary" id="btn-sb-join"/.test(off) &&
      /btn btn-primary" id="btn-sb-join"/.test(off),
-    '…and it is JOIN — the branch whose precondition (an invite token) the reader either holds or does not');
+    '…and it is JOIN — the branch whose precondition (an invite code) the reader either holds or does not');
   ok(/btn btn-secondary" id="btn-sb-create"/.test(off),
     '…while "set one up" is secondary, not a second invitation competing with it');
 
@@ -855,7 +855,7 @@ const secBox = new Function(
   // or `kind` stops being deterministic.
   const both = lens([conn({ id: 'd', shared_brain_slug: 'k', local_domains: ['shared-k'] })], 'shared-k');
   ok(both.contributing.length === 1 && both.mirrors.length === 0 && both.kind === 'contributing',
-    'lens: a connection that both contributes to and mirrors one domain is counted ONCE, as contributing');
+    'lens: a connection that both contributes to and read-only copies one domain is counted ONCE, as contributing');
 
   // Totality — the lens runs on every paint of a page whose data may not
   // have arrived, so every degenerate input must answer rather than throw.
@@ -924,7 +924,7 @@ const secBox = new Function(
     '(control) the census detects a planted enable control in that same file');
   // And the section it WILL host is the one built here, not a second copy.
   ok(/mirrorDomainFor/.test(sharedCode) && !/mirrorDomainFor/.test(domainsCodeLocal),
-    'the lens lives in views/shared.js; domains.js does not re-derive a mirror domain of its own');
+    'the lens lives in views/shared.js; domains.js does not re-derive a read-only copy of its own');
 }
 
 {
@@ -1090,10 +1090,10 @@ const secBox = new Function(
     ok(box.sharedSectionBusy() === false, '…and false on a freshly mounted, idle section');
     const cases = [
       ['acting', { acting: 'push' }, 'an SSE action is attached'],
-      ['shownAdminToken', { shownAdminToken: 'sbat_x' }, 'a shown-once admin token is on screen'],
-      ['invite', { inviteOpen: true, inviteToken: 'abc' }, 'an invite token is displayed'],
+      ['shownAdminToken', { shownAdminToken: 'sbat_x' }, 'a shown-once admin code is on screen'],
+      ['invite', { inviteOpen: true, inviteToken: 'abc' }, 'an invite code is displayed'],
       ['revoke typed', { revokeOpen: true, revokeTyped: 'REVOKE-ab12' }, 'a revoke confirmation is typed'],
-      ['revoke token', { revokeOpen: true, revokeTokenPresent: true }, 'a revoke admin token is in the DOM input'],
+      ['revoke token', { revokeOpen: true, revokeTokenPresent: true }, 'a revoke admin code is in the DOM input'],
     ];
     for (const [name, card, why] of cases) {
       box.__state().cards = { c1: Object.assign({ acting: null }, card) };
@@ -1227,16 +1227,16 @@ const eq = (a, b, label) => ok(a === b, `${label} (got ${JSON.stringify(a)})`);
     ['pendingReading', 'leaveConsequences'].map((n) => extractFunction(shared, n, 'shared.js')).join('\n\n') + '\n' +
     'return { leaveConsequences };')();
   const L = lc.leaveConsequences;
-  ok(/50 pages not yet pushed stay unpushed: push first if they belong in the Shared Brain\./.test(L({ pending_pages: 50 })),
-    'Leave says the 50 pages not yet pushed stay unpushed');
-  ok(/your admin token is removed from this computer with the connection, and rejoining with an invite does not bring it back/.test(L({ pending_pages: 0, has_admin_token: true })),
-    '…and, for an admin, that the admin token goes with it and rejoining does not bring it back');
-  ok(/1 page not yet pushed stays unpushed/.test(L({ pending_pages: 1 })), 'Leave: one page reads singular');
-  ok(/Pages you have not pushed stay unpushed/.test(L({ pending_pages: null })), 'Leave: an unknown count still says unpushed pages stay unpushed');
-  eq(L({ pending_pages: 0 }), '', 'CONTROL Leave: a known zero and no admin token adds nothing');
-  eq(L({ read_only: true, pending_pages: 9 }), '', 'CONTROL Leave: a read-only member pushes nothing, so nothing about pushing is said');
-  ok(!/admin token/.test(L({ pending_pages: 2, has_admin_token: false })), 'CONTROL Leave: a contributor hears nothing about an admin token');
-  ok(/admin token/.test(L({ read_only: true, has_admin_token: true })), 'Leave: an admin token is named even with nothing to push');
+  ok(/50 pages not yet sent stay unsent: send them first if they belong in the Shared Brain\./.test(L({ pending_pages: 50 })),
+    'Leave says the 50 pages not yet sent stay unpushed');
+  ok(/your admin code is removed from this computer with the connection, and rejoining with an invite does not bring it back/.test(L({ pending_pages: 0, has_admin_token: true })),
+    '…and, for an admin, that the admin code goes with it and rejoining does not bring it back');
+  ok(/1 page not yet sent stays unsent/.test(L({ pending_pages: 1 })), 'Leave: one page reads singular');
+  ok(/Pages you have not sent stay unsent/.test(L({ pending_pages: null })), 'Leave: an unknown count still says unpushed pages stay unpushed');
+  eq(L({ pending_pages: 0 }), '', 'CONTROL Leave: a known zero and no admin code adds nothing');
+  eq(L({ read_only: true, pending_pages: 9 }), '', 'CONTROL Leave: a read-only member sends nothing, so nothing about pushing is said');
+  ok(!/admin code/.test(L({ pending_pages: 2, has_admin_token: false })), 'CONTROL Leave: a member hears nothing about an admin code');
+  ok(/admin code/.test(L({ read_only: true, has_admin_token: true })), 'Leave: an admin code is named even with nothing to push');
   ok(!/<script>/.test(L({ pending_pages: '<script>' })), 'CONTROL Leave: a non-number count is not echoed');
 }
 {
@@ -1252,10 +1252,10 @@ const eq = (a, b, label) => ok(a === b, `${label} (got ${JSON.stringify(a)})`);
   )(() => false);
   lBox.notifyHost();
   eq(lBox.seen.length, 0, 'D6: while the panel is LOADING it reports no lens at all — never enabled:false as a reading');
-  lBox.__setState({ loading: false, enabled: true, connections: [conn({ id: 'z', label: 'Cohort', local_domains: ['research'] })], cards: {} });
+  lBox.__setState({ loading: false, enabled: true, connections: [conn({ id: 'z', label: 'Group', local_domains: ['research'] })], cards: {} });
   lBox.notifyHost();
   eq(lBox.seen.length, 1, '…and once it has loaded it reports, once');
-  eq(lBox.seen[0].label, 'Cohort', '…naming the brain, so the head can say WHICH');
+  eq(lBox.seen[0].label, 'Group', '…naming the brain, so the head can say WHICH');
   eq(lBox.seen[0].kind, 'contributing', '…as contributing');
   lBox.__setState({ loading: false, enabled: false, flagError: 'boom', connections: [], cards: {} });
   lBox.notifyHost();
@@ -1360,7 +1360,7 @@ const eq = (a, b, label) => ok(a === b, `${label} (got ${JSON.stringify(a)})`);
 }
 {
   // The full view's two false labels (D10, D11), fixed there too.
-  ok(!/Run synthesis \(admin\)/.test(sharedCode), 'D10: "Run synthesis (admin)" is gone — the route has no admin gate');
+  ok(!/Run synthesis \(admin\)/.test(sharedCode), 'D10: "Combine (admin)" is gone — the route has no admin gate');
   ok(/Usually the admin runs this\./.test(sharedCode), '…and the confirm says who usually runs it instead');
   ok(!/in the Domains tab/.test(sharedCode), 'D11: no "Domains tab" — there has been none since v3.64.0');
   ok(/router\.post\('\/:id\/synthesize', gate, async/.test(R('src/routes/sharedbrain.js')),

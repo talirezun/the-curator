@@ -1215,9 +1215,9 @@ try {
     assertTrue(DOMAINS_GITIGNORE_RULES.includes('**/.obsidian/workspace.json'), 'rule: **/.obsidian/workspace.json is present, anchored to match at ANY depth');
     assertTrue(!DOMAINS_GITIGNORE_RULES.includes('.obsidian/workspace.json'), 'rule: the un-prefixed, root-anchored-only form is NOT present — the regression this guards against');
     assertTrue(!DOMAINS_GITIGNORE_RULES.includes('.obsidian/'), 'rule: the directory is NOT ignored wholesale — appearance/graph/plugin settings still sync unless the user opts out some other way');
-    assertTrue(DOMAINS_GITIGNORE_RULES.includes('*.base'), 'rule: *.base is present (mirrors the app repo .gitignore)');
-    assertTrue(DOMAINS_GITIGNORE_RULES.includes('Untitled.md'), 'rule: Untitled.md is present (mirrors the app repo .gitignore)');
-    assertTrue(DOMAINS_GITIGNORE_RULES.includes('Untitled 1.md'), 'rule: "Untitled 1.md" is present (mirrors the app repo .gitignore)');
+    assertTrue(DOMAINS_GITIGNORE_RULES.includes('*.base'), 'rule: *.base is present (read-only copies the app repo .gitignore)');
+    assertTrue(DOMAINS_GITIGNORE_RULES.includes('Untitled.md'), 'rule: Untitled.md is present (read-only copies the app repo .gitignore)');
+    assertTrue(DOMAINS_GITIGNORE_RULES.includes('Untitled 1.md'), 'rule: "Untitled 1.md" is present (read-only copies the app repo .gitignore)');
     // Do-not-invent-patterns guard: only the entries the coordinator named
     // as "the relevant entries" from the app repo's own Obsidian-leftover
     // block — not the whole block (no .canvas, no behind-the_curtain.md).
@@ -1708,7 +1708,7 @@ try {
       'pull-only names pruned folders as well as the file count');
     assertEq(view.describeResult('pull', { pulled: true, filesChanged: 0, pruned: [] }),
       'Already up to date — nothing new on GitHub.',
-      'a pull with nothing incoming says "already up to date", not "Pulled 0 files"');
+      'a pull with nothing incoming says "already up to date", not "Updated 0 files"');
 
     // (g) Singular/plural, and the pruned-name cap.
     assertTrue(view.describeResult('pull', { filesChanged: 1, pruned: [] }).includes('1 change from'),
@@ -2290,12 +2290,12 @@ try {
       'one-arg plural sentence is unchanged');
     assertEq(badge.syncBadgeTitle(0, undefined), 'Sync', 'explicit undefined behaves like the one-arg call');
 
-    assertEq(badge.syncBadgeTitle(0, 5), 'Sync — 5 files waiting to pull from GitHub',
+    assertEq(badge.syncBadgeTitle(0, 5), 'Sync — 5 files waiting to get changes from GitHub',
       'incoming-only tooltip names the pull direction');
-    assertEq(badge.syncBadgeTitle(0, 1), 'Sync — 1 file waiting to pull from GitHub',
+    assertEq(badge.syncBadgeTitle(0, 1), 'Sync — 1 file waiting to get changes from GitHub',
       'one incoming file is singular');
     assertEq(badge.syncBadgeTitle(2, 5),
-      'Sync — 2 changes not backed up yet; 5 files waiting to pull from GitHub',
+      'Sync — 2 changes not backed up yet; 5 files waiting to get changes from GitHub',
       'both directions are named separately in the tooltip');
     assertEq(badge.syncBadgeTitle(0, 0), 'Sync', 'a measured zero incoming adds no clause');
     assertEq(badge.syncBadgeTitle(0, null), 'Sync — could not check GitHub for incoming changes',

@@ -113,7 +113,7 @@ function section(t) { console.log(`\n${t}`); }
 
 const browser = await launchBrowser({ headless: true });
 if (!browser) {
-  console.log('⊘ SKIPPED — no Chromium-family browser found on this machine.');
+  console.log('⊘ SKIPPED — no Chromium-family browser found on this computer.');
   console.log('  This suite measures real rendering; there is nothing to measure without one.');
   process.exit(0);
 }

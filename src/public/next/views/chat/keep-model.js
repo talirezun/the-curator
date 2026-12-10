@@ -23,27 +23,27 @@
 export const SHAPES = Object.freeze(['research-page', 'full']);
 
 export const KEEP_WORDS = Object.freeze({
-  button: 'Keep',
-  kicker: 'Keep this research',
-  save: 'Save to your wiki',
+  button: 'Save to wiki',
+  kicker: 'Save this research',
+  save: 'Save to wiki',
   shapes: Object.freeze({
     'research-page': 'One research page',
     full: 'Research page + new topic pages',
   }),
   fullSub: 'may add entity and concept pages',
   view: 'Save this view',
-  viewSub: 'the selection, layers and this answer — kept with the chat',
+  viewSub: 'the selection, layers and this answer — kept with the conversation',
   views: 'Saved views',
   copy: 'Copy as Markdown',
   copySub: 'questions, answers, sources as [[links]]',
   free: 'free',
   copied: 'Copied to the clipboard',
   copyFailed: 'Could not copy here — select the text in the answer instead',
-  viewSaved: 'View saved with this chat',
+  viewSaved: 'View saved with this conversation',
   viewFailed: 'Could not save the view',
-  viewsFull: 'This chat already keeps 20 saved views, the most one chat holds',
-  viewMirror: 'This chat is in a read-only domain: views cannot be saved here',
-  noChat: 'Ask a question first: research is kept with its chat',
+  viewsFull: 'This conversation already keeps 20 saved views, the most one conversation holds',
+  viewMirror: 'This conversation is in a read-only domain: views cannot be saved here',
+  noChat: 'Ask a question first: research is kept with its conversation',
   estimating: 'Checking the cost…',
   noEstimate: 'The cost could not be estimated',
   saving: 'Saving…',
@@ -194,7 +194,7 @@ export function copyAsMarkdown(conv) {
       out.push('', text.trim());
       const pages = Array.isArray(m.citedPages) ? m.citedPages : Array.isArray(m.citations) ? m.citations : [];
       const uniq = [...new Set(pages.filter((p) => typeof p === 'string' && p))];
-      if (uniq.length) out.push('', 'Sources: ' + uniq.map(link).join(' · '));
+      if (uniq.length) out.push('', 'Cited pages: ' + uniq.map(link).join(' · '));
     }
   }
   const sel = Array.isArray(c.selection) ? c.selection.filter((s) => s && typeof s.path === 'string') : [];

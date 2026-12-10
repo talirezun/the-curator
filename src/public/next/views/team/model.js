@@ -58,10 +58,10 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
  */
 export function pullState(conn, now = Date.now()) {
   const t = ms(conn && conn.last_pull_at);
-  if (t === null) return { kind: 'off', text: 'Not pulled yet', recent: false };
+  if (t === null) return { kind: 'off', text: 'No updates yet', recent: false };
   const age = fmtAge(conn.last_pull_at, now) || 'a while ago';
   const recent = now - t <= PULL_RECENT_DAYS * DAY;
-  return { kind: recent ? 'ready' : 'off', text: 'Pulled ' + age, recent };
+  return { kind: recent ? 'ready' : 'off', text: 'Updated ' + age, recent };
 }
 
 /**
@@ -95,7 +95,7 @@ export function sendPaid(conn) {
 export function sendPriceNote(conn) {
   const est = conn && conn.estimate;
   const s = SBM.priceState(est);
-  if (s === 'needs-key') return 'add an AI key in Settings to send';
+  if (s === 'needs-key') return 'add an API key in Settings to send';
   if (s === 'unpriced') return 'summarised on ' + (str(est.modelLabel) || 'your AI model') + ' · its price is not published, so no estimate';
   if (s === 'unknown') return 'spends API credits · no estimate could be made';
   return '';
@@ -160,7 +160,7 @@ export function peopleCount(conn, people) {
  * returned as it came.
  */
 export function pullOutcomeWords(message) {
-  const m = /^Pull complete:\s*([^.]*)\.?(?:\s*Local domain:\s*\S+)?\s*$/.exec(String(message || '').trim());
+  const m = /^(?:Pull complete|Updates received):\s*([^.]*)\.?(?:\s*Local domain:\s*\S+)?\s*$/.exec(String(message || '').trim());
   if (!m) return String(message || '');
   const parts = m[1].split(/,\s*/).filter(Boolean);
   if (parts.length && /^(\d+) new$/.test(parts[0])) {
@@ -503,8 +503,8 @@ export function tokenMark(t, o = {}) {
   const v = t && typeof t === 'object' ? t.verdict : null;
   const at = t && typeof t.checked_at === 'string' && ms(t.checked_at) !== null ? t.checked_at : null;
   const now = num(o.now) !== null ? o.now : Date.now();
-  if (v === 'works') return { kind: 'ready', text: 'Token works', checkedAt: at, checked: at ? fmtAge(at, now) : null };
-  if (v === 'rejected') return { kind: 'error', text: 'Token rejected', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'works') return { kind: 'ready', text: 'GitHub token works', checkedAt: at, checked: at ? fmtAge(at, now) : null };
+  if (v === 'rejected') return { kind: 'error', text: 'GitHub token rejected', checkedAt: at, checked: at ? fmtAge(at, now) : null };
   // v4.11.2 (A6, owner option b): GitHub lets the token read but not send.
   if (v === 'read-only') return { kind: 'error', text: 'Can’t send · read only', checkedAt: at, checked: at ? fmtAge(at, now) : null };
   if (v === 'inconclusive') return { kind: 'unknown', text: 'Can’t tell yet', checkedAt: at, checked: at ? fmtAge(at, now) : null };
@@ -533,6 +533,6 @@ export function connectionFacts(conn, o = {}) {
     failed: skips.length,
     adminToken: role === 'admin' ? 'kept on this computer' : '',
     role,
-    parts: ['your GitHub token', 'what is shared'].concat(role === 'admin' ? ['admin token'] : []),
+    parts: ['your GitHub token', 'what is shared'].concat(role === 'admin' ? ['admin code'] : []),
   };
 }

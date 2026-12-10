@@ -65,7 +65,7 @@ export function renderSettingsHeader(m) {
     kicker: 'Settings',
     title: 'Settings',
     statusSentence: x.sentence || '',
-    primaryAction: '<button type="button" class="btn btn-secondary" id="stg-guide-btn">Show setup guide</button>',
+    primaryAction: '<button type="button" class="btn btn-secondary" id="stg-guide-btn">Show Setup</button>',
     strip: x.pro && typeof x.strip === 'string' ? x.strip : '',
     tabs: tabs({ id: SETTINGS_TABS_ID, label: 'Settings', items: x.items || [], active: x.tab, pro: !!x.pro }),
   }) + '</div>';
@@ -129,7 +129,7 @@ export function providersCardHtml(rowsHtml) {
 export function chatRowHtml(c) {
   const x = c || {};
   if (!x.label) return '';
-  const meta = [x.price, x.pick ? 'your pick in Chat: ' + x.pick : 'the same model unless you pick another in Chat'].filter(Boolean).join(' · ');
+  const meta = [x.price, x.pick ? 'your pick in Ask: ' + x.pick : 'the same model unless you pick another in Ask'].filter(Boolean).join(' · ');
   return '<div class="stg-card" data-stg-chat>' + row({ title: 'Answers on ' + x.label, meta }) + '</div>';
 }
 
@@ -183,7 +183,7 @@ export function ghTokenFailNotice(failed, repo) {
   if (!failed) return '';
   return notice({ tone: 'attention', title: 'Your saved GitHub token did not read that repository.',
     line: (repo ? 'The test of ' + repo + ' failed, so a project mirroring it cannot update. ' : '')
-      + 'Replace the token, or check that it can read the repository.' });
+      + 'Replace the GitHub token, or check that it can read the repository.' });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

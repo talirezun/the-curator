@@ -83,7 +83,7 @@ export function nameHint(tc) {
   if (st === 'off') parts.push('Backup is not connected, so only this computer shows it for now.');
   else if (st === 'unavailable' || t.publishable === false) parts.push('This computer can’t share its name with your other computers.');
   else parts.push('Your other computers see it after this computer’s next backup.');
-  parts.push('Renaming never moves your notes.');
+  parts.push('Renaming never moves your pages.');
   return parts.join(' ');
 }
 

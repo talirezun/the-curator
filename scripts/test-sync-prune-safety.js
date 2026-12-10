@@ -796,7 +796,7 @@ console.log('\n8. THE WORDING — the sentence must be true of what actually hap
   const one = view.describePruned(['ghost']);
   assertTrue(!/domain/i.test(one),
     `the pruned sentence never calls the folder a domain — got: ${one}`);
-  assertTrue(one.includes('removed 1 folder deleted on another machine (ghost)'),
+  assertTrue(one.includes('removed 1 folder deleted on another computer (ghost)'),
     `it says what is actually provable — got: ${one}`);
   assertTrue(view.describePruned(['a', 'b']).includes('removed 2 folders'),
     'plural agrees');
@@ -814,7 +814,7 @@ console.log('\n8. THE WORDING — the sentence must be true of what actually hap
     pulled: true, filesChanged: 4, pruned: ['ghost'], prunedKept: ['Inbox'],
   });
   assertTrue(pullMsg.includes('Brought in 4 changes')
-    && pullMsg.includes('removed 1 folder deleted on another machine (ghost)')
+    && pullMsg.includes('removed 1 folder deleted on another computer (ghost)')
     && pullMsg.includes('kept 1 folder that still holds local files (Inbox)'),
     `pull-only reports all three facts — got: ${pullMsg}`);
   assertTrue(!/deleted domain/.test(pullMsg),

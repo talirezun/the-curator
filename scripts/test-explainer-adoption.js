@@ -403,16 +403,16 @@ ok(/const MCP_DOMAIN_CONSEQUENCE = [\s\S]{0,200}Ask every time[\s\S]{0,60}name t
    /renderDescription\(MCP_DOMAIN_CONSEQUENCE\)/.test(settingsCode),
   'MCP default domain: the mis-aimed-write consequence is printed under the listbox');
 // Shared Brain token: expiry.
-ok(/const TOKEN_EXPIRY_NOTE = 'When the token expires, Push and Pull stop working, and GitHub sends no warning\.'/.test(sharedCode) &&
+ok(/const TOKEN_EXPIRY_NOTE = 'When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning\.'/.test(sharedCode) &&
    /escapeHtml\(TOKEN_EXPIRY_NOTE\)/.test(fnBody(sharedCode, 'sbBlock')),
-  'Shared Brain: the token-expiry consequence is printed beside Check now (the tab\'s Access token row, v4.7.0)');
+  'Shared Brain: the token-expiry consequence is printed beside Check now (the tab\'s GitHub token row, v4.7.0)');
 // v4.7.0: the row's reading is the model's ("Not checked · GitHub tokens
 // expire without notice"), behaviour-pinned by test-shared-brain-page.js.
 ok(/TOKEN_EXPIRY_WORDS = 'GitHub tokens expire without notice'/.test(code(byRel['views/shared-brain/model.js'] ? byRel['views/shared-brain/model.js'].src : '')),
-  '…and an unchecked token’s row says so, unfolded');
+  '…and an unchecked GitHub token’s row says so, unfolded');
 // Wizard attribution: irreversibility.
 const wizCode = code(byRel['views/shared-brain-wizard.js'].src);
-ok(/const ATTRIBUTION_FIXED_NOTE = 'Fixed when you join: changing it means leaving and joining again\. ' \+\s*'It applies only to future pushes and cannot remove a name already published\.'/.test(wizCode) &&
+ok(/const ATTRIBUTION_FIXED_NOTE = 'Fixed when you join: changing it means leaving and joining again\. ' \+\s*'It applies only to future sends and cannot remove a name already published\.'/.test(wizCode) &&
    /escapeHtml\(ATTRIBUTION_FIXED_NOTE\)/.test(fnBody(wizCode, 'panelStep4')),
   'wizard step 4: what is irreversible about attribution is in the visible hint');
 // Sync: no in-app revert, and the git route back, beside the actions.
@@ -438,9 +438,9 @@ const syncCode = code(byRel['views/sync.js'].src);
 }
 // Chat: the state line.
 const chatCode = code(byRel['views/chat.js'].src);
-ok(/its knowledge lives in another domain \\u2014 this chat reads only ' \+ state\.activeDomain/.test(fnBody(chatCode, 'projectKnowledgeReadout')),
-  'Chat: "its knowledge lives in another domain" is in the picker’s footer reading');
-ok(/parts\.push\(k\.defaulted\s*\?\s*'this chat is reading ' \+ state\.activeDomain/.test(fnBody(chatCode, 'projectKnowledgeReadout')),
+ok(/its knowledge lives in another domain \\u2014 this conversation reads only ' \+ state\.activeDomain/.test(fnBody(chatCode, 'projectKnowledgeReadout')),
+  'Ask: "its knowledge lives in another domain" is in the picker’s footer reading');
+ok(/parts\.push\(k\.defaulted\s*\?\s*'this conversation is reading ' \+ state\.activeDomain/.test(fnBody(chatCode, 'projectKnowledgeReadout')),
   '…gated on a CHOSEN list, as the old panel note was (a defaulted project\u2019s knowledge is its own domain)');
 ok(!/another domain|not on this computer/.test(fnBody(chatCode, 'projectInfoPanelHtml')),
   '…and the project ⓘ appends no state line any more');

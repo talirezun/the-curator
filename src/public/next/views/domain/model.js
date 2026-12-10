@@ -21,6 +21,7 @@
 //            quiet "‹ Back to ‹tab›" line.
 
 import { fmtCount, fmtPages, fmtAge, fmtSize } from '../../shared/format.js';
+import { ENTITIES, CONCEPTS, SUMMARIES } from '../../shared/words.js';
 
 /** The tab strip's id prefix (DOM ids `dmt-tab-<id>`, `dmt-panel-<id>`). */
 export const DOMAIN_TABS_ID = 'dmt';
@@ -211,15 +212,15 @@ export function sidebarFigure(pageCount) {
  *  Pro adds Domain files (CLAUDE.md, index.md, log.md and the originals). */
 export const KIND_CHOICES = Object.freeze([
   { id: 'all', label: 'All' },
-  { id: 'entities', label: 'People & things' },
-  { id: 'concepts', label: 'Ideas' },
-  { id: 'summaries', label: 'Sources' },
+  { id: 'entities', label: ENTITIES },
+  { id: 'concepts', label: CONCEPTS },
+  { id: 'summaries', label: SUMMARIES },
 ]);
 export const FILES_CHOICE = Object.freeze({ id: 'files', label: 'Domain files' });
 /** Pro's lens: which kind of document the table lists. */
 export const LENS_CHOICES = Object.freeze([
   { id: 'wiki', label: 'Wiki' },
-  { id: 'context', label: 'Project files' },
+  { id: 'context', label: 'Foundations' },
   { id: 'all', label: 'All' },
 ]);
 
@@ -241,9 +242,9 @@ export function kindCounts(entries) {
 export function holdsParts(counts) {
   const c = counts || {};
   return [
-    { label: 'People & things', value: whole(c.entities) || 0, tone: 'brain' },
-    { label: 'Ideas', value: whole(c.concepts) || 0, tone: 'brain-soft' },
-    { label: 'Sources', value: whole(c.summaries) || 0, tone: 'brain-dim' },
+    { label: 'Entities', value: whole(c.entities) || 0, tone: 'brain' },
+    { label: 'Concepts', value: whole(c.concepts) || 0, tone: 'brain-soft' },
+    { label: 'Summaries', value: whole(c.summaries) || 0, tone: 'brain-dim' },
   ];
 }
 
@@ -425,7 +426,7 @@ export function otherFilesLine(other) {
 
 /** Domain files (Pro chip; was the Files tab): one row per file, from
  *  GET /api/wiki/:domain/files. */
-const FILE_KIND = { raw: 'Original source', wiki: 'Wiki file', schema: 'Domain schema', other: 'Other note' };
+const FILE_KIND = { raw: 'Original source', wiki: 'Wiki file', schema: 'Domain schema', other: 'Other file' };
 export function fileRows(listing, now = Date.now()) {
   const l = listing || {};
   const all = [].concat(l.schema || [], l.wiki || [], l.raw || [], l.other || []);

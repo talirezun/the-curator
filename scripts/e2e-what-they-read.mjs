@@ -55,7 +55,7 @@ const W = buildWorld(base);
   mkdirSync(path.join(m, 'wiki', 'entities'), { recursive: true });
   mkdirSync(path.join(m, 'wiki', 'concepts'), { recursive: true });
   mkdirSync(path.join(m, 'wiki', 'summaries'), { recursive: true });
-  writeFileSync(path.join(m, 'CLAUDE.md'), '---\nreadonly: true\n---\n# Domain: Lab Notes\n\nA Shared Brain mirror (synthetic).\n');
+  writeFileSync(path.join(m, 'CLAUDE.md'), '---\nreadonly: true\n---\n# Domain: Lab Notes\n\nA Shared Brain read-only copy (synthetic).\n');
   writeFileSync(path.join(m, 'wiki', 'index.md'), '# Index\n\n- [[entities/analytical-engine]]\n');
   writeFileSync(path.join(m, 'wiki', 'log.md'), '# Log\n');
   writeFileSync(path.join(m, 'wiki', 'entities', 'analytical-engine.md'), '---\ntype: entity\n---\n# Analytical Engine\n\nA design.\n');
@@ -74,7 +74,7 @@ const api = (p, init) => fetch(origin + p, { ...(init || {}), headers: { 'Conten
 const MEM = '/api/memory/' + DOMAIN + '/' + PROJECT;
 
 // A long brief (m7: line 118 of a long brief), written through the product's own route.
-const LONG_BRIEF = ['# ' + PROJECT + ' — standing brief', '', '## Purpose', '', 'A small static website for a museum exhibit on early computing.', '']
+const LONG_BRIEF = ['# ' + PROJECT + ' — brief', '', '## Purpose', '', 'A small static website for a museum exhibit on early computing.', '']
   .concat(Array.from({ length: 40 }, (_, i) => '- Purpose detail ' + (i + 1) + ': the exhibit page keeps one idea per room.'))
   .concat(['', '## How to work here', ''])
   .concat(Array.from({ length: 40 }, (_, i) => (i + 1) + '. Work step ' + (i + 1) + ' — keep the change small and say it in the handoff.'))
@@ -177,7 +177,7 @@ try {
         text: root.textContent, measured: (root.querySelector('[data-rd-measured]') || {}).textContent || '' };
     });
     step('the window bar is drawn to scale (the fill is the share of the window, ±0.3 points)', Math.abs(m.drawnPct - m.share) <= 0.3, JSON.stringify(m).slice(0, 300));
-    step('three rows: Brief · Foundational documents · Your brain and Team’s brain', JSON.stringify(m.rows) === JSON.stringify(['Brief', 'Foundational documents', 'Your brain and Team’s brain']), JSON.stringify(m.rows));
+    step('three rows: Brief · Foundations · Your brain and Team’s brain', JSON.stringify(m.rows) === JSON.stringify(['Brief', 'Foundations', 'Your brain and Team’s brain']), JSON.stringify(m.rows));
     step('no Reading budget row, no "Knowledge", no "session" on the tab', !/Reading budget|Knowledge|\bsession\b|\bnote\b/i.test(m.text.replace(/Change window or budget/g, '')), m.text.slice(0, 400));
     step('"measured just now" is said beside the picture', /^measured just now/.test(m.measured.trim()), m.measured);
   }
@@ -186,7 +186,7 @@ try {
   // ═══ 2 · A row opens the drawer and stays selected; Esc returns to it ═══
   await pressAt('#rd-row-documents');
   await until('the documents drawer', () => !!document.querySelector('#reader-root [data-kit-table="rd-docs"]'));
-  step('Foundational documents opens its drawer with the table', (await drawerTitle()) === 'Foundational documents');
+  step('Foundations opens its drawer with the table', (await drawerTitle()) === 'Foundations');
   step('the pressed row stays selected while its drawer is open', JSON.stringify(await selected()) === '["documents"]', JSON.stringify(await selected()));
   step('the selected row says so to a screen reader (aria-expanded)', await page.evaluate(() => document.getElementById('rd-row-documents').getAttribute('aria-expanded') === 'true'));
   await esc();
@@ -297,7 +297,7 @@ try {
   await until('the choice drawer', () => !!document.querySelector('#reader-root [data-rd-doors]'));
   const doors = await page.evaluate(() => [...document.querySelectorAll('#reader-root [data-rd-doors] .kit-row-title')].map((t) => t.textContent.trim()));
   step('Add a document… opens ONE choice drawer with four doors', JSON.stringify(doors) === JSON.stringify(['From this computer', 'From GitHub', 'Write one here', 'Ask your agent to draft them']), JSON.stringify(doors));
-  step('the Foundational documents row stays selected', JSON.stringify(await selected()) === '["documents"]');
+  step('the Foundations row stays selected', JSON.stringify(await selected()) === '["documents"]');
   await shot('r3-add-a-document');
   await pressAt('#rd-door-draft');
   await until('the drafting request', () => !!document.getElementById('rd-draft-text'));
@@ -333,7 +333,7 @@ try {
   await pressAt('#reader-root [data-rd-brain-add="shared-lab-notes"]');
   await until('the brains drawer', () => /Your brain and Team/.test(document.querySelector('#reader-root #kit-drawer-title') ? document.querySelector('#reader-root #kit-drawer-title').textContent : ''), null, 10000);
   const kd = await api(MEM);
-  step('Add writes knowledgeDomains through the existing PATCH (the mirror included)', Array.isArray(kd.knowledgeDomains) && kd.knowledgeDomains.includes('shared-lab-notes'), JSON.stringify(kd.knowledgeDomains));
+  step('Add writes knowledgeDomains through the existing PATCH (the read-only copy included)', Array.isArray(kd.knowledgeDomains) && kd.knowledgeDomains.includes('shared-lab-notes'), JSON.stringify(kd.knowledgeDomains));
   await esc();
   await drawerGone();
   await until('the row meta', () => /Team’s brain: Lab Notes/.test((document.querySelector('#rd-host [data-rd-row="brains"] .kit-row-meta') || {}).textContent || ''), null, 6000).catch(() => null);

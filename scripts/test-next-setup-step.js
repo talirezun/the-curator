@@ -199,7 +199,7 @@ section('§2  the tile: ready / N to fix / repository not set — never a score'
   ok(t(null).value === 'not checked' && t({ ok: false }).value === 'not checked', 'no reading: "not checked"');
   ok(t(maint()).value === 'repository not set' && t(maint()).sub === 'Claude Code · Antigravity · 1 computer',
     'the maintainer: "repository not set", sub "Claude Code · Antigravity · 1 computer" (two installs, ONE computer)', JSON.stringify(t(maint())));
-  ok(t(old()).sub === 'Claude Code · Antigravity · 2 computers', 'v3.77.0 shape: two machine names on two computers stay two', t(old()).sub);
+  ok(t(old()).sub === 'Claude Code · Antigravity · 2 computers', 'v3.77.0 shape: two computer names on two computers stay two', t(old()).sub);
   const all = JSON.stringify([t(old()), t({ ...old(), toFix: [] }), t(maint())]);
   ok(!/%|score|\d+\s*\/\s*\d+/i.test(all), 'no percentage, no fraction, no score');
 }
@@ -229,7 +229,7 @@ section('§3  repository not set: a quiet note naming what was not checked, and 
   'the fold: FOUND ON THIS COMPUTER · WHY · [Use this folder]');
   ok(/id="mem-setup-repo-input"/.test(fold.body) && /data-setup-act="save-repo">Use</.test(fold.body) && /data-setup-act="pick-repo">Choose…</.test(fold.body),
     '…then the typed field, Use and Choose…');
-  ok(/The folder you set is kept on this computer only, never synced\./.test(fold.body), '…and "The folder you set is kept on this computer only, never synced."');
+  ok(/The folder you set is kept on this computer only, never backed up\./.test(fold.body), '…and "The folder you set is kept on this computer only, never backed up."');
   ok(!/pick-repo/.test(S.renderSetupBody({ data: maint() }, { pickUnavailable: 'No picker here — type the path.' }))
     && /No picker here — type the path\./.test(S.renderSetupBody({ data: maint() }, { pickUnavailable: 'No picker here — type the path.' })),
   'no native picker: Choose… is withheld WITH its reason');
@@ -340,7 +340,7 @@ section('§7  the Tools table');
   ok(/cur-setup-st-q">partly checked</.test(body) && /cur-setup-st-none">no save from here</.test(body), 'status words from the payload: partly checked, no save from here');
   // v4.2.0 fix (e2e A, confusion 7): the computer's NAME, never its folder id —
   // two installs share the host part here, so each carries a short tag.
-  ok(/>talis-macbook-pro·acb0<\/span><span class="mem-ws-mine">this computer</.test(body) && !/talis-macbook-pro-acb035</.test(body), 'saved from this computer: the machine\'s NAME (not its folder id) and the chip');
+  ok(/>talis-macbook-pro·acb0<\/span><span class="mem-ws-mine">this computer</.test(body) && !/talis-macbook-pro-acb035</.test(body), 'saved from this computer: the computer\'s NAME (not its folder id) and the chip');
   ok(/data-setup-act="tool-open" data-tool="claude-code"/.test(body), 'a row opens the tool\'s evidence (in the reader)');
   ok(/<span class="cur-setup-st cur-setup-st-ok">MCP<span class="visually-hidden"> configured<\/span>/.test(body), 'a part that is fine: its name, the word only for a screen reader');
   ok(metaOf(html, 'setup-tools') === '2 agent harnesses', 'fold meta with nothing to fix: "2 agent harnesses"', metaOf(html, 'setup-tools'));
@@ -368,17 +368,17 @@ section('§8  computers are PHYSICAL — two installs on one Mac are one row');
   ok(metaOf(html, 'setup-computers') === '1 computer · 2 installs', 'fold meta: "1 computer · 2 installs"', metaOf(html, 'setup-computers'));
   ok(/>talis-macbook-pro·acb0<\/span><span class="mem-ws-mine">this computer<\/span>/.test(body), 'named by its newest install (its NAME, not the folder id), with the "this computer" chip');
   ok(/<span class="mem-setup-sub">Mac app · source checkout talis-macbook-pro·17d2 \(also saved as mac-17d23c\)<\/span>/.test(body),
-    'its installs on a secondary line, with the second machine name', (body.match(/mem-setup-sub">[^<]*/) || [''])[0]);
-  ok(/Computer<\/th><th scope="col">Harnesses that saved<\/th><th scope="col">Newest save<\/th><th scope="col">Curator<\/th><th scope="col">Sync/.test(body), 'columns COMPUTER · HARNESSES THAT SAVED · NEWEST SAVE · CURATOR · SYNC');
+    'its installs on a secondary line, with the second computer name', (body.match(/mem-setup-sub">[^<]*/) || [''])[0]);
+  ok(/Computer<\/th><th scope="col">Harnesses that saved<\/th><th scope="col">Newest save<\/th><th scope="col">Curator<\/th><th scope="col">Backup/.test(body), 'columns COMPUTER · HARNESSES THAT SAVED · NEWEST SAVE · CURATOR · BACKUP');
   ok(/Antigravity, Claude Code/.test(body) && /3\.78\.0/.test(body), 'tools from every install; the newest install\'s Curator version');
   const t = textOf(body);
-  ok(t.includes('Back up now pulls and pushes your whole knowledge folder — every domain.') && t.includes('5 files not on GitHub, across all domains.'),
+  ok(t.includes('Back up now sends and brings in your whole knowledge folder — every domain.') && t.includes('5 files not on GitHub, across all domains.'),
     'the sync scope, said honestly', t.slice(-400));
   ok(/data-age-prefix="GitHub checked"/.test(body) && /nothing waiting there/.test(t), 'when GitHub was last checked, and what was waiting');
   const capped = { ...maint(), sync: { ...maint().sync, incoming: new Array(20).fill('x'), incomingCapped: true } };
   ok(/20 files waiting there \(first 20 files\)/.test(textOf(S.renderSetupBody({ data: capped }, {}))), 'a capped list says "(first 20 files)"');
-  ok(/<div class="mem-k-doors mem-setup-doors"><button type="button" class="btn btn-secondary btn-xs" data-setup-act="sync">Back up now<\/button><button type="button" class="btn btn-ghost btn-xs" data-setup-act="open-sync">Open Sync<\/button><\/div>/.test(body),
-    'buttons: Back up now (secondary) · Open Sync (ghost)');
+  ok(/<div class="mem-k-doors mem-setup-doors"><button type="button" class="btn btn-secondary btn-xs" data-setup-act="sync">Back up now<\/button><button type="button" class="btn btn-ghost btn-xs" data-setup-act="open-sync">Open Backup<\/button><\/div>/.test(body),
+    'buttons: Back up now (secondary) · Open Backup (ghost)');
   ok(/synced/.test(body) && /5 changes to send/.test(t), 'this computer\'s sync cell: when it synced and what it has to send');
   const nosync = S.renderSetupBody({ data: { ...maint(), sync: { configured: false } } }, { openFolds: ALL_OPEN });
   ok(/Backup is not set up on this computer/.test(nosync) && !/data-setup-act="sync"/.test(foldNamed(nosync, 'setup-computers').body), 'no Personal Sync: said, and no Back up now');
@@ -483,13 +483,13 @@ section('§13 the explainer');
   // RETIRED BY NAME (release 6.1, P6-D0): 'context.setup is an explainer
   // titled Agents (the tab it opens from, phase 2)'. It is the ⓘ of the
   // Agent harnesses tab's readiness grid now:
-  ok(!!e && e.title === 'Ready to resume' && /Another computer shows only what a save there proves/.test(e.lead), 'context.setup is the readiness grid\'s explainer ("Ready to resume"), and says another computer shows only what a save proves');
+  ok(!!e && e.title === 'Can continue' && /Another computer shows only what a save there proves/.test(e.lead), 'context.setup is the readiness grid\'s explainer ("Can continue"), and says another computer shows only what a save proves');
   const all = [e.lead, ...(e.points || []).map((p) => p.text), e.try || '', ...((e.visual && e.visual.rows) || []).flat()].join(' ');
   // RETIRED BY NAME (release 6.1): 'Check again (the one verb, phase 2) reads
   // the files again; the agent harnesses need not be running' — the explainer
   // no longer explains the button (its words are on the button, CHECK_AGAIN).
   ok(/code checkout, not your knowledge folder; set per computer/.test(all), 'the repository: a code checkout, separate from the knowledge folder, per computer');
-  ok(/two installs on one Mac count once/.test(all), 'Computers: installs on one Mac are grouped');
+  ok(/two copies on one Mac count once/.test(all), 'Computers: installs on one Mac are grouped');
   ok(/Back up now\*\* backs up, brings in others’ changes/.test(all), 'Back up now backs up and brings in the other computers’ changes');
   // Re-pointed (release 6.1): the connect flow's own word for a custom harness.
   ok(/\*\*Another agent…\*\*/.test(all) && /'Another agent…'/.test(readFileSync(new URL('../src/public/next/views/memory.js', import.meta.url), 'utf8')), 'custom agent harnesses: the ⓘ names the connect flow\'s own "Another agent…"');
@@ -532,7 +532,7 @@ const v379 = () => {
       fixes: [
         { kind: 'copy-block', label: 'Copy instructions', file: 'AGENTS.md' },
         { kind: 'reveal', path: '/Users/t/code/ott/AGENTS.md', label: 'Reveal AGENTS.md' },
-        { kind: 'copy-command', label: 'Copy the git command that commits and pushes it', cwd: '/Users/t/code/ott', cwdDisplay: '~/code/ott',
+        { kind: 'copy-command', label: 'Copy the git command that commits and sends it', cwd: '/Users/t/code/ott', cwdDisplay: '~/code/ott',
           command: 'git add AGENTS.md && git commit -m "Add The Curator instructions" && git push' },
       ] },
     { tool: 'antigravity', kind: 'wrong-scope', at: iso(3 * 864e5), machine: 'mac-b', thisMachine: false,
@@ -585,7 +585,7 @@ section('§15 every button is labelled with what it does — fixes[] in order (a
   const b0 = S.fixButtons(d.toFix[0], d.repo);
   const order = [...b0.matchAll(/data-setup-act="([a-z-]+)"/g)].map((m) => m[1]);
   ok(JSON.stringify(order) === '["copy-block","reveal","copy-command"]', 'block missing: Copy instructions · Reveal AGENTS.md · Copy the git command — in the payload\'s order', JSON.stringify(order));
-  ok(/>Copy agent instructions</.test(b0) && />Reveal AGENTS\.md</.test(b0) && />Copy the git command that commits and pushes it</.test(b0), '…each with the payload\'s own label', b0);
+  ok(/>Copy agent instructions</.test(b0) && />Reveal AGENTS\.md</.test(b0) && />Copy the git command that commits and sends it</.test(b0), '…each with the payload\'s own label', b0);
   ok(/data-cmd="git add AGENTS\.md &amp;&amp; git commit -m &quot;Add The Curator instructions&quot; &amp;&amp; git push" data-cwd="~\/code\/ott"/.test(b0),
     'the git command rides escaped, with the folder to run it in (the toast names it)', b0);
   ok(/^<button type="button" class="btn btn-secondary btn-xs"/.test(b0) && (b0.match(/btn-ghost/g) || []).length === 2, 'the first button is the primary action; the rest are ghost');
@@ -626,7 +626,7 @@ section('§16 how each part travels — a greyscale pill per fold, one line per 
   ok([pill('setup-tools'), pill('setup-repo'), pill('setup-computers')].every((p) => /mem-ws-mine/.test(p) && /<svg /.test(p) && !/style=|cur-sb-dot|identity/.test(p)),
     'each is the .mem-ws-mine pill with a glyph — no colour, no identity dot');
   const count = (key) => textOf(foldNamed(html, key).body);
-  ok(count('setup-tools').includes('MCP settings, skills and hooks are set up on each computer; nothing syncs them.'), 'Tools: nothing syncs them');
+  ok(count('setup-tools').includes('MCP settings, skills and hooks are set up on each computer; Backup does not carry them.'), 'Tools: nothing syncs them');
   ok(count('setup-computers').includes('Handoffs, the brief and documents travel by Back up now — not by the project’s git.'), 'Computers: they travel by Back up now');
   const set = S.renderSetupBody({ data: { ...old(), toFix: [] } }, { openFolds: ALL_OPEN });
   ok(textOf(foldNamed(set, 'setup-repo').body).includes('These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.'),
@@ -737,8 +737,8 @@ section('§18 a computer, in the reader (contract §C)');
   const saves = /Each harness’s newest save<\/h3><ul class="mem-setup-ev-lines">([\s\S]*?)<\/ul>/.exec(here.bodyHtml);
   ok(!!saves && (saves[1].match(/<li>/g) || []).length === 1 && /Claude Code<\/span> · /.test(saves[1]) && /saved under “claude-code”/.test(saves[1]) && /Curator 3\.79\.0/.test(saves[1]) && !/3\.78\.0/.test(saves[1]),
     'each tool\'s NEWEST save only — with its date, the name it saved under and its Curator version', saves && saves[1]);
-  ok(/Last synced/.test(here.bodyHtml) && /1 file here not on GitHub yet, across all domains\./.test(here.bodyHtml) && /1 file waiting on GitHub for this Mac\./.test(here.bodyHtml)
-    && /Back up now pulls and pushes your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Back up now reaches');
+  ok(/Last backed up/.test(here.bodyHtml) && /1 file here not on GitHub yet, across all domains\./.test(here.bodyHtml) && /1 file waiting on GitHub for this Mac\./.test(here.bodyHtml)
+    && /Back up now sends and brings in your whole knowledge folder — every domain\./.test(here.bodyHtml), 'this computer: last sync, what it has to send, what waits, and how far Back up now reaches');
   const there = S.computerReaderContent(d, 1);
   ok(/saved under “main”/.test(there.bodyHtml) && /cur-setup-st-fix">not its own name “antigravity”/.test(there.bodyHtml), 'another computer\'s tool that saved under another name: flagged, "not its own name"', there.bodyHtml);
   ok(/A newer handoff from it is waiting in your backup on GitHub\. Back up now before you start the agent\./.test(there.bodyHtml) && /data-setup-act="sync">Back up now</.test(there.bodyHtml),
@@ -771,7 +771,7 @@ section('§19 a file reads as a DOCUMENT: soft line breaks inside a paragraph (s
     .replace(/^export\s+/gm, '');
   const renderMarkdown = new Function('icon', mdSrc + '\nreturn renderMarkdown;')(() => '<svg></svg>');
   const wrapped = 'This repository\'s working state lives in The Curator. At the START of every session call the\n'
-    + 'my-curator MCP tool get_project_context with project "ott" and read the standing brief\n'
+    + 'my-curator MCP tool get_project_context with project "ott" and read the brief\n'
     + 'and latest handoff before acting.';
   const doc = wrapped + '\n\nSecond paragraph,\nwrapped too.\n\n```\nline one\nline two\n```\n\n- item one\n  continues here\n- item two\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\nHard break  \nkept.';
   const html = S.fileBodyHtml(doc, null, null, null, renderMarkdown);
@@ -931,7 +931,7 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
       block: { state: 'fix', word: 'missing' }, hooks: { state: 'none', word: '—' } } };
   const agd = { ...maint(), repo: { path: '/Users/t/code/ott', display: '~/code/ott', exists: true }, tools: [ag],
     toFix: [{ tool: 'antigravity', kind: 'block-missing', file: 'AGENTS.md', text: 'AGENTS.md in ~/code/ott has no Curator instructions.', detail: 'Paste them at the very top.',
-      fixes: [{ kind: 'copy-block', label: 'Copy instructions' }, { kind: 'copy-command', label: 'Copy the git command that commits and pushes it',
+      fixes: [{ kind: 'copy-block', label: 'Copy instructions' }, { kind: 'copy-command', label: 'Copy the git command that commits and sends it',
         command: 'git add -- AGENTS.md && git commit -m x -- AGENTS.md && git push', cwdDisplay: '~/code/ott' }] }] };
   const agh = S.toolReaderContent(agd, 'antigravity').bodyHtml;
   const ags = S.toolGuideSteps(ag, agd).steps;
@@ -943,7 +943,7 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
     'A12: the skills step is titled "Add the skill" (never "Teach it how to use The Curator"), in the steps and the reader', skillStep && skillStep.title);
   ok((agh.match(/has no Curator instructions/g) || []).length === 1 && /data-guide-step="block"[\s\S]*has no Curator instructions/.test(agh),
     'the to-fix line is shown ONCE, inside step 3 — never again above the guide');
-  ok(/data-guide-step="block"[\s\S]*data-setup-act="copy-command"[^>]*data-cmd="git add -- AGENTS\.md/.test(agh), '…with its own buttons: the git command that commits and pushes it');
+  ok(/data-guide-step="block"[\s\S]*data-setup-act="copy-command"[^>]*data-cmd="git add -- AGENTS\.md/.test(agh), '…with its own buttons: the git command that commits and sends it');
   ok(/Unzip both into <span class="mem-setup-inline-path">~\/\.gemini\/config\/plugins\/&lt;plugin&gt;\/skills\/<\/span>/.test(agh), 'step 2 says where the skills go for this tool');
   // A done item is a ✓ with "— done" for a screen reader (Agents setup: the
   // done list); a step left keeps its state word.
@@ -953,7 +953,7 @@ section('§23 a tool that is not ready opens on its numbered SETUP GUIDE');
   const cu = { id: 'my-harness', label: 'My Harness', custom: true, userAdded: true, status: 'no-save', saved: { at: null }, reads: ['AGENTS.md'],
     mcpSnippet: { format: 'json', text: '{}' }, parts: { mcp: { state: 'cant-check', word: 'config location not known' }, skills: { state: 'cant-check', word: '?' },
       block: { state: 'unmeasured', word: 'AGENTS.md has no Curator block' }, hooks: { state: 'none', word: '—' } },
-    instructionFixes: [{ kind: 'copy-block', label: 'Copy instructions' }, { kind: 'copy-command', label: 'Copy the git command that commits and pushes it',
+    instructionFixes: [{ kind: 'copy-block', label: 'Copy instructions' }, { kind: 'copy-command', label: 'Copy the git command that commits and sends it',
       command: 'git add -- AGENTS.md && git commit -m "Add The Curator instructions" -- AGENTS.md && git push', cwdDisplay: '~/code/ott' }] };
   const cus = S.toolGuideSteps(cu, { ...agd, tools: [cu], toFix: [] }).steps;
   ok(cus[0].state === 'cant' && /most harnesses read this mcpServers shape/.test(cus[0].html), 'a custom tool: MCP "can’t check here", with the generic entry');
@@ -990,7 +990,7 @@ section('§24 the Tools fold says what "ready" takes, in one sentence');
     P.setPlatform(plat);
     const html = S.fixButtons(door, null);
     ok(html.includes('>Open Settings › Agents<'), (plat || 'unknown') + ': button says "Open Settings › Agents"');
-    ok(!/this (Mac|PC|computer)|Tools on this/.test(html), (plat || 'unknown') + ': no machine word and no "Tools on this" in the buttons');
+    ok(!/this (Mac|PC|computer)|Tools on this/.test(html), (plat || 'unknown') + ': no computer word and no "Tools on this" in the buttons');
   }
   P.setPlatform(null);
   ok(/>Open Settings › Agents</.test(S.fixButtons({ fix: { kind: 'settings', label: 'Open Tools on this Mac' } }, null)),
@@ -1048,13 +1048,13 @@ section('§26 P5-D12 (audit M4): the connect flow\'s OWN prose and the steps rea
     const st2 = S.toolGuideSteps(t2, { ...d, tools: [t2] }).steps.find((x) => x.key === 'mcp');
     ok(plainOk(stripTags(st2.html + st2.doors)), 'Simple: the ' + (variant.custom ? 'custom agent' : 'unmeasured') + ' form is in the plain words too', stripTags(st2.html).slice(0, 300));
   }
-  const ev = S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP bridge', lines: ['ok'] }] }, d);
+  const ev = S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP server', lines: ['ok'] }] }, d);
   ok(ev[0].heading === 'Connection to The Curator', 'Simple: the reader\'s heading is "Connection to The Curator"', ev[0].heading);
   const ev2 = S.toolEvidence({ id: 'x', label: 'X', bridge: { word: 'ok' } }, d);
   ok(ev2.some((e) => e.heading === 'Connection to The Curator') && !ev2.some((e) => /MCP/.test(e.heading)), 'Simple: and so for an older server\'s cells');
   await PRO.setPro(true);
   const proStep = S.toolGuideSteps(ws, d).steps.find((x) => x.key === 'mcp');
-  ok(/Add this entry to/.test(stripTags(proStep.html)) && S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP bridge', lines: ['ok'] }] }, d)[0].heading === 'Connection (MCP)',
+  ok(/Add this entry to/.test(stripTags(proStep.html)) && S.toolEvidence({ ...ws, evidence: [{ heading: 'MCP server', lines: ['ok'] }] }, d)[0].heading === 'Connection (MCP)',
     'Pro: the technical words stay (dumb cross-check)', stripTags(proStep.html).slice(0, 300));
 }
 

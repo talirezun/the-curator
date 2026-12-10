@@ -355,7 +355,7 @@ function domainLastEventText(d) {
   if (!d || !d.lastIngestDate) return null;
   const kind = (d.lastIngestKind === 'ingest' || d.lastIngestKind === 'compile')
     ? d.lastIngestKind : null;
-  const verb = kind === 'compile' ? 'Compiled' : kind === 'ingest' ? 'Ingested' : 'Last write';
+  const verb = kind === 'compile' ? 'Saved to wiki' : kind === 'ingest' ? 'Added' : 'Last write';
   const title = (typeof d.lastIngestTitle === 'string' && d.lastIngestTitle) ? d.lastIngestTitle : null;
   return title ? (verb + ' · ' + title) : verb;
 }
@@ -380,18 +380,18 @@ function lastWriteReading(d, now) {
   const date = d && d.lastIngestDate;
   const age = date ? formatDayAge(date, now) : null;
   if (!age) {
-    return { meta: 'nothing ingested yet', tile: 'nothing yet',
-      tileName: 'Sources \u2014 nothing ingested yet \u2014 open the Ingest section' };
+    return { meta: 'nothing added yet', tile: 'nothing yet',
+      tileName: 'Sources \u2014 nothing added yet \u2014 open the Add tab' };
   }
   const kind = d.lastIngestKind === 'ingest' || d.lastIngestKind === 'compile' ? d.lastIngestKind : null;
   if (kind === 'ingest') {
-    return { meta: 'last ingest ' + age, tile: age,
-      tileName: 'Sources, last ingest ' + age + ' \u2014 open the Ingest section' };
+    return { meta: 'last added ' + age, tile: age,
+      tileName: 'Sources, last added ' + age + ' \u2014 open the Add tab' };
   }
   const what = kind === 'compile' ? 'compile' : 'write';
   return { meta: 'last ' + what + ' ' + age, tile: '\u2014',
     tileName: 'Sources \u2014 the newest entry in the log is a ' + what + ' (' + age +
-      '), so the last ingest date is not shown \u2014 open the Ingest section' };
+      '), so the last added date is not shown \u2014 open the Add tab' };
 }
 
 // ── Health category definitions ───────────────────────────────────────────
@@ -522,9 +522,9 @@ const DOMAIN_BLURB = explainerHtml('domains.page');
 // v3.71.1: the ⓘ is the `ingest.page` explainer — the SAME entry the
 // standalone Ingest view's header carries, so ① and that view explain the one
 // thing with one text. `{btn, panel}`, composed once.
-const MIRROR_PROJECTS_NOTE = 'This mirror is read-only. Its projects cannot be created, renamed or deleted here: work in your own contributing domain instead.';
+const MIRROR_PROJECTS_NOTE = 'This read-only copy cannot be changed here. Its projects cannot be created, renamed or deleted: work in your own domain instead.';
 const READONLY_SERVER_PROJECTS_NOTE = 'This server can list projects but not change them. Update The Curator to create, rename or delete a project from here.';
-const MIRROR_WARNING = 'Fix issues in your personal contributing domain instead; changes made here are overwritten on the next Pull.';
+const MIRROR_WARNING = 'Repair issues in your own domain instead; changes made here are overwritten on the next Get updates.';
 
 // ── Module state ───────────────────────────────────────────────────────────
 // Kept at module scope (not reset on every onEnter) so switching away to
@@ -1346,14 +1346,14 @@ function onSharedLensChange(summary) {
  */
 function sharedHeadReading(summary) {
   if (!summary || typeof summary !== 'object' || summary.error) return '';
-  if (summary.enabled !== true) return 'off on this install';
+  if (summary.enabled !== true) return 'off in this copy of The Curator';
   const label = typeof summary.label === 'string' ? summary.label : '';
   const contributing = summary.contributingCount || 0;
   if (summary.kind === 'contributing' && contributing > 0) {
     return contributing === 1 && label ? 'contributes to ' + label : 'contributes to ' + contributing;
   }
   if (summary.kind === 'mirror' && (summary.mirrorCount || 0) > 0) {
-    return label ? 'mirror of ' + label : 'mirror';
+    return label ? 'read-only copy of ' + label : 'mirror';
   }
   if (summary.orphan) return 'no connection';
   return 'not part of any';
@@ -2068,7 +2068,7 @@ async function loadDomainsList(token) {
  *            path?:string, title?:string, detail?:string}}
  */
 /** The title of a folder change refused because Sync is connected (picker and typed path alike). */
-const SYNC_CONNECTED_FOLDER_TITLE = 'Disconnect Sync before you change the folder';
+const SYNC_CONNECTED_FOLDER_TITLE = 'Disconnect Backup before you change the folder';
 
 function classifyPickResponse(status, body) {
   const b = (body && typeof body === 'object') ? body : {};
@@ -3014,7 +3014,7 @@ async function runRenameDomain() {
     state.lifecycle = null;
     state.banner = {
       tone: 'success',
-      text: applied.message + (result.syncWarning ? ' This change will propagate to GitHub on your next Sync.' : ''),
+      text: applied.message + (result.syncWarning ? ' This change will propagate to GitHub on your next backup.' : ''),
     };
     succeeded = true;
   } catch (err) {
@@ -3083,10 +3083,10 @@ function deleteDomainOutcome(form, result) {
   return 'Deleted “' + name + '”.' +
     (where
       ? ' It was moved to The Curator’s trash, at ' + where + '. To restore it, open Settings › Trash and press Restore — or move that folder back into ' +
-        'your domains folder and rename it ' + form.slug + '.'
+        'your knowledge folder and rename it ' + form.slug + '.'
       : '') +
     (result && result.syncWarning
-      ? ' The deletion propagates to GitHub on your next Sync, and from there to your other computers — ' +
+      ? ' The deletion propagates to GitHub on your next backup, and from there to your other computers — ' +
         'the trash copy exists only on this one.'
       : '');
 }
@@ -3953,7 +3953,7 @@ function renderSidebar(token) {
       badgesHtml:
         (readonly
           ? '<span class="dm-row-mirror">RO</span>' +
-            '<span class="visually-hidden">Read-only Shared Brain mirror</span>'
+            '<span class="visually-hidden">Read-only copy of a Shared Brain</span>'
           : '') +
         // "Your brain" (y1): the health mark ends the row in BOTH modes — ◆ N
         // or ✓ — drawn by Wiki health's own badge (its content is Health's).
@@ -4212,8 +4212,8 @@ const PROJECT_BRIEF_TEMPLATE = [
   '',
   '## Read before you…',
   '',
-  'Which Document to open for which kind of work. Documents marked',
-  '"read first" arrive with every session; name the rest here and an agent opens',
+  'Which foundation to open for which kind of work. Foundations marked',
+  '"Always read" arrive with every session; name the rest here and an agent opens',
   'them by name.',
   '',
   '- …change how anything is built: architecture.md',
@@ -4759,7 +4759,7 @@ function domainFilesModel() {
   if (!f || f.loading) return { state: 'loading' };
   if (f.error) return { state: 'error', error: f.error };
   const l = f.listing || {};
-  const notes = ['Original sources stay on the computer that added them; they are not synced.'];
+  const notes = ['Original files stay on the computer that added them; they are not backed up.'];
   if (l.rawTruncated || l.otherTruncated) notes.push('This list is incomplete: the folder holds more files than it shows.');
   return { state: 'ready', rows: fileRows(l, Date.now()), sortBy: state.filesSort, notes };
 }
@@ -5208,11 +5208,11 @@ function renderMain(token) {
         // stops being the only thing the eye lands on.
         body:
           '<div class="dm-empty-lines">' +
-            '<div>Already have a knowledge base? If you have used The Curator before — on this ' + thisMachine() + ', ' +
-            'another machine, or a synced folder — point it at that folder and every domain, page and ' +
+            '<div>Already have a knowledge folder? If you have used The Curator before — on this ' + thisMachine() + ', ' +
+            'another computer, or a backed-up folder — point it at that folder and every domain, page and ' +
             'link comes back exactly as it was. Nothing is copied, moved or converted.</div>' +
             '<div>Starting fresh? Create a domain: name it, pick a starting schema, and it is ready to ' +
-            'ingest into. Nothing is written until you confirm.</div>' +
+            'add them into. Nothing is written until you confirm.</div>' +
           '</div>' + renderLookedInLine(),
         actionHtml:
           '<div class="dm-empty-actions">' +
@@ -5386,10 +5386,10 @@ function renderProjectLifecycleCard() {
       '<div class="dm-lc-card dm-lc-danger">' +
         '<div class="dm-lc-title">Delete project “' + escapeHtml(f.project) + '”?</div>' +
         '<div class="dm-lc-body">This removes the brief, every Handoff under it, and ' +
-          'every journal line — the notes your agents left for each other. Those are often the only record ' +
+          'every Save history line — the handoffs your agents left for each other. Those are often the only record ' +
           'of decisions nobody wrote down anywhere else. The wiki in this domain is NOT touched. ' +
           'The project’s folder is moved to The Curator’s trash, not erased, and can be restored by ' +
-          'moving it back. With GitHub Sync on, your next Sync still removes it from GitHub.' +
+          'moving it back. With Backup on, your next backup still removes it from GitHub.' +
         '</div>' +
         '<label class="dm-lc-label" for="dm-proj-confirm">Type <span class="mono">' + escapeHtml(f.project) +
           '</span> to confirm</label>' +
@@ -5660,7 +5660,7 @@ function foundationsField(f, busy) {
   const info = explainerMark('dm-proj-fnd-info', 'domains.new-project-documents');
   return (
     '<div class="dm-lc-label dm-proj-fnd-head">' +
-      '<span>Documents</span>' + info.btn +
+      '<span>Foundations</span>' + info.btn +
     '</div>' +
     info.panel +
     // ── THE FIELD'S OWN STACK, SO THE RHYTHM IS ONE RULE (v3.61.1) ────────
@@ -5672,7 +5672,7 @@ function foundationsField(f, busy) {
     // rather than `.tx-note + .fnd-init`, because shared/text.css owns the
     // `tx-` prefix outright and this stylesheet may not declare a rule on one.
     '<div class="dm-proj-fnd-stack">' +
-    renderDescription('Where this project keeps the documents agents read first.') +
+    renderDescription('Where this project keeps the foundations agents always read.') +
     // v3.71.1: the "Set once — never both" note is GONE. It was false since
     // per-document sources (v3.69.0): a project can hold documents written
     // here, copied, and mirrored from folders and GitHub, in any mix.
@@ -6119,7 +6119,7 @@ async function openMemoryPageFromBrowse(row) {
           data.role ? 'role: ' + data.role : null,
           data.source && data.source.kind === 'repo' && data.source.path
             ? 'source: ' + data.source.path : 'written for this project',
-          data.readFirst ? 'read first' : null,
+          data.readFirst ? 'Always read' : null,
           data.truncated ? 'truncated at the read cap' : null,
           data.sanitisedOnRead ? 'sanitised on read' : null,
         ].filter(Boolean),
@@ -6137,7 +6137,7 @@ async function openMemoryPageFromBrowse(row) {
         // route does not send (the other half of the same v3.61.0 defect).
         readonlyNote: (data.source && data.source.kind === 'repo')
           ? 'Mirrored from the folder — edit it there, then refresh.'
-          : 'Edit this in Projects, under What they read › Documents.',
+          : 'Edit this in Projects, under What they read › Foundations.',
         bodyHtml: (notes.length ? notes.map((n) => renderDescription(n)).join('') : '')
           + renderMarkdown(body),
         backlinks: [],
@@ -6159,7 +6159,7 @@ async function openMemoryPageFromBrowse(row) {
       // a field the store computed. Each renders as a tag chip.
       tags: [
         row.kind === 'handoff' && row.scope ? 'scope: ' + row.scope : null,
-        row.kind === 'handoff' && row.machine ? 'machine: ' + row.machine : null,
+        row.kind === 'handoff' && row.machine ? 'computer: ' + row.machine : null,
         part && part.truncated ? 'truncated at the read cap' : null,
         part && part.sanitisedOnRead ? 'sanitised on read' : null,
         part && part.headingsSuspect ? 'repeated headings' : null,
@@ -6171,7 +6171,7 @@ async function openMemoryPageFromBrowse(row) {
       bodyHtml: present
         ? renderMarkdown(body)
         : renderDescription('This file is not there any more. The list was read when this domain '
-          + 'was opened; an agent may have saved over it or a sync may have moved it since.'),
+          + 'was opened; an agent may have saved over it or a backup may have moved it since.'),
       backlinks: [],
     }, mount);
   } catch (err) {
@@ -6225,15 +6225,15 @@ function renderLifecycleCard() {
     const num = (k) => (pv && typeof pv[k] === 'number' ? pv[k] : null);
     const rest = [];
     const projects = num('projects');
-    if (projects) rest.push('the Memory of ' + pluralize(projects, 'project') + ' (briefs, Handoffs and Journals)');
+    if (projects) rest.push('the project context of ' + pluralize(projects, 'project') + ' (briefs, Handoffs and Save history)');
     const convs = num('conversationCount');
     if (convs) rest.push(pluralize(convs, 'saved conversation'));
     const raw = num('rawSources');
-    if (raw) rest.push(pluralize(raw, 'raw source file'));
+    if (raw) rest.push(pluralize(raw, 'original file'));
     const joined = rest.length > 1 ? rest.slice(0, -1).join(', ') + ' and ' + rest[rest.length - 1] : (rest[0] || '');
     const tail = pv
       ? (joined ? ', together with ' + joined : '')
-      : ', together with its projects’ Memory, its saved conversations and its raw sources';
+      : ', together with its projects’ context, its saved conversations and its original files';
     const trashDir = pv && typeof pv.trashDir === 'string' && pv.trashDir ? pv.trashDir : null;
     const matches = deleteConfirmMatches(f);
     return (
@@ -6242,16 +6242,16 @@ function renderLifecycleCard() {
         '<div class="dm-lc-body">This removes <span class="mono">domains/' + escapeHtml(f.slug) + '/</span>' +
           (pages === null ? ' and every page in it' : ' and all ' + pluralize(pages, 'page') + ' in it') +
           escapeHtml(tail) + '.' +
-          (raw ? ' Raw sources are never sent to GitHub Sync, so the trash holds their only copy.' : '') +
+          (raw ? ' Original files are never sent to Backup, so the trash holds their only copy.' : '') +
         '</div>' +
         '<div class="dm-lc-body">It is moved to The Curator’s trash' +
           (trashDir ? ', <span class="mono">' + escapeHtml(trashDir) + '/domains/</span>' : '') +
           ', not erased — you can restore it from Settings › Trash. ' +
           'Nothing empties the trash automatically.' +
           (pv && pv.syncConfigured
-            ? ' GitHub Sync is on: your next Sync removes it from GitHub and from your other computers.'
+            ? ' Backup is on: your next backup removes it from GitHub and from your other computers.'
             : '') +
-          (readonly ? ' This is a Shared Brain mirror — deleting it removes only your local copy, and a future Pull recreates it.' : '') +
+          (readonly ? ' This is a read-only copy of a Shared Brain — deleting it removes only your copy, and a future Get updates recreates it.' : '') +
         '</div>' +
         '<label class="dm-lc-label" for="dm-lc-confirm">Type <span class="mono">' + escapeHtml(f.slug) +
           '</span> to confirm</label>' +
@@ -6278,9 +6278,9 @@ function renderLifecycleCard() {
     if (state.readonlySet.has(f.slug)) {
       return (
         '<div class="dm-lc-card">' +
-          '<div class="dm-lc-title">Read-only mirrors cannot be renamed</div>' +
-          '<div class="dm-lc-body">' + escapeHtml(f.displayName || f.slug) + ' is a Shared Brain mirror. Its folder name ' +
-            '(<span class="mono">' + escapeHtml(f.slug) + '</span>) is what marks it as a mirror — renaming it would make the ' +
+          '<div class="dm-lc-title">Read-only copies cannot be renamed</div>' +
+          '<div class="dm-lc-body">' + escapeHtml(f.displayName || f.slug) + ' is a read-only copy of a Shared Brain. Its folder name ' +
+            '(<span class="mono">' + escapeHtml(f.slug) + '</span>) is what marks it as a read-only copy — renaming it would make the ' +
             // ── THE OLD SENTENCE POINTED AT A CONTROL THAT DOES NOT EXIST
             // (corrected v3.64.0). It read "Rename the brain from the Shared
             // Brain view instead." There is no rename there, and there never
@@ -6288,8 +6288,8 @@ function renderLifecycleCard() {
             // only PATCH the server makes to a connection is the one an
             // operation writes for itself. The name comes from the cohort
             // that created the Shared Brain, so that is what this says now.
-            'next Pull create a second copy alongside it. The name comes from the Shared Brain ' +
-            'this mirrors — it is not yours to change from here.</div>' +
+            'next Get updates create a second copy alongside it. The name comes from the Shared Brain ' +
+            'this read-only copies — it is not yours to change from here.</div>' +
           '<div class="dm-lc-actions"><button class="btn btn-ghost" id="dm-lc-cancel">Close</button></div>' +
         '</div>'
       );
@@ -6321,7 +6321,7 @@ function renderLifecycleCard() {
     '<div class="dm-lc-card">' +
       '<div class="dm-lc-title">New domain</div>' +
       '<div class="dm-lc-body">A domain is one compounding wiki. The template picks the starting schema that tells the ' +
-        'AI how to categorise what you ingest — you can edit it later.</div>' +
+        'AI how to categorise what you add — you can edit it later.</div>' +
       '<label class="dm-lc-label" for="dm-lc-name">Name</label>' +
       '<input class="dm-lc-input" id="dm-lc-name" type="text" placeholder="e.g. Articles" value="' + escapeHtml(f.displayName) + '"' + (busy ? ' disabled' : '') + ' />' +
       '<label class="dm-lc-label" for="dm-lc-desc">Description <span class="dm-lc-optional">(optional)</span></label>' +
@@ -6542,9 +6542,9 @@ async function runProjectAction() {
       ? body.foundationsError : null;
     const detailParts = [];
     if (fndErr) {
-      detailParts.push('The project was created, but its Documents were not set up: ' +
+      detailParts.push('The project was created, but its Foundations were not set up: ' +
         (fndErr.message || fndErr.reason || 'the server refused it') +
-        '. Choose again from Projects › What they read › Documents.');
+        '. Choose again from Projects › What they read › Foundations.');
     }
     if (failed.length) {
       detailParts.push(failed.length + ' file' + (failed.length === 1 ? '' : 's') +
@@ -8347,7 +8347,7 @@ function healthDrawerContent(key) {
     return drawerContent(Object.assign(base, {
       line: (list ? n0(list.length) : n0(report.dismissedRecords || 0)) + ' left as is · ' + name,
       body: drawerSection({ label: 'What you chose to leave', body: renderAnchorHere('drawer:left', crossMountBusy) + body }) +
-        drawerNote('Bring back puts an item on its list again. What you leave as is stays left on every computer that syncs.'),
+        drawerNote('Bring back puts an item on its list again. What you leave as is stays left on every computer on this Backup.'),
     }));
   }
   if (key === 'compare') {
@@ -8421,7 +8421,7 @@ function healthDrawerContent(key) {
     // The last one just left as is is still drawn, saying so with its Undo, until it goes
     // (takeHealthNote's lastInGroup): an empty list would have dropped its outcome.
     body: drawerSection({ label: issues.length === 1 ? 'The 1 on this list' : 'The ' + n0(issues.length) + ' on this list', body: issues.length || Object.keys(state.leftRows || {}).some((k) => state.leftRows[k].group === key && state.leftRows[k].slug === state.activeSlug) ? drawerIssueRows(key, type, issues, readonly) : drawerNote('Nothing is left on this list.') }) + checks +
-      (key === 'orphans' || key === 'brokenLinksOpen' ? drawerNote('Leave as is takes one off the list on every computer that syncs; Left as is brings it back.') : ''),
+      (key === 'orphans' || key === 'brokenLinksOpen' ? drawerNote('Leave as is takes one off the list on every computer on this Backup; Left as is brings it back.') : ''),
     footer,
   }));
 }
@@ -8743,8 +8743,8 @@ function renderBanner(banner) {
 // a `read-only mirror` pill carrying it.
 function renderMirrorNote() {
   return renderStatus({
-    title: 'This domain is a read-only Shared Brain mirror',
-    detail: 'Fixes here would be overwritten on the next Pull — fix issues in your personal contributing domain, then push from Sync.',
+    title: 'This domain is a read-only copy of a Shared Brain',
+    detail: 'Repairs here would be overwritten on the next Get updates — repair issues in your own domain, then send from Team’s brain.',
   });
 }
 
@@ -9515,7 +9515,7 @@ async function askUndoChange(slug, id) {
     anchor: rowKey,
     title: 'Undo “' + c.title + '”?',
     body: undoWords(c).body,
-    warn: 'This works on this computer only. Another computer that already has this change gets these pages back after both computers sync again.',
+    warn: 'This works on this computer only. Another computer that already has this change gets these pages back after both computers back up again.',
     confirmLabel: 'Undo',
     busyLabel: 'Undoing…',
     run: () => runUndoChange(slug, id),

@@ -83,7 +83,7 @@ const origin = `http://localhost:${port}`;
 for (let i = 0; i < 150; i++) { try { if ((await fetch(origin + '/api/version')).ok) break; } catch { /* not yet */ } await delay(200); }
 
 // A synthetic invite (invites are metadata only — no credential in them).
-const INVITE = 'sbi_' + Buffer.from(JSON.stringify({ v: 1, repo: 'e2e-owner/e2e-brain', name: 'E2E Cohort', shared_domain: 'e2e-cohort', branch: 'main', storage_type: 'github' })).toString('base64url');
+const INVITE = 'sbi_' + Buffer.from(JSON.stringify({ v: 1, repo: 'e2e-owner/e2e-brain', name: 'E2E Group', shared_domain: 'e2e-cohort', branch: 'main', storage_type: 'github' })).toString('base64url');
 const PASTED_LINK = 'https://github.com/e2e-owner/e2e-brain.git';
 const FAKE_PAT = 'github_pat_E2E' + 'x'.repeat(40);
 
@@ -315,7 +315,7 @@ try {
   await press('.cfd-cancel');
 
   // The pasted link is a repository.
-  await page.evaluate(() => { for (const [id, v] of [['sbw-admin-name', 'E2E Cohort'], ['sbw-admin-shared-domain', 'e2e-cohort']]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await page.evaluate(() => { for (const [id, v] of [['sbw-admin-name', 'E2E Group'], ['sbw-admin-shared-domain', 'e2e-cohort']]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } });
   await press('#sbw-admin-step1-next');
   await until('the token step', () => /Step 2 of 5/.test((document.getElementById('sbw-stepcount') || {}).textContent || ''), null, 15000).catch(() => null);
   s = await st();
@@ -335,7 +335,7 @@ try {
     await escapeTwice('create · Your token, a token TYPED', { pat: FAKE_PAT });
     await inject(SETTINGS_CLICK_JS);
     s = await st();
-    step('Your token, a token TYPED: ⌘, asks (and says nothing of an admin token: none is minted yet)', s.confirm && !/admin token/.test(s.confirmText) && s.open && s.pat === FAKE_PAT,
+    step('Your token, a token TYPED: ⌘, asks (and says nothing of an admin code: none is minted yet)', s.confirm && !/admin code/.test(s.confirmText) && s.open && s.pat === FAKE_PAT,
       JSON.stringify({ t: s.confirmText }));
     await press('.cfd-cancel');
     s = await st();
@@ -381,22 +381,22 @@ try {
     };
   });
   await typeInto('#sbw-admin-repo', 'e2e-owner/e2e-brain');
-  await page.evaluate(() => { for (const [id, v] of [['sbw-admin-name', 'E2E Cohort'], ['sbw-admin-shared-domain', 'e2e-cohort']]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await page.evaluate(() => { for (const [id, v] of [['sbw-admin-name', 'E2E Group'], ['sbw-admin-shared-domain', 'e2e-cohort']]) { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } });
   await press('#sbw-admin-step1-next');
   await until('the token step', () => /Step 2 of 5/.test((document.getElementById('sbw-stepcount') || {}).textContent || ''), null, 15000).catch(() => null);
   await typeInto('#sbw-pat-input', FAKE_PAT);
   await press('#sbw-pat-check');
   await until('the token accepted', () => { const b = document.getElementById('sbw-step3-next'); return b && !b.disabled; }, null, 10000).catch(() => null);
   await press('#sbw-step3-next');
-  await until('the minted admin token', () => /sbat_STUB_ADMIN_TOKEN_ONCE/.test((document.getElementById('sbw-admin-admin-token') || {}).textContent || ''), null, 10000).catch(() => null);
+  await until('the minted admin code', () => /sbat_STUB_ADMIN_TOKEN_ONCE/.test((document.getElementById('sbw-admin-admin-token') || {}).textContent || ''), null, 10000).catch(() => null);
   const adminTok = () => page.evaluate(() => (document.getElementById('sbw-admin-admin-token') || {}).textContent || '');
-  step('the admin token is minted and shown once (stubbed, control)', /sbat_STUB_ADMIN_TOKEN_ONCE/.test(await adminTok()), await adminTok());
+  step('the admin code is minted and shown once (stubbed, control)', /sbat_STUB_ADMIN_TOKEN_ONCE/.test(await adminTok()), await adminTok());
   await inject(SETTINGS_CLICK_JS);
   s = await st();
-  step('a MINTED admin token: ⌘, asks, and says the admin token is not saved and cannot be shown again', s.confirm && /admin token is not saved either/.test(s.confirmText) && /cannot be shown again/.test(s.confirmText) && s.open, s.confirmText);
+  step('a MINTED admin code: ⌘, asks, and says the admin code is not saved and cannot be shown again', s.confirm && /admin code is not saved either/.test(s.confirmText) && /cannot be shown again/.test(s.confirmText) && s.open, s.confirmText);
   await press('.cfd-cancel');
   s = await st();
-  step('…Keep editing (real pointer): the wizard and the admin token stay, the focus inside the wizard', !s.confirm && s.open && /sbat_STUB_ADMIN_TOKEN_ONCE/.test(await adminTok()) && s.inWizard, JSON.stringify(s));
+  step('…Keep editing (real pointer): the wizard and the admin code stay, the focus inside the wizard', !s.confirm && s.open && /sbat_STUB_ADMIN_TOKEN_ONCE/.test(await adminTok()) && s.inWizard, JSON.stringify(s));
   await inject(TRAY_PROJECTS_JS);
   await press('.cfd-confirm');
   await until('Projects', () => (document.querySelector('#rail .rail-btn.active') || { getAttribute: () => null }).getAttribute('data-view') === 'memory', null, 10000).catch(() => null);

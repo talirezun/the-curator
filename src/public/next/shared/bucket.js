@@ -273,7 +273,7 @@ export function bucketModel(m) {
   // v3.76.0: "≈" like every other token figure on this meter — the budget is
   // set in bytes and shown as bytes ÷ 4, an estimate like the rest.
   const roomWords = roomState === 'unused'
-    ? 'reading budget ≈' + formatTokens(budget) + ' — unused: nothing is read first'
+    ? 'reading budget ≈' + formatTokens(budget) + ' — unused: nothing is Always read'
     : roomState === 'left' ? 'budget left ≈' + formatTokens(room) : '';
   const roomText = roomState === 'unused'
     ? pickLabel([roomWords, 'budget ≈' + formatTokens(budget) + ' — unused', 'unused'], roomPct)
@@ -307,8 +307,8 @@ export function bucketText(m) {
   const parts = g.layers.map((l) => l.label + ' ' + formatTokens(l.tokens)
     + (l.parts ? ' (' + l.parts.map((p) => p.label + ' ' + formatTokens(p.tokens)).join(', ') + ')' : ''));
   let budgetWords;
-  if (g.roomState === 'none') budgetWords = 'no reading budget (index only).';
-  else if (g.roomState === 'unused') budgetWords = 'reading budget ≈' + formatTokens(g.budget) + ', unused: nothing is read first.';
+  if (g.roomState === 'none') budgetWords = 'no reading budget (nothing Always read).';
+  else if (g.roomState === 'unused') budgetWords = 'reading budget ≈' + formatTokens(g.budget) + ', unused: nothing is Always read.';
   else if (g.roomState === 'left') budgetWords = 'reading budget ≈' + formatTokens(g.budget) + ', ≈' + formatTokens(g.room) + ' left.';
   else budgetWords = 'reading budget ≈' + formatTokens(g.budget) + ', full.';
   const enl = pre + 'The Curator\'s part, enlarged to its own scale: about ' + formatTokens(g.curator) + ' tokens'

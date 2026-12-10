@@ -222,7 +222,7 @@ function section(t) { console.log(`\n${t}`); }
 function extractFunction(src, name) {
   const marker = new RegExp(`(?:^|\\n)(?:export\\s+)?(?:async\\s+)?function ${name}\\s*\\(`);
   const m = marker.exec(src);
-  if (!m) throw new Error(`extractFunction: "${name}" not found in chat.js`);
+  if (!m) throw new Error(`extractFunction: "${name}" not found in Ask.js`);
   const start = m.index + (m[0].startsWith('\n') ? 1 : 0);
   let p = src.indexOf('(', start);
   if (p === -1) throw new Error(`extractFunction: "${name}" has no parameter list`);
@@ -249,7 +249,7 @@ function extractFunction(src, name) {
 function extractConst(src, name) {
   const re = new RegExp(`(?:^|\\n)(?:export\\s+)?const ${name} =[\\s\\S]*?;[ \\t]*(?://[^\\n]*)?\\n`, 'm');
   const m = re.exec(src);
-  if (!m) throw new Error(`extractConst: "${name}" not found in chat.js`);
+  if (!m) throw new Error(`extractConst: "${name}" not found in Ask.js`);
   const extracted = m[0].trim().replace(/^export\s+/, '');
   if (/\bfunction\s/.test(extracted)) {
     throw new Error(`extractConst: "${name}" extraction swallowed a function — the terminator desynced`);
@@ -667,7 +667,7 @@ section('§0  FN_NAMES COMPLETENESS — the harness cannot go blind by omission'
   ok(topLevel.size > 20,
     `§0 the top-level function scanner sees chat.js's helpers (found ${topLevel.size})`);
   for (const n of FN_NAMES) {
-    ok(topLevel.has(n), `§0 FN_NAMES entry "${n}" is a real top-level function in chat.js`);
+    ok(topLevel.has(n), `§0 FN_NAMES entry "${n}" is a real top-level function in Ask.js`);
   }
   const unresolved = [];
   for (const name of FN_NAMES) {
@@ -919,7 +919,7 @@ section('§1b  THE COMPOSER\'S OWN PROVIDER LIST covers the whole catalogue');
     // counted red, which is exactly the defect this release is closing in the
     // sibling suite. Found by running the mutation, not by reading the code.
     ok(Array.isArray(norm[p]),
-      `"${p}" survives normalizeOfferable as an array — it is in chat.js's own \`known\` list`);
+      `"${p}" survives normalizeOfferable as an array — it is in Ask.js's own \`known\` list`);
     ok(Array.isArray(norm[p]) && norm[p].length === REAL[p].length,
       `"${p}": all ${REAL[p].length} catalogue entries survive (got ${Array.isArray(norm[p]) ? norm[p].length : JSON.stringify(norm[p])}) — a provider missing from \`known\` would silently arrive empty`);
   }
@@ -927,7 +927,7 @@ section('§1b  THE COMPOSER\'S OWN PROVIDER LIST covers the whole catalogue');
   // per-provider map in that file. A missing label renders the raw id.
   for (const p of ALL_PROVIDERS) {
     ok(typeof neutralProviderLabel(p) === 'string' && neutralProviderLabel(p).length > 0,
-      `"${p}" has a human label in chat.js's PROVIDER_LABELS (got ${JSON.stringify(neutralProviderLabel(p))})`);
+      `"${p}" has a human label in Ask.js's PROVIDER_LABELS (got ${JSON.stringify(neutralProviderLabel(p))})`);
   }
   // CONTROL — a provider chat.js does NOT know arrives empty, which is what
   // proves the assertions above are measuring the `known` list and not the
@@ -1290,7 +1290,7 @@ section('§6d  The rise date is timezone-proof — asserted, not merely commente
   const EXPECTED = ['1 Jan 2027', '31 Dec 2026', '1 Mar 2026'];
   const here = spawnSync(process.execPath, ['-e', probe], { encoding: 'utf8' });
   ok(here.status === 0, '§6d the child probe runs at all (harness control)');
-  ok(here.stdout === JSON.stringify(EXPECTED), `§6d control: in this machine's own zone the dates are ${EXPECTED.join(', ')}`);
+  ok(here.stdout === JSON.stringify(EXPECTED), `§6d control: in this computer's own zone the dates are ${EXPECTED.join(', ')}`);
   for (const TZ of ['America/Los_Angeles', 'Pacific/Midway', 'America/Sao_Paulo']) {
     const r = spawnSync(process.execPath, ['-e', probe], { encoding: 'utf8', env: { ...process.env, TZ } });
     ok(r.status === 0, `§6d probe runs under TZ=${TZ}`);
@@ -1396,11 +1396,11 @@ section('§7  The row reads in the app\'s type hierarchy — name, meta, promo')
       id: 'deepseek/deepseek-v4-flash-0731', provider: 'openrouter', label: 'DeepSeek V4 Flash',
       suitability: 'chat-only', dominated: false, thinks: false,
       input: 0.2, output: 0.8, standardInput: 0.2, standardOutput: 0.8,
-      note: 'Chat only.', medianLatencyMs: 382000,
+      note: 'Ask only.', medianLatencyMs: 382000,
     };
     const b = renderModelOptionHtml('openrouter', slow, null);
-    ok(b.includes('about 6m 22s per ingest call in our testing'),
-      'F4: the browse row names the call that was timed ("per ingest call in our testing")');
+    ok(b.includes('about 6m 22s per call when adding a source, in our testing'),
+      'F4: the browse row names the call that was timed ("per call when adding a source, in our testing")');
     ok(!renderModelRowBodyHtml('openrouter', slow).includes('6m 22s'), 'F4: the menu row shows no ingest speed');
   }
   // An entry with nothing measured: no note element, no invented zero.
@@ -1543,7 +1543,7 @@ section('§9  Backend-capability drift guard');
   const t = brain.__testing || {};
   const modelAware = Object.keys(t).some(k => /model/i.test(k));
   ok(typeof t.normalizeChatProvider === 'function',
-    'control: src/brain/chat.js still exports normalizeChatProvider on __testing (the shape this guard mirrors)');
+    'control: src/brain/chat.js still exports normalizeChatProvider on __testing (the shape this guard read-only copies)');
   if (modelAware && !gateOn) {
     ok(false, 'BACKEND MODEL SUPPORT DETECTED but MODEL_PICKER_ENABLED is still false — flip it in src/public/next/views/chat.js');
   } else if (modelAware && gateOn) {
@@ -2008,7 +2008,7 @@ section('§11 PER-ANSWER COST — measured, mirrored, and silent when unknown');
           cacheCases.push({ e, u, mine, theirs });
         }
         if (mine !== theirs) {
-          ok(false, `§11.1 ${e.id} ${JSON.stringify(u)}: mirror ${mine} !== chargeForItem ${theirs}`);
+          ok(false, `§11.1 ${e.id} ${JSON.stringify(u)}: read-only copy ${mine} !== chargeForItem ${theirs}`);
         }
         checked++;
       }
@@ -2774,9 +2774,9 @@ section('§12  The thinking clock — a wait you can see, and never a wait we in
   // ~300,000-character prompt, and this notice quotes it during a CHAT turn
   // whose prompt is a fraction of that. Without naming the workload the figure
   // reads as a prediction for the thing on screen. It must name it.
-  ok(/ingest outline/i.test(late),
+  ok(/add-a-source outline/i.test(late),
     'the measured notice names the WORKLOAD the figure came from (an ingest outline)');
-  ok(/larger prompt than a chat turn/i.test(late),
+  ok(/larger prompt than an Ask turn/i.test(late),
     '…and says plainly that a chat turn is a smaller prompt');
   // And it must NOT turn that into a prediction. We have not measured chat-turn
   // latency for any model, so "will be quicker" would be an inference stated as
@@ -3001,7 +3001,7 @@ section('§12  The thinking clock — a wait you can see, and never a wait we in
     // Stated rather than worked around silently: a manifest-based extractor
     // that quietly skips a method is the FN_NAMES blind spot in a new costume.
     const eStart = chatSrc.indexOf('onEnter(mountToken) {');
-    ok(eStart !== -1, 'control: the onEnter method is located in chat.js');
+    ok(eStart !== -1, 'control: the onEnter method is located in Ask.js');
     let depth = 0, eEnd = chatSrc.indexOf('{', eStart);
     for (let i = eEnd; i < chatSrc.length; i++) {
       if (chatSrc[i] === '{') depth++;
@@ -3254,12 +3254,12 @@ section('§13  THE WORKING SET — a short list that hides nothing');
     const runs = models.map((o) => o.group).filter((g, i, a) => i === 0 || a[i - 1] !== g);
     ok(new Set(runs).size === runs.length, 'every group is one contiguous run');
     // The foot: the unit and where the choice is kept; no date when none was sent.
-    ok(/Prices per 1M tokens, input \/ output/.test(cfg.footHtml) && /Your pick is remembered for every new chat on this computer/.test(cfg.footHtml),
+    ok(/Prices per 1M tokens, input \/ output/.test(cfg.footHtml) && /Your pick is remembered for every new conversation on this computer/.test(cfg.footHtml),
       'the foot states the unit once and that the choice is remembered on this computer');
     ok(!/synced/.test(cfg.footHtml), 'no sync date is claimed when the server sent none');
     __setChatState({ availableProviders: ['gemini', 'openrouter'], offerable: { gemini: [mkEntry('g0', { provider: 'gemini' })], openrouter: [] },
       orCatalogueSyncedAt: '2026-08-30T10:00:00.000Z' });
-    ok(/OpenRouter catalogue synced 30 Aug 2026/.test(modelListboxCfg().footHtml),
+    ok(/OpenRouter catalogue fetched 30 Aug 2026/.test(modelListboxCfg().footHtml),
       'with OpenRouter keyed, the foot carries the catalogue\'s OWN sync day');
     __setChatState({ availableProviders: ['gemini'] });
     ok(!/synced/.test(modelListboxCfg().footHtml), 'without an OpenRouter key, no OpenRouter date is shown');
@@ -3489,7 +3489,7 @@ section('§15  THE RE-ASK CAVEAT — a claim about what the second model will se
     const withError = mkThread(20);
     withError.splice(5, 0, { role: 'assistant', content: '', error: 'boom' });
     ok(withError.length === 21 && at(withError, 0) === false,
-      '§15d an ERRORED assistant turn IS counted — over-counting only pushes an answer OUT, ' +
+      '§15d an ERRORED assistant turn IS counted — over-counting only sends an answer OUT, ' +
       'which is the safe direction');
   }
 

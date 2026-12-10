@@ -329,7 +329,7 @@ try {
   // Amendment 6 §5: re-pointed — the head "Sources · 8 quoted", the read row
   // says the pages read, the action row offers "Show this answer on the map"
   const act1 = await page.evaluate(() => { const m = [...document.querySelectorAll('.chat-msg-assistant:not(.chat-msg-thinking)')].pop(); const a = m && m.querySelector('.answer-actions'); return a ? a.innerText.replace(/\s+/g, ' ') : ''; });
-  step('map closed: Sources say "8 quoted" with "N of the M pages read, not quoted", and the answer offers "Show this answer on the map"', /Sources · 8 quoted/i.test(head1) && /\d+ of the \d+ pages read, not quoted/i.test(head1) && /Show this answer on the map/i.test(act1), head1.slice(0, 160) + ' | ' + act1);
+  step('map closed: Sources say "8 quoted" with "N of the M pages read, not quoted", and the answer offers "Show this answer on the map"', /Cited pages · 8 quoted/i.test(head1) && /\d+ of the \d+ pages read, not quoted/i.test(head1) && /Show this answer on the map/i.test(act1), head1.slice(0, 160) + ' | ' + act1);
   step('map closed: the conversation list is there', await page.evaluate(() => getComputedStyle(document.getElementById('sidebar')).display !== 'none'));
   // c1 shows the answer's end: Sources with their key and Show on the map (gate d)
   await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'end' }); });
@@ -404,10 +404,10 @@ try {
   step('★ CN-18 the page with no link to the others: a dashed ring on the map AND the words in Sources', !!b5 && b5.unlinked && /stands alone/.test(row5) && !/not linked/.test(row5), row5);
   const settledBand = await band();
   // retired pin (fix round 4, owner (b)): the band's "Whole brain" button — it is "Clear the map" now
-  step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two notes · Clear the map | Full screen (an icon, Amendment 7 MAP-13)',
-    /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two notes/.test(settledBand) && /Clear the map/.test(settledBand) && !/Whole brain/.test(settledBand) && (await page.evaluate(() => { const f = document.getElementById('chat-map-full'); return !!f && f.getAttribute('aria-label') === 'Full screen' && f.getAttribute('data-kit-btn') === 'icon'; })), settledBand);
+  step('the band: "Map · the answer\'s pages", "… read, 8 quoted · in Fermentation", Connect two pages · Clear the map | Full screen (an icon, Amendment 7 MAP-13)',
+    /MAP · THE ANSWER’S PAGES/i.test(settledBand) && /pages read, 8 quoted/.test(settledBand) && /Fermentation/.test(settledBand) && /Connect two pages/.test(settledBand) && /Clear the map/.test(settledBand) && !/Whole brain/.test(settledBand) && (await page.evaluate(() => { const f = document.getElementById('chat-map-full'); return !!f && f.getAttribute('aria-label') === 'Full screen' && f.getAttribute('data-kit-btn') === 'icon'; })), settledBand);
   step('the stage\'s canvas is hidden from assistive technology', await page.evaluate(() => [...document.querySelectorAll('#chat-map canvas')].every((c) => c.getAttribute('aria-hidden') === 'true')));
-  step('the map is a labelled region', await page.evaluate(() => { const r = document.getElementById('chat-map'); return r.getAttribute('role') === 'region' && /same pages are listed in Sources/.test(r.getAttribute('aria-label')); }));
+  step('the map is a labelled region', await page.evaluate(() => { const r = document.getElementById('chat-map'); return r.getAttribute('role') === 'region' && /same pages are listed in Cited pages/.test(r.getAttribute('aria-label')); }));
   // Amendment 6 (ASK-18): retired by name — "★ gate c: "Show on the map" is not
   // offered while the map is open"; the shown answer's own button is PRESSED.
   step('★ the shown answer\'s button is pressed: "This answer is on the map ✓"', await page.evaluate(() => { const b = [...document.querySelectorAll('.chat-msg-assistant [data-ans-map]')].pop(); return !!b && b.getAttribute('aria-pressed') === 'true' && /This answer is on the map ✓/.test(b.textContent); }));
@@ -491,14 +491,14 @@ try {
   step('★ T2 full screen: the answer\'s pages float on the stage with the same numbers and titles', panel.length === p.rows.length && p.rows.every((r) => panel.includes(r.n + ':' + r.title)), JSON.stringify(panel));
   step('focus moves to "Leave full screen" with its Esc key hint', await page.evaluate(() => document.activeElement && document.activeElement.id === 'chat-map-full' && /Leave full screen\s*Esc/.test(document.activeElement.textContent) && document.activeElement.getAttribute('aria-keyshortcuts') === 'Escape'));
   const fullBand = await band();
-  step('full screen\'s kicker: "Full screen · Opened from Ask · ‹the chat› · All ' + st0.length + ' domains" (the ONE world: six and the mirror)', /FULL SCREEN · OPENED FROM ASK/i.test(fullBand) && new RegExp('ALL ' + st0.length + ' DOMAINS', 'i').test(fullBand), fullBand.slice(0, 160));
+  step('full screen\'s kicker: "Full screen · Opened from Ask · ‹the chat› · All ' + st0.length + ' domains" (the ONE world: six and the read-only copy)', /FULL SCREEN · OPENED FROM ASK/i.test(fullBand) && new RegExp('ALL ' + st0.length + ' DOMAINS', 'i').test(fullBand), fullBand.slice(0, 160));
 
   await press('#chat-map-connect');
   await until('the Connect switch', () => !!document.querySelector('[data-kit-segmented="chat-map-view"]') && !!document.getElementById('chat-map-to'), null, 8000);
-  step('Connect: the switch "The answer\'s pages · Connect two notes" and two page pickers', await page.evaluate(() =>
+  step('Connect: the switch "The answer\'s pages · Connect two pages" and two page pickers', await page.evaluate(() =>
     /The answer’s pages/.test(document.querySelector('[data-kit-segmented="chat-map-view"]').innerText) && !!document.getElementById('chat-map-from') && !!document.getElementById('chat-map-to')));
   step('the path starts at the answer\'s first page', await page.evaluate(() => /Notes on Wild Miso/.test(document.getElementById('chat-map-from').textContent)));
-  step('before the second note: the panel says to pick two notes', await page.evaluate(() => /Pick two notes/.test((document.querySelector('.chp-map-connect') || {}).innerText || '')));
+  step('before the second note: the panel says to pick two notes', await page.evaluate(() => /Pick two pages/.test((document.querySelector('.chp-map-connect') || {}).innerText || '')));
   await pickOption('#chat-map-to', 'Deep Plankton');
   await until('the path', () => /steps ·/.test((document.querySelector('.chp-map-connect') || {}).innerText || ''), null, 15000);
   await delay(1200);
@@ -661,8 +661,8 @@ try {
   // fix round R4: "Show Research" beside the Layers button — ONE real press shows Research and keeps it on this computer
   await press('#chat-map [data-cst-act="layers-research"]');
   await until('Research kept', async () => { const r = await (await fetch('/api/config/constellation')).json(); return r.layers && r.layers.on && r.layers.on.links === 'answer' && r.layers.on.read === true; }, null, 8000)
-    .then(() => step('★ R4: "Show Research" (one press beside Layers · Custom) shows Research and keeps it on this computer', true))
-    .catch((e) => step('★ R4: "Show Research" (one press beside Layers · Custom) shows Research and keeps it on this computer', false, String(e)));
+    .then(() => step('★ R4: "Save to wiki" (one press beside Layers · Custom) shows Research and keeps it on this computer', true))
+    .catch((e) => step('★ R4: "Save to wiki" (one press beside Layers · Custom) shows Research and keeps it on this computer', false, String(e)));
   await delay(400);
   step('★ R4: back at Research the head says nothing more and the button is gone', !/ · Custom\b/.test(await band()) && !(await page.evaluate(() => !!document.querySelector('#chat-map [data-cst-act="layers-research"]'))), await band());
   await page.evaluate(async () => { await fetch('/api/config/constellation', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ layers: { on: { titles: true, links: 'answer', read: true, earlier: false, domains: true, types: false, mostLinked: false, orphans: false, recent: 'off' } } }) }); });
@@ -735,7 +735,7 @@ try {
     const vis46 = await visibleNumbers();
     // F5 (fix round 4): counted as VISIBLE, unobscured numbers — not merely .cst-badge elements
     step('★ CN-20 / F5: 46 quoted pages — all 46 in Sources (the first 12, then "and 34 more quoted pages"), 46 numbers VISIBLE and on top on the map, at most 12 titles, and the legend says so',
-      big.rows === 46 && /and 34 more quoted pages/.test(big.fold) && big.badges === 46 && vis46.visible === 46 && big.titles <= 12 && /of 46 labelled · all in Sources/.test(big.legend), JSON.stringify({ ...big, vis46 }));
+      big.rows === 46 && /and 34 more quoted pages/.test(big.fold) && big.badges === 46 && vis46.visible === 46 && big.titles <= 12 && /of 46 labelled · all in Cited pages/.test(big.legend), JSON.stringify({ ...big, vis46 }));
     // F1: zoomed in on the map (real wheel events), every one of the 46 numbers is still visible and on top
     {
       const c = await page.evaluate(() => { const r = document.querySelector('#chat-map .cst-space').getBoundingClientRect(); return [r.left + r.width * 0.6, r.top + r.height * 0.6]; });
@@ -876,7 +876,7 @@ try {
     const btn = await page.evaluate(() => { const b = document.getElementById('chat-sel-ask'); return b ? { text: b.innerText.replace(/\s+/g, ' '), cost: b.getAttribute('data-kit-cost'), disabled: b.disabled } : null; });
     step('★ T2 the truth line comes from the server\'s plan (read in full / in part / by title only)', /read in full|in part|by title only/.test(ct), ct);
     step('★ CN-24.8 the ONE priced button "Ask about N pages · ≈ $a–$b", priced from the plan', !!btn && !btn.disabled && new RegExp('Ask about ' + nSel + ' pages').test(btn.text) && /\$|free/.test(btn.cost || ''), JSON.stringify(btn));
-    step('★ CN-24.11 the composer\'s line "Reads only the pages you selected · may refer to earlier answers in this chat"', await page.evaluate(() => /Reads only the pages you selected · may refer to earlier answers in this chat/.test((document.getElementById('chat-sel-line') || {}).innerText || '')));
+    step('★ CN-24.11 the composer\'s line "Reads only the pages you selected · may refer to earlier answers in this conversation"', await page.evaluate(() => /Reads only the pages you selected · may refer to earlier answers in this conversation/.test((document.getElementById('chat-sel-line') || {}).innerText || '')));
     step('the icon Send gives way to the priced button (one send control)', await page.evaluate(() => getComputedStyle(document.getElementById('chat-send-btn')).display === 'none'));
     // Edit › and remove the oldest source, so the answer quotes a page outside the selection (CN-24.11)
     await press('#chat-sel [data-sel-edit]');
@@ -953,8 +953,8 @@ try {
     // Save this view (T17 is checked after a reload, below)
     const selBefore = await chipText();
     await press('#chat-keep-view');
-    await until('the view saved', () => /View saved with this chat/.test((document.getElementById('chat-save-outcome') || {}).innerText || ''), null, 8000).catch(() => {});
-    step('★ CN-26.2 Save this view: saved with the chat (PUT …/views), free', await page.evaluate(() => /View saved with this chat/.test((document.getElementById('chat-save-outcome') || {}).innerText || '')));
+    await until('the view saved', () => /View saved with this conversation/.test((document.getElementById('chat-save-outcome') || {}).innerText || ''), null, 8000).catch(() => {});
+    step('★ CN-26.2 Save this view: saved with the conversation (PUT …/views), free', await page.evaluate(() => /View saved with this conversation/.test((document.getElementById('chat-save-outcome') || {}).innerText || '')));
     // the research page (k2): Save to Fermentation through the EXISTING compile, no confirm
     await press('#chat-save-menu [data-save-shape="research-page"]');
     await until('the research page\'s card', () => !!document.querySelector('[data-keep-card]'), null, 40000).catch(() => {});
@@ -1066,14 +1066,14 @@ try {
     await press('#chat-map-clear');
     await delay(2600);
     const names = await page.evaluate(() => [...document.querySelectorAll('#chat-map .cst-name')].map((e) => e.innerText.replace(/\s+/g, ' ')));
-    step('★ l3 (in Ask): every domain\'s name at the whole brain says "✓ N added this week" or "none added this week" (the mirror included)', names.length >= 7 && names.every((t) => /added this week/.test(t)), JSON.stringify(names));
+    step('★ l3 (in Ask): every domain\'s name at the whole brain says "✓ N added this week" or "none added this week" (the read-only copy included)', names.length >= 7 && names.every((t) => /added this week/.test(t)), JSON.stringify(names));
     await shot('l3-added-recently-whole-brain');
     // the mirror of the ONE world: on the map, its facts all undated (never a file time), and no write lands in it
     const mir = world.mirror && world.mirror.slug;
     const mf = mir ? await (await fetch(origin + '/api/constellation/' + mir + '/facts')).json() : null;
-    step('★ ONE world: the read-only mirror is a domain of the map; its facts have no created date (none in its pages, never a file time)', !!mir && names.some((t) => /Cellar Circle/i.test(t)) && !!mf && Object.keys(mf.created || {}).length === 0 && (Array.isArray(mf.undated) ? mf.undated.length : mf.undated || 0) > 0, JSON.stringify(mf && { created: Object.keys(mf.created || {}).length, undated: mf.undated && (mf.undated.length ?? mf.undated) }));
+    step('★ ONE world: the read-only read-only copy is a domain of the map; its facts have no created date (none in its pages, never a file time)', !!mir && names.some((t) => /Cellar Circle/i.test(t)) && !!mf && Object.keys(mf.created || {}).length === 0 && (Array.isArray(mf.undated) ? mf.undated.length : mf.undated || 0) > 0, JSON.stringify(mf && { created: Object.keys(mf.created || {}).length, undated: mf.undated && (mf.undated.length ?? mf.undated) }));
     const mirConv = mir ? await fetch(origin + '/api/chat/' + mir + '/00000000-0000-4000-8000-000000000000/views', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ views: [] }) }) : null;
-    step('★ ONE world: Save this view never writes into the mirror (409 read-only, or 404 for no such chat)', !!mirConv && (mirConv.status === 409 || mirConv.status === 404), mirConv && mirConv.status);
+    step('★ ONE world: Save this view never writes into the read-only copy (409 read-only, or 404 for no such chat)', !!mirConv && (mirConv.status === 409 || mirConv.status === 404), mirConv && mirConv.status);
     // back to Research (this computer's layers) for the sections that follow
     await press('#chat-map .cst-tools [data-cst-act="layers"]');
     await until('the panel', () => { const p = document.querySelector('#chat-map .cst-layers'); return !!p && !p.hidden; }, null, 5000).catch(() => {});
@@ -1139,7 +1139,7 @@ try {
     const N = rm ? Number(rm[1]) : -1; const Q = rm ? Number(rm[2]) : -1;
     const notQ = rowM2 ? Number(rowM2[1]) : 0;
     step('★ one count (planned read): the band "N pages read, 3 quoted", Sources "3 quoted"; the read row says "K of the N pages read, not quoted" with K = N − 3, or nothing unquoted when N = 3',
-      !!rm && Q === 3 && /Sources · 3 quoted/.test(head) && (rowM2 ? Number(rowM2[2]) === N && notQ === N - 3 : N === 3 && !/not quoted/.test(readTxt)), JSON.stringify({ band: rb, head: head.slice(0, 160), row: readTxt.slice(0, 120) }));
+      !!rm && Q === 3 && /Cited pages · 3 quoted/.test(head) && (rowM2 ? Number(rowM2[2]) === N && notQ === N - 3 : N === 3 && !/not quoted/.test(readTxt)), JSON.stringify({ band: rb, head: head.slice(0, 160), row: readTxt.slice(0, 120) }));
     // the drawer, opened with a REAL press on the read row: it keeps the list and counts the same
     await press('[data-ans-read] [id^="ans-read-"]:not([id^="ans-read-p-"])', 'last');
     await delay(600);
@@ -1186,7 +1186,7 @@ try {
   await press('.chat-conv-pane [data-conv-select]', 0).catch(() => {});
   await delay(800);
   const offHead = await page.evaluate(() => { const s = [...document.querySelectorAll('.answer-sources')].pop(); return s ? s.innerText : ''; });
-  step('★ T2 + gate 1 Off: Sources are there with the SAME head as with the map, and no map words', /Sources · \d+ quoted/i.test(offHead) && !/Show this answer on the map|stands alone|not linked/i.test(offHead), offHead.slice(0, 160));
+  step('★ T2 + gate 1 Off: Sources are there with the SAME head as with the map, and no map words', /Cited pages · \d+ quoted/i.test(offHead) && !/Show this answer on the map|stands alone|not linked/i.test(offHead), offHead.slice(0, 160));
   await page.evaluate(() => { const s2 = [...document.querySelectorAll('.answer-sources')].pop(); if (s2) s2.scrollIntoView({ block: 'center' }); });
   // Amendment 6: retired by name — "★ gate a: Off, "Map is off · Turn on in
   // Settings" is on screen by the Sources" (`after` is retired). Re-pointed:

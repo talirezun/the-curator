@@ -606,7 +606,7 @@ if (!retire('test-next-domain-projects', 'S4', ['renderProjectsPanel'], 'the pan
 
   __setState(freshState({ projects: { slug: 'alpha', loading: false, error: null, rows: [ROW()], truncated: false, canWrite: false, readonly: true } }));
   const mirror = renderProjectsPanel(true);
-  ok('a READ-ONLY MIRROR says why it offers no controls', /read-only Shared Brain mirror/i.test(mirror));
+  ok('a READ-ONLY MIRROR says why it offers no controls', /read-only copy of a Shared Brain/i.test(mirror));
   ok('...and really offers none', !mirror.includes('dm-proj-new-btn'));
 
   __setState(freshState({ projects: { slug: 'alpha', loading: false, error: null, rows: [ROW()], truncated: false, canWrite: false, readonly: false } }));
@@ -798,8 +798,8 @@ section('S5b -- WHERE THE PROJECT\'S CANONICAL DOCUMENTS COME FROM (v3.61.0)');
   ok('the documents field is ONE stack, so its three parts have a decided gap',
     /<div class="dm-proj-fnd-stack">/.test(create), create.slice(0, 900));
   ok('...opening before the description and closing after the chooser',
-    create.indexOf('dm-proj-fnd-stack') < create.indexOf('Where this project keeps the documents')
-      && create.indexOf('Where this project keeps the documents') < create.indexOf('data-fnd-init='),
+    create.indexOf('dm-proj-fnd-stack') < create.indexOf('Where this project keeps the foundations')
+      && create.indexOf('Where this project keeps the foundations') < create.indexOf('data-fnd-init='),
     create.slice(0, 900));
   ok('...and the label with its ⓘ stays OUTSIDE it, because the eyebrow has its own '
     + 'rhythm (`.dm-lc-label`) and gaining a second one would double it',
@@ -838,7 +838,7 @@ section('S5b -- WHERE THE PROJECT\'S CANONICAL DOCUMENTS COME FROM (v3.61.0)');
   // THE MIRROR ARM: a path, a scan, and a way to name a file the scan missed.
   __state().projectLc.foundations.ownership = 'repo';
   const mirror = renderProjectLifecycleCard();
-  ok('the mirror arm asks for a repository root', mirror.includes('id="dm-proj-fnd-root"'));
+  ok('the read-only copy arm asks for a repository root', mirror.includes('id="dm-proj-fnd-root"'));
   ok('...with the scan DISABLED until a path is typed — a control that cannot work is worse '
     + 'than no control', /id="dm-proj-fnd-scan"[^>]* disabled/.test(mirror), mirror.slice(0, 2400));
   ok('...and a typed path for a file the scan missed (D21)',
@@ -958,7 +958,7 @@ section('S5b -- WHERE THE PROJECT\'S CANONICAL DOCUMENTS COME FROM (v3.61.0)');
   const empty = renderProjectLifecycleCard();
   ok('the delete button starts DISABLED', /id="dm-proj-submit" disabled/.test(empty), empty);
   ok('...and the card says what is destroyed, in the model words',
-    /every Handoff under it/.test(empty) && /journal/.test(empty), empty);
+    /every Handoff under it/.test(empty) && /Save history/.test(empty), empty);
   ok('...and that the wiki is NOT touched', /wiki in this domain is NOT touched/i.test(empty));
   // v3.73.0: the project folder is MOVED to the trash, and the card says so
   // — the old "no Undo button … cannot be undone" copy would now be false.
@@ -1183,14 +1183,14 @@ section('S6 -- The actions: what the view actually sends');
   __setFetch(() => ({ ok: true, refresh: { added: ['architecture.md', 'decisions.md'], refreshed: [], missing: [], refused: [] } }));
   await runProjectAction();
   const body = JSON.parse(__calls().fetch.find((c) => c.opts).opts.body);
-  eq('the mirror arm sends the REPO ownership', (body.foundations || {}).ownership, 'repo');
+  eq('the read-only copy arm sends the REPO ownership', (body.foundations || {}).ownership, 'repo');
   eq('...the root, trimmed', (body.foundations || {}).repoRoot, '/Users/x/code/proj');
   eq('...the ticked files with the role the user chose over the one the scan suggested, '
     + 'PLUS the path typed by hand — and NOT the one over the per-document cap',
   JSON.stringify((body.foundations || {}).files),
   JSON.stringify([{ path: 'docs/architecture.md', role: 'guide' },
     { path: 'notes/decisions.md', role: 'decisions' }]));
-  ok('the outcome reports the mirror, in the words a byte copy deserves',
+  ok('the outcome reports the read-only copy, in the words a byte copy deserves',
     /2 documents copied from that folder, byte for byte/
       .test(String((__state().projectLc || {}).outcomeDetail)),
     String((__state().projectLc || {}).outcomeDetail));
@@ -1272,7 +1272,7 @@ section('S6 -- The actions: what the view actually sends');
     // documents were not set up; neither is a suffix to the other (v3.16.1).
     ok('...and the refusal is a SECOND fact, not a suffix to the first',
       /not set up/.test(d) && /not on this computer/.test(d), d);
-    ok('...naming where to finish the job', /Projects › What they read › Documents/.test(d));
+    ok('...naming where to finish the job', /Projects › What they read › Foundations/.test(d));
     eq('...while the success half still says what DID happen',
       lc.outcomeDetail, 'The project and its brief are saved.');
     const done = renderProjectCreated(lc);
@@ -2182,7 +2182,7 @@ if (!retire('test-next-domain-projects', 'S11', ['renderStatCards'], 'the OVERVI
   const html = explainerHtml('domains.overview');
   for (const [layer, how] of [['Knowledge', 'grows with each source'],
     ['Memory', 'each save replaces the last'],
-    ['Documents', 'read word for word']]) {
+    ['Foundations', 'read word for word']]) {
     ok('the legend names ' + layer + ' and how it changes: "' + how + '"',
       new RegExp('<th scope="row">' + layer + '</th><td[^>]*>[^<]*</td><td[^>]*>' + how + '</td>').test(html), html);
   }
@@ -2191,7 +2191,7 @@ if (!retire('test-next-domain-projects', 'S11', ['renderStatCards'], 'the OVERVI
     && !/working\s+state/i.test(html)
     && !/canonical\s+documents/i.test(html), html);
   ok('the legend does NOT use the retired block name',
-    !/Foundations/i.test(html), html);
+    !/\bDocuments\b/.test(html), html);
   // Warnings, costs, refusals and outcomes never fold.
   for (const forbidden of ['delete', 'cannot be undone', 'costs', '$', 'refus']) {
     ok('...and carries no "' + forbidden + '" — an ⓘ may not hold a warning or a cost',
@@ -2292,9 +2292,9 @@ if (!retire('test-next-domain-projects', 'S11', ['renderStatCards'], 'the OVERVI
   ok('the repainted READ WITH names the saved token by its last four',
     /fnd-init-token-state">ends in …ab12</.test(card), (card.match(/fnd-init-tokens[\s\S]{0,400}/) || [''])[0]);
   ok('...and no longer tells a person with a saved token to go and add one',
-    !/Add a read-only token in Settings/.test(card), (card.match(/fnd-init-note[\s\S]{0,200}/) || [''])[0]);
+    !/Add a GitHub read-only token in Settings/.test(card), (card.match(/fnd-init-note[\s\S]{0,200}/) || [''])[0]);
   ok('CONTROL: with NO token saved, the create form does still say where to add one',
-    /Add a read-only token in Settings/.test(renderFoundationsChooser({ id: 'x',
+    /Add a GitHub read-only token in Settings/.test(renderFoundationsChooser({ id: 'x',
       choice: { ...freshChooser({ allowLater: true }), ownership: 'remote', hasReadToken: false } })));
 }
 

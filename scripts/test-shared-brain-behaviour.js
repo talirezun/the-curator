@@ -214,64 +214,64 @@ ok(/This domain isn’t part of a Shared Brain/.test(S.none.sw) && /draws on Art
 ok(/Join with an invite…/.test(S.none.sw) && /Start a new Shared Brain…/.test(S.none.sw) && /Start a new Shared Brain…/.test(S.none.pw),
   'in none: Join, and Start in both modes (Simple quietly)');
 ok(/Your shared brains/.test(S.none.pw) && !/Your shared brains/.test(S.none.sw), 'Pro lists your brains on the empty tab; Simple does not');
-S.orphan = both('orphaned mirror', { connections: [base], domain: 'shared-gone' });
-ok(/This mirror has no connection on this install\./.test(S.orphan.sw) && /Join with an invite…/.test(S.orphan.sw), 'an orphaned shared-* mirror says so and offers Join');
+S.orphan = both('orphaned read-only copy', { connections: [base], domain: 'shared-gone' });
+ok(/This read-only copy has no connection in this copy of The Curator\./.test(S.orphan.sw) && /Join with an invite…/.test(S.orphan.sw), 'an orphaned shared-* read-only copy says so and offers Join');
 S.admin = both('new admin brain', { connections: [base], mirrorPages: null });
-ok(/You have 33 pages ready to send\. You have not run a synthesis yet, so the shared wiki is empty until you do\./.test(S.admin.sw), 'admin: the ONE status sentence', S.admin.sw.slice(0, 300));
+ok(/You have 33 pages ready to send\. You have not combined yet, so the shared wiki is empty until you do\./.test(S.admin.sw), 'admin: the ONE status sentence', S.admin.sw.slice(0, 300));
 ok(/33 to send/.test(S.admin.sw) && /admin/.test(S.admin.sw) && /acme\/emerald/.test(S.admin.sw), 'admin: the identity row (role, "N to send", repo)');
 S.member = both('member', { connections: [{ ...base, has_admin_token: false, pending_pages: 0, last_push_at: ago(30), last_contribution_at: ago(30), last_pull_at: ago(72) }] });
 ok(!/Combine…|data-sb-item="synth"|Admin token|Invite your group/.test(S.member.pw), 'a member sees no admin tools, in either mode');
 const ro = { ...base, id: 'r1', has_admin_token: false, read_only: true, local_domains: [], pending_pages: null };
-S.readOnly = both('read-only member on the mirror', { connections: [ro], domain: 'shared-emerald' });
-ok(/Get the group’s updates/.test(S.readOnly.sw) && /data-sb-action="pull"/.test(S.readOnly.simple), 'read-only member, on the mirror: Pull is here (its one task)');
+S.readOnly = both('read-only member on the read-only copy', { connections: [ro], domain: 'shared-emerald' });
+ok(/Get the group’s updates/.test(S.readOnly.sw) && /data-sb-action="pull"/.test(S.readOnly.simple), 'read-only member, on the read-only copy: Get updates is here (its one task)');
 ok(!/data-sb-action="push-open"|synthesize-open/.test(S.readOnly.simple + S.readOnly.pro), '…and no Send, no synthesis');
 ok(/data-sb-action="token-replace-open"/.test(S.readOnly.simple) && /data-sb-action="leave-open"/.test(S.readOnly.simple),
-  '…Replace token and Leave are reachable from the mirror (no other page carries this brain)');
+  '…Replace token and Leave are reachable from the read-only copy (no other page carries this brain)');
 ok(!/Next steps/.test(S.readOnly.sw), '…and no checklist for a read-only member');
-S.mirror = both('a contributor\'s mirror page', { connections: [base], domain: 'shared-emerald' });
-ok(/This is the group’s shared wiki, read-only on this computer\. The shared wiki has 418 pages/.test(S.mirror.sw), 'the mirror page: its sentence from the local page count');
-ok(!/data-sb-action="push-open"/.test(S.mirror.simple) && /data-sb-action="pull"/.test(S.mirror.simple), 'the mirror page carries Pull, not Send');
+S.mirror = both('a member\'s read-only copy page', { connections: [base], domain: 'shared-emerald' });
+ok(/This is the group’s shared wiki, read-only on this computer\. The shared wiki has 418 pages/.test(S.mirror.sw), 'the read-only copy page: its sentence from the local page count');
+ok(!/data-sb-action="push-open"/.test(S.mirror.simple) && /data-sb-action="pull"/.test(S.mirror.simple), 'the read-only copy page carries Get updates, not Send');
 ok(Object.values(S).every((x) => x.simple !== x.pro || x === S.loading), '(control) Simple and Pro are different renders of the same states');
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§B the never-hide list, in Simple');
 {
   const s = S.admin.sw;
-  ok(/Push summarises each page with Flash Lite 3\.5, which spends API credits: about \$0\.020–\$0\.12 for 33 pages\./.test(s),
+  ok(/Send summarises each page with Flash Lite 3\.5, which spends API credits: about \$0\.020–\$0\.12 for 33 pages\./.test(s),
     'the pages waiting and their price (D9), in Simple', s);
   const confirm = both('the push confirm', { connections: [base], cards: { c1: { pushConfirmOpen: true } } });
   ok(/Send 33 pages from Articles and Work\? Each is summarised with Flash Lite 3\.5 before it is sent — this spends API credits, about \$0\.020–\$0\.12 for 33 pages\. Nothing has been sent yet\./.test(confirm.sw),
     'the push confirm: question, model, price, "nothing has been sent yet"', confirm.sw);
   const okPush = both('a push outcome', { connections: [base], cards: { c1: { message: 'Pushed 33 pages.', error: false, lastAction: 'push' } } });
   ok(/Sent\. Pushed 33 pages\./.test(okPush.sw), 'a push outcome is a notice under Send');
-  const msg = 'Error: GitHub didn’t accept the access token for this Shared Brain (behaviour test).';
+  const msg = 'Error: GitHub didn’t accept the GitHub token for this Shared Brain (behaviour test).';
   rememberErrorDetail(msg, 'pushDomain: GitHub PUT → 401: Bad credentials', 'github-token-rejected');
   const badPull = both('a pull error', { connections: [base], cards: { c1: { message: msg, error: true, lastAction: 'pull' } } });
-  ok(/Pull did not finish\./.test(badPull.sw) && /Technical detail \(for support\): pushDomain: GitHub PUT → 401: Bad credentials \(code: github-token-rejected\)/.test(badPull.sw),
+  ok(/Get updates did not finish\./.test(badPull.sw) && /Technical detail \(for support\): pushDomain: GitHub PUT → 401: Bad credentials \(code: github-token-rejected\)/.test(badPull.sw),
     'a pull error: the notice and its support line (detail + code)', badPull.sw);
   ok(/data-sb-token-input="c1"/.test(badPull.simple), '…and a token rejection opens Replace token in Simple');
-  const synthOut = both('a synthesis outcome (both modes draw the synthesis row)', { connections: [base], cards: { c1: { message: 'Synthesis complete: 4 pages written.', error: false, lastAction: 'synthesize' } } });
-  ok(/Synthesis finished\. Synthesis complete: 4 pages written\./.test(synthOut.sw), 'an admin outcome is shown in Simple too (pinned)');
+  const synthOut = both('a synthesis outcome (both modes draw the synthesis row)', { connections: [base], cards: { c1: { message: 'Combined: 4 pages written.', error: false, lastAction: 'synthesize' } } });
+  ok(/Combined\. Combined: 4 pages written\./.test(synthOut.sw), 'an admin outcome is shown in Simple too (pinned)');
   const skipped = both('skipped pages', { connections: [{ ...base, permanent_skip: ['concepts/retry-storm.md'] }] });
   ok(/Skipped pages 1 page skipped after repeated failures: concepts\/retry-storm\.md Needs you/.test(skipped.sw) && /data-sb-action="unskip"/.test(skipped.simple),
-    'skipped pages: the row with Retry on next push', skipped.sw);
+    'skipped pages: the row with Retry on next send', skipped.sw);
   const rejected = both('a rejected token', { connections: [base], cards: { c1: { tokenCheck: { kind: 'rejected', message: 'GitHub rejected the stored token. That is what an EXPIRED fine-grained token looks like.', detail: 'listMembers: … 401', code: 'github-token-rejected' } } } });
   ok(/GitHub rejected the stored token\./.test(rejected.sw) && /Technical detail \(for support\): listMembers: … 401 \(code: github-token-rejected\)/.test(rejected.sw),
     'a failing token check is a notice with its support line (detail + code)', rejected.sw);
   ok(/data-sb-token-input="c1"/.test(rejected.simple), '…and Replace token opens under it');
   const passed = both('a passing token check', { connections: [base], cards: { c1: { tokenCheck: { kind: 'ok', message: 'The stored token reached acme/emerald just now.' } } } });
   ok(!/kit-notice-error|kit-notice-attention/.test(passed.simple) && /Checked just now: it works/.test(passed.sw), 'a passing check is no notice: the row says it works');
-  ok(/When the token expires, Push and Pull stop working, and GitHub sends no warning\./.test(S.admin.sw), 'the token\'s expiry consequence is printed, unfolded');
+  ok(/When the GitHub token expires, Send and Get updates stop working, and GitHub sends no warning\./.test(S.admin.sw), 'the token\'s expiry consequence is printed, unfolded');
   const held = both('another write running', { connections: [base], busy: ['shared-emerald'] });
   ok(/Another write is already running\./.test(held.sw) && /aria-disabled="true" data-sb-action="pull"|data-sb-action="pull"[^>]*aria-disabled="true"/.test(held.simple),
-    'another write running: said, and Pull is aria-disabled (focus stays on it)', held.simple.match(/<button[^>]*data-sb-action="pull"[^>]*>/));
+    'another write running: said, and Get updates is aria-disabled (focus stays on it)', held.simple.match(/<button[^>]*data-sb-action="pull"[^>]*>/));
   const leave = both('the leave confirm', { connections: [base], cards: { c1: { leaveConfirmOpen: true } } });
-  ok(/Leave Emerald Shield\?/.test(leave.sw) && /33 pages not yet pushed stay unpushed/.test(leave.sw) && /your admin token is removed from this computer/.test(leave.sw),
+  ok(/Leave Emerald Shield\?/.test(leave.sw) && /33 pages not yet sent stay unsent/.test(leave.sw) && /your admin code is removed from this computer/.test(leave.sw),
     'Leave\'s consequences are on the confirm, in Simple', leave.sw);
-  const once = both('the shown-once admin token', { connections: [base], cards: { c1: { shownAdminToken: 'sbat_SHOWN_ONCE_value_123' } } });
-  ok(/sbat_SHOWN_ONCE_value_123/.test(once.sw) && /shown once/.test(once.sw), 'the shown-once admin token, LOUD in Simple');
+  const once = both('the shown-once admin code', { connections: [base], cards: { c1: { shownAdminToken: 'sbat_SHOWN_ONCE_value_123' } } });
+  ok(/sbat_SHOWN_ONCE_value_123/.test(once.sw) && /shown once/.test(once.sw), 'the shown-once admin code, LOUD in Simple');
   const rot = both('the rotate confirm (opened in Pro)', { connections: [base], cards: { c1: { rotateConfirmOpen: true } } });
-  ok(/Rotate the admin token\?/.test(rot.sw) && /id="sb-rotate-token-c1"/.test(rot.simple), 'the rotate confirm stays on screen in Simple (pinned)');
+  ok(/Rotate the admin code\?/.test(rot.sw) && /id="sb-rotate-token-c1"/.test(rot.simple), 'the rotate confirm stays on screen in Simple (pinned)');
   const sb = sandbox();
   const acc = sb.box.absorbRevokeFrame(sb.box.freshRevokeAcc(), { type: 'done', result: { ok: true, summary: 'Revocation complete: river’s data was erased.', erasure_complete: true, marker_active: false, marker_cleared: true, audit_record: { at: 'x' } } });
   const outcome = sb.box.classifyRevokeOutcome(acc);
@@ -280,8 +280,8 @@ section('§B the never-hide list, in Simple');
   const partialAcc = sb.box.absorbRevokeFrame(sb.box.freshRevokeAcc(), { type: 'error', message: 'x', result: { ok: false, partial: true, erasure_complete: false, summary: 'Erasure NOT confirmed: 2 pages failed.', pages_failed: ['a', 'b'] } });
   const rv2 = both('a partial revoke', { sb, connections: [base], cards: { c1: { revokeOutcome: sb.box.classifyRevokeOutcome(partialAcc) } } });
   ok(/Erasure NOT confirmed/.test(rv2.sw), '"Erasure NOT confirmed" is said in Simple', rv2.sw.slice(0, 400));
-  const inv = both('the invite error', { connections: [base], cards: { c1: { inviteOpen: true, inviteError: 'The invite token could not be re-generated.' } } });
-  ok(/The invite token could not be made\./.test(inv.sw), 'the invite error is said in Simple (no helper open, no Pro row)');
+  const inv = both('the invite error', { connections: [base], cards: { c1: { inviteOpen: true, inviteError: 'The invite code could not be re-generated.' } } });
+  ok(/The invite code could not be made\./.test(inv.sw), 'the invite error is said in Simple (no helper open, no Pro row)');
   const syn = both('a synthesis confirm opened in Pro', { connections: [base], cards: { c1: { synthesizeConfirmOpen: true } } });
   // Fix round, audit M5 (c7): the old pin read the price anywhere in Simple —
   // the Run synthesis ROW says it too, so a confirm that lost its price stayed
@@ -302,7 +302,7 @@ section('§C words: no internal id, no "cohort" in Simple; Pro\'s members by nam
   const all = Object.values(S).map((x) => x.sw).join(' ');
   ok(!/\bfellow\b/i.test(all) && !/bf356d1e/.test(all), 'no "fellow" and no fellow id anywhere in Simple');
   ok(!/\bcohort\b/i.test(all), 'no "cohort" anywhere in Simple');
-  const cohortMsg = both('a server message that says cohort', { connections: [base], cards: { c1: { message: 'Pushed to the cohort.', error: false, lastAction: 'push' } } });
+  const cohortMsg = both('a server message that says group', { connections: [base], cards: { c1: { message: 'Pushed to the group.', error: false, lastAction: 'push' } } });
   ok(/Pushed to the group\./.test(cohortMsg.sw) && !/cohort/i.test(cohortMsg.sw), 'a message that says "cohort" is shown as "group"');
   const members = { members: [{ fellow_id: FELLOW, pages: 3, short_id: 'bf356d1e' }, { fellow_id: 'x', display_name: 'River', pages: 1, short_id: '3f9a2c11' }, { fellow_id: 'y', pages: 2, short_id: '9e8d7c66' }], selfFellowId: FELLOW };
   const p = render({ pro: true, connections: [base], cards: { c1: { cohort: members } } });
@@ -312,7 +312,7 @@ section('§C words: no internal id, no "cohort" in Simple; Pro\'s members by nam
   ok((p.html.match(/data-sb-revoke-member=/g) || []).length === 2, 'the admin gets Revoke… per member, never for "you"');
   const pm = render({ pro: true, connections: [{ ...base, has_admin_token: false }], cards: { c1: { cohort: members } } });
   ok(!/data-sb-revoke-member/.test(pm.html), 'a member gets no Revoke…');
-  ok(/To send/.test(pw) && /Contributors/.test(pw) && /Your share/.test(pw) && /50%/.test(pw), 'Pro\'s figure strip: To send · Skipped · Contributors · Your share (50%) · Mirror · Synthesis');
+  ok(/To send/.test(pw) && /Members/.test(pw) && /Your share/.test(pw) && /50%/.test(pw), 'Pro\'s figure strip: To send · Skipped · Members · Your share (50%) · Your copy · Combine');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -341,7 +341,7 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
   // Simple's admin rows carry Run synthesis right after Send" (its row list
   // had no Invite someone).
   ok(simpleRows.join() === 'leaves,send,synth,invite,pull,token,leave',
-    'owner decisions: Simple\'s admin rows carry Run synthesis and Invite someone right after Send', simpleRows.join());
+    'owner decisions: Simple\'s admin rows carry Combine and Invite someone right after Send', simpleRows.join());
   const synthRow = (S.admin.simple.match(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?<\/div>\s*<div class="sbp-item"/) || [''])[0];
   ok(/data-sb-action="synthesize-open"/.test(synthRow) && /Combine…/.test(synthRow) && /about \$0\.0005 for each such pair/.test(words(synthRow)),
     '…with its button and its per-pair price, in Simple', words(synthRow));
@@ -349,16 +349,16 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
     '…and the checklist\'s step 3 runs it in Simple (no Turn on Pro there)');
   // Fix round: RETIRED by name — "rotate, the invite token row and Revoke
   // stay in Pro" (owner, 2026-11-30: inviting is in both modes).
-  ok(!/Rotate admin token…|data-sb-revoke-member/.test(S.admin.simple) && /Rotate admin token…/.test(S.admin.pro),
+  ok(!/Rotate admin token…|data-sb-revoke-member/.test(S.admin.simple) && /Rotate admin code…/.test(S.admin.pro),
     'rotate and Revoke stay in Pro');
   const synSimple = render({ connections: [base], cards: { c1: { synthesizeConfirmOpen: true } }, pro: false });
   ok(/<div class="sbp-item" data-sb-item="synth">[\s\S]*?sbp-confirm[\s\S]*?Combine the new sends now\?/.test(synSimple.html)
     && (synSimple.html.match(/sbp-confirm/g) || []).length === 1,
-    'Simple: the synthesis confirm opens under the Run synthesis row, once');
-  const synOutS = render({ connections: [base], cards: { c1: { message: 'Synthesis complete: 4 pages written.', error: false, lastAction: 'synthesize' } }, pro: false });
-  ok(/data-sb-item="synth">[\s\S]*?Synthesis finished\./.test(synOutS.html), 'Simple: a synthesis outcome sits under its row');
-  const synErrS = render({ connections: [base], cards: { c1: { message: 'Synthesis failed: the provider refused.', error: true, lastAction: 'synthesize' } }, pro: false });
-  ok(/data-sb-item="synth">[\s\S]*?Synthesis did not finish\./.test(synErrS.html), 'Simple: a synthesis error sits under its row');
+    'Simple: the synthesis confirm opens under the Combine row, once');
+  const synOutS = render({ connections: [base], cards: { c1: { message: 'Combined: 4 pages written.', error: false, lastAction: 'synthesize' } }, pro: false });
+  ok(/data-sb-item="synth">[\s\S]*?Combined\./.test(synOutS.html), 'Simple: a synthesis outcome sits under its row');
+  const synErrS = render({ connections: [base], cards: { c1: { message: 'Combine failed: the provider refused.', error: true, lastAction: 'synthesize' } }, pro: false });
+  ok(/data-sb-item="synth">[\s\S]*?Combine did not finish\./.test(synErrS.html), 'Simple: a synthesis error sits under its row');
   // REVIEW-screen-v470 item 2: both Send buttons open the SAME confirm in the
   // same place (under the Send row); the checklist's is the primary one.
   const stepSend = (S.admin.simple.match(/<li[^>]*data-sb-step="send"[\s\S]*?<\/li>/) || [''])[0];
@@ -381,10 +381,10 @@ section('§D the shown-once token survives a Pro toggle and a re-point; admin to
   // Fix round: RETIRED by name — "Simple: one sentence naming the admin tools
   // + Turn on Pro ›; Pro: the tools themselves" and "Pro's Admin card: Run
   // synthesis, Invite token, Admin token" (the owner's 2026-11-30 words).
-  ok(/You are this brain’s admin\. Rotating the admin token and removing a member are in Pro\./.test(S.admin.sw) && /data-sb-act="pro-on"/.test(S.admin.simple) && !/You are this brain’s admin\./.test(S.admin.pw),
+  ok(/You are this brain’s admin\. Rotating the admin code and removing a member are in Pro\./.test(S.admin.sw) && /data-sb-act="pro-on"/.test(S.admin.simple) && !/You are this brain’s admin\./.test(S.admin.pw),
     'Simple: the owner\'s sentence (rotate and remove are Pro\'s) + Turn on Pro ›; Pro: the tools themselves');
-  ok(/Rotate admin token…/.test(S.admin.pw) && /Invite someone/.test(S.admin.pw) && /Combine/.test(S.admin.pw) && !/Show invite token/.test(S.admin.pw),
-    'Pro\'s Admin card: Run synthesis, Invite someone, Admin token (one invite door, the same as Simple\'s)');
+  ok(/Rotate admin code…/.test(S.admin.pw) && /Invite someone/.test(S.admin.pw) && /Combine/.test(S.admin.pw) && !/Show invite code/.test(S.admin.pw),
+    'Pro\'s Admin card: Combine, Invite someone, Admin code (one invite door, the same as Simple\'s)');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -481,7 +481,7 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
     && busy.box.sbFocusAfter('c1', 'leave-open') === 'c1:leave-cancel', 'a press names where focus goes next: Cancel on a confirm, the row\'s action after it');
   ok(busy.box.sbFocusAfter('c1', 'rotate-open') === 'c1:rotate-cancel' && busy.box.sbFocusAfter('c1', 'rotate-confirm') === 'c1:rotate-open'
     && busy.box.sbFocusAfter('c1', 'revoke-run') === 'c1:revoke-close',
-    'fix round: Rotate admin token… → its Cancel; Rotate token → Rotate admin token…; a revoke run → the panel\'s Close (never body, never the first row)');
+    'fix round: Rotate admin code… → its Cancel; Rotate admin code → Rotate admin code…; a revoke run → the panel\'s Close (never body, never the first row)');
   ok(busy.box.sbLastActionOf('push-confirm') === 'push' && busy.box.sbLastActionOf('push-open') === null && busy.box.sbLastActionOf('token-copy') === 'rotate',
     'opening a confirm does not move the last outcome; running one does');
   const keys = [...render({ connections: [base] }).html.matchAll(/<button[^>]*>/g)].map((m) => m[0]);
@@ -494,12 +494,12 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   // marks step 2 (this computer) and derives the invite token" and "…and the
   // step ticks". Copy ticks it, not opening.
   inv.box.onTabAct(7, 'c1', 'invite-helper', null);
-  ok(!inv.env.ls.has('curator-sb-invite-step:c1') && inv.env.invites.join() === 'c1', 'opening the invite helper derives the invite token and does NOT tick step 2');
+  ok(!inv.env.ls.has('curator-sb-invite-step:c1') && inv.env.invites.join() === 'c1', 'opening the invite helper derives the invite code and does NOT tick step 2');
   ok(!/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()), '…the step stays open');
   inv.box.ensureCard('c1').inviteToken = 'sbi_TOKEN';
   inv.box.onTabAct(7, 'c1', 'invite-copy', null);
   // N5 (final round): the press copies; the tick waits for the clipboard.
-  ok(inv.env.copies.join() === 'c1' && !inv.env.ls.has('curator-sb-invite-step:c1'), 'Copy invite token copies — and does not tick step 2 before the clipboard took it (N5)');
+  ok(inv.env.copies.join() === 'c1' && !inv.env.ls.has('curator-sb-invite-step:c1'), 'Copy invite code copies — and does not tick step 2 before the clipboard took it (N5)');
   // The REAL copyInviteToken, over a stood-in clipboard.
   const copyBox = (clip) => {
     const toasts = [];
@@ -513,7 +513,7 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   refused.copy(7, 'c1');
   await new Promise((r) => setTimeout(r, 0));
   ok(!inv.env.ls.has('curator-sb-invite-step:c1') && inv.box.ensureCard('c1').error === true && /copy it by hand/.test(inv.box.ensureCard('c1').message || ''),
-    'N5: a refused clipboard leaves step 2 OPEN and says to copy the invite token by hand', JSON.stringify(inv.box.ensureCard('c1').message));
+    'N5: a refused clipboard leaves step 2 OPEN and says to copy the invite code by hand', JSON.stringify(inv.box.ensureCard('c1').message));
   ok(!/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()) && /copy it by hand/.test(words(inv.box.renderSharedTab())),
     '…the step stays open and the copy-by-hand line is on the tab');
   const noClip = copyBox(undefined);
@@ -522,7 +522,7 @@ section('§F D9 fetch, Pro\'s members, busy controls, focus keys');
   const took = copyBox({ writeText: () => Promise.resolve() });
   took.copy(7, 'c1');
   await new Promise((r) => setTimeout(r, 0));
-  ok(inv.env.ls.get('curator-sb-invite-step:c1') === '1' && took.toasts.join() === 'Invite token copied', 'Copy invite token that the clipboard took marks step 2 (this computer)');
+  ok(inv.env.ls.get('curator-sb-invite-step:c1') === '1' && took.toasts.join() === 'Invite code copied', 'Copy invite code that the clipboard took marks step 2 (this computer)');
   ok(/data-sb-step="invite" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(inv.box.renderSharedTab()), '…and the step ticks');
 }
 
@@ -532,7 +532,7 @@ section('§G the guards, proven');
   const planted = S.admin.pro.replace('<div class="sbp" data-sb-mode="pro">', '<div class="sbp" data-sb-mode="pro">' + notice({ tone: 'attention', title: 'A planted Pro-only warning.' }));
   ok(pageParityFaults({ simpleTabs: { shared: S.admin.simple }, proTabs: { shared: planted } }).length === 1,
     'CONTROL: a warning drawn only in Pro IS a parity fault (the guard can fail)');
-  const hiddenCost = S.admin.simple.replace(/<p class="sbp-line sbp-rowline" data-never-pro>Push summarises[^<]*<\/p>/, '');
+  const hiddenCost = S.admin.simple.replace(/<p class="sbp-line sbp-rowline" data-never-pro>Send summarises[^<]*<\/p>/, '');
   ok(hiddenCost !== S.admin.simple && pageParityFaults({ simpleTabs: { shared: hiddenCost }, proTabs: { shared: S.admin.pro } }).length > 0,
     'CONTROL: Simple without the Send cost line IS a fault (the cost is never-hide)');
 }
@@ -541,15 +541,15 @@ section('§G the guards, proven');
 section('§H the fix round (AUDIT-v4.7.0-candidate M1–M5, minors)');
 {
   // ── M1: "Sent." only for a push that sent something ──────────────────────
-  const none = render({ connections: [base], cards: { c1: { message: 'Push complete: 0 pages pushed, 23 will retry next time.', error: false, lastAction: 'push', pushedCount: 0, pushSkipped: 23 } } });
+  const none = render({ connections: [base], cards: { c1: { message: 'Send complete: 0 pages pushed, 23 will retry next time.', error: false, lastAction: 'push', pushedCount: 0, pushSkipped: 23 } } });
   const nw = words(none.html);
-  ok(/Nothing was sent\. Push complete: 0 pages pushed, 23 will retry next time\./.test(nw) && !/\bSent\./.test(nw),
+  ok(/Nothing was sent\. Send complete: 0 pages pushed, 23 will retry next time\./.test(nw) && !/\bSent\./.test(nw),
     'M1: a push whose every page failed says "Nothing was sent." — never "Sent."', nw.slice(0, 400));
   ok(/data-sb-item="send">[\s\S]*?kit-notice-attention/.test(none.html), '…as an attention notice under Send');
-  const unchanged = render({ connections: [{ ...base, pending_pages: null }], cards: { c1: { message: 'Push complete: 0 pages pushed.', error: false, lastAction: 'push', pushedCount: 0, pushSkipped: 0 } } });
+  const unchanged = render({ connections: [{ ...base, pending_pages: null }], cards: { c1: { message: 'Send complete: 0 pages pushed.', error: false, lastAction: 'push', pushedCount: 0, pushSkipped: 0 } } });
   ok(/Nothing new to send\./.test(words(unchanged.html)) && !/\bSent\./.test(words(unchanged.html)), 'M1: a push that found nothing changed says "Nothing new to send."');
-  const sent = render({ connections: [base], cards: { c1: { message: 'Push complete: 5 pages pushed.', error: false, lastAction: 'push', pushedCount: 5 } } });
-  ok(/Sent\. Push complete: 5 pages pushed\./.test(words(sent.html)), 'CONTROL: a push that sent pages says "Sent."');
+  const sent = render({ connections: [base], cards: { c1: { message: 'Send complete: 5 pages pushed.', error: false, lastAction: 'push', pushedCount: 5 } } });
+  ok(/Sent\. Send complete: 5 pages pushed\./.test(words(sent.html)), 'CONTROL: a push that sent pages says "Sent."');
   const watermark = both('a push that advanced only the watermark', { connections: [{ ...base, last_push_at: ago(1), last_contribution_at: null }] });
   ok(!/data-sb-step="send" data-never-pro><span class="sbp-step-num" aria-hidden="true">✓/.test(watermark.simple) && !/Everything you wrote has been sent/.test(watermark.sw),
     'M1: last_push_at alone ticks nothing and says nothing was sent (the REAL render)');
@@ -566,11 +566,11 @@ section('§H the fix round (AUDIT-v4.7.0-candidate M1–M5, minors)');
   for (const [mode, h] of [['Simple', openI.simple], ['Pro', openI.pro]]) {
     const row = (h.match(/<div class="sbp-item" data-sb-item="invite">[\s\S]*?<\/section>/) || [''])[0];
     ok(/sbi_PUBLIC_METADATA/.test(row) && /data-sb-act="invite-copy"/.test(row) && /Add collaborators on GitHub/.test(words(row)) && /classic token/.test(words(row)),
-      'M2 (' + mode + '): the helper opens UNDER the row — the invite token, Copy invite token, the Collaborators link, both token cases');
+      'M2 (' + mode + '): the helper opens UNDER the row — the invite code, Copy invite code, the Collaborators link, both token cases');
     ok((h.match(/class="sbp-frame sbp-invite"/g) || []).length === 1, 'M2 (' + mode + '): one helper, drawn once');
   }
   const withSecret = render({ sb: sbI, connections: [done], cards: { c1: { inviteHelperOpen: true, inviteToken: 'sbi_PUBLIC', shownAdminToken: null } }, pro: false });
-  ok(!/sbat_/.test(withSecret.html) && /not your admin token/.test(words(withSecret.html)), 'M2: the invite row never shows an admin token, and says the invite token is not one');
+  ok(!/sbat_/.test(withSecret.html) && /not your admin code/.test(words(withSecret.html)), 'M2: the invite row never shows an admin code, and says the invite code is not one');
   const legacy = render({ sb: sbI, connections: [{ ...done, data_handling_terms: undefined }], cards: { c1: { inviteHelperOpen: true, inviteToken: 'sbi_x' } }, pro: false });
   ok(/This invite uses the default terms\./.test(words(legacy.html)), 'M2: the default-terms caution is in the helper, in Simple too');
   ok(!/data-sb-item="invite"/.test(render({ connections: [{ ...base, has_admin_token: false }] }).html)
@@ -614,9 +614,9 @@ section('§H the fix round (AUDIT-v4.7.0-candidate M1–M5, minors)');
   ok(/<button[^>]*kit-row-act[^>]*data-sb-action="push-open"[^>]*aria-disabled="true"/.test(busyRow.html)
     && /<li[^>]*data-sb-step="send"[\s\S]*?data-sb-action="push-open"[^>]*aria-disabled="true"/.test(busyRow.html),
     'while the connection is busy, BOTH Send… buttons (the row\'s and the checklist\'s) are aria-disabled');
-  const helperErr = both('an invite error with the helper open', { connections: [base], cards: { c1: { inviteHelperOpen: true, inviteOpen: true, inviteError: 'The invite token could not be re-generated.' } } });
-  ok(/data-sb-item="invite">[\s\S]*?class="sbp-frame sbp-invite"[\s\S]*?The invite token could not be made\./.test(helperErr.simple)
-    && /The invite token could not be re-generated\./.test(helperErr.sw), 'the invite error is said INSIDE the open helper, in Simple too');
+  const helperErr = both('an invite error with the helper open', { connections: [base], cards: { c1: { inviteHelperOpen: true, inviteOpen: true, inviteError: 'The invite code could not be re-generated.' } } });
+  ok(/data-sb-item="invite">[\s\S]*?class="sbp-frame sbp-invite"[\s\S]*?The invite code could not be made\./.test(helperErr.simple)
+    && /The invite code could not be re-generated\./.test(helperErr.sw), 'the invite error is said INSIDE the open helper, in Simple too');
 
   // ── minor 1: nothing waiting — Send cannot run ──────────────────────────
   const zero = render({ connections: [{ ...base, pending_pages: 0 }] });
@@ -624,13 +624,13 @@ section('§H the fix round (AUDIT-v4.7.0-candidate M1–M5, minors)');
   ok(!/aria-disabled/.test((render({ connections: [base] }).html.match(/<button[^>]*kit-row-act[^>]*data-sb-action="push-open"[^>]*>/) || [''])[0]), 'CONTROL: with pages waiting it runs');
 
   // ── minor 7: the rotate outcome says it once; the admin's Synthesis tile ─
-  const rot = render({ connections: [base], cards: { c1: { message: 'Admin token rotated. The previous token no longer works.', error: false, lastAction: 'rotate' } } });
-  ok((words(rot.html).match(/Admin token rotated\./g) || []).length === 1 && /The previous token no longer works\./.test(words(rot.html)), 'minor 7: "Admin token rotated." is said once');
-  ok(/Synthesis never you run it/.test(words(render({ pro: true, connections: [base] }).html)), 'minor 7: Pro\'s Synthesis tile tells the admin "you run it"');
+  const rot = render({ connections: [base], cards: { c1: { message: 'Admin code rotated. The previous token no longer works.', error: false, lastAction: 'rotate' } } });
+  ok((words(rot.html).match(/Admin code rotated\./g) || []).length === 1 && /The previous token no longer works\./.test(words(rot.html)), 'minor 7: "Admin code rotated." is said once');
+  ok(/Combine never you run it/.test(words(render({ pro: true, connections: [base] }).html)), 'minor 7: Pro\'s Combine tile tells the admin "you run it"');
 
   // ── minor 9: a pull of an empty collective leaves step 4 open ───────────
   const emptyPull = render({ connections: [{ ...base, last_contribution_at: ago(3), last_synthesis_at: ago(2), last_pull_at: ago(1) }], mirrorPages: 0 });
-  ok(/data-sb-step="pull" data-never-pro><span class="sbp-step-num" aria-hidden="true">4/.test(emptyPull.html), 'minor 9: the mirror holds 0 pages after the pull — step 4 stays open');
+  ok(/data-sb-step="pull" data-never-pro><span class="sbp-step-num" aria-hidden="true">4/.test(emptyPull.html), 'minor 9: the read-only copy holds 0 pages after the pull — step 4 stays open');
 
   // ── minor 6: Simple can join or start another brain ─────────────────────
   ok(/data-sb-act="join" data-sb-key=":join-another"/.test(S.admin.simple) && /data-sb-act="start"/.test(S.admin.simple), 'minor 6: Simple, a domain in a brain — Join / Start another');
@@ -839,7 +839,7 @@ function paintSandbox(opt = {}) {
   const step = p.q('[data-sb-key="c1:step-invite"]');
   ok(!!step, 'o2 (setup): the checklist\'s step 2 has its Invite… button');
   step.focus(); step.click();
-  ok(p.box.ensureCard('c1').inviteHelperOpen && p.key() === 'c1:helper-copy', 'o2 (setup): step 2 opens the helper, focus on Copy invite token', p.key());
+  ok(p.box.ensureCard('c1').inviteHelperOpen && p.key() === 'c1:helper-copy', 'o2 (setup): step 2 opens the helper, focus on Copy invite code', p.key());
   p.q('[data-sb-key="c1:helper-copy"]').click();
   p.env.ls.set('curator-sb-invite-step:c1', '1'); // the clipboard took it (copyInviteToken is stood in for here)
   p.box.render(7);
@@ -868,27 +868,27 @@ function paintSandbox(opt = {}) {
     const html = p.box.renderSharedTab();
     return { card: p.box.ensureCard('c1'), w: words(html), html };
   };
-  const failedAll = await run([{ type: 'info', message: 'Found 23 changed page(s).' }, { type: 'done', message: 'Push complete: 0 pushed, 23 skipped.', pushed: 0, skipped: 23 },
-    { type: 'done', message: 'Push complete: 0 pages pushed, 23 will retry next time.', results: [{ ok: true, pushed: 0, skipped: 23 }] }]);
+  const failedAll = await run([{ type: 'info', message: 'Found 23 changed page(s).' }, { type: 'done', message: 'Send complete: 0 pushed, 23 skipped.', pushed: 0, skipped: 23 },
+    { type: 'done', message: 'Send complete: 0 pages pushed, 23 will retry next time.', results: [{ ok: true, pushed: 0, skipped: 23 }] }]);
   ok(failedAll.card.pushedCount === 0 && /Nothing was sent\./.test(failedAll.w) && !/\bSent\./.test(failedAll.w), 'M1 (the REAL stream reader): every page failed → "Nothing was sent."', failedAll.w.slice(0, 300));
-  const twoDomains = await run([{ type: 'done', message: 'Push complete: 0 pushed, 0 skipped.', pushed: 0, skipped: 0 },
+  const twoDomains = await run([{ type: 'done', message: 'Send complete: 0 pushed, 0 skipped.', pushed: 0, skipped: 0 },
     { type: 'done', message: 'Pushed 5 pages.', pushed: 5, skipped: 0 },
-    { type: 'done', message: 'Push complete: 5 pages pushed across 2 domains.', results: [{ ok: true, pushed: 0, skipped: 0 }, { ok: true, pushed: 5, skipped: 0 }] }]);
-  ok(twoDomains.card.pushedCount === 5 && /Sent\. Push complete: 5 pages pushed across 2 domains\./.test(twoDomains.w),
+    { type: 'done', message: 'Send complete: 5 pages pushed across 2 domains.', results: [{ ok: true, pushed: 0, skipped: 0 }, { ok: true, pushed: 5, skipped: 0 }] }]);
+  ok(twoDomains.card.pushedCount === 5 && /Sent\. Send complete: 5 pages pushed across 2 domains\./.test(twoDomains.w),
     'M1: a two-domain push reads to the route\'s final frame (the first domain\'s "done" no longer ends it)', twoDomains.w.slice(0, 300));
   // N4 (final round): one domain FAILED and the other had nothing new — the
   // route's results carry ok:false, which sbPushedCount leaves out (0).
   const oneFailed = await run([{ type: 'error', message: 'work: GitHub refused the write.' },
-    { type: 'done', message: 'Push complete: 0 pages pushed across 1 domain, 1 domain failed.', results: [{ ok: true, pushed: 0, skipped: 0 }, { ok: false, error: 'GitHub refused the write.' }] }]);
+    { type: 'done', message: 'Send complete: 0 pages pushed across 1 domain, 1 domain failed.', results: [{ ok: true, pushed: 0, skipped: 0 }, { ok: false, error: 'GitHub refused the write.' }] }]);
   ok(oneFailed.card.pushedCount === 0 && oneFailed.card.pushDomainsFailed === 1, 'N4: the stream reader counts the failed domain', JSON.stringify({ n: oneFailed.card.pushedCount, f: oneFailed.card.pushDomainsFailed }));
   ok(/Nothing was sent: 1 domain failed\./.test(oneFailed.w) && !/Nothing new to send/.test(oneFailed.w), 'N4: a failed domain + nothing new is titled "Nothing was sent: 1 domain failed." (never "Nothing new to send.")', oneFailed.w.slice(0, 300));
   const toneOf = (html, title) => { const i = html.indexOf('<p class="kit-notice-title">' + title); const j = html.lastIndexOf('<div class="kit-notice kit-notice-', i); return i < 0 || j < 0 ? null : /kit-notice-([a-z]+)/.exec(html.slice(j + 12))[1]; };
   ok(toneOf(oneFailed.html, 'Nothing was sent: 1 domain failed.') === 'attention', 'N4: …and attention-toned, not info', toneOf(oneFailed.html, 'Nothing was sent: 1 domain failed.'));
   const sentButFailed = await run([{ type: 'error', message: 'work: GitHub refused the write.' },
-    { type: 'done', message: 'Push complete: 4 pages pushed across 1 domain, 1 domain failed.', results: [{ ok: true, pushed: 4, skipped: 0 }, { ok: false, error: 'GitHub refused the write.' }] }]);
+    { type: 'done', message: 'Send complete: 4 pages pushed across 1 domain, 1 domain failed.', results: [{ ok: true, pushed: 4, skipped: 0 }, { ok: false, error: 'GitHub refused the write.' }] }]);
   ok(/Sent, but 1 domain failed\./.test(sentButFailed.w) && toneOf(sentButFailed.html, 'Sent, but 1 domain failed.') === 'attention' && !sentButFailed.html.includes('<p class="kit-notice-title">Sent.</p>'),
     'N4: pages sent + a failed domain is "Sent, but 1 domain failed.", attention (never a plain "Sent.")', sentButFailed.w.slice(0, 300));
-  const nothingNew = await run([{ type: 'done', message: 'Push complete: 0 pages pushed.', results: [{ ok: true, pushed: 0, skipped: 0 }] }]);
+  const nothingNew = await run([{ type: 'done', message: 'Send complete: 0 pages pushed.', results: [{ ok: true, pushed: 0, skipped: 0 }] }]);
   ok(/Nothing new to send\./.test(nothingNew.w) && toneOf(nothingNew.html, 'Nothing new to send.') === 'info', 'CONTROL (N4): nothing failed and nothing new still reads "Nothing new to send." (info)', nothingNew.w.slice(0, 300));
   const older = await run([{ type: 'done', message: 'Pushed 3 pages.', pushed: 3, skipped: 0 }]);
   ok(older.card.pushedCount === 3 && /Sent\. Pushed 3 pages\./.test(older.w), 'CONTROL: a stream that ends on a single per-domain frame still reports it');

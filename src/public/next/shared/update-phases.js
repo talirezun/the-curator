@@ -70,7 +70,7 @@ export const UPDATE_PHASE_COPY = {
   // NOT by sync, whose `guardConcurrent` tests `hasActiveWrites()` only, a
   // flag the updater never sets. Naming sync here promised a hold the app
   // does not apply.
-  downloading: { headline: 'Downloading',           body: 'The download keeps going if you switch to another screen. A new ingest won’t start until the update finishes.' },
+  downloading: { headline: 'Downloading',           body: 'The download keeps going if you switch to another screen. Adding a source won’t start until the update finishes.' },
   // WHAT IS ACTUALLY CHECKED IS INTEGRITY, NOT APPLE'S BLESSING. The engine
   // compares a sha256 against the digest GitHub publishes for the asset, plus
   // the byte length, the staged bundle's version, and `codesign --verify`.

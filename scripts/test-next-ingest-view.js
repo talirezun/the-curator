@@ -238,20 +238,20 @@ ok(meta({ pageCount: 4, lastIngestDate: null }, NOW) === '4 pages · nothing wri
   'an absent date says so — no date is ever fabricated');
 ok(meta({ pageCount: 4, lastIngestDate: 'not-a-date' }, NOW) === '4 pages · nothing written yet',
   'a malformed date is ABSENT, not guessed at');
-ok(!/last ingest/i.test(meta({ pageCount: 4, lastIngestDate: dayBefore(40) }, NOW)),
-  'never says "last ingest": appendLog is called by conversation COMPILE as ' +
+ok(!/last added/i.test(meta({ pageCount: 4, lastIngestDate: dayBefore(40) }, NOW)),
+  'never says "last added": appendLog is called by conversation COMPILE as ' +
   'well as by ingest, so the log date is the last WRITE — which of the two it ' +
   'was is now stated outright on the event line instead of guessed at in a label');
 
 // ── The event line — the verb comes from the LOG, never from this view ──
 ok(event({ lastIngestDate: '2026-09-14', lastIngestKind: 'ingest', lastIngestTitle: 'The Curator — Product Overview' })
-  === 'Ingested · The Curator — Product Overview', 'an ingest reads "Ingested · <title>"');
+  === 'Added · The Curator — Product Overview', 'an ingest reads "Added · <title>"');
 ok(event({ lastIngestDate: '2026-09-14', lastIngestKind: 'compile', lastIngestTitle: 'Pricing thread' })
-  === 'Compiled · Pricing thread', 'a COMPILE reads "Compiled", not "Ingested" — the whole point of carrying the kind');
+  === 'Saved to wiki · Pricing thread', 'a COMPILE reads "Saved to wiki", not "Added" — the whole point of carrying the kind');
 ok(event({ lastIngestDate: '2026-09-14', lastIngestKind: null, lastIngestTitle: 'x' })
   === 'Last write · x', 'an unknown kind gets the neutral verb — a verb is never invented for a word we did not recognise');
 ok(event({ lastIngestDate: '2026-09-14', lastIngestKind: 'ingest', lastIngestTitle: null })
-  === 'Ingested', 'no title means no title — never an empty tail after the separator');
+  === 'Added', 'no title means no title — never an empty tail after the separator');
 ok(event({ lastIngestDate: null, lastIngestKind: null, lastIngestTitle: null }) === null,
   'a never-written domain has NO event line, so its row is one line of meta and not one plus a blank');
 
@@ -501,7 +501,7 @@ ok(/rowsLocked \? ' disabled' : ''/.test(bodies.renderSidebar),
   '(a click on a disabled <button> never fires, so this is the guarantee)');
 
 // ── §7 — the read-only mirror exclusion survives ────────────────────────
-console.log('\n§ 7  Read-only Shared Brain mirrors stay out of the destination list');
+console.log('\n§ 7  Read-only Shared Brain read-only copies stay out of the destination list');
 
 // The filter MOVED into fetchDomainStats when the revalidation path landed —
 // it is not gone. That is a strengthening, not a loosening: it used to live in
@@ -510,7 +510,7 @@ console.log('\n§ 7  Read-only Shared Brain mirrors stay out of the destination 
 // So the assertion follows it, and gains the property that actually protects
 // the invariant: neither caller may grow a second parse.
 ok(/readonlyDomains/.test(bodies.fetchDomainStats) && /!readonly\.has\(d\.slug\)/.test(bodies.fetchDomainStats),
-  '§7 fetchDomainStats filters readonlyDomains out — ONE filter feeds the <select>, the sidebar list, and every revalidation, so a mirror cannot appear in any of them');
+  '§7 fetchDomainStats filters readonlyDomains out — ONE filter feeds the <select>, the sidebar list, and every revalidation, so a read-only copy cannot appear in any of them');
 for (const caller of ['loadDomains', 'refreshDomainStats']) {
   ok(/fetchDomainStats\(/.test(bodies[caller]),
     `§7 ${caller} goes through fetchDomainStats rather than issuing its own request — a second copy of the parse is how the readonly filter would come back for one path and not the other`);
@@ -572,7 +572,7 @@ ok(/function domainListboxCfg\(/.test(js),
 const cfgBody = bodies.domainListboxCfg || '';
 ok(/state\.domains\.map/.test(cfgBody),
   'the builder CONSUMES state.domains rather than re-deriving the list — so ' +
-  'the read-only Shared Brain mirror exclusion is decided in exactly one ' +
+  'the read-only copy of a Shared Brain exclusion is decided in exactly one ' +
   'place upstream and this control cannot reintroduce a domain the loader dropped');
 ok(!/shared-/.test(cfgBody),
   'and it carries no filtering of its own that could drift from that upstream rule');
@@ -1181,7 +1181,7 @@ console.log('\n§13  Server-backed activity — a run survives navigating away')
     {
       const form = code(extractFunction(js, 'renderIngestForm'));
       ok(/isDomainWriteBusy\(state\.domain\) \|\| remoteRunning/.test(form),
-        '§13k the Ingest button is disabled by the client gate OR the server record — the gate alone is blind after a reload');
+        '§13k the Add a source button is disabled by the client gate OR the server record — the gate alone is blind after a reload');
       ok(/crossBusy && !remoteRunning/.test(form),
         '§13k and the GENERIC "a write is already running" note is replaced when we know what is actually running');
       const side = code(extractFunction(js, 'renderSidebar'));
@@ -1386,7 +1386,7 @@ console.log('\n§14  A running ingest is reachable whatever domain is selected')
       ok(pick([done('posts', 1000)], 'articles') === null,
         '§14a a SETTLED record is not adopted — the ingest is over, and moving the destination for a finished event is a bigger intrusion than the outcome is worth');
       ok(pick([run('secret-domain', 1000)], 'articles') === null,
-        '§14a a run on a domain NOT in this mount\'s own list is refused — the SAME `state.domains.some(...)` guard applyQueueJobSnapshot has always used, kept rather than reinvented (a read-only mirror, or a domain deleted since load, has no row to select)');
+        '§14a a run on a domain NOT in this mount\'s own list is refused — the SAME `state.domains.some(...)` guard applyQueueJobSnapshot has always used, kept rather than reinvented (a read-only copy, or a domain deleted since load, has no row to select)');
 
       // The maintainer genuinely had two concurrent records, so the rule has
       // to be written down rather than left to Map order.
@@ -1515,7 +1515,7 @@ console.log('\n§14  A running ingest is reachable whatever domain is selected')
       const sidebar = code14(bBodies.renderSidebar);
       ok(/state\.runningDomains/.test(sidebar) && /ing-dest-live/.test(sidebar),
         '§14e the destination rows are marked FROM state.runningDomains — the dead-data guard: a set computed and never rendered is exactly the shape v3.24.0 fixed one level down');
-      ok(/ing-dest-live[^>]*>Ingesting</.test(sidebar),
+      ok(/ing-dest-live[^>]*>Adding</.test(sidebar),
         '§14e the marker is TEXT inside the row <button>, so it lands in the accessible name and reaches a screen reader — not a colour or a dot (v3.23.0 found a health count on an empty span unreachable by hover, keyboard AND screen reader)');
       ok(!/ing-dest-live[^>]*aria-hidden/.test(sidebar),
         '§14e …and is NOT aria-hidden, unlike the decorative check mark beside it whose meaning is already carried by aria-current');
@@ -1898,7 +1898,7 @@ console.log('\n§15  A finished ingest is findable from any domain');
       const sameIdDone = sb15.settledActivityRecords([{ ...ERR_POSTS, status: 'done' }]);
       sb15.state.settledActivity = sameIdDone;
       ok(sb15.activitySignature() !== afterErr,
-        '§15e2 status is in the signature too — Ingested vs Failed is a visible difference on the same id');
+        '§15e2 status is in the signature too — Added vs Failed is a visible difference on the same id');
     }
 
     // ── 15f  ADOPTION IS NOT EXTENDED TO SETTLED RECORDS ───────────────
@@ -1926,7 +1926,7 @@ console.log('\n§15  A finished ingest is findable from any domain');
 
       sb.state.settledActivity = sb.settledActivityRecords([DONE_POSTS]);
       const one = sb.renderSettledElsewhere();
-      ok(/An ingest finished in/.test(one) && /<strong>Posts<\/strong>/.test(one),
+      ok(/A source was added in/.test(one) && /<strong>Posts<\/strong>/.test(one),
         '§15g it names the DOMAIN in words, by display name');
       ok(/paper\.pdf/.test(one),
         '§15g …and the filename, so the user can tell WHICH file it was');
@@ -1941,7 +1941,7 @@ console.log('\n§15  A finished ingest is findable from any domain');
       // question asked is literally "was this ingested or not".
       sb.state.settledActivity = sb.settledActivityRecords([ERR_POSTS]);
       const bad = sb.renderSettledElsewhere();
-      ok(/An ingest failed in/.test(bad) && !/An ingest finished in/.test(bad),
+      ok(/Adding a source failed in/.test(bad) && !/A source was added in/.test(bad),
         '§15g a FAILED run says FAILED — reporting it as finished would answer a different question from the one asked');
       ok(/ing-settled-elsewhere failed/.test(bad),
         '§15g …and carries the danger tone as a class, not as coloured text');
@@ -1996,7 +1996,7 @@ console.log('\n§15  A finished ingest is findable from any domain');
       const sideSrc = code15(cBodies.renderSidebar);
       ok(/ing-dest-settled/.test(sideSrc),
         '§15j the sidebar renders a settled marker');
-      ok(/Ingested/.test(sideSrc) && /Failed/.test(sideSrc),
+      ok(/Added/.test(sideSrc) && /Failed/.test(sideSrc),
         '§15j …with DIFFERENT words for a completed and a failed run');
       ok(/unackedSettledRecords\(\)/.test(sideSrc),
         '§15j …driven from the SAME unacknowledged set the main-pane line uses, so one dismissal clears both');
@@ -2050,7 +2050,7 @@ console.log('\n§15  A finished ingest is findable from any domain');
       let out = '';
       try { out = sb.renderSettledElsewhere(); } catch { threw = true; }
       ok(!threw, '§15l a storage that THROWS on read does not take the render down');
-      ok(/An ingest finished in/.test(out),
+      ok(/A source was added in/.test(out),
         '§15l …and the outcome is SHOWN rather than hidden — failing to read an ack must fail toward telling the user');
       let threw2 = false;
       try { sb.ackActivityId('p-done'); } catch { threw2 = true; }
@@ -2208,7 +2208,7 @@ console.log('\n§16  The single-file remove control');
     '§16a …with an aria-label that NAMES the file, not a bare "Remove"');
   ok(/state\.submitting[\s\S]{0,40}\?\s*''/.test(body),
     '§16a the × is withheld ENTIRELY (not merely disabled) while state.submitting — ' +
-    'matching the disabled Ingest button and the disabled drop zone for the same state');
+    'matching the disabled Add a source button and the disabled drop zone for the same state');
   ok(/escapeHtml\(/.test(body), '§16a the file name is escaped before it reaches the DOM (aria-label AND the visible text)');
 }
 ok(/state\.file \? renderSelectedFileHtml\(state\.file\) : ''/.test(js),
@@ -2311,7 +2311,7 @@ ok(/state\.file \? renderSelectedFileHtml\(state\.file\) : ''/.test(js),
   // it during the mount navigate starts synchronously).
   ok(/requestProject\(state\.domain, state\.domain\);\s*navigate\('memory'\)/.test(wireBody2),
     '§16e2 …after recording requestProject(domain, domain) — this domain\u2019s OWN project, '
-    + 'whose step ① is Documents — and before navigating');
+    + 'whose step ① is Foundations — and before navigating');
   ok(/import \{ requestProject \} from '\.\/memory\.js';/.test(js),
     '§16e2 …imported from views/memory.js, the one writer Context consumes (no second hook)');
 }
@@ -2581,7 +2581,7 @@ console.log('\n§ 17  Confirm gate — one column measure, two columns');
     }
     // The confirm HEAD spans both — it names the batch, not one column.
     ok(out.indexOf('ing-queue-confirm-head') >= 0 && out.indexOf('ing-queue-confirm-head') < inputAt,
-      '§17b the "Batch ingest — N files" head sits ABOVE the grid, not inside a column');
+      '§17b the "Batch add — N files" head sits ABOVE the grid, not inside a column');
     // CONTROL: the markers really are distinguishable positions, so an
     // assertion comparing them is not comparing -1 to -1.
     ok(out.indexOf('data-stub="listbox"') !== -1 && out.indexOf('class="ing-queue-estimate"') !== -1,
@@ -2934,18 +2934,18 @@ console.log('\n§ 18  The v3.64.0 host seam — additive by rule, not by intenti
 // the button it prices) and its first cost-after (the done event's `spent`);
 // the batch estimate gains the line beside its readouts; with no key both
 // buttons are DISABLED with the no-key line and its door — never hidden.
-console.log('\n§22  v3.67.0 — the run line on Ingest');
+console.log('\n§22  v3.67.0 — the run line on Add a source');
 {
   const aiRun = await import('../src/public/next/shared/ai-run.js');
   const textOf = (h) => String(h).replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'");
   const code = (t) => (t || '').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
   const PRICED = {
-    job: 'ingest', jobLabel: 'Ingest', needsKey: false, provider: 'gemini', providerLabel: 'Gemini',
+    job: 'ingest', jobLabel: 'Add a source', needsKey: false, provider: 'gemini', providerLabel: 'Gemini',
     model: 'gemini-2.5-flash-lite', modelLabel: 'Flash Lite 2.5',
     inputTokens: 12000, inputTokensLow: 10000, inputTokensHigh: 14000, outputTokensLow: 4000, outputTokensHigh: 9000,
     usdLow: 0.0026, usdHigh: 0.0050, priceKnown: true, free: false, costNote: 'priced',
   };
-  const NO_KEY = { job: 'ingest', jobLabel: 'Ingest', needsKey: true };
+  const NO_KEY = { job: 'ingest', jobLabel: 'Add a source', needsKey: true };
 
   // ── refreshSingleEstimate, driven for real ──────────────────────────────
   const rseBody = extractFunction(js, 'refreshSingleEstimate');
@@ -2999,7 +2999,7 @@ console.log('\n§22  v3.67.0 — the run line on Ingest');
     await sb.refreshSingleEstimate(1);
     ok(/ disabled aria-disabled="true" aria-describedby="ing-runline"/.test(sb.getState().singleKeyAttrs),
       '§22b no key → the kit\'s disabled attributes, described by the line');
-    ok(textOf(sb.getState().singleRunLineHtml).startsWith('Needs an AI provider key · Add one in AI model & keys'),
+    ok(textOf(sb.getState().singleRunLineHtml).startsWith('Needs an API key · Add one in AI model & keys'),
       '§22b …and the no-key line with its door');
   }
   {
@@ -3062,13 +3062,13 @@ console.log('\n§22  v3.67.0 — the run line on Ingest');
     const out = form({ ...base, singleRunLineHtml: lineHtml, singleKeyAttrs: '' });
     const btnEnd = out.indexOf('</button>', out.indexOf('id="ing-submit-btn"')) + '</button>'.length;
     ok(out.indexOf('<p class="ai-run" role="note" id="ing-runline">') === btnEnd,
-      '§22e the run line is the element DIRECTLY after the Ingest button — one line under the action it prices');
+      '§22e the run line is the element DIRECTLY after the Add a source button — one line under the action it prices');
     ok(!/id="ing-submit-btn"[^>]*disabled/.test(out), '§22e a priced model: the button stays enabled');
     const noKey = form({ ...base, singleRunLineHtml: aiRun.renderRunsOn(NO_KEY, { id: 'ing-runline' }),
       singleKeyAttrs: aiRun.aiActionDisabledAttrs(NO_KEY, 'ing-runline') });
     ok(/id="ing-submit-btn" disabled aria-disabled="true" aria-describedby="ing-runline"/.test(noKey),
-      '§22f NO KEY: the Ingest button is still there — DISABLED, never hidden — described by the line');
-    ok(textOf(noKey).includes('Needs an AI provider key · Add one in AI model & keys'), '§22f …which says why and opens Providers & keys');
+      '§22f NO KEY: the Add a source button is still there — DISABLED, never hidden — described by the line');
+    ok(textOf(noKey).includes('Needs an API key · Add one in AI model & keys'), '§22f …which says why and opens Providers & keys');
     eq((noKey.match(/id="ing-submit-btn"[^>]*/)[0].match(/ disabled/g) || []).length, 1, '§22f …with one `disabled`, never two');
     const running = form({ ...base, submitting: true, singleRunLineHtml: lineHtml, singleKeyAttrs: '' });
     ok(!/class="ai-run"/.test(running), '§22g while the ingest runs, the before-line is gone (the ring owns the right-hand cell)');
@@ -3157,7 +3157,7 @@ console.log('\n§22  v3.67.0 — the run line on Ingest');
 // Every renderer below is lifted from the REAL source and run with the REAL
 // shared kit (readout group, honest formatter, progress ring, run line).
 {
-  console.log('\n§23 v3.72.1 — the truth audit (Ingest F2 F3 F9 F11 F12 F13 F14 F15)');
+  console.log('\n§23 v3.72.1 — the truth audit (Add a source F2 F3 F9 F11 F12 F13 F14 F15)');
   const code23 = (t) => (t || '').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
   const { renderReadoutGroup, renderStatus } = await import('../src/public/next/shared/text.js');
   const { formatUsdHonest } = await import('../src/public/next/shared/format-usd.js');
@@ -3186,7 +3186,7 @@ console.log('\n§22  v3.67.0 — the run line on Ingest');
     const m = new RegExp(label + '[\\s\\S]*?tx-readout-value">([^<]*)<').exec(html);
     return m ? m[1] : null;
   };
-  const RO_BASE = { job: 'ingest', jobLabel: 'Ingest', needsKey: false, provider: 'openrouter', providerLabel: 'OpenRouter',
+  const RO_BASE = { job: 'ingest', jobLabel: 'Add a source', needsKey: false, provider: 'openrouter', providerLabel: 'OpenRouter',
     model: 'minimax/minimax-m3:free', modelLabel: 'MiniMax M3 (free)' };
   const FREE_EST = { ok: true, provider: 'openrouter', model: 'minimax/minimax-m3:free', files: { count: 2, totalBytes: 10, rejected: [] },
     estimate: { usdLow: null, usdHigh: null, inputTokensLow: 12000, inputTokensHigh: 12000, outputTokensLow: 3000, outputTokensHigh: 3000, calls: 5 },
@@ -3197,7 +3197,7 @@ console.log('\n§22  v3.67.0 — the run line on Ingest');
   ok(!/cost unknown/.test(freeOut), '★ F2 …and "cost unknown for this model" is gone from a card whose model is free');
   eq(readoutOf(freeOut, 'Estimated tokens'), '12,000 in / 3,000 out · 5 AI calls',
     '★ F3 the token AND AI-call counts the warning points to are actually shown below it');
-  ok(/Batch ingest[\s\S]*OpenRouter · MiniMax M3 \(free\)/.test(freeOut) && !/openrouter · minimax\/minimax-m3:free/.test(freeOut),
+  ok(/Batch add[\s\S]*OpenRouter · MiniMax M3 \(free\)/.test(freeOut) && !/openrouter · minimax\/minimax-m3:free/.test(freeOut),
     '★ F15 the confirm header spells the model the run line\'s way ("OpenRouter · MiniMax M3 (free)"), not the raw ids');
 
   const UNPRICED_EST = { ...FREE_EST, model: 'zz-x', warnings: [],
@@ -3295,6 +3295,6 @@ console.log('\n§22  v3.67.0 — the run line on Ingest');
 // ── Summary ─────────────────────────────────────────────────────────────
 console.log('\n' + '─'.repeat(60));
 console.log('Passed: ' + passed + '   Failed: ' + failed);
-if (failed === 0) console.log('✅ /next Ingest view assertions green');
+if (failed === 0) console.log('✅ /next Add a source view assertions green');
 else console.log('❌ ' + failed + ' assertion(s) failed');
 process.exit(failed === 0 ? 0 : 1);

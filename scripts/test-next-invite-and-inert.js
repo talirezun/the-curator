@@ -204,7 +204,7 @@ ok(typeof sharedApi.inviteAffordance === 'function', 'shared.js decision functio
 function conn(over = {}) {
   return {
     id: '11111111-2222-4333-8444-555555555555',
-    label: 'Cohort Brain',
+    label: 'Group Brain',
     storage_type: 'github',
     github_repo_owner: 'talirezun',
     github_repo_name: 'cohort-brain',
@@ -224,7 +224,7 @@ section('§2  inviteAffordance — admin vs read-only member');
 
 {
   const a = sharedApi.inviteAffordance(conn(), freshCard());
-  eq(a.show, true, 'admin with a stored admin token SEES the invite affordance');
+  eq(a.show, true, 'admin with a stored admin code SEES the invite affordance');
 }
 {
   const a = sharedApi.inviteAffordance(conn({ read_only: true }), freshCard());
@@ -240,7 +240,7 @@ section('§2  inviteAffordance — admin vs read-only member');
 }
 {
   const a = sharedApi.inviteAffordance(conn({ admin_token: '' }), freshCard());
-  eq(a.show, false, 'admin with NO admin token does not see it (generate one first)');
+  eq(a.show, false, 'admin with NO admin code does not see it (generate one first)');
   eq(a.reason, 'not-admin', '…and the reason says why');
 }
 {
@@ -289,9 +289,9 @@ section('§4  inviteRequestBody — the exact body POSTed to /generate-invite');
 {
   const b = sharedApi.inviteRequestBody(conn());
   eq(b.repo, 'talirezun/cohort-brain', 'repo is owner + "/" + name (the route takes one "owner/name" string)');
-  eq(b.name, 'Cohort Brain', 'name comes from conn.label');
+  eq(b.name, 'Group Brain', 'name comes from conn.label');
   eq(b.shared_domain, 'work-ai', 'shared_domain is the REMOTE domain slug, not shared_brain_slug');
-  ok(b.shared_domain !== 'cohort', 'shared_domain is NOT the local mirror slug (shared_brain_slug) — different fields');
+  ok(b.shared_domain !== 'cohort', 'shared_domain is NOT the local read-only copy slug (shared_brain_slug) — different fields');
   eq(b.branch, 'main', 'branch comes from github_branch');
   eq(b.storage_type, 'github', 'storage_type is pinned to github');
   eq(b.data_handling_terms, 'contributor_retains', 'data_handling_terms comes from the stored value');
@@ -302,7 +302,7 @@ section('§4  inviteRequestBody — the exact body POSTed to /generate-invite');
 }
 {
   const b = sharedApi.inviteRequestBody(conn({ github_branch: undefined }));
-  eq(b.branch, 'main', 'an absent branch mirrors the route default (main)');
+  eq(b.branch, 'main', 'an absent branch read-only copies the route default (main)');
 }
 {
   const b = sharedApi.inviteRequestBody(conn({ data_handling_terms: undefined }));
@@ -354,7 +354,7 @@ ok(typeof realEncode.encodeInviteToken === 'function', 'the REAL encodeInviteTok
 // data_handling_terms, storage_type }.
 const WIZARD_MINT = {
   repo: 'talirezun/cohort-brain',
-  name: 'Cohort Brain',
+  name: 'Group Brain',
   shared_domain: 'work-ai',
   branch: 'main',
   data_handling_terms: 'contributor_retains',
@@ -386,7 +386,7 @@ eq(cardToken, wizardToken, 'the card re-derives the wizard\'s token BYTE-FOR-BYT
   const payload = JSON.parse(realEncode.base64UrlDecode(cardToken.slice('sbi_'.length)));
   eq(payload.v, 1, 'decoded payload: version 1');
   eq(payload.repo, 'talirezun/cohort-brain', 'decoded payload: repo');
-  eq(payload.name, 'Cohort Brain', 'decoded payload: name');
+  eq(payload.name, 'Group Brain', 'decoded payload: name');
   eq(payload.shared_domain, 'work-ai', 'decoded payload: shared_domain');
   eq(payload.branch, 'main', 'decoded payload: branch');
   eq(payload.storage_type, 'github', 'decoded payload: storage_type');
@@ -405,7 +405,7 @@ ok(/github_branch:\s*meta\.branch/.test(code.wizard), 'wizard save maps meta.bra
 ok(/data_handling_terms:\s*meta\.data_handling_terms/.test(code.wizard), 'wizard save persists data_handling_terms (the field the caution is about)');
 
 // ── §6 wiring (source guards, stated as such) ───────────────────────────
-section('§6  Wiring — the invite block is reachable and the admin token is not leaked');
+section('§6  Wiring — the invite block is reachable and the admin code is not leaked');
 
 ok(/renderAdminToken\([^)]*\)\s*\+\s*\n?\s*renderInvite\(/.test(code.shared),
   'renderAdmin renders the invite block (so it is reachable at all)');
@@ -420,7 +420,7 @@ ok(code.shared.includes("case 'invite-copy':"), 'the dispatch handles invite-cop
   ok(fn.includes('/api/sharedbrain/generate-invite'), 'onShowInvite POSTs to the generate-invite route');
   ok(fn.includes('inviteRequestBody(conn)'), 'onShowInvite sends the derived body (not a hand-built one that could drift)');
   ok(!fn.includes('admin_token'), 'onShowInvite never reads the admin_token the route mints alongside — it is not persisted, so showing it would put a live credential on screen that authorises nothing');
-  ok(!/card\.acting\s*=/.test(fn), 'onShowInvite does NOT take the per-connection action lock (it is a pure read; it must not block a Push)');
+  ok(!/card\.acting\s*=/.test(fn), 'onShowInvite does NOT take the per-connection action lock (it is a pure read; it must not block a Send)');
 }
 {
   const fn = extractFunction(code.shared, 'renderInvite');
@@ -595,7 +595,7 @@ for (const [name, body] of Object.entries({
     'shared: no "coming soon" promise remains in the view');
   ok(/There is no export button/.test(note),
     'shared: …and the export note says so outright rather than implying one is on the way');
-  ok(/read-only mirror domain/.test(note) && /own domains/.test(note),
+  ok(/read-only copy/.test(note) && /own domains/.test(note),
     'shared: …and it names BOTH halves of the data the user already has locally');
   // Control: the detector can fire — otherwise a stripComments over-reach
   // would report a clean sweep over an empty string.

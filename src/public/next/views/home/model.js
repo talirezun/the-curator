@@ -409,7 +409,7 @@ export function backupNeedTitle(n) {
 export const BACKUP_NEED_TITLES = Object.freeze({
   'never-backed-up': 'This computer has never backed up',
   'last-run-failed': 'The last backup failed',
-  'token-refused': 'GitHub refused the backup’s token',
+  'token-refused': 'GitHub refused the saved GitHub token for Backup',
   'merge-stopped': 'A backup stopped part-way',
   'secret-in-repo': 'A secret is in your backup',
   'nested-repo': 'A folder with its own git history isn’t backed up',
@@ -486,7 +486,7 @@ export function homeCards(o = {}) {
       key: p.domain + '/' + p.project, title: str(p.project),
       sub: saved + (r.age ? ' · checked ' + r.age : ''),
       kind: needs === null ? 'unknown' : old ? 'unknown' : needs > 0 ? 'needs-you' : snoozedHere > 0 ? 'off' : p.resumes === true ? 'ready' : 'off',
-      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Resumes' : 'No harness resumes',
+      word: needs === null ? 'Not checked here' : old ? 'Open to check' : needs > 0 ? fmtCount(needs) + (needs === 1 ? ' needs a step' : ' need a step') : snoozedHere > 0 ? fmtCount(snoozedHere) + ' snoozed' : p.resumes === null ? 'Nothing needs you' : p.resumes ? 'Can continue' : 'No harness can continue',
       target: { domain: p.domain, project: p.project },
     };
   });
@@ -647,7 +647,7 @@ export const PRESENCE_WORDS = Object.freeze({
   honesty: 'We only know what it saved — not its setup',
   thisComputer: 'this computer',
   live: 'live',
-  chatLine: 'its chat: last searched your brain',
+  chatLine: 'its Ask: last searched your brain',
   setUpLater: SET_UP_LATER + ' here: ',
   autoThere: 'Backs up automatically every 15 min while The Curator is open there',
   openAtBackup: 'open at that backup',
@@ -706,7 +706,7 @@ export function presenceModel(p, o = {}) {
     return {
       id: h.id, label: h.label, chat, state, live: state === 'in-use-now', open: state === 'open-now',
       mono: monogram(h.id, h.label),
-      line: only ? 'its chat only' : chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
+      line: only ? 'its Ask only' : chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
       sub: chatAge ? PRESENCE_WORDS.chatLine + ' ' + chatAge : '',
       used: state === 'used' && age ? withAge(USED, age) : '',
       // Open rows by when they opened, the rest by their last call.

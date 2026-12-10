@@ -1374,7 +1374,7 @@ async function boot(token, scopeReq) {
     if (!isCurrentMount(token)) return; // H1 fix — the mount that started this boot() may already be gone
     // v3.99.2: the plain sentence (server not running, or an old one still
     // running after an update), its detail remembered beside it.
-    state.loadError = plainError(err, { fallback: 'Chat could not load.' });
+    state.loadError = plainError(err, { fallback: 'Ask could not load.' });
     // Set BEFORE the paint, not after: renderShell reads it, and an error
     // frame rendered while `booted` is still false would show a loader
     // instead of the error.
@@ -1960,7 +1960,7 @@ async function deleteConversationRow(id, title, domain, mountToken) {
   await confirmThen({
     title: 'Delete this conversation?',
     message: title || 'this conversation',
-    detail: 'The thread and its messages are removed from ' + domainLabel(dom) + '. This cannot be undone.',
+    detail: 'The conversation and its messages are removed from ' + domainLabel(dom) + '. This cannot be undone.',
     confirmLabel: 'Delete',
     cancelLabel: 'Cancel',
     tone: 'danger',
@@ -2054,7 +2054,7 @@ async function deleteSelectedConversations(mountToken) {
     title: 'Delete ' + n + ' conversation' + (n === 1 ? '' : 's') + '?',
     message: only ? (only.title || 'Untitled')
       : n + ' selected conversations in ' + domainsHit.map(domainLabel).join(', '),
-    detail: 'Their threads and messages are removed. This cannot be undone.',
+    detail: 'Their conversations and messages are removed. This cannot be undone.',
     confirmLabel: 'Delete ' + n,
     cancelLabel: 'Cancel',
     tone: 'danger',
@@ -2724,7 +2724,7 @@ function buildCompileOutcomeHtml(title, changes, warnings, spentHtml) {
   return (
     warningsHtml +
     '<div class="chat-compile-change-summary">' +
-      '<h3 class="chat-compile-change-title">Compiled to wiki: ' + escapeHtml(title || '') + '</h3>' +
+      '<h3 class="chat-compile-change-title">Saved to wiki: ' + escapeHtml(title || '') + '</h3>' +
       (typeof spentHtml === 'string' ? spentHtml : '') +
       createdBlock + updatedBlock + emptyBlock + unchangedNote +
     '</div>'
@@ -3175,7 +3175,7 @@ function compileModelClause(runsOn, chat) {
   if (chat.id) differs = !!runModel && chat.id !== runModel;
   else differs = !!chat.provider && typeof runsOn.provider === 'string' && !!runsOn.provider && chat.provider !== runsOn.provider;
   if (!differs) return '';
-  return 'Save to wiki uses your AI model, not the model this chat is on (' + (chat.label || chat.id || chat.provider) + ').';
+  return 'Save to wiki uses your AI model, not the model this conversation is on (' + (chat.label || chat.id || chat.provider) + ').';
 }
 
 /**
@@ -3955,7 +3955,7 @@ function filterAskRowHtml() {
   if (!filterAskOffered()) return '';
   return (
     '<button type="button" class="chat-filter-ask" id="chat-filter-ask">' +
-      icon('plus', 12) + ' Ask this in a new chat' +
+      icon('plus', 12) + ' Ask this in a new conversation' +
     '</button>'
   );
 }
@@ -4069,7 +4069,7 @@ function renderSidebar(token) {
   // views/ingest.js already ships.
   setSidebar(
     renderViewHeader({ variant: 'sidebar', title: 'Ask' }) +
-    '<button class="btn btn-primary chat-new-btn" id="chat-new-btn">' + icon('plus', 14) + ' New question</button>' +
+    '<button class="btn btn-primary chat-new-btn" id="chat-new-btn">' + icon('plus', 14) + ' New conversation</button>' +
     (state.domains.length > 0
       // ── THIS FIELD IS A FILTER, AND IT HAD TO STOP LOOKING LIKE A COMPOSER ─
       // REPORTED: a power user typed a question into this box three times —
@@ -4099,7 +4099,7 @@ function renderSidebar(token) {
       // is the placeholder, which assistive tech is entitled to ignore.
       ? '<div class="chat-search-wrap">' +
           '<span class="chat-search-icon">' + icon('search', 13) + '</span>' +
-          '<input type="text" class="chat-search-input" id="chat-search-input" placeholder="Search chats" aria-label="Search chats" value="' + escapeHtml(state.searchQuery) + '">' +
+          '<input type="text" class="chat-search-input" id="chat-search-input" placeholder="Search conversations" aria-label="Search conversations" value="' + escapeHtml(state.searchQuery) + '">' +
         '</div>' +
         '<div class="chat-conv-pane">' + conversationPaneBody() + '</div>'
       // ── CUT: "No domains exist yet — nothing to chat with." ──────────────
@@ -4587,7 +4587,7 @@ function projectDocumentsReadout(used) {
   // no denominator to draw a bar against — a bar of 0 ÷ 0 is not a reading —
   // so the fact is said in words, with the reason, and no bar.
   if (used && used.budgetChars === 0) {
-    return { label: 'Documents', value: "index only: this project's reading budget" };
+    return { label: 'Foundations', value: "nothing Always read: this project’s reading budget" };
   }
   if (!used || !Number.isFinite(used.documentChars) || !Number.isFinite(used.budgetChars) || used.budgetChars <= 0) {
     return { value: null };
@@ -4599,7 +4599,7 @@ function projectDocumentsReadout(used) {
   if (omitted > 0) words.push(omitted + (omitted === 1 ? ' document' : ' documents') + ' left out');
   if (cut > 0) words.push(cut === 1 ? '1 document cut short' : cut + ' documents cut short');
   return {
-    label: 'Documents',
+    label: 'Foundations',
     markHtml: renderDepthCell({
       value: formatCharsShort(amount),
       amount,
@@ -4651,8 +4651,8 @@ function projectKnowledgeReadout() {
   // knowledge IS its own domain, so "lives in another domain" would be false.
   if (!k.domains.includes(state.activeDomain)) {
     parts.push(k.defaulted
-      ? 'this chat is reading ' + state.activeDomain
-      : 'its knowledge lives in another domain \u2014 this chat reads only ' + state.activeDomain);
+      ? 'this conversation is reading ' + state.activeDomain
+      : 'its knowledge lives in another domain \u2014 this conversation reads only ' + state.activeDomain);
   }
   if (k.missing.length) {
     parts.push(k.missing.length === 1
@@ -4857,7 +4857,7 @@ function renderMain(token) {
   // the same density, so a derived id could collide (§8's guard).
   if (!state.booted && !state.loadError && state.domains.length === 0) {
     setMain(
-      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Chat', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-boot' }) +
+      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-boot' }) +
       gatedLoader(bootGate, 'Loading…'),
       token
     );
@@ -4871,10 +4871,10 @@ function renderMain(token) {
   // domain-creation surface of its own and the copy says where it is.
   if (state.domains.length === 0) {
     setMain(
-      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Chat', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-empty' }) +
+      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-empty' }) +
       emptyCard({
-        title: 'Nothing to chat with yet',
-        body: 'Chat needs at least one domain to talk to. Create one in Domains.',
+        title: 'Nothing to ask yet',
+        body: 'Ask needs at least one domain to question. Create one in Domains.',
         actionHtml: '<button class="btn btn-primary" id="chat-goto-domains">' +
           icon('plus', 13) + ' Go to Domains</button>',
       }),
@@ -4940,7 +4940,7 @@ function activeConversationRow() {
  * characters past 60 — so the two can never name one thread differently.
  */
 function chatHeadTitle() {
-  if (!state.activeConversationId) return 'New chat';
+  if (!state.activeConversationId) return 'New conversation';
   const row = activeConversationRow();
   if (row && row.title) return row.title;
   const first = state.thread.find(m => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim());
@@ -5440,7 +5440,7 @@ function renderComposerHtml(active) {
         // way `.provider-fallback-headline code` already takes it in
         // settings.css. Same rendering, one owner.
         '<span><code>' + escapeHtml(state.buildModelId) + '</code> is no longer offered by its ' +
-        'provider. Chat falls back rather than failing, and every answer names the model that ' +
+        'provider. Ask falls back rather than failing, and every answer names the model that ' +
         'actually ran.</span>' +
         button({ kind: 'secondary', size: 'sm', label: 'Open Settings', id: 'chat-model-gone-settings' }) +
       '</div>'
@@ -5876,7 +5876,7 @@ function slowTurnNoticeText(hint) {
   let timing = '';
   if (hint.kind === 'measured') {
     timing = hint.label + ' measured at about ' + formatDurationMs(hint.ms) +
-      ' per call in our testing, on a full ingest outline — a much larger prompt than a chat turn.';
+      ' per call in our testing, on a full add-a-source outline — a much larger prompt than an Ask turn.';
   } else if (hint.kind === 'unmeasured') {
     timing = 'We have no timing measurement for ' + hint.label + '. ' +
       'Across the models we have measured, one call took anywhere from ' +
@@ -8138,7 +8138,7 @@ function domainPickerCfg() {
     const name = d.displayName || d.slug;
     const pages = Number.isFinite(d.pageCount) ? d.pageCount : 0;
     const figure = pages.toLocaleString() + ' page' + (pages === 1 ? '' : 's');
-    const detail = (fixed && d.slug !== state.activeDomain ? 'new chat · ' : '') + figure +
+    const detail = (fixed && d.slug !== state.activeDomain ? 'new conversation · ' : '') + figure +
       (d.readonly === true ? ' · read-only' : '');
     return {
       value: d.slug,
@@ -8154,14 +8154,14 @@ function domainPickerCfg() {
     value: state.activeDomain || '',
     placeholder: 'Domain',
     ariaLabel: fixed
-      ? 'Domain: ' + currentName + '. This conversation is in ' + currentName + '; another domain starts a new chat'
-      : 'Domain for this chat',
+      ? 'Domain: ' + currentName + '. This conversation is in ' + currentName + '; another domain starts a new conversation'
+      : 'Domain for this conversation',
     triggerClass: 'lb-sm chat-pill chat-domain-pill' + (fixed ? ' is-fixed' : ''),
     rootClass: 'chat-domain-lb-root',
     prefer: 'up',
     footHtml: fixed
       ? '<p class="chat-dom-foot">This conversation is in <strong>' + escapeHtml(currentName) +
-        '</strong>. Another domain starts a new chat there.</p>'
+        '</strong>. Another domain starts a new conversation there.</p>'
       : '',
     onChange: (value) => switchDomain(value),
   };
@@ -8394,10 +8394,10 @@ function openBrowseDialog(opts) {
               // run, because the turns since are in the prompt either way.
               ? (answerIsInPromptWindow(o.messageIndex)
                 ? 'Re-asks your question in this conversation. The new model can see the answer above, so this is a second opinion rather than an independent run.'
-                : 'Re-asks your question in this conversation. The new model is only shown the most recent part of the thread and the answer above may fall outside it — but it does see the turns since, so this is still not an independent run.')
+                : 'Re-asks your question in this conversation. The new model is only shown the most recent part of the conversation and the answer above may fall outside it — but it does see the turns since, so this is still not an independent run.')
               // v3.72.0 (P4, DESIGN.md M-d): the pick is remembered PER
               // BROWSER across chats, not per conversation — say so.
-              : 'Every model you have a key for. Picking one sets the model for your next question, remembered on this computer across chats.') +
+              : 'Every model you have a key for. Picking one sets the model for your next question, remembered on this computer across conversations.') +
           '</div>' +
         '</div>' +
         '<button type="button" class="chat-browse-close" data-browse-close aria-label="Close">' +
@@ -9144,7 +9144,7 @@ function renderThreadOnly(token, opts) {
     // links column — Sources' ⓘ says so
     map.info = infoTip({ id: 'ask-src-info-' + i, key: 'ask.sources', detail: mapAvail ? undefined : 'The Map is off, so no page is marked as standing alone.' });
     let sourcesBlock = sourcesHtml(rendered.sources, rendered.mentions, { detail: pro, map });
-    if (!sourcesBlock && readRow) sourcesBlock = '<section class="answer-sources" aria-label="Sources">' + readRow + '</section>';
+    if (!sourcesBlock && readRow) sourcesBlock = '<section class="answer-sources" aria-label="Cited pages">' + readRow + '</section>';
     const shown = !!map.current;
     const actions = answerActionsHtml({
       index: i, copy: true, reask: true,

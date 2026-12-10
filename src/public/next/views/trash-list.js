@@ -73,11 +73,11 @@ export function trashContainsText(e) {
   if (e.kind === 'domains') {
     if (Number.isInteger(c.pages)) parts.push(plural(c.pages, 'page', 'pages'));
     if (c.conversations) parts.push(plural(c.conversations, 'conversation', 'conversations'));
-    if (c.rawSources) parts.push(plural(c.rawSources, 'raw source', 'raw sources'));
+    if (c.rawSources) parts.push(plural(c.rawSources, 'original file', 'original files'));
     if (c.projects) parts.push(plural(c.projects, 'project', 'projects'));
-    if (c.handoffs) parts.push(plural(c.handoffs, 'saved note', 'saved notes'));
+    if (c.handoffs) parts.push(plural(c.handoffs, 'saved handoff', 'saved handoffs'));
   } else if (e.kind === 'projects') {
-    if (c.hasBrief) parts.push('standing brief');
+    if (c.hasBrief) parts.push('brief');
     if (Number.isInteger(c.scopes)) parts.push('notes from ' + plural(c.scopes, 'agent', 'agents'));
   } else if (e.kind === 'scopes') {
     if (Number.isInteger(c.machines)) parts.push(plural(c.machines, 'saved copy', 'saved copies'));
@@ -148,7 +148,7 @@ function deleteCardHtml(e, action) {
         '</span> forever?</div>' +
       '<div class="trash-del-body">This erases it from The Curator’s trash' +
         (size ? ' — ' + escapeHtml(plural(e.files || 0, 'file', 'files')) + ', ' + escapeHtml(size) : '') +
-        '. It cannot be undone: it does not go to the Mac’s Trash, and Sync never had a copy of it.</div>' +
+        '. It cannot be undone: it does not go to the Mac’s Trash, and Backup never had a copy of it.</div>' +
       '<label class="trash-del-label" for="trash-del-input">Type <span class="trash-name">' + escapeHtml(word) +
         '</span> to confirm</label>' +
       '<input class="trash-del-input" id="trash-del-input" type="text" autocomplete="off" spellcheck="false" value="' +
@@ -235,9 +235,9 @@ export function trashSectionHtml(ts, opts = {}) {
   }
   if (!t.data) return outcome + (opts.loadingHtml || '');
   const entries = Array.isArray(t.data.entries) ? t.data.entries : [];
-  const syncLine = '<div class="trash-note">The trash is on this computer only and is never synced. ' +
+  const syncLine = '<div class="trash-note">The trash is on this computer only and is never backed up. ' +
     (t.data.syncConfigured
-      ? 'A restore puts the folder back where it was, and your next Sync carries it to GitHub and your other computers.'
+      ? 'A restore puts the folder back where it was, and your next backup carries it to GitHub and your other computers.'
       : 'A restore puts the folder back where it was.') + '</div>';
   if (!entries.length) {
     return outcome + '<div class="trash-empty">Nothing in the trash.</div>' + syncLine;
@@ -263,7 +263,7 @@ export function trashRestoreOutcomeText(r) {
   let text = 'Restored ' + (x.kind === 'scopes' ? 'the notes' : noun) + ' “' + (x.name || '') + '”.';
   if (x.renamed) text += ' Its old name was taken, so it came back under this new one.';
   text += ' It is back in ' + where + '.';
-  if (x.syncConfigured) text += ' Your next Sync carries it to GitHub.';
+  if (x.syncConfigured) text += ' Your next backup carries it to GitHub.';
   return text;
 }
 

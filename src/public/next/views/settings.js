@@ -818,12 +818,12 @@ function classifyFallback(fallback) {
   let costLevel = 'none';
   if (costTier === 'costlier') {
     costLevel = 'danger';
-    costNote = 'This model costs more than your usual one — every ingest, compile and chat is ' +
+    costNote = 'This model costs more than your usual one — every source you add, every Save to wiki and every question is ' +
       'billed at the higher rate until the default is restored.';
   } else if (costTier === 'unknown') {
     costLevel = 'attention';
     costNote = 'Pricing for this model is not known here and may differ from your usual one — ' +
-      "check your provider's pricing page before a large ingest.";
+      "check your provider's pricing page before adding a large source.";
   }
 
   return {
@@ -849,7 +849,7 @@ function classifyFallback(fallback) {
     // than telling the user to go and do it in the shipping app.
     // v4.6.0 final round 2: Settings has no sidebar, so no "Updates button
     // in the sidebar" either — General's Check for updates is the one door.
-    action: 'Check for updates in General to pull a Curator release whose default model is live again.',
+    action: 'Check for updates in General to get a Curator release whose default model is live again.',
   };
 }
 
@@ -1890,14 +1890,14 @@ async function loadMcp(token, paint) {
 async function fetchMcpUsage() {
   try {
     const res = await fetch('/api/mcp/usage');
-    if (!res.ok) return { ok: false, error: 'The bridge could not read its own call log.' };
+    if (!res.ok) return { ok: false, error: 'The MCP server could not read its own call log.' };
     const data = await res.json();
     if (!data || typeof data !== 'object' || !Array.isArray(data.tools)) {
-      return { ok: false, error: 'The bridge could not read its own call log.' };
+      return { ok: false, error: 'The MCP server could not read its own call log.' };
     }
     return { ok: true, data };
   } catch (err) {
-    return { ok: false, error: plainError(err, { fallback: 'The bridge could not read its own call log.' }) };
+    return { ok: false, error: plainError(err, { fallback: 'The MCP server could not read its own call log.' }) };
   }
 }
 
@@ -1912,7 +1912,7 @@ function applyUsageVerdict(verdict) {
     state.mcpUsageError = null;
     return true;
   }
-  state.mcpUsageError = (verdict && verdict.error) || 'The bridge could not read its own call log.';
+  state.mcpUsageError = (verdict && verdict.error) || 'The MCP server could not read its own call log.';
   return false;
 }
 
@@ -2111,7 +2111,7 @@ async function loadConfig(token, paint) {
     state.configError = null;
   } catch (err) {
     if (!isCurrentMount(token)) return;
-    state.configError = plainError(err, { fallback: 'Could not load the knowledge base path.' });
+    state.configError = plainError(err, { fallback: 'Could not load the knowledge folder path.' });
   }
   await tokenLoad;
   await domainsLoad;
@@ -2860,7 +2860,7 @@ function renderAiTab(pro) {
     + (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '')
     + renderFallbackBanner(k.fallback);
   const chatBlock = chat
-    ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat) + (typeof lightModelNoteHtml === 'function' ? lightModelNoteHtml(k) : '') + (typeof planningRowHtml === 'function' ? planningRowHtml(k, false) : ''), null)
+    ? settingsBlock(null, 'chat-row', 'Ask', '', chatRowHtml(chat) + (typeof lightModelNoteHtml === 'function' ? lightModelNoteHtml(k) : '') + (typeof planningRowHtml === 'function' ? planningRowHtml(k, false) : ''), null)
     : renderChatBlock(k);
   // `stg-keys` and `stg-model` are the doors' anchors ("keys", "model"), in
   // BOTH modes (views/settings/model.js SECTION_ALIASES).
@@ -3544,11 +3544,11 @@ function renderGeneral() {
   // The first-run panel is dismissible, so it needs exactly one place it can
   // be found again — and exactly one `openOnboardingPanel()` call site, which
   // scripts/test-next-onboarding.js counts.
-  const guideLede = 'Re-opens the first-run checklist: AI key, first domain, first source.';
+  const guideLede = 'Re-opens the first-run checklist: API key, first domain, first source.';
 
   const guideBody =
     '<div class="settings-btn-row">' +
-      '<button type="button" class="btn btn-secondary" id="btn-show-setup-guide">Show setup guide</button>' +
+      '<button type="button" class="btn btn-secondary" id="btn-show-setup-guide">Show Setup</button>' +
     '</div>';
 
   return (
@@ -3562,7 +3562,7 @@ function renderGeneral() {
     settingsBlock(null, 'system-check', 'System check', checkLede, checkBody, 'settings.system-check') +
     // Setup guide: NO ⓘ (v3.71.1, cut) — its lede already says what the one
     // button does; the rest ("dismissing is never permanent") is in the guide.
-    settingsBlock(null, 'setup-guide', 'Setup guide', guideLede, guideBody, null)
+    settingsBlock(null, 'setup-guide', 'Setup', guideLede, guideBody, null)
   );
 }
 
@@ -3860,7 +3860,7 @@ function renderUpdateStatus() {
   if (inAppUpdate) return renderInAppUpdate();
 
   if (state.updatePhase === 'applying') {
-    return box('', 'Installing…', 'Pulling the published version and installing dependencies. This can take a minute. Don’t quit the app.');
+    return box('', 'Installing…', 'Getting the published version and installing dependencies. This can take a minute. Don’t quit the app.');
   }
   if (state.updatePhase === 'restarting') {
     const r = state.updateResult || {};
@@ -3943,8 +3943,8 @@ function renderUpdateStatus() {
   // card, for everyone. Same rule as renderCrossWriteBanner directly above.
   const updBusy = crossWriteBusy();
   return box('upd-attention', 'Update available', label,
-    updBusy ? 'Wait for the running ingest or sync to finish before installing.' : null,
-    'Installing replaces the app’s program files and restarts it. Your knowledge base, keys and sync settings are untouched.',
+    updBusy ? 'Wait for the source being added, or the backup, to finish before installing.' : null,
+    'Installing replaces the app’s program files and restarts it. Your knowledge folder, keys and Backup settings are untouched.',
     '<button type="button" class="btn btn-primary btn-xs" id="btn-apply-update"' + (updBusy ? ' disabled' : '') + '>Install update</button>');
 }
 
@@ -4023,8 +4023,8 @@ function renderInAppUpdate() {
       ? 'Or choose Close the connection and update: The Curator ends ' +
         (f.connections === 1 ? 'the agent harness’s connection to it' : 'the ' + f.connections + ' agent harness connections to it') +
         ', then installs. To use The Curator from that app again afterwards, quit the app and open it again. ' +
-        'Your knowledge base, API keys and sync settings are untouched.'
-      : 'Your knowledge base, API keys and sync settings are untouched.';
+        'Your knowledge folder, API keys and Backup settings are untouched.'
+      : 'Your knowledge folder, API keys and Backup settings are untouched.';
     return box('upd-attention',
       'Update ready to install',
       (u.version ? 'v' + escapeHtml(String(u.version)) + ' has been' : 'The update has been') +
@@ -4179,7 +4179,7 @@ function renderInstallerUpdateStatus(v, ui) {
   if (!canInstallHere) {
     return box('upd-attention', 'Update available', versions, pre,
       'The Curator can’t install this for itself. The release page has the download — open it, ' +
-        'run the installer, and it replaces this copy. Your knowledge base, keys and sync settings are untouched.',
+        'run the installer, and it replaces this copy. Your knowledge folder, keys and Backup settings are untouched.',
       link('Open the download page', 'btn-primary'));
   }
 
@@ -4189,10 +4189,10 @@ function renderInstallerUpdateStatus(v, ui) {
   // directly above.
   return box('upd-attention', 'Update available', versions,
     busyNow
-      ? 'Wait for the running ingest or sync to finish before installing.'
+      ? 'Wait for the source being added, or the backup, to finish before installing.'
       : pre,
     'The Curator downloads this itself, checks it, and restarts into the new version. ' +
-      'Your knowledge base, API keys and sync settings are untouched.',
+      'Your knowledge folder, API keys and Backup settings are untouched.',
     '<button type="button" class="btn btn-primary btn-xs" id="btn-inapp-install"' +
       (busyNow ? ' disabled' : '') + '>Download and install</button>' +
     link('Open the download page', 'btn-secondary'));
@@ -4422,7 +4422,7 @@ const MEASUREMENT_CHIPS = Object.freeze({
     key: 'curator',
     label: 'measured by The Curator',
     cls: 'model-measured-curator',
-    title: 'The Curator ran this model against its real ingest planning prompt, on real prose, ' +
+    title: 'The Curator ran this model against its real add-a-source planning prompt, on real prose, ' +
       'across documents. The price and the limits on this row are things we observed.',
   }),
   user: Object.freeze({
@@ -4436,7 +4436,7 @@ const MEASUREMENT_CHIPS = Object.freeze({
     key: 'none',
     label: 'not measured',
     cls: 'model-measured-none',
-    title: 'Nobody has run this model against The Curator’s ingest prompt. That says nothing ' +
+    title: 'Nobody has run this model against The Curator’s add-a-source prompt. That says nothing ' +
       'about whether it is good — only that we cannot tell you how it would build a wiki.',
   }),
 });
@@ -5174,7 +5174,7 @@ function renderWorthTesting(rowsAll, b, pickDisabled) {
     // vanish, or its absence reads as a feature that failed to load.
     return '<details class="browse-worth" data-worth-testing="1"' + openAttr + '>' + head +
       '<div class="browse-worth-body">' +
-      '<p>Nothing on your synced list stands out on facts alone for this job. Every model ' +
+      '<p>Nothing on your fetched list stands out on facts alone for this job. Every model ' +
       'stays reachable in the list above.</p></div></details>';
   }
 
@@ -5216,7 +5216,7 @@ function renderWorthTesting(rowsAll, b, pickDisabled) {
       '<div class="browse-worth-body">' +
         // ONE RULE LINE, replacing the clause that was on all five rows.
         '<p class="browse-worth-rule">Every model here is on your list, has never been measured ' +
-        'against the ingest prompt, and publishes a context window that clears what ingest needs. ' +
+        'against the add-a-source prompt, and publishes a context window that clears what adding a source needs. ' +
         'In the catalogue’s own order — this is a filter with a sentence attached, never a ranking.</p>' +
         '<div class="browse-table-wrap"><table class="browse-table browse-worth-table">' +
           '<thead><tr>' +
@@ -5423,7 +5423,7 @@ function renderModelBrowse(k, counts, f, rowsAll, crossBusy) {
             escapeHtml(qual ? 'Test again on my wiki' : 'Test on my wiki') + '</button>'
         : '';
       laneCell = ((isCuratorMeasured(m) || qual)
-        ? '<span class="browse-chatonly">chat only — measured</span>'
+        ? '<span class="browse-chatonly">Ask only — measured</span>'
         : '<span class="browse-unmeasured">not measured yet</span>') + measureBtn;
     }
     const ctx = formatTokenCount(m.contextLength);
@@ -5595,7 +5595,7 @@ function renderModelBrowse(k, counts, f, rowsAll, crossBusy) {
     // states it in as many words: price is a displayed FACT, never a quality
     // gate. A rule behind a click is not a rule.
     '<div class="browse-foot">' +
-      '<span class="browse-foot-t">Nothing here is hidden from chat. A model only leaves the ' +
+      '<span class="browse-foot-t">Nothing here is hidden from Ask. A model only leaves the ' +
       'build lane by failing a measurement, never by price.</span>' +
       '<span class="browse-foot-sp"></span>' +
     '</div>'
@@ -5741,7 +5741,7 @@ function renderConnectBlock(k, crossBusy) {
       // protects nothing, so the Windows app names the place, not the mode.
       ((typeof browserPlatform === 'function' && browserPlatform() === 'win32')
         ? '<span>Keys live in <code class="mono">.curator-config.json</code> in your user folder on this PC. Never committed, '
-        : '<span>Keys live in <code class="mono">.curator-config.json</code> at 0600 on this machine. Never committed, ') +
+        : '<span>Keys live in <code class="mono">.curator-config.json</code> at 0600 on this computer. Never committed, ') +
       'never sent anywhere except the provider you call.</span>' +
     '</div>';
 
@@ -5871,7 +5871,7 @@ function renderModelListRow(p, k, crossBusy) {
   const isActive = !!(k.activeProvider && k.activeProvider === p.id);
   const pill = isActive
     ? '<span class="mlist-lane mlist-lane-live">builds your wiki</span>'
-    : '<span class="mlist-lane mlist-lane-idle">chat only</span>';
+    : '<span class="mlist-lane mlist-lane-idle">Ask only</span>';
 
   // A NULL list is "the server told us nothing about this provider" (an older
   // backend, a truncated payload); an EMPTY array is "it told us there are
@@ -6107,8 +6107,8 @@ function renderCatalogueSyncDetail(p, k, last) {
   const laneInfo = explainerMark('settings-fetched-lane-info-' + p.id, 'settings.fetched-models');
 
   const body =
-    '<span class="catalogue-sync-note">Fetched models arrive <strong>chat only</strong> — they have ' +
-    'never been measured against The Curator’s ingest prompt.' + laneInfo.btn + '</span>' +
+    '<span class="catalogue-sync-note">Fetched models arrive <strong>Ask only</strong> — they have ' +
+    'never been measured against The Curator’s add-a-source prompt.' + laneInfo.btn + '</span>' +
     laneInfo.panel +
     countsHtml + sessionOnly + funnelHtml + errHtml;
 
@@ -6178,9 +6178,9 @@ function renderModelGoneBanner(k) {
         // So the clause claims only what holds on every path: there is no gate,
         // and the pin does not move. `docs/model-lifecycle.md` § "Why there is
         // no automatic re-pin" is the source for the second half.
-        '<span class="provider-gone-sub">Ingest and the batch queue refuse to start with ' +
+        '<span class="provider-gone-sub">Adding a source and the batch queue refuse to start with ' +
           '<code class="mono">' + escapeHtml(g.model) + '</code> before spending anything. ' +
-          'Chat, Compile and Health scans carry no such gate — they go on asking for it on every ' +
+          'Ask, Save to wiki and Health scans carry no such gate — they go on asking for it on every ' +
           'run. Nothing is re-pinned for you either way: this stays your build model until you ' +
           'change it here.</span>' +
         '<span class="provider-gone-action">' +
@@ -6401,7 +6401,7 @@ function renderBuildBlock(k, crossBusy) {
             '</tr>').join('') +
           '</tbody>' +
         '</table>' +
-        '<p class="settings-usedby-foot">Chat is separate: any connected model, per message, in the composer.</p>' +
+        '<p class="settings-usedby-foot">Ask is separate: any connected model, per message, in the composer.</p>' +
       '</div>' +
     '</details>'
   );
@@ -6491,7 +6491,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
       return '<div class="build-current build-current-none build-current-warn" role="status">' +
         '<span class="build-current-head">Your key works, and nothing behind it has been ' +
         'measured for building a wiki.</span>' +
-        '<span class="build-current-why">Ingest, Health scans and Compile have no model to run ' +
+        '<span class="build-current-why">Adding sources, Health scans and Save to wiki have no model to run ' +
         'on. Open <strong>All models</strong> and measure one on your own pages, or connect ' +
         'another provider.</span>' +
         '</div>';
@@ -6517,7 +6517,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   const chipBase = measurementChip({ measuredBy: b.measuredBy }, null);
   const chip = chipBase.key === 'curator'
     ? { key: 'curator', label: 'measured for the build lane', cls: chipBase.cls,
-        title: 'Measured on the ingest prompt, 9 runs; the other jobs are the same kind of ' +
+        title: 'Measured on the add-a-source prompt, 9 runs; the other jobs are the same kind of ' +
           'structured-output task.' }
     : chipBase;
   const modelName = buildModelDisplayName(k, b);
@@ -6564,7 +6564,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
         '</code>';
     } else if (pinEntry && !laneBuildsWiki(modelLaneOf(pinEntry, qualIndex(k)[pin] || null))) {
       cause = '<code class="mono">' + escapeHtml(pin) + '</code> has never been measured for ' +
-        'building a wiki — it is offered for chat only';
+        'building a wiki — it is offered for Ask only';
     } else {
       cause = 'it may no longer be offered, or may never have been measured for this job';
     }
@@ -6575,7 +6575,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   } else if (b.degraded) {
     // The oldest payload: a real model, resolved by the real chain, with no
     // provenance attached. Claim exactly that and nothing more.
-    why = 'This is what ingest, Health scans and Compile run on.';
+    why = 'This is what adding sources, Health scans and Save to wiki run on.';
   } else {
     // An unrecognised `source`. Say nothing rather than pick one of the four —
     // a fabricated provenance on a spending surface is worse than a gap.
@@ -6701,7 +6701,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
   let recommended = '';
   if (b.recommended) {
     const r = b.recommended;
-    recommended = '<div class="build-cheapest"><span class="build-cheapest-tag">Recommended for ingest</span>' +
+    recommended = '<div class="build-cheapest"><span class="build-cheapest-tag">Recommended for adding sources</span>' +
       '<span><strong>' + escapeHtml(r.label) + '</strong>' + (r.same ? ', the one you are using' : '') + '. ' +
       escapeHtml(r.why) +
       (r.same ? '' : ' <button type="button" class="btn btn-secondary btn-xs" data-build-model="' +
@@ -6901,8 +6901,8 @@ function renderChatBlock(k) {
   let body;
   if (c.count === 0) {
     body = '<div class="settings-empty-card">' +
-      '<b>No models are available to chat yet.</b>' +
-      '<span>Connect a provider above. Chat will then be able to use every model that key reaches.</span>' +
+      '<b>No models are available to Ask yet.</b>' +
+      '<span>Connect a provider above. Ask will then be able to use every model that key reaches.</span>' +
       '</div>';
   } else {
     const label = buildModelDisplayName(k, { provider: c.provider, model: c.model }) || c.model;
@@ -6929,7 +6929,7 @@ function renderChatBlock(k) {
       (typeof recommendedAskRowsHtml === 'function' ? recommendedAskRowsHtml(k) : '') +
       ((typeof state !== 'undefined' && state && state.chatTypicalWords)
         ? '<p class="stg-typical" data-stg-chat-typical>' + escapeHtml(state.chatTypicalWords) + '</p>' : '') +
-      '<p class="settings-block-footnote">New chats start on ' + escapeHtml(label) +
+      '<p class="settings-block-footnote">New conversations start on ' + escapeHtml(label) +
       ' until you pick a model in the composer; the composer remembers your pick on this computer.</p>' +
       // Favourites are INERT here. The composer owns the star, and a star that
       // could be set in two places would be two writers on one localStorage
@@ -6945,7 +6945,7 @@ function renderChatBlock(k) {
   // connected" survives inside it rather than as a sentence of its own.
   const lede = 'Pick <strong>any</strong> model you have connected — per message, in the composer.';
 
-  return settingsBlock(3, 'chat', 'Chat', lede, body + (c.count === 0 || typeof lightModelNoteHtml !== 'function' ? '' : lightModelNoteHtml(k)) + (c.count === 0 || typeof planningRowHtml !== 'function' ? '' : planningRowHtml(k, true)), 'settings.chat');
+  return settingsBlock(3, 'chat', 'Ask', lede, body + (c.count === 0 || typeof lightModelNoteHtml !== 'function' ? '' : lightModelNoteHtml(k)) + (c.count === 0 || typeof planningRowHtml !== 'function' ? '' : planningRowHtml(k, true)), 'settings.chat');
 }
 
 /**
@@ -6981,7 +6981,7 @@ function renderActivationNotice(verdict) {
       const why = ACTIVATION_SKIP_REASONS[e.reason];
       return '<span>' + who + ' did not become the active provider' +
         (why ? ', because ' + escapeHtml(why) : '') + '. ' +
-        'Ingest, Health scans and Compile keep running on the provider marked Active.</span>';
+        'Adding sources, Health scans and Save to wiki keep running on the provider marked Active.</span>';
     }).join('');
     body = '<span><strong>Your key was saved</strong> — nothing was lost.</span>' + lines;
   }
@@ -7713,7 +7713,7 @@ function livePriceText(m) {
   const when = formatSyncedAt(m.livePrice.listedAt);
   const higher = (typeof m.standardInput === 'number' && m.livePrice.input > m.standardInput) ||
     (typeof m.standardOutput === 'number' && m.livePrice.output > m.standardOutput);
-  return who + ' now lists ' + live + (when ? ' (synced ' + when + ')' : '') +
+  return who + ' now lists ' + live + (when ? ' (fetched ' + when + ')' : '') +
     (higher
       ? ' — above the checked price, so estimates use the higher of each.'
       : ' — below the checked price, which estimates keep until a bill confirms the lower one.');
@@ -7989,8 +7989,8 @@ function renderCatalogueSync(p, k, crossBusy) {
       // Said once, here, rather than on every fetched row. It is the whole
       // point of the control and it must not be discoverable only by
       // expanding something.
-      '<span class="catalogue-sync-note">Fetched models arrive <strong>chat only</strong>. ' +
-      'They have never been measured against The Curator’s ingest prompt, so they cannot build ' +
+      '<span class="catalogue-sync-note">Fetched models arrive <strong>Ask only</strong>. ' +
+      'They have never been measured against The Curator’s add-a-source prompt, so they cannot build ' +
       'your wiki — ' + escapeHtml(p.name) + ' tells us what a model costs; only a real run can ' +
       'measure whether it does our job. <strong>Want one of them to build your wiki?</strong> Open its ' +
       'row below and check it on your own material first — that is the only way in, and it is ' +
@@ -8077,12 +8077,12 @@ function renderModelPickerScope(defaultId, selectedId, provider, pickDisabled, s
   const lane = s.isActive
     ? 'Every model ' + self + ' offers, with what each one costs. ' + self + ' is the ' +
       '<strong>active provider</strong>, so ' + idCode + ' is what builds your wiki — chosen at the ' +
-      'top of this screen, not here. Everything listed below is available in <strong>chat</strong>, ' +
+      'top of this screen, not here. Everything listed below is available in <strong>Ask</strong>, ' +
       'which you pick per message in the composer.'
     : 'Every model ' + self + ' offers, with what each one costs. ' + other + ' is the ' +
       '<strong>active provider</strong> right now, so nothing here builds your wiki today — choosing ' +
       'one of these at the top of this screen would switch to ' + self + ' and make it take over. ' +
-      'Everything listed below is available in <strong>chat</strong>, which you pick per message in ' +
+      'Everything listed below is available in <strong>Ask</strong>, which you pick per message in ' +
       'the composer.';
 
   // ── WHAT MOVED OUT OF THIS PARAGRAPH, AND WHERE IT WENT ────────────────
@@ -8352,7 +8352,7 @@ function renderModelPicker(p, k, isOpen, crossBusy) {
   // build block, where it can also say why.
   const scopeBadge = isActive
     ? '<span class="model-picker-lane model-picker-lane-live">active provider</span>'
-    : '<span class="model-picker-lane model-picker-lane-idle">chat</span>';
+    : '<span class="model-picker-lane model-picker-lane-idle">Ask</span>';
 
   return (
     '<details class="model-picker"' + (isOpen === true ? ' open' : '') +
@@ -8830,10 +8830,10 @@ function renderModelLanes(list, defaultId, ctx) {
   // heading's claim ("can build your wiki", true of both) stays, and the note
   // stops claiming WE measured them all the moment one of them is the user's.
   const buildNote = localBuild.length === 0
-    ? 'Measured by The Curator against its real ingest prompt. Any of these can run ingest, ' +
-      'Health scans and Compile — the price and the limits beside each one are things we observed.'
-    : 'Any of these can run ingest, Health scans and Compile. Most were measured by The Curator ' +
-      'against its real ingest prompt; ' +
+    ? 'Measured by The Curator against its real add-a-source prompt. Any of these can run adding sources, ' +
+      'Health scans and Save to wiki — the price and the limits beside each one are things we observed.'
+    : 'Any of these can run adding sources, Health scans and Save to wiki. Most were measured by The Curator ' +
+      'against its real add-a-source prompt; ' +
       (localBuild.length === 1 ? 'one is' : escapeHtml(String(localBuild.length)) + ' are') +
       ' here because <strong>you</strong> measured ' +
       (localBuild.length === 1 ? 'it' : 'them') + ' on your own wiki — badged ' +
@@ -8849,13 +8849,13 @@ function renderModelLanes(list, defaultId, ctx) {
   // The lane heading states it once for the group; the per-row chip says only
   // WHO measured the model, which is the fact that differs between rows.
   const chatNote =
-    'These cannot run ingest, Health scans or Compile. Some we measured and found unfit for that ' +
+    'These cannot run adding sources, Health scans or Save to wiki. Some we measured and found unfit for that ' +
     'job; the rest nobody has measured against it at all, and are marked ' +
     '<span class="model-badge model-measured model-measured-none">not measured</span> — the provider ' +
-    'tells us what they cost, not whether they can do the job. All of them stay fully usable in chat, ' +
+    'tells us what they cost, not whether they can do the job. All of them stay fully usable in Ask, ' +
     'which you pick per message in the composer.';
 
-  const chatBody = head('model-lane-head-chat', 'Chat only', chatNote, chat.length) + ul(chat);
+  const chatBody = head('model-lane-head-chat', 'Ask only', chatNote, chat.length) + ul(chat);
 
   // ── THE FOLD MUST SURVIVE A REPAINT, AND MUST OPEN FOR A MEASUREMENT ──
   // Two independent arms, exactly as renderModelOption's row `<details>` has:
@@ -8887,7 +8887,7 @@ function renderModelLanes(list, defaultId, ctx) {
         (laneOpen ? ' open' : '') + '>' +
         '<summary class="model-lane-fold-summary">' +
           icon('chevronRight', 12) +
-          '<span class="model-lane-title">Chat only</span>' +
+          '<span class="model-lane-title">Ask only</span>' +
           '<span class="mono model-lane-count">' + escapeHtml(String(chat.length)) + ' models</span>' +
         '</summary>' +
         '<div class="model-lane-fold-body">' + chatBody + '</div>' +
@@ -8932,18 +8932,18 @@ function renderEmptyModelPicker(p, defaultId) {
   const name = escapeHtml(p.name || p.id || 'This provider');
 
   const body = defaultId
-    ? 'No model list is available for ' + name + ' right now. Ingest, Health scans and Compile ' +
+    ? 'No model list is available for ' + name + ' right now. Adding sources, Health scans and Save to wiki ' +
       'still run on <code class="mono">' + escapeHtml(defaultId) + '</code>, the model already in force — ' +
       'nothing has changed about what you are billed. Reload Settings to try again.'
     : 'Your key is saved, and there are no models to choose yet. The Curator only offers a model ' +
-      'once it has been measured against a real ingest, so that the price and the limits beside it ' +
+      'once it has been measured against a real add-a-source prompt, so that the price and the limits beside it ' +
       'are things we have observed rather than copied from a spec sheet. ' +
       name + ' models arrive here as that measurement lands. ' +
       // Stated plainly rather than left to be discovered. Until this provider
       // has a model, it cannot build the wiki — which is why its row offers
       // no "Set active" button (see renderProviderRow's canBuild).
-      '<strong>Until then ' + name + ' cannot build your wiki</strong> — ingest, Health scans and ' +
-      'Compile need a measured model, so they keep running on the provider that has one.';
+      '<strong>Until then ' + name + ' cannot build your wiki</strong> — adding sources, Health scans and ' +
+      'Save to wiki need a measured model, so they keep running on the provider that has one.';
 
   return (
     '<div class="model-picker model-picker-empty" data-model-picker-empty="' + escapeHtml(String(p.id || '')) + '">' +
@@ -9112,7 +9112,7 @@ function renderQualification(qual, minRuns, baseline) {
     : '';
 
   const stale = qual.stillOffered === false
-    ? '<p class="model-qual-caveat">This model is no longer in your synced model list, so the ' +
+    ? '<p class="model-qual-caveat">This model is no longer in your fetched model list, so the ' +
       'measurement no longer applies. It is kept here rather than deleted, because you paid for it.</p>'
     : '';
 
@@ -9188,7 +9188,7 @@ function renderQualifyPanel(q, minRuns, buildNow) {
         // — that a clean result is a screen and not a certificate.
         '<p class="model-qual-head">Want this model to build your wiki? Let’s check it on your own ' +
           'material first.</p>' +
-        '<p class="model-qual-facts">It will run The Curator’s real ingest planning prompt ' +
+        '<p class="model-qual-facts">It will run The Curator’s real add-a-source planning prompt ' +
           escapeHtml(String(e.runs || minRuns)) + ' times against your <code class="mono">' +
           escapeHtml(String(e.domain || '')) + '</code> wiki (' +
           // THOUSANDS-SEPARATED, through the same helper that renders
@@ -9980,15 +9980,15 @@ function renderModelOption(m, index, defaultId, ctx) {
       ? '<button type="button" class="btn btn-secondary btn-xs model-qualify-btn"' +
           ' data-qualify-model="' + idAttr + '"' +
           (measuring || c.pickDisabled ? ' disabled' : '') +
-          ' title="' + escapeHtml('Run The Curator’s real ingest planning prompt against your own pages ' +
+          ' title="' + escapeHtml('Run The Curator’s real add-a-source planning prompt against your own pages ' +
             'and report exactly what came back. It writes nothing and you can stop it at any point.') + '"' +
           '>' + escapeHtml(qual ? 'Test again on my wiki' : 'Test on my wiki') + '</button>'
       : '';
     control = '<span class="model-pick-state model-pick-state-chat"' +
-      ' title="' + escapeHtml('Nobody has measured this model against The Curator’s ingest prompt, so it ' +
-        'cannot be the model that builds your wiki. It is fully usable in chat, which you pick per ' +
+      ' title="' + escapeHtml('Nobody has measured this model against The Curator’s add-a-source prompt, so it ' +
+        'cannot be the model that builds your wiki. It is fully usable in Ask, which you pick per ' +
         'message in the composer.') +
-      '">chat only</span>' + measureBtn;
+      '">Ask only</span>' + measureBtn;
   } else if (c.readOnlyList === true) {
     // ── UNREACHABLE FROM THE SHIPPING PAGE, AND THE REASON MATTERS ────────
     //
@@ -10133,7 +10133,7 @@ function lastSelfTest() {
     return {
       ok: r.ok === true, toolCount: Number.isInteger(r.tool_count) ? r.tool_count : null,
       at: typeof state.selfTestAt === 'string' ? state.selfTestAt : null,
-      error: r.ok === true ? null : (r.error || 'The bridge did not respond as expected.'),
+      error: r.ok === true ? null : (r.error || 'The MCP server did not respond as expected.'),
       domainsStatus: typeof r.domains_status === 'string' ? r.domains_status : null,
       domainsDir: typeof r.domains_dir === 'string' ? r.domains_dir : null,
       domains: Array.isArray(r.domains) ? r.domains : null,
@@ -11242,7 +11242,7 @@ function renderStorage(domainsMonitorHtml) {
   const crossBusy = crossWriteBusy();
   const chooseDisabled = state.pickingFolder || crossBusy;
   const chooseTitle = (crossBusy && !state.pickingFolder)
-    ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge base folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
+    ? ' title="' + escapeHtml(crossWriteTitle('changing the knowledge folder mid-write can scatter its remaining pages into the new folder instead.')) + '"'
     : '';
 
   const lede = 'The folder every domain lives in. Point Obsidian at it as a vault.';
@@ -11261,7 +11261,7 @@ function renderStorage(domainsMonitorHtml) {
     '</div>' +
     '<div class="settings-note-row">' +
       icon('folder', 15) +
-      '<span>Moving this folder loses nothing; the graph is picked up as-is. While Sync is connected the folder can\u2019t change: disconnect Sync first.</span>' +
+      '<span>Moving this folder loses nothing; the wiki is picked up as-is. While Backup is connected the folder can\u2019t change: disconnect Backup first.</span>' +
     '</div>' +
     (state.folderWarning ? renderStatus({ state: 'attention', title: 'Worth knowing about this folder', detail: state.folderWarning }) : '') +
     renderTypedFolderFallback() +
@@ -11269,7 +11269,7 @@ function renderStorage(domainsMonitorHtml) {
     (typeof domainsMonitorHtml === 'string' ? domainsMonitorHtml : '');
 
   return settingsBlock(null, 'storage-folder', 'Vault folder', lede, body, 'settings.vault-folder',
-    renderCrossWriteBanner('wait for it to finish before changing the knowledge base folder.'));
+    renderCrossWriteBanner('wait for it to finish before changing the knowledge folder.'));
 }
 
 /**
@@ -11286,9 +11286,9 @@ function renderTypedFolderFallback() {
   // so a field here only led to a second refusal. One honest line instead.
   if (state.folderPickReason === 'sync-connected') {
     return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
-      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Sync is connected.</p>' +
+      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Backup is connected.</p>' +
       // v4.6.0: the way out, beside the refusal that names it.
-      '<div class="settings-btn-row"><button type="button" class="btn btn-secondary btn-xs" data-stg-act="open-sync">Open Sync</button></div>';
+      '<div class="settings-btn-row"><button type="button" class="btn btn-secondary btn-xs" data-stg-act="open-sync">Open Backup</button></div>';
   }
   const busy = state.typedFolderBusy || state.pickingFolder || crossWriteBusy();
   return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
@@ -11335,7 +11335,7 @@ function renderGithubReadToken() {
   const simple = typeof state !== 'undefined' && !!state && state.uiPro === false;
   const sentenceHtml = (typeof state !== 'undefined' && state && typeof state.ghTokenSentenceHtml === 'string') ? state.ghTokenSentenceHtml : '';
 
-  const lede = 'Lets a project\u2019s Documents mirror from a GitHub repository, read-only.';
+  const lede = 'Lets a project\u2019s Foundations mirror a GitHub repository, read-only.';
 
   let bodyHtml;
   if (state.ghTokenLoadError && !st) {
@@ -11343,13 +11343,13 @@ function renderGithubReadToken() {
   } else {
     const statusText = present
       ? 'Saved \u00b7 ends in \u2026' + (st.last4 || '????') + (kindWord ? ' \u00b7 ' + kindWord : '')
-      : 'No token saved';
+      : 'No GitHub token saved';
     let fieldHtml;
     if (state.ghTokenEditing) {
       fieldHtml =
         '<div class="provider-replace-row">' +
           '<input type="password" class="provider-replace-input mono" id="gh-token-input"' +
-            ' placeholder="Paste a github_pat_\u2026 token" autocomplete="off" spellcheck="false"' +
+            ' placeholder="Paste a GitHub token (github_pat_\u2026)" autocomplete="off" spellcheck="false"' +
             ' aria-label="GitHub read-only token">' +
           '<button type="button" class="btn btn-primary btn-xs" id="gh-token-save"' + (busy ? ' disabled' : '') + '>' +
             (busy === 'save' ? 'Saving\u2026' : 'Save') + '</button>' +
@@ -11368,7 +11368,7 @@ function renderGithubReadToken() {
                 (busy === 'disconnect' ? 'Disconnecting\u2026' : 'Disconnect') + '</button>'
             : '') +
           '<button type="button" class="btn btn-' + (present ? 'secondary' : 'primary') + ' btn-xs" id="gh-token-edit"' +
-            (busy ? ' disabled' : '') + '>' + (present ? 'Replace token' : 'Add token') + '</button>' +
+            (busy ? ' disabled' : '') + '>' + (present ? 'Replace GitHub token' : 'Add GitHub token') + '</button>' +
         '</div>';
     }
     // TEST — only when a token is saved: with none there is nothing to test,
@@ -11386,7 +11386,7 @@ function renderGithubReadToken() {
           '<div class="provider-replace-row">' +
             '<input type="text" class="provider-replace-input mono" id="gh-token-repo"' +
               ' placeholder="owner/repo" autocomplete="off" spellcheck="false"' +
-              ' aria-label="Repository to test the token against">' +
+              ' aria-label="Repository to test the GitHub token against">' +
             '<button type="button" class="btn btn-secondary btn-xs" id="gh-token-test"' +
               (state.ghTokenTestBusy ? ' disabled' : '') + '>' +
               (state.ghTokenTestBusy ? 'Testing\u2026' : 'Test') + '</button>' +
@@ -11400,7 +11400,7 @@ function renderGithubReadToken() {
         '<div class="provider-row" data-gh-token-row>' +
           '<span class="provider-name-block">' +
             '<span class="provider-name">GitHub</span>' +
-            '<span class="provider-vendor">Read-only token</span>' +
+            '<span class="provider-vendor">GitHub read-only token</span>' +
           '</span>' +
           fieldHtml +
         '</div>' +
@@ -11414,7 +11414,7 @@ function renderGithubReadToken() {
       ? '<div class="settings-note-row settings-note-row-warn" data-gh-token-caution>' +
           icon('alertTriangle', 15) +
           '<span>This is a classic token. With the <code class="mono">repo</code> scope it can read every ' +
-          'repository this account owns, not only the one you mirror. A fine-grained, read-only token ' +
+          'repository this account owns, not only the one you mirror. A fine-grained, GitHub read-only token ' +
           'is safer \u2014 the \u24d8 above says how to make one.</span>' +
         '</div>'
       : '';
@@ -11440,7 +11440,7 @@ function renderGithubTokenTest(r) {
   if (r.ok === true) {
     return renderMonitor({
       label: 'GitHub token test',
-      head: { stateWord: 'Token reads this repository', tone: 'ok' },
+      head: { stateWord: 'GitHub token reads this repository', tone: 'ok' },
       lines: [
         { key: 'repository', value: String(r.repo || '') },
         { key: 'ref', value: String(r.ref || '') },
@@ -12085,7 +12085,7 @@ async function onSaveGhToken(token) {
     if (!res.ok || !data || data.ok !== true) {
       throw new Error((data && typeof data.message === 'string' && data.message)
         // A 409 from guardConcurrent carries `error`, not `message`.
-        || (data && typeof data.error === 'string' && data.error) || 'The token could not be saved.');
+        || (data && typeof data.error === 'string' && data.error) || 'The GitHub token could not be saved.');
     }
     state.ghToken = { present: data.present === true, last4: data.last4 || null, kind: data.kind || null };
     state.ghTokenEditing = false;
@@ -12096,7 +12096,7 @@ async function onSaveGhToken(token) {
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.ghTokenBusy = null;
-    state.ghTokenActionError = plainError(err, { fallback: 'The token could not be saved.' });
+    state.ghTokenActionError = plainError(err, { fallback: 'The GitHub token could not be saved.' });
     render(token);
   }
 }
@@ -12113,7 +12113,7 @@ async function onDisconnectGhToken(token) {
     if (!res.ok || !data || data.ok !== true) {
       throw new Error((data && typeof data.message === 'string' && data.message)
         // A 409 from guardConcurrent carries `error`, not `message`.
-        || (data && typeof data.error === 'string' && data.error) || 'The token could not be removed.');
+        || (data && typeof data.error === 'string' && data.error) || 'The GitHub token could not be removed.');
     }
     state.ghToken = { present: false, last4: null, kind: null };
     state.ghTokenTest = null;
@@ -12122,7 +12122,7 @@ async function onDisconnectGhToken(token) {
   } catch (err) {
     if (!isCurrentMount(token)) return;
     state.ghTokenBusy = null;
-    state.ghTokenActionError = plainError(err, { fallback: 'The token could not be removed.' });
+    state.ghTokenActionError = plainError(err, { fallback: 'The GitHub token could not be removed.' });
     render(token);
   }
 }
@@ -12133,7 +12133,7 @@ async function onTestGhToken(token) {
   state.ghTokenRepo = remote;
   if (state.ghTokenTestBusy) return;
   if (!remote) {
-    state.ghTokenTest = { ok: false, message: 'Name a repository the token can read, as owner/repo.' };
+    state.ghTokenTest = { ok: false, message: 'Name a repository the GitHub token can read, as owner/repo.' };
     render(token);
     return;
   }
@@ -12231,7 +12231,7 @@ function onApplyUpdate(token) {
     title: 'Install this update?',
     message: label,
     detail: 'The Curator will replace its own program files with the published version, reinstall dependencies and ' +
-      'restart. Your knowledge base, API keys and sync settings are untouched. Don’t quit until it finishes.',
+      'restart. Your knowledge folder, API keys and Backup settings are untouched. Don’t quit until it finishes.',
     confirmLabel: 'Install and restart',
     cancelLabel: 'Not now',
     tone: 'danger',
@@ -12417,7 +12417,7 @@ function onInstallInApp() {
     message: 'v' + v.current + ' → v' + v.latest,
     detail: 'The Curator downloads the new version, checks it arrived complete and unaltered, then restarts ' +
       'into it — with no security warning to click through. Nothing is replaced until that check passes, so ' +
-      'a failed download leaves this copy working. Your knowledge base, API keys and sync settings are untouched.',
+      'a failed download leaves this copy working. Your knowledge folder, API keys and Backup settings are untouched.',
     confirmLabel: 'Download and install',
     cancelLabel: 'Not now',
     tone: 'danger',
@@ -12623,7 +12623,7 @@ function onRestartOnly(token) {
   return confirmThen({
     title: 'Restart The Curator?',
     message: 'The app will stop and start again to pick up the newer files already on disk.',
-    detail: 'Anything mid-flight — an ingest, a sync — is interrupted. Nothing is downloaded or overwritten.',
+    detail: 'Anything mid-flight — adding a source, a backup — is interrupted. Nothing is downloaded or overwritten.',
     confirmLabel: 'Restart now',
     cancelLabel: 'Not now',
     tone: 'danger',
@@ -13798,7 +13798,7 @@ async function onMcpExercise(token) {
     if (!res.ok || !data) {
       state.mcpExerciseError = (data && data.error)
         ? plainError(data)
-        : 'The self-test run did not complete. The bridge may not be reachable from here.';
+        : 'The self-test run did not complete. The MCP server may not be reachable from here.';
     } else if (!Array.isArray(data.results)) {
       state.mcpExerciseError = data.error ? plainError(data) : 'The self-test run returned nothing to show.';
     } else {

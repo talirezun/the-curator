@@ -183,7 +183,7 @@ export function quietLineText(o) {
   const parts = [];
   parts.push('Answers from your ' + (x.domainName || 'domain') + ' pages');
   if (x.noModel) {
-    parts.push('add an AI key in Settings to ask');
+    parts.push('add an API key in Settings to ask');
     return parts.join(' · ');
   }
   if (x.modelLabel) parts.push('runs on ' + x.modelLabel + (x.modelPicked ? ', your pick' : ''));
@@ -370,7 +370,7 @@ export function proHeadLine(o) {
     if (x.startedAge) parts.push(String(x.startedAge));
   }
   if (x.project) parts.push('project ' + x.project);
-  if (x.tokensText) parts.push('about ' + String(x.tokensText).replace(/^≈\s*/, '') + ' tokens of this chat go with your next question');
+  if (x.tokensText) parts.push('about ' + String(x.tokensText).replace(/^≈\s*/, '') + ' tokens of this conversation go with your next question');
   return parts.join(' · ');
 }
 

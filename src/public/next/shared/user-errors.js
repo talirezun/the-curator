@@ -84,7 +84,7 @@ export const USER_MESSAGES = Object.freeze({
     const head = `This was more text than the chosen AI model can read at once, so the request was refused and not charged. `;
     switch (c && c.surface) {
       case 'ingest': return head + `Pick a model that can read more in ${SETTINGS_KEYS}, or split the source into smaller files.`;
-      case 'chat': return head + `In chat, press New question (the recent conversation is sent with every question), or pick a model that can read more in ${SETTINGS_KEYS}.`;
+      case 'chat': return head + `In Ask, press New conversation (the recent conversation is sent with every question), or pick a model that can read more in ${SETTINGS_KEYS}.`;
       case 'compile': return head + `This conversation is too long to save to your wiki with this model. Pick a model that can read more in ${SETTINGS_KEYS}, then press Save to wiki again.`;
       default: return head + `Pick a model that can read more in ${SETTINGS_KEYS}, then try again.`;
     }
@@ -136,13 +136,13 @@ export const USER_MESSAGES = Object.freeze({
   // everyone who has pulled, a read-only member with no domain of their own
   // included, or a contributing domain's section (the Access token row).
   'github-token-rejected': () =>
-    `GitHub didn't accept the access token for this Shared Brain. Create a new token on GitHub, then use ` +
-    `Replace token on this Shared Brain's page in Team's brain (This connection).`,
+    `GitHub didn't accept the GitHub token for this Shared Brain. Create a new GitHub token on GitHub, then use ` +
+    `Replace GitHub token on this Shared Brain's page in Team's brain (This connection).`,
   'github-not-found': () =>
-    `GitHub couldn't find this Shared Brain's repository, or the token can't see it. Ask the person who invited you ` +
+    `GitHub couldn't find this Shared Brain's repository, or the GitHub token can't see it. Ask the person who invited you ` +
     `to check that the repository still exists and that you still have access.`,
   'github-busy': () =>
-    `GitHub is limiting requests from this token right now. Wait a few minutes, then try again.`,
+    `GitHub is limiting requests from this GitHub token right now. Wait a few minutes, then try again.`,
   'github-unavailable': () =>
     `GitHub is having problems right now. Wait a few minutes, then try again.`,
 
@@ -157,7 +157,7 @@ export const USER_MESSAGES = Object.freeze({
   // ── git (only when Sync's own translation did not recognise it) ──
   'git-other': (c) =>
     (c && c.area === 'sync'
-      ? `Sync didn't finish, for a reason The Curator doesn't recognise. Try Back up now again. `
+      ? `Backup didn’t finish, for a reason The Curator doesn't recognise. Try Back up now again. `
       : `A background step didn't finish, for a reason The Curator doesn't recognise. Try again. `) +
     `If it fails the same way, send the technical detail to support.`,
 
@@ -200,12 +200,12 @@ export const SURFACE_MESSAGES = Object.freeze({
     // admin's token must be able to write, which the check enforces.
     admin: Object.freeze({
       'github-token-rejected': () =>
-        `GitHub didn't accept the access token this computer uses for this Shared Brain, so this didn't finish. ` +
-        `Create a new token on GitHub with Contents: Read and write on the repository, then use Replace token on ` +
-        `this Shared Brain's page in Team's brain (This connection). Your admin token stays as it is.`,
+        `GitHub didn't accept the GitHub token this computer uses for this Shared Brain, so this didn't finish. ` +
+        `Create a new GitHub token on GitHub with Contents: Read and write on the repository, then use Replace GitHub token on ` +
+        `this Shared Brain's page in Team's brain (This connection). Your admin code stays as it is.`,
       'github-not-found': () =>
-        `GitHub couldn't find this Shared Brain's repository, or the access token can't see it. Check on GitHub ` +
-        `that the repository still exists and that your token has access to it, then try again.`,
+        `GitHub couldn't find this Shared Brain's repository, or the GitHub token can't see it. Check on GitHub ` +
+        `that the repository still exists and that your GitHub token has access to it, then try again.`,
     }),
   }),
 });

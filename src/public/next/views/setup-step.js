@@ -790,7 +790,7 @@ export const FOLD_TRAVELS = Object.freeze({
 export const TRAVELS_LINES = Object.freeze({
   'setup-repo': 'These files reach your other computers only through this project’s git: commit and push here, pull there. Back up now does not carry them.',
   'setup-computers': 'Handoffs, the brief and documents travel by Back up now — not by the project’s git.',
-  'setup-tools': 'MCP settings, skills and hooks are set up on each computer; nothing syncs them.',
+  'setup-tools': 'MCP settings, skills and hooks are set up on each computer; Backup does not carry them.',
 });
 
 /** A neutral pill naming how something travels. `word` overrides the default. Pure. */
@@ -895,7 +895,7 @@ function repoNotSetBody(data, ui) {
     : '';
   return table + pathRow(data, ui, ui.repoDraft)
     + '<div class="mem-ws-count">' + escapeHtml(TRAVELS_LINES['setup-repo']) + '</div>'
-    + '<div class="mem-ws-count">The folder you set is kept on this computer only, never synced.'
+    + '<div class="mem-ws-count">The folder you set is kept on this computer only, never backed up.'
     + (ui.pickUnavailable ? ' ' + escapeHtml(ui.pickUnavailable) : '') + '</div>';
 }
 
@@ -1008,11 +1008,11 @@ export function installsLine(group) {
 function syncCell(group, sync) {
   if (group.thisComputer) {
     if (!sync || !sync.configured) return st('none', 'Backup not set up');
-    return (isStr(sync.lastSync) ? ageSpan(sync.lastSync, 'synced') : 'never synced')
+    return (isStr(sync.lastSync) ? ageSpan(sync.lastSync, 'synced') : 'never backed up')
       + (Number.isInteger(sync.pending) && sync.pending > 0 ? ' · ' + plural(sync.pending, 'change') + ' to send' : '');
   }
   if (group.waiting) return st('fix', 'a newer handoff is waiting on GitHub');
-  return '—<span class="visually-hidden"> its own sync time is not recorded here</span>';
+  return '—<span class="visually-hidden"> its own backup time is not recorded here</span>';
 }
 
 function computersBody(data) {
@@ -1021,7 +1021,7 @@ function computersBody(data) {
   const table = groups.length
     ? '<div class="mem-ws-wrap mem-setup-wrap"><table class="mem-ws-table mem-setup-table"><thead><tr>'
       + '<th scope="col">Computer</th><th scope="col">Harnesses that saved</th><th scope="col">Newest save</th>'
-      + '<th scope="col">Curator</th><th scope="col">Sync</th></tr></thead><tbody>'
+      + '<th scope="col">Curator</th><th scope="col">Backup</th></tr></thead><tbody>'
       + groups.map((g, idx) => {
         const line = installsLine(g);
         // v3.79.0 (contract §C): the row opens the computer in the reader.
@@ -1043,7 +1043,7 @@ function computersBody(data) {
   let count;
   let doors;
   if (sync.configured) {
-    const bits = ['Back up now pulls and pushes your whole knowledge folder — every domain.'];
+    const bits = ['Back up now sends and brings in your whole knowledge folder — every domain.'];
     if (Number.isInteger(sync.pending) && sync.pending > 0) bits.push(plural(sync.pending, 'file') + ' not on GitHub, across all domains.');
     const waiting = Array.isArray(sync.incoming) ? sync.incoming.length : null;
     let checked = '';
@@ -1052,11 +1052,11 @@ function computersBody(data) {
         + escapeHtml(waiting === null ? '.' : (waiting ? ': ' + plural(waiting, 'file') + ' waiting there' + (sync.incomingCapped ? ' (first 20 files)' : '') + '.' : ': nothing waiting there.'));
     } else if (waiting === null) checked = ' ' + escapeHtml('GitHub was not checked recently.');
     count = '<div class="mem-ws-count">' + escapeHtml(TRAVELS_LINES['setup-computers']) + ' ' + escapeHtml(bits.join(' ')) + checked + '</div>';
-    doors = btn2('sync', 'Back up now') + (waiting === null ? btnG('check-github', 'Check GitHub') : '') + btnG('open-sync', 'Open Sync');
+    doors = btn2('sync', 'Back up now') + (waiting === null ? btnG('check-github', 'Check GitHub') : '') + btnG('open-sync', 'Open Backup');
   } else {
     count = '<div class="mem-ws-count">' + escapeHtml(TRAVELS_LINES['setup-computers'])
       + ' Backup is not set up on this computer, so other computers’ saves do not reach it.</div>';
-    doors = btnG('open-sync', 'Open Sync');
+    doors = btnG('open-sync', 'Open Backup');
   }
   return table + count + '<div class="mem-k-doors mem-setup-doors">' + doors + '</div>';
 }
@@ -1278,7 +1278,7 @@ export function routeLineHtml(data) {
     + item('personal-sync', knowledge)
     + item('project-git', 'the agent instructions and .curator-project by your project’s git')
     + item('this-computer', 'steps 1 and 2 are set up on each computer.')
-    + (sync.configured ? '' : btnG('open-sync', 'Open Sync'))
+    + (sync.configured ? '' : btnG('open-sync', 'Open Backup'))
     + '</p>';
 }
 
@@ -1400,10 +1400,10 @@ export function setupHeadHtml(s) {
  * for a v3.77.0 server they are built from the row's own cells. Pure.
  */
 // The evidence headings the backend writes, in the page's words (v4.2).
-const EVIDENCE_HEADINGS = { 'MCP bridge': 'Connection (MCP)', 'Instruction block': 'Agent instructions' };
+const EVIDENCE_HEADINGS = { 'MCP server': 'Connection (MCP)', 'Agent instructions': 'Agent instructions' };
 // v4.6.0 fix round (audit M4, P5-D12): with Pro off the reader names the
 // connection without its protocol.
-const EVIDENCE_HEADINGS_SIMPLE = { 'MCP bridge': 'Connection to The Curator', 'Instruction block': 'Agent instructions' };
+const EVIDENCE_HEADINGS_SIMPLE = { 'MCP server': 'Connection to The Curator', 'Agent instructions': 'Agent instructions' };
 function evidenceHeading(h) {
   return (setupWordsSimple() ? EVIDENCE_HEADINGS_SIMPLE[h] : EVIDENCE_HEADINGS[h]) || h;
 }
@@ -1449,7 +1449,7 @@ export function toolEvidence(t, data = null) {
       [isStr(sv.machine) ? 'from ' + machineName(sv.machine, data) + (sv.thisMachine ? ' (this computer)' : '') : null,
         isStr(sv.scope) ? 'as ' + sv.scope + (sv.wrongScope ? ' — not its own name' : '') : null].filter(Boolean).join(' · ')].filter(isStr)
     : ['no save from any computer'] });
-  out.push({ heading: evidenceHeading('MCP bridge'), reveal: null, lines: cellLines(t && t.bridge) });
+  out.push({ heading: evidenceHeading('MCP server'), reveal: null, lines: cellLines(t && t.bridge) });
   out.push({ heading: 'Skills', reveal: null, lines: cellLines(t && t.skills) });
   const b = t && t.block;
   out.push({ heading: 'Agent instructions', reveal: null, lines: [...cellLines(b),
@@ -2356,7 +2356,7 @@ export function openInAgentContent(data, toolId, opts = {}) {
       + '<pre class="mem-setup-snippet"><code>' + escapeHtml(CHECK_PROMPT) + '</code></pre>'
       + '<p class="mem-setup-ev-p">' + escapeHtml('It should answer:') + '</p>' + answer
       + '<span class="mem-k-doors mem-setup-gdoors">' + btn2('copy-check-prompt', 'Copy', ' data-prompt="' + escapeHtml(CHECK_PROMPT) + '"') + '</span>')
-    + step(3, 'Let it save', '<p class="mem-setup-ev-p">' + escapeHtml('Give it a task; ask it to save where you are. It reads Resumes after its first save from this ' + word + '.') + '</p>')
+    + step(3, 'Let it save', '<p class="mem-setup-ev-p">' + escapeHtml('Give it a task; ask it to save where you are. It shows Can continue after its first save from this ' + word + '.') + '</p>')
     + '</ol></div>';
   return {
     slug: 'Agents › ' + label + ' › Open this project',
@@ -2690,17 +2690,17 @@ export function computerReaderContent(data, idx) {
   if (g.thisComputer) {
     if (!sync.configured) syncLines = [escapeHtml('Backup is not set up on this computer, so other computers’ saves do not reach it.')];
     else {
-      syncLines = [isStr(sync.lastSync) ? ageSpan(sync.lastSync, 'Last synced') : escapeHtml('Never synced.'),
+      syncLines = [isStr(sync.lastSync) ? ageSpan(sync.lastSync, 'Last backed up') : escapeHtml('Never backed up.'),
         escapeHtml(Number.isInteger(sync.pending) && sync.pending > 0
           ? plural(sync.pending, 'file') + ' here not on GitHub yet, across all domains.' : 'Nothing here waiting to be sent.')];
       const waiting = Array.isArray(sync.incoming) ? sync.incoming.length : null;
       if (waiting !== null) syncLines.push(escapeHtml(waiting ? plural(waiting, 'file') + ' waiting on GitHub for this ' + thisMachine() + '.' : 'Nothing waiting on GitHub.'));
-      syncLines.push(escapeHtml('Back up now pulls and pushes your whole knowledge folder — every domain.'));
+      syncLines.push(escapeHtml('Back up now sends and brings in your whole knowledge folder — every domain.'));
     }
   } else {
     syncLines = [escapeHtml(g.waiting
       ? 'A newer handoff from it is waiting in your backup on GitHub. Back up now before you start the agent.'
-      : 'Its saves reach this ' + thisMachine() + ' after it syncs and you Back up now here. Its own sync time is not recorded here.')];
+      : 'Its saves reach this ' + thisMachine() + ' after it backs up and you Back up now here. Its own backup time is not recorded here.')];
   }
   const syncDoors = sync.configured && (g.thisComputer || g.waiting) ? '<span class="mem-k-doors">' + btn2('sync', 'Back up now') + '</span>' : '';
   const bodyHtml = '<div class="mem-setup-reader">' + head + installs + savesHtml

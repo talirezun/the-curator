@@ -517,9 +517,9 @@ async function walk(app) {
 
   // ── A mirror ───────────────────────────────────────────────────────────
   const mirrorStart = await fetch(`${app.origin}/api/health/shared-mirror/semantic-dupes/compare-all/start`, { method: 'POST', headers: { 'content-type': 'application/json', origin: app.origin }, body: JSON.stringify({ confirmedModel: 'gemini-2.5-flash-lite', confirmedUsd: 1 }) });
-  step(`[${pn}] a mirror cannot start one`, mirrorStart.status >= 400, String(mirrorStart.status));
+  step(`[${pn}] a read-only copy cannot start one`, mirrorStart.status >= 400, String(mirrorStart.status));
   await switchDomain(app, 'shared-mirror');
-  step(`[${pn}] a mirror is not offered it`, !(await page.evaluate((a, b) => document.querySelector(a) || document.querySelector(b), CHIP, JOB)));
+  step(`[${pn}] a read-only copy is not offered it`, !(await page.evaluate((a, b) => document.querySelector(a) || document.querySelector(b), CHIP, JOB)));
   step(`[${pn}] no request left the machine`, app.blocked() === 0);
 }
 

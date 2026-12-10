@@ -291,7 +291,7 @@ const DONE = {
   citedPages: ['entities/eniac.md', 'concepts/punched-card.md', 'entities/analytical-engine.md'],
   citationTitles: { 'entities/eniac.md': 'ENIAC', 'concepts/punched-card.md': 'Punched Card', 'entities/analytical-engine.md': 'Analytical Engine' },
 };
-const QUESTION = 'How did early machines compute?';
+const QUESTION = 'How did early computers compute?';
 
 /** Ask one question with the map open; returns the cite calls seen mid-stream. */
 async function askOnce(w) {
@@ -360,7 +360,7 @@ section('§2 T4 CITATION RECONCILIATION — provisional while streaming, the fin
   ok(r.cites.join(',') === '1=entities/eniac.md,2=concepts/punched-card.md,3=summaries/catalogue-echo.md',
     'provisional badges follow the renderer\'s numbering as markers close', r.cites.join(','));
   ok(w.stage.calls.some((c) => c[0] === 'read' && c[1].length === READ.length), 'the `read` frame lights the pages read (no numbers)');
-  ok(/Sources · 1 quoted so far · 5 pages read for this answer/.test(words(r.liveHtml1)) && /more as the answer quotes them/.test(words(r.liveHtml1)),
+  ok(/Cited pages · 1 quoted so far · 5 pages read for this answer/.test(words(r.liveHtml1)) && /more as the answer quotes them/.test(words(r.liveHtml1)),
     'while streaming the thread shows the provisional Sources with the same numbers ("so far", "more as the answer quotes them")', words(r.liveHtml1));
   const final = w.answerSources.get(1);
   const settled = lastSettle(w.stage);
@@ -416,8 +416,8 @@ function badgesMatch(w, root) {
     'no layout, or one quoted page: nothing is claimed');
   // Amendment 6 §5: retired by name — "Sources · 3 quoted · 5 pages read for
   // this answer" (the read count is the read row's now: "+ 2 more pages read").
-  ok(/Sources · 3 quoted/.test(words(thread.innerHTML)) && !/5 pages read for this answer/.test(words(thread.innerHTML)) && /2 of the \d+ pages read, not quoted/.test(words(thread.innerHTML)) && !thread.querySelector('[data-map-show]'),
-    'Sources\' head says "Sources · 3 quoted", the read row "2 more pages read, not quoted"; no old "Show on the map" link');
+  ok(/Cited pages · 3 quoted/.test(words(thread.innerHTML)) && !/5 pages read for this answer/.test(words(thread.innerHTML)) && /2 of the \d+ pages read, not quoted/.test(words(thread.innerHTML)) && !thread.querySelector('[data-map-show]'),
+    'Sources\' head says "Cited pages · 3 quoted", the read row "2 more pages read, not quoted"; no old "Show on the map" link');
 
   for (const t of ['light', 'still', 'full']) {
     w.stage.opts.onTierChange(t, 'test');
@@ -461,7 +461,7 @@ function badgesMatch(w, root) {
     '★ gate 4: Off says "Map is off · Turn on in Settings" where the button was (both modes)', offLine && offLine.outerHTML);
   offLine.querySelector('[data-map-turn-on]').click();
   ok(w.opened.some((o) => o.settings), 'its link opens Settings');
-  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Sources · 3 quoted/.test(words(offHtml)) && /2 of the \d+ pages read, not quoted/.test(words(offHtml)) && !/Show this answer on the map|not linked|stands alone/.test(words(offHtml)),
+  ok(rowsOf(w.doc.getElementById('chat-thread')).length === 3 && /Cited pages · 3 quoted/.test(words(offHtml)) && /2 of the \d+ pages read, not quoted/.test(words(offHtml)) && !/Show this answer on the map|not linked|stands alone/.test(words(offHtml)),
     '★ gate 1: Off, Sources say the SAME head and read row as with the map ("3 quoted", "2 more pages read"), and nothing about the map', words(offHtml).slice(0, 200));
   // Amendment 6: retired by name — "★ gate a: Off, the quiet line is by the
   // Sources too" (`after` is retired; Q3: with the map Off the Sources ⓘ says
@@ -512,7 +512,7 @@ function paintMain(state, pro) {
     'reportAsyncActionFailure', 'onThreadCitationClick', 'identitySlotClass', 'ageWordsFor', 'explainerHtml',
     'isPro', 'chatHeadHtml', 'proHeadSentence', 'fmtTokens', 'proHeadLine', 'infoTip', 'saveTriggerHtml', 'saveMenu', 'split', 'measureAskParts', src)(
     { getElementById: () => null }, Object.assign({ booted: true, loadError: null, compileBusy: false, compilePct: 0, compileKeyAttrs: '', compileKeyLineHtml: '',
-      conversations: [{ id: 'conv-1', domain: D, title: 'Early machines', createdAt: '2026-12-01T10:00:00.000Z' }] }, state),
+      conversations: [{ id: 'conv-1', domain: D, title: 'Early computers', createdAt: '2026-12-01T10:00:00.000Z' }] }, state),
     () => true, (h) => { html = h; }, esc, () => '<svg></svg>', () => '', () => '', null,
     () => '', () => {}, () => '<div class="composer-stub"></div>', () => {}, () => {}, () => 0, () => {}, () => {}, () => {},
     identitySlotClass, ageWordsFor, explainerHtml, () => pro, P.chatHeadHtml, CM.proHeadSentence, fmtTokens,
@@ -622,7 +622,7 @@ section('§5 THE SETTING — remembered on this computer; the new tag; Off');
   ctl.open();
   await flush();
   const host = doc.querySelector('.chp-map-stage');
-  ok(ctl.failed && /The map could not load on this computer/.test(words(host.innerHTML)) && /Your answers and their Sources are not affected/.test(words(host.innerHTML)),
+  ok(ctl.failed && /The map could not load on this computer/.test(words(host.innerHTML)) && /Your answers and their cited pages are not affected/.test(words(host.innerHTML)),
     'a stage that cannot load says so in the map, and Ask is unaffected');
   ctl.destroy();
 }
@@ -682,14 +682,14 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   await flush();
   await askOnce(w);
   const band0 = words(w.doc.querySelector('.chp-map-headhost').innerHTML);
-  ok(/Connect two notes/.test(band0) && !!w.doc.getElementById('chat-map-connect'), 'the band offers "Connect two notes" on an answer');
+  ok(/Connect two pages/.test(band0) && !!w.doc.getElementById('chat-map-connect'), 'the band offers "Connect two pages" on an answer');
   w.doc.getElementById('chat-map-connect').click();
   await flush();
   const band1 = w.doc.querySelector('.chp-map-headhost').innerHTML;
-  ok(w.ctl.view === 'connect' && /data-kit-segmented="chat-map-view"/.test(band1) && /The answer’s pages/.test(words(band1)), '★ Connect: the switch "The answer\'s pages · Connect two notes"');
+  ok(w.ctl.view === 'connect' && /data-kit-segmented="chat-map-view"/.test(band1) && /The answer’s pages/.test(words(band1)), '★ Connect: the switch "The answer\'s pages · Connect two pages"');
   ok(/id="chat-map-from"/.test(band1) && /id="chat-map-to"/.test(band1) && /role="combobox"/.test(band1), '★ two page pickers — the kit\'s listbox (combobox triggers)');
   ok(/ENIAC/.test(words(band1)), 'the path starts at the answer\'s first page');
-  ok(/Pick two notes/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'before the second note the panel says to pick two');
+  ok(/Pick two pages/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'before the second note the panel says to pick two');
   w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
   await flush();
   const conn = w.stage.calls.filter((c) => c[0] === 'connect').pop();
@@ -697,7 +697,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   ok(conn && conn[1].steps.length === 4 && JSON.stringify(conn[1].bridgeAt) === '[2]', '★ the stage draws the path (stage.connect with the steps and where it crosses)', JSON.stringify(conn));
   const panel = w.doc.querySelector('.chp-map-panelhost');
   const pw = words(panel.innerHTML);
-  ok(/How they link in your notes/.test(pw) && /3 steps · 4 pages · 2 domains/.test(pw), '★ the list\'s head: "How they link in your notes", "3 steps · 4 pages · 2 domains"', pw);
+  ok(/How they link in your pages/.test(pw) && /3 steps · 4 pages · 2 domains/.test(pw), '★ the list\'s head: "How they link in your pages", "3 steps · 4 pages · 2 domains"', pw);
   const labels = panel.querySelectorAll('[data-map-step]').map((b) => b.getAttribute('aria-label'));
   ok(labels.length === 4 && labels[0] === 'Step 1: ENIAC, Early Computing · entity' && labels[3] === 'Step 4: Orbit, night-sky · concept', '★ every step numbered as on the map, with its domain and kind', JSON.stringify(labels));
   ok((pw.match(/two pages with the same name, one in each domain/g) || []).length === 1, 'the crossing is said once, where A says the path crossed (bridgeAt), as two pages with the same name (never a link)');
@@ -715,7 +715,7 @@ section('§8 CONNECT (CN-5, CN-6) — free, local, one paid follow-up priced on 
   ok(/do not link these two/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)) && !w.doc.getElementById('chat-map-ask-link'), 'no path: said in words, and nothing to pay for');
   w.ctl.connectPages('early-computing:entities/eniac.md', 'early-computing:entities/eniac.md');
   await flush();
-  ok(/Pick two different notes/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'the same note twice: said, never asked');
+  ok(/Pick two different pages/.test(words(w.doc.querySelector('.chp-map-panelhost').innerHTML)), 'the same note twice: said, never asked');
   // parity: Connect is never Pro-only
   w.ctl.connectPages('early-computing:entities/eniac.md', 'night-sky:concepts/orbit.md');
   await flush();
@@ -798,8 +798,8 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
 {
   const W2 = await import(url('src/public/next/shared/constellation/model.js'));
   // RETIRED (fix round B, B2): the "· 2 quoted from their titles only" tail — an aside now
-  ok(MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }) === 'Sources · 8 quoted (2 from their titles only)'
-    && MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2, streaming: true }) === 'Sources · 8 quoted so far (2 from their titles only) · 6 pages read for this answer'
+  ok(MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }) === 'Cited pages · 8 quoted (2 from their titles only)'
+    && MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2, streaming: true }) === 'Cited pages · 8 quoted so far (2 from their titles only) · 6 pages read for this answer'
     && MM.mapHeadline({ hasAnswer: true, quoted: 8, read: 6, titleOnly: 2, atLeast: true }) === '6 pages read, 8 quoted (at least 2 from their titles only)',
     '★ R1: "pages read" is the server\'s count, never raised; a page quoted from the catalogue is said as quoted from its title', MM.sourcesHeadWords({ quoted: 8, read: 6, titleOnly: 2 }));
   {
@@ -822,10 +822,10 @@ section('§10 FIX ROUND 1 — arranging, not on the map yet, read ≥ quoted, on
     const head = words(w1.doc.getElementById('chat-thread').innerHTML);
     ok(/4 pages read, 3 quoted so far \(1 from its title only\)/.test(midBand) && /4 pages read, 3 quoted \(1 from its title only\)/.test(endBand),
       '★ R1: the same count mid-answer and settled — 4 read (the server\'s), never 5 — and the title-only page said', midBand + ' | ' + endBand);
-    ok(/Sources · 3 quoted \(1 from its title only\)/.test(head), '★ R1: Sources say the same (the read count is the read row\'s)', head.slice(0, 160));
+    ok(/Cited pages · 3 quoted \(1 from its title only\)/.test(head), '★ R1: Sources say the same (the read count is the read row\'s)', head.slice(0, 160));
     w1.ctl.destroy();
   }
-  ok(MM.sourcesHeadWords({ quoted: 3, read: 50, streaming: true }) === 'Sources · 3 quoted so far · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is (while streaming; settled, the read row says it)');
+  ok(MM.sourcesHeadWords({ quoted: 3, read: 50, streaming: true }) === 'Cited pages · 3 quoted so far · 50 pages read for this answer', 'CONTROL: more read than quoted is said as it is (while streaming; settled, the read row says it)');
   // F4: the ⓘ says what happens next, true for each reason
   ok(/Plugged in/.test(W2.tierExplain({ tier: 'light', reason: 'battery' }).body[1]) && !/each time the map opens/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1])
     && /keeps the lighter level it measured/.test(W2.tierExplain({ tier: 'light', reason: 'remembered' }).body[1]), '★ F4: a remembered level is never "checked each time"; battery says plugging in brings it back');
@@ -948,7 +948,7 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
     '★ CN-21: "Show this answer on the map" is on the EARLIER answer while the map is open, and the shown one is pressed ("This answer is on the map ✓")');
   ok(/class="answer-sources is-on-map"/.test(thread.innerHTML), 'the answer on the map is marked in the thread');
   const band0 = w.doc.querySelector('.chp-map-headhost').innerHTML;
-  ok(/id="chat-map-history"/.test(band0) && /role="combobox"/.test(band0) && /aria-label="Answers in this chat"/.test(band0), '★ CN-21: the band lists the answers of this chat (the kit\'s listbox: keyboard, screen reader)');
+  ok(/id="chat-map-history"/.test(band0) && /role="combobox"/.test(band0) && /aria-label="Answers in this conversation"/.test(band0), '★ CN-21: the band lists the answers of this conversation (the kit\'s listbox: keyboard, screen reader)');
   w.stage.calls.length = 0;
   shows[0].click(); await flush();
   const begin = w.stage.calls.find((c) => c[0] === 'beginAnswer');
@@ -989,7 +989,7 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
   // CN-20: a long Sources list folds after its first rows; every quoted page stays in it
   const many = Array.from({ length: 30 }, (_, i) => ({ n: i + 1, path: 'entities/p' + (i + 1) + '.md', title: 'Page ' + (i + 1), type: 'entity' }));
   const W3 = await import(url('src/public/next/shared/constellation/model.js'));
-  const h = A.sourcesHtml(many, [], { detail: false, map: { head: 'Sources · 30 quoted', foldAfter: W3.SOURCES_FIRST, words: MM.SOURCES_WORDS } });
+  const h = A.sourcesHtml(many, [], { detail: false, map: { head: 'Cited pages · 30 quoted', foldAfter: W3.SOURCES_FIRST, words: MM.SOURCES_WORDS } });
   const doc3 = makeDocument('<div id="x">' + h + '</div>');
   const rowsAll = doc3.querySelectorAll('[data-src-row]').map((b) => Number(b.getAttribute('data-src-row')));
   ok(rowsAll.length === 30 && rowsAll.every((n, k) => n === k + 1), '★ CN-20: all 30 quoted pages are in Sources, in order (never hidden from the list)', rowsAll.length);
@@ -1020,7 +1020,7 @@ section('§11 GO BACK (CN-21) and MANY PAGES (CN-20)');
     ok(!fold().hasAttribute('open'), 'CONTROL: closed by the person, it is drawn closed');
     wf.ctl.destroy();
   }
-  ok(W3.legend({ view: 'answer', quoted: 1, limited: { shown: 12, total: 46 } }).some((e) => /12 of 46 labelled · all in Sources/.test(e.text)), '★ CN-20: the legend says when titles are limited');
+  ok(W3.legend({ view: 'answer', quoted: 1, limited: { shown: 12, total: 46 } }).some((e) => /12 of 46 labelled · all in Cited pages/.test(e.text)), '★ CN-20: the legend says when titles are limited');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
@@ -1052,7 +1052,7 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
   ok(ta.value === 'How does this part relate to my question?', '★ CN-24.7: the instruction is pre-filled (the chat has a question)', ta.value);
   ok(sendBtn() && sendBtn().hasAttribute('disabled') && /Checking what fits…/.test(words(sendBtn().outerHTML)), '★ §3.8: while the plan is pending the ONE button is disabled with "Checking what fits…"');
   ok(w.state.mapPinned() && w.state.mapPinned().blocked === true, '★ and the send is held (Cmd+Enter cannot send an unpriced ask)');
-  ok(/Reads only the pages you selected · may refer to earlier answers in this chat/.test(words(w.doc.getElementById('chat-sel-line').outerHTML)), '★ CN-24.11: the composer\'s line under a selection');
+  ok(/Reads only the pages you selected · may refer to earlier answers in this conversation/.test(words(w.doc.getElementById('chat-sel-line').outerHTML)), '★ CN-24.11: the composer\'s line under a selection');
   await settle();
   ok(planAsks.length === 1 && JSON.stringify(planAsks[0].pinned.pages) === JSON.stringify(['entities/eniac.md', 'concepts/punched-card.md', 'entities/ada-lovelace.md']) && planAsks[0].pinned.origin === 'map-lasso',
     '★ §3.1: the plan asks for this domain\'s pages only (other domains stripped), with the selection\'s origin', JSON.stringify(planAsks[0] && planAsks[0].pinned));
@@ -1115,8 +1115,8 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     const H = P.mapHeadHtml(base);
     const btn = (html, id) => { const m = new RegExp('<button[^>]*id="' + id + '"[^>]*>[\\s\\S]*?</button>').exec(html); return m ? m[0] : ''; };
     const c = btn(H, 'chat-map-connect'); const k = btn(H, 'chat-map-clear');
-    ok(c && k && !/<svg/.test(c) && !/<svg/.test(k), '★ MAP-13: "Connect two notes" and "Clear the map" are TEXT buttons — no icon', { c: c.slice(0, 120), k: k.slice(0, 120) });
-    ok(/>\s*<span>Connect two notes<\/span>/.test(c) && /<span>Clear the map<\/span>/.test(k), 'MAP-13: the owner\'s words are kept');
+    ok(c && k && !/<svg/.test(c) && !/<svg/.test(k), '★ MAP-13: "Connect two pages" and "Clear the map" are TEXT buttons — no icon', { c: c.slice(0, 120), k: k.slice(0, 120) });
+    ok(/>\s*<span>Connect two pages<\/span>/.test(c) && /<span>Clear the map<\/span>/.test(k), 'MAP-13: the owner\'s words are kept');
     ok(new RegExp('title="' + MM.MAP_WORDS.connectTip + '"').test(c) && new RegExp('aria-description="' + MM.MAP_WORDS.connectTip + '"').test(c)
       && new RegExp('title="' + MM.MAP_WORDS.clearTip + '"').test(k) && new RegExp('aria-description="' + MM.MAP_WORDS.clearTip + '"').test(k),
       '★ MAP-13: each carries its tooltip as title (the pointer) AND aria-description (the keyboard, a title does not show on focus)');
@@ -1196,7 +1196,7 @@ const NS = { slug: 'night-sky', displayName: 'Night Sky', identitySlot: 4 };
     ok(/from the earlier answer, not in your selection/.test(rowOf(c.thread, 'Analytical Engine')), '★ T19 ' + name + ': the row of a page an EARLIER answer quoted says "from the earlier answer, not in your selection"', rowOf(c.thread, 'Analytical Engine'));
     ok(/not in your selection/.test(rowOf(c.thread, 'Ada Lovelace')) && !/earlier/.test(rowOf(c.thread, 'Ada Lovelace')), '★ T19 ' + name + ': a quoted page outside the selection otherwise says "not in your selection"');
     ok(!/selection/.test(rowOf(c.thread, 'ENIAC')), name + ': a page in the selection says nothing of the kind');
-    ok(/Sources · 4 quoted \(1 from the earlier answer, 1 outside your selection\) · 2 selected, all 2 read in full/.test(words(c.thread)), '★ CN-24.10 ' + name + ': Sources\' head "Sources · 4 quoted (1 from the earlier answer, 1 outside your selection) · 2 selected, all 2 read in full"', words(c.thread).slice(0, 300));
+    ok(/Cited pages · 4 quoted \(1 from the earlier answer, 1 outside your selection\) · 2 selected, all 2 read in full/.test(words(c.thread)), '★ CN-24.10 ' + name + ': Sources\' head "Cited pages · 4 quoted (1 from the earlier answer, 1 outside your selection) · 2 selected, all 2 read in full"', words(c.thread).slice(0, 300));
     ok(/2 pages from the map/.test(words(c.thread)), name + ': the question wears its chip in the thread');
   }
   ok(/2 selected · all 2 read in full · 4 quoted/.test(words(simple.map)), '★ s3: the map\'s head "2 selected · all 2 read in full · 4 quoted"', words(simple.map));
@@ -1364,7 +1364,7 @@ function mountSave(w) {
   ok(w.opened.some((x) => x.keep === 'research-page') && !menu(), '★ §4: a press saves through the EXISTING compile (keepCompile → runCompile) with that shape — no confirm dialog (owner Q1)');
   // k2: the compile's done → the research page's outcome card (Save ▾ told the
   // map which shape it saved: state.mapBeginKeep)
-  const researchPage = { path: 'summaries/research-early-machines.md', title: 'Research — Early machines', linksTo: ['entities/eniac.md', 'concepts/punched-card.md'], notLinked: [{ path: 'entities/analytical-engine.md', reason: 'not-linked' }] };
+  const researchPage = { path: 'summaries/research-early-machines.md', title: 'Research — Early computers', linksTo: ['entities/eniac.md', 'concepts/punched-card.md'], notLinked: [{ path: 'entities/analytical-engine.md', reason: 'not-linked' }] };
   const done = { type: 'done', title: 'x', changes: [{ canonPath: researchPage.path, status: 'created' }], spent: { usd: 0.004 }, research: researchPage };
   const cardHtml = w.state.mapCompileDone(done);
   ok(/Saved to Early Computing in Your brain · 1 page · cost \$0\.004/.test(words(cardHtml)), '★ k2: "Saved to Early Computing in Your brain · 1 page · cost $0.004"', words(cardHtml));
@@ -1397,7 +1397,7 @@ function mountSave(w) {
   const nv = put.body.views[1];
   ok(JSON.stringify(nv.selection) === JSON.stringify([D + ':entities/eniac.md', D + ':concepts/punched-card.md']) && !!(nv.layers && nv.layers.on) && nv.layers.on.links === 'all' && Number.isInteger(nv.answerIndex) && nv.camera.key === 'k1' && /^[0-9a-f-]{36}$/.test(nv.id),
     '★ T17: the view keeps the selection, the layers, the answer and the camera with its layout key', JSON.stringify(nv));
-  ok(/View saved with this chat/.test(words(menu().outerHTML)), 'the outcome is said in the menu');
+  ok(/View saved with this conversation/.test(words(menu().outerHTML)), 'the outcome is said in the menu');
   w.stage.opts.onSelectionChange({ refs: [], origin: null });
   w.stage.calls.length = 0;
   menu().querySelector('[data-keep-restore="' + nv.id + '"]').click(); await settle();
@@ -1430,7 +1430,7 @@ function mountSave(w) {
   await askOnce(wm);
   const smm = mountSave(wm);
   smm.toggle(true); await settle();
-  ok(wm.doc.querySelector('#chat-keep-view').hasAttribute('disabled') && /read-only domain: views cannot be saved here/.test(words(wm.doc.getElementById('chat-save-menu').outerHTML)), '★ a mirror chat: Save this view is not offered, and the reason is said');
+  ok(wm.doc.querySelector('#chat-keep-view').hasAttribute('disabled') && /read-only domain: views cannot be saved here/.test(words(wm.doc.getElementById('chat-save-menu').outerHTML)), '★ a read-only copy chat: Save this view is not offered, and the reason is said');
   wm.ctl.destroy();
 }
 

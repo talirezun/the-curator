@@ -157,7 +157,12 @@ export function harnessRow(t, data, o = {}) {
   const { steps } = toolGuideSteps(t, data);
   const connected = !!(steps[0] && steps[0].state === 'done');
   // ONE mapping for the card, the row, Pro's table and the reader (audit M1).
-  const kind = agentKindOf(m.status, connected);
+  // v4.15.0 (v4.14.2 re-audit LOW 2): a harness whose only step left is the folder
+  // of a project not in use here is not a need — the row asks the same function
+  // the pick, the grid and the state line ask (folderOnlyOnIdleProject).
+  const rawKind = agentKindOf(m.status, connected);
+  const idleFolder = rawKind === 'needs-you' && folderOnlyOnIdleProject(t, data);
+  const kind = idleFolder ? 'off' : rawKind;
   const fixLines = Number.isInteger(m.fixLines) ? m.fixLines : 0;
   const lines = (m.lines || []).slice(fixLines).map(plainText).filter(Boolean);
   // REVIEW item 1 (v4.3.0 fix round): a row whose to-fix lines are said IN
@@ -200,6 +205,7 @@ export function harnessRow(t, data, o = {}) {
     id: t.id,
     label: labelOf(t),
     kind,
+    idleFolder,
     status: m.status,
     word: m.word,
     meta,
@@ -507,7 +513,7 @@ export function statusSentence(o) {
       parts.push('No agent harness on this ' + word + ' can continue from it yet.');
     }
   }
-  if (opts.readonly) parts.push('This is a read-only Shared Brain mirror.');
+  if (opts.readonly) parts.push('This is a read-only copy of a Shared Brain.');
   return parts.join(' ');
 }
 
@@ -548,8 +554,8 @@ export function nowNotices(f) {
   const o = f || {};
   const out = [];
   if (o.readonly) {
-    out.push({ tone: 'info', title: 'This is a read-only Shared Brain mirror.',
-      line: 'What you read here can have been written by someone else on your cohort.' });
+    out.push({ tone: 'info', title: 'This is a read-only copy of a Shared Brain.',
+      line: 'What you read here can have been written by someone else on your group.' });
   }
   if (o.staleWrite) {
     out.push({ tone: 'attention', title: 'An agent saved here since you opened this page.',
@@ -802,7 +808,7 @@ export function connectionNotice(capture) {
   return {
     tone: 'attention',
     title: 'An agent saved here, but no connection was logged.',
-    line: 'The save came through a bridge that logs nothing here. Restart the app that launched it (usually the Claude app), then the count starts again.',
+    line: 'The save came through an MCP server that logs nothing here. Restart the app that launched it (usually the Claude app), then the count starts again.',
   };
 }
 
@@ -941,8 +947,8 @@ export function projectTiles(f) {
       sub: ag ? (ag.needYou ? fmtCount(ag.needYou) + (ag.needYou === 1 ? ' needs you' : ' need you') : 'none need you') : undefined },
     { label: 'Saves', value: x.saves7 === 'not-logged' ? 'not logged' : x.saves7 === 'unreadable' ? 'could not be read' : Number.isInteger(x.saves7) ? fmtCount(x.saves7) : '…', sub: 'last 7 days' },
     docs.manifestError
-      ? { label: 'Documents', value: docs.manifestNewer ? 'newer version' : 'manifest unreadable', sub: docs.manifestNewer ? 'update The Curator' : undefined }
-      : { label: 'Documents', value: fmtCount(docs.count || 0), sub: fmtCount(docs.readFirst || 0) + ' always read' },
+      ? { label: 'Foundations', value: docs.manifestNewer ? 'newer version' : 'manifest unreadable', sub: docs.manifestNewer ? 'update The Curator' : undefined }
+      : { label: 'Foundations', value: fmtCount(docs.count || 0), sub: fmtCount(docs.readFirst || 0) + ' always read' },
     { label: 'Knowledge', value: Number.isInteger(kn.pages) ? fmtPages(kn.pages) : '…', sub: nd === 1 ? '1 domain' : fmtCount(nd) + ' domains' },
     { label: 'What they read', value: x.kit && Number.isFinite(x.kit.tokens) ? fmtTokens(x.kit.tokens) + ' tokens' : '…',
       sub: x.kit && isStr(x.kit.share) ? x.kit.share : undefined },
@@ -997,10 +1003,10 @@ export function wrongPlaceMessage(o = {}) {
   const label = isStr(o.label) ? o.label : 'the agent harness';
   const file = isStr(o.file) ? o.file : '';
   const steps = [
-    'Your last save for this project went under ' + (isStr(o.scope) ? '“' + o.scope + '”' : 'another name') + ', not under your own name. From now on, call save_working_state with scope "' + id + '" and harness "' + id + '" — never another tool\'s name, and never "main".',
+    'Your last save for this project went under ' + (isStr(o.scope) ? '“' + o.scope + '”' : 'another name') + ', not under your own name. From now on, call save_working_state with scope "' + id + '" and harness "' + id + '" — never another agent harness\'s name, and never "main".',
   ];
   if (file && !o.current) {
-    steps.push('Update The Curator instructions in ' + file + ': replace the old Curator part (the paragraphs that begin “' + BLOCK_LEAD_WORDS + '”) with the instructions below, keep every line outside it exactly as it is, keep the block at the very top, then commit ' + file + ' with the message “Update The Curator instructions” and push it.');
+    steps.push('Update The Curator instructions in ' + file + ': replace the old Curator section (the paragraphs that begin “' + BLOCK_LEAD_WORDS + '”) with the instructions below, keep every line outside it exactly as it is, keep the block at the very top, then commit ' + file + ' with the message “Update The Curator instructions” and push it.');
   }
   steps.push('Save once now under "' + id + '", so The Curator can see it worked.');
   return 'Please fix where you save your Curator handoffs for this project (you are ' + label + ').\n\n'
@@ -1520,7 +1526,7 @@ export function relayModel(relay, o = {}) {
 
 /** A harness's kind → the word its marker says on this page. */
 export function kindWord(kind, connected) {
-  if (kind === 'ready') return 'Resumes';
+  if (kind === 'ready') return 'Can continue';
   if (kind === 'needs-you') return 'Needs you';
   if (kind === 'off') return connected ? 'Not set up' : 'Not connected';
   if (kind === 'working') return 'Checking…';
@@ -1615,7 +1621,7 @@ export function gridModel(data, o = {}) {
     });
   }
   return {
-    label: 'Ready to resume · agent harness × computer',
+    label: 'Can continue · agent harness × computer',
     computers,
     harnesses: tools.map((t) => ({ id: t.id, name: labelOf(t) })),
     cells,
@@ -1924,11 +1930,21 @@ export function connectStateLine(data, o = {}) {
   const need = st.filter((x) => x.kind === 'needs-you').length;
   const ready = st.filter((x) => x.kind === 'ready').length;
   if (!st.length) return { marker: { kind: 'off', word: 'Not yet' }, line: 'No agent harness on this project yet' };
-  const res = ready ? ready + (ready === 1 ? ' resumes' : ' resume') : '';
+  const res = ready ? ready + ' can continue' : '';
   if (need) return { marker: { kind: 'needs-you', word: 'Needs you' }, line: [need + (need === 1 ? ' needs a step' : ' need a step'), res].filter(Boolean).join(' · ') };
   // v4.11.2 (gate F5): the line says it ("2 resume"); the word is for a screen reader.
-  if (ready) return { marker: { kind: 'ready', word: 'Resumes', solo: true }, line: res };
-  return { marker: { kind: 'off', word: 'Not yet' }, line: 'None set up on this ' + (o.machineWord || 'computer') + ' yet' };
+  if (ready) return { marker: { kind: 'ready', word: 'Can continue', solo: true }, line: res };
+  // v4.15.0 (v4.14.2 re-audit LOW 1): a harness that is connected here but waits only
+  // for the folder of a project not in use here IS set up — "None set up" would be untrue.
+  const idle = st.filter((x) => x.kind === 'off' && x.word === 'Folder not set').length;
+  const word = o.machineWord || 'computer';
+  if (idle) {
+    const rest = st.length - idle;
+    const parts = [idle === 1 ? '1 is connected, waiting for the project’s folder' : idle + ' are connected, waiting for the project’s folder'];
+    if (rest) parts.push(rest + ' not set up on this ' + word + ' yet');
+    return { marker: { kind: 'off', word: 'Not yet' }, line: parts.join(' · ') };
+  }
+  return { marker: { kind: 'off', word: 'Not yet' }, line: 'None set up on this ' + word + ' yet' };
 }
 
 /** A needs-you item's detail without the sentences that only repeat its reason. */
@@ -2049,7 +2065,8 @@ const STEP_REASON = Object.freeze({ mcp: 'Not connected', skills: 'No skills', b
  */
 export function harnessState(t, data, o = {}) {
   const h = harnessRow(t, data, o);
-  if (h.kind === 'ready') return { kind: 'ready', word: 'Resumes' };
+  if (h.kind === 'ready') return { kind: 'ready', word: 'Can continue' };
+  if (h.idleFolder) return { kind: 'off', word: 'Folder not set' };
   if (h.kind === 'off') {
     // v4.11.1 (owner bug, 2026-12-03): named only in the Claude app's file —
     // the Claude app's connection, never this harness's (setup-check appOnly).
@@ -2058,7 +2075,6 @@ export function harnessState(t, data, o = {}) {
     return { kind: 'off', word: h.connected ? 'Not set up' : 'Not connected here' };
   }
   if (h.kind !== 'needs-you') return { kind: h.kind, word: undefined };
-  if (folderOnlyOnIdleProject(t, data)) return { kind: 'off', word: 'Folder not set' };
   const { steps } = toolGuideSteps(t, data);
   const nx = nextGuideStep(steps);
   const mine = itemsHere(t, data);
@@ -2177,7 +2193,7 @@ export function stepsRow(t, data, o = {}) {
     // in the cell — the marker says "can’t check here", the ⓘ the sentence.
     curator: by.skills && by.skills.state === 'cant'
       ? cellOf(by.skills, itemOf('skills'), {}, { tip: { id: 'prj-st-why-' + String(t.id).replace(/[^A-Za-z0-9_-]/g, '-'),
-        text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It still resumes: it saved from here.' : ''].filter(Boolean).join(' ') } })
+        text: [sentenceCase(by.skills.why || 'not readable from here'), st.kind === 'ready' ? 'It can still continue: it saved from here.' : ''].filter(Boolean).join(' ') } })
       : cellOf(by.skills, itemOf('skills'), {}, {}, 'curator'),
     project: by.block && by.block.state === 'fix' && rec
       ? { kind: 'needs-you', text: fw.kind === 'needs-you' ? fw.word : 'needs a fix', line: file }
@@ -2323,6 +2339,7 @@ export function harnessDrawerModel(t, data, o = {}) {
   const pro = !!o.pro;
   const card = agentChecklist(t, data, { machineWord: word, simple: !pro });
   const st = harnessState(t, data, { machineWord: word });
+  const idleHere = folderOnlyOnIdleProject(t, data);
   const sr = stepsRow(t, data, { machineWord: word });
   const by = Object.fromEntries(card.items.map((it) => [it.key, it]));
   const file = effectiveFile(t) || 'AGENTS.md';
@@ -2332,7 +2349,9 @@ export function harnessDrawerModel(t, data, o = {}) {
     // instructions cannot be checked until it is).
     const a = (it.state === 'wait' || it.noFolder) ? { label: 'Set the folder…', attrs: { 'data-setup-act': 'choose-repo' } }
       : it.action || (Array.isArray(it.actions) && it.actions[0]) || null;
-    const kind = lineKind(it);
+    // v4.15.0 (re-audit LOW 2): the drawer's lines follow the harness's own state —
+    // the folder of an idle project is not a need, so its line is not "Needs you".
+    const kind = idleHere && lineKind(it) === 'needs-you' ? 'off' : lineKind(it);
     return { kind, unseen: it.state === 'cant' && !it.noFolder, title, sub: pro ? sub : plainSteps(sub),
       action: kind === 'ready' || !a ? undefined : { label: a.attrs && a.attrs['data-setup-act'] === 'copy-block' ? 'Copy the instructions' : a.label, attrs: a.attrs }, ...extra };
   };
@@ -2360,7 +2379,7 @@ export function harnessDrawerModel(t, data, o = {}) {
   ];
   // V-1 (a): the step you are on is `now` (a ring), never ◆; ONE at most —
   // the first step to fix, else the next one.
-  const nowIx = (() => { const f = card.items.findIndex((it) => it.state === 'fix'); return f !== -1 ? f : card.items.findIndex((it) => it.next); })();
+  const nowIx = idleHere ? -1 : (() => { const f = card.items.findIndex((it) => it.state === 'fix'); return f !== -1 ? f : card.items.findIndex((it) => it.next); })();
   const rail = card.items.map((it, i) => ({ label: it.title, state: it.state === 'done' ? 'done' : i === nowIx ? 'now' : 'todo' }));
   const others = otherComputersOf(t, data).map((c) => ({ name: c.name,
     line: (c.own ? 'saved ' : 'its last save went under “' + c.scope + '”, ') + fmtAge(c.at) + (c.own ? ' — that proves it was connected and knew this project there.' : ' — connected there; it does not know this project’s name yet.')
@@ -2423,7 +2442,7 @@ export const BLOCK_LEAD_WORDS = 'This repository\'s working state lives in The C
 export function updateInstructionsMessage(file, instructions) {
   const f = isStr(file) ? file : 'the instruction file';
   return 'Please update The Curator instructions in ' + f + ' in this project.\n\n'
-    + '1. In ' + f + ', find the old Curator part: the paragraphs that begin “' + BLOCK_LEAD_WORDS + '” and mention get_project_context and save_working_state. Replace ALL of that part with the instructions below, including any old tool names or an old scope such as scope "main" inside it.\n'
+    + '1. In ' + f + ', find the old Curator section: the paragraphs that begin “' + BLOCK_LEAD_WORDS + '” and mention get_project_context and save_working_state. Replace ALL of that part with the instructions below, including any old tool names or an old scope such as scope "main" inside it.\n'
     + '2. Keep every line OUTSIDE that part exactly as it is — those lines are mine.\n'
     + '3. Keep The Curator instructions at the very top of ' + f + '.\n'
     + '4. Save the change to the project: commit ' + f + ' with the message “Update The Curator instructions” and push it.\n\n'
@@ -2497,7 +2516,7 @@ export function needShortLine(f, fallback) {
   const file = f && isStr(f.file) ? f.file : 'the instruction file';
   const age = f && isStr(f.at) ? String(fmtAge(f.at) || '') : '';
   switch (k) {
-    case 'block-outdated': return 'in ' + file + ' · replace the old Curator part, keep your own lines';
+    case 'block-outdated': return 'in ' + file + ' · replace the old Curator section, keep your own lines';
     case 'block-missing': return (f && f.absent ? file + ' is not in the folder yet' : 'in ' + file) + ' · add the instructions at the top';
     case 'block-wrong': return 'in ' + file + ' · it names another project; use this one’s instructions';
     case 'block-cap': return 'in ' + file + ' · move the instructions to the top';
@@ -2781,6 +2800,8 @@ export function rangeLabel(days) {
  * the app's ROW (the grid, Who can continue) — a different thing from a save.
  */
 export const CLAUDE_APP_PLACE = 'Claude app · Code tab';
+/** The place as a lane's sub-line says it (the lane is ~24 characters wide; the drawer says the full place). */
+export const CLAUDE_APP_PLACE_SHORT = 'Code tab';
 export function savePlace(s) { return s && s.rowId === 'claude-desktop' ? CLAUDE_APP_PLACE : ''; }
 export function saveWho(s) {
   if (!s) return 'An agent harness';
@@ -2830,7 +2851,7 @@ export function handoffsTimeline(resp, o = {}) {
     seen.set(id, lanes.length);
     // Pro names the harness under the computer; a newer save waiting on GitHub is still said (H1).
     const cs = compSub(s);
-    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) + (savePlace(s) ? ' · ' + savePlace(s) : '') + (/waiting/.test(cs) ? ' · ' + cs : '') : cs });
+    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) + (savePlace(s) ? ' · ' + CLAUDE_APP_PLACE_SHORT : '') + (/waiting/.test(cs) ? ' · ' + cs : '') : cs });
   }
   // Bundles: one per lane × day × harness, newest first inside.
   const bundles = new Map();
@@ -2847,7 +2868,7 @@ export function handoffsTimeline(resp, o = {}) {
     const key = 'b' + (i++);
     const who = saveWho(top);
     byKey.set(key, { key, lane: laneOf(top), laneName: compName(top), day: dayLabel(top.ms), saves: group });
-    saves.push({ lane: laneOf(top), at: top.ms, harness: monogram(top.rowId === 'claude-desktop' ? 'claude-desktop' : top.harnessId, who), harnessName: who,
+    saves.push({ lane: laneOf(top), at: top.ms, harness: monogram(top.harnessId, who), harnessName: who,
       key, saveCount: group.length, caption: group.length > 1 ? fmtCount(group.length) + ' saves' : '', title: isStr(top.headline) ? top.headline : '' });
   }
   saves.sort((a, b) => a.at - b.at);

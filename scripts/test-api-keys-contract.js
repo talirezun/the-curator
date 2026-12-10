@@ -510,7 +510,7 @@ section('\u00a75. The whole real payload renders without throwing');
 section('§5b. The ingest recommendation and the model that answers (2026-11-07)');
 // ═════════════════════════════════════════════════════════════════════════════
 {
-  const REC_TAG = '<span class="build-cheapest-tag">Recommended for ingest</span>';
+  const REC_TAG = '<span class="build-cheapest-tag">Recommended for adding sources</span>';
   eq(WIRE.build.model, 'gemini-3.5-flash-lite', 'a Gemini-only install builds with Flash Lite 3.5');
   eq(WIRE.build.recommendedIngest, null, 'with no Anthropic key, nothing is recommended');
   okMissing(renderWith(wire()), REC_TAG, '...and the card shows no recommendation');

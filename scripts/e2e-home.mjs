@@ -169,7 +169,7 @@ try {
   // v4.13.0 (m1, N-6): RETIRED BY NAME "asked your notes … · a chat app" — the chat is the Claude app row's quiet sub-line.
   // Integration: when the Claude app's Code tab is not used here, P1 lists it under Set up later
   // carrying its chat line — on its row, or on that line, never a row of its own.
-  step('m1: the Claude app’s chat says "its chat: last searched your brain …", never "in use now"', /Claude app[^·]{0,40}its chat: last searched your brain /.test(h1.here) && !/Claude app\s*its chat[^·]*in use now/.test(h1.here), h1.here);
+  step('m1: the Claude app’s chat says "its Ask: last searched your brain …", never "in use now"', /Claude app[^·]{0,40}its Ask: last searched your brain /.test(h1.here) && !/Claude app\s*its chat[^·]*in use now/.test(h1.here), h1.here);
   step('h1: an agent harness that saved here just now is never "Set up later" (Antigravity, C-3)', !/Set up later here:[^]*Antigravity/.test(h1.here) && /Antigravity/.test(h1.here), h1.here);
   // v4.13.0 (N-5, words.js AS_OF_BACKUP): RETIRED BY NAME "as of its last backup, ‹age›" and "saved ‹project› ‹age›".
   step('m1: the other computer is "as of its backup ‹age›", shows only its save and the honesty ⓘ',

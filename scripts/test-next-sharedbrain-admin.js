@@ -213,7 +213,7 @@ function baseCard(over) {
 }
 function conn(over) {
   return Object.assign({
-    id: 'c1', label: 'Cohort', read_only: false, admin_token: null,
+    id: 'c1', label: 'Group', read_only: false, admin_token: null,
     shared_brain_slug: 'cohort', local_domains: ['work'],
   }, over || {});
 }
@@ -221,7 +221,7 @@ function conn(over) {
 function cleanResult(over) {
   return Object.assign({
     ok: true, partial: false, erasure_complete: true,
-    summary: 'Revocation complete: 4 contributions deleted, 2 pages removed, 7 rebuilt. Next: tell every contributor to Pull updates…',
+    summary: 'Revocation complete: 4 contributions deleted, 2 pages removed, 7 rebuilt. Next: tell every member to Get updates updates…',
     contributions_deleted: 4, contributions_failed: [],
     digest_failed: null, pages_deleted: 2, pages_failed: [],
     pages_rebuilt: 7, pages_rebuild_failed: 0,
@@ -243,7 +243,7 @@ section('1. Rule 4 — who may see the admin surface (adminAffordances)');
   const a = adminAffordances(conn({ read_only: true, admin_token: 'sbat_abcd1234…' }), baseCard());
   ok(a.show === false, 'read-only connection: the whole admin surface is hidden');
   ok(a.showRevoke === false && a.showRotate === false,
-    'read-only connection: neither revoke nor rotate is offered, even WITH an admin token stored');
+    'read-only connection: neither revoke nor rotate is offered, even WITH an admin code stored');
 }
 {
   const a = adminAffordances(conn({ read_only: true }), baseCard({ adminTokenProvisioned: true }));
@@ -262,11 +262,11 @@ section('1. Rule 4 — who may see the admin surface (adminAffordances)');
   // path. The route now requires the CURRENT token, so the old button could
   // only ever 403 — offering it was both a hazard and a lie.
   const a = adminAffordances(conn({ has_admin_token: false }), baseCard());
-  ok(a.show === true, 'no admin token: the surface still shows (the invite block lives there)');
+  ok(a.show === true, 'no admin code: the surface still shows (the invite block lives there)');
   ok(a.showRotate === false,
     'NO ADMIN TOKEN: ROTATE IS HIDDEN — there is nothing to rotate, and the button that used to be here was F-01');
-  ok(a.showRevoke === false, 'no admin token: REVOKE is hidden');
-  ok(a.rotateLabel === 'Rotate admin token',
+  ok(a.showRevoke === false, 'no admin code: REVOKE is hidden');
+  ok(a.rotateLabel === 'Rotate admin code',
     'the label no longer claims to GENERATE anything — provisioning is the wizard\'s job, not this button\'s');
 }
 {
@@ -277,7 +277,7 @@ section('1. Rule 4 — who may see the admin surface (adminAffordances)');
   const a = adminAffordances(conn({ has_admin_token: true, admin_token: 'sbat_abc…' }), baseCard());
   ok(a.showRotate === true, 'has_admin_token true: rotate IS offered (the gate goes both ways)');
   ok(a.showRevoke === true, 'has_admin_token true: revoke is offered');
-  ok(a.rotateLabel === 'Rotate admin token', 'admin token present: the button says Rotate');
+  ok(a.rotateLabel === 'Rotate admin code', 'admin code present: the button says Rotate');
 }
 {
   // ANTI-VACUITY on the field itself: an explicit false must beat a
@@ -338,7 +338,7 @@ ok(revokeExpectedTyped({ fellow_id: FELLOW }) === null, 'a member with no short_
   const G = (o) => revokeGateState(Object.assign({ member: MEMBER, typed: 'REVOKE-' + SHORT, tokenPresent: true, busy: false }, o));
   ok(G({}).unlocked === true, 'all three conditions met → unlocked');
   ok(G({ member: null }).unlocked === false, 'no member selected → locked');
-  ok(G({ tokenPresent: false }).unlocked === false, 'no admin token typed → locked');
+  ok(G({ tokenPresent: false }).unlocked === false, 'no admin code typed → locked');
   ok(G({ typed: '' }).unlocked === false, 'empty confirmation → locked');
   ok(G({ typed: 'REVOKE-' + SHORT.toUpperCase() }).unlocked === false, 'confirmation is case-sensitive');
   ok(G({ typed: 'REVOKE-' + SHORT.slice(0, 7) }).unlocked === false, 'a near-miss confirmation → locked');
@@ -561,7 +561,7 @@ section('5. Field → pixels: every structured field reaches the MARKUP');
 }
 {
   const html = outcomeHtmlFor(cleanResult({ ok: false, partial: true, audit_record: { rebuild_ok: false } }));
-  ok(/rebuild synthesis FAILED/.test(html), 'a failed rebuild (audit_record.rebuild_ok === false) is rendered');
+  ok(/The rebuild FAILED/.test(html), 'a failed rebuild (audit_record.rebuild_ok === false) is rendered');
 }
 {
   const html = outcomeHtmlFor(cleanResult({ ok: false, partial: true, marker_cleared: false, marker_active: true }));
@@ -731,14 +731,14 @@ section('8. Rendered markup — hiding, no-prefill, shown-once');
   // against; it is wrong now, because that button had no proof of possession
   // behind it (F-01). It reverses, and records why, rather than being deleted.
   const html = renderAdmin(conn({ has_admin_token: false }), baseCard(), false, false);
-  ok(!html.includes('data-sb-action="revoke-open"'), 'no admin token: the revoke control is absent from the markup');
+  ok(!html.includes('data-sb-action="revoke-open"'), 'no admin code: the revoke control is absent from the markup');
   ok(!html.includes('data-sb-action="rotate-open"'),
     'NO ADMIN TOKEN: THE ROTATE BUTTON IS ABSENT FROM THE MARKUP — it could only 403, and offering it was F-01');
   // v4.1.2 (integration): "re-run the brain-setup wizard" was not a real way
   // (connectionClash refuses a second connection to the same brain), so the
   // markup now says the true thing and names GitHub's own gate.
   ok(!/re-run the brain-setup wizard/.test(html) && /can’t add one to an existing connection/.test(html) && /Settings › Collaborators/.test(html),
-    'no admin token: the markup says no admin token can be added to an existing connection, and names GitHub\'s collaborator settings — never a refused path');
+    'no admin code: the markup says no admin code can be added to an existing connection, and names GitHub\'s collaborator settings — never a refused path');
   ok(!/Generate one above first/.test(html),
     'the old copy promising a Generate button above is gone — a card must not point at a control it does not render');
 }
@@ -746,7 +746,7 @@ section('8. Rendered markup — hiding, no-prefill, shown-once');
   const html = renderAdmin(conn({ has_admin_token: true }), baseCard(), false, false);
   ok(html.includes('data-sb-action="rotate-open"'),
     'has_admin_token true: the rotate control IS rendered (the render gate goes both ways)');
-  ok(!/Generate admin token/.test(html), 'and it never offers to GENERATE one');
+  ok(!/Generate admin code/.test(html), 'and it never offers to GENERATE one');
 }
 {
   // The proof-of-possession field only exists once the admin has opened the
@@ -764,7 +764,7 @@ section('8. Rendered markup — hiding, no-prefill, shown-once');
 }
 {
   const html = renderAdmin(conn({ admin_token: 'sbat_abcd1234…' }), baseCard(), false, false);
-  ok(html.includes('data-sb-action="revoke-open"'), 'admin token present: the revoke control appears');
+  ok(html.includes('data-sb-action="revoke-open"'), 'admin code present: the revoke control appears');
   ok(/irreversible/i.test(html), 'the revoke control is labelled irreversible');
 }
 {
@@ -786,12 +786,12 @@ section('8. Rendered markup — hiding, no-prefill, shown-once');
     'with the token typed and the phrase matched, the button is ENABLED (the gate can go both ways)');
   const html2 = renderRevokePanel(conn(), card, false, true);   // mirrorBusy
   ok(/disabled/.test(/data-sb-action="revoke-run"[^>]*>/.exec(html2)[0]),
-    'a cross-mount write on the mirror domain re-locks the button');
+    'a cross-mount write on the read-only copy re-locks the button');
 }
 {
   const card = baseCard({ revokeOpen: true, revokeMembers: { members: [], selfFellowId: null } });
   const html = renderRevokePanel(conn(), card, false, false);
-  ok(/nobody to revoke/.test(html), 'an empty cohort says so instead of rendering an unusable form');
+  ok(/nobody to revoke/.test(html), 'an empty group says so instead of rendering an unusable form');
 }
 {
   // SHOWN-ONCE SURVIVAL. The box is rendered FROM STATE, so re-rendering
@@ -819,9 +819,9 @@ section('9. The write gate key matches the backend\'s registerWrite');
 {
   const c = conn({ shared_brain_slug: 'cohort' });
   ok(JSON.stringify(domainsForAction(c, 'revoke')) === JSON.stringify(['shared-cohort']),
-    'domainsForAction(conn, "revoke") → the shared-<slug> mirror domain');
+    'domainsForAction(conn, "revoke") → the shared-<slug> read-only copy');
   ok(JSON.stringify(domainsForAction(c, 'revoke')) === JSON.stringify(domainsForAction(c, 'synthesize')),
-    'revoke shares the mirror key with synthesize, exactly as the routes do');
+    'revoke shares the read-only copy key with synthesize, exactly as the routes do');
   ok(routes.includes("registerWrite(`shared-${conn.shared_brain_slug}`, 'sharedbrain-revoke')"),
     'PINNED: the real revoke route registers `shared-<slug>` — the key the client uses');
 }
@@ -851,9 +851,9 @@ ok(/card\.shownAdminToken = data\.admin_token/.test(rotateSrc),
     'no credential (or anything else) is written to web storage anywhere else in this view');
 }
 ok(/body: JSON\.stringify\(\{ admin_token: adminToken, fellow_id: fellowId, confirmation \}\)/.test(runRevokeSrc),
-  'the admin token travels in the POST BODY — never a URL, never a query string');
+  'the admin code travels in the POST BODY — never a URL, never a query string');
 ok(!/admin_token=|adminToken.*encodeURIComponent/.test(runRevokeSrc),
-  'the admin token is never placed into a URL');
+  'the admin code is never placed into a URL');
 ok(/const adminToken = tokenEl \? tokenEl\.value\.trim\(\) : ''/.test(runRevokeSrc),
   'the token is re-read from the live input at submit time, not trusted from state');
 ok(/revokeTokenPresent: false/.test(sharedCode) && !/card\.revokeToken\s*=/.test(sharedCode),
@@ -1123,7 +1123,7 @@ function rotateHarness(opts) {
   ok(h.host.lastFieldId === 'sb-rotate-token-c1', 'the value is read from THIS connection\'s own rotate field');
   ok(h.card.shownAdminToken === 'sbat_brandnewbrandnew',
     'the NEW token is held in card state for the shown-once box (unchanged behaviour)');
-  ok(h.card.message === 'Admin token rotated. The previous token no longer works.', 'and the outcome says so');
+  ok(h.card.message === 'Admin code rotated. The previous code no longer works.', 'and the outcome says so');
   ok(h.card.error === false, 'a clean rotation is not an error');
   // F-09. The shown-once box is the one thing on this screen that cannot be
   // shown twice, and it can render inside a collapsed <details> below a card
@@ -1142,7 +1142,7 @@ function rotateHarness(opts) {
   const h = rotateHarness({ conn: { has_admin_token: false } });
   await h.run();
   ok(h.calls.length === 0,
-    'F-01: a connection with NO admin token issues NO rotate request — the mint-a-token path is closed at the client too');
+    'F-01: a connection with NO admin code issues NO rotate request — the mint-a-token path is closed at the client too');
 }
 {
   // Nothing typed: refused locally, in the same words the route's own
@@ -1150,14 +1150,14 @@ function rotateHarness(opts) {
   const h = rotateHarness({ fieldValue: '   ' });
   await h.run();
   ok(h.calls.length === 0, 'an empty token field sends nothing');
-  ok(h.card.message === 'Enter the current admin token to rotate it.',
+  ok(h.card.message === 'Enter the current admin code to rotate it.',
     'and says so in the plain sentence, not the route\'s long-form guidance');
   ok(h.card.error === true, 'it is surfaced as an error');
 }
 for (const [code, sentence] of [
-  ['no_admin_token', 'This connection has no admin token.'],
-  ['admin_token_required', 'Enter the current admin token to rotate it.'],
-  ['admin_token_mismatch', 'That is not the current admin token.'],
+  ['no_admin_token', 'This connection has no admin code.'],
+  ['admin_token_required', 'Enter the current admin code to rotate it.'],
+  ['admin_token_mismatch', 'That is not the current admin code.'],
 ]) {
   const h = rotateHarness({
     response: { status: 403, body: { error: 'a long paragraph of route guidance that must not be rendered', code } },
@@ -1187,7 +1187,7 @@ for (const [code, sentence] of [
   const mutated = new Function(affSrc.replace(needle, 'showRotate: true,') + '\nreturn adminAffordances;')();
   const a = mutated(conn({ has_admin_token: false }), baseCard());
   ok(a.showRotate === true,
-    'MUTATION PROOF: with the gate dropped, a connection holding no admin token is offered rotate again — ' +
+    'MUTATION PROOF: with the gate dropped, a connection holding no admin code is offered rotate again — ' +
     'exactly the F-01 shape, and the no-request assertion above is what reds on it');
 }
 

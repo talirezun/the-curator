@@ -152,7 +152,7 @@ section('§A Add: the typical run line (REVIEW-screen-v440 item 1; audit M3)');
   ing.setPro(false);
   const standalone = ing.renderIngestForm();
   ok(!/ing-typical-runline/.test(standalone) && !/ing-act-row/.test(standalone) && /class="ing-label" for/.test(standalone),
-    'standalone Ingest is unchanged: no typical line, no act row, the label shown');
+    'standalone Add a source is unchanged: no typical line, no act row, the label shown');
   ing.setHost({ domain: 'early-computing' });
   ing.setState({ ...ing.getState(), file: { name: 'a.md' }, singleRunLineHtml: '<p class="ai-run" id="ing-single-runline">x</p>' });
   ok(!/ing-typical-runline/.test(ing.renderIngestForm()) && /ing-single-runline/.test(ing.renderIngestForm()), 'a chosen file shows its own line instead');
@@ -279,7 +279,7 @@ function world(over) {
   const readonly = !!(over && over.readonly);
   return {
     loaded: true, loadError: null, activeSlug: slug,
-    domains: [{ slug, displayName: readonly ? 'Shared Cohort' : 'Early Computing', identitySlot: 1, pageCount: 5, lastIngestDate: '2026-11-20',
+    domains: [{ slug, displayName: readonly ? 'Shared Group' : 'Early Computing', identitySlot: 1, pageCount: 5, lastIngestDate: '2026-11-20',
       pageCounts: { entities: 1, concepts: 1, summaries: 1, other: (over && over.other) || 0 } }],
     readonlySet: new Set(readonly ? [slug] : []),
     healthSummary: { [slug]: { count: 2, stale: false } },
@@ -331,9 +331,9 @@ section('§B NEVER-HIDE over the REAL renderMain, tab by tab (audit M2)');
 // ═══════════════════════════════════════════════════════════════════════════
 const PROJECT_ROW = { project: 'exhibit-site', hasBrief: true, writtenAt: null };
 const FIXTURES = {
-  'a mirror (with a project)': {
+  'a read-only copy (with a project)': {
     w: { readonly: true, slug: 'shared-cohort', projects: [PROJECT_ROW] },
-    must: ['Edits here are not kept', 'This mirror is read-only. Its projects cannot be created, renamed or deleted here'],
+    must: ['Edits here are not kept', 'This read-only copy cannot be changed here. Its projects cannot be created, renamed or deleted'],
   },
   'a page banner (an outcome, Health’s included)': {
     w: { state: { banner: { tone: 'success', text: 'Repaired 3 links in 2 pages.' } } },
@@ -463,7 +463,7 @@ section('§D the "···" menu opens the detail panels (B-3; audit M3)');
   const st3 = sb.getState();
   const vals3 = sb.domainMenuCfg(st3.domains[0], true, sb.domainPageItems(st3.domains[0], true)).options.map((o) => o.value);
   ok(!vals3.includes('project-new') && !vals3.includes('join-shared') && vals3.includes('rename') && vals3.includes('delete') && vals3.includes('projects'),
-    'a mirror: no New project, no Join; Rename, Projects… and Delete stay');
+    'a read-only copy: no New project, no Join; Rename, Projects… and Delete stay');
   sb.setState(world()); sb.reset();
   sb.onDomainMenu('project-new', sb.getState().domains[0]);
   ok(sb.calls.projectLc.includes('create') && sb.getState().detail && sb.getState().detail.id === 'projects',
@@ -710,7 +710,7 @@ for (const pro of [false, true]) {
   const status = (/<p class="kit-op-status">([\s\S]*?)<\/p>/.exec(html) || [])[1] || '';
   const sentence = words(status);
   ok(/a read-only copy of a Shared Brain/.test(sentence) && /3 choices wait/.test(sentence) && /kit-mk-needs-you/.test(status),
-    (pro ? 'Pro' : 'Simple') + ': a mirror\'s state line says it is a read-only copy, and its marker says 3 choices wait (re-audit item 5)', sentence);
+    (pro ? 'Pro' : 'Simple') + ': a read-only copy\'s state line says it is a read-only copy, and its marker says 3 choices wait (re-audit item 5)', sentence);
   const healthTab = (/<button[^>]*data-kit-tab="health"[^>]*>[\s\S]*?<\/button>/.exec(html) || [''])[0];
   ok(/kit-count-need[\s\S]*>3</.test(healthTab), (pro ? 'Pro' : 'Simple') + ': …and its Health tab carries ◆ 3', healthTab.slice(0, 300));
 }
@@ -811,7 +811,7 @@ section('§I Add: Clear all and the live Pro switch (re-audit item 2)');
     return { startIngest, subs, renders };
   `)();
   s.startIngest(7, null);
-  ok(s.subs.length === 0, 'the full-page Ingest view does not subscribe to the Pro switch');
+  ok(s.subs.length === 0, 'the full-page Add a source view does not subscribe to the Pro switch');
   s.startIngest(8, { domain: 'early-computing' });
   ok(s.subs.length === 1, 'the hosted Add tab subscribes to the Pro switch');
   const n0 = s.renders.length;
