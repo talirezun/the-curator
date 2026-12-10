@@ -510,9 +510,9 @@ const CONNECT_TOKEN_REJECTED_MESSAGE =
 // app.js holds this sentence for its toast; test-sync-token-and-errors.js
 // proves the two are the same text.
 const TOKEN_REJECTED_ELSEWHERE_MESSAGE =
-  'GitHub rejected the token saved for Backup. It has most likely expired or been deleted. ' +
-  'Nothing was lost: your changes are still on this computer. Create a new token on GitHub, ' +
-  'then open Backup and use Replace token.';
+  'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
+  'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub, ' +
+  'then open Backup and use Replace GitHub token.';
 
 const DISCONNECT_FAILED_MESSAGE =
   'The Curator couldn\u2019t disconnect this repository. Your wiki files are untouched. Try again; ' +
@@ -695,9 +695,9 @@ function classifySyncError(err) {
       msg.includes('terminal prompts disabled') || msg.includes('authentication failed') ||
       msg.includes('invalid username or token') || authStatus(msg) === 401) {
     return {
-      error: 'GitHub rejected the token saved for Backup. It has most likely expired or been deleted. ' +
-             'Nothing was lost: your changes are still on this computer. Create a new token on GitHub ' +
-             'and use Replace token on this page.',
+      error: 'GitHub did not accept the GitHub token saved for Backup. It has most likely expired or been deleted. ' +
+             'Nothing was lost: your changes are still on this computer. Create a new GitHub token on GitHub ' +
+             'and use Replace GitHub token on this page.',
       code: 'sync-token-rejected',
     };
   }
@@ -705,7 +705,7 @@ function classifySyncError(err) {
   // advice is the useful part, so the sentence is the one this branch always had.
   if (authStatus(msg) === 403 || msg.includes('permission to ') && msg.includes(' denied to ')) {
     return {
-      error: 'GitHub rejected the token. For a fine-grained token, make sure it has ' +
+      error: 'GitHub did not accept the GitHub token. For a fine-grained token, make sure it has ' +
              '"Contents: Read and write" on the repo; for a classic token, make sure ' +
              'it has the "repo" scope. Also check the token hasn\'t expired.',
       code: 'sync-token-no-access',

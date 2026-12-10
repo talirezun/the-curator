@@ -2161,7 +2161,7 @@ try {
       'a losing ref compare-and-swap maps to a written sentence');
     assertTrue(!/\/Users\//.test(mappedRace) && !/--git-dir/.test(mappedRace),
       'and that sentence leaks no absolute path and no git command line');
-    assertTrue(!mappedRace.includes('GitHub rejected the token'),
+    assertTrue(!mappedRace.includes('GitHub did not accept the GitHub token'),
       'and the 40-char SHAs in it do not shadow into the auth branch');
     // The polled endpoint is the one that must never carry raw git text.
     assertTrue(!/\/Users\//.test(String(remoteErrorMessage(new Error(refRace)))),
@@ -2424,7 +2424,7 @@ console.log('\n16. friendlyError: conflict messages must never be misread as aut
     'could not read Username for https://github.com',
   ]) {
     const out = String(friendlyError(new Error(m)) || '');
-    if (out.includes('GitHub rejected the token')) ok(`genuine auth error still maps: "${m.slice(0, 34)}…"`);
+    if (out.includes('GitHub did not accept the GitHub token')) ok(`genuine auth error still maps: "${m.slice(0, 34)}…"`);
     else fail(`genuine auth error still maps: "${m.slice(0, 34)}…"`, `got: ${out.slice(0, 90)}`);
   }
 }

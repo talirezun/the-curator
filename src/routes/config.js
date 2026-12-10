@@ -1090,7 +1090,7 @@ export async function pickFolderHandler(_req, res, deps = null) {
     }
     let picked;
     try {
-      picked = await pickHook({ prompt: 'Select your Knowledge Base folder:' });
+      picked = await pickHook({ prompt: 'Select your knowledge folder:' });
     } catch (err) {
       // Deliberately NOT routed through the osascript classifier below: an
       // exit code and an AppleScript -128 mean nothing here, and reading a
@@ -1115,7 +1115,7 @@ export async function pickFolderHandler(_req, res, deps = null) {
   // macOS arm. Never `cancelled` on a failure: the frontend reads that first.
   if (((deps && deps.platform) || process.platform) === 'win32') {
     const winPick = (deps && deps.pickFolderWin32) || pickFolderWin32;
-    const got = await winPick({ prompt: 'Select your Knowledge Base folder:' });
+    const got = await winPick({ prompt: 'Select your knowledge folder:' });
     if (got && got.kind === 'picked') return accept(String(got.path || '').trim());
     if (got && got.kind === 'cancelled') return res.json({ cancelled: true });
     return res.status(got && got.kind === 'unavailable' ? 501 : 500).json({
@@ -1131,7 +1131,7 @@ export async function pickFolderHandler(_req, res, deps = null) {
   // `no-dialog` FACT (501); the macOS hint below is never shown off darwin.
   if (((deps && deps.platform) || process.platform) === 'linux') {
     const linuxPick = (deps && deps.pickFolderLinux) || pickFolderLinux;
-    const got = await linuxPick({ prompt: 'Select your Knowledge Base folder:' });
+    const got = await linuxPick({ prompt: 'Select your knowledge folder:' });
     if (got && got.kind === 'picked') return accept(String(got.path || '').trim());
     if (got && got.kind === 'cancelled') return res.json({ cancelled: true });
     const none = !got || got.kind === 'unavailable';
@@ -1145,7 +1145,7 @@ export async function pickFolderHandler(_req, res, deps = null) {
 
   try {
     const { stdout } = await execAsync(
-      `osascript -e 'POSIX path of (choose folder with prompt "Select your Knowledge Base folder:")'`,
+      `osascript -e 'POSIX path of (choose folder with prompt "Select your knowledge folder:")'`,
       { timeout: 60000, env: SUBPROCESS_ENV }
     );
     const picked = stdout.trim();

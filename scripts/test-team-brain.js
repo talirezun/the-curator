@@ -973,7 +973,8 @@ section('§6 v4.11.1 — the AI-paid button is ONE shape: the price inside after
   const walk = (p) => {
     let st; try { st = statSync(p); } catch { return; }
     if (st.isDirectory()) { for (const n of readdirSync(p)) walk(join(p, n)); }
-    else if (/\.(js|mjs|md|css|html)$/.test(p)) files.push(p);
+    // docs/glossary.md lists "Sync now" in its Never-say column on purpose.
+    else if (/\.(js|mjs|md|css|html)$/.test(p) && !/docs\/glossary\.md$/.test(p)) files.push(p);
   };
   for (const d of ['src/public/next/views', 'src/public/next/shared', 'docs', 'llm-docs']) walk(join(ROOT, d));
   files.push(join(ROOT, 'src/brain/setup-check.js'));

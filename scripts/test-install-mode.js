@@ -669,7 +669,7 @@ const workConfigSrc = read('src/routes/config.js');
 
 // ── §5b-a TEXT ──────────────────────────────────────────────────────────────
 const OSASCRIPT_COMMAND =
-  `      \`osascript -e 'POSIX path of (choose folder with prompt "Select your Knowledge Base folder:")'\`,`;
+  `      \`osascript -e 'POSIX path of (choose folder with prompt "Select your knowledge folder:")'\`,`;
 ok(headConfigSrc.includes(OSASCRIPT_COMMAND), '§5b-a HEAD contains the transcribed osascript command line');
 ok(workConfigSrc.includes(OSASCRIPT_COMMAND), '§5b-a the working tree contains it too, BYTE-IDENTICALLY');
 // ── WHAT THIS COUNT IS FOR, AND WHY IT IS TWO SINCE v3.61.1 ────────────────
@@ -693,8 +693,8 @@ eq((workConfigSrc.match(/osascript -e 'POSIX path of/g) || []).length, 2,
 // SCOPED, not counted: the knowledge-base prompt legitimately appears TWICE
 // inside `pickFolderHandler` — once per arm of the folderPickerStyle fork —
 // and the property worth asserting is that it appears in NO OTHER handler. A
-// second route adopting the wording "Select your Knowledge Base folder" would
-// be telling a user it is about to repoint their knowledge base while doing
+// second route adopting the wording "Select your knowledge folder" would
+// be telling a user it is about to repoint their knowledge folder while doing
 // something else, which is the drift that matters here.
 {
   const pfAt = workConfigSrc.indexOf('export async function pickFolderHandler');
@@ -709,11 +709,11 @@ eq((workConfigSrc.match(/osascript -e 'POSIX path of/g) || []).length, 2,
   const pickFolderBody = workConfigSrc.slice(pfAt, regAt);
   const rest = workConfigSrc.slice(0, pfAt) + workConfigSrc.slice(regAt);
   // v3.87.1: THREE arms; v3.89.1: FOUR — the desktop hook, Windows, Linux, osascript.
-  eq((pickFolderBody.match(/Select your Knowledge Base folder:/g) || []).length, 4,
+  eq((pickFolderBody.match(/Select your knowledge folder:/g) || []).length, 4,
     '§5b-a ...the KNOWLEDGE-BASE prompt sits in pickFolderHandler, once per arm of the fork');
-  eq((rest.match(/Select your Knowledge Base folder:/g) || []).length, 0,
+  eq((rest.match(/Select your knowledge folder:/g) || []).length, 0,
     '§5b-a ...and NOWHERE else in the file — a second route wearing that wording would tell a ' +
-    'user it is repointing their knowledge base while doing something else');
+    'user it is repointing their knowledge folder while doing something else');
   ok(!/Choose the folder that holds/.test(pickFolderBody),
     '§5b-a ...and the two prompts have not been crossed over between the handlers');
 }
@@ -1382,7 +1382,7 @@ for (const raw of GIT_MISSING_FORMS) {
 // The branch it sits above must still work — this is the half people forget.
 ok(/Repository not found/.test(sync.friendlyError(new Error('remote: Repository not found.'))),
   'a REAL repository-not-found is still diagnosed as such');
-ok(/GitHub rejected the token/.test(sync.friendlyError(new Error('fatal: Authentication failed for https://github.com/x/y'))),
+ok(/GitHub did not accept the GitHub token/.test(sync.friendlyError(new Error('fatal: Authentication failed for https://github.com/x/y'))),
   'the auth branch below the new one still fires');
 ok(/couldn\u2019t be resolved automatically|could not be resolved automatically|manual look/.test(
   sync.friendlyError(new Error('Automatic merge failed; fix conflicts and then commit the result.'))),
