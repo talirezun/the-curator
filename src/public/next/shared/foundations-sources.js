@@ -272,7 +272,7 @@ export function deleteConfirmCopy(row, sources) {
     return { kind, primary: 'Delete permanently',
       html: 'Delete ' + slug + '? It was written in this project, so this is the only copy. It is removed '
         + 'from this project and from your agents’ next session, and cannot be undone from inside The '
-        + 'Curator; if you sync, a git client can still recover it.' };
+        + 'Curator; if you back up, a git client can still recover it.' };
   }
   if (kind === 'copied') {
     return { kind, primary: 'Delete copy',

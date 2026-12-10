@@ -47,7 +47,7 @@ export function folderDrawerContent(st) {
       (s.error ? ' aria-invalid="true" aria-describedby="fd-error"' : '') + (s.busy ? ' disabled' : '') + '>' +
     (s.error ? '<p class="cn-error" id="fd-error" role="alert">' + escapeHtml(s.error) + '</p>' : '') +
     '<p class="cn-hint">Where ' + escapeHtml(project) + ' is checked out. ' +
-      'It is kept on this ' + escapeHtml(word) + ' only, never synced, so The Curator can check ' + escapeHtml(str(s.checked) || 'its instruction file') + '.</p>' +
+      'It is kept on this ' + escapeHtml(word) + ' only, never backed up, so The Curator can check ' + escapeHtml(str(s.checked) || 'its instruction file') + '.</p>' +
     (s.pickUnavailable ? '<p class="cn-hint" data-never-pro>' + escapeHtml(s.pickUnavailable) + '</p>' : '') +
     (s.pickable === false ? '' : '<div>' + button({ kind: 'secondary', size: 'sm', label: 'Choose…', attrs: { 'data-fd-act': 'pick' } }) + '</div>') +
     '</div>';

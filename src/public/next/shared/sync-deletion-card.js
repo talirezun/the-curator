@@ -39,8 +39,8 @@ export function deletionDomains(d) {
 
 export function deletionHeadline(d) {
   return d.direction === 'in'
-    ? 'This sync would delete ' + deletionWhat(d) + ' on this computer that are no longer in your GitHub backup (' + deletionDomains(d) + ').'
-    : 'This sync would delete ' + deletionWhat(d) + ' from your GitHub backup (' + deletionDomains(d) + ').';
+    ? 'This backup would delete ' + deletionWhat(d) + ' on this computer that are no longer in your GitHub backup (' + deletionDomains(d) + ').'
+    : 'This backup would delete ' + deletionWhat(d) + ' from your GitHub backup (' + deletionDomains(d) + ').';
 }
 
 /** True when an outcome is the deletion guard's question with what the card needs. */
@@ -65,7 +65,7 @@ export function deletionCardHtml(d, opts = {}) {
       '<p class="sync-decision-body" id="sync-deletion-headline">' + esc(deletionHeadline(d)) +
         ' If you didn’t delete ' + them + ' on purpose, press Cancel. Nothing is changed.</p>' +
       (d.stale
-        ? '<p class="sync-decision-body">What this sync would delete changed since you were last asked, so this is a new question.</p>'
+        ? '<p class="sync-decision-body">What this backup would delete changed since you were last asked, so this is a new question.</p>'
         : '') +
       '<div class="sync-decision-actions">' +
         '<button type="button" class="btn btn-ghost" id="btn-deletions-cancel"' + (busy ? ' disabled' : '') + '>Cancel</button>' +

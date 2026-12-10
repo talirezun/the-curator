@@ -167,7 +167,7 @@ const E = {
       ],
     },
     points: [
-      { icon: 'computer', text: 'Each computer keeps its own handoffs, so syncing never overwrites them.' },
+      { icon: 'computer', text: 'Each computer keeps its own handoffs, so a backup never overwrites them.' },
       { icon: 'agent', text: 'Each save replaces that handoff; the Journal keeps one line per save.' },
     ],
     try: 'Copy the “continue” prompt and paste it into your agent.',
@@ -755,7 +755,7 @@ const E = {
     title: 'Software update',
     lead: '**Software update** installs the newest version of The Curator over this copy.',
     points: [
-      { icon: 'lock', text: 'Your wiki, keys and sync settings are never touched.' },
+      { icon: 'lock', text: 'Your wiki, keys and Backup settings are never touched.' },
       { icon: 'refresh', text: 'There is one channel: whatever is published right now.' },
     ],
     guide: { key: 'settings.software-update', heading: 'Version and updates' },
@@ -790,7 +790,7 @@ const E = {
     lead: 'This copy came from a downloaded installer. Going back means installing an older build.',
     points: [
       { icon: 'search', text: 'Only releases with a download can be reinstalled; see the releases page.' },
-      { icon: 'lock', text: 'Your wiki, keys and sync settings live outside the app.' },
+      { icon: 'lock', text: 'Your wiki, keys and Backup settings live outside the app.' },
     ],
     guide: { key: 'settings.update-recovery-installer', heading: 'Going back to an earlier version' },
   },
@@ -813,7 +813,7 @@ const E = {
     title: 'System check',
     lead: '**System check** confirms the app is set up. It never opens a wiki page.',
     points: [
-      { icon: 'check', text: 'It checks your AI key, the knowledge folder, key files and sync.' },
+      { icon: 'check', text: 'It checks your AI key, the knowledge folder, key files and Backup.' },
       { icon: 'search', text: 'To fix broken links or duplicates, use a domain’s **Wiki health**.' },
     ],
     guide: { key: 'settings.system-check-guide', heading: 'System check' },
@@ -890,7 +890,7 @@ const E = {
     lead: 'Tool activity shows which tools your agent harnesses used, and when. It stays on this computer.',
     points: [
       { icon: 'lock', text: 'It keeps tool names and times, never what was read or written.' },
-      { icon: 'computer', text: 'It is never synced; deleting it only restarts the count.' },
+      { icon: 'computer', text: 'It is never backed up; deleting it only restarts the count.' },
       { icon: 'check', text: 'A test from this page is never counted.' },
     ],
     guide: { key: 'settings.mcp-tool-map', heading: 'The tool map — what your agents used' },
@@ -919,7 +919,7 @@ const E = {
     points: [
       { icon: 'refresh', text: '**Restore** puts it back where it was.' },
       { icon: 'check', text: 'A name in use now gets a new one, beside the other.' },
-      { icon: 'computer', text: 'The trash itself never syncs. A restored folder does.' },
+      { icon: 'computer', text: 'The trash itself is never backed up. A restored folder does.' },
     ],
     guide: { key: 'settings.trash', heading: 'Trash' },
   },
@@ -1110,7 +1110,7 @@ const E = {
       { icon: 'computer', text: 'A backup that sends names its computer; a receive-only one leaves none.' },
       { icon: 'clock', text: 'Each backup is a git commit; a git client can undo one.' },
     ],
-    guide: { key: 'backup.page', heading: 'Sync across computers' },
+    guide: { key: 'backup.page', heading: 'Backup across computers' },
   },
   'backup.auto': {
     label: 'About automatic backup',
@@ -1121,7 +1121,7 @@ const E = {
       { icon: 'clock', text: 'It never answers a question; it pauses for **Back up now**.' },
       { icon: 'computer', text: 'This computer only, off until you turn it on.' },
     ],
-    guide: { key: 'backup.page', heading: 'Sync across computers' },
+    guide: { key: 'backup.page', heading: 'Backup across computers' },
   },
   'backup.originals': {
     label: 'About the original files',
@@ -1132,7 +1132,7 @@ const E = {
       { icon: 'file', text: '**Copy the list** to keep a record of them elsewhere.' },
       { icon: 'lock', text: 'Large files and private documents never go to GitHub.' },
     ],
-    guide: { key: 'backup.originals', heading: 'Sync across computers' },
+    guide: { key: 'backup.originals', heading: 'Backup across computers' },
   },
   'backup.time-machine': {
     label: 'About Time Machine',
@@ -1142,7 +1142,7 @@ const E = {
       { icon: 'check', text: 'We only read what Time Machine says about this folder.' },
       { icon: 'computer', text: 'Set it up in System Settings, under General.' },
     ],
-    guide: { key: 'backup.time-machine', heading: 'Sync across computers' },
+    guide: { key: 'backup.time-machine', heading: 'Backup across computers' },
   },
   'computers.name': {
     label: 'About this computer’s name',
@@ -1152,7 +1152,7 @@ const E = {
       { icon: 'computer', text: 'It is kept on this computer and travels with **Back up now**.' },
       { icon: 'lock', text: 'No account name or folder path ever goes with it.' },
     ],
-    guide: { key: 'computers.name', heading: 'Sync across computers' },
+    guide: { key: 'computers.name', heading: 'Backup across computers' },
   },
   'home.presence': {
     label: 'About who is working where',

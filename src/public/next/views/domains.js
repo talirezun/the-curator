@@ -2068,7 +2068,7 @@ async function loadDomainsList(token) {
  *            path?:string, title?:string, detail?:string}}
  */
 /** The title of a folder change refused because Sync is connected (picker and typed path alike). */
-const SYNC_CONNECTED_FOLDER_TITLE = 'Disconnect Sync before you change the folder';
+const SYNC_CONNECTED_FOLDER_TITLE = 'Disconnect Backup before you change the folder';
 
 function classifyPickResponse(status, body) {
   const b = (body && typeof body === 'object') ? body : {};
@@ -3014,7 +3014,7 @@ async function runRenameDomain() {
     state.lifecycle = null;
     state.banner = {
       tone: 'success',
-      text: applied.message + (result.syncWarning ? ' This change will propagate to GitHub on your next Sync.' : ''),
+      text: applied.message + (result.syncWarning ? ' This change will propagate to GitHub on your next backup.' : ''),
     };
     succeeded = true;
   } catch (err) {
@@ -3086,7 +3086,7 @@ function deleteDomainOutcome(form, result) {
         'your domains folder and rename it ' + form.slug + '.'
       : '') +
     (result && result.syncWarning
-      ? ' The deletion propagates to GitHub on your next Sync, and from there to your other computers — ' +
+      ? ' The deletion propagates to GitHub on your next backup, and from there to your other computers — ' +
         'the trash copy exists only on this one.'
       : '');
 }
@@ -4759,7 +4759,7 @@ function domainFilesModel() {
   if (!f || f.loading) return { state: 'loading' };
   if (f.error) return { state: 'error', error: f.error };
   const l = f.listing || {};
-  const notes = ['Original sources stay on the computer that added them; they are not synced.'];
+  const notes = ['Original files stay on the computer that added them; they are not backed up.'];
   if (l.rawTruncated || l.otherTruncated) notes.push('This list is incomplete: the folder holds more files than it shows.');
   return { state: 'ready', rows: fileRows(l, Date.now()), sortBy: state.filesSort, notes };
 }
@@ -5209,7 +5209,7 @@ function renderMain(token) {
         body:
           '<div class="dm-empty-lines">' +
             '<div>Already have a knowledge base? If you have used The Curator before — on this ' + thisMachine() + ', ' +
-            'another machine, or a synced folder — point it at that folder and every domain, page and ' +
+            'another machine, or a backed-up folder — point it at that folder and every domain, page and ' +
             'link comes back exactly as it was. Nothing is copied, moved or converted.</div>' +
             '<div>Starting fresh? Create a domain: name it, pick a starting schema, and it is ready to ' +
             'ingest into. Nothing is written until you confirm.</div>' +
@@ -5389,7 +5389,7 @@ function renderProjectLifecycleCard() {
           'every journal line — the notes your agents left for each other. Those are often the only record ' +
           'of decisions nobody wrote down anywhere else. The wiki in this domain is NOT touched. ' +
           'The project’s folder is moved to The Curator’s trash, not erased, and can be restored by ' +
-          'moving it back. With GitHub Sync on, your next Sync still removes it from GitHub.' +
+          'moving it back. With Backup on, your next backup still removes it from GitHub.' +
         '</div>' +
         '<label class="dm-lc-label" for="dm-proj-confirm">Type <span class="mono">' + escapeHtml(f.project) +
           '</span> to confirm</label>' +
@@ -6171,7 +6171,7 @@ async function openMemoryPageFromBrowse(row) {
       bodyHtml: present
         ? renderMarkdown(body)
         : renderDescription('This file is not there any more. The list was read when this domain '
-          + 'was opened; an agent may have saved over it or a sync may have moved it since.'),
+          + 'was opened; an agent may have saved over it or a backup may have moved it since.'),
       backlinks: [],
     }, mount);
   } catch (err) {
@@ -6242,14 +6242,14 @@ function renderLifecycleCard() {
         '<div class="dm-lc-body">This removes <span class="mono">domains/' + escapeHtml(f.slug) + '/</span>' +
           (pages === null ? ' and every page in it' : ' and all ' + pluralize(pages, 'page') + ' in it') +
           escapeHtml(tail) + '.' +
-          (raw ? ' Raw sources are never sent to GitHub Sync, so the trash holds their only copy.' : '') +
+          (raw ? ' Raw sources are never sent to Backup, so the trash holds their only copy.' : '') +
         '</div>' +
         '<div class="dm-lc-body">It is moved to The Curator’s trash' +
           (trashDir ? ', <span class="mono">' + escapeHtml(trashDir) + '/domains/</span>' : '') +
           ', not erased — you can restore it from Settings › Trash. ' +
           'Nothing empties the trash automatically.' +
           (pv && pv.syncConfigured
-            ? ' GitHub Sync is on: your next Sync removes it from GitHub and from your other computers.'
+            ? ' Backup is on: your next backup removes it from GitHub and from your other computers.'
             : '') +
           (readonly ? ' This is a Shared Brain mirror — deleting it removes only your local copy, and a future Pull recreates it.' : '') +
         '</div>' +
@@ -8347,7 +8347,7 @@ function healthDrawerContent(key) {
     return drawerContent(Object.assign(base, {
       line: (list ? n0(list.length) : n0(report.dismissedRecords || 0)) + ' left as is · ' + name,
       body: drawerSection({ label: 'What you chose to leave', body: renderAnchorHere('drawer:left', crossMountBusy) + body }) +
-        drawerNote('Bring back puts an item on its list again. What you leave as is stays left on every computer that syncs.'),
+        drawerNote('Bring back puts an item on its list again. What you leave as is stays left on every computer on this Backup.'),
     }));
   }
   if (key === 'compare') {
@@ -8421,7 +8421,7 @@ function healthDrawerContent(key) {
     // The last one just left as is is still drawn, saying so with its Undo, until it goes
     // (takeHealthNote's lastInGroup): an empty list would have dropped its outcome.
     body: drawerSection({ label: issues.length === 1 ? 'The 1 on this list' : 'The ' + n0(issues.length) + ' on this list', body: issues.length || Object.keys(state.leftRows || {}).some((k) => state.leftRows[k].group === key && state.leftRows[k].slug === state.activeSlug) ? drawerIssueRows(key, type, issues, readonly) : drawerNote('Nothing is left on this list.') }) + checks +
-      (key === 'orphans' || key === 'brokenLinksOpen' ? drawerNote('Leave as is takes one off the list on every computer that syncs; Left as is brings it back.') : ''),
+      (key === 'orphans' || key === 'brokenLinksOpen' ? drawerNote('Leave as is takes one off the list on every computer on this Backup; Left as is brings it back.') : ''),
     footer,
   }));
 }
@@ -9515,7 +9515,7 @@ async function askUndoChange(slug, id) {
     anchor: rowKey,
     title: 'Undo “' + c.title + '”?',
     body: undoWords(c).body,
-    warn: 'This works on this computer only. Another computer that already has this change gets these pages back after both computers sync again.',
+    warn: 'This works on this computer only. Another computer that already has this change gets these pages back after both computers back up again.',
     confirmLabel: 'Undo',
     busyLabel: 'Undoing…',
     run: () => runUndoChange(slug, id),

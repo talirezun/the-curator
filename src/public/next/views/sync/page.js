@@ -90,7 +90,7 @@ export function syncHeader(m) {
     primaryAction: m.primaryHtml || '',
     moreMenu: (m.menuHtml || '') + info.btn,
     strip,
-    tabs: pro ? tabs({ id: SYNC_TABS_ID, label: 'Sync', items: SYNC_TAB_ITEMS, active: m.tab, pro: true }) : '',
+    tabs: pro ? tabs({ id: SYNC_TABS_ID, label: 'Backup', items: SYNC_TAB_ITEMS, active: m.tab, pro: true }) : '',
   }) + info.panel + '</div>';
 }
 
@@ -99,7 +99,7 @@ export function errorNotice(message, detail, code, id) {
   const { title, line } = splitFirstSentence(message);
   const sup = supportLine(detail, code);
   return '<div class="syn-alert"' + (id ? ' id="' + esc(id) + '"' : '') + '>'
-    + notice({ tone: 'error', title: title || 'Sync could not finish.', line, detail: sup }) + '</div>';
+    + notice({ tone: 'error', title: title || 'Backup could not finish.', line, detail: sup }) + '</div>';
 }
 
 /**
@@ -107,11 +107,11 @@ export function errorNotice(message, detail, code, id) {
  * again, in both modes — never "Not connected", never the connect form.
  */
 export function statusReadNotice(message, detail, code, retrying) {
-  const { title, line } = splitFirstSentence(message || 'The Curator could not read the sync status.');
+  const { title, line } = splitFirstSentence(message || 'The Curator could not read the Backup status.');
   const sup = supportLine(detail, code);
   return '<div class="syn-alert" id="sync-status-read-failed" data-never-pro>' + notice({
     tone: 'error',
-    title: 'The sync status could not be read.',
+    title: 'The Backup status could not be read.',
     line: [title, line].filter(Boolean).join(' ') + ' Nothing was changed. Try again; if it keeps failing, restart The Curator.',
     detail: sup,
     actions: [{ label: retrying ? 'Reading…' : 'Try again', primary: true, attrs: { 'data-syn-act': 'status-retry', ...(retrying ? { 'aria-disabled': 'true' } : {}) } }],
@@ -257,9 +257,9 @@ export function connectionPanel(m) {
     row({ id: 'repo', title: 'Repository', meta: m.repo + ' · branch main', action: { label: 'Replace token…', attrs: { 'data-syn-act': 'token-open', ...off } } }),
     row({ id: 'folder', title: 'Folder this backup is bound to', meta: m.folder
       ? m.folder + ' · the folder cannot change while connected'
-      : 'Not recorded yet — the next sync records it' }),
+      : 'Not recorded yet — the next backup records it' }),
     row({ id: 'token', title: 'Token', meta: TOKEN_FACT }),
-    row({ id: 'disconnect', title: 'Disconnect this repository…', meta: 'Your files stay exactly as they are; only the sync connection is removed.', action: { label: 'Disconnect…', attrs: { 'data-syn-act': 'disconnect-open', ...off } } }),
+    row({ id: 'disconnect', title: 'Disconnect this repository…', meta: 'Your files stay exactly as they are; only the Backup connection is removed.', action: { label: 'Disconnect…', attrs: { 'data-syn-act': 'disconnect-open', ...off } } }),
   ].join('');
   return '<section class="syn-panel"' + panelAttrs('connection', m.active) + '>'
     + '<p class="syn-lede">' + esc(TAB_LEDES.connection) + '</p>'
@@ -451,7 +451,7 @@ export function changesDrawerBody(f) {
   const rows = f.pendingDomains.map((d) => ({ kind: 'needs-you', title: domainShown(d), sub: fmtCount(d.count) + (d.count === 1 ? ' change' : ' changes') + ' to send' }));
   return (rows.length ? drawerGroup({ label: 'To send · by domain', rows }) : '')
     + (f.incoming > 0 ? drawerNote(fmtCount(f.incoming) + (f.incoming === 1 ? ' change waits' : ' changes wait') + ' on GitHub to come here; Back up now also brings them in.') : '')
-    + drawerNote('More in Pro: the list of files, Push only and Pull only.');
+    + drawerNote('More in Pro: the list of files, Send only and Get only.');
 }
 
 /** Re-exported so views/sync.js counts primaries through its SP namespace. */

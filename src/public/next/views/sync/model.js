@@ -31,16 +31,16 @@ export const SYNC_TAB_ITEMS = Object.freeze([
 ]);
 
 /** The one quiet line under the panel in Simple (proposal (c)1 and (c)9). */
-export const MORE_IN_PRO_LINE = 'More in Pro: Push only and Pull only, changes by domain, the list of files.';
+export const MORE_IN_PRO_LINE = 'More in Pro: Send only and Get only, changes by domain, the list of files.';
 
 /** Said beside the actions in both modes: the app cannot undo a sync (v3.71.1). */
-export const SYNC_UNDO_NOTE = 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.';
+export const SYNC_UNDO_NOTE = 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a backup.';
 /** Where the two connection actions live, said under the undo note. */
 export const MENU_NOTE = 'Replace token and Disconnect are in “···”.';
 
 /** One sentence per Pro tab. Explanation only. */
 export const TAB_LEDES = Object.freeze({
-  changes: 'What the next sync sends and brings in, by domain and by file.',
+  changes: 'What the next backup sends and brings in, by domain and by file.',
   connection: 'The repository this folder is backed up to, and how.',
 });
 
@@ -95,7 +95,7 @@ export function statusSentence({ status, remote, remoteLoading }, now) {
   const s = status || {};
   const parts = ['Backed up to ' + repoShown(s.repoUrl) + '.'];
   const age = ageOf(s.lastSync, now);
-  parts.push(age ? 'Last synced ' + age + '.' : 'No sync recorded yet on this computer.');
+  parts.push(age ? 'Last backed up ' + age + '.' : 'No backup recorded yet on this computer.');
   const up = upCount(s);
   const down = downCount(remote);
   const upWords = up === null
@@ -122,7 +122,7 @@ export function statusSentence({ status, remote, remoteLoading }, now) {
  */
 export function heldBackCount(status) { return n(status && status.heldBack); }
 export function heldBackWords(k) {
-  return k ? fmtCount(k) + (k === 1 ? ' file looks like a key or password, so Sync never sends it' : ' files look like keys or passwords, so Sync never sends them') : '';
+  return k ? fmtCount(k) + (k === 1 ? ' file looks like a key or password, so Backup $1 it' : ' files look like keys or passwords, so Backup $1 them') : '';
 }
 
 /** The Up row. */
@@ -132,8 +132,8 @@ export function upRow(status) {
   const held = heldBackCount(status);
   let meta;
   if (up === null) meta = 'The files changed here could not be counted';
-  else if (up === 0) meta = 'Nothing changed here since the last sync';
-  else meta = files(up) + ' changed here since the last sync' + (committed ? ' (' + fmtCount(committed) + ' in commits not yet pushed)' : '');
+  else if (up === 0) meta = 'Nothing changed here since the last backup';
+  else meta = files(up) + ' changed here since the last backup' + (committed ? ' (' + fmtCount(committed) + ' in commits not yet pushed)' : '');
   if (up !== null && held) meta += ' · ' + heldBackWords(held);
   return {
     id: 'up', title: 'Up · this computer → GitHub', meta,
@@ -179,7 +179,7 @@ export function syncTiles({ status, remote, domains }, now) {
     { label: 'Not on GitHub', value: up === null ? 'unknown' : fmtCount(up), sub: 'files changed here' },
     { label: 'In commits', value: committed === null ? 'unknown' : fmtCount(committed), sub: 'committed, not pushed' },
     { label: 'Not here yet', value: down === null ? 'unknown' : fmtCount(down), sub: down === null ? 'could not be checked' : 'on GitHub' + (checked ? ' · checked ' + checked : '') },
-    { label: 'Last synced', value: last || 'not recorded', sub: 'from this computer' },
+    { label: 'Last backed up', value: last || 'not recorded', sub: 'from this computer' },
     { label: 'Domains', value: nd === null ? 'unknown' : fmtCount(nd), sub: 'in this backup' },
   ];
 }
@@ -271,7 +271,7 @@ export function supportLine(detail, code) {
 /** The not-connected header sentence. */
 export const NOT_CONNECTED_SENTENCE = 'Not connected. Back up your knowledge folder to a private GitHub repository.';
 /** The header sentence when the status could not be read (audit M1). */
-export const STATUS_UNREAD_SENTENCE = 'The sync status could not be read.';
+export const STATUS_UNREAD_SENTENCE = 'The Backup status could not be read.';
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  v4.12.0 "computers" — THE BACKUP PAGE (C-9 · C-10 · C-11 · C-12)

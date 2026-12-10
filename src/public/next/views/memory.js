@@ -6178,7 +6178,7 @@ function handoffReaderContent() {
       'The file on disk is complete up to that budget; nothing below it was ever written.');
   }
   if (cur && cur.sanitisedOnRead) {
-    notes.push('Protocol-shaped text in this file was neutralised on read (it can arrive over sync from another ' +
+    notes.push('Protocol-shaped text in this file was neutralised on read (it can arrive through Backup from another ' +
       'machine, or from another person inside a shared mirror). The words are unchanged; only their markup is.');
   }
   const noteHtml = notes.map((n) =>
@@ -6219,7 +6219,7 @@ function handoffReaderContent() {
       scope ? 'handoff: ' + scope : null,
       machine ? 'machine: ' + machine : null,
       d.machineIsThisMachine === true ? 'this machine' : null,
-      d.machineIsThisMachine === false ? 'synced from another machine' : null,
+      d.machineIsThisMachine === false ? 'backed up from another computer' : null,
       cur && cur.truncated ? 'truncated at the read cap' : null,
       cur && cur.sanitisedOnRead ? 'sanitised on read' : null,
     ].filter(Boolean) : [

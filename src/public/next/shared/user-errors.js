@@ -157,7 +157,7 @@ export const USER_MESSAGES = Object.freeze({
   // ── git (only when Sync's own translation did not recognise it) ──
   'git-other': (c) =>
     (c && c.area === 'sync'
-      ? `Sync didn't finish, for a reason The Curator doesn't recognise. Try Back up now again. `
+      ? `Backup didn’t finish, for a reason The Curator doesn't recognise. Try Back up now again. `
       : `A background step didn't finish, for a reason The Curator doesn't recognise. Try again. `) +
     `If it fails the same way, send the technical detail to support.`,
 

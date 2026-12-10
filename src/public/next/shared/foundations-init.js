@@ -836,10 +836,10 @@ export function scanBlockedReason(choice) {
     // carries the same sentence as pressing the read-only token then.
     const sel = selectedTokenSource(c);
     if ((sel === null || sel === 'config') && c.hasReadToken === false) {
-      return 'No read-only token yet — add one in Settings, or read with Personal Sync’s token.';
+      return 'No read-only token yet — add one in Settings, or read with GitHub token for Backup.';
     }
     if (sel === 'sync' && c.hasSyncToken === false) {
-      return 'Personal Sync is not connected, so there is no token to read with.';
+      return 'Backup is not connected, so there is no token to read with.';
     }
     return '';
   }
@@ -1192,13 +1192,13 @@ function remoteArm(id, choice, busy, hostOpts) {
       ' aria-label="Which stored token to read the repository with">' +
       tokenOpt('config', 'Read-only token', '— Settings › Knowledge folder', configState,
         '', false, door) +
-      tokenOpt('sync', 'Personal Sync’s token', '— the one that syncs your knowledge base',
+      tokenOpt('sync', 'GitHub token for Backup', '— the one that backs up your knowledge folder',
         choice.hasSyncToken === false ? 'not connected'
           : choice.hasSyncToken === true ? 'connected' : '',
         // "every repository" is true of a CLASSIC token only (docs/sync.md:
         // a fine-grained sync token reaches its own repository and no other),
         // so the sentence says which, rather than over-claiming either way.
-        'Granted for sync. If it is a classic token it can read every repository its account '
+        'Granted for Backup. If it is a classic token it can read every repository its account '
           + 'can see — which is why it is not the default.', syncOff, '') +
     '</div>' +
     // THE IN-FLOW NOTE IS THE ⓘ'S NOW, where a host supplies one: it is an
@@ -1950,7 +1950,7 @@ export async function scanRemote(opts, fetchImpl) {
  */
 export function remoteRefusalText(code, opts) {
   const where = (opts && opts.tokenSource === 'sync')
-    ? 'Personal Sync’s token' : 'the read-only token in Settings';
+    ? 'GitHub token for Backup' : 'the read-only token in Settings';
   switch (code) {
     case 'no-token':
       return 'There is no token to read with — ' + where + ' is not set.';

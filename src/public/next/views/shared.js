@@ -2268,7 +2268,7 @@ function renderCard(conn) {
           ? '<div class="sb-confirm-inline">' +
               '<span>Leave this Shared Brain? Your local wiki files stay exactly as they are, including the read-only ' +
               (mirrorDomain ? '<span class="sb-name">' + escapeHtml(mirrorDomain) + '</span> mirror' : 'mirror domain') +
-              ' — only the sync connection is removed from this machine. This does not remove you as a GitHub ' +
+              ' — only the Backup connection is removed from this machine. This does not remove you as a GitHub ' +
               'collaborator on the repo; ask the admin for that. You can rejoin any time with a new invite token.' + leaveConsequences(conn) + '</span>' +
               '<div class="sb-confirm-actions">' +
                 '<button type="button" class="btn btn-secondary btn-xs" data-sb-action="leave-confirm"' + (busy ? ' disabled' : '') + '>' +

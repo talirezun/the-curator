@@ -51,19 +51,19 @@ export function backupWarningsHtml(b) {
     out += renderStatus({
       state: 'attention',
       title: one ? 'One folder is not backed up' : b.nestedRepos.length + ' folders are not backed up',
-      detail: names(b.nestedRepos) + (one ? ' has its' : ' have their') + ' own git history, so Sync cannot copy ' +
+      detail: names(b.nestedRepos) + (one ? ' has its' : ' have their') + ' own git history, so Backup $1 ' +
         (one ? 'it' : 'them') + ' and nothing in ' + (one ? 'it' : 'them') + ' is on GitHub. Its own repository may back it ' +
         'up already; check that it has somewhere to push to. To back it up here instead, choose that folder ' +
         'itself as your knowledge folder (Domains, Use existing folder), or delete its .git folder if you do ' +
-        'not need its history, then Sync.',
+        'not need its history, then back up.',
     });
   }
   if (b.brokenLinks && b.brokenLinks.length) {
     out += renderStatus({
       state: 'attention',
       title: 'Your repository holds an empty link',
-      detail: names(b.brokenLinks) + ': an earlier sync sent a link instead of the files, so the repository has no ' +
-        'content for it. The next Sync removes the link. Nothing here is changed.',
+      detail: names(b.brokenLinks) + ': an earlier backup sent a link instead of the files, so the repository has no ' +
+        'content for it. The next backup removes the link. Nothing here is changed.',
     });
   }
   if (b.credentialsInRepo && b.credentialsInRepo.count) {
@@ -71,12 +71,12 @@ export function backupWarningsHtml(b) {
       state: 'attention',
       title: 'Secrets are already in your repository',
       detail: names(b.credentialsInRepo.files) + ' went to your repository before The Curator left such files out. ' +
-        'Sync no longer sends changes to ' + (b.credentialsInRepo.count === 1 ? 'it' : 'them') + '. ' +
+        'Backup $1 changes to ' + (b.credentialsInRepo.count === 1 ? 'it' : 'them') + '. ' +
         'First, replace the key or password with a new one, because the old one stays in the repository’s history. ' +
-        'Then move the file out of this folder, Sync once, and move it back: it then stays on this computer only. ' +
-        'Your other computers lose their copy on their next Sync, so copy it first. ' +
+        'Then move the file out of this folder, back up once, and move it back: it then stays on this computer only. ' +
+        'Your other computers lose their copy on their next backup, so copy it first. ' +
         'To remove the history as well: make a new empty private repository, Disconnect here, connect to the new one ' +
-        'with Push my wiki, then delete the old one on GitHub. The Curator never rewrites history.',
+        'with Send this computer’s folder, then delete the old one on GitHub. The Curator never rewrites history.',
     });
   }
   return out;
@@ -87,14 +87,14 @@ export function backupReportHtml(b) {
   const lists =
     group('Look like secrets', 'Left out by name, so they stay on this computer. A key pasted into a note is not detected.', b.credentialsLeftOut) +
     group('Source files in raw/', 'These stay on this computer. Keep your own copy.', b.rawSources) +
-    group('Obsidian Bases and Untitled notes', 'Sync skips these. Keep your own copy of any you care about.', b.obsidianFiles) +
+    group('Obsidian Bases and Untitled notes', 'Backup $1 these. Keep your own copy of any you care about.', b.obsidianFiles) +
     group('Left out by your own .gitignore', 'A rule in a .gitignore file in this folder excludes these.', b.ownRules);
   const also = b.nonDomain && b.nonDomain.length
     ? '<div class="sync-backup-group">' +
         '<div class="sync-backup-title">Also backed up, though not domains</div>' +
         '<p class="sync-decision-body">' + escapeHtml(nonDomainText(b.nonDomain)) + '. These are in your repository. To keep ' +
         'a new folder out, add a line such as /Folder name/ to the .gitignore file in your knowledge folder before ' +
-        'its first sync.</p>' +
+        'its first backup.</p>' +
       '</div>'
     : '';
   const house = b.housekeepingCount
@@ -103,7 +103,7 @@ export function backupReportHtml(b) {
   const warnings = backupWarningsHtml(b);
   if (!warnings && !lists && !also && !house) return '';
   return '<section class="sync-status-card sync-backup" aria-label="What is not backed up">' +
-    '<div class="sync-setup-title">What Sync does not back up</div>' +
+    '<div class="sync-setup-title">What Backup does not back up</div>' +
     warnings + lists + also + house +
   '</section>';
 }

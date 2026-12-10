@@ -3943,8 +3943,8 @@ function renderUpdateStatus() {
   // card, for everyone. Same rule as renderCrossWriteBanner directly above.
   const updBusy = crossWriteBusy();
   return box('upd-attention', 'Update available', label,
-    updBusy ? 'Wait for the running ingest or sync to finish before installing.' : null,
-    'Installing replaces the app’s program files and restarts it. Your knowledge base, keys and sync settings are untouched.',
+    updBusy ? 'Wait for the running ingest or backup to finish before installing.' : null,
+    'Installing replaces the app’s program files and restarts it. Your knowledge base, keys and Backup settings are untouched.',
     '<button type="button" class="btn btn-primary btn-xs" id="btn-apply-update"' + (updBusy ? ' disabled' : '') + '>Install update</button>');
 }
 
@@ -4023,8 +4023,8 @@ function renderInAppUpdate() {
       ? 'Or choose Close the connection and update: The Curator ends ' +
         (f.connections === 1 ? 'the agent harness’s connection to it' : 'the ' + f.connections + ' agent harness connections to it') +
         ', then installs. To use The Curator from that app again afterwards, quit the app and open it again. ' +
-        'Your knowledge base, API keys and sync settings are untouched.'
-      : 'Your knowledge base, API keys and sync settings are untouched.';
+        'Your knowledge base, API keys and Backup settings are untouched.'
+      : 'Your knowledge base, API keys and Backup settings are untouched.';
     return box('upd-attention',
       'Update ready to install',
       (u.version ? 'v' + escapeHtml(String(u.version)) + ' has been' : 'The update has been') +
@@ -4179,7 +4179,7 @@ function renderInstallerUpdateStatus(v, ui) {
   if (!canInstallHere) {
     return box('upd-attention', 'Update available', versions, pre,
       'The Curator can’t install this for itself. The release page has the download — open it, ' +
-        'run the installer, and it replaces this copy. Your knowledge base, keys and sync settings are untouched.',
+        'run the installer, and it replaces this copy. Your knowledge base, keys and Backup settings are untouched.',
       link('Open the download page', 'btn-primary'));
   }
 
@@ -4189,10 +4189,10 @@ function renderInstallerUpdateStatus(v, ui) {
   // directly above.
   return box('upd-attention', 'Update available', versions,
     busyNow
-      ? 'Wait for the running ingest or sync to finish before installing.'
+      ? 'Wait for the running ingest or backup to finish before installing.'
       : pre,
     'The Curator downloads this itself, checks it, and restarts into the new version. ' +
-      'Your knowledge base, API keys and sync settings are untouched.',
+      'Your knowledge base, API keys and Backup settings are untouched.',
     '<button type="button" class="btn btn-primary btn-xs" id="btn-inapp-install"' +
       (busyNow ? ' disabled' : '') + '>Download and install</button>' +
     link('Open the download page', 'btn-secondary'));
@@ -5174,7 +5174,7 @@ function renderWorthTesting(rowsAll, b, pickDisabled) {
     // vanish, or its absence reads as a feature that failed to load.
     return '<details class="browse-worth" data-worth-testing="1"' + openAttr + '>' + head +
       '<div class="browse-worth-body">' +
-      '<p>Nothing on your synced list stands out on facts alone for this job. Every model ' +
+      '<p>Nothing on your fetched list stands out on facts alone for this job. Every model ' +
       'stays reachable in the list above.</p></div></details>';
   }
 
@@ -7713,7 +7713,7 @@ function livePriceText(m) {
   const when = formatSyncedAt(m.livePrice.listedAt);
   const higher = (typeof m.standardInput === 'number' && m.livePrice.input > m.standardInput) ||
     (typeof m.standardOutput === 'number' && m.livePrice.output > m.standardOutput);
-  return who + ' now lists ' + live + (when ? ' (synced ' + when + ')' : '') +
+  return who + ' now lists ' + live + (when ? ' (fetched ' + when + ')' : '') +
     (higher
       ? ' — above the checked price, so estimates use the higher of each.'
       : ' — below the checked price, which estimates keep until a bill confirms the lower one.');
@@ -9112,7 +9112,7 @@ function renderQualification(qual, minRuns, baseline) {
     : '';
 
   const stale = qual.stillOffered === false
-    ? '<p class="model-qual-caveat">This model is no longer in your synced model list, so the ' +
+    ? '<p class="model-qual-caveat">This model is no longer in your fetched model list, so the ' +
       'measurement no longer applies. It is kept here rather than deleted, because you paid for it.</p>'
     : '';
 
@@ -11261,7 +11261,7 @@ function renderStorage(domainsMonitorHtml) {
     '</div>' +
     '<div class="settings-note-row">' +
       icon('folder', 15) +
-      '<span>Moving this folder loses nothing; the graph is picked up as-is. While Sync is connected the folder can\u2019t change: disconnect Sync first.</span>' +
+      '<span>Moving this folder loses nothing; the graph is picked up as-is. While Backup is connected the folder can\u2019t change: disconnect Backup first.</span>' +
     '</div>' +
     (state.folderWarning ? renderStatus({ state: 'attention', title: 'Worth knowing about this folder', detail: state.folderWarning }) : '') +
     renderTypedFolderFallback() +
@@ -11286,9 +11286,9 @@ function renderTypedFolderFallback() {
   // so a field here only led to a second refusal. One honest line instead.
   if (state.folderPickReason === 'sync-connected') {
     return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
-      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Sync is connected.</p>' +
+      '<p class="settings-hint-text">A pasted path follows the same rule, so there is no path field here while Backup is connected.</p>' +
       // v4.6.0: the way out, beside the refusal that names it.
-      '<div class="settings-btn-row"><button type="button" class="btn btn-secondary btn-xs" data-stg-act="open-sync">Open Sync</button></div>';
+      '<div class="settings-btn-row"><button type="button" class="btn btn-secondary btn-xs" data-stg-act="open-sync">Open Backup</button></div>';
   }
   const busy = state.typedFolderBusy || state.pickingFolder || crossWriteBusy();
   return '<div class="settings-inline-error">' + escapeHtml(state.folderPickError) + '</div>' + errorDetailHtml(state.folderPickError) +
@@ -12231,7 +12231,7 @@ function onApplyUpdate(token) {
     title: 'Install this update?',
     message: label,
     detail: 'The Curator will replace its own program files with the published version, reinstall dependencies and ' +
-      'restart. Your knowledge base, API keys and sync settings are untouched. Don’t quit until it finishes.',
+      'restart. Your knowledge base, API keys and Backup settings are untouched. Don’t quit until it finishes.',
     confirmLabel: 'Install and restart',
     cancelLabel: 'Not now',
     tone: 'danger',
@@ -12417,7 +12417,7 @@ function onInstallInApp() {
     message: 'v' + v.current + ' → v' + v.latest,
     detail: 'The Curator downloads the new version, checks it arrived complete and unaltered, then restarts ' +
       'into it — with no security warning to click through. Nothing is replaced until that check passes, so ' +
-      'a failed download leaves this copy working. Your knowledge base, API keys and sync settings are untouched.',
+      'a failed download leaves this copy working. Your knowledge base, API keys and Backup settings are untouched.',
     confirmLabel: 'Download and install',
     cancelLabel: 'Not now',
     tone: 'danger',
@@ -12623,7 +12623,7 @@ function onRestartOnly(token) {
   return confirmThen({
     title: 'Restart The Curator?',
     message: 'The app will stop and start again to pick up the newer files already on disk.',
-    detail: 'Anything mid-flight — an ingest, a sync — is interrupted. Nothing is downloaded or overwritten.',
+    detail: 'Anything mid-flight — an ingest, a backup — is interrupted. Nothing is downloaded or overwritten.',
     confirmLabel: 'Restart now',
     cancelLabel: 'Not now',
     tone: 'danger',
