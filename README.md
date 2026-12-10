@@ -215,7 +215,7 @@ company, team or product brain can hold what was charged, agreed and built, year
 | [Working state](docs/working-state.md) | Carry build context between sessions, agents, models and computers; projects inside a domain; the foundations tier — foundations that travel with a project; what belongs in state vs. on a wiki page; the optional Mac menu bar icon over it |
 | [Working state — the on-disk format (spec v1)](docs/spec/working-state-v1.md) | The PUBLIC contract: the bytes on disk, so a tool that is not The Curator can read and write your working state without this codebase. Versioned `working-state/1`, and kept true by a suite that parses it against the live constants |
 | [Brief template](docs/project-brief-template.md) | A copyable `state/project.md` — the brief you write by hand so every agent on a project starts from the same instructions |
-| [AI Health](docs/ai-health.md) | AI-assisted broken-link / orphan / semantic-duplicate cleanup — what each phase does and its tradeoffs |
+| [AI Health](docs/ai-health.md) | AI-assisted broken-link / unlinked-page / semantic-duplicate cleanup — what each phase does and its tradeoffs |
 | [Domains](docs/domains.md) | Managing domains, the schema, how domains relate to each other, custom templates, terminology |
 | [Backup Guide](docs/sync.md) | Backup — GitHub backup across your own computers (wizard, token permissions, what backs up, troubleshooting) |
 | [Backup with a coding agent](docs/sync-via-coding-agent.md) | Automated back up setup via Claude Code / Cursor / opencode / Aider — one copy-paste prompt |

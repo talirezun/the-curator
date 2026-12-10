@@ -51,7 +51,7 @@ flowchart LR
   Visitor -->|"pays"| Pay
   Pay -->|"webhook + email"| Admin["You (Admin)"]
   Admin -->|"adds buyer as<br/>collaborator on repo"| Gate1
-  Admin -->|"sends invite token<br/>+ PAT scope guidance"| Gate3
+  Admin -->|"sends invite code<br/>+ PAT scope guidance"| Gate3
   Gate3 --> Gate2
   Gate1 --> Gate2
   Gate2 --> Gate4
@@ -248,8 +248,8 @@ Welcome! Three things to get you started:
 
 3. In the Curator, open Domains, pick a domain, and press "Open Shared
    Brain" in its Shared Brain section. Click "Enable Shared Brain (beta)",
-   then, in that same view, click the "I have an invite token → Join" card.
-   Paste this invite token:
+   then, in that same view, click the "I have an invite code → Join" card.
+   Paste this invite code:
 
    sbi_xxxxxxxxxxxxxxxxxx
 

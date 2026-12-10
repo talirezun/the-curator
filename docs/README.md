@@ -79,7 +79,7 @@ From researcher Andrej Karpathy and educator Nick Spisak: **one general-purpose 
 - **Ask** with your brain in a full multi-turn conversation — ask follow-up questions, connect ideas across sources, and get cited answers from your own wiki. Answers stream in as the model writes them rather than landing all at once, and on OpenRouter you can watch a reasoning model think first. Conversations are saved and survive server restarts
 - **Explore** your knowledge visually as an interactive graph in Obsidian — see how ideas, people, and tools connect across everything you've read
 - **Carry your work forward** — an agent saves the handoff at the end of a session and reads it at the start of the next one, across sessions, agents, models, harnesses and computers, along with the project's foundations. On a Mac you can also put an optional **menu bar icon** there (off by default) that answers *"is my state actually saved, and how long ago?"* without opening the app
-- **Backup** your entire wiki, conversation history and working state across computers using a free private GitHub repository — one 3-minute setup, then a single **Back up now** button (with Push only / Pull only alongside it) for daily use
+- **Backup** your entire wiki, conversation history and working state across computers using a free private GitHub repository — one 3-minute setup, then a single **Back up now** button (with Send only / Get only alongside it) for daily use
 - **Build** a personal library that gets smarter over time — the more you add, the richer the connections
 
 ---

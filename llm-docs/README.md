@@ -122,7 +122,7 @@ and `curator-links.md` (the error catalogue, Replace token) changed. Re-upload t
 then remove this note.
 
 **Outstanding for v3.98.0**: add keeps a source's hard data (Key Facts, the one-time
-re-reading, the table warning, model choice, the limits, domain versus Documents).
+re-reading, the table warning, model choice, the limits, domain versus Foundations).
 `curator-user-guide.md`, `curator-overview.md` and `curator-links.md` changed; re-upload the whole
 set to Lumina, then remove this note.
 

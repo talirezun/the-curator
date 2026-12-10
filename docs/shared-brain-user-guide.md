@@ -445,7 +445,7 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
 - **Explore** it in Obsidian (open `domains/shared-<slug>/wiki/` as a vault folder)
 - **Search** it from Claude Desktop via the My Curator MCP
 
-**Writing directly to the read-only copy is refused** by the Curator app, MCP write tools, and Health fixes. This is intentional — direct writes wouldn't propagate to other members and would be overwritten on the next Pull. To contribute, work in your personal opted-in domain, then Push.
+**Writing directly to the read-only copy is refused** by the Curator app, MCP write tools, and Health fixes. This is intentional — direct writes wouldn't propagate to other members and would be overwritten on the next Pull. To contribute, work in your personal opted-in domain, then Sendh.
 
 ---
 
@@ -541,8 +541,8 @@ Once a Shared Brain is set up, the `shared-<slug>/` domain appears in your Curat
   token with **Contents: Read and write**. (Joining as a read-only member is still allowed.)
 
 **"Refusing to pull into "shared-…": a folder with that name already exists on this computer and holds files…"** *(v4.1.2)*
-- You already have a folder of that name in your knowledge folder that is not a Shared Brain read-only copy (it
-  has no `CLAUDE.md`). Before v4.1.2 the Pull treated it as the read-only copy and deleted your own pages in it.
+- You already have a folder of that name in your knowledge folder that is not a Shared Brain (it
+  has no `CLAUDE.md`). Before v4.1.2 Get updates treated it as the read-only copy and deleted your own pages in it.
   Nothing was changed. Rename or move that folder, or ask the admin for an invite with another name.
 
 ### Leaving a Shared Brain
@@ -561,26 +561,26 @@ brain's push, pull, combine, revoke or token replace is still running. Wait for 
 
 ### Daily-workflow problems
 
-**Push says "0 of 0 pages" but I added new content**
+**Send says "0 of 0 pages" but I added new content**
 - Your contributing domain's pages were added before your `last_push_at` timestamp. Either edit one page (touches mtime) to force re-push, OR ask the admin to run combine — they may have backed up after your last push without you knowing.
 
 **A page was "marked permanent_skip" — is it gone forever?**
 - No. A page moves to permanent_skip after 3 genuine pre-processing failures. Since v4.7.0 the Shared Brain's page in **Team's brain** shows a **Skipped pages** row — press **Retry on next push** to re-queue them with a fresh strike counter. (The older recovery also still works: **edit the page** — any change updates its timestamp — and it retries automatically, v3.0.2+.) Temporary provider outages (503 / rate limits) never count toward the 3-failure limit — those pages just retry next time.
 
-**Push/Pull button says another operation is in progress**
-- Shared Brain operations now coordinate with add, app updates, and Backup (v3.0.2+): you can't start a Pull while an add is writing, and you can't update/restart the app mid-Pull. Wait for the running operation to finish; the buttons re-enable automatically.
+**Send or Get updates says another operation is in progress**
+- Shared Brain operations now coordinate with add, app updates, and Backup (v3.0.2+): you can't start Get updates while an add is writing, and you can't update/restart the app mid-Pull. Wait for the running operation to finish; the buttons re-enable automatically.
 
 **A failed push used to show "push completed."**
 - Fixed in v3.0.2 — failures (e.g. GitHub write errors) now show as errors with the real message, and successful operations show the real summary ("Pushed 7 pages. 3 will retry next time.").
 
-**Pull pulls 0 pages but the shared wiki has content**
+**Get updates brings in 0 pages but the shared wiki has content**
 - The admin hasn't run combine since contributions arrived. Get updates only fetches the synthesised shared pages, not raw contribution payloads. Ask the admin to press Combine. The page says so: an admin's sentence at the top reads *"You have not combined yet…"*; for a member, the **Get the group’s updates** step under **Next steps** reads *"The shared wiki was empty when you pulled. Get updates again after the admin has pressed Combine."*; Pro's **Combine** figure reads *never*.
 
 **`shared-<slug>` domain appears in my domain list but I can't compile to it from Claude**
-- That's by design — the read-only copy is read-only. Direct writes wouldn't propagate. Use the MCP write tools on your personal opted-in domain instead, then Push.
+- That's by design — the read-only copy is read-only. Direct writes wouldn't propagate. Use the MCP write tools on your personal opted-in domain instead, then Sendh.
 
 **Health "Fix" refuses to run on the `shared-<slug>` domain**
-- Same reason — fixes to the read-only copy would be overwritten. Scanning a read-only copy is allowed (useful for spotting conflict markers), but every fix action returns a clear refusal (v3.0.2+). To fix a Health issue in the shared wiki, fix it upstream in your personal contributing domain, then Push. The read-only copy also no longer appears in the Add view's destination list.
+- Same reason — fixes to the read-only copy would be overwritten. Scanning a read-only copy is allowed (useful for spotting conflict markers), but every fix action returns a clear refusal (v3.0.2+). To fix a Health issue in the shared wiki, fix it upstream in your personal contributing domain, then Sendh. The read-only copy also no longer appears in the Add view's destination list.
 
 **Status shows "GitHub rate limit is running low"**
 - GitHub fine-grained PATs get 5000 REST requests/hour. Heavy combine on a large brain can approach this. Since v3.0.4 the warning appears directly in the operation's progress stream (previously it only went to the server log). Wait an hour and retry; for cohort-scale brains this is rare.

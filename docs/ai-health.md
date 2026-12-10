@@ -498,7 +498,7 @@ Because the provider is resolved through the same single chokepoint, adding Open
 
 No existing endpoint was modified. The `orphanLink` and `semanticDupe` fix types are pseudo-types — the scanner never emits them; they exist only as routing keys so AI-applied operations go through the same `fixIssue()` chokepoint as every other write.
 
-## Health on Shared Brain read-only copy domains (`v3.0.0-beta+`)
+## Health on Shared Brain domains (`v3.0.0-beta+`)
 
 If you've joined a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the shared wiki appears on your computer as a `shared-<slug>` domain. Health **scanning** works normally on these read-only copies — you can run a scan, see broken links / pages nothing links to / duplicates, and review them.
 

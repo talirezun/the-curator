@@ -374,7 +374,7 @@ If you want **intentional** cross-domain linking — a person in `articles` expl
 | Will Obsidian show accidental cross-domain edges? | **Yes**, if your vault root covers multiple domains AND slugs match. |
 | Will Health flag those as broken in the source domain? | **Yes** — Health is per-domain. |
 
-### Shared Brain read-only copy domains (`v3.0.0-beta+`)
+### Shared Brain domains (`v3.0.0-beta+`)
 
 When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the shared wiki appears on your computer as an additional domain named `shared-<slug>`. These read-only copy domains behave like any other domain for **reading** (Ask, MCP, Obsidian) but are **read-only for writes**:
 

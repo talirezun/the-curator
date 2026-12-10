@@ -138,11 +138,11 @@ Since version 3.67.0 each document has one of three **start states**, set from i
 
 A project with four documents can hand an agent all four at the start of every session. A project with twenty cannot — the session then opens with twenty documents most of which have nothing to do with the work in front of it. Marking is how you choose which ones do.
 
-Mark sparingly. The read-first set is the one sent every session, so it is the one that costs; two or three documents is a reading plan, twelve is the old behaviour with extra steps. The Foundations row counts them — "9 documents · 2 always read, 7 when needed" — and a notice says when the always-read set has grown past what the reading budget can carry.
+Mark sparingly. The Always read set is the one sent every session, so it is the one that costs; two or three documents is a reading plan, twelve is the old behaviour with extra steps. The Foundations row counts them — "9 documents · 2 always read, 7 when needed" — and a notice says when the always-read set has grown past what the reading budget can carry.
 
 Marking works on a copied document too. The mark lives in The Curator's own index rather than in the document, so the file in your checkout is untouched, a refresh still compares the two byte for byte, and the mark survives that refresh: the repository owns the text, you own the reading order.
 
-You can also ask an agent to set read-first, through `save_foundation`'s optional `read_first`. Leaving it out is the safe default and the intended one — an ordinary save then keeps whatever you chose.
+You can also ask an agent to set Always read, through `save_foundation`'s optional `read_first`. Leaving it out is the safe default and the intended one — an ordinary save then keeps whatever you chose.
 
 ## What is a project's reading budget?
 
@@ -241,13 +241,13 @@ A normalised name (`feature/auth` saved as `feature-auth`) is reported in the sa
 
 ## How should I set up scopes for the way I work?
 
-A scope is the name a handoff is saved under. The owner or the agent chooses it; a save that names none goes to its tool's own scope (or `main` with no tool named). Each handoff is one file per project, scope and computer: `state/<project>/<scope>/<machine>/current.md`, with its Journal (`journal.jsonl`, one line per save) beside it. There is one brief per project, `state/<project>/project.md`, and every scope and every computer reads the same one.
+A scope is the name a handoff is saved under. The owner or the agent chooses it; a save that names none goes to its tool's own scope (or `main` with no tool named). Each handoff is one file per project, scope and computer: `state/<project>/<scope>/<machine>/current.md`, with its Save history (`journal.jsonl`, one line per save) beside it. There is one brief per project, `state/<project>/project.md`, and every scope and every computer reads the same one.
 
 What a save does:
 
 | The save | What happens |
 |---|---|
-| Same scope, same computer | The handoff is overwritten, and one line is added to its Journal |
+| Same scope, same computer | The handoff is overwritten, and one line is added to its Save history |
 | A new scope name | A new handoff is created, a new row in the Handoffs table |
 | Same scope, another computer | That computer gets its own copy in its own folder; neither overwrites the other |
 | Same scope, two agent harnesses on one computer | Both write the same file and overwrite each other, because the path has no slot for the tool |
@@ -267,7 +267,7 @@ Six patterns. Write the chosen line into the project's brief, because every agen
 
 A conversation that is already open does not know about saves made elsewhere since it started, on this computer or another, unless it reads again. Since version 3.76.1 the Copy agent instructions block tells it to: on continue, resume, or after a pause, call `get_project_context` again before acting. Otherwise, start a new conversation. Several computers: a read that names a scope but no computer returns the most recently written copy and lists the others. A copy from another computer is marked in the app (the Computer column, and a "backed up from another computer" chip in the reader), and the agent's read carries `machineIsThisMachine: false`, so it should check the next steps against this checkout. Press Back up now (in Backup) before starting and after the last save. The brief has no computer in its path, so edit it on one computer and back up before editing it on the other.
 
-Several agent harnesses on one computer: nothing prevents two harnesses saving into one scope. The app notices afterwards, from the Journal, once they have taken turns (one, the other, the first again), and the Memory step shows a red line, "Two tools are writing (scope name)... Give each tool its own handoff"; a single switch is treated as a move. Since version 3.76.0 the Copy agent instructions block asks each harness to save under a scope named for itself (`claude-code`, `antigravity`, `opencode`, otherwise its own name) and pass the same name as `harness`, and a save that names no scope but names its harness lands in that harness's scope rather than `main`. It is asked for, not guaranteed: on 2026-09-25 Sonnet 5 put 8 of 8 saves in `claude-code`, Haiku 4.5 only 3 of 5 (the other 2 named `main`), so after each harness's first save check the Handoffs table for one row per harness, and add a scope rule to the brief if two landed in one. Working in parallel, each agent reads its own scope by name, not `latest` (which opens whichever saved last); handing one piece of work over, `latest` is right. Reading another harness's scope is safe; saving into it is not. Hooks from `my-curator install-hooks` inject the newest work-stream at session start and ask for the end-of-session save under the harness's own scope (`--scope <name>` pins another).
+Several agent harnesses on one computer: nothing prevents two harnesses saving into one scope. The app notices afterwards, from the Save history, once they have taken turns (one, the other, the first again), and the Memory step shows a red line, "Two tools are writing (scope name)... Give each tool its own handoff"; a single switch is treated as a move. Since version 3.76.0 the Copy agent instructions block asks each harness to save under a scope named for itself (`claude-code`, `antigravity`, `opencode`, otherwise its own name) and pass the same name as `harness`, and a save that names no scope but names its harness lands in that harness's scope rather than `main`. It is asked for, not guaranteed: on 2026-09-25 Sonnet 5 put 8 of 8 saves in `claude-code`, Haiku 4.5 only 3 of 5 (the other 2 named `main`), so after each harness's first save check the Handoffs table for one row per harness, and add a scope rule to the brief if two landed in one. Working in parallel, each agent reads its own scope by name, not `latest` (which opens whichever saved last); handing one piece of work over, `latest` is right. Reading another harness's scope is safe; saving into it is not. Hooks from `my-curator install-hooks` inject the newest work-stream at session start and ask for the end-of-session save under the harness's own scope (`--scope <name>` pins another).
 
 **Since version 3.74.0, a save that replaces a handoff whose last save was by a different tool (compared by normalised tool id — spelling variants of "Claude Code" are one tool; `claude-desktop` stays distinct) still succeeds, warn-only, never refused.** The replaced `current.md` is first copied byte-for-byte to `previous.md` in the same scope/machine folder — one copy, overwritten only by the next cross-tool replacement — and the save's reply carries an `overwrote` object (tool, model, when, headline, where the text was kept, the scope to use from now on) plus a plain-English `report` sentence; `my-curator save` prints the same sentence. No warning fires when either save named no tool. `get_working_state` with `previous: true` returns the kept text, framed as recorded data like any other handoff. Full detail: `docs/working-state.md` and `docs/spec/working-state-v1.md` §6b.
 
@@ -279,7 +279,7 @@ The full walk-through, with a diagram and worked examples, is in the user guide:
 
 Both are right for different work, and the scope line in the brief decides. A handoff is one file per scope per computer, and every save to the same scope replaces it, so keeping one handoff means saving under the same scope name each time, and making new ones means saving under a new name; nothing else creates one.
 
-Keep one (one stream, or one scope per tool) when only where things stand now matters: resuming is always simple, but the previous handoff's full text is gone once the next save lands, and the Journal keeps only one line per save. Make new ones when each session's handoff should stay readable (one scope per session) or when separate threads run side by side (one scope per work-stream): every handoff is kept, at the cost of a longer Handoffs table, which the trash on a row trims (version 3.75.0).
+Keep one (one stream, or one scope per tool) when only where things stand now matters: resuming is always simple, but the previous handoff's full text is gone once the next save lands, and the Save history keeps only one line per save. Make new ones when each session's handoff should stay readable (one scope per session) or when separate threads run side by side (one scope per work-stream): every handoff is kept, at the cost of a longer Handoffs table, which the trash on a row trims (version 3.75.0).
 
 Add a new scope when a new session starts under a per-session rule, when a genuinely separate thread begins, or when a second tool joins the project. Do not start a new scope for work that is simply continuing: that splits its history, and the next session may open the wrong one. Full answer: https://github.com/talirezun/the-curator/blob/main/docs/user-guide.md#do-i-keep-one-handoff-or-make-new-ones
 
@@ -316,7 +316,7 @@ Clone the code on both computers, and back up working state on both. Two differe
 | What | Travels by | Before starting | When stopping |
 |---|---|---|---|
 | The code | The project's own git remote | `git pull` | Commit and `git push` |
-| Working state: brief, handoffs, Journal, Foundations | The Curator's Backup, to the owner's private knowledge repository | Back up now | Back up now, after the last save |
+| Working state: brief, handoffs, Save history, Foundations | The Curator's Backup, to the owner's private knowledge repository | Back up now | Back up now, after the last save |
 | `CLAUDE.md`, `AGENTS.md`, `.curator-project` | The project's git, never Back up now | `git pull` | Commit and `git push` |
 | MCP entries, skills, hooks | Nothing: set up on each computer | | |
 
@@ -510,7 +510,7 @@ Yes, since version 3.63.0. `my-curator` reads and writes the same files from a s
 
 | Command | What it does |
 |---|---|
-| `my-curator context` | Prints this project's bootstrap — the brief, the latest handoff, your read-first documents — to standard output |
+| `my-curator context` | Prints this project's bootstrap — the brief, the latest handoff, your Always read foundations — to standard output |
 | `my-curator save` | Reads a complete handoff as JSON on standard input, or from a file with `-f`, and writes it. It never invents one |
 | `my-curator doctor` | Prints what is wired on this computer and writes nothing. Start here when something is not working |
 | `my-curator resolve` | Prints which project the current directory belongs to |
@@ -638,7 +638,7 @@ at the top. As you learn the project, fill each one and save it with
 commission). If the project has a repository, export the filled
 foundations into its `docs/` folder on the first commit.
 
-Foundations marked "read first" arrive with their text; the rest arrive as an index.
+Foundations marked Always read arrive with their text; the rest arrive as an index.
 Open any of them by name with `get_project_context` and `slugs` when the work calls
 for it — the brief's "Read before you…" section says which. An index entry with no
 text is a document waiting to be asked for, not one that is missing.
@@ -818,8 +818,8 @@ Every limit exists so that a read is self-capping and cannot blow the response b
 | List item | 600 characters |
 | Items per list | 40 |
 | Headline | 200 characters |
-| Journal entries returned to an agent | 8 by default, 20 at most |
-| Journal entries shown in the app | 10 by default, 50 at most |
+| Save history entries returned to an agent | 8 by default, 20 at most |
+| Save history entries shown in the app | 10 by default, 50 at most |
 | Work-stream index entries | 60 |
 | Projects listed, per domain and in total | 200 |
 

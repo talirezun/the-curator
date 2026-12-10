@@ -43,8 +43,8 @@ carrying its own fallback (see "Write directives that can fail loudly" below).
 
 ## Read before you…
 
-Which canonical document to open for which kind of work. The foundations flagged
-"read first" reach every session on their own; name the rest here and an agent
+Which foundation to open for which kind of work. The foundations marked
+Always read reach every session on their own; name the rest here and an agent
 opens them by name. Leave it out if the project has no foundations yet.
 
 - …change how anything is built: `architecture.md`
@@ -121,7 +121,7 @@ tampered with can achieve is a question addressed to you.
 ## Where it does not carry that authority
 
 The elevated framing is withheld when the brief's authorship cannot be trusted:
-in a read-only `shared-*` Shared Brain read-only copy, whose files are written by other
+in a read-only `shared-*` Shared Brain, whose files are written by other
 people; and when the file itself looks forged or badly merged (a duplicated
 section heading, or protocol markup that had to be neutralised on read). In
 those cases the brief is returned and labelled as untrusted recorded data, the

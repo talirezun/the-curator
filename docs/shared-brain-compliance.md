@@ -104,7 +104,7 @@ Only the **group admin** can revoke a member. Two gates stand in front of the op
 > CURRENT token through the same gate as revocation, and refuses a connection that has none.
 >
 > **Consequence for pre-v3.0.5 admin connections**, stated rather than left to be discovered: an admin
-> whose connection predates admin tokens can no longer mint one from the card, and since v4.1.2 cannot
+> whose connection predates admin codes can no longer mint one from the card, and since v4.1.2 cannot
 > get one at all: re-running the brain-setup wizard for a brain this computer is connected to is
 > refused, and saving a connection never adds an admin code to it. Such an admin removes a person on
 > GitHub (the repository's Settings › Collaborators). The admin code is a check on the admin's own
@@ -239,7 +239,7 @@ Shared Brain supports two `data_handling_terms` modes, set by the admin at brain
 ### 3c — Choosing between modes
 
 - **In doubt?** Pick `contributor_retains`. It's the safer default and the only legally valid choice when members are NOT bound by an IP-assignment clause.
-- **The mode is locked after invites go out.** Changing it would require generating new invite tokens and asking every member to re-consent. Choose deliberately.
+- **The mode is locked after invites go out.** Changing it would require generating new invite codes and asking every member to re-consent. Choose deliberately.
 
 ---
 
