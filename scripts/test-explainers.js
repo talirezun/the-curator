@@ -90,7 +90,7 @@ const BANNED = [
   ['bytes', /\bbytes?\b/i], ['endpoint', /endpoint/i], ['route', /\broutes?\b/i], ['store', /\bstores?\b/i],
   ['bridge process', /bridge process/i], ['provenance', /provenance/i], ['supersede', /supersed/i],
   ['accumulate', /accumulat/i], ['verbatim', /verbatim/i], ['canonical', /canonical/i],
-  ['foundations', /foundation/i], ['working state', /working state/i], ['capture', /\bcaptur/i],
+  ['working state', /working state/i], ['capture', /\bcaptur/i],
   ['tokenizer', /tokeni[sz]er/i], ['synthesis', /synthesis/i], ['version number', /\bv\d+\./i],
   ['SHA', /\bsha\b/i], ['function_name(', /\b\w+_\w+\(/],
   // never a warning, cost, refusal or outcome (rule 6)
@@ -122,7 +122,7 @@ const SCREEN = new Set(SCREEN_WORDS);
  * strings; [] is a clean entry. The SAME function runs over the real copy
  * (§2–§4) and over deliberately broken copies (§9).
  */
-const ASK_TIP_LABELS = new Set(['About Ask', 'About Sources', 'About what this answer read']);
+const ASK_TIP_LABELS = new Set(['About Ask', 'About Cited pages', 'About what this answer read']);
 export function lintEntry(e) {
   const p = [];
   if (!e || typeof e !== 'object') return ['not an object'];
@@ -464,7 +464,7 @@ section('§9  SELF-TEST — THE LINTER CATCHES EACH BREAK (a clean pass is not v
   mut('a 15-word try', (e) => { e.try = 'a b c d e f g h i j k l m n o'; }, /try is 15/);
   mut('a total over 90', (e) => { e.visual.rows = [['read first', 'a b c d e f'], ['on request', 'a b c d e f'], ['not at start', 'a b c d e f'], ['Documents', 'a b c d e f'], ['Memory', 'a b c d e f']]; e.points.forEach((p) => { p.text = 'a b c d e f g h i j k l'; }); }, /total is \d+ words/);
   mut('an internal word', (e) => { e.points[0].text = 'Stored in the manifest.'; }, /banned "manifest"/);
-  mut('"foundations"', (e) => { e.lead = 'Your foundations.'; }, /banned "foundations"/);
+  mut('"canonical"', (e) => { e.lead = 'Your canonical documents.'; }, /banned "canonical"/);
   mut('a cost', (e) => { e.try = 'Check the cost first.'; }, /banned "cost"/);
   mut('a warning', (e) => { e.points[1].text = 'Warning: this is shared.'; }, /banned "warning"/);
   mut('a state word', (e) => { e.lead = 'Nothing is chosen yet.'; }, /banned "yet"/);
