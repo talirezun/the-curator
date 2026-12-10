@@ -524,7 +524,7 @@ const DOMAIN_BLURB = explainerHtml('domains.page');
 // thing with one text. `{btn, panel}`, composed once.
 const MIRROR_PROJECTS_NOTE = 'This read-only copy is read-only. Its projects cannot be created, renamed or deleted here: work in your own contributing domain instead.';
 const READONLY_SERVER_PROJECTS_NOTE = 'This server can list projects but not change them. Update The Curator to create, rename or delete a project from here.';
-const MIRROR_WARNING = 'Fix issues in your personal contributing domain instead; changes made here are overwritten on the next Get updates.';
+const MIRROR_WARNING = 'Repair issues in your own domain instead; changes made here are overwritten on the next Get updates.';
 
 // ── Module state ───────────────────────────────────────────────────────────
 // Kept at module scope (not reset on every onEnter) so switching away to
@@ -1346,7 +1346,7 @@ function onSharedLensChange(summary) {
  */
 function sharedHeadReading(summary) {
   if (!summary || typeof summary !== 'object' || summary.error) return '';
-  if (summary.enabled !== true) return 'off on this install';
+  if (summary.enabled !== true) return 'off in this copy of The Curator';
   const label = typeof summary.label === 'string' ? summary.label : '';
   const contributing = summary.contributingCount || 0;
   if (summary.kind === 'contributing' && contributing > 0) {
@@ -8744,7 +8744,7 @@ function renderBanner(banner) {
 function renderMirrorNote() {
   return renderStatus({
     title: 'This domain is a read-only Shared Brain read-only copy',
-    detail: 'Fixes here would be overwritten on the next Get updates — fix issues in your personal contributing domain, then send from Team’s brain.',
+    detail: 'Repairs here would be overwritten on the next Get updates — repair issues in your own domain, then send from Team’s brain.',
   });
 }
 

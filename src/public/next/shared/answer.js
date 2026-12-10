@@ -403,14 +403,14 @@ export function sourcesHtml(sources, mentions, opts) {
   }
   // THE COUNT IS PAGES, AND ONLY PAGES (v3.76.0, F9).
   const headWords = typeof map.head === 'string' && map.head && list.length ? map.head
-    : list.length ? 'Sources · ' + list.length + ' quoted' : 'Sources · no wiki page';
+    : list.length ? 'Cited pages · ' + list.length + ' quoted' : 'Cited pages · no wiki page';
   const cut = headWords.indexOf(' · ');
   const headHtml = cut > 0
     ? '<strong class="answer-sources-name">' + escHtml(headWords.slice(0, cut)) + '</strong>' + escHtml(headWords.slice(cut))
     : '<strong class="answer-sources-name">' + escHtml(headWords) + '</strong>';
   const more = map.more === true ? '<div class="answer-sources-more">' + escHtml(mwText('more')) + '</div>' : '';
   return (
-    '<section class="answer-sources' + (detail ? ' is-pro' : '') + (panel ? ' is-panel' : '') + (map.current === true ? ' is-on-map' : '') + '" aria-label="Sources">' +
+    '<section class="answer-sources' + (detail ? ' is-pro' : '') + (panel ? ' is-panel' : '') + (map.current === true ? ' is-on-map' : '') + '" aria-label="Cited pages">' +
       '<div class="answer-sources-head"><span class="answer-sources-words">' + headHtml + '</span>' +
         (typeof map.info === 'string' ? map.info : '') +
         (typeof map.headEnd === 'string' && map.headEnd ? '<span class="answer-sources-head-end">' + map.headEnd + '</span>' : '') +

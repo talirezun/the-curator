@@ -176,7 +176,7 @@ export function quietRows(o) {
 
 /**
  * C-12 / OQ-5 (v4.12.0): ONE quiet row under the list when original-file
- * names are garbled — "9 original file names are garbled · Fix… · free". Not
+ * names are garbled — "9 original file names are garbled · Repair… · free". Not
  * a page: never in the ring, the choices or the free count. It opens the same
  * previewed fix as Backup's original-files drawer (views/sync/garbled.js
  * openGarbledDrawer). `n` is GET /api/health/:domain `garbledSourceNames`;
@@ -191,7 +191,7 @@ export function garbledRow(n) {
   return '<li class="yh-quiet-row" data-row-key="quiet:garbled">' +
     '<button type="button" class="yh-quiet-btn" id="yh-open-garbled" data-yh-garbled="' + n + '">' + icon('source', { size: 15 }) +
       '<span class="yh-quiet-label">' + escapeHtml(n + (n === 1 ? ' original file name is garbled' : ' original file names are garbled')) + '</span>' +
-      '<span class="yh-quiet-note">Fix… · free</span>' + CHEV + '</button>' +
+      '<span class="yh-quiet-note">Repair… · free</span>' + CHEV + '</button>' +
     '<div class="yh-after"></div>' +
   '</li>';
 }

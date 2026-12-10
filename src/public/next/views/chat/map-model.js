@@ -142,7 +142,7 @@ export function mapHeadline(o) {
 export function sourcesHeadWords(o) {
   const x = o || {};
   const quoted = countOk(x.quoted) ? x.quoted : 0;
-  let s = 'Sources · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '') + W.titleOnlyAside(x.titleOnly, x.atLeast);
+  let s = 'Cited pages · ' + quoted + ' quoted' + (x.streaming ? ' so far' : '') + W.titleOnlyAside(x.titleOnly, x.atLeast);
   // Amendment 6 (ASK-5): a settled answer's read count is the read row's
   // ("+ 42 more pages read, not quoted ›"); the head says "Sources · 8 quoted".
   // While it streams there is no read row yet, so the head still says it.

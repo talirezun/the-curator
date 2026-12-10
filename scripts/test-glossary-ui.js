@@ -54,6 +54,10 @@ export const ALLOW = [
   { word: 'token', in: /mount token|Every caller must pass the token/, file: /^app\.js$/, why: 'a developer console warning, never drawn' },
   { word: 'token', in: /Unexpected token/, file: /user-errors\.js$/, why: 'the text of a browser JSON error the sentence catalogue recognises' },
   { word: 'token', in: /token breakdown|Token breakdown/, file: /views\/chat\.js$/, why: 'the model’s unit of text (Pro: tokens), the glossary’s "Token (model)"' },
+  // — git's own verbs, and ordinary English —————————————————————————
+  { word: 'push', in: /commit and push|push it|push here|git push/, why: 'git, about the project’s own repository (not Backup or a Shared Brain)' },
+  { word: 'pull', in: /git pull|pull there|pull the model that run is using/, why: 'git, or the plain verb for taking a model away; not Backup or a Shared Brain' },
+  { word: 'push', in: /somewhere to push to|unpushed work, push it/, why: 'git, about a repository the user owns' },
   // — "chat": the glossary's own term is "chat app" (an app that only reads the brain over MCP) ——
   { word: 'chat', in: /chat app/, why: 'glossary: “Chat app” is the term for an app that only reads the brain over MCP' },
   { word: 'Chat', in: /Chat apps?/, why: 'glossary: “Chat app”' },
@@ -102,13 +106,24 @@ export function visibleText(t) {
   return t.replace(/\u0000/g, ' ').trim();
 }
 
+/**
+ * Words retired in ONE area only. "Sources" is right for the files a person adds
+ * (Sources, Add a source) and wrong for the pages an answer quoted, which are
+ * "Cited pages" — so it is scanned in the files that draw an answer and the Map.
+ */
+const SCOPED = [
+  { word: 'Sources', files: /^(shared\/answer\.js|shared\/constellation\/|views\/chat\/|views\/chat\.js)/, why: 'the pages an answer quoted are Cited pages' },
+];
+
 const reOf = (w) => new RegExp('(?<![\\w-])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w-])', 'g');
 const RES = W.RETIRED_WORDS.map((w) => [w, reOf(w)]);
+const SCOPED_RES = SCOPED.map((x) => [x.word, reOf(x.word), x.files]);
 
 /** Every retired word found in one visible text, with whether the allow list excuses it. */
 export function findRetired(text, file = '', allow = ALLOW, words = RES) {
   const out = [];
-  for (const [w, re] of words) {
+  const list = words === RES ? [...words, ...SCOPED_RES.filter(([, , f]) => f.test(file)).map(([w, re]) => [w, re])] : words;
+  for (const [w, re] of list) {
     re.lastIndex = 0;
     let m;
     while ((m = re.exec(text))) {

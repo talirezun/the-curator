@@ -315,9 +315,9 @@ const stripEnum = (h) => h.replace(/^\d+[a-z]?\.\s+/, '');
 // Headings the v3.71.0 docs pass (P5) retitles or adds. Named so a red line
 // here says WHY on a branch where that pass has not merged yet.
 const P5_ANCHORS = new Set([
-  'documents--the-files-that-travel-with-a-project',
-  'memory--the-brief-handoffs-and-the-journal',
-  'session-start-and-the-context-window',
+  'foundations--the-files-that-travel-with-a-project',
+  'project-context--the-brief-handoffs-and-save-history',
+  'start-of-a-session-and-the-context-window',
 ]);
 const mdCache = new Map();
 const readDoc = (f) => { if (!mdCache.has(f)) mdCache.set(f, readFileSync(join(DOCS, f), 'utf8')); return mdCache.get(f); };

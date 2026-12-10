@@ -392,7 +392,7 @@ export function mapPanelHtml(o) {
   const n = Number.isInteger(x.count) && x.count >= 0 ? x.count : null;
   if (x.hidden) {
     return '<aside class="chp-map-panel chp-map-panel-min" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' +
-      button({ kind: 'secondary', size: 'sm', label: 'Sources' + (n !== null ? ' · ' + n : ''), id: 'chat-map-list-show', attrs: { 'aria-expanded': 'false' } }) +
+      button({ kind: 'secondary', size: 'sm', label: 'Cited pages' + (n !== null ? ' · ' + n : ''), id: 'chat-map-list-show', attrs: { 'aria-expanded': 'false' } }) +
     '</aside>';
   }
   return '<aside class="chp-map-panel" aria-label="' + escapeHtml(MAP_WORDS.panelTitle) + '">' + x.sourcesHtml + '</aside>';

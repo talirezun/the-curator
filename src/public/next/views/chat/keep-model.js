@@ -194,7 +194,7 @@ export function copyAsMarkdown(conv) {
       out.push('', text.trim());
       const pages = Array.isArray(m.citedPages) ? m.citedPages : Array.isArray(m.citations) ? m.citations : [];
       const uniq = [...new Set(pages.filter((p) => typeof p === 'string' && p))];
-      if (uniq.length) out.push('', 'Sources: ' + uniq.map(link).join(' · '));
+      if (uniq.length) out.push('', 'Cited pages: ' + uniq.map(link).join(' · '));
     }
   }
   const sel = Array.isArray(c.selection) ? c.selection.filter((s) => s && typeof s.path === 'string') : [];

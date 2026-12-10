@@ -495,7 +495,7 @@ export function emptyWords(o) {
   return {
     title: 'This domain isn’t part of a Shared Brain',
     line: 'A Shared Brain is a wiki a group writes together. You choose which of your domains send pages to it when you join.'
-      + (enabled ? '' : ' Shared Brain is off on this install; joining turns it on.'),
+      + (enabled ? '' : ' Shared Brain is off in this copy of The Curator; joining turns it on.'),
     join: enabled ? 'Join with an invite…' : 'Turn on Shared Brain and join…',
     start: enabled ? 'Start a new Shared Brain…' : 'Turn on Shared Brain and start one…',
   };

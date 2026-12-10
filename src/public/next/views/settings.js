@@ -849,7 +849,7 @@ function classifyFallback(fallback) {
     // than telling the user to go and do it in the shipping app.
     // v4.6.0 final round 2: Settings has no sidebar, so no "Updates button
     // in the sidebar" either — General's Check for updates is the one door.
-    action: 'Check for updates in General to pull a Curator release whose default model is live again.',
+    action: 'Check for updates in General to get a Curator release whose default model is live again.',
   };
 }
 

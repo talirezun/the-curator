@@ -141,6 +141,9 @@ export const RETIRED_WORDS = Object.freeze([
   'Memory', 'agent memory', 'Starting kit', 'read first', 'on request', 'not at start', 'index only', 'Index only',
   'Session start', 'SESSION START', 'Next session', 'Recent sessions', 'Past sessions', 'add-ons', 'Curator part',
   'Instruction block', 'Connect messaging', 'checkpoint',
+  // phrases and single words added once the first scan was green
+  'push', 'pull', 'memory', 'Window', 'Another Curator install', 'Two installs', 'two installs', 'agent tools', 'AI tools',
+  'Fix… · free',
 ]);
 
 /**

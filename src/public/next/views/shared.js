@@ -947,7 +947,7 @@ function renderSidebar(token) {
   if (state.loading) {
     body = gatedLoader(loadGate, 'Loading…', 'sidebar-note');
   } else if (!state.enabled) {
-    body = '<div class="sidebar-note">Not enabled on this install.</div>';
+    body = '<div class="sidebar-note">Not enabled in this copy of The Curator.</div>';
   } else if (state.connections.length === 0) {
     body = '<div class="sidebar-note">No Shared Brains connected yet.</div>';
   } else {
@@ -1047,7 +1047,7 @@ function renderDisabled() {
   const why = explainerMark('sb-enable-info', 'shared.enable');
   return (
     '<div class="sb-enable-card">' +
-      '<div class="sb-enable-title">Shared Brain is off on this install</div>' +
+      '<div class="sb-enable-title">Shared Brain is off in this copy of The Curator</div>' +
       '<p class="settings-hint-text">Unlocks this view, so you can join a group or set one up. ' +
       why.btn + '</p>' +
       why.panel +
@@ -1732,7 +1732,7 @@ function renderSharedTab() {
     if (lens.kind === 'none') {
       if (slug.startsWith('shared-')) {
         m.state = 'orphan';
-        m.orphanHtml = notice({ tone: 'attention', title: 'This read-only copy has no connection on this install.',
+        m.orphanHtml = notice({ tone: 'attention', title: 'This read-only copy has no connection in this copy of The Curator.',
           line: 'Get updates can’t refresh it. Join the brain again to resume, or delete this domain.',
           actions: [{ label: 'Join with an invite…', attrs: { 'data-sb-act': 'join', 'data-sb-key': ':join' } }] }) + flowErr;
       } else {

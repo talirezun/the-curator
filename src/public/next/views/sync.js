@@ -1264,8 +1264,8 @@ function renderSetupDecision(f) {
     return (
       '<div class="sync-decision sync-decision-info">' +
         '<div class="sync-decision-title">This folder is already backed up</div>' +
-        '<p class="sync-decision-body">Another Curator install on this ' + thisMachine() + ' already backs up this knowledge folder ' +
-        'to the same repository. This install will use that same backup history instead of starting a second ' +
+        '<p class="sync-decision-body">Another copy of The Curator on this ' + thisMachine() + ' already backs up this knowledge folder ' +
+        'to the same repository. This copy will use that same backup history instead of starting a second ' +
         'one \u2014 nothing in your folder is changed.</p>' +
         // Reached by "Use that repository instead": what was typed is said and
         // Cancel puts it back (never overwritten silently, audit 9).
@@ -1395,7 +1395,7 @@ function asideOutcomeHtml(o) {
 // The words of the split install (v3.32.0), kept: Disconnect is in "···" now.
 const SPLIT_TITLE = 'Two backup histories over one folder';
 function splitDetail() {
-  return 'Another Curator install on this ' + thisMachine() + ' also backs up this knowledge folder, through its own ' +
+  return 'Another copy of The Curator on this ' + thisMachine() + ' also backs up this knowledge folder, through its own ' +
     'separate backup history. Both send to the same repository, so each one’s changes ' +
     'arrive at the other as a merge — which can silently replace edited pages. ' +
     'To fix it: choose Disconnect in “···”, then Connect again with the same repository. The ' +

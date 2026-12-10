@@ -29,7 +29,7 @@ export const ARRANGING = 'Arranging your map…';
 // pages" in Sources and "quoted, no link to the others" on the map.
 export const UNLINKED = 'stands alone';
 export const UNLINKED_LEGEND = UNLINKED + ': no links to the other quoted pages';
-export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Sources';
+export const REGION_LABEL = 'Map of the pages behind this answer — the same pages are listed in Cited pages';
 export const VIEW_LABEL = 'The map: arrow keys move between the named pages, Enter opens one, Esc steps back, Shift and the arrow keys turn the map, plus and minus zoom, 0 flies back to the whole brain and keeps the answer on it; V moves, S selects, L opens Layers, X on a number adds or removes its page, ⌘Z or Ctrl+Z undoes a change to the selection';
 export const BUTTONS = Object.freeze({
   connect: 'Connect two pages',
@@ -51,7 +51,7 @@ export const MORE_SOON = 'more as the answer quotes them';
 export const PANEL_TITLE = 'The answer’s pages';
 export const BRAIN_PROMPT = 'Ask a question to light the pages it reads';
 export const LOAD_FAILED = 'The map could not load on this computer';
-export const LOAD_FAILED_LINE = 'Your answers and their Sources are not affected.';
+export const LOAD_FAILED_LINE = 'Your answers and their cited pages are not affected.';
 // ALSO_READ ('Also read') retired by the Ask redesign (Amendment 6): the pages
 // read and not quoted are the read row and its drawer (views/chat/read-drawer.js).
 /** Beside the map, the Sources' one colour key. */
@@ -60,7 +60,7 @@ export function numbersKey(domainLabel) {
 }
 
 /** Ask's band while the asked domain has no map yet (CN-11). */
-export const ARRANGING_LINE = 'Arranging your map of this domain… the answer and its Sources are not affected.';
+export const ARRANGING_LINE = 'Arranging your map of this domain… the answer and its cited pages are not affected.';
 /** Quoted pages written after the map was arranged. */
 export function notOnMapYet(count) {
   const n2 = Math.max(0, Math.round(+count || 0));
@@ -579,12 +579,12 @@ export function andMore(k) {
 
 /** "12 of 46 labelled · all in Sources" (CN-20). */
 export function labelsLimited(shown, total) {
-  return n(shown) + ' of ' + n(total) + ' labelled · all in Sources · point at a number for its title';
+  return n(shown) + ' of ' + n(total) + ' labelled · all in Cited pages · point at a number for its title';
 }
 
 /** The quoted entry (MAP-5, never-hide): "always shown" in EVERY state and
  *  on a narrow stage too — its short form keeps the words. */
-export const QUOTED_LEGEND = 'quoted — always shown, same numbers as Sources';
+export const QUOTED_LEGEND = 'quoted — always shown, same numbers as Cited pages';
 export const QUOTED_LEGEND_SHORT = 'quoted — always shown';
 /** The legend: only the entries present (one line or two). */
 /** Under this stage width the legend says its short words, spans the stage's
@@ -600,7 +600,7 @@ export function legend(o) {
   if (x.view !== 'answer') return [];
   const out = [];
   // CN-20: many quoted pages — only some carry a title on the map, all are in Sources
-  if (x.limited && x.limited.total > x.limited.shown) out.push({ key: 'limited', text: labelsLimited(x.limited.shown, x.limited.total), short: n(x.limited.shown) + ' of ' + n(x.limited.total) + ' labelled · all in Sources' });
+  if (x.limited && x.limited.total > x.limited.shown) out.push({ key: 'limited', text: labelsLimited(x.limited.shown, x.limited.total), short: n(x.limited.shown) + ' of ' + n(x.limited.total) + ' labelled · all in Cited pages' });
   // ONE line (Ask redesign): "① quoted — same numbers as Sources · ◌ stands
   // alone: no links to the other quoted pages · • read, not quoted"
   // `short`: the words on a narrow stage (under NARROW_STAGE_PX), where the

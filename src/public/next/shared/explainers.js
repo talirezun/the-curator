@@ -110,11 +110,11 @@ const E = {
     lead: 'What every agent harness reads at the start, part by part, against the model’s window on this computer.',
     visual: { type: 'meter' },
     points: [
-      { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
+      { icon: 'window', text: '**Context window** — how much your model can hold. Set per computer.' },
       { icon: 'gauge', text: '**Reading budget** — caps the foundations marked **Always read**. The brief and the latest handoff are always read in full.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
-    guide: { key: 'context.session-start', heading: 'What an agent reads at the start, and the context window' },
+    guide: { key: 'context.session-start', heading: 'Start of a session and the context window' },
   },
 
   'context.overview': {
@@ -192,12 +192,12 @@ const E = {
     lead: 'What an agent harness is handed the moment it starts: **the brief**, the latest handoff, and **Always read** documents.',
     visual: { type: 'meter' },
     points: [
-      { icon: 'window', text: '**Window** — how much your model can hold. Set per computer.' },
+      { icon: 'window', text: '**Context window** — how much your model can hold. Set per computer.' },
       { icon: 'gauge', text: '**Reading budget** — caps the foundations marked **Always read**. The brief and the latest handoff are always read in full.' },
       { icon: 'harness', text: 'The agent harness’s own share — its prompt and tools; your estimate.' },
     ],
     try: '**Change window or budget…** beside the picture opens the three settings.',
-    guide: { key: 'context.session-start', heading: 'What an agent reads at the start, and the context window' },
+    guide: { key: 'context.session-start', heading: 'Start of a session and the context window' },
   },
 
   // v3.77.0 — step 5, Setup. Rewritten v3.78.0 for the rebuilt step: what
@@ -222,7 +222,7 @@ const E = {
     },
     points: [
       { icon: 'folder', text: 'The **repository**: a code checkout, not your knowledge folder; set per computer.' },
-      { icon: 'computer', text: '**Computers** saved this project; two installs on one Mac count once.' },
+      { icon: 'computer', text: '**Computers** saved this project; two copies of The Curator on one Mac count once.' },
       { icon: 'refresh', text: '**Back up now** backs up, brings in others’ changes.' },
     ],
     try: 'Press **Connect an agent harness**. Unlisted? Pick **Another agent…**',
@@ -282,7 +282,7 @@ const E = {
     visual: { type: 'frame', here: 'second-brain' },
     points: [
       { icon: 'grow', text: 'New sources deepen the pages already there, not copy them.' },
-      { icon: 'agent', text: '**Projects** inside a domain give your agents memory.' },
+      { icon: 'agent', text: '**Projects** inside a domain give your agents project context.' },
       { icon: 'folder', text: 'Pages are plain files — Obsidian opens the same folder.' },
     ],
     try: 'Press **New domain**, then drop a PDF into **Add**.',
@@ -326,8 +326,8 @@ const E = {
 
   // Amendment 6 (§2.3): the answer's Sources and its read row.
   'ask.sources': {
-    label: 'About Sources',
-    title: 'Sources',
+    label: 'About Cited pages',
+    title: 'Cited pages',
     lead: 'The numbers match the answer and the Map; press a row to open its page. A page that stands alone has no links to the other quoted pages.',
     guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
@@ -497,7 +497,7 @@ const E = {
     points: [
       { icon: 'refresh', text: '**Send** sends your changes; **Get updates** brings the team’s wiki back.' },
       { icon: 'lock', text: 'The team’s wiki arrives as a read-only domain.' },
-      { icon: 'folder', text: 'It is optional; nothing leaves this computer until you push.' },
+      { icon: 'folder', text: 'It is optional; nothing leaves this computer until you send.' },
     ],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
@@ -514,7 +514,7 @@ const E = {
   'domains.overview': {
     label: 'About this domain’s figures',
     title: 'Overview',
-    lead: 'This domain in figures: the wiki pages it holds, and the projects that give agents memory.',
+    lead: 'This domain in figures: the wiki pages it holds, and the projects that give agents project context.',
     visual: {
       type: 'table',
       caption: 'Three kinds of context, one folder',
@@ -555,7 +555,7 @@ const E = {
   'domains.projects': {
     label: 'About projects',
     title: 'Projects',
-    lead: 'A project is one piece of work inside this domain, with its own memory for your agents.',
+    lead: 'A project is one piece of work inside this domain, with its own context for your agents.',
     points: [
       { icon: 'pencil', text: 'You write **the brief**: the goal and the firm decisions.' },
       { icon: 'agent', text: 'Agents save **Handoffs**, so each session starts where the last stopped.' },
@@ -590,10 +590,10 @@ const E = {
   'domains.agent-instructions': {
     label: 'About Copy agent instructions',
     title: 'Copy agent instructions',
-    lead: '**Copy agent instructions** copies a short paragraph telling your agent to use this project’s memory.',
+    lead: '**Copy agent instructions** copies a short paragraph telling your agent to use this project’s context.',
     points: [
       { icon: 'file', text: 'Paste it into the file your agent loads every session.' },
-      { icon: 'agent', text: 'It reads the memory first, then saves under its own harness’s handoff.' },
+      { icon: 'agent', text: 'It reads the project context first, then saves under its own harness’s handoff.' },
     ],
     try: 'Press **Copy agent instructions**, then paste it into your agent’s instructions file.',
     guide: { key: 'domains.agent-instructions', heading: 'Making sure your agent actually does it' },
@@ -603,7 +603,7 @@ const E = {
   'domains.new-project': {
     label: 'About creating a project',
     title: 'New project',
-    lead: '**New project** starts one piece of work in this domain, with memory your agents keep.',
+    lead: '**New project** starts one piece of work in this domain, with context your agents keep.',
     points: [
       { icon: 'folder', text: 'Any name works; saved lowercase with dashes. Nothing in the wiki moves.' },
       { icon: 'pencil', text: '**The brief** is optional; write it later in **What they read**.' },
@@ -643,7 +643,7 @@ const E = {
     points: [
       { icon: 'agent', text: '**Send** summarises your changed pages with your AI model.' },
       { icon: 'lock', text: 'Which domains take part is chosen when you join.' },
-      { icon: 'folder', text: 'Nothing leaves this computer until you push.' },
+      { icon: 'folder', text: 'Nothing leaves this computer until you send.' },
     ],
     guide: { key: 'shared.page', heading: 'Shared Brain' },
   },
@@ -1045,7 +1045,7 @@ const E = {
     title: 'Turning it on',
     lead: 'Turning **Shared Brain** on only unlocks this section. By itself it connects you to nothing.',
     points: [
-      { icon: 'folder', text: 'Nothing leaves this computer until you push a domain.' },
+      { icon: 'folder', text: 'Nothing leaves this computer until you send a domain.' },
     ],
     guide: { key: 'shared.getting-started', heading: 'Setup' },
   },
@@ -1165,7 +1165,7 @@ const E = {
       { icon: 'clock', text: 'The log of calls here may cover less than 14 days.' },
       { icon: 'computer', text: 'Other computers: what they saved and had open, as of their backup.' },
     ],
-    guide: { key: 'home.presence', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.presence', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
   // v4.12.0 integration (screen note C6): another computer's node on Home —
   // the honesty line is this ⓘ, not prose on the node.
@@ -1177,7 +1177,7 @@ const E = {
       { icon: 'computer', text: 'What it saved arrives with its last backup.' },
       { icon: 'agent', text: 'Its agent harnesses’ setup is read only on that computer.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
   // v4.12.1 (N-7, owner 2026-12-05): a check this computer cannot make —
   // Pro's steps-table cell is the marker "can’t check here" and this ⓘ; the
@@ -1190,7 +1190,7 @@ const E = {
       { icon: 'agent', text: 'The agent harness keeps it somewhere The Curator does not read.' },
       { icon: 'computer', text: 'A save from here still proves the harness picks the project up.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
   // v4.13.0 (owner T1): "Connected · entry not found" — a harness that
   // reached The Curator from this computer (a call within the in-use window,
@@ -1203,7 +1203,7 @@ const E = {
       { icon: 'agent', text: 'So its other setup steps can’t be checked here.' },
       { icon: 'computer', text: 'Its calls from here prove the connection; nothing needs you.' },
     ],
-    guide: { key: 'home.other-computer', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'home.other-computer', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
   'projects.set-up-later': {
     label: 'About Set up later',
@@ -1213,7 +1213,7 @@ const E = {
       { icon: 'harness', text: 'Not used for two weeks, not saved here for a month.' },
       { icon: 'check', text: 'Press **I use it** to bring one back to Handoffs.' },
     ],
-    guide: { key: 'projects.set-up-later', heading: 'Working with several agent tools and several computers — the setup checklist' },
+    guide: { key: 'projects.set-up-later', heading: 'Working with several agent harnesses and several computers — the setup checklist' },
   },
 
   // ── Chat (views/chat.js) ─────────────────────────────────────────────────
@@ -1256,7 +1256,7 @@ export const SCREEN_WORDS = [
   'Agent harnesses', 'Connect an agent harness', 'Another agent…',
   // Projects round 3 (P7-2): the tabs follow the questions.
   'Next handoff', 'What they read',
-  'Window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',
+  'Context window', 'Reading budget', 'Foundations at start', 'Copy agent instructions',
   'domain', 'Projects', 'New domain', 'Add a source', 'Add', 'PROJECT', 'Length', 'Model',
   'Wiki', 'Context', 'All', 'Scan', 'Providers & keys', 'Knowledge folder', 'MCP server',
   // v4.6.0 — Settings on the kit: its tab names and Spending limits.

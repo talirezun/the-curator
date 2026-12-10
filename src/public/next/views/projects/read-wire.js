@@ -661,7 +661,7 @@ export function mountWhatTheyRead(el, ctx) {
     const share = S.settings && Number.isInteger(S.settings.harnessEstimateTokens) ? S.settings.harnessEstimateTokens : null;
     const ro = readonly();
     const winCfg = { id: 'rd-win-lb', value: winSet ? String(winNow) : null, triggerText: windowWord(winNow) + (winSet ? '' : ' · default'),
-      ariaLabel: 'Window: ' + windowWord(winNow), minWidth: 220,
+      ariaLabel: 'Context window: ' + windowWord(winNow), minWidth: 220,
       options: choices.map((t) => ({ value: String(t), label: windowWord(t) })), onChange: (v) => putSetting({ contextWindowTokens: Number(v) }) };
     const budCfg = { id: 'rd-bud-lb', value: bo.value, triggerText: bo.trigger, ariaLabel: 'Reading budget: ' + bo.trigger, minWidth: 300, disabled: ro || !bo.options.length,
       options: bo.options.map((x) => ({ value: x.value, label: x.label })), onChange: (v) => { const p = bo.options.find((x) => x.value === v); if (p) setBudget(p.bytes); } };

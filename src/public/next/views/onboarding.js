@@ -282,7 +282,7 @@ const DOORS = [
   {
     id: 'agent',
     view: 'memory',
-    title: 'Give your agents memory',
+    title: 'Give your agents project context',
     body: 'Your agents read and write project context. No API key needed.',
   },
 ];

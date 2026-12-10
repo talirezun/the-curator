@@ -4110,7 +4110,7 @@ export function renderInstanceBanner(others) {
         '</div>' +
         'Two apps writing at once can corrupt a source being added — quit one before adding a source. ' +
         '<a href="' + INSTANCE_DOCS_URL + '" target="_blank" rel="noopener" ' +
-          'style="color:var(--accent-text)">Two installs, one knowledge folder</a>' +
+          'style="color:var(--accent-text)">Two copies of The Curator, one knowledge folder</a>' +
       '</div>' +
       '<button type="button" class="btn btn-ghost" id="instance-banner-dismiss">Dismiss</button>' +
     '</div>';

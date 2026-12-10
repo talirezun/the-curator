@@ -9144,7 +9144,7 @@ function renderThreadOnly(token, opts) {
     // links column — Sources' ⓘ says so
     map.info = infoTip({ id: 'ask-src-info-' + i, key: 'ask.sources', detail: mapAvail ? undefined : 'The Map is off, so no page is marked as standing alone.' });
     let sourcesBlock = sourcesHtml(rendered.sources, rendered.mentions, { detail: pro, map });
-    if (!sourcesBlock && readRow) sourcesBlock = '<section class="answer-sources" aria-label="Sources">' + readRow + '</section>';
+    if (!sourcesBlock && readRow) sourcesBlock = '<section class="answer-sources" aria-label="Cited pages">' + readRow + '</section>';
     const shown = !!map.current;
     const actions = answerActionsHtml({
       index: i, copy: true, reask: true,

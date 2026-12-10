@@ -278,7 +278,7 @@ export function selectedHeadline(rec, quoted) {
 export function selectedSourcesHead(rec, quoted) {
   const s = selectedWords(rec);
   if (!s) return '';
-  return 'Sources · ' + (countOk(quoted) ? quoted : 0) + ' quoted' + quotedOutsideNote(rec) + ' · ' + s;
+  return 'Cited pages · ' + (countOk(quoted) ? quoted : 0) + ' quoted' + quotedOutsideNote(rec) + ' · ' + s;
 }
 /**
  * Fix round C: the quoted count includes pages that were NOT in the selection
