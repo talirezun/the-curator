@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.14.0` | The Map release: a 3D map of the brain beside Ask with answer focus, Select and ask, layers and a light map; Ask plans which pages to read, then reads them; "latest" and "in month" questions select by publication date. |
 | `v4.13.0` | Who is working, handoffs, and what they read: Home says who is working where (in use now, open now, used), optional needs can wait (Not now, this computer only), an opt-in automatic backup every 15 min that sends only and pauses instead of answering, Agents' brain's Handoffs tab, What they read rebuilt into drawers with one Add a document door, and Back up now and automatic backup refuse to send an unfinished git state or conflict marks. |
 | `v4.12.1` | Quick truths after v4.12.0: one backup count everywhere (a grey rail count while changes wait, ◆ only for a need), one computer for one disk (no more "MacBook Pro · 2"), every computer named in Projects, a "Picks it up" row that presses, and Pro's steps table without per-computer or prose cells. |
 | `v4.12.0` | Computers get a name and are shown once; "in use" decides what needs you (one count); Home says who is working where; Next session splits Recent from Past sessions; Backup is rebuilt as "Backup and your computers" with the originals told honestly, and a previewed, undoable fix for garbled file names. |
