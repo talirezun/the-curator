@@ -44,7 +44,7 @@ export const SAVE_WORDS = Object.freeze({
   }),
   other: Object.freeze({ 'research-page': 'Save one research page', full: 'Save the whole conversation' }),
   view: 'Save this view',
-  viewSub: 'the selection, layers and this answer — kept with the chat · free',
+  viewSub: 'the selection, layers and this answer — kept with the conversation · free',
   views: 'Saved views',
   copy: 'Copy as Markdown',
   copySub: 'questions, answers, sources as [[links]] · free',

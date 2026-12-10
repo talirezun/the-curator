@@ -188,9 +188,9 @@ export function connectQuestion(steps) {
 export const CHIPS = Object.freeze({
   label: 'What the map draws',
   readPages: 'Read pages',
-  earlier: 'Earlier in this chat',
+  earlier: 'Earlier in this conversation',
   allLinks: 'All links',
-  info: 'Read pages: the pages read for this answer glint (on unless you turn it off). Earlier in this chat: the pages earlier answers in this chat quoted, half-lit. All links: every link between your pages, as thin lines. They change only what the map draws on this computer.',
+  info: 'Read pages: the pages read for this answer glint (on unless you turn it off). Earlier in this conversation: the pages earlier answers in this conversation quoted, half-lit. All links: every link between your pages, as thin lines. They change only what the map draws on this computer.',
 });
 export const CHIP_DEFAULTS = Object.freeze({ readPages: true, earlier: false, allLinks: false });
 
@@ -300,7 +300,7 @@ export function announceSelection(o) {
 export const OUTSIDE_SELECTION = 'not in your selection';
 export const OUTSIDE_SELECTION_EARLIER = 'from the earlier answer, not in your selection';
 /** The composer's line under a selection (CN-24.11). */
-export const SELECTION_LINE = 'Reads only the pages you selected · may refer to earlier answers in this chat';
+export const SELECTION_LINE = 'Reads only the pages you selected · may refer to earlier answers in this conversation';
 /** The card's free "Ask about this page ›": it makes the selection that one page (owner Q1). */
 export const ASK_PAGE = 'Ask about this page ›';
 
@@ -402,7 +402,7 @@ export const LAYER_TIPS = Object.freeze({
   titles: 'Each page’s title, more of them as you zoom in.',
   links: 'The links between your pages: the answer’s own, or every link, drawn as thin lines.',
   read: 'The pages this answer read but did not quote, as small lit dots.',
-  earlier: 'The pages earlier answers in this chat quoted, drawn half-lit.',
+  earlier: 'The pages earlier answers in this conversation quoted, drawn half-lit.',
   domains: 'Your domains’ names, with their page counts at the wide view.',
   types: 'Draws each dot by the folder its page is in: ● entity, ▲ concept, ■ summary.',
   mostLinked: 'A dashed ring on the pages the most other pages link to, in each domain.',
@@ -419,7 +419,7 @@ export const LAYER_WORDS = Object.freeze({
   // Fix round B (B2): the row counts the pages read and NOT quoted (43 beside the head's
   // "50 pages read"): its name says so, as the legend's "read, not quoted" does
   read: Object.freeze({ name: 'Read, not quoted', phrase: '', source: LAYER_TIPS.read }),
-  earlier: Object.freeze({ name: 'Earlier in this chat', phrase: '', source: LAYER_TIPS.earlier }),
+  earlier: Object.freeze({ name: 'Earlier in this conversation', phrase: '', source: LAYER_TIPS.earlier }),
   domains: Object.freeze({ name: 'Domains', phrase: 'names and counts', source: LAYER_TIPS.domains }),
   /** MAP-3: the on-disk key `types` is the SHAPES row (never switches itself on) */
   types: Object.freeze({ name: 'Shapes', phrase: 'on each dot', source: LAYER_TIPS.types }),
@@ -460,7 +460,7 @@ export const LAYER_LEGEND = Object.freeze({
   newPage: '✓ new = the page you just saved',
   // Fix round B (B3): "faint" is ONLY a page type switched off; an earlier answer's
   // pages are drawn half-lit (the shader's 0.3), and said so
-  earlier: 'half-lit = quoted by an earlier answer in this chat',
+  earlier: 'half-lit = quoted by an earlier answer in this conversation',
   allLinks: 'lines: all links',
   faint: 'faint = page types switched off',
   types: '● ▲ ■ entity · concept · summary',
@@ -565,7 +565,7 @@ export function tierExplain(o) {
 }
 
 /** GO BACK (CN-21): the answers of this chat, one choice away. */
-export const HISTORY = Object.freeze({ label: 'Answers in this chat', latest: 'Back to latest' });
+export const HISTORY = Object.freeze({ label: 'Answers in this conversation', latest: 'Back to latest' });
 export function historyItem(k, question) {
   const q = String(question || '').replace(/\s+/g, ' ').trim();
   return 'Q' + k + ' · ' + (q.length > 60 ? q.slice(0, 59) + '…' : q);

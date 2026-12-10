@@ -179,6 +179,7 @@ const used = new Set();
   for (const file of walk(NEXT)) {
     const rel = path.relative(NEXT, file);
     if (rel === path.join('shared', 'agent-instructions.js')) continue; // frozen in v4.15.0 (reported below)
+    if (rel === path.join('shared', 'words.js')) continue; // it LISTS the retired words (its constants are checked in §2)
     const src = readFileSync(file, 'utf8');
     const list = file.endsWith('.html') ? htmlStrings(src) : shownStrings(src);
     nFiles++;
@@ -192,7 +193,7 @@ const used = new Set();
     }
   }
   ok(nFiles > 100 && nStrings > 5000, `the scan really read the app (${nFiles} files, ${nStrings} strings)`);
-  ok(bad.length === 0, 'no retired word in any shown string (' + bad.length + ' found)', bad.slice(0, 60));
+  ok(bad.length === 0, 'no retired word in any shown string (' + bad.length + ' found)', bad.slice(0, 2000));
 }
 
 // ═══ §3b agent-instructions.js: frozen in v4.15.0, reported not failed ═══

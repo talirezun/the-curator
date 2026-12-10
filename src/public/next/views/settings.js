@@ -2860,7 +2860,7 @@ function renderAiTab(pro) {
     + (state.keysActionError ? '<div class="settings-inline-error">' + escapeHtml(state.keysActionError) + '</div>' + errorDetailHtml(state.keysActionError) : '')
     + renderFallbackBanner(k.fallback);
   const chatBlock = chat
-    ? settingsBlock(null, 'chat-row', 'Chat', '', chatRowHtml(chat) + (typeof lightModelNoteHtml === 'function' ? lightModelNoteHtml(k) : '') + (typeof planningRowHtml === 'function' ? planningRowHtml(k, false) : ''), null)
+    ? settingsBlock(null, 'chat-row', 'Ask', '', chatRowHtml(chat) + (typeof lightModelNoteHtml === 'function' ? lightModelNoteHtml(k) : '') + (typeof planningRowHtml === 'function' ? planningRowHtml(k, false) : ''), null)
     : renderChatBlock(k);
   // `stg-keys` and `stg-model` are the doors' anchors ("keys", "model"), in
   // BOTH modes (views/settings/model.js SECTION_ALIASES).
@@ -5423,7 +5423,7 @@ function renderModelBrowse(k, counts, f, rowsAll, crossBusy) {
             escapeHtml(qual ? 'Test again on my wiki' : 'Test on my wiki') + '</button>'
         : '';
       laneCell = ((isCuratorMeasured(m) || qual)
-        ? '<span class="browse-chatonly">chat only — measured</span>'
+        ? '<span class="browse-chatonly">Ask only — measured</span>'
         : '<span class="browse-unmeasured">not measured yet</span>') + measureBtn;
     }
     const ctx = formatTokenCount(m.contextLength);
@@ -5595,7 +5595,7 @@ function renderModelBrowse(k, counts, f, rowsAll, crossBusy) {
     // states it in as many words: price is a displayed FACT, never a quality
     // gate. A rule behind a click is not a rule.
     '<div class="browse-foot">' +
-      '<span class="browse-foot-t">Nothing here is hidden from chat. A model only leaves the ' +
+      '<span class="browse-foot-t">Nothing here is hidden from Ask. A model only leaves the ' +
       'build lane by failing a measurement, never by price.</span>' +
       '<span class="browse-foot-sp"></span>' +
     '</div>'
@@ -5871,7 +5871,7 @@ function renderModelListRow(p, k, crossBusy) {
   const isActive = !!(k.activeProvider && k.activeProvider === p.id);
   const pill = isActive
     ? '<span class="mlist-lane mlist-lane-live">builds your wiki</span>'
-    : '<span class="mlist-lane mlist-lane-idle">chat only</span>';
+    : '<span class="mlist-lane mlist-lane-idle">Ask only</span>';
 
   // A NULL list is "the server told us nothing about this provider" (an older
   // backend, a truncated payload); an EMPTY array is "it told us there are
@@ -6107,7 +6107,7 @@ function renderCatalogueSyncDetail(p, k, last) {
   const laneInfo = explainerMark('settings-fetched-lane-info-' + p.id, 'settings.fetched-models');
 
   const body =
-    '<span class="catalogue-sync-note">Fetched models arrive <strong>chat only</strong> — they have ' +
+    '<span class="catalogue-sync-note">Fetched models arrive <strong>Ask only</strong> — they have ' +
     'never been measured against The Curator’s add-a-source prompt.' + laneInfo.btn + '</span>' +
     laneInfo.panel +
     countsHtml + sessionOnly + funnelHtml + errHtml;
@@ -6401,7 +6401,7 @@ function renderBuildBlock(k, crossBusy) {
             '</tr>').join('') +
           '</tbody>' +
         '</table>' +
-        '<p class="settings-usedby-foot">Chat is separate: any connected model, per message, in the composer.</p>' +
+        '<p class="settings-usedby-foot">Ask is separate: any connected model, per message, in the composer.</p>' +
       '</div>' +
     '</details>'
   );
@@ -6564,7 +6564,7 @@ function renderBuildCurrent(k, pickDisabled, opts) {
         '</code>';
     } else if (pinEntry && !laneBuildsWiki(modelLaneOf(pinEntry, qualIndex(k)[pin] || null))) {
       cause = '<code class="mono">' + escapeHtml(pin) + '</code> has never been measured for ' +
-        'building a wiki — it is offered for chat only';
+        'building a wiki — it is offered for Ask only';
     } else {
       cause = 'it may no longer be offered, or may never have been measured for this job';
     }
@@ -6901,8 +6901,8 @@ function renderChatBlock(k) {
   let body;
   if (c.count === 0) {
     body = '<div class="settings-empty-card">' +
-      '<b>No models are available to chat yet.</b>' +
-      '<span>Connect a provider above. Chat will then be able to use every model that key reaches.</span>' +
+      '<b>No models are available to Ask yet.</b>' +
+      '<span>Connect a provider above. Ask will then be able to use every model that key reaches.</span>' +
       '</div>';
   } else {
     const label = buildModelDisplayName(k, { provider: c.provider, model: c.model }) || c.model;
@@ -6929,7 +6929,7 @@ function renderChatBlock(k) {
       (typeof recommendedAskRowsHtml === 'function' ? recommendedAskRowsHtml(k) : '') +
       ((typeof state !== 'undefined' && state && state.chatTypicalWords)
         ? '<p class="stg-typical" data-stg-chat-typical>' + escapeHtml(state.chatTypicalWords) + '</p>' : '') +
-      '<p class="settings-block-footnote">New chats start on ' + escapeHtml(label) +
+      '<p class="settings-block-footnote">New conversations start on ' + escapeHtml(label) +
       ' until you pick a model in the composer; the composer remembers your pick on this computer.</p>' +
       // Favourites are INERT here. The composer owns the star, and a star that
       // could be set in two places would be two writers on one localStorage
@@ -6945,7 +6945,7 @@ function renderChatBlock(k) {
   // connected" survives inside it rather than as a sentence of its own.
   const lede = 'Pick <strong>any</strong> model you have connected — per message, in the composer.';
 
-  return settingsBlock(3, 'chat', 'Chat', lede, body + (c.count === 0 || typeof lightModelNoteHtml !== 'function' ? '' : lightModelNoteHtml(k)) + (c.count === 0 || typeof planningRowHtml !== 'function' ? '' : planningRowHtml(k, true)), 'settings.chat');
+  return settingsBlock(3, 'chat', 'Ask', lede, body + (c.count === 0 || typeof lightModelNoteHtml !== 'function' ? '' : lightModelNoteHtml(k)) + (c.count === 0 || typeof planningRowHtml !== 'function' ? '' : planningRowHtml(k, true)), 'settings.chat');
 }
 
 /**
@@ -7989,7 +7989,7 @@ function renderCatalogueSync(p, k, crossBusy) {
       // Said once, here, rather than on every fetched row. It is the whole
       // point of the control and it must not be discoverable only by
       // expanding something.
-      '<span class="catalogue-sync-note">Fetched models arrive <strong>chat only</strong>. ' +
+      '<span class="catalogue-sync-note">Fetched models arrive <strong>Ask only</strong>. ' +
       'They have never been measured against The Curator’s add-a-source prompt, so they cannot build ' +
       'your wiki — ' + escapeHtml(p.name) + ' tells us what a model costs; only a real run can ' +
       'measure whether it does our job. <strong>Want one of them to build your wiki?</strong> Open its ' +
@@ -8852,10 +8852,10 @@ function renderModelLanes(list, defaultId, ctx) {
     'These cannot run adding sources, Health scans or Save to wiki. Some we measured and found unfit for that ' +
     'job; the rest nobody has measured against it at all, and are marked ' +
     '<span class="model-badge model-measured model-measured-none">not measured</span> — the provider ' +
-    'tells us what they cost, not whether they can do the job. All of them stay fully usable in chat, ' +
+    'tells us what they cost, not whether they can do the job. All of them stay fully usable in Ask, ' +
     'which you pick per message in the composer.';
 
-  const chatBody = head('model-lane-head-chat', 'Chat only', chatNote, chat.length) + ul(chat);
+  const chatBody = head('model-lane-head-chat', 'Ask only', chatNote, chat.length) + ul(chat);
 
   // ── THE FOLD MUST SURVIVE A REPAINT, AND MUST OPEN FOR A MEASUREMENT ──
   // Two independent arms, exactly as renderModelOption's row `<details>` has:
@@ -8887,7 +8887,7 @@ function renderModelLanes(list, defaultId, ctx) {
         (laneOpen ? ' open' : '') + '>' +
         '<summary class="model-lane-fold-summary">' +
           icon('chevronRight', 12) +
-          '<span class="model-lane-title">Chat only</span>' +
+          '<span class="model-lane-title">Ask only</span>' +
           '<span class="mono model-lane-count">' + escapeHtml(String(chat.length)) + ' models</span>' +
         '</summary>' +
         '<div class="model-lane-fold-body">' + chatBody + '</div>' +
@@ -9986,9 +9986,9 @@ function renderModelOption(m, index, defaultId, ctx) {
       : '';
     control = '<span class="model-pick-state model-pick-state-chat"' +
       ' title="' + escapeHtml('Nobody has measured this model against The Curator’s add-a-source prompt, so it ' +
-        'cannot be the model that builds your wiki. It is fully usable in chat, which you pick per ' +
+        'cannot be the model that builds your wiki. It is fully usable in Ask, which you pick per ' +
         'message in the composer.') +
-      '">chat only</span>' + measureBtn;
+      '">Ask only</span>' + measureBtn;
   } else if (c.readOnlyList === true) {
     // ── UNREACHABLE FROM THE SHIPPING PAGE, AND THE REASON MATTERS ────────
     //

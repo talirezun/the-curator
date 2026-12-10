@@ -105,7 +105,7 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
     m.plan = null; m.results = null; m.busy = null; m.noteHtml = '';
     m.skill = { kind: 'unknown', unseen: true, title: 'Knows how to use The Curator',
       sub: 'the my-curator skill · if the app takes skills, add it there · it can’t be checked here' };
-    m.tryIt = { title: 'Try it', sub: 'Ask this in a new chat; ' + tryAnswerWords(o.domainCount) + '.', question: TRY_QUESTION };
+    m.tryIt = { title: 'Try it', sub: 'Ask this in a new conversation; ' + tryAnswerWords(o.domainCount) + '.', question: TRY_QUESTION };
     return m;
   }
   const e = m.other ? null : (catalogue || []).find((x) => x && x.id === st.id) || null;
@@ -140,7 +140,7 @@ export function chatDoorModel(s, catalogue, status, o = {}) {
     sub: 'the my-curator skill · kept on your Claude account, so it can’t be checked here · upload it in Claude: Customize → Skills',
   };
   // 3 · TRY IT — a question, never a gate.
-  m.tryIt = { title: 'Try it', sub: 'Ask this in a new chat; ' + tryAnswerWords(o.domainCount) + '.', question: TRY_QUESTION };
+  m.tryIt = { title: 'Try it', sub: 'Ask this in a new conversation; ' + tryAnswerWords(o.domainCount) + '.', question: TRY_QUESTION };
   m.noteHtml = e ? chosenNoteHtml(e) : '';
   return m;
 }

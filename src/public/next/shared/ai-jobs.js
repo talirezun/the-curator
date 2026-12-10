@@ -33,7 +33,7 @@ export const AI_JOBS = Object.freeze([
   { id: 'shared-brain', label: 'Shared Brain push & synthesis', startedFrom: 'Domains › ④ Shared Brain', lane: 'build', mode: 'json', costShown: 'after (v3.67.1)',        modules: ['src/brain/sharedbrain-delta.js', 'src/brain/sharedbrain-synthesis.js'] },
   { id: 'reading-plan', label: 'Suggest a reading plan',        startedFrom: 'Context › ① Documents',    lane: 'build', mode: 'json', costShown: 'before · after',         modules: ['src/brain/reading-plan.js'] },
   { id: 'system-check', label: 'System check',                  startedFrom: 'Settings › General',       lane: 'build', mode: 'text', costShown: 'before',                 modules: ['src/brain/diagnostics.js'] },
-  { id: 'chat',         label: 'Chat',                          startedFrom: 'Chat composer',            lane: 'chat',  mode: 'text', costShown: 'after',                  modules: ['src/brain/chat.js'] },
+  { id: 'chat',         label: 'Ask',                          startedFrom: 'Ask composer',            lane: 'chat',  mode: 'text', costShown: 'after',                  modules: ['src/brain/chat.js'] },
 ].map(freezeRow));
 
 /**

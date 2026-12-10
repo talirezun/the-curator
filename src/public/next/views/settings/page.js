@@ -129,7 +129,7 @@ export function providersCardHtml(rowsHtml) {
 export function chatRowHtml(c) {
   const x = c || {};
   if (!x.label) return '';
-  const meta = [x.price, x.pick ? 'your pick in Chat: ' + x.pick : 'the same model unless you pick another in Chat'].filter(Boolean).join(' · ');
+  const meta = [x.price, x.pick ? 'your pick in Ask: ' + x.pick : 'the same model unless you pick another in Ask'].filter(Boolean).join(' · ');
   return '<div class="stg-card" data-stg-chat>' + row({ title: 'Answers on ' + x.label, meta }) + '</div>';
 }
 

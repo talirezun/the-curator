@@ -8722,9 +8722,9 @@ function sessionReachMonitor(data) {
       // …and Chat's figure is the store's min(this budget, Chat's
       // ceiling), so Lean reads 32,768 and Index only reads none.
       chatChars !== null
-        ? { key: 'Chat', value: chatWord,
+        ? { key: 'Ask', value: chatWord,
           sub: 'the smaller of this budget and ' + chatCeiling.toLocaleString('en-US') + ' characters' }
-        : { key: 'Chat', value: 'not measured', sub: 'the smaller of this budget and Chat’s ceiling' },
+        : { key: 'Ask', value: 'not measured', sub: 'the smaller of this budget and Ask’s ceiling' },
     ],
   });
 }

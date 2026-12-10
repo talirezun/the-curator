@@ -316,12 +316,12 @@ const E = {
     // v3.72.0: C2's multi-select claim ("the domain chips choose which wikis")
     // is gone with the chips, and the retired `chat.project` ⓘ folds in here.
     points: [
-      { icon: 'search', text: 'Each conversation reads one domain; another domain starts a new chat.' },
+      { icon: 'search', text: 'Each conversation reads one domain; another domain starts a new conversation.' },
       { icon: 'pencil', text: 'A pinned project adds its brief and **Documents**, read but never changed.' },
       { icon: 'window', text: '**Length** sets how long answers are; **Model** picks who answers.' },
     ],
     try: 'Ask “What do I know about …?” about something you added.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   // Amendment 6 (§2.3): the answer's Sources and its read row.
@@ -329,14 +329,14 @@ const E = {
     label: 'About Sources',
     title: 'Sources',
     lead: 'The numbers match the answer and the Map; press a row to open its page. A page that stands alone has no links to the other quoted pages.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'ask.read': {
     label: 'About what this answer read',
     title: 'What this answer read',
     lead: 'What the AI was given: the pages it read, the titles it saw and the conversation so far. A matching page is left out when space for pages runs out.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   // Amendment 7 (MAP-9, K): the Layers panel's ⓘ — each lead IS shared/constellation/model.js LAYER_TIPS[key], verbatim (pinned in test-constellation-layers-panel.js).
@@ -344,104 +344,104 @@ const E = {
     label: 'About the Layers panel',
     title: 'Layers',
     lead: 'Layers add marks to the map. Page types switched off turn faint; quoted pages and your selection always stay.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-titles': {
     label: 'About the Titles layer',
     title: 'Titles',
     lead: 'Each page’s title, more of them as you zoom in.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-links': {
     label: 'About the Links layer',
     title: 'Links',
     lead: 'The links between your pages: the answer’s own, or every link, drawn as thin lines.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-read': {
     label: 'About the read pages layer',
     title: 'Read, not quoted',
     lead: 'The pages this answer read but did not quote, as small lit dots.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-earlier': {
     label: 'About the earlier pages layer',
-    title: 'Earlier in this chat',
-    lead: 'The pages earlier answers in this chat quoted, drawn half-lit.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    title: 'Earlier in this conversation',
+    lead: 'The pages earlier answers in this conversation quoted, drawn half-lit.',
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-domains': {
     label: 'About the Domains layer',
     title: 'Domains',
     lead: 'Your domains’ names, with their page counts at the wide view.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-shapes': {
     label: 'About the Shapes layer',
     title: 'Shapes',
     lead: 'Draws each dot by the folder its page is in: ● entity, ▲ concept, ■ summary.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-most-linked': {
     label: 'About the Most linked layer',
     title: 'Most linked',
     lead: 'A dashed ring on the pages the most other pages link to, in each domain.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.connect-free': {
     label: 'About how the path is found',
     title: 'How paths are found',
     lead: 'Worked out from your page links, with no AI. It crosses domains only where both have a same-named page.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
   'map.layer-orphans': {
     label: 'About the Nothing links here layer',
     title: 'Nothing links here',
     lead: 'Pages no other page links to. Wiki health may list fewer: it skips the ones you dismissed.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.layer-recent': {
     label: 'About the Added recently layer',
     title: 'Added recently',
     lead: 'From each page’s “created” date, never a file’s time.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.type-summaries': {
     label: 'About the Summaries type',
     title: 'Summaries',
     lead: 'Summary pages: one for each source you added.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.type-entities': {
     label: 'About the Entities type',
     title: 'Entities',
     lead: 'Entity pages: the people, places, things and works your sources name.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.type-concepts': {
     label: 'About the Concepts type',
     title: 'Concepts',
     lead: 'Concept pages: the ideas your sources explain.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'map.type-others': {
     label: 'About the Other pages type',
     title: 'Other pages',
     lead: 'Pages outside the summaries, entities and concepts folders.',
-    guide: { key: 'chat.page', heading: 'Chat with your brain' },
+    guide: { key: 'chat.page', heading: 'Ask your brain' },
   },
 
   'domains.pages': {
@@ -654,7 +654,7 @@ const E = {
     label: 'About AI model & keys',
     title: 'AI model & keys',
     lead: '**AI model & keys** connects the AI that builds your wiki and says what it costs.',
-    visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Chat', 'Spending limits'] },
+    visual: { type: 'flow', caption: 'On this tab', steps: ['Providers', 'Your AI model', 'Ask', 'Spending limits'] },
     points: [
       { icon: 'lock', text: 'Paste a key from Gemini, Anthropic or OpenRouter.' },
       { icon: 'agent', text: '**Your AI model** runs adding a source, Save to wiki and **Wiki health**.' },
@@ -669,7 +669,7 @@ const E = {
     lead: '**Connect a provider** by pasting its key. Connect as many providers as you like.',
     points: [
       { icon: 'lock', text: 'The Curator calls the provider directly; your key stays on this computer.' },
-      { icon: 'search', text: 'Any connected provider can answer in **Chat** straight away.' },
+      { icon: 'search', text: 'Any connected provider can answer in **Ask** straight away.' },
       { icon: 'agent', text: 'Building your wiki needs a measured model: see **Your AI model**.' },
     ],
     guide: { key: 'settings.connect', heading: 'Providers — your keys' },
@@ -683,19 +683,19 @@ const E = {
     points: [
       { icon: 'check', text: 'Nothing to set per job: one choice covers them all.' },
       { icon: 'refresh', text: 'A model from another provider makes that provider the active one.' },
-      { icon: 'search', text: '**Chat** is separate: pick any model per message, in the composer.' },
+      { icon: 'search', text: '**Ask** is separate: pick any model per message, in the composer.' },
     ],
     guide: { key: 'settings.build', heading: 'Your AI model' },
   },
 
   // Block 3 · Chat — `settings-block-info-chat`.
   'settings.chat': {
-    label: 'About Chat models',
-    title: 'Chat',
-    lead: 'In **Chat**, any model you have connected can answer. Pick one per message, in the composer.',
+    label: 'About Ask models',
+    title: 'Ask',
+    lead: 'In **Ask**, any model you have connected can answer. Pick one per message, in the composer.',
     points: [
-      { icon: 'check', text: 'Your Chat choice never changes the model that builds your wiki.' },
-      { icon: 'refresh', text: 'The composer remembers your pick for every new chat on this computer.' },
+      { icon: 'check', text: 'Your Ask choice never changes the model that builds your wiki.' },
+      { icon: 'refresh', text: 'The composer remembers your pick for every new conversation on this computer.' },
     ],
     guide: { key: 'settings.chat', heading: 'The composer — Length and Model selectors' },
   },
@@ -706,7 +706,7 @@ const E = {
     title: 'All models',
     lead: '**All models** lists every model from the providers you connected, with search and filters.',
     points: [
-      { icon: 'search', text: 'Every model here can answer in Chat.' },
+      { icon: 'search', text: 'Every model here can answer in Ask.' },
       { icon: 'check', text: 'A badge marks the ones measured to build your wiki.' },
       { icon: 'file', text: 'Each column is a published fact or a measurement, not advice.' },
     ],
@@ -739,7 +739,7 @@ const E = {
   'settings.fetched-models': {
     label: 'About fetched models',
     title: 'Fetched models',
-    lead: 'Fetched models come straight from the provider’s own list, and answer in Chat only.',
+    lead: 'Fetched models come straight from the provider’s own list, and answer in Ask only.',
     points: [
       { icon: 'search', text: 'The price is published; only a real run shows how it builds.' },
       { icon: 'check', text: 'To build with one, test it on your own pages first.' },
@@ -829,7 +829,7 @@ const E = {
       { icon: 'agent', text: 'Claude, Cursor, Antigravity and other agents can use My Curator.' },
       { icon: 'lock', text: 'A read-only Shared Brain domain is never written to.' },
     ],
-    guide: { key: 'settings.mcp', heading: 'Three ways to talk to your knowledge (Chat · Obsidian · MCP)' },
+    guide: { key: 'settings.mcp', heading: 'Three ways to talk to your knowledge (Ask · Obsidian · MCP)' },
   },
 
   // MCP section 1 · Your AI apps — `mcp-sec-apps-info` (v3.90.0).
@@ -1270,7 +1270,7 @@ export const SCREEN_WORDS = [
   // page figures and buttons, Settings block titles and fields, the model
   // badges, Shared Brain and Sync controls.
   'PAGES', 'PROJECTS', 'Copy marker line', 'New project', 'Decide later',
-  'Connect a provider', 'Your AI model', 'Chat', 'All models', 'Wiki health',
+  'Connect a provider', 'Your AI model', 'Ask', 'All models', 'Wiki health',
   'measured for the build lane', 'measured on your wiki', 'not measured', 'Worth testing for this job',
   'Software update', 'Appearance', 'Text size', 'Menu bar', 'System check',
   'Connect your agent harnesses', 'Default domain for MCP writes', 'Tool map', 'Across projects',

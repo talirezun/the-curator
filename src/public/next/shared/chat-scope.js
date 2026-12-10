@@ -82,7 +82,7 @@ export function goToChatScoped(slug, opts) {
   const clean = (typeof slug === 'string' && slug.trim()) ? slug.trim() : null;
   if (!clean) {
     console.warn('[next/chat-scope] goToChatScoped() called without a domain slug — '
-      + 'opening Chat unscoped. The caller has a domain in hand or it has no business '
+      + 'opening Ask unscoped. The caller has a domain in hand or it has no business '
       + 'offering this control.');
     navigate('chat');
     return;
@@ -98,7 +98,7 @@ export function goToChatScoped(slug, opts) {
     else shell.requestChatScope(clean);
   } else {
     console.warn('[next/chat-scope] app.js does not export requestChatScope() — '
-      + 'opening Chat without a domain scope.');
+      + 'opening Ask without a domain scope.');
   }
   navigate('chat');
 }

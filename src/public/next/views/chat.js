@@ -1374,7 +1374,7 @@ async function boot(token, scopeReq) {
     if (!isCurrentMount(token)) return; // H1 fix — the mount that started this boot() may already be gone
     // v3.99.2: the plain sentence (server not running, or an old one still
     // running after an update), its detail remembered beside it.
-    state.loadError = plainError(err, { fallback: 'Chat could not load.' });
+    state.loadError = plainError(err, { fallback: 'Ask could not load.' });
     // Set BEFORE the paint, not after: renderShell reads it, and an error
     // frame rendered while `booted` is still false would show a loader
     // instead of the error.
@@ -3175,7 +3175,7 @@ function compileModelClause(runsOn, chat) {
   if (chat.id) differs = !!runModel && chat.id !== runModel;
   else differs = !!chat.provider && typeof runsOn.provider === 'string' && !!runsOn.provider && chat.provider !== runsOn.provider;
   if (!differs) return '';
-  return 'Save to wiki uses your AI model, not the model this chat is on (' + (chat.label || chat.id || chat.provider) + ').';
+  return 'Save to wiki uses your AI model, not the model this conversation is on (' + (chat.label || chat.id || chat.provider) + ').';
 }
 
 /**
@@ -3955,7 +3955,7 @@ function filterAskRowHtml() {
   if (!filterAskOffered()) return '';
   return (
     '<button type="button" class="chat-filter-ask" id="chat-filter-ask">' +
-      icon('plus', 12) + ' Ask this in a new chat' +
+      icon('plus', 12) + ' Ask this in a new conversation' +
     '</button>'
   );
 }
@@ -4651,8 +4651,8 @@ function projectKnowledgeReadout() {
   // knowledge IS its own domain, so "lives in another domain" would be false.
   if (!k.domains.includes(state.activeDomain)) {
     parts.push(k.defaulted
-      ? 'this chat is reading ' + state.activeDomain
-      : 'its knowledge lives in another domain \u2014 this chat reads only ' + state.activeDomain);
+      ? 'this conversation is reading ' + state.activeDomain
+      : 'its knowledge lives in another domain \u2014 this conversation reads only ' + state.activeDomain);
   }
   if (k.missing.length) {
     parts.push(k.missing.length === 1
@@ -4857,7 +4857,7 @@ function renderMain(token) {
   // the same density, so a derived id could collide (§8's guard).
   if (!state.booted && !state.loadError && state.domains.length === 0) {
     setMain(
-      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Chat', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-boot' }) +
+      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-boot' }) +
       gatedLoader(bootGate, 'Loading…'),
       token
     );
@@ -4871,10 +4871,10 @@ function renderMain(token) {
   // domain-creation surface of its own and the copy says where it is.
   if (state.domains.length === 0) {
     setMain(
-      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Chat', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-empty' }) +
+      renderViewHeader({ eyebrow: 'ask your wiki', title: 'Ask', info: CHAT_INFO, infoHtml: true, infoId: 'tx-vh-info-chat-empty' }) +
       emptyCard({
-        title: 'Nothing to chat with yet',
-        body: 'Chat needs at least one domain to talk to. Create one in Domains.',
+        title: 'Nothing to ask yet',
+        body: 'Ask needs at least one domain to question. Create one in Domains.',
         actionHtml: '<button class="btn btn-primary" id="chat-goto-domains">' +
           icon('plus', 13) + ' Go to Domains</button>',
       }),
@@ -4940,7 +4940,7 @@ function activeConversationRow() {
  * characters past 60 — so the two can never name one thread differently.
  */
 function chatHeadTitle() {
-  if (!state.activeConversationId) return 'New chat';
+  if (!state.activeConversationId) return 'New conversation';
   const row = activeConversationRow();
   if (row && row.title) return row.title;
   const first = state.thread.find(m => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim());
@@ -5440,7 +5440,7 @@ function renderComposerHtml(active) {
         // way `.provider-fallback-headline code` already takes it in
         // settings.css. Same rendering, one owner.
         '<span><code>' + escapeHtml(state.buildModelId) + '</code> is no longer offered by its ' +
-        'provider. Chat falls back rather than failing, and every answer names the model that ' +
+        'provider. Ask falls back rather than failing, and every answer names the model that ' +
         'actually ran.</span>' +
         button({ kind: 'secondary', size: 'sm', label: 'Open Settings', id: 'chat-model-gone-settings' }) +
       '</div>'
@@ -5876,7 +5876,7 @@ function slowTurnNoticeText(hint) {
   let timing = '';
   if (hint.kind === 'measured') {
     timing = hint.label + ' measured at about ' + formatDurationMs(hint.ms) +
-      ' per call in our testing, on a full add-a-source outline — a much larger prompt than a chat turn.';
+      ' per call in our testing, on a full add-a-source outline — a much larger prompt than an Ask turn.';
   } else if (hint.kind === 'unmeasured') {
     timing = 'We have no timing measurement for ' + hint.label + '. ' +
       'Across the models we have measured, one call took anywhere from ' +
@@ -8138,7 +8138,7 @@ function domainPickerCfg() {
     const name = d.displayName || d.slug;
     const pages = Number.isFinite(d.pageCount) ? d.pageCount : 0;
     const figure = pages.toLocaleString() + ' page' + (pages === 1 ? '' : 's');
-    const detail = (fixed && d.slug !== state.activeDomain ? 'new chat · ' : '') + figure +
+    const detail = (fixed && d.slug !== state.activeDomain ? 'new conversation · ' : '') + figure +
       (d.readonly === true ? ' · read-only' : '');
     return {
       value: d.slug,
@@ -8154,14 +8154,14 @@ function domainPickerCfg() {
     value: state.activeDomain || '',
     placeholder: 'Domain',
     ariaLabel: fixed
-      ? 'Domain: ' + currentName + '. This conversation is in ' + currentName + '; another domain starts a new chat'
-      : 'Domain for this chat',
+      ? 'Domain: ' + currentName + '. This conversation is in ' + currentName + '; another domain starts a new conversation'
+      : 'Domain for this conversation',
     triggerClass: 'lb-sm chat-pill chat-domain-pill' + (fixed ? ' is-fixed' : ''),
     rootClass: 'chat-domain-lb-root',
     prefer: 'up',
     footHtml: fixed
       ? '<p class="chat-dom-foot">This conversation is in <strong>' + escapeHtml(currentName) +
-        '</strong>. Another domain starts a new chat there.</p>'
+        '</strong>. Another domain starts a new conversation there.</p>'
       : '',
     onChange: (value) => switchDomain(value),
   };

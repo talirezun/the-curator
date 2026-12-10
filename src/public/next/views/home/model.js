@@ -706,7 +706,7 @@ export function presenceModel(p, o = {}) {
     return {
       id: h.id, label: h.label, chat, state, live: state === 'in-use-now', open: state === 'open-now',
       mono: monogram(h.id, h.label),
-      line: only ? 'its chat only' : chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
+      line: only ? 'its Ask only' : chat ? '' : [str(h.place) ? h.place : '', proj || (state === 'in-use-now' ? 'not on a project' : ''), save].filter(Boolean).join(' · '),
       sub: chatAge ? PRESENCE_WORDS.chatLine + ' ' + chatAge : '',
       used: state === 'used' && age ? withAge(USED, age) : '',
       // Open rows by when they opened, the rest by their last call.

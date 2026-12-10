@@ -370,7 +370,7 @@ export function proHeadLine(o) {
     if (x.startedAge) parts.push(String(x.startedAge));
   }
   if (x.project) parts.push('project ' + x.project);
-  if (x.tokensText) parts.push('about ' + String(x.tokensText).replace(/^≈\s*/, '') + ' tokens of this chat go with your next question');
+  if (x.tokensText) parts.push('about ' + String(x.tokensText).replace(/^≈\s*/, '') + ' tokens of this conversation go with your next question');
   return parts.join(' · ');
 }
 

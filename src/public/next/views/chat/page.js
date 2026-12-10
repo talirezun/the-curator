@@ -62,7 +62,7 @@ export function chatHeadHtml(o) {
     objectPage({
       identityDot: x.dotClass || '',
       kicker: x.domainName || '',
-      title: x.title || 'New chat',
+      title: x.title || 'New conversation',
       titleInfo: x.infoHtml || '',
       statusSentence: x.pro ? (x.sentence || '') : '',
       primaryAction: (x.mapHtml || '') + (x.actionHtml || ''),
