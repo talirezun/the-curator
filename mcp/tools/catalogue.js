@@ -57,7 +57,7 @@ export const TOOL_CATALOGUE = [
   { name: 'scan_semantic_duplicates', group: 'read',  mutates: false, purpose: 'Find pages describing one thing under different slugs.' },
   { name: 'get_health_dismissed',     group: 'read',  mutates: false, purpose: 'The health issues you chose to leave alone.' },
   { name: 'dismiss_wiki_issue',       group: 'write', mutates: true,  purpose: 'Stop a health issue surfacing on future scans.' },
-  { name: 'undismiss_wiki_issue',     group: 'write', mutates: true,  purpose: 'Bring a dismissed (shown in the app as Left as is) health issue back into scans.' },
+  { name: 'undismiss_wiki_issue',     group: 'write', mutates: true,  purpose: 'Bring a dismissed health issue back into scans.' },
   { name: 'save_working_state',       group: 'write', mutates: true,  purpose: "Save this session's handoff so the next one can continue." },
   { name: 'save_project_brief',       group: 'write', mutates: true,  purpose: 'Write the brief, only when you ask.' },
   { name: 'save_foundation',          group: 'write', mutates: true,  purpose: 'Write one canonical project document, only when commissioned.' },

@@ -165,7 +165,7 @@ async function biDigest() {
 // computed with RB_BASELINE_ROOT pointing at that checkout. Re-derived in
 // v3.67.1 under the pinned BI_HOSTNAME (the macOS-only value was 071e3ebc…).
 // RE-PINNED (v4.14.1, audit M2): only the `seen` map differs (delivered documents only; checked by stripping it from both dumps). Old: de81b9875c28….
-const BI_BASELINE = '378e0119ef3a1199d5f1828cad3d927865ff4020244a3e2fc74586c4b67394d7';
+const BI_BASELINE = '2d8b931a097779445d738a09640644dd26860c07a8536b9356f824fc4f39b3f6';
 if (BASELINE_MODE) {
   const b = await biDigest();
   console.log(`BASELINE ${b.digest} (${b.bytes} normalised bytes) from ${ROOT}`);
@@ -554,8 +554,8 @@ const storage = { listDomains: async () => ['alpha', 'bi'] };
   await WS.setReadingBudget('alpha', 'alpha', 65536);
   const r = await tools.getProjectContextHandler({ domain: 'alpha', project: 'alpha' }, storage);
   assert(/Reading budget: 64 KB, the owner's\./.test(r.report), 'the report: "Reading budget: 64 KB, the owner\'s."', r.report);
-  assert(/1 more document is kept but not listed at session start; the owner can name them\./.test(r.report),
-    'the report: "1 more document is kept but not listed at session start; the owner can name them."');
+  assert(/1 more foundation is kept but not listed at the start; the owner can name them\./.test(r.report),
+    'the report: "1 more foundation is kept but not listed at the start; the owner can name them."');
   // args.whatIf and args.what_if are IGNORED.
   const ignored = await tools.getProjectContextHandler({ domain: 'alpha', project: 'alpha', whatIf: { ownerBudgetBytes: 0 }, what_if: { ownerBudgetBytes: 0 } }, storage);
   assert(ignored.foundations.budget.source === 'owner' && ignored.foundations.budget.maxBytes === 65536,
@@ -585,7 +585,7 @@ section('11. THE CLI / HOOK MARKDOWN — the budget line and the foundations_rea
   const ctx = await WS.getProjectContext('alpha', 'alpha', { slugs: ['roadmap.md'] });
   const text = await md.renderFramedContextMarkdown(ctx);
   assert(text.includes("Reading budget: 64 KB — the owner's"), 'the rendering carries the owner\'s budget line');
-  assert(/1 more document is kept but not listed at session start/.test(text), '…and the hidden count');
+  assert(/1 more foundation is kept but not listed at the start/.test(text), '…and the hidden count');
   const m = /```json foundations_read\n(.+)\n```/.exec(text);
   assert(m, 'a fenced ```json foundations_read block is at the end');
   const map = m ? JSON.parse(m[1]) : {};

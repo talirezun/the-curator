@@ -250,7 +250,7 @@ const MEASURED = {
 for (const [label, text] of Object.entries(MEASURED)) {
   const d = describeSyncError(new Error(text));
   ok(d.code === 'sync-token-rejected', `${label}: code sync-token-rejected`, d);
-  ok(/rejected the token saved for Sync/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace token/.test(d.error),
+  ok(/rejected the token saved for Backup/.test(d.error) && /Nothing was lost/.test(d.error) && /Replace token/.test(d.error),
     `${label}: the sentence says what happened, that nothing was lost, and names Replace token`, d.error);
   ok(friendlyError(new Error(text)) === d.error, `${label}: friendlyError() returns the same sentence`);
 }
@@ -282,7 +282,7 @@ for (const [label, text] of Object.entries(MEASURED)) {
   ok(d.code === 'sync-failed', 'an unrecognised failure: code sync-failed', d.code);
   // v3.99.2 audit: the generic sentence no longer says "Nothing was lost": it
   // is the answer after a pull had already applied changes, too.
-  ok(/^Sync couldn’t finish\./.test(d.error) && /technical detail below/.test(d.error) && !/Nothing was lost|nothing was/i.test(d.error),
+  ok(/^Backup couldn’t finish\./.test(d.error) && /technical detail below/.test(d.error) && !/Nothing was lost|nothing was/i.test(d.error),
     'an unrecognised failure: a plain sentence and what to do, with no claim about what was lost', d.error);
   ok(!/git --git-dir|Command failed|--work-tree/.test(d.error) && leaks(d.error).length === 0,
     'the fallback message carries no git command, token or home folder', d.error);
@@ -326,7 +326,7 @@ section('§1c  Git missing: the words of the platform (2026-11-20, the Windows a
     }
     const app = run({ platform: 'win32', isBundle: true }, text);
     ok(/copy of git that comes with The Curator is missing or damaged/.test(app.error) &&
-       app.error.includes('https://github.com/talirezun/the-curator/releases') && /keeps your knowledge folder and settings/.test(app.error) &&
+       app.error.includes('https://github.com/talirezun/the-curator/releases') && /keeps your handoffs and settings/.test(app.error) &&
        !/Git for Windows/.test(app.error),
       `${label}: the Windows APP says its own git is missing or damaged, names the installer download, and does not send the user to Git for Windows`, app.error);
     const web = run({ platform: 'win32', isBundle: false }, text);
@@ -405,7 +405,7 @@ section('§1b  A status number counts only where git prints one; the detail scru
 
   // Off the Sync page the token sentence names where Replace token is.
   const el = describeSyncError(new Error(INCIDENT), { context: 'elsewhere' });
-  ok(el.code === 'sync-token-rejected' && /open Sync and use Replace token/.test(el.error) && !/on this page/.test(el.error),
+  ok(el.code === 'sync-token-rejected' && /open Backup and use Replace token/.test(el.error) && !/on this page/.test(el.error),
     'context elsewhere: "open Sync and use Replace token", never "on this page"', el.error);
 }
 

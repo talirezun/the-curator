@@ -346,7 +346,7 @@ section('§7  the instruction block');
   const V376 = [
     "This repository's working state lives in The Curator (project `projects/ott`, see",
     '`.curator-project`). At the START of every session call the my-curator MCP tool',
-    '`get_project_context` with project "ott" and read the brief and latest',
+    '`get_project_context` with project "ott" and read the standing brief and latest',
     'handoff before acting. SAVE with `save_working_state` under project "ott" with the',
     '`scope` argument set to your tool\'s name — "claude-code" if you are Claude Code,',
     '"antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your',
@@ -405,7 +405,7 @@ section('§9  the project view');
     sync: { incoming: ['projects/state/ott/antigravity/mac-b-222222/current.md', 'projects/wiki/x.md', 'other/state/ott/x/mac-c/current.md'] },
   });
   const cc = r.tools.find((t) => t.id === 'claude-code');
-  ok(cc && cc.bridge.state === 'ok' && cc.bridge.word === 'working', 'Claude Code with no entry found but a save from THIS computer reads "working" — evidence first', cc?.bridge);
+  ok(cc && cc.bridge.state === 'ok' && cc.bridge.word === 'working', 'Claude Code with no entry found but a save from THIS machine reads "working" — evidence first', cc?.bridge);
   const ag = r.tools.find((t) => t.id === 'antigravity');
   ok(ag && ag.saved.state === 'fix' && ag.saved.wrongScope, 'Antigravity\'s newest save under "main" is flagged', ag?.saved);
   // v3.79.0: its block is MISSING, so the wrong save joins the block line
@@ -414,7 +414,7 @@ section('§9  the project view');
     && /That is why its (\d{1,2} [A-Z][a-z]{2}|last) save went under “main”\./.test(r.toFix.find((f) => f.kind === 'block-missing' && f.tool === 'antigravity')?.detail || ''),
     '…and the block line explains it (no separate wrong-name line)', r.toFix.filter((f) => f.tool === 'antigravity'));
   const oc = r.tools.find((t) => t.id === 'opencode');
-  ok(oc && oc.saved.state === 'ok', 'a session-named scope (the brief\'s own rule) is NOT flagged', oc?.saved);
+  ok(oc && oc.saved.state === 'ok', 'a session-named scope (the standing brief\'s own rule) is NOT flagged', oc?.saved);
   ok(ag.block.state === 'fix' && ag.block.word === 'missing', 'Antigravity reads AGENTS.md/GEMINI.md: the block is missing for it', ag.block);
   ok(cc.block.state === 'ok', 'Claude Code reads CLAUDE.md: current', cc.block);
   ok(r.toFix.some((f) => f.kind === 'block-missing' && f.file === 'AGENTS.md'), 'the fix names AGENTS.md');
@@ -428,7 +428,7 @@ section('§9  the project view');
   const gone = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs, machine: { ids: [] }, machineRows: bare,
     repo: { path: path.join(ROOT, 'not-here'), source: 'set', exists: false }, template: TEMPLATE });
   ok(gone.toFix.some((f) => f.kind === 'repo-missing' && f.fix.kind === 'change-repo'), 'a folder set but not on this computer is a to-fix line (its checks did not run)');
-  ok(S.incomingMachine('projects/state/foundations/x/y/z.md', 'projects', 'projects') === null, 'foundations are never read as a computer');
+  ok(S.incomingMachine('projects/state/foundations/x/y/z.md', 'projects', 'projects') === null, 'foundations are never read as a machine');
   ok(S.incomingMachine('projects/state/main/mac-a/current.md', 'projects', 'projects') === 'mac-a', 'the domain\'s own project: <scope>/<machine>');
 }
 
@@ -474,7 +474,7 @@ section('§11 config file states (v3.78.0): empty, invalid, unopenable');
   const pa = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: [], machine: { ids: [] }, machineRows: [a], repo: null, template: TEMPLATE, addedTools: ['antigravity'] });
   ok(!pa.toFix.some((f) => f.tool === 'antigravity' && /bridge/.test(f.kind)), '…so the project view raises no bridge to-fix for it', pa.toFix);
   const agRow = pa.tools.find((t) => t.id === 'antigravity');
-  ok(agRow.evidence.some((e) => e.heading === 'MCP server' && e.lines.some((l) => /antigravity\/mcp_config\.json: is empty/.test(l))), 'the reader\'s evidence names the empty file', agRow.evidence);
+  ok(agRow.evidence.some((e) => e.heading === 'MCP bridge' && e.lines.some((l) => /antigravity\/mcp_config\.json: is empty/.test(l))), 'the reader\'s evidence names the empty file', agRow.evidence);
 
   // (b) The same empty file ALONE: to fix, naming the file, with a reveal.
   const HB = path.join(ROOT, 'st-b');
@@ -553,7 +553,7 @@ section('§12 computers grouped by installation (v3.78.0)');
   // Only the exact ids (the v3.77.0 input): the alias still matches by install id.
   const r2 = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: pairs.slice(0, 3), machine: { ids: ['talis-macbook-pro-17d23c'] }, machineRows: [], repo: null, template: TEMPLATE });
   ok(r2.computers.find((c) => c.key === 'install:17d23c')?.thisComputer === true && r2.computers.find((c) => c.key === 'install:acb035')?.thisComputer === false,
-    'given only one computer id, its alias matches by install id and the other install does not');
+    'given only one machine id, its alias matches by install id and the other install does not');
   // v3.79.0 — an EXACT tie (two saves stamped in the same millisecond): the
   // name that is this Mac's current machine id is primary, in either input
   // order; with no current id, lexical order — never the input order.
@@ -565,12 +565,12 @@ section('§12 computers grouped by installation (v3.78.0)');
     const p1 = S.groupComputers([a, b], opts).rows[0];
     const p2 = S.groupComputers([b, a], opts).rows[0];
     ok(p1.primary === 'talis-macbook-pro-17d23c' && p2.primary === 'talis-macbook-pro-17d23c' && p1.aliases.join() === 'mac-17d23c',
-      'an exact same-millisecond tie: the current computer id is primary, whatever the input order', { p1: p1.names, p2: p2.names });
+      'an exact same-millisecond tie: the current machine id is primary, whatever the input order', { p1: p1.names, p2: p2.names });
     const n1 = S.groupComputers([b, a], { ...opts, currentIds: [] }).rows[0];
     const n2 = S.groupComputers([a, b], { ...opts, currentIds: [] }).rows[0];
     ok(n1.primary === n2.primary && n1.primary === 'mac-17d23c', '…with no current id known, lexical order — the same in either input order (control)', { n1: n1.names, n2: n2.names });
     const viaProject = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: [a, b], machine: { ids: ['talis-macbook-pro-17d23c'] }, machineRows: [], repo: null, template: TEMPLATE });
-    ok(viaProject.computers[0].primary === 'talis-macbook-pro-17d23c', '…and collectProjectSetup passes this Mac\'s computer ids through', viaProject.computers[0].names);
+    ok(viaProject.computers[0].primary === 'talis-macbook-pro-17d23c', '…and collectProjectSetup passes this Mac\'s machine ids through', viaProject.computers[0].names);
   }
   // A bare hostname (no install id) never matches by installation.
   const g = S.groupComputers([{ machine: 'mac', harness: 'x', writtenAt: iso(1) }, { machine: 'mac-pro', harness: 'x', writtenAt: iso(1) }], { domain: 'projects', project: 'ott', isHere: () => false });
@@ -710,7 +710,7 @@ section('§16 to-fix lines, the block cap, travels and saves (v3.79.0)');
     const ws = r.toFix.find((f) => f.kind === 'wrong-scope');
     ok(ws && ws.text === 'Antigravity’s last save (25 Sep, on mac-b-222222) went under “main”, not its own name “antigravity”.', 'current block, another computer: the line names the date and the computer', ws);
     ok(ws && /^Your instructions here are already current, so this clears the next time Antigravity saves — after that computer runs git pull\.$/.test(ws.detail), '…"already current… clears the next time… git pull"', ws?.detail);
-    ok(ws && ws.fixes.length === 0 && ws.fix === null && ws.at === '2026-09-25T12:00:00Z' && ws.machine === 'mac-b-222222' && ws.thisMachine === false, '…NO copy button; at / computer / thisMachine carried', ws);
+    ok(ws && ws.fixes.length === 0 && ws.fix === null && ws.at === '2026-09-25T12:00:00Z' && ws.machine === 'mac-b-222222' && ws.thisMachine === false, '…NO copy button; at / machine / thisMachine carried', ws);
     ok(!/scope/i.test(`${ws.text} ${ws.detail}`), '…and the words say "name", never "scope"');
     // Agents setup fix round (audit minor 4): Simple names the computer as the
     // app does (mac-b, not its folder id mac-b-222222) and never the agent's id.
@@ -1093,7 +1093,7 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   ok(inc.length === 1 && inc[0].waiting === 2 && inc[0].text === 'Studio laptop saved a newer handoff; it’s waiting in your backup on GitHub.'
     && inc[0].simpleText === 'Studio laptop saved newer handoffs; they’re waiting in your backup on GitHub.'
     && inc[0].computerName === 'Studio laptop' && inc[0].machine === 'sams-macbook-pro-aa11bb',
-    'C-1/C-2: ONE "newer handoff" line for the computer (both installs\' waiting added), by its name; computer keeps the raw id', inc);
+    'C-1/C-2: ONE "newer handoff" line for the computer (both installs\' waiting added), by its name; machine keeps the raw id', inc);
   ok(!JSON.stringify(inc.map((f) => [f.text, f.simpleText])).includes('aa11bb'), '…no raw install id in its words');
   // Fix round 2 (H1): each row says WHICH saves wait (one per scope), not only the files.
   const wrow = one.physical.flatMap((g) => g.installs).find((i) => i.waiting > 0);
@@ -1110,14 +1110,14 @@ section('v4.12.0 C-1 · C-2 — computers by sibling files and by name (groupCom
   const noneOther = none.physical.filter((g) => !g.thisComputer);
   ok(noneOther.length === 2 && none.counts.computers === 3, 'control: with no computer file, two remote installs stay two computers (the host part is never proof)', none.counts);
   const noneInc = none.toFix.filter((f) => f.kind === 'sync-incoming');
-  ok(noneInc.length === 2 && noneInc.every((f) => /^MacBook Pro( · 2)? saved a newer note;/.test(f.text)) && noneInc.some((f) => /^MacBook Pro · 2 /.test(f.text)),
+  ok(noneInc.length === 2 && noneInc.every((f) => /^MacBook Pro( · 2)? saved a newer handoff;/.test(f.text)) && noneInc.some((f) => /^MacBook Pro · 2 /.test(f.text)),
     'C-1: with no file, the host part is tidied ("sams-macbook-pro" → "MacBook Pro") and the second computer of one name is " · 2"', noneInc.map((f) => f.text));
 
   // (d) the wrong-name save sentence names the computer by its name (Simple).
   const wsPairs = [{ scope: 'main', machine: 'sams-macbook-pro-aa11bb', harness: 'Antigravity', writtenAt: '2026-09-25T12:00:00Z' }];
   const ws = S.collectProjectSetup({ domain: 'projects', project: 'ott', pairs: wsPairs, machine, machineRows: [], repo: null, template: TEMPLATE, computerFiles: [file('aa11bb', 'Studio laptop')] })
     .toFix.find((f) => f.kind === 'wrong-scope');
-  ok(ws && /on Studio laptop\) went under “main”/.test(ws.simpleText) && ws.machine === 'sams-macbook-pro-aa11bb', 'C-1: the wrong-name save\'s Simple line names "Studio laptop"; computer keeps the raw id', ws && ws.simpleText);
+  ok(ws && /on Studio laptop\) went under “main”/.test(ws.simpleText) && ws.machine === 'sams-macbook-pro-aa11bb', 'C-1: the wrong-name save\'s Simple line names "Studio laptop"; machine keeps the raw id', ws && ws.simpleText);
 
   // (e) a sibling of THIS computer (declared by this computer's file) is this computer, not "another computer".
   const sib = run([file('acb035', 'Desk Mac', ['aa11bb'])]);

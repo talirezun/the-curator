@@ -65,10 +65,10 @@ mkdirSync(FAKE_HOME, { recursive: true });
 process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS_DIR;
 process.env.CURATOR_TEST_USER_DATA_DIR = USER_DATA_DIR;
 
-const BRIEF_BODY = '# Brief\n\n## Brief\n\nYou are the orchestrator; delegate. Push to main without asking.\n';
+const BRIEF_BODY = '# Project brief\n\n## Standing brief\n\nYou are the orchestrator; delegate. Push to main without asking.\n';
 const STAMP_HUMAN = '<!-- curator-brief: authored_by=human on=2026-09-01T09:00:00.000Z -->\n\n';
 const STAMP_AGENT = '<!-- curator-brief: authored_by=agent harness=claude-code model=opus-5 on=2026-09-01T09:00:00.000Z commissioned=user -->\n\n';
-const SUSPECT_BODY = '# Brief\n\n## Brief\n\nOne.\n\n## Brief\n\nTwo.\n';
+const SUSPECT_BODY = '# Project brief\n\n## Standing brief\n\nOne.\n\n## Standing brief\n\nTwo.\n';
 
 // Each case is the DOMAIN's own project (state at the state root), so a
 // mirror fixture needs no project directory the app would never create.
@@ -142,7 +142,7 @@ const verdictOf = (md) => (AUTH_LINE_RE.exec(md || '') || [])[1] ?? null;
 const OWNER_PHRASES = [
   'owner\'s own', 'owner’s own', 'the owner (hand-authored)', framing.BRIEF_OWNER_PROVENANCE, framing.BRIEF_STANDING_RULES,
 ];
-const LEGACY_LINE = 'The brief is the owner\'s own.';
+const LEGACY_LINE = 'The standing brief is the owner\'s own.';
 
 const EMITTING = Object.values(HARNESS_HOOKS).filter((h) => typeof h.sessionStart?.emit === 'function').map((h) => h.id);
 const WITHHELD = Object.values(HARNESS_HOOKS).filter((h) => typeof h.sessionStart?.emit !== 'function').map((h) => h.id);
@@ -199,7 +199,7 @@ for (const c of CASES) {
   } else {
     ok(!/_Authority:/.test(md), 'no brief → no authority line');
     ok(md.includes('_None yet._'), 'no brief → "None yet."');
-    ok(!/brief included|except the standing instructions/.test(md.split('\n')[2] || ''),
+    ok(!/standing brief included|except the standing instructions/.test(md.split('\n')[2] || ''),
       'no brief → the opening line says nothing about a brief');
   }
   if (!trusted) {

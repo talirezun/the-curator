@@ -533,7 +533,7 @@ try {
     ok('...with a Restore button and the ONE neutral trash row-action, labelled', /data-trash-restore>Restore<\/button>/.test(html)
       && html.includes('class="row-act trash-forever" data-trash-delete aria-label="Delete proj forever"'));
     ok('a taken name: the button says "Restore as main-restored" and the reason is unfolded',
-      html.includes('Restore as main-restored') && html.includes('role="note">Notes saved as &quot;main&quot; are there now.'));
+      html.includes('Restore as main-restored') && html.includes('role="note">Handoffs saved as &quot;main&quot; are there now.'));
     const orphanRow = html.split('<li').find((s) => s.includes('y--2026'));
     ok('no parent: NO Restore button, the reason in words', !orphanRow.includes('data-trash-restore') && orphanRow.includes('Restore the domain first'));
     ok('every name is escaped', !html.includes('<img src=x') && html.includes('&lt;img src=x onerror=1&gt;') && !html.includes('<b>x</b>'));

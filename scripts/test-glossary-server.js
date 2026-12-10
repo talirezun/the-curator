@@ -200,6 +200,7 @@ export function scanServer(root = ROOT, files = serverFiles(root)) {
 
 // Skills: allowed forms that are not retired in an agent's prose.
 const SKILL_ALLOW = [
+  { text: /another tool or computer may have saved since/, why: 'the sentence must equal the agent-instructions block byte for byte (test-agent-instructions); the block is frozen until the Setup release' },
   { text: /\borphan/i, why: 'the Health scan category is `orphans` and its fixer type is `orphanLink`; the skills say once what they are (pages nothing links to) and then use the type keys' },
   { text: /`mirror`|mirrored (from|document)|mirrors a repo|source\.kind|checkout/i, why: 'a foundation mirrored from a folder or repository (the `mirror` mode and the `mirror` authority value), not a Shared Brain copy' },
   { text: /\bmachine: |`machine`|\bmachine:"/, why: 'the `machine` field and argument of the tools' },
