@@ -36,7 +36,7 @@ import { requestProject, loadComputers, thisComputerLineHtml, wireThisComputerLi
 import { fmtAgeSkew as fmtAge } from '../shared/format.js';
 import { keptReadingNeeds, whoResumes, harnessState } from './projects/model.js';
 import { drawerContent } from '../shared/drawer.js';
-import { snoozedDrawerBody } from './home/page.js';
+import { snoozedDrawerBody, foldersDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
@@ -99,7 +99,7 @@ async function writeSnooze(method, body, token) {
   } catch { ok = false; }
   if (!ok) showToast({ key: 'hm-snooze', tone: 'attention', title: method === 'PUT' ? 'Could not snooze this' : 'Could not bring it back', lines: [(d && d.error) || 'Nothing was changed.'] });
   await readNeedsSnooze();
-  if (homeCache) setHomeNeedsCount(splitNeeds(homeCache).active.length);
+  if (homeCache) setHomeNeedsCount(HM.needsCount(splitNeeds(homeCache).active));
   if (isCurrentMount(token)) paint(token);
   return ok;
 }
@@ -138,6 +138,28 @@ function openSnoozedDrawer(token) {
   }));
 }
 
+/** Set the folders…: the grouped row's drawer — each project, its own press. */
+function openFoldersDrawer(token, key) {
+  if (!homeCache) return;
+  const it = splitNeeds(homeCache).active.find((x) => x.key === key);
+  if (!it || !it.fix || !Array.isArray(it.fix.target)) return;
+  const epoch = openReader(drawerContent({
+    kicker: 'Home · Agents’ brain',
+    title: it.title,
+    line: 'Set each project’s folder on this computer',
+    body: foldersDrawerBody(it.fix.target),
+    returnFocusTo: 'hm-fix-' + String(key).replace(/[^A-Za-z0-9_-]/g, '-'),
+  }), token);
+  if (epoch === -1) return;
+  const root = document.getElementById('reader-root');
+  if (!root) return;
+  root.querySelectorAll('[data-hm-fold-project]').forEach((b) => b.addEventListener('click', () => {
+    closeReader();
+    requestProject(b.getAttribute('data-hm-fold-domain') || '', b.getAttribute('data-hm-fold-project') || '', { needs: true });
+    navigate('memory');
+  }));
+}
+
 /** The last reading, kept across mounts (memory only). */
 let homeCache = null;
 let myToken = 0;
@@ -145,7 +167,7 @@ let painted = false;
 let needsPolls = 0;
 
 /** How many projects Home reads a kept reading for (the newest saves). */
-export const HOME_PROJECT_CAP = 8;
+export const HOME_PROJECT_CAP = 60;
 
 const getJson = (url) => fetch(url).then((r) => (r.ok ? r.json() : Promise.reject(Object.assign(new Error('HTTP ' + r.status), { status: r.status }))));
 
@@ -230,7 +252,7 @@ function modelOf(data) {
     backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
-    cards: HM.homeCards({ ...data, snoozed: split.snoozed }), sentence: HM.homeSentence({ ...data, needsCount: needs.length }), flow: HM.homeFlow(data),
+    cards: HM.homeCards({ ...data, snoozed: split.snoozed }), sentence: HM.homeSentence({ ...data, needsCount: HM.needsCount(needs) }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
 }
@@ -241,7 +263,7 @@ function paint(token) {
   const html = homePageHtml(m);
   if (!painted) { setMain(html, token); painted = true; } else patchMain(html, token);
   bind(token);
-  if (homeCache) setHomeNeedsCount(m.needs.length);
+  if (homeCache) setHomeNeedsCount(HM.needsCount(m.needs));
 }
 
 let bgTimer = null;
@@ -258,7 +280,7 @@ function refresh(token) {
   return readHome().then((data0) => {
     const data = withNewestSync(data0);
     homeCache = data;
-    setHomeNeedsCount(splitNeeds(data).active.length);
+    setHomeNeedsCount(HM.needsCount(splitNeeds(data).active));
     paint(token);
     // C-7: while the background scan is reading (or has domains waiting),
     // Home looks again in 20 s, so "checking…" turns into the result.
@@ -292,6 +314,7 @@ function onAct(token, el) {
     case 'open': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || ''); navigate('memory'); return;
     // C-14: the fix lives once, in Next session's needs home — it opens with that in view.
     case 'fix-next': requestProject(el.getAttribute('data-hm-domain') || '', el.getAttribute('data-hm-project') || '', { needs: true }); navigate('memory'); return;
+    case 'folders': openFoldersDrawer(token, el.getAttribute('data-hm-key') || ''); return;
     case 'backup': navigate('sync'); return;
     // v4.13.0 (N-8): Not now · back in 3 days, and the snoozed drawer.
     case 'snooze': snoozeRow(token, el.getAttribute('data-hm-key') || '').catch(() => {}); return;

@@ -2178,8 +2178,10 @@ Under the timeline, two rows:
   save, newest first: **Saved · Agent harness · Computer · Headline · Kept**. Pro adds **Saved
   under**, the name each save went under. A row opens that save.
 
-A save the Claude app's Code tab made on this computer says **Claude app (Code tab)** as its agent
-harness.
+A save is named by the agent harness that wrote it — **Claude Code**, on every screen (the latest
+handoff, Earlier work, the sidebar, each lane and dot). When it was made in the Claude app's Code tab on
+this computer, that is said after the name as the place (Pro: *Claude Code · Claude app · Code tab*).
+**Claude app · Code tab** is the name of the app's own row in the grid and in *Who can continue*.
 
 **Until the first save, the Handoffs tab is three steps** — *"Three steps, then your agent harness
 remembers"* — and the picture at the top is the same three steps as a rail:
@@ -2692,7 +2694,7 @@ older) + 769 replaced (headline only) · 2 computers"*.
 | Column | What it holds |
 |---|---|
 | **Saved** | The date and time, from the agent's own clock |
-| **Agent harness** | The agent harness that saved, under its one normalised name — `claude-code`, `Claude Code` and `Claude Code (desktop)` all read **Claude Code**; a save from the Claude app's Code tab on this computer reads **Claude app (Code tab)** |
+| **Agent harness** | The agent harness that saved, under its one normalised name — `claude-code`, `Claude Code` and `Claude Code (desktop)` all read **Claude Code**; a save from the Claude app's Code tab on this computer still reads **Claude Code**, with *Claude app · Code tab* as its place (Pro) |
 | **Computer** | The computer that saved it, by name |
 | **Headline** | That save's own one-line headline — *not* the project's, so a fortnight-old row shows what it was doing a fortnight ago |
 | **Kept** | *in full* (it is still a handoff) or *headline only* (a later save replaced it) |
@@ -3215,7 +3217,15 @@ optional, because the context layer and the MCP bridge do not need one.
   harness**. Only those raise ◆ — on Home, on the rail, in the Projects sidebar and on the Handoffs
   tab, all from the same count. Anything else found on this computer (an old Antigravity install
   you no longer open) moves to **Set up later** on the project's Agent harnesses tab: its problem is
-  still said there, with no ◆. **I use it** (in that harness's drawer) brings its ◆ back.
+  still said there, with no ◆. **I use it** (in that harness's drawer) brings its ◆ back. A harness
+  used on this computer for *another* project keeps its row on every project (under **Set up later**
+  here); it never disappears.
+- **A project's folder is a need only for a project in use here** (a call that named it in the last 14
+  days, a save of it from here in the last 30, or added here). An idle project with no folder set shows
+  it quietly under **Set up later**, never a ◆. When several projects need their folder, Home says it
+  **once** — *"5 projects have no folder on ‹computer›"* — with **Set the folders…**, a list that opens
+  each project's fix. One count everywhere: Home's header, the **Needs you** badge, the rail, the
+  Agents' brain card and the Projects sidebar's ◆ marks all come from the same list.
 - **Nothing is invented.** Home reads only what this computer already has: each domain's last
   Health scan, each Shared Brain's pages waiting, and each project's last setup reading kept on
   this computer. A project never checked here is **not checked** — never a need and never ✓. A

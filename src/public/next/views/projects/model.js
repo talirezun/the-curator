@@ -1708,6 +1708,7 @@ export function needHeadline(it, data, now = Date.now()) {
   const live = !!(use && use.inUseNow === true);
   return {
     title: t && word ? labelOf(t) + ' · ' + word : (it && it.reason) || '',
+    needId: it && isStr(it.id) ? it.id : null,
     tool: t ? t.id : null,
     // Fix round 2 (H8/E1): Home folds a backup-driven need into its Backup row.
     kind: f && isStr(f.kind) ? f.kind : null,
@@ -1837,6 +1838,12 @@ export function toolInUse(t) {
 /** An item is in use when it names no harness (a project-level need: the
  *  folder, another copy, the page's own) or when ANY harness it names is. */
 export function itemInUse(it, data) {
+  // v4.14.2: the project's FOLDER is a need only for a project in use on this
+  // computer (C-3, by this project's own evidence: a call naming it in 14 days,
+  // a save of it from here in 30, or added here) — an open connection counts
+  // on every project, so it is not evidence here. `projectUse` is the server's
+  // (setup.js attachInUse); absent (an older reading) = in use, as before.
+  if (it && it.id === 'folder') return !(data && data.projectUse && data.projectUse.inUse === false);
   const ids = Array.isArray(it && it.tools) ? it.tools.filter(isStr) : [];
   if (!ids.length) return true;
   const tools = ((data && data.tools) || []).filter((t) => t && isStr(t.id));
@@ -1851,7 +1858,14 @@ export function itemInUse(it, data) {
  * is in both, none in neither (scripts/test-in-use-count.js).
  */
 export function needsItems(data, o = {}) {
-  return onePressEach(allNeedsItems(data, o).filter((it) => itemInUse(it, data)));
+  // The folder item names only the harnesses in use here: a project in use
+  // does not make its idle harnesses need you (v4.14.2).
+  const inUseOnly = (it) => {
+    if (it.id !== 'folder' || !Array.isArray(it.tools)) return it;
+    const ts = ((data && data.tools) || []);
+    return { ...it, tools: it.tools.filter((id) => toolInUse(ts.find((t) => t && t.id === id)) !== false) };
+  };
+  return onePressEach(allNeedsItems(data, o).filter((it) => itemInUse(it, data)).map(inUseOnly));
 }
 
 /**
@@ -2739,10 +2753,18 @@ export function rangeLabel(days) {
   return days === 'all' ? 'Handoffs · all' : days === 7 || !days ? HANDOFFS_WEEK : 'Handoffs · last ' + days + ' days';
 }
 
-/** A save's agent harness on screen: the Claude app's attributed saves say "Claude app (Code tab)". */
+/**
+ * v4.14.2 — ONE NAME PER SAVE. A save is named by the agent harness that WROTE
+ * it ("Claude Code": the journal's own word, the same in the latest handoff,
+ * Earlier work, the sidebar, every lane and dot). Where the save was credited
+ * to the Claude app's Code tab (§6-2), that is the PLACE, said after the name
+ * by savePlace(), never instead of it. "Claude app · Code tab" is the name of
+ * the app's ROW (the grid, Who can continue) — a different thing from a save.
+ */
+export const CLAUDE_APP_PLACE = 'Claude app · Code tab';
+export function savePlace(s) { return s && s.rowId === 'claude-desktop' ? CLAUDE_APP_PLACE : ''; }
 export function saveWho(s) {
   if (!s) return 'An agent harness';
-  if (s.rowId === 'claude-desktop') return 'Claude app (Code tab)';
   return isStr(s.label) ? s.label : isStr(s.harnessId) ? s.harnessId : 'An agent harness';
 }
 
@@ -2789,7 +2811,7 @@ export function handoffsTimeline(resp, o = {}) {
     seen.set(id, lanes.length);
     // Pro names the harness under the computer; a newer save waiting on GitHub is still said (H1).
     const cs = compSub(s);
-    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) + (/waiting/.test(cs) ? ' · ' + cs : '') : cs });
+    lanes.push({ id, name: compName(s), sub: o.pro ? saveWho(s) + (savePlace(s) ? ' · ' + savePlace(s) : '') + (/waiting/.test(cs) ? ' · ' + cs : '') : cs });
   }
   // Bundles: one per lane × day × harness, newest first inside.
   const bundles = new Map();
@@ -2851,7 +2873,7 @@ export function saveDrawerModel(pick, bundle, one, o = {}) {
   const idx = list.indexOf(s);
   const same = list.length > 1;
   const saved = fullDate(s.at) + (same ? ' · ' + (idx === 0 ? 'the last' : 'one') + ' of ' + fmtCount(list.length) + ' saves that day' : '');
-  const facts = [{ k: 'Agent harness', v: saveWho(s) }, { k: 'Computer', v: comp }, { k: 'Saved', v: saved }];
+  const facts = [{ k: 'Agent harness', v: saveWho(s) + (savePlace(s) ? ' · ' + savePlace(s) : '') }, { k: 'Computer', v: comp }, { k: 'Saved', v: saved }];
   // Cold gate 7: no bytes in Simple — the size is a Pro fact.
   if (o.pro && Number.isFinite(s.bytes)) facts.push({ k: 'Size', v: fmtSize(s.bytes) });
   const headline = isStr(s.headline) ? s.headline : (one && isStr(one.headline) ? one.headline : '');

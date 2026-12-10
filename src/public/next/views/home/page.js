@@ -19,7 +19,7 @@ import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
-import { BRAIN_NAMES, HOME_BRAINS, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW } from './model.js';
+import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW } from './model.js';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -39,6 +39,7 @@ function fixButton(it) {
   const attrs = { 'data-hm-act': f.kind, 'data-hm-key': it.key };
   if (f.kind === 'send' || f.kind === 'review') attrs['data-hm-target'] = String(f.target);
   if (f.kind === 'open' || f.kind === 'fix-next') { attrs['data-hm-domain'] = f.target.domain; attrs['data-hm-project'] = f.target.project; }
+  if (f.kind === 'folders') attrs['aria-haspopup'] = 'dialog';
   return button({ kind: it.primary ? 'primary' : 'secondary', size: 'sm', label: f.label, paid: f.kind === 'send' && f.paid ? f.paid : undefined,
     id: 'hm-fix-' + String(it.key).replace(/[^A-Za-z0-9_-]/g, '-'), attrs });
 }
@@ -73,7 +74,7 @@ function needsList(items, snoozed) {
   if (!items.length) return '';
   const rows = items.map((it) => needRowHtml(it, fixButton(it) + notNowButton(it), it.detail ? ' · ' + esc(it.detail) : '')).join('');
   return '<section class="hm-needs" data-state="needs-you" aria-label="Needs you">' +
-    '<h2 class="hm-sec-head">Needs you ' + count(items.length, { need: true }) + '</h2>' +
+    '<h2 class="hm-sec-head">Needs you ' + count(needsCount(items), { need: true }) + '</h2>' +
     '<ul class="hm-needs-list">' + rows + '</ul>' + snoozedLineHtml(snoozed) + '</section>';
 }
 
@@ -85,6 +86,15 @@ export function snoozedDrawerBody(list, fmtDay) {
     ' · back ' + esc(fmtDay(it.until) || 'later'), 'off')).join('');
   return '<p class="kit-drawer-lede">Out of the ◆ count on this computer until the day shown — sooner if they change.</p>'
     + '<ul class="hm-needs-list hm-snoozed-list">' + rows + '</ul>';
+}
+
+/** The grouped folder row's drawer body: each project, its own press into its needs home. */
+export function foldersDrawerBody(targets) {
+  const rows = (Array.isArray(targets) ? targets : []).map((t, i) =>
+    '<li class="hm-need" data-state="needs-you" data-brain="agents"><span class="hm-need-text"><span class="hm-need-title">' + esc(t.project) + '</span></span>'
+    + '<span class="hm-need-fix">' + button({ kind: 'secondary', size: 'sm', label: 'Set the folder…', id: 'hm-folder-' + i,
+      attrs: { 'data-hm-fold-domain': t.domain, 'data-hm-fold-project': t.project } }) + '</span></li>').join('');
+  return '<p class="kit-drawer-lede">Each press opens that project’s fix, where you choose its folder on this computer.</p><ul class="hm-needs-list">' + rows + '</ul>';
 }
 
 function card(brain, c, loading) {

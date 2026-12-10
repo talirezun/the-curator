@@ -102,7 +102,7 @@ export function mergeNeedsSummary(p, entry) {
   const kept = typeof p.keptAt === 'string' ? Date.parse(p.keptAt) : NaN;
   if (Array.isArray(p.needs) && Number.isFinite(kept) && kept >= at - SAME_CHECK_MS) return p;
   const rows = entry.needs.filter((n) => n && str(n.title)).map((n) => ({
-    title: n.title, use: str(n.use) ? n.use : '', tool: n.tool || null, kind: n.kind || null,
+    title: n.title, use: str(n.use) ? n.use : '', tool: n.tool || null, kind: n.kind || null, needId: n.needId || null,
     computerName: n.computerName || null, live: n.live === true, reason: str(n.reason) ? n.reason : undefined,
     snoozeKey: typeof n.snoozeKey === 'string' ? n.snoozeKey : null, fromSummary: true,
   }));
@@ -211,11 +211,33 @@ export function homeNeeds(o = {}) {
         snoozeWord: reason || undefined,
         short: row.title,
         title: row.title,
+        needId: row.needId || null,
         detail: [str(p.project), rowUse, r.age ? 'checked ' + r.age : ''].filter(Boolean).join(' · '),
         live: rowLive,
         fix: { kind: 'fix-next', label: FIX_IN_NEXT, target: { domain: p.domain, project: p.project } },
       });
     });
+  }
+  // v4.14.2 (say once): several projects with the SAME project-level need
+  // (the folder is not set) are ONE row that counts them; one project keeps
+  // its own row. The count stays per project (`count`), so the header, the
+  // rail, the Agents' brain card and the sidebar's ◆ marks all say one number.
+  const folderRows = out.filter((x) => x.brain === 'agents' && x.needId === 'folder');
+  if (folderRows.length >= 2) {
+    const m = /\bon (.+?)\.?$/.exec(str(folderRows[0].title));
+    const where = m ? m[1] : 'this computer';
+    const at = out.indexOf(folderRows[0]);
+    const names = folderRows.map((x) => x.fix.target.project);
+    const group = {
+      key: 'agents:folders', brain: 'agents', needId: 'folders', count: folderRows.length,
+      short: fmtCount(folderRows.length) + ' projects have no folder',
+      title: fmtCount(folderRows.length) + ' projects have no folder on ' + where,
+      detail: 'So The Curator can’t check their instruction files there · ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + fmtCount(names.length - 3) : ''),
+      fix: { kind: 'folders', label: 'Set the folders…', target: folderRows.map((x) => ({ domain: x.fix.target.domain, project: x.fix.target.project })) },
+    };
+    const rest = out.filter((x) => !folderRows.includes(x));
+    rest.splice(Math.min(at, rest.length), 0, group);
+    out.length = 0; out.push(...rest);
   }
   // OQ-6 (recommended): a Backup need joins Home's list — ONE row per need
   // from GET /api/sync/status `needs` (C-10: needs only; incoming changes,
@@ -271,6 +293,12 @@ export function projectNeedRows(p, sync, o = {}) {
   const later = Number.isFinite(last) && Number.isFinite(kept) && last > kept;
   const marked = rows.map((r) => (r.kind === 'sync-incoming' && later ? { ...r, stale: true } : r));
   return o.keepStale ? marked : marked.filter((r) => !r.stale);
+}
+
+/** ONE count: what the header, the rail, the sentence and the band's badge say.
+ *  A grouped row stands for `count` projects (its own), every other row for one. PURE. */
+export function needsCount(list) {
+  return (Array.isArray(list) ? list : []).reduce((n, it) => n + (it && Number.isInteger(it.count) && it.count > 0 ? it.count : 1), 0);
 }
 
 /** The press that takes a project's need to its ONE fix (C-14, P7-3);

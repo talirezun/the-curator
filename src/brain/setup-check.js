@@ -1595,6 +1595,11 @@ export function collectProjectSetup(o) {
   // project while its grid did not list it. (The Claude app's chat is never a
   // harness: usedHere names the app only for its Code tab.)
   for (const id of usedHere) if (adapterFor(id)) ids.add(id);
+  // v4.14.2: a harness used or open on THIS computer for ANOTHER project is
+  // still found here — it keeps its row on this project, under "Set up later"
+  // (the in-use rule decides that, per project), never vanishes (OpenCode
+  // disappeared from a project it had not touched when use became per project).
+  for (const id of Array.isArray(o.usedElsewhere) ? o.usedElsewhere : []) if (adapterFor(id)) ids.add(id);
 
   const collision = toolScopeIds();
   const tools = [];
@@ -1613,7 +1618,7 @@ export function collectProjectSetup(o) {
       // (a call, an open connection or a save from this computer), or — for
       // Claude Code — only saves from another computer / an addition.
       row.shownBecause = m && m.configured ? 'found'
-        : (usedHere.has(id) || (s && s.thisMachine)) ? 'used'
+        : (usedHere.has(id) || (Array.isArray(o.usedElsewhere) && o.usedElsewhere.includes(id)) || (s && s.thisMachine)) ? 'used'
           : s ? 'saved' : 'added';
     }
     const evidence = [];

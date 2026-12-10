@@ -47,6 +47,8 @@ const withUse = (data, useOf) => {
     const u = useOf(t.id);
     if (u !== undefined) t.use = u;
   }
+  // v4.14.2: the project's folder need follows the PROJECT's own use (server: result.projectUse).
+  if ((d.tools || []).some((t) => t.use && typeof t.use.inUse === 'boolean')) d.projectUse = { inUse: d.tools.some((t) => t.use && t.use.inUse === true), why: null };
   return d;
 };
 const USE = {

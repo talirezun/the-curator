@@ -413,6 +413,15 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
     t.use = { ...u, state: presenceState(u) };
     byTool.set(t.id, t.use.inUse);
   }
+  // v4.14.2: is the PROJECT in use here — by its own evidence only (a call that
+  // named it, a save of it from here, added here); an open connection is on
+  // every project and proves nothing about this one.
+  let projectWhy = null;
+  for (const t of result.tools || []) {
+    const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: [] });
+    if (u.inUse) { projectWhy = u.why; break; }
+  }
+  result.projectUse = { inUse: projectWhy !== null, why: projectWhy };
   for (const f of result.toFix || []) {
     f.inUse = typeof f.tool === 'string' && byTool.has(f.tool) ? byTool.get(f.tool) : true;
   }
@@ -465,6 +474,7 @@ export async function projectNeedsFor(domain, project) {
       return { ...r, reason: reason || undefined };
     });
     return rows.map((r, i) => ({
+      needId: r.needId || null,
       key: 'agents:' + domain + '/' + project + ':' + i,
       snoozeKey: r.tool && r.reason ? 'agents:' + domain + '/' + project + ':' + r.tool + ':' + reasonId(r.reason) : null,
       title: r.title, tool: r.tool || null, reason: r.reason || null, kind: r.kind || null,
@@ -551,11 +561,12 @@ async function projectPayload(domain, project) {
       { sessions: p && hereIds.has(p.machine) ? facts.sessions : [], connected: facts.connected },
     );
     const usedHere = harnessesUsedHere(facts, project, Date.now());
+    const usedElsewhere = [...harnessesUsedHere(facts, null, Date.now())].filter((h) => !usedHere.has(h));
     const result = collectProjectSetup({
       domain, project, pairs, machine: mf, machineRows, home: home(),
       repo, marker, template: TEMPLATE, addedTools: getSetupTools(), customTools: customToolIds(),
       sync, thisVersion: appVersion(), instructionGit, domainNeeded, nameInDomains,
-      computerFiles, thisComputerName, rowOfPair, usedHere: [...usedHere],
+      computerFiles, thisComputerName, rowOfPair, usedHere: [...usedHere], usedElsewhere,
     });
     listedTools.set(`${domain}/${project}`, result.tools.map((t) => ({ id: t.id, label: t.label, custom: !!t.custom })));
     // v4.12.0 (C-3): "in use" on THIS computer, from ONE pure function
