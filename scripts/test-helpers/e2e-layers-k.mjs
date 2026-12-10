@@ -92,9 +92,9 @@ export async function runLayersChecks(C) {
       full: f && { kind: f.getAttribute('data-kit-btn'), name: f.getAttribute('aria-label'), title: f.title, icon: (f.querySelector('svg[data-icon]') || { getAttribute: () => null }).getAttribute('data-icon') }, close: x && { kind: x.getAttribute('data-kit-btn'), name: x.getAttribute('aria-label') },
       order, hasKeep: !!document.querySelector('#chat-map .chp-map-head [data-keep], #chat-map .chp-map-head #chat-map-keep') };
   });
-  step('★ k1 (m1): "Connect two notes" and "Clear the map" are TEXT buttons — no icon — with a tooltip (title + aria-description)',
-    head.connect && head.clear && !head.connect.svg && !head.clear.svg && head.connect.text === 'Connect two notes' && head.clear.text === 'Clear the map'
-    && head.connect.title === 'Find the pages that link two notes' && head.connect.desc === head.connect.title && head.clear.title === 'Remove this answer from the map' && head.clear.desc === head.clear.title, JSON.stringify(head));
+  step('★ k1 (m1): "Connect two pages" and "Clear the map" are TEXT buttons — no icon — with a tooltip (title + aria-description)',
+    head.connect && head.clear && !head.connect.svg && !head.clear.svg && head.connect.text === 'Connect two pages' && head.clear.text === 'Clear the map'
+    && head.connect.title === 'Find the pages that link two pages' && head.connect.desc === head.connect.title && head.clear.title === 'Remove this answer from the map' && head.clear.desc === head.clear.title, JSON.stringify(head));
   step('★ k1: then a divider, then Full screen and Close as ICON buttons', head.full && head.close && head.full.kind === 'icon' && head.close.kind === 'icon' && head.full.name === 'Full screen' && head.full.title === 'Full screen' && head.close.name === 'Close the map'
     && head.order.join(',') === 'chat-map-connect,chat-map-clear,chp-map-sep,chat-map-full,chat-map-close', JSON.stringify(head.order));
   const moveFace = await evalIn(`(() => { const K = ${KIT}; const on = document.querySelector('#chat-map .cst-tools [data-kit-seg][aria-checked="true"]'); const bg = K.bgOf(on); const h = K.hs(bg); return { text: on.textContent.trim(), ...h, textRatio: K.textOn(on) }; })()`);
@@ -198,7 +198,7 @@ export async function runLayersChecks(C) {
   await delay(300);
   const tip = await page.evaluate((p) => { const t = document.getElementById('cst-ly-tip-orphans'); const pn = document.querySelector(p).getBoundingClientRect(); const r = t.getBoundingClientRect();
     return { open: !t.hidden, inside: r.left >= pn.left - 1 && r.right <= pn.right + 1 && r.top >= pn.top - 1 && r.bottom <= pn.bottom + 1, text: t.innerText.replace(/\s+/g, ' '), expanded: document.getElementById('cst-ly-tip-orphans-btn').getAttribute('aria-expanded') }; }, PANEL);
-  step('★ k5 (m3): the "Nothing links here" ⓘ opens INSIDE the panel (in Simple) with the plain caveat', tip.open && tip.inside && /Pages no other page links to\. Wiki health may list fewer: it skips the ones you dismissed\./.test(tip.text), JSON.stringify(tip));
+  step('★ k5 (m3): the "Nothing links here" ⓘ opens INSIDE the panel (in Simple) with the plain caveat', tip.open && tip.inside && /Pages no other page links to\. Wiki health may list fewer: it skips the ones you left as is\./.test(tip.text), JSON.stringify(tip));
   await shot('k-m3-orphans-tip');
   await keyDown('Escape', 'Escape', 27);
   await delay(300);

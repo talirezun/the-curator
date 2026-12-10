@@ -94,7 +94,7 @@ console.log('\n§3 a chat app: on Home with its own word, never in the grid');
 {
   const t = text(homeHtml(PRES, false));
   // RETIRED BY NAME (v4.13.0, m1 / N-6): "asked your notes ‹age› · a chat app".
-  ok(/Claude app its Ask: last searched your brain 40 min ago/.test(t), 'Home: "Claude app · its Ask: last searched your brain 40 min ago"', t);
+  ok(/Claude app its chat: last searched your brain 40 min ago/.test(t), 'Home: "Claude app · its chat: last searched your brain 40 min ago"', t);
   const data = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/agents-setup/ready.json'), 'utf8'));
   data.tools.push({ id: 'claude-desktop', label: 'Claude app', kind: 'chat-app', use: { inUse: true, why: 'used', inUseNow: true } });
   const g = M.harnessGrid(data, { machineWord: 'computer', now: NOW });

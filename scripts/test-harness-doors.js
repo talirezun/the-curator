@@ -121,7 +121,7 @@ section('§2 D1 — the real two-setup cases, and the two that are not');
   // and works on projects"; "the Claude app's chat is a chat app: Your brain
   // only, one surface".
   ok(cc.surfaces.map((s) => s.id).join() === 'terminal,vscode,jetbrains' && cc.useCases.includes('project'), 'Claude Code (the CLI) runs in the Terminal, VS Code and JetBrains — never the Code tab — and works on projects', cc.surfaces.map((s) => s.id));
-  ok(JSON.stringify(cd.useCases) === '["knowledge"]' && cd.surfaces.map((s) => s.id).join() === 'chat,code-tab', 'the Claude app holds its Ask AND its Code tab (one file); its door is Your brain', cd.surfaces.map((s) => s.id));
+  ok(JSON.stringify(cd.useCases) === '["knowledge"]' && cd.surfaces.map((s) => s.id).join() === 'chat,code-tab', 'the Claude app holds its chat AND its Code tab (one file); its door is Your brain', cd.surfaces.map((s) => s.id));
   ok(HP.runsInWords(cd.surfaces) === 'Runs in the Claude app’s chat · its Code tab', 'B: "Runs in the Claude app’s chat · its Code tab" (was "Runs in Ask")', HP.runsInWords(cd.surfaces));
   ok(/covers its Chat and its Code tab/.test(cd.oneSetup) && /Terminal and VS Code read Claude Code/.test(cd.oneSetup),
     'the Claude app row says one install covers Chat and the Code tab, and that the Terminal and VS Code are Claude Code\'s own line (owner, 2026-12-02)');

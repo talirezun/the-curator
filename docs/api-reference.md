@@ -3606,7 +3606,7 @@ a command on the login-shell PATH (the SAME one shell the rows' detection uses �
 asks it once for both), or a VS Code extension's FOLDER NAME under `~/.vscode/extensions`. Names
 only, never a file's contents; only signals whose names were verified are seeded. Off a Mac every
 surface is `null`. Each install `results[]` item also carries `appName` (v4.11): the APP to quit and
-reopen — "the Claude app" for the row labelled "Claude app (Ask)".
+reopen — "the Claude app" for the row labelled "Claude app (chat)".
 
 **v3.88.0 notes.** `counts` is the source for the overview line and counts a row as `connected` (status `connected` or `connectedVia`) even when it is also to-fix; a row's own `verdict` stays exclusive. `toFix` covers needs-update, can't-read, a `skill` fix, a `setupFix`, a `hooksFix` and `bridges.notice === "warn"`; "can be added", `soft` and `quiet` are not fixes. `connectedVia` is set only when the row's own status is neither `connected` nor `needs-update` (today: Claude Code through Claude Desktop's file). `skill.fixes` Reveal goes through `POST /api/setup/reveal`, which opens only paths `GET /api/setup/machine` listed. The Setup fix label is now "Open Settings › MCP server".
 
@@ -8485,7 +8485,7 @@ a small number of explicit routes in `src/server.js`.
 ### GET /api/presence (v4.13.0, additive)
 `here[i]` and `hereIdle[i]` gain `state` (`in-use-now` › `open-now` › `used` ›
 `set-up-later`), `openNow`, `openSince`, `place` (`"Code tab"` for the Claude
-app row, else null) and `chat: { lastUsedAt } | null` (the Claude app's Ask, a
+app row, else null) and `chat: { lastUsedAt } | null` (the Claude app's chat, a
 sub-line of that row — the `kind: "chat-app"` row is gone; a conversation alone lists
 the Claude app row in `hereIdle` carrying it). A harness whose bridge is open
 on this computer is in `here` (never `hereIdle`). `others[i]` gain `open:

@@ -289,7 +289,7 @@ try {
   await press('#btn-sync-connect');
   await until('the foreign card', () => !!document.querySelector('[data-sync-decision="foreign"]'), null, 30000);
   const fWords = await page.evaluate(() => document.querySelector('[data-sync-decision="foreign"]').textContent.replace(/\s+/g, ' '));
-  step('foreign: the card names the folder that holds the other connection and its repository', /keeps its sync connection in ~\/\.knowledge-git\./.test(fWords) && /friend\.git/.test(fWords), fWords);
+  step('foreign: the card names the folder that holds the other connection and its repository', /keeps its Backup connection in ~\/\.knowledge-git\./.test(fWords) && /friend\.git/.test(fWords), fWords);
   step('foreign: the repository is the CLEAN address, on a line of its own (never https://***@…)', await page.evaluate((u) => {
     const line = document.querySelector('[data-sync-decision="foreign"] .sync-decision-repo-line');
     return !!line && line.textContent.trim() === u && !/\*\*\*/.test(document.querySelector('[data-sync-decision="foreign"]').textContent);
@@ -299,7 +299,7 @@ try {
   step('foreign: focus on the card\'s first action, never body', (await active()).id === 'btn-foreign-use', JSON.stringify(await active()));
   await shot('01b-foreign-card-1440-dark');
   await press('#btn-foreign-use');
-  await until('the adopt card', () => !!document.querySelector('.sync-decision') && /This folder is already synced/.test(document.querySelector('.sync-decision').textContent), null, 30000);
+  await until('the adopt card', () => !!document.querySelector('.sync-decision') && /This folder is already backed up/.test(document.querySelector('.sync-decision').textContent), null, 30000);
   step('Use that repository instead: the address is that repository and the card says it joins it, files unchanged', await page.evaluate((u) =>
     document.getElementById('setup-repo-url').value === u && /nothing in your folder is changed/.test(document.querySelector('.sync-decision').textContent), FRIEND_URL));
   step('Use that repository instead: focus on the adopt card\'s Connect', (await active()).id === 'btn-decide-go', JSON.stringify(await active()));
@@ -549,8 +549,8 @@ try {
   await fullShot('11-pro-token-error-1440-dark');
   await typeText(FAKE_TOKEN);
   await press('#btn-token-save');
-  await until('the token outcome', () => /Token replaced/.test((document.getElementById('sync-outcome') || {}).textContent || ''), null, 20000);
-  step('Check and save: "Token replaced.", the error gone', await page.evaluate(() => !document.getElementById('sync-action-error') && !document.getElementById('sync-token-input')));
+  await until('the token outcome', () => /GitHub token replaced/.test((document.getElementById('sync-outcome') || {}).textContent || ''), null, 20000);
+  step('Check and save: "GitHub token replaced.", the error gone', await page.evaluate(() => !document.getElementById('sync-action-error') && !document.getElementById('sync-token-input')));
   step('...focus not on body', await notBody(), JSON.stringify(await active()));
   await page.send('Fetch.disable');
   onPaused = null;
