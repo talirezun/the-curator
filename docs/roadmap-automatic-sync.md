@@ -1,6 +1,6 @@
-# Roadmap — automatic sync (researched, recommended in part, not built)
+# Roadmap — automatic back up (researched, recommended in part, not built)
 
-> **Nothing in this file describes shipped behaviour.** As of v3.33.0 every sync
+> **Nothing in this file describes shipped behaviour.** As of v3.33.0 every back up
 > operation in The Curator happens because a human clicked something. There is no
 > timer, no background push, no background pull. This document is the research
 > behind whether there should be, written so the implementing session can start
@@ -14,7 +14,7 @@
 > `git init --bare`. Every figure is tagged MEASURED or INFERRED.
 >
 > **Read [sync.md](sync.md) and the `v3.32.0` row in `CLAUDE.md` before changing
-> anything here.** Connecting sync destroyed four hours of a user's working state
+> anything here.** Connecting back up destroyed four hours of a user's working state
 > in August 2026. That incident is the reason this is a research document and not
 > a pull request.
 
@@ -28,7 +28,7 @@ argued — and it costs *zero network calls* when there is nothing to send.
 **Automatic PULL is a different animal**: it rewrites files under the user, it
 silently prefers the remote on a genuine conflict, and — a finding from this
 research — every `pull()` recursively deletes any top-level folder in the
-domains folder that has no `CLAUDE.md` in it. So the recommendation is
+knowledge folder that has no `CLAUDE.md` in it. So the recommendation is
 **automatic push, on by explicit opt-in; pull stays a decision, made one click
 away and impossible to forget by showing what is waiting**. The multi-machine
 problem is asymmetric, and so should the solution be.
@@ -39,16 +39,16 @@ problem is asymmetric, and so should the solution be.
 
 Working state lives at `state/<scope>/<machine>/current.md` and is written by an
 agent over MCP, usually while the person is doing something else. It reaches
-another machine only through Personal Sync — the user's own private GitHub
+another computer only through Backup — the user's own private GitHub
 repository. Today that requires two deliberate clicks by a human: **Back up now** on
-the machine that wrote the handoff, and **Back up now** on the machine that wants to
+the computer that wrote the handoff, and **Back up now** on the computer that wants to
 read it.
 
 Two failure modes follow, and they are not the same failure mode:
 
-| | Machine that WROTE the handoff | Machine that wants to READ it |
+| | Computer that WROTE the handoff | Computer that wants to READ it |
 |---|---|---|
-| What is missing | The bytes never left this machine | The bytes are on GitHub but not here |
+| What is missing | The bytes never left this computer | The bytes are on GitHub but not here |
 | What it costs | The handoff is stranded; if this disk is lost or overwritten it is gone | You start a session on stale context |
 | Who is present | **Nobody** — the agent saved it, the person walked away | **The person, right now**, about to start work |
 | Safe to automate? | **Yes** — see §4 | **Mostly not** — see §5 |
@@ -59,7 +59,7 @@ the one moment when a pull is safest — which is exactly why it does not.
 
 ---
 
-## 2. What sync actually does today
+## 2. What back up actually does today
 
 Read `src/brain/sync.js`. Compressed:
 
@@ -70,7 +70,7 @@ hygiene junk (`.write-lock`, `.DS_Store`, Obsidian leftovers) → delete
 checkout, no reset.**
 
 **`pull()`** — ensure `.gitignore` → **auto-commit whatever is in the tree**
-("Auto-save before sync") → fetch for reporting → `git pull --no-rebase -X theirs
+("Auto-save before back up") → fetch for reporting → `git pull --no-rebase -X theirs
 origin main` → untrack hygiene junk → commit the cleanup →
 **`pruneGhostDomainDirs()`** → return.
 
@@ -78,7 +78,7 @@ origin main` → untrack hygiene junk → commit the cleanup →
 
 **`getRemoteStatus()`** — `git fetch` + count what origin has that we do not.
 Writes only remote-tracking refs inside the git dir; touches no file in the
-domains folder. Serialised in-process, TTL-cached 5 minutes (60 s on failure),
+knowledge folder. Serialised in-process, TTL-cached 5 minutes (60 s on failure),
 and — the honesty rule the whole module is built on — a failed check returns
 `behindFiles: null`, **never** a reassuring `0`.
 
@@ -134,12 +134,12 @@ frontend's 10-minute `refreshSyncRemoteBadge` timer is gated on
 ### 3.2 `push()` does not modify a single local file — MEASURED
 
 100 wiki pages plus a `state/<scope>/<machine>/` folder holding `current.md` and
-`journal.jsonl`. Every file in the domains folder was sha256'd before and after.
+`journal.jsonl`. Every file in the knowledge folder was sha256'd before and after.
 
 | Case | Files changed on local disk by `push()` |
 |---|---|
 | Push with one modified page, succeeds | **NONE** |
-| Push **rejected** (another machine pushed first) | **NONE** — the local edit is still on disk, still committed, and goes out on the next cycle after a pull |
+| Push **rejected** (another computer pushed first) | **NONE** — the local edit is still on disk, still committed, and goes out on the next cycle after a pull |
 
 The two writes `push()` *can* make are `domains/.gitignore` (idempotent; only
 when a rule is missing) and deleting `.write-lock` files the write registry
@@ -151,7 +151,7 @@ local changes.
 
 ### 3.3 A pull is a fast-forward *only* when the tree is clean and not ahead — MEASURED
 
-Two clones of one remote. Machine A pushes a change to a page; machine B pulls.
+Two clones of one remote. Computer A pushes a change to a page; computer B pulls.
 
 | B's state before pulling | What `git pull --no-rebase -X theirs` does |
 |---|---|
@@ -172,7 +172,7 @@ pull is a pure fast-forward with no merge and no `-X theirs`.
 ### 3.4 Every `pull()` used to `rm -rf` stray top-level folders — MEASURED, and **fixed in v3.34.0 because of this measurement**
 
 `pruneGhostDomainDirs()` ran at the end of **every** `pull()`, unconditionally.
-It walked the top level of the domains folder and recursively deleted any
+It walked the top level of the knowledge folder and recursively deleted any
 non-dot-prefixed directory that did not contain a `CLAUDE.md`.
 
 > **CLOSED.** It is now `pruneGhostDomainDirs(preMergeHead)`
@@ -198,11 +198,11 @@ Nothing was incoming. The pull had no work to do. Both folders were destroyed
 anyway.
 
 This is correct, deliberate behaviour for its actual purpose — when another
-machine deletes a domain, git removes the tracked files but leaves the empty
+computer deletes a domain, git removes the tracked files but leaves the empty
 directory behind, and this cleans that up. It is also, in an unattended job,
 **the largest single blast radius in the whole feature**:
 
-- The domains folder is a documented Obsidian vault root ("a parent folder
+- The knowledge folder is a documented Obsidian vault root ("a parent folder
   covering multiple domains"). A folder a user creates in Obsidian at that root —
   `Attachments/`, `Inbox/`, `Templates/` — is deleted by the next pull.
 - A domain being created by hand, or one whose `CLAUDE.md` the user deleted, is
@@ -211,13 +211,13 @@ directory behind, and this cleans that up. It is also, in an unattended job,
   deleted domains"* — which is both **only visible after a click** and **wrong
   wording** for a folder that was never a domain.
 
-Today a user has to click Sync for this to happen. On a five-minute timer it
+Today a user has to click Backup for this to happen. On a five-minute timer it
 happens within five minutes of them making the folder, with no click to associate
 it with and no dialog to read.
 
 ### 3.5 Two processes, one git dir: 10 failures out of 10 — MEASURED
 
-Since v3.32.0, a second install pointed at an already-synced domains folder
+Since v3.32.0, a second install pointed at an already-synced knowledge folder
 **adopts** the existing repository rather than creating a second one. That is the
 right fix, and it means two processes now share one git dir. Two concurrent
 `git add` + `git commit` rounds, ten times:
@@ -228,7 +228,7 @@ fatal: Unable to create '<...>/.git/index.lock': File exists.
 ```
 
 Every failure is *safe* — git refuses, nothing is changed. But every failure is
-also a sync that **silently did not happen**, which is §7's problem. The
+also a backup that **silently did not happen**, which is §7's problem. The
 in-process serialisation The Curator already has (`_fetchGate`,
 `hasActiveWrites()`) does not cross a process boundary and was never meant to.
 
@@ -249,7 +249,7 @@ takes **no lock at all**, deliberately (`working-state.js`, and
 `working-state.md` §7 explains why: the write target is per-`(scope, machine)`
 and `current.md` is written atomically, so there is nothing to serialise).
 
-So the guard that exists today protects an automatic sync from an ingest started
+So the guard that exists today protects an automatic back up from an add started
 **in the browser window**, and from nothing else.
 
 ---
@@ -259,7 +259,7 @@ So the guard that exists today protects an automatic sync from an ingest started
 ### 4.1 Why it is safe
 
 Structural, not a hope. §3.2 measured it: a push changes nothing under the
-domains folder, in either the success or the rejection case. It has no merge, no
+knowledge folder, in either the success or the rejection case. It has no merge, no
 checkout, no reset, and no prune. Git's server-side non-fast-forward refusal is
 the backstop, and it fires before any local state moves.
 
@@ -323,10 +323,10 @@ the agent's handoff. It is also what catches an Obsidian edit. Neither reaches
 The cost does not constrain it — §3.1 measured a no-op push at 8 local git
 subprocesses, 71 ms, and **zero** network. What constrains it is that nothing
 below a few minutes is perceptible: the thing being raced is a human walking to
-another machine.
+another computer.
 
 The interval must be paused, not merely skipped, while:
-- the machine is offline (a failed push should back off, not hammer);
+- the computer is offline (a failed push should back off, not hammer);
 - a write is in flight anywhere;
 - the app is not running at all — which is fine, because the next launch pushes.
 
@@ -341,9 +341,9 @@ this qualifies. Three reasons beyond convention:
    reports `splitSyncRepo` for them. Automating a git operation on an install
    that is in the exact condition that caused the data loss is not a default.
 3. A user with a large private repository, a metered connection, or an
-   organisation policy about what leaves the machine is entitled to be asked.
+   organisation policy about what leaves the computer is entitled to be asked.
 
-The control belongs in the Sync view, on by one click, with the sentence that
+The control belongs in the Backup view, on by one click, with the sentence that
 matters written next to it: *this sends your changes to GitHub in the background;
 it never changes anything on this computer.*
 
@@ -359,8 +359,8 @@ it never changes anything on this computer.*
    record this and the brief for this research understated it. `-X theirs` is a
    *preference inside a three-way line merge*, so where one side left a section
    untouched the other side's edit merges cleanly. The measured result was a
-   single well-formed handoff carrying one machine's heading, provenance line and
-   timestamp with a *different* machine's `## Firm decisions` substituted in.
+   single well-formed handoff carrying one computer's heading, provenance line and
+   timestamp with a *different* computer's `## Firm decisions` substituted in.
    Exit 0, `Auto-merging`, clean tree, nothing flagged — the forgery checks look
    for a malformed file and a spliced one is not malformed. Reproduced in
    `scripts/test-working-state-sync.js` §2b.
@@ -378,13 +378,13 @@ The vault root is the wiki folder, or a parent of it. Three things follow:
   in §3.3 does not see it. The pull replaces the file on disk; Obsidian reloads
   it or warns; if the user then saves, their buffer wins locally and goes out on
   the next push. For a wiki page that is survivable — the wiki accumulates. For
-  `state/project.md`, which has **no machine segment** and is hand-authored, it is
+  `state/project.md`, which has **no computer segment** and is hand-authored, it is
   the documented exposure, and an automatic pull increases how often the window
   is open.
 - **A folder created at the vault root WAS destroyed** by the next pull; since
   v3.34.0 it is not (§3.4), so this harm is closed.
 - `.obsidian/workspace.json` is already excluded so Obsidian's pane churn does
-  not make the tree dirty. The *rest* of `.obsidian/` does sync, so auto-push
+  not make the tree dirty. The *rest* of `.obsidian/` does back up, so auto-push
   will occasionally produce a commit the user did not consciously cause. Harmless,
   worth one sentence in the docs.
 
@@ -410,7 +410,7 @@ Even then, the user gains one click. That is the trade, stated plainly.
 
 ### 5.4 What is lost by not automating the pull, and how the widget covers it
 
-Lost: arriving at machine B, you must click once before your agent has today's
+Lost: arriving at computer B, you must click once before your agent has today's
 context.
 
 Covered by making the click unmissable rather than by removing it. Everything
@@ -419,13 +419,13 @@ needed already exists:
 - `GET /api/sync/remote-status` already returns `behindFiles`, `behindCommits`,
   `files` (a 20-path preview) and `checkedAt`, already TTL-cached, already
   serialised, already honest about failure (`null`, never `0`).
-- The menubar widget shows **"14 files waiting · last pushed from another machine
+- The menubar widget shows **"14 files waiting · last pushed from another computer
   3 h ago"** and a **Pull now** button. One click, in the surface the user is
   already looking at, at the moment they sit down.
 - On window focus after an idle period, refresh that number. The app already
   revalidates view-scoped pollers on `focus`/`visibilitychange`.
 
-That converts *"remember to sync"* into *"notice a number"*, which is a much
+That converts *"remember to back up"* into *"notice a number"*, which is a much
 easier thing to ask of a person, and it costs no unattended write.
 
 ---
@@ -438,10 +438,10 @@ shipping the timer without a guard.
 ### 6.1 A write check that crosses processes
 
 `hasActiveWrites()` is per-process (§3.6). Before anything runs unattended there
-must be one predicate that answers *"is anything writing to this domains folder
+must be one predicate that answers *"is anything writing to this knowledge folder
 right now"* across the web server, the MCP child, and a second install. The
 pieces exist — the per-domain `.write-lock` file, `isFileLocked()`, its
-30-minute + dead-PID staleness rule — and nothing consumes them at the sync
+30-minute + dead-PID staleness rule — and nothing consumes them at the Backup
 boundary. `GET /api/write-status` has the same blind spot and would inherit the
 fix.
 
@@ -461,7 +461,7 @@ One install runs the timer; the other does not.
 
 Auto-sync must **refuse outright** while `getStatus().splitSyncRepo` is true —
 that is the pre-v3.32.0 two-histories-one-folder state, and the remedy (Disconnect,
-Connect again) is already in the Sync view.
+Connect again) is already in the Backup view.
 
 ### 6.3 Persisted health state
 
@@ -472,7 +472,7 @@ that sentence is the difference between a feature and a liability.
 
 ## 7. Silent failure — the thing that makes this dangerous
 
-**An automatic sync that has been quietly failing is worse than one that never
+**An automatic back up that has been quietly failing is worse than one that never
 ran, because the user believes they are backed up.** Every mechanism in §3 and §6
 produces exactly this shape: an `index.lock` collision fails safely and silently;
 an expired PAT fails safely and silently; a closed lid fails safely and silently.
@@ -492,7 +492,7 @@ Escalation, in three steps:
 1. **Quiet.** A single failure is a closed lid. Retry with backoff.
 2. **Visible.** After **3 consecutive failures**, or **60 minutes with pending
    changes and no successful push**, the menubar glyph and the rail badge change
-   state and the Sync view carries a line: *"Automatic sync last succeeded 4
+   state and the Backup view carries a line: *"Automatic back up last succeeded 4
    hours ago — <mapped reason>."* Not a modal. A background feature must not
    interrupt.
 3. **Stopped, loudly.** An **authentication failure disables the job** and says
@@ -520,12 +520,12 @@ these.
 4. **Auto-committing the user's tree so that a pull can proceed.** This is
    `pull()`'s existing first step, it is right for a click, and it is the
    mechanism that converts git's own refusal into a silent overwrite.
-5. ~~`pruneGhostDomainDirs()`'s `rm -rf` of any directory the sync did not
+5. ~~`pruneGhostDomainDirs()`'s `rm -rf` of any directory the Backup did not
    itself empty~~ — enforced in code since v3.34.0 (§3.4), kept here as a rule
    that must not be relaxed.
 6. **Disconnect, credential rotation, or any write to `.sync-config.json`'s
    `repoUrl` / `token` / `gitDir`.**
-7. **Any sync while a write is in flight in any process** — and today the check
+7. **Any back up while a write is in flight in any process** — and today the check
    cannot see the MCP process, so §6.1 is a precondition and not a nice-to-have.
 8. **Retrying an authentication failure indefinitely without telling anyone**
    (§7).
@@ -586,7 +586,7 @@ MODIFIED:
    alternative — every install pushes, and they collide harmlessly — is simpler
    and produces §3.5's failures as normal operation, which §7 then has to learn
    not to escalate on. Simpler code, noisier health state.
-5. **Does auto-push change the case for auto-pull?** Once every machine pushes on
+5. **Does auto-push change the case for auto-pull?** Once every computer pushes on
    its own, "the remote is ahead" becomes the normal steady state rather than an
    event. That may make the fast-forward window in §5.3 *more* often available —
    or it may just mean the number in the widget is never zero, which would be a
@@ -598,7 +598,7 @@ MODIFIED:
 
 *Plain language. This is the section to read aloud.*
 
-**Yes to automatic sync — but only the half that sends.**
+**Yes to automatic back up — but only the half that sends.**
 
 **What I recommend building.** The app should quietly send your work up to
 GitHub in the background, every few minutes, without you clicking anything. I
@@ -606,8 +606,8 @@ measured what sending actually does: it does not change a single file on your
 computer. Not when it works, and not when it fails. It cannot delete a page, it
 cannot overwrite a handoff, it cannot undo an edit. The worst it can do is
 succeed. It is also free when you have not done anything — if there is nothing
-new to send, it does not even contact GitHub. So on the machine where your agent
-just saved its notes, this is close to pure gain: the notes leave the machine
+new to send, it does not even contact GitHub. So on the computer where your agent
+just saved its notes, this is close to pure gain: the notes leave the computer
 while you are already doing something else, which is exactly the problem you
 described.
 
@@ -624,16 +624,16 @@ without warning. **That was fixed in v3.34.0**, so it is no longer an argument
 against an automatic pull; the `-X theirs` splice above is.
 
 **What you lose, and how the widget covers it.** You lose one click. When you sit
-down at your other machine, you would still have to pull. So the widget should
-make that impossible to forget: **"14 files waiting — your other machine pushed 3
+down at your other computer, you would still have to pull. So the widget should
+make that impossible to forget: **"14 files waiting — your other computer pushed 3
 hours ago"**, with a **Pull now** button right there. That is the moment a pull is
 safest anyway — you are present, nothing is running, nothing is half-typed. The
 app can already work all of that out; nothing new has to be invented for it.
 
-**Default: off.** It should be a switch you turn on once, in the Sync view, not
+**Default: off.** It should be a switch you turn on once, in the Backup view, not
 something that starts happening because you updated the app.
 
-**The one risk to understand before you agree.** A background sync that quietly
+**The one risk to understand before you agree.** A background back up that quietly
 stops working is worse than one you never had, because you will believe your work
 is safe when it is not. An expired GitHub token, a dropped connection, or two
 copies of The Curator both trying at once — I measured that last one, and it

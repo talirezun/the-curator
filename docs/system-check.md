@@ -11,13 +11,13 @@ It lives in **Settings › General › System check**. With Pro off it shows the
 >
 > | Surface | Where | Checks |
 > |---|---|---|
-> | **Wiki health** | inside a domain (Domains → pick a domain) | your **wiki content** (broken links, orphans, duplicate pages) |
-> | **Spending limits** | Settings › AI model & keys (Pro) | the **cost limits** for the AI scans that Wiki health runs |
-> | **System check** | Settings › General | the **app & your setup** (key, folder, credentials, sync, connectivity) |
+> | **Health** | inside a domain (Domains → pick a domain) | your **wiki content** (broken links, pages nothing links to, duplicate pages) |
+> | **Spending limits** | Settings › AI model & keys (Pro) | the **cost limits** for the AI scans that Health runs |
+> | **System check** | Settings › General | the **app & your setup** (key, folder, credentials, back up, connectivity) |
 >
-> Rule of thumb: **System check = is the app working?** · **Wiki health = is my wiki clean?**
+> Rule of thumb: **System check = is the app working?** · **Health = is my wiki clean?**
 >
-> (Through v3.40.0 these were a top-level **Health** tab and a Settings section named *Wiki Health — Scan Limits*, in the pre-redesign shell at `/old`. That shell was deleted in v3.41.0.)
+> (Through v3.40.0 these were a top-level **Health** tab and a Settings section named *Health — Scan Limits*, in the pre-redesign shell at `/old`. That shell was deleted in v3.41.0.)
 
 ---
 
@@ -31,13 +31,13 @@ no API cost — and shows a result for each:
 | Check | What it confirms |
 |-------|------------------|
 | **Installed version** | Which version of The Curator you're running. |
-| **AI provider key** | That a key is configured for one of the three supported providers — Gemini, Anthropic or OpenRouter — and which provider and model are active, including a fallback model if one is in use. If a key is present but no model can be resolved for it, the check says so specifically instead of reporting that you have no key at all. |
+| **AI API key** | That a key is configured for one of the three supported providers — Gemini, Anthropic or OpenRouter — and which provider and model are active, including a fallback model if one is in use. If a key is present but no model can be resolved for it, the check says so specifically instead of reporting that you have no key at all. |
 | **Knowledge folder** | That your `domains/` folder exists and is writable. The check writes a tiny throwaway file and immediately deletes it — **it never touches your wiki content.** |
-| **Credential file permissions** | That your credential files (`.curator-config.json`, `.sync-config.json`, `.sharedbrain-config.json`, `.env`, and the sync git config) are owner-only (`0600`) so other accounts on the machine can't read your keys. |
+| **Credential file permissions** | That your credential files (`.curator-config.json`, `.sync-config.json`, `.sharedbrain-config.json`, `.env`, and the Backup git config) are owner-only (`0600`) so other accounts on the computer can't read your keys. |
 | **Settings files** *(v4.1.2)* | That `.curator-config.json` and `.sharedbrain-config.json` can be read. A damaged one fails the row, naming the file and the copy The Curator kept of it (`<file>.unreadable-…`); the app then saves nothing over it until it is fixed or set aside with the banner's **Start fresh** ([user-guide.md § 18](user-guide.md#everything-else)). Read-only: the row never makes a copy and never changes the file. |
-| **GitHub sync** | Whether sync is configured, and how many local changes are waiting to be pushed. |
+| **GitHub back up** | Whether back up is configured, and how many local changes are waiting to be pushed. |
 | **Install mode** | Which shape of The Curator you are running — *Source install (git checkout)* or *Packaged app* — and how updates reach it. Always ℹ️ **Info**: neither mode is wrong, and the point of the row is that a support conversation starts from the right mental model. **This is the fastest way to answer "which install do I have?"** |
-| **Git** | That `git` is on the PATH the app was launched with. It is here because a missing `git` breaks **two** features at once — Personal Sync and, in a source install, updating — and its natural error text used to be actively misleading (*"Repository not found. Check the URL"* for what was really *git is not installed*). On a build that needs neither, the row reports **Not required by this build** rather than warning about a tool that is never invoked. |
+| **Git** | That `git` is on the PATH the app was launched with. It is here because a missing `git` breaks **two** features at once — Backup and, in a source install, updating — and its natural error text used to be actively misleading (*"Repository not found. Check the URL"* for what was really *git is not installed*). On a build that needs neither, the row reports **Not required by this build** rather than warning about a tool that is never invoked. |
 | **Application log** | The full path to the app's own log file, and its size — so you can find it without knowing the OS convention. Always ℹ️ **Info**: a fresh install that has never hit an error legitimately has no log yet, and the row says *"Not written yet"* with the path rather than reporting a problem. |
 
 *(Enumerate this list from `src/brain/diagnostics.js` rather than trusting the table
@@ -69,7 +69,7 @@ It then reports:
   or a rate limit.
 
 This is the fastest way to answer *"is it my key, or is the provider having a bad
-day?"* — for example, when ingest fails with a 503, this test tells you in one
+day?"* — for example, when add fails with a 503, this test tells you in one
 click whether your key is fine and the provider is just busy.
 
 ---
@@ -80,19 +80,19 @@ click whether your key is fine and the provider is just busy.
 - **When a doc or a support answer asks which install you have** — the **Install
   mode** row answers it in one line, without guessing from where the folder is.
 - **After changing your API key** — verify the new key works (use the AI test).
-- **When ingest or chat fails** — the AI connection test distinguishes a
+- **When add or Ask fails** — the AI system check distinguishes a
   provider problem from a setup problem.
 - **After moving your knowledge folder** — confirm the new location is writable.
-- **On a new machine / after syncing** — a quick all-clear before you start.
+- **On a new computer / after backing up** — a quick all-clear before you start.
 
 ---
 
 ## Privacy & safety
 
-- The quick check is **entirely local** — nothing leaves your machine, and your
+- The quick check is **entirely local** — nothing leaves your computer, and your
   wiki content is never read or written (the folder-writable probe uses a
   self-deleting temp file).
-- The AI connection test sends only a fixed 2-word prompt ("reply OK") — none of
+- The AI system check sends only a fixed 2-word prompt ("reply OK") — none of
   your wiki content is transmitted.
 - The AI test is **opt-in and cost-confirmed** every time — it never runs on its
   own.
@@ -102,8 +102,8 @@ click whether your key is fine and the provider is just busy.
 ## Related
 
 - [user-guide.md](user-guide.md) — the master guide.
-- [ai-health.md](ai-health.md) — **Wiki health** (wiki content cleanup) and
+- [ai-health.md](ai-health.md) — **Health** (wiki content cleanup) and
   its **Spending limits** (Settings › AI model & keys).
 - [model-lifecycle.md](model-lifecycle.md) — what happens when a model is retired
   and how fallback models work.
-- [sync.md](sync.md) — Personal Sync setup and troubleshooting.
+- [sync.md](sync.md) — Backup setup and troubleshooting.

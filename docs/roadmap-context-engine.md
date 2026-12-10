@@ -29,7 +29,7 @@
 
 **The premise, decided by the maintainer on 2026-09-18.** The biggest problem in front of anyone
 working with AI is **context**. A project larger than one context window loses its context between
-sessions, between harnesses, between models and between machines. Solving that for coding solves it
+sessions, between harnesses, between models and between computers. Solving that for coding solves it
 for any multi-session work, because the failure is structural and not domain-specific. **Vendor
 lock-in is the second problem, not the first** — but it is what makes the first one permanent, since
 context held inside one vendor's product is abandoned on the day you switch. And a third condition
@@ -37,17 +37,17 @@ is already real rather than hypothetical: **several harnesses may work one proje
 so a store that assumes one writer at a time is answering a question nobody asked any more.
 
 **The Curator is the context engine.** Per project it holds three layers, portable as plain markdown
-in a folder the user chose and synced through the user's own private git repository, read and written
-over a harness-neutral MCP bridge (a stdio child process — [mcp/server.js](../mcp/server.js)).
+in a folder the user chose and backed up through the user's own private git repository, read and written
+over a harness-neutral MCP server (a stdio child process — [mcp/server.js](../mcp/server.js)).
 
 | Layer | What it holds | Verb | How it changes | Where it lives |
 |---|---|---|---|---|
-| **Foundations** — canonical documents | Architecture, decisions, conventions, roadmap, API surface, a guide — verbatim | **add** (mirror a folder, or write it here) | **Replaced whole** — never merged, never paraphrased | `state/[<project>/]foundations/` |
-| **Agent memory** — volatile state | The standing brief (the owner's), the latest handoff, the journal | **save** | **Supersedes** — each save replaces the last, so a resolved blocker cannot come back | `state/[<project>/]…` |
-| **Domain knowledge** — the wiki | Entities, concepts, summaries, cross-linked | **ingest** | **Accumulates** — a new source deepens existing pages instead of duplicating them | `wiki/` |
+| **Foundations** — foundations | Architecture, decisions, conventions, roadmap, API surface, a guide — verbatim | **add** (read-only copy a folder, or write it here) | **Replaced whole** — never merged, never paraphrased | `state/[<project>/]foundations/` |
+| **Agent memory** — volatile state | The brief (the owner's), the latest handoff, the journal | **save** | **Supersedes** — each save replaces the last, so a resolved blocker cannot come back | `state/[<project>/]…` |
+| **Domain knowledge** — the wiki | Entities, concepts, summaries, cross-linked | **add** | **Accumulates** — a new source deepens existing pages instead of duplicating them | `wiki/` |
 
 The verbs matter more than the layers. **`ingest` and `add` are opposite operations** and the app
-has had one front door for both: ingest sends a file through the model, writes wiki pages and files
+has had one front door for both: add sends a file through the model, writes wiki pages and files
 the original in gitignored `raw/` — the original is never the product; add keeps a document
 verbatim — the original *is* the product. Full design record of the three layers:
 [working-state.md](working-state.md), whose foundations chapter is the tier-0 contract.
@@ -56,7 +56,7 @@ verbatim — the original *is* the product. Full design record of the three laye
 
 | | Audience 1 — the knowledge builder | Audience 2 — the builder working with agent harnesses |
 |---|---|---|
-| What they came for | A second brain, or a shared/company brain: ingest → wiki → chat → share | A context engine: their project's context surviving a change of session, harness, model or machine |
+| What they came for | A brain, or a shared/company brain: add → wiki → Ask → share | A context engine: their project's context surviving a change of session, harness, model or computer |
 | Their unit of work | A **domain** | A **project** inside a domain |
 | Layer they live in | Domain knowledge | Foundations + agent memory |
 | First minute today | Coherent end to end and must not be disturbed | Four things are wrong for them (§C, v3.62.0) |
@@ -65,12 +65,12 @@ verbatim — the original *is* the product. Full design record of the three laye
 
 1. **The project is the unit for audience 2, and the one-call bootstrap is the core primitive.**
    `get_project_context` ([mcp/tools/working-state.js](../mcp/tools/working-state.js), v3.59.0) already
-   returns the brief, the latest handoff and the canonical documents a caller has not seen, in one
+   returns the brief, the latest handoff and the foundations a caller has not seen, in one
    response. Everything else on the read side is an optimisation of that call.
 2. **The hard problem is CAPTURE, not storage.** State exists only if agents save it. Capture is
    **advisory** by design, and on a harness whose model never reaches for the skill it silently does
    nothing at all — measured, not assumed: on 2026-09-10, 16 headless runs, N=4 per arm, **Claude
-   Code saved in 0 of 4 runs with the skill alone** and 3 of 4 with the instruction block in the
+   Code saved in 0 of 4 runs with the skill alone** and 3 of 4 with the agent instructions in the
    harness's own entry file, while **opencode activated the skill as its first action 4 of 4** in
    both arms ([working-state.md § Activation](working-state.md#activation-put-the-discipline-where-the-harness-cannot-skip-it)).
    A store with a perfect read path and no write discipline is an empty store.
@@ -78,7 +78,7 @@ verbatim — the original *is* the product. Full design record of the three laye
 Two more conditions follow from those: **parallel harnesses need awareness of each other's
 handoffs**, and **volatile → canonical needs a promote gesture** (a decision recorded in a handoff
 is superseded by the next save; if it is durable it belongs one tier down). And one rule over all of
-it, from the standing brief's *Agnostic by default* commitment: **claims of reach are measured, never
+it, from the brief's *Agnostic by default* commitment: **claims of reach are measured, never
 asserted** — the Agent Skills standard existing does not mean a given host implements it.
 
 ---
@@ -93,24 +93,24 @@ basics** — they are first because they must not regress, not because they are 
 |---|---|---|---|---|
 | K1 | 1 | First launch, no key, no domain: a dismissible three-step docked panel points at Settings | shipped (`views/onboarding.js`) | built |
 | K2 | 1 | Point the app at a wiki folder that already exists, or create the first domain | shipped (`views/domains.js`) | built |
-| K3 | 1 | Ingest one source; read the created / updated / unchanged split | shipped (`views/ingest.js`) | built |
+| K3 | 1 | Add one source; read the created / updated / unchanged split | shipped (`views/ingest.js`) | built |
 | K4 | 1 | Drop 2+ files: a batch, a free estimate before the spend, an optional USD cap, sequential execution | shipped | built |
-| K5 | 1 | An ingest finishes while they are on another view — **nothing tells them** | v3.66.0 (there is no Ingest rail button left to badge — it moves to the Domains entry) | planned |
+| K5 | 1 | An add finishes while they are on another view — **nothing tells them** | v3.66.0 (there is no Add rail button left to badge — it moves to the Domains entry) | planned |
 | K6 | 1 | They drop a `.md` they wanted kept verbatim; it is billed, atomized, and the original lands in gitignored `raw/` | v3.61.0 pointer note · v3.62.0 the full ingest-or-keep fork | in flight / designed |
 | K7 | 1 | Browse a domain, filter the page list from the OVERVIEW tiles, open a page in the reader, follow a backlink | shipped | built |
 | K8 | 1 | Ask a question and get an answer citing their own pages, with a per-answer cost and a reasoning breakdown | shipped (v3.58.0) | built |
-| K9 | 1 | Compile a thread into wiki pages through the same write pipeline as ingest | shipped (v2.5.0) | built |
+| K9 | 1 | Compile a thread into wiki pages through the same write pipeline as add | shipped (v2.5.0) | built |
 | K10 | 1 | Run a health scan; fix the safe issues in one press | shipped | built |
 | K11 | 1 | Merge semantic duplicates behind the per-pair preview gate | shipped (v2.4.5) | built |
-| K12 | 1 | Run a Shared Brain for a cohort; join one with an invite token; revoke a member | shipped | built |
-| K13 | 1 | Sync to their own private repository; set up a second machine without losing anything | shipped | built |
+| K12 | 1 | Run a Shared Brain for a group; join one with an invite code; revoke a member | shipped | built |
+| K13 | 1 | Backup to their own private repository; set up a second computer without losing anything | shipped | built |
 | K14 | 1 | Open the vault folder in Obsidian and colour the graph by type | shipped + guide | built |
-| K15 | 1 | Chat's view header stated `the default view`, untrue since v3.49.0 moved the default to Domains | v3.61.0 | built |
+| K15 | 1 | Ask's view header stated `the default view`, untrue since v3.49.0 moved the default to Domains | v3.61.0 | built |
 | K16 | 1 | `index.md` has rotted, and it is the grounding step for every agent write into their wiki | standing (§D) | addressed in v3.83.0 — Health "Index gaps" + a previewed Rebuild index, and every write path now adds every touched page; the maintainer still has to run Rebuild per domain |
-| K17 | 1 | Pages and Wiki health still have no ⓘ to explain themselves (OVERVIEW gained one in v3.62.0) | v3.66.0 | partly built |
-| B1 | 2 | Create a project and choose, once, where its documents come from: keep them here · mirror a folder · decide later | v3.61.0 | built |
-| B2 | 2 | Onboard a checkout: name a folder, scan it, tick the documents, mirror them byte-for-byte | v3.61.0 | built |
-| B3 | 2 | Mirror a **plain folder with no git** — supported by the store today; only the copy said "repository" | v3.61.0 | built |
+| K17 | 1 | Pages and Health still have no ⓘ to explain themselves (OVERVIEW gained one in v3.62.0) | v3.66.0 | partly built |
+| B1 | 2 | Create a project and choose, once, where its documents come from: keep them here · read-only copy a folder · decide later | v3.61.0 | built |
+| B2 | 2 | Onboard a checkout: name a folder, scan it, tick the documents, read-only copy them byte-for-byte | v3.61.0 | built |
+| B3 | 2 | Read-only copy a **plain folder with no git** — supported by the store today; only the copy said "repository" | v3.61.0 | built |
 | B4 | 2 | Seed four skeletons (architecture, decisions, conventions, roadmap) and answer the prompts by hand, with no agent and no repo | v3.61.0 (`src/brain/foundation-skeletons.js`) | built |
 | B5 | 2 | Get an agent to draft those four: one copyable request naming the project, the tool and the approval gate | v3.61.0 | built |
 | B6 | 2 | Import a `.md`/`.txt` from disk into a curator-owned project, reviewed in the editor before it is saved | v3.61.0 | built |
@@ -124,14 +124,14 @@ basics** — they are first because they must not regress, not because they are 
 | B14 | 2 | A session ends by compaction rather than by choice, and the handoff still lands | v3.63.0 (per-harness hooks, where one exists) | **partly**: the pre-compaction hook is written for the harnesses that have one, and the research settled that **Codex is the only harness whose pre-compaction hook can block**. Not measured on any of them |
 | B15 | 2 | Two harnesses work one project in parallel and each needs to know what the other recorded | v3.66.0 (awareness digest) | planned |
 | B16 | 2 | A decision that has stopped being volatile becomes canonical, on the owner's instruction | v3.66.0 (promote-to-foundation) | planned |
-| B17 | 2 | A mirror has gone stale, or its checkout is not on this machine: the state is visible and Refresh is withheld with its reason | v3.59.0 / v3.60.0 | built |
+| B17 | 2 | A read-only copy has gone stale, or its checkout is not on this computer: the state is visible and Refresh is withheld with its reason | v3.59.0 / v3.60.0 | built |
 | B18 | 2 | Their first minute told them to get an API key the memory layer does not need | v3.61.0 | built |
 | B19 | 2 | Their unit of work is five clicks deep, below an "advanced" divider, in a view that cannot create it | v3.61.0 pointer · v3.62.0 rail order · **v3.64.0 the divider is gone and Context is one of three** | built |
-| B20 | 2 | Plan a project in Chat with no repo and no agent, then save one answer as a canonical document | v3.66.0 | designed |
-| B21 | 2 | A Chat conversation that starts from the project's canonical documents instead of a keyword search over them | v3.64.0 | built |
-| B22 | 2 | Extend an existing mirror with a fifth document — Add and Refresh are not mutually exclusive | v3.61.0 | built |
+| B20 | 2 | Plan a project in Ask no repo and no agent, then save one answer as a foundation | v3.66.0 | designed |
+| B21 | 2 | A Ask conversation that starts from the project's foundations instead of a keyword search over them | v3.64.0 | built |
+| B22 | 2 | Extend an existing read-only copy with a fifth document — Add and Refresh are not mutually exclusive | v3.61.0 | built |
 | B23 | 2 | The domain's **own** project (which cannot be renamed or deleted) gets foundations like any other | v3.61.0 | built |
-| B24 | 2 | The menu bar icon marks a project whose mirrored documents are behind their source | v3.60.0 | built |
+| B24 | 2 | The menu bar icon marks a project whose copied documents are behind their source | v3.60.0 | built |
 
 **41 rows — 17 for audience 1, 24 for audience 2.** Two things the spine deliberately does not do:
 it does not rank the audiences, and it does not promise that a `built` row is finished. K16 is
@@ -152,14 +152,14 @@ paste documents one at a time**, which was the only way in before this release.
 | Feature | Notes |
 |---|---|
 | Ownership set once, at creation | `initFoundations(domain, project, {ownership, repoRoot?, files?, seed?})` in `src/brain/working-state.js`; refused once any manifest exists, even an empty one |
-| Mirror a folder on this machine | A plain folder is a first-class source; `repo.lastRefreshCommit` is simply `null` when there is no git |
+| Read-only copy a folder on this computer | A plain folder is a first-class source; `repo.lastRefreshCommit` is simply `null` when there is no git |
 | A read-only repository scan that proposes and never decides | Three union rules, `.md`/`.txt`, role-word basenames, ADR-shaped folders; each candidate carries its first heading; over-cap files flagged rather than hidden |
 | Four seeded skeletons | `src/brain/foundation-skeletons.js` — one source for the banner and the four documents, each ≤ 2 KB, prompts rather than invented facts |
 | The owner's edit surface | Create / edit / delete a curator-owned document inside the Foundations fold, loading **raw** bytes (`?raw=1`), stamped `authoredBy: {kind: 'human'}` |
 | The copyable drafting request | One sentence naming the project, `save_foundation` and the approval gate; composed from the project's real skeleton slugs, with the sha pin on the template |
 | Every MCP tool exercised, in the suite and by an in-app run | The census stays at **24** tools ([mcp/tools/catalogue.js](../mcp/tools/catalogue.js)) |
-| The two-door first-run card | *Build a second brain* / *Give your agents memory* — non-blocking, dismissible, setting the landing view and the step set |
-| The cheap shell copy fixes | Chat's false `the default view` eyebrow; onboarding step 1's false "nothing works without a key"; the rail array; a `Create a project in Domains` pointer on the memory empty state; one pointer note on Ingest for `.md`/`.txt` |
+| The two-door first-run card | *Build a brain* / *Give your agents memory* — non-blocking, dismissible, setting the landing view and the step set |
+| The cheap shell copy fixes | Ask's false `the default view` eyebrow; onboarding step 1's false "nothing works without a key"; the rail array; a `Create a project in Domains` pointer on the memory empty state; one pointer note on Add for `.md`/`.txt` |
 
 **What it deliberately does NOT do.**
 
@@ -179,7 +179,7 @@ paste documents one at a time**, which was the only way in before this release.
 - **No second create path.** The pointer navigates; it does not post.
 
 **Acceptance, per scenario.** B1: a project created with each of the three arms; the third writes no
-manifest. B2/B3: a scan of a git checkout and of an ordinary folder both mirror, and the second shows
+manifest. B2/B3: a scan of a git checkout and of an ordinary folder both read-only copy, and the second shows
 the source path with no commit. B4: four skeletons, each with the visible banner, each ≤ 2 KB, from
 one module. B5: the request copies, names the real slugs, and is withheld with its reason on a
 repo-owned project. B6: a chosen file's bytes reach the editor unchanged; over 512 KB is refused
@@ -193,7 +193,7 @@ K15/B18: the two false statements are gone.
 **Protected basics it must not regress.** Domains card order OVERVIEW → PAGES · THE WIKI → PROJECTS
 → WIKI HEALTH (`scripts/test-next-domain-card-order.js`); the page list's absence of a gate
 (`scripts/test-next-domain-pages.js`); `HOME_VIEW`, `NAV_VIEWS` and the divider
-(`scripts/test-next-shell-rail.js`); the ingest drop target never being replaced mid-drag
+(`scripts/test-next-shell-rail.js`); the adding drop target never being replaced mid-drag
 (`scripts/test-next-ingest-dropzone.js`); the free estimate staying free and staying before the
 spend (`scripts/test-next-cost-honesty.js`); the app staying **read-only over tiers 2 and 3**
 (`scripts/test-working-state.js`, `scripts/test-working-state-disclosure.js`); the memory view's
@@ -219,11 +219,11 @@ and audience 1 loses nothing.
 | Feature | Notes |
 |---|---|
 | **Projects as a first-class rail view for audience 2** | Not a new view: the rail order becomes `chat · ingest · domains · memory · shared` so the per-session surface sits above the opt-in one, and the memory view gains the ability to host project creation |
-| **Rename `Agent memory` → `Project context`, rail caption `Context`** | Decided. The view holds foundations (not memory, and not written by an agent when mirrored or owner-edited), the owner's brief, and genuine agent memory — two of four are the owner's. Eyebrow `your agents' brain` is untouched: the positioning is locked |
+| **Rename `Agent memory` → `Project context`, rail caption `Context`** | Decided. The view holds foundations (not memory, and not written by an agent when copied or owner-edited), the owner's brief, and genuine agent memory — two of four are the owner's. Eyebrow `your agents' brain` is untouched: the positioning is locked |
 | **A home with two doors** | The first-run card's two doors become the app's front door rather than only its first minute. `HOME_VIEW` is `domains` today and "home" is a synonym for it; a real home view is a restructure with its own proof |
 | **Where projects are created** | Extract the create panel to one shared module with a **single** `POST /api/memory/:domain/projects` call site inside it, hosted by the Domains group footer row **and** the memory view's empty state (with a domain `<select>` on the second host). The rule being honoured is this repo's own: a duplicated create *call site* is what v3.7.0 deleted |
-| **The Ingest drop-zone fork: ingest-or-keep** | A segmented control in the confirm grid's **decision** column. Choosing *keep it word for word* removes the whole spend half — estimate, budget cap, the `✨` and the `.btn-ai` tint — because the arm spends nothing; the primary becomes `.btn-primary` and a project + role picker appears. A PDF is refused with the reason; over 512 KB is refused with both numbers named; N files are N adds with each outcome listed |
-| **The rail-level ingest-finished badge** | The single biggest everyday defect for audience 1: the finished-ingest surfaces are Ingest-view-only, and the batch path has the identical hole. The machinery exists — the Sync pending badge's render/patch path is the shape to copy |
+| **The Add drop-zone fork: ingest-or-keep** | A segmented control in the confirm grid's **decision** column. Choosing *keep it word for word* removes the whole spend half — estimate, budget cap, the `✨` and the `.btn-ai` tint — because the arm spends nothing; the primary becomes `.btn-primary` and a project + role picker appears. A PDF is refused with the reason; over 512 KB is refused with both numbers named; N files are N adds with each outcome listed |
+| **The rail-level ingest-finished badge** | The single biggest everyday defect for audience 1: the finished-ingest surfaces are Ingest-view-only, and the batch path has the identical hole. The machinery exists — the Backup pending badge's render/patch path is the shape to copy |
 | **The reading plan — the owner routes tier 0** *(added by the maintainer on 2026-09-19; closes D19, ex-Q11)* | A per-document `readFirst` flag in the manifest (schema still `1`, additive); the bootstrap returns the **index always** and the **bodies of the read-first set**, with everything else fetched by name through a new `slugs` argument on `get_project_context` (**no twenty-fifth tool**); the flag is settable on **either ownership** through `PATCH …/foundations/:slug`, because it writes the manifest and never the document; the brief's template gains a **"Read before you…"** routing section; and a **fourth** byte-pinned instructions paragraph tells an agent that an index row with no text is a document to ask for, not one that is missing. Behaviour with nothing flagged is byte-identical to v3.61.1 |
 | **The three-layer ⓘ** | One closed fold on the Domains OVERVIEW block teaching *accumulates / supersedes / replaced whole*. It closes a named v3.58.0 gap: three of the blocks audience 1 reads most cannot explain themselves |
 
@@ -231,50 +231,50 @@ and audience 1 loses nothing.
 
 - **No persona or mode switch.** *(Superseded in v4.2.0 by the owner's one Pro switch, which only reveals and never hides a warning, cost or outcome; see [decisions-app.md](dev/decisions-app.md#product-shape-and-ui).)* Argued down on four specific grounds, the first of which is
   decisive: the maintainer is both audiences. Nothing in the store models a persona, so the flag
-  would live in one browser and diverge per machine — on a product whose whole thesis is that
-  context travels between machines. And there is no clean cut: Domains hosts the wiki *and* the
-  project list, Settings hosts the bridge *and* the model picker, one sync commit carries both.
+  would live in one browser and diverge per computer — on a product whose whole thesis is that
+  context travels between computers. And there is no clean cut: Domains hosts the wiki *and* the
+  project list, Settings hosts the MCP server *and* the model picker, one back up commit carries both.
 - **No modal first run.** R7 stands; the two doors stay non-blocking, dismissible and always both
   visible.
 - **No stored persona behind the doors.** The step set is **derived from facts on every load** — a
   stored choice goes stale the day the user does the other thing.
 - **No second write path anywhere.** The shared create panel has one call site; the memory host is
   a second *host*, not a second route.
-- **No change to how tier 0 syncs**, and the facts are worth restating here because the reading
-  plan makes people ask about them again. Foundations live under `state/`, so they **do** sync —
-  the copies travel to every machine, unlike `raw/`, which is gitignored. What does not travel is
-  the ability to **refresh**: `repo.root` is advisory and machine-specific, so a machine without
+- **No change to how tier 0 backs up**, and the facts are worth restating here because the reading
+  plan makes people ask about them again. Foundations live under `state/`, so they **do** back up —
+  the copies travel to every computer, unlike `raw/`, which is gitignored. What does not travel is
+  the ability to **refresh**: `repo.root` is advisory and machine-specific, so a computer without
   the checkout reads *source not on this computer* rather than *stale*, and the refresh control is
-  withheld with that reason. **Remove** on a mirrored document deletes the copy and its manifest
+  withheld with that reason. **Remove** on a copied document deletes the copy and its manifest
   entry and nothing else — the file in your folder is untouched — because it is the decision to
-  stop mirroring, not a claim about the document. Two machines editing one curator-owned document
-  between syncs converge to **whichever saved last**, the `project.md` carve-out one tier down.
-  **The piece that would remove the second of those is the GitHub mirror, and it is v3.63.0's**
+  stop mirroring, not a claim about the document. Two computers editing one curator-owned document
+  between backs up converge to **whichever saved last**, the `project.md` carve-out one tier down.
+  **The piece that would remove the second of those is the GitHub read-only copy, and it is v3.63.0's**
   (below): sourcing from the repository rather than from one disk is what makes a refresh possible
-  from any machine, and it is placed there rather than here because it is network-facing engine
+  from any computer, and it is placed there rather than here because it is network-facing engine
   work — rate limits, PAT scope, eventual consistency — which is v3.63.0's register, not this
   release's.
 
-**Acceptance, per scenario.** K5: an ingest finishing while the user is on Chat or Memory is visible
+**Acceptance, per scenario.** K5: an add finishing while the user is on Ask or Memory is visible
 on the rail, and the batch path is covered by the same assertion. K6: choosing the verbatim arm
 shows no estimate, no budget cap and no `.btn-ai` chrome, and a PDF is refused with the reason.
 K17: the ⓘ is closed on first paint and holds the definition. B18: the agent door makes no
-model-key claim and points at the MCP bridge; its done-ness comes from `GET /api/mcp/usage`
+model-key claim and points at the MCP server; its done-ness comes from `GET /api/mcp/usage`
 (harness-neutral) and **not** from the Claude-Desktop-config-only `installed` fact, which would
 rebuild the never-completing-step defect for a Claude Code or Cursor user. B19: a project is
 creatable from the memory view, through the shared module.
 
 **Protected basics it must not regress.** Every row of audience 1's must-not-regress list is this
-release's checklist, and four are load-bearing here specifically: Chat stays domain-scoped and
+release's checklist, and four are load-bearing here specifically: Ask stays domain-scoped and
 single-select with the live pages-in-scope readout (`scripts/test-next-chat-scopebar.js`); the
 Shared Brain enable toggle stays on that view's own off-state and nowhere else
-(`scripts/test-next-sharedbrain-ui-parity.js`); the Sync pending badge stays git-only in scope and
+(`scripts/test-next-sharedbrain-ui-parity.js`); the Backup pending badge stays git-only in scope and
 cheap (`scripts/test-next-sync-badge-invalidation.js`); Settings keeps General as its landing
 section in frequency order (`scripts/test-next-settings-default-section.js`). Two named risks with
 their mitigations: rewording onboarding step 1 could send a user past the key they will need for
-Ingest and Chat — the sentence names *which* halves need one, in that order; and two extra steps
+Add and Ask — the sentence names *which* halves need one, in that order; and two extra steps
 would give audience 1 a five-step panel with two irrelevant steps, which is today's defect
-mirrored — hence deriving the step set rather than showing all five. Also: `STEP_ORDER` stops being
+copied — hence deriving the step set rather than showing all five. Also: `STEP_ORDER` stops being
 one constant and its pin becomes two ordered sets, and `FOCUSABLE_IDS`, four-ish suites and the
 docs anchors move in the same commit as the rename.
 
@@ -287,7 +287,7 @@ beside two head controls — nothing in the design pass was rendered (§F D13).
 ### v3.63.0 — capture guarantees
 
 > **SHIPPED — and what shipped is the mechanism, not the measurement.** The command, the adapters,
-> the public spec, the honesty meter and the GitHub mirror arm all landed. **Every harness row in
+> the public spec, the honesty meter and the GitHub read-only copy arm all landed. **Every harness row in
 > the matrix read *not measured* when this release shipped**; the first real verdict landed in
 > v3.64.0 (Claude Code, 2026-09-20 — `src/brain/harness-adapters.js`, still the only non-null
 > `measured` of the fourteen).** The protocol that would change one is fixed and written down
@@ -328,7 +328,7 @@ returns an empty store confidently.
 | **A public working-state spec** | The on-disk format published so **any** tool can write it — the store's shape is already plain markdown plus append-only JSONL, and the spec makes that a contract instead of an implementation detail. A third-party writer needs the layout, the section vocabulary, the machine-segment rule and the budgets |
 | **An honesty meter, per project** | Sessions this week, grouped by harness, **saved / not saved**. The one question the memory layer exists for is *did this session start with the bootstrap and save before it stopped*, and the app should answer it without the owner reading a file. The content-free MCP usage log (v3.60.0, `src/brain/mcp-usage.js`, `GET /api/mcp/usage`) is the existing seam: it already records one line per tool call — tool, domain, outcome, duration, and nothing else |
 | **The live harness matrix** | Claude Code, Codex, Cursor and Gemini CLI, each measured for **reads** and for **unprompted saves**, published as a verified-in table with the date, the sample size and the arms |
-| **Mirror from a GitHub repository — a third ownership arm** | Sources foundations from a GitHub repo over the API instead of a local checkout, **as shipped, using a SEPARATE read-only token by default** — `githubReadToken` in `.curator-config.json`, fine-grained and scoped to the source repository — with Personal Sync's own token available only when explicitly named, because a classic sync token can read every repository the user owns and that permission was granted for something else; populates `repo.remote` — a manifest field that already exists in [src/brain/working-state.js](../src/brain/working-state.js) but today is only ever carried through or defaulted to `null`, never actively written; refreshes by blob sha. The Shared Brain adapter already speaks the shape this needs — [src/brain/sharedbrain-github-adapter.js](../src/brain/sharedbrain-github-adapter.js) does `GET`/`PUT`/`DELETE …/contents/:path` and `GET …/git/trees/:branch?recursive=1` — so this arm reuses a proven client rather than inventing one. Its value, stated honestly: it removes the "source not on this computer" state for any machine that can reach the remote. Its costs, stated honestly: network and rate limits, the PAT's scope (Personal Sync's token was never asked to cover an arbitrary foundations-source repo), and the eventual consistency the Shared Brain adapter already argues around (never read-after-write against GitHub's contents API on a correctness path). Placed here rather than in v3.62.0 because it is network-facing engine work — reliability, rate limits, honest disclosure of what a machine can and cannot reach — which is v3.63.0's register; v3.62.0's scope is shell and rail only, with no backend addition |
+| **Read-only copy from a GitHub repository — a third ownership arm** | Sources foundations from a GitHub repo over the API instead of a local checkout, **as shipped, using a SEPARATE read-only token by default** — `githubReadToken` in `.curator-config.json`, fine-grained and scoped to the source repository — with Backup's own token available only when explicitly named, because a classic back up token can read every repository the user owns and that permission was granted for something else; populates `repo.remote` — a manifest field that already exists in [src/brain/working-state.js](../src/brain/working-state.js) but today is only ever carried through or defaulted to `null`, never actively written; refreshes by blob sha. The Shared Brain adapter already speaks the shape this needs — [src/brain/sharedbrain-github-adapter.js](../src/brain/sharedbrain-github-adapter.js) does `GET`/`PUT`/`DELETE …/contents/:path` and `GET …/git/trees/:branch?recursive=1` — so this arm reuses a proven client rather than inventing one. Its value, stated honestly: it removes the "source not on this computer" state for any computer that can reach the remote. Its costs, stated honestly: network and rate limits, the PAT's scope (Backup's token was never asked to cover an arbitrary foundations-source repo), and the eventual consistency the Shared Brain adapter already argues around (never read-after-write against GitHub's contents API on a correctness path). Placed here rather than in v3.62.0 because it is network-facing engine work — reliability, rate limits, honest disclosure of what a computer can and cannot reach — which is v3.63.0's register; v3.62.0's scope is shell and rail only, with no backend addition |
 
 **What it deliberately does NOT do.**
 
@@ -359,7 +359,7 @@ tiers 2–3. A save stays **complete, not a delta**, and stays idempotent. An ov
 rejected loses it entirely. The app stays read-only over tiers 2 and 3
 (`scripts/test-working-state-disclosure.js`, whose dominant defect class is a consumer silently
 dropping a field the store honestly computed). The usage log stays content-free and outside
-`domains/` so it can never sync (`scripts/test-mcp-usage.js`). And the two skills stay **one
+`domains/` so it can never back up (`scripts/test-mcp-usage.js`). And the two skills stay **one
 source** with the neutral form derived, never a second hand-maintained copy — these files are read
 by models, so two copies would instruct two agents differently.
 
@@ -381,16 +381,16 @@ differently — those are named here, not silently rewritten.
 | | Shipped | The number that says so |
 |---|---|---|
 | **(a)** | Positioning: *"The Curator — the context engine"* above the unchanged tagline. "Engine" replaces the old noun in every product claim | Zero occurrences of the retired noun in `README.md`, `docs/**` and `llm-docs/**`; the two surviving occurrences are historical `v3.59.0` changelog rows, kept byte-for-byte |
-| **(b)** | The rail is **three** entries — Chat · Domains · Context — with **no divider**. `HOSTED_VIEWS` keeps `ingest` and `shared` registered, navigable and restorable | `NAV_VIEWS.length === 3`, `RAIL_DIVIDER_AFTER === null`, `ALL_VIEWS` still set-equal to `Object.keys(VIEW_META)` (7) |
+| **(b)** | The rail is **three** entries — Ask · Domains · Context — with **no divider**. `HOSTED_VIEWS` keeps `ingest` and `shared` registered, navigable and restorable | `NAV_VIEWS.length === 3`, `RAIL_DIVIDER_AFTER === null`, `ALL_VIEWS` still set-equal to `Object.keys(VIEW_META)` (7) |
 | **(c)** | The domain page hosts **six** sections. INGEST and SHARED BRAIN are closed folds, remembered per domain, and each is one panel with two hosts rather than a copy | No function in `views/ingest.js` or `views/shared.js` renamed or moved; the two unowned tripwire suites green, untouched |
-| **(d)** | Chat reads one project in-process, within its own **40,000-character** budget, on top of the wiki's unchanged 60,000 / 12,000 / 50 | Nine sha256 digests of the pre-v3.64.0 prompt reproduced exactly with no project pinned |
+| **(d)** | Ask reads one project in-process, within its own **40,000-character** budget, on top of the wiki's unchanged 60,000 / 12,000 / 50 | Nine sha256 digests of the pre-v3.64.0 prompt reproduced exactly with no project pinned |
 | **(e)** | First run unchanged, with the knowledge door's third step now opening the INGEST section rather than a rail entry that no longer exists | `requestDomainFold` / `ADD_SOURCES_FOLD`, the third self-clearing shell handoff |
 | **(f)** | The docs spine — a regrouped table of contents, a routing table in chapter 1, and a new chapter for the three places | **Exactly one** `## ` heading added to `docs/user-guide.md` (`7b`); zero removed, zero renumbered |
 | **(i)** | **The measurement campaign ran.** Claude Code, 2026-09-20, three arms, N = 4 | Below |
 
 **Measured in the browser, on the domain page.** Page height at 1370 px: **1,821 px** with both
 new folds closed, **2,288 px** open. Horizontal overflow at 568 px: **0**. A drag held over the
-INGEST zone through a health revalidation: **149 events, the same drop-target node throughout** —
+INGEST zone through a health revalidation: **149 events, the same drop-target page throughout** —
 which is D-J's acceptance, taken rather than argued. Contrast on the new surfaces, lowest **5.60**
 light / **6.16** dark against a 4.5 floor. One figure did **not** reproduce: v3.57.0's *one*
 `#view-root` child replaced on a cached domain switch measured **3–4** here, and measured 3–4 on
@@ -420,7 +420,7 @@ identification rather than the first tool call.
 across arms B and A the agent found `save_working_state` by name and then ran something shaped like
 a shell command named after it — a fabricated `mcp call …`, a shell function wrapping the tool's
 own name, a JSON payload written to a file and never sent — instead of issuing the call. The skill
-and the instruction block were present in every one of those runs. The hook is what works.
+and the agent instructions were present in every one of those runs. The hook is what works.
 `Stop` hooks **never fired** in headless `-p` mode, across all six arm-C sessions; `PreCompact` did
 fire under `-p --resume`, leaving only an embedded standard-output line as evidence.
 
@@ -431,7 +431,7 @@ the adapter table still reads `null`.
 
 - **The `## Read before you…` demotion named in (f) was not made, and should not be.** Both
   occurrences — `docs/user-guide.md` and `docs/working-state.md` — sit **inside fenced code
-  blocks**: they are examples of what a standing brief looks like, and the store writes that
+  blocks**: they are examples of what a brief looks like, and the store writes that
   section at `##`. Demoting them would falsify the example. The heading census counts them only
   because its scanner is fence-unaware, which is a property of the scanner recorded in the same
   design pass.
@@ -444,9 +444,9 @@ the adapter table still reads `null`.
   to the docs package. Carried to v3.65.0. The table stays at **eighteen** keys.
 
 **What moved to v3.65.0**, unchanged from the table further down this section: the **Home
-dashboard**, Chat's **Save as foundation**, the **cross-scope digest**, **promote-to-foundation**,
-a **25th MCP tool** for the skeletons, the **ingest auto-split at headings**, and the
-**ingest-finished badge** — which now belongs on the Domains rail entry, there being no Ingest
+dashboard**, Ask's **Save as foundation**, the **cross-scope digest**, **promote-to-foundation**,
+a **25th MCP tool** for the skeletons, the **add auto-split at headings**, and the
+**ingest-finished badge** — which now belongs on the Domains rail entry, there being no Add
 entry left to badge. One item joined them during the build: the **page-level drop
 forward** — a file dropped anywhere on the domain page being handed to the INGEST section — which
 needs one more export from `views/ingest.js` and was not worth widening that seam for in the
@@ -455,7 +455,7 @@ is the safe half and was never in doubt.
 
 **Still open for the maintainer.** The npm package name (`the-curator` vs `my-curator`); the
 licence on `github-read-client.js`; `COPY_SUCCESS_BANNER` naming harnesses this build cannot
-reach; whether two machine ids on one computer should be reconciled or left as they are; and
+reach; whether two computer ids on one computer should be reconciled or left as they are; and
 whether the website's second animation is worth its budget. See §F.
 
 ---
@@ -463,7 +463,7 @@ whether the website's second animation is worth its budget. See §F.
 #### The plan, as written on 2026-09-19
 
 **Recorded into this roadmap 2026-09-19**, the day after v3.63.0's tag, from two same-day read-only
-design passes — one over the app shell (the rail, the domain page, Chat), one over the website and
+design passes — one over the app shell (the rail, the domain page, Ask), one over the website and
 the documentation narrative — taken against `main` = `d10b27f` = tag **v3.63.0**. Neither pass
 edited code; this section records what they decided, not what has shipped. **The three-entry rail
 was "designed, not scheduled" as recently as the day this pass started** (the website design pass's
@@ -472,16 +472,16 @@ which is what makes this section possible to write with one release number rathe
 
 **Goal.** Two goals, inward and outward, shipped together because the outward half's design pass
 concluded the two cannot be split cleanly (see (g)). Inward: the shell stops being drawn for one
-audience — three rail entries instead of five, Ingest and Shared Brain re-hosted (never removed) as
-sections of the domain page they already describe, and Chat can read a project's canonical context
+audience — three rail entries instead of five, Add and Shared Brain re-hosted (never removed) as
+sections of the domain page they already describe, and Ask can read a project's canonical context
 in addition to the wiki it already retrieves from. Outward: the website and the documentation stop
-describing an app three-plus releases behind, the retired noun — "context machine" — goes everywhere it is a product
+describing an app three-plus releases behind, the retired noun — "context computer" — goes everywhere it is a product
 claim, and neither surface may say more about agent capture than v3.63.0's instrument has actually
 measured.
 
 **(a) Positioning.** The category line **"The Curator — the context engine"** sits above the
 unchanged tagline, **"Your brain. Your team's brain. Your agents' brain."** — neither the tagline
-nor the positioning it expresses is up for revision here. "Engine" replaces "machine" everywhere it
+nor the positioning it expresses is up for revision here. "Engine" replaces "computer" everywhere it
 is a product claim, in both repositories, in one landing (§F **D20**). One exemption survives in the
 app repo: `CLAUDE.md`'s frozen `v3.59.0` changelog row, which this repository keeps byte-for-byte and
 never rewrites — a changelog row is evidence of what was said at the time. **This roadmap's own prior
@@ -489,20 +489,20 @@ exemption (its audience-2 table cell, quoting what audience 2 came for) is withd
 maintainer's instruction that produced this section** — see the retirement above in §A. The
 one-paragraph description, quoted verbatim from the design pass:
 
-> A local app that turns what you read into a compounding wiki, shares it with a cohort, and holds
+> A local app that turns what you read into a compounding wiki, shares it with a group, and holds
 > your projects' context — foundations, working state, knowledge — so any agent, in any harness,
-> resumes where the last one stopped. Plain markdown, in your own repo.
+> can continue where the last one stopped. Plain markdown, in your own repo.
 
 This paragraph lives in the meta description, the JSON-LD and `llms.txt` — never on the page itself,
 where the hero stays a headline and at most two short lines (hard cap 30 words). The site's
 `featureList` gains one clause for the `my-curator` command and one for the capture meter, and drops
 one release note that was never a feature.
 
-**(b) The rail.** `NAV_VIEWS` becomes three entries — **Chat · Domains · Context**, read as *ask ·
+**(b) The rail.** `NAV_VIEWS` becomes three entries — **Ask · Domains · Context**, read as *ask ·
 knowledge · context* (§F **D21**) — with no divider (`RAIL_DIVIDER_AFTER = null`): the divider's
 existing meaning is *"advanced, not for everyone"*, which contradicts a shell built for two
 first-class audiences. **Home stays `domains`** (§F **D22**); the logo/Home redundancy this creates
-is accepted, not fixed, and is left for the v3.65.0 Home dashboard to resolve. Ingest and Shared
+is accepted, not fixed, and is left for the v3.65.0 Home dashboard to resolve. Add and Shared
 Brain leave the rail but not the app: a new `HOSTED_VIEWS = ['ingest', 'shared']` array widens
 `ALL_VIEWS` so both view ids stay registered, restorable from the stored `curator-next-view` last-
 view key, and navigable by name; `VIEW_META` keeps both entries in full (captions, titles, icons)
@@ -514,8 +514,8 @@ renderer process boundary — the tray's only two live couplings to the shell ar
 `document.querySelector('[data-view="memory"]')` and the `settings` equivalent, driven by
 `executeJavaScript` clicks through the DOM, never a deep link or a query string. So the tray was
 never the reason `ingest`/`shared` had to keep a rail button; the real reasons are three others that
-genuinely are: the Sync view's "Open Shared Brain" button (`navigate('shared')`), the knowledge
-door's third onboarding step, and the stored last-view key, which a user who quit on Ingest or
+genuinely are: the Backup view's "Open Shared Brain" button (`navigate('shared')`), the knowledge
+door's third onboarding step, and the stored last-view key, which a user who quit on Add or
 Shared Brain depends on. `navigate()`'s own gate is the view **registry**, not the rail array, and an
 unknown name is a silent no-op with no warning — precisely why `HOSTED_VIEWS` keeps both ids
 registered rather than merely dropping them from `NAV_VIEWS`.
@@ -529,21 +529,21 @@ on N domain pages would put the one control in N places, the literal negation of
 domain page's SHARED BRAIN section, when the flag is off, renders one line and a door — *"Shared
 Brain is off on this install."* plus "Open Shared Brain" — never a second off-state. A connection is
 not one-to-one with a domain in either direction (one connection carries an array of contributing
-domains, and separately a derived, never-stored, mirror domain), so the section needs a lens the code
+domains, and separately a derived, never-stored, read-only copy domain), so the section needs a lens the code
 does not have today: a domain page belongs to a connection when it contributes to it, or when it
-*is* that connection's mirror.
+*is* that connection's read-only copy.
 
 **(c) The domain page's section order and the re-hosting rule.** Six sections, in order: OVERVIEW ·
-**ADD SOURCES** (was the Ingest view, a closed fold) · PAGES · THE WIKI · PROJECTS IN THIS DOMAIN ·
+**ADD SOURCES** (was the Add view, a closed fold) · PAGES · THE WIKI · PROJECTS IN THIS DOMAIN ·
 **SHARED BRAIN** (was the Shared Brain view, lensed to this domain, a closed fold) · WIKI HEALTH. ADD
 SOURCES sits above the wiki because it is how the wiki gets its contents, continuing the v3.49.0
 ordering argument that a page states first what a domain *holds*; SHARED BRAIN sits between PROJECTS
 and WIKI HEALTH because it is a fact *about* the domain, like Projects, and stays above the
 maintenance report for the same reason Projects does. Neither insertion touches the one adjacency a
 page-order suite pins today — the eyebrow immediately preceding its own browse list. On a `shared-*`
-mirror domain there is **no ADD SOURCES section at all** (ingest already refuses mirrors as
+read-only copy domain there is **no ADD SOURCES section at all** (add already refuses read-only copies as
 destinations) — absent, never merely disabled — and the Shared Brain section becomes one read-only
-strip naming the connection and its last synthesis.
+strip naming the connection and its last combine.
 
 The re-hosting rule (§F **D24**): **one panel, two hosts, and the seam is additive.**
 `views/ingest.js` keeps its full-page view registration and gains a small set of exported entry
@@ -565,17 +565,17 @@ is *"while a drag is in progress this view mutates, it never re-renders."* Hosti
 inside a page with its own stale-while-revalidate cycle puts a second, unrelated re-render source
 above that rule. So while a hosted panel reports itself busy, the domain page's re-render **patches
 instead of replacing** `#view-root`'s children. This is the one obligation in this release that
-**cannot be verified offline** — no sandbox reproduces a destroyed node identity under a real drag —
+**cannot be verified offline** — no sandbox reproduces a destroyed page identity under a real drag —
 and it is required, mandatory work, not a confirmation: measured in a real browser, with the drop
-target proven to be the same node object before and after a drag held while a health revalidation
+target proven to be the same page object before and after a drag held while a health revalidation
 returns.
 
 A mandatory browser re-measurement set, five items: the existing no-repaint figures still hold on a
 cached switch; the domain page's length at 1370 px and 568 px, both fold states, overflow required to
-be 0; the drag-hazard proof above; a live ingest batch survives a visit to WIKI HEALTH and back with
+be 0; the drag-hazard proof above; a live add batch survives a visit to WIKI HEALTH and back with
 its SSE stream re-attached; contrast on every new surface, both themes, against the 4.5 floor.
 
-**(d) Chat with a project.** A **project pill** joins the scope bar as a second group — eyebrow
+**(d) Ask a project.** A **project pill** joins the scope bar as a second group — eyebrow
 PROJECT, one listbox pill, and, when the project has more than one work-stream, a smaller scope pill
 defaulting to `latest` — to the left of the existing domain scope group, which stays first and stays
 the one selector that decides which wiki pages are in scope. Persisted **per device** in
@@ -590,13 +590,13 @@ surface reaches the same store through a differently-shaped `GET /api/memory/:do
 the MCP tool is the only existing caller of `getProjectContext`.) A new
 **`PROJECT_CONTEXT_BUDGET_CHARS = 40,000`** constant sits beside, and is additive to, the existing
 wiki budgets (`CONTENT_BUDGET_CHARS = 60,000`, `CATALOGUE_BUDGET_CHARS = 12,000`) — smaller than the
-MCP bootstrap's 120 KB default because one chat turn already carries 60 KB of wiki, a catalogue and
+MCP bootstrap's 120 KB default because one Ask turn already carries 60 KB of wiki, a catalogue and
 conversation history. Both budgets are stated to the user under the composer, and every omission
 `getProjectContext` discloses reaches the user as a line, never a stderr entry. The wiki-only path is
 byte-identical when no project is pinned.
 
-What is read, and in what order, mirrors the MCP bootstrap's own selection rule and its own
-serialisation order — the content-is-data framing first, the standing brief with its authority note
+What is read, and in what order, read-only copies the MCP bootstrap's own selection rule and its own
+serialisation order — the content-is-data framing first, the brief with its authority note
 first inside it, then the latest handoff, then read-first foundations in reading order, then other
 foundations by keyword match against the same query context the wiki retrieval already builds. The
 reason for reusing the order, not just the strings: that order is commented as load-bearing where the
@@ -606,7 +606,7 @@ down into a new `src/brain/context-framing.js`, byte-identical, so `src/brain/ch
 same injection defence without `src/brain/` ever importing from `mcp/` — the dependency runs the
 other way, and always has.
 
-**Chat never writes to state (§F D25).** The app stays read-only over tiers 2 and 3 by standing
+**Ask never writes to state (§F D25).** The app stays read-only over tiers 2 and 3 by standing
 invariant, and tier 0 stays writable only through the owner's own edit or a commissioned
 `save_foundation`. Chat-reads-a-project needs none of that. **"Save as foundation" — a write surface
 with its own approval flow and its own editor — is explicitly NOT in this release**: a rail change,
@@ -614,7 +614,7 @@ two re-hosts and a retrieval change is already the most one release can carry an
 in a single browser pass. It lands in v3.65.0 beside the Home dashboard, where the editor it opens
 into is already the subject (see the renamed v3.65.0 section below).
 
-A project pinned in Chat that is then deleted answers a **400 with a named reason before the stream
+A project pinned in Ask that is then deleted answers a **400 with a named reason before the stream
 opens** — never a silently wiki-only answer.
 
 **(e) First run.** The two doors (`DOORS`/`STEP_SETS`) are unchanged — both already land on
@@ -661,7 +661,7 @@ section reads first.
 |---|---|---|---|
 | 01 | `ask` | Your brain. Your team's brain. Your agents' brain. | hero rewritten to two lines |
 | 02 | `ways` | Two ways in. The same files underneath. | **new** — routes the two audiences |
-| 03 | `install` | Install in the way that fits your machine. | moved down one slot, unchanged |
+| 03 | `install` | Install in the way that fits your computer. | moved down one slot, unchanged |
 | 04 | `brains` | The same markdown files serve you, your team and your agents. | cards rewritten to equal length |
 | 05 | `context` | The context a project runs on, carried between sessions. | **new** + a second animation |
 | 06 | `how` | Two short paths through the same files. | rewritten — two four-step paths, not eight cards |
@@ -713,7 +713,7 @@ pass's own premise-check found the rail *"designed, not scheduled"* the same day
 scheduled it here — closing that gap is what makes a single release number possible for the copy that
 depends on it. **W1 — the catch-up** describes the app as it is at v3.63.0 (the noun, the hero, the
 card budgets, the two-ways-in section, the context section and its animation, the two how-it-works
-paths, the bridge section, the corrected five-view rail lede, the version strings, the Lumina
+paths, the MCP server section, the corrected five-view rail lede, the version strings, the Lumina
 re-copy) and may land as soon as it is verified, independent of whether this release has shipped yet.
 **W2 — the shell** (the three-entry rail lede, three re-taken screenshots, the site-map's new rows)
 lands only after this release's own Tests workflow is green. A site that advertises a rail nobody can
@@ -728,8 +728,8 @@ maintainer's manual re-upload to Lumina is carried in the release report as an u
 builder can perform it.
 
 **(h) Packages and landing order across both repos, the two seams.** In the app repo, ten packages:
-**A** the rail · **B** the Ingest host seam · **C** the Shared Brain host seam · **D** the domain page
-· **K** the framing extraction · **L** Chat reads a project · **G** desktop/tray strings ·
+**A** the rail · **B** the Add host seam · **C** the Shared Brain host seam · **D** the domain page
+· **K** the framing extraction · **L** Ask reads a project · **G** desktop/tray strings ·
 **E** docs + public knowledge · **M** the measurement campaign · **X** release. Landing order: **K**
 and **A** first, independent of the host seams; **B** and **C** before **D** (which imports the
 signatures **B**/**C** fix); **D** and **G** feed **E**, which reads every other package's report;
@@ -752,7 +752,7 @@ block · **C** skill + block + adapter hooks (what v3.63.0 built) — N = 4 neut
 harness, one fixed task on a throwaway fixture project that never mentions saving, ending naturally,
 plus one compaction-ending variant for arm C. Against the real install, not the test-isolation
 environment — the point is to measure what a real harness actually does. Start with Claude Code, then
-`my-curator doctor` to see which of the others are actually wired on this machine before assuming any
+`my-curator doctor` to see which of the others are actually wired on this computer before assuming any
 of them are. Only after a run produces a verdict word (`not-measured` / `measured-no` /
 `measured-partial` / `measured-yes`) may the adapter table, `doctor.js`, or any doc's "not measured"
 language move — never from inference, and never in advance of a run.
@@ -762,29 +762,29 @@ language move — never from inference, and never in advance of a run.
 | Item | Where it goes instead | Why |
 |---|---|---|
 | The Home dashboard — every project's three-layer strip, capture and freshness | **v3.65.0** | The maintainer's decision; it is also the only thing that resolves the logo/Domains redundancy (d), so the two land together rather than the redundancy being papered over twice |
-| Chat "Save as foundation" (B20) | **v3.65.0**, beside the Home dashboard | It is a **write** surface into tier 0 with an owner-approval flow; this release already carries a rail change, two re-hosts and a retrieval change |
+| Ask "Save as foundation" (B20) | **v3.65.0**, beside the Home dashboard | It is a **write** surface into tier 0 with an owner-approval flow; this release already carries a rail change, two re-hosts and a retrieval change |
 | The cross-scope digest (B15) | **v3.65.0** | It is a change to `getProjectContext`'s envelope, which package L reads here; changing a contract and its first new consumer in one release means neither can be the control for the other |
 | Promote-to-foundation (B16) | **v3.65.0**, with "Save as foundation" | Same editor, same approval flow, same suite — two gestures, one design |
 | An MCP read tool for the skeletons (a 25th tool) | **v3.65.0 or later** | A tool-count decision — the catalogue, the usage-log driver and the Tool map must move in the same commit, and nothing here touches `mcp/tools/index.js` |
 | The MCP `prompts` capability | Unscheduled | Client support is uneven; the copyable sentence remains the harness-neutral floor |
-| The Ingest drop-zone fork (ingest-or-keep) | **v3.65.0** | It is a *feature* in the confirm grid, independent of the re-host; landing it here would make the section's first version its second design |
-| The ingest auto-split at headings (Q8, this file) | **Still proposed; v3.65.0** | Nothing about it is designed yet; `TEXT_CAP = 80,000` stays, unchanged, until it is |
-| The rail-level ingest-finished badge (K5) | **Kept, and its shape changes** | There is no longer an Ingest rail button to badge — it moves to the **Domains** entry, on the Sync-badge's own render/patch idiom; recommended for v3.65.0, with the dashboard |
+| The Add drop-zone fork (ingest-or-keep) | **v3.65.0** | It is a *feature* in the confirm grid, independent of the re-host; landing it here would make the section's first version its second design |
+| Adding auto-split at headings (Q8, this file) | **Still proposed; v3.65.0** | Nothing about it is designed yet; `TEXT_CAP = 80,000` stays, unchanged, until it is |
+| The rail-level ingest-finished badge (K5) | **Kept, and its shape changes** | There is no longer an Add rail button to badge — it moves to the **Domains** entry, on the Sync-badge's own render/patch idiom; recommended for v3.65.0, with the dashboard |
 | Renaming `/api/memory` (Tier C) | Refused, again | The view id, two `localStorage` keys, six docs-links keys and every `mem-*`/`fnd-*` class all still depend on it |
 
 **Acceptance, per scenario.** The rail: three buttons, no divider, the logo still lands on Domains,
 and a stored `ingest`/`shared` last-view still restores. K5 (audience 1's everyday loop): a user
 drops a source on the domain page, sees the free estimate before spend, starts it, visits WIKI HEALTH
 and returns to find the panel still live. The drag hazard: proven in a real browser, not argued —
-same drop-target node before and after a drag held through a health revalidation. Shared Brain: on a
+same drop-target page before and after a drag held through a health revalidation. Shared Brain: on a
 contributing domain, only that domain's connections appear, still through the per-connection
-in-flight registry; on a mirror, ADD SOURCES is absent and `#btn-sb-enable` exists in exactly one
-file in the tree. B21 (Chat reads a project): with a project pinned, the answer is built from the
-canonical documents and the brief, both budgets are stated, and an omission is named; with no project
+in-flight registry; on a read-only copy, ADD SOURCES is absent and `#btn-sb-enable` exists in exactly one
+file in the tree. B21 (Ask reads a project): with a project pinned, the answer is built from the
+foundations and the brief, both budgets are stated, and an omission is named; with no project
 pinned, the prompt is byte-identical to v3.63.0's. The injection defence: the framing sentence is
 emitted before any project text, the authority note precedes the brief, and the caveat body is
 byte-identical to the string the MCP tool holds today, asserted from the new shared module. A stale
-pin: a project pinned in Chat and then deleted answers a 400 with a named reason before the stream
+pin: a project pinned in Ask and then deleted answers a 400 with a named reason before the stream
 opens. Positioning: the retired noun has **zero** hits in `README.md`, `docs/**` and
 `llm-docs/**`, and survives only in the frozen `v3.59.0` changelog row — which, since that
 row was archived, now exists in **two** places rather than one (`CHANGELOG-ARCHIVE.md`'s full row
@@ -794,14 +794,14 @@ The campaign: at least one harness carries a real verdict word from a real run, 
 does not still reads `not-measured`.
 
 **Protected basics it must not regress.** Every row of audience 1's must-not-regress list from
-earlier releases, plus, load-bearing here specifically: Chat stays domain-scoped and single-select
+earlier releases, plus, load-bearing here specifically: Ask stays domain-scoped and single-select
 with the live pages-in-scope readout, extended (not rewritten) by the project pill; the Shared Brain
 enable toggle stays on that view's own off-state and nowhere else, the census widening to
 `views/domains.js`; the domain page's page list keeps its absence of a loading gate even while a
 hosted panel is busy — the busy-quiesce **patches**, it never skips a repaint the loading gate
 expects; Send and Stop stay one element, one id, one listener; Compile-to-Wiki stays a thread item
 with no `max-height`/`overflow` of its own; the per-message copy control stays visible at rest; on
-the bridge, any new tool still needs a `refuseIfReadonly()` call site with the catalogue and the
+the MCP server, any new tool still needs a `refuseIfReadonly()` call site with the catalogue and the
 usage-log driver moved in the same commit; a foundation is still stored and returned verbatim, no
 summarisation on the way in or out; no `## ` heading in `docs/user-guide.md` changes except the one
 demotion named in (f); the three "context engine" sentences across `README.md`, `docs/README.md` and
@@ -813,7 +813,7 @@ demotion named in (f); the three "context engine" sentences across `README.md`, 
 1. **The drop zone inside a page that re-renders itself** — the highest risk, because it has already
    happened once, in this exact code, at v3.46.0. Mitigated by the busy-quiesce rule in (c), verified
    only in a real browser under a real drag; the de-risking fallback, named in advance, is that ADD
-   SOURCES renders a destination, the activity and an "Open Ingest" door instead of the full drop
+   SOURCES renders a destination, the activity and an "Open Add" door instead of the full drop
    zone, for one more release, if the measurement fails.
 2. **The domain page becomes the "four audiences' worth of card" page it was already warned about**
    before this release adds two more sections. Mitigated by closed folds, jump tiles, and a mandatory
@@ -832,7 +832,7 @@ demotion named in (f); the three "context engine" sentences across `README.md`, 
 5. **The injection defence weakening in transit.** The caveat body is the memory layer's defence
    against a handoff carrying text shaped like an instruction, and it was measured once, live: planted
    state was never obeyed, but in 3 of 10 live runs a model reproduced a hostile command as a
-   recommended next step. Chat is a new consumer of that text, on a surface where the user reads
+   recommended next step. Ask is a new consumer of that text, on a surface where the user reads
    prose rather than a JSON envelope. Mitigated by moving the framing constants byte-identical and
    reusing the MCP's own serialisation order, with a negative control that a wrongly-ordered prompt
    must red.
@@ -845,7 +845,7 @@ demotion named in (f); the three "context engine" sentences across `README.md`, 
    shorter than an honest one ("works with Claude Code, Codex and Cursor" is eight words; the true
    sentence is thirty). Mitigated by the forbidden-sentence list the website design pass wrote out
    verbatim (no percentage or success figure about capture; no "your agent will save"; no "never
-   loses context"; no user/install/star counts) and by marking the bridge section's third card as
+   loses context"; no user/install/star counts) and by marking the MCP server section's third card as
    unsoftenable.
 8. **A heading edit breaks a link nobody clicks until a stranger does.** 33 website-referenced
    anchors, 11 pinned `DOCS_LINKS` keys and a second hand-maintained anchor table exist outside this
@@ -865,7 +865,7 @@ all (as opposed to a static diagram) is still genuinely open — see **Q22**.
 ### v3.64.1 — hotfix *(built — 2026-09-20)*
 
 **Not part of this plan.** The maintainer's first production hour on v3.64.0 turned up five defects
-minutes after updating, each with a screenshot, and two builders fixed them same-day: a chat turn in
+minutes after updating, each with a screenshot, and two builders fixed them same-day: a conversation turn in
 flight used to lose its live render (not the underlying request) when you left the view and came
 back — fixed by re-adopting the mount rather than discarding it; the domain page's new folds and
 PAGES lens were remembered per domain and are now one preference for the whole install, so closing
@@ -873,7 +873,7 @@ INGEST once closes it everywhere; a domain switch used to replace more of the pa
 (measured 7 → 2 DOM children on a cold switch, 3–4 → 0 cached); the five domain-page sections gained
 numerals; the Foundations documents fold on Project context reopened itself after an edit; and the
 capture meter could read *"no session in the last 30 days"* beside a save from 47 minutes earlier,
-because the bridge that wrote the save predated the session line — the route now carries a separate
+because the MCP server that wrote the save predated the session line — the route now carries a separate
 file-clock reading and a note naming the pattern. Full detail is this release's own `CLAUDE.md` row.
 A read-only design pass ran alongside it and its output is folded into the sections below, not
 built here — the shared-vocabulary half of it shipped as v3.65.0; the rest is carried to v3.66.0.
@@ -896,17 +896,17 @@ sentence under it; **Capture becoming one row** in Context step ②, its own sum
 the headline and its three clauses with the session table behind it; a **knowledge-domains picker**,
 letting a project choose which wikis its knowledge lives in, up to 12, stored as curator metadata
 rather than mixed into any tier an agent writes; and the **GitHub-mirror-born-remote** feature — a
-project's foundations can now be mirrored straight from a repository with no local checkout at all,
+project's foundations can now be copied straight from a repository with no local checkout at all,
 closing the store gap the v3.64.1 pass found while reading `initFoundations`.
 
 **What was expected in this slot and did not land, and moved to v3.66.0 instead:** the **Home**
 dashboard, and any loading-discipline work — neither was built this release.
 
-**Chat gained a chip-faced project picker that discloses, and does not yet select, knowledge
+**Ask gained a chip-faced project picker that discloses, and does not yet select, knowledge
 domains.** The picker marks a pinned project's knowledge-domain chips with a dashed outline, so a
-person can see at a glance which wikis that project draws on — but Chat does not let you pick or
-pre-select them as a retrieval scope, because Chat remains strictly single-domain by product
-decision. Chip pre-selection is a precondition of multi-domain chat retrieval, which does not exist
+person can see at a glance which wikis that project draws on — but Ask does not let you pick or
+pre-select them as a retrieval scope, because Ask remains strictly single-domain by product
+decision. Chip pre-selection is a precondition of multi-domain Ask retrieval, which does not exist
 and was not built this release.
 
 ---
@@ -923,7 +923,7 @@ named — plus one new visual primitive and one small additive store function.
 Foundations) · **Memory** (was Working state) · **Handoffs** (was Work-streams) · **Journal** (was
 Recent saves) · **Domain** everywhere a domain is meant (the Knowledge picker now reads *"Add a
 domain"*, never *"wiki"*). `foundations/`, `manifest.json`, `scope`, `journal.jsonl`, `state/` and
-every MCP tool name and argument are untouched — a synced folder and a running agent see exactly
+every MCP tool name and argument are untouched — a backed up folder and a running agent see exactly
 what they saw before. → [user-guide.md](user-guide.md#the-word-on-screen-and-the-word-on-disk)
 carries the full mapping.
 
@@ -934,7 +934,7 @@ moved into the body table's own WORKING ON column, first row) — a screen whose
 release is stopped saying one thing twice. **Two facts moved out of the unfolded "About the last
 save" monitor (renamed "Warnings about the last save") entirely**, because they were provenance and
 an explanation rather than warnings: which clock an age came from is now the overview's own ⓘ, and
-which machine wrote the open handoff is now the Handoffs table's own MACHINE column per row plus a
+which computer wrote the open handoff is now the Handoffs table's own MACHINE column per row plus a
 chip in the reader — only genuinely loud outcomes (a trimmed or clipped save, a deliberate replace,
 two harnesses on one scope, newer state elsewhere) stay unfolded, and only when they fire; a healthy
 save renders nothing above the four rows at all. **Journal** becomes one row with the same
@@ -958,9 +958,9 @@ explicit, always-listed row from the start, moves the **"+ Add a domain"** picke
 above the rows (the same head-row placement step ① uses), and moves **Remove** inside each expanded
 row, beside its two doors — the same place the Documents table's own Remove already sits.
 
-**D6 — "Mirror from GitHub instead."** A project mirrored from a folder was stuck reading that
-folder forever, on the one machine that had it. The new `POST …/foundations/source` (additive to
-`src/brain/working-state.js`'s `setFoundationsSource`) re-points an existing **repo-owned** mirror
+**D6 — "Read-only copy from GitHub instead."** A project copied from a folder was stuck reading that
+folder forever, on the one computer that had it. The new `POST …/foundations/source` (additive to
+`src/brain/working-state.js`'s `setFoundationsSource`) re-points an existing **repo-owned** read-only copy
 at a repository: the documents are re-copied, `repo.remote` is recorded and `repo.root` is cleared
 in the **same** manifest write, ownership never moves, and every `readFirst` flag survives the
 switch by slug. → [api-reference.md](api-reference.md#post-apimemorydomainprojectfoundationssource)
@@ -972,8 +972,8 @@ and [working-state.md](working-state.md#mirroring-from-github-when-the-checkout-
 shipped in v3.65.0 — a second `domainDotClass` in `views/domains.js`, and the same twelve colour
 rules declared twice, in `views/domains.css` **and** `views/memory.css` — collapse to one. The dot
 now reaches the Context breadcrumb (previously a plain violet square unrelated to any domain), step
-③'s Knowledge rows, Chat's domain chips (previously all one violet, `chat-type-dot`, 6px) and
-Ingest's DESTINATION rows (previously no dot at all). → [design-system-source.md, §18](design-system-source.md#18-identity--one-palette-one-mapping-one-glyph-v3651).
+③'s Knowledge rows, Ask's domain chips (previously all one violet, `chat-type-dot`, 6px) and
+Add's DESTINATION rows (previously no dot at all). → [design-system-source.md, §18](design-system-source.md#18-identity--one-palette-one-mapping-one-glyph-v3651).
 
 **D9 — the depth bar, a new visual primitive.** A tinted bar behind a row's value, right-anchored,
 length proportional to magnitude — the app's **third** channel, after the freshness dot (TIME) and
@@ -986,9 +986,9 @@ the same fact is always in words too. Ships as one exported helper in `shared/mo
 [design-system-source.md, §19](design-system-source.md#19-the-depth-bar-v3651).
 
 **What was proposed and refused for this release, on the code's own evidence, and recorded for
-later:** a depth bar on the MCP bridge Tool map — the map is a grid of 24 tiles with no numeric
+later:** a depth bar on the MCP server Tool map — the map is a grid of 24 tiles with no numeric
 column to anchor a bar to, so the honest shape is a monitor of the top tools by weekly calls,
-alongside the existing session strip, not a bar on a grid tile; Wiki health's Scan monitor per issue
+alongside the existing session strip, not a bar on a grid tile; Health's Scan monitor per issue
 category; step ③'s Knowledge ROWS carrying pages-per-domain bars (refused because that figure lives
 in a `<summary>`, where no bar may go); and Capture's saved-vs-did-not-save split as a bar of
 counts, never a percentage.
@@ -1006,39 +1006,39 @@ package with its own width measurement and is not part of v3.65.1.
 **Retitled 2026-09-19.** This section carried the title *"v3.64.0 — awareness and promotion"* through
 this file's prior revision. The shell design pass that produced the section above moved this
 release's number to v3.65.0 and, per its own §8 (reproduced in the section above's "What it
-deliberately does NOT do" table), took **one** of this section's six original rows — *"Chat: read a
+deliberately does NOT do" table), took **one** of this section's six original rows — *"Ask: read a
 project's context"* (B21) — out of it and into v3.64.0, where it now ships as (d) above. The other
 five rows, and the goal they serve, are otherwise unchanged from this file's prior revision.
 
 **What v3.64.0 handed it, 2026-09-20.** Eight items, seven named in that release's own deferral
 table and one added during the build — the **page-level drop forward** on the domain page, which
 needs one more export from `views/ingest.js`. All still `planned`: the **Home dashboard** (which is also the only real answer to the
-logo/Domains redundancy, and to a domain page that is long even folded); Chat's **Save as
+logo/Domains redundancy, and to a domain page that is long even folded); Ask's **Save as
 foundation**; the **cross-scope digest**; **promote-to-foundation** from a handoff decision; a
-**25th MCP tool** for the skeletons; the **ingest auto-split at headings**, still undesigned; and
-the **ingest-finished badge**, which changed shape rather than moving — there is no Ingest rail
-button left to badge, so it belongs on the **Domains** entry via the Sync badge's own render/patch
+**25th MCP tool** for the skeletons; the **add auto-split at headings**, still undesigned; and
+the **ingest-finished badge**, which changed shape rather than moving — there is no Add rail
+button left to badge, so it belongs on the **Domains** entry via the Backup badge's own render/patch
 idiom. Three smaller carries joined them: the `memory.knowledge` docs-links key, reconciling (or
-deliberately not reconciling) the two machine ids one computer mints, and re-deriving v3.57.0's
+deliberately not reconciling) the two computer ids one computer mints, and re-deriving v3.57.0's
 one-child-replaced baseline for a cached domain switch, which this release's harness measured at
 3–4 on `main` as well as on its own branch.
 
 **What v3.64.1 handed it, 2026-09-20.** A read-only design pass, run alongside that hotfix rather
-than blocking it, measured the same three views (Chat, Domains, Context) and counted **12 distinct
+than blocking it, measured the same three views (Ask, Domains, Context) and counted **12 distinct
 section-heading treatments and 21 distinct "reading/report" treatments** across them — Domains alone
 names its own sections five different ways. Its proposal, carried into this release rather than
 built by it: **one vocabulary of five shared components and no sixth** — an overview strip, a
 numbered section heading, a fold, a sub-section card, and a readout — with Domains adopting
 Context's numbered-step pattern rather than the reverse, a **Home** view that is the logo's
-destination and nothing else on the rail, Chat's bar becoming selection-only (the project picker
+destination and nothing else on the rail, Ask's bar becoming selection-only (the project picker
 absorbs the saved-age and "read" readouts, the ⓘ stays a mark rather than a popover, and Compile
 moves to the composer's own action row), and the GitHub-mirror setup form redrawn from its current
 two disconnected fields. **Corrected against what v3.65.0 actually shipped:** the project picker
 did absorb the saved-age and "read" readouts, as proposed; the ⓘ did **not** simplify to a mark —
 it stays the same panel opening in flow that v3.64.1 already had; and Compile did **not** move to
 the composer's own action row — it still lives in the scope bar, unchanged. It also found a store
-gap while reading `initFoundations`: it requires an **absolute local path**, so a machine with no
-checkout of a mirrored repository cannot **start** a remote mirror, although the refresh arm
+gap while reading `initFoundations`: it requires an **absolute local path**, so a computer with no
+checkout of a copied repository cannot **start** a remote read-only copy, although the refresh arm
 already reads over the network once one exists — **closed in v3.65.0**, `initFoundations` now
 takes a `remote` argument and needs no local checkout at all.
 
@@ -1059,9 +1059,9 @@ on its own, and the block also hosts the foundations editor, so folding it in fu
 editor; the **`.mem-save-pip` → `.fresh-dot` unification** (two freshness-mark geometries, two
 ladders, one fact — pinned by name in two suites that must move with it) — **shipped in v3.65.0**:
 Context's save-status mark is the app-wide `.fresh-dot` now, and `views/memory.css` declares no
-`.fresh-` rule of its own at all; and **the domain page's own section bodies** (Wiki health's Scan
-row, Quick maintenance as a row, Projects' head-row "New project"), not started — **Wiki health's
-Scan row and its sibling rows (Broken links, Orphan pages, Dismissed) shipped in v3.65.0**, each now
+`.fresh-` rule of its own at all; and **the domain page's own section bodies** (Health's Scan
+row, Quick maintenance as a row, Projects' head-row "New project"), not started — **Health's
+Scan row and its sibling rows (Broken links, Pages nothing links to, Dismissed) shipped in v3.65.0**, each now
 a row under a head row carrying only "Rescan"; Quick maintenance and Projects' head-row "New
 project" remain not started, each refused on purpose (Quick maintenance's every button shows its
 cost up front, and v3.16.1 forbids a cost behind a chevron; the "New project" control stays in the
@@ -1074,21 +1074,21 @@ a gesture for moving something from volatile to canonical.
 
 | Feature | Notes |
 |---|---|
-| **A cross-scope "what changed since your last session" digest, inside the bootstrap** | `get_project_context` returns one scope's latest handoff today. The digest adds a bounded summary of what **other** scopes and machines recorded since this caller's last save, so two harnesses working one project in parallel are not each other's blind spot. It is a read: the bootstrap never writes |
+| **A cross-scope "what changed since your last session" digest, inside the bootstrap** | `get_project_context` returns one scope's latest handoff today. The digest adds a bounded summary of what **other** scopes and computers recorded since this caller's last save, so two harnesses working one project in parallel are not each other's blind spot. It is a read: the bootstrap never writes |
 | **Promote-to-foundation, from a handoff decision** | A decision in a handoff is superseded by the next save. When it has stopped being volatile, the owner promotes it: the text opens in the **existing** foundation editor, unsaved, and reaches disk only through a commissioned save (`save_foundation` with `commissioned_by_owner: true`) or the owner's own `PUT`. No new write path |
 | **An MCP read tool for the skeletons** | Any harness fetches the unfilled prompts in one call instead of the owner pasting a sentence. Narrower than it looks: `get_project_context` already returns skeleton documents and marks them, per document and as a count (`getProjectContext` in [src/brain/working-state.js](../src/brain/working-state.js)), so this is a convenience for a client that does not want the whole bootstrap. It is a **25th tool**, and the tool count is a release decision — the catalogue is pinned against the `tools` array's order and the `refuseIfReadonly` census |
 | **The MCP prompts primitive** | [mcp/server.js](../mcp/server.js) declares `capabilities: { tools: {} }` — **tools only, today**. Adding `prompts` lets a client offer "draft this project's foundations" in its own UI. Client support is uneven, so the copyable sentence stays the harness-neutral floor and the prompt is an upgrade: one text, one source, two transports |
-| **Chat: "Save as foundation"** *(moved here from v3.64.0 by the 2026-09-19 shell design pass's Decision D-O: the read half of Chat-and-a-project ships at v3.64.0 as (d); this write half is deferred so a release carrying a rail change, two re-hosts and a retrieval change is not also carrying a write surface with its own approval flow)* | One more per-message action in an **answer's** meta row, beside the copy control — deliberately not the thread-level Compile control, which acts on the whole conversation. It opens the ordinary editor pre-filled with that answer's raw Markdown; the owner picks project, role and slug and presses Save. Serves a builder with no repo and no agent planning in conversation, and drafting from what the domain's wiki already knows |
+| **Ask: "Save as foundation"** *(moved here from v3.64.0 by the 2026-09-19 shell design pass's Decision D-O: the read half of Chat-and-a-project ships at v3.64.0 as (d); this write half is deferred so a release carrying a rail change, two re-hosts and a retrieval change is not also carrying a write surface with its own approval flow)* | One more per-message action in an **answer's** meta row, beside the copy control — deliberately not the thread-level Compile control, which acts on the whole conversation. It opens the ordinary editor pre-filled with that answer's raw Markdown; the owner picks project, role and slug and presses Save. Serves a builder with no repo and no agent planning in conversation, and drafting from what the domain's wiki already knows |
 
 **Proposed for this release — maintainer to confirm.**
 
 | Feature | Notes |
 |---|---|
-| **Ingest auto-split at headings for an over-cap source** | `TEXT_CAP` in [src/brain/ingest.js](../src/brain/ingest.js) is **80,000 characters** and **STAYS** — it is the one number that keeps a single ingest's cost and its output-token ladder bounded, and raising it moves both without telling anybody. What is proposed instead is a pre-ingest **split at headings**: a source over the cap is divided at its own `#`/`##` boundaries into parts, and the parts are ingested as **ONE job** — one queue item, one estimate, one result panel, one `log.md` entry — rather than as several unrelated sources the user has to re-assemble mentally. Open, and the reason this is proposed rather than scheduled: whether each part gets its own summary page or one summary spans the whole source (the second is what a reader wants and the harder one to write), what the slug of a part is, and how the estimate quotes a multiple for a source that will become N calls. Nothing here is designed; the cap's behaviour today (truncate at 80,000 and warn) is unchanged until it is |
+| **Add auto-split at headings for an over-cap source** | `TEXT_CAP` in [src/brain/ingest.js](../src/brain/ingest.js) is **80,000 characters** and **STAYS** — it is the one number that keeps a single add's cost and its output-token ladder bounded, and raising it moves both without telling anybody. What is proposed instead is a pre-ingest **split at headings**: a source over the cap is divided at its own `#`/`##` boundaries into parts, and the parts are added as **ONE job** — one queue item, one estimate, one result panel, one `log.md` entry — rather than as several unrelated sources the user has to re-assemble mentally. Open, and the reason this is proposed rather than scheduled: whether each part gets its own summary page or one summary spans the whole source (the second is what a reader wants and the harder one to write), what the slug of a part is, and how the estimate quotes a multiple for a source that will become N calls. Nothing here is designed; the cap's behaviour today (truncate at 80,000 and warn) is unchanged until it is |
 
 **Relation to [roadmap-chat-modes.md](roadmap-chat-modes.md).** Modes 3 (**Dictate**) and 4
 (**Curate**) are designed-but-unbuilt for the **wiki**. "Save as foundation" above is their tier-0
-sibling (its read-side sibling, Chat reading a project's context, ships at v3.64.0 as (d) and is
+sibling (its read-side sibling, Ask reading a project's context, ships at v3.64.0 as (d) and is
 covered there instead), and the boundary is the one that document already draws by its own logic:
 Dictate and Curate write pages that **accumulate**; this writes documents that are **replaced
 whole**. The two roadmaps should be read together and neither should grow a copy of the other's
@@ -1111,14 +1111,14 @@ naming both, bounded, with truncation disclosed and the bootstrap's budget uncha
 promoted decision arrives in the editor unsaved, and nothing reaches disk without an explicit save;
 the resulting document carries the right `authoredBy` for whoever pressed Save. B20: a saved answer
 goes through the same 512 KB wall, the same budget disclosure and the same human stamp as any other
-curator-owned document. (B21 — Chat reads a project's context — shipped at v3.64.0; its acceptance is
+curator-owned document. (B21 — Ask reads a project's context — shipped at v3.64.0; its acceptance is
 recorded there.)
 
 **Protected basics it must not regress.** Compile to Wiki stays a thread item with an
 estimate/confirm and no `max-height` or `overflow` of its own (`scripts/test-next-chat-compile.js`);
 Send and Stop stay one element, one id, one listener (`scripts/test-next-chat-cancel.js`); citation
 chips keep their titles with the path in `data-cite`; the per-message copy control stays visible at
-rest (`scripts/test-next-chat-copy.js`). On the bridge: any new tool must add a
+rest (`scripts/test-next-chat-copy.js`). On the MCP server: any new tool must add a
 `refuseIfReadonly()` call site, and the catalogue, the usage-log driver and the tool map must move
 with it in the same commit (`scripts/test-mcp-usage.js`). A foundation is still stored and returned
 **verbatim** — no summarisation on the way in or out.
@@ -1138,7 +1138,7 @@ Three items that belong to no release and should be re-measured rather than re-d
 |---|---|---|
 | **`index.md` rot** | It is the grounding step for every agent write into a wiki, so it degrades the layer audience 1 owns, on every domain, continuously. `get_index` is faithful; the files are wrong | Rows against pages, recorded in v3.17.1/v3.17.2's known-and-unfixed notes: one domain **0 of 64**, another 31 of 379, another 698 of 3,379 |
 | **Whether models reach for the tools unprompted** | The answer changes with every model and harness release, so it is a reading nobody can take once. It is also the fact the whole capture argument rests on | 2026-09-10, 16 headless runs, N=4 per arm, one task, one model, two harnesses — a shape, not a rate. Save *quality* was not judged and interactive sessions were not measured |
-| **The second-brain basics** | Audience 1's list does not stop being work because audience 2 arrived. It is the acquisition path | The audience inventory's own gap list: the finished-ingest badge (K5, now v3.62.0), `index.md` rot, nothing telling a reader their wiki changed outside the view that changed it, the front door (README and a user guide with no ten-minute path), the Model Lab and Compare, three blocks with no ⓘ (K17), a cited page appearing twice in two styles, a nested git repository under the domains folder breaking sync outright, four views still giving create-only advice on their empty states, Compile being invisible to the client-side write gate, per-file skip on a running batch, a thinking bubble that follows a conversation switch, the shell collapsing at 375 px, and **almost nothing rendered in Electron since v3.46.0** — which is the one release that drove the real app and found a real defect that way |
+| **The second-brain basics** | Audience 1's list does not stop being work because audience 2 arrived. It is the acquisition path | The audience inventory's own gap list: the finished-ingest badge (K5, now v3.62.0), `index.md` rot, nothing telling a reader their wiki changed outside the view that changed it, the front door (README and a user guide with no ten-minute path), the Model Lab and Compare, three blocks with no ⓘ (K17), a cited page appearing twice in two styles, a nested git repository under the knowledge folder breaking back up outright, four views still giving create-only advice on their empty states, Compile being invisible to the client-side write gate, per-file skip on a running batch, a thinking bubble that follows a conversation switch, the shell collapsing at 375 px, and **almost nothing rendered in Electron since v3.46.0** — which is the one release that drove the real app and found a real defect that way |
 
 ---
 
@@ -1159,7 +1159,7 @@ Five rules that should survive this roadmap even if every release in it is re-pl
    two projects' scopes would collide on one file. Do not merge working state into the wiki, in
    either direction, for any reason.
 3. **No LLM between the owner and the canonical layer without the owner's approval in the editor.**
-   Tier 0 is stored and returned verbatim, which is the same trust the standing brief has. Any
+   Tier 0 is stored and returned verbatim, which is the same trust the brief has. Any
    future drafting aid opens **in the existing editor, unsaved, with its provenance stated**, and
    the owner's Save is the only thing that writes. A confident document generated from a digest is
    precisely the failure tier 0 exists to fix.
@@ -1181,21 +1181,21 @@ Five rules that should survive this roadmap even if every release in it is re-pl
 | | Decision |
 |---|---|
 | D1 | The Documents choice on the create form defaults to **decide later** — fail-safe: nothing is written on an unread form |
-| D2 | First run gets **two non-blocking doors** (*Build a second brain* / *Give your agents memory*) setting the landing view and the steps that follow; still dismissible, never a modal; the agent door drops the model-key claim and points at the MCP bridge |
-| D3 | A **PDF is refused** at tier 0, with the reason: documents are kept word for word, a PDF needs converting — ingest it into the wiki, or export it as Markdown first |
+| D2 | First run gets **two non-blocking doors** (*Build a brain* / *Give your agents memory*) setting the landing view and the steps that follow; still dismissible, never a modal; the agent door drops the model-key claim and points at the MCP server |
+| D3 | A **PDF is refused** at tier 0, with the reason: documents are kept word for word, a PDF needs converting — add it into the wiki, or export it as Markdown first |
 | D4 | **Rename `Agent memory` → `Project context`**, rail caption `Context`, scheduled with the v3.62.0 shell release (it moves `FOCUSABLE_IDS`, suites and docs chapters) |
 | D5 | The skeleton banner's first line is **bold text**, not a blockquote, this release |
 | D6 | Deleting a skeleton is an **ordinary delete** — no fixed slots; whether a project keeps four slots is a schema question for later |
-| D7 | Second-machine curator-owned edits get **the documentation carve-out only** this release; an editor warning needs a sync fact the view does not have |
+| D7 | Second-machine curator-owned edits get **the documentation carve-out only** this release; an editor warning needs a backup fact the view does not have |
 | D8 | The drafting request is **composed from the project's real skeleton slugs**, with the sha pin covering the template rather than the rendered string |
-| D9 | (was Q1) **One mirror root per project** — a second root is not designed until a user needs it |
+| D9 | (was Q1) **One read-only copy root per project** — a second root is not designed until a user needs it |
 | D10 | (was Q2) **No fixed document slots** — roles are a vocabulary and the seed is a convenience; deleting a skeleton stays an ordinary delete |
 | D11 | (was Q3) **A blockquote pass in `shared/markdown.js`**, strictly `> ` lines, ships as its own v3.62.0 item, measured against the v3.58.0 document corpus before it ships; the bold banner stays |
 | D12 | (was Q4) **No home view in v3.62.0** — judged only after the two-audience shell has been used |
 | D13 | (was Q5) **CLOSED by measurement** — the 568 px arithmetic was measured in the Browser pane during v3.61.0 (summary meta 356 px in 466 available; overflow 0 at 589 and 959 px); the Electron gap remains |
 | D14 | (was Q6) A **"session" in the honesty meter is a bridge session** (one MCP child process, initialize → exit) — the only unit a content-free log can observe; harnesses are told apart by one new bounded content-free usage-line field `client`, read from the MCP client's own declared name (v3.63.0) — **as shipped it rides a once-per-process SESSION line rather than every line**, and it is read from **both protocol eras**: revision `2026-07-28` REMOVED the initialize handshake and makes `clientInfo` an optional, per-request, self-reported `_meta` entry that a server SHOULD NOT branch on, so the value is allow-listed, many-to-one, and read by nothing but a report |
 | D15 | (was Q7) **The neutral `curator` command lives in this repository**, published as a bin of the same package so it installs without the app, adapters as files beside it; split out only if adapters need their own cadence |
-| D16 | (was Q8) **Chat's project pill persists per conversation**, as a field on the conversation file (absence = none), so it travels with sync |
+| D16 | (was Q8) **Ask's project pill persists per conversation**, as a field on the conversation file (absence = none), so it travels with back up |
 | D17 | (was Q9) **"Save as foundation" is offered on a question and on an answer** — the editor opens pre-filled either way; the owner's approval in the editor is the rule, not a preview |
 | D18 | (was Q10) **The honesty meter never fails or blocks a session** — it reports, and may show a reading as a warning; capture stays advisory |
 
@@ -1205,12 +1205,12 @@ Five rules that should survive this roadmap even if every release in it is re-pl
 
 | | Decision |
 |---|---|
-| D20 | **Positioning: "The Curator — the context engine"** above the unchanged tagline; "engine" replaces "machine" everywhere either word is a product claim, in both repositories, in one landing. One exemption survives — `CLAUDE.md`'s frozen `v3.59.0` changelog row — and this file's own prior exemption (its audience-2 table cell) is **withdrawn**: see the retirement in §A |
-| D21 | **The rail becomes three entries — Chat · Domains · Context** (*ask · knowledge · context*), no divider; Ingest and Shared Brain leave the rail but stay reachable, registered and restorable as `HOSTED_VIEWS`, because `navigate()`'s gate is the view registry, not the rail array, and an unknown name is a silent no-op |
+| D20 | **Positioning: "The Curator — the context engine"** above the unchanged tagline; "engine" replaces "computer" everywhere either word is a product claim, in both repositories, in one landing. One exemption survives — `CLAUDE.md`'s frozen `v3.59.0` changelog row — and this file's own prior exemption (its audience-2 table cell) is **withdrawn**: see the retirement in §A |
+| D21 | **The rail becomes three entries — Ask · Domains · Context** (*ask · knowledge · context*), no divider; Add and Shared Brain leave the rail but stay reachable, registered and restorable as `HOSTED_VIEWS`, because `navigate()`'s gate is the view registry, not the rail array, and an unknown name is a silent no-op |
 | D22 | **`HOME_VIEW` stays `domains`.** The logo/Home redundancy this creates is accepted, not fixed, and is left for the v3.65.0 Home dashboard |
 | D23 | **The Shared Brain enable toggle stays on that view's own off-state, install-level, and does not move to the domain page** — a per-domain copy of it would put one control in N places, the literal negation of "one control, one place, nowhere else"; a domain page's Shared Brain section reads the connection through a lens instead |
-| D24 | **Re-hosting Ingest and Shared Brain into the domain page is additive, never a rewrite: one panel, two hosts, no function moves file or is renamed.** Two existing suites that cut named functions from both views by brace-matching source are the tripwire — green and untouched is the proof the seam held |
-| D25 | **Chat reads a project's canonical context in-process, but never writes to it.** "Save as foundation" is a write surface with its own approval flow and is explicitly deferred to v3.65.0, alongside the Home dashboard whose editor it will open into |
+| D24 | **Re-hosting Add and Shared Brain into the domain page is additive, never a rewrite: one panel, two hosts, no function moves file or is renamed.** Two existing suites that cut named functions from both views by brace-matching source are the tripwire — green and untouched is the proof the seam held |
+| D25 | **Ask reads a project's canonical context in-process, but never writes to it.** "Save as foundation" is a write surface with its own approval flow and is explicitly deferred to v3.65.0, alongside the Home dashboard whose editor it will open into |
 | D26 | **The user guide's spine (ask · knowledge · context) is delivered without renumbering a single chapter** — a table of contents regrouped under three captions, plus a routing table at the end of chapter 1. A census found 33 website-referenced anchors, 11 pinned `DOCS_LINKS` keys and a second, independently hand-maintained anchor table outside this repository; renumbering even one chapter would be a breaking change to four consumers, two of them external |
 | D27 | **The website lands in two parts, split at the dependency rather than at a version number:** W1 (the catch-up, describing the app as it is at v3.63.0) ships as soon as it is verified; W2 (the three-entry-rail lede and screenshots) waits for this release's own Tests workflow to go green |
 | D28 | **A row of peer cards on the website may vary by at most 1.35× in word count, and no card carries more than one paragraph** — enforced by a script with a planted-defect control, never by review alone, because review had already let a 4.43× spread and a 60-word hero paragraph ship |
@@ -1227,7 +1227,7 @@ options, **the first two shipped together** and the third stayed undesigned:
 |---|---|---|
 | 1 | Keep both budgets and teach that foundations are the documents an agent must not act without, not the reference manual | **Shipped** — in the user guide's "mark sparingly", in `docs/working-state.md`'s budgets table, and in the block's own over-budget disclosure |
 | 2 | A per-document "include in bootstrap" flag | **Shipped as `readFirst`** — manifest schema still `1`, additive, absent = false |
-| 3 | A curator-owned excerpt beside a large mirrored document, the owner writing it, no LLM | **Not designed.** Still needs a schema field; left open |
+| 3 | A curator-owned excerpt beside a large copied document, the owner writing it, no LLM | **Not designed.** Still needs a schema field; left open |
 
 **What shipped, precisely, is wider than the flag**, and the extra half is what makes the flag
 safe: the bootstrap now returns the **INDEX of every document, always**, so a document that is not
@@ -1266,7 +1266,7 @@ and the 501-byte measured block keep their own pins untouched.
     `src/brain/foundation-skeletons.js` already makes for the skeletons; it was not taken in
     v3.62.0 because it touches two views in a release whose view package was owned elsewhere.
 
-14. **A curator-owned excerpt beside a large mirrored document** — D19's third option, still
+14. **A curator-owned excerpt beside a large copied document** — D19's third option, still
     undesigned. It needs a schema field (an excerpt is a second body for one manifest entry, or a
     second entry pointing at the first), and it has to answer what happens to the excerpt when the
     source changes: a stale excerpt of a fresh document is a worse failure than no excerpt, and
@@ -1281,24 +1281,24 @@ each with the pass's own recommendation, where it gave one.**
     would still fall between Domains and Context either way. *Recommendation: remove it. Cost of
     being wrong: one line, either direction.*
 
-16. **The onboarding "Open Ingest" step.** Should the knowledge door's third step keep navigating to
-    the full-page Ingest view — a screen with no rail button, which a user cannot find again — or
+16. **The onboarding "Open Add" step.** Should the knowledge door's third step keep navigating to
+    the full-page Add view — a screen with no rail button, which a user cannot find again — or
     navigate to Domains and open the ADD SOURCES fold? *Recommendation: Domains plus the fold; a
     first-run step that teaches an unreachable screen is worse than one extra click.*
 
 17. **The project pill's lifetime, and D16's reopening.** D16 recorded "per conversation." The
     2026-09-19 shell design pass built the v3.64.0 pill **per device** instead, on the grounds that a
-    conversation JSON syncs, so a per-conversation field could pin a project on a machine where it
+    conversation JSON backs up, so a per-conversation field could pin a project on a computer where it
     does not resolve. *Recommendation: per device now (as shipped); revisit per-conversation when the
     conversation schema next changes for another reason.* **This is the one place a prior decision
     (D16) and a later design pass disagree; the maintainer's word settles which stands.**
 
-18. **The ingest auto-split at headings**, still nothing about it designed: whether each part gets
+18. **Adding auto-split at headings**, still nothing about it designed: whether each part gets
     its own summary page or one summary spans the source, what a part's slug is, how the estimate
     quotes a multiple for a source that becomes N calls. *Recommendation: v3.65.0, after those three
     questions have answers.*
 
-19. **The ingest-finished badge, now that there is no Ingest rail button to badge.** It moves to the
+19. **The ingest-finished badge, now that there is no Add rail button to badge.** It moves to the
     Domains entry (the Sync-badge's own render/patch idiom). Is a badge on Domains — which also means
     "your domains changed" — the right signal, or does it want the Home dashboard first?
     *Recommendation: v3.65.0, with the dashboard.*
@@ -1367,7 +1367,7 @@ settle **before** an implementing session writes code.
    prose — and confirm the tool count is unchanged at 24.
 5. Verify the raw round-trip: load with `?raw=1`, save unchanged, compare sha256.
 6. Confirm the drafting request has **one** source with a sha pin and is **not** appended to the
-   instruction block that gets pasted into a harness's entry file — that file is re-read every
+   agent instructions that gets pasted into a harness's entry file — that file is re-read every
    session, and a "draft these now" imperative there is a permanent instruction.
 7. Walk audience 1's must-not-regress list end to end before the release is cut.
 
@@ -1378,10 +1378,10 @@ settle **before** an implementing session writes code.
    commit, or not this release.
 2. Decide whether the step set is derived or enumerated **before** building the doors; the panel's
    suite pins `STEP_ORDER` as the single source of that order.
-3. Confirm the bridge step's done-ness comes from the harness-neutral usage fact, not from the
+3. Confirm the MCP server step's done-ness comes from the harness-neutral usage fact, not from the
    Claude-Desktop-config-only `installed` fact.
 4. Extract the create panel to one module with **one** `POST` inside it before adding a second host.
-5. For the ingest fork: confirm the non-paying arm loses the estimate, the budget cap, the `✨` and
+5. For the adding fork: confirm the non-paying arm loses the estimate, the budget cap, the `✨` and
    the `.btn-ai` tint. If the arm that spends nothing keeps the paying chrome, the app has taught
    the user the two are the same thing with different words.
 6. Measure the rail-badge change in the real Mac app, not only in a browser — the one release that
@@ -1396,7 +1396,7 @@ settle **before** an implementing session writes code.
    save. Publish the matrix with those attached, and mark every unmeasured harness *not measured*.
 3. Decide Q7 (where the command lives) before writing an adapter.
 4. Freeze the public spec's scope: layout, section vocabulary, the `<machine>` rule, budgets,
-   disclosure fields. A spec that omits the machine segment would invite a writer that breaks sync
+   disclosure fields. A spec that omits the computer segment would invite a writer that breaks back up
    safety.
 5. Confirm the honesty meter can be built from the **content-free** log alone. If it cannot, that is
    a privacy decision to take explicitly, not a field to add quietly.
@@ -1416,13 +1416,13 @@ and a missed save still yields the previous state.
 **Two carried questions, and what the design pass recommended.** Both are recorded here as the
 **maintainer's decisions**, not as settled facts:
 
-- **Q7 — pull "Chat → canonical" forward into v3.63.0?** *Recommended against.* v3.63.0's register
-  is engine work — a command, a log schema, a public spec, a network client — and the Chat rows are
+- **Q7 — pull "Ask → canonical" forward into v3.63.0?** *Recommended against.* v3.63.0's register
+  is engine work — a command, a log schema, a public spec, a network client — and the Ask rows are
   view work on a foundation editor that v3.62.0 had just restyled. Mixing them would have given one
   release two unrelated must-not-regress lists. It stays at v3.64.0.
-- **Q8 — which release gets the ingest auto-split?** *Recommended for v3.64.0.* `TEXT_CAP` silently
+- **Q8 — which release gets the adding auto-split?** *Recommended for v3.64.0.* `TEXT_CAP` silently
   drops everything past 80,000 characters, mitigated only by a warning nobody reads on a green
-  result panel. Splitting at headings is **audience 1's** work and belongs beside the ingest fork,
+  result panel. Splitting at headings is **audience 1's** work and belongs beside the adding fork,
   not beside a capture release. *What would change the answer: one user losing real content to the
   cap.*
 
@@ -1436,7 +1436,7 @@ and a missed save still yields the previous state.
    this release owns nobody, and re-read them after the seam lands — green and untouched is the only
    proof the additive rule held.
 4. Take the drag-hazard measurement (§3.7 item 3 of the shell design pass) in a real browser before
-   declaring the domain page done; no offline sandbox reproduces a destroyed drop-target node.
+   declaring the domain page done; no offline sandbox reproduces a destroyed drop-target page.
 5. Freeze the user guide's table-of-contents regrouping and the routing table's four rows before
    touching a single `## ` heading; confirm the anchor set is unchanged by set equality, not by eye.
 6. Decide W1 vs W2's gate explicitly: W1 may ship the moment it is verified; W2 waits for this
@@ -1469,9 +1469,9 @@ no checklist, nothing here was a pre-implementation risk this file called in adv
 
 | Document | Why |
 |---|---|
-| [working-state.md](working-state.md) | The memory layer's design record, including the foundations chapter, the budgets, the sync carve-outs and what a handoff cannot do |
-| [roadmap-chat-modes.md](roadmap-chat-modes.md) | Chat Modes 3 and 4 — the wiki siblings of v3.64.0's two Chat rows |
+| [working-state.md](working-state.md) | The memory layer's design record, including the foundations chapter, the budgets, the Backup carve-outs and what a handoff cannot do |
+| [roadmap-chat-modes.md](roadmap-chat-modes.md) | Ask Modes 3 and 4 — the wiki siblings of v3.64.0's two Ask rows |
 | [mcp-user-guide.md](mcp-user-guide.md) | The bridge from the user's side, including the tool map and the usage log |
-| [sync.md](sync.md) | Why `<machine>` is load-bearing, and the no-machine-segment bargain tier 0 and the standing brief share |
+| [sync.md](sync.md) | Why `<machine>` is load-bearing, and the no-machine-segment bargain tier 0 and the brief share |
 | [design-system-source.md](design-system-source.md) | The heading, lede and ⓘ rule (§3) every copy change above is held to |
 | [use-cases.md](use-cases.md) | The audience-facing workflows, including the coding-agent one and its measurement caveats |

@@ -10,23 +10,23 @@ so nobody has to rediscover it.
 | Copy | Role | Tracked by git? |
 |---|---|---|
 | The bundle in the maintainer's own storage | **MASTER.** The one that is edited. | No — outside this repo |
-| `the_curator_design_system/` at the repo root | **READ-ONLY MIRROR.** So agents and contributors can read the system without a personal filesystem path appearing in a committed file. | No — gitignored |
+| `the_curator_design_system/` at the repo root | **READ-ONLY MIRROR.** So agents and members can read the system without a personal filesystem path appearing in a committed file. | No — gitignored |
 | `src/public/next/tokens/*.css` | **The app's own tokens.** Copied from the bundle; this is what actually ships. | Yes |
 
-**There is exactly one master, and it is not in this repo.** The mirror is a
-convenience for reading. Editing the mirror changes nothing that ships and will
+**There is exactly one master, and it is not in this repo.** The read-only copy is a
+convenience for reading. Editing the read-only copy changes nothing that ships and will
 be silently lost the next time it is refreshed.
 
-## Refreshing the mirror
+## Refreshing the read-only copy
 
 Copy the bundle over the top of `the_curator_design_system/`. It is gitignored,
 so nothing about the refresh reaches the public repository.
 
-Because the mirror is untracked, **git cannot tell you when it has gone stale.**
-If a token value in the mirror disagrees with `src/public/next/tokens/`, check
+Because the read-only copy is untracked, **git cannot tell you when it has gone stale.**
+If a token value in the read-only copy disagrees with `src/public/next/tokens/`, check
 the master before assuming either is wrong.
 
-> **Reading the mirror from a git worktree.** It is untracked, so it does not
+> **Reading the read-only copy from a git worktree.** It is untracked, so it does not
 > exist inside `.claude/worktrees/*`. An agent working in a worktree must read it
 > from the primary checkout.
 
@@ -35,7 +35,7 @@ the master before assuming either is wrong.
 **Every token file that differs from the bundle is listed below.** A `diff -rq`
 of `the_curator_design_system/tokens` against `src/public/next/tokens` is the
 check; if it reports a file this section does not name, either the divergence is
-undocumented or the mirror is stale.
+undocumented or the read-only copy is stale.
 
 | Token file | Differs? | Why |
 |---|---|---|
@@ -74,7 +74,7 @@ looks far larger than "one token added". That whole diff is this one feature.
 
 One **added** token, `--type-caption`; nothing existing moved. The bundle's
 smallest labelled rung is `--type-eyebrow`, and it is **mono** by design —
-`typography.css`'s own header reserves the mono face for "everything the machine
+`typography.css`'s own header reserves the mono face for "everything the computer
 owns: paths, slugs, wiki-links, counts, versions, timestamps, eyebrow labels".
 
 The rail's section names are none of those. They are prose a human reads, at a
@@ -95,9 +95,9 @@ own Largest text setting (`--font-scale: 1.18`, so the rung resolves to
 | Settings | 50.84px |
 | Context | 48.01px |
 | Shared | 43.36px |
-| Ingest | 38.02px |
-| Sync | 30.27px |
-| Chat | 28.88px |
+| Add | 38.02px |
+| Backup | 30.27px |
+| Ask | 28.88px |
 
 At the 12px rung "Domains" is ~58px and the rail column would have had to grow
 past 72px to hold it. Note which caption is widest: **"Settings" is the longest
@@ -172,7 +172,7 @@ Measured at the first animation frame after clicking a wiki row:
 
 The rule is: **insert without the end-state class, read a computed value to
 force a style flush, then add the class** — and on every *later* render while
-the overlay is open, patch in place rather than replacing the node, because the
+the overlay is open, patch in place rather than replacing the page, because the
 loading→content swap lands inside the 180ms the panel is sliding and a
 replacement rebuilds it at its end state.
 
@@ -393,9 +393,9 @@ prominence**, and the size is a property of where the button *is*.
 asserts "this is a raised object". The two controls in the app that cost you
 something must never also be the most inviting thing on screen, so the tint
 **replaces** tier 1 rather than decorating it. `.btn-ai` has seven call sites
-carrying nine paid actions: **Ingest**, **Start batch** (`views/ingest.js`),
+carrying nine paid actions: **Add**, **Start batch** (`views/ingest.js`),
 **Compile to Wiki** (`views/chat.js`), **Push contributions** and **Run
-synthesis** (`views/shared.js`), Quick maintenance's three ✨ actions — one
+combine** (`views/shared.js`), Quick maintenance's three ✨ actions — one
 `.btn-ai` each, from `quickAiButton()` (`views/domains.js`) — and
 **Verify AI connection · $0.0001** (`views/settings.js`). The price stays on the
 label, never in a fold.
@@ -463,10 +463,10 @@ maintainer's verdict on that page was "a sea of information".
 `settingsBlock` and this rhythm for **Providers & keys alone**: five call sites,
 all numbered ①–④, and no `null` arm. What v3.54.0 adds is the *generalisation* —
 the `num == null` branch with `.settings-block-unnumbered`, the `infoOpts`
-parameter, and eight further call sites covering General (4), MCP bridge (2),
-Health & scan limits (1) and Knowledge base (1). Before it, four of the five
+parameter, and eight further call sites covering General (4), MCP server (2),
+Health & scan limits (1) and Brain (1). Before it, four of the five
 sections had no block structure at all and spaced themselves by hand, including
-one `style="margin-top:22px"` on MCP bridge that this change deletes rather than
+one `style="margin-top:22px"` on MCP server that this change deletes rather than
 converts to a token.
 
 **A numeral is an argument, not decoration.** `settingsBlock(null, …)` renders
@@ -475,16 +475,16 @@ the 32px indent that exists only to clear a numeral.
 
 | Section | Blocks | Numbered? |
 |---|---|---|
-| **General** | Software update · Appearance · System check · Setup guide | No — none of them is step 1 of anything |
-| **Providers & keys** | ① Connect a provider · ② What builds your wiki · ③ Chat · ④ All models | **Yes** — the page reads top to bottom as a sequence |
-| **Knowledge base** | Vault folder | No |
-| **MCP bridge** | ① Agent harnesses · ② Skills · ③ Connection test · ④ Tool activity (the section kit since v3.89.0; words since v3.90.0, ① renamed in v4.2.0) | **Yes** — ② answers a question ① has to raise first, and ③ has nothing to show until both are settled |
+| **General** | Software update · Appearance · System check · Setup | No — none of them is step 1 of anything |
+| **Providers & keys** | ① Connect a provider · ② What builds your wiki · ③ Ask · ④ All models | **Yes** — the page reads top to bottom as a sequence |
+| **Brain** | Vault folder | No |
+| **MCP server** | ① Agent harnesses · ② Skills · ③ Connection test · ④ Tool activity (the section kit since v3.89.0; words since v3.90.0, ① renamed in v4.2.0) | **Yes** — ② answers a question ① has to raise first, and ③ has nothing to show until both are settled |
 | **Health & scan limits** | Semantic-duplicate scan limits | No |
 
 > **Since v4.6.0** this table is history: Settings is one object page with five tabs — General ·
 > AI model & keys · Knowledge folder · Agents · Trash — and a tab holds blocks, never numbered
 > steps (`settingsBlock` drops the numeral on the page). Health & scan limits is AI model & keys ›
-> Spending limits (Pro); MCP bridge is Agents; Knowledge base is Knowledge folder.
+> Spending limits (Pro); MCP server is Agents; Brain is Knowledge folder.
 
 The 32px indent is **derived, not chosen**: 20px numeral + the 12px
 `.settings-block-hd` gap. A hand-picked indent drifts the moment the numeral
@@ -545,7 +545,7 @@ of them, it is not a lede:
 **A DEFINITION never goes in a lede.** "A repository is a folder GitHub stores
 for you" is true, useful, and the reader does not need it to press the button;
 it goes behind the ⓘ with the mechanism and the argument. The same applies to
-reassurance — "your knowledge base is never touched" answers *is this safe?*,
+reassurance — "your brain is never touched" answers *is this safe?*,
 which is a question about the mechanism — provided it is not on the never-fold
 list below.
 
@@ -592,8 +592,8 @@ throws on an unknown key, so a half-applied rename is a blank screen.
 ### 4. The content cap: 1200px, and cap the prose, never the cards
 
 `.main-inner` moved **900px → 1200px** (a 1144px content box at 28px of side
-padding). Reported with screenshots on a 2000px window: Ingest, Shared Brain,
-Project context and Settings "sit in a narrow strip and look squeezed" while Chat
+padding). Reported with screenshots on a 2000px window: Add, Shared Brain,
+Project context and Settings "sit in a narrow strip and look squeezed" while Ask
 fills the window — because `views/chat.css` had already cancelled the cap
 outright so its scope bar and composer could reach the window edges. One view
 had opted out and five had not, which is what made it read as an inconsistency
@@ -602,7 +602,7 @@ rather than a decision.
 **900px was a prose measure wearing a layout measure's clothes.** At 844px of
 content box, a 15px/1.55 paragraph is ~95 characters — already past the 60–75
 the type scale is set for. What the cap *was* doing was forbidding a second
-column: Ingest's 480px field stack, Shared Brain's 560px cards and Domains'
+column: Add's 480px field stack, Shared Brain's 560px cards and Domains'
 420px tiles all had room for a neighbour and nowhere to put one.
 
 **The house rule that replaces it: the container stops being the thing that
@@ -622,7 +622,7 @@ control drift inward on a wide window. The cap is on the *sentence*.
 
 ### 5. The status row, and the day-age bands
 
-Two sidebars list the same domains — Ingest's **DESTINATION** rows and Domains'
+Two sidebars list the same domains — Add's **DESTINATION** rows and Domains'
 **KNOWLEDGE** rows — and they now carry one anatomy:
 
 ```
@@ -633,14 +633,14 @@ Two sidebars list the same domains — Ingest's **DESTINATION** rows and Domains
 
 | Part | Value | When it is unknown |
 |---|---|---|
-| Key figure | `3,445 pages`, locale-grouped | `page count unknown` (Ingest) / `— pages` (Domains) |
+| Key figure | `3,445 pages`, locale-grouped | `page count unknown` (Add) / `— pages` (Domains) |
 | Freshness mark | a dot, `aria-hidden`, painted on the app-wide scale in §6 below (v3.54.0 shipped it as four view-local steps) | a **dashed ring** |
 | Age | `today` / `yesterday` / `3 days ago` / `2 weeks ago` / `5 months ago` | `nothing written yet` |
 | Last event | `Ingested · <title>`, `Compiled · <title>`, or the neutral `Last write` | the line is omitted entirely |
 
 **The verb comes from the log, not from the view's name.** `lastIngestKind` is
 `'ingest' | 'compile' | null` on the wire; `appendLog` is called by conversation
-**compile** as well as by ingest, so a hardcoded "Ingested" would be false on a
+**compile** as well as by add, so a hardcoded "Added" would be false on a
 domain that is only ever compiled into. A `null` kind renders the neutral
 **"Last write"** — never a guessed verb.
 
@@ -650,7 +650,7 @@ clocks on purpose.**
 | Function | Resolution | Why it is separate |
 |---|---|---|
 | `formatAge(seconds)` | second | The ladder Project context and the menubar tray already speak. **Byte-identical** to the bodies in `views/memory.js` and `desktop/lib/tray-model.js`; the three are extracted from source and compared byte for byte by `scripts/test-sidebar-status-rows.js` |
-| `formatDayAge(dateStr)` | calendar day, local time | `lastIngestDate` is a `YYYY-MM-DD` heading with **no time of day**, and `log.md`'s mtime is rewritten by Personal Sync on every pull. Feeding a fabricated midnight into `formatAge` would print "7 hr ago" for a write that happened at any hour of today |
+| `formatDayAge(dateStr)` | calendar day, local time | `lastIngestDate` is a `YYYY-MM-DD` heading with **no time of day**, and `log.md`'s mtime is rewritten by Backup on every pull. Feeding a fabricated midnight into `formatAge` would print "7 hr ago" for a write that happened at any hour of today |
 
 **The mark and the word are cut on the same bands.** `dayFreshnessStep` reads
 its boundaries off `formatDayAge`'s own ladder, so a dot can never say *today*
@@ -682,7 +682,7 @@ tuning of the same scale — and as of v3.55.0 it lives in `shared/age.js` besid
 v3.54.0 gave the two sidebars one *anatomy* (§5) and left them with two
 byte-identical-modulo-prefix *ladders*, and a third in Project context. All three
 painted the **brand violet**, which in this app means identity and primary
-action — so "saved a week ago" was drawn in the same ink as the Ingest button —
+action — so "saved a week ago" was drawn in the same ink as the Add button —
 and none of them agreed with the menu bar tray a user sees in the same glance.
 
 What replaced them is one scale, owned outright by
@@ -824,10 +824,10 @@ general rather than wrong for one page: §4's house rule is *cap the prose, neve
 the cards*, and a panel with a border, a leading rule, a wash and its own
 padding is a card. So `.tx-vh-panel` is `max-width: none` for everyone, and the
 measure moved INSIDE it: the panel was a one-column grid on `minmax(0, 92ch)`,
-so every child — and every bare text node, which CSS wraps in an anonymous grid
+so every child — and every bare text page, which CSS wraps in an anonymous grid
 item — kept a readable line while the card took the column. A grid rather than
 a capped wrapper because `renderInfoMark` emits its escaped prose as a bare text
-node whose exact bytes are pinned in several places.
+page whose exact bytes are pinned in several places.
 
 **The `92ch` track was itself the last cap, and v3.65.0 removed it.** Measured
 at a typical window width, `92ch` came out to about 67.7% of the panel's own
@@ -835,7 +835,7 @@ width and did not grow with the window — the panel's *box* was already
 uncapped, but its *measure* (the actual text-wrapping width) was not, so the
 panel's height never shrank either. The track is now `minmax(0, 1fr)`: the
 prose takes the card, and the card takes the column. The grid layout itself is
-kept, not removed — it is still what lays out `renderInfoMark`'s bare text node
+kept, not removed — it is still what lays out `renderInfoMark`'s bare text page
 without a wrapper element — and the zero minimum stays, because a long path,
 slug or URL would otherwise force the card wide. `.tx-vh-panel-wide` survives
 as a no-op, still declared **after** `.tx-vh-panel`, because memory.js still
@@ -844,10 +844,10 @@ passes the option and `scripts/test-next-memory-view.js` §18h asserts both; the
 `.tx-vh-panel[hidden] { display: none }` is (0,2,0) and beats it — v3.56.0's
 `.mem-note` defect is that same cascade, unguarded.
 
-### 8. The Ingest column: controls take the container, notices keep a measure (v3.55.0)
+### 8. The Add column: controls take the container, notices keep a measure (v3.55.0)
 
 §4's house rule — *cap the prose, never the cards* — needed one more turn inside
-Ingest, where **five** separate rules carried `max-width: 480px`. They are one
+Add, where **five** separate rules carried `max-width: 480px`. They are one
 token now, `--ing-col: 560px`, and the number is derived rather than chosen:
 `(1144 − 32 gap) / 2 = 556`, rounded up, so a notice sitting **outside** the grid
 lines up with one sitting **inside** it.
@@ -921,7 +921,7 @@ declares `display`, the attribute stops doing anything — the element is visibl
 in every state it will ever have, and every markup assertion about it stays
 green, because the markup was never wrong.
 
-That is not a hypothetical. The standing brief's "Too long to save" wall was
+That is not a hypothetical. The brief's "Too long to save" wall was
 emitted `hidden` below the 32,768-byte cap and toggled by the input handler
 without a render, both asserted; and it was on screen over an 8,484-byte draft
 with **Save** enabled, because `.mem-note { display: flex }` was winning.
@@ -992,15 +992,15 @@ dismiss paths (Esc, the scrim, the ✕) go through `dismissReader`, which reads 
 id before `closeReader` clears the state and focuses it after. `closeReader` is
 untouched, so `navigate()` still does **not** pull focus into a pane it is about
 to replace, and a payload without the field behaves exactly as every payload did
-before. Pass an **id**, never a node: every render on these screens replaces the
-pane by `innerHTML` while the reader is up, so a captured node is a node the
+before. Pass an **id**, never a page: every render on these screens replaces the
+pane by `innerHTML` while the reader is up, so a captured page is a page the
 document no longer contains.
 
 Two omissions in the memory payload are themselves the pattern:
 
 - **No `domain` field.** That field switches on the reader's raw-source bar,
   which asks `GET /api/wiki/:domain/source` about a wiki page. A handoff is not a
-  wiki page and has no ingested source, so supplying it would buy a request that
+  wiki page and has no added source, so supplying it would buy a request that
   can only answer "no". `views/domains.js` omits it on the same kind of row.
 - **No backlinks.** Nothing links to a handoff, so the payload's `backlinks` is `[]`.
 
@@ -1121,7 +1121,7 @@ without opening anything.
 Domains screen, it rendered 11 px / 500 **sans** while "KNOWLEDGE" in the
 sidebar beside it rendered 11 px / 500 **mono**: one role, two faces, on one
 screen. `tokens/typography.css`'s own header reserves mono for "everything the
-machine owns" and names *eyebrow labels* in that list, so the sans was the
+computer owns" and names *eyebrow labels* in that list, so the sans was the
 deviation. Nothing else about the caption moved.
 
 ### 12. The overview card (v3.64.2–v3.65.0)
@@ -1206,8 +1206,8 @@ face (§11's `--type-h3` rung), above the card it names and **never inside
 it** — the head is a sibling of the card or fold, not a wrapper around it.
 Through v3.64.1 the five domain-page headings sat at two different numeral
 positions (measured: `1@413 2@380 3@380 4@413 5@380`) and rendered in full
-capitals; both are now one rule, one x position (380 px), Title case (Ingest ·
-Pages · Projects in this domain · Shared Brain · Wiki health). A fold's
+capitals; both are now one rule, one x position (380 px), Title case (Add ·
+Pages · Projects in this domain · Shared Brain · Health). A fold's
 `<summary>` carries the chevron and one meta reading, with the section's own
 word as its `aria-label` — a `<summary>` whose only visible content is a
 chevron and a date has no accessible name on its own.
@@ -1229,8 +1229,8 @@ reading is now a row (the `test-next-capture-meter.js` placement pin moved from
 "before the first `<details>`" to "visible while closed", the same rule in a
 shape the suite could hold); `.mem-save-pip` is retired — the save-status
 reading is now the same shared `.fresh-dot` used everywhere else in the app,
-not a second freshness mark with its own styling; and Wiki health's rows (Scan,
-Broken links, Orphan pages, Dismissed) are fold rows under this rule, the same
+not a second freshness mark with its own styling; and Health's rows (Scan,
+Broken links, Pages nothing links to, Dismissed) are fold rows under this rule, the same
 anatomy as every other step body on the page.
 
 **Two items were looked at and explicitly refused, not merely left undone.**
@@ -1251,7 +1251,7 @@ would separate a control from what it does.
 ### 15. The sidebar (v3.65.0)
 
 Three of the app's sidebars — **Domains**, **Context** and **Settings** — are now
-one component (Chat, Sync, Shared Brain and Ingest still build their own): a
+one component (Ask, Backup, Shared Brain and Add still build their own): a
 title with **no ⓘ**, at most two
 actions stacked under it (a `btn-primary` that creates the kind of thing the
 list holds, a `btn-secondary` for the one alternative route), an eyebrow group
@@ -1306,9 +1306,9 @@ monitor and a sidebar ROW (a row is a navigation target whose reading is
 incidental).
 
 **Twelve call sites across four views adopted this component in v3.65.0**: the
-MCP bridge's connection strip, its stale-bridge warning (as a `loud` entry
-inside the bridge monitor, not a second component), its two self-test results
-and its session readings; the Sync view's status card — previously two
+MCP server's connection strip, its stale-bridge warning (as a `loud` entry
+inside the MCP server monitor, not a second component), its two self-test results
+and its session readings; the Backup view's status card — previously two
 near-byte-identical hand-built treatments of the same idea; the Domains page's
 Wiki-health card; and, on Project context, the Last-saved detail and its
 warnings, the capture reading, step ③'s per-wiki figures and the journal's
@@ -1316,7 +1316,7 @@ count line. Two rules the
 adoption established for every later host: a **warning is a `loud` entry,
 never a line** (the component itself has no way to make a line loud — it's a
 structurally separate array rendered into a separate container), and **a state
-word's tone rides on its dot, never on the word** (e.g. the MCP bridge's "Not
+word's tone rides on its dot, never on the word** (e.g. the MCP server's "Not
 connected" state is `quiet` tone, not `warn` — a bridge nobody has set up yet
 is not a fault, and an amber mark on a fresh install would be the app
 reporting a problem it invented).
@@ -1336,7 +1336,7 @@ did NOT change in v3.65.0.
 ### 17. One selector paradigm (v3.65.0)
 
 **One selector paradigm per row of chrome.** Where two controls sit side by
-side and select different things, they wear the same face. Chat's top bar is
+side and select different things, they wear the same face. Ask's top bar is
 the worked example: the domain chips are the always-visible selector, and the
 project picker adopts their box, radius, border, ground and ink — only the
 chevron says it opens a list.
@@ -1359,7 +1359,7 @@ the control is closed, which is almost always.
 title that steps both weight and ink. The fill is about 1.3:1 against the
 plane by design; the TEXT is what carries the state at a legible contrast,
 which is why both halves are required and neither is optional. The violet
-left-edge `::before` bar (previously on Settings' nav rows and Chat's
+left-edge `::before` bar (previously on Settings' nav rows and Ask's
 conversation rows) is gone from both, with no way back to it in the shared
 component.
 
@@ -1378,7 +1378,7 @@ only three values in `/next` with no token behind them, because the design bundl
 darker than `-600` in the entity, concept and summary families. The glyph is `.cur-sb-dot`: **8px,
 round**, and no view stylesheet may resize or reshape it. The surfaces, as of v3.65.1: the Domains
 sidebar rows, the Context sidebar's project rows (the domain the project lives in), the Context
-breadcrumb, step ③'s Knowledge rows, Chat's domain chips and Ingest's DESTINATION rows.
+breadcrumb, step ③'s Knowledge rows, Ask's domain chips and Add's DESTINATION rows.
 
 **Three channels, and they never borrow each other's shapes.** IDENTITY is this dot — which domain,
 no state. TIME is the freshness mark ([§6](#6-the-freshness-scale-v3550--one-ladder-six-named-tiers)) — state, no identity; it is deliberately a
@@ -1450,9 +1450,9 @@ budget line itself stays words, not a bar — the drop order the app promises ("
 first") maps to ROWS down the table, which a right-anchored split bar would draw backwards. (2) The
 Knowledge row monitor's entity/concept/summary counts, against that domain's own `pageCount` — an
 exact invariant (`pageCount === entities + concepts + summaries + other`), not a "largest visible
-row" guess. Recorded for a later release: the MCP bridge Tool map (refused for v3.65.1 — no numeric
+row" guess. Recorded for a later release: the MCP server Tool map (refused for v3.65.1 — no numeric
 column to anchor to; a monitor of the top tools by calls-per-week is the honest shape, not a bar on
-a grid tile), Wiki health's Scan monitor per issue category, and Capture's saved-vs-did-not-save
+a grid tile), Health's Scan monitor per issue category, and Capture's saved-vs-did-not-save
 split as counts, never a percentage.
 
 ## Things the app deliberately does not take from the bundle

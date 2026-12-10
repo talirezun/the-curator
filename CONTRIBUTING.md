@@ -37,7 +37,7 @@ ESM). The app is loopback-only by design — see the Security note in
 key at all**. Keep it that way.
 
 The reason is not tidiness. `POST /api/config/update` runs
-`npm install --silent --no-audit --no-fund` **on every user's machine** as step 4
+`npm install --silent --no-audit --no-fund` **on every user's computer** as step 4
 of an update, so anything in the root manifest — a `devDependency` included — is
 downloaded by every user, for every update, whether or not they can use it. This
 project has already refused Playwright on exactly this ground, and the
@@ -62,7 +62,7 @@ guard would close it.
 
 This is a public repo, so the hooks guard the two mistakes that cannot be undone
 once pushed. They live in **`.githooks/`** and are tracked — before v3.17.2 they
-existed only in each machine's untracked `.git/hooks/`, which meant a fresh clone
+existed only in each computer's untracked `.git/hooks/`, which meant a fresh clone
 had no protection at all, at the one moment protection matters most.
 
 ```bash
@@ -138,7 +138,7 @@ You can still run a single suite directly while iterating:
 node scripts/test-beta8-stress.js
 ```
 
-**Two new OFFLINE suites landed with v3.0.16** (the ingest prompt-slimming +
+**Two new OFFLINE suites landed with v3.0.16** (the adding prompt-slimming +
 sync/lock hygiene release): `test-ingest-prompt-slimming.js` (grew to 488
 assertions in v3.0.17 — see below) covering the existing-page-inventory safety
 valve, the cache-ordered batch prompt, `opts.onUsage`, and the Phase-2
@@ -164,7 +164,7 @@ instead of the recovered retry's (implying a ~10× wrong per-page cost, in
 the one case the instrument exists to measure), and a Phase 2 batch-response
 gate that let `{"pages": []}` silently drop every planned page with no
 warning while a non-array `"pages"` threw `TypeError: … is not iterable` and
-killed the entire ingest. See
+killed the entire add. See
 [docs/ingestion-pipeline.md §9.7](docs/ingestion-pipeline.md) for the full
 list of what the new section covers, and Stage 1c / Stage 7b for the
 underlying behaviour.
@@ -191,12 +191,12 @@ exists to demonstrate.
 
 **Two OFFLINE suites cover the batch-ingest queue** (Track 3 —
 `src/brain/ingest-queue.js` + `src/routes/ingest-queue.js`, the durable
-multi-file ingest job described in
-[docs/ingestion-pipeline.md §10g](docs/ingestion-pipeline.md#10g-batch-ingest-queue-track-3)).
+multi-file add job described in
+[docs/ingestion-pipeline.md §10g](docs/ingestion-pipeline.md#10g-batch-add-queue-track-3)).
 Both grew substantially across two adversarial audit rounds that each found
 and closed a real bug before either shipped: a CRITICAL where concurrent
 `/start` requests (a double-clicked Resume, two open tabs) could spawn more
-than one worker loop for the same job — reproduced at 3 items ingesting
+than one worker loop for the same job — reproduced at 3 items adding
 simultaneously, one document written to `log.md` three times — fixed by
 taking the sequentiality claim in one synchronous turn instead of a
 check-then-act sequence with `await`s in between (see §10g.1); and an H1
@@ -214,12 +214,12 @@ already-ingested), transient-vs-permanent error classification (pinning that
 ingest.js's genuine, unrelated `"…yielded only 429 characters of text"`
 error is never misread as an HTTP 429 rate limit), the consecutive-failure
 circuit breaker, the budget cap under both real and estimate-fallback
-charging, the full pause/cancel/delete state machine, atomic-manifest
+charging, the full pause/cancel/delete state computer, atomic-manifest
 resilience to a corrupt sibling job, `toWire()`'s allow-list rewrite (it no
 longer merely deletes `stagedPath` from a spread — it names every field
 explicitly, scrubs absolute paths out of every string, and bounds the items
 array), the `.gitignore`/`DOMAINS_GITIGNORE_RULES`/directory-nesting
-invariants that keep the queue directory out of Personal Sync's work-tree,
+invariants that keep the queue directory out of Backup's work-tree,
 and path-traversal defenses on job ids and staged filenames — it now issues
 four `startOrResumeJob` calls in the SAME synchronous turn against one job
 and asserts peak concurrent `ingestFile` calls is exactly 1 (via both the
@@ -233,7 +233,7 @@ matter what sequence of control actions hit it.
 `src/public/app.js` side — extracted via the same `new Function` pattern as
 `test-chat-compile-card.js`. Beyond the original coverage — the single-file
 flow is provably byte-unchanged when only one file is selected,
-cost/estimate formatting never fabricates a number, the shared ingest
+cost/estimate formatting never fabricates a number, the shared add
 busy-gate refcount balances across every status-transition sequence, there
 is no `alert()`/`confirm()` anywhere in the new UI, every rendered filename
 is HTML-escaped — it now covers the H1 done-summary accounting (every item
@@ -245,7 +245,7 @@ dropdown later — closing a real leak where a resumed batch across a page
 reload could hold the gate open forever), the visible custom `<select>`
 control actually honouring its underlying native element's `disabled` state,
 and — the other half of the concurrency story — that the single-file
-**Ingest** button is disabled for a domain a batch is actively running
+**Add** button is disabled for a domain a batch is actively running
 against, and NOT for any other domain, with a RED-confirmed check proving
 the guard being bypassed really does leave the button clickable.
 
@@ -259,8 +259,8 @@ SDKs — see
 [docs/ingestion-pipeline.md §10g.1c](docs/ingestion-pipeline.md#10g1c--real-mid-item-cancellation-cancel-aborts-pause-does-not)
 for the full design (including why Pause deliberately does NOT get the same
 treatment). The suite's own load-bearing section (2) drives a scripted
-multi-phase ingest through an abort mid-Phase-2 and asserts ZERO LLM calls
-happen after the abort; section 3 ("THE TRAP") pairs every one of ingest's
+multi-phase add through an abort mid-Phase-2 and asserts ZERO LLM calls
+happen after the abort; section 3 ("THE TRAP") pairs every one of add's
 recovery ladders with a control proving it still fires on an ordinary
 failure and a case proving it must NOT fire on a cancellation (recovering
 from a cancel would cost more than doing nothing); section 6 is the
@@ -343,7 +343,7 @@ own header instructs deleting the file and its `OFFLINE` entry in
 other pair of files or turning it into a coverage test for the survivor.**
 The comparison it performs is meaningless once there is only one copy left.
 
-**A new OFFLINE suite pins the write-registry guard on `/api/config`, `/api/sync/setup`, and domain-rename** — `test-route-write-guards.js`. These routes (API-key save/disconnect/switch, the knowledge-folder path, sync setup, domain rename) mutate state that a running ingest reads live (`getDomainsDir()` and `getProviderInfo()` both resolve fresh on every call), so changing them mid-ingest can split a document's pages across two folders or finish it on a different model. Every "the guard fires" assertion is paired with a "the guard does NOT fire while idle" assertion against the same route — a guard that always blocks is exactly as broken as one that never does, and only the negative half tells those two apart. A dedicated section also pins the routes deliberately left **unguarded** (`POST /api/config/default-domain` — it only selects which domain an unnamed MCP write assumes, and can't affect a write already in flight), so a future blanket sweep shows up as a failing assertion rather than shipping silently. It spins up the real router in-process against isolated tempdirs (`CURATOR_TEST_USER_DATA_DIR` + `CURATOR_TEST_DOMAINS_DIR`, set before any app module is imported) and never calls `POST /api/config/update` or exercises `POST /pick-folder` outside its refused state, for the same reasons any suite in this repo avoids them (see the sections above).
+**A new OFFLINE suite pins the write-registry guard on `/api/config`, `/api/sync/setup`, and domain-rename** — `test-route-write-guards.js`. These routes (API-key save/disconnect/switch, the knowledge-folder path, back up setup, domain rename) mutate state that a running add reads live (`getDomainsDir()` and `getProviderInfo()` both resolve fresh on every call), so changing them mid-ingest can split a document's pages across two folders or finish it on a different model. Every "the guard fires" assertion is paired with a "the guard does NOT fire while idle" assertion against the same route — a guard that always blocks is exactly as broken as one that never does, and only the negative half tells those two apart. A dedicated section also pins the routes deliberately left **unguarded** (`POST /api/config/default-domain` — it only selects which domain an unnamed MCP write assumes, and can't affect a write already in flight), so a future blanket sweep shows up as a failing assertion rather than shipping silently. It spins up the real router in-process against isolated tempdirs (`CURATOR_TEST_USER_DATA_DIR` + `CURATOR_TEST_DOMAINS_DIR`, set before any app module is imported) and never calls `POST /api/config/update` or exercises `POST /pick-folder` outside its refused state, for the same reasons any suite in this repo avoids them (see the sections above).
 
 **A new OFFLINE suite keeps the PUBLIC spec true — `test-spec-working-state.js` (v3.63.0).**
 [`docs/spec/working-state-v1.md`](docs/spec/working-state-v1.md) publishes the on-disk format so a
@@ -403,7 +403,7 @@ outside that directory.
   per-domain memory, and the busy-quiesce rule: while a hosted panel is busy, the page **patches**
   and never re-renders, because a re-render under a live drag destroys the drop target (the real
   v3.46.0 defect, one layer up).
-- **`test-chat-project-context.js`** — Chat reading a project. Offline end to end through a
+- **`test-chat-project-context.js`** — Ask reading a project. Offline end to end through a
   test-only store seam. The two halves that matter: with no project pinned the prompt is compared
   against **nine sha256 digests of the pre-v3.64.0 prompt**, taken by executing the previous
   revision rather than by trusting a same-function comparison; and the injection-defence ordering
@@ -448,13 +448,13 @@ documentation does **not** run the workflow — no Actions minutes, no paid live
 job. A push that touches any non-doc file runs normally. Pull requests are not
 path-filtered, so a docs PR still gets the free offline check.
 
-The offline job runs `npm ci` + `npm test` on a clean Ubuntu machine — which also
+The offline job runs `npm ci` + `npm test` on a clean Ubuntu computer — which also
 catches the "works-on-my-machine" class of bug that hid on configured dev
-machines before v3.0.1-beta.21.
+computers before v3.0.1-beta.21.
 
 **Why the live job never costs the community money:** GitHub withholds repository
 secrets from fork-PR workflows, and the live job is additionally gated to
-`push`-to-`main` / manual only. So a contributor's PR gets the **free** offline
+`push`-to-`main` / manual only. So a member's PR gets the **free** offline
 checks; the **paid** live checks only ever run when a maintainer pushes to
 `main`. The live job also `needs: offline`, so no API money is spent if the free
 tests already failed.
@@ -476,7 +476,7 @@ also includes the three Shared Brain integration suites, so the
 `GITHUB_TEST_*` secrets are actually consumed when present:
 
 - `test-sharedbrain-github-live` — the REAL GitHub adapter end-to-end:
-  contributions, synthesis, **revoke E2E (GDPR Article 17)**, and true
+  contributions, combine, **revoke E2E (GDPR Article 17)**, and true
   concurrent-writer races. Self-skips without `GITHUB_TEST_REPO`/`_PAT`;
   every run uses fresh slugs and cleans up exhaustively.
 - `test-sharedbrain-routes` — spawns the real server on port 3334 and drives
@@ -503,7 +503,7 @@ also includes the three Shared Brain integration suites, so the
   text mode, JSON mode through a real `ingestFile`, the SSE streaming path, and
   a model id that does not exist. It runs on
   `ibm-granite/granite-4.0-h-micro`, the cheapest HAND-MEASURED model in the
-  catalogue, and never syncs the runtime catalogue — so it cannot reach a model
+  catalogue, and never backs up the runtime catalogue — so it cannot reach a model
   nobody has measured. It also re-checks live what
   `MODEL_PRICES_USD_PER_MTOK`'s own comment claims: the hand-typed rate
   reproduces OpenRouter's reported bill to the last decimal. Measured spend
@@ -612,7 +612,7 @@ not theoretical: before `CURATOR_TEST_USER_DATA_DIR` existed,
 `CURATOR_TEST_DOMAINS_DIR` isolated only the wiki content a test wrote to —
 the same server process still read and could write
 `.curator-config.json`/`.sync-config.json` from the maintainer's real
-`APP_ROOT`. A test-suite bug that clicked Sync (or called the sync route
+`APP_ROOT`. A test-suite bug that clicked Backup (or called the Backup route
 directly) on that server would have pushed to the maintainer's real GitHub
 repository. Use `CURATOR_TEST_DOMAINS_DIR` alone only for in-process,
 no-server tests that exclusively touch `domains/` content and never construct
@@ -672,12 +672,12 @@ the probe genuinely earns its place and must not be deleted.
 But `ELECTRON_RUN_AS_NODE` only suppresses the app's *own* window. When the
 binary fails to load, the process really did start and really was killed, and
 macOS's crash reporter puts **"The Curator cannot be opened because of a
-problem"** on the desktop of whoever is sitting at the machine. The probe is
+problem"** on the desktop of whoever is sitting at the computer. The probe is
 therefore dialog-free exactly when it finds nothing and dialog-popping exactly
 when it finds something — and the hardened-runtime *control* manufactures a
 bundle that is guaranteed not to load, so it fired one on every run, including
 during an ordinary `npm test`. A suite in the `OFFLINE` array must not do that
-on a contributor's machine; that is how a check gets disabled instead of fixed.
+on a member's computer; that is how a check gets disabled instead of fixed.
 
 ```bash
 npm test                              # no bundle is ever launched (default)
@@ -706,7 +706,7 @@ and is allowed to go red.
 
 Both `CURATOR_TEST_DOMAINS_DIR` and `CURATOR_TEST_USER_DATA_DIR` beat
 `.curator-config.json`'s `domainsPath`/config values respectively (that's the
-point — they need to win on a maintainer's fully-configured machine, not just
+point — they need to win on a maintainer's fully-configured computer, not just
 a clean CI runner), work across a spawned child process (env vars are
 inherited; the in-process overrides are not), and are always unset/`null` in
 production. Do **not** use plain `process.env.DOMAINS_PATH` for isolation: it
@@ -836,7 +836,7 @@ signal.
 
 A suite that creates a temp directory **per section** and tracks it in a single
 variable cleans up **only the last one**. That is not hypothetical: it left
-**37,353** stale directories on the maintainer's machine. `test-ingest-queue.js`
+**37,353** stale directories on the maintainer's computer. `test-ingest-queue.js`
 called `freshEnv()` 34 times per run and remembered **0 of 34** (no cleanup at
 all); `test-ingest-abort.js` called it 6 times and remembered **1 of 6** — it
 *had* a cleanup line, but the pointer had already been overwritten five times.
@@ -913,7 +913,7 @@ gh api repos/talirezun/the-curator/rulesets
 
 and the in-app auto-updater (`POST /api/config/update`) runs `git fetch origin
 main` + `git reset --hard origin/main` + `npm install` + a `.app` rebuild. So
-whatever lands on `main` reaches every user's machine on their next update
+whatever lands on `main` reaches every user's computer on their next update
 check, green or red.
 
 That is why the release is a script with refusals, and why it releases through
@@ -1179,8 +1179,8 @@ node scripts/release.js <next-patch>
 
 Users who already updated get the fix on their next update check — there is no
 push. If the damage is in `domains/` rather than in code, the wiki is
-git-tracked and a user with Personal Sync configured recovers with a git
-client; the only in-app revert is Wiki health's Undo, which covers Health's
+git-tracked and a user with Backup configured recovers with a git
+client; the only in-app revert is Health's Undo, which covers Health's
 own changes on that computer only (see CLAUDE.md's Health undo rule).
 
 **If the gate went red instead**, nothing was deployed and there is nothing to
@@ -1212,7 +1212,7 @@ applied. The reasoning, including the case against:
 - **Force-push and deletion are the genuinely irrecoverable mistakes, and
   blocking them costs nothing.** The maintainer never force-pushes `main`; but
   because the auto-updater hard-resets to `origin/main`, a force-push that
-  rewrote history would propagate that rewritten history to every user machine.
+  rewrote history would propagate that rewritten history to every user computer.
 
 **The trade-off, stated plainly:** the gate lives in a script, so someone can
 still bypass it with a bare `git push` to `main`, and `--skip-tests` still skips
@@ -1292,7 +1292,7 @@ the Release from it. That is a real next step, not a rewrite of this one.
 ## Regenerating screenshots
 
 Every screenshot in `README.md` and `docs/` is taken on a **synthetic demo workspace**, so
-anyone can reproduce them and no personal wiki, machine name or repository ever reaches an image:
+anyone can reproduce them and no personal wiki, computer name or repository ever reaches an image:
 
 ```bash
 node scripts/screenshots.mjs                   # every shot, into docs/images/
@@ -1306,19 +1306,19 @@ node scripts/demo-domain.mjs <empty-dir>       # just the demo wiki, to run the 
   Night Sky, 6 pages) and five saved conversations — no LLM call, fixed ids. With
   `--workspace <empty user-data dir>` (and both `CURATOR_TEST_*` seams pointed at the two
   directories) it also writes, through the app's own store functions: a project
-  (`exhibit-site`) with a brief and two canonical documents, handoffs from two tools
+  (`exhibit-site`) with a brief and two foundations, handoffs from two tools
   (Claude Code and Antigravity, one shared scope with a kept `previous.md`), their journals, a
   content-free MCP usage log, one deleted handoff, project and domain in the trash, and a
-  Personal Sync repo whose "GitHub" is a local bare repository labelled
-  `github.com/example/my-brain`. The machine is `demo-mac-4d3e2f`. A fake clock spreads the saves
+  Backup repo whose "GitHub" is a local bare repository labelled
+  `github.com/example/my-brain`. The computer is `demo-mac-4d3e2f`. A fake clock spreads the saves
   over a week; only the ages follow the current time (pin them with `--now <ISO time>`).
 - `scripts/screenshots.mjs` seeds a fresh workspace under `/tmp/curator-demo-XXXXXX`, starts
   `src/server.js` isolated (both test seams, `HOME` pointed at an empty fake home, every
   provider/GitHub credential stripped, fake keys — or none, for the shots of the unset state),
-  drives the Chrome/Chromium already on the machine through the visual harness's own launcher
+  drives the Chrome/Chromium already on the computer through the visual harness's own launcher
   and CDP client (`scripts/visual/`), and captures each shot at 1280 CSS px wide ×1.25. The
   images the README shows as a light/dark `<picture>` are taken in both themes. It refuses to
-  write an image if the page shows this machine's host name, user name, home path or checkout
+  write an image if the page shows this computer's host name, user name, home path or checkout
   path. With no browser it prints a skip and exits 0.
 - It is not in `npm test`. Re-run it when a view changes shape, **look at every image**, and
   update the alt text where the image is used (`git grep images/<name>.png`).
@@ -1338,5 +1338,5 @@ docs/         user + technical documentation
 CLAUDE.md     the canonical, detailed development guide
 ```
 
-See [CLAUDE.md](CLAUDE.md) for the full module reference, the ingest pipeline
+See [CLAUDE.md](CLAUDE.md) for the full module reference, the add-a-source pipeline
 walkthrough, known LLM-compliance failure modes, and active design decisions.

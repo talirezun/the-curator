@@ -1,8 +1,8 @@
-# AI Wiki Health
+# AI Health
 
 *Available from v2.4.3. Orphan rescue added in v2.4.4. Semantic duplicates added in v2.4.5.*
 
-Wiki Health has always scanned your wiki for structural issues — broken links, orphans, duplicates, missing backlinks — and offered one-click fixes where the algorithm can solve them deterministically. Some issue types, however, need semantic judgement: *"which existing page did I mean when I wrote `[[ecdhe]]`?"*
+Health has always scanned your wiki for structural issues — broken links, pages nothing links to, duplicates, missing backlinks — and offered one-click fixes where the algorithm can solve them deterministically. Some issue types, however, need semantic judgement: *"which existing page did I mean when I wrote `[[ecdhe]]`?"*
 
 **AI Health** adds an opt-in, pay-as-you-go AI assist layer for exactly those judgement calls. It is strictly additive: nothing that worked before changes, and no AI call happens unless you click a button.
 
@@ -13,18 +13,18 @@ Wiki Health has always scanned your wiki for structural issues — broken links,
 | Phase | Issue type | What AI does | Version |
 |---|---|---|---|
 | 1 | Broken links (no algorithmic suggestion) | Reads page context + your slug inventory → proposes the most likely intended target, or says "no good target exists". | **v2.4.3** ✅ |
-| 2 | Orphan pages | Proposes up to 5 existing pages that should link to the orphan, each with an AI-written bullet description. | **v2.4.4** ✅ |
+| 2 | Pages nothing links to | Proposes up to 5 existing pages that should link to the orphan, each with an AI-written bullet description. | **v2.4.4** ✅ |
 | 3 | Semantic near-duplicates | Detects pages like `email.md` + `e-mail.md`, `rag.md` + `retrieval-augmented-generation.md`, `neural-network.md` + `neural-networks.md` that are the same concept under different slugs. | **v2.4.5** ✅ |
 
-Issues that the algorithm solves perfectly (missing backlinks, folder-prefix links, hyphen variants, cross-folder duplicates) are **not** AI-assisted — determinism wins there. For the structural-scan checks and step-by-step fix walk-throughs (especially **Hyphen variants** with honorific-aware grouping in v3.0.1-beta.3+), see [docs/user-guide.md §17 Wiki Health](user-guide.md#17-wiki-health).
+Issues that the algorithm solves perfectly (missing backlinks, folder-prefix links, hyphen variants, cross-folder duplicates) are **not** AI-assisted — determinism wins there. For the structural-scan checks and step-by-step fix walk-throughs (especially **Hyphen variants** with honorific-aware grouping in v3.0.1-beta.3+), see [docs/user-guide.md §17 Health](user-guide.md#17-health).
 
 ---
 
 ## How it works (Phase 1 — broken links)
 
-> **Interface note — the per-row ✨ Ask AI button was retired along with the pre-redesign interface.** Phases 1 and 2 below describe a button that used to appear on an individual broken-link or orphan row in the pre-redesign shell (`/old`, deleted in v3.41.0). That control was never ported to the redesigned interface, which since the v3.9.0 cutover is what you get at `/`. There, the LLM-backed actions are the three **✨** buttons in the **Quick maintenance** bar — *Fix broken links*, *Rescue orphans*, *Find duplicate pages* — which do the same work in a reviewed batch with a preview, and are described in the bulk sections further down. Read Phases 1 and 2 for what the AI is asked and what leaves your machine; that part is identical.
+> **Interface note — the per-row ✨ Ask AI button was retired along with the pre-redesign interface.** Phases 1 and 2 below describe a button that used to appear on an individual broken-link or orphan row in the pre-redesign shell (`/old`, deleted in v3.41.0). That control was never ported to the redesigned interface, which since the v3.9.0 cutover is what you get at `/`. There, the LLM-backed actions are the three **✨** buttons in the **Quick maintenance** bar — *Fix broken links*, *Rescue pages nothing links to*, *Find duplicate pages* — which do the same work in a reviewed batch with a preview, and are described in the bulk sections further down. Read Phases 1 and 2 for what the AI is asked and what leaves your computer; that part is identical.
 
-When Wiki Health finds a broken link it could not match algorithmically, the row is tagged **Review** and — in the now-deleted pre-redesign interface — a **✨ Ask AI** button used to appear (only if you have an API key configured in Settings).
+When Health finds a broken link it could not match algorithmically, the row is tagged **Review** and — in the now-deleted pre-redesign interface — a **✨ Ask AI** button used to appear (only if you have an API key configured in Settings).
 
 Clicking **✨ Ask AI**:
 
@@ -42,7 +42,7 @@ If the model answers `target: null` or `confidence: low`, no **Apply** button is
 
 ## How it works (Phase 2 — orphan rescue)
 
-An **orphan** is an entity or concept page with zero incoming `[[wikilinks]]` — content you captured that the graph doesn't yet know about. The Health scan has always listed orphans as review-only. From v2.4.4 through v3.40.0, each orphan row in the pre-redesign interface got a **✨ Ask AI** button (when an API key is configured); that interface was deleted in v3.41.0, and the current interface offers the batch **✨ Rescue orphans** action instead.
+An **orphan** is an entity or concept page with zero incoming `[[wikilinks]]` — content you captured that the graph doesn't yet know about. The Health scan has always listed pages nothing links to as review-only. From v2.4.4 through v3.40.0, each orphan row in the pre-redesign interface got a **✨ Ask AI** button (when an API key is configured); that interface was deleted in v3.41.0, and the current interface offers the batch **✨ Rescue pages nothing links to** action instead.
 
 Clicking **✨ Ask AI** on an orphan:
 
@@ -57,7 +57,7 @@ Clicking **✨ Ask AI** on an orphan:
 
 ### Why summaries are never candidate targets
 
-The wiki convention in The Curator is that **summaries reference entities during ingest**, not the other way around. A summary page lists its `Entities Mentioned` at the time the source document is processed; retroactively adding `- [[some-orphan]]` to a summary's Related section would be backwards causality.
+The wiki convention in The Curator is that **summaries reference entities during add**, not the other way around. A summary page lists its `Entities Mentioned` at the time the source document is processed; retroactively adding `- [[some-orphan]]` to a summary's Related section would be backwards causality.
 
 Entities and concepts, by contrast, accumulate relationships over time — a new summary or another entity may naturally extend their Related sections. That's the direction orphan rescue flows.
 
@@ -65,7 +65,7 @@ Entities and concepts, by contrast, accumulate relationships over time — a new
 
 ## Bulk broken-link fix (v3.0.1-beta.16)
 
-The per-link **✨ Ask AI** button (Phase 1) is perfect for a handful of broken links, but a mature domain can accumulate **hundreds or thousands** — clicking each one is impractical. The **✨ Fix broken links** button (in the **Quick maintenance** bar of a domain's Wiki health panel, when AI is configured and the domain actually has broken links) resolves them in bulk.
+The per-link **✨ Ask AI** button (Phase 1) is perfect for a handful of broken links, but a mature domain can accumulate **hundreds or thousands** — clicking each one is impractical. The **✨ Fix broken links** button (in the **Quick maintenance** bar of a domain's Health panel, when AI is configured and the domain actually has broken links) resolves them in bulk.
 
 It's a two-tier resolver with a preview-then-confirm flow, so you always see the plan before anything is written:
 
@@ -114,19 +114,19 @@ link the app declined to trust was indistinguishable from one that never had a c
 
 ## Bulk orphan rescue (v3.0.1-beta.17)
 
-The per-orphan **✨ Ask AI** button is fine for a few orphans, but a mature domain can have hundreds (one real articles domain had **604**). **Find links for N pages nothing links to** (it was **Find links for N pages nothing links to**** button in the Quick maintenance bar handles them in one reviewed batch.
+The per-orphan **✨ Ask AI** button is fine for a few pages nothing links to, but a mature domain can have hundreds (one real articles domain had **604**). **Find links for N pages nothing links to** (it was **Find links for N pages nothing links to**** button in the Quick maintenance bar handles them in one reviewed batch.
 
 For each orphan, the AI picks the ONE existing page that should most naturally link *to* it, and writes a short relationship description. Applying injects `- [[orphan]] — description` into that page's *Related* section — giving the orphan an incoming link so it drops off the orphan list. The flow is the familiar one: estimate → confirm → plan (with progress) → **preview** → Apply → auto re-scan.
 
 **Conservative by design.** The AI is told to return *no home* unless there's a genuine conceptual relationship — a loose topical association isn't enough. On the 604-orphan run, 391 got a confident home (e.g. `breaches` ← `data-leaks`, `hewlett-packard` ← `dell-technologies`, `coindesk` ← `blockchain-technology`) and **213 were deliberately left for manual review** rather than forced into a weak link. A removed orphan with a wrong link is worse than an orphan you decide on yourself.
 
-**Summaries are never homes.** Per the wiki convention, summaries reference entities at ingest time, not retroactively — so only entity and concept pages are candidate homes (the same rule as the per-orphan Phase 2 rescue).
+**Summaries are never homes.** Per the wiki convention, summaries reference entities at add time, not retroactively — so only entity and concept pages are candidate homes (the same rule as the per-orphan Phase 2 rescue).
 
 **Safety.** Read-only planning; the apply is write-locked and git-tracked (recoverable — see *How to actually undo a Health fix* below). Every plan entry is re-validated on apply: the orphan slug and the target must both exist on disk, the description is stripped of any `[[ ]]` so it can't fabricate links, and a malformed/crafted entry is skipped rather than written.
 
 ---
 
-## Free repairs, and Repair all (v3.0.1-beta.17; the lanes since the Wiki health redesign)
+## Free repairs, and Repair all (v3.0.1-beta.17; the lanes since the Health redesign)
 
 The **Free repairs** lane holds every *deterministic* fix that deletes nothing: links written with a folder name, pages missing a link back, summaries with untidy link lists, and broken links the check already matched to a target. These are mechanical and unambiguous, so there's no AI, no cost, and no preview step. **Repair N** runs one row on the press, with its result on the row; **Repair all N** runs them one after another in the order the server's own fix-all uses, and says how far it has got. The two kinds that delete a page, **Same name in two folders** and **Nearly the same name**, are never in this lane: they are in **Your decision**, say on the row how many pages they delete, and ask first. The `fix-all-safe` route still exists, and still does all six, for its other callers; the app's screen no longer calls it. Agents use `fix_wiki_issue` as before.
 
@@ -134,9 +134,9 @@ The **Free repairs** lane holds every *deterministic* fix that deletes nothing: 
 
 ## How it works (Phase 3 — semantic near-duplicates)
 
-Some duplicates can't be caught by string matching. `email.md` + `e-mail.md` look different to a hyphen-collapse algorithm. `rag.md` + `retrieval-augmented-generation.md` share no characters. These pages **fragment the knowledge graph** — queries return partial results, Obsidian shows separate nodes for the same idea.
+Some duplicates can't be caught by string matching. `email.md` + `e-mail.md` look different to a hyphen-collapse algorithm. `rag.md` + `retrieval-augmented-generation.md` share no characters. These pages **fragment the knowledge graph** — queries return partial results, Obsidian shows separate pages for the same idea.
 
-Phase 3 adds a dedicated scan for these cases. Unlike Phases 1 and 2, this scan is **opt-in** and runs only when you launch it. **To launch it:** open **Domains**, pick a domain, and in its **Wiki health** panel press **Compare the next N** on the *Compare pages for duplicates* row in the **AI help** lane. The button wears its cost; it reads the estimate when the row comes on screen, because the estimate needs a pass over every page name, and what the question then says is read again at the press. A merge's moved text under `## Merged from` is not part of a page's opening, so a merge does not re-bill the kept page's answers on its own; bullets moved into a section inside the first 500 characters can still change the opening, and then those pairs are asked again. (In the pre-redesign interface, deleted in v3.41.0, the same flow started from the top-level **Health** tab.) (Before v3.0.1-beta.17 this was a standalone "Scan for semantic duplicates" card; it now lives in the maintenance bar. The button appears whenever an API key is configured — including on a wiki that's otherwise structurally clean, since semantic duplicates are independent of broken links/orphans; this clean-wiki case was fixed in v3.0.1-beta.22.) It's gated by a cost preview and a cost ceiling.
+Phase 3 adds a dedicated scan for these cases. Unlike Phases 1 and 2, this scan is **opt-in** and runs only when you launch it. **To launch it:** open **Domains**, pick a domain, and in its **Health** panel press **Compare the next N** on the *Compare pages for duplicates* row in the **AI help** lane. The button wears its cost; it reads the estimate when the row comes on screen, because the estimate needs a pass over every page name, and what the question then says is read again at the press. A merge's moved text under `## Merged from` is not part of a page's opening, so a merge does not re-bill the kept page's answers on its own; bullets moved into a section inside the first 500 characters can still change the opening, and then those pairs are asked again. (In the pre-redesign interface, deleted in v3.41.0, the same flow started from the top-level **Health** tab.) (Before v3.0.1-beta.17 this was a standalone "Scan for semantic duplicates" card; it now lives in the maintenance bar. The button appears whenever an API key is configured — including on a wiki that's otherwise structurally clean, since semantic duplicates are independent of broken links/orphans; this clean-wiki case was fixed in v3.0.1-beta.22.) It's gated by a cost preview and a cost ceiling.
 
 ### The pipeline
 
@@ -162,11 +162,11 @@ Which page stays and which pages still wait are remembered on this computer, so 
 
 **Compare all N** (`src/brain/duplicate-job.js`, drawn by `views/health-compare.js`) answers every pair still unanswered as one job on the server. A full pass on a 3,407-page domain is about 36,000 pairs and 100 minutes, which is no use tied to an open page or to 70 presses.
 
-- **One at a time, across domains**, and it keeps running with the page closed. A short scan or Forget in the same domain is refused while it runs. It is offered once a run has been made and more is left than one run sends, and never on a mirror.
+- **One at a time, across domains**, and it keeps running with the page closed. A short scan or Forget in the same domain is refused while it runs. It is offered once a run has been made and more is left than one run sends, and never on a read-only copy.
 - **Nothing auto-starts spend.** A record that says running with no run in this process reads as paused. Only Resume runs it, on the amount already confirmed.
 - **The confirm shows the total**, so it may exceed the per-run ceiling and says so (owner's decision). The limit that binds is what you confirmed: the job prices each call at the model that answered and stops before the call that would pass 120%. A dearer fallback rung, a call with no usage reported, or an unpriced model's answer each end it, and it says which.
 - **A provider failure pauses.** An out-of-credits answer (status 402, or `isOutOfCredits` on the words: Anthropic's arrives as a 400) pauses on the first refusal, because no later batch can succeed. Anything else pauses after 3 failed batches in a row. The reason is a sentence, not the provider's JSON (`plainProviderError`); the raw error stays in `lastError`. A run whose last batch failed that way pauses too, rather than reading as done.
-- **The screen does not move.** A poll every 2 s writes into the row's own text nodes with no paint, one poll outstanding, and stops when the domain leaves the screen. A paint happens only on a change of state or when pairs arrive. Pairs arriving are appended, so the desk's place holds, and an arrival is unseen like any other, so the merge gate is untouched. With no Possible duplicates or Spelling variants row on screen, a first pair would put a row above the one being watched, so those are held and counted on the Compare row until Review or the next reading of the panel.
+- **The screen does not move.** A poll every 2 s writes into the row's own text pages with no paint, one poll outstanding, and stops when the domain leaves the screen. A paint happens only on a change of state or when pairs arrive. Pairs arriving are appended, so the desk's place holds, and an arrival is unseen like any other, so the merge gate is untouched. With no Possible duplicates or Spelling variants row on screen, a first pair would put a row above the one being watched, so those are held and counted on the Compare row until Review or the next reading of the panel.
 - **What is not measured.** The time is measured on Flash Lite only and is not given on any other model. Tokens per pair are measured on Flash Lite and Haiku 5.5 and stated as assumed elsewhere. A real provider's 402 was reproduced by its documented shape, not by emptying an account.
 
 ### How careful it is, measured
@@ -187,11 +187,11 @@ The **token** figure stays at 400 per pair, because it is the budget the cost ce
 
 ### What a scan remembers
 
-**New pages go first.** After an ingest, the pairs touching the pages it created are compared ahead of older pairs, so a new duplicate does not wait behind tens of thousands of old pairs. Within each side the order is unchanged, so spelling variants still lead among the new pairs. Those pairs stop going first as soon as they are answered, and the scan moves on to the old ones. The record is one JSON file per domain in the user-data directory, outside `domains/` (`src/brain/recent-new-pages.js`): names only, at most 2,000, oldest out first, never synced. A missing or corrupt file gives the old order. Ingest makes no extra model call for this and writes nothing else to the wiki. It runs after `findSemanticCandidatePairs`, whose output does not change. Pages created by Compile or `compile_to_wiki` are not recorded.
+**New pages go first.** After an add, the pairs touching the pages it created are compared ahead of older pairs, so a new duplicate does not wait behind tens of thousands of old pairs. Within each side the order is unchanged, so spelling variants still lead among the new pairs. Those pairs stop going first as soon as they are answered, and the scan moves on to the old ones. The record is one JSON file per domain in the user-data directory, outside `domains/` (`src/brain/recent-new-pages.js`): names only, at most 2,000, oldest out first, never backed up. A missing or corrupt file gives the old order. Add makes no extra model call for this and writes nothing else to the wiki. It runs after `findSemanticCandidatePairs`, whose output does not change. Pages created by Compile or `compile_to_wiki` are not recorded.
 
 On a large domain one run reaches only a small part of the possible pairs (measured: 36,333 on a 3,407-page domain, against a default of 500 per run). So each answer is kept, in one JSON file per domain at `<user data>/.duplicate-checks/<domain>.json`, written atomically after each batch.
 
-- **It is a cache, on this computer only.** It sits outside `domains/`, so a scan still writes nothing into the wiki and Sync never carries it. A missing or corrupt file behaves as a first scan. Losing it costs money, never data.
+- **It is a cache, on this computer only.** It sits outside `domains/`, so a scan still writes nothing into the wiki and Backup never carries it. A missing or corrupt file behaves as a first scan. Losing it costs money, never data.
 - **An answer applies** while both pages exist, the provider and model are the same, the instructions to the model are the same, and the sha256 of the two openings the model read (500 characters each) is the same. Folders are part of a pair's identity: `entities/x` and `concepts/x` are different pages.
 - **Only an explicit answer is remembered**: not a duplicate, low confidence, or an accepted pair, for a valid index. A valid index with a valid relation always remembers something. A `same` whose canonical slug names neither side keeps the page with the longer opening, then the longer slug, then side A, and Preview shows it; a `same` with no usable confidence is listed as medium. What stays unchecked: a failed call, an index missing from the reply, or a relation that is not one of the five. A batch that hits the output limit or returns an unusable reply is split in half and retried, at most two levels deep, and those calls are in what the run spent; only pairs that still fail count as failed. An auth, quota, rate-limit or network error does not split.
 - **Page names.** Any name a wikilink can carry can be previewed and merged, including dots and underscores (`claude-opus-4.6`, `foo_bar`). `isMergeableSlug` refuses a slash, a backslash, `..`, a leading dot, a control character, `| [ ] #` and a space at either end. The candidate list uses the same test, so a pair never shows a Merge it cannot perform, and the path is still resolved inside the wiki afterwards.
@@ -240,13 +240,13 @@ The removed page's opening paragraph.
 | Title, opening paragraph, prose, tables, code blocks, numbered lists, quotes, sections with no match | Under `## Merged from <page>`, whole and in order. A table or code block is never split |
 | Anything the kept page already holds, line for line | Left out, so merging twice repeats nothing |
 
-**One thing changes in moved text: heading levels.** Under `## Merged from`, `# Title` and `## Section` become `###`, and deeper headings drop one level. They have to: a later ingest treats a `## X` as a section its own `## X` can replace, and a stray `# Title` would end the block early. Under one heading the moved text outlives later ingests. Lines inside a code block are never changed. Links to the deleted page are repointed everywhere, moved text included, in every form: `[[x#Heading]]`, `[[x#^block]]`, embeds, markdown links to the page's file (relative, from the root, encoded) and Obsidian canvas cards, never inside code (see the user guide's *Which links a merge repoints*).
+**One thing changes in moved text: heading levels.** Under `## Merged from`, `# Title` and `## Section` become `###`, and deeper headings drop one level. They have to: a later add treats a `## X` as a section its own `## X` can replace, and a stray `# Title` would end the block early. Under one heading the moved text outlives later adds. Lines inside a code block are never changed. Links to the deleted page are repointed everywhere, moved text included, in every form: `[[x#Heading]]`, `[[x#^block]]`, embeds, markdown links to the page's file (relative, from the root, encoded) and Obsidian canvas cards, never inside code (see the user guide's *Which links a merge repoints*).
 
 **Which page stays decides the text.** The kept page's title, frontmatter and opening stay at the top, however long the other page is. **Keep this one instead** gives you the other page at the top with this one's text below it.
 
-**Three limits, stated plainly.** The moved text is not rewritten, so `## Merged from` can read as two pages, and tidying it is yours to do. Near-identical paragraphs both stay, because nothing here judges meaning. And a later ingest still follows the ingest rules: it can replace the kept page's opening and its own prose sections, and `deduplicateBulletSections` keeps only the first bullet per first link in the accumulating sections.
+**Three limits, stated plainly.** The moved text is not rewritten, so `## Merged from` can read as two pages, and tidying it is yours to do. Near-identical paragraphs both stay, because nothing here judges meaning. And a later add still follows the adding rules: it can replace the kept page's opening and its own prose sections, and `deduplicateBulletSections` keeps only the first bullet per first link in the accumulating sections.
 
-**Merges done on earlier versions.** Before this fix a merge used the longer page as the base and carried over only the other page's bullets from eleven named sections. The other page's opening paragraph, its prose, tables, code blocks and any other section were not kept. If the page you chose to delete was the longer one, the page you kept lost its own title, frontmatter and prose, and the surviving file held the deleted page's text under the kept name. That text is not in your wiki any more and the app cannot bring it back. It can be recovered only from git history, and only if you use GitHub Sync and a sync committed the pages before the merge: a git client pointed at your knowledge base folder can show the earlier version of each file. Undo in Recent changes covers only changes made after it shipped, not these.
+**Merges done on earlier versions.** Before this fix a merge used the longer page as the base and carried over only the other page's bullets from eleven named sections. The other page's opening paragraph, its prose, tables, code blocks and any other section were not kept. If the page you chose to delete was the longer one, the page you kept lost its own title, frontmatter and prose, and the surviving file held the deleted page's text under the kept name. That text is not in your wiki any more and the app cannot bring it back. It can be recovered only from git history, and only if you use Backup and a backup committed the pages before the merge: a git client pointed at your brain folder can show the earlier version of each file. Undo in Recent changes covers only changes made after it shipped, not these.
 
 ### One merge can resolve several pairs (v3.53.0)
 
@@ -301,7 +301,7 @@ Using the defaults on Gemini Flash Lite:
 
 On Claude Haiku 4.5 the cost is roughly **12×** higher — about **$0.52** for a default 500-pair scan.
 
-All AI Health cost estimates (this scan, the broken-link fixer, and the orphan rescuer) are priced from the SAME table the rest of the app uses — `MODEL_PRICES_USD_PER_MTOK` in [`src/brain/llm.js`](../src/brain/llm.js), reached through its exported `getModelPrice(modelId)` accessor. A model with a TIERED price (`claude-haiku-5-5`) is estimated at its upper tier, because a scan's estimate has no per-call prompt sizes; what a finished scan reports as spent is priced call by call. There is no separate copy in `health-ai.js` to drift out of sync (there used to be — a 2026-04-dated table that had gone ~25% stale on the Gemini default and had no entry at all for any automatic-fallback model or for `claude-sonnet-4-5`; a scan running on any of those returned no price at all). The figures above are for the *default* model only — the actual estimate you see always reflects the model the app is currently configured to use.
+All AI Health cost estimates (this scan, the broken-link fixer, and the orphan rescuer) are priced from the SAME table the rest of the app uses — `MODEL_PRICES_USD_PER_MTOK` in [`src/brain/llm.js`](../src/brain/llm.js), reached through its exported `getModelPrice(modelId)` accessor. A model with a TIERED price (`claude-haiku-5-5`) is estimated at its upper tier, because a scan's estimate has no per-call prompt sizes; what a finished scan reports as spent is priced call by call. There is no separate copy in `health-ai.js` to drift out of back up (there used to be — a 2026-04-dated table that had gone ~25% stale on the Gemini default and had no entry at all for any automatic-fallback model or for `claude-sonnet-4-5`; a scan running on any of those returned no price at all). The figures above are for the *default* model only — the actual estimate you see always reflects the model the app is currently configured to use.
 
 If the active model has no published price, `estimateUsdCost` returns `null` and the estimate/plan payload additionally carries `priceKnown: false` and a `costNote` explaining why, rather than silently substituting a wrong number. `/next`'s `costReadout` (in [`src/public/next/views/domains.js`](../src/public/next/views/domains.js)) renders `costNote` verbatim in that case, falling through to the server-supplied sentence whenever `estimatedUsd` is null. (Through v3.40.0 the pre-redesign shell's `formatHealthCost` in `src/public/app.js` did the same thing — both frontends read `costNote` the same way; that shell was deleted in v3.41.0, leaving `costReadout` as the only renderer.) This covers every pre-run confirm dialog (semantic-duplicate scan, broken-link fix, orphan rescue) **and** every post-run readout — the broken-link and orphan-rescue plan previews ("Planning cost: …") and the semantic-dupe scan's "Done" summary all read `costNote` the same way, so an unpriced model shows the real sentence there too, not a blank string. There are THREE states here, not two, because a FREE model's price is **known** and it is zero. A free model returns `estimatedUsd: null` with `priceKnown: true` and a note saying it is free — deliberately not `estimatedUsd: 0`, because a numeric zero made the now-deleted `formatHealthCost` print `$0.0000`, the exact string this project's currency formatter exists to prevent (a rule `costReadout` still honours, for the same reason). An unpriced model returns `priceKnown: false`, which still means *we were not told*. The one deliberate exception is `/next`'s per-domain quick-action button badge: a full sentence would break that pill's layout, so `costReadout(est, { compact: true })` renders a short **"free"** or **"cost unknown"** according to `priceKnown`, instead of the server's longer note. `/next` does not currently display an actual post-run cost figure anywhere (the scan result stores `cost` but no view renders it) — a pre-existing gap in that frontend, unrelated to pricing coverage, not tracked here.
 
@@ -334,17 +334,17 @@ In v2.5.1, dismissals persist.
 
 A **Leave as is** button appears on every review-only Health row:
 
-- **Orphans** — pages with no incoming links (with or without ✨ Ask AI suggestions).
+- **Pages nothing links to** — pages with no incoming links (with or without ✨ Ask AI suggestions).
 - **Broken links** that have no auto-fix suggestion — anything where AI couldn't propose a target, or you didn't accept the proposal.
-- **Semantic-duplicate pairs** — **Keep both** at the review desk persists (this is the change that motivated the feature). Until the Wiki health redesign, one across `entities/` and `concepts/` was deleted the next time the file was read, because its `folder: "mixed"` was looked up as a folder, so the pair came back. It holds now; a Keep both lost that way is gone from the file and has to be pressed once more.
+- **Semantic-duplicate pairs** — **Keep both** at the review desk persists (this is the change that motivated the feature). Until the Health redesign, one across `entities/` and `concepts/` was deleted the next time the file was read, because its `folder: "mixed"` was looked up as a folder, so the pair came back. It holds now; a Keep both lost that way is gone from the file and has to be pressed once more.
 
 Auto-fixable issues (broken links *with* a suggested target, folder-prefix violations, cross-folder duplicates, hyphen variants, missing backlinks) deliberately do **not** have a Leave as is button — the right action there is **Repair** or **Merge**, not skip. Until the next **Check again**, a row left as is stays in place and offers **Undo**.
 
 ### How it persists
 
-Dismissals are stored in `domains/<your-domain>/wiki/.health-dismissed.jsonl` — one JSON line per dismissal. The file lives inside the wiki folder, which is already git-tracked, so dismissals **sync between your computers automatically** via the existing GitHub sync. Skip a pair on your laptop, run sync, the same pair stays skipped on your desktop.
+Dismissals are stored in `domains/<your-domain>/wiki/.health-dismissed.jsonl` — one JSON line per dismissal. The file lives inside the wiki folder, which is already git-tracked, so dismissals **back up between your computers automatically** via the existing GitHub back up. Skip a pair on your laptop, run back up, the same pair stays skipped on your desktop.
 
-The format is line-oriented and append-only, so concurrent dismissals on different machines merge cleanly through git's standard 3-way merge.
+The format is line-oriented and append-only, so concurrent dismissals on different computers merge cleanly through git's standard 3-way merge.
 
 ### The Left as is row
 
@@ -358,11 +358,11 @@ When you rename a slug or merge two pages, dismissals that referenced the old na
 
 ### Why this matters
 
-A 2000-page domain typically produces 70–500 semantic-duplicate candidate pairs. Reviewing them once is reasonable; reviewing the same false positives every month is not. Persistent dismissals turn the Wiki health panel into a true to-do list — once you've dispositioned an issue, it stops competing for your attention.
+A 2000-page domain typically produces 70–500 semantic-duplicate candidate pairs. Reviewing them once is reasonable; reviewing the same false positives every month is not. Persistent dismissals turn the Health panel into a true to-do list — once you've dispositioned an issue, it stops competing for your attention.
 
 ---
 
-## Privacy — what leaves your machine
+## Privacy — what leaves your computer
 
 When you click **✨ Ask AI**, The Curator sends the following to whichever provider is active in Settings — Google Gemini, Anthropic, or OpenRouter:
 
@@ -375,7 +375,7 @@ It does **not** send:
 - The full text of any page
 - Any other domain's content
 - Your API key to anyone but the provider you configured
-- Raw source files from the `raw/` folder
+- Sources from the `raw/` folder
 
 The provider's privacy policy applies to the excerpt and slug list you send. See:
 
@@ -407,20 +407,20 @@ The Curator does not aggregate or cache suggestions — each click is an indepen
 
 ## How to actually undo a Health fix
 
-**Wiki health › Recent changes** (since 2026-11-07). Before any Health action changes a page — a merge (one pair, a batch of spelling variants, a family walk, same name in two folders, nearly the same name), a link repair, the AI broken-link or orphan fixes, a page-list rebuild, or a fix an agent made with `fix_wiki_issue` — The Curator saves a copy of every file it is about to change: both pages of a merge, every page whose links it repoints, and `index.md` when it is touched. If that copy cannot be saved, the action does not run.
+**Health › Recent changes** (since 2026-11-07). Before any Health action changes a page — a merge (one pair, a batch of spelling variants, a family walk, same name in two folders, nearly the same name), a link repair, the AI broken-link or orphan fixes, a page-list rebuild, or a fix an agent made with `fix_wiki_issue` — The Curator saves a copy of every file it is about to change: both pages of a merge, every page whose links it repoints, and `index.md` when it is touched. If that copy cannot be saved, the action does not run.
 
-At the end of Wiki health, **Recent changes** lists what changed in the last 30 days: what it was, how many pages, and when. Each has an **Undo** button. Undo asks first, naming the pages, then puts every one of them back exactly as it was (byte for byte), and a deleted page comes back.
+At the end of Health, **Recent changes** lists what changed in the last 30 days: what it was, how many pages, and when. Each has an **Undo** button. Undo asks first, naming the pages, then puts every one of them back exactly as it was (byte for byte), and a deleted page comes back.
 
 What Undo does **not** do, said plainly:
 
-- **It works only on the computer that made the change.** The copies are kept on that computer, outside your knowledge folder, and never synced. If Sync already carried the merge to another computer, that computer gets the pages back after both computers sync again.
-- **It refuses if any of the pages changed since** — an edit, a later ingest, a sync from another computer, or a later Health change. It names the page and changes nothing: Undo puts back every page or none, and never overwrites a newer change. If a later Health change touched the same page, undo that one first.
-- **It covers Wiki health only.** Ingest, compile and an agent's `compile_to_wiki` writes are not recorded. There is no undo over the MCP; an agent can only tell you where the button is.
+- **It works only on the computer that made the change.** The copies are kept on that computer, outside your knowledge folder, and never backed up. If Backup already carried the merge to another computer, that computer gets the pages back after both computers back up again.
+- **It refuses if any of the pages changed since** — an edit, a later add, a backup from another computer, or a later Health change. It names the page and changes nothing: Undo puts back every page or none, and never overwrites a newer change. If a later Health change touched the same page, undo that one first.
+- **It covers Health only.** Add, compile and an agent's `compile_to_wiki` writes are not recorded. There is no undo over the MCP; an agent can only tell you where the button is.
 - **Copies expire after 30 days**, and the oldest go first if they pass 256 MB per domain (the newest is always kept).
 
 If the app stops part-way through an undo, it finishes the undo the next time it starts, so the pages end as they were before the change.
 
-**Older changes, or another computer.** Your wiki is also a git working tree if you set up Personal Sync, and a git client pointed at your knowledge folder can browse that history. The Sync view itself has no revert control (`src/routes/sync.js` has none).
+**Older changes, or another computer.** Your wiki is also a git working tree if you set up Backup, and a git client pointed at your knowledge folder can browse that history. The Backup view itself has no revert control (`src/routes/sync.js` has none).
 
 ---
 
@@ -428,7 +428,7 @@ If the app stops part-way through an undo, it finishes the undo the next time it
 
 There is no global toggle. AI Health is gated purely on whether an API key is configured:
 
-- **Remove every provider key** in Settings → Disconnect. The ✨ AI actions disappear from the Wiki health panel on the next scan. Any one key left in place is enough to keep them available.
+- **Remove every API key** in Settings → Disconnect. The ✨ AI actions disappear from the Health panel on the next scan. Any one key left in place is enough to keep them available.
 - **Remove the `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` / `OPENROUTER_API_KEY`** values from `.env` if you only use the developer fallback.
 
 The existing algorithmic Health fixes continue to work without any API key.
@@ -469,7 +469,7 @@ The check above runs in the *suggestion* layer. Two write paths do not go throug
 
 ### Provider-agnostic
 
-`health-ai.js` calls `generateText()` from [src/brain/llm.js](../src/brain/llm.js), which dispatches to whichever provider the user has activated — Gemini, Anthropic or OpenRouter — with the full v2.4.0 fallback safety net. Swapping providers in Settings is picked up on the next AI action — no special code. Health runs on the **active** provider, which is also what ingest and Compile use; it is not separately configurable, and it does not follow the per-message model chosen in the chat composer.
+`health-ai.js` calls `generateText()` from [src/brain/llm.js](../src/brain/llm.js), which dispatches to whichever provider the user has activated — Gemini, Anthropic or OpenRouter — with the full v2.4.0 fallback safety net. Swapping providers in Settings is picked up on the next AI action — no special code. Health runs on the **active** provider, which is also what add and Compile use; it is not separately configurable, and it does not follow the per-message model chosen in the Ask composer.
 
 Because the provider is resolved through the same single chokepoint, adding OpenRouter required no change here at all. The one behavioural consequence worth knowing about is on cost, not on function: an OpenRouter free model has no published price, so the cost estimate is absent rather than zero — see the unpriced-model paragraph in the Phase 3 **Cost** section.
 
@@ -498,10 +498,10 @@ Because the provider is resolved through the same single chokepoint, adding Open
 
 No existing endpoint was modified. The `orphanLink` and `semanticDupe` fix types are pseudo-types — the scanner never emits them; they exist only as routing keys so AI-applied operations go through the same `fixIssue()` chokepoint as every other write.
 
-## Health on Shared Brain mirror domains (`v3.0.0-beta+`)
+## Health on Shared Brain read-only copy domains (`v3.0.0-beta+`)
 
-If you've joined a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the collective wiki appears on your machine as a `shared-<slug>` domain. Health **scanning** works normally on these mirrors — you can run a scan, see broken links / orphans / duplicates, and review them.
+If you've joined a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the shared wiki appears on your computer as a `shared-<slug>` domain. Health **scanning** works normally on these read-only copies — you can run a scan, see broken links / pages nothing links to / duplicates, and review them.
 
-**Health fixing does NOT work on mirror domains.** Direct fixes via `POST /api/health/:domain/fix` would not propagate to other contributors and would be overwritten on the next pull. To resolve a health issue in the collective wiki, fix it upstream in your **personal opted-in domain**, then press **Send** on that Shared Brain's page in Team's brain. The fix gets pushed as a Delta and incorporated into the next synthesis.
+**Health fixing does NOT work on read-only copy domains.** Direct fixes via `POST /api/health/:domain/fix` would not propagate to other members and would be overwritten on the next pull. To resolve a health issue in the shared wiki, fix it upstream in your **personal opted-in domain**, then press **Send** on that Shared Brain's page in Team's brain. The fix gets pushed as a Delta and incorporated into the next combine.
 
 This is the same read/write contract that the MCP write tools enforce — see [`docs/mcp-user-guide.md`](mcp-user-guide.md).

@@ -1,6 +1,6 @@
 # Domains
 
-A **domain** is a focused wiki for one topic area. Each domain is a self-contained knowledge graph with its own AI schema, wiki pages, chat conversations, and Obsidian graph cluster. This guide is the single reference for everything domain-related: what they are, how to manage them, how their schema works, how they relate to each other, and how to customise templates for specialised topics.
+A **domain** is a focused wiki for one topic area. Each domain is a self-contained knowledge graph with its own AI schema, wiki pages, conversations, and Obsidian graph cluster. This guide is the single reference for everything domain-related: what they are, how to manage them, how their schema works, how they relate to each other, and how to customise templates for specialised topics.
 
 > 📖 **Just looking for the basics?** The [User Guide § 10](user-guide.md#10-manage-your-domains) has a quick walkthrough. This page is the deep dive.
 
@@ -8,7 +8,7 @@ A **domain** is a focused wiki for one topic area. Each domain is a self-contain
 
 ## 1. What is a domain?
 
-The Curator's core insight, from researcher Andrej Karpathy and educator Nick Spisak, is that **one general-purpose second brain that covers everything ends up good at nothing**. Instead, you maintain *focused* wikis per domain — one for AI/Tech, one for Business, one for Personal Growth — each one a specialist. Each one compounds in value with every source you add.
+The Curator's core insight, from researcher Andrej Karpathy and educator Nick Spisak, is that **one general-purpose brain that covers everything ends up good at nothing**. Instead, you maintain *focused* wikis per domain — one for AI/Tech, one for Business, one for Personal Growth — each one a specialist. Each one compounds in value with every source you add.
 
 Concretely, a domain is a folder under `domains/` containing:
 
@@ -26,15 +26,15 @@ domains/<slug>/
     └── summaries/       ← one page per ingested source / compiled conversation
 ```
 
-**`index.md` is the page catalogue** — one row per page (`| Page | Type | Summary |`), sectioned `## Summaries`, `## Entities`, `## Concepts` once rebuilt. Since v3.83.0 every ingest, Compile and agent `compile_to_wiki` adds a row for **every** page it touched that the index lacks (before, only newly created pages got one), and Wiki Health's **Index gaps** check plus its free, previewed **Rebuild index** repair an index that has fallen behind or still lists deleted pages ([user guide § 17](user-guide.md#index-gaps-and-rebuild-index-v3830)). A read-only `shared-*` mirror's `index.md` is a stub the app never maintains, so it is not checked. A domain's `index.md` is also pasted into the ingest prompts, capped at 150,000 characters ([ingestion-pipeline.md § 8.0](ingestion-pipeline.md)).
+**`index.md` is the page catalogue** — one row per page (`| Page | Type | Summary |`), sectioned `## Summaries`, `## Entities`, `## Concepts` once rebuilt. Since v3.83.0 every add, Compile and agent `compile_to_wiki` adds a row for **every** page it touched that the index lacks (before, only newly created pages got one), and Health's **Index gaps** check plus its free, previewed **Rebuild index** repair an index that has fallen behind or still lists deleted pages ([user guide § 17](user-guide.md#index-gaps-and-rebuild-index-v3830)). A read-only `shared-*` read-only copy's `index.md` is a stub the app never maintains, so it is not checked. A domain's `index.md` is also pasted into the adding prompts, capped at 150,000 characters ([ingestion-pipeline.md § 8.0](ingestion-pipeline.md)).
 
 No domains ship with the app — a fresh install starts empty ("No domains yet") and you create as many as you like, each from one of the templates below.
 
 ### `state/` — working state, not wiki content
 
-Since v3.17.0 a domain may also carry a `state/` folder. It's a genuine **sibling** of `wiki/`, not a path inside it — a standing project brief plus per-machine session handoffs that an agent reads and writes over MCP (`get_working_state`, `save_working_state`), so a build session on one machine can hand its context to the next session on any machine, harness, or model. Since v3.48.0 a single domain can hold **many projects**, each with its own brief and its own work-streams under `state/<project>/…`; the domain's own project stays at the state root and can be neither renamed nor deleted. Since v3.59.0 it also carries a project's **foundations** — the canonical documents an agent must not act without, kept verbatim. You can read all of it in the app: the **Projects** rail item — one of the shell's three places since v3.64.0, called *Context* until v4.3.0 — shows one project at a time: **Now** (the latest handoff), **Agents**, and **Starting kit** (the standing brief, the foundations as *Documents*, and the knowledge this project draws on), with History, Budget and Computers in Pro. **The handoffs and the journal are agent-only, deliberately** — agents are the single writer, which is what keeps two machines from ever writing the same file, and a browser writer would also stamp your edit with the last agent's provenance. **The standing brief is yours**: edit it in the app under **Domains → Projects in this domain**, or open `state/project.md` in Obsidian; it is plain markdown in your own folder either way.
+Since v3.17.0 a domain may also carry a `state/` folder. It's a genuine **sibling** of `wiki/`, not a path inside it — a standing project brief plus per-machine session handoffs that an agent reads and writes over MCP (`get_working_state`, `save_working_state`), so a build session on one computer can hand its context to the next session on any computer, harness, or model. Since v3.48.0 a single domain can hold **many projects**, each with its own brief and its own work-streams under `state/<project>/…`; the domain's own project stays at the state root and can be neither renamed nor deleted. Since v3.59.0 it also carries a project's **foundations** — the foundations an agent must not act without, kept verbatim. You can read all of it in the app: the **Projects** rail item — one of the shell's three places since v3.64.0, called *Context* until v4.3.0 — shows one project at a time: **Now** (the latest handoff), **Agents**, and **Project context** (the brief, the foundations as *Documents*, and the knowledge this project draws on), with History, Budget and Computers in Pro. **The handoffs and the journal are agent-only, deliberately** — agents are the single writer, which is what keeps two computers from ever writing the same file, and a browser writer would also stamp your edit with the last agent's provenance. **The brief is yours**: edit it in the app under **Domains → Projects in this domain**, or open `state/project.md` in Obsidian; it is plain markdown in your own folder either way.
 
-It deliberately sits **outside the wiki graph**: nothing in `state/` goes through `writePage`, so none of it carries frontmatter or `[[wikilinks]]`, none of it is scanned by Wiki Health, none of it is folded into `index.md`, and none of it counts toward a domain's page counts (those are all computed by walking `wiki/` only). Where the wiki's merge model *accumulates* — every ingest adds to a page's bullets and nothing is dropped — working state *supersedes*: each save overwrites the previous handoff, because yesterday's resolved blocker should not be resurrected by today's read.
+It deliberately sits **outside the wiki graph**: nothing in `state/` goes through `writePage`, so none of it carries frontmatter or `[[wikilinks]]`, none of it is scanned by Health, none of it is folded into `index.md`, and none of it counts toward a domain's page counts (those are all computed by walking `wiki/` only). Where the wiki's merge model *accumulates* — every add adds to a page's bullets and nothing is dropped — working state *supersedes*: each save overwrites the previous handoff, because yesterday's resolved blocker should not be resurrected by today's read.
 
 Nothing needs to create the folder by hand — the first save makes `state/` and every path segment under it on demand. See [`working-state.md`](working-state.md) for the full layout, the two MCP tools, and how it's kept safe to read back into a conversation.
 
@@ -47,14 +47,14 @@ The easiest way to create, rename, or delete a domain is from within the app —
 Opening a domain shows one page with **tabs** (v4.4.0): its name, one status sentence (*"23 pages
 from 4 sources. Last added 2 weeks ago. 9 things to look at."*), **Ask this domain** and a **···**
 menu (**Rename…**, **Delete…**), then **Add** (where sources go in), **Pages** (every page, opening
-in the reader) and **Health** (Wiki health) — plus **Projects** and **Shared Brain** when the domain
+in the reader) and **Health** (Health) — plus **Projects** and **Shared Brain** when the domain
 has one. Pro draws all of them, adds a read-only **Files** tab (the schema, `index.md`, `log.md`,
 the originals in `raw/` and any other note) and turns Pages into a sortable table with a **Wiki ·
-Project files · All** lens. Through v4.3.0 the page was an OVERVIEW card and five numbered
+Foundations · All** lens. Through v4.3.0 the page was an OVERVIEW card and five numbered
 sections; [user-guide §10](user-guide.md#10-manage-your-domains) has the page in full. The
 screenshot below predates the tabs:
 
-![The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow 'not checked' health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Ingest — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace.](images/curator-domains.png)
+![The Domains view on the synthetic Early Computing demo domain. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. Beside it the Domains sidebar: New domain and Use existing folder buttons over a KNOWLEDGE list of two domains, each with its identity dot, page count, age and last-write line — Early Computing (23 pages, selected, with a small amber health dot) and Night Sky (6 pages, with a hollow 'not checked' health ring). The main column reads DOMAINS/EARLY-COMPUTING/ over the title Early Computing with an info mark, Rename, Delete and an Ask this domain button. An OVERVIEW card holds PAGES 23 (pressed, as the current filter), ENTITIES 11, CONCEPTS 8, SUMMARIES 4, PROJECTS 2 and SOURCES 2 weeks ago. Below it section 1, Add — a Domain picker set to Early Computing and a dashed drop zone reading Drop a source here — and section 2, Pages, with a Wiki / Context / All lens, a filter box, facet tabs All 23, Entities 11, Concepts 8, Summaries 4, Memory 7, and the first page rows (Algorithm, Binary Arithmetic, Compiler…) with their paths in monospace.](images/curator-domains.png)
 
 *Shown on the synthetic demo workspace, before v4.4.0's tabs; `node scripts/screenshots.mjs` regenerates it.*
 
@@ -65,7 +65,7 @@ screenshot below predates the tabs:
 1. Click **New domain** in the Domains sidebar.
 2. Enter a **Name** (e.g. `Health & Fitness`). The folder slug is generated automatically and shown as a live preview (e.g. `domains/health-and-fitness/`).
 3. Optionally add a **Description** in 1–2 sentences.
-4. Pick a **Template** that matches your topic. It picks the starting schema that tells the AI how to categorise what you ingest, and you can edit it later:
+4. Pick a **Template** that matches your topic. It picks the starting schema that tells the AI how to categorise what you add, and you can edit it later:
 
    | Template | Best for | Entity types | Concept style |
    |----------|----------|-------------|---------------|
@@ -78,25 +78,25 @@ screenshot below predates the tabs:
 
 5. Click **Create domain**.
 
-The domain appears immediately in the Domains list, in the Ingest view's destinations and in Chat's scope pills — and in Obsidian's file explorer. No restart needed.
+The domain appears immediately in the Domains list, in the Add view's destinations and in Ask's scope pills — and in Obsidian's file explorer. No restart needed.
 
 ### Renaming a domain
 
-Open the domain, click **Rename** next to its title, type the new display name, and click **Rename** again in the card that opens. All wiki pages, conversations, and chat history are preserved. Obsidian reflects the change instantly.
+Open the domain, click **Rename** next to its title, type the new display name, and click **Rename** again in the card that opens. All wiki pages, conversations, and conversation history are preserved. Obsidian reflects the change instantly.
 
-> **If sync is configured:** renaming appears to GitHub as a delete + add. Click **Back up now** soon after renaming so your other computers stay consistent.
+> **If back up is configured:** renaming appears to GitHub as a delete + add. Click **Back up now** soon after renaming so your other computers stay consistent.
 
 ### Deleting a domain
 
-Open the domain and click **Delete** next to its title. The confirmation names the folder and counts what goes with it: its wiki pages, the Memory of its projects (briefs, Handoffs and Journals), its saved conversations and its raw sources. To go ahead, **type the domain's folder name** (shown beside the box, e.g. `projects`) exactly, then click **Delete domain**. The button stays disabled until the name matches.
+Open the domain and click **Delete** next to its title. The confirmation names the folder and counts what goes with it: its wiki pages, the Memory of its projects (briefs, Handoffs and Journals), its saved conversations and its sources. To go ahead, **type the domain's folder name** (shown beside the box, e.g. `projects`) exactly, then click **Delete domain**. The button stays disabled until the name matches.
 
 Since v3.73.0 a deleted domain is **moved to The Curator's trash, not erased**. The trash is a `.curator-trash` folder in your Curator data folder (the app's folder for a browser install, `~/Library/Application Support/The Curator/` for the Mac app), and the confirmation and the message afterwards show its full path. Each deleted domain sits in `.curator-trash/domains/` as `<folder name>--<date and time>`.
 
-**To restore a deleted domain:** with the app open or closed, move that folder from `.curator-trash/domains/` back into your domains folder and rename it to the original folder name (drop the `--<date and time>` part). It reappears in **Domains** on the next refresh. If a domain with that name exists by then, give the restored folder a different name, or rename the other one first. (`.curator-trash` is a hidden folder: in Finder press **⇧⌘.** to show hidden files, or use **Go → Go to Folder…** with the path from the message.)
+**To restore a deleted domain:** with the app open or closed, move that folder from `.curator-trash/domains/` back into your knowledge folder and rename it to the original folder name (drop the `--<date and time>` part). It reappears in **Domains** on the next refresh. If a domain with that name exists by then, give the restored folder a different name, or rename the other one first. (`.curator-trash` is a hidden folder: in Finder press **⇧⌘.** to show hidden files, or use **Go → Go to Folder…** with the path from the message.)
 
 Nothing empties the trash automatically. When you are sure you no longer need a deleted domain, delete its folder from `.curator-trash/domains/` in Finder.
 
-> ⚠️ **If sync is configured**, the deletion still reaches GitHub on the next **Back up now**, and from there your other computers — the trash copy exists only on the computer where you deleted it. Raw sources are never sent to GitHub, so for them the trash is the only copy.
+> ⚠️ **If back up is configured**, the deletion still reaches GitHub on the next **Back up now**, and from there your other computers — the trash copy exists only on the computer where you deleted it. Raw sources are never sent to GitHub, so for them the trash is the only copy.
 
 ### Manual setup (advanced)
 
@@ -141,7 +141,7 @@ mv domains/old-name domains/new-name   # remember to update the # Domain: header
 
 ## 3. The schema (CLAUDE.md)
 
-Every domain has a `CLAUDE.md` file at its root. This file is **the system prompt for the AI in that domain** — Claude reads it before every ingest and every query. It's the single most important configuration file in the system, controlling:
+Every domain has a `CLAUDE.md` file at its root. This file is **the system prompt for the AI in that domain** — Claude reads it before every add and every query. It's the single most important configuration file in the system, controlling:
 
 - What topics belong in this domain
 - How pages are structured and named
@@ -205,7 +205,7 @@ Every domain should have at minimum:
 
 | Type | Folder | One page per |
 |------|--------|--------------|
-| Summary | `summaries/` | Ingested source or compiled conversation |
+| Summary | `summaries/` | Added source or compiled conversation |
 | Entity | `entities/` | Person, tool, company, dataset, book |
 | Concept | `concepts/` | Idea, technique, framework, principle |
 
@@ -293,7 +293,7 @@ The second and third rules ensure the graph grows bidirectionally — a summary 
 
 ### Instructions for the AI — the most critical section
 
-This is what governs ingest output quality. State exactly what the AI should produce:
+This is what governs add output quality. State exactly what the AI should produce:
 
 ```markdown
 ## Instructions for the AI
@@ -312,7 +312,7 @@ When answering a query:
 
 ### Schema iteration
 
-As you ingest more sources, you'll spot gaps or inconsistencies. Update `CLAUDE.md` to fix them — the schema change takes effect on the next ingest. Common improvements:
+As you add more sources, you'll spot gaps or inconsistencies. Update `CLAUDE.md` to fix them — the schema change takes effect on the next add. Common improvements:
 
 - Add a `Status` or `Last updated` field to entity pages when facts change frequently
 - Add a domain-specific tag taxonomy
@@ -331,7 +331,7 @@ A page in `articles` can link to any other page in `articles`. Backlinks resolve
 
 ### Level 2 — Across domains via The Curator's tools: no links
 
-- **Ingest** only loads existing slugs from the *current* domain when prompting the LLM, so cross-domain slugs aren't visible to the AI during writes.
+- **Add** only loads existing slugs from the *current* domain when prompting the LLM, so cross-domain slugs aren't visible to the AI during writes.
 - **`compile_to_wiki`** (the MCP write tool) writes to **one domain per call**. It cannot create a link from `projects` to a page in `articles`.
 - **Link grounding** (v2.5.5+) only resolves against the current domain's slug inventory; cross-domain hits are treated as broken.
 
@@ -339,7 +339,7 @@ In other words, every Curator-driven write stays within a single domain.
 
 ### Level 3 — Across domains via MCP read: yes, but read-only
 
-The MCP tool **`search_cross_domain`** queries every domain at once. Claude can *reason* across all your knowledge for synthesis prompts like:
+The MCP tool **`search_cross_domain`** queries every domain at once. Claude can *reason* across all your knowledge for combine prompts like:
 
 > *"What patterns appear in both my `articles` and `projects` domains?"*
 
@@ -353,7 +353,7 @@ But:
 
 - This connection is **accidental** — created by Obsidian's resolver matching identical slugs across folders, not by The Curator's intentional architecture.
 - The Curator's Health scanner is per-domain; that same `[[foo]]` is flagged as **broken** during the `articles` scan because Health can't find `foo` inside `articles/`.
-- If two domains both have an `entities/openai.md`, Obsidian shows them as the same node — useful (one canonical OpenAI page everywhere) or confusing (two different pages collapsed into one), depending on your intent.
+- If two domains both have an `entities/openai.md`, Obsidian shows them as the same page — useful (one canonical OpenAI page everywhere) or confusing (two different pages collapsed into one), depending on your intent.
 
 ### Practical guidance
 
@@ -374,17 +374,17 @@ If you want **intentional** cross-domain linking — a person in `articles` expl
 | Will Obsidian show accidental cross-domain edges? | **Yes**, if your vault root covers multiple domains AND slugs match. |
 | Will Health flag those as broken in the source domain? | **Yes** — Health is per-domain. |
 
-### Shared Brain mirror domains (`v3.0.0-beta+`)
+### Shared Brain read-only copy domains (`v3.0.0-beta+`)
 
-When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the collective wiki appears on your machine as an additional domain named `shared-<slug>`. These mirror domains behave like any other domain for **reading** (chat, MCP, Obsidian) but are **read-only for writes**:
+When you join a Shared Brain (see [`docs/shared-brain.md`](shared-brain.md)), the shared wiki appears on your computer as an additional domain named `shared-<slug>`. These read-only copy domains behave like any other domain for **reading** (Ask, MCP, Obsidian) but are **read-only for writes**:
 
 - The CLAUDE.md frontmatter declares `readonly: true`.
 - The seven mutating MCP tools (`compile_to_wiki`, `fix_wiki_issue`, `dismiss_wiki_issue`, `undismiss_wiki_issue`, `save_working_state`, `save_project_brief`, `save_foundation`) refuse with a clear steer to use your personal opted-in domain instead.
-- The Curator's app UI renders no **Add** tab at all on a mirror's domain page — a control that cannot act is not drawn — and keeps Compile disabled for these domains, and the mutating Wiki Health endpoints refuse them. (Two exceptions: **dismissing** and **un-dismissing** a Health issue still work in-app on a mirror. That is a local-only note-to-self — it is not wiki content, it does not propagate to other contributors, and it is not pruned by a Pull.)
+- The Curator's app UI renders no **Add** tab at all on a read-only copy's domain page — a control that cannot act is not drawn — and keeps Compile disabled for these domains, and the mutating Health endpoints refuse them. (Two exceptions: **dismissing** and **un-dismissing** a Health issue still work in-app on a read-only copy. That is a local-only note-to-self — it is not wiki content, it does not propagate to other members, and it is not pruned by a Pull.)
 
-**Do not hand-edit a mirror.** Since v3.0.3 a Pull *replaces* each page rather than merging into it, and prunes local pages the collective no longer has — which is what makes deletions and GDPR erasure propagate. Any local edit to a `shared-<slug>` page is therefore overwritten on the next Pull.
+**Do not hand-edit a read-only copy.** Since v3.0.3 a Pull *replaces* each page rather than merging into it, and prunes local pages the collective no longer has — which is what makes deletions and GDPR erasure propagate. Any local edit to a `shared-<slug>` page is therefore overwritten on the next Pull.
 
-To contribute to a Shared Brain, write to your **personal opted-in domain** (e.g. `work-ai/`), then press **Send** on that Shared Brain's page in Team's brain. The combined collective wiki comes back to `shared-<slug>/` on the next **Get updates**.
+To contribute to a Shared Brain, write to your **personal opted-in domain** (e.g. `work-ai/`), then press **Send** on that Shared Brain's page in Team's brain. The combined shared wiki comes back to `shared-<slug>/` on the next **Get updates**.
 
 ---
 
@@ -454,9 +454,9 @@ and in the page structure described above.
 | Term | Definition |
 |------|-----------|
 | **Atomic Decomposition** | Breaking a large document into three discrete network components: Entities, Concepts, and Summaries |
-| **Entities (the nouns)** | Specific people, companies, tools, datasets — nodes with a proper name. Filed under `entities/` |
+| **Entities (the nouns)** | Specific people, companies, tools, datasets — pages with a proper name. Filed under `entities/` |
 | **Concepts (the verbs / ideas)** | Broad theories, techniques, frameworks, principles — ideas without a single owner. Filed under `concepts/` |
-| **Summaries (the glue)** | The narrative that connects specific entities to concepts for one source document. Filed under `summaries/`, one per ingested source |
+| **Summaries (the glue)** | The narrative that connects specific entities to concepts for one source document. Filed under `summaries/`, one per added source |
 | **Semantic Intelligence** | The system's ability to read raw text, comprehend context, and extract structured knowledge rather than storing chunks |
 | **Hidden Relations** | Intersections between concepts that only become visible in the graph — what a search bar can never show you |
 | **Contextual Provenance** | The ability to trace any synthesised idea back to its exact source page |
@@ -470,6 +470,6 @@ and in the page structure described above.
 ## See also
 
 - **[User Guide § 10](user-guide.md#10-manage-your-domains)** — short walkthrough of the Domains view
-- **[Sync Guide](sync.md)** — how domains travel between computers via GitHub
+- **[Backup Guide](sync.md)** — how domains travel between computers via GitHub
 - **[MCP User Guide § Writing to your wiki](mcp-user-guide.md#writing-to-your-wiki-from-claude-desktop-v252)** — how `compile_to_wiki` chooses a domain and what defaultDomain does
-- **[Architecture § Data flow: Ingest](architecture.md#data-flow-ingest)** — the technical pipeline that consumes the schema
+- **[Architecture § Data flow: Add](architecture.md#data-flow-add)** — the technical pipeline that consumes the schema

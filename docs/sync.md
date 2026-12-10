@@ -1,105 +1,105 @@
-# Sync across computers
+# Backup across computers
 
-Keep your The Curator in sync across multiple computers — for free, with no subscription, using a private GitHub repository that only you can access.
+Keep your The Curator in step across multiple computers — for free, with no subscription, using a private GitHub repository that only you can access.
 
 ---
 
-## What sync does and why it's useful
+## What back up does and why it's useful
 
-By default, your knowledge base managed by The Curator lives only on one computer. If you use a laptop at home and a desktop at university, your knowledge stays stuck on whichever machine you last used it on.
+By default, your brain managed by The Curator lives only on one computer. If you use a laptop at home and a desktop at university, your knowledge stays stuck on whichever computer you last used it on.
 
-The Sync feature solves this. It uses a **free, private GitHub repository** as a middleman: you push your knowledge up to GitHub, then pull it down on your other computer. Your notes never leave GitHub's servers (which only you can access — the repository is private), and you never need to pay for a sync subscription.
+The Backup feature solves this. It uses a **free, private GitHub repository** as a middleman: you push your knowledge up to GitHub, then pull it down on your other computer. Your notes never leave GitHub's servers (which only you can access — the repository is private), and you never need to pay for a backup subscription.
 
 Compared to alternatives:
-- No Obsidian Sync subscription ($10–$25/month)
+- No Obsidian Backup subscription ($10–$25/month)
 - No Dropbox or iCloud complications
 - No manual copying of folders
 - Everything is version-controlled — if you accidentally delete pages, you can recover them
 
 ---
 
-## What gets synced (and what doesn't)
+## What gets backed up (and what doesn't)
 
 | Item | Synced? | Reason |
 |------|---------|--------|
 | Wiki pages (`wiki/`) | Yes | This is your knowledge — the whole point |
-| Chat conversations (`conversations/`) | Yes | So you can continue threads on any machine |
+| Ask conversations (`conversations/`) | Yes | So you can continue threads on any computer |
 | Domain schemas (`CLAUDE.md`) | Yes | So the AI behaves consistently everywhere |
-| Working state (`state/`) | Yes | Deliberate, not an oversight — the whole point of a session handoff is that it follows you to your next machine, harness, or model. See below for the one thing to know about how it stays safe from a silent overwrite |
-| Raw source files (`raw/`) | No | These can be large; re-ingest from the original file if needed. A per-domain manifest of what was ingested (filename, size, ingest date) DOES sync inside `wiki/`, so on a second machine a summary page can still tell you what its source was called and when it arrived, even though the file itself isn't there — see the reader overlay's "Reveal in Finder" bar or [mcp-user-guide.md](mcp-user-guide.md)'s `get_raw_source` section |
-| AI provider API keys (`.curator-config.json`, or `.env` if you use the developer fallback) | No | Never synced — they stay on each machine only, for every provider. Add your key again on each computer |
+| Working state (`state/`) | Yes | Deliberate, not an oversight — the whole point of a session handoff is that it follows you to your next computer, harness, or model. See below for the one thing to know about how it stays safe from a silent overwrite |
+| Sources (`raw/`) | No | These can be large; re-add from the original file if needed. A per-domain manifest of what was added (filename, size, add date) DOES back up inside `wiki/`, so on a second computer a summary page can still tell you what its source was called and when it arrived, even though the file itself isn't there — see the reader overlay's "Reveal in Finder" bar or [mcp-user-guide.md](mcp-user-guide.md)'s `get_raw_source` section |
+| AI provider API keys (`.curator-config.json`, or `.env` if you use the developer fallback) | No | Never backed up — they stay on each computer only, for every provider. Add your key again on each computer |
 | App code (`src/`, `package.json`, etc.) | No | The app is installed separately on each computer |
-| Sync config (`.sync-config.json`) | No | Contains your PAT — stays local only |
-| Write locks (`.write-lock`) | No | Machine-local state, not knowledge. Syncing one meant a crash on machine A could block writes on machine B for up to 30 minutes (fixed in v3.0.15) |
-| Finder metadata (`.DS_Store`) | No | macOS drops these into any folder Finder browses. They carry zero wiki content but, if already committed from before this rule existed, would re-sync to every machine on every push/pull and inflate the "pending changes" badge for nothing (fixed in v3.0.16) |
+| Backup config (`.sync-config.json`) | No | Contains your PAT — stays local only |
+| Write locks (`.write-lock`) | No | Machine-local state, not knowledge. Syncing one meant a crash on computer A could block writes on computer B for up to 30 minutes (fixed in v3.0.15) |
+| Finder metadata (`.DS_Store`) | No | macOS drops these into any folder Finder browses. They carry zero wiki content but, if already committed from before this rule existed, would re-sync to every computer on every push/pull and inflate the "pending changes" badge for nothing (fixed in v3.0.16) |
 | MCP write log (`.mcp-write-log.jsonl`) | No | A per-domain record of what Claude wrote through the MCP. Machine-private by design |
 | Batch-ingest queue (`.ingest-queue/`) | No | Mid-batch operational state plus staged source files. It normally lives outside your knowledge folder entirely; the rule is a safety net |
-| Obsidian workspace state (`.obsidian/workspace.json`) | No | Obsidian rewrites it on essentially every pane move or tab switch, so tracking it makes the sync badge tick constantly. Deliberately narrow — the rest of `.obsidian/` (appearance, graph and plugin settings) **does** sync, since whether those follow you between machines is your preference, not ours (v3.5.1) |
-| Obsidian Bases and Untitled notes (`*.base`, `Untitled.md`, `Untitled 1.md`) | No | Added for the empty stubs Obsidian creates when a wikilink resolves to nothing (v3.5.1). A `.base` file you made yourself is skipped too, so keep your own copy. The Sync page lists them |
+| Obsidian workspace state (`.obsidian/workspace.json`) | No | Obsidian rewrites it on essentially every pane move or tab switch, so tracking it makes the Backup badge tick constantly. Deliberately narrow — the rest of `.obsidian/` (appearance, graph and plugin settings) **does** back up, since whether those follow you between computers is your preference, not ours (v3.5.1) |
+| Obsidian Bases and Untitled notes (`*.base`, `Untitled.md`, `Untitled 1.md`) | No | Added for the empty stubs Obsidian creates when a wikilink resolves to nothing (v3.5.1). A `.base` file you made yourself is skipped too, so keep your own copy. The Backup page lists them |
 | Files that look like secrets (`.env*`, `*.pem`, `*.key`, `id_rsa`, `credentials.json`, `secrets.yaml`, `.npmrc`, `.ssh/` and similar) | No | Refused by name, in any folder, however the folder was chosen. See "Secrets" below |
-| Obsidian plugin settings that hold a key (`.obsidian/plugins/*/data.json`) | No | AI plugins keep your API key there in plain text. Only a settings file that actually holds a key value stays behind; other plugin settings still sync |
-| A folder with its own git history (a `.git` inside it) | No | Sync cannot copy it. See "A folder with its own git history" below |
+| Obsidian plugin settings that hold a key (`.obsidian/plugins/*/data.json`) | No | AI plugins keep your API key there in plain text. Only a settings file that actually holds a key value stays behind; other plugin settings still back up |
+| A folder with its own git history (a `.git` inside it) | No | Backup cannot copy it. See "A folder with its own git history" below |
 | Other folders and files that are not domains | **Yes** | See "Folders that are not domains" below |
 
 > The authoritative list is `DOMAINS_GITIGNORE_RULES` in [`src/brain/sync.js`](../src/brain/sync.js), with the secret patterns in [`src/brain/sync-safety.js`](../src/brain/sync-safety.js). The app adds any missing rule to `domains/.gitignore` on every push and pull, and keeps your own lines.
 
-**You can see all of this.** The Sync page has a section called "What Sync does not back up", which names the files in each group above. Connecting shows the same list first when there is something to decide.
+**You can see all of this.** The Backup page has a section called "What Backup does not back up", which names the files in each group above. Connecting shows the same list first when there is something to decide.
 
 ### Secrets
 
-A file that looks like a secret stays on your computer, and the Sync page names it. This goes by the file's **name**. A key pasted into a note is not detected, and a page called `credentials.md` is treated as an ordinary page. A Keynote deck also ends in `.key`, so it is left out too; rename it or export a PDF if you want it backed up.
+A file that looks like a secret stays on your computer, and the Backup page names it. This goes by the file's **name**. A key pasted into a note is not detected, and a page called `credentials.md` is treated as an ordinary page. A Keynote deck also ends in `.key`, so it is left out too; rename it or export a PDF if you want it backed up.
 
-**If a secret is already in your repository**, because an earlier version sent it, the Sync page warns you. Sync no longer sends changes to that file, but The Curator never rewrites history, so:
+**If a secret is already in your repository**, because an earlier version sent it, the Backup page warns you. Backup no longer sends changes to that file, but The Curator never rewrites history, so:
 
 1. Replace the key or password with a new one. The old one stays in the repository's history.
-2. Move the file out of your knowledge folder, Sync once, and move it back. It then stays on this computer only. Your other computers lose their copy on their next Sync, so copy it first.
+2. Move the file out of your knowledge folder, Backup once, and move it back. It then stays on this computer only. Your other computers lose their copy on their next Backup, so copy it first.
 3. To remove the history as well, make a new empty private repository, Disconnect, connect to the new one with **Push my wiki**, then delete the old repository on GitHub.
 
 ### Folders that are not domains
 
-A folder without a `CLAUDE.md`, and any loose file at the top of your knowledge folder, **is backed up**. That is deliberate: this folder is often an Obsidian vault, and pasted images live in an attachments folder there. Stopping the backup of a folder that is already in the repository would also delete it from your other computers on their next Sync.
+A folder without a `CLAUDE.md`, and any loose file at the top of your knowledge folder, **is backed up**. That is deliberate: this folder is often an Obsidian vault, and pasted images live in an attachments folder there. Stopping the backup of a folder that is already in the repository would also delete it from your other computers on their next Backup.
 
-Before the first push you are shown these folders and can choose **Connect, and leave out those folders**. Later on, add a line such as `/Private Journal/` to the `.gitignore` file in your knowledge folder before that folder's first sync. A line added after that does not remove what is already in the repository.
+Before the first push you are shown these folders and can choose **Connect, and leave out those folders**. Later on, add a line such as `/Private Journal/` to the `.gitignore` file in your knowledge folder before that folder's first back up. A line added after that does not remove what is already in the repository.
 
 ### A folder with its own git history
 
-Sync cannot copy a folder that has its own `.git`. It leaves that folder out, backs up everything else, and says so on the Sync page and in every result. Nothing in that folder is touched. Your options:
+Backup cannot copy a folder that has its own `.git`. It leaves that folder out, backs up everything else, and says so on the Backup page and in every result. Nothing in that folder is touched. Your options:
 
 - Keep it as it is, if its own repository pushes somewhere.
 - Choose that folder itself as your knowledge folder (Domains, **Use existing folder**). A `.git` at the top of the knowledge folder is fine.
-- Delete its `.git` folder if you do not need its history, then Sync. The files are then backed up like any others.
+- Delete its `.git` folder if you do not need its history, then Backup. The files are then backed up like any others.
 
 If that folder is the only thing there, connecting is refused, because nothing could be backed up.
 
-**If an earlier version already connected such a folder**, your repository holds an empty link in its place and every Sync failed with a long git message. The next Sync removes the link. Nothing is lost, because the link held no content, and the files in the folder are not changed. They are still not on GitHub until you choose one of the options above.
+**If an earlier version already connected such a folder**, your repository holds an empty link in its place and every Backup failed with a long git message. The next Backup removes the link. Nothing is lost, because the link held no content, and the files in the folder are not changed. They are still not on GitHub until you choose one of the options above.
 
-### Working state and why its path has a machine name in it
+### Working state and why its path has a computer name in it
 
-Sync resolves any conflicting hunk with `git pull --no-rebase -X theirs` — on a genuine content conflict it keeps the incoming (origin) version and discards your local edit **silently**: no conflict markers, no warning, nothing to resolve by hand. That's fine for a wiki page, where the usual failure is two machines editing the *same* page, which is rare. It would be a real problem for working state, whose entire job is to be overwritten on every save — if two machines both wrote a handoff to the same file between syncs, one machine's session context would vanish without a trace.
+Backup resolves any conflicting hunk with `git pull --no-rebase -X theirs` — on a genuine content conflict it keeps the incoming (origin) version and discards your local edit **silently**: no conflict markers, no warning, nothing to resolve by hand. That's fine for a wiki page, where the usual failure is two computers editing the *same* page, which is rare. It would be a real problem for working state, whose entire job is to be overwritten on every save — if two computers both wrote a handoff to the same file between backs up, one computer's session context would vanish without a trace.
 
-That's why the handoff and its journal live at `state/[<project>/]<scope>/<machine>/current.md` and `…/journal.jsonl` — a real path segment for the machine, not decoration. Two machines never write the same file, so there's never a conflicting hunk to silently resolve away, and each machine's handoff survives independently.
+That's why the handoff and its journal live at `state/[<project>/]<scope>/<machine>/current.md` and `…/journal.jsonl` — a real path segment for the computer, not decoration. Two computers never write the same file, so there's never a conflicting hunk to silently resolve away, and each computer's handoff survives independently.
 
-**And losing an edit is the *milder* of the two things that can happen — which is worth knowing before you decide to hand-edit a state file on two machines.** `-X theirs` isn't "take their whole file"; it's a preference that only applies where both sides changed the *same lines*. Where one side left a section untouched, the other side's edit merges in cleanly. So instead of one version winning, you can get a **splice** — a single tidy file containing one machine's heading and timestamp with another machine's section dropped into it. Git reports a clean, successful merge, because as far as git is concerned it was one. The result reads as a perfectly normal document that neither machine actually wrote, and nothing in The Curator flags it, because the checks that exist look for a *malformed* file and a spliced one isn't malformed.
+**And losing an edit is the *milder* of the two things that can happen — which is worth knowing before you decide to hand-edit a state file on two computers.** `-X theirs` isn't "take their whole file"; it's a preference that only applies where both sides changed the *same lines*. Where one side left a section untouched, the other side's edit merges in cleanly. So instead of one version winning, you can get a **splice** — a single tidy file containing one computer's heading and timestamp with another computer's section dropped into it. Git reports a clean, successful merge, because as far as git is concerned it was one. The result reads as a perfectly normal document that neither computer actually wrote, and nothing in The Curator flags it, because the checks that exist look for a *malformed* file and a spliced one isn't malformed.
 
-**The one exception:** `state/project.md`, the standing project brief, has *no* machine segment — one file per project, because the brief belongs to the project rather than to any one machine. Edit it from two machines between syncs and you're back in the conflicting-hunk case above: the loser's edit is dropped with no warning. In practice this is a small risk — the brief changes on the order of weeks — but it is a real one rather than a theoretical one, and it grew in v3.48.0: the brief gained the app's own editor and the `save_project_brief` MCP tool beside hand-editing, so three routes now reach one file with no machine segment. If you edit it in the app or in Obsidian, sync soon after — the same advice this guide already gives for any wiki page.
+**The one exception:** `state/project.md`, the standing project brief, has *no* computer segment — one file per project, because the brief belongs to the project rather than to any one computer. Edit it from two computers between backs up and you're back in the conflicting-hunk case above: the loser's edit is dropped with no warning. In practice this is a small risk — the brief changes on the order of weeks — but it is a real one rather than a theoretical one, and it grew in v3.48.0: the brief gained the app's own editor and the `save_project_brief` MCP tool beside hand-editing, so three routes now reach one file with no computer segment. If you edit it in the app or in Obsidian, back up soon after — the same advice this guide already gives for any wiki page.
 
-**Foundations (v3.59.0) share the same carve-out, and for a project's canonical documents the
+**Foundations (v3.59.0) share the same carve-out, and for a project's foundations the
 mitigation that covers the brief — "it changes rarely, and only one function writes it" — doesn't
-hold quite as cleanly.** `state/<project>/foundations/` has no machine segment either, by design:
-a repo-owned mirror is meant to be identical bytes on every machine, so there is normally nothing
-for two copies to disagree about. But a mirror *can* be refreshed independently on several
-machines at different commits of the same repository, and when that happens on two machines
-between syncs, it is the same conflicting-hunk case as the brief — the loser's refresh is dropped
+hold quite as cleanly.** `state/<project>/foundations/` has no computer segment either, by design:
+a repo-owned read-only copy is meant to be identical bytes on every computer, so there is normally nothing
+for two copies to disagree about. But a read-only copy *can* be refreshed independently on several
+computers at different commits of the same repository, and when that happens on two computers
+between backs up, it is the same conflicting-hunk case as the brief — the loser's refresh is dropped
 silently. The rule this release ships is to treat that as acceptable rather than to add a second
-mechanism: a repo-owned mirror **converges to whichever machine saved last**, and that is a safe
-place to land *because the repository, not the mirror, is the source of truth*. Any machine can
+mechanism: a repo-owned read-only copy **converges to whichever computer saved last**, and that is a safe
+place to land *because the repository, not the read-only copy, is the source of truth*. Any computer can
 re-assert its own checkout's state on its next save (passing `repo_root` to `save_working_state`,
 or pressing **Refresh from repo** in the app) — the refresh is a cheap, idempotent byte comparison,
 so "just refresh again" is a real fix rather than a workaround. The Foundations block shows the
-stored commit beside your local checkout's `HEAD` when it's reachable, so a mirror that has drifted
+stored commit beside your local checkout's `HEAD` when it's reachable, so a read-only copy that has drifted
 behind is visible rather than silent. Curator-owned foundations — written for you by an agent, or
 (v3.61.0) by you directly, in the app's own editor — are lower-traffic still, and share the brief's
-carve-out exactly: edit rarely, sync soon after.
+carve-out exactly: edit rarely, back up soon after.
 
 #### Foundations, and the no-machine-segment bargain, again
 
@@ -111,46 +111,46 @@ agent are always two processes, and were before this release too. It was "one **
 project, and whichever writer touches a document stamps it with the truth about who wrote it": a
 human edit through the app is stamped `authoredBy: {kind: 'human'}`, an agent's through
 `save_foundation` stamped with its own harness and model, and neither can land on a repo-owned
-mirror at all — that ownership check happens in the store, before any write reaches disk, the same
+read-only copy at all — that ownership check happens in the store, before any write reaches disk, the same
 gate that already refused a mismatched `save_foundation` call. What is genuinely new is only that
 you, personally, are now one more source of edits sharing this file's no-machine-segment risk: edit
-a curator-owned foundation on your laptop, edit the *same* one on your desktop before syncing either,
+a curator-owned foundation on your laptop, edit the *same* one on your desktop before backing up either,
 and you are in the ordinary conflicting-hunk case two paragraphs up — the loser's edit dropped with
-no warning. The advice does not change either: edit it, then sync soon after.
+no warning. The advice does not change either: edit it, then back up soon after.
 
 #### Mirroring from GitHub, and the token that does *not* get reused (v3.63.0)
 
-A mirror can now be refreshed from the **repository** as well as from a checkout on this disk, so
-*"source not on this computer"* is no longer a permanent state on every machine but one. Two things
+A read-only copy can now be refreshed from the **repository** as well as from a checkout on this disk, so
+*"source not on this computer"* is no longer a permanent state on every computer but one. Two things
 about it belong in *this* guide rather than only in the technical one, because both are about a
 credential you created for something else.
 
-**Your Personal Sync token is not silently reused.** A refresh names **which file** its token comes
+**Your Backup token is not silently reused.** A refresh names **which file** its token comes
 from, and the default is a *different* one:
 
 | Where the token comes from | What you should know |
 |---|---|
 | **`githubReadToken` in `.curator-config.json`** — the default, and the recommended path | A second token, **fine-grained and read-only** (Contents: **Read**, nothing else), scoped to the repository you are mirroring. It can do nothing but read that one repository |
-| **Personal Sync's token** — only when explicitly asked for | It was granted for **sync**. If you created a **classic** token, that grants access to **every repository you own** (see the two-options table above), so using it to read a *different* repository spends a permission you granted for one purpose on another. That is why it is never the default and never happens without being named |
+| **Backup's token** — only when explicitly asked for | It was granted for **back up**. If you created a **classic** token, that grants access to **every repository you own** (see the two-options table above), so using it to read a *different* repository spends a permission you granted for one purpose on another. That is why it is never the default and never happens without being named |
 
 **Where you set the read-only one.** This is a different token from the one you created above for
-Personal Sync — that one needs read *and* write, this one needs read only. As of v3.65.2 it has its
+Backup — that one needs read *and* write, this one needs read only. As of v3.65.2 it has its
 own field: **Settings › Knowledge folder › GitHub read-only token**. Before that release the only way
 to add one was to hand-edit `.curator-config.json`; that is no longer necessary or the recommended
 path.
 
-**A refresh only ever reads.** The client the mirror uses can issue no HTTP verb but `GET` — there
-is no `PUT`, no `DELETE` and no path to one — so a mirror refresh cannot write to the repository it
+**A refresh only ever reads.** The client the read-only copy uses can issue no HTTP verb but `GET` — there
+is no `PUT`, no `DELETE` and no path to one — so a read-only copy refresh cannot write to the repository it
 is mirroring, whatever token it is holding. The token itself is never written to a log, never put in
 a URL, and never included in an error message; when something goes wrong the message names **which
 file** the token came from, which is the part you can act on.
 
 **What it does not change.** Everything in the two sections above still holds: foundations have no
-machine segment, a mirror refreshed on two machines between syncs still converges to whichever saved
+computer segment, a read-only copy refreshed on two computers between backs up still converges to whichever saved
 last, and the repository is still the source of truth. The remote arm makes *"refresh from the
-source"* possible from any machine — it does not make two machines agree without one.
+source"* possible from any computer — it does not make two computers agree without one.
 
-Because `state/` syncs, an agent saving working state adds to your pending-changes count exactly like an ingest or a chat message does. If you see the Sync badge tick up between sessions with no ingest to explain it, a saved handoff is a normal cause, not a bug — see [`working-state.md`](working-state.md) for what's actually being written.
+Because `state/` backs up, an agent saving working state adds to your pending-changes count exactly like an add or a conversation message does. If you see the Backup badge tick up between sessions with no add to explain it, a saved handoff is a normal cause, not a bug — see [`working-state.md`](working-state.md) for what's actually being written.
 
 ---
 
@@ -160,7 +160,7 @@ Before you start, you need:
 
 1. **A free GitHub account** — sign up at [github.com](https://github.com) if you don't have one
 2. **The The Curator app installed** on at least one computer (see the [User Guide](user-guide.md) for installation steps)
-3. **An internet connection** when you sync (not required for normal use)
+3. **An internet connection** when you back up (not required for normal use)
 
 That's it. No developer tools, no command line, no extra software.
 
@@ -168,15 +168,15 @@ That's it. No developer tools, no command line, no extra software.
 
 ## First-time setup (about 3 minutes)
 
-The **Sync** view has a setup form that collects everything at once. Here's what to expect.
+The **Backup** view has a setup form that collects everything at once. Here's what to expect.
 
 > **This section was rewritten for the v3.9.0 interface.** It previously described a multi-step wizard with a *Get started* welcome screen and **Next** / **Finish** buttons — that was the `/old` shell, which v3.41.0 deleted outright; `/old` now redirects to `/`. There is one form, and it is the one described here.
 
-> 🤖 **Using a coding agent?** If you have Claude Code, Cursor, opencode, Aider, or a similar agent wired to your machine and GitHub, you can skip the manual steps entirely — paste one prompt and it does all of this for you. See **[sync-via-coding-agent.md](sync-via-coding-agent.md)**.
+> 🤖 **Using a coding agent?** If you have Claude Code, Cursor, opencode, Aider, or a similar agent wired to your computer and GitHub, you can skip the manual steps entirely — paste one prompt and it does all of this for you. See **[sync-via-coding-agent.md](sync-via-coding-agent.md)**.
 
-### Step 1 — Open Sync
+### Step 1 — Open Backup
 
-Start your server (`node src/server.js`) and open `http://localhost:3333`. Click **Sync** in the left rail (it sits in the footer, below the main rail items). Because nothing is connected yet you'll see a **Connect a GitHub repository** card with three things to fill in — repository URL, access token, and a starting direction. Steps 2–5 below are how to fill them.
+Start your server (`node src/server.js`) and open `http://localhost:3333`. Click **Backup** in the left rail (it sits in the footer, below the main rail items). Because nothing is connected yet you'll see a **Connect a GitHub repository** card with three things to fill in — repository URL, access token, and a starting direction. Steps 2–5 below are how to fill them.
 
 ### Step 2 — Create a private GitHub repository
 
@@ -215,7 +215,7 @@ If you're unsure, use a **fine-grained token** — it's safer because it can onl
 2. **Token name**: anything, e.g. `the-curator-sync`
 3. **Expiration**: choose the longest option you're comfortable with (up to **1 year** / a custom date). Set a calendar reminder to renew it before it expires, or you can switch to a classic token if you want one that never expires.
 4. **Repository access**: select **Only select repositories** → click the dropdown → pick the repository you created in Step 2.
-5. **Permissions** → **Repository permissions**: find **Contents** and set it to **Read and write** ← *this is the one that matters; without write access, sync will fail with a 403.*
+5. **Permissions** → **Repository permissions**: find **Contents** and set it to **Read and write** ← *this is the one that matters; without write access, back up will fail with a 403.*
    - **Metadata: Read-only** is added automatically by GitHub when you pick any repository permission — leave it.
    - You do **not** need any other permission. Leave everything else at "No access".
 6. Scroll down and click **Generate token**.
@@ -231,12 +231,12 @@ If you're unsure, use a **fine-grained token** — it's safer because it can onl
 6. **Copy the token immediately** — GitHub only shows it once. It starts with `ghp_`.
 
 > **Two things people get confused about with classic tokens:**
-> - **You cannot limit a classic token to one repository.** Ticking `repo` grants access to *all* your repositories — there is no per-repo option on the classic page. That's the inherent tradeoff, and the reason fine-grained is the safer choice. It's not a bug, and it doesn't stop sync from working.
+> - **You cannot limit a classic token to one repository.** Ticking `repo` grants access to *all* your repositories — there is no per-repo option on the classic page. That's the inherent tradeoff, and the reason fine-grained is the safer choice. It's not a bug, and it doesn't stop back up from working.
 > - **You do not need the `workflow` scope** (or any other scope). The Curator only reads and writes ordinary files — it never touches GitHub Actions. Tick `repo` and nothing else.
 
 Paste whichever token you created into the **Personal access token** field.
 
-> Your token is stored in a file called `.sync-config.json` in your project folder, and in the sync history's own settings. Both are gitignored — the token never leaves your computer. To change it later, use [Replace token](#replacing-the-token); you do not need to disconnect.
+> Your token is stored in a file called `.sync-config.json` in your project folder, and in the Backup history's own settings. Both are gitignored — the token never leaves your computer. To change it later, use [Replace token](#replacing-the-token); you do not need to disconnect.
 
 ### Step 5 — Choose your starting direction
 
@@ -245,7 +245,7 @@ Under **Starting direction**, pick one:
 | Option | Use it when | What it does to the folder on this computer |
 |---|---|---|
 | **Push my wiki** | This is the first computer you're setting up, and the repository is empty | **Nothing.** It sends this folder up to GitHub |
-| **Merge — keep both** | Both sides have content — a second computer that has already been used, or a folder another install has been syncing | **Adds** what's in the repository. Nothing here is deleted |
+| **Merge — keep both** | Both sides have content — a second computer that has already been used, or a folder another install has been backing up | **Adds** what's in the repository. Nothing here is deleted |
 | **Pull an existing wiki** | This computer is new or empty and you want to download an existing wiki | **Replaces** files that exist on both sides with the repository's version |
 
 Click **Connect**.
@@ -264,7 +264,7 @@ folder — but you will see the count first, and you have to say so.
 > the Merge option are the fix.
 
 **If a connect does not finish (v4.1.2), nothing is left behind.** A wrong token, a mistyped address,
-no network, or a refused push: the half-made sync history folder is removed (or, if one was there
+no network, or a refused push: the half-made back up history folder is removed (or, if one was there
 before, put back as it was), the token is not left in it, and the `.gitignore` the connect wrote into
 your folder is taken out again. Fix what the message says and press **Connect** again. The address and
 the token are checked before anything is written, and the message names which one is wrong.
@@ -273,23 +273,23 @@ the token are checked before anything is written, and the message names which on
 shared history yet, every file in the repository looks new to it. So a page you
 **deleted** on this computer since its last push **comes back**. That is the
 direction chosen on purpose — a page reappearing is visible and one click to
-remove, a page vanishing is not. Delete it again after the first sync.
+remove, a page vanishing is not. Delete it again after the first back up.
 
-### If another install already syncs this folder
+### If another install already backs up this folder
 
 If you point a second install of The Curator — say the Mac app — at a domains
-folder that another install is already syncing, The Curator notices, and **joins
-the existing sync history instead of starting a second one**. Nothing in your
+folder that another install is already backing up, The Curator notices, and **joins
+the existing back up history instead of starting a second one**. Nothing in your
 folder is changed, and you'll see a note saying so before you click Connect.
 
-This matters more than it sounds. Two sync setups over one folder means two
+This matters more than it sounds. Two back up setups over one folder means two
 independent histories over the same files: each one's changes reach the other as
 a *merge*, and merges can silently replace an edited page. One folder should have
-exactly one sync history.
+exactly one back up history.
 
 If the other install is connected to a **different** repository, The Curator
 does not connect a second one. Instead the Connect form shows *"Another install
-already syncs this folder"*, and says **where** the other connection is and
+already backs up this folder"*, and says **where** the other connection is and
 **which repository** it backs up to. The other connection is a hidden folder
 named `.knowledge-git` next to your knowledge folder — for example
 `~/the-curator/.knowledge-git`, left by an older copy of The Curator that was run
@@ -307,15 +307,15 @@ of two ways on, in Simple and in Pro:
   says where the folder went and how to undo it, and stays there — across
   **Connect** presses, a decision card and a visit to another page — until this
   computer connects. **To undo**, rename it back to `.knowledge-git` while this
-  computer's Sync is disconnected. The other copy of The Curator stops syncing
+  computer's Backup is disconnected. The other copy of The Curator stops backing up
   this folder until you do.
 
-Set aside waits, and moves nothing, while a sync is running in this app (it runs
-inside the same one-at-a-time gate as a sync, so two presses at once move the
+Set aside waits, and moves nothing, while a backup is running in this app (it runs
+inside the same one-at-a-time gate as a backup, so two presses at once move the
 folder once and the second is told a run is going), while git is writing in that
 folder (**any** `*.lock` file anywhere inside it, such as `index.lock`,
 `refs/heads/main.lock` or `objects/maintenance.lock`, or `gc.pid` — the other
-copy may be syncing, or git left a lock behind), while a page write holds a
+copy may be backing up, or git left a lock behind), while a page write holds a
 domain's write lock, or when the new name is already taken by a link (even a
 broken one). Each refusal says what to do; [Error messages](errors.md#connecting-sync-another-install-already-syncs-this-folder)
 lists them. Pressing it again after the folder has gone — or the folder going
@@ -324,14 +324,14 @@ away just before the rename — answers that it was already set aside. It is
 that names no folder is refused and moves nothing ([API reference](api-reference.md)).
 
 **If you are already in that state** — you connected both before v3.32.0 — the
-Sync view shows a banner headed *"Two sync histories over one folder"*. The fix is
+Backup view shows a banner headed *"Two back up histories over one folder"*. The fix is
 two clicks: **Disconnect**, then **Connect** again with the same repository. The
 reconnect joins the existing history, and nothing in your folder is touched. It is
 deliberately not done for you: silently switching a working install onto a
 different repository would orphan its commits, which is the same class of
 unrequested decision that caused the data loss in the first place.
 
-> ⚠️ **Sync is now safe to share; *writing* is not.** Joining one history stops the
+> ⚠️ **Backup is now safe to share; *writing* is not.** Joining one history stops the
 > two installs building conflicting versions of your wiki. It does **not**
 > coordinate them while they run — two servers writing one folder at the same
 > moment is not a case either of them guards against. **Run one at a time.**
@@ -347,12 +347,12 @@ unrequested decision that caused the data loss in the first place.
 
 ## Setting up on a second computer
 
-Once sync is working on your first computer, adding a second one takes about 2 minutes.
+Once back up is working on your first computer, adding a second one takes about 2 minutes.
 
 1. Install the The Curator app on the second computer (follow the [User Guide](user-guide.md) steps 1–6)
-2. Open `http://localhost:3333` and go to **Sync**
+2. Open `http://localhost:3333` and go to **Backup**
 3. Fill in the setup card — same repo URL, same PAT (or create a new one if you lost the original)
-4. At Step 5, choose **Pull an existing wiki** to download the knowledge from GitHub — or **Merge — keep both** if this computer's domains folder already has anything in it
+4. At Step 5, choose **Pull an existing wiki** to download the knowledge from GitHub — or **Merge — keep both** if this computer's knowledge folder already has anything in it
 
 Once it connects, all your wiki pages and conversations will appear on the new computer.
 
@@ -363,36 +363,36 @@ exists") and Pull said it "would overwrite 0 files", so only **Overwrite my loca
 If an older version left such a half-finished connect behind, the next Merge or Pull keeps that
 commit on a branch of its own (`curator-before-connect-…`, never pushed) and goes ahead.
 
-## Changing the knowledge folder while Sync is connected
+## Changing the knowledge folder while Backup is connected
 
-**You can't, and that is on purpose (v4.1.2).** Sync backs up exactly one folder. Before v4.1.2,
-choosing another folder in Settings while connected made the next Sync treat the new folder as your
+**You can't, and that is on purpose (v4.1.2).** Backup backs up exactly one folder. Before v4.1.2,
+choosing another folder in Settings while connected made the next Backup treat the new folder as your
 whole wiki: it removed every domain the old folder held from GitHub, and every other computer would
 have removed them on its next pull. Now:
 
 | You do | What happens |
 |---|---|
-| Settings › Knowledge folder › **Choose folder**, a pasted path, or Domains › **Use existing folder** | Refused before anything changes: *"Disconnect Sync before you change the folder"* |
-| The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Back up now**, **Push only** and **Pull only** stop before sending or receiving anything: *"Your knowledge folder is not the one Sync backs up on this computer…"*, naming the folder Sync backs up |
-| Then you choose that folder again in Settings (or paste its path) | Accepted while Sync is connected: it is the way back. Any other folder is still refused |
+| Settings › Knowledge folder › **Choose folder**, a pasted path, or Domains › **Use existing folder** | Refused before anything changes: *"Disconnect Backup before you change the folder"* |
+| The folder changes another way (an edited settings file, **Start fresh** on a damaged settings file, `--domains-path`, an older version) | **Back up now**, **Push only** and **Pull only** stop before sending or receiving anything: *"Your knowledge folder is not the one Backup backs up on this computer…"*, naming the folder Backup backs up |
+| Then you choose that folder again in Settings (or paste its path) | Accepted while Backup is connected: it is the way back. Any other folder is still refused |
 
-To move to another folder: open **Sync › ··· › Disconnect…**, change the folder, then connect Sync again.
-Connecting shows what it would change before it changes anything. To keep syncing the folder you had,
-set it back in Settings: the message names it. The folder Sync backs up is recorded on this computer
-only, inside its sync history, exactly as written (a name ending in a space included); it is never
-pushed. An install connected before v4.1.2 records it on its first sync; until then, if the folder
-holds none of the domains Sync backs up, the message names only Disconnect, because there is no
+To move to another folder: open **Backup › ··· › Disconnect…**, change the folder, then connect Backup again.
+Connecting shows what it would change before it changes anything. To keep backing up the folder you had,
+set it back in Settings: the message names it. The folder Backup backs up is recorded on this computer
+only, inside its back up history, exactly as written (a name ending in a space included); it is never
+pushed. An install connected before v4.1.2 records it on its first back up; until then, if the folder
+holds none of the domains Backup backs up, the message names only Disconnect, because there is no
 recorded folder to go back to.
 
 ---
 
 ## Daily workflow
 
-Once sync is set up, the habit is simple — one button, both directions:
+Once back up is set up, the habit is simple — one button, both directions:
 
 **Click **Back up now** at the start and end of every work session.**
 
-That's it. It pulls remote changes from GitHub first, then pushes your local changes — so both machines reconcile in one click.
+That's it. It pulls remote changes from GitHub first, then pushes your local changes — so both computers reconcile in one click.
 
 ### The Backup page
 
@@ -400,9 +400,9 @@ The rail calls it **Backup**; the page is **Backup and your computers**. It answ
 
 **The headline** says it in one sentence. When nothing is waiting here: *Your wiki is backed up. 97 original files (412 MB) are only on this computer.* It never says *Everything is backed up* while original files are only on this computer — it says that only when there are none. When changes are waiting: *14 changes on this computer are not backed up.* Under it: **This computer: Mac mini · Rename** (see *Your computers' names* below) and how many computers back up to the repository.
 
-**The picture** shows **This computer ⇄ GitHub ⇄ each of your other computers**. Between this computer and GitHub: *↑ N to send* and *↓ N to bring in* (the incoming count is as of the app's last check of GitHub; if GitHub could not be checked it says *not checked*, never 0). Each computer says when it last backed up (*Backed up 12 min ago*). Another computer's changes that are not backed up yet can't be seen from here, so its node says *its own changes: not known here* and its mark is a neutral dot, never a green tick. What comes **here** from it is said once, on this computer's link (*↓ 2 to bring in*). The link from GitHub to another computer says what was sent since **its** last backup: after you back up, *16 sent since MacBook Pro's last backup* (counted from that computer's last backup, one per changed file). It never says those changes are still waiting for it: a backup that only brings changes in sends nothing, so it leaves no mark, and that computer may already have them. *nothing waiting* only when GitHub holds nothing newer than its last backup; *not checked* when GitHub could not be checked; *not known here* when that can't be counted. When another computer has saved a note that is on GitHub but not here yet, its node says *1 newer handoff waiting on GitHub · Back up now brings it in* — the same words on Home and in Agents' brain. If the app cannot read what needs you, this computer's node says *Last backup … · can't check now* and the headline *Can't check the backup now.* — the same as Home, and the rail's Backup tooltip says *can't check now* — never a green *Backed up*.
+**The picture** shows **This computer ⇄ GitHub ⇄ each of your other computers**. Between this computer and GitHub: *↑ N to send* and *↓ N to bring in* (the incoming count is as of the app's last check of GitHub; if GitHub could not be checked it says *not checked*, never 0). Each computer says when it last backed up (*Backed up 12 min ago*). Another computer's changes that are not backed up yet can't be seen from here, so its page says *its own changes: not known here* and its mark is a neutral dot, never a green tick. What comes **here** from it is said once, on this computer's link (*↓ 2 to bring in*). The link from GitHub to another computer says what was sent since **its** last backup: after you back up, *16 sent since MacBook Pro's last backup* (counted from that computer's last backup, one per changed file). It never says those changes are still waiting for it: a backup that only brings changes in sends nothing, so it leaves no mark, and that computer may already have them. *nothing waiting* only when GitHub holds nothing newer than its last backup; *not checked* when GitHub could not be checked; *not known here* when that can't be counted. When another computer has saved a note that is on GitHub but not here yet, its page says *1 newer handoff waiting on GitHub · Back up now brings it in* — the same words on Home and in Agents' brain. If the app cannot read what needs you, this computer's page says *Last backup … · can't check now* and the headline *Can't check the backup now.* — the same as Home, and the rail's Backup tooltip says *can't check now* — never a green *Backed up*.
 
-**Which computer backed up.** Every backup is a git commit, and since v4.12.0 each one carries a short last line naming the install that made it. After a check of GitHub, your other computers read that line, so each node can say when that computer last backed up. A computer whose backups were made before v4.12.0 says *Last backup not known here* until it backs up again — never *never*.
+**Which computer backed up.** Every backup is a git commit, and since v4.12.0 each one carries a short last line naming the install that made it. After a check of GitHub, your other computers read that line, so each page can say when that computer last backed up. A computer whose backups were made before v4.12.0 says *Last backup not known here* until it backs up again — never *never*.
 
 **Needs you** (◆, amber) appears only when something is really unsafe, each with ONE fix:
 
@@ -416,7 +416,7 @@ The rail calls it **Backup**; the page is **Backup and your computers**. It answ
 
 **How old a change is.** The oldest change counts from the later of each file's *modified* and *changed* times (the file's ctime). That way a file copied in with an old date (a 2019 PDF, a restored folder) is not mistaken for a change made days ago. The trade-off: anything that touches only a file's metadata — its permissions, a move, a restore — makes it read as freshly changed, so a need can come a little later than the content's real age. If the page cannot read the needs at all, it says *can't check now*, never that nothing needs you.
 
-These are **not** needs, only states: changes waiting to come in from another computer, another computer that has not backed up for a while (its own node shows it, ○), and original files (by design). **The rail's Backup icon (v4.12.1, the owner's F1; replaces v4.12.0's "no badge, however many changes are waiting"):** **◆ N** in amber for these needs and their count; a **grey N** — the neutral waiting mark, never amber — while changes wait and nothing is wrong; **nothing** when nothing waits. Hover or focus the icon for the sentence (*14 changes not backed up yet*). Home shows the same count in a chip beside its header line (*● 14 changes not backed up · Back up now*). **One count:** the rail, Home and this page all read one status reading (`GET /api/sync/status`, through `shared/sync-status.js`; a 60-second poll, and again after every write and every Back up now), so their figures always agree. Each figure says its unit: with a need the rail's ◆ counts the **needs** (*◆ 1*) and its tooltip and Home's chip the **changes** (*15 changes not backed up*). After a successful pull the app also forgets the last remote check's list of incoming files, so nothing keeps asking for Back up now for notes that are already here (v4.12.1 fix round).
+These are **not** needs, only states: changes waiting to come in from another computer, another computer that has not backed up for a while (its own page shows it, ○), and original files (by design). **The rail's Backup icon (v4.12.1, the owner's F1; replaces v4.12.0's "no badge, however many changes are waiting"):** **◆ N** in amber for these needs and their count; a **grey N** — the neutral waiting mark, never amber — while changes wait and nothing is wrong; **nothing** when nothing waits. Hover or focus the icon for the sentence (*14 changes not backed up yet*). Home shows the same count in a chip beside its header line (*● 14 changes not backed up · Back up now*). **One count:** the rail, Home and this page all read one status reading (`GET /api/sync/status`, through `shared/sync-status.js`; a 60-second poll, and again after every write and every Back up now), so their figures always agree. Each figure says its unit: with a need the rail's ◆ counts the **needs** (*◆ 1*) and its tooltip and Home's chip the **changes** (*15 changes not backed up*). After a successful pull the app also forgets the last remote check's list of incoming files, so nothing keeps asking for Back up now for notes that are already here (v4.12.1 fix round).
 
 **Back up now** is the page's one button. It is the primary (filled) button only when there is something to send or a need; otherwise it is drawn quietly. While it runs it says **Backing up…**. When a need's row holds Back up now, the header holds none.
 
@@ -428,11 +428,11 @@ These are **not** needs, only states: changes waiting to come in from another co
 
 **With Pro on** the same page adds tabs, each only when it holds something: **Now** (the picture, the needs and the rows), **Changes ↑14 ↓3** (only when something moves: **Push only**, **Pull only**, a **By domain** table and a **Files** table with a filter; the list shows the first 50, **Show all** for the rest, and stops at 200 files; the counts are always complete) and **Connection** (the drawer's facts on the page).
 
-**Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace token panel after a token error, *Two sync histories over one folder*, *Waiting on another write* and the result of a run appear in both modes, above the content, whichever tab is selected.
+**Nothing that asks you something or tells you what happened is ever Pro-only.** The deletion question, every error with its technical detail, the Replace token panel after a token error, *Two back up histories over one folder*, *Waiting on another write* and the result of a run appear in both modes, above the content, whichever tab is selected.
 
-**One counting rule.** A file Sync never sends — a credential-shaped name, or an Obsidian plugin's settings file that holds a key — is in no count; the picture says how many there are (*N files look like keys or passwords, so Sync never sends them*).
+**One counting rule.** A file Backup never sends — a credential-shaped name, or an Obsidian plugin's settings file that holds a key — is in no count; the picture says how many there are (*N files look like keys or passwords, so Backup never sends them*).
 
-**Checking.** Coming back to Backup shows what the page read last time at once and reads again; if that takes more than a moment the sentence and the picture's counts say *checking…* and the rail badge is dimmed until the new reading lands. If the status cannot be read at all, the page says *The sync status could not be read.* with **Try again** — never *Not connected* and never the connect form.
+**Checking.** Coming back to Backup shows what the page read last time at once and reads again; if that takes more than a moment the sentence and the picture's counts say *checking…* and the rail badge is dimmed until the new reading lands. If the status cannot be read at all, the page says *The Backup status could not be read.* with **Try again** — never *Not connected* and never the connect form.
 
 ### Original files (what stays on this computer)
 
@@ -440,9 +440,9 @@ The files you add (PDFs, notes, text) are kept in each domain's `raw/` folder. *
 
 - **By domain** — the number of files and their size per domain, each with **Show in Finder** (macOS) or **Show in Explorer** (Windows), which opens that domain's `raw/` folder. It only opens the folder; it moves or copies nothing.
 - **Copy the list** — puts every original file's path on the clipboard, one per line (the first 2,000).
-- **Ways to keep a copy** — copy the files to a cloud folder or an external disk. On a Mac the drawer adds one honest line about Time Machine: *Time Machine: no backup disk is set up on this Mac*, *Time Machine includes this folder*, or *Time Machine leaves this folder out*. When the app can't tell (Windows, Linux, or macOS not answering in time), it says nothing about Time Machine.
+- **Ways to keep a copy** — copy the files to a cloud folder or an external disk. On a Mac the drawer adds one honest line about Time Computer: *Time Computer: no backup disk is set up on this Mac*, *Time Computer includes this folder*, or *Time Computer leaves this folder out*. When the app can't tell (Windows, Linux, or macOS not answering in time), it says nothing about Time Computer.
 
-**Garbled file names.** Before v4.11.2, an upload could store a name with accents or curly quotes wrongly (*Block Labsâ€™ OCC.pdf* instead of *Block Labs’ OCC.pdf*). When the app finds such names, a quiet row under the domain's Health list (*N original file names are garbled · Fix… · free*) offers **Fix N garbled file names…** (since v4.12.0 it is no longer in this drawer). It shows a preview first: each new name and what it was, and any file it will leave as it is (for example, when a file with the right name is already there). Only **Fix N garbled file names** in that preview renames them; it also updates each summary's source line and the list of originals. It is free, it never runs by itself, and you can undo it for 30 days in the domain's **Wiki health › Recent changes** — until a later change in that domain touches the same files (a new upload counts), when the undo is refused rather than overwrite it. Each domain is fixed all or nothing: if one domain cannot be fixed, its names are put back and the outcome names it beside what was fixed. If putting them back fails too, the outcome never says nothing was renamed: it says some names there may be half-renamed, and to check again before fixing them. A name that starts or ends with a space is left for you to rename by hand. It fixes the names on this computer; your other computers fix their own.
+**Garbled file names.** Before v4.11.2, an upload could store a name with accents or curly quotes wrongly (*Block Labsâ€™ OCC.pdf* instead of *Block Labs’ OCC.pdf*). When the app finds such names, a quiet row under the domain's Health list (*N original file names are garbled · Fix… · free*) offers **Fix N garbled file names…** (since v4.12.0 it is no longer in this drawer). It shows a preview first: each new name and what it was, and any file it will leave as it is (for example, when a file with the right name is already there). Only **Fix N garbled file names** in that preview renames them; it also updates each summary's source line and the list of originals. It is free, it never runs by itself, and you can undo it for 30 days in the domain's **Health › Recent changes** — until a later change in that domain touches the same files (a new upload counts), when the undo is refused rather than overwrite it. Each domain is fixed all or nothing: if one domain cannot be fixed, its names are put back and the outcome names it beside what was fixed. If putting them back fails too, the outcome never says nothing was renamed: it says some names there may be half-renamed, and to check again before fixing them. A name that starts or ends with a space is left for you to rename by hand. It fixes the names on this computer; your other computers fix their own.
 
 ### Your computers' names
 
@@ -450,9 +450,9 @@ The files you add (PDFs, notes, text) are kept in each domain's `raw/` folder. *
 
 ### Back up now (pull + push, the everyday button)
 
-The **Back up now** button is what you use 95% of the time. It pulls anything new from GitHub, then pushes anything new from this machine. You don't have to remember which computer is "ahead" — the button handles both directions.
+The **Back up now** button is what you use 95% of the time. It pulls anything new from GitHub, then pushes anything new from this computer. You don't have to remember which computer is "ahead" — the button handles both directions.
 
-A sync keeps running until it finishes when you leave the Sync page (since v3.89.2): the Sync icon in the rail spins while it runs, and the Sync page shows the result when you come back. Only one sync runs at a time — a second click while one runs starts nothing.
+A back up keeps running until it finishes when you leave the Backup page (since v3.89.2): the Backup icon in the rail spins while it runs, and the Backup page shows the result when you come back. Only one back up runs at a time — a second click while one runs starts nothing.
 
 ### Back up automatically (opt-in, v4.13.0)
 
@@ -461,10 +461,10 @@ A sync keeps running until it finishes when you leave the Sync page (since v3.89
 What it does, and every limit of it:
 
 - **It only sends.** Every 15 minutes while the app is open it runs the *send* half of Back up now (the same push as **Push only**). It never brings another computer's changes in, so it never merges anything and never changes a file on this computer. To bring changes in, press **Back up now**.
-- **The same guards as Back up now.** It never starts while a backup is already running, while an ingest, compile, Health fix or other write is in progress, while the app is updating, or while an AI comparison runs; that turn is simply skipped. Only one backup ever runs at a time.
-- **It never answers a question for you.** If the send would delete files from GitHub (see [When Sync asks before deleting](#when-sync-asks-before-deleting)), if GitHub holds changes this computer does not have, or if GitHub refuses the token, it stops and waits: the Backup page and its drawer say *Automatic backup paused · Back up now to decide*. It starts again after you press **Back up now** yourself (or turn the switch off and on). A paused automatic backup is a quiet state, not a "needs you" mark of its own; the usual rules still apply — for example, changes not backed up for 3 days.
+- **The same guards as Back up now.** It never starts while a backup is already running, while an add, compile, Health fix or other write is in progress, while the app is updating, or while an AI comparison runs; that turn is simply skipped. Only one backup ever runs at a time.
+- **It never answers a question for you.** If the send would delete files from GitHub (see [When Backup asks before deleting](#when-backup-asks-before-deleting)), if GitHub holds changes this computer does not have, or if GitHub refuses the token, it stops and waits: the Backup page and its drawer say *Automatic backup paused · Back up now to decide*. It starts again after you press **Back up now** yourself (or turn the switch off and on). A paused automatic backup is a quiet state, not a "needs you" mark of its own; the usual rules still apply — for example, changes not backed up for 3 days.
 - Its own runs are not "your last run": the Backup page's outcome and its deletion question come only from what you pressed.
-- **A backup that stopped part-way pauses it too.** If a merge in the backup's own folder stopped before it finished (the *A backup stopped part-way* need), the automatic backup sends nothing and commits nothing — finishing that merge is your decision, through **Back up now**. The same holds for any other git operation left unfinished in that folder by hand — a cherry-pick, a revert, a rebase, a bisect, or a HEAD that is not on `main` (a detached HEAD, or a branch made by hand while `main` exists): the automatic backup pauses — the Backup page says why, in the same sentence Back up now would use — and **Back up now** itself refuses with a plain sentence (*Nothing was backed up: … Finish it or abort it in a terminal* — or, for a branch, *Check out main in a terminal* — *then press Back up now.*) rather than commit its conflict markers or commit onto a branch no backup ever sends. The same holds when a changed file still holds the clash marks a merge done by hand leaves (a block of lines starting `<<<<<<<`, `=======` and `>>>>>>>`): the sentence names up to three files — open them, keep the right text, remove the marker lines, then press Back up now. Only files changed since the last backup are checked, a lone `=======` line (a Markdown heading underline) never counts, and neither does a block inside a fenced code block (```` ``` ```` or `~~~`) of a Markdown page — a page that documents a conflict is sent as it is. If a merge stopped part-way left the marks, the sentence says so rather than "by hand". A merge's own text is always checked strictly — a file git could not merge, or (while a merge is stopped) a file whose content matches neither side — so a fence there does not hide new marks (a fenced example that either side already had stays the page's own text), and during a merge the sentence also names the way out (*git merge --abort* in a terminal); a page that simply arrived from the other side keeps the fence rule, so a stopped merge that only needs finishing is never stuck. Every changed file is read, however many changed. An install connected with a Pull before v3.96.1 may sit on a branch called `master` with no `main` (its backups could not be sent): the first **Back up now** renames the branch it is ON (the current one) to `main` once, says so in its outcome (*Your backup's branch was renamed to main so it can send again.*) — also when something else then stops that backup — and backs up as usual; the automatic backup never renames it, it waits for that press. If that folder has more than one branch and none is called `main`, or git refuses the rename (another program holds it), Back up now says so in its own sentence and renames nothing: which branch holds your backups is your call. A pause the folder itself caused ends by itself once you have fixed the cause in a terminal, and the Backup page shows the pause's reason in full (a very long one ends with …). The app never starts any of these itself. The pause ends the moment a **Back up now** finishes (the page stops saying *paused* at once, not at the next turn), it is remembered across a restart of the app, and a push that keeps failing (for example offline) adds at most one small "this computer's status" record while it waits. **Disconnect turns the switch off**: connecting again later, even to another repository, never resumes sending until you turn it on.
+- **A backup that stopped part-way pauses it too.** If a merge in the backup's own folder stopped before it finished (the *A backup stopped part-way* need), the automatic backup sends nothing and commits nothing — finishing that merge is your decision, through **Back up now**. The same holds for any other git operation left unfinished in that folder by hand — a cherry-pick, a revert, a rebase, a bisect, or a HEAD that is not on `main` (a detached HEAD, or a branch made by hand while `main` exists): the automatic backup pauses — the Backup page says why, in the same sentence Back up now would use — and **Back up now** itself refuses with a plain sentence (*Nothing was backed up: … Finish it or abort it in a terminal* — or, for a branch, *Check out main in a terminal* — *then press Back up now.*) rather than commit its conflict markers or commit onto a branch no backup ever sends. The same holds when a changed file still holds the clash marks a merge done by hand leaves (a block of lines starting `<<<<<<<`, `=======` and `>>>>>>>`): the sentence names up to three files — open them, keep the right text, remove the marker lines, then press Back up now. Only files changed since the last backup are checked, a lone `=======` line (a Markdown heading underline) never counts, and neither does a block inside a fenced code block (```` ``` ```` or `~~~`) of a Markdown page — a page that documents a conflict is sent as it is. If a merge stopped part-way left the marks, the sentence says so rather than "by hand". A merge's own text is always checked strictly — a file git could not merge, or (while a merge is stopped) a file whose content matches neither side — so a fence there does not hide new marks (a fenced example that either side already had stays the page's own text), and during a merge the sentence also names the way out (*git merge --abort* in a terminal); a page that simply arrived from the other side keeps the fence rule, so a stopped merge that only needs finishing is never stuck. Every changed file is read, however many changed. An install connected with a Pull before v3.96.1 may sit on a branch called `master` with no `main` (its backups could not be sent): the first **Back up now** renames the branch it is ON (the current one) to `main` once, says so in its outcome (*Your backup's branch was renamed to main so it can send again.*) — also when something else then stops that backup — and backs up as usual; the automatic backup never renames it, it waits for that press. If that folder has more than one branch and none is called `main`, or git refuses the rename (another program holds it), Back up now says so in its own sentence and renames nothing: which branch holds your backups is your call. A pause the folder itself caused ends by itself once you have fixed the cause in a terminal, and the Backup page shows the pause's reason in full (a very long one ends with …). The app never starts any of these itself. The pause ends the moment a **Back up now** finishes (the page stops saying *paused* at once, not at the next turn), it is remembered across a restart of the app, and a push that keeps failing (for example offline) adds at most one small "this computer's status" record while it waits. **Disconnect turns the switch off**: connecting again later, even to another repository, never can continue sending until you turn it on.
 
 Your other computers learn that this computer backs up automatically from its small computer file (below), at its next backup.
 
@@ -481,79 +481,79 @@ These three are written only when the backup sends something else, so they never
 
 **Push only** and **Pull only** are on the **Changes** tab with Pro on. **Back up now** does both, and the deletion question still asks before either deletes anything. Use them only when you're certain about direction:
 
-- **Push only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other machine has new changes. If GitHub has changes this computer does not have, GitHub refuses the push and the page says so in full; press **Pull only** or **Back up now** first.
+- **Push only** — uploads your local changes to GitHub without pulling first. Use when you're sure no other computer has new changes. If GitHub has changes this computer does not have, GitHub refuses the push and the page says so in full; press **Pull only** or **Back up now** first.
 - **Pull only** — downloads remote changes to this computer without pushing yours. Use when you're sure this computer has nothing new to share.
 
 For everyday use, prefer **Back up now**.
 
-> **Where these buttons sit has changed three times.** In v2.5.x the Sync tab had three coequal buttons labelled *Sync Up*, *Sync Down* and *Sync*. v2.6.0 renamed them to **Back up now** / **Push only** / **Pull only** and tucked the two one-way buttons into a collapsible **Advanced** section. From the v3.9.0 cutover all three were inline, with **Back up now** as the primary. Since the Sync page was rebuilt on the shared kit, **Back up now** is the page's one button in both modes and the two one-way buttons are on Pro's **Changes** tab. The underlying behaviour has never changed.
+> **Where these buttons sit has changed three times.** In v2.5.x the Backup tab had three coequal buttons labelled *Backup Up*, *Backup Down* and *Backup*. v2.6.0 renamed them to **Back up now** / **Push only** / **Pull only** and tucked the two one-way buttons into a collapsible **Advanced** section. From the v3.9.0 cutover all three were inline, with **Back up now** as the primary. Since the Backup page was rebuilt on the shared kit, **Back up now** is the page's one button in both modes and the two one-way buttons are on Pro's **Changes** tab. The underlying behaviour has never changed.
 
-> **There is no revert or discard control.** Every sync is a real git commit, so your history exists on disk — but listing or reverting individual commits from the app is not built, and the Sync page says so under every tab. To undo local changes before pushing, use git directly; [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix) has the exact commands, and they apply to any local change, not just Health fixes.
+> **There is no revert or discard control.** Every back up is a real git commit, so your history exists on disk — but listing or reverting individual commits from the app is not built, and the Backup page says so under every tab. To undo local changes before pushing, use git directly; [ai-health.md § How to actually undo a Health fix](ai-health.md#how-to-actually-undo-a-health-fix) has the exact commands, and they apply to any local change, not just Health fixes.
 
-![The Sync view on the demo workspace. Down the left, the icon rail — Chat, Domains and Context, with the theme toggle, Sync (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Sync. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Back up now (filled), Push only and Pull only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a sync.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
+![The Backup view on the demo workspace. Down the left, the icon rail — Ask, Domains and Context, with the theme toggle, Backup (a badge reading 15) and Settings at the foot. The sidebar lists DOMAINS BACKED UP: early-computing and night-sky. The main column reads WHERE IT ALL LIVES over the title Backup. A recessed monitor reads CONNECTED, REPO github.com/example/my-brain and LAST SYNCED today at a time. Under it the buttons Back up now (filled), Push only and Pull only, an amber chip '15 local changes not pushed' — the same 15 as the rail badge — and the line 'The Curator has no revert control. A git client pointed at your knowledge folder can undo a backup.' Below, a row reads 'Shared Brain pushes are managed in Shared Brain. This tab only reports them.' with 'Not connected to any Shared Brain' and Open, and at the foot a 'Disconnect this repository' link.](images/curator-sync.png)
 
-*This picture predates the rebuilt Sync page: it still shows the old sidebar of domain names and the status card. A new screenshot comes with the next set taken from the synthetic demo workspace.*
+*This picture predates the rebuilt Backup page: it still shows the old sidebar of domain names and the status card. A new screenshot comes with the next set taken from the synthetic demo workspace.*
 
 ---
 
-## When Sync asks before deleting
+## When Backup asks before deleting
 
-*(Since v4.2.1.)* Sync backs up the whole knowledge folder, so a page that is missing from the folder is a page deleted from your GitHub backup at the next push, and a pull deletes the pages another computer removed. That is right when you deleted pages on purpose. It is a disaster when a drive was not mounted, a cloud folder had not finished downloading, or a shortcut now points somewhere else. So before a push or a pull, Sync counts what it would delete, and when the number is large it stops and asks. **Nothing is changed while it asks.**
+*(Since v4.2.1.)* Backup backs up the whole knowledge folder, so a page that is missing from the folder is a page deleted from your GitHub backup at the next push, and a pull deletes the pages another computer removed. That is right when you deleted pages on purpose. It is a disaster when a drive was not mounted, a cloud folder had not finished downloading, or a shortcut now points somewhere else. So before a push or a pull, Backup counts what it would delete, and when the number is large it stops and asks. **Nothing is changed while it asks.**
 
-| What the sync would delete | Does Sync ask? |
+| What the Backup would delete | Does Backup ask? |
 |---|---|
 | One or two pages | No. Ordinary editing never sees the question. |
-| 3, 4 or 5 files, under 10% of everything Sync tracks | No. |
-| 3 to 5 files that are over 10% of everything Sync tracks (a small wiki losing a big share of itself) | Yes. |
+| 3, 4 or 5 files, under 10% of everything Backup tracks | No. |
+| 3 to 5 files that are over 10% of everything Backup tracks (a small wiki losing a big share of itself) | Yes. |
 | More than 5 files | Yes. |
 | A whole domain: every file it has goes and none stays on the other side | Yes, even if it is a handful of files. |
 | Housekeeping files such as `.DS_Store` or `.write-lock` | Never counted. |
 
 It checks both directions: **push** (what your GitHub backup would lose) and **pull** (what this computer would lose because the backup no longer has it).
 
-The question reads, for example: "This sync would delete 41 pages from your GitHub backup (articles 38 · research 3)." with three buttons:
+The question reads, for example: "This back up would delete 41 pages from your GitHub backup (articles 38 · research 3)." with three buttons:
 
-- **Cancel** changes nothing. Your pages and your GitHub backup stay exactly as they are. When the question was about pages on **this computer** (another computer removed them from GitHub, and you want them kept), every later sync asks again until GitHub has them back. To put them back: choose **Disconnect…** in the **···** menu, then connect to the same repository again and choose **Merge — keep both**, then press **Back up now**, which sends them up without asking. The Sync page says so after Cancel.
+- **Cancel** changes nothing. Your pages and your GitHub backup stay exactly as they are. When the question was about pages on **this computer** (another computer removed them from GitHub, and you want them kept), every later back up asks again until GitHub has them back. To put them back: choose **Disconnect…** in the **···** menu, then connect to the same repository again and choose **Merge — keep both**, then press **Back up now**, which sends them up without asking. The Backup page says so after Cancel.
 - **Show the pages** lists the files that would be deleted, so you can tell a clean-up you meant from a loss.
-- **Delete them** carries out the sync, deleting exactly that list. If the list has changed since you looked (another page went, or a page's content changed), Sync asks again instead of acting on the old answer.
+- **Delete them** carries out the Backup, deleting exactly that list. If the list has changed since you looked (another page went, or a page's content changed), Backup asks again instead of acting on the old answer.
 
 **Examples.** You delete 40 old pages on purpose and press Back up now: it asks once, you look at the list and press Delete them. You move the knowledge folder to a drive that is not plugged in and press Back up now: the folder is empty, so it would delete everything from GitHub; you press Cancel, plug the drive in and nothing was lost. Another computer reorganised a domain and removed 12 pages: your pull asks before deleting them here.
 
-**What passes without a question.** The count is per sync. Five deletions at a time, sync after sync, never ask, and a small domain emptied while another file stays in its folder is counted as files, not as a whole domain. Moving pages counts as deleting them: moving 4 pages from `concepts/` to `entities/` in a small wiki, or renaming a domain, asks once ("would delete 13 files"), and the same pages arrive under their new names when you press Delete them. A change of letter case only (`Page.md` to `page.md`) is not seen by git on a Mac at all, so GitHub keeps the old spelling.
+**What passes without a question.** The count is per back up. Five deletions at a time, back up after back up, never ask, and a small domain emptied while another file stays in its folder is counted as files, not as a whole domain. Moving pages counts as deleting them: moving 4 pages from `concepts/` to `entities/` in a small wiki, or renaming a domain, asks once ("would delete 13 files"), and the same pages arrive under their new names when you press Delete them. A change of letter case only (`Page.md` to `page.md`) is not seen by git on a Mac at all, so GitHub keeps the old spelling.
 
-A sync you start away from the Sync page (for example the Sync button on the Projects page, or something that calls Sync automatically) is stopped with the same sentence and changes nothing; open the **Sync** page and the same question is waiting there with the three buttons.
+A back up you start away from the Backup page (for example the Backup button on the Projects page, or something that calls Backup automatically) is stopped with the same sentence and changes nothing; open the **Backup** page and the same question is waiting there with the three buttons.
 
-Sync also records where the knowledge folder really is on disk, links followed, and refuses to run when that is a different place from the one it was connected with. A shortcut that has been re-pointed at another folder is refused rather than backed up as if it were your wiki. If the folder Sync recorded is no longer there at all (it was moved or removed, or a link now stands in its place, as when a cloud provider moves its folder), Sync says so and stops; when the drive or cloud folder is only unavailable, make it available and sync again, and when you moved it yourself, Disconnect and connect again. The folder is recorded only after a sync has gone through, so a sync that was stopped records nothing. A connection made before v4.1.2 that has never synced since has no record yet; while it is connected the knowledge folder can be set back to any folder that still holds every file Sync backs up.
+Backup also records where the knowledge folder really is on disk, links followed, and refuses to run when that is a different place from the one it was connected with. A shortcut that has been re-pointed at another folder is refused rather than backed up as if it were your wiki. If the folder Backup recorded is no longer there at all (it was moved or removed, or a link now stands in its place, as when a cloud provider moves its folder), Backup says so and stops; when the drive or cloud folder is only unavailable, make it available and back up again, and when you moved it yourself, Disconnect and connect again. The folder is recorded only after a backup has gone through, so a backup that was stopped records nothing. A connection made before v4.1.2 that has never backed up since has no record yet; while it is connected the knowledge folder can be set back to any folder that still holds every file Backup backs up.
 
-Both checks read what GitHub has at that moment, fetched for the purpose, not git's remembered copy of it, so a git folder set up by hand (one whose `origin` does not keep a remembered copy of `main`) is checked the same way. A pull merges exactly the version it counted, not a newer one that arrived in between, and the push half of the same Sync checks that same version.
+Both checks read what GitHub has at that moment, fetched for the purpose, not git's remembered copy of it, so a git folder set up by hand (one whose `origin` does not keep a remembered copy of `main`) is checked the same way. A pull merges exactly the version it counted, not a newer one that arrived in between, and the push half of the same Backup checks that same version.
 
 ---
 
 ## Replacing the token
 
-Since v3.99.2 you can give Sync a new GitHub token **without disconnecting**. Your sync history, your repository and your wiki files all stay as they are; only the token changes.
+Since v3.99.2 you can give Backup a new GitHub token **without disconnecting**. Your back up history, your repository and your wiki files all stay as they are; only the token changes.
 
 **When to use it**
 
 | Situation | What you see |
 |---|---|
-| The token expired, or you deleted or revoked it on GitHub | Sync stops with *"GitHub rejected the token saved for Sync…"*, and the **Replace the GitHub token** panel opens right under the message. If the run finished while you were on another page, the notice says *"…then open Sync and use Replace token."*, and when the background check finds it, the Sync icon's tooltip says the same |
-| The token is valid but cannot write to the repository | Sync stops with *"GitHub rejected the token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, and the panel opens under it |
-| You want to renew a token before it expires, or switch between a classic and a fine-grained token | Nothing is wrong yet: choose **Replace token…** in the Sync page's **···** menu (with Pro on, also on the **Connection** tab) |
+| The token expired, or you deleted or revoked it on GitHub | Backup stops with *"GitHub rejected the token saved for Backup…"*, and the **Replace the GitHub token** panel opens right under the message. If the run finished while you were on another page, the notice says *"…then open Backup and use Replace token."*, and when the background check finds it, the Backup icon's tooltip says the same |
+| The token is valid but cannot write to the repository | Backup stops with *"GitHub rejected the token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, and the panel opens under it |
+| You want to renew a token before it expires, or switch between a classic and a fine-grained token | Nothing is wrong yet: choose **Replace token…** in the Backup page's **···** menu (with Pro on, also on the **Connection** tab) |
 
 **How**
 
 1. Create the new token on GitHub exactly as in [Step 4](#step-4--create-and-enter-a-personal-access-token): **Contents: Read and write** on this repository (fine-grained), or the **`repo`** scope (classic).
-2. On the **Sync** page, paste it into **New personal access token** (the panel is already open if Sync just refused the old token; otherwise choose **Replace token…** in the **···** menu).
+2. On the **Backup** page, paste it into **New personal access token** (the panel is already open if Backup just refused the old token; otherwise choose **Replace token…** in the **···** menu).
 3. Press **Check and save**. While it checks, the button reads *Checking with GitHub…*.
 
 **What Check and save does**
 
-- **It checks the new token with GitHub first.** For a repository on github.com, The Curator asks GitHub what the new token may do on the repository Sync already uses, and goes on only if the token can **read and write** it. (Asking git alone would not be enough: GitHub lets anyone read a public repository, so even a mistyped token would pass.) If the repository was renamed or moved to another owner, GitHub points the check to the repository's new address on its own API, and The Curator follows that; it never sends the token to any other address. For a repository on another host, it asks git to list the repository with the new token, which proves the token can read it; a token that cannot write is then caught by the next push. If the check fails for any reason, nothing is changed and Sync keeps the token it had.
-- **It saves the token in both places Sync keeps it**, together: the sync history's own settings (what Push and Pull use) and `.sync-config.json`. If the second write fails, the first is put back, and the message says nothing was changed. In the rare case that putting it back fails too, the message says so instead (*"…could save it in only one of the two places…"*): use Replace token again with the same new token.
-- **It keeps your sync history.** Nothing is deleted, nothing is pulled or pushed. The next **Back up now** simply uses the new token.
-- It answers *"Token replaced. Sync uses the new token from now on."* The new token is never shown again, never logged, and never sent back to the page.
-- It does not run while a sync or another change to your wiki is running. Wait for that to finish, then press it again.
+- **It checks the new token with GitHub first.** For a repository on github.com, The Curator asks GitHub what the new token may do on the repository Backup already uses, and goes on only if the token can **read and write** it. (Asking git alone would not be enough: GitHub lets anyone read a public repository, so even a mistyped token would pass.) If the repository was renamed or moved to another owner, GitHub points the check to the repository's new address on its own API, and The Curator follows that; it never sends the token to any other address. For a repository on another host, it asks git to list the repository with the new token, which proves the token can read it; a token that cannot write is then caught by the next push. If the check fails for any reason, nothing is changed and Backup keeps the token it had.
+- **It saves the token in both places Backup keeps it**, together: the Backup history's own settings (what Push and Pull use) and `.sync-config.json`. If the second write fails, the first is put back, and the message says nothing was changed. In the rare case that putting it back fails too, the message says so instead (*"…could save it in only one of the two places…"*): use Replace token again with the same new token.
+- **It keeps your back up history.** Nothing is deleted, nothing is pulled or pushed. The next **Back up now** simply uses the new token.
+- It answers *"Token replaced. Backup uses the new token from now on."* The new token is never shown again, never logged, and never sent back to the page.
+- It does not run while a backup or another change to your wiki is running. Wait for that to finish, then press it again.
 
 **When it refuses**
 
@@ -564,37 +564,37 @@ Every refusal says what to do, and all but one (*"…could save it in only one o
 | *"Paste the new token from GitHub first."* | The field was empty |
 | *"That doesn't look like a GitHub token."* | What was pasted is not shaped like a token (for example only part of it was copied) |
 | *"GitHub didn't accept the new token."* | GitHub refused it: wrong, incomplete or already expired |
-| *"GitHub accepted the token, but it cannot open the repository Sync uses…"* | The token is valid but has no access to this repository. Give it the repository with Contents: Read and write, or tick `repo` |
-| *"GitHub accepted the token, but the organisation that owns the repository Sync uses… doesn't let it in yet"* | github.com only: the repository belongs to an organisation whose rules keep the token out. If the organisation uses single sign-on (SAML), open your token settings on GitHub, press **Configure SSO** next to the token and authorise it for that organisation. A fine-grained token may first need an organisation owner's approval |
+| *"GitHub accepted the token, but it cannot open the repository Backup uses…"* | The token is valid but has no access to this repository. Give it the repository with Contents: Read and write, or tick `repo` |
+| *"GitHub accepted the token, but the organisation that owns the repository Backup uses… doesn't let it in yet"* | github.com only: the repository belongs to an organisation whose rules keep the token out. If the organisation uses single sign-on (SAML), open your token settings on GitHub, press **Configure SSO** next to the token and authorise it for that organisation. A fine-grained token may first need an organisation owner's approval |
 | *"GitHub didn't answer the check of the new token itself…"* | github.com only: GitHub answered with a redirect to an address outside its own API (or one redirect after another), which The Curator does not follow, so the token was not sent there. Check that the repository still exists on GitHub; if it keeps happening, the Technical detail line is for support |
-| *"GitHub accepted this token, but it can only read this repository…"* | github.com only: the token can read the repository but not write to it, so Sync could not push with it. Create one with Contents: Read and write (or the `repo` scope) |
+| *"GitHub accepted this token, but it can only read this repository…"* | github.com only: the token can read the repository but not write to it, so Backup could not push with it. Create one with Contents: Read and write (or the `repo` scope) |
 | *"GitHub is limiting requests right now…"* | GitHub did not answer the check because of its request limit. Wait a few minutes and try again |
 | *"The Curator couldn't reach GitHub to check the new token…"* | No connection to GitHub (no network, the name could not be looked up, the connection was refused or timed out). Check the internet and try again |
 | *"The new token couldn't be checked…"* | The check failed for another reason. The Technical detail line under it is for support |
 | *"The new token works, but The Curator couldn't save it…"* | GitHub accepted it, but writing it to this computer failed. Try again |
-| *"The Curator couldn't read which repository Sync uses…"* | Sync's own settings file is unreadable. This is the one case where you need **Disconnect…** (in the **···** menu) and **Connect** again with the new token (your wiki files stay as they are) |
-| *"The new token works, but The Curator could save it in only one of the two places…"* | The settings file could not be written AND putting the sync history's address back failed, so the two places may disagree and Sync may fail until they match. Use Replace token again with the same new token; if that fails too, send the Technical detail line to support |
-| *"Sync is not connected on this computer…"* | There is no Sync connection yet. Connect one first |
+| *"The Curator couldn't read which repository Backup uses…"* | Backup's own settings file is unreadable. This is the one case where you need **Disconnect…** (in the **···** menu) and **Connect** again with the new token (your wiki files stay as they are) |
+| *"The new token works, but The Curator could save it in only one of the two places…"* | The settings file could not be written AND putting the Backup history's address back failed, so the two places may disagree and Backup may fail until they match. Use Replace token again with the same new token; if that fails too, send the Technical detail line to support |
+| *"Backup is not connected on this computer…"* | There is no Backup connection yet. Connect one first |
 
 > **For a repository on another host, a token that can only READ passes the check.** There the check asks git to *read* the repository, so a token that can only read it is accepted and saved. (On github.com it is refused with *"…it can only read this repository…"*, above.) The next push is then refused with *"GitHub rejected the token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, and the panel opens again: create a token with **Read and write** and replace it once more. Nothing is lost in between; your changes wait on this computer.
 
-> **Before v3.99.2** the only way to change Sync's token was to edit `.sync-config.json` by hand, or to **Disconnect** and connect again. Disconnecting deletes this computer's sync history folder (unless it joined another install's), so it is no longer the way to change a token.
+> **Before v3.99.2** the only way to change Backup's token was to edit `.sync-config.json` by hand, or to **Disconnect** and connect again. Disconnecting deletes this computer's back up history folder (unless it joined another install's), so it is no longer the way to change a token.
 
 ---
 
-## What if you forget to sync?
+## What if you forget to back up?
 
-If you forget to **Back up now** on one machine and then do new work on another machine, you'll have changes in two places. The app handles this gracefully:
+If you forget to **Back up now** on one computer and then do new work on another computer, you'll have changes in two places. The app handles this gracefully:
 
-- When you click **Back up now**, the app automatically commits any uncommitted local changes first (as an *"Auto-save before sync"* commit), then **merges** the GitHub version in, then pushes
-- In most cases this works cleanly — edits from both machines land in the same file, because they touched different parts of it
+- When you click **Back up now**, the app automatically commits any uncommitted local changes first (as an *"Auto-save before back up"* commit), then **merges** the GitHub version in, then pushes
+- In most cases this works cleanly — edits from both computers land in the same file, because they touched different parts of it
 
-⚠️ **What happens when both machines edited the same part of the same page.** The merge runs as `git pull --no-rebase -X theirs` ([`src/brain/sync.js`](../src/brain/sync.js), `pull()`). The `-X theirs` flag means git does **not** stop and ask you — for any section that genuinely conflicts, it silently keeps the **GitHub (remote)** version and drops the local one from the file on disk. Sync reports success; nothing in the UI tells you a local edit was overridden.
+⚠️ **What happens when both computers edited the same part of the same page.** The merge runs as `git pull --no-rebase -X theirs` ([`src/brain/sync.js`](../src/brain/sync.js), `pull()`). The `-X theirs` flag means git does **not** stop and ask you — for any section that genuinely conflicts, it silently keeps the **GitHub (remote)** version and drops the local one from the file on disk. Backup reports success; nothing in the UI tells you a local edit was overridden.
 
 Read precisely, because the scope matters:
 
-- **Record files keep both machines' records.** The ingest record (`wiki/.raw-manifest.jsonl`), Health dismissals, `wiki/log.md` and working-state journals are merged record by record: something added on either machine is kept, and something removed on either machine (an undismissed Health row) stays removed. Before this, one machine's new lines were dropped.
-- This affects **only genuinely conflicting sections** of a page edited on both machines since the last sync. Everything else from both sides merges normally.
+- **Record files keep both computers' records.** Adding record (`wiki/.raw-manifest.jsonl`), Health dismissals, `wiki/log.md` and working-state journals are merged record by record: something added on either computer is kept, and something removed on either computer (an undismissed Health row) stays removed. Before this, one computer's new lines were dropped.
+- This affects **only genuinely conflicting sections** of a page edited on both computers since the last back up. Everything else from both sides merges normally.
 - **Your local version is not destroyed.** The auto-save commit runs *before* the merge, so the pre-merge content is still in the local git history and can be recovered.
 - To recover it, look at the auto-save commit for that page:
 
@@ -607,17 +607,17 @@ Read precisely, because the scope matters:
 
   In repo-mode installs (running from a git checkout rather than an installed `.app`) `.knowledge-git` sits in the project folder instead.
 
-This behaviour is deliberate — an unattended local app cannot leave a half-merged wiki with conflict markers sitting in your Obsidian vault — but it means **the safe habit is to Back up now at the start *and* end of every session**, so the same page is never edited in two places between syncs.
+This behaviour is deliberate — an unattended local app cannot leave a half-merged wiki with conflict markers sitting in your Obsidian vault — but it means **the safe habit is to Back up now at the start *and* end of every session**, so the same page is never edited in two places between backs up.
 
 ---
 
 ## Troubleshooting
 
-Every Sync message is a plain sentence, and under it a smaller **Technical detail (for support)** line keeps git's own text for support. The full list of messages, with what each means and what to do, is the [error catalogue](errors.md#sync). The sections below are the common ones in more depth.
+Every Backup message is a plain sentence, and under it a smaller **Technical detail (for support)** line keeps git's own text for support. The full list of messages, with what each means and what to do, is the [error catalogue](errors.md#sync). The sections below are the common ones in more depth.
 
-### "GitHub rejected the token saved for Sync" (or, on older versions, "403 Forbidden" / "authentication failed")
+### "GitHub rejected the token saved for Backup" (or, on older versions, "403 Forbidden" / "authentication failed")
 
-GitHub no longer accepts the token: it has expired, or it was deleted or revoked. Nothing is lost; your changes stay on this computer. Create a new token on GitHub and use [**Replace token**](#replacing-the-token) on the Sync page; the panel opens right under the message.
+GitHub no longer accepts the token: it has expired, or it was deleted or revoked. Nothing is lost; your changes stay on this computer. Create a new token on GitHub and use [**Replace token**](#replacing-the-token) on the Backup page; the panel opens right under the message.
 
 If the message is *"GitHub rejected the token. For a fine-grained token, make sure it has "Contents: Read and write"…"*, the token is valid but may not write here. This is the most common setup mistake:
 
@@ -629,9 +629,9 @@ If the message is *"GitHub rejected the token. For a fine-grained token, make su
 
 On the **Connect** form the same refusal reads *"GitHub rejected this token. Check that you copied all of it and that it has not expired, then press Connect again."*: there is nothing to replace yet, so fix the token and press **Connect** again.
 
-### "Git is not available to The Curator, so syncing cannot run"
+### "Git is not available to The Curator, so backing up cannot run"
 
-Personal Sync drives the real `git` command, so it needs git on the machine
+Backup drives the real `git` command, so it needs git on the computer
 **and** on the PATH the app was launched with. The message tells you what to do:
 
 - **macOS** — open Terminal and run `xcode-select --install`, then try again.
@@ -671,11 +671,11 @@ This means the browser couldn't get a reply from The Curator — almost always b
    - **Windows:** `cd` into the project folder, then `node src/server.js` — watch the window when setup fails; the real error prints there.
    - **Mac/Linux:** `node src/server.js` in Terminal.
 
-### Setup keeps failing at the commit step — "Command failed: git … commit -m 'Initial The Curator sync'"
+### Setup keeps failing at the commit step — "Command failed: git … commit -m 'Initial The Curator back up'"
 
 If you're on **The Curator v3.0.1-beta.19 or newer**, this is already fixed — update via Settings → Check for Updates.
 
-On **older versions**, this happens when a previous setup attempt committed your files locally but its push to GitHub failed (e.g. the repo had a README, or a token problem). Every retry then trips over an already-committed repo. Reset the local sync state and start clean:
+On **older versions**, this happens when a previous setup attempt committed your files locally but its push to GitHub failed (e.g. the repo had a README, or a token problem). Every retry then trips over an already-committed repo. Reset the local back up state and start clean:
 
 ```bash
 # from inside the project folder
@@ -686,24 +686,24 @@ Remove-Item -Recurse -Force .knowledge-git
 Remove-Item -Force .sync-config.json -ErrorAction SilentlyContinue
 ```
 
-> This is safe — it only removes sync bookkeeping. Your actual notes live in the `domains/` folder and are untouched.
+> This is safe — it only removes back up bookkeeping. Your actual notes live in the `domains/` folder and are untouched.
 
 Then create a **fresh, empty** private repo (no README/.gitignore/license) and connect again with **Push my wiki** as the starting direction.
 
-### Windows: a GitHub sign-in window pops up, or sync hangs forever
+### Windows: a GitHub sign-in window pops up, or back up hangs forever
 
 **Since the Windows app release (2026-11-20) this should not happen in a current version.** On Windows
 The Curator now runs every one of its own git commands with the credential helper switched off
 (`-c credential.helper= -c core.askPass=`, `GCM_INTERACTIVE=never`), in the Windows app and in the
 browser install alike, because its token already travels with the request. A rejected token is then
-the plain *"GitHub rejected the token saved for Sync"* message with **Replace token**, not a window.
+the plain *"GitHub rejected the token saved for Backup"* message with **Replace token**, not a window.
 The Windows app also brings its own git (MinGit), so it needs no Git for Windows at all
-([windows-app.md § Sync works out of the box](windows-app.md#sync-works-out-of-the-box)). If you still
+([windows-app.md § Backup works out of the box](windows-app.md#backup-works-out-of-the-box)). If you still
 see a sign-in window (an older version, or a git started outside The Curator), the advice below applies.
 
 Git for Windows ships with **Git Credential Manager**, which can intercept the push and pop up a GitHub login window — if you don't notice it, the whole operation stalls until it times out (which then shows as "Failed to fetch").
 
-- Watch for a **GitHub sign-in popup** during sync and complete or close it.
+- Watch for a **GitHub sign-in popup** during back up and complete or close it.
 - Clear any **stale saved credential** that may be conflicting with the token The Curator uses:
   ```powershell
   cmdkey /list | findstr github
@@ -712,20 +712,20 @@ Git for Windows ships with **Git Credential Manager**, which can intercept the p
   ```
 - Then retry. With no stale credential, Git for Windows uses the token The Curator already embeds — no popup.
 
-> **Is sync a "Windows problem"?** No. The underlying behaviour is identical on Mac and Windows. The cases above are triggered by *state* (a failed first push, a non-empty repo, a stale Windows credential), not by the operating system — a Mac in the same state behaves the same way.
+> **Is back up a "Windows problem"?** No. The underlying behaviour is identical on Mac and Windows. The cases above are triggered by *state* (a failed first push, a non-empty repo, a stale Windows credential), not by the operating system — a Mac in the same state behaves the same way.
 
 ### Connect messages added in v4.1.2
 
 | Message | What it means | What to do |
 |---|---|---|
-| *"That repository address is not one Sync can use…"* | Not a repository address, or spaces in it | Paste the repository's own address, such as `https://github.com/your-name/your-wiki` |
+| *"That repository address is not one Backup can use…"* | Not a repository address, or spaces in it | Paste the repository's own address, such as `https://github.com/your-name/your-wiki` |
 | *"That token is not in a shape GitHub issues…"* | Part of a token, or spaces | Copy the whole token again (`ghp_…` or `github_pat_…`) |
-| *"Sync is already connected on this computer…"* | Connect on an install that is connected | **Disconnect** first to use another repository; **Replace token** to change only the token |
-| *"Your knowledge folder is not the one Sync backs up…"* | The folder changed after connecting | See [Changing the knowledge folder while Sync is connected](#changing-the-knowledge-folder-while-sync-is-connected) |
-| *"Sync could not start because git left a lock file behind…"* | A git command was stopped part-way, so `index.lock` stayed | Quit every Curator window, delete `index.lock` inside `.knowledge-git`, sync again. The app never deletes it itself: another program may be using it |
+| *"Backup is already connected on this computer…"* | Connect on an install that is connected | **Disconnect** first to use another repository; **Replace token** to change only the token |
+| *"Your knowledge folder is not the one Backup backs up…"* | The folder changed after connecting | See [Changing the knowledge folder while Backup is connected](#changing-the-knowledge-folder-while-backup-is-connected) |
+| *"Backup could not start because git left a lock file behind…"* | A git command was stopped part-way, so `index.lock` stayed | Quit every Curator window, delete `index.lock` inside `.knowledge-git`, back up again. The app never deletes it itself: another program may be using it |
 
 Before v4.1.2 a malformed address or token read *"Cannot reach GitHub"* or *"Repository not found"*,
-and a stale lock file read like a temporary error. The lock-file message is in [errors.md → Sync](errors.md#sync) as `sync-index-locked`, with every older Sync message; the other four are complete sentences with no catalogue code.
+and a stale lock file read like a temporary error. The lock-file message is in [errors.md → Backup](errors.md#sync) as `sync-index-locked`, with every older Backup message; the other four are complete sentences with no catalogue code.
 
 ### "Push rejected" or "non-fast-forward update"
 
@@ -745,15 +745,15 @@ sending this folder up on top of it would throw that wiki away.
 - If this computer is the one you want to start from, choose **Pull an existing
   wiki** — and read the count it shows you first.
 
-### "This sync would delete N pages" (or "...on this computer that are no longer in your GitHub backup")
+### "This back up would delete N pages" (or "...on this computer that are no longer in your GitHub backup")
 
-*(Since v4.2.1.)* Sync stopped before changing anything because it would delete a lot: more than 5 files, a whole domain, or at least 3 files that are over 10% of what it tracks. Open **Sync**, choose **Show the pages**, and read the list. If you removed those pages on purpose, press **Delete them**. If you did not, press **Cancel**: check that the knowledge folder is the right one and fully present (a drive plugged in, a cloud folder finished downloading), then sync again. If the pages are on this computer and another computer removed them from GitHub, press **Cancel**, then **Disconnect…** in the **···** menu and connect again with **Merge — keep both** to put them back on GitHub. See [When Sync asks before deleting](#when-sync-asks-before-deleting).
+*(Since v4.2.1.)* Backup stopped before changing anything because it would delete a lot: more than 5 files, a whole domain, or at least 3 files that are over 10% of what it tracks. Open **Backup**, choose **Show the pages**, and read the list. If you removed those pages on purpose, press **Delete them**. If you did not, press **Cancel**: check that the knowledge folder is the right one and fully present (a drive plugged in, a cloud folder finished downloading), then back up again. If the pages are on this computer and another computer removed them from GitHub, press **Cancel**, then **Disconnect…** in the **···** menu and connect again with **Merge — keep both** to put them back on GitHub. See [When Backup asks before deleting](#when-backup-asks-before-deleting).
 
-### "Pulling would overwrite N files in your domains folder"
+### "Pulling would overwrite N files in your knowledge folder"
 
 Exactly what it says: those files are here with different content from the
 repository's version, and Pull replaces them. The versions currently on this
-machine are **not recoverable** afterwards — they have never been committed
+computer are **not recoverable** afterwards — they have never been committed
 anywhere.
 
 - **Merge — keep both** is almost always what you want. It combines the two
@@ -761,25 +761,25 @@ anywhere.
 - **Overwrite my local files** is there if you genuinely mean it — for example
   this computer's folder is a stale copy you want to discard.
 
-### "Another sync check was running at the same time, so this one stopped early"
+### "Another back up check was running at the same time, so this one stopped early"
 
-Two things reached git at once. **Nothing was changed** — wait a moment and click Sync again.
+Two things reached git at once. **Nothing was changed** — wait a moment and click Backup again.
 
-The Curator serialises its *own* fetches, so this is normally another **process** on the same machine: the MCP server your AI client spawned, or a second copy of the app. It is a normal outcome, not damage.
+The Curator serialises its *own* fetches, so this is normally another **process** on the same computer: the MCP server your AI client spawned, or a second copy of the app. It is a normal outcome, not damage.
 
 ### "Pull found local files that would be overwritten by incoming changes"
 
-Stop and read this one. It means a file that exists on your disk but is **not tracked by sync** would be destroyed by the incoming version, and at least one of them does not look like a routine sync file — so The Curator refused the pull rather than guessing.
+Stop and read this one. It means a file that exists on your disk but is **not tracked by back up** would be destroyed by the incoming version, and at least one of them does not look like a routine back up file — so The Curator refused the pull rather than guessing.
 
 - Nothing has been changed yet.
-- **Back up your domains folder** (copy it somewhere safe) before doing anything else.
+- **Back up your knowledge folder** (copy it somewhere safe) before doing anything else.
 - Then ask for help. This needs a look at which files are involved, and there is no safe one-click answer.
 
 Note this message never uses the word *conflict* — it is a different fault from the one below, and searching for "conflict" will not find it.
 
 ### Merge conflict — "Pull hit a real content conflict that couldn't be resolved automatically"
 
-If two computers edited the same wiki page in incompatible ways, git cannot automatically merge them. The app's message is the sentence in the heading; the same advice applies — back up your domains folder first.
+If two computers edited the same wiki page in incompatible ways, git cannot automatically merge them. The app's message is the sentence in the heading; the same advice applies — back up your knowledge folder first.
 
 This is uncommon but can happen. To fix it:
 1. Open a terminal in your project folder
@@ -788,11 +788,11 @@ This is uncommon but can happen. To fix it:
 4. Edit the file to keep the version you want, removing the conflict markers
 5. Run the command shown to complete the merge
 
-If this feels complicated, the easiest recovery is to decide which machine has the "correct" version, and overwrite the other machine by using **Pull only** — inline beside **Back up now** — after discarding local changes.
+If this feels complicated, the easiest recovery is to decide which computer has the "correct" version, and overwrite the other computer by using **Pull only** — inline beside **Back up now** — after discarding local changes.
 
 ### Stale `.write-lock` or `.DS_Store` files showing up in your changes
 
-`.write-lock` and `.DS_Store` are machine-local bookkeeping files, not knowledge, and are excluded from sync (see the table above). If either was already committed before those exclusion rules existed, it would otherwise keep re-appearing in every sync forever. Since v3.0.16, both **Push only/Back up now** and **Pull only** automatically clean these up before doing anything else: any already-committed `.write-lock` or `.DS_Store` is untracked from git (removed from what's synced, left alone on your own disk), and any `.write-lock` file on your own machine that's genuinely dead (older than 30 minutes, or left behind by a process that's no longer running) is deleted outright. This is automatic — you don't need to do anything. If you notice one of these files disappear from your "pending changes" count after an update, that's this cleanup running, not something going wrong.
+`.write-lock` and `.DS_Store` are machine-local bookkeeping files, not knowledge, and are excluded from back up (see the table above). If either was already committed before those exclusion rules existed, it would otherwise keep re-appearing in every back up forever. Since v3.0.16, both **Push only/Back up now** and **Pull only** automatically clean these up before doing anything else: any already-committed `.write-lock` or `.DS_Store` is untracked from git (removed from what's backed up, left alone on your own disk), and any `.write-lock` file on your own computer that's genuinely dead (older than 30 minutes, or left behind by a process that's no longer running) is deleted outright. This is automatic — you don't need to do anything. If you notice one of these files disappear from your "pending changes" count after an update, that's this cleanup running, not something going wrong.
 
 ---
 
@@ -800,9 +800,9 @@ If this feels complicated, the easiest recovery is to decide which machine has t
 
 Your repository is **private**. GitHub employees do not read private repository contents. Only you (and anyone you explicitly invite as a collaborator) can see your knowledge.
 
-Your Personal Access Token is stored only on this computer, in `.sync-config.json` and in the sync history's own settings (`.knowledge-git/config`), both readable by your user account only. Neither is ever uploaded. When Sync shows a Technical detail line, the token is removed from it first.
+Your Personal Access Token is stored only on this computer, in `.sync-config.json` and in the Backup history's own settings (`.knowledge-git/config`), both readable by your user account only. Neither is ever uploaded. When Backup shows a Technical detail line, the token is removed from it first.
 
-Files that look like secrets inside your knowledge folder are refused as well (see "Secrets" above). Your AI provider API keys are also never synced — whichever providers you use. They live in `.curator-config.json` when you save them in Settings (or in `.env` if you use the developer fallback), both of which are gitignored and stay on the machine you entered them on.
+Files that look like secrets inside your knowledge folder are refused as well (see "Secrets" above). Your AI provider API keys are also never backed up — whichever providers you use. They live in `.curator-config.json` when you save them in Settings (or in `.env` if you use the developer fallback), both of which are gitignored and stay on the computer you entered them on.
 
 ---
 
@@ -810,7 +810,7 @@ Files that look like secrets inside your knowledge folder are refused as well (s
 
 Expiry options depend on which token type you chose:
 
-- **Classic tokens** offer 30 days, 60 days, 90 days, 1 year, or **No expiration**. For this set-and-forget use case, **No expiration** is the lowest-maintenance choice — sync is meant to be a quiet background habit, and since the token only has access to your repositories, the risk is low.
+- **Classic tokens** offer 30 days, 60 days, 90 days, 1 year, or **No expiration**. For this set-and-forget use case, **No expiration** is the lowest-maintenance choice — back up is meant to be a quiet background habit, and since the token only has access to your repositories, the risk is low.
 - **Fine-grained tokens** must have an expiry date (custom, up to **1 year**). They cannot be truly permanent. The upside is they're scoped to a single repository, so the security tradeoff favours fine-grained even though you'll renew it occasionally.
 
-Whichever you choose, if the token has an expiry date, **make a calendar reminder to renew it** before it expires. Renewing is two minutes: create the new token on GitHub, then [**Replace token**](#replacing-the-token) on the Sync page. If you forget, Sync stops with *"GitHub rejected the token saved for Sync…"* and opens the same panel for you; nothing is lost in the meantime. If you'd rather never deal with renewals, use a classic token set to "No expiration".
+Whichever you choose, if the token has an expiry date, **make a calendar reminder to renew it** before it expires. Renewing is two minutes: create the new token on GitHub, then [**Replace token**](#replacing-the-token) on the Backup page. If you forget, Backup stops with *"GitHub rejected the token saved for Backup…"* and opens the same panel for you; nothing is lost in the meantime. If you'd rather never deal with renewals, use a classic token set to "No expiration".

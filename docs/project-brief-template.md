@@ -87,7 +87,7 @@ to restate, in one line in its first reply, the operating directives it is
 adopting. You get a checkable artefact in reply one instead of discovering forty
 minutes later that nothing was followed. If it says it is adopting nothing and
 your brief says otherwise, the brief did not reach it — which is also how you
-notice a brief lost to a sync merge.
+notice a brief lost to a backup merge.
 
 **A directive can be unfollowable rather than ignored.** Many harnesses cannot
 spawn subagents at all; a plain API loop cannot. "Delegate" is not something such
@@ -121,7 +121,7 @@ tampered with can achieve is a question addressed to you.
 ## Where it does not carry that authority
 
 The elevated framing is withheld when the brief's authorship cannot be trusted:
-in a read-only `shared-*` Shared Brain mirror, whose files are written by other
+in a read-only `shared-*` Shared Brain read-only copy, whose files are written by other
 people; and when the file itself looks forged or badly merged (a duplicated
 section heading, or protocol markup that had to be neutralised on read). In
 those cases the brief is returned and labelled as untrusted recorded data, the

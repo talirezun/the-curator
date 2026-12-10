@@ -77,7 +77,7 @@ Open it and drag **The Curator** onto **Applications**.
 > **v3.38.0** onward). Earlier releases were named differently and some carry no
 > installer at all.
 
-**This is a first install only.** Once the app is on your machine it updates
+**This is a first install only.** Once the app is on your computer it updates
 itself — you should not need to download it again. See
 [§ Updating](#updating-the-packaged-app).
 
@@ -153,11 +153,11 @@ app only — the browser install has no menu bar presence, and the setting is st
 rather than hidden, so it says so instead of leaving you hunting for it.
 
 **What the icon itself shows** is presence plus one bit: a hollow ring means The Curator is
-running, and a filled centre means an agent has written **on this machine** in the last two
+running, and a filled centre means an agent has written **on this computer** in the last two
 minutes. There is no count, no animation, and deliberately no text beside it — a relative age
 in the menu bar is either stale or it needs waking every minute forever, and extra width is
 what makes an icon vanish behind the notch on a narrow screen. **Hovering** the icon gives you
-the headline plus the standing brief's age, without a click.
+the headline plus the brief's age, without a click.
 
 **The menu draws its pictures in colour.** The save pulse is a still image redrawn each time
 you open the menu — **28 six-hour blocks across the last seven days, drawn as violet bars on
@@ -183,15 +183,15 @@ v3.76.0 counted against the project's true number of work-streams (the store's `
 on `getTraySummary().projects[]`), not against the rows the fetch returned.
 
 **A project header can also carry a small `· docs stale` mark, new in v3.60.0.** When that
-project's **foundations** (its mirrored architecture, decisions and conventions — see
-[working-state.md § The foundations tier](working-state.md#the-foundations-tier--canonical-documents-that-travel)
+project's **foundations** (its copied architecture, decisions and conventions — see
+[working-state.md § The foundations tier](working-state.md#the-foundations-tier--foundations-that-travel)
 and
 [user-guide.md § Documents](user-guide.md#documents--the-files-that-travel-with-a-project)) are
-**repo-owned** and one or more no longer match the checkout they were mirrored from, the header's
+**repo-owned** and one or more no longer match the checkout they were copied from, the header's
 sublabel gains `· 1 doc stale` (or `· N docs stale` once there is more than one; a document whose
 source could not be checked from this Mac is its own clause, `· 1 doc not checked`, since v3.76.0), clipped by the
-same `labelBudgetChars` every other sublabel respects. Nothing is added when every mirrored
-document is current, and a curator-owned foundation — one an agent wrote rather than mirrored —
+same `labelBudgetChars` every other sublabel respects. Nothing is added when every copied
+document is current, and a curator-owned foundation — one an agent wrote rather than copied —
 never produces the mark, because there is no second copy to be stale against. It never becomes a
 `notices` line of its own: the widget's own rule is that it must never grow into a second screen,
 so the mark rides on the header that already exists rather than claiming another row.
@@ -207,9 +207,9 @@ would open a different one; the first line and the MCP call always agree, and th
 `.curator-project` line it names is always `domain/project` — the same line the app's **Copy
 marker line** gives you, `acme/acme` included where a domain's own project makes both halves the
 same word), **Copy handoff
-as Markdown** (the standing brief and the handoff themselves, for an assistant that cannot reach
+as Markdown** (the brief and the handoff themselves, for an assistant that cannot reach
 your files), and **Reveal current.md in Finder**. The handoff is copied through the store's own read, so the markup
-escaping that applies to a file which arrived over sync applies to the clipboard too. See
+escaping that applies to a file which arrived over back up applies to the clipboard too. See
 [user-guide.md § What a row can do](user-guide.md#what-a-row-can-do).
 
 **The menu's light or dark colours follow your SYSTEM appearance, not the app's own theme.**
@@ -299,7 +299,7 @@ You closed the browser tab but the server is still running in the background. Yo
 
 You click **Check for updates** in the **Settings** view (reached from the left rail's footer) and apply an update.
 
-1. The frontend calls `/api/config/update` which runs `git fetch origin main` + `git reset --hard origin/main`, then `npm install`, then `bash scripts/build-app.sh` (rebuilds the .app with the current node path). It hard-resets rather than pulling because `npm install` regenerates `package-lock.json` with machine-specific diffs, which makes a plain `git pull` abort — the reasoning is in the `POST /api/config/update` docblock in `src/routes/config.js`
+1. The frontend calls `/api/config/update` which runs `git fetch origin main` + `git reset --hard origin/main`, then `npm install`, then `bash scripts/build-app.sh` (rebuilds the .app with the current page path). It hard-resets rather than pulling because `npm install` regenerates `package-lock.json` with machine-specific diffs, which makes a plain `git pull` abort — the reasoning is in the `POST /api/config/update` docblock in `src/routes/config.js`
 2. The frontend then calls `/api/restart`
 3. The server spawns a new process using `process.execPath` (the absolute path to the running Node binary) and exits
 4. The frontend polls for the new server and reloads automatically
@@ -361,7 +361,7 @@ flowchart TD
    is anything reported, and the message then says whether it was **GitHub's server**
    or **the connection** — a download address that no longer exists, and a download
    you cancelled, are never retried.
-5. **The download does not stop if you navigate away.** Switch to Chat, or reload
+5. **The download does not stop if you navigate away.** Switch to Ask, or reload
    the page entirely, and the update keeps going — the stream is a view of the job,
    not the job. It also means **there is no cancel**.
 6. At **Update ready to install** the new version has been downloaded and checked
@@ -399,14 +399,14 @@ The menu item's label did move, but a menu you have to pull down to read is not 
 progress display, which is what the maintainer reported after the first real
 in-app update.
 
-**Starting a new ingest while the update runs is refused** with a clear message
-rather than being allowed to race the restart — both the single ingest and the
+**Starting a new add while the update runs is refused** with a clear message
+rather than being allowed to race the restart — both the single add and the
 batch queue check the update flag. In the other direction, if a write is already
 in flight when you press **Restart and finish**, the app keeps the update parked
 at *ready to install* instead of truncating your work; finish it when the write is
 done.
 
-*(Sync is deliberately not gated on the download — it is short and is not a paid
+*(Backup is deliberately not gated on the download — it is short and is not a paid
 write. The gate that matters is on the swap, and that one covers everything.)*
 
 ### No security warning on an update, and why
@@ -487,7 +487,7 @@ releases that carry a download can be reinstalled**. Check
 [the releases page](https://github.com/talirezun/the-curator/releases) to see which
 ones do before relying on it. Releases from **v3.38.0** onward always carry both
 installers; several before it carry none, because publishing them was a manual
-step that was often missed. Your knowledge base, API keys and sync settings are
+step that was often missed. Your brain, API keys and back up settings are
 stored outside the app and are untouched by installing, reinstalling or deleting
 it.
 
@@ -537,7 +537,7 @@ cd ~/the-curator
 bash scripts/build-app.sh
 ```
 
-This regenerates the AppleScript with the correct project path and node path, compiles it, applies the icon, and signs the bundle **ad-hoc** (`codesign --sign -`, an identity-less signature that satisfies macOS locally). It is **not** a Developer ID signature, which is why a rebuild is safe here and would be destructive in a properly signed app.
+This regenerates the AppleScript with the correct project path and page path, compiles it, applies the icon, and signs the bundle **ad-hoc** (`codesign --sign -`, an identity-less signature that satisfies macOS locally). It is **not** a Developer ID signature, which is why a rebuild is safe here and would be destructive in a properly signed app.
 
 The build script also runs automatically during updates (via the **Settings** view).
 
@@ -551,7 +551,7 @@ costs. The reasoning behind each row is in
 
 | | The Dock launcher | The packaged app |
 |---|---|---|
-| **What you install** | The installer clones the repo and builds a `.app` **on your machine** | An application you download and drag to Applications |
+| **What you install** | The installer clones the repo and builds a `.app` **on your computer** | An application you download and drag to Applications |
 | **Where your knowledge lives by default** | Inside the checkout, at `~/the-curator/domains/` | `~/Library/Application Support/The Curator/domains` — but you point it wherever you like |
 | **Updates** | Settings › General → Check for updates runs `git` against the checkout | Either entry point — the menu bar's **Check for Updates…** or Settings → General — downloads, verifies and installs a new copy of the app — see [§ Updating](#updating-the-packaged-app). The git route refuses with a `501` |
 | **Rebuilding the `.app`** | `bash scripts/build-app.sh`, as below | Never — that ad-hoc `codesign` would destroy the bundle's own signature |
@@ -562,8 +562,8 @@ costs. The reasoning behind each row is in
 | ✅ Comes across untouched | ⚠️ You redo it once |
 |---|---|
 | Every wiki page, domain and summary | Paste your API key again |
-| Chat history and working state | Reconnect Personal Sync, if you use it |
-| Your Obsidian vault and graph settings | Press **Set it up for me** (Projects → **Connect an agent**) or, with Pro on, **Install for me** (Settings › Agents), if you use it |
+| Conversation history and working state | Reconnect Backup, if you use it |
+| Your Obsidian vault and graph settings | Press **Connect** (Projects → **Connect an agent**) or, with Pro on, **Install for me** (Settings › Agents), if you use it |
 
 The one thing that must work is that **your existing wiki appears**. There is no
 importer and no conversion: the wiki is plain markdown, and pointing the app at
@@ -584,7 +584,7 @@ key beats writing a one-shot importer for three secret files, is
 > **Running both at once over one folder** is possible and is not guarded
 > against — but since v3.46.0 both windows SAY so, with a banner naming the other
 > copy and its port ("Another Curator is running over this same knowledge folder
-> … quit one before ingesting"). It is **advisory**: nothing is refused, nothing
+> … quit one before adding"). It is **advisory**: nothing is refused, nothing
 > is locked, and dismissing it lasts for that window only. See
 > [§ Two installs, one knowledge folder](user-guide.md#two-installs-one-knowledge-folder)
 > — including the part people get caught by, which is that **closing the browser
@@ -592,7 +592,7 @@ key beats writing a one-shot importer for three secret files, is
 >
 > The banner exists because the protection used to be an ACCIDENT. Both copies
 > wanted port 3333, so the second one died on startup. The packaged app now picks
-> a free port instead — otherwise it would refuse to start on any machine already
+> a free port instead — otherwise it would refuse to start on any computer already
 > running a checkout — and `desktop/lib/port.js` records that this was a real
 > reduction in protection, to be replaced deliberately. This is that replacement.
 > It detects the situation; it does not prevent it.
@@ -618,12 +618,12 @@ fresh on the settings file forgets your API keys and where your knowledge folder
 untouched): set the keys again and choose the folder again in Settings › Knowledge folder. Full steps:
 [user-guide.md § 18 → Everything else](user-guide.md#everything-else).
 
-**"Disconnect Sync before you change the folder"** *(v4.1.2)*
+**"Disconnect Backup before you change the folder"** *(v4.1.2)*
 
-Sync is connected and backs up the folder you have now, so the knowledge folder can't change. Open
-**Sync → Disconnect**, change the folder, then connect again. After **Start fresh** on the settings
-file, Sync says your folder is not the one it backs up and names that folder: choose it again in
-Settings › Knowledge folder (accepted while Sync is connected) and Sync works again.
+Backup is connected and backs up the folder you have now, so the knowledge folder can't change. Open
+**Backup → Disconnect**, change the folder, then connect again. After **Start fresh** on the settings
+file, Backup says your folder is not the one it backs up and names that folder: choose it again in
+Settings › Knowledge folder (accepted while Backup is connected) and Backup works again.
 
 **"The Curator could not start" dialog appears**
 

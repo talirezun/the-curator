@@ -1,10 +1,10 @@
 # Model Lifecycle & Fallback Safety Net
 
 > **Applies from:** v2.4.0+
-> **Scope:** ingest pipeline, chat, query, AI Wiki Health (broken-link suggestions v2.4.3+, orphan rescue v2.4.4+, semantic-duplicate detection v2.4.5+), MCP-adjacent tools
+> **Scope:** add-a-source pipeline, Ask, query, AI Health (broken-link suggestions v2.4.3+, orphan rescue v2.4.4+, semantic-duplicate detection v2.4.5+), MCP-adjacent tools
 > **Audience:** every Curator user; also relevant to developers shipping new releases
 
-The Curator uses an LLM for every text-writing task — ingest (atomising a source into entities / concepts / summary), chat, and AI-assisted Wiki Health actions (broken-link suggestions, orphan rescue, semantic-duplicate detection). Every one of those calls flows through a single chokepoint in [`src/brain/llm.js`](../src/brain/llm.js).
+The Curator uses an LLM for every text-writing task — add (atomising a source into entities / concepts / summary), Ask, and AI-assisted Health actions (broken-link suggestions, orphan rescue, semantic-duplicate detection). Every one of those calls flows through a single chokepoint in [`src/brain/llm.js`](../src/brain/llm.js).
 
 This document explains **what happens when a provider retires a model** — and what you, as a user, should do.
 
@@ -12,7 +12,7 @@ This document explains **what happens when a provider retires a model** — and 
 
 ## The problem in one sentence
 
-Providers rename and retire models. When Google retires `gemini-2.5-flash-lite` or Anthropic renames `claude-sonnet-4-6`, every call from a Curator installation pinned to that exact model ID starts returning `404 not found` — and ingest, chat, and health all break.
+Providers rename and retire models. When Google retires `gemini-2.5-flash-lite` or Anthropic renames `claude-sonnet-4-6`, every call from a Curator installation pinned to that exact model ID starts returning `404 not found` — and add, Ask, and health all break.
 
 ## The Curator's strategy
 
@@ -26,13 +26,13 @@ const DEFAULTS = {
 };
 ```
 
-**The Gemini default moved forward on 2026-11-07 (owner decision).** Measured that day on a new paid key: `gemini-2.5-flash-lite` and `gemini-2.5-flash` both answer `404 "no longer available to new users"`. So a new user on the 2.5 default was answered on every call by the first fallback rung, `gemini-3.1-flash-lite`, at that rung's price, while the build card, run line and estimates still named 2.5 (the card compared the rung with the *requested* model, so it could never say "fallback"). Both 2.5 ids are now in `RETIRED_MODELS` and unpriced; a stored pick of either moves to the default, `gemini-3.5-flash-lite`, with a one-time note that gives both prices (`$0.10/$0.40 → $0.30/$2.50` for Flash Lite 2.5; the same `$0.30/$2.50` for Flash 2.5). A user with a Gemini key and **no** pick gets one note too (`DEFAULT_CHANGES`, remembered in `defaultChangeAcks`), because moving a default moves their price with nothing stored to migrate. Why 3.5 Lite and not 3.1 Lite: on six real sources into a 3,407-page wiki (12 runs each) 3.5 Lite captured 39% of the facts (24% on a strict second judge) at $0.033 a source; 3.1 Lite captured 28% (16%) at $0.026. Its old JSON defect (2 of 9 unrepairable in Aug 2026) did not recur in 12 ingests, which narrows it without disproving it. With an Anthropic key the model card **recommends** `claude-haiku-5-5` for ingest (88% / 78% at $0.020 a source; `INGEST_RECOMMENDATION` in `llm.js`). Older keys were not tested: one that can still reach 2.5 natively also moves, and pays the higher price, with the note telling it so.
+**The Gemini default moved forward on 2026-11-07 (owner decision).** Measured that day on a new paid key: `gemini-2.5-flash-lite` and `gemini-2.5-flash` both answer `404 "no longer available to new users"`. So a new user on the 2.5 default was answered on every call by the first fallback rung, `gemini-3.1-flash-lite`, at that rung's price, while the build card, run line and estimates still named 2.5 (the card compared the rung with the *requested* model, so it could never say "fallback"). Both 2.5 ids are now in `RETIRED_MODELS` and unpriced; a stored pick of either moves to the default, `gemini-3.5-flash-lite`, with a one-time note that gives both prices (`$0.10/$0.40 → $0.30/$2.50` for Flash Lite 2.5; the same `$0.30/$2.50` for Flash 2.5). A user with a Gemini key and **no** pick gets one note too (`DEFAULT_CHANGES`, remembered in `defaultChangeAcks`), because moving a default moves their price with nothing stored to migrate. Why 3.5 Lite and not 3.1 Lite: on six real sources into a 3,407-page wiki (12 runs each) 3.5 Lite captured 39% of the facts (24% on a strict second judge) at $0.033 a source; 3.1 Lite captured 28% (16%) at $0.026. Its old JSON defect (2 of 9 unrepairable in Aug 2026) did not recur in 12 adds, which narrows it without disproving it. With an Anthropic key the model card **recommends** `claude-haiku-5-5` for add (88% / 78% at $0.020 a source; `INGEST_RECOMMENDATION` in `llm.js`). Older keys were not tested: one that can still reach 2.5 natively also moves, and pays the higher price, with the note telling it so.
 
-**A label names the model that answers.** `answeringModel(provider, model)` returns the fallback rung while the chain is walking away from `model`. The build model card (`build.model`, `source: 'fallback'`, `requestedModel`), `describeRun` (the run line on every AI job, plus `answeringFor`), the batch-ingest estimate and the ingest repeat plan all use it.
+**A label names the model that answers.** `answeringModel(provider, model)` returns the fallback rung while the chain is walking away from `model`. The build model card (`build.model`, `source: 'fallback'`, `requestedModel`), `describeRun` (the run line on every AI job, plus `answeringFor`), the batch-ingest estimate and the adding repeat plan all use it.
 
-All three pinned defaults target the **low-cost tier** of their respective providers so ingestion of large libraries stays affordable. Users who prefer higher-quality (and costlier) output pick a different model in **Settings › AI model & keys › Your AI model**, or per-chat from the composer — see [Choosing a model](#choosing-a-model-multi-model-support) below and [user-guide.md §16b](user-guide.md#16b-choosing-your-ai-model). (Developers additionally have the unrestricted `LLM_MODEL` escape hatch; it bypasses the allow-list and outranks the stored Settings choice.)
+All three pinned defaults target the **low-cost tier** of their respective providers so adding of large libraries stays affordable. Users who prefer higher-quality (and costlier) output pick a different model in **Settings › AI model & keys › Your AI model**, or per-chat from the composer — see [Choosing a model](#choosing-a-model-multi-model-support) below and [user-guide.md §16b](user-guide.md#16b-choosing-your-ai-model). (Developers additionally have the unrestricted `LLM_MODEL` escape hatch; it bypasses the allow-list and outranks the stored Settings choice.)
 
-**OpenRouter now has a pinned default, and it was earned by measurement.** Until this release the entry was `null` and the consequence was intended: OpenRouter could not build a wiki at all. That changed when three routes through it were probed against this repo's real ingest outline prompt — nine runs each — and `upstage/solar-pro4` came back cleanest. It is now a **full build-lane provider**: it can run ingest, Health and Compile, and it can be made the active provider. **Until v3.44.0 saving an OpenRouter key also made it active on the spot**, exactly as saving a Gemini or Anthropic key did — which was the surprise this note used to warn about. That is no longer true: since v3.45.0 a key save takes the build lane only when nothing holds it, and choosing a build model is the writer thereafter. See [OpenRouter](#openrouter--a-third-provider-whose-catalogue-moves-without-us) below, and [Saving a key does not change which model builds your wiki](#saving-a-key-does-not-change-which-model-builds-your-wiki-v3450) for the current rule.
+**OpenRouter now has a pinned default, and it was earned by measurement.** Until this release the entry was `null` and the consequence was intended: OpenRouter could not build a wiki at all. That changed when three routes through it were probed against this repo's real add outline prompt — nine runs each — and `upstage/solar-pro4` came back cleanest. It is now a **full build-lane provider**: it can run add, Health and Compile, and it can be made the active provider. **Until v3.44.0 saving an OpenRouter key also made it active on the spot**, exactly as saving a Gemini or Anthropic key did — which was the surprise this note used to warn about. That is no longer true: since v3.45.0 a key save takes the build lane only when nothing holds it, and choosing a build model is the writer thereafter. See [OpenRouter](#openrouter--a-third-provider-whose-catalogue-moves-without-us) below, and [Saving a key does not change which model builds your wiki](#saving-a-key-does-not-change-which-model-builds-your-wiki-v3450) for the current rule.
 
 ⚠ **`upstage/solar-pro4` used to be an affordability win as well, and is not any more.** This line read *"$0.03/$0.12 per 1M tokens, roughly a third of `gemini-2.5-flash-lite`"* from 2026-08-27. Re-measured on **2026-09-16**, both of the id's endpoints publish **$0.09/$0.36** and a cold call billed exactly that — three times the old figure. It is now roughly **nine tenths** of `gemini-2.5-flash-lite` ($0.10/$0.40), not a third. It remains the pinned OpenRouter default on **coverage and JSON cleanliness**, which is what the measurement actually established; the cheapest OpenRouter options are now `ibm-granite/granite-4.0-h-micro` ($0.017/$0.112) and `z-ai/glm-5.3-flash` ($0.075/$0.25).
 
@@ -61,7 +61,7 @@ const FALLBACK_CHAINS = {
 
 **OpenRouter's chain has exactly one rung, and both the inclusion and the exclusions are deliberate.** An earlier draft of this document argued that a chain here would be *wrong in principle*. That argument rested on there being no pinned default to rescue — which is no longer true — and it is superseded. What survives from it is the narrower point, which still holds: every OpenRouter request carries routing preferences forbidding OpenRouter from serving it out of a different upstream, and never sends the request shape that would let it swap the *model*. This chain is therefore the **only** substitution that can happen, which is why it is short and hand-checked.
 
-**Granite was withdrawn on 2026-11-07, and this is the replacement.** `ibm-granite/granite-4.0-h-micro` had 0 endpoints and had left `/api/v1/models`, so the chain's only rung could catch nothing and `test-openrouter-live` failed on it. It is in `RETIRED_MODELS` with `upstage/solar-pro4` as its successor and a `why` the note prints, because the Anthropic generation rule does not explain it and the successor costs more. `z-ai/glm-5.3-flash` qualifies on the same counts: measured on the real ingest prompt, **paid**, and **cheaper** than the default it backs up. Its measured weakness is speed and hidden reasoning, an acceptable trade only on the day the default has gone. The same check found two prices stale, both corrected against a cold call's `usage.cost`: Solar Pro 4 $0.15/$0.60 (was $0.09/$0.36, 1.67x under) and GLM 5.3 Flash $0.03/$0.24 (was $0.045/$0.14).
+**Granite was withdrawn on 2026-11-07, and this is the replacement.** `ibm-granite/granite-4.0-h-micro` had 0 endpoints and had left `/api/v1/models`, so the chain's only rung could catch nothing and `test-openrouter-live` failed on it. It is in `RETIRED_MODELS` with `upstage/solar-pro4` as its successor and a `why` the note prints, because the Anthropic generation rule does not explain it and the successor costs more. `z-ai/glm-5.3-flash` qualifies on the same counts: measured on the real add prompt, **paid**, and **cheaper** than the default it backs up. Its measured weakness is speed and hidden reasoning, an acceptable trade only on the day the default has gone. The same check found two prices stale, both corrected against a cold call's `usage.cost`: Solar Pro 4 $0.15/$0.60 (was $0.09/$0.36, 1.67x under) and GLM 5.3 Flash $0.03/$0.24 (was $0.045/$0.14).
 
 **The free model is deliberately not a rung**, and the reason is a rule rather than a preference: a chain picks *for* the user, silently. Free routing may carry different data-handling terms from paid routing — an open question this project does not claim to have settled, set out under [Free models and privacy](#free-models-and-privacy--an-open-question-stated-rather-than-answered) — and that is not a change to make on someone's behalf without them choosing it. **A chain may degrade capability; it may not degrade privacy.**
 
@@ -86,10 +86,10 @@ repo's real `buildOutlinePrompt` (not a toy prompt) over 9 runs each:
   coverage gap between its neighbours that would have justified keeping it
   despite the reliability cost.
 
-In production this rung fired ingest's Phase-1 stricter-retry ladder on
+In production this rung fired add's Phase-1 stricter-retry ladder on
 roughly 22% of the calls that reached it — silent extra latency and spend on
 a rung that was never the cheapest option at its price point. **Do not re-add
-it as a rung without re-measuring live with the real ingest prompt** — a toy
+it as a rung without re-measuring live with the real add prompt** — a toy
 "return this JSON" probe will not reproduce the failure, the same lesson the
 Anthropic thinking-block note above teaches about prompt realism when probing
 a fallback rung.
@@ -97,7 +97,7 @@ a fallback rung.
 > **Update (multi-model work):** its price entry was originally deleted along
 > with the rung, on the rule that an unshipped id's price is dead weight. It is
 > **priced again** — not a reversal of the removal, which stands. It is priced
-> because it is now **offerable**: a user may pick it deliberately for chat with
+> because it is now **offerable**: a user may pick it deliberately for Ask with
 > its measured JSON defect shown, while it stays banned from the chain, which
 > picks *for* the user silently. Two lists, two rules — see
 > [DOMINATED](#dominated--alive-fairly-priced-and-beaten-by-a-same-priced-sibling).
@@ -128,7 +128,7 @@ An amber banner appears just below the provider badge in Settings:
 
 > ⚠ **Using fallback model.** Gemini's `gemini-2.5-flash-lite` is unavailable; currently running on `gemini-3.1-flash-lite`. Open **Check for Updates** above to pull the latest Curator with an updated default model.
 >
-> 💰 This model costs more than your usual one — every ingest, compile and chat is billed at the higher rate until the default is restored.
+> 💰 This model costs more than your usual one — every add, compile and Ask is billed at the higher rate until the default is restored.
 
 That is the real first rung of the Gemini chain, and it is `costlier` — so this is exactly what a Gemini user sees the moment the pinned default is retired.
 
@@ -175,7 +175,7 @@ What to do:
 2. Update if a new version is available — it will have a refreshed default model.
 3. The banner disappears on its first successful primary call.
 
-Your existing wiki, ingests, chats, and sync all continue to work the whole time. Fallback is seamless at the feature level — the banner exists purely to nudge you to update before the fallback chain itself runs out of models.
+Your existing wiki, adds, conversations, and back up all continue to work the whole time. Fallback is seamless at the feature level — the banner exists purely to nudge you to update before the fallback chain itself runs out of models.
 
 ### If every model in the chain is gone
 
@@ -189,13 +189,13 @@ You'd then update and get a fresh chain.
 
 ## Choosing a model (multi-model support)
 
-For most of its life The Curator could run exactly **two** models — one per provider, both the cheapest tier. That kept ingesting a large library affordable, and it is still the **default**. But it also meant a user who wanted more capability out of a big wiki, and was willing to pay for it on their own API key, had no way to ask.
+For most of its life The Curator could run exactly **two** models — one per provider, both the cheapest tier. That kept adding a large library affordable, and it is still the **default**. But it also meant a user who wanted more capability out of a big wiki, and was willing to pay for it on their own API key, had no way to ask.
 
-`OFFERABLE_MODELS` in [`llm.js`](../src/brain/llm.js) is that ask: the set of models the app will let you select, per provider, **cheapest first**. Every entry was probed live on 2026-08-26 against this repo's **real** ingest outline prompt on real prose — never a toy `return this JSON` probe — and carries what that probe measured, so the cost *and* the trade-off are visible at the moment of choosing.
+`OFFERABLE_MODELS` in [`llm.js`](../src/brain/llm.js) is that ask: the set of models the app will let you select, per provider, **cheapest first**. Every entry was probed live on 2026-08-26 against this repo's **real** add outline prompt on real prose — never a toy `return this JSON` probe — and carries what that probe measured, so the cost *and* the trade-off are visible at the moment of choosing.
 
 **The defaults move only when retired.** `gemini-3.5-flash-lite` (since 2026-11-07, see above) and `claude-haiku-4-5` are pinned. Neither is the cheapest model that can build on its provider (`gemini-3.1-flash-lite` and `claude-haiku-5-5` are); on Anthropic — `claude-haiku-5-5` (added 2026-10-08, allowed to build the same day once the money path became tier-aware) is cheaper — and the default stays put by the maintainer's decision: a default moves when it is retired, and Haiku 4.5 is the previous generation, not a retired one. See [The Anthropic 5.5 generation and tiered pricing](#the-anthropic-55-generation-and-tiered-pricing-2026-10-08) below. Picking a stronger model is a deliberate act, and the price is on screen when you do it.
 
-The hand-measured catalogue holds **five Gemini and six Anthropic entries, plus a set of OpenRouter routes that grows as candidates are measured** — this document deliberately prints no running total, because the OpenRouter half moves with measurement; read `listOfferableModels(provider)` for the live list. Every hand-measured entry may enter the build lane (`gemini-3.5-flash-lite` was `chat-only` until 2026-11-07). Gemini Pro is deliberately absent (a different price class again, and nothing in the list measured coverage-starved). On Anthropic the catalogue is **the current generation and the one before it** — Haiku 5.5 / 4.5, Sonnet 5.5 / 5, Opus 5.5 / 5 — and everything older is in `RETIRED_MODELS` (see [Retiring two-generation-old Anthropic models](#retiring-two-generation-old-anthropic-models-and-moving-picks-forward-2026-10-08)). **OpenRouter** is additionally described in [its own section](#openrouter--a-third-provider-whose-catalogue-moves-without-us), because a *second*, much larger chat-lane list is read from the provider's live catalogue rather than hand-typed here. **That overlay is populated on demand**, by `POST /api/config/openrouter/sync` — so `listOfferableModels('openrouter')` returns the hand-measured entries above until a user refreshes, and those plus every admitted catalogue entry afterwards. A fetched entry is `chat-only` by construction and can never be promoted by a refresh; the one route out of that lane is a user's own [on-wiki qualification](#on-wiki-qualification--measuring-a-model-against-your-own-pages), which is a **third lane state** and never entry into this hand-measured one. The OpenRouter entries here were admitted the same way every other entry was, by measurement against the real ingest prompt.
+The hand-measured catalogue holds **five Gemini and six Anthropic entries, plus a set of OpenRouter routes that grows as candidates are measured** — this document deliberately prints no running total, because the OpenRouter half moves with measurement; read `listOfferableModels(provider)` for the live list. Every hand-measured entry may enter the build lane (`gemini-3.5-flash-lite` was `chat-only` until 2026-11-07). Gemini Pro is deliberately absent (a different price class again, and nothing in the list measured coverage-starved). On Anthropic the catalogue is **the current generation and the one before it** — Haiku 5.5 / 4.5, Sonnet 5.5 / 5, Opus 5.5 / 5 — and everything older is in `RETIRED_MODELS` (see [Retiring two-generation-old Anthropic models](#retiring-two-generation-old-anthropic-models-and-moving-picks-forward-2026-10-08)). **OpenRouter** is additionally described in [its own section](#openrouter--a-third-provider-whose-catalogue-moves-without-us), because a *second*, much larger chat-lane list is read from the provider's live catalogue rather than hand-typed here. **That overlay is populated on demand**, by `POST /api/config/openrouter/sync` — so `listOfferableModels('openrouter')` returns the hand-measured entries above until a user refreshes, and those plus every admitted catalogue entry afterwards. A fetched entry is `chat-only` by construction and can never be promoted by a refresh; the one route out of that lane is a user's own [on-wiki qualification](#on-wiki-qualification--measuring-a-model-against-your-own-pages), which is a **third lane state** and never entry into this hand-measured one. The OpenRouter entries here were admitted the same way every other entry was, by measurement against the real add prompt.
 
 ### The Anthropic 5.5 generation and tiered pricing (2026-10-08)
 
@@ -208,7 +208,7 @@ Three models were added on **2026-10-08** and all three may build a wiki. Facts,
 | Context / max output (same endpoint) | 1,000,000 / 128,000 | 1,000,000 / 128,000 | 1,000,000 / 128,000 |
 | Price per 1M, live pricing page | **$0.10 / $0.50** for prompts up to 100,000 tokens; **$0.50 / $2.50** over | $2 / $10 (flat) | $4 / $20 (flat) — cheaper than Opus 5's $5 / $25 |
 | Cache write (5 min) / cache read | 1.25x / 0.1x of the tier's own input rate ($0.125 / $0.01 lower, $0.625 / $0.05 upper) | 1.25x / **0.05x** ($2.50 / $0.10) | 1.25x / **0.05x** ($5 / $0.20) |
-| Thinking (the API lists `thinking.disabled` as unsupported on Sonnet/Opus 5.5) | adaptive; measured on almost every call | adaptive; 7 of 15 multi-phase calls, 0 of 4 single-pass, 0 of 3 chat | adaptive; 2 of 2 single-pass, 0 of 8 multi-phase, 3 of 3 chat |
+| Thinking (the API lists `thinking.disabled` as unsupported on Sonnet/Opus 5.5) | adaptive; measured on almost every call | adaptive; 7 of 15 multi-phase calls, 0 of 4 single-pass, 0 of 3 Ask | adaptive; 2 of 2 single-pass, 0 of 8 multi-phase, 3 of 3 Ask |
 | Tokenizer (`/v1/messages/count_tokens`, three Curator docs) | 1.297–1.336x Haiku 4.5 | within 2 tokens of Sonnet 5 → 1.329 | within 2 tokens of Sonnet 5 → 1.329 |
 
 **Measured for the build lane on the real pipeline** — real `ingestFile`, the real `generateText` chokepoint with a per-call model, isolated domain and user-data folders, the same three sources for every model: an article announcing a product into a seeded domain (single pass), a 34,000-character source into an empty domain (multi-phase), and that same source into a snapshot of a real 3,300-page wiki (multi-phase, outline over 100,000 prompt tokens). Baselines were re-run on the same sources the same day.
@@ -216,25 +216,25 @@ Three models were added on **2026-10-08** and all three may build a wiki. Facts,
 | | Haiku 5.5 | Haiku 4.5 | Sonnet 5.5 | Sonnet 5 | Opus 5.5 | Opus 5 |
 |---|---|---|---|---|---|---|
 | Announcement: product entity page written | 4/4 | 4/4 | 4/4 | 2/2 | 2/2 | — |
-| …cost per ingest | ~$0.0029 | ~$0.014 | ~$0.042–0.047 | ~$0.051–0.054 | ~$0.114–0.119 | — |
+| …cost per add | ~$0.0029 | ~$0.014 | ~$0.042–0.047 | ~$0.051–0.054 | ~$0.114–0.119 | — |
 | 34k source: product entity page | 2/2 | 2/2 | 2/2 | 1/1 | 1/1 | 1/1 |
 | …pages planned and written | 21–25 | 20–21 | 22–25 | 19 | 27 | 30 |
-| …cost per ingest | ~$0.012–0.016 | ~$0.083–0.088 | ~$0.29–0.32 | ~$0.25 | ~$0.56 | ~$0.80 |
+| …cost per add | ~$0.012–0.016 | ~$0.083–0.088 | ~$0.29–0.32 | ~$0.25 | ~$0.56 | ~$0.80 |
 | 3,300-page wiki: pages written | 32–39 (2/2) | 22 (1/1) | — | — | — | — |
 | …outline prompt / tier | 120,820 tokens — **upper tier** | 83,520 (flat) | | | | |
-| …cost per ingest | **~$0.093–0.097** | ~$0.22 | | | | |
+| …cost per add | **~$0.093–0.097** | ~$0.22 | | | | |
 | Bare JSON (no fence) | 28 of 39 responses | 0 of 24 | 19 of 19 | 7 of 8 | 10 of 10 | 9 of 9 |
-| Chat on the demo domain (×3): grounded, cited, says when the wiki lacks it | yes | yes | yes | — | yes | — |
+| Ask on the demo domain (×3): grounded, cited, says when the wiki lacks it | yes | yes | yes | — | yes | — |
 
-On the large wiki the tier-aware charge (`priceUsageUsd` over the accumulator's per-call split) equalled an independent per-call computation from the page's rates to the micro-dollar; a flat lower-tier quote of the same tokens would have said **$0.037–0.040** — 2.5x under the bill. The batch estimate for that ingest quotes **$0.056–0.113**; the actual $0.093–0.097 sits inside it. Spend for this session's measurements: about $3.3 (Haiku 5.5 large wiki ~$0.19, Haiku 4.5 large wiki ~$0.22, Sonnet 5.5 ~$0.79, Opus 5.5 ~$0.80, Sonnet 5 ~$0.36, Opus 5 ~$0.80, chat ~$0.14, token counting free); the Haiku 5.5 / 4.5 announcement and 34k rows are the morning's chat-only session (~$0.30).
+On the large wiki the tier-aware charge (`priceUsageUsd` over the accumulator's per-call split) equalled an independent per-call computation from the page's rates to the micro-dollar; a flat lower-tier quote of the same tokens would have said **$0.037–0.040** — 2.5x under the bill. The batch estimate for that add quotes **$0.056–0.113**; the actual $0.093–0.097 sits inside it. Spend for this session's measurements: about $3.3 (Haiku 5.5 large wiki ~$0.19, Haiku 4.5 large wiki ~$0.22, Sonnet 5.5 ~$0.79, Opus 5.5 ~$0.80, Sonnet 5 ~$0.36, Opus 5 ~$0.80, Ask ~$0.14, token counting free); the Haiku 5.5 / 4.5 announcement and 34k rows are the morning's chat-only session (~$0.30).
 
 #### How a tiered price is charged, estimated and capped
 
 `TIERED_PRICES` in `llm.js` holds the full schedule (threshold, upper-tier rates); `MODEL_PRICES_USD_PER_MTOK` holds the lower tier, which is the headline price on every row. Every surface that turns tokens into dollars resolves a tiered model through **one** place:
 
-- **Anything already billed** — `chargeForItem` (the batch budget cap), ai-run's `spentFromUsage` (ingest, Health, Compile `spent`), chat's recorded answer price — goes through `priceUsageUsd(model, usage)`. A call is classified by **its own** prompt: `inputTokens + cachedReadTokens + cacheWriteTokens`, the reading that crosses the line earliest. Strictly over the threshold pays the upper tier on every token of that call, output and cache included. `makeUsageAccumulator` records which calls crossed (`totals.aboveTier`), so a run total is priced call by call; a multi-call total **without** that split is priced entirely at the upper tier.
+- **Anything already billed** — `chargeForItem` (the batch budget cap), ai-run's `spentFromUsage` (add, Health, Compile `spent`), Ask's recorded answer price — goes through `priceUsageUsd(model, usage)`. A call is classified by **its own** prompt: `inputTokens + cachedReadTokens + cacheWriteTokens`, the reading that crosses the line earliest. Strictly over the threshold pays the upper tier on every token of that call, output and cache included. `makeUsageAccumulator` records which calls crossed (`totals.aboveTier`), so a run total is priced call by call; a multi-call total **without** that split is priced entirely at the upper tier.
 - **Anything not yet run** — the batch estimate (`estimateOneFile`, per planned call), the compile estimate, `describeRun`, Health's estimate — goes through `estimateCallRates` / `estimateRates`. A planned call is quoted at the upper tier when its estimated prompt, times the model's tokenizer premium, times `TIER_ESTIMATE_MARGIN` (1.5), is over the threshold — i.e. whenever it *could* cross. An unknown size quotes the upper tier.
-- **The composer's mirrored formula** reads `priceTierThresholdTokens` and `priceAbove` off the entry.
+- **The composer's copied formula** reads `priceTierThresholdTokens` and `priceAbove` off the entry.
 - **The structural guard.** `defineOfferableModel` admits a tiered model to the build lane only with a hand-typed full schedule, and at module load prices one call at the threshold and one a token over through `priceUsageUsd`; if those do not come out at exactly the lower and the upper tier, the module refuses to load. A fetched OpenRouter entry that reports *that* its rate changes (`tiered: true`) but not where stays chat-only.
 
 `DEFAULTS.anthropic` stays `claude-haiku-4-5`, although `claude-haiku-5-5` is now cheaper and may build: the maintainer's decision is that a default moves when it is retired, and Haiku 4.5 is the previous generation, not a retired one.
@@ -254,7 +254,7 @@ Retired is **not** the same as the 404 list in `test-chat-model.js` §9: every i
 
 1. **Read side** — `storedSelection` maps a retired build pick to its successor before anything resolves it.
 2. **Write side** — at server start, `migrateRetiredModelSelections()` rewrites the stored pick once and records a note in `.curator-config.json` (`modelMigrationNotes`).
-3. **Browser** — the chat composer's remembered pick (`localStorage['curator-next-chat-model']`) is moved by the same map, served on `GET /api/config/model-retirement` and as `retiredModels` on `/api-keys`; the chat view migrates it before resolving it.
+3. **Browser** — the Ask composer's remembered pick (`localStorage['curator-next-chat-model']`) is moved by the same map, served on `GET /api/config/model-retirement` and as `retiredModels` on `/api-keys`; the Ask view migrates it before resolving it.
 4. **One note** — a banner above the view says what changed and why, for both lanes, until **Dismiss** (`POST /api/config/model-retirement/dismiss`, plus the browser's own note key). It is not shown again.
 
 **The Anthropic fallback chain** is rebuilt on the same generations, still cheapest-first with ties newest-first and every rung priced and build-lane: `claude-haiku-5-5` (cheaper than the default even at its upper tier) → `claude-sonnet-5-5` → `claude-sonnet-5`.
@@ -265,12 +265,12 @@ The governing principle is **one model builds your brain; you choose freely when
 
 | Lane | Surface | Persistence | Scope |
 |---|---|---|---|
-| **Build** | **Settings › AI model & keys → Your AI model** (the picker; with Pro on, also **Change…**, the full list) | Server-side, in `selectedModels` in `.curator-config.json`, keyed **per provider** | **Ingest, AI Health scans, Compile to Wiki, and chat** — everything |
-| **Chat** | **Chat composer → Model dropdown** | `localStorage` in that browser (`curator-next-chat-model`) — sticky across conversations and restarts, **not** per-conversation | **Chat only** |
+| **Build** | **Settings › AI model & keys → Your AI model** (the picker; with Pro on, also **Change…**, the full list) | Server-side, in `selectedModels` in `.curator-config.json`, keyed **per provider** | **Add, AI Health scans, Compile to Wiki, and Ask** — everything |
+| **Ask** | **Ask composer → Model dropdown** | `localStorage` in that browser (`curator-next-chat-model`) — sticky across conversations and restarts, **not** per-conversation | **Ask only** |
 
-The build lane is **one setting rather than one per feature, deliberately**: Health scans read the same wiki that ingest wrote, in the same shapes, so there is nothing to gain from splitting them and a divergent pair would let the wiki be built and maintained by two models that disagree about it. It is also not a convention that could drift — `health-ai.js`, `compile.js` and `query.js` all call `generateText` **without an options argument**, so a per-model override there is inexpressible rather than merely unused. The structural argument is in [architecture.md → Two lanes](architecture.md#two-lanes-one-model-builds-the-wiki-chat-chooses-per-call).
+The build lane is **one setting rather than one per feature, deliberately**: Health scans read the same wiki that add wrote, in the same shapes, so there is nothing to gain from splitting them and a divergent pair would let the wiki be built and maintained by two models that disagree about it. It is also not a convention that could drift — `health-ai.js`, `compile.js` and `query.js` all call `generateText` **without an options argument**, so a per-model override there is inexpressible rather than merely unused. The structural argument is in [architecture.md → Two lanes](architecture.md#two-lanes-one-model-builds-the-wiki-ask-chooses-per-call).
 
-The split between the lanes is about money and reversibility: ingest is the dominant token consumer, so trying an expensive model on one chat must not change what the next ingest costs. Note there is **no "follow the default" row in the composer menu** — to return, the user picks the default model explicitly. In Settings there *is* a **Follow the app default** button, and it is the only route back to the un-pinned state: picking today's default model by hand **pins** it, which is a different thing (a pinned choice survives a Curator release that bumps `DEFAULTS`; following does not).
+The split between the lanes is about money and reversibility: add is the dominant token consumer, so trying an expensive model on one Ask must not change what the next add costs. Note there is **no "follow the default" row in the composer menu** — to return, the user picks the default model explicitly. In Settings there *is* a **Follow the app default** button, and it is the only route back to the un-pinned state: picking today's default model by hand **pins** it, which is a different thing (a pinned choice survives a Curator release that bumps `DEFAULTS`; following does not).
 
 **A pin is per provider, and only the active provider's pin is live.** `resolveProviderDefault` selects the provider first and consults `storedSelection(provider)` second, so a model pinned under the non-active provider is stored but dormant until that provider is made active. This matters when reading a bug report: "my pinned model isn't being used" is far more often an inactive provider than a router fault.
 
@@ -285,29 +285,29 @@ Resolution precedence is `per-call preferModel > LLM_MODEL > stored selection > 
 | `promotionUntilIso` / `standardPriceFromIso` | The dates a promotion runs to and the standard price starts from, or `null`. |
 | `maxOutput` | Hard output ceiling, in tokens. |
 | `thinks` | Does it spend **hidden reasoning tokens**? Those are billed as *output* and drawn from the *same* budget as the answer. |
-| `jsonRaw` | Does a raw `JSON.parse` of the ingest outline succeed, or is the `jsonrepair` fence-stripping fallback load-bearing? |
+| `jsonRaw` | Does a raw `JSON.parse` of the adding outline succeed, or is the `jsonrepair` fence-stripping fallback load-bearing? |
 | `tokenizerFactor` | Measured **input-side** token multiplier against the provider's older tokenizer. `1.0` = no premium. |
 | `suitability` | `general` · `chat-only` · `caution` — see below. |
 | `note` | The measured reason behind `suitability`, written to be shown to a user verbatim. |
 
 `suitability` describes **fitness for a feature** and nothing else. Cost lives in the price fields and hidden reasoning spend lives in `thinks`; folding either into `caution` would put five of seven Gemini models in one bucket and the label would stop meaning anything.
 
-- **`general`** — measured clean for every feature, ingest included.
-- **`chat-only`** — measured *unfit for ingest specifically*. Ingest is JSON mode; chat is text mode and is unaffected by a JSON defect, so the model stays genuinely useful for chat instead of being hidden. `gemini-3.5-flash-lite` is the founding case.
+- **`general`** — measured clean for every feature, add included.
+- **`chat-only`** — measured *unfit for add specifically*. Add is JSON mode; Ask is text mode and is unaffected by a JSON defect, so the model stays genuinely useful for Ask instead of being hidden. `gemini-3.5-flash-lite` is the founding case.
 - **`caution`** — usable everywhere, but carries a measured downside (a scheduled price rise, thinner outlines than a *cheaper* model, a same-priced sibling that beat it) that the user must see before choosing it.
 
 #### `chat-only` is now ENFORCED, and until this release it was not
 
 This is a **behaviour change to an existing feature**, not new plumbing, and a user who had pinned a chat-only model will see the app behave differently.
 
-`suitability: 'chat-only'` used to be read in exactly three places, all of them badge rendering. Nothing acted on it. The route that pins a build model checked only that the id was in the catalogue and that the provider's key was saved — so a user could pin `gemini-3.5-flash-lite`, the model measured emitting unrepairable JSON in 2 of 9 real ingest runs, as the model that builds their wiki, and the app accepted the click while the badge beside it said *not for ingest*. **A label the code does not honour is worse than no label**: it reports that a decision was checked when it was not.
+`suitability: 'chat-only'` used to be read in exactly three places, all of them badge rendering. Nothing acted on it. The route that pins a build model checked only that the id was in the catalogue and that the provider's key was saved — so a user could pin `gemini-3.5-flash-lite`, the model measured emitting unrepairable JSON in 2 of 9 real add runs, as the model that builds their wiki, and the app accepted the click while the badge beside it said *not for add*. **A label the code does not honour is worse than no label**: it reports that a decision was checked when it was not.
 
 The lane is now a predicate — `isBuildLaneModel(provider, id)`, derived from `suitability` and nothing else, so exactly one place decides a model's lane — and it is applied at two layers:
 
-1. **The pin route refuses it**, with a message naming the model, saying why, and pointing out that it is still selectable in chat. A silent no-op there would read as the picker being broken.
+1. **The pin route refuses it**, with a message naming the model, saying why, and pointing out that it is still selectable in Ask. A silent no-op there would read as the picker being broken.
 2. **A pin that is already stored falls back** to the provider default when the build lane resolves. Write-time refusal alone would be insufficient in both directions: a selection saved before this release is already on disk, and a model can be re-classified `chat-only` *after* it was validly pinned. Read-side enforcement is what covers both.
 
-**Chat is deliberately untouched.** A chat-only model stays fully pickable in the composer — the verdict says *unfit for ingest*, and hiding it from chat would be the over-correction the verdict exists to avoid. The refusal also fails closed and cheaply: an unknown provider, an unknown id, or an id we do not offer all return `false`, and the response to `false` is the provider default, which is that provider's cheapest model. The worst case of a false negative is spending *less* than the user asked for.
+**Ask is deliberately untouched.** A chat-only model stays fully pickable in the composer — the verdict says *unfit for add*, and hiding it from Ask would be the over-correction the verdict exists to avoid. The refusal also fails closed and cheaply: an unknown provider, an unknown id, or an id we do not offer all return `false`, and the response to `false` is the provider default, which is that provider's cheapest model. The worst case of a false negative is spending *less* than the user asked for.
 
 ### The three measured surprises worth knowing
 
@@ -319,7 +319,7 @@ The lane is now a predicate — `isBuildLaneModel(provider, id)`, derived from `
 
 ### Two rules that keep the catalogue honest
 
-**A model may not be offered for a feature it has never been measured against.** A real, documented, priced model that nobody has run against the real ingest prompt sits in `AWAITING_MEASUREMENT` with the reason, and the suite asserts it carries no price, is not a default, is not a fallback rung, and is refused by `getProviderInfo`. To promote one: probe it live with the real prompt, then add its price, cap and measured fields together. (Its two entries, `claude-opus-4-7` and `claude-opus-4-6`, were retired rather than measured on 2026-10-08; the list is empty today.)
+**A model may not be offered for a feature it has never been measured against.** A real, documented, priced model that nobody has run against the real add prompt sits in `AWAITING_MEASUREMENT` with the reason, and the suite asserts it carries no price, is not a default, is not a fallback rung, and is refused by `getProviderInfo`. To promote one: probe it live with the real prompt, then add its price, cap and measured fields together. (Its two entries, `claude-opus-4-7` and `claude-opus-4-6`, were retired rather than measured on 2026-10-08; the list is empty today.)
 
 **A model may not be offerable unless it is fully specified.** This is structural, not a convention: `OFFERABLE_MODELS` entries are built by a factory that **throws at module load** if any measured field is missing, if the id has no entry in `MODEL_PRICES_USD_PER_MTOK`, or if it has no entry in the provider's output-cap map. Price and ceiling are **derived** from those tables rather than re-typed into the entry, so there is no second copy to drift — two hand-maintained copies of one fact is this repo's named cause of the v3.2.0 CRITICAL, and here the fact is a number a user makes a spending decision from.
 
@@ -336,7 +336,7 @@ That split is the whole point. A **fallback chain** picks *for* the user, silent
 
 Current entries:
 
-- *(none since 2026-11-07.)* **`gemini-3.5-flash-lite`** was dominated by `gemini-2.5-flash` until that model was retired; the record: Identical $0.30/$2.50, but 2 of 9 live runs against the real ingest prompt returned JSON that *neither* `JSON.parse` nor `jsonrepair` could fix (a dropped object key, `finishReason: STOP` — a generation defect, not truncation the output-token-limit ladder could route around). `gemini-2.5-flash` was 3/3 clean on the identical probe and plans wider outlines. It was pulled from the Gemini chain on 2026-08-26 by a bespoke pair of assertions naming it specifically; those are now folded into this list, so the *next* dominated model is caught by the same class invariant instead of needing its own pair.
+- *(none since 2026-11-07.)* **`gemini-3.5-flash-lite`** was dominated by `gemini-2.5-flash` until that model was retired; the record: Identical $0.30/$2.50, but 2 of 9 live runs against the real add prompt returned JSON that *neither* `JSON.parse` nor `jsonrepair` could fix (a dropped object key, `finishReason: STOP` — a generation defect, not truncation the output-token-limit ladder could route around). `gemini-2.5-flash` was 3/3 clean on the identical probe and plans wider outlines. It was pulled from the Gemini chain on 2026-08-26 by a bespoke pair of assertions naming it specifically; those are now folded into this list, so the *next* dominated model is caught by the same class invariant instead of needing its own pair.
 - *(`claude-opus-4-5`, dominated by `claude-opus-5` at the identical $5/$25, left this list when it was retired from the catalogue on 2026-10-08, together with `claude-opus-4-8` and `claude-sonnet-4-5`, the two models this section recorded as considered and deliberately not listed.)*
 
 `claude-sonnet-5` and `claude-sonnet-5-5` share a price ($2/$10); the newer one measured wider plans (22–25 pages against 19 on the same source) and cheaper cached reads, but Sonnet 5 is **not** listed as dominated: it is a live fallback rung, and the comparison rests on one source and a handful of runs.
@@ -357,14 +357,14 @@ The guard is exercised on **both sides of the boundary today**, not on the day i
 
 ### Where the allow-list is enforced
 
-Inside **`getProviderInfo()`** — the single producer of the model string every SDK and adapter receives — and nowhere else. Validating at a route would leave the other seven `generateText` entry points (ingest, compile, chat, query, health-AI, shared-brain, diagnostics) open **and** create a second hand-maintained copy of the guard, which is exactly the shape that produced the v3.2.0 CRITICAL.
+Inside **`getProviderInfo()`** — the single producer of the model string every SDK and adapter receives — and nowhere else. Validating at a route would leave the other seven `generateText` entry points (add, compile, Ask, query, health-AI, shared-brain, diagnostics) open **and** create a second hand-maintained copy of the guard, which is exactly the shape that produced the v3.2.0 CRITICAL.
 
 A model id that is not offerable for the resolved provider is **refused by falling back to that provider's default**, not by throwing. Two reasons, both about failing safe:
 
-1. A stored selection can outlive the model it names — a user picks a model, we later pull it after a bad live probe, and their saved preference now points at an id we refuse. Throwing would hard-fail every chat and every ingest for that user; falling back keeps them working.
+1. A stored selection can outlive the model it names — a user picks a model, we later pull it after a bad live probe, and their saved preference now points at an id we refuse. Throwing would hard-fail every Ask and every add for that user; falling back keeps them working.
 2. The default is the **cheapest** model on that provider, so a refusal can only ever spend *less* than the user asked for, never more.
 
-This mirrors `normalizeChatProvider` (invalid provider → `null` → global) and `anthropicMaxOutputTokens` (unknown id → conservative cap). A caller that needs to know a refusal happened can compare: `getProviderInfo` returns the model it actually resolved, so `result.model !== requested` is the signal. Prototype-pollution inputs (`__proto__`, `constructor`, `toString`) are refused **by construction** — `isOfferableModel` scans an array comparing with `===`, so no object is ever indexed by the caller's string.
+This read-only copies `normalizeChatProvider` (invalid provider → `null` → global) and `anthropicMaxOutputTokens` (unknown id → conservative cap). A caller that needs to know a refusal happened can compare: `getProviderInfo` returns the model it actually resolved, so `result.model !== requested` is the signal. Prototype-pollution inputs (`__proto__`, `constructor`, `toString`) are refused **by construction** — `isOfferableModel` scans an array comparing with `===`, so no object is ever indexed by the caller's string.
 
 **There is one case where falling back is not available, and it throws instead.** Falling back presumes the provider *has* a default to fall back to. Every provider now carries a pinned one, so this branch is **not reachable in the shipping configuration** — but it is deliberately kept, because it is the guard that makes adding a fourth provider safe. If a provider is ever wired up before a build-lane model has been measured for it, resolving it for the build lane with no per-call override yields no model to send, and that is refused at this same single chokepoint — the only correct place, since it is the one producer of the model string — with wording chosen to avoid every substring the recovery classifiers key on, so it cannot be mistaken for a token-limit, a missing model or an overload, retried with backoff, or used to walk a fallback chain. Failing there makes the failure loud, free and actionable; passing an empty model through would turn a configuration problem into an opaque provider error several layers away.
 
@@ -379,14 +379,14 @@ The answer is **two admission standards over one catalogue, split by lane**. It 
 
 | Lane | What it runs | What a model must satisfy to enter it |
 |---|---|---|
-| **Build** — ingest, AI Health scans, Compile | Writes pages into the user's wiki | **Hand-measured against the real ingest outline prompt.** Unchanged from the standard the 14 hand-measured models were held to. |
-| **Chat** | Answers one question | Whatever the user's key unlocks, after the structural filters below — **clearly labelled as unmeasured**. |
+| **Build** — add, AI Health scans, Compile | Writes pages into the user's wiki | **Hand-measured against the real add outline prompt.** Unchanged from the standard the 14 hand-measured models were held to. |
+| **Ask** | Answers one question | Whatever the user's key unlocks, after the structural filters below — **clearly labelled as unmeasured**. |
 
-> **Status: the chat lane's live-catalogue overlay is POPULATED, on demand.** The previous release shipped `fetchOpenRouterCatalogue()`, `openRouterRecordToSpec()` and `setOpenRouterCatalogue()` fully tested with **zero production callers**, so both lanes offered the same three models. `POST /api/config/openrouter/sync` is the join, driven by **Refresh model list** in Settings; it fetches, filters, admits, persists, and reports the funnel below. On one measured run (28 August 2026) it took `listOfferableModels('openrouter')` from **3 entries to 192**. It is now **also fetched automatically at startup when the catalogue is absent or older than `OPENROUTER_CATALOGUE_MAX_AGE_MS` (24 h)** — see [Automatic catalogue sync](#automatic-catalogue-sync) — and nothing fetched can reach the build lane.
+> **Status: the Ask lane's live-catalogue overlay is POPULATED, on demand.** The previous release shipped `fetchOpenRouterCatalogue()`, `openRouterRecordToSpec()` and `setOpenRouterCatalogue()` fully tested with **zero production callers**, so both lanes offered the same three models. `POST /api/config/openrouter/sync` is the join, driven by **Refresh model list** in Settings; it fetches, filters, admits, persists, and reports the funnel below. On one measured run (28 August 2026) it took `listOfferableModels('openrouter')` from **3 entries to 192**. It is now **also fetched automatically at startup when the catalogue is absent or older than `OPENROUTER_CATALOGUE_MAX_AGE_MS` (24 h)** — see [Automatic catalogue back up](#automatic-catalogue-back-up) — and nothing fetched can reach the build lane.
 >
 > **No standing catalogue count appears in this document, and that is deliberate.** OpenRouter's list moved by **seven records inside five hours** on the day it was measured. Any absolute number here would be wrong within the week; the *method* is what is stable, so every figure below is dated.
 
-### Automatic catalogue sync
+### Automatic catalogue back up
 
 **The problem it fixed.** Until this release the OpenRouter catalogue was populated *only* by the
 Settings button. A user with an OpenRouter key who never found that button saw the five static
@@ -414,7 +414,7 @@ button remain, unchanged.
 
 ### The fetched catalogue is persisted, and re-checked on the way back in
 
-A refresh writes the admitted **specs** to `<user-data>/.openrouter-catalogue.json` — a sidecar, deliberately *not* `.curator-config.json`, which is the credential store: it is 538 bytes, `chmod 0600`, atomically rewritten on every Settings save, and putting a few hundred kilobytes of third-party data in the blast radius of every key write is not a trade worth making for a list that one unauthenticated GET can rebuild. Persistence is **best-effort**: a disk failure never fails a sync that already succeeded over the network, and the panel says the models are loaded for this session only.
+A refresh writes the admitted **specs** to `<user-data>/.openrouter-catalogue.json` — a sidecar, deliberately *not* `.curator-config.json`, which is the credential store: it is 538 bytes, `chmod 0600`, atomically rewritten on every Settings save, and putting a few hundred kilobytes of third-party data in the blast radius of every key write is not a trade worth making for a list that one unauthenticated GET can rebuild. Persistence is **best-effort**: a disk failure never fails a backup that already succeeded over the network, and the panel says the models are loaded for this session only.
 
 At boot the file is fed **back through the same admission function** the network path uses. A persisted entry gets no more trust than a freshly fetched one, which has three consequences, all intended: a model that has since become inadmissible is **dropped rather than grandfathered**; a hand-edited file claiming `suitability: 'general'` **cannot promote itself** into the lane that writes the wiki; and the price and free registries are rebuilt from the reload, so they cannot drift from what is offered. A corrupt or unreadable file restores nothing and never throws.
 
@@ -422,7 +422,7 @@ At boot the file is fed **back through the same admission function** the network
 
 ### Why the standards differ: the consequence is asymmetric
 
-A bad chat answer costs one answer, and **you can see it** — it is prose, on your screen, and you can ask again on a different model for the price of another question. A bad ingest is not like that. It writes pages into the wiki permanently, it does so across a document you will not re-read, and you have already paid for it. The wiki is the thing this whole app exists to protect, and ingest is by far the largest token consumer in it.
+A bad answer costs one answer, and **you can see it** — it is prose, on your screen, and you can ask again on a different model for the price of another question. A bad add is not like that. It writes pages into the wiki permanently, it does so across a document you will not re-read, and you have already paid for it. The wiki is the thing this whole app exists to protect, and add is by far the largest token consumer in it.
 
 So the lanes are not "strict" and "lax". They are two different bets with two different downsides, priced accordingly.
 
@@ -430,22 +430,22 @@ So the lanes are not "strict" and "lax". They are two different bets with two di
 
 From the live catalogue, models are refused by construction rather than by judgement, because in each case the refusal follows from something the app cannot do rather than from a preference. The rules are applied in a fixed order and each rejected model is attributed to the **first** rule it fails, so the funnel the user sees is reproducible:
 
-- **No JSON mode at all.** Ingest asks for structured output. A model whose published parameters include no way to request it cannot serve the build lane, and the app will not pretend otherwise. (This is candidacy, not a guarantee — see below.)
+- **No JSON mode at all.** Add asks for structured output. A model whose published parameters include no way to request it cannot serve the build lane, and the app will not pretend otherwise. (This is candidacy, not a guarantee — see below.)
 - **Router ids whose price is published as unknown.** An aggregator can offer meta-models that decide *at request time* which real model serves you, and whose price is therefore unknowable until after the call. Every cost surface in this app quotes a price **before** you choose. A model whose price cannot be stated before the call is incompatible with that, so it is refused rather than displayed with a blank.
 - **Moving aliases.** Some ids are pointers that resolve to whatever the vendor currently considers newest. Pinning one means what you picked can change underneath you with no signal — the exact silent-swap the app refuses one layer down by forbidding provider substitution on every request.
 - **Batch-only endpoints.** OpenRouter publishes a `<model>:batch` variant beside many models. It carries the same capability metadata as the model it shadows — same context, same output ceiling, same parameters — and answers every **synchronous** request with `404 "only available through the Batch API"`. The Curator makes only synchronous calls, so such a row is not slow or degraded, it is dead. Two things make it worth its own rule rather than a footnote: the batch variant is priced at roughly **half** its usable twin, and the picker sorts cheapest-first, so the dead rows cluster at the *top* of the list. Measured on a 2 September 2026 snapshot: **66 `:batch` records, 57 of which passed every other rule**, with the first one landing at position 8 and nine of them inside the top 40. The rule reads two independent signals — the exact final id segment `:batch`, and a display name ending in `" (batch)"` — and either alone refuses. It must not touch the twin: `google/gemini-2.5-flash-lite:batch` is refused while `google/gemini-2.5-flash-lite` stays eligible, because a rule that hid a working model would be worse than the defect it fixes. `:free`, a live and usable suffix, is deliberately untouched.
-- **An output ceiling below 24,576 tokens, or none published at all.** That figure is what the Phase-1 ingest outline actually requests; a model beneath it is structurally unable to serve one however well it scores on anything else. Real examples exist in the live catalogue at 4,000 and 7,372 tokens — both pass every other filter. "No ceiling published" and "a ceiling of zero" get **different reason codes**: the first is *the API did not say*, the second is *the API said no*, and collapsing the two is the fact-vs-absence bug this repo keeps finding.
+- **An output ceiling below 24,576 tokens, or none published at all.** That figure is what the Phase-1 add outline actually requests; a model beneath it is structurally unable to serve one however well it scores on anything else. Real examples exist in the live catalogue at 4,000 and 7,372 tokens — both pass every other filter. "No ceiling published" and "a ceiling of zero" get **different reason codes**: the first is *the API did not say*, the second is *the API said no*, and collapsing the two is the fact-vs-absence bug this repo keeps finding.
 - **A context window below 32,768 tokens** — and, separately, **below 131,072 for the BUILD lane**. Both figures are **derived from the app's own budgets** (v3.45.0), not from a model we happen to ship.
   - **Build: 131,072.** The measured working set is an 80,000-character `TEXT_CAP` plus the index and slug inventory — a real outline prompt of ~341,005 characters ≈ **85,000 tokens** — plus `MULTI_PHASE_OUTLINE_TOKENS` = **24,576** of output: **109,576 tokens** the model must hold at once. 131,072 is that plus ~19.6% headroom, and the first catalogue tier boundary above it.
-  - **Chat: 32,768.** `CONTENT_BUDGET_CHARS` 60,000 + `CATALOGUE_BUDGET_CHARS` 12,000 ≈ 18,000 tokens, plus the 8,192-token output request ≈ **26,000**. 32,768 is the tier boundary above that.
-  - **Only the chat floor REJECTS.** It is the admission gate, because every fetched entry is admitted into the chat lane by construction. The build floor is a **facet**: it sets a `lanes.build` flag and contributes no rejection reason. Making it a second gate would hide chat-capable models from chat — the single-floor defect one level down.
+  - **Ask: 32,768.** `CONTENT_BUDGET_CHARS` 60,000 + `CATALOGUE_BUDGET_CHARS` 12,000 ≈ 18,000 tokens, plus the 8,192-token output request ≈ **26,000**. 32,768 is the tier boundary above that.
+  - **Only the Ask floor REJECTS.** It is the admission gate, because every fetched entry is admitted into the Ask lane by construction. The build floor is a **facet**: it sets a `lanes.build` flag and contributes no rejection reason. Making it a second gate would hide chat-capable models from Ask — the single-floor defect one level down.
 
-  **This replaced a parity rule** — *not worse on context than `claude-haiku-4.5`, which publishes 200,000* — that was simultaneously too high for build and far too high for chat, and that **ejected the app's own OpenRouter fallback rung** (`ibm-granite/granite-4.0-h-micro`, 131,000, measured 9/9 clean). Measured on the pinned 2026-09-02 snapshot of 421 records: the old gate admitted **162**; the new one admits **218** for chat, of which **201** clear the build floor.
+  **This replaced a parity rule** — *not worse on context than `claude-haiku-4.5`, which publishes 200,000* — that was simultaneously too high for build and far too high for Ask, and that **ejected the app's own OpenRouter fallback rung** (`ibm-granite/granite-4.0-h-micro`, 131,000, measured 9/9 clean). Measured on the pinned 2026-09-02 snapshot of 421 records: the old gate admitted **162**; the new one admits **218** for Ask, of which **201** clear the build floor.
 
 - **The hand-typed tables are held to the same rules (v3.45.0).** `OFFERABLE_MODELS` and `FALLBACK_CHAINS` used to be exempt *structurally* — nothing ran them through the filter — which is how a fallback rung came to fail the app's own floor unnoticed. `auditStaticOffers()` now runs every static offer and every rung through `checkStaticEntry`, applying the four rules that are decidable from a hand-typed entry (moving alias, batch-only, output ceiling, context window) and **naming the four that are not**, with the reason. Anything that falls short must carry an explicit entry in `STATIC_ELIGIBILITY_EXEMPTIONS`. **There is exactly one**: granite, at 131,000 against a 131,072 build floor — 72 tokens short of a rounded tier boundary while clearing the *measured* requirement by 21,424. Direct evidence from the real workload outranks a proxy for the absence of it; lowering the floor to admit one favourite would destroy the derivation, so the disagreement is written down instead.
 - **A declared retirement date within 30 days.** `moonshotai/kimi-k2.5` passed every other rule and expired **three days** after the fetch. A risk flag is the right shape for a fact the user should weigh; it is the wrong shape for a model that will stop existing inside the release's own lifetime. ⚠ **This rule needs an injected clock and cannot read one itself** — see [Purity and the clock](#purity-and-the-clock) below.
 
-**Tiered (long-context) pricing is a fifth refusal, and only for the build lane.** Some models change their rate above a prompt-size threshold — one common case doubles both rates above 200,000 prompt tokens. The Curator's price model is a single `{input, output}` pair, and every consumer of it assumes one rate per model. A flat entry would therefore quote **half the real rate on exactly the largest ingests**, which is where a user spends most — and no ordering assertion would notice, because array order survives a doubling. Such a model is admitted **chat-only, structurally**: the factory refuses to build it as anything else. That is safe for the specific reason that chat's prompt is bounded and small — on the order of 20k tokens against a threshold an order of magnitude higher — so the flat rate quoted for chat is the rate actually billed. The build lane, the only lane that can cross a threshold, cannot reach these models at all.
+**Tiered (long-context) pricing is a fifth refusal, and only for the build lane.** Some models change their rate above a prompt-size threshold — one common case doubles both rates above 200,000 prompt tokens. The Curator's price model is a single `{input, output}` pair, and every consumer of it assumes one rate per model. A flat entry would therefore quote **half the real rate on exactly the largest adds**, which is where a user spends most — and no ordering assertion would notice, because array order survives a doubling. Such a model is admitted **chat-only, structurally**: the factory refuses to build it as anything else. That is safe for the specific reason that Ask's prompt is bounded and small — on the order of 20k tokens against a threshold an order of magnitude higher — so the flat rate quoted for Ask is the rate actually billed. The build lane, the only lane that can cross a threshold, cannot reach these models at all.
 
 **An eighth rule exists and is OFF by default: text output.** A model whose declared output modalities exclude text raises a **high-severity risk flag** but is not rejected, because the field is frequently absent and treating "did not say" as "cannot" would eject models on silence. It can be switched to a rejection deliberately.
 
@@ -472,7 +472,7 @@ From the live catalogue, models are refused by construction rather than by judge
 
 `eligible: true` means **"nothing in the published metadata disqualifies this model"**. It is a fact about metadata: checkable, reproducible, derivable from a payload with no network and no clock. It is the *absence of a disqualifier*, which is not the *presence of a qualification*.
 
-`suitability` is the other thing entirely, and it requires measurement — nine real runs against the real ingest prompt. The eligibility module is written so it cannot blur the two: it never scores, never ranks, never recommends, and never emits the words *good*, *capable*, *reliable* or *measured*. Everything it produces is a fact plus a structured reason code.
+`suitability` is the other thing entirely, and it requires measurement — nine real runs against the real add prompt. The eligibility module is written so it cannot blur the two: it never scores, never ranks, never recommends, and never emits the words *good*, *capable*, *reliable* or *measured*. Everything it produces is a fact plus a structured reason code.
 
 Two consequences that must not be tidied away:
 
@@ -483,19 +483,19 @@ Two consequences that must not be tidied away:
 
 `src/brain/openrouter-eligibility.js` is **pure**: no network, no filesystem, no `Date.now()`, no `Math.random()`. Every threshold is injected via `opts`, and the current instant is `opts.now`.
 
-That purity has one sharp edge, and it is the reason the sync route has a guard nobody would think to add. With no clock injected, the expiry rule **cannot evaluate anything, so it abstains** — silently, and without rejecting. Measured on the live catalogue: **194 eligible with no clock, 193 with one**, and the model that differs expired three days later. A caller that forgets `opts.now` therefore ships an expiring model while every layer reports success.
+That purity has one sharp edge, and it is the reason the Backup route has a guard nobody would think to add. With no clock injected, the expiry rule **cannot evaluate anything, so it abstains** — silently, and without rejecting. Measured on the live catalogue: **194 eligible with no clock, 193 with one**, and the model that differs expired three days later. A caller that forgets `opts.now` therefore ships an expiring model while every layer reports success.
 
-So `syncOpenRouterCatalogue()` injects the clock at the impure boundary (it already touches the network), and then **reads back the module's own report of whether the clock landed** rather than trusting that the option name was spelt correctly. If it did not land, the sync **refuses and changes nothing** — "we could not check" must never be served as "we checked". `clockSupplied` is tri-state: a report that does not say is `null`, never `true`.
+So `syncOpenRouterCatalogue()` injects the clock at the impure boundary (it already touches the network), and then **reads back the module's own report of whether the clock landed** rather than trusting that the option name was spelt correctly. If it did not land, the Backup **refuses and changes nothing** — "we could not check" must never be served as "we checked". `clockSupplied` is tri-state: a report that does not say is `null`, never `true`.
 
 ### Why measurement cannot be automated *for a fresh install* — and what changes once you have a wiki
 
 The obvious idea is to qualify a model on demand: the user picks one, the app probes it, and if the probe passes it enters the build lane. Three of the four objections below still hold, and they shape everything about how qualification works. **Exactly one of them turned out to be a statement about a *fresh install* rather than about probing as such** — and correcting it is what made [on-wiki qualification](#on-wiki-qualification--measuring-a-model-against-your-own-pages) possible.
 
-**Metadata says a model ACCEPTS JSON mode. It cannot say the JSON PARSES.** *Still holds — and is why a probe has to exist at all.* Those are different claims, and this project's own catalogue is the proof. `gemini-3.5-flash-lite` advertises structured output and honours the request — and in 2 of 9 live runs against the real ingest prompt it returned JSON that neither `JSON.parse` nor the `jsonrepair` fallback could recover: a dropped object key, unrecoverable because repair would have to invent it. In an aggregator's metadata that model looks fully JSON-capable, because it is. The defect is in what comes back, not in what is supported. `z-ai/glm-4.7` is the same shape and worse: it clears every structural filter this app has, it is **fast**, and it returned unrepairable output in **9 of 9** runs.
+**Metadata says a model ACCEPTS JSON mode. It cannot say the JSON PARSES.** *Still holds — and is why a probe has to exist at all.* Those are different claims, and this project's own catalogue is the proof. `gemini-3.5-flash-lite` advertises structured output and honours the request — and in 2 of 9 live runs against the real add prompt it returned JSON that neither `JSON.parse` nor the `jsonrepair` fallback could recover: a dropped object key, unrecoverable because repair would have to invent it. In an aggregator's metadata that model looks fully JSON-capable, because it is. The defect is in what comes back, not in what is supported. `z-ai/glm-4.7` is the same shape and worse: it clears every structural filter this app has, it is **fast**, and it returned unrepairable output in **9 of 9** runs.
 
-**A probe a *new install* could run would be a toy probe — but that is a claim about the PROMPT, not about probing.** A realistic ingest outline prompt measured **341,005 characters**, and the fixed scaffold The Curator contributes to it is about **3,500 characters** — roughly **1%**. Everything else is the user's own material: their `index.md`, their entity and concept filenames, and their own source document. A fresh install has none of it, so the only prompt it could assemble is the small synthetic one [this document forbids](#verify-a-chain-against-the-live-api-not-against-memory), and forbids for a measured reason: a trivial prompt returns a shape that passes green while a real prompt returns one that fails.
+**A probe a *new install* could run would be a toy probe — but that is a claim about the PROMPT, not about probing.** A realistic add outline prompt measured **341,005 characters**, and the fixed scaffold The Curator contributes to it is about **3,500 characters** — roughly **1%**. Everything else is the user's own material: their `index.md`, their entity and concept filenames, and their own source document. A fresh install has none of it, so the only prompt it could assemble is the small synthetic one [this document forbids](#verify-a-chain-against-the-live-api-not-against-memory), and forbids for a measured reason: a trivial prompt returns a shape that passes green while a real prompt returns one that fails.
 
-But **a user who wants to ingest with a different model has a wiki by definition** — that is what they are proposing to spend it on. Their own index *is* the realistic prompt. So this objection rules out probing at install time and rules out nothing else, and the rest of this argument was reasoned about a case that is not the one that matters. What follows from it is a hard requirement rather than a permission: a qualification run assembles the **real** `buildOutlinePrompt` from a real domain, read-only, and **refuses** if the domain is too thin to produce one. It never synthesises a prompt in order to have something to measure.
+But **a user who wants to add with a different model has a wiki by definition** — that is what they are proposing to spend it on. Their own index *is* the realistic prompt. So this objection rules out probing at install time and rules out nothing else, and the rest of this argument was reasoned about a case that is not the one that matters. What follows from it is a hard requirement rather than a permission: a qualification run assembles the **real** `buildOutlinePrompt` from a real domain, read-only, and **refuses** if the domain is too thin to produce one. It never synthesises a prompt in order to have something to measure.
 
 **One probe cannot see a 2-in-9 defect.** *Still holds, and is the reason nine runs is a floor and not a default.* At roughly a 22% failure rate, a single run passes a broken model about **78%** of the time. Fewer than nine runs are recorded honestly, with their run count on screen — and qualify nothing.
 
@@ -505,7 +505,7 @@ But **a user who wants to ingest with a different model has a wiki by definition
 
 ### On-wiki qualification — measuring a model against your own pages
 
-An eligible OpenRouter model that has only ever been offered for chat can be promoted into the **build lane** (ingest, Wiki Health, Compile) by measuring it against the user's own wiki. `src/brain/openrouter-qualify.js` is the measurer; `POST /api/config/openrouter/qualify` drives it.
+An eligible OpenRouter model that has only ever been offered for Ask can be promoted into the **build lane** (add, Health, Compile) by measuring it against the user's own wiki. `src/brain/openrouter-qualify.js` is the measurer; `POST /api/config/openrouter/qualify` drives it.
 
 **What a run actually does**
 
@@ -514,15 +514,15 @@ An eligible OpenRouter model that has only ever been offered for chat can be pro
 3. **Nine runs of the real prompt, through the production adapter.** The prompt is assembled **once** and reused byte-identically, so the runs are comparable to each other. It deliberately does **not** go through `generateText`: that would apply the offerable allow-list and silently demote the candidate to the provider default (measuring `upstage/solar-pro4` nine times and filing it under the candidate's name), fold in the retry loop and fallback chain (confounding latency, spend *and* model identity), and convert `finish_reason: "length"` into a throw — turning the most expensive failure mode into an opaque error instead of a measurement.
 4. **The run is cancellable, and closing the connection is the cancel.** There is no separate cancel endpoint and no run id to get wrong: the connection carrying the progress owns the run. A cancelled run settles as `CANCELLED`, is **never** stored, and is never recorded as a model defect — persisting it would overwrite a real earlier measurement with a stub.
 
-**How each run is classified.** Three parse classes — `raw` (bare `JSON.parse` succeeded), `repaired` (the repair pass recovered it), `unrepairable` — plus an **independent usability gate**, because the two fail separately: a `raw` run can still be unusable (an empty `pages` array parses perfectly and plans nothing). The gate is ingest's own `usablePageArray`, imported rather than re-implemented, so it cannot drift from what ingest actually accepts.
+**How each run is classified.** Three parse classes — `raw` (bare `JSON.parse` succeeded), `repaired` (the repair pass recovered it), `unrepairable` — plus an **independent usability gate**, because the two fail separately: a `raw` run can still be unusable (an empty `pages` array parses perfectly and plans nothing). The gate is add's own `usablePageArray`, imported rather than re-implemented, so it cannot drift from what add actually accepts.
 
 **The honesty rules, which *are* the feature**
 
-- **`repaired` is not a failure.** `claude-haiku-4-5` — the shipping Anthropic default — fences its outline in a markdown code block **3 times out of 3**, so a raw parse fails on 100% of its responses and every Anthropic ingest already depends on the repair path. Rejecting on `repaired` would reject the model this app ships. Only `unrepairable` and *parsed-but-unusable* are defects.
+- **`repaired` is not a failure.** `claude-haiku-4-5` — the shipping Anthropic default — fences its outline in a markdown code block **3 times out of 3**, so a raw parse fails on 100% of its responses and every Anthropic add already depends on the repair path. Rejecting on `repaired` would reject the model this app ships. Only `unrepairable` and *parsed-but-unusable* are defects.
 - **The word "verified" is never used.** The strongest outcome the summariser may emit is `NO_DEFECT_FOUND`, and it is deliberately weaker than "passed". By the rule of three, 9 clean runs are consistent with a true failure rate up to about **33%** at 95% confidence (12 runs, about 25%). What is shown is what was observed, with the run count beside it. `DEFECT_OBSERVED` is the stronger claim of the two, because a defect was actually seen.
 - **A rate-limited run is `NOT_MEASURED`** — neither a defect nor a pass. Free ids draw on a shared upstream pool, so whether one answers is not a property of the user's account: over one ten-minute poll, one free model answered 8 of 8 while three of its free siblings answered 0 of 8, same account, same moment. Classifying that as a failure would blame the model for the queue.
 - **Latency is recorded and shown, never auto-rejected.** A transient upstream slowdown must not permanently disqualify a good model — but a user about to pin a model that takes minutes per call deserves to see that before they do. `deepseek/deepseek-v4-flash-0731` produced clean JSON and took **491 seconds for a single outline call** — about 10× the control's 48 s median — while `z-ai/glm-4.7` was **fast (34–64 s) and broken in 9 of 9 runs**. Speed and correctness are independent axes, so neither is allowed to stand in for the other.
-- **Spend is a floor, not a forecast.** An identical prompt on every run can hit an upstream prompt cache that a real ingest — different source each time, growing index — will not. On the reference harness 2 of 9 runs came back 75% cache-discounted, pulling a nine-run total **17% below list price**. Reported spend is therefore flagged as a lower bound rather than quoted as the cost of ingesting.
+- **Spend is a floor, not a forecast.** An identical prompt on every run can hit an upstream prompt cache that a real add — different source each time, growing index — will not. On the reference harness 2 of 9 runs came back 75% cache-discounted, pulling a nine-run total **17% below list price**. Reported spend is therefore flagged as a lower bound rather than quoted as the cost of adding.
 - **A defect record is stored too.** `z-ai/glm-4.7` failing 9 of 9 is the most valuable thing this feature can tell a user; discarding it would invite them to pay for the same six minutes again next week.
 
 **Promotion is a THIRD lane state, not entry into the hand-measured lane.** This is the heart of it. *"We measured this across many documents"* and *"you ran nine of these last Tuesday"* are different epistemic claims and must never wear the same badge. `isBuildLaneModel` is therefore two **separate** disjuncts — the hand-measured clause is byte-unchanged, and `isLocallyQualified` is its own clause — so widening one can never silently widen the other, and the two claims stay distinguishable on screen and on the wire.
@@ -539,11 +539,11 @@ An eligible OpenRouter model that has only ever been offered for chat can be pro
 
 **Invalidation keeps the evidence and withdraws the lane.** A record whose model has left the catalogue is **not deleted** — a qualification cost the user real money and up to an hour, and destroying that evidence because a catalogue fetch came back short would be unrecoverable. The record survives and is shown as void, and `GET /api/config/api-keys` reports `qualifies` and `stillOffered` per record, recomputed on every read.
 
-**Where the records live.** `<user-data>/.openrouter-qualifications.json`, written atomically through `paths.js` and never inside `domains/` (Personal Sync's git work-tree — the v3.3.0 rule). One record per model: a re-run **replaces** its predecessor rather than accumulating, because keeping both and taking the best would let a user re-roll a failing model until it passed. Boot restore is not a trusted load — a malformed record is dropped, not repaired, and every record still has to pass the live predicate above.
+**Where the records live.** `<user-data>/.openrouter-qualifications.json`, written atomically through `paths.js` and never inside `domains/` (Backup's git work-tree — the v3.3.0 rule). One record per model: a re-run **replaces** its predecessor rather than accumulating, because keeping both and taking the best would let a user re-roll a failing model until it passed. Boot restore is not a trusted load — a malformed record is dropped, not repaired, and every record still has to pass the live predicate above.
 
 **Two consequences that are known and deliberate**
 
-- **A qualification run does not hold the write lock.** It writes no wiki page: it assembles a prompt read-only and calls a model. Registering it as a write would hold the process-wide gate for up to an hour, blocking Sync, Update and Delete — worse than the risk it removes. The route *is* `guardConcurrent`-guarded, so it cannot start while a write is running; but a **catalogue refresh started during a running qualification is not refused**. The accepted cost is named rather than hidden: a concurrent ingest may 429 a run, and a 429 is `NOT_MEASURED`.
+- **A qualification run does not hold the write lock.** It writes no wiki page: it assembles a prompt read-only and calls a model. Registering it as a write would hold the process-wide gate for up to an hour, blocking Backup, Update and Delete — worse than the risk it removes. The route *is* `guardConcurrent`-guarded, so it cannot start while a write is running; but a **catalogue refresh started during a running qualification is not refused**. The accepted cost is named rather than hidden: a concurrent add may 429 a run, and a 429 is `NOT_MEASURED`.
 - **If the persisted catalogue is missing at boot, a pin to a locally-qualified model falls back to a hand-measured model.** The model is no longer offerable, so the lane predicate answers no — the fail-safe direction, costing the user less than they asked for rather than more. A refresh restores it.
 
 ### What a second measurement session found, and why it changed the method
@@ -585,13 +585,13 @@ This is the honest narrowing of *"never offer an unmeasured model"*. It is not *
 | Output ceiling | **The provider's own API**, per model. |
 | Context window | **The provider's own API.** |
 | Whether the model spends hidden reasoning tokens | **The provider's own API** exposes this as machine-readable metadata. |
-| `jsonRaw` — does the ingest outline parse without the repair pass? | **Measured here.** Not derivable from metadata; see above. |
+| `jsonRaw` — does the adding outline parse without the repair pass? | **Measured here.** Not derivable from metadata; see above. |
 | `suitability` — which lane it belongs in | **Measured here, and written by a human.** Comparative. |
 | `note` — the reason behind the verdict, shown verbatim | **Written by a human from measured numbers.** |
 
 The price half is not taken on trust either: the aggregator's published prices were checked against this project's own independently hand-verified table and **matched on all five models compared**. That is a reason to read prices from the API rather than re-typing them, not a reason to skip the check.
 
-**The headline price is not always the price, and the filter knows it.** Some catalogue entries carry pricing *overrides* — a higher rate above a prompt-size threshold, or a rate that varies by UTC time window. The eligibility module resolves an **effective price at the app's real ingest prompt size** (~85,000 tokens, derived from a measured ~341,000-character prompt at roughly 4 chars/token) and raises a high-severity flag when that effective rate exceeds the headline. Every failure direction on price resolves to the **higher** number — an unknown clock quotes a time-windowed model at its most expensive window, an unknown prompt size at its most expensive tier — so a user is never under-quoted.
+**The headline price is not always the price, and the filter knows it.** Some catalogue entries carry pricing *overrides* — a higher rate above a prompt-size threshold, or a rate that varies by UTC time window. The eligibility module resolves an **effective price at the app's real add prompt size** (~85,000 tokens, derived from a measured ~341,000-character prompt at roughly 4 chars/token) and raises a high-severity flag when that effective rate exceeds the headline. Every failure direction on price resolves to the **higher** number — an unknown clock quotes a time-windowed model at its most expensive window, an unknown prompt size at its most expensive tier — so a user is never under-quoted.
 
 Two limits on that, stated rather than implied: **the price rendered on a model row is the headline price**, not the effective one; and a tiered model is admitted **chat-only by construction**, where prompts are bounded and small enough that the headline rate is the rate billed. The internal risk flags (tiered-above-headline, time-variable price, unstated reasoning default, per-endpoint variance) are **not currently surfaced in the UI** — they exist for the admission decision and for whoever next reads a funnel.
 
@@ -601,7 +601,7 @@ Everything the aggregator reports is still held to the same structural standard 
 
 Some models on an aggregator are genuinely free. Recording that as `{input: 0, output: 0}` is the single most dangerous shape available, and it is refused by construction.
 
-The reason is that zero is **truthy**. A zero-priced entry makes the price lookup return an object rather than nothing, which makes an ingest estimate resolve to `$0.00`, which makes the batch queue's budget guard **accept a spending cap it believes it can enforce** — and then track spend at zero forever while every flag reports success. That is a defect this project has already shipped once, in a form where the number at least moved.
+The reason is that zero is **truthy**. A zero-priced entry makes the price lookup return an object rather than nothing, which makes an add estimate resolve to `$0.00`, which makes the batch queue's budget guard **accept a spending cap it believes it can enforce** — and then track spend at zero forever while every flag reports success. That is a defect this project has already shipped once, in a form where the number at least moved.
 
 So a free model is recorded by **membership**, never by a price, and the price lookup keeps returning *nothing* for it. Every downstream consequence of that is already implemented and already correct: a dollar cap is refused as unenforceable (which it is — a dollar cap on a free model is meaningless), and cost readouts render **nothing at all** rather than `$0.00`, which is this project's standing rule that a figure is reported or absent, never inferred.
 
@@ -609,19 +609,19 @@ So a free model is recorded by **membership**, never by a price, and the price l
 
 **Rate limits, and why this is a product fact rather than a footnote.** Free models carry a daily request cap, which rises once credits have been purchased on the account. This document deliberately **does not print the figures** — they are the provider's to change, and they could not be independently verified from the provider's own published documentation, whose table renders its values dynamically. Instead the app reads what the provider reports **about the user's own key** — whether it is on the free tier, its limit, how much remains and how much has been used — through a key-check that costs nothing and consumes no tokens, and shows those. That is the same rule as everywhere else in this app: reported or absent, never inferred, and never a number this project invented.
 
-The consequence, though, is worth stating plainly because a user who does not know it will read the resulting error as the app being broken: **a large multi-phase ingest is 40+ LLM calls** — one measured run in this repo's history was 42. A daily cap counted in requests therefore limits how many large ingests a free-tier user gets per day, possibly to a very small number. Free models are viable; they are not unlimited.
+The consequence, though, is worth stating plainly because a user who does not know it will read the resulting error as the app being broken: **a large multi-phase add is 40+ LLM calls** — one measured run in this repo's history was 42. A daily cap counted in requests therefore limits how many large adds a free-tier user gets per day, possibly to a very small number. Free models are viable; they are not unlimited.
 
 **A negative balance refuses free models too.** This is confirmed from the provider's own documentation, and it is counter-intuitive enough to be worth naming: an account in arrears gets errors *including* on free models. Free is not unconditional.
 
 **Availability is per-request, and it is uneven — measured, not assumed.** Free ids draw on a **shared upstream pool**, so whether one answers is not a property of your account alone. Over a ten-minute availability poll during the measurement pass, the free model this app offers answered **8 of 8** attempts — while **three of its free siblings answered 0 of 8**, returning *"temporarily rate-limited upstream"* throughout. Same account, same moment, same tier; entirely different outcomes per model.
 
-That is why the free model is offered as a **deliberate pick and never as a default or a fallback rung**. A default is what runs when the user has chosen nothing, and a 40-call multi-phase ingest cannot rest on a shared queue that may stall partway. A free model is a real option, not a guaranteed one — nothing is billed, and nothing is promised.
+That is why the free model is offered as a **deliberate pick and never as a default or a fallback rung**. A default is what runs when the user has chosen nothing, and a 40-call multi-phase add cannot rest on a shared queue that may stall partway. A free model is a real option, not a guaranteed one — nothing is billed, and nothing is promised.
 
 ### Free models and privacy — an open question, stated rather than answered
 
 An aggregator routes your prompt to some upstream vendor, and your prompt here contains your own notes and your own wiki. The provider documents an account-level setting governing whether requests may be routed to providers that may train on the data, with separate controls for paid and free models.
 
-**Two things about that could not be verified, and are therefore not asserted in either direction:** whether free models *require* that permission to be granted, and what the provider's own data-retention policy is. This documentation will not tell you free models are private, and it will not tell you they are not. If your sources are sensitive, treat that as an open question to settle against the provider's current policy before pointing the build lane — or a chat about those sources — at a free model.
+**Two things about that could not be verified, and are therefore not asserted in either direction:** whether free models *require* that permission to be granted, and what the provider's own data-retention policy is. This documentation will not tell you free models are private, and it will not tell you they are not. If your sources are sensitive, treat that as an open question to settle against the provider's current policy before pointing the build lane — or a conversation about those sources — at a free model.
 
 What the app does do on every request is refuse provider substitution, so a request is served by the provider you selected the model from rather than one chosen for you at routing time.
 
@@ -631,7 +631,7 @@ So the honest statement is a conjunction, not a reassurance: **the strict data p
 
 ### What was measured before any OpenRouter model was admitted
 
-A build-lane model writes a whole wiki, so none was admitted on catalogue metadata. Every candidate was probed with **this repo's real `buildOutlinePrompt`**, assembled read-only from the real `articles` domain — a 127,666-char index, 607 entity and 2,685 concept filenames, plus a real source document truncated to ingest's own 80,000-char cap. The assembled prompt was **341,005 chars (~77–80k provider-counted tokens)** and was **byte-identical across every model**, which is what makes the numbers below comparable to each other rather than to a toy benchmark. Requests went through the production adapter, carrying the same routing refusal, `require_parameters`, and JSON response format a real ingest sends, at the same 24,576 output budget.
+A build-lane model writes a whole wiki, so none was admitted on catalogue metadata. Every candidate was probed with **this repo's real `buildOutlinePrompt`**, assembled read-only from the real `articles` domain — a 127,666-char index, 607 entity and 2,685 concept filenames, plus a real source document truncated to add's own 80,000-char cap. The assembled prompt was **341,005 chars (~77–80k provider-counted tokens)** and was **byte-identical across every model**, which is what makes the numbers below comparable to each other rather than to a toy benchmark. Requests went through the production adapter, carrying the same routing refusal, `require_parameters`, and JSON response format a real add sends, at the same 24,576 output budget.
 
 **Nine runs per candidate.** One run cannot distinguish a model that emits clean JSON from one that got lucky, and the defect this measurement exists to catch — unrepairable structured output — showed up in the Gemini catalogue at a rate of 2 in 9.
 
@@ -648,16 +648,16 @@ A build-lane model writes a whole wiki, so none was admitted on catalogue metada
 **Rejected, and the list is short for measured reasons rather than by accident:**
 
 - **`nex-agi/nex-n2-mini` — 3 of 3 runs unrepairable.** It spent its *entire* 24,576-token output budget on hidden reasoning and returned no parseable outline at all, at roughly 160 seconds per attempt. Nothing in its catalogue metadata could have predicted that **in either direction**: it reads `{"mandatory": false}` — byte-identical to `upstage/solar-pro4`, which measured 9 of 9 clean — and `default_enabled`, the field that would signal reasoning-on-by-default, is **absent on both** rather than `false` (74 of the 380 catalogued models carry that exact shape). An absent field is not a "no". Only a real probe could have found this — which is the whole argument for probing rather than reading a spec sheet.
-- **`openai/gpt-oss-20b` — 18 of 18 runs rate-limited (HTTP 429)**, across both 1.5-second and 45-second spacings, while a trivial prompt to the same id succeeded. That is a throughput limit that makes it unmeasurable on a real ingest prompt, and **a model that could not be measured may not be offered.**
+- **`openai/gpt-oss-20b` — 18 of 18 runs rate-limited (HTTP 429)**, across both 1.5-second and 45-second spacings, while a trivial prompt to the same id succeeded. That is a throughput limit that makes it unmeasurable on a real add prompt, and **a model that could not be measured may not be offered.**
 - **`liquid/lfm-2.5-2.6b:free` — output ceiling of 8,192**, below the 24,576 the outline requests. Structurally unable to serve the lane.
 - **`dots-studio/dots-3-note-preview:free` — carries a retirement date inside this release's own lifetime.** Offering a model due to disappear before the next release is offering a future failure.
 - **`ibm-granite/granite-4.1-8b` — measured clean (9 of 9 raw JSON) and still not admitted**, which is the most instructive rejection here. It lost on comparison rather than on defect: `solar-pro4` is cheaper on input, plans wider outlines, and is equally clean. A catalogue is more useful when every entry earns its place against the others.
 
 ### The state of the build lane in this release
 
-**OpenRouter is a full build-lane provider.** Models have been measured and admitted against the real ingest prompt, and `upstage/solar-pro4` is pinned as the default. Since v3.16.0 a user can also promote an eligible chat-only route themselves, by measuring it against their own wiki — see [On-wiki qualification](#on-wiki-qualification--measuring-a-model-against-your-own-pages). That is a **third lane state**, badged apart from the hand-measured one, and it is invalidated the moment the model leaves the eligible catalogue. Every consequence below is a *change* from the previous release, where the lane was empty:
+**OpenRouter is a full build-lane provider.** Models have been measured and admitted against the real add prompt, and `upstage/solar-pro4` is pinned as the default. Since v3.16.0 a user can also promote an eligible chat-only route themselves, by measuring it against their own wiki — see [On-wiki qualification](#on-wiki-qualification--measuring-a-model-against-your-own-pages). That is a **third lane state**, badged apart from the hand-measured one, and it is invalidated the moment the model leaves the eligible catalogue. Every consequence below is a *change* from the previous release, where the lane was empty:
 
-- **OpenRouter can run ingest, Health and Compile.** There is a pinned model id to send, and a one-rung fallback chain behind it.
+- **OpenRouter can run add, Health and Compile.** There is a pinned model id to send, and a one-rung fallback chain behind it.
 - **It can be made the active provider**, by picking one of its models under **Settings › AI model & keys → Your AI model**, like any other provider.
 - **Saving an OpenRouter key does NOT make it the active provider** — as of v3.45.0 no key save moves the build lane once one is set. See the section immediately below.
 
@@ -672,15 +672,15 @@ The guard that produced the previous behaviour has **not** been removed, and it 
 - **`POST /api-keys/build-model` is the only thing that moves it afterwards.**
 - **Disconnecting the active provider** hands the lane to the **cheapest measured** provider still connected, and the response says which and under which rule (`cheapest_measured` when price ordering actually governed, `first_connected` when there was nothing to order).
 
-**Why.** Under the old *last-saved-wins* (v2.4.2–v3.44.0), pasting an OpenRouter key to try a model in chat silently moved your next ingest from `gemini-2.5-flash-lite` to `upstage/solar-pro4` — a different model, from a different vendor, at a different price, chosen by nobody. `docs/user-guide.md` already called that the likeliest surprise in the whole router. The cost of the fix is one extra click for someone who *deliberately* pasted a key in order to switch providers; that is a knowing trade, and it is the direction where a mistake is visible rather than silent.
+**Why.** Under the old *last-saved-wins* (v2.4.2–v3.44.0), pasting an OpenRouter key to try a model in Ask silently moved your next add from `gemini-2.5-flash-lite` to `upstage/solar-pro4` — a different model, from a different vendor, at a different price, chosen by nobody. `docs/user-guide.md` already called that the likeliest surprise in the whole router. The cost of the fix is one extra click for someone who *deliberately* pasted a key in order to switch providers; that is a knowing trade, and it is the direction where a mistake is visible rather than silent.
 
 **Reversibility.** The policy is a single constant, `ACTIVE_PROVIDER_DERIVED` in [`src/brain/config.js`](../src/brain/config.js). Setting it to `false` restores v2.4.2 behaviour exactly: no field changes shape, nothing migrates, `getProviderInfo` is untouched. It is deliberately not a user setting — two behaviours a user can toggle would need two sets of documentation for a question they should never have to think about.
 
 **What the API reports.** `POST /api/config/api-keys` returns `activationPolicy` (`'derived'` | `'last-saved-wins'`) on every save, plus `activationDeferred: [{provider, activeProvider}]` naming any key that was saved and deliberately did not take the lane. That is kept **out** of `skippedActivation`, which means *could not be activated* and renders as a warning — a working policy announced as a warning on every second key save teaches users to ignore the array that carries the real failure.
 
-**Chat is a separate lane and is unaffected**, as before. Chat sends an explicit per-call model and never reads the pinned default.
+**Ask is a separate lane and is unaffected**, as before. Ask sends an explicit per-call model and never reads the pinned default.
 
-The pre-v3.16.0 behaviour — save an OpenRouter key, *don't* activate — existed for a different reason (activating a provider with no build model was a reproduced P0 that silently broke ingest). That guard is still in place and still class-scoped; it simply no longer fires for OpenRouter.
+The pre-v3.16.0 behaviour — save an OpenRouter key, *don't* activate — existed for a different reason (activating a provider with no build model was a reproduced P0 that silently broke add). That guard is still in place and still class-scoped; it simply no longer fires for OpenRouter.
 
 ### `/old` is gone
 
@@ -698,7 +698,7 @@ When releasing a new version that updates a model default:
 3. **Add the new model's published price to `MODEL_PRICES_USD_PER_MTOK`** in [`llm.js`](../src/brain/llm.js), for the new default, every new rung, **and every new offerable model**. Without it the fallback degrades to the vaguer `unknown` wording — and an offerable model would show a blank price in the picker. `test-chat-model.js` §5 asserts that **every** `DEFAULTS` + `FALLBACK_CHAINS` + `OFFERABLE_MODELS` id is priced *and* that the table carries nothing beyond them, so both forgetting a price and leaving a dead-weight one fail `npm test` rather than shipping silently.
    - If the price is **promotional**, put the **standard** price here and the discount in `PROMOTIONAL_PRICES` with its expiry. Never write a promotional number into the standard table — see [Promotional prices expire](#promotional-prices-expire--the-app-handles-the-date-itself).
 4. **Add its output ceiling** to `ANTHROPIC_MODEL_MAX_OUTPUT_TOKENS` or `GEMINI_MODEL_MAX_OUTPUT_TOKENS`. Caps are **not** monotonic with recency — look it up, never infer it from a version word.
-5. **To make it user-selectable, add an `OFFERABLE_MODELS` entry** — but only after probing it live with the **real** ingest outline prompt. Record what you measured: `thinks`, `jsonRaw`, `tokenizerFactor`, a `suitability` verdict and the `note` explaining it. The factory refuses an incomplete entry at module load, so an under-specified model does not merely fail a test — the app refuses to boot. If you cannot probe it yet, add it to `AWAITING_MEASUREMENT` with the reason instead.
+5. **To make it user-selectable, add an `OFFERABLE_MODELS` entry** — but only after probing it live with the **real** add outline prompt. Record what you measured: `thinks`, `jsonRaw`, `tokenizerFactor`, a `suitability` verdict and the `note` explaining it. The factory refuses an incomplete entry at module load, so an under-specified model does not merely fail a test — the app refuses to boot. If you cannot probe it yet, add it to `AWAITING_MEASUREMENT` with the reason instead.
 
    ⚠ **A user's on-wiki qualification is not a substitute for this step.** It grants the build lane for that one user, on their own evidence, under its own badge — it never writes an `OFFERABLE_MODELS` entry, never sets `jsonRaw`, and cannot promote a model whose `jsonRaw` we have already measured. Hand-measuring a route later is what turns it from *the user measured this* into *we measured this*, and at that point the hand-measured verdict governs and the local record stops being consulted.
 6. **Bump `package.json` version** and push. End users pull via the existing auto-updater.
@@ -706,12 +706,12 @@ When releasing a new version that updates a model default:
 
 **Promoting an OpenRouter model into the build lane** follows step 5's rule and adds two constraints of its own, both of which come from [the section above](#openrouter--a-third-provider-whose-catalogue-moves-without-us):
 
-- **Measure it the same way, and record the run count.** Nine runs against the real ingest outline prompt is the target and five is the floor; the `note` states the count observed (`"7/7 clean JSON, 14 pages"`), never an extrapolation from it. A model whose output *any* run cannot recover — neither a raw parse nor the repair pass — does not enter the build lane at all. Build the prompt from a real domain's index and inventory, read-only, writing nothing.
+- **Measure it the same way, and record the run count.** Nine runs against the real add outline prompt is the target and five is the floor; the `note` states the count observed (`"7/7 clean JSON, 14 pages"`), never an extrapolation from it. A model whose output *any* run cannot recover — neither a raw parse nor the repair pass — does not enter the build lane at all. Build the prompt from a real domain's index and inventory, read-only, writing nothing.
 - **The free-tier daily cap constrains the measurement itself.** Nine runs each across every free candidate can exceed the cap. Measure a **small** set thoroughly rather than every candidate thinly — a thin measurement is the coin-flip the standard exists to refuse. Paid candidates are not subject to that cap, and the cheapest eligible ones cost cents for a full pass.
 
 Note that an OpenRouter entry's **price and output ceiling come from the provider's API, not from the static tables**, so steps 3 and 4 do not apply to it in the same way — a catalogue entry carries its own. What is hand-written is what was measured: `jsonRaw`, `suitability`, and the `note`.
 
-> **The provider selector requires no change here.** The chat *provider* selector (Gemini / Claude) reads the current `DEFAULTS[provider]` from the backend (`getDefaultModel` → `GET /api/config/api-keys` `models`), so bumping `DEFAULTS` updates its label automatically.
+> **The provider selector requires no change here.** The Ask *provider* selector (Gemini / Claude) reads the current `DEFAULTS[provider]` from the backend (`getDefaultModel` → `GET /api/config/api-keys` `models`), so bumping `DEFAULTS` updates its label automatically.
 >
 > **The model picker is different, and does need step 5.** It reads `OFFERABLE_MODELS` (served additively as `offerable` on the same endpoint), so a new model appears there only when you add a measured entry for it — deliberately, because that entry is where its price, its ceiling and its trade-off come from. Bumping `DEFAULTS` alone changes what a user who has picked **nothing** runs; it does not change what is *available*, and it does not move a user who has pinned a model.
 >
@@ -727,7 +727,7 @@ When a model is retired without a direct successor (rare):
 
 Set `LLM_MODEL=<model-id>` in `.env` to override for the running provider. The Curator treats this the same as a pinned default — fallback still activates if the override itself is rejected.
 
-**It is unrestricted and it outranks the user's Settings choice.** `LLM_MODEL` deliberately bypasses the `OFFERABLE_MODELS` allow-list — that is the whole point of an escape hatch, and it is how an unprobed model gets probed in the first place. It beats the stored selection because the two occupy the same slot (both reshape the provider default), and letting a Settings click silently override it would remove the escape hatch and make it untestable. It does **not** beat a per-call choice: the chat composer's model dropdown is applied last and wins, on the reasoning that a developer who set an env var would be more surprised to find it overriding a selection they just made in the UI than the reverse. Full precedence: [architecture.md → Model selection](architecture.md#model-selection-the-router-v3120--v3130).
+**It is unrestricted and it outranks the user's Settings choice.** `LLM_MODEL` deliberately bypasses the `OFFERABLE_MODELS` allow-list — that is the whole point of an escape hatch, and it is how an unprobed model gets probed in the first place. It beats the stored selection because the two occupy the same slot (both reshape the provider default), and letting a Settings click silently override it would remove the escape hatch and make it untestable. It does **not** beat a per-call choice: the Ask composer's model dropdown is applied last and wins, on the reasoning that a developer who set an env var would be more surprised to find it overriding a selection they just made in the UI than the reverse. Full precedence: [architecture.md → Model selection](architecture.md#model-selection-the-router-v3120--v3130).
 
 Useful for:
 
@@ -745,32 +745,32 @@ LLM_MODEL=gemini-2.5-pro npm start
 
 ## Anthropic-specific notes
 
-The Anthropic default is **`claude-haiku-4-5`** — Anthropic's low-cost tier, chosen to mirror the cost profile of Gemini's `gemini-2.5-flash-lite`. Two known differences relative to the Gemini path:
+The Anthropic default is **`claude-haiku-4-5`** — Anthropic's low-cost tier, chosen to read-only copy the cost profile of Gemini's `gemini-2.5-flash-lite`. Two known differences relative to the Gemini path:
 
-1. **No native JSON response mode.** Gemini supports `responseMimeType: 'application/json'`, which forces structurally-valid JSON output. Anthropic does not expose an equivalent, so JSON-producing code paths (primarily `src/brain/ingest.js`) rely on the system prompt instruction *"Return ONLY valid JSON"* combined with the `jsonrepair`-based fallback parser. Empirically this works, but expect slightly more retries on large ingests than Gemini produces.
+1. **No native JSON response mode.** Gemini supports `responseMimeType: 'application/json'`, which forces structurally-valid JSON output. Anthropic does not expose an equivalent, so JSON-producing code paths (primarily `src/brain/ingest.js`) rely on the system prompt instruction *"Return ONLY valid JSON"* combined with the `jsonrepair`-based fallback parser. Empirically this works, but expect slightly more retries on large adds than Gemini produces.
 
    **Measured 2026-08-26** (real `buildOutlinePrompt`, 3 live runs per model): `claude-haiku-4-5` — the pinned default — wraps its ingest-outline response in ` ```json ` fences 3/3, so raw `JSON.parse` fails 3/3 and every ingest on this default depends on the `jsonrepair` fallback to strip the fence before parsing. `claude-sonnet-4-5` and `claude-opus-4-5` showed the same 3/3 fenced behaviour. Everything 4.6-and-later (`claude-sonnet-4-6`, `claude-sonnet-5`) returned bare JSON and parsed raw 3/3. This is benign today — `parseJSON` is deliberately lenient for exactly this reason — but it means the fence-stripping path is the *normal* case for the default, not a rare edge case; see the comment above `DEFAULTS.anthropic` in `llm.js`.
 
 2. **Model ID format.** Anthropic's SDK v0.39.0 recognises up to `claude-3-7-sonnet-latest` / `claude-3-5-haiku-latest` in its TypeScript types; newer model IDs like `claude-haiku-4-5` and `claude-sonnet-4-5` are accepted as opaque strings but not validated at build time. If your primary model rejects with `404`, the fallback chain escalates straight to Sonnet — as of the 2026-08-24 live probe there is **no live Haiku other than the default**, so there is no same-tier rung to walk. The first rung (`claude-sonnet-5`) is both the newest and the cheapest of the three — and until v3.9.1 it was **dead on arrival**, for the reason in note 4 below.
 
-3. **Output-token cap + streaming transport (v3.0.1-beta.14).** Ingest single-pass and conversation compile request a `65536`-token output budget — correct for Gemini 2.5 Flash, but two limits make it invalid on Anthropic, so the Anthropic branch of `callProvider` (in `src/brain/llm.js`) handles both:
+3. **Output-token cap + streaming transport (v3.0.1-beta.14).** Add single-pass and conversation compile request a `65536`-token output budget — correct for Gemini 2.5 Flash, but two limits make it invalid on Anthropic, so the Anthropic branch of `callProvider` (in `src/brain/llm.js`) handles both:
    - **Hard output cap.** Claude Haiku 4.5 caps output at **64,000** tokens; the API rejects `max_tokens: 65536` outright as `max_tokens: 65536 > 64000`. The Anthropic branch resolves a **per-model** ceiling via `anthropicMaxOutputTokens(model)` (64,000 for Haiku 4.5 / Sonnet 4.5; 128,000 for Sonnet 4.6 / Sonnet 5; the conservative 64,000 for any unrecognised id). `ANTHROPIC_MAX_OUTPUT_TOKENS` still exists and still equals 64,000, but now means *that conservative default*, not a flat clamp. Gemini keeps the full 65,536 — it is not clamped.
    - **Mandatory streaming above ~21k tokens.** SDK v0.39 throws *"Streaming is strongly recommended for operations that may take longer than 10 minutes"* for **any** non-streaming `messages.create()` call whose `max_tokens` implies a computed timeout over 10 minutes — which fires for any budget above ~21,333 tokens, regardless of model or actual latency. So the clamp alone is insufficient; the Anthropic branch uses `client.messages.stream(...).finalMessage()` (fixed 600s timeout, no guard). `.finalMessage()` returns the identical `Message` object, so `stop_reason` handling is unchanged. (Content handling is *not* unchanged as of v3.9.1 — see note 4.)
 
-   Net effect: Anthropic users on Haiku can run Compile-to-Wiki and single-pass ingest without hitting either error.
+   Net effect: Anthropic users on Haiku can run Compile-to-Wiki and single-pass add without hitting either error.
 
    Which call sites sit where, relative to the ~21,333-token streaming threshold:
 
    | Call site | Requested output budget | Above the SDK's **forced**-streaming threshold? |
    |---|---|---|
-   | Chat / query | the per-style budgets in `RESPONSE_STYLES` (`src/brain/chat.js`) — **read them there, they move on their own cycle** | No, at every style shipped so far. Re-check this cell if any style is ever raised above ~21,333. |
-   | Multi-phase ingest — Phase 2 batch (`MULTI_PHASE_BATCH_TOKENS`) | 16,384 | No |
-   | Multi-phase ingest — **Phase 1 outline** (`MULTI_PHASE_OUTLINE_TOKENS`) | **24,576** | **Yes** — this call depends on the streaming transport |
-   | Single-pass ingest · Compile-to-Wiki | 65,536 (clamped per model) | Yes |
+   | Ask / query | the per-style budgets in `RESPONSE_STYLES` (`src/brain/chat.js`) — **read them there, they move on their own cycle** | No, at every style shipped so far. Re-check this cell if any style is ever raised above ~21,333. |
+   | Multi-phase add — Phase 2 batch (`MULTI_PHASE_BATCH_TOKENS`) | 16,384 | No |
+   | Multi-phase add — **Phase 1 outline** (`MULTI_PHASE_OUTLINE_TOKENS`) | **24,576** | **Yes** — this call depends on the streaming transport |
+   | Single-pass add · Compile-to-Wiki | 65,536 (clamped per model) | Yes |
 
-   Note the Phase 1 outline call: at 24,576 it is **above** the guard, so it is not exempt — an earlier version of this note wrongly grouped all of multi-phase ingest as "always under both thresholds". It works because the Anthropic branch streams unconditionally, not because its budget is small.
+   Note the Phase 1 outline call: at 24,576 it is **above** the guard, so it is not exempt — an earlier version of this note wrongly grouped all of multi-phase add as "always under both thresholds". It works because the Anthropic branch streams unconditionally, not because its budget is small.
 
-   ⚠ **That column is about the SDK forcing a transport, not about whether a turn streams to the user.** Read as the latter it now says the wrong thing: a chat turn *does* stream, on **all three** providers, and it does so because the caller passed `opts.onDelta` — not because of any budget. The two mechanisms are unrelated and both are live on the Anthropic path at once. See the next note, and [chat-streaming.md](chat-streaming.md).
+   ⚠ **That column is about the SDK forcing a transport, not about whether a turn streams to the user.** Read as the latter it now says the wrong thing: a conversation turn *does* stream, on **all three** providers, and it does so because the caller passed `opts.onDelta` — not because of any budget. The two mechanisms are unrelated and both are live on the Anthropic path at once. See the next note, and [chat-streaming.md](chat-streaming.md).
 
 4. **A reply can arrive in several content blocks, and the first one is not always the answer (v3.9.1).** An Anthropic response body is an array of typed blocks, not a single string. Until v3.9.1 both extraction points in `callProvider` read `content[0].text`. A `thinking` block carries a `.thinking` field and **no** `.text` field, so the moment a model put one first, `content[0].text` was `undefined` and the call threw:
 
@@ -780,13 +780,13 @@ The Anthropic default is **`claude-haiku-4-5`** — Anthropic's low-cost tier, c
 
    **That made it a fallback-chain failure, not a curiosity.** `claude-sonnet-5` is the *first* rung of `FALLBACK_CHAINS.anthropic`. The chain's whole promise is to keep you working on the day your pinned default is retired — and rung 1 failed 100% of the time, on exactly that day. Same shape as the v3.6.0 finding where four of five Anthropic rungs returned 404: **a safety net is untested by definition until it is needed.**
 
-   The fix (`extractAnthropicText` in `src/brain/llm.js`) concatenates **every** `type: 'text'` block regardless of position or count, and returns `null` only when there is no text block at all — which is still a real failure and still throws. It concatenates rather than taking the first text block because one reply can legitimately carry several: citations split a response into multiple text blocks, and a server-side refusal fallback can interleave a block between them. The truncation path (`stop_reason: 'max_tokens'`) had the same defect and is fixed the same way — before, a cut-off but perfectly useful chat answer on Sonnet 5 arrived as nothing but the truncation note.
+   The fix (`extractAnthropicText` in `src/brain/llm.js`) concatenates **every** `type: 'text'` block regardless of position or count, and returns `null` only when there is no text block at all — which is still a real failure and still throws. It concatenates rather than taking the first text block because one reply can legitimately carry several: citations split a response into multiple text blocks, and a server-side refusal fallback can interleave a block between them. The truncation path (`stop_reason: 'max_tokens'`) had the same defect and is fixed the same way — before, a cut-off but perfectly useful answer on Sonnet 5 arrived as nothing but the truncation note.
 
    **The honest cost note.** Because the reply now extracts correctly, a fallback onto `claude-sonnet-5` succeeds — but the thinking tokens it spends are billed as output tokens and the reasoning itself is discarded unread. Nothing in the code suppresses or uses it. So a Sonnet 5 fallback can cost somewhat more per call than its $2/$10 headline rate implies, on top of already being pricier than the Haiku default. This is recorded rather than compensated for, the same way the Gemini reasoning-token note below is.
 
-   **Do not verify this path with a toy prompt.** Adaptive thinking is prompt-dependent: `Return {"ok":true}` comes back as `[text]` and passes green while a real ingest prompt fails. `scripts/test-anthropic-content-blocks.js` therefore asserts a class invariant over generated content arrays rather than a list of remembered shapes.
+   **Do not verify this path with a toy prompt.** Adaptive thinking is prompt-dependent: `Return {"ok":true}` comes back as `[text]` and passes green while a real add prompt fails. `scripts/test-anthropic-content-blocks.js` therefore asserts a class invariant over generated content arrays rather than a list of remembered shapes.
 
-If your usage patterns make Haiku's quality insufficient (rare for wiki ingest but possible for dense academic PDFs), the supported route is **Settings › AI model & keys › Your AI model**, which offers six Anthropic alternatives with their measured trade-offs on screen. `claude-sonnet-5` measured the strongest value of the seven; `claude-opus-5` the richest outlines, at a large multiple.
+If your usage patterns make Haiku's quality insufficient (rare for wiki add but possible for dense academic PDFs), the supported route is **Settings › AI model & keys › Your AI model**, which offers six Anthropic alternatives with their measured trade-offs on screen. `claude-sonnet-5` measured the strongest value of the seven; `claude-opus-5` the richest outlines, at a large multiple.
 
 Developers can still bypass the catalogue entirely:
 
@@ -800,7 +800,7 @@ Any model ID Anthropic accepts works there. The fallback chain still applies on 
 
 ---
 
-5. **The thinking listener is wired and delivers nothing — measured, not assumed.** Since chat gained streaming, the Anthropic branch attaches `.on('text')` and `.on('thinking')` listeners to the stream it was already using (only when the caller passed `opts.onDelta`; otherwise the call is byte-identical to before). The `text` listener works. The `thinking` one, in practice, does not deliver: measured live against `claude-sonnet-5` with an ingest-shaped prompt over 4 runs, every one returning content blocks `["thinking", "text"]`, **`delta.thinking` is the empty string** and the assembled block carries only a `signature`. **Anthropic returns the deliberation encrypted, not as plaintext**, for the body this app sends — so **zero** reasoning deltas arrived across all 4 runs, with the ground-truth block types confirming a thinking block existed each time.
+5. **The thinking listener is wired and delivers nothing — measured, not assumed.** Since Ask gained streaming, the Anthropic branch attaches `.on('text')` and `.on('thinking')` listeners to the stream it was already using (only when the caller passed `opts.onDelta`; otherwise the call is byte-identical to before). The `text` listener works. The `thinking` one, in practice, does not deliver: measured live against `claude-sonnet-5` with an ingest-shaped prompt over 4 runs, every one returning content blocks `["thinking", "text"]`, **`delta.thinking` is the empty string** and the assembled block carries only a `signature`. **Anthropic returns the deliberation encrypted, not as plaintext**, for the body this app sends — so **zero** reasoning deltas arrived across all 4 runs, with the ground-truth block types confirming a thinking block existed each time.
 
    Two consequences worth carrying forward. First, `makeDeltaEmitter`'s empty-delta drop is **load-bearing, not defensive**: without it every Anthropic call carrying a thinking block would emit a zero-length reasoning delta that shows nothing *and* commits the call, disabling the retry ladder and the fallback walk on this provider's main path. **Do not "fix" that drop to make reasoning appear.** Second, the listener stays because it costs nothing and starts working the day Anthropic surfaces summarised thinking text. Emitting a synthetic "the model is thinking" delta in its place was considered and rejected — an indicator must never be advanced to look busy. Note this is orthogonal to note 3: Anthropic has streamed its *transport* since v3.0.1-beta.14 for a timeout reason, and streams to the *user* only when `opts.onDelta` is present. See [chat-streaming.md](chat-streaming.md).
 
@@ -812,7 +812,7 @@ You can simulate a model deprecation without changing any code:
 LLM_MODEL=gemini-nonexistent-retired npm start
 ```
 
-Then trigger any LLM call (chat, ingest a tiny file, etc.). The server log should show:
+Then trigger any LLM call (Ask, add a tiny file, etc.). The server log should show:
 
 ```
 [llm] Model "gemini-nonexistent-retired" returned "not found"; trying fallback "gemini-3.1-flash-lite"...
@@ -859,7 +859,7 @@ Note the caps are **not monotonic with recency** — Sonnet 4.5 is 64k while the
 
 Gemini is not clamped at all. Its models each carry a **65,536** ceiling in `GEMINI_MODEL_MAX_OUTPUT_TOKENS`, but that map is **declarative data for the catalogue only** — Gemini clamps an over-large `maxOutputTokens` server-side rather than rejecting it, so a client-side clamp would be a behaviour change with no failure to fix. The map exists so the UI can tell a user what ceiling a model has, and so `defineOfferableModel` can refuse a Gemini model whose ceiling is unknown.
 
-An unknown id resolves to the **conservative** value on purpose: guessing high produces a hard API rejection, while guessing low merely truncates, and chat degrades gracefully on truncation (v3.0.7).
+An unknown id resolves to the **conservative** value on purpose: guessing high produces a hard API rejection, while guessing low merely truncates, and Ask degrades gracefully on truncation (v3.0.7).
 
 **OpenRouter's cap map is empty, and empty on purpose.** The provider publishes a per-model output ceiling for nearly every id, so a ceiling is *readable* for most of them — it is simply not frozen into our source, because an aggregator id routes over upstream hosts that can change, which makes a value hardcoded here a snapshot of a fact that can move **without the id changing**. A catalogue entry therefore carries its own ceiling, read at admission time, and a model with no published ceiling is refused rather than given a guessed one. The lookup that selects a provider's cap map is a `switch` returning nothing for a provider we do not dispatch to — it replaced a two-armed ternary that silently resolved every unknown provider to Anthropic's map, which was harmless only while a third provider was unreachable.
 
@@ -888,7 +888,7 @@ Reasoning is roughly **constant** across budgets on that model — it does not s
 
 **Read the shipping budgets from `RESPONSE_STYLES` in `src/brain/chat.js`, not from this table.** The figures above are a measurement of the mechanism, not a record of the current configuration, and the per-style budgets move on their own release cycle.
 
-A truncation here is not a hard failure on the chat path: in text mode `handleOutputTokenLimit` returns the partial answer **plus** a "this was cut off" note. That note exists only in the return value and is never emitted as a delta, which is why a streaming consumer must *replace* its draft with the returned answer rather than append to it — see [chat-streaming.md](chat-streaming.md#5-the-authoritative-return-rule).
+A truncation here is not a hard failure on the Ask path: in text mode `handleOutputTokenLimit` returns the partial answer **plus** a "this was cut off" note. That note exists only in the return value and is never emitted as a delta, which is why a streaming consumer must *replace* its draft with the returned answer rather than append to it — see [chat-streaming.md](chat-streaming.md#5-the-authoritative-return-rule).
 
 ### Rejected: capping reasoning through OpenRouter's own knobs
 
@@ -912,8 +912,8 @@ does not, and until v3.53.0 the app had no way of knowing.
 ### Why a removal used to be invisible
 
 `OFFERABLE_MODELS` is a frozen, hand-measured table, and `listOfferableModels()`
-returns it merged with whatever the OpenRouter catalogue sync last fetched. A
-sync can therefore only ever **add**. An id we ship that the provider has
+returns it merged with whatever the OpenRouter catalogue back up last fetched. A
+back up can therefore only ever **add**. An id we ship that the provider has
 **withdrawn** stays offerable for ever, which means `applyModelOverride()`'s
 stale-pin fallback — the thing that quietly resolves a dead stored pin down to
 the provider default — is unreachable for exactly the ids that need it.
@@ -946,7 +946,7 @@ One sentence, from one builder (`src/brain/model-gone.js`), everywhere:
 
 The wording is a contract, not prose. It must avoid every substring this
 codebase's recovery classifiers key on: no `output token limit`
-(`isOutputTokenLimit` would push it into ingest's fallback ladder), no
+(`isOutputTokenLimit` would push it into add's fallback ladder), no
 `not found` / `does not exist` / `404` (`isModelNotFound` would walk the
 **fallback chain** — real calls on a model nobody chose), and no `HTTP 429` /
 `HTTP 503` (`is429`/`is503` would retry with backoff, and `ingest-queue.js`'s
@@ -968,7 +968,7 @@ from v3.72.1) without protecting anything: `isModelNotFound` keys on
 
 ### The pre-spend gate
 
-A multi-phase ingest is one outline call plus one per content batch — 25+ on a
+A multi-phase add is one outline call plus one per content batch — 25+ on a
 large source — and every one of them would fail identically against a withdrawn
 model, after the retry ladder had spent up to four attempts on each. So the
 check runs **before the first paid call**:
@@ -1009,7 +1009,7 @@ sidecar, so the answer survives a restart with no network and no key.
 
 ### ⚠ Anthropic lists dated ids and we pin undated aliases
 
-This is the trap that would have blocked every Anthropic user's ingest, and it is
+This is the trap that would have blocked every Anthropic user's add, and it is
 worth stating plainly. Measured 2026-09-16 against the real `/v1/models`:
 
 | We ship | Anthropic lists |
@@ -1020,7 +1020,7 @@ worth stating plainly. Measured 2026-09-16 against the real `/v1/models`:
 
 The undated alias resolves perfectly at call time; it simply is not a catalogue
 entry. A naive exact-id membership test would have reported three shipped,
-working models as missing and — with the gate above — refused to ingest at all.
+working models as missing and — with the gate above — refused to add at all.
 
 So Anthropic gets an explicit alias rule: an undated id is **present** when the
 listing carries `<id>-YYYYMMDD`. It strips exactly one eight-digit suffix and
@@ -1036,8 +1036,8 @@ A `liveMissing: true` verdict **never** changes what
 choosing the build model is the user's act, and silently moving the lane — and
 the bill — on the strength of a cached list is exactly the behaviour that release
 removed. `POST /api-keys/build-model` therefore **warns** (it returns
-`liveMissing`) and never refuses: our list can be stale, wrong, or synced from
-another machine, and a user who knows their model works must not be locked out of
+`liveMissing`) and never refuses: our list can be stale, wrong, or backed up from
+another computer, and a user who knows their model works must not be locked out of
 their own picker by one failed background check. The surface that actually
 prevents spend is the pre-spend gate, which runs at the moment it matters.
 
