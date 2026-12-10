@@ -414,8 +414,14 @@ export function foundationStartState(d) {
 export const MAX_FOUNDATION_TITLE_CHARS = 120;
 /** The handoff section that records which foundations a session read. */
 export const FOUNDATIONS_READ_HEADING = 'Foundations read';
-/** A handoff saved at or after this instant records in `Foundations read` only documents delivered whole (v4.14.1, M2). */
-export const SEEN_DELIVERED_ONLY_SINCE_MS = Date.parse('2026-12-10T00:00:00Z');
+/** A handoff stamped with this Curator version or later records in `Foundations read` only documents delivered whole (v4.14.1, M2). */
+export const SEEN_DELIVERED_ONLY_SINCE_VERSION = '4.14.1';
+export function versionAtLeast(v, min) {
+  const a = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(v || '')); const b = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(min));
+  if (!a || !b) return false;
+  for (let i = 1; i <= 3; i++) { if (Number(a[i]) !== Number(b[i])) return Number(a[i]) > Number(b[i]); }
+  return true;
+}
 
 // ── Budgets ──────────────────────────────────────────────────────────────
 // Every one of these exists so the READ is self-capping. The MCP response
@@ -5170,6 +5176,8 @@ export async function readWorkingState(project, opts = {}) {
         // `{slug: sha256}`; null when the handoff carries no such section.
         // `getProjectContext` uses it as the default `seenHashes`.
         foundationsRead: parseFoundationsRead(clean),
+        // The version stamp every save carries (`Curator: X.Y.Z` on its provenance line); null when absent.
+        curatorVersion: ((clean.match(/^_.*?· Curator: (\d+\.\d+\.\d+)_\s*$/m) || [])[1]) || null,
       };
     }
   }
@@ -9933,12 +9941,10 @@ export async function getProjectContext(domain, project, opts = {}) {
     seenHashes = state.current.foundationsRead; seenSource = 'handoff';
     // HEAL (audit F4, M2): before v4.14.1 a handoff's `Foundations read` listed EVERY listed document,
     // including ones cut or omitted for the budget, so a document never delivered would stay suppressed
-    // until it changed. A handoff written before that release is therefore trusted only for the
+    // until it changed. A handoff not stamped `Curator: 4.14.1` or later is therefore trusted only for the
     // read-first documents (always delivered whole); the rest are sent once more, and the next save
     // records only what was delivered. Handoffs written since carry no such doubt. One-time cost.
-    const rawStamp = state.current.writtenAt || state.current.savedAt;
-    const stamp = typeof rawStamp === 'number' ? rawStamp : Date.parse(rawStamp);
-    if (!(Number.isFinite(stamp) && stamp >= SEEN_DELIVERED_ONLY_SINCE_MS)) {
+    if (!versionAtLeast(state.current.curatorVersion, SEEN_DELIVERED_ONLY_SINCE_VERSION)) {
       const keep = new Set(routedDocs.filter((d) => d.readFirst === true).map((d) => d.slug));
       seenHashes = Object.fromEntries(Object.entries(seenHashes).filter(([k]) => keep.has(k)));
     }

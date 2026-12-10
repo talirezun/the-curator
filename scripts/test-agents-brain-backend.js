@@ -8,7 +8,7 @@
  *   m7  `project.md` / `project.json` are reserved scope names; a cut brief says so, with both sizes
  * Isolated: temp user-data + domains override.
  */
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -31,6 +31,18 @@ function ok(c, name, detail) { if (c) { pass++; return; } fail++; console.log(` 
 const section = (s) => console.log(`\n${s}`);
 const mk = (d) => { mkdirSync(path.join(DOM, d, 'wiki'), { recursive: true }); writeFileSync(path.join(DOM, d, 'CLAUDE.md'), `# ${d}\n`); };
 
+
+// The store trusts a handoff's `Foundations read` only when it is stamped Curator 4.14.1 or later (audit R1).
+// The working tree is still stamped 4.14.0, so a test that wants "a handoff saved by the fixed release" says so.
+const walkFiles = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkFiles(path.join(d, e.name)) : [path.join(d, e.name)]));
+function stampHandoffs(dom, ver) {
+  for (const f of walkFiles(path.join(DOM, dom, 'state')).filter((x) => /current\.md$/.test(x))) {
+    const t = readFileSync(f, 'utf8');
+    const out = ver === null ? t.replace(/ · Curator: \d+\.\d+\.\d+/, '') : /Curator: \d/.test(t) ? t.replace(/Curator: \d+\.\d+\.\d+/, 'Curator: ' + ver) : t.replace(/(_Machine:[^\n]*?)_\n/, '$1 · Curator: ' + ver + '_\n');
+    writeFileSync(f, out);
+  }
+}
+
 // ── M2 ───────────────────────────────────────────────────────────────────
 section('M2 seen = delivered documents only');
 mk('work');
@@ -44,6 +56,7 @@ ok(sent1.length === 1 && s1.foundations.budget.omitted.length === 2, 'fixture: o
 ok(JSON.stringify(Object.keys(s1.seen)) === JSON.stringify(sent1), '★ `seen` holds ONLY the delivered document, never an omitted one', JSON.stringify(Object.keys(s1.seen)));
 const sv = await WS.saveWorkingState('work', { headline: 's1', nowState: 'x'.repeat(200), harness: 'claude-code', foundationsRead: s1.seen });
 ok(sv.ok, 'save with foundations_read');
+stampHandoffs('work', '4.14.1');
 const s2 = await WS.getProjectContext('work', 'work', {});
 const sent2 = s2.foundations.documents.map((d) => d.slug);
 ok(sent2.length >= 1 && !sent2.includes(sent1[0]), '★ the next session still receives an omitted document (and not the one it already read)', JSON.stringify(sent2));
@@ -78,6 +91,7 @@ for (let i = 1; i <= 3; i++) {
     ok(/ 0 changed since/.test(out.report), `session ${i}: the report says 0 changed`, String(out.report).match(/\d+ changed since[^.]*/));
   }
   await WS.saveWorkingState('rf', { headline: 's' + i, nowState: 'x'.repeat(200), harness: 'claude-code', foundationsRead: c.seen });
+  stampHandoffs('rf', '4.14.1');
 }
 {
   // CONTROL: a document the caller DID hold, now with another hash, is the one that is changed.
@@ -98,18 +112,23 @@ await WS.setFoundationReadFirst('old', 'old', 'a-arch.md', true);
   const everyListed = Object.fromEntries(cur.foundations.index.map((r) => [r.slug, r.sha256]));
   await WS.saveWorkingState('old', { headline: 'new save', nowState: 'x'.repeat(200), harness: 'claude-code', foundationsRead: everyListed });
   const fresh = await WS.getProjectContext('old', 'old', { include: 'changed' });
-  ok(fresh.foundations.seenSource === 'handoff' && Object.keys(fresh.seen).length === 2, 'a handoff saved NOW is trusted as it is (both entries carried)', JSON.stringify(Object.keys(fresh.seen)));
-  // Age the handoff file to before the release, as a pre-upgrade handoff would be.
-  const { readdirSync, utimesSync, readFileSync } = await import('node:fs');
-  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
-  for (const f of walk(path.join(DOM, 'old', 'state')).filter((f) => /current\.md$/.test(f))) {
-    writeFileSync(f, readFileSync(f, 'utf8').replace(/Saved: \S+/, 'Saved: 2026-11-01T10:00:00.000Z'));
-    const t = new Date('2026-11-01T10:00:00Z'); utimesSync(f, t, t);
-    const j = path.join(path.dirname(f), 'journal.jsonl');
-    writeFileSync(j, readFileSync(j, 'utf8').replace(/"at":"[^"]+"/g, '"at":"2026-11-01T10:00:00.000Z"'));
-  }
-  const old = await WS.getProjectContext('old', 'old', { include: 'changed' });
-  ok(old.foundations.seenSource === 'handoff' && JSON.stringify(Object.keys(old.seen)) === JSON.stringify(['a-arch.md']), '★ a pre-upgrade handoff keeps only the read-first entry; the when-needed document is no longer suppressed', JSON.stringify(Object.keys(old.seen)));
+  stampHandoffs('old', '4.14.1');
+  const fresh2 = await WS.getProjectContext('old', 'old', { include: 'changed' });
+  ok(fresh2.foundations.seenSource === 'handoff' && Object.keys(fresh2.seen).length === 2, 'a handoff stamped 4.14.1 is trusted as it is (both entries carried)', JSON.stringify(Object.keys(fresh2.seen)));
+  // R1: the heal keys on the VERSION stamp, not the clock. A handoff stamped 4.14.0 heals even when saved today
+  // (after the old date cutoff); 4.14.1 is trusted; no stamp heals; an unreadable stamp heals.
+  stampHandoffs('old', '4.14.0');
+  const o140 = await WS.getProjectContext('old', 'old', { include: 'changed' });
+  ok(o140.foundations.seenSource === 'handoff' && JSON.stringify(Object.keys(o140.seen)) === JSON.stringify(['a-arch.md']), '★ a handoff stamped 4.14.0 (saved today) keeps only the read-first entry', JSON.stringify(Object.keys(o140.seen)));
+  stampHandoffs('old', '4.14.1');
+  const o141 = await WS.getProjectContext('old', 'old', { include: 'changed' });
+  ok(Object.keys(o141.seen).length === 2, 'a handoff stamped 4.14.1 is trusted as it is', JSON.stringify(Object.keys(o141.seen)));
+  stampHandoffs('old', '4.15.0');
+  ok(Object.keys((await WS.getProjectContext('old', 'old', { include: 'changed' })).seen).length === 2, 'a later version is trusted (4.15.0)');
+  stampHandoffs('old', null);
+  const oNone = await WS.getProjectContext('old', 'old', { include: 'changed' });
+  ok(JSON.stringify(Object.keys(oNone.seen)) === JSON.stringify(['a-arch.md']), '★ a handoff with no stamp heals', JSON.stringify(Object.keys(oNone.seen)));
+  ok(WS.versionAtLeast('4.14.1', '4.14.1') && WS.versionAtLeast('4.100.0', '4.14.1') && !WS.versionAtLeast('4.9.9', '4.14.1') && !WS.versionAtLeast('garbage', '4.14.1') && !WS.versionAtLeast(null, '4.14.1'), 'versionAtLeast compares numerically and fails closed');
 }
 
 // ── m7 ───────────────────────────────────────────────────────────────────

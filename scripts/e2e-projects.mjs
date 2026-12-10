@@ -1308,8 +1308,7 @@ try {
         () => step('F3: a real press on Set the folder opens the folder drawer', false, 'no drawer after the press'));
       await esc(); await closedReader();
     } else {
-      // The harness drawer carries the same door.
-      step('F3: Set the folder is not offered in this world (the folder drawer is pinned offline)', true);
+      step('F3: Set the folder is offered on the new project’s Agent harnesses tab', false, 'no choose-repo door on the page');
     }
   }
 } catch (err) {
