@@ -80,7 +80,7 @@ section('§4 COPY AS MARKDOWN — questions, answers with [[links]], Sources, th
   });
   ok(md.startsWith('# Wild koji\n'), 'a title');
   ok(/## Did wild koji cross between cellars\?/.test(md) && /Yes \[\[wild-miso\]\] and \[\[koji\]\]\./.test(md), '★ the answer\'s [source: …] markers become [[links]]', md);
-  ok(/Sources: \[\[wild-miso\]\] · \[\[koji\]\]/.test(md), '★ each answer\'s Sources as [[links]]');
+  ok(/Cited pages: \[\[wild-miso\]\] · \[\[koji\]\]/.test(md), '★ each answer\'s Sources as [[links]]');
   ok(/_Asked about 2 pages selected on the map: \[\[wild-miso\]\], \[\[cellar\]\]_/.test(md), '★ a question about a selection names its pages');
   ok(/## Selection\n\n- \[\[wild-miso\]\] — Wild Miso\n- \[\[cellar\]\]\n/.test(md), '★ the selection as a list');
   ok(!/Failed|<b>/.test(md), 'a failed answer and a compile card are not copied');

@@ -374,7 +374,7 @@ section('§1 — The head on the kit: the domain, the title, Save to wiki; Pro\'
   ok(/^1 question · /.test(status.text), 'it carries the thread\'s real question count', status.text);
   ok(/started /.test(status.text), '…when the conversation STARTED (never read as last use)');
   ok(!/\(id |conv…/.test(status.text), '…and no conversation id');
-  ok(/about [^·]+ tokens of this chat go with your next question$/.test(status.text), '…and the token estimate of what the next question carries');
+  ok(/about [^·]+ tokens of this conversation go with your next question$/.test(status.text), '…and the token estimate of what the next question carries');
   const withProj = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', project: 'curator' }] }, true);
   ok(/project curator/.test(findByClass(withProj.tree, 'kit-op-status').text), '★ the LAST answer\'s recorded project is named');
   const oldMsg = render({ thread: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a' }], activeProject: 'curator' }, true);
@@ -561,7 +561,7 @@ section('§7 — The composer\'s DOMAIN pill: the conversation\'s container');
     '★ …its menu says which domain the conversation is in, and what another choice does');
   const opts = fixed.options;
   eq(opts.map((o) => o.value).join(), 'articles,projects,mirror', 'every domain is offered, in the install\'s order');
-  ok(/^1,406 pages$/.test(opts[0].detail) && /^new chat · 30 pages$/.test(opts[1].detail),
+  ok(/^1,406 pages$/.test(opts[0].detail) && /^new conversation · 30 pages$/.test(opts[1].detail),
     '★ the current domain shows its pages; every other reads "new conversation" — it can never look like a filter over the thread');
   ok(/read-only/.test(opts[2].detail), 'a Shared Brain read-only copy says it is read-only');
   ok([3, 12, 1].every((slot, i) => opts[i].html.includes('cur-sb-dot ' + identitySlotClass(slot) + '"')),
@@ -887,7 +887,7 @@ section('§20 — P4 (v3.66.0): documents read vs the 40,000-character project b
   const foot = (used) => picker({ activeProject: 'curator', projectLastUsed: used }).api.projectListboxCfg().footHtml;
   // The ONE readout labelled "Documents", cut out of the footer string.
   const docReadout = (html) => {
-    const m = html.match(/<div class="tx-readout"><span class="tx-readout-label">Documents<\/span>[\s\S]*?<\/div>/);
+    const m = html.match(/<div class="tx-readout"><span class="tx-readout-label">Foundations<\/span>[\s\S]*?<\/div>/);
     return m ? m[0] : null;
   };
   const width = (html) => { const m = /cur-depth-bar[^"]*" style="width:([\d.]+)%"/.exec(html || ''); return m ? Number(m[1]) : null; };

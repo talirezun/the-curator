@@ -595,7 +595,7 @@ for (const [name, body] of Object.entries({
     'shared: no "coming soon" promise remains in the view');
   ok(/There is no export button/.test(note),
     'shared: …and the export note says so outright rather than implying one is on the way');
-  ok(/read-only read-only copy/.test(note) && /own domains/.test(note),
+  ok(/read-only copy/.test(note) && /own domains/.test(note),
     'shared: …and it names BOTH halves of the data the user already has locally');
   // Control: the detector can fire — otherwise a stripComments over-reach
   // would report a clean sweep over an empty string.

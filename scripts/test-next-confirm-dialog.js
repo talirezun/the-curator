@@ -833,7 +833,7 @@ ok(/const updBusy = crossWriteBusy\(\);/.test(settingsCode),
   'the update box resolves the cross-view write gate once, into a named local');
 ok(/id="btn-apply-update"[\s\S]{0,200}updBusy \? ' disabled'/.test(settingsCode),
   'the Install button is disabled while an ingest or backup holds the write gate (the route 409s in that state anyway)');
-ok(/box\('upd-attention'[\s\S]{0,300}updBusy \? 'Wait for the running ingest or sync to finish/.test(settingsCode),
+ok(/box\('upd-attention'[\s\S]{0,300}updBusy \? 'Wait for the source being added, or the backup, to finish/.test(settingsCode),
   'and the REASON is box()s visible warning text, not a tooltip on a button no keyboard user can reach');
 ok(!/disabled title="Wait for the running ingest/.test(settingsCode),
   'the hover-only form of that reason is gone and cannot come back unnoticed');

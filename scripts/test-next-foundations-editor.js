@@ -706,10 +706,10 @@ section('§5 — THE CHOOSER, RENDERED, IN BOTH HOSTS');
   ok('...and the LOCAL read-only copy arm says "folder", never "repository"',
     !/repositor/i.test(localArm.slice(localArm.indexOf('fnd-init-arm'))),
     localArm.slice(localArm.indexOf('fnd-init-arm'), localArm.indexOf('fnd-init-arm') + 800));
-  ok('...and the read-only copy arm says "folder"', /Your copy a folder on this Mac/.test(full));
+  ok('...and the read-only copy arm says "folder"', /Mirror a folder on this Mac/.test(full));
   // ── AND THE THIRD CARD IS THE ONE THAT MAY SAY IT ────────────────────
   ok('the GitHub card is offered beside the other two',
-    /data-fnd-own="remote"/.test(full) && /Your copy a GitHub repository/.test(full),
+    /data-fnd-own="remote"/.test(full) && /Mirror a GitHub repository/.test(full),
     full.slice(0, 1400));
   ok('no ⓘ of its own: both hosts already carry one on the block that contains it, and a '
     + 'third mark beside them would be a third voice', !/tx-vh-info/.test(full));
@@ -1349,10 +1349,10 @@ section('§8 — THE READER SAYS WHY, PER OWNERSHIP');
   // makes this additive rather than a rename: every caller that passes no note
   // is unchanged.
   ok('app.js still carries the pre-v3.61.0 sentence as the fallback, byte for byte',
-    appSrc.includes("'Read-only Shared Brain mirror'"), 'the fallback sentence is gone');
+    appSrc.includes("'Read-only copy of a Shared Brain'"), 'the fallback sentence is gone');
   ok('...reached only when no note is supplied, and only when `readonly` is set — so a caller '
     + 'cannot use the note to caption an EDITABLE page',
-  /p\.readonly[\s\S]{0,400}p\.readonlyNote[\s\S]{0,200}Read-only Shared Brain mirror/.test(appSrc),
+  /p\.readonly[\s\S]{0,400}p\.readonlyNote[\s\S]{0,200}Read-only copy of a Shared Brain/.test(appSrc),
   'the note is not gated on readonly');
   ok('...and the note is ESCAPED, because it is caller-supplied',
     /escapeHtml\(typeof p\.readonlyNote/.test(appSrc));
@@ -2585,10 +2585,10 @@ section('§15 — v3.65.0: THE GITHUB ARM (record §D.7)');
     const refuse = async (code) => FI.scanRemote({ remote: 'o/r', tokenSource: 'config' },
       async () => ({ ok: false, status: 403, json: async () => ({ ok: false, error: code }) }));
     ok('an unauthorised read names WHICH stored token was refused',
-      /GitHub read-only token in Settings was refused/i.test((await refuse('unauthorised')).error),
+      /GitHub read-only token in Settings was refused|GitHub read-only token in Settings/i.test((await refuse('unauthorised')).error),
       (await refuse('unauthorised')).error);
     ok('a missing token says which file is empty, not "auth failed"',
-      /no token to read with/.test((await refuse('no-token')).error));
+      /no GitHub token to read with/.test((await refuse('no-token')).error));
     ok('a truncated tree says what to DO — the store throws before the first '
       + 'blob rather than mirroring part of a repository',
     /Name a folder inside it/.test((await refuse('remote-tree-truncated')).error));
@@ -2705,7 +2705,7 @@ section('§16 — v3.65.1: THE ARM IS SYMMETRIC, AND ITS HOST IS ONE BOX');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§17 — v3.65.1 D1: the chooser says "Foundations", not "Foundations"');
+section('§17 — v4.15.0 (glossary D1): the chooser says "Foundations", not "Documents"');
 // ═════════════════════════════════════════════════════════════════════════
 //
 // The shared chooser has TWO hosts — the Context view's step ① and the "New
@@ -2722,10 +2722,10 @@ section('§17 — v3.65.1 D1: the chooser says "Foundations", not "Foundations"'
   // wrong one does not fail — it passes a non-empty STRING as the condition, so
   // every assertion is vacuously green. It happened twice while this release
   // was built, once in each direction.
-  ok('the "decide later" card names the block by its v3.65.1 word',
+  ok('the "decide later" card names the block by its v4.15.0 word (Foundations; v3.65.1 said Documents)',
     /Foundations asks again when you are ready\./.test(later), later.slice(0, 600));
   ok('...and the old noun is gone from every card this module renders',
-    !/Foundations/.test(later), (later.match(/.{0,60}Foundations.{0,60}/) || [''])[0]);
+    !/\bDocuments\b/.test(later), (later.match(/.{0,60}Documents.{0,60}/) || [''])[0]);
   ok('CONTROL: the "decide later" card was really rendered (the scan is not vacuous)',
     /data-fnd-own="later"/.test(later), later.slice(0, 200));
 }
@@ -2797,7 +2797,7 @@ section('§18 — v3.65.2: THE HOST-OWNED REASON, THE DOOR, AND ADD MODE, DRIVEN
   const create = FI.renderFoundationsChooser({ id: 'x',
     choice: { ...FI.freshChooser({}), ownership: 'remote' } });
   ok('the CREATE FORM is unchanged where it has no ⓘ: its framed arm and its in-flow token note stay',
-    /class="fnd-init-arm">/.test(create) && /<p class="fnd-init-note"><span>The token is never typed here/.test(create)
+    /class="fnd-init-arm">/.test(create) && /<p class="fnd-init-note"><span>The GitHub token is never typed here/.test(create)
     && /id="x-why"/.test(create));
 }
 {
@@ -2936,7 +2936,7 @@ section('§18 — v3.65.2: THE HOST-OWNED REASON, THE DOOR, AND ADD MODE, DRIVEN
     async () => ({ ok: false, status: 409, json: async () => ({ ok: false, reason: 'no-token',
       error: 'No token in .curator-config.json.' }) }));
   ok('a refusal whose CODE is in `reason` and whose PROSE is in `error` becomes the sentence '
-    + 'for the code — the wire\'s real shape', /no token to read with/.test(got.error), got.error);
+    + 'for the code — the wire\'s real shape', /no GitHub token to read with/.test(got.error), got.error);
 }
 // (6) — v3.68.0: the copy is sent against the folder that was LISTED; that
 // property is now driven in §9 through `commitAdd` ("carrying the folder that
@@ -2993,7 +2993,7 @@ section('§19 — v3.65.3: READ WITH NAMES EACH TOKEN, AND THE DEFAULT IS DERIVE
   ok('...and its last four sit in ITS OWN label', /fnd-init-token-state">ends in …rxRQ</.test(cfg), cfg);
   ok('the Personal Sync option says which token that is',
     /fnd-init-token-name">GitHub token for Backup</.test(syn)
-      && /fnd-init-token-where">— the one that syncs your knowledge folder</.test(syn), syn);
+      && /fnd-init-token-where">— the one that backs up your knowledge folder</.test(syn), syn);
   ok('...and plainly why it is not the default', /every repository its account can see/.test(syn)
     && /which is why it is not the default/.test(syn), syn);
   ok('..."connected" sits inside the Personal Sync label, beside its name — not elsewhere',

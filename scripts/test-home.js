@@ -643,8 +643,8 @@ section('§17 v4.13.0 fix round 1 (cold gate 3) — automatic backup on the Back
     '★ the page has its own Automatic backup row — Off / On / Paused, with the one line', JSON.stringify([off, on, paused]));
   ok(!rowsOf(null).some((r) => r.id === 'auto'), 'an older server (no reading) draws no guessed row');
   const body = SP17.connectionDrawerBody([{ k: 'Repository', v: 'github.com/example/my-brain' }], false, '', SM17.autoBackupModel({ enabled: false }));
-  const tokenRow = (body.match(/<div class="kit-drawer-row[^"]*"[^>]*>(?:(?!<div class="kit-drawer-row).)*Replace the token/s) || [''])[0];
-  ok(/Replace the token/.test(body) && !/data-state="ready"/.test(tokenRow), '★ no ✓ beside the action "Replace the token" (an action, not a state)', tokenRow.slice(0, 200));
+  const tokenRow = (body.match(/<div class="kit-drawer-row[^"]*"[^>]*>(?:(?!<div class="kit-drawer-row).)*Replace the GitHub token/s) || [''])[0];
+  ok(/Replace the GitHub token/.test(body) && !/data-state="ready"/.test(tokenRow), '★ no ✓ beside the action "Replace the GitHub token" (an action, not a state)', tokenRow.slice(0, 200));
   ok(/data-tx-info="syn-auto-info"|id="syn-auto-info/.test(body), 'the switch’s ⓘ ("sends only") is beside its heading');
 }
 

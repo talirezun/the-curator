@@ -208,7 +208,7 @@ section("2. costTier 'costlier' — reads as a money warning");
   eq(v.costLevel, 'danger', "costlier escalates past the banner's amber to the danger level");
   ok(typeof v.costNote === 'string' && v.costNote.length > 0, 'a cost note exists');
   ok(/costs more/i.test(v.costNote), 'the note says the model COSTS MORE, in those words');
-  ok(/ingest/i.test(v.costNote) && /billed/i.test(v.costNote),
+  ok(/adding a source|every source you add/i.test(v.costNote) && /billed/i.test(v.costNote),
     'the note names the ongoing consequence (every ingest is billed at the higher rate), not just a one-off');
   // Driven the other way: it must NOT carry either sibling tier's copy.
   ok(!/pricing page/i.test(v.costNote), "the costlier note does not fall through to the 'unknown' copy");

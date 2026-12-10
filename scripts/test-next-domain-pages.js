@@ -966,7 +966,7 @@ section('S3b -- THE ⓘ TEXTS NAME THE SAME FILES THE BLOCK AND THE DOCS DO');
     /#making-sure-your-agent-actually-does-it"/.test(agent), (agent.match(/href="[^"]*"/) || [''])[0]);
 
   // WHAT HAPPENS THEN — the part a reader cannot guess.
-  ok('the marker ⓘ says what an agent does with it', /resumes/i.test(marker), marker.slice(0, 200));
+  ok('the marker ⓘ says what an agent does with it', /continues/i.test(marker), marker.slice(0, 200));
   ok('the agent-instructions ⓘ says what the agent then does',
     /reads/i.test(agent) && /saves/i.test(agent), agent.slice(0, 200));
 

@@ -798,8 +798,8 @@ section('S5b -- WHERE THE PROJECT\'S CANONICAL DOCUMENTS COME FROM (v3.61.0)');
   ok('the documents field is ONE stack, so its three parts have a decided gap',
     /<div class="dm-proj-fnd-stack">/.test(create), create.slice(0, 900));
   ok('...opening before the description and closing after the chooser',
-    create.indexOf('dm-proj-fnd-stack') < create.indexOf('Where this project keeps the documents')
-      && create.indexOf('Where this project keeps the documents') < create.indexOf('data-fnd-init='),
+    create.indexOf('dm-proj-fnd-stack') < create.indexOf('Where this project keeps the foundations')
+      && create.indexOf('Where this project keeps the foundations') < create.indexOf('data-fnd-init='),
     create.slice(0, 900));
   ok('...and the label with its ⓘ stays OUTSIDE it, because the eyebrow has its own '
     + 'rhythm (`.dm-lc-label`) and gaining a second one would double it',
@@ -958,7 +958,7 @@ section('S5b -- WHERE THE PROJECT\'S CANONICAL DOCUMENTS COME FROM (v3.61.0)');
   const empty = renderProjectLifecycleCard();
   ok('the delete button starts DISABLED', /id="dm-proj-submit" disabled/.test(empty), empty);
   ok('...and the card says what is destroyed, in the model words',
-    /every Handoff under it/.test(empty) && /journal/.test(empty), empty);
+    /every Handoff under it/.test(empty) && /Save history/.test(empty), empty);
   ok('...and that the wiki is NOT touched', /wiki in this domain is NOT touched/i.test(empty));
   // v3.73.0: the project folder is MOVED to the trash, and the card says so
   // — the old "no Undo button … cannot be undone" copy would now be false.
@@ -2191,7 +2191,7 @@ if (!retire('test-next-domain-projects', 'S11', ['renderStatCards'], 'the OVERVI
     && !/working\s+state/i.test(html)
     && !/canonical\s+documents/i.test(html), html);
   ok('the legend does NOT use the retired block name',
-    !/Foundations/i.test(html), html);
+    !/\bDocuments\b/.test(html), html);
   // Warnings, costs, refusals and outcomes never fold.
   for (const forbidden of ['delete', 'cannot be undone', 'costs', '$', 'refus']) {
     ok('...and carries no "' + forbidden + '" — an ⓘ may not hold a warning or a cost',

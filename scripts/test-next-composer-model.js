@@ -3259,7 +3259,7 @@ section('§13  THE WORKING SET — a short list that hides nothing');
     ok(!/synced/.test(cfg.footHtml), 'no sync date is claimed when the server sent none');
     __setChatState({ availableProviders: ['gemini', 'openrouter'], offerable: { gemini: [mkEntry('g0', { provider: 'gemini' })], openrouter: [] },
       orCatalogueSyncedAt: '2026-08-30T10:00:00.000Z' });
-    ok(/OpenRouter catalogue synced 30 Aug 2026/.test(modelListboxCfg().footHtml),
+    ok(/OpenRouter catalogue fetched 30 Aug 2026/.test(modelListboxCfg().footHtml),
       'with OpenRouter keyed, the foot carries the catalogue\'s OWN sync day');
     __setChatState({ availableProviders: ['gemini'] });
     ok(!/synced/.test(modelListboxCfg().footHtml), 'without an OpenRouter key, no OpenRouter date is shown');

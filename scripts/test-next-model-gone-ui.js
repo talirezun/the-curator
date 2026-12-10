@@ -536,7 +536,7 @@ section('\u00a74  "WORTH TESTING" IS A CLOSED DISCLOSURE WITH A TABLE');
   // THE EMPTY ARM IS RENDERED, NOT OMITTED. Both sentences verbatim.
   const bare = renderWith(keysFor(['anthropic']));
   const bAll = sliceBlocks(bare).all;
-  ok(bAll.includes('Nothing on your synced list stands out on facts alone for this job'),
+  ok(bAll.includes('Nothing on your fetched list stands out on facts alone for this job'),
     'with no candidate the shortlist SAYS SO \u2014 it is not omitted');
   ok(bAll.includes('Every model stays reachable in the list above'),
     '\u2026and says nothing has been hidden');

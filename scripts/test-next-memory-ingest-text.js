@@ -1012,10 +1012,10 @@ ok('CONTROL: the "no <details> on the estimate" detector fires when one is plant
   // the sidebar header lost its ⓘ entirely (the standing rule: no ⓘ on a
   // sidebar title) — its hint merged into that explainer.
   ok('ingest.js centre: the header is the component, and the deleted sentence has not returned',
-    /renderViewHeader\(\{\s*eyebrow: 'the way material gets in', title: 'Ingest',\s*info: explainerHtml\('ingest\.page'\), infoHtml: true,\s*\}\)/.test(stripComments(ingSrc))
+    /renderViewHeader\(\{\s*eyebrow: 'the way material gets in', title: 'Add a source',\s*info: explainerHtml\('ingest\.page'\), infoHtml: true,\s*\}\)/.test(stripComments(ingSrc))
     && !/Drop in a ' \+ accepts/.test(stripComments(ingSrc)));
   ok('ingest.js sidebar: the header carries no ⓘ, and no .sidebar-hint div brought the hint back',
-    /renderViewHeader\(\{ variant: 'sidebar', title: 'Ingest' \}\)/.test(stripComments(ingSrc))
+    /renderViewHeader\(\{ variant: 'sidebar', title: 'Add a source' \}\)/.test(stripComments(ingSrc))
     && !/class="sidebar-hint"/.test(stripComments(ingSrc)));
 
   // The exact site the mutation reverted, named so a count cannot mask it.

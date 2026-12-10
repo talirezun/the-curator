@@ -417,19 +417,19 @@ console.log('\n=== 7c. v3.73.0 — the confirm states everything that goes, from
   await new Promise((r) => setTimeout(r, 0));
   const card = renderLifecycleCard();
   ok(card.includes('all 7 pages in it'), 'pages, from the fresh read');
-  ok(card.includes('the Memory of 3 projects'), 'projects with Memory, from the preview');
+  ok(card.includes('the project context of 3 projects'), 'projects with Memory, from the preview');
   ok(card.includes('12 saved conversations'), 'conversations, from the preview');
   ok(card.includes('40 original files'), 'original files, from the preview');
   ok(/never sent to Backup/.test(card), 'and that original files are not in any Sync backup — what the incident lost');
   ok(card.includes('/tmp/ud/.curator-trash/domains/'), 'it names the trash folder the domain goes to');
-  ok(/GitHub Sync is on/.test(card), 'Sync configured → it says the delete still propagates');
+  ok(/Backup is on/.test(card), 'Sync configured → it says the delete still propagates');
 
   __setPreview({ alpha: { slug: 'alpha', pageCount: 7, projects: 0, conversationCount: 0, rawSources: 0, trashDir: '/t', syncConfigured: false } });
   __setState(freshState());
   openLifecycle('delete', { slug: 'alpha', displayName: 'Alpha' });
   await new Promise((r) => setTimeout(r, 0));
   const zero = renderLifecycleCard();
-  ok(!/\b0 (raw|saved|project)/.test(zero) && !/never sent to Backup/.test(zero) && !/GitHub Sync is on/.test(zero),
+  ok(!/\b0 (raw|saved|project)/.test(zero) && !/never sent to Backup/.test(zero) && !/Backup is on/.test(zero),
      'zero counts are not listed, and no Sync sentence without Sync');
 
   // A preview answered for a DIFFERENT domain (a stale response) is ignored.

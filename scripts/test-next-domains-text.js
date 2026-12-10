@@ -795,7 +795,10 @@ section('§7b  THE UI VOCABULARY — one noun per thing, across every owned view
 //
 // v3.65.1, decision 1: Documents (was Foundations) · Memory (was Working
 // state) · Handoffs (was Work-streams) · Journal (was Recent saves) · Domain
-// wherever a domain is meant. The STORE's names do not move — `foundations/`,
+// wherever a domain is meant. v4.15.0 (the owner's glossary, D1 · D9) REVERSED the
+// first two and the fourth: Foundations · Project context · Handoffs · Save
+// history · Domain are the words on screen; Documents, Memory and Journal are
+// the retired nouns this census now hunts. The STORE's names do not move — `foundations/`,
 // `scope`, `journal.jsonl` and the rest are the public on-disk spec — so this
 // is a census of the words a USER reads, taken over string literals with
 // comments stripped.
@@ -812,15 +815,15 @@ section('§7b  THE UI VOCABULARY — one noun per thing, across every owned view
   // census is of the user-facing NOUN, so it is case-sensitive on the words
   // that only ever appear capitalised in copy, and phrase-shaped otherwise.
   const RETIRED = [
-    ['Foundations', /Foundations/],
+    ['Documents (the layer)', /\bDocuments\b/],
+    ['Memory (the umbrella)', /\bMemory\b/],
+    ['Journal (the list of saves)', /\bJournal\b/],
     ['Working state / working state', /working state/i],
     ['Work-stream(s)', /work-stream/i],
     ['Recent saves', /recent saves/i],
     // "Canonical documents" was the LAYER's name while FOUNDATIONS was the
-    // BLOCK's; decision 1 collapsed the two into one word, so the phrase is
-    // retired as well as the block name. MUTATION M22 put it back into Chat's
-    // project ⓘ and every prose suite stayed green until this line existed.
-    ['foundation(s)', /foundation/i],
+    // BLOCK's; decision 1 collapsed the two into one word (v4.15.0: Foundations).
+    ['canonical document(s)', /canonical documents?/i],
   ];
   const OWNED = ['views/domains.js', 'views/chat.js', 'views/ingest.js'];
   const findings = [];
@@ -850,15 +853,15 @@ section('§7b  THE UI VOCABULARY — one noun per thing, across every owned view
     ok(existsSync(join(NEXT, rel)), `CONTROL: ${rel} is on disk and was really read`);
   }
   ok(findings.length === 0,
-    `no retired UI noun survives in the three owned views — Foundations · Memory · Handoffs · `
-    + `Journal · Domain are the words on screen (${OWNED.length} files scanned)`,
+    `no retired UI noun survives in the three owned views — Foundations · Project context · Handoffs · `
+    + `Save history · Domain are the words on screen (${OWNED.length} files scanned)`,
     findings.join(' | '));
   // ANTI-VACUITY, both directions: the scanner fires on a planted retired
   // noun and does NOT fire on the store's own lower-case folder name.
   {
     const probe = (src) => RETIRED.some(([, re]) => re.test(src));
-    ok(probe("x = 'the Foundations block asks again';")
-       && probe("x = 'the foundation marked read-first';"),
+    ok(probe("x = 'the Documents block asks again';")
+       && probe("x = 'the canonical document marked read-first';"),
       'CONTROL: the census FIRES on a planted retired noun (mutations M20 and M22)');
     ok(!probe("const p = domain + '/foundations/' + slug;"),
       "CONTROL: …and NOT on the store's own `foundations/` path segment, which does not move");

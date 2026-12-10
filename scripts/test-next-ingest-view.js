@@ -1515,7 +1515,7 @@ console.log('\n§14  A running ingest is reachable whatever domain is selected')
       const sidebar = code14(bBodies.renderSidebar);
       ok(/state\.runningDomains/.test(sidebar) && /ing-dest-live/.test(sidebar),
         '§14e the destination rows are marked FROM state.runningDomains — the dead-data guard: a set computed and never rendered is exactly the shape v3.24.0 fixed one level down');
-      ok(/ing-dest-live[^>]*>Ingesting</.test(sidebar),
+      ok(/ing-dest-live[^>]*>Adding</.test(sidebar),
         '§14e the marker is TEXT inside the row <button>, so it lands in the accessible name and reaches a screen reader — not a colour or a dot (v3.23.0 found a health count on an empty span unreachable by hover, keyboard AND screen reader)');
       ok(!/ing-dest-live[^>]*aria-hidden/.test(sidebar),
         '§14e …and is NOT aria-hidden, unlike the decorative check mark beside it whose meaning is already carried by aria-current');
@@ -3197,7 +3197,7 @@ console.log('\n§22  v3.67.0 — the run line on Add a source');
   ok(!/cost unknown/.test(freeOut), '★ F2 …and "cost unknown for this model" is gone from a card whose model is free');
   eq(readoutOf(freeOut, 'Estimated tokens'), '12,000 in / 3,000 out · 5 AI calls',
     '★ F3 the token AND AI-call counts the warning points to are actually shown below it');
-  ok(/Batch ingest[\s\S]*OpenRouter · MiniMax M3 \(free\)/.test(freeOut) && !/openrouter · minimax\/minimax-m3:free/.test(freeOut),
+  ok(/Batch add[\s\S]*OpenRouter · MiniMax M3 \(free\)/.test(freeOut) && !/openrouter · minimax\/minimax-m3:free/.test(freeOut),
     '★ F15 the confirm header spells the model the run line\'s way ("OpenRouter · MiniMax M3 (free)"), not the raw ids');
 
   const UNPRICED_EST = { ...FREE_EST, model: 'zz-x', warnings: [],
