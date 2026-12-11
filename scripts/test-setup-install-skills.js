@@ -179,6 +179,30 @@ section('§7 known-skills.json');
   }
 }
 
+// The check's rule, in a throwaway git repo: a tag equal to the working tree never
+// reddens it (a release tag cut before regeneration); a tag with content neither
+// listed nor current does.
+{
+  const { execFileSync } = await import('node:child_process');
+  const GEN = await import('./gen-known-skills.mjs');
+  const R = path.join(W.TMP, 'gen-repo');
+  mkdirSync(path.join(R, 'skills', 'my-curator'), { recursive: true });
+  const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: R, encoding: 'utf8' });
+  const skill = (t) => writeFileSync(path.join(R, 'skills', 'my-curator', 'SKILL.md'), t);
+  g('init', '-q'); skill('one\n'); g('add', '-A'); g('commit', '-qm', 'one'); g('tag', 'v1.0.0');
+  const FILE = path.join(R, 'known.json');
+  writeFileSync(FILE, GEN.generate(R));
+  eq('freshly generated: nothing missing', GEN.checkKnown(R, FILE), []);
+  skill('two\n'); g('add', '-A'); g('commit', '-qm', 'two'); g('tag', 'v1.1.0');
+  eq('a new tag equal to the working tree (file not regenerated) stays green', GEN.checkKnown(R, FILE), []);
+  skill('three\n'); g('add', '-A'); g('commit', '-qm', 'three'); g('tag', 'v1.2.0');
+  skill('four, not yet committed\n');
+  const bad = GEN.checkKnown(R, FILE);
+  ok('a tag holding content neither listed nor current is red, and names it', bad.length === 2 && bad[0].includes('v1.1.0') && bad[1].includes('v1.2.0'), bad.join('; '));
+  writeFileSync(FILE, GEN.generate(R));
+  eq('regenerating clears it', GEN.checkKnown(R, FILE), []);
+}
+
 const problems = realHomeProblems(REAL);
 ok('the real home is untouched', problems.length === 0, problems.join('; '));
 done('test-setup-install-skills');
