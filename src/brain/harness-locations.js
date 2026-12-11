@@ -50,9 +50,16 @@ export const SOURCES = Object.freeze({
   S21: 'https://docs.grok.com/build/agents-window/mcp',
   S22: 'https://docs.grok.com/build/agents-window/skills',
   S23: 'https://docs.grok.com/build/agents-window/rules',
+  // Real `--help` text, read on the owner's machines on 2026-12-11 (the URL is the vendor's
+  // reference page; the cell's note and `helpText` name the exact version read).
+  S24: 'https://code.claude.com/docs/en/cli-reference',
+  S25: 'https://opencode.ai/docs/cli/',
 });
 
 const DATE = '2026-12-10';
+/** Cells re-read on the owner's Windows PC (and the CLIs' real help text) on this date. */
+const WIN_DATE = '2026-12-11';
+const WIN_NOTE = 'Folder confirmed on a real Windows 11 PC (owner check, 2026-12-11); layout from the docs.';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Cells
@@ -115,7 +122,7 @@ const CLAUDE_CODE = frozen({
     // connected only through `claude mcp add` (write:false on every OS).
     user: osMap(
       [home(['.claude.json'], 'docs', 'S1', { write: false, note: 'App-managed state; connect with the vendor command, never a file write.' })],
-      [un('home', ['.claude.json'], 'S1', { note: 'Docs say ~/.claude.json only; the Windows form is not verified.' })],
+      [home(['.claude.json'], 'observed', 'S1', { write: false, verifiedOn: WIN_DATE, note: 'The file exists at %USERPROFILE%\\.claude.json on a real Windows 11 PC (owner check, 2026-12-11). App-managed state; connect with the vendor command, never a file write.' })],
       [home(['.claude.json'], 'docs', 'S1', { write: false, note: 'App-managed state; connect with the vendor command, never a file write.' })],
     ),
     project: frozen([proj(['.mcp.json'], 'docs', 'S1')]),
@@ -123,7 +130,7 @@ const CLAUDE_CODE = frozen({
   skills: frozen({
     user: osMap(
       [home(['.claude', 'skills'], 'docs', 'S2')],
-      [un('home', ['.claude', 'skills'], 'S2', { note: 'Layout documented; Windows paths not given.' })],
+      [home(['.claude', 'skills'], 'observed', 'S2', { verifiedOn: WIN_DATE, note: `${WIN_NOTE} The skills folder itself is created on write.` })],
       [home(['.claude', 'skills'], 'docs', 'S2')],
     ),
     project: frozen([proj(['.claude', 'skills'], 'docs', 'S2')]),
@@ -138,9 +145,11 @@ const CLAUDE_CODE = frozen({
     project: frozen({ names: frozen(['CLAUDE.md', '.claude/CLAUDE.md', 'CLAUDE.local.md']), primary: 'CLAUDE.md', cap: null, fallback: 'AGENTS.md', sourceRef: 'S3' }),
   }),
   cli: frozen({
-    bin: 'claude', sourceRef: 'S1', verified: true,
-    // claude mcp add [--transport stdio] [--scope local|project|user] [--env K=V ...] <name> -- <cmd> [args...]
-    add: frozen({ head: ['mcp', 'add', '--transport', 'stdio', '--scope', 'user'], env: '--env', envPlacement: 'before-name', dashdash: 'before-command' }),
+    bin: 'claude', sourceRef: 'S24', verified: true, helpText: 'claude 2.1.345, 2026-12-11',
+    // Real help: `claude mcp add [options] <name> <commandOrUrl> [args...]`. -e/--env is VARIADIC
+    // (<env...>): placed before the name it swallows the name, so it goes AFTER the name:
+    //   claude mcp add --transport stdio --scope user <name> --env K=V -- <cmd> [args...]
+    add: frozen({ head: ['mcp', 'add', '--transport', 'stdio', '--scope', 'user'], env: '--env', envPlacement: 'after-name', dashdash: 'before-command' }),
     remove: frozen({ argv: ['mcp', 'remove', '--scope', 'user'], verified: true }),
   }),
   restart: frozen({ words: 'Start a new Claude Code session.', documented: false, how: 'new-session', sourceRef: 'S1' }),
@@ -218,8 +227,9 @@ const ANTIGRAVITY = frozen({
   }),
   cli: frozen({
     bin: 'agy', sourceRef: 'S12', verified: true,
-    // agy mcp add [-t stdio|http] [-e K=V] [-H "K: V"] <name> <commandOrUrl> [args...]  (flags BEFORE the name; `--` ends flags)
-    add: frozen({ head: ['mcp', 'add'], env: '-e', envPlacement: 'before-name', dashdash: 'before-name' }),
+    // Docs: agy mcp add [flags] <name> <commandOrUrl> [args...] — flags first, then the name, then
+    // `--` before the command: agy mcp add -e K=V <name> -- <cmd> [args...]
+    add: frozen({ head: ['mcp', 'add'], env: '-e', envPlacement: 'before-name', dashdash: 'before-command' }),
     remove: frozen({ argv: ['mcp', 'remove'], verified: true }),
   }),
   restart: frozen({ words: 'Restart Antigravity (in the CLI, /mcp reloads the config).', documented: false, how: 'restart-app', sourceRef: 'S12' }),
@@ -231,7 +241,7 @@ const OPENCODE = frozen({
     format: 'jsonc', serversKey: 'mcp.servers', legacyServersKey: 'mcp',
     user: osMap(
       [home(['.config', 'opencode', 'opencode.json'], 'docs', 'S17'), also(home(['.config', 'opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed.')],
-      [un('home', ['.config', 'opencode', 'opencode.json'], 'S17', { note: 'The user/global Windows path is not stated in the docs.' })],
+      [home(['.config', 'opencode', 'opencode.json'], 'observed', 'S17', { verifiedOn: WIN_DATE, note: `${WIN_NOTE} Also opencode.jsonc. Written only through its own command.` }), also(home(['.config', 'opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed.')],
       [home(['.config', 'opencode', 'opencode.json'], 'docs', 'S17'), also(home(['.config', 'opencode', 'opencode.jsonc'], 'docs', 'S17'), 'Comments allowed.')],
     ),
     project: frozen([proj(['opencode.json'], 'docs', 'S17'), also(proj(['opencode.jsonc'], 'docs', 'S17')), also(proj(['.opencode', 'opencode.json'], 'docs', 'S17'))]),
@@ -248,17 +258,18 @@ const OPENCODE = frozen({
   instructions: frozen({
     user: osMap(
       [home(['.config', 'opencode', 'AGENTS.md'], 'docs', 'S20')],
-      [un('home', ['.config', 'opencode', 'AGENTS.md'], 'S20', { note: 'The Windows form is not verified.' })],
+      [home(['.config', 'opencode', 'AGENTS.md'], 'observed', 'S20', { verifiedOn: WIN_DATE, note: `${WIN_NOTE} Global rules file.` })],
       [home(['.config', 'opencode', 'AGENTS.md'], 'docs', 'S20')],
     ),
     // A directory without AGENTS.md reads CLAUDE.md; AGENTS.md wins in the same directory.
     project: frozen({ names: frozen(['AGENTS.md', 'CLAUDE.md']), primary: 'AGENTS.md', cap: null, sourceRef: 'S20' }),
   }),
   cli: frozen({
-    bin: 'opencode', sourceRef: 'S16', verified: true,
-    // opencode mcp add <name> -- <cmd> [args]   --global writes the global file (without it, the project file)
-    // No env flag is documented: a launch line with env is refused.
-    add: frozen({ head: ['mcp', 'add', '--global'], env: null, envPlacement: null, dashdash: 'before-command' }),
+    bin: 'opencode', sourceRef: 'S25', verified: true, helpText: 'opencode-cli 2.2.5, 2026-12-11',
+    // Real help: `opencode mcp add [flags] <name> [<command...>]`, flags --env key=value and --global
+    // (the global file; without it, the project file): opencode mcp add --global --env K=V <name> -- <cmd> [args]
+    // The help lists list / add / auth / logout: there is no remove, so remove stays null.
+    add: frozen({ head: ['mcp', 'add', '--global'], env: '--env', envPlacement: 'before-name', dashdash: 'before-command' }),
     remove: null,
   }),
   restart: frozen({ words: 'Restart OpenCode.', documented: false, how: 'unstated', sourceRef: 'S17' }),

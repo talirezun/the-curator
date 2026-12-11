@@ -1,5 +1,5 @@
 {
-  "_about": "Hand-kept mirror of which cells setup/LOCATIONS.md (fetched 2026-12-10) VERIFIES, written separately from src/brain/harness-locations.js. A cell is \"verified\" only where the research cites a doc or source for THAT OS; \"docs say ~ only\" on Windows is \"unverified\". Edit this file only from a new, cited reading (or the owner's Windows check), never to make a test pass.",
+  "_about": "Hand-kept mirror of which cells setup/LOCATIONS.md (fetched 2026-12-10) VERIFIES, written separately from src/brain/harness-locations.js. A cell is \"verified\" only where the research cites a doc or source for THAT OS; \"docs say ~ only\" on Windows is \"unverified\". Edit this file only from a new, cited reading (or the owner's Windows check), never to make a test pass. 2026-12-11: four Windows cells (Claude Code mcp + skills, OpenCode mcp + instructions) became verified from the owner's Windows 11 check (folders and files present; layout from docs). Antigravity, Cursor, Codex skills stay unverified on Windows.",
   "sources": {
     "S1": "code.claude.com/docs/en/mcp",
     "S2": "code.claude.com/docs/en/skills",
@@ -87,8 +87,9 @@
       "harness": "claude-code",
       "part": "mcp",
       "os": "win32",
-      "state": "unverified",
-      "ref": "S1"
+      "state": "verified",
+      "ref": "S1",
+      "observedOn": "2026-12-11"
     },
     {
       "harness": "claude-code",
@@ -108,8 +109,9 @@
       "harness": "claude-code",
       "part": "skills",
       "os": "win32",
-      "state": "unverified",
-      "ref": "S2"
+      "state": "verified",
+      "ref": "S2",
+      "observedOn": "2026-12-11"
     },
     {
       "harness": "claude-code",
@@ -276,8 +278,9 @@
       "harness": "opencode",
       "part": "mcp",
       "os": "win32",
-      "state": "unverified",
-      "ref": "S17"
+      "state": "verified",
+      "ref": "S17",
+      "observedOn": "2026-12-11"
     },
     {
       "harness": "opencode",
@@ -318,8 +321,9 @@
       "harness": "opencode",
       "part": "instructions",
       "os": "win32",
-      "state": "unverified",
-      "ref": "S20"
+      "state": "verified",
+      "ref": "S20",
+      "observedOn": "2026-12-11"
     },
     {
       "harness": "opencode",

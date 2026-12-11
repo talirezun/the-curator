@@ -496,25 +496,25 @@ section('§2b  THE REGISTRY CORRECTIONS (v3.84.1) — paths, install kinds, vend
 
   // ── 2026-12-11 data corrections from the Setup locations research (LOCATIONS.md, fetched 2026-12-10) ──
   const OC = A.adapterFor('opencode');
-  ok(OC.mcpConfig.installer === 'cli' && OC.mcpConfig.cli.add === 'opencode mcp add --global <name> -- <command> [args...]'
+  ok(OC.mcpConfig.installer === 'cli' && OC.mcpConfig.cli.add === 'opencode mcp add --global [--env K=V ...] <name> -- <command> [args...]'
     && OC.mcpConfig.documentedShape.key === 'mcp' && OC.mcpConfig.documentedShape.subKey === 'servers'
     && OC.mcpConfig.key === 'mcp' && OC.mcpConfig.shape === 'mcp',
   'OpenCode: installer cli (`opencode mcp add --global`), the documented mcp.servers shape is recorded, the flat key the readers use is unchanged');
   ok(A.mcpEntryFor('opencode', { command: '/usr/bin/node', args: ['/x/server.js'] }).addCommand === 'opencode mcp add --global my-curator -- /usr/bin/node /x/server.js',
     'OpenCode addCommand: global flag, name, -- , the launch line');
-  ok(A.mcpEntryFor('opencode', { command: '/usr/bin/node', env: { ELECTRON_RUN_AS_NODE: '1' } }).addCommand === null,
-    'OpenCode addCommand is null for a launch line with env (no env flag is documented), never a command that drops it');
+  ok(A.mcpEntryFor('opencode', { command: '/usr/bin/node', env: { ELECTRON_RUN_AS_NODE: '1' } }).addCommand === 'opencode mcp add --global --env ELECTRON_RUN_AS_NODE=1 my-curator -- /usr/bin/node',
+    'OpenCode addCommand with env: --env K=V before the name (opencode-cli 2.2.5 help), then name, --, the command');
   const OCsk = A.skillRootsFor('opencode', { home: '/h', project: '/p' });
   ok(['/h/.agents', '/h/.config/opencode', '/h/.claude', '/p/.agents', '/p/.opencode', '/p/.claude'].every((r) => OCsk.includes(r)) && OC.skillsTree.path === '~/.agents/skills',
     'OpenCode skills: ~/.agents, ~/.config/opencode, ~/.claude and the project .agents / .opencode / .claude roots', OCsk);
   ok(OC.instructionFile.names.join() === 'AGENTS.md,CLAUDE.md' && OC.instructionFile.userFile === '~/.config/opencode/AGENTS.md' && OC.instructionFile.userFallback === '~/.claude/CLAUDE.md',
     'OpenCode instructions: names unchanged (doctor derives from them); the global AGENTS.md and the CLAUDE.md fallback are recorded');
   const AG = A.adapterFor('antigravity');
-  ok(AG.mcpConfig.installer === 'file' && AG.mcpConfig.cli.add === 'agy mcp add [-e K=V ...] -- <name> <command> [args...]' && AG.mcpConfig.cli.remove === 'agy mcp remove <name>',
+  ok(AG.mcpConfig.installer === 'file' && AG.mcpConfig.cli.add === 'agy mcp add [-e K=V ...] <name> -- <command> [args...]' && AG.mcpConfig.cli.remove === 'agy mcp remove <name>',
     'Antigravity: installer stays file; the verified `agy mcp add` / `remove` are carried');
-  ok(A.mcpEntryFor('antigravity', { command: '/usr/bin/node', args: ['/x/server.js'] }).addCommand === 'agy mcp add -- my-curator /usr/bin/node /x/server.js'
-    && A.mcpEntryFor('antigravity', { command: '/usr/bin/node', env: { ELECTRON_RUN_AS_NODE: '1' } }).addCommand === 'agy mcp add -e ELECTRON_RUN_AS_NODE=1 -- my-curator /usr/bin/node',
-  'Antigravity addCommand: flags BEFORE the name (-e), `--` ends flags, then name and command');
+  ok(A.mcpEntryFor('antigravity', { command: '/usr/bin/node', args: ['/x/server.js'] }).addCommand === 'agy mcp add my-curator -- /usr/bin/node /x/server.js'
+    && A.mcpEntryFor('antigravity', { command: '/usr/bin/node', env: { ELECTRON_RUN_AS_NODE: '1' } }).addCommand === 'agy mcp add -e ELECTRON_RUN_AS_NODE=1 my-curator -- /usr/bin/node',
+  'Antigravity addCommand: flags (-e) BEFORE the name, then the name, then `--` before the command');
   ok(AG.skillsTree.path === '~/.gemini/config/skills/' && A.skillRootsFor('antigravity', { home: '/h', project: '/p' }).includes('/h/.gemini/config'),
     'Antigravity skills: the documented global folder ~/.gemini/config/skills/ (its root was already walked)');
   const CCI = A.adapterFor('claude-code').instructionFile;

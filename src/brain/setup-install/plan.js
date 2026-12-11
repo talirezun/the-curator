@@ -300,7 +300,7 @@ export function planSetup(input) {
           const add = locations.vendorAddArgv(h, { name: 'my-curator', command: launch.command, args, env: launch.env || null, platform });
           const remove = typeof locations.vendorRemoveArgv === 'function' ? locations.vendorRemoveArgv(h, { name: 'my-curator' }) : null;
           const bin = input.clis && input.clis.byBin ? input.clis.byBin[v.bin] : null;
-          const r = planVendor({ harness: h, file, launch, io, platform, bin, add, remove });
+          const r = planVendor({ harness: h, file, launch, io, platform, bin, add, remove, home, env });
           if (r.applies) {
             return { ...base, method: 'vendor-cli', action: r.action, reason: r.reason, basis: r.basis, file, display: read.display, diff: r.diff, ...(r.dropped ? { dropped: r.dropped } : {}), _bin: r._bin, _argvs: r._argvs };
           }
