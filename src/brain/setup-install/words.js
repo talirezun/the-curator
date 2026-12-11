@@ -69,6 +69,7 @@ export const REASONS = Object.freeze({
   block_wrong_project: ['The section in this file names another project, so it is not changed.', '‹f› names another project (block_wrong_project).'],
   block_cap: ['‹h› reads only the start of this file, and the section would end past that, so it is not written.', '‹f›: the section would end past ‹h›\'s cap (block_cap).'],
   marker_wrong_project: ['This folder\'s .curator-project names another project, so nothing here is changed.', '‹f› names another project (marker_wrong_project).'],
+  project_not_set: ['Choose the project first.', 'No project given (project_not_set).'],
   repo_not_set: ['Choose the project\'s folder on this computer first.', 'No project folder set (repo_not_set).'],
   repo_missing: ['The project\'s folder is not on this computer.', 'The project folder is missing (repo_missing).'],
   unreadable_text: ['This file is not plain text The Curator can change.', '‹f› is not UTF-8 text (unreadable_text).'],

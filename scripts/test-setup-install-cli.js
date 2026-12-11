@@ -231,6 +231,25 @@ section('§7 M6: the vendor post-check');
   fake('claude');
 }
 
+section('§8 the REAL location table (S0), when this tree has it');
+{
+  let S0 = null;
+  try { S0 = await import('../src/brain/harness-locations.js'); } catch { S0 = null; }
+  if (!S0) console.log('  (skipped: src/brain/harness-locations.js is not in this tree yet)');
+  else {
+    for (const h of ['claude-code', 'codex', 'antigravity', 'opencode']) {
+      const args = { name: 'my-curator', command: LAUNCH.command, args: LAUNCH.args, env: null, platform: 'darwin' };
+      eq(`${h}: the stub's argv = S0's argv`, LOC.vendorAddArgv(h, args).argv, [...S0.vendorAddArgv(h, args).argv]);
+    }
+    const realIn = (h, o = {}) => input(h, { locations: S0, clis: { byBin: {} }, ...o });
+    eq('S0: Claude Code without its command → the prompt', planSetup(realIn('claude-code')).items[0].method, 'manual');
+    eq('S0: Codex without its command → TOML at ~/.codex/config.toml', [planSetup(realIn('codex')).items[0].method, planSetup(realIn('codex')).items[0].display], ['toml-append', '~/.codex/config.toml']);
+    eq('S0: Cursor → JSON merge', planSetup(realIn('cursor')).items[0].method, 'json-merge');
+    eq('S0: Cursor on Windows → location_unverified', planSetup(realIn('cursor', { platform: 'win32', home: 'C:\\Users\\dana' })).items[0].reason, 'location_unverified');
+    eq('S0: Claude Code ~/.claude.json is never a file target', S0.resolveLocation('claude-code', 'mcp', { platform: 'darwin', home: '/Users/dana', forWrite: true }).refusal, 'location_not_writable');
+  }
+}
+
 const problems = realHomeProblems(REAL);
 ok('the real home is untouched', problems.length === 0, problems.join('; '));
 done('test-setup-install-cli');

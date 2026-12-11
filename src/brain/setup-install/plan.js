@@ -208,7 +208,7 @@ export function planSetup(input) {
     const instrHarnesses = harnesses.filter((h) => h !== 'claude-desktop');
     if (instrHarnesses.length) {
       if (!domain || !project) {
-        push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'refuse', reason: 'repo_not_set', basis: null });
+        push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'refuse', reason: 'project_not_set', basis: null });
       } else {
         const repo = vetRepo(input.repo, { io, platform });
         if (!repo.ok) {
