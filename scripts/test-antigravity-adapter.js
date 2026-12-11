@@ -149,8 +149,12 @@ section('§1  The adapter row says what the vendor docs say, and no more');
   ok(Array.isArray(a.observations) && a.observations.length >= 2 && Object.isFrozen(a.observations)
     && a.observations.every((o) => typeof o === 'string') && !a.observations.join(' ').includes('%'),
   'single live sessions are frozen sentences, not counts');
-  ok(A.skillRootsFor('antigravity', { home: '/h', project: '/p' }).join('|') === '/h/.gemini/config|/p/.agents',
+  ok(A.skillRootsFor('antigravity', { home: '/h', project: '/p' }).join('|') === '/h/.gemini/config|/h/.gemini|/h/.gemini/antigravity-cli|/h/.gemini/antigravity|/p/.agents',
     'skill roots: ~/.gemini/config and .agents');
+  // fixup1: re-pointed to S0's verified table (LOCATIONS.md, Antigravity skills): the global folder
+  // is ~/.gemini/config/skills, the CLI-only ~/.gemini/skills and ~/.gemini/antigravity-cli/skills,
+  // the IDE legacy ~/.gemini/antigravity/skills, and the workspace .agents/skills. The old pin held
+  // only the first and last.
   // v3.77.0: claude-code and opencode gained roots (the Setup check), so the
   // control is a harness whose row still carries none. v4.6.0 final round 2:
   // Cursor gained ~/.claude (re-audit open 3), so the control moved to Cline,

@@ -447,7 +447,9 @@ section('§10b skills evidence names the project folder it did not look in (v4.2
     return ((oc && oc.evidence) || []).find((e) => e.heading === 'Skills')?.lines || [];
   };
   const none = skillLines(noRepoRows, null);
-  ok(none.some((l) => /^Looked in: ~\/\.claude\./.test(l)) && none.some((l) => /^Not looked in yet: \.agents in the project’s folder/.test(l)),
+  // fixup1: re-pointed to S0's verified OpenCode roots (LOCATIONS.md): ~/.agents, ~/.config/opencode,
+  // ~/.claude at user level; .agents, .opencode, .claude in the project.
+  ok(none.some((l) => /^Looked in: ~\/\.agents, ~\/\.config\/opencode, ~\/\.claude\./.test(l)) && none.some((l) => /^Not looked in yet: \.agents, \.opencode, \.claude in the project’s folder/.test(l)),
     'no folder set: OpenCode says it looked in ~/.claude AND that .agents in the project is not looked in yet', none);
   const set = skillLines(withRepoRows, { path: REPO, source: 'set' });
   ok(!set.some((l) => /Not looked in yet/.test(l)), 'folder set: nothing is left unlooked', set);
@@ -916,7 +918,8 @@ section('§17 what a setup guide and a Remove need (v3.80.0)');
   // v4.11: Devin Desktop's skills folder is documented now (~/.agents/skills,
   // ~/.config/devin/skills). RETIRED BY NAME: "…/ not known" — no MCP harness
   // in the table has an unknown skills folder any more.
-  ok(t('antigravity').skillsTarget?.verified === true && /plugins/.test(t('antigravity').skillsTarget.path) && t('claude-code').skillsTarget?.accountHeld === true
+  ok(t('antigravity').skillsTarget?.verified === true && t('antigravity').skillsTarget.path === '~/.gemini/config/skills/'
+    && t('antigravity').skillsTarget.roots.some((r) => r.display === '.agents/skills') && t('antigravity').skillsTarget.roots.some((r) => r.display === '~/.gemini/skills') && t('claude-code').skillsTarget?.accountHeld === true
     && t('windsurf').skillsTarget?.verified === true && t('windsurf').skillsTarget.path === '~/.agents/skills'
     && t('windsurf').skillsTarget.roots.some((r) => r.display === '~/.config/devin/skills'),
   'skillsTarget: verified folder / account-held / Devin Desktop\'s documented folders', [t('antigravity').skillsTarget, t('claude-code').skillsTarget, t('windsurf').skillsTarget]);
