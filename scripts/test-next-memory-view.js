@@ -249,6 +249,10 @@ import * as FA from '../src/public/next/shared/foundations-add.js';
 import * as FSRC from '../src/public/next/shared/foundations-sources.js';
 // v3.77.0 — step 5 "Setup": the REAL DOM-free builders, injected.
 import * as SETUP_STEP from '../src/public/next/views/setup-step.js';
+// v4.16.1: the reader's `incomplete` badge asks the REAL saveLoss (projects/model.js).
+import { saveLoss as realSaveLoss } from '../src/public/next/views/projects/model.js';
+// Lifted bodies resolve a free name on globalThis (as `isPro` does below), so every rig that lifts handoffReaderContent reads the real one.
+globalThis.saveLoss = realSaveLoss;
 // v4.2: the real Pro module (see v367Lift).
 import * as PRO_MOD from '../src/public/next/shared/pro.js';
 globalThis.__ctxProMod = PRO_MOD;
@@ -2303,7 +2307,7 @@ function makeRenderers(stateObj) {
     // v3.68.0 — the two doors, real.
     'doorsFor', 'renderDoors', 'renderAddPanel', 'startLegendHtml',
     // v3.69.0 — the per-document source rules, one namespace, real.
-    'FSRC', 'SETUP_STEP', body)(
+    'FSRC', 'SETUP_STEP', 'saveLoss', body)(
     stateObj, escapeHtml, () => '<svg></svg>', renderMarkdown, () => '<div class="loader"></div>', null, 10, 50,
     // The REAL shared block, imported rather than stubbed: renderProject
     // composes all five of this page's sections through it, so a stub would
@@ -2334,7 +2338,7 @@ function makeRenderers(stateObj) {
         text: cfg.triggerText === undefined ? null : cfg.triggerText })) + '"></button>',
     renderRunsOn, renderSpent, aiActionDisabledAttrs,
     realRenderOverview,
-    doorsFor, renderDoors, renderAddPanel, startLegendHtml, FSRC, SETUP_STEP);
+    doorsFor, renderDoors, renderAddPanel, startLegendHtml, FSRC, SETUP_STEP, realSaveLoss);
 }
 
 const hostileDetail = {
@@ -12922,6 +12926,8 @@ for (const n of ['prjKitSlotHtml', 'prjMountWhatTheyRead', 'prjUnmountWhatTheyRe
 // bindFoldToggles was EXECUTED by the brief-editor blocks retired above; its one write is pinned off live source in §16 (the fold map).
 EXECUTED.delete('bindFoldToggles'); NOT_EXECUTED.bindFoldToggles = 'v4.13.0: its executing blocks (the brief editor) were retired; its fold-map write is pinned off live source in §16';
 
+
+NOT_EXECUTED.viewedProject = 'v4.16.1: the project Agents\' brain shows, for Setup; overviewQuery is EXECUTED in test-setup-overview-project.js and the read is driven with real pointer presses by e2e-setup.mjs (the panel opened from Agents\' brain › a project names THAT project)';
 
 // v4.13.0 (P3): a drawer's identity for a repaint — its body AND its title, EXECUTED.
 try { blockStart();

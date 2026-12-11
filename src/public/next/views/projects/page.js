@@ -317,6 +317,8 @@ export function nowPanel(m) {
   const out = [];
   if (m.error) out.push(notice({ tone: 'error', title: 'Could not read this project’s handoffs.', line: m.error }));
   out.push(notices(m.notices));
+  // v4.16.1: how a complete save was normalised — a quiet Pro line, never a notice.
+  if (m.pro && isStr(m.savedNote)) out.push('<p class="prj-sub prj-save-noted" data-prj-save-noted>' + esc(m.savedNote) + '</p>');
   if (!m.hasSave) {
     // Before the first save (j, j2): three steps, then the slot of the note.
     const r = m.rail || { steps: [], actions: [] };

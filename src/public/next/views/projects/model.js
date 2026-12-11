@@ -563,15 +563,24 @@ export function nowNotices(f) {
     out.push({ tone: 'attention', title: 'An agent saved here since you opened this page.',
       line: 'What is shown may not be the latest.', actions: [{ label: 'Reload', attrs: { 'data-prj-act': 'reload' } }] });
   }
-  if (o.lastSaveKind === 'trimmed') {
+  // v4.16.1: the red "did not survive" banner ONLY for a real loss of the
+  // handoff's content (saveLoss), quoting the notes that report it — never a
+  // normalisation note ("noted": nothing lost), never a shortened label.
+  const loss = saveLoss(o.lastSaveKind, o.lastSaveNotes, o.lastSaveNote);
+  if (loss.kind === 'lost') {
     out.push({ tone: 'error', title: 'Part of the last handoff did not survive the save.',
       line: 'Content was dropped or cut short before it was written. Ask the agent to save it again.'
-        + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
-  } else if (o.lastSaveKind === 'clipped') {
+        + (loss.notes.length ? ' ' + loss.notes.join(' · ') : '') });
+  } else if (loss.kind === 'receipt') {
+    out.push({ tone: 'info', title: 'The last handoff was saved in full.',
+      line: (loss.receipts === 1 ? '1 entry' : loss.receipts + ' entries') + ' in its list of foundations read '
+        + (loss.receipts === 1 ? 'was' : 'were') + ' not kept, so the next agent reads '
+        + (loss.receipts === 1 ? 'that foundation' : 'those foundations') + ' whole.' });
+  } else if (loss.kind === 'clipped') {
     out.push({ tone: 'info', title: 'The last handoff’s summary or a label was shortened.',
       line: 'Nothing in the handoff was lost. It clears on the next save that fits.'
-        + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
-  } else if (o.lastSaveKind === 'replaced') {
+        + (loss.notes.length ? ' ' + loss.notes.join(' · ') : '') });
+  } else if (loss.kind === 'replaced') {
     out.push({ tone: 'info', title: 'The last save replaced a larger handoff.',
       line: 'Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered.'
         + (o.lastSaveNote ? ' ' + o.lastSaveNote : '') });
@@ -603,6 +612,50 @@ export function nowNotices(f) {
       line: 'The words are unchanged; only their markup is.' });
   }
   return out;
+}
+
+// The store's note fields that describe the SAVE, not the handoff's content
+// (working-state.js METADATA_SAVE_NOTE_FIELDS: the headline and who wrote it),
+// and the reading receipt `foundationsRead` (which documents the agent had
+// read): a loss there costs the next session a re-read, never content.
+const LABEL_NOTE_FIELDS = new Set(['headline', 'harness', 'model', 'scope']);
+const RECEIPT_NOTE_FIELDS = new Set(['foundationsRead']);
+const noteField = (n) => { const m = /^([A-Za-z][A-Za-z0-9]*):/.exec(n); return m ? m[1] : null; };
+
+/**
+ * v4.16.1 — WHAT THE LAST SAVE LOST, from the store's verdict (`lastSaveKind`,
+ * classifySaveNotes) and its notes. Pure.
+ *   'lost'      the handoff's CONTENT was dropped or cut short: a loss note on a
+ *               body field, or on no recognised field (the store's fail-safe),
+ *               or a `trimmed` verdict whose notes are not here to read
+ *   'receipt'   the store said `trimmed` only because entries of the
+ *               foundations-read receipt were dropped; the handoff is complete
+ *   'clipped' · 'replaced' · 'noted' · 'complete' · null — the store's own word
+ * → {kind, notes: the loss notes to quote, receipts: entries dropped}
+ * `notes` is the persisted array; `firstNote` the older one-note string.
+ */
+export function saveLoss(kind, notes, firstNote) {
+  const list = (Array.isArray(notes) ? notes : (isStr(firstNote) ? [firstNote] : []))
+    .map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
+  const losses = list.filter((n) => LOSS_NOTE_RE.test(n));
+  if (kind !== 'trimmed') return { kind: kind || null, notes: kind === 'clipped' ? losses : [], receipts: 0 };
+  if (!losses.length) return { kind: 'lost', notes: list, receipts: 0 };
+  const content = losses.filter((n) => { const f = noteField(n); return !(f && (LABEL_NOTE_FIELDS.has(f) || RECEIPT_NOTE_FIELDS.has(f))); });
+  if (content.length) return { kind: 'lost', notes: content, receipts: 0 };
+  const rec = losses.filter((n) => RECEIPT_NOTE_FIELDS.has(noteField(n)));
+  if (!rec.length) return { kind: 'clipped', notes: losses, receipts: 0 };
+  const receipts = rec.reduce((a, n) => { const m = /\bdropped (\d+)/.exec(n); return a + (m ? Number(m[1]) : 1); }, 0);
+  return { kind: 'receipt', notes: [], receipts };
+}
+
+/**
+ * v4.16.1 — the quiet Pro line for a save the store NORMALISED (`noted`: a
+ * value filled in and disclosed, nothing lost). '' in Simple and for every
+ * other verdict: a noted save is never a warning.
+ */
+export function savedNotedLine(kind, notes, pro) {
+  if (!pro || kind !== 'noted') return '';
+  return journalNotes(notes);
 }
 
 /** The newest row's identity of WHAT was saved (a new save moves it). */
