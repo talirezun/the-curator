@@ -1,0 +1,138 @@
+/**
+ * Setup installer — every sentence the installer says about a change or a
+ * refusal, in ONE table (contract §3.8). Two layouts, one data model: `simple`
+ * composes the answer for a person, `pro` adds the file and method. A refusal
+ * is never Pro-only: both layouts carry the reason and the way forward.
+ *
+ * Words are the glossary's (docs/glossary.md): agent harness, MCP server,
+ * Setup, computer, Undo. The legacy per-file codes of `mcp-install.js` keep
+ * their sentences (`reasonText`), so one code never has two meanings.
+ *
+ * Nothing here is model-read; the prompt and the instruction block live
+ * elsewhere (agent-instructions.js, setup-prompt.js).
+ */
+import { reasonText } from '../mcp-install.js';
+
+/** Every refusal code the installer can answer with → [simple, pro]. `‹h›` = harness, `‹f›` = file shown. */
+export const REASONS = Object.freeze({
+  // where
+  location_unverified: ['The Curator has not checked where ‹h› keeps this on ‹os› yet, so it will not write there. The setup prompt does this part.', '‹f›: no verified location for ‹h› on ‹os› (location_unverified). The setup prompt does this part.'],
+  outside_home: ['This file is outside your user folder, so The Curator will not write it.', '‹f› is outside your user folder (outside_home).'],
+  no_home: ['The Curator could not find your user folder, so it changes nothing.', 'No home folder (no_home).'],
+  not_detected: ['‹h› was not found on this computer, so The Curator will not create its settings file.', '‹h› not found on this computer; ‹f› is not created (not_detected).'],
+  launcher_missing: ['The launcher ‹h› would start is missing, so nothing was written.', 'Launcher missing (launcher_missing).'],
+  // Windows: which Claude app settings file is live (mcp-install.js resolveWinClaude)
+  config_not_found: ['The Claude app\'s settings file was not found. Open the Claude app once, then check again.', 'Claude app settings not found (config_not_found).'],
+  config_ambiguous: ['The Claude app has more than one settings file, and The Curator cannot tell which one it reads.', 'More than one live Claude app settings file (config_ambiguous).'],
+  config_unverified: ['The Claude app keeps its settings in a place The Curator has not checked yet.', 'Unverified Claude app settings location (config_unverified).'],
+  config_unconfirmed: ['The Curator cannot be sure which settings file this Claude app reads.', 'Claude app settings file not confirmed (config_unconfirmed).'],
+  config_moving: ['The Claude app is moving its data right now. Open it, wait a minute, then check again.', 'Claude app data move in progress (config_moving).'],
+  appdata_unknown: ['The Curator could not find your AppData folders, so it changes nothing.', 'No %APPDATA% / %LOCALAPPDATA% (appdata_unknown).'],
+  app_running: ['Quit the Claude app fully (system tray → Quit), then connect again.', '‹f›: the Claude app is running (app_running).'],
+  // reading a file exactly
+  symlink: ['This is a link to another file — The Curator does not write through links.', `‹f› ${reasonText('symlink')}`],
+  not_regular: ['This is not a regular file, so The Curator leaves it alone.', `‹f› ${reasonText('not_regular')}`],
+  unopenable: ['The file could not be opened, so nothing was changed.', `‹f› ${reasonText('unopenable')}`],
+  too_large: ['The file is larger than The Curator will change.', `‹f› ${reasonText('too_large')}`],
+  invalid_json: ['The settings file is not valid JSON, so nothing was changed.', '‹f› is not valid JSON (invalid_json).'],
+  jsonc: ['The settings file has comments, and changing it would delete them.', `‹f› ${reasonText('jsonc')} (jsonc)`],
+  not_object: ['The settings file has an unexpected shape, so nothing was changed.', `‹f› ${reasonText('not_object')}`],
+  servers_not_object: ['The settings file has an unexpected shape, so nothing was changed.', `‹f› ${reasonText('servers_not_object')}`],
+  duplicate_key: ['The settings file names the same key twice; changing it would drop one.', `‹f› ${reasonText('duplicate_key')} (duplicate_key)`],
+  number_precision: ['The settings file holds a number that would change if it were rewritten.', `‹f› ${reasonText('lossy_number')} (number_precision)`],
+  read_only: ['The file is marked read-only, and The Curator will not change that.', `‹f› ${reasonText('read_only')}`],
+  // writing
+  structure_changed: ['The change would have touched more than The Curator\'s own entry, so it was not made.', '‹f›: more than the my-curator entry would change (structure_changed).'],
+  config_changed: ['The file changed after the preview. Nothing was written — check again.', '‹f› changed since the preview (config_changed).'],
+  file_locked: ['Another program has the file open. Nothing was written — close it and try again.', '‹f› is locked by another program (file_locked).'],
+  write_failed: ['The file could not be written. The original is unchanged.', '‹f›: write failed (write_failed).'],
+  write_unverified: ['The file did not read back as written. A copy of the original was kept.', '‹f›: read-back differs (write_unverified).'],
+  backup_failed: ['A copy of the file could not be kept first, so nothing was written.', '‹f›: backup failed (backup_failed).'],
+  // toml
+  toml_has_entry: ['Codex\'s settings already name My Curator in a way The Curator did not write, so it does not edit them by hand. Use the setup prompt.', '‹f› already mentions my-curator (toml_has_entry); only the vendor command or the prompt may change it.'],
+  toml_unreadable: ['Codex\'s settings file could not be read safely, so nothing was added.', '‹f› is not plain UTF-8 TOML The Curator can append to (toml_unreadable).'],
+  toml_shape_conflict: ['Codex\'s settings define their MCP servers in a form a new section could break, so nothing was added.', '‹f› defines mcp_servers inline or as dotted keys (toml_shape_conflict).'],
+  // vendor command
+  cli_not_found: ['‹h›\'s own command was not found on this computer.', 'The ‹h› command was not found on PATH (cli_not_found).'],
+  cli_script_shim: ['‹h›\'s command on this computer is a script The Curator will not run.', 'The ‹h› command is a script shim, not an executable (cli_script_shim).'],
+  cli_env_unsupported: ['‹h›\'s command cannot set the setting this computer needs, so The Curator does not use it.', 'The ‹h› command has no env flag for this launch line (cli_env_unsupported).'],
+  cli_failed: ['‹h›\'s own command did not finish. Nothing else was changed.', '‹h› command exited with an error (cli_failed).'],
+  cli_timeout: ['‹h›\'s own command took too long and was stopped.', '‹h› command timed out (cli_timeout).'],
+  cli_unverified_result: ['‹h›\'s command ran, but its settings do not show the entry The Curator asked for. A copy of the file from before was kept.', '‹f›: entry after the vendor command is not the planned one (cli_unverified_result).'],
+  // skills
+  skills_changed: ['Your copy of this skill has changes The Curator did not make, so it is not replaced. Replace my copy keeps yours in Undo.', '‹f› has files that match no shipped version (skills_changed).'],
+  skills_source_missing: ['This copy of The Curator has no skills folder to copy from.', 'No skills/ folder in this install (skills_source_missing).'],
+  upload_only: ['The Claude app takes skills only as an upload. Get the skills, then upload them.', 'Claude app skills are account-held: upload the zips (upload_only).'],
+  // instructions
+  block_edited: ['You changed The Curator\'s section in this file, so it is not replaced. Copy the new text instead.', '‹f›: the section differs from every known version (block_edited).'],
+  block_twice: ['This file has The Curator\'s section twice, so it is not changed.', '‹f› holds two sections (block_twice).'],
+  block_wrong_project: ['The section in this file names another project, so it is not changed.', '‹f› names another project (block_wrong_project).'],
+  block_cap: ['‹h› reads only the start of this file, and the section would end past that, so it is not written.', '‹f›: the section would end past ‹h›\'s cap (block_cap).'],
+  marker_wrong_project: ['This folder\'s .curator-project names another project, so nothing here is changed.', '‹f› names another project (marker_wrong_project).'],
+  repo_not_set: ['Choose the project\'s folder on this computer first.', 'No project folder set (repo_not_set).'],
+  repo_missing: ['The project\'s folder is not on this computer.', 'The project folder is missing (repo_missing).'],
+  unreadable_text: ['This file is not plain text The Curator can change.', '‹f› is not UTF-8 text (unreadable_text).'],
+  no_instruction_file: ['‹h› reads no instruction file The Curator writes.', '‹h›: no instruction file (no_instruction_file).'],
+  // harness has no writer here
+  no_writer: ['The Curator cannot connect ‹h› by itself. The setup prompt does it.', '‹h›: manual only (no_writer).'],
+  // runs and undo
+  busy: ['Another Setup change is running on this computer. Try again in a moment.', 'Setup lock held (busy).'],
+  changed_since: ['This file changed after The Curator wrote it, so Undo does not put it back.', '‹f› changed since the run (changed_since).'],
+  undo_expired: ['Undo is kept for 30 days; this change is older.', 'Run older than 30 days (undo_expired).'],
+  already_undone: ['This change was already undone.', 'Run already undone (already_undone).'],
+  run_not_found: ['That change is not in this computer\'s list.', 'No such run (run_not_found).'],
+  backup_missing: ['The copy kept for Undo is gone.', '‹f›: backup missing (backup_missing).'],
+  backup_mismatch: ['The copy kept for Undo has changed, so it is not used.', '‹f›: backup changed (backup_mismatch).'],
+  undo_manual: ['This change was made by ‹h›\'s own command and cannot be put back here. Remove the entry in ‹h›.', '‹f›: vendor update, no safe undo (undo_manual).'],
+});
+
+/** A code's two sentences with the placeholders filled. Unknown codes say so plainly. */
+export function reasonWords(code, { harness = 'the agent harness', file = 'the file', os = 'this computer' } = {}) {
+  const pair = REASONS[code] || [`Not done (${code}).`, `Not done (${code}).`];
+  const fill = (s) => s.split('‹h›').join(harness).split('‹f›').join(file).split('‹os›').join(os);
+  return { simple: fill(pair[0]), pro: fill(pair[1]) };
+}
+
+/** The OS as a person says it. */
+export function osWord(platform) {
+  return platform === 'win32' ? 'Windows' : platform === 'darwin' ? 'macOS' : platform === 'linux' ? 'Linux' : platform;
+}
+
+/**
+ * Restart, said (contract §3.7). `documented` is true only where the vendor
+ * says it; the others use the safe default ("Restart it").
+ */
+export const RESTART = Object.freeze({
+  'claude-desktop': { words: 'Quit the Claude app fully, then open it.', documented: true },
+  'claude-code': { words: 'Start a new Claude Code session.', documented: true },
+  codex: { words: 'Restart Codex (the app: its Restart button; the terminal: a new session).', documented: true },
+  antigravity: { words: 'Restart Antigravity (or run /mcp in its terminal).', documented: true },
+  opencode: { words: 'Restart OpenCode.', documented: false },
+  cursor: { words: 'Restart Cursor.', documented: false },
+});
+export function restartFor(harness, label) {
+  return RESTART[harness] || { words: `Restart ${label || 'it'}.`, documented: false };
+}
+
+/** The never-Pro-only lines under a preview (contract §2 step 2). */
+export const BACKUP_WORDS = 'A copy of each file is kept first. Undo puts them back, for 30 days.';
+export const REPO_WORDS = 'The Curator changes the file; it does not commit it.';
+
+/** One change, as a row (contract §2 step 2). */
+export function itemWords(part, action, { harness, file, skills, repoName, fileName }) {
+  const verb = action === 'update' ? 'update' : action === 'none' ? 'already there' : 'add';
+  if (part === 'mcp') {
+    const s = action === 'none' ? `${harness}'s settings — My Curator already there` : `${harness}'s settings — ${verb} My Curator, The Curator's MCP server`;
+    return { simple: s, pro: `${file} — ${action === 'none' ? 'my-curator entry already as planned' : `${verb} the my-curator entry`}` };
+  }
+  if (part === 'skills') {
+    const s = action === 'none' ? `Skills — ${skills} already there` : `Skills — ${verb} ${skills}`;
+    return { simple: s, pro: `${file} — ${action === 'none' ? 'already the shipped version' : `${verb} (copy of the shipped skill)`}` };
+  }
+  if (part === 'marker') {
+    const s = action === 'none' ? `The project line in .curator-project — already there` : `The project line in .curator-project — ${verb}`;
+    return { simple: s, pro: `${file} — ${action === 'none' ? 'names this project' : `${verb} the project line`}` };
+  }
+  const s = action === 'none' ? `${fileName} in ${repoName} — The Curator's section is current` : `${fileName} in ${repoName} — ${action === 'update' ? 'replace' : 'add'} The Curator's section`;
+  return { simple: s, pro: `${file} — ${action === 'none' ? 'section current' : action === 'update' ? 'replace the section (a known earlier version)' : 'add the section'}` };
+}
