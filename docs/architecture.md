@@ -503,7 +503,7 @@ the-curator/
 │       ├── state/               Working state (v3.17.0) — see working-state.js above and
 │       │   │                    working-state.md for the full tiered layout
 │       │   └── <project>/
-│       │       ├── project.md            Tier 1 — the standing brief
+│       │       ├── project.md            Tier 1 — the brief
 │       │       ├── project.json           Curator metadata about the project (v3.65.0) — currently
 │       │       │                          just knowledgeDomains, which wikis the project's Context
 │       │       │                          step draws on. Written by the app ONLY, never by an agent —

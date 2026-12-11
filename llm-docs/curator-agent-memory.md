@@ -292,7 +292,7 @@ Yes. Claude Code loads `CLAUDE.md`. Antigravity reads `GEMINI.md` and `AGENTS.md
 
 This repository's working state lives in The Curator (project `acme/lumina`, see
 `.curator-project`). At the START of every session call the my-curator MCP tool
-`get_project_context` with project "lumina" and read the standing brief before acting.
+`get_project_context` with project "lumina" and read the brief before acting.
 Open and save the scope the brief's scope rule gives you; never save under another
 agent's scope. SAVE with `save_working_state` under project "lumina" after every material
 decision and at least every ten tool calls, and ALWAYS before you stop; a save
@@ -358,7 +358,7 @@ The app seeds a new brief from a template, so you edit a skeleton rather than fa
 
 | Section | What goes in it |
 |---|---|
-| `## Standing brief` | What this project is, in a few sentences |
+| `## Brief` | What this project is, in a few sentences (briefs written before version 4.16.0 with `## Standing brief` still work) |
 | `## Operating directives` | How you want the work done — the rules that hold every session |
 | `## Firm decisions — do not re-litigate` | Settled questions, with the reason attached |
 | `## Working model` | How you and the agent divide the work |
@@ -613,20 +613,20 @@ This is the composed block. `<domain>` and `<project>` stand where your own name
 
 This repository's working state lives in The Curator (project `<domain>/<project>`, see
 `.curator-project`). At the START of every session call the my-curator MCP tool
-`get_project_context` with project "<project>" and read the standing brief and latest
+`get_project_context` with project "<project>" and read the brief and latest
 handoff before acting. When the user says continue or resume, or you come back after a
-pause, call `get_project_context` again before acting — another tool or computer may have
+pause, call `get_project_context` again before acting — another agent harness or computer may have
 saved since. SAVE with `save_working_state` under project "<project>" with the
-`scope` argument set to your tool's name — "claude-code" if you are Claude Code,
+`scope` argument set to your agent harness's name — "claude-code" if you are Claude Code,
 "antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your
-tool's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never
-save under another tool's scope. Save after every material
+agent harness's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never
+save under another agent harness's scope. Save after every material
 decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,
 so send the complete state each time. Pass `harness` as that same name and `model` as
 your exact model id if you know it (omit it otherwise — never search files for it), and
 record the `seen` map as `foundations_read`.
 
-This project also keeps foundations — canonical documents such as its architecture and firm
+This project also keeps foundations — the project's reference documents, such as its architecture and firm
 decisions — that travel with it. `get_project_context` is the call that returns them with
 the brief and handoff, so make it your first action of the session, before you read code
 or run anything. Its `seen` map holds their hashes: passing that back as `foundations_read`
@@ -638,13 +638,13 @@ at the top. As you learn the project, fill each one and save it with
 commission). If the project has a repository, export the filled
 foundations into its `docs/` folder on the first commit.
 
-Foundations marked "read first" arrive with their text; the rest arrive as an index.
+Foundations marked "Always read" arrive with their text; the rest arrive as an index.
 Open any of them by name with `get_project_context` and `slugs` when the work calls
 for it — the brief's "Read before you…" section says which. An index entry with no
 text is a document waiting to be asked for, not one that is missing.
 ```
 
-The first paragraph is frozen, including its line breaks, because it is the artefact that was measured. Editing a word of it does not improve the wording; it invalidates the evidence that any of it works. It changed once, in version 3.76.0 (from saving every tool under `main` to a scope named for each tool), and was measured again before it shipped — see "Why doesn't my agent save anything?". The three paragraphs after it were added in versions 3.59.0 (foundations; rewritten in 3.76.0 to say to call `get_project_context` first, which the measurement showed matters), 3.61.0 (filling in a skeleton) and 3.62.0 (read-first documents, and asking for the rest by name). Each is composed after the frozen one rather than merged into it, which is what lets the first stay byte-identical to what was measured.
+The first paragraph is frozen, including its line breaks, because it is the artefact that was measured. Editing a word of it does not improve the wording; it invalidates the evidence that any of it works. It changed in version 3.76.0 (from saving every tool under `main` to a scope named for each tool), and was measured again before it shipped; it changed again in version 4.16.0, when its words moved to the glossary's ("brief", "agent harness", "Always read", "the project's reference documents") and were measured again the same day, with the same structure and the same imperative — see "Why doesn't my agent save anything?". The three paragraphs after it were added in versions 3.59.0 (foundations; rewritten in 3.76.0 to say to call `get_project_context` first, which the measurement showed matters), 3.61.0 (filling in a skeleton) and 3.62.0 (read-first documents, and asking for the rest by name). Each is composed after the frozen one rather than merged into it, which is what lets the first stay byte-identical to what was measured.
 
 Where it goes — plain prose in a file each of these already reads on its own. Nothing needs to be installed, and it is the same text everywhere.
 

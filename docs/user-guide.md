@@ -2545,7 +2545,7 @@ have to send each tool there. The pointer, identical in every file:
 
 This repository's working state lives in The Curator (project `acme/lumina`, see
 `.curator-project`). At the START of every session call the my-curator MCP tool
-`get_project_context` with project "lumina" and read the standing brief before acting.
+`get_project_context` with project "lumina" and read the brief before acting.
 Open and save the scope the brief's scope rule gives you; never save under another
 agent's scope. SAVE with `save_working_state` under project "lumina" after every material
 decision and at least every ten tool calls, and ALWAYS before you stop; a save
@@ -5918,7 +5918,7 @@ A small **working-state brief** per project, held as plain markdown inside the d
 
 ```
 domains/<domain>/state/
-  <project>/project.md                     the standing brief — what this project is
+  <project>/project.md                     the brief — what this project is
   <project>/<scope>/<machine>/current.md     the handoff — where things stand right now
   <project>/<scope>/<machine>/journal.jsonl  one line per save, append-only
 ```
@@ -6034,7 +6034,7 @@ And as a shape:
 
 ```mermaid
 flowchart TD
-    R["A session starts and the agent<br/>reads your standing brief"]
+    R["A session starts and the agent<br/>reads your brief"]
     R --> Q1{"Does a directive clash with<br/>the tool's OWN built-in rules?"}
     Q1 -->|yes| ASK["ASKS YOU<br/>names the clash in reply one<br/>and puts it to you<br/>· never settles it quietly ·"]
     Q1 -->|no| Q2{"CAN this tool actually do<br/>what the directive asks?"}
@@ -6150,13 +6150,13 @@ has the full version); this is the shape to aim for:
 ```markdown
 # Project brief — <name>
 
-## Standing brief
+## Brief
 The goal, in two or three sentences, and what "done" looks like.
 
 ## Operating directives
 - Scope rule: <one line from the six patterns>
 - How you want the work done — one imperative line each, with its own fallback
-  ("…if your tool can't, say so in your first reply").
+  ("…if your agent harness can't, say so in your first reply").
 
 ## Firm decisions — do not re-litigate
 - The decision — and the one-line reason, so it is not re-opened.
@@ -6164,6 +6164,8 @@ The goal, in two or three sentences, and what "done" looks like.
 ## Read before you…
 - …<kind of work>: `<document>`
 ```
+
+From v4.16.0 the first heading is `## Brief`. A brief written before then with `## Standing brief` keeps working; nothing needs renaming.
 
 Three short examples — only the lines that differ matter:
 
@@ -6207,15 +6209,15 @@ neither half can then see the other's wiki.
 
 Worked through: a consultancy keeps one domain per **client**, because that is where the reading
 and the wiki diverge. Inside the `acme` domain sit two **projects**, `lumina` and `pricing-model`
-— different builds with different standing briefs, both able to cite the same wiki page about
+— different builds with different briefs, both able to cite the same wiki page about
 Acme's market. Inside `lumina` sit three **work-streams**: `main`, `voice-rewrite` and
 `campaign-q4`. And each work-stream holds one handoff per computer you work on.
 
 ```mermaid
 flowchart TD
     D["DOMAIN — acme<br/><i>knowledge: one wiki, one schema</i>"]
-    D --> P1["PROJECT — lumina<br/><i>one standing brief</i>"]
-    D --> P2["PROJECT — pricing-model<br/><i>one standing brief</i>"]
+    D --> P1["PROJECT — lumina<br/><i>one brief</i>"]
+    D --> P2["PROJECT — pricing-model<br/><i>one brief</i>"]
     P1 --> S1["WORK-STREAM — main"]
     P1 --> S2["WORK-STREAM — voice-rewrite"]
     P2 --> S3["WORK-STREAM — main"]
