@@ -401,7 +401,7 @@ The installer handles everything automatically:
 3. Installs all dependencies
 4. Builds **The Curator.app** for your Dock
 
-When it finishes, the app opens automatically in your browser. A **Setup** panel appears in the corner on first launch. It asks which of two things you are setting up — a brain, or memory for your agents — and then walks you through the steps that path actually needs. It doesn't block anything — see [§5](#5-first-run--the-setup-panel).
+When it finishes, the app opens automatically in your browser. A **Setup** panel opens on the right on first launch and lists what is left to do. It never blocks anything — see [§5](#5-first-run--the-setup-panel).
 
 > ⚠️ **Pin The Curator to your Dock manually.** The installer puts **The Curator.app** inside `~/the-curator/` but does **not** add it to your Dock automatically. Open Finder → `~/the-curator/` → drag **The Curator** icon down into your Dock. From now on, one click launches everything.
 
@@ -465,7 +465,7 @@ To paste: **right-click** inside the PowerShell window (that pastes whatever you
 | Making the icons | Step 6 of 7: "Added to …" for your Desktop and for the Start menu folder |
 | Starting the app | Step 7 of 7. Your browser opens The Curator at `http://localhost:3333` (or the port you set, see below). A green banner says **"Done. The Curator is installed."**, then: "Next time, double-click 'The Curator' on your desktop. To stop it, double-click 'Stop The Curator'." and where your notes are kept |
 
-When it finishes, the **Setup** panel appears in the browser. From here, follow [§4 (API key)](#4-get-your-api-key-gemini-claude-or-openrouter) and [§5](#5-first-run--the-setup-panel).
+When it finishes, the **Setup** panel opens in the browser. From here, follow [§4 (API key)](#4-get-your-api-key-gemini-claude-or-openrouter) and [§5](#5-first-run--the-setup-panel).
 
 **The two icons** (each appears twice, so four shortcuts: on the Desktop, and in the Start menu folder **The Curator**)
 
@@ -761,51 +761,172 @@ Two things make this easy to stay on top of:
 
 ## 5. First run — the Setup panel
 
-The first time you open The Curator there is nothing to talk to yet, so a small **Setup** panel appears in the corner. Since v3.61.0 it opens with a question, because two quite different people install this app and the steps are not the same for them:
+This chapter is the **Setup** chapter. The heading keeps its old name because the app links to it. Setup is the one place that shows what is set up for your agents and your brains, and what is still waiting for you.
 
-> **What do you want to set up first?**
->
-> - **Build a brain** — *"Read sources, get a wiki. Add and Ask need an API key."*
-> - **Give your agents memory** — *"Your agents read and write project context. No API key needed."*
+### What Setup is
 
-| Door | Lands you on | The steps you then get |
+**Setup** is one panel on the right side of the screen, headed **"Setup · N of M ready"**. It shows each section, what is ready, and the next step. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
+
+- **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with **Dismiss Setup** or the × at its top right, and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically; it finds Setup on the rail and on Home.
+- **You can reopen it at any time** from four places: the **Setup** entry at the bottom of the rail (on every page), the **Setup · N of M ready** chip in Home's header (it stays until everything counted is ready), the **Show Setup** button at the top right of Settings, and Settings › General.
+- **What "N of M ready" counts.** M counts only the sections that apply to you and are built. A first run reads **"Setup · 0 of 3 ready"**: Get started, Your brain and Connect your AI agent. Agents' brain joins the count once you have a project or choose to build one. Team's brain and Messaging count only once you start them. Orchestrate never counts until it ships. The same number appears in the panel, on the rail's ring and on Home's chip.
+- **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
+
+### The seven sections
+
+Each section shows one line of why when it is not ready, and one **"Now you can…"** line when it is. A ready section folds into a single line ("✓ 2 ready · Get started · Your brain") and can still be opened. One section is open at a time; the first one that is not ready opens by default. An optional section offers **Not now · back in 3 days**.
+
+| # | Section | Shown when | Ready when |
+|---|---|---|---|
+| 1 | **Get started** | always | you have a domain, and an API key is set (or you chose **I only use agents**) |
+| 2 | **Your brain** | you have a domain | a page exists and you have had one conversation with Ask |
+| 3 | **Connect your AI agent** | always | at least one agent harness has connected to The Curator and its skills are found |
+| 4 | **Team's brain** *(optional)* | a Shared Brain exists, an invite was pasted, or you chose **Join a team**; otherwise under **More, when you need it** | you belong to at least one Shared Brain |
+| 5 | **Agents' brain** | you have a project, or chose **Build a project** | the project has a brief, its agent instructions are current for a connected agent harness, and a first handoff is saved |
+| 6 | **Messaging** *(optional)* | a Shared Brain or Team project exists | you chose AgentLink, or **Copy messages yourself** |
+| 7 | **Orchestrate** *(optional)* | never in this release | **Coming next**: orchestration is not built yet |
+
+The words a section can show are **Done**, **Connected**, **Needs you**, **Not yet**, **Checking…**, **Update ready** and **Coming next**. **Needs you** is the only one that asks something of you right now. An older agent-instructions block shows **Update ready**, never **Needs you** (see [Update ready](#update-ready--an-older-instruction-block)).
+
+### The rail's bottom group
+
+The bottom of the rail holds five things, top to bottom, on every page:
+
+| Item | What it shows | What a press does |
 |---|---|---|
-| **Build a brain** | **Domains** | 1 · Add an API key → 2 · Point at a wiki, or start one → 3 · Add your first source |
-| **Give your agents memory** | **Projects** | 1 · Point at a wiki, or start one → 2 · Start a project → 3 · Connect your agent → 4 · Add an API key *(marked **Optional**, and on this door the body is the short one — "Needed for add and Ask.")* |
+| **Setup** | A ring with the count (for example "0/3"). A ◆ sits inside the ring when a required section needs you. | Opens or closes the Setup panel. It is keyboard reachable, and focus returns to the rail button when the panel closes. |
+| **Backup** | Its icon, with a puck and a number when Backup has something waiting (99+ at most) | Opens Backup |
+| **Pro** | A switch labelled **PRO** | Turns Pro on or off on this computer (the same switch is in Settings › General) |
+| **Light / Dark** | A sun and a moon; the active half is filled | Switches the theme |
+| **Settings** | The cog | Opens Settings |
 
-**Why the second list does not start with a key.** The memory layer and the MCP server do not use a model at all — the MCP server reads and writes markdown on your disk and never calls a provider, and it runs with the app closed. If you came here to give your agents memory you can create a domain, create a project, paste the marker line and be productive with no API key whatsoever. The panel used to tell you "nothing else works without a model", which was simply false for that path; step 1 now names what a key *is* for — add and Ask — and says the rest works without one.
+### Connect your AI agent, in three steps
 
-**Neither door locks anything in, and nothing is stored about "which kind of user you are."** The panel works out which list to show from what is actually on your disk — a wiki page means the first list, a project or an agent that has called the MCP server means the second — and it asks only while neither is true. A **Pick a different start** link swaps lists whenever you like, and the third step of the agent list is the one flow you would otherwise have had to go looking for: *"Pick your agent. The Curator sets it up for you where it can; otherwise it shows exactly what to paste."* — its **Connect an agent** button opens [Connect an agent harness](#connect-an-agent--one-flow) on Projects (until v4.3.0 it opened Settings → MCP server).
+Connecting an agent harness is the part most people come to Setup for. It is three steps inside the panel.
 
-Each item has a button that takes you straight to the right place: **Add an API key → Open Settings** opens **Settings › AI model & keys**, the tab with the key fields (before v4.1.2 it opened Settings › General, where there is no key field). The panel tracks real state, not clicks: it reads *"2 of 3 done"* (or *"0 of 4 done"*) and ticks items off by itself as you actually complete them, and it stops appearing once they are all done. On the agent list the key step is **Optional**, so it does not count: once the other three steps are done the guide stops appearing, even with no key (v4.1.2; before, it kept coming back reading "3 of 4 done").
+1. **Which agent harness, and what for.** Pick the agent harness from the list (Claude Code, Claude app, Codex, Antigravity, OpenCode, Cursor, **More…**, or **Another agent harness…**). The default is the one running on this computer, or else one that is installed. Then choose what it is for:
+   - **Knowledge**: *Ask and build your brain from the agent harness.* It gets the MCP server and the `my-curator` skill.
+   - **Build a project**: *Keep a project's context and handoffs.* Choose the project and its folder on this computer. It gets the MCP server, both skills and the project's agent instructions. **Join a team** adds the project parts only when the invite names a project.
+   - **Join a team**: *Paste the invite you were sent.* See [Join a team](#join-a-team--what-works-now).
 
-> **The "Connect your agent" step works for any MCP client, not just one.** It ticks over when the MCP server has actually answered a call — from Claude Desktop, Claude Code, Cursor or anything else that runs a local MCP server — rather than by checking one product's config file. See [§18 → The tool map](#the-tool-map--what-your-agents-used) for where that reading comes from.
+   Under the three cards is a quiet line: **Only using agents? You don't need an API key.**
 
-![The Setup panel, docked in the top-right corner over Settings → General, on an install with a wiki but no API key. It reads 'Setup' with an info mark and a close cross, and '2 OF 3 DONE'. Step 1, 'Add an API key — Needed for add and Ask. Project context and the MCP server work without one.', is open with an Open Settings button; 'Point at a wiki, or start one — You have somewhere for knowledge to land.' and 'Add your first source — Your wiki has pages in it — the loop is running.' are ticked and read Done. A footer line: 'You can ignore this and just start typing. Settings → General → Show setup guide brings it back.'](images/curator-getting-started.png)
+2. **Preview what will change.** Setup lists each change as one row, with what it will do: for example, "Codex's settings — add My Curator, The Curator's MCP server", "Skills — add my-curator and curator-continuity", or "AGENTS.md in your project — add The Curator's section". A change Setup cannot make on this computer is listed too, with why and who does it: "Skills — not yet checked on Windows · the setup prompt does it." The buttons are **Connect Codex** (the agent harness's name) and **Back**. Under them, **Other ways** (closed in Simple, open in Pro) holds the command and **Copy the setup prompt**.
 
-*The checklist on an install that already has a wiki but no API key: two of three steps done, the key still to add. A fresh install opens on the two doors first; pick one and each row is unticked, reading "0 OF 3 DONE" — or "0 OF 4 DONE" on the coding-agents list — with an action button in place of the word "Done". Shown on the synthetic demo workspace; `node scripts/screenshots.mjs` regenerates it.*
+   Two lines are never hidden: "A copy of each file is kept first. Undo puts them back, for 30 days." and the restart line for that agent harness (see the table below). For a file in a project, the line also says: "The Curator changes the file; it does not commit it."
 
-**It never blocks you.** It is a panel, not a modal — you can click past it, start typing, and ignore it entirely. Dismiss it with the **✕** in its corner. Dismissing is not permanent: **Settings → General → Show setup guide** brings it back at any time. The dismissal is remembered per *install*, not per browser, so it does not follow you from a browser install into the Mac app.
+3. **Watch the checklist.** When you press **Connect**, the checklist turns green by itself while the panel is open:
+   - **MCP server connection**: *Connected · used just now*. Until the agent harness starts The Curator's server it reads *Waiting for Codex to start it · quit and reopen Codex*. After five minutes it reads *Not started yet*, with **Check again** and **Copy just this step**.
+   - **Skills**: *Found · 2*, or *Not found* with a fix.
+   - **Agent instructions**: *Current in AGENTS.md*, or *Missing* / *Update ready*, with **Copy just this step**.
+   - **Brief** and **First handoff** (for a project): *Not yet* until your agent saves them.
 
-> **On the second-brain path, the key step is the only one you truly cannot skip in substance** — without a key, add and Ask have no model to call. Nothing stops you dismissing the panel first and adding the key later. **On the coding-agents path it is genuinely optional**, which is why it sits last there and says so: the memory layer and the MCP server never call a model.
+   When the connection is proven, **Try it** offers a question to ask the agent, with **Copy**. The question names a page title from your brain, never a page's text.
 
-> **An OpenRouter key alone does not tick off the key step.** The checklist looks for a Gemini or an Anthropic key specifically. If OpenRouter is your only provider the app works fine — you can add and Ask — but this row keeps saying "Add an API key" until you either add one of the other two or dismiss the panel. Dismissing it is the right move; nothing is wrong.
+### What each agent harness changes
 
-### First run is the same in the Mac app — with one thing to expect
+Setup writes only the places in this table, and only for the parts the planned choice needs.
 
-The panel, the two doors and the steps behind each of them are identical, because it
-is the same interface. There is no separate installer wizard and nothing asks you for
-a key before the app will open.
+| Agent harness | MCP server entry, written by | Skills, in | Instructions, in your project | Restart, as it says it |
+|---|---|---|---|---|
+| **Claude app** (chat and Code tab) | Its settings file, `claude_desktop_config.json` | Not a folder: you upload the two skill ZIPs (see below) | None: chat has no instructions file | Quit the Claude app fully, then open it |
+| **Claude Code** | Its own command, `claude mcp add`. The file `~/.claude.json` is never edited by hand. | `~/.claude/skills` | `CLAUDE.md` | Start a new Claude Code session |
+| **Codex** | Its own command, `codex mcp add`; if that is not installed, `~/.codex/config.toml` (the `CODEX_HOME` folder if set) | `~/.agents/skills` | `AGENTS.md` | Restart Codex |
+| **Antigravity** | Its own command, `agy mcp add`; if that is not installed, `~/.gemini/config/mcp_config.json` | `~/.gemini/config/skills` | `AGENTS.md` | Restart Antigravity (or run `/mcp` in its terminal) |
+| **OpenCode** | Its own command, `opencode mcp add --global`; if that is not installed, its global JSON file | `~/.agents/skills` | `AGENTS.md` | Restart OpenCode |
+| **Cursor** | `~/.cursor/mcp.json` | `~/.agents/skills` | `AGENTS.md` | Restart Cursor |
 
-The one thing that differs is what an **existing** user sees. The app does not go
-looking for a wiki you already have, so it starts genuinely empty: no domains, and the
-Setup panel offering to create your first one. That is the expected state.
-Point it at your existing folder — **Settings › Knowledge folder** — and everything
-appears. [§3b](#moving-an-existing-wiki-into-the-app) has the full three-step path.
+Two rules sit behind the table. Where an agent harness has its own add command and that command is really installed, Setup uses the command and lets it write the file. Where a file would be written by hand, Setup writes it only at a location it has checked for your operating system (see the next section). **Instructions go to the project's own folder, the one you chose.** The Claude app has no instructions file, and its skills are never a folder you can write to.
 
-> **For developers:** you can also configure API keys by creating a `.env` file manually (`cp .env.example .env`) and setting `GEMINI_API_KEY=your_key_here`. Keys saved in Settings take priority over `.env` when both are present. Note that a `.env`-only key does **not** tick off the key step — the checklist reads keys saved through the app (`.curator-config.json`), so it will keep showing "Add an API key" even though the app can already make calls.
->
-> This `.env` route is for the browser install only. The Mac app's program files are inside the application bundle, which is read-only, so there is nowhere useful to put a `.env` — use Settings.
+The restart line matters: an agent harness reads its MCP list only when it starts, so Setup does not call the connection done until a session started after the change has used The Curator's server.
+
+### Where each agent harness connects, by computer
+
+Setup writes a file only at a location it has checked for that operating system. Where it has not checked the location yet, it does not write there: the setup prompt does that part, and the row says so in one line. **Press** means Connect writes it; **Prompt** means the setup prompt does it.
+
+| Agent harness | macOS | Windows | Linux |
+|---|---|---|---|
+| **Claude app** | MCP entry: press · skills: you upload them | MCP entry: press, only when the app is fully quit · skills: you upload them | MCP entry: press · skills: you upload them |
+| **Claude Code** | MCP entry: press (its own command) · skills: press · `CLAUDE.md` in the project: press | MCP entry: press (its own command) · skills: prompt · `CLAUDE.md` in the project: press | MCP entry: press (its own command) · skills: press · `CLAUDE.md` in the project: press |
+| **Codex** | MCP entry: press · skills: press · `AGENTS.md`: press | MCP entry: press · skills: prompt · `AGENTS.md`: press | MCP entry: press · skills: press · `AGENTS.md`: press |
+| **Antigravity** | MCP entry: press · skills: press · `AGENTS.md`: press | MCP entry: press only through its own command; otherwise prompt · skills: prompt · `AGENTS.md`: press | MCP entry: press · skills: press · `AGENTS.md`: press |
+| **OpenCode** | MCP entry: press · skills: press · `AGENTS.md`: press | MCP entry: press only through its own command; otherwise prompt · skills: prompt · `AGENTS.md`: press | MCP entry: press · skills: press · `AGENTS.md`: press |
+| **Cursor** | MCP entry: press · skills: press · `AGENTS.md`: press | MCP entry: prompt · skills: prompt · `AGENTS.md`: press | MCP entry: press · skills: press · `AGENTS.md`: press |
+
+A "press" that uses an agent harness's own command needs that command installed on this computer; if it is not, the row becomes a prompt. The Windows locations are being checked one agent harness at a time, so a Windows cell marked **prompt** here may become a press in a later release. On Windows, The Curator looks for the Claude app's settings file in the places the app is known to use. If it finds more than one, or none, it says so and does not guess.
+
+### What Connect writes, and what it never does
+
+**It writes:**
+
+- the `my-curator` entry in the agent harness's own settings, and nothing else in that file;
+- the skill folders `my-curator` and, for **Build a project** (and **Join a team** with a project), `curator-continuity`;
+- The Curator's own section of the project's `CLAUDE.md` or `AGENTS.md`, plus the one-line `.curator-project` marker, when you chose a project.
+
+**Every write** is shown in a preview first, and nothing changes until you press **Connect** (the preview is fixed to the files it read; if one changed since, Setup refuses and asks you to check again). A copy of each file is kept first, in the app's own data folder on this computer, never beside your file, so it cannot end up in git. **Undo** puts the files back, for 30 days, on this computer. Undo refuses, and names the file, if something changed after the write.
+
+**It never:**
+
+- installs hooks (those stay a command: `my-curator install-hooks`);
+- commits, stages or pushes anything;
+- edits text you wrote inside The Curator's section; it offers **Copy the new text** instead;
+- writes a folder you did not choose, or any path outside your user folder;
+- writes a location it has not checked for your operating system;
+- puts an API key or a GitHub token into any of these files.
+
+### The command door: `my-curator setup`
+
+The same installer is a command, for people who work in a shell, and for agents that do the setup for you. It works with the app closed.
+
+```
+my-curator setup --harness codex --project early-computing/exhibit-site
+my-curator setup --harness codex --project early-computing/exhibit-site --yes
+my-curator setup --runs
+my-curator setup --undo <run-id> --yes
+```
+
+| Option | What it does |
+|---|---|
+| `--harness <id>` | The agent harness: `claude-code`, `claude-desktop`, `codex`, `antigravity`, `opencode` or `cursor`. Required. |
+| `--role knowledge` / `build` / `team` | What the connection is for (see step 1 above). |
+| `--project <domain>/<project>` | The project, for Build and for Join a team with a project. |
+| `--repo <folder>` | The project's folder. Accepted only here, in your own shell. The folder must hold a `.curator-project` naming the same project, or none yet. |
+| `--only mcp,skills,instructions` | Limit the change to some parts. |
+| `--yes` | Apply exactly the plan that was just previewed. Without it, nothing is written. |
+| `--json` | Print the answer as JSON. |
+| `--runs` | List the recent changes on this computer. |
+| `--undo <run-id>` | Put back one change. Previews first; add `--yes` to do it. |
+
+It never asks a question, so an agent can run it. Repeating a command is safe: a second run changes nothing. **Exit codes:** 0 means done, or nothing to do (and a preview with no refusals); 1 means a part was refused (the first refusal's reason is printed to stderr); 2 means the command was used wrongly.
+
+### The setup prompt: the agent's door
+
+**Copy the setup prompt** gives you a text to paste into your agent. You see the whole text before you copy it; it contains no secrets, only the agent harness's name, the role, the project, your operating system and the launch command. The text asks the agent to:
+
+1. run the preview, show you what it would change, and apply it only after you say yes (or, for a part Setup cannot do here, add it to the agent's own settings using the setup text included in the prompt);
+2. for **Build a project**, draft the project's brief from the repository, ask you three short questions, and save it;
+3. offer the repository's `docs/` folder as the project's foundations, with one question;
+4. read the project context at the end, so Setup's checklist sees the connection.
+
+### Update ready — an older instruction block
+
+Your project's `CLAUDE.md` or `AGENTS.md` may hold The Curator's section from an earlier version. Setup then shows **Update ready** in Agents' brain (on the project's Agent harnesses tab) and in section 5. The one button is **Update**. It opens the same preview: in Simple, "Replaces The Curator's section in 2 files. Your own text is not touched."; in Pro, the word-by-word difference for each file. **Update ready** is optional. It never shows **Needs you** and never counts toward Setup's N of M. If you have edited The Curator's section yourself, Setup says so and offers **Copy the new text** instead of replacing it.
+
+### Join a team — what works now
+
+- **Now:** a Shared Brain invite code (it starts with `sbi_`) opens Team's brain's join flow, filled in. You still make your own GitHub token there, because the invite carries no token, no admin code and no AgentLink link. Setup's **Team's brain** row turns ready once the membership shows.
+- **An invite can name an AgentLink contact** by name and short ID only. The AgentLink invite link itself is a one-time secret, so it travels separately, person to person, and you accept it in AgentLink.
+- **Coming next, not in this release:** the Team project itself (one project's state shared across people), and Messages inside the app. Until then, **Messaging** offers **Copy messages yourself**, which means the app writes each message for you to copy, or you set up AgentLink in its own app.
+
+### The Claude app's skills
+
+The Claude app's chat does not read skill folders from your computer. The skills reach it by upload, and The Curator cannot see your Claude account, so it cannot check them for you. **Get the skills** downloads two ZIP files, `my-curator` and `curator-continuity`. Upload each in the Claude app, under Plugins › Add › Upload plugin, or Customize › Skills › Upload a skill, depending on the version of the app. Until you do, the skills row reads **Can't be seen from here · upload them in the Claude app**. If you also use Claude Code with an account that syncs its skills, one upload covers both.
+
+### The Mac app, the Windows app and developers
+
+Setup is the same in every install. The Mac app and the Windows app start with no domains if you already have a knowledge folder elsewhere, because they never go looking for one: point the app at your folder under **Settings › Knowledge folder**, and your domains appear. [Moving an existing wiki](#moving-an-existing-wiki-into-the-app) has the steps.
+
+Developers on the browser install can also put `GEMINI_API_KEY=…` in a `.env` file. Keys saved in Settings take priority over `.env`, and a key that lives only in `.env` does not tick off **Get started**, because Setup reads the keys saved through the app.
 
 ---
 
@@ -1897,6 +2018,8 @@ the project written to most recently, and every age on it keeps moving while you
 
 <a id="connect-an-agent--one-flow"></a>
 #### Connect an agent harness — one flow
+
+> **Since v4.16.0 the Setup panel is the front door** for connecting an agent harness: its three steps, what each harness changes, and Undo are in [§5](#5-first-run--the-setup-panel). The project page's drawer below still shows each harness's state on that project.
 
 *New in v4.3.0; in a drawer since 6.1.* Connecting an agent harness used to be two places —
 Settings › MCP server (now **Agents**) for this computer, the Context page's step 5 for the project.
@@ -3113,11 +3236,9 @@ Shared Brain page.
 
 ### Where first run sends you
 
-The two first-run doors are unchanged. *Build a brain* still walks you through an API key,
-a domain and a first source — its third step's button now reads **Open Domains** and opens the
-domain's **Add** tab for you, rather than sending you to a view that is no longer in the rail.
-*Give your agents memory* still walks domain → project → bridge → API key, with the key marked
-optional, because the context layer and the MCP server do not need one.
+Setup replaces the old two-door first-run panel (v4.16.0). Its sections are listed in [§5](#5-first-run--the-setup-panel).
+The first section, **Get started**, asks for an API key and a first domain, and the key is skipped with **I only use agents**,
+because the project context and the MCP server do not need one. Each section's button opens the screen that owns the job.
 
 ---
 
@@ -3443,7 +3564,7 @@ page](#10-manage-your-domains) (v4.4.0), [Ask](#9-ask-your-brain) (v4.5.0) and
 
 | In Settings | Simple | Pro |
 |---|---|---|
-| **Header** | One status sentence, **Show setup guide**, five tabs | + a figure strip on AI model & keys |
+| **Header** | One status sentence, **Show Setup**, five tabs | + a figure strip on AI model & keys |
 | **General** | Software update, Appearance, Pro, System check (its summary and every check that needs you) | + every check in a table; this install's facts |
 | **AI model & keys** | One row per provider; Your AI model with *about $0.04–$0.07 for a typical article*; Ask's range; the spending limits in a sentence | + full key rows, per-million rates, Used by, All models, Test on my knowledge, the Spending limits fields |
 | **Knowledge folder** | The folder, *"4 domains · 5,202 pages"*, the GitHub read-only token | + each domain's pages in a table; the token's last four characters |
@@ -8202,7 +8323,7 @@ page is the same in both layouts:
   v4.6.0)."*, *"Restart The Curator to finish the update to v4.6.1."*, *"Add an API key to build your
   wiki."*, *"Your knowledge builds on ‹fallback› for now — ‹your model› is not answering."*, *"…, 1 needs
   you."*;
-- **Show setup guide**, which re-opens the first-run checklist ([§5](#5-first-run--the-setup-panel));
+- **Show Setup**, which re-opens the Setup panel ([§5](#5-first-run--the-setup-panel));
 - the tabs. **Trash** carries a count when something is in it; **Agents** carries a count when an
   agent on this computer needs you.
 
@@ -8251,7 +8372,7 @@ the per-agent install surface (**Install for me**, **Remove**, **Restore**), cha
 | **Going back to an earlier version** | The row and its **ⓘ** ([below](#going-back-to-an-earlier-version)) | The same |
 | **Appearance** | One card: **Appearance** (Dark / Light), **Text size**, **Menu bar icon** (**Tray icon** on Windows) and **Pro** | The same |
 | **System check** | **Run system check** and **Verify AI connection** with its price line, its confirm and its result; after a check, one summary line and every check that **failed** or **needs you** | + every check in a table, with its detail |
-| **Setup** | **Show setup guide** | The same |
+| **Setup** | **Show Setup** | The same |
 
 The quiet line in Simple: *"More in Pro: each System check line with its detail, and this install’s
 facts."*
@@ -8280,10 +8401,9 @@ writes to your wiki.
 > to tell which, so it names all three. That note stays in the open while the
 > icon is on: it is a failure mode, and failure modes do not go behind a click.
 
-**Setup** — **Show setup guide**, here and in the page header, re-opens the first-run
-checklist from [§5](#5-first-run--the-setup-panel). That panel shows on its own until
-setup is finished, whether or not you have dismissed it before; dismissing it is never permanent,
-and these two buttons are where it can be found again after.
+**Setup** — **Show Setup**, at the top right of Settings and here in General, re-opens the Setup panel
+from [§5](#5-first-run--the-setup-panel). The rail's Setup entry and Home's chip open it too. Setup opens by itself only
+on a new install, and only until you dismiss it; dismissing it is never permanent.
 
 > **If you have Reduce Motion switched on** (macOS **System Settings → Accessibility → Display →
 > Reduce Motion**, or the equivalent on Windows/Linux), The Curator respects it. Movement is removed
