@@ -207,7 +207,11 @@ export async function runSetup(parsed) {
   else {
     out(res.runId ? `Done. Run ${res.runId}.` : 'Nothing needed changing.');
     for (const r of results) out(`  ${r.outcome === 'refused' ? 'x' : r.outcome === 'unchanged' ? '=' : '+'} ${say(r.words)}`);
-    if (res.runId) out(`A copy of each file was kept. To put everything back: my-curator setup --undo ${res.runId} --yes`);
+    if (res.runId) {
+      // Audit F2: Undo is promised only when Undo can do it.
+      const u = await SC.undoAnswer(res.runId);
+      out(u.ok ? `A copy of each file was kept. To put everything back: my-curator setup --undo ${res.runId} --yes` : `A copy of each file was kept. ${u.words.simple}`);
+    }
     if (res.runId) for (const r of res.restart || []) out(r.words);
     if (recorded) out(`Recorded ${repoOverride} as ${domain}/${project}'s folder on this computer.`);
     if (recordFailed) out(RECORD_FAILED);

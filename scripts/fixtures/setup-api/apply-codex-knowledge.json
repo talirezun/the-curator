@@ -55,5 +55,6 @@
   "undoWords": {
     "simple": "Undo puts these back, for 30 days.",
     "pro": "Run <runId>: Undo restores the copies, for 30 days, on this computer."
-  }
+  },
+  "noUndoWords": null
 }

@@ -16,6 +16,8 @@
  *      cross-process lock (busy), backups in user data never beside the file
  *   §5 an unverified location is never written through the route
  *   §6 runs and undo (preview first, all-or-nothing, refused after an edit)
+ *   §6b F2: a Claude Code vendor update's preview does not promise Undo; its apply sends no
+ *      undoWords and says why (undoAnswer = planUndo)
  *   §7 checklist, overview (content-free, one count), harnesses, prompt, invite
  *   §8 the fixtures in scripts/fixtures/setup-api/ equal the live answers
  *      (UPDATE_FIXTURES=1 rewrites them)
@@ -412,6 +414,37 @@ try {
     writeFileSync(CURSOR, readFileSync(CURSOR, 'utf8') + '\n');
     const un4 = await call('POST', '/undo', { token: up4.body.token });
     ok('an undo token whose files moved → 409 plan_changed, nothing put back', un4.status === 409 && ['plan_changed', 'changed_since'].includes(un4.body.reason) && /my-curator/.test(readFileSync(CURSOR, 'utf8')), JSON.stringify(un4.body).slice(0,200));
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  section('§6b — F2: Undo is promised only when Undo can do it');
+  {
+    const CJ = path.join(HOME, '.claude.json');
+    const fakeClaude = path.join(W.BIN, 'claude');
+    writeFileSync(fakeClaude, `#!${process.execPath}
+const fs = require('fs'); const path = require('path'); const a = process.argv.slice(2);
+const f = path.join(process.env.HOME, '.claude.json'); const d = JSON.parse(fs.readFileSync(f, 'utf8')); d.mcpServers = d.mcpServers || {};
+if (a[1] === 'remove') { delete d.mcpServers[a[a.length - 1]]; } else { const k = a.indexOf('--'); const env = {}; for (let i = 0; i < k; i++) if (a[i] === '--env') { const [x, ...y] = a[i + 1].split('='); env[x] = y.join('='); } d.mcpServers[a[k - 1]] = { type: 'stdio', command: a[k + 1], args: a.slice(k + 2), env }; }
+fs.writeFileSync(f, JSON.stringify(d));
+`);
+    (await import('node:fs')).chmodSync(fakeClaude, 0o755);
+    writeFileSync(CJ, JSON.stringify({ mcpServers: { 'my-curator': { type: 'stdio', command: '/old/launcher', args: [], env: {} } } }));
+    R.__setSetupDeps({
+      launch: { launch: LAUNCH, launcherState: { required: false, present: true, message: null } },
+      clis: { checked: true, byBin: { claude: fakeClaude } }, detected, running: {}, usage, now: nowMs, env: {}, locations: makeLocations(),
+    });
+    const p = await call('POST', '/plan', { harness: 'claude-code', role: 'knowledge', parts: ['mcp'] });
+    eq('a Claude Code update is planned through its own command', [p.body.items[0].method, p.body.items[0].action], ['vendor-cli', 'update']);
+    ok('the preview does not promise Undo for Claude Code\'s settings', p.body.backupWords === I.BACKUP_WORDS_CLAUDE_CODE_UPDATE && /except Claude Code/.test(p.body.backupWords), p.body.backupWords);
+    const a = await call('POST', '/apply', { token: p.body.token });
+    ok('applied', a.status === 200 && a.body.results[0].outcome === 'written', a.body);
+    ok('no undoWords, no "Undo puts" anywhere in the answer', a.body.undoWords === null && !/Undo puts/.test(JSON.stringify(a.body)), JSON.stringify(a.body).slice(0, 400));
+    ok('…it says why Undo cannot, in both layouts', /Undo cannot put this change back/.test(a.body.noUndoWords && a.body.noUndoWords.simple) && /undo_manual/.test(a.body.noUndoWords.pro));
+    const u = await call('POST', '/undo-plan', { runId: a.body.runId });
+    eq('…and Undo really refuses it', [u.body.ok, u.body.reason], [false, 'undo_manual']);
+    eq('undoAnswer of a run already undone: no promise', (await R.undoAnswer(cursorRun)).ok, false);
+    rmSync(CJ, { force: true });
+    seam();
   }
 
   // ─────────────────────────────────────────────────────────────────────

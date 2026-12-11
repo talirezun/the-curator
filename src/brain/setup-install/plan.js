@@ -54,7 +54,7 @@ import { planTomlAppend } from './toml-append.js';
 import { planVendor, vendorFor } from './vendor-cli.js';
 import { planSkillCopy } from './skills-copy.js';
 import { planMarker, planSection, vetRepo } from './section-write.js';
-import { BACKUP_WORDS, REPO_WORDS, itemWords, osWord, reasonWords, restartFor as restartWords } from './words.js';
+import { BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, itemWords, osWord, reasonWords, restartFor as restartWords } from './words.js';
 
 // The location table (S0). Loaded once; absent → every location refuses
 // `location_unverified` (fail closed), never a guess.
@@ -145,7 +145,7 @@ export function planSetup(input) {
     const target = it.file ? { abs: it.file, display: it.display || disp(it.file), os: platform } : null;
     const base = { ...it, harnesses: it.harnesses || [it.harness], target, display: target ? target.display : null };
     if (base.action === 'refuse') {
-      base.words = reasonWords(base.reason, { harness: label, file: target ? target.display : label, os });
+      base.words = reasonWords(base.reason, { harness: label, file: target ? target.display : label, os, keys: base.dropped || null });
     } else {
       base.words = itemWords(base.part, base.action, {
         harness: label, file: target ? target.display : '', skills: base.skillName,
@@ -296,7 +296,7 @@ export function planSetup(input) {
           const bin = input.clis && input.clis.byBin ? input.clis.byBin[v.bin] : null;
           const r = planVendor({ harness: h, file, launch, io, platform, bin, add, remove });
           if (r.applies) {
-            return { ...base, method: 'vendor-cli', action: r.action, reason: r.reason, basis: r.basis, file, display: read.display, diff: r.diff, _bin: r._bin, _argvs: r._argvs };
+            return { ...base, method: 'vendor-cli', action: r.action, reason: r.reason, basis: r.basis, file, display: read.display, diff: r.diff, ...(r.dropped ? { dropped: r.dropped } : {}), _bin: r._bin, _argvs: r._argvs };
           }
           vendorWhy = r.reason;
         }
@@ -360,7 +360,8 @@ export function planSetup(input) {
       restart: restarts.length ? restarts : null,
       basis,
       otherWays: { command: cmd.join(' ') },
-      backupWords: writes ? BACKUP_WORDS : null,
+      // Audit F2: never promise Undo for a change Undo cannot put back.
+      backupWords: writes ? (items.some((it) => it.method === 'vendor-cli' && it.harness === 'claude-code' && it.action === 'update') ? BACKUP_WORDS_CLAUDE_CODE_UPDATE : BACKUP_WORDS) : null,
       repoWords: touchesRepo ? REPO_WORDS : null,
       writes,
       // Executor-only: what the plan was made against (never sent to a page).

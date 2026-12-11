@@ -57,8 +57,14 @@ export const REASONS = Object.freeze({
   cli_not_found: ['‹h›\'s own command was not found on this computer.', 'The ‹h› command was not found on PATH (cli_not_found).'],
   cli_script_shim: ['‹h›\'s command on this computer is a script The Curator will not run.', 'The ‹h› command is a script shim, not an executable (cli_script_shim).'],
   cli_env_unsupported: ['‹h›\'s command cannot set the setting this computer needs, so The Curator does not use it.', 'The ‹h› command has no env flag for this launch line (cli_env_unsupported).'],
-  cli_failed: ['‹h›\'s own command did not finish. Nothing else was changed.', '‹h› command exited with an error (cli_failed).'],
-  cli_timeout: ['‹h›\'s own command took too long and was stopped.', '‹h› command timed out (cli_timeout).'],
+  cli_failed: ['‹h›\'s own command did not finish. Its settings are as they were.', '‹h› command exited with an error; ‹f› reads as before (cli_failed).'],
+  cli_timeout: ['‹h›\'s own command took too long and was stopped. Its settings are as they were.', '‹h› command timed out; ‹f› reads as before (cli_timeout).'],
+  // Audit F2: what a failed vendor update LEFT, read back from the file.
+  cli_partial: ['‹h›\'s own command removed the old My Curator entry, then could not add the new one, so ‹h› is not connected to My Curator now. Undo puts its settings back as they were.', '‹f›: the remove ran, the add failed; the entry is gone (cli_partial). Undo restores the copy taken first.'],
+  cli_partial_manual: ['Claude Code\'s own command removed the old My Curator entry, then could not add the new one, so Claude Code is not connected to My Curator now. To add it again, run this in a terminal: ‹c›', '‹f›: the remove ran, the add failed; the entry is gone (cli_partial). ~/.claude.json is never restored by file: run ‹c›'],
+  cli_changed: ['‹h›\'s own command failed after changing its settings. A copy from before was kept; Undo puts it back.', '‹f› changed although the command failed (cli_changed). Undo restores the copy taken first.'],
+  cli_changed_manual: ['Claude Code\'s own command failed after changing its settings. The Curator does not put Claude Code\'s settings file back; check My Curator with: claude mcp list', '‹f› changed although the command failed (cli_changed). ~/.claude.json is never restored by file.'],
+  entry_has_own_keys: ['Your My Curator entry in ‹h›\'s settings has settings of your own (‹k›). ‹h›\'s own command would drop them, so The Curator leaves the entry as it is. The setup prompt does this part and keeps them.', '‹f›: the existing my-curator entry has keys a remove-then-add would drop: ‹k› (entry_has_own_keys).'],
   cli_unverified_result: ['‹h›\'s command ran, but its settings do not show the entry The Curator asked for. A copy of the file from before was kept.', '‹f›: entry after the vendor command is not the planned one (cli_unverified_result).'],
   // skills
   skills_changed: ['Your copy of this skill has changes The Curator did not make, so it is not replaced. Replace my copy keeps yours in Undo.', '‹f› has files that match no shipped version (skills_changed).'],
@@ -92,9 +98,10 @@ export const REASONS = Object.freeze({
 });
 
 /** A code's two sentences with the placeholders filled. Unknown codes say so plainly. */
-export function reasonWords(code, { harness = 'the agent harness', file = 'the file', os = 'this computer' } = {}) {
+export function reasonWords(code, { harness = 'the agent harness', file = 'the file', os = 'this computer', keys = null, cmd = null } = {}) {
   const pair = REASONS[code] || [`Not done (${code}).`, `Not done (${code}).`];
-  const fill = (s) => s.split('‹h›').join(harness).split('‹f›').join(file).split('‹os›').join(os);
+  const k = Array.isArray(keys) && keys.length ? keys.map((x) => (x === '*' ? 'an entry The Curator cannot read' : x)).join(', ') : 'its own keys';
+  const fill = (s) => s.split('‹h›').join(harness).split('‹f›').join(file).split('‹os›').join(os).split('‹k›').join(k).split('‹c›').join(cmd || 'the setup prompt');
   return { simple: fill(pair[0]), pro: fill(pair[1]) };
 }
 
@@ -121,6 +128,12 @@ export function restartFor(harness, label) {
 
 /** The never-Pro-only lines under a preview (contract §2 step 2). */
 export const BACKUP_WORDS = 'A copy of each file is kept first. Undo puts them back, for 30 days.';
+/**
+ * Audit F2: Claude Code's settings (~/.claude.json) change only through its own
+ * command and are never put back by file, so an UPDATE there is not undone by
+ * Undo. The preview says so instead of promising it.
+ */
+export const BACKUP_WORDS_CLAUDE_CODE_UPDATE = 'A copy of each file is kept first. Undo puts them back, for 30 days, except Claude Code\'s settings: Claude Code\'s own command changes those, and Undo cannot change them back.';
 export const REPO_WORDS = 'The Curator changes the file; it does not commit it.';
 
 /** One change, as a row (contract §2 step 2). */

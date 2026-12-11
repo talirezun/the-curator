@@ -305,7 +305,7 @@ export function fingerprintPlan(plan) {
 // Parts the agent prompt does for a refused item (never an upload; never a missing project).
 const PROMPT_REASONS = new Set(['location_unverified', 'no_writer', 'location_not_writable', 'toml_has_entry', 'toml_unreadable', 'toml_shape_conflict',
   'config_unverified', 'config_relocated', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_env_unsupported', 'cli_failed',
-  'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected']);
+  'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected', 'entry_has_own_keys']);
 
 export function unverifiedPartsOf(plan) {
   const set = new Set();
@@ -407,6 +407,23 @@ router.post('/plan', gate, async (req, res) => {
   res.json({ ok: true, ...t, ...view });
 });
 
+/** Said when the copies were kept but Undo cannot put this run back (audit F2). */
+export const BACKUP_KEPT_WORDS = 'A copy of each file was kept first.';
+
+/**
+ * Can Undo put run `runId` back? `{ok, words}`: `words` (both layouts) only
+ * when it cannot, naming the first reason — never "Undo puts these back" then.
+ */
+export async function undoAnswer(runId) {
+  if (!runId) return { ok: false, words: null };
+  let u;
+  try { u = planUndo(runId, await undoCtx()); } catch { u = null; }
+  if (u && u.ok) return { ok: true, words: null };
+  const first = u && u.refusals && u.refusals[0];
+  const w = first && first.words ? first.words : reasonWords(u ? u.reason : 'run_not_found');
+  return { ok: false, words: { simple: `Undo cannot put this change back here. ${w.simple}`, pro: `planUndo(${runId}) refused: ${w.pro}` } };
+}
+
 /** A result as a response may carry it: no hashes, no absolute backup path, no argv. */
 export function publicResult(r) {
   return {
@@ -439,6 +456,8 @@ router.post('/apply', gate, async (req, res) => {
   }
   if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : 'apply_failed');
   const results = out.results.map(publicResult);
+  // Audit F2: Undo is promised only when Undo can do it.
+  const undo = await undoAnswer(out.runId);
   res.json({
     ok: true,
     runId: out.runId,
@@ -446,9 +465,10 @@ router.post('/apply', gate, async (req, res) => {
     writtenAt: out.writtenAt,
     recorded: out.recorded,
     restart: results.some((r) => r.outcome === 'written' || r.outcome === 'created') ? out.restart : null,
-    backupWords: results.some((r) => r.backedUp) ? BACKUP_WORDS : null,
+    backupWords: results.some((r) => r.backedUp) ? (undo.ok ? BACKUP_WORDS : BACKUP_KEPT_WORDS) : null,
     repoWords: fresh.repoWords || null,
-    undoWords: out.runId ? { simple: 'Undo puts these back, for 30 days.', pro: `Run ${out.runId}: Undo restores the copies, for 30 days, on this computer.` } : null,
+    undoWords: undo.ok ? { simple: 'Undo puts these back, for 30 days.', pro: `Run ${out.runId}: Undo restores the copies, for 30 days, on this computer.` } : null,
+    noUndoWords: undo.words,
   });
 });
 

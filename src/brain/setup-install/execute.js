@@ -26,7 +26,7 @@ import { appendRun, findRun, readRuns, runDirFor } from './runs.js';
 import { planSetup, defaultLocations, labelOf } from './plan.js';
 import { execJsonMerge } from './json-merge.js';
 import { execTomlAppend } from './toml-append.js';
-import { execVendor, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor, withPathDirs, appNodeDir } from './vendor-cli.js';
+import { execVendor, commandLine, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor, withPathDirs, appNodeDir } from './vendor-cli.js';
 import { execSkillCopy, listTree, removeTree, replaceTree, treeHash } from './skills-copy.js';
 import { execMarker, execSection } from './section-write.js';
 import { reasonWords, osWord } from './words.js';
@@ -75,9 +75,20 @@ const harnessLabel = (h) => labelOf(h);
 
 /** The result row for one item (content-free; paths are the person's own files). */
 function resultRow(item, r, c) {
-  const words = r.outcome === 'refused'
-    ? reasonWords(r.reason, { harness: harnessLabel(item.harness), file: item.display || item.harness, os: osWord(c.platform) })
-    : item.words;
+  let words;
+  if (r.outcome !== 'refused') words = item.words;
+  else {
+    // Audit F2: Claude Code's ~/.claude.json is never put back by file, so a
+    // failed update there says the one command that adds the entry again.
+    let code = r.reason;
+    let cmd = null;
+    if ((code === 'cli_partial' || code === 'cli_changed') && item.harness === 'claude-code') {
+      code = `${code}_manual`;
+      const add = Array.isArray(item._argvs) && item._argvs.length ? item._argvs[item._argvs.length - 1] : null;
+      cmd = add ? commandLine('claude', add, c.platform) : null;
+    }
+    words = reasonWords(code, { harness: harnessLabel(item.harness), file: item.display || item.harness, os: osWord(c.platform), keys: item.dropped || null, cmd });
+  }
   return {
     id: item.id,
     part: item.part,
@@ -188,7 +199,10 @@ export function planUndo(runId, ctx = {}) {
   const platform = run.platform || c.platform;
   const runDir = runDirFor(runId, c.backupsDir);
   const items = [];
-  const changed = (run.items || []).filter((it) => it.outcome === 'written' || it.outcome === 'created');
+  // Audit F2: a vendor command that FAILED after changing the file
+  // (`cli_partial`, `cli_changed`) is a change too, put back by its copy.
+  const failedChange = (it) => it.outcome === 'refused' && it.method === 'vendor-cli' && (it.reason === 'cli_partial' || it.reason === 'cli_changed');
+  const changed = (run.items || []).filter((it) => it.outcome === 'written' || it.outcome === 'created' || failedChange(it));
   for (const it of [...changed].reverse()) {
     const u = { id: it.id, part: it.part, method: it.method, harness: it.harness, file: it.file, display: it.display, of: it };
     const no = (reason) => items.push({ ...u, action: 'refuse', reason, words: reasonWords(reason, { harness: labelOf(it.harness), file: it.display || labelOf(it.harness), os: osWord(platform) }) });
@@ -200,7 +214,13 @@ export function planUndo(runId, ctx = {}) {
       const cur = readVendorEntry(it.harness, it.file, { io: c.io, platform });
       if (cur.state === 'cant-read') { no(cur.reason || 'unopenable'); continue; }
       if (entryFingerprint(cur.entry) !== it.entryAfter) { no('changed_since'); continue; }
-      if (it.action === 'add') {
+      if (failedChange(it)) {
+        // Only the verified file goes back, by compare-and-swap; never Claude
+        // Code's live ~/.claude.json (its words gave the command to re-add).
+        if (it.harness === 'claude-code') { no('undo_manual'); continue; }
+        if (cur.sha !== it.shaAfter) { no('changed_since'); continue; }
+        // falls through to the file restore below
+      } else if (it.action === 'add') {
         const loc = c.locations === undefined ? defaultLocations() : c.locations;
         const rm = loc && typeof loc.vendorRemoveArgv === 'function' ? loc.vendorRemoveArgv(it.harness, { name: 'my-curator' }) : null;
         const v = vendorFor(it.harness);
