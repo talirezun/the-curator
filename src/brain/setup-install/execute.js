@@ -33,7 +33,9 @@ import { reasonWords, osWord } from './words.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-function ctxDefaults(ctx = {}) {
+function ctxDefaults(raw = {}) {
+  // A key passed as `undefined` never overrides a default.
+  const ctx = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined));
   return {
     io: ctx.io || defaultIO(),
     runsFile: ctx.runsFile || getSetupRunsPath(),
