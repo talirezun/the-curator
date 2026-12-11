@@ -815,7 +815,7 @@ Connecting an agent harness is the part most people come to Setup for. It is thr
 
    Two lines are never hidden: "A copy of each file is kept first. Undo puts them back, for 30 days." and the restart line for that agent harness (see the table below). For a file in a project, the line also says: "The Curator changes the file; it does not commit it."
 
-3. **Watch the checklist.** When you press **Connect**, the checklist turns green by itself while the panel is open:
+3. **Watch the checklist.** When you press **Connect Codex** (the harness you chose), the checklist turns green by itself while the panel is open:
    - **MCP server connection**: *Connected · used just now*. Until the agent harness starts The Curator's server it reads *Waiting for Codex to start it · quit and reopen Codex*. After five minutes it reads *Not started yet*, with **Check again** and **Copy just this step**.
    - **Skills**: *Found · 2*, or *Not found* with a fix.
    - **Agent instructions**: *Current in AGENTS.md*, or *Missing* / *Update ready*, with **Copy just this step**.
@@ -855,7 +855,7 @@ Setup writes a file only at a location it has checked for that operating system.
 
 A "press" that uses an agent harness's own command needs that command installed on this computer; if it is not, the row becomes a prompt. The Windows locations are being checked one agent harness at a time, so a Windows cell marked **prompt** here may become a press in a later release. On Windows, The Curator looks for the Claude app's settings file in the places the app is known to use. If it finds more than one, or none, it says so and does not guess.
 
-### What Connect writes, and what it never does
+### What connecting writes, and what it never does
 
 **It writes:**
 
@@ -863,7 +863,7 @@ A "press" that uses an agent harness's own command needs that command installed 
 - the skill folders `my-curator` and, for **Build a project** (and **Join a team** with a project), `curator-continuity`;
 - The Curator's own section of the project's `CLAUDE.md` or `AGENTS.md`, plus the one-line `.curator-project` marker, when you chose a project.
 
-**Every write** is shown in a preview first, and nothing changes until you press **Connect** (the preview is fixed to the files it read; if one changed since, Setup refuses and asks you to check again). A copy of each file is kept first, in the app's own data folder on this computer, never beside your file, so it cannot end up in git. **Undo** puts the files back, for 30 days, on this computer. Undo refuses, and names the file, if something changed after the write.
+**Every write** is shown in a preview first, and nothing changes until you press **Connect Codex** (the preview is fixed to the files it read; if one changed since, Setup refuses and asks you to check again). A copy of each file is kept first, in the app's own data folder on this computer, never beside your file, so it cannot end up in git. **Undo** puts the files back, for 30 days, on this computer. Undo refuses, and names the file, if something changed after the write.
 
 **It never:**
 
