@@ -101,7 +101,7 @@ export function foldersDrawerBody(targets) {
 function card(brain, c, loading) {
   const name = BRAIN_NAMES[brain];
   const head = '<header class="hm-card-head">' + brainTile(brain) + '<h2 class="hm-card-title">' + esc(name) + '</h2>' +
-    (brain === 'agents' ? infoTip({ id: 'hm-agents-info', key: 'home.page' }) : '') +
+    (brain === 'agents' ? infoTip({ id: 'hm-agents-info', key: 'home.agents-brain' }) : '') +
     '<button type="button" class="kit-link hm-card-open" data-hm-act="place" data-hm-brain="' + brain + '">Open' + CHEV + '</button></header>';
   if (loading) return '<article class="hm-card" data-brain="' + brain + '" aria-busy="true">' + head + skeletonRows(3) + '</article>';
   const rows = c.rows.length

@@ -1040,6 +1040,14 @@ const E = {
     guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
   },
 
+  // v4.15.1 (U2): the Agents' brain card's own ⓘ — it was "About Home".
+  'home.agents-brain': {
+    label: 'About Agents\u2019 brain',
+    title: 'Agents\u2019 brain',
+    lead: 'What your agent harnesses saved: each project\u2019s brief and handoffs, and the steps that still need you.',
+    guide: { key: 'app.first-run', heading: 'First run — the Setup panel' },
+  },
+
   'shared.enable': {
     label: 'What enabling does',
     title: 'Turning it on',

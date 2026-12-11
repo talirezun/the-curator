@@ -7,8 +7,10 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-8);
+  /* v4.15.1 (U1): the actions wrap BELOW the title rather than squeeze it. */
+  flex-wrap: wrap;
 }
-.kit-op-titles { flex: 1 1 auto; min-width: 0; }
+.kit-op-titles { flex: 1 1 12rem; min-width: min(100%, 12rem); }
 .kit-op-kicker {
   display: flex;
   align-items: center;
@@ -22,7 +24,10 @@
   font: var(--type-h1);
   letter-spacing: var(--track-title);
   color: var(--text);
-  overflow-wrap: anywhere;
+  /* v4.15.1 (U1): `anywhere` lets a flex item's min-content shrink to ONE
+     letter ("H/o/m/e"); `break-word` breaks only a word longer than the line. */
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 /* kit v2: the title and its toggletip on one line (shared/bands.js). */
 .kit-op-title-row { display: flex; align-items: center; gap: var(--space-4); }
