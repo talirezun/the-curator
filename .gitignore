@@ -217,6 +217,10 @@ needs-snooze.json
 # class above, added in the same change that creates the file.
 .mcp-installs.json
 .mcp-installs.json.unreadable-*
+# The Setup installer's folder (v4.16.0): backups of OTHER apps' settings files
+# (which can hold API keys in other servers' env blocks), its run log and lock.
+# Machine-local; in REPO mode it lands beside tracked source, and this repository is PUBLIC.
+.setup-install/
 
 # Kept copies of a damaged config file (v4.1.2, src/brain/config.js and
 # sharedbrain-config.js setAsideDamaged*): `<file>.unreadable-<sha:12>`, the
