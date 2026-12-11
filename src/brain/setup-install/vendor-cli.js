@@ -104,6 +104,27 @@ export function vendorEnv(home, platform, src = process.env) {
   return env;
 }
 
+/**
+ * A vendor command is started with a MINIMAL PATH (a Finder-launched app has
+ * none worth the name), so an npm-installed `claude`/`codex` whose shebang is
+ * `#!/usr/bin/env node` cannot find node and fails `cli_failed`. Append the
+ * given directories (the directory of the node this app runs on, the vendor
+ * binary's own directory) to PATH — appended, so the person's own order wins.
+ * Returns a NEW env; only PATH changes. No shell is involved.
+ */
+export function withPathDirs(env, dirs, platform = process.platform) {
+  const out = { ...(env || {}) };
+  const key = platform === 'win32' ? (Object.keys(out).find((k) => k.toLowerCase() === 'path') || 'Path') : 'PATH';
+  const sep = platform === 'win32' ? ';' : ':';
+  const have = String(out[key] || '').split(sep).filter(Boolean);
+  const add = [...new Set((dirs || []).filter((d) => typeof d === 'string' && d && (platform === 'win32' ? path.win32 : path.posix).isAbsolute(d) && !d.includes(sep)))].filter((d) => !have.includes(d));
+  out[key] = [...have, ...add].join(sep);
+  return out;
+}
+
+/** The directory of the node binary this app runs on (never a file merely named `node`). */
+export function appNodeDir() { return path.dirname(process.execPath); }
+
 /** Run one vendor command, argv only. Resolves `{code, timedOut, stderrFirst, error}`; never rejects. */
 export function runVendor(bin, argv, { env, timeoutMs = VENDOR_TIMEOUT_MS, exec = execFile } = {}) {
   if (!Array.isArray(argv) || argv.some((a) => typeof a !== 'string')) return Promise.resolve({ code: null, error: 'bad_argv' });
@@ -254,7 +275,7 @@ export async function execVendor(item, ctx) {
   if (cur.state === 'ok') {
     try { backup = backupBytes(runDir, slot, item.file, cur.bytes, io); } catch { return { outcome: 'refused', reason: 'backup_failed' }; }
   }
-  const env = ctx.vendorEnv || vendorEnv(ctx.home, platform);
+  const env = withPathDirs(ctx.vendorEnv || vendorEnv(ctx.home, platform), [appNodeDir(), path.dirname(vet.bin)], platform);
   const argvs = [];
   for (const argv of item._argvs) {
     argvs.push(argv);

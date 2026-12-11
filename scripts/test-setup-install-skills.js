@@ -165,6 +165,44 @@ section('§7 known-skills.json');
   ok('every version names files with sha256 hashes', Object.values(k).flat().every((v) => Object.values(v.files).every((h) => /^[0-9a-f]{64}$/.test(h))));
 }
 
+// The generator compares ONLY shipped release tags (never the working tree), so a
+// skill edit does not turn this red; a new release tag without regenerating does.
+// A checkout without tags (a shallow CI clone) cannot be checked and skips.
+{
+  const { execFileSync, spawnSync } = await import('node:child_process');
+  let tags = '';
+  try { tags = execFileSync('git', ['tag', '--list', 'v[0-9]*'], { cwd: REPO, encoding: 'utf8' }).trim(); } catch { /* not a git checkout */ }
+  if (!tags) console.log('  - known-skills.json vs release tags: skipped (no release tags in this checkout)');
+  else {
+    const r = spawnSync(process.execPath, [path.join(REPO, 'scripts', 'gen-known-skills.mjs'), '--check'], { cwd: REPO, encoding: 'utf8' });
+    ok('known-skills.json equals what scripts/gen-known-skills.mjs makes from the release tags', r.status === 0, (r.stderr || r.stdout || '').trim());
+  }
+}
+
+// The check's rule, in a throwaway git repo: a tag equal to the working tree never
+// reddens it (a release tag cut before regeneration); a tag with content neither
+// listed nor current does.
+{
+  const { execFileSync } = await import('node:child_process');
+  const GEN = await import('./gen-known-skills.mjs');
+  const R = path.join(W.TMP, 'gen-repo');
+  mkdirSync(path.join(R, 'skills', 'my-curator'), { recursive: true });
+  const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...a], { cwd: R, encoding: 'utf8' });
+  const skill = (t) => writeFileSync(path.join(R, 'skills', 'my-curator', 'SKILL.md'), t);
+  g('init', '-q'); skill('one\n'); g('add', '-A'); g('commit', '-qm', 'one'); g('tag', 'v1.0.0');
+  const FILE = path.join(R, 'known.json');
+  writeFileSync(FILE, GEN.generate(R));
+  eq('freshly generated: nothing missing', GEN.checkKnown(R, FILE), []);
+  skill('two\n'); g('add', '-A'); g('commit', '-qm', 'two'); g('tag', 'v1.1.0');
+  eq('a new tag equal to the working tree (file not regenerated) stays green', GEN.checkKnown(R, FILE), []);
+  skill('three\n'); g('add', '-A'); g('commit', '-qm', 'three'); g('tag', 'v1.2.0');
+  skill('four, not yet committed\n');
+  const bad = GEN.checkKnown(R, FILE);
+  ok('a tag holding content neither listed nor current is red, and names it', bad.length === 2 && bad[0].includes('v1.1.0') && bad[1].includes('v1.2.0'), bad.join('; '));
+  writeFileSync(FILE, GEN.generate(R));
+  eq('regenerating clears it', GEN.checkKnown(R, FILE), []);
+}
+
 const problems = realHomeProblems(REAL);
 ok('the real home is untouched', problems.length === 0, problems.join('; '));
 done('test-setup-install-skills');

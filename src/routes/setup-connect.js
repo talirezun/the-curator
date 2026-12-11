@@ -275,7 +275,7 @@ export function fingerprintPlan(plan) {
 
 // Parts the agent prompt does for a refused item (never an upload; never a missing project).
 const PROMPT_REASONS = new Set(['location_unverified', 'no_writer', 'location_not_writable', 'toml_has_entry', 'toml_unreadable', 'toml_shape_conflict',
-  'config_unverified', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_env_unsupported', 'cli_failed',
+  'config_unverified', 'config_relocated', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_env_unsupported', 'cli_failed',
   'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected']);
 
 export function unverifiedPartsOf(plan) {
