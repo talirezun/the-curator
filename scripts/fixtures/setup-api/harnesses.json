@@ -1,0 +1,176 @@
+{
+  "ok": true,
+  "platform": "darwin",
+  "harnesses": [
+    {
+      "id": "claude-code",
+      "label": "Claude Code",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": true,
+        "instructions": true
+      }
+    },
+    {
+      "id": "claude-desktop",
+      "label": "Claude app (chat)",
+      "detected": "installed",
+      "canConnect": {
+        "mcp": true,
+        "skills": false,
+        "instructions": false
+      }
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "detected": "running",
+      "canConnect": {
+        "mcp": true,
+        "skills": true,
+        "instructions": true
+      }
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": true,
+        "instructions": true
+      }
+    },
+    {
+      "id": "opencode",
+      "label": "OpenCode",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": true,
+        "instructions": true
+      }
+    },
+    {
+      "id": "cursor",
+      "label": "Cursor",
+      "detected": "installed",
+      "canConnect": {
+        "mcp": true,
+        "skills": true,
+        "instructions": true
+      }
+    },
+    {
+      "id": "gemini-cli",
+      "label": "Gemini CLI",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "copilot-cli",
+      "label": "GitHub Copilot",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "cline",
+      "label": "Cline",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "goose",
+      "label": "goose",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "kilo",
+      "label": "Kilo",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "dsh",
+      "label": "DeepSeek Harness",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "windsurf",
+      "label": "Devin Desktop (Windsurf)",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "zed",
+      "label": "Zed",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "aider",
+      "label": "Aider",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": false
+      },
+      "more": true
+    },
+    {
+      "id": "custom",
+      "label": "Another agent harness",
+      "detected": null,
+      "canConnect": {
+        "mcp": false,
+        "skills": false,
+        "instructions": true
+      },
+      "custom": true
+    }
+  ]
+}

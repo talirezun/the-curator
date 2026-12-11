@@ -1,0 +1,21 @@
+{
+  "ok": true,
+  "runId": "<runId>",
+  "undoes": "<runId>",
+  "complete": true,
+  "results": [
+    {
+      "id": "mcp:cursor",
+      "part": "mcp",
+      "method": "json-merge",
+      "action": "restore",
+      "outcome": "restored",
+      "reason": null,
+      "display": "~/.cursor/mcp.json",
+      "words": {
+        "simple": "Put back ~/.cursor/mcp.json as it was",
+        "pro": "~/.cursor/mcp.json: restore the copy taken before run <runId>"
+      }
+    }
+  ]
+}

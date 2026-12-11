@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "reason": "origin_refused",
+  "words": {
+    "simple": "This request came from another page, so it was blocked.",
+    "pro": "Cross-origin request blocked (origin_refused)."
+  }
+}

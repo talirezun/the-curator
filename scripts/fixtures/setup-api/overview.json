@@ -1,0 +1,208 @@
+{
+  "ok": true,
+  "counted": 4,
+  "ready": 1,
+  "next": "get-started",
+  "sections": [
+    {
+      "id": "get-started",
+      "title": "Get started",
+      "shown": true,
+      "counted": true,
+      "state": "needs-you",
+      "items": [
+        {
+          "id": "api-key",
+          "state": "needs-you",
+          "words": {
+            "simple": "Add an API key",
+            "pro": "No key stored"
+          },
+          "act": {
+            "kind": "settings",
+            "to": "models"
+          }
+        },
+        {
+          "id": "first-domain",
+          "state": "ready",
+          "words": {
+            "simple": "You have a domain",
+            "pro": "1 domain"
+          },
+          "act": {
+            "kind": "domains"
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "your-brain",
+      "title": "Your brain",
+      "shown": true,
+      "counted": true,
+      "state": "needs-you",
+      "items": [
+        {
+          "id": "first-source",
+          "state": "ready",
+          "words": {
+            "simple": "Your brain has pages",
+            "pro": "1 page"
+          },
+          "act": {
+            "kind": "add"
+          }
+        },
+        {
+          "id": "ask-map",
+          "state": "needs-you",
+          "words": {
+            "simple": "Ask your brain a question",
+            "pro": "0 conversations"
+          },
+          "act": {
+            "kind": "ask"
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "connect",
+      "title": "Connect your AI agent",
+      "shown": true,
+      "counted": true,
+      "state": "ready",
+      "items": [
+        {
+          "id": "harness:codex",
+          "state": "ready",
+          "words": {
+            "simple": "Codex: connected",
+            "pro": "codex: entry present, a session was seen, skills found"
+          }
+        }
+      ],
+      "nowYouCan": {
+        "simple": "Now you can ask Codex what your brain knows.",
+        "pro": "codex reads your brain."
+      }
+    },
+    {
+      "id": "team",
+      "title": "Team's brain",
+      "shown": false,
+      "counted": false,
+      "state": "off",
+      "items": [
+        {
+          "id": "membership",
+          "state": "off",
+          "words": {
+            "simple": "Not a member of a Shared Brain yet",
+            "pro": "0 connection(s)"
+          },
+          "act": {
+            "kind": "team"
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "agents-brain",
+      "title": "Agents' brain",
+      "shown": true,
+      "counted": true,
+      "state": "needs-you",
+      "items": [
+        {
+          "id": "project",
+          "state": "ready",
+          "words": {
+            "simple": "Project exhibit-site",
+            "pro": "early-computing/exhibit-site"
+          }
+        },
+        {
+          "id": "folder",
+          "state": "ready",
+          "words": {
+            "simple": "Project folder set",
+            "pro": "Folder recorded on this computer"
+          }
+        },
+        {
+          "id": "brief",
+          "state": "ready",
+          "words": {
+            "simple": "Brief saved",
+            "pro": "Brief present"
+          }
+        },
+        {
+          "id": "foundations",
+          "state": "off",
+          "words": {
+            "simple": "Foundations (optional)",
+            "pro": "0 foundation(s)"
+          }
+        },
+        {
+          "id": "handoff",
+          "state": "waiting",
+          "words": {
+            "simple": "Not yet · it appears after your agent's first save",
+            "pro": "No save"
+          }
+        }
+      ],
+      "nowYouCan": null,
+      "project": {
+        "domain": "early-computing",
+        "project": "exhibit-site"
+      }
+    },
+    {
+      "id": "messaging",
+      "title": "Messaging",
+      "shown": false,
+      "counted": false,
+      "state": "off",
+      "items": [
+        {
+          "id": "messages",
+          "state": "off",
+          "words": {
+            "simple": "Messages (AgentLink) not set up",
+            "pro": "agentlink entry not found"
+          }
+        }
+      ],
+      "nowYouCan": null
+    },
+    {
+      "id": "orchestrate",
+      "title": "Orchestrate",
+      "shown": false,
+      "counted": false,
+      "state": "off",
+      "items": [
+        {
+          "id": "coming",
+          "state": "off",
+          "words": {
+            "simple": "Coming next",
+            "pro": "Orchestration is not built yet."
+          }
+        }
+      ],
+      "nowYouCan": null
+    }
+  ],
+  "keptAt": null,
+  "stale": false,
+  "agentsOnly": false
+}

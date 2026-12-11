@@ -1,0 +1,122 @@
+{
+  "_about": "Frozen answers of /api/setup/connect, written by scripts/test-setup-connect-routes.js (UPDATE_FIXTURES=1 rewrites them). Volatile values are placeholders: <token>, <runId>, <iso>, <sha>; the scratch folder is /tmp/curator-world.",
+  "overview": {
+    "method": "GET",
+    "path": "/api/setup/connect/overview"
+  },
+  "harnesses": {
+    "method": "GET",
+    "path": "/api/setup/connect/harnesses"
+  },
+  "plan-codex-knowledge": {
+    "method": "POST",
+    "path": "/api/setup/connect/plan",
+    "body": {
+      "harness": "codex",
+      "role": "knowledge"
+    }
+  },
+  "plan-codex-build": {
+    "method": "POST",
+    "path": "/api/setup/connect/plan",
+    "body": {
+      "harness": "codex",
+      "role": "build",
+      "domain": "early-computing",
+      "project": "exhibit-site"
+    }
+  },
+  "plan-nothing-to-do": {
+    "method": "POST",
+    "path": "/api/setup/connect/plan",
+    "body": {
+      "harness": "codex",
+      "role": "knowledge"
+    },
+    "note": "after apply-codex-knowledge"
+  },
+  "plan-unverified-location": {
+    "method": "POST",
+    "path": "/api/setup/connect/plan",
+    "body": {
+      "harness": "cursor",
+      "role": "knowledge",
+      "parts": [
+        "mcp"
+      ]
+    },
+    "note": "a location the table has not verified"
+  },
+  "apply-codex-knowledge": {
+    "method": "POST",
+    "path": "/api/setup/connect/apply",
+    "body": {
+      "token": "<token>"
+    }
+  },
+  "apply-codex-build": {
+    "method": "POST",
+    "path": "/api/setup/connect/apply",
+    "body": {
+      "token": "<token>"
+    }
+  },
+  "checklist-waiting": {
+    "method": "GET",
+    "path": "/api/setup/connect/checklist?harness=codex&role=knowledge&since=<iso>"
+  },
+  "checklist-build": {
+    "method": "GET",
+    "path": "/api/setup/connect/checklist?harness=codex&role=build&domain=early-computing&project=exhibit-site&since=<iso>"
+  },
+  "prompt": {
+    "method": "GET",
+    "path": "/api/setup/connect/prompt?harness=codex&role=build&domain=early-computing&project=exhibit-site"
+  },
+  "runs": {
+    "method": "GET",
+    "path": "/api/setup/connect/runs"
+  },
+  "undo-plan": {
+    "method": "POST",
+    "path": "/api/setup/connect/undo-plan",
+    "body": {
+      "runId": "<runId>"
+    }
+  },
+  "undo-result": {
+    "method": "POST",
+    "path": "/api/setup/connect/undo",
+    "body": {
+      "token": "<token>"
+    }
+  },
+  "invite-shared-brain": {
+    "method": "POST",
+    "path": "/api/setup/connect/invite",
+    "body": {
+      "invite": "sbi_…"
+    }
+  },
+  "error-origin-required": {
+    "status": 403
+  },
+  "error-origin-refused": {
+    "status": 403
+  },
+  "error-bad-request": {
+    "status": 400
+  },
+  "error-token-invalid": {
+    "status": 409
+  },
+  "error-token-expired": {
+    "status": 409
+  },
+  "error-plan-changed": {
+    "status": 409
+  },
+  "error-busy": {
+    "status": 409
+  }
+}

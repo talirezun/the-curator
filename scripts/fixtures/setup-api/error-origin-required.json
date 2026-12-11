@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "reason": "origin_required",
+  "words": {
+    "simple": "This can only be started from The Curator's own window.",
+    "pro": "No Origin header (origin_required). Only the app's own page may start a Setup change."
+  }
+}

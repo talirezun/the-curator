@@ -1,0 +1,110 @@
+{
+  "ok": true,
+  "runId": "<runId>",
+  "results": [
+    {
+      "id": "mcp:codex",
+      "part": "mcp",
+      "method": "toml-append",
+      "action": "none",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "outcome": "unchanged",
+      "reason": null,
+      "detail": null,
+      "display": "~/.codex/config.toml",
+      "backedUp": false,
+      "words": {
+        "simple": "Codex's settings — My Curator already there",
+        "pro": "~/.codex/config.toml — my-curator entry already as planned"
+      }
+    },
+    {
+      "id": "skills:my-curator:~/.agents/skills",
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "none",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "outcome": "unchanged",
+      "reason": null,
+      "detail": null,
+      "display": "~/.agents/skills/my-curator",
+      "backedUp": false,
+      "words": {
+        "simple": "Skills — my-curator already there",
+        "pro": "~/.agents/skills/my-curator — already the shipped version"
+      }
+    },
+    {
+      "id": "skills:curator-continuity:~/.agents/skills",
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "add",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "outcome": "created",
+      "reason": null,
+      "detail": null,
+      "display": "~/.agents/skills/curator-continuity",
+      "backedUp": false,
+      "words": {
+        "simple": "Skills — add curator-continuity",
+        "pro": "~/.agents/skills/curator-continuity — add (copy of the shipped skill)"
+      }
+    },
+    {
+      "id": "marker",
+      "part": "marker",
+      "method": "section-write",
+      "action": "add",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "outcome": "created",
+      "reason": null,
+      "detail": null,
+      "display": "exhibit-site/.curator-project",
+      "backedUp": false,
+      "words": {
+        "simple": "The project line in .curator-project — add",
+        "pro": "exhibit-site/.curator-project — add the project line"
+      }
+    },
+    {
+      "id": "instructions:AGENTS.md",
+      "part": "instructions",
+      "method": "section-write",
+      "action": "add",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "outcome": "created",
+      "reason": null,
+      "detail": null,
+      "display": "exhibit-site/AGENTS.md",
+      "backedUp": false,
+      "words": {
+        "simple": "AGENTS.md in exhibit-site — add The Curator's section",
+        "pro": "exhibit-site/AGENTS.md — add the section"
+      }
+    }
+  ],
+  "writtenAt": "<iso>",
+  "recorded": true,
+  "restart": null,
+  "backupWords": null,
+  "repoWords": "The Curator changes the file; it does not commit it.",
+  "undoWords": {
+    "simple": "Undo puts these back, for 30 days.",
+    "pro": "Run <runId>: Undo restores the copies, for 30 days, on this computer."
+  }
+}

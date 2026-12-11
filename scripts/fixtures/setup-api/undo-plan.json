@@ -1,0 +1,26 @@
+{
+  "ok": true,
+  "runId": "<runId>",
+  "token": "<token>",
+  "expiresAt": "<iso>",
+  "items": [
+    {
+      "id": "mcp:cursor",
+      "part": "mcp",
+      "method": "json-merge",
+      "harness": "cursor",
+      "action": "restore",
+      "reason": null,
+      "display": "~/.cursor/mcp.json",
+      "words": {
+        "simple": "Put back ~/.cursor/mcp.json as it was",
+        "pro": "~/.cursor/mcp.json: restore the copy taken before run <runId>"
+      }
+    }
+  ],
+  "refusals": [],
+  "words": {
+    "simple": "Undo puts back 1 thing on this computer, exactly as they were.",
+    "pro": "Restores 1 item(s) from run <runId>; all or nothing."
+  }
+}
