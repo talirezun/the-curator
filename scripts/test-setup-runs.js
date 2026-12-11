@@ -15,7 +15,7 @@
  *      a SIGKILL mid-run leaves a row Undo reads honestly (an in-flight item that changed
  *      nothing is skipped; one that changed its file refuses run_interrupted)
  *   §3c F7: an undo that stops part way says what is back, what is not, why; is recorded;
- *      a second undo finishes the rest; a put-back file changed again is refused
+ *      a second undo finishes the rest; a put-back file the person edited is left alone (N3)
  *   §4 pruneSetupBackups removes only run folders older than 31 days; every apply and undo
  *      prunes (F3; the server's start is pinned in test-setup-connect-routes §X)
  *   §5 M11: a lock held by ANOTHER PROCESS refuses an apply (`busy`), writes nothing; a dead
@@ -211,15 +211,20 @@ section('§3c F7: an undo that stops part way says so, is recorded, and can fini
   const x2 = await executeUndo(res.runId, { home: HOME, platform: 'darwin' }, { expectBasis: u2.basis });
   eq('…and finishes: Cursor\'s file as it was', [x2.ok, readFileSync(CUR, 'utf8'), existsSync(path.join(REPO, 'AGENTS.md'))], [true, cur0, false]);
   eq('then already_undone', planUndo(res.runId, { home: HOME, platform: 'darwin' }).reason, 'already_undone');
-  // An item put back and then changed again is NOT skipped silently.
+  // N3: an item put back and then edited by the person is no longer ours: skipped, and the rest finishes.
   const res2 = await apply(input({ parts: ['mcp', 'instructions'] }));
+  const cur1 = readFileSync(CUR, 'utf8');
   const x3 = await executeUndo(res2.runId, { home: HOME, platform: 'darwin', io });
   eq('(2) stopped part way again', x3.complete, false);
-  writeFileSync(path.join(REPO, 'AGENTS.md'), '# the person wrote this after\n');
+  const mine = '# the person wrote this after\n';
+  writeFileSync(path.join(REPO, 'AGENTS.md'), mine);
   const u4 = planUndo(res2.runId, { home: HOME, platform: 'darwin' });
-  eq('(2) a put-back file that changed again → refused changed_since, nothing skipped blind', [u4.ok, u4.reason], [false, 'changed_since']);
+  eq('(2) the edited put-back file is skipped, only the rest is offered', [u4.ok, u4.items.map((i) => i.id), u4.skipped.map((i) => i.id)], [true, ['mcp:cursor'], u4.skipped.map((i) => i.id)]);
+  ok('(2) …and at least AGENTS.md is among the skipped', u4.skipped.some((i) => /AGENTS/.test(i.display)));
+  const x4 = await executeUndo(res2.runId, { home: HOME, platform: 'darwin' }, { expectBasis: u4.basis });
+  eq('(2) the rest is put back; the person\'s edit is untouched', [x4.ok, readFileSync(CUR, 'utf8'), readFileSync(path.join(REPO, 'AGENTS.md'), 'utf8')], [true, cur0, mine]);
+  ok('(2) the answer says what was left', x4.skippedWords && /Left as it is: .*AGENTS/.test(x4.skippedWords.simple), JSON.stringify(x4.skippedWords));
   rmSync(path.join(REPO, 'AGENTS.md'), { force: true });
-  await executeUndo(res2.runId, { home: HOME, platform: 'darwin' });
 }
 
 section('§4 prune');

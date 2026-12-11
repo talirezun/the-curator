@@ -54,6 +54,7 @@ export function defaultIO() {
     exists: (p) => existsSync(p),
     readdir: (p) => readdirSync(p),
     realpath: (p) => realpathSync(p),
+    realpathNative: (p) => realpathSync.native(p),
     mkdirp: (p, mode) => mkdirSync(p, { recursive: true, ...(mode ? { mode } : {}) }),
     // Exclusive create: a backup never overwrites anything.
     writeExclusive: (p, buf, mode) => {

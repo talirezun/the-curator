@@ -217,7 +217,6 @@ section('§4b F1: the knowledge folder, home and a harness\'s own folder are nev
   const cases = [
     ['the knowledge folder itself (default getDomainsDir)', DOMS, 'repo_knowledge_folder', {}],
     ['a domain folder (a schema CLAUDE.md)', dom, 'repo_knowledge_folder', {}],
-    ['a folder that holds the knowledge folder', around, 'repo_knowledge_folder', {}],
     ['the knowledge folder, named in another case (macOS)', DOMS.toUpperCase(), 'repo_knowledge_folder', {}],
     ['an explicit domainsDir', REPO, 'repo_knowledge_folder', { domainsDir: path.dirname(REPO) }],
     ['no knowledge folder known → refused (fail closed)', REPO, 'repo_knowledge_folder', { domainsDir: null }],
@@ -244,6 +243,37 @@ section('§4b F1: the knowledge folder, home and a harness\'s own folder are nev
   const pl = planSetup(input({ repo: dom, harnesses: ['claude-code'] }));
   const r = await applySetup(input({ repo: dom, harnesses: ['claude-code'] }), {}, { expectBasis: pl.basis });
   eq('apply into a domain folder: refused, nothing written', [r.runId, sha(path.join(dom, 'CLAUDE.md')), existsSync(path.join(dom, '.curator-project'))], [null, before, false]);
+  // N1: a folder that merely HOLDS the knowledge folder (a repository whose own domains/ is it) is fine.
+  eq('a folder that holds the knowledge folder → planned (N1)', (() => { const hold = path.join(HOME, 'code', 'holder'); mkdirSync(path.join(hold, 'domains'), { recursive: true }); return planSetup(input({ repo: hold, domainsDir: path.join(hold, 'domains') })).items.map((i) => i.action); })(), ['add', 'add']);
+  // N2: identity, not spelling — the macOS firmlink spelling of a refused folder (real disk, skipped when absent).
+  if (process.platform === 'darwin' && existsSync('/System/Volumes/Data' + dom)) {
+    const fl = '/System/Volumes/Data' + dom;
+    eq('N2: a domain folder via /System/Volumes/Data → repo_knowledge_folder', planSetup(input({ repo: fl })).items[0].reason, 'repo_knowledge_folder');
+    const hf = path.join(HOME, '.claude');
+    if (existsSync('/System/Volumes/Data' + hf)) eq('N2: ~/.claude via /System/Volumes/Data → repo_harness_folder', planSetup(input({ repo: '/System/Volumes/Data' + hf })).items[0].reason, 'repo_harness_folder');
+    else console.log('  skip  N2 harness firmlink: this temp home is not under the firmlinked volume');
+  } else console.log('  skip  N2 firmlink: not macOS or no /System/Volumes/Data here');
+  // N2, Windows forms on a fake disk (not run on Windows).
+  {
+    const { repoPlaceRefusal } = await import('../src/brain/setup-install/section-write.js');
+    const dirs = new Set(['C:\\', 'C:\\Users', 'C:\\Users\\tali', 'C:\\Users\\tali\\.claude', 'C:\\Users\\tali\\code', 'C:\\Users\\tali\\code\\proj', 'C:\\Users\\tali\\Curator', 'C:\\Users\\tali\\Curator\\domains']);
+    const alias = { 'c:\\users\\tali~1': 'C:\\Users\\tali' };
+    const ids = new Map([...dirs].map((d, i) => [d.toLowerCase(), 100 + i]));
+    const canon = (p) => { let k = p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase(); for (const [a, b] of Object.entries(alias)) if (k.startsWith(a)) k = b.toLowerCase() + k.slice(a.length); return k; };
+    const io = {
+      lstat: (p) => { const k = canon(p); if (!ids.has(k)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return { ino: ids.get(k), dev: 7, isSymbolicLink: () => false, isDirectory: () => true }; },
+      realpath: (p) => { const k = canon(p); if (!ids.has(k)) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return p; },
+    };
+    const w = (repo, o = {}) => repoPlaceRefusal(repo, { home: 'C:\\Users\\tali', domainsDir: 'C:\\Users\\tali\\Curator\\domains', platform: 'win32', io, ...o });
+    eq('N2 win: an ordinary project folder is allowed', w('C:\\Users\\tali\\code\\proj'), null);
+    eq('N2 win: a folder that holds the knowledge folder is allowed', w('C:\\Users\\tali\\Curator'), null);
+    eq('N2 win: the knowledge folder is refused', w('C:\\Users\\tali\\Curator\\domains'), 'repo_knowledge_folder');
+    eq('N2 win: an 8.3 name for .claude is refused (same folder)', w('C:\\Users\\tali~1\\.claude'), 'repo_harness_folder');
+    eq('N2 win: \\\\?\\ prefix is refused', w('\\\\?\\C:\\Users\\tali\\.claude'), 'repo_odd_path');
+    eq('N2 win: \\\\.\\ prefix is refused', w('\\\\.\\C:\\Users\\tali\\.claude'), 'repo_odd_path');
+    eq('N2 win: a trailing dot is refused', w('C:\\Users\\tali\\.claude.'), 'repo_odd_path');
+    eq('N2 win: a trailing space is refused', w('C:\\Users\\tali\\code\\proj '), 'repo_odd_path');
+  }
   // A folder inside home that is none of these is still fine.
   const fine = path.join(HOME, 'code', 'site');
   mkdirSync(fine, { recursive: true });

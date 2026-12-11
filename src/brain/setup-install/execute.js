@@ -240,6 +240,7 @@ export function planUndo(runId, ctx = {}) {
     for (const x of r.items || []) if (x && PUT_BACK.has(x.outcome)) putBack.add(x.id);
   }
   let skippedBack = 0;
+  const skipped = [];
   // Audit F6: a run interrupted mid-way (a quit, a crash) has items that never
   // started (nothing to put back) and at most one that was in flight.
   const interrupted = run.state === 'in-progress';
@@ -254,7 +255,17 @@ export function planUndo(runId, ctx = {}) {
   const failedChange = (it) => it.outcome === 'refused' && it.method === 'vendor-cli' && (it.reason === 'cli_partial' || it.reason === 'cli_changed');
   const changed = (run.items || []).filter((it) => it.outcome === 'written' || it.outcome === 'created' || failedChange(it));
   for (const it of [...changed].reverse()) {
-    if (putBack.has(it.id) && readsAs(it, it.method === 'vendor-cli' && it.basis !== undefined && it.basis !== null ? it.basis : it.shaBefore, c, platform)) { skippedBack++; continue; }
+    if (putBack.has(it.id)) {
+      // Audit 2, N3: an item an earlier undo already put back is no longer ours to touch,
+      // whether it still reads as before the run or the person has edited it since.
+      const before = it.method === 'vendor-cli' && it.basis !== undefined && it.basis !== null ? it.basis : it.shaBefore;
+      const after = it.method === 'vendor-cli' && it.entryAfter ? it.entryAfter : it.shaAfter;
+      if (readsAs(it, before, c, platform) || !readsAs(it, after, c, platform)) {
+        skippedBack++;
+        skipped.push({ id: it.id, display: it.display || labelOf(it.harness) });
+        continue;
+      }
+    }
     const u = { id: it.id, part: it.part, method: it.method, harness: it.harness, file: it.file, display: it.display, of: it };
     const no = (reason) => items.push({ ...u, action: 'refuse', reason, words: reasonWords(reason, { harness: labelOf(it.harness), file: it.display || labelOf(it.harness), os: osWord(platform) }) });
     if (typeof it.file !== 'string' || !P(platform, it.file).isAbsolute(it.file)) { no('run_not_found'); continue; }
@@ -330,6 +341,7 @@ export function planUndo(runId, ctx = {}) {
     reason: refusals.length ? refusals[0].reason : (items.length ? null : skippedBack ? 'already_undone' : (interrupted ? 'nothing_to_undo' : 'run_not_found')),
     items,
     refusals,
+    skipped,
     basis: Object.fromEntries(items.map((x) => [x.id, x.basis || null])),
   };
 }
@@ -417,7 +429,10 @@ export async function executeUndo(runId, ctx = {}, { expectBasis = null } = {}) 
     const recorded = log('done', c.now().toISOString());
     pruneOld(c);
     const words = complete ? null : partialUndoWords(results, plan.items);
-    return { ok: complete, runId: undoId, undoes: runId, complete, results, recorded, ...(words ? { words } : {}) };
+    const skippedWords = plan.skipped && plan.skipped.length
+      ? { simple: `Left as it is: ${plan.skipped.map((x) => x.display).join(', ')}. An earlier undo already put ${plan.skipped.length === 1 ? 'it' : 'them'} back, so ${plan.skipped.length === 1 ? 'it is' : 'they are'} yours now.`, pro: `Skipped (put back by an earlier undo of run ${runId}): ${plan.skipped.map((x) => x.id).join(', ')}.` }
+      : null;
+    return { ok: complete, runId: undoId, undoes: runId, complete, results, recorded, ...(words ? { words } : {}), ...(skippedWords ? { skippedWords } : {}) };
   } finally { lock.release(); }
 }
 
