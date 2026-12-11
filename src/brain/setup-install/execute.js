@@ -206,13 +206,25 @@ export function planUndo(runId, ctx = {}) {
         const v = vendorFor(it.harness);
         const bin = c.clis && c.clis.byBin && v ? c.clis.byBin[v.bin] : null;
         const vet = vetBinary(bin, { platform, io: c.io });
-        if (!rm || !rm.ok || !vet.ok) { no('undo_manual'); continue; }
-        items.push({ ...u, action: 'vendor-remove', basis: it.entryAfter, _bin: vet.bin, _argv: [...rm.argv], words: { simple: `Remove My Curator from ${labelOf(it.harness)}'s settings`, pro: `${it.display}: ${v.bin} ${rm.argv.join(' ')}` } });
-        continue;
+        // Contract §3.5: where the vendor's remove is UNVERIFIED but the write was
+        // ours and the file is byte-unchanged since it, the verified file itself
+        // goes back (the copy taken first, or removal of the file the vendor made)
+        // by the same compare-and-swap as any file undo. Never Claude Code's
+        // ~/.claude.json (the vendor's live state); never when the file moved.
+        const unverifiedRemove = !!rm && !rm.ok && rm.refusal === 'cli_remove_unverified' && it.harness !== 'claude-code';
+        if (unverifiedRemove && cur.sha !== it.shaAfter) { no('changed_since'); continue; }
+        const fileUndo = unverifiedRemove && cur.sha === it.shaAfter;
+        if (!fileUndo) {
+          if (!rm || !rm.ok || !vet.ok) { no('undo_manual'); continue; }
+          items.push({ ...u, action: 'vendor-remove', basis: it.entryAfter, _bin: vet.bin, _argv: [...rm.argv], words: { simple: `Remove My Curator from ${labelOf(it.harness)}'s settings`, pro: `${it.display}: ${v.bin} ${rm.argv.join(' ')}` } });
+          continue;
+        }
+        // falls through to the file restore below
+      } else if (it.harness === 'claude-code' || !it.backup || cur.sha !== it.shaAfter) {
+        // An update by the vendor: the previous entry can come back only as the
+        // whole file, and never for Claude Code's live ~/.claude.json.
+        no('undo_manual'); continue;
       }
-      // An update by the vendor: the previous entry can come back only as the
-      // whole file, and never for Claude Code's live ~/.claude.json.
-      if (it.harness === 'claude-code' || !it.backup || cur.sha !== it.shaAfter) { no('undo_manual'); continue; }
     }
 
     if (it.method === 'dir-copy') {

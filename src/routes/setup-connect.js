@@ -50,7 +50,7 @@
  */
 import express from 'express';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { getDomainsDir, getApiKeys, getProjectRepo, getUiState } from '../brain/config.js';
 import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
@@ -61,7 +61,7 @@ import {
   collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES,
 } from '../brain/setup-check.js';
 import {
-  detectRunning, detectTools, detectWinAppx, detectWinClaudeRunning, detectClis,
+  detectRunning, detectTools, detectWinAppx, detectWinClaudeRunning, detectClis, cliBinFor,
 } from '../brain/harness-detect.js';
 import { installHome, installPlatform, newToken, TOKEN_RE, TOKEN_TTL_MS } from '../brain/mcp-install.js';
 import { getSharedBrains } from '../brain/sharedbrain-config.js';
@@ -71,6 +71,7 @@ import {
 } from '../brain/setup-install/index.js';
 import { vendorFor } from '../brain/setup-install/vendor-cli.js';
 import { labelOf } from '../brain/setup-install/plan.js';
+import { readRuns } from '../brain/setup-install/runs.js';
 import { launchNow, detectDeps, sessionStampsById } from './mcp-install.js';
 import { decodeInviteToken } from './sharedbrain.js';
 import { composeSetupPrompt } from '../public/next/shared/setup-prompt.js';
@@ -203,6 +204,34 @@ function targetEnv() {
   return out;
 }
 
+/**
+ * TEST SEAM `CURATOR_TEST_SETUP_BIN_DIR` (documented in CONTRIBUTING.md): under
+ * a test world (`CURATOR_TEST_INSTALL_HOME` set — harness-detect's probes are
+ * off, so nothing is ever searched for on PATH) command discovery looks ONLY in
+ * this one absolute folder for `<bin>` and reports what it holds. Honoured
+ * ONLY while CURATOR_TEST_INSTALL_HOME is set; in production the variable is
+ * never read. (vendor-cli.js still refuses any binary outside the OS temp
+ * folder under a test process.)
+ */
+export function testBinDir() {
+  if (!process.env.CURATOR_TEST_INSTALL_HOME) return null;
+  const d = process.env.CURATOR_TEST_SETUP_BIN_DIR;
+  return typeof d === 'string' && path.isAbsolute(d) ? d : null;
+}
+
+async function findClis(bins, deps) {
+  const dir = testBinDir();
+  if (dir) {
+    const byBin = {};
+    for (const b of bins) {
+      const f = path.join(dir, b);
+      try { accessSync(f, fsConstants.X_OK); byBin[b] = f; } catch { byBin[b] = null; }
+    }
+    return { checked: true, byBin };
+  }
+  return detectClis(bins, deps).catch(() => ({ checked: false, byBin: {} }));
+}
+
 export function target() {
   return { platform: installPlatform(), home: installHome(), env: targetEnv() };
 }
@@ -221,7 +250,7 @@ export async function buildSetupInput(request, { repoOverride = null } = {}) {
   const harnesses = request.harnesses;
   const deps = dep('deps') || detectDeps(home);
   const bins = [...new Set(harnesses.map((h) => { const v = vendorFor(h); return v && v.bin; }).filter(Boolean))];
-  const clis = dep('clis') || (bins.length ? await detectClis(bins, deps).catch(() => ({ checked: false, byBin: {} })) : { checked: true, byBin: {} });
+  const clis = dep('clis') || (bins.length ? await findClis(bins, deps) : { checked: true, byBin: {} });
   let detected = dep('detected');
   if (!detected) {
     detected = {};
@@ -434,7 +463,7 @@ router.get('/runs', (_req, res) => {
 export async function undoCtx() {
   const { platform, home, env } = target();
   const bins = ['claude', 'codex', 'agy', 'opencode'];
-  const clis = dep('clis') || await detectClis(bins, dep('deps') || detectDeps(home)).catch(() => ({ checked: false, byBin: {} }));
+  const clis = dep('clis') || await findClis(bins, dep('deps') || detectDeps(home));
   return installerCtx({ platform, home, env, clis, ...(dep('io') ? { io: dep('io') } : {}) });
 }
 
@@ -486,7 +515,7 @@ router.get('/harnesses', async (_req, res) => {
     const deps = dep('deps') || detectDeps(home);
     const [running, tools] = await Promise.all([
       dep('running') ? Promise.resolve({ checked: true, byId: Object.fromEntries(Object.entries(dep('running')).map(([k, v]) => [k, !!(v && v.running)])) }) : detectRunning(deps),
-      dep('detected') ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }]))) : detectTools({ home, deps }).catch(() => ({})),
+      dep('detected') ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }]))) : (testBinDir() ? findClis(HARNESS_IDS.map(cliBinFor).filter(Boolean), deps).then((clis) => detectTools({ home, deps, clis })) : detectTools({ home, deps })).catch(() => ({})),
     ]);
     const list = [];
     for (const id of HARNESS_IDS) {
@@ -716,6 +745,27 @@ router.get('/checklist', async (req, res) => {
 const section = (id, title, o) => ({ id, title, shown: true, counted: false, state: 'off', items: [], nowYouCan: null, ...o });
 const item = (id, state, simple, pro, act = null) => ({ id, state, words: { simple, pro: pro || simple }, ...(act ? { act } : {}) });
 
+/**
+ * When Setup last wrote this harness's my-curator entry on this computer (the
+ * newest apply run, not undone, that wrote an `mcp` item for it), as epoch ms,
+ * else null. "Connected" is the same fact in the overview and the checklist
+ * (contract §3.7): after a Connect run, only a session AFTER this time counts;
+ * a harness connected before Setup (no such run) counts on any session.
+ */
+function connectWrittenAt(harnessId) {
+  let rows;
+  try { rows = readRuns().rows; } catch { return null; }
+  const undone = new Set(rows.filter((r) => r.kind === 'undo' && r.complete === true).map((r) => r.undoes));
+  let best = null;
+  for (const r of rows) {
+    if (r.kind !== 'apply' || undone.has(r.runId)) continue;
+    const wrote = (r.items || []).some((it) => it && it.part === 'mcp' && it.harness === harnessId && (it.outcome === 'written' || it.outcome === 'created'));
+    const at = Date.parse(r.at);
+    if (wrote && Number.isFinite(at) && (best === null || at > best)) best = at;
+  }
+  return best;
+}
+
 async function agentLinkSeen(rows) {
   let looked = false;
   for (const r of rows) {
@@ -761,8 +811,10 @@ router.get('/overview', async (req, res) => {
       try { const st = await getDomainStats(d); pages += Number(st && st.pageCount) || 0; } catch { /* unknown */ }
       try { const c = await listConversations(d); conversations += Array.isArray(c) ? c.length : 0; } catch { /* unknown */ }
     }
+    // Counted and shown always: a first run reads "0 of 3" (Get started · Your
+    // brain · Connect your AI agent), and a section not shown is never needs-you.
     const s2 = section('your-brain', 'Your brain', {
-      shown: dom, counted: dom,
+      shown: true, counted: true,
       state: pages > 0 && conversations > 0 ? 'ready' : 'needs-you',
       items: [
         item('first-source', pages > 0 ? 'ready' : 'needs-you', pages > 0 ? 'Your brain has pages' : 'Add your first source', `${pages} page${pages === 1 ? '' : 's'}`, { kind: 'add' }),
@@ -780,7 +832,9 @@ router.get('/overview', async (req, res) => {
       const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
       if (!bridgeOk) continue;
       const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
-      const sessionSeen = !!((stamps.started && stamps.started[r.id]) || (stamps.used && stamps.used[r.id]));
+      const seenAt = Math.max(stamps.started && stamps.started[r.id] ? Date.parse(stamps.started[r.id]) || 0 : 0, stamps.used && stamps.used[r.id] ? Date.parse(stamps.used[r.id]) || 0 : 0) || null;
+      const wroteAt = connectWrittenAt(r.id);
+      const sessionSeen = !!seenAt && (wroteAt === null || seenAt > wroteAt);
       const skillsOk = r.id === 'claude-desktop' ? true : names.has('my-curator');
       const ready = sessionSeen && skillsOk;
       if (ready && !proven) proven = r;

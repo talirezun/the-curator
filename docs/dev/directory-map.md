@@ -264,7 +264,7 @@ src/
                     mode); views/settings.css's `stg-*` rules are layout only. Guards:
                     scripts/test-settings-page.js; scripts/test-settings-behaviour.js imports the REAL
                     views/settings.js in Node (test-helpers/settings-harness.mjs stands in for app.js,
-                    memory.js, onboarding.js; test-helpers/settings-world.mjs mounts it over
+                    memory.js, the Setup panel (views/setup/*); test-helpers/settings-world.mjs mounts it over
                     test-helpers/settings-fixtures.json); scripts/test-settings-doors.js runs every
                     door other views open into Settings; browser: scripts/e2e-settings.mjs. The view
                     registers `noSidebar: true` (app.js mountView → `data-no-sidebar`, shell.css).
@@ -453,7 +453,7 @@ scripts/
                                   second-computer Merge/Pull), test-config-durability.js and
                                   test-config-durability-ui.js (damaged settings files, the banner, the routes),
                                   test-sharedbrain-safety-v412.js, test-mcp-install-safety.js,
-                                  test-win-atomic-write.js, test-win-setup-check.js, test-onboarding-steps.js,
+                                  test-win-atomic-write.js, test-win-setup-check.js, test-setup-panel-model.js (the Setup panel; replaces the retired test-onboarding-steps.js and test-next-onboarding.js),
                                   test-credential-kept-copies.js (kept settings copies are credentials),
                                   test-sharedbrain-empty-repo.js (Pull on a repository with no commit).
                                   v4.2.0 added: test-pro-mode.js (the uiDetail field, the routes,
@@ -534,3 +534,24 @@ src/public/next/views/domain/published-dates.js — the "Add publication dates" 
 src/public/next/shared/page-kind.js — ONE part for a page's type (pageKindTag over the kit's tag; the Map's dots
                                     by type come next release)
 
+
+## v4.15.0 additions — Setup (replaces views/onboarding.js)
+
+```
+src/public/next/views/setup/     — the Setup panel (replaces views/onboarding.js): model.js (DOM-free:
+                                   which sections show, never counts them itself), page.js (markup from the
+                                   kit), wire.js (events), setup.css
+src/routes/setup-connect.js      — /api/setup/connect: overview (the one count) · harnesses · plan · apply ·
+                                   checklist · prompt · runs · undo-plan · undo · invite. Test seam
+                                   CURATOR_TEST_SETUP_BIN_DIR (honoured only under CURATOR_TEST_INSTALL_HOME)
+src/brain/setup-install/         — the ONE installer: plan.js (preview, no write) · execute.js (apply + undo,
+                                   all-or-nothing, compare-and-swap) · json-merge.js · toml-append.js ·
+                                   vendor-cli.js · skills-copy.js · section-write.js · runs.js (run log,
+                                   backups) · lock.js · words.js · known-skills.json
+src/brain/harness-locations.js   — the verified per-harness location table (files, vendor commands)
+src/cli/setup.js                 — `my-curator setup`, the same installer from a terminal
+scripts/test-setup-*.js          — test-setup-connect-routes (routes + fixtures in scripts/fixtures/setup-api/),
+                                   test-setup-install-{cli,json,section,skills,toml}, test-setup-runs,
+                                   test-setup-panel-model, test-setup-routes, test-setup-check, test-setup-prompt;
+                                   browser: scripts/e2e-setup.mjs (+ fixtures/setup-e2e-preload.mjs)
+```

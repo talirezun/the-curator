@@ -255,6 +255,48 @@ section('§6 Undo of a vendor add');
   eq('Claude Code update → undo_manual (never a file write of ~/.claude.json)', u3.refusals[0] && u3.refusals[0].reason, 'undo_manual');
 }
 
+section('§6b Undo where the vendor\'s remove is unverified (Codex): the verified file goes back, compare-and-swap');
+{
+  const CFG = path.join(HOME, '.codex', 'config.toml');
+  const uctx = { home: HOME, platform: 'darwin', clis, locations: LOC };
+  // (a) the vendor created the file → undo removes exactly that file
+  rmSync(CFG, { force: true });
+  const a = await apply(input('codex'));
+  eq('Codex created the file', [a.res.results[0].outcome, existsSync(CFG)], ['created', true]);
+  const ua = planUndo(a.res.runId, uctx);
+  eq('preview: a file removal, not the vendor\'s remove', [ua.ok, ua.items[0] && ua.items[0].action], [true, 'remove']);
+  const ra = await executeUndo(a.res.runId, uctx, { expectBasis: ua.basis });
+  eq('undone: the file the vendor made is gone, no vendor command run', [ra.ok, existsSync(CFG), argvOf(CODEX)[1]], [true, false, 'add']);
+  // (b) the file existed → the copy taken before goes back, byte for byte
+  const before = '[other]\nkeep = "me"\n';
+  writeFileSync(CFG, before);
+  const b = await apply(input('codex'));
+  eq('Codex wrote into an existing file', b.res.results[0].outcome, 'written');
+  ok('the file now holds our entry', readFileSync(CFG, 'utf8').includes('my-curator'));
+  const ub = planUndo(b.res.runId, uctx);
+  eq('preview: restore the copy', [ub.ok, ub.items[0] && ub.items[0].action], [true, 'restore']);
+  const rb = await executeUndo(b.res.runId, uctx, { expectBasis: ub.basis });
+  eq('undone: the earlier bytes are back', [rb.ok, readFileSync(CFG, 'utf8')], [true, before]);
+  // (c) the file moved since our write → refused, nothing written
+  writeFileSync(CFG, before);
+  const c = await apply(input('codex'));
+  const moved = readFileSync(CFG, 'utf8') + '# the person added this\n';
+  writeFileSync(CFG, moved);
+  const uc = planUndo(c.res.runId, uctx);
+  eq('the file changed since → refused honestly', [uc.ok, uc.refusals[0] && uc.refusals[0].reason], [false, 'changed_since']);
+  const rc = await executeUndo(c.res.runId, uctx);
+  eq('and nothing was written', [rc.ok, readFileSync(CFG, 'utf8')], [false, moved]);
+  // (d) never ~/.claude.json by file, even when the remove is unverified
+  const unverified = { ...LOC, vendorRemoveArgv: (h) => (h === 'claude-code' ? { ok: false, refusal: 'cli_remove_unverified' } : LOC.vendorRemoveArgv(h, { name: 'my-curator' })) };
+  rmSync(CLAUDE_JSON, { force: true });
+  writeFileSync(CLAUDE_JSON, '{"mcpServers":{}}');
+  fake('claude');
+  const d = await apply(input('claude-code'));
+  const ud = planUndo(d.res.runId, { ...uctx, locations: unverified });
+  eq('Claude Code: never restored by file', [ud.ok, ud.refusals[0] && ud.refusals[0].reason], [false, 'undo_manual']);
+  ok('~/.claude.json untouched by the plan', JSON.parse(readFileSync(CLAUDE_JSON, 'utf8')).mcpServers['my-curator'] !== undefined);
+}
+
 section('§7 M6: the vendor post-check');
 {
   writeFileSync(CLAUDE_JSON, '{"mcpServers":{}}');

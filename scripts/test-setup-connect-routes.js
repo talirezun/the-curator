@@ -476,6 +476,40 @@ try {
     ok('Team\'s brain is not shown and not counted for a solo person', sec.team.shown === false && sec.team.counted === false);
     const ao = await get('/overview?agentsOnly=1');
     ok('"Only using agents" makes Get started ready without an API key', ao.body.sections[0].items[0].state === 'off' && ao.body.sections[0].state === 'ready');
+    // "Connected" is ONE fact (contract §3.7): after a Connect run only a session AFTER writtenAt counts
+    {
+      const keepUsage = usage;
+      usage = { used: {}, started: { codex: new Date(wAt - 60000).toISOString() } }; seam();
+      const stale = await get('/overview');
+      const sc = Object.fromEntries(stale.body.sections.map((x) => [x.id, x]));
+      const ci = sc.connect.items.find((i) => i.id === 'harness:codex');
+      ok('overview: a session from BEFORE the Connect run does not make it connected (same as the checklist)', ci && ci.state === 'waiting' && sc.connect.state === 'needs-you', JSON.stringify(ci));
+      usage = { used: { codex: new Date(wAt + 90000).toISOString() }, started: {} }; seam();
+      const fresh = await get('/overview');
+      ok('overview: a session after writtenAt does', fresh.body.sections.find((x) => x.id === 'connect').state === 'ready');
+      // a harness connected before Setup (no Connect run of ours for it) counts on any session
+      const WIND = path.join(HOME, '.config', 'devin', 'mcp_config.json');
+      put(WIND, JSON.stringify({ mcpServers: { 'my-curator': { command: process.execPath, args: [] } } }));
+      usage = { used: { windsurf: new Date(wAt - 86400000).toISOString() }, started: {} }; seam();
+      const pre = await get('/overview');
+      const pi = pre.body.sections.find((x) => x.id === 'connect').items.find((i) => i.id === 'harness:windsurf');
+      ok('overview: a harness connected before Setup counts on an older session', !!pi && pi.state === 'ready', JSON.stringify(pi));
+      rmSync(WIND, { force: true });
+      usage = keepUsage; seam();
+    }
+    // The first run: an empty install reads "0 of 3" and a hidden section is never needs-you
+    {
+      const EMPTY = path.join(TMP, 'domains-empty');
+      mkdirSync(EMPTY, { recursive: true });
+      cfg.__setDomainsDirOverride(EMPTY);
+      const keepUsage = usage;
+      usage = { used: {}, started: {} }; seam();
+      const fr = await get('/overview');
+      cfg.__setDomainsDirOverride(DOM); usage = keepUsage; seam();
+      const ids = fr.body.sections.filter((x) => x.shown && x.counted).map((x) => x.id);
+      eq('first run: Get started · Your brain · Connect, nothing ready', [fr.body.counted, fr.body.ready, ids.join()], [3, 0, 'get-started,your-brain,connect']);
+      ok('a section that is not shown is never marked needs-you', fr.body.sections.every((x) => x.shown || x.state !== 'needs-you') && ov.body.sections.every((x) => x.shown || x.state !== 'needs-you'));
+    }
     fixture('overview', ov.body);
     eq('an unknown overview query key → 400', (await get('/overview?path=/x')).status, 400);
 
@@ -504,6 +538,35 @@ try {
   }
 
   // ─────────────────────────────────────────────────────────────────────
+  section('§7b — the test seam CURATOR_TEST_SETUP_BIN_DIR (command discovery under a test world)');
+  {
+    const BIN = path.join(TMP, 'seam-bin');
+    mkdirSync(BIN, { recursive: true });
+    const fakeCodex = path.join(BIN, 'codex');
+    writeFileSync(fakeCodex, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const keepInstallHome = process.env.CURATOR_TEST_INSTALL_HOME;
+    ok('this suite runs under a test world', !!keepInstallHome);
+    // No clis / detected seams: discovery must come from the folder alone.
+    R.__setSetupDeps({ launch: { launch: LAUNCH, launcherState: { required: false, present: true, message: null } }, usage, now: nowMs, env: {} });
+    process.env.CURATOR_TEST_SETUP_BIN_DIR = BIN;
+    eq('honoured under a test world: the fake bin is what is found', R.testBinDir(), BIN);
+    const sp = await call('POST', '/plan', { harness: 'codex', role: 'knowledge', parts: ['mcp'] });
+    eq('a fake codex in the folder → the planner takes the vendor command', [sp.status, sp.body.items[0].method], [200, 'vendor-cli']);
+    process.env.CURATOR_TEST_SETUP_BIN_DIR = path.join(TMP, 'seam-empty');
+    mkdirSync(path.join(TMP, 'seam-empty'), { recursive: true });
+    const none = await call('POST', '/plan', { harness: 'codex', role: 'knowledge', parts: ['mcp'] });
+    ok('an empty folder → no vendor command (the file writer)', none.body.items[0].method !== 'vendor-cli', none.body.items[0].method);
+    process.env.CURATOR_TEST_SETUP_BIN_DIR = 'relative/dir';
+    eq('a relative folder is never honoured', R.testBinDir(), null);
+    process.env.CURATOR_TEST_SETUP_BIN_DIR = BIN;
+    delete process.env.CURATOR_TEST_INSTALL_HOME;
+    eq('IGNORED outside a test world (production never reads it)', R.testBinDir(), null);
+    process.env.CURATOR_TEST_INSTALL_HOME = keepInstallHome;
+    delete process.env.CURATOR_TEST_SETUP_BIN_DIR;
+    eq('unset → nothing', R.testBinDir(), null);
+    seam();
+  }
+
   section('§8 — fixtures equal the live answers');
   {
     mkdirSync(FIX_DIR, { recursive: true });
