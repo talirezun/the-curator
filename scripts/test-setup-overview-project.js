@@ -252,6 +252,22 @@ try {
     ok(!!red(PM.nowNotices({ lastSaveKind: 'trimmed' })), 'fail-safe: "trimmed" with no notes to read stays red');
     ok(!!red(PM.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: ['__document: truncated to the budget'] })), 'fail-safe: a loss on no recognised field stays red');
 
+    // v4.16.1b — the budget-trim receipt note counts N; labels agree; a clipped headline beside a receipt trim is still said.
+    const BUD = 'foundationsRead: 3 item(s) omitted over the state size budget';
+    const budLoss = PM.saveLoss(WS.classifySaveNotes([BUD]), [BUD]);
+    ok(budLoss.kind === 'receipt' && budLoss.receipts === 3, '★ "foundationsRead: 3 item(s) omitted over the state size budget" counts 3 receipts', JSON.stringify(budLoss));
+    ok(PM.saveLoss('trimmed', [FR]).receipts === 1 && PM.saveLoss('trimmed', ['foundationsRead: dropped 2 entries']).receipts === 2, '...and "dropped N" still counts N');
+    const budInfo = PM.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: [BUD] }).find((n) => n.tone === 'info');
+    ok(budInfo && /3 entries in its list of foundations read were not kept/.test(budInfo.line), '...and the banner says 3 entries', budInfo && budInfo.line);
+    const both = PM.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: [HEAD, BUD] });
+    const bothInfo = both.find((n) => n.tone === 'info');
+    ok(!red(both) && bothInfo && /3 entries/.test(bothInfo.line) && /shortened/.test(bothInfo.line) && bothInfo.line.includes(HEAD), '★ a clipped headline beside a receipt trim: the info line keeps the "shortened" disclosure and quotes the headline note', JSON.stringify(both));
+    const jr = PM.journalNotes([BUD], 'trimmed');
+    ok(/^The handoff was saved in full/.test(jr) && !/dropped or truncated/.test(jr), '★ journalNotes labels a receipt-only save the way the banner does ("saved in full")', jr);
+    ok(/^A summary or label was shortened \(nothing in the handoff was lost\)/.test(PM.journalNotes([HEAD], 'clipped')), '...a clipped one as shortened, not lost');
+    ok(/^Some content was dropped or truncated: /.test(PM.journalNotes([BODY], 'trimmed')), '...a real loss still says so (the other direction)');
+    ok(PM.savedNotedLine('trimmed', [BUD], true) === '', 'savedNotedLine stays empty for a non-noted verdict');
+
     // Rendered: the quiet Pro line appears only in Pro.
     const base = { notices: [], hasSave: false, rail: { steps: [], actions: [] }, needs: [] };
     const proHtml = PP.nowPanel({ ...base, pro: true, savedNote: PM.savedNotedLine('noted', [OBS], true) });
@@ -270,6 +286,48 @@ try {
     ok(SM.overviewQuery({ viewed: { domain: 'a/b', project: 'c' } }) === '', 'a name with a slash is never sent');
     const wire = readFileSync(path.join(ROOT, 'src/public/next/views/setup/wire.js'), 'utf8');
     ok(/overviewQuery\(\{ agentsOnly: S\.ui\.agentsOnly, viewed \}\)/.test(wire) && /curator:viewed-project/.test(wire), 'the wire reads the overview with the viewed project, and re-reads on a change (driven for real by e2e-setup)');
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  section('§7 — "project in use here" is computed for real (no projectUse seam), by the SAME rule as Home');
+  {
+    const DAY = 24 * 3600 * 1000;
+    const AT = (ms) => ({ lastAt: NOW - ms });
+    const sess = (o) => ({ sid: 's' + Math.random(), client: 'codex', app: null, pid: null, firstAt: NOW - 1, calls: 3, projects: ['idle'], lastProject: 'idle', saveAts: [], ...o });
+    must(await WS.createProject('work', 'idle'), 'create idle');
+    const real = (sessions) => { R.__setSetupDeps({ usage: { used: {}, started: {} }, sessions, now: NOW }); };   // projectUse NOT seamed
+    const folderOf = async (q) => itemOf(agentsOf((await overview(q)).body), 'folder');
+    const Q = '?project=work/idle';
+
+    real([]);
+    const none = await folderOf(Q);
+    ok(none && none.state === 'off' && /^Set up later/.test(none.words.simple), 'no session and no save from here: Set up later', JSON.stringify(none));
+
+    real([sess(AT(2 * DAY))]);
+    const inside = await folderOf(Q);
+    ok(inside && inside.state === 'needs-you', '★ a listed harness (codex) named the project 2 days ago: To do (real computation)', JSON.stringify(inside));
+
+    real([sess(AT(20 * DAY))]);
+    const outside = await folderOf(Q);
+    ok(outside && outside.state === 'off', '★ the same session 20 days ago (outside the 14-day window): Set up later', JSON.stringify(outside));
+
+    real([sess({ ...AT(2 * DAY), client: 'mystery-thing' })]);
+    const unattributed = await folderOf(Q);
+    ok(unattributed && unattributed.state === 'off', '★ an UNATTRIBUTED session naming the project (no listed harness): Set up later, as on Home', JSON.stringify(unattributed));
+    // Home's side: the very same facts through attachInUse (routes/setup.js).
+    const { attachInUse } = await import('../src/routes/setup.js');
+    const homeSays = async (sessions) => {
+      const result = { tools: [{ id: 'codex' }, { id: 'claude-code' }], toFix: [] };
+      await attachInUse({ project: 'idle', pairs: [], machineIds: [], result, facts: { sessions, open: [], connected: [] }, now: NOW });
+      return result.projectUse.inUse;
+    };
+    ok((await homeSays([sess({ ...AT(2 * DAY), client: 'mystery-thing' })])) === false && (await homeSays([sess(AT(2 * DAY))])) === true && (await homeSays([sess(AT(20 * DAY))])) === false, 'Home\'s attachInUse gives the same three answers on the same facts');
+
+    // A real save from this computer (work/bare was saved by claude-code just now).
+    real([]);
+    const saved = await folderOf('?project=work/bare');
+    ok(saved && saved.state === 'needs-you', '★ a real, recent save from this computer credited to a listed harness: To do (real computation)', JSON.stringify(saved));
+    seam({});
   }
 } finally {
   server.close();

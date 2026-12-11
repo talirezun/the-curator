@@ -929,15 +929,19 @@ async function projectInUseHere(domain, project, { sessions, pairs, now }) {
   const seamed = dep('projectUse');
   if (seamed !== undefined) return typeof seamed === 'function' ? seamed(domain, project) : !!(seamed && seamed[`${domain}/${project}`]);
   try {
-    if ((sessions || []).some((s) => s && now - s.lastAt <= USED_WINDOW_MS && sessionTouchesProject(s, project) && Array.isArray(s.projects) && s.projects.length)) return true;
     let ids = [];
     try {
       const { localInstallsHere, machineFacts } = await import('../brain/installs.js');
       ids = machineFacts(await localInstallsHere()).ids || [];
     } catch { ids = []; }
     try { const own = workingState.machineId(); if (own && !ids.includes(own)) ids.push(own); } catch { /* none */ }
-    const saves = savesFromPairs(pairs, ids, (h) => h || 'unknown');
-    return saves.some((sv) => Number.isFinite(sv.at) && now - sv.at <= SAVED_WINDOW_MS);
+    // v4.16.1b: the SAME function Home and the project page use (setup.js
+    // attachInUse, ONE rule) — only a session or save credited to a LISTED
+    // harness counts. Every known harness plus the two Claude rows is listed.
+    const { attachInUse } = await import('./setup.js');
+    const result = { tools: [...new Set([...listHarnesses(), 'claude-desktop', 'claude-code'])].map((id) => ({ id })), toFix: [] };
+    await attachInUse({ project, pairs, machineIds: ids, result, facts: { sessions: sessions || [], open: [], connected: [] }, now });
+    return !!(result.projectUse && result.projectUse.inUse);
   } catch { return null; }
 }
 
