@@ -46,6 +46,7 @@
  * Nothing here writes, spawns or prints to stdout.
  */
 import { adapterFor } from '../harness-adapters.js';
+import { getDomainsDir } from '../config.js';
 import { resolveWinClaude } from '../mcp-install.js';
 import { ABSENT, P, defaultIO, displayFor, isUnderHome } from './common.js';
 import { planJsonMerge } from './json-merge.js';
@@ -109,6 +110,7 @@ export function labelOf(harness) {
  *   domainNeeded            the project's name is in more than one domain
  *   parts                   optional subset of ['mcp','skills','instructions']
  *   repo                    the project's folder on this computer (absolute; the caller's recorded one)
+ *   domainsDir              the knowledge folder (default getDomainsDir()): never a project's folder (F1)
  *   platform, home, env     the target computer (injected)
  *   launch                  buildCuratorEntry() — {command, args, env?}
  *   launcherState           {required, present, message} (routes/mcp-install.js launchNow)
@@ -210,7 +212,11 @@ export function planSetup(input) {
       if (!domain || !project) {
         push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'refuse', reason: 'project_not_set', basis: null });
       } else {
-        const repo = vetRepo(input.repo, { io, platform });
+        // The knowledge folder, home and a harness's own folder are never a
+        // project's folder (audit F1). `domainsDir` defaults to this install's.
+        let domainsDir = input.domainsDir;
+        if (domainsDir === undefined) { try { domainsDir = getDomainsDir(); } catch { domainsDir = null; } }
+        const repo = vetRepo(input.repo, { io, platform, home, domainsDir });
         if (!repo.ok) {
           push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'refuse', reason: repo.reason, basis: null });
         } else {

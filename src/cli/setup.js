@@ -145,6 +145,21 @@ export async function runSetup(parsed) {
     if (!r || !project) return usage('--repo needs a folder and --project <domain>/<project>.');
     if (!path.isAbsolute(r)) return usage('--repo must be an absolute folder.');
     try { if (!statSync(r).isDirectory()) throw new Error('not a directory'); repoOverride = realpathSync(r); } catch { return usage('--repo is not a folder on this computer.'); }
+    // Audit F1: never the knowledge folder (or around/inside it), home, or a
+    // harness's own settings folder — checked before anything is planned or recorded.
+    const { getDomainsDir } = await import('../brain/config.js');
+    let domainsDir = null;
+    try { domainsDir = getDomainsDir(); } catch { domainsDir = null; }
+    const t = SC.target();
+    const place = I.repoPlaceRefusal(repoOverride, { home: t.home, domainsDir, platform: t.platform, io: I.defaultIO() })
+      || I.repoPlaceRefusal(r, { home: t.home, domainsDir, platform: t.platform, io: I.defaultIO() });
+    if (place) {
+      const w = I.reasonWords(place);
+      if (json) out(JSON.stringify({ ok: false, reason: place, words: w }, null, 2));
+      else out(`${w.simple} Nothing was changed.`);
+      note(`my-curator setup: ${place}`);
+      return EXIT_REFUSED;
+    }
   }
   const input = await SC.buildSetupInput(v.request, { repoOverride });
   const plan = I.planSetup(input);
@@ -181,18 +196,24 @@ export async function runSetup(parsed) {
   const bad = results.find((r) => r.outcome === 'refused');
   // Record the typed folder only when nothing about the project's own files was refused.
   let recorded = false;
+  let recordFailed = false;
   if (repoOverride && !results.some((r) => (r.part === 'marker' || r.part === 'instructions') && r.outcome === 'refused')) {
-    try { (await import('../brain/config.js')).setProjectRepo(domain, project, repoOverride); recorded = true; } catch { recorded = false; }
+    // Audit F8: "Recorded" only when the record READS BACK as this folder.
+    try { recorded = (await import('../brain/config.js')).setProjectRepo(domain, project, repoOverride) === repoOverride; } catch { recorded = false; }
+    recordFailed = !recorded;
   }
-  if (json) out(JSON.stringify({ ok: !bad, runId: res.runId, results, writtenAt: res.writtenAt, restart: res.restart, recordedFolder: recorded }, null, 2));
+  const RECORD_FAILED = `The changes above were made, but ${repoOverride} could not be recorded as ${domain}/${project}'s folder on this computer. Set it in Agents' brain, or run this command again.`;
+  if (json) out(JSON.stringify({ ok: !bad && !recordFailed, runId: res.runId, results, writtenAt: res.writtenAt, restart: res.restart, recordedFolder: recorded, ...(recordFailed ? { reason: 'record_failed', words: { simple: RECORD_FAILED, pro: `${RECORD_FAILED} (record_failed)` } } : {}) }, null, 2));
   else {
     out(res.runId ? `Done. Run ${res.runId}.` : 'Nothing needed changing.');
     for (const r of results) out(`  ${r.outcome === 'refused' ? 'x' : r.outcome === 'unchanged' ? '=' : '+'} ${say(r.words)}`);
     if (res.runId) out(`A copy of each file was kept. To put everything back: my-curator setup --undo ${res.runId} --yes`);
     if (res.runId) for (const r of res.restart || []) out(r.words);
     if (recorded) out(`Recorded ${repoOverride} as ${domain}/${project}'s folder on this computer.`);
+    if (recordFailed) out(RECORD_FAILED);
   }
   if (bad) { note(`my-curator setup: ${bad.reason}`); return EXIT_REFUSED; }
+  if (recordFailed) { note('my-curator setup: record_failed'); return EXIT_REFUSED; }
   return EXIT_OK;
 }
 

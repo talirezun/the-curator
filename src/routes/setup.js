@@ -45,6 +45,8 @@ import {
   getSetupCustomTools, setSetupCustomTools, SETUP_CUSTOM_TOOL_RE, SETUP_CUSTOM_TOOLS_MAX,
 } from '../brain/config.js';
 import { listDomains } from '../brain/files.js';
+import { repoPlaceRefusal, reasonWords as setupReasonWords, defaultIO as setupDefaultIO } from '../brain/setup-install/index.js';
+import { installHome } from '../brain/mcp-install.js';
 import * as workingState from '../brain/working-state.js';
 import {
   analyseInstructionText, collectMachineSetup, collectProjectSetup, findOtherCopies, findRepoCandidates, inspectGitFile, inspectMarker,
@@ -795,6 +797,20 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
   }
 });
 
+/** A refusal code when `p` may not be a project's folder (audit F1), else null. */
+export function folderPlaceRefusal(p) {
+  const io = setupDefaultIO();
+  let domainsDir = null;
+  try { domainsDir = getDomainsDir(); } catch { domainsDir = null; }
+  const homes = [...new Set([home(), installHome()].filter((h) => typeof h === 'string' && h))];
+  if (!homes.length) return repoPlaceRefusal(p, { home: null, domainsDir, platform: process.platform, io });
+  for (const h of homes) {
+    const why = repoPlaceRefusal(p, { home: h, domainsDir, platform: process.platform, io });
+    if (why) return why;
+  }
+  return null;
+}
+
 // ── PUT /projects/:domain/:project/repo ───────────────────────────────────
 router.put('/projects/:domain/:project/repo', async (req, res) => {
   try {
@@ -818,6 +834,14 @@ router.put('/projects/:domain/:project/repo', async (req, res) => {
     try { isDir = statSync(p).isDirectory(); } catch { isDir = false; }
     if (!isDir) {
       return res.status(409).json({ ok: false, reason: 'not_found', error: `There is no folder at ${tilde(p)} on this computer.` });
+    }
+    // Audit F1: the knowledge folder (or around/inside it), home, and a
+    // harness's own settings folder are never a project's folder — the
+    // installer writes CLAUDE.md / AGENTS.md and .curator-project there.
+    const place = folderPlaceRefusal(p);
+    if (place) {
+      const w = setupReasonWords(place);
+      return res.status(409).json({ ok: false, reason: place, error: w.simple, words: w });
     }
     const saved = setProjectRepo(ctx.domain, ctx.project, p);
     res.json({ ok: true, path: saved, display: tilde(saved) });

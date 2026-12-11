@@ -73,6 +73,9 @@ export const REASONS = Object.freeze({
   project_not_set: ['Choose the project first.', 'No project given (project_not_set).'],
   repo_not_set: ['Choose the project\'s folder on this computer first.', 'No project folder set (repo_not_set).'],
   repo_missing: ['The project\'s folder is not on this computer.', 'The project folder is missing (repo_missing).'],
+  repo_knowledge_folder: ['This folder is your knowledge folder, or inside it, or holds it. The Curator does not put agent instructions there. Choose the project\'s own folder (where its code or files live).', 'The project folder is, holds or sits inside the knowledge folder (repo_knowledge_folder). Choose the project\'s own folder.'],
+  repo_is_home: ['This is your user folder, or a folder that holds it. Choose the project\'s own folder instead.', 'The project folder is home or holds home (repo_is_home). Choose the project\'s own folder.'],
+  repo_harness_folder: ['This folder holds an agent harness\'s own settings (like .claude or .codex). Choose the project\'s own folder instead.', 'The project folder is, or is inside, an agent harness\'s settings folder under home (repo_harness_folder). Choose the project\'s own folder.'],
   unreadable_text: ['This file is not plain text The Curator can change.', '‹f› is not UTF-8 text (unreadable_text).'],
   no_instruction_file: ['‹h› reads no instruction file The Curator writes.', '‹h›: no instruction file (no_instruction_file).'],
   // harness has no writer here

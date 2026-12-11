@@ -106,8 +106,65 @@ function occurrences(hay, needle) {
   return at;
 }
 
-/** The repository folder as given: `{ok, repo, real}` or a refusal code. */
-export function vetRepo(repo, { io, platform }) {
+/**
+ * The harness configuration folders under home (audit F1): a project's folder
+ * is never one of them or inside one. `~/.claude/CLAUDE.md` is Claude Code's
+ * GLOBAL memory (every project), `~/.codex` holds Codex's settings, and so on.
+ */
+export const HARNESS_CONFIG_DIRS = Object.freeze([
+  ['.claude'], ['.codex'], ['.gemini'], ['.cursor'], ['.agents'], ['.config', 'opencode'],
+]);
+
+/**
+ * WHERE a project's folder may NOT be (audit F1), on its REAL path:
+ *   - the knowledge folder (`getDomainsDir()`), inside it, or around it — a
+ *     domain's CLAUDE.md is its SCHEMA, read into every ingest prompt, a
+ *     `shared-*` copy is read-only everywhere, and Backup carries both;
+ *   - home itself, or a folder that holds home;
+ *   - a harness's own configuration folder under home, or inside one.
+ * Returns a refusal code or null. Case is folded on Windows and macOS (their
+ * usual file systems ignore it), so a differently-cased path is still caught.
+ * A missing `domainsDir` fails closed: the folder cannot be checked, so it is refused.
+ */
+export function repoPlaceRefusal(repo, { home, domainsDir, platform, io }) {
+  const PP = P(platform, typeof repo === 'string' ? repo : '');
+  const fold = platform === 'win32' || platform === 'darwin';
+  const norm = (p) => {
+    let r = PP.resolve(p);
+    try { r = PP.resolve(io.realpath(r)); } catch { /* not there: its own name */ }
+    // Strip a trailing separator (a root keeps its own).
+    if (r.length > PP.parse(r).root.length && r.endsWith(PP.sep)) r = r.slice(0, -1);
+    return fold ? r.toLowerCase() : r;
+  };
+  const within = (a, b) => a === b || a.startsWith(b.endsWith(PP.sep) ? b : b + PP.sep);
+  if (typeof repo !== 'string' || !repo) return 'repo_not_set';
+  const r = norm(repo);
+  if (typeof domainsDir !== 'string' || !domainsDir) return 'repo_knowledge_folder';
+  const d = norm(domainsDir);
+  if (within(r, d) || within(d, r)) return 'repo_knowledge_folder';
+  if (typeof home === 'string' && home) {
+    const h = norm(home);
+    if (within(h, r)) return 'repo_is_home';
+    for (const seg of HARNESS_CONFIG_DIRS) {
+      if (within(r, norm(PP.join(home, ...seg)))) return 'repo_harness_folder';
+    }
+  }
+  return null;
+}
+
+/**
+ * The repository folder as given: `{ok, repo, real}` or a refusal code.
+ * `home` and `domainsDir` are the places a project's folder may not be
+ * (`repoPlaceRefusal`); the planner always passes them.
+ */
+export function vetRepo(repo, { io, platform, home = null, domainsDir = null }) {
+  const r = vetRepoShape(repo, { io, platform });
+  if (!r.ok) return r;
+  const why = repoPlaceRefusal(r.real, { home, domainsDir, platform, io }) || repoPlaceRefusal(r.repo, { home, domainsDir, platform, io });
+  return why ? { ok: false, reason: why } : r;
+}
+
+function vetRepoShape(repo, { io, platform }) {
   const PP = P(platform, typeof repo === 'string' ? repo : '');
   if (typeof repo !== 'string' || !repo) return { ok: false, reason: 'repo_not_set' };
   if (!PP.isAbsolute(repo)) return { ok: false, reason: 'repo_not_set' };

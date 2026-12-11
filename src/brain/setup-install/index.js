@@ -7,4 +7,5 @@ export { applySetup, executeSetup, planUndo, executeUndo, listRuns, pruneSetupBa
 export { acquireLock, withSetupLock, LOCK_STALE_MS } from './lock.js';
 export { REASONS, reasonWords, BACKUP_WORDS, REPO_WORDS, RESTART } from './words.js';
 export { readRuns } from './runs.js';
-export { RUN_ID_RE, UNDO_DAYS } from './common.js';
+export { RUN_ID_RE, UNDO_DAYS, defaultIO } from './common.js';
+export { repoPlaceRefusal, HARNESS_CONFIG_DIRS } from './section-write.js';

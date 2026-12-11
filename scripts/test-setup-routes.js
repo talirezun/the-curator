@@ -51,6 +51,7 @@ const ok = (cond, label, detail) => {
   else { failed++; console.log(`  ✗ ${label}${detail !== undefined ? `\n      ${String(typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 600)}` : ''}`); }
 };
 const section = (t) => console.log(`\n${t}`);
+const eq_ = (label, a, b) => ok(a === b, label, { got: a, want: b });
 
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'curator-setup-routes-'));
 const USER_DATA = path.join(TMP, 'userdata');
@@ -63,7 +64,7 @@ process.env.CURATOR_TEST_DOMAINS_DIR = DOMAINS;
 const SECRET = 'sk-FAKE-route-planted-7a6b5c';
 const w = (f, text) => { mkdirSync(path.dirname(f), { recursive: true }); writeFileSync(f, text); };
 
-const { __setDomainsDirOverride, getProjectRepo } = await import('../src/brain/config.js');
+const { __setDomainsDirOverride, getProjectRepo, setProjectRepo, isAbsoluteRepoPath } = await import('../src/brain/config.js');
 __setDomainsDirOverride(DOMAINS);
 const store = await import('../src/brain/working-state.js');
 const express = (await import('express')).default;
@@ -156,6 +157,34 @@ try {
     ok((await call('PUT', `/api/setup/projects/${D}/ott/repo`, { path: 'relative/x' })).status === 400, 'a relative path → 400');
     ok((await call('PUT', `/api/setup/projects/${D}/ott/repo`, { path: path.join(TMP, 'missing') })).status === 409, 'a folder that is not there → 409');
     ok((await call('PUT', `/api/setup/projects/${D}/ott/repo`, { path: 42 })).status === 400, 'junk → 400');
+    // Audit F1: the knowledge folder (itself, a domain, a folder holding it), home and a
+    // harness's own settings folder are refused with words in both layouts; nothing recorded.
+    mkdirSync(path.join(HOME, '.claude', 'projects'), { recursive: true });
+    mkdirSync(path.join(HOME, '.config', 'opencode'), { recursive: true });
+    for (const [name, p, code] of [
+      ['the knowledge folder', DOMAINS, 'repo_knowledge_folder'],
+      ['a domain folder', path.join(DOMAINS, D), 'repo_knowledge_folder'],
+      ['a folder holding the knowledge folder', TMP, 'repo_knowledge_folder'],
+      ['home', HOME, 'repo_is_home'],
+      ['~/.claude', path.join(HOME, '.claude'), 'repo_harness_folder'],
+      ['inside ~/.claude', path.join(HOME, '.claude', 'projects'), 'repo_harness_folder'],
+      ['~/.config/opencode', path.join(HOME, '.config', 'opencode'), 'repo_harness_folder'],
+    ]) {
+      const f = await call('PUT', `/api/setup/projects/${D}/ott/repo`, { path: p });
+      ok(f.status === 409 && f.body.reason === code && f.body.words?.simple && f.body.words?.pro?.includes(code) && getProjectRepo(D, 'ott') === null, `F1: ${name} → 409 ${code}, said in Simple and Pro, not recorded`, f.body);
+    }
+    // Audit F8: a Windows path is recorded and read back (drive and UNC); a value that
+    // cannot be stored THROWS and never clears the record silently.
+    for (const wp of ['C:\\Users\\me\\code\\ott', 'D:/work/ott', '\\\\server\\share\\ott']) {
+      eq_(`F8: ${wp} is recorded and read back`, setProjectRepo(D, 'winp', wp), wp);
+    }
+    for (const bad of ['C:relative', '\\rooted-no-drive', 'relative/x', 'x\0y']) {
+      let threw = false;
+      try { setProjectRepo(D, 'winp', bad); } catch { threw = true; }
+      ok(threw && getProjectRepo(D, 'winp') === '\\\\server\\share\\ott' && !isAbsoluteRepoPath(bad), `F8: ${JSON.stringify(bad)} throws and leaves the record as it was`);
+    }
+    setProjectRepo(D, 'winp', null);
+    ok(getProjectRepo(D, 'winp') === null, 'F8: null clears');
     const r = await call('PUT', `/api/setup/projects/${D}/ott/repo`, { path: REPO });
     ok(r.status === 200 && getProjectRepo(D, 'ott') === path.resolve(REPO), 'an existing folder is stored for this machine', r.body);
     const cfg = JSON.parse(readFileSync(path.join(USER_DATA, '.curator-config.json'), 'utf8'));

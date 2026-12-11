@@ -1262,6 +1262,19 @@ export function setDefaultDomain(slug) {
 
 const PROJECT_KEY_RE = /^[a-z0-9][a-z0-9._-]{0,99}\/[a-z0-9][a-z0-9._-]{0,99}$/i;
 
+/**
+ * An absolute folder path of either OS (audit F8, the Windows app): POSIX
+ * `/…`, a Windows drive path `C:\…` / `C:/…`, or a UNC path `\\server\share…`.
+ * A drive-relative `C:x` or a rooted-without-drive `\x` is NOT absolute. No NUL,
+ * at most 1024 characters.
+ */
+export function isAbsoluteRepoPath(p) {
+  if (typeof p !== 'string' || !p || p.length > 1024 || p.includes('\0')) return false;
+  if (p.startsWith('/')) return true;
+  if (/^[A-Za-z]:[\\/]/.test(p)) return true;
+  return /^\\\\[^\\/]+[\\/][^\\/]+/.test(p);
+}
+
 /** Every stored repository path, `{ "domain/project": "/abs/path" }`. */
 export function getProjectRepos() {
   const cfg = readRaw();
@@ -1269,7 +1282,7 @@ export function getProjectRepos() {
     ? cfg.projectRepos : {};
   const out = {};
   for (const [k, v] of Object.entries(m)) {
-    if (PROJECT_KEY_RE.test(k) && typeof v === 'string' && v.startsWith('/')) out[k] = v;
+    if (PROJECT_KEY_RE.test(k) && isAbsoluteRepoPath(v)) out[k] = v;
   }
   return out;
 }
@@ -1279,14 +1292,21 @@ export function getProjectRepo(domain, project) {
   return getProjectRepos()[`${domain}/${project}`] || null;
 }
 
-/** Set (absolute path) or clear (null/'') one project's repository path. */
+/**
+ * Set (absolute path) or clear (null/'') one project's repository path.
+ * Anything else THROWS (audit F8: a value it could not store used to clear
+ * the record silently, and a caller then said "Recorded").
+ */
 export function setProjectRepo(domain, project, absPath) {
   const key = `${domain}/${project}`;
   if (!PROJECT_KEY_RE.test(key)) throw new Error(`"${key}" is not a project key`);
+  if (absPath !== null && absPath !== undefined && absPath !== '' && !isAbsoluteRepoPath(absPath)) {
+    throw new Error('A project\'s folder must be an absolute path.');
+  }
   const cfg = readRaw();
   const m = cfg.projectRepos && typeof cfg.projectRepos === 'object' && !Array.isArray(cfg.projectRepos)
     ? { ...cfg.projectRepos } : {};
-  if (typeof absPath === 'string' && absPath.startsWith('/')) m[key] = absPath;
+  if (isAbsoluteRepoPath(absPath)) m[key] = absPath;
   else delete m[key];
   if (Object.keys(m).length) cfg.projectRepos = m; else delete cfg.projectRepos;
   writeRaw(cfg);
