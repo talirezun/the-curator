@@ -271,6 +271,48 @@ try {
     const wire = readFileSync(path.join(ROOT, 'src/public/next/views/setup/wire.js'), 'utf8');
     ok(/overviewQuery\(\{ agentsOnly: S\.ui\.agentsOnly, viewed \}\)/.test(wire) && /curator:viewed-project/.test(wire), 'the wire reads the overview with the viewed project, and re-reads on a change (driven for real by e2e-setup)');
   }
+
+  // ─────────────────────────────────────────────────────────────────────
+  section('§7 — "project in use here" is computed for real (no projectUse seam), by the SAME rule as Home');
+  {
+    const DAY = 24 * 3600 * 1000;
+    const AT = (ms) => ({ lastAt: NOW - ms });
+    const sess = (o) => ({ sid: 's' + Math.random(), client: 'codex', app: null, pid: null, firstAt: NOW - 1, calls: 3, projects: ['idle'], lastProject: 'idle', saveAts: [], ...o });
+    must(await WS.createProject('work', 'idle'), 'create idle');
+    const real = (sessions) => { R.__setSetupDeps({ usage: { used: {}, started: {} }, sessions, now: NOW }); };   // projectUse NOT seamed
+    const folderOf = async (q) => itemOf(agentsOf((await overview(q)).body), 'folder');
+    const Q = '?project=work/idle';
+
+    real([]);
+    const none = await folderOf(Q);
+    ok(none && none.state === 'off' && /^Set up later/.test(none.words.simple), 'no session and no save from here: Set up later', JSON.stringify(none));
+
+    real([sess(AT(2 * DAY))]);
+    const inside = await folderOf(Q);
+    ok(inside && inside.state === 'needs-you', '★ a listed harness (codex) named the project 2 days ago: To do (real computation)', JSON.stringify(inside));
+
+    real([sess(AT(20 * DAY))]);
+    const outside = await folderOf(Q);
+    ok(outside && outside.state === 'off', '★ the same session 20 days ago (outside the 14-day window): Set up later', JSON.stringify(outside));
+
+    real([sess({ ...AT(2 * DAY), client: 'mystery-thing' })]);
+    const unattributed = await folderOf(Q);
+    ok(unattributed && unattributed.state === 'off', '★ an UNATTRIBUTED session naming the project (no listed harness): Set up later, as on Home', JSON.stringify(unattributed));
+    // Home's side: the very same facts through attachInUse (routes/setup.js).
+    const { attachInUse } = await import('../src/routes/setup.js');
+    const homeSays = async (sessions) => {
+      const result = { tools: [{ id: 'codex' }, { id: 'claude-code' }], toFix: [] };
+      await attachInUse({ project: 'idle', pairs: [], machineIds: [], result, facts: { sessions, open: [], connected: [] }, now: NOW });
+      return result.projectUse.inUse;
+    };
+    ok((await homeSays([sess({ ...AT(2 * DAY), client: 'mystery-thing' })])) === false && (await homeSays([sess(AT(2 * DAY))])) === true && (await homeSays([sess(AT(20 * DAY))])) === false, 'Home\'s attachInUse gives the same three answers on the same facts');
+
+    // A real save from this computer (work/bare was saved by claude-code just now).
+    real([]);
+    const saved = await folderOf('?project=work/bare');
+    ok(saved && saved.state === 'needs-you', '★ a real, recent save from this computer credited to a listed harness: To do (real computation)', JSON.stringify(saved));
+    seam({});
+  }
 } finally {
   server.close();
 }

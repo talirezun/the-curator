@@ -399,7 +399,7 @@ export function harnessesUsedHere(facts, project, nowMs) {
  * toFix[i].inUse = its tool's (an item with no tool — a project-wide need —
  * stays true: it is never demoted to Set up later). Never throws.
  */
-export async function attachInUse({ project, pairs, machineIds, result, facts = null }) {
+export async function attachInUse({ project, pairs, machineIds, result, facts = null, now: nowArg = null }) {
   const f = facts || await useFactsHere();
   const sessions = f.sessions;
   const norm = (h) => { try { const n = normaliseHarness(h); return n && n.id ? n.id : null; } catch { return null; } };
@@ -407,7 +407,7 @@ export async function attachInUse({ project, pairs, machineIds, result, facts = 
   // v4.13.0 (§6-2): each save from here credited to ONE row.
   const credited = attributeSaves(savesHere, { sessions, connected: f.connected || [] });
   const addedTools = getSetupTools();
-  const now = Date.now();
+  const now = Number.isFinite(nowArg) ? nowArg : Date.now();
   const byTool = new Map();
   for (const t of result.tools || []) {
     const u = inUseOf({ harnessId: t.id, project, now, sessions, savesHere: credited, savesHereAnyProject: savesHere, addedTools, openBridges: f.open });
