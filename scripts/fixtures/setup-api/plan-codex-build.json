@@ -104,7 +104,7 @@
       },
       "words": {
         "simple": "The project line in .curator-project — add",
-        "pro": "exhibit-site/.curator-project — add the project line"
+        "pro": "/tmp/curator-world/exhibit-site/.curator-project — add the project line"
       },
       "restart": false
     },
@@ -133,7 +133,7 @@
       },
       "words": {
         "simple": "AGENTS.md in exhibit-site — add The Curator's section",
-        "pro": "exhibit-site/AGENTS.md — add the section"
+        "pro": "/tmp/curator-world/exhibit-site/AGENTS.md — add the section"
       },
       "restart": false
     }

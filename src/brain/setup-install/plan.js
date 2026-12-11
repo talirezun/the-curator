@@ -46,14 +46,15 @@
  * Nothing here writes, spawns or prints to stdout.
  */
 import { adapterFor } from '../harness-adapters.js';
+import { getDomainsDir } from '../config.js';
 import { resolveWinClaude } from '../mcp-install.js';
-import { ABSENT, P, defaultIO, displayFor, isUnderHome } from './common.js';
+import { ABSENT, P, defaultIO, displayFor, isUnderHome, symlinkOnPath } from './common.js';
 import { planJsonMerge } from './json-merge.js';
 import { planTomlAppend } from './toml-append.js';
 import { planVendor, vendorFor } from './vendor-cli.js';
 import { planSkillCopy } from './skills-copy.js';
 import { planMarker, planSection, vetRepo } from './section-write.js';
-import { BACKUP_WORDS, REPO_WORDS, itemWords, osWord, reasonWords, restartFor as restartWords } from './words.js';
+import { BACKUP_WORDS, BACKUP_WORDS_CLAUDE_CODE_UPDATE, REPO_WORDS, itemWords, osWord, reasonWords, restartFor as restartWords } from './words.js';
 
 // The location table (S0). Loaded once; absent → every location refuses
 // `location_unverified` (fail closed), never a guess.
@@ -109,6 +110,7 @@ export function labelOf(harness) {
  *   domainNeeded            the project's name is in more than one domain
  *   parts                   optional subset of ['mcp','skills','instructions']
  *   repo                    the project's folder on this computer (absolute; the caller's recorded one)
+ *   domainsDir              the knowledge folder (default getDomainsDir()): never a project's folder (F1)
  *   platform, home, env     the target computer (injected)
  *   launch                  buildCuratorEntry() — {command, args, env?}
  *   launcherState           {required, present, message} (routes/mcp-install.js launchNow)
@@ -142,11 +144,14 @@ export function planSetup(input) {
     const label = labelOf(it.harness);
     const target = it.file ? { abs: it.file, display: it.display || disp(it.file), os: platform } : null;
     const base = { ...it, harnesses: it.harnesses || [it.harness], target, display: target ? target.display : null };
+    // Audit F5: a repository file is shown by its folder's whole path (~ under
+    // home) in Pro — two folders with the same last name never look alike.
+    const shown = target && (it.part === 'marker' || it.part === 'instructions') ? disp(it.file) : (target ? target.display : null);
     if (base.action === 'refuse') {
-      base.words = reasonWords(base.reason, { harness: label, file: target ? target.display : label, os });
+      base.words = reasonWords(base.reason, { harness: label, file: shown || label, os, keys: base.dropped || null });
     } else {
       base.words = itemWords(base.part, base.action, {
-        harness: label, file: target ? target.display : '', skills: base.skillName,
+        harness: label, file: shown || '', skills: base.skillName,
         repoName: base.repoName, fileName: base.fileName,
       });
     }
@@ -210,7 +215,11 @@ export function planSetup(input) {
       if (!domain || !project) {
         push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'refuse', reason: 'project_not_set', basis: null });
       } else {
-        const repo = vetRepo(input.repo, { io, platform });
+        // The knowledge folder, home and a harness's own folder are never a
+        // project's folder (audit F1). `domainsDir` defaults to this install's.
+        let domainsDir = input.domainsDir;
+        if (domainsDir === undefined) { try { domainsDir = getDomainsDir(); } catch { domainsDir = null; } }
+        const repo = vetRepo(input.repo, { io, platform, home, domainsDir });
         if (!repo.ok) {
           push({ id: 'instructions', harness: instrHarnesses[0], harnesses: instrHarnesses, part: 'instructions', method: 'section-write', action: 'refuse', reason: repo.reason, basis: null });
         } else {
@@ -283,6 +292,9 @@ export function planSetup(input) {
       if (read.ok && read.verified) {
         const file = vendorFile;
         if (!isUnderHome(home, file, platform)) vendorWhy = 'outside_home';
+        // Audit F4: the copy and the post-check read through no link (or
+        // junction) between home and the file — the skills writer's rule.
+        else if (symlinkOnPath(home, file, io, platform)) vendorWhy = 'symlink';
         else {
           const args = Array.isArray(launch.args) ? launch.args.map(String) : [];
           const add = locations.vendorAddArgv(h, { name: 'my-curator', command: launch.command, args, env: launch.env || null, platform });
@@ -290,7 +302,7 @@ export function planSetup(input) {
           const bin = input.clis && input.clis.byBin ? input.clis.byBin[v.bin] : null;
           const r = planVendor({ harness: h, file, launch, io, platform, bin, add, remove });
           if (r.applies) {
-            return { ...base, method: 'vendor-cli', action: r.action, reason: r.reason, basis: r.basis, file, display: read.display, diff: r.diff, _bin: r._bin, _argvs: r._argvs };
+            return { ...base, method: 'vendor-cli', action: r.action, reason: r.reason, basis: r.basis, file, display: read.display, diff: r.diff, ...(r.dropped ? { dropped: r.dropped } : {}), _bin: r._bin, _argvs: r._argvs };
           }
           vendorWhy = r.reason;
         }
@@ -312,6 +324,8 @@ export function planSetup(input) {
         if (run && run.checked === true && run.running === true) return { ...base, method: 'json-merge', action: 'refuse', reason: 'app_running', basis: null, file };
       }
       if (!isUnderHome(home, file, platform)) return { ...base, method: 'manual', action: 'refuse', reason: 'outside_home', basis: null, file };
+      // Audit F4: never written through a linked (or junction) folder on the way from home.
+      if (symlinkOnPath(home, file, io, platform)) return { ...base, method: 'manual', action: 'refuse', reason: 'symlink', basis: null, file };
       if (h === 'codex') {
         const r = planTomlAppend({ file, launch, io, platform, createAllowed });
         return { ...base, method: 'toml-append', action: r.action, reason: r.reason, basis: r.basis, file, display: loc.display, diff: r.diff, _append: r._append, _oldLength: r._oldLength, _next: r._next };
@@ -354,7 +368,8 @@ export function planSetup(input) {
       restart: restarts.length ? restarts : null,
       basis,
       otherWays: { command: cmd.join(' ') },
-      backupWords: writes ? BACKUP_WORDS : null,
+      // Audit F2: never promise Undo for a change Undo cannot put back.
+      backupWords: writes ? (items.some((it) => it.method === 'vendor-cli' && it.harness === 'claude-code' && it.action === 'update') ? BACKUP_WORDS_CLAUDE_CODE_UPDATE : BACKUP_WORDS) : null,
       repoWords: touchesRepo ? REPO_WORDS : null,
       writes,
       // Executor-only: what the plan was made against (never sent to a page).

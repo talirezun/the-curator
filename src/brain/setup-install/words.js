@@ -31,7 +31,7 @@ export const REASONS = Object.freeze({
   appdata_unknown: ['The Curator could not find your AppData folders, so it changes nothing.', 'No %APPDATA% / %LOCALAPPDATA% (appdata_unknown).'],
   app_running: ['Quit the Claude app fully (system tray → Quit), then connect again.', '‹f›: the Claude app is running (app_running).'],
   // reading a file exactly
-  symlink: ['This is a link to another file — The Curator does not write through links.', `‹f› ${reasonText('symlink')}`],
+  symlink: ['This file, or a folder on the way to it, is a link — The Curator does not write through links.', `‹f› ${reasonText('symlink')}`],
   not_regular: ['This is not a regular file, so The Curator leaves it alone.', `‹f› ${reasonText('not_regular')}`],
   unopenable: ['The file could not be opened, so nothing was changed.', `‹f› ${reasonText('unopenable')}`],
   too_large: ['The file is larger than The Curator will change.', `‹f› ${reasonText('too_large')}`],
@@ -57,8 +57,14 @@ export const REASONS = Object.freeze({
   cli_not_found: ['‹h›\'s own command was not found on this computer.', 'The ‹h› command was not found on PATH (cli_not_found).'],
   cli_script_shim: ['‹h›\'s command on this computer is a script The Curator will not run.', 'The ‹h› command is a script shim, not an executable (cli_script_shim).'],
   cli_env_unsupported: ['‹h›\'s command cannot set the setting this computer needs, so The Curator does not use it.', 'The ‹h› command has no env flag for this launch line (cli_env_unsupported).'],
-  cli_failed: ['‹h›\'s own command did not finish. Nothing else was changed.', '‹h› command exited with an error (cli_failed).'],
-  cli_timeout: ['‹h›\'s own command took too long and was stopped.', '‹h› command timed out (cli_timeout).'],
+  cli_failed: ['‹h›\'s own command did not finish. Its settings are as they were.', '‹h› command exited with an error; ‹f› reads as before (cli_failed).'],
+  cli_timeout: ['‹h›\'s own command took too long and was stopped. Its settings are as they were.', '‹h› command timed out; ‹f› reads as before (cli_timeout).'],
+  // Audit F2: what a failed vendor update LEFT, read back from the file.
+  cli_partial: ['‹h›\'s own command removed the old My Curator entry, then could not add the new one, so ‹h› is not connected to My Curator now. Undo puts its settings back as they were.', '‹f›: the remove ran, the add failed; the entry is gone (cli_partial). Undo restores the copy taken first.'],
+  cli_partial_manual: ['Claude Code\'s own command removed the old My Curator entry, then could not add the new one, so Claude Code is not connected to My Curator now. To add it again, run this in a terminal: ‹c›', '‹f›: the remove ran, the add failed; the entry is gone (cli_partial). ~/.claude.json is never restored by file: run ‹c›'],
+  cli_changed: ['‹h›\'s own command failed after changing its settings. A copy from before was kept; Undo puts it back.', '‹f› changed although the command failed (cli_changed). Undo restores the copy taken first.'],
+  cli_changed_manual: ['Claude Code\'s own command failed after changing its settings. The Curator does not put Claude Code\'s settings file back; check My Curator with: claude mcp list', '‹f› changed although the command failed (cli_changed). ~/.claude.json is never restored by file.'],
+  entry_has_own_keys: ['Your My Curator entry in ‹h›\'s settings has settings of your own (‹k›). ‹h›\'s own command would drop them, so The Curator leaves the entry as it is. The setup prompt does this part and keeps them.', '‹f›: the existing my-curator entry has keys a remove-then-add would drop: ‹k› (entry_has_own_keys).'],
   cli_unverified_result: ['‹h›\'s command ran, but its settings do not show the entry The Curator asked for. A copy of the file from before was kept.', '‹f›: entry after the vendor command is not the planned one (cli_unverified_result).'],
   // skills
   skills_changed: ['Your copy of this skill has changes The Curator did not make, so it is not replaced. Replace my copy keeps yours in Undo.', '‹f› has files that match no shipped version (skills_changed).'],
@@ -73,6 +79,9 @@ export const REASONS = Object.freeze({
   project_not_set: ['Choose the project first.', 'No project given (project_not_set).'],
   repo_not_set: ['Choose the project\'s folder on this computer first.', 'No project folder set (repo_not_set).'],
   repo_missing: ['The project\'s folder is not on this computer.', 'The project folder is missing (repo_missing).'],
+  repo_knowledge_folder: ['This folder is your knowledge folder, or inside it, or holds it. The Curator does not put agent instructions there. Choose the project\'s own folder (where its code or files live).', 'The project folder is, holds or sits inside the knowledge folder (repo_knowledge_folder). Choose the project\'s own folder.'],
+  repo_is_home: ['This is your user folder, or a folder that holds it. Choose the project\'s own folder instead.', 'The project folder is home or holds home (repo_is_home). Choose the project\'s own folder.'],
+  repo_harness_folder: ['This folder holds an agent harness\'s own settings (like .claude or .codex). Choose the project\'s own folder instead.', 'The project folder is, or is inside, an agent harness\'s settings folder under home (repo_harness_folder). Choose the project\'s own folder.'],
   unreadable_text: ['This file is not plain text The Curator can change.', '‹f› is not UTF-8 text (unreadable_text).'],
   no_instruction_file: ['‹h› reads no instruction file The Curator writes.', '‹h›: no instruction file (no_instruction_file).'],
   // harness has no writer here
@@ -85,13 +94,17 @@ export const REASONS = Object.freeze({
   run_not_found: ['That change is not in this computer\'s list.', 'No such run (run_not_found).'],
   backup_missing: ['The copy kept for Undo is gone.', '‹f›: backup missing (backup_missing).'],
   backup_mismatch: ['The copy kept for Undo has changed, so it is not used.', '‹f›: backup changed (backup_mismatch).'],
+  run_interrupted: ['The Curator was closed while it was changing ‹f›, so it cannot tell whether that change finished. Undo puts nothing back; check ‹f› yourself.', '‹f›: the run was interrupted during this item (run_interrupted); the copy taken first is in the run\'s backup folder.'],
+  nothing_to_undo: ['This change was stopped before it changed anything, so there is nothing to put back.', 'Interrupted run with no completed change (nothing_to_undo).'],
+  record_failed: ['The Curator could not keep a record of this change for Undo, so it changed nothing.', 'The run log could not be written (record_failed); nothing was written.'],
   undo_manual: ['This change was made by ‹h›\'s own command and cannot be put back here. Remove the entry in ‹h›.', '‹f›: vendor update, no safe undo (undo_manual).'],
 });
 
 /** A code's two sentences with the placeholders filled. Unknown codes say so plainly. */
-export function reasonWords(code, { harness = 'the agent harness', file = 'the file', os = 'this computer' } = {}) {
+export function reasonWords(code, { harness = 'the agent harness', file = 'the file', os = 'this computer', keys = null, cmd = null } = {}) {
   const pair = REASONS[code] || [`Not done (${code}).`, `Not done (${code}).`];
-  const fill = (s) => s.split('‹h›').join(harness).split('‹f›').join(file).split('‹os›').join(os);
+  const k = Array.isArray(keys) && keys.length ? keys.map((x) => (x === '*' ? 'an entry The Curator cannot read' : x)).join(', ') : 'its own keys';
+  const fill = (s) => s.split('‹h›').join(harness).split('‹f›').join(file).split('‹os›').join(os).split('‹k›').join(k).split('‹c›').join(cmd || 'the setup prompt');
   return { simple: fill(pair[0]), pro: fill(pair[1]) };
 }
 
@@ -118,6 +131,12 @@ export function restartFor(harness, label) {
 
 /** The never-Pro-only lines under a preview (contract §2 step 2). */
 export const BACKUP_WORDS = 'A copy of each file is kept first. Undo puts them back, for 30 days.';
+/**
+ * Audit F2: Claude Code's settings (~/.claude.json) change only through its own
+ * command and are never put back by file, so an UPDATE there is not undone by
+ * Undo. The preview says so instead of promising it.
+ */
+export const BACKUP_WORDS_CLAUDE_CODE_UPDATE = 'A copy of each file is kept first. Undo puts them back, for 30 days, except Claude Code\'s settings: Claude Code\'s own command changes those, and Undo cannot change them back.';
 export const REPO_WORDS = 'The Curator changes the file; it does not commit it.';
 
 /** One change, as a row (contract §2 step 2). */
@@ -137,4 +156,25 @@ export function itemWords(part, action, { harness, file, skills, repoName, fileN
   }
   const s = action === 'none' ? `${fileName} in ${repoName} — The Curator's section is current` : `${fileName} in ${repoName} — ${action === 'update' ? 'replace' : 'add'} The Curator's section`;
   return { simple: s, pro: `${file} — ${action === 'none' ? 'section current' : action === 'update' ? 'replace the section (a known earlier version)' : 'add the section'}` };
+}
+
+/**
+ * Audit F7: an undo that STOPPED part way, said in both layouts — what was put
+ * back, what was not and why, and what to do. The app's result and the CLI
+ * say this one sentence.
+ */
+export function partialUndoWords(results, planned = []) {
+  const back = (results || []).filter((r) => r && r.outcome !== 'refused');
+  const stop = (results || []).find((r) => r && r.outcome === 'refused') || null;
+  const notRun = (planned || []).slice((results || []).length).map((u) => u.display || u.id);
+  const name = (r) => r.display || r.id;
+  const why = stop && stop.words ? stop.words.simple : '';
+  const simple = [
+    'Undo stopped part way.',
+    back.length ? `Put back: ${back.map(name).join(', ')}.` : 'Nothing was put back.',
+    stop ? `Not put back: ${[name(stop), ...notRun].join(', ')}. ${why}` : '',
+    back.length ? 'Undo this change again to put back the rest; what is already back stays as it is.' : '',
+  ].filter(Boolean).join(' ');
+  const pro = `Undo incomplete: ${back.length} put back (${back.map((r) => `${name(r)} ${r.outcome}`).join(', ') || 'none'}); stopped at ${stop ? `${name(stop)} (${stop.reason})` : '?'}; not run: ${notRun.join(', ') || 'none'}.`;
+  return { simple, pro };
 }

@@ -56,7 +56,7 @@ async function composerAtWidths(C, label) {
 export async function runComposerFit(C, label) {
   const { page, press, delay, step } = C;
   const simple = await composerAtWidths(C, label + ' · Simple');
-  await press('[data-pro-toggle]'); await delay(900);
+  await press('#rail [data-pro-switch]'); await delay(900);
   const pro = await composerAtWidths(C, label + ' · Pro');
   // the owner's case: a LONG priced label ("Ask about 125 pages · ≈ $0.0123–$0.0456") leaves the strip
   // ~145 px beside it at the 500 px column — the layout must hold for any width of that button
@@ -64,7 +64,7 @@ export async function runComposerFit(C, label) {
   await delay(300);
   const wide = Object.assign({ want: 500, label: label + ' · Pro · a 300 px priced button' }, await composerFaults(page));
   await page.evaluate(() => { const b = document.querySelector('[data-e2e-wide]'); if (b) { b.style.minWidth = ''; b.removeAttribute('data-e2e-wide'); } });
-  await press('[data-pro-toggle]'); await delay(900);
+  await press('#rail [data-pro-switch]'); await delay(900);
   const all = simple.concat(pro, [wide]);
   step('★ B10 (' + label + '): at 420, 500 and 640 px, Simple and Pro, every composer picker (Pro\'s Short · Balanced · Long included) is inside its strip, clear of the priced button, and a real point on it hits it',
     all.length === 7 && wide.segs >= 3 && all.every((o) => !o.missing && o.parts >= 1 && o.bad.length === 0) && pro.some((o) => o.segs >= 3), JSON.stringify(all));

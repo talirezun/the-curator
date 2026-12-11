@@ -223,6 +223,40 @@ function canon(v) {
 }
 
 /**
+ * The keys of an EXISTING entry that a vendor update (remove, then add) would
+ * DROP (audit F2): every top-level key the vendor's add does not write, with
+ * a value, and every env variable the planned launch line does not set.
+ * Names only, never values. An entry that cannot be read as an object answers
+ * `['*']` (its contents cannot be checked, so nothing may be dropped blind).
+ */
+const VENDOR_WRITES = Object.freeze({
+  json: Object.freeze({ keys: ['type', 'command', 'args', 'env'], env: 'env' }),
+  toml: Object.freeze({ keys: ['command', 'args', 'env'], env: 'env' }),
+  opencode: Object.freeze({ keys: ['type', 'command', 'enabled', 'environment'], env: 'environment' }),
+});
+const isEmptyValue = (v) => v === undefined || v === null || v === ''
+  || (Array.isArray(v) && v.length === 0) || (typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length === 0);
+export function vendorDroppedKeys(harness, entry, launch) {
+  const v = vendorFor(harness);
+  if (!v) return [];
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return ['*'];
+  const w = VENDOR_WRITES[v.file.format] || VENDOR_WRITES.json;
+  const planEnv = launch && launch.env && typeof launch.env === 'object' ? launch.env : {};
+  const out = [];
+  for (const [k, val] of Object.entries(entry)) {
+    if (k === w.env) {
+      if (val && typeof val === 'object' && !Array.isArray(val)) {
+        for (const e of Object.keys(val)) if (!Object.hasOwn(planEnv, e)) out.push(`${w.env}.${e}`);
+      } else if (!isEmptyValue(val)) out.push(k);
+      continue;
+    }
+    if (w.keys.includes(k)) continue;
+    if (!isEmptyValue(val)) out.push(k);
+  }
+  return out;
+}
+
+/**
  * Plan one vendor command. `add` / `remove` are the location table's answers
  * (`{ok, bin, argv}` or `{ok: false, refusal}`); `bin` is the absolute path
  * found on PATH for `add.bin`. Returns `{applies: false, reason}` when this
@@ -246,6 +280,11 @@ export function planVendor({ harness, file, launch, io, platform, bin, add, remo
     // An entry that is not ours-as-planned: remove, then add. A vendor whose
     // remove is not verified cannot update — the prompt does it.
     if (!remove || !remove.ok) return { applies: true, action: 'refuse', reason: 'no_writer', basis };
+    // Audit F2: the remove would take the person's own keys with it (an env
+    // variable, a setting of theirs). Refused before the press, naming them;
+    // the prompt does this part and keeps them.
+    const dropped = vendorDroppedKeys(harness, cur.entry, launch);
+    if (dropped.length) return { applies: true, action: 'refuse', reason: 'entry_has_own_keys', basis, dropped };
     argvs = [[...remove.argv], [...add.argv]];
     action = 'update';
   }
@@ -277,11 +316,30 @@ export async function execVendor(item, ctx) {
   }
   const env = withPathDirs(ctx.vendorEnv || vendorEnv(ctx.home, platform), [appNodeDir(), path.dirname(vet.bin)], platform);
   const argvs = [];
-  for (const argv of item._argvs) {
+  for (let k = 0; k < item._argvs.length; k++) {
+    const argv = item._argvs[k];
     argvs.push(argv);
     const r = await runVendor(vet.bin, argv, { env, timeoutMs: ctx.vendorTimeoutMs || VENDOR_TIMEOUT_MS, exec: ctx.exec });
-    if (r.timedOut) return { outcome: 'refused', reason: 'cli_timeout', backup, argvs, shaBefore: cur.sha };
-    if (r.code !== 0) return { outcome: 'refused', reason: 'cli_failed', detail: r.stderrFirst || r.error || '', backup, argvs, shaBefore: cur.sha };
+    if (!r.timedOut && r.code === 0) continue;
+    // Audit F2: a failed command is said as what it LEFT, read from the file.
+    const base = { outcome: 'refused', detail: r.timedOut ? null : (r.stderrFirst || r.error || ''), backup, argvs, shaBefore: cur.sha };
+    const after = readVendorEntry(item.harness, item.file, { io, platform });
+    if (after.state !== 'cant-read' && after.sha === cur.sha) {
+      // Nothing changed: "its settings are as they were" is true.
+      return { ...base, reason: r.timedOut ? 'cli_timeout' : 'cli_failed', shaAfter: after.sha };
+    }
+    // The file changed. An earlier step (the remove) took the old entry and a
+    // later one (the add) failed: `cli_partial` — My Curator is NOT connected
+    // now. Anything else: `cli_changed`. Both are recorded with what is on
+    // disk now, so Undo can put the copy back (never Claude Code's ~/.claude.json).
+    const removed = k > 0 && cur.entry !== undefined && after.state !== 'cant-read' && after.entry === undefined;
+    return {
+      ...base,
+      reason: removed ? 'cli_partial' : 'cli_changed',
+      shaAfter: after.state === 'cant-read' ? null : after.sha,
+      entryAfter: after.state === 'cant-read' ? null : entryFingerprint(after.entry),
+      changedOnDisk: true,
+    };
   }
   const after = readVendorEntry(item.harness, item.file, { io, platform });
   if (after.state !== 'ok' || !vendorEntryMatches(item.harness, after.entry, launch)) {
@@ -292,6 +350,14 @@ export async function execVendor(item, ctx) {
     backup, argvs, shaBefore: cur.sha, shaAfter: after.sha,
     entryAfter: entryFingerprint(after.entry),
   };
+}
+
+/** A vendor command as a person types it in a terminal (`claude mcp add …`), quoted for this OS. */
+export function commandLine(bin, argv, platform = process.platform) {
+  const q = platform === 'win32'
+    ? (a) => (/^[A-Za-z0-9_@%+=:,./\\-]+$/.test(a) ? a : `"${a.replace(/"/g, '\\"')}"`)
+    : (a) => (/^[A-Za-z0-9_@%+=:,./-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`);
+  return [bin, ...(argv || [])].map(String).map(q).join(' ');
 }
 
 /** The harness's adapter row says this vendor command exists (data agreement, for the tests). */

@@ -344,8 +344,8 @@ try {
   if (tryIt) {
     await page.send('Browser.grantPermissions', { permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'], origin: O }).catch(() => null);
     await pressAt('#su-copy-try');
-    await delay(300);
-    step('Try it: Copy says it copied', await page.evaluate(() => /Copied\. Paste it into Codex\./.test(document.getElementById('setup-dock').textContent)));
+    await until('Copy to answer', () => /Copied\.|Could not copy/.test(document.getElementById('setup-dock').textContent), null, 8000).catch(() => null);
+    step('Try it: Copy says it copied', await page.evaluate(() => /Copied\. Paste it into Codex\./.test(document.getElementById('setup-dock').textContent)), await page.evaluate(() => (document.getElementById('setup-dock').textContent.match(/(Copied|Could not copy)[^.]*\./) || ['none'])[0]));
   } else {
     step('Try it appears once rows 1–2 are green (skills found)', false, 'no Try it — skills may not be found in the fake HOME');
   }

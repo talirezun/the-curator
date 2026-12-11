@@ -17,6 +17,10 @@
  *   §4 Codex and Antigravity vendor argv shapes; OpenCode with a launch env → not used
  *   §5 execFile with shell:false and an argv ARRAY, never a string; a minimal env (no API key)
  *   §6 Undo of a vendor add runs the vendor's remove; refused after the entry changed
+ *   §6c F2: an update that would drop the person's keys is refused before the press (names,
+ *      never values); remove-then-failed-add says cli_partial, Undo restores the copy (never
+ *      ~/.claude.json: the words give the exact re-add command); a failure that changed
+ *      nothing says so; one that changed the file is cli_changed and undoable
  *   §7 M6: the post-check (a vendor that writes a different entry is never "connected")
  *   and the real home is untouched.
  */
@@ -49,6 +53,7 @@ fs.writeFileSync(self + '.argv', JSON.stringify(argv));
 fs.writeFileSync(self + '.env', JSON.stringify(Object.keys(process.env).sort()));
 const mode = fs.existsSync(self + '.mode') ? fs.readFileSync(self + '.mode', 'utf8').trim() : 'ok';
 if (mode === 'fail') { process.stderr.write('boom: the vendor failed\\nsecond line\\n'); process.exit(3); }
+if (mode === 'failadd' && argv[1] === 'add') { process.stderr.write('add failed\\n'); process.exit(2); }
 if (mode === 'hang') { setTimeout(() => {}, 60000); return; }
 const kind = path.basename(self);
 const home = process.env.HOME;
@@ -68,6 +73,7 @@ if (kind === 'claude' || kind === 'agy') {
     doc.mcpServers[name] = { type: 'stdio', command: mode === 'wrong' ? '/somewhere/else' : cmd, args, env };
   }
   fs.writeFileSync(file, JSON.stringify(doc, null, 2));
+  if (mode === 'scribble') { process.stderr.write('wrote, then failed\\n'); process.exit(4); }
 } else if (kind === 'codex') {
   const file = path.join(home, '.codex', 'config.toml');
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -295,6 +301,102 @@ section('§6b Undo where the vendor\'s remove is unverified (Codex): the verifie
   const ud = planUndo(d.res.runId, { ...uctx, locations: unverified });
   eq('Claude Code: never restored by file', [ud.ok, ud.refusals[0] && ud.refusals[0].reason], [false, 'undo_manual']);
   ok('~/.claude.json untouched by the plan', JSON.parse(readFileSync(CLAUDE_JSON, 'utf8')).mcpServers['my-curator'] !== undefined);
+}
+
+section('§6c F2: a vendor UPDATE never drops the person\'s keys, and a failure says what it left');
+{
+  const uctx = { home: HOME, platform: 'darwin', clis, locations: LOC };
+  // (a) the existing entry holds keys the update would drop → refused BEFORE the press, named.
+  fake('claude');
+  const own = { mcpServers: { 'my-curator': { type: 'stdio', command: '/old/launcher', args: [], env: { DOMAINS_PATH: '/my/custom', MY_KEY: 'keep-me-secret' }, timeout: 30 }, other: { command: 'x' } } };
+  writeFileSync(CLAUDE_JSON, JSON.stringify(own));
+  const before = readFileSync(CLAUDE_JSON);
+  rmSync(`${CLAUDE}.argv`, { force: true });
+  const a = await apply(input('claude-code'));
+  const it = a.preview.items[0];
+  eq('own keys → refused entry_has_own_keys', [it.action, it.reason], ['refuse', 'entry_has_own_keys']);
+  eq('…the dropped key NAMES', it.dropped, ['env.DOMAINS_PATH', 'env.MY_KEY', 'timeout']);
+  ok('…named in Simple, never a value', /env\.DOMAINS_PATH, env\.MY_KEY, timeout/.test(it.words.simple) && !/keep-me-secret/.test(JSON.stringify(it.words)) && /setup prompt/.test(it.words.simple));
+  ok('…named in Pro', /entry_has_own_keys/.test(it.words.pro) && /MY_KEY/.test(it.words.pro));
+  ok('…the vendor never ran, the file is byte-identical', !existsSync(`${CLAUDE}.argv`) && readFileSync(CLAUDE_JSON).equals(before) && a.res.runId === null);
+  eq('vendorDroppedKeys: an empty env, type, command, args → nothing dropped', VC.vendorDroppedKeys('claude-code', { type: 'stdio', command: '/o', args: [], env: {} }, LAUNCH), []);
+  eq('vendorDroppedKeys: a planned env variable is not dropped', VC.vendorDroppedKeys('claude-code', { command: '/o', env: { ELECTRON_RUN_AS_NODE: '1' } }, { ...LAUNCH, env: { ELECTRON_RUN_AS_NODE: '1' } }), []);
+  eq('vendorDroppedKeys: OpenCode environment + another key', VC.vendorDroppedKeys('opencode', { type: 'local', command: ['/o'], enabled: true, environment: { K: 'v' }, timeout: 5 }, LAUNCH), ['environment.K', 'timeout']);
+  eq('vendorDroppedKeys: an unreadable entry → refused blind', VC.vendorDroppedKeys('codex', null, LAUNCH), ['*']);
+
+  // (b) remove ran, add failed — Antigravity: cli_partial, true words, undone by the verified copy.
+  const AG_JSON = path.join(HOME, '.gemini', 'config', 'mcp_config.json');
+  mkdirSync(path.dirname(AG_JSON), { recursive: true });
+  const agOld = JSON.stringify({ mcpServers: { 'my-curator': { command: '/old/launcher', args: [] }, other: { command: 'o' } } }, null, 2);
+  writeFileSync(AG_JSON, agOld);
+  fake('agy', 'failadd');
+  const b = await apply(input('antigravity'));
+  const rb = b.res.results[0];
+  eq('remove then a failed add → cli_partial', [b.preview.items[0].action, rb.outcome, rb.reason], ['update', 'refused', 'cli_partial']);
+  ok('…the entry is really gone', JSON.parse(readFileSync(AG_JSON, 'utf8')).mcpServers['my-curator'] === undefined);
+  ok('…the words say so (not "nothing else was changed")', /removed the old My Curator entry/.test(rb.words.simple) && /not connected/.test(rb.words.simple) && !/Nothing else/.test(rb.words.simple));
+  ok('…a run row exists', !!b.res.runId);
+  const ub = planUndo(b.res.runId, uctx);
+  eq('…Undo offers to put the copy back', [ub.ok, ub.items[0] && ub.items[0].action], [true, 'restore']);
+  const xb = await executeUndo(b.res.runId, uctx, { expectBasis: ub.basis });
+  eq('…undone: the earlier bytes are back', [xb.ok, readFileSync(AG_JSON, 'utf8')], [true, agOld]);
+
+  // (c) the same for Claude Code: never by file; the words give the one command to re-add.
+  writeFileSync(CLAUDE_JSON, JSON.stringify({ mcpServers: { 'my-curator': { type: 'stdio', command: '/old/launcher', args: [], env: {} } } }));
+  fake('claude', 'failadd');
+  const c = await apply(input('claude-code'));
+  const rc = c.res.results[0];
+  eq('Claude Code: cli_partial', [rc.outcome, rc.reason], ['refused', 'cli_partial']);
+  const want = VC.commandLine('claude', ['mcp', 'add', '--transport', 'stdio', '--scope', 'user', 'my-curator', '--', LAUNCH.command, ...LAUNCH.args], 'darwin');
+  ok('…Simple gives the exact re-add command, quoted', rc.words.simple.endsWith(want) && /'\/Applications\/The Curator\.app/.test(want), rc.words.simple);
+  const uc = planUndo(c.res.runId, uctx);
+  eq('…Undo: undo_manual (never ~/.claude.json by file)', [uc.ok, uc.refusals[0] && uc.refusals[0].reason], [false, 'undo_manual']);
+
+  // (d) a single add that failed and changed nothing: the words are true.
+  rmSync(CLAUDE_JSON, { force: true });
+  writeFileSync(CLAUDE_JSON, '{"mcpServers":{}}');
+  fake('claude', 'fail');
+  const d = await apply(input('claude-code'));
+  eq('nothing changed → cli_failed, "as they were", the file byte-identical', [d.res.results[0].reason, /as they were/.test(d.res.results[0].words.simple), readFileSync(CLAUDE_JSON, 'utf8')], ['cli_failed', true, '{"mcpServers":{}}']);
+
+  // (e) the command failed AFTER writing → cli_changed, the copy goes back (Antigravity).
+  const agBefore = JSON.stringify({ mcpServers: { other: { command: 'o' } } });
+  writeFileSync(AG_JSON, agBefore);
+  fake('agy', 'scribble');
+  const e = await apply(input('antigravity'));
+  eq('wrote, then failed → cli_changed', [e.res.results[0].reason, !!e.res.runId], ['cli_changed', true]);
+  const ue = planUndo(e.res.runId, uctx);
+  const xe = await executeUndo(e.res.runId, uctx, { expectBasis: ue.basis });
+  eq('…undone byte for byte', [ue.ok, xe.ok, readFileSync(AG_JSON, 'utf8')], [true, true, agBefore]);
+  fake('agy');
+  fake('claude');
+}
+
+section('§6d F4: a vendor command whose file sits behind a linked folder is not used');
+{
+  const { renameSync, symlinkSync } = await import('node:fs');
+  const gem = path.join(HOME, '.gemini');
+  const outside = path.join(W.TMP, 'outside-gemini');
+  renameSync(gem, outside);
+  symlinkSync(outside, gem);
+  rmSync(`${AGY}.argv`, { force: true });
+  const p = planSetup(input('antigravity'));
+  eq('agy behind a linked ~/.gemini → refused symlink (no file writer either)', [p.items[0].action, p.items[0].reason], ['refuse', 'symlink']);
+  const before = readFileSync(path.join(outside, 'config', 'mcp_config.json'));
+  const r = await applySetup(input('antigravity'), {}, { expectBasis: p.basis });
+  ok('…the vendor never ran and the file behind the link is byte-identical', !existsSync(`${AGY}.argv`) && readFileSync(path.join(outside, 'config', 'mcp_config.json')).equals(before) && r.results[0].outcome === 'refused');
+  rmSync(gem);
+  renameSync(outside, gem);
+  // OpenCode has no file writer behind its command: the vendor branch's own check answers.
+  const cfgOut = path.join(W.TMP, 'outside-config');
+  mkdirSync(path.join(cfgOut, 'opencode'), { recursive: true });
+  const hadConfig = existsSync(path.join(HOME, '.config'));
+  if (hadConfig) renameSync(path.join(HOME, '.config'), path.join(W.TMP, 'config-aside'));
+  symlinkSync(cfgOut, path.join(HOME, '.config'));
+  const o = planSetup(input('opencode'));
+  eq('opencode behind a linked ~/.config → refused symlink (the vendor branch)', [o.items[0].action, o.items[0].reason], ['refuse', 'symlink']);
+  rmSync(path.join(HOME, '.config'));
+  if (hadConfig) renameSync(path.join(W.TMP, 'config-aside'), path.join(HOME, '.config'));
 }
 
 section('§7 M6: the vendor post-check');

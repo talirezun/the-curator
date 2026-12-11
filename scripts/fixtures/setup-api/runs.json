@@ -5,11 +5,13 @@
       "runId": "<runId>",
       "at": "<iso>",
       "kind": "apply",
+      "state": "done",
       "undoes": null,
       "harnesses": [
         "cursor"
       ],
       "undone": false,
+      "partlyUndone": false,
       "items": [
         {
           "id": "mcp:cursor",
@@ -43,11 +45,13 @@
       "runId": "<runId>",
       "at": "<iso>",
       "kind": "apply",
+      "state": "done",
       "undoes": null,
       "harnesses": [
         "codex"
       ],
       "undone": false,
+      "partlyUndone": false,
       "items": [
         {
           "id": "mcp:codex",

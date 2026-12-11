@@ -17,6 +17,8 @@
  *   §6 --runs, --undo (preview, apply, again, bad id), --json
  *   §7 the cross-process lock: a held lock → exit 1 busy, nothing written
  *   §8 --repo: typed folder, the marker rule, recorded only on a clean apply
+ *   §9 F1: --repo refuses the knowledge folder, a domain, home and a harness's settings folder
+ *   §10 F8: "Recorded" is said only when the record reads back; else exit 1 record_failed
  *   and the real home is untouched.
  */
 import { createHash } from 'node:crypto';
@@ -199,6 +201,38 @@ section('§8 — --repo');
   // the recorded folder now serves with no --repo
   const next = run(['setup', '--harness', 'codex', '--project', `${D}/${PJ}`, '--only', 'instructions']);
   ok('with the folder recorded, no --repo is needed: nothing to change', next.code === 0 && /Nothing to change|already set up/i.test(next.out));
+}
+
+section('§9 — F1: --repo is never the knowledge folder, home or a harness\'s settings folder');
+{
+  mkdirSync(path.join(HOME, '.claude'), { recursive: true });
+  const before = tree(DOM);
+  for (const [name, dir, code] of [
+    ['a domain folder', path.join(DOM, D), 'repo_knowledge_folder'],
+    ['the knowledge folder', DOM, 'repo_knowledge_folder'],
+    ['home', HOME, 'repo_is_home'],
+    ['~/.claude', path.join(HOME, '.claude'), 'repo_harness_folder'],
+  ]) {
+    for (const extra of [['--only', 'instructions'], ['--only', 'mcp']]) {
+      const r = run(['setup', '--harness', 'codex', '--project', `${D}/other-${code.length}`, '--repo', dir, ...extra, '--yes']);
+      ok(`${name} ${extra.join(' ')} → exit 1 ${code}, said, nothing written or recorded`, r.code === 1 && new RegExp(code).test(r.err) && /Nothing was changed/.test(r.out) && !/Recorded/.test(r.out) && !configText().includes(dir + '"'), `${r.code} ${r.out} ${r.err}`);
+    }
+  }
+  eq('the knowledge folder is byte-identical', tree(DOM), before);
+  ok('no marker in the domain folder or home', !existsSync(path.join(DOM, D, '.curator-project')) && !existsSync(path.join(HOME, '.curator-project')) && !existsSync(path.join(HOME, 'CLAUDE.md')));
+}
+
+section('§10 — F8: "Recorded" only when the record reads back');
+{
+  const REPO2 = path.join(TMP, 'second-site');
+  mkdirSync(REPO2, { recursive: true });
+  const cfg = path.join(UD, '.curator-config.json');
+  const { chmodSync } = await import('node:fs');
+  chmodSync(cfg, 0o000);
+  let r;
+  try { r = run(['setup', '--harness', 'codex', '--project', `${D}/second-site`, '--repo', REPO2, '--only', 'instructions', '--yes']); } finally { chmodSync(cfg, 0o600); }
+  ok('a record that cannot be written → exit 1 record_failed, never "Recorded", says so', r.code === 1 && /record_failed/.test(r.err) && !/^Recorded/m.test(r.out) && /could not be recorded/.test(r.out), `${r.code} ${r.out} ${r.err}`);
+  ok('…and the folder is not in the record', !configText().includes(REPO2));
 }
 
 section('the real home');

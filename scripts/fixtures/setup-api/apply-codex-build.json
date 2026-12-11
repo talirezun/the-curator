@@ -75,7 +75,7 @@
       "backedUp": false,
       "words": {
         "simple": "The project line in .curator-project — add",
-        "pro": "exhibit-site/.curator-project — add the project line"
+        "pro": "/tmp/curator-world/exhibit-site/.curator-project — add the project line"
       }
     },
     {
@@ -94,7 +94,7 @@
       "backedUp": false,
       "words": {
         "simple": "AGENTS.md in exhibit-site — add The Curator's section",
-        "pro": "exhibit-site/AGENTS.md — add the section"
+        "pro": "/tmp/curator-world/exhibit-site/AGENTS.md — add the section"
       }
     }
   ],
@@ -106,5 +106,6 @@
   "undoWords": {
     "simple": "Undo puts these back, for 30 days.",
     "pro": "Run <runId>: Undo restores the copies, for 30 days, on this computer."
-  }
+  },
+  "noUndoWords": null
 }

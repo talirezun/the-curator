@@ -19,6 +19,8 @@ import { getSetupBackupsDir, getSetupRunsPath } from '../paths.js';
 import { RUN_ID_RE, UNDO_DAYS } from './common.js';
 
 export const RUNS_CAP = 200;
+/** An undo item's outcomes that changed a file back. */
+export const PUT_BACK = new Set(['restored', 'removed', 'written', 'created']);
 const DAY = 24 * 60 * 60 * 1000;
 
 export function runDirFor(runId, backupsDir = getSetupBackupsDir()) {
@@ -46,6 +48,37 @@ export function appendRun(row, file = getSetupRunsPath()) {
   writeFileAtomicSync(file, `${lines.join('\n')}\n`, { mode: 0o600 });
 }
 
+/**
+ * Write one run row in place (audit F6): the line with the same `runId` and
+ * `kind` is REPLACED, else the row is appended. A run is written before its
+ * first change (`state: 'in-progress'`), after every item, and once more at
+ * the end (`state: 'done'`), so a quit mid-run leaves a row Undo can read.
+ */
+export function writeRun(row, file = getSetupRunsPath()) {
+  const { raw } = readRuns(file);
+  let replaced = false;
+  const lines = raw.map((l) => {
+    if (replaced) return l;
+    try {
+      const j = JSON.parse(l);
+      if (j && j.runId === row.runId && j.kind === row.kind) { replaced = true; return JSON.stringify(row); }
+    } catch { /* kept raw */ }
+    return l;
+  });
+  if (!replaced) lines.push(JSON.stringify(row));
+  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  writeFileAtomicSync(file, `${lines.slice(-RUNS_CAP).join('\n')}\n`, { mode: 0o600 });
+}
+
+/** Drop one run row (a run that, in the end, changed nothing). */
+export function removeRun(runId, kind, file = getSetupRunsPath()) {
+  const { raw } = readRuns(file);
+  const lines = raw.filter((l) => { try { const j = JSON.parse(l); return !(j && j.runId === runId && j.kind === kind); } catch { return true; } });
+  if (lines.length === raw.length) return;
+  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  writeFileAtomicSync(file, lines.length ? `${lines.join('\n')}\n` : '', { mode: 0o600 });
+}
+
 export function findRun(runId, file = getSetupRunsPath()) {
   const { rows } = readRuns(file);
   return rows.find((r) => r.runId === runId && r.kind === 'apply') || null;
@@ -61,6 +94,7 @@ export function undoneBy(runId, file = getSetupRunsPath()) {
 export function listRuns({ now = Date.now(), file = getSetupRunsPath() } = {}) {
   const { rows } = readRuns(file);
   const undone = new Set(rows.filter((r) => r.kind === 'undo' && r.complete === true).map((r) => r.undoes));
+  const partly = new Set(rows.filter((r) => r.kind === 'undo' && r.complete !== true && (r.items || []).some((it) => PUT_BACK.has(it.outcome))).map((r) => r.undoes));
   return rows
     .filter((r) => now - Date.parse(r.at) <= UNDO_DAYS * DAY)
     .reverse()
@@ -68,9 +102,14 @@ export function listRuns({ now = Date.now(), file = getSetupRunsPath() } = {}) {
       runId: r.runId,
       at: r.at,
       kind: r.kind,
+      // Audit F6/F7: 'in-progress' (written before the first change; still so
+      // after a quit mid-run) or 'done'. Rows from before 4.16 have none: done.
+      state: r.state || 'done',
+      complete: r.kind === 'undo' ? r.complete === true : undefined,
       undoes: r.undoes || null,
       harnesses: r.harnesses || [],
       undone: r.kind === 'apply' && undone.has(r.runId),
+      partlyUndone: r.kind === 'apply' && !undone.has(r.runId) && partly.has(r.runId),
       items: (r.items || []).map((it) => ({
         id: it.id, part: it.part, method: it.method, action: it.action, outcome: it.outcome,
         reason: it.reason || null, display: it.display, words: it.words || null,

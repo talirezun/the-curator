@@ -15,6 +15,9 @@
  *      block_twice, block_wrong_project, block_cap (Codex 32 KiB, Antigravity 24,000 — the
  *      smaller wins for a shared AGENTS.md), marker_wrong_project (instructions refused too),
  *      repo_not_set, repo_missing, symlink
+ *   §4b F1: the knowledge folder (itself, a domain, around it, another case, through a link), home,
+ *      and a harness's own settings folder (or inside one) are refused as a project's folder
+ *   §4c L6: execMarker never rewrites an existing marker, even with a matching basis
  *   §5 M9: a plan whose bytes change anything outside the section is refused, never written
  *   §6 Undo: a created file is removed, an appended one restored byte for byte
  *   and the real home is untouched.
@@ -200,6 +203,67 @@ section('§4 refusals leave the file byte-identical');
   await apply(input());
   eq('the link target untouched', read(target), '# shared\n');
   rmSync(AG);
+}
+
+section('§4b F1: the knowledge folder, home and a harness\'s own folder are never a project\'s folder');
+{
+  const DOMS = process.env.CURATOR_TEST_DOMAINS_DIR;
+  const SCHEMA = '# Domain schema\n\nEntities are people.\n';
+  const dom = path.join(DOMS, 'shared-team');
+  mkdirSync(dom, { recursive: true });
+  writeFileSync(path.join(dom, 'CLAUDE.md'), SCHEMA);
+  const around = path.dirname(DOMS);
+  for (const seg of [['.claude'], ['.codex'], ['.gemini'], ['.cursor'], ['.agents'], ['.config', 'opencode'], ['.claude', 'projects']]) mkdirSync(path.join(HOME, ...seg), { recursive: true });
+  const cases = [
+    ['the knowledge folder itself (default getDomainsDir)', DOMS, 'repo_knowledge_folder', {}],
+    ['a domain folder (a schema CLAUDE.md)', dom, 'repo_knowledge_folder', {}],
+    ['a folder that holds the knowledge folder', around, 'repo_knowledge_folder', {}],
+    ['the knowledge folder, named in another case (macOS)', DOMS.toUpperCase(), 'repo_knowledge_folder', {}],
+    ['an explicit domainsDir', REPO, 'repo_knowledge_folder', { domainsDir: path.dirname(REPO) }],
+    ['no knowledge folder known → refused (fail closed)', REPO, 'repo_knowledge_folder', { domainsDir: null }],
+    ['home', HOME, 'repo_is_home', { domainsDir: path.join(W.TMP, 'elsewhere') }],
+    ['~/.claude (Claude Code\'s global memory)', path.join(HOME, '.claude'), 'repo_harness_folder', {}],
+    ['inside ~/.claude', path.join(HOME, '.claude', 'projects'), 'repo_harness_folder', {}],
+    ['~/.codex', path.join(HOME, '.codex'), 'repo_harness_folder', {}],
+    ['~/.gemini', path.join(HOME, '.gemini'), 'repo_harness_folder', {}],
+    ['~/.cursor', path.join(HOME, '.cursor'), 'repo_harness_folder', {}],
+    ['~/.agents', path.join(HOME, '.agents'), 'repo_harness_folder', {}],
+    ['~/.config/opencode', path.join(HOME, '.config', 'opencode'), 'repo_harness_folder', {}],
+  ];
+  for (const [name, repo, code, o] of cases) {
+    const p = planSetup(input({ repo, harnesses: ['claude-code', 'codex'], ...o }));
+    eq(`${name} → ${code}`, p.items.map((i) => [i.id, i.action, i.reason]), [['instructions', 'refuse', code]]);
+    ok(`${name}: said in Simple and Pro`, !!p.items[0].words.simple && !/Not done/.test(p.items[0].words.simple) && p.items[0].words.pro.includes(code));
+  }
+  // A link to the knowledge folder is caught on its REAL path.
+  const link = path.join(W.TMP, 'looks-like-a-repo');
+  symlinkSync(dom, link);
+  eq('a link to a domain folder → repo_knowledge_folder (real path)', planSetup(input({ repo: link })).items[0].reason, 'repo_knowledge_folder');
+  // Applied: nothing in the domain folder changes, no marker appears.
+  const before = sha(path.join(dom, 'CLAUDE.md'));
+  const pl = planSetup(input({ repo: dom, harnesses: ['claude-code'] }));
+  const r = await applySetup(input({ repo: dom, harnesses: ['claude-code'] }), {}, { expectBasis: pl.basis });
+  eq('apply into a domain folder: refused, nothing written', [r.runId, sha(path.join(dom, 'CLAUDE.md')), existsSync(path.join(dom, '.curator-project'))], [null, before, false]);
+  // A folder inside home that is none of these is still fine.
+  const fine = path.join(HOME, 'code', 'site');
+  mkdirSync(fine, { recursive: true });
+  eq('a project folder inside home → planned', planSetup(input({ repo: fine })).items.map((i) => i.action), ['add', 'add']);
+  eq('F5: Pro words show the folder\'s ~ path', planSetup(input({ repo: fine })).items.map((i) => i.words.pro.split(' — ')[0]), ['~/code/site/.curator-project', '~/code/site/AGENTS.md']);
+  eq('a folder whose name only starts like the knowledge folder → planned', planSetup(input({ repo: (mkdirSync(DOMS + '-site', { recursive: true }), DOMS + '-site') })).items.map((i) => i.action), ['add', 'add']);
+}
+
+section('§4c L6: the marker is never rewritten by its executor');
+{
+  const { execMarker } = await import('../src/brain/setup-install/section-write.js');
+  reset();
+  writeFileSync(MK, 'other-domain/other\n');
+  const cur = createHash('sha256').update(readFileSync(MK)).digest('hex');
+  // An item whose basis IS the existing marker's bytes: the compare-and-swap passes,
+  // so only the executor's own "create only" check stands between it and a rewrite.
+  const r = execMarker({ file: MK, basis: cur, _next: Buffer.from(`${D}/${PJ}\n`) }, { io: (await import('../src/brain/setup-install/common.js')).defaultIO(), platform: 'darwin', runDir: path.join(W.UD, 'l6-run'), slot: 1 });
+  eq('an existing marker → refused config_changed', [r.outcome, r.reason], ['refused', 'config_changed']);
+  eq('…its line unchanged', read(MK), 'other-domain/other\n');
+  rmSync(MK);
 }
 
 section('§5 M9: the person\'s bytes outside the section');

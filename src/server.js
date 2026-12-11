@@ -34,6 +34,7 @@ import setupConnectRouter from './routes/setup-connect.js';
 import kitPageRouter from './routes/kit-page.js';
 import constellationRouter from './routes/constellation.js';
 import { startConstellationJobs } from './brain/constellation-jobs.js';
+import { pruneSetupBackups } from './brain/setup-install/index.js';
 import { getProviderInfo, migrateRetiredModelSelections } from './brain/llm.js';
 import { hasActiveWrites, conflictResponse } from './brain/write-registry.js';
 import { APP_ROOT, getCredentialFiles, getLogsDir } from './brain/paths.js';
@@ -501,6 +502,10 @@ function startListen(retriesLeft = MAX_BIND_RETRIES) {
     // copies older than 30 days expire. A list or undo also finishes a crashed undo,
     // and every Health action expires old copies again (src/brain/health-undo.js). Never throws.
     startHealthUndo();
+    // Setup's copies of other applications' settings files (audit F3): kept 30
+    // days for Undo, then removed — at start, and after every Setup run or undo
+    // (src/brain/setup-install/runs.js pruneSetupBackups). Never throws.
+    try { pruneSetupBackups(); } catch { /* never surfaces */ }
     // v4.12.0 (C-7): the free, local background Health scan for Home's "Not
     // checked" domains (idle-gated; never in tests unless CURATOR_BG_HEALTH=1,
     // never with CURATOR_NO_BG_HEALTH=1). Its timer is unref'd.

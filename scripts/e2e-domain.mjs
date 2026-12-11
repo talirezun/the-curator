@@ -699,7 +699,32 @@ try {
     return noBadge && /\d+ changes? not backed up yet/.test(b.getAttribute('aria-label') || '') && /\d+ changes? not backed up yet/.test(b.getAttribute('data-tip') || '')
       && !b.hasAttribute('title') && getComputedStyle(b, '::after').display === 'none';
   }), await page.evaluate(() => { const b = document.querySelector('#rail .rail-btn[data-view="sync"]'); return b && b.getAttribute('aria-label'); }));
-  step('the theme button says what it does', await page.evaluate(() => /^Switch to (light|dark) theme$/.test((document.getElementById('rail-theme-toggle') || {}).getAttribute?.('aria-label') || '')));
+  {
+    // The theme is a sun | moon pill (a radiogroup): two halves, named Light and Dark,
+    // exactly one checked and it is the page's theme; a REAL press on the other half flips it.
+    const themeState = () => page.evaluate(() => {
+      const g = document.getElementById('rail-theme');
+      const halves = [...document.querySelectorAll('#rail-theme [role="radio"]')].map((b) => ({ name: b.getAttribute('aria-label'), set: b.getAttribute('data-theme-set'), checked: b.getAttribute('aria-checked') }));
+      return { group: g && g.getAttribute('role') === 'radiogroup' && g.getAttribute('aria-label'), halves, theme: document.documentElement.getAttribute('data-theme') };
+    });
+    const t0 = await themeState();
+    const names = t0.halves.map((h) => h.name).sort().join('|');
+    const checked = t0.halves.filter((h) => h.checked === 'true');
+    step('the theme pill says what it does: a "Theme" group of two radios named Light and Dark, one checked = the page theme',
+      t0.group === 'Theme' && names === 'Dark|Light' && checked.length === 1 && checked[0].set === t0.theme, JSON.stringify(t0));
+    const other = t0.halves.find((h) => h.checked !== 'true').set;
+    const hit = await page.evaluate((w) => {
+      const el = document.querySelector('#rail [data-theme-set="' + w + '"]'); if (!el) return { ok: false };
+      const r = el.getBoundingClientRect(); const x = r.x + r.width / 2; const y = r.y + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      return { ok: !!top && (top === el || el.contains(top)), x, y };
+    }, other);
+    if (hit.ok) { await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: hit.x, y: hit.y }); await page.click(hit.x, hit.y); await delay(300); }
+    const t1 = await themeState();
+    step('a real press on the other half switches the theme and moves the check', hit.ok && t1.theme === other && t1.halves.find((h) => h.set === other).checked === 'true', JSON.stringify(t1));
+    await page.evaluate((w) => document.querySelector('#rail [data-theme-set="' + w + '"]').click(), t0.theme); // put it back
+    await delay(200);
+  }
 
   // ── 10b. Home → Your brain reads the domain list ONCE (fix round A, audit
   //    minor 6: the page and its hosted Add panel each fetched it). ──────────

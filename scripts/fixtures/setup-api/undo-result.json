@@ -3,6 +3,7 @@
   "runId": "<runId>",
   "undoes": "<runId>",
   "complete": true,
+  "words": null,
   "results": [
     {
       "id": "mcp:cursor",

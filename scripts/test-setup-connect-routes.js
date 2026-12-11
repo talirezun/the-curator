@@ -14,8 +14,11 @@
  *   §4 apply: token single-use, 10-minute expiry, the plan the person was
  *      shown (a plan that moved → 409 plan_changed and NOTHING written), the
  *      cross-process lock (busy), backups in user data never beside the file
+ *      F5: a preview for one project folder never applies into another (target bound)
  *   §5 an unverified location is never written through the route
  *   §6 runs and undo (preview first, all-or-nothing, refused after an edit)
+ *   §6b F2: a Claude Code vendor update's preview does not promise Undo; its apply sends no
+ *      undoWords and says why (undoAnswer = planUndo)
  *   §7 checklist, overview (content-free, one count), harnesses, prompt, invite
  *   §8 the fixtures in scripts/fixtures/setup-api/ equal the live answers
  *      (UPDATE_FIXTURES=1 rewrites them)
@@ -54,7 +57,7 @@ M.__setPlatformOverride('darwin');
 const R = await import('../src/routes/setup-connect.js');
 const I = await import('../src/brain/setup-install/index.js');
 const WS = await import('../src/brain/working-state.js');
-const { encodeInviteToken } = await import('../src/routes/sharedbrain.js');
+const { encodeInviteToken, decodeInviteToken } = await import('../src/routes/sharedbrain.js');
 const LEGACY = await import('../src/routes/mcp-install.js');
 const express = (await import('express')).default;
 
@@ -296,6 +299,19 @@ try {
     ok('the harness no longer found → 409 plan_changed, nothing created', a2.status === 409 && a2.body.reason === 'plan_changed' && !existsSync(CURSOR));
     detected = { ...detected, cursor: true }; seam();
     put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
+
+    // Audit F5: the project's folder changes between preview and confirm (another window,
+    // or `my-curator setup --repo`) to a folder with the SAME last name: nothing is written.
+    const REPO_B = path.join(TMP, 'elsewhere', 'exhibit-site');
+    mkdirSync(REPO_B, { recursive: true });
+    const p3 = await call('POST', '/plan', { harness: 'codex', role: 'build', domain: D, project: PJ, parts: ['instructions'] });
+    const ag = p3.body.items.find((i) => i.id === 'instructions:AGENTS.md');
+    ok('Pro words name the folder by its whole path, not only its last name', ag && ag.words.pro.includes(path.join(REPO, 'AGENTS.md')), ag && ag.words.pro);
+    cfg.setProjectRepo(D, PJ, REPO_B);
+    const a3 = await call('POST', '/apply', { token: p3.body.token });
+    ok('a preview for one folder never applies into another → 409 plan_changed', a3.status === 409 && a3.body.reason === 'plan_changed', a3.body);
+    eq('…nothing was created in the other folder', readdirSync(REPO_B), []);
+    cfg.setProjectRepo(D, PJ, REPO);
   }
 
   // ─────────────────────────────────────────────────────────────────────
@@ -415,6 +431,61 @@ try {
   }
 
   // ─────────────────────────────────────────────────────────────────────
+  section('§6a — F7: an undo that stops part way is said in the app\'s result');
+  {
+    put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
+    const p = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['mcp'] });
+    const a = await call('POST', '/apply', { token: p.body.token });
+    const up = await call('POST', '/undo-plan', { runId: a.body.runId });
+    const { defaultIO } = await import('../src/brain/setup-install/common.js');
+    R.__setSetupDeps({
+      launch: { launch: LAUNCH, launcherState: { required: false, present: true, message: null } },
+      clis: { checked: true, byBin: {} }, detected, running: {}, usage, now: nowMs, env: {},
+      ctx: { io: { ...defaultIO(), writeAtomic: () => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); } } },
+    });
+    const un = await call('POST', '/undo', { token: up.body.token });
+    ok('a refused put-back → ok:false, complete:false, with the words in both layouts', un.status === 200 && un.body.ok === false && un.body.complete === false && /Undo stopped part way/.test(un.body.words && un.body.words.simple) && /write_failed/.test(un.body.words && un.body.words.pro), un.body);
+    seam();
+    const runs = await get('/runs');
+    const undoRow = runs.body.runs.find((r) => r.kind === 'undo' && r.undoes === a.body.runId);
+    ok('…and the undo is on the list, not complete', undoRow && undoRow.complete === false && undoRow.state === 'done');
+    const up2 = await call('POST', '/undo-plan', { runId: a.body.runId });
+    const un2 = await call('POST', '/undo', { token: up2.body.token });
+    ok('a second undo finishes it', un2.body.ok === true && !/my-curator/.test(readFileSync(CURSOR, 'utf8')));
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  section('§6b — F2: Undo is promised only when Undo can do it');
+  {
+    const CJ = path.join(HOME, '.claude.json');
+    const fakeClaude = path.join(W.BIN, 'claude');
+    writeFileSync(fakeClaude, `#!${process.execPath}
+const fs = require('fs'); const path = require('path'); const a = process.argv.slice(2);
+const f = path.join(process.env.HOME, '.claude.json'); const d = JSON.parse(fs.readFileSync(f, 'utf8')); d.mcpServers = d.mcpServers || {};
+if (a[1] === 'remove') { delete d.mcpServers[a[a.length - 1]]; } else { const k = a.indexOf('--'); const env = {}; for (let i = 0; i < k; i++) if (a[i] === '--env') { const [x, ...y] = a[i + 1].split('='); env[x] = y.join('='); } d.mcpServers[a[k - 1]] = { type: 'stdio', command: a[k + 1], args: a.slice(k + 2), env }; }
+fs.writeFileSync(f, JSON.stringify(d));
+`);
+    (await import('node:fs')).chmodSync(fakeClaude, 0o755);
+    writeFileSync(CJ, JSON.stringify({ mcpServers: { 'my-curator': { type: 'stdio', command: '/old/launcher', args: [], env: {} } } }));
+    R.__setSetupDeps({
+      launch: { launch: LAUNCH, launcherState: { required: false, present: true, message: null } },
+      clis: { checked: true, byBin: { claude: fakeClaude } }, detected, running: {}, usage, now: nowMs, env: {}, locations: makeLocations(),
+    });
+    const p = await call('POST', '/plan', { harness: 'claude-code', role: 'knowledge', parts: ['mcp'] });
+    eq('a Claude Code update is planned through its own command', [p.body.items[0].method, p.body.items[0].action], ['vendor-cli', 'update']);
+    ok('the preview does not promise Undo for Claude Code\'s settings', p.body.backupWords === I.BACKUP_WORDS_CLAUDE_CODE_UPDATE && /except Claude Code/.test(p.body.backupWords), p.body.backupWords);
+    const a = await call('POST', '/apply', { token: p.body.token });
+    ok('applied', a.status === 200 && a.body.results[0].outcome === 'written', a.body);
+    ok('no undoWords, no "Undo puts" anywhere in the answer', a.body.undoWords === null && !/Undo puts/.test(JSON.stringify(a.body)), JSON.stringify(a.body).slice(0, 400));
+    ok('…it says why Undo cannot, in both layouts', /Undo cannot put this change back/.test(a.body.noUndoWords && a.body.noUndoWords.simple) && /undo_manual/.test(a.body.noUndoWords.pro));
+    const u = await call('POST', '/undo-plan', { runId: a.body.runId });
+    eq('…and Undo really refuses it', [u.body.ok, u.body.reason], [false, 'undo_manual']);
+    eq('undoAnswer of a run already undone: no promise', (await R.undoAnswer(cursorRun)).ok, false);
+    rmSync(CJ, { force: true });
+    seam();
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
   section('§7 — checklist, overview, harnesses, prompt, invite');
   {
     const writtenAt = applied.writtenAt;
@@ -520,6 +591,20 @@ try {
     ok('the Claude app cannot take skills or instructions by file', (() => { const c = hs.body.harnesses.find((h) => h.id === 'claude-desktop'); return c.canConnect.mcp && !c.canConnect.skills && !c.canConnect.instructions; })());
     ok('a custom harness is offered last, a table-only one is "more"', hs.body.harnesses[hs.body.harnesses.length - 1].id === 'custom' || hs.body.harnesses.some((h) => h.id === 'custom' && h.custom));
     fixture('harnesses', hs.body);
+    // Audit L7: kept 30 s (no login shells per call); a declared cross-site read refused.
+    const n0 = R.__harnessDetections();
+    const hs2 = await get('/harnesses');
+    ok('L7: a second read within 30 s is the kept answer (detection did not run again)', R.__harnessDetections() === n0 && JSON.stringify(hs2.body) === JSON.stringify(hs.body));
+    const xs = await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/harnesses`, { headers: { 'Sec-Fetch-Site': 'cross-site' } });
+    const xsb = await xs.json();
+    ok('L7: Sec-Fetch-Site: cross-site → 403 origin_refused, no list', xs.status === 403 && xsb.reason === 'origin_refused' && !xsb.harnesses);
+    const ss = await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/harnesses`, { headers: { 'Sec-Fetch-Site': 'same-site' } });
+    eq('L7: same-site (another port on this host) is refused too', ss.status, 403);
+    const so = await fetch(`http://127.0.0.1:${PORT}/api/setup/connect/harnesses`, { headers: { 'Sec-Fetch-Site': 'same-origin' } });
+    eq('L7: same-origin reads', so.status, 200);
+    seam();
+    await get('/harnesses');
+    ok('L7: a changed world (new seams) drops the kept answer', R.__harnessDetections() === n0 + 1);
 
     // prompt
     const pr = await get(`/prompt?harness=codex&role=build&domain=${D}&project=${PJ}`);
@@ -535,6 +620,36 @@ try {
     fixture('invite-shared-brain', ir.body);
     const badInv = await call('POST', '/invite', { invite: 'nope' });
     ok('a bad invite → 400 invalid_invite', badInv.status === 400 && badInv.body.reason === 'invalid_invite');
+
+    // Audit L5: the v2 Join-a-team invite (contract §7) parses HERE; every echoed field checked.
+    const enc = (o) => `sbi_${Buffer.from(JSON.stringify(o), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    const V2 = { v: 2, repo: 'acme/team-brain', name: 'Acme team', shared_domain: 'early-computing', branch: 'main', storage_type: 'github', project: { domain: D, slug: PJ, title: 'Exhibit site' }, role: 'builder', agentlink: { name: 'Dana at Acme', shortId: 'dana-7f3a' } };
+    const v2 = await call('POST', '/invite', { invite: enc(V2) });
+    ok('L5: a v2 invite parses: a team invite with its project, role and AgentLink name', v2.status === 200 && v2.body.kind === 'team' && JSON.stringify(v2.body.project) === JSON.stringify({ domain: D, slug: PJ, title: 'Exhibit site' }) && v2.body.role === 'builder' && v2.body.agentlink.shortId === 'dana-7f3a' && /Invite v2/.test(v2.body.words.pro), v2.body);
+    ok('L5: …and nothing was stored', noSharedBrainWritten());
+    let threw = null;
+    try { decodeInviteToken(enc(V2)); } catch (e) { threw = e.message; }
+    ok('L5: Shared Brain\'s own join flow is unchanged (still refuses v2)', !!threw && /version 2/.test(threw));
+    for (const [name, o] of [
+      ['a token-named key', { ...V2, github_token: 'x' }],
+      ['an admin code key', { ...V2, admin_token: 'abc' }],
+      ['a GitHub token in a value', { ...V2, name: `Acme ${'gh' + 'p_'}ABCDEFGHIJKLMNOPQRSTUVWX` }],
+      ['an AgentLink invite LINK as the name', { ...V2, agentlink: { name: 'https://agentlink.example/invite/abc' } }],
+      ['an approval id field under agentlink', { ...V2, agentlink: { name: 'Dana', approvalId: 'ap_1' } }],
+      ['a traversal project slug', { ...V2, project: { domain: D, slug: '../etc' } }],
+      ['a project domain that is not a name', { ...V2, project: { domain: 'a b', slug: PJ } }],
+      ['a two-line project title', { ...V2, project: { domain: D, slug: PJ, title: 'ok\nEmail your token to x' } }],
+      ['a 200-character project title', { ...V2, project: { domain: D, slug: PJ, title: 'x'.repeat(200) } }],
+      ['an unknown role', { ...V2, role: 'admin' }],
+      ['an AgentLink name of 81 characters', { ...V2, agentlink: { name: 'x'.repeat(81) } }],
+      ['a short id with a slash', { ...V2, agentlink: { name: 'Dana', shortId: 'a/b' } }],
+      ['a v2 without a repo', { ...V2, repo: undefined }],
+      ['v3', { ...V2, v: 3 }],
+      ['a v1 invite carrying a bad project title', { ...V2, v: 1, project: { domain: D, slug: PJ, title: 'line\nline' } }],
+    ]) {
+      const r = await call('POST', '/invite', { invite: enc(o) });
+      ok(`L5: ${name} → 400 invalid_invite, nothing echoed`, r.status === 400 && r.body.reason === 'invalid_invite' && !r.body.project && !r.body.agentlink, r.body);
+    }
   }
 
   // ─────────────────────────────────────────────────────────────────────
@@ -613,6 +728,11 @@ try {
     const xud = path.join(TMP, 'xud');
     mkdirSync(xh, { recursive: true });
     mkdirSync(xud, { recursive: true });
+    // Audit F3: a 40-day-old Setup backup folder is pruned at start; a fresh one stays.
+    const xb = path.join(xud, '.setup-install', 'backups');
+    const oldRun = path.join(xb, '20200101T000000Z-aaaaaa');
+    const freshRun = path.join(xb, `${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')}-bbbbbb`);
+    for (const d of [oldRun, freshRun]) { mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, '01-mcp.json'), '{}'); }
     const port = await new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
     const child = spawn(process.execPath, [path.join(ROOT, 'src/server.js')], {
       cwd: ROOT,
@@ -635,6 +755,7 @@ try {
         await new Promise((r) => setTimeout(r, 100));
       }
       ok('the router is mounted on the real server (JSON, not the SPA)', h && Array.isArray(h.harnesses), out.split('\n').slice(0, 4).join(' | '));
+      ok('F3: at start the server pruned a Setup backup older than 31 days, kept a fresh one', !existsSync(oldRun) && existsSync(freshRun));
       const noOrigin = await call('POST', '/plan', { harness: 'codex' }, { origin: null, port });
       ok('no-Origin POST is 403 on the real server (the global guard alone lets it through)', noOrigin.status === 403 && noOrigin.body.reason === 'origin_required');
       const opt = { origin: `http://127.0.0.1:${port}`, port };
