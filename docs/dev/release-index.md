@@ -12,6 +12,7 @@ and `v2.1.0`–`v2.4.1`, then a second descending block from `v3.0.6` to `v2.4.2
 
 | Release | Headline (one line — the full row is in the archive) |
 |---|---|
+| `v4.14.2` | Home and the sidebar agree on what needs you: a folder need only for a project in use on this computer, folder needs grouped into one row, one count everywhere, a save named by the harness that wrote it. |
 | `v4.14.1` | Agents' brain finished after the v4.14.0 audit: Rename works again, `seen` holds only delivered documents, Home's needs no longer wait for a visit, "In use now" per project, New project and Set the folder as drawers. |
 | `v4.14.0` | The Map release: a 3D map of the brain beside Ask with answer focus, Select and ask, layers and a light map; Ask plans which pages to read, then reads them; "latest" and "in month" questions select by publication date. |
 | `v4.13.0` | Who is working, handoffs, and what they read: Home says who is working where (in use now, open now, used), optional needs can wait (Not now, this computer only), an opt-in automatic backup every 15 min that sends only and pauses instead of answering, Agents' brain's Handoffs tab, What they read rebuilt into drawers with one Add a document door, and Back up now and automatic backup refuse to send an unfinished git state or conflict marks. |
