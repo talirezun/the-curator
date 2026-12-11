@@ -1,0 +1,9 @@
+{
+  "ok": false,
+  "reason": "bad_request",
+  "error": "Unexpected field: path.",
+  "words": {
+    "simple": "That request was not understood, so nothing was changed.",
+    "pro": "Request refused by the body allow-list (bad_request)."
+  }
+}

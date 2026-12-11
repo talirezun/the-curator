@@ -1,0 +1,903 @@
+/**
+ * "Connect your AI agent" — the HTTP door of the Setup installer (the Setup
+ * release, package S2). Mounted at /api/setup/connect, in its OWN file so
+ * `routes/setup.js` keeps its header promise: no route there writes a harness
+ * config, a skill folder or a repository file.
+ *
+ *   GET  /overview        Setup's sections, one count (READ-ONLY, content-free)
+ *   GET  /harnesses       the agent harnesses the picker offers, what this computer can connect
+ *   POST /plan            {harness|harnesses, role, domain?, project?, parts?, replaceEdited?}
+ *                         → the preview and a single-use token. WRITES NOTHING.
+ *   POST /apply           {token} → re-plans from disk, refuses if the plan moved, writes
+ *   GET  /checklist       harness, domain?, project?, since? → the five rows of step 3
+ *   GET  /prompt          harness, role, domain?, project? → the agent door's text
+ *   GET  /runs            the last 30 days of runs on this computer
+ *   POST /undo-plan       {runId} → the preview of putting a run back
+ *   POST /undo            {token} → puts it back, all-or-nothing
+ *   POST /invite          {invite} → parses an invite code (reads nothing, writes nothing)
+ *
+ * The planning and the writing are ONE installer, `src/brain/setup-install/`
+ * (read plan.js's header). This file never plans a path, never writes a file
+ * and never spawns a command itself: it validates a request, asks the
+ * installer, and says the answer in both layouts.
+ *
+ * THE GATE (the same rules as routes/mcp-install.js, which writes other
+ * applications' files too):
+ *   - ORIGIN REQUIRED on every POST. server.js's global guard lets a request
+ *     with NO Origin through (curl, scripts); this surface changes other
+ *     applications' files, so it is reachable only from the app's own page:
+ *     missing Origin → 403 `origin_required`, a foreign one → 403
+ *     `origin_refused`. Allowed: the loopback origins of the port the request
+ *     arrived on.
+ *   - BODY ALLOW-LIST: only the named keys; ids from fixed lists; a path, an
+ *     entry, a repository folder or any unknown key → 400 `bad_request`. The
+ *     folder comes ONLY from this computer's recorded project folder
+ *     (`getProjectRepo`), never from a request.
+ *   - TOKENS: single-use, 10 minutes, in memory, bound to the exact plan the
+ *     person was shown (its fingerprint and its basis). A confirm re-plans from
+ *     disk; if the plan is no longer the one that was shown, nothing is written
+ *     (409 `plan_changed`), and the installer's own compare-and-swap refuses
+ *     any single file that moved (`config_changed`).
+ *   - ONE APPLY AT A TIME across processes: the installer's lock file (the
+ *     route and `my-curator setup` share it) answers 409 `busy`. This file
+ *     keeps no `busy` flag of its own.
+ *   - Every sentence carries both layouts (`{simple, pro}`): a refusal, a
+ *     restart line, a backup line and an outcome are never Pro-only.
+ *
+ * A location the table has not verified for this OS is never written
+ * (`location_unverified` per item, never an HTTP error); the response carries
+ * the agent prompt for that part instead.
+ */
+import express from 'express';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
+import { getDomainsDir, getApiKeys, getProjectRepo, getUiState } from '../brain/config.js';
+import { listDomains, getDomainStats, listConversations } from '../brain/files.js';
+import * as workingState from '../brain/working-state.js';
+import { appPath } from '../brain/paths.js';
+import { adapterFor, listHarnesses } from '../brain/harness-adapters.js';
+import {
+  collectMachineSetup, inspectInstructionFile, STATES, SKILL_NAMES,
+} from '../brain/setup-check.js';
+import {
+  detectRunning, detectTools, detectWinAppx, detectWinClaudeRunning, detectClis,
+} from '../brain/harness-detect.js';
+import { installHome, installPlatform, newToken, TOKEN_RE, TOKEN_TTL_MS } from '../brain/mcp-install.js';
+import { getSharedBrains } from '../brain/sharedbrain-config.js';
+import {
+  planSetup, publicItem, applySetup, planUndo, executeUndo, listRuns, reasonWords, RUN_ID_RE, ROLES, PARTS,
+  BACKUP_WORDS, REPO_WORDS,
+} from '../brain/setup-install/index.js';
+import { vendorFor } from '../brain/setup-install/vendor-cli.js';
+import { labelOf } from '../brain/setup-install/plan.js';
+import { launchNow, detectDeps, sessionStampsById } from './mcp-install.js';
+import { decodeInviteToken } from './sharedbrain.js';
+import { composeSetupPrompt } from '../public/next/shared/setup-prompt.js';
+import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
+
+const router = express.Router();
+
+// ── Test seams (never set in production) ───────────────────────────────────
+let _deps = null;
+/**
+ * TEST-ONLY: replace what the route would discover. Keys (all optional):
+ *   clis, detected, running, appx, env, io, ctx (applySetup/executeUndo ctx),
+ *   now (ms), usage (sessionStamps answer), launch ({launch, launcherState}), machineRows.
+ */
+export function __setSetupDeps(d) { _deps = d || null; }
+const dep = (k) => (_deps && Object.hasOwn(_deps, k) ? _deps[k] : undefined);
+
+export const HARNESS_IDS = Object.freeze([...listHarnesses(), 'custom']);
+const PROJECT_RE = /^[a-z0-9][a-z0-9._-]{0,99}$/i;
+const BODY_KEYS = Object.freeze(['harness', 'harnesses', 'role', 'domain', 'project', 'parts', 'replaceEdited']);
+
+// ─────────────────────────────────────────────────────────────────────────
+// Words the route itself says (both layouts)
+// ─────────────────────────────────────────────────────────────────────────
+
+/** Route-level refusals → words. The installer's own codes come from `reasonWords`. */
+export const ROUTE_REASONS = Object.freeze({
+  origin_required: { simple: 'This can only be started from The Curator\'s own window.', pro: 'No Origin header (origin_required). Only the app\'s own page may start a Setup change.' },
+  origin_refused: { simple: 'This request came from another page, so it was blocked.', pro: 'Cross-origin request blocked (origin_refused).' },
+  bad_request: { simple: 'That request was not understood, so nothing was changed.', pro: 'Request refused by the body allow-list (bad_request).' },
+  token_invalid: { simple: 'This preview was already used, or is unknown. Preview again.', pro: 'Unknown or already-used token (token_invalid).' },
+  token_expired: { simple: 'This preview is more than 10 minutes old. Preview again.', pro: 'Token older than 10 minutes (token_expired).' },
+  plan_changed: { simple: 'What would change is no longer what you were shown. Nothing was written — preview again.', pro: 'The plan differs from the one that was previewed (plan_changed). Nothing was written.' },
+  busy: { simple: 'Another Setup change is running on this computer. Wait a moment, then try again.', pro: 'The cross-process Setup lock is held (busy).' },
+  unknown_domain: { simple: 'That domain does not exist.', pro: 'Unknown domain (unknown_domain).' },
+  run_not_found: { simple: 'That change is not on this computer\'s list.', pro: 'No such run (run_not_found).' },
+  plan_failed: { simple: 'The Curator could not work out what to change, so it changed nothing.', pro: 'The planner threw (plan_failed).' },
+  apply_failed: { simple: 'Setup stopped before finishing. Check the list below to see what was changed.', pro: 'The executor threw (apply_failed).' },
+  invalid_invite: { simple: 'That invite code could not be read.', pro: 'The invite did not parse (invalid_invite).' },
+});
+
+function words(code, ctx) {
+  return ROUTE_REASONS[code] || reasonWords(code, ctx);
+}
+
+function fail(res, status, code, extra = {}) {
+  return res.status(status).json({ ok: false, reason: code, words: words(code), ...extra });
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// The gate
+// ─────────────────────────────────────────────────────────────────────────
+
+export function gate(req, res, next) {
+  const origin = req.get('origin');
+  const port = req.socket && req.socket.localPort;
+  const allowed = new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
+  if (!origin) return fail(res, 403, 'origin_required');
+  if (!allowed.has(origin)) return fail(res, 403, 'origin_refused');
+  next();
+}
+
+const isPlainObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+
+/**
+ * `{request}` or `{error}`. Only the allow-listed keys; every id from a fixed
+ * list; NEVER a path. The folder of a project is read from this computer's
+ * own record, not from here.
+ */
+export async function validateRequest(body, { forQuery = false } = {}) {
+  if (!isPlainObject(body)) return { error: 'The request must be an object.' };
+  const extra = Object.keys(body).filter((k) => !BODY_KEYS.includes(k));
+  if (extra.length) return { error: `Unexpected field${extra.length > 1 ? 's' : ''}: ${extra.slice(0, 5).join(', ')}.` };
+  if (body.harness !== undefined && body.harnesses !== undefined) return { error: 'Send harness or harnesses, not both.' };
+  let harnesses;
+  if (body.harnesses !== undefined) {
+    if (!Array.isArray(body.harnesses) || !body.harnesses.length || body.harnesses.length > 8) return { error: 'harnesses must list one to eight agent harnesses.' };
+    harnesses = body.harnesses;
+  } else harnesses = [body.harness];
+  if (!harnesses.every((h) => typeof h === 'string' && HARNESS_IDS.includes(h))) return { error: 'harness must name an agent harness from the list.' };
+  harnesses = [...new Set(harnesses)];
+  const role = body.role === undefined ? 'knowledge' : body.role;
+  if (!ROLES.includes(role)) return { error: 'role must be knowledge, build or team.' };
+  let parts;
+  if (body.parts !== undefined) {
+    if (!Array.isArray(body.parts) || !body.parts.length || !body.parts.every((p) => typeof p === 'string' && PARTS.includes(p))) return { error: 'parts may only name mcp, skills or instructions.' };
+    parts = [...new Set(body.parts)];
+  }
+  let domain = null;
+  let project = null;
+  if (body.domain !== undefined && body.domain !== null) {
+    if (typeof body.domain !== 'string' || !PROJECT_RE.test(body.domain)) return { error: 'domain is not a usable name.' };
+    domain = body.domain;
+  }
+  if (body.project !== undefined && body.project !== null) {
+    if (typeof body.project !== 'string' || !PROJECT_RE.test(body.project) || !workingState.isSafeSegment(body.project)) return { error: 'project is not a usable name.' };
+    project = body.project;
+  }
+  if (project && !domain) return { error: 'a project needs its domain.' };
+  if (domain) {
+    const domains = await listDomains();
+    if (!domains.includes(domain)) return { error: 'unknown_domain', unknownDomain: true };
+  }
+  let replaceEdited;
+  if (body.replaceEdited !== undefined) {
+    if (!Array.isArray(body.replaceEdited) || !body.replaceEdited.every((n) => typeof n === 'string' && SKILL_NAMES.includes(n))) return { error: 'replaceEdited may only name the two skills.' };
+    replaceEdited = Object.fromEntries(body.replaceEdited.map((n) => [n, true]));
+  }
+  return { request: { harnesses, role, domain, project, ...(parts ? { parts } : {}), ...(replaceEdited ? { replaceEdited } : {}) } };
+}
+
+function badRequest(res, v) {
+  if (v.unknownDomain) return fail(res, 404, 'unknown_domain');
+  return res.status(400).json({ ok: false, reason: 'bad_request', error: v.error, words: ROUTE_REASONS.bad_request });
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// The target computer and the installer's input (shared with the CLI)
+// ─────────────────────────────────────────────────────────────────────────
+
+/** The environment keys a location may read. Nothing else leaves this process into the planner. */
+const ENV_KEYS = ['APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'CODEX_HOME', 'USERPROFILE'];
+function targetEnv() {
+  const seam = dep('env');
+  if (seam) return seam;
+  // An isolated test process reads no real environment.
+  if (process.env.CURATOR_TEST_INSTALL_HOME || process.env.CURATOR_TEST_USER_DATA_DIR) return {};
+  const out = {};
+  for (const k of ENV_KEYS) if (typeof process.env[k] === 'string' && process.env[k]) out[k] = process.env[k];
+  return out;
+}
+
+export function target() {
+  return { platform: installPlatform(), home: installHome(), env: targetEnv() };
+}
+
+async function ambiguousNeeded(project) {
+  try { return ((await workingState.ambiguousProjectNames()).get(project) || []).length > 1; } catch { return false; }
+}
+
+/**
+ * The installer's input for a normalised request. `repoOverride` is the CLI's
+ * `--repo` (typed in the person's own shell); the route never passes one.
+ */
+export async function buildSetupInput(request, { repoOverride = null } = {}) {
+  const { platform, home, env } = target();
+  const launchInfo = dep('launch') || launchNow();
+  const harnesses = request.harnesses;
+  const deps = dep('deps') || detectDeps(home);
+  const bins = [...new Set(harnesses.map((h) => { const v = vendorFor(h); return v && v.bin; }).filter(Boolean))];
+  const clis = dep('clis') || (bins.length ? await detectClis(bins, deps).catch(() => ({ checked: false, byBin: {} })) : { checked: true, byBin: {} });
+  let detected = dep('detected');
+  if (!detected) {
+    detected = {};
+    try {
+      const found = await detectTools({ home, deps, clis });
+      for (const [id, v] of Object.entries(found)) if (v && v.detected) detected[id] = true;
+    } catch { detected = {}; }
+  }
+  let running = dep('running');
+  let appx;
+  if (platform === 'win32' && harnesses.includes('claude-desktop')) {
+    if (!running) running = { 'claude-desktop': await detectWinClaudeRunning(deps).catch(() => ({ checked: false, running: false })) };
+    const fams = adapterFor('claude-desktop')?.mcpConfig?.platforms?.win32?.appxFamilies;
+    appx = dep('appx') !== undefined ? dep('appx') : (fams ? await detectWinAppx(fams, deps).catch(() => undefined) : undefined);
+  }
+  const repo = repoOverride || (request.domain && request.project ? getProjectRepo(request.domain, request.project) : null);
+  const domainNeeded = request.project ? await ambiguousNeeded(request.project) : false;
+  const skills = appPath('skills');
+  return {
+    harnesses,
+    role: request.role,
+    domain: request.domain || undefined,
+    project: request.project || undefined,
+    domainNeeded,
+    parts: request.parts,
+    repo: repo || undefined,
+    platform, home, env,
+    launch: launchInfo.launch,
+    launcherState: launchInfo.launcherState,
+    skillsSource: existsSync(skills) ? skills : undefined,
+    clis,
+    detected,
+    running,
+    appx,
+    replaceEdited: request.replaceEdited,
+    ...(dep('io') ? { io: dep('io') } : {}),
+    ...(dep('locations') ? { locations: dep('locations') } : {}),
+  };
+}
+
+/** The ctx the installer's executor and undo take (seams only; defaults otherwise). */
+export function installerCtx(extra = {}) {
+  return { ...(dep('ctx') || {}), ...extra };
+}
+
+/** A plan's identity, for the token: what would change, by which method, against which bytes. */
+export function fingerprintPlan(plan) {
+  const rows = plan.items.map((i) => [i.id, i.part, i.method, i.action, i.reason || null, i.basis === undefined ? null : i.basis]);
+  return createHash('sha256').update(JSON.stringify({ role: plan.role, harnesses: plan.harnesses, domain: plan.domain, project: plan.project, rows })).digest('hex');
+}
+
+// Parts the agent prompt does for a refused item (never an upload; never a missing project).
+const PROMPT_REASONS = new Set(['location_unverified', 'no_writer', 'location_not_writable', 'toml_has_entry', 'toml_unreadable', 'toml_shape_conflict',
+  'config_unverified', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_env_unsupported', 'cli_failed',
+  'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected']);
+
+export function unverifiedPartsOf(plan) {
+  const set = new Set();
+  for (const it of plan.refusals || []) {
+    if (!['mcp', 'skills', 'instructions'].includes(it.part)) continue;
+    if (PROMPT_REASONS.has(it.reason)) set.add(it.part);
+  }
+  return [...set];
+}
+
+const OS_WORD = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' };
+
+export function promptFor(plan, input) {
+  return composeSetupPrompt({
+    harness: plan.harnesses[0] || 'custom', role: plan.role, domain: plan.domain, project: plan.project,
+    os: OS_WORD[plan.platform] || null, launchCommand: input.launch, unverifiedParts: unverifiedPartsOf(plan),
+  });
+}
+
+/** The words that say what the plan as a whole does, in both layouts. */
+export function planWords(plan) {
+  const changes = plan.items.filter((i) => i.action === 'add' || i.action === 'update');
+  const refused = plan.refusals.length;
+  const n = changes.length;
+  if (!n && !refused) return { simple: 'Everything is already set up. The Curator changes nothing.', pro: 'All items unchanged.' };
+  const simple = n ? `The Curator changes ${n} thing${n === 1 ? '' : 's'} on this computer.` : 'The Curator changes nothing here.';
+  const tail = refused ? ` ${refused} part${refused === 1 ? '' : 's'} cannot be done here; each says why and who does it.` : '';
+  return { simple: simple + tail, pro: `${n} to write, ${plan.items.length - n - refused} unchanged, ${refused} refused.${tail ? ' ' + tail.trim() : ''}` };
+}
+
+export function publicPlanView(plan, input) {
+  const items = plan.items.map(publicItem);
+  const writes = plan.items.some((i) => i.action === 'add' || i.action === 'update');
+  return {
+    platform: plan.platform,
+    role: plan.role,
+    harnesses: plan.harnesses,
+    domain: plan.domain,
+    project: plan.project,
+    items,
+    refusals: plan.refusals.map((r) => r.id),
+    restart: plan.restart,
+    otherWays: { command: plan.otherWays.command, prompt: promptFor(plan, input) },
+    backupWords: plan.backupWords || (writes ? BACKUP_WORDS : null),
+    repoWords: plan.repoWords || null,
+    writes,
+    words: planWords(plan),
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// Tokens
+// ─────────────────────────────────────────────────────────────────────────
+
+const tokens = new Map(); // token → {kind, request|runId, basis, fp, expiresAt}
+const TOKEN_MAX = 32;
+
+/** TEST-ONLY. */
+export function __tokenCount() { return tokens.size; }
+export function __expireAllTokens() { for (const t of tokens.values()) t.expiresAt = 0; }
+
+function issue(rec) {
+  const now = Date.now();
+  for (const [t, v] of tokens) if (v.expiresAt <= now) tokens.delete(t);
+  while (tokens.size >= TOKEN_MAX) tokens.delete(tokens.keys().next().value);
+  const token = newToken();
+  const expiresAt = now + TOKEN_TTL_MS;
+  tokens.set(token, { ...rec, expiresAt });
+  return { token, expiresAt: new Date(expiresAt).toISOString() };
+}
+
+/** Take a token (single use, whatever happens next): the record, or an error code. */
+function take(body, kind) {
+  if (!isPlainObject(body) || Object.keys(body).length !== 1 || typeof body.token !== 'string' || !TOKEN_RE.test(body.token)) return { bad: true };
+  const rec = tokens.get(body.token);
+  if (!rec || rec.kind !== kind) return { code: 'token_invalid' };
+  tokens.delete(body.token);
+  if (rec.expiresAt <= Date.now()) return { code: 'token_expired' };
+  return { rec };
+}
+
+// ─────────────────────────────────────────────────────────────────────────
+// POST /plan and /apply
+// ─────────────────────────────────────────────────────────────────────────
+
+router.post('/plan', gate, async (req, res) => {
+  const v = await validateRequest(req.body);
+  if (!v.request) return badRequest(res, v);
+  let input;
+  let plan;
+  try {
+    input = await buildSetupInput(v.request);
+    plan = planSetup(input);
+  } catch (e) {
+    return fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+  const view = publicPlanView(plan, input);
+  const t = view.writes ? issue({ kind: 'plan', request: v.request, basis: plan.basis, fp: fingerprintPlan(plan) }) : { token: null, expiresAt: null };
+  res.json({ ok: true, ...t, ...view });
+});
+
+/** A result as a response may carry it: no hashes, no absolute backup path, no argv. */
+export function publicResult(r) {
+  return {
+    id: r.id, part: r.part, method: r.method, action: r.action, harness: r.harness, harnesses: r.harnesses,
+    outcome: r.outcome, reason: r.reason || null, detail: r.detail || null, display: r.display || null,
+    backedUp: !!r.backup, words: r.words,
+  };
+}
+
+router.post('/apply', gate, async (req, res) => {
+  const t = take(req.body, 'plan');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const { rec } = t;
+  let input;
+  let fresh;
+  try {
+    input = await buildSetupInput(rec.request);
+    fresh = planSetup(input);
+  } catch (e) {
+    return fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+  // The plan on disk now is not the plan the person was shown: nothing is written.
+  if (fingerprintPlan(fresh) !== rec.fp) return fail(res, 409, 'plan_changed');
+  let out;
+  try {
+    out = await applySetup(input, installerCtx(), { expectBasis: rec.basis });
+  } catch (e) {
+    return fail(res, 500, 'apply_failed', { error: e && e.message });
+  }
+  if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : 'apply_failed');
+  const results = out.results.map(publicResult);
+  res.json({
+    ok: true,
+    runId: out.runId,
+    results,
+    writtenAt: out.writtenAt,
+    recorded: out.recorded,
+    restart: results.some((r) => r.outcome === 'written' || r.outcome === 'created') ? out.restart : null,
+    backupWords: results.some((r) => r.backedUp) ? BACKUP_WORDS : null,
+    repoWords: fresh.repoWords || null,
+    undoWords: out.runId ? { simple: 'Undo puts these back, for 30 days.', pro: `Run ${out.runId}: Undo restores the copies, for 30 days, on this computer.` } : null,
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// Runs and undo
+// ─────────────────────────────────────────────────────────────────────────
+
+router.get('/runs', (_req, res) => {
+  try { res.json({ ok: true, runs: listRuns() }); } catch (e) { fail(res, 500, 'plan_failed', { error: e && e.message }); }
+});
+
+export async function undoCtx() {
+  const { platform, home, env } = target();
+  const bins = ['claude', 'codex', 'agy', 'opencode'];
+  const clis = dep('clis') || await detectClis(bins, dep('deps') || detectDeps(home)).catch(() => ({ checked: false, byBin: {} }));
+  return installerCtx({ platform, home, env, clis, ...(dep('io') ? { io: dep('io') } : {}) });
+}
+
+function publicUndoItem(u) {
+  return { id: u.id, part: u.part, method: u.method, harness: u.harness, action: u.action, reason: u.reason || null, display: u.display || null, words: u.words };
+}
+
+router.post('/undo-plan', gate, async (req, res) => {
+  const b = req.body;
+  if (!isPlainObject(b) || Object.keys(b).length !== 1 || typeof b.runId !== 'string' || !RUN_ID_RE.test(b.runId)) return badRequest(res, { error: 'The request body must be {runId}.' });
+  let plan;
+  try { plan = planUndo(b.runId, await undoCtx()); } catch (e) { return fail(res, 500, 'plan_failed', { error: e && e.message }); }
+  const items = plan.items.map(publicUndoItem);
+  if (!plan.ok) {
+    return res.json({ ok: false, runId: b.runId, reason: plan.reason, words: words(plan.reason), items, refusals: plan.refusals.map(publicUndoItem), token: null });
+  }
+  const t = issue({ kind: 'undo', runId: b.runId, basis: plan.basis });
+  res.json({
+    ok: true, runId: b.runId, ...t, items, refusals: [],
+    words: { simple: `Undo puts back ${items.length} thing${items.length === 1 ? '' : 's'} on this computer, exactly as they were.`, pro: `Restores ${items.length} item(s) from run ${b.runId}; all or nothing.` },
+  });
+});
+
+router.post('/undo', gate, async (req, res) => {
+  const t = take(req.body, 'undo');
+  if (t.bad) return badRequest(res, { error: 'The request body must be {token}.' });
+  if (t.code) return fail(res, 409, t.code);
+  const { rec } = t;
+  let out;
+  try { out = await executeUndo(rec.runId, await undoCtx(), { expectBasis: rec.basis }); } catch (e) { return fail(res, 500, 'apply_failed', { error: e && e.message }); }
+  if (!out.ok && out.reason === 'busy') return fail(res, 409, 'busy');
+  if (!out.ok && out.reason === 'config_changed') return fail(res, 409, 'plan_changed');
+  if (!out.ok && (!out.results || !out.results.length)) return fail(res, 409, out.reason || 'apply_failed', { items: (out.refusals || []).map(publicUndoItem) });
+  res.json({
+    ok: !!out.ok, runId: out.runId || null, undoes: rec.runId, complete: out.complete === true,
+    results: (out.results || []).map((r) => ({ id: r.id, part: r.part, method: r.method, action: r.action, outcome: r.outcome, reason: r.reason || null, display: r.display || null, words: r.words })),
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// GET /harnesses
+// ─────────────────────────────────────────────────────────────────────────
+
+const PICK_FIRST = ['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode', 'cursor'];
+
+router.get('/harnesses', async (_req, res) => {
+  try {
+    const { platform, home } = target();
+    const deps = dep('deps') || detectDeps(home);
+    const [running, tools] = await Promise.all([
+      dep('running') ? Promise.resolve({ checked: true, byId: Object.fromEntries(Object.entries(dep('running')).map(([k, v]) => [k, !!(v && v.running)])) }) : detectRunning(deps),
+      dep('detected') ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }]))) : detectTools({ home, deps }).catch(() => ({})),
+    ]);
+    const list = [];
+    for (const id of HARNESS_IDS) {
+      const a = adapterFor(id);
+      const canConnect = { mcp: false, skills: false, instructions: false };
+      if (PICK_FIRST.includes(id) || id === 'custom') {
+        try {
+          const input = await buildSetupInput({ harnesses: [id], role: 'build', domain: 'x', project: 'x' });
+          const plan = planSetup({ ...input, domain: 'x', project: 'x', repo: undefined });
+          for (const part of ['mcp', 'skills']) {
+            const its = plan.items.filter((i) => i.part === part);
+            canConnect[part] = its.length > 0 && its.every((i) => i.action !== 'refuse');
+          }
+          // Instructions need a project's folder; whether the file can be written depends on the table only.
+          const ins = plan.items.filter((i) => i.part === 'instructions' && i.reason !== 'repo_not_set' && i.reason !== 'project_not_set');
+          canConnect.instructions = id !== 'claude-desktop' && !ins.some((i) => i.reason === 'no_instruction_file' || i.reason === 'location_unverified');
+        } catch { /* a harness that cannot be planned reads as can't-connect */ }
+      }
+      const isRunning = running && running.byId ? running.byId[id] === true : false;
+      const found = tools && tools[id] && tools[id].detected;
+      list.push({
+        id,
+        label: id === 'custom' ? 'Another agent harness' : (a ? a.label : id),
+        detected: isRunning ? 'running' : found ? 'installed' : null,
+        canConnect,
+        ...(id === 'custom' ? { custom: true } : {}),
+        ...(PICK_FIRST.includes(id) || id === 'custom' ? {} : { more: true }),
+      });
+    }
+    list.sort((x, y) => {
+      const ix = PICK_FIRST.indexOf(x.id); const iy = PICK_FIRST.indexOf(y.id);
+      const rx = ix === -1 ? (x.id === 'custom' ? 99 : 50) : ix; const ry = iy === -1 ? (y.id === 'custom' ? 99 : 50) : iy;
+      return rx - ry;
+    });
+    res.json({ ok: true, platform, harnesses: list });
+  } catch (e) {
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// GET /prompt
+// ─────────────────────────────────────────────────────────────────────────
+
+function queryBody(q) {
+  const o = {};
+  for (const k of ['harness', 'role', 'domain', 'project']) if (typeof q[k] === 'string' && q[k]) o[k] = q[k];
+  const extra = Object.keys(q).filter((k) => !['harness', 'role', 'domain', 'project'].includes(k));
+  return { body: o, extra };
+}
+
+router.get('/prompt', async (req, res) => {
+  const { body, extra } = queryBody(req.query);
+  if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
+  const v = await validateRequest(body);
+  if (!v.request) return badRequest(res, v);
+  try {
+    const input = await buildSetupInput(v.request);
+    const plan = planSetup(input);
+    res.json({ ok: true, text: promptFor(plan, input) });
+  } catch (e) { fail(res, 500, 'plan_failed', { error: e && e.message }); }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// GET /checklist — step 3, from the existing checks
+// ─────────────────────────────────────────────────────────────────────────
+
+const FIVE_MIN = 5 * 60 * 1000;
+
+function agoWords(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 90) return 'just now';
+  const m = Math.round(s / 60);
+  if (m < 90) return `${m} minutes ago`;
+  const h = Math.round(m / 60);
+  if (h < 36) return `${h} hours ago`;
+  return `${Math.round(h / 24)} days ago`;
+}
+
+function machineRowsFor(home, repo) {
+  const seam = dep('machineRows');
+  if (typeof seam === 'function') return seam(home);
+  if (Array.isArray(seam)) return seam;
+  if (!home) return [];
+  try {
+    const skills = appPath('skills');
+    return collectMachineSetup({ home, repo: repo || '', skillsDir: existsSync(skills) ? skills : null, domainsDir: getDomainsDir() });
+  } catch { return []; }
+}
+
+async function topicFor(domain) {
+  if (!domain) return null;
+  try {
+    const idx = path.join(getDomainsDir(), domain, 'wiki', 'index.md');
+    const text = readFileSync(idx, 'utf8').slice(0, 200000);
+    const m = /\[\[([^\]|#]+)(?:\|([^\]]+))?\]\]/.exec(text);
+    const title = m ? (m[2] || m[1]).trim() : '';
+    if (title && title.length <= 80) return title;
+  } catch { /* none */ }
+  return domain;
+}
+
+router.get('/checklist', async (req, res) => {
+  const q = req.query;
+  const extra = Object.keys(q).filter((k) => !['harness', 'role', 'domain', 'project', 'since'].includes(k));
+  if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
+  const v = await validateRequest({ harness: q.harness, role: typeof q.role === 'string' ? q.role : undefined, domain: q.domain || undefined, project: q.project || undefined });
+  if (!v.request) return badRequest(res, v);
+  const { harnesses: [harness], role, domain, project } = v.request;
+  let since = null;
+  if (q.since !== undefined) {
+    since = typeof q.since === 'string' ? Date.parse(q.since) : NaN;
+    if (!Number.isFinite(since)) return badRequest(res, { error: 'since must be a time.' });
+  }
+  try {
+    const { platform, home } = target();
+    const label = labelOf(harness);
+    const repo = domain && project ? getProjectRepo(domain, project) : null;
+    let repoOk = false;
+    try { repoOk = !!repo && statSync(repo).isDirectory(); } catch { repoOk = false; }
+    const row = machineRowsFor(home, repoOk ? repo : '').find((r) => r.id === harness) || null;
+    const stamps = dep('usage') || await sessionStampsById();
+    const nowMs = dep('now') ? dep('now') : Date.now();
+    const cmd = (only) => `my-curator setup --harness ${harness} --role ${role}${domain && project ? ` --project ${domain}/${project}` : ''}${only ? ` --only ${only}` : ''}`;
+    const rows = [];
+
+    // 1 · MCP server connection
+    {
+      const bridgeOk = !!row && row.bridge && row.bridge.state === STATES.OK;
+      const started = stamps.started && stamps.started[harness] ? Date.parse(stamps.started[harness]) : null;
+      const used = stamps.used && stamps.used[harness] ? Date.parse(stamps.used[harness]) : null;
+      const seenAt = Math.max(started || 0, used || 0) || null;
+      let r;
+      if (!bridgeOk) {
+        r = { id: 'mcp', state: 'off', words: { simple: `Not connected to ${label} yet`, pro: `No my-curator entry found for ${harness}${row && row.bridge && row.bridge.word ? ` (${row.bridge.word})` : ''}` }, copyStep: { kind: 'command', text: cmd('mcp') } };
+      } else if (seenAt && (since === null || seenAt > since)) {
+        r = { id: 'mcp', state: 'ready', words: { simple: `Connected · used ${agoWords(nowMs - seenAt)}`, pro: `Entry present; last session ${new Date(seenAt).toISOString()}` } };
+      } else {
+        const waited = since !== null ? nowMs - since : 0;
+        r = waited > FIVE_MIN
+          ? { id: 'mcp', state: 'needs-you', words: { simple: `Not started yet · quit and reopen ${label}, then check again`, pro: `No session from ${harness} since ${new Date(since).toISOString()} (${Math.round(waited / 60000)} min)` }, copyStep: { kind: 'command', text: cmd('mcp') } }
+          : { id: 'mcp', state: 'waiting', words: { simple: `Waiting for ${label} to start it · quit and reopen ${label}`, pro: `Entry written; waiting for the first session from ${harness}` } };
+      }
+      rows.push(r);
+    }
+
+    // 2 · Skills
+    {
+      const need = role === 'knowledge' ? ['my-curator'] : ['my-curator', 'curator-continuity'];
+      let r;
+      if (harness === 'claude-desktop') {
+        r = { id: 'skills', state: 'unknown', words: { simple: 'Can\'t be seen from here · upload them in the Claude app', pro: 'Skills for the Claude app\'s chat are account-held; upload the two zips (upload_only).' } };
+      } else {
+        const installed = row && row.skills && Array.isArray(row.skills.installed) ? row.skills.installed : [];
+        const names = new Set(installed.map((s) => (s && (s.name || s.skill)) || s));
+        const have = need.filter((n) => names.has(n));
+        r = have.length === need.length
+          ? { id: 'skills', state: 'ready', words: { simple: `Found · ${have.length}`, pro: `Found: ${have.join(', ')}` } }
+          : { id: 'skills', state: 'waiting', words: { simple: 'Not found yet', pro: `Missing: ${need.filter((n) => !names.has(n)).join(', ')}` }, copyStep: { kind: 'command', text: cmd('skills') } };
+      }
+      rows.push(r);
+    }
+
+    // 3–5 · only with a project
+    if (role !== 'knowledge' && domain && project) {
+      // 3 · Agent instructions
+      {
+        const names = row && Array.isArray(row.instructionNames) && row.instructionNames.length ? row.instructionNames : ['AGENTS.md'];
+        let r;
+        if (!repoOk) {
+          r = { id: 'instructions', state: 'off', words: { simple: 'This project\'s folder is not set on this computer', pro: 'No recorded folder (repo_not_set)' }, copyStep: { kind: 'command', text: cmd('instructions') } };
+        } else {
+          const file = path.join(repo, names[0]);
+          const info = inspectInstructionFile(file, { domain, project, template: TEMPLATE, cap: row && row.instructionCap ? row.instructionCap : null, domainNeeded: false });
+          r = info.present && info.hasBlock && info.current && !info.wrongProject
+            ? { id: 'instructions', state: 'ready', words: { simple: `Current in ${names[0]}`, pro: `${names[0]}: the section is current` } }
+            : info.present && info.hasBlock && !info.wrongProject
+              ? { id: 'instructions', state: 'waiting', words: { simple: `Update ready in ${names[0]}`, pro: `${names[0]}: the section differs from the current text` }, copyStep: { kind: 'command', text: cmd('instructions') } }
+              : { id: 'instructions', state: 'off', words: { simple: `Missing in ${names[0]}`, pro: `${names[0]}: no The Curator section${info.wrongProject ? ' for this project' : ''}` }, copyStep: { kind: 'command', text: cmd('instructions') } };
+        }
+        rows.push(r);
+      }
+      // 4 · Brief
+      {
+        let present = false;
+        try { const b = await workingState.readProjectBrief(domain, project); present = !!(b && b.ok && b.present && String(b.text || '').trim()); } catch { present = false; }
+        rows.push(present
+          ? { id: 'brief', state: 'ready', words: { simple: 'Saved', pro: 'Brief present' } }
+          : { id: 'brief', state: 'off', words: { simple: `Not yet · ask ${label} to draft it`, pro: 'No brief saved (ask the agent to draft it and call save_project_brief)' }, copyStep: { kind: 'prompt', text: composeSetupPrompt({ harness, role, domain, project, os: OS_WORD[platform] }) } });
+      }
+      // 5 · First handoff
+      {
+        let last = null;
+        try {
+          const idx = await workingState.listWorkingScopes(domain, { project, withSaveTimes: true });
+          if (idx && idx.ok && Array.isArray(idx.scopes)) {
+            for (const p of idx.scopes) {
+              if (p && p.scope !== harness) continue;
+              const at = Date.parse(p && (p.writtenAt || p.lastWriteAt));
+              if (Number.isFinite(at) && (last === null || at > last)) last = at;
+            }
+          }
+        } catch { last = null; }
+        rows.push(last !== null
+          ? { id: 'handoff', state: 'ready', words: { simple: `Saved ${agoWords(nowMs - last)}`, pro: `Last save under scope ${harness}: ${new Date(last).toISOString()}` } }
+          : { id: 'handoff', state: 'waiting', words: { simple: `Not yet · it appears after ${label}'s first save`, pro: `No save under scope ${harness} yet` } });
+      }
+    }
+
+    const mcpReady = rows[0].state === 'ready' && rows[1].state === 'ready';
+    let tryIt = null;
+    if (mcpReady) {
+      const d = domain || (await listDomains())[0] || null;
+      const topic = await topicFor(d);
+      if (topic) tryIt = { ask: `what does my brain know about ${topic}?` };
+    }
+    res.json({ ok: true, harness, rows, tryIt });
+  } catch (e) {
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// GET /overview — Setup's sections, the ONE count
+// ─────────────────────────────────────────────────────────────────────────
+
+const section = (id, title, o) => ({ id, title, shown: true, counted: false, state: 'off', items: [], nowYouCan: null, ...o });
+const item = (id, state, simple, pro, act = null) => ({ id, state, words: { simple, pro: pro || simple }, ...(act ? { act } : {}) });
+
+async function agentLinkSeen(rows) {
+  let looked = false;
+  for (const r of rows) {
+    for (const f of r.files || []) {
+      if (!f || !f.present || !f.file) continue;
+      try {
+        const st = statSync(f.file);
+        if (!st.isFile() || st.size > 4 * 1024 * 1024) continue;
+        looked = true;
+        if (/agentlink/i.test(readFileSync(f.file, 'utf8'))) return true;
+      } catch { /* unreadable → not looked */ }
+    }
+  }
+  return looked ? false : null;
+}
+
+router.get('/overview', async (req, res) => {
+  const extra = Object.keys(req.query).filter((k) => !['agentsOnly', 'project'].includes(k));
+  if (extra.length) return badRequest(res, { error: `Unexpected field: ${extra[0]}.` });
+  const agentsOnly = req.query.agentsOnly === '1' || req.query.agentsOnly === 'true';
+  try {
+    const { home } = target();
+    const domains = await listDomains().catch(() => []);
+    // Get started
+    const keys = getApiKeys();
+    const hasKey = !!(keys.geminiApiKey || keys.anthropicApiKey || keys.openrouterApiKey);
+    const keyOk = hasKey || agentsOnly;
+    const dom = domains.length > 0;
+    const s1 = section('get-started', 'Get started', {
+      counted: true,
+      state: dom && keyOk ? 'ready' : 'needs-you',
+      items: [
+        item('api-key', hasKey ? 'ready' : agentsOnly ? 'off' : 'needs-you', hasKey ? 'API key set' : agentsOnly ? 'Not needed for agents only' : 'Add an API key', hasKey ? 'A key is stored on this computer' : agentsOnly ? 'Agents only: no key needed' : 'No key stored', { kind: 'settings', to: 'models' }),
+        item('first-domain', dom ? 'ready' : 'needs-you', dom ? 'You have a domain' : 'Create your first domain', dom ? `${domains.length} domain${domains.length === 1 ? '' : 's'}` : 'No domain yet', { kind: 'domains' }),
+      ],
+      nowYouCan: dom && keyOk ? { simple: `Now you can add sources to ${domains[0]}.`, pro: `Add sources to ${domains[0]}.` } : null,
+    });
+
+    // Your brain
+    let pages = 0;
+    let conversations = 0;
+    for (const d of domains) {
+      try { const st = await getDomainStats(d); pages += Number(st && st.pageCount) || 0; } catch { /* unknown */ }
+      try { const c = await listConversations(d); conversations += Array.isArray(c) ? c.length : 0; } catch { /* unknown */ }
+    }
+    const s2 = section('your-brain', 'Your brain', {
+      shown: dom, counted: dom,
+      state: pages > 0 && conversations > 0 ? 'ready' : 'needs-you',
+      items: [
+        item('first-source', pages > 0 ? 'ready' : 'needs-you', pages > 0 ? 'Your brain has pages' : 'Add your first source', `${pages} page${pages === 1 ? '' : 's'}`, { kind: 'add' }),
+        item('ask-map', conversations > 0 ? 'ready' : 'needs-you', conversations > 0 ? 'You have asked your brain' : 'Ask your brain a question', `${conversations} conversation${conversations === 1 ? '' : 's'}`, { kind: 'ask' }),
+      ],
+      nowYouCan: pages > 0 && conversations > 0 ? { simple: 'Now you can ask your brain and see the pages it read on the Map.', pro: 'Ask, and open the Map.' } : null,
+    });
+
+    // Connect your AI agent
+    const rows = machineRowsFor(home, '');
+    const stamps = dep('usage') || await sessionStampsById();
+    const harnessItems = [];
+    let proven = null;
+    for (const r of rows) {
+      const bridgeOk = r.bridge && r.bridge.state === STATES.OK;
+      if (!bridgeOk) continue;
+      const names = new Set(((r.skills && r.skills.installed) || []).map((s) => (s && (s.name || s.skill)) || s));
+      const sessionSeen = !!((stamps.started && stamps.started[r.id]) || (stamps.used && stamps.used[r.id]));
+      const skillsOk = r.id === 'claude-desktop' ? true : names.has('my-curator');
+      const ready = sessionSeen && skillsOk;
+      if (ready && !proven) proven = r;
+      harnessItems.push(item(`harness:${r.id}`, ready ? 'ready' : 'waiting', `${r.label}: ${ready ? 'connected' : sessionSeen ? 'skills not found' : 'waiting for it to start My Curator'}`, `${r.id}: entry ${bridgeOk ? 'present' : 'absent'}, ${sessionSeen ? 'a session was seen' : 'no session yet'}, skills ${skillsOk ? 'found' : 'missing'}`));
+    }
+    if (!harnessItems.length) harnessItems.push(item('harness', 'needs-you', 'Connect your AI agent', 'No agent harness has a my-curator entry on this computer', { kind: 'connect' }));
+    const s3 = section('connect', 'Connect your AI agent', {
+      counted: true, state: proven ? 'ready' : 'needs-you', items: harnessItems,
+      nowYouCan: proven ? { simple: `Now you can ask ${proven.label} what your brain knows.`, pro: `${proven.id} reads your brain.` } : null,
+    });
+
+    // Team's brain
+    let memberships = 0;
+    try { memberships = getSharedBrains().length; } catch { memberships = 0; }
+    const s4 = section('team', 'Team\'s brain', {
+      shown: memberships > 0, counted: memberships > 0, state: memberships > 0 ? 'ready' : 'off',
+      items: [item('membership', memberships > 0 ? 'ready' : 'off', memberships > 0 ? `${memberships} shared brain${memberships === 1 ? '' : 's'}` : 'Not a member of a Shared Brain yet', `${memberships} connection(s)`, { kind: 'team' })],
+      nowYouCan: memberships > 0 ? { simple: 'Now you can send pages to your Shared Brain and get updates.', pro: 'Send and get updates.' } : null,
+    });
+
+    // Agents' brain — the project named by the query, else the first one found
+    let pickDomain = null;
+    let pickProject = null;
+    const wanted = typeof req.query.project === 'string' && /^[^/]+\/[^/]+$/.test(req.query.project) ? req.query.project.split('/') : null;
+    let projectFound = false;
+    for (const d of domains) {
+      try {
+        const lp = await workingState.listProjects(d);
+        const rowsP = lp && lp.ok && Array.isArray(lp.projects) ? lp.projects : [];
+        for (const p of rowsP) {
+          const name = p && p.project;
+          if (!name) continue;
+          projectFound = true;
+          if (!pickProject || (wanted && wanted[0] === d && wanted[1] === name)) { pickDomain = d; pickProject = name; }
+        }
+      } catch { /* none */ }
+    }
+    let s5;
+    if (!projectFound) {
+      s5 = section('agents-brain', 'Agents\' brain', { shown: false, counted: false, state: 'off' });
+    } else {
+      let brief = false;
+      let foundations = 0;
+      let handoff = false;
+      try { const b = await workingState.readProjectBrief(pickDomain, pickProject); brief = !!(b && b.ok && b.present && String(b.text || '').trim()); } catch { /* unknown */ }
+      try { const f = await workingState.listFoundations(pickDomain, pickProject); foundations = f && f.ok ? Number(f.count) || 0 : 0; } catch { /* unknown */ }
+      try { const idx = await workingState.listWorkingScopes(pickDomain, { project: pickProject, withSaveTimes: true }); handoff = !!(idx && idx.ok && Array.isArray(idx.scopes) && idx.scopes.some((p) => Date.parse(p && (p.writtenAt || p.lastWriteAt)))); } catch { /* unknown */ }
+      const repo = getProjectRepo(pickDomain, pickProject);
+      s5 = section('agents-brain', 'Agents\' brain', {
+        counted: true, state: brief && handoff ? 'ready' : 'needs-you',
+        items: [
+          item('project', 'ready', `Project ${pickProject}`, `${pickDomain}/${pickProject}`),
+          item('folder', repo ? 'ready' : 'needs-you', repo ? 'Project folder set' : 'Choose the project\'s folder', repo ? 'Folder recorded on this computer' : 'No folder recorded (repo_not_set)', repo ? null : { kind: 'folder' }),
+          item('brief', brief ? 'ready' : 'needs-you', brief ? 'Brief saved' : 'Write the brief', brief ? 'Brief present' : 'No brief'),
+          item('foundations', foundations > 0 ? 'ready' : 'off', foundations > 0 ? `${foundations} foundation${foundations === 1 ? '' : 's'}` : 'Foundations (optional)', `${foundations} foundation(s)`),
+          item('handoff', handoff ? 'ready' : 'waiting', handoff ? 'First handoff saved' : 'Not yet · it appears after your agent\'s first save', handoff ? 'A save exists' : 'No save'),
+        ],
+        nowYouCan: brief && handoff ? { simple: 'Now any of your agent harnesses can continue this project.', pro: 'Handoff and brief exist.' } : null,
+      });
+      s5.project = { domain: pickDomain, project: pickProject };
+    }
+
+    // Messaging (optional): counted only once started — an AgentLink entry seen
+    const al = await agentLinkSeen(rows);
+    const s6 = section('messaging', 'Messaging', {
+      shown: memberships > 0, counted: al === true, state: al === true ? 'ready' : 'off',
+      items: [item('messages', al === true ? 'ready' : al === false ? 'off' : 'unknown', al === true ? 'Messages (AgentLink) are connected' : al === false ? 'Messages (AgentLink) not set up' : 'Not checked', al === null ? 'No agent harness file could be read' : `agentlink entry ${al ? 'found' : 'not found'}`)],
+      nowYouCan: al === true ? { simple: 'Now your agents can message each other\'s agents.', pro: 'AgentLink entry present.' } : null,
+    });
+
+    // Orchestrate: never counted until it ships
+    const s7 = section('orchestrate', 'Orchestrate', {
+      shown: harnessItems.filter((i) => i.state === 'ready').length >= 2, counted: false, state: 'off',
+      items: [item('coming', 'off', 'Coming next', 'Orchestration is not built yet.')],
+    });
+
+    const sections = [s1, s2, s3, s4, s5, s6, s7];
+    const counted = sections.filter((s) => s.shown && s.counted);
+    const ready = counted.filter((s) => s.state === 'ready');
+    const next = counted.find((s) => s.state !== 'ready');
+    res.json({
+      ok: true,
+      counted: counted.length,
+      ready: ready.length,
+      next: next ? next.id : null,
+      sections,
+      keptAt: null,
+      stale: false,
+      agentsOnly,
+    });
+  } catch (e) {
+    fail(res, 500, 'plan_failed', { error: e && e.message });
+  }
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// POST /invite — parses; reads nothing, writes nothing
+// ─────────────────────────────────────────────────────────────────────────
+
+router.post('/invite', gate, (req, res) => {
+  const b = req.body;
+  if (!isPlainObject(b) || Object.keys(b).length !== 1 || typeof b.invite !== 'string') return badRequest(res, { error: 'The request body must be {invite}.' });
+  let m;
+  try { m = decodeInviteToken(b.invite.trim()); } catch (e) {
+    return res.status(400).json({ ok: false, reason: 'invalid_invite', error: e && e.message, words: ROUTE_REASONS.invalid_invite });
+  }
+  const sharedBrain = { name: m.name, repo: m.repo, shared_domain: m.shared_domain, branch: m.branch || null };
+  const proj = m.project && typeof m.project === 'object' && typeof m.project.domain === 'string' && typeof m.project.slug === 'string'
+    ? { domain: m.project.domain, slug: m.project.slug, title: typeof m.project.title === 'string' ? m.project.title : null } : null;
+  const role = m.role === 'builder' || m.role === 'reviewer' ? m.role : null;
+  const al = m.agentlink && typeof m.agentlink === 'object' && typeof m.agentlink.name === 'string'
+    ? { name: String(m.agentlink.name).slice(0, 80), shortId: typeof m.agentlink.shortId === 'string' ? m.agentlink.shortId.slice(0, 32) : null } : null;
+  res.json({
+    ok: true, kind: proj ? 'team' : 'shared-brain', sharedBrain,
+    ...(proj ? { project: proj } : {}), ...(role ? { role } : {}), ...(al ? { agentlink: al } : {}),
+    words: { simple: `This invite is for ${m.name}. Join it from Team's brain; you make your own GitHub token there.`, pro: `Invite v${m.v}: ${m.repo} (${m.shared_domain}). Parsed only; nothing was saved.` },
+  });
+});
+
+export default router;

@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "token": null,
+  "expiresAt": null,
+  "platform": "darwin",
+  "role": "knowledge",
+  "harnesses": [
+    "cursor"
+  ],
+  "domain": null,
+  "project": null,
+  "items": [
+    {
+      "id": "mcp:cursor",
+      "harness": "cursor",
+      "part": "mcp",
+      "method": "manual",
+      "action": "refuse",
+      "reason": "location_unverified",
+      "basis": null,
+      "display": null,
+      "vendorReason": null,
+      "harnesses": [
+        "cursor"
+      ],
+      "target": null,
+      "words": {
+        "simple": "The Curator has not checked where Cursor keeps this on macOS yet, so it will not write there. The setup prompt does this part.",
+        "pro": "Cursor: no verified location for Cursor on macOS (location_unverified). The setup prompt does this part."
+      },
+      "restart": false
+    }
+  ],
+  "refusals": [
+    "mcp:cursor"
+  ],
+  "restart": null,
+  "otherWays": {
+    "command": "my-curator setup --harness cursor --role knowledge",
+    "prompt": "You are connecting this agent harness to The Curator, the person's local knowledge app. Work through the steps below in order, tell the person in one line what you did after each step, and stop and ask whenever a step says to ask. Never invent a path, a setting or a command that is not written here. This computer runs macOS.\n\nStep 1 — Connect. Run `my-curator setup --harness cursor --role knowledge` in a terminal. It changes nothing: it prints a preview of what The Curator would change on this computer. Show the person that preview in plain words. Run the same command again with `--yes` added only after the person says yes. If it refuses a part, say which part and why; do not work around it.\n\nIf `my-curator` is not found, tell the person that The Curator's app must be installed and have been opened once on this computer, and stop there.\n\nStep 1b — The installer cannot do the MCP server entry on this computer yet. Do that part yourself, in your own settings, after the person agrees: add a server named `my-curator` that starts \"/Applications/The Curator.app/Contents/Resources/mcp-launcher.sh\" (with ELECTRON_RUN_AS_NODE=1 in its environment). Change nothing else in the file, keep a copy of the file first, and tell the person where you saved the copy.\n\nLast step — Check. Call `list_domains` so Setup in the app can see the connection, then tell the person to quit and reopen this agent harness if the preview said so.\n\nThis text holds no password or API key, and you must not ask for one.\n"
+  },
+  "backupWords": null,
+  "repoWords": null,
+  "writes": false,
+  "words": {
+    "simple": "The Curator changes nothing here. 1 part cannot be done here; each says why and who does it.",
+    "pro": "0 to write, 0 unchanged, 1 refused. 1 part cannot be done here; each says why and who does it."
+  }
+}

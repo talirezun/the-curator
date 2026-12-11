@@ -767,13 +767,15 @@ router.get('/projects/:domain/:project/file', async (req, res) => {
     const okWord = a.edited ? 'edited' : 'current';
     const diffOf = a.blockDiff && (a.edited || !a.current) && !a.wrongProject ? { diff: a.blockDiff } : {};
     if (a.hasBlock && Number.isInteger(a.blockStart)) {
-      const state = a.wrongProject ? 'wrong-project' : !a.current ? 'outdated' : (cap && a.blockPastCap) ? 'past-cap' : okWord;
+      const state = a.wrongProject ? 'wrong-project' : (!a.current && a.updateReady) ? 'update-ready' : !a.current ? 'outdated' : (cap && a.blockPastCap) ? 'past-cap' : okWord;
       out.block = {
-        start: a.blockStart, end: a.blockEnd, state, pill: state === 'current' || state === 'edited' ? 'ok' : 'fix',
+        start: a.blockStart, end: a.blockEnd, state, pill: state === 'current' || state === 'edited' ? 'ok' : state === 'update-ready' ? 'optional' : 'fix',
+        ...(a.updateReady ? { updateReady: true, knownBlock: a.knownBlock } : {}),
         namesProject: a.namesProject, startBytes: a.blockStartBytes, endBytes: a.blockEndBytes, ...diffOf,
       };
     } else if (a.hasBlock) {
-      out.block = { start: null, end: null, state: a.wrongProject ? 'wrong-project' : a.current ? okWord : 'outdated', pill: a.current && !a.wrongProject ? 'ok' : 'fix', namesProject: a.namesProject, ...diffOf };
+      const ur = !a.wrongProject && !a.current && a.updateReady;
+      out.block = { start: null, end: null, state: a.wrongProject ? 'wrong-project' : a.current ? okWord : ur ? 'update-ready' : 'outdated', pill: a.current && !a.wrongProject ? 'ok' : ur ? 'optional' : 'fix', namesProject: a.namesProject, ...diffOf };
     }
     if (cap) {
       // The char offset in `text` where the tool stops reading, or null when

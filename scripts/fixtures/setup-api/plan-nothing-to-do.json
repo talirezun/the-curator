@@ -1,0 +1,73 @@
+{
+  "ok": true,
+  "token": null,
+  "expiresAt": null,
+  "platform": "darwin",
+  "role": "knowledge",
+  "harnesses": [
+    "codex"
+  ],
+  "domain": null,
+  "project": null,
+  "items": [
+    {
+      "id": "mcp:codex",
+      "harness": "codex",
+      "part": "mcp",
+      "method": "toml-append",
+      "action": "none",
+      "basis": "<token>91d45f05d8070760",
+      "display": "~/.codex/config.toml",
+      "harnesses": [
+        "codex"
+      ],
+      "target": {
+        "abs": "/tmp/curator-world/home/.codex/config.toml",
+        "display": "~/.codex/config.toml",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "Codex's settings — My Curator already there",
+        "pro": "~/.codex/config.toml — my-curator entry already as planned"
+      },
+      "restart": false
+    },
+    {
+      "id": "skills:my-curator:~/.agents/skills",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "none",
+      "basis": "<token>dd373813c1fa5387",
+      "display": "~/.agents/skills/my-curator",
+      "skillName": "my-curator",
+      "replacingEdited": false,
+      "target": {
+        "abs": "/tmp/curator-world/home/.agents/skills/my-curator",
+        "display": "~/.agents/skills/my-curator",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "Skills — my-curator already there",
+        "pro": "~/.agents/skills/my-curator — already the shipped version"
+      },
+      "restart": false
+    }
+  ],
+  "refusals": [],
+  "restart": null,
+  "otherWays": {
+    "command": "my-curator setup --harness codex --role knowledge",
+    "prompt": "You are connecting this agent harness to The Curator, the person's local knowledge app. Work through the steps below in order, tell the person in one line what you did after each step, and stop and ask whenever a step says to ask. Never invent a path, a setting or a command that is not written here. This computer runs macOS.\n\nStep 1 — Connect. Run `my-curator setup --harness codex --role knowledge` in a terminal. It changes nothing: it prints a preview of what The Curator would change on this computer. Show the person that preview in plain words. Run the same command again with `--yes` added only after the person says yes. If it refuses a part, say which part and why; do not work around it.\n\nIf `my-curator` is not found, tell the person that The Curator's app must be installed and have been opened once on this computer, and stop there.\n\nLast step — Check. Call `list_domains` so Setup in the app can see the connection, then tell the person to quit and reopen this agent harness if the preview said so.\n\nThis text holds no password or API key, and you must not ask for one.\n"
+  },
+  "backupWords": null,
+  "repoWords": null,
+  "writes": false,
+  "words": {
+    "simple": "Everything is already set up. The Curator changes nothing.",
+    "pro": "All items unchanged."
+  }
+}

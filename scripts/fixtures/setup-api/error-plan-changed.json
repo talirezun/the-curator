@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "reason": "plan_changed",
+  "words": {
+    "simple": "What would change is no longer what you were shown. Nothing was written — preview again.",
+    "pro": "The plan differs from the one that was previewed (plan_changed). Nothing was written."
+  }
+}

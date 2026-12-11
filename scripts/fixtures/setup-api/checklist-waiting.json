@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "harness": "codex",
+  "rows": [
+    {
+      "id": "mcp",
+      "state": "waiting",
+      "words": {
+        "simple": "Waiting for Codex to start it · quit and reopen Codex",
+        "pro": "Entry written; waiting for the first session from codex"
+      }
+    },
+    {
+      "id": "skills",
+      "state": "ready",
+      "words": {
+        "simple": "Found · 1",
+        "pro": "Found: my-curator"
+      }
+    }
+  ],
+  "tryIt": null
+}

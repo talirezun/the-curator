@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "kind": "shared-brain",
+  "sharedBrain": {
+    "name": "Acme team",
+    "repo": "acme/team-brain",
+    "shared_domain": "early-computing",
+    "branch": "main"
+  },
+  "words": {
+    "simple": "This invite is for Acme team. Join it from Team's brain; you make your own GitHub token there.",
+    "pro": "Invite v1: acme/team-brain (early-computing). Parsed only; nothing was saved."
+  }
+}

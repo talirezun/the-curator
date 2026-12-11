@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "reason": "busy",
+  "words": {
+    "simple": "Another Setup change is running on this computer. Wait a moment, then try again.",
+    "pro": "The cross-process Setup lock is held (busy)."
+  }
+}

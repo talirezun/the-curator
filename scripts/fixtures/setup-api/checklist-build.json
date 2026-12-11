@@ -1,0 +1,49 @@
+{
+  "ok": true,
+  "harness": "codex",
+  "rows": [
+    {
+      "id": "mcp",
+      "state": "ready",
+      "words": {
+        "simple": "Connected · used just now",
+        "pro": "Entry present; last session <iso>"
+      }
+    },
+    {
+      "id": "skills",
+      "state": "ready",
+      "words": {
+        "simple": "Found · 2",
+        "pro": "Found: my-curator, curator-continuity"
+      }
+    },
+    {
+      "id": "instructions",
+      "state": "ready",
+      "words": {
+        "simple": "Current in AGENTS.md",
+        "pro": "AGENTS.md: the section is current"
+      }
+    },
+    {
+      "id": "brief",
+      "state": "ready",
+      "words": {
+        "simple": "Saved",
+        "pro": "Brief present"
+      }
+    },
+    {
+      "id": "handoff",
+      "state": "waiting",
+      "words": {
+        "simple": "Not yet · it appears after Codex's first save",
+        "pro": "No save under scope codex yet"
+      }
+    }
+  ],
+  "tryIt": {
+    "ask": "what does my brain know about Exhibit Machines?"
+  }
+}

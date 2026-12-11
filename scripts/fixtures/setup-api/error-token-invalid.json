@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "reason": "token_invalid",
+  "words": {
+    "simple": "This preview was already used, or is unknown. Preview again.",
+    "pro": "Unknown or already-used token (token_invalid)."
+  }
+}

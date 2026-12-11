@@ -1,0 +1,8 @@
+{
+  "ok": false,
+  "reason": "token_expired",
+  "words": {
+    "simple": "This preview is more than 10 minutes old. Preview again.",
+    "pro": "Token older than 10 minutes (token_expired)."
+  }
+}

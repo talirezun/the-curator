@@ -1,0 +1,154 @@
+{
+  "ok": true,
+  "token": "<token>",
+  "expiresAt": "<iso>",
+  "platform": "darwin",
+  "role": "build",
+  "harnesses": [
+    "codex"
+  ],
+  "domain": "early-computing",
+  "project": "exhibit-site",
+  "items": [
+    {
+      "id": "mcp:codex",
+      "harness": "codex",
+      "part": "mcp",
+      "method": "toml-append",
+      "action": "none",
+      "basis": "<token>91d45f05d8070760",
+      "display": "~/.codex/config.toml",
+      "harnesses": [
+        "codex"
+      ],
+      "target": {
+        "abs": "/tmp/curator-world/home/.codex/config.toml",
+        "display": "~/.codex/config.toml",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "Codex's settings — My Curator already there",
+        "pro": "~/.codex/config.toml — my-curator entry already as planned"
+      },
+      "restart": false
+    },
+    {
+      "id": "skills:my-curator:~/.agents/skills",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "none",
+      "basis": "<token>dd373813c1fa5387",
+      "display": "~/.agents/skills/my-curator",
+      "skillName": "my-curator",
+      "replacingEdited": false,
+      "target": {
+        "abs": "/tmp/curator-world/home/.agents/skills/my-curator",
+        "display": "~/.agents/skills/my-curator",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "Skills — my-curator already there",
+        "pro": "~/.agents/skills/my-curator — already the shipped version"
+      },
+      "restart": false
+    },
+    {
+      "id": "skills:curator-continuity:~/.agents/skills",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "part": "skills",
+      "method": "dir-copy",
+      "action": "add",
+      "basis": "absent",
+      "display": "~/.agents/skills/curator-continuity",
+      "skillName": "curator-continuity",
+      "replacingEdited": false,
+      "target": {
+        "abs": "/tmp/curator-world/home/.agents/skills/curator-continuity",
+        "display": "~/.agents/skills/curator-continuity",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "Skills — add curator-continuity",
+        "pro": "~/.agents/skills/curator-continuity — add (copy of the shipped skill)"
+      },
+      "restart": false
+    },
+    {
+      "id": "marker",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "part": "marker",
+      "method": "section-write",
+      "action": "add",
+      "basis": "absent",
+      "display": "exhibit-site/.curator-project",
+      "repoName": "exhibit-site",
+      "fileName": ".curator-project",
+      "diff": {
+        "before": null,
+        "after": "early-computing/exhibit-site"
+      },
+      "target": {
+        "abs": "/tmp/curator-world/exhibit-site/.curator-project",
+        "display": "exhibit-site/.curator-project",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "The project line in .curator-project — add",
+        "pro": "exhibit-site/.curator-project — add the project line"
+      },
+      "restart": false
+    },
+    {
+      "id": "instructions:AGENTS.md",
+      "harness": "codex",
+      "harnesses": [
+        "codex"
+      ],
+      "part": "instructions",
+      "method": "section-write",
+      "display": "exhibit-site/AGENTS.md",
+      "repoName": "exhibit-site",
+      "fileName": "AGENTS.md",
+      "cap": 32768,
+      "action": "add",
+      "basis": "absent",
+      "diff": {
+        "before": null,
+        "after": "## Working state\n\nThis repository's working state lives in The Curator (project `early-computing/exhibit-site`, see\n`.curator-project`). At the START of every session call the my-curator MCP tool\n`get_project_context` with project \"exhibit-site\" and read the brief and latest\nhandoff before acting. When the user says continue or resume, or you come back after a\npause, call `get_project_context` again before acting — another agent harness or computer may have\nsaved since. SAVE with `save_working_state` under project \"exhibit-site\" with the\n`scope` argument set to your agent harness's name — \"claude-code\" if you are Claude Code,\n\"antigravity\" if you are Antigravity, \"opencode\" if you are opencode, otherwise your\nagent harness's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never\nsave under another agent harness's scope. Save after every material\ndecision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,\nso send the complete state each time. Pass `harness` as that same name and `model` as\nyour exact model id if you know it (omit it otherwise — never search files for it), and\nrecord the `seen` map as `foundations_read`.\n\nThis project also keeps foundations — the project's reference documents, such as its architecture and firm\ndecisions — that travel with it. `get_project_context` is the call that returns them with\nthe brief and handoff, so make it your first action of the session, before you read code\nor run anything. Its `seen` map holds their hashes: passing that back as `foundations_read`\non every save is how the next session learns which of them changed.\n\nSome foundations may be skeletons — prompts, not facts; the document says so\nat the top. As you learn the project, fill each one and save it with\n`save_foundation` (`commissioned_by_owner: true` — this block is the owner's\ncommission). If the project has a repository, export the filled\nfoundations into its `docs/` folder on the first commit.\n\nFoundations marked \"Always read\" arrive with their text; the rest arrive as an index.\nOpen any of them by name with `get_project_context` and `slugs` when the work calls\nfor it — the brief's \"Read before you…\" section says which. An index entry with no\ntext is a document waiting to be asked for, not one that is missing.\n"
+      },
+      "target": {
+        "abs": "/tmp/curator-world/exhibit-site/AGENTS.md",
+        "display": "exhibit-site/AGENTS.md",
+        "os": "darwin"
+      },
+      "words": {
+        "simple": "AGENTS.md in exhibit-site — add The Curator's section",
+        "pro": "exhibit-site/AGENTS.md — add the section"
+      },
+      "restart": false
+    }
+  ],
+  "refusals": [],
+  "restart": null,
+  "otherWays": {
+    "command": "my-curator setup --harness codex --role build --project early-computing/exhibit-site",
+    "prompt": "You are connecting this agent harness to The Curator, the person's local knowledge app. Work through the steps below in order, tell the person in one line what you did after each step, and stop and ask whenever a step says to ask. Never invent a path, a setting or a command that is not written here. This computer runs macOS.\n\nStep 1 — Connect. Run `my-curator setup --harness codex --role build --project early-computing/exhibit-site` in a terminal. It changes nothing: it prints a preview of what The Curator would change on this computer. Show the person that preview in plain words. Run the same command again with `--yes` added only after the person says yes. If it refuses a part, say which part and why; do not work around it.\n\nIf `my-curator` is not found, tell the person that The Curator's app must be installed and have been opened once on this computer, and stop there.\n\nStep 2 — Brief. Read the repository's README and its top-level files, and ask the person at most three short questions: what the project is for, who it is for, and what must never break. Draft the project's brief from the repository and the answers (what it is, how to work on it, the decisions not to re-litigate), show the draft, and save it with `save_project_brief` (domain `early-computing`, project `exhibit-site`) only after the person agrees. Send the complete brief.\n\nStep 3 — Foundations. If the repository has a `docs/` folder, ask the person once whether to keep any of its documents as foundations (the project's reference documents). For each one they choose, save it with `save_foundation` (`commissioned_by_owner: true`), one call per document, complete text. Or tell them they can add them later in the app: Agents' brain › Foundations › Add.\n\nLast step — Check. Call `get_project_context` with project `exhibit-site` so Setup in the app can see the connection, then tell the person to quit and reopen this agent harness if the preview said so.\n\nThis text holds no password or API key, and you must not ask for one.\n"
+  },
+  "backupWords": "A copy of each file is kept first. Undo puts them back, for 30 days.",
+  "repoWords": "The Curator changes the file; it does not commit it.",
+  "writes": true,
+  "words": {
+    "simple": "The Curator changes 3 things on this computer.",
+    "pro": "3 to write, 2 unchanged, 0 refused."
+  }
+}

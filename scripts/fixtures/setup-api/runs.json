@@ -1,0 +1,81 @@
+{
+  "ok": true,
+  "runs": [
+    {
+      "runId": "<runId>",
+      "at": "<iso>",
+      "kind": "apply",
+      "undoes": null,
+      "harnesses": [
+        "cursor"
+      ],
+      "undone": false,
+      "items": [
+        {
+          "id": "mcp:cursor",
+          "part": "mcp",
+          "method": "json-merge",
+          "action": "add",
+          "outcome": "written",
+          "reason": null,
+          "display": "~/.cursor/mcp.json",
+          "words": {
+            "simple": "Cursor's settings — add My Curator, The Curator's MCP server",
+            "pro": "~/.cursor/mcp.json — add the my-curator entry"
+          }
+        },
+        {
+          "id": "skills:my-curator:~/.agents/skills",
+          "part": "skills",
+          "method": "dir-copy",
+          "action": "none",
+          "outcome": "unchanged",
+          "reason": null,
+          "display": "~/.agents/skills/my-curator",
+          "words": {
+            "simple": "Skills — my-curator already there",
+            "pro": "~/.agents/skills/my-curator — already the shipped version"
+          }
+        }
+      ]
+    },
+    {
+      "runId": "<runId>",
+      "at": "<iso>",
+      "kind": "apply",
+      "undoes": null,
+      "harnesses": [
+        "codex"
+      ],
+      "undone": false,
+      "items": [
+        {
+          "id": "mcp:codex",
+          "part": "mcp",
+          "method": "toml-append",
+          "action": "add",
+          "outcome": "created",
+          "reason": null,
+          "display": "~/.codex/config.toml",
+          "words": {
+            "simple": "Codex's settings — add My Curator, The Curator's MCP server",
+            "pro": "~/.codex/config.toml — add the my-curator entry"
+          }
+        },
+        {
+          "id": "skills:my-curator:~/.agents/skills",
+          "part": "skills",
+          "method": "dir-copy",
+          "action": "add",
+          "outcome": "created",
+          "reason": null,
+          "display": "~/.agents/skills/my-curator",
+          "words": {
+            "simple": "Skills — add my-curator",
+            "pro": "~/.agents/skills/my-curator — add (copy of the shipped skill)"
+          }
+        }
+      ]
+    }
+  ]
+}
