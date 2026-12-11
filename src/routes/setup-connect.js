@@ -6,6 +6,7 @@
  *
  *   GET  /overview        Setup's sections, one count (READ-ONLY, content-free)
  *   GET  /harnesses       the agent harnesses the picker offers, what this computer can connect
+ *                         (kept 30 s; a declared cross-site read is refused — audit L7)
  *   POST /plan            {harness|harnesses, role, domain?, project?, parts?, replaceEdited?}
  *                         → the preview and a single-use token. WRITES NOTHING.
  *   POST /apply           {token} → re-plans from disk, refuses if the plan moved, writes
@@ -86,7 +87,7 @@ let _deps = null;
  *   clis, detected, running, appx, env, io, ctx (applySetup/executeUndo ctx),
  *   now (ms), usage (sessionStamps answer), launch ({launch, launcherState}), machineRows.
  */
-export function __setSetupDeps(d) { _deps = d || null; }
+export function __setSetupDeps(d) { _deps = d || null; harnessesCache = null; }
 const dep = (k) => (_deps && Object.hasOwn(_deps, k) ? _deps[k] : undefined);
 
 export const HARNESS_IDS = Object.freeze([...listHarnesses(), 'custom']);
@@ -459,6 +460,7 @@ router.post('/apply', gate, async (req, res) => {
   }
   if (!out.ok) return fail(res, 409, out.reason === 'busy' ? 'busy' : 'apply_failed');
   const results = out.results.map(publicResult);
+  dropHarnessesCache();
   // Audit F2: Undo is promised only when Undo can do it.
   const undo = await undoAnswer(out.runId);
   res.json({
@@ -517,6 +519,7 @@ router.post('/undo', gate, async (req, res) => {
   const { rec } = t;
   let out;
   try { out = await executeUndo(rec.runId, await undoCtx(), { expectBasis: rec.basis }); } catch (e) { return fail(res, 500, 'apply_failed', { error: e && e.message }); }
+  dropHarnessesCache();
   if (!out.ok && out.reason === 'busy') return fail(res, 409, 'busy');
   if (!out.ok && out.reason === 'config_changed') return fail(res, 409, 'plan_changed');
   if (!out.ok && (!out.results || !out.results.length)) return fail(res, 409, out.reason || 'apply_failed', { items: (out.refusals || []).map(publicUndoItem) });
@@ -534,7 +537,32 @@ router.post('/undo', gate, async (req, res) => {
 
 const PICK_FIRST = ['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode', 'cursor'];
 
-router.get('/harnesses', async (_req, res) => {
+/**
+ * Audit L7. Detection starts login shells (one per vendor command looked
+ * for), so the answer is kept 30 s — another page cannot make this computer
+ * start shells in a loop by asking again — and dropped after every apply or
+ * undo (the picker then reads fresh). A browser fetch from ANOTHER site is
+ * refused when the browser says so (Sec-Fetch-Site); the global Host guard
+ * already refuses a rebinding name.
+ */
+export const HARNESSES_CACHE_MS = 30_000;
+let harnessesCache = null; // {at, body}
+let harnessDetections = 0;
+/** TEST-ONLY: how many times detection really ran. */
+export function __harnessDetections() { return harnessDetections; }
+export function dropHarnessesCache() { harnessesCache = null; }
+
+/** Refuse a cross-site browser read when the browser declares it. */
+export function sameSiteOnly(req, res, next) {
+  const site = req.get('sec-fetch-site');
+  if (site && site !== 'same-origin' && site !== 'none') return fail(res, 403, 'origin_refused');
+  next();
+}
+
+router.get('/harnesses', sameSiteOnly, async (_req, res) => {
+  const nowMs = Date.now();
+  if (harnessesCache && nowMs - harnessesCache.at < HARNESSES_CACHE_MS) return res.json(harnessesCache.body);
+  harnessDetections++;
   try {
     const { platform, home } = target();
     const deps = dep('deps') || detectDeps(home);
@@ -575,7 +603,9 @@ router.get('/harnesses', async (_req, res) => {
       const rx = ix === -1 ? (x.id === 'custom' ? 99 : 50) : ix; const ry = iy === -1 ? (y.id === 'custom' ? 99 : 50) : iy;
       return rx - ry;
     });
-    res.json({ ok: true, platform, harnesses: list });
+    const body = { ok: true, platform, harnesses: list };
+    harnessesCache = { at: nowMs, body };
+    res.json(body);
   } catch (e) {
     fail(res, 500, 'plan_failed', { error: e && e.message });
   }
@@ -959,23 +989,89 @@ router.get('/overview', async (req, res) => {
 // POST /invite — parses; reads nothing, writes nothing
 // ─────────────────────────────────────────────────────────────────────────
 
+/**
+ * The Join-a-team invite, as Setup reads it (audit L5; contract §7). Shared
+ * Brain's own join flow keeps `decodeInviteToken` (v1) unchanged; only this
+ * route also reads v2:
+ *   {v: 2, repo, name, shared_domain, branch, storage_type, data_handling_terms,
+ *    project?: {domain, slug, title?}, role?: 'builder'|'reviewer', agentlink?: {name, shortId?}}
+ * The v1 part is validated by `decodeInviteToken` itself (re-encoded as v1);
+ * every v2 field is checked for shape; a v2 invite with ANY other key is refused,
+ * and no string anywhere may look like a credential or a link (an invite never
+ * carries a GitHub token, an admin code, an AgentLink invite link or an approval
+ * id). The same field checks apply to a v1 invite that carries the v2 fields.
+ * Throws an Error with a plain message; returns `{base, project, role, agentlink, v}`.
+ */
+const INVITE_V2_KEYS = new Set(['v', 'storage_type', 'repo', 'name', 'shared_domain', 'branch', 'data_handling_terms', 'project', 'role', 'agentlink']);
+const CREDENTIAL_RE = /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|xox[abpr]-[A-Za-z0-9-]{10,})|[a-z][a-z0-9+.-]*:\/\//i;
+const ONE_LINE = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f\u007f\u2028\u2029]/.test(v);
+function inviteStrings(v, out = []) {
+  if (typeof v === 'string') out.push(v);
+  else if (Array.isArray(v)) v.forEach((x) => inviteStrings(x, out));
+  else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { out.push(k); inviteStrings(x, out); }
+  return out;
+}
+export function parseSetupInvite(token) {
+  if (typeof token !== 'string' || !token.startsWith('sbi_') || token.length > 8192 || !/^sbi_[A-Za-z0-9_-]+$/.test(token)) {
+    return decodeInviteToken(token); // its own sentence for each of these
+  }
+  let raw;
+  try { raw = JSON.parse(Buffer.from(token.slice(4).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')); } catch { raw = null; }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return decodeInviteToken(token);
+  let base;
+  if (raw.v === 2) {
+    const extra = Object.keys(raw).filter((k) => !INVITE_V2_KEYS.has(k));
+    if (extra.length) throw new Error('Invite code: it carries a field an invite never has. Ask your admin for a new invite.');
+    const v1 = {};
+    for (const k of ['storage_type', 'repo', 'name', 'shared_domain', 'branch', 'data_handling_terms']) if (raw[k] !== undefined) v1[k] = raw[k];
+    const reenc = `sbi_${Buffer.from(JSON.stringify({ v: 1, ...v1 }), 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+    base = decodeInviteToken(reenc);
+    base.v = 2;
+  } else {
+    base = decodeInviteToken(token); // v1 (and its own refusal for v3+)
+  }
+  if (inviteStrings(raw).some((x) => CREDENTIAL_RE.test(x))) {
+    throw new Error('Invite code: it holds something that looks like a password, a token or a link. An invite never does — do not use it, and ask your admin for a new one.');
+  }
+  let project = null;
+  if (raw.project !== undefined) {
+    const pj = raw.project;
+    if (!isPlainObject(pj) || Object.keys(pj).some((k) => !['domain', 'slug', 'title'].includes(k))) throw new Error('Invite code: its project is not readable.');
+    if (typeof pj.domain !== 'string' || !PROJECT_RE.test(pj.domain) || !workingState.isSafeSegment(pj.domain)) throw new Error('Invite code: its project\'s domain is not a usable name.');
+    if (typeof pj.slug !== 'string' || !PROJECT_RE.test(pj.slug) || !workingState.isSafeSegment(pj.slug)) throw new Error('Invite code: its project\'s name is not a usable name.');
+    if (pj.title !== undefined && pj.title !== null && !ONE_LINE(pj.title, 120)) throw new Error('Invite code: its project\'s title must be one line of at most 120 characters.');
+    project = { domain: pj.domain, slug: pj.slug, title: typeof pj.title === 'string' ? pj.title : null };
+  }
+  let role = null;
+  if (raw.role !== undefined) {
+    if (raw.role !== 'builder' && raw.role !== 'reviewer') throw new Error('Invite code: its role must be builder or reviewer.');
+    role = raw.role;
+  }
+  let agentlink = null;
+  if (raw.agentlink !== undefined) {
+    const al = raw.agentlink;
+    if (!isPlainObject(al) || Object.keys(al).some((k) => !['name', 'shortId'].includes(k))) throw new Error('Invite code: its AgentLink part is not readable.');
+    if (!ONE_LINE(al.name, 80)) throw new Error('Invite code: its AgentLink name must be one line of at most 80 characters.');
+    if (al.shortId !== undefined && al.shortId !== null && (typeof al.shortId !== 'string' || !/^[A-Za-z0-9_-]{1,32}$/.test(al.shortId))) throw new Error('Invite code: its AgentLink short ID is not readable.');
+    agentlink = { name: al.name, shortId: typeof al.shortId === 'string' ? al.shortId : null };
+  }
+  return { base, project, role, agentlink, v: base.v };
+}
+
 router.post('/invite', gate, (req, res) => {
   const b = req.body;
   if (!isPlainObject(b) || Object.keys(b).length !== 1 || typeof b.invite !== 'string') return badRequest(res, { error: 'The request body must be {invite}.' });
   let m;
-  try { m = decodeInviteToken(b.invite.trim()); } catch (e) {
+  try { m = parseSetupInvite(b.invite.trim()); } catch (e) {
     return res.status(400).json({ ok: false, reason: 'invalid_invite', error: e && e.message, words: ROUTE_REASONS.invalid_invite });
   }
-  const sharedBrain = { name: m.name, repo: m.repo, shared_domain: m.shared_domain, branch: m.branch || null };
-  const proj = m.project && typeof m.project === 'object' && typeof m.project.domain === 'string' && typeof m.project.slug === 'string'
-    ? { domain: m.project.domain, slug: m.project.slug, title: typeof m.project.title === 'string' ? m.project.title : null } : null;
-  const role = m.role === 'builder' || m.role === 'reviewer' ? m.role : null;
-  const al = m.agentlink && typeof m.agentlink === 'object' && typeof m.agentlink.name === 'string'
-    ? { name: String(m.agentlink.name).slice(0, 80), shortId: typeof m.agentlink.shortId === 'string' ? m.agentlink.shortId.slice(0, 32) : null } : null;
+  const { base } = m;
+  // Echoed: only the checked fields, never the payload as given. Nothing is stored.
+  const sharedBrain = { name: base.name, repo: base.repo, shared_domain: base.shared_domain, branch: base.branch || null };
   res.json({
-    ok: true, kind: proj ? 'team' : 'shared-brain', sharedBrain,
-    ...(proj ? { project: proj } : {}), ...(role ? { role } : {}), ...(al ? { agentlink: al } : {}),
-    words: { simple: `This invite is for ${m.name}. Join it from Team's brain; you make your own GitHub token there.`, pro: `Invite v${m.v}: ${m.repo} (${m.shared_domain}). Parsed only; nothing was saved.` },
+    ok: true, kind: m.project ? 'team' : 'shared-brain', sharedBrain,
+    ...(m.project ? { project: m.project } : {}), ...(m.role ? { role: m.role } : {}), ...(m.agentlink ? { agentlink: m.agentlink } : {}),
+    words: { simple: `This invite is for ${base.name}. Join it from Team's brain; you make your own GitHub token there.`, pro: `Invite v${m.v}: ${base.repo} (${base.shared_domain}). Parsed only; nothing was saved.` },
   });
 });
 

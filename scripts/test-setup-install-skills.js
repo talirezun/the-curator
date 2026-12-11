@@ -15,6 +15,8 @@
  *   §5 Undo: a created folder is removed; a replaced one comes back; refused after a change
  *   §6 the Claude app's skills are an upload (`upload_only`); Windows cells unverified
  *   §7 known-skills.json: every release's versions, the current shipped folder counted known
+ *   §5b L1: a failed replace removes only the files it was writing; a file that appeared in
+ *      the folder meanwhile is kept, the old folder put back
  *   and the real home is untouched.
  */
 import { createHash } from 'node:crypto';
@@ -147,6 +149,32 @@ section('§5 Undo');
   writeFileSync(path.join(f, 'SKILL.md'), 'changed after');
   const u3 = planUndo(res3.runId, { home: HOME, platform: 'darwin' });
   eq('changed since → refused, nothing offered', [u3.ok, u3.refusals[0].reason], [false, 'changed_since']);
+}
+
+section('§5b L1: a failed replace puts the old folder back and keeps a file that appeared meanwhile');
+{
+  const { defaultIO } = await import('../src/brain/setup-install/common.js');
+  const folder = path.join(HOME, 'l1-skill');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(path.join(folder, 'SKILL.md'), 'old skill\n');
+  writeFileSync(path.join(folder, 'notes.md'), 'old notes\n');
+  const cur = SC.listTree(folder, defaultIO());
+  const files = { 'SKILL.md': { bytes: Buffer.from('new skill\n') }, 'extra/ref.md': { bytes: Buffer.from('new ref\n') }, 'z.md': { bytes: Buffer.from('new z\n') } };
+  let n = 0;
+  const base = defaultIO();
+  const io = { ...base, writeExclusive: (p, b, m) => {
+    if (p.startsWith(folder + path.sep)) {
+      n++;
+      if (n === 3) { writeFileSync(path.join(folder, 'mine.md'), 'the person wrote this just now\n'); throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); }
+    }
+    return base.writeExclusive(p, b, m);
+  } };
+  const r = SC.replaceTree({ file: folder, basis: SC.treeHash(cur) }, files, { io, platform: 'darwin', home: HOME, runDir: path.join(W.UD, 'l1-run'), slot: 1 });
+  eq('the replace failed and said so; the old folder was put back', [r.outcome, r.reason, r.restored], ['refused', 'write_failed', true]);
+  eq('the old files are back, byte for byte', [readFileSync(path.join(folder, 'SKILL.md'), 'utf8'), readFileSync(path.join(folder, 'notes.md'), 'utf8')], ['old skill\n', 'old notes\n']);
+  ok('the file that appeared meanwhile is KEPT', existsSync(path.join(folder, 'mine.md')) && readFileSync(path.join(folder, 'mine.md'), 'utf8').startsWith('the person'));
+  ok('none of the half-written new files is left', !existsSync(path.join(folder, 'extra', 'ref.md')) && !existsSync(path.join(folder, 'z.md')));
+  rmSync(folder, { recursive: true, force: true });
 }
 
 section('§6 the Claude app, Windows');

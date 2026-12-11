@@ -144,6 +144,16 @@ function removeListed(folder, tree, io, PP) {
   io.rmdir(folder);
 }
 
+/** Remove the listed files whose bytes are the ones `ours` was writing; then empty folders. */
+function removeOurs(folder, tree, ours, io, PP) {
+  for (const [rel, f] of Object.entries(tree.files)) {
+    const want = ours[rel];
+    if (want && (want.sha || sha256(want.bytes)) === f.sha) io.unlink(PP.join(folder, ...rel.split('/')));
+  }
+  for (const rel of [...tree.dirs].sort((a, b) => b.length - a.length)) { try { io.rmdir(PP.join(folder, ...rel.split('/'))); } catch { /* not empty: kept */ } }
+  try { io.rmdir(folder); } catch { /* not empty: kept */ }
+}
+
 function writeFiles(folder, files, io, PP, { fileMode = 0o644, dirMode = 0o755 } = {}) {
   io.mkdirp(folder, dirMode);
   for (const rel of Object.keys(files).sort()) {
@@ -192,10 +202,13 @@ export function replaceTree(item, files, { io, platform, home, runDir, slot }) {
     writeFiles(folder, files, io, PP);
   } catch {
     // Put the old folder back from the verified copy; best effort, said.
+    // Audit L1: only the files THIS write made (byte-equal to what it was
+    // writing) are removed; anything else that appeared in the folder in the
+    // meantime is the person's and stays. Folders go only when empty.
     let restored = false;
     try {
       const partial = listTree(folder, io, PP);
-      if (partial.state === 'ok') removeListed(folder, partial, io, PP);
+      if (partial.state === 'ok') removeOurs(folder, partial, files, io, PP);
       if (cur.state === 'ok') { writeFiles(folder, cur.files, io, PP); for (const d of cur.dirs) io.mkdirp(PP.join(folder, ...d.split('/')), 0o755); }
       restored = true;
     } catch { restored = false; }

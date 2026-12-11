@@ -244,6 +244,19 @@ export function tomlEntryMatches(entry, launch) {
   return true;
 }
 
+/**
+ * The text with every TOML escape that can spell a character (`\uXXXX`,
+ * `\UXXXXXXXX`, TOML 1.1's `\xHH`) decoded — so a name written with an escape
+ * (`[mcp_servers."my\u002dcurator"]`) is still seen as a mention (audit L2).
+ * Decoded everywhere, comments and literal strings too: a false mention only
+ * refuses (the prompt does it), a missed one would declare the table twice.
+ */
+export function unescapedTomlText(text) {
+  return String(text).replace(/\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})|\\x([0-9a-fA-F]{2})/g, (m, a, b, c) => {
+    try { return String.fromCodePoint(parseInt(a || b || c, 16)); } catch { return '\uFFFD'; }
+  });
+}
+
 /** Why these CURRENT bytes cannot take an append, or null. Shared by plan and execute. */
 export function tomlRefusal(bytes) {
   if (bytes.length > MAX_FILE_BYTES) return 'toml_unreadable';
@@ -251,7 +264,7 @@ export function tomlRefusal(bytes) {
   const bom = hasBom(bytes);
   const text = decodeUtf8(bom ? bytes.subarray(3) : bytes);
   if (text === null) return 'toml_unreadable';
-  if (text.includes(MCP_SERVER_NAME)) return 'toml_has_entry';
+  if (text.includes(MCP_SERVER_NAME) || unescapedTomlText(text).includes(MCP_SERVER_NAME)) return 'toml_has_entry';
   const s = scanToml(text);
   if (s.bad || s.openAtEnd) return 'toml_unreadable';
   if (s.conflict) return 'toml_shape_conflict';

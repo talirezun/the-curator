@@ -202,6 +202,21 @@ section('§4 guards: M3 prefix, M4 my-curator mention');
   eq('M3: byte-identical', readFileSync(FILE, 'utf8'), 'model = "o3"\n');
   eq('M4: a comment naming my-curator refuses', T.tomlRefusal(Buffer.from('# see my-curator\n')), 'toml_has_entry');
   eq('M4: a dotted key naming my-curator refuses', T.tomlRefusal(Buffer.from('mcp_servers."my-curator".command = "x"\n')), 'toml_has_entry');
+  // Audit L2: the name spelled with a TOML escape is still a mention.
+  for (const [name, text] of [
+    ['\\u002d', '[mcp_servers."my\\u002dcurator"]\ncommand = "x"\n'],
+    ['\\u006D (upper hex)', '[mcp_servers."\\u006Dy-curator"]\ncommand = "x"\n'],
+    ['\\U0000002D', '[mcp_servers."my\\U0000002Dcurator"]\ncommand = "x"\n'],
+    ['\\x2d (TOML 1.1)', '[mcp_servers."my\\x2dcurator"]\ncommand = "x"\n'],
+    ['a dotted key with an escape', 'mcp_servers."my\\u002Dcurator".command = "x"\n'],
+  ]) eq(`L2: an escaped name (${name}) refuses toml_has_entry`, T.tomlRefusal(Buffer.from(text)), 'toml_has_entry');
+  writeFileSync(FILE, '[mcp_servers."my\\u002dcurator"]\ncommand = "x"\n');
+  const esc = readFileSync(FILE);
+  const pl = planSetup(input(POSIX));
+  eq('L2: planned as a refusal, never an append', [pl.items[0].action, pl.items[0].reason], ['refuse', 'toml_has_entry']);
+  await executeSetup(pl);
+  ok('L2: the file is byte-identical', readFileSync(FILE).equals(esc));
+  eq('L2: an out-of-range escape is not a mention (and does not throw)', T.tomlRefusal(Buffer.from('x = "\\U0011FFFF"\n')), null);
   eq('escapes: control characters', T.tomlBasic('a\tb\u0001"\\'), '"a\\tb\\u0001\\"\\\\"');
 }
 
