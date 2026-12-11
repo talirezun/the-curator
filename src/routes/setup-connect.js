@@ -1088,8 +1088,13 @@ router.get('/overview', async (req, res) => {
       const inUse = repo || knowledgeOnly ? null : await projectInUseHere(pickDomain, pickProject, { sessions: sessionsHere, pairs, now: nowOv });
       const folder = folderItem({ repo, knowledgeOnly, inUse });
       const which = pick.source === 'viewing' ? 'the project you are looking at' : 'the most recently active project';
+      // v4.16.1: the header follows its rows. A required row that is To do
+      // (the folder of a project in use here, the brief) keeps the section
+      // To do; "Set up later" and optional rows never block Done.
+      const folderBlocks = !!(folder && folder.state === 'needs-you');
+      const agentsDone = !!(brief && handoff && !folderBlocks);
       s5 = section('agents-brain', 'Agents\' brain', {
-        counted: true, state: brief && handoff ? 'ready' : 'needs-you',
+        counted: true, state: agentsDone ? 'ready' : 'needs-you',
         items: [
           item('project', 'ready', `Project ${pickProject}`, `${pickDomain}/${pickProject} · ${which}`),
           ...(folder ? [folder] : []),
@@ -1097,7 +1102,7 @@ router.get('/overview', async (req, res) => {
           item('foundations', foundations > 0 ? 'ready' : 'off', foundations > 0 ? `${foundations} foundation${foundations === 1 ? '' : 's'}` : 'Foundations (optional)', foundations > 0 ? `${foundations} foundation${foundations === 1 ? '' : 's'} listed` : 'No foundations listed'),
           item('handoff', handoff ? 'ready' : 'waiting', handoff ? 'First handoff saved' : 'Not yet · it appears after your agent\'s first save', handoff ? 'A save exists' : 'No save'),
         ],
-        nowYouCan: brief && handoff ? { simple: 'Now any of your agent harnesses can continue this project.', pro: 'Handoff and brief exist.' } : null,
+        nowYouCan: agentsDone ? { simple: 'Now any of your agent harnesses can continue this project.', pro: 'Handoff and brief exist.' } : null,
       });
       s5.project = { domain: pickDomain, project: pickProject, source: pick.source };
     }

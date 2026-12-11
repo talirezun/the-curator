@@ -143,11 +143,18 @@ try {
   section('§2 — the project\'s folder, by the v4.14.2 rule');
   {
     seam({ 'work/curator': false });
-    const idle = itemOf(agentsOf((await overview('?project=work/curator')).body), 'folder');
+    const idleOv = (await overview('?project=work/curator')).body;
+    ok(agentsOf(idleOv).state === 'ready' && !!agentsOf(idleOv).nowYouCan, '★ v4.16.1 an IDLE project without a folder (Set up later): the section is Done and its Now you can line stands', agentsOf(idleOv).state);
+    const idle = itemOf(agentsOf(idleOv), 'folder');
     ok(idle && idle.state === 'off' && /^Set up later/.test(idle.words.simple), '★ a project NOT in use here: "Set up later", never To do', JSON.stringify(idle));
     seam({ 'work/curator': true });
     const used = itemOf(agentsOf((await overview('?project=work/curator')).body), 'folder');
     ok(used && used.state === 'needs-you' && used.words.simple === 'Choose the project’s folder', '★ a project in use here: Choose the project\'s folder (To do)', JSON.stringify(used));
+    const usedOv = (await overview('?project=work/curator')).body;
+    const usedSec = agentsOf(usedOv);
+    ok(usedSec.state === 'needs-you' && usedSec.nowYouCan === null, '★ v4.16.1 a project IN USE without a folder (To do): the section header is To do and the Now you can line is not shown', usedSec.state);
+    ok(usedOv.sections.filter((x) => x.shown && x.counted && x.state === 'ready').length === usedOv.ready && usedOv.sections.find((x) => x.id === 'agents-brain').state !== 'ready', '★ v4.16.1 the section is not counted ready (N of M follows the rows)', JSON.stringify({ idle: idleOv.ready, used: usedOv.ready, next: usedOv.next }));
+    ok(usedOv.ready === idleOv.ready - 1, '...exactly one fewer ready than the idle case', JSON.stringify({ idle: idleOv.ready, used: usedOv.ready }));
     seam({ 'aaa/aaa': true });
     const k = agentsOf((await overview('?project=aaa/aaa')).body);
     ok(k.project.project === 'aaa' && itemOf(k, 'folder') === null, '★ a knowledge-only project (a domain\'s own) has no folder item, even in use', JSON.stringify(k.items.map((i) => i.id)));

@@ -440,6 +440,15 @@ try {
     const w2 = await serverWords('exhibit-site');
     step('v4.16.1 ★ a press on Agents’ brain › exhibit-site with Setup open: the section follows ("Project exhibit-site")', /Project exhibit-site/.test(t2), t2);
     step('v4.16.1 ★ exhibit-site IS in use here (a call named it a minute ago): its folder is a To do', w2.states.folder === 'needs-you' ? /Choose the project’s folder/.test(t2) : w2.states.folder === 'ready', JSON.stringify(w2));
+    {
+      const hdr = await page.evaluate(async () => {
+        const ov = await (await fetch('/api/setup/connect/overview?project=' + encodeURIComponent('early-computing/exhibit-site'))).json();
+        const sec = ov.sections.find((q) => q.id === 'agents-brain');
+        const h = document.getElementById('su-sec-agents-brain-h');
+        return { state: sec.state, head: h ? h.textContent.replace(/\s+/g, ' ').trim() : '' };
+      });
+      step('v4.16.1 ★ a project in use with its folder To do: the section header is not Done', w2.states.folder !== 'needs-you' || (hdr.state === 'needs-you' && !/Done/.test(hdr.head)), JSON.stringify(hdr));
+    }
     await shot('v4161-setup-agents-brain-project');
 
     // 3 · no code word anywhere in Setup's Simple text (every section open in turn)
