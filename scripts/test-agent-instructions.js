@@ -62,6 +62,7 @@ import {
   COPY_SUCCESS_TITLE, COPY_SUCCESS_LINES,
   composeAgentInstructionsFull, TEMPLATE_FOUNDATIONS, TEMPLATE_SEED,
   TEMPLATE_DRAFT_ASK, composeDraftingAsk, TEMPLATE_READ_FIRST,
+  KNOWN_BLOCKS, composeKnownBlock,
 } from '../src/public/next/shared/agent-instructions.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,14 +101,14 @@ const MEASURED_EXP_WIDGET =
   '\n' +
   "This repository's working state lives in The Curator (project `exp/widget`, see\n" +
   '`.curator-project`). At the START of every session call the my-curator MCP tool\n' +
-  '`get_project_context` with project "widget" and read the standing brief and latest\n' +
+  '`get_project_context` with project "widget" and read the brief and latest\n' +
   'handoff before acting. When the user says continue or resume, or you come back after a\n' +
-  'pause, call `get_project_context` again before acting — another tool or computer may have\n' +
+  'pause, call `get_project_context` again before acting — another agent harness or computer may have\n' +
   'saved since. SAVE with `save_working_state` under project "widget" with the\n' +
-  '`scope` argument set to your tool\'s name — "claude-code" if you are Claude Code,\n' +
+  '`scope` argument set to your agent harness\'s name — "claude-code" if you are Claude Code,\n' +
   '"antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your\n' +
-  'tool\'s own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never\n' +
-  'save under another tool\'s scope. Save after every material\n' +
+  'agent harness\'s own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never\n' +
+  'save under another agent harness\'s scope. Save after every material\n' +
   'decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,\n' +
   'so send the complete state each time. Pass `harness` as that same name and `model` as\n' +
   'your exact model id if you know it (omit it otherwise — never search files for it), and\n' +
@@ -144,20 +145,31 @@ const MEASURED_EXP_WIDGET =
 // whole composition a139e04b… -> 9110ec0f…. Measured on a two-turn
 // --resume protocol: Sonnet 5 re-read first in turn 2 in 0/8 runs with the
 // v3.76.0 text and 8/8 with this one; Haiku 4.5 (N=4) 3/4 vs 2/4.
+//
+// FOURTH RECORDED RE-PIN (v4.16.0, the Setup release, 2026-12-11): the glossary
+// retired "standing brief", "another tool" / "your tool", "canonical documents"
+// and "read first" (paragraphs 1, 2 and 4 changed, paragraph 3 did not).
+// Paragraph 1: 1141 -> 1168 bytes, sha a19c9f24… -> 61225b46…; whole
+// composition 9110ec0f… -> 5222a06c…; paragraph 2 98588ba5… -> e9d8f536…;
+// paragraph 4 907c7d9a… -> cd7a422a…. Re-measured the same day on both current
+// models against the old text as the control: no difference (all of 8, 8, 8 and
+// 8 of 8 on the new text; see the header of agent-instructions.js). The old text
+// is the last entry of KNOWN_BLOCKS and S11 pins it, so nothing about the
+// measured 2026-09 artefact is lost: it is still the file with sha 9110ec0f….
 const MEASURED_SHA256 =
-  'a19c9f244b48f7ad51cfb26d424a6df548a61fb29744d30583600367c3e622cd';
+  '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
 
 {
   const out = composeAgentInstructions({ domain: 'exp', project: 'widget' });
   eq('the composed block IS the artefact that was measured', out, MEASURED_EXP_WIDGET);
   eq('...and hashes to the measured file\'s sha256',
     createHash('sha256').update(out, 'utf8').digest('hex'), MEASURED_SHA256);
-  eq('...1141 bytes, including the single trailing newline', Buffer.byteLength(out, 'utf8'), 1141);
+  eq('...1168 bytes, including the single trailing newline', Buffer.byteLength(out, 'utf8'), 1168);
   // The WHOLE Copy output for exp/widget -- the exact CLAUDE.md the
   // 2026-09-25 runs read. Pinned so that a change to ANY of the four
   // paragraphs is visibly a change to the measured artefact.
   const WHOLE_MEASURED_SHA256 =
-    '9110ec0fc0d162445829992e304e9e2b04b377264cc76d3ad57b64faac5d5a81';
+    '5222a06c20fc33435201b1ca608d26a1111708886c09536a6d1c63651c5a0da6';
   eq('...and the whole four-paragraph Copy output is the file the 2026-09-25 runs read',
     createHash('sha256').update(composeAgentInstructionsFull({ domain: 'exp', project: 'widget' }), 'utf8')
       .digest('hex'), WHOLE_MEASURED_SHA256);
@@ -175,16 +187,16 @@ const MEASURED_SHA256 =
     'At the START of every session',
     'get_project_context',
     'save_working_state',
-    'read the standing brief and latest\nhandoff',
-    '`scope` argument set to your tool\'s name',
+    'read the brief and latest\nhandoff',
+    '`scope` argument set to your agent harness\'s name',
     '"claude-code" if you are Claude Code',
     '"antigravity" if you are Antigravity',
     '"opencode" if you are opencode',
     'lowercase and hyphenated',
     'Pass `scope` explicitly every time',
     'When the user says continue or resume, or you come back after a\npause, call `get_project_context` again before acting',
-    'another tool or computer may have\nsaved since',
-    'never\nsave under another tool\'s scope',
+    'another agent harness or computer may have\nsaved since',
+    'never\nsave under another agent harness\'s scope',
     'Pass `harness` as that same name',
     'never search files for it',
     'record the `seen` map as `foundations_read`',
@@ -261,7 +273,7 @@ section('S2 -- Substitution, purity, and the refusal');
   eq('...and is the exact wording the release specifies (title)', COPY_SUCCESS_TITLE,
     'Agent instructions copied');
   eq('...(line 1: where in the file)', COPY_SUCCESS_LINES[0],
-    'Paste it at the very top of the file your agent loads every session, so it is read first and no size cap cuts it off.');
+    'Paste it at the very top of the file your agent loads every session, so it comes first and no size cap cuts it off.');
   eq('...(line 2: which file for which harness)', COPY_SUCCESS_LINES[1],
     'CLAUDE.md for Claude Code · AGENTS.md for Codex and others · GEMINI.md for Gemini CLI · a rule file in .cursor/rules for Cursor.');
   ok('...and it is a title plus AT MOST two lines', COPY_SUCCESS_LINES.length <= 2);
@@ -613,8 +625,8 @@ const RM = read('README.md');
       UG.includes('**If your agent harness doesn\'t re-read, start\na new conversation**'));
     // The same rule, the same words, in the other canonical source (the skill).
     ok('the continuity skill carries the SAME re-read rule as the block',
-      SK.includes('When the user says continue or resume, or you come back after a pause, call `get_project_context` again before acting — another tool or computer may have saved since.')
-      && TEMPLATE.includes('When the user says continue or resume, or you come back after a\npause, call `get_project_context` again before acting — another tool or computer may have\nsaved since.'));
+      SK.includes('When the user says continue or resume, or you come back after a pause, call `get_project_context` again before acting — another agent harness or computer may have saved since.')
+      && TEMPLATE.includes('When the user says continue or resume, or you come back after a\npause, call `get_project_context` again before acting — another agent harness or computer may have\nsaved since.'));
   }
   ok('...and the scope caveat is a stated limit, not a footnote',
     WS.includes('**On a small model the per-tool scope is not reliable** (Haiku 4.5, 2026-09-25, with the v3.76.0'));
@@ -748,13 +760,13 @@ section('S7 -- v3.59.0: the foundations addendum, pinned the same way TEMPLATE i
   // draft WITHOUT the "first action" imperative saved in 2 of 8 runs against
   // 7 of 8 with it, so that sentence is asserted by name below.
   const HAND_WRITTEN_FOUNDATIONS =
-    'This project also keeps foundations — canonical documents such as its architecture and firm\n' +
+    'This project also keeps foundations — the project\'s reference documents, such as its architecture and firm\n' +
     'decisions — that travel with it. `get_project_context` is the call that returns them with\n' +
     'the brief and handoff, so make it your first action of the session, before you read code\n' +
     'or run anything. Its `seen` map holds their hashes: passing that back as `foundations_read`\n' +
     'on every save is how the next session learns which of them changed.\n';
   const FOUNDATIONS_SHA256 =
-    '98588ba51c95c4cfcbb83e048af34d056c197e0ad70d5e83de7cdcf36ba1a0be';
+    'e9d8f53663b6ac6b286e205ae355bf1d859745aa49b77ca70a5f1cc90420cd84';
 
   eq('TEMPLATE_FOUNDATIONS matches the hand-written second copy',
     TEMPLATE_FOUNDATIONS, HAND_WRITTEN_FOUNDATIONS);
@@ -799,10 +811,10 @@ section('S7 -- v3.59.0: the foundations addendum, pinned the same way TEMPLATE i
   // The pin this whole section exists to protect: S1's original facts about
   // TEMPLATE itself must still hold, proving this addition did not touch it.
   const ORIGINAL_SHA256 =
-    'a19c9f244b48f7ad51cfb26d424a6df548a61fb29744d30583600367c3e622cd';
-  eq('the ORIGINAL measured block is still exactly 1141 bytes',
-    Buffer.byteLength(original, 'utf8'), 1141);
-  eq('...and still hashes to a19c9f24... -- the pin still bites',
+    '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
+  eq('the ORIGINAL measured block is still exactly 1168 bytes',
+    Buffer.byteLength(original, 'utf8'), 1168);
+  eq('...and still hashes to 61225b46... -- the pin still bites',
     createHash('sha256').update(original, 'utf8').digest('hex'), ORIGINAL_SHA256);
 }
 
@@ -877,14 +889,14 @@ section('S8 -- v3.61.0: the seed addendum, a THIRD paragraph pinned the same way
   // must both still hold -- proof that adding a third constant touched
   // neither of the first two.
   const ORIGINAL_SHA256 =
-    'a19c9f244b48f7ad51cfb26d424a6df548a61fb29744d30583600367c3e622cd';
-  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1141 bytes',
-    Buffer.byteLength(original, 'utf8'), 1141);
-  eq('...and still hashes to a19c9f24...',
+    '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
+  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1168 bytes',
+    Buffer.byteLength(original, 'utf8'), 1168);
+  eq('...and still hashes to 61225b46...',
     createHash('sha256').update(original, 'utf8').digest('hex'), ORIGINAL_SHA256);
   const FOUNDATIONS_SHA256 =
-    '98588ba51c95c4cfcbb83e048af34d056c197e0ad70d5e83de7cdcf36ba1a0be';
-  eq('S7\'s pin still bites: TEMPLATE_FOUNDATIONS still hashes to 98588ba5...',
+    'e9d8f53663b6ac6b286e205ae355bf1d859745aa49b77ca70a5f1cc90420cd84';
+  eq('S7\'s pin still bites: TEMPLATE_FOUNDATIONS still hashes to e9d8f536...',
     createHash('sha256').update(TEMPLATE_FOUNDATIONS, 'utf8').digest('hex'), FOUNDATIONS_SHA256);
 }
 
@@ -1017,16 +1029,16 @@ section('S9 -- v3.61.0: the drafting request -- composed, not appended, never du
   // a fourth constant touched none of them.
   const original = composeAgentInstructions({ domain: 'exp', project: 'widget' });
   const ORIGINAL_SHA256 =
-    'a19c9f244b48f7ad51cfb26d424a6df548a61fb29744d30583600367c3e622cd';
+    '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
   const FOUNDATIONS_SHA256 =
-    '98588ba51c95c4cfcbb83e048af34d056c197e0ad70d5e83de7cdcf36ba1a0be';
+    'e9d8f53663b6ac6b286e205ae355bf1d859745aa49b77ca70a5f1cc90420cd84';
   const SEED_SHA256 =
     '6c82b6351783f335f9a6edf5d5e9e8e2aeed5977a273f2efdd221c899bdcbcf6';
-  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1141 bytes',
-    Buffer.byteLength(original, 'utf8'), 1141);
-  eq('...and still hashes to a19c9f24...',
+  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1168 bytes',
+    Buffer.byteLength(original, 'utf8'), 1168);
+  eq('...and still hashes to 61225b46...',
     createHash('sha256').update(original, 'utf8').digest('hex'), ORIGINAL_SHA256);
-  eq('S7\'s pin still bites: TEMPLATE_FOUNDATIONS still hashes to 98588ba5...',
+  eq('S7\'s pin still bites: TEMPLATE_FOUNDATIONS still hashes to e9d8f536...',
     createHash('sha256').update(TEMPLATE_FOUNDATIONS, 'utf8').digest('hex'), FOUNDATIONS_SHA256);
   eq('S8\'s pin still bites: TEMPLATE_SEED still hashes to 6c82b635...',
     createHash('sha256').update(TEMPLATE_SEED, 'utf8').digest('hex'), SEED_SHA256);
@@ -1075,12 +1087,12 @@ section('S10 -- v3.62.0: the read-first addendum, a FOURTH paragraph pinned the 
   // expectation from TEMPLATE_READ_FIRST would make this a tautology that
   // passes for any text, including an edited one.
   const HAND_WRITTEN_READ_FIRST =
-    'Foundations marked "read first" arrive with their text; the rest arrive as an index.\n' +
+    'Foundations marked "Always read" arrive with their text; the rest arrive as an index.\n' +
     'Open any of them by name with `get_project_context` and `slugs` when the work calls\n' +
     'for it — the brief\'s "Read before you…" section says which. An index entry with no\n' +
     'text is a document waiting to be asked for, not one that is missing.\n';
   const READ_FIRST_SHA256 =
-    '907c7d9abc879d31c9e1e32d42d8d1a8d432ec8d355677653e7fc8ba3314020d';
+    'cd7a422a0c446e9868d0c36d6a72c7f0ad20759dc38bce7827da3f643d2e9edb';
 
   eq('TEMPLATE_READ_FIRST matches the hand-written second copy',
     TEMPLATE_READ_FIRST, HAND_WRITTEN_READ_FIRST);
@@ -1128,14 +1140,14 @@ section('S10 -- v3.62.0: the read-first addendum, a FOURTH paragraph pinned the 
   // The pins this section exists to protect: all three earlier constants must
   // still hold, proving a fourth constant disturbed none of them.
   const ORIGINAL_SHA256 =
-    'a19c9f244b48f7ad51cfb26d424a6df548a61fb29744d30583600367c3e622cd';
-  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1141 bytes',
-    Buffer.byteLength(original, 'utf8'), 1141);
-  eq('...and still hashes to a19c9f24...',
+    '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
+  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1168 bytes',
+    Buffer.byteLength(original, 'utf8'), 1168);
+  eq('...and still hashes to 61225b46...',
     createHash('sha256').update(original, 'utf8').digest('hex'), ORIGINAL_SHA256);
-  eq('S7\'s pin still bites: TEMPLATE_FOUNDATIONS still hashes to 98588ba5...',
+  eq('S7\'s pin still bites: TEMPLATE_FOUNDATIONS still hashes to e9d8f536...',
     createHash('sha256').update(TEMPLATE_FOUNDATIONS, 'utf8').digest('hex'),
-    '98588ba51c95c4cfcbb83e048af34d056c197e0ad70d5e83de7cdcf36ba1a0be');
+    'e9d8f53663b6ac6b286e205ae355bf1d859745aa49b77ca70a5f1cc90420cd84');
   eq('S8\'s pin still bites: TEMPLATE_SEED still hashes to 6c82b635...',
     createHash('sha256').update(TEMPLATE_SEED, 'utf8').digest('hex'),
     '6c82b6351783f335f9a6edf5d5e9e8e2aeed5977a273f2efdd221c899bdcbcf6');
@@ -1148,6 +1160,82 @@ section('S10 -- v3.62.0: the read-first addendum, a FOURTH paragraph pinned the 
     ok(name + ' does not carry a second copy of the read-first sentence',
       !src.includes('arrive with their text; the rest arrive as an index'));
   }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+section('S11 -- v4.16.0: every earlier shipped composition is KNOWN, so "old" is told from "edited"');
+// ═══════════════════════════════════════════════════════════════════════════
+//
+// The Setup release changed the words of all four paragraphs. A file that
+// carries the previous text is "Update ready" (src/brain/setup-check.js,
+// matchKnownBlock), not wrong and not edited. That only works if KNOWN_BLOCKS
+// holds EVERY text this repository ever pasted, byte for byte. Three witnesses:
+// a sha256 per entry (below), the git-history fixture a different suite owns
+// (scripts/fixtures/agent-instructions/history.json: paragraph 1 of four
+// commits), and the measured artefact's own hashes (S1, kept for the text it
+// measured: the LAST known composition for exp/widget IS the 9110ec0f… file).
+{
+  const KNOWN_SHA256 = {
+    'v3.52.0': '2b32b8c743e2aeedae91eb03e57fcb7545141c3beacf791c7a4e768bf6a8f2fc',
+    'v3.59.0': '916d1127a838b5a99b7a38c7abc482d91c7f6d2192f99e52a37c33e375483b2f',
+    'v3.61.0': 'de09dfff5a90cbab0838d0f210d0df77087eccf2f6a4aaccab43b9395c2fd9a1',
+    'v3.61.x': 'fa424d0592a087728edd7cc28852efb51a70fe50012f31cd5d5f2473de071c50',
+    'v3.62.0': '3ee5a2c7fd7012b77a85d2a5b3914c3a147127e89ef2e026ccd82e91ac6ad7cd',
+    'v3.76.0 W1': '3b9b4725024900166aa9b4bd1243d1c0e9d494f3f07db07849d975ca7896bf83',
+    'v3.76.0': '2245a91b8c903634550f0f5e2aba3ef9d960ecdb99e330eaf942c8f5d6bc2ed0',
+    'v3.76.1': '5ba4b2ef6b8628a04ee3fd7aab00714c99a12e6afec9af7ea52947c26695e53a',
+  };
+  const sha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
+  eq('eight distinct compositions have shipped', KNOWN_BLOCKS.length, 8);
+  eq('...in release order', KNOWN_BLOCKS.map((e) => e.id).join(' | '), Object.keys(KNOWN_SHA256).join(' | '));
+  for (const e of KNOWN_BLOCKS) {
+    eq('known composition ' + e.id + ' hashes to its pin', sha(composeKnownBlock(e)), KNOWN_SHA256[e.id]);
+  }
+  ok('every entry is frozen, with a release label and 1 to 4 paragraphs',
+    Object.isFrozen(KNOWN_BLOCKS) && KNOWN_BLOCKS.every((e) => Object.isFrozen(e) && Object.isFrozen(e.paragraphs) && typeof e.release === 'string' && e.paragraphs.length >= 1 && e.paragraphs.length <= 4));
+  ok('every entry keeps the placeholders (no project is baked in)',
+    KNOWN_BLOCKS.every((e) => composeKnownBlock(e).includes('{{DOMAIN_PROJECT}}') && composeKnownBlock(e).includes('{{PROJECT}}')));
+  ok('every entry begins with the heading the Copy control puts above the block',
+    KNOWN_BLOCKS.every((e) => composeKnownBlock(e).startsWith(HEADING + '\n\nThis repository\'s working state lives in The Curator')));
+  // NONE of them is the current text, in whole or in paragraph 1.
+  const curFull = HEADING + '\n\n' + TEMPLATE + '\n' + TEMPLATE_FOUNDATIONS + '\n' + TEMPLATE_SEED + '\n' + TEMPLATE_READ_FIRST;
+  ok('no known composition equals the current one (the current text is not "old")',
+    KNOWN_BLOCKS.every((e) => composeKnownBlock(e) !== curFull && e.paragraphs[0] !== TEMPLATE));
+  // The v4.15.0 text, rendered for exp/widget, IS the artefact 2026-09-26 measured.
+  const lastWidget = composeKnownBlock(KNOWN_BLOCKS[KNOWN_BLOCKS.length - 1]).split('{{DOMAIN_PROJECT}}').join('exp/widget').split('{{PROJECT}}').join('widget');
+  eq('the last known composition, for exp/widget, is the file the 2026-09-26 runs read (sha 9110ec0f…)',
+    sha(lastWidget), '9110ec0fc0d162445829992e304e9e2b04b377264cc76d3ad57b64faac5d5a81');
+  eq('...and its paragraph 1 is the 1141-byte a19c9f24… block',
+    sha(composeKnownBlock({ paragraphs: [KNOWN_BLOCKS[KNOWN_BLOCKS.length - 1].paragraphs[0]] }).split('{{DOMAIN_PROJECT}}').join('exp/widget').split('{{PROJECT}}').join('widget')),
+    'a19c9f244b48f7ad51cfb26d424a6df548a61fb29744d30583600367c3e622cd');
+  // Cross-check against the git-history fixture (a second, independent copy).
+  const HIST = JSON.parse(read('scripts/fixtures/agent-instructions/history.json'));
+  const byCommit = { '852bb05': 'v3.52.0', 'ce7e851': 'v3.76.0 W1', 'cbe524a': 'v3.76.0', 'c82be930': 'v3.76.1' };
+  for (const v of HIST.versions) {
+    const id = byCommit[v.commit];
+    ok('history.json ' + v.commit + ' paragraph 1 is KNOWN_BLOCKS ' + id, !!id && KNOWN_BLOCKS.find((e) => e.id === id)?.paragraphs[0] === v.template);
+  }
+  // THE GLOSSARY: the current block says what the glossary says, and the earlier
+  // texts are the only place the retired words survive.
+  const RETIRED_IN_BLOCK = [/standing brief/i, /\banother tool\b/i, /\byour tool\b/i, /\btool['’]s (name|own|scope)\b/i, /read first/i, /canonical documents?/i, /\bjournal\b/i];
+  const curText = curFull;
+  ok('the current block carries no retired word: ' + RETIRED_IN_BLOCK.map(String).join(' '), RETIRED_IN_BLOCK.every((re) => !re.test(curText)));
+  ok('...and the earlier texts DO carry them (the check is not vacuous)',
+    RETIRED_IN_BLOCK.slice(0, 5).every((re) => KNOWN_BLOCKS.some((e) => re.test(composeKnownBlock(e)))));
+  ok('the block names the agent harness at least four times (re-read, scope, own name, other scope) and the glossary words are all there',
+    (curText.match(/agent harness/g) || []).length >= 4 && curText.includes('the brief and latest') && curText.includes('Always read') && curText.includes('foundations — the project\'s reference documents'));
+  // THE WORDS AN AGENT SEES ON THE WIRE MATCH THE BLOCK: the headings the read
+  // renders are the nouns the block uses ("brief", "handoff"), and "Always read".
+  const { renderContextMarkdown } = await import('../src/brain/context-markdown.js');
+  const md = renderContextMarkdown({ domain: 'd', project: 'p', brief: { present: true, text: 'B', authoredBy: null },
+    current: { present: true, text: 'C' }, journal: { entries: [{ at: 't', headline: 'h' }], returned: 1, total: 1 },
+    foundations: { present: true, count: 1, index: [{ slug: 'a.md', readFirst: true, role: 'architecture', bytes: 3 }], documents: [] } });
+  ok('the read renders "## Brief", "## Latest handoff" and "## Save history", never the retired headings',
+    md.includes('\n## Brief\n') && md.includes('\n## Latest handoff') && md.includes('\n## Save history — 1 of 1 past saves\n')
+    && !/## (Standing brief|Journal)/.test(md));
+  ok('...and marks a foundation the way paragraph 4 says: ALWAYS READ (its text arrives), "when needed" otherwise',
+    md.includes('ALWAYS READ') && !/READ FIRST|on request/.test(md));
 }
 
 console.log('\n' + '─'.repeat(60));

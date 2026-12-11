@@ -113,8 +113,8 @@ export function renderContextMarkdown(ctx, opts = {}) {
   }
 
   if (ctx.brief?.present) {
-    // v4.15.0 (audit 1): AGENT-READ text. The frozen agent-instructions block still tells agents to read the "standing brief" and the "Journal"; the heading keeps those words until the Setup release rewrites the block in one press.
-    L.push('## Standing brief');
+    // v4.16.0: AGENT-READ text. The heading says "Brief", the word the agent-instructions block uses (it said "Standing brief" until the Setup release).
+    L.push('## Brief');
     L.push('');
     // THE VERDICT FIRST, then the MCP's own note for it byte for byte
     // (`brief.authority_note` on the wire), then the text — so nothing in the
@@ -146,7 +146,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
     L.push(briefIsTrusted(authority) ? body : body.split('\n').map((l) => (l ? `> ${l}` : '>')).join('\n'));
     L.push('');
   } else {
-    L.push('## Standing brief');
+    L.push('## Brief');
     L.push('');
     L.push('_None yet._');
     L.push('');
@@ -181,7 +181,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
 
   const j = ctx.journal;
   if (j?.entries?.length) {
-    L.push(`## Journal — ${j.returned ?? j.entries.length} of ${j.total ?? '?'} past saves`);
+    L.push(`## Save history — ${j.returned ?? j.entries.length} of ${j.total ?? '?'} past saves`);
     L.push('');
     for (const e of j.entries) {
       L.push(`- ${e.at || '(no time)'} · ${e.headline || '(no headline)'}`);
@@ -215,7 +215,7 @@ export function renderContextMarkdown(ctx, opts = {}) {
     }
     for (const d of f.index || []) {
       const marks = [
-        d.readFirst ? 'READ FIRST' : 'on request',
+        d.readFirst ? 'ALWAYS READ' : 'when needed',
         d.freshness || null,
         d.skeleton ? 'UNFILLED SKELETON — questions, not facts' : null,
         d.changedSinceSeen ? 'changed since last read' : null,

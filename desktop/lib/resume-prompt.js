@@ -222,7 +222,7 @@ export function stateRelPath(row) {
  *
  * ── THE TWO TIERS STAY SEPARATE SECTIONS ───────────────────────────────────
  *
- * `## Standing brief` and `## Session handoff` are distinct headings under a
+ * `## Brief` and `## Latest handoff` are distinct headings under a
  * preamble that says which one carries authority. Concatenating them into one
  * blob would make the distinction unrecoverable to the model reading it, and
  * the distinction is the entire tier model.
@@ -251,14 +251,14 @@ export function composeHandoffMarkdown(doc) {
   out.push(TRUST_FRAMING);
   out.push('');
   if (brief) {
-    // v4.15.0 (audit 1): AGENT-READ text. The frozen agent-instructions block still tells agents to read the "standing brief" and the "Journal"; the heading keeps those words until the Setup release rewrites the block in one press.
-    out.push('## Standing brief');
+    // v4.16.0: AGENT-READ text. The heading says "Brief", the word the agent-instructions block uses (it said "Standing brief" until the Setup release).
+    out.push('## Brief');
     out.push('');
     out.push(brief.replace(/\s+$/, ''));
     out.push('');
   }
   if (current) {
-    out.push('## Session handoff');
+    out.push('## Latest handoff');
     out.push('');
     out.push(current.replace(/\s+$/, ''));
     out.push('');
@@ -266,7 +266,7 @@ export function composeHandoffMarkdown(doc) {
     // The brief exists and the handoff does not. Said out loud, because a
     // document that simply stops after the brief reads as a handoff that was
     // empty rather than one that was never written.
-    out.push('## Session handoff');
+    out.push('## Latest handoff');
     out.push('');
     out.push('No handoff has been saved here yet.');
     out.push('');

@@ -4206,7 +4206,7 @@ function selectDomain(slug) {
 // reading plan is present in BOTH, so an owner who starts from either sees
 // the place to write the routing table down.
 const PROJECT_BRIEF_TEMPLATE = [
-  '## Standing brief',
+  '## Brief',
   '',
   'What this project is, and what "done" looks like.',
   '',

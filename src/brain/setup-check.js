@@ -33,7 +33,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
-import { renderTemplate } from '../public/next/shared/agent-instructions.js';
+import { renderTemplate, KNOWN_BLOCKS } from '../public/next/shared/agent-instructions.js';
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
@@ -129,6 +129,10 @@ export const STATES = Object.freeze({
   NOT_CHECKED: 'not-checked',
   UNMEASURED: 'unmeasured',
   NONE: 'none',
+  // v4.16.0: something the person MAY do and nothing is wrong without it — a
+  // block that is an exact EARLIER shipped text ("Update ready"). Never a
+  // to-fix line, never counted as a need.
+  OPTIONAL: 'optional',
 });
 
 export const SKILL_NAMES = Object.freeze(['my-curator', 'curator-continuity']);
@@ -706,6 +710,37 @@ function locateBlock(norm, leadIndex, bodyEnd) {
 }
 
 /**
+ * v4.16.0 — is `regionText` (the file's block, from its lead sentence to the
+ * next heading) EXACTLY an earlier shipped composition for this project?
+ * Returns that composition's id, or null.
+ *
+ * "Exactly" is the same whitespace-insensitive, word-exact rule as the current
+ * check, over the whole region: the first k paragraphs of one entry of
+ * `KNOWN_BLOCKS` (k >= 1; Copy agent instructions has been a prefix of its own
+ * list in every release), with the project's names filled in. One extra word,
+ * one changed word, a sentence the owner added: null, and the block stays
+ * "older" (a to-fix line) or "edited". A project whose name is in more than one
+ * domain matches only the rendering that names the domain: an older block
+ * without it is refused by the store, so it is broken, not merely older.
+ */
+export function matchKnownBlock(regionText, { domain, project, domainNeeded = false } = {}) {
+  if (!domain || !project) return null;
+  const ws = (t) => String(t).replace(/\s+/g, ' ').trim();
+  const got = ws(regionText);
+  if (!got) return null;
+  const fill = (ps) => ws(renderTemplate(ps.join('\n'), { domain, project, domainNeeded: domainNeeded === true }));
+  // A whole composition first (so a one-paragraph v3.52.0 block is named
+  // v3.52.0, not the v3.62.0 whose first paragraph it also is); then, newest
+  // first, the first k paragraphs of any entry.
+  for (const e of KNOWN_BLOCKS) if (fill(e.paragraphs) === got) return e.id;
+  for (let i = KNOWN_BLOCKS.length - 1; i >= 0; i--) {
+    const ps = KNOWN_BLOCKS[i].paragraphs;
+    for (let k = ps.length - 1; k >= 1; k--) if (fill(ps.slice(0, k)) === got) return KNOWN_BLOCKS[i].id;
+  }
+  return null;
+}
+
+/**
  * The block analysis of an instruction file's TEXT (v3.79.0) — shared by the
  * check and by the file reader route, so the two never disagree. Offsets are
  * into the LF-normalised text, returned as `norm`.
@@ -715,7 +750,7 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
   const norm = raw.replace(/\r\n/g, '\n');
   const rec = {
     bytes: Buffer.byteLength(raw), hasBlock: false, current: false, namesProject: null, wrongProject: false,
-    edited: false, blockState: null, blockDiff: null,
+    edited: false, blockState: null, blockDiff: null, updateReady: false, knownBlock: null,
     atTop: false, overCap: false, blockPastCap: false, blockStartsPastCap: false,
     blockStart: null, blockEnd: null, blockStartBytes: null, blockEndBytes: null, norm,
   };
@@ -798,7 +833,12 @@ export function analyseInstructionText(text, { domain, project, template, cap = 
       rec.edited = true;
       rec.blockState = 'edited';
       bodyEnd = lead + cmp.endOffset;
-    } else rec.blockState = 'older';
+    } else {
+      rec.blockState = 'older';
+      // v4.16.0: an exact EARLIER shipped text is "Update ready", not old.
+      const known = matchKnownBlock(text, { domain, project, domainNeeded: domainNeeded === true });
+      if (known) { rec.blockState = 'update-ready'; rec.updateReady = true; rec.knownBlock = known; }
+    }
   } else if (rec.wrongProject) rec.blockState = 'wrong-project';
   else if (!rec.current && plainBody !== null) rec.blockState = 'older';
   if (lead !== -1) {
@@ -1554,6 +1594,8 @@ export function collectProjectSetup(o) {
     ...commitFixes(name, message),
   ];
   const toFix = [];
+  // v4.16.0: optional updates ("Update ready") — shown, never counted as a need.
+  const updates = [];
   const custom = new Map((Array.isArray(o.customTools) ? o.customTools : [])
     .filter((c) => c && typeof c.id === 'string' && c.id && !adapterFor(c.id))
     .map((c) => [c.id, c.label || c.id]));
@@ -1738,7 +1780,7 @@ export function collectProjectSetup(o) {
           name: f.name, present: f.present, hasBlock: f.hasBlock, current: f.current, wrongProject: f.wrongProject,
           // v4.10.1: current · edited (current, with your edits) · older ·
           // wrong-project; `diff` the bounded word-level difference.
-          ...(f.hasBlock ? { blockState: f.blockState, edited: f.edited === true, ...(f.blockDiff ? { diff: f.blockDiff } : {}) } : {}),
+          ...(f.hasBlock ? { blockState: f.blockState, edited: f.edited === true, ...(f.updateReady ? { updateReady: true, knownBlock: f.knownBlock } : {}), ...(f.blockDiff ? { diff: f.blockDiff } : {}) } : {}),
           namesProject: f.namesProject, atTop: f.atTop, overCap: f.overCap, blockPastCap: f.blockPastCap, bytes: f.bytes,
           mtime: Number.isFinite(f.mtimeMs) ? new Date(f.mtimeMs).toISOString() : null,
           ...(cap ? { cap } : {}),
@@ -1776,6 +1818,17 @@ export function collectProjectSetup(o) {
           detail: 'Replace them with this project’s instructions at the very top, then commit and push.',
           simpleText: `The instruction file ${best.name} in ${repoDisplay} names another project (${best.namesProject}), so ${label} opens that one instead of ${domain}/${project}.`,
         }, blockFixes(best.name, 'Use this project’s Curator instructions'));
+      } else if (best.updateReady && !best.current && !(cap && best.blockPastCap)) {
+        // v4.16.0 — an exact EARLIER shipped text. Nothing is wrong: the
+        // agent harness reads instructions that worked when they shipped.
+        // An optional update, never a to-fix line and never a need
+        // (`updates`, not `toFix`; `counts.updateReady`, not `counts.toFix`).
+        Object.assign(row.block, { state: STATES.OPTIONAL, word: 'Update ready', note: best.name, updateReady: true, knownBlock: best.knownBlock });
+        updates.push(item({ ...at, kind: 'block-update-ready', file: best.name, knownBlock: best.knownBlock,
+          text: `${best.name} in ${repoDisplay} has an earlier version of The Curator’s instructions. An update is ready.`,
+          simpleText: `An update to the agent instructions in ${best.name} is ready. Nothing is wrong without it.`,
+          detail: 'Replace The Curator’s section with the current text at the very top, keep your own lines, then commit and push.',
+        }, blockFixes(best.name, 'Update The Curator instructions')));
       } else if (!best.current) {
         // v4.10.1 — say WHAT is missing. A block that has every word of the
         // current paragraph but not the domain (the project's name is in
@@ -2060,8 +2113,10 @@ export function collectProjectSetup(o) {
     physical: computers.physical,
     sync: o.sync || null,
     toFix,
+    updates,
     counts: {
       toFix: toFix.length,
+      updateReady: updates.length,
       tools: tools.length,
       computers: computers.physical.length,
       installs: computers.rows.length,
@@ -2088,7 +2143,7 @@ const NOTE_INFO = [
   [/has no Curator block/, 'block-missing'],
 ];
 export const CELL_INFO_KEYS = Object.freeze(['claude-app-skills', ...NOTE_INFO.map(([, k]) => k), 'hooks-observation', 'cell-detail']);
-const MARKER_OF_STATE = Object.freeze({ ok: 'ok', fix: 'needs-you', 'cant-check': 'cant-check', 'not-checked': 'not-checked', unmeasured: 'unmeasured', none: 'none' });
+const MARKER_OF_STATE = Object.freeze({ ok: 'ok', fix: 'needs-you', 'cant-check': 'cant-check', 'not-checked': 'not-checked', unmeasured: 'unmeasured', none: 'none', optional: 'optional' });
 
 /** In place: `note` → `{ marker, info }` (+ `file`). Never throws. */
 export function cellMarker(cell) {
@@ -2116,7 +2171,7 @@ function toolStatus(row) {
   const cells = [row.saved, row.bridge, row.skills, row.block, row.hooks];
   if (cells.some((c) => c && c.state === STATES.FIX)) return 'to-fix';
   if (!row.saved || row.saved.state !== STATES.OK) return 'no-save';
-  const blockOk = row.block.state === STATES.OK || row.block.state === STATES.NONE;
+  const blockOk = row.block.state === STATES.OK || row.block.state === STATES.NONE || row.block.state === STATES.OPTIONAL;
   const bridgeOk = row.bridge.state === STATES.OK;
   return row.saved.thisMachine && blockOk && bridgeOk ? 'ready' : 'partly';
 }

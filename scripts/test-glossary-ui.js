@@ -83,7 +83,6 @@ export const ALLOW = [
   // — "Sync" is a name in ONE place we do not control ——————————————————
   // (none)
   // — the agent-facing text a screen shows verbatim ———————————————————
-  { word: 'Standing brief', in: /## Standing brief/, why: 'the heading of the agent-facing text the app shows for copying (agents read "standing brief")' },
   { word: 'standing brief', in: /standing brief ## Goal|— standing brief/, why: 'the agent-facing brief file template the app writes (read-wire.js BRIEF_TEMPLATE)' },
   { word: 'ingests', in: /activityBars: a unit is required/, file: /shared\/viz\.js$/, why: 'a developer error message (unit examples), never drawn' },
   { word: 'Resuming', in: /Resuming…/, file: /views\/health-compare\.js$/, why: 'a paused Compare all JOB resuming (never an agent harness continuing from a handoff)' },
@@ -208,6 +207,15 @@ section('§2 shared/words.js');
   ok(W.FOUNDATIONAL === 'Foundations' && W.NEW_CONVERSATION === 'New conversation' && W.BACK_UP_NOW === 'Back up now', 'the three most-changed words are the glossary’s');
 }
 
+
+/** agent-instructions.js without the KNOWN_BLOCKS list (the earlier shipped texts, which keep their old words on purpose). */
+function withoutKnownBlocks(src) {
+  const a = src.indexOf('export const KNOWN_BLOCKS');
+  const b = src.indexOf('export function composeKnownBlock');
+  if (a === -1 || b === -1 || b < a) return src;
+  return src.slice(0, a) + src.slice(b);
+}
+
 // ═══ §3 THE SCAN ═══
 section('§3 every shown string in src/public/next');
 const used = new Set();
@@ -218,9 +226,12 @@ const used = new Set();
   const DEV_KIT = path.join(ROOT, 'src', 'dev', 'kit');
   const targets = [...walk(NEXT).map((f) => [f, path.relative(NEXT, f)]), ...walk(DEV_KIT).map((f) => [f, path.join('dev-kit', path.relative(DEV_KIT, f))])];
   for (const [file, rel] of targets) {
-    if (rel === path.join('shared', 'agent-instructions.js')) continue; // frozen in v4.15.0 (reported below)
     if (rel === path.join('shared', 'words.js')) continue; // it LISTS the retired words (its constants are checked in §2)
-    const src = readFileSync(file, 'utf8');
+    // v4.16.0: agent-instructions.js is scanned like every other file (the
+    // block now speaks the glossary) EXCEPT KNOWN_BLOCKS, the earlier shipped
+    // texts Setup recognises: their old words are the point (§3b proves the cut
+    // hides nothing else).
+    const src = rel === path.join('shared', 'agent-instructions.js') ? withoutKnownBlocks(readFileSync(file, 'utf8')) : readFileSync(file, 'utf8');
     const list = file.endsWith('.html') ? htmlStrings(src) : shownStrings(src);
     nFiles++;
     for (const s of list) {
@@ -236,14 +247,21 @@ const used = new Set();
   ok(bad.length === 0, 'no retired word in any shown string (' + bad.length + ' found)', bad.slice(0, 2000));
 }
 
-// ═══ §3b agent-instructions.js: frozen in v4.15.0, reported not failed ═══
+// ═══ §3b agent-instructions.js: the block speaks the glossary; only KNOWN_BLOCKS may not ═══
 {
   const file = path.join(NEXT, 'shared', 'agent-instructions.js');
+  const whole = readFileSync(file, 'utf8');
+  const cutSrc = withoutKnownBlocks(whole);
   const hits = [];
-  for (const s of shownStrings(readFileSync(file, 'utf8'))) {
+  for (const s of shownStrings(cutSrc)) {
     for (const h of findRetired(visibleText(s.text), 'shared/agent-instructions.js')) if (!h.allowedBy) hits.push('agent-instructions.js:' + s.line + ' “' + h.word + '”');
   }
-  console.log('  · agent-instructions.js (not changed in v4.15.0; moves to the Setup release): ' + hits.length + ' retired words' + (hits.length ? ' — ' + [...new Set(hits.map((h) => h.split('“')[1]))].join(', ') : ''));
+  ok(hits.length === 0, 'the instruction block (all four paragraphs, the copy toast, the drafting ask) carries no retired word (' + hits.length + ' found)', hits);
+  // the cut hides ONLY the earlier texts: they really do hold the old words (else the cut would be hiding nothing, or the wrong thing)
+  const known = whole.slice(whole.indexOf('export const KNOWN_BLOCKS'), whole.indexOf('export function composeKnownBlock'));
+  const knownHits = [];
+  for (const s of shownStrings(known)) for (const h of findRetired(visibleText(s.text), 'shared/agent-instructions.js')) if (!h.allowedBy) knownHits.push(h.word);
+  ok(knownHits.length > 10 && cutSrc.length < whole.length && cutSrc.includes('export const TEMPLATE_READ_FIRST'), 'KNOWN_BLOCKS is the one region cut, and it holds the old words (' + knownHits.length + ' retired words in the earlier texts)');
 }
 
 // ═══ §4 the allow list holds no stale entry ═══

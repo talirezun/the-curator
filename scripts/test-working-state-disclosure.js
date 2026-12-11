@@ -1089,7 +1089,7 @@ function findDroppedDeep(storeObj, payloadObj, prefix = '') {
      && rfPayload.foundations.readFirstBudgetExceeded === false,
     'corpus: the MCP payload keeps bodySelection, the per-row flag and the budget reading',
     JSON.stringify(rfPayload.foundations.bodySelection));
-  ok(/marked READ FIRST by the owner and 1 on request/.test(rfPayload.report || ''),
+  ok(/marked ALWAYS READ by the owner and 1 when needed/.test(rfPayload.report || ''),
     'corpus: …and the report SAYS so, so an index row with no text is not read as an absence',
     String(rfPayload.report).slice(-260));
   const namedPayload = JSON.parse(JSON.stringify(

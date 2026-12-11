@@ -170,7 +170,11 @@ async function fitDigest() {
 // so the digest moved from 1aeb0d6f… to the one below; the structure is unchanged. A later audit
 // (v4.15.0 round 1) reverted two agent-read headings (`## Standing brief`, `## Journal —`) and the
 // digest did not move, because no fixture renders them.
-const FIT_BASELINE = '44cbcb73bd94f4c1982f58f4660aff31e487e75b2bc02ecaf4bccb384b116d22';
+// RE-TAKEN (v4.16.0 words agents read): the fixtures' projects are created from the store's own
+// brief template and the handler's report names how a foundation is marked, and both now speak the
+// glossary ("## Brief"; "Always read" / "when needed" for "read first" / "on request"). Same
+// structure and the same 957,515 normalised bytes; old digest 44cbcb73bd94….
+const FIT_BASELINE = '8b7461babf84e39406daf678390989574e83562260b920f5eb0b8670719c2bd3';
 
 section('0. A REPLY THAT FITS ONE PAGE IS BYTE-IDENTICAL TO v3.69.0');
 {

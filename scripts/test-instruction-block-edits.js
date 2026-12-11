@@ -97,6 +97,7 @@ const legacyCompose = (domain, project) => HEADING + '\n\n' + TEMPLATE
 /** The pre-v4.10.1 full composition, hand-written. */
 const legacyFull = (domain, project) => legacyCompose(domain, project)
   + '\n' + AI.TEMPLATE_FOUNDATIONS + '\n' + AI.TEMPLATE_SEED + '\n' + AI.TEMPLATE_READ_FIRST;
+const cellMarkerOf = (cell) => S.cellMarker({ ...cell }).marker;
 const analyse = (text, o) => S.analyseInstructionText(text, { domain: 'projects', project: 'harbor-light', template: TEMPLATE, ...o });
 
 let server = null;
@@ -192,8 +193,8 @@ try {
       }
     }
     ok(bad.length === 0, 'without domainNeeded === true the block is byte-identical to the pre-v4.10.1 substitution (paragraph 1 and the whole Copy output)', bad);
-    // The measured artefact's whole-composition hash (test-agent-instructions WHOLE_MEASURED_SHA256 starts 9110ec0f).
-    ok(sha(composeAgentInstructionsFull({ domain: 'exp', project: 'widget' })).startsWith('9110ec0f'), 'exp/widget still hashes to the measured 9110ec0f…');
+    // The shipped text's whole-composition hash (test-agent-instructions WHOLE_MEASURED_SHA256 starts 5222a06c; v4.16.0 re-pin, the v3.76.1 text was 9110ec0f).
+    ok(sha(composeAgentInstructionsFull({ domain: 'exp', project: 'widget' })).startsWith('5222a06c'), 'exp/widget hashes to the shipped 5222a06c…');
     ok(!TEMPLATE.includes('{{DOMAIN}}') && TEMPLATE.split('project "{{PROJECT}}"').length - 1 === 2,
       'TEMPLATE is unedited: no domain placeholder, exactly the two project "{{PROJECT}}" calls the ambiguous rendering qualifies');
 
@@ -258,8 +259,20 @@ try {
       const block = '## Working state\n\n' + v.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light');
       for (const dn of [false, true]) {
         const r = analyse(block, { domainNeeded: dn });
-        ok(r.blockState === 'older' && r.current === false && r.edited === false && r.blockDiff && r.blockDiff.missingWords > 0,
-          `(iii) ${v.release} (${v.commit})${dn ? ', ambiguous name' : ''}: older, with what is missing`, { state: r.blockState, diff: r.blockDiff });
+        // v4.16.0: an EXACT earlier shipped text is "Update ready" (nothing wrong,
+        // an update is available); it is still not current and still carries the
+        // diff of what the current paragraph has that it lacks. With the domain
+        // needed, only the rendering that names it can match, so an earlier text
+        // (which cannot name it) stays "older" — the store refuses its calls.
+        const want = dn ? 'older' : 'update-ready';
+        ok(r.blockState === want && r.current === false && r.edited === false && r.blockDiff && r.blockDiff.missingWords > 0,
+          `(iii) ${v.release} (${v.commit})${dn ? ', ambiguous name' : ''}: ${want}, with what is missing`, { state: r.blockState, diff: r.blockDiff });
+        ok((r.updateReady === true) === !dn && (r.knownBlock !== null) === !dn, `(iii) ${v.commit}${dn ? ', ambiguous name' : ''}: updateReady/knownBlock say so`, { u: r.updateReady, k: r.knownBlock });
+        // ONE word changed in an earlier text, or a sentence the owner added: not an exact earlier text, so "older" — a to-fix line, as before.
+        for (const [what, mod] of [['one word changed', block.replace('ALWAYS', 'sometimes')], ['a sentence added', block.replace('a save overwrites', 'a save overwrites. Our team note: keep handoffs short')]]) {
+          const m = analyse(mod, { domainNeeded: dn });
+          ok(m.blockState === 'older' && m.updateReady === false && m.knownBlock === null, `(iii) ${v.commit}${dn ? ', ambiguous name' : ''}, ${what}: older, never "update ready"`, { s: m.blockState, u: m.updateReady });
+        }
       }
     }
     {
@@ -267,7 +280,7 @@ try {
       const block = '## Working state\n\n' + v3760.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light');
       const r = analyse(block, {});
       ok(r.blockDiff.missing.some((x) => x.text.startsWith('When the user says continue or resume')), 'v3.76.0: the missing run is the re-read sentence', r.blockDiff.missing);
-      ok(r.blockDiff.added.length === 0, 'v3.76.0: and it added nothing', r.blockDiff.added);
+      ok(r.blockDiff.added.map((x) => x.text).sort().join('|') === "standing|tool's|tool's|tool's", 'v3.76.0: and what it "added" is only the words the glossary retired', r.blockDiff.added);
       const v352 = HISTORY.versions.find((v) => v.commit === '852bb05');
       const r2 = analyse('## Working state\n\n' + v352.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light'), {});
       ok(r2.blockDiff.missing.length <= 12 && r2.blockDiff.missing.every((x) => x.text.length <= 600) && r2.blockDiff.added.every((x) => x.text.length <= 600),
@@ -317,11 +330,24 @@ try {
     ok(ev && ev.lines.some((l) => l.startsWith('CLAUDE.md: added “and domain "projects"')), 'the harness\'s evidence names the addition', ev && ev.lines);
 
     const v3760 = HISTORY.versions.find((v) => v.commit === 'cbe524a');
-    const old = view('## Working state\n\n' + v3760.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light'));
+    const oldBlock = '## Working state\n\n' + v3760.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light');
+    // v4.16.0: an exact earlier text is "Update ready": a row word and an `updates` entry, NEVER a to-fix line or a count.
+    const ur = view(oldBlock);
+    ok(ur.t.block.state === S.STATES.OPTIONAL && ur.t.block.word === 'Update ready' && ur.t.block.updateReady === true && ur.t.block.knownBlock === 'v3.76.0',
+      'update ready: the row says "Update ready", optional, naming the known text', ur.t.block);
+    ok(ur.fix.length === 0 && ur.r.counts.toFix === ur.r.toFix.length && !ur.r.toFix.some((f) => /^block-/.test(f.kind || '')),
+      'update ready: no block to-fix line and the to-fix count has nothing from it', ur.fix.map((f) => f.kind));
+    ok(ur.r.updates.length === 1 && ur.r.updates[0].kind === 'block-update-ready' && ur.r.updates[0].file === 'CLAUDE.md' && ur.r.counts.updateReady === 1,
+      'update ready: one `updates` entry (kind block-update-ready, the file), counted apart', ur.r.updates);
+    ok(ur.t.status === 'ready' || ur.t.status === 'no-save' || ur.t.status === 'partly', 'update ready: the tool is never "to-fix" because of it', ur.t.status);
+    ok(cellMarkerOf(ur.t.block) === 'optional', 'update ready: the cell marker is Optional (never needs-you)', cellMarkerOf(ur.t.block));
+    // …while one word changed in that earlier text is "older" again: a to-fix line naming what is missing.
+    const old = view(oldBlock.replace('ALWAYS', 'sometimes'));
     const of = old.fix.find((f) => f.kind === 'block-outdated');
     ok(old.t.block.word === 'outdated' && of && /older Curator instructions/.test(of.text), 'older: the to-fix line says older', of);
     ok(of && Array.isArray(of.missing) && of.missing.some((m) => m.startsWith('When the user says continue')) && /Missing from it: “When the user says continue/.test(of.detail),
       'older: the to-fix line names what is missing', of);
+    ok(old.r.updates.length === 0 && old.r.counts.updateReady === 0, 'older: and nothing is offered as an update', old.r.updates);
 
     const nd = view(composeAgentInstructionsFull({ domain: 'projects', project: 'harbor-light' }), { domainNeeded: true, nameInDomains: ['harbor-light', 'projects'] });
     const nf = nd.fix.find((f) => f.kind === 'block-outdated');

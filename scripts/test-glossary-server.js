@@ -83,7 +83,7 @@ export const RETIRED = [
 // { file: RegExp on the repo-relative path, text: RegExp on the sentence, why }
 export const ALLOW = [
   { file: /^src\/(brain|routes)\/sharedbrain\.js$/, text: /^(Push|Pull) (complete|failed)|^Pull failed$/, why: 'progress messages the front end parses and rewrites into its own words (views/team/model.js pullOutcomeWords, views/shared.js composeDoneMessage); the wire text keeps its words until the front end reads fields instead' },
-  { file: /^src\/brain\/working-state\.js$/, text: /^(## )?Standing brief$/, why: 'the project.md section heading is the on-disk format (BRIEF_SECTIONS, docs/spec/working-state-v1.md); the spec keeps its format' },
+  { file: /^src\/brain\/working-state\.js$/, text: /^(## )?Standing brief$/, why: 'the project.md section heading the STRUCTURED writer emits is the on-disk format (BRIEF_SECTIONS, docs/spec/working-state-v1.md); the spec keeps its format. The new-project template says "Brief" (briefTemplate); both are read as the brief' },
   { file: /^src\/brain\/setup-check\.js$/, text: /^MCP bridge$/, why: 'the evidence heading is a KEY the front end maps to its own words (views/setup-step.js EVIDENCE_HEADINGS); it is never shown as is' },
   { file: /^(desktop\/lib\/(pulse-strip|tray-model)\.js|src\/brain\/tray-summary\.js)$/, text: /\bagent tools?\b|\ba tool\b/, why: 'the menu-bar strip and the collision notice are held to character budgets (test-tray-paint, test-tray-shell: 48 and 71 characters); "agent harnesses" does not fit, so the tray keeps its short word until the budgets are re-measured' },
   { file: /^src\/brain\/chat\.js$/, text: /canonical document|Canonical documents|standing brief|Standing brief|Work journal|^Journal: |work-stream|how any ingest ran|that ingest's warnings|the day it was ingested|this machine/, why: 'the Ask prompt: sent to the model, and pinned byte-for-byte by test-chat-pinned and test-chat-recency until the Ask words move' },
@@ -111,7 +111,6 @@ export const ALLOW = [
   { file: /^src\/brain\/(harness-adapters)\.js$/, text: /\b(arm|Arm) [ABC]\b|\bPreInvocation\b|vendor documentation|\bAGENTS\.md block\b/, why: 'a measurement log kept verbatim' },
   { file: /^src\/brain\/(harness-adapters|setup-check)\.js$/, text: /Claude app’s Chat|covers its Chat and its Code tab/, why: 'the Claude app\'s own product feature (its Chat tab), named as that product names it' },
   { file: /^src\/brain\/(chat-plan|chat|compile|ingest|query|files)\.js$/, text: /^(You choose which pages|Instructions:\n|Today's date: |# Domain: \$\{\}|\s*Write the full markdown|The user has a question about)/, why: 'a prompt (or the CLAUDE.md schema a model reads) sent to a model: not a sentence a person reads; a prompt prefix stays byte-identical for caching' },
-  { file: /^(src\/brain\/context-markdown|desktop\/lib\/resume-prompt)\.js$/, text: /^## (Standing brief|Journal — )/, why: 'AGENT-READ headings: the frozen agent-instructions block still tells agents to read the "standing brief" and the "Journal"; they change with the block, in the Setup release' },
   { file: /^src\/brain\/harness-adapters\.js$/, text: /^Without the SessionStart hook \(arms/, why: 'a measurement log kept verbatim' },
   { file: /^src\/brain\/session-start\.js$/, text: /standing brief|^journal$|document list|documents sent at start|read first/, why: 'the meter\'s layer labels are matched by the front end (views/memory.js, shared/bucket.js) and by test-session-start; they move with the front end' },
 ];
@@ -190,7 +189,6 @@ export function scanServer(root = ROOT, files = serverFiles(root)) {
 
 // Skills: allowed forms that are not retired in an agent's prose.
 const SKILL_ALLOW = [
-  { text: /another tool or computer may have saved since/, why: 'the sentence must equal the agent-instructions block byte for byte (test-agent-instructions); the block is frozen until the Setup release' },
   { text: /\borphan/i, why: 'the Health scan category is `orphans` and its fixer type is `orphanLink`; the skills say once what they are (pages nothing links to) and then use the type keys' },
   { text: /`mirror`|mirrored (from|document)|mirrors a repo|source\.kind|checkout/i, why: 'a foundation mirrored from a folder or repository (the `mirror` mode and the `mirror` authority value), not a Shared Brain copy' },
   { text: /\bmachine: |`machine`|\bmachine:"/, why: 'the `machine` field and argument of the tools' },
