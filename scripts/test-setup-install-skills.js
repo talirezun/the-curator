@@ -165,6 +165,20 @@ section('§7 known-skills.json');
   ok('every version names files with sha256 hashes', Object.values(k).flat().every((v) => Object.values(v.files).every((h) => /^[0-9a-f]{64}$/.test(h))));
 }
 
+// The generator compares ONLY shipped release tags (never the working tree), so a
+// skill edit does not turn this red; a new release tag without regenerating does.
+// A checkout without tags (a shallow CI clone) cannot be checked and skips.
+{
+  const { execFileSync, spawnSync } = await import('node:child_process');
+  let tags = '';
+  try { tags = execFileSync('git', ['tag', '--list', 'v[0-9]*'], { cwd: REPO, encoding: 'utf8' }).trim(); } catch { /* not a git checkout */ }
+  if (!tags) console.log('  - known-skills.json vs release tags: skipped (no release tags in this checkout)');
+  else {
+    const r = spawnSync(process.execPath, [path.join(REPO, 'scripts', 'gen-known-skills.mjs'), '--check'], { cwd: REPO, encoding: 'utf8' });
+    ok('known-skills.json equals what scripts/gen-known-skills.mjs makes from the release tags', r.status === 0, (r.stderr || r.stdout || '').trim());
+  }
+}
+
 const problems = realHomeProblems(REAL);
 ok('the real home is untouched', problems.length === 0, problems.join('; '));
 done('test-setup-install-skills');

@@ -28,7 +28,7 @@
  * known-skills.json is GENERATED from this repository's release tags (every
  * distinct version of each skill folder: `git ls-tree` + `git show` per tag,
  * sha256 of each file). Regenerate it in the release that changes a skill —
- * the script is in this package's handoff (gen-known-skills.mjs); the current
+ * `node scripts/gen-known-skills.mjs` (`--check` is the offline test); the current
  * folder always counts as known whether or not it is listed.
  */
 import { readFileSync } from 'node:fs';
