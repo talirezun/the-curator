@@ -842,7 +842,7 @@ The restart line matters: an agent harness reads its MCP list only when it start
 
 ### Where each agent harness connects, by computer
 
-Setup writes a file only at a location it has checked for that operating system. Where it has not checked the location yet, it does not write there: the setup prompt does that part, and the row says so in one line. **Press** means Connect writes it; **Prompt** means the setup prompt does it.
+Setup writes a file only at a location it has checked for that operating system. Where it has not checked the location yet, it does not write there: the setup prompt does that part, and the row says so in one line. **Press** means Connect writes it; **Prompt** means the setup prompt does it. A settings folder that is a link (for example one a dotfiles manager made for `~/.cursor` or `~/.codex`) is not written either; the setup prompt does that part.
 
 | Agent harness | macOS | Windows | Linux |
 |---|---|---|---|

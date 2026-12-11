@@ -117,7 +117,7 @@ export const HARNESS_CONFIG_DIRS = Object.freeze([
 
 /**
  * WHERE a project's folder may NOT be (audit F1), on its REAL path:
- *   - the knowledge folder (`getDomainsDir()`), inside it, or around it — a
+ *   - the knowledge folder (`getDomainsDir()`) or inside it — a
  *     domain's CLAUDE.md is its SCHEMA, read into every ingest prompt, a
  *     `shared-*` copy is read-only everywhere, and Backup carries both;
  *   - home itself, or a folder that holds home;
@@ -129,24 +129,62 @@ export const HARNESS_CONFIG_DIRS = Object.freeze([
 export function repoPlaceRefusal(repo, { home, domainsDir, platform, io }) {
   const PP = P(platform, typeof repo === 'string' ? repo : '');
   const fold = platform === 'win32' || platform === 'darwin';
+  const real = (p) => {
+    const f = typeof io.realpathNative === 'function' ? io.realpathNative : io.realpath;
+    return f(p);
+  };
   const norm = (p) => {
     let r = PP.resolve(p);
-    try { r = PP.resolve(io.realpath(r)); } catch { /* not there: its own name */ }
+    try { r = PP.resolve(real(r)); } catch { /* not there: its own name */ }
     // Strip a trailing separator (a root keeps its own).
     if (r.length > PP.parse(r).root.length && r.endsWith(PP.sep)) r = r.slice(0, -1);
     return fold ? r.toLowerCase() : r;
   };
-  const within = (a, b) => a === b || a.startsWith(b.endsWith(PP.sep) ? b : b + PP.sep);
+  // Identity, not spelling (audit 2, N2): the device + inode of a folder, when
+  // the disk tells (a macOS firmlink such as /System/Volumes/Data/… and a
+  // Windows 8.3 name name the SAME folder as the usual spelling).
+  const keyOf = (p) => {
+    try {
+      const st = io.lstat(p);
+      const ino = st && st.ino !== undefined && st.ino !== null ? String(st.ino) : '';
+      if (!ino || ino === '0' || st.dev === undefined || st.dev === null) return null;
+      return `${String(st.dev)}:${ino}`;
+    } catch { return null; }
+  };
+  const place = (p) => { const n = norm(p); return { n, k: keyOf(n) }; };
+  const same = (a, b) => a.n === b.n || (!!a.k && a.k === b.k);
+  // `x` and each of its parents, as places (a bounded walk to the root).
+  const chain = (p) => {
+    const out = [];
+    let cur = norm(p);
+    for (let i = 0; i < 128; i++) {
+      out.push({ n: cur, k: keyOf(cur) });
+      const up = PP.dirname(cur);
+      if (up === cur) break;
+      cur = up;
+    }
+    return out;
+  };
+  // Is `inner` equal to or inside `outer`?
+  const inside = (innerChain, outer) => innerChain.some((e) => same(e, outer));
   if (typeof repo !== 'string' || !repo) return 'repo_not_set';
-  const r = norm(repo);
+  if (platform === 'win32') {
+    // Device and extended-length prefixes, and a segment that ends in a dot or a space,
+    // are other spellings of a folder that Windows quietly reads as the usual one.
+    if (/^[\\/]{2}[?.][\\/]/.test(repo)) return 'repo_odd_path';
+    if (repo.split(/[\\/]/).some((seg) => seg !== '.' && seg !== '..' && /[. ]$/.test(seg))) return 'repo_odd_path';
+  }
+  const rc = chain(repo);
   if (typeof domainsDir !== 'string' || !domainsDir) return 'repo_knowledge_folder';
-  const d = norm(domainsDir);
-  if (within(r, d) || within(d, r)) return 'repo_knowledge_folder';
+  // The folder IS the knowledge folder or is inside it. A folder that merely
+  // HOLDS it is fine: the writer puts files at the folder's root only (N1).
+  if (inside(rc, place(domainsDir))) return 'repo_knowledge_folder';
   if (typeof home === 'string' && home) {
-    const h = norm(home);
-    if (within(h, r)) return 'repo_is_home';
+    const hc = chain(home);
+    const r = place(repo);
+    if (hc.some((e) => same(e, r))) return 'repo_is_home';
     for (const seg of HARNESS_CONFIG_DIRS) {
-      if (within(r, norm(PP.join(home, ...seg)))) return 'repo_harness_folder';
+      if (inside(rc, place(PP.join(home, ...seg)))) return 'repo_harness_folder';
     }
   }
   return null;

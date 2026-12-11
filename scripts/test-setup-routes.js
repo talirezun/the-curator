@@ -40,6 +40,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync,
+  cpSync,
 } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -164,7 +165,6 @@ try {
     for (const [name, p, code] of [
       ['the knowledge folder', DOMAINS, 'repo_knowledge_folder'],
       ['a domain folder', path.join(DOMAINS, D), 'repo_knowledge_folder'],
-      ['a folder holding the knowledge folder', TMP, 'repo_knowledge_folder'],
       ['home', HOME, 'repo_is_home'],
       ['~/.claude', path.join(HOME, '.claude'), 'repo_harness_folder'],
       ['inside ~/.claude', path.join(HOME, '.claude', 'projects'), 'repo_harness_folder'],
@@ -173,6 +173,15 @@ try {
       const f = await call('PUT', `/api/setup/projects/${D}/ott/repo`, { path: p });
       ok(f.status === 409 && f.body.reason === code && f.body.words?.simple && f.body.words?.pro?.includes(code) && getProjectRepo(D, 'ott') === null, `F1: ${name} → 409 ${code}, said in Simple and Pro, not recorded`, f.body);
     }
+    // N1: a folder that merely HOLDS the knowledge folder (a repository whose domains/ it is) is accepted.
+    const holder = path.join(TMP, 'holder');
+    cpSync(DOMAINS, path.join(holder, 'domains'), { recursive: true });
+    __setDomainsDirOverride(path.join(holder, 'domains'));
+    const hd = await call('PUT', `/api/setup/projects/${D}/ott/repo`, { path: holder });
+    const hin = await call('PUT', `/api/setup/projects/${D}/ott/repo`, { path: path.join(holder, 'domains') });
+    __setDomainsDirOverride(DOMAINS);
+    ok(hd.status === 200 && getProjectRepo(D, 'ott') === holder, 'N1: a folder holding the knowledge folder is recorded', hd.body);
+    ok(hin.status === 409 && hin.body.reason === 'repo_knowledge_folder', 'N1: the knowledge folder itself is still refused', hin.body);
     // Audit F8: a Windows path is recorded and read back (drive and UNC); a value that
     // cannot be stored THROWS and never clears the record silently.
     for (const wp of ['C:\\Users\\me\\code\\ott', 'D:/work/ott', '\\\\server\\share\\ott']) {
