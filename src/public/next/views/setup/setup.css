@@ -171,6 +171,7 @@
 }
 .su-home-chip:hover { background: var(--mat-row-hover); }
 .su-home-chip:focus-visible { outline: none; box-shadow: var(--ring-focus); }
-.su-home-chip .pring { gap: 0; }
-.su-home-chip .pring-label, .su-home-chip .pring-sub, .su-home-chip .pring-orbit { display: none; }
+.mini-ring .mini-ring-seg { stroke: color-mix(in srgb, var(--text-3) 40%, transparent); }
+.mini-ring .mini-ring-seg.is-done { stroke: var(--st-done); }
+.su-title-row { display: flex; align-items: center; gap: var(--space-2); }
 .su-chip-need { width: 7px; height: 7px; background: var(--st-need); transform: rotate(45deg); border-radius: 1px; flex: none; }

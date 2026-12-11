@@ -481,7 +481,7 @@ section('§4 the wiring a browser runs');
     let _syncNeedsUnknown = false; // fix round 3 (R6): the rail tooltip says "can’t check now"
     ${['NAV_VIEWS', 'HOSTED_VIEWS', 'FOOTER_VIEWS', 'ALL_VIEWS', 'RAIL_DIVIDER_AFTER', 'HOME_VIEW', 'VIEW_META'].map(constSrc).join('\n')}
     // The Setup release (owner §D, C2-final): the bottom group's REAL helpers.
-    const { railFooter, RAIL_CONTROLS, progressRingHtml, setupRailName, setupRailCaption } = __env;
+    const { railFooter, RAIL_CONTROLS, miniRingHtml, setupRailName, setupRailCaption } = __env;
     const setupFigureNow = () => null; const toggleSetup = () => {}; const paintSetupToggles = () => {};
     const onThemeKey = () => {}; const applyTheme = () => {}; const railPlaceChosen = () => {}; const setRailMenuOpen = () => {}; const railMenuOpen = () => false; const paintMenuNeeds = () => {};
     ${['railStroke', 'SUN', 'MOON', 'TABLE', 'COG'].map(constSrc).join('\n')}
@@ -489,7 +489,7 @@ section('§4 the wiring a browser runs');
     return renderRail;`);
   const BR = await import('../src/public/next/shared/brains.js');
   const SM = await import('../src/public/next/views/setup/model.js');
-  const RG = await import('../src/public/next/shared/progress-ring.js');
+  const RGP = await import('../src/public/next/views/setup/page.js');
   const P2 = P;
   for (const on of [false, true]) {
     P2.__resetPro();
@@ -501,7 +501,7 @@ section('§4 the wiring a browser runs');
       icon: (n) => `<svg data-icon="${n}"></svg>`, syncBadgeTitle: () => 'Sync', syncBadgeMarkup: () => '',
       renderThemeToggleIcon() {}, renderRailActive() {}, applySyncBadge() {}, toggleTheme() {}, navigate() {},
       state: { theme: 'dark', view: 'domains' }, proSwitchHtml: P2.proSwitchHtml, PRO_TOOLTIP: P2.PRO_TOOLTIP, sidebarDrawer: () => null,
-      railFooter: BR.railFooter, RAIL_CONTROLS: BR.RAIL_CONTROLS, progressRingHtml: RG.progressRingHtml, setupRailName: SM.railName, setupRailCaption: SM.railCaption,
+      railFooter: BR.railFooter, RAIL_CONTROLS: BR.RAIL_CONTROLS, miniRingHtml: RGP.miniRingHtml, setupRailName: SM.railName, setupRailCaption: SM.railCaption,
     });
     render();
     const iSync = railHtml.indexOf('data-view="sync"');

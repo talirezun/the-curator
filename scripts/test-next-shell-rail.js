@@ -94,7 +94,7 @@ const PRO = await import('../src/public/next/shared/pro.js');
 // words from shared/brains.js and the Setup ring from views/setup/model.js.
 const BRAINS = await import('../src/public/next/shared/brains.js');
 const SETUP_MODEL = await import('../src/public/next/views/setup/model.js');
-const RING = await import('../src/public/next/shared/progress-ring.js');
+const SETUP_PAGE = await import('../src/public/next/views/setup/page.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = path.join(ROOT, 'src/public/next/app.js');
@@ -287,7 +287,7 @@ function buildSandbox({ dividerAfter } = {}) {
     ${dividerLine}
     ${extractConst(appJs, 'HOME_VIEW')}
     ${extractConst(appJs, 'VIEW_META')}
-    const { railFooter, RAIL_CONTROLS, progressRingHtml, setupRailName, setupRailCaption } = __env;
+    const { railFooter, RAIL_CONTROLS, miniRingHtml, setupRailName, setupRailCaption } = __env;
     const setupFigureNow = __env.setupFigureNow || (() => null);
     const toggleSetup = __env.toggleSetup || (() => {});
     const paintSetupToggles = __env.paintSetupToggles || (() => {});
@@ -331,7 +331,7 @@ function render({ theme = 'dark', syncPending = 0, box = sandbox } = {}) {
     toggleTheme() {},
     // v4.2 — the REAL Pro switch (shared/pro.js), so the rail renders as shipped.
     proSwitchHtml: PRO.proSwitchHtml, PRO_TOOLTIP: PRO.PRO_TOOLTIP,
-    railFooter: BRAINS.railFooter, RAIL_CONTROLS: BRAINS.RAIL_CONTROLS, progressRingHtml: RING.progressRingHtml,
+    railFooter: BRAINS.railFooter, RAIL_CONTROLS: BRAINS.RAIL_CONTROLS, miniRingHtml: SETUP_PAGE.miniRingHtml,
     setupRailName: SETUP_MODEL.railName, setupRailCaption: SETUP_MODEL.railCaption,
     navigate: (v) => navigated.push(v),
   });

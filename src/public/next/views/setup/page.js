@@ -15,7 +15,7 @@
 // class) and are drawn in BOTH layouts; Pro adds paths, the Pro words and
 // opens "Other ways".
 
-import { button, iconButton } from '../../shared/button.js';
+import { button, iconButton, infoTip } from '../../shared/button.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { brainTile } from '../../shared/brains.js';
 import { icon } from '../../shared/icons.js';
@@ -43,7 +43,9 @@ export function headHtml(m) {
       complete: f.done, center: 'auto', tone: 'ok', className: 'su-ring' })
     : '<span class="su-ring su-ring-empty" aria-hidden="true"></span>';
   return '<header class="su-head">' + ring +
-    '<div class="su-head-text"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(m.title) + '</h2>' +
+    // The framing ⓘ (carried over from the first-run panel: how The Curator fits together).
+    '<div class="su-head-text"><div class="su-title-row"><h2 class="su-title" id="su-title" tabindex="-1">' + esc(m.title) + '</h2>' +
+      infoTip({ id: 'su-frame-info', key: 'onboarding.frame' }) + '</div>' +
     '<p class="su-next" data-never-pro>' + esc(m.next) + '</p></div>' +
     iconButton({ icon: 'x', label: SETUP_WORDS.dismiss, attrs: { 'data-su-act': 'dismiss', 'data-su-close': '1' } }) +
   '</header>' +
@@ -316,7 +318,34 @@ export function panelHtml(ov, ui) {
 export function homeChipHtml(chip) {
   if (!chip) return '';
   return '<button type="button" class="su-home-chip" id="hm-setup-chip" data-hm-act="setup" aria-controls="setup-dock" data-never-pro>' +
-    progressRingHtml({ size: 16, stages: Array.from({ length: chip.counted }, (_, i) => 'Section ' + (i + 1)), stage: chip.ready, stageProgress: 0, complete: false, center: 'none', tone: 'ok', className: 'su-chip-ring' }) +
+    miniRingHtml({ counted: chip.counted, ready: chip.ready, size: 16, className: 'su-chip-ring' }) +
     (chip.need ? '<span class="su-chip-need" aria-hidden="true"></span>' : '') +
     '<span>' + esc(chip.title) + '</span></button>';
+}
+
+/**
+ * A small segmented ring (one arc per counted section, filled when ready) for
+ * the rail's Setup entry and Home's chip — the panel head's ring in miniature,
+ * drawn here so no other stylesheet has to style the kit's `pring-` parts.
+ * Decorative (aria-hidden): the caller says the figure in words.
+ */
+export function miniRingHtml(o) {
+  const n = Math.max(1, Number(o && o.counted) || 1);
+  const ready = Math.max(0, Math.min(n, Number(o && o.ready) || 0));
+  const size = Number(o && o.size) || 24;
+  const r = size / 2 - 2.5;
+  const c = size / 2;
+  const gap = n > 1 ? 0.35 : 0;
+  const seg = (2 * Math.PI) / n;
+  const arc = (i) => {
+    const a0 = -Math.PI / 2 + i * seg + gap / 2;
+    const a1 = -Math.PI / 2 + (i + 1) * seg - gap / 2;
+    const p = (a) => (c + r * Math.cos(a)).toFixed(2) + ' ' + (c + r * Math.sin(a)).toFixed(2);
+    if (n === 1) return '<circle cx="' + c + '" cy="' + c + '" r="' + r.toFixed(2) + '"/>';
+    return '<path d="M' + p(a0) + ' A' + r.toFixed(2) + ' ' + r.toFixed(2) + ' 0 ' + (a1 - a0 > Math.PI ? 1 : 0) + ' 1 ' + p(a1) + '"/>';
+  };
+  let segs = '';
+  for (let i = 0; i < n; i++) segs += '<g class="mini-ring-seg' + (i < ready ? ' is-done' : '') + '">' + arc(i) + '</g>';
+  const cls = o && typeof o.className === 'string' && /^[\w -]*$/.test(o.className) ? ' ' + o.className : '';
+  return '<svg class="mini-ring' + cls + '" width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" fill="none" stroke-width="3" stroke-linecap="butt" aria-hidden="true" focusable="false">' + segs + '</svg>';
 }

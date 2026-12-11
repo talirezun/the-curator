@@ -298,7 +298,7 @@ import { patchInPlace } from './shared/morph.js';
 // The three-brain rail (B-19/B-26) draws each brain's glyph from the kit's set.
 import { icon as kitIcon } from './shared/icons.js';
 import { railFooter, RAIL_CONTROLS } from './shared/brains.js';
-import { progressRingHtml } from './shared/progress-ring.js';
+import { miniRingHtml } from './views/setup/page.js';
 import { railName as setupRailName, railCaption as setupRailCaption, puckFigure } from './views/setup/model.js';
 // v4.2 — the app-wide Pro switch. initPro() runs first in boot(); the rail
 // draws the switch with proSwitchHtml(), which reads the current state.
@@ -2258,7 +2258,7 @@ function railSetupHtml() {
 function railSetupInner(f) {
   const known = !!(f && f.known && f.counted > 0);
   const ring = known
-    ? progressRingHtml({ size: 24, stages: Array.from({ length: f.counted }, (_, i) => 'Section ' + (i + 1)), stage: f.ready, stageProgress: 0, complete: !!f.done, center: 'none', tone: 'ok', className: 'rail-setup-pring' })
+    ? miniRingHtml({ counted: f.counted, ready: f.ready, size: 24, className: 'rail-setup-mini' })
     : '<span class="rail-setup-blank"></span>';
   return '<span class="rail-setup-ring" aria-hidden="true">' + ring + (known && f.need ? '<span class="rail-setup-need"></span>' : '') + '</span>' +
     '<span class="rail-setup-cap" aria-hidden="true"><span class="rail-cap" aria-hidden="true">' + escapeHtml(railFooter('setup').rail) + '</span>' +
