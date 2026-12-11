@@ -66,8 +66,8 @@ if (kind === 'claude' || kind === 'agy') {
   if (argv[1] === 'remove') { delete doc.mcpServers[argv[argv.length - 1]]; }
   else {
     let name, cmd, args;
-    if (kind === 'claude') { name = argv[dd - 1]; cmd = argv[dd + 1]; args = argv.slice(dd + 2); }
-    else { name = argv[dd + 1]; cmd = argv[dd + 2]; args = argv.slice(dd + 3); }
+    if (kind === 'claude') { name = argv[6]; cmd = argv[dd + 1]; args = argv.slice(dd + 2); }
+    else { name = argv[dd - 1]; cmd = argv[dd + 1]; args = argv.slice(dd + 2); }
     const env = {}; for (let k = 0; k < dd; k++) if (argv[k] === '--env' || argv[k] === '-e') { const [a, ...b] = argv[k + 1].split('='); env[a] = b.join('='); }
     if (doc.mcpServers[name] && kind === 'claude') { process.stderr.write('MCP server ' + name + ' already exists\\n'); process.exit(1); }
     doc.mcpServers[name] = { type: 'stdio', command: mode === 'wrong' ? '/somewhere/else' : cmd, args, env };
@@ -213,12 +213,14 @@ section('§4 Codex, Antigravity, OpenCode');
   eq('Codex argv', argvOf(CODEX), ['mcp', 'add', 'my-curator', '--', LAUNCH.command, ...LAUNCH.args]);
   const a = await apply(input('antigravity'));
   eq('Antigravity: vendor, verified', [a.preview.items[0].method, a.res.results[0].outcome], ['vendor-cli', 'created']);
-  eq('agy argv: flags, then `--`, then the name', argvOf(AGY), ['mcp', 'add', '--', 'my-curator', LAUNCH.command, ...LAUNCH.args]);
+  eq('agy argv: flags, then the name, then `--`', argvOf(AGY), ['mcp', 'add', 'my-curator', '--', LAUNCH.command, ...LAUNCH.args]);
   const winLaunch = { ...LAUNCH, env: { ELECTRON_RUN_AS_NODE: '1' } };
   const o = planSetup(input('opencode', { launch: winLaunch }));
-  eq('OpenCode with a launch env → not its command; the prompt', [o.items[0].method, o.items[0].reason], ['manual', 'cli_env_unsupported']);
+  eq('OpenCode with a launch env → its own command, --env before the name', [o.items[0].method, o.items[0]._argvs.at(-1).slice(0, 6)], ['vendor-cli', ['mcp', 'add', '--global', '--env', 'ELECTRON_RUN_AS_NODE=1', 'my-curator']]);
   const a2 = planSetup(input('antigravity', { launch: winLaunch }));
-  eq('agy with env: -e before `--`', a2.items[0]._argvs.at(-1).slice(0, 5), ['mcp', 'add', '-e', 'ELECTRON_RUN_AS_NODE=1', '--']);
+  eq('agy with env: -e K=V, the name, then `--`', a2.items[0]._argvs.at(-1).slice(0, 6), ['mcp', 'add', '-e', 'ELECTRON_RUN_AS_NODE=1', 'my-curator', '--']);
+  const c2 = planSetup(input('claude-code', { launch: winLaunch }));
+  eq('claude with env: the name, then --env K=V, then `--`', c2.items[0]._argvs.at(-1).slice(6, 10), ['my-curator', '--env', 'ELECTRON_RUN_AS_NODE=1', '--']);
   const nob = planSetup(input('antigravity', { clis: { byBin: {} } }));
   eq('Antigravity without agy → the JSON writer', nob.items[0].method, 'json-merge');
 }

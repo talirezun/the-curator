@@ -372,7 +372,7 @@ const ENTRIES = [
       // DATA ONLY — nothing in this release runs it. Default scope is `local`
       // (per-project, inside ~/.claude.json), so `user` must be named.
       cli: Object.freeze({
-        add: 'claude mcp add --transport stdio --scope user <name> -- <command> [args...]',
+        add: 'claude mcp add --transport stdio --scope user <name> [--env K=V ...] -- <command> [args...]',
         remove: 'claude mcp remove --scope user <name>',
         scopeFlag: '--scope user',
       }),
@@ -655,7 +655,7 @@ const ENTRIES = [
       argvShape: 'command+args',
       envKey: 'env',
       // docs (antigravity.google/docs/mcp, read 2026-12-10): `agy mcp add [-t stdio|http] [-e K=V]
-      // <name> <commandOrUrl> [args...]` — flags BEFORE the name, `--` ends flags. The installer stays
+      // <name> <commandOrUrl> [args...]` — flags BEFORE the name, then `--` before the command. The installer stays
       // `file` (this release's one-click writer is the JSON merge); the vendor command is carried for
       // the Setup installer, which prefers it on a real executable.
       addCommand: 'agy mcp add',
@@ -664,7 +664,7 @@ const ENTRIES = [
       verifiedOn: '2026-10-31',
       installer: 'file',
       cli: Object.freeze({
-        add: 'agy mcp add [-e K=V ...] -- <name> <command> [args...]',
+        add: 'agy mcp add [-e K=V ...] <name> -- <command> [args...]',
         remove: 'agy mcp remove <name>',
       }),
       // v3.85.0: `args` always written, `[]` when empty — the shape write-config
@@ -990,13 +990,15 @@ const ENTRIES = [
       argvShape: 'single-array',
       envKey: 'environment',
       // opencode.ai/docs/mcp-servers (read 2026-12-10): `opencode mcp add <name> -- <cmd> [args]`;
-      // `--global` writes the global file (without it, the project file). No env flag is documented.
+      // `--global` writes the global file (without it, the project file). Real help (opencode-cli
+      // 2.2.5, 2026-12-11): `opencode mcp add [flags] <name> [<command...>]`, flag `--env key=value`.
       addCommand: 'opencode mcp add --global',
-      addEnvFlag: null,
+      addLayout: 'flags-first',
+      addEnvFlag: '--env',
       verifiedOn: '2026-10-31',
       installer: 'cli',
       cli: Object.freeze({
-        add: 'opencode mcp add --global <name> -- <command> [args...]',
+        add: 'opencode mcp add --global [--env K=V ...] <name> -- <command> [args...]',
         // No remove command is documented: absent rather than guessed.
         remove: null,
       }),
@@ -1881,7 +1883,7 @@ export function mcpEntryFor(id, launch, opts = {}) {
 /**
  * The vendor add line as ONE copyable string, in the layout the vendor documents.
  * Default (Codex): `<add> <name> [--env K=V] -- <cmd> [args]`. `flags-first`
- * (Antigravity): `<add> [-e K=V] -- <name> <cmd> [args]`. A row whose command has
+ * (Antigravity, OpenCode): `<add> [-e K=V] <name> -- <cmd> [args]`. A row whose command has
  * no env flag (`addEnvFlag: null`, OpenCode) yields null when the line has env.
  */
 function addCommandFor(m, name, launchEnv, command, args) {
@@ -1890,7 +1892,7 @@ function addCommandFor(m, name, launchEnv, command, args) {
   if (launchEnv && !flag) return null;
   const envPart = launchEnv ? Object.entries(launchEnv).map(([k, v]) => ` ${flag} ${shellQuote(`${k}=${v}`)}`).join('') : '';
   const cmd = [command, ...args].map(shellQuote).join(' ');
-  if (m.addLayout === 'flags-first') return `${m.addCommand}${envPart} -- ${name} ${cmd}`;
+  if (m.addLayout === 'flags-first') return `${m.addCommand}${envPart} ${name} -- ${cmd}`;
   return `${m.addCommand} ${name}${envPart} -- ${cmd}`;
 }
 

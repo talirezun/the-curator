@@ -27,7 +27,7 @@ export const STUB_TABLE = {
     mcp: os3([V('home', ['.claude.json'], { write: false })], [U('home', ['.claude.json'])], [V('home', ['.claude.json'], { write: false })]),
     skills: os3([V('home', ['.claude', 'skills'])], [U('home', ['.claude', 'skills'])], [V('home', ['.claude', 'skills'])]),
     instructions: { primary: 'CLAUDE.md', cap: null },
-    cli: { bin: 'claude', add: { head: ['mcp', 'add', '--transport', 'stdio', '--scope', 'user'], env: '--env', envPlacement: 'before-name', dashdash: 'before-command' }, remove: { argv: ['mcp', 'remove', '--scope', 'user'], verified: true } },
+    cli: { bin: 'claude', add: { head: ['mcp', 'add', '--transport', 'stdio', '--scope', 'user'], env: '--env', envPlacement: 'after-name', dashdash: 'before-command' }, remove: { argv: ['mcp', 'remove', '--scope', 'user'], verified: true } },
   },
   codex: {
     mcp: all([V('codexHome', ['config.toml'])]),
@@ -39,13 +39,13 @@ export const STUB_TABLE = {
     mcp: os3([V('home', ['.gemini', 'config', 'mcp_config.json'])], [U('home', ['.gemini', 'config', 'mcp_config.json'])], [V('home', ['.gemini', 'config', 'mcp_config.json'])]),
     skills: os3([V('home', ['.gemini', 'config', 'skills'])], [U('home', ['.gemini', 'config', 'skills'])], [V('home', ['.gemini', 'config', 'skills'])]),
     instructions: { primary: 'AGENTS.md', cap: 24000 },
-    cli: { bin: 'agy', add: { head: ['mcp', 'add'], env: '-e', envPlacement: 'before-name', dashdash: 'before-name' }, remove: { argv: ['mcp', 'remove'], verified: true } },
+    cli: { bin: 'agy', add: { head: ['mcp', 'add'], env: '-e', envPlacement: 'before-name', dashdash: 'before-command' }, remove: { argv: ['mcp', 'remove'], verified: true } },
   },
   opencode: {
     mcp: os3([V('home', ['.config', 'opencode', 'opencode.json']), V('home', ['.config', 'opencode', 'opencode.jsonc'], { write: false, role: 'also-read' })], [U('home', ['.config', 'opencode', 'opencode.json'])], [V('home', ['.config', 'opencode', 'opencode.json'])]),
     skills: os3([V('home', ['.agents', 'skills'])], [U('home', ['.agents', 'skills'])], [V('home', ['.agents', 'skills'])]),
     instructions: { primary: 'AGENTS.md', cap: null },
-    cli: { bin: 'opencode', add: { head: ['mcp', 'add', '--global'], env: null, envPlacement: null, dashdash: 'before-command' }, remove: null },
+    cli: { bin: 'opencode', add: { head: ['mcp', 'add', '--global'], env: '--env', envPlacement: 'before-name', dashdash: 'before-command' }, remove: null },
   },
   cursor: {
     mcp: os3([V('home', ['.cursor', 'mcp.json'])], [U('home', ['.cursor', 'mcp.json'])], [V('home', ['.cursor', 'mcp.json'])]),

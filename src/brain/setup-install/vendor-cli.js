@@ -41,6 +41,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { realpathSync } from 'node:fs';
 import { MCP_SERVER_NAME, adapterFor, mcpEntryFor } from '../harness-adapters.js';
+import { findBundledCli } from '../harness-bin-discovery.js';
 import { entryMatches } from '../mcp-install.js';
 import { ABSENT, readExact, sha256, backupBytes, decodeUtf8, hasBom } from './common.js';
 import { readTomlServer, tomlEntryMatches } from './toml-append.js';
@@ -257,13 +258,25 @@ export function vendorDroppedKeys(harness, entry, launch) {
 }
 
 /**
+ * The binary to run: the one found on PATH, else the CLI the harness's desktop
+ * app bundles (`harness-bin-discovery.js`, needs `home`). Vetted afterwards by
+ * `vetBinary` like any other.
+ */
+export function resolveVendorBin({ harness, bin, io, platform, home, env }) {
+  if (bin) return bin;
+  if (!home) return null;
+  return findBundledCli(harness, { platform, home, env, fs: io });
+}
+
+/**
  * Plan one vendor command. `add` / `remove` are the location table's answers
  * (`{ok, bin, argv}` or `{ok: false, refusal}`); `bin` is the absolute path
  * found on PATH for `add.bin`. Returns `{applies: false, reason}` when this
  * method cannot be used here (the planner tries the next one), else a partial
  * item `{applies: true, action, reason?, basis, _bin, _argvs, diff}`.
  */
-export function planVendor({ harness, file, launch, io, platform, bin, add, remove }) {
+export function planVendor({ harness, file, launch, io, platform, bin: pathBin, add, remove, home, env }) {
+  const bin = resolveVendorBin({ harness, bin: pathBin, io, platform, home, env });
   const v = vendorFor(harness);
   if (!v) return { applies: false, reason: 'no_writer' };
   if (!add || !add.ok) return { applies: false, reason: add && add.refusal === 'cli_env_unverified' ? 'cli_env_unsupported' : 'no_writer' };

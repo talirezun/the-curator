@@ -68,7 +68,7 @@ section('§0  THE TABLE IS WHOLE — the six harnesses, three parts, three platf
     for (const c of (Array.isArray(sec.project) ? sec.project : [])) allCells.push(c);
   }
   ok(allCells.every((c) => L.SOURCES[c.sourceRef] && /^https:\/\//.test(L.SOURCES[c.sourceRef])), 'every cell names a source id that has a URL', allCells.filter((c) => !L.SOURCES[c.sourceRef]).map((c) => c.sourceRef));
-  ok(allCells.every((c) => c.verifiedOn === '2026-12-10'), 'every cell carries the date the research was read');
+  ok(allCells.every((c) => c.verifiedOn === '2026-12-10' || (c.verifiedOn === '2026-12-11' && c.source === 'observed')), 'every cell carries the date it was read (2026-12-11 only for the cells the owner\'s Windows check observed)');
   ok(allCells.every((c) => c.source !== 'unverified' || c.write === false), 'no unverified cell is writable');
   ok(allCells.every((c) => c.segments.every((s) => s && !/[\\/]/.test(s) && s !== '..')), 'no segment holds a separator or ..');
   ok(L.PARTS.join() === 'mcp,skills,instructions' && L.PLATFORMS.join() === 'darwin,win32,linux', 'parts and platforms');
@@ -98,8 +98,14 @@ const counts = { darwin: { v: 0, u: 0, n: 0 }, win32: { v: 0, u: 0, n: 0 }, linu
   }
   ok(wrong.length === 0, 'every user-level primary cell agrees with the fixture on verified / unverified / none, source id and URL', wrong);
   ok(counts.darwin.u === 0 && counts.linux.u === 0, 'macOS and Linux: every cell the research covers is verified', counts);
-  ok(counts.win32.v === 3 && counts.win32.u === 12,
-    'Windows: only the Claude app config (S4) and Codex config + instructions (S9/S11) are verified; the other 12 are not', counts.win32);
+  ok(counts.win32.v === 7 && counts.win32.u === 8,
+    'Windows: the Claude app config (S4), Codex config + instructions (S9/S11), and the four the owner\'s Windows check observed (Claude Code mcp + skills, OpenCode mcp + instructions) are verified; the other 8 are not', counts.win32);
+  const wo = (h, part) => L.resolveLocation(h, part, base('win32'));
+  ok(wo('claude-code', 'skills').abs === 'C:\\Users\\dana\\.claude\\skills' && wo('claude-code', 'skills').verified && wo('claude-code', 'skills').write && wo('claude-code', 'skills').source === 'observed', 'Windows Claude Code skills: %USERPROFILE%\\.claude\\skills, observed, writable');
+  ok(wo('claude-code', 'mcp').abs === 'C:\\Users\\dana\\.claude.json' && wo('claude-code', 'mcp').verified && wo('claude-code', 'mcp').write === false, 'Windows Claude Code ~\\.claude.json: verified, never written by file');
+  ok(wo('opencode', 'mcp').abs === 'C:\\Users\\dana\\.config\\opencode\\opencode.json' && wo('opencode', 'mcp').verified, 'Windows OpenCode global config: ~\\.config\\opencode\\opencode.json, verified');
+  ok(wo('opencode', 'instructions').abs === 'C:\\Users\\dana\\.config\\opencode\\AGENTS.md' && wo('opencode', 'instructions').verified, 'Windows OpenCode AGENTS.md: ~\\.config\\opencode\\AGENTS.md, verified');
+  ok(['antigravity', 'cursor'].every((h) => L.PARTS.every((p) => { const r = wo(h, p); return r.ok === false || !r.verified; })), 'Antigravity and Cursor stay unverified on Windows (not installed; docs not Windows-specific)');
 
   const projWrong = [];
   for (const row of FIX.projectPrimary) {
@@ -150,10 +156,10 @@ section('§2  WRITE GUARDS — an unverified cell is never written');
       if (r.ok !== false || r.refusal !== 'location_unverified') bad.push(`${row.harness}.${row.part}.${row.os} wrote-through: ${JSON.stringify(r)}`);
     } else if (r.ok === false && r.refusal === 'location_unverified') bad.push(`${row.harness}.${row.part}.${row.os}: verified cell refused as unverified`);
   }
-  ok(refused === 12 && bad.length === 0, 'forWrite: all 12 unverified cells are `location_unverified`; no verified cell is', bad);
+  ok(refused === 8 && bad.length === 0, 'forWrite: all 8 unverified cells are `location_unverified`; no verified cell is', bad);
   // Without forWrite the path is still shown (read, detect, "not yet checked on Windows").
-  const shown = L.resolveLocation('claude-code', 'skills', base('win32'));
-  ok(shown.ok === true && shown.verified === false && shown.write === false && shown.abs === 'C:\\Users\\dana\\.claude\\skills', 'without forWrite an unverified cell is still shown, flagged not verified', shown);
+  const shown = L.resolveLocation('cursor', 'skills', base('win32'));
+  ok(shown.ok === true && shown.verified === false && shown.write === false && shown.abs === 'C:\\Users\\dana\\.agents\\skills', 'without forWrite an unverified cell is still shown, flagged not verified', shown);
   // Claude Code's ~/.claude.json: verified path, but never a file write (F5).
   for (const o of ['darwin', 'linux']) {
     const r = L.resolveLocation('claude-code', 'mcp', base(o, { forWrite: true }));
@@ -300,19 +306,26 @@ section('§5  VENDOR COMMANDS — exact argv, never a shell string');
 // ─────────────────────────────────────────────────────────────────────────
 {
   const LINE = { name: 'my-curator', command: '/opt/My Tools/node', args: ['/opt/My Tools/mcp/server.js', '--domains-path', '/tmp/kb'] };
+  const CMD = ['--', '/opt/My Tools/node', '/opt/My Tools/mcp/server.js', '--domains-path', '/tmp/kb'];
+  const ENV1 = { ELECTRON_RUN_AS_NODE: '1' };
   const cc = L.vendorAddArgv('claude-code', LINE);
-  ok(cc.ok && cc.bin === 'claude' && JSON.stringify(cc.argv) === JSON.stringify(['mcp', 'add', '--transport', 'stdio', '--scope', 'user', 'my-curator', '--', '/opt/My Tools/node', '/opt/My Tools/mcp/server.js', '--domains-path', '/tmp/kb']),
-    'Claude Code: claude mcp add --transport stdio --scope user <name> -- <cmd> args (one argv element per argument, spaces untouched)', cc);
-  const ccE = L.vendorAddArgv('claude-code', { ...LINE, env: { ELECTRON_RUN_AS_NODE: '1' } });
-  ok(JSON.stringify(ccE.argv.slice(0, 9)) === JSON.stringify(['mcp', 'add', '--transport', 'stdio', '--scope', 'user', '--env', 'ELECTRON_RUN_AS_NODE=1', 'my-curator']), 'Claude Code: --env K=V before the name', ccE.argv);
-  const cx = L.vendorAddArgv('codex', { ...LINE, env: { ELECTRON_RUN_AS_NODE: '1' } });
+  ok(cc.ok && cc.bin === 'claude' && JSON.stringify(cc.argv) === JSON.stringify(['mcp', 'add', '--transport', 'stdio', '--scope', 'user', 'my-curator', ...CMD]),
+    'Claude Code, no env: claude mcp add --transport stdio --scope user <name> -- <cmd> args (one argv element per argument, spaces untouched)', cc);
+  const ccE = L.vendorAddArgv('claude-code', { ...LINE, env: ENV1 });
+  ok(JSON.stringify(ccE.argv) === JSON.stringify(['mcp', 'add', '--transport', 'stdio', '--scope', 'user', 'my-curator', '--env', 'ELECTRON_RUN_AS_NODE=1', ...CMD]), 'Claude Code with env: --env K=V AFTER the name (the flag is variadic and would swallow the name), then -- <cmd>', ccE.argv);
+  const ccE2 = L.vendorAddArgv('claude-code', { ...LINE, env: { A: '1', B: '2' } });
+  ok(JSON.stringify(ccE2.argv.slice(6, 12)) === JSON.stringify(['my-curator', '--env', 'A=1', '--env', 'B=2', '--']), 'Claude Code with two variables: each gets its own --env, all after the name', ccE2.argv);
+  const cx = L.vendorAddArgv('codex', { ...LINE, env: ENV1 });
   ok(cx.ok && cx.bin === 'codex' && JSON.stringify(cx.argv.slice(0, 6)) === JSON.stringify(['mcp', 'add', 'my-curator', '--env', 'ELECTRON_RUN_AS_NODE=1', '--']) && cx.argv[6] === '/opt/My Tools/node', 'Codex: codex mcp add <name> --env K=V -- <cmd>', cx.argv);
+  const ag0 = L.vendorAddArgv('antigravity', LINE);
+  ok(ag0.ok && JSON.stringify(ag0.argv) === JSON.stringify(['mcp', 'add', 'my-curator', ...CMD]), 'Antigravity, no env: agy mcp add <name> -- <cmd>', ag0.argv);
   const ag = L.vendorAddArgv('antigravity', { ...LINE, env: { A: '1', B: '2' } });
-  ok(ag.ok && ag.bin === 'agy' && JSON.stringify(ag.argv.slice(0, 9)) === JSON.stringify(['mcp', 'add', '-e', 'A=1', '-e', 'B=2', '--', 'my-curator', '/opt/My Tools/node']), 'Antigravity: agy mcp add [-e K=V] -- <name> <cmd> (flags before the name)', ag.argv);
+  ok(ag.ok && ag.bin === 'agy' && JSON.stringify(ag.argv) === JSON.stringify(['mcp', 'add', '-e', 'A=1', '-e', 'B=2', 'my-curator', ...CMD]), 'Antigravity with env: agy mcp add -e K=V <name> -- <cmd> (flags first, the name, then --)', ag.argv);
   const oc = L.vendorAddArgv('opencode', LINE);
-  ok(oc.ok && oc.bin === 'opencode' && JSON.stringify(oc.argv.slice(0, 5)) === JSON.stringify(['mcp', 'add', '--global', 'my-curator', '--']), 'OpenCode: opencode mcp add --global <name> -- <cmd>', oc.argv);
-  const ocE = L.vendorAddArgv('opencode', { ...LINE, env: { ELECTRON_RUN_AS_NODE: '1' } });
-  ok(ocE.ok === false && ocE.refusal === 'cli_env_unverified', 'OpenCode with env: refused (no env flag is documented)', ocE);
+  ok(oc.ok && oc.bin === 'opencode' && JSON.stringify(oc.argv) === JSON.stringify(['mcp', 'add', '--global', 'my-curator', ...CMD]), 'OpenCode, no env: opencode mcp add --global <name> -- <cmd>', oc.argv);
+  const ocE = L.vendorAddArgv('opencode', { ...LINE, env: ENV1 });
+  ok(ocE.ok && JSON.stringify(ocE.argv) === JSON.stringify(['mcp', 'add', '--global', '--env', 'ELECTRON_RUN_AS_NODE=1', 'my-curator', ...CMD]), 'OpenCode with env: opencode mcp add --global --env K=V <name> -- <cmd> (its real help lists --env)', ocE);
+  ok(L.LOCATIONS['claude-code'].cli.helpText === 'claude 2.1.345, 2026-12-11' && L.LOCATIONS.opencode.cli.helpText === 'opencode-cli 2.2.5, 2026-12-11', 'the CLI cells name the help text they were read from');
   ok(['cursor', 'claude-desktop'].every((id) => L.vendorAddArgv(id, LINE).refusal === 'no_vendor_cli'), 'Cursor and the Claude app have no vendor command');
   ok(L.vendorAddArgv('claude-code', { name: 'x' }).ok === false, 'no command: refused');
   const ev = L.vendorAddArgv('codex', { ...LINE, env: { 'bad name': 'x', ok_1: 'y' } });
