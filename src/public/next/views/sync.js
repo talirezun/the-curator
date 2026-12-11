@@ -2218,6 +2218,11 @@ async function onReplaceToken(token) {
     state.actionErrorDetail = null;
     state.actionErrorCode = null;
     state.actionMessage = 'GitHub token replaced. Backup uses the new GitHub token from now on.';
+    // The form and its (focused) button go with the success, and the reads below
+    // repaint the page: paint now and hand the focus to "···" BEFORE any await,
+    // so it is never on body, not even between the repaints.
+    render(token);
+    focusFirst(['sync-more', 'btn-sync-now']);
     await Promise.all([loadStatus(token), loadBackup(token)]);
     if (!isCurrentMount(token)) return;
     render(token);
