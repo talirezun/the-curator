@@ -141,8 +141,8 @@ section('3. The Appearance lede names the tray on Windows');
   const j = SRC.indexOf(';\n', i) + 2;
   const stmt = SRC.slice(i, j);
   const lede = (p) => new Function(...(p === undefined ? [] : ['browserPlatform']), stmt + 'return appearanceLede;')(...(p === undefined ? [] : [() => p]));
-  ok(lede('win32') === 'Theme, text size and the tray icon. Saved in this browser.', 'Windows: "the tray icon"', lede('win32'));
-  ok(lede('darwin') === 'Theme, text size and the menu bar icon. Saved in this browser.' && lede(undefined) === lede('darwin'),
+  ok(lede('win32') === 'Theme, text size and the tray icon. Saved on this computer, in this app.', 'Windows: "the tray icon"', lede('win32'));
+  ok(lede('darwin') === 'Theme, text size and the menu bar icon. Saved on this computer, in this app.' && lede(undefined) === lede('darwin'),
     'macOS (and a lifted copy with no browserPlatform): "the menu bar icon", unchanged');
   ok(WIN_WORDS.test(lede('win32')) && !MAC_WORDS.test(lede('win32')), 'CONTROL: the word lists this suite uses tell the two apart');
 }

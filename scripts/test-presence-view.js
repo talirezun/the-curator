@@ -48,7 +48,7 @@ console.log('\n§1 "in use now" — only from inUseNow');
   // the ROWS (the legend's "in use now" is its meaning, not a state).
   const rowsText = (x) => text(x.replace(/<p class="hm-pc-legend"[^]*?<\/p>/, ''));
   ok((rowsText(h).match(/in use now/g) || []).length === 1, 'the rows say "in use now" once', rowsText(h));
-  ok(/in use now asked The Curator in the last 10 min/.test(text(h)) && /open now connected, not asking yet/.test(text(h)) && /used ‹age› last asked/.test(text(h)),
+  ok(/in use now asked The Curator in the last 10 min/.test(text(h)) && /open now connected, not asking yet/.test(text(h)) && /used 3 days ago when it last asked \(an example\)/.test(text(h)),
     'the legend says what each live word means (m1)', text(h));
   const p2 = clone(PRES);
   p2.here.forEach((x) => { x.inUseNow = false; x.inUse = true; });

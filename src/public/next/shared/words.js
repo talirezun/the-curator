@@ -103,6 +103,34 @@ export const ALWAYS_READ = 'Always read';
 export const WHEN_NEEDED = 'When needed';
 export const HIDDEN = 'Hidden';
 
+// ── Pro is a free VIEW, never a plan (v4.15.1, the cold gate on Setup) ────
+// A newcomer read the rail's PRO tile and Home's "More in Pro · Turn on Pro"
+// as a paid upgrade. ONE source for the words that say what it is: the rail
+// tile's tooltip AND accessible description (shared/pro.js PRO_TOOLTIP reads
+// this), and Home's quiet line.
+export const PRO_VIEW_TIP = 'Pro view: more detail and controls. Free.';
+export const PRO_VIEW_HINT = 'More detail in Pro view (free)';
+export const PRO_VIEW_TURN_ON = 'Turn on';
+
+// ── First-use glosses in Setup (v4.15.1, cold gate item 6) ────────────────
+// One short line each, from docs/glossary.md's "What it means" column, shown
+// where Setup first uses the word (Simple and Pro alike).
+export const GLOSS_DOMAIN = 'A domain is one subject area with its own wiki, for example “Early computing”.';
+export const GLOSS_AGENT_HARNESS = 'An agent harness is the app an AI agent runs in, such as Claude Code, Codex or Cursor.';
+export const GLOSS_MCP_SERVER = 'The MCP server is the program the agent harness starts to reach The Curator. It runs on this computer and puts nothing online itself.';
+export const GLOSS_SKILLS = 'Skills are instruction files that teach the agent to use The Curator.';
+export const GLOSS_HANDOFF = 'A handoff is the saved state the next agent continues from.';
+
+// ── API keys: whose, who bills, where to get one (cold gate item 1) ───────
+export const API_KEY_WHOSE = 'It is your own key from an AI provider. The provider bills you for what you use; Google Gemini has a free tier.';
+export const API_KEY_WHERE = 'Where to get one';
+/** The three providers The Curator takes a key from, and each one's key page. */
+export const API_KEY_PROVIDERS = Object.freeze([
+  Object.freeze({ id: 'gemini', name: 'Google Gemini', note: 'has a free tier', href: 'https://aistudio.google.com/app/apikey' }),
+  Object.freeze({ id: 'anthropic', name: 'Anthropic', note: 'paid per use', href: 'https://console.anthropic.com/settings/keys' }),
+  Object.freeze({ id: 'openrouter', name: 'OpenRouter', note: 'many models, one key', href: 'https://openrouter.ai/settings/keys' }),
+]);
+
 /**
  * The glossary's "Never say" column, as whole words / phrases, matched
  * CASE-SENSITIVELY by scripts/test-glossary-ui.js over every shown string in
@@ -136,7 +164,7 @@ export const RETIRED_WORDS = Object.freeze([
   'journal', 'Journal', 'another tool', 'Another tool', 'your tool', 'Resumes', 'resumes', 'Ready to resume',
   'picks it up', 'Who picks it up', 'MCP bridge', 'the bridge', 'The bridge', 'a bridge',
   'machine', 'machines', 'Machine', 'AI key', 'AI keys', 'provider key', 'provider keys',
-  'Getting started', 'Setup guide', 'setup guide', 'Setup check', 'seat', 'seats', 'Seat',
+  'Getting started', 'Setup guide', 'setup guide', 'Setup check', 'Dismiss Setup', 'seat', 'seats', 'Seat',
   'work-stream', 'work-streams', 'workstream', 'Work-stream', 'standing brief', 'Standing brief', 'project brief',
   'Memory', 'agent memory', 'Starting kit', 'read first', 'on request', 'not at start', 'index only', 'Index only',
   'Session start', 'SESSION START', 'Next session', 'Recent sessions', 'Past sessions', 'add-ons', 'Curator part',

@@ -767,9 +767,9 @@ This chapter is the **Setup** chapter. The heading keeps its old name because th
 
 **Setup** is one panel on the right side of the screen, headed **"Setup · N of M ready"**. It shows each section, what is ready, and the next step. It is a panel, not a wizard: the rail, Ask, the pages and every other screen stay usable while it is open, and it never blocks anything.
 
-- **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with **Dismiss Setup** or the × at its top right, and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically; it finds Setup on the rail and on Home.
+- **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with **Close Setup** at its foot or the × at its top right (both do the same; the foot says *Reopen it any time from Setup on the left.*), and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically; it finds Setup on the rail and on Home.
 - **You can reopen it at any time** from four places: the **Setup** entry at the bottom of the rail (on every page), the **Setup · N of M ready** chip in Home's header (it stays until everything counted is ready), the **Show Setup** button at the top right of Settings, and Settings › General.
-- **What "N of M ready" counts.** M counts only the sections that apply to you and are built. A first run reads **"Setup · 0 of 3 ready"**: Get started, Your brain and Connect your AI agent. Agents' brain joins the count once you have a project. Team's brain and Messaging count only once you start them. Orchestrate never counts until it ships. The same number appears in the panel, on the rail's ring and on Home's chip.
+- **What "N of M ready" counts.** M counts only the sections that apply to you and are built. A first run reads **"Setup · 0 of 3 ready"**: Get started, Your brain and Connect your AI agent. Agents' brain joins the count once you have a project. Team's brain and Messaging count only once you start them. Orchestrate never counts until it ships. When the count grows past the first three, the head says why, for example *"Agents' brain counts since you made a project."* The same number appears in the panel, on the rail's ring and on Home's chip.
 - **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
 
 ### The seven sections
@@ -786,7 +786,11 @@ Each section shows one line of why when it is not ready, and one **"Now you can�
 | 6 | **Messaging** *(optional)* | a Shared Brain or Team project exists | you chose AgentLink, or **Copy messages yourself** |
 | 7 | **Orchestrate** *(optional)* | never in this release | **Coming next**: orchestration is not built yet |
 
-The words a section can show are **Done**, **Connected**, **Needs you**, **Not yet**, **Checking…**, **Update ready** and **Coming next**. **Needs you** is the only one that asks something of you right now. An older agent-instructions block shows **Update ready**, never **Needs you** (see [Update ready](#update-ready--an-older-instruction-block)).
+The words a section can show are **Done**, **Connected**, **To do**, **Not yet**, **Checking…**, **Update ready** and **Coming next**. **To do** is the only one that asks something of you right now; Setup says **To do** and Home says **Needs you**, so the two never seem to disagree. When every counted section is done, the head says *"Every Setup section is done. Home lists anything else that needs you."* While you connect an agent harness, the Connect section's head names it and follows its checklist: *"Claude app · 1 step left"* until every row it can see is done, **Connected** then, and **Not connected** after an Undo. An older agent-instructions block shows **Update ready**, never **To do** (see [Update ready](#update-ready--an-older-instruction-block)).
+
+No section is numbered: each wears its brain's tile, or a small glyph. The first time Setup uses a word it says what it means in one quiet line: a **domain** (one subject area with its own wiki), an **agent harness** (the app an AI agent runs in), the **MCP server** (the program the agent harness starts to reach The Curator; it runs on this computer and puts nothing online itself), **skills** (instruction files that teach the agent to use The Curator) and a **handoff** (the saved state the next agent continues from).
+
+**Get started's API key.** The section says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages (Google Gemini, Anthropic, OpenRouter); you then paste the key in Settings › AI model & keys. The line **Only using agents? You don't need an API key.** stays under it.
 
 ### The rail's bottom group
 
@@ -804,7 +808,7 @@ The bottom of the rail holds five things, top to bottom, on every page:
 
 Connecting an agent harness is the part most people come to Setup for. It is three steps inside the panel.
 
-1. **Which agent harness, and what for.** Pick the agent harness from the list (Claude Code, Claude app, Codex, Antigravity, OpenCode, Cursor, **More…**, or **Another agent harness…**). The default is the one running on this computer, or else one that is installed. Then choose what it is for:
+1. **Which agent harness, and what for.** Pick the agent harness from the list. **On this computer** lists every agent harness found here, each said as *running now*, *installed* or *used here lately* (it asked The Curator here in the last 14 days); found is not the same as connected. The rest are under **Other agent harnesses ›** (Claude Code, Claude app, Codex, Antigravity, OpenCode, Cursor, the others, and **Another agent harness…**). Each row has a radio, like the purposes below. The default is the one running on this computer, or else one that is installed. Then choose what it is for:
    - **Knowledge**: *Ask and build your brain from the agent harness.* It gets the MCP server and the `my-curator` skill.
    - **Build a project**: *Keep a project's context and handoffs.* Choose the project and its folder on this computer. It gets the MCP server, both skills and the project's agent instructions. **Join a team** adds the project parts only when the invite names a project.
    - **Join a team**: *Paste the invite you were sent.* See [Join a team](#join-a-team--what-works-now).
@@ -815,7 +819,7 @@ Connecting an agent harness is the part most people come to Setup for. It is thr
 
    Two lines are never hidden: "A copy of each file is kept first. Undo puts them back, for 30 days." and the restart line for that agent harness (see the table below). For a file in a project, the line also says: "The Curator changes the file; it does not commit it."
 
-3. **Watch the checklist.** When you press **Connect Codex** (the harness you chose), the checklist turns green by itself while the panel is open:
+3. **Watch the checklist.** When you press **Connect Codex** (the harness you chose), the outcome names it (*"Codex: changed 2 things on this computer."*), and the checklist turns green by itself while the panel is open; the third step of the rail turns green when every row is done:
    - **MCP server connection**: *Connected · used just now*. Until the agent harness starts The Curator's server it reads *Waiting for Codex to start it · quit and reopen Codex*. After five minutes it reads *Not started yet*, with **Check again** and **Copy just this step**.
    - **Skills**: *Found · 2*, or *Not found* with a fix.
    - **Agent instructions**: *Current in AGENTS.md*, or *Missing* / *Update ready*, with **Copy just this step**.
@@ -920,7 +924,7 @@ Your project's `CLAUDE.md` or `AGENTS.md` may hold The Curator's section from an
 
 ### The Claude app's skills
 
-The Claude app's chat does not read skill folders from your computer. The skills reach it by upload, and The Curator cannot see your Claude account, so it cannot check them for you. **Get the skills** downloads two ZIP files, `my-curator` and `curator-continuity`. Upload each in the Claude app, under Plugins › Add › Upload plugin, or Customize › Skills › Upload a skill, depending on the version of the app. Until you do, the skills row reads **Can't be seen from here · upload them in the Claude app**. If you also use Claude Code with an account that syncs its skills, one upload covers both.
+The Claude app's chat does not read skill folders from your computer. The skills reach it by upload, and The Curator cannot see your Claude account, so it cannot check them for you. **Download the skills** (beside the skills row, in Simple and Pro) saves the ZIP files: `my-curator`, and `curator-continuity` for a project. Upload each in the Claude app, under Customize › Skills › Upload a skill, or Plugins › Add › Upload plugin, depending on the version of the app. The skills row reads **Can't be seen from here · download the two skills, then upload each one in the Claude app: Customize › Skills › Upload a skill**; it never counts as a step left, because The Curator cannot see your Claude account. If you also use Claude Code with an account that syncs its skills, one upload covers both.
 
 ### The Mac app, the Windows app and developers
 
@@ -3262,7 +3266,7 @@ because the project context and the MCP server do not need one. Each section's b
  │ CC Claude Code · harbor-api · used 3 days ago │                     │ We only know what it saved — not its setup   │
  │ Set up later here: Antigravity · used 66 days │                     └──────────────────────────────────────────────┘
  └───────────────────────────────────────────────┘
- in use now = asked The Curator in the last 10 min · open now = connected, not asking yet · used ‹age› = last asked
+ in use now = asked The Curator in the last 10 min · open now = connected, not asking yet · used 3 days ago = when it last asked (an example)
 
  NEEDS YOU ◆2
  ┃ ◎ Codex · Instructions old             [Fix it in Handoffs ›] [Not now · back in 3 days]
@@ -3275,7 +3279,7 @@ because the project context and the MCP server do not need one. Each section's b
   Curator's use and its own list of running connections. Each agent harness has one of three
   words (v4.13.0): **● in use now** when it asked The Curator in the last 10 minutes (a grey dot —
   never a colour of its own), **open now** while its connection to The Curator is running but it
-  has not asked yet, else **used ‹age›**. A legend under the picture says each word once. **The
+  has not asked yet, else **used ‹age›** (for example *used 3 days ago*). A legend under the picture says each word once, with a real example (*used 3 days ago — when it last asked (an example)*). **The
   Claude app is shown once**: one row for its **Code tab** (an agent harness), with its chat as a
   quiet line under it — *its chat: last searched your brain ‹age›* — never a row and never a need
   of its own. A **Claude Code** row stands for the Terminal, VS Code and JetBrains. Harnesses not in
@@ -3518,8 +3522,9 @@ composes the answer, Pro shows the full table — over one set of data.* What di
 **Where it is.** Two places, one setting:
 
 - **On the rail, directly above Settings** — the small switch captioned **Pro**, on every
-  screen. Press it (or Tab to it and press Space). Its tooltip: *"Pro shows every detail and
-  control. Free — nothing is removed."*
+  screen. Press it (or Tab to it and press Space). Its tooltip, also its description for a
+  screen reader: *"Pro view: more detail and controls. Free."* Home's quiet line in Simple says
+  *"More detail in Pro view (free)"* with **Turn on**.
 - **Settings › General**, the **Pro** row of the Appearance card — the same switch: *"Shows full
   tables, more tabs and every figure on every page. Saved on this computer."*
 

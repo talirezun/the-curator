@@ -222,7 +222,7 @@ try {
   // ── v4.13.0 P2 (m1; N-4, N-8) — real pointer presses ────────────────────
   {
     const legend = await page.evaluate(() => ((document.querySelector('.hm-pc-legend') || {}).textContent || '').replace(/\s+/g, ' '));
-    step('m1: the legend under the picture says in use now · open now · used ‹age›', /in use now asked The Curator in the last 10 min/.test(legend) && /open now connected, not asking yet/.test(legend) && /used ‹age› last asked/.test(legend), legend);
+    step('m1: the legend under the picture says in use now · open now · used 3 days ago (an example, v4.15.1)', /in use now asked The Curator in the last 10 min/.test(legend) && /open now connected, not asking yet/.test(legend) && /used 3 days ago when it last asked \(an example\)/.test(legend) && !/‹age›/.test(legend), legend);
     // What the REAL route says is open now — the page says exactly that (none in a world without P1's open bridge).
     const OPEN_IDS = (PRES.here || []).filter((x) => x.openNow === true && x.inUseNow !== true).map((x) => x.id).sort().join();
     const pageOpen = await page.evaluate(() => [...document.querySelectorAll('.hm-pc-chip[data-pc-state="open-now"]')].map((x) => x.getAttribute('data-presence')).sort().join());

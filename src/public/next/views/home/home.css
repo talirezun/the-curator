@@ -180,6 +180,13 @@
    when it arrived (a 24 px shift, CLS 0.16 in e2e-home). Home's status line
    takes the header's width: the chip stays on the sentence's line. */
 .hm-page p:has(> .hm-backup-chip) { max-width: none; }
+/* v4.15.1 (cold gate, dark Pro): beside the open Setup panel the line is
+   narrow, the chip WRAPPED under the sentence, and its negative block margin
+   (which keeps the one-line case from growing) laid it over "3 things need
+   you.". The line is a wrapping flex row: on one line nothing changes; a
+   wrapped chip sits on its own row with a gap that outruns the -6 px. */
+.hm-page p:has(> .hm-backup-chip) { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-5); row-gap: var(--space-6); }
+.hm-page p > .hm-backup-chip { margin-left: 0; }
 /* v4.13.0 fix round 1 (cold gate 5, p1): on a phone the chip is its own block
    under the sentence — its negative margin (which keeps the 1440 line from
    growing) made a wrapped chip overlap the headline at 375 px. */

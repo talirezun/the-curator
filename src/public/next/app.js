@@ -2191,6 +2191,10 @@ function applyTheme(theme) {
   renderRail(); // mark swap is theme-dependent; renderRail() itself calls
   // renderThemeToggleIcon() at its own end (NIT fix — this used to call it
   // again right here, a pure duplicate of the same DOM write).
+  // v4.15.1 (cold gate, UX1): a theme change is announced, so Settings ›
+  // Appearance's segment follows a press on the rail's sun / moon (it used to
+  // keep "Dark" highlighted on a light page).
+  try { window.dispatchEvent(new CustomEvent('curator:theme', { detail: { theme: state.theme } })); } catch { /* no window (tests) */ }
 }
 
 function toggleTheme() {

@@ -657,7 +657,8 @@ export const PRESENCE_WORDS = Object.freeze({
 export const PRESENCE_LEGEND = Object.freeze([
   Object.freeze({ state: 'in-use-now', word: IN_USE_NOW, means: 'asked The Curator in the last 10 min' }),
   Object.freeze({ state: 'open-now', word: OPEN_NOW, means: 'connected, not asking yet' }),
-  Object.freeze({ state: 'used', word: USED + ' ‹age›', means: 'last asked' }),
+  // v4.15.1 (cold gate): a real example, never the template "‹age›" on screen.
+  Object.freeze({ state: 'used', word: USED + ' 3 days ago', means: 'when it last asked (an example)' }),
 ]);
 
 const PRESENCE_STATES = new Set(['in-use-now', 'open-now', 'used', 'set-up-later']);

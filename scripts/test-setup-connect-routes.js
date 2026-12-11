@@ -605,6 +605,44 @@ fs.writeFileSync(f, JSON.stringify(d));
     seam();
     await get('/harnesses');
     ok('L7: a changed world (new seams) drops the kept answer', R.__harnessDetections() === n0 + 1);
+    // v4.15.1 (cold gate, UX1 item 5): a harness that USED The Curator on this
+    // computer (its own usage log, within 14 days) is "found" too — Home's
+    // "Who is working where" listed it while the picker did not.
+    {
+      const keep = usage;
+      usage = { used: { 'claude-code': new Date(nowMs - 2 * 86400000).toISOString(), antigravity: new Date(nowMs - 20 * 86400000).toISOString() }, started: {} };
+      seam();
+      const hu = await get('/harnesses');
+      const by = (id) => hu.body.harnesses.find((h) => h.id === id) || {};
+      eq('UX1-5: used here 2 days ago (not installed, not running) → detected "used"', by('claude-code').detected, 'used');
+      eq('UX1-5: used 20 days ago → not found (older than the 14-day window)', by('antigravity').detected, null);
+      eq('UX1-5: running still wins over used', by('codex').detected, 'running');
+      ok('UX1-5: "custom" is never "used"', by('custom').detected === null);
+      usage = keep; seam();
+      // The SAME source as Home: a harness on Home's "Who is working where"
+      // (presence `here`) is found; open now / in use now reads "running".
+      R.__setSetupDeps({ ...R.__getSetupDepsForTest(), presence: { here: [
+        { id: 'antigravity', inUseNow: true, openNow: false }, { id: 'opencode', inUseNow: false, openNow: false, lastUsedAt: new Date(nowMs - 86400000).toISOString() },
+        { id: 'cursor', inUseNow: false, openNow: true }] } });
+      const hp = await get('/harnesses');
+      const bp = (id) => hp.body.harnesses.find((h) => h.id === id) || {};
+      eq('UX1-5: Home says "in use now" → "running"', bp('antigravity').detected, 'running');
+      eq('UX1-5: Home lists it as used → "used"', bp('opencode').detected, 'used');
+      eq('UX1-5: Home says "open now" → "running" (wins over installed)', bp('cursor').detected, 'running');
+      seam();
+    }
+    // v4.15.1 (UX1 item 4): the Claude app's skills row says where the skills
+    // come from and where they go, with no code word, and names the zips.
+    {
+      const ca = await get('/checklist?harness=claude-desktop&role=knowledge');
+      const sk = (ca.body.rows || []).find((r) => r.id === 'skills') || {};
+      ok('UX1-4: the Claude app\'s skills row is "can\'t be seen" and says download, then upload under Customize › Skills', sk.state === 'unknown' && /download the skill/.test(sk.words.simple) && /Customize › Skills › Upload a skill/.test(sk.words.simple), JSON.stringify(sk));
+      ok('UX1-4: no code word in either layout', !/upload_only/.test(sk.words.simple + sk.words.pro), sk.words.pro);
+      ok('UX1-4: Knowledge downloads my-curator only (this install ships the skills)', Array.isArray(sk.download) && sk.download.join() === 'my-curator', JSON.stringify(sk.download));
+      const cb = await get(`/checklist?harness=claude-desktop&role=build&domain=${D}&project=${PJ}`);
+      const skb = (cb.body.rows || []).find((r) => r.id === 'skills') || {};
+      ok('UX1-4: Build downloads both skills and says "the two skills"', Array.isArray(skb.download) && skb.download.join() === 'my-curator,curator-continuity' && /the two skills/.test(skb.words.simple), JSON.stringify(skb));
+    }
 
     // prompt
     const pr = await get(`/prompt?harness=codex&role=build&domain=${D}&project=${PJ}`);

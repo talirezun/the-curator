@@ -79,6 +79,8 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Setup | The one right-side panel that shows what is set up for your agents and brains, headed "Setup · N of M ready". It opens on first launch for new users, never blocks and can be closed. It is reopened from the rail's Setup entry, Home's Setup chip and Settings' "Show Setup". | "Getting started"; "Setup guide"; "first-run panel"; "wizard" |
 | Setup entry (rail) | The permanent entry in the rail's bottom group. Its ring shows "N/M"; a ◆ appears when a required section needs you. One press opens or closes Setup. | "Getting started" |
 | Setup sections | The parts of the Setup panel, shown by need: Get started · Your brain · Connect your AI agent · Team's brain · Agents' brain · Messaging (optional) · Orchestrate (optional, "Coming next" until it ships) | "Setup guide sections" |
+| To do · Done | A Setup section's own state: what is left for you, and what is finished. Home says "Needs you" for its own list; Setup never does. | "Needs you" inside Setup |
+| Close Setup | The panel's ×, and the button at its foot: both close it. Setup on the left reopens it. | "Dismiss Setup" |
 | Connect ‹harness› | The button in Setup's "Connect your AI agent" section that sets up one agent harness: a preview first, then a live checklist. Names the harness, for example "Connect Codex". | "Set it up for me"; "Connect" alone as a button |
 | Update ready | A known older agent-instructions section in CLAUDE.md or AGENTS.md. Its one button is "Update". It is never a ◆ need. | "Instructions old"; "outdated" (on screen) |
 | System check | The app's own read-only self-test, in Settings | "Connection test"; "Setup check" |
@@ -102,7 +104,7 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | Needs you | Things waiting for you | — |
 | Not now · back in 3 days | Snoozing an optional need | — |
 | AI model · AI provider · API key | The model the app calls; the company that runs it; the key that company gives you | "AI key"; "provider key" |
-| Pro · Simple | The two layouts. Simple has no name on screen. | — |
+| Pro · Simple | The two layouts. Simple has no name on screen. Pro is a free view: "Pro view: more detail and controls. Free." | "upgrade"; "unlock"; "Pro feature" |
 
 ## Coming next
 

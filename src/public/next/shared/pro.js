@@ -36,8 +36,11 @@
 // suites import this module in plain Node and drive it with fakes.
 
 import { showToast, dismissToast } from './toast.js';
+import { PRO_VIEW_TIP } from './words.js';
 
-export const PRO_TOOLTIP = 'Pro shows every detail and control. Free — nothing is removed.';
+// v4.15.1 (cold gate on Setup): "PRO" read as a paid plan. The tooltip AND
+// the accessible description say it is a free view, from ONE source.
+export const PRO_TOOLTIP = PRO_VIEW_TIP;
 export const PRO_MIRROR_KEY = 'curator-next-pro';
 const ROUTE = '/api/config/ui-detail';
 const TOAST_ON_KEY = 'pro-mode-on';
@@ -275,7 +278,7 @@ export function proSwitchHtml(o = {}) {
   return '<button type="button" role="switch" class="cur-switch' + extra + '"' +
       (id ? ' id="' + id + '"' : '') +
       ' data-pro-switch aria-checked="' + (_on ? 'true' : 'false') + '"' +
-      ' aria-label="Pro" title="' + escapeHtml(PRO_TOOLTIP) + '">' +
+      ' aria-label="Pro" aria-description="' + escapeHtml(PRO_TOOLTIP) + '" title="' + escapeHtml(PRO_TOOLTIP) + '">' +
       '<span class="cur-switch-knob"></span>' +
     '</button>';
 }

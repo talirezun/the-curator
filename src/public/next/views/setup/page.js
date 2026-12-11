@@ -15,7 +15,7 @@
 // class) and are drawn in BOTH layouts; Pro adds paths, the Pro words and
 // opens "Other ways".
 
-import { button, iconButton, infoTip } from '../../shared/button.js';
+import { button, iconButton, infoTip, linkButton } from '../../shared/button.js';
 import { marker, markerShape } from '../../shared/status.js';
 import { brainTile } from '../../shared/brains.js';
 import { icon } from '../../shared/icons.js';
@@ -25,8 +25,13 @@ import { progressRingHtml } from '../../shared/progress-ring.js';
 import { renderFoldRow } from '../../shared/section.js';
 import {
   SETUP_WORDS, ACT_WORDS, ROLES, panelModel, connectRail, harnessPick, planModel, checklistModel,
-  outcomeModel, undoModel, undoOutcomeLine, rowKind,
+  outcomeModel, undoModel, undoOutcomeLine, rowKind, connectHead, FOUND_HEAD, FOUND_NOTE, OTHERS_LABEL,
 } from './model.js';
+import { API_KEY_WHOSE, API_KEY_WHERE, API_KEY_PROVIDERS, GLOSS_AGENT_HARNESS as SECTION_GLOSS_CONNECT } from '../../shared/words.js';
+
+/** The Claude app's skills: one press that saves the zips (UX1 item 4). */
+export const DOWNLOAD_SKILLS = 'Download the skills';
+export const DOWNLOAD_SKILL = 'Download the skill';
 
 function esc(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
@@ -34,6 +39,15 @@ function esc(s) {
   ));
 }
 const idOf = (s) => String(s).replace(/[^A-Za-z0-9_-]/g, '-');
+
+const SETUP_WORDS_GLOSS_HARNESS = SECTION_GLOSS_CONNECT;
+/** The skills a role needs (Knowledge: my-curator only). */
+function skillNames(role) { return role === 'knowledge' ? ['my-curator'] : ['my-curator', 'curator-continuity']; }
+/** The one press that saves the skill zips (wire.js downloads each). */
+function downloadAction(names) {
+  const list = (Array.isArray(names) ? names : []).filter((n) => /^[a-z-]+$/.test(n));
+  return { kind: 'secondary', label: list.length === 1 ? DOWNLOAD_SKILL : DOWNLOAD_SKILLS, attrs: { 'data-su-act': 'download-skills', 'data-su-skills': list.join(',') } };
+}
 
 /** The head: the ring (one segment per counted section), the title, the next step. */
 export function headHtml(m) {
@@ -49,25 +63,33 @@ export function headHtml(m) {
     '<p class="su-next" data-never-pro>' + esc(m.next) + '</p></div>' +
     iconButton({ icon: 'x', label: SETUP_WORDS.dismiss, attrs: { 'data-su-act': 'dismiss', 'data-su-close': '1' } }) +
   '</header>' +
-  (m.dots.length ? '<div class="su-dots" aria-hidden="true">' + m.dots.map((k) => markerShape(k, 14)).join('') + '</div>' : '');
+  (m.dots.length ? '<div class="su-dots" aria-hidden="true">' + m.dots.map((k) => markerShape(k, 14)).join('') + '</div>' : '') +
+  // Why M grew past the first run's three (UX1 item 7): said, never silent.
+  (m.countNote ? '<p class="su-count-note" data-never-pro>' + esc(m.countNote) + '</p>' : '');
 }
 
-function sectionHead(sec, open) {
-  const tile = sec.brain ? brainTile(sec.brain) : '<span class="su-n" aria-hidden="true">' + sec.n + '</span>';
+function sectionHead(sec, open, ctx) {
+  // No section is numbered (UX1 item 8): a brain tile, or a neutral glyph tile.
+  const tile = sec.brain ? brainTile(sec.brain) : '<span class="su-n" aria-hidden="true">' + icon(sec.icon || 'spark', { size: 14 }) + '</span>';
+  // The Connect head follows the rows the person is looking at (UX1 item 2).
+  const ch = sec.id === 'connect' && ctx ? connectHead(ctx.connect, ctx.pro) : null;
+  const mk = ch ? marker(ch.kind, ch.count !== undefined ? { word: ch.word, count: ch.count, countFirst: true } : { word: ch.word }) : marker(sec.marker.kind, { word: sec.marker.word });
   return '<h3 class="su-sec-hh"><button type="button" class="su-sec-h" id="su-sec-' + idOf(sec.id) + '-h" aria-expanded="' + (open ? 'true' : 'false') + '"' +
-    ' aria-controls="su-sec-' + idOf(sec.id) + '-b" data-su-act="toggle" data-su-id="' + esc(sec.id) + '">' + tile +
+    ' aria-controls="su-sec-' + idOf(sec.id) + '-b" data-su-act="toggle" data-su-id="' + esc(sec.id) + '"' + (ch ? ' data-su-head="flow"' : '') + '>' + tile +
     '<span class="su-t">' + esc(sec.title) + (sec.optional ? '<span class="su-optional"> · ' + SETUP_WORDS.optional + '</span>' : '') + '</span>' +
-    marker(sec.marker.kind, { word: sec.marker.word }) + '</button></h3>';
+    (ch && ch.who ? '<span class="su-who" data-never-pro>' + esc(ch.who) + ' ·</span>' : '') + mk + '</button></h3>';
 }
 
 function itemsHtml(sec, pro) {
   const items = sec.items.filter((i) => i && i.words);
   if (!items.length) return '';
+  // Setup's own state word is "To do" (UX1 item 7), for a screen reader too.
+  const word = (i) => (rowKind(i.state) === 'needs-you' ? 'To do' : undefined);
   if (!pro) {
-    return drawerChecks(items.map((i) => ({ kind: rowKind(i.state), label: String(i.words.simple || ''), unseen: i.state === 'unknown' })));
+    return drawerChecks(items.map((i) => ({ kind: rowKind(i.state), label: String(i.words.simple || ''), unseen: i.state === 'unknown', word: word(i) })));
   }
   return drawerGroup({ label: 'What is true now', route: 'this computer', rows: items.map((i) => ({
-    kind: rowKind(i.state), title: String(i.words.simple || ''), sub: String(i.words.pro || ''), unseen: i.state === 'unknown' })) });
+    kind: rowKind(i.state), title: String(i.words.simple || ''), sub: String(i.words.pro || ''), unseen: i.state === 'unknown', word: word(i) })) });
 }
 
 /** The section's presses, from its not-ready items' `act`. The open section's first is the panel's ONE primary. */
@@ -97,9 +119,26 @@ function nowYouCan(sec, pro) {
   return '<p class="su-now" data-never-pro>' + esc((pro ? w.pro : w.simple) || w.simple || '') + '</p>';
 }
 
+/** Get started's API key: whose it is, who bills, and where to get one (UX1 item 1). */
+function keyWhereHtml(ctx) {
+  const open = ctx.keyWhere === true;
+  return '<p class="su-lead su-key-whose" data-never-pro>' + esc(API_KEY_WHOSE) + '</p>' +
+    '<p class="su-acts su-key-where-row"><button type="button" class="kit-link su-key-where" id="su-key-where" data-su-act="key-where" aria-expanded="' + (open ? 'true' : 'false') + '" aria-controls="su-key-list">' +
+      esc(API_KEY_WHERE) + ' <span aria-hidden="true">›</span></button></p>' +
+    '<ul class="su-key-list" id="su-key-list"' + (open ? '' : ' hidden') + '>' + API_KEY_PROVIDERS.map((p) =>
+      '<li data-su-provider="' + esc(p.id) + '">' + linkButton({ label: p.name, href: p.href, external: true }) + '<span> · ' + esc(p.note) + '</span></li>').join('') +
+      '<li class="su-key-then">Then paste it in Settings › AI model &amp; keys: <b>Add an API key</b> opens it.</li></ul>';
+}
+
+function glossHtml(text) {
+  return text ? '<p class="su-gloss" data-su-gloss>' + esc(text) + '</p>' : '';
+}
+
 function genericBody(sec, open, ctx) {
   const pro = ctx.pro;
   const lead = sec.state !== 'ready' && sec.lead ? '<p class="su-lead">' + esc(sec.lead) + '</p>' : '';
+  const keyItem = sec.id === 'get-started' && sec.items.some((i) => i && i.id === 'api-key' && i.state !== 'ready') && !ctx.agentsOnly;
+  const gloss = sec.state !== 'ready' ? glossHtml(sec.gloss) : '';
   let extra = '';
   if (sec.id === 'get-started') {
     extra = '<p class="su-agents-only" data-never-pro><span>' + esc(ctx.agentsOnly ? SETUP_WORDS.agentsOnlyOn : SETUP_WORDS.agentsOnly) + '</span>' +
@@ -112,7 +151,7 @@ function genericBody(sec, open, ctx) {
       choiceCard({ id: 'su-msg-agentlink', act: 'messaging', value: 'agentlink', on: ctx.messaging === 'agentlink', title: 'Messages (AgentLink)', line: 'Set up AgentLink in its own app; your agents then message each other.' }) +
       '</div>';
   }
-  return lead + itemsHtml(sec, pro) + actsHtml(sec, open, ctx) + extra + nowYouCan(sec, pro);
+  return lead + (keyItem ? keyWhereHtml(ctx) : '') + gloss + itemsHtml(sec, pro) + actsHtml(sec, open, ctx) + extra + nowYouCan(sec, pro);
 }
 
 function choiceCard(o) {
@@ -123,13 +162,18 @@ function choiceCard(o) {
 
 // ── Connect your AI agent ────────────────────────────────────────────────
 
-function railHtml(step) {
-  return '<div class="su-rail">' + stepsRail({ label: 'Connect your AI agent', kind: 'wizard', steps: connectRail(step) }) + '</div>';
+function railHtml(step, done) {
+  const steps = connectRail(step, done);
+  // All three done: the wizard has no step "now", so the rail is the kit's
+  // plain kind — three ✓, no "Step 3 of 3" left looking unfinished.
+  return '<div class="su-rail">' + stepsRail({ label: 'Connect your AI agent', kind: steps.some((x) => x.state === 'now') ? 'wizard' : 'todo', steps }) + '</div>';
 }
 
+// The harness rows wear the SAME radio as the purposes (UX1 item 8): one way
+// to say "chosen" in one form.
 function pickRow(h, chosen) {
   return '<button type="button" class="su-opt' + (h.id === chosen ? ' is-on' : '') + '" role="radio" aria-checked="' + (h.id === chosen ? 'true' : 'false') + '"' +
-    ' id="su-h-' + idOf(h.id) + '" data-su-act="harness" data-su-value="' + esc(h.id) + '">' + icon('harness', { size: 16 }) +
+    ' id="su-h-' + idOf(h.id) + '" data-su-act="harness" data-su-value="' + esc(h.id) + '"><span class="su-radio" aria-hidden="true"></span>' + icon('harness', { size: 16 }) +
     '<b>' + esc(h.label) + '</b>' + (h.word ? '<span>' + esc(h.word) + '</span>' : '') + '</button>';
 }
 
@@ -137,10 +181,11 @@ function step1Html(c, ctx) {
   const pick = harnessPick(c.harnesses, c.harness);
   const others = c.showOthers || !pick.found.length;
   const list = '<div class="su-pick" role="radiogroup" aria-label="Which agent harness?">' +
-    (pick.found.length ? '<p class="su-ph">Found on this computer</p>' + pick.found.map((h) => pickRow(h, pick.chosen)).join('') : '') +
-    (others ? (pick.found.length ? '<p class="su-ph">Others</p>' : '') + pick.others.map((h) => pickRow(h, pick.chosen)).join('')
+    (pick.found.length ? '<p class="su-ph">' + esc(FOUND_HEAD) + '</p><p class="su-ph-note">' + esc(FOUND_NOTE) + '</p>' + pick.found.map((h) => pickRow(h, pick.chosen)).join('') : '') +
+    (others ? (pick.found.length ? '<p class="su-ph">' + esc(OTHERS_LABEL) + '</p>' : '') + pick.others.map((h) => pickRow(h, pick.chosen)).join('')
+      // A row that LOOKS pressable (UX1 item 5): the words of a press and a chevron.
       : '<button type="button" class="su-opt su-opt-more" id="su-h-others" data-su-act="others" aria-expanded="false">' + icon('more', { size: 16 }) +
-        '<b>Others…</b><span>' + esc(pick.othersLine) + '</span></button>') +
+        '<b>' + esc(OTHERS_LABEL) + '</b><span>' + esc(pick.othersLine) + '</span>' + icon('chev', { size: 14 }) + '</button>') +
     '</div>';
   const role = c.role || null;
   let build = '';
@@ -177,6 +222,8 @@ function step1Html(c, ctx) {
     (r.id === 'build' ? build : r.id === 'team' ? team : '')).join('') + '</div>';
   const fault = c.fault ? '<p class="su-refusal" role="alert" data-never-pro>' + esc(c.fault) + '</p>' : '';
   return railHtml(1) +
+    // "Agent harness" glossed on its first use in the flow (UX1 item 6).
+    glossHtml(SETUP_WORDS_GLOSS_HARNESS) +
     drawerSection({ label: 'Which agent harness?', body: list }) +
     drawerSection({ label: 'What for?', body: cards }) +
     '<p class="su-agents-only su-quiet" data-never-pro><span>' + esc(ctx.agentsOnly ? SETUP_WORDS.agentsOnlyOn : SETUP_WORDS.agentsOnly) + '</span></p>' +
@@ -207,8 +254,8 @@ function step2Html(c, ctx) {
   const pm = planModel(c.plan, label, pro);
   const rows = pm.rows.map((r) => {
     const sub = pro && r.display && !r.refused ? (r.sub ? r.sub : r.display) : r.sub;
-    const row = r.icon ? { icon: r.icon, title: r.title, sub } : { kind: r.kind, title: r.title, sub, unseen: r.unseen };
-    if (r.refused) row.action = { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
+    const row = r.icon ? { icon: r.icon, title: r.title, sub } : { kind: r.kind, title: r.title, sub, unseen: r.unseen, word: r.word };
+    if (r.refused) row.action = r.upload ? downloadAction(skillNames(c.role)) : { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } };
     return row;
   });
   const grp = rows.length ? drawerGroup({ label: 'On this computer', route: pm.os, rows }) : '';
@@ -217,7 +264,8 @@ function step2Html(c, ctx) {
   const lines = (pm.backup ? '<p class="su-line su-backup-note" data-never-pro>' + esc(pm.backup) + '</p>' : '') +
     (pm.repo ? '<p class="su-line su-repo-note" data-never-pro>' + esc(pm.repo) + '</p>' : '') +
     (pm.restart ? '<p class="su-line su-restart-note" data-never-pro>' + esc(pm.restart) + '</p>' : '') +
-    (pm.refused ? '<p class="su-line su-refusal-note" data-never-pro>' + esc(pm.refused === 1 ? 'One part is not done by The Curator here; the setup prompt does it.' : pm.refused + ' parts are not done by The Curator here; the setup prompt does them.') + '</p>' : '');
+    (pm.refused - pm.uploads > 0 ? '<p class="su-line su-refusal-note" data-never-pro>' + esc(pm.refused - pm.uploads === 1 ? 'One part is not done by The Curator here; the setup prompt does it.' : (pm.refused - pm.uploads) + ' parts are not done by The Curator here; the setup prompt does them.') + '</p>' : '') +
+''; // the upload row says where the skills go, with its Download press
   const upd = c.mode === 'update';
   const go = pm.canConnect
     ? button({ kind: 'primary', label: c.busy ? (upd ? 'Updating…' : 'Connecting…') : (upd ? 'Update ' + pm.writes + (pm.writes === 1 ? ' file' : ' files') : 'Connect ' + label), id: 'su-connect', attrs: { 'data-su-act': 'apply' }, disabled: !!c.busy })
@@ -228,7 +276,8 @@ function step2Html(c, ctx) {
     (upd && pm.writes ? '<p class="su-line" data-never-pro>Replaces The Curator’s section in ' + pm.writes + (pm.writes === 1 ? ' file' : ' files') + '. Your own text is not touched.</p>' : '') +
     '<p class="su-plan-line" data-never-pro>' + esc(pm.nothing ? label + ' is already set up on this computer. Nothing would change.' : pm.line) + '</p>' +
     (pro && pm.proLine ? '<p class="su-pro-detail">' + esc(pm.proLine) + '</p>' : '') +
-    grp + lines + err +
+    grp + pm.glosses.map(glossHtml).join('') + lines + err +
+    (c.copied ? '<p class="su-line" role="status" data-never-pro>' + esc(c.copied) + '</p>' : '') +
     '<p class="su-acts su-acts-main">' + go + button({ kind: 'quiet', label: 'Back', id: 'su-back', attrs: { 'data-su-act': 'back' } }) + '</p>' +
     adds + otherWays(pm, pro, pm.refused > 0);
 }
@@ -236,12 +285,14 @@ function step2Html(c, ctx) {
 function step3Html(c, ctx) {
   const pro = ctx.pro;
   const label = c.label || 'it';
-  const out = c.outcome ? outcomeModel(c.outcome, pro) : null;
+  const out = c.outcome ? outcomeModel(c.outcome, pro, label) : null;
   const cm = checklistModel(c.checklist, label, pro);
-  const outcome = out ? '<p class="su-outcome" role="status" data-never-pro data-su-outcome="' + out.kind + '">' + marker(out.kind === 'error' ? 'error' : out.kind === 'needs-you' ? 'needs-you' : 'ready', { word: out.kind === 'error' ? 'Refused' : out.kind === 'needs-you' ? 'Needs you' : 'Done', solo: true }) + '<span>' + esc(out.line) + '</span></p>' +
-    (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, action: { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
-  const rows = cm.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub,
-    action: r.copy ? { kind: 'secondary', label: r.copy.label, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
+  const outcome = out ? '<p class="su-outcome" role="status" data-never-pro data-su-outcome="' + out.kind + '">' + marker(out.kind === 'error' ? 'error' : out.kind === 'needs-you' ? 'needs-you' : 'ready', { word: out.kind === 'error' ? 'Refused' : out.kind === 'needs-you' ? 'To do' : 'Done', solo: true }) + '<span>' + esc(out.line) + '</span></p>' +
+    (out.rows.length ? drawerGroup({ label: 'Not done', rows: out.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, word: r.word,
+      // The upload's press is the checklist's skills row below (one Download, not two).
+      action: r.upload ? undefined : { kind: 'secondary', label: 'Copy the setup prompt', attrs: { 'data-su-act': 'copy', 'data-su-copy': 'prompt' } } })) }) : '') : '';
+  const rows = cm.rows.map((r) => ({ kind: r.kind, title: r.title, sub: r.sub, unseen: r.state === 'unknown', word: r.word,
+    action: r.download ? downloadAction(r.download) : r.copy ? { kind: 'secondary', label: r.copy.label, attrs: { 'data-su-act': 'copy', 'data-su-copy': 'row:' + r.id } } : undefined }));
   const grp = rows.length ? drawerGroup({ label: label + ' on this computer', route: 'checks itself', rows })
     : '<p class="su-lead" aria-busy="true">Checking…</p>';
   const tryIt = cm.tryIt ? '<div class="su-try" data-never-pro>' + icon('spark', { size: 16 }) + '<p><b>Try it.</b> ' + esc(cm.tryIt.line) + '</p>' +
@@ -256,11 +307,11 @@ function step3Html(c, ctx) {
       '<p class="su-acts">' + (um.canUndo ? button({ kind: 'secondary', size: 'sm', label: 'Undo these changes', icon: 'undo', id: 'su-undo-go', attrs: { 'data-su-act': 'undo-go' } }) : '') +
       button({ kind: 'quiet', size: 'sm', label: 'Keep them', id: 'su-undo-keep', attrs: { 'data-su-act': 'undo-keep' } }) + '</p></div>';
   } else if (c.undo && c.undo.result) {
-    const om = undoOutcomeLine(c.undo.result);
+    const om = undoOutcomeLine(c.undo.result, label, Number.isInteger(c.changed) ? c.changed : undefined);
     undo = '<p class="su-outcome" role="status" data-never-pro>' + esc(om.line) + '</p>' + (pro && om.proLine ? '<p class="su-pro-detail">' + esc(om.proLine) + '</p>' : '');
   }
   const canUndo = !!c.runId && !(c.undo && (c.undo.preview || c.undo.result));
-  return railHtml(3) + outcome + grp + tryIt + now + copied + undo +
+  return railHtml(3, cm.allReady) + outcome + grp + tryIt + now + copied + undo +
     '<p class="su-acts">' + button({ kind: 'secondary', size: 'sm', label: 'Connect another agent harness', id: 'su-another', attrs: { 'data-su-act': 'another' } }) +
       (canUndo ? button({ kind: 'quiet', size: 'sm', label: 'Undo', icon: 'undo', id: 'su-undo', attrs: { 'data-su-act': 'undo-plan' } }) : '') + '</p>';
 }
@@ -278,7 +329,7 @@ function connectBody(sec, ctx) {
 function sectionHtml(sec, open, ctx, quiet) {
   const body = open ? (sec.id === 'connect' ? connectBody(sec, ctx) : genericBody(sec, open, ctx)) : '';
   return '<section class="su-sec' + (quiet ? ' is-quiet' : '') + (open ? ' is-open' : '') + '" data-su-sec="' + esc(sec.id) + '" data-state="' + sec.marker.kind + '">' +
-    sectionHead(sec, open) +
+    sectionHead(sec, open, open ? ctx : null) +
     '<div class="su-sec-b" id="su-sec-' + idOf(sec.id) + '-b"' + (open ? '' : ' hidden') + '>' + body + '</div></section>';
 }
 
@@ -291,7 +342,7 @@ export function panelHtml(ov, ui) {
   const u = ui || {};
   const pro = !!u.pro;
   const m = panelModel(ov, { open: u.open, showReady: u.showReady });
-  const ctx = { pro, agentsOnly: u.agentsOnly === true || m.agentsOnly, messaging: u.messaging || null, connect: u.connect || null, manyDomains: !!u.manyDomains };
+  const ctx = { pro, agentsOnly: u.agentsOnly === true || m.agentsOnly, messaging: u.messaging || null, connect: u.connect || null, manyDomains: !!u.manyDomains, keyWhere: u.keyWhere === true };
   let body;
   if (!m.known) {
     body = u.loading
@@ -310,7 +361,8 @@ export function panelHtml(ov, ui) {
   }
   return '<div class="su-panel" data-su-mode="' + (pro ? 'pro' : 'simple') + '">' +
     '<div class="su-scroll">' + headHtml(m) + '<div class="su-body">' + body + '</div></div>' +
-    '<footer class="su-foot">' + button({ kind: 'quiet', label: SETUP_WORDS.dismiss, id: 'su-dismiss', attrs: { 'data-su-act': 'dismiss' } }) + '</footer>' +
+    // ONE meaning with the × (UX1 item 8): both close; the footer says where it comes back from.
+    '<footer class="su-foot"><span class="su-foot-note">' + esc(SETUP_WORDS.reopen) + '</span>' + button({ kind: 'quiet', label: SETUP_WORDS.dismiss, id: 'su-dismiss', attrs: { 'data-su-act': 'dismiss' } }) + '</footer>' +
   '</div>';
 }
 
