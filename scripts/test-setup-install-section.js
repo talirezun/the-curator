@@ -158,6 +158,17 @@ section('§4 refusals leave the file byte-identical');
   writeFileSync(AG, `# Mine\n\n${CUR.replace('every ten tool calls', 'every twenty tool calls')}`);
   const e = item(planSetup(input()), 'instructions:AGENTS.md');
   eq('block_edited: Copy the new text', e.copyText, CUR);
+  // A known composition that is only the START of a longer, edited block.
+  reset();
+  writeFileSync(MK, `${D}/${PJ}\n`);
+  const shortOld = render({ paragraphs: [HISTORY[0].template] });
+  writeFileSync(AG, `# Mine\n\n${shortOld}\nAnd call save_working_state on Fridays too.\n\n## Mine again\n`);
+  const b0 = sha(AG);
+  eq('a known composition followed by more block text (the person\'s edit) → block_edited', item(planSetup(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] })), 'instructions:AGENTS.md').reason, 'block_edited');
+  await apply(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] }));
+  eq('…byte-identical', sha(AG), b0);
+  writeFileSync(AG, `# Mine\n\n${shortOld}\n## Mine again\nWe use save_working_state in CI notes.\n`);
+  eq('block words under the NEXT heading are the person\'s own section: replaced', item(planSetup(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] })), 'instructions:AGENTS.md').action, 'update');
   // Caps.
   reset();
   writeFileSync(MK, `${D}/${PJ}\n`);

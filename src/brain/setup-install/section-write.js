@@ -79,6 +79,26 @@ function formsOf(text, eol) {
   return out;
 }
 
+/**
+ * Does the text between the match and the nearest heading on each side hold
+ * MORE of a Curator block (a tool name the block uses)? Then the match is
+ * only part of a longer block the person edited — e.g. an earlier, shorter
+ * composition matching the first paragraphs of an edited newer one — and
+ * replacing just that part would leave a half-old block behind.
+ */
+const BLOCK_WORDS_RE = /get_project_context|save_working_state|get_working_state|save_foundation|foundations_read|curator-project/;
+function partOfLongerBlock(text, start, end) {
+  const after = text.slice(end);
+  const nextHead = after.search(/^#{1,6}[ \t]/m);
+  const tail = nextHead === -1 ? after : after.slice(0, nextHead);
+  const before = text.slice(0, start);
+  const lines = before.split('\n');
+  let k = lines.length - 1;
+  while (k >= 0 && !/^#{1,6}[ \t]/.test(lines[k])) k--;
+  const head = k < 0 ? before : lines.slice(k + 1).join('\n');
+  return BLOCK_WORDS_RE.test(tail) || BLOCK_WORDS_RE.test(head);
+}
+
 function occurrences(hay, needle) {
   const at = [];
   let k = hay.indexOf(needle);
@@ -157,6 +177,9 @@ export function planSection({ file, domain, project, domainNeeded, cap = null, i
   if (hits.length) {
     const h = hits[0];
     if (h.at.length > 1) return { action: 'refuse', reason: 'block_twice', basis: cur.sha };
+    if (partOfLongerBlock(text, h.at[0], h.at[0] + h.form.s.length)) {
+      return { action: 'refuse', reason: 'block_edited', basis: cur.sha, blockDiff: a.blockDiff || null, copyText: current };
+    }
     if (h.comp.current) {
       const endBytes = byteAt(h.at[0] + h.form.s.length);
       if (cap && endBytes > cap) return { action: 'refuse', reason: 'block_cap', basis: cur.sha };
