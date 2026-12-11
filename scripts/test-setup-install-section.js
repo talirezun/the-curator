@@ -217,7 +217,8 @@ section('§4b F1: the knowledge folder, home and a harness\'s own folder are nev
   const cases = [
     ['the knowledge folder itself (default getDomainsDir)', DOMS, 'repo_knowledge_folder', {}],
     ['a domain folder (a schema CLAUDE.md)', dom, 'repo_knowledge_folder', {}],
-    ['the knowledge folder, named in another case (macOS)', DOMS.toUpperCase(), 'repo_knowledge_folder', {}],
+    // Only where the disk ignores case (macOS, Windows): on Linux an upper-cased path is a different, missing folder.
+    ...(existsSync(DOMS.toUpperCase()) ? [['the knowledge folder, named in another case (case-insensitive disk)', DOMS.toUpperCase(), 'repo_knowledge_folder', {}]] : []),
     ['an explicit domainsDir', REPO, 'repo_knowledge_folder', { domainsDir: path.dirname(REPO) }],
     ['no knowledge folder known → refused (fail closed)', REPO, 'repo_knowledge_folder', { domainsDir: null }],
     ['home', HOME, 'repo_is_home', { domainsDir: path.join(W.TMP, 'elsewhere') }],
