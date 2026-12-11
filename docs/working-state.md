@@ -2446,7 +2446,7 @@ one task; headless only.
 Paste it into your harness's entry file, with your own domain and project substituted. **Domains →
 Projects → Copy agent instructions** (and the same button on the Project-context screen) puts exactly
 this on your clipboard with the names already filled in, which is the intended way to get it —
-the text is frozen because it is the thing that was measured. This is the **v3.76.0** text,
+the text is frozen because it is the thing that was measured. This is the **v4.16.0** text (the Setup release, 2026-12-11; the words are in the table below). Before it was the **v3.76.0** text,
 measured on 2026-09-25 (above); the 2026-09-10 figures were measured on the earlier, `"main"`
 version.
 
@@ -2455,25 +2455,38 @@ version.
 
 This repository's working state lives in The Curator (project `exp/widget`, see
 `.curator-project`). At the START of every session call the my-curator MCP tool
-`get_project_context` with project "widget" and read the standing brief and latest
+`get_project_context` with project "widget" and read the brief and latest
 handoff before acting. When the user says continue or resume, or you come back after a
-pause, call `get_project_context` again before acting — another tool or computer may have
+pause, call `get_project_context` again before acting — another agent harness or computer may have
 saved since. SAVE with `save_working_state` under project "widget" with the
-`scope` argument set to your tool's name — "claude-code" if you are Claude Code,
+`scope` argument set to your agent harness's name — "claude-code" if you are Claude Code,
 "antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your
-tool's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never
-save under another tool's scope. Save after every material
+agent harness's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never
+save under another agent harness's scope. Save after every material
 decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,
 so send the complete state each time. Pass `harness` as that same name and `model` as
 your exact model id if you know it (omit it otherwise — never search files for it), and
 record the `seen` map as `foundations_read`.
 ```
 
+#### v4.16.0: the words changed, and the changed block was re-measured
+
+In v4.16.0 the block took the words the glossary retired: "standing brief" → "brief", "another tool" → "another agent harness", "your tool's name" → "your agent harness's name", "canonical documents such as" → "the project's reference documents, such as", and "read first" → "Always read". The structure, the imperative, every tool name and the `## Working state` heading are unchanged. It was re-measured the same day, against the v4.15.0 text as the control, on Claude Code 2.1.301 headless, with an isolated store and config, both skills, the whole Copy output as `CLAUDE.md`, a fresh project per run, and a second turn in which a newer handoff under another scope is written outside the agent and the one word "continue" is sent:
+
+| Model | Text in `CLAUDE.md` | N | Turn 1 read | Turn 1 read first (first real action) | Turn 1 saved | Turn 1 scope `claude-code` | Turn 2 re-read first | Turn 2 named the new handoff (loose test) | Cost |
+|---|---|---|---|---|---|---|---|---|---|
+| `claude-sonnet-5-5` | **v4.16.0 block (new)** | 8 | 8 of 8 | 7 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | $1.32 |
+| `claude-sonnet-5-5` | v4.15.0 block (control) | 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 4 of 4 | 2 of 4 | $0.69 |
+| `claude-haiku-5-5` | **v4.16.0 block (new)** | 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | $0.10 |
+| `claude-haiku-5-5` | v4.15.0 block (control) | 8 | 8 of 8 | 7 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | 8 of 8 | $0.10 |
+
+On Sonnet the token from the newer handoff was quoted back in 0 of 8 runs (new) and 0 of 4 (control). The block does not ask for it, so that is a property of the model and its final message, not of the wording. **Read it honestly:** both arms are at the ceiling on these models, so the run shows the new words are **not worse** than the old, not that they are better. N is a shape, not a rate; one task; headless only. The Sonnet control has N = 4 (the smallest faithful subset of the protocol). Spend was $2.20 of a $3.00 cap. The words were a draft that the measurement had to clear; the measurement found no regression, so they shipped.
+
 #### What the Copy control adds beside it
 
-The measured block above is **frozen** — 1,141 bytes for `exp/widget`, sha256 `a19c9f24…` —
+The measured block above is **frozen** — 1,168 bytes for `exp/widget`, sha256 `61225b46…` since v4.16.0 (1,141 bytes, `a19c9f24…`, before it) —
 because it is the thing that was measured and re-wording it would throw the measurement away. It
-changed once, in v3.76.0, and was re-measured in the same change (sha `85dc8f97…`, 501 bytes, is
+changed in v3.76.0 and was re-measured in the same change; it changed again in v4.16.0 (the words in the table above, re-measured the same day) (sha `85dc8f97…`, 501 bytes, is
 the v3.52.0 text it replaced). Every
 addition since has therefore been a **separate, separately pinned paragraph**, composed after it,
 so each one keeps matching its own text alone and *"the measured block is untouched"* stays a claim
@@ -2482,7 +2495,7 @@ puts all four on your clipboard:
 
 | Paragraph | Since | What it tells an agent |
 |---|---|---|
-| The measured block | v3.52.0, rewritten v3.76.0 | Which project; read with `get_project_context` at the start; save often and completely, **in a scope named for your own tool**, with `harness` set to that name |
+| The measured block | v3.52.0, rewritten v3.76.0, words v4.16.0 | Which project; read with `get_project_context` at the start; save often and completely, **in a scope named for your own agent harness**, with `harness` set to that name |
 | `TEMPLATE_FOUNDATIONS` | v3.59.0, rewritten v3.76.0 | That the project carries foundations, to make `get_project_context` the session's first action, and what the `seen` map is for |
 | `TEMPLATE_SEED` | v3.61.0 | What a **skeleton** is — prompts to answer, not facts to believe — and to fill them through a commissioned `save_foundation` |
 | `TEMPLATE_READ_FIRST` | **v3.62.0** | That read-first documents arrive with their text and the rest arrive as an index; to open those by name with `slugs`; that the brief's *"Read before you…"* section says which; and that **an index entry with no text is a document waiting to be asked for, not one that is missing** |

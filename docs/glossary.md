@@ -76,7 +76,11 @@ they are technical, and you will see them in Pro mode, in the Claude skills and 
 | MCP server entry | The lines in a harness's settings that start the MCP server (Pro). Simple says "setup text". | "entry" alone |
 | Connect | Connecting a harness. "Connection steps" is the list. | "Set it up for me"; "Setup check" |
 | Connection | What a harness has to The Curator, always said in full: "MCP server connection", "GitHub remote", "Shared Brain membership" | A bare "Connection" |
-| Setup | The first-run panel. Settings link: "Show Setup". Close: "Dismiss Setup". | "Getting started"; "Setup guide" |
+| Setup | The one right-side panel that shows what is set up for your agents and brains, headed "Setup · N of M ready". It opens on first launch for new users, never blocks and can be closed. It is reopened from the rail's Setup entry, Home's Setup chip and Settings' "Show Setup". | "Getting started"; "Setup guide"; "first-run panel"; "wizard" |
+| Setup entry (rail) | The permanent entry in the rail's bottom group. Its ring shows "N/M"; a ◆ appears when a required section needs you. One press opens or closes Setup. | "Getting started" |
+| Setup sections | The parts of the Setup panel, shown by need: Get started · Your brain · Connect your AI agent · Team's brain · Agents' brain · Messaging (optional) · Orchestrate (optional, "Coming next" until it ships) | "Setup guide sections" |
+| Connect ‹harness› | The button in Setup's "Connect your AI agent" section that sets up one agent harness: a preview first, then a live checklist. Names the harness, for example "Connect Codex". | "Set it up for me"; "Connect" alone as a button |
+| Update ready | A known older agent-instructions section in CLAUDE.md or AGENTS.md. Its one button is "Update". It is never a ◆ need. | "Instructions old"; "outdated" (on screen) |
 | System check | The app's own read-only self-test, in Settings | "Connection test"; "Setup check" |
 | Project | One thing being built, with its context | — |
 | Project context | Everything a project hands an agent at the start: brief, foundations, Spec and handoffs | "Memory" (except in marketing); "agent memory"; "Starting kit" |
@@ -117,4 +121,3 @@ words when they arrive. Until then, do not expect them to appear.
 | Team project | As above: a project several people work on, running on a Shared Brain | "Shared project" |
 | Copy message for ‹person› | As above | "Send to ‹person›" |
 | Messages (AgentLink) | As above | "Connect messaging" |
-| Setup sections | The parts of the Setup panel | "Setup guide sections" |
