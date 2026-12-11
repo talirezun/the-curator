@@ -188,6 +188,48 @@ section('§4  "Update ready": optional, never a need');
 }
 
 // ═══════════════════════════════════════════════════════════════════════
+section('§4b  an older block that holds the sentence Antigravity refuses: an update in CLAUDE.md, a NEED in AGENTS.md / GEMINI.md');
+{
+  const pairs = [{ scope: 'claude-code', harness: 'Claude Code', machine: 'here-mac', writtenAt: new Date().toISOString() }];
+  const base = { domain: 'projects', project: 'harbor', pairs, machine: { ids: ['here-mac'] }, machineRows: [], home: HOME,
+    repo: { path: REPO, source: 'set' }, template: AI.TEMPLATE };
+  const placed = (e) => AI.renderTemplate(AI.composeKnownBlock(e), { domain: 'projects', project: 'harbor' });
+  const run = (file, text) => {
+    for (const n of ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']) writeFileSync(path.join(REPO, n), '# other\n');
+    writeFileSync(path.join(REPO, file), text);
+    const r = S.collectProjectSetup({ ...base, addedTools: ['antigravity', 'codex'] });
+    const row = r.tools.map((t) => ({ t, f: (t.block.files || []).find((x) => x.name === file && x.hasBlock) })).filter((x) => x.f);
+    return { r, row };
+  };
+  const risky = AI.KNOWN_BLOCKS.filter((e) => AI.stopsAntigravity(AI.composeKnownBlock(e))).map((e) => e.id);
+  const safe = AI.KNOWN_BLOCKS.filter((e) => !AI.stopsAntigravity(AI.composeKnownBlock(e))).map((e) => e.id);
+  ok(risky.join('|') === 'v3.76.0 W1|v3.76.0|v3.76.1' && safe.length === 5, 'exactly the three per-tool-scope texts say it', risky);
+  for (const id of risky) {
+    const e = AI.KNOWN_BLOCKS.find((x) => x.id === id);
+    const c = run('CLAUDE.md', placed(e));
+    const cc = c.row.find((x) => x.t.id === 'claude-code');
+    ok(cc && cc.t.block.state === S.STATES.OPTIONAL && cc.t.block.word === 'Update ready', `${id} in CLAUDE.md: still only "Update ready"`, cc && cc.t.block);
+    ok(c.r.updates.length === 1 && !c.r.toFix.some((f) => f.reason === 'blocks-antigravity'), `${id} in CLAUDE.md: an update entry, no need`);
+    for (const file of ['AGENTS.md', 'GEMINI.md']) {
+      const v = run(file, placed(e));
+      const hits = v.r.toFix.filter((f) => f.kind === 'block-outdated' && f.reason === 'blocks-antigravity' && f.file === file);
+      ok(hits.length >= 1, `${id} in ${file}: a NEED (block-outdated, reason blocks-antigravity)`, v.r.toFix.map((f) => f.kind + ':' + f.reason));
+      ok(hits.every((h) => /can stop Antigravity from reaching its models/.test(h.simpleText) && /one press/.test(h.simpleText) && /429/.test(h.text)), `${id} in ${file}: Simple says plainly it can stop Antigravity reaching its models, with the one-press update`, hits[0] && hits[0].simpleText);
+      ok(hits.every((h) => Array.isArray(h.fixes) ? h.fixes.length > 0 : true) && v.r.updates.length === 0, `${id} in ${file}: offers the update fix, not an optional entry`);
+      const tool = v.row.find((x) => x.t.block.word === 'can stop Antigravity answering');
+      ok(!!tool && tool.t.block.state === S.STATES.FIX && tool.t.status === 'to-fix', `${id} in ${file}: the harness row is to-fix with the plain word`, v.row.map((x) => x.t.block));
+    }
+  }
+  for (const id of safe) {
+    const e = AI.KNOWN_BLOCKS.find((x) => x.id === id);
+    const v = run('AGENTS.md', placed(e));
+    ok(!v.r.toFix.some((f) => f.reason === 'blocks-antigravity'), `${id} in AGENTS.md: an older text without the sentence is not that need`);
+  }
+  const cur = run('AGENTS.md', AI.composeAgentInstructionsFull({ domain: 'projects', project: 'harbor' }));
+  ok(!cur.r.toFix.some((f) => f.reason === 'blocks-antigravity') && cur.r.updates.length === 0, 'the current text in AGENTS.md: nothing');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
 section('§5  the MCP and the skill speak the block\'s words');
 {
   const { tools } = await import('../mcp/tools/index.js');

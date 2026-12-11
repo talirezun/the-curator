@@ -198,8 +198,8 @@ export const TEMPLATE = [
   'handoff before acting. When the user says continue or resume, or you come back after a',
   'pause, call `get_project_context` again before acting — another agent harness or computer may have',
   'saved since. SAVE with `save_working_state` under project "{{PROJECT}}" with the',
-  '`scope` argument set to your agent harness\'s name — "claude-code" if you are Claude Code,',
-  '"antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your',
+  '`scope` argument set to your agent harness\'s name — "claude-code" for Claude Code,',
+  '"antigravity" for Antigravity, "opencode" for opencode, otherwise your',
   'agent harness\'s own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never',
   'save under another agent harness\'s scope. Save after every material',
   'decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,',
@@ -406,6 +406,28 @@ export function composeAgentInstructionsFull(args) {
     + '\n' + TEMPLATE_FOUNDATIONS
     + '\n' + TEMPLATE_SEED
     + '\n' + TEMPLATE_READ_FIRST;
+}
+
+// ── v4.16.0 rev 2: THE SENTENCE GOOGLE ANTIGRAVITY REFUSES ──────────────────
+//
+// Antigravity (v2.39.0) injects a workspace AGENTS.md / GEMINI.md into the
+// model's system prompt, and Google's backend rejects EVERY request (HTTP 429,
+// "models unavailable") while those rules hold "if you ... are ... Claude
+// Code". Owner-measured: "if you are Claude Code", "if you are using Claude
+// Code" and "if you, as the agent, are Claude Code" fail; naming the three
+// scopes with "for" passes. So no text this app pastes may ever say it. The
+// two patterns are the guard's definition (scripts/test-agent-instructions.js
+// §S13 holds every composition the app can produce to them) and Setup's:
+// an earlier shipped text that says it is a NEED in AGENTS.md / GEMINI.md.
+export const ANTIGRAVITY_REFUSED = Object.freeze([
+  /\bif you\b[^.\n]{0,40}\bare\b[^.\n]{0,40}\bClaude Code\b/i,
+  /\byou are Claude Code\b/i,
+]);
+
+/** Does `text` hold a sentence Google Antigravity's backend refuses? */
+export function stopsAntigravity(text) {
+  const t = String(text ?? '');
+  return ANTIGRAVITY_REFUSED.some((re) => re.test(t));
 }
 
 // ── v4.16.0: EVERY EARLIER SHIPPED COMPOSITION, so "old" is told from "edited" ─
