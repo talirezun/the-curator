@@ -252,6 +252,22 @@ try {
     ok(!!red(PM.nowNotices({ lastSaveKind: 'trimmed' })), 'fail-safe: "trimmed" with no notes to read stays red');
     ok(!!red(PM.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: ['__document: truncated to the budget'] })), 'fail-safe: a loss on no recognised field stays red');
 
+    // v4.16.1b — the budget-trim receipt note counts N; labels agree; a clipped headline beside a receipt trim is still said.
+    const BUD = 'foundationsRead: 3 item(s) omitted over the state size budget';
+    const budLoss = PM.saveLoss(WS.classifySaveNotes([BUD]), [BUD]);
+    ok(budLoss.kind === 'receipt' && budLoss.receipts === 3, '★ "foundationsRead: 3 item(s) omitted over the state size budget" counts 3 receipts', JSON.stringify(budLoss));
+    ok(PM.saveLoss('trimmed', [FR]).receipts === 1 && PM.saveLoss('trimmed', ['foundationsRead: dropped 2 entries']).receipts === 2, '...and "dropped N" still counts N');
+    const budInfo = PM.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: [BUD] }).find((n) => n.tone === 'info');
+    ok(budInfo && /3 entries in its list of foundations read were not kept/.test(budInfo.line), '...and the banner says 3 entries', budInfo && budInfo.line);
+    const both = PM.nowNotices({ lastSaveKind: 'trimmed', lastSaveNotes: [HEAD, BUD] });
+    const bothInfo = both.find((n) => n.tone === 'info');
+    ok(!red(both) && bothInfo && /3 entries/.test(bothInfo.line) && /shortened/.test(bothInfo.line) && bothInfo.line.includes(HEAD), '★ a clipped headline beside a receipt trim: the info line keeps the "shortened" disclosure and quotes the headline note', JSON.stringify(both));
+    const jr = PM.journalNotes([BUD], 'trimmed');
+    ok(/^The handoff was saved in full/.test(jr) && !/dropped or truncated/.test(jr), '★ journalNotes labels a receipt-only save the way the banner does ("saved in full")', jr);
+    ok(/^A summary or label was shortened \(nothing in the handoff was lost\)/.test(PM.journalNotes([HEAD], 'clipped')), '...a clipped one as shortened, not lost');
+    ok(/^Some content was dropped or truncated: /.test(PM.journalNotes([BODY], 'trimmed')), '...a real loss still says so (the other direction)');
+    ok(PM.savedNotedLine('trimmed', [BUD], true) === '', 'savedNotedLine stays empty for a non-noted verdict');
+
     // Rendered: the quiet Pro line appears only in Pro.
     const base = { notices: [], hasSave: false, rail: { steps: [], actions: [] }, needs: [] };
     const proHtml = PP.nowPanel({ ...base, pro: true, savedNote: PM.savedNotedLine('noted', [OBS], true) });

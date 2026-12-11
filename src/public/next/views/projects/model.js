@@ -575,7 +575,8 @@ export function nowNotices(f) {
     out.push({ tone: 'info', title: 'The last handoff was saved in full.',
       line: (loss.receipts === 1 ? '1 entry' : loss.receipts + ' entries') + ' in its list of foundations read '
         + (loss.receipts === 1 ? 'was' : 'were') + ' not kept, so the next agent reads '
-        + (loss.receipts === 1 ? 'that foundation' : 'those foundations') + ' whole.' });
+        + (loss.receipts === 1 ? 'that foundation' : 'those foundations') + ' whole.'
+        + (loss.notes.length ? ' The summary or a label was also shortened (nothing in the handoff was lost). ' + loss.notes.join(' · ') : '') });
   } else if (loss.kind === 'clipped') {
     out.push({ tone: 'info', title: 'The last handoff’s summary or a label was shortened.',
       line: 'Nothing in the handoff was lost. It clears on the next save that fits.'
@@ -644,8 +645,12 @@ export function saveLoss(kind, notes, firstNote) {
   if (content.length) return { kind: 'lost', notes: content, receipts: 0 };
   const rec = losses.filter((n) => RECEIPT_NOTE_FIELDS.has(noteField(n)));
   if (!rec.length) return { kind: 'clipped', notes: losses, receipts: 0 };
-  const receipts = rec.reduce((a, n) => { const m = /\bdropped (\d+)/.exec(n); return a + (m ? Number(m[1]) : 1); }, 0);
-  return { kind: 'receipt', notes: [], receipts };
+  // "dropped N entry/entries" (a bad entry) or "N item(s) omitted over the
+  // state size budget" (the budget trim): both count N.
+  const receipts = rec.reduce((a, n) => { const m = /\bdropped (\d+)/.exec(n) || /\b(\d+) items?(?:\(s\))? omitted\b/i.exec(n); return a + (m ? Number(m[1]) : 1); }, 0);
+  // A clipped label (the headline) beside the receipt trim is still said:
+  // `notes` carries those label notes, never the receipt's own.
+  return { kind: 'receipt', notes: losses.filter((n) => !RECEIPT_NOTE_FIELDS.has(noteField(n))), receipts };
 }
 
 /**
@@ -712,9 +717,19 @@ const REPLACED_NOTE_RE = /\boverwrote\b/i;
  * larger handoff; a normalisation (a value filled in and disclosed — nothing
  * lost). The third label never uses a loss word. '' when there are none.
  */
-export function journalNotes(rejections) {
+export function journalNotes(rejections, kind = null) {
   const notes = (Array.isArray(rejections) ? rejections : []).map((n) => String(n == null ? '' : n).trim()).filter(Boolean);
   if (!notes.length) return '';
+  // v4.16.1b: given the store's verdict, the label follows saveLoss — the same
+  // answer the banner and the badges give — so a save the banner calls "saved
+  // in full" is never labelled "dropped or truncated" beside it.
+  if (kind) {
+    const loss = saveLoss(kind, notes);
+    const byKind = loss.kind === 'receipt' ? 'The handoff was saved in full; entries of its list of foundations read were not kept: '
+      : loss.kind === 'clipped' ? 'A summary or label was shortened (nothing in the handoff was lost): '
+        : null;
+    if (byKind) return byKind + notes.join(' · ');
+  }
   const label = notes.some((n) => LOSS_NOTE_RE.test(n)) ? 'Some content was dropped or truncated: '
     : notes.some((n) => REPLACED_NOTE_RE.test(n)) ? 'This save replaced a larger handoff: '
       : 'How this save was normalised (the content itself was stored in full): ';
