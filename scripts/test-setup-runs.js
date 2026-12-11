@@ -168,6 +168,24 @@ section('§5 M11: the cross-process lock');
   l5.release();
 }
 
+section('§6 every refusal code has words in both layouts');
+{
+  const { REASONS, reasonWords } = await import('../src/brain/setup-install/words.js');
+  const { readdirSync: rd } = await import('node:fs');
+  const dir = path.join(HERE, '..', 'src', 'brain', 'setup-install');
+  const codes = new Set();
+  for (const f of rd(dir).filter((x) => x.endsWith('.js'))) {
+    const s = readFileSync(path.join(dir, f), 'utf8');
+    for (const re of [/reason: '([a-z_]+)'/g, /return '([a-z_]+)'/g, /no\('([a-z_]+)'\)/g, /refuse\('([a-z_]+)'\)/g]) for (const m of s.matchAll(re)) codes.add(m[1]);
+  }
+  for (const c of ['config_not_found', 'config_ambiguous', 'config_unverified', 'config_unconfirmed', 'config_moving', 'appdata_unknown']) codes.add(c);
+  ok(`anti-vacuity: at least 40 codes found (${codes.size})`, codes.size >= 40);
+  const missing = [...codes].filter((c) => !REASONS[c]);
+  eq('no code without words', missing, []);
+  const w = reasonWords('location_unverified', { harness: 'Codex', file: '%USERPROFILE%\\.codex\\config.toml', os: 'Windows' });
+  ok('placeholders filled', !/[‹›]/.test(w.simple + w.pro) && w.simple.includes('Codex') && w.pro.includes('config.toml'));
+}
+
 const problems = realHomeProblems(REAL);
 ok('the real home is untouched', problems.length === 0, problems.join('; '));
 done('test-setup-runs');
