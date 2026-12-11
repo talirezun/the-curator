@@ -398,7 +398,13 @@ const ENTRIES = [
       readAlsoNote: 'Documented (code.claude.com/docs/en/desktop, read 2026-12-02): the Claude app\'s Code tab also loads the chat\'s '
         + 'servers from claude_desktop_config.json; the Terminal and VS Code do not. First observed on 2026-09-26.',
     }),
-    instructionFile: fact('docs', { names: ['CLAUDE.md'], cap: null, firstMatch: false, note: null }),
+    instructionFile: fact('docs', { names: ['CLAUDE.md'], cap: null, firstMatch: false,
+      // code.claude.com/docs/en/memory (read 2026-12-10). ADDITIVE and not in `names` (doctor.js
+      // and the setup check derive from `names`): a project may use `.claude/CLAUDE.md` and
+      // `CLAUDE.local.md`; the user file is `~/.claude/CLAUDE.md`; AGENTS.md is read ONLY when
+      // there is no CLAUDE.md in cwd or above.
+      alsoReads: Object.freeze(['.claude/CLAUDE.md', 'CLAUDE.local.md']), fallbackName: 'AGENTS.md', userFile: '~/.claude/CLAUDE.md',
+      note: null }),
     hooks: fact('docs', {
       state: HOOK_STATES.VERIFIED,
       reason: null,
@@ -510,6 +516,10 @@ const ENTRIES = [
       // this cap and would be truncated mid-document, silently.
       cap: 32 * 1024,
       firstMatch: false,
+      // learn.chatgpt.com agents-md (read 2026-12-10): per directory `AGENTS.override.md` beats
+      // `AGENTS.md`; the global file is `~/.codex/AGENTS.override.md` else `~/.codex/AGENTS.md`.
+      // Additive: `names` stays what doctor.js and the setup check derive from.
+      overrideName: 'AGENTS.override.md', userFile: '~/.codex/AGENTS.md',
       note: null,
     }),
     hooks: fact('docs', {
@@ -644,9 +654,19 @@ const ENTRIES = [
       requiresType: false,
       argvShape: 'command+args',
       envKey: 'env',
-      addCommand: null,
+      // docs (antigravity.google/docs/mcp, read 2026-12-10): `agy mcp add [-t stdio|http] [-e K=V]
+      // <name> <commandOrUrl> [args...]` — flags BEFORE the name, `--` ends flags. The installer stays
+      // `file` (this release's one-click writer is the JSON merge); the vendor command is carried for
+      // the Setup installer, which prefers it on a real executable.
+      addCommand: 'agy mcp add',
+      addLayout: 'flags-first',
+      addEnvFlag: '-e',
       verifiedOn: '2026-10-31',
       installer: 'file',
+      cli: Object.freeze({
+        add: 'agy mcp add [-e K=V ...] -- <name> <command> [args...]',
+        remove: 'agy mcp remove <name>',
+      }),
       // v3.85.0: `args` always written, `[]` when empty — the shape write-config
       // has written into Claude Desktop since the launcher seam (bundle mode),
       // kept identical for the one-click installer and the Copy snippet.
@@ -740,9 +760,11 @@ const ENTRIES = [
     // `roots` is what `my-curator doctor` walks, looking for
     // `<root>/skills/<skill>/` and `<root>/plugins/*/skills/<skill>/`.
     skillsTree: fact('docs', {
-      path: '~/.gemini/config/plugins/<plugin>/skills/',
-      roots: [H('.gemini', 'config'), P('.agents')],
-      note: 'Also .agents/skills/ (or .agents/plugins/<plugin>/skills/) in a workspace.',
+      // antigravity.google/docs/skills (read 2026-12-10): the documented global folder is
+      // `~/.gemini/config/skills/<skill>/`; the plugin form is a second one.
+      path: '~/.gemini/config/skills/',
+      roots: [H('.gemini', 'config'), H('.gemini'), H('.gemini', 'antigravity-cli'), H('.gemini', 'antigravity'), P('.agents')],
+      note: 'Also ~/.gemini/config/plugins/<plugin>/skills/ and .agents/skills/ (or .agents/plugins/<plugin>/skills/) in a workspace; CLI-only: ~/.gemini/skills and ~/.gemini/antigravity-cli/skills.',
     }),
     captureClass: CAPTURE_CLASSES.HOOK_ASSISTED,
     // NOT IDENTIFIED. Its sessions log as `other`. The language server is a Go
@@ -967,9 +989,21 @@ const ENTRIES = [
       requiresType: 'local',
       argvShape: 'single-array',
       envKey: 'environment',
-      addCommand: null,
+      // opencode.ai/docs/mcp-servers (read 2026-12-10): `opencode mcp add <name> -- <cmd> [args]`;
+      // `--global` writes the global file (without it, the project file). No env flag is documented.
+      addCommand: 'opencode mcp add --global',
+      addEnvFlag: null,
       verifiedOn: '2026-10-31',
-      installer: 'manual',
+      installer: 'cli',
+      cli: Object.freeze({
+        add: 'opencode mcp add --global <name> -- <command> [args...]',
+        // No remove command is documented: absent rather than guessed.
+        remove: null,
+      }),
+      // The LIVE docs and JSON schema (read 2026-12-10) put the entry under `mcp.servers.<name>`;
+      // the flat `mcp.<name>` this row reads is deprecated but still accepted. `shape` and `key`
+      // stay flat (what the setup check reads); the vendor command picks its own shape.
+      documentedShape: Object.freeze({ key: 'mcp', subKey: 'servers', flatDeprecated: true }),
       jsonc: true,
       // `.jsonc` too (v3.77.0): opencode accepts either, and the maintainer's
       // Mac carries `opencode.jsonc` — a reader that knew only `.json` reported
@@ -985,7 +1019,12 @@ const ENTRIES = [
       ],
       project: [P('opencode.json'), P('opencode.jsonc')],
     }),
-    instructionFile: fact('docs', { names: ['AGENTS.md', 'CLAUDE.md'], cap: null, firstMatch: false, note: 'Read walking up from cwd.' }),
+    instructionFile: fact('docs', { names: ['AGENTS.md', 'CLAUDE.md'], cap: null, firstMatch: false,
+      // opencode.ai/docs/rules (read 2026-12-10): AGENTS.md wins over CLAUDE.md in the same directory;
+      // the global file is `~/.config/opencode/AGENTS.md`, falling back to `~/.claude/CLAUDE.md`; a
+      // config `instructions` array adds files, globs and URLs. Additive, not in `names`.
+      userFile: '~/.config/opencode/AGENTS.md', userFallback: '~/.claude/CLAUDE.md',
+      note: 'Read walking up from cwd.' }),
     hooks: fact('docs', {
       state: HOOK_STATES.PRESENT_USELESS,
       mechanism: 'ts-plugin',
@@ -999,7 +1038,9 @@ const ENTRIES = [
       configPath: { user: [], project: [], local: [] },
       shapeVerified: false,
     }),
-    skillsTree: fact('docs', { path: '.agents/skills/', roots: [P('.agents'), H('.claude')] }),
+    // opencode.ai/docs/skills (read 2026-12-10): global `~/.config/opencode/skills`, compat
+    // `~/.agents/skills` and `~/.claude/skills`; project `.opencode/skills`, `.claude/skills`, `.agents/skills`.
+    skillsTree: fact('docs', { path: '~/.agents/skills', roots: [H('.agents'), H('.config', 'opencode'), H('.claude'), P('.agents'), P('.opencode'), P('.claude')], verifiedOn: '2026-12-10' }),
     captureClass: CAPTURE_CLASSES.PLUGIN_ONLY,
     clientInfo: fact('docs', { names: ['opencode'] }),
     measured: null,
@@ -1831,12 +1872,26 @@ export function mcpEntryFor(id, launch, opts = {}) {
     // hand: this package has no TOML parser, and Decision L forbids merging
     // into a document it cannot read.
     // `--env KEY=VALUE` is `codex mcp add`'s own flag for the server's env.
-    addCommand: m.addCommand
-      ? `${m.addCommand} ${name}${launchEnv ? Object.entries(launchEnv).map(([k, v]) => ` --env ${shellQuote(`${k}=${v}`)}`).join('') : ''} -- ${[command, ...args].map(shellQuote).join(' ')}`
-      : null,
+    addCommand: addCommandFor(m, name, launchEnv, command, args),
     verified: m.verified,
     source: m.source,
   });
+}
+
+/**
+ * The vendor add line as ONE copyable string, in the layout the vendor documents.
+ * Default (Codex): `<add> <name> [--env K=V] -- <cmd> [args]`. `flags-first`
+ * (Antigravity): `<add> [-e K=V] -- <name> <cmd> [args]`. A row whose command has
+ * no env flag (`addEnvFlag: null`, OpenCode) yields null when the line has env.
+ */
+function addCommandFor(m, name, launchEnv, command, args) {
+  if (!m.addCommand) return null;
+  const flag = m.addEnvFlag === undefined ? '--env' : m.addEnvFlag;
+  if (launchEnv && !flag) return null;
+  const envPart = launchEnv ? Object.entries(launchEnv).map(([k, v]) => ` ${flag} ${shellQuote(`${k}=${v}`)}`).join('') : '';
+  const cmd = [command, ...args].map(shellQuote).join(' ');
+  if (m.addLayout === 'flags-first') return `${m.addCommand}${envPart} -- ${name} ${cmd}`;
+  return `${m.addCommand} ${name}${envPart} -- ${cmd}`;
 }
 
 /**
