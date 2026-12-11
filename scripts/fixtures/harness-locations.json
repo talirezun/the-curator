@@ -1,0 +1,531 @@
+{
+  "_about": "Hand-kept mirror of which cells setup/LOCATIONS.md (fetched 2026-12-10) VERIFIES, written separately from src/brain/harness-locations.js. A cell is \"verified\" only where the research cites a doc or source for THAT OS; \"docs say ~ only\" on Windows is \"unverified\". Edit this file only from a new, cited reading (or the owner's Windows check), never to make a test pass.",
+  "sources": {
+    "S1": "code.claude.com/docs/en/mcp",
+    "S2": "code.claude.com/docs/en/skills",
+    "S3": "code.claude.com/docs/en/memory",
+    "S4": "modelcontextprotocol.io/docs/develop/connect-local-servers",
+    "S8": "learn.chatgpt.com/docs/extend/mcp",
+    "S9": "github.com/openai/codex codex-rs/utils/home-dir/src/lib.rs",
+    "S10": "learn.chatgpt.com/docs/build-skills",
+    "S11": "learn.chatgpt.com/docs/agent-configuration/agents-md",
+    "S12": "antigravity.google/docs/mcp",
+    "S14": "antigravity.google/docs/skills",
+    "S15": "antigravity.google/docs/rules",
+    "S17": "opencode.ai/docs/config/",
+    "S19": "opencode.ai/docs/skills/",
+    "S20": "opencode.ai/docs/rules/",
+    "S21": "docs.grok.com/build/agents-window/mcp",
+    "S22": "docs.grok.com/build/agents-window/skills"
+  },
+  "userPrimary": [
+    {
+      "harness": "claude-desktop",
+      "part": "mcp",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S4"
+    },
+    {
+      "harness": "claude-desktop",
+      "part": "mcp",
+      "os": "win32",
+      "state": "verified",
+      "ref": "S4"
+    },
+    {
+      "harness": "claude-desktop",
+      "part": "mcp",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S4"
+    },
+    {
+      "harness": "claude-desktop",
+      "part": "skills",
+      "os": "darwin",
+      "state": "none"
+    },
+    {
+      "harness": "claude-desktop",
+      "part": "skills",
+      "os": "win32",
+      "state": "none"
+    },
+    {
+      "harness": "claude-desktop",
+      "part": "skills",
+      "os": "linux",
+      "state": "none"
+    },
+    {
+      "harness": "claude-desktop",
+      "part": "instructions",
+      "os": "darwin",
+      "state": "none"
+    },
+    {
+      "harness": "claude-desktop",
+      "part": "instructions",
+      "os": "win32",
+      "state": "none"
+    },
+    {
+      "harness": "claude-desktop",
+      "part": "instructions",
+      "os": "linux",
+      "state": "none"
+    },
+    {
+      "harness": "claude-code",
+      "part": "mcp",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S1"
+    },
+    {
+      "harness": "claude-code",
+      "part": "mcp",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S1"
+    },
+    {
+      "harness": "claude-code",
+      "part": "mcp",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S1"
+    },
+    {
+      "harness": "claude-code",
+      "part": "skills",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S2"
+    },
+    {
+      "harness": "claude-code",
+      "part": "skills",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S2"
+    },
+    {
+      "harness": "claude-code",
+      "part": "skills",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S2"
+    },
+    {
+      "harness": "claude-code",
+      "part": "instructions",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S3"
+    },
+    {
+      "harness": "claude-code",
+      "part": "instructions",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S3"
+    },
+    {
+      "harness": "claude-code",
+      "part": "instructions",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S3"
+    },
+    {
+      "harness": "codex",
+      "part": "mcp",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S9"
+    },
+    {
+      "harness": "codex",
+      "part": "mcp",
+      "os": "win32",
+      "state": "verified",
+      "ref": "S9"
+    },
+    {
+      "harness": "codex",
+      "part": "mcp",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S9"
+    },
+    {
+      "harness": "codex",
+      "part": "skills",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S10"
+    },
+    {
+      "harness": "codex",
+      "part": "skills",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S10"
+    },
+    {
+      "harness": "codex",
+      "part": "skills",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S10"
+    },
+    {
+      "harness": "codex",
+      "part": "instructions",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S11"
+    },
+    {
+      "harness": "codex",
+      "part": "instructions",
+      "os": "win32",
+      "state": "verified",
+      "ref": "S11"
+    },
+    {
+      "harness": "codex",
+      "part": "instructions",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S11"
+    },
+    {
+      "harness": "antigravity",
+      "part": "mcp",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S12"
+    },
+    {
+      "harness": "antigravity",
+      "part": "mcp",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S12"
+    },
+    {
+      "harness": "antigravity",
+      "part": "mcp",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S12"
+    },
+    {
+      "harness": "antigravity",
+      "part": "skills",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S14"
+    },
+    {
+      "harness": "antigravity",
+      "part": "skills",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S14"
+    },
+    {
+      "harness": "antigravity",
+      "part": "skills",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S14"
+    },
+    {
+      "harness": "antigravity",
+      "part": "instructions",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S15"
+    },
+    {
+      "harness": "antigravity",
+      "part": "instructions",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S15"
+    },
+    {
+      "harness": "antigravity",
+      "part": "instructions",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S15"
+    },
+    {
+      "harness": "opencode",
+      "part": "mcp",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S17"
+    },
+    {
+      "harness": "opencode",
+      "part": "mcp",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S17"
+    },
+    {
+      "harness": "opencode",
+      "part": "mcp",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S17"
+    },
+    {
+      "harness": "opencode",
+      "part": "skills",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S19"
+    },
+    {
+      "harness": "opencode",
+      "part": "skills",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S19"
+    },
+    {
+      "harness": "opencode",
+      "part": "skills",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S19"
+    },
+    {
+      "harness": "opencode",
+      "part": "instructions",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S20"
+    },
+    {
+      "harness": "opencode",
+      "part": "instructions",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S20"
+    },
+    {
+      "harness": "opencode",
+      "part": "instructions",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S20"
+    },
+    {
+      "harness": "cursor",
+      "part": "mcp",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S21"
+    },
+    {
+      "harness": "cursor",
+      "part": "mcp",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S21"
+    },
+    {
+      "harness": "cursor",
+      "part": "mcp",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S21"
+    },
+    {
+      "harness": "cursor",
+      "part": "skills",
+      "os": "darwin",
+      "state": "verified",
+      "ref": "S22"
+    },
+    {
+      "harness": "cursor",
+      "part": "skills",
+      "os": "win32",
+      "state": "unverified",
+      "ref": "S22"
+    },
+    {
+      "harness": "cursor",
+      "part": "skills",
+      "os": "linux",
+      "state": "verified",
+      "ref": "S22"
+    },
+    {
+      "harness": "cursor",
+      "part": "instructions",
+      "os": "darwin",
+      "state": "none"
+    },
+    {
+      "harness": "cursor",
+      "part": "instructions",
+      "os": "win32",
+      "state": "none"
+    },
+    {
+      "harness": "cursor",
+      "part": "instructions",
+      "os": "linux",
+      "state": "none"
+    }
+  ],
+  "projectPrimary": [
+    {
+      "harness": "claude-code",
+      "part": "mcp",
+      "state": "verified",
+      "ref": "S1"
+    },
+    {
+      "harness": "codex",
+      "part": "mcp",
+      "state": "verified",
+      "ref": "S8"
+    },
+    {
+      "harness": "antigravity",
+      "part": "mcp",
+      "state": "verified",
+      "ref": "S12"
+    },
+    {
+      "harness": "opencode",
+      "part": "mcp",
+      "state": "verified",
+      "ref": "S17"
+    },
+    {
+      "harness": "cursor",
+      "part": "mcp",
+      "state": "verified",
+      "ref": "S21"
+    },
+    {
+      "harness": "claude-code",
+      "part": "skills",
+      "state": "verified",
+      "ref": "S2"
+    },
+    {
+      "harness": "codex",
+      "part": "skills",
+      "state": "verified",
+      "ref": "S10"
+    },
+    {
+      "harness": "antigravity",
+      "part": "skills",
+      "state": "verified",
+      "ref": "S14"
+    },
+    {
+      "harness": "opencode",
+      "part": "skills",
+      "state": "verified",
+      "ref": "S19"
+    },
+    {
+      "harness": "cursor",
+      "part": "skills",
+      "state": "verified",
+      "ref": "S22"
+    }
+  ],
+  "notWritableByFile": [
+    {
+      "harness": "claude-code",
+      "part": "mcp",
+      "os": "darwin",
+      "why": "~/.claude.json is app-managed state (LOCATIONS 1, F5): vendor command only"
+    },
+    {
+      "harness": "claude-code",
+      "part": "mcp",
+      "os": "linux",
+      "why": "same"
+    }
+  ],
+  "observedReadOnly": [
+    {
+      "harness": "antigravity",
+      "part": "mcp",
+      "segments": [
+        ".gemini",
+        "antigravity",
+        "mcp_config.json"
+      ]
+    },
+    {
+      "harness": "antigravity",
+      "part": "mcp",
+      "segments": [
+        ".gemini",
+        "antigravity-ide",
+        "mcp_config.json"
+      ]
+    }
+  ],
+  "vendorCommands": {
+    "claude-code": {
+      "bin": "claude",
+      "add": [
+        "mcp",
+        "add",
+        "--transport",
+        "stdio",
+        "--scope",
+        "user"
+      ],
+      "addVerified": true,
+      "removeVerified": true
+    },
+    "codex": {
+      "bin": "codex",
+      "add": [
+        "mcp",
+        "add"
+      ],
+      "addVerified": true,
+      "removeVerified": false
+    },
+    "antigravity": {
+      "bin": "agy",
+      "add": [
+        "mcp",
+        "add"
+      ],
+      "addVerified": true,
+      "removeVerified": true
+    },
+    "opencode": {
+      "bin": "opencode",
+      "add": [
+        "mcp",
+        "add",
+        "--global"
+      ],
+      "addVerified": true,
+      "removeVerified": false
+    }
+  }
+}
