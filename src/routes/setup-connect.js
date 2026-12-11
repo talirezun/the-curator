@@ -336,7 +336,7 @@ export function fingerprintPlan(plan) {
 
 // Parts the agent prompt does for a refused item (never an upload; never a missing project).
 const PROMPT_REASONS = new Set(['location_unverified', 'no_writer', 'location_not_writable', 'toml_has_entry', 'toml_unreadable', 'toml_shape_conflict',
-  'config_unverified', 'config_relocated', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_env_unsupported', 'cli_failed',
+  'config_unverified', 'config_relocated', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_failed',
   'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected', 'entry_has_own_keys']);
 
 export function unverifiedPartsOf(plan) {
@@ -612,6 +612,9 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
       presP,
     ]);
     const hereRows = presence && Array.isArray(presence.here) ? presence.here : [];
+    // Home's own words for a harness that has a connection to The Curator right
+    // now: a harness in use or open IS connected (the Setup picker says so).
+    const liveBy = new Map(hereRows.filter((r) => r && typeof r.id === 'string' && (r.inUseNow === true || r.openNow === true)).map((r) => [r.id, r.inUseNow === true ? 'inUseNow' : 'openNow']));
     const liveHere = new Set(hereRows.filter((r) => r && (r.inUseNow === true || r.openNow === true)).map((r) => r.id));
     const inUseHere = new Set(hereRows.filter((r) => r && typeof r.id === 'string').map((r) => r.id));
     const nowH = dep('now') ? dep('now') : nowMs;
@@ -645,6 +648,7 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
         label: id === 'custom' ? 'Another agent harness' : (a ? a.label : id),
         detected: isRunning ? 'running' : found ? 'installed' : id !== 'custom' && (usedHere(id) || inUseHere.has(id)) ? 'used' : null,
         canConnect,
+        ...(liveBy.has(id) ? { live: liveBy.get(id) } : {}),
         ...(id === 'custom' ? { custom: true } : {}),
         ...(PICK_FIRST.includes(id) || id === 'custom' ? {} : { more: true }),
       });

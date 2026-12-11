@@ -417,10 +417,10 @@ try {
     const o = document.getElementById('su-h-others');
     const t = document.getElementById('setup-dock').textContent.replace(/\s+/g, ' ');
     return { rows: rows.length, radios: rows.every((r) => !!r.querySelector('.su-radio')), others: o ? o.textContent.replace(/\s+/g, ' ').trim() : null, cursor: o ? getComputedStyle(o).cursor : null,
-      head: /On this computer/i.test(t) && /Found is not connected/.test(t), gloss: /An agent harness is the app an AI agent runs in/.test(t), connected: [...document.querySelectorAll('#setup-dock .su-opt span')].some((x) => /connected/i.test(x.textContent)) };
+      head: /On this computer/i.test(t) && (/not connected yet: Setup connects it next/.test(t) || !document.querySelector('#setup-dock .su-opt[data-su-act="harness"] span:not(.su-radio)') || [...document.querySelectorAll('#setup-dock [data-su-act="harness"] > span:not(.su-radio)')].every((x) => /^connected · (in use|open) now$/.test(x.textContent))), gloss: /An agent harness is the app an AI agent runs in/.test(t), connected: [...document.querySelectorAll('#setup-dock .su-opt span')].some((x) => /connected/i.test(x.textContent) && !/^connected · (in use|open) now$/.test(x.textContent.trim())) };
   });
   step('UX1-8: every harness row has the purposes\' radio', pk.rows > 0 && pk.radios, JSON.stringify(pk));
-  step('UX1-5: "Other agent harnesses" is a press (pointer cursor), never "Others…"; found is never "connected"', (!pk.others || (/^Other agent harnesses/.test(pk.others) && pk.cursor === 'pointer')) && !pk.connected, JSON.stringify(pk));
+  step('UX1-5: "Other agent harnesses" is a press (pointer cursor), never "Others…"; found is "connected" only as "connected · in use now" / "open now"', (!pk.others || (/^Other agent harnesses/.test(pk.others) && pk.cursor === 'pointer')) && !pk.connected, JSON.stringify(pk));
   step('UX1-5/6: the list says what found means, and "agent harness" is glossed', pk.head && pk.gloss, JSON.stringify(pk));
   // UX1-5: every harness Home shows on THIS computer is in Setup's "On this computer" list (one source).
   const par = await page.evaluate(() => {

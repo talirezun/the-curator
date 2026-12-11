@@ -629,6 +629,9 @@ fs.writeFileSync(f, JSON.stringify(d));
       eq('UX1-5: Home says "in use now" → "running"', bp('antigravity').detected, 'running');
       eq('UX1-5: Home lists it as used → "used"', bp('opencode').detected, 'used');
       eq('UX1-5: Home says "open now" → "running" (wins over installed)', bp('cursor').detected, 'running');
+      eq('a harness in use now carries live "inUseNow" (it IS connected)', bp('antigravity').live, 'inUseNow');
+      eq('a harness open now carries live "openNow"', bp('cursor').live, 'openNow');
+      ok('a harness only used lately, or only running as a process, carries no live', bp('opencode').live === undefined && bp('codex').live === undefined);
       seam();
     }
     // The picker's "Found on this computer" follows the planner: a harness

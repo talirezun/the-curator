@@ -279,7 +279,7 @@ export function planVendor({ harness, file, launch, io, platform, bin: pathBin, 
   const bin = resolveVendorBin({ harness, bin: pathBin, io, platform, home, env });
   const v = vendorFor(harness);
   if (!v) return { applies: false, reason: 'no_writer' };
-  if (!add || !add.ok) return { applies: false, reason: add && add.refusal === 'cli_env_unverified' ? 'cli_env_unsupported' : 'no_writer' };
+  if (!add || !add.ok) return { applies: false, reason: 'no_writer' };
   if (add.bin !== v.bin) return { applies: false, reason: 'no_writer' };
   const vet = vetBinary(bin, { platform, io });
   if (!vet.ok) return { applies: false, reason: vet.reason };
