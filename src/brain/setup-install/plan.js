@@ -262,6 +262,12 @@ export function planSetup(input) {
   // ── one harness's MCP item ────────────────────────────────────────────
   function planMcp(h, id) {
     const base = { id, harness: h, part: 'mcp' };
+    // Claude Code's state file moves into $CLAUDE_CONFIG_DIR when that is set, and the
+    // layout inside it is not verified (LOCATIONS.md: "relocates config dir"), so neither
+    // the entry check nor the post-check can read the right file. Refuse; the prompt does it.
+    if (h === 'claude-code' && env && typeof env.CLAUDE_CONFIG_DIR === 'string' && env.CLAUDE_CONFIG_DIR.trim()) {
+      return { ...base, method: 'manual', action: 'refuse', reason: 'config_relocated', basis: null };
+    }
     // The vendor command first (O3).
     const v = vendorFor(h);
     let vendorWhy = null;

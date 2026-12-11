@@ -143,6 +143,20 @@ section('§1b a vendor script with `#!/usr/bin/env node` finds node (PATH)');
   fake('claude');
 }
 
+section('§1c CLAUDE_CONFIG_DIR relocates Claude Code\'s state: refuse, never write the wrong file');
+{
+  rmSync(CLAUDE_JSON, { force: true });
+  const env = { CLAUDE_CONFIG_DIR: path.join(HOME, 'cc-config') };
+  const p = planSetup(input('claude-code', { env }));
+  eq('set → manual refusal config_relocated, no basis', [p.items[0].method, p.items[0].action, p.items[0].reason, p.items[0].basis], ['manual', 'refuse', 'config_relocated', null]);
+  const before = existsSync(path.join(W.BIN, 'claude.argv')) ? readFileSync(path.join(W.BIN, 'claude.argv'), 'utf8') : null;
+  const r = await applySetup(input('claude-code', { env }), {}, { expectBasis: p.basis });
+  eq('apply writes nothing', [r.results.every((x) => x.outcome === 'refused'), existsSync(CLAUDE_JSON), r.runId], [true, false, null]);
+  eq('...and the vendor was never run', existsSync(path.join(W.BIN, 'claude.argv')) ? readFileSync(path.join(W.BIN, 'claude.argv'), 'utf8') : null, before);
+  eq('an empty value is "not set"', planSetup(input('claude-code', { env: { CLAUDE_CONFIG_DIR: ' ' } })).items[0].action, 'add');
+  eq('other harnesses are not affected', planSetup(input('codex', { env })).items[0].reason === 'config_relocated', false);
+}
+
 section('§2 refusals');
 {
   rmSync(CLAUDE_JSON, { force: true });

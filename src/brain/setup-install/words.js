@@ -26,6 +26,7 @@ export const REASONS = Object.freeze({
   config_ambiguous: ['The Claude app has more than one settings file, and The Curator cannot tell which one it reads.', 'More than one live Claude app settings file (config_ambiguous).'],
   config_unverified: ['The Claude app keeps its settings in a place The Curator has not checked yet.', 'Unverified Claude app settings location (config_unverified).'],
   config_unconfirmed: ['The Curator cannot be sure which settings file this Claude app reads.', 'Claude app settings file not confirmed (config_unconfirmed).'],
+  config_relocated: ['Claude Code is set to keep its settings in a custom folder (CLAUDE_CONFIG_DIR). The Curator has not checked how that folder is laid out, so it will not write there. The setup prompt does this part.', 'CLAUDE_CONFIG_DIR is set: Claude Code\'s state file is relocated and not verified (config_relocated). The setup prompt does this part.'],
   config_moving: ['The Claude app is moving its data right now. Open it, wait a minute, then check again.', 'Claude app data move in progress (config_moving).'],
   appdata_unknown: ['The Curator could not find your AppData folders, so it changes nothing.', 'No %APPDATA% / %LOCALAPPDATA% (appdata_unknown).'],
   app_running: ['Quit the Claude app fully (system tray → Quit), then connect again.', '‹f›: the Claude app is running (app_running).'],
