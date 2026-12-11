@@ -249,6 +249,57 @@ try {
   step('the rail figure is the server\'s {ready}/{counted}', fig === ov.ready + '/' + ov.counted, JSON.stringify([fig, ov.ready, ov.counted]));
   const railName = await page.evaluate(() => document.getElementById('rail-setup').getAttribute('aria-label'));
   step('the rail entry\'s name says the exact figure', railName.startsWith('Setup — ' + (ov.ready >= ov.counted ? 'all' : ov.ready + ' of ' + ov.counted)), railName);
+  // ── U1 (v4.15.1): the docked panel never starves the page ────────────
+  // At 1000 and 1180 px, Simple and Pro: either the main column keeps its
+  // minimum beside the reserved strip, or the panel overlays (no strip); the
+  // page's one H1 stays on ONE line and is never broken mid-word; and no head
+  // button overlaps the breadcrumb (bounding boxes, the real Home page).
+  const MAIN_MIN = 640;
+  const layoutProbe = () => page.evaluate(() => {
+    const main = document.getElementById('main') || document.querySelector('.main');
+    const cs = getComputedStyle(main);
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const dock = document.getElementById('setup-dock');
+    const h1 = document.querySelector('#view-root h1');
+    const r = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
+    const kick = document.querySelector('#view-root .hm-kicker, #view-root .kit-op-kicker');
+    const btns = [...document.querySelectorAll('#view-root .kit-op-acts button, #view-root .kit-op-acts a')];
+    const hit = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+    const kr = kick ? r(kick) : null;
+    const lh = h1 ? parseFloat(getComputedStyle(h1).lineHeight) || parseFloat(getComputedStyle(h1).fontSize) * 1.2 : 0;
+    // A word broken mid-word shows as more than one line box for a single word.
+    let lines = 0;
+    if (h1) { const rg = document.createRange(); rg.selectNodeContents(h1); lines = new Set([...rg.getClientRects()].map((q) => Math.round(q.top))).size; }
+    return {
+      vw: innerWidth, docked: document.body.classList.contains('setup-docked'), dockOpen: !!dock && !dock.hidden, dockW: dock ? dock.getBoundingClientRect().width : 0,
+      padR, usable: main.clientWidth - padR, h1: h1 ? { text: h1.textContent.trim(), h: h1.getBoundingClientRect().height, lh, lines } : null,
+      btns: btns.map((b) => ({ name: (b.textContent || b.getAttribute('aria-label') || '').trim().slice(0, 20), hitsKicker: !!kr && hit(r(b), kr) })),
+      btnCount: btns.length, kicker: !!kr,
+    };
+  });
+  for (const vw of [1000, 1180]) {
+    for (const wantPro of [false, true]) {
+      await page.setViewport(vw, 800, 1);
+      if ((await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) !== wantPro) { await pressAt('#rail-pro-switch'); await delay(400); }
+      if (!(await dockOpen())) { await pressAt('#rail-setup'); await delay(500); }
+      await delay(400);
+      const lp = await layoutProbe();
+      const tag = vw + '×800 ' + (wantPro ? 'Pro' : 'Simple') + ': ';
+      step(tag + 'the panel is open at its ' + (wantPro ? '560' : '420') + ' px', lp.dockOpen && Math.abs(lp.dockW - (wantPro ? 560 : 420)) < 1.5, JSON.stringify(lp));
+      step(tag + 'the page keeps >= ' + MAIN_MIN + ' px beside the strip, or the panel overlays (no strip)', lp.usable >= MAIN_MIN || lp.padR === 0, JSON.stringify(lp));
+      step(tag + 'Home\'s H1 is ONE line, never broken mid-word', !!lp.h1 && lp.h1.lines === 1 && lp.h1.h <= lp.h1.lh * 1.5 && lp.h1.text === 'Home', JSON.stringify(lp.h1));
+      step(tag + 'no head button overlaps the breadcrumb', lp.kicker && lp.btnCount >= 1 && lp.btns.every((b) => !b.hitsKicker), JSON.stringify(lp.btns));
+      if (vw === 1000) await shot('u1-1000-' + (wantPro ? 'pro' : 'simple'));
+      await pressAt('#su-dismiss'); await delay(300);
+    }
+  }
+  // Wide again: the strip IS reserved where the page keeps its minimum (Simple 1440), and Pro leaves Simple.
+  await page.setViewport(1440, 900, 1);
+  if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) { await pressAt('#rail-pro-switch'); await delay(400); }
+  await pressAt('#rail-setup'); await delay(500);
+  const wideP = await layoutProbe();
+  step('1440×900 Simple: the strip is reserved (420 px) and the page keeps >= ' + MAIN_MIN + ' px', wideP.padR === 420 && wideP.usable >= MAIN_MIN, JSON.stringify(wideP));
+  await pressAt('#su-dismiss'); await delay(300);
   if (ov.ready < ov.counted) {
     const chip = await until('Home\'s chip', () => (document.getElementById('hm-setup-chip') || {}).textContent || null, null, 10000).catch(() => null);
     step('Home\'s chip says the same "Setup · N of M ready"', (chip || '').includes('Setup · ' + ov.ready + ' of ' + ov.counted + ' ready'), chip);

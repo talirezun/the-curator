@@ -6,7 +6,7 @@
 .kit-drawer-head { display: grid; gap: var(--space-3); padding-right: var(--kit-drawer-head-room, var(--space-12)); /* v4.11.2 (E1): clear of the ✕ on the kicker's row */ }
 .kit-drawer-kicker { display: inline-flex; align-items: center; gap: var(--space-4); margin: 0; font: var(--weight-regular) var(--text-sm)/1.2 var(--font-sans); color: var(--text-3); }
 .kit-drawer-title-row { display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
-.kit-drawer-title { margin: 0; font: var(--weight-semibold) var(--text-xl)/1.2 var(--font-sans); letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; }
+.kit-drawer-title { margin: 0; font: var(--weight-semibold) var(--text-xl)/1.2 var(--font-sans); letter-spacing: -0.01em; color: var(--text); overflow-wrap: break-word; }
 .kit-drawer-title:focus { outline: none; }
 /* v4.11.2 (gate F4): the title takes focus only so a screen reader starts
    there (tabindex -1, never a control); it never draws a ring that makes it

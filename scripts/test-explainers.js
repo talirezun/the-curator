@@ -241,6 +241,8 @@ const REQUIRED = [
   'backup.page', 'backup.originals', 'backup.time-machine', 'computers.name', 'home.presence', 'projects.set-up-later',
   // v4.12.0 integration (screen note C6): another computer's ⓘ on Home.
   'home.other-computer',
+  // v4.15.1 (U2): the Agents' brain card's own ⓘ on Home (it was named "About Home").
+  'home.agents-brain',
   'projects.cant-check',
   // Amendment 7 (Map layers, package K): the Layers panel's ⓘ — leads are model.js LAYER_TIPS verbatim.
   'map.layers', 'map.layer-titles', 'map.layer-links', 'map.layer-read', 'map.layer-earlier', 'map.layer-domains', 'map.layer-shapes',

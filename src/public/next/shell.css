@@ -1052,14 +1052,40 @@ html[data-pro="on"] .rail-pro-tile[data-pro-switch][aria-checked="true"]:focus-v
    The panel is fixed to the right edge; the shell RESERVES its width while it
    is open (body.setup-docked) so the page beside it reflows instead of being
    covered — the same handshake the old first-run guide used. ONE width,
-   declared here beside the padding that consumes it. Below 900 px the panel
-   overlays the right edge instead (still no scrim). */
+   declared here beside the padding that consumes it.
+
+   v4.15.1 (U1): it reserves the strip ONLY while the page keeps at least
+   --setup-main-min (640 px) of main column; narrower, the panel OVERLAYS the
+   right edge instead (still no scrim, non-modal, dismissible). Measured on
+   v4.15.0: at 1000 px the reserved strip left Home ~236 px and its heading
+   broke letter by letter. A media query cannot read a variable, so the
+   thresholds are written out; test-next-sidebar-drawer.js recomputes them from
+   the tokens (rail + sidebar + dock + min) and goes red if any drifts:
+     with the sidebar column (272 px at >= 1100):  Simple 72+272+420+640 = 1404
+                                                   Pro    72+272+560+640 = 1544
+     without it (Settings, data-no-sidebar):       Simple 72+420+640     = 1132
+                                                   Pro    72+560+640     = 1272
+   (800–1099 the sidebar is 240 px, so those widths always overlay; under 900
+   the dock is also capped to the viewport.) */
 :root {
   --setup-dock-w: 420px;
   --setup-dock-w-pro: 560px;
+  --setup-main-min: 640px;
 }
 body.setup-docked .main { padding-right: var(--setup-dock-w); }
 html[data-pro="on"] body.setup-docked .main { padding-right: var(--setup-dock-w-pro); }
+@media (max-width: 1403px) {
+  body.setup-docked .main { padding-right: 0; }
+}
+@media (max-width: 1543px) {
+  html[data-pro="on"] body.setup-docked .main { padding-right: 0; }
+}
+@media (min-width: 1132px) and (max-width: 1403px) {
+  :root[data-no-sidebar]:not([data-pro="on"]) body.setup-docked .main { padding-right: var(--setup-dock-w); }
+}
+@media (min-width: 1272px) and (max-width: 1543px) {
+  :root[data-no-sidebar][data-pro="on"] body.setup-docked .main { padding-right: var(--setup-dock-w-pro); }
+}
 @media (max-width: 899px) {
   :root { --setup-dock-w: min(420px, 100vw); --setup-dock-w-pro: min(420px, 100vw); }
   body.setup-docked .main { padding-right: 0; }
@@ -1348,6 +1374,9 @@ html[data-pro="on"] body.setup-docked .main { padding-right: var(--setup-dock-w-
 .view-eyebrow {
   margin-bottom: 8px;
 }
+
+/* v4.15.1 (U1): no heading breaks mid-word at any width; only a word longer than its line may. */
+h1, h2, h3, h4 { overflow-wrap: break-word; word-break: normal; }
 
 .view-title {
   font: var(--type-h1);

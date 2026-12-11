@@ -110,6 +110,14 @@ section('§3 never-hide and Pro parity over the real render');
   ok(/Who is working where/.test(words(s)) && /Who is working where/.test(words(p)) && words(s).indexOf('Who is working where') < words(s).indexOf('Needs you'), 'h1: Who is working where comes first, in both modes');
   ok(/Activity · last 24 hours/.test(words(p)) && !/Activity · last 24 hours/.test(words(s)), 'h2: the 24-hour strip is Pro density only');
   ok(/24 h ago 12 h ago now/.test(words(p)) && !/used here \(its own log\)/.test(words(p)), 'G11: the strip says its time (24 h ago · 12 h ago · now); the captions say the sources once, no second hint in the head');
+  // U2 (v4.15.1): the Agents' brain card's ⓘ names itself, never "About Home" (that is the page heading's).
+  for (const [mode, h] of [['Simple', s], ['Pro', p]]) {
+    const card = (/<article class="hm-card" data-brain="agents"[\s\S]*?<\/header>/.exec(h) || [''])[0];
+    const label = (/id="hm-agents-info"[^>]*aria-label="([^"]*)"|aria-label="([^"]*)"[^>]*id="hm-agents-info"/.exec(card) || [])
+    ;
+    const name = label[1] || label[2] || '';
+    ok(name === 'About Agents\u2019 brain' && /id="hm-info"[^>]*aria-label="About Home"|aria-label="About Home"[^>]*id="hm-info"/.test(h), mode + ': the Agents\u2019 brain card\u2019s ⓘ is "About Agents\u2019 brain"; the page heading\u2019s stays "About Home"', name + ' | ' + card.slice(0, 300));
+  }
   ok(!/\bin[\s-]+sync\b/i.test(words(s) + words(p)), 'Home never says "In sync"');
   ok(/Updated 6 days ago/.test(words(s)), 'Star Club reads "Updated 6 days ago" on its card (a state)');
   // h1 (v4.12.0): the header leads with the count — "5 things need you · backed up 2 hr ago".

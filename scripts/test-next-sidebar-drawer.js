@@ -141,12 +141,29 @@ section('§1  The geometry at each band, evaluated from shell.css');
   eq(w1440.main, 1096, '1440: main column 1096px (unchanged)');
   eq(w1100.main, 756, '1100: main column 756px (unchanged — the full band starts here)');
   ok(w1440.sidebarInGrid && w1100.sidebarInGrid, '>= 1100: the sidebar is a grid column');
-  ok(/var\(--setup-dock-w\)/.test(w1440.setupPad || '') && /var\(--setup-dock-w\)/.test(w1100.setupPad || ''), '>= 1100: the Setup dock reserves its width on the RIGHT', JSON.stringify([w1440.setupPad, w1100.setupPad]));
+  // v4.15.1 (U1): the strip is reserved only while the main column keeps >= 640 px.
+  ok(/var\(--setup-dock-w\)/.test(w1440.setupPad || '') && w1440.main - 420 >= 640, '1440: the Setup dock reserves its width on the RIGHT (main keeps >= 640 px)', JSON.stringify([w1440.setupPad, w1440.main]));
+  ok(w1100.setupPad === '0' && w1100.main - 420 < 640, '1100: reserving 420 px would leave < 640 px, so the dock overlays (no strip)', JSON.stringify([w1100.setupPad, w1100.main]));
   // 800-1099: sidebar 240.
   eq(w1099.sidebarW, 240, '1099: the sidebar narrows to 240px');
   eq(w800.main, 488, '800: main column 488px (was 456)');
   ok(w800.sidebarInGrid, '800: still a grid column — the drawer band starts BELOW 800');
-  ok(/var\(--setup-dock-w\)/.test(w1099.setupPad || '') && !/setup-dock/.test(w800.setupPad || ''), '900-1099 reserves the dock\'s strip; at 800 it overlays instead (no strip that would starve the column)', JSON.stringify([w1099.setupPad, w800.setupPad]));
+  ok(w1099.setupPad === '0' && w800.setupPad === '0', '800-1099 the dock overlays (a strip would starve the column: U1, measured at 1000 px)', JSON.stringify([w1099.setupPad, w800.setupPad]));
+  // U1: every Simple/Pro threshold is recomputed from the tokens, never trusted.
+  {
+    const dockS = px('var(--setup-dock-w)', 1440), dockP = px('var(--setup-dock-w-pro)', 1440), min = px('var(--setup-main-min)', 1440);
+    const rail = px('var(--app-rail-w)', 1440), side = px('var(--app-sidebar-w)', 1440);
+    const proSel = 'html[data-pro="on"] body.setup-docked .main';
+    // The smallest width at which the strip is still reserved = first width the max-width override no longer applies.
+    const reservedFrom = (sel) => { for (let w = 900; w < 2400; w++) if (valueAt(sel, 'padding-right', w) !== '0') return w; return null; };
+    eq(reservedFrom('body.setup-docked .main'), rail + side + dockS + min, 'Simple (sidebar): reserved from rail+sidebar+dock+640 = 1404');
+    eq(reservedFrom(proSel), rail + side + dockP + min, 'Pro (sidebar): reserved from rail+sidebar+560+640 = 1544');
+    const nsS = /:root\[data-no-sidebar\]:not\(\[data-pro="on"\]\) body\.setup-docked \.main \{ padding-right: var\(--setup-dock-w\); \}/.test(shellCss);
+    const nsP = /:root\[data-no-sidebar\]\[data-pro="on"\] body\.setup-docked \.main \{ padding-right: var\(--setup-dock-w-pro\); \}/.test(shellCss);
+    ok(!!nsS && !!nsP, 'the no-sidebar pages have their own (lower) thresholds');
+    ok(/min-width: 1132px\) and \(max-width: 1403px/.test(shellCss) && 1132 === rail + dockS + min, 'no sidebar, Simple: reserved from 72+420+640 = 1132');
+    ok(/min-width: 1272px\) and \(max-width: 1543px/.test(shellCss) && 1272 === rail + dockP + min, 'no sidebar, Pro: reserved from 72+560+640 = 1272');
+  }
   // < 800: drawer.
   ok(!w568.sidebarInGrid, '568: the sidebar leaves the grid (position: fixed — a drawer)');
   // 600-799: the rail column and the main column (the drawer band).
@@ -375,6 +392,18 @@ section('§4  The Setup dock — one width, reserved beside #main, overlay when 
   ok(/--setup-dock-w:\s*420px/.test(shellCss), 'shell.css declares the dock width ONCE (420 px, contract §1)');
   ok(/\.su-dock\s*\{[^}]*width:\s*var\(--setup-dock-w\)/.test(obCss), 'setup.css draws the dock FROM that width (never a second literal)');
   ok(!/\.su-dock\s*\{[^}]*(?:\b|-)(?:420|560)px/.test(obCss), 'control: no width literal in the dock rule');
+  // U1: no heading may break mid-word. `overflow-wrap: anywhere` shrinks a flex item's min-content to ONE letter
+  // ("H/o/m/e" at 1000 px, v4.15.0); `break-word` breaks only a word longer than its line.
+  {
+    const strip = (c) => c.replace(/\/\*[\s\S]*?\*\//g, '');
+    const opCss = strip(read('shared/object-page.css')), drCss = strip(read('shared/drawer.css'));
+    const body = (css, sel) => { const m = new RegExp('(?:^|\\})\\s*' + sel.replace(/[.]/g, '\\.') + '\\s*\\{([^}]*)\\}').exec(css); return m ? m[1] : null; };
+    const op = body(opCss, '.kit-op-title'), dr = body(drCss, '.kit-drawer-title');
+    ok(op && /overflow-wrap:\s*break-word/.test(op) && !/anywhere|break-all/.test(op), 'the page title (the one h1) breaks only a word longer than its line');
+    ok(dr && /overflow-wrap:\s*break-word/.test(dr) && !/anywhere|break-all/.test(dr), 'the drawer title breaks only a word longer than its line');
+    ok(/h1, h2, h3, h4 \{ overflow-wrap: break-word; word-break: normal; \}/.test(shellCss), 'shell.css states it for h1-h4 once');
+    ok(/\.kit-op-head \{[^}]*flex-wrap:\s*wrap/.test(opCss), 'the page head wraps its actions below the title instead of squeezing it');
+  }
   ok(!/guide-docked|--guide-dock-h/.test(shellCss.replace(/\/\*[\s\S]*?\*\//g, '')), 'no rule of the retired guide dock is left behind');
 }
 
