@@ -25,7 +25,7 @@
  */
 import { createHash } from 'node:crypto';
 import {
-  existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, lstatSync, rmSync,
+  existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, lstatSync, rmSync, renameSync,
 } from 'node:fs';
 import path from 'node:path';
 import net from 'node:net';
@@ -340,6 +340,33 @@ try {
     const replay = await call('POST', '/apply', { token: good.body.token });
     ok('a verified token replayed after the cell became unverified writes nothing', replay.status === 409 && readFileSync(CURSOR, 'utf8') === before);
     locations = undefined; seam();
+
+    // The SKILLS cell is held to the same rule (fixup1: a skills plan used to be
+    // untested at the route, so a writable-when-unverified skills cell stayed green).
+    const SK = path.join(HOME, '.agents');
+    const RUNS = path.join(UD, '.setup-install', 'runs.jsonl');
+    const unverifiedSkills = () => makeLocations({ overrides: { cursor: { ...STUB_TABLE.cursor, skills: { ...STUB_TABLE.cursor.skills, darwin: [{ base: 'home', segs: ['.agents', 'skills'], verified: false, write: false }] } } } });
+    // Earlier sections may have installed the skills: set that folder aside so the
+    // control plan is an "add", and put it back at the end.
+    const SKD = path.join(SK, 'skills'); const ASIDE = path.join(TMP, 'skills-aside');
+    if (existsSync(SKD)) renameSync(SKD, ASIDE);
+    const homeBefore = HOME_BEFORE();
+    const runsBefore = existsSync(RUNS) ? readFileSync(RUNS, 'utf8') : null;
+    const runsSame = () => (existsSync(RUNS) ? readFileSync(RUNS, 'utf8') : null) === runsBefore;
+    locations = unverifiedSkills(); seam();
+    const sp = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['skills'] });
+    const sits = (sp.body.items || []).filter((i) => i.part === 'skills');
+    ok('a skills plan on an unverified location refuses location_unverified, per skill (200)', sp.status === 200 && sits.length >= 1 && sits.every((i) => i.action === 'refuse' && i.reason === 'location_unverified'), JSON.stringify(sp.body).slice(0, 300));
+    ok('...no token, writes is false', sp.body.token === null && sp.body.writes === false);
+    ok('...nothing was written (no skills folder, no run row)', !existsSync(SKD) && runsSame() && HOME_BEFORE() === homeBefore);
+    locations = undefined; seam();
+    const goodSk = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['skills'] });
+    ok('(control) the verified skills plan can write', !!goodSk.body.token && goodSk.body.items.some((i) => i.part === 'skills' && i.action === 'add'), JSON.stringify(goodSk.body).slice(0, 300));
+    locations = unverifiedSkills(); seam();
+    const skReplay = await call('POST', '/apply', { token: goodSk.body.token });
+    ok('a verified skills token replayed after the cell became unverified writes nothing', skReplay.status === 409 && !existsSync(SKD) && runsSame() && HOME_BEFORE() === homeBefore, `${skReplay.status} ${JSON.stringify(skReplay.body).slice(0, 200)}`);
+    locations = undefined; seam();
+    if (existsSync(ASIDE)) { rmSync(SKD, { recursive: true, force: true }); renameSync(ASIDE, SKD); }
   }
 
   // ─────────────────────────────────────────────────────────────────────
