@@ -165,30 +165,13 @@ Developers running the browser install can also put `GEMINI_API_KEY=...` in a `.
 
 ## What happens the first time I open it?
 
-A small **Setup** panel appears in the corner and asks which of two things you came for. The two doors lead to two different checklists, because the order that is right for one is wrong for the other.
+A **Setup** panel opens on the right the first time, on a new install, and never blocks the app. Its head reads **"Setup · N of M ready"**. The sections are **Get started** (an API key and a first domain; "I only use agents" skips the key), **Your brain** (a first source, then Ask), **Connect your AI agent**, **Team's brain** and **Messaging** (optional), **Agents' brain** (a project, its brief, its agent instructions and a first handoff), and **Orchestrate** ("Coming next"). M counts only the sections that apply to you, so a first run reads "0 of 3 ready". Close it with **Dismiss Setup**; it does not open by itself again, and an existing install is never reopened by itself. Reopen it from the **Setup** entry at the bottom of the rail (on every page; its ring shows N/M, with a ◆ when a section needs you), from Home's **Setup · N of M ready** chip, or from **Show Setup** in Settings.
 
-**Build a brain** — read sources, get a wiki:
+## How do I connect my AI agent?
 
-| Step | What it means |
-|---|---|
-| Add an API key | Opens **Settings → AI model & keys** (Providers & keys before 4.6.0), where the key fields are (since version 4.1.2; before, it opened Settings → General). Needed for add and Ask; project context and the MCP server work without one. |
-| Point at a wiki, or start one | Opens **Domains**. Choose the folder your brain already lives in, or create a domain — one subject area with its own wiki. |
-| Add your first source | Opens **Domains**, on the domain's **Add** tab. Drop in a PDF, Markdown or text file. |
+Setup's **Connect your AI agent** section has three steps. (1) Pick the agent harness (Claude Code, Claude app, Codex, Antigravity, OpenCode, Cursor, or another) and what for: **Knowledge**, **Build a project** (its folder on this computer) or **Join a team** (paste the invite). (2) Read the preview and press **Connect Codex** (the harness's name). A copy of each file is kept first, and **Undo** puts the files back for 30 days. (3) A live checklist turns green as the agent starts The Curator's MCP server, finds its skills and reads the instructions. Each harness gets the `my-curator` MCP entry through its own add command (`claude mcp add`, `codex mcp add`, `agy mcp add`, `opencode mcp add --global`) when that command is installed, otherwise through its settings file. Skills go to `~/.claude/skills`, `~/.agents/skills` or `~/.gemini/config/skills`. Instructions go to the project's `CLAUDE.md` or `AGENTS.md`. Setup never installs hooks, commits, edits text you wrote inside The Curator's section, or writes a location it has not checked for the computer's operating system; for those parts, **Copy the setup prompt** does the work (or `my-curator setup --harness <id>`, which previews unless `--yes` is given). The Claude app's skills are two ZIP files you upload yourself. Restart the harness when Setup says to, because it reads its MCP list only when it starts. On Windows the Claude app, Claude Code and Codex connect by press; the other harnesses' Windows files are done by the setup prompt until their locations are checked.
 
-**Give your agents memory** — your agents read and write project context, and no API key is needed:
-
-| Step | What it means |
-|---|---|
-| Point at a wiki, or start one | Opens **Domains**. |
-| Start a project | Opens **Domains**. A project is what an agent can continue. |
-| Connect your agent | Its **Connect an agent** button opens the connect flow on **Projects** (Settings → MCP server, now Agents, before 4.3.0): The Curator sets your agent up where it can, otherwise shows exactly what to paste. |
-| Add an API key | Marked optional here, because add and Ask are the halves that need it. |
-
-Every step **points** at the real screen that owns the job; the panel itself never saves anything. It tracks real state rather than clicks: it reads "2 of 3 done", ticks items off as you actually complete them, and stops appearing once they are all done. An optional step does not count: on the agent list, once the other three are done the guide stops appearing even with no key (version 4.1.2). It never blocks you — it is a panel, not a modal. Dismiss it with the cross in its corner, and bring it back at any time with **Settings → General → Show setup guide**.
-
-An OpenRouter key alone does not tick off step 1; the checklist looks for a Gemini or an Anthropic key specifically. If OpenRouter is your only provider the app works fine and you should just dismiss the panel.
-
-The Mac app behaves identically here. It also starts genuinely empty if you already have a wiki elsewhere, because it never goes looking for one. Point it at your folder under **Settings → Knowledge folder** and everything appears.
+An older agent-instructions section in the project's `CLAUDE.md` or `AGENTS.md` shows **Update ready**: one optional **Update** button. It is never a need and is never counted in "N of M".
 
 ## How do I connect a provider?
 
@@ -824,33 +807,15 @@ Shared Brain sends are managed on that Shared Brain's page in **Team's brain**, 
 
 ## How do I connect The Curator to Claude Desktop?
 
-The MCP server lets an AI client read and write your wiki directly. Since version 3.85.0, on a Mac (the Mac app, or a local install on macOS), and since 3.86.0 for Claude Desktop on Windows, The Curator does the setup for you: it shows what it would write, keeps a copy of your original file, and changes only its own `my-curator` entry. It takes under two minutes. **Since version 4.3.0 the quickest way in is a project: Projects → open a project → Connect an agent harness** — one flow in a drawer (the side panel): pick the agent, connect it on this computer (**Connect**, or **Update it for me**, where The Curator can write the entry; otherwise the setup text to paste, with **Copy the setup text**; and the skills), point it at this project (instructions, first save), then **Done**. The agent joins the project only when you go ahead. The same install also lives in **Settings → Agents** (MCP server before 4.6.0; with Pro on) as **Install for me**; that tab opens with the notice "Connect agents from a project." and a **Connect an agent** button, as do the first-run guide's step and the card Domains shows after you create a project. The old setup wizard, and its Re-connect, View config and Copy snippet buttons, no longer exist.
-
-| Step | What to do |
-|---|---|
-| 1 | At the top, the overview reads **Connected**, **Needs attention**, **Tools working** ("24 of 24" from the last test) and **Last used** (when an agent harness last used a tool; tests do not count). Section ① *Agent harnesses* has **Check again**. |
-| 2 | If anything needs doing, a **Next step · N to do** card lists it, one line each ("Cursor isn't connected yet.", "Antigravity's my-curator skill is out of date. …"), then **Install for me** (the apps are ticked for you) and **Copy the setup text**. **Install for me** shows **Check the change · nothing written yet**: each app and file, "Adds:" with the exact setup text, your other connections (which stay as they are) and the backup's name. When nothing needs doing the page says "Everything is connected." |
-| 3 | Click **Apply**. One result line per file stays on screen, for example "Cursor is set up. Quit Cursor completely and open it again to use My Curator." |
-| 4 | Fully quit and reopen the agent harness (Command-Q on a Mac; closing the window is not enough), because an app reads its MCP list only when it starts. |
-| 5 | Click **Check again**. Each app has one row with its state (connected, needs attention, not connected, can't read its settings). Open it for one sentence ("Connected. Claude Desktop last used My Curator 2 days ago.") and at most one button: **Test connection** starts My Curator the way the app does and answers "Works — … all 24 tools", or why not. The row's **Details** fold lists each settings file that exists, **Remove** and **Restore original**. |
-
-The page has four sections: ① *Agent harnesses*, ② *Skills*, ③ *Connection test* (**Test connection**, **Test all 24 tools**, one result line, and **Default domain for writes** — leave it on "Ask every time" to make the agent harness name the domain) and ④ *Tool activity*.
-
-**Skills (since version 3.90.0).** Section ② lists the two skills, `my-curator` and `curator-continuity`, with **Download** for each and every agent harness's copy. Skills don't update on their own: after an update, download them again. For Claude, upload the .zip in Claude under **Customize → Skills**; The Curator cannot see your Claude account, so it cannot tell whether that copy is current. For Antigravity the row says "up to date", "out of date" or "not installed" and offers **Show the folder**.
-
-Which agent harnesses can be installed this way depends on the computer: on a Mac, the Claude app, Cursor and Antigravity; on Windows, the Claude app only, and it must be fully quit first (right-click its icon by the clock, Quit). Every other app says "can't be set up automatically yet" with **Copy the setup text**.
-
-**In the Windows app** the entry Install for me writes starts The Curator's own `The Curator.exe` as the MCP server, with the setting `ELECTRON_RUN_AS_NODE=1` so it runs as a background helper instead of opening a second window; the copied setup text for other tools includes that setting too. Install for me refuses, with the reason, when the app runs from Downloads or a temporary folder: install it with the installer and open it from the Start menu. The entry is started and checked by an automated test on Windows, but Claude Desktop itself starting it has not yet been watched on a real PC.
-
-**Tool activity (Pro).** "Which of My Curator's 24 tools your agent harnesses used in the last 7 days. Tests are not counted." It shows the last time an agent harness started My Curator, the five busiest tools as depth bars, "N tools not used this week", and a folded "All 24 tools" list with one plain line per tool. Handoffs per project are not on this page: they are project notes, shown on the Projects page.
+Use **Connect your AI agent** in Setup (see the question above) and choose **Claude app**. It writes the `my-curator` entry into the Claude app's settings file after a preview, keeps a copy of that file, and changes nothing else. Fully quit the Claude app and open it again when Setup asks. The skills are not a folder: **Get the skills** downloads two ZIP files, and you upload each one in the Claude app (Plugins › Add › Upload plugin, or Customize › Skills › Upload a skill).
 
 ## What is in Settings?
 
-**Settings** is the gear icon at the bottom of the rail. Since version 4.6.0 it is one page with five tabs and no sidebar. At the top, one sentence says how the install stands, for example "Up to date — v4.6.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 2 agents connected on this computer. 3 things in the trash." (a clause the page cannot know is left out), and a **Show setup guide** button. The tab you last used is remembered on this computer; a button elsewhere that sends you to Settings opens the tab it is about.
+**Settings** is the gear icon at the bottom of the rail. Since version 4.6.0 it is one page with five tabs and no sidebar. At the top, one sentence says how the install stands, for example "Up to date — v4.6.0. Your knowledge builds on Flash Lite 3.5 (Gemini). 2 agents connected on this computer. 3 things in the trash." (a clause the page cannot know is left out), and a **Show Setup** button. The tab you last used is remembered on this computer; a button elsewhere that sends you to Settings opens the tab it is about.
 
 | Tab (old name) | Simple | Pro adds |
 |---|---|---|
-| **General** | **Software update** (a state line such as "You're up to date · running v4.6.0 · checked 2 min ago", **Check for updates**, every update box), Going back to an earlier version, one **Appearance** card (Dark / Light, Text size, Menu bar icon — Tray icon on Windows —, and **Pro**), **System check** (the summary and every check that failed or needs you; **Verify AI connection**), **Show setup guide** | Every check in a table with its detail; a "This install" line (Mac app, Windows app or Source install, and how it updates) |
+| **General** | **Software update** (a state line such as "You're up to date · running v4.6.0 · checked 2 min ago", **Check for updates**, every update box), Going back to an earlier version, one **Appearance** card (Dark / Light, Text size, Menu bar icon — Tray icon on Windows —, and **Pro**), **System check** (the summary and every check that failed or needs you; **Verify AI connection**), **Show Setup** | Every check in a table with its detail; a "This install" line (Mac app, Windows app or Source install, and how it updates) |
 | **AI model & keys** (Providers & keys) | Every warning first (fallback model, model no longer offered, key errors); one row per provider; **Your AI model** with a typical-article price; one **Ask** row with "about $x–$y an answer"; the spending limits in a sentence | The full key rows, per-million rates, **Change…**, **Used by**, **All models** (catalogue, Model lists, Worth testing, **Test on my knowledge**), **Spending limits** fields (Health & scan limits before 4.6.0) |
 | **Knowledge folder** (Brain) | The folder, **Choose folder**, **Copy**, every refusal, "4 domains · 5,202 pages", and the **GitHub read-only token** (see the next question) | Each domain's pages in a table; the token's last four characters and kind |
 | **Agents** (MCP server) | The notice "Connect agents from a project." with **Connect an agent**; one row per agent app (Ready, Needs you, Not connected) with **Fix** or **Connect**, both opening the connect flow in Projects; **Test connection**; **Default domain for writes** | An overview, **Agent harnesses** (Check again, Next step, **Install for me**, **Remove**, **Restore**), **Skills**, **Test all 24 tools**, Details, **Tool activity** |
