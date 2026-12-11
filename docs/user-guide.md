@@ -769,7 +769,7 @@ This chapter is the **Setup** chapter. The heading keeps its old name because th
 
 - **It opens by itself on a new install, once.** It does so on the first launch, while you have no domain yet and no agent harness connected. Close it with **Dismiss Setup** or the × at its top right, and it does not open by itself again. An existing install that already has a domain or a connected agent harness is never reopened automatically; it finds Setup on the rail and on Home.
 - **You can reopen it at any time** from four places: the **Setup** entry at the bottom of the rail (on every page), the **Setup · N of M ready** chip in Home's header (it stays until everything counted is ready), the **Show Setup** button at the top right of Settings, and Settings › General.
-- **What "N of M ready" counts.** M counts only the sections that apply to you and are built. A first run reads **"Setup · 0 of 3 ready"**: Get started, Your brain and Connect your AI agent. Agents' brain joins the count once you have a project or choose to build one. Team's brain and Messaging count only once you start them. Orchestrate never counts until it ships. The same number appears in the panel, on the rail's ring and on Home's chip.
+- **What "N of M ready" counts.** M counts only the sections that apply to you and are built. A first run reads **"Setup · 0 of 3 ready"**: Get started, Your brain and Connect your AI agent. Agents' brain joins the count once you have a project. Team's brain and Messaging count only once you start them. Orchestrate never counts until it ships. The same number appears in the panel, on the rail's ring and on Home's chip.
 - **Simple and Pro.** Simple says what changes in plain sentences. Pro shows the same items as a table, with file paths, the method and the command or prompt. A warning, a refusal, a backup line or an outcome is shown in both.
 
 ### The seven sections
@@ -779,10 +779,10 @@ Each section shows one line of why when it is not ready, and one **"Now you can�
 | # | Section | Shown when | Ready when |
 |---|---|---|---|
 | 1 | **Get started** | always | you have a domain, and an API key is set (or you chose **I only use agents**) |
-| 2 | **Your brain** | you have a domain | a page exists and you have had one conversation with Ask |
+| 2 | **Your brain** | always | a page exists and you have had one conversation with Ask |
 | 3 | **Connect your AI agent** | always | at least one agent harness has connected to The Curator and its skills are found |
 | 4 | **Team's brain** *(optional)* | a Shared Brain exists, an invite was pasted, or you chose **Join a team**; otherwise under **More, when you need it** | you belong to at least one Shared Brain |
-| 5 | **Agents' brain** | you have a project, or chose **Build a project** | the project has a brief, its agent instructions are current for a connected agent harness, and a first handoff is saved |
+| 5 | **Agents' brain** | you have a project | the project has a brief, its agent instructions are current for a connected agent harness, and a first handoff is saved |
 | 6 | **Messaging** *(optional)* | a Shared Brain or Team project exists | you chose AgentLink, or **Copy messages yourself** |
 | 7 | **Orchestrate** *(optional)* | never in this release | **Coming next**: orchestration is not built yet |
 
