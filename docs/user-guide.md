@@ -424,7 +424,7 @@ A normal Windows program in its own window. It carries its own runtime **and its
 | Your notes, keys and settings | `%LOCALAPPDATA%\TheCurator\App` (never touched by an update or an uninstall) |
 | Updates | **Settings → General → Software update → Check for updates**, or **Help → Check for Updates…**: it downloads, checks, installs and reopens ([details](windows-app.md#updating)) |
 | Tray icon | Optional, in **Settings → General → Tray icon** ([details](windows-app.md#the-tray-icon)) |
-| Claude Desktop | One click: **Projects → Connect an agent harness → Connect**, or with Pro on **Settings › Agents → Install for me** ([details](windows-app.md#connecting-claude-desktop-one-click)) |
+| Claude Desktop | One click: **Setup → Connect your AI agent → Connect the Claude app** (see [§5](#5-first-run--the-setup-panel)) ([details](windows-app.md#connecting-claude-desktop-one-click)) |
 | Uninstall | **Settings → Apps → Installed apps → The Curator → Uninstall**; your data stays ([details](windows-app.md#uninstalling)) |
 
 Already using the one-line installer? Both can be installed at once; [windows-app.md § Switching from the browser install](windows-app.md#switching-from-the-browser-install) shows how to open your existing notes in the app.
@@ -500,7 +500,7 @@ There is no Stop button inside the app itself, on any platform. On Windows, **St
 
 Type `%USERPROFILE%\the-curator\domains` into the address bar of File Explorer to jump straight to your knowledge folder.
 
-**Connecting Claude Desktop.** Once the app is running: **Projects → Connect an agent harness → Connect** (or, with Pro on, **Settings › Agents → Agent harnesses → Install for me**) writes The Curator's entry into Claude Desktop's settings file (new on Windows in v3.86.0, labelled "New on Windows — tell us if it works"). Quit Claude Desktop fully first (system tray → Quit); the app will not write the file while it runs. Details, and what every refusal means, are in [§13](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp). For other tools on Windows, copy the entry from the same screen and paste it in yourself.
+**Connecting Claude Desktop.** Once the app is running: **Setup → Connect your AI agent** (choose the Claude app, then **Connect the Claude app**) writes The Curator's entry into Claude Desktop's settings file (new on Windows in v3.86.0, labelled "New on Windows — tell us if it works"). Quit Claude Desktop fully first (system tray → Quit); the app will not write the file while it runs. Details, and what every refusal means, are in [§13](#13-three-ways-to-talk-to-your-knowledge-ask--obsidian--mcp). For other tools on Windows, copy the entry from the same screen and paste it in yourself.
 
 **Windows security messages you might meet**
 
