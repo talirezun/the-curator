@@ -92,9 +92,9 @@ function locateAll(locations, harness, part, o) {
 const locReason = (r) => (r && r.refusal === 'outside_home' ? 'outside_home'
   : r && r.refusal === 'no_home' ? 'no_home'
     : r && r.refusal === 'location_not_writable' ? 'no_writer'
-      : r && r.refusal === 'no_location' ? 'no_writer' : 'location_unverified');
+      : r && (r.refusal === 'no_location' || r.refusal === 'unknown_harness') ? 'no_writer' : 'location_unverified');
 
-function labelOf(harness) {
+export function labelOf(harness) {
   if (harness === 'claude-desktop') return 'the Claude app';
   return adapterFor(harness)?.label || (harness === 'custom' ? 'your agent harness' : harness);
 }

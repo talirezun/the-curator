@@ -23,7 +23,7 @@ import { getSetupBackupsDir, getSetupLockPath, getSetupRunsPath } from '../paths
 import { ABSENT, P, RUN_ID_RE, UNDO_DAYS, defaultIO, isUnderHome, newRunId, readExact, removeCreatedFile, replaceFile } from './common.js';
 import { acquireLock } from './lock.js';
 import { appendRun, findRun, readRuns, runDirFor } from './runs.js';
-import { planSetup, defaultLocations } from './plan.js';
+import { planSetup, defaultLocations, labelOf } from './plan.js';
 import { execJsonMerge } from './json-merge.js';
 import { execTomlAppend } from './toml-append.js';
 import { execVendor, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor } from './vendor-cli.js';
@@ -69,7 +69,7 @@ async function runItem(item, c, slot) {
   }
 }
 
-function harnessLabel(h) { return h; }
+const harnessLabel = (h) => labelOf(h);
 
 /** The result row for one item (content-free; paths are the person's own files). */
 function resultRow(item, r, c) {
@@ -189,7 +189,7 @@ export function planUndo(runId, ctx = {}) {
   const changed = (run.items || []).filter((it) => it.outcome === 'written' || it.outcome === 'created');
   for (const it of [...changed].reverse()) {
     const u = { id: it.id, part: it.part, method: it.method, harness: it.harness, file: it.file, display: it.display, of: it };
-    const no = (reason) => items.push({ ...u, action: 'refuse', reason, words: reasonWords(reason, { harness: it.harness, file: it.display || it.harness, os: osWord(platform) }) });
+    const no = (reason) => items.push({ ...u, action: 'refuse', reason, words: reasonWords(reason, { harness: labelOf(it.harness), file: it.display || labelOf(it.harness), os: osWord(platform) }) });
     if (typeof it.file !== 'string' || !P(platform, it.file).isAbsolute(it.file)) { no('run_not_found'); continue; }
     if ((it.part === 'mcp' || it.part === 'skills') && !isUnderHome(c.home, it.file, platform)) { no('outside_home'); continue; }
     if (it.backup && !inside(runDir, it.backup)) { no('backup_missing'); continue; }
@@ -205,7 +205,7 @@ export function planUndo(runId, ctx = {}) {
         const bin = c.clis && c.clis.byBin && v ? c.clis.byBin[v.bin] : null;
         const vet = vetBinary(bin, { platform, io: c.io });
         if (!rm || !rm.ok || !vet.ok) { no('undo_manual'); continue; }
-        items.push({ ...u, action: 'vendor-remove', basis: it.entryAfter, _bin: vet.bin, _argv: [...rm.argv], words: { simple: `Remove My Curator from ${it.harness}'s settings`, pro: `${it.display}: ${v.bin} ${rm.argv.join(' ')}` } });
+        items.push({ ...u, action: 'vendor-remove', basis: it.entryAfter, _bin: vet.bin, _argv: [...rm.argv], words: { simple: `Remove My Curator from ${labelOf(it.harness)}'s settings`, pro: `${it.display}: ${v.bin} ${rm.argv.join(' ')}` } });
         continue;
       }
       // An update by the vendor: the previous entry can come back only as the
@@ -295,7 +295,7 @@ export async function executeUndo(runId, ctx = {}, { expectBasis = null } = {}) 
           if (r.outcome === 'written') r.outcome = 'restored';
         }
       } catch { r = { outcome: 'refused', reason: 'write_failed' }; }
-      results.push({ id: u.id, part: u.part, method: u.method, action: u.action, outcome: r.outcome, reason: r.reason || null, display: u.display, file: u.file, backup: r.backup || null, words: r.outcome === 'refused' ? reasonWords(r.reason, { harness: u.harness, file: u.display }) : u.words });
+      results.push({ id: u.id, part: u.part, method: u.method, action: u.action, outcome: r.outcome, reason: r.reason || null, display: u.display, file: u.file, backup: r.backup || null, words: r.outcome === 'refused' ? reasonWords(r.reason, { harness: labelOf(u.harness), file: u.display }) : u.words });
       if (r.outcome === 'refused') { complete = false; break; }
     }
     try {
