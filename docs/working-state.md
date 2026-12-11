@@ -2482,6 +2482,10 @@ In v4.16.0 the block took the words the glossary retired: "standing brief" → "
 
 On Sonnet the token from the newer handoff was quoted back in 0 of 8 runs (new) and 0 of 4 (control). The block does not ask for it, so that is a property of the model and its final message, not of the wording. **Read it honestly:** both arms are at the ceiling on these models, so the run shows the new words are **not worse** than the old, not that they are better. N is a shape, not a rate; one task; headless only. The Sonnet control has N = 4 (the smallest faithful subset of the protocol). Spend was $2.20 of a $3.00 cap. The words were a draft that the measurement had to clear; the measurement found no regression, so they shipped.
 
+#### v4.16.0 rev 2: "for Claude Code", not "if you are Claude Code"
+
+Google Antigravity puts a workspace `AGENTS.md` or `GEMINI.md` into the model's system prompt, and Google's service refuses every request ("models unavailable", HTTP 429) while those files hold a line of the form "if you are" followed by the name Claude Code. The block's scope sentence had three such clauses. They now read `"claude-code" for Claude Code, "antigravity" for Antigravity, "opencode" for opencode`; nothing else moved. Re-measured the same day on the same protocol with the new text only: Sonnet 5.5 3 of 3 (a fourth run would have crossed the spend cap) and Haiku 5.5 4 of 4 read, saved in the `claude-code` scope with `harness` set, and re-read on "continue"; Haiku called the context call after looking at the failing repo rather than as its very first action in all 4. N is a shape, not a rate; one task; headless only. Setup treats an older block that says the old sentence as a need in `AGENTS.md` or `GEMINI.md` and as an update in `CLAUDE.md`.
+
 #### What the Copy control adds beside it
 
 The measured block above is **frozen** — 1,147 bytes for `exp/widget`, sha256 `eaca8b6f…` since v4.16.0 rev 2 (1,168 bytes, `61225b46…`, in the first v4.16.0 text; 1,141 bytes, `a19c9f24…`, before that) —
