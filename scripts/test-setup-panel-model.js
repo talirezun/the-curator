@@ -375,5 +375,29 @@ section('§12 carried over from the retired test-next-onboarding.js (re-pointed 
   ok(/document\.hidden\) return;/.test(wire), '§13: the checklist poll stops while the page is hidden');
 }
 
+// ═════════════════════════════════════════════════════════════════════════
+section('§13 Agents\' brain: "Update ready" is an optional update, never ◆ (O6, §5.3–5.4)');
+{
+  const PM = await import('../src/public/next/views/projects/model.js');
+  const PP = await import('../src/public/next/views/projects/page.js');
+  ok(Object.prototype.hasOwnProperty.call(PM.REASON_OF_KIND, 'block-update-ready') && PM.REASON_OF_KIND['block-update-ready'] === null, 'block-update-ready is mapped to NO reason word (it is not a need)');
+  ok(PM.reasonWordOfItem({ kind: 'block-update-ready' }) === null, '…so no pick or cell draws ◆ for it');
+  const fw = PM.fileWord({ present: true, hasBlock: true, current: false, updateReady: true });
+  ok(fw.kind === 'waiting' && fw.word === 'update ready', 'a known earlier block reads "update ready" (waiting), never "old" ◆', fw);
+  ok(PM.fileWord({ present: true, hasBlock: true, current: false }).kind === 'needs-you', 'control: an unknown older block is still ◆ old');
+  const data = { domain: 'early-computing', project: 'exhibit-site', counts: { toFix: 0, updateReady: 2 },
+    updates: [{ kind: 'block-update-ready', file: 'AGENTS.md', tool: 'codex' }, { kind: 'block-update-ready', file: 'CLAUDE.md', tool: 'claude-code' }], toFix: [] };
+  const u = PM.updateReadyOf(data);
+  ok(u && u.files.join() === 'AGENTS.md,CLAUDE.md' && u.harnesses.join() === 'codex,claude-code' && u.count === 2, 'the row is read from collectProjectSetup().updates / counts.updateReady', u);
+  ok(PM.updateReadyOf({ ...data, updates: [], counts: { updateReady: 0 } }) === null, 'no update → no row');
+  const h = PP.updateReadyHtml(u);
+  ok(/Agent instructions · Update ready/.test(h) && /data-su-open="update"/.test(h) && /data-su-harnesses="codex,claude-code"/.test(h) && /Update…/.test(h), 'the row: its words and ONE press that opens the update in Setup');
+  ok(!/kit-mk-needs-you|data-state="needs-you"/.test(h), '…and no ◆ on it');
+  const body = M.planBody({ mode: 'update', domain: 'early-computing', project: 'exhibit-site', updateHarnesses: ['codex', 'claude-code'] });
+  ok(JSON.stringify(body) === JSON.stringify({ harnesses: ['codex', 'claude-code'], role: 'build', domain: 'early-computing', project: 'exhibit-site', parts: ['instructions'] }), 'the update plans the instructions part only, for the project\'s harnesses');
+  const up = panelHtml(OV, { open: 'connect', connect: { mode: 'update', step: 2, plan: PLAN_BUILD, domain: 'early-computing', project: 'exhibit-site', label: 'Codex' } });
+  ok(/Update 3 files/.test(up) && /Your own text is not touched\./.test(up) && /does not commit it/.test(up), 'its preview says "Update N files", that your own text is not touched, and that nothing is committed');
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
