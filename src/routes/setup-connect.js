@@ -431,7 +431,7 @@ router.get('/runs', (_req, res) => {
   try { res.json({ ok: true, runs: listRuns() }); } catch (e) { fail(res, 500, 'plan_failed', { error: e && e.message }); }
 });
 
-async function undoCtx() {
+export async function undoCtx() {
   const { platform, home, env } = target();
   const bins = ['claude', 'codex', 'agy', 'opencode'];
   const clis = dep('clis') || await detectClis(bins, dep('deps') || detectDeps(home)).catch(() => ({ checked: false, byBin: {} }));

@@ -31,7 +31,9 @@
  *   - BODY ALLOW-LIST: only the named keys, ids from a fixed list. A path, an
  *     entry or any unknown key → 400 `bad_request`. Paths come only from the
  *     adapter table resolved against home.
- *   - ONE APPLY IN FLIGHT (409 `busy`), tokens single-use, 10-minute TTL, in
+ *   - ONE APPLY IN FLIGHT (409 `busy`; since the Setup release also across
+ *     processes and across Setup's own Connect, through the installer's lock
+ *     file), tokens single-use, 10-minute TTL, in
  *     memory, bound to the planned basis set.
  *   - Never called on load or poll: GET /status is the only read the panel
  *     makes on its own, and it writes nothing.
@@ -46,7 +48,8 @@ import { getMcpLauncherPath, getMcpServerPath } from '../brain/mcp-launcher.js';
 import { adapterFor, appNameFor, mcpEntryFor, harnessCatalogue } from '../brain/harness-adapters.js';
 import { tildeUnder, machineWord, collectMachineSetup, machineRowVerdicts, STATES } from '../brain/setup-check.js';
 import { detectBridgeProcesses, bridgesByApp } from '../brain/mcp-bridge-status.js';
-import { appPath } from '../brain/paths.js';
+import { appPath, getSetupLockPath } from '../brain/paths.js';
+import { acquireLock } from '../brain/setup-install/lock.js';
 import { userErrorText } from '../brain/user-errors.js';
 import { readUsageLinesUnion, summariseSessions } from '../brain/mcp-usage.js';
 import {
@@ -705,6 +708,11 @@ export async function applyHandler(req, res) {
   tokens.delete(body.token); // single use, whatever happens next
   if (rec.expiresAt <= Date.now()) return res.status(409).json({ ok: false, reason: 'token_expired', error: 'This plan is more than 10 minutes old. Plan again.' });
 
+  // The Setup release: this route and Setup's Connect / `my-curator setup` write the
+  // same applications' files, so they share ONE cross-process lock (a second writer
+  // would race the compare-and-swap): held → 409 busy, nothing written.
+  const lock = acquireLock(getSetupLockPath());
+  if (!lock.ok) return res.status(409).json({ ok: false, reason: 'busy', error: 'Another change to your agent harnesses is running. Try again in a moment.' });
   applyInFlight = true;
   try {
     const plan = await makePlan(rec.action, rec.ids);
@@ -743,6 +751,7 @@ export async function applyHandler(req, res) {
     res.status(500).json({ ok: false, reason: 'apply_failed', error: e && e.message });
   } finally {
     applyInFlight = false;
+    lock.release();
   }
 }
 

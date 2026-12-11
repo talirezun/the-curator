@@ -12,6 +12,7 @@
  *   my-curator hook      what an installed harness hook invokes
  *   my-curator doctor    what is wired on this machine (read-only, exit 0)
  *   my-curator resolve   which project this directory is
+ *   my-curator setup     connect an agent harness (preview by default; --yes applies; --undo)
  *
  * ── THE BIN IS NAMESPACED, AND THAT IS A DECISION ──────────────────────────
  * `package.json` declares ONE name, `my-curator`. `curator` is the bin of
@@ -46,6 +47,9 @@ const USAGE = `my-curator — your project's context and handoffs, from the shel
                      the last hook invocations on this computer (content-free)
   my-curator resolve [--project …] [--json]
   my-curator install-hooks <harness> [--scope user|project|local] [--dry-run] [--allow-withheld]
+  my-curator setup   --harness <id> [--role knowledge|build|team] [--project <domain/project>] [--repo <dir>]
+                     [--only mcp,skills,instructions] [--yes] [--json]   preview by default; --yes applies
+  my-curator setup   --runs | --undo <run-id> [--yes]
 
   --domains-path <dir>   read a knowledge folder other than the configured one
   --help                 on any subcommand
@@ -84,6 +88,7 @@ if (!command || command === 'help' || parsed.flags.help === true && !command) {
     'hook-log': async () => (await import('../src/cli/hook-log.js')).runHookLog,
     resolve: async () => (await import('../src/cli/resolve.js')).runResolve,
     'install-hooks': async () => (await import('../src/cli/install-hooks.js')).runInstallHooks,
+    setup: async () => (await import('../src/cli/setup.js')).runSetup,
   };
 
   if (!(command in RUNNERS)) {

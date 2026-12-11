@@ -62,7 +62,7 @@ export const PARAGRAPHS = Object.freeze({
     'Last step — Check. Call `list_domains` so Setup in the app can see the connection, '
     + 'then tell the person to quit and reopen this agent harness if the preview said so.',
   noSecrets:
-    'This text holds no password, API key or token, and you must not ask for one.',
+    'This text holds no password or API key, and you must not ask for one.',
 });
 
 const PARTS_WORDS = Object.freeze({ mcp: 'the MCP server entry', skills: 'the skills', instructions: 'the project\'s agent instructions' });

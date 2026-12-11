@@ -55,6 +55,7 @@ const R = await import('../src/routes/setup-connect.js');
 const I = await import('../src/brain/setup-install/index.js');
 const WS = await import('../src/brain/working-state.js');
 const { encodeInviteToken } = await import('../src/routes/sharedbrain.js');
+const LEGACY = await import('../src/routes/mcp-install.js');
 const express = (await import('express')).default;
 
 // ── The world ──────────────────────────────────────────────────────────────
@@ -112,6 +113,7 @@ function tree(dir) {
 const app = express();
 app.use(express.json());
 app.use('/api/setup/connect', R.default);
+app.use('/api/mcp/install', LEGACY.default);
 const server = app.listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r));
 const PORT = server.address().port;
@@ -294,6 +296,27 @@ try {
     ok('the harness no longer found → 409 plan_changed, nothing created', a2.status === 409 && a2.body.reason === 'plan_changed' && !existsSync(CURSOR));
     detected = { ...detected, cursor: true }; seam();
     put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
+  section('§4c — Settings\' "Install for me" shares the installer\'s lock');
+  {
+    const lcall = async (u, b) => { const r = await fetch(`${ORIGIN}${u}`, { method: 'POST', headers: { 'content-type': 'application/json', Origin: ORIGIN }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() }; };
+    const lp = await lcall('/api/mcp/install/plan', { action: 'install', ids: ['cursor'] });
+    ok('the legacy plan still answers (its contract is unchanged)', lp.status === 200 && lp.body.ok && lp.body.items.length > 0);
+    const lock = I.acquireLock(path.join(UD, '.setup-install', 'setup-install.lock'));
+    const before = readFileSync(CURSOR, 'utf8');
+    const busy = await lcall('/api/mcp/install/apply', { token: lp.body.token });
+    ok('a Setup change in progress (the lock held) → 409 busy, nothing written', busy.status === 409 && busy.body.reason === 'busy' && readFileSync(CURSOR, 'utf8') === before);
+    lock.release();
+    const lp2 = await lcall('/api/mcp/install/plan', { action: 'install', ids: ['cursor'] });
+    const done2 = await lcall('/api/mcp/install/apply', { token: lp2.body.token });
+    ok('with the lock free it writes as before, and releases the lock', done2.status === 200 && done2.body.results[0].outcome === 'written' && (() => { const l = I.acquireLock(path.join(UD, '.setup-install', 'setup-install.lock')); if (l.ok) l.release(); return l.ok; })());
+    const lp3 = await lcall('/api/mcp/install/plan', { action: 'remove', ids: ['cursor'] });
+    const rm = await lcall('/api/mcp/install/apply', { token: lp3.body.token });
+    ok('Remove still works (the legacy engine) and leaves the other server', rm.status === 200 && !/my-curator/.test(readFileSync(CURSOR, 'utf8')) && /"other"/.test(readFileSync(CURSOR, 'utf8')));
+    for (const f of readdirSync(path.dirname(CURSOR))) if (f.includes('backup')) rmSync(path.join(path.dirname(CURSOR), f));
+    writeFileSync(CURSOR, before);
   }
 
   // ─────────────────────────────────────────────────────────────────────
