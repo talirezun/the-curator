@@ -790,6 +790,12 @@ The words a section can show are **Done**, **Connected**, **To do**, **Not yet**
 
 No section is numbered: each wears its brain's tile, or a small glyph. The first time Setup uses a word it says what it means in one quiet line: a **domain** (one subject area with its own wiki), an **agent harness** (the app an AI agent runs in), the **MCP server** (the program the agent harness starts to reach The Curator; it runs on this computer and puts nothing online itself), **skills** (instruction files that teach the agent to use The Curator) and a **handoff** (the saved state the next agent continues from).
 
+**Which project Agents' brain is about.** The Agents' brain section names one project, for example *"Project curator"*. Opened from **Agents' brain › a project**, it is that project, and it follows when you pick another project with Setup open. Anywhere else it is your most recently active project (its newest save, or the newest call an agent harness made about it on this computer). Its brief, foundations and handoff rows are that project's.
+
+**The project's folder.** One line says what the folder is for: The Curator writes its section of the project's `CLAUDE.md` or `AGENTS.md` there and checks the project's files. Choosing it is **To do** only for a project an agent harness uses on this computer (it named the project in the last 14 days, or saved it from here in the last 30). For any other project it reads **Set up later**, never **To do**. A domain's own project, which holds knowledge rather than a repository, has no folder row. Setup never shows a code such as `repo_not_set` in Simple; every state is said in words.
+
+**The ring stands still.** Setup's ring, in the panel head and on the rail, shows only the count (N of M). It does not spin; at most a segment changes colour once when a section becomes ready, and not at all if your system asks for reduced motion.
+
 **Get started's API key.** The section says whose key it is: your own key from an AI provider, who bills you for what you use (Google Gemini has a free tier). **Where to get one ›** opens the three providers' key pages (Google Gemini, Anthropic, OpenRouter); you then paste the key in Settings › AI model & keys. The line **Only using agents? You don't need an API key.** stays under it.
 
 ### The rail's bottom group
@@ -2997,11 +3003,14 @@ sentence says who saved last, when and where; the latest-note card says it again
 **Everything that qualifies the last save is a notice above the note, never folded** — the rule
 since v3.16.1: *a warning, a cost or an outcome is never one click further away than the thing it
 qualifies.* On an ordinary save — complete, on the agent's own clock, one harness — there is no
-notice at all.
+notice at all. A save the store only **normalised** (for example an observation sent without a
+time, so the save time was recorded as its time) is complete too: no notice, and in Pro one quiet
+line under the tabs says how it was normalised.
 
 | Notice | When it appears | What to do |
 |---|---|---|
-| **Part of the last handoff did not survive the save.** *(error)* | Handoff CONTENT was cut — a section, or items past a list's cap. The store recorded it | Ask the agent to save that content again. The note really is **missing** what the notice names |
+| **Part of the last handoff did not survive the save.** *(error)* | Handoff CONTENT was cut — a section, or items past a list's cap. The store recorded it, and the notice quotes the store's note that says what was cut | Ask the agent to save that content again. The note really is **missing** what the notice names |
+| **The last handoff was saved in full.** | The handoff is complete, but entries of its list of foundations read were not kept (each must be a document name with its hash) | Nothing urgent; the next agent reads those foundations whole |
 | **The last handoff's summary or a label was shortened.** | Only a LABEL was clipped — most often the one-line headline, capped at 200 characters. The body is complete | Nothing urgent; it clears on the next save whose headline fits |
 | **The last save replaced a larger handoff.** | The agent overrode the guard that normally refuses a small save over a much larger one | Nothing the agent sent was lost, but the longer document it overwrote cannot be recovered |
 | **Two agents are writing the same handoff.** *(error)* | Two agent harnesses saved into the same handoff file and are overwriting each other | Give each agent its own work-stream ([the pattern](#several-agent-tools-on-one-computer)). The journal keeps both trails |

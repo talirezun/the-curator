@@ -390,6 +390,86 @@ try {
     const off = !(await dockOpen()) && (await railExpanded()) === 'false' && (await active()) === 'rail-setup';
     step('the rail\'s Setup toggles the panel from ' + label + ' (open → title focused; again → closed, focus back)', on && off, JSON.stringify({ on, off }));
   }
+  // ── v4.16.1 (owner's check of v4.16.0): Setup's Agents' brain section is
+  // about the project the person is LOOKING AT; its folder follows the
+  // v4.14.2 rule; Simple shows no code word; the ring stands still.
+  {
+    await page.setViewport(1440, 900, 1);
+    if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) { await pressAt('#rail-pro-switch'); await delay(500); }
+    if (!(await page.evaluate(() => !!document.querySelector('#rail .rail-btn[data-view="memory"].active')))) {
+      await pressAt('#rail .rail-btn[data-view="memory"]');
+      await until('Agents’ brain', () => !!document.querySelector('#rail .rail-btn[data-view="memory"].active'), null, 10000).catch(() => null);
+    }
+    const rowSel = (p) => '#sidebar .mem-row[data-mem-domain="early-computing"][data-mem-project="' + p + '"]';
+    const pick = async (p) => {
+      await until('the sidebar row ' + p, (x) => !!document.querySelector(x), rowSel(p), 15000);
+      await pressAt(rowSel(p));
+      await until('the project page ' + p, (n) => new RegExp('\\b' + n + '\\b').test((document.querySelector('.kit-op-title') || {}).textContent || ''), p, 15000);
+    };
+    // The section, opened with real presses wherever it sits (folded under the ready line, or in the list).
+    const agentsSection = async () => {
+      await until('the Agents’ brain section', () => !!document.getElementById('su-sec-agents-brain-h') || !!document.getElementById('su-ready-line'), null, 15000);
+      if (!(await page.evaluate(() => !!document.getElementById('su-sec-agents-brain-h')))) { await pressAt('#su-ready-line'); await delay(300); }
+      if (await page.evaluate(() => document.getElementById('su-sec-agents-brain-h').getAttribute('aria-expanded') !== 'true')) { await pressAt('#su-sec-agents-brain-h'); await delay(300); }
+      return page.evaluate(() => { const sec = document.querySelector('[data-su-sec="agents-brain"]'); return sec ? sec.textContent.replace(/\s+/g, ' ').trim() : ''; });
+    };
+    const serverWords = (p) => page.evaluate(async (x) => {
+      const ov = await (await fetch('/api/setup/connect/overview?project=' + encodeURIComponent('early-computing/' + x))).json();
+      const sec = ov.sections.find((q) => q.id === 'agents-brain');
+      return { items: Object.fromEntries(sec.items.map((i) => [i.id, i.words.simple])), states: Object.fromEntries(sec.items.map((i) => [i.id, i.state])) };
+    }, p);
+
+    // 1 · open the panel from Agents' brain › lecture-series
+    await pick('lecture-series');
+    if (await dockOpen()) { await pressAt('#rail-setup'); await delay(300); }
+    await pressAt('#rail-setup');
+    await until('the panel to open', () => !document.getElementById('setup-dock').hidden, null, 5000);
+    const t1 = await until('the section to name lecture-series', () => { const sec = document.querySelector('[data-su-sec="agents-brain"]'); return sec || document.getElementById('su-ready-line') ? true : null; }, null, 15000).then(agentsSection);
+    const w1 = await serverWords('lecture-series');
+    step('v4.16.1 ★ opened from Agents’ brain › lecture-series, Setup names THAT project ("Project lecture-series")', /Project lecture-series/.test(t1) && !/Project exhibit-site/.test(t1), t1);
+    step('v4.16.1 ★ …its brief and foundations rows are that project’s (the server’s words for it)', t1.includes(w1.items.brief) && t1.includes(w1.items.foundations), JSON.stringify({ t1, w1 }));
+    step('v4.16.1 ★ lecture-series is not in use here: its folder is "Set up later", never To do', w1.states.folder === 'off' && /Set up later/.test(t1) && !/Choose the project’s folder/.test(t1), JSON.stringify(w1));
+    step('v4.16.1: Simple says in one line what the folder is for', /where The Curator writes its section of CLAUDE\.md or AGENTS\.md/.test(t1), t1);
+
+    // 2 · with the panel open, a real press on another project re-reads it for that project
+    await pick('exhibit-site');
+    const t2 = await until('the section to follow to exhibit-site', () => {
+      const sec = document.querySelector('[data-su-sec="agents-brain"]');
+      return sec && /Project exhibit-site/.test(sec.textContent) ? sec.textContent.replace(/\s+/g, ' ').trim() : null;
+    }, null, 15000).catch(() => '');
+    const w2 = await serverWords('exhibit-site');
+    step('v4.16.1 ★ a press on Agents’ brain › exhibit-site with Setup open: the section follows ("Project exhibit-site")', /Project exhibit-site/.test(t2), t2);
+    step('v4.16.1 ★ exhibit-site IS in use here (a call named it a minute ago): its folder is a To do', w2.states.folder === 'needs-you' ? /Choose the project’s folder/.test(t2) : w2.states.folder === 'ready', JSON.stringify(w2));
+    await shot('v4161-setup-agents-brain-project');
+
+    // 3 · no code word anywhere in Setup's Simple text (every section open in turn)
+    const codes = await page.evaluate(() => {
+      const out = [];
+      const d = document.getElementById('setup-dock');
+      const t = d.innerText || d.textContent;
+      const m = t.match(/\b[a-z]+_[a-z_]+\b/g);
+      if (m) out.push(...m);
+      return { mode: document.documentElement.getAttribute('data-pro'), out };
+    });
+    step('v4.16.1 ★ Simple: no code word (like repo_not_set) anywhere in the open panel', codes.mode === 'off' && codes.out.length === 0, JSON.stringify(codes));
+
+    // 4 · the ring stands still: no running animation on the head ring or the rail's ring
+    await delay(1500);
+    const anim = await page.evaluate(() => {
+      const rings = [...document.querySelectorAll('#setup-dock .su-ring, #rail-setup .rail-setup-ring')];
+      const inRing = (el) => rings.some((r) => r === el || r.contains(el));
+      const running = document.getAnimations().filter((a) => a.effect && a.effect.target && inRing(a.effect.target) && a.playState === 'running');
+      const named = rings.flatMap((r) => [r, ...r.querySelectorAll('*')]).filter((e) => getComputedStyle(e).animationName !== 'none').map((e) => e.getAttribute('class'));
+      return { rings: rings.length, running: running.length, named, orbit: !!document.querySelector('#setup-dock .su-ring .pring-orbit') };
+    });
+    step('v4.16.1 ★ the Setup rings (panel head + rail) have NO running animation at rest', anim.rings === 2 && anim.running === 0 && anim.named.length === 0 && !anim.orbit, JSON.stringify(anim));
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }, { name: 'prefers-reduced-motion', value: 'reduce' }] });
+    const rm = await page.evaluate(() => { const s = document.querySelector('#rail-setup .mini-ring-seg'); return s ? getComputedStyle(s).transitionDuration : null; });
+    step('v4.16.1: under reduced motion the ring has no transition either', rm === '0s', rm);
+    await page.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+    await pressAt('#rail-setup');
+    await delay(300);
+  }
   // Settings › Show Setup (the secondary door).
   await pressAt('#rail .rail-btn[data-view="settings"]');
   await until('Settings', () => !!document.getElementById('stg-guide-btn'), null, 15000).catch(() => null);

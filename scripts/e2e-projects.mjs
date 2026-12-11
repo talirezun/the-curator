@@ -1311,6 +1311,63 @@ try {
       step('F3: Set the folder is offered on the new project’s Agent harnesses tab', false, 'no choose-repo door on the page');
     }
   }
+
+  // ── v4.16.1 (owner's check of v4.16.0): the Handoffs tab says "did not
+  // survive" ONLY when the handoff's content was lost. Three real saves by
+  // the app's own store into exhibit-site, each the newest, each looked at
+  // on the Handoffs tab after a real press on the project's sidebar row.
+  {
+    const saveScript = path.join(base, 'v4161-save.mjs');
+    writeFileSync(saveScript, "const ws = await import(" + JSON.stringify(new URL('file://' + path.join(REPO, 'src/brain/working-state.js')).href) + ");\n"
+      + "const r = await ws.saveWorkingState('early-computing', JSON.parse(process.argv[2]));\n"
+      + "process.stdout.write(JSON.stringify({ ok: r.ok, kind: ws.classifySaveNotes(r.notes || []) }));\n");
+    const saveNow = (input) => JSON.parse(execFileSync(process.execPath, [saveScript, JSON.stringify(input)], { cwd: REPO,
+      env: { ...env, PORT: '' }, stdio: ['ignore', 'pipe', 'inherit'] }).toString());
+    const lookAt = async (headline) => {
+      // Away and back with REAL presses on the sidebar rows, so the page reads the newest save.
+      if (await exists('#sidebar .mem-row[data-mem-project="lecture-series"]')) { await pressAt('#sidebar .mem-row[data-mem-project="lecture-series"]'); await delay(700); }
+      await pressAt('#sidebar .mem-row[data-mem-domain="early-computing"][data-mem-project="exhibit-site"]');
+      await until('exhibit-site', () => /exhibit-site/.test((document.querySelector('.kit-op-title') || {}).textContent || ''), null, 15000);
+      await tab('now');
+      return until('the newest handoff on the card', (h) => (document.querySelector('[data-prj-panel="now"]') || { textContent: '' }).textContent.includes(h), headline, 20000).then(() => true, () => false);
+    };
+    const banners = () => page.evaluate(() => {
+      const p = document.querySelector('[data-prj-panel="now"]');
+      const notes = [...(p ? p.querySelectorAll('.kit-notice') : [])].map((n) => ({ text: n.textContent.replace(/\s+/g, ' ').trim(), alert: n.getAttribute('role') === 'alert' }));
+      return { red: notes.filter((n) => /did not survive/.test(n.text)), notes, quiet: !!(p && p.querySelector('[data-prj-save-noted]')), quietText: ((p && p.querySelector('[data-prj-save-noted]')) || {}).textContent || '' };
+    });
+    if (await page.evaluate(() => document.documentElement.getAttribute('data-pro') === 'on')) await setPro(false);
+
+    // 1 · a NOTED save (an observation without a time: the store fills it in and says so).
+    const a = saveNow({ project: 'exhibit-site', scope: 'antigravity', harness: 'antigravity', headline: 'V4161 noted save', nowState: 'All saved.', observations: ['The kiosk route works.'] });
+    step('v4.16.1: the store calls the first save "noted" (nothing lost)', a.ok && a.kind === 'noted', JSON.stringify(a));
+    step('v4.16.1: the noted save is the newest on the Handoffs tab', await lookAt('V4161 noted save'));
+    const b1 = await banners();
+    step('v4.16.1 ★ Simple: a noted save shows NO red "did not survive" banner and no quiet line', b1.red.length === 0 && !b1.notes.some((n) => n.alert) && !b1.quiet, JSON.stringify(b1));
+    await shot('v4161-handoffs-noted-simple');
+    await setPro(true);
+    await tab('now');
+    const b2 = await banners();
+    step('v4.16.1 ★ Pro: still no red banner; one quiet line says how the save was normalised', b2.red.length === 0 && b2.quiet && /stored in full/.test(b2.quietText), JSON.stringify(b2));
+    await shot('v4161-handoffs-noted-pro');
+    await setPro(false);
+
+    // 2 · the owner's save: the same note, plus one foundations-read entry the store dropped.
+    const o = saveNow({ project: 'exhibit-site', scope: 'antigravity', harness: 'antigravity', headline: 'V4161 receipt save', nowState: 'All saved.', observations: ['The kiosk route works.'], foundationsRead: ['not-a-pair'] });
+    step('v4.16.1: the store calls the owner-shaped save "trimmed" (its fail-safe for the dropped receipt)', o.ok && o.kind === 'trimmed', JSON.stringify(o));
+    await lookAt('V4161 receipt save');
+    const b3 = await banners();
+    step('v4.16.1 ★ the owner-shaped save: no red banner; an info line says the handoff was saved in full', b3.red.length === 0 && b3.notes.some((n) => /saved in full/.test(n.text) && !n.alert), JSON.stringify(b3));
+
+    // 3 · the other direction: a save whose body WAS cut short keeps the red banner.
+    const l = saveNow({ project: 'exhibit-site', scope: 'antigravity', harness: 'antigravity', headline: 'V4161 lost save', nowState: 'x '.repeat(40000), observations: ['The kiosk route works.'] });
+    step('v4.16.1: the store calls a cut-short body "trimmed"', l.ok && l.kind === 'trimmed', JSON.stringify(l));
+    await lookAt('V4161 lost save');
+    const b4 = await banners();
+    step('v4.16.1 ★ a save whose content was cut short DOES show the red banner, quoting that note (not the observation note)', b4.red.length === 1 && /nowState: truncated/.test(b4.red[0].text) && !/observation time/.test(b4.red[0].text), JSON.stringify(b4));
+    // Put a complete save back on top, for anything after this block.
+    saveNow({ project: 'exhibit-site', scope: 'antigravity', harness: 'antigravity', headline: 'V4161 clean save', nowState: 'All saved.' });
+  }
 } catch (err) {
   step('the run finished', false, err && err.stack ? err.stack : String(err));
   console.log(serverLog.slice(-2000));
