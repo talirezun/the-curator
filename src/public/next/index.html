@@ -415,14 +415,13 @@
 <link rel="stylesheet" href="/next/views/ingest.css">
 <link rel="stylesheet" href="/next/views/sync.css">
 <link rel="stylesheet" href="/next/views/settings.css">
-<!-- Also not a view: the first-run guidance panel is a SHELL-level layer
-     owned by views/onboarding.js, opened from app.js's boot() and (D-C)
-     re-openable from Settings → General. It is deliberately not a modal —
-     see views/onboarding.css's header. Same load-bearing <link> as above:
-     without it the panel is unstyled in the browser AND invisible to
-     scripts/test-css-tokens.js §5, which discovers /next stylesheets only
-     from this file's <link> tags. -->
-<link rel="stylesheet" href="/next/views/onboarding.css">
+<!-- Also not a view: the Setup panel (the Setup release) is a SHELL-level,
+     docked, NON-modal region owned by views/setup/wire.js, opened from
+     app.js's boot() for a new person and from the rail's Setup entry, Home's
+     chip and Settings' "Show Setup". It replaced views/onboarding.js. Same
+     load-bearing <link>: scripts/test-css-tokens.js §5 discovers /next
+     stylesheets only from this file's <link> tags. -->
+<link rel="stylesheet" href="/next/views/setup/setup.css">
 
 <!--
   Boot guard (M2 fix) — ported from src/public/index.html; read that file's
@@ -631,6 +630,9 @@
     <div id="view-root"></div>
     <div id="reader-root"></div>
   </main>
+  <!-- The Setup dock: a labelled region beside #main (no dialog role, no
+       scrim, no focus trap). Hidden until views/setup/wire.js opens it. -->
+  <aside class="su-dock" id="setup-dock" role="region" aria-label="Setup" hidden></aside>
 </div>
 <script type="module" src="/next/app.js"></script>
 </body>

@@ -503,21 +503,24 @@ section('8. THE CONSUMERS ARE WIRED, and each keeps its OWN fail-safe direction'
   // was what proved neither consumer had silently adopted the other's
   // direction. What survives is each remaining consumer's own direction,
   // asserted individually, plus the durable-store wiring for both.
-  const obd = readFileSync(path.join(ROOT, 'src/public/next/views/onboarding.js'), 'utf8');
+  // The Setup release: views/onboarding.js was deleted; its consumer of the
+  // onboarding dismissal is now views/setup/wire.js (it reads the old
+  // dismissal so an existing person is never auto-opened, O8).
+  const obd = readFileSync(path.join(ROOT, 'src/public/next/views/setup/wire.js'), 'utf8');
   const dms = readFileSync(path.join(ROOT, 'src/public/next/views/domains.js'), 'utf8');
 
-  for (const [label, src] of [['onboarding.js', obd], ['domains.js', dms]]) {
-    ok(/from '\.\.\/shared\/ui-state\.js'/.test(src), `${label} imports the durable store`);
+  for (const [label, src] of [['setup/wire.js', obd], ['domains.js', dms]]) {
+    ok(/from '(\.\.\/)+shared\/ui-state\.js'/.test(src), `${label} imports the durable store`);
     ok(/durableStorage/.test(src), `${label} uses durableStorage() rather than window.localStorage directly`);
   }
-  ok(/await loadUiState\(\)/.test(obd), 'onboarding.js AWAITS the durable load before its first storage read — otherwise it reads an empty native partition');
+  ok(/await loadUiState\(\)/.test(obd), 'setup/wire.js AWAITS the durable load before its first storage read — otherwise it reads an empty native partition');
   ok(/loadUiState\(\)/.test(dms), 'domains.js primes it on mount, so the SYNCHRONOUS consent check has an answer by the time a button can be clicked');
 
   // Neither consumer may have silently adopted the other's direction. These
   // are the two assertions that matter most in this section: the directions
   // are OPPOSITE on purpose and each carries a written cost argument.
-  ok(/catch\s*\{\s*return false;/.test(obd.slice(obd.indexOf('function readDismissed'), obd.indexOf('function writeDismissed'))),
-    'onboarding.js readDismissed still fails towards SHOW (catch -> false) — a panel a user can dismiss again is cheaper than guidance they never see');
+  ok(/catch\s*\{\s*return false;/.test(obd.slice(obd.indexOf('async function legacyDismissed'), obd.indexOf('// ── Open / close / toggle'))),
+    'setup/wire.js legacyDismissed still fails towards "not dismissed" (catch -> false) — guidance a person can dismiss again is cheaper than guidance they never see');
   ok(/function aiDisclosureSeen\(\)\s*\{[\s\S]{0,300}?catch\s*\{\s*return false;/.test(dms),
     'domains.js aiDisclosureSeen still fails CLOSED (catch -> false = ask again) for the privacy consent');
 
@@ -609,7 +612,7 @@ section('8b. THE PRIVACY CONSENT, BEHAVIOURALLY — the real aiDisclosureSeen/ma
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('9b. THE EXPLICIT UN-DISMISS — Settings\' "Show setup guide", through the REAL functions');
+section('9b. THE EXPLICIT UN-DISMISS — the durable adapter clears and records (the Setup release)');
 // ═════════════════════════════════════════════════════════════════════════
 //
 // This section exists because the bug it guards was nearly shipped. A first
@@ -619,41 +622,27 @@ section('9b. THE EXPLICIT UN-DISMISS — Settings\' "Show setup guide", through 
 // dismissal. The button would have kept opening the panel while silently
 // persisting nothing, with no error anywhere.
 {
-  const obd = readFileSync(path.join(ROOT, 'src/public/next/views/onboarding.js'), 'utf8');
-  function obFn(name) {
-    const i = obd.indexOf(`function ${name}(`);
-    if (i < 0) throw new Error('missing ' + name);
-    let d = 0; const j = obd.indexOf('{', i);
-    for (let k = j; k < obd.length; k++) {
-      if (obd[k] === '{') d++;
-      else if (obd[k] === '}') { d--; if (d === 0) return obd.slice(i, k + 1); }
-    }
-    throw new Error('unbalanced ' + name);
-  }
-  const km = obd.match(/const DISMISS_KEY = ('[^']*');/);
-  const OB = new Function([
-    `const DISMISS_KEY = ${km[1]};`,
-    obFn('readDismissed'), obFn('writeDismissed'), obFn('clearDismissed'),
-    'return {readDismissed,writeDismissed,clearDismissed,DISMISS_KEY};',
-  ].join('\n'))();
-
+  // The Setup release: views/onboarding.js (and its readDismissed /
+  // writeDismissed / clearDismissed) was deleted; Settings' "Show Setup" now
+  // opens the panel without clearing anything. What this section guards — the
+  // durable adapter's removeItem, so an un-dismiss is never silently dropped
+  // — is driven on the adapter itself.
+  const KEY = 'curator-next-onboarding-dismissed-v1';
   const posted = [];
   const store = await makeDurable({ onboardingDismissed: '1' }, {}, posted);
-  eq(OB.readDismissed(store), true, 'a migrating user\'s onboarding dismissal is recovered from the durable record');
-  eq(OB.clearDismissed(store), true,
-    'clearDismissed() SUCCEEDS through durableStorage() — it would report false if the adapter had no removeItem, and the button would silently persist nothing');
-  eq(OB.readDismissed(store), false, '...and the panel is armed again immediately');
+  eq(store.getItem(KEY), '1', 'a migrating user\'s onboarding dismissal is recovered from the durable record');
+  ok(typeof store.removeItem === 'function', 'the adapter HAS removeItem — without it an un-dismiss would throw and persist nothing');
+  store.removeItem(KEY);
+  eq(store.getItem(KEY), null, '...and the clear takes effect immediately');
   await Promise.resolve();
   eq(JSON.stringify(posted[posted.length - 1] || null), JSON.stringify({ onboardingDismissed: null }),
-    '...and the clear is sent to the server, so the re-open survives the next load');
-
-  // The write direction, same path.
+    '...and the clear is sent to the server, so it survives the next load');
   const posted2 = [];
   const store2 = await makeDurable({}, {}, posted2);
-  eq(OB.writeDismissed(store2), true, 'writeDismissed() succeeds through the adapter');
+  store2.setItem(KEY, '1');
   await Promise.resolve();
   eq(JSON.stringify(posted2[posted2.length - 1] || null), JSON.stringify({ onboardingDismissed: '1' }),
-    '...and records the dismissal durably, not only in the partition that is about to be replaced');
+    'a dismissal is recorded durably, not only in the partition that is about to be replaced');
 }
 
 // ═════════════════════════════════════════════════════════════════════════

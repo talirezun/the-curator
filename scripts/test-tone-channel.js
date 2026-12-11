@@ -86,10 +86,10 @@ const CARVE_OUTS = new Set([
 ]);
 /** Marks whose class name does not say so, BY NAME, each with its evidence. */
 const MARKS_BY_NAME = new Set([
-  // views/onboarding.js renders it `aria-hidden="true"` and its done state
-  // replaces the step number with a check ICON (views/onboarding.css records
-  // 8.37 dark / 3.59 light against the 3:1 non-text floor).
-  '.obp-mark-done',
+  // The Setup release: '.obp-mark-done' left with views/onboarding.css. The
+  // rail's Setup ◆ (shell.css `.rail-setup-need`) is an aria-hidden shape in
+  // the ring's hollow — the button's name says the need in words.
+  '.rail-setup-need',
 ]);
 function classifyRule(selectorList) {
   const sels = selectorList.split(',').map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -134,9 +134,9 @@ eq('a headline is TEXT', classifyRule('.sb-outcome-ok .sb-outcome-headline'), 'T
 eq('.btn-danger is the carve-out', classifyRule('.btn-danger'), 'CARVE-OUT');
 eq('...but a list mixing it with a label is TEXT', classifyRule('.btn-danger, .some-label'), 'TEXT');
 eq('a class merely CONTAINING "dot" mid-name is not a mark', classifyRule('.dotted-note'), 'TEXT');
-eq('a named aria-hidden icon is a MARK', classifyRule('.obp-mark-done'), 'MARK');
+eq('a named aria-hidden icon is a MARK', classifyRule('.rail-setup-need'), 'MARK');
 {
-  const stale = [...MARKS_BY_NAME].filter((sel) => !readFileSync(path.join(NEXT, 'views/onboarding.css'), 'utf8').includes(sel + ' {'));
+  const stale = [...MARKS_BY_NAME].filter((sel) => !readFileSync(path.join(NEXT, 'shell.css'), 'utf8').includes(sel + ' {'));
   eq('every mark named by hand still exists (no stale excuse)', stale.join(','), '');
 }
 {

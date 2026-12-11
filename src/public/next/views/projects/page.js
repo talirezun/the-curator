@@ -621,11 +621,20 @@ export function agentsPanel(m) {
     out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,
       status: marker(s.kind, s.word ? { word: s.word } : undefined), opens: true })).join('') + '</div>', 'Skills on this ' + word));
   }
+  // The Setup release (§5.4, picture s5): an optional "Update ready" row —
+  // never ◆; its press opens the update preview in Setup (Undo after).
+  if (m.update && Array.isArray(m.update.files) && m.update.files.length) out.push(updateReadyHtml(m.update));
   out.push(notices(m.notices));
   // v4.12.0 (screen note C3): no Backup fact on Projects — files waiting for
   // a backup are said once, on Backup (and as Backup's need on Home, C-10).
   out.push(flow(m.repoHtml, 'repoHtml'));
   return '<div class="prj-stack" data-prj-section="agents">' + out.join('') + '</div>';
+}
+
+/** The "Update ready" row (§5.4): an info notice with ONE press, "Update…". */
+export function updateReadyHtml(u) {
+  return '<div class="prj-update-ready" data-update-ready="' + esc(String(u.count || u.files.length)) + '">' + notice({ tone: 'info', title: u.title, line: u.line,
+    actions: [{ label: 'Update…', attrs: { 'data-su-open': 'update', 'data-su-domain': u.domain, 'data-su-project': u.project, 'data-su-harnesses': (u.harnesses || []).join(',') } }] }) + '</div>';
 }
 
 /**

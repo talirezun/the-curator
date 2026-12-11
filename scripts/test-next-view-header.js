@@ -928,12 +928,11 @@ section('§9c  EVERY NEW/REWRITTEN ⓘ (v3.71.0) RENDERS ITS OWN EXPLAINER KEY')
 // its words. §8/§9 above prove the CALL SHAPE; this proves the KEY.
 {
   const shared = VIEWS['shared.js'];
-  const onboarding = stripComments(read('views/onboarding.js'));
-
-  ok('G1 (onboarding.js): the framing ⓘ is explainerMark against onboarding.frame',
-    /explainerMark\('obp-frame-info', 'onboarding\.frame'\)/.test(onboarding));
-  ok('G1: onboarding.js imports explainerMark from the ONE shared kit module',
-    /import \{ explainerMark \} from '\.\.\/shared\/explainer\.js';/.test(onboarding));
+  // RETIRED BY NAME (the Setup release): the two G1 pins on
+  // views/onboarding.js's framing ⓘ ('obp-frame-info' → 'onboarding.frame').
+  // The file was deleted; the Setup panel (pictures s1–s6) carries no framing
+  // ⓘ — its head is the ring and "Setup · N of M ready". The explainer entry
+  // itself stays in shared/explainers.js (Settings and the guide still name it).
 
   ok('G2 (chat.js): already proved above — CHAT_INFO = explainerHtml(\'chat.page\')', true);
 

@@ -19,6 +19,7 @@ import { count } from '../../shared/labels.js';
 import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
+import { homeChipHtml } from '../setup/page.js';
 import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW } from './model.js';
 
 function esc(s) {
@@ -232,7 +233,10 @@ export function activityHtml(a) {
 export function homePageHtml(m) {
   const pro = !!m.pro;
   const needs = Array.isArray(m.needs) ? m.needs : [];
-  const actions = button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'hm-ask', attrs: { 'data-hm-act': 'ask' } }) +
+  // The Setup release: "Setup · N of M ready" (first-run discovery; the rail's
+  // Setup entry is the permanent door). Gone once every counted section is ready.
+  const actions = (m.setupChip ? homeChipHtml(m.setupChip) : '') +
+    button({ kind: 'secondary', label: 'Ask', icon: 'chat', id: 'hm-ask', attrs: { 'data-hm-act': 'ask' } }) +
     button({ kind: 'secondary', label: 'Add a source', icon: 'plus', id: 'hm-add', attrs: { 'data-hm-act': 'add' } });
   // The count is said ONCE on the page — the band head — and once on the
   // rail; never a third time in the sentence (gate #9).

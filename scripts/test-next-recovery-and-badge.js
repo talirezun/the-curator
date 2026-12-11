@@ -349,7 +349,7 @@ eq(syncBadgeMarkup(0, 20), WAIT(20), 'F1: 20 pending and no need → a GREY "20"
 ok(!/rail-need|needs-you/.test(syncBadgeMarkup(0, 20)), 'F1: the waiting count is never the amber need markup');
 eq(syncBadgeMarkup(1, 20), NEED(1), 'F1: a need → ◆ N amber (the same markup as Home’s needs count), whatever is pending');
 eq(syncBadgeMarkup(2, 0), NEED(2), 'F1: a need with nothing pending → ◆ 2');
-eq(syncBadgeMarkup(0, 1234), WAIT('999+'), 'a four-digit count is capped "999+" (the pill stays on the icon)');
+eq(syncBadgeMarkup(0, 1234), WAIT('99+'), 'a four-digit count is capped "99+" (the Setup release, one badge system: REVIEW S5; the exact count stays in the name)');
 eq(syncBadgeMarkup('3', '4'), '', 'non-integer counts render nothing (fail quiet)');
 ok(!/["'<>]/.test(String(syncBadgeMarkup(9)).replace(/<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"><\/span>|<\/span>/g, '')),
   'the interpolated value carries no quote or angle bracket into the rail HTML');

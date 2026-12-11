@@ -76,7 +76,8 @@ import path from 'path';
 const REPO = path.resolve(new URL('..', import.meta.url).pathname);
 const DOMAINS_JS = path.join(REPO, 'src/public/next/views/domains.js');
 const DOMAINS_CSS = path.join(REPO, 'src/public/next/views/domains.css');
-const ONBOARDING_JS = path.join(REPO, 'src/public/next/views/onboarding.js');
+// The Setup release: the first-run panel is views/setup/ (onboarding.js deleted).
+const ONBOARDING_JS = path.join(REPO, 'src/public/next/views/setup/wire.js');
 
 const src = readFileSync(DOMAINS_JS, 'utf8');
 const cssSrc = readFileSync(DOMAINS_CSS, 'utf8');
@@ -810,31 +811,21 @@ section('§8  Source discipline — no new server capability, no mode branch');
 section('§9  The first-run panel stops telling an existing user to start over');
 // ═══════════════════════════════════════════════════════════════════════════
 {
-  const stepBlock = /domain:\s*\{[\s\S]*?\n  \},/.exec(onbSrc);
-  ok(!!stepBlock, 'the domain step is found in STEP_COPY');
-  const block = stepBlock ? stepBlock[0] : '';
-  ok(/[Aa]lready have/.test(block),
-     'step 2 now names the existing-user case — it used to say only "Create your first domain", ' +
-     'which is the wrong advice for the exact person this release exists for');
-  ok(/[Ss]tarting fresh|[Cc]reate a domain/.test(block),
-     'and still names the create path — both routes, neither hidden');
-  ok(/action: 'Open Domains'/.test(block),
-     'and the action is UNCHANGED — the panel points at the view that owns both routes');
-
-  ok(!/method:\s*'POST'|fetch\([^)]*\{\s*method/.test(onbSrc),
-     'the panel still POSTs NOTHING — a folder-switching call site inside a first-run panel ' +
-     'that has never mutated anything would be a new write path, not a copy edit');
-  ok(/STEP_ORDER = \['api-key', 'domain', 'ingest'\]/.test(onbSrc),
-     'and STEP_ORDER is untouched — nothing works without a model, so the key still comes first');
-  // READ THIS BEFORE TRUSTING THE LINE ABOVE. Since v3.61.0 STEP_ORDER is
-  // the KNOWLEDGE set, one of two (STEP_SETS), and the other one puts the
-  // key LAST and marks it optional — correctly, because the memory layer
-  // and the MCP bridge need no model. This assertion still means what it
-  // says: the order an existing wiki owner is shown is unchanged. It does
-  // NOT mean the panel has one order. scripts/test-next-onboarding.js §2b
-  // and §14 own the second set and the door that selects it.
-  ok(/const AGENT_STEP_ORDER = /.test(onbSrc),
-     '…and the pin above is scoped: a SECOND set exists, so this one is the knowledge path rather than the only path');
+  // RE-POINTED (the Setup release): views/onboarding.js's STEP_COPY /
+  // STEP_ORDER / AGENT_STEP_ORDER pins retired with the file. What §9 guards
+  // still holds and is pinned on Setup: an existing person is never told to
+  // start over (Setup opens by itself only with no domain, O8), and the panel
+  // never switches the folder or creates a domain itself.
+  const SM = await import('../src/public/next/views/setup/model.js');
+  const withDomain = { ok: true, counted: 2, ready: 0, next: 'get-started', sections: [
+    { id: 'get-started', shown: true, counted: true, state: 'needs-you', items: [{ id: 'first-domain', state: 'ready' }] },
+    { id: 'connect', shown: true, counted: true, state: 'needs-you', items: [] }] };
+  ok(SM.shouldAutoOpen({ overview: withDomain }) === false,
+     'a person who already has a domain (an existing knowledge folder) is never shown Setup by itself');
+  ok(!/method:\s*'POST'[^\n]*\/api\/domains|fetch\('\/api\/domains'[^)]*method|domains-path|\/api\/config\/domains/.test(onbSrc),
+     'the panel never creates a domain and never switches the folder — no new write path');
+  ok(/case 'domains':[\s\S]{0,200}navigate\('domains'\)[\s\S]{0,200}dm-new-domain-btn/.test(onbSrc),
+     'its "Create a domain" press opens Domains\' OWN create flow (the one create path)');
 }
 
 console.log('\n' + '─'.repeat(56));

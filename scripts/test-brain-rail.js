@@ -80,15 +80,17 @@ section('§2 one label per brain (B-26)');
   const d = drawerContent({ title: 'x', body: '', brain: 'team', kicker: 'Team’s brain · invite' });
   ok(/Team’s brain · invite/.test(words(d.drawer.headHtml)), 'a drawer kicker uses the short name');
   const rail = words(brainRail({ active: 'team' }));
-  ok(/Home Your brain Team’s brain Agents’ brain Backup Settings/.test(rail), 'the kit rail reads the same', rail);
+  ok(/Home Your brain Team’s brain Agents’ brain Setup Backup Settings/.test(rail), 'the kit rail reads the same', rail);
   ok(!Object.values(BRAINS).some((b) => /^Your (team|agents)/.test(b.name)), 'the long forms are gone from the kit');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§3 Backup (B-25)');
 {
-  eq(RAIL_FOOTER[0].rail, 'Backup', 'the kit footer word is Backup');
-  eq(RAIL_FOOTER[0].id, 'sync', '…the id stays sync');
+  eq(RAIL_FOOTER.find((x) => x.id === 'sync').rail, 'Backup', 'the kit footer word is Backup');
+  eq(RAIL_FOOTER.find((x) => x.rail === 'Backup').id, 'sync', '…the id stays sync');
+  // The Setup release (§C/§D): Setup leads the footer; its word comes from here.
+  eq(RAIL_FOOTER[0].id + ':' + RAIL_FOOTER[0].rail, 'setup:Setup', 'the footer starts with Setup (one source of the rail\'s words)');
   const h = words(syncHeader({ sentence: 'All your changes are on GitHub.', pro: false }));
   ok(/^Backup Backup and your computers/.test(h), 'the page: kicker Backup, title "Backup and your computers"', h.slice(0, 120));
 }

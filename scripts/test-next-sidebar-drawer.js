@@ -21,7 +21,7 @@
  *   §2  The JS drawer query equals the CSS band that makes #sidebar a drawer.
  *   §3  createSidebarDrawer(), RUN against a recording fake DOM: every way in
  *       and out, and every click and Escape it must leave alone.
- *   §4  The guide's top dock: onboarding.js publishes the height, shell.css
+ *   §4  The Setup dock (the Setup release; the guide's top dock retired): shell.css
  *       reads that same property in the same band, the default is defined,
  *       and closing removes it — the last one executed, not read.
  *   §5  Wiring: app.js binds the toggle on every rail rebuild; index.html
@@ -47,7 +47,9 @@ function eq(a, b, msg) { ok(a === b, `${msg} (got ${show(a)}, expected ${show(b)
 function section(t) { console.log('\n' + t); }
 
 const shellCss = stripComments(read('shell.css'));
-const obCss = stripComments(read('views/onboarding.css'));
+// The Setup release: the first-run guide (views/onboarding.css) was replaced by
+// the Setup dock (views/setup/setup.css).
+const obCss = stripComments(read('views/setup/setup.css'));
 
 // ── A small cascade evaluator over one stylesheet ──────────────────────────
 // Top-level rules and `@media (max-width: Npx)` blocks only — which is all the
@@ -124,8 +126,9 @@ function layoutAt(vw) {
     sidebarInGrid: !sidebarFixed,
     sidebarW: px('var(--app-sidebar-w)', vw),
     sidebarCol: px('var(--app-sidebar-col)', vw),
-    guideTopDock: /var\(--guide-dock-h\)/.test(valueAt('body.guide-docked .main', 'margin-top', vw) || ''),
-    guidePadRight: valueAt('body.guide-docked .main', 'padding-right', vw),
+    // The Setup release: the Setup dock reserves its width beside #main at
+    // 900 px and up; below it overlays the right edge (no reservation).
+    setupPad: valueAt('body.setup-docked .main', 'padding-right', vw),
   };
 }
 
@@ -138,13 +141,12 @@ section('§1  The geometry at each band, evaluated from shell.css');
   eq(w1440.main, 1096, '1440: main column 1096px (unchanged)');
   eq(w1100.main, 756, '1100: main column 756px (unchanged — the full band starts here)');
   ok(w1440.sidebarInGrid && w1100.sidebarInGrid, '>= 1100: the sidebar is a grid column');
-  ok(!w1440.guideTopDock && !w1100.guideTopDock, '>= 1100: the guide docks on the RIGHT, as before');
+  ok(/var\(--setup-dock-w\)/.test(w1440.setupPad || '') && /var\(--setup-dock-w\)/.test(w1100.setupPad || ''), '>= 1100: the Setup dock reserves its width on the RIGHT', JSON.stringify([w1440.setupPad, w1100.setupPad]));
   // 800-1099: sidebar 240.
   eq(w1099.sidebarW, 240, '1099: the sidebar narrows to 240px');
   eq(w800.main, 488, '800: main column 488px (was 456)');
   ok(w800.sidebarInGrid, '800: still a grid column — the drawer band starts BELOW 800');
-  ok(w800.guideTopDock && w1099.guideTopDock, '800-1099: the guide docks along the TOP (margin-top reads --guide-dock-h)');
-  eq(w800.guidePadRight, '0', '...and the right-hand strip is released, not kept alongside');
+  ok(/var\(--setup-dock-w\)/.test(w1099.setupPad || '') && !/setup-dock/.test(w800.setupPad || ''), '900-1099 reserves the dock\'s strip; at 800 it overlays instead (no strip that would starve the column)', JSON.stringify([w1099.setupPad, w800.setupPad]));
   // < 800: drawer.
   ok(!w568.sidebarInGrid, '568: the sidebar leaves the grid (position: fixed — a drawer)');
   // 600-799: the rail column and the main column (the drawer band).
@@ -364,48 +366,18 @@ const isOpen = (t) => t.body.classList.contains('sidebar-open');
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-section('§4  The guide\'s top dock — publish, read, default, remove');
+section('§4  The Setup dock — one width, reserved beside #main, overlay when narrow');
 // ═════════════════════════════════════════════════════════════════════════
+// RETIRED BY NAME (the Setup release): the guide's top dock (DOCK_H_VAR /
+// --guide-dock-h, watchDockHeight / unwatchDockHeight, the 45vh cap) left with
+// views/onboarding.js. The Setup panel docks on the right only.
 {
-  const obSrc = read('views/onboarding.js');
-  const obCode = stripComments(obSrc);
-  const varName = (/const DOCK_H_VAR = '(--[a-z0-9-]+)';/.exec(obCode) || [])[1];
-  ok(!!varName, 'onboarding.js names the height property it publishes');
-  ok(new RegExp('\\' + varName + '\\s*:\\s*0px').test(shellCss), `shell.css defines ${varName} with a 0px default (never undefined)`);
-  ok(/var\(--guide-dock-h\)/.test(valueAt('body.guide-docked .main', 'margin-top', 800) || ''),
-    'and the narrow band reads that SAME property as the main column\'s margin-top');
-  eq(varName, '--guide-dock-h', 'the published name and the read name are one name');
-  // Same breakpoint on both sides of the handshake.
-  const obNarrow = /@media\s*\(\s*max-width:\s*(\d+)px\s*\)\s*\{[^{}]*\.obp-panel\s*\{[^}]*width:\s*100%/.exec(obCss);
-  ok(!!obNarrow, 'onboarding.css widens the card to the column in a max-width band');
-  ok(!!obNarrow && layoutAt(Number(obNarrow[1])).guideTopDock && !layoutAt(Number(obNarrow[1]) + 1).guideTopDock,
-    `and that band's edge (${obNarrow && obNarrow[1]}px) is the shell's top-dock edge exactly`);
-  ok(/\.obp-panel\s*\{[^}]*max-height:\s*45vh/.test(obCss.slice(obNarrow ? obNarrow.index : 0)),
-    'the top-docked card is capped at 45vh, so the view always keeps most of the window');
-  // EXECUTE watch/unwatch against a fake document.
-  const watchSrc = functionSource(obCode, 'watchDockHeight');
-  const unwatchSrc = functionSource(obCode, 'unwatchDockHeight');
-  ok(!!watchSrc && !!unwatchSrc, 'both functions extract');
-  const props = new Map();
-  const fakeDoc = { documentElement: { style: { setProperty: (k, v) => props.set(k, v), removeProperty: (k) => props.delete(k) } } };
-  let observed = null, disconnected = 0, roCb = null;
-  class FakeRO { constructor(cb) { roCb = cb; } observe(el) { observed = el; } disconnect() { disconnected++; } }
-  const run = new Function('document', 'ResizeObserver',
-    `const DOCK_H_VAR = ${JSON.stringify(varName)}; let dockHeightObserver = null;\n${watchSrc}\n${unwatchSrc}\nreturn { watchDockHeight, unwatchDockHeight };`);
-  const api = run(fakeDoc, FakeRO);
-  let h = 263.2;
-  const el = { getBoundingClientRect: () => ({ height: h }) };
-  api.watchDockHeight(el);
-  eq(props.get('--guide-dock-h'), '264px', 'opening publishes the wrapper height, rounded UP (never a 1px overlap)');
-  ok(observed === el, 'and keeps watching it');
-  h = 180; roCb();
-  eq(props.get('--guide-dock-h'), '180px', 'a resize (a step ticks, text re-wraps) republishes');
-  api.unwatchDockHeight();
-  ok(!props.has('--guide-dock-h'), 'closing REMOVES the property, so the shell\'s 0px default restores the layout exactly');
-  eq(disconnected, 1, 'and disconnects the observer');
-  ok(callSiteCount(obSrc, 'watchDockHeight', { within: 'openPanel' }) === 1, 'openPanel() starts the watch');
-  ok(callSiteCount(obSrc, 'unwatchDockHeight', { within: 'closePanel' }) === 1, 'closePanel() ends it');
+  ok(/--setup-dock-w:\s*420px/.test(shellCss), 'shell.css declares the dock width ONCE (420 px, contract §1)');
+  ok(/\.su-dock\s*\{[^}]*width:\s*var\(--setup-dock-w\)/.test(obCss), 'setup.css draws the dock FROM that width (never a second literal)');
+  ok(!/\.su-dock\s*\{[^}]*(?:\b|-)(?:420|560)px/.test(obCss), 'control: no width literal in the dock rule');
+  ok(!/guide-docked|--guide-dock-h/.test(shellCss.replace(/\/\*[\s\S]*?\*\//g, '')), 'no rule of the retired guide dock is left behind');
 }
+
 
 // ═════════════════════════════════════════════════════════════════════════
 section('§5  Wiring — app.js, index.html');

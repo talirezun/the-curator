@@ -100,7 +100,7 @@ section('§2 every door resolves (P5-D1: no door in the app breaks)');
   ok(M.resolveSettingsSection('') === null && M.resolveSettingsSection(null) === null && M.resolveSettingsSection('bogus') === null, 'an empty or unknown name is no door (the landing tab stands)');
   // The doors the app's own modules ask for, read from where they ask.
   const asked = new Set();
-  for (const f of ['views/domains.js', 'views/memory.js', 'views/onboarding.js', 'shared/ai-run.js', 'views/ingest.js', 'views/chat.js']) {
+  for (const f of ['views/domains.js', 'views/memory.js', 'views/setup/wire.js', 'shared/ai-run.js', 'views/ingest.js', 'views/chat.js']) {
     const s = readFileSync(join(ROOT, 'src/public/next', f), 'utf8');
     for (const m of s.matchAll(/requestSettingsSection\('([a-z-]+)'\)/g)) asked.add(m[1]);
   }

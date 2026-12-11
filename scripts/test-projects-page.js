@@ -1621,7 +1621,8 @@ section('§19b re-audit 2 item 2 — "+ New project" with no domain lands IN the
   ok(!/marked read first|plan them under Documents at start/.test(mv.replace(/^\s*(\/\/|\*).*$/gm, '')), 'item 8: no on-screen "marked read first" / "plan them under Foundations at start" (Always read / When needed / Hidden)');
   ok(!/“\+ Add an agent harness” brings it back/.test(mv) && /“Connect an agent harness” brings it back/.test(mv), 'item 8: the Remove toast names the control both modes draw, "Connect an agent harness" (6.1, P6-D0)');
   ok(!/said\.push\(HARNESS_LABEL/.test(mv), 'item 8: Simple\'s Starting kit says no "harness" in its settings line');
-  ok(!/Project context and the bridge/.test(readFileSync(join(ROOT, 'src/public/next/views/onboarding.js'), 'utf8')), 'item 8: first-run says "Projects", not "Project context"');
+  // The Setup release: the first-run panel is views/setup/ (onboarding.js was deleted).
+  ok(!/Project context and the bridge/.test(['model.js', 'page.js', 'wire.js'].map((f) => readFileSync(join(ROOT, 'src/public/next/views/setup', f), 'utf8')).join('')), 'item 8: first-run says "Projects", not "Project context"');
   // RETIRED BY NAME (round 3, P7-7): 'item 8: Pro Agents never says "Last
   // save never"…' and '...CONTROL: with no save at all it says "not yet"' —
   // Pro's Agents table is the steps table; its "Saved from here" cell says

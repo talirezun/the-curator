@@ -40,6 +40,7 @@ import { snoozedDrawerBody, foldersDrawerBody } from './home/page.js';
 import { openReader, closeReader } from '../app.js';
 import { showToast } from '../shared/toast.js';
 import { requestBackupDrawer } from './sync.js';
+import { openSetup, onSetupOverview, setupOverview } from './setup/wire.js';
 
 // ── v4.13.0 SNOOZE (N-8; CONTRACT §1.8) — this computer only ─────────────
 // The rule (shared/needs-snooze-rule.js, P1's, pure) is loaded on demand: a
@@ -252,6 +253,7 @@ function modelOf(data) {
     backupLine: s && s.configured === true ? (s.lastSync ? 'this computer: ' + HM.backupWords(s) : 'not backed up yet') : '',
     subline: thisComputerLineHtml(data.computers, 'hm', false),
     chip: HM.backupChip(s),
+    setupChip: HM.setupChip(setupOverview()),
     cards: HM.homeCards({ ...data, snoozed: split.snoozed }), sentence: HM.homeSentence({ ...data, needsCount: HM.needsCount(needs) }), flow: HM.homeFlow(data),
     folder: data.folder, missing: data.missing,
   };
@@ -334,6 +336,7 @@ function onAct(token, el) {
       return;
     }
     case 'ask': navigate('chat'); return;
+    case 'setup': openSetup({ focus: true, from: 'hm-setup-chip' }); return;
     case 'add': navigate('ingest'); return;
     case 'pro-on': setPro(true); return;
     case 'retry': refresh(token).catch((err) => reportAsyncMountFailure(token, err)); return;
@@ -365,6 +368,9 @@ function onHomeSyncStatus(r) {
   paint(myToken);
 }
 onSyncStatus(onHomeSyncStatus);
+
+// The Setup release: a new Setup reading repaints the chip (one source).
+onSetupOverview(() => { if (homeCache && painted && isCurrentMount(myToken)) paint(myToken); });
 
 if (typeof onProChange === 'function') {
   onProChange(() => { if (isCurrentMount(myToken) && painted) paint(myToken); });

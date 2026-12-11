@@ -19,7 +19,7 @@
 
   /* ── THE RAIL COLUMN (named AND widened, v3.49.0) ─────────────────────
      This width was a bare `60px` literal in FOUR places — #app-shell's grid
-     template, .reader-scrim's left offset, --guide-dock-w's calc, and a
+     template, .reader-scrim's left offset, and a
      comment describing the first. Naming it was a prerequisite for
      v3.49.0's captions: the rail had to be measured against its widest
      caption, and a width you can only change in four places at once is a
@@ -53,7 +53,7 @@
      block at the end of this file), and this drops to 0 there while
      --app-sidebar-w keeps meaning "how wide the sidebar is". Everything that
      clips itself to the MAIN column's screen region — .reader-scrim, the
-     first-run guide (views/onboarding.css) and --guide-dock-w — reads THIS
+     Setup dock (views/setup/setup.css) — reads THIS
      name, so they follow the main column into drawer mode with no second
      set of media queries. */
   --app-sidebar-col: var(--app-sidebar-w);
@@ -953,6 +953,121 @@ textarea {
    A step, not motion: reduced motion holds it the same way. */
 .rail-badge.is-checking { opacity: 0.5; }
 
+/* ── THE RAIL'S BOTTOM GROUP, C2-final (owner §D, 2026-12-11) ────────────────
+   divider · Setup · Backup · divider · the Pro tile · the theme pair ·
+   Settings. Items stay inside 60 px so a focus ring (1.5 px keyline + 4 px
+   halo) ends inside the 72 px rail (REVIEW S3); text on the type scale
+   (--text-2xs, S2); real borders for forced colours (S12). */
+.rail-foot-divider {
+  /* The footer's two hairlines (C2-final): the same mark as .rail-divider,
+     its own class so the nav's divider rule (RAIL_DIVIDER_AFTER) stays one. */
+  width: var(--space-12); height: var(--hairline-w); background: var(--hairline);
+  margin: var(--space-1) 0; flex: none;
+}
+.rail-ico { display: grid; place-items: center; width: 22px; height: 22px; flex: none; }
+
+/* Setup: the panel's ring (greyscale track), the ◆ in its hollow, "N/M". */
+.rail-setup-ring { position: relative; display: grid; place-items: center; width: 24px; height: 24px; flex: none; }
+.rail-setup-ring .pring { gap: 0; --pring-color: var(--text); }
+.rail-setup-ring .pring-track { stroke: color-mix(in srgb, var(--text-3) 40%, transparent); }
+.rail-setup-ring .pring-orbit, .rail-setup-ring .pring-settled, .rail-setup-ring .pring-text,
+.rail-setup-ring .pring-label, .rail-setup-ring .pring-sub { display: none; }
+.rail-setup-blank { width: 20px; height: 20px; border-radius: var(--radius-full); border: 2px dashed color-mix(in srgb, var(--text-3) 60%, transparent); box-sizing: border-box; }
+.rail-setup-need {
+  position: absolute; left: 8.5px; top: 8.5px; width: 7px; height: 7px;
+  background: var(--st-need); transform: rotate(45deg); border-radius: 1px;
+  outline: 1px solid transparent;
+}
+.rail-setup-cap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.rail-setup-sub { font: var(--weight-medium) var(--text-2xs)/1 var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+/* Open: the row-active plate (never the active view's accent tint). */
+.rail-btn.rail-setup[aria-expanded="true"] { background: var(--mat-row-active); border-color: var(--border); }
+
+/* ONE badge system (REVIEW S1/S5): Home's ◆ N and Backup's N are the same
+   puck; forced colours keep its edge. */
+.rail-badge { outline: 1px solid transparent; }
+.rail-badge.rail-wait { border: 1px solid var(--border-strong); box-shadow: 0 0 0 2px var(--mat-sidebar); line-height: 13px; box-sizing: border-box; }
+
+/* The Pro tile: 60 px, a neutral --border-strong frame and a faint plate in
+   EVERY state (C2-1: never --accent-tint / --accent-border, which mean "you
+   are here"). ON is said three ways: the switch goes solid --accent, the
+   glyph and the word take --accent-text. */
+.rail-pro-tile {
+  width: 60px; min-height: 54px; box-sizing: border-box; margin: var(--space-1) 0 0;
+  padding: 7px 0 6px; border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong); --rpt-plate: var(--mat-row-hover); background: var(--rpt-plate);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; color: var(--text-2); font: inherit; flex: none;
+  transition: background var(--t-state), transform var(--t-press);
+}
+.rail-pro-tile:hover { --rpt-plate: var(--mat-row-active); background: var(--rpt-plate); }
+.rail-pro-tile:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.rail-pro-tile:active { --rpt-plate: var(--mat-row-active); background: var(--rpt-plate); transform: scale(var(--press-scale)); }
+.rail-pro-row { display: flex; align-items: center; gap: 5px; }
+.rail-pro-glyph { display: grid; place-items: center; width: 16px; height: 16px; color: var(--text-3); }
+.rail-pro-glyph svg { width: 16px; height: 16px; }
+.rail-pro-track {
+  position: relative; width: 34px; height: 20px; box-sizing: border-box;
+  border-radius: var(--radius-full); border: 1px solid var(--text-3); background: var(--surface-sunken); flex: none;
+}
+.rail-pro-knob {
+  position: absolute; top: 1px; left: 1px; width: 16px; height: 16px;
+  border-radius: var(--radius-full); background: var(--text-2); transition: transform var(--t-press);
+}
+[data-theme="light"] .rail-pro-knob { background: var(--text-3); }
+.rail-pro-word { font: var(--weight-bold) var(--text-2xs)/1 var(--font-sans); letter-spacing: 0.1em; text-transform: uppercase; }
+.rail-pro-tile[aria-checked="true"] .rail-pro-track { background: var(--accent); border-color: var(--accent); }
+/* C2-1: pro.css's "glowing switch" ([data-pro-switch][aria-checked="true"])
+   must never reach the TILE — its frame and plate stay neutral in every
+   state. This selector out-ranks it (one class more). */
+html[data-pro="on"] .rail-pro-tile[data-pro-switch][aria-checked="true"] { background: var(--rpt-plate); box-shadow: none; }
+html[data-pro="on"] .rail-pro-tile[data-pro-switch][aria-checked="true"]:focus-visible { box-shadow: var(--ring-focus); }
+.rail-pro-tile[aria-checked="true"] .rail-pro-knob { transform: translateX(14px); background: var(--text-on-accent); }
+.rail-pro-tile[aria-checked="true"] .rail-pro-glyph,
+.rail-pro-tile[aria-checked="true"] .rail-pro-word { color: var(--accent-text); }
+
+/* The theme pair: sun | moon, the active half filled; 28 px hit boxes. */
+.rail-theme {
+  display: flex; gap: 2px; padding: 2px; margin: var(--space-4) 0;
+  border-radius: var(--radius-full); border: 1px solid var(--border-strong);
+  flex: none; outline: 1px solid transparent;
+}
+.rail-theme-half {
+  position: relative; width: 27px; height: 24px; border: 0; border-radius: var(--radius-full);
+  background: transparent; color: var(--text-3); display: grid; place-items: center;
+  cursor: pointer; padding: 0; font: inherit;
+  transition: background var(--t-state), transform var(--t-press);
+}
+.rail-theme-half::before { content: ""; position: absolute; inset: -2px 0; }
+[data-theme="light"] .rail-theme-half { color: var(--text-2); }
+.rail-theme-half svg { width: 14px; height: 14px; }
+.rail-theme-half:not([aria-checked="true"]):hover { background: var(--mat-row-hover); color: var(--text); }
+.rail-theme-half[aria-checked="true"] { background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--text); outline: 1px solid transparent; }
+[data-theme="light"] .rail-theme-half[aria-checked="true"] { background: var(--surface-raised); box-shadow: 0 0 0 1px var(--border-strong), var(--elev-1); }
+.rail-theme-half:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
+.rail-theme-half:active { transform: scale(var(--press-scale-icon)); }
+@media (prefers-reduced-motion: reduce) {
+  .rail-pro-tile:active, .rail-theme-half:active { transform: none; }
+}
+
+/* ── THE SETUP DOCK (the Setup release; views/setup/setup.css draws it) ─────
+   The panel is fixed to the right edge; the shell RESERVES its width while it
+   is open (body.setup-docked) so the page beside it reflows instead of being
+   covered — the same handshake the old first-run guide used. ONE width,
+   declared here beside the padding that consumes it. Below 900 px the panel
+   overlays the right edge instead (still no scrim). */
+:root {
+  --setup-dock-w: 420px;
+  --setup-dock-w-pro: 560px;
+}
+body.setup-docked .main { padding-right: var(--setup-dock-w); }
+html[data-pro="on"] body.setup-docked .main { padding-right: var(--setup-dock-w-pro); }
+@media (max-width: 899px) {
+  :root { --setup-dock-w: min(420px, 100vw); --setup-dock-w-pro: min(420px, 100vw); }
+  body.setup-docked .main { padding-right: 0; }
+  html[data-pro="on"] body.setup-docked .main { padding-right: 0; }
+}
+
 /* v4.2: `.rail-avatar` (a decorative gradient circle at the foot of the
    rail) is removed — owner, 2026-11-26. */
 
@@ -1194,72 +1309,13 @@ textarea {
   .content-reveal { animation: none; }
 }
 
-/* ── First-run guidance dock ─────────────────────────────────────────────
-   views/onboarding.js's guidance panel is `position: fixed` over the
-   top-right of this column. Fixed takes NO space, so before this rule the
-   card simply COVERED whatever the view painted underneath it — and the
-   card is `pointer-events: auto`, so it swallowed the clicks too.
-   Measured at 1280x800, document.elementFromPoint over the centre of each
-   control returned the PANEL, not the control:
-     Domains  — "Ask this domain" (the view's primary action)
-     Settings — the API key rows' "Disconnect" and "Replace" buttons,
-                i.e. the exact controls the panel's own step 1 sends the
-                user to Settings to use
-   plus (cosmetic) Chat's "N pages in scope" readout and a text tail on
-   four views. Not a cosmetic defect: two views had unreachable controls.
-
-   It cannot just move somewhere emptier. R7 is binding — the panel "must
-   not block the composer: someone who would rather just type is never
-   trapped" — and the chat composer is bottom-anchored, centred, max-width
-   780px, so BOTH bottom corners land on it at ordinary sizes (at 1440 it
-   leaves 164px to its left; the card needs 340). Top-left covers the scope
-   pills, which are interactive. Top-right is the only free corner, and the
-   real fix is therefore to make that corner genuinely free.
-
-   So the shell RESERVES the strip while the panel is open:
-   views/onboarding.js adds `.guide-docked` to <body>, the main column's
-   content box ends before the card begins, and content REFLOWS instead of
-   being covered. Removing the class restores the layout exactly — a class
-   toggle is the whole of the state, so there is nothing that can be left
-   half-unwound on dismiss.
-
-   --guide-dock-w is declared HERE, immediately beside the padding that
-   consumes it, and views/onboarding.css DERIVES the card's own width from
-   it (`calc(var(--guide-dock-w) - 28px)`) rather than repeating 340px.
-   Two hand-maintained copies of one width is precisely how a reservation
-   silently stops covering the thing it was reserved for — the defect
-   above, re-armed. The 28px is .obp-root's own 16px right padding plus a
-   12px gap between the content edge and the card.
-
-   The min() is the narrow-window answer, and it is deliberately ONE
-   formula rather than a second layout mode: above ~1180px the dock is a
-   flat 368px (the design's 340px card, unchanged); below that it shrinks
-   WITH the column instead of starving it, so the card gets narrower and
-   the overlap still never returns. SUPERSEDED BELOW 1100px (v3.76.0): the
-   shell gained real width bands (the RESPONSIVE SHELL block at the end of
-   this file), and there the guide docks along the TOP instead — 42% of a
-   500-790px column is what left the view ~200px wide. This formula still
-   governs 1100px and up, unchanged. Accepted cost,
-   stated rather than hidden: on a very narrow window the card's text gets
-   cramped, and on first run the view paints full-width for a frame before
-   the panel's two GETs resolve and the dock appears (docking optimistically
-   would instead flash a gutter for every already-set-up user, which is the
-   worse direction).
-
-   Both consumers resolve against the VIEWPORT, never a percentage: a `%`
-   here would resolve against .main's grid area while the same `%` in
-   .obp-panel's width resolves against .obp-root's narrower content box, so
-   the two would silently mean different lengths. */
-:root {
-  --guide-dock-w: min(368px, calc((100vw - var(--app-rail-w) - var(--app-sidebar-col)) * 0.42));
-  /* The first-run guide's HEIGHT, published by views/onboarding.js while it
-     is open. Read only below 1100px, where the guide docks along the TOP of
-     the main column instead of the right (see the RESPONSIVE SHELL block). */
-  --guide-dock-h: 0px;
-}
-body.guide-docked .main {
-  padding-right: var(--guide-dock-w);
-}
+/* ── First-run guidance dock: RETIRED (the Setup release) ─────────────────
+   views/onboarding.js and its `.guide-docked` / --guide-dock-w / --guide-dock-h
+   handshake are gone; the Setup panel docks with `body.setup-docked` and
+   --setup-dock-w (THE SETUP DOCK, beside the rail's bottom group above). The
+   finding that made the reservation necessary still holds and is why Setup
+   reserves its width too: a fixed panel takes no space, so without it the
+   panel covered (and swallowed clicks on) the controls it points at. */
 
 /* ── THE APP-WIDE EYEBROW OVERRIDE THAT USED TO LIVE HERE, AND WHY IT IS GONE ─
    There WAS a `.cur-eyebrow { color: var(--text-2) }` rule at this point. It is
@@ -2843,17 +2899,6 @@ body.guide-docked .main {
 
 @media (max-width: 1099px) {
   :root { --app-sidebar-w: 240px; }
-
-  /* The guide docks on TOP. `margin-top` on the scroll container, not
-     `padding-top`: padding scrolls away with the content and the fixed card
-     would cover it again from the first scroll onward; a margin shortens
-     the scroll box itself, so nothing ever sits under the card. The grid
-     row is 100vh and the item stretches, so the margin is taken from the
-     column's height, not added below it. */
-  body.guide-docked .main {
-    padding-right: 0;
-    margin-top: var(--guide-dock-h);
-  }
 }
 
 @media (max-width: 799px) {

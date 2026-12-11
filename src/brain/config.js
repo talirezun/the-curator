@@ -2281,6 +2281,65 @@ export function setUiState(patch) {
   return { state: getUiState(), refused };
 }
 
+// ── SETUP'S OWN STATE (the Setup release, S4; contract §6) ─────────────────
+// `ui.setup` = { dismissed, agentsOnly, messaging } — per computer, never
+// synced (this file lives under the user-data dir). A STRUCTURED field beside
+// the literal table above, and just as closed: each key has its own allow-list
+// (two booleans and one of 'agentlink' | 'copy' | null). An unknown key or a
+// value outside its list is REFUSED and named, never stored; no free JSON ever
+// reaches the file that holds the API keys. A stored value that is not on its
+// list reads as the default.
+const SETUP_STATE_SPEC = Object.freeze({
+  dismissed: Object.freeze([true, false]),
+  agentsOnly: Object.freeze([true, false]),
+  messaging: Object.freeze(['agentlink', 'copy', null]),
+});
+const SETUP_STATE_DEFAULT = Object.freeze({ dismissed: false, agentsOnly: false, messaging: null });
+
+/** The field table, for the route and the tests. */
+export function setupStateSpec() { return SETUP_STATE_SPEC; }
+
+/** Setup's stored choices, every key present (defaults where unrecorded). */
+export function getSetupState() {
+  const cfg = readRaw();
+  const stored = cfg && cfg.ui && typeof cfg.ui === 'object' && cfg.ui.setup && typeof cfg.ui.setup === 'object' && !Array.isArray(cfg.ui.setup) ? cfg.ui.setup : {};
+  const out = {};
+  for (const k of Object.keys(SETUP_STATE_SPEC)) {
+    const v = Object.hasOwn(stored, k) ? stored[k] : SETUP_STATE_DEFAULT[k];
+    out[k] = SETUP_STATE_SPEC[k].includes(v) ? v : SETUP_STATE_DEFAULT[k];
+  }
+  return out;
+}
+
+/**
+ * Records Setup's choices. `patch` must be a plain object; each key is checked
+ * against its own allow-list. Returns `{ setup, refused }` (refused names
+ * every key that was not written and why), like setUiState.
+ */
+export function setSetupState(patch) {
+  const refused = [];
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    return { setup: getSetupState(), refused: [{ field: 'setup', reason: 'invalid_value' }] };
+  }
+  const before = getSetupState();
+  const next = { ...before };
+  let changed = false;
+  for (const k of Object.keys(patch)) {
+    if (!Object.hasOwn(SETUP_STATE_SPEC, k)) { refused.push({ field: 'setup.' + k, reason: 'unknown_field' }); continue; }
+    const v = patch[k];
+    if (!SETUP_STATE_SPEC[k].includes(v)) { refused.push({ field: 'setup.' + k, reason: 'invalid_value' }); continue; }
+    if (next[k] !== v) { next[k] = v; changed = true; }
+  }
+  if (changed) {
+    const cfg = readRaw();
+    const ui = cfg && typeof cfg.ui === 'object' && cfg.ui ? { ...cfg.ui } : {};
+    ui.setup = next;
+    cfg.ui = ui;
+    writeRaw(cfg);
+  }
+  return { setup: getSetupState(), refused };
+}
+
 /**
  * Returns the effective API key for a provider.
  * Priority: .curator-config.json → process.env → null

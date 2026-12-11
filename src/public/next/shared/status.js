@@ -155,12 +155,15 @@ export const MARKER_WORDS = Object.freeze({
   // 'Last backup not known here', 'Changes not counted'. The age and count
   // forms ("Backed up 2 h ago", "14 changes waiting") are composed by
   // views/sync/page.js stateMark in the same markup.
-  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works']),
+  // The Setup release (S4, contract §1.2): 'Connected' (Setup's Connect
+  // section), 'Update ready' (an earlier known block: optional, never ◆),
+  // 'Coming next' (a section that is not built yet: Orchestrate).
+  'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected']),
   'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
-  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet']),
+  'off': Object.freeze(['Off', 'Not set up', 'Not yet', 'Not connected', 'Not connected here', 'Never saved there', 'Not on this project', 'Not checked', 'Connected in the Claude app only', 'Not in the backup', 'Not backed up yet', 'Coming next']),
   // v4.13.0 (owner T1): 'Connected · entry not found' — a harness PROVEN
   // connected on this computer (it called within the in-use window, or its
   // connection is open now) whose settings entry The Curator did not find.
@@ -172,7 +175,7 @@ export const MARKER_WORDS = Object.freeze({
   // v4.12.0 (one meaning per word): 'in use now' — the ONLY live-use
   // phrase, a tool call from this computer within 10 minutes. Drawn by
   // inUseNowMark() below: the neutral ●, never a brain accent, never amber.
-  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now']),
+  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'Update ready']),
 });
 
 /** The marker's kinds: the chip's six (STATUS_KINDS) plus the marker-only

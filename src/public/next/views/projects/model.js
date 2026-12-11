@@ -2035,6 +2035,9 @@ export const REASON_OF_KIND = Object.freeze({
   'block-wrong': 'Wrong project',
   'block-cap': 'Instructions cut off',
   'block-outdated': 'Instructions old',
+  // The Setup release (contract §5.3, O6): an EARLIER shipped block reads
+  // "Update ready" — optional, never ◆, never a need, so no reason word.
+  'block-update-ready': null,
   'wrong-scope': 'Saves under another name',
   'repo-missing': 'Folder not set',
   'marker-missing': 'No instructions',
@@ -2147,6 +2150,8 @@ export function fileWord(rec) {
   if (!rec.present) return { kind: 'needs-you', word: 'missing' };
   if (!rec.hasBlock) return { kind: 'needs-you', word: 'no instructions' };
   if (rec.wrongProject) return { kind: 'needs-you', word: 'another project' };
+  // O6: an earlier shipped block is an optional update, never ◆.
+  if (!rec.current && rec.updateReady === true) return { kind: 'waiting', word: 'update ready' };
   if (!rec.current) return { kind: 'needs-you', word: 'old' };
   return { kind: 'ready', word: rec.edited === true ? 'current + your edits' : 'current' };
 }
@@ -2989,4 +2994,26 @@ export function everySaveSum(totals, o = {}) {
     if (Number.isInteger(t.replaced)) bits.push('+ ' + fmtCount(t.replaced) + ' replaced (headline only)');
   }
   return bits.join(' ') + comp;
+}
+
+/**
+ * THE "UPDATE READY" ROW (the Setup release, contract §5.4, picture s5): the
+ * server's optional updates (`collectProjectSetup().updates`, counted in
+ * `counts.updateReady`, never in `counts.toFix`) → one row on the Agent
+ * harnesses tab: the files, the agent harnesses that read them, and the
+ * press that opens the one-press update in Setup (a preview first). Never a
+ * need, never ◆, never counted on Home. null when there is none.
+ */
+export function updateReadyOf(data) {
+  const ups = (Array.isArray(data && data.updates) ? data.updates : []).filter((u) => u && u.kind === 'block-update-ready');
+  const n = data && data.counts && Number.isInteger(data.counts.updateReady) ? data.counts.updateReady : ups.length;
+  if (!ups.length || n === 0) return null;
+  const files = [...new Set(ups.map((u) => u.file).filter(isStr))].sort();
+  const harnesses = [...new Set(ups.map((u) => u.tool).filter(isStr))];
+  return {
+    domain: isStr(data.domain) ? data.domain : '', project: isStr(data.project) ? data.project : '',
+    files, harnesses, count: n,
+    title: 'Agent instructions · Update ready',
+    line: 'The Curator’s section has new words. Update it in ' + files.join(' and ') + ' in one press; nothing is wrong without it.',
+  };
 }
