@@ -236,6 +236,16 @@ The request itself must name the folder the confirm showed; a request without on
 
 A second press after the folder has gone answers that it was already set aside, and says where it is. The outcome stays under the Connect form until this computer connects.
 
+## Antigravity says "models unavailable" (HTTP 429, RESOURCE_EXHAUSTED)
+
+This one has no code, and it does not come from The Curator. It appears in **Google Antigravity** after The Curator's agent instructions were pasted into `AGENTS.md` or `GEMINI.md`.
+
+| | |
+|---|---|
+| **Cause** | Antigravity puts `AGENTS.md` and `GEMINI.md` into the model's system prompt, and Google's service refuses every request while those files hold a conditional line that tells the reader which scope name to use when it is Claude Code. The Curator's instructions before version 4.16.0 had one such line, in the sentence that names the scope each agent harness saves under. It is not a quota or billing problem. The same section in `CLAUDE.md` does no harm. |
+| **Fix** | Open **Agents' brain**, the project, **Agent harnesses**. Setup marks the file *can stop Antigravity answering* and offers **Update The Curator instructions** (one press; your own lines stay). |
+| **By hand** | In `AGENTS.md` or `GEMINI.md`, write the sentence as `"claude-code" for Claude Code, "antigravity" for Antigravity, "opencode" for opencode, otherwise your agent harness's own name`, then restart Antigravity. |
+
 ## Where the sentences come from
 
 The sentences in the "What you see" column are not copied by hand. `scripts/build-error-catalogue.mjs` produces them by calling the same code the app uses to write them, and `npm test` fails if this page and the app ever disagree (`scripts/test-error-catalogue.js`). To change a message, change it in the code (`src/public/next/shared/user-errors.js`, or `src/brain/sync.js` for Backup), then run `node scripts/build-error-catalogue.mjs`.

@@ -33,7 +33,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { shortMachineNames, groupComputers2, computerNames } from '../public/next/shared/machine-name.js';
-import { renderTemplate, KNOWN_BLOCKS } from '../public/next/shared/agent-instructions.js';
+import { renderTemplate, KNOWN_BLOCKS, composeKnownBlock, stopsAntigravity } from '../public/next/shared/agent-instructions.js';
 import {
   MCP_SERVER_NAME, adapterFor, displayTemplate, listHarnesses, resolveTemplates, skillRootsFor, harnessSurfaces, surfaceJson,
 } from './harness-adapters.js';
@@ -1818,6 +1818,19 @@ export function collectProjectSetup(o) {
           detail: 'Replace them with this project’s instructions at the very top, then commit and push.',
           simpleText: `The instruction file ${best.name} in ${repoDisplay} names another project (${best.namesProject}), so ${label} opens that one instead of ${domain}/${project}.`,
         }, blockFixes(best.name, 'Use this project’s Curator instructions'));
+      } else if (best.updateReady && !best.current && !(cap && best.blockPastCap) && best.name !== 'CLAUDE.md'
+        && stopsAntigravity(composeKnownBlock(KNOWN_BLOCKS.find((e) => e.id === best.knownBlock)))) {
+        // v4.16.0 rev 2 — an earlier shipped text that holds the sentence Google
+        // Antigravity's backend refuses ("if you are Claude Code"). In CLAUDE.md
+        // that is only an update; in AGENTS.md / GEMINI.md Antigravity puts the
+        // file in its system prompt and every request fails (HTTP 429), so it
+        // is a NEED with the one-press update.
+        Object.assign(row.block, { state: STATES.FIX, word: 'can stop Antigravity answering', note: best.name, updateReady: true, knownBlock: best.knownBlock });
+        blockItem = item({ ...at, kind: 'block-outdated', reason: 'blocks-antigravity', file: best.name, knownBlock: best.knownBlock,
+          text: `${best.name} in ${repoDisplay} has an earlier version of The Curator’s instructions, and one sentence in it can stop Google Antigravity from reaching its models (it answers “models unavailable”, HTTP 429).`,
+          simpleText: `This older section in ${best.name} can stop Antigravity from reaching its models, so it may not answer at all. Update it with one press.`,
+          detail: 'Replace The Curator’s section with the current text at the very top, keep your own lines, then commit and push. The current text says the same thing in words Antigravity accepts.',
+        }, blockFixes(best.name, 'Update The Curator instructions'));
       } else if (best.updateReady && !best.current && !(cap && best.blockPastCap)) {
         // v4.16.0 — an exact EARLIER shipped text. Nothing is wrong: the
         // agent harness reads instructions that worked when they shipped.

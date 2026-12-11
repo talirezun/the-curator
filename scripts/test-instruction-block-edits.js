@@ -193,8 +193,8 @@ try {
       }
     }
     ok(bad.length === 0, 'without domainNeeded === true the block is byte-identical to the pre-v4.10.1 substitution (paragraph 1 and the whole Copy output)', bad);
-    // The shipped text's whole-composition hash (test-agent-instructions WHOLE_MEASURED_SHA256 starts 5222a06c; v4.16.0 re-pin, the v3.76.1 text was 9110ec0f).
-    ok(sha(composeAgentInstructionsFull({ domain: 'exp', project: 'widget' })).startsWith('5222a06c'), 'exp/widget hashes to the shipped 5222a06c…');
+    // The shipped text's whole-composition hash (test-agent-instructions WHOLE_MEASURED_SHA256 starts 429a1b76; v4.16.0 rev 2 re-pin, then 5222a06c, the v3.76.1 text was 9110ec0f).
+    ok(sha(composeAgentInstructionsFull({ domain: 'exp', project: 'widget' })).startsWith('429a1b76'), 'exp/widget hashes to the shipped 429a1b76…');
     ok(!TEMPLATE.includes('{{DOMAIN}}') && TEMPLATE.split('project "{{PROJECT}}"').length - 1 === 2,
       'TEMPLATE is unedited: no domain placeholder, exactly the two project "{{PROJECT}}" calls the ambiguous rendering qualifies');
 
@@ -280,7 +280,7 @@ try {
       const block = '## Working state\n\n' + v3760.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light');
       const r = analyse(block, {});
       ok(r.blockDiff.missing.some((x) => x.text.startsWith('When the user says continue or resume')), 'v3.76.0: the missing run is the re-read sentence', r.blockDiff.missing);
-      ok(r.blockDiff.added.map((x) => x.text).sort().join('|') === "standing|tool's|tool's|tool's", 'v3.76.0: and what it "added" is only the words the glossary retired', r.blockDiff.added);
+      ok(r.blockDiff.added.map((x) => x.text).sort().join('|') === "if you are|if you are|if you are|standing|tool's|tool's|tool's", 'v3.76.0: and what it "added" is only the words the glossary and the Antigravity rewording retired', r.blockDiff.added);
       const v352 = HISTORY.versions.find((v) => v.commit === '852bb05');
       const r2 = analyse('## Working state\n\n' + v352.template.split('{{DOMAIN_PROJECT}}').join('projects/harbor-light').split('{{PROJECT}}').join('harbor-light'), {});
       ok(r2.blockDiff.missing.length <= 12 && r2.blockDiff.missing.every((x) => x.text.length <= 600) && r2.blockDiff.added.every((x) => x.text.length <= 600),
@@ -470,10 +470,11 @@ try {
     ok(neg && neg.negation === true && s7.blockDiff.added.filter((x) => x.negation).length === 1, 'M2: the negation run is flagged (and only it)', s7.blockDiff.added);
     // A huge pile of additions: the byte budget says what it left out, and
     // a negation past the budget is still listed.
-    let pile = plain;
+    // The negation goes in FIRST: the pile's insertions then land around it, never between its words (a pile built first made this test depend on how many words the block has).
+    let pile = plain.replace('record the `seen` map', 'never record anything. record the `seen` map');
     const words = P1(plain).split(/\s+/);
     for (let k = 12; k < words.length - 4; k += 4) pile = pile.replace(' ' + words.slice(k, k + 2).join(' ') + ' ', ' ' + words.slice(k, k + 2).join(' ') + ' ' + 'Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore '.repeat(3) + ' ');
-    pile = pile.replace('record the `seen` map', 'never record anything. record the `seen` map');
+    ok(pile.includes('never record anything.'), 'M2 setup: the negation is in the pile');
     const sp = analyse(pile, {});
     ok(sp.blockState === 'edited' && sp.blockDiff.omittedRuns > 0 && sp.blockDiff.omittedWords > 0 && sp.blockDiff.truncated === true,
       'M2: past the byte budget, the diff counts what it left out (omittedRuns, omittedWords)', { omitted: sp.blockDiff.omittedRuns, words: sp.blockDiff.omittedWords });

@@ -2459,8 +2459,8 @@ This repository's working state lives in The Curator (project `exp/widget`, see
 handoff before acting. When the user says continue or resume, or you come back after a
 pause, call `get_project_context` again before acting — another agent harness or computer may have
 saved since. SAVE with `save_working_state` under project "widget" with the
-`scope` argument set to your agent harness's name — "claude-code" if you are Claude Code,
-"antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your
+`scope` argument set to your agent harness's name — "claude-code" for Claude Code,
+"antigravity" for Antigravity, "opencode" for opencode, otherwise your
 agent harness's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never
 save under another agent harness's scope. Save after every material
 decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,
@@ -2482,9 +2482,13 @@ In v4.16.0 the block took the words the glossary retired: "standing brief" → "
 
 On Sonnet the token from the newer handoff was quoted back in 0 of 8 runs (new) and 0 of 4 (control). The block does not ask for it, so that is a property of the model and its final message, not of the wording. **Read it honestly:** both arms are at the ceiling on these models, so the run shows the new words are **not worse** than the old, not that they are better. N is a shape, not a rate; one task; headless only. The Sonnet control has N = 4 (the smallest faithful subset of the protocol). Spend was $2.20 of a $3.00 cap. The words were a draft that the measurement had to clear; the measurement found no regression, so they shipped.
 
+#### v4.16.0 rev 2: the scope sentence names Claude Code with "for"
+
+Google Antigravity puts a workspace `AGENTS.md` or `GEMINI.md` into the model's system prompt, and Google's service refuses every request ("models unavailable", HTTP 429) while those files hold a conditional line that tells the reader which scope name to use when it is Claude Code. The block's scope sentence had three such clauses. They now read `"claude-code" for Claude Code, "antigravity" for Antigravity, "opencode" for opencode`; nothing else moved. Re-measured the same day on the same protocol with the new text only: Sonnet 5.5 3 of 3 (a fourth run would have crossed the spend cap) and Haiku 5.5 4 of 4 read, saved in the `claude-code` scope with `harness` set, and re-read on "continue"; Haiku called the context call after looking at the failing repo rather than as its very first action in all 4. N is a shape, not a rate; one task; headless only. Setup treats an older block that says the old sentence as a need in `AGENTS.md` or `GEMINI.md` and as an update in `CLAUDE.md`.
+
 #### What the Copy control adds beside it
 
-The measured block above is **frozen** — 1,168 bytes for `exp/widget`, sha256 `61225b46…` since v4.16.0 (1,141 bytes, `a19c9f24…`, before it) —
+The measured block above is **frozen** — 1,147 bytes for `exp/widget`, sha256 `eaca8b6f…` since v4.16.0 rev 2 (1,168 bytes, `61225b46…`, in the first v4.16.0 text; 1,141 bytes, `a19c9f24…`, before that) —
 because it is the thing that was measured and re-wording it would throw the measurement away. It
 changed in v3.76.0 and was re-measured in the same change; it changed again in v4.16.0 (the words in the table above, re-measured the same day) (sha `85dc8f97…`, 501 bytes, is
 the v3.52.0 text it replaced). Every

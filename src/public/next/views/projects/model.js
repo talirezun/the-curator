@@ -230,7 +230,9 @@ export function shortReason(f) {
   if (k === 'bridge' || k === 'bridge-file') return 'Its connection to The Curator needs a fix';
   if (k === 'skills') return f && f.reason === 'missing' ? 'Its skills are not installed' : 'Its skills are out of date';
   if (k === 'block-missing') return 'Its instructions don’t mention this project yet';
-  if (k === 'block-outdated') return f && f.reason === 'domain-missing'
+  if (k === 'block-outdated') return f && f.reason === 'blocks-antigravity'
+    ? 'This older section can stop Antigravity from reaching its models'
+    : f && f.reason === 'domain-missing'
     ? 'Its instructions don’t name the domain, so its calls are refused'
     : 'Its instructions are out of date, so it may skip saving';
   if (k === 'block-wrong') return 'Its instructions point at another project';
@@ -2479,7 +2481,7 @@ export function needTitle(kind, label, f) {
     case 'skills': return f && f.reason === 'missing' ? n + ' has no Curator skills' : n + '’s Curator skills are old';
     case 'block-missing': return n + ' doesn’t know this project';
     case 'block-wrong': return n + ' opens another project';
-    case 'block-outdated': return f && f.reason === 'domain-missing' ? n + ' can’t tell which domain this project is in' : n + ' reads old instructions';
+    case 'block-outdated': return f && f.reason === 'blocks-antigravity' ? n + ' can’t reach its models until you update its instructions' : f && f.reason === 'domain-missing' ? n + ' can’t tell which domain this project is in' : n + ' reads old instructions';
     case 'block-cap': return n + ' can’t read its instructions in full';
     case 'wrong-scope': return n + ' saves under another name, so it starts blank';
     default: return null;
@@ -2521,7 +2523,7 @@ export function needShortLine(f, fallback) {
   const file = f && isStr(f.file) ? f.file : 'the instruction file';
   const age = f && isStr(f.at) ? String(fmtAge(f.at) || '') : '';
   switch (k) {
-    case 'block-outdated': return 'in ' + file + ' · replace the old Curator section, keep your own lines';
+    case 'block-outdated': return 'in ' + file + (f && f.reason === 'blocks-antigravity' ? ' · update the Curator section: the old one can stop Antigravity answering' : ' · replace the old Curator section, keep your own lines');
     case 'block-missing': return (f && f.absent ? file + ' is not in the folder yet' : 'in ' + file) + ' · add the instructions at the top';
     case 'block-wrong': return 'in ' + file + ' · it names another project; use this one’s instructions';
     case 'block-cap': return 'in ' + file + ' · move the instructions to the top';

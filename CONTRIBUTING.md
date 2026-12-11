@@ -103,7 +103,7 @@ Escape hatch, rarely the right answer: `git commit --no-verify`.
 
 ## Running the tests
 
-The Curator has an extensive battle-test suite (537 suites total — 490 OFFLINE
+The Curator has an extensive battle-test suite (538 suites total — 491 OFFLINE
 + 15 LIVE_CI + 32 LIVE_LOCAL — thousands of assertions). One command runs them
 all and prints a single pass/fail report. **This count is CHECKED, not hand-maintained.** (A suite or e2e that needs a fake agent harness command under a test world sets `CURATOR_TEST_SETUP_BIN_DIR` to an absolute folder inside the OS temp folder holding an executable named like the command, e.g. `codex`; Setup's route looks ONLY there. It is honoured only while `CURATOR_TEST_INSTALL_HOME` is set, never in production — pinned in `test-setup-connect-routes.js` §7b.)
 `scripts/check-doc-suite-counts.js` (an OFFLINE suite) parses the

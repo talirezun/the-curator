@@ -617,8 +617,8 @@ This repository's working state lives in The Curator (project `<domain>/<project
 handoff before acting. When the user says continue or resume, or you come back after a
 pause, call `get_project_context` again before acting — another agent harness or computer may have
 saved since. SAVE with `save_working_state` under project "<project>" with the
-`scope` argument set to your agent harness's name — "claude-code" if you are Claude Code,
-"antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your
+`scope` argument set to your agent harness's name — "claude-code" for Claude Code,
+"antigravity" for Antigravity, "opencode" for opencode, otherwise your
 agent harness's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never
 save under another agent harness's scope. Save after every material
 decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,

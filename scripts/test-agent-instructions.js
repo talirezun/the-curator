@@ -105,8 +105,8 @@ const MEASURED_EXP_WIDGET =
   'handoff before acting. When the user says continue or resume, or you come back after a\n' +
   'pause, call `get_project_context` again before acting — another agent harness or computer may have\n' +
   'saved since. SAVE with `save_working_state` under project "widget" with the\n' +
-  '`scope` argument set to your agent harness\'s name — "claude-code" if you are Claude Code,\n' +
-  '"antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your\n' +
+  '`scope` argument set to your agent harness\'s name — "claude-code" for Claude Code,\n' +
+  '"antigravity" for Antigravity, "opencode" for opencode, otherwise your\n' +
   'agent harness\'s own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never\n' +
   'save under another agent harness\'s scope. Save after every material\n' +
   'decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,\n' +
@@ -156,20 +156,32 @@ const MEASURED_EXP_WIDGET =
 // 8 of 8 on the new text; see the header of agent-instructions.js). The old text
 // is the last entry of KNOWN_BLOCKS and S11 pins it, so nothing about the
 // measured 2026-09 artefact is lost: it is still the file with sha 9110ec0f….
+//
+// FIFTH RECORDED RE-PIN (v4.16.0 rev 2, 2026-12-11, urgent): Google Antigravity
+// (v2.39.0) puts a workspace AGENTS.md / GEMINI.md into the model's system
+// prompt, and Google's backend answers every request HTTP 429 "models
+// unavailable" when those rules hold "if you ... are ... Claude Code" (bisected
+// by the owner: "if you are Claude Code", "if you are using Claude Code" and
+// "if you, as the agent, are Claude Code" fail; "for Claude Code, ... for
+// Antigravity, ... for opencode" passes, verified live with the whole block).
+// Only the three "if you are X" clauses became "for X". Paragraph 1: 1168 ->
+// 1147 bytes, sha 61225b46… -> eaca8b6f…; whole composition 5222a06c… ->
+// 429a1b76…. The other three paragraphs did not move. The v4.15.0 and older
+// texts stay in KNOWN_BLOCKS; §S13 guards that no composed block can say it.
 const MEASURED_SHA256 =
-  '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
+  'eaca8b6fb99d9600af75dfdc3c78c1d9481cb0457d7284bf8b07049894313e5a';
 
 {
   const out = composeAgentInstructions({ domain: 'exp', project: 'widget' });
   eq('the composed block IS the artefact that was measured', out, MEASURED_EXP_WIDGET);
   eq('...and hashes to the measured file\'s sha256',
     createHash('sha256').update(out, 'utf8').digest('hex'), MEASURED_SHA256);
-  eq('...1168 bytes, including the single trailing newline', Buffer.byteLength(out, 'utf8'), 1168);
+  eq('...1147 bytes, including the single trailing newline', Buffer.byteLength(out, 'utf8'), 1147);
   // The WHOLE Copy output for exp/widget -- the exact CLAUDE.md the
   // 2026-09-25 runs read. Pinned so that a change to ANY of the four
   // paragraphs is visibly a change to the measured artefact.
   const WHOLE_MEASURED_SHA256 =
-    '5222a06c20fc33435201b1ca608d26a1111708886c09536a6d1c63651c5a0da6';
+    '429a1b7638ab699b8c12063576df93dfcbe245f8f5a2c4039aeac7fd0c8d9196';
   eq('...and the whole four-paragraph Copy output is the file the 2026-09-25 runs read',
     createHash('sha256').update(composeAgentInstructionsFull({ domain: 'exp', project: 'widget' }), 'utf8')
       .digest('hex'), WHOLE_MEASURED_SHA256);
@@ -189,9 +201,9 @@ const MEASURED_SHA256 =
     'save_working_state',
     'read the brief and latest\nhandoff',
     '`scope` argument set to your agent harness\'s name',
-    '"claude-code" if you are Claude Code',
-    '"antigravity" if you are Antigravity',
-    '"opencode" if you are opencode',
+    '"claude-code" for Claude Code',
+    '"antigravity" for Antigravity',
+    '"opencode" for opencode',
     'lowercase and hyphenated',
     'Pass `scope` explicitly every time',
     'When the user says continue or resume, or you come back after a\npause, call `get_project_context` again before acting',
@@ -811,9 +823,9 @@ section('S7 -- v3.59.0: the foundations addendum, pinned the same way TEMPLATE i
   // The pin this whole section exists to protect: S1's original facts about
   // TEMPLATE itself must still hold, proving this addition did not touch it.
   const ORIGINAL_SHA256 =
-    '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
-  eq('the ORIGINAL measured block is still exactly 1168 bytes',
-    Buffer.byteLength(original, 'utf8'), 1168);
+    'eaca8b6fb99d9600af75dfdc3c78c1d9481cb0457d7284bf8b07049894313e5a';
+  eq('the ORIGINAL measured block is still exactly 1147 bytes',
+    Buffer.byteLength(original, 'utf8'), 1147);
   eq('...and still hashes to 61225b46... -- the pin still bites',
     createHash('sha256').update(original, 'utf8').digest('hex'), ORIGINAL_SHA256);
 }
@@ -889,9 +901,9 @@ section('S8 -- v3.61.0: the seed addendum, a THIRD paragraph pinned the same way
   // must both still hold -- proof that adding a third constant touched
   // neither of the first two.
   const ORIGINAL_SHA256 =
-    '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
-  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1168 bytes',
-    Buffer.byteLength(original, 'utf8'), 1168);
+    'eaca8b6fb99d9600af75dfdc3c78c1d9481cb0457d7284bf8b07049894313e5a';
+  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1147 bytes',
+    Buffer.byteLength(original, 'utf8'), 1147);
   eq('...and still hashes to 61225b46...',
     createHash('sha256').update(original, 'utf8').digest('hex'), ORIGINAL_SHA256);
   const FOUNDATIONS_SHA256 =
@@ -1029,13 +1041,13 @@ section('S9 -- v3.61.0: the drafting request -- composed, not appended, never du
   // a fourth constant touched none of them.
   const original = composeAgentInstructions({ domain: 'exp', project: 'widget' });
   const ORIGINAL_SHA256 =
-    '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
+    'eaca8b6fb99d9600af75dfdc3c78c1d9481cb0457d7284bf8b07049894313e5a';
   const FOUNDATIONS_SHA256 =
     'e9d8f53663b6ac6b286e205ae355bf1d859745aa49b77ca70a5f1cc90420cd84';
   const SEED_SHA256 =
     '6c82b6351783f335f9a6edf5d5e9e8e2aeed5977a273f2efdd221c899bdcbcf6';
-  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1168 bytes',
-    Buffer.byteLength(original, 'utf8'), 1168);
+  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1147 bytes',
+    Buffer.byteLength(original, 'utf8'), 1147);
   eq('...and still hashes to 61225b46...',
     createHash('sha256').update(original, 'utf8').digest('hex'), ORIGINAL_SHA256);
   eq('S7\'s pin still bites: TEMPLATE_FOUNDATIONS still hashes to e9d8f536...',
@@ -1140,9 +1152,9 @@ section('S10 -- v3.62.0: the read-first addendum, a FOURTH paragraph pinned the 
   // The pins this section exists to protect: all three earlier constants must
   // still hold, proving a fourth constant disturbed none of them.
   const ORIGINAL_SHA256 =
-    '61225b46ca65b4b55c5f39f7078e3d21295bd4853f4eb08381ae99aeda5bee29';
-  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1168 bytes',
-    Buffer.byteLength(original, 'utf8'), 1168);
+    'eaca8b6fb99d9600af75dfdc3c78c1d9481cb0457d7284bf8b07049894313e5a';
+  eq('S1\'s pin still bites: the ORIGINAL measured block is still exactly 1147 bytes',
+    Buffer.byteLength(original, 'utf8'), 1147);
   eq('...and still hashes to 61225b46...',
     createHash('sha256').update(original, 'utf8').digest('hex'), ORIGINAL_SHA256);
   eq('S7\'s pin still bites: TEMPLATE_FOUNDATIONS still hashes to e9d8f536...',

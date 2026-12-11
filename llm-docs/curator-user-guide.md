@@ -761,6 +761,10 @@ Common mistakes, and what the Agent harnesses tab shows:
 
 Because those files live in your project folder, and they travel by the project's own git, not by The Curator. Commit and `git push` them on the computer where you changed them, then `git pull` on the other. The same goes for `.curator-project`. Until you do, the Setup step on the other computer says the file "has no Curator instructions" (or has older ones), and on the first computer the file's reader says whether it is committed and pushed.
 
+## Antigravity says "models unavailable" (HTTP 429, RESOURCE_EXHAUSTED) after I added The Curator's instructions. What do I do?
+
+Update the instructions section in `AGENTS.md` or `GEMINI.md`. Antigravity puts those two files into the model's system prompt, and Google's service refuses every request while they hold a conditional line that tells the reader which scope name to use when it is Claude Code. The Curator's instructions before version 4.16.0 had one such line in the sentence that tells an agent harness which scope name is its own. It is not a quota or billing problem, and the same section in `CLAUDE.md` is harmless. Open **Agents' brain**, the project, **Agent harnesses**: Setup marks the file "can stop Antigravity answering" and offers the one-press **Update The Curator instructions**. By hand, write that sentence as `"claude-code" for Claude Code, "antigravity" for Antigravity, "opencode" for opencode, otherwise your agent harness's own name`.
+
 ## Why doesn't Back up now bring my CLAUDE.md?
 
 **Back up now** moves only your knowledge folder — handoffs, the brief, Foundations, wiki pages, conversations — to and from your private knowledge repository. `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and `.curator-project` sit in the project's code folder, which Backup never touches, so they travel only by that project's `git push` and `git pull`. MCP settings, skills and hooks travel by neither: set them up on each computer.
