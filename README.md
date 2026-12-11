@@ -48,8 +48,8 @@ Each button downloads the newest version directly. The app is free.
 **Why the warning?** The app is not signed by Microsoft or Apple yet, so the first time you open
 it, your computer asks you to confirm. That is about signing, not about what the app does.
 
-**When it opens**, a short Setup panel helps you add a key from an AI company
-(Google Gemini has a free tier); [how to get one](docs/user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter).
+**When it opens**, a short **Setup** panel helps you add a key from an AI company
+(Google Gemini has a free tier) and connect your AI agent; [how to get one](docs/user-guide.md#4-get-your-api-key-gemini-claude-or-openrouter), [Setup](docs/user-guide.md#5-first-run--the-setup-panel).
 After that the app **updates itself**: you never come back here.
 
 On **Linux**, or if you prefer The Curator in your browser, see
