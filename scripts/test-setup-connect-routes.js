@@ -462,7 +462,7 @@ try {
     writeFileSync(fakeClaude, `#!${process.execPath}
 const fs = require('fs'); const path = require('path'); const a = process.argv.slice(2);
 const f = path.join(process.env.HOME, '.claude.json'); const d = JSON.parse(fs.readFileSync(f, 'utf8')); d.mcpServers = d.mcpServers || {};
-if (a[1] === 'remove') { delete d.mcpServers[a[a.length - 1]]; } else { const k = a.indexOf('--'); const env = {}; for (let i = 0; i < k; i++) if (a[i] === '--env') { const [x, ...y] = a[i + 1].split('='); env[x] = y.join('='); } d.mcpServers[a[k - 1]] = { type: 'stdio', command: a[k + 1], args: a.slice(k + 2), env }; }
+if (a[1] === 'remove') { delete d.mcpServers[a[a.length - 1]]; } else { const k = a.indexOf('--'); const env = {}; let e0 = k; for (let i = 0; i < k; i++) if (a[i] === '--env') { if (e0 === k) e0 = i; const [x, ...y] = a[i + 1].split('='); env[x] = y.join('='); } d.mcpServers[a[e0 - 1]] = { type: 'stdio', command: a[k + 1], args: a.slice(k + 2), env }; }
 fs.writeFileSync(f, JSON.stringify(d));
 `);
     (await import('node:fs')).chmodSync(fakeClaude, 0o755);
