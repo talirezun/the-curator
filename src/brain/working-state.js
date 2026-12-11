@@ -2923,7 +2923,7 @@ export function briefTemplate(project) {
   return [
     `# ${project}`,
     '',
-    '## Standing brief',
+    '## Brief',
     '',
     '_What is this project, and what does "done" look like? Replace this line._',
     '',
@@ -2934,7 +2934,7 @@ export function briefTemplate(project) {
     '## Read before you…',
     '',
     '_Which foundation to open for which kind of work. The foundations flagged',
-    '"read first" arrive with every session; name the rest here and an agent opens them by name._',
+    '"Always read" arrive with every session; name the rest here and an agent opens them by name._',
     '',
     '- _…change how anything is built: `architecture.md`_',
     '- _…re-open a settled question: `decisions.md`_',

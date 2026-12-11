@@ -165,7 +165,8 @@ async function biDigest() {
 // computed with RB_BASELINE_ROOT pointing at that checkout. Re-derived in
 // v3.67.1 under the pinned BI_HOSTNAME (the macOS-only value was 071e3ebc…).
 // RE-PINNED (v4.14.1, audit M2): only the `seen` map differs (delivered documents only; checked by stripping it from both dumps). Old: de81b9875c28….
-const BI_BASELINE = '2d8b931a097779445d738a09640644dd26860c07a8536b9356f824fc4f39b3f6';
+// RE-TAKEN (v4.16.0 words agents read): the fixtures' briefs come from the store's template (## Brief; "Always read") and the report says "marked ALWAYS READ … when needed" (was "## Standing brief"; "read first" / "on request"). Same structure and size. Old: 2d8b931a097779445d73.
+const BI_BASELINE = '5cff43575565330e8910e9c591691599bf7b073b6874e0384c19e77379a2c4e1';
 if (BASELINE_MODE) {
   const b = await biDigest();
   console.log(`BASELINE ${b.digest} (${b.bytes} normalised bytes) from ${ROOT}`);
@@ -543,10 +544,10 @@ const storage = { listDomains: async () => ['alpha', 'bi'] };
   const d = tools.getProjectContextDefinition;
   assert(/default: the owner's reading budget — 120 KB unless the owner set one; max 800 KB/.test(d.inputSchema.properties.max_bytes.description),
     'max_bytes reads "(default: the owner\'s reading budget — 120 KB unless the owner set one; max 800 KB)" (v3.70.0 ceiling)');
-  assert(d.description.includes('When the owner has set a reading budget, only documents marked read first arrive with text; otherwise, when none is marked, a session gets every document within the budget and later ones only what changed against `seen_hashes`'),
+  assert(d.description.includes('When the owner has set a reading budget, only documents marked Always read arrive with text; otherwise, when none is marked, a session gets every document within the budget and later ones only what changed against `seen_hashes`'),
     'the description carries the planned-mode sentence');
-  assert(d.description.includes("Documents the owner keeps 'not at start' are absent from the index; open one by name with `slugs` if the brief names it."),
-    'the description carries the "not at start" sentence');
+  assert(d.description.includes("Documents the owner marks Hidden are absent from the index; open one by name with `slugs` if the brief names it."),
+    'the description carries the "Hidden" sentence (v4.16.0: was "not at start")');
   assert(Buffer.byteLength(JSON.stringify(d)) < 3200, `the definition stays under the 3,200 B per-turn ceiling (${Buffer.byteLength(JSON.stringify(d))} B)`);
   assert(!('whatIf' in d.inputSchema.properties) && !('what_if' in d.inputSchema.properties), 'no what-if argument is advertised');
 

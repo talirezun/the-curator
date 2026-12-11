@@ -1122,7 +1122,7 @@ const sfB = asJson(await callTool('save_foundation', {
 }));
 ok(sfB?.ok === true && sfB?.read_first === false && sfB?.was_read_first === false,
   'a NEW document is saved unflagged, and the reply says so both ways', JSON.stringify({ r: sfB?.read_first, w: sfB?.was_read_first }));
-ok(/not marked read first/.test(sfB?.report || ''),
+ok(/not marked Always read/.test(sfB?.report || ''),
   '…and the report tells the agent later sessions will open it by name', sfB?.report);
 
 const sfFlag = asJson(await callTool('save_foundation', {
@@ -1132,7 +1132,7 @@ const sfFlag = asJson(await callTool('save_foundation', {
 }));
 ok(sfFlag?.ok === true && sfFlag?.read_first === true && sfFlag?.was_read_first === false,
   'read_first: true marks a document on save', JSON.stringify({ r: sfFlag?.read_first, w: sfFlag?.was_read_first }));
-ok(/marked READ FIRST/.test(sfFlag?.report || ''), '…and the report says every session will be handed its text', sfFlag?.report);
+ok(/marked ALWAYS READ/.test(sfFlag?.report || ''), '…and the report says every session will be handed its text', sfFlag?.report);
 ok(JSON.parse(readFileSync(path.join(DOMAINS_DIR, P, 'state', 'foundations', 'manifest.json'), 'utf8'))
   .documents.find((d) => d.slug === 'architecture.md').readFirst === true,
   '…and it is on disk in the manifest, not only in the reply');
@@ -1160,7 +1160,7 @@ ok(routed?.foundations?.documents?.length === 1 && routed.foundations.documents[
 ok(routed?.foundations?.index?.length === 2
    && routed.foundations.index.filter((d) => d.readFirst).map((d) => d.slug).join() === 'architecture.md',
   '…while the INDEX of both rides, with the flag on exactly one row');
-ok(/1 marked READ FIRST by the owner and 1 on request/.test(routed?.report || ''),
+ok(/1 marked ALWAYS READ by the owner and 1 when needed/.test(routed?.report || ''),
   'the report states the split in words — an index row with no text must not read as an absence', routed?.report);
 
 // FETCH BY NAME, over the wire.

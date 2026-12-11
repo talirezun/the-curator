@@ -115,6 +115,42 @@
 // 2026-09-25 runs saw). No run acted on the other tool's next step: Sonnet
 // read it, called it recorded data and asked. N is a shape, not a rate.
 //
+// ── v4.16.0 (the Setup release): THE WORDS CHANGED, AND WERE RE-MEASURED ───
+//
+// The owner-approved glossary (docs/glossary.md, 2026-12-10) retired four of
+// the words this block used: "standing brief" -> "brief", "another tool" and
+// "your tool" -> "agent harness", "canonical documents" -> "the project's
+// reference documents", "read first" -> "Always read". v4.15.0 changed every
+// word a person reads and deliberately left this one frozen; the agent saw
+// "standing brief" in its entry file and "## Brief" under the headings it
+// reads (src/brain/context-markdown.js, desktop/lib/resume-prompt.js). Only
+// those words changed: the structure, the line breaks, the imperative "make it
+// your first action" and every tool, argument and file name are as measured.
+// Paragraph 3 (the skeleton seed) did not change. Re-taken pins: paragraph 1
+// a19c9f24… (1141 B) -> 61225b46… (1168 B), whole composition 9110ec0f… ->
+// 5222a06c…, paragraph 2 98588ba5… -> e9d8f536…, paragraph 4 907c7d9a… ->
+// cd7a422a…. The previous text is the last entry of KNOWN_BLOCKS below, so a
+// file that still carries it reads "Update ready", not "Instructions old".
+//
+// Re-measured 2026-12-11 on the 2026-09-26 two-turn protocol: Claude Code
+// 2.1.301 headless, API-key auth, an isolated store and config dir, both skills,
+// one neutral "Continue" task that never mentions saving, the whole
+// four-paragraph Copy output; turn 2 is `--resume` after the store wrote a newer
+// handoff under another agent harness's scope, with the one word "continue".
+// Runs out of N; the old text (v4.15.0) was run the same day on the same models
+// as the control:
+//
+//   model         text      N   read  saved  scope claude-code  turn-2 re-read first  cost
+//   sonnet-5-5    new       8   8     8      8                  8                     $1.32
+//   sonnet-5-5    old       4   4     4      4                  4                     $0.69
+//   haiku-5-5     new       8   8     8      8                  8                     $0.10
+//   haiku-5-5     old       8   8     8      8                  8                     $0.10
+//
+// READ THIS HONESTLY: both texts are at the ceiling on these two models, so
+// this shows the new words are NOT WORSE, not that they are better. The models
+// of the earlier tables (Sonnet 5, Haiku 4.5) are retired; their numbers above
+// are history. N is a shape, not a rate; one task; headless only.
+//
 // ── WHY THE TEXT IS FROZEN ─────────────────────────────────────────────────
 //
 // TEMPLATE below is the artefact that was measured, byte for byte, with the
@@ -158,14 +194,14 @@ export const HEADING = '## Working state';
 export const TEMPLATE = [
   "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
   '`.curator-project`). At the START of every session call the my-curator MCP tool',
-  '`get_project_context` with project "{{PROJECT}}" and read the standing brief and latest',
+  '`get_project_context` with project "{{PROJECT}}" and read the brief and latest',
   'handoff before acting. When the user says continue or resume, or you come back after a',
-  'pause, call `get_project_context` again before acting — another tool or computer may have',
+  'pause, call `get_project_context` again before acting — another agent harness or computer may have',
   'saved since. SAVE with `save_working_state` under project "{{PROJECT}}" with the',
-  '`scope` argument set to your tool\'s name — "claude-code" if you are Claude Code,',
+  '`scope` argument set to your agent harness\'s name — "claude-code" if you are Claude Code,',
   '"antigravity" if you are Antigravity, "opencode" if you are opencode, otherwise your',
-  'tool\'s own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never',
-  'save under another tool\'s scope. Save after every material',
+  'agent harness\'s own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never',
+  'save under another agent harness\'s scope. Save after every material',
   'decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,',
   'so send the complete state each time. Pass `harness` as that same name and `model` as',
   'your exact model id if you know it (omit it otherwise — never search files for it), and',
@@ -261,7 +297,7 @@ export function renderTemplate(template, { domain, project, domainNeeded = false
  */
 export const COPY_SUCCESS_TITLE = 'Agent instructions copied';
 export const COPY_SUCCESS_LINES = [
-  'Paste it at the very top of the file your agent loads every session, so it is read first and no size cap cuts it off.',
+  'Paste it at the very top of the file your agent loads every session, so it comes first and no size cap cuts it off.',
   'CLAUDE.md for Claude Code · AGENTS.md for Codex and others · GEMINI.md for Gemini CLI · a rule file in .cursor/rules for Cursor.',
 ];
 export const COPY_SUCCESS_BANNER = COPY_SUCCESS_LINES.join(' ');
@@ -288,7 +324,7 @@ export const COPY_SUCCESS_BANNER = COPY_SUCCESS_LINES.join(' ');
 // No placeholders: unlike TEMPLATE, it names no project — the paragraph above
 // it has already said which project and which tools to call on it.
 export const TEMPLATE_FOUNDATIONS = [
-  'This project also keeps foundations — canonical documents such as its architecture and firm',
+  'This project also keeps foundations — the project\'s reference documents, such as its architecture and firm',
   'decisions — that travel with it. `get_project_context` is the call that returns them with',
   'the brief and handoff, so make it your first action of the session, before you read code',
   'or run anything. Its `seen` map holds their hashes: passing that back as `foundations_read`',
@@ -347,7 +383,7 @@ export const TEMPLATE_SEED = [
 // §S10 of scripts/test-agent-instructions.js by a hand-written literal AND an
 // independent sha256.
 export const TEMPLATE_READ_FIRST = [
-  'Foundations marked "read first" arrive with their text; the rest arrive as an index.',
+  'Foundations marked "Always read" arrive with their text; the rest arrive as an index.',
   'Open any of them by name with `get_project_context` and `slugs` when the work calls',
   'for it — the brief\'s "Read before you…" section says which. An index entry with no',
   'text is a document waiting to be asked for, not one that is missing.',
@@ -370,6 +406,291 @@ export function composeAgentInstructionsFull(args) {
     + '\n' + TEMPLATE_FOUNDATIONS
     + '\n' + TEMPLATE_SEED
     + '\n' + TEMPLATE_READ_FIRST;
+}
+
+// ── v4.16.0: EVERY EARLIER SHIPPED COMPOSITION, so "old" is told from "edited" ─
+//
+// The Setup release changed the words of all four paragraphs (the glossary
+// retired "standing brief", "another tool" and "your tool"; "read first" became
+// "Always read"). A file that carries the PREVIOUS text is not wrong and not
+// edited by its owner: it is older, and the one press "Update" replaces it. To
+// say that — instead of "Instructions old" — Setup has to know every text this
+// repository ever pasted. These are those texts, copied verbatim from this
+// repository's own git history (`git show <commit>:src/public/next/shared/
+// agent-instructions.js`, one entry per DISTINCT composition: 8 commits give 8
+// compositions), placeholders left in. Each entry lists its paragraphs
+// separately because the checker (src/brain/setup-check.js) compares
+// paragraph 1 and the installer replaces the whole section.
+//
+// scripts/test-agent-instructions.js §S11 pins every entry by sha256 and pins
+// that none equals the current text; a new release that changes the block moves
+// the CURRENT composition into this list in the same commit.
+export const KNOWN_BLOCKS = Object.freeze([
+  Object.freeze({
+    id: "v3.52.0",
+    release: "v3.52.0 – v3.58.x",
+    what: "the first block: `get_working_state`, scope \"main\" for every tool",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_working_state` with project \"{{PROJECT}}\" and scope \"latest\" and read the standing",
+        "brief before acting. SAVE with `save_working_state` under project \"{{PROJECT}}\", scope",
+        "\"main\", after every material decision and at least every ten tool calls, and ALWAYS",
+        "before you stop; a save overwrites, so send the complete state each time.",
+      ].join('\n') + '\n',
+    ]),
+  }),
+  Object.freeze({
+    id: "v3.59.0",
+    release: "v3.59.0 – v3.60.x",
+    what: "adds the foundations paragraph",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_working_state` with project \"{{PROJECT}}\" and scope \"latest\" and read the standing",
+        "brief before acting. SAVE with `save_working_state` under project \"{{PROJECT}}\", scope",
+        "\"main\", after every material decision and at least every ten tool calls, and ALWAYS",
+        "before you stop; a save overwrites, so send the complete state each time.",
+      ].join('\n') + '\n',
+      [
+        "This project also keeps foundations — canonical documents such as its architecture and firm",
+        "decisions — that travel with it. At session start, call `get_project_context` instead of",
+        "`get_working_state` to receive them alongside the brief and handoff. On every",
+        "`save_working_state` call, include `foundations_read` (the hashes you were given) so the next",
+        "session knows what changed.",
+      ].join('\n') + '\n',
+    ]),
+  }),
+  Object.freeze({
+    id: "v3.61.0",
+    release: "v3.61.0",
+    what: "adds the skeleton-seed paragraph",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_working_state` with project \"{{PROJECT}}\" and scope \"latest\" and read the standing",
+        "brief before acting. SAVE with `save_working_state` under project \"{{PROJECT}}\", scope",
+        "\"main\", after every material decision and at least every ten tool calls, and ALWAYS",
+        "before you stop; a save overwrites, so send the complete state each time.",
+      ].join('\n') + '\n',
+      [
+        "This project also keeps foundations — canonical documents such as its architecture and firm",
+        "decisions — that travel with it. At session start, call `get_project_context` instead of",
+        "`get_working_state` to receive them alongside the brief and handoff. On every",
+        "`save_working_state` call, include `foundations_read` (the hashes you were given) so the next",
+        "session knows what changed.",
+      ].join('\n') + '\n',
+      [
+        "Some foundations may be skeletons — prompts, not facts; the document says so",
+        "at the top. As you learn the project, fill each one and save it with",
+        "`save_foundation` (`commissioned_by_owner: true` — this block is the owner's",
+        "commission). On the first commit, export the filled foundations into the",
+        "repository's `docs/` folder.",
+      ].join('\n') + '\n',
+    ]),
+  }),
+  Object.freeze({
+    id: "v3.61.x",
+    release: "WP-W (v3.61.x)",
+    what: "the foundations paragraph rewritten for agent harnesses, not coding agents",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_working_state` with project \"{{PROJECT}}\" and scope \"latest\" and read the standing",
+        "brief before acting. SAVE with `save_working_state` under project \"{{PROJECT}}\", scope",
+        "\"main\", after every material decision and at least every ten tool calls, and ALWAYS",
+        "before you stop; a save overwrites, so send the complete state each time.",
+      ].join('\n') + '\n',
+      [
+        "This project also keeps foundations — canonical documents such as its architecture and firm",
+        "decisions — that travel with it. At session start, call `get_project_context` instead of",
+        "`get_working_state` to receive them alongside the brief and handoff. On every",
+        "`save_working_state` call, include `foundations_read` (the hashes you were given) so the next",
+        "session knows what changed.",
+      ].join('\n') + '\n',
+      [
+        "Some foundations may be skeletons — prompts, not facts; the document says so",
+        "at the top. As you learn the project, fill each one and save it with",
+        "`save_foundation` (`commissioned_by_owner: true` — this block is the owner's",
+        "commission). If the project has a repository, export the filled",
+        "foundations into its `docs/` folder on the first commit.",
+      ].join('\n') + '\n',
+    ]),
+  }),
+  Object.freeze({
+    id: "v3.62.0",
+    release: "v3.62.0 – v3.75.x",
+    what: "adds the read-first paragraph; paragraph 1 still the original `get_working_state` text",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_working_state` with project \"{{PROJECT}}\" and scope \"latest\" and read the standing",
+        "brief before acting. SAVE with `save_working_state` under project \"{{PROJECT}}\", scope",
+        "\"main\", after every material decision and at least every ten tool calls, and ALWAYS",
+        "before you stop; a save overwrites, so send the complete state each time.",
+      ].join('\n') + '\n',
+      [
+        "This project also keeps foundations — canonical documents such as its architecture and firm",
+        "decisions — that travel with it. At session start, call `get_project_context` instead of",
+        "`get_working_state` to receive them alongside the brief and handoff. On every",
+        "`save_working_state` call, include `foundations_read` (the hashes you were given) so the next",
+        "session knows what changed.",
+      ].join('\n') + '\n',
+      [
+        "Some foundations may be skeletons — prompts, not facts; the document says so",
+        "at the top. As you learn the project, fill each one and save it with",
+        "`save_foundation` (`commissioned_by_owner: true` — this block is the owner's",
+        "commission). If the project has a repository, export the filled",
+        "foundations into its `docs/` folder on the first commit.",
+      ].join('\n') + '\n',
+      [
+        "Foundations marked \"read first\" arrive with their text; the rest arrive as an index.",
+        "Open any of them by name with `get_project_context` and `slugs` when the work calls",
+        "for it — the brief's \"Read before you…\" section says which. An index entry with no",
+        "text is a document waiting to be asked for, not one that is missing.",
+      ].join('\n') + '\n',
+    ]),
+  }),
+  Object.freeze({
+    id: "v3.76.0 W1",
+    release: "v3.76.0 W1 (an intermediate commit on main)",
+    what: "per-tool scope",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_project_context` with project \"{{PROJECT}}\" and read the standing brief and latest",
+        "handoff before acting. SAVE with `save_working_state` under project \"{{PROJECT}}\" with the",
+        "`scope` argument set to your tool's name — \"claude-code\" if you are Claude Code,",
+        "\"antigravity\" if you are Antigravity, \"opencode\" if you are opencode, otherwise your",
+        "tool's own name, lowercase and hyphenated. Never leave `scope` out (it defaults to the",
+        "shared \"main\") and never save under another tool's scope. Save after every material",
+        "decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,",
+        "so send the complete state each time. Pass `harness` as that same name and `model` as",
+        "your exact model id if you know it (omit it otherwise — never search files for it), and",
+        "record the `seen` map as `foundations_read`.",
+      ].join('\n') + '\n',
+      [
+        "This project also keeps foundations — canonical documents such as its architecture and firm",
+        "decisions — that travel with it. `get_project_context` is the call that returns them with",
+        "the brief and handoff, so make it your first action of the session, before you read code",
+        "or run anything. Its `seen` map holds their hashes: passing that back as `foundations_read`",
+        "on every save is how the next session learns which of them changed.",
+      ].join('\n') + '\n',
+      [
+        "Some foundations may be skeletons — prompts, not facts; the document says so",
+        "at the top. As you learn the project, fill each one and save it with",
+        "`save_foundation` (`commissioned_by_owner: true` — this block is the owner's",
+        "commission). If the project has a repository, export the filled",
+        "foundations into its `docs/` folder on the first commit.",
+      ].join('\n') + '\n',
+      [
+        "Foundations marked \"read first\" arrive with their text; the rest arrive as an index.",
+        "Open any of them by name with `get_project_context` and `slugs` when the work calls",
+        "for it — the brief's \"Read before you…\" section says which. An index entry with no",
+        "text is a document waiting to be asked for, not one that is missing.",
+      ].join('\n') + '\n',
+    ]),
+  }),
+  Object.freeze({
+    id: "v3.76.0",
+    release: "v3.76.0",
+    what: "paragraph 1 made true under the tool-scoped default",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_project_context` with project \"{{PROJECT}}\" and read the standing brief and latest",
+        "handoff before acting. SAVE with `save_working_state` under project \"{{PROJECT}}\" with the",
+        "`scope` argument set to your tool's name — \"claude-code\" if you are Claude Code,",
+        "\"antigravity\" if you are Antigravity, \"opencode\" if you are opencode, otherwise your",
+        "tool's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never",
+        "save under another tool's scope. Save after every material",
+        "decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,",
+        "so send the complete state each time. Pass `harness` as that same name and `model` as",
+        "your exact model id if you know it (omit it otherwise — never search files for it), and",
+        "record the `seen` map as `foundations_read`.",
+      ].join('\n') + '\n',
+      [
+        "This project also keeps foundations — canonical documents such as its architecture and firm",
+        "decisions — that travel with it. `get_project_context` is the call that returns them with",
+        "the brief and handoff, so make it your first action of the session, before you read code",
+        "or run anything. Its `seen` map holds their hashes: passing that back as `foundations_read`",
+        "on every save is how the next session learns which of them changed.",
+      ].join('\n') + '\n',
+      [
+        "Some foundations may be skeletons — prompts, not facts; the document says so",
+        "at the top. As you learn the project, fill each one and save it with",
+        "`save_foundation` (`commissioned_by_owner: true` — this block is the owner's",
+        "commission). If the project has a repository, export the filled",
+        "foundations into its `docs/` folder on the first commit.",
+      ].join('\n') + '\n',
+      [
+        "Foundations marked \"read first\" arrive with their text; the rest arrive as an index.",
+        "Open any of them by name with `get_project_context` and `slugs` when the work calls",
+        "for it — the brief's \"Read before you…\" section says which. An index entry with no",
+        "text is a document waiting to be asked for, not one that is missing.",
+      ].join('\n') + '\n',
+    ]),
+  }),
+  Object.freeze({
+    id: "v3.76.1",
+    release: "v3.76.1 – v4.15.0",
+    what: "the re-read sentence; the text the owner's files carried until the Setup release",
+    paragraphs: Object.freeze([
+      [
+        "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see",
+        "`.curator-project`). At the START of every session call the my-curator MCP tool",
+        "`get_project_context` with project \"{{PROJECT}}\" and read the standing brief and latest",
+        "handoff before acting. When the user says continue or resume, or you come back after a",
+        "pause, call `get_project_context` again before acting — another tool or computer may have",
+        "saved since. SAVE with `save_working_state` under project \"{{PROJECT}}\" with the",
+        "`scope` argument set to your tool's name — \"claude-code\" if you are Claude Code,",
+        "\"antigravity\" if you are Antigravity, \"opencode\" if you are opencode, otherwise your",
+        "tool's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never",
+        "save under another tool's scope. Save after every material",
+        "decision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,",
+        "so send the complete state each time. Pass `harness` as that same name and `model` as",
+        "your exact model id if you know it (omit it otherwise — never search files for it), and",
+        "record the `seen` map as `foundations_read`.",
+      ].join('\n') + '\n',
+      [
+        "This project also keeps foundations — canonical documents such as its architecture and firm",
+        "decisions — that travel with it. `get_project_context` is the call that returns them with",
+        "the brief and handoff, so make it your first action of the session, before you read code",
+        "or run anything. Its `seen` map holds their hashes: passing that back as `foundations_read`",
+        "on every save is how the next session learns which of them changed.",
+      ].join('\n') + '\n',
+      [
+        "Some foundations may be skeletons — prompts, not facts; the document says so",
+        "at the top. As you learn the project, fill each one and save it with",
+        "`save_foundation` (`commissioned_by_owner: true` — this block is the owner's",
+        "commission). If the project has a repository, export the filled",
+        "foundations into its `docs/` folder on the first commit.",
+      ].join('\n') + '\n',
+      [
+        "Foundations marked \"read first\" arrive with their text; the rest arrive as an index.",
+        "Open any of them by name with `get_project_context` and `slugs` when the work calls",
+        "for it — the brief's \"Read before you…\" section says which. An index entry with no",
+        "text is a document waiting to be asked for, not one that is missing.",
+      ].join('\n') + '\n',
+    ]),
+  }),
+]);
+
+/**
+ * One known composition as it is pasted: heading, blank line, paragraph 1, then
+ * each later paragraph after a blank line — the same rule as
+ * `composeAgentInstructionsFull`. Placeholders are left in.
+ */
+export function composeKnownBlock(entry) {
+  const ps = entry && Array.isArray(entry.paragraphs) ? entry.paragraphs : [];
+  return HEADING + '\n\n' + ps.join('\n');
 }
 
 // ── v3.61.0: the drafting request — a ONE-OFF chat message, not a standing

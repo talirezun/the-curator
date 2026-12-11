@@ -80,7 +80,7 @@ without inventing an answer you have no basis for.
 
 Run this **before any other work** when a session opens on a tracked project, or when the user says any resume phrase.
 
-**And run Step 2 again mid-conversation.** When the user says continue or resume, or you come back after a pause, call `get_project_context` again before acting — another tool or computer may have saved since. A conversation that is already open does not see saves made elsewhere; what you read at its start can be hours stale. (Measured 2026-09-26, Claude Code headless, Sonnet 5: with the block in the entry file saying so, an open session told "continue" after another agent harness saved re-read first in 8 of 8 runs; without that sentence, 0 of 8.)
+**And run Step 2 again mid-conversation.** When the user says continue or resume, or you come back after a pause, call `get_project_context` again before acting — another agent harness or computer may have saved since. A conversation that is already open does not see saves made elsewhere; what you read at its start can be hours stale. (Measured 2026-09-26, Claude Code headless, Sonnet 5: with the block in the entry file saying so, an open session told "continue" after another agent harness saved re-read first in 8 of 8 runs; without that sentence, 0 of 8.)
 
 **Step 1 — resolve the project, in this order, and stop at the first one that answers.**
 
@@ -133,7 +133,7 @@ next save; it already covers every page. A page past the end is refused with the
 
 **Read the index first, then open by name what the brief or the task says.** `foundations.index`
 lists **every** document the project has — slug, role, title, size, freshness, and whether it is
-marked **read first**. The documents the owner marked read-first arrive with their text in
+marked **Always read**. The documents the owner marked Always read arrive with their text in
 `foundations.documents` every session, because those are the ones they decided nobody should start
 work here without. Everything else arrives as an index row and nothing more.
 
@@ -439,7 +439,7 @@ Session opening on a tracked project, or the user says "continue" / "resume":
       arguments plus page: 2, 3, … — read every page before starting work)
      (unsure which scope? drop `scope` for the index, read headlines, ask — never guess)
      (scope wrong? read `scope_not_found` + `did_you_mean` — never guess twice)
-  → read the foundations INDEX; the read-first ones arrive with their text
+  → read the foundations INDEX; the Always read ones arrive with their text
      (an index row with no text is a document to ASK for, not one that is missing —
       get_project_context({project, slugs: ["decisions.md"]}) returns it whole;
       the brief's "Read before you…" section says which document for which work)

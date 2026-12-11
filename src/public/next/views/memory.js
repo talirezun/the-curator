@@ -6403,7 +6403,7 @@ function briefDismissDecision(e) {
  * four.
  */
 export const BRIEF_TEMPLATE = [
-  '## Standing brief',
+  '## Brief',
   '',
   'What this project is, and what "done" looks like.',
   '',

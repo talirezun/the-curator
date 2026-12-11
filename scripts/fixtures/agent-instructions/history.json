@@ -1,5 +1,5 @@
 {
-  "note": "Paragraph 1 of the agent-instructions block (TEMPLATE in src/public/next/shared/agent-instructions.js) as it stood at each earlier commit that changed it, copied verbatim from this repository's own git history (git show <commit>:src/public/next/shared/agent-instructions.js). The ground truth for \"older\" in scripts/test-instruction-block-edits.js. Placeholders left in.",
+  "note": "Paragraph 1 of the agent-instructions block (TEMPLATE in src/public/next/shared/agent-instructions.js) as it stood at each earlier commit that changed it (v4.16.0: the v3.76.1 text, the one every file carries until the Setup release, is the last entry), copied verbatim from this repository's own git history (git show <commit>:src/public/next/shared/agent-instructions.js). The ground truth for \"older\" in scripts/test-instruction-block-edits.js. Placeholders left in.",
   "versions": [
     {
       "commit": "852bb05",
@@ -18,6 +18,12 @@
       "release": "v3.76.0",
       "what": "per-tool scope, \"Pass `scope` explicitly every time\"; no re-read sentence",
       "template": "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see\n`.curator-project`). At the START of every session call the my-curator MCP tool\n`get_project_context` with project \"{{PROJECT}}\" and read the standing brief and latest\nhandoff before acting. SAVE with `save_working_state` under project \"{{PROJECT}}\" with the\n`scope` argument set to your tool's name — \"claude-code\" if you are Claude Code,\n\"antigravity\" if you are Antigravity, \"opencode\" if you are opencode, otherwise your\ntool's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never\nsave under another tool's scope. Save after every material\ndecision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,\nso send the complete state each time. Pass `harness` as that same name and `model` as\nyour exact model id if you know it (omit it otherwise — never search files for it), and\nrecord the `seen` map as `foundations_read`.\n"
+    },
+    {
+      "commit": "c82be930",
+      "release": "v3.76.1 – v4.15.0",
+      "what": "the re-read sentence (the text every file pasted before the Setup release carries)",
+      "template": "This repository's working state lives in The Curator (project `{{DOMAIN_PROJECT}}`, see\n`.curator-project`). At the START of every session call the my-curator MCP tool\n`get_project_context` with project \"{{PROJECT}}\" and read the standing brief and latest\nhandoff before acting. When the user says continue or resume, or you come back after a\npause, call `get_project_context` again before acting — another tool or computer may have\nsaved since. SAVE with `save_working_state` under project \"{{PROJECT}}\" with the\n`scope` argument set to your tool's name — \"claude-code\" if you are Claude Code,\n\"antigravity\" if you are Antigravity, \"opencode\" if you are opencode, otherwise your\ntool's own name, lowercase and hyphenated. Pass `scope` explicitly every time, and never\nsave under another tool's scope. Save after every material\ndecision, at least every ten tool calls, and ALWAYS before you stop; a save overwrites,\nso send the complete state each time. Pass `harness` as that same name and `model` as\nyour exact model id if you know it (omit it otherwise — never search files for it), and\nrecord the `seen` map as `foundations_read`.\n"
     }
   ]
 }

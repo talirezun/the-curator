@@ -642,7 +642,7 @@ section('S5 -- The lifecycle card, and the typed delete confirmation');
   ok('CREATE offers a name and a brief', create.includes('dm-proj-name') && create.includes('dm-proj-brief'));
   ok('...seeded with the starting template', create.includes('Firm decisions'));
   ok('...whose headings are the ones the store renders',
-    ['## Standing brief', '## Firm decisions', '## Working model', '## Pointers to depth']
+    ['## Brief', '## Firm decisions', '## Working model', '## Pointers to depth']
       .every((h) => PROJECT_BRIEF_TEMPLATE.includes(h)), PROJECT_BRIEF_TEMPLATE);
   // ── THE ROUTING TABLE (v3.62.0) ──────────────────────────────
   // `readFirst` decides WHICH documents every session is handed; it cannot

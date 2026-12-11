@@ -247,15 +247,15 @@ section('§2 the handoff document — two tiers, kept separate');
   ok(rp.composeHandoffMarkdown({ ...doc, domain: null }).startsWith('# Working state — demo · main'),
     '…and falls back to the project alone when no domain came with it, rather than printing an empty qualifier');
   ok(md.includes(rp.TRUST_FRAMING), 'and carries the SAME trust framing as the resume prompt, from the same constant');
-  ok(md.indexOf(rp.TRUST_FRAMING) < md.indexOf('## Standing brief'),
+  ok(md.indexOf(rp.TRUST_FRAMING) < md.indexOf('## Brief'),
     '…before either tier, because a model reads the top of a paste as the instruction');
 
   // THE TWO TIERS ARE SEPARATE HEADINGS. Concatenating them would make the
   // distinction unrecoverable to the model reading it, and the distinction is
   // the entire tier model.
-  ok(md.includes('## Standing brief') && md.includes('## Session handoff'),
+  ok(md.includes('## Brief') && md.includes('## Latest handoff'),
     'the owner\'s brief and the session handoff are DISTINCT sections');
-  ok(md.indexOf('## Standing brief') < md.indexOf('## Session handoff'),
+  ok(md.indexOf('## Brief') < md.indexOf('## Latest handoff'),
     'and the brief comes first — it is the tier that is followed rather than verified');
   ok(md.includes('Delegate; do not build.') && md.includes('The strip renders'),
     'both bodies are carried in full');
@@ -270,7 +270,7 @@ section('§2 the handoff document — two tiers, kept separate');
   ok(/No handoff has been saved/.test(briefOnly),
     'a brief with no handoff SAYS so, rather than simply stopping after the brief');
   const handoffOnly = rp.composeHandoffMarkdown({ ...doc, brief: null });
-  ok(!handoffOnly.includes('## Standing brief'),
+  ok(!handoffOnly.includes('## Brief'),
     'and a project with no brief carries no empty brief section');
 
   // NOTHING TO COPY IS NULL, never a preamble over an absence.

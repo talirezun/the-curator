@@ -1599,10 +1599,10 @@ export const getProjectContextDefinition = {
   // description.
   description:
     "Load the project context in ONE call at session start: to bootstrap, to 'resume with full context', or when the user says 'start a session', 'load the project context', 'what should I read first', or opens with work already underway; AGAIN on 'continue' or after a pause. "
-    + "Returns the brief, the latest (or named `scope`'s) handoff, and the project's FOUNDATIONS (canonical docs): an index plus TEXT in reading order within `max_bytes`. "
+    + "Returns the brief, the latest (or named `scope`'s) handoff, and the project's FOUNDATIONS (reference docs): an index plus TEXT in reading order within `max_bytes`. "
     + "With mirrored documents, `foundations.sources` names each mirror source, a row's `source.group` its own. "
-    + "READ THE INDEX, THEN OPEN BY NAME with `slugs` what the brief or task says. When the owner has set a reading budget, only documents marked read first arrive with text; otherwise, when none is marked, a session gets every document within the budget and later ones only what changed against `seen_hashes` (default: the handoff's); `foundations.bodySelection` says which. "
-    + "Documents the owner keeps 'not at start' are absent from the index; open one by name with `slugs` if the brief names it. "
+    + "READ THE INDEX, THEN OPEN BY NAME with `slugs` what the brief or task says. When the owner has set a reading budget, only documents marked Always read arrive with text; otherwise, when none is marked, a session gets every document within the budget and later ones only what changed against `seen_hashes` (default: the handoff's); `foundations.bodySelection` says which. "
+    + "Documents the owner marks Hidden are absent from the index; open one by name with `slugs` if the brief names it. "
     + "A large context arrives in PAGES: while `foundations.continuation` is present, call again with the same arguments plus its `page`; read EVERY page before starting work. "
     + "Record `seen` (page 1) as `foundations_read` on your next save_working_state. Anything omitted, cut or refused is named in `report`. "
     + "A `skeleton: true` document is an UNFILLED PROMPT: questions to answer, not facts. "
@@ -1618,7 +1618,7 @@ export const getProjectContextDefinition = {
       },
       include: {
         type: 'string', enum: ['index', 'changed', 'all'],
-        description: "'changed' (default): the read-first set, or what changed when none is marked; 'all': every body; 'index': none. The index is always returned.",
+        description: "'changed' (default): the Always read set, or what changed when none is marked; 'all': every body; 'index': none. The index is always returned.",
       },
       slugs: {
         type: 'array', items: { type: 'string' },
@@ -1709,9 +1709,9 @@ function contextReport(out, project) {
     // v3.62.0 — the owner's routing, stated before the body list, because it
     // is what decides whether an index row with no text is a gap or a plan.
     if (f.readFirstCount) {
-      fClause += ` ${f.readFirstCount} marked READ FIRST by the owner and ${f.onRequestCount} on request`
-        + (f.bodySelection === 'read-first' ? ' — the read-first set is below; open any other by name with `slugs`' : '')
-        + (f.readFirstBudgetExceeded ? `. The read-first set is ${Math.round(f.readFirstBytes / 1024)} KB, over the ${Math.round(f.readFirstBudgetBytes / 1024)} KB reading budget, so some of it is omitted below` : '')
+      fClause += ` ${f.readFirstCount} marked ALWAYS READ by the owner and ${f.onRequestCount} when needed`
+        + (f.bodySelection === 'read-first' ? ' — the Always read set is below; open any other by name with `slugs`' : '')
+        + (f.readFirstBudgetExceeded ? `. The Always read set is ${Math.round(f.readFirstBytes / 1024)} KB, over the ${Math.round(f.readFirstBudgetBytes / 1024)} KB reading budget, so some of it is omitted below` : '')
         + '.';
     }
     // v3.67.0 — WHOSE reading budget this is, said once, and the documents
@@ -2210,8 +2210,8 @@ export async function saveFoundationHandler(args, storage) {
       `${result.replaced ? 'Replaced' : 'Saved'} foundation document '${result.slug}' (${result.role}) for project '${result.project}' in domain '${result.domain}'. `
       + (result.wasSkeleton ? 'It was an UNFILLED SKELETON and is now written, so later sessions will read it as fact rather than as prompts — tell the user, and say what you based it on. ' : '')
       + (result.readFirst
-        ? 'It is marked READ FIRST: every session is handed its text. '
-        : 'It is not marked read first, so later sessions see it in the index and open it by name. ')
+        ? 'It is marked ALWAYS READ: every session is handed its text. '
+        : 'It is not marked Always read, so later sessions see it in the index and open it by name. ')
       + 'This REPLACED the whole document. The manifest records that an agent wrote it on the owner’s instruction. '
       + `Every future session will be handed it as project context — its content hash is ${result.sha256.slice(0, 12)}…; `
       + 'record it in `foundations_read` on your next save so the next bootstrap knows you have read it.'
