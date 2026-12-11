@@ -123,7 +123,7 @@
           "state": "ready",
           "words": {
             "simple": "Project exhibit-site",
-            "pro": "early-computing/exhibit-site"
+            "pro": "early-computing/exhibit-site · the most recently active project"
           }
         },
         {
@@ -147,7 +147,7 @@
           "state": "off",
           "words": {
             "simple": "Foundations (optional)",
-            "pro": "0 foundation(s)"
+            "pro": "No foundations listed"
           }
         },
         {
@@ -162,7 +162,8 @@
       "nowYouCan": null,
       "project": {
         "domain": "early-computing",
-        "project": "exhibit-site"
+        "project": "exhibit-site",
+        "source": "recent"
       }
     },
     {

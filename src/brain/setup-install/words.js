@@ -103,7 +103,8 @@ export const REASONS = Object.freeze({
 
 /** A code's two sentences with the placeholders filled. Unknown codes say so plainly. */
 export function reasonWords(code, { harness = 'the agent harness', file = 'the file', os = 'this computer', keys = null, cmd = null } = {}) {
-  const pair = REASONS[code] || [`Not done (${code}).`, `Not done (${code}).`];
+  // v4.16.1: an unknown code is words in Simple (no code word on screen); Pro keeps the code.
+  const pair = REASONS[code] || ['This part was not done.', `Not done (${code}).`];
   const k = Array.isArray(keys) && keys.length ? keys.map((x) => (x === '*' ? 'an entry The Curator cannot read' : x)).join(', ') : 'its own keys';
   const fill = (s) => s.split('‹h›').join(harness).split('‹f›').join(file).split('‹os›').join(os).split('‹k›').join(k).split('‹c›').join(cmd || 'the setup prompt');
   return { simple: fill(pair[0]), pro: fill(pair[1]) };

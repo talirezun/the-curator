@@ -315,6 +315,7 @@ function attr(name, value) {
  *   id            string         — optional id on the root span
  *   className     string         — extra classes on the root span
  *   nowMs         number         — clock for the orbit phase (defaults to Date.now())
+ *   still         boolean        — no orbit: a standing count, not running work (Setup's N of M)
  *
  * ACCESSIBILITY CONTRACT (asserted by the suite, not just described):
  *   - The <svg> is the progressbar. aria-valuemin/max always; aria-valuenow
@@ -381,7 +382,10 @@ export function progressRingHtml(opts) {
     }
   }
 
-  if (complete) {
+  // `still: true` (v4.16.1, Setup's ring): a STATIC progress reading — no
+  // orbit. The orbit says "work is running right now"; Setup's N of M is a
+  // standing fact, not a running job, so the ring sits still like a finished one.
+  if (complete || o.still === true) {
     inner.push('<circle class="pring-settled" cx="' + g.c + '" cy="' + g.c + '" r="' + g.rIn +
       '" fill="none" stroke-width="' + Math.max(1.5, g.stroke * 0.55) + '" />');
   } else {

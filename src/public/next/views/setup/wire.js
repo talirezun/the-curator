@@ -22,12 +22,12 @@
 // one create path; Setup navigates there).
 
 import { navigate, afterViewMount, requestDomainFold, ADD_SOURCES_FOLD, requestSettingsSection, currentMountToken } from '../../app.js';
-import { requestProject } from '../memory.js';
+import { requestProject, viewedProject } from '../memory.js';
 import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
 import { panelHtml } from './page.js';
 import {
-  setupFigure, shouldAutoOpen, connectFault, planBody, harnessPick, pollDelay, checklistModel, planModel, outcomeModel,
+  setupFigure, shouldAutoOpen, overviewQuery, connectFault, planBody, harnessPick, pollDelay, checklistModel, planModel, outcomeModel,
 } from './model.js';
 
 const BASE = '/api/setup/connect';
@@ -97,8 +97,11 @@ export async function refreshSetup() {
   const my = ++readSeq;
   S.loading = !S.overview;
   try {
-    const q = S.ui.agentsOnly ? '?agentsOnly=1' : '';
-    const j = await getJson(BASE + '/overview' + q);
+    // v4.16.1: Agents' brain reports on the project the person is looking at
+    // (Agents' brain › project); with none, the server takes the most recent.
+    let viewed = null;
+    try { viewed = viewedProject(); } catch { viewed = null; }
+    const j = await getJson(BASE + '/overview' + overviewQuery({ agentsOnly: S.ui.agentsOnly, viewed }));
     if (my !== readSeq) return S.overview;
     if (j && j.ok !== false && Array.isArray(j.sections)) { S.overview = j; S.failed = false; } else if (!S.overview) S.failed = true;
   } catch { if (my === readSeq && !S.overview) S.failed = true; }
@@ -599,6 +602,13 @@ function bindOnce() {
     if (!document.hidden && S.open && S.connect && S.connect.step === 3 && !pollTimer) pollChecklist(true);
   });
   onProChange(() => { if (S.open) render(); });
+  // v4.16.1: a project chosen on Agents' brain (or leaving it) re-reads the
+  // overview, so the section, the head and the rail speak for that project.
+  let viewedTimer = null;
+  document.addEventListener('curator:viewed-project', () => {
+    if (viewedTimer) clearTimeout(viewedTimer);
+    viewedTimer = setTimeout(() => { viewedTimer = null; refreshSetup().catch(() => {}); }, 250);
+  });
   // When the Connect section opens by default (first not-ready section), load its harnesses.
   onSetupOverview(() => {
     if (!S.open) return;

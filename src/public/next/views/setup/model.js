@@ -103,6 +103,25 @@ export function rowKind(state) {
   return k === 'waiting' ? 'off' : k;
 }
 
+/** v4.16.1: what a project's folder is for, in one line, in both layouts
+ *  (said under Agents' brain while the folder is not set). */
+export const FOLDER_WHY = 'The project’s folder is where The Curator writes its section of CLAUDE.md or AGENTS.md and checks the project’s files.';
+
+/**
+ * v4.16.1 — the overview's query: agents-only, and the project the person is
+ * looking at on Agents' brain (`viewed` = {domain, project} | null), so the
+ * Agents' brain section reports on THAT project. '' when there is nothing to say.
+ */
+export function overviewQuery(o) {
+  const x = o || {};
+  const parts = [];
+  if (x.agentsOnly === true) parts.push('agentsOnly=1');
+  const v = x.viewed;
+  const seg = (t) => typeof t === 'string' && t && t.indexOf('/') === -1;
+  if (v && seg(v.domain) && seg(v.project)) parts.push('project=' + encodeURIComponent(v.domain + '/' + v.project));
+  return parts.length ? '?' + parts.join('&') : '';
+}
+
 /** The ONE figure: {ready, counted, need, known}. `need` = a counted, shown
  *  section needs the person (the ◆ on the rail). Unknown overview → known false. */
 export function setupFigure(ov) {

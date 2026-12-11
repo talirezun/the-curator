@@ -25,7 +25,7 @@ import { progressRingHtml } from '../../shared/progress-ring.js';
 import { renderFoldRow } from '../../shared/section.js';
 import {
   SETUP_WORDS, ACT_WORDS, ROLES, panelModel, connectRail, harnessPick, planModel, checklistModel,
-  outcomeModel, undoModel, undoOutcomeLine, rowKind, connectHead, FOUND_HEAD, FOUND_NOTE, OTHERS_LABEL,
+  outcomeModel, undoModel, undoOutcomeLine, rowKind, connectHead, FOUND_HEAD, FOUND_NOTE, OTHERS_LABEL, FOLDER_WHY,
 } from './model.js';
 import { API_KEY_WHOSE, API_KEY_WHERE, API_KEY_PROVIDERS, GLOSS_AGENT_HARNESS as SECTION_GLOSS_CONNECT } from '../../shared/words.js';
 
@@ -54,7 +54,7 @@ export function headHtml(m) {
   const f = m.fig;
   const ring = f.known && f.counted > 0
     ? progressRingHtml({ size: 52, stages: Array.from({ length: f.counted }, (_, i) => 'Section ' + (i + 1)), stage: f.ready, stageProgress: 0,
-      complete: f.done, center: 'auto', tone: 'ok', className: 'su-ring' })
+      complete: f.done, still: true, center: 'auto', tone: 'ok', className: 'su-ring' })
     : '<span class="su-ring su-ring-empty" aria-hidden="true"></span>';
   return '<header class="su-head">' + ring +
     // The framing ⓘ (carried over from the first-run panel: how The Curator fits together).
@@ -151,7 +151,10 @@ function genericBody(sec, open, ctx) {
       choiceCard({ id: 'su-msg-agentlink', act: 'messaging', value: 'agentlink', on: ctx.messaging === 'agentlink', title: 'Messages (AgentLink)', line: 'Set up AgentLink in its own app; your agents then message each other.' }) +
       '</div>';
   }
-  return lead + (keyItem ? keyWhereHtml(ctx) : '') + gloss + itemsHtml(sec, pro) + actsHtml(sec, open, ctx) + extra + nowYouCan(sec, pro);
+  // v4.16.1: what the project's folder is for, while it is not set (both layouts).
+  const folderWhy = sec.id === 'agents-brain' && sec.items.some((i) => i && i.id === 'folder' && i.state !== 'ready')
+    ? '<p class="su-gloss su-folder-why" data-never-pro>' + esc(FOLDER_WHY) + '</p>' : '';
+  return lead + (keyItem ? keyWhereHtml(ctx) : '') + gloss + itemsHtml(sec, pro) + folderWhy + actsHtml(sec, open, ctx) + extra + nowYouCan(sec, pro);
 }
 
 function choiceCard(o) {

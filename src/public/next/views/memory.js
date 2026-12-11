@@ -414,6 +414,8 @@ import {
   handoffsTimeline, saveDrawerModel, olderHandoffsModel, olderLine, everySaveSum, savesOf, saveWho, fullDate,
   // The Setup release (§5.4): the optional "Update ready" row.
   updateReadyOf,
+  // v4.16.1: what the last save really lost (the red banner only for content).
+  saveLoss, savedNotedLine,
 } from './projects/model.js';
 import { WHO_CAN_CONTINUE, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
@@ -1537,9 +1539,23 @@ registerView('memory', {
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', wakeHandler);
         wakeHandler = null;
       }
+      // v4.16.1: leaving Agents' brain — an open Setup panel re-reads (viewedProject).
+      if (typeof document !== 'undefined' && typeof CustomEvent === 'function') { try { document.dispatchEvent(new CustomEvent('curator:viewed-project')); } catch { /* never blocks */ } }
     };
   },
 });
+
+/**
+ * v4.16.1 — THE PROJECT THE PERSON IS LOOKING AT (Agents' brain › project),
+ * for Setup's Agents' brain section: {domain, project} while this view is
+ * mounted with a project selected, else null. `curator:viewed-project` on
+ * document says it may have changed (a selection, or leaving the view), so
+ * the Setup panel reads its overview for that project (setup/wire.js).
+ */
+export function viewedProject() {
+  if (!myMountToken || !isCurrentMount(myMountToken)) return null;
+  return state.activeDomain && state.activeProject ? { domain: state.activeDomain, project: state.activeProject } : null;
+}
 
 // ── Polling ──────────────────────────────────────────────────────────────
 
@@ -2806,8 +2822,11 @@ export function initialPick(projects, remembered) {
  */
 async function selectProject(domain, project, token, opts = {}) {
   const key = keyOf(domain, project);
+  const changed = state.activeDomain !== domain || state.activeProject !== project;
   state.activeDomain = domain;
   state.activeProject = project;
+  // v4.16.1: Setup's Agents' brain section follows the project chosen here.
+  if (changed && typeof document !== 'undefined' && typeof CustomEvent === 'function') { try { document.dispatchEvent(new CustomEvent('curator:viewed-project')); } catch { /* never blocks */ } }
   lastOpened = { domain, project };
   // A pending edit belongs to the project it was opened on. Switching
   // project abandons it — silently, because there is nothing to save: the
@@ -4321,6 +4340,7 @@ function prjNowSplit(read) {
     staleWrite: !!state.staleWrite && !prjNewestReadSinceWrite(),
     lastSaveKind: src.lastSaveKind || null,
     lastSaveNote: firstNote(src.lastSaveNotes),
+    lastSaveNotes: Array.isArray(src.lastSaveNotes) ? src.lastSaveNotes : null,
     sharedHandoffs: scopes.filter((x) => x && x.harnessShared === true)
       .map((x) => ({ scope: x.scope, who: (x.harnesses || []).slice(0, 4).join(' and ') })),
     elsewhere: els ? { machine: prjMachineName(els.machine), scope: els.scope, age: formatAge(effectiveSave(els).seconds) } : null,
@@ -4392,9 +4412,12 @@ function prjNowModel(read) {
   const s = setupFor();
   const data = s && s.data;
   const word = thisMachine();
+  const lastOf = cur || newest || {};
   const m = {
     pro,
     notices: split0.rest.slice(),
+    // v4.16.1: a normalised ("noted") save is a quiet Pro line, never a banner.
+    savedNote: savedNotedLine(lastOf.lastSaveKind || null, lastOf.lastSaveNotes, pro),
     hasSave: scopes.length > 0,
     error: state.detailError && !nd ? state.detailError : null,
     deleteHtml,
@@ -6137,13 +6160,15 @@ function handoffReaderContent() {
   const readout = savedValue
     ? renderReadout({ label: 'Saved', value: savedValue, provenance: prov || undefined, srText: whoSr || undefined })
     : (who ? renderReadout({ label: 'Written by', value: who, srText: whoSr || undefined }) : '');
-  const kind = (cur && cur.lastSaveKind) || null;
+  // v4.16.1: `incomplete` only for a real loss of content (saveLoss), never
+  // for a dropped foundations-read receipt or a normalisation note.
+  const kind = saveLoss((cur && cur.lastSaveKind) || null, cur && cur.lastSaveNotes).kind;
   // Same two badges, same two classes, as the Status block: `clipped` is the
   // QUIET badge (a label was shortened, nothing was lost) and `trimmed` the
   // attention one (content did not survive the save). Sharing one class is the
   // exact false alarm the two verdicts exist to keep apart.
   const badges =
-    (kind === 'trimmed' ? '<span class="mem-badge mem-badge-attn">incomplete</span>'
+    (kind === 'lost' ? '<span class="mem-badge mem-badge-attn">incomplete</span>'
       : kind === 'clipped' ? '<span class="mem-badge mem-badge-quiet">summary shortened</span>' : '');
   const ageAttr = savedAge && savedWhen.at
     ? ' data-mem-age-at="' + escapeHtml(savedWhen.at) + '"' : '';

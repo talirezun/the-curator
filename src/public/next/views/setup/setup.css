@@ -207,5 +207,14 @@
 .su-home-chip:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 .mini-ring .mini-ring-seg { stroke: color-mix(in srgb, var(--text-3) 40%, transparent); }
 .mini-ring .mini-ring-seg.is-done { stroke: var(--st-done); }
+/* v4.16.1: Setup's rings STAND STILL (owner: the ring spun all the time). They
+   show the count only; the one motion is a brief stroke change when a segment
+   turns ready, and none at all under reduced motion. No orbit is drawn
+   (progressRingHtml still:true); the rule below is the belt to that. */
+.mini-ring .mini-ring-seg { transition: stroke var(--t-state); }
+.su-ring .pring-orbit { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mini-ring .mini-ring-seg, .su-ring .pring-fill { transition: none; }
+}
 .su-title-row { display: flex; align-items: center; gap: var(--space-2); }
 .su-chip-need { width: 7px; height: 7px; background: var(--st-need); transform: rotate(45deg); border-radius: 1px; flex: none; }

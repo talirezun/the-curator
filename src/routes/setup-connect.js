@@ -77,6 +77,9 @@ import { labelOf } from '../brain/setup-install/plan.js';
 import { readRuns } from '../brain/setup-install/runs.js';
 import { launchNow, detectDeps, sessionStampsById } from './mcp-install.js';
 import { presencePayload } from './computers.js';
+import {
+  projectUseOf, sessionTouchesProject, sessionsFromUsage, savesFromPairs, USED_WINDOW_MS, SAVED_WINDOW_MS,
+} from '../brain/in-use.js';
 import { decodeInviteToken } from './sharedbrain.js';
 import { composeSetupPrompt } from '../public/next/shared/setup-prompt.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
@@ -866,6 +869,79 @@ const section = (id, title, o) => ({ id, title, shown: true, counted: false, sta
 const item = (id, state, simple, pro, act = null) => ({ id, state, words: { simple, pro: pro || simple }, ...(act ? { act } : {}) });
 
 /**
+ * v4.16.1 — WHICH PROJECT Setup's Agents' brain section reports on. Pure.
+ *   rows       listAllProjects' rows ({domain, project, writtenAt?, lastWriteAt?})
+ *   wanted     [domain, project] the person is looking at (Agents' brain ›
+ *              project), or null
+ *   useByName  projectUseOf's Map (lowercase name → {lastUsedAt}) for this computer
+ * → {domain, project, source: 'viewing'|'recent'} | null. A wanted project
+ * that is not listed falls back to the most recent; recency is the newer of
+ * the project's newest save and the newest call on this computer that named
+ * it; a tie keeps the store's order (newest write first).
+ */
+export function pickSetupProject(rows, { wanted = null, useByName = null } = {}) {
+  const list = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r.domain === 'string' && typeof r.project === 'string' && r.domain && r.project);
+  if (!list.length) return null;
+  if (Array.isArray(wanted) && wanted.length === 2) {
+    const hit = list.find((r) => r.domain === wanted[0] && r.project === wanted[1]);
+    if (hit) return { domain: hit.domain, project: hit.project, source: 'viewing' };
+  }
+  const t = (v) => { const n = typeof v === 'string' ? Date.parse(v) : NaN; return Number.isFinite(n) ? n : -Infinity; };
+  let best = null;
+  let bestAt = -Infinity;
+  for (const r of list) {
+    const u = useByName && typeof useByName.get === 'function' ? useByName.get(String(r.project).toLowerCase()) : null;
+    const at = Math.max(t(r.writtenAt), t(r.lastWriteAt), u ? t(u.lastUsedAt) : -Infinity, t(r.briefUpdatedAt));
+    if (best === null || at > bestAt) { best = r; bestAt = at; }
+  }
+  return { domain: best.domain, project: best.project, source: 'recent' };
+}
+
+/**
+ * v4.16.1 — the folder item by the v4.14.2 rule. Pure. `inUse` is
+ * true/false/null (null = not known). No item for a knowledge-only project.
+ */
+export function folderItem({ repo, knowledgeOnly, inUse }) {
+  if (knowledgeOnly) return null;
+  if (repo) return item('folder', 'ready', 'Project folder set', 'Folder recorded on this computer');
+  if (inUse === true) return item('folder', 'needs-you', 'Choose the project’s folder', 'No folder recorded on this computer, and an agent harness uses this project here', { kind: 'folder' });
+  return item('folder', 'off', 'Set up later · the project’s folder', 'No folder recorded on this computer; this project is not in use here', { kind: 'folder' });
+}
+
+/** This computer's agent sessions from the usage log (the seam `sessions` in tests). Never throws. */
+async function sessionsOfThisComputer() {
+  const seamed = dep('sessions');
+  if (seamed !== undefined) return Array.isArray(seamed) ? seamed : [];
+  try {
+    const { readUsageLinesUnion } = await import('../brain/mcp-usage.js');
+    return sessionsFromUsage(await readUsageLinesUnion());
+  } catch { return []; }
+}
+
+/**
+ * Is this project in use on THIS computer, by its own evidence only (the
+ * v4.14.2 rule, routes/setup.js attachInUse): a call that named it within
+ * 14 days, or a save of it from this computer within 30 days. An open
+ * connection or a harness added here proves nothing about one project.
+ * true / false; null when it could not be read. Never throws.
+ */
+async function projectInUseHere(domain, project, { sessions, pairs, now }) {
+  const seamed = dep('projectUse');
+  if (seamed !== undefined) return typeof seamed === 'function' ? seamed(domain, project) : !!(seamed && seamed[`${domain}/${project}`]);
+  try {
+    if ((sessions || []).some((s) => s && now - s.lastAt <= USED_WINDOW_MS && sessionTouchesProject(s, project) && Array.isArray(s.projects) && s.projects.length)) return true;
+    let ids = [];
+    try {
+      const { localInstallsHere, machineFacts } = await import('../brain/installs.js');
+      ids = machineFacts(await localInstallsHere()).ids || [];
+    } catch { ids = []; }
+    try { const own = workingState.machineId(); if (own && !ids.includes(own)) ids.push(own); } catch { /* none */ }
+    const saves = savesFromPairs(pairs, ids, (h) => h || 'unknown');
+    return saves.some((sv) => Number.isFinite(sv.at) && now - sv.at <= SAVED_WINDOW_MS);
+  } catch { return null; }
+}
+
+/**
  * When Setup last wrote this harness's my-curator entry on this computer (the
  * newest apply run, not undone, that wrote an `mcp` item for it), as epoch ms,
  * else null. "Connected" is the same fact in the overview and the checklist
@@ -975,46 +1051,55 @@ router.get('/overview', async (req, res) => {
       nowYouCan: memberships > 0 ? { simple: 'Now you can send pages to your Shared Brain and get updates.', pro: 'Send and get updates.' } : null,
     });
 
-    // Agents' brain — the project named by the query, else the first one found
-    let pickDomain = null;
-    let pickProject = null;
+    // Agents' brain — v4.16.1: the project the person is LOOKING AT (the
+    // panel passes Agents' brain › project as ?project=domain/project), else
+    // the most recently active one (newest save, or a call that named it on
+    // this computer) — never "the first one found" (the owner's check: on
+    // Agents' brain › curator the section reported posts/posts).
     const wanted = typeof req.query.project === 'string' && /^[^/]+\/[^/]+$/.test(req.query.project) ? req.query.project.split('/') : null;
-    let projectFound = false;
-    for (const d of domains) {
-      try {
-        const lp = await workingState.listProjects(d);
-        const rowsP = lp && lp.ok && Array.isArray(lp.projects) ? lp.projects : [];
-        for (const p of rowsP) {
-          const name = p && p.project;
-          if (!name) continue;
-          projectFound = true;
-          if (!pickProject || (wanted && wanted[0] === d && wanted[1] === name)) { pickDomain = d; pickProject = name; }
-        }
-      } catch { /* none */ }
-    }
+    let allRows = [];
+    try {
+      const lp = dep('projects') !== undefined ? dep('projects') : await workingState.listAllProjects();
+      allRows = lp && lp.ok !== false && Array.isArray(lp.projects) ? lp.projects.filter((p) => p && p.domain && p.project) : [];
+    } catch { allRows = []; }
+    const nowOv = dep('now') ? dep('now') : Date.now();
+    const sessionsHere = allRows.length ? await sessionsOfThisComputer() : [];
+    const pick = pickSetupProject(allRows, { wanted, useByName: projectUseOf(sessionsHere, { now: nowOv }) });
     let s5;
-    if (!projectFound) {
+    if (!pick) {
       s5 = section('agents-brain', 'Agents\' brain', { shown: false, counted: false, state: 'off' });
     } else {
+      const pickDomain = pick.domain;
+      const pickProject = pick.project;
       let brief = false;
       let foundations = 0;
       let handoff = false;
       try { const b = await workingState.readProjectBrief(pickDomain, pickProject); brief = !!(b && b.ok && b.present && String(b.text || '').trim()); } catch { /* unknown */ }
       try { const f = await workingState.listFoundations(pickDomain, pickProject); foundations = f && f.ok ? Number(f.count) || 0 : 0; } catch { /* unknown */ }
-      try { const idx = await workingState.listWorkingScopes(pickDomain, { project: pickProject, withSaveTimes: true }); handoff = !!(idx && idx.ok && Array.isArray(idx.scopes) && idx.scopes.some((p) => Date.parse(p && (p.writtenAt || p.lastWriteAt)))); } catch { /* unknown */ }
+      let pairs = [];
+      try { const idx = await workingState.listWorkingScopes(pickDomain, { project: pickProject, withSaveTimes: true }); pairs = idx && idx.ok && Array.isArray(idx.scopes) ? idx.scopes : []; } catch { /* unknown */ }
+      handoff = pairs.some((p) => Date.parse(p && (p.writtenAt || p.lastWriteAt)));
       const repo = getProjectRepo(pickDomain, pickProject);
+      // The folder, by the v4.14.2 rule (C-3): a need only for a project in
+      // use on THIS computer; otherwise "Set up later" (never ◆ / To do); and
+      // never for a knowledge-only project (a domain's own project, which has
+      // no repository of its own).
+      const knowledgeOnly = workingState.isDefaultProject(pickDomain, pickProject);
+      const inUse = repo || knowledgeOnly ? null : await projectInUseHere(pickDomain, pickProject, { sessions: sessionsHere, pairs, now: nowOv });
+      const folder = folderItem({ repo, knowledgeOnly, inUse });
+      const which = pick.source === 'viewing' ? 'the project you are looking at' : 'the most recently active project';
       s5 = section('agents-brain', 'Agents\' brain', {
         counted: true, state: brief && handoff ? 'ready' : 'needs-you',
         items: [
-          item('project', 'ready', `Project ${pickProject}`, `${pickDomain}/${pickProject}`),
-          item('folder', repo ? 'ready' : 'needs-you', repo ? 'Project folder set' : 'Choose the project\'s folder', repo ? 'Folder recorded on this computer' : 'No folder recorded (repo_not_set)', repo ? null : { kind: 'folder' }),
-          item('brief', brief ? 'ready' : 'needs-you', brief ? 'Brief saved' : 'Write the brief', brief ? 'Brief present' : 'No brief'),
-          item('foundations', foundations > 0 ? 'ready' : 'off', foundations > 0 ? `${foundations} foundation${foundations === 1 ? '' : 's'}` : 'Foundations (optional)', `${foundations} foundation(s)`),
+          item('project', 'ready', `Project ${pickProject}`, `${pickDomain}/${pickProject} · ${which}`),
+          ...(folder ? [folder] : []),
+          item('brief', brief ? 'ready' : 'needs-you', brief ? 'Brief saved' : 'Write the brief', brief ? 'Brief present' : 'No brief saved yet'),
+          item('foundations', foundations > 0 ? 'ready' : 'off', foundations > 0 ? `${foundations} foundation${foundations === 1 ? '' : 's'}` : 'Foundations (optional)', foundations > 0 ? `${foundations} foundation${foundations === 1 ? '' : 's'} listed` : 'No foundations listed'),
           item('handoff', handoff ? 'ready' : 'waiting', handoff ? 'First handoff saved' : 'Not yet · it appears after your agent\'s first save', handoff ? 'A save exists' : 'No save'),
         ],
         nowYouCan: brief && handoff ? { simple: 'Now any of your agent harnesses can continue this project.', pro: 'Handoff and brief exist.' } : null,
       });
-      s5.project = { domain: pickDomain, project: pickProject };
+      s5.project = { domain: pickDomain, project: pickProject, source: pick.source };
     }
 
     // Messaging (optional): counted only once started — an AgentLink entry seen
