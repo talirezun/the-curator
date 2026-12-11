@@ -242,7 +242,7 @@ This one has no code, and it does not come from The Curator. It appears in **Goo
 
 | | |
 |---|---|
-| **Cause** | Antigravity puts `AGENTS.md` and `GEMINI.md` into the model's system prompt, and Google's service refuses every request while those files hold a line of the form "if you are" followed by the name Claude Code. The Curator's instructions before version 4.16.0 had one such line, in the sentence that names the scope each agent harness saves under. It is not a quota or billing problem. The same section in `CLAUDE.md` does no harm. |
+| **Cause** | Antigravity puts `AGENTS.md` and `GEMINI.md` into the model's system prompt, and Google's service refuses every request while those files hold a conditional line that tells the reader which scope name to use when it is Claude Code. The Curator's instructions before version 4.16.0 had one such line, in the sentence that names the scope each agent harness saves under. It is not a quota or billing problem. The same section in `CLAUDE.md` does no harm. |
 | **Fix** | Open **Agents' brain**, the project, **Agent harnesses**. Setup marks the file *can stop Antigravity answering* and offers **Update The Curator instructions** (one press; your own lines stay). |
 | **By hand** | In `AGENTS.md` or `GEMINI.md`, write the sentence as `"claude-code" for Claude Code, "antigravity" for Antigravity, "opencode" for opencode, otherwise your agent harness's own name`, then restart Antigravity. |
 
