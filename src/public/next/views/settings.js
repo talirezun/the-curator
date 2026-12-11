@@ -3496,8 +3496,8 @@ function renderGeneral() {
   const appearanceLede = (typeof browserPlatform === 'function' && browserPlatform() === 'win32')
     // v4.15.1 (cold gate): "Saved in this browser" puzzled someone who
     // installed an app, beside Pro's "Saved on this computer".
-    ? 'Theme, text size and the tray icon. Saved on this computer, in this app.'
-    : 'Theme, text size and the menu bar icon. Saved on this computer, in this app.';
+    ? 'Theme, text size and the tray icon. Saved on this computer.'
+    : 'Theme, text size and the menu bar icon. Saved on this computer.';
 
   const appearanceBody =
     '<div class="cur-group cur-group-fields">' +
