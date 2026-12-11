@@ -631,6 +631,24 @@ fs.writeFileSync(f, JSON.stringify(d));
       eq('UX1-5: Home says "open now" → "running" (wins over installed)', bp('cursor').detected, 'running');
       seam();
     }
+    // The picker's "Found on this computer" follows the planner: a harness
+    // whose app BUNDLES its command (OpenCode) is installed though its command
+    // is not on PATH.
+    {
+      const oc = path.join(HOME, 'Library', 'Application Support', 'ai.opencode.desktop', 'cli', '1.2.3-arm64', 'opencode-cli');
+      mkdirSync(path.dirname(oc), { recursive: true });
+      writeFileSync(oc, '#!/bin/sh\n'); (await import('node:fs')).chmodSync(oc, 0o755);
+      const base = R.__getSetupDepsForTest();
+      const { detected: _drop, ...noDetected } = base;
+      R.__setSetupDeps({ ...noDetected, deps: { appsDirs: [] }, running: {}, presence: { here: [] } });
+      const hb = await get('/harnesses');
+      eq('a harness with only its bundled command is "installed"', (hb.body.harnesses.find((h) => h.id === 'opencode') || {}).detected, 'installed');
+      rmSync(path.join(HOME, 'Library', 'Application Support', 'ai.opencode.desktop'), { recursive: true, force: true });
+      R.__setSetupDeps({ ...noDetected, deps: { appsDirs: [] }, running: {}, presence: { here: [] } });
+      const hb2 = await get('/harnesses');
+      ok('…and with the bundle gone it is not', (hb2.body.harnesses.find((h) => h.id === 'opencode') || {}).detected !== 'installed');
+      seam();
+    }
     // v4.15.1 (UX1 item 4): the Claude app's skills row says where the skills
     // come from and where they go, with no code word, and names the zips.
     {
@@ -718,6 +736,26 @@ fs.writeFileSync(f, JSON.stringify(d));
     delete process.env.CURATOR_TEST_SETUP_BIN_DIR;
     eq('unset → nothing', R.testBinDir(), null);
     seam();
+  }
+
+  section('§7c — a harness whose app bundles its command is detected (findClis fills what PATH did not)');
+  {
+    const { chmodSync } = await import('node:fs');
+    const bundleHome = path.join(TMP, 'bundle-home');
+    const exe = path.join(bundleHome, 'Library', 'Application Support', 'Claude', 'claude-code', '2.1.5', 'abc123', 'claude.app', 'Contents', 'MacOS', 'claude');
+    mkdirSync(path.dirname(exe), { recursive: true });
+    writeFileSync(exe, '#!/bin/sh\n'); chmodSync(exe, 0o755);
+    ok('no test bin dir is set: this is the PATH + bundle branch', R.testBinDir() === null);
+    {
+      eq('harnessIdForBin: claude → claude-code', R.harnessIdForBin('claude'), 'claude-code');
+      eq('harnessIdForBin: an unknown command → null', R.harnessIdForBin('nope'), null);
+      const found = await R.findClis(['claude', 'codex'], {}, { platform: 'darwin', home: bundleHome, env: {} });
+      eq('the bundled claude is filled in', found.byBin.claude && (await import('node:fs')).realpathSync(found.byBin.claude), (await import('node:fs')).realpathSync(exe));
+      ok('a command nothing bundles stays null', found.byBin.codex === null);
+      ok('the answer counts as checked when something was found', found.checked === true);
+      const none = await R.findClis(['claude'], {}, { platform: 'darwin', home: path.join(TMP, 'no-such-home'), env: {} });
+      ok('no bundle on this computer: still null, never a throw', none.byBin.claude === null);
+    }
   }
 
   section('§8 — fixtures equal the live answers');
