@@ -48,7 +48,7 @@
 import { adapterFor } from '../harness-adapters.js';
 import { getDomainsDir } from '../config.js';
 import { resolveWinClaude } from '../mcp-install.js';
-import { ABSENT, P, defaultIO, displayFor, isUnderHome } from './common.js';
+import { ABSENT, P, defaultIO, displayFor, isUnderHome, symlinkOnPath } from './common.js';
 import { planJsonMerge } from './json-merge.js';
 import { planTomlAppend } from './toml-append.js';
 import { planVendor, vendorFor } from './vendor-cli.js';
@@ -144,11 +144,14 @@ export function planSetup(input) {
     const label = labelOf(it.harness);
     const target = it.file ? { abs: it.file, display: it.display || disp(it.file), os: platform } : null;
     const base = { ...it, harnesses: it.harnesses || [it.harness], target, display: target ? target.display : null };
+    // Audit F5: a repository file is shown by its folder's whole path (~ under
+    // home) in Pro — two folders with the same last name never look alike.
+    const shown = target && (it.part === 'marker' || it.part === 'instructions') ? disp(it.file) : (target ? target.display : null);
     if (base.action === 'refuse') {
-      base.words = reasonWords(base.reason, { harness: label, file: target ? target.display : label, os, keys: base.dropped || null });
+      base.words = reasonWords(base.reason, { harness: label, file: shown || label, os, keys: base.dropped || null });
     } else {
       base.words = itemWords(base.part, base.action, {
-        harness: label, file: target ? target.display : '', skills: base.skillName,
+        harness: label, file: shown || '', skills: base.skillName,
         repoName: base.repoName, fileName: base.fileName,
       });
     }
@@ -289,6 +292,9 @@ export function planSetup(input) {
       if (read.ok && read.verified) {
         const file = vendorFile;
         if (!isUnderHome(home, file, platform)) vendorWhy = 'outside_home';
+        // Audit F4: the copy and the post-check read through no link (or
+        // junction) between home and the file — the skills writer's rule.
+        else if (symlinkOnPath(home, file, io, platform)) vendorWhy = 'symlink';
         else {
           const args = Array.isArray(launch.args) ? launch.args.map(String) : [];
           const add = locations.vendorAddArgv(h, { name: 'my-curator', command: launch.command, args, env: launch.env || null, platform });
@@ -318,6 +324,8 @@ export function planSetup(input) {
         if (run && run.checked === true && run.running === true) return { ...base, method: 'json-merge', action: 'refuse', reason: 'app_running', basis: null, file };
       }
       if (!isUnderHome(home, file, platform)) return { ...base, method: 'manual', action: 'refuse', reason: 'outside_home', basis: null, file };
+      // Audit F4: never written through a linked (or junction) folder on the way from home.
+      if (symlinkOnPath(home, file, io, platform)) return { ...base, method: 'manual', action: 'refuse', reason: 'symlink', basis: null, file };
       if (h === 'codex') {
         const r = planTomlAppend({ file, launch, io, platform, createAllowed });
         return { ...base, method: 'toml-append', action: r.action, reason: r.reason, basis: r.basis, file, display: loc.display, diff: r.diff, _append: r._append, _oldLength: r._oldLength, _next: r._next };

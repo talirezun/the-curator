@@ -14,6 +14,7 @@
  *   §4 apply: token single-use, 10-minute expiry, the plan the person was
  *      shown (a plan that moved → 409 plan_changed and NOTHING written), the
  *      cross-process lock (busy), backups in user data never beside the file
+ *      F5: a preview for one project folder never applies into another (target bound)
  *   §5 an unverified location is never written through the route
  *   §6 runs and undo (preview first, all-or-nothing, refused after an edit)
  *   §6b F2: a Claude Code vendor update's preview does not promise Undo; its apply sends no
@@ -298,6 +299,19 @@ try {
     ok('the harness no longer found → 409 plan_changed, nothing created', a2.status === 409 && a2.body.reason === 'plan_changed' && !existsSync(CURSOR));
     detected = { ...detected, cursor: true }; seam();
     put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
+
+    // Audit F5: the project's folder changes between preview and confirm (another window,
+    // or `my-curator setup --repo`) to a folder with the SAME last name: nothing is written.
+    const REPO_B = path.join(TMP, 'elsewhere', 'exhibit-site');
+    mkdirSync(REPO_B, { recursive: true });
+    const p3 = await call('POST', '/plan', { harness: 'codex', role: 'build', domain: D, project: PJ, parts: ['instructions'] });
+    const ag = p3.body.items.find((i) => i.id === 'instructions:AGENTS.md');
+    ok('Pro words name the folder by its whole path, not only its last name', ag && ag.words.pro.includes(path.join(REPO, 'AGENTS.md')), ag && ag.words.pro);
+    cfg.setProjectRepo(D, PJ, REPO_B);
+    const a3 = await call('POST', '/apply', { token: p3.body.token });
+    ok('a preview for one folder never applies into another → 409 plan_changed', a3.status === 409 && a3.body.reason === 'plan_changed', a3.body);
+    eq('…nothing was created in the other folder', readdirSync(REPO_B), []);
+    cfg.setProjectRepo(D, PJ, REPO);
   }
 
   // ─────────────────────────────────────────────────────────────────────
@@ -646,6 +660,11 @@ fs.writeFileSync(f, JSON.stringify(d));
     const xud = path.join(TMP, 'xud');
     mkdirSync(xh, { recursive: true });
     mkdirSync(xud, { recursive: true });
+    // Audit F3: a 40-day-old Setup backup folder is pruned at start; a fresh one stays.
+    const xb = path.join(xud, '.setup-install', 'backups');
+    const oldRun = path.join(xb, '20200101T000000Z-aaaaaa');
+    const freshRun = path.join(xb, `${new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')}-bbbbbb`);
+    for (const d of [oldRun, freshRun]) { mkdirSync(d, { recursive: true }); writeFileSync(path.join(d, '01-mcp.json'), '{}'); }
     const port = await new Promise((resolve) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); }); });
     const child = spawn(process.execPath, [path.join(ROOT, 'src/server.js')], {
       cwd: ROOT,
@@ -668,6 +687,7 @@ fs.writeFileSync(f, JSON.stringify(d));
         await new Promise((r) => setTimeout(r, 100));
       }
       ok('the router is mounted on the real server (JSON, not the SPA)', h && Array.isArray(h.harnesses), out.split('\n').slice(0, 4).join(' | '));
+      ok('F3: at start the server pruned a Setup backup older than 31 days, kept a fresh one', !existsSync(oldRun) && existsSync(freshRun));
       const noOrigin = await call('POST', '/plan', { harness: 'codex' }, { origin: null, port });
       ok('no-Origin POST is 403 on the real server (the global guard alone lets it through)', noOrigin.status === 403 && noOrigin.body.reason === 'origin_required');
       const opt = { origin: `http://127.0.0.1:${port}`, port };

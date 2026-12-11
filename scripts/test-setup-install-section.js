@@ -248,6 +248,7 @@ section('§4b F1: the knowledge folder, home and a harness\'s own folder are nev
   const fine = path.join(HOME, 'code', 'site');
   mkdirSync(fine, { recursive: true });
   eq('a project folder inside home → planned', planSetup(input({ repo: fine })).items.map((i) => i.action), ['add', 'add']);
+  eq('F5: Pro words show the folder\'s ~ path', planSetup(input({ repo: fine })).items.map((i) => i.words.pro.split(' — ')[0]), ['~/code/site/.curator-project', '~/code/site/AGENTS.md']);
   eq('a folder whose name only starts like the knowledge folder → planned', planSetup(input({ repo: (mkdirSync(DOMS + '-site', { recursive: true }), DOMS + '-site') })).items.map((i) => i.action), ['add', 'add']);
 }
 

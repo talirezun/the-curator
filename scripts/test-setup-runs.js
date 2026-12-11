@@ -10,7 +10,8 @@
  *   §2 the run log is capped (RUNS_CAP), keeps a line it cannot parse, lists only 30 days
  *   §3 Undo is all-or-nothing: one changed file → nothing is put back, the other stays as written;
  *      expired after 30 days; a path-like or unknown run id is refused; already undone
- *   §4 pruneSetupBackups removes only run folders older than 31 days
+ *   §4 pruneSetupBackups removes only run folders older than 31 days; every apply and undo
+ *      prunes (F3; the server's start is pinned in test-setup-connect-routes §X)
  *   §5 M11: a lock held by ANOTHER PROCESS refuses an apply (`busy`), writes nothing; a dead
  *      holder's lock is taken over; a 60 s-old heartbeat is stale; release removes only its own
  *   and the real home is untouched.
@@ -120,6 +121,16 @@ section('§4 prune');
   const n = pruneSetupBackups();
   eq('one old run folder removed', n, 1);
   ok('recent runs and unknown names kept', existsSync(path.join(b, 'not-a-run')) && readdirSync(b).length === before - 1);
+  // Audit F3: every apply and every undo prunes too (not only a caller that remembers).
+  const old2 = '20250102T000000Z-dddddd';
+  mkdirSync(path.join(b, old2), { recursive: true });
+  writeFileSync(CUR, '{"mcpServers":{}}\n');
+  const r = await apply(input({ parts: ['mcp'] }));
+  ok('F3: an apply prunes an old run folder, keeps its own', r.runId && !existsSync(path.join(b, old2)) && existsSync(path.join(b, r.runId)));
+  const old3 = '20250103T000000Z-eeeeee';
+  mkdirSync(path.join(b, old3), { recursive: true });
+  const u = await executeUndo(r.runId, { home: HOME, platform: 'darwin' });
+  ok('F3: an undo prunes an old run folder too', u.ok && !existsSync(path.join(b, old3)));
 }
 
 section('§5 M11: the cross-process lock');

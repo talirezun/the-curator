@@ -20,9 +20,9 @@
  */
 import path from 'node:path';
 import { getSetupBackupsDir, getSetupLockPath, getSetupRunsPath } from '../paths.js';
-import { ABSENT, P, RUN_ID_RE, UNDO_DAYS, defaultIO, isUnderHome, newRunId, readExact, removeCreatedFile, replaceFile } from './common.js';
+import { ABSENT, P, RUN_ID_RE, UNDO_DAYS, defaultIO, isUnderHome, newRunId, readExact, removeCreatedFile, replaceFile, symlinkOnPath } from './common.js';
 import { acquireLock } from './lock.js';
-import { appendRun, findRun, readRuns, runDirFor } from './runs.js';
+import { appendRun, findRun, pruneSetupBackups, readRuns, runDirFor } from './runs.js';
 import { planSetup, defaultLocations, labelOf } from './plan.js';
 import { execJsonMerge } from './json-merge.js';
 import { execTomlAppend } from './toml-append.js';
@@ -56,6 +56,8 @@ async function runItem(item, c, slot) {
   // Every home-level target must still sit under home (rule 1), checked again here.
   if (item.part === 'mcp' || item.part === 'skills') {
     if (!isUnderHome(c.home, item.file, c.platform)) return { outcome: 'refused', reason: 'outside_home' };
+    // Audit F4: and no link (or junction) on the way from home, checked again here.
+    if (symlinkOnPath(c.home, item.file, c.io, c.platform)) return { outcome: 'refused', reason: 'symlink' };
   }
   try {
     switch (item.method) {
@@ -132,7 +134,13 @@ async function runItems(items, c, meta) {
       recorded = true;
     } catch { recorded = false; }
   }
+  pruneOld(c);
   return { runId: wrote ? runId : null, results, writtenAt, recorded };
+}
+
+/** Audit F3: copies older than 30 days (+1) go, after every run and undo. Never throws. */
+function pruneOld(c) {
+  try { pruneSetupBackups({ backupsDir: c.backupsDir, now: c.now().getTime() }); } catch { /* next time */ }
 }
 
 /**
@@ -335,6 +343,7 @@ export async function executeUndo(runId, ctx = {}, { expectBasis = null } = {}) 
     try {
       appendRun({ v: 1, runId: undoId, at: c.now().toISOString(), kind: 'undo', undoes: runId, complete, platform, items: results }, c.runsFile);
     } catch { /* the files are put back; only the log line is missing */ }
+    pruneOld(c);
     return { ok: complete, runId: undoId, undoes: runId, complete, results };
   } finally { lock.release(); }
 }

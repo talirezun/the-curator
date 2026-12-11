@@ -298,7 +298,10 @@ export function installerCtx(extra = {}) {
 
 /** A plan's identity, for the token: what would change, by which method, against which bytes. */
 export function fingerprintPlan(plan) {
-  const rows = plan.items.map((i) => [i.id, i.part, i.method, i.action, i.reason || null, i.basis === undefined ? null : i.basis]);
+  // Audit F5: WHERE each item writes is part of the identity — a preview for
+  // one folder never applies into another (the recorded folder can change
+  // between preview and confirm, from another window or `my-curator setup --repo`).
+  const rows = plan.items.map((i) => [i.id, i.part, i.method, i.action, i.reason || null, i.basis === undefined ? null : i.basis, i.target && i.target.abs ? i.target.abs : null]);
   return createHash('sha256').update(JSON.stringify({ role: plan.role, harnesses: plan.harnesses, domain: plan.domain, project: plan.project, rows })).digest('hex');
 }
 

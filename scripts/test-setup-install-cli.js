@@ -372,6 +372,33 @@ section('§6c F2: a vendor UPDATE never drops the person\'s keys, and a failure 
   fake('claude');
 }
 
+section('§6d F4: a vendor command whose file sits behind a linked folder is not used');
+{
+  const { renameSync, symlinkSync } = await import('node:fs');
+  const gem = path.join(HOME, '.gemini');
+  const outside = path.join(W.TMP, 'outside-gemini');
+  renameSync(gem, outside);
+  symlinkSync(outside, gem);
+  rmSync(`${AGY}.argv`, { force: true });
+  const p = planSetup(input('antigravity'));
+  eq('agy behind a linked ~/.gemini → refused symlink (no file writer either)', [p.items[0].action, p.items[0].reason], ['refuse', 'symlink']);
+  const before = readFileSync(path.join(outside, 'config', 'mcp_config.json'));
+  const r = await applySetup(input('antigravity'), {}, { expectBasis: p.basis });
+  ok('…the vendor never ran and the file behind the link is byte-identical', !existsSync(`${AGY}.argv`) && readFileSync(path.join(outside, 'config', 'mcp_config.json')).equals(before) && r.results[0].outcome === 'refused');
+  rmSync(gem);
+  renameSync(outside, gem);
+  // OpenCode has no file writer behind its command: the vendor branch's own check answers.
+  const cfgOut = path.join(W.TMP, 'outside-config');
+  mkdirSync(path.join(cfgOut, 'opencode'), { recursive: true });
+  const hadConfig = existsSync(path.join(HOME, '.config'));
+  if (hadConfig) renameSync(path.join(HOME, '.config'), path.join(W.TMP, 'config-aside'));
+  symlinkSync(cfgOut, path.join(HOME, '.config'));
+  const o = planSetup(input('opencode'));
+  eq('opencode behind a linked ~/.config → refused symlink (the vendor branch)', [o.items[0].action, o.items[0].reason], ['refuse', 'symlink']);
+  rmSync(path.join(HOME, '.config'));
+  if (hadConfig) renameSync(path.join(W.TMP, 'config-aside'), path.join(HOME, '.config'));
+}
+
 section('§7 M6: the vendor post-check');
 {
   writeFileSync(CLAUDE_JSON, '{"mcpServers":{}}');

@@ -21,6 +21,8 @@
  *   §7 guards: M1 under-home (a table answer outside home is refused in plan AND execute),
  *      M2 an unverified cell is never written, M10 backup before write (a throwing backup
  *      replaces nothing)
+ *   §8 F4: a linked (or junction) folder between home and the file is refused, in the plan
+ *      (Cursor's JSON, Codex's TOML) and again in the executor (a folder swapped for a link)
  *   and the real home is untouched.
  */
 import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -244,6 +246,47 @@ section('§7 guards (M1 under-home, M2 unverified cell, M10 backup before write)
   const res = await applySetup({ ...input, io }, { io }, { expectBasis: preview.basis });
   eq('M10: backup_failed', [res.results[0].outcome, res.results[0].reason], ['refused', 'backup_failed']);
   eq('M10: file byte-identical', sha(cursorFile), before2);
+}
+
+section('§8 F4: never written through a linked folder on the way from home');
+{
+  const { renameSync, rmSync } = await import('node:fs');
+  const out = path.join(W.TMP, 'outside-f4');
+  // (a) ~/.cursor is a link to a folder outside home: planned refusal, the outside file untouched.
+  mkdirSync(path.join(out, 'cursorcfg'), { recursive: true });
+  const outCursor = path.join(out, 'cursorcfg', 'mcp.json');
+  writeFileSync(outCursor, '{"mcpServers":{"other":{"command":"x","env":{"KEY":"sk-PLANTED-f4"}}}}\n');
+  const realCursorDir = path.join(HOME, '.cursor');
+  renameSync(realCursorDir, path.join(W.TMP, 'cursor-aside'));
+  symlinkSync(path.join(out, 'cursorcfg'), realCursorDir);
+  const a = await apply(base({ harness: 'cursor', detected: { cursor: true } }));
+  eq('a linked ~/.cursor → refused symlink in the plan', [a.preview.items[0].action, a.preview.items[0].reason], ['refuse', 'symlink']);
+  eq('…the outside file is byte-identical', readFileSync(outCursor, 'utf8'), '{"mcpServers":{"other":{"command":"x","env":{"KEY":"sk-PLANTED-f4"}}}}\n');
+  ok('…said in Simple', /link/.test(a.preview.items[0].words.simple));
+  // (b) Codex's TOML through a linked ~/.codex: refused.
+  mkdirSync(path.join(out, 'codexcfg'), { recursive: true });
+  writeFileSync(path.join(out, 'codexcfg', 'config.toml'), 'model = "x"\n');
+  rmSync(path.join(HOME, '.codex'), { recursive: true, force: true });
+  symlinkSync(path.join(out, 'codexcfg'), path.join(HOME, '.codex'));
+  const b = await apply(base({ harness: 'codex', detected: { codex: true } }));
+  eq('a linked ~/.codex → refused symlink', [b.preview.items[0].action, b.preview.items[0].reason], ['refuse', 'symlink']);
+  eq('…the outside TOML is byte-identical', readFileSync(path.join(out, 'codexcfg', 'config.toml'), 'utf8'), 'model = "x"\n');
+  rmSync(path.join(HOME, '.codex'));
+  // (c) planned through a real folder, the folder swapped for a link before the write: the executor refuses.
+  rmSync(realCursorDir);
+  renameSync(path.join(W.TMP, 'cursor-aside'), realCursorDir);
+  writeFileSync(cursorFile, '{"mcpServers":{}}\n');
+  const plan = planSetup(base({ harness: 'cursor', detected: { cursor: true } }));
+  eq('(c) planned add through the real folder', plan.items[0].action, 'add');
+  renameSync(realCursorDir, path.join(W.TMP, 'cursor-aside2'));
+  mkdirSync(path.join(out, 'swap'), { recursive: true });
+  writeFileSync(path.join(out, 'swap', 'mcp.json'), '{"mcpServers":{}}\n');
+  symlinkSync(path.join(out, 'swap'), realCursorDir);
+  const r = await executeSetup(plan);
+  eq('(c) executor: refused symlink', [r.results[0].outcome, r.results[0].reason], ['refused', 'symlink']);
+  eq('(c) the file behind the link is byte-identical', readFileSync(path.join(out, 'swap', 'mcp.json'), 'utf8'), '{"mcpServers":{}}\n');
+  rmSync(realCursorDir);
+  renameSync(path.join(W.TMP, 'cursor-aside2'), realCursorDir);
 }
 
 const problems = realHomeProblems(REAL);

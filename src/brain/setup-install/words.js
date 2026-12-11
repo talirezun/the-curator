@@ -31,7 +31,7 @@ export const REASONS = Object.freeze({
   appdata_unknown: ['The Curator could not find your AppData folders, so it changes nothing.', 'No %APPDATA% / %LOCALAPPDATA% (appdata_unknown).'],
   app_running: ['Quit the Claude app fully (system tray → Quit), then connect again.', '‹f›: the Claude app is running (app_running).'],
   // reading a file exactly
-  symlink: ['This is a link to another file — The Curator does not write through links.', `‹f› ${reasonText('symlink')}`],
+  symlink: ['This file, or a folder on the way to it, is a link — The Curator does not write through links.', `‹f› ${reasonText('symlink')}`],
   not_regular: ['This is not a regular file, so The Curator leaves it alone.', `‹f› ${reasonText('not_regular')}`],
   unopenable: ['The file could not be opened, so nothing was changed.', `‹f› ${reasonText('unopenable')}`],
   too_large: ['The file is larger than The Curator will change.', `‹f› ${reasonText('too_large')}`],
