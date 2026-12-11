@@ -22,14 +22,14 @@ import path from 'node:path';
 import { getSetupBackupsDir, getSetupLockPath, getSetupRunsPath } from '../paths.js';
 import { ABSENT, P, RUN_ID_RE, UNDO_DAYS, defaultIO, isUnderHome, newRunId, readExact, removeCreatedFile, replaceFile, symlinkOnPath } from './common.js';
 import { acquireLock } from './lock.js';
-import { appendRun, findRun, pruneSetupBackups, readRuns, runDirFor } from './runs.js';
+import { PUT_BACK, findRun, pruneSetupBackups, readRuns, removeRun, runDirFor, writeRun } from './runs.js';
 import { planSetup, defaultLocations, labelOf } from './plan.js';
 import { execJsonMerge } from './json-merge.js';
 import { execTomlAppend } from './toml-append.js';
 import { execVendor, commandLine, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor, withPathDirs, appNodeDir } from './vendor-cli.js';
 import { execSkillCopy, listTree, removeTree, replaceTree, treeHash } from './skills-copy.js';
 import { execMarker, execSection } from './section-write.js';
-import { reasonWords, osWord } from './words.js';
+import { reasonWords, osWord, partialUndoWords } from './words.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -101,6 +101,7 @@ function resultRow(item, r, c) {
     outcome: r.outcome,
     reason: r.reason || null,
     detail: r.detail || null,
+    basis: item.basis === undefined ? null : item.basis,
     file: item.file || null,
     display: item.display || null,
     shaBefore: r.shaBefore === undefined ? null : r.shaBefore,
@@ -114,26 +115,49 @@ function resultRow(item, r, c) {
   };
 }
 
+/** An item before it ran, as its run row holds it (audit F6). */
+function pendingRow(item) {
+  return {
+    id: item.id, part: item.part, method: item.method, action: item.action, harness: item.harness,
+    harnesses: item.harnesses || [item.harness], outcome: WRITES.has(item.action) ? 'pending' : (item.action === 'refuse' ? 'refused' : 'unchanged'),
+    reason: item.action === 'refuse' ? (item.reason || null) : null, file: item.file || null, display: item.display || null,
+    basis: item.basis === undefined ? null : item.basis, shaBefore: null, shaAfter: null, entryAfter: null, backup: null,
+    appended: null, argvs: item._argvs || null, words: item.words,
+  };
+}
+
 async function runItems(items, c, meta) {
   const runId = newRunId(c.now());
   const runDir = runDirFor(runId, c.backupsDir);
   const cc = { ...c, runDir };
-  const results = [];
+  const results = items.map(pendingRow);
+  const startedAt = c.now().toISOString();
+  const row = (state, at) => ({ v: 1, runId, at, ...meta, platform: c.platform, state, items: results });
+  const log = (state, at = startedAt) => { try { writeRun(row(state, at), c.runsFile); return true; } catch { return false; } };
+  // Audit F6: the run is on the list BEFORE its first change, so a quit or a
+  // crash mid-run leaves a row Undo can read. No row → no change at all.
+  const anyWrite = items.some((it) => WRITES.has(it.action));
+  if (anyWrite && !log('in-progress')) {
+    const refused = items.map((item) => resultRow(item, WRITES.has(item.action) ? { outcome: 'refused', reason: 'record_failed' } : (item.action === 'refuse' ? { outcome: 'refused', reason: item.reason } : { outcome: 'unchanged' }), c));
+    return { runId: null, results: refused, writtenAt: c.now().toISOString(), recorded: false };
+  }
   let slot = 0;
-  for (const item of items) {
+  for (let k = 0; k < items.length; k++) {
+    const item = items[k];
     slot++;
+    if (WRITES.has(item.action)) {
+      results[k] = { ...results[k], outcome: 'started' };
+      log('in-progress');
+    }
     const r = await runItem(item, cc, slot);
-    results.push(resultRow(item, r, c));
+    results[k] = resultRow(item, r, c);
+    // (Its outcome reaches the log with the next item's 'started', or the end's 'done'.)
   }
   const wrote = results.some((r) => r.outcome === 'written' || r.outcome === 'created' || r.outcome === 'removed' || r.backup);
   const writtenAt = c.now().toISOString();
   let recorded = false;
-  if (wrote) {
-    try {
-      appendRun({ v: 1, runId, at: writtenAt, ...meta, platform: c.platform, items: results }, c.runsFile);
-      recorded = true;
-    } catch { recorded = false; }
-  }
+  if (wrote) recorded = log('done', writtenAt);
+  else if (anyWrite) { try { removeRun(runId, 'apply', c.runsFile); } catch { /* an empty in-progress row reads as nothing to undo */ } }
   pruneOld(c);
   return { runId: wrote ? runId : null, results, writtenAt, recorded };
 }
@@ -207,11 +231,30 @@ export function planUndo(runId, ctx = {}) {
   const platform = run.platform || c.platform;
   const runDir = runDirFor(runId, c.backupsDir);
   const items = [];
+  // Audit F7: what an earlier undo of this run that STOPPED part way already
+  // put back. Such an item is skipped when it still reads as it was before the
+  // run, so the rest can be undone (a second undo is no longer refused forever).
+  const putBack = new Set();
+  for (const r of rows) {
+    if (r.kind !== 'undo' || r.undoes !== runId || r.complete === true) continue;
+    for (const x of r.items || []) if (x && PUT_BACK.has(x.outcome)) putBack.add(x.id);
+  }
+  let skippedBack = 0;
+  // Audit F6: a run interrupted mid-way (a quit, a crash) has items that never
+  // started (nothing to put back) and at most one that was in flight.
+  const interrupted = run.state === 'in-progress';
+  for (const it of run.items || []) {
+    if (!interrupted || it.outcome !== 'started') continue;
+    if (readsAs(it, it.basis, c, platform)) continue;
+    items.push({ id: it.id, part: it.part, method: it.method, harness: it.harness, file: it.file, display: it.display, action: 'refuse', reason: 'run_interrupted',
+      words: reasonWords('run_interrupted', { harness: labelOf(it.harness), file: it.display || labelOf(it.harness), os: osWord(platform) }) });
+  }
   // Audit F2: a vendor command that FAILED after changing the file
   // (`cli_partial`, `cli_changed`) is a change too, put back by its copy.
   const failedChange = (it) => it.outcome === 'refused' && it.method === 'vendor-cli' && (it.reason === 'cli_partial' || it.reason === 'cli_changed');
   const changed = (run.items || []).filter((it) => it.outcome === 'written' || it.outcome === 'created' || failedChange(it));
   for (const it of [...changed].reverse()) {
+    if (putBack.has(it.id) && readsAs(it, it.method === 'vendor-cli' && it.basis !== undefined && it.basis !== null ? it.basis : it.shaBefore, c, platform)) { skippedBack++; continue; }
     const u = { id: it.id, part: it.part, method: it.method, harness: it.harness, file: it.file, display: it.display, of: it };
     const no = (reason) => items.push({ ...u, action: 'refuse', reason, words: reasonWords(reason, { harness: labelOf(it.harness), file: it.display || labelOf(it.harness), os: osWord(platform) }) });
     if (typeof it.file !== 'string' || !P(platform, it.file).isAbsolute(it.file)) { no('run_not_found'); continue; }
@@ -284,11 +327,35 @@ export function planUndo(runId, ctx = {}) {
   return {
     ok: refusals.length === 0 && items.length > 0,
     runId,
-    reason: refusals.length ? refusals[0].reason : (items.length ? null : 'run_not_found'),
+    reason: refusals.length ? refusals[0].reason : (items.length ? null : skippedBack ? 'already_undone' : (interrupted ? 'nothing_to_undo' : 'run_not_found')),
     items,
     refusals,
     basis: Object.fromEntries(items.map((x) => [x.id, x.basis || null])),
   };
+}
+
+/**
+ * Does the item's target read, right now, as `want` (a sha, a tree hash, an
+ * entry fingerprint, or 'absent')? Read only; a target that cannot be read
+ * answers false.
+ */
+function readsAs(it, want, c, platform) {
+  if (typeof it.file !== 'string' || want === undefined || want === null) return false;
+  try {
+    if (it.method === 'vendor-cli') {
+      const cur = readVendorEntry(it.harness, it.file, { io: c.io, platform });
+      if (cur.state === 'cant-read') return false;
+      return entryFingerprint(cur.entry) === want || cur.sha === want || (it.shaBefore && cur.sha === it.shaBefore);
+    }
+    if (it.method === 'dir-copy') {
+      const t = listTree(it.file, c.io, P(platform, c.home));
+      if (want === ABSENT) return t.state === 'missing';
+      return t.state === 'ok' && treeHash(t) === want;
+    }
+    const cur = readExact(it.file, c.io, { platform, maxBytes: 64 * 1024 * 1024 });
+    if (want === ABSENT) return cur.state === 'missing';
+    return cur.state === 'ok' && cur.sha === want;
+  } catch { return false; }
 }
 
 /** Put one run back, all-or-nothing, under the lock. */
@@ -311,6 +378,10 @@ export async function executeUndo(runId, ctx = {}, { expectBasis = null } = {}) 
     const results = [];
     let slot = 0;
     let complete = true;
+    const at0 = c.now().toISOString();
+    // Audit F6/F7: the undo is on the list before its first change and after each one.
+    const log = (state, at = at0) => { try { writeRun({ v: 1, runId: undoId, at, kind: 'undo', undoes: runId, state, complete: state === 'done' ? complete : false, platform, items: results }, c.runsFile); return true; } catch { return false; } };
+    if (!log('in-progress')) return { ok: false, reason: 'record_failed', results: [] };
     for (const u of plan.items) {
       slot++;
       let r;
@@ -338,13 +409,15 @@ export async function executeUndo(runId, ctx = {}, { expectBasis = null } = {}) 
         }
       } catch { r = { outcome: 'refused', reason: 'write_failed' }; }
       results.push({ id: u.id, part: u.part, method: u.method, action: u.action, outcome: r.outcome, reason: r.reason || null, display: u.display, file: u.file, backup: r.backup || null, words: r.outcome === 'refused' ? reasonWords(r.reason, { harness: labelOf(u.harness), file: u.display }) : u.words });
-      if (r.outcome === 'refused') { complete = false; break; }
+      if (r.outcome === 'refused') { complete = false; }
+      log('in-progress');
+      if (!complete) break;
     }
-    try {
-      appendRun({ v: 1, runId: undoId, at: c.now().toISOString(), kind: 'undo', undoes: runId, complete, platform, items: results }, c.runsFile);
-    } catch { /* the files are put back; only the log line is missing */ }
+    // The final state (the files are already put back; a failed log line loses only the record).
+    const recorded = log('done', c.now().toISOString());
     pruneOld(c);
-    return { ok: complete, runId: undoId, undoes: runId, complete, results };
+    const words = complete ? null : partialUndoWords(results, plan.items);
+    return { ok: complete, runId: undoId, undoes: runId, complete, results, recorded, ...(words ? { words } : {}) };
   } finally { lock.release(); }
 }
 

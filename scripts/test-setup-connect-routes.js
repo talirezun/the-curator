@@ -431,6 +431,30 @@ try {
   }
 
   // ─────────────────────────────────────────────────────────────────────
+  section('§6a — F7: an undo that stops part way is said in the app\'s result');
+  {
+    put(CURSOR, JSON.stringify({ mcpServers: { other: OTHER } }, null, 2) + '\n');
+    const p = await call('POST', '/plan', { harness: 'cursor', role: 'knowledge', parts: ['mcp'] });
+    const a = await call('POST', '/apply', { token: p.body.token });
+    const up = await call('POST', '/undo-plan', { runId: a.body.runId });
+    const { defaultIO } = await import('../src/brain/setup-install/common.js');
+    R.__setSetupDeps({
+      launch: { launch: LAUNCH, launcherState: { required: false, present: true, message: null } },
+      clis: { checked: true, byBin: {} }, detected, running: {}, usage, now: nowMs, env: {},
+      ctx: { io: { ...defaultIO(), writeAtomic: () => { throw Object.assign(new Error('disk full'), { code: 'ENOSPC' }); } } },
+    });
+    const un = await call('POST', '/undo', { token: up.body.token });
+    ok('a refused put-back → ok:false, complete:false, with the words in both layouts', un.status === 200 && un.body.ok === false && un.body.complete === false && /Undo stopped part way/.test(un.body.words && un.body.words.simple) && /write_failed/.test(un.body.words && un.body.words.pro), un.body);
+    seam();
+    const runs = await get('/runs');
+    const undoRow = runs.body.runs.find((r) => r.kind === 'undo' && r.undoes === a.body.runId);
+    ok('…and the undo is on the list, not complete', undoRow && undoRow.complete === false && undoRow.state === 'done');
+    const up2 = await call('POST', '/undo-plan', { runId: a.body.runId });
+    const un2 = await call('POST', '/undo', { token: up2.body.token });
+    ok('a second undo finishes it', un2.body.ok === true && !/my-curator/.test(readFileSync(CURSOR, 'utf8')));
+  }
+
+  // ─────────────────────────────────────────────────────────────────────
   section('§6b — F2: Undo is promised only when Undo can do it');
   {
     const CJ = path.join(HOME, '.claude.json');

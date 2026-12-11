@@ -522,6 +522,8 @@ router.post('/undo', gate, async (req, res) => {
   if (!out.ok && (!out.results || !out.results.length)) return fail(res, 409, out.reason || 'apply_failed', { items: (out.refusals || []).map(publicUndoItem) });
   res.json({
     ok: !!out.ok, runId: out.runId || null, undoes: rec.runId, complete: out.complete === true,
+    // Audit F7: an undo that stopped part way says so in Simple — what is back, what is not, why.
+    words: out.complete === true ? null : (out.words || null),
     results: (out.results || []).map((r) => ({ id: r.id, part: r.part, method: r.method, action: r.action, outcome: r.outcome, reason: r.reason || null, display: r.display || null, words: r.words })),
   });
 });

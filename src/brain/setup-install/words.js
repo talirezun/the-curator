@@ -94,6 +94,9 @@ export const REASONS = Object.freeze({
   run_not_found: ['That change is not in this computer\'s list.', 'No such run (run_not_found).'],
   backup_missing: ['The copy kept for Undo is gone.', '‹f›: backup missing (backup_missing).'],
   backup_mismatch: ['The copy kept for Undo has changed, so it is not used.', '‹f›: backup changed (backup_mismatch).'],
+  run_interrupted: ['The Curator was closed while it was changing ‹f›, so it cannot tell whether that change finished. Undo puts nothing back; check ‹f› yourself.', '‹f›: the run was interrupted during this item (run_interrupted); the copy taken first is in the run\'s backup folder.'],
+  nothing_to_undo: ['This change was stopped before it changed anything, so there is nothing to put back.', 'Interrupted run with no completed change (nothing_to_undo).'],
+  record_failed: ['The Curator could not keep a record of this change for Undo, so it changed nothing.', 'The run log could not be written (record_failed); nothing was written.'],
   undo_manual: ['This change was made by ‹h›\'s own command and cannot be put back here. Remove the entry in ‹h›.', '‹f›: vendor update, no safe undo (undo_manual).'],
 });
 
@@ -153,4 +156,25 @@ export function itemWords(part, action, { harness, file, skills, repoName, fileN
   }
   const s = action === 'none' ? `${fileName} in ${repoName} — The Curator's section is current` : `${fileName} in ${repoName} — ${action === 'update' ? 'replace' : 'add'} The Curator's section`;
   return { simple: s, pro: `${file} — ${action === 'none' ? 'section current' : action === 'update' ? 'replace the section (a known earlier version)' : 'add the section'}` };
+}
+
+/**
+ * Audit F7: an undo that STOPPED part way, said in both layouts — what was put
+ * back, what was not and why, and what to do. The app's result and the CLI
+ * say this one sentence.
+ */
+export function partialUndoWords(results, planned = []) {
+  const back = (results || []).filter((r) => r && r.outcome !== 'refused');
+  const stop = (results || []).find((r) => r && r.outcome === 'refused') || null;
+  const notRun = (planned || []).slice((results || []).length).map((u) => u.display || u.id);
+  const name = (r) => r.display || r.id;
+  const why = stop && stop.words ? stop.words.simple : '';
+  const simple = [
+    'Undo stopped part way.',
+    back.length ? `Put back: ${back.map(name).join(', ')}.` : 'Nothing was put back.',
+    stop ? `Not put back: ${[name(stop), ...notRun].join(', ')}. ${why}` : '',
+    back.length ? 'Undo this change again to put back the rest; what is already back stays as it is.' : '',
+  ].filter(Boolean).join(' ');
+  const pro = `Undo incomplete: ${back.length} put back (${back.map((r) => `${name(r)} ${r.outcome}`).join(', ') || 'none'}); stopped at ${stop ? `${name(stop)} (${stop.reason})` : '?'}; not run: ${notRun.join(', ') || 'none'}.`;
+  return { simple, pro };
 }

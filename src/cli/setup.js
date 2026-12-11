@@ -105,9 +105,12 @@ export async function runSetup(parsed) {
     const r = await I.executeUndo(runId, ctx, { expectBasis: plan.basis });
     if (!r.ok) {
       const code = r.reason || (r.results || []).find((x) => x.outcome === 'refused')?.reason || 'write_failed';
-      if (json) out(JSON.stringify({ ok: false, runId, reason: code, results: (r.results || []).map((x) => ({ id: x.id, outcome: x.outcome, reason: x.reason, words: x.words })) }, null, 2));
+      if (json) out(JSON.stringify({ ok: false, runId, reason: code, ...(r.words ? { words: r.words } : {}), results: (r.results || []).map((x) => ({ id: x.id, outcome: x.outcome, reason: x.reason, words: x.words })) }, null, 2));
       else {
-        out(r.reason === 'busy' ? 'Another Setup change is running on this computer. Nothing was changed.' : 'Undo stopped. Some things may already be put back; run --runs to see.');
+        out(r.reason === 'busy' ? 'Another Setup change is running on this computer. Nothing was changed.'
+          : r.words ? r.words.simple
+            : r.reason === 'record_failed' ? I.reasonWords('record_failed').simple
+              : 'Undo stopped. Some things may already be put back; run --runs to see.');
         for (const x of r.results || []) out(`  ${x.outcome === 'refused' ? 'x' : '+'} ${say(x.words)}`);
       }
       note(`my-curator setup: ${code}`);
