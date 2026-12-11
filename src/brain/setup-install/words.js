@@ -69,7 +69,8 @@ export const REASONS = Object.freeze({
   // skills
   skills_changed: ['Your copy of this skill has changes The Curator did not make, so it is not replaced. Replace my copy keeps yours in Undo.', '‹f› has files that match no shipped version (skills_changed).'],
   skills_source_missing: ['This copy of The Curator has no skills folder to copy from.', 'No skills/ folder in this install (skills_source_missing).'],
-  upload_only: ['The Claude app takes skills only as an upload. Get the skills, then upload them.', 'Claude app skills are account-held: upload the zips (upload_only).'],
+  // v4.15.1 (cold gate, UX1 item 4): where the skills come from and where they go; no code word on screen.
+  upload_only: ['The Claude app takes skills only as an upload: download the skills, then upload each one in the Claude app under Customize › Skills › Upload a skill.', 'The Claude app\'s chat keeps skills in your Claude account, not on this computer: download the skill zips, then upload each under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin).'],
   // instructions
   block_edited: ['You changed The Curator\'s section in this file, so it is not replaced. Copy the new text instead.', '‹f›: the section differs from every known version (block_edited).'],
   block_twice: ['This file has The Curator\'s section twice, so it is not changed.', '‹f› holds two sections (block_twice).'],

@@ -2188,16 +2188,42 @@ function currentTheme() {
   return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
 }
 function requestTheme(target) {
+  if (target !== 'light' && target !== 'dark') return;
   if (currentTheme() === target) return;
-  const btn = document.getElementById('rail-theme-toggle');
-  if (btn) {
-    btn.click();
+  // v4.15.1 (UX1): the rail's single toggle this used to press is gone (the
+  // C2-final sun | moon pair replaced it), so the old fallback set the
+  // attribute while app.js's state and the rail pair stayed on the other
+  // theme. Press the rail's OWN half for the target: app.js's one
+  // implementation (applyTheme) runs, and it announces `curator:theme`.
+  const half = document.querySelector('#rail [data-theme-set="' + target + '"]');
+  if (half) {
+    half.click();
   } else {
     // Defensive fallback — should not happen; the rail always renders.
     document.documentElement.setAttribute('data-theme', target);
     try { localStorage.setItem('curator-next-theme', target); } catch { /* ignore */ }
   }
   render(myMountToken);
+  // The rail's handler focuses its own half; the press was HERE, so focus
+  // comes back to the segment the person pressed.
+  const back = document.querySelector('[data-theme-choice="' + target + '"]');
+  if (back && typeof back.focus === 'function') back.focus({ preventScroll: true });
+}
+
+/** v4.15.1 (UX1, cold gate): the segment follows EVERY theme change — a press
+ *  on the rail's sun / moon while Settings is open used to leave "Dark"
+ *  highlighted on a light page. Repaints only the two segment buttons. */
+export function paintThemeSegment() {
+  if (typeof document === 'undefined') return;
+  const cur = currentTheme();
+  document.querySelectorAll('[data-theme-choice]').forEach((b) => {
+    const on = b.getAttribute('data-theme-choice') === cur;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('curator:theme', paintThemeSegment);
 }
 
 // ── Render ───────────────────────────────────────────────────────────────
@@ -3468,8 +3494,10 @@ function renderGeneral() {
   // their paragraphs: 55 words under Text size and 58 under Menu bar, now one
   // measured line each, with the reasoning under this block's own ⓘ.
   const appearanceLede = (typeof browserPlatform === 'function' && browserPlatform() === 'win32')
-    ? 'Theme, text size and the tray icon. Saved in this browser.'
-    : 'Theme, text size and the menu bar icon. Saved in this browser.';
+    // v4.15.1 (cold gate): "Saved in this browser" puzzled someone who
+    // installed an app, beside Pro's "Saved on this computer".
+    ? 'Theme, text size and the tray icon. Saved on this computer.'
+    : 'Theme, text size and the menu bar icon. Saved on this computer.';
 
   const appearanceBody =
     '<div class="cur-group cur-group-fields">' +
@@ -3481,8 +3509,8 @@ function renderGeneral() {
           '<span class="settings-field-label">Appearance</span>' +
         '</div>' +
         '<div class="theme-segmented" role="group" aria-label="Theme">' +
-          '<button type="button" class="theme-seg-btn' + (dark ? ' active' : '') + '" data-theme-choice="dark">Dark</button>' +
-          '<button type="button" class="theme-seg-btn' + (!dark ? ' active' : '') + '" data-theme-choice="light">Light</button>' +
+          '<button type="button" class="theme-seg-btn' + (dark ? ' active' : '') + '" data-theme-choice="dark" aria-pressed="' + (dark ? 'true' : 'false') + '">Dark</button>' +
+          '<button type="button" class="theme-seg-btn' + (!dark ? ' active' : '') + '" data-theme-choice="light" aria-pressed="' + (!dark ? 'true' : 'false') + '">Light</button>' +
         '</div>' +
       '</div>' +
 

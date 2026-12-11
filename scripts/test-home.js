@@ -533,7 +533,7 @@ section('§13 v4.13.0 N-4 / N-6 / N-5 — who is working where (m1)');
   ok(/Claude app Code tab · exhibit-site its chat: last searched your brain .* in use now/.test(t), 'the Claude app row reads as m1', t);
   ok(/Antigravity exhibit-site · no save here yet open now/.test(t) && /OpenCode exhibit-site · last save .* used 4 days ago/.test(t), 'open now / used ‹age› on the rows', t);
   ok(/Your backup GitHub · you\/my-brain 20 changes from this computer waiting/.test(t), 'the backup node: where, and what waits from this computer', t);
-  ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used ‹age› last asked/.test(t), 'the legend', t);
+  ok(/in use now asked The Curator in the last 10 min open now connected, not asking yet used 3 days ago when it last asked \(an example\)/.test(t), 'the legend (v4.15.1: a real example, never the template "‹age›")', t);
   const mac = (h.split('<article').find((x) => /Mac mini/.test(x)) || '').split('</article>')[0];
   ok(!/in use now|open now|\blive\b/.test(words('<article' + mac).replace(/open at that backup/, '')), 'another computer is never live, in use now or open now', words('<article' + mac));
   // A server without the v4.13 fields: in use now from inUseNow, else used.

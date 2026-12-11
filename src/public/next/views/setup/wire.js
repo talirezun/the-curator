@@ -27,7 +27,7 @@ import { loadUiState, durableStorage } from '../../shared/ui-state.js';
 import { isPro, onProChange } from '../../shared/pro.js';
 import { panelHtml } from './page.js';
 import {
-  setupFigure, shouldAutoOpen, connectFault, planBody, harnessPick, pollDelay, checklistModel, planModel,
+  setupFigure, shouldAutoOpen, connectFault, planBody, harnessPick, pollDelay, checklistModel, planModel, outcomeModel,
 } from './model.js';
 
 const BASE = '/api/setup/connect';
@@ -39,6 +39,7 @@ const S = {
   open: false, overview: null, loading: false, failed: false,
   ui: { dismissed: false, agentsOnly: false, messaging: null },
   sectionOpen: null, showReady: false,
+  keyWhere: false,           // Get started's "Where to get one" list, open (UX1 item 1)
   connect: null,             // the Connect flow (see freshConnect)
   returnFocusTo: null,
   copyTexts: {},
@@ -51,7 +52,7 @@ let bound = false;
 function freshConnect() {
   return { step: 1, harnesses: null, showOthers: false, harness: null, role: null, domain: null, project: null,
     projects: null, folder: null, invite: null, plan: null, planError: null, applyError: null, busy: false,
-    outcome: null, runId: null, since: null, sinceMs: 0, checklist: null, undo: null, label: null, canBack: false, fault: null, copied: null };
+    outcome: null, runId: null, since: null, sinceMs: 0, checklist: null, undo: null, label: null, canBack: false, fault: null, copied: null, changed: null };
 }
 
 function dock() { return typeof document !== 'undefined' ? document.getElementById(DOCK_ID) : null; }
@@ -226,7 +227,7 @@ function render() {
   const domains = new Set(((S.connect && S.connect.projects) || []).map((p) => p.domain));
   d.classList.toggle('is-pro', isPro());
   d.innerHTML = panelHtml(S.overview, {
-    pro: isPro(), loading: S.loading && !S.failed, open: S.sectionOpen, showReady: S.showReady,
+    pro: isPro(), loading: S.loading && !S.failed, open: S.sectionOpen, showReady: S.showReady, keyWhere: S.keyWhere,
     agentsOnly: S.ui.agentsOnly, messaging: S.ui.messaging, connect: S.connect, manyDomains: domains.size > 1,
   });
   const sc = d.querySelector('.su-scroll');
@@ -318,6 +319,8 @@ async function apply() {
   c.busy = false;
   if (j && j.ok !== false) {
     c.outcome = j; c.runId = j.runId || null;
+    // What THIS run changed, so Undo's outcome can say how its count compares (UX1 item 2).
+    c.changed = outcomeModel(j, false).changed;
     c.since = j.writtenAt || new Date().toISOString(); c.sinceMs = Date.parse(c.since) || Date.now();
     c.step = 3; c.checklist = null; c.undo = null;
     render();
@@ -422,6 +425,30 @@ async function copyText(key) {
   render();
 }
 
+/**
+ * The Claude app's skills (UX1 item 4): save each zip this install ships
+ * (GET /api/setup/skills/:name.zip — the one download route, every platform),
+ * then say where they go. A real link press per file, so the browser's own
+ * download (and the Mac app's save) handles it.
+ */
+function downloadSkills(el) {
+  const names = String(el.getAttribute('data-su-skills') || '').split(',').filter((n) => /^[a-z-]+$/.test(n));
+  if (!names.length) return;
+  for (const n of names) {
+    const a = document.createElement('a');
+    a.href = '/api/setup/skills/' + encodeURIComponent(n) + '.zip';
+    a.setAttribute('download', n + '.zip');
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  const c = S.connect;
+  const files = names.map((n) => n + '.zip').join(' and ');
+  if (c) c.copied = 'Downloading ' + files + '. Then upload ' + (names.length === 1 ? 'it' : 'each one') + ' in the Claude app: Customize › Skills › Upload a skill.';
+  render();
+}
+
 function go(kind, el) {
   const dm = el.getAttribute('data-su-domain') || '';
   const pj = el.getAttribute('data-su-project') || '';
@@ -469,6 +496,8 @@ function onPress(e) {
   switch (act) {
     case 'dismiss': closeSetup({ focus: true }); return;
     case 'retry': refreshSetup().catch(() => {}); return;
+    case 'key-where': S.keyWhere = !S.keyWhere; render(); focusId('su-key-where'); return;
+    case 'download-skills': downloadSkills(el); return;
     case 'ready-line': S.showReady = !S.showReady; render(); return;
     case 'toggle': {
       const id = el.getAttribute('data-su-id');
@@ -585,7 +614,7 @@ function bindOnce() {
 export function __resetSetup() {
   stopPoll(); stopOverviewPoll();
   S.open = false; S.overview = null; S.loading = false; S.failed = false; S.ui = { dismissed: false, agentsOnly: false, messaging: null };
-  S.sectionOpen = null; S.showReady = false; S.connect = null; S.returnFocusTo = null; S.copyTexts = {};
+  S.sectionOpen = null; S.showReady = false; S.keyWhere = false; S.connect = null; S.returnFocusTo = null; S.copyTexts = {};
   subs.clear(); bound = false;
 }
 // planModel is re-exported for the e2e's own read of what the panel said.

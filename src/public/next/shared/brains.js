@@ -34,6 +34,7 @@
  */
 
 import { icon } from './icons.js';
+import { PRO_VIEW_TIP } from './words.js';
 
 /** The three brains. `places` are what each brain holds, in rail order. */
 export const BRAINS = Object.freeze({
@@ -62,7 +63,8 @@ export const RAIL_FOOTER = Object.freeze([
  *  Pro: a switch whose markup says "Pro" (CSS upper-cases it). Theme: a
  *  sun | moon pair, one press each. */
 export const RAIL_CONTROLS = Object.freeze({
-  pro: Object.freeze({ word: 'Pro', tip: 'Pro — full tables and every detail' }),
+  // v4.15.1 (cold gate): the tip says it is a free VIEW (shared/words.js).
+  pro: Object.freeze({ word: 'Pro', tip: PRO_VIEW_TIP }),
   theme: Object.freeze({ group: 'Theme', light: 'Light', dark: 'Dark', lightTip: 'Light theme', darkTip: 'Dark theme' }),
 });
 /** One footer record by id (THROWS on an unknown id: the list is closed). */

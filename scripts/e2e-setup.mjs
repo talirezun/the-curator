@@ -26,6 +26,16 @@
  *       previews and puts the file back; the Pro tile and the theme pair are
  *       pressed (Pro on/off kept in step with Settings' switch, both themes).
  *
+ *   v4.15.1 (UX1, the cold-gate round): the API key's "Where to get one ›"
+ *   opens three providers' key pages; the Connect head follows its rows
+ *   ("Claude app · 1 step left", "Not connected" after Undo — never a green
+ *   "Connected"); the counts name the harness; the PRO tile describes itself
+ *   as a free view and Home says "More detail in Pro view (free)"; the Claude
+ *   app's "Download the skills" saves the zips; every harness row has a radio
+ *   and "Other agent harnesses ›" is a press; "Close Setup" for × and footer;
+ *   Continue is never under the footer at 1000 px Pro; the backup chip never
+ *   overlaps Home's sentence; Settings' theme segment follows the rail.
+ *
  *   node scripts/e2e-setup.mjs [--shots <dir>] [--keep]
  */
 import { spawn } from 'node:child_process';
@@ -194,6 +204,23 @@ try {
   step('the rail\'s figure is the panel head\'s ("0/N" beside "0 of N")', a1.railFigure && a1.head.includes(a1.railFigure.replace('/', ' of ')), JSON.stringify([a1.railFigure, a1.head]));
   step('Get started is open, with the agents-only door (O15)', a1.firstOpen === 'Get started' && a1.agentsOnly, a1.firstOpen);
   await shot('s1-first-run');
+  // UX1-1: whose key, who bills, where to get one — a real press opens the list.
+  const k0 = await page.evaluate(() => {
+    const d = document.getElementById('setup-dock'); const t = d.textContent.replace(/\s+/g, ' ');
+    const b = document.getElementById('su-key-where'); const l = document.getElementById('su-key-list');
+    return { whose: /your own key from an AI provider/.test(t) && /bills you for what you use/.test(t), exp: b && b.getAttribute('aria-expanded'), hidden: !!l && l.hidden,
+      gloss: /A domain is one subject area with its own wiki/.test(t), todo: /To do/.test(t), needs: /Needs you/.test(t) };
+  });
+  step('UX1-1: Get started says whose key it is and that the provider bills per use', k0.whose, JSON.stringify(k0));
+  step('UX1-6: Get started glosses "domain"', k0.gloss);
+  step('UX1-7: Setup says "To do", never "Needs you"', k0.todo && !k0.needs, JSON.stringify(k0));
+  if (await tryPress('"Where to get one ›" is pressable', '#su-key-where')) {
+    await delay(250);
+    const k1 = await page.evaluate(() => ({ exp: document.getElementById('su-key-where').getAttribute('aria-expanded'), shown: !document.getElementById('su-key-list').hidden && document.getElementById('su-key-list').getBoundingClientRect().height > 20,
+      links: [...document.querySelectorAll('#su-key-list a[target="_blank"]')].map((a) => a.getAttribute('href')), focus: document.activeElement && document.activeElement.id }));
+    step('UX1-1: the press opens the list (aria-expanded="true"): Gemini, Anthropic, OpenRouter key pages, focus kept', k0.exp === 'false' && k0.hidden && k1.exp === 'true' && k1.shown && k1.links.length === 3 && k1.links.every((h) => /^https:\/\//.test(h)) && k1.focus === 'su-key-where', JSON.stringify(k1));
+    await shot('ux1-first-run');
+  }
   // The page beside it stays live: a real press on the rail goes to Your brain while Setup stays open.
   if (await tryPress('the rail beside the open panel takes a press', '#rail .rail-btn[data-view="domains"]')) {
     await until('Your brain', () => !!document.querySelector('#view-root') && document.querySelector('#rail .rail-btn[data-view="domains"].active'), null, 10000).catch(() => null);
@@ -204,10 +231,13 @@ try {
   await page.pressKey('Tab');
   const tabbed = await page.evaluate(() => ({ inDock: document.getElementById('setup-dock').contains(document.activeElement), onBody: document.activeElement === document.body }));
   step('keyboard: Tab from the title moves to the next control in the panel, never <body>', tabbed.inDock && !tabbed.onBody, JSON.stringify(tabbed));
-  // Dismiss Setup (the footer's), with a real press.
-  if (await tryPress('Dismiss Setup is pressable', '#su-dismiss')) {
+  // UX1-8: the × and the footer say the same thing ("Close Setup"), and the footer says where it comes back from.
+  step('UX1-8: × and footer are both "Close Setup"; the footer names where it comes back', await page.evaluate(() => document.querySelector('#setup-dock [data-su-close]').getAttribute('aria-label') === 'Close Setup'
+    && document.getElementById('su-dismiss').textContent.trim() === 'Close Setup' && /Reopen it any time from Setup on the left\./.test(document.querySelector('#setup-dock .su-foot').textContent) && !/Dismiss/.test(document.getElementById('setup-dock').textContent)));
+  // Close Setup (the footer's), with a real press.
+  if (await tryPress('Close Setup is pressable', '#su-dismiss')) {
     await until('the panel to close', () => document.getElementById('setup-dock').hidden, null, 5000).catch(() => null);
-    step('Dismiss Setup closes it and hands focus to the rail\'s Setup entry', !(await dockOpen()) && (await active()) === 'rail-setup' && !(await page.evaluate(() => document.body.classList.contains('setup-docked'))), await active());
+    step('Close Setup closes it and hands focus to the rail\'s Setup entry', !(await dockOpen()) && (await active()) === 'rail-setup' && !(await page.evaluate(() => document.body.classList.contains('setup-docked'))), await active());
   }
   await delay(400);
   await page.navigate(srvA.origin + '/');
@@ -244,6 +274,10 @@ try {
   await until('Home', () => !!document.querySelector('.hm-page'), null, 30000);
   await delay(3000);
   step('O8: an existing person never gets Setup by itself', !(await dockOpen()));
+  // UX1-3: Pro is a free view — the tile says so (tooltip + accessible description), and so does Home.
+  const proWords = await page.evaluate(() => { const t = document.getElementById('rail-pro-switch'); const q = document.querySelector('.hm-page .kit-band-pro'); return { title: t.getAttribute('title'), desc: t.getAttribute('aria-description'), home: q ? q.textContent.replace(/\s+/g, ' ').trim() : null }; });
+  step('UX1-3: the PRO tile\'s tooltip and accessible description: "Pro view: more detail and controls. Free."', proWords.title === 'Pro view: more detail and controls. Free.' && proWords.desc === proWords.title, JSON.stringify(proWords));
+  step('UX1-3: Home says "More detail in Pro view (free) · Turn on", never "More in Pro · Turn on Pro"', proWords.home === 'More detail in Pro view (free) Turn on', JSON.stringify(proWords.home));
   const ov = await page.evaluate(async () => (await fetch('/api/setup/connect/overview')).json());
   const fig = await until('the rail figure', () => ((document.querySelector('#rail-setup .rail-setup-sub') || {}).textContent || '') || null, null, 10000).catch(() => '');
   step('the rail figure is the server\'s {ready}/{counted}', fig === ov.ready + '/' + ov.counted, JSON.stringify([fig, ov.ready, ov.counted]));
@@ -290,6 +324,30 @@ try {
       step(tag + 'Home\'s H1 is ONE line, never broken mid-word', !!lp.h1 && lp.h1.lines === 1 && lp.h1.h <= lp.h1.lh * 1.5 && lp.h1.text === 'Home', JSON.stringify(lp.h1));
       step(tag + 'no head button overlaps the breadcrumb', lp.kicker && lp.btnCount >= 1 && lp.btns.every((b) => !b.hitsKicker), JSON.stringify(lp.btns));
       if (vw === 1000) await shot('u1-1000-' + (wantPro ? 'pro' : 'simple'));
+      // The cold gate (dark Pro): the backup chip never lies over Home's sentence.
+      const ov2 = await page.evaluate(() => {
+        const a = document.querySelector('.hm-page .kit-op-status-text'); const b = document.querySelector('.hm-page .hm-backup-chip');
+        if (!a || !b) return { skip: true };
+        const r1 = a.getBoundingClientRect(); const r2 = b.getBoundingClientRect();
+        return { hit: r1.left < r2.right - 0.5 && r2.left < r1.right - 0.5 && r1.top < r2.bottom - 0.5 && r2.top < r1.bottom - 0.5, r1: [r1.left, r1.top, r1.right, r1.bottom].map(Math.round), r2: [r2.left, r2.top, r2.right, r2.bottom].map(Math.round) };
+      });
+      step(tag + 'the backup chip never overlaps "N things need you."', ov2.skip || !ov2.hit, JSON.stringify(ov2));
+      if (vw === 1000 && wantPro) {
+        // The cold gate: at 1000 px in Pro, Continue was cut in half by the footer. Open the flow at step 1, scroll to the top.
+        if (!(await page.evaluate(() => document.querySelector('[data-su-sec="connect"]').classList.contains('is-open')))) await pressAt('[data-su-sec="connect"] .su-sec-h');
+        await delay(300);
+        if (await page.evaluate(() => !!document.getElementById('su-another') && !document.getElementById('su-continue'))) await pressAt('#su-another');
+        await until('Continue', () => !!document.getElementById('su-continue'), null, 8000).catch(() => null);
+        const cont = await page.evaluate(() => {
+          const sc = document.querySelector('#setup-dock .su-scroll'); sc.scrollTop = 0;
+          const b = document.getElementById('su-continue'); const f = document.querySelector('#setup-dock .su-foot');
+          const r = b.getBoundingClientRect(); const fr = f.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return { bottom: Math.round(r.bottom), footTop: Math.round(fr.top), whole: r.bottom <= fr.top + 0.5 && r.top >= 0, pressable: !!hit && (hit === b || b.contains(hit)) };
+        });
+        step('1000×800 Pro: Continue sits whole above the footer and takes a press, with the panel scrolled to its top', cont.whole && cont.pressable, JSON.stringify(cont));
+        await shot('ux1-1000-pro-continue');
+      }
       await pressAt('#su-dismiss'); await delay(300);
     }
   }
@@ -353,6 +411,30 @@ try {
   await delay(400);
   if (await page.evaluate(() => !!document.getElementById('su-another') && !document.querySelector('[data-su-act="harness"]'))) await pressAt('#su-another');
   await until('the harness picker', () => document.querySelectorAll('[data-su-act="harness"]').length > 0 || document.getElementById('su-h-others'), null, 10000);
+  // UX1-5 / UX1-8: every harness row wears a radio; "Other agent harnesses ›" reads as a press; "On this computer" says found is not connected.
+  const pk = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('#setup-dock [data-su-act="harness"]')];
+    const o = document.getElementById('su-h-others');
+    const t = document.getElementById('setup-dock').textContent.replace(/\s+/g, ' ');
+    return { rows: rows.length, radios: rows.every((r) => !!r.querySelector('.su-radio')), others: o ? o.textContent.replace(/\s+/g, ' ').trim() : null, cursor: o ? getComputedStyle(o).cursor : null,
+      head: /On this computer/i.test(t) && /Found is not connected/.test(t), gloss: /An agent harness is the app an AI agent runs in/.test(t), connected: [...document.querySelectorAll('#setup-dock .su-opt span')].some((x) => /connected/i.test(x.textContent)) };
+  });
+  step('UX1-8: every harness row has the purposes\' radio', pk.rows > 0 && pk.radios, JSON.stringify(pk));
+  step('UX1-5: "Other agent harnesses" is a press (pointer cursor), never "Others…"; found is never "connected"', (!pk.others || (/^Other agent harnesses/.test(pk.others) && pk.cursor === 'pointer')) && !pk.connected, JSON.stringify(pk));
+  step('UX1-5/6: the list says what found means, and "agent harness" is glossed', pk.head && pk.gloss, JSON.stringify(pk));
+  // UX1-5: every harness Home shows on THIS computer is in Setup's "On this computer" list (one source).
+  const par = await page.evaluate(() => {
+    const home = [...document.querySelectorAll('.hm-pc-node.is-here .hm-pc-chip[data-presence]')].map((c) => c.getAttribute('data-presence')).filter((id) => id && !/chat/.test(id));
+    const found = [];
+    let inFound = false;
+    for (const el of document.querySelectorAll('#setup-dock .su-pick > *')) {
+      if (el.classList.contains('su-ph')) inFound = /On this computer/i.test(el.textContent);
+      else if (inFound && el.getAttribute('data-su-act') === 'harness') found.push(el.getAttribute('data-su-value'));
+    }
+    return { home, found, missing: home.filter((id) => !found.includes(id)) };
+  });
+  step('UX1-5: every harness Home lists on this computer is in Setup\'s "On this computer" (' + par.home.join(', ') + ')', par.home.length > 0 && par.missing.length === 0, JSON.stringify(par));
+  await shot('ux1-connect-step1');
   if (!(await page.evaluate(() => !!document.getElementById('su-h-codex')))) await pressAt('#su-h-others');
   await until('Codex in the picker', () => !!document.getElementById('su-h-codex'), null, 5000);
   await pressAt('#su-h-codex');
@@ -383,7 +465,7 @@ try {
     outcome: (document.querySelector('#setup-dock .su-outcome') || {}).textContent || '',
     rows: [...document.querySelectorAll('#setup-dock .kit-drawer-grp .kit-drawer-row')].map((r) => r.textContent.replace(/\s+/g, ' ').trim()),
   }));
-  step('step 3: the outcome is said ("Changed … on this computer")', /Changed \d+ things? on this computer/.test(s3.outcome), s3.outcome || await page.evaluate(() => document.getElementById('setup-dock').textContent.replace(/\s+/g, ' ').slice(0, 900)));
+  step('step 3: the outcome is said, naming the harness ("Codex: changed … on this computer")', /Codex: changed \d+ things? on this computer/.test(s3.outcome), s3.outcome || await page.evaluate(() => document.getElementById('setup-dock').textContent.replace(/\s+/g, ' ').slice(0, 900)));
   step('step 3: the MCP row waits for Codex ("Waiting for Codex to start it")', s3.rows.some((r) => /MCP server connection/.test(r) && /Waiting for Codex to start it|quit and reopen Codex/.test(r)), JSON.stringify(s3.rows));
   // A session from Codex, AFTER the write, in the usage log → the row turns green by itself (the 3 s poll).
   appendFileSync(path.join(W.ws.userData, '.mcp-usage.jsonl'), JSON.stringify({ ts: new Date(Date.now() + 1500).toISOString(), ev: 'session', sid: '5e55200000e2', client: 'codex' }) + '\n'
@@ -423,6 +505,26 @@ try {
   await until('the outcome', () => !!document.querySelector('#setup-dock .su-outcome'), null, 20000).catch(() => null);
   const mid = existsSync(cfg) ? readFileSync(cfg, 'utf8') : '';
   step('the fake HOME\'s Claude app settings now name my-curator', /"my-curator"/.test(mid), mid.slice(0, 200));
+  // UX1-2: the head follows the rows — the Claude app has not started My Curator yet, so never a green "Connected".
+  await until('the Claude app checklist', () => [...document.querySelectorAll('#setup-dock .kit-drawer-grp .kit-drawer-row')].some((r) => /Skills/.test(r.textContent)), null, 15000).catch(() => null);
+  const hd = await page.evaluate(() => { const h = document.querySelector('[data-su-sec="connect"] .su-sec-h'); return { text: h.textContent.replace(/\s+/g, ' ').trim(), ready: !!h.querySelector('.kit-mk-ready') }; });
+  step('UX1-2: the Connect head says "Claude app · N step(s) left", never a green "Connected", while a row is not done', /Claude app ·\s*\d+ steps? left/.test(hd.text) && !hd.ready && !/Connected/.test(hd.text), JSON.stringify(hd));
+  step('UX1-2: the outcome names the Claude app', await page.evaluate(() => /Claude app: changed 1 thing on this computer\./.test((document.querySelector('#setup-dock .su-outcome') || {}).textContent || '')), await page.evaluate(() => (document.querySelector('#setup-dock .su-outcome') || {}).textContent));
+  // UX1-4: the skills row says where the zips go, with no code word, and its press saves them.
+  const skRow = await page.evaluate(() => { const r = [...document.querySelectorAll('#setup-dock .kit-drawer-grp[aria-label="Claude app on this computer"] .kit-drawer-row')].find((x) => /Skills/.test(x.textContent)); return r ? { text: r.textContent.replace(/\s+/g, ' '), btn: !!r.querySelector('[data-su-act="download-skills"]') } : null; });
+  step('UX1-4: ONE Download press on screen (the checklist row; the outcome\'s "Not done" line names the part, its sentence once)', await page.evaluate(() => document.querySelectorAll('#setup-dock [data-su-act="download-skills"]').length === 1));
+  step('UX1-4: the Claude app\'s skills row says where they go (Customize › Skills › Upload a skill), no "(upload_only)", with "Download the skill"', !!skRow && skRow.btn && /Customize › Skills › Upload a skill/.test(skRow.text) && /Download the skill/.test(skRow.text) && !/upload_only/.test(skRow.text), JSON.stringify(skRow));
+  const dlDir = mkdtempSync(path.join(os.tmpdir(), 'curator-e2e-setup-dl-'));
+  await page.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir }).catch(() => page.send('Page.setDownloadBehavior', { behavior: 'allow', downloadPath: dlDir }).catch(() => null));
+  await shot('ux1-claude-app-skills');
+  if (await tryPress('"Download the skill" is pressable', '#setup-dock [data-su-act="download-skills"]')) {
+    let got = [];
+    for (let i = 0; i < 50 && !got.includes('my-curator.zip'); i++) { await delay(200); try { got = (await import('node:fs')).readdirSync(dlDir); } catch { got = []; } }
+    const zip = path.join(dlDir, 'my-curator.zip');
+    const head = existsSync(zip) ? readFileSync(zip).subarray(0, 2).toString('latin1') : '';
+    step('UX1-4: the press saved my-curator.zip (a real ZIP, "PK") and the panel says where it goes', head === 'PK' && await page.evaluate(() => /Downloading my-curator\.zip\. Then upload it in the Claude app: Customize › Skills › Upload a skill\./.test(document.getElementById('setup-dock').textContent)), JSON.stringify(got));
+  }
+  rmSync(dlDir, { recursive: true, force: true });
   if (await tryPress('Undo is pressable after the file write', '#su-undo')) {
     await until('the undo preview', () => !!document.getElementById('su-undo-go'), null, 10000).catch(() => null);
     const up = await page.evaluate(() => (document.querySelector('#setup-dock .su-undo') || {}).textContent || '');
@@ -431,7 +533,11 @@ try {
     await until('the undo outcome', () => /Undone/.test(document.getElementById('setup-dock').textContent), null, 15000).catch(() => null);
     const after = existsSync(cfg) ? readFileSync(cfg, 'utf8') : null;
     step('Undo put the Claude app\'s settings back exactly as they were', after === before, JSON.stringify([before && before.slice(0, 80), after && after.slice(0, 80)]));
-    step('…and says so in the panel ("Undone.")', await page.evaluate(() => /Undone\./.test(document.getElementById('setup-dock').textContent)));
+    step('…and says so in the panel, naming the harness ("Claude app: undone. Put back 1 thing")', await page.evaluate(() => /Claude app: undone\. Put back 1 thing on this computer\./.test(document.getElementById('setup-dock').textContent)), await page.evaluate(() => (document.getElementById('setup-dock').textContent.match(/Claude app: [^.]*\.[^.]*\./) || ['none'])[0]));
+    await delay(600);
+    const uh = await page.evaluate(() => { const h = document.querySelector('[data-su-sec="connect"] .su-sec-h'); return { text: h.textContent.replace(/\s+/g, ' ').trim(), ready: !!h.querySelector('.kit-mk-ready') }; });
+    step('UX1-2: after Undo the head says "Claude app · Not connected", never a green "Connected"', /Claude app ·\s*Not connected/.test(uh.text) && !uh.ready, JSON.stringify(uh));
+    await shot('ux1-after-undo');
   }
   // ── Pro: the rail tile and Settings' switch, one state ────────────────
   await pressAt('#rail-pro-switch');
@@ -452,6 +558,17 @@ try {
   await pressAt('#rail [data-theme-set="light"]');
   await delay(300);
   step('the sun half turns the light theme on in one press (aria-checked moves)', await page.evaluate(() => document.documentElement.getAttribute('data-theme') === 'light' && document.querySelector('#rail [data-theme-set="light"]').getAttribute('aria-checked') === 'true' && document.querySelector('#rail [data-theme-set="dark"]').getAttribute('aria-checked') === 'false'));
+  // The cold gate: Settings › Appearance kept "Dark" highlighted on a light page after a rail press.
+  const seg = await page.evaluate(() => [...document.querySelectorAll('[data-theme-choice]')].map((b) => b.getAttribute('data-theme-choice') + ':' + (b.classList.contains('active') ? 'on' : 'off') + ':' + b.getAttribute('aria-pressed')).join());
+  step('Settings › Appearance follows the rail: "Light" is the highlighted segment', seg === 'dark:off:false,light:on:true', seg);
+  // …and a press on Settings' own segment moves the rail too (and keeps focus on the segment).
+  if (await tryPress('Settings\' "Dark" segment is pressable', '[data-theme-choice="dark"]')) {
+    await delay(300);
+    const back = await page.evaluate(() => ({ theme: document.documentElement.getAttribute('data-theme'), rail: document.querySelector('#rail [data-theme-set="dark"]').getAttribute('aria-checked'), focus: document.activeElement && document.activeElement.getAttribute('data-theme-choice'), seg: document.querySelector('[data-theme-choice="dark"]').classList.contains('active') }));
+    step('Settings\' Dark: the theme, the rail pair and the segment agree; focus stays on the segment', back.theme === 'dark' && back.rail === 'true' && back.seg && back.focus === 'dark', JSON.stringify(back));
+    await pressAt('#rail [data-theme-set="light"]');
+    await delay(300);
+  }
   await pressAt('#rail-setup');
   await delay(400);
   await shot('rail-light-simple');

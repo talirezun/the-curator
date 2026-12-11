@@ -410,7 +410,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
   const s0 = P.proSwitchHtml({ id: 'x-sw' });
   ok(/role="switch"/.test(s0) && /aria-checked="false"/.test(s0) && /aria-label="Pro"/.test(s0) && /class="cur-switch"/.test(s0) && /<span class="cur-switch-knob"><\/span>/.test(s0),
     'proSwitchHtml: the shared cur-switch, role="switch", aria-checked, named "Pro"', s0);
-  ok(s0.includes('title="' + P.PRO_TOOLTIP.replace(/—/g, '—') + '"') && P.PRO_TOOLTIP === 'Pro shows every detail and control. Free — nothing is removed.', 'its tooltip is the contract sentence');
+  ok(s0.includes('title="' + P.PRO_TOOLTIP + '"') && s0.includes('aria-description="' + P.PRO_TOOLTIP + '"') && P.PRO_TOOLTIP === 'Pro view: more detail and controls. Free.', 'its tooltip and accessible description are the v4.15.1 sentence (a free view, never a plan)');
   ok(!/id="/.test(P.proSwitchHtml({ id: '"><script>' })), 'an unsafe id is dropped, never interpolated');
 
   // 3h — the delegated clicks: a switch toggles, a door turns Pro on with Undo.
@@ -515,7 +515,7 @@ section('§4 the wiring a browser runs');
     // .rail-pro-word ("Pro" in the markup, upper-cased by CSS).
     ok(new RegExp('role="switch"[^>]*data-pro-switch aria-checked="' + on + '"').test(between) && /aria-label="Pro"/.test(between) && /class="rail-pro-word" aria-hidden="true">Pro<\/span>/.test(between),
       `rail (${on ? 'Pro on' : 'Pro off'}): the tile is role="switch", aria-checked="${on}", named "Pro", its word "Pro"`, between);
-    ok(/title="Pro — full tables and every detail"/.test(between) && !/Off: Simple/.test(between), 'the tile\'s tooltip is the glossary\'s (Simple has no name on screen)');
+    ok(/title="Pro view: more detail and controls\. Free\."/.test(between) && /aria-description="Pro view: more detail and controls\. Free\."/.test(between) && !/Off: Simple/.test(between), 'the tile\'s tooltip is the glossary\'s (Simple has no name on screen)');
   }
 
   const settings = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');

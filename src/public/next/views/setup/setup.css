@@ -27,6 +27,8 @@
 .su-foot {
   flex: none;
   display: flex;
+  align-items: center;
+  gap: var(--space-5);
   justify-content: flex-end;
   padding: var(--space-5) var(--space-8);
   border-top: 1px solid var(--border-subtle);
@@ -35,6 +37,8 @@
 /* The head: the ring, the title, the next step; the × at the top right. */
 .su-head { display: flex; align-items: center; gap: var(--space-6); margin: 0 0 var(--space-4); position: relative; padding-right: var(--space-12); }
 .su-head-text { min-width: 0; }
+/* The ring never shrinks under a two-line "next" sentence (UX1: the done line is longer). */
+.su-head > .su-ring { flex: none; }
 .su-title { margin: 0; font: var(--type-h3); font-weight: var(--weight-semibold); color: var(--text); }
 .su-title:focus { outline: none; }
 .su-title:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
@@ -42,6 +46,20 @@
 .su-head > [data-su-close] { position: absolute; top: calc(-1 * var(--space-3)); right: calc(-1 * var(--space-3)); }
 .su-ring-empty { display: inline-block; width: 52px; height: 52px; border-radius: var(--radius-full); border: 4px solid var(--border); flex: none; }
 .su-dots { display: flex; gap: var(--space-3); margin: 0 0 var(--space-7); }
+/* v4.15.1 (UX1): the dots then the count note ("Agents' brain counts since you made a project."). */
+.su-dots:has(+ .su-count-note) { margin-bottom: var(--space-3); }
+.su-count-note { margin: 0 0 var(--space-7); color: var(--text-2); font: var(--type-body-sm); }
+/* The footer: where Setup comes back from, then the one Close (UX1 item 8). */
+.su-foot-note { flex: 1; min-width: 0; color: var(--text-3); font: var(--type-body-sm); }
+/* The Connect head in its flow: the harness it is about, before its mark. */
+.su-who { flex: none; color: var(--text-2); font: var(--type-body-sm); white-space: nowrap; }
+/* A first-use gloss (UX1 item 6): one quiet line. */
+.su-gloss { margin: 0 0 var(--space-3); color: var(--text-3); font: var(--type-body-sm); }
+/* Get started: whose key, and where to get one (UX1 item 1). */
+.su-key-where-row { margin-top: var(--space-2); }
+.su-key-list { list-style: none; margin: var(--space-2) 0 var(--space-4); padding: 0; display: grid; gap: var(--space-2); color: var(--text-2); font: var(--type-body-sm); }
+.su-key-list[hidden] { display: none; }
+.su-key-then { color: var(--text-3); }
 
 /* The ready line: "✓ 2 ready · Get started · Your brain" — a press opens them. */
 .su-done {
@@ -78,7 +96,7 @@
 .su-sec-h:focus-visible { outline: none; box-shadow: var(--ring-focus); }
 .su-t { flex: 1; min-width: 0; font-weight: var(--weight-semibold); }
 .su-optional { font-weight: var(--weight-regular); color: var(--text-2); }
-.su-n { width: 22px; text-align: center; color: var(--text-3); font: var(--type-body-sm); font-variant-numeric: tabular-nums; flex: none; }
+.su-n { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); flex: none; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .su-sec-b { padding: 0 var(--space-5) var(--space-5) calc(var(--space-5) + 22px + var(--space-4)); }
 .su-sec-b[hidden] { display: none; }
 .su-sec-b > section[aria-label] { margin-top: var(--space-5); }
@@ -90,6 +108,16 @@
 .su-outcome { display: flex; align-items: flex-start; gap: var(--space-3); margin: var(--space-5) 0 var(--space-3); color: var(--text); font: var(--type-body-sm); }
 .su-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 0; }
 .su-acts-main { margin-top: var(--space-6); }
+/* v4.15.1 (cold gate, 1000 px Pro): the step's one press never hides under the
+   footer — it stays at the bottom of the scrolling panel while its section is
+   in view (Continue was cut in half by the footer bar). */
+.su-sec.is-open .su-acts-main {
+  position: sticky; bottom: calc(-1 * var(--space-6)); z-index: 1;
+  margin-left: calc(-1 * var(--space-3)); margin-right: calc(-1 * var(--space-3));
+  padding: var(--space-4) var(--space-3) var(--space-6);
+  background: linear-gradient(var(--mat-row-hover), var(--mat-row-hover)), var(--surface-overlay);
+  border-top: 1px solid var(--border-subtle);
+}
 .su-agents-only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-4) 0 0; color: var(--text-2); font: var(--type-body-sm); }
 .su-quiet { justify-content: flex-start; }
 .su-rail { margin: var(--space-4) 0 var(--space-2); }
@@ -129,6 +157,12 @@
 .su-opt:active { background: var(--mat-row-active); }
 .su-opt:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
 .su-opt.is-on { background: var(--accent-tint); }
+.su-opt .su-radio { margin-top: 0; }
+.su-opt.is-on .su-radio { border: 4px solid var(--accent); }
+.su-ph-note { margin: calc(-1 * var(--space-2)) 0 0; padding: 0 var(--space-5) var(--space-3); color: var(--text-3); font: var(--type-body-sm); }
+/* "Other agent harnesses ›" reads as a press: its words in the accent and a chevron. */
+.su-opt-more b { color: var(--accent-text); }
+.su-opt-more > svg:last-child { flex: none; color: var(--text-2); }
 .su-opt b { flex: 1; min-width: 0; font-weight: var(--weight-medium); }
 .su-opt span { color: var(--text-2); font: var(--type-body-sm); }
 .su-opt-more span { flex: 2; }

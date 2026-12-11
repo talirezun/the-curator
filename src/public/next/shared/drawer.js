@@ -158,7 +158,8 @@ export function drawerChecks(list) {
  * pattern): "CONNECTION · THIS COMPUTER ONLY", one line per thing, each with
  * its mark, a title, a quiet sub line and AT MOST ONE action. `extraHtml` is
  * TRUSTED kit markup under the line (a fold with the difference).
- *   drawerGroup({ label, route?, rows: [{ kind, title, sub?, action?, extraHtml?, unseen? }] })
+ *   drawerGroup({ label, route?, rows: [{ kind, title, sub?, word?, action?, extraHtml?, unseen? }] })
+ * `word` is the line's state for a screen reader (default: the kind's first word).
  * A line that is a THING, not a state (a domain's folder of originals, G10),
  * carries `icon` (one of the closed icon set) instead of a status `kind`:
  * no hollow circle that reads as a checkbox.
@@ -185,7 +186,7 @@ export function drawerGroup(o) {
       const unseen = r.unseen === true && r.kind === 'unknown';
       return '<div class="kit-drawer-row is-' + r.kind + '" data-state="' + r.kind + '">' + markerShape(r.kind, 16, unseen ? 'unseen' : undefined) +
         '<span class="kit-drawer-row-text"><span class="kit-drawer-row-title">' + escapeHtml(r.title) +
-          '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : (r.kind === 'ready' ? 'Done' : MARKER_WORDS[r.kind][0])) + '</span></span>' +
+          '<span class="visually-hidden">: ' + escapeHtml(unseen ? UNSEEN_WORD : (str(r.word) || (r.kind === 'ready' ? 'Done' : MARKER_WORDS[r.kind][0]))) + '</span></span>' +
           (str(r.sub) ? '<span class="kit-drawer-row-sub">' + escapeHtml(r.sub) + '</span>' : '') + '</span>' +
         (acts.length ? '<span class="kit-drawer-row-act">' + acts.map((a) => button({ kind: a.kind || 'secondary', size: 'sm', label: a.label, attrs: a.attrs, id: a.id })).join('') + '</span>' : '') +
         (typeof r.extraHtml === 'string' && r.extraHtml ? '<div class="kit-drawer-row-extra">' + r.extraHtml + '</div>' : '') +

@@ -159,7 +159,9 @@ export const MARKER_WORDS = Object.freeze({
   // section), 'Update ready' (an earlier known block: optional, never ◆),
   // 'Coming next' (a section that is not built yet: Orchestrate).
   'ready': Object.freeze(['Ready', 'Done', 'Saved', 'Up to date', 'Can continue', 'Works', 'Nothing new', 'On this project', 'Checked', 'Latest handoff', 'GitHub token works', 'Connected']),
-  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS)),
+  // v4.15.1 (cold gate, UX1): Setup's OWN states say 'To do' (Home keeps
+  // 'Needs you'), so the panel never contradicts Home's "Nothing needs you".
+  'needs-you': Object.freeze(['Needs you'].concat(NEEDS_REASONS, ['To do'])),
   'working': Object.freeze(['Working…', 'Writing…', 'Saving…', 'Checking…']),
   // v4.11.1 (owner bug, 2026-12-03): 'Connected in the Claude app only' —
   // Claude Code named only in the Claude app's file: not set up (off).
@@ -175,7 +177,9 @@ export const MARKER_WORDS = Object.freeze({
   // v4.12.0 (one meaning per word): 'in use now' — the ONLY live-use
   // phrase, a tool call from this computer within 10 minutes. Drawn by
   // inUseNowMark() below: the neutral ●, never a brain accent, never amber.
-  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'Update ready']),
+  // v4.15.1 (UX1): 'step left' / 'steps left' — Setup's Connect head in the
+  // count form ("1 step left"), so it follows its checklist rows.
+  'waiting': Object.freeze(['Waiting', 'person sent since', 'people sent since', 'in use now', 'Update ready', 'step left', 'steps left']),
 });
 
 /** The marker's kinds: the chip's six (STATUS_KINDS) plus the marker-only

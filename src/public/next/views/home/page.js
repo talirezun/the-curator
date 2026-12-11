@@ -20,6 +20,7 @@ import { skeletonRows } from '../../shared/skeleton.js';
 import { fmtCount } from '../../shared/format.js';
 import { CHECK_AGAIN, BACK_UP_NOW } from '../../shared/verbs.js';
 import { homeChipHtml } from '../setup/page.js';
+import { PRO_VIEW_HINT, PRO_VIEW_TURN_ON } from '../../shared/words.js';
 import { BRAIN_NAMES, HOME_BRAINS, needsCount, homeClearLine, PRESENCE_WORDS, PRESENCE_LEGEND, NOT_NOW } from './model.js';
 
 function esc(s) {
@@ -287,7 +288,9 @@ export function homePageHtml(m) {
     body: '<div class="hm-body">' + (m.loading ? presenceWait() : presenceHtml(m.presence, { pro, backup: m.backupLine, link: m.backupLink }) + (pro ? activityHtml(m.activity) : ''))
       + loadingNeeds + missing + cards + flow + '</div>',
     after: quietLine({ path: (m.folder || 'your knowledge folder') + ' · plain markdown, yours', kind: 'markdown',
-      proHint: pro ? '' : 'More in Pro <button type="button" class="kit-link" data-hm-act="pro-on">Turn on Pro</button>' }),
+      // v4.15.1 (cold gate): "More in Pro · Turn on Pro" read as a paid upgrade;
+      // the words say it is a free view (shared/words.js, one source).
+      proHint: pro ? '' : esc(PRO_VIEW_HINT) + ' <button type="button" class="kit-link" data-hm-act="pro-on" aria-label="Turn on Pro view">' + esc(PRO_VIEW_TURN_ON) + '</button>' }),
   });
   const p = primaryCount(html);
   if (p > 1) throw new Error('home: one primary per view (got ' + p + ')');

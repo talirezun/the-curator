@@ -74,6 +74,7 @@ import { vendorFor } from '../brain/setup-install/vendor-cli.js';
 import { labelOf } from '../brain/setup-install/plan.js';
 import { readRuns } from '../brain/setup-install/runs.js';
 import { launchNow, detectDeps, sessionStampsById } from './mcp-install.js';
+import { presencePayload } from './computers.js';
 import { decodeInviteToken } from './sharedbrain.js';
 import { composeSetupPrompt } from '../public/next/shared/setup-prompt.js';
 import { TEMPLATE } from '../public/next/shared/agent-instructions.js';
@@ -85,9 +86,12 @@ let _deps = null;
 /**
  * TEST-ONLY: replace what the route would discover. Keys (all optional):
  *   clis, detected, running, appx, env, io, ctx (applySetup/executeUndo ctx),
- *   now (ms), usage (sessionStamps answer), launch ({launch, launcherState}), machineRows.
+ *   now (ms), usage (sessionStamps answer), launch ({launch, launcherState}), machineRows,
+ *   presence (computers.js presencePayload answer: Home's "Who is working where").
  */
 export function __setSetupDeps(d) { _deps = d || null; harnessesCache = null; }
+/** TEST-ONLY: the seams now set (to extend them in one case). */
+export function __getSetupDepsForTest() { return _deps ? { ..._deps } : {}; }
 const dep = (k) => (_deps && Object.hasOwn(_deps, k) ? _deps[k] : undefined);
 
 export const HARNESS_IDS = Object.freeze([...listHarnesses(), 'custom']);
@@ -536,6 +540,8 @@ router.post('/undo', gate, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────
 
 const PICK_FIRST = ['claude-code', 'claude-desktop', 'codex', 'antigravity', 'opencode', 'cursor'];
+/** How recent a session from a harness counts as "used on this computer" (Home's window). */
+export const USED_HERE_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
  * Audit L7. Detection starts login shells (one per vendor command looked
@@ -566,10 +572,29 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
   try {
     const { platform, home } = target();
     const deps = dep('deps') || detectDeps(home);
-    const [running, tools] = await Promise.all([
+    // v4.15.1 (cold gate, UX1 item 5): a harness that USED The Curator on
+    // this computer (the local usage log) is on this computer too — Home's
+    // "Who is working where" listed it while the picker's "Found on this
+    // computer" did not. Read-only; the stamps are this computer's own log.
+    const stampsP = Promise.resolve(dep('usage') || sessionStampsById()).catch(() => ({ used: {}, started: {} }));
+    // …and EXACTLY what Home's "Who is working where" lists for this computer
+    // (computers.js presencePayload `here`: in use now, open now, used within
+    // its window) — the same source, so the two can never disagree.
+    const presP = dep('presence') !== undefined ? Promise.resolve(dep('presence')) : presencePayload(nowMs).catch(() => null);
+    const [running, tools, stampsH, presence] = await Promise.all([
       dep('running') ? Promise.resolve({ checked: true, byId: Object.fromEntries(Object.entries(dep('running')).map(([k, v]) => [k, !!(v && v.running)])) }) : detectRunning(deps),
       dep('detected') ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }]))) : (testBinDir() ? findClis(HARNESS_IDS.map(cliBinFor).filter(Boolean), deps).then((clis) => detectTools({ home, deps, clis })) : detectTools({ home, deps })).catch(() => ({})),
+      stampsP,
+      presP,
     ]);
+    const hereRows = presence && Array.isArray(presence.here) ? presence.here : [];
+    const liveHere = new Set(hereRows.filter((r) => r && (r.inUseNow === true || r.openNow === true)).map((r) => r.id));
+    const inUseHere = new Set(hereRows.filter((r) => r && typeof r.id === 'string').map((r) => r.id));
+    const nowH = dep('now') ? dep('now') : nowMs;
+    const usedHere = (id) => {
+      const t = Math.max(Date.parse((stampsH && stampsH.used && stampsH.used[id]) || '') || 0, Date.parse((stampsH && stampsH.started && stampsH.started[id]) || '') || 0);
+      return t > 0 && nowH - t <= USED_HERE_MS;
+    };
     const list = [];
     for (const id of HARNESS_IDS) {
       const a = adapterFor(id);
@@ -587,12 +612,14 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
           canConnect.instructions = id !== 'claude-desktop' && !ins.some((i) => i.reason === 'no_instruction_file' || i.reason === 'location_unverified');
         } catch { /* a harness that cannot be planned reads as can't-connect */ }
       }
-      const isRunning = running && running.byId ? running.byId[id] === true : false;
+      // Running: its app process (ps), or its connection to The Curator is open
+      // or asked within 10 min here (Home's "open now" / "in use now").
+      const isRunning = (running && running.byId ? running.byId[id] === true : false) || liveHere.has(id);
       const found = tools && tools[id] && tools[id].detected;
       list.push({
         id,
         label: id === 'custom' ? 'Another agent harness' : (a ? a.label : id),
-        detected: isRunning ? 'running' : found ? 'installed' : null,
+        detected: isRunning ? 'running' : found ? 'installed' : id !== 'custom' && (usedHere(id) || inUseHere.has(id)) ? 'used' : null,
         canConnect,
         ...(id === 'custom' ? { custom: true } : {}),
         ...(PICK_FIRST.includes(id) || id === 'custom' ? {} : { more: true }),
@@ -722,7 +749,17 @@ router.get('/checklist', async (req, res) => {
       const need = role === 'knowledge' ? ['my-curator'] : ['my-curator', 'curator-continuity'];
       let r;
       if (harness === 'claude-desktop') {
-        r = { id: 'skills', state: 'unknown', words: { simple: 'Can\'t be seen from here · upload them in the Claude app', pro: 'Skills for the Claude app\'s chat are account-held; upload the two zips (upload_only).' } };
+        // v4.15.1 (cold gate, UX1 item 4): say where the skills come from (the
+        // Download button beside this row saves the zips) and where they go;
+        // no code word on screen. `download` names the zips, only when this
+        // install ships them (GET /api/setup/skills/:name.zip would 404).
+        const shipped = existsSync(path.join(appPath('skills'), 'my-curator', 'SKILL.md'));
+        const two = need.length === 2;
+        const zips = need.map((n) => `${n}.zip`).join(' and ');
+        r = { id: 'skills', state: 'unknown', words: {
+          simple: `Can't be seen from here · download ${two ? 'the two skills' : 'the skill'}, then upload ${two ? 'each one' : 'it'} in the Claude app: Customize › Skills › Upload a skill`,
+          pro: `The Claude app's chat keeps skills in your Claude account, not on this computer, so The Curator cannot see them. Upload ${zips} under Customize › Skills › Upload a skill (or Plugins › Add › Upload plugin).`,
+        }, ...(shipped ? { download: need.slice() } : {}) };
       } else {
         const installed = row && row.skills && Array.isArray(row.skills.installed) ? row.skills.installed : [];
         const names = new Set(installed.map((s) => (s && (s.name || s.skill)) || s));
