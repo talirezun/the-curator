@@ -530,13 +530,16 @@ try {
   const forced = [];
   onPaused = async (p) => {
     const url = p.request.url;
+    // The reads that follow a saved token are slow here (a loaded computer): the
+    // page must never leave focus on body while it waits for them.
+    if (/\/api\/sync\/(?:status|backup-report|remote-status)$/.test(url)) { await delay(700); await page.send('Fetch.continueRequest', { requestId: p.requestId }).catch(() => {}); return; }
     forced.push(url);
     const body = /\/api\/sync\/token$/.test(url)
       ? { success: true, configured: true }
       : { error: 'GitHub refused the token. The token for this repository was rejected. Paste a new one with Contents: Read and write; your backup history stays as it is.', detail: 'remote: Invalid username or token.', code: 'sync-token-rejected' };
     await fulfil(p, /\/api\/sync\/token$/.test(url) ? 200 : 500, body);
   };
-  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/sync', requestStage: 'Request' }, { urlPattern: '*/api/sync/token', requestStage: 'Request' }] });
+  await page.send('Fetch.enable', { patterns: [{ urlPattern: '*/api/sync/sync', requestStage: 'Request' }, { urlPattern: '*/api/sync/token', requestStage: 'Request' }, { urlPattern: '*/api/sync/status', requestStage: 'Request' }, { urlPattern: '*/api/sync/backup-report', requestStage: 'Request' }] });
   await press('#synt-tab-now');
   await press('#btn-sync-now');
   await until('the token error', () => !!document.getElementById('sync-token-input'), null, 30000);

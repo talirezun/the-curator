@@ -164,7 +164,7 @@ section('§5 Connect: picker, preview, checklist, poll');
 {
   const p = M.harnessPick(HARN, null);
   ok(p.found.map((h) => h.id).join() === 'codex,claude-desktop,cursor', 'found on this computer, running first', p.found.map((h) => h.id).join());
-  ok(p.found.map((h) => h.word).join() === 'running now,installed,installed', 'found says running / installed, never "connected"', p.found.map((h) => h.word).join());
+  ok(p.found.map((h) => h.word).join() === 'running now,installed,installed', 'found says running / installed (and "connected" only for a live connection, below)', p.found.map((h) => h.word).join());
   ok(p.chosen === 'codex' && p.found[0].word === 'running now', 'the running one is picked by default');
   ok(p.others.some((h) => h.id === 'custom') && p.others.some((h) => h.id === 'gemini-cli'), 'Others… holds the rest, "More" and your own');
   ok(M.connectFault({}) && M.connectFault({ harness: 'codex' }) && M.connectFault({ harness: 'codex', role: 'build' }) && !M.connectFault({ harness: 'codex', role: 'knowledge' }),
@@ -537,7 +537,21 @@ section('§18 UX1-5 the harness list covers every harness found here, and "Other
   ok(p.found.find((h) => h.id === 'claude-code').word === 'used here lately', '…said as "used here lately"');
   ok(Object.values(M.FOUND_WORDS).every((w) => !/connect/i.test(w)), 'no found word says "connected"');
   const html = panelHtml(OV, { open: 'connect', connect: { step: 1, harnesses: list, harness: 'codex' } });
-  ok(/>On this computer</.test(html) && html.includes(M.FOUND_NOTE), 'the head says "On this computer" and that found is not connected');
+  ok(/>On this computer</.test(html) && html.includes(M.FOUND_NOTE), 'the head says "On this computer" and that a found-only harness is not connected');
+  // A harness Home lists as in use now / open now IS connected: it is said so, and the note
+  // never describes it (it is shown only while a not-connected row is in the list).
+  const live = HARN.map((h) => (h.id === 'codex' ? { ...h, live: 'inUseNow' } : h.id === 'cursor' ? { ...h, live: 'openNow' } : h));
+  const pl = M.harnessPick(live, null);
+  ok(pl.found.find((h) => h.id === 'codex').word === 'connected · in use now', '§18 an in-use harness reads "connected · in use now"');
+  ok(pl.found.find((h) => h.id === 'cursor').word === 'connected · open now', '§18 an open harness reads "connected · open now"');
+  ok(pl.found.every((h) => !/running now/.test(h.word) || !h.connected), '§18 a connected row never says "running now"');
+  ok(pl.found.find((h) => h.id === 'claude-desktop').word === 'installed', '§18 the rest keep "installed"');
+  ok(pl.found.slice(0, 2).every((h) => h.connected) && pl.found[0].id === 'codex', '§18 connected rows come first, in use before open');
+  ok(pl.note === true && panelHtml(OV, { open: 'connect', connect: { step: 1, harnesses: live, harness: 'codex' } }).includes(M.FOUND_NOTE), '§18 the note shows while a not-connected row is listed');
+  const allLive = HARN.map((h) => ({ ...h, detected: 'running', live: 'inUseNow' }));
+  const pa = M.harnessPick(allLive, null);
+  ok(pa.note === false && !panelHtml(OV, { open: 'connect', connect: { step: 1, harnesses: allLive, harness: 'codex' } }).includes(M.FOUND_NOTE), '§18 when every found row is connected there is no "not connected" note');
+  ok(!/not connected/i.test(Object.values(M.LIVE_WORDS).join(' ')) && /not connected/.test(M.FOUND_NOTE) && /Setup connects it next/.test(M.FOUND_NOTE), '§18 the note speaks of the not-connected rows only');
   const more = (/<button[^>]*id="su-h-others"[^]*?<\/button>/.exec(html) || [''])[0];
   ok(/<b>Other agent harnesses<\/b>/.test(more) && /<svg[^]*<svg/.test(more), '"Other agent harnesses" with a chevron, as a press', noSvg(more));
   ok(!/Others…/.test(html), 'never the bare "Others…"');

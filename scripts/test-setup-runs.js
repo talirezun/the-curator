@@ -310,6 +310,9 @@ section('§6 every refusal code has words in both layouts');
   ok(`anti-vacuity: at least 40 codes found (${codes.size})`, codes.size >= 40);
   const missing = [...codes].filter((c) => !REASONS[c]);
   eq('no code without words', missing, []);
+  // The reverse: a word nothing can produce is dead weight (every verified vendor command takes its environment).
+  const sources = [...rd(dir).filter((x) => x.endsWith('.js')).map((f) => readFileSync(path.join(dir, f), 'utf8')), readFileSync(path.join(HERE, '..', 'src', 'routes', 'setup-connect.js'), 'utf8')];
+  ok('the retired cli_env_unsupported has no words and no code that names it', !REASONS.cli_env_unsupported && !sources.some((t) => t.includes('cli_env_unsupported')));
   const w = reasonWords('location_unverified', { harness: 'Codex', file: '%USERPROFILE%\\.codex\\config.toml', os: 'Windows' });
   ok('placeholders filled', !/[‹›]/.test(w.simple + w.pro) && w.simple.includes('Codex') && w.pro.includes('config.toml'));
 }

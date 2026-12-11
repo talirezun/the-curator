@@ -71,6 +71,8 @@ import {
   BACKUP_WORDS, REPO_WORDS,
 } from '../brain/setup-install/index.js';
 import { vendorFor } from '../brain/setup-install/vendor-cli.js';
+import { findBundledCli } from '../brain/harness-bin-discovery.js';
+import { defaultIO } from '../brain/setup-install/common.js';
 import { labelOf } from '../brain/setup-install/plan.js';
 import { readRuns } from '../brain/setup-install/runs.js';
 import { launchNow, detectDeps, sessionStampsById } from './mcp-install.js';
@@ -224,7 +226,7 @@ export function testBinDir() {
   return typeof d === 'string' && path.isAbsolute(d) ? d : null;
 }
 
-async function findClis(bins, deps) {
+export async function findClis(bins, deps, ctx = null) {
   const dir = testBinDir();
   if (dir) {
     const byBin = {};
@@ -234,7 +236,29 @@ async function findClis(bins, deps) {
     }
     return { checked: true, byBin };
   }
-  return detectClis(bins, deps).catch(() => ({ checked: false, byBin: {} }));
+  const r = await detectClis(bins, deps).catch(() => ({ checked: false, byBin: {} }));
+  // A harness whose desktop app BUNDLES its command (Claude Code, OpenCode) has
+  // it off the login-shell PATH: fill what PATH did not find from the bundle
+  // folder, the same lookup the planner makes (`resolveVendorBin`), so the
+  // detection display and the plan agree. Read-only, vetted at plan time.
+  const t = ctx || target();
+  const io = t.io || defaultIO();
+  const byBin = { ...(r && r.byBin ? r.byBin : {}) };
+  let filled = false;
+  for (const b of bins) {
+    if (byBin[b]) continue;
+    const id = harnessIdForBin(b);
+    let f = null;
+    try { f = id && t.home ? findBundledCli(id, { platform: t.platform, home: t.home, env: t.env, fs: io }) : null; } catch { f = null; }
+    if (f) { byBin[b] = f; filled = true; } else if (!(b in byBin)) byBin[b] = null;
+  }
+  return { checked: !!(r && r.checked) || filled, byBin };
+}
+
+/** The harness whose vendor command starts with `bin`, or null. */
+export function harnessIdForBin(bin) {
+  for (const id of listHarnesses()) { if (cliBinFor(id) === bin) return id; }
+  return null;
 }
 
 export function target() {
@@ -312,7 +336,7 @@ export function fingerprintPlan(plan) {
 
 // Parts the agent prompt does for a refused item (never an upload; never a missing project).
 const PROMPT_REASONS = new Set(['location_unverified', 'no_writer', 'location_not_writable', 'toml_has_entry', 'toml_unreadable', 'toml_shape_conflict',
-  'config_unverified', 'config_relocated', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_env_unsupported', 'cli_failed',
+  'config_unverified', 'config_relocated', 'config_unconfirmed', 'config_ambiguous', 'config_not_found', 'cli_not_found', 'cli_script_shim', 'cli_failed',
   'cli_timeout', 'cli_unverified_result', 'jsonc', 'no_instruction_file', 'not_detected', 'entry_has_own_keys']);
 
 export function unverifiedPartsOf(plan) {
@@ -583,11 +607,14 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
     const presP = dep('presence') !== undefined ? Promise.resolve(dep('presence')) : presencePayload(nowMs).catch(() => null);
     const [running, tools, stampsH, presence] = await Promise.all([
       dep('running') ? Promise.resolve({ checked: true, byId: Object.fromEntries(Object.entries(dep('running')).map(([k, v]) => [k, !!(v && v.running)])) }) : detectRunning(deps),
-      dep('detected') ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }]))) : (testBinDir() ? findClis(HARNESS_IDS.map(cliBinFor).filter(Boolean), deps).then((clis) => detectTools({ home, deps, clis })) : detectTools({ home, deps })).catch(() => ({})),
+      dep('detected') ? Promise.resolve(Object.fromEntries(Object.keys(dep('detected')).map((k) => [k, { detected: { by: 'seam' } }]))) : findClis(HARNESS_IDS.map(cliBinFor).filter(Boolean), deps).then((clis) => detectTools({ home, deps, clis })).catch(() => ({})),
       stampsP,
       presP,
     ]);
     const hereRows = presence && Array.isArray(presence.here) ? presence.here : [];
+    // Home's own words for a harness that has a connection to The Curator right
+    // now: a harness in use or open IS connected (the Setup picker says so).
+    const liveBy = new Map(hereRows.filter((r) => r && typeof r.id === 'string' && (r.inUseNow === true || r.openNow === true)).map((r) => [r.id, r.inUseNow === true ? 'inUseNow' : 'openNow']));
     const liveHere = new Set(hereRows.filter((r) => r && (r.inUseNow === true || r.openNow === true)).map((r) => r.id));
     const inUseHere = new Set(hereRows.filter((r) => r && typeof r.id === 'string').map((r) => r.id));
     const nowH = dep('now') ? dep('now') : nowMs;
@@ -621,6 +648,7 @@ router.get('/harnesses', sameSiteOnly, async (_req, res) => {
         label: id === 'custom' ? 'Another agent harness' : (a ? a.label : id),
         detected: isRunning ? 'running' : found ? 'installed' : id !== 'custom' && (usedHere(id) || inUseHere.has(id)) ? 'used' : null,
         canConnect,
+        ...(liveBy.has(id) ? { live: liveBy.get(id) } : {}),
         ...(id === 'custom' ? { custom: true } : {}),
         ...(PICK_FIRST.includes(id) || id === 'custom' ? {} : { more: true }),
       });

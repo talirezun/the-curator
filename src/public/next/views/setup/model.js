@@ -230,27 +230,34 @@ export const ROLES = Object.freeze([
 ]);
 
 /** What "found" says about a harness, one meaning each (UX1 item 5): the
- *  app is RUNNING now, is INSTALLED, or has USED The Curator here lately.
- *  Never "connected": finding it is not a connection. */
+ *  app is RUNNING now, is INSTALLED, or has USED The Curator here lately —
+ *  none of those is a connection. A harness Home lists as "in use now" or
+ *  "open now" HAS a connection to The Curator, so it is said as connected. */
 export const FOUND_WORDS = Object.freeze({ running: 'running now', installed: 'installed', used: 'used here lately' });
+export const LIVE_WORDS = Object.freeze({ inUseNow: 'connected · in use now', openNow: 'connected · open now' });
 export const FOUND_HEAD = 'On this computer';
-export const FOUND_NOTE = 'Installed, running or used here. Found is not connected: Setup connects it next.';
+export const FOUND_NOTE = 'A harness that says only installed, running or used here is not connected yet: Setup connects it next.';
 export const OTHERS_LABEL = 'Other agent harnesses';
 const FOUND_RANK = Object.freeze({ running: 0, installed: 1, used: 2 });
+const liveOf = (h) => (h && Object.prototype.hasOwnProperty.call(LIVE_WORDS, h.live) ? h.live : null);
+const foundRank = (h) => (liveOf(h) === 'inUseNow' ? -2 : liveOf(h) === 'openNow' ? -1 : FOUND_RANK[h.detected]);
 
-/** The harness picker: every harness found on this computer first (running,
- *  installed, or used here — what Home lists), the rest under "Other agent harnesses". */
+/** The harness picker: every harness found on this computer first (connected
+ *  and in use or open, running, installed, or used here — what Home lists), the
+ *  rest under "Other agent harnesses". `note` is true only when a found row is
+ *  not connected (the note describes those rows alone). */
 export function harnessPick(list, chosen) {
   const rows = (Array.isArray(list) ? list : []).filter((h) => h && typeof h.id === 'string');
-  const found = rows.filter((h) => Object.prototype.hasOwnProperty.call(FOUND_RANK, h.detected))
-    .sort((a, b) => FOUND_RANK[a.detected] - FOUND_RANK[b.detected]);
-  const main = rows.filter((h) => !h.detected && !h.more && !h.custom);
-  const more = rows.filter((h) => !h.detected && h.more);
+  const found = rows.filter((h) => liveOf(h) || Object.prototype.hasOwnProperty.call(FOUND_RANK, h.detected))
+    .sort((a, b) => foundRank(a) - foundRank(b));
+  const main = rows.filter((h) => !h.detected && !liveOf(h) && !h.more && !h.custom);
+  const more = rows.filter((h) => !h.detected && !liveOf(h) && h.more);
   const custom = rows.filter((h) => h.custom);
   const pick = typeof chosen === 'string' && rows.some((h) => h.id === chosen) ? chosen : (found[0] ? found[0].id : null);
-  const word = (h) => FOUND_WORDS[h.detected] || '';
+  const word = (h) => (liveOf(h) ? LIVE_WORDS[liveOf(h)] : FOUND_WORDS[h.detected] || '');
   return {
-    found: found.map((h) => ({ id: h.id, label: h.label, word: word(h) })),
+    found: found.map((h) => ({ id: h.id, label: h.label, word: word(h), connected: !!liveOf(h) })),
+    note: found.some((h) => !liveOf(h)),
     others: main.concat(more).concat(custom).map((h) => ({ id: h.id, label: h.label, word: '' })),
     othersLine: main.map((h) => h.label).concat(custom.length ? ['your own'] : []).join(', '),
     chosen: pick,

@@ -181,7 +181,7 @@ function step1Html(c, ctx) {
   const pick = harnessPick(c.harnesses, c.harness);
   const others = c.showOthers || !pick.found.length;
   const list = '<div class="su-pick" role="radiogroup" aria-label="Which agent harness?">' +
-    (pick.found.length ? '<p class="su-ph">' + esc(FOUND_HEAD) + '</p><p class="su-ph-note">' + esc(FOUND_NOTE) + '</p>' + pick.found.map((h) => pickRow(h, pick.chosen)).join('') : '') +
+    (pick.found.length ? '<p class="su-ph">' + esc(FOUND_HEAD) + '</p>' + (pick.note ? '<p class="su-ph-note">' + esc(FOUND_NOTE) + '</p>' : '') + pick.found.map((h) => pickRow(h, pick.chosen)).join('') : '') +
     (others ? (pick.found.length ? '<p class="su-ph">' + esc(OTHERS_LABEL) + '</p>' : '') + pick.others.map((h) => pickRow(h, pick.chosen)).join('')
       // A row that LOOKS pressable (UX1 item 5): the words of a press and a chevron.
       : '<button type="button" class="su-opt su-opt-more" id="su-h-others" data-su-act="others" aria-expanded="false">' + icon('more', { size: 16 }) +

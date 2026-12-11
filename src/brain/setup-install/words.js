@@ -56,7 +56,6 @@ export const REASONS = Object.freeze({
   // vendor command
   cli_not_found: ['‹h›\'s own command was not found on this computer.', 'The ‹h› command was not found on PATH (cli_not_found).'],
   cli_script_shim: ['‹h›\'s command on this computer is a script The Curator will not run.', 'The ‹h› command is a script shim, not an executable (cli_script_shim).'],
-  cli_env_unsupported: ['‹h›\'s command cannot set the setting this computer needs, so The Curator does not use it.', 'The ‹h› command has no env flag for this launch line (cli_env_unsupported).'],
   cli_failed: ['‹h›\'s own command did not finish. Its settings are as they were.', '‹h› command exited with an error; ‹f› reads as before (cli_failed).'],
   cli_timeout: ['‹h›\'s own command took too long and was stopped. Its settings are as they were.', '‹h› command timed out; ‹f› reads as before (cli_timeout).'],
   // Audit F2: what a failed vendor update LEFT, read back from the file.
