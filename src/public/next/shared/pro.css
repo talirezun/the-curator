@@ -63,16 +63,6 @@ html[data-pro="on"] [data-pro-switch][aria-checked="true"] {
 html[data-pro="on"] [data-pro-switch][aria-checked="true"]:focus-visible {
   box-shadow: var(--gloss-specular), var(--gloss-shade), var(--ring-focus), 0 0 12px var(--accent-glow);
 }
-/* …and the word "Pro" under it becomes gradient text. Only where the browser
-   can clip a background to text; elsewhere it keeps --accent-text (shell.css). */
-@supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  html[data-pro="on"] .rail-pro .rail-cap {
-    background: var(--pro-ink);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-  }
-}
 
 /* 2 · THE RAIL HAIRLINE — a 1px violet gradient along the rail's right edge,
    over its two-line material edge. A pseudo-element: nothing reflows. */

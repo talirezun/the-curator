@@ -574,7 +574,8 @@ section('§5 Pro comes alive — only while on, from tokens, readable, once, nev
   const notVars = rules.filter((r) => !/^:root$|^\[data-theme="light"\]$/.test(r.sel));
   const unscoped = notVars.flatMap((r) => r.sel.split(/,(?![^(]*\))/).map((s) => s.trim()))
     .filter((s) => !s.startsWith('html[data-pro="on"]'));
-  ok(notVars.length >= 10 && !unscoped.length, `every one of ${notVars.length} refinement rules is scoped to html[data-pro="on"] — they exist only while Pro is on`, unscoped.join(' | '));
+  // Floor 9 (was 10): the dead `.rail-pro .rail-cap` gradient rule was removed in v4.15.0 (no element carries .rail-pro).
+  ok(notVars.length >= 9 && !unscoped.length, `every one of ${notVars.length} refinement rules is scoped to html[data-pro="on"] — they exist only while Pro is on`, unscoped.join(' | '));
   const literals = rules.map((r) => r.decl).join('\n').match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|oklch\(/g) || [];
   ok(!literals.length, 'no colour literal: every hue is a brand-ramp or accent token (colour stays domain identity)', literals.join(' '));
   const hueVars = [...rules.map((r) => r.decl).join('\n').matchAll(/var\(--([a-z0-9-]+)\)/g)].map((x) => x[1])
