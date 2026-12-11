@@ -48,11 +48,29 @@ export const BRAIN_IDS = Object.freeze(Object.keys(BRAINS));
 /** The rail's first place and its footer — not brains, so no accent. */
 export const RAIL_HOME = Object.freeze({ id: 'home', rail: 'Home', glyph: 'home' });
 export const RAIL_FOOTER = Object.freeze([
+  // The Setup release (owner §C/§D, 2026-12-11): Setup is one press away on
+  // every page — the first item of the footer, drawn by app.js as the panel's
+  // ring (it is a toggle, not a place: the id is not a view).
+  Object.freeze({ id: 'setup', rail: 'Setup', glyph: 'spark' }),
   // B-25 (owner, 2026-12-02): the rail's Sync reads "Backup" — your own copy
   // on GitHub and your other computers. The view id, routes and API stay sync.
   Object.freeze({ id: 'sync', rail: 'Backup', glyph: 'sync' }),
   Object.freeze({ id: 'settings', rail: 'Settings', glyph: 'gear' }),
 ]);
+
+/** The footer's two controls (owner §D, C2-final): their words, one source.
+ *  Pro: a switch whose markup says "Pro" (CSS upper-cases it). Theme: a
+ *  sun | moon pair, one press each. */
+export const RAIL_CONTROLS = Object.freeze({
+  pro: Object.freeze({ word: 'Pro', tip: 'Pro — full tables and every detail' }),
+  theme: Object.freeze({ group: 'Theme', light: 'Light', dark: 'Dark', lightTip: 'Light theme', darkTip: 'Dark theme' }),
+});
+/** One footer record by id (THROWS on an unknown id: the list is closed). */
+export function railFooter(id) {
+  const it = RAIL_FOOTER.find((x) => x.id === id);
+  if (!it) throw new Error('brains: unknown rail footer item "' + id + '"');
+  return it;
+}
 
 function escapeHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (

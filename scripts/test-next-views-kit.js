@@ -184,10 +184,11 @@ const NONTEXT_FLOOR = 3;
 
 const OWNED = ['views/chat.css', 'views/chat-list.css', 'views/domains.css', 'views/ingest.css',
   'views/memory.css', 'views/sync.css', 'views/shared.css',
-  'views/onboarding.css'];
+  // The Setup release: the Setup panel replaced views/onboarding.{js,css}.
+  'views/setup/setup.css'];
 const OWNED_JS = ['views/chat.js', 'views/chat-list.js', 'views/domains.js', 'views/ingest.js',
   'views/memory.js', 'views/sync.js', 'views/shared.js',
-  'views/onboarding.js'];
+  'views/setup/page.js', 'views/setup/wire.js'];
 
 /** The last declaration of `prop` in the last top-level rule whose selector
  *  list matches `selector` exactly. Comments are stripped first. */
@@ -819,12 +820,12 @@ section('9. The Shared Brain wizard is a SHEET (the MCP wizard was retired in v3
       .test(stripComments(css)),
       '…and carries its own `animation: none` escape under prefers-reduced-motion');
   }
-  // THE REFUSAL, asserted so it cannot be quietly reversed: the guidance panel
-  // is NOT a sheet, and its own file says why.
-  const ob = stripComments(read('views/onboarding.css'));
+  // THE REFUSAL, asserted so it cannot be quietly reversed: the Setup panel
+  // (it replaced the first-run guidance panel) is NOT a sheet.
+  const ob = stripComments(read('views/setup/setup.css'));
   ok(!/--mat-sheet|--mat-menu|backdrop-filter/.test(ob),
-    '.obp-panel takes no material and no blur — it is a docked panel that floats over nothing, and R7 forbids a modal here');
-  ok(/box-shadow:\s*var\(--elev-3\)/.test(declForBody(read('views/onboarding.css'), '.obp-panel')),
+    '.su-dock takes no material and no blur — it is a docked panel that floats over nothing, and R7 forbids a modal here');
+  ok(/box-shadow:\s*var\(--elev-3\)/.test(declForBody(read('views/setup/setup.css'), '.su-dock')),
     '…but it does take --elev-3, so it lifts on the same scale as everything else this pass touched');
 }
 
@@ -969,8 +970,10 @@ section('11. What §10 CANNOT see, pinned by name because a browser found it');
      know that this list came from rendering the app, and that the scan above
      is a floor rather than a proof. */
   const PINNED = [
-    ['views/onboarding.css', '.obp-panel .obp-go', /height:\s*var\(--control-sm\)/],
-    ['views/onboarding.css', '.obp-dismiss', /position:\s*relative/],
+    // The Setup release: the two onboarding.css pins left with that file; the
+    // Setup panel's own small control is Home's chip (the × is the kit's
+    // iconButton, sized by .btn).
+    ['views/setup/setup.css', '.su-home-chip', /height:\s*var\(--control-md\)/],
     ['views/domains.css', '.dm-dismiss-btn', /height:\s*var\(--control-sm\)/],
     ['views/domains.css', '.dm-group-fixall-btn', /height:\s*var\(--control-sm\)/],
     // `.mem-refresh` WAS HERE, at its browser-found 51x16. v3.65.0's Context
@@ -987,9 +990,8 @@ section('11. What §10 CANNOT see, pinned by name because a browser found it');
   ok(unpinned.length === 0, unpinned.length === 0
     ? `all ${PINNED.length} browser-found targets still reach --hit-min or --control-sm`
     : 'browser-found targets that regressed: ' + unpinned.join(', '));
-  ok(/\.obp-dismiss::before\s*\{[^}]*inset:\s*calc\(\(var\(--hit-min\) - 24px\) \/ -2\)/
-    .test(stripComments(read('views/onboarding.css'))),
-    '.obp-dismiss keeps its 24px glyph and grows its TARGET with a derived ::before');
+  // RETIRED BY NAME (the Setup release): '.obp-dismiss keeps its 24px glyph
+  // and grows its TARGET with a derived ::before' — the file was deleted.
   // Control: the pin can fail. A selector that does not exist must not read
   // as a pass, which is what a bare `.test('')` would do for a truthy regex.
   ok(declForBody(read('views/memory.css'), '.zz-not-a-real-selector') === '',

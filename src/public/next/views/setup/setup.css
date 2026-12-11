@@ -1,0 +1,177 @@
+/* views/setup/setup.css — THE SETUP PANEL (package S4; pictures s1–s6).
+   Owns the `su-` prefix, used nowhere else. The panel is a docked, NON-modal
+   region (no scrim, no focus trap): shell.css reserves its width beside #main
+   while `body.setup-docked` is set (--setup-dock-w, declared there, beside
+   the padding that consumes it). Below 900 px it overlays the right edge,
+   still without a scrim. Modal drawers (the reader, z 40) stay above it. */
+
+.su-dock {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--setup-dock-w);
+  max-width: 100vw;
+  z-index: 30;
+  background: var(--surface-overlay);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--elev-3);
+  display: flex;
+  flex-direction: column;
+}
+.su-dock[hidden] { display: none; }
+.su-dock.is-pro { width: var(--setup-dock-w-pro); }
+
+.su-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.su-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: var(--space-8) var(--space-8) var(--space-6); }
+.su-foot {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: var(--space-5) var(--space-8);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* The head: the ring, the title, the next step; the × at the top right. */
+.su-head { display: flex; align-items: center; gap: var(--space-6); margin: 0 0 var(--space-4); position: relative; padding-right: var(--space-12); }
+.su-head-text { min-width: 0; }
+.su-title { margin: 0; font: var(--type-h3); font-weight: var(--weight-semibold); color: var(--text); }
+.su-title:focus { outline: none; }
+.su-title:focus-visible { box-shadow: var(--ring-focus); border-radius: var(--radius-sm); }
+.su-next { margin: var(--space-1) 0 0; color: var(--text-2); font: var(--type-body-sm); }
+.su-head > [data-su-close] { position: absolute; top: calc(-1 * var(--space-3)); right: calc(-1 * var(--space-3)); }
+.su-ring-empty { display: inline-block; width: 52px; height: 52px; border-radius: var(--radius-full); border: 4px solid var(--border); flex: none; }
+.su-dots { display: flex; gap: var(--space-3); margin: 0 0 var(--space-7); }
+
+/* The ready line: "✓ 2 ready · Get started · Your brain" — a press opens them. */
+.su-done {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%;
+  margin: 0 0 var(--space-5); padding: var(--space-3) var(--space-5);
+  border: 1px solid var(--border); border-radius: var(--radius-lg);
+  background: transparent; color: var(--text-2); font: var(--type-body-sm); text-align: left; cursor: pointer;
+}
+.su-done b { color: var(--text); font-weight: var(--weight-semibold); white-space: nowrap; }
+.su-done span { flex: 1; min-width: 0; }
+.su-done svg { color: var(--st-done); flex: none; }
+.su-done:hover { background: var(--mat-row-hover); }
+.su-done:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+
+/* A section card. Its head is ONE button (aria-expanded) — exactly one open. */
+.su-sec {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin: 0 0 var(--space-5);
+  background: transparent;
+}
+.su-sec.is-open { background: var(--mat-row-hover); }
+.su-sec.is-quiet { margin-bottom: var(--space-3); }
+.su-sec-hh { margin: 0; font: inherit; }
+.su-sec-h {
+  display: flex; align-items: center; gap: var(--space-4); width: 100%;
+  padding: var(--space-4) var(--space-5);
+  background: transparent; border: 0; border-radius: var(--radius-lg);
+  color: var(--text); font: var(--type-body); text-align: left; cursor: pointer;
+}
+.su-sec.is-quiet .su-sec-h { padding: var(--space-3) var(--space-5); }
+.su-sec-h:hover { background: var(--mat-row-hover); }
+.su-sec-h:active { background: var(--mat-row-active); }
+.su-sec-h:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.su-t { flex: 1; min-width: 0; font-weight: var(--weight-semibold); }
+.su-optional { font-weight: var(--weight-regular); color: var(--text-2); }
+.su-n { width: 22px; text-align: center; color: var(--text-3); font: var(--type-body-sm); font-variant-numeric: tabular-nums; flex: none; }
+.su-sec-b { padding: 0 var(--space-5) var(--space-5) calc(var(--space-5) + 22px + var(--space-4)); }
+.su-sec-b[hidden] { display: none; }
+.su-sec-b > section[aria-label] { margin-top: var(--space-5); }
+.su-lead { margin: 0 0 var(--space-3); color: var(--text-2); font: var(--type-body-sm); }
+.su-now { margin: var(--space-4) 0 0; color: var(--text); font: var(--type-body-sm); }
+.su-line { margin: var(--space-3) 0 0; color: var(--text-2); font: var(--type-body-sm); }
+.su-refusal { margin: var(--space-3) 0 0; color: var(--status-attn); font: var(--type-body-sm); }
+.su-plan-line { margin: var(--space-5) 0 var(--space-3); color: var(--text); font: var(--type-body); }
+.su-outcome { display: flex; align-items: flex-start; gap: var(--space-3); margin: var(--space-5) 0 var(--space-3); color: var(--text); font: var(--type-body-sm); }
+.su-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-5) 0 0; }
+.su-acts-main { margin-top: var(--space-6); }
+.su-agents-only { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-4) 0 0; color: var(--text-2); font: var(--type-body-sm); }
+.su-quiet { justify-content: flex-start; }
+.su-rail { margin: var(--space-4) 0 var(--space-2); }
+
+/* Choice cards (What for?, Messaging): one radio-like press each. */
+.su-cards { display: grid; grid-template-columns: 1fr; gap: var(--space-3); margin: var(--space-3) 0; }
+.su-card {
+  display: flex; gap: var(--space-4); align-items: flex-start; width: 100%;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+  background: transparent; color: var(--text); font: var(--type-body-sm); text-align: left; cursor: pointer;
+  transition: background var(--t-state), transform var(--t-press);
+}
+.su-card:hover { background: var(--mat-row-hover); }
+.su-card:active { transform: scale(var(--press-scale)); }
+@media (prefers-reduced-motion: reduce) {
+  .su-card:active { transform: none; }
+}
+.su-card:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.su-card.is-on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.su-card-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.su-card b { color: var(--text); font-weight: var(--weight-semibold); }
+.su-card-text > span { color: var(--text-2); }
+.su-radio { width: 14px; height: 14px; border-radius: var(--radius-full); border: 1.5px solid var(--text-2); margin-top: 2px; flex: none; box-sizing: border-box; }
+.su-card.is-on .su-radio { border: 4px solid var(--accent); }
+
+/* The harness picker. */
+.su-pick { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; margin: var(--space-3) 0; }
+.su-ph { margin: 0; padding: var(--space-3) var(--space-5); font: var(--type-eyebrow); letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-3); }
+.su-opt {
+  display: flex; align-items: center; gap: var(--space-4); width: 100%;
+  padding: var(--space-3) var(--space-5);
+  border: 0; border-top: 1px solid var(--border-subtle);
+  background: transparent; color: var(--text); font: var(--type-body-sm); text-align: left; cursor: pointer;
+}
+.su-opt:hover { background: var(--mat-row-hover); }
+.su-opt:active { background: var(--mat-row-active); }
+.su-opt:focus-visible { outline: none; box-shadow: inset var(--ring-focus); }
+.su-opt.is-on { background: var(--accent-tint); }
+.su-opt b { flex: 1; min-width: 0; font-weight: var(--weight-medium); }
+.su-opt span { color: var(--text-2); font: var(--type-body-sm); }
+.su-opt-more span { flex: 2; }
+
+/* Build a project: the project and its folder. */
+.su-build { display: grid; gap: var(--space-3); margin: var(--space-1) 0 var(--space-3); padding: 0 var(--space-5) var(--space-3); }
+.su-field { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.su-field-k { width: 64px; color: var(--text-2); font: var(--type-body-sm); flex: none; }
+.su-invite { flex: 1; min-width: 160px; }
+.su-chip {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  border: 1px solid var(--border); border-radius: var(--radius-full);
+  padding: var(--space-1) var(--space-4) var(--space-1) var(--space-3);
+  color: var(--text); font: var(--type-body-sm);
+}
+.su-chip-off { color: var(--text-2); }
+
+/* Try it, the copied text, the folds. */
+.su-try { display: flex; gap: var(--space-4); align-items: center; margin: var(--space-5) 0 0; padding: var(--space-4) var(--space-5); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.su-try p { margin: 0; flex: 1; color: var(--text); font: var(--type-body-sm); }
+.su-try svg { color: var(--text-2); flex: none; }
+.su-pro-detail { margin: var(--space-1) 0 0; color: var(--text-3); font: var(--type-body-sm); }
+.su-pad { padding: var(--space-3) var(--space-5); margin: 0; }
+.su-pre {
+  font: var(--type-mono); white-space: pre-wrap; word-break: break-word; overflow: auto; max-height: 18em;
+  background: var(--surface-sunken); border: 1px solid var(--border); border-radius: var(--radius-md);
+  padding: var(--space-4); margin: var(--space-3) 0; color: var(--text);
+}
+.su-fold { margin-top: var(--space-5); }
+.su-undo { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border-subtle); }
+
+/* Home's chip: "Setup · 2 of 4 ready" (a press opens the panel). */
+.su-home-chip {
+  position: relative;
+  display: inline-flex; align-items: center; gap: var(--space-3);
+  height: var(--control-md);
+  padding: 0 var(--space-5) 0 var(--space-3);
+  border: 1px solid var(--border); border-radius: var(--radius-full);
+  background: transparent; color: var(--text); font: var(--type-body-sm); cursor: pointer;
+}
+.su-home-chip:hover { background: var(--mat-row-hover); }
+.su-home-chip:focus-visible { outline: none; box-shadow: var(--ring-focus); }
+.mini-ring .mini-ring-seg { stroke: color-mix(in srgb, var(--text-3) 40%, transparent); }
+.mini-ring .mini-ring-seg.is-done { stroke: var(--st-done); }
+.su-title-row { display: flex; align-items: center; gap: var(--space-2); }
+.su-chip-need { width: 7px; height: 7px; background: var(--st-need); transform: rotate(45deg); border-radius: 1px; flex: none; }

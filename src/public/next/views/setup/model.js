@@ -1,0 +1,407 @@
+// views/setup/model.js — THE SETUP PANEL's model (the Setup release, package
+// S4; contract §1–§2, pictures s1–s6).
+//
+// PURE and DOM-free: every decision the panel, the rail's Setup entry and
+// Home's chip make is a function of the server's answers here, so
+// scripts/test-setup-panel-model.js drives it in plain Node.
+//
+// ONE COUNT (the v4.14.2 lesson, contract §1.3): "N of M" is the server's
+// `GET /api/setup/connect/overview` → {counted, ready}. The panel head, the
+// rail's ring and Home's chip read the SAME two fields through `setupFigure`;
+// nothing here counts sections on its own.
+//
+// Words are the glossary's (docs/glossary.md "Agents' brain, MCP and Setup").
+
+export const SETUP_WORDS = Object.freeze({
+  title: 'Setup',
+  dismiss: 'Dismiss Setup',
+  show: 'Show Setup',
+  more: 'More, when you need it',
+  optional: 'optional',
+  note: 'Setup never blocks the app. Close it any time; Setup on the left brings it back.',
+  agentsOnly: 'Only using agents? You don’t need an API key.',
+  agentsOnlyOn: 'Agents only: no API key needed.',
+  agentsOnlyPress: 'I only use agents',
+  agentsOnlyUndo: 'I want to add sources too',
+  nothingNeeds: 'Everything here is ready',
+  unread: 'Setup could not be read just now.',
+  checkAgain: 'Check again',
+  notNow: 'Not now · back in 3 days',
+});
+
+/** Contract §1.2: the seven sections, in this order. */
+export const SECTION_ORDER = Object.freeze(['get-started', 'your-brain', 'connect', 'team', 'agents-brain', 'messaging', 'orchestrate']);
+/** Sections that are optional (said "· optional"); Orchestrate is never counted (M14). */
+export const OPTIONAL_SECTIONS = Object.freeze(['team', 'messaging', 'orchestrate']);
+/** The brain tile a section wears (chrome only); the rest show their number. */
+export const SECTION_BRAIN = Object.freeze({ 'your-brain': 'you', connect: 'agents', team: 'team', 'agents-brain': 'agents' });
+
+/** What a section is for, said while it is not ready (one line, Simple and Pro). */
+export const SECTION_LEADS = Object.freeze({
+  'get-started': 'An API key lets The Curator read your sources and answer your questions.',
+  'your-brain': 'Add your first source, then Ask it and see the pages on the Map.',
+  connect: 'Claude Code, Codex, Cursor and other agent harnesses can use your brain.',
+  team: 'Join a Shared Brain with the invite you were sent, or start one for your team.',
+  'agents-brain': 'Keep a project’s brief, foundations and handoffs, so any agent harness can continue it.',
+  messaging: 'Your agents can message the agents of the people you work with.',
+  orchestrate: 'Orchestration is not built yet. When it ships, this is where you choose who plans and who builds.',
+});
+
+/** An item's press (the server's `act.kind`) → its button words. */
+export const ACT_WORDS = Object.freeze({
+  settings: 'Add an API key',
+  domains: 'Create a domain',
+  add: 'Add a source',
+  ask: 'Ask your brain',
+  team: 'Open Team’s brain',
+  folder: 'Set the folder…',
+  connect: 'Connect an agent harness',
+});
+
+const KINDS = Object.freeze(['ready', 'needs-you', 'working', 'off', 'unknown', 'error', 'waiting']);
+const kindOf = (s) => (KINDS.indexOf(s) === -1 ? 'unknown' : s);
+
+/** A section's marker: {kind, word} — the closed words of shared/status.js. */
+export function sectionMarker(sec) {
+  const id = sec && sec.id;
+  const st = kindOf(sec && sec.state);
+  if (st === 'ready') return { kind: 'ready', word: id === 'connect' ? 'Connected' : 'Done' };
+  if (st === 'needs-you') return { kind: 'needs-you', word: 'Needs you' };
+  if (st === 'waiting') return { kind: 'waiting', word: 'Waiting' };
+  if (st === 'working') return { kind: 'working', word: 'Checking…' };
+  if (st === 'error') return { kind: 'error', word: 'Failed' };
+  if (st === 'unknown') return { kind: 'unknown', word: 'Unknown' };
+  return { kind: 'off', word: id === 'orchestrate' ? 'Coming next' : 'Not yet' };
+}
+
+/** A checklist row's kind for drawerChecks/drawerGroup (no `waiting` there:
+ *  a waiting row is drawn `off`, its words say it — contract §1.2). */
+export function rowKind(state) {
+  const k = kindOf(state);
+  return k === 'waiting' ? 'off' : k;
+}
+
+/** The ONE figure: {ready, counted, need, known}. `need` = a counted, shown
+ *  section needs the person (the ◆ on the rail). Unknown overview → known false. */
+export function setupFigure(ov) {
+  if (!ov || ov.ok === false || !Number.isInteger(ov.counted) || !Number.isInteger(ov.ready)) {
+    return { known: false, ready: 0, counted: 0, need: false, done: false };
+  }
+  const secs = Array.isArray(ov.sections) ? ov.sections : [];
+  const need = secs.some((s) => s && s.shown && s.counted && s.state === 'needs-you');
+  return { known: true, ready: ov.ready, counted: ov.counted, need, done: ov.counted > 0 && ov.ready >= ov.counted };
+}
+
+/** "Setup · 2 of 4 ready" (the panel head and Home's chip — one sentence). */
+export function headTitle(fig) {
+  if (!fig || !fig.known) return SETUP_WORDS.title;
+  return SETUP_WORDS.title + ' · ' + fig.ready + ' of ' + fig.counted + ' ready';
+}
+
+/** The rail entry's accessible name and tooltip: the exact figure in words. */
+export function railName(fig, open) {
+  if (!fig || !fig.known) return SETUP_WORDS.title;
+  const base = 'Setup — ' + (fig.done ? 'all ' + fig.counted + ' ready' : fig.ready + ' of ' + fig.counted + ' ready');
+  return base + (fig.need ? ', something needs you' : '');
+}
+
+/** The rail's caption under the ring: "2/4" (empty when not known). */
+export function railCaption(fig) {
+  return fig && fig.known ? fig.ready + '/' + fig.counted : '';
+}
+
+/** Home's chip: shown until every counted section is ready (contract §1). */
+export function homeChip(ov) {
+  const f = setupFigure(ov);
+  if (!f.known || f.done) return null;
+  return { title: headTitle(f), ready: f.ready, counted: f.counted, need: f.need };
+}
+
+/** The rail's badge figure (Backup, Home): "99+" above 99 (REVIEW S5). */
+export function puckFigure(n) {
+  if (!Number.isInteger(n) || n <= 0) return '';
+  return n > 99 ? '99+' : String(n);
+}
+
+/** Sections by id, in contract order, with their marker and lead. */
+export function sectionsOf(ov) {
+  const by = {};
+  for (const s of (ov && Array.isArray(ov.sections) ? ov.sections : [])) if (s && typeof s.id === 'string') by[s.id] = s;
+  return SECTION_ORDER.filter((id) => by[id]).map((id, i) => {
+    const s = by[id];
+    // A section the server does not show (it does not apply yet) is listed
+    // under "More, when you need it" as "Not yet" — never ◆: a need is only
+    // what is counted and shown.
+    const st = s.shown !== true && kindOf(s.state) === 'needs-you' ? 'off' : kindOf(s.state);
+    return {
+      id, n: SECTION_ORDER.indexOf(id) + 1, title: s.title || id,
+      shown: s.shown === true, counted: s.counted === true, state: st,
+      marker: sectionMarker({ id, state: st }), optional: OPTIONAL_SECTIONS.indexOf(id) !== -1,
+      brain: SECTION_BRAIN[id] || null, lead: SECTION_LEADS[id] || '',
+      items: Array.isArray(s.items) ? s.items : [], nowYouCan: s.nowYouCan || null,
+      project: s.project || null,
+    };
+  });
+}
+
+/**
+ * The panel's shape: head, dots, the folded ready line, the sections by need,
+ * "More, when you need it", and which section is open.
+ *   st = { open: sectionId|null (the person's choice), showReady: bool }
+ */
+export function panelModel(ov, st) {
+  const s = st || {};
+  const fig = setupFigure(ov);
+  const all = sectionsOf(ov);
+  const shown = all.filter((x) => x.shown);
+  const ready = shown.filter((x) => x.state === 'ready');
+  const main = shown.filter((x) => x.state !== 'ready');
+  const more = all.filter((x) => !x.shown);
+  const counted = shown.filter((x) => x.counted);
+  const next = ov && typeof ov.next === 'string' ? all.find((x) => x.id === ov.next) : null;
+  // Exactly one open section: the person's, else the first not-ready counted one (contract §1.2).
+  let open = typeof s.open === 'string' && all.some((x) => x.id === s.open) ? s.open : null;
+  if (open === null && s.open !== false) open = next ? next.id : (main[0] ? main[0].id : null);
+  return {
+    known: fig.known, fig,
+    title: headTitle(fig),
+    next: !fig.known ? SETUP_WORDS.unread : next ? 'Next: ' + next.title : SETUP_WORDS.nothingNeeds,
+    // One dot per counted section, in order (identity-free: status shapes).
+    dots: counted.map((x) => (x.state === 'ready' ? 'ready' : x.state === 'needs-you' ? 'needs-you' : 'off')),
+    ready, readyLine: ready.length ? { count: ready.length, names: ready.map((x) => x.title) } : null,
+    showReady: s.showReady === true,
+    main, more, open,
+    agentsOnly: !!(ov && ov.agentsOnly === true),
+  };
+}
+
+// ── Connect your AI agent (contract §2) ──────────────────────────────────
+
+export const CONNECT_STEPS = Object.freeze(['Which and what for', 'What changes', 'Checking']);
+
+/** The steps rail spec (shared/viz.js stepsRail, kind 'wizard'). `step` 1–3. */
+export function connectRail(step) {
+  const n = Math.min(3, Math.max(1, Number(step) || 1));
+  return CONNECT_STEPS.map((label, i) => ({ label, state: i + 1 < n ? 'done' : i + 1 === n ? 'now' : 'todo' }));
+}
+
+export const ROLES = Object.freeze([
+  Object.freeze({ id: 'knowledge', title: 'Knowledge', line: 'Ask and build your brain from the agent harness.' }),
+  Object.freeze({ id: 'build', title: 'Build a project', line: 'Keep a project’s context and handoffs.' }),
+  Object.freeze({ id: 'team', title: 'Join a team', line: 'Paste the invite you were sent.' }),
+]);
+
+/** The harness picker: found on this computer first, the rest under "Others…". */
+export function harnessPick(list, chosen) {
+  const rows = (Array.isArray(list) ? list : []).filter((h) => h && typeof h.id === 'string');
+  const found = rows.filter((h) => h.detected === 'running' || h.detected === 'installed')
+    .sort((a, b) => (a.detected === b.detected ? 0 : a.detected === 'running' ? -1 : 1));
+  const main = rows.filter((h) => !h.detected && !h.more && !h.custom);
+  const more = rows.filter((h) => !h.detected && h.more);
+  const custom = rows.filter((h) => h.custom);
+  const pick = typeof chosen === 'string' && rows.some((h) => h.id === chosen) ? chosen : (found[0] ? found[0].id : null);
+  const word = (h) => (h.detected === 'running' ? 'running now' : h.detected === 'installed' ? 'installed' : '');
+  return {
+    found: found.map((h) => ({ id: h.id, label: h.label, word: word(h) })),
+    others: main.concat(more).concat(custom).map((h) => ({ id: h.id, label: h.label, word: '' })),
+    othersLine: main.map((h) => h.label).concat(custom.length ? ['your own'] : []).join(', '),
+    chosen: pick,
+    chosenLabel: pick ? (rows.find((h) => h.id === pick) || {}).label || pick : null,
+  };
+}
+
+/** What Continue needs before it can plan; null when it can. */
+export function connectFault(c) {
+  const s = c || {};
+  if (s.mode === 'update') return s.domain && s.project ? null : 'Choose the project first.';
+  if (!s.harness) return 'Choose an agent harness first.';
+  if (!s.role) return 'Choose what it is for first.';
+  if (s.role === 'build' && !(s.domain && s.project)) return 'Choose the project first.';
+  return null;
+}
+
+/** The plan request body (the route's allow-list: never a path). */
+export function planBody(c) {
+  // The one-press instructions update (§5.4): the project's harnesses, the
+  // instructions part only.
+  if (c.mode === 'update') {
+    const hs = Array.isArray(c.updateHarnesses) && c.updateHarnesses.length ? c.updateHarnesses.slice(0, 8) : [c.harness];
+    return { harnesses: hs, role: 'build', domain: c.domain, project: c.project, parts: ['instructions'] };
+  }
+  const b = { harness: c.harness, role: c.role === 'team' ? 'knowledge' : c.role };
+  if (c.role === 'build' && c.domain && c.project) { b.domain = c.domain; b.project = c.project; }
+  return b;
+}
+
+const OS_WORDS = Object.freeze({ darwin: 'macOS', win32: 'Windows', linux: 'Linux' });
+export const osWord = (p) => OS_WORDS[p] || 'this computer';
+
+/** "Codex's settings — add My Curator, …" → {title, sub}. */
+export function splitWords(w) {
+  const t = String(w || '').trim();
+  const i = t.indexOf(' — ');
+  return i === -1 ? { title: t, sub: '' } : { title: t.slice(0, i), sub: t.slice(i + 3) };
+}
+
+const PART_ICON = Object.freeze({ mcp: 'harness', skills: 'spark', marker: 'project', instructions: 'page' });
+/** Refusals that are not the person's to fix: the static can't-be-seen glyph. */
+const NOT_YOURS = Object.freeze(['location_unverified', 'location_not_writable', 'cli_not_found', 'cli_script_shim', 'platform_unsupported']);
+
+/**
+ * One plan item → a drawer line: a change is a THING (its icon); "already
+ * there" is ✓; a refusal is ◆ (yours to act on) or the unseen glyph (the
+ * setup prompt does that part) — never hidden, never Pro-only.
+ */
+export function planRow(item, pro) {
+  const it = item || {};
+  const w = it.words || {};
+  const simple = splitWords(w.simple);
+  const sub = pro ? String(w.pro || simple.sub || '') : simple.sub;
+  const base = { title: simple.title || 'Change', sub, id: it.id || '', display: it.display || (it.target && it.target.display) || '' };
+  if (it.action === 'refuse') {
+    const unseen = NOT_YOURS.indexOf(it.reason) !== -1;
+    const split = String(w.simple || '').indexOf(' — ') !== -1;
+    return Object.assign(base, { kind: unseen ? 'unknown' : 'needs-you', unseen, refused: true,
+      title: split ? simple.title : partTitle(it), sub: pro ? String(w.pro || w.simple || '') : (split ? simple.sub : String(w.simple || '')) });
+  }
+  if (it.action === 'none') return Object.assign(base, { kind: 'ready', already: true });
+  return Object.assign(base, { icon: PART_ICON[it.part] || 'page' });
+}
+
+/** The restart line from the plan's `restart` (one entry per harness whose
+ *  MCP server entry changes): "Then quit and reopen Codex." Never Pro-only. */
+export function restartLine(restart, label, mcpWrite) {
+  const list = Array.isArray(restart) ? restart : (restart && typeof restart === 'object' ? [restart] : []);
+  const words = list.map((r) => String((r && (r.words || r.simple)) || '').trim().replace(/\.$/, '')).filter(Boolean);
+  if (words.length) return words.map((w) => 'Then ' + w.charAt(0).toLowerCase() + w.slice(1) + '.').join(' ');
+  return mcpWrite ? 'Then quit and reopen ' + label + '.' : '';
+}
+
+function partTitle(it) {
+  if (it.part === 'mcp') return 'MCP server entry';
+  if (it.part === 'skills') return 'Skills';
+  if (it.part === 'instructions') return 'Agent instructions';
+  if (it.part === 'marker') return 'The project line';
+  return 'Change';
+}
+
+/** The preview's facts: how many writes, refusals, the lines never hidden. */
+export function planModel(plan, label, pro) {
+  const p = plan || {};
+  const items = Array.isArray(p.items) ? p.items : [];
+  const rows = items.map((it) => planRow(it, pro));
+  const writes = items.filter((it) => it.action === 'add' || it.action === 'update').length;
+  const refused = items.filter((it) => it.action === 'refuse').length;
+  const repo = items.some((it) => (it.part === 'instructions' || it.part === 'marker') && (it.action === 'add' || it.action === 'update'));
+  const mcpWrite = items.some((it) => it.part === 'mcp' && (it.action === 'add' || it.action === 'update'));
+  const restart = restartLine(p.restart, label, mcpWrite);
+  return {
+    // The protected line says the SIMPLE words in both layouts; Pro adds its own beside it.
+    line: (p.words && p.words.simple) || '',
+    proLine: (p.words && p.words.pro) || '',
+    os: osWord(p.platform), rows, writes, refused,
+    canConnect: !!p.token && writes > 0,
+    nothing: writes === 0 && refused === 0,
+    backup: writes > 0 ? (p.backupWords || 'A copy of each file is kept first. Undo puts them back, for 30 days.') : '',
+    restart,
+    repo: repo ? (p.repoWords || 'The Curator changes the file; it does not commit it.') : '',
+    command: p.otherWays && p.otherWays.command ? p.otherWays.command : '',
+    prompt: p.otherWays && p.otherWays.prompt ? p.otherWays.prompt : '',
+    adds: pro ? items.filter((it) => it.diff && typeof it.diff.after === 'string' && (it.action === 'add' || it.action === 'update'))
+      .map((it) => ({ file: it.fileName || it.display || '', text: it.diff.after })) : [],
+  };
+}
+
+/** The outcome of a press (apply or undo): {kind, line, rows}. */
+export function outcomeModel(res, pro) {
+  const r = res || {};
+  if (r.ok === false) {
+    const w = r.words || {};
+    return { kind: 'error', line: w.simple || 'Nothing was changed.', proLine: w.pro || '', rows: [] };
+  }
+  const results = Array.isArray(r.results) ? r.results : [];
+  const changed = results.filter((x) => ['written', 'created', 'restored', 'removed'].indexOf(x.outcome) !== -1).length;
+  const refused = results.filter((x) => x.outcome === 'refused');
+  const line = changed === 0 && !refused.length ? 'Nothing needed changing.'
+    : (changed ? 'Changed ' + changed + (changed === 1 ? ' thing' : ' things') + ' on this computer.' : 'Nothing was changed.')
+      + (refused.length ? ' ' + refused.length + (refused.length === 1 ? ' part was' : ' parts were') + ' not done; see below.' : '');
+  return {
+    kind: refused.length ? 'needs-you' : 'ready', line,
+    rows: refused.map((x) => ({ kind: 'needs-you', title: splitWords((x.words || {}).simple).title || partTitle(x), sub: String(((x.words || {})[pro ? 'pro' : 'simple']) || '') })),
+  };
+}
+
+export const CHECK_TITLES = Object.freeze({
+  mcp: 'MCP server connection', skills: 'Skills', instructions: 'Agent instructions', brief: 'Brief', handoff: 'First handoff',
+});
+
+/** Step 3's rows, Try it, and whether the connection is proven (rows 1–2). */
+export function checklistModel(cl, label, pro) {
+  const c = cl || {};
+  const rows = (Array.isArray(c.rows) ? c.rows : []).filter((r) => r && CHECK_TITLES[r.id]).map((r) => {
+    const w = r.words || {};
+    const copy = r.copyStep && typeof r.copyStep.text === 'string' && r.state !== 'ready'
+      ? { text: r.copyStep.text, label: r.copyStep.kind === 'prompt' ? (r.id === 'brief' ? 'Copy the brief prompt' : 'Copy the setup prompt') : 'Copy just this step' } : null;
+    return { id: r.id, kind: rowKind(r.state), state: r.state, title: CHECK_TITLES[r.id], sub: String((pro ? w.pro : w.simple) || w.simple || ''), copy };
+  });
+  const proven = rows.length >= 2 && rows[0].state === 'ready' && rows[1].state === 'ready';
+  return {
+    rows, proven,
+    tryIt: proven && c.tryIt && typeof c.tryIt.ask === 'string' ? { ask: c.tryIt.ask, line: 'Ask ' + label + ': “' + c.tryIt.ask + '”' } : null,
+    nowYouCan: proven ? 'Now you can ask ' + label + ' what your brain knows.' : '',
+    allReady: rows.length > 0 && rows.every((r) => r.state === 'ready'),
+  };
+}
+
+/** The checklist poll (contract §2 step 3): every 3 s, 15 s after 2 minutes. */
+export function pollDelay(sinceMs, nowMs) {
+  const waited = Math.max(0, (Number(nowMs) || 0) - (Number(sinceMs) || 0));
+  return waited > 120000 ? 15000 : 3000;
+}
+
+/** The outcome of Undo, in its own words: "Undone. Put back 1 thing on this computer." */
+export function undoOutcomeLine(res) {
+  const r = res || {};
+  if (r.ok === false) return { kind: 'error', line: (r.words || {}).simple || 'Nothing was put back.', proLine: (r.words || {}).pro || '' };
+  const results = Array.isArray(r.results) ? r.results : [];
+  const back = results.filter((x) => ['written', 'created', 'restored', 'removed'].indexOf(x.outcome) !== -1).length;
+  const refused = results.filter((x) => x.outcome === 'refused').length;
+  return { kind: refused ? 'needs-you' : 'ready',
+    line: (back ? 'Undone. Put back ' + back + (back === 1 ? ' thing' : ' things') + ' on this computer.' : 'Nothing needed putting back.')
+      + (refused ? ' ' + refused + (refused === 1 ? ' part was' : ' parts were') + ' not put back.' : '') };
+}
+
+/** The undo preview: {line, rows, canUndo}. */
+export function undoModel(up, pro) {
+  const u = up || {};
+  if (u.ok === false) return { line: (u.words || {}).simple || 'This cannot be undone here.', proLine: (u.words || {}).pro || '', rows: [], canUndo: false };
+  const items = Array.isArray(u.items) ? u.items : [];
+  return {
+    line: (u.words || {}).simple || '',
+    proLine: (u.words || {}).pro || '',
+    rows: items.map((x) => ({ kind: x.action === 'refuse' ? 'needs-you' : 'off', title: String(((x.words || {}).simple) || x.display || 'A change'), sub: pro ? String(((x.words || {}).pro) || '') : '' })),
+    canUndo: !!u.token && items.some((x) => x.action !== 'refuse'),
+  };
+}
+
+/**
+ * O8 — does Setup open BY ITSELF on this launch? Only for a NEW person:
+ * Setup (or the old first-run panel) never dismissed, the reading known, no
+ * domain yet and no agent harness connected. Existing people get the Home
+ * chip and the rail entry, never an automatic open.
+ */
+export function shouldAutoOpen(o) {
+  const x = o || {};
+  if (x.dismissed === true || x.legacyDismissed === true) return false;
+  const ov = x.overview;
+  if (!ov || ov.ok === false || !Array.isArray(ov.sections)) return false;
+  const gs = ov.sections.find((s) => s && s.id === 'get-started');
+  const conn = ov.sections.find((s) => s && s.id === 'connect');
+  const hasDomain = !!(gs && Array.isArray(gs.items) && gs.items.some((i) => i && i.id === 'first-domain' && i.state === 'ready'));
+  const connected = !!(conn && conn.state === 'ready');
+  return !hasDomain && !connected;
+}
+
+/** The ui-state the panel stores (validated again by the server's allow-list). */
+export const SETUP_STATE_KEYS = Object.freeze(['dismissed', 'agentsOnly', 'messaging']);
+export const MESSAGING_CHOICES = Object.freeze(['agentlink', 'copy']);

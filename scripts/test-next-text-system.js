@@ -895,7 +895,7 @@ console.log('\n§10  THE ROLE -> TOKEN STANDARD');
     '.sidebar-title', '.settings-job-title', '.dm-health-title',
     '.sb-card-title', '.sb-cta-title', '.sb-enable-title',
     '.sync-setup-title', '.sync-decision-title', '.chat-browse-title',
-    '.ing-queue-panel-title', '.ing-queue-confirm-title', '.obp-title', '.cfd-title',
+    '.ing-queue-panel-title', '.ing-queue-confirm-title', '.su-title', '.cfd-title',
   ];
   const SUB_TITLE = [
     '.tx-status-title', '.dm-lc-title', '.dm-confirm-title', '.settings-shelf-title',

@@ -834,11 +834,11 @@ console.log(JSON.stringify({ steady: { log: tally('log.md'), claude: tally('CLAU
       'Test 15f: the route now records that its "no file-content reads" claim was false, rather than repeating it');
     truthy(/NOT free|POLLED|is polled/.test(routeSrc),
       'Test 15g: and states the real profile — that this endpoint is polled and not free');
-    const obSrc = readFileSync(path.join(PROJECT_ROOT, 'src/public/next/views/onboarding.js'), 'utf8');
-    truthy(/All three were wrong|were wrong/.test(obSrc),
-      'Test 15h: onboarding.js records that its three claims about the re-check were wrong');
-    truthy(/autoCloseOnComplete/.test(obSrc) && /never ends|for the life of the page/.test(obSrc),
-      'Test 15i: and names the mechanism — the all-done stop living inside autoCloseOnComplete is what made the loop permanent');
+    // RETIRED BY NAME (the Setup release): Tests 15h and 15i read
+    // views/onboarding.js's record of its re-check loop; that file and its
+    // loop were deleted. The Setup panel polls only while it is open and the
+    // Connect checklist is on screen (3 s, 15 s after two minutes, stopped
+    // when closed or hidden) — scripts/test-setup-panel-model.js §5 and §12.
   }
 
   // ── Real credential-file isolation guard ──────────────────────────────

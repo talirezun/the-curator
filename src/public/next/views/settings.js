@@ -177,11 +177,11 @@ import { renderOverview } from '../shared/overview.js';
 // none." This is the one control that re-opens the dismissed first-run
 // guidance panel.
 //
-// NOTE: there is no closeOnboardingPanelIfOpen() and this view's teardown must
-// NOT close the panel. The onboarding panel is
+// NOTE: this view's teardown must NOT close the panel. The Setup panel
+// (views/setup/wire.js, which replaced the first-run panel) is
 // a SHELL-level layer whose entire purpose is to point AT other views — it
 // is opened from app.js's boot() and is required to survive navigate().
-import { openOnboardingPanel } from './onboarding.js';
+import { openSetup } from './setup/wire.js';
 // The in-design replacement for window.confirm — see shared/confirm.js's
 // header for why it takes the ACTION rather than returning a DECISION.
 // Closed unconditionally by this view's teardown.
@@ -3163,10 +3163,11 @@ function wireSettingsPage() {
   if (typeof document === 'undefined') return;
   const head = document.querySelector('.stg-head');
   if (head) wireTabs(head, (id) => switchSettingsTab(id));
-  // Show setup guide: the header's (every tab) and General's row. The ONE
-  // openOnboardingPanel() call site (scripts/test-next-onboarding.js).
+  // Show Setup: the header's (every tab) and General's row — the secondary
+  // door to the Setup panel (the rail's Setup entry is the first). Focus moves
+  // into the panel and comes back to the pressed button when it closes.
   document.querySelectorAll('#btn-show-setup-guide, #stg-guide-btn').forEach((guideBtn) => {
-    guideBtn.addEventListener('click', () => openOnboardingPanel());
+    guideBtn.addEventListener('click', () => openSetup({ focus: true, from: guideBtn.id }));
   });
   // "Turn on Pro ›": Pro on, then focus the tab — or the control it names
   // (Spending limits' inputs), in view. Never body.
@@ -3542,9 +3543,9 @@ function renderGeneral() {
 
   // ── SETUP GUIDE (D-C) ──────────────────────────────────────────────────
   // The first-run panel is dismissible, so it needs exactly one place it can
-  // be found again — and exactly one `openOnboardingPanel()` call site, which
-  // scripts/test-next-onboarding.js counts.
-  const guideLede = 'Re-opens the first-run checklist: API key, first domain, first source.';
+  // be found again (the Setup release: the rail's Setup entry is the first
+  // door; this is the second).
+  const guideLede = 'Opens Setup: what is set up on this computer, and what is next.';
 
   const guideBody =
     '<div class="settings-btn-row">' +
@@ -11535,9 +11536,8 @@ function wireGeneralListeners() {
   // D-C. No mount token needed: the panel is shell-owned, lives on
   // document.body, and is meant to survive navigating away from Settings —
   // so there is no view-scoped DOM here that could go stale.
-  // v4.6.0: General's Show setup guide and the header's (every tab) are wired
-  // together in wireSettingsPage — the ONE openOnboardingPanel() call site
-  // scripts/test-next-onboarding.js counts.
+  // v4.6.0: General's Show Setup and the header's (every tab) are wired
+  // together in wireSettingsPage (the Setup release: they open the panel).
 
   // Updates. Every one of these three is re-bound on each render on a
   // freshly-created node, like every other binding in this file.

@@ -297,6 +297,9 @@ import { sharedBrainWizardHoldsTyping, sharedBrainWizardLeaveQuestion, returnFoc
 import { patchInPlace } from './shared/morph.js';
 // The three-brain rail (B-19/B-26) draws each brain's glyph from the kit's set.
 import { icon as kitIcon } from './shared/icons.js';
+import { railFooter, RAIL_CONTROLS } from './shared/brains.js';
+import { miniRingHtml } from './views/setup/page.js';
+import { railName as setupRailName, railCaption as setupRailCaption, puckFigure } from './views/setup/model.js';
 // v4.2 — the app-wide Pro switch. initPro() runs first in boot(); the rail
 // draws the switch with proSwitchHtml(), which reads the current state.
 import { initPro, proSwitchHtml, PRO_TOOLTIP } from './shared/pro.js';
@@ -627,6 +630,10 @@ let mountToken = 0;
 export function isCurrentMount(token) {
   return token === mountToken;
 }
+
+/** The current view's mount token, for a SHELL-level surface (the Setup
+ *  panel) that opens a reader drawer over whichever view is mounted. */
+export function currentMountToken() { return mountToken; }
 
 export function registerView(name, def) {
   if (!registry) registry = new Map();
@@ -2191,14 +2198,81 @@ function toggleTheme() {
 }
 
 function renderThemeToggleIcon() {
-  const btn = document.getElementById('rail-theme-toggle');
-  if (!btn) return;
-  btn.innerHTML = icon(state.theme === 'dark' ? 'sun' : 'moon', 15);
-  // Fix round A (gate, "the sun icon above Backup has no label"): the button
-  // is named for what it does, for a pointer (title) and a screen reader.
-  const label = state.theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
-  btn.title = label;
-  btn.setAttribute('aria-label', label);
+  // The C2-final pair: the active half is checked. (The single toggle button
+  // this function used to paint is gone; the name is kept for its callers.)
+  document.querySelectorAll('#rail [data-theme-set]').forEach((b) => {
+    const on = b.getAttribute('data-theme-set') === state.theme;
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.tabIndex = on ? 0 : -1;
+  });
+}
+
+// ── The rail's bottom group, C2-final (owner §D, 2026-12-11) ─────────────
+// ONE stroke weight (REVIEW S6): a 24-grid stroke compensated per size, so
+// every glyph in the group renders at about 1.2 px.
+const railStroke = (sz) => (sz <= 14 ? 2.0 : sz <= 16 ? 1.8 : sz <= 18 ? 1.6 : 1.5);
+function railGlyph(body, sz) {
+  return '<svg viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '" fill="none" stroke="currentColor" stroke-width="' + railStroke(sz) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + '</svg>';
+}
+const SUN = '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M4.2 4.2l1.7 1.7M18.1 18.1l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.2 19.8l1.7-1.7M18.1 5.9l1.7-1.7"/>';
+const MOON = '<path d="M20 13.6A8.5 8.5 0 1 1 10.4 4a6.6 6.6 0 0 0 9.6 9.6z"/>';
+const TABLE = '<rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>';
+const COG = '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>';
+
+/** One half of the theme pair: a radio, the checked half filled; 28 px hit box (CSS). */
+function themeHalf(which) {
+  const T = RAIL_CONTROLS.theme;
+  const on = state.theme === which;
+  return '<button type="button" class="rail-theme-half" role="radio" data-theme-set="' + which + '" aria-checked="' + (on ? 'true' : 'false') + '"' +
+    ' tabindex="' + (on ? '0' : '-1') + '" aria-label="' + escapeHtml(which === 'light' ? T.light : T.dark) + '" title="' + escapeHtml(which === 'light' ? T.lightTip : T.darkTip) + '">' +
+    railGlyph(which === 'light' ? SUN : MOON, 14) + '</button>';
+}
+// Arrow keys move between the two halves (a radiogroup), choosing as they go.
+function onThemeKey(e) {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  applyTheme(state.theme === 'dark' ? 'light' : 'dark');
+  const b = document.querySelector('#rail [data-theme-set="' + state.theme + '"]');
+  if (b) b.focus();
+}
+
+/** The Pro tile: neutral frame in every state; ON = solid accent switch + accent glyph and word. */
+function proTileHtml(o) {
+  const html = proSwitchHtml({ id: o.id, className: 'rail-pro-tile' });
+  // proSwitchHtml draws the one switch (role, data-pro-switch, aria-checked,
+  // aria-label "Pro"); the tile puts the glyph, the track and the word inside it.
+  return html.replace(/ title="[^"]*"/, ' title="' + escapeHtml(o.tip) + '"')
+    .replace('<span class="cur-switch-knob"></span>', '<span class="rail-pro-row"><span class="rail-pro-glyph">' + railGlyph(TABLE, 16) + '</span>' +
+      '<span class="rail-pro-track"><span class="rail-pro-knob"></span></span></span><span class="rail-pro-word" aria-hidden="true">' + escapeHtml(o.word) + '</span>')
+    .replace('class="cur-switch rail-pro-tile"', 'class="rail-pro-tile"');
+}
+
+/** The Setup entry: the panel's ring (the SAME reading as its head), ◆ in its hollow, "N/M". */
+function railSetupHtml() {
+  let f = null;
+  try { f = setupFigureNow(); } catch { f = null; }
+  const name = setupRailName(f);
+  return '<button type="button" class="rail-btn rail-btn-sm rail-setup" id="rail-setup" data-setup-toggle aria-expanded="false" aria-controls="setup-dock"' +
+    ' aria-label="' + escapeHtml(name) + '" title="' + escapeHtml(name) + '">' + railSetupInner(f) + '</button>';
+}
+function railSetupInner(f) {
+  const known = !!(f && f.known && f.counted > 0);
+  const ring = known
+    ? miniRingHtml({ counted: f.counted, ready: f.ready, size: 24, className: 'rail-setup-mini' })
+    : '<span class="rail-setup-blank"></span>';
+  return '<span class="rail-setup-ring" aria-hidden="true">' + ring + (known && f.need ? '<span class="rail-setup-need"></span>' : '') + '</span>' +
+    '<span class="rail-setup-cap" aria-hidden="true"><span class="rail-cap" aria-hidden="true">' + escapeHtml(railFooter('setup').rail) + '</span>' +
+    (known ? '<span class="rail-setup-sub">' + escapeHtml(setupRailCaption(f)) + '</span>' : '') + '</span>';
+}
+/** Repaint the Setup entry in place from the one reading (no rail rebuild). */
+function paintRailSetup() {
+  const b = typeof document !== 'undefined' ? document.getElementById('rail-setup') : null;
+  if (!b) return;
+  const f = setupFigureNow();
+  const name = setupRailName(f);
+  b.innerHTML = railSetupInner(f);
+  b.setAttribute('aria-label', name);
+  b.setAttribute('title', name);
 }
 
 // ── Rail ───────────────────────────────────────────────────────────────
@@ -2342,25 +2416,29 @@ function renderRail() {
     '</button>' +
     navBtns +
     '<div class="rail-spacer"></div>' +
-    '<button type="button" class="rail-theme-toggle" id="rail-theme-toggle" title="Switch theme" aria-label="Switch theme"></button>' +
+    // ── THE BOTTOM GROUP (owner §C/§D, 2026-12-11: C2-final) ─────────────
+    // divider · Setup (the panel's ring, ◆ when a required section needs the
+    // person, "N/M"; one press toggles the panel) · Backup (glyph + the one
+    // puck) · divider · the Pro tile (role="switch", a neutral frame in every
+    // state — never the active view's tint) · the theme pair (sun | moon, one
+    // press) · Settings (the toothed cog). Every word from shared/brains.js.
+    '<div class="rail-foot-divider" role="presentation" aria-hidden="true"></div>' +
+    railSetupHtml() +
     '<button class="rail-btn rail-btn-sm" data-view="sync" title="' + syncBadgeTitle(_syncPendingCount, undefined, undefined, _syncNeedsCount, _syncNeedsUnknown) + '" aria-label="' + syncMeta.title + '">' +
-      icon(syncMeta.icon, 18) +
-      '<span class="rail-cap" aria-hidden="true">' + escapeHtml(syncMeta.caption) + '</span>' +
-      syncBadgeMarkup(_syncNeedsCount, _syncPendingCount) +
+      '<span class="rail-ico">' + icon(syncMeta.icon, 18) + syncBadgeMarkup(_syncNeedsCount, _syncPendingCount) + '</span>' +
+      '<span class="rail-cap" aria-hidden="true">' + escapeHtml(railFooter('sync').rail) + '</span>' +
     '</button>' +
-    // v4.2 — THE PRO SWITCH, directly above Settings (owner, 2026-11-26), so
-    // it is on every screen. The item is the switch plus a caption, laid out
-    // like a rail button; the whole item is the hit target (data-pro-toggle)
-    // and the <button role="switch"> inside it is the one focusable control,
-    // named "Pro". shared/pro.js owns the click (one delegated listener) and
-    // keeps aria-checked in step, so a rail rebuild needs no re-binding.
-    '<div class="rail-pro" data-pro-toggle title="' + escapeHtml(PRO_TOOLTIP) + '">' +
-      proSwitchHtml({ id: 'rail-pro-switch', className: 'rail-pro-switch' }) +
-      '<span class="rail-cap" aria-hidden="true">Pro</span>' +
+    '<div class="rail-foot-divider" role="presentation" aria-hidden="true"></div>' +
+    // v4.2's ONE Pro state, now drawn as the C2-final tile: the WHOLE tile is
+    // the <button role="switch" data-pro-switch> (shared/pro.js delegates the
+    // press and keeps aria-checked in step with Settings › General's switch).
+    proTileHtml({ id: 'rail-pro-switch', tip: RAIL_CONTROLS.pro.tip, word: RAIL_CONTROLS.pro.word }) +
+    '<div class="rail-theme" id="rail-theme" role="radiogroup" aria-label="' + escapeHtml(RAIL_CONTROLS.theme.group) + '">' +
+      themeHalf('light') + themeHalf('dark') +
     '</div>' +
     '<button class="rail-btn rail-btn-sm" data-view="settings" title="' + settingsMeta.title + '" aria-label="' + settingsMeta.title + '">' +
-      icon(settingsMeta.icon, 18) +
-      '<span class="rail-cap" aria-hidden="true">' + escapeHtml(settingsMeta.caption) + '</span>' +
+      '<span class="rail-ico">' + railGlyph(COG, 18) + '</span>' +
+      '<span class="rail-cap" aria-hidden="true">' + escapeHtml(railFooter('settings').rail) + '</span>' +
     '</button>';
   // v4.2: the decorative circle that ended the rail (.rail-avatar) is gone
   // (owner, 2026-11-26) — it was no one's avatar and did nothing.
@@ -2381,7 +2459,13 @@ function renderRail() {
     menuBtn.addEventListener('click', () => setRailMenuOpen(!railMenuOpen(), { focus: true }));
     if (typeof paintMenuNeeds === 'function') paintMenuNeeds();
   }
-  document.getElementById('rail-theme-toggle').addEventListener('click', toggleTheme);
+  rail.querySelectorAll('[data-theme-set]').forEach((b) => {
+    b.addEventListener('click', () => { applyTheme(b.getAttribute('data-theme-set')); const again = document.querySelector('#rail [data-theme-set="' + state.theme + '"]'); if (again) again.focus(); });
+    b.addEventListener('keydown', onThemeKey);
+  });
+  const setupBtn = document.getElementById('rail-setup');
+  if (setupBtn) setupBtn.addEventListener('click', () => { railPlaceChosen(); toggleSetup('rail-setup'); });
+  try { paintSetupToggles(); } catch { /* the panel is not mounted yet */ }
   // The rail was just rebuilt, so the drawer's toggle is a new node: hand it
   // over. Guarded — a test harness's recording DOM has no #sidebar to wire.
   try {
@@ -2405,7 +2489,7 @@ function renderRail() {
 let _homeNeeds = null;
 function homeNeedsMarkup(n) {
   return Number.isInteger(n) && n > 0
-    ? '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + n + '</span>' : '';
+    ? '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + puckFigure(n) + '</span>' : '';
 }
 function homeNeedsAria(n) {
   return Number.isInteger(n) && n > 0 ? ' — ' + n + (n === 1 ? ' thing needs' : ' things need') + ' you' : '';
@@ -2655,10 +2739,12 @@ function syncBadgeMarkup(needs, pending) {
   // amber); else NOTHING. Both numbers have been through syncNeedsFromStatus /
   // syncPendingFromStatus (whole, ≥ 0), so no quote or bracket can reach the HTML.
   if (Number.isInteger(needs) && needs > 0) {
-    return '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + needs + '</span>';
+    return '<span class="rail-badge rail-need" data-state="needs-you"><span class="rail-need-mark" aria-hidden="true"></span>' + (needs > 99 ? '99+' : needs) + '</span>';
   }
+  // The Setup release (owner §D, REVIEW S5): ONE badge system — the figure
+  // caps at "99+"; the exact count stays in the button's name and tooltip.
   if (Number.isInteger(pending) && pending > 0) {
-    return '<span class="rail-badge rail-wait" data-state="waiting"><span class="rail-wait-mark" aria-hidden="true"></span>' + (pending > 999 ? '999+' : pending) + '</span>';
+    return '<span class="rail-badge rail-wait" data-state="waiting"><span class="rail-wait-mark" aria-hidden="true"></span>' + (pending > 99 ? '99+' : pending) + '</span>';
   }
   return '';
 }
@@ -2769,7 +2855,7 @@ function applySyncBadge() {
   const needs = _syncNeedsCount;
   const pending = _syncPendingCount;
   const kind = needs > 0 ? 'need' : pending > 0 ? 'wait' : '';
-  const num = needs > 0 ? String(needs) : pending > 999 ? '999+' : String(pending);
+  const num = needs > 0 ? puckFigure(needs) : puckFigure(pending);
   if (existing && (!kind || !existing.classList.contains('rail-' + kind))) existing.remove();
   if (!kind) return;
   const cur = btn.querySelector('.rail-badge');
@@ -3985,7 +4071,11 @@ import './views/settings.js';
 // and it is opened from boot() below rather than from any view's onEnter.
 // Same cyclic-evaluation constraint as every import above: this module must
 // not call any shell function at its own top level. It does not.
-import { maybeShowOnboarding } from './views/onboarding.js';
+// The Setup release (S4): Setup REPLACES the old first-run panel
+// (views/onboarding.js, deleted). Shell-level, opened from boot() and from the
+// rail's Setup entry; the same cyclic-evaluation rule holds (no shell call at
+// its top level).
+import { initSetup, toggleSetup, paintSetupToggles, onSetupOverview, setupFigureNow } from './views/setup/wire.js';
 
 // ── Keyboard ─────────────────────────────────────────────────────────────
 // Esc closes the reader — global shell state, handled directly here. The
@@ -4281,13 +4371,13 @@ function boot() {
   //   1. It is NOT awaited, and boot() is NOT async. An `await` here would
   //      require making boot() async, which changes when markBooted() runs
   //      relative to the rest of startup.
-  //   2. maybeShowOnboarding() is declared `async`, so its body — including
+  //   2. initSetup() is declared `async`, so its body — including
   //      its synchronous prologue — can only ever produce a rejected
   //      promise, never a synchronous throw at this call site. (An
   //      unhandled rejection arriving later is harmless: __curatorBooted is
   //      already true by then, so the head guard logs it and moves on.)
   //   3. This try/catch, which contains anything the first two miss.
-  // scripts/test-next-onboarding.js §6 pins reasons 1 and 3 mechanically.
+  // scripts/test-setup-panel-model.js §12 pins reasons 1 and 3 mechanically.
   //
   // ── ONE first-load surface, since v3.41.0 ────────────────────────────
   // This was a two-link CHAIN: the v3.9.0 cutover notice ran first and the
@@ -4299,10 +4389,11 @@ function boot() {
   // gone with it. The mutual-exclusion machinery goes with it too — there
   // is nothing left to be mutually exclusive WITH.
   //
-  // The call keeps the exact shape scripts/test-next-onboarding.js §6 reads,
-  // and for the reason argued directly above it: not awaited, boot() not
-  // async, and a one-line try/catch at the call site.
-  try { maybeShowOnboarding(); } catch (err) { console.error('[next] onboarding check failed', err); }
+  // The Setup release: the same shape for initSetup() — not awaited, boot()
+  // not async, a one-line try/catch at the call site
+  // (scripts/test-setup-panel-model.js §12 pins it).
+  onSetupOverview(() => paintRailSetup());
+  try { initSetup(); } catch (err) { console.error('[next] setup check failed', err); }
 }
 
 if (document.readyState === 'loading') {

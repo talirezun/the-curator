@@ -6,7 +6,7 @@ import { promisify } from 'util';
 import path from 'path';
 import { getConfigFileStatus, setAsideDamagedConfig } from '../brain/config.js';
 import { getSharedBrainConfigFileStatus, setAsideDamagedSharedBrainConfig } from '../brain/sharedbrain-config.js';
-import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getGithubReadTokenStatus, setGithubReadToken, clearGithubReadToken, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getConstellationSettings, setConstellationSettings, validateConstellationPatch, getPlanningModelPick, setPlanningModelPick } from '../brain/config.js';
+import { getConfig, setDomainsDir as writeDomainsDirSetting, getApiKeys, setApiKeys, clearApiKey, setActiveProvider, getActiveProvider, getDefaultDomain, setDefaultDomain, getSelectedModel, setSelectedModel, getEffectiveKey, getUiState, setUiState, getSetupState, setSetupState, getReleaseChannel, getReleaseRef, getBackgroundMode, setBackgroundMode, backgroundModeNames, getGithubReadTokenStatus, setGithubReadToken, clearGithubReadToken, getContextWindowSettings, setContextWindowSettings, getModelMigrationNotes, dismissModelMigrationNotes, getUiDetail, setUiDetail, getConstellationSettings, setConstellationSettings, validateConstellationPatch, getPlanningModelPick, setPlanningModelPick } from '../brain/config.js';
 import { stopRunningJob as stopConstellationWorker } from '../brain/constellation-jobs.js';
 // v3.65.2 — the GitHub read-only token's TEST route. The read client is the
 // one implementation of GET-only GitHub plumbing (v3.63.0); this route reuses
@@ -644,7 +644,9 @@ router.post('/default-domain', async (req, res) => {
 /** GET /api/config/ui-state — the durable UI state, every field always present. */
 router.get('/ui-state', (_req, res) => {
   try {
-    res.json({ ok: true, ui: getUiState() });
+    // `setup` (the Setup release): Setup's own choices, beside `ui` so the
+    // literal ui.* table (and its client mirror) is unchanged.
+    res.json({ ok: true, ui: getUiState(), setup: getSetupState() });
   } catch (err) {
     // Never 500 on a read the client uses to decide whether to re-ask for a
     // consent: an error body with no `ui` makes every consumer fall back to
@@ -661,9 +663,16 @@ router.get('/ui-state', (_req, res) => {
  */
 router.post('/ui-state', (req, res) => {
   try {
-    const patch = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body : {};
+    const patch = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? { ...req.body } : {};
+    // `setup: {dismissed?, agentsOnly?, messaging?}` — validated by its own
+    // allow-list (setSetupState), never stored as free JSON.
+    let setupRefused = [];
+    if (Object.hasOwn(patch, 'setup')) {
+      setupRefused = setSetupState(patch.setup).refused;
+      delete patch.setup;
+    }
     const { state, refused } = setUiState(patch);
-    res.json({ ok: true, ui: state, refused });
+    res.json({ ok: true, ui: state, setup: getSetupState(), refused: refused.concat(setupRefused) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -963,7 +963,7 @@ section('§9  THE FIVE BANDS, AND THE BRAINS AS DATA');
   ok(JSON.stringify(BRAIN_IDS) === '["you","team","agents"]' && Object.isFrozen(BRAINS), 'three brains, frozen');
   const rail = parse(brainRail({ active: 'team' }));
   const words = [...rail.querySelectorAll('.kit-rail-word')].map((e) => e.textContent);
-  ok(JSON.stringify(words) === JSON.stringify(['Home', 'Your brain', 'Team’s brain', 'Agents’ brain', 'Backup', 'Settings']), 'the rail: Home · Your brain · Team’s brain · Agents’ brain · Backup · Settings (B-25/B-26, 2026-12-02)', words.join(' · '));
+  ok(JSON.stringify(words) === JSON.stringify(['Home', 'Your brain', 'Team’s brain', 'Agents’ brain', 'Setup', 'Backup', 'Settings']), 'the rail: Home · Your brain · Team’s brain · Agents’ brain · Setup · Backup · Settings (B-25/B-26, 2026-12-02; Setup joined the footer in the Setup release, owner §C/§D)', words.join(' · '));
   ok(rail.querySelector('[aria-current="page"]') && rail.querySelector('[aria-current="page"]').getAttribute('data-brain') === 'team', 'the active brain is aria-current');
   const renamed = [...parse(brainRail({ labels: { team: 'Shared' } })).querySelectorAll('.kit-rail-word')].map((e) => e.textContent);
   ok(renamed[2] === 'Shared', 'a rail label is DATA: an override renames it without code');

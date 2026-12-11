@@ -785,3 +785,11 @@ export function activityModel(p, o = {}) {
   }).filter((r) => r.count > 0);
   return { here, others };
 }
+
+/**
+ * The Setup release (contract §1): Home's quiet "Setup · N of M ready" chip,
+ * shown until every counted section is ready. The SAME reading and figure as
+ * the Setup panel's head and the rail's ring (views/setup/model.js homeChip) —
+ * Home never counts sections on its own.
+ */
+export { homeChip as setupChip } from '../setup/model.js';

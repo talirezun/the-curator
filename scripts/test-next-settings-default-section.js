@@ -477,9 +477,11 @@ console.log('\n§5  THE SIDEBAR IS THE APP’S ONE SIDEBAR (v3.65.0)');
   //   "…and `.active` is declared AFTER `:hover`, …", "…and this file declares
   //   NO box for the row any more …", "a secondary with NO primary above it
   //   takes no top margin …".
-  // v4.6.0: onboarding's doors press the TABS now (stt-tab-mcp, stt-tab-providers).
-  ok(/getElementById\('stt-tab-mcp'\)/.test(readFileSync(join(NEXT, 'views/onboarding.js'), 'utf8')),
-    'views/onboarding.js presses the Agents TAB now (the rail rows are gone from the screen)');
+  // v4.6.0: the first-run doors press the TABS (the Setup release: Setup's
+  // "Add an API key" presses the AI model & keys tab; its Connect step is
+  // inside the panel, so the Agents-tab door retired with views/onboarding.js).
+  ok(/getElementById\('stt-tab-providers'\)/.test(readFileSync(join(NEXT, 'views/setup/wire.js'), 'utf8')),
+    'views/setup/wire.js presses the AI model & keys TAB (the rail rows are gone from the screen)');
   {
     // What renderSidebar paints: an empty, hidden shell (executed).
     let shell = '';

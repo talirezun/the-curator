@@ -90,6 +90,11 @@ import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const PRO = await import('../src/public/next/shared/pro.js');
+// The Setup release (owner §D, C2-final): the rail's bottom group draws its
+// words from shared/brains.js and the Setup ring from views/setup/model.js.
+const BRAINS = await import('../src/public/next/shared/brains.js');
+const SETUP_MODEL = await import('../src/public/next/views/setup/model.js');
+const SETUP_PAGE = await import('../src/public/next/views/setup/page.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = path.join(ROOT, 'src/public/next/app.js');
@@ -215,6 +220,9 @@ function makeRail() {
       const tags = scanTags(this._html);
       let match;
       if (sel === '[data-view]') match = (t) => 'data-view' in t.attrs;
+      // The Setup release: the theme pair's halves bind too (the recording
+      // keeps only [data-view] clicks; the pair is §14's).
+      else if (sel === '[data-theme-set]') return [];
       else throw new Error(`rail shim: unsupported selector ${sel}`);
       return tags.filter(match).map((t) => ({
         dataset: { view: t.attrs['data-view'] },
@@ -236,7 +244,9 @@ function makeRail() {
 // that no longer existed in the app. Extracted, not retyped.
 const NEEDED_CONSTS = ['NAV_VIEWS', 'HOSTED_VIEWS', 'FOOTER_VIEWS', 'ALL_VIEWS',
                        'VIEW_META', 'RAIL_DIVIDER_AFTER', 'HOME_VIEW'];
-const NEEDED_FNS = ['renderRail', 'pickStartView', 'escapeHtml'];
+const NEEDED_FNS = ['renderRail', 'pickStartView', 'escapeHtml',
+  // The Setup release (C2-final): the bottom group's REAL helpers.
+  'railGlyph', 'themeHalf', 'proTileHtml', 'railSetupHtml', 'railSetupInner'];
 
 /**
  * Build one sandbox around the real renderRail()/pickStartView().
@@ -277,6 +287,17 @@ function buildSandbox({ dividerAfter } = {}) {
     ${dividerLine}
     ${extractConst(appJs, 'HOME_VIEW')}
     ${extractConst(appJs, 'VIEW_META')}
+    const { railFooter, RAIL_CONTROLS, miniRingHtml, setupRailName, setupRailCaption } = __env;
+    const setupFigureNow = __env.setupFigureNow || (() => null);
+    const toggleSetup = __env.toggleSetup || (() => {});
+    const paintSetupToggles = __env.paintSetupToggles || (() => {});
+    const onThemeKey = () => {};
+    const applyTheme = () => {};
+    ${extractConst(appJs, 'railStroke')}
+    ${extractConst(appJs, 'SUN')}
+    ${extractConst(appJs, 'MOON')}
+    ${extractConst(appJs, 'TABLE')}
+    ${extractConst(appJs, 'COG')}
     ${NEEDED_FNS.map((n) => extractFunction(appJs, n)).join('\n\n')}
     return { renderRail, pickStartView, NAV_VIEWS, HOSTED_VIEWS, FOOTER_VIEWS, ALL_VIEWS,
              VIEW_META, RAIL_DIVIDER_AFTER, HOME_VIEW };
@@ -310,6 +331,8 @@ function render({ theme = 'dark', syncPending = 0, box = sandbox } = {}) {
     toggleTheme() {},
     // v4.2 — the REAL Pro switch (shared/pro.js), so the rail renders as shipped.
     proSwitchHtml: PRO.proSwitchHtml, PRO_TOOLTIP: PRO.PRO_TOOLTIP,
+    railFooter: BRAINS.railFooter, RAIL_CONTROLS: BRAINS.RAIL_CONTROLS, miniRingHtml: SETUP_PAGE.miniRingHtml,
+    setupRailName: SETUP_MODEL.railName, setupRailCaption: SETUP_MODEL.railCaption,
     navigate: (v) => navigated.push(v),
   });
   api.renderRail();
@@ -417,9 +440,21 @@ for (const v of ALL) {
   // +1: v3.76.0's Sidebar toggle (the narrow-window drawer) is a rail
   // button with a caption and no data-view — it opens a panel, not a view.
   // Its own behaviour is scripts/test-next-sidebar-drawer.js's.
-  // +1 more (v4.2): the Pro switch's caption — a switch, not a view; its own
-  // behaviour is scripts/test-pro-mode.js's.
-  eq(capTags.length, ALL.length + 2, 'one .rail-cap per button (the views, plus the Sidebar toggle and the Pro switch)');
+  // +1 more (the Setup release, C2-final): the Setup entry's caption — a
+  // toggle for the Setup panel, not a view (its own behaviour is
+  // scripts/test-setup-panel-model.js's and e2e-setup's). The Pro tile's word
+  // is `.rail-pro-word`, not a caption (v4.2's caption is retired with the
+  // old switch item).
+  eq(capTags.length, ALL.length + 2, 'one .rail-cap per button (the views, plus the Sidebar toggle and the Setup entry)');
+  const setupBtn = R.tags.find((t) => t.attrs.id === 'rail-setup');
+  ok(!!setupBtn && setupBtn.attrs['aria-controls'] === 'setup-dock' && 'data-setup-toggle' in setupBtn.attrs && setupBtn.attrs['aria-expanded'] === 'false' && !setupBtn.attrs['data-view'],
+    'the Setup entry is a toggle for the panel: aria-controls="setup-dock", aria-expanded, no data-view');
+  const proTile = R.tags.find((t) => t.attrs.id === 'rail-pro-switch');
+  ok(!!proTile && proTile.attrs.role === 'switch' && proTile.attrs['aria-label'] === 'Pro' && 'data-pro-switch' in proTile.attrs && /rail-pro-tile/.test(proTile.attrs.class || ''),
+    'the Pro tile is ONE role="switch" named "Pro", kept in step by shared/pro.js (data-pro-switch)');
+  const halves = R.tags.filter((t) => 'data-theme-set' in t.attrs);
+  ok(halves.length === 2 && halves.every((h) => h.attrs.role === 'radio') && halves.filter((h) => h.attrs['aria-checked'] === 'true').length === 1,
+    'the theme pair: two radios (sun | moon), exactly one checked');
   const toggle = R.tags.find((t) => t.attrs.id === 'rail-sidebar-toggle');
   ok(!!toggle && toggle.attrs['aria-controls'] === 'sidebar' && !toggle.attrs['data-view'],
     'the extra caption belongs to the Sidebar toggle — aria-controls="sidebar", no data-view');
@@ -1028,10 +1063,12 @@ section('§9b  THE DOMAIN-FOLD REQUEST (v3.64.0) — the third member of the fam
   const foldLiteral = (/export const ADD_SOURCES_FOLD = '([^']+)';/.exec(appJs) || [])[1] || null;
   eq(foldLiteral, 'add-sources', 'ADD_SOURCES_FOLD is exported from app.js, and is the id both sides use');
   {
-    const obSrc = readFileSync(path.join(ROOT, 'src/public/next/views/onboarding.js'), 'utf8');
-    const importBlock = (/import \{([\s\S]*?)\} from '\.\.\/app\.js';/.exec(obSrc) || [])[1] || '';
+    // The Setup release: the producer is views/setup/wire.js (it replaced
+    // views/onboarding.js; this pin moved with the door).
+    const obSrc = readFileSync(path.join(ROOT, 'src/public/next/views/setup/wire.js'), 'utf8');
+    const importBlock = (/import \{([\s\S]*?)\} from '\.\.\/\.\.\/app\.js';/.exec(obSrc) || [])[1] || '';
     ok(/\bADD_SOURCES_FOLD\b/.test(importBlock) && /\brequestDomainFold\b/.test(importBlock),
-      'views/onboarding.js imports the constant and the writer from the shell rather than typing either');
+      'views/setup/wire.js imports the constant and the writer from the shell rather than typing either');
   }
 }
 

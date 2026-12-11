@@ -308,8 +308,13 @@ section('§3  THE EXEMPTIONS ARE DIALOGS, AND EACH MUST MATCH SOMETHING');
  * its exemption stops matching and this section goes red rather than quietly
  * granting cover to a real view.
  */
+// RETIRED BY NAME (the Setup release): the 'onboarding.js' exemption and its
+// two pins ("focuses its heading BY ID", "obp-progress is a READOUT") — the
+// file was deleted. Its successor, views/setup/ (a docked region in its own
+// folder, not a views/*.js view), keeps the same shape: its own <h2
+// id="su-title" tabindex="-1"> that wire.js focuses by id
+// (scripts/test-setup-panel-model.js §12).
 const DIALOG_EXEMPT = {
-  'onboarding.js': { headingId: 'obp-title', role: 'region' },
   'shared-brain-wizard.js': { headingId: 'sbw-title', role: 'dialog' },
 };
 {
@@ -324,11 +329,6 @@ const DIALOG_EXEMPT = {
     ok(`${f}: and it has NOT adopted renderViewHeader behind this exemption’s back`,
       !src.includes('renderViewHeader('));
   }
-  ok('onboarding.js focuses its heading BY ID, so the id and tabindex are load-bearing',
-    /querySelector\('#obp-title'\)/.test(SRC['onboarding.js'])
-    && /id="obp-title" tabindex="-1"/.test(SRC['onboarding.js']));
-  ok('onboarding.js has no paragraph under its title anyway — obp-progress is a READOUT',
-    /function progressLabel\([\s\S]{0,200}done \+ ' of ' \+ list\.length/.test(SRC['onboarding.js']));
 
   // §3b — the component really cannot name a dialog. The exemption rests on
   // this, so it is measured rather than asserted from memory.
@@ -511,7 +511,6 @@ const TITLE_ALLOW = {
   // to 50, where a disclosure per row would be fifty controls.
   'memory.js': 1,            // mem-j-when: ISO stamp behind a humanised age.
   'sync.js': 0,
-  'onboarding.js': 0,
   'shared-brain-wizard.js': 0,
 };
 {

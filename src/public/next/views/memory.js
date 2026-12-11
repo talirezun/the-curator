@@ -412,6 +412,8 @@ import {
   harnessGrid, computerNameMap, computerLabel, toolInUse, WORDS as COMPUTER_WORDS, friendlyGroupName,
   // v4.13.0 (N-10, N-11): the Handoffs tab's timeline, drawers and rows.
   handoffsTimeline, saveDrawerModel, olderHandoffsModel, olderLine, everySaveSum, savesOf, saveWho, fullDate,
+  // The Setup release (§5.4): the optional "Update ready" row.
+  updateReadyOf,
 } from './projects/model.js';
 import { WHO_CAN_CONTINUE, LATEST_HANDOFF, EARLIER_WORK, EVERY_SAVE, AS_OF_BACKUP as AS_OF_BACKUP_WORD } from '../shared/words.js';
 // v4.13.0 (N-14…N-17): What they read is ONE mounted tab (package P4). This
@@ -4508,6 +4510,7 @@ function prjAgentsModel() {
     // v4.12.0 (a1/a2, C-14): the grid agent harness × computer.
     grid: data ? harnessGrid(data, { machineWord: word, pro, names: prjComputerNames() }) : null,
     files: files.map((f) => ({ name: f.name, kind: f.kind, word: f.word })),
+    update: data ? updateReadyOf(data) : null,
     filesNeed: files.some((f) => f.kind === 'needs-you'),
     skills: pro && data ? skillsFolders(data) : [],
     travel: data && (data.tools || []).length ? NOT_TRAVEL_NOTICE : null,

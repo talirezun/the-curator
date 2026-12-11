@@ -15,6 +15,13 @@
 // DOM until opened (a listbox menu, a popover) reads `isPro()` and re-renders
 // on `onProChange`. A view never stores its own Pro state.
 //
+// ── ONE STATE, TWO CONTROL SHAPES (the Setup release, owner §D C2-final) ────
+// The rail draws Pro as a framed TILE (app.js proTileHtml: the whole tile is
+// the <button role="switch" data-pro-switch>); Settings › General draws the
+// plain switch (proSwitchHtml). Both carry [data-pro-switch], so paint()
+// keeps every copy's aria-checked in step and the one delegated listener
+// turns either into setPro(!on). Neither stores a state of its own.
+//
 // ── WHERE THE STATE LIVES ───────────────────────────────────────────────────
 // On the server: `.curator-config.json` → `uiDetail` ('simple' | 'pro'),
 // through GET/POST /api/config/ui-detail, so the Electron window and a browser

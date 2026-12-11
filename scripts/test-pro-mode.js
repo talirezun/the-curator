@@ -480,9 +480,16 @@ section('§4 the wiring a browser runs');
     let _syncNeedsCount = 0; // v4.12.0: the rail's Backup badge is ◆ needs only
     let _syncNeedsUnknown = false; // fix round 3 (R6): the rail tooltip says "can’t check now"
     ${['NAV_VIEWS', 'HOSTED_VIEWS', 'FOOTER_VIEWS', 'ALL_VIEWS', 'RAIL_DIVIDER_AFTER', 'HOME_VIEW', 'VIEW_META'].map(constSrc).join('\n')}
-    ${fnSrc('escapeHtml')}
-    ${fnSrc('renderRail')}
+    // The Setup release (owner §D, C2-final): the bottom group's REAL helpers.
+    const { railFooter, RAIL_CONTROLS, miniRingHtml, setupRailName, setupRailCaption } = __env;
+    const setupFigureNow = () => null; const toggleSetup = () => {}; const paintSetupToggles = () => {};
+    const onThemeKey = () => {}; const applyTheme = () => {}; const railPlaceChosen = () => {}; const setRailMenuOpen = () => {}; const railMenuOpen = () => false; const paintMenuNeeds = () => {};
+    ${['railStroke', 'SUN', 'MOON', 'TABLE', 'COG'].map(constSrc).join('\n')}
+    ${['escapeHtml', 'railGlyph', 'themeHalf', 'proTileHtml', 'railSetupHtml', 'railSetupInner', 'renderRail'].map(fnSrc).join('\n')}
     return renderRail;`);
+  const BR = await import('../src/public/next/shared/brains.js');
+  const SM = await import('../src/public/next/views/setup/model.js');
+  const RGP = await import('../src/public/next/views/setup/page.js');
   const P2 = P;
   for (const on of [false, true]) {
     P2.__resetPro();
@@ -494,15 +501,21 @@ section('§4 the wiring a browser runs');
       icon: (n) => `<svg data-icon="${n}"></svg>`, syncBadgeTitle: () => 'Sync', syncBadgeMarkup: () => '',
       renderThemeToggleIcon() {}, renderRailActive() {}, applySyncBadge() {}, toggleTheme() {}, navigate() {},
       state: { theme: 'dark', view: 'domains' }, proSwitchHtml: P2.proSwitchHtml, PRO_TOOLTIP: P2.PRO_TOOLTIP, sidebarDrawer: () => null,
+      railFooter: BR.railFooter, RAIL_CONTROLS: BR.RAIL_CONTROLS, miniRingHtml: RGP.miniRingHtml, setupRailName: SM.railName, setupRailCaption: SM.railCaption,
     });
     render();
     const iSync = railHtml.indexOf('data-view="sync"');
-    const iPro = railHtml.indexOf('class="rail-pro"');
+    // C2-final: the Pro TILE is the switch itself (one <button role="switch">).
+    const iPro = railHtml.indexOf('class="rail-pro-tile"');
     const iSettings = railHtml.indexOf('data-view="settings"');
     ok(iSync > -1 && iSync < iPro && iPro < iSettings, `rail (${on ? 'Pro on' : 'Pro off'}): the Pro item sits between Sync and Settings — directly above Settings`, JSON.stringify({ iSync, iPro, iSettings }));
-    const between = railHtml.slice(iPro, iSettings);
-    ok(new RegExp('role="switch"[^>]*aria-checked="' + on + '"').test(between) && /aria-label="Pro"/.test(between) && />Pro<\/span>/.test(between) && /data-pro-toggle/.test(between),
-      `rail (${on ? 'Pro on' : 'Pro off'}): role="switch", aria-checked="${on}", named "Pro", captioned "Pro"`, between);
+    const between = railHtml.slice(railHtml.lastIndexOf('<button', iPro), iSettings);
+    // RETIRED BY NAME (the Setup release, C2-final): "captioned Pro" and the
+    // [data-pro-toggle] wrapper — the whole tile is the switch; its word is
+    // .rail-pro-word ("Pro" in the markup, upper-cased by CSS).
+    ok(new RegExp('role="switch"[^>]*data-pro-switch aria-checked="' + on + '"').test(between) && /aria-label="Pro"/.test(between) && /class="rail-pro-word" aria-hidden="true">Pro<\/span>/.test(between),
+      `rail (${on ? 'Pro on' : 'Pro off'}): the tile is role="switch", aria-checked="${on}", named "Pro", its word "Pro"`, between);
+    ok(/title="Pro — full tables and every detail"/.test(between) && !/Off: Simple/.test(between), 'the tile\'s tooltip is the glossary\'s (Simple has no name on screen)');
   }
 
   const settings = readFileSync(path.join(ROOT, 'src/public/next/views/settings.js'), 'utf8');
