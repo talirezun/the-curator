@@ -121,6 +121,28 @@ section('§1 Claude Code: only through `claude mcp add --scope user`');
   eq('the rest of Claude Code\'s state is the vendor\'s, untouched by us', [doc2.numStartups, doc2.mcpServers.other], [7, { command: 'o' }]);
 }
 
+section('§1b a vendor script with `#!/usr/bin/env node` finds node (PATH)');
+{
+  rmSync(CLAUDE_JSON, { force: true });
+  const p = path.join(W.BIN, 'claude');
+  writeFileSync(p, FAKE.replace(`#!${process.execPath}`, '#!/usr/bin/env node'));
+  chmodSync(p, 0o755);
+  rmSync(`${p}.mode`, { force: true });
+  const nodeDir = path.dirname(process.execPath);
+  const MIN = '/usr/bin:/bin';
+  ok('(precondition) node is not on the minimal PATH', !MIN.split(':').includes(nodeDir));
+  const minimal = { PATH: MIN, HOME };
+  const { res } = await apply(input('claude-code'), { vendorEnv: minimal });
+  eq('a minimal PATH still runs the env-node script', [res.results[0].outcome, res.results[0].reason], ['created', undefined]);
+  ok('the entry was written by the vendor', JSON.parse(readFileSync(CLAUDE_JSON, 'utf8')).mcpServers['my-curator'].command === LAUNCH.command);
+  eq('the caller\'s env object is not changed', minimal, { PATH: MIN, HOME });
+  const e = VC.withPathDirs({ PATH: MIN, HOME: '/h', SECRET: 's' }, [nodeDir, '/opt/x', 'relative', nodeDir], 'darwin');
+  eq('withPathDirs: appended, deduplicated, absolute only, nothing else touched', e, { PATH: `${MIN}:${nodeDir}:/opt/x`, HOME: '/h', SECRET: 's' });
+  eq('withPathDirs: Windows uses Path and ;', VC.withPathDirs({ Path: 'C:\\a' }, ['C:\\node'], 'win32'), { Path: 'C:\\a;C:\\node' });
+  rmSync(CLAUDE_JSON, { force: true });
+  fake('claude');
+}
+
 section('§2 refusals');
 {
   rmSync(CLAUDE_JSON, { force: true });

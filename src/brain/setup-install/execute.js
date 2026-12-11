@@ -26,7 +26,7 @@ import { appendRun, findRun, readRuns, runDirFor } from './runs.js';
 import { planSetup, defaultLocations, labelOf } from './plan.js';
 import { execJsonMerge } from './json-merge.js';
 import { execTomlAppend } from './toml-append.js';
-import { execVendor, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor } from './vendor-cli.js';
+import { execVendor, entryFingerprint, readVendorEntry, runVendor, vendorEnv, vetBinary, vendorFor, withPathDirs, appNodeDir } from './vendor-cli.js';
 import { execSkillCopy, listTree, removeTree, replaceTree, treeHash } from './skills-copy.js';
 import { execMarker, execSection } from './section-write.js';
 import { reasonWords, osWord } from './words.js';
@@ -276,7 +276,7 @@ export async function executeUndo(runId, ctx = {}, { expectBasis = null } = {}) 
       let r;
       try {
         if (u.action === 'vendor-remove') {
-          const env = c.vendorEnv || vendorEnv(c.home, platform);
+          const env = withPathDirs(c.vendorEnv || vendorEnv(c.home, platform), [appNodeDir(), path.dirname(u._bin)], platform);
           const before = readVendorEntry(u.harness, u.file, { io: c.io, platform });
           if (entryFingerprint(before.entry) !== u.basis) r = { outcome: 'refused', reason: 'changed_since' };
           else {
