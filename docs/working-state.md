@@ -91,7 +91,7 @@ projects as you have things to build inside that knowledge.
 domains/<domain>/
   wiki/                                        your knowledge — unchanged
   state/
-    <project>/project.md                       Tier 1 — the standing brief, one per project
+    <project>/project.md                       Tier 1 — the brief, one per project
     <project>/foundations/                     Tier 0 (v3.59.0) — canonical documents + manifest
     <project>/<scope>/<machine>/current.md     Tier 2 — the handoff (OVERWRITTEN each save)
     <project>/<scope>/<machine>/journal.jsonl  Tier 3 — append-only, one line per save

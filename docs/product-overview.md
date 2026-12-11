@@ -285,7 +285,7 @@ clusters, hubs and — usefully — the gaps between them.
 
 **You do not need Obsidian to read the list.** Opening a domain shows **Pages · the wiki** — every
 page with its file path, a name filter, and facets for Entities, Concepts, Summaries and **Memory**
-(the standing briefs and newest handoffs from layer 3, which are markdown in the same folder but
+(the briefs and newest handoffs from layer 3, which are markdown in the same folder but
 are not wiki pages). Long lists render 150 rows at a time behind a **Show 150 more** row, so a
 three-thousand-page domain is reachable by scrolling rather than only by filtering.
 

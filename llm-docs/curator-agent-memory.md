@@ -358,7 +358,7 @@ The app seeds a new brief from a template, so you edit a skeleton rather than fa
 
 | Section | What goes in it |
 |---|---|
-| `## Brief for new projects` | What this project is, in a few sentences (briefs written before version 4.16.0 with `## Standing brief` still work) |
+| `## Brief` | What this project is, in a few sentences (briefs written before version 4.16.0 with `## Standing brief` still work) |
 | `## Operating directives` | How you want the work done — the rules that hold every session |
 | `## Firm decisions — do not re-litigate` | Settled questions, with the reason attached |
 | `## Working model` | How you and the agent divide the work |

@@ -6150,7 +6150,7 @@ has the full version); this is the shape to aim for:
 ```markdown
 # Project brief — <name>
 
-## Brief for new projects
+## Brief
 The goal, in two or three sentences, and what "done" looks like.
 
 ## Operating directives
@@ -6165,7 +6165,7 @@ The goal, in two or three sentences, and what "done" looks like.
 - …<kind of work>: `<document>`
 ```
 
-From v4.16.0 the first heading is `## Brief for new projects`. A brief written before then with `## Standing brief` keeps working; nothing needs renaming.
+From v4.16.0 the first heading is `## Brief`. A brief written before then with `## Standing brief` keeps working; nothing needs renaming.
 
 Three short examples — only the lines that differ matter:
 

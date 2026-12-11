@@ -14,7 +14,7 @@ for why that distinction exists and what it does and does not license.
 You do not need every section. A brief with nothing but `## Operating directives`
 is a perfectly good brief.
 
-From v4.16.0 the first heading of the template is `## Brief for new projects`. A brief written
+From v4.16.0 the first heading of the template is `## Brief`. A brief written
 before then with `## Standing brief` keeps working; nothing needs renaming.
 
 ---
@@ -24,7 +24,7 @@ before then with `## Standing brief` keeps working; nothing needs renaming.
 ```markdown
 # Project brief — <project name>
 
-## Brief for new projects
+## Brief
 
 What this project is, who it is for, and what "done" looks like. Two or three
 sentences. An agent that has never seen the repo should be able to say what it is
