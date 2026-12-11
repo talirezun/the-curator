@@ -143,7 +143,7 @@ function installable(row) {
     && Array.isArray(row.files) && row.files.some((f) => f.action === 'add' || f.action === 'update');
 }
 
-function detectDeps(home) {
+export function detectDeps(home) {
   if (_detectDeps) return _detectDeps;
   const appsDirs = installAppsDirs(home);
   const deps = {};
@@ -197,7 +197,7 @@ const WIN_RESTART = 'Quit the Claude app fully (system tray → Quit), reopen it
  * the launcher path — so this route does not fork on a capability a second
  * time: routes/mcp.js's fork (owned by test-mcp-launcher.js) is the only one.
  */
-function launchNow() {
+export function launchNow() {
   const launch = buildCuratorEntry(getDomainsDir());
   // The Windows app's line is the only one carrying ELECTRON_RUN_AS_NODE (its
   // command is this process's own exe, not a launcher): 'app-binary'. Its
@@ -242,7 +242,7 @@ function restartHint(id, label, running) {
  * session's first line — the session line a bridge writes at startup carries
  * the client since v3.88.0). LABELS ONLY: neither changes a status or an offer.
  */
-async function sessionStampsById() {
+export async function sessionStampsById() {
   try {
     const u = await readUsageLinesUnion();
     if (!u.present) return { used: {}, started: {} };
