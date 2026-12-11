@@ -468,6 +468,21 @@ try {
     ok(a.body.cap && a.body.cap.bytes === 24000 && a.body.cap.tool === 'Antigravity' && a.body.cap.at === null, '…cap: Antigravity reads 24,000 bytes (the smallest cap of a LISTED tool; Codex is not listed); the whole file fits', a.body.cap);
     ok(a.body.git && a.body.git.committed === false && a.body.git.gitRepo === true, '…git: modified since the last commit → not committed', a.body.git);
 
+    // Setup release (S2): a block that equals a KNOWN earlier composition is "update ready":
+    // an OPTIONAL pill, never the fix pill (a known older block is not a need).
+    {
+      const AIm = await import('../src/public/next/shared/agent-instructions.js');
+      const known = AIm.KNOWN_BLOCKS[0];
+      const oldText = AIm.renderTemplate(`${AIm.HEADING}\n\n${AIm.composeKnownBlock(known)}`, { domain: D, project: 'ott', domainNeeded: false });
+      w(path.join(REPO, 'AGENTS.md'), `# agents\n\n${oldText}\n\n## Other\n\nOwner text.\n`);
+      const u = await file('ott', 'AGENTS.md');
+      ok(u.body.block?.state === 'update-ready' && u.body.block.pill === 'optional' && u.body.block.updateReady === true,
+        'a known earlier block reads update-ready with an OPTIONAL pill (never fix)', u.body.block);
+      w(path.join(REPO, 'AGENTS.md'), `# agents\n\n${oldText.replace('every ten tool calls', 'every eleven tool calls')}\n`);
+      const e = await file('ott', 'AGENTS.md');
+      ok(e.body.block && e.body.block.state !== 'update-ready' && e.body.block.pill !== 'optional', 'a block the person changed is NOT update-ready', e.body.block);
+    }
+
     const big = `## Working state\n\n${blk}\n\n## Log\n\n${'é'.repeat(200 * 1024)}\n`;   // é is 2 bytes: ~400 KB
     w(path.join(REPO, 'AGENTS.md'), big);
     const t = await file('ott', 'AGENTS.md');
