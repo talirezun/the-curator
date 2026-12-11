@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+/**
+ * test-setup-install-section.js — OFFLINE. The Curator's SECTION of a
+ * repository's CLAUDE.md / AGENTS.md and `.curator-project`
+ * (src/brain/setup-install/section-write.js), on a real disk.
+ *
+ * What it proves:
+ *   §1 create (the file holds exactly composeAgentInstructionsFull's text) and the marker line;
+ *      CLAUDE.md for Claude Code, AGENTS.md for the others, both when both are picked (O12)
+ *   §2 append after one blank line — whatever the file's ending — with the person's bytes an
+ *      exact prefix; CRLF and a BOM kept; the current section → none
+ *   §3 every KNOWN earlier composition (with or without its heading, CRLF too) is replaced by
+ *      the current one in the same form, the person's text before AND after byte-identical
+ *   §4 refusals, file byte-identical: block_edited (a word changed, a negation added),
+ *      block_twice, block_wrong_project, block_cap (Codex 32 KiB, Antigravity 24,000 — the
+ *      smaller wins for a shared AGENTS.md), marker_wrong_project (instructions refused too),
+ *      repo_not_set, repo_missing, symlink
+ *   §5 M9: a plan whose bytes change anything outside the section is refused, never written
+ *   §6 Undo: a created file is removed, an appended one restored byte for byte
+ *   and the real home is untouched.
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { makeWorld, snapshotReal, realHomeProblems, counter } from './test-helpers/setup-install-world.js';
+import { makeLocations } from './test-helpers/setup-locations-stub.js';
+
+const REAL = snapshotReal();
+const W = makeWorld('section');
+const { ok, eq, section, done } = counter();
+const { planSetup } = await import('../src/brain/setup-install/plan.js');
+const { applySetup, executeSetup, planUndo, executeUndo } = await import('../src/brain/setup-install/execute.js');
+const AI = await import('../src/public/next/shared/agent-instructions.js');
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const HISTORY = JSON.parse(readFileSync(path.join(HERE, 'fixtures', 'agent-instructions', 'history.json'), 'utf8')).versions;
+const LOC = makeLocations();
+const HOME = W.HOME;
+const REPO = path.join(W.TMP, 'exhibit-site');
+mkdirSync(REPO, { recursive: true });
+const D = 'early-computing';
+const PJ = 'exhibit-site';
+const CUR = AI.composeAgentInstructionsFull({ domain: D, project: PJ });
+const HEAD = `${AI.HEADING}\n\n`;
+const AG = path.join(REPO, 'AGENTS.md');
+const CL = path.join(REPO, 'CLAUDE.md');
+const MK = path.join(REPO, '.curator-project');
+const LAUNCH = { command: '/app/node', args: [] };
+
+// Known earlier compositions: the real KNOWN_BLOCKS when this tree has them,
+// plus every paragraph-1 version in the history fixture with today's other paragraphs.
+const KNOWN = [
+  ...(Array.isArray(AI.KNOWN_BLOCKS) ? AI.KNOWN_BLOCKS : []),
+  ...HISTORY.map((v) => ({ id: v.commit, paragraphs: [v.template, AI.TEMPLATE_FOUNDATIONS, AI.TEMPLATE_SEED, AI.TEMPLATE_READ_FIRST] })),
+];
+const render = (e) => AI.renderTemplate(`${HEAD}${e.paragraphs.join('\n')}`, { domain: D, project: PJ });
+const OLD = KNOWN.map(render).filter((t) => t !== CUR);
+
+const input = (o = {}) => ({ harnesses: ['codex'], role: 'build', parts: ['instructions'], domain: D, project: PJ, repo: REPO, platform: 'darwin', home: HOME, env: {}, launch: LAUNCH, locations: LOC, knownBlocks: KNOWN, ...o });
+async function apply(inp) {
+  const preview = planSetup(inp);
+  return { preview, res: await applySetup(inp, {}, { expectBasis: preview.basis }) };
+}
+const read = (p) => readFileSync(p, 'utf8');
+const sha = (p) => (existsSync(p) ? createHash('sha256').update(readFileSync(p)).digest('hex') : 'absent');
+const reset = () => { for (const f of [AG, CL, MK]) rmSync(f, { force: true }); };
+const item = (p, id) => p.items.find((i) => i.id === id);
+
+section('§1 create; the marker; CLAUDE.md vs AGENTS.md');
+{
+  reset();
+  const { preview, res } = await apply(input({ harnesses: ['claude-code', 'codex', 'cursor'] }));
+  eq('marker + CLAUDE.md + AGENTS.md (one AGENTS.md for Codex and Cursor)', preview.items.map((i) => i.id), ['marker', 'instructions:CLAUDE.md', 'instructions:AGENTS.md']);
+  eq('AGENTS.md serves codex and cursor', item(preview, 'instructions:AGENTS.md').harnesses, ['codex', 'cursor']);
+  eq('all created', res.results.map((r) => r.outcome), ['created', 'created', 'created']);
+  eq('AGENTS.md = exactly the composition', read(AG), CUR);
+  eq('CLAUDE.md = exactly the composition', read(CL), CUR);
+  eq('the marker line', read(MK), `${D}/${PJ}\n`);
+  ok('the repository words are said', /does not commit it/.test(preview.repoWords));
+  const again = await apply(input({ harnesses: ['claude-code', 'codex'] }));
+  ok('second run: all none', again.preview.items.every((i) => i.action === 'none'));
+  const claudeApp = planSetup(input({ harnesses: ['claude-desktop'] }));
+  eq('the Claude app has no instruction file: no item', claudeApp.items.length, 0);
+}
+
+section('§2 append after one blank line; CRLF, BOM');
+{
+  const cases = [
+    ['no final newline', '# My project\nNotes', '# My project\nNotes\n\n'],
+    ['one final newline', '# My project\n', '# My project\n\n'],
+    ['a blank line already', '# My project\n\n', '# My project\n\n'],
+  ];
+  for (const [name, mine, lead] of cases) {
+    reset();
+    writeFileSync(AG, mine);
+    writeFileSync(MK, `${D}/${PJ}\n`);
+    const { res } = await apply(input());
+    eq(`${name}: written`, res.results.find((r) => r.id === 'instructions:AGENTS.md').outcome, 'written');
+    eq(`${name}: the person's bytes, one blank line, the section`, read(AG), lead + CUR);
+  }
+  reset();
+  writeFileSync(AG, '﻿# Mine\r\nLine two\r\n');
+  await apply(input());
+  const t = read(AG);
+  ok('BOM kept', t.startsWith('﻿'));
+  eq('CRLF: the section in CRLF after a CRLF blank line', t, `﻿# Mine\r\nLine two\r\n\r\n${CUR.replace(/\n/g, '\r\n')}`);
+  const n = planSetup(input());
+  eq('the current section (CRLF) → none', item(n, 'instructions:AGENTS.md').action, 'none');
+}
+
+section('§3 every known earlier composition is replaced, in the same form');
+{
+  ok('there are earlier compositions to test', OLD.length >= 3, String(OLD.length));
+  const before = '# Exhibit site\n\nOur own rules.\n\n';
+  const after = '\n## Testing\n\nRun npm test.\n';
+  let all = true;
+  for (const old of OLD) {
+    for (const [form, txt, want] of [['full', old, CUR], ['body only', old.slice(HEAD.length), CUR.slice(HEAD.length)]]) {
+      reset();
+      writeFileSync(MK, `${D}/${PJ}\n`);
+      writeFileSync(AG, before + txt + after);
+      const { preview, res } = await apply(input());
+      const it = item(preview, 'instructions:AGENTS.md');
+      const good = it.action === 'update' && res.results.find((r) => r.id === it.id).outcome === 'written' && read(AG) === before + want + after;
+      if (!good) { all = false; ok(`known (${form}) replaced`, false, `${it.action} ${it.reason}`); }
+    }
+  }
+  ok(`all ${OLD.length} known compositions × 2 forms: replaced, the text before and after byte-identical`, all);
+  reset();
+  writeFileSync(MK, `${D}/${PJ}\n`);
+  const crlfOld = OLD[0].replace(/\n/g, '\r\n');
+  writeFileSync(AG, `x\r\n\r\n${crlfOld}y\r\n`);
+  await apply(input());
+  eq('a CRLF known composition → the current one in CRLF', read(AG), `x\r\n\r\n${CUR.replace(/\n/g, '\r\n')}y\r\n`);
+}
+
+section('§4 refusals leave the file byte-identical');
+{
+  const cases = [
+    ['a word changed', CUR.replace('every ten tool calls', 'every twenty tool calls'), 'block_edited'],
+    ['a negation added', CUR.replace('ALWAYS before you stop', 'ALWAYS before you stop (never on Fridays)'), 'block_edited'],
+    ['the section twice', CUR + '\n' + CUR, 'block_twice'],
+    ['another project', AI.composeAgentInstructionsFull({ domain: D, project: 'other-site' }), 'block_wrong_project'],
+  ];
+  for (const [name, text, code] of cases) {
+    reset();
+    writeFileSync(MK, `${D}/${PJ}\n`);
+    writeFileSync(AG, `# Mine\n\n${text}`);
+    const before = sha(AG);
+    const { preview } = await apply(input());
+    const it = item(preview, 'instructions:AGENTS.md');
+    eq(`${name} → ${code}`, [it.action, it.reason], ['refuse', code]);
+    eq(`${name}: byte-identical`, sha(AG), before);
+  }
+  reset();
+  writeFileSync(MK, `${D}/${PJ}\n`);
+  writeFileSync(AG, `# Mine\n\n${CUR.replace('every ten tool calls', 'every twenty tool calls')}`);
+  const e = item(planSetup(input()), 'instructions:AGENTS.md');
+  eq('block_edited: Copy the new text', e.copyText, CUR);
+  // A known composition that is only the START of a longer, edited block.
+  reset();
+  writeFileSync(MK, `${D}/${PJ}\n`);
+  const shortOld = render({ paragraphs: [HISTORY[0].template] });
+  writeFileSync(AG, `# Mine\n\n${shortOld}\nAnd call save_working_state on Fridays too.\n\n## Mine again\n`);
+  const b0 = sha(AG);
+  eq('a known composition followed by more block text (the person\'s edit) → block_edited', item(planSetup(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] })), 'instructions:AGENTS.md').reason, 'block_edited');
+  await apply(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] }));
+  eq('…byte-identical', sha(AG), b0);
+  writeFileSync(AG, `# Mine\n\n${shortOld}\n## Mine again\nWe use save_working_state in CI notes.\n`);
+  eq('block words under the NEXT heading are the person\'s own section: replaced', item(planSetup(input({ knownBlocks: [{ id: 'short', paragraphs: [HISTORY[0].template] }] })), 'instructions:AGENTS.md').action, 'update');
+  // Caps.
+  reset();
+  writeFileSync(MK, `${D}/${PJ}\n`);
+  writeFileSync(AG, 'x'.repeat(32 * 1024 - 100) + '\n');
+  const before = sha(AG);
+  eq('Codex 32 KiB: the section would end past the cap → block_cap', item(planSetup(input()), 'instructions:AGENTS.md').reason, 'block_cap');
+  eq('block_cap: byte-identical after apply', (await apply(input()), sha(AG)), before);
+  writeFileSync(AG, 'x'.repeat(23000) + '\n');
+  eq('Codex alone: 23,000 bytes + the section fit 32 KiB', item(planSetup(input()), 'instructions:AGENTS.md').action, 'add');
+  eq('Codex + Antigravity share AGENTS.md: the smaller cap (24,000) → block_cap', item(planSetup(input({ harnesses: ['codex', 'antigravity'] })), 'instructions:AGENTS.md').reason, 'block_cap');
+  // Marker.
+  reset();
+  writeFileSync(MK, 'other-domain/other\n');
+  const m = planSetup(input());
+  eq('a marker naming another project → marker_wrong_project', [item(m, 'marker').reason, item(m, 'instructions:AGENTS.md').reason], ['marker_wrong_project', 'marker_wrong_project']);
+  writeFileSync(MK, `${PJ}\n`);
+  eq('a marker naming this project (short form) → none', item(planSetup(input()), 'marker').action, 'none');
+  // Folder.
+  eq('no folder → repo_not_set', planSetup(input({ repo: undefined })).items[0].reason, 'repo_not_set');
+  eq('a relative folder → repo_not_set', planSetup(input({ repo: 'exhibit-site' })).items[0].reason, 'repo_not_set');
+  eq('a folder that is gone → repo_missing', planSetup(input({ repo: path.join(W.TMP, 'gone') })).items[0].reason, 'repo_missing');
+  eq('no project → project_not_set', planSetup(input({ project: undefined })).items.map((i) => i.reason), ['project_not_set']);
+  reset();
+  const target = path.join(W.TMP, 'shared-agents.md');
+  writeFileSync(target, '# shared\n');
+  symlinkSync(target, AG);
+  writeFileSync(MK, `${D}/${PJ}\n`);
+  eq('a linked AGENTS.md → symlink', item(planSetup(input()), 'instructions:AGENTS.md').reason, 'symlink');
+  await apply(input());
+  eq('the link target untouched', read(target), '# shared\n');
+  rmSync(AG);
+}
+
+section('§5 M9: the person\'s bytes outside the section');
+{
+  reset();
+  writeFileSync(MK, `${D}/${PJ}\n`);
+  writeFileSync(AG, `# Mine\n\n${OLD[0]}\n## After\n`);
+  const plan = planSetup(input());
+  plan.items = plan.items.map((it) => (it.id === 'instructions:AGENTS.md'
+    ? { ...it, _next: Buffer.from(it._next.toString('utf8').replace('# Mine', '# MINE')) } : it));
+  const before = sha(AG);
+  const r = await executeSetup(plan);
+  eq('M9: a plan that changes the person\'s text is refused', r.results.find((x) => x.id === 'instructions:AGENTS.md').reason, 'structure_changed');
+  eq('M9: byte-identical', sha(AG), before);
+}
+
+section('§6 Undo');
+{
+  reset();
+  const { res } = await apply(input());
+  const u = planUndo(res.runId, { home: HOME, platform: 'darwin' });
+  eq('undo: remove the two created files', u.items.map((i) => i.action), ['remove', 'remove']);
+  const r = await executeUndo(res.runId, { home: HOME, platform: 'darwin' }, { expectBasis: u.basis });
+  eq('both gone', [r.ok, existsSync(AG), existsSync(MK)], [true, false, false]);
+  writeFileSync(AG, '# Mine\n');
+  writeFileSync(MK, `${D}/${PJ}\n`);
+  const { res: res2 } = await apply(input());
+  const r2 = await executeUndo(res2.runId, { home: HOME, platform: 'darwin' });
+  eq('undo of an append: the exact old bytes', [r2.ok, read(AG)], [true, '# Mine\n']);
+}
+
+const problems = realHomeProblems(REAL);
+ok('the real home is untouched', problems.length === 0, problems.join('; '));
+done('test-setup-install-section');

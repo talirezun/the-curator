@@ -138,3 +138,59 @@ export function zipFolder(root) {
   end.writeUInt16LE(0, 20);
   return Buffer.concat([...locals, cd, end]);
 }
+
+// ─────────────────────────────────────────────────────────────────────────
+// The upload's own checks (the Setup release, contract §3.6)
+//
+// The Claude app takes a skill only as an uploaded ZIP (LOCATIONS.md §2), and
+// its support article names the two reasons an upload fails: the folder name
+// is not the skill's name, and SKILL.md is missing. So "Get the skills"
+// checks both BEFORE it hands out a zip: a zip that would be refused by the
+// app is never offered. `zipFolder` itself is unchanged (its bytes and its
+// callers stay as they were); `zipSkillForUpload` is check + zip.
+// ─────────────────────────────────────────────────────────────────────────
+
+/** The `name:` of a SKILL.md's frontmatter, or null. */
+export function skillNameOf(text) {
+  const m = /^﻿?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(String(text));
+  if (!m) return null;
+  const line = m[1].split(/\r?\n/).find((l) => /^name\s*:/.test(l));
+  if (!line) return null;
+  const v = line.replace(/^name\s*:\s*/, '').trim().replace(/^(['"])(.*)\1$/, '$2').trim();
+  return v || null;
+}
+
+/**
+ * `{ok, problems: [code], name}` for a skill folder about to be uploaded:
+ *   skill_md_missing    no regular file named exactly SKILL.md at the top
+ *   name_missing        SKILL.md has no frontmatter `name:`
+ *   folder_name_mismatch  the folder's name is not that name
+ *   symlink             the folder itself is a link
+ */
+export function checkSkillForUpload(root) {
+  const problems = [];
+  let st;
+  try { st = lstatSync(root); } catch { return { ok: false, problems: ['skill_md_missing'], name: null }; }
+  if (st.isSymbolicLink()) return { ok: false, problems: ['symlink'], name: null };
+  if (!st.isDirectory()) return { ok: false, problems: ['skill_md_missing'], name: null };
+  let names = [];
+  try { names = readdirSync(root); } catch { names = []; }
+  let name = null;
+  const md = path.join(root, 'SKILL.md');
+  let mdSt = null;
+  try { mdSt = lstatSync(md); } catch { mdSt = null; }
+  if (!names.includes('SKILL.md') || !mdSt || !mdSt.isFile()) problems.push('skill_md_missing');
+  else {
+    try { name = skillNameOf(readFileSync(md, 'utf8')); } catch { name = null; }
+    if (!name) problems.push('name_missing');
+    else if (name !== path.basename(root)) problems.push('folder_name_mismatch');
+  }
+  return { ok: problems.length === 0, problems, name };
+}
+
+/** The upload zip of a skill folder, only when the upload's checks pass. Throws with `.problems` otherwise. */
+export function zipSkillForUpload(root) {
+  const c = checkSkillForUpload(root);
+  if (!c.ok) throw Object.assign(new Error(`The skill folder cannot be uploaded: ${c.problems.join(', ')}`), { problems: c.problems });
+  return zipFolder(root);
+}

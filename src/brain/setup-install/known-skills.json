@@ -1,0 +1,401 @@
+{
+ "note": "GENERATED — see skills-copy.js header for the command. Every distinct shipped version of each skill folder at a release tag: file path (relative to the skill folder) → sha256 of its bytes.",
+ "skills": {
+  "my-curator": [
+   {
+    "from": "v3.18.0",
+    "to": "v3.39.0",
+    "files": {
+     "SKILL.md": "738b0925e1fab184478e93c745b2922af79972225a7ce8a2dfc88ccb54e75667",
+     "examples.md": "d7d3560d4676fde50beb373ea747b528bb18fc70e2cbde10fcd81669a70a3aa1"
+    }
+   },
+   {
+    "from": "v3.40.0",
+    "to": "v3.47.0",
+    "files": {
+     "SKILL.md": "4d25e89ad46ec5f24a61164c9d87bdf076cbbae5fb00ca91ad001eedbbc06c3d",
+     "examples.md": "e31c704d74459337883685e659858de29c6a605ead71927686973c588b1aabe3",
+     "maintenance.md": "faed68ec31a681bb5e2a61f7092d1aab8242250be133a94d98c44a88a48f2bca",
+     "shared-brain.md": "d036b24eed96b3bee8ed29fe4442817a7186e4d0b2b24b0bfbcc9902c36b44e5"
+    }
+   },
+   {
+    "from": "v3.48.0",
+    "to": "v3.58.0",
+    "files": {
+     "SKILL.md": "f3a0dbdf477856712d9e9a9919df29397c66065d91a09bc1aa7271e48e14cae7",
+     "examples.md": "e31c704d74459337883685e659858de29c6a605ead71927686973c588b1aabe3",
+     "maintenance.md": "faed68ec31a681bb5e2a61f7092d1aab8242250be133a94d98c44a88a48f2bca",
+     "shared-brain.md": "d036b24eed96b3bee8ed29fe4442817a7186e4d0b2b24b0bfbcc9902c36b44e5"
+    }
+   },
+   {
+    "from": "v3.59.0",
+    "to": "v3.60.0",
+    "files": {
+     "SKILL.md": "7adacb54899b8ee0e11c6362050ad148654d1c5da211ffc6b960db57c3c49197",
+     "examples.md": "e31c704d74459337883685e659858de29c6a605ead71927686973c588b1aabe3",
+     "maintenance.md": "faed68ec31a681bb5e2a61f7092d1aab8242250be133a94d98c44a88a48f2bca",
+     "shared-brain.md": "d036b24eed96b3bee8ed29fe4442817a7186e4d0b2b24b0bfbcc9902c36b44e5"
+    }
+   },
+   {
+    "from": "v3.61.0",
+    "to": "v3.61.1",
+    "files": {
+     "SKILL.md": "66fcb785bf1d0e326e659b1cec48b7bc66f90b03ea2ba4dfa6e9f69f6f4bea47",
+     "examples.md": "e31c704d74459337883685e659858de29c6a605ead71927686973c588b1aabe3",
+     "maintenance.md": "faed68ec31a681bb5e2a61f7092d1aab8242250be133a94d98c44a88a48f2bca",
+     "shared-brain.md": "d036b24eed96b3bee8ed29fe4442817a7186e4d0b2b24b0bfbcc9902c36b44e5"
+    }
+   },
+   {
+    "from": "v3.62.0",
+    "to": "v3.64.2",
+    "files": {
+     "SKILL.md": "25359b997add39c8f7bf245ca5cb847fa343819b41b96a14beaecc8382e2b2b3",
+     "examples.md": "e31c704d74459337883685e659858de29c6a605ead71927686973c588b1aabe3",
+     "maintenance.md": "faed68ec31a681bb5e2a61f7092d1aab8242250be133a94d98c44a88a48f2bca",
+     "shared-brain.md": "d036b24eed96b3bee8ed29fe4442817a7186e4d0b2b24b0bfbcc9902c36b44e5"
+    }
+   },
+   {
+    "from": "v3.65.0",
+    "to": "v3.68.1",
+    "files": {
+     "SKILL.md": "3ebfbc1e2d6b7ffc42237626a13081b85eb75a8e42e88aba6b568b1196e568bb",
+     "examples.md": "ac23605a02ac9699d23f65bbc95b18bf7f5330a68dc913af83663f76bd101385",
+     "maintenance.md": "fbabccee1770fcfd64502d77306f312731fe80f1afb247414de6d7c9961e5b6e",
+     "shared-brain.md": "bd036fa290016fb09a2d51395a6b3406e14d7b1ab43ac3dd4cca641a5369a450"
+    }
+   },
+   {
+    "from": "v3.69.0",
+    "to": "v3.69.0",
+    "files": {
+     "SKILL.md": "d1d8bbdd01a323fbd14608ab3b0fd4633b472c63d259a38b327a6aa08be2e8b8",
+     "examples.md": "ac23605a02ac9699d23f65bbc95b18bf7f5330a68dc913af83663f76bd101385",
+     "maintenance.md": "fbabccee1770fcfd64502d77306f312731fe80f1afb247414de6d7c9961e5b6e",
+     "shared-brain.md": "bd036fa290016fb09a2d51395a6b3406e14d7b1ab43ac3dd4cca641a5369a450"
+    }
+   },
+   {
+    "from": "v3.70.0",
+    "to": "v3.82.1",
+    "files": {
+     "SKILL.md": "3f64b69dd1560213260b96166eac9a4b7dede185eef69c1dffcd28b47e4cebee",
+     "examples.md": "ac23605a02ac9699d23f65bbc95b18bf7f5330a68dc913af83663f76bd101385",
+     "maintenance.md": "fbabccee1770fcfd64502d77306f312731fe80f1afb247414de6d7c9961e5b6e",
+     "shared-brain.md": "bd036fa290016fb09a2d51395a6b3406e14d7b1ab43ac3dd4cca641a5369a450"
+    }
+   },
+   {
+    "from": "v3.83.0",
+    "to": "v3.83.2",
+    "files": {
+     "SKILL.md": "e0ed0edee2a93771e89f8a039fb2bd7181deaac74bc70314c148b577f67e5eaa",
+     "examples.md": "9b89d584c15fb15aff0df07ed8d2ad75f6a09b2d284cf5946c1951c2976b8fb7",
+     "maintenance.md": "ba4b8e82fadfe1007aed8d9228cc8c798ec2bb58cfb2c66b31a31685d1150a48",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.84.0",
+    "to": "v3.90.1",
+    "files": {
+     "SKILL.md": "bac4aab7d504231989191ef878a77a4a39fc88218bd95fbeb75f5bfb23a1dc6e",
+     "examples.md": "9b89d584c15fb15aff0df07ed8d2ad75f6a09b2d284cf5946c1951c2976b8fb7",
+     "maintenance.md": "4f7382c6fae79f9fa0e568cbcf7914528a421e73287728f6b046ebcd2b8ddb61",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.91.0",
+    "to": "v3.91.0",
+    "files": {
+     "SKILL.md": "e66a018f381dd155826f4501843ee09086e3a8935a178a6e61d8099f2d58517e",
+     "examples.md": "d66df00729e8f657492e63602d909e1513b370a29d5296fed28b066948f4dd85",
+     "maintenance.md": "4f7382c6fae79f9fa0e568cbcf7914528a421e73287728f6b046ebcd2b8ddb61",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.91.1",
+    "to": "v3.92.0",
+    "files": {
+     "SKILL.md": "b759baf2299ef4c7d24ff47d6377cc7c13ab49fc67478da178e7b022212bdeec",
+     "examples.md": "d66df00729e8f657492e63602d909e1513b370a29d5296fed28b066948f4dd85",
+     "maintenance.md": "4f7382c6fae79f9fa0e568cbcf7914528a421e73287728f6b046ebcd2b8ddb61",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.93.0",
+    "to": "v3.93.1",
+    "files": {
+     "SKILL.md": "b759baf2299ef4c7d24ff47d6377cc7c13ab49fc67478da178e7b022212bdeec",
+     "examples.md": "20c467a1fc6105da2a647fdc02a667721f7113fae563e4e076c074883d254df5",
+     "maintenance.md": "a6aeb0ee66f21fb823c99d273c06f4ff4c0dc33cc455f22f15bcc49edcc9633c",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.94.0",
+    "to": "v3.94.0",
+    "files": {
+     "SKILL.md": "8329d783e65497509fcbfbb465811b5e7fc1219dae03d1f9d48d689759c9178d",
+     "examples.md": "20c467a1fc6105da2a647fdc02a667721f7113fae563e4e076c074883d254df5",
+     "maintenance.md": "a6aeb0ee66f21fb823c99d273c06f4ff4c0dc33cc455f22f15bcc49edcc9633c",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.95.0",
+    "to": "v3.96.1",
+    "files": {
+     "SKILL.md": "8329d783e65497509fcbfbb465811b5e7fc1219dae03d1f9d48d689759c9178d",
+     "examples.md": "d4900153e3b79603f28f2a7e0b0d28b560cb0c9080e830cbda829e8e0774813c",
+     "maintenance.md": "a6aeb0ee66f21fb823c99d273c06f4ff4c0dc33cc455f22f15bcc49edcc9633c",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.96.2",
+    "to": "v3.96.2",
+    "files": {
+     "SKILL.md": "b001c91e294d2941418ed103dcbff566a7b0bc048b234c4802c194725cc123d3",
+     "examples.md": "d4900153e3b79603f28f2a7e0b0d28b560cb0c9080e830cbda829e8e0774813c",
+     "maintenance.md": "a6aeb0ee66f21fb823c99d273c06f4ff4c0dc33cc455f22f15bcc49edcc9633c",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.97.0",
+    "to": "v3.98.2",
+    "files": {
+     "SKILL.md": "29bd02905fe5753530f3cbc42a0d34041619c8a5632209400c18b3650bb130e0",
+     "examples.md": "d4900153e3b79603f28f2a7e0b0d28b560cb0c9080e830cbda829e8e0774813c",
+     "maintenance.md": "a6aeb0ee66f21fb823c99d273c06f4ff4c0dc33cc455f22f15bcc49edcc9633c",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.98.3",
+    "to": "v3.98.3",
+    "files": {
+     "SKILL.md": "db680ada0bed271d9750b618b97f357f4a7eaff1e381c5cf3cc2db8dc883acb6",
+     "examples.md": "fc209be9732d5bbc85b1d6c401133d2a39889396f4852c71c54410d03412b47f",
+     "maintenance.md": "a6aeb0ee66f21fb823c99d273c06f4ff4c0dc33cc455f22f15bcc49edcc9633c",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v3.99.0",
+    "to": "v4.10.1",
+    "files": {
+     "SKILL.md": "3bdabf7e4a9dcc2d3804e8cd29b86f41d872a32c0969f23e54d2bc06c823f776",
+     "examples.md": "fc209be9732d5bbc85b1d6c401133d2a39889396f4852c71c54410d03412b47f",
+     "maintenance.md": "a6aeb0ee66f21fb823c99d273c06f4ff4c0dc33cc455f22f15bcc49edcc9633c",
+     "shared-brain.md": "e29b38e61343ed4209085cfd253f347ee2a8a0a2972c956ed6233fa0c85fd7b5"
+    }
+   },
+   {
+    "from": "v4.11.0",
+    "to": "v4.14.2",
+    "files": {
+     "SKILL.md": "982c66f2bf0adab685320e4aa915b1e01e163ee8aa6a732a6ff5255347266452",
+     "examples.md": "1ead41473006bafa5b2c7f5bb15d16407919c9fe1a805f9175a98092d09dbbdc",
+     "maintenance.md": "a947ddeea01f486144d6da00329ad821cf35addd224fd816420453e03fa63fa2",
+     "shared-brain.md": "c03383641129817b06b15ecfc2d4aad48900bf6e281f928af716ebe956fb9b84"
+    }
+   },
+   {
+    "from": "v4.15.0",
+    "to": "v4.15.0",
+    "files": {
+     "SKILL.md": "8ef021ff7713eba14bc6bcc14661eed6ba501e07f0f0161817a2d6874abadf67",
+     "examples.md": "a6d84f66b2fe06216d8b54f9e93ba8c38b8fc341f967c541179f644be01c370e",
+     "maintenance.md": "d91eba8e750cc9db28bab60a5405982e59a951d0babe40dc18d8d90479470089",
+     "shared-brain.md": "4aa4c42e332c62691207bfd20c03f16baf013032e3b5873eec09f4ac9cc7d20b"
+    }
+   }
+  ],
+  "curator-continuity": [
+   {
+    "from": "v3.18.0",
+    "to": "v3.23.1",
+    "files": {
+     "SKILL.md": "bf293948720b4473891cd81ee938bf8dfc9d78974905801a17a70aeed2f1aa13",
+     "examples.md": "b74c5f524f252a5c6e7aa6c91d2eb75e44f31bbcb7333be77d8bb2511537fa91"
+    }
+   },
+   {
+    "from": "v3.24.0",
+    "to": "v3.24.2",
+    "files": {
+     "SKILL.md": "95921c0752b41004cfff26daf3a5aa6f7d5d512bde6a34dc60bb80c3ca26dfa4",
+     "examples.md": "b74c5f524f252a5c6e7aa6c91d2eb75e44f31bbcb7333be77d8bb2511537fa91"
+    }
+   },
+   {
+    "from": "v3.29.0",
+    "to": "v3.33.0",
+    "files": {
+     "SKILL.md": "bb5a6dc4a43a386de93d0133a2e1ca29911291a427647066916e1b9fa1a4689e",
+     "examples.md": "b74c5f524f252a5c6e7aa6c91d2eb75e44f31bbcb7333be77d8bb2511537fa91"
+    }
+   },
+   {
+    "from": "v3.34.0",
+    "to": "v3.34.0",
+    "files": {
+     "SKILL.md": "61034a62da87d3c6291efdb074e2721a6e8e57a63a7587093e522e66ecaa7b9d",
+     "examples.md": "b74c5f524f252a5c6e7aa6c91d2eb75e44f31bbcb7333be77d8bb2511537fa91"
+    }
+   },
+   {
+    "from": "v3.35.0",
+    "to": "v3.38.1",
+    "files": {
+     "SKILL.md": "4dfb9d502f9e6f50ff902f120b8b34f4898b2ca064ef0f880c2703a50a3156e4",
+     "examples.md": "05a89145fd22d1b67c981dbccc2c345fbb2ae9522ec3ab6654b44dbb1e7dd57a"
+    }
+   },
+   {
+    "from": "v3.39.0",
+    "to": "v3.39.0",
+    "files": {
+     "SKILL.md": "c007fdc3aac036fe48049c840ba7045ab25552f6d43d6a1b41f97b2f8ac7be5a",
+     "examples.md": "05a89145fd22d1b67c981dbccc2c345fbb2ae9522ec3ab6654b44dbb1e7dd57a"
+    }
+   },
+   {
+    "from": "v3.40.0",
+    "to": "v3.47.0",
+    "files": {
+     "SKILL.md": "5a4bdbe57cfaeb607917fedb78246a5224c066b52759f13590e1927d9c862dda",
+     "brief-authority.md": "45f59f7a4988c68cf63be5f7cca560966abd43b087cfcae97369a63681d50d26",
+     "examples.md": "b78f5ef837081cf9cb5fb671b812d2be73c84d16097061ecaa3396a6de2de5e6"
+    }
+   },
+   {
+    "from": "v3.48.0",
+    "to": "v3.51.0",
+    "files": {
+     "SKILL.md": "be6a8ffe0613d6a1fd6033369044e23c4a67144d47f58043e010923d9df0df31",
+     "brief-authority.md": "c273b3df31c76df087cd1fba458819d84e098873592376e1092f2061b2e3f1b0",
+     "examples.md": "b78f5ef837081cf9cb5fb671b812d2be73c84d16097061ecaa3396a6de2de5e6"
+    }
+   },
+   {
+    "from": "v3.52.0",
+    "to": "v3.58.0",
+    "files": {
+     "SKILL.md": "5544bb0a74e359162b7674bcc8da708f7cf1d01d98e6233076d7ed2a5385dce1",
+     "brief-authority.md": "c273b3df31c76df087cd1fba458819d84e098873592376e1092f2061b2e3f1b0",
+     "examples.md": "b78f5ef837081cf9cb5fb671b812d2be73c84d16097061ecaa3396a6de2de5e6"
+    }
+   },
+   {
+    "from": "v3.59.0",
+    "to": "v3.60.0",
+    "files": {
+     "SKILL.md": "08d2ca744a0772d51e7b4af58b3ae4fbc6503c39c67a510556be5033c18b8d55",
+     "brief-authority.md": "c273b3df31c76df087cd1fba458819d84e098873592376e1092f2061b2e3f1b0",
+     "examples.md": "b78f5ef837081cf9cb5fb671b812d2be73c84d16097061ecaa3396a6de2de5e6"
+    }
+   },
+   {
+    "from": "v3.61.0",
+    "to": "v3.61.1",
+    "files": {
+     "SKILL.md": "d225c80189d52d86fe80d7546ebcf01421b0a796ea883ced42985fda7fc41078",
+     "brief-authority.md": "c273b3df31c76df087cd1fba458819d84e098873592376e1092f2061b2e3f1b0",
+     "examples.md": "b78f5ef837081cf9cb5fb671b812d2be73c84d16097061ecaa3396a6de2de5e6"
+    }
+   },
+   {
+    "from": "v3.62.0",
+    "to": "v3.64.2",
+    "files": {
+     "SKILL.md": "49057c7450b19ba9c4de7f553d51124fe6007706c4665d895266d52542977ea2",
+     "brief-authority.md": "c273b3df31c76df087cd1fba458819d84e098873592376e1092f2061b2e3f1b0",
+     "examples.md": "b78f5ef837081cf9cb5fb671b812d2be73c84d16097061ecaa3396a6de2de5e6"
+    }
+   },
+   {
+    "from": "v3.65.0",
+    "to": "v3.68.1",
+    "files": {
+     "SKILL.md": "5fbccc15c1f29e11d56cdcc73748c6bde43cd8bd4c5536b075cdc6890c6af81f",
+     "brief-authority.md": "a95faf3d43ea0c25e1a2f72b325182e09d13a1126c8026477ba75801ec6a0daf",
+     "examples.md": "314ef13758de60a74f0f3a70ded2752252afca86be3560a3dca2bd9c633bb6a0"
+    }
+   },
+   {
+    "from": "v3.69.0",
+    "to": "v3.69.0",
+    "files": {
+     "SKILL.md": "6059a92950ad80bb53ca9c259798d4b55283a95d0be89c6a39f93fd441bcf794",
+     "brief-authority.md": "a95faf3d43ea0c25e1a2f72b325182e09d13a1126c8026477ba75801ec6a0daf",
+     "examples.md": "314ef13758de60a74f0f3a70ded2752252afca86be3560a3dca2bd9c633bb6a0"
+    }
+   },
+   {
+    "from": "v3.70.0",
+    "to": "v3.72.2",
+    "files": {
+     "SKILL.md": "c81243fca75c51fa1035a8fe10a5fd32c3da3059b64839facf3858659f850ac9",
+     "brief-authority.md": "a95faf3d43ea0c25e1a2f72b325182e09d13a1126c8026477ba75801ec6a0daf",
+     "examples.md": "314ef13758de60a74f0f3a70ded2752252afca86be3560a3dca2bd9c633bb6a0"
+    }
+   },
+   {
+    "from": "v3.72.3",
+    "to": "v3.73.0",
+    "files": {
+     "SKILL.md": "cf788499d088782001497a73944b790aa3925684930b33ed86ac2c4069401a4e",
+     "brief-authority.md": "a95faf3d43ea0c25e1a2f72b325182e09d13a1126c8026477ba75801ec6a0daf",
+     "examples.md": "314ef13758de60a74f0f3a70ded2752252afca86be3560a3dca2bd9c633bb6a0"
+    }
+   },
+   {
+    "from": "v3.74.0",
+    "to": "v3.75.0",
+    "files": {
+     "SKILL.md": "3a8cedd397acdce160cb43e04a7c59c0164e2b74dbff9cd824351671a80f8b83",
+     "brief-authority.md": "a95faf3d43ea0c25e1a2f72b325182e09d13a1126c8026477ba75801ec6a0daf",
+     "examples.md": "1c0d92b44ea11e36b548d2d22ce47ff07775cc7f828c79b2d8338d9ba5d42088"
+    }
+   },
+   {
+    "from": "v3.76.0",
+    "to": "v3.76.0",
+    "files": {
+     "SKILL.md": "8369d563a68cc9908f12d9c25bd10a901cf5da40df44058e49222fae844a8c5f",
+     "brief-authority.md": "a95faf3d43ea0c25e1a2f72b325182e09d13a1126c8026477ba75801ec6a0daf",
+     "examples.md": "6c653ab6a2e16d87561751407314705c5b07f0661655c32b8825b2615c757ac0"
+    }
+   },
+   {
+    "from": "v3.76.1",
+    "to": "v4.14.2",
+    "files": {
+     "SKILL.md": "5f8302de2af3aedcb8bdbb5351d58c6d03b92dedaaca37d2b0d37d261c64858d",
+     "brief-authority.md": "a95faf3d43ea0c25e1a2f72b325182e09d13a1126c8026477ba75801ec6a0daf",
+     "examples.md": "6c653ab6a2e16d87561751407314705c5b07f0661655c32b8825b2615c757ac0"
+    }
+   },
+   {
+    "from": "v4.15.0",
+    "to": "v4.15.0",
+    "files": {
+     "SKILL.md": "c87c10b6ea602bca1c739c8a72c9b0677d73aa66d355d681d582cec4c2d5e342",
+     "brief-authority.md": "60139de4f72260451615ed3485008e5e2cd9cf6dfb4afb709b2d95a6d5d15c0e",
+     "examples.md": "7c5888d8f500a7e9a1705f8593a4e14558b546ee851ba92b84563730f5dd7c83"
+    }
+   }
+  ]
+ }
+}

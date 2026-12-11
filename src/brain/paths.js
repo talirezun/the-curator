@@ -867,6 +867,36 @@ export function getSetupReadingsDir() {
 }
 
 /**
+ * Setup's installer (src/brain/setup-install/, the Setup release): every
+ * write it makes into ANOTHER application's files, or into a repository's
+ * CLAUDE.md / AGENTS.md / .curator-project, is copied here first, one folder
+ * per run (`<runId>/`), and the run log lists what each run changed so Undo
+ * can put it back for 30 days. OUTSIDE `domains/` and never synced: a copy is
+ * a fact about THIS computer's files (and an MCP settings file can hold other
+ * servers' API keys in their env blocks), so the folder is 0700 and every
+ * copy 0600. Never beside a repository file: a copy there would show up in
+ * `git status` and could be committed.
+ *
+ * All three live under ONE folder, `.setup-install/`, so a repo-mode install
+ * (user data = the app checkout) needs one ignore line, not three.
+ *
+ * Pure resolvers — never create anything.
+ */
+export function getSetupInstallDir() {
+  return userDataPath('.setup-install');
+}
+export function getSetupBackupsDir() {
+  return userDataPath('.setup-install', 'backups');
+}
+export function getSetupRunsPath() {
+  return userDataPath('.setup-install', 'runs.jsonl');
+}
+/** One apply in flight across processes (the app's route AND `my-curator setup`). */
+export function getSetupLockPath() {
+  return userDataPath('.setup-install', 'setup-install.lock');
+}
+
+/**
  * Which pages recent ingests created, one JSON file per domain, written by
  * `src/brain/recent-new-pages.js`. OUTSIDE `domains/` like the two around it: it
  * only orders this machine's duplicate scan. Lost, the scan uses its old order.

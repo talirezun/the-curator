@@ -1,0 +1,279 @@
+/**
+ * Setup installer — the VENDOR COMMAND writer (`vendor-cli`): `claude mcp
+ * add`, `codex mcp add`, `agy mcp add`, `opencode mcp add`.
+ *
+ * Owner decision O3: the vendor's own command first, where it is verified and
+ * a REAL executable is on this computer. It is the only way Claude Code is
+ * ever connected: `~/.claude.json` is Claude Code's live app state, rewritten
+ * by the running app, and is never written by this app (contract F5).
+ *
+ * RULES
+ *   - ARGV ONLY: `execFile(absBinary, argv)` with `shell: false` — never a
+ *     shell, never a command string. The argv is built from the launch line
+ *     (`buildCuratorEntry()`, passed in) by the per-harness builders below.
+ *   - A REAL EXECUTABLE: the binary is the absolute path the caller found on
+ *     PATH (harness-detect.js `detectClis`). Its realpath must be a regular
+ *     file; on POSIX with an execute bit; on Windows an `.exe` — an npm
+ *     `.cmd`/`.bat` shim needs a shell to run (Node refuses it with EINVAL
+ *     since the 2024 batch-file fix), so it is refused `cli_script_shim` and
+ *     the file writer or the prompt does that part (contract F4).
+ *   - MINIMAL ENV: an allow-list (PATH, HOME, the OS folders, locale, temp),
+ *     HOME/USERPROFILE set to the home the plan resolved against. No API key,
+ *     no token reaches the vendor's process.
+ *   - 20 s TIMEOUT per command; stdin closed (an interactive prompt ends).
+ *   - BEFORE: the vendor's file is backed up into this run's folder (the
+ *     location comes from the verified table, never from the vendor). AFTER:
+ *     the file is re-read and our entry must equal the planned one
+ *     (`entryMatches` / `tomlEntryMatches`), else `cli_unverified_result` — the
+ *     copy is kept and nothing is auto-restored (the vendor's own tool wrote
+ *     the file).
+ *   - The compare-and-swap is on OUR ENTRY, not the whole file: the vendor
+ *     merges the rest of its own file, and Claude Code rewrites `~/.claude.json`
+ *     continuously, so a whole-file hash would refuse every time it ran.
+ *
+ * TEST SEAM: under a test process (`CURATOR_TEST_USER_DATA_DIR` or
+ * `CURATOR_TEST_INSTALL_HOME`) a binary whose realpath is not inside the OS
+ * temp folder is refused `cli_not_found` — a suite that forgets to point at a
+ * fake binary can never start the maintainer's real `claude`.
+ */
+import { execFile } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { realpathSync } from 'node:fs';
+import { MCP_SERVER_NAME, adapterFor, mcpEntryFor } from '../harness-adapters.js';
+import { entryMatches } from '../mcp-install.js';
+import { ABSENT, readExact, sha256, backupBytes, decodeUtf8, hasBom } from './common.js';
+import { readTomlServer, tomlEntryMatches } from './toml-append.js';
+
+export const VENDOR_TIMEOUT_MS = 20_000;
+/** Vendor files can be larger than an MCP file we would rewrite (Claude Code's state). Read-only use. */
+export const VENDOR_READ_MAX = 64 * 1024 * 1024;
+
+/**
+ * How to READ each vendor's file after its command ran (the post-check).
+ * The ARGV itself comes from the location table (`harness-locations.js`
+ * `vendorAddArgv` / `vendorRemoveArgv`, contract §3.3) — one argv table, not
+ * two. `bin` here is only a cross-check that the table names the same binary.
+ */
+export const VENDORS = Object.freeze({
+  'claude-code': Object.freeze({ bin: 'claude', file: { format: 'json', key: 'mcpServers' } }),
+  codex: Object.freeze({ bin: 'codex', file: { format: 'toml' } }),
+  antigravity: Object.freeze({ bin: 'agy', file: { format: 'json', key: 'mcpServers' } }),
+  opencode: Object.freeze({ bin: 'opencode', file: { format: 'opencode' } }),
+});
+
+export function vendorFor(harness) { return VENDORS[harness] || null; }
+
+function testProcess() {
+  return !!(process.env.CURATOR_TEST_USER_DATA_DIR || process.env.CURATOR_TEST_INSTALL_HOME);
+}
+
+/**
+ * Is `bin` a binary this writer may run? `{ok: true, bin, real}` or
+ * `{ok: false, reason}`. `io.realpath`/`io.lstat` are injectable.
+ */
+export function vetBinary(bin, { platform, io }) {
+  const PP = platform === 'win32' ? path.win32 : path;
+  if (typeof bin !== 'string' || !bin || !PP.isAbsolute(bin)) return { ok: false, reason: 'cli_not_found' };
+  if (platform === 'win32' && !/\.exe$/i.test(bin)) return { ok: false, reason: 'cli_script_shim' };
+  let real;
+  try { real = io.realpath(bin); } catch { return { ok: false, reason: 'cli_not_found' }; }
+  if (platform === 'win32' && !/\.exe$/i.test(real)) return { ok: false, reason: 'cli_script_shim' };
+  let st;
+  try { st = io.lstat(real); } catch { return { ok: false, reason: 'cli_not_found' }; }
+  if (!st.isFile()) return { ok: false, reason: 'cli_not_found' };
+  if (platform !== 'win32' && (st.mode & 0o111) === 0) return { ok: false, reason: 'cli_not_found' };
+  if (testProcess()) {
+    let tmp;
+    try { tmp = realpathSync(os.tmpdir()); } catch { tmp = os.tmpdir(); }
+    const r = path.resolve(real);
+    if (!(r === tmp || r.startsWith(tmp + path.sep))) return { ok: false, reason: 'cli_not_found' };
+  }
+  return { ok: true, bin, real };
+}
+
+/** The env a vendor command runs with: an allow-list, HOME pinned to the plan's home. */
+export const VENDOR_ENV_ALLOW = Object.freeze([
+  'PATH', 'Path', 'PATHEXT', 'SystemRoot', 'SYSTEMROOT', 'windir', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME',
+  'XDG_DATA_HOME', 'CODEX_HOME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TMPDIR', 'TEMP', 'TMP', 'USER', 'LOGNAME', 'USERNAME',
+]);
+export function vendorEnv(home, platform, src = process.env) {
+  const env = {};
+  for (const k of VENDOR_ENV_ALLOW) if (typeof src[k] === 'string') env[k] = src[k];
+  if (home) { env.HOME = home; if (platform === 'win32') env.USERPROFILE = home; }
+  return env;
+}
+
+/** Run one vendor command, argv only. Resolves `{code, timedOut, stderrFirst, error}`; never rejects. */
+export function runVendor(bin, argv, { env, timeoutMs = VENDOR_TIMEOUT_MS, exec = execFile } = {}) {
+  if (!Array.isArray(argv) || argv.some((a) => typeof a !== 'string')) return Promise.resolve({ code: null, error: 'bad_argv' });
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = exec(bin, argv, {
+        shell: false, windowsHide: true, timeout: timeoutMs, env, maxBuffer: 1024 * 1024, killSignal: 'SIGKILL',
+      }, (err, stdout, stderr) => {
+        const first = String(stderr || '').split('\n').map((s) => s.trim()).find(Boolean) || '';
+        if (!err) { resolve({ code: 0, timedOut: false, stderrFirst: first }); return; }
+        const timedOut = !!(err.killed && (err.signal === 'SIGKILL' || err.signal === 'SIGTERM')) || err.code === 'ETIMEDOUT';
+        resolve({ code: typeof err.code === 'number' ? err.code : null, timedOut, stderrFirst: first.slice(0, 300), error: typeof err.code === 'string' ? err.code : null });
+      });
+      if (child && child.stdin) { try { child.stdin.end(); } catch { /* closed */ } }
+    } catch (e) { resolve({ code: null, error: e && e.code ? e.code : 'spawn_failed' }); }
+  });
+}
+
+/** The planned entry in the vendor file's own shape, for the post-check. */
+function plannedFor(harness, launch) {
+  return mcpEntryFor(harness === 'opencode' ? 'opencode' : harness, launch);
+}
+
+/**
+ * Our entry in the vendor's file, read only. `{state: 'missing'|'ok'|'cant-read',
+ * sha, entry (undefined = not there; null = there but not readable), reason?}`.
+ */
+export function readVendorEntry(harness, file, { io, platform }) {
+  const v = vendorFor(harness);
+  const cur = readExact(file, io, { platform, maxBytes: VENDOR_READ_MAX });
+  if (cur.state === 'missing') return { state: 'missing', sha: ABSENT, entry: undefined };
+  if (cur.state !== 'ok' && cur.reason !== 'read_only') return { state: 'cant-read', reason: cur.reason, sha: cur.sha };
+  const text = decodeUtf8(hasBom(cur.bytes) ? cur.bytes.subarray(3) : cur.bytes);
+  if (text === null) return { state: 'cant-read', reason: 'unreadable_text', sha: cur.sha };
+  if (v.file.format === 'toml') {
+    const r = readTomlServer(text);
+    return { state: 'ok', sha: cur.sha, bytes: cur.bytes, mode: cur.mode, entry: r.found ? r.entry : undefined };
+  }
+  let doc;
+  try { doc = JSON.parse(v.file.format === 'opencode' ? stripJsonc(text) : text); } catch { return { state: 'cant-read', reason: 'invalid_json', sha: cur.sha }; }
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return { state: 'cant-read', reason: 'not_object', sha: cur.sha };
+  let entry;
+  if (v.file.format === 'opencode') {
+    const m = doc.mcp && typeof doc.mcp === 'object' ? doc.mcp : null;
+    if (m && m.servers && typeof m.servers === 'object' && Object.hasOwn(m.servers, MCP_SERVER_NAME)) entry = m.servers[MCP_SERVER_NAME];
+    else if (m && Object.hasOwn(m, MCP_SERVER_NAME)) entry = m[MCP_SERVER_NAME];
+  } else {
+    const s = doc[v.file.key];
+    entry = s && typeof s === 'object' && !Array.isArray(s) && Object.hasOwn(s, MCP_SERVER_NAME) ? s[MCP_SERVER_NAME] : undefined;
+  }
+  return { state: 'ok', sha: cur.sha, bytes: cur.bytes, mode: cur.mode, entry };
+}
+
+/** Comments and trailing commas out of a JSONC text — for READING only. */
+function stripJsonc(text) {
+  let out = '';
+  let i = 0;
+  let inStr = false;
+  while (i < text.length) {
+    const c = text[i];
+    if (inStr) { out += c; if (c === '\\') { out += text[i + 1] || ''; i += 2; continue; } if (c === '"') inStr = false; i++; continue; }
+    if (c === '"') { inStr = true; out += c; i++; continue; }
+    if (c === '/' && text[i + 1] === '/') { const e = text.indexOf('\n', i); i = e === -1 ? text.length : e; continue; }
+    if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); i = e === -1 ? text.length : e + 2; continue; }
+    out += c; i++;
+  }
+  return out.replace(/,(\s*[}\]])/g, '$1');
+}
+
+/** Does the vendor file's entry equal the planned one, in that harness's shape? */
+export function vendorEntryMatches(harness, entry, launch) {
+  if (entry === undefined || entry === null) return false;
+  const v = vendorFor(harness);
+  if (v.file.format === 'toml') return tomlEntryMatches(entry, launch);
+  if (v.file.format === 'opencode') {
+    const want = [launch.command, ...(Array.isArray(launch.args) ? launch.args.map(String) : [])];
+    const got = Array.isArray(entry?.command) ? entry.command : null;
+    return !!got && got.length === want.length && got.every((x, i) => x === want[i]) && (entry.type === undefined || entry.type === 'local');
+  }
+  const planned = plannedFor(harness, launch);
+  if (!planned.ok) return false;
+  const p = launch.env && Object.keys(launch.env).length ? { ...planned.entry, env: { ...launch.env } } : planned.entry;
+  return entryMatches(entry, p, false);
+}
+
+/** A stable fingerprint of our entry (the vendor writer's compare-and-swap). */
+export function entryFingerprint(entry) {
+  if (entry === undefined) return ABSENT;
+  return sha256(Buffer.from(JSON.stringify(canon(entry)), 'utf8'));
+}
+function canon(v) {
+  if (Array.isArray(v)) return v.map(canon);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])]));
+  return v;
+}
+
+/**
+ * Plan one vendor command. `add` / `remove` are the location table's answers
+ * (`{ok, bin, argv}` or `{ok: false, refusal}`); `bin` is the absolute path
+ * found on PATH for `add.bin`. Returns `{applies: false, reason}` when this
+ * method cannot be used here (the planner tries the next one), else a partial
+ * item `{applies: true, action, reason?, basis, _bin, _argvs, diff}`.
+ */
+export function planVendor({ harness, file, launch, io, platform, bin, add, remove }) {
+  const v = vendorFor(harness);
+  if (!v) return { applies: false, reason: 'no_writer' };
+  if (!add || !add.ok) return { applies: false, reason: add && add.refusal === 'cli_env_unverified' ? 'cli_env_unsupported' : 'no_writer' };
+  if (add.bin !== v.bin) return { applies: false, reason: 'no_writer' };
+  const vet = vetBinary(bin, { platform, io });
+  if (!vet.ok) return { applies: false, reason: vet.reason };
+  const cur = readVendorEntry(harness, file, { io, platform });
+  if (cur.state === 'cant-read') return { applies: true, action: 'refuse', reason: cur.reason || 'unopenable', basis: cur.sha };
+  const basis = entryFingerprint(cur.entry);
+  if (cur.entry !== undefined && vendorEntryMatches(harness, cur.entry, launch)) return { applies: true, action: 'none', basis };
+  let argvs = [[...add.argv]];
+  let action = 'add';
+  if (cur.entry !== undefined) {
+    // An entry that is not ours-as-planned: remove, then add. A vendor whose
+    // remove is not verified cannot update — the prompt does it.
+    if (!remove || !remove.ok) return { applies: true, action: 'refuse', reason: 'no_writer', basis };
+    argvs = [[...remove.argv], [...add.argv]];
+    action = 'update';
+  }
+  return {
+    applies: true,
+    action,
+    basis,
+    diff: { before: null, after: argvs.map((a) => [v.bin, ...a].join(' ')).join('\n') },
+    _bin: vet.bin,
+    _argvs: argvs,
+  };
+}
+
+/**
+ * Execute one planned vendor command (the lock is held by the caller).
+ * Order: re-read + entry CAS → backup of the vendor's file → run argv(s) →
+ * re-read → our entry must equal the planned one.
+ */
+export async function execVendor(item, ctx) {
+  const { io, platform, runDir, slot, launch } = ctx;
+  const vet = vetBinary(item._bin, { platform, io });
+  if (!vet.ok) return { outcome: 'refused', reason: vet.reason };
+  const cur = readVendorEntry(item.harness, item.file, { io, platform });
+  if (cur.state === 'cant-read') return { outcome: 'refused', reason: cur.reason || 'unopenable' };
+  if (entryFingerprint(cur.entry) !== item.basis) return { outcome: 'refused', reason: 'config_changed' };
+  let backup = null;
+  if (cur.state === 'ok') {
+    try { backup = backupBytes(runDir, slot, item.file, cur.bytes, io); } catch { return { outcome: 'refused', reason: 'backup_failed' }; }
+  }
+  const env = ctx.vendorEnv || vendorEnv(ctx.home, platform);
+  const argvs = [];
+  for (const argv of item._argvs) {
+    argvs.push(argv);
+    const r = await runVendor(vet.bin, argv, { env, timeoutMs: ctx.vendorTimeoutMs || VENDOR_TIMEOUT_MS, exec: ctx.exec });
+    if (r.timedOut) return { outcome: 'refused', reason: 'cli_timeout', backup, argvs, shaBefore: cur.sha };
+    if (r.code !== 0) return { outcome: 'refused', reason: 'cli_failed', detail: r.stderrFirst || r.error || '', backup, argvs, shaBefore: cur.sha };
+  }
+  const after = readVendorEntry(item.harness, item.file, { io, platform });
+  if (after.state !== 'ok' || !vendorEntryMatches(item.harness, after.entry, launch)) {
+    return { outcome: 'refused', reason: 'cli_unverified_result', backup, argvs, shaBefore: cur.sha, shaAfter: after.sha || null };
+  }
+  return {
+    outcome: cur.state === 'ok' ? 'written' : 'created',
+    backup, argvs, shaBefore: cur.sha, shaAfter: after.sha,
+    entryAfter: entryFingerprint(after.entry),
+  };
+}
+
+/** The harness's adapter row says this vendor command exists (data agreement, for the tests). */
+export function adapterAddLine(harness) {
+  return adapterFor(harness)?.mcpConfig?.cli?.add || null;
+}
