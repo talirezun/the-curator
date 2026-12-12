@@ -686,7 +686,12 @@ export function isAutomatic(id, platform) {
  * settings entry wins where both exist (the app merges config over extensions).
  */
 export function extensionFacts({ platform, home, claudeMcp }) {
-  const settings = !!(claudeMcp && (claudeMcp.action === 'none' || claudeMcp.action === 'update' || claudeMcp.reason === 'entry_has_own_keys'));
+  let settings = !!(claudeMcp && (claudeMcp.action === 'none' || claudeMcp.action === 'update' || claudeMcp.reason === 'entry_has_own_keys'));
+  // A refused plan (the app running, a file it cannot change) still says whether OUR entry is there: read it.
+  if (!settings && claudeMcp && typeof claudeMcp.file === 'string') {
+    const r = readExact(claudeMcp.file, dep('io') || defaultIO(), { platform, maxBytes: 4 * 1024 * 1024 });
+    if (r.state === 'ok') { try { const j = JSON.parse(r.bytes.toString('utf8').replace(/^\uFEFF/, '')); settings = !!(j && j.mcpServers && Object.hasOwn(j.mcpServers, 'my-curator')); } catch { /* unreadable: unknown */ } }
+  }
   const supported = extensionSupported(platform);
   let installed = null;
   try { installed = extensionInstalled({ platform, home, io: dep('io') || defaultIO() }); } catch { installed = null; }

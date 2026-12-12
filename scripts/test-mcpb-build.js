@@ -158,6 +158,9 @@ section('§5 the switch and the routes');
     R.dropHarnessesCache();
     h = (await (await fetch(`${ORIGIN}/api/setup/connect/harnesses`)).json()).harnesses.find((x) => x.id === 'claude-desktop');
     eq('both → the settings entry wins (the app merges config over extensions); never removed by Setup', [h.extension.active, h.extension.settings, existsSync(cfgFile)], ['settings', true, true]);
+    R.__setSetupDeps({ ...base, extensionEnv: {}, clis: { checked: true, byBin: {} }, detected: { 'claude-desktop': true }, running: { 'claude-desktop': { checked: true, running: true } }, env: {}, presence: { here: [] }, usage: { used: {}, started: {} } });
+    h = (await (await fetch(`${ORIGIN}/api/setup/connect/harnesses`)).json()).harnesses.find((x) => x.id === 'claude-desktop');
+    eq('…still "settings entry" while the Claude app runs (its plan is refused, the entry is read)', h.extension.active, 'settings');
   } finally { R.__setSetupDeps(null); server.close(); }
 }
 
