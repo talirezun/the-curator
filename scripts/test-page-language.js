@@ -1197,10 +1197,11 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
     ok(primaryCount(html) <= 1, m + ': at most ONE primary', primaryCount(html));
     ok(!/btn-primary[^"]*"\s+id="prj-connect"/.test(html), m + ': Connect an agent harness is never the primary (P7-10)');
     if (tab === 'now') {
-      ok(primaryCount(html) === 1, m + ': Next session has its ONE primary');
+      // v4.17.0 (owner A8, package P1): RETIRED BY NAME 'Next session has its ONE primary' and 'the first
+      // needs-you fix wins the primary' — a need's fix is a secondary door ("Fix in Setup") or a run that stays.
       if (!isCalm) {
         const home = (/<section class="kit-home-needs"[\s\S]*?<\/section>/.exec(html) || [''])[0];
-        ok(home && primaryCount(home) === 1, m + ': the first needs-you fix wins the primary (in "Before your next session")');
+        ok(home && primaryCount(home) === 0, m + ': no needs-you fix is the primary (the doors are secondary)');
       } else {
         ok(/btn-primary[^"]*"\s+id="prj-copy-continue"/.test(html), m + ': nothing needs you — Copy “continue” prompt is the one primary');
       }
@@ -1218,7 +1219,8 @@ section('§11 PAGES HELD TO THE CONTRACT: Projects (round 3, P7) — the REAL ta
       ok(!NEED_RE.test(rest), m + ': no other need mark outside the home, the markers, the counts, the cells and the lines', (rest.match(/class="[^"]*need[^"]*"/) || [''])[0]);
     }
     ok(!/How this works|Learn more/.test(text(html)), m + ': no "How this works" / "Learn more" word marks');
-    ok(!/Connect an agent(?! harness)/.test(text(html)) && /Connect an agent harness/.test(text(html)), m + ': "Connect an agent harness", never a bare "Connect an agent" button');
+    // v4.17.0 (A8): RETIRED BY NAME '"Connect an agent harness", never a bare "Connect an agent" button' — the header's ONE door is "Setup for this project".
+    ok(!/Connect an agent/.test(text(html)) && /Setup for this project/.test(text(html)), m + ': the header says "Setup for this project"; no "Connect an agent…" button on the page');
     const strip =html.slice(html.indexOf('data-kit-tabs="prj"'), html.indexOf('data-kit-tabs="prj"') + 2000);
     ok(/Handoffs/.test(text(strip)) && /Agent harnesses/.test(text(strip)) && /What they read/.test(text(strip)) && !/>Agents</.test(html) && !/Starting kit/.test(text(html)), m + ': the tabs are Handoffs · Agent harnesses · What they read (v4.13.0 N-9)');
   }

@@ -621,6 +621,14 @@ export function agentsPanel(m) {
     out.push(filesLine({ iconHtml: icon('markdown', { size: 16 }), files, openId: 'instructions', targetId: 'prj-agents-instructions', openLabel: 'Open this project’s instructions',
       action: m.filesDoor ? setupDoor(m.filesDoor, { id: 'prj-files-door' }) : '' }));
   }
+  // A model with no grid (an older reading): another computer is a ROW in
+  // Simple, as before the grid (Pro's table has no column for it then).
+  const comps = m.table && Array.isArray(m.table.computers) ? m.table.computers : [];
+  if (comps.length && !m.pro && !grid0) {
+    out.push(eyebrow('Other computers', { info: infoTip({ id: 'prj-computers-info', key: 'context.setup' }) }));
+    out.push(card('<div class="prj-list">' + comps.map((c, i) => row({ id: 'comp:' + (c.index === undefined ? i : c.index), icon: 'computer', title: c.name, meta: c.line,
+      status: marker('unknown', { word: UNSEEN_WORD }), opens: true })).join('') + '</div>', 'Other computers'));
+  }
   if (m.pro && Array.isArray(m.skills) && m.skills.length) {
     out.push(eyebrow('Skills on this ' + word, { count: m.skills.length, info: infoTip({ id: 'prj-skills-info', key: 'projects.harness' }), aside: '<span class="prj-sub">one folder can serve several agent harnesses</span>' }));
     out.push(card('<div class="prj-list">' + m.skills.map((s) => row({ id: 'skills:' + s.id, icon: 'markdown', title: s.folder, meta: s.meta,

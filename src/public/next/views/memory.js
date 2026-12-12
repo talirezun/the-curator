@@ -4359,20 +4359,6 @@ function prjNewestReadSinceWrite() {
   return Number.isFinite(wroteAt) && nd.at >= wroteAt;
 }
 
-/** The "···" menu: actions, not a value (listbox action rows). P7-11: Check
- *  again lives on the Agent harnesses tab, where the checks are shown. */
-function prjMoreCfg() {
-  return {
-    id: 'prj-more',
-    triggerText: '···',
-    ariaLabel: 'More actions for this project',
-    triggerClass: 'btn btn-secondary',
-    actionValues: ['copy-agent'],
-    options: [
-      { value: 'copy-agent', label: COPY_INSTRUCTIONS, action: true },
-    ],
-  };
-}
 
 /** The newest note's warnings (Now's notices), split into needs-you items
  *  (with a press) and plain notices. One read, shared by the tab and the
@@ -4649,7 +4635,7 @@ function prjTravel() {
   if (!prjTravelRead.asked && typeof fetch === 'function' && state.activeDomain && state.activeProject) {
     prjTravelRead.asked = true;
     const tk = myMountToken;
-    fetch('/api/setup/connect/travel?project=' + encodeURIComponent(state.activeDomain + '/' + state.activeProject), { headers: { Accept: 'application/json' } })
+    fetch('/api/setup/connect/travel?project=' + encodeURIComponent(state.activeDomain + '/' + state.activeProject))
       .then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (prjTravelRead.key !== k || !d || d.ok !== true) return;
         prjTravelRead.data = d;
@@ -4680,7 +4666,7 @@ function prjRouteFacts() {
   if (!prjRoutes.asked && typeof fetch === 'function' && state.activeDomain && state.activeProject) {
     prjRoutes.asked = true;
     const tk = myMountToken;
-    fetch('/api/setup/connect/item?id=' + encodeURIComponent('project:' + state.activeDomain + '/' + state.activeProject), { headers: { Accept: 'application/json' } })
+    fetch('/api/setup/connect/item?id=' + encodeURIComponent('project:' + state.activeDomain + '/' + state.activeProject))
       .then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (prjRoutes.key !== k) return;
         const rows = d && d.ok !== false && Array.isArray(d.rows) ? d.rows : d && d.item && Array.isArray(d.item.rows) ? d.item.rows : [];

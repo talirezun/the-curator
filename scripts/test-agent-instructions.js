@@ -524,10 +524,11 @@ const MEMORY_SRC = read('src/public/next/views/memory.js');
   const code = MEMORY_SRC.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
   // Round 3 (P7-14, owner 2026-12-02): ONE name everywhere — the menu row says
   // "Copy the instructions" (page.js COPY_INSTRUCTIONS); re-pinned by name.
-  ok('the page header\'s "···" menu offers Copy the instructions (an action row)',
-    /value: 'copy-agent', label: COPY_INSTRUCTIONS, action: true/.test(code) && /export const COPY_INSTRUCTIONS = 'Copy the instructions';/.test(readFileSync(new URL('../src/public/next/views/projects/page.js', import.meta.url), 'utf8')));
-  ok('...and its press calls the ONE copier, copyAgentInstructions (no second composer)',
-    /if \(v === 'copy-agent'\) copyAgentInstructions\(token\)/.test(code));
+  // v4.17.0 (owner A8, package P1): RETIRED BY NAME 'the page header's "···" menu offers Copy the
+  // instructions' and '…its press calls the ONE copier' — the ··· menu left the project header; copying
+  // the instructions is Setup's (A6's "Let my agent do it"). The ONE copier stays the one composer.
+  ok('the project header has no "···" menu any more (A8: the doing is Setup\'s)', !/prjMoreCfg|id: 'prj-more'/.test(code));
+  ok('...and copyAgentInstructions is still ONE copier (declared once, no second composer)', (code.match(/async function copyAgentInstructions\(/g) || []).length === 1);
   ok('the copy\'s outcome (or its refusal, with the block to select by hand) is painted above the tab panel',
     /let panel = renderCopyOutcome\(\) \+ prjPanelHtml\(tab, read\)/.test(code));
   ok('the setup steps\' "Copy agent instructions" door calls the same copier',
